@@ -119,6 +119,10 @@ pub const EXCLUDED: &[(&str, &str)] = &[
         "a planning helper of the tree mode over values the caller holds (gas rows, a plan, a record); no chain read",
     ),
     (
+        "pqchat_tree::creation_gas",
+        "a planning helper of the tree mode over values the caller holds (gas rows, a plan, a record); no chain read",
+    ),
+    (
         "pqchat_tree::create_cap",
         "a planning helper of the tree mode over values the caller holds (gas rows, a plan, a record); no chain read",
     ),
@@ -526,7 +530,7 @@ calls! { cx;
     "vault import-key" "Vault::import_key" {seed: String, network: String} ["secret", "vault-passphrase"] => {
         let secret = cx.secret("secret")?;
         let vault_passphrase = cx.secret("vault-passphrase")?;
-        js(sdk(cx)?.vault().import_key(ImportKey { seed, network, secret, vault_passphrase }).await?)
+        js(sdk(cx)?.vault().import_key(ImportKey { seed, network, secret, vault_passphrase, key_passphrase: None }).await?)
     };
     "vault word-in-list" "Vault::word_in_list" {} ["word"] => { let w = cx.secret("word")?; named("in_list", sdk(cx)?.vault().word_in_list(w)) };
     "vault confirm-backup" "Vault::confirm_backup" {seed: String} => { sdk(cx)?.vault().confirm_backup(seed).await?; ok() };
@@ -576,7 +580,7 @@ calls! { cx;
         let secret = cx.secret("secret")?;
         let vault_passphrase = cx.secret("vault-passphrase")?;
         let key_passphrase = cx.secret("key-passphrase")?;
-        js(sdk(cx)?.vault().import_key_locked(ImportKey { seed, network, secret, vault_passphrase }, key_passphrase).await?)
+        js(sdk(cx)?.vault().import_key_locked(ImportKey { seed, network, secret, vault_passphrase, key_passphrase: None }, key_passphrase).await?)
     };
     "vault unlock-key" "Vault::unlock_key" {seed: String, key: ImportedKey} ["key-passphrase"] => {
         let p = cx.secret("key-passphrase")?; sdk(cx)?.vault().unlock_key(seed, key, Unlock::Passphrase(p)).await?; ok()
@@ -666,6 +670,7 @@ calls! { cx;
 
     // ---- op
     "op state" "Op::state" {op: String} => js(sdk(cx)?.op().state(op).await?);
+    "op refusal" "Op::refusal" {op: String} => named("refusal", sdk(cx)?.op().refusal(op).await?);
     "op quote" "Op::quote" {prepared: H<Arc<Prepared>>, path: SubmitPath} => { let q = sdk(cx)?.op().quote(prepared.0, path).await?; let v = serde_json::to_value(&q).unwrap_or(Value::Null); handle(q, v) };
     "op quote-with-gas" "Op::quote_with_gas" {prepared: H<Arc<Prepared>>, path: SubmitPath, gas: u64} => { let q = sdk(cx)?.op().quote_with_gas(prepared.0, path, gas).await?; let v = serde_json::to_value(&q).unwrap_or(Value::Null); handle(q, v) };
     "op submit" "Op::submit" {prepared: H<Arc<Prepared>>, quote: H<SubmitQuote>} @sign => { cx.confirm_op(&prepared.0, &quote.0)?; { let op = sdk(cx)?.op().submit(prepared.0, quote.0).await?; cx.sent(op).await } };
@@ -945,12 +950,18 @@ calls! { cx;
     "app-core verify-pqvault-record" "AppCore::verify_pqvault_record" {chain: String, ua: String, path: AppPath, typed_json: String, sig: AppUaSig} => named("valid", cx.app()?.verify_pqvault_record(chain, ua, path, typed_json, sig).await?);
     "app-core verify-pqvault-record-versions" "AppCore::verify_pqvault_record_versions" {chain: String, ua: String, path: AppPath, typed_json: String, sig: AppUaSig} => named("versions", cx.app()?.verify_pqvault_record_versions(chain, ua, path, typed_json, sig).await?);
     "app-core verify-app-record-key" "AppCore::verify_app_record_key" {kind: u16, key_data: Vec<u8>, path: AppPath, purpose: Option<String>, typed_json: String, signature: Vec<u8>} => named("valid", cx.app()?.verify_app_record_key(kind, key_data, path, purpose, typed_json, signature)?);
-    "app-core prepare-app-call" "AppCore::prepare_app_call" {chain: String, contract: String, entry: String, args: String, payer: KeyRef} @sign => {
-        let call = cx.app()?.prepare_app_call(chain, contract, entry, args, payer).await?;
+    "app-core prepare-app-call" "AppCore::prepare_app_call" {chain: String, contract: String, entry: String, args: String, payer: KeyRef, signer: Option<KeyRef>} @sign => {
+        let call = cx.app()?.prepare_app_call(chain, contract, entry, args, payer, signer).await?;
+        cx.confirm(json!({"review": review(&call.review), "quote": call.quote}))?;
+        named("tx", sdk(cx)?.wallet().submit_native_send(call.quote).await?)
+    };
+    "app-core prepare-app-call-measured" "AppCore::prepare_app_call_measured" {chain: String, contract: String, entry: String, args: String, payer: KeyRef, regular: u64, state: u64} @sign => {
+        let call = cx.app()?.prepare_app_call_measured(chain, contract, entry, args, payer, regular, state).await?;
         cx.confirm(json!({"review": review(&call.review), "quote": call.quote}))?;
         named("tx", sdk(cx)?.wallet().submit_native_send(call.quote).await?)
     };
     "app-core quote-app-call" "AppCore::quote_app_call" {chain: String, contract: String, entry: String, args: String, payer: KeyRef, signer: KeyRef} => js(cx.app()?.quote_app_call(chain, contract, entry, args, payer, signer).await?);
+    "app-core review-app-call" "AppCore::review_app_call" {chain: String, contract: String, entry: String, args: String, payer: KeyRef} => js(cx.app()?.review_app_call(chain, contract, entry, args, payer).await?);
     "app-core relay-app-call" "AppCore::relay_app_call" {chain: String, kind: String, contract: String, entry: String, args: String} => js(cx.app()?.relay_app_call(chain, kind, contract, entry, args).await?);
     "app-core read-app-latest" "AppCore::read_app_latest" {chain: String, contract: String, entry: String, args: String} => named("result", raw_json(cx.app()?.read_app_latest(chain, contract, entry, args).await?));
     "app-core read-app-agreed-named" "AppCore::read_app_agreed_named" {chain: String, contract: String, entry: String, args: String} => named("result", raw_json(cx.app()?.read_app_agreed_named(chain, contract, entry, args).await?));
@@ -1131,8 +1142,8 @@ calls! { cx;
     "profile import-preview" "UserProfiles::import_preview" {path: String} ["export-passphrase"] => {
         let x = cx.secret("export-passphrase")?;
         let r = cx.profiles.import_preview(ImportSource::Path(path), x).await?;
-        let shown = json!({"name": (!r.hidden()).then(|| r.name().to_string()), "hidden": r.hidden(), "seeds": r.seeds,
-            "accounts": r.accounts, "settings": r.settings().iter().map(item).collect::<Vec<_>>()});
+        let shown = json!({"name": (!r.hidden()).then(|| r.name().to_string()), "hidden": r.hidden(), "seeds": r.seeds(),
+            "accounts": r.accounts(), "settings": r.settings().iter().map(item).collect::<Vec<_>>()});
         handle(r, shown)
     };
     "profile import" "UserProfiles::import" {review: H<Arc<ImportReview>>, confirm: Option<Vec<u32>>, kdf: Option<Kdf>, name: Option<String>} ["new-profile-passphrase", "new-name"] => {
@@ -1150,6 +1161,8 @@ calls! { cx;
     "import-review name" "ImportReview::name" {review: H<Arc<ImportReview>>} => named("name", (!review.0.hidden()).then(|| review.0.name().to_string()));
     "import-review hidden" "ImportReview::hidden" {review: H<Arc<ImportReview>>} => named("hidden", review.0.hidden());
     "import-review settings" "ImportReview::settings" {review: H<Arc<ImportReview>>} => named("settings", review.0.settings().iter().map(item).collect::<Vec<_>>());
+    "import-review seeds" "ImportReview::seeds" {review: H<Arc<ImportReview>>} => named("seeds", review.0.seeds());
+    "import-review accounts" "ImportReview::accounts" {review: H<Arc<ImportReview>>} => named("accounts", review.0.accounts());
     "profile migrated-seeds" "UserProfile::migrated_seeds" {} => {
         named("migrated", prof(cx)?.migrated_seeds().await?.map(|m| json!({"seeds": m.seeds, "labels": m.labels})))
     };
@@ -1237,6 +1250,8 @@ pub const NO_PROFILE: &[&str] = &[
     "import-review name",
     "import-review hidden",
     "import-review settings",
+    "import-review seeds",
+    "import-review accounts",
 ];
 
 /// A JSON text the SDK returned (a node's or a contract's answer), as JSON; text that is not JSON stays a string.

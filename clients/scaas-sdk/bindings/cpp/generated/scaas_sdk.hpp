@@ -81,9 +81,11 @@ struct Admin;
 struct CancelToken;
 struct Confidential;
 struct Dex;
+struct ImportReview;
 struct Op;
 struct Prepared;
 struct PreparedOrder;
+struct ProfileKeychain;
 struct RegistryWrite;
 struct Sdk;
 struct SecretBytes;
@@ -91,6 +93,8 @@ struct SeedBackup;
 struct Subscription;
 struct SyncAuthenticator;
 struct SyncStore;
+struct UserProfile;
+struct UserProfiles;
 struct Vault;
 struct Wallet;
 struct AcceptMembership;
@@ -111,17 +115,26 @@ struct CancelAll;
 struct CancelNonce;
 struct CancelOrder;
 struct CancelWrapOrder;
+struct Caps;
 struct ChainProfile;
+struct ChainSettings;
+struct ConfirmDeleteProfile;
+struct ConfirmExportProfile;
+struct ConfirmImportedResign;
+struct ConfirmMigratedSeeds;
 struct ConfirmRemove;
 struct ConfirmRemoveUnbacked;
 struct Create3Preview;
 struct CreatePasskeyKey;
 struct CreateSeKey;
+struct CredentialRef;
 struct Cursor;
 struct DelegateRevoke;
+struct DeletePreview;
 struct DeriveChild;
 struct DeriveFromKey;
 struct DeriveFromSignature;
+struct Endpoint;
 struct EndpointConfig;
 struct Envelope;
 struct Execute;
@@ -134,12 +147,15 @@ struct GasSources;
 struct GasTable;
 struct GasVerify;
 struct Generate;
+struct HiddenMatch;
 struct HistoryItem;
 struct HistoryPage;
+struct ImportChoices;
 struct ImportExpect;
 struct ImportKey;
 struct ImportWords;
 struct ImportedKey;
+struct KdfParams;
 struct KemArgs;
 struct KemRecord;
 struct KeyPolicy;
@@ -149,6 +165,7 @@ struct LiquidityToken;
 struct ListedDex;
 struct ListedToken;
 struct MemoryProtection;
+struct MigratedSeeds;
 struct MsigLeafValue;
 struct MsigMemberArgs;
 struct MsigRegister;
@@ -186,6 +203,9 @@ struct PqzUnshield;
 struct PqzUnshieldUnwrap;
 struct PqzVerdictRequest;
 struct PqzWrapShield;
+struct ProfileSdkConfig;
+struct ProfileSettings;
+struct ProfilesConfig;
 struct Register;
 struct RegisterArgs;
 struct RegisterAttrs;
@@ -197,6 +217,7 @@ struct Remove;
 struct RescueVault;
 struct Restore;
 struct ReviewField;
+struct ReviewItem;
 struct RevokeMandate;
 struct SePublic;
 struct SeedInfo;
@@ -284,6 +305,7 @@ struct Unwrap;
 struct UnwrapLeg;
 struct UnwrapToUa;
 struct UpdateMsig;
+struct UserProfileInfo;
 struct WebAuthnArgs;
 struct Wrap;
 struct WrapLeg;
@@ -308,15 +330,19 @@ struct AccountRow;
 struct AuthError;
 enum class Basis;
 enum class Class;
+struct CredentialKind;
 struct DelaySentence;
 struct EndpointAuth;
+enum class EndpointList;
 struct Event;
 struct ExecuteCall;
+struct ExportTarget;
 enum class Family;
 struct FamilyParams;
 struct Finality;
 struct GasFrom;
 enum class HolderKind;
+struct ImportSource;
 enum class InFlight;
 struct KeyRef;
 enum class L1Fee;
@@ -325,8 +351,11 @@ struct OpState;
 struct PayBody;
 enum class Policy;
 enum class Presence;
+enum class ProfilePart;
+struct ProfileUnlock;
 struct RescueOp;
 struct SdkError;
+struct Setting;
 struct SlotKey;
 struct SmartCall;
 enum class Source;
@@ -334,221 +363,14 @@ struct StoreError;
 struct SubmitPath;
 struct Unlock;
 typedef bool AllowOpaqueCall;
+typedef std::unordered_map<std::string, ChainSettings> ChainSettingsMap;
+typedef bool ConfirmDeleteUnbacked;
+typedef bool ConfirmDeleteUnreadable;
+typedef bool ConfirmPurgeTombstones;
+typedef bool ConfirmRebuildIndex;
 typedef MsigSlotValue MsigSlot;
 typedef std::string Secret;
 typedef std::string Value;
-
-namespace uniffi {
-struct FfiConverterFinality;
-} // namespace uniffi
-
-/**
- * The block of every decisive and decryption read (§9.4 requirement 3).
- */
-struct Finality {
-    friend uniffi::FfiConverterFinality;
-    struct kFinalized {
-    };
-    struct kDepth {
-        uint64_t v1;
-    };
-    Finality(kFinalized variant): variant(variant) {}
-    Finality(kDepth variant): variant(variant) {}
-
-    Finality(const Finality &other): variant(other.variant) {}
-    Finality(Finality &&other): variant(std::move(other.variant)) {}
-
-    Finality &operator=(const Finality &other) {
-        variant = other.variant;
-        return *this;
-    }
-
-    Finality &operator=(Finality &&other) {
-        variant = std::move(other.variant);
-        return *this;
-    }
-
-    /**
-     * Returns the variant of this enum
-     */
-    const std::variant<kFinalized, kDepth> &get_variant() const {
-        return variant;
-    }
-
-private:
-    std::variant<kFinalized, kDepth> variant;
-
-    Finality();
-};
-
-namespace uniffi {
-struct FfiConverterGasFrom;
-} // namespace uniffi
-
-/**
- * Where a part of a quote's gas figure came from (owner 2026-11-19), so the app and the operator see a figure not measured on
- * the chain.
- */
-struct GasFrom {
-    friend uniffi::FfiConverterGasFrom;
-    /**
-     * a row of the chain profile, measured on that chain
-     */
-    struct kChain {
-    };
-    /**
-     * a row of the named module table, the chain profile having opted in
-     */
-    struct kModule {
-        std::string v1;
-    };
-    /**
-     * a row of the SCaaS reference table, the chain profile having opted in; not measured on this chain
-     */
-    struct kReference {
-    };
-    /**
-     * the figure the app passed on the call
-     */
-    struct kApp {
-    };
-    /**
-     * a native send's own estimate (`eth_estimateGas`, a plain transfer's too)
-     */
-    struct kEstimate {
-    };
-    GasFrom(kChain variant): variant(variant) {}
-    GasFrom(kModule variant): variant(variant) {}
-    GasFrom(kReference variant): variant(variant) {}
-    GasFrom(kApp variant): variant(variant) {}
-    GasFrom(kEstimate variant): variant(variant) {}
-
-    GasFrom(const GasFrom &other): variant(other.variant) {}
-    GasFrom(GasFrom &&other): variant(std::move(other.variant)) {}
-
-    GasFrom &operator=(const GasFrom &other) {
-        variant = other.variant;
-        return *this;
-    }
-
-    GasFrom &operator=(GasFrom &&other) {
-        variant = std::move(other.variant);
-        return *this;
-    }
-
-    /**
-     * Returns the variant of this enum
-     */
-    const std::variant<kChain, kModule, kReference, kApp, kEstimate> &get_variant() const {
-        return variant;
-    }
-
-private:
-    std::variant<kChain, kModule, kReference, kApp, kEstimate> variant;
-
-    GasFrom();
-};
-
-
-namespace uniffi {
-    struct FfiConverterRegistryWrite;
-} // namespace uniffi
-
-/**
- * A registry write as the user reviews it (spec §7, §13.1): opaque, kept in the SDK's table; it holds public data only
- * (the PoP binds no caller). `submit_registry_write` sends exactly its calldata to the chain profile's registry.
- */
-struct RegistryWrite {
-    friend uniffi::FfiConverterRegistryWrite;
-
-    RegistryWrite() = delete;
-
-    RegistryWrite(RegistryWrite &&) = delete;
-
-    RegistryWrite &operator=(const RegistryWrite &) = delete;
-    RegistryWrite &operator=(RegistryWrite &&) = delete;
-
-    ~RegistryWrite();
-    std::string calldata();
-    std::string chain();
-    std::string entry();
-    std::string id();
-    KeyRef payer();
-    /**
-     * A registration carrying its PQZ key's proof: one transaction or two, each step's gas (owner 2026-11-20).
-     */
-    std::optional<RegistrationGas> registration_gas();
-    std::vector<ReviewField> review();
-    std::string ua();
-
-    private:
-    RegistryWrite(const RegistryWrite &);
-
-    RegistryWrite(uint64_t);
-
-    uint64_t _uniffi_internal_clone_handle() const;
-
-    uint64_t instance = 0;
-};
-
-
-/**
- * A platform key's access policy (biometry of the current enrollment, invalidated by a new one: research decision 8).
- */
-struct KeyPolicy {
-    bool biometry_current_set;
-    bool invalidated_by_enrollment;
-};
-
-
-/**
- * An order as it was signed: a `TradeOrder`'s 13 named fields, `from` and `destination` 32-byte ids for a SCaaS sell token's
- * `UATradeOrder`, addresses for an outside token's.
- */
-struct OrderTerms {
-    std::string from;
-    std::string receive_token;
-    std::string amount;
-    std::string receive_amount;
-    std::string min_fill;
-    std::string fee;
-    std::string relayer;
-    std::string dex;
-    std::string destination;
-    uint8_t flags;
-    std::string batch;
-    std::string nonce;
-    std::string valid_until;
-};
-
-
-/**
- * One member of an `msig` structure (CTR-UA-09): its kind, its id (`0x` + 64 hex), its weight.
- */
-struct MsigMemberArgs {
-    uint16_t kind;
-    std::string id;
-    uint16_t weight;
-};
-
-
-/**
- * One token's balance.
- */
-struct TokenBalance {
-    std::string address;
-    std::string display;
-    uint8_t decimals;
-    /**
-     * the smallest unit, decimal; empty when `unknown` is set
-     */
-    std::string amount;
-    /**
-     * set when the balance cannot be read, with its reason (owner 2026-11-23, T26 B2-15: a frozen TON jetton wallet,
-     * `frozen`): the amount is unknown, never a false 0
-     */
-    std::optional<std::string> unknown;
-};
 
 namespace uniffi {
 struct FfiConverterSlotKey;
@@ -636,181 +458,11 @@ private:
 
 
 /**
- * The payer's `UASig` over the payment (no members).
+ * A position in a chain's logs: a page holds items strictly older than it.
  */
-struct PayerAuth {
-    /**
-     * `0x` hex; `0x` for a native id
-     */
-    std::string key_data;
-    std::string signature;
-};
-
-
-namespace uniffi {
-    struct FfiConverterSecretBytes;
-} // namespace uniffi
-
-struct SecretBytes {
-    friend uniffi::FfiConverterSecretBytes;
-
-    SecretBytes() = delete;
-
-    SecretBytes(SecretBytes &&) = delete;
-
-    SecretBytes &operator=(const SecretBytes &) = delete;
-    SecretBytes &operator=(SecretBytes &&) = delete;
-
-    ~SecretBytes();
-
-    private:
-    SecretBytes(const SecretBytes &);
-
-    SecretBytes(uint64_t);
-
-    uint64_t _uniffi_internal_clone_handle() const;
-
-    uint64_t instance = 0;
-};
-
-
-enum class Policy: int32_t {
-    kFailover = 1,
-    kStrictMajority = 2
-};
-
-
-/**
- * A token of a chain profile's reviewed list (spec §8.2).
- */
-struct ListedToken {
-    /**
-     * EVM: `0x` + 40 hex; another family: its token id as text, checked by the family's form (spec §8.7; a NEAR account)
-     */
-    std::string address;
-    std::string symbol;
-    uint8_t decimals;
-};
-
-
-/**
- * What a registration carries besides the key (spec §7): the PQZ key with its `R_REG` proof, the KEM key (version 0).
- */
-struct RegisterAttrs {
-    bool pqz_key;
-    bool kem;
-};
-
-
-/**
- * One step of a registration carrying its PQZ key's proof as quoted at prepare (owner 2026-11-20).
- */
-struct StepGas {
-    /**
-     * `register` (or `registerWebAuthn`, `registerMsig`), with or without the proof, or `storePqzPop`
-     */
-    std::string entry;
-    /**
-     * the step's gas limit: max(the node's estimate, the gas table's figure), the table's with the intrinsic cost, the
-     * calldata and the margin; `None` where neither is known yet (a later step is not estimated before the one before it
-     * landed)
-     */
-    std::optional<uint64_t> gas;
-    /**
-     * the bound of its regular part (EIP-8037): the table's; the estimate, whole, where the table has no row
-     */
-    std::optional<uint64_t> regular_gas;
-};
-
-namespace uniffi {
-struct FfiConverterRescueOp;
-} // namespace uniffi
-
-/**
- * A rescue vault's admin operation (CTR-GOV-25): `seq` the vault's shared order, from 1.
- */
-struct RescueOp {
-    friend uniffi::FfiConverterRescueOp;
-    /**
-     * `setRescuer(seq, newRescuer)`, `new_rescuer` an address (not 0)
-     */
-    struct kSetRescuer {
-        uint64_t seq;
-        std::string new_rescuer;
-    };
-    /**
-     * `rotateAdmin(seq, newAdmin)`, `new_admin` a native UA (not 0)
-     */
-    struct kRotateAdmin {
-        uint64_t seq;
-        std::string new_admin;
-    };
-    RescueOp(kSetRescuer variant): variant(variant) {}
-    RescueOp(kRotateAdmin variant): variant(variant) {}
-
-    RescueOp(const RescueOp &other): variant(other.variant) {}
-    RescueOp(RescueOp &&other): variant(std::move(other.variant)) {}
-
-    RescueOp &operator=(const RescueOp &other) {
-        variant = other.variant;
-        return *this;
-    }
-
-    RescueOp &operator=(RescueOp &&other) {
-        variant = std::move(other.variant);
-        return *this;
-    }
-
-    /**
-     * Returns the variant of this enum
-     */
-    const std::variant<kSetRescuer, kRotateAdmin> &get_variant() const {
-        return variant;
-    }
-
-private:
-    std::variant<kSetRescuer, kRotateAdmin> variant;
-
-    RescueOp();
-};
-
-
-/**
- * `KemKey`, named.
- */
-struct KemArgs {
-    uint8_t scheme;
-    std::string mlkem_ek;
-    std::string x25519;
-};
-
-
-/**
- * What a `Consumed` or `Expired` rests on (CLI-RPC-09, owner 2026-11-17, T13 S7; review T26 B-14): the strict majority's agreed
- * read at the `finalized` block, or endpoint 0's alone under `failover`.
- */
-enum class Basis: int32_t {
-    kMajority = 1,
-    kOneEndpoint = 2
-};
-
-
-/**
- * One slot of an `msig` as the registry holds it now.
- */
-struct MsigSlotState {
-    uint16_t kind;
-    std::string id;
-    uint16_t weight;
-    bool enabled;
-    /**
-     * accepted (CTR-UA-37; never cleared, whether enabled or not)
-     */
-    bool accepted;
-    /**
-     * `memberSigHashOf(ua, i)` (`0x` + 64 hex; zero for a slot not accepted): what a copy to another registry checks
-     */
-    std::string sig_hash;
+struct Cursor {
+    uint64_t block;
+    uint64_t log_index;
 };
 
 
@@ -824,52 +476,9 @@ struct PositionReader {
 
 
 /**
- * The payment a payee fee co-signs (the contract's shape: fee none, relayer bound).
+ * The first marker of `remove`.
  */
-struct Payment {
-    std::string from;
-    std::string to;
-    std::string value;
-    uint64_t valid_until;
-    std::string relayer;
-};
-
-
-/**
- * A chain family (the `scaas-rpc` readers'). Hedera is `Evm` with its chain id.
- */
-enum class Family: int32_t {
-    kEvm = 1,
-    kSoroban = 2,
-    kSolana = 3,
-    kNear = 4,
-    kAlgorand = 5,
-    kAptos = 6,
-    kSui = 7,
-    kCosmos = 8,
-    kTon = 9
-};
-
-
-/**
- * The envelope's terms the user chooses (the lane's nonce is read; a pay's lane is its `payLane(entryRef)`).
- */
-struct Envelope {
-    /**
-     * unix seconds on the chain's clock
-     */
-    uint64_t valid_until;
-    /**
-     * the fee mode: bit 0 binds `relayer`, bit 1 binds `fee_recipient` (an unbound one is 0 in what is signed), the fee kind
-     * above
-     */
-    uint32_t mode;
-    std::optional<std::string> relayer;
-    /**
-     * the fee to the relayer in the token's smallest unit, decimal; 0 is a value
-     */
-    std::string fee;
-    std::optional<std::string> fee_recipient;
+struct ConfirmRemove {
 };
 
 
@@ -885,52 +494,106 @@ struct GasPerByte {
 
 
 /**
- * What is known of an operation in flight (spec §13.5): none of it ends the operation.
+ * An order as it was signed: a `TradeOrder`'s 13 named fields, `from` and `destination` 32-byte ids for a SCaaS sell token's
+ * `UATradeOrder`, addresses for an outside token's.
  */
-enum class InFlight: int32_t {
+struct OrderTerms {
+    std::string from;
+    std::string receive_token;
+    std::string amount;
+    std::string receive_amount;
+    std::string min_fill;
+    std::string fee;
+    std::string relayer;
+    std::string dex;
+    std::string destination;
+    uint8_t flags;
+    std::string batch;
+    std::string nonce;
+    std::string valid_until;
+};
+
+
+namespace uniffi {
+    struct FfiConverterRegistryWrite;
+} // namespace uniffi
+
+/**
+ * A registry write as the user reviews it (spec §7, §13.1): opaque, kept in the SDK's table; it holds public data only
+ * (the PoP binds no caller). `submit_registry_write` sends exactly its calldata to the chain profile's registry.
+ */
+struct RegistryWrite {
+    friend uniffi::FfiConverterRegistryWrite;
+
+    RegistryWrite() = delete;
+
+    RegistryWrite(RegistryWrite &&) = delete;
+
+    RegistryWrite &operator=(const RegistryWrite &) = delete;
+    RegistryWrite &operator=(RegistryWrite &&) = delete;
+
+    ~RegistryWrite();
+    std::string calldata();
+    std::string chain();
+    std::string entry();
+    std::string id();
+    KeyRef payer();
     /**
-     * signed and written, not sent yet
+     * A registration carrying its PQZ key's proof: one transaction or two, each step's gas (owner 2026-11-20).
      */
-    kSigned = 1,
+    std::optional<RegistrationGas> registration_gas();
+    std::vector<ReviewField> review();
+    std::string ua();
+
+    private:
+    RegistryWrite(const RegistryWrite &);
+
+    RegistryWrite(uint64_t);
+
+    uint64_t _uniffi_internal_clone_handle() const;
+
+    uint64_t instance = 0;
+};
+
+
+/**
+ * A row's per-item part (owner 2026-11-19, I1), on a base or a verify row: `gas` (whole gas, the measured slope rounded
+ * up) for each counted `item` of the operation, one of `GAS_ITEMS` (`legs`, `accounts`, `entries`, `members`,
+ * `env_items`, `orders`). The row's own `gas` is its figure at a count of 0 (the line's intercept; the file states
+ * `"base_count": 0`), so the quote adds `gas × count` with no offset.
+ */
+struct GasPerItem {
+    std::string item;
+    uint64_t gas;
     /**
-     * a gateway queued it
+     * the regular part of `gas` (EIP-8037), on a base row with a `regular` figure only
      */
-    kQueued = 2,
+    std::optional<uint64_t> regular;
     /**
-     * every gateway it went to refused it or could not be reached (one node's `dead` covers its own sends only)
+     * the largest count the row was measured at (`gas/generate.py`); a count above it is `GasCountUnknown`, never a line
+     * extrapolated past its points (merged-tree review M18, 2026-11-20); `None`: a row that names none (the chain's own)
      */
-    kGivenUpByEveryNode = 3,
+    std::optional<uint64_t> measured_max;
+};
+
+
+/**
+ * One log naming the account in an indexed field.
+ */
+struct HistoryItem {
+    uint64_t block;
+    std::string tx_hash;
+    uint64_t log_index;
     /**
-     * the self-relay transaction was accepted by an endpoint
+     * the token that emitted it, `0x` + 40 hex lower case
      */
-    kSent = 4,
+    std::string contract;
     /**
-     * no endpoint accepted the self-relay transaction (`BroadcastRejected`, an outcome, never final)
+     * `UATransfer`, `Transfer`, `PaymentSettled`, `Wrapped`, `Unwrapped`, `UnwrappedToUA`, else `unknown`
      */
-    kBroadcastRejected = 5,
-    /**
-     * the self-relay transaction is in a block, not final, or final and successful while the event is not read yet
-     */
-    kTxIncluded = 6,
-    /**
-     * the self-relay transaction is final and failed: the signed operation may still land by another relayer
-     */
-    kTxFinalFailed = 7,
-    /**
-     * the self-relay transaction was replaced
-     */
-    kTxReplaced = 8,
-    /**
-     * the signed operation's simulation from the payer reverted, failed or needed more gas than the confirmed quote: not sent
-     * by this SDK (owner 2026-11-19, ruling A). It is signed and may still land by another relayer until its nonce is spent or
-     * `validUntil` passes; `resend` tries again, a cancel of the lane's nonce ends it.
-     */
-    kSimRefused = 9,
-    /**
-     * imported with a profile (user-profiles spec §10.1, CLI-UPR-18): its stored state only, never read on the chain or sent
-     * until the user's word, `Op::follow_imported`
-     */
-    kImported = 10
+    std::string event;
+    std::vector<std::string> topics;
+    std::string data;
 };
 
 
@@ -958,6 +621,242 @@ struct GasLine {
      * the write path of W1 (a registry write whose signature the holder checks), never a consumer operation's quote
      */
     bool write;
+};
+
+
+/**
+ * Whether the platform asks for the user before it gives the item.
+ */
+enum class Presence: int32_t {
+    kNone = 1,
+    kRequired = 2
+};
+
+
+/**
+ * `KemKey`, named.
+ */
+struct KemArgs {
+    uint8_t scheme;
+    std::string mlkem_ek;
+    std::string x25519;
+};
+
+
+/**
+ * The envelope's terms the user chooses (the lane's nonce is read; a pay's lane is its `payLane(entryRef)`).
+ */
+struct Envelope {
+    /**
+     * unix seconds on the chain's clock
+     */
+    uint64_t valid_until;
+    /**
+     * the fee mode: bit 0 binds `relayer`, bit 1 binds `fee_recipient` (an unbound one is 0 in what is signed), the fee kind
+     * above
+     */
+    uint32_t mode;
+    std::optional<std::string> relayer;
+    /**
+     * the fee to the relayer in the token's smallest unit, decimal; 0 is a value
+     */
+    std::string fee;
+    std::optional<std::string> fee_recipient;
+};
+
+
+/**
+ * One member of an `msig` structure (CTR-UA-09): its kind, its id (`0x` + 64 hex), its weight.
+ */
+struct MsigMemberArgs {
+    uint16_t kind;
+    std::string id;
+    uint16_t weight;
+};
+
+
+/**
+ * What a `Consumed` or `Expired` rests on (CLI-RPC-09, owner 2026-11-17, T13 S7; review T26 B-14): the strict majority's agreed
+ * read at the `finalized` block, or endpoint 0's alone under `failover`.
+ */
+enum class Basis: int32_t {
+    kMajority = 1,
+    kOneEndpoint = 2
+};
+
+
+/**
+ * A decrypted PQZ balance, for the holder only.
+ */
+struct PqzBalance {
+    /**
+     * the smallest unit, decimal: what a debit at this block may spend (the account and the window `[rolled, p)`)
+     */
+    std::string amount;
+    /**
+     * the final block the words were read at
+     */
+    uint64_t block;
+    /**
+     * the window's end and the UA's `sendCounter` at that block
+     */
+    uint64_t p;
+    uint64_t send_counter;
+};
+
+
+/**
+ * One real recipient of a multi-recipient transfer: a registered Zether UA and its amount.
+ */
+struct ZetherLeg {
+    std::string to_ua;
+    std::string amount;
+};
+
+
+/**
+ * A wrap order as it was signed (`UAWrapOrder`'s named fields).
+ */
+struct WrapOrderTerms {
+    std::string from;
+    std::string wrapped_token;
+    std::string amount;
+    std::string min_minted;
+    std::string min_fill;
+    std::string fee;
+    std::string relayer;
+    std::string destination;
+    uint8_t flags;
+    std::string batch;
+    std::string nonce;
+    std::string valid_until;
+};
+
+
+/**
+ * The KEM key of version 0 a hash-commit registration carries beside its arguments.
+ */
+struct KemRecord {
+    uint64_t version;
+    /**
+     * `0x` hex: `mlkemEk ‖ x25519` (`scaas-ua` `kem_pk`)
+     */
+    std::string kem_pk;
+};
+
+
+/**
+ * What a registration carries besides the key (spec §7): the PQZ key with its `R_REG` proof, the KEM key (version 0).
+ */
+struct RegisterAttrs {
+    bool pqz_key;
+    bool kem;
+};
+
+namespace uniffi {
+struct FfiConverterGasFrom;
+} // namespace uniffi
+
+/**
+ * Where a part of a quote's gas figure came from (owner 2026-11-19), so the app and the operator see a figure not measured on
+ * the chain.
+ */
+struct GasFrom {
+    friend uniffi::FfiConverterGasFrom;
+    /**
+     * a row of the chain profile, measured on that chain
+     */
+    struct kChain {
+    };
+    /**
+     * a row of the named module table, the chain profile having opted in
+     */
+    struct kModule {
+        std::string v1;
+    };
+    /**
+     * a row of the SCaaS reference table, the chain profile having opted in; not measured on this chain
+     */
+    struct kReference {
+    };
+    /**
+     * the figure the app passed on the call
+     */
+    struct kApp {
+    };
+    /**
+     * a native send's own estimate (`eth_estimateGas`, a plain transfer's too)
+     */
+    struct kEstimate {
+    };
+    GasFrom(kChain variant): variant(variant) {}
+    GasFrom(kModule variant): variant(variant) {}
+    GasFrom(kReference variant): variant(variant) {}
+    GasFrom(kApp variant): variant(variant) {}
+    GasFrom(kEstimate variant): variant(variant) {}
+
+    GasFrom(const GasFrom &other): variant(other.variant) {}
+    GasFrom(GasFrom &&other): variant(std::move(other.variant)) {}
+
+    GasFrom &operator=(const GasFrom &other) {
+        variant = other.variant;
+        return *this;
+    }
+
+    GasFrom &operator=(GasFrom &&other) {
+        variant = std::move(other.variant);
+        return *this;
+    }
+
+    /**
+     * Returns the variant of this enum
+     */
+    const std::variant<kChain, kModule, kReference, kApp, kEstimate> &get_variant() const {
+        return variant;
+    }
+
+private:
+    std::variant<kChain, kModule, kReference, kApp, kEstimate> variant;
+
+    GasFrom();
+};
+
+
+/**
+ * A platform key's access policy (biometry of the current enrollment, invalidated by a new one: research decision 8).
+ */
+struct KeyPolicy {
+    bool biometry_current_set;
+    bool invalidated_by_enrollment;
+};
+
+
+/**
+ * A token and an amount of a liquidity order's plan.
+ */
+struct LiquidityToken {
+    std::string token;
+    std::string amount;
+};
+
+
+enum class Policy: int32_t {
+    kFailover = 1,
+    kStrictMajority = 2
+};
+
+
+struct Caps {
+    std::optional<std::string> max_fee_per_gas;
+    std::optional<uint64_t> max_gas;
+    std::optional<std::string> max_cost;
+};
+
+
+enum class EndpointList: int32_t {
+    kRpc = 1,
+    kGateways = 2,
+    kVerifiers = 3
 };
 
 namespace uniffi {
@@ -1019,118 +918,16 @@ private:
 };
 
 
-/**
- * A row's per-item part (owner 2026-11-19, I1), on a base or a verify row: `gas` (whole gas, the measured slope rounded
- * up) for each counted `item` of the operation, one of `GAS_ITEMS` (`legs`, `accounts`, `entries`, `members`,
- * `env_items`, `orders`). The row's own `gas` is its figure at a count of 0 (the line's intercept; the file states
- * `"base_count": 0`), so the quote adds `gas × count` with no offset.
- */
-struct GasPerItem {
-    std::string item;
-    uint64_t gas;
-    /**
-     * the regular part of `gas` (EIP-8037), on a base row with a `regular` figure only
-     */
-    std::optional<uint64_t> regular;
-    /**
-     * the largest count the row was measured at (`gas/generate.py`); a count above it is `GasCountUnknown`, never a line
-     * extrapolated past its points (merged-tree review M18, 2026-11-20); `None`: a row that names none (the chain's own)
-     */
-    std::optional<uint64_t> measured_max;
-};
-
-
-/**
- * A decrypted PQZ balance, for the holder only.
- */
-struct PqzBalance {
-    /**
-     * the smallest unit, decimal: what a debit at this block may spend (the account and the window `[rolled, p)`)
-     */
-    std::string amount;
-    /**
-     * the final block the words were read at
-     */
-    uint64_t block;
-    /**
-     * the window's end and the UA's `sendCounter` at that block
-     */
-    uint64_t p;
-    uint64_t send_counter;
-};
-
-
-/**
- * A position in a chain's logs: a page holds items strictly older than it.
- */
-struct Cursor {
-    uint64_t block;
-    uint64_t log_index;
-};
-
-
-/**
- * A token and an amount of a liquidity order's plan.
- */
-struct LiquidityToken {
-    std::string token;
-    std::string amount;
-};
-
-
-/**
- * Whether the platform asks for the user before it gives the item.
- */
-enum class Presence: int32_t {
-    kNone = 1,
-    kRequired = 2
-};
-
-
-/**
- * A wrap order as it was signed (`UAWrapOrder`'s named fields).
- */
-struct WrapOrderTerms {
-    std::string from;
-    std::string wrapped_token;
-    std::string amount;
-    std::string min_minted;
-    std::string min_fill;
-    std::string fee;
-    std::string relayer;
-    std::string destination;
-    uint8_t flags;
-    std::string batch;
-    std::string nonce;
-    std::string valid_until;
-};
-
-
-/**
- * An L1 data fee model (plan T38).
- */
-enum class L1Fee: int32_t {
-    /**
-     * OP Stack: `GasPriceOracle.getL1Fee(bytes)` (`0x4200…000F`) over the unsigned transaction, read at the quote's block
-     */
-    kOpStack = 1,
-    /**
-     * the L1 cost charged as gas (Arbitrum, the chain profile's `in-estimate`): a table-quoted transaction's gas limit adds
-     * `NodeInterface.gasEstimateL1Component` (`0x…C8`) over its calldata, with the margin; an estimate holds it already
-     */
-    kInEstimate = 2,
-    /**
-     * the L1 cost carried by the priority fee (Linea, the chain profile's `linea`): the fees are `linea_estimateGas`'s over the
-     * transaction, never below the chain's own
-     */
-    kLinea = 3
-};
-
-
 enum class Class: int32_t {
     kNamed = 1,
     kDefault = 2,
     kDiscovered = 3
+};
+
+
+struct KdfParams {
+    uint32_t m_kib;
+    uint32_t t;
 };
 
 
@@ -1150,22 +947,75 @@ struct NativeCap {
 
 
 /**
- * One log naming the account in an indexed field.
+ * The payment a payee fee co-signs (the contract's shape: fee none, relayer bound).
  */
-struct HistoryItem {
-    uint64_t block;
-    std::string tx_hash;
-    uint64_t log_index;
+struct Payment {
+    std::string from;
+    std::string to;
+    std::string value;
+    uint64_t valid_until;
+    std::string relayer;
+};
+
+
+/**
+ * A token of a chain profile's reviewed list (spec §8.2).
+ */
+struct ListedToken {
     /**
-     * the token that emitted it, `0x` + 40 hex lower case
+     * EVM: `0x` + 40 hex; another family: its token id as text, checked by the family's form (spec §8.7; a NEAR account)
      */
-    std::string contract;
+    std::string address;
+    std::string symbol;
+    uint8_t decimals;
+};
+
+
+/**
+ * One step of a registration carrying its PQZ key's proof as quoted at prepare (owner 2026-11-20).
+ */
+struct StepGas {
     /**
-     * `UATransfer`, `Transfer`, `PaymentSettled`, `Wrapped`, `Unwrapped`, `UnwrappedToUA`, else `unknown`
+     * `register` (or `registerWebAuthn`, `registerMsig`), with or without the proof, or `storePqzPop`
      */
-    std::string event;
-    std::vector<std::string> topics;
-    std::string data;
+    std::string entry;
+    /**
+     * the step's gas limit: max(the node's estimate, the gas table's figure), the table's with the intrinsic cost, the
+     * calldata and the margin; `None` where neither is known yet (a later step is not estimated before the one before it
+     * landed)
+     */
+    std::optional<uint64_t> gas;
+    /**
+     * the bound of its regular part (EIP-8037): the table's, plus the estimate's excess over the table's figure (review B-1);
+     * the estimate, whole, where the table has no row
+     */
+    std::optional<uint64_t> regular_gas;
+};
+
+
+/**
+ * One leg of an op 7: a registered PQZ holder and its amount (`"0"`: a decoy).
+ */
+struct PqzLeg {
+    std::string to_ua;
+    std::string amount;
+};
+
+
+/**
+ * The second marker of `remove`, for a seed whose backup is `pending`.
+ */
+struct ConfirmRemoveUnbacked {
+};
+
+
+/**
+ * A `registerWebAuthn` key, named.
+ */
+struct WebAuthnArgs {
+    std::string x;
+    std::string y;
+    std::string rp_id_hash;
 };
 
 
@@ -1184,55 +1034,147 @@ struct OpItem {
 
 
 /**
- * A `registerWebAuthn` key, named.
+ * What is known of an operation in flight (spec §13.5): none of it ends the operation.
  */
-struct WebAuthnArgs {
-    std::string x;
-    std::string y;
-    std::string rp_id_hash;
-};
-
-
-/**
- * One leg of an op 7: a registered PQZ holder and its amount (`"0"`: a decoy).
- */
-struct PqzLeg {
-    std::string to_ua;
-    std::string amount;
-};
-
-
-/**
- * A `SubjectKey` by name: `kind` 1 a passkey (`x`, `y` P-256, `rpIdHash`, `originHash`), 2 a secp256k1 key (`x` its address
- * right-aligned, the rest 0); words as `0x` + 64 hex.
- */
-struct SubjectKeyArgs {
-    uint8_t kind;
-    std::string x;
-    std::string y;
-    std::string rp_id_hash;
-    std::string origin_hash;
-};
-
-
-/**
- * The KEM key of version 0 a hash-commit registration carries beside its arguments.
- */
-struct KemRecord {
-    uint64_t version;
+enum class InFlight: int32_t {
     /**
-     * `0x` hex: `mlkemEk ‖ x25519` (`scaas-ua` `kem_pk`)
+     * signed and written, not sent yet
      */
-    std::string kem_pk;
+    kSigned = 1,
+    /**
+     * a gateway queued it
+     */
+    kQueued = 2,
+    /**
+     * every gateway it went to refused it or could not be reached (one node's `dead` covers its own sends only)
+     */
+    kGivenUpByEveryNode = 3,
+    /**
+     * the self-relay transaction was accepted by an endpoint
+     */
+    kSent = 4,
+    /**
+     * no endpoint accepted the self-relay transaction (`BroadcastRejected`, an outcome, never final)
+     */
+    kBroadcastRejected = 5,
+    /**
+     * the self-relay transaction is in a block, not final, or final and successful while the event is not read yet
+     */
+    kTxIncluded = 6,
+    /**
+     * the self-relay transaction is final and failed: the signed operation may still land by another relayer
+     */
+    kTxFinalFailed = 7,
+    /**
+     * the self-relay transaction was replaced
+     */
+    kTxReplaced = 8,
+    /**
+     * the signed operation's simulation from the payer reverted, failed or needed more gas than the confirmed quote: not sent
+     * by this SDK (owner 2026-11-19, ruling A). It is signed and may still land by another relayer until its nonce is spent or
+     * `validUntil` passes; `resend` tries again, a cancel of the lane's nonce ends it.
+     */
+    kSimRefused = 9,
+    /**
+     * imported with a profile (user-profiles spec §10.1, CLI-UPR-18): its stored state only, never read on the chain or sent
+     * until the user's word, `Op::follow_imported`
+     */
+    kImported = 10
 };
 
+namespace uniffi {
+struct FfiConverterFinality;
+} // namespace uniffi
 
 /**
- * One real recipient of a multi-recipient transfer: a registered Zether UA and its amount.
+ * The block of every decisive and decryption read (§9.4 requirement 3).
  */
-struct ZetherLeg {
-    std::string to_ua;
-    std::string amount;
+struct Finality {
+    friend uniffi::FfiConverterFinality;
+    struct kFinalized {
+    };
+    struct kDepth {
+        uint64_t v1;
+    };
+    Finality(kFinalized variant): variant(variant) {}
+    Finality(kDepth variant): variant(variant) {}
+
+    Finality(const Finality &other): variant(other.variant) {}
+    Finality(Finality &&other): variant(std::move(other.variant)) {}
+
+    Finality &operator=(const Finality &other) {
+        variant = other.variant;
+        return *this;
+    }
+
+    Finality &operator=(Finality &&other) {
+        variant = std::move(other.variant);
+        return *this;
+    }
+
+    /**
+     * Returns the variant of this enum
+     */
+    const std::variant<kFinalized, kDepth> &get_variant() const {
+        return variant;
+    }
+
+private:
+    std::variant<kFinalized, kDepth> variant;
+
+    Finality();
+};
+
+namespace uniffi {
+struct FfiConverterRescueOp;
+} // namespace uniffi
+
+/**
+ * A rescue vault's admin operation (CTR-GOV-25): `seq` the vault's shared order, from 1.
+ */
+struct RescueOp {
+    friend uniffi::FfiConverterRescueOp;
+    /**
+     * `setRescuer(seq, newRescuer)`, `new_rescuer` an address (not 0)
+     */
+    struct kSetRescuer {
+        uint64_t seq;
+        std::string new_rescuer;
+    };
+    /**
+     * `rotateAdmin(seq, newAdmin)`, `new_admin` a native UA (not 0)
+     */
+    struct kRotateAdmin {
+        uint64_t seq;
+        std::string new_admin;
+    };
+    RescueOp(kSetRescuer variant): variant(variant) {}
+    RescueOp(kRotateAdmin variant): variant(variant) {}
+
+    RescueOp(const RescueOp &other): variant(other.variant) {}
+    RescueOp(RescueOp &&other): variant(std::move(other.variant)) {}
+
+    RescueOp &operator=(const RescueOp &other) {
+        variant = other.variant;
+        return *this;
+    }
+
+    RescueOp &operator=(RescueOp &&other) {
+        variant = std::move(other.variant);
+        return *this;
+    }
+
+    /**
+     * Returns the variant of this enum
+     */
+    const std::variant<kSetRescuer, kRotateAdmin> &get_variant() const {
+        return variant;
+    }
+
+private:
+    std::variant<kSetRescuer, kRotateAdmin> variant;
+
+    RescueOp();
 };
 
 
@@ -1279,6 +1221,86 @@ struct SeedBackup {
 
 
 /**
+ * A chain family (the `scaas-rpc` readers'). Hedera is `Evm` with its chain id.
+ */
+enum class Family: int32_t {
+    kEvm = 1,
+    kSoroban = 2,
+    kSolana = 3,
+    kNear = 4,
+    kAlgorand = 5,
+    kAptos = 6,
+    kSui = 7,
+    kCosmos = 8,
+    kTon = 9
+};
+
+
+/**
+ * An L1 data fee model (plan T38).
+ */
+enum class L1Fee: int32_t {
+    /**
+     * OP Stack: `GasPriceOracle.getL1Fee(bytes)` (`0x4200…000F`) over the unsigned transaction, read at the quote's block
+     */
+    kOpStack = 1,
+    /**
+     * the L1 cost charged as gas (Arbitrum, the chain profile's `in-estimate`): a table-quoted transaction's gas limit adds
+     * `NodeInterface.gasEstimateL1Component` (`0x…C8`) over its calldata, with the margin; an estimate holds it already
+     */
+    kInEstimate = 2,
+    /**
+     * the L1 cost carried by the priority fee (Linea, the chain profile's `linea`): the fees are `linea_estimateGas`'s over the
+     * transaction, never below the chain's own
+     */
+    kLinea = 3
+};
+
+namespace uniffi {
+struct FfiConverterCredentialKind;
+} // namespace uniffi
+
+struct CredentialKind {
+    friend uniffi::FfiConverterCredentialKind;
+    struct kBearer {
+    };
+    struct kHmac {
+    };
+    struct kHeader {
+        std::string v1;
+    };
+    CredentialKind(kBearer variant): variant(variant) {}
+    CredentialKind(kHmac variant): variant(variant) {}
+    CredentialKind(kHeader variant): variant(variant) {}
+
+    CredentialKind(const CredentialKind &other): variant(other.variant) {}
+    CredentialKind(CredentialKind &&other): variant(std::move(other.variant)) {}
+
+    CredentialKind &operator=(const CredentialKind &other) {
+        variant = other.variant;
+        return *this;
+    }
+
+    CredentialKind &operator=(CredentialKind &&other) {
+        variant = std::move(other.variant);
+        return *this;
+    }
+
+    /**
+     * Returns the variant of this enum
+     */
+    const std::variant<kBearer, kHmac, kHeader> &get_variant() const {
+        return variant;
+    }
+
+private:
+    std::variant<kBearer, kHmac, kHeader> variant;
+
+    CredentialKind();
+};
+
+
+/**
  * A seed as listed: public fields of the container entry, and whether it is unlocked (its MAC checked) in this session.
  */
 struct SeedInfo {
@@ -1298,9 +1320,21 @@ struct SeedInfo {
 
 
 /**
- * The first marker of `remove`.
+ * One slot of an `msig` as the registry holds it now.
  */
-struct ConfirmRemove {
+struct MsigSlotState {
+    uint16_t kind;
+    std::string id;
+    uint16_t weight;
+    bool enabled;
+    /**
+     * accepted (CTR-UA-37; never cleared, whether enabled or not)
+     */
+    bool accepted;
+    /**
+     * `memberSigHashOf(ua, i)` (`0x` + 64 hex; zero for a slot not accepted): what a copy to another registry checks
+     */
+    std::string sig_hash;
 };
 
 
@@ -1324,383 +1358,73 @@ enum class Source: int32_t {
 
 
 /**
- * The second marker of `remove`, for a seed whose backup is `pending`.
+ * One token's balance.
  */
-struct ConfirmRemoveUnbacked {
-};
-
-
-/**
- * `create_se_key`: a new secure-element P-256 key under `policy`, named `name` beside seed `seed`.
- */
-struct CreateSeKey {
-    std::string seed;
-    std::string name;
-    KeyPolicy policy;
-};
-
-
-/**
- * An account's balances at one block.
- */
-struct Balances {
-    uint64_t block;
-    /**
-     * the native balance of an address or a native id (`None` for a derived UA: it holds no native coin)
-     */
-    std::optional<std::string> native;
-    std::vector<TokenBalance> tokens;
-};
-
-
-/**
- * A pay's `PayMeta` v3 (CTR-MTX-26): committed to by the signed `entryRef` (`metaPayId`).
- */
-struct PayMeta {
-    /**
-     * `0x` + 64 hex; `None`: derived from the pay's canonical terms (owner 2026-11-19, ruling D: a retry of the same pay takes
-     * the same pay lane, however its ids and amounts are spelt)
-     */
-    std::optional<std::string> salt;
-    /**
-     * a UUIDv7 in its text form, or `0x` + 64 hex; `None`: no number
-     */
-    std::optional<std::string> pay_no;
-    /**
-     * store the payment's record under `pay_no` on chain
-     */
-    bool save;
-    PayBody body;
-};
-
-
-/**
- * `vault.derive_from_signature`'s request (root (c)): the external wallet's account and the seed-set number `set` it signed
- * for, its two signatures of [`Vault::key_derivation_typed_data`] (65 bytes each; a 64-byte EIP-2098 one goes through
- * [`Vault::signature_from_compact`] first), the derivation passphrase (≥ 10 code points), the new seed's label and vault
- * passphrase.
- */
-struct DeriveFromSignature {
-    std::string label;
-    /**
-     * `0x` and 40 hex digits, any case
-     */
-    std::string account;
-    uint32_t set;
-    std::shared_ptr<SecretBytes> signature1;
-    std::shared_ptr<SecretBytes> signature2;
-    std::shared_ptr<SecretBytes> derivation_passphrase;
-    std::shared_ptr<SecretBytes> vault_passphrase;
-};
-
-
-/**
- * A page of history.
- */
-struct HistoryPage {
-    std::vector<HistoryItem> items;
-    /**
-     * on the first page (`before` none) only
-     */
-    std::vector<OpItem> ops;
-    /**
-     * where the next page starts; `None` after block 0
-     */
-    std::optional<Cursor> next;
-};
-
-
-/**
- * An `msig` structure: the threshold and the members, in slot order.
- */
-struct MsigStructureArgs {
-    uint16_t threshold;
-    std::vector<MsigMemberArgs> members;
-};
-
-
-/**
- * The sources of a quote's figure: its base row's and its verify row's (owner 2026-11-19, part 3b). An app's figure, one
- * total, is `App` for both; a native send's estimate `Estimate` for both.
- */
-struct GasSources {
-    GasFrom base;
-    GasFrom verify;
-};
-
-
-/**
- * How an item is kept: on this device only, out of cloud backups, behind user presence.
- */
-struct StorePolicy {
-    bool device_only;
-    bool no_cloud_backup;
-    Presence user_presence;
-};
-
-namespace uniffi {
-struct FfiConverterUnlock;
-} // namespace uniffi
-
-/**
- * How a seed opens (spec §6.10). `Passkey` and `Platform` go through the seed's PRF envelope (plan T7).
- */
-struct Unlock {
-    friend uniffi::FfiConverterUnlock;
-    struct kPassphrase {
-        std::shared_ptr<SecretBytes> v1;
-    };
-    struct kPasskey {
-    };
-    struct kPlatform {
-    };
-    Unlock(kPassphrase variant): variant(variant) {}
-    Unlock(kPasskey variant): variant(variant) {}
-    Unlock(kPlatform variant): variant(variant) {}
-
-    Unlock(const Unlock &other): variant(other.variant) {}
-    Unlock(Unlock &&other): variant(std::move(other.variant)) {}
-
-    Unlock &operator=(const Unlock &other) {
-        variant = other.variant;
-        return *this;
-    }
-
-    Unlock &operator=(Unlock &&other) {
-        variant = std::move(other.variant);
-        return *this;
-    }
-
-    /**
-     * Returns the variant of this enum
-     */
-    const std::variant<kPassphrase, kPasskey, kPlatform> &get_variant() const {
-        return variant;
-    }
-
-private:
-    std::variant<kPassphrase, kPasskey, kPlatform> variant;
-
-    Unlock();
-};
-
-
-/**
- * `vault.generate`'s request: the seed's label and its new vault passphrase (vault v1's rule).
- */
-struct Generate {
-    std::string label;
-    std::shared_ptr<SecretBytes> vault_passphrase;
-};
-
-
-/**
- * `UAZetherUnshieldUnwrap` (`WRAPPED_ZETHER`): `amount` out of the holder's Zether account, unwrapped by leg `underlying` to
- * `recipient` (a 32-byte id: a native address zero-padded, or a derived UA in the leg's own ledger), at least `min_out` of
- * the leg. The burn proof binds `recipient` and `amount` (the contract's `unshieldWith(b, proof, x.amount, x.recipient, …)`);
- * the relayed form binds the envelope, never `unwrapBinding` (the direct call's).
- */
-struct ZetherUnshieldUnwrap {
-    std::string seed;
-    uint32_t account;
-    std::string chain;
-    std::string token;
-    std::string batch;
-    std::string underlying;
-    std::string recipient;
-    std::string amount;
-    std::string min_out;
-    uint64_t valid_until_block;
-    Envelope envelope;
-    std::optional<uint32_t> table_bits;
-    std::optional<uint32_t> bound_bits;
-};
-
-
-/**
- * `vault.remove`'s request.
- */
-struct Remove {
-    std::string seed;
-    ConfirmRemove confirm;
-    std::optional<ConfirmRemoveUnbacked> unbacked;
-};
-
-
-/**
- * A registration carrying its PQZ key's proof as the SDK quoted it at prepare (owner 2026-11-20): one transaction, or two
- * (`register` without the proof, then `storePqzPop`, F22's restart-safe flow) when the one transaction's gas is above half
- * the chain's block gas limit or its regular gas above the per-transaction cap; each step's gas and the total.
- */
-struct RegistrationGas {
-    /**
-     * 1 or 2
-     */
-    uint32_t transactions;
-    /**
-     * the steps prepared, in the order they land (after a restart between the two, the second alone)
-     */
-    std::vector<StepGas> steps;
-    /**
-     * the steps' gas added; `None` when a step's is not known
-     */
-    std::optional<uint64_t> total_gas;
-};
-
-
-/**
- * Every key version's balance of `signer` on `token` and their sum (P-T16-5): versions `0..=latest`, `latest` the registry's
- * `pqzVersions` word read with version 0's words; each version a [`super::Confidential::pqz_balance`] read of its own fixed
- * word set (R1 to R7), decrypted by its own key.
- */
-struct PqzBalanceAll {
-    /**
-     * the sum, decimal
-     */
-    std::string amount;
-    /**
-     * version `i`'s balance at index `i`
-     */
-    std::vector<PqzBalance> versions;
-};
-
-
-/**
- * `UAAttrs`, named.
- */
-struct AttrsArgs {
-    std::string pqz_key;
-    std::string pqz_pop_hash;
-    KemArgs kem;
-    std::string kem_pk_hash;
-};
-
-
-/**
- * `UAZetherTransferSingle`: `amount` from the holder's Zether account (`seed`, `account`) to `to_ua` (a registered Zether
- * UA), the proof valid until block `valid_until_block`.
- */
-struct ZetherTransfer {
-    std::string seed;
-    uint32_t account;
-    std::string chain;
-    std::string token;
-    std::string batch;
-    std::string to_ua;
-    std::string amount;
-    uint64_t valid_until_block;
-    Envelope envelope;
-    /**
-     * the BSGS bits of the balance the proof needs (`None`: the facade's defaults)
-     */
-    std::optional<uint32_t> table_bits;
-    std::optional<uint32_t> bound_bits;
-};
-
-
-/**
- * `UAZetherUnshield`: `amount` out of the holder's Zether account to `recipient` (a 32-byte id).
- */
-struct ZetherUnshield {
-    std::string seed;
-    uint32_t account;
-    std::string chain;
-    std::string token;
-    std::string batch;
-    std::string recipient;
-    std::string amount;
-    uint64_t valid_until_block;
-    Envelope envelope;
-    std::optional<uint32_t> table_bits;
-    std::optional<uint32_t> bound_bits;
-};
-
-
-/**
- * `vault.import_words`'s request: 12 to 24 English words as a secret.
- */
-struct ImportWords {
-    std::string label;
-    std::shared_ptr<SecretBytes> words;
-    std::shared_ptr<SecretBytes> vault_passphrase;
-};
-
-
-/**
- * A new seed and its one reveal.
- */
-struct NewSeed {
-    SeedInfo info;
-    std::shared_ptr<SeedBackup> backup;
-};
-
-
-/**
- * A DEX of the chain profile (NET-ALL-24): its address, its liquidity mark (a module of group 11 among its `modules()`,
- * CTR-DEX-30) and the position readers reviewed for it, each beside its position manager.
- */
-struct ListedDex {
-    /**
-     * `0x` + 40 hex
-     */
+struct TokenBalance {
     std::string address;
-    bool liquidity;
-    std::vector<PositionReader> position_readers;
+    std::string display;
+    uint8_t decimals;
+    /**
+     * the smallest unit, decimal; empty when `unknown` is set
+     */
+    std::string amount;
+    /**
+     * set when the balance cannot be read, with its reason (owner 2026-11-23, T26 B2-15: a frozen TON jetton wallet,
+     * `frozen`): the amount is unknown, never a false 0
+     */
+    std::optional<std::string> unknown;
 };
 
-namespace uniffi {
-struct FfiConverterExecuteCall;
-} // namespace uniffi
 
 /**
- * A mandate wallet's call (spec §13.2): decoded, or opaque under the marker.
+ * The payer's `UASig` over the payment (no members).
  */
-struct ExecuteCall {
-    friend uniffi::FfiConverterExecuteCall;
+struct PayerAuth {
     /**
-     * an ERC-20 `transfer(to, amount)` of `token` held by the wallet
+     * `0x` hex; `0x` for a native id
      */
-    struct kTransfer {
-        std::string token;
-        std::string to;
-        std::string amount;
-    };
-    /**
-     * any other call: `OpaqueCallRefused` without the marker
-     */
-    struct kOpaque {
-        std::string target;
-        std::string value;
-        std::string data;
-        std::optional<AllowOpaqueCall> allow;
-    };
-    ExecuteCall(kTransfer variant): variant(variant) {}
-    ExecuteCall(kOpaque variant): variant(variant) {}
+    std::string key_data;
+    std::string signature;
+};
 
-    ExecuteCall(const ExecuteCall &other): variant(other.variant) {}
-    ExecuteCall(ExecuteCall &&other): variant(std::move(other.variant)) {}
 
-    ExecuteCall &operator=(const ExecuteCall &other) {
-        variant = other.variant;
-        return *this;
-    }
+namespace uniffi {
+    struct FfiConverterSecretBytes;
+} // namespace uniffi
 
-    ExecuteCall &operator=(ExecuteCall &&other) {
-        variant = std::move(other.variant);
-        return *this;
-    }
+struct SecretBytes {
+    friend uniffi::FfiConverterSecretBytes;
 
-    /**
-     * Returns the variant of this enum
-     */
-    const std::variant<kTransfer, kOpaque> &get_variant() const {
-        return variant;
-    }
+    SecretBytes() = delete;
 
-private:
-    std::variant<kTransfer, kOpaque> variant;
+    SecretBytes(SecretBytes &&) = delete;
 
-    ExecuteCall();
+    SecretBytes &operator=(const SecretBytes &) = delete;
+    SecretBytes &operator=(SecretBytes &&) = delete;
+
+    ~SecretBytes();
+
+    private:
+    SecretBytes(const SecretBytes &);
+
+    SecretBytes(uint64_t);
+
+    uint64_t _uniffi_internal_clone_handle() const;
+
+    uint64_t instance = 0;
+};
+
+
+/**
+ * A `SubjectKey` by name: `kind` 1 a passkey (`x`, `y` P-256, `rpIdHash`, `originHash`), 2 a secp256k1 key (`x` its address
+ * right-aligned, the rest 0); words as `0x` + 64 hex.
+ */
+struct SubjectKeyArgs {
+    uint8_t kind;
+    std::string x;
+    std::string y;
+    std::string rp_id_hash;
+    std::string origin_hash;
 };
 
 
@@ -1735,297 +1459,19 @@ struct GasVerify {
 
 
 /**
- * `vault.derive_from_key`'s request (root (d)): a 32-byte key of `network` (`evm` only: `Argument` otherwise), the derivation
- * passphrase (empty, or ≥ 10 code points), the seed-set number `index`, the new seed's label and vault passphrase.
+ * Every key version's balance of `signer` on `token` and their sum (P-T16-5): versions `0..=latest`, `latest` the registry's
+ * `pqzVersions` word read with version 0's words; each version a [`super::Confidential::pqz_balance`] read of its own fixed
+ * word set (R1 to R7), decrypted by its own key.
  */
-struct DeriveFromKey {
-    std::string label;
-    std::string network;
-    std::shared_ptr<SecretBytes> key;
-    std::shared_ptr<SecretBytes> derivation_passphrase;
-    uint32_t index;
-    std::shared_ptr<SecretBytes> vault_passphrase;
-};
-
-
-/**
- * A signed operation handed off (spec §27.5 (c)): the operation's named fields as signed (canonical), its signature in the
- * entry's form, the signer's subject id and kind. It holds no secret; who holds it can land it, never redirect it.
- */
-struct SignedOpBlob {
+struct PqzBalanceAll {
     /**
-     * 1
+     * the sum, decimal
      */
-    uint32_t v;
+    std::string amount;
     /**
-     * the chain profile's `chain_uid` (`0x` + 64 hex)
+     * version `i`'s balance at index `i`
      */
-    std::string chain_uid;
-    /**
-     * `evm`, `soroban`
-     */
-    std::string family;
-    /**
-     * the domain's contract, the token (`0x` + 40 hex; a `C…` on Soroban)
-     */
-    std::string contract;
-    /**
-     * the contract function (`mtxPay`, `mtxCancelNonce`, …; `pay`, `transfer`, `burn` on Soroban)
-     */
-    std::string entry;
-    /**
-     * the signed struct
-     */
-    std::string name;
-    /**
-     * the domain kind (`token`)
-     */
-    std::string kind;
-    /**
-     * the struct's fields, canonical (an unbound `relayer` and `feeRecipient` 0)
-     */
-    Value message;
-    /**
-     * what the entry takes unsigned beside them (a pay's `meta`, …)
-     */
-    Value extra;
-    /**
-     * the signature in the entry's form (`bytes`, a `UASig`)
-     */
-    Value signature;
-    /**
-     * the signer's subject id (the lane's `from`)
-     */
-    std::string signer;
-    /**
-     * the signer's kind (a UA kind, 0 a native EVM key)
-     */
-    uint16_t signer_kind;
-    /**
-     * the transfer on ids (`mtxExecuteTransfer`)
-     */
-    bool ids;
-};
-
-
-/**
- * A verdict request (spec §9.3): the verifier's named fields of the operation (`op`: `{entry, args, binding?, amount?,
- * recipient?, unwrap?}`, the proof-carrying entry and its argument struct, as `POST /v1/pqz-verdict` takes them), the
- * statement the token rebuilds and the proof, `0x` hex.
- */
-struct PqzVerdictRequest {
-    std::string chain;
-    std::string token;
-    Value op;
-    std::string statement;
-    std::string proof;
-};
-
-
-/**
- * `vault.derive_child`'s request: a stored seed (never a hidden set), the child's label and vault passphrase.
- */
-struct DeriveChild {
-    std::string parent;
-    std::string label;
-    std::shared_ptr<SecretBytes> vault_passphrase;
-};
-
-
-/**
- * A base row (gas table v2, owner 2026-11-19): the execution gas of `entry` (`mtxCancelNonce`, `mtxExecuteTransfer`, …) on a
- * contract of domain kind `kind` (`token`, `zether`, `pqz`, `wallet`, `account`, `dex`, `gov_router`), on a lane whose nonce
- * is 0 (`fresh`) or above, signed by the reference signer, a native EVM key (its path makes no registry call).
- */
-struct GasBase {
-    std::string entry;
-    std::string kind;
-    bool fresh;
-    uint64_t gas;
-    /**
-     * the part that grows with an input's length (owner 2026-11-19, ruling B)
-     */
-    std::optional<GasPerByte> per_byte;
-    /**
-     * the fixed gas added when the operation saves its `PayMeta` record (owner 2026-11-19, ruling 1)
-     */
-    std::optional<uint64_t> save;
-    /**
-     * the gas added when the operation's fee is > 0, measured paying a recipient holding nothing (owner 2026-11-19, ruling 3)
-     */
-    std::optional<uint64_t> fee_extra;
-    /**
-     * the regular gas a derived-UA signer adds on this entry over the native reference signer, beyond its verify row (owner
-     * 2026-11-19, A1: a derived id's ledger debit); added when the signer is a derived UA. `None`: nothing added
-     */
-    std::optional<uint64_t> ua_extra;
-    /**
-     * the part that grows with a count the operation names (owner 2026-11-19, I1); `None`: no count, nothing added
-     */
-    std::optional<GasPerItem> per_item;
-    /**
-     * the row's regular gas, its figure's part EIP-7825's per-transaction cap holds under EIP-8037 (controller call, owner
-     * auto-run 2026-11-19; at a count of 0 on a counted row, whose `per_item` then carries its slope); `None`: the whole
-     * figure is held to the cap
-     */
-    std::optional<uint64_t> regular;
-};
-
-
-/**
- * The SDK's caps and queues (spec §4). The fee caps are the app's to set for its chains; the defaults below are a floor
- * against a runaway quote, never a value assumed of a chain.
- */
-struct Limits {
-    /**
-     * decimal wei
-     */
-    std::string max_fee_per_gas;
-    uint64_t max_gas;
-    /**
-     * decimal wei
-     */
-    std::string max_cost;
-    uint64_t watch_poll_ms;
-    /**
-     * accounts × chains × tokens per poll
-     */
-    uint32_t max_watch;
-    /**
-     * scrypt, Argon2id, proofs, slow key generation at once
-     */
-    uint32_t max_concurrent_heavy;
-    /**
-     * the longest an operation's `validUntil` may lie ahead of the SDK's clock, in seconds (the signing check's window), where
-     * a chain profile names none
-     */
-    uint64_t max_valid_secs;
-    uint32_t event_queue;
-    /**
-     * how long a terminal operation row stays in `sdk.state` after it ended, in seconds (default 90 days); a non-terminal row
-     * is never pruned (owner 2026-11-19, T13b ruling 2)
-     */
-    uint64_t state_retention_secs;
-    /**
-     * the most a family's native transaction may cost its payer, per chain profile, as a decimal string in the chain's
-     * smallest unit (spec §27.5 (e): fee + storage + forward; plan T41): never from an endpoint. A chain without its row
-     * spends nothing natively (`FeeAboveCap`: fail closed). EVM's self-relay keeps `max_cost`
-     */
-    std::vector<NativeCap> max_native_cost;
-};
-
-
-/**
- * The envelope of an owner statement's relayed form (`UARollOverSigned`, `UASetRollOverMode`): the Zether UA's own lane.
- */
-struct OwnerRelay {
-    std::string batch;
-    Envelope envelope;
-};
-
-namespace uniffi {
-struct FfiConverterEndpointAuth;
-} // namespace uniffi
-
-struct EndpointAuth {
-    friend uniffi::FfiConverterEndpointAuth;
-    struct kBearer {
-        Secret v1;
-    };
-    struct kHmac {
-        Secret v1;
-    };
-    struct kHeader {
-        std::string name;
-        Secret value;
-    };
-    EndpointAuth(kBearer variant): variant(variant) {}
-    EndpointAuth(kHmac variant): variant(variant) {}
-    EndpointAuth(kHeader variant): variant(variant) {}
-
-    EndpointAuth(const EndpointAuth &other): variant(other.variant) {}
-    EndpointAuth(EndpointAuth &&other): variant(std::move(other.variant)) {}
-
-    EndpointAuth &operator=(const EndpointAuth &other) {
-        variant = other.variant;
-        return *this;
-    }
-
-    EndpointAuth &operator=(EndpointAuth &&other) {
-        variant = std::move(other.variant);
-        return *this;
-    }
-
-    /**
-     * Returns the variant of this enum
-     */
-    const std::variant<kBearer, kHmac, kHeader> &get_variant() const {
-        return variant;
-    }
-
-private:
-    std::variant<kBearer, kHmac, kHeader> variant;
-
-    EndpointAuth();
-};
-
-
-/**
- * One reviewed value: its name (a path for a nested field, `payment.value`), the value as signed, its display form.
- */
-struct ReviewField {
-    std::string name;
-    std::string value;
-    std::string display;
-    Source source;
-};
-
-
-/**
- * `vault.import_key`'s request (spec §6.7): a classical private key of `network` (32 bytes) as a leaf of a seed, sealed as the
- * new label vault `native-import:<network>:<n>` under the seed's vault passphrase.
- */
-struct ImportKey {
-    std::string seed;
-    /**
-     * `ua-rs`'s network name (`evm`, `cosmos`, `hedera_ecdsa`, `hedera_ed25519`, `sui`, `stellar`, `ton`, `aptos`, `solana`)
-     */
-    std::string network;
-    std::shared_ptr<SecretBytes> secret;
-    std::shared_ptr<SecretBytes> vault_passphrase;
-};
-
-
-/**
- * A prepared update: its write and `scaas-ua`'s warnings (`plan_msig_update`, none a refusal), in their `Debug` form.
- */
-struct MsigUpdatePlan {
-    std::shared_ptr<RegistryWrite> write;
-    std::vector<std::string> warnings;
-};
-
-
-/**
- * `UAZetherTransfer` / `UAZetherTransferCompact`: the real `recipients` and `decoys` legs of amount 0 drawn uniformly from
- * the registry's `0x0141` list (CTR-UA-29, the default), every leg's position shuffled. `decoy_fee`: the per-leg fee the
- * token pays (decimal, `"0"` none; the token's `minDecoyFee` is the contract's check). `ua_signer_gas`: the Zether UA's
- * verify gas the prover's gas-cap check adds for the relayed build (zether-prover `uaSignerGas`), the app's figure: a verify
- * row for `0x0141` in the gas tables (chain → module → reference) wins over it (owner 2026-11-19, P1).
- */
-struct ZetherTransferMulti {
-    std::string seed;
-    uint32_t account;
-    std::string chain;
-    std::string token;
-    std::string batch;
-    std::vector<ZetherLeg> recipients;
-    uint32_t decoys;
-    std::string decoy_fee;
-    uint64_t ua_signer_gas;
-    uint64_t valid_until_block;
-    Envelope envelope;
-    std::optional<uint32_t> table_bits;
-    std::optional<uint32_t> bound_bits;
+    std::vector<PqzBalance> versions;
 };
 
 namespace uniffi {
@@ -2102,6 +1548,341 @@ private:
     OpState();
 };
 
+
+/**
+ * A pay's `PayMeta` v3 (CTR-MTX-26): committed to by the signed `entryRef` (`metaPayId`).
+ */
+struct PayMeta {
+    /**
+     * `0x` + 64 hex; `None`: derived from the pay's canonical terms (owner 2026-11-19, ruling D: a retry of the same pay takes
+     * the same pay lane, however its ids and amounts are spelt)
+     */
+    std::optional<std::string> salt;
+    /**
+     * a UUIDv7 in its text form, or `0x` + 64 hex; `None`: no number
+     */
+    std::optional<std::string> pay_no;
+    /**
+     * store the payment's record under `pay_no` on chain
+     */
+    bool save;
+    PayBody body;
+};
+
+
+/**
+ * `vault.import_words`'s request: 12 to 24 English words as a secret.
+ */
+struct ImportWords {
+    std::string label;
+    std::shared_ptr<SecretBytes> words;
+    std::shared_ptr<SecretBytes> vault_passphrase;
+};
+
+namespace uniffi {
+struct FfiConverterSetting;
+} // namespace uniffi
+
+struct Setting {
+    friend uniffi::FfiConverterSetting;
+    struct kCaps {
+        std::optional<std::string> chain;
+        Caps caps;
+    };
+    struct kDefaultChain {
+        std::string v1;
+    };
+    struct kStrictMajority {
+        std::string v1;
+    };
+    struct kEndpoint {
+        std::string chain;
+        EndpointList list;
+        std::string label;
+        std::optional<std::string> host;
+    };
+    struct kFirst {
+        std::string chain;
+        EndpointList list;
+        std::string label;
+    };
+    struct kIdleLock {
+        uint64_t v1;
+    };
+    struct kClipboard {
+    };
+    Setting(kCaps variant): variant(variant) {}
+    Setting(kDefaultChain variant): variant(variant) {}
+    Setting(kStrictMajority variant): variant(variant) {}
+    Setting(kEndpoint variant): variant(variant) {}
+    Setting(kFirst variant): variant(variant) {}
+    Setting(kIdleLock variant): variant(variant) {}
+    Setting(kClipboard variant): variant(variant) {}
+
+    Setting(const Setting &other): variant(other.variant) {}
+    Setting(Setting &&other): variant(std::move(other.variant)) {}
+
+    Setting &operator=(const Setting &other) {
+        variant = other.variant;
+        return *this;
+    }
+
+    Setting &operator=(Setting &&other) {
+        variant = std::move(other.variant);
+        return *this;
+    }
+
+    /**
+     * Returns the variant of this enum
+     */
+    const std::variant<kCaps, kDefaultChain, kStrictMajority, kEndpoint, kFirst, kIdleLock, kClipboard> &get_variant() const {
+        return variant;
+    }
+
+private:
+    std::variant<kCaps, kDefaultChain, kStrictMajority, kEndpoint, kFirst, kIdleLock, kClipboard> variant;
+
+    Setting();
+};
+
+
+/**
+ * `vault.derive_from_signature`'s request (root (c)): the external wallet's account and the seed-set number `set` it signed
+ * for, its two signatures of [`Vault::key_derivation_typed_data`] (65 bytes each; a 64-byte EIP-2098 one goes through
+ * [`Vault::signature_from_compact`] first), the derivation passphrase (≥ 10 code points), the new seed's label and vault
+ * passphrase.
+ */
+struct DeriveFromSignature {
+    std::string label;
+    /**
+     * `0x` and 40 hex digits, any case
+     */
+    std::string account;
+    uint32_t set;
+    std::shared_ptr<SecretBytes> signature1;
+    std::shared_ptr<SecretBytes> signature2;
+    std::shared_ptr<SecretBytes> derivation_passphrase;
+    std::shared_ptr<SecretBytes> vault_passphrase;
+};
+
+namespace uniffi {
+struct FfiConverterEndpointAuth;
+} // namespace uniffi
+
+struct EndpointAuth {
+    friend uniffi::FfiConverterEndpointAuth;
+    struct kBearer {
+        Secret v1;
+    };
+    struct kHmac {
+        Secret v1;
+    };
+    struct kHeader {
+        std::string name;
+        Secret value;
+    };
+    EndpointAuth(kBearer variant): variant(variant) {}
+    EndpointAuth(kHmac variant): variant(variant) {}
+    EndpointAuth(kHeader variant): variant(variant) {}
+
+    EndpointAuth(const EndpointAuth &other): variant(other.variant) {}
+    EndpointAuth(EndpointAuth &&other): variant(std::move(other.variant)) {}
+
+    EndpointAuth &operator=(const EndpointAuth &other) {
+        variant = other.variant;
+        return *this;
+    }
+
+    EndpointAuth &operator=(EndpointAuth &&other) {
+        variant = std::move(other.variant);
+        return *this;
+    }
+
+    /**
+     * Returns the variant of this enum
+     */
+    const std::variant<kBearer, kHmac, kHeader> &get_variant() const {
+        return variant;
+    }
+
+private:
+    std::variant<kBearer, kHmac, kHeader> variant;
+
+    EndpointAuth();
+};
+
+
+/**
+ * `vault.import_key`'s request (spec §6.7): a classical private key of `network` (32 bytes) as a leaf of a seed, sealed as the
+ * new label vault `native-import:<network>:<n>` under the seed's vault passphrase.
+ */
+struct ImportKey {
+    std::string seed;
+    /**
+     * `ua-rs`'s network name (`evm`, `cosmos`, `hedera_ecdsa`, `hedera_ed25519`, `sui`, `stellar`, `ton`, `aptos`, `solana`)
+     */
+    std::string network;
+    std::shared_ptr<SecretBytes> secret;
+    std::shared_ptr<SecretBytes> vault_passphrase;
+    /**
+     * user-profiles spec §7.4, CLI-UPR-24 (plan W7): a key lock, the key sealed under this passphrase of its own
+     * ([`Vault::import_key_locked`]); `None`: under the seed's unlock
+     */
+    std::shared_ptr<SecretBytes> key_passphrase;
+};
+
+
+/**
+ * The envelope of an owner statement's relayed form (`UARollOverSigned`, `UASetRollOverMode`): the Zether UA's own lane.
+ */
+struct OwnerRelay {
+    std::string batch;
+    Envelope envelope;
+};
+
+namespace uniffi {
+struct FfiConverterUnlock;
+} // namespace uniffi
+
+/**
+ * How a seed opens (spec §6.10). `Passkey` and `Platform` go through the seed's PRF envelope (plan T7).
+ */
+struct Unlock {
+    friend uniffi::FfiConverterUnlock;
+    struct kPassphrase {
+        std::shared_ptr<SecretBytes> v1;
+    };
+    struct kPasskey {
+    };
+    struct kPlatform {
+    };
+    Unlock(kPassphrase variant): variant(variant) {}
+    Unlock(kPasskey variant): variant(variant) {}
+    Unlock(kPlatform variant): variant(variant) {}
+
+    Unlock(const Unlock &other): variant(other.variant) {}
+    Unlock(Unlock &&other): variant(std::move(other.variant)) {}
+
+    Unlock &operator=(const Unlock &other) {
+        variant = other.variant;
+        return *this;
+    }
+
+    Unlock &operator=(Unlock &&other) {
+        variant = std::move(other.variant);
+        return *this;
+    }
+
+    /**
+     * Returns the variant of this enum
+     */
+    const std::variant<kPassphrase, kPasskey, kPlatform> &get_variant() const {
+        return variant;
+    }
+
+private:
+    std::variant<kPassphrase, kPasskey, kPlatform> variant;
+
+    Unlock();
+};
+
+
+/**
+ * A verdict request (spec §9.3): the verifier's named fields of the operation (`op`: `{entry, args, binding?, amount?,
+ * recipient?, unwrap?}`, the proof-carrying entry and its argument struct, as `POST /v1/pqz-verdict` takes them), the
+ * statement the token rebuilds and the proof, `0x` hex.
+ */
+struct PqzVerdictRequest {
+    std::string chain;
+    std::string token;
+    Value op;
+    std::string statement;
+    std::string proof;
+};
+
+
+/**
+ * A registration carrying its PQZ key's proof as the SDK quoted it at prepare (owner 2026-11-20): one transaction, or two
+ * (`register` without the proof, then `storePqzPop`, F22's restart-safe flow) when the one transaction's gas is above half
+ * the chain's block gas limit or its regular gas above the per-transaction cap; each step's gas and the total.
+ */
+struct RegistrationGas {
+    /**
+     * 1 or 2
+     */
+    uint32_t transactions;
+    /**
+     * the steps prepared, in the order they land (after a restart between the two, the second alone)
+     */
+    std::vector<StepGas> steps;
+    /**
+     * the steps' gas added; `None` when a step's is not known
+     */
+    std::optional<uint64_t> total_gas;
+};
+
+
+/**
+ * The SDK's caps and queues (spec §4). The fee caps are the app's to set for its chains; the defaults below are a floor
+ * against a runaway quote, never a value assumed of a chain.
+ */
+struct Limits {
+    /**
+     * decimal wei
+     */
+    std::string max_fee_per_gas;
+    /**
+     * the total cap of a transaction's gas limit, regular + EIP-8037 state gas (ARCH-POS-33): `None` the chain's block gas
+     * limit (half of it where a rule names half the block: a registry write's step, a group registration); a value lowers it
+     */
+    std::optional<uint64_t> max_gas;
+    /**
+     * the cap of a transaction's regular gas (ARCH-POS-33): `None` the chain profile's `tx_gas_cap` (none where it names
+     * none); a value lowers it
+     */
+    std::optional<uint64_t> max_regular_gas;
+    /**
+     * decimal wei
+     */
+    std::string max_cost;
+    uint64_t watch_poll_ms;
+    /**
+     * accounts × chains × tokens per poll
+     */
+    uint32_t max_watch;
+    /**
+     * scrypt, Argon2id, proofs, slow key generation at once
+     */
+    uint32_t max_concurrent_heavy;
+    /**
+     * the longest an operation's `validUntil` may lie ahead of the SDK's clock, in seconds (the signing check's window), where
+     * a chain profile names none
+     */
+    uint64_t max_valid_secs;
+    uint32_t event_queue;
+    /**
+     * how long a terminal operation row stays in `sdk.state` after it ended, in seconds (default 90 days); a non-terminal row
+     * is never pruned (owner 2026-11-19, T13b ruling 2)
+     */
+    uint64_t state_retention_secs;
+    /**
+     * the most a family's native transaction may cost its payer, per chain profile, as a decimal string in the chain's
+     * smallest unit (spec §27.5 (e): fee + storage + forward; plan T41): never from an endpoint. A chain without its row
+     * spends nothing natively (`FeeAboveCap`: fail closed). EVM's self-relay keeps `max_cost`
+     */
+    std::vector<NativeCap> max_native_cost;
+};
+
+
+/**
+ * `vault.derive_child`'s request: a stored seed (never a hidden set), the child's label and vault passphrase.
+ */
+struct DeriveChild {
+    std::string parent;
+    std::string label;
+    std::shared_ptr<SecretBytes> vault_passphrase;
+};
+
 namespace uniffi {
 struct FfiConverterSmartCall;
 } // namespace uniffi
@@ -2167,6 +1948,143 @@ private:
 
 
 /**
+ * A DEX of the chain profile (NET-ALL-24): its address, its liquidity mark (a module of group 11 among its `modules()`,
+ * CTR-DEX-30) and the position readers reviewed for it, each beside its position manager.
+ */
+struct ListedDex {
+    /**
+     * `0x` + 40 hex
+     */
+    std::string address;
+    bool liquidity;
+    std::vector<PositionReader> position_readers;
+};
+
+
+/**
+ * A signed operation handed off (spec §27.5 (c)): the operation's named fields as signed (canonical), its signature in the
+ * entry's form, the signer's subject id and kind. It holds no secret; who holds it can land it, never redirect it.
+ */
+struct SignedOpBlob {
+    /**
+     * 1
+     */
+    uint32_t v;
+    /**
+     * the chain profile's `chain_uid` (`0x` + 64 hex)
+     */
+    std::string chain_uid;
+    /**
+     * `evm`, `soroban`
+     */
+    std::string family;
+    /**
+     * the domain's contract, the token (`0x` + 40 hex; a `C…` on Soroban)
+     */
+    std::string contract;
+    /**
+     * the contract function (`mtxPay`, `mtxCancelNonce`, …; `pay`, `transfer`, `burn` on Soroban)
+     */
+    std::string entry;
+    /**
+     * the signed struct
+     */
+    std::string name;
+    /**
+     * the domain kind (`token`)
+     */
+    std::string kind;
+    /**
+     * the struct's fields, canonical (an unbound `relayer` and `feeRecipient` 0)
+     */
+    Value message;
+    /**
+     * what the entry takes unsigned beside them (a pay's `meta`, …)
+     */
+    Value extra;
+    /**
+     * the signature in the entry's form (`bytes`, a `UASig`)
+     */
+    Value signature;
+    /**
+     * the signer's subject id (the lane's `from`)
+     */
+    std::string signer;
+    /**
+     * the signer's kind (a UA kind, 0 a native EVM key)
+     */
+    uint16_t signer_kind;
+    /**
+     * the transfer on ids (`mtxExecuteTransfer`)
+     */
+    bool ids;
+};
+
+
+/**
+ * How an item is kept: on this device only, out of cloud backups, behind user presence.
+ */
+struct StorePolicy {
+    bool device_only;
+    bool no_cloud_backup;
+    Presence user_presence;
+};
+
+
+/**
+ * `vault.generate`'s request: the seed's label and its new vault passphrase (vault v1's rule).
+ */
+struct Generate {
+    std::string label;
+    std::shared_ptr<SecretBytes> vault_passphrase;
+};
+
+
+/**
+ * A new seed and its one reveal.
+ */
+struct NewSeed {
+    SeedInfo info;
+    std::shared_ptr<SeedBackup> backup;
+};
+
+
+/**
+ * `UAZetherTransfer` / `UAZetherTransferCompact`: the real `recipients` and `decoys` legs of amount 0 drawn uniformly from
+ * the registry's `0x0141` list (CTR-UA-29, the default), every leg's position shuffled. `decoy_fee`: the per-leg fee the
+ * token pays (decimal, `"0"` none; the token's `minDecoyFee` is the contract's check). `ua_signer_gas`: the Zether UA's
+ * verify gas the prover's gas-cap check adds for the relayed build (zether-prover `uaSignerGas`), the app's figure: a verify
+ * row for `0x0141` in the gas tables (chain → module → reference) wins over it (owner 2026-11-19, P1).
+ */
+struct ZetherTransferMulti {
+    std::string seed;
+    uint32_t account;
+    std::string chain;
+    std::string token;
+    std::string batch;
+    std::vector<ZetherLeg> recipients;
+    uint32_t decoys;
+    std::string decoy_fee;
+    uint64_t ua_signer_gas;
+    uint64_t valid_until_block;
+    Envelope envelope;
+    std::optional<uint32_t> table_bits;
+    std::optional<uint32_t> bound_bits;
+};
+
+
+/**
+ * One reviewed value: its name (a path for a nested field, `payment.value`), the value as signed, its display form.
+ */
+struct ReviewField {
+    std::string name;
+    std::string value;
+    std::string display;
+    Source source;
+};
+
+
+/**
  * A slot of an inner `msig`: its index there and its key.
  */
 struct MsigLeafValue {
@@ -2176,11 +2094,447 @@ struct MsigLeafValue {
 
 
 /**
+ * A page of history.
+ */
+struct HistoryPage {
+    std::vector<HistoryItem> items;
+    /**
+     * on the first page (`before` none) only
+     */
+    std::vector<OpItem> ops;
+    /**
+     * where the next page starts; `None` after block 0
+     */
+    std::optional<Cursor> next;
+};
+
+
+/**
+ * What [`UserProfiles::import`] applies: the review's settings confirmed by item id, and the new passphrase's KDF
+ * parameters (`None`: 64 MiB / 3).
+ */
+struct ImportChoices {
+    std::vector<uint32_t> confirm;
+    std::optional<KdfParams> kdf;
+};
+
+
+struct CredentialRef {
+    std::string chain_profile;
+    EndpointList list;
+    std::string label;
+    CredentialKind kind;
+    std::optional<std::string> file;
+    std::optional<std::string> env;
+};
+
+namespace uniffi {
+struct FfiConverterExecuteCall;
+} // namespace uniffi
+
+/**
+ * A mandate wallet's call (spec §13.2): decoded, or opaque under the marker.
+ */
+struct ExecuteCall {
+    friend uniffi::FfiConverterExecuteCall;
+    /**
+     * an ERC-20 `transfer(to, amount)` of `token` held by the wallet
+     */
+    struct kTransfer {
+        std::string token;
+        std::string to;
+        std::string amount;
+    };
+    /**
+     * any other call: `OpaqueCallRefused` without the marker
+     */
+    struct kOpaque {
+        std::string target;
+        std::string value;
+        std::string data;
+        std::optional<AllowOpaqueCall> allow;
+    };
+    ExecuteCall(kTransfer variant): variant(variant) {}
+    ExecuteCall(kOpaque variant): variant(variant) {}
+
+    ExecuteCall(const ExecuteCall &other): variant(other.variant) {}
+    ExecuteCall(ExecuteCall &&other): variant(std::move(other.variant)) {}
+
+    ExecuteCall &operator=(const ExecuteCall &other) {
+        variant = other.variant;
+        return *this;
+    }
+
+    ExecuteCall &operator=(ExecuteCall &&other) {
+        variant = std::move(other.variant);
+        return *this;
+    }
+
+    /**
+     * Returns the variant of this enum
+     */
+    const std::variant<kTransfer, kOpaque> &get_variant() const {
+        return variant;
+    }
+
+private:
+    std::variant<kTransfer, kOpaque> variant;
+
+    ExecuteCall();
+};
+
+namespace uniffi {
+struct FfiConverterProfileUnlock;
+} // namespace uniffi
+
+/**
+ * How a protected profile opens (spec §11): its passphrase, typed, or its platform wrap through the configured
+ * authenticator's platform secret (plan W3b, spec §7.6).
+ */
+struct ProfileUnlock {
+    friend uniffi::FfiConverterProfileUnlock;
+    struct kPassphrase {
+        std::shared_ptr<SecretBytes> v1;
+    };
+    struct kPlatform {
+    };
+    ProfileUnlock(kPassphrase variant): variant(variant) {}
+    ProfileUnlock(kPlatform variant): variant(variant) {}
+
+    ProfileUnlock(const ProfileUnlock &other): variant(other.variant) {}
+    ProfileUnlock(ProfileUnlock &&other): variant(std::move(other.variant)) {}
+
+    ProfileUnlock &operator=(const ProfileUnlock &other) {
+        variant = other.variant;
+        return *this;
+    }
+
+    ProfileUnlock &operator=(ProfileUnlock &&other) {
+        variant = std::move(other.variant);
+        return *this;
+    }
+
+    /**
+     * Returns the variant of this enum
+     */
+    const std::variant<kPassphrase, kPlatform> &get_variant() const {
+        return variant;
+    }
+
+private:
+    std::variant<kPassphrase, kPlatform> variant;
+
+    ProfileUnlock();
+};
+
+
+/**
+ * A prepared update: its write and `scaas-ua`'s warnings (`plan_msig_update`, none a refusal), in their `Debug` form.
+ */
+struct MsigUpdatePlan {
+    std::shared_ptr<RegistryWrite> write;
+    std::vector<std::string> warnings;
+};
+
+
+/**
+ * The sources of a quote's figure: its base row's and its verify row's (owner 2026-11-19, part 3b). An app's figure, one
+ * total, is `App` for both; a native send's estimate `Estimate` for both.
+ */
+struct GasSources {
+    GasFrom base;
+    GasFrom verify;
+};
+
+
+/**
+ * `create_se_key`: a new secure-element P-256 key under `policy`, named `name` beside seed `seed`.
+ */
+struct CreateSeKey {
+    std::string seed;
+    std::string name;
+    KeyPolicy policy;
+};
+
+
+/**
+ * A base row (gas table v2, owner 2026-11-19): the execution gas of `entry` (`mtxCancelNonce`, `mtxExecuteTransfer`, …) on a
+ * contract of domain kind `kind` (`token`, `zether`, `pqz`, `wallet`, `account`, `dex`, `gov_router`), on a lane whose nonce
+ * is 0 (`fresh`) or above, signed by the reference signer, a native EVM key (its path makes no registry call).
+ */
+struct GasBase {
+    std::string entry;
+    std::string kind;
+    bool fresh;
+    uint64_t gas;
+    /**
+     * the part that grows with an input's length (owner 2026-11-19, ruling B)
+     */
+    std::optional<GasPerByte> per_byte;
+    /**
+     * the fixed gas added when the operation saves its `PayMeta` record (owner 2026-11-19, ruling 1)
+     */
+    std::optional<uint64_t> save;
+    /**
+     * the gas added when the operation's fee is > 0, measured paying a recipient holding nothing (owner 2026-11-19, ruling 3)
+     */
+    std::optional<uint64_t> fee_extra;
+    /**
+     * the regular gas a derived-UA signer adds on this entry over the native reference signer, beyond its verify row (owner
+     * 2026-11-19, A1: a derived id's ledger debit); added when the signer is a derived UA. `None`: nothing added
+     */
+    std::optional<uint64_t> ua_extra;
+    /**
+     * the part that grows with a count the operation names (owner 2026-11-19, I1); `None`: no count, nothing added
+     */
+    std::optional<GasPerItem> per_item;
+    /**
+     * a second part that grows with another count of the same call, added as `per_item` is (wave-2 review B-2: a session's
+     * creation counts its members, and apart the wraps it carries, which a split sends fewer of); `None`: none
+     */
+    std::optional<GasPerItem> per_item_also;
+    /**
+     * the row's regular gas, its figure's part EIP-7825's per-transaction cap holds under EIP-8037 (controller call, owner
+     * auto-run 2026-11-19; at a count of 0 on a counted row, whose `per_item` then carries its slope); `None`: the whole
+     * figure is held to the cap
+     */
+    std::optional<uint64_t> regular;
+};
+
+
+/**
+ * An account's balances at one block.
+ */
+struct Balances {
+    uint64_t block;
+    /**
+     * the native balance of an address or a native id (`None` for a derived UA: it holds no native coin)
+     */
+    std::optional<std::string> native;
+    std::vector<TokenBalance> tokens;
+};
+
+
+/**
+ * `UAZetherUnshield`: `amount` out of the holder's Zether account to `recipient` (a 32-byte id).
+ */
+struct ZetherUnshield {
+    std::string seed;
+    uint32_t account;
+    std::string chain;
+    std::string token;
+    std::string batch;
+    std::string recipient;
+    std::string amount;
+    uint64_t valid_until_block;
+    Envelope envelope;
+    std::optional<uint32_t> table_bits;
+    std::optional<uint32_t> bound_bits;
+};
+
+
+/**
+ * `UAZetherUnshieldUnwrap` (`WRAPPED_ZETHER`): `amount` out of the holder's Zether account, unwrapped by leg `underlying` to
+ * `recipient` (a 32-byte id: a native address zero-padded, or a derived UA in the leg's own ledger), at least `min_out` of
+ * the leg. The burn proof binds `recipient` and `amount` (the contract's `unshieldWith(b, proof, x.amount, x.recipient, …)`);
+ * the relayed form binds the envelope, never `unwrapBinding` (the direct call's).
+ */
+struct ZetherUnshieldUnwrap {
+    std::string seed;
+    uint32_t account;
+    std::string chain;
+    std::string token;
+    std::string batch;
+    std::string underlying;
+    std::string recipient;
+    std::string amount;
+    std::string min_out;
+    uint64_t valid_until_block;
+    Envelope envelope;
+    std::optional<uint32_t> table_bits;
+    std::optional<uint32_t> bound_bits;
+};
+
+
+/**
+ * `delete`'s name typed again (spec §10), compared by `name_key`.
+ */
+struct ConfirmDeleteProfile {
+    std::shared_ptr<SecretBytes> name;
+};
+
+
+/**
+ * `vault.derive_from_key`'s request (root (d)): a 32-byte key of `network` (`evm` only: `Argument` otherwise), the derivation
+ * passphrase (empty, or ≥ 10 code points), the seed-set number `index`, the new seed's label and vault passphrase.
+ */
+struct DeriveFromKey {
+    std::string label;
+    std::string network;
+    std::shared_ptr<SecretBytes> key;
+    std::shared_ptr<SecretBytes> derivation_passphrase;
+    uint32_t index;
+    std::shared_ptr<SecretBytes> vault_passphrase;
+};
+
+
+/**
+ * `UAAttrs`, named.
+ */
+struct AttrsArgs {
+    std::string pqz_key;
+    std::string pqz_pop_hash;
+    KemArgs kem;
+    std::string kem_pk_hash;
+};
+
+
+/**
+ * `UAZetherTransferSingle`: `amount` from the holder's Zether account (`seed`, `account`) to `to_ua` (a registered Zether
+ * UA), the proof valid until block `valid_until_block`.
+ */
+struct ZetherTransfer {
+    std::string seed;
+    uint32_t account;
+    std::string chain;
+    std::string token;
+    std::string batch;
+    std::string to_ua;
+    std::string amount;
+    uint64_t valid_until_block;
+    Envelope envelope;
+    /**
+     * the BSGS bits of the balance the proof needs (`None`: the facade's defaults)
+     */
+    std::optional<uint32_t> table_bits;
+    std::optional<uint32_t> bound_bits;
+};
+
+
+struct Endpoint {
+    EndpointList list;
+    std::string label;
+    std::string url;
+    bool first;
+};
+
+
+/**
+ * An `msig` structure: the threshold and the members, in slot order.
+ */
+struct MsigStructureArgs {
+    uint16_t threshold;
+    std::vector<MsigMemberArgs> members;
+};
+
+
+/**
+ * `export`'s name typed again (spec §10.1), compared by `name_key`.
+ */
+struct ConfirmExportProfile {
+    std::shared_ptr<SecretBytes> name;
+};
+
+
+/**
+ * `vault.remove`'s request.
+ */
+struct Remove {
+    std::string seed;
+    ConfirmRemove confirm;
+    std::optional<ConfirmRemoveUnbacked> unbacked;
+};
+
+
+/**
+ * One endpoint of a chain profile's RPC or gateway list (CLI-RPC-02): `{url, class, label, auth}`; `auth` belongs to this endpoint
+ * only and is built by the app from its own secret source.
+ */
+struct EndpointConfig {
+    std::string url;
+    Class class_;
+    std::optional<std::string> label;
+    std::optional<EndpointAuth> auth;
+};
+
+
+/**
+ * A single-key registration's arguments by name, as `scaas-ua`'s `registration_args` gives them: `register` (`kind`,
+ * `keyData`) or `registerWebAuthn` (`key`); bytes as `0x` hex.
+ */
+struct RegisterArgs {
+    std::string entry;
+    std::optional<uint16_t> kind;
+    std::optional<std::string> key_data;
+    std::optional<WebAuthnArgs> key;
+    AttrsArgs attrs;
+    std::string pqz_pop;
+    std::string pop;
+};
+
+
+/**
  * The rows of a gas table: base and verify, looked up independently (spec §13.3). The quote's figure is base + verify.
  */
 struct GasRows {
     std::vector<GasBase> base;
     std::vector<GasVerify> verify;
+};
+
+
+/**
+ * What [`user_profiles_new`] takes (spec §11): the load check (as `BindingConfig`), the root, every profile's `Sdk` limits
+ * (`max_concurrent_heavy` also the profiles' Argon2id limiter) and this device's largest Argon2id memory in KiB.
+ */
+struct ProfilesConfig {
+    uint32_t expect_api;
+    uint64_t need_features;
+    std::string root;
+    Limits limits;
+    /**
+     * this device's largest Argon2id memory in KiB (spec §7.5): 1,048,576 (1 GiB) on a desktop, 262,144 (256 MiB) on a phone
+     * and in a browser (review D-1); an envelope or an export above it is `ProfileKdfTooLarge` before any KDF runs
+     */
+    uint32_t kdf_max_kib;
+};
+
+
+/**
+ * An `msig` on the chain profile's registry (`msig_state`).
+ */
+struct MsigState {
+    std::string ua;
+    /**
+     * the structure the id derives from (`registrationOf`)
+     */
+    MsigStructureArgs first;
+    /**
+     * the current threshold (`msigOf`)
+     */
+    uint16_t threshold;
+    /**
+     * the current slots, disabled ones included
+     */
+    std::vector<MsigSlotState> slots;
+    /**
+     * `msigStateOf`'s update counter (0: never updated here)
+     */
+    uint64_t version;
+    /**
+     * the weight of the slots enabled and accepted
+     */
+    uint32_t active_weight;
+    /**
+     * that weight reaches the threshold: until then the `msig` authorizes nothing (CTR-UA-37)
+     */
+    bool active;
+};
+
+
+struct ChainSettings {
+    std::vector<Endpoint> endpoints;
+    bool strict_majority;
+    Caps caps;
 };
 
 namespace uniffi {
@@ -2255,6 +2609,12 @@ struct Event {
     };
     struct kProfileDamaged {
     };
+    /**
+     * A keychain item the user profile no longer uses (a platform key dropped by a re-seal) could not be removed; the next
+     * protected open removes it (review A-7, plan W7). No field.
+     */
+    struct kProfileKeychainStale {
+    };
     Event(kSeedUnlocked variant): variant(variant) {}
     Event(kSeedLocked variant): variant(variant) {}
     Event(kKeystoreChanged variant): variant(variant) {}
@@ -2269,6 +2629,7 @@ struct Event {
     Event(kProfileIndexMismatch variant): variant(variant) {}
     Event(kProfileRollback variant): variant(variant) {}
     Event(kProfileDamaged variant): variant(variant) {}
+    Event(kProfileKeychainStale variant): variant(variant) {}
 
     Event(const Event &other): variant(other.variant) {}
     Event(Event &&other): variant(std::move(other.variant)) {}
@@ -2286,14 +2647,21 @@ struct Event {
     /**
      * Returns the variant of this enum
      */
-    const std::variant<kSeedUnlocked, kSeedLocked, kKeystoreChanged, kKeystoreMismatch, kKeystoreRollback, kHiddenOpsAbandoned, kLagged, kOpState, kBalanceChanged, kHistoryAdded, kStateChanged, kProfileIndexMismatch, kProfileRollback, kProfileDamaged> &get_variant() const {
+    const std::variant<kSeedUnlocked, kSeedLocked, kKeystoreChanged, kKeystoreMismatch, kKeystoreRollback, kHiddenOpsAbandoned, kLagged, kOpState, kBalanceChanged, kHistoryAdded, kStateChanged, kProfileIndexMismatch, kProfileRollback, kProfileDamaged, kProfileKeychainStale> &get_variant() const {
         return variant;
     }
 
 private:
-    std::variant<kSeedUnlocked, kSeedLocked, kKeystoreChanged, kKeystoreMismatch, kKeystoreRollback, kHiddenOpsAbandoned, kLagged, kOpState, kBalanceChanged, kHistoryAdded, kStateChanged, kProfileIndexMismatch, kProfileRollback, kProfileDamaged> variant;
+    std::variant<kSeedUnlocked, kSeedLocked, kKeystoreChanged, kKeystoreMismatch, kKeystoreRollback, kHiddenOpsAbandoned, kLagged, kOpState, kBalanceChanged, kHistoryAdded, kStateChanged, kProfileIndexMismatch, kProfileRollback, kProfileDamaged, kProfileKeychainStale> variant;
 
     Event();
+};
+
+
+struct ReviewItem {
+    uint32_t id;
+    bool kept;
+    Setting setting;
 };
 
 namespace uniffi {
@@ -2358,61 +2726,37 @@ private:
 
 
 /**
- * An `msig` on the chain profile's registry (`msig_state`).
+ * The sponsored registration's blob (spec §7.1; owner 2026-11-19, R2): public data only, every field named. Its text form is
+ * clientkeys' `registrationBlob` (`smartcontracts/vectors/ua/registration_blobs.json`).
  */
-struct MsigState {
+struct RegistrationBlob {
+    uint32_t v;
     std::string ua;
-    /**
-     * the structure the id derives from (`registrationOf`)
-     */
-    MsigStructureArgs first;
-    /**
-     * the current threshold (`msigOf`)
-     */
-    uint16_t threshold;
-    /**
-     * the current slots, disabled ones included
-     */
-    std::vector<MsigSlotState> slots;
-    /**
-     * `msigStateOf`'s update counter (0: never updated here)
-     */
-    uint64_t version;
-    /**
-     * the weight of the slots enabled and accepted
-     */
-    uint32_t active_weight;
-    /**
-     * that weight reaches the threshold: until then the `msig` authorizes nothing (CTR-UA-37)
-     */
-    bool active;
+    uint16_t kind;
+    RegisterArgs args;
+    std::optional<KemRecord> kem;
 };
 
 
 /**
- * A single-key registration's arguments by name, as `scaas-ua`'s `registration_args` gives them: `register` (`kind`,
- * `keyData`) or `registerWebAuthn` (`key`); bytes as `0x` hex.
+ * A gas table file (spec §13.3, the gas table format): `{format: "scaas.gas-table", v: 2, name, family, assumptions, base,
+ * verify}`, each base row `{entry, kind, fresh, gas, measured, source, calldata_gas?, per_byte?: {input, gas, source},
+ * save?: {gas, measured, source}, fee_extra?: {gas, measured, source}, ua_extra?: {gas, measured, source}, item?,
+ * per_item?: {gas, base_count, source, regular?}, stand_in?, regular?: {gas, measured, source}}`, each verify row
+ * `{signer, gas, measured, source, sig_bytes, margin?, item?, per_item?, stand_in?, registry?, path?, depth?, write?}` (the
+ * line's columns, [`GasLine`]), read by [`GasTable::parse`]. One format for the chain's measured rows, a module's table
+ * and the SDK's reference table.
  */
-struct RegisterArgs {
-    std::string entry;
-    std::optional<uint16_t> kind;
-    std::optional<std::string> key_data;
-    std::optional<WebAuthnArgs> key;
-    AttrsArgs attrs;
-    std::string pqz_pop;
-    std::string pop;
-};
-
-
-/**
- * One endpoint of a chain profile's RPC or gateway list (CLI-RPC-02): `{url, class, label, auth}`; `auth` belongs to this endpoint
- * only and is built by the app from its own secret source.
- */
-struct EndpointConfig {
-    std::string url;
-    Class class_;
-    std::optional<std::string> label;
-    std::optional<EndpointAuth> auth;
+struct GasTable {
+    /**
+     * a module's name, `reference`, or the chain key of a chain's measured rows
+     */
+    std::string name;
+    /**
+     * `evm` (the only family with a table today)
+     */
+    std::string family;
+    GasRows rows;
 };
 
 namespace uniffi {
@@ -2516,28 +2860,6 @@ private:
     KeyRef();
 };
 
-
-/**
- * A gas table file (spec §13.3, the gas table format): `{format: "scaas.gas-table", v: 2, name, family, assumptions, base,
- * verify}`, each base row `{entry, kind, fresh, gas, measured, source, calldata_gas?, per_byte?: {input, gas, source},
- * save?: {gas, measured, source}, fee_extra?: {gas, measured, source}, ua_extra?: {gas, measured, source}, item?,
- * per_item?: {gas, base_count, source, regular?}, stand_in?, regular?: {gas, measured, source}}`, each verify row
- * `{signer, gas, measured, source, sig_bytes, margin?, item?, per_item?, stand_in?, registry?, path?, depth?, write?}` (the
- * line's columns, [`GasLine`]), read by [`GasTable::parse`]. One format for the chain's measured rows, a module's table
- * and the SDK's reference table.
- */
-struct GasTable {
-    /**
-     * a module's name, `reference`, or the chain key of a chain's measured rows
-     */
-    std::string name;
-    /**
-     * `evm` (the only family with a table today)
-     */
-    std::string family;
-    GasRows rows;
-};
-
 namespace uniffi {
 struct FfiConverterFamilyParams;
 } // namespace uniffi
@@ -2638,24 +2960,22 @@ private:
 };
 
 
-/**
- * The sponsored registration's blob (spec §7.1; owner 2026-11-19, R2): public data only, every field named. Its text form is
- * clientkeys' `registrationBlob` (`smartcontracts/vectors/ua/registration_blobs.json`).
- */
-struct RegistrationBlob {
-    uint32_t v;
-    std::string ua;
-    uint16_t kind;
-    RegisterArgs args;
-    std::optional<KemRecord> kem;
+struct ProfileSettings {
+    uint64_t rev;
+    ChainSettingsMap chains;
+    Caps caps;
+    std::optional<std::string> default_chain;
+    std::optional<uint64_t> idle_lock_s;
+    bool clipboard;
+    std::vector<CredentialRef> credentials;
 };
 
 
 /**
  * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
- * UASetExchangeTarget
+ * UASetAuditorKey
  */
-struct UaSetExchangeTarget {
+struct UaSetAuditorKey {
     KeyRef signer;
     std::string chain;
     /**
@@ -2663,92 +2983,9 @@ struct UaSetExchangeTarget {
      */
     std::string batch;
     std::string target;
-    std::string exchange_target;
-    bool listed;
-    /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
-     */
-    std::optional<std::string> chain_uid;
-    Envelope envelope;
-};
-
-
-struct Wrap {
-    KeyRef signer;
-    std::string chain;
-    /**
-     * the contract (`0x` + 40 hex): a token, or a mandate wallet
-     */
-    std::string contract;
-    /**
-     * the lane, decimal
-     */
-    std::string batch;
-    std::string amount;
-    Envelope envelope;
-};
-
-
-/**
- * The cancel of one wrap order (`CancelUAWrapOrder` on the underlying `token`).
- */
-struct CancelWrapOrder {
-    KeyRef signer;
-    std::string chain;
-    std::string token;
-    WrapOrderTerms order;
-};
-
-
-/**
- * `UAPrepareAcc` (`half` 0 or 1 of the materialisation) and `UAPqzRollOver` (`n` pending entries) of `ua`'s account at key
- * version `key_version`.
- */
-struct PqzAccountOp {
-    KeyRef signer;
-    std::string chain;
-    std::string token;
-    std::string batch;
-    std::string ua;
-    uint64_t key_version;
-    /**
-     * `half` for `UAPrepareAcc`, `n` for `UAPqzRollOver`
-     */
-    std::string value;
-    Envelope envelope;
-};
-
-
-/**
- * `UAPayUnderMandate`: the delegate's payment from the mandate wallet, its `entryRef` `metaPayId(meta)`.
- */
-struct PayUnderMandate {
-    KeyRef signer;
-    std::string chain;
-    std::string wallet;
-    std::string token;
-    std::string payee;
-    std::string amount;
+    std::string new_key;
     std::string epoch;
-    std::string batch;
-    PayMeta meta;
-    Envelope envelope;
-};
-
-
-/**
- * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
- * UARenounceRole
- */
-struct UaRenounceRole {
-    KeyRef signer;
-    std::string chain;
-    /**
-     * the lane, decimal
-     */
-    std::string batch;
-    std::string target;
-    std::string bit;
+    std::string pop;
     /**
      * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
@@ -2759,9 +2996,9 @@ struct UaRenounceRole {
 
 /**
  * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
- * UASetListedOnly
+ * UADeprecateDex
  */
-struct UaSetListedOnly {
+struct UaDeprecateDex {
     KeyRef signer;
     std::string chain;
     /**
@@ -2769,7 +3006,50 @@ struct UaSetListedOnly {
      */
     std::string batch;
     std::string target;
-    bool on;
+    std::string version;
+    std::string reason;
+    /**
+     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+     */
+    std::optional<std::string> chain_uid;
+    Envelope envelope;
+};
+
+
+/**
+ * `UAPqzTransferSingle` / `UAPqzTransferSingleCompact`: `amount` from the holder's account (the UA key `signer`, PQZ key
+ * version `key_version`) to `to_ua`, a registered PQZ holder; the proof valid until block `valid_until_block`.
+ */
+struct PqzTransfer {
+    KeyRef signer;
+    std::string chain;
+    std::string token;
+    std::string batch;
+    uint64_t key_version;
+    std::string to_ua;
+    std::string amount;
+    uint64_t valid_until_block;
+    Envelope envelope;
+};
+
+
+/**
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
+ * UACreateInstance
+ */
+struct UaCreateInstance {
+    KeyRef signer;
+    std::string chain;
+    /**
+     * the lane, decimal
+     */
+    std::string batch;
+    std::string target;
+    std::string contract_class;
+    std::string kind;
+    std::string version;
+    std::string salt;
+    std::string init_call;
     /**
      * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
@@ -2780,9 +3060,9 @@ struct UaSetListedOnly {
 
 /**
  * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
- * UAPause
+ * UAApproveRelease
  */
-struct UaPause {
+struct UaApproveRelease {
     KeyRef signer;
     std::string chain;
     /**
@@ -2790,7 +3070,16 @@ struct UaPause {
      */
     std::string batch;
     std::string target;
-    std::string ref_id;
+    std::string contract_class;
+    std::string kind;
+    std::string version;
+    std::string env_version;
+    std::string init_selector;
+    std::string interface_id;
+    std::string initcode_hash;
+    std::string impl_args_hash;
+    std::string factory;
+    std::string admin_generation;
     std::string until;
     /**
      * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
@@ -2801,79 +3090,32 @@ struct UaPause {
 
 
 /**
- * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
- * UARecordOrder
+ * The transfer on ids (`UAMetaTransfer`, entry `mtxExecuteTransfer`, `POST /v1/ua-metatx`; owner 2026-11-18, ruling 6): a plain
+ * transfer, `entryRef = 0` on the lane `batch` the caller names, its nonce read, signed under `Expect::Transfer` (owner
+ * 2026-11-19, ruling D): not recorded on chain as a payment, and a retry of the same request reads the same lane nonce.
  */
-struct UaRecordOrder {
-    KeyRef signer;
-    std::string chain;
-    /**
-     * the lane, decimal
-     */
-    std::string batch;
-    std::string target;
-    std::string order_id;
-    std::string document_hash;
-    std::string subject;
-    std::string beneficiary;
-    std::string max_amount;
-    std::string freeze_until;
-    /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
-     */
-    std::optional<std::string> chain_uid;
-    Envelope envelope;
-};
-
-
-struct WrapToUa {
-    KeyRef signer;
-    std::string chain;
-    /**
-     * the contract (`0x` + 40 hex): a token, or a mandate wallet
-     */
-    std::string contract;
-    /**
-     * the lane, decimal
-     */
-    std::string batch;
-    std::string underlying;
-    std::string amount;
-    std::string to;
-    Envelope envelope;
-};
-
-
-/**
- * What the payee expects of an imported operation: its chain, its own ids (`0x` + 64 hex: a pay or transfer must name one as
- * `to`), and the native key that will submit it (`SubmitPath::SelfRelay`).
- */
-struct ImportExpect {
-    std::string chain;
-    std::vector<std::string> payee;
-    KeyRef payer;
-};
-
-
-/**
- * `pqz_shield` (`UAShield` on a PQZ token): `amount` of the signer's public balance into `to_ua`'s pending window.
- */
-struct PqzShield {
+struct Transfer {
     KeyRef signer;
     std::string chain;
     std::string token;
+    /**
+     * the receiver's 32-byte id (a native address zero-padded, or a UA)
+     */
+    std::string to;
+    std::string value;
+    /**
+     * the lane, decimal
+     */
     std::string batch;
-    std::string to_ua;
-    std::string amount;
     Envelope envelope;
 };
 
 
 /**
  * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
- * UACreateDex
+ * UADeprecateRelease
  */
-struct UaCreateDex {
+struct UaDeprecateRelease {
     KeyRef signer;
     std::string chain;
     /**
@@ -2881,9 +3123,10 @@ struct UaCreateDex {
      */
     std::string batch;
     std::string target;
+    std::string contract_class;
+    std::string kind;
     std::string version;
-    std::string salt;
-    std::string config;
+    std::string reason;
     /**
      * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
@@ -2893,10 +3136,26 @@ struct UaCreateDex {
 
 
 /**
- * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
- * UAPublishDexEnv
+ * `UAPayWithTax` (regulated kinds): the payer's payment and its tax.
  */
-struct UaPublishDexEnv {
+struct PayWithTax {
+    KeyRef signer;
+    std::string chain;
+    std::string token;
+    std::string to;
+    std::string value;
+    PayMeta meta;
+    uint8_t tax_mode;
+    std::string tax;
+    Envelope envelope;
+};
+
+
+/**
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
+ * UAPublishTokenEnv
+ */
+struct UaPublishTokenEnv {
     KeyRef signer;
     std::string chain;
     /**
@@ -2904,6 +3163,7 @@ struct UaPublishDexEnv {
      */
     std::string batch;
     std::string target;
+    std::string kind;
     std::string env_version;
     std::string env;
     /**
@@ -2936,9 +3196,9 @@ struct UaAcceptAdmin {
 
 /**
  * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
- * UARenounceAdmin
+ * UAPqzSetVerifier
  */
-struct UaRenounceAdmin {
+struct UaPqzSetVerifier {
     KeyRef signer;
     std::string chain;
     /**
@@ -2946,6 +3206,7 @@ struct UaRenounceAdmin {
      */
     std::string batch;
     std::string target;
+    std::string next;
     /**
      * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
@@ -2955,15 +3216,46 @@ struct UaRenounceAdmin {
 
 
 /**
- * `mtxPay`: a `UAMetaTransfer` whose `entryRef` is `metaPayId(meta)`, on its pay lane, signed under `Expect::PayMeta`.
+ * `update_msig` (CTR-UA-44): the `msig` `ua` on `chain`'s registry becomes `structure` (every slot, the stored ones unchanged,
+ * new members appended), `enabled` the slots that count, valid to block `valid_until_block`; signed by `slots` of the
+ * **stored** structure, sent by `payer`.
  */
-struct Pay {
+struct UpdateMsig {
+    std::string chain;
+    std::string ua;
+    MsigStructureArgs structure;
+    std::vector<uint16_t> enabled;
+    uint64_t valid_until_block;
+    std::vector<MsigSlot> slots;
+    KeyRef payer;
+    /**
+     * the caller's facts for `plan_msig_update` (M4, owner 2026-11-19): a token names this `msig` as its PQZ verifier; the UA is
+     * in use on a family with no `msig` update yet. Whether it holds a PQZ key is read (`pqzKeyAt(ua, 0)`).
+     */
+    bool verifier;
+    bool family_without_update;
+};
+
+
+/**
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
+ * UASetMarket
+ */
+struct UaSetMarket {
     KeyRef signer;
     std::string chain;
-    std::string token;
-    std::string to;
-    std::string value;
-    PayMeta meta;
+    /**
+     * the lane, decimal
+     */
+    std::string batch;
+    std::string target;
+    std::string base;
+    std::string quote;
+    bool listed;
+    /**
+     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+     */
+    std::optional<std::string> chain_uid;
     Envelope envelope;
 };
 
@@ -2990,6 +3282,104 @@ struct UaSetTaxRecipient {
 
 
 /**
+ * `UAPayeeFee` (CTR-MTX-86): the payee's co-signature of its fee over the payment it expects; signed by the payee.
+ */
+struct PayeeFee {
+    KeyRef signer;
+    std::string chain;
+    std::string token;
+    Payment payment;
+    PayMeta meta;
+    PayerAuth payer_auth;
+    std::string fee;
+    std::string fee_recipient;
+    uint64_t valid_until;
+};
+
+
+/**
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
+ * UACancelNonceFor
+ */
+struct UaCancelNonceFor {
+    KeyRef signer;
+    std::string chain;
+    /**
+     * the lane, decimal
+     */
+    std::string batch;
+    std::string target;
+    std::string lane;
+    /**
+     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+     */
+    std::optional<std::string> chain_uid;
+    Envelope envelope;
+};
+
+
+/**
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
+ * UARevokeRole
+ */
+struct UaRevokeRole {
+    KeyRef signer;
+    std::string chain;
+    /**
+     * the lane, decimal
+     */
+    std::string batch;
+    std::string target;
+    std::string bit;
+    std::string account;
+    /**
+     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+     */
+    std::optional<std::string> chain_uid;
+    Envelope envelope;
+};
+
+
+/**
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
+ * UARevokeApproval
+ */
+struct UaRevokeApproval {
+    KeyRef signer;
+    std::string chain;
+    /**
+     * the lane, decimal
+     */
+    std::string batch;
+    std::string target;
+    std::string key;
+    /**
+     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+     */
+    std::optional<std::string> chain_uid;
+    Envelope envelope;
+};
+
+
+struct Unwrap {
+    KeyRef signer;
+    std::string chain;
+    /**
+     * the contract (`0x` + 40 hex): a token, or a mandate wallet
+     */
+    std::string contract;
+    /**
+     * the lane, decimal
+     */
+    std::string batch;
+    std::string wrapped;
+    std::string recipient;
+    std::string min_out;
+    Envelope envelope;
+};
+
+
+/**
  * `UAExecute` on a mandate wallet: the owner's call, decoded only.
  */
 struct Execute {
@@ -2998,6 +3388,450 @@ struct Execute {
     std::string wallet;
     ExecuteCall call;
     std::string batch;
+    Envelope envelope;
+};
+
+
+/**
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
+ * UARecordOrder
+ */
+struct UaRecordOrder {
+    KeyRef signer;
+    std::string chain;
+    /**
+     * the lane, decimal
+     */
+    std::string batch;
+    std::string target;
+    std::string order_id;
+    std::string document_hash;
+    std::string subject;
+    std::string beneficiary;
+    std::string max_amount;
+    std::string freeze_until;
+    /**
+     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+     */
+    std::optional<std::string> chain_uid;
+    Envelope envelope;
+};
+
+
+/**
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
+ * UASetVerifierFee
+ */
+struct UaSetVerifierFee {
+    KeyRef signer;
+    std::string chain;
+    /**
+     * the lane, decimal
+     */
+    std::string batch;
+    std::string target;
+    std::string next;
+    /**
+     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+     */
+    std::optional<std::string> chain_uid;
+    Envelope envelope;
+};
+
+
+/**
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
+ * UARenounceRole
+ */
+struct UaRenounceRole {
+    KeyRef signer;
+    std::string chain;
+    /**
+     * the lane, decimal
+     */
+    std::string batch;
+    std::string target;
+    std::string bit;
+    /**
+     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+     */
+    std::optional<std::string> chain_uid;
+    Envelope envelope;
+};
+
+
+/**
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
+ * UASetWrapLimits
+ */
+struct UaSetWrapLimits {
+    KeyRef signer;
+    std::string chain;
+    /**
+     * the lane, decimal
+     */
+    std::string batch;
+    std::string target;
+    std::string legs;
+    bool net_unwrap;
+    bool wrap_list;
+    bool unwrap_list;
+    /**
+     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+     */
+    std::optional<std::string> chain_uid;
+    Envelope envelope;
+};
+
+
+struct RevokeMandate {
+    KeyRef signer;
+    std::string chain;
+    /**
+     * the contract (`0x` + 40 hex): a token, or a mandate wallet
+     */
+    std::string contract;
+    /**
+     * the lane, decimal
+     */
+    std::string batch;
+    std::string token;
+    Envelope envelope;
+};
+
+
+/**
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
+ * UAPause
+ */
+struct UaPause {
+    KeyRef signer;
+    std::string chain;
+    /**
+     * the lane, decimal
+     */
+    std::string batch;
+    std::string target;
+    std::string ref_id;
+    std::string until;
+    /**
+     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+     */
+    std::optional<std::string> chain_uid;
+    Envelope envelope;
+};
+
+
+/**
+ * `mtxPay`: a `UAMetaTransfer` whose `entryRef` is `metaPayId(meta)`, on its pay lane, signed under `Expect::PayMeta`.
+ */
+struct Pay {
+    KeyRef signer;
+    std::string chain;
+    std::string token;
+    std::string to;
+    std::string value;
+    PayMeta meta;
+    Envelope envelope;
+};
+
+
+/**
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
+ * UASetCompliance
+ */
+struct UaSetCompliance {
+    KeyRef signer;
+    std::string chain;
+    /**
+     * the lane, decimal
+     */
+    std::string batch;
+    std::string target;
+    std::vector<std::string> accounts;
+    std::vector<std::string> flags;
+    std::vector<std::string> until;
+    /**
+     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+     */
+    std::optional<std::string> chain_uid;
+    Envelope envelope;
+};
+
+
+/**
+ * The cancel of one wrap order (`CancelUAWrapOrder` on the underlying `token`).
+ */
+struct CancelWrapOrder {
+    KeyRef signer;
+    std::string chain;
+    std::string token;
+    WrapOrderTerms order;
+};
+
+
+/**
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
+ * UAUnfreeze
+ */
+struct UaUnfreeze {
+    KeyRef signer;
+    std::string chain;
+    /**
+     * the lane, decimal
+     */
+    std::string batch;
+    std::string target;
+    std::string account;
+    std::string ref_id;
+    /**
+     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+     */
+    std::optional<std::string> chain_uid;
+    Envelope envelope;
+};
+
+
+/**
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
+ * UAPqzCancelVerifier
+ */
+struct UaPqzCancelVerifier {
+    KeyRef signer;
+    std::string chain;
+    /**
+     * the lane, decimal
+     */
+    std::string batch;
+    std::string target;
+    /**
+     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+     */
+    std::optional<std::string> chain_uid;
+    Envelope envelope;
+};
+
+
+/**
+ * A liquidity order (`LiquidityOrder`, CTR-DEX-30; dex-liquidity spec §4.2), signed in its DEX's domain.
+ */
+struct LiquidityOrder {
+    KeyRef signer;
+    std::string chain;
+    /**
+     * a DEX of the chain profile's list with its liquidity mark
+     */
+    std::string dex;
+    std::vector<LiquidityToken> inputs;
+    std::vector<LiquidityToken> outputs;
+    std::optional<std::string> position_manager;
+    std::optional<std::string> position_reader;
+    std::string position_in;
+    /**
+     * `0x` + 64 hex; `None`: no position received
+     */
+    std::optional<std::string> position_pool;
+    int32_t tick_lower;
+    int32_t tick_upper;
+    std::string min_liquidity;
+    /**
+     * a 32-byte id; `None`: the signer
+     */
+    std::optional<std::string> recipient;
+    std::string fee;
+    std::string relayer;
+    uint8_t flags;
+    std::string batch;
+    /**
+     * the order's nonce (the planner's; no lane is read)
+     */
+    std::string nonce;
+    uint64_t valid_until;
+    /**
+     * tokens the plan counts beside its inputs and outputs (at most eight)
+     */
+    std::vector<std::string> extra_tokens;
+    /**
+     * a partial withdraw or fee collect (it must receive the position back)
+     */
+    bool partial;
+};
+
+
+/**
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
+ * UASetGrant
+ */
+struct UaSetGrant {
+    KeyRef signer;
+    std::string chain;
+    /**
+     * the lane, decimal
+     */
+    std::string batch;
+    std::string target;
+    std::string bit;
+    std::string holder;
+    std::string terms;
+    /**
+     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+     */
+    std::optional<std::string> chain_uid;
+    Envelope envelope;
+};
+
+
+/**
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
+ * UASetListedOnly
+ */
+struct UaSetListedOnly {
+    KeyRef signer;
+    std::string chain;
+    /**
+     * the lane, decimal
+     */
+    std::string batch;
+    std::string target;
+    bool on;
+    /**
+     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+     */
+    std::optional<std::string> chain_uid;
+    Envelope envelope;
+};
+
+
+/**
+ * `UARollOver`: roll `ua`'s pending balance over (`n`: the entries to take).
+ */
+struct ZetherRollOver {
+    KeyRef signer;
+    std::string chain;
+    std::string token;
+    std::string batch;
+    std::string ua;
+    std::string n;
+    Envelope envelope;
+};
+
+
+/**
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
+ * UAMint
+ */
+struct UaMint {
+    KeyRef signer;
+    std::string chain;
+    /**
+     * the lane, decimal
+     */
+    std::string batch;
+    std::string target;
+    std::string to;
+    std::string amount;
+    /**
+     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+     */
+    std::optional<std::string> chain_uid;
+    Envelope envelope;
+};
+
+
+/**
+ * The part every `SmartKeyAccount` entry shares: the account (`0x` + 40 hex), the key of it that signs, the lane, the envelope.
+ * `key_index` (decimal) is the signer's index in the account; `None`: read from the account (S3).
+ */
+struct SmartOp {
+    KeyRef signer;
+    std::optional<std::string> key_index;
+    std::string chain;
+    std::string account;
+    std::string batch;
+    Envelope envelope;
+};
+
+
+/**
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
+ * UAApproveDexRelease
+ */
+struct UaApproveDexRelease {
+    KeyRef signer;
+    std::string chain;
+    /**
+     * the lane, decimal
+     */
+    std::string batch;
+    std::string target;
+    std::string version;
+    std::string env_version;
+    std::string initcode_hash;
+    std::string impl_args_hash;
+    std::string factory;
+    std::string admin_generation;
+    std::string until;
+    /**
+     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+     */
+    std::optional<std::string> chain_uid;
+    Envelope envelope;
+};
+
+
+/**
+ * `zether_shield` (`UAShield` on a Zether token): `amount` of the signer's public balance into `to_ua`'s pending balance.
+ */
+struct ZetherShield {
+    KeyRef signer;
+    std::string chain;
+    std::string token;
+    std::string batch;
+    std::string to_ua;
+    std::string amount;
+    Envelope envelope;
+};
+
+
+/**
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
+ * UAMintToUA
+ */
+struct UaMintToUa {
+    KeyRef signer;
+    std::string chain;
+    /**
+     * the lane, decimal
+     */
+    std::string batch;
+    std::string target;
+    std::string to;
+    std::string amount;
+    /**
+     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+     */
+    std::optional<std::string> chain_uid;
+    Envelope envelope;
+};
+
+
+/**
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
+ * UASetTaxRate
+ */
+struct UaSetTaxRate {
+    KeyRef signer;
+    std::string chain;
+    /**
+     * the lane, decimal
+     */
+    std::string batch;
+    std::string target;
+    std::string rate_ppm;
+    /**
+     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+     */
+    std::optional<std::string> chain_uid;
     Envelope envelope;
 };
 
@@ -3018,6 +3852,66 @@ struct UaCancelNonce {
      * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     std::optional<std::string> chain_uid;
+    Envelope envelope;
+};
+
+
+/**
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
+ * UAEnableFeature
+ */
+struct UaEnableFeature {
+    KeyRef signer;
+    std::string chain;
+    /**
+     * the lane, decimal
+     */
+    std::string batch;
+    std::string target;
+    std::string bit;
+    /**
+     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+     */
+    std::optional<std::string> chain_uid;
+    Envelope envelope;
+};
+
+
+/**
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
+ * UASetAuditorUA
+ */
+struct UaSetAuditorUa {
+    KeyRef signer;
+    std::string chain;
+    /**
+     * the lane, decimal
+     */
+    std::string batch;
+    std::string target;
+    std::string new_auditor;
+    std::string epoch;
+    std::string consent;
+    /**
+     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+     */
+    std::optional<std::string> chain_uid;
+    Envelope envelope;
+};
+
+
+struct Wrap {
+    KeyRef signer;
+    std::string chain;
+    /**
+     * the contract (`0x` + 40 hex): a token, or a mandate wallet
+     */
+    std::string contract;
+    /**
+     * the lane, decimal
+     */
+    std::string batch;
+    std::string amount;
     Envelope envelope;
 };
 
@@ -3067,29 +3961,10 @@ struct TradeOrder {
 
 
 /**
- * `UAPqzTransfer` / `UAPqzTransferCompact`: the real `legs` and `decoys` legs of amount 0 the SDK draws from the registry
- * line's `0x0142` lists, every leg's position shuffled (CTR-UA-29; their count one the set builds, 1, 2, 4 or 8),
- * `decoy_fee` the per-leg fee (decimal; at least the token's `minDecoyFee`, the contract's check).
- */
-struct PqzTransferMulti {
-    KeyRef signer;
-    std::string chain;
-    std::string token;
-    std::string batch;
-    uint64_t key_version;
-    std::vector<PqzLeg> legs;
-    uint32_t decoys;
-    std::string decoy_fee;
-    uint64_t valid_until_block;
-    Envelope envelope;
-};
-
-
-/**
  * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
- * UASetTokenKindEnabled
+ * UATransferAdmin
  */
-struct UaSetTokenKindEnabled {
+struct UaTransferAdmin {
     KeyRef signer;
     std::string chain;
     /**
@@ -3097,8 +3972,157 @@ struct UaSetTokenKindEnabled {
      */
     std::string batch;
     std::string target;
-    std::string kind;
-    bool on;
+    std::string new_admin;
+    /**
+     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+     */
+    std::optional<std::string> chain_uid;
+    Envelope envelope;
+};
+
+
+/**
+ * A wrap order (`UAWrapOrder`, CTR-TOK wrap orders): `amount` of the SCaaS token `token` wrapped into `wrapped_token`, at least
+ * `min_minted` minted; fills whole (`min_fill` = `amount`).
+ */
+struct WrapOrder {
+    KeyRef signer;
+    std::string chain;
+    /**
+     * the underlying: the order's domain
+     */
+    std::string token;
+    /**
+     * a wrapper of the chain profile's list
+     */
+    std::string wrapped_token;
+    std::string amount;
+    std::string min_minted;
+    std::string min_fill;
+    std::string fee;
+    std::string relayer;
+    std::optional<std::string> destination;
+    uint8_t flags;
+    std::string batch;
+    /**
+     * `None`: the lane's floor on the underlying
+     */
+    std::optional<std::string> nonce;
+    uint64_t valid_until;
+};
+
+
+/**
+ * The cancel of one order (`CancelUAOrder` on its SCaaS sell token, `CancelDexOrder` on the DEX for an outside token's).
+ */
+struct CancelOrder {
+    KeyRef signer;
+    std::string chain;
+    std::string sell_token;
+    OrderTerms order;
+};
+
+
+/**
+ * What the payee expects of an imported operation: its chain, its own ids (`0x` + 64 hex: a pay or transfer must name one as
+ * `to`), and the native key that will submit it (`SubmitPath::SelfRelay`).
+ */
+struct ImportExpect {
+    std::string chain;
+    std::vector<std::string> payee;
+    KeyRef payer;
+};
+
+
+struct AddReserve {
+    KeyRef signer;
+    std::string chain;
+    /**
+     * the contract (`0x` + 40 hex): a token, or a mandate wallet
+     */
+    std::string contract;
+    /**
+     * the lane, decimal
+     */
+    std::string batch;
+    std::string underlying;
+    std::string amount;
+    Envelope envelope;
+};
+
+
+/**
+ * `UAPrepareAcc` (`half` 0 or 1 of the materialisation) and `UAPqzRollOver` (`n` pending entries) of `ua`'s account at key
+ * version `key_version`.
+ */
+struct PqzAccountOp {
+    KeyRef signer;
+    std::string chain;
+    std::string token;
+    std::string batch;
+    std::string ua;
+    uint64_t key_version;
+    /**
+     * `half` for `UAPrepareAcc`, `n` for `UAPqzRollOver`
+     */
+    std::string value;
+    Envelope envelope;
+};
+
+
+/**
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
+ * UAFreeze
+ */
+struct UaFreeze {
+    KeyRef signer;
+    std::string chain;
+    /**
+     * the lane, decimal
+     */
+    std::string batch;
+    std::string target;
+    std::string account;
+    std::string ref_id;
+    std::string record_id;
+    /**
+     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+     */
+    std::optional<std::string> chain_uid;
+    Envelope envelope;
+};
+
+
+/**
+ * A PQZ balance read (spec §9.2, §9.4): the account of the UA key `signer` (a PQZ-capable kind, `KeyRef::Ua`) at key
+ * version `key_version`, whose PQZ key is the wallet's `pqz_key_version(account, index, key_version)` of the same account and
+ * index (spec §7).
+ */
+struct PqzBalanceRequest {
+    KeyRef signer;
+    std::string chain;
+    /**
+     * the token, `0x` + 40 hex
+     */
+    std::string token;
+    uint64_t key_version;
+};
+
+
+/**
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
+ * UAPublishDexEnv
+ */
+struct UaPublishDexEnv {
+    KeyRef signer;
+    std::string chain;
+    /**
+     * the lane, decimal
+     */
+    std::string batch;
+    std::string target;
+    std::string env_version;
+    std::string env;
     /**
      * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
@@ -3126,26 +4150,27 @@ struct CancelNonce {
 };
 
 
-/**
- * The new auditor's consent to a set-auditor (spec 2026-11-18 set-auditor §5.2): `AuditorConsent(token, auditor, epoch,
- * chainUid)` in the confidential token's domain.
- */
-struct AuditorConsent {
-    /**
-     * PQZ: the auditor's UA key; Zether: the auditor's Zether UA (`kind` 0x0141)
-     */
+struct Burn {
     KeyRef signer;
     std::string chain;
-    std::string token;
-    uint32_t epoch;
+    /**
+     * the contract (`0x` + 40 hex): a token, or a mandate wallet
+     */
+    std::string contract;
+    /**
+     * the lane, decimal
+     */
+    std::string batch;
+    std::string amount;
+    Envelope envelope;
 };
 
 
 /**
  * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
- * UATransferAdmin
+ * UASetTokenKindEnabled
  */
-struct UaTransferAdmin {
+struct UaSetTokenKindEnabled {
     KeyRef signer;
     std::string chain;
     /**
@@ -3153,7 +4178,50 @@ struct UaTransferAdmin {
      */
     std::string batch;
     std::string target;
-    std::string new_admin;
+    std::string kind;
+    bool on;
+    /**
+     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+     */
+    std::optional<std::string> chain_uid;
+    Envelope envelope;
+};
+
+
+struct UnwrapLeg {
+    KeyRef signer;
+    std::string chain;
+    /**
+     * the contract (`0x` + 40 hex): a token, or a mandate wallet
+     */
+    std::string contract;
+    /**
+     * the lane, decimal
+     */
+    std::string batch;
+    std::string underlying;
+    std::string wrapped;
+    std::string recipient;
+    std::string min_out;
+    Envelope envelope;
+};
+
+
+/**
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
+ * UASetWrapMember
+ */
+struct UaSetWrapMember {
+    KeyRef signer;
+    std::string chain;
+    /**
+     * the lane, decimal
+     */
+    std::string batch;
+    std::string target;
+    std::string account;
+    bool can_wrap;
+    bool can_unwrap;
     /**
      * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
@@ -3163,32 +4231,10 @@ struct UaTransferAdmin {
 
 
 /**
- * `update_msig` (CTR-UA-44): the `msig` `ua` on `chain`'s registry becomes `structure` (every slot, the stored ones unchanged,
- * new members appended), `enabled` the slots that count, valid to block `valid_until_block`; signed by `slots` of the
- * **stored** structure, sent by `payer`.
- */
-struct UpdateMsig {
-    std::string chain;
-    std::string ua;
-    MsigStructureArgs structure;
-    std::vector<uint16_t> enabled;
-    uint64_t valid_until_block;
-    std::vector<MsigSlot> slots;
-    KeyRef payer;
-    /**
-     * the caller's facts for `plan_msig_update` (M4, owner 2026-11-19): a token names this `msig` as its PQZ verifier; the UA is
-     * in use on a family with no `msig` update yet. Whether it holds a PQZ key is read (`pqzKeyAt(ua, 0)`).
-     */
-    bool verifier;
-    bool family_without_update;
-};
-
-
-/**
  * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
- * UACancelRate
+ * UAOperatorTransfer
  */
-struct UaCancelRate {
+struct UaOperatorTransfer {
     KeyRef signer;
     std::string chain;
     /**
@@ -3196,6 +4242,130 @@ struct UaCancelRate {
      */
     std::string batch;
     std::string target;
+    std::string account;
+    std::string to;
+    std::string amount;
+    std::string ref_id;
+    /**
+     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+     */
+    std::optional<std::string> chain_uid;
+    Envelope envelope;
+};
+
+
+/**
+ * `pqz_wrap_shield` (`WrapShield` on a PQZ token): wrap `amount_in` of `underlying` and shield it to `to_ua`.
+ */
+struct PqzWrapShield {
+    KeyRef signer;
+    std::string chain;
+    std::string token;
+    std::string batch;
+    std::string underlying;
+    std::string amount_in;
+    std::string to_ua;
+    Envelope envelope;
+};
+
+
+/**
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
+ * UAPublishClassEnv
+ */
+struct UaPublishClassEnv {
+    KeyRef signer;
+    std::string chain;
+    /**
+     * the lane, decimal
+     */
+    std::string batch;
+    std::string target;
+    std::string contract_class;
+    std::string kind;
+    std::string env_version;
+    std::string env;
+    /**
+     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+     */
+    std::optional<std::string> chain_uid;
+    Envelope envelope;
+};
+
+
+/**
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
+ * UAProposeRate
+ */
+struct UaProposeRate {
+    KeyRef signer;
+    std::string chain;
+    /**
+     * the lane, decimal
+     */
+    std::string batch;
+    std::string target;
+    std::string leg;
+    std::string num;
+    std::string den;
+    /**
+     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+     */
+    std::optional<std::string> chain_uid;
+    Envelope envelope;
+};
+
+
+struct UnwrapToUa {
+    KeyRef signer;
+    std::string chain;
+    /**
+     * the contract (`0x` + 40 hex): a token, or a mandate wallet
+     */
+    std::string contract;
+    /**
+     * the lane, decimal
+     */
+    std::string batch;
+    std::string underlying;
+    std::string wrapped;
+    std::string to;
+    std::string min_out;
+    Envelope envelope;
+};
+
+
+struct DelegateRevoke {
+    KeyRef signer;
+    std::string chain;
+    /**
+     * the contract (`0x` + 40 hex): a token, or a mandate wallet
+     */
+    std::string contract;
+    /**
+     * the lane, decimal
+     */
+    std::string batch;
+    std::string token;
+    std::string epoch;
+    Envelope envelope;
+};
+
+
+/**
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
+ * UACancelGrant
+ */
+struct UaCancelGrant {
+    KeyRef signer;
+    std::string chain;
+    /**
+     * the lane, decimal
+     */
+    std::string batch;
+    std::string target;
+    std::string bit;
+    std::string account;
     /**
      * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
@@ -3227,9 +4397,9 @@ struct UaSetChainEntries {
 
 /**
  * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
- * UACancelNonceFor
+ * UACreateToken
  */
-struct UaCancelNonceFor {
+struct UaCreateToken {
     KeyRef signer;
     std::string chain;
     /**
@@ -3237,11 +4407,113 @@ struct UaCancelNonceFor {
      */
     std::string batch;
     std::string target;
-    std::string lane;
+    std::string kind;
+    std::string version;
+    std::string salt;
+    std::string config;
     /**
      * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     std::optional<std::string> chain_uid;
+    Envelope envelope;
+};
+
+
+/**
+ * `UAPqzTransfer` / `UAPqzTransferCompact`: the real `legs` and `decoys` legs of amount 0 the SDK draws from the registry
+ * line's `0x0142` lists, every leg's position shuffled (CTR-UA-29; their count one the set builds, 1, 2, 4 or 8),
+ * `decoy_fee` the per-leg fee (decimal; at least the token's `minDecoyFee`, the contract's check).
+ */
+struct PqzTransferMulti {
+    KeyRef signer;
+    std::string chain;
+    std::string token;
+    std::string batch;
+    uint64_t key_version;
+    std::vector<PqzLeg> legs;
+    uint32_t decoys;
+    std::string decoy_fee;
+    uint64_t valid_until_block;
+    Envelope envelope;
+};
+
+
+struct SetMandate {
+    KeyRef signer;
+    std::string chain;
+    /**
+     * the contract (`0x` + 40 hex): a token, or a mandate wallet
+     */
+    std::string contract;
+    /**
+     * the lane, decimal
+     */
+    std::string batch;
+    std::string token;
+    std::string delegate;
+    std::string max_per_payment;
+    std::string max_per_period;
+    std::string period_seconds;
+    std::string expiry;
+    Envelope envelope;
+};
+
+
+/**
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
+ * UASetFeeSplit
+ */
+struct UaSetFeeSplit {
+    KeyRef signer;
+    std::string chain;
+    /**
+     * the lane, decimal
+     */
+    std::string batch;
+    std::string target;
+    std::string relayer_share_ppm;
+    std::string treasury;
+    /**
+     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+     */
+    std::optional<std::string> chain_uid;
+    Envelope envelope;
+};
+
+
+/**
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
+ * UACreateDex
+ */
+struct UaCreateDex {
+    KeyRef signer;
+    std::string chain;
+    /**
+     * the lane, decimal
+     */
+    std::string batch;
+    std::string target;
+    std::string version;
+    std::string salt;
+    std::string config;
+    /**
+     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+     */
+    std::optional<std::string> chain_uid;
+    Envelope envelope;
+};
+
+
+/**
+ * `pqz_shield` (`UAShield` on a PQZ token): `amount` of the signer's public balance into `to_ua`'s pending window.
+ */
+struct PqzShield {
+    KeyRef signer;
+    std::string chain;
+    std::string token;
+    std::string batch;
+    std::string to_ua;
+    std::string amount;
     Envelope envelope;
 };
 
@@ -3269,10 +4541,29 @@ struct UaSetAllowed {
 
 
 /**
- * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
- * UASetTaxRate
+ * The cancel of every order of one lane below `min_nonce` (`POST /v1/dex/cancel-all`).
  */
-struct UaSetTaxRate {
+struct CancelAll {
+    KeyRef signer;
+    std::string chain;
+    std::string sell_token;
+    /**
+     * the DEX whose factory names the sell token's form; on the chain profile's list
+     */
+    std::string dex;
+    std::string batch;
+    /**
+     * `None`: the lane's floor read now plus one (every order signed at the floor)
+     */
+    std::optional<std::string> min_nonce;
+};
+
+
+/**
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
+ * UASetMaxWrapSupply
+ */
+struct UaSetMaxWrapSupply {
     KeyRef signer;
     std::string chain;
     /**
@@ -3280,12 +4571,130 @@ struct UaSetTaxRate {
      */
     std::string batch;
     std::string target;
-    std::string rate_ppm;
+    std::string max_wrap_supply;
     /**
      * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     std::optional<std::string> chain_uid;
     Envelope envelope;
+};
+
+
+/**
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
+ * UADeprecateToken
+ */
+struct UaDeprecateToken {
+    KeyRef signer;
+    std::string chain;
+    /**
+     * the lane, decimal
+     */
+    std::string batch;
+    std::string target;
+    std::string kind;
+    std::string version;
+    std::string reason;
+    /**
+     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+     */
+    std::optional<std::string> chain_uid;
+    Envelope envelope;
+};
+
+
+/**
+ * `accept_membership` (CTR-UA-37): slot `slot` of the `msig` `ua` accepts on `chain`, sent by `payer`.
+ */
+struct AcceptMembership {
+    std::string chain;
+    std::string ua;
+    MsigSlot slot;
+    KeyRef payer;
+};
+
+
+/**
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
+ * UAApproveTokenRelease
+ */
+struct UaApproveTokenRelease {
+    KeyRef signer;
+    std::string chain;
+    /**
+     * the lane, decimal
+     */
+    std::string batch;
+    std::string target;
+    std::string kind;
+    std::string version;
+    std::string env_version;
+    std::string initcode_hash;
+    std::string impl_args_hash;
+    std::string factory;
+    std::string admin_generation;
+    std::string until;
+    /**
+     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+     */
+    std::optional<std::string> chain_uid;
+    Envelope envelope;
+};
+
+
+/**
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
+ * UAUnpause
+ */
+struct UaUnpause {
+    KeyRef signer;
+    std::string chain;
+    /**
+     * the lane, decimal
+     */
+    std::string batch;
+    std::string target;
+    std::string ref_id;
+    /**
+     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+     */
+    std::optional<std::string> chain_uid;
+    Envelope envelope;
+};
+
+
+/**
+ * `UARollOverBatch`: roll each of `uas` over.
+ */
+struct ZetherRollOverBatch {
+    KeyRef signer;
+    std::string chain;
+    std::string token;
+    std::string batch;
+    std::vector<std::string> uas;
+    Envelope envelope;
+};
+
+
+/**
+ * The rescue vault's signature request: the vault's admin key (a native EVM key) and the operation.
+ */
+struct RescueVault {
+    KeyRef signer;
+    std::string vault;
+    RescueOp op;
+};
+
+
+/**
+ * `prepare_register`: the UA key `key` (a seed's `KeyRef::Ua`) registered on `chain`, its writes self-relayed by `payer` (a
+ * native `evm` key).
+ */
+struct Register {
+    KeyRef key;
+    std::string chain;
+    RegisterAttrs attrs;
+    KeyRef payer;
 };
 
 
@@ -3307,6 +4716,309 @@ struct UaSetMaxSupply {
      */
     std::optional<std::string> chain_uid;
     Envelope envelope;
+};
+
+
+/**
+ * `UAPayUnderMandate`: the delegate's payment from the mandate wallet, its `entryRef` `metaPayId(meta)`.
+ */
+struct PayUnderMandate {
+    KeyRef signer;
+    std::string chain;
+    std::string wallet;
+    std::string token;
+    std::string payee;
+    std::string amount;
+    std::string epoch;
+    std::string batch;
+    PayMeta meta;
+    Envelope envelope;
+};
+
+
+struct WrapLeg {
+    KeyRef signer;
+    std::string chain;
+    /**
+     * the contract (`0x` + 40 hex): a token, or a mandate wallet
+     */
+    std::string contract;
+    /**
+     * the lane, decimal
+     */
+    std::string batch;
+    std::string underlying;
+    std::string amount;
+    Envelope envelope;
+};
+
+
+/**
+ * `zether_wrap_shield` (`WrapShield` on a Zether token): wrap `amount_in` of `underlying` and shield it to `to_ua`.
+ */
+struct ZetherWrapShield {
+    KeyRef signer;
+    std::string chain;
+    std::string token;
+    std::string batch;
+    std::string underlying;
+    std::string amount_in;
+    std::string to_ua;
+    Envelope envelope;
+};
+
+
+/**
+ * The new auditor's consent to a set-auditor (spec 2026-11-18 set-auditor §5.2): `AuditorConsent(token, auditor, epoch,
+ * chainUid)` in the confidential token's domain.
+ */
+struct AuditorConsent {
+    /**
+     * PQZ: the auditor's UA key; Zether: the auditor's Zether UA (`kind` 0x0141)
+     */
+    KeyRef signer;
+    std::string chain;
+    std::string token;
+    uint32_t epoch;
+};
+
+
+/**
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
+ * UASetKycProvider
+ */
+struct UaSetKycProvider {
+    KeyRef signer;
+    std::string chain;
+    /**
+     * the lane, decimal
+     */
+    std::string batch;
+    std::string target;
+    std::string provider;
+    bool enabled;
+    /**
+     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+     */
+    std::optional<std::string> chain_uid;
+    Envelope envelope;
+};
+
+
+/**
+ * `UAPqzUnshield`: `amount` out of the holder's account to `recipient` (a 32-byte id: a padded address or a registered UA).
+ */
+struct PqzUnshield {
+    KeyRef signer;
+    std::string chain;
+    std::string token;
+    std::string batch;
+    uint64_t key_version;
+    std::string recipient;
+    std::string amount;
+    uint64_t valid_until_block;
+    Envelope envelope;
+};
+
+
+/**
+ * `prepare_native_send`'s request.
+ */
+struct NativeSend {
+    /**
+     * a native `evm` key
+     */
+    KeyRef key;
+    std::string chain;
+    /**
+     * `0x` + 40 hex
+     */
+    std::string to;
+    /**
+     * wei, decimal
+     */
+    std::string value;
+    /**
+     * `0x` hex calldata, or none
+     */
+    std::optional<std::string> data;
+    /**
+     * the EIP-2718 type asked: 0, 1 or 2 (2 only where the chain has a base fee); `None`: 2 where it has one, else 0.
+     * `TxTypeRefused` otherwise (3 and 4 never)
+     */
+    std::optional<uint8_t> tx_type;
+};
+
+
+/**
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
+ * UAExecuteRate
+ */
+struct UaExecuteRate {
+    KeyRef signer;
+    std::string chain;
+    /**
+     * the lane, decimal
+     */
+    std::string batch;
+    std::string target;
+    /**
+     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+     */
+    std::optional<std::string> chain_uid;
+    Envelope envelope;
+};
+
+
+/**
+ * `UAPqzUnshieldUnwrap` (`WRAPPED_PQZ`): `amount` out, unwrapped by leg `underlying` to `recipient`, at least `min_out`.
+ */
+struct PqzUnshieldUnwrap {
+    KeyRef signer;
+    std::string chain;
+    std::string token;
+    std::string batch;
+    uint64_t key_version;
+    std::string underlying;
+    std::string recipient;
+    std::string amount;
+    std::string min_out;
+    uint64_t valid_until_block;
+    Envelope envelope;
+};
+
+namespace uniffi {
+struct FfiConverterSubmitPath;
+} // namespace uniffi
+
+/**
+ * How an operation reaches the chain (spec §13.3).
+ */
+struct SubmitPath {
+    friend uniffi::FfiConverterSubmitPath;
+    /**
+     * a gateway when the chain profile has one and the entry is one a gateway takes (door A), else a self-relay by `payer` when
+     * given, else `SubmitPathNone`
+     */
+    struct kAuto {
+        std::optional<KeyRef> payer;
+    };
+    /**
+     * the chain profile's gateways, the same body to each
+     */
+    struct kGateway {
+    };
+    /**
+     * an EIP-1559 transaction from the holder's own native EVM key, which pays the gas
+     */
+    struct kSelfRelay {
+        KeyRef payer;
+    };
+    SubmitPath(kAuto variant): variant(variant) {}
+    SubmitPath(kGateway variant): variant(variant) {}
+    SubmitPath(kSelfRelay variant): variant(variant) {}
+
+    SubmitPath(const SubmitPath &other): variant(other.variant) {}
+    SubmitPath(SubmitPath &&other): variant(std::move(other.variant)) {}
+
+    SubmitPath &operator=(const SubmitPath &other) {
+        variant = other.variant;
+        return *this;
+    }
+
+    SubmitPath &operator=(SubmitPath &&other) {
+        variant = std::move(other.variant);
+        return *this;
+    }
+
+    /**
+     * Returns the variant of this enum
+     */
+    const std::variant<kAuto, kGateway, kSelfRelay> &get_variant() const {
+        return variant;
+    }
+
+private:
+    std::variant<kAuto, kGateway, kSelfRelay> variant;
+
+    SubmitPath();
+};
+
+
+/**
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
+ * UARevokeOrder
+ */
+struct UaRevokeOrder {
+    KeyRef signer;
+    std::string chain;
+    /**
+     * the lane, decimal
+     */
+    std::string batch;
+    std::string target;
+    std::string record_id;
+    std::string reason_ref;
+    /**
+     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+     */
+    std::optional<std::string> chain_uid;
+    Envelope envelope;
+};
+
+
+/**
+ * `prepare_msig_register`: the `msig` `structure` registered on `chain` (`registerMsig`), its `pop` signed by `slots` (a
+ * minimal set, CTR-UA-07; none: an empty `pop`, a classical-dominant `msig`'s), sent by `payer`.
+ */
+struct MsigRegister {
+    std::string chain;
+    MsigStructureArgs structure;
+    std::vector<MsigSlot> slots;
+    KeyRef payer;
+};
+
+
+/**
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
+ * UADisableWrap
+ */
+struct UaDisableWrap {
+    KeyRef signer;
+    std::string chain;
+    /**
+     * the lane, decimal
+     */
+    std::string batch;
+    std::string target;
+    std::string leg;
+    std::string reason;
+    /**
+     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+     */
+    std::optional<std::string> chain_uid;
+    Envelope envelope;
+};
+
+
+/**
+ * `UARelayFee` (CTR-MTX-27): a fee to `payee` for relaying the operation `call`, bound by the hash of its signed calldata; the
+ * gateway job carries that operation as its `call` (`scaas-ua` `relay_fee_op`; owner 2026-11-19, ruling F).
+ */
+struct RelayFee {
+    KeyRef signer;
+    std::string chain;
+    std::string token;
+    /**
+     * the operation paid for: an operation id of this SDK (`Op::submit`'s), signed, on this chain, with a gateway job form;
+     * its contract is the signed `target`
+     */
+    std::string call;
+    std::string payee;
+    std::string value;
+    std::string batch;
+    uint64_t valid_until;
+    std::string relayer;
 };
 
 
@@ -3409,422 +5121,6 @@ struct ChainProfile {
 };
 
 
-struct DelegateRevoke {
-    KeyRef signer;
-    std::string chain;
-    /**
-     * the contract (`0x` + 40 hex): a token, or a mandate wallet
-     */
-    std::string contract;
-    /**
-     * the lane, decimal
-     */
-    std::string batch;
-    std::string token;
-    std::string epoch;
-    Envelope envelope;
-};
-
-
-/**
- * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
- * UAPublishTokenEnv
- */
-struct UaPublishTokenEnv {
-    KeyRef signer;
-    std::string chain;
-    /**
-     * the lane, decimal
-     */
-    std::string batch;
-    std::string target;
-    std::string kind;
-    std::string env_version;
-    std::string env;
-    /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
-     */
-    std::optional<std::string> chain_uid;
-    Envelope envelope;
-};
-
-
-/**
- * `zether_wrap_shield` (`WrapShield` on a Zether token): wrap `amount_in` of `underlying` and shield it to `to_ua`.
- */
-struct ZetherWrapShield {
-    KeyRef signer;
-    std::string chain;
-    std::string token;
-    std::string batch;
-    std::string underlying;
-    std::string amount_in;
-    std::string to_ua;
-    Envelope envelope;
-};
-
-
-/**
- * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
- * UAApproveDexRelease
- */
-struct UaApproveDexRelease {
-    KeyRef signer;
-    std::string chain;
-    /**
-     * the lane, decimal
-     */
-    std::string batch;
-    std::string target;
-    std::string version;
-    std::string env_version;
-    std::string initcode_hash;
-    std::string impl_args_hash;
-    std::string factory;
-    std::string admin_generation;
-    std::string until;
-    /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
-     */
-    std::optional<std::string> chain_uid;
-    Envelope envelope;
-};
-
-
-/**
- * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
- * UAForceTransfer
- */
-struct UaForceTransfer {
-    KeyRef signer;
-    std::string chain;
-    /**
-     * the lane, decimal
-     */
-    std::string batch;
-    std::string target;
-    std::string record_id;
-    std::string amount;
-    /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
-     */
-    std::optional<std::string> chain_uid;
-    Envelope envelope;
-};
-
-
-/**
- * `UAPqzUnshield`: `amount` out of the holder's account to `recipient` (a 32-byte id: a padded address or a registered UA).
- */
-struct PqzUnshield {
-    KeyRef signer;
-    std::string chain;
-    std::string token;
-    std::string batch;
-    uint64_t key_version;
-    std::string recipient;
-    std::string amount;
-    uint64_t valid_until_block;
-    Envelope envelope;
-};
-
-
-/**
- * A PQZ balance read (spec §9.2, §9.4): the account of the UA key `signer` (a PQZ-capable kind, `KeyRef::Ua`) at key
- * version `key_version`, whose PQZ key is the wallet's `pqz_key_version(account, index, key_version)` of the same account and
- * index (spec §7).
- */
-struct PqzBalanceRequest {
-    KeyRef signer;
-    std::string chain;
-    /**
-     * the token, `0x` + 40 hex
-     */
-    std::string token;
-    uint64_t key_version;
-};
-
-
-/**
- * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
- * UAOperatorTransfer
- */
-struct UaOperatorTransfer {
-    KeyRef signer;
-    std::string chain;
-    /**
-     * the lane, decimal
-     */
-    std::string batch;
-    std::string target;
-    std::string account;
-    std::string to;
-    std::string amount;
-    std::string ref_id;
-    /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
-     */
-    std::optional<std::string> chain_uid;
-    Envelope envelope;
-};
-
-
-/**
- * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
- * UADeprecateDex
- */
-struct UaDeprecateDex {
-    KeyRef signer;
-    std::string chain;
-    /**
-     * the lane, decimal
-     */
-    std::string batch;
-    std::string target;
-    std::string version;
-    std::string reason;
-    /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
-     */
-    std::optional<std::string> chain_uid;
-    Envelope envelope;
-};
-
-
-/**
- * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
- * UAProposeRate
- */
-struct UaProposeRate {
-    KeyRef signer;
-    std::string chain;
-    /**
-     * the lane, decimal
-     */
-    std::string batch;
-    std::string target;
-    std::string leg;
-    std::string num;
-    std::string den;
-    /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
-     */
-    std::optional<std::string> chain_uid;
-    Envelope envelope;
-};
-
-
-/**
- * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
- * UASetCompliance
- */
-struct UaSetCompliance {
-    KeyRef signer;
-    std::string chain;
-    /**
-     * the lane, decimal
-     */
-    std::string batch;
-    std::string target;
-    std::vector<std::string> accounts;
-    std::vector<std::string> flags;
-    std::vector<std::string> until;
-    /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
-     */
-    std::optional<std::string> chain_uid;
-    Envelope envelope;
-};
-
-
-/**
- * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
- * UAUnfreeze
- */
-struct UaUnfreeze {
-    KeyRef signer;
-    std::string chain;
-    /**
-     * the lane, decimal
-     */
-    std::string batch;
-    std::string target;
-    std::string account;
-    std::string ref_id;
-    /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
-     */
-    std::optional<std::string> chain_uid;
-    Envelope envelope;
-};
-
-
-struct UnwrapToUa {
-    KeyRef signer;
-    std::string chain;
-    /**
-     * the contract (`0x` + 40 hex): a token, or a mandate wallet
-     */
-    std::string contract;
-    /**
-     * the lane, decimal
-     */
-    std::string batch;
-    std::string underlying;
-    std::string wrapped;
-    std::string to;
-    std::string min_out;
-    Envelope envelope;
-};
-
-
-/**
- * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
- * UASetWrapLimits
- */
-struct UaSetWrapLimits {
-    KeyRef signer;
-    std::string chain;
-    /**
-     * the lane, decimal
-     */
-    std::string batch;
-    std::string target;
-    std::string legs;
-    bool net_unwrap;
-    bool wrap_list;
-    bool unwrap_list;
-    /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
-     */
-    std::optional<std::string> chain_uid;
-    Envelope envelope;
-};
-
-
-/**
- * `zether_shield` (`UAShield` on a Zether token): `amount` of the signer's public balance into `to_ua`'s pending balance.
- */
-struct ZetherShield {
-    KeyRef signer;
-    std::string chain;
-    std::string token;
-    std::string batch;
-    std::string to_ua;
-    std::string amount;
-    Envelope envelope;
-};
-
-
-struct SetPayee {
-    KeyRef signer;
-    std::string chain;
-    /**
-     * the contract (`0x` + 40 hex): a token, or a mandate wallet
-     */
-    std::string contract;
-    /**
-     * the lane, decimal
-     */
-    std::string batch;
-    std::string token;
-    std::string payee;
-    bool allowed;
-    Envelope envelope;
-};
-
-
-/**
- * `UAPayeeFee` (CTR-MTX-86): the payee's co-signature of its fee over the payment it expects; signed by the payee.
- */
-struct PayeeFee {
-    KeyRef signer;
-    std::string chain;
-    std::string token;
-    Payment payment;
-    PayMeta meta;
-    PayerAuth payer_auth;
-    std::string fee;
-    std::string fee_recipient;
-    uint64_t valid_until;
-};
-
-
-/**
- * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
- * UAApproveRelease
- */
-struct UaApproveRelease {
-    KeyRef signer;
-    std::string chain;
-    /**
-     * the lane, decimal
-     */
-    std::string batch;
-    std::string target;
-    std::string contract_class;
-    std::string kind;
-    std::string version;
-    std::string env_version;
-    std::string init_selector;
-    std::string interface_id;
-    std::string initcode_hash;
-    std::string impl_args_hash;
-    std::string factory;
-    std::string admin_generation;
-    std::string until;
-    /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
-     */
-    std::optional<std::string> chain_uid;
-    Envelope envelope;
-};
-
-
-/**
- * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
- * UADisableWrap
- */
-struct UaDisableWrap {
-    KeyRef signer;
-    std::string chain;
-    /**
-     * the lane, decimal
-     */
-    std::string batch;
-    std::string target;
-    std::string leg;
-    std::string reason;
-    /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
-     */
-    std::optional<std::string> chain_uid;
-    Envelope envelope;
-};
-
-
-/**
- * The rescue vault's signature request: the vault's admin key (a native EVM key) and the operation.
- */
-struct RescueVault {
-    KeyRef signer;
-    std::string vault;
-    RescueOp op;
-};
-
-
-/**
- * `prepare_msig_register`: the `msig` `structure` registered on `chain` (`registerMsig`), its `pop` signed by `slots` (a
- * minimal set, CTR-UA-07; none: an empty `pop`, a classical-dominant `msig`'s), sent by `payer`.
- */
-struct MsigRegister {
-    std::string chain;
-    MsigStructureArgs structure;
-    std::vector<MsigSlot> slots;
-    KeyRef payer;
-};
-
-
 /**
  * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
  * UAGrantRole
@@ -3839,353 +5135,6 @@ struct UaGrantRole {
     std::string target;
     std::string bit;
     std::string account;
-    /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
-     */
-    std::optional<std::string> chain_uid;
-    Envelope envelope;
-};
-
-
-/**
- * `prepare_register`: the UA key `key` (a seed's `KeyRef::Ua`) registered on `chain`, its writes self-relayed by `payer` (a
- * native `evm` key).
- */
-struct Register {
-    KeyRef key;
-    std::string chain;
-    RegisterAttrs attrs;
-    KeyRef payer;
-};
-
-
-/**
- * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
- * UADeprecateToken
- */
-struct UaDeprecateToken {
-    KeyRef signer;
-    std::string chain;
-    /**
-     * the lane, decimal
-     */
-    std::string batch;
-    std::string target;
-    std::string kind;
-    std::string version;
-    std::string reason;
-    /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
-     */
-    std::optional<std::string> chain_uid;
-    Envelope envelope;
-};
-
-
-/**
- * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
- * UAMint
- */
-struct UaMint {
-    KeyRef signer;
-    std::string chain;
-    /**
-     * the lane, decimal
-     */
-    std::string batch;
-    std::string target;
-    std::string to;
-    std::string amount;
-    /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
-     */
-    std::optional<std::string> chain_uid;
-    Envelope envelope;
-};
-
-
-struct SetMandate {
-    KeyRef signer;
-    std::string chain;
-    /**
-     * the contract (`0x` + 40 hex): a token, or a mandate wallet
-     */
-    std::string contract;
-    /**
-     * the lane, decimal
-     */
-    std::string batch;
-    std::string token;
-    std::string delegate;
-    std::string max_per_payment;
-    std::string max_per_period;
-    std::string period_seconds;
-    std::string expiry;
-    Envelope envelope;
-};
-
-
-/**
- * A liquidity order (`LiquidityOrder`, CTR-DEX-30; dex-liquidity spec §4.2), signed in its DEX's domain.
- */
-struct LiquidityOrder {
-    KeyRef signer;
-    std::string chain;
-    /**
-     * a DEX of the chain profile's list with its liquidity mark
-     */
-    std::string dex;
-    std::vector<LiquidityToken> inputs;
-    std::vector<LiquidityToken> outputs;
-    std::optional<std::string> position_manager;
-    std::optional<std::string> position_reader;
-    std::string position_in;
-    /**
-     * `0x` + 64 hex; `None`: no position received
-     */
-    std::optional<std::string> position_pool;
-    int32_t tick_lower;
-    int32_t tick_upper;
-    std::string min_liquidity;
-    /**
-     * a 32-byte id; `None`: the signer
-     */
-    std::optional<std::string> recipient;
-    std::string fee;
-    std::string relayer;
-    uint8_t flags;
-    std::string batch;
-    /**
-     * the order's nonce (the planner's; no lane is read)
-     */
-    std::string nonce;
-    uint64_t valid_until;
-    /**
-     * tokens the plan counts beside its inputs and outputs (at most eight)
-     */
-    std::vector<std::string> extra_tokens;
-    /**
-     * a partial withdraw or fee collect (it must receive the position back)
-     */
-    bool partial;
-};
-
-
-/**
- * `UAPqzTransferSingle` / `UAPqzTransferSingleCompact`: `amount` from the holder's account (the UA key `signer`, PQZ key
- * version `key_version`) to `to_ua`, a registered PQZ holder; the proof valid until block `valid_until_block`.
- */
-struct PqzTransfer {
-    KeyRef signer;
-    std::string chain;
-    std::string token;
-    std::string batch;
-    uint64_t key_version;
-    std::string to_ua;
-    std::string amount;
-    uint64_t valid_until_block;
-    Envelope envelope;
-};
-
-
-/**
- * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
- * UASetAuditorKey
- */
-struct UaSetAuditorKey {
-    KeyRef signer;
-    std::string chain;
-    /**
-     * the lane, decimal
-     */
-    std::string batch;
-    std::string target;
-    std::string new_key;
-    std::string epoch;
-    std::string pop;
-    /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
-     */
-    std::optional<std::string> chain_uid;
-    Envelope envelope;
-};
-
-
-/**
- * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
- * UASetVerifierFee
- */
-struct UaSetVerifierFee {
-    KeyRef signer;
-    std::string chain;
-    /**
-     * the lane, decimal
-     */
-    std::string batch;
-    std::string target;
-    std::string next;
-    /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
-     */
-    std::optional<std::string> chain_uid;
-    Envelope envelope;
-};
-
-
-/**
- * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
- * UAFreeze
- */
-struct UaFreeze {
-    KeyRef signer;
-    std::string chain;
-    /**
-     * the lane, decimal
-     */
-    std::string batch;
-    std::string target;
-    std::string account;
-    std::string ref_id;
-    std::string record_id;
-    /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
-     */
-    std::optional<std::string> chain_uid;
-    Envelope envelope;
-};
-
-
-/**
- * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
- * UASetProofStore
- */
-struct UaSetProofStore {
-    KeyRef signer;
-    std::string chain;
-    /**
-     * the lane, decimal
-     */
-    std::string batch;
-    std::string target;
-    std::string next;
-    /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
-     */
-    std::optional<std::string> chain_uid;
-    Envelope envelope;
-};
-
-
-struct UnwrapLeg {
-    KeyRef signer;
-    std::string chain;
-    /**
-     * the contract (`0x` + 40 hex): a token, or a mandate wallet
-     */
-    std::string contract;
-    /**
-     * the lane, decimal
-     */
-    std::string batch;
-    std::string underlying;
-    std::string wrapped;
-    std::string recipient;
-    std::string min_out;
-    Envelope envelope;
-};
-
-
-/**
- * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
- * UARevokeRole
- */
-struct UaRevokeRole {
-    KeyRef signer;
-    std::string chain;
-    /**
-     * the lane, decimal
-     */
-    std::string batch;
-    std::string target;
-    std::string bit;
-    std::string account;
-    /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
-     */
-    std::optional<std::string> chain_uid;
-    Envelope envelope;
-};
-
-
-/**
- * `UARelayFee` (CTR-MTX-27): a fee to `payee` for relaying the operation `call`, bound by the hash of its signed calldata; the
- * gateway job carries that operation as its `call` (`scaas-ua` `relay_fee_op`; owner 2026-11-19, ruling F).
- */
-struct RelayFee {
-    KeyRef signer;
-    std::string chain;
-    std::string token;
-    /**
-     * the operation paid for: an operation id of this SDK (`Op::submit`'s), signed, on this chain, with a gateway job form;
-     * its contract is the signed `target`
-     */
-    std::string call;
-    std::string payee;
-    std::string value;
-    std::string batch;
-    uint64_t valid_until;
-    std::string relayer;
-};
-
-
-/**
- * The part every `SmartKeyAccount` entry shares: the account (`0x` + 40 hex), the key of it that signs, the lane, the envelope.
- * `key_index` (decimal) is the signer's index in the account; `None`: read from the account (S3).
- */
-struct SmartOp {
-    KeyRef signer;
-    std::optional<std::string> key_index;
-    std::string chain;
-    std::string account;
-    std::string batch;
-    Envelope envelope;
-};
-
-
-/**
- * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
- * UARevokeApproval
- */
-struct UaRevokeApproval {
-    KeyRef signer;
-    std::string chain;
-    /**
-     * the lane, decimal
-     */
-    std::string batch;
-    std::string target;
-    std::string key;
-    /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
-     */
-    std::optional<std::string> chain_uid;
-    Envelope envelope;
-};
-
-
-/**
- * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
- * UAUnpause
- */
-struct UaUnpause {
-    KeyRef signer;
-    std::string chain;
-    /**
-     * the lane, decimal
-     */
-    std::string batch;
-    std::string target;
-    std::string ref_id;
     /**
      * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
@@ -4219,9 +5168,9 @@ struct UaSetClassKindEnabled {
 
 /**
  * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
- * UAApproveTokenRelease
+ * UASetExchangeTarget
  */
-struct UaApproveTokenRelease {
+struct UaSetExchangeTarget {
     KeyRef signer;
     std::string chain;
     /**
@@ -4229,54 +5178,8 @@ struct UaApproveTokenRelease {
      */
     std::string batch;
     std::string target;
-    std::string kind;
-    std::string version;
-    std::string env_version;
-    std::string initcode_hash;
-    std::string impl_args_hash;
-    std::string factory;
-    std::string admin_generation;
-    std::string until;
-    /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
-     */
-    std::optional<std::string> chain_uid;
-    Envelope envelope;
-};
-
-
-struct Burn {
-    KeyRef signer;
-    std::string chain;
-    /**
-     * the contract (`0x` + 40 hex): a token, or a mandate wallet
-     */
-    std::string contract;
-    /**
-     * the lane, decimal
-     */
-    std::string batch;
-    std::string amount;
-    Envelope envelope;
-};
-
-
-/**
- * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
- * UADeprecateRelease
- */
-struct UaDeprecateRelease {
-    KeyRef signer;
-    std::string chain;
-    /**
-     * the lane, decimal
-     */
-    std::string batch;
-    std::string target;
-    std::string contract_class;
-    std::string kind;
-    std::string version;
-    std::string reason;
+    std::string exchange_target;
+    bool listed;
     /**
      * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
@@ -4286,21 +5189,10 @@ struct UaDeprecateRelease {
 
 
 /**
- * `accept_membership` (CTR-UA-37): slot `slot` of the `msig` `ua` accepts on `chain`, sent by `payer`.
- */
-struct AcceptMembership {
-    std::string chain;
-    std::string ua;
-    MsigSlot slot;
-    KeyRef payer;
-};
-
-
-/**
  * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
- * UAPqzSetVerifier
+ * UASetProofStore
  */
-struct UaPqzSetVerifier {
+struct UaSetProofStore {
     KeyRef signer;
     std::string chain;
     /**
@@ -4317,11 +5209,47 @@ struct UaPqzSetVerifier {
 };
 
 
+struct WrapToUa {
+    KeyRef signer;
+    std::string chain;
+    /**
+     * the contract (`0x` + 40 hex): a token, or a mandate wallet
+     */
+    std::string contract;
+    /**
+     * the lane, decimal
+     */
+    std::string batch;
+    std::string underlying;
+    std::string amount;
+    std::string to;
+    Envelope envelope;
+};
+
+
+struct SetPayee {
+    KeyRef signer;
+    std::string chain;
+    /**
+     * the contract (`0x` + 40 hex): a token, or a mandate wallet
+     */
+    std::string contract;
+    /**
+     * the lane, decimal
+     */
+    std::string batch;
+    std::string token;
+    std::string payee;
+    bool allowed;
+    Envelope envelope;
+};
+
+
 /**
  * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
- * UARevokeOrder
+ * UAForceTransfer
  */
-struct UaRevokeOrder {
+struct UaForceTransfer {
     KeyRef signer;
     std::string chain;
     /**
@@ -4330,7 +5258,48 @@ struct UaRevokeOrder {
     std::string batch;
     std::string target;
     std::string record_id;
-    std::string reason_ref;
+    std::string amount;
+    /**
+     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+     */
+    std::optional<std::string> chain_uid;
+    Envelope envelope;
+};
+
+
+/**
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
+ * UADisableFeature
+ */
+struct UaDisableFeature {
+    KeyRef signer;
+    std::string chain;
+    /**
+     * the lane, decimal
+     */
+    std::string batch;
+    std::string target;
+    std::string bit;
+    /**
+     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+     */
+    std::optional<std::string> chain_uid;
+    Envelope envelope;
+};
+
+
+/**
+ * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
+ * UARenounceAdmin
+ */
+struct UaRenounceAdmin {
+    KeyRef signer;
+    std::string chain;
+    /**
+     * the lane, decimal
+     */
+    std::string batch;
+    std::string target;
     /**
      * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
@@ -4361,28 +5330,11 @@ struct UaSetDenied {
 };
 
 
-struct WrapLeg {
-    KeyRef signer;
-    std::string chain;
-    /**
-     * the contract (`0x` + 40 hex): a token, or a mandate wallet
-     */
-    std::string contract;
-    /**
-     * the lane, decimal
-     */
-    std::string batch;
-    std::string underlying;
-    std::string amount;
-    Envelope envelope;
-};
-
-
 /**
  * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
- * UASetKycProvider
+ * UACancelRate
  */
-struct UaSetKycProvider {
+struct UaCancelRate {
     KeyRef signer;
     std::string chain;
     /**
@@ -4390,377 +5342,6 @@ struct UaSetKycProvider {
      */
     std::string batch;
     std::string target;
-    std::string provider;
-    bool enabled;
-    /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
-     */
-    std::optional<std::string> chain_uid;
-    Envelope envelope;
-};
-
-
-/**
- * A wrap order (`UAWrapOrder`, CTR-TOK wrap orders): `amount` of the SCaaS token `token` wrapped into `wrapped_token`, at least
- * `min_minted` minted; fills whole (`min_fill` = `amount`).
- */
-struct WrapOrder {
-    KeyRef signer;
-    std::string chain;
-    /**
-     * the underlying: the order's domain
-     */
-    std::string token;
-    /**
-     * a wrapper of the chain profile's list
-     */
-    std::string wrapped_token;
-    std::string amount;
-    std::string min_minted;
-    std::string min_fill;
-    std::string fee;
-    std::string relayer;
-    std::optional<std::string> destination;
-    uint8_t flags;
-    std::string batch;
-    /**
-     * `None`: the lane's floor on the underlying
-     */
-    std::optional<std::string> nonce;
-    uint64_t valid_until;
-};
-
-
-/**
- * `UARollOverBatch`: roll each of `uas` over.
- */
-struct ZetherRollOverBatch {
-    KeyRef signer;
-    std::string chain;
-    std::string token;
-    std::string batch;
-    std::vector<std::string> uas;
-    Envelope envelope;
-};
-
-
-/**
- * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
- * UASetMarket
- */
-struct UaSetMarket {
-    KeyRef signer;
-    std::string chain;
-    /**
-     * the lane, decimal
-     */
-    std::string batch;
-    std::string target;
-    std::string base;
-    std::string quote;
-    bool listed;
-    /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
-     */
-    std::optional<std::string> chain_uid;
-    Envelope envelope;
-};
-
-
-/**
- * `pqz_wrap_shield` (`WrapShield` on a PQZ token): wrap `amount_in` of `underlying` and shield it to `to_ua`.
- */
-struct PqzWrapShield {
-    KeyRef signer;
-    std::string chain;
-    std::string token;
-    std::string batch;
-    std::string underlying;
-    std::string amount_in;
-    std::string to_ua;
-    Envelope envelope;
-};
-
-
-struct AddReserve {
-    KeyRef signer;
-    std::string chain;
-    /**
-     * the contract (`0x` + 40 hex): a token, or a mandate wallet
-     */
-    std::string contract;
-    /**
-     * the lane, decimal
-     */
-    std::string batch;
-    std::string underlying;
-    std::string amount;
-    Envelope envelope;
-};
-
-
-/**
- * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
- * UASetGrant
- */
-struct UaSetGrant {
-    KeyRef signer;
-    std::string chain;
-    /**
-     * the lane, decimal
-     */
-    std::string batch;
-    std::string target;
-    std::string bit;
-    std::string holder;
-    std::string terms;
-    /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
-     */
-    std::optional<std::string> chain_uid;
-    Envelope envelope;
-};
-
-
-/**
- * The transfer on ids (`UAMetaTransfer`, entry `mtxExecuteTransfer`, `POST /v1/ua-metatx`; owner 2026-11-18, ruling 6): a plain
- * transfer, `entryRef = 0` on the lane `batch` the caller names, its nonce read, signed under `Expect::Transfer` (owner
- * 2026-11-19, ruling D): not recorded on chain as a payment, and a retry of the same request reads the same lane nonce.
- */
-struct Transfer {
-    KeyRef signer;
-    std::string chain;
-    std::string token;
-    /**
-     * the receiver's 32-byte id (a native address zero-padded, or a UA)
-     */
-    std::string to;
-    std::string value;
-    /**
-     * the lane, decimal
-     */
-    std::string batch;
-    Envelope envelope;
-};
-
-
-/**
- * `UAPayWithTax` (regulated kinds): the payer's payment and its tax.
- */
-struct PayWithTax {
-    KeyRef signer;
-    std::string chain;
-    std::string token;
-    std::string to;
-    std::string value;
-    PayMeta meta;
-    uint8_t tax_mode;
-    std::string tax;
-    Envelope envelope;
-};
-
-
-/**
- * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
- * UAEnableFeature
- */
-struct UaEnableFeature {
-    KeyRef signer;
-    std::string chain;
-    /**
-     * the lane, decimal
-     */
-    std::string batch;
-    std::string target;
-    std::string bit;
-    /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
-     */
-    std::optional<std::string> chain_uid;
-    Envelope envelope;
-};
-
-
-/**
- * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
- * UAExecuteRate
- */
-struct UaExecuteRate {
-    KeyRef signer;
-    std::string chain;
-    /**
-     * the lane, decimal
-     */
-    std::string batch;
-    std::string target;
-    /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
-     */
-    std::optional<std::string> chain_uid;
-    Envelope envelope;
-};
-
-
-/**
- * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
- * UAPublishClassEnv
- */
-struct UaPublishClassEnv {
-    KeyRef signer;
-    std::string chain;
-    /**
-     * the lane, decimal
-     */
-    std::string batch;
-    std::string target;
-    std::string contract_class;
-    std::string kind;
-    std::string env_version;
-    std::string env;
-    /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
-     */
-    std::optional<std::string> chain_uid;
-    Envelope envelope;
-};
-
-
-/**
- * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
- * UASetFeeSplit
- */
-struct UaSetFeeSplit {
-    KeyRef signer;
-    std::string chain;
-    /**
-     * the lane, decimal
-     */
-    std::string batch;
-    std::string target;
-    std::string relayer_share_ppm;
-    std::string treasury;
-    /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
-     */
-    std::optional<std::string> chain_uid;
-    Envelope envelope;
-};
-
-
-struct RevokeMandate {
-    KeyRef signer;
-    std::string chain;
-    /**
-     * the contract (`0x` + 40 hex): a token, or a mandate wallet
-     */
-    std::string contract;
-    /**
-     * the lane, decimal
-     */
-    std::string batch;
-    std::string token;
-    Envelope envelope;
-};
-
-
-/**
- * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
- * UASetMaxWrapSupply
- */
-struct UaSetMaxWrapSupply {
-    KeyRef signer;
-    std::string chain;
-    /**
-     * the lane, decimal
-     */
-    std::string batch;
-    std::string target;
-    std::string max_wrap_supply;
-    /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
-     */
-    std::optional<std::string> chain_uid;
-    Envelope envelope;
-};
-
-
-struct Unwrap {
-    KeyRef signer;
-    std::string chain;
-    /**
-     * the contract (`0x` + 40 hex): a token, or a mandate wallet
-     */
-    std::string contract;
-    /**
-     * the lane, decimal
-     */
-    std::string batch;
-    std::string wrapped;
-    std::string recipient;
-    std::string min_out;
-    Envelope envelope;
-};
-
-
-/**
- * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
- * UAMintToUA
- */
-struct UaMintToUa {
-    KeyRef signer;
-    std::string chain;
-    /**
-     * the lane, decimal
-     */
-    std::string batch;
-    std::string target;
-    std::string to;
-    std::string amount;
-    /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
-     */
-    std::optional<std::string> chain_uid;
-    Envelope envelope;
-};
-
-
-/**
- * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
- * UASetWrapMember
- */
-struct UaSetWrapMember {
-    KeyRef signer;
-    std::string chain;
-    /**
-     * the lane, decimal
-     */
-    std::string batch;
-    std::string target;
-    std::string account;
-    bool can_wrap;
-    bool can_unwrap;
-    /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
-     */
-    std::optional<std::string> chain_uid;
-    Envelope envelope;
-};
-
-
-/**
- * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
- * UACancelGrant
- */
-struct UaCancelGrant {
-    KeyRef signer;
-    std::string chain;
-    /**
-     * the lane, decimal
-     */
-    std::string batch;
-    std::string target;
-    std::string bit;
-    std::string account;
     /**
      * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
@@ -4781,267 +5362,6 @@ struct UaPqzRevokeVerifier {
      */
     std::string batch;
     std::string target;
-    /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
-     */
-    std::optional<std::string> chain_uid;
-    Envelope envelope;
-};
-
-
-/**
- * `UARollOver`: roll `ua`'s pending balance over (`n`: the entries to take).
- */
-struct ZetherRollOver {
-    KeyRef signer;
-    std::string chain;
-    std::string token;
-    std::string batch;
-    std::string ua;
-    std::string n;
-    Envelope envelope;
-};
-
-
-/**
- * The cancel of one order (`CancelUAOrder` on its SCaaS sell token, `CancelDexOrder` on the DEX for an outside token's).
- */
-struct CancelOrder {
-    KeyRef signer;
-    std::string chain;
-    std::string sell_token;
-    OrderTerms order;
-};
-
-
-/**
- * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
- * UACreateInstance
- */
-struct UaCreateInstance {
-    KeyRef signer;
-    std::string chain;
-    /**
-     * the lane, decimal
-     */
-    std::string batch;
-    std::string target;
-    std::string contract_class;
-    std::string kind;
-    std::string version;
-    std::string salt;
-    std::string init_call;
-    /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
-     */
-    std::optional<std::string> chain_uid;
-    Envelope envelope;
-};
-
-
-/**
- * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
- * UAPqzCancelVerifier
- */
-struct UaPqzCancelVerifier {
-    KeyRef signer;
-    std::string chain;
-    /**
-     * the lane, decimal
-     */
-    std::string batch;
-    std::string target;
-    /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
-     */
-    std::optional<std::string> chain_uid;
-    Envelope envelope;
-};
-
-
-/**
- * `prepare_native_send`'s request.
- */
-struct NativeSend {
-    /**
-     * a native `evm` key
-     */
-    KeyRef key;
-    std::string chain;
-    /**
-     * `0x` + 40 hex
-     */
-    std::string to;
-    /**
-     * wei, decimal
-     */
-    std::string value;
-    /**
-     * `0x` hex calldata, or none
-     */
-    std::optional<std::string> data;
-    /**
-     * the EIP-2718 type asked: 0, 1 or 2 (2 only where the chain has a base fee); `None`: 2 where it has one, else 0.
-     * `TxTypeRefused` otherwise (3 and 4 never)
-     */
-    std::optional<uint8_t> tx_type;
-};
-
-
-/**
- * The cancel of every order of one lane below `min_nonce` (`POST /v1/dex/cancel-all`).
- */
-struct CancelAll {
-    KeyRef signer;
-    std::string chain;
-    std::string sell_token;
-    /**
-     * the DEX whose factory names the sell token's form; on the chain profile's list
-     */
-    std::string dex;
-    std::string batch;
-    /**
-     * `None`: the lane's floor read now plus one (every order signed at the floor)
-     */
-    std::optional<std::string> min_nonce;
-};
-
-
-/**
- * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
- * UADisableFeature
- */
-struct UaDisableFeature {
-    KeyRef signer;
-    std::string chain;
-    /**
-     * the lane, decimal
-     */
-    std::string batch;
-    std::string target;
-    std::string bit;
-    /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
-     */
-    std::optional<std::string> chain_uid;
-    Envelope envelope;
-};
-
-namespace uniffi {
-struct FfiConverterSubmitPath;
-} // namespace uniffi
-
-/**
- * How an operation reaches the chain (spec §13.3).
- */
-struct SubmitPath {
-    friend uniffi::FfiConverterSubmitPath;
-    /**
-     * a gateway when the chain profile has one and the entry is one a gateway takes (door A), else a self-relay by `payer` when
-     * given, else `SubmitPathNone`
-     */
-    struct kAuto {
-        std::optional<KeyRef> payer;
-    };
-    /**
-     * the chain profile's gateways, the same body to each
-     */
-    struct kGateway {
-    };
-    /**
-     * an EIP-1559 transaction from the holder's own native EVM key, which pays the gas
-     */
-    struct kSelfRelay {
-        KeyRef payer;
-    };
-    SubmitPath(kAuto variant): variant(variant) {}
-    SubmitPath(kGateway variant): variant(variant) {}
-    SubmitPath(kSelfRelay variant): variant(variant) {}
-
-    SubmitPath(const SubmitPath &other): variant(other.variant) {}
-    SubmitPath(SubmitPath &&other): variant(std::move(other.variant)) {}
-
-    SubmitPath &operator=(const SubmitPath &other) {
-        variant = other.variant;
-        return *this;
-    }
-
-    SubmitPath &operator=(SubmitPath &&other) {
-        variant = std::move(other.variant);
-        return *this;
-    }
-
-    /**
-     * Returns the variant of this enum
-     */
-    const std::variant<kAuto, kGateway, kSelfRelay> &get_variant() const {
-        return variant;
-    }
-
-private:
-    std::variant<kAuto, kGateway, kSelfRelay> variant;
-
-    SubmitPath();
-};
-
-
-/**
- * `UAPqzUnshieldUnwrap` (`WRAPPED_PQZ`): `amount` out, unwrapped by leg `underlying` to `recipient`, at least `min_out`.
- */
-struct PqzUnshieldUnwrap {
-    KeyRef signer;
-    std::string chain;
-    std::string token;
-    std::string batch;
-    uint64_t key_version;
-    std::string underlying;
-    std::string recipient;
-    std::string amount;
-    std::string min_out;
-    uint64_t valid_until_block;
-    Envelope envelope;
-};
-
-
-/**
- * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
- * UASetAuditorUA
- */
-struct UaSetAuditorUa {
-    KeyRef signer;
-    std::string chain;
-    /**
-     * the lane, decimal
-     */
-    std::string batch;
-    std::string target;
-    std::string new_auditor;
-    std::string epoch;
-    std::string consent;
-    /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
-     */
-    std::optional<std::string> chain_uid;
-    Envelope envelope;
-};
-
-
-/**
- * A request on the chain profile's `GovernanceRouter` (spec §11) for the row named below.
- * UACreateToken
- */
-struct UaCreateToken {
-    KeyRef signer;
-    std::string chain;
-    /**
-     * the lane, decimal
-     */
-    std::string batch;
-    std::string target;
-    std::string kind;
-    std::string version;
-    std::string salt;
-    std::string config;
     /**
      * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
@@ -5083,9 +5403,10 @@ struct SubmitQuote {
      */
     uint64_t gas_limit;
     /**
-     * the bound of `gas_limit`'s regular part, with the margin (EIP-8037; controller call, owner auto-run 2026-11-19): the part
-     * held to the chain profile's `tx_gas_cap` (EIP-7825 caps the regular gas only), the whole `gas_limit` where the split is not
-     * known (a native send's estimate, an app's figure); 0 on the gateway path
+     * the bound of `gas_limit`'s regular part, with the margin (EIP-8037; ARCH-POS-33): the part held to the regular cap
+     * (`Limits::max_regular_gas`, else the chain profile's `tx_gas_cap`: EIP-7825 caps the regular gas only); the whole
+     * `gas_limit` where no measured row splits it (the safe side), and `gas_from` then names the estimate or the app's figure
+     * as the base; 0 on the gateway path
      */
     uint64_t regular_gas;
     /**
@@ -5117,6 +5438,19 @@ struct SubmitQuote {
      * a self-relay's EIP-2718 type: 2 where the chain's head has a base fee, else 0 (owner 2026-11-18, ruling 3)
      */
     uint8_t tx_type;
+};
+
+
+/**
+ * What `UserProfile::sdk` takes: the chain profiles, the passkey RP ID, the module gas tables, the limits (`None` the
+ * profiles'; the profile's settings only lower them); the runtime is the `Sdk`'s own and the clock the device's (as
+ * `BindingConfig`).
+ */
+struct ProfileSdkConfig {
+    std::vector<ChainProfile> chain_profiles;
+    std::optional<std::string> rp_id;
+    std::vector<GasTable> gas_tables;
+    std::optional<Limits> limits;
 };
 
 
@@ -5441,6 +5775,59 @@ struct Dex {
 
 
 namespace uniffi {
+    struct FfiConverterImportReview;
+} // namespace uniffi
+
+/**
+ * An opened export (spec §10.1): the store's review (its payload in memory only, wiped at drop) with the seed and account
+ * counts of its keystore. No `Debug`.
+ */
+struct ImportReview {
+    friend uniffi::FfiConverterImportReview;
+
+    ImportReview() = delete;
+
+    ImportReview(ImportReview &&) = delete;
+
+    ImportReview &operator=(const ImportReview &) = delete;
+    ImportReview &operator=(ImportReview &&) = delete;
+
+    ~ImportReview();
+    /**
+     * The accounts of its keystore.
+     */
+    uint32_t accounts();
+    /**
+     * Whether the exported profile was hidden.
+     */
+    bool hidden();
+    /**
+     * The export's profile name, as a plain string of the foreign language (not wiped): for a hidden profile ([`Self::hidden`])
+     * that is its hidden name, which every other entry takes as a `SecretBytes` handle (wave-2 review F-7; the Rust API has
+     * the same shape); a caller drops it as soon as the user has seen it.
+     */
+    std::string name();
+    /**
+     * The seeds of its keystore.
+     */
+    uint32_t seeds();
+    /**
+     * Every setting with its item id, the kept ones marked (credential references are never listed).
+     */
+    std::vector<ReviewItem> settings();
+
+    private:
+    ImportReview(const ImportReview &);
+
+    ImportReview(uint64_t);
+
+    uint64_t _uniffi_internal_clone_handle() const;
+
+    uint64_t instance = 0;
+};
+
+
+namespace uniffi {
     struct FfiConverterOp;
 } // namespace uniffi
 
@@ -5471,14 +5858,17 @@ struct Op {
      * Whether `part` is a valid PoP part of the group `key_data` (`0x` hex).
      */
     bool bls_multi_pop_part_ok(const std::string &key_data, const BlsMultiPart &part);
+    void follow_imported_blocking(const std::string &op, std::shared_ptr<CancelToken> cancel);
     SignedOpBlob hand_off_blocking(const std::shared_ptr<Prepared> &prepared, std::shared_ptr<CancelToken> cancel);
     std::shared_ptr<Prepared> import_signed_blocking(const SignedOpBlob &blob, const ImportExpect &expect, std::shared_ptr<CancelToken> cancel);
     std::string member_sign_blocking(const std::shared_ptr<Prepared> &prepared, std::shared_ptr<CancelToken> cancel);
     SubmitQuote quote_blocking(const std::shared_ptr<Prepared> &prepared, SubmitPath path, std::shared_ptr<CancelToken> cancel);
     SubmitQuote quote_register_bls_multi_blocking(const std::string &chain, const std::string &key_data, KeyRef payer, std::shared_ptr<CancelToken> cancel);
     SubmitQuote quote_with_gas_blocking(const std::shared_ptr<Prepared> &prepared, SubmitPath path, uint64_t gas, std::shared_ptr<CancelToken> cancel);
+    std::optional<std::string> refusal_blocking(const std::string &op, std::shared_ptr<CancelToken> cancel);
     std::string register_bls_multi_blocking(const std::string &chain, const std::string &key_data, const std::vector<BlsMultiPart> &parts, const SubmitQuote &quote, std::shared_ptr<CancelToken> cancel);
     void resend_blocking(const std::string &op, const SubmitQuote &quote, std::shared_ptr<CancelToken> cancel);
+    void resend_imported_blocking(const std::string &op, const SubmitQuote &quote, const ConfirmImportedResign &confirm, std::shared_ptr<CancelToken> cancel);
     uint32_t resume_blocking(std::shared_ptr<CancelToken> cancel);
     OpState state_blocking(const std::string &op, std::shared_ptr<CancelToken> cancel);
     std::string submit_blocking(const std::shared_ptr<Prepared> &prepared, const SubmitQuote &quote, std::shared_ptr<CancelToken> cancel);
@@ -5574,6 +5964,79 @@ struct PreparedOrder {
     PreparedOrder(const PreparedOrder &);
 
     PreparedOrder(uint64_t);
+
+    uint64_t _uniffi_internal_clone_handle() const;
+
+    uint64_t instance = 0;
+};
+
+
+
+
+/**
+ * The app's keychain (spec §11; `scaas-profile`'s `ProfileKeychain`): the store's anchors, the `protected` marker and the
+ * platform key's item, small items named `scaas.profile.<id>.<what>`. Synchronous in both surfaces (the store calls it on a
+ * blocking thread); `remove` is the item's delete (a C++ keyword), and of an item that is not there succeeds (a protected open
+ * retries a stale item's removal and says it again while it fails: review F-8). Any error, a foreign exception too, is the
+ * store's `VaultIo`.
+ */
+struct ProfileKeychain {
+    virtual ~ProfileKeychain() {}
+    virtual std::optional<std::vector<uint8_t>> get(const std::string &name) = 0;
+    virtual void put(const std::string &name, const std::vector<uint8_t> &bytes) = 0;
+    virtual void remove(const std::string &name) = 0;
+};
+
+namespace uniffi {
+    struct UniffiCallbackInterfaceProfileKeychain {
+        static void uniffi_free(uint64_t uniffi_handle);
+        static uint64_t uniffi_clone(uint64_t uniffi_handle);
+        static void init();
+        static void get(uint64_t uniffi_handle,RustBuffer name,RustBuffer & uniffi_out_return,RustCallStatus *out_status);
+        static void put(uint64_t uniffi_handle,RustBuffer name,RustBuffer bytes,void * uniffi_out_return,RustCallStatus *out_status);
+        static void remove(uint64_t uniffi_handle,RustBuffer name,void * uniffi_out_return,RustCallStatus *out_status);
+
+    private:
+        static inline UniffiVTableCallbackInterfaceProfileKeychain vtable = UniffiVTableCallbackInterfaceProfileKeychain {
+            .uniffi_free = reinterpret_cast<void *>(&uniffi_free),
+            .uniffi_clone = reinterpret_cast<void *>(&uniffi_clone),
+            .get = reinterpret_cast<void *>(&get),
+            .put = reinterpret_cast<void *>(&put),
+            .remove = reinterpret_cast<void *>(&remove),
+        };
+    };
+}
+
+namespace uniffi {
+    struct FfiConverterProfileKeychain;
+} // namespace uniffi
+
+/**
+ * The app's keychain (spec §11; `scaas-profile`'s `ProfileKeychain`): the store's anchors, the `protected` marker and the
+ * platform key's item, small items named `scaas.profile.<id>.<what>`. Synchronous in both surfaces (the store calls it on a
+ * blocking thread); `remove` is the item's delete (a C++ keyword), and of an item that is not there succeeds (a protected open
+ * retries a stale item's removal and says it again while it fails: review F-8). Any error, a foreign exception too, is the
+ * store's `VaultIo`.
+ */
+struct ProfileKeychainImpl : public ProfileKeychain {
+    friend uniffi::FfiConverterProfileKeychain;
+
+    ProfileKeychainImpl() = delete;
+
+    ProfileKeychainImpl(ProfileKeychainImpl &&) = delete;
+
+    ProfileKeychainImpl &operator=(const ProfileKeychainImpl &) = delete;
+    ProfileKeychainImpl &operator=(ProfileKeychainImpl &&) = delete;
+
+    ~ProfileKeychainImpl();
+    std::optional<std::vector<uint8_t>> get(const std::string &name);
+    void put(const std::string &name, const std::vector<uint8_t> &bytes);
+    void remove(const std::string &name);
+
+    private:
+    ProfileKeychainImpl(const ProfileKeychainImpl &);
+
+    ProfileKeychainImpl(uint64_t);
 
     uint64_t _uniffi_internal_clone_handle() const;
 
@@ -5840,6 +6303,106 @@ struct SyncStoreImpl : public SyncStore {
 
 
 namespace uniffi {
+    struct FfiConverterUserProfile;
+} // namespace uniffi
+
+/**
+ * An open profile (spec §11): its `Sdk`, its settings, its lock. Call `lock` when done with it: a profile object a
+ * garbage-collected language drops without it keeps the instance lock until its last handle is collected, so a re-open
+ * is `ProfileInUse` meanwhile (wave-2 review D-4). `sdk`: a second call returns the same `Sdk`, opened with the first
+ * call's config; a later call's config, its limits too, is not read (lock and open the profile again to change them;
+ * review B-7). A `*_blocking` call cancelled by its token returns `Cancelled` while its work goes on: one that commits (a
+ * passphrase set or changed, a hide, a show, a rename, a delete, settings written) may have completed; `list`, or an
+ * `open` with each passphrase, tells which (review D-4).
+ */
+struct UserProfile {
+    friend uniffi::FfiConverterUserProfile;
+
+    UserProfile() = delete;
+
+    UserProfile(UserProfile &&) = delete;
+
+    UserProfile &operator=(const UserProfile &) = delete;
+    UserProfile &operator=(UserProfile &&) = delete;
+
+    ~UserProfile();
+    void accept_rollback_blocking(const ProfilePart &part, const std::string &name, std::shared_ptr<CancelToken> cancel);
+    void change_passphrase_blocking(const std::shared_ptr<SecretBytes> &old, const std::shared_ptr<SecretBytes> &new_, std::optional<KdfParams> kdf, std::shared_ptr<CancelToken> cancel);
+    void delete_blocking(const ConfirmDeleteProfile &confirm, std::optional<ConfirmDeleteUnbacked> unbacked, std::shared_ptr<CancelToken> cancel);
+    DeletePreview delete_preview_blocking(std::shared_ptr<CancelToken> cancel);
+    void disable_platform_unlock_blocking(std::shared_ptr<CancelToken> cancel);
+    void enable_platform_unlock_blocking(const std::shared_ptr<SecretBytes> &passphrase, const KeyPolicy &policy, std::shared_ptr<CancelToken> cancel);
+    void export_blocking(const ConfirmExportProfile &confirm, const std::shared_ptr<SecretBytes> &profile_passphrase, const std::shared_ptr<SecretBytes> &export_passphrase, std::optional<KdfParams> kdf, ExportTarget target, std::shared_ptr<CancelToken> cancel);
+    void hide_blocking(const std::shared_ptr<SecretBytes> &passphrase, std::shared_ptr<CancelToken> cancel);
+    std::vector<std::string> lock_blocking(std::shared_ptr<CancelToken> cancel);
+    std::optional<MigratedSeeds> migrated_seeds_blocking(std::shared_ptr<CancelToken> cancel);
+    void rename_blocking(const std::shared_ptr<SecretBytes> &name, std::shared_ptr<SecretBytes> passphrase, std::shared_ptr<CancelToken> cancel);
+    std::shared_ptr<Sdk> sdk_blocking(const ProfileSdkConfig &config, std::shared_ptr<CancelToken> cancel);
+    void set_passphrase_blocking(const std::shared_ptr<SecretBytes> &passphrase, std::optional<KdfParams> kdf, std::optional<std::vector<uint8_t>> keep_settings, std::optional<ConfirmMigratedSeeds> migrated, std::shared_ptr<CancelToken> cancel);
+    void set_settings_blocking(const ProfileSettings &settings, std::shared_ptr<SecretBytes> passphrase, std::shared_ptr<CancelToken> cancel);
+    ProfileSettings settings_blocking(std::shared_ptr<CancelToken> cancel);
+    void show_blocking(std::shared_ptr<CancelToken> cancel);
+
+    private:
+    UserProfile(const UserProfile &);
+
+    UserProfile(uint64_t);
+
+    uint64_t _uniffi_internal_clone_handle() const;
+
+    uint64_t instance = 0;
+};
+
+
+namespace uniffi {
+    struct FfiConverterUserProfiles;
+} // namespace uniffi
+
+/**
+ * The profiles of one root (spec §10, §11). A `*_blocking` call cancelled by its token returns `Cancelled` while its
+ * work goes on: one that commits (a delete, an import) may have completed; `list` tells which (wave-2 review D-4).
+ */
+struct UserProfiles {
+    friend uniffi::FfiConverterUserProfiles;
+
+    UserProfiles() = delete;
+
+    UserProfiles(UserProfiles &&) = delete;
+
+    UserProfiles &operator=(const UserProfiles &) = delete;
+    UserProfiles &operator=(UserProfiles &&) = delete;
+
+    ~UserProfiles();
+    UserProfileInfo create_blocking(const std::string &name, std::shared_ptr<CancelToken> cancel);
+    std::shared_ptr<UserProfile> create_hidden_blocking(const std::shared_ptr<SecretBytes> &name, const std::shared_ptr<SecretBytes> &passphrase, std::optional<KdfParams> kdf, std::shared_ptr<CancelToken> cancel);
+    void delete_locked_blocking(const std::string &id, const ConfirmDeleteProfile &confirm, const ConfirmDeleteUnreadable &unreadable, std::shared_ptr<CancelToken> cancel);
+    /**
+     * The events since the last call (no id, no name): `ProfileIndexMismatch`, `ProfileRollback`, `ProfileDamaged`,
+     * `ProfileKeychainStale` (review E-8: a list call, not a subscription).
+     */
+    std::vector<Event> events();
+    std::vector<HiddenMatch> hidden_matches_blocking(const std::shared_ptr<SecretBytes> &name, const std::shared_ptr<SecretBytes> &passphrase, std::shared_ptr<CancelToken> cancel);
+    UserProfileInfo import_blocking(const std::shared_ptr<ImportReview> &review, const ImportChoices &choices, const std::shared_ptr<SecretBytes> &profile_passphrase, std::optional<std::string> name, std::shared_ptr<CancelToken> cancel);
+    std::shared_ptr<ImportReview> import_preview_blocking(ImportSource source, const std::shared_ptr<SecretBytes> &export_passphrase, std::shared_ptr<CancelToken> cancel);
+    std::vector<UserProfileInfo> list_blocking(std::shared_ptr<CancelToken> cancel);
+    std::shared_ptr<UserProfile> open_blocking(const std::string &id, std::optional<ProfileUnlock> unlock, std::shared_ptr<CancelToken> cancel);
+    std::shared_ptr<UserProfile> open_hidden_blocking(const std::shared_ptr<SecretBytes> &name, const std::shared_ptr<SecretBytes> &passphrase, std::shared_ptr<CancelToken> cancel);
+    std::shared_ptr<UserProfile> open_hidden_match_blocking(const std::shared_ptr<SecretBytes> &name, const std::shared_ptr<SecretBytes> &passphrase, const HiddenMatch &choice, std::shared_ptr<CancelToken> cancel);
+    void purge_tombstones_blocking(const ConfirmPurgeTombstones &confirm, std::shared_ptr<CancelToken> cancel);
+    void rebuild_index_blocking(const ConfirmRebuildIndex &confirm, std::shared_ptr<CancelToken> cancel);
+
+    private:
+    UserProfiles(const UserProfiles &);
+
+    UserProfiles(uint64_t);
+
+    uint64_t _uniffi_internal_clone_handle() const;
+
+    uint64_t instance = 0;
+};
+
+
+namespace uniffi {
     struct FfiConverterVault;
 } // namespace uniffi
 
@@ -5882,6 +6445,8 @@ struct Vault {
      * Locks `seed` (blocking twin of `lock`; a failed call, such as one from a runtime thread, is `Internal`).
      */
     std::vector<std::string> lock_blocking(const std::string &seed);
+    void lock_key_blocking(const std::string &seed, const ImportedKey &key, std::shared_ptr<CancelToken> cancel);
+    void lock_key_separately_blocking(const std::string &seed, const ImportedKey &key, const std::shared_ptr<SecretBytes> &key_passphrase, std::shared_ptr<CancelToken> cancel);
     /**
      * The memory protection of an unlocked seed's arena.
      */
@@ -5896,6 +6461,7 @@ struct Vault {
      */
     std::shared_ptr<SecretBytes> signature_from_compact(const std::shared_ptr<SecretBytes> &sig);
     void unlock_blocking(const std::string &seed, Unlock unlock, std::shared_ptr<CancelToken> cancel);
+    void unlock_key_blocking(const std::string &seed, const ImportedKey &key, Unlock unlock, std::shared_ptr<CancelToken> cancel);
     /**
      * Whether a word (a secret) is on the BIP-39 list.
      */
@@ -6069,6 +6635,23 @@ struct BlsMultiPart {
 
 
 /**
+ * [`Op::resend_imported`]'s confirm (review B-2): the contract a followed imported operation's self-relay calls, with the
+ * calldata of the import (its origin "imported"), shown to the user.
+ */
+struct ConfirmImportedResign {
+    std::string contract;
+};
+
+
+/**
+ * `set_passphrase`'s confirm of a migrated "default"'s seeds: the count the user was shown ([`UserProfile::migrated_seeds`]).
+ */
+struct ConfirmMigratedSeeds {
+    uint32_t seeds;
+};
+
+
+/**
  * A creation's CREATE3 addresses (`scaas-ua` `create3_address`): the salt `s`, the proxy, the instance.
  */
 struct Create3Preview {
@@ -6084,6 +6667,21 @@ struct Create3Preview {
 struct CreatePasskeyKey {
     std::string seed;
     std::string name;
+};
+
+
+/**
+ * What a delete loses (spec §10): the seeds of the profile's keystore and how many have no backup (`backup: pending`).
+ */
+struct DeletePreview {
+    uint32_t seeds;
+    uint32_t unbacked;
+};
+
+
+struct HiddenMatch {
+    uint32_t index;
+    uint64_t created_ms;
 };
 
 
@@ -6112,6 +6710,16 @@ struct MemoryProtection {
      * chunks excluded from core dumps
      */
     uint64_t no_dump;
+};
+
+
+/**
+ * The seeds a migrated "default" moves into the profile at `set_passphrase` (owner 2026-11-28, review G-3), from the keystore's
+ * public fields: their count and labels, shown to the user before sealing.
+ */
+struct MigratedSeeds {
+    uint32_t seeds;
+    std::vector<std::string> labels;
 };
 
 
@@ -6286,6 +6894,14 @@ struct UaLine {
      * the record's PQZ home (§11.2): the target of a PQZ write, where its attachment is read; `None`: no home on the walk
      */
     std::optional<std::string> pqz_home;
+};
+
+
+struct UserProfileInfo {
+    std::string id;
+    std::string name;
+    bool protected_;
+    bool hidden;
 };
 
 
@@ -6610,6 +7226,46 @@ private:
     DelaySentence();
 };
 
+namespace uniffi {
+struct FfiConverterExportTarget;
+} // namespace uniffi
+
+/**
+ * Where an export goes (spec §10.1): a new file at a path (native); the share sheet of mobile and wasm is wave 2.
+ */
+struct ExportTarget {
+    friend uniffi::FfiConverterExportTarget;
+    struct kPath {
+        std::string v1;
+    };
+    ExportTarget(kPath variant): variant(variant) {}
+
+    ExportTarget(const ExportTarget &other): variant(other.variant) {}
+    ExportTarget(ExportTarget &&other): variant(std::move(other.variant)) {}
+
+    ExportTarget &operator=(const ExportTarget &other) {
+        variant = other.variant;
+        return *this;
+    }
+
+    ExportTarget &operator=(ExportTarget &&other) {
+        variant = std::move(other.variant);
+        return *this;
+    }
+
+    /**
+     * Returns the variant of this enum
+     */
+    const std::variant<kPath> &get_variant() const {
+        return variant;
+    }
+
+private:
+    std::variant<kPath> variant;
+
+    ExportTarget();
+};
+
 
 /**
  * The holder's kind as the app read it from the registry (`singleKey` is per holder: spec set-auditor §4).
@@ -6627,6 +7283,57 @@ enum class HolderKind: int32_t {
      * a native id with code
      */
     kContract = 3
+};
+
+namespace uniffi {
+struct FfiConverterImportSource;
+} // namespace uniffi
+
+/**
+ * An import's file: a path, or its bytes (at most the file bound, [`scaas_profile::FILE_MAX`]).
+ */
+struct ImportSource {
+    friend uniffi::FfiConverterImportSource;
+    struct kPath {
+        std::string v1;
+    };
+    struct kBytes {
+        std::vector<uint8_t> v1;
+    };
+    ImportSource(kPath variant): variant(variant) {}
+    ImportSource(kBytes variant): variant(variant) {}
+
+    ImportSource(const ImportSource &other): variant(other.variant) {}
+    ImportSource(ImportSource &&other): variant(std::move(other.variant)) {}
+
+    ImportSource &operator=(const ImportSource &other) {
+        variant = other.variant;
+        return *this;
+    }
+
+    ImportSource &operator=(ImportSource &&other) {
+        variant = std::move(other.variant);
+        return *this;
+    }
+
+    /**
+     * Returns the variant of this enum
+     */
+    const std::variant<kPath, kBytes> &get_variant() const {
+        return variant;
+    }
+
+private:
+    std::variant<kPath, kBytes> variant;
+
+    ImportSource();
+};
+
+
+enum class ProfilePart: int32_t {
+    kSdk = 1,
+    kPqChat = 2,
+    kPqVault = 3
 };
 
 namespace uniffi {
@@ -7397,8 +8104,8 @@ protected:
 };
 
 /**
- * An operation's `validUntil` already past on the SDK's clock, or further ahead than the chain's window (owner 2026-11-19,
- * T13b ruling 1).
+ * An operation's `validUntil` already past on the chain's latest block time, or further ahead than the chain's window from
+ * the earlier of that time and the SDK's clock (owner 2026-11-19, T13b ruling 1; its Change of 2026-11-30).
  */
 struct ValidUntilRefused: SdkError {
 
@@ -8398,6 +9105,43 @@ protected:
 };
 
 /**
+ * a user profile setting's credential names an environment variable that is not set (review B-3, plan W7)
+ */
+struct CredentialMissing: SdkError {
+
+    CredentialMissing() : SdkError("") {}
+    CredentialMissing(const std::string &what_arg) : SdkError(what_arg) {}
+
+    void throw_underlying() override {
+        throw *this;
+    }
+
+protected:
+    int32_t get_variant_idx() const override {
+        return 107;
+    }
+};
+
+/**
+ * a user profile setting's credential file is not a regular file, cannot be read, is above 64 KiB or is group- or
+ * world-readable (review B-3, plan W7)
+ */
+struct CredentialFileReadable: SdkError {
+
+    CredentialFileReadable() : SdkError("") {}
+    CredentialFileReadable(const std::string &what_arg) : SdkError(what_arg) {}
+
+    void throw_underlying() override {
+        throw *this;
+    }
+
+protected:
+    int32_t get_variant_idx() const override {
+        return 108;
+    }
+};
+
+/**
  * A `scaas-ua` wallet error, by its own code.
  */
 struct Ua: SdkError {
@@ -8411,7 +9155,7 @@ struct Ua: SdkError {
 
 protected:
     int32_t get_variant_idx() const override {
-        return 107;
+        return 109;
     }
 };
 
@@ -8429,7 +9173,7 @@ struct Rpc: SdkError {
 
 protected:
     int32_t get_variant_idx() const override {
-        return 108;
+        return 110;
     }
 };
 } // namespace sdk_error
@@ -8822,6 +9566,16 @@ private:
 };
 
 
+struct FfiConverterImportReview {
+    static std::shared_ptr<ImportReview> lift(uint64_t);
+    static uint64_t lower(const std::shared_ptr<ImportReview> &);
+    static std::shared_ptr<ImportReview> read(RustStream &);
+    static void write(RustStream &, const std::shared_ptr<ImportReview> &);
+    static uint64_t allocation_size(const std::shared_ptr<ImportReview> &);
+private:
+};
+
+
 struct FfiConverterOp {
     static std::shared_ptr<Op> lift(uint64_t);
     static uint64_t lower(const std::shared_ptr<Op> &);
@@ -8849,6 +9603,18 @@ struct FfiConverterPreparedOrder {
     static void write(RustStream &, const std::shared_ptr<PreparedOrder> &);
     static uint64_t allocation_size(const std::shared_ptr<PreparedOrder> &);
 private:
+};
+
+
+struct FfiConverterProfileKeychain {
+    static std::shared_ptr<ProfileKeychain> lift(uint64_t);
+    static uint64_t lower(const std::shared_ptr<ProfileKeychain> &);
+    static std::shared_ptr<ProfileKeychain> read(RustStream &);
+    static void write(RustStream &, const std::shared_ptr<ProfileKeychain> &);
+    static uint64_t allocation_size(const std::shared_ptr<ProfileKeychain> &);
+private:
+    friend struct UniffiCallbackInterfaceProfileKeychain;
+    inline static HandleMap<ProfileKeychain> handle_map = {};
 };
 
 
@@ -8923,6 +9689,26 @@ struct FfiConverterSyncStore {
 private:
     friend struct UniffiCallbackInterfaceSyncStore;
     inline static HandleMap<SyncStore> handle_map = {};
+};
+
+
+struct FfiConverterUserProfile {
+    static std::shared_ptr<UserProfile> lift(uint64_t);
+    static uint64_t lower(const std::shared_ptr<UserProfile> &);
+    static std::shared_ptr<UserProfile> read(RustStream &);
+    static void write(RustStream &, const std::shared_ptr<UserProfile> &);
+    static uint64_t allocation_size(const std::shared_ptr<UserProfile> &);
+private:
+};
+
+
+struct FfiConverterUserProfiles {
+    static std::shared_ptr<UserProfiles> lift(uint64_t);
+    static uint64_t lower(const std::shared_ptr<UserProfiles> &);
+    static std::shared_ptr<UserProfiles> read(RustStream &);
+    static void write(RustStream &, const std::shared_ptr<UserProfiles> &);
+    static uint64_t allocation_size(const std::shared_ptr<UserProfiles> &);
+private:
 };
 
 
@@ -9089,12 +9875,60 @@ struct FfiConverterTypeCancelWrapOrder {
     static uint64_t allocation_size(const CancelWrapOrder &);
 };
 
+struct FfiConverterTypeCaps {
+    static Caps lift(RustBuffer);
+    static RustBuffer lower(const Caps &);
+    static Caps read(RustStream &);
+    static void write(RustStream &, const Caps &);
+    static uint64_t allocation_size(const Caps &);
+};
+
 struct FfiConverterTypeChainProfile {
     static ChainProfile lift(RustBuffer);
     static RustBuffer lower(const ChainProfile &);
     static ChainProfile read(RustStream &);
     static void write(RustStream &, const ChainProfile &);
     static uint64_t allocation_size(const ChainProfile &);
+};
+
+struct FfiConverterTypeChainSettings {
+    static ChainSettings lift(RustBuffer);
+    static RustBuffer lower(const ChainSettings &);
+    static ChainSettings read(RustStream &);
+    static void write(RustStream &, const ChainSettings &);
+    static uint64_t allocation_size(const ChainSettings &);
+};
+
+struct FfiConverterTypeConfirmDeleteProfile {
+    static ConfirmDeleteProfile lift(RustBuffer);
+    static RustBuffer lower(const ConfirmDeleteProfile &);
+    static ConfirmDeleteProfile read(RustStream &);
+    static void write(RustStream &, const ConfirmDeleteProfile &);
+    static uint64_t allocation_size(const ConfirmDeleteProfile &);
+};
+
+struct FfiConverterTypeConfirmExportProfile {
+    static ConfirmExportProfile lift(RustBuffer);
+    static RustBuffer lower(const ConfirmExportProfile &);
+    static ConfirmExportProfile read(RustStream &);
+    static void write(RustStream &, const ConfirmExportProfile &);
+    static uint64_t allocation_size(const ConfirmExportProfile &);
+};
+
+struct FfiConverterTypeConfirmImportedResign {
+    static ConfirmImportedResign lift(RustBuffer);
+    static RustBuffer lower(const ConfirmImportedResign &);
+    static ConfirmImportedResign read(RustStream &);
+    static void write(RustStream &, const ConfirmImportedResign &);
+    static uint64_t allocation_size(const ConfirmImportedResign &);
+};
+
+struct FfiConverterTypeConfirmMigratedSeeds {
+    static ConfirmMigratedSeeds lift(RustBuffer);
+    static RustBuffer lower(const ConfirmMigratedSeeds &);
+    static ConfirmMigratedSeeds read(RustStream &);
+    static void write(RustStream &, const ConfirmMigratedSeeds &);
+    static uint64_t allocation_size(const ConfirmMigratedSeeds &);
 };
 
 struct FfiConverterTypeConfirmRemove {
@@ -9137,6 +9971,14 @@ struct FfiConverterTypeCreateSeKey {
     static uint64_t allocation_size(const CreateSeKey &);
 };
 
+struct FfiConverterTypeCredentialRef {
+    static CredentialRef lift(RustBuffer);
+    static RustBuffer lower(const CredentialRef &);
+    static CredentialRef read(RustStream &);
+    static void write(RustStream &, const CredentialRef &);
+    static uint64_t allocation_size(const CredentialRef &);
+};
+
 struct FfiConverterTypeCursor {
     static Cursor lift(RustBuffer);
     static RustBuffer lower(const Cursor &);
@@ -9151,6 +9993,14 @@ struct FfiConverterTypeDelegateRevoke {
     static DelegateRevoke read(RustStream &);
     static void write(RustStream &, const DelegateRevoke &);
     static uint64_t allocation_size(const DelegateRevoke &);
+};
+
+struct FfiConverterTypeDeletePreview {
+    static DeletePreview lift(RustBuffer);
+    static RustBuffer lower(const DeletePreview &);
+    static DeletePreview read(RustStream &);
+    static void write(RustStream &, const DeletePreview &);
+    static uint64_t allocation_size(const DeletePreview &);
 };
 
 struct FfiConverterTypeDeriveChild {
@@ -9175,6 +10025,14 @@ struct FfiConverterTypeDeriveFromSignature {
     static DeriveFromSignature read(RustStream &);
     static void write(RustStream &, const DeriveFromSignature &);
     static uint64_t allocation_size(const DeriveFromSignature &);
+};
+
+struct FfiConverterTypeEndpoint {
+    static Endpoint lift(RustBuffer);
+    static RustBuffer lower(const Endpoint &);
+    static Endpoint read(RustStream &);
+    static void write(RustStream &, const Endpoint &);
+    static uint64_t allocation_size(const Endpoint &);
 };
 
 struct FfiConverterTypeEndpointConfig {
@@ -9273,6 +10131,14 @@ struct FfiConverterTypeGenerate {
     static uint64_t allocation_size(const Generate &);
 };
 
+struct FfiConverterTypeHiddenMatch {
+    static HiddenMatch lift(RustBuffer);
+    static RustBuffer lower(const HiddenMatch &);
+    static HiddenMatch read(RustStream &);
+    static void write(RustStream &, const HiddenMatch &);
+    static uint64_t allocation_size(const HiddenMatch &);
+};
+
 struct FfiConverterTypeHistoryItem {
     static HistoryItem lift(RustBuffer);
     static RustBuffer lower(const HistoryItem &);
@@ -9287,6 +10153,14 @@ struct FfiConverterTypeHistoryPage {
     static HistoryPage read(RustStream &);
     static void write(RustStream &, const HistoryPage &);
     static uint64_t allocation_size(const HistoryPage &);
+};
+
+struct FfiConverterTypeImportChoices {
+    static ImportChoices lift(RustBuffer);
+    static RustBuffer lower(const ImportChoices &);
+    static ImportChoices read(RustStream &);
+    static void write(RustStream &, const ImportChoices &);
+    static uint64_t allocation_size(const ImportChoices &);
 };
 
 struct FfiConverterTypeImportExpect {
@@ -9319,6 +10193,14 @@ struct FfiConverterTypeImportedKey {
     static ImportedKey read(RustStream &);
     static void write(RustStream &, const ImportedKey &);
     static uint64_t allocation_size(const ImportedKey &);
+};
+
+struct FfiConverterTypeKdfParams {
+    static KdfParams lift(RustBuffer);
+    static RustBuffer lower(const KdfParams &);
+    static KdfParams read(RustStream &);
+    static void write(RustStream &, const KdfParams &);
+    static uint64_t allocation_size(const KdfParams &);
 };
 
 struct FfiConverterTypeKemArgs {
@@ -9391,6 +10273,14 @@ struct FfiConverterTypeMemoryProtection {
     static MemoryProtection read(RustStream &);
     static void write(RustStream &, const MemoryProtection &);
     static uint64_t allocation_size(const MemoryProtection &);
+};
+
+struct FfiConverterTypeMigratedSeeds {
+    static MigratedSeeds lift(RustBuffer);
+    static RustBuffer lower(const MigratedSeeds &);
+    static MigratedSeeds read(RustStream &);
+    static void write(RustStream &, const MigratedSeeds &);
+    static uint64_t allocation_size(const MigratedSeeds &);
 };
 
 struct FfiConverterTypeMsigLeafValue {
@@ -9689,6 +10579,30 @@ struct FfiConverterTypePqzWrapShield {
     static uint64_t allocation_size(const PqzWrapShield &);
 };
 
+struct FfiConverterTypeProfileSdkConfig {
+    static ProfileSdkConfig lift(RustBuffer);
+    static RustBuffer lower(const ProfileSdkConfig &);
+    static ProfileSdkConfig read(RustStream &);
+    static void write(RustStream &, const ProfileSdkConfig &);
+    static uint64_t allocation_size(const ProfileSdkConfig &);
+};
+
+struct FfiConverterTypeProfileSettings {
+    static ProfileSettings lift(RustBuffer);
+    static RustBuffer lower(const ProfileSettings &);
+    static ProfileSettings read(RustStream &);
+    static void write(RustStream &, const ProfileSettings &);
+    static uint64_t allocation_size(const ProfileSettings &);
+};
+
+struct FfiConverterTypeProfilesConfig {
+    static ProfilesConfig lift(RustBuffer);
+    static RustBuffer lower(const ProfilesConfig &);
+    static ProfilesConfig read(RustStream &);
+    static void write(RustStream &, const ProfilesConfig &);
+    static uint64_t allocation_size(const ProfilesConfig &);
+};
+
 struct FfiConverterTypeRegister {
     static Register lift(RustBuffer);
     static RustBuffer lower(const Register &);
@@ -9775,6 +10689,14 @@ struct FfiConverterTypeReviewField {
     static ReviewField read(RustStream &);
     static void write(RustStream &, const ReviewField &);
     static uint64_t allocation_size(const ReviewField &);
+};
+
+struct FfiConverterTypeReviewItem {
+    static ReviewItem lift(RustBuffer);
+    static RustBuffer lower(const ReviewItem &);
+    static ReviewItem read(RustStream &);
+    static void write(RustStream &, const ReviewItem &);
+    static uint64_t allocation_size(const ReviewItem &);
 };
 
 struct FfiConverterTypeRevokeMandate {
@@ -10473,6 +11395,14 @@ struct FfiConverterTypeUpdateMsig {
     static uint64_t allocation_size(const UpdateMsig &);
 };
 
+struct FfiConverterTypeUserProfileInfo {
+    static UserProfileInfo lift(RustBuffer);
+    static RustBuffer lower(const UserProfileInfo &);
+    static UserProfileInfo read(RustStream &);
+    static void write(RustStream &, const UserProfileInfo &);
+    static uint64_t allocation_size(const UserProfileInfo &);
+};
+
 struct FfiConverterTypeWebAuthnArgs {
     static WebAuthnArgs lift(RustBuffer);
     static RustBuffer lower(const WebAuthnArgs &);
@@ -10661,6 +11591,13 @@ struct FfiConverterClass {
     static void write(RustStream &, const Class &);
     static uint64_t allocation_size(const Class &);
 };
+struct FfiConverterCredentialKind {
+    static CredentialKind lift(RustBuffer);
+    static RustBuffer lower(const CredentialKind &);
+    static CredentialKind read(RustStream &);
+    static void write(RustStream &, const CredentialKind &);
+    static uint64_t allocation_size(const CredentialKind &);
+};
 struct FfiConverterDelaySentence {
     static DelaySentence lift(RustBuffer);
     static RustBuffer lower(const DelaySentence &);
@@ -10675,6 +11612,13 @@ struct FfiConverterEndpointAuth {
     static void write(RustStream &, const EndpointAuth &);
     static uint64_t allocation_size(const EndpointAuth &);
 };
+struct FfiConverterEndpointList {
+    static EndpointList lift(RustBuffer);
+    static RustBuffer lower(const EndpointList &);
+    static EndpointList read(RustStream &);
+    static void write(RustStream &, const EndpointList &);
+    static uint64_t allocation_size(const EndpointList &);
+};
 struct FfiConverterEvent {
     static Event lift(RustBuffer);
     static RustBuffer lower(const Event &);
@@ -10688,6 +11632,13 @@ struct FfiConverterExecuteCall {
     static ExecuteCall read(RustStream &);
     static void write(RustStream &, const ExecuteCall &);
     static uint64_t allocation_size(const ExecuteCall &);
+};
+struct FfiConverterExportTarget {
+    static ExportTarget lift(RustBuffer);
+    static RustBuffer lower(const ExportTarget &);
+    static ExportTarget read(RustStream &);
+    static void write(RustStream &, const ExportTarget &);
+    static uint64_t allocation_size(const ExportTarget &);
 };
 struct FfiConverterFamily {
     static Family lift(RustBuffer);
@@ -10723,6 +11674,13 @@ struct FfiConverterHolderKind {
     static HolderKind read(RustStream &);
     static void write(RustStream &, const HolderKind &);
     static uint64_t allocation_size(const HolderKind &);
+};
+struct FfiConverterImportSource {
+    static ImportSource lift(RustBuffer);
+    static RustBuffer lower(const ImportSource &);
+    static ImportSource read(RustStream &);
+    static void write(RustStream &, const ImportSource &);
+    static uint64_t allocation_size(const ImportSource &);
 };
 struct FfiConverterInFlight {
     static InFlight lift(RustBuffer);
@@ -10780,6 +11738,20 @@ struct FfiConverterPresence {
     static void write(RustStream &, const Presence &);
     static uint64_t allocation_size(const Presence &);
 };
+struct FfiConverterProfilePart {
+    static ProfilePart lift(RustBuffer);
+    static RustBuffer lower(const ProfilePart &);
+    static ProfilePart read(RustStream &);
+    static void write(RustStream &, const ProfilePart &);
+    static uint64_t allocation_size(const ProfilePart &);
+};
+struct FfiConverterProfileUnlock {
+    static ProfileUnlock lift(RustBuffer);
+    static RustBuffer lower(const ProfileUnlock &);
+    static ProfileUnlock read(RustStream &);
+    static void write(RustStream &, const ProfileUnlock &);
+    static uint64_t allocation_size(const ProfileUnlock &);
+};
 struct FfiConverterRescueOp {
     static RescueOp lift(RustBuffer);
     static RustBuffer lower(const RescueOp &);
@@ -10794,6 +11766,13 @@ struct FfiConverterSdkError {
     static std::shared_ptr<SdkError> read(RustStream &stream);
     static void write(RustStream &stream, const SdkError &);
     static uint64_t allocation_size(const SdkError &);
+};
+struct FfiConverterSetting {
+    static Setting lift(RustBuffer);
+    static RustBuffer lower(const Setting &);
+    static Setting read(RustStream &);
+    static void write(RustStream &, const Setting &);
+    static uint64_t allocation_size(const Setting &);
 };
 struct FfiConverterSlotKey {
     static SlotKey lift(RustBuffer);
@@ -10887,6 +11866,13 @@ struct FfiConverterOptionalCancelToken {
     static void write(RustStream &stream, const std::shared_ptr<CancelToken>& value);
     static uint64_t allocation_size(const std::shared_ptr<CancelToken> &val);
 };
+struct FfiConverterOptionalProfileKeychain {
+    static std::shared_ptr<ProfileKeychain> lift(RustBuffer buf);
+    static RustBuffer lower(const std::shared_ptr<ProfileKeychain>& val);
+    static std::shared_ptr<ProfileKeychain> read(RustStream &stream);
+    static void write(RustStream &stream, const std::shared_ptr<ProfileKeychain>& value);
+    static uint64_t allocation_size(const std::shared_ptr<ProfileKeychain> &val);
+};
 struct FfiConverterOptionalRegistryWrite {
     static std::shared_ptr<RegistryWrite> lift(RustBuffer buf);
     static RustBuffer lower(const std::shared_ptr<RegistryWrite>& val);
@@ -10894,12 +11880,26 @@ struct FfiConverterOptionalRegistryWrite {
     static void write(RustStream &stream, const std::shared_ptr<RegistryWrite>& value);
     static uint64_t allocation_size(const std::shared_ptr<RegistryWrite> &val);
 };
+struct FfiConverterOptionalSecretBytes {
+    static std::shared_ptr<SecretBytes> lift(RustBuffer buf);
+    static RustBuffer lower(const std::shared_ptr<SecretBytes>& val);
+    static std::shared_ptr<SecretBytes> read(RustStream &stream);
+    static void write(RustStream &stream, const std::shared_ptr<SecretBytes>& value);
+    static uint64_t allocation_size(const std::shared_ptr<SecretBytes> &val);
+};
 struct FfiConverterOptionalSyncAuthenticator {
     static std::shared_ptr<SyncAuthenticator> lift(RustBuffer buf);
     static RustBuffer lower(const std::shared_ptr<SyncAuthenticator>& val);
     static std::shared_ptr<SyncAuthenticator> read(RustStream &stream);
     static void write(RustStream &stream, const std::shared_ptr<SyncAuthenticator>& value);
     static uint64_t allocation_size(const std::shared_ptr<SyncAuthenticator> &val);
+};
+struct FfiConverterOptionalTypeConfirmMigratedSeeds {
+    static std::optional<ConfirmMigratedSeeds> lift(RustBuffer buf);
+    static RustBuffer lower(const std::optional<ConfirmMigratedSeeds>& val);
+    static std::optional<ConfirmMigratedSeeds> read(RustStream &stream);
+    static void write(RustStream &stream, const std::optional<ConfirmMigratedSeeds>& value);
+    static uint64_t allocation_size(const std::optional<ConfirmMigratedSeeds> &val);
 };
 struct FfiConverterOptionalTypeConfirmRemoveUnbacked {
     static std::optional<ConfirmRemoveUnbacked> lift(RustBuffer buf);
@@ -10936,6 +11936,13 @@ struct FfiConverterOptionalTypeGasSources {
     static void write(RustStream &stream, const std::optional<GasSources>& value);
     static uint64_t allocation_size(const std::optional<GasSources> &val);
 };
+struct FfiConverterOptionalTypeKdfParams {
+    static std::optional<KdfParams> lift(RustBuffer buf);
+    static RustBuffer lower(const std::optional<KdfParams>& val);
+    static std::optional<KdfParams> read(RustStream &stream);
+    static void write(RustStream &stream, const std::optional<KdfParams>& value);
+    static uint64_t allocation_size(const std::optional<KdfParams> &val);
+};
 struct FfiConverterOptionalTypeKemRecord {
     static std::optional<KemRecord> lift(RustBuffer buf);
     static RustBuffer lower(const std::optional<KemRecord>& val);
@@ -10949,6 +11956,20 @@ struct FfiConverterOptionalTypeKeyPolicy {
     static std::optional<KeyPolicy> read(RustStream &stream);
     static void write(RustStream &stream, const std::optional<KeyPolicy>& value);
     static uint64_t allocation_size(const std::optional<KeyPolicy> &val);
+};
+struct FfiConverterOptionalTypeLimits {
+    static std::optional<Limits> lift(RustBuffer buf);
+    static RustBuffer lower(const std::optional<Limits>& val);
+    static std::optional<Limits> read(RustStream &stream);
+    static void write(RustStream &stream, const std::optional<Limits>& value);
+    static uint64_t allocation_size(const std::optional<Limits> &val);
+};
+struct FfiConverterOptionalTypeMigratedSeeds {
+    static std::optional<MigratedSeeds> lift(RustBuffer buf);
+    static RustBuffer lower(const std::optional<MigratedSeeds>& val);
+    static std::optional<MigratedSeeds> read(RustStream &stream);
+    static void write(RustStream &stream, const std::optional<MigratedSeeds>& value);
+    static uint64_t allocation_size(const std::optional<MigratedSeeds> &val);
 };
 struct FfiConverterOptionalTypeRegistrationGas {
     static std::optional<RegistrationGas> lift(RustBuffer buf);
@@ -11013,12 +12034,26 @@ struct FfiConverterOptionalL1Fee {
     static void write(RustStream &stream, const std::optional<L1Fee>& value);
     static uint64_t allocation_size(const std::optional<L1Fee> &val);
 };
+struct FfiConverterOptionalProfileUnlock {
+    static std::optional<ProfileUnlock> lift(RustBuffer buf);
+    static RustBuffer lower(const std::optional<ProfileUnlock>& val);
+    static std::optional<ProfileUnlock> read(RustStream &stream);
+    static void write(RustStream &stream, const std::optional<ProfileUnlock>& value);
+    static uint64_t allocation_size(const std::optional<ProfileUnlock> &val);
+};
 struct FfiConverterOptionalTypeAllowOpaqueCall {
     static std::optional<AllowOpaqueCall> lift(RustBuffer buf);
     static RustBuffer lower(const std::optional<AllowOpaqueCall>& val);
     static std::optional<AllowOpaqueCall> read(RustStream &stream);
     static void write(RustStream &stream, const std::optional<AllowOpaqueCall>& value);
     static uint64_t allocation_size(const std::optional<AllowOpaqueCall> &val);
+};
+struct FfiConverterOptionalTypeConfirmDeleteUnbacked {
+    static std::optional<ConfirmDeleteUnbacked> lift(RustBuffer buf);
+    static RustBuffer lower(const std::optional<ConfirmDeleteUnbacked>& val);
+    static std::optional<ConfirmDeleteUnbacked> read(RustStream &stream);
+    static void write(RustStream &stream, const std::optional<ConfirmDeleteUnbacked>& value);
+    static uint64_t allocation_size(const std::optional<ConfirmDeleteUnbacked> &val);
 };
 
 struct FfiConverterSequenceUInt16 {
@@ -11085,6 +12120,22 @@ struct FfiConverterSequenceTypeChainProfile {
     static uint64_t allocation_size(const std::vector<ChainProfile> &);
 };
 
+struct FfiConverterSequenceTypeCredentialRef {
+    static std::vector<CredentialRef> lift(RustBuffer);
+    static RustBuffer lower(const std::vector<CredentialRef> &);
+    static std::vector<CredentialRef> read(RustStream &);
+    static void write(RustStream &, const std::vector<CredentialRef> &);
+    static uint64_t allocation_size(const std::vector<CredentialRef> &);
+};
+
+struct FfiConverterSequenceTypeEndpoint {
+    static std::vector<Endpoint> lift(RustBuffer);
+    static RustBuffer lower(const std::vector<Endpoint> &);
+    static std::vector<Endpoint> read(RustStream &);
+    static void write(RustStream &, const std::vector<Endpoint> &);
+    static uint64_t allocation_size(const std::vector<Endpoint> &);
+};
+
 struct FfiConverterSequenceTypeEndpointConfig {
     static std::vector<EndpointConfig> lift(RustBuffer);
     static RustBuffer lower(const std::vector<EndpointConfig> &);
@@ -11115,6 +12166,14 @@ struct FfiConverterSequenceTypeGasVerify {
     static std::vector<GasVerify> read(RustStream &);
     static void write(RustStream &, const std::vector<GasVerify> &);
     static uint64_t allocation_size(const std::vector<GasVerify> &);
+};
+
+struct FfiConverterSequenceTypeHiddenMatch {
+    static std::vector<HiddenMatch> lift(RustBuffer);
+    static RustBuffer lower(const std::vector<HiddenMatch> &);
+    static std::vector<HiddenMatch> read(RustStream &);
+    static void write(RustStream &, const std::vector<HiddenMatch> &);
+    static uint64_t allocation_size(const std::vector<HiddenMatch> &);
 };
 
 struct FfiConverterSequenceTypeHistoryItem {
@@ -11221,6 +12280,14 @@ struct FfiConverterSequenceTypeReviewField {
     static uint64_t allocation_size(const std::vector<ReviewField> &);
 };
 
+struct FfiConverterSequenceTypeReviewItem {
+    static std::vector<ReviewItem> lift(RustBuffer);
+    static RustBuffer lower(const std::vector<ReviewItem> &);
+    static std::vector<ReviewItem> read(RustStream &);
+    static void write(RustStream &, const std::vector<ReviewItem> &);
+    static uint64_t allocation_size(const std::vector<ReviewItem> &);
+};
+
 struct FfiConverterSequenceTypeSeedInfo {
     static std::vector<SeedInfo> lift(RustBuffer);
     static RustBuffer lower(const std::vector<SeedInfo> &);
@@ -11253,6 +12320,14 @@ struct FfiConverterSequenceTypeTokenInfo {
     static uint64_t allocation_size(const std::vector<TokenInfo> &);
 };
 
+struct FfiConverterSequenceTypeUserProfileInfo {
+    static std::vector<UserProfileInfo> lift(RustBuffer);
+    static RustBuffer lower(const std::vector<UserProfileInfo> &);
+    static std::vector<UserProfileInfo> read(RustStream &);
+    static void write(RustStream &, const std::vector<UserProfileInfo> &);
+    static uint64_t allocation_size(const std::vector<UserProfileInfo> &);
+};
+
 struct FfiConverterSequenceTypeZetherLeg {
     static std::vector<ZetherLeg> lift(RustBuffer);
     static RustBuffer lower(const std::vector<ZetherLeg> &);
@@ -11277,6 +12352,14 @@ struct FfiConverterSequenceDelaySentence {
     static uint64_t allocation_size(const std::vector<DelaySentence> &);
 };
 
+struct FfiConverterSequenceEvent {
+    static std::vector<Event> lift(RustBuffer);
+    static RustBuffer lower(const std::vector<Event> &);
+    static std::vector<Event> read(RustStream &);
+    static void write(RustStream &, const std::vector<Event> &);
+    static uint64_t allocation_size(const std::vector<Event> &);
+};
+
 struct FfiConverterSequenceTypeMsigSlot {
     static std::vector<MsigSlot> lift(RustBuffer);
     static RustBuffer lower(const std::vector<MsigSlot> &);
@@ -11284,7 +12367,20 @@ struct FfiConverterSequenceTypeMsigSlot {
     static void write(RustStream &, const std::vector<MsigSlot> &);
     static uint64_t allocation_size(const std::vector<MsigSlot> &);
 };
+
+struct FfiConverterMapStringTypeChainSettings {
+    static std::unordered_map<std::string, ChainSettings> lift(RustBuffer);
+    static RustBuffer lower(const std::unordered_map<std::string, ChainSettings> &);
+    static std::unordered_map<std::string, ChainSettings> read(RustStream &);
+    static void write(RustStream &, const std::unordered_map<std::string, ChainSettings> &);
+    static uint64_t allocation_size(const std::unordered_map<std::string, ChainSettings> &);
+};
 typedef struct FfiConverterBool FfiConverterTypeAllowOpaqueCall;
+typedef struct FfiConverterMapStringTypeChainSettings FfiConverterTypeChainSettingsMap;
+typedef struct FfiConverterBool FfiConverterTypeConfirmDeleteUnbacked;
+typedef struct FfiConverterBool FfiConverterTypeConfirmDeleteUnreadable;
+typedef struct FfiConverterBool FfiConverterTypeConfirmPurgeTombstones;
+typedef struct FfiConverterBool FfiConverterTypeConfirmRebuildIndex;
 typedef struct FfiConverterMsigSlotValue FfiConverterTypeMsigSlot;
 typedef struct FfiConverterString FfiConverterTypeSecret;
 typedef struct FfiConverterString FfiConverterTypeValue;
@@ -11394,6 +12490,10 @@ std::string ua_line_key_target(const UaLine &line);
  * The target of a PQZ write of the UA (`UaLine::pqz_target`, §12): its PQZ home; `PqzHomeNone` where the walk has none.
  */
 std::string ua_line_pqz_target(const UaLine &line);
+/**
+ * [`user_profiles_new`] over a sync authenticator; blocks the calling thread (never a UI thread).
+ */
+std::shared_ptr<UserProfiles> user_profiles_new_blocking(const ProfilesConfig &config, std::shared_ptr<ProfileKeychain> keychain, std::shared_ptr<SyncAuthenticator> authenticator);
 /**
  * Opens the SDK (spec §4) over the app's sync store and authenticator; blocks the calling thread (never a UI thread).
  */

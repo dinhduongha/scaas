@@ -36,7 +36,8 @@ sources) and cargo audit cover the tree, each exception named with its reason in
 
 ## 2. Profiles, store key, session
 
-Status: **BUILT** (`src/lib.rs`; tests `tests/profile.rs`, the e2e's restore step).
+Status: **BUILT** (`src/lib.rs`; tests `tests/profile.rs`, the e2e's restore step; one login, store and device per user profile
+over Synapse, the e2e's `matrix_per_profile_against_synapse`, user-profiles plan W8).
 
 <a id="CLI-MTX-02"></a>**CLI-MTX-02** — **One client per profile directory** (controller call 2026-11-27, under CLI-PQC-20). A client
 opens a profile's Matrix directory under an exclusive OS file lock (`<dir>/lock`); a second open of that directory, in any process,

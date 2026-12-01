@@ -392,8 +392,8 @@ macro_rules! surface {
                 )*
             }
         )*
-        /// Every call of the list in this build as `(object, call, twin)`: the completeness test's.
-        pub fn surface() -> Vec<(&'static str, &'static str, &'static str)> {
+        /// Every call of the SDK's list in this build as `(object, call, twin)`.
+        fn sdk_surface() -> Vec<(&'static str, &'static str, &'static str)> {
             #[allow(unused_mut)]
             let mut v = Vec::new();
             $(
@@ -408,6 +408,16 @@ macro_rules! surface {
 }
 
 crate::binding_list::binding_list!(surface);
+
+/// Every call of the list in this build as `(object, call, twin)`, the profile objects' with feature `user-profile`
+/// (`crate::profile_binding`): the completeness test's.
+pub fn surface() -> Vec<(&'static str, &'static str, &'static str)> {
+    #[allow(unused_mut)]
+    let mut v = sdk_surface();
+    #[cfg(feature = "user-profile")]
+    v.extend(crate::profile_binding::surface());
+    v
+}
 
 impl Sdk {
     pub(crate) fn new(sdk: Arc<crate::Sdk>) -> Arc<Sdk> {
@@ -1048,6 +1058,12 @@ impl SecureStore for StoreAdapter {
 #[cfg(not(feature = "sync-api"))]
 struct AuthAdapter(Arc<dyn ForeignAuthenticator>);
 
+/// The app's foreign authenticator as the SDK's (the user profiles' opening too).
+#[cfg(not(feature = "sync-api"))]
+pub(crate) fn authenticator(a: Arc<dyn ForeignAuthenticator>) -> Arc<dyn Authenticator> {
+    Arc::new(AuthAdapter(a))
+}
+
 #[cfg(not(feature = "sync-api"))]
 #[async_trait]
 impl Authenticator for AuthAdapter {
@@ -1100,7 +1116,7 @@ pub async fn open(
     store: Arc<dyn ForeignStore>,
     authenticator: Option<Arc<dyn ForeignAuthenticator>>,
 ) -> Result<Arc<Sdk>, SdkError> {
-    let auth = authenticator.map(|a| Arc::new(AuthAdapter(a)) as Arc<dyn Authenticator>);
+    let auth = authenticator.map(self::authenticator);
     let config = config.sdk_config(Arc::new(StoreAdapter(store)), auth)?;
     // `Sdk::open` starts the runtime; its one read of the keystore is awaited here, on the caller's executor (it takes no
     // store lock and needs no reactor; spec §14)

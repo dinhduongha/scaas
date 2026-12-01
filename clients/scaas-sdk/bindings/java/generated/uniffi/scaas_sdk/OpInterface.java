@@ -17,14 +17,17 @@ public interface OpInterface {
     /**
      * Whether `part` is a valid PoP part of the group `key_data` (`0x` hex).
      */public boolean blsMultiPopPartOk(java.lang.String keyData, BlsMultiPart part);
+    public java.util.concurrent.CompletableFuture<java.lang.Void> followImported(java.lang.String op) ;
     public java.util.concurrent.CompletableFuture<SignedOpBlob> handOff(Prepared prepared) ;
     public java.util.concurrent.CompletableFuture<Prepared> importSigned(SignedOpBlob blob, ImportExpect expect) ;
     public java.util.concurrent.CompletableFuture<java.lang.String> memberSign(Prepared prepared) ;
     public java.util.concurrent.CompletableFuture<SubmitQuote> quote(Prepared prepared, SubmitPath path) ;
     public java.util.concurrent.CompletableFuture<SubmitQuote> quoteRegisterBlsMulti(java.lang.String chain, java.lang.String keyData, KeyRef payer) ;
     public java.util.concurrent.CompletableFuture<SubmitQuote> quoteWithGas(Prepared prepared, SubmitPath path, long gas) ;
+    public java.util.concurrent.CompletableFuture<java.lang.String> refusal(java.lang.String op) ;
     public java.util.concurrent.CompletableFuture<java.lang.String> registerBlsMulti(java.lang.String chain, java.lang.String keyData, java.util.List<BlsMultiPart> parts, SubmitQuote quote) ;
     public java.util.concurrent.CompletableFuture<java.lang.Void> resend(java.lang.String op, SubmitQuote quote) ;
+    public java.util.concurrent.CompletableFuture<java.lang.Void> resendImported(java.lang.String op, SubmitQuote quote, ConfirmImportedResign confirm) ;
     public java.util.concurrent.CompletableFuture<java.lang.Integer> resume() ;
     public java.util.concurrent.CompletableFuture<OpState> state(java.lang.String op) ;
     public java.util.concurrent.CompletableFuture<java.lang.String> submit(Prepared prepared, SubmitQuote quote) ;

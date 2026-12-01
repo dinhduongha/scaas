@@ -316,6 +316,9 @@ pub struct GasBase {
     pub ua_extra: Option<u64>,
     /// the part that grows with a count the operation names (owner 2026-11-19, I1); `None`: no count, nothing added
     pub per_item: Option<GasPerItem>,
+    /// a second part that grows with another count of the same call, added as `per_item` is (wave-2 review B-2: a session's
+    /// creation counts its members, and apart the wraps it carries, which a split sends fewer of); `None`: none
+    pub per_item_also: Option<GasPerItem>,
     /// the row's regular gas, its figure's part EIP-7825's per-transaction cap holds under EIP-8037 (controller call, owner
     /// auto-run 2026-11-19; at a count of 0 on a counted row, whose `per_item` then carries its slope); `None`: the whole
     /// figure is held to the cap
@@ -440,14 +443,16 @@ const GAS_MARGIN_MAX: u64 = 100_000;
 /// operation by `op::gas::item_count`: `legs` (a multi-recipient transfer's `args.legs`, a list parameter `legs`,
 /// `mtxCreateToken`'s `extra.config.legs`), `accounts` (`uas` of `mtxRollOverBatch`, a list parameter `accounts`),
 /// `entries` (a PQZ rollover's `n` and its `skip` marks), `members` (a `0x0121` signer's n; not read by the SDK yet),
-/// `env_items` (an env publish's four `Env` arrays), `orders` (a DEX cancel's orders).
-pub(crate) const GAS_ITEMS: [&str; 6] = [
+/// `env_items` (an env publish's four `Env` arrays), `orders` (a DEX cancel's orders), `wraps` (an app call's `wraps`
+/// argument, wave-2 review B-2).
+pub(crate) const GAS_ITEMS: [&str; 7] = [
     "legs",
     "accounts",
     "entries",
     "members",
     "env_items",
     "orders",
+    "wraps",
 ];
 /// A per-item part's largest `gas`: EIP-7825's transaction cap, 2^24 (a Zether leg is about 3.1 M).
 const GAS_PER_ITEM_MAX: u64 = 1 << 24;
@@ -479,6 +484,8 @@ const GAS_BASE_KEYS: &[&str] = &[
     "ua_extra",
     "item",
     "per_item",
+    "item_also",
+    "per_item_also",
     "stand_in",
     "regular",
 ];
@@ -502,6 +509,10 @@ const GAS_PART_KEYS: &[(&str, &[&str])] = &[
     ("per_byte", &["input", "gas", "source"]),
     (
         "per_item",
+        &["gas", "base_count", "source", "regular", "measured_max"],
+    ),
+    (
+        "per_item_also",
         &["gas", "base_count", "source", "regular", "measured_max"],
     ),
     ("save", &["gas", "measured", "source"]),
@@ -547,7 +558,8 @@ impl GasTable {
     /// input of [`GasPerByte`] with a `gas` of 1–1,000 and its `source`; a base row's optional `save`, `fee_extra` and
     /// `ua_extra` are `{gas, measured, source}` held like a row's figure, positive; a verify row's `sig_bytes` at most 65,536,
     /// its optional `margin` 1–100,000, its optional line columns ([`GasLine`]: `registry` an address, `path` one of `cache`, `precompile`, `fallback`, `depth` 0–15, `write` a bool); a base or verify row's optional `item` and `per_item` come together (owner 2026-11-19,
-    /// I1), `item` one of `GAS_ITEMS` (`legs`, `accounts`, `entries`, `members`, `env_items`, `orders`), `per_item` `{gas,
+    /// I1), `item` one of `GAS_ITEMS` (`legs`, `accounts`, `entries`, `members`, `env_items`, `orders`, `wraps`), and a base
+    /// row's second count `item_also` and `per_item_also` likewise, only beside a first (review B-2), `per_item` `{gas,
     /// base_count, source}` with a `gas` of 1–2^24 and `base_count` 0 (the row's figure is at a count of 0); a base row's
     /// optional `regular` (EIP-8037, the part EIP-7825's cap holds) held like a row's figure, positive, and on a counted row
     /// together with its `per_item`'s `regular` (0–2^24), never on a verify row; no key twice.
@@ -637,16 +649,17 @@ impl GasTable {
                     }
                 },
                 per_item: per_item(r, &mut named)?,
+                per_item_also: per_item_at(r, "item_also", "per_item_also", &mut named)?,
                 regular: match r.get("regular") {
                     None => None,
                     Some(x) => Some(figure(x).filter(|g| *g > 0)?),
                 },
             };
-            // a counted row's regular figure and its slope come together (EIP-8037)
-            if row
-                .per_item
-                .as_ref()
-                .is_some_and(|p| p.regular.is_some() != row.regular.is_some())
+            // a counted row's regular figure and its slopes come together (EIP-8037); a second count only beside a first
+            if [&row.per_item, &row.per_item_also].iter().any(|p| {
+                p.as_ref()
+                    .is_some_and(|p| p.regular.is_some() != row.regular.is_some())
+            }) || (row.per_item_also.is_some() && row.per_item.is_none())
             {
                 return None;
             }
@@ -728,7 +741,17 @@ fn per_item(
     r: &serde_json::Value,
     named: &mut Option<crate::SdkError>,
 ) -> Option<Option<GasPerItem>> {
-    let (item, p) = match (r.get("item"), r.get("per_item")) {
+    per_item_at(r, "item", "per_item", named)
+}
+
+/// [`per_item`] of the keys `item` and `part` (a base row's second count: `item_also`, `per_item_also`, review B-2).
+fn per_item_at(
+    r: &serde_json::Value,
+    item: &str,
+    part: &str,
+    named: &mut Option<crate::SdkError>,
+) -> Option<Option<GasPerItem>> {
+    let (item, p) = match (r.get(item), r.get(part)) {
         (None, None) => return Some(None),
         (Some(i), Some(p)) => (i.as_str()?, p),
         (_, p) => {
@@ -798,7 +821,14 @@ pub struct ListedToken {
 pub struct Limits {
     /// decimal wei
     pub max_fee_per_gas: String,
-    pub max_gas: u64,
+    /// the total cap of a transaction's gas limit, regular + EIP-8037 state gas (ARCH-POS-33): `None` the chain's block gas
+    /// limit (half of it where a rule names half the block: a registry write's step, a group registration); a value lowers it
+    #[serde(default)]
+    pub max_gas: Option<u64>,
+    /// the cap of a transaction's regular gas (ARCH-POS-33): `None` the chain profile's `tx_gas_cap` (none where it names
+    /// none); a value lowers it
+    #[serde(default)]
+    pub max_regular_gas: Option<u64>,
     /// decimal wei
     pub max_cost: String,
     pub watch_poll_ms: u64,
@@ -831,11 +861,26 @@ pub struct NativeCap {
     pub max: String,
 }
 
+impl Limits {
+    /// Review E-1: `max_fee_per_gas` and `max_cost` are 1 to 78 ASCII digits, the user profile caps' own rule (`scaas-profile`
+    /// settings), so a cap compared with them as text only lowers (a parser that skips `_` never reads another number than
+    /// the one compared); else `Argument`, where the `Sdk` and a user profile's settings open.
+    pub(crate) fn check(&self) -> Result<(), crate::SdkError> {
+        let digits = |s: &str| (1..=78).contains(&s.len()) && s.bytes().all(|b| b.is_ascii_digit());
+        if digits(&self.max_fee_per_gas) && digits(&self.max_cost) {
+            Ok(())
+        } else {
+            Err(crate::SdkError::Argument)
+        }
+    }
+}
+
 impl Default for Limits {
     fn default() -> Self {
         Limits {
             max_fee_per_gas: "1000000000000".into(),
-            max_gas: 1 << 24,
+            max_gas: None,
+            max_regular_gas: None,
             max_cost: "1000000000000000000".into(),
             watch_poll_ms: 15_000,
             max_watch: 256,

@@ -469,6 +469,7 @@ async fn new_import_in_a_passkey_session_carries_the_prf_envelope() {
         network: "evm".into(),
         secret: key,
         vault_passphrase: sec(PASS),
+        key_passphrase: None,
     };
     s.vault().import_key(req).await.unwrap();
     let ks = scaas_sdk::vault::Keystore::parse(keystore_text(&m).await.as_bytes()).unwrap();

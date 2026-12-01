@@ -101,14 +101,24 @@ impl PqChat {
         payer: &KeyRef,
         signer: &KeyRef,
     ) -> Result<AppQuote, PqChatError> {
-        if let Some(o) = args.as_object_mut() {
-            o.insert(
-                "sig".into(),
-                json!({"keyData": "0x", "signature": "0x", "members": []}),
-            );
-        }
+        empty_sig(&mut args);
         self.net
             .quote(&on.chain, &on.instance, item, args, payer, signer)
+            .await
+    }
+
+    /// [`Self::quote_unsigned`]'s review and contract checks with no gas rows read, `quote` none (the SDK's `review_app_call`):
+    /// for a call the rows do not describe (a tree session's creation, review B-3-open).
+    pub(crate) async fn review_unsigned(
+        &self,
+        on: &At,
+        item: &'static str,
+        mut args: Value,
+        payer: &KeyRef,
+    ) -> Result<AppQuote, PqChatError> {
+        empty_sig(&mut args);
+        self.net
+            .review(&on.chain, &on.instance, item, args, payer)
             .await
     }
 
@@ -123,7 +133,7 @@ impl PqChat {
             )),
             Path::Payer(p) => Ok(Sent::Call(Box::new(
                 self.net
-                    .prepare(&w.at.chain, &w.at.instance, w.item, w.args.clone(), p)
+                    .prepare(&w.at.chain, &w.at.instance, w.item, w.args.clone(), p, None)
                     .await?,
             ))),
         }
@@ -136,7 +146,14 @@ impl PqChat {
         payer: &KeyRef,
     ) -> Result<AppCall, PqChatError> {
         self.net
-            .prepare(&w.at.chain, &w.at.instance, w.item, w.args.clone(), payer)
+            .prepare(
+                &w.at.chain,
+                &w.at.instance,
+                w.item,
+                w.args.clone(),
+                payer,
+                None,
+            )
             .await
     }
 }
@@ -217,4 +234,14 @@ pub(crate) fn lines(review: &[(String, String)]) -> Vec<ReviewField> {
             source: scaas_sdk::op::Source::Derived,
         })
         .collect()
+}
+
+/// The record's `UASig` empty in `args` (`keyData`, `signature` `0x`, no members): a call reviewed before its signature.
+fn empty_sig(args: &mut Value) {
+    if let Some(o) = args.as_object_mut() {
+        o.insert(
+            "sig".into(),
+            json!({"keyData": "0x", "signature": "0x", "members": []}),
+        );
+    }
 }

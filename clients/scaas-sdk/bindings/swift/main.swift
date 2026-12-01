@@ -5,7 +5,7 @@
 // list their seeds and every seed opens with the rows' passphrase (its accounts listed); refused rows fail with their named
 // error. Then: a Swift async authenticator's PRF through the copy call (passkey unlock), `next` on the subscription, a panic as
 // Internal, a Swift error in the store and in the authenticator (Unexpected on the Rust side: the SDK's error, no panic), the
-// load check. Secrets go in only by the copy call. Built and run by ./run.sh (gate `bind-swift`).
+// load check; the user profiles (plan W7). Secrets go in only by the copy call. Built and run by ./run.sh (gate `bind-swift`).
 import Foundation
 
 #if canImport(Glibc)
@@ -248,6 +248,29 @@ func smoke() async throws {
     check(ep == "Internal", "panic: \(ep)")
     check(try await sdk.vault().seeds().count == 1, "control: after the panic")
     print("ok panic \(ep)")
+
+    // user-profiles plan W7: a temporary root (0700); new, list shows "default", create, open, sdk, lock, open again; by code
+    let root = FileManager.default.temporaryDirectory.appendingPathComponent("scaas-sdk-swift-user-profiles-\(UUID().uuidString)")
+    try FileManager.default.createDirectory(at: root, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
+    defer { try? FileManager.default.removeItem(at: root) }
+    let ps = try await userProfilesNew(
+        config: ProfilesConfig(expectApi: 1, needFeatures: features(), root: root.path, limits: limitsDefault(), kdfMaxKib: 1 << 20),
+        keychain: nil, authenticator: nil)
+    check(try await ps.list().map { $0.name } == ["default"], "user profiles: first run default")
+    let work = try await ps.create(name: "Work")
+    check(try await ps.list().count == 2, "user profiles: created")
+    let p = try await ps.open(id: work.id, unlock: nil)
+    let inUse = await failure { _ = try await ps.open(id: work.id, unlock: nil) }
+    check(inUse == "ProfileInUse", "user profiles: a second open \(inUse)")
+    let unknown = await failure { _ = try await ps.open(id: "01890000-0000-7000-8000-000000000000", unlock: nil) }
+    check(unknown == "ProfileUnknown", "user profiles: no such profile \(unknown)")
+    let psdk = try await p.sdk(config: ProfileSdkConfig(chainProfiles: [], rpId: nil, gasTables: [], limits: nil))
+    check(try await psdk.vault().seeds().isEmpty, "user profiles: the user profile's Sdk answers")
+    _ = try await p.lock()
+    let locked = await failure { _ = try await psdk.vault().seeds() }
+    check(locked == "ProfileLocked", "user profiles: the lock closed the Sdk \(locked)")
+    _ = try await ps.open(id: work.id, unlock: nil).lock()
+    print("ok user profiles: \(inUse), \(unknown), \(locked)")
 }
 
 do {

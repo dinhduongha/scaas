@@ -510,6 +510,48 @@ static void call_UniffiCallbackInterfaceForeignStoreMethod4(
 
 
 #endif
+#ifndef UNIFFI_FFIDEF_CALLBACK_INTERFACE_PROFILE_KEYCHAIN_METHOD0
+#define UNIFFI_FFIDEF_CALLBACK_INTERFACE_PROFILE_KEYCHAIN_METHOD0
+typedef void (*UniffiCallbackInterfaceProfileKeychainMethod0)(uint64_t uniffi_handle, RustBuffer name, RustBuffer* uniffi_out_return, RustCallStatus* callStatus );
+
+// Making function static workaround:
+// https://github.com/golang/go/issues/11263
+static void call_UniffiCallbackInterfaceProfileKeychainMethod0(
+				UniffiCallbackInterfaceProfileKeychainMethod0 cb, uint64_t uniffi_handle, RustBuffer name, RustBuffer* uniffi_out_return, RustCallStatus* callStatus )
+{
+	return cb(uniffi_handle, name, uniffi_out_return, callStatus );
+}
+
+
+#endif
+#ifndef UNIFFI_FFIDEF_CALLBACK_INTERFACE_PROFILE_KEYCHAIN_METHOD1
+#define UNIFFI_FFIDEF_CALLBACK_INTERFACE_PROFILE_KEYCHAIN_METHOD1
+typedef void (*UniffiCallbackInterfaceProfileKeychainMethod1)(uint64_t uniffi_handle, RustBuffer name, RustBuffer bytes, void* uniffi_out_return, RustCallStatus* callStatus );
+
+// Making function static workaround:
+// https://github.com/golang/go/issues/11263
+static void call_UniffiCallbackInterfaceProfileKeychainMethod1(
+				UniffiCallbackInterfaceProfileKeychainMethod1 cb, uint64_t uniffi_handle, RustBuffer name, RustBuffer bytes, void* uniffi_out_return, RustCallStatus* callStatus )
+{
+	return cb(uniffi_handle, name, bytes, uniffi_out_return, callStatus );
+}
+
+
+#endif
+#ifndef UNIFFI_FFIDEF_CALLBACK_INTERFACE_PROFILE_KEYCHAIN_METHOD2
+#define UNIFFI_FFIDEF_CALLBACK_INTERFACE_PROFILE_KEYCHAIN_METHOD2
+typedef void (*UniffiCallbackInterfaceProfileKeychainMethod2)(uint64_t uniffi_handle, RustBuffer name, void* uniffi_out_return, RustCallStatus* callStatus );
+
+// Making function static workaround:
+// https://github.com/golang/go/issues/11263
+static void call_UniffiCallbackInterfaceProfileKeychainMethod2(
+				UniffiCallbackInterfaceProfileKeychainMethod2 cb, uint64_t uniffi_handle, RustBuffer name, void* uniffi_out_return, RustCallStatus* callStatus )
+{
+	return cb(uniffi_handle, name, uniffi_out_return, callStatus );
+}
+
+
+#endif
 #ifndef UNIFFI_FFIDEF_V_TABLE_CALLBACK_INTERFACE_FOREIGN_AUTHENTICATOR
 #define UNIFFI_FFIDEF_V_TABLE_CALLBACK_INTERFACE_FOREIGN_AUTHENTICATOR
 typedef struct UniffiVTableCallbackInterfaceForeignAuthenticator {
@@ -534,6 +576,17 @@ typedef struct UniffiVTableCallbackInterfaceForeignStore {
     UniffiCallbackInterfaceForeignStoreMethod3 lock;
     UniffiCallbackInterfaceForeignStoreMethod4 unlock;
 } UniffiVTableCallbackInterfaceForeignStore;
+
+#endif
+#ifndef UNIFFI_FFIDEF_V_TABLE_CALLBACK_INTERFACE_PROFILE_KEYCHAIN
+#define UNIFFI_FFIDEF_V_TABLE_CALLBACK_INTERFACE_PROFILE_KEYCHAIN
+typedef struct UniffiVTableCallbackInterfaceProfileKeychain {
+    UniffiCallbackInterfaceFree uniffiFree;
+    UniffiCallbackInterfaceClone uniffiClone;
+    UniffiCallbackInterfaceProfileKeychainMethod0 get;
+    UniffiCallbackInterfaceProfileKeychainMethod1 put;
+    UniffiCallbackInterfaceProfileKeychainMethod2 remove;
+} UniffiVTableCallbackInterfaceProfileKeychain;
 
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_CLONE_REGISTRYWRITE
@@ -1456,6 +1509,11 @@ RustBuffer uniffi_scaas_sdk_fn_method_op_bls_multi_pop_part(uint64_t ptr, RustBu
 int8_t uniffi_scaas_sdk_fn_method_op_bls_multi_pop_part_ok(uint64_t ptr, RustBuffer key_data, RustBuffer part, RustCallStatus *out_status
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_OP_FOLLOW_IMPORTED
+#define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_OP_FOLLOW_IMPORTED
+uint64_t uniffi_scaas_sdk_fn_method_op_follow_imported(uint64_t ptr, RustBuffer op
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_OP_HAND_OFF
 #define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_OP_HAND_OFF
 uint64_t uniffi_scaas_sdk_fn_method_op_hand_off(uint64_t ptr, uint64_t prepared
@@ -1486,6 +1544,11 @@ uint64_t uniffi_scaas_sdk_fn_method_op_quote_register_bls_multi(uint64_t ptr, Ru
 uint64_t uniffi_scaas_sdk_fn_method_op_quote_with_gas(uint64_t ptr, uint64_t prepared, RustBuffer path, uint64_t gas
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_OP_REFUSAL
+#define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_OP_REFUSAL
+uint64_t uniffi_scaas_sdk_fn_method_op_refusal(uint64_t ptr, RustBuffer op
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_OP_REGISTER_BLS_MULTI
 #define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_OP_REGISTER_BLS_MULTI
 uint64_t uniffi_scaas_sdk_fn_method_op_register_bls_multi(uint64_t ptr, RustBuffer chain, RustBuffer key_data, RustBuffer parts, RustBuffer quote
@@ -1494,6 +1557,11 @@ uint64_t uniffi_scaas_sdk_fn_method_op_register_bls_multi(uint64_t ptr, RustBuff
 #ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_OP_RESEND
 #define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_OP_RESEND
 uint64_t uniffi_scaas_sdk_fn_method_op_resend(uint64_t ptr, RustBuffer op, RustBuffer quote
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_OP_RESEND_IMPORTED
+#define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_OP_RESEND_IMPORTED
+uint64_t uniffi_scaas_sdk_fn_method_op_resend_imported(uint64_t ptr, RustBuffer op, RustBuffer quote, RustBuffer confirm
 );
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_OP_RESUME
@@ -1696,6 +1764,16 @@ uint64_t uniffi_scaas_sdk_fn_method_vault_lock(uint64_t ptr, RustBuffer seed
 uint64_t uniffi_scaas_sdk_fn_method_vault_lock_all(uint64_t ptr
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_VAULT_LOCK_KEY
+#define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_VAULT_LOCK_KEY
+uint64_t uniffi_scaas_sdk_fn_method_vault_lock_key(uint64_t ptr, RustBuffer seed, RustBuffer key
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_VAULT_LOCK_KEY_SEPARATELY
+#define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_VAULT_LOCK_KEY_SEPARATELY
+uint64_t uniffi_scaas_sdk_fn_method_vault_lock_key_separately(uint64_t ptr, RustBuffer seed, RustBuffer key, uint64_t key_passphrase
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_VAULT_MEMORY_PROTECTION
 #define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_VAULT_MEMORY_PROTECTION
 RustBuffer uniffi_scaas_sdk_fn_method_vault_memory_protection(uint64_t ptr, RustBuffer seed, RustCallStatus *out_status
@@ -1734,6 +1812,11 @@ uint64_t uniffi_scaas_sdk_fn_method_vault_signature_from_compact(uint64_t ptr, u
 #ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_VAULT_UNLOCK
 #define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_VAULT_UNLOCK
 uint64_t uniffi_scaas_sdk_fn_method_vault_unlock(uint64_t ptr, RustBuffer seed, RustBuffer unlock
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_VAULT_UNLOCK_KEY
+#define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_VAULT_UNLOCK_KEY
+uint64_t uniffi_scaas_sdk_fn_method_vault_unlock_key(uint64_t ptr, RustBuffer seed, RustBuffer key, RustBuffer unlock
 );
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_VAULT_WORD_IN_LIST
@@ -1956,6 +2039,236 @@ RustBuffer uniffi_scaas_sdk_fn_method_prepared_review(uint64_t ptr, RustCallStat
 RustBuffer uniffi_scaas_sdk_fn_method_prepared_signer(uint64_t ptr, RustCallStatus *out_status
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_CLONE_PROFILEKEYCHAIN
+#define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_CLONE_PROFILEKEYCHAIN
+uint64_t uniffi_scaas_sdk_fn_clone_profilekeychain(uint64_t handle, RustCallStatus *out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_FREE_PROFILEKEYCHAIN
+#define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_FREE_PROFILEKEYCHAIN
+void uniffi_scaas_sdk_fn_free_profilekeychain(uint64_t handle, RustCallStatus *out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_INIT_CALLBACK_VTABLE_PROFILEKEYCHAIN
+#define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_INIT_CALLBACK_VTABLE_PROFILEKEYCHAIN
+void uniffi_scaas_sdk_fn_init_callback_vtable_profilekeychain(UniffiVTableCallbackInterfaceProfileKeychain* vtable
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_PROFILEKEYCHAIN_GET
+#define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_PROFILEKEYCHAIN_GET
+RustBuffer uniffi_scaas_sdk_fn_method_profilekeychain_get(uint64_t ptr, RustBuffer name, RustCallStatus *out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_PROFILEKEYCHAIN_PUT
+#define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_PROFILEKEYCHAIN_PUT
+void uniffi_scaas_sdk_fn_method_profilekeychain_put(uint64_t ptr, RustBuffer name, RustBuffer bytes, RustCallStatus *out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_PROFILEKEYCHAIN_REMOVE
+#define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_PROFILEKEYCHAIN_REMOVE
+void uniffi_scaas_sdk_fn_method_profilekeychain_remove(uint64_t ptr, RustBuffer name, RustCallStatus *out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_CLONE_USERPROFILE
+#define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_CLONE_USERPROFILE
+uint64_t uniffi_scaas_sdk_fn_clone_userprofile(uint64_t handle, RustCallStatus *out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_FREE_USERPROFILE
+#define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_FREE_USERPROFILE
+void uniffi_scaas_sdk_fn_free_userprofile(uint64_t handle, RustCallStatus *out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_USERPROFILE_ACCEPT_ROLLBACK
+#define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_USERPROFILE_ACCEPT_ROLLBACK
+uint64_t uniffi_scaas_sdk_fn_method_userprofile_accept_rollback(uint64_t ptr, RustBuffer part, RustBuffer name
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_USERPROFILE_CHANGE_PASSPHRASE
+#define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_USERPROFILE_CHANGE_PASSPHRASE
+uint64_t uniffi_scaas_sdk_fn_method_userprofile_change_passphrase(uint64_t ptr, uint64_t old, uint64_t new, RustBuffer kdf
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_USERPROFILE_DELETE
+#define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_USERPROFILE_DELETE
+uint64_t uniffi_scaas_sdk_fn_method_userprofile_delete(uint64_t ptr, RustBuffer confirm, RustBuffer unbacked
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_USERPROFILE_DELETE_PREVIEW
+#define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_USERPROFILE_DELETE_PREVIEW
+uint64_t uniffi_scaas_sdk_fn_method_userprofile_delete_preview(uint64_t ptr
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_USERPROFILE_DISABLE_PLATFORM_UNLOCK
+#define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_USERPROFILE_DISABLE_PLATFORM_UNLOCK
+uint64_t uniffi_scaas_sdk_fn_method_userprofile_disable_platform_unlock(uint64_t ptr
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_USERPROFILE_ENABLE_PLATFORM_UNLOCK
+#define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_USERPROFILE_ENABLE_PLATFORM_UNLOCK
+uint64_t uniffi_scaas_sdk_fn_method_userprofile_enable_platform_unlock(uint64_t ptr, uint64_t passphrase, RustBuffer policy
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_USERPROFILE_EXPORT
+#define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_USERPROFILE_EXPORT
+uint64_t uniffi_scaas_sdk_fn_method_userprofile_export(uint64_t ptr, RustBuffer confirm, uint64_t profile_passphrase, uint64_t export_passphrase, RustBuffer kdf, RustBuffer target
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_USERPROFILE_HIDE
+#define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_USERPROFILE_HIDE
+uint64_t uniffi_scaas_sdk_fn_method_userprofile_hide(uint64_t ptr, uint64_t passphrase
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_USERPROFILE_LOCK
+#define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_USERPROFILE_LOCK
+uint64_t uniffi_scaas_sdk_fn_method_userprofile_lock(uint64_t ptr
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_USERPROFILE_MIGRATED_SEEDS
+#define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_USERPROFILE_MIGRATED_SEEDS
+uint64_t uniffi_scaas_sdk_fn_method_userprofile_migrated_seeds(uint64_t ptr
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_USERPROFILE_RENAME
+#define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_USERPROFILE_RENAME
+uint64_t uniffi_scaas_sdk_fn_method_userprofile_rename(uint64_t ptr, uint64_t name, RustBuffer passphrase
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_USERPROFILE_SDK
+#define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_USERPROFILE_SDK
+uint64_t uniffi_scaas_sdk_fn_method_userprofile_sdk(uint64_t ptr, RustBuffer config
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_USERPROFILE_SET_PASSPHRASE
+#define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_USERPROFILE_SET_PASSPHRASE
+uint64_t uniffi_scaas_sdk_fn_method_userprofile_set_passphrase(uint64_t ptr, uint64_t passphrase, RustBuffer kdf, RustBuffer keep_settings, RustBuffer migrated
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_USERPROFILE_SET_SETTINGS
+#define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_USERPROFILE_SET_SETTINGS
+uint64_t uniffi_scaas_sdk_fn_method_userprofile_set_settings(uint64_t ptr, RustBuffer settings, RustBuffer passphrase
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_USERPROFILE_SETTINGS
+#define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_USERPROFILE_SETTINGS
+uint64_t uniffi_scaas_sdk_fn_method_userprofile_settings(uint64_t ptr
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_USERPROFILE_SHOW
+#define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_USERPROFILE_SHOW
+uint64_t uniffi_scaas_sdk_fn_method_userprofile_show(uint64_t ptr
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_CLONE_USERPROFILES
+#define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_CLONE_USERPROFILES
+uint64_t uniffi_scaas_sdk_fn_clone_userprofiles(uint64_t handle, RustCallStatus *out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_FREE_USERPROFILES
+#define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_FREE_USERPROFILES
+void uniffi_scaas_sdk_fn_free_userprofiles(uint64_t handle, RustCallStatus *out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_USERPROFILES_CREATE
+#define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_USERPROFILES_CREATE
+uint64_t uniffi_scaas_sdk_fn_method_userprofiles_create(uint64_t ptr, RustBuffer name
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_USERPROFILES_CREATE_HIDDEN
+#define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_USERPROFILES_CREATE_HIDDEN
+uint64_t uniffi_scaas_sdk_fn_method_userprofiles_create_hidden(uint64_t ptr, uint64_t name, uint64_t passphrase, RustBuffer kdf
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_USERPROFILES_DELETE_LOCKED
+#define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_USERPROFILES_DELETE_LOCKED
+uint64_t uniffi_scaas_sdk_fn_method_userprofiles_delete_locked(uint64_t ptr, RustBuffer id, RustBuffer confirm, int8_t unreadable
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_USERPROFILES_EVENTS
+#define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_USERPROFILES_EVENTS
+RustBuffer uniffi_scaas_sdk_fn_method_userprofiles_events(uint64_t ptr, RustCallStatus *out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_USERPROFILES_HIDDEN_MATCHES
+#define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_USERPROFILES_HIDDEN_MATCHES
+uint64_t uniffi_scaas_sdk_fn_method_userprofiles_hidden_matches(uint64_t ptr, uint64_t name, uint64_t passphrase
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_USERPROFILES_IMPORT
+#define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_USERPROFILES_IMPORT
+uint64_t uniffi_scaas_sdk_fn_method_userprofiles_import(uint64_t ptr, uint64_t review, RustBuffer choices, uint64_t profile_passphrase, RustBuffer name
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_USERPROFILES_IMPORT_PREVIEW
+#define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_USERPROFILES_IMPORT_PREVIEW
+uint64_t uniffi_scaas_sdk_fn_method_userprofiles_import_preview(uint64_t ptr, RustBuffer source, uint64_t export_passphrase
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_USERPROFILES_LIST
+#define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_USERPROFILES_LIST
+uint64_t uniffi_scaas_sdk_fn_method_userprofiles_list(uint64_t ptr
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_USERPROFILES_OPEN
+#define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_USERPROFILES_OPEN
+uint64_t uniffi_scaas_sdk_fn_method_userprofiles_open(uint64_t ptr, RustBuffer id, RustBuffer unlock
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_USERPROFILES_OPEN_HIDDEN
+#define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_USERPROFILES_OPEN_HIDDEN
+uint64_t uniffi_scaas_sdk_fn_method_userprofiles_open_hidden(uint64_t ptr, uint64_t name, uint64_t passphrase
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_USERPROFILES_OPEN_HIDDEN_MATCH
+#define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_USERPROFILES_OPEN_HIDDEN_MATCH
+uint64_t uniffi_scaas_sdk_fn_method_userprofiles_open_hidden_match(uint64_t ptr, uint64_t name, uint64_t passphrase, RustBuffer choice
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_USERPROFILES_PURGE_TOMBSTONES
+#define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_USERPROFILES_PURGE_TOMBSTONES
+uint64_t uniffi_scaas_sdk_fn_method_userprofiles_purge_tombstones(uint64_t ptr, int8_t confirm
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_USERPROFILES_REBUILD_INDEX
+#define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_USERPROFILES_REBUILD_INDEX
+uint64_t uniffi_scaas_sdk_fn_method_userprofiles_rebuild_index(uint64_t ptr, int8_t confirm
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_CLONE_IMPORTREVIEW
+#define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_CLONE_IMPORTREVIEW
+uint64_t uniffi_scaas_sdk_fn_clone_importreview(uint64_t handle, RustCallStatus *out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_FREE_IMPORTREVIEW
+#define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_FREE_IMPORTREVIEW
+void uniffi_scaas_sdk_fn_free_importreview(uint64_t handle, RustCallStatus *out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_IMPORTREVIEW_ACCOUNTS
+#define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_IMPORTREVIEW_ACCOUNTS
+uint32_t uniffi_scaas_sdk_fn_method_importreview_accounts(uint64_t ptr, RustCallStatus *out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_IMPORTREVIEW_HIDDEN
+#define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_IMPORTREVIEW_HIDDEN
+int8_t uniffi_scaas_sdk_fn_method_importreview_hidden(uint64_t ptr, RustCallStatus *out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_IMPORTREVIEW_NAME
+#define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_IMPORTREVIEW_NAME
+RustBuffer uniffi_scaas_sdk_fn_method_importreview_name(uint64_t ptr, RustCallStatus *out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_IMPORTREVIEW_SEEDS
+#define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_IMPORTREVIEW_SEEDS
+uint32_t uniffi_scaas_sdk_fn_method_importreview_seeds(uint64_t ptr, RustCallStatus *out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_IMPORTREVIEW_SETTINGS
+#define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_IMPORTREVIEW_SETTINGS
+RustBuffer uniffi_scaas_sdk_fn_method_importreview_settings(uint64_t ptr, RustCallStatus *out_status
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_CLONE_SEEDBACKUP
 #define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_CLONE_SEEDBACKUP
 uint64_t uniffi_scaas_sdk_fn_clone_seedbackup(uint64_t handle, RustCallStatus *out_status
@@ -2120,6 +2433,11 @@ RustBuffer uniffi_scaas_sdk_fn_func_ua_line_key_target(RustBuffer line, RustCall
 #ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_FUNC_UA_LINE_PQZ_TARGET
 #define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_FUNC_UA_LINE_PQZ_TARGET
 RustBuffer uniffi_scaas_sdk_fn_func_ua_line_pqz_target(RustBuffer line, RustCallStatus *out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_FUNC_USER_PROFILES_NEW
+#define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_FUNC_USER_PROFILES_NEW
+uint64_t uniffi_scaas_sdk_fn_func_user_profiles_new(RustBuffer config, RustBuffer keychain, RustBuffer authenticator
 );
 #endif
 #ifndef UNIFFI_FFIDEF_FFI_SCAAS_SDK_RUSTBUFFER_ALLOC
@@ -2541,6 +2859,12 @@ uint16_t uniffi_scaas_sdk_checksum_func_ua_line_key_target(void
 #ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_FUNC_UA_LINE_PQZ_TARGET
 #define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_FUNC_UA_LINE_PQZ_TARGET
 uint16_t uniffi_scaas_sdk_checksum_func_ua_line_pqz_target(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_FUNC_USER_PROFILES_NEW
+#define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_FUNC_USER_PROFILES_NEW
+uint16_t uniffi_scaas_sdk_checksum_func_user_profiles_new(void
     
 );
 #endif
@@ -3540,6 +3864,12 @@ uint16_t uniffi_scaas_sdk_checksum_method_op_bls_multi_pop_part_ok(void
     
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_OP_FOLLOW_IMPORTED
+#define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_OP_FOLLOW_IMPORTED
+uint16_t uniffi_scaas_sdk_checksum_method_op_follow_imported(void
+    
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_OP_HAND_OFF
 #define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_OP_HAND_OFF
 uint16_t uniffi_scaas_sdk_checksum_method_op_hand_off(void
@@ -3576,6 +3906,12 @@ uint16_t uniffi_scaas_sdk_checksum_method_op_quote_with_gas(void
     
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_OP_REFUSAL
+#define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_OP_REFUSAL
+uint16_t uniffi_scaas_sdk_checksum_method_op_refusal(void
+    
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_OP_REGISTER_BLS_MULTI
 #define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_OP_REGISTER_BLS_MULTI
 uint16_t uniffi_scaas_sdk_checksum_method_op_register_bls_multi(void
@@ -3585,6 +3921,12 @@ uint16_t uniffi_scaas_sdk_checksum_method_op_register_bls_multi(void
 #ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_OP_RESEND
 #define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_OP_RESEND
 uint16_t uniffi_scaas_sdk_checksum_method_op_resend(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_OP_RESEND_IMPORTED
+#define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_OP_RESEND_IMPORTED
+uint16_t uniffi_scaas_sdk_checksum_method_op_resend_imported(void
     
 );
 #endif
@@ -3780,6 +4122,18 @@ uint16_t uniffi_scaas_sdk_checksum_method_vault_lock_all(void
     
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_VAULT_LOCK_KEY
+#define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_VAULT_LOCK_KEY
+uint16_t uniffi_scaas_sdk_checksum_method_vault_lock_key(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_VAULT_LOCK_KEY_SEPARATELY
+#define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_VAULT_LOCK_KEY_SEPARATELY
+uint16_t uniffi_scaas_sdk_checksum_method_vault_lock_key_separately(void
+    
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_VAULT_MEMORY_PROTECTION
 #define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_VAULT_MEMORY_PROTECTION
 uint16_t uniffi_scaas_sdk_checksum_method_vault_memory_protection(void
@@ -3825,6 +4179,12 @@ uint16_t uniffi_scaas_sdk_checksum_method_vault_signature_from_compact(void
 #ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_VAULT_UNLOCK
 #define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_VAULT_UNLOCK
 uint16_t uniffi_scaas_sdk_checksum_method_vault_unlock(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_VAULT_UNLOCK_KEY
+#define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_VAULT_UNLOCK_KEY
+uint16_t uniffi_scaas_sdk_checksum_method_vault_unlock_key(void
     
 );
 #endif
@@ -4056,6 +4416,228 @@ uint16_t uniffi_scaas_sdk_checksum_method_prepared_signer(void
     
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_PROFILEKEYCHAIN_GET
+#define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_PROFILEKEYCHAIN_GET
+uint16_t uniffi_scaas_sdk_checksum_method_profilekeychain_get(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_PROFILEKEYCHAIN_PUT
+#define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_PROFILEKEYCHAIN_PUT
+uint16_t uniffi_scaas_sdk_checksum_method_profilekeychain_put(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_PROFILEKEYCHAIN_REMOVE
+#define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_PROFILEKEYCHAIN_REMOVE
+uint16_t uniffi_scaas_sdk_checksum_method_profilekeychain_remove(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_USERPROFILE_ACCEPT_ROLLBACK
+#define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_USERPROFILE_ACCEPT_ROLLBACK
+uint16_t uniffi_scaas_sdk_checksum_method_userprofile_accept_rollback(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_USERPROFILE_CHANGE_PASSPHRASE
+#define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_USERPROFILE_CHANGE_PASSPHRASE
+uint16_t uniffi_scaas_sdk_checksum_method_userprofile_change_passphrase(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_USERPROFILE_DELETE
+#define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_USERPROFILE_DELETE
+uint16_t uniffi_scaas_sdk_checksum_method_userprofile_delete(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_USERPROFILE_DELETE_PREVIEW
+#define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_USERPROFILE_DELETE_PREVIEW
+uint16_t uniffi_scaas_sdk_checksum_method_userprofile_delete_preview(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_USERPROFILE_DISABLE_PLATFORM_UNLOCK
+#define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_USERPROFILE_DISABLE_PLATFORM_UNLOCK
+uint16_t uniffi_scaas_sdk_checksum_method_userprofile_disable_platform_unlock(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_USERPROFILE_ENABLE_PLATFORM_UNLOCK
+#define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_USERPROFILE_ENABLE_PLATFORM_UNLOCK
+uint16_t uniffi_scaas_sdk_checksum_method_userprofile_enable_platform_unlock(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_USERPROFILE_EXPORT
+#define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_USERPROFILE_EXPORT
+uint16_t uniffi_scaas_sdk_checksum_method_userprofile_export(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_USERPROFILE_HIDE
+#define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_USERPROFILE_HIDE
+uint16_t uniffi_scaas_sdk_checksum_method_userprofile_hide(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_USERPROFILE_LOCK
+#define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_USERPROFILE_LOCK
+uint16_t uniffi_scaas_sdk_checksum_method_userprofile_lock(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_USERPROFILE_MIGRATED_SEEDS
+#define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_USERPROFILE_MIGRATED_SEEDS
+uint16_t uniffi_scaas_sdk_checksum_method_userprofile_migrated_seeds(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_USERPROFILE_RENAME
+#define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_USERPROFILE_RENAME
+uint16_t uniffi_scaas_sdk_checksum_method_userprofile_rename(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_USERPROFILE_SDK
+#define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_USERPROFILE_SDK
+uint16_t uniffi_scaas_sdk_checksum_method_userprofile_sdk(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_USERPROFILE_SET_PASSPHRASE
+#define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_USERPROFILE_SET_PASSPHRASE
+uint16_t uniffi_scaas_sdk_checksum_method_userprofile_set_passphrase(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_USERPROFILE_SET_SETTINGS
+#define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_USERPROFILE_SET_SETTINGS
+uint16_t uniffi_scaas_sdk_checksum_method_userprofile_set_settings(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_USERPROFILE_SETTINGS
+#define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_USERPROFILE_SETTINGS
+uint16_t uniffi_scaas_sdk_checksum_method_userprofile_settings(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_USERPROFILE_SHOW
+#define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_USERPROFILE_SHOW
+uint16_t uniffi_scaas_sdk_checksum_method_userprofile_show(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_USERPROFILES_CREATE
+#define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_USERPROFILES_CREATE
+uint16_t uniffi_scaas_sdk_checksum_method_userprofiles_create(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_USERPROFILES_CREATE_HIDDEN
+#define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_USERPROFILES_CREATE_HIDDEN
+uint16_t uniffi_scaas_sdk_checksum_method_userprofiles_create_hidden(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_USERPROFILES_DELETE_LOCKED
+#define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_USERPROFILES_DELETE_LOCKED
+uint16_t uniffi_scaas_sdk_checksum_method_userprofiles_delete_locked(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_USERPROFILES_EVENTS
+#define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_USERPROFILES_EVENTS
+uint16_t uniffi_scaas_sdk_checksum_method_userprofiles_events(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_USERPROFILES_HIDDEN_MATCHES
+#define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_USERPROFILES_HIDDEN_MATCHES
+uint16_t uniffi_scaas_sdk_checksum_method_userprofiles_hidden_matches(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_USERPROFILES_IMPORT
+#define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_USERPROFILES_IMPORT
+uint16_t uniffi_scaas_sdk_checksum_method_userprofiles_import(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_USERPROFILES_IMPORT_PREVIEW
+#define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_USERPROFILES_IMPORT_PREVIEW
+uint16_t uniffi_scaas_sdk_checksum_method_userprofiles_import_preview(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_USERPROFILES_LIST
+#define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_USERPROFILES_LIST
+uint16_t uniffi_scaas_sdk_checksum_method_userprofiles_list(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_USERPROFILES_OPEN
+#define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_USERPROFILES_OPEN
+uint16_t uniffi_scaas_sdk_checksum_method_userprofiles_open(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_USERPROFILES_OPEN_HIDDEN
+#define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_USERPROFILES_OPEN_HIDDEN
+uint16_t uniffi_scaas_sdk_checksum_method_userprofiles_open_hidden(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_USERPROFILES_OPEN_HIDDEN_MATCH
+#define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_USERPROFILES_OPEN_HIDDEN_MATCH
+uint16_t uniffi_scaas_sdk_checksum_method_userprofiles_open_hidden_match(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_USERPROFILES_PURGE_TOMBSTONES
+#define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_USERPROFILES_PURGE_TOMBSTONES
+uint16_t uniffi_scaas_sdk_checksum_method_userprofiles_purge_tombstones(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_USERPROFILES_REBUILD_INDEX
+#define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_USERPROFILES_REBUILD_INDEX
+uint16_t uniffi_scaas_sdk_checksum_method_userprofiles_rebuild_index(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_IMPORTREVIEW_ACCOUNTS
+#define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_IMPORTREVIEW_ACCOUNTS
+uint16_t uniffi_scaas_sdk_checksum_method_importreview_accounts(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_IMPORTREVIEW_HIDDEN
+#define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_IMPORTREVIEW_HIDDEN
+uint16_t uniffi_scaas_sdk_checksum_method_importreview_hidden(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_IMPORTREVIEW_NAME
+#define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_IMPORTREVIEW_NAME
+uint16_t uniffi_scaas_sdk_checksum_method_importreview_name(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_IMPORTREVIEW_SEEDS
+#define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_IMPORTREVIEW_SEEDS
+uint16_t uniffi_scaas_sdk_checksum_method_importreview_seeds(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_IMPORTREVIEW_SETTINGS
+#define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_IMPORTREVIEW_SETTINGS
+uint16_t uniffi_scaas_sdk_checksum_method_importreview_settings(void
+    
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_SEEDBACKUP_CHALLENGE
 #define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_SEEDBACKUP_CHALLENGE
 uint16_t uniffi_scaas_sdk_checksum_method_seedbackup_challenge(void
@@ -4095,6 +4677,11 @@ uint64_t scaas_sdk_binding_cgo_dispatchCallbackInterfaceForeignAuthenticatorClon
  void scaas_sdk_binding_cgo_dispatchCallbackInterfaceForeignStoreMethod4(uint64_t uniffi_handle, uint64_t token, UniffiForeignFutureCompleteVoid uniffi_future_callback, uint64_t uniffi_callback_data, UniffiForeignFutureDroppedCallbackStruct* uniffi_out_dropped_callback);
  void scaas_sdk_binding_cgo_dispatchCallbackInterfaceForeignStoreFree(uint64_t handle);
 uint64_t scaas_sdk_binding_cgo_dispatchCallbackInterfaceForeignStoreClone(uint64_t handle);
+ void scaas_sdk_profile_binding_cgo_dispatchCallbackInterfaceProfileKeychainMethod0(uint64_t uniffi_handle, RustBuffer name, RustBuffer* uniffi_out_return, RustCallStatus* callStatus );
+ void scaas_sdk_profile_binding_cgo_dispatchCallbackInterfaceProfileKeychainMethod1(uint64_t uniffi_handle, RustBuffer name, RustBuffer bytes, void* uniffi_out_return, RustCallStatus* callStatus );
+ void scaas_sdk_profile_binding_cgo_dispatchCallbackInterfaceProfileKeychainMethod2(uint64_t uniffi_handle, RustBuffer name, void* uniffi_out_return, RustCallStatus* callStatus );
+ void scaas_sdk_profile_binding_cgo_dispatchCallbackInterfaceProfileKeychainFree(uint64_t handle);
+uint64_t scaas_sdk_profile_binding_cgo_dispatchCallbackInterfaceProfileKeychainClone(uint64_t handle);
 
 void scaas_sdk_uniffiFutureContinuationCallback(uint64_t, int8_t);
 void scaas_sdk_uniffiFreeGorutine(uint64_t);

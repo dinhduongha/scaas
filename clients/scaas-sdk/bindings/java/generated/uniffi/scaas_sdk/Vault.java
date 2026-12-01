@@ -510,6 +510,54 @@ public class Vault implements AutoCloseable, VaultInterface {
     }
 
   
+    @Override
+    public java.util.concurrent.CompletableFuture<java.lang.Void> lockKey(java.lang.String seed, ImportedKey key){
+        return lockKey(seed, key, java.util.concurrent.ForkJoinPool.commonPool());
+    }public java.util.concurrent.CompletableFuture<java.lang.Void> lockKey(java.lang.String seed, ImportedKey key, java.util.concurrent.Executor uniffiExecutor
+    ){
+        return UniffiAsyncHelpers.uniffiRustCallAsync(
+        uniffiExecutor,
+        callWithHandle(uniffiHandle -> {
+            return UniffiLib.uniffi_scaas_sdk_fn_method_vault_lock_key(
+                uniffiHandle,
+                FfiConverterString.INSTANCE.lower(seed), FfiConverterTypeImportedKey.INSTANCE.lower(key)
+            );
+        }),
+        (future, callback, continuationHandle) -> UniffiLib.ffi_scaas_sdk_rust_future_poll_void(future, callback, continuationHandle),
+        (_allocator, future, continuation) -> UniffiLib.ffi_scaas_sdk_rust_future_complete_void(future, continuation),
+        (future) -> UniffiLib.ffi_scaas_sdk_rust_future_free_void(future),
+        // lift function
+        () -> {},
+        // Error FFI converter
+        new SdkExceptionErrorHandler()
+    );
+    }
+
+  
+    @Override
+    public java.util.concurrent.CompletableFuture<java.lang.Void> lockKeySeparately(java.lang.String seed, ImportedKey key, SecretBytes keyPassphrase){
+        return lockKeySeparately(seed, key, keyPassphrase, java.util.concurrent.ForkJoinPool.commonPool());
+    }public java.util.concurrent.CompletableFuture<java.lang.Void> lockKeySeparately(java.lang.String seed, ImportedKey key, SecretBytes keyPassphrase, java.util.concurrent.Executor uniffiExecutor
+    ){
+        return UniffiAsyncHelpers.uniffiRustCallAsync(
+        uniffiExecutor,
+        callWithHandle(uniffiHandle -> {
+            return UniffiLib.uniffi_scaas_sdk_fn_method_vault_lock_key_separately(
+                uniffiHandle,
+                FfiConverterString.INSTANCE.lower(seed), FfiConverterTypeImportedKey.INSTANCE.lower(key), FfiConverterTypeSecretBytes.INSTANCE.lower(keyPassphrase)
+            );
+        }),
+        (future, callback, continuationHandle) -> UniffiLib.ffi_scaas_sdk_rust_future_poll_void(future, callback, continuationHandle),
+        (_allocator, future, continuation) -> UniffiLib.ffi_scaas_sdk_rust_future_complete_void(future, continuation),
+        (future) -> UniffiLib.ffi_scaas_sdk_rust_future_free_void(future),
+        // lift function
+        () -> {},
+        // Error FFI converter
+        new SdkExceptionErrorHandler()
+    );
+    }
+
+  
     /**
      * The memory protection of an unlocked seed's arena.
      */
@@ -713,6 +761,30 @@ public class Vault implements AutoCloseable, VaultInterface {
             return UniffiLib.uniffi_scaas_sdk_fn_method_vault_unlock(
                 uniffiHandle,
                 FfiConverterString.INSTANCE.lower(seed), FfiConverterTypeUnlock.INSTANCE.lower(unlock)
+            );
+        }),
+        (future, callback, continuationHandle) -> UniffiLib.ffi_scaas_sdk_rust_future_poll_void(future, callback, continuationHandle),
+        (_allocator, future, continuation) -> UniffiLib.ffi_scaas_sdk_rust_future_complete_void(future, continuation),
+        (future) -> UniffiLib.ffi_scaas_sdk_rust_future_free_void(future),
+        // lift function
+        () -> {},
+        // Error FFI converter
+        new SdkExceptionErrorHandler()
+    );
+    }
+
+  
+    @Override
+    public java.util.concurrent.CompletableFuture<java.lang.Void> unlockKey(java.lang.String seed, ImportedKey key, Unlock unlock){
+        return unlockKey(seed, key, unlock, java.util.concurrent.ForkJoinPool.commonPool());
+    }public java.util.concurrent.CompletableFuture<java.lang.Void> unlockKey(java.lang.String seed, ImportedKey key, Unlock unlock, java.util.concurrent.Executor uniffiExecutor
+    ){
+        return UniffiAsyncHelpers.uniffiRustCallAsync(
+        uniffiExecutor,
+        callWithHandle(uniffiHandle -> {
+            return UniffiLib.uniffi_scaas_sdk_fn_method_vault_unlock_key(
+                uniffiHandle,
+                FfiConverterString.INSTANCE.lower(seed), FfiConverterTypeImportedKey.INSTANCE.lower(key), FfiConverterTypeUnlock.INSTANCE.lower(unlock)
             );
         }),
         (future, callback, continuationHandle) -> UniffiLib.ffi_scaas_sdk_rust_future_poll_void(future, callback, continuationHandle),

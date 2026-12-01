@@ -612,6 +612,7 @@ fn key_req(seed: &str, network: &str, secret: &[u8], pass: &str) -> ImportKey {
         network: network.into(),
         secret: Arc::new(SecretBytes::from_zeroizing(Zeroizing::new(secret.to_vec())).unwrap()),
         vault_passphrase: sec(pass),
+        key_passphrase: None,
     }
 }
 

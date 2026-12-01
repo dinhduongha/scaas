@@ -222,6 +222,7 @@ async fn setup_with(gateways: usize, dead: usize, edit: impl FnOnce(&mut ChainPr
             network: "evm".into(),
             secret: sec(&private),
             vault_passphrase: sec(PASS.as_bytes()),
+            key_passphrase: None,
         })
         .await
         .unwrap();

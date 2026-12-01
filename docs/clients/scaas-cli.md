@@ -61,7 +61,7 @@ their reason. One table in `src/calls.rs` produces the dispatch, that list and t
   §13, owner 2026-11-28 on its names): `list`, `create`, `create-hidden`, `hidden-matches`, `delete-locked`, `rebuild-index`,
   `purge-tombstones`, `import-preview`, `import`, `migrated-seeds`, `set-passphrase`, `change-passphrase`, `hide`, `show`,
   `rename`, `enable-platform-unlock`, `disable-platform-unlock`, `delete-preview`, `delete`, `settings`, `set-settings`, `export`,
-  `accept-rollback`; `import-review name | hidden | settings` over a session's review. `list`, `create`, `create-hidden`,
+  `accept-rollback`; `import-review name | hidden | settings | seeds | accounts` over a session's review. `list`, `create`, `create-hidden`,
   `hidden-matches`, `delete-locked`, `rebuild-index`, `purge-tombstones`, `import-preview`, `import` and `import-review` open no
   profile; every other command (of every group) opens one, and a session opens it at its first line that is not one of
   those (review E-2: a session of `import-preview` and `import` opens none). The commands of the `profile` group use the
@@ -89,7 +89,7 @@ their reason. One table in `src/calls.rs` produces the dispatch, that list and t
   quotes and submits; the CLI has no other offline format (owner 2026-11-27) than that blob in its JSON form or in the QR forms
   of [CLI-QR-06](../decisions.md#CLI-QR-06) (`qr export`, `qr show`, `qr import`; owner 2026-11-28, SPECIFIED).
 - **The send.** A submitted operation is followed to its state by the SDK's event, at most 30 s; an operation ends only on a
-  chain fact ([CLI-SDK-18](scaas-sdk.md#CLI-SDK-18)); `op state` follows it later and `op resume` sends a row not yet sent.
+  chain fact ([CLI-SDK-18](scaas-sdk.md#CLI-SDK-18)); `op state` follows it later, `op refusal` says why a self-relay's simulation refused it, and `op resume` sends a row not yet sent.
   A submit that retries an operation imported with the user profile answers with that operation, sends nothing, and its output
   names `op follow-imported` (review H-16).
 - **Shell completion** (PLANNED; owner 2026-11-27). `scaas completions <shell>` for bash, zsh and fish, generated from the same

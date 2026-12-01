@@ -12,12 +12,18 @@ public class ImportKey implements AutoCloseable{
     private java.lang.String network;
     private SecretBytes secret;
     private SecretBytes vaultPassphrase;
+    /**
+     * user-profiles spec §7.4, CLI-UPR-24 (plan W7): a key lock, the key sealed under this passphrase of its own
+     * ([`Vault::import_key_locked`]); `None`: under the seed's unlock
+     */
+    private SecretBytes keyPassphrase;
 
     public ImportKey(
         java.lang.String seed, 
         java.lang.String network, 
         SecretBytes secret, 
-        SecretBytes vaultPassphrase
+        SecretBytes vaultPassphrase, 
+        SecretBytes keyPassphrase
     ) {
         
         this.seed = seed;
@@ -27,6 +33,8 @@ public class ImportKey implements AutoCloseable{
         this.secret = secret;
         
         this.vaultPassphrase = vaultPassphrase;
+        
+        this.keyPassphrase = keyPassphrase;
     }
     
     public java.lang.String seed() {
@@ -44,6 +52,10 @@ public class ImportKey implements AutoCloseable{
     public SecretBytes vaultPassphrase() {
         return this.vaultPassphrase;
     }
+    
+    public SecretBytes keyPassphrase() {
+        return this.keyPassphrase;
+    }
     public void setSeed(java.lang.String seed) {
         this.seed = seed;
     }
@@ -56,6 +68,9 @@ public class ImportKey implements AutoCloseable{
     public void setVaultPassphrase(SecretBytes vaultPassphrase) {
         this.vaultPassphrase = vaultPassphrase;
     }
+    public void setKeyPassphrase(SecretBytes keyPassphrase) {
+        this.keyPassphrase = keyPassphrase;
+    }
 
     
     @Override
@@ -65,7 +80,8 @@ public class ImportKey implements AutoCloseable{
         this.seed, 
         this.network, 
         this.secret, 
-        this.vaultPassphrase);
+        this.vaultPassphrase, 
+        this.keyPassphrase);
     }
     
 
@@ -81,7 +97,9 @@ public class ImportKey implements AutoCloseable{
               
               java.util.Objects.equals(secret, t.secret) && 
               
-              java.util.Objects.equals(vaultPassphrase, t.vaultPassphrase)
+              java.util.Objects.equals(vaultPassphrase, t.vaultPassphrase) && 
+              
+              java.util.Objects.equals(keyPassphrase, t.keyPassphrase)
               
             );
         };
@@ -94,6 +112,7 @@ public class ImportKey implements AutoCloseable{
         result = 31 * result + java.util.Objects.hashCode(network);
         result = 31 * result + java.util.Objects.hashCode(secret);
         result = 31 * result + java.util.Objects.hashCode(vaultPassphrase);
+        result = 31 * result + java.util.Objects.hashCode(keyPassphrase);
         return result;
     }
 

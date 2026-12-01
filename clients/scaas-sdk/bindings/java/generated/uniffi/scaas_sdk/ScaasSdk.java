@@ -631,5 +631,27 @@ public class ScaasSdk {
     }
     
 
+  
+    /**
+     * Starts the profiles of `config.root` (spec §10): the root checked, the clean-up, first run "default"; over the app's
+     * keychain (`None`: files beside each profile, spec §7.2) and authenticator (platform unlock, and every profile's `Sdk`).
+     * `AbiMismatch` is the load check (spec §16.3), run first.
+     */public static java.util.concurrent.CompletableFuture<UserProfiles> userProfilesNew(ProfilesConfig config, ProfileKeychain keychain, ForeignAuthenticator authenticator){
+        return userProfilesNew(config, keychain, authenticator, java.util.concurrent.ForkJoinPool.commonPool());
+    }public static java.util.concurrent.CompletableFuture<UserProfiles> userProfilesNew(ProfilesConfig config, ProfileKeychain keychain, ForeignAuthenticator authenticator, java.util.concurrent.Executor uniffiExecutor
+    ){
+        return UniffiAsyncHelpers.uniffiRustCallAsync(
+        uniffiExecutor,
+        UniffiLib.uniffi_scaas_sdk_fn_func_user_profiles_new(FfiConverterTypeProfilesConfig.INSTANCE.lower(config), FfiConverterOptionalTypeProfileKeychain.INSTANCE.lower(keychain), FfiConverterOptionalTypeForeignAuthenticator.INSTANCE.lower(authenticator)),
+        (future, callback, continuationHandle) -> UniffiLib.ffi_scaas_sdk_rust_future_poll_u64(future, callback, continuationHandle),
+        (_allocator, future, continuation) -> UniffiLib.ffi_scaas_sdk_rust_future_complete_u64(future, continuation),
+        (future) -> UniffiLib.ffi_scaas_sdk_rust_future_free_u64(future),
+        // lift function
+        (it) -> FfiConverterTypeUserProfiles.INSTANCE.lift(it),
+        // Error FFI converter
+        new SdkExceptionErrorHandler()
+    );
+    }
+
 }
 

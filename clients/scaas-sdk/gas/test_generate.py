@@ -18,7 +18,16 @@ V = "verify_0x0108_delta"
 TX = {"gas": 21_000, "per_byte": 64, "source": "t"}
 
 
-def table(m, kinds=("token", "zether"), entries=("mtxPay",), native=None, per_item=None, full=False, fresh_only=False):
+def table(
+    m,
+    kinds=("token", "zether"),
+    entries=("mtxPay",),
+    native=None,
+    per_item=None,
+    full=False,
+    fresh_only=False,
+    used_only=False,
+):
     inputs = {
         "per_item": per_item or {},
         "measurements": "m.json",
@@ -32,7 +41,14 @@ def table(m, kinds=("token", "zether"), entries=("mtxPay",), native=None, per_it
         "verify": [],
         "margin": {},
         "stand_in": {},
-        "base": [{"kinds": list(kinds), "entries": list(entries), **({"fresh_only": True} if fresh_only else {})}],
+        "base": [
+            {
+                "kinds": list(kinds),
+                "entries": list(entries),
+                **({"fresh_only": True} if fresh_only else {}),
+                **({"used_only": True} if used_only else {}),
+            }
+        ],
         "transaction": TX,
     }
     m = dict(m, verify_native_sig_bytes=96)
@@ -192,6 +208,40 @@ def main():
     assert refused(
         lambda: table(f, kinds=("kem",), entries=("register",), native={"kinds": [], "entries": ["register"]})
     )
+    # a used-only group (an app's calls, no lane): its not-fresh rows alone; the control (no option) refuses the missing fresh
+    u = {"app_createSession_used_flat": 3_000, "app_createSession_used_flat_regular": 70}
+    nat = {"kinds": ["app"], "entries": []}
+    t = table(u, kinds=("app",), entries=("createSession",), native=nat, used_only=True)
+    assert (
+        list(t) == [("app", "createSession", False)] and t[("app", "createSession", False)]["regular"]["gas"] == 1_000
+    ), t
+    assert refused(lambda: table(u, kinds=("app",), entries=("createSession",), native=nat))
+    # review R2-B-5: the committed measurement's points inside the createSession grid are under the row's regular line; one
+    # raised above it refuses the table (the control: as measured, it builds)
+    import json
+
+    with open(os.path.join(generate.ROOT, "clients", "scaas-sdk", "gas", "inputs.json")) as f:
+        inputs = json.load(f)
+    with open(os.path.join(generate.ROOT, inputs["measurements"])) as f:
+        real = json.load(f)
+    key = "app_3_createSession_m8w8_used_flat_regular"
+    assert key in real and not refused(lambda: generate.table(inputs, real)), "control"
+    assert refused(lambda: generate.table(inputs, dict(real, **{key: real[key] * 10}))), "a point inside the grid above"
+    # owner 2026-12-01 (R4-C-2): the derived rekey row, all regular on the member keys, a wrap's state the smallest
+    # per-wrap slope (addWraps'); every pinned point (its slack on the regular) at or under the row
+    (r,) = generate.derived_rows(inputs)
+    d = inputs["derived"]["app_3:rekey"]
+    assert r["per_item_also"]["regular"] == 0 and r["per_item_also"]["gas"] == 2_680_560, r
+    for k, reg, st, _ in d["line"] + d["points"]:
+        assert r["regular"]["gas"] + r["per_item"]["regular"] * k >= reg + d["slack"]
+        assert r["gas"] + (r["per_item"]["gas"] + r["per_item_also"]["gas"]) * k >= reg + d["slack"] + st
+    # the fifth re-review's X-1: a typed point that differs from its forge pin (or names no pinned row) refuses the table
+    import copy
+
+    for i, bad in ((1, 384_775), (3, "rekey 2 members, plain, no such row")):
+        moved = copy.deepcopy(inputs)
+        moved["derived"]["app_3:rekey"]["line"][0][i] = bad
+        assert refused(lambda m=moved: generate.derived_rows(m)), ("a point off its forge pin", i)
     print("[test_generate] ok")
 
 

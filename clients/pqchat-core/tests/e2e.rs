@@ -2,7 +2,8 @@
 //! Plan T11 (CLI-PQC-12): the real-crypto end-to-end run, local (gate `pqc-e2e`; `#[ignore]`: anvil, forge, cast,
 //! smartcontracts/evm/lib and Docker). Real keys, real wraps, real ciphertexts: every honest write through `pqchat-core` over
 //! the SDK into `anvil --enable-tx-gas-limit` after its positive control; the Matrix store a Synapse in Docker; writes an
-//! honest client refuses only through the hostile harness (`tests/hostile/`).
+//! honest client refuses only through the hostile harness (`tests/hostile/`). With feature `user-profile` (user-profiles plan
+//! W8, gate `pqc-e2e-p`): two instances of one profile root, two processes, `e2e_two_instances_two_profiles`.
 #![allow(
     clippy::unwrap_used,
     clippy::expect_used,
@@ -468,6 +469,7 @@ async fn run() {
             "IPqChat.postMessage",
             c_out.post_args(),
             &w.l.payer,
+            None,
         )
         .await
         .unwrap();
@@ -1170,4 +1172,522 @@ async fn run() {
 
 async fn world_and_log() -> World {
     harness::world().await
+}
+
+// ---- plan W8: two instances, two profiles of one root (CLI-UPR-06, user-profiles spec §9, §17 "end-to-end")
+
+/// The env var that makes `e2e_two_instances_child` instance B: the parent's JSON (the root, the user profiles, the chain).
+#[cfg(feature = "user-profile")]
+const INSTANCE: &str = "PQCHAT_E2E_INSTANCE";
+
+/// One instance's PqChat over its own profile: the profile opened through `UserProfiles` (`ProfileInUse` while another
+/// instance holds it), its `Sdk` through `UserProfile::sdk` on this process's runtime, the repository seed in its vault (imported
+/// at the first open, unlocked at a later one), the crate over `ProfileStore` (the profile's sealed part `pqchat`).
+#[cfg(feature = "user-profile")]
+struct Instance {
+    up: Arc<scaas_sdk::user_profile::UserProfile>,
+    sdk: Arc<scaas_sdk::Sdk>,
+    pq: Arc<PqChat>,
+    seed: String,
+}
+
+#[cfg(feature = "user-profile")]
+async fn instance(
+    ups: &Arc<scaas_sdk::user_profile::UserProfiles>,
+    id: &str,
+    cfg: &Value,
+) -> Result<Instance, scaas_sdk::SdkError> {
+    use common::chain::{profile_of, PASS, REPO};
+    use scaas_sdk::user_profile::{ProfileSdkConfig, ProfileUnlock};
+    use scaas_sdk::vault::{ImportWords, Unlock};
+    let sec = |s: &str| {
+        Arc::new(
+            scaas_sdk::SecretBytes::from_zeroizing(zeroize::Zeroizing::new(s.as_bytes().to_vec()))
+                .unwrap(),
+        )
+    };
+    let s = |k: &str| cfg[k].as_str().unwrap().to_string();
+    let up = ups
+        .open(id.into(), Some(ProfileUnlock::Passphrase(sec(PASS))))
+        .await?;
+    let sdk = up
+        .sdk(ProfileSdkConfig {
+            chain_profiles: vec![profile_of(
+                CHAIN,
+                &[(&s("rpc"), scaas_rpc::Class::Named)],
+                &s("uid"),
+                &s("registry"),
+                &s("factory"),
+                scaas_sdk::Finality::Depth(0),
+            )],
+            rp_id: None,
+            runtime: scaas_sdk::RuntimeChoice::Adopt(tokio::runtime::Handle::current()),
+            clock: None,
+            gas_tables: vec![],
+            limits: None,
+        })
+        .await?;
+    let seeds = sdk.vault().seeds().await?;
+    let seed = match seeds.first() {
+        Some(i) => {
+            sdk.vault()
+                .unlock(i.id.clone(), Unlock::Passphrase(sec(PASS)))
+                .await?;
+            i.id.clone()
+        }
+        None => {
+            sdk.vault()
+                .import_words(ImportWords {
+                    label: "main".into(),
+                    words: sec(REPO),
+                    vault_passphrase: sec(PASS),
+                })
+                .await?
+                .id
+        }
+    };
+    let part = up.pqchat_part()?;
+    let store = Arc::new(pqchat_core::profile_store::ProfileStore::new(part));
+    let pq = PqChat::new(sdk.clone(), store, conf_of(cfg)).unwrap();
+    Ok(Instance { up, sdk, pq, seed })
+}
+
+/// The crate's configuration of the parent's chain (as `Local::conf`).
+#[cfg(feature = "user-profile")]
+fn conf_of(cfg: &Value) -> pqchat_core::PqChatConfig {
+    use common::chain::{release, store_code_hash};
+    let s = |k: &str| cfg[k].as_str().unwrap().to_string();
+    pqchat_core::PqChatConfig {
+        chains: vec![pqchat_core::ChainConf {
+            chain: CHAIN.into(),
+            chain_uid: s("uid"),
+            chainstore_code_hash: Some(store_code_hash()),
+            chainstore_address: Some(release("address")),
+            registry: s("registry"),
+            factory: s("factory"),
+            tree_gas: Some(include_str!("../../scaas-sdk/gas/pqchat-tree.json").into()),
+        }],
+        ..pqchat_core::PqChatConfig::default()
+    }
+}
+
+/// `me` with the instance's own seed id (the UA's account and kind kept).
+#[cfg(feature = "user-profile")]
+fn me_on(me: &Me, seed: &str) -> Me {
+    let mut m = me.clone();
+    if let scaas_sdk::op::KeyRef::Ua { seed: s, .. } = &mut m.key {
+        *s = seed.into();
+    }
+    m
+}
+
+/// The instance's payer: its seed's native EVM key 0 (the repository seed's, funded by the chain's setup).
+#[cfg(feature = "user-profile")]
+fn payer_on(seed: &str) -> scaas_sdk::op::KeyRef {
+    scaas_sdk::op::KeyRef::Native {
+        seed: seed.into(),
+        network: "evm".into(),
+        index: 0,
+    }
+}
+
+/// A directory removed when dropped (a test's temporary root, on a red run too).
+#[cfg(feature = "user-profile")]
+struct RemoveOnDrop(std::path::PathBuf);
+
+#[cfg(feature = "user-profile")]
+impl Drop for RemoveOnDrop {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
+/// `call` sent by `sdk`, followed to `Landed`, its receipt held to its quote on `rpc` (review X-2).
+#[cfg(feature = "user-profile")]
+async fn landed(sdk: &Arc<scaas_sdk::Sdk>, rpc: &str, call: scaas_sdk::app_core::AppCall) {
+    let quote = call.quote.quote.clone();
+    let (selector, from) = common::chain::call_key(&call);
+    let op = sdk.wallet().submit_native_send(call.quote).await.unwrap();
+    let s = common::chain::follow(sdk, op).await;
+    let scaas_sdk::OpState::Landed { block, .. } = &s else {
+        panic!("{s:?}")
+    };
+    common::chain::receipt_within(rpc, *block, &from, &selector, &quote);
+}
+
+/// A delivery on a chain store followed to `Landed`.
+#[cfg(feature = "user-profile")]
+async fn landed_delivery(sdk: &Arc<scaas_sdk::Sdk>, d: &Delivery) {
+    let Delivery::Sent(op) = d else {
+        panic!("not sent: {d:?}")
+    };
+    let s = common::chain::follow(sdk, op.clone()).await;
+    assert!(matches!(s, scaas_sdk::OpState::Landed { .. }), "{s:?}");
+}
+
+/// Instance B's side of the line protocol: a line `@b <word> <json>` on stdout.
+#[cfg(feature = "user-profile")]
+fn say(word: &str, v: Value) {
+    use std::io::Write;
+    let mut o = std::io::stdout().lock();
+    writeln!(o, "@b {word} {v}").unwrap();
+    o.flush().unwrap();
+}
+
+/// The parent's next command on stdin (a line `<word> <json>`).
+#[cfg(feature = "user-profile")]
+fn heard(want: &str) -> Value {
+    let mut l = String::new();
+    std::io::stdin().read_line(&mut l).unwrap();
+    let (w, v) = l.trim_end().split_once(' ').unwrap();
+    assert_eq!(w, want, "the parent's command");
+    serde_json::from_str(v).unwrap()
+}
+
+/// Plan W8 (CLI-UPR-06's two-instance test, §17 "end-to-end"): two instances of one root, each its own process and its own
+/// user profile: this test is instance A (profile "A"), its child process instance B (profile "B": this test binary's
+/// `e2e_two_instances_child`). Each opens its profile through `UserProfiles`, its `Sdk` through `UserProfile::sdk` and the
+/// crate over `ProfileStore`, on one anvil and one Synapse (A's room). B's open of A's user profile is `ProfileInUse` (A holds it).
+/// A 1:1 session S, a message each way over H's chain store (B's Matrix client not in A's room, as `e2e_run`'s S1: the room
+/// refused, H delivers). A locks and reopens its user profile (a new `Sdk`, the store reopened) and sends again: B reads it,
+/// no record dropped for its counter, so A's counter, kept in the sealed part, was never reused after the lock. Positive
+/// control: the first message read the same way.
+#[cfg(feature = "user-profile")]
+#[test]
+#[ignore = "needs anvil, forge, cast, smartcontracts/evm/lib, Docker and the Synapse image (gate pqc-e2e-p)"]
+fn e2e_two_instances_two_profiles() {
+    big_stack(two_instances());
+}
+
+/// Instance B of [`e2e_two_instances_two_profiles`], run by it as a child process (the env var `PQCHAT_E2E_INSTANCE` set);
+/// without the env var nothing runs.
+#[cfg(feature = "user-profile")]
+#[test]
+#[ignore = "instance B of e2e_two_instances_two_profiles (its child process)"]
+fn e2e_two_instances_child() {
+    let Ok(cfg) = std::env::var(INSTANCE) else {
+        return;
+    };
+    big_stack(instance_b(serde_json::from_str(&cfg).unwrap()));
+}
+
+/// `f` on a thread and runtime of their own with larger stacks (as `e2e_run`).
+#[cfg(feature = "user-profile")]
+fn big_stack(f: impl std::future::Future<Output = ()> + Send + 'static) {
+    std::thread::Builder::new()
+        .stack_size(256 << 20)
+        .spawn(|| {
+            tokio::runtime::Builder::new_multi_thread()
+                .worker_threads(2)
+                .thread_stack_size(32 << 20)
+                .enable_all()
+                .build()
+                .unwrap()
+                .block_on(f)
+        })
+        .unwrap()
+        .join()
+        .unwrap();
+}
+
+#[cfg(feature = "user-profile")]
+async fn instance_b(cfg: Value) {
+    use scaas_sdk::user_profile::{ProfilesConfig, UserProfiles};
+    let ups = UserProfiles::new(ProfilesConfig::new(cfg["root"].as_str().unwrap().into()))
+        .await
+        .unwrap();
+    // A's user profile is held by A's process
+    let in_use = instance(&ups, cfg["a_id"].as_str().unwrap(), &cfg)
+        .await
+        .err()
+        .map(|e| e.code());
+    let ib = instance(&ups, cfg["b_id"].as_str().unwrap(), &cfg)
+        .await
+        .unwrap();
+    let b = Me {
+        key: scaas_sdk::op::KeyRef::Ua {
+            seed: ib.seed.clone(),
+            kind: common::chain::KIND,
+            account: u32::try_from(cfg["b_account"].as_u64().unwrap()).unwrap(),
+            index: 0,
+        },
+        ua: cfg["b_ua"].as_str().unwrap().into(),
+    };
+    ib.pq.start_device(Some("b-1".into())).await.unwrap();
+    say("ready", serde_json::json!({ "in_use": in_use }));
+    let v = heard("accept");
+    let sid = v["sid"].as_str().unwrap().to_string();
+    let s = SessionRef {
+        chain: CHAIN.into(),
+        home: cfg["home"].as_str().unwrap().into(),
+        session_id: sid.clone(),
+    };
+    let found = ib.pq.sessions(&b).await.unwrap();
+    assert_eq!(found.len(), 1);
+    // review C-4 (CLI-UPR-06: no local side channel): the session B found on the chain is the one the pipe named
+    assert_eq!(found[0].s.session_id, sid, "B's session from the chain");
+    ib.pq.accept(&s, true).await.unwrap();
+    // as `e2e_run`'s S1: the room cannot be joined without an invite, so B opens with Matrix detached, then attaches its own
+    // login (the parent owns the container) to reply: the room refused, H's chain store delivers
+    let ob = ib.pq.open_session(&s, &b).await.unwrap();
+    let first = texts(&ib.pq, &sid);
+    ib.pq.attach_matrix(Arc::new(
+        matrix::login_at(cfg["hs"].as_str().unwrap(), "bob").await,
+    ));
+    let opts = SendOpts {
+        payer: payer_on(&ib.seed),
+        post: false,
+        post_cost_confirmed: false,
+    };
+    let r = ib
+        .pq
+        .send_content(&s, &b, &txt("hello A, from instance B"), Some(2), &opts)
+        .await
+        .unwrap();
+    landed_delivery(&ib.sdk, &r.stores[1].1).await;
+    say(
+        "replied",
+        serde_json::json!({ "shown": ob.shown, "texts": first.len() }),
+    );
+    let _ = heard("again");
+    let h = StoreEntry::Chain {
+        chain_id: "31337".into(),
+        chain_uid: cfg["uid"].as_str().unwrap().into(),
+        contract: cfg["home"].as_str().unwrap().into(),
+    };
+    let read = ib.pq.read_chain_store(&ob.epoch, &h).await.unwrap();
+    let all: Vec<String> = texts(&ib.pq, &sid)
+        .into_iter()
+        .map(|(_, c)| match c {
+            Content::Text { body, .. } => body,
+            _ => String::new(),
+        })
+        .collect();
+    // a re-read of a message already shown is a `Duplicate`; a counter used twice would be a `Counter` drop
+    let drops = ib.pq.dropped(&sid);
+    let counter = drops.get(&DropReason::Counter).copied().unwrap_or(0);
+    say(
+        "read",
+        serde_json::json!({ "read": read, "texts": all, "counter_drops": counter, "drops": format!("{drops:?}") }),
+    );
+    ib.up.clone().lock().await;
+}
+
+#[cfg(feature = "user-profile")]
+async fn two_instances() {
+    use scaas_sdk::user_profile::{ProfilesConfig, UserProfiles};
+    use std::io::{BufRead, Write};
+    let (l, m) = common::chain::local(&[(0, true), (1, true)]).await;
+    let hs = Synapse::start().await;
+    hs.register("alice", false);
+    hs.register("bob", false);
+    let ta = Arc::new(hs.login("alice").await);
+    let root =
+        std::env::temp_dir().join(format!("pqchat-e2e-user-profiles-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    // review C-6: the root removed on a red run too (an unwinding assertion)
+    let _gone = RemoveOnDrop(root.clone());
+    let ups = UserProfiles::new(ProfilesConfig::new(root.to_string_lossy().into()))
+        .await
+        .unwrap();
+    let pass = || {
+        Arc::new(
+            scaas_sdk::SecretBytes::from_zeroizing(zeroize::Zeroizing::new(
+                common::chain::PASS.as_bytes().to_vec(),
+            ))
+            .unwrap(),
+        )
+    };
+    let mut ids = vec![];
+    for name in ["A", "B"] {
+        let i = ups.create(name.into()).await.unwrap();
+        let p = ups.open(i.id.clone(), None).await.unwrap();
+        // the default KDF set: a binding's and an app's (no test hooks here)
+        p.set_passphrase(pass(), None, None, None).await.unwrap();
+        p.lock().await;
+        ids.push(i.id);
+    }
+    // B's key by the account the harness registered (on a node `PQCHAT_ACCOUNT_BASE` + 1, not 1: a key of another account
+    // opens no wrap of B's, the e2e's `Envelope` drop on the Nethermind copy, 2026-12-01)
+    let scaas_sdk::op::KeyRef::Ua {
+        account: b_account, ..
+    } = m[1].key
+    else {
+        panic!("B's key is a UA key")
+    };
+    let cfg = serde_json::json!({
+        "root": root.to_string_lossy(), "a_id": ids[0], "b_id": ids[1], "rpc": l.rpc, "uid": l.uid,
+        "registry": l.registry, "factory": l.factory, "home": l.home, "b_ua": m[1].ua, "b_account": b_account,
+        "hs": hs.base,
+    });
+    let ia = instance(&ups, &ids[0], &cfg).await.unwrap();
+    let a = me_on(&m[0], &ia.seed);
+    ia.pq.start_device(Some("a-1".into())).await.unwrap();
+    ia.pq.attach_matrix(ta.clone());
+
+    // instance B: this binary's child test, the same root
+    let mut child = std::process::Command::new(std::env::current_exe().unwrap())
+        .args([
+            "--exact",
+            "e2e_two_instances_child",
+            "--ignored",
+            "--nocapture",
+            "--test-threads",
+            "1",
+        ])
+        .env(INSTANCE, cfg.to_string())
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::piped())
+        .spawn()
+        .unwrap();
+    let mut to_b = child.stdin.take().unwrap();
+    let mut from_b = std::io::BufReader::new(child.stdout.take().unwrap());
+    let mut hear = |want: &str| -> Value {
+        loop {
+            let mut l = String::new();
+            assert!(
+                from_b.read_line(&mut l).unwrap() > 0,
+                "instance B ended before `{want}`"
+            );
+            // libtest prints `test e2e_two_instances_child ... ` with no line end before the test's own output
+            if let Some((_, rest)) = l.trim_end().split_once("@b ") {
+                let (w, v) = rest.split_once(' ').unwrap();
+                assert_eq!(w, want, "instance B's answer");
+                return serde_json::from_str(v).unwrap();
+            }
+        }
+    };
+    let ready = hear("ready");
+    assert_eq!(
+        ready["in_use"], "ProfileInUse",
+        "B's open of A's user profile, held by instance A"
+    );
+    println!("[e2e] two instances: B's open of A's user profile refused (ProfileInUse)");
+
+    // the 1:1 session S: A's room and H's chain store
+    let h = StoreEntry::Chain {
+        chain_id: "31337".into(),
+        chain_uid: l.uid.clone(),
+        contract: l.home.clone(),
+    };
+    let room = ia.pq.create_room().await.unwrap();
+    let payer = payer_on(&ia.seed);
+    let req = CreateSession {
+        me: a.clone(),
+        chain: CHAIN.into(),
+        home: l.home.clone(),
+        nonce: 1,
+        members: uas(&[&m[1]]),
+        admins: vec![],
+        info: Info {
+            stores: vec![StoreEntry::Matrix { room }, h.clone()],
+            name: "two instances".into(),
+            topic: "plan W8".into(),
+            matrix: Default::default(),
+        },
+        payer: payer.clone(),
+    };
+    let mut built = confirmed(&ia.pq, ia.pq.create(req).await).await.unwrap();
+    landed(&ia.sdk, &l.rpc, built.call.clone()).await;
+    let sid = built.session_id.clone();
+    let s = SessionRef {
+        chain: CHAIN.into(),
+        home: l.home.clone(),
+        session_id: sid.clone(),
+    };
+    while let Some(c) = ia.pq.next_wraps(&s, &mut built, &payer).await.unwrap() {
+        landed(&ia.sdk, &l.rpc, c).await;
+    }
+    let use_epoch = |pq: Arc<PqChat>, k: Arc<scaas_sdk::app_core::AppKey>| {
+        let (s, home, sid) = (s.clone(), l.home.clone(), sid.clone());
+        async move {
+            let e = pq
+                .record_at(CHAIN, &home, &sid, &sid)
+                .await
+                .unwrap()
+                .unwrap();
+            let ep = pq
+                .use_epoch(
+                    &s,
+                    OpenEpoch {
+                        chain: CHAIN.into(),
+                        epoch: e,
+                        k,
+                    },
+                )
+                .await
+                .unwrap();
+            pq.confirm_stores(&ep).await.unwrap();
+            pq.consent_chain_spend(&sid, true).await.unwrap();
+            ep
+        }
+    };
+    let ea = use_epoch(ia.pq.clone(), built.k.clone()).await;
+    let opts = SendOpts {
+        payer: payer.clone(),
+        post: false,
+        post_cost_confirmed: false,
+    };
+    let r = ia
+        .pq
+        .send_content(&s, &a, &txt("hello B, from instance A"), Some(1), &opts)
+        .await
+        .unwrap();
+    landed_delivery(&ia.sdk, &r.stores[1].1).await;
+    writeln!(to_b, "accept {}", serde_json::json!({ "sid": sid })).unwrap();
+    let replied = hear("replied");
+    assert_eq!(
+        replied["shown"], 1,
+        "B read A's first message at its open (the positive control)"
+    );
+    assert_eq!(ia.pq.read_chain_store(&ea, &h).await.unwrap(), 1);
+    assert_eq!(
+        texts(&ia.pq, &sid).len(),
+        2,
+        "A reads B's reply: a message each way"
+    );
+    println!("[e2e] two instances: a message each way on S {sid}");
+
+    // A's lock and reopen: a new Sdk over the same sealed profile; its next message under a counter never used
+    drop(ea);
+    ia.up.clone().lock().await;
+    drop(ia);
+    let ia = instance(&ups, &ids[0], &cfg).await.unwrap();
+    let a = me_on(&m[0], &ia.seed);
+    ia.pq.start_device(Some("a-1".into())).await.unwrap();
+    ia.pq.attach_matrix(ta.clone());
+    let ea = ia.pq.open_session(&s, &a).await.unwrap().epoch;
+    let r = ia
+        .pq
+        .send_content(
+            &s,
+            &a,
+            &txt("again, after A's lock"),
+            Some(3),
+            &SendOpts {
+                payer: payer_on(&ia.seed),
+                ..opts
+            },
+        )
+        .await
+        .unwrap();
+    landed_delivery(&ia.sdk, &r.stores[1].1).await;
+    writeln!(to_b, "again {{}}").unwrap();
+    let read = hear("read");
+    assert_eq!(
+        read["counter_drops"], 0,
+        "no message B read was dropped for its counter (none used twice): {read}"
+    );
+    assert_eq!(
+        read["texts"].as_array().unwrap().last().unwrap(),
+        "again, after A's lock",
+        "{read}"
+    );
+    assert!(child.wait().unwrap().success(), "instance B");
+    drop(ea);
+    ia.up.clone().lock().await;
+    let _ = std::fs::remove_dir_all(&root);
+    println!(
+        "[e2e] two instances: A's message after its lock and reopen read by B, no counter drop"
+    );
 }

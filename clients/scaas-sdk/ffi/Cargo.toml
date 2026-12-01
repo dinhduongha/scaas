@@ -23,12 +23,14 @@ scaas-sdk = { path = "..", features = [
   "admin",
   "native-networks",
   "classical-roots",
+  "user-profile",
 ] }
 scaas-ua = { path = "../../ua-rs", default-features = false, features = ["wallet"] }
 scaas-rpc = { path = "../../scaas-rpc", default-features = false, features = ["evm", "node-client"] }
 # exact: the runtime equals flutter_rust_bridge_codegen's version (a generator / runtime pair, owner 2026-11-29)
 flutter_rust_bridge = "=2.13.0"
-tokio = { version = "1", features = ["rt", "time"] }
+# the profiles' runtime (src/api/user_profile.rs): the store's calls run on its blocking threads
+tokio = { version = "1", features = ["rt", "rt-multi-thread", "time"] }
 # the SDK's records holding a JSON value (an opaque handle across the binding)
 serde_json = "1"
 # the UniFFI surface (plan T20b-T20h): the SDK's pin, for the test hook of src/hook.rs (its exception: ../Cargo.toml)

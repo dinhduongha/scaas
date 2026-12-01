@@ -214,6 +214,8 @@ pub struct EpochWrite {
     pub(crate) wraps: Vec<PqWrap>,
     pub(crate) at: At,
     pub(crate) payer: KeyRef,
+    /// the key that signs the record (its gas rows in the SDK's quote of the call)
+    pub(crate) signer: KeyRef,
     pub(crate) item: &'static str,
     pub(crate) name: &'static str,
     pub(crate) record: Value,
@@ -258,6 +260,7 @@ impl Then for EpochWrite {
                 &self.at.chain,
                 &self.at.instance,
                 &self.payer,
+                Some(&self.signer),
                 wraps.len(),
                 self.item,
                 |n| {
@@ -615,6 +618,7 @@ impl PqChat {
                 instance: home.clone(),
             },
             payer: r.payer,
+            signer: r.me.key.clone(),
             item: "IPqChat.createSession",
             name: "s",
             record: s,
@@ -631,7 +635,9 @@ impl PqChat {
         self.epoch_write(&r.me, prepared, then).await
     }
 
-    /// `then`'s record prepared for the review: its review and the quote of its first write with every wrap.
+    /// `then`'s record prepared for the review: its review and the quote of its first write with every wrap. A write with
+    /// every wrap that does not fit one transaction (`GasAboveTxCap`: its regular gas above the cap, or the whole above the
+    /// block's limit) is still reviewed, with no quote: the confirm sends it in chunks, each quoted ([`Self::fit`]).
     async fn epoch_write(
         &self,
         me: &Me,
@@ -639,9 +645,16 @@ impl PqChat {
         then: EpochWrite,
     ) -> Result<SessionWrite, PqChatError> {
         let args = json!({ then.name: then.record, "wraps": then.wraps.iter().map(wrap_json).collect::<Vec<_>>() });
-        let quote = self
-            .quote_unsigned(&then.at, then.item, args, &then.payer, &me.key)
-            .await?;
+        let quote = match self
+            .quote_unsigned(&then.at, then.item, args.clone(), &then.payer, &me.key)
+            .await
+        {
+            Err(e) if e.code() == "GasAboveTxCap" => {
+                self.review_unsigned(&then.at, then.item, args, &then.payer)
+                    .await?
+            }
+            q => q?,
+        };
         Ok(Prepared {
             review: prepared.review.clone(),
             unsigned: Unsigned::Record(prepared),
@@ -756,6 +769,7 @@ impl PqChat {
                 instance: s.home.clone(),
             },
             payer: r.payer,
+            signer: r.me.key.clone(),
             item: "IPqChat.rekey",
             name: "e",
             record: e,
@@ -835,6 +849,7 @@ impl PqChat {
                 &s.chain,
                 &s.home,
                 payer,
+                None,
                 wraps.len() - first,
                 "IPqChat.addWraps",
                 |n| {
@@ -850,12 +865,16 @@ impl PqChat {
     /// The write `item` with the most of `n` wraps whose quote the SDK accepts, found by bisection: a quote refused as a
     /// transaction that does not fit (`GasAboveTxCap`: regular gas above the chain profile's cap or the whole above the block's
     /// limit; `Revert`: the simulation out of gas, which the SDK's endpoint layer gives as a revert without data) bounds it from
-    /// above, an accepted one from below; when not even one wrap fits, that refusal. No limit of ours assumed (UA-7 P11).
+    /// above, an accepted one from below. When not even one wrap fits beside a record (`createSession`, `rekey`), the record
+    /// alone (no wrap: the contract takes it, every wrap then by `addWraps`), else that refusal; an `addWraps` that cannot
+    /// carry one wrap is that refusal. No limit of ours assumed (UA-7 P11).
+    #[allow(clippy::too_many_arguments)]
     pub(crate) async fn fit<F: Fn(usize) -> Value>(
         &self,
         chain: &str,
         home: &str,
         payer: &KeyRef,
+        signer: Option<&KeyRef>,
         n: usize,
         item: &'static str,
         args: F,
@@ -864,7 +883,11 @@ impl PqChat {
         let (mut best, mut refused) = (None, None);
         let mut take = n;
         loop {
-            match self.net.prepare(chain, home, item, args(take), payer).await {
+            match self
+                .net
+                .prepare(chain, home, item, args(take), payer, signer)
+                .await
+            {
                 Ok(c) => {
                     lo = take;
                     best = Some((c, take));
@@ -879,6 +902,17 @@ impl PqChat {
                 break;
             }
             take = (lo + hi) / 2;
+        }
+        if best.is_none() && n > 0 && item != "IPqChat.addWraps" {
+            match self
+                .net
+                .prepare(chain, home, item, args(0), payer, signer)
+                .await
+            {
+                Ok(c) => best = Some((c, 0)),
+                Err(e) if matches!(e.code(), "GasAboveTxCap" | "Revert") => refused = Some(e),
+                Err(e) => return Err(e),
+            }
         }
         best.ok_or(refused.unwrap_or(PqChatError::Internal))
     }

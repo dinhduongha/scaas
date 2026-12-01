@@ -108,7 +108,7 @@ fn commands() -> Value {
 
 /// The SDK's public calls from its source: `Type::fn` of each `pub fn` in an `impl Type` block, `<file>::fn` of a free one, and
 /// the macro-made entries of `surface::ENTRY_POINTS`; the test feature's entries (`vectors`) and the binding adapters (`frb`,
-/// `binding`, `binding_list`, `sync_cpp`, `wasm`) excepted.
+/// `binding`, `binding_list`, `sync_cpp`, `wasm`, `profile_binding`) excepted.
 fn sdk_calls() -> BTreeSet<String> {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../scaas-sdk/src");
     let mut files = vec![root.clone()];
@@ -123,8 +123,10 @@ fn sdk_calls() -> BTreeSet<String> {
             || name.ends_with("_tests.rs")
             || name == "tests.rs"
             || name == "frb.rs"
-            // the other bindings' adapters (spec §16.1, plan T20b-T20h): the bindings' own surface over the SDK's calls
-            || ["binding.rs", "binding_list.rs", "sync_cpp.rs", "wasm.rs"].contains(&name.as_str())
+            // the other bindings' adapters (spec §16.1, plan T20b-T20h; the profiles' of user-profiles plan W7): the bindings'
+            // own surface over the SDK's calls
+            || ["binding.rs", "binding_list.rs", "sync_cpp.rs", "wasm.rs", "profile_binding.rs"]
+                .contains(&name.as_str())
             || p.parent().is_some_and(|d| d.ends_with("wasm"))
         {
             continue;
@@ -857,6 +859,19 @@ fn one_descriptor_per_secret() {
     std::fs::remove_dir_all(&d).unwrap();
 }
 
+/// The calls of the `import-review` group in the command table (`src/calls.rs`), each named once; at least the five of
+/// review D-6.
+fn import_review_group() -> BTreeSet<String> {
+    let g: BTreeSet<String> = include_str!("../src/calls.rs")
+        .lines()
+        .filter_map(|l| l.trim_start().strip_prefix("\"import-review "))
+        .filter_map(|l| l.split('"').next())
+        .map(String::from)
+        .collect();
+    assert!(g.len() >= 5, "{g:?}");
+    g
+}
+
 /// Every command of `calls::NO_PROFILE` opens no user profile (spec §13; review E-17: one row each): each runs while an app holds
 /// "default" open, never `ProfileInUse` and no profile line. Control: a command that opens "default" meets `ProfileInUse`.
 #[test]
@@ -942,10 +957,15 @@ fn no_profile_commands_open_none() {
                     ],
                     &[PPASS],
                 ),
-                r(&["import-review", "name", "--review", "r"], &[]),
-                r(&["import-review", "hidden", "--review", "r"], &[]),
-                r(&["import-review", "settings", "--review", "r"], &[]),
             ]
+            .into_iter()
+            // review R2-D-1: every command of the `import-review` group, read from the table (a new one cannot be left out)
+            .chain(
+                import_review_group()
+                    .iter()
+                    .map(|c| r(&["import-review", c, "--review", "r"], &[])),
+            )
+            .collect::<Vec<_>>()
         })
         .await
         .unwrap();
@@ -1149,7 +1169,9 @@ fn set_settings_weakening_takes_the_open_passphrase() {
         ))[0]
             .clone()
     };
-    let build = limits()["max_gas"].as_u64().unwrap();
+    // the CLI's build names no total cap: the block gas limit (ARCH-POS-33); the lib's `apply` test holds a raise above a
+    // build's cap
+    assert!(limits()["max_gas"].is_null());
     let o = set(
         r#"{"chains":{"local":{"endpoints":[{"list":"rpc","label":"mine","url":"https://rpc.example"}]}},"caps":{"max_gas":1000}}"#,
     );
@@ -1182,9 +1204,13 @@ fn set_settings_weakening_takes_the_open_passphrase() {
     );
     let o = set(r#"{"caps":{"max_gs":1}}"#);
     assert!(err(&o).contains("unknown field `max_gs`"), "{}", err(&o));
-    let o = set(&format!(r#"{{"caps":{{"max_gas":{}}}}}"#, build + 1));
+    let o = set(r#"{"caps":{"max_gas":16777216}}"#);
     assert!(o.status.success(), "{}", err(&o));
-    assert_eq!(limits()["max_gas"], build);
+    assert_eq!(
+        limits()["max_gas"],
+        16777216,
+        "held to the block gas limit as well"
+    );
     // `--overlay` is withdrawn
     let o = run(
         &[
@@ -2559,7 +2585,7 @@ fn key_lock_commands() {
 }
 
 /// Review B-3 (a build that holds the chain profile): a credential reference that cannot be read keeps the `Sdk` from
-/// opening (`Argument` until W7's named codes, controller call 6), and the `profile` commands still run: `settings` shows it,
+/// opening (`CredentialMissing`, plan W7's named code, controller call 6), and the `profile` commands still run: `settings` shows it,
 /// `set-settings` removes it, and the `Sdk` opens again.
 #[cfg(feature = "dev-chain-profiles")]
 #[test]
@@ -2589,7 +2615,7 @@ fn profile_commands_without_the_sdk() {
     let o = w(&["profile", "set-settings", "--file", f.to_str().unwrap()]);
     assert!(o.status.success(), "{}", err(&o));
     let o = w(&["sdk", "limits"]);
-    assert!(err(&o).contains("Argument"), "{}", err(&o));
+    assert!(err(&o).contains("CredentialMissing"), "{}", err(&o));
     let o = w(&["profile", "settings"]);
     assert!(o.status.success(), "{}", err(&o));
     assert_eq!(
@@ -2792,6 +2818,7 @@ fn confirm_class(sdk: &str) -> Option<&'static str> {
             "pqchat_seal_message",
             "pqchat_seal_file_message",
             "prepare_app_call",
+            "prepare_app_call_measured",
             // T26 A-5: an app record prepared (the SDK's review), confirmed, then signed in one command
             "prepare_app_record",
             "prepare_pqvault_record",
@@ -3221,7 +3248,11 @@ fn every_signing_command_asks_first() {
             let base = base.clone();
             move |mut extra: Vec<String>, stdin: String| {
                 let mut a = base.clone();
-                // a command's own `--app` first replaces the base's
+                // a command's own `--chain-profiles`, then its own `--app`, first replace the base's
+                if extra.first().map(String::as_str) == Some("--chain-profiles") {
+                    a[4] = extra[1].clone();
+                    extra.drain(..2);
+                }
                 if extra.first().map(String::as_str) == Some("--app") {
                     a[6] = extra[1].clone();
                     extra.drain(..2);
@@ -3322,7 +3353,16 @@ fn every_signing_command_asks_first() {
                     let entry = json!({"type": "function", "name": "ping", "stateMutability": "nonpayable", "outputs": [],
                         "inputs": [{"name": "x", "type": "uint64"}]});
                     Run::One(s(&["--unlock", &seed, "--passphrase-fd", "0", "app-core", "prepare-app-call", "--chain", "local",
-                        "--contract", APP_CONTRACT, "--entry", &entry.to_string(), "--args", "{\"x\":1}", "--payer", &nk]))
+                        "--contract", APP_CONTRACT, "--entry", &entry.to_string(), "--args", "{\"x\":1}", "--payer", &nk,
+                        // review D-7: the record's signer, which selects the gas rows of the call
+                        "--signer", &ua]))
+                }
+                "app-core prepare-app-call-measured" => {
+                    let entry = json!({"type": "function", "name": "ping", "stateMutability": "nonpayable", "outputs": [],
+                        "inputs": [{"name": "x", "type": "uint64"}]});
+                    Run::One(s(&["--unlock", &seed, "--passphrase-fd", "0", "app-core", "prepare-app-call-measured", "--chain", "local",
+                        "--contract", APP_CONTRACT, "--entry", &entry.to_string(), "--args", "{\"x\":1}", "--payer", &nk,
+                        "--regular", "100000", "--state", "200000"]))
                 }
                 "app-core pqchat-seal-message" => Run::Session(vec![app_key("k")], json!(["app-core", "pqchat-seal-message", "--account", sg, "--k", "k",
                     "--pos", "k", "--header", zero::<scaas_sdk::pqchat_keys::PqMessageHeader>().to_string(), "--content-json", "{}"])),
@@ -3427,6 +3467,37 @@ fn every_signing_command_asks_first() {
             assert!(lines(&r)[0].is_object(), "{o:?}: shown first");
             assert_eq!(sent(&chain), (0, 0), "{o:?}: something was sent");
         }
+        // review D-7: `--signer` reaches the SDK: on a chain profile with the call's `app_7` row, the transaction row and the
+        // signer kind's verify row, the call is quoted by the rows (its gas limit theirs, above the estimate); without the
+        // option, by the estimate, whole
+        let mut rows = chain_profile.clone();
+        rows["chain_profiles"][0]["gas"] = json!({"base": [
+            {"entry": "transaction", "kind": "evm", "fresh": false, "gas": 21000, "per_byte": {"input": "calldata", "gas": 64}},
+            {"entry": "ping", "kind": "app_7", "fresh": false, "gas": 900000}],
+            "verify": [{"signer": ED25519, "gas": 3000, "sig_bytes": 64, "margin": 0}]});
+        let pf2 = dir.join("chain_profiles_rows.json");
+        std::fs::write(&pf2, rows.to_string()).unwrap();
+        let pf2 = pf2.to_str().unwrap().to_string();
+        let entry = json!({"type": "function", "name": "ping", "stateMutability": "nonpayable", "outputs": [],
+            "inputs": [{"name": "x", "type": "uint64"}]})
+        .to_string();
+        let gas_limit = |signer: bool| {
+            let mut a = s(&["--chain-profiles", &pf2, "--unlock", &seed, "--passphrase-fd", "0", "app-core", "prepare-app-call",
+                "--chain", "local", "--contract", APP_CONTRACT, "--entry", &entry, "--args", "{\"x\":1}", "--payer", &nk]);
+            if signer {
+                a.extend(s(&["--signer", &ua]));
+            }
+            let run = one(a, format!("{PASS}\nn\n"));
+            async move {
+                let r = run.await.unwrap();
+                assert!(err(&r).contains("NotConfirmed"), "{}", err(&r));
+                let shown = lines(&r)[0].clone();
+                shown["quote"]["quote"]["gas_limit"].as_u64().unwrap_or_else(|| panic!("{shown}"))
+            }
+        };
+        let (with, without) = (gas_limit(true).await, gas_limit(false).await);
+        assert!(with >= 900_000 && without < 900_000, "D-7: the rows with the signer ({with}), the estimate without ({without})");
+        assert_eq!(sent(&chain), (0, 0), "D-7: something was sent");
     });
     std::fs::remove_dir_all(&dir).unwrap();
 }

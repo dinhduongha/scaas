@@ -1135,7 +1135,14 @@ impl PqVault {
         let call = match call_args(&p.record, &p.wraps, &sig) {
             Ok((entry, args)) => self
                 .net
-                .call(&p.at.chain, p.at.contract, &entry, args, p.payer)
+                .call(
+                    &p.at.chain,
+                    p.at.contract,
+                    &entry,
+                    args,
+                    p.payer,
+                    Some(p.signer.clone()),
+                )
                 .await
                 .map_err(Error::from),
             Err(e) => Err(e),
@@ -1831,7 +1838,7 @@ impl PqVault {
         let (entry, args) = call_args(&s.record, wraps, &s.sig)?;
         Ok(self
             .net
-            .call(&at.chain, at.contract, &entry, args, payer)
+            .call(&at.chain, at.contract, &entry, args, payer, None)
             .await?)
     }
 

@@ -411,6 +411,7 @@ async fn passphrase_unlock_opens_every_vault() {
         network: "evm".into(),
         secret: secret(&[0x11; 32]),
         vault_passphrase: secret(PASS),
+        key_passphrase: None,
     };
     v.import_key(key).await.unwrap();
     v.lock(id.clone()).await;
@@ -524,6 +525,7 @@ async fn platform_session() -> (Arc<crate::Sdk>, String) {
         network: "evm".into(),
         secret: secret(&[0x11; 32]),
         vault_passphrase: secret(PASS),
+        key_passphrase: None,
     })
     .await
     .unwrap();
@@ -610,6 +612,7 @@ async fn import_key_failed_write_leaves_no_ghost_import() {
         network: "evm".into(),
         secret: secret(&[b; 32]),
         vault_passphrase: secret(PASS),
+        key_passphrase: None,
     };
     m.conflicts.store(3, Ordering::SeqCst); // every try of the write conflicts
     assert_eq!(
@@ -856,6 +859,7 @@ async fn key_lock_session(
         network: "evm".into(),
         secret: secret(&[b; 32]),
         vault_passphrase: secret(PASS),
+        key_passphrase: None,
     };
     v.import_key_locked(req(0x11), secret(KEY_PASS))
         .await
@@ -915,11 +919,50 @@ async fn kl_import_with_key_passphrase_is_pin_only() {
                 network: "evm".into(),
                 secret: secret(&[0x33; 32]),
                 vault_passphrase: secret(PASS),
+                key_passphrase: None,
             },
             secret(b"short"),
         )
         .await;
     assert_eq!(weak.unwrap_err().code(), "VaultPassphraseWeak");
+}
+
+#[cfg(feature = "evm")]
+/// Plan W7: `ImportKey.key_passphrase` is the key lock's binding form: `import_key` with it is `import_key_locked` (a weak key
+/// passphrase `VaultPassphraseWeak`, nothing written; else the locked vault and no plain vault of it, the key held); the twin
+/// without it the plain import.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn w7_import_key_with_key_passphrase_is_locked() {
+    let (s, id) = key_lock_session(MemoryStore::new(), None).await;
+    let req = |b: u8, key_passphrase: Option<Arc<scaas_ua::wallet::SecretBytes>>| ImportKey {
+        seed: id.clone(),
+        network: "evm".into(),
+        secret: secret(&[b; 32]),
+        vault_passphrase: secret(PASS),
+        key_passphrase,
+    };
+    let weak = s
+        .vault()
+        .import_key(req(0x33, Some(secret(b"short"))))
+        .await;
+    assert_eq!(weak.unwrap_err().code(), "VaultPassphraseWeak");
+    let k = s
+        .vault()
+        .import_key(req(0x33, Some(secret(KEY_PASS))))
+        .await
+        .unwrap();
+    let e = s.entry(&id).await.unwrap();
+    let n = k.index;
+    assert!(e
+        .vaults
+        .contains_key(&format!("native-import-locked:evm:{n}")));
+    assert!(!e.vaults.contains_key(&format!("native-import:evm:{n}")));
+    assert_eq!(sign_code(&s, &id, n).await, "Ok", "held after the import");
+    let plain = s.vault().import_key(req(0x44, None)).await.unwrap();
+    let e = s.entry(&id).await.unwrap();
+    assert!(e
+        .vaults
+        .contains_key(&format!("native-import:evm:{}", plain.index)));
 }
 
 #[cfg(feature = "evm")]

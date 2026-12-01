@@ -871,6 +871,7 @@ async fn open_sdk(cx: &mut Cx) -> Result<(), Fail> {
             runtime: scaas_sdk::RuntimeChoice::Adopt(tokio::runtime::Handle::current()),
             clock: None,
             gas_tables: vec![],
+            limits: None,
         })
         .await;
     let sdk = match r {

@@ -3,6 +3,8 @@
 
 // ignore_for_file: invalid_use_of_internal_member, unused_import, unnecessary_import
 
+import 'api/user_profile.dart';
+
 import 'dart:convert';
 
 import 'frb_generated.dart';
@@ -20,7 +22,6 @@ import 'third_party/scaas_sdk/error.dart';
 import 'third_party/scaas_sdk/events.dart';
 import 'third_party/scaas_sdk/op.dart';
 import 'third_party/scaas_sdk/platform.dart';
-import 'third_party/scaas_sdk/vault/prf.dart';
 import 'third_party/scaas_sdk/vault/seeds.dart';
 import 'third_party/scaas_sdk/vault/store.dart';
 import 'third_party/scaas_sdk/wallet.dart';

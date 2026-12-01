@@ -94,6 +94,10 @@ pub mod pqchat_keys;
 pub mod pqchat_records;
 #[cfg(feature = "pqchat-records")]
 pub mod pqchat_tree;
+/// The UniFFI surface of the user profiles (plan W7)
+#[cfg(all(feature = "uniffi", feature = "user-profile"))]
+#[cfg_attr(frb_expand, doc = frb_hint!(ignore))]
+pub mod profile_binding;
 pub mod surface;
 #[cfg(feature = "sync-api")]
 #[cfg_attr(frb_expand, doc = frb_hint!(ignore))]
@@ -131,7 +135,8 @@ use std::future::Future;
 use std::sync::{Arc, Mutex, PoisonError, RwLock};
 use tokio::sync::{broadcast, Semaphore};
 
-/// The binding surface's version (§16.3): starts at 1, raised by any change a generated binding could misread.
+/// The binding surface's version (§16.3): 1 until a first release (owner 2026-11-18; wave-2 review D-5), then raised by any
+/// change a generated binding could misread; until then a binding is regenerated with the library it loads (`bind-gen --check`).
 pub const API_VERSION: u32 = 1;
 
 /// The feature bits of spec §3.3, appended only; bit 12 (the withdrawn `chat`) is never reused.
@@ -371,6 +376,10 @@ pub struct Sdk {
     /// floor above the endpoints' pending nonce (spec §8.5; under `strict_majority` the agreed nonce is the committed one)
     #[cfg(feature = "evm")]
     pub(crate) sent_nonces: Mutex<HashMap<(String, String), u64>>,
+    /// the self-relayed operations whose nonce was given back at a refused simulation in this session (review R3-B-1: only
+    /// such a row's `resend` can meet its nonce taken by a later write)
+    #[cfg(feature = "evm")]
+    pub(crate) given_back: Mutex<std::collections::HashSet<String>>,
     /// the watched pairs and the polls' last reads (spec §14)
     #[cfg(feature = "evm")]
     pub(crate) watching: Mutex<watch::Watching>,
@@ -417,6 +426,7 @@ impl Sdk {
     /// table the SDK does not hold (or one twice), a module gas table named `reference`, of a family other than `evm`, or two of
     /// one name (`Argument`).
     pub async fn open(config: SdkConfig) -> Result<Arc<Sdk>, SdkError> {
+        config.limits.check()?;
         let gas_tables = gas_tables(config.gas_tables)?;
         let mut keys = HashSet::new();
         let mut chains = Vec::with_capacity(config.chain_profiles.len());
@@ -720,6 +730,8 @@ impl Sdk {
             #[cfg(feature = "evm")]
             sent_nonces: Mutex::new(HashMap::new()),
             #[cfg(feature = "evm")]
+            given_back: Mutex::default(),
+            #[cfg(feature = "evm")]
             watching: Mutex::default(),
             #[cfg(feature = "evm")]
             state_seen: std::sync::atomic::AtomicU64::new(watch::REV_UNSEEN),
@@ -1000,7 +1012,7 @@ fn list(entries: &[EndpointConfig], policy: scaas_rpc::Policy) -> Result<NodeLis
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-fn runtime(choice: RuntimeChoice) -> Result<Option<Rt>, SdkError> {
+pub(crate) fn runtime(choice: RuntimeChoice) -> Result<Option<Rt>, SdkError> {
     Ok(Some(match choice {
         RuntimeChoice::Adopt(handle) => Rt {
             handle,

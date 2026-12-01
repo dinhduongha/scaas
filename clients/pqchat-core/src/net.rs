@@ -200,7 +200,9 @@ pub trait Net: Send + Sync {
     ) -> Result<Value, PqChatError> {
         self.read(chain, contract, item, args).await
     }
-    /// The write `item` of `contract` on `chain`, paid by `payer`: quoted and reviewed (the SDK's operation model, W1).
+    /// The write `item` of `contract` on `chain`, paid by `payer`: quoted and reviewed (the SDK's operation model, W1);
+    /// `signer` the key that signed its record where the crate holds it (the SDK's gas rows then bound its regular gas:
+    /// `prepare_app_call`, controller call 2026-11-30, owner: no).
     async fn prepare(
         &self,
         chain: &str,
@@ -208,7 +210,23 @@ pub trait Net: Send + Sync {
         item: &'static str,
         args: Value,
         payer: &KeyRef,
+        signer: Option<&KeyRef>,
     ) -> Result<AppCall, PqChatError>;
+    /// [`Self::prepare`] with the payer's call quoted from a measured figure of the chain's tree rows (`gas`, regular and
+    /// state: a tree session's creation and its pieces; owner 2026-12-01, the tree-creation ruling; the SDK's
+    /// `prepare_app_call_measured`). A port without one prepares it with no figure (the estimate, whole).
+    async fn prepare_measured(
+        &self,
+        chain: &str,
+        contract: &str,
+        item: &'static str,
+        args: Value,
+        payer: &KeyRef,
+        gas: scaas_sdk::pqchat_tree::PqGas,
+    ) -> Result<AppCall, PqChatError> {
+        let _ = gas;
+        self.prepare(chain, contract, item, args, payer, None).await
+    }
     /// Sends exactly a prepared write; the SDK operation's id.
     async fn submit(&self, call: AppCall) -> Result<String, PqChatError>;
     /// The quote of the write `item` before its record is signed (CLI-SDK-36, the SDK's `quote_app_call`): `args` with the
@@ -223,6 +241,22 @@ pub trait Net: Send + Sync {
         signer: &KeyRef,
     ) -> Result<AppQuote, PqChatError> {
         let _ = (chain, contract, item, args, payer, signer);
+        Ok(AppQuote {
+            review: vec![],
+            quote: None,
+        })
+    }
+    /// The review of the write `item` before its record is signed, no gas rows read (the SDK's `review_app_call`): a call the
+    /// rows do not describe (a tree session's creation, review B-3-open). A port without one answers no review.
+    async fn review(
+        &self,
+        chain: &str,
+        contract: &str,
+        item: &'static str,
+        args: Value,
+        payer: &KeyRef,
+    ) -> Result<AppQuote, PqChatError> {
+        let _ = (chain, contract, item, args, payer);
         Ok(AppQuote {
             review: vec![],
             quote: None,
@@ -318,6 +352,7 @@ impl Net for SdkNet {
         item: &'static str,
         args: Value,
         payer: &KeyRef,
+        signer: Option<&KeyRef>,
     ) -> Result<AppCall, PqChatError> {
         if !WRITES.contains(&item) {
             return Err(PqChatError::Internal);
@@ -330,6 +365,33 @@ impl Net for SdkNet {
                 abi(item)?.into(),
                 args.to_string(),
                 payer.clone(),
+                signer.cloned(),
+            )
+            .await?)
+    }
+
+    async fn prepare_measured(
+        &self,
+        chain: &str,
+        contract: &str,
+        item: &'static str,
+        args: Value,
+        payer: &KeyRef,
+        gas: scaas_sdk::pqchat_tree::PqGas,
+    ) -> Result<AppCall, PqChatError> {
+        if !WRITES.contains(&item) {
+            return Err(PqChatError::Internal);
+        }
+        Ok(self
+            .app
+            .prepare_app_call_measured(
+                chain.into(),
+                contract.into(),
+                abi(item)?.into(),
+                args.to_string(),
+                payer.clone(),
+                gas.regular,
+                gas.state,
             )
             .await?)
     }
@@ -366,6 +428,29 @@ impl Net for SdkNet {
                 args.to_string(),
                 payer.clone(),
                 signer.clone(),
+            )
+            .await?)
+    }
+
+    async fn review(
+        &self,
+        chain: &str,
+        contract: &str,
+        item: &'static str,
+        args: Value,
+        payer: &KeyRef,
+    ) -> Result<AppQuote, PqChatError> {
+        if !WRITES.contains(&item) {
+            return Err(PqChatError::Internal);
+        }
+        Ok(self
+            .app
+            .review_app_call(
+                chain.into(),
+                contract.into(),
+                abi(item)?.into(),
+                args.to_string(),
+                payer.clone(),
             )
             .await?)
     }
@@ -474,8 +559,25 @@ impl Net for AgreedNet {
         item: &'static str,
         args: Value,
         payer: &KeyRef,
+        signer: Option<&KeyRef>,
     ) -> Result<AppCall, PqChatError> {
-        self.0.prepare(chain, contract, item, args, payer).await
+        self.0
+            .prepare(chain, contract, item, args, payer, signer)
+            .await
+    }
+
+    async fn prepare_measured(
+        &self,
+        chain: &str,
+        contract: &str,
+        item: &'static str,
+        args: Value,
+        payer: &KeyRef,
+        gas: scaas_sdk::pqchat_tree::PqGas,
+    ) -> Result<AppCall, PqChatError> {
+        self.0
+            .prepare_measured(chain, contract, item, args, payer, gas)
+            .await
     }
 
     async fn submit(&self, call: AppCall) -> Result<String, PqChatError> {
@@ -503,6 +605,17 @@ impl Net for AgreedNet {
         self.0
             .quote(chain, contract, item, args, payer, signer)
             .await
+    }
+
+    async fn review(
+        &self,
+        chain: &str,
+        contract: &str,
+        item: &'static str,
+        args: Value,
+        payer: &KeyRef,
+    ) -> Result<AppQuote, PqChatError> {
+        self.0.review(chain, contract, item, args, payer).await
     }
 
     async fn relay(

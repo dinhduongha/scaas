@@ -181,6 +181,9 @@ fn profile_codes_appended() {
         "ProfileDamaged",
         // owner 2026-11-28: two or more hidden matches
         "ProfileHiddenAmbiguous",
+        // review B-3 (plan W7): a credential reference the settings name that cannot be read
+        "CredentialMissing",
+        "CredentialFileReadable",
     ];
     let at = OWN_CODES.iter().position(|c| *c == "Cancelled").unwrap();
     assert_eq!(&OWN_CODES[at + 1..], &new[..]);
@@ -191,6 +194,10 @@ fn profile_codes_appended() {
         ),
         (scaas_sdk::Event::ProfileRollback, "ProfileRollback"),
         (scaas_sdk::Event::ProfileDamaged, "ProfileDamaged"),
+        (
+            scaas_sdk::Event::ProfileKeychainStale,
+            "ProfileKeychainStale",
+        ),
     ] {
         assert_eq!(serde_json::to_value(&e).unwrap(), serde_json::json!(name));
     }
@@ -486,4 +493,29 @@ fn features_bits_match_the_build() {
     {
         assert_eq!(f, bits::VAULT);
     }
+}
+
+/// Wave-2 review E-1: the app's `Limits::max_fee_per_gas` and `max_cost` are 1 to 78 ASCII digits (the user profile caps' own rule),
+/// else `Argument` when the `Sdk` opens: `1_000` (which a number parser skipping `_` reads as 1000, but a cap compared with
+/// it as text reads as longer) and an empty or 79-digit string are refused; the control, digits, opens.
+#[tokio::test(flavor = "multi_thread")]
+async fn limits_are_digits_only() {
+    let with = |fee: &str, cost: &str| {
+        let mut c = config(vec![]);
+        c.limits.max_fee_per_gas = fee.into();
+        c.limits.max_cost = cost.into();
+        c
+    };
+    for (fee, cost) in [
+        ("1_000", "1000"),
+        ("1000", "1_000000000000000000"),
+        ("", "1000"),
+        ("1000", &"9".repeat(79)),
+        ("+1000", "1000"),
+    ] {
+        let r = Sdk::open(with(fee, cost)).await.map(|_| ());
+        assert_eq!(code(r), "Argument", "{fee} {cost}");
+    }
+    let r = Sdk::open(with("1000", &"9".repeat(78))).await.map(|_| ());
+    assert_eq!(code(r), "Ok", "the control");
 }

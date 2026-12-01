@@ -58,6 +58,9 @@ pub enum Event {
     ProfileIndexMismatch,
     ProfileRollback,
     ProfileDamaged,
+    /// A keychain item the user profile no longer uses (a platform key dropped by a re-seal) could not be removed; the next
+    /// protected open removes it (review A-7, plan W7). No field.
+    ProfileKeychainStale,
 }
 
 /// An operation's state (spec §13.5, CLI-SDK-18): terminal only on a chain fact from a decisive read at the chain profile's final

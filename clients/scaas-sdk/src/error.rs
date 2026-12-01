@@ -94,8 +94,8 @@ own_codes! {
     /// A relayed operation's quote found no row of the gas table for its key (entry, domain kind, signer kind, fresh lane;
     /// owner 2026-11-18, ruling 1; owner 2026-11-19, ruling B).
     GasUnquoted,
-    /// An operation's `validUntil` already past on the SDK's clock, or further ahead than the chain's window (owner 2026-11-19,
-    /// T13b ruling 1).
+    /// An operation's `validUntil` already past on the chain's latest block time, or further ahead than the chain's window from
+    /// the earlier of that time and the SDK's clock (owner 2026-11-19, T13b ruling 1; its Change of 2026-11-30).
     ValidUntilRefused,
     /// A confidential token the chain profile's factory does not catalogue as a token of the family, or whose code is not the
     /// factory's clone (spec §9.4 R5; owner 2026-11-19, C4).
@@ -208,6 +208,11 @@ own_codes! {
     ProfileDamaged,
     /// a hidden name and passphrase that open two or more hidden profiles (owner 2026-11-28): `hidden_matches` lists them
     ProfileHiddenAmbiguous,
+    /// a user profile setting's credential names an environment variable that is not set (review B-3, plan W7)
+    CredentialMissing,
+    /// a user profile setting's credential file is not a regular file, cannot be read, is above 64 KiB or is group- or
+    /// world-readable (review B-3, plan W7)
+    CredentialFileReadable,
 }
 
 /// Own codes that are also a lower layer's code, with the same meaning (the test holds every other own code apart from theirs).

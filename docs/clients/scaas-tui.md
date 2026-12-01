@@ -131,9 +131,9 @@ option `--profiles <file>` exists only in a build with the feature `dev-profiles
 digest on every screen and on the review.
 
 <a id="CLI-TUI-12"></a>**CLI-TUI-12** — **Fee and gas caps come from the build, may be lowered and never raised, and are shown on the
-quote** (controller call; SPECIFIED). The SDK's `Limits` (`max_fee_per_gas`, `max_gas`, `max_cost`) are compiled defaults per
+quote** (controller call; SPECIFIED). The SDK's `Limits` (`max_fee_per_gas`, `max_gas`, `max_regular_gas`, `max_cost`) are compiled defaults per
 profile; the TUI's config may lower each, never raise it, and never takes one from an endpoint. The quote shows the caps that apply
-beside the quoted values; above them the SDK refuses (`FeeAboveCap`). Forward note (SPECIFIED, with user profiles,
+beside the quoted values; above them the SDK refuses (`FeeAboveCap`; a gas cap `GasAboveTxCap`). Forward note (SPECIFIED, with user profiles,
 [CLI-UPR-11](scaas-sdk.md#CLI-UPR-11)): the lowered caps live in the profile's settings, not `tui.toml`.
 
 <a id="CLI-TUI-06"></a>**CLI-TUI-06** — **The user may add named endpoints; the TUI discovers none and shows no full URL** (follows

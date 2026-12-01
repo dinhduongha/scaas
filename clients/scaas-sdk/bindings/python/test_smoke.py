@@ -7,7 +7,8 @@ smartcontracts/vectors/keystore/keystore.json, each container the Python store's
 every seed opens with the rows' passphrase (its accounts listed); refused rows fail with their named error. Then: a Python
 async authenticator's PRF through the copy call (passkey unlock), `next` on the subscription, a panic as Internal, a Python
 exception in the store and in the authenticator (Unexpected on the Rust side: the SDK's error, no panic), the load check,
-an EVM chain profile with the chain profile fields of sdk-complete (the bindings build `evm`).
+an EVM chain profile with the chain profile fields of sdk-complete (the bindings build `evm`); the user profiles (plan W7:
+a temporary root, the two objects, the refusals by code, a `set_passphrase` at the default KDF, the lock closing the `Sdk`).
 Secrets go in only by the copy call. Run: python3 -I test_smoke.py (gate `bind-python`).
 """
 
@@ -125,6 +126,31 @@ async def over(text):
     st = MemStore()
     st.items["keystore"] = text.encode()
     return await s.open(config(), st, FakeAuth())
+
+
+class MemKeychain(s.ProfileKeychain):
+    """An app's keychain in memory (review F-1); `fail` makes a read raise (writes still work, so a read error the store took
+    for "no item" would rewrite the marker and the anchor and open: the mutant the row kills), `fail_put` a write raise
+    (review F-1-open: a write error taken for success would report a marker or an anchor not written); a foreign exception
+    the store reads as `VaultIo`."""
+
+    def __init__(self):
+        self.items = {}
+        self.fail = False
+        self.fail_put = False
+
+    def get(self, name):
+        if self.fail:
+            raise RuntimeError("keychain down")
+        return self.items.get(name)
+
+    def put(self, name, data):
+        if self.fail_put:
+            raise RuntimeError("keychain full")
+        self.items[name] = bytes(data)
+
+    def remove(self, name):
+        self.items.pop(name, None)
 
 
 async def failure(coro):
@@ -285,6 +311,108 @@ class Smoke(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(await failure(open_with(chain_profile(disabled_kinds=["no-such-kind"]))), "Argument")
         # Moonbeam's pinnedReads false (owner 2026-11-22, ARCH-POS-20 (2)): the chain profile opens, its pinned reads refused by name
         self.assertEqual(await failure(open_with(chain_profile(pinned_reads=False))), "Ok")
+
+    async def test_user_profiles(self):
+        # user-profiles plan W7: a temporary root; `new`, `list` shows "default", `create`, `open`, `sdk`, `lock`, `open` again;
+        # the refusals by code; one `set_passphrase` at the default KDF (a binding has no `test-hooks`)
+        root = tempfile.mkdtemp(prefix="scaas-sdk-py-user-profiles-")
+        self.addCleanup(shutil.rmtree, root, True)
+        conf = s.ProfilesConfig(
+            expect_api=1, need_features=s.features(), root=root, limits=s.limits_default(), kdf_max_kib=1 << 20
+        )
+        bad = s.ProfilesConfig(
+            expect_api=2, need_features=s.features(), root=root, limits=s.limits_default(), kdf_max_kib=1 << 20
+        )
+        self.assertEqual(await failure(s.user_profiles_new(bad, None, None)), "AbiMismatch")
+        ps = await s.user_profiles_new(conf, None, None)
+        listed = await ps.list()
+        self.assertEqual([(p.name, p.protected) for p in listed], [("default", False)])
+        work = await ps.create("Work")
+        self.assertEqual(sorted(p.name for p in await ps.list()), ["Work", "default"])
+        # a platform open of a user profile with no platform wrap: refused (`ProfileOpen`), never an open without unlock
+        self.assertEqual(await failure(ps.open(listed[0].id, s.ProfileUnlock.PLATFORM())), "ProfileOpen")
+        p = await ps.open(work.id, None)
+        self.assertEqual(await failure(ps.open(work.id, None)), "ProfileInUse")
+        self.assertEqual(await failure(ps.open("01890000-0000-7000-8000-000000000000", None)), "ProfileUnknown")
+        sdk = await p.sdk(s.ProfileSdkConfig(chain_profiles=[], rp_id=None, gas_tables=[], limits=None))
+        self.assertEqual(await sdk.vault().seeds(), [])
+        # an unprotected profile's Sdk creates no secret (spec §7.6)
+        gen = s.Generate(label="Main", vault_passphrase=secret(PASS))
+        self.assertEqual(await failure(sdk.vault().generate(gen)), "ProfilePassphraseRequired")
+        pp = "a profile passphrase 7"
+        await p.set_passphrase(secret(pp), None, None, None)
+        self.assertTrue(next(x for x in await ps.list() if x.id == work.id).protected)
+        await sdk.vault().generate(s.Generate(label="Main", vault_passphrase=secret(PASS)))
+        self.assertEqual(len(await sdk.vault().seeds()), 1, "control: the Sdk answers before the lock")
+        # review D-3: the key-lock calls bound with W7 run through the generated lowering: an imported key under its own
+        # passphrase (`ImportKey.key_passphrase`), locked, a wrong passphrase refused by code, the right one unlocks it
+        seed_id = (await sdk.vault().seeds())[0].id
+        kp = "a key passphrase 11"
+        raw = bytearray(bytes.fromhex("4c0883a69102937d6231471b5dbb6204fe5129617082792ae468d01a3f362318"))
+        k = s.secret_new(len(raw))
+        copy.write(s.secret_id(k), raw)
+        key = await sdk.vault().import_key(
+            s.ImportKey(seed=seed_id, network="evm", secret=k, vault_passphrase=secret(PASS), key_passphrase=secret(kp))
+        )
+        await sdk.vault().lock_key(seed_id, key)
+        wrong = await failure(sdk.vault().unlock_key(seed_id, key, s.Unlock.PASSPHRASE(secret("not the one 11"))))
+        # review D-3-open: the code, so a lowering failure (`Argument`, `Internal`) does not pass for a refusal
+        self.assertEqual(wrong, "VaultOpen")
+        await sdk.vault().unlock_key(seed_id, key, s.Unlock.PASSPHRASE(secret(kp)))
+        # the imported-operation calls and `Op.refusal` through the generated lowering and lifting: an unknown operation
+        # is `Argument` (`String` in, `Option<String>` out)
+        self.assertEqual(await failure(sdk.op().follow_imported("no-such")), "Argument")
+        self.assertEqual(await failure(sdk.op().refusal("no-such")), "Argument")
+        self.assertEqual(await sdk.vault().lock_all(), [], "control: a call of the Sdk alone, before the lock")
+        await p.lock()
+        # the Sdk itself closed (a call that reads no store), not only the user profile's store
+        self.assertEqual(await failure(sdk.vault().lock_all()), "ProfileLocked", "the lock closed the profile's Sdk")
+        self.assertEqual(await failure(sdk.vault().seeds()), "ProfileLocked")
+        self.assertEqual(await failure(ps.open(work.id, None)), "Argument", "a protected profile needs its passphrase")
+        # review D-3-open: a confirm marker lowered as `False` is no confirm; the name typed again is not enough
+        no = await failure(ps.delete_locked(work.id, s.ConfirmDeleteProfile(name=secret("Work")), False))
+        self.assertEqual(no, "ConfirmationMissing")
+        self.assertIn(work.id, [x.id for x in await ps.list()], "nothing deleted")
+        q = await ps.open(work.id, s.ProfileUnlock.PASSPHRASE(secret(pp)))
+        sdk = await q.sdk(s.ProfileSdkConfig(chain_profiles=[], rp_id=None, gas_tables=[], limits=None))
+        self.assertEqual([x.label for x in await sdk.vault().seeds()], ["Main"])
+        await q.lock()
+        self.assertEqual(ps.events(), [])
+
+    async def test_user_profiles_keychain(self):
+        # review F-1: a foreign keychain through UniFFI: a protected profile's marker and anchor written there; a keychain that
+        # raises is `VaultIo` at the open (never read as "no item", which would skip the rollback check); the control reopens
+        root = tempfile.mkdtemp(prefix="scaas-sdk-py-keychain-")
+        self.addCleanup(shutil.rmtree, root, True)
+        kc = MemKeychain()
+        conf = s.ProfilesConfig(
+            expect_api=1, need_features=s.features(), root=root, limits=s.limits_default(), kdf_max_kib=1 << 20
+        )
+        ps = await s.user_profiles_new(conf, kc, None)
+        work = await ps.create("Work")
+        p = await ps.open(work.id, None)
+        pp = "a profile passphrase 7"
+        await p.set_passphrase(secret(pp), None, None, None)
+        await p.lock()
+        mine = [n for n in kc.items if n.startswith(f"scaas.profile.{work.id}.")]
+        self.assertIn(f"scaas.profile.{work.id}.protected", mine)
+        self.assertTrue(len(mine) >= 2, f"the marker and the anchor: {mine}")
+        kc.fail = True
+        self.assertEqual(await failure(ps.open(work.id, s.ProfileUnlock.PASSPHRASE(secret(pp)))), "VaultIo")
+        kc.fail = False
+        # review F-1-open: a keychain whose write raises is `VaultIo`, never Ok. A passphrase set's writes come after its
+        # commit and are best-effort (review A-2: the set succeeds, the marker is written at the next protected open), so the
+        # open is where the write error shows; the control opens once the keychain writes again
+        home = await ps.create("Home")
+        h = await ps.open(home.id, None)
+        kc.fail_put = True
+        await h.set_passphrase(secret(pp), None, None, None)
+        await h.lock()
+        self.assertEqual(await failure(ps.open(home.id, s.ProfileUnlock.PASSPHRASE(secret(pp)))), "VaultIo")
+        kc.fail_put = False
+        await (await ps.open(home.id, s.ProfileUnlock.PASSPHRASE(secret(pp)))).lock()
+        q = await ps.open(work.id, s.ProfileUnlock.PASSPHRASE(secret(pp)))
+        await q.lock()
 
 
 if __name__ == "__main__":

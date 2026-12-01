@@ -164,12 +164,15 @@ impl Net for Rec {
         item: &'static str,
         args: Value,
         payer: &KeyRef,
+        signer: Option<&KeyRef>,
     ) -> Result<AppCall, PqChatError> {
         self.prepared
             .lock()
             .unwrap()
             .push((contract.to_ascii_lowercase(), item));
-        self.inner.prepare(chain, contract, item, args, payer).await
+        self.inner
+            .prepare(chain, contract, item, args, payer, signer)
+            .await
     }
     async fn submit(&self, call: AppCall) -> Result<String, PqChatError> {
         self.inner.submit(call).await
@@ -317,13 +320,15 @@ impl World {
         }
     }
 
-    /// `call` landed (nothing above 2^24 gas is sent).
+    /// `call` landed (nothing whose regular gas is quoted above 2^24 is sent: EIP-7825 under EIP-8037, ARCH-POS-33).
     pub async fn land(&self, call: AppCall) {
-        let gas = call.quote.quote.gas_limit;
+        let regular = call.quote.quote.regular_gas;
         assert!(
-            gas <= TX_CAP,
-            "the harness sends nothing above 2^24 gas ({gas})"
+            regular <= TX_CAP,
+            "the harness sends no regular gas above 2^24 ({regular})"
         );
+        let quote = call.quote.quote.clone();
+        let (selector, from) = call_key(&call);
         let op = self
             .l
             .sdk
@@ -331,7 +336,15 @@ impl World {
             .submit_native_send(call.quote)
             .await
             .unwrap();
-        self.follow_landed(op).await;
+        let s = follow(&self.l.sdk, op).await;
+        match s {
+            OpState::Landed { block, hash } => {
+                self.txs.lock().unwrap().push(hash);
+                // review X-2: the receipt held to the quote
+                receipt_within(&self.l.rpc, block, &from, &selector, &quote);
+            }
+            s => panic!("{s:?}"),
+        }
     }
 
     pub async fn delivered(&self, d: &Delivery) {

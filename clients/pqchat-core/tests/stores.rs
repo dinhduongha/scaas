@@ -596,6 +596,9 @@ async fn post_on_choice_within_the_bucket() {
     let p = w.net.writes_of("IPqChat.postMessage");
     let st = w.net.writes_of("IPqChat.storeMessage");
     assert_eq!(p.len(), 1);
+    // review C-2-open: a stored and a posted message on the payer path name no signer (the estimate, whole)
+    w.net
+        .assert_signer_table(&["IPqChat.storeMessage", "IPqChat.postMessage"]);
     assert_eq!(
         (&p[0]["m"]["sender"], &p[0]["m"]["counter"]),
         (&json!(w.alice.ua), &json!("1"))
@@ -1861,8 +1864,11 @@ impl pqchat_core::net::Net for NoCode {
         item: &'static str,
         args: Value,
         payer: &KeyRef,
+        signer: Option<&KeyRef>,
     ) -> Result<scaas_sdk::app_core::AppCall, PqChatError> {
-        self.0.prepare(chain, contract, item, args, payer).await
+        self.0
+            .prepare(chain, contract, item, args, payer, signer)
+            .await
     }
     async fn submit(&self, call: scaas_sdk::app_core::AppCall) -> Result<String, PqChatError> {
         self.0.submit(call).await

@@ -39,6 +39,7 @@ use zeroize::Zeroizing;
 mod apply;
 
 /// What [`UserProfiles::new`] takes (spec §11).
+#[cfg_attr(frb_expand, doc = frb_hint!(ignore))]
 pub struct ProfilesConfig {
     /// the profile root, a directory on every platform (on mobile the app's private directory)
     pub root: String,
@@ -48,7 +49,8 @@ pub struct ProfilesConfig {
     pub authenticator: Option<Arc<dyn Authenticator>>,
     /// every profile's `Sdk` limits; `max_concurrent_heavy` is also the profiles' own Argon2id limiter
     pub limits: Limits,
-    /// this device's largest Argon2id memory in KiB (spec §7.5): 1 GiB by default, lower on mobile
+    /// this device's largest Argon2id memory in KiB (spec §7.5): 1,048,576 (1 GiB) on a desktop, 262,144 (256 MiB) on a phone
+    /// and in a browser; the default is the desktop's, so a mobile app sets it (a binding's caller always states it: review D-1)
     pub kdf_max_kib: u32,
     /// the CLI's data directory of today's single store (spec §12), migrated into "default" at start; the caller computes it
     /// (the SDK reads no environment)
@@ -61,6 +63,7 @@ pub struct ProfilesConfig {
     pub write_last: bool,
 }
 
+#[cfg_attr(frb_expand, doc = frb_hint!(ignore))]
 impl ProfilesConfig {
     /// `root` with no keychain, no authenticator, the default limits and the desktop KDF maximum.
     pub fn new(root: String) -> ProfilesConfig {
@@ -78,6 +81,8 @@ impl ProfilesConfig {
 }
 
 /// `delete`'s name typed again (spec §10), compared by `name_key`.
+#[cfg_attr(frb_expand, doc = frb_hint!(non_opaque))]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 pub struct ConfirmDeleteProfile {
     pub name: Arc<SecretBytes>,
 }
@@ -87,6 +92,8 @@ pub struct ConfirmDeleteProfile {
 pub use scaas_profile::ConfirmDeleteUnbacked;
 
 /// What a delete loses (spec §10): the seeds of the profile's keystore and how many have no backup (`backup: pending`).
+#[cfg_attr(frb_expand, doc = frb_hint!(non_opaque))]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct DeletePreview {
     pub seeds: u32,
@@ -95,6 +102,8 @@ pub struct DeletePreview {
 
 /// The seeds a migrated "default" moves into the profile at `set_passphrase` (owner 2026-11-28, review G-3), from the keystore's
 /// public fields: their count and labels, shown to the user before sealing.
+#[cfg_attr(frb_expand, doc = frb_hint!(non_opaque))]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MigratedSeeds {
     pub seeds: u32,
@@ -102,22 +111,31 @@ pub struct MigratedSeeds {
 }
 
 /// `set_passphrase`'s confirm of a migrated "default"'s seeds: the count the user was shown ([`UserProfile::migrated_seeds`]).
+#[cfg_attr(frb_expand, doc = frb_hint!(non_opaque))]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ConfirmMigratedSeeds {
     pub seeds: u32,
 }
 
 /// `export`'s name typed again (spec §10.1), compared by `name_key`.
+#[cfg_attr(frb_expand, doc = frb_hint!(non_opaque))]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 pub struct ConfirmExportProfile {
     pub name: Arc<SecretBytes>,
 }
 
 /// Where an export goes (spec §10.1): a new file at a path (native); the share sheet of mobile and wasm is wave 2.
+// FRB: the Dart surface takes the path itself (freezed 4 generates a broken `copyWith` for a one-variant union)
+#[cfg_attr(frb_expand, doc = frb_hint!(ignore))]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Enum))]
 pub enum ExportTarget {
     Path(String),
 }
 
 /// An import's file: a path, or its bytes (at most the file bound, [`scaas_profile::FILE_MAX`]).
+#[cfg_attr(frb_expand, doc = frb_hint!(non_opaque))]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Enum))]
 pub enum ImportSource {
     Path(String),
     Bytes(Vec<u8>),
@@ -125,6 +143,8 @@ pub enum ImportSource {
 
 /// What [`UserProfiles::import`] applies: the review's settings confirmed by item id, and the new passphrase's KDF
 /// parameters (`None`: 64 MiB / 3).
+#[cfg_attr(frb_expand, doc = frb_hint!(non_opaque))]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 pub struct ImportChoices {
     pub confirm: Vec<u32>,
     pub kdf: Option<KdfParams>,
@@ -132,13 +152,26 @@ pub struct ImportChoices {
 
 /// An opened export (spec §10.1): the store's review (its payload in memory only, wiped at drop) with the seed and account
 /// counts of its keystore. No `Debug`.
+#[cfg_attr(feature = "uniffi", derive(uniffi::Object))]
 pub struct ImportReview {
     review: scaas_profile::ImportReview,
-    pub seeds: u32,
-    pub accounts: u32,
+    // read through `seeds()` / `accounts()`: a public field gave FRB setters on the counts the user confirms (review D-6)
+    seeds: u32,
+    accounts: u32,
 }
 
+#[cfg_attr(frb_expand, doc = frb_hint!(ignore))]
 impl ImportReview {
+    /// The seeds of its keystore.
+    pub fn seeds(&self) -> u32 {
+        self.seeds
+    }
+
+    /// The accounts of its keystore.
+    pub fn accounts(&self) -> u32 {
+        self.accounts
+    }
+
     pub fn name(&self) -> &str {
         self.review.name()
     }
@@ -157,6 +190,8 @@ const STATE: &str = "sdk.state";
 
 /// How a protected profile opens (spec §11): its passphrase, typed, or its platform wrap through the configured
 /// authenticator's platform secret (plan W3b, spec §7.6).
+#[cfg_attr(frb_expand, doc = frb_hint!(non_opaque))]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Enum))]
 pub enum ProfileUnlock {
     Passphrase(Arc<SecretBytes>),
     Platform,
@@ -189,13 +224,17 @@ async fn platform_secret(
     Ok(out)
 }
 
-/// What [`UserProfile::sdk`] takes: the store, the authenticator and the limits are the profile's.
+/// What [`UserProfile::sdk`] takes: the store and the authenticator are the profile's.
+#[cfg_attr(frb_expand, doc = frb_hint!(ignore))]
 pub struct ProfileSdkConfig {
     pub chain_profiles: Vec<ChainProfile>,
     pub rp_id: Option<String>,
     pub runtime: RuntimeChoice,
     pub clock: Option<Clock>,
     pub gas_tables: Vec<GasTable>,
+    /// this `Sdk`'s limits (ARCH-POS-33); `None` the profiles' ([`ProfilesConfig::limits`]); either way the profile's settings
+    /// only lower them
+    pub limits: Option<Limits>,
 }
 
 /// A crate call on a blocking thread, its code the SDK's.
@@ -214,6 +253,7 @@ fn event(e: ProfileEvent) -> Event {
         ProfileEvent::ProfileIndexMismatch => Event::ProfileIndexMismatch,
         ProfileEvent::ProfileRollback => Event::ProfileRollback,
         ProfileEvent::ProfileDamaged => Event::ProfileDamaged,
+        ProfileEvent::ProfileKeychainStale => Event::ProfileKeychainStale,
     }
 }
 
@@ -224,6 +264,7 @@ pub struct UserProfiles {
     limits: Limits,
 }
 
+#[cfg_attr(frb_expand, doc = frb_hint!(ignore))]
 impl UserProfiles {
     /// Start (spec §10): the root checked, the journal, the clean-up, the index rebuilt when lost; first run "default".
     pub async fn new(config: ProfilesConfig) -> Result<Arc<UserProfiles>, SdkError> {
@@ -435,7 +476,9 @@ impl UserProfiles {
     }
 }
 
-/// An open profile (spec §11): its `Sdk`, its stores, its lock. No `Debug`.
+/// An open profile (spec §11): its `Sdk`, its stores, its lock. No `Debug`. Call `lock` when done with it (wave-2 review D-4): a
+/// profile object a garbage-collected language drops without it keeps the instance lock until its last handle is collected,
+/// so a re-open is `ProfileInUse` meanwhile.
 pub struct UserProfile {
     open: Arc<OpenProfile>,
     profiles: Arc<Profiles>,
@@ -473,8 +516,11 @@ impl Drop for UserProfile {
     }
 }
 
+#[cfg_attr(frb_expand, doc = frb_hint!(ignore))]
 impl UserProfile {
-    /// The `Sdk` on this profile (its part `sdk` the store); a second call returns the same `Sdk`. `ProfileLocked` after lock.
+    /// The `Sdk` on this profile (its part `sdk` the store); a second call returns the same `Sdk`, opened with the first call's
+    /// config: a later call's config, its limits too, is not read (wave-2 review B-7; lock and open the profile again to change
+    /// them). `ProfileLocked` after lock.
     pub async fn sdk(&self, config: ProfileSdkConfig) -> Result<Arc<Sdk>, SdkError> {
         let mut held = self.sdk.lock().await;
         self.open.core().live()?;
@@ -484,7 +530,10 @@ impl UserProfile {
         // review E-7: the profile's settings applied to the chain profiles and the limits; review H-1: an unprotected
         // profile's only where they strengthen; review B-8: a credential file's read on a blocking thread
         let open = self.open.clone();
-        let (mut chain_profiles, mut limits) = (config.chain_profiles, self.limits.clone());
+        let (mut chain_profiles, mut limits) = (
+            config.chain_profiles,
+            config.limits.unwrap_or_else(|| self.limits.clone()),
+        );
         let (chain_profiles, limits) = tokio::task::spawn_blocking(move || {
             let s = open.settings()?;
             apply::apply(
@@ -840,6 +889,7 @@ impl UserProfile {
 
 /// Test-only (feature `test-hooks`, never in a release build).
 #[cfg(feature = "test-hooks")]
+#[cfg_attr(frb_expand, doc = frb_hint!(ignore))]
 impl UserProfile {
     /// The profile's store core (its call counter, its hooks).
     pub fn core(&self) -> Arc<Core> {
@@ -857,6 +907,7 @@ impl UserProfile {
 /// Test-only (feature `test-hooks`): `hook` called at the named points of `sdk`'s unlocks and hidden opens (`unlock` after the
 /// KDF, `unlock.done` after the wallet kept or refused) and of its `close` (`close` between the closed flag and the seeds'
 /// lock), to drive review C-1's race.
+#[cfg_attr(frb_expand, doc = frb_hint!(ignore))]
 #[cfg(feature = "test-hooks")]
 pub fn set_sdk_hook(sdk: &Sdk, hook: Arc<dyn Fn(&'static str) + Send + Sync>) {
     *sdk.test_hook
@@ -865,6 +916,7 @@ pub fn set_sdk_hook(sdk: &Sdk, hook: Arc<dyn Fn(&'static str) + Send + Sync>) {
 }
 
 /// Test-only (feature `test-hooks`): the seeds and hidden sets open in `sdk`'s session.
+#[cfg_attr(frb_expand, doc = frb_hint!(ignore))]
 #[cfg(feature = "test-hooks")]
 pub fn open_sets(sdk: &Sdk) -> usize {
     use std::sync::PoisonError;
@@ -953,12 +1005,14 @@ fn store_code(e: Error) -> StoreError {
 
 /// The SDK's `SecureStore` over one part of the core (spec §7.2 "One store core, two faces"), each call on `spawn_blocking`.
 /// In part `sdk`, `keystore.head` passes through unsealed to the profile directory (public by contract).
+#[cfg_attr(frb_expand, doc = frb_hint!(ignore))]
 pub struct PartStore {
     core: Arc<Core>,
     part: ProfilePart,
     head: Option<Arc<FileStore>>,
 }
 
+#[cfg_attr(frb_expand, doc = frb_hint!(ignore))]
 impl PartStore {
     pub fn new(core: Arc<Core>, part: ProfilePart) -> Result<Arc<PartStore>, SdkError> {
         let head = match part {

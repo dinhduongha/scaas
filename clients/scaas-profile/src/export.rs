@@ -447,7 +447,8 @@ fn field<'a>(v: &'a mut Ordered, key: &str) -> Option<&'a mut Ordered> {
 
 /// `sdk.state` with every operation a chain fact has not ended (`landed`, `reverted`, `consumed`, `expired`) marked
 /// `imported` in its `state`: none is sent or followed without the user's word; its `cursors` dropped (review B-10: a
-/// cursor as written would set where a watch starts, `u64::MAX` silencing it for good; the watch starts again). Its other
+/// cursor as written would set where a watch starts, `u64::MAX` silencing it for good; the watch starts again), and each
+/// operation's `refusal` (reviews R2-E-1, R2-F-1: the reason `Op::refusal` shows is the SDK's own). Its other
 /// keys keep their order (the SDK's own: `rev` first). A state of no such form (`ops`, each with a string `state`) is
 /// refused (`item`).
 // ponytail: the parsed strings are plain heap copies, freed unwiped, as the SDK's parse of the same item
@@ -464,6 +465,10 @@ fn mark_imported(bytes: &[u8]) -> Result<Zeroizing<Vec<u8>>, Refusal> {
         return Err(no("item"));
     };
     for op in ops {
+        // reviews R2-E-1, R2-F-1: a refusal reason is the SDK's own (`Op::refusal`), never the export author's
+        if let Ordered::Object(f) = op {
+            f.retain(|(k, _)| k != "refusal");
+        }
         let Some(Ordered::Leaf(Value::String(s))) = field(op, "state") else {
             return Err(no("item"));
         };

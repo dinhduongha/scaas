@@ -650,6 +650,15 @@ internal interface UniffiCallbackInterfaceForeignStoreMethod3 : com.sun.jna.Call
 internal interface UniffiCallbackInterfaceForeignStoreMethod4 : com.sun.jna.Callback {
     fun callback(`uniffiHandle`: Long,`token`: Long,`uniffiFutureCallback`: UniffiForeignFutureCompleteVoid,`uniffiCallbackData`: Long,`uniffiOutDroppedCallback`: UniffiForeignFutureDroppedCallbackStruct,)
 }
+internal interface UniffiCallbackInterfaceProfileKeychainMethod0 : com.sun.jna.Callback {
+    fun callback(`uniffiHandle`: Long,`name`: RustBuffer.ByValue,`uniffiOutReturn`: RustBuffer,uniffiCallStatus: UniffiRustCallStatus,)
+}
+internal interface UniffiCallbackInterfaceProfileKeychainMethod1 : com.sun.jna.Callback {
+    fun callback(`uniffiHandle`: Long,`name`: RustBuffer.ByValue,`bytes`: RustBuffer.ByValue,`uniffiOutReturn`: Pointer,uniffiCallStatus: UniffiRustCallStatus,)
+}
+internal interface UniffiCallbackInterfaceProfileKeychainMethod2 : com.sun.jna.Callback {
+    fun callback(`uniffiHandle`: Long,`name`: RustBuffer.ByValue,`uniffiOutReturn`: Pointer,uniffiCallStatus: UniffiRustCallStatus,)
+}
 @Structure.FieldOrder("uniffiFree", "uniffiClone", "createPasskey", "getAssertion", "platformSecret", "p256Generate", "p256Sign")
 internal open class UniffiVTableCallbackInterfaceForeignAuthenticator(
     @JvmField internal var `uniffiFree`: UniffiCallbackInterfaceFree? = null,
@@ -709,6 +718,31 @@ internal open class UniffiVTableCallbackInterfaceForeignStore(
         `delete` = other.`delete`
         `lock` = other.`lock`
         `unlock` = other.`unlock`
+    }
+
+}
+@Structure.FieldOrder("uniffiFree", "uniffiClone", "get", "put", "remove")
+internal open class UniffiVTableCallbackInterfaceProfileKeychain(
+    @JvmField internal var `uniffiFree`: UniffiCallbackInterfaceFree? = null,
+    @JvmField internal var `uniffiClone`: UniffiCallbackInterfaceClone? = null,
+    @JvmField internal var `get`: UniffiCallbackInterfaceProfileKeychainMethod0? = null,
+    @JvmField internal var `put`: UniffiCallbackInterfaceProfileKeychainMethod1? = null,
+    @JvmField internal var `remove`: UniffiCallbackInterfaceProfileKeychainMethod2? = null,
+) : Structure() {
+    class UniffiByValue(
+        `uniffiFree`: UniffiCallbackInterfaceFree? = null,
+        `uniffiClone`: UniffiCallbackInterfaceClone? = null,
+        `get`: UniffiCallbackInterfaceProfileKeychainMethod0? = null,
+        `put`: UniffiCallbackInterfaceProfileKeychainMethod1? = null,
+        `remove`: UniffiCallbackInterfaceProfileKeychainMethod2? = null,
+    ): UniffiVTableCallbackInterfaceProfileKeychain(`uniffiFree`,`uniffiClone`,`get`,`put`,`remove`,), Structure.ByValue
+
+   internal fun uniffiSetValue(other: UniffiVTableCallbackInterfaceProfileKeychain) {
+        `uniffiFree` = other.`uniffiFree`
+        `uniffiClone` = other.`uniffiClone`
+        `get` = other.`get`
+        `put` = other.`put`
+        `remove` = other.`remove`
     }
 
 }
@@ -788,6 +822,8 @@ external fun uniffi_scaas_sdk_checksum_func_subject_key_args_secp256k1(
 external fun uniffi_scaas_sdk_checksum_func_ua_line_key_target(
 ): Int
 external fun uniffi_scaas_sdk_checksum_func_ua_line_pqz_target(
+): Int
+external fun uniffi_scaas_sdk_checksum_func_user_profiles_new(
 ): Int
 external fun uniffi_scaas_sdk_checksum_method_registrywrite_calldata(
 ): Int
@@ -1121,6 +1157,8 @@ external fun uniffi_scaas_sdk_checksum_method_op_bls_multi_pop_part(
 ): Int
 external fun uniffi_scaas_sdk_checksum_method_op_bls_multi_pop_part_ok(
 ): Int
+external fun uniffi_scaas_sdk_checksum_method_op_follow_imported(
+): Int
 external fun uniffi_scaas_sdk_checksum_method_op_hand_off(
 ): Int
 external fun uniffi_scaas_sdk_checksum_method_op_import_signed(
@@ -1133,9 +1171,13 @@ external fun uniffi_scaas_sdk_checksum_method_op_quote_register_bls_multi(
 ): Int
 external fun uniffi_scaas_sdk_checksum_method_op_quote_with_gas(
 ): Int
+external fun uniffi_scaas_sdk_checksum_method_op_refusal(
+): Int
 external fun uniffi_scaas_sdk_checksum_method_op_register_bls_multi(
 ): Int
 external fun uniffi_scaas_sdk_checksum_method_op_resend(
+): Int
+external fun uniffi_scaas_sdk_checksum_method_op_resend_imported(
 ): Int
 external fun uniffi_scaas_sdk_checksum_method_op_resume(
 ): Int
@@ -1201,6 +1243,10 @@ external fun uniffi_scaas_sdk_checksum_method_vault_lock(
 ): Int
 external fun uniffi_scaas_sdk_checksum_method_vault_lock_all(
 ): Int
+external fun uniffi_scaas_sdk_checksum_method_vault_lock_key(
+): Int
+external fun uniffi_scaas_sdk_checksum_method_vault_lock_key_separately(
+): Int
 external fun uniffi_scaas_sdk_checksum_method_vault_memory_protection(
 ): Int
 external fun uniffi_scaas_sdk_checksum_method_vault_open_hidden(
@@ -1216,6 +1262,8 @@ external fun uniffi_scaas_sdk_checksum_method_vault_seeds(
 external fun uniffi_scaas_sdk_checksum_method_vault_signature_from_compact(
 ): Int
 external fun uniffi_scaas_sdk_checksum_method_vault_unlock(
+): Int
+external fun uniffi_scaas_sdk_checksum_method_vault_unlock_key(
 ): Int
 external fun uniffi_scaas_sdk_checksum_method_vault_word_in_list(
 ): Int
@@ -1293,6 +1341,80 @@ external fun uniffi_scaas_sdk_checksum_method_prepared_review(
 ): Int
 external fun uniffi_scaas_sdk_checksum_method_prepared_signer(
 ): Int
+external fun uniffi_scaas_sdk_checksum_method_profilekeychain_get(
+): Int
+external fun uniffi_scaas_sdk_checksum_method_profilekeychain_put(
+): Int
+external fun uniffi_scaas_sdk_checksum_method_profilekeychain_remove(
+): Int
+external fun uniffi_scaas_sdk_checksum_method_userprofile_accept_rollback(
+): Int
+external fun uniffi_scaas_sdk_checksum_method_userprofile_change_passphrase(
+): Int
+external fun uniffi_scaas_sdk_checksum_method_userprofile_delete(
+): Int
+external fun uniffi_scaas_sdk_checksum_method_userprofile_delete_preview(
+): Int
+external fun uniffi_scaas_sdk_checksum_method_userprofile_disable_platform_unlock(
+): Int
+external fun uniffi_scaas_sdk_checksum_method_userprofile_enable_platform_unlock(
+): Int
+external fun uniffi_scaas_sdk_checksum_method_userprofile_export(
+): Int
+external fun uniffi_scaas_sdk_checksum_method_userprofile_hide(
+): Int
+external fun uniffi_scaas_sdk_checksum_method_userprofile_lock(
+): Int
+external fun uniffi_scaas_sdk_checksum_method_userprofile_migrated_seeds(
+): Int
+external fun uniffi_scaas_sdk_checksum_method_userprofile_rename(
+): Int
+external fun uniffi_scaas_sdk_checksum_method_userprofile_sdk(
+): Int
+external fun uniffi_scaas_sdk_checksum_method_userprofile_set_passphrase(
+): Int
+external fun uniffi_scaas_sdk_checksum_method_userprofile_set_settings(
+): Int
+external fun uniffi_scaas_sdk_checksum_method_userprofile_settings(
+): Int
+external fun uniffi_scaas_sdk_checksum_method_userprofile_show(
+): Int
+external fun uniffi_scaas_sdk_checksum_method_userprofiles_create(
+): Int
+external fun uniffi_scaas_sdk_checksum_method_userprofiles_create_hidden(
+): Int
+external fun uniffi_scaas_sdk_checksum_method_userprofiles_delete_locked(
+): Int
+external fun uniffi_scaas_sdk_checksum_method_userprofiles_events(
+): Int
+external fun uniffi_scaas_sdk_checksum_method_userprofiles_hidden_matches(
+): Int
+external fun uniffi_scaas_sdk_checksum_method_userprofiles_import(
+): Int
+external fun uniffi_scaas_sdk_checksum_method_userprofiles_import_preview(
+): Int
+external fun uniffi_scaas_sdk_checksum_method_userprofiles_list(
+): Int
+external fun uniffi_scaas_sdk_checksum_method_userprofiles_open(
+): Int
+external fun uniffi_scaas_sdk_checksum_method_userprofiles_open_hidden(
+): Int
+external fun uniffi_scaas_sdk_checksum_method_userprofiles_open_hidden_match(
+): Int
+external fun uniffi_scaas_sdk_checksum_method_userprofiles_purge_tombstones(
+): Int
+external fun uniffi_scaas_sdk_checksum_method_userprofiles_rebuild_index(
+): Int
+external fun uniffi_scaas_sdk_checksum_method_importreview_accounts(
+): Int
+external fun uniffi_scaas_sdk_checksum_method_importreview_hidden(
+): Int
+external fun uniffi_scaas_sdk_checksum_method_importreview_name(
+): Int
+external fun uniffi_scaas_sdk_checksum_method_importreview_seeds(
+): Int
+external fun uniffi_scaas_sdk_checksum_method_importreview_settings(
+): Int
 external fun uniffi_scaas_sdk_checksum_method_seedbackup_challenge(
 ): Int
 external fun uniffi_scaas_sdk_checksum_method_seedbackup_reveal(
@@ -1317,6 +1439,7 @@ internal object UniffiLib {
         Native.register(UniffiLib::class.java, findLibraryName(componentName = "scaas_sdk"))
         uniffiCallbackInterfaceForeignAuthenticator.register(this)
         uniffiCallbackInterfaceForeignStore.register(this)
+        uniffiCallbackInterfaceProfileKeychain.register(this)
         
     }
     external fun uniffi_scaas_sdk_fn_clone_registrywrite(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
@@ -1687,6 +1810,8 @@ external fun uniffi_scaas_sdk_fn_method_op_bls_multi_pop_part(`ptr`: Long,`membe
 ): RustBuffer.ByValue
 external fun uniffi_scaas_sdk_fn_method_op_bls_multi_pop_part_ok(`ptr`: Long,`keyData`: RustBuffer.ByValue,`part`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
 ): Byte
+external fun uniffi_scaas_sdk_fn_method_op_follow_imported(`ptr`: Long,`op`: RustBuffer.ByValue,
+): Long
 external fun uniffi_scaas_sdk_fn_method_op_hand_off(`ptr`: Long,`prepared`: Long,
 ): Long
 external fun uniffi_scaas_sdk_fn_method_op_import_signed(`ptr`: Long,`blob`: RustBuffer.ByValue,`expect`: RustBuffer.ByValue,
@@ -1699,9 +1824,13 @@ external fun uniffi_scaas_sdk_fn_method_op_quote_register_bls_multi(`ptr`: Long,
 ): Long
 external fun uniffi_scaas_sdk_fn_method_op_quote_with_gas(`ptr`: Long,`prepared`: Long,`path`: RustBuffer.ByValue,`gas`: Long,
 ): Long
+external fun uniffi_scaas_sdk_fn_method_op_refusal(`ptr`: Long,`op`: RustBuffer.ByValue,
+): Long
 external fun uniffi_scaas_sdk_fn_method_op_register_bls_multi(`ptr`: Long,`chain`: RustBuffer.ByValue,`keyData`: RustBuffer.ByValue,`parts`: RustBuffer.ByValue,`quote`: RustBuffer.ByValue,
 ): Long
 external fun uniffi_scaas_sdk_fn_method_op_resend(`ptr`: Long,`op`: RustBuffer.ByValue,`quote`: RustBuffer.ByValue,
+): Long
+external fun uniffi_scaas_sdk_fn_method_op_resend_imported(`ptr`: Long,`op`: RustBuffer.ByValue,`quote`: RustBuffer.ByValue,`confirm`: RustBuffer.ByValue,
 ): Long
 external fun uniffi_scaas_sdk_fn_method_op_resume(`ptr`: Long,
 ): Long
@@ -1783,6 +1912,10 @@ external fun uniffi_scaas_sdk_fn_method_vault_lock(`ptr`: Long,`seed`: RustBuffe
 ): Long
 external fun uniffi_scaas_sdk_fn_method_vault_lock_all(`ptr`: Long,
 ): Long
+external fun uniffi_scaas_sdk_fn_method_vault_lock_key(`ptr`: Long,`seed`: RustBuffer.ByValue,`key`: RustBuffer.ByValue,
+): Long
+external fun uniffi_scaas_sdk_fn_method_vault_lock_key_separately(`ptr`: Long,`seed`: RustBuffer.ByValue,`key`: RustBuffer.ByValue,`keyPassphrase`: Long,
+): Long
 external fun uniffi_scaas_sdk_fn_method_vault_memory_protection(`ptr`: Long,`seed`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
 ): RustBuffer.ByValue
 external fun uniffi_scaas_sdk_fn_method_vault_open_hidden(`ptr`: Long,`seed`: RustBuffer.ByValue,`unlock`: RustBuffer.ByValue,`bip39Passphrase`: Long,
@@ -1798,6 +1931,8 @@ external fun uniffi_scaas_sdk_fn_method_vault_seeds(`ptr`: Long,
 external fun uniffi_scaas_sdk_fn_method_vault_signature_from_compact(`ptr`: Long,`sig`: Long,uniffi_out_err: UniffiRustCallStatus, 
 ): Long
 external fun uniffi_scaas_sdk_fn_method_vault_unlock(`ptr`: Long,`seed`: RustBuffer.ByValue,`unlock`: RustBuffer.ByValue,
+): Long
+external fun uniffi_scaas_sdk_fn_method_vault_unlock_key(`ptr`: Long,`seed`: RustBuffer.ByValue,`key`: RustBuffer.ByValue,`unlock`: RustBuffer.ByValue,
 ): Long
 external fun uniffi_scaas_sdk_fn_method_vault_word_in_list(`ptr`: Long,`word`: Long,uniffi_out_err: UniffiRustCallStatus, 
 ): Byte
@@ -1887,6 +2022,98 @@ external fun uniffi_scaas_sdk_fn_method_prepared_review(`ptr`: Long,uniffi_out_e
 ): RustBuffer.ByValue
 external fun uniffi_scaas_sdk_fn_method_prepared_signer(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
 ): RustBuffer.ByValue
+external fun uniffi_scaas_sdk_fn_clone_profilekeychain(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
+): Long
+external fun uniffi_scaas_sdk_fn_free_profilekeychain(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
+): Unit
+external fun uniffi_scaas_sdk_fn_init_callback_vtable_profilekeychain(`vtable`: UniffiVTableCallbackInterfaceProfileKeychain,
+): Unit
+external fun uniffi_scaas_sdk_fn_method_profilekeychain_get(`ptr`: Long,`name`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+external fun uniffi_scaas_sdk_fn_method_profilekeychain_put(`ptr`: Long,`name`: RustBuffer.ByValue,`bytes`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): Unit
+external fun uniffi_scaas_sdk_fn_method_profilekeychain_remove(`ptr`: Long,`name`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): Unit
+external fun uniffi_scaas_sdk_fn_clone_userprofile(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
+): Long
+external fun uniffi_scaas_sdk_fn_free_userprofile(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
+): Unit
+external fun uniffi_scaas_sdk_fn_method_userprofile_accept_rollback(`ptr`: Long,`part`: RustBuffer.ByValue,`name`: RustBuffer.ByValue,
+): Long
+external fun uniffi_scaas_sdk_fn_method_userprofile_change_passphrase(`ptr`: Long,`old`: Long,`new`: Long,`kdf`: RustBuffer.ByValue,
+): Long
+external fun uniffi_scaas_sdk_fn_method_userprofile_delete(`ptr`: Long,`confirm`: RustBuffer.ByValue,`unbacked`: RustBuffer.ByValue,
+): Long
+external fun uniffi_scaas_sdk_fn_method_userprofile_delete_preview(`ptr`: Long,
+): Long
+external fun uniffi_scaas_sdk_fn_method_userprofile_disable_platform_unlock(`ptr`: Long,
+): Long
+external fun uniffi_scaas_sdk_fn_method_userprofile_enable_platform_unlock(`ptr`: Long,`passphrase`: Long,`policy`: RustBuffer.ByValue,
+): Long
+external fun uniffi_scaas_sdk_fn_method_userprofile_export(`ptr`: Long,`confirm`: RustBuffer.ByValue,`profilePassphrase`: Long,`exportPassphrase`: Long,`kdf`: RustBuffer.ByValue,`target`: RustBuffer.ByValue,
+): Long
+external fun uniffi_scaas_sdk_fn_method_userprofile_hide(`ptr`: Long,`passphrase`: Long,
+): Long
+external fun uniffi_scaas_sdk_fn_method_userprofile_lock(`ptr`: Long,
+): Long
+external fun uniffi_scaas_sdk_fn_method_userprofile_migrated_seeds(`ptr`: Long,
+): Long
+external fun uniffi_scaas_sdk_fn_method_userprofile_rename(`ptr`: Long,`name`: Long,`passphrase`: RustBuffer.ByValue,
+): Long
+external fun uniffi_scaas_sdk_fn_method_userprofile_sdk(`ptr`: Long,`config`: RustBuffer.ByValue,
+): Long
+external fun uniffi_scaas_sdk_fn_method_userprofile_set_passphrase(`ptr`: Long,`passphrase`: Long,`kdf`: RustBuffer.ByValue,`keepSettings`: RustBuffer.ByValue,`migrated`: RustBuffer.ByValue,
+): Long
+external fun uniffi_scaas_sdk_fn_method_userprofile_set_settings(`ptr`: Long,`settings`: RustBuffer.ByValue,`passphrase`: RustBuffer.ByValue,
+): Long
+external fun uniffi_scaas_sdk_fn_method_userprofile_settings(`ptr`: Long,
+): Long
+external fun uniffi_scaas_sdk_fn_method_userprofile_show(`ptr`: Long,
+): Long
+external fun uniffi_scaas_sdk_fn_clone_userprofiles(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
+): Long
+external fun uniffi_scaas_sdk_fn_free_userprofiles(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
+): Unit
+external fun uniffi_scaas_sdk_fn_method_userprofiles_create(`ptr`: Long,`name`: RustBuffer.ByValue,
+): Long
+external fun uniffi_scaas_sdk_fn_method_userprofiles_create_hidden(`ptr`: Long,`name`: Long,`passphrase`: Long,`kdf`: RustBuffer.ByValue,
+): Long
+external fun uniffi_scaas_sdk_fn_method_userprofiles_delete_locked(`ptr`: Long,`id`: RustBuffer.ByValue,`confirm`: RustBuffer.ByValue,`unreadable`: Byte,
+): Long
+external fun uniffi_scaas_sdk_fn_method_userprofiles_events(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+external fun uniffi_scaas_sdk_fn_method_userprofiles_hidden_matches(`ptr`: Long,`name`: Long,`passphrase`: Long,
+): Long
+external fun uniffi_scaas_sdk_fn_method_userprofiles_import(`ptr`: Long,`review`: Long,`choices`: RustBuffer.ByValue,`profilePassphrase`: Long,`name`: RustBuffer.ByValue,
+): Long
+external fun uniffi_scaas_sdk_fn_method_userprofiles_import_preview(`ptr`: Long,`source`: RustBuffer.ByValue,`exportPassphrase`: Long,
+): Long
+external fun uniffi_scaas_sdk_fn_method_userprofiles_list(`ptr`: Long,
+): Long
+external fun uniffi_scaas_sdk_fn_method_userprofiles_open(`ptr`: Long,`id`: RustBuffer.ByValue,`unlock`: RustBuffer.ByValue,
+): Long
+external fun uniffi_scaas_sdk_fn_method_userprofiles_open_hidden(`ptr`: Long,`name`: Long,`passphrase`: Long,
+): Long
+external fun uniffi_scaas_sdk_fn_method_userprofiles_open_hidden_match(`ptr`: Long,`name`: Long,`passphrase`: Long,`choice`: RustBuffer.ByValue,
+): Long
+external fun uniffi_scaas_sdk_fn_method_userprofiles_purge_tombstones(`ptr`: Long,`confirm`: Byte,
+): Long
+external fun uniffi_scaas_sdk_fn_method_userprofiles_rebuild_index(`ptr`: Long,`confirm`: Byte,
+): Long
+external fun uniffi_scaas_sdk_fn_clone_importreview(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
+): Long
+external fun uniffi_scaas_sdk_fn_free_importreview(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
+): Unit
+external fun uniffi_scaas_sdk_fn_method_importreview_accounts(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
+): Int
+external fun uniffi_scaas_sdk_fn_method_importreview_hidden(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
+): Byte
+external fun uniffi_scaas_sdk_fn_method_importreview_name(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+external fun uniffi_scaas_sdk_fn_method_importreview_seeds(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
+): Int
+external fun uniffi_scaas_sdk_fn_method_importreview_settings(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
 external fun uniffi_scaas_sdk_fn_clone_seedbackup(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
 ): Long
 external fun uniffi_scaas_sdk_fn_free_seedbackup(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
@@ -1951,6 +2178,8 @@ external fun uniffi_scaas_sdk_fn_func_ua_line_key_target(`line`: RustBuffer.ByVa
 ): RustBuffer.ByValue
 external fun uniffi_scaas_sdk_fn_func_ua_line_pqz_target(`line`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
 ): RustBuffer.ByValue
+external fun uniffi_scaas_sdk_fn_func_user_profiles_new(`config`: RustBuffer.ByValue,`keychain`: RustBuffer.ByValue,`authenticator`: RustBuffer.ByValue,
+): Long
 external fun ffi_scaas_sdk_rustbuffer_alloc(`size`: Long,uniffi_out_err: UniffiRustCallStatus, 
 ): RustBuffer.ByValue
 external fun ffi_scaas_sdk_rustbuffer_from_bytes(`bytes`: ForeignBytes.ByValue,uniffi_out_err: UniffiRustCallStatus, 
@@ -2149,6 +2378,9 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_scaas_sdk_checksum_func_ua_line_pqz_target() != 29446) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_scaas_sdk_checksum_func_user_profiles_new() != 51703) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_scaas_sdk_checksum_method_registrywrite_calldata() != 7040) {
@@ -2649,6 +2881,9 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if (lib.uniffi_scaas_sdk_checksum_method_op_bls_multi_pop_part_ok() != 1443) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if (lib.uniffi_scaas_sdk_checksum_method_op_follow_imported() != 19103) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if (lib.uniffi_scaas_sdk_checksum_method_op_hand_off() != 2688) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
@@ -2667,10 +2902,16 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if (lib.uniffi_scaas_sdk_checksum_method_op_quote_with_gas() != 30578) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if (lib.uniffi_scaas_sdk_checksum_method_op_refusal() != 33165) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if (lib.uniffi_scaas_sdk_checksum_method_op_register_bls_multi() != 57695) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_scaas_sdk_checksum_method_op_resend() != 18971) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_scaas_sdk_checksum_method_op_resend_imported() != 41129) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_scaas_sdk_checksum_method_op_resume() != 6435) {
@@ -2769,6 +3010,12 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if (lib.uniffi_scaas_sdk_checksum_method_vault_lock_all() != 17781) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if (lib.uniffi_scaas_sdk_checksum_method_vault_lock_key() != 42227) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_scaas_sdk_checksum_method_vault_lock_key_separately() != 31050) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if (lib.uniffi_scaas_sdk_checksum_method_vault_memory_protection() != 33961) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
@@ -2791,6 +3038,9 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_scaas_sdk_checksum_method_vault_unlock() != 7239) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_scaas_sdk_checksum_method_vault_unlock_key() != 62648) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_scaas_sdk_checksum_method_vault_word_in_list() != 54946) {
@@ -2905,6 +3155,117 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_scaas_sdk_checksum_method_prepared_signer() != 9876) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_scaas_sdk_checksum_method_profilekeychain_get() != 44074) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_scaas_sdk_checksum_method_profilekeychain_put() != 54247) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_scaas_sdk_checksum_method_profilekeychain_remove() != 1151) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_scaas_sdk_checksum_method_userprofile_accept_rollback() != 44087) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_scaas_sdk_checksum_method_userprofile_change_passphrase() != 29854) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_scaas_sdk_checksum_method_userprofile_delete() != 36105) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_scaas_sdk_checksum_method_userprofile_delete_preview() != 12961) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_scaas_sdk_checksum_method_userprofile_disable_platform_unlock() != 61836) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_scaas_sdk_checksum_method_userprofile_enable_platform_unlock() != 45856) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_scaas_sdk_checksum_method_userprofile_export() != 45086) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_scaas_sdk_checksum_method_userprofile_hide() != 39313) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_scaas_sdk_checksum_method_userprofile_lock() != 46659) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_scaas_sdk_checksum_method_userprofile_migrated_seeds() != 54109) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_scaas_sdk_checksum_method_userprofile_rename() != 29051) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_scaas_sdk_checksum_method_userprofile_sdk() != 26233) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_scaas_sdk_checksum_method_userprofile_set_passphrase() != 4087) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_scaas_sdk_checksum_method_userprofile_set_settings() != 56186) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_scaas_sdk_checksum_method_userprofile_settings() != 27400) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_scaas_sdk_checksum_method_userprofile_show() != 45403) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_scaas_sdk_checksum_method_userprofiles_create() != 42851) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_scaas_sdk_checksum_method_userprofiles_create_hidden() != 20466) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_scaas_sdk_checksum_method_userprofiles_delete_locked() != 48167) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_scaas_sdk_checksum_method_userprofiles_events() != 27539) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_scaas_sdk_checksum_method_userprofiles_hidden_matches() != 54752) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_scaas_sdk_checksum_method_userprofiles_import() != 55644) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_scaas_sdk_checksum_method_userprofiles_import_preview() != 59885) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_scaas_sdk_checksum_method_userprofiles_list() != 46714) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_scaas_sdk_checksum_method_userprofiles_open() != 59008) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_scaas_sdk_checksum_method_userprofiles_open_hidden() != 52379) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_scaas_sdk_checksum_method_userprofiles_open_hidden_match() != 53328) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_scaas_sdk_checksum_method_userprofiles_purge_tombstones() != 59884) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_scaas_sdk_checksum_method_userprofiles_rebuild_index() != 54828) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_scaas_sdk_checksum_method_importreview_accounts() != 1362) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_scaas_sdk_checksum_method_importreview_hidden() != 34953) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_scaas_sdk_checksum_method_importreview_name() != 40581) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_scaas_sdk_checksum_method_importreview_seeds() != 19018) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_scaas_sdk_checksum_method_importreview_settings() != 33723) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_scaas_sdk_checksum_method_seedbackup_challenge() != 21191) {
@@ -9019,6 +9380,358 @@ public object FfiConverterTypeForeignStore: FfiConverter<ForeignStore, Long> {
 
 
 /**
+ * An opened export (spec §10.1): the store's review (its payload in memory only, wiped at drop) with the seed and account
+ * counts of its keystore. No `Debug`.
+ */
+public interface ImportReviewInterface {
+    
+    /**
+     * The accounts of its keystore.
+     */
+    fun `accounts`(): kotlin.UInt
+    
+    /**
+     * Whether the exported profile was hidden.
+     */
+    fun `hidden`(): kotlin.Boolean
+    
+    /**
+     * The export's profile name, as a plain string of the foreign language (not wiped): for a hidden profile ([`Self::hidden`])
+     * that is its hidden name, which every other entry takes as a `SecretBytes` handle (wave-2 review F-7; the Rust API has
+     * the same shape); a caller drops it as soon as the user has seen it.
+     */
+    fun `name`(): kotlin.String
+    
+    /**
+     * The seeds of its keystore.
+     */
+    fun `seeds`(): kotlin.UInt
+    
+    /**
+     * Every setting with its item id, the kept ones marked (credential references are never listed).
+     */
+    fun `settings`(): List<ReviewItem>
+    
+    companion object
+}
+
+/**
+ * An opened export (spec §10.1): the store's review (its payload in memory only, wiped at drop) with the seed and account
+ * counts of its keystore. No `Debug`.
+ */
+open class ImportReview: Disposable, AutoCloseable, ImportReviewInterface
+{
+
+    @Suppress("UNUSED_PARAMETER")
+    /**
+     * @suppress
+     */
+    constructor(withHandle: UniffiWithHandle, handle: Long) {
+        this.handle = handle
+        this.cleanable = UniffiLib.CLEANER.register(this, UniffiCleanAction(handle))
+    }
+
+    /**
+     * @suppress
+     *
+     * This constructor can be used to instantiate a fake object. Only used for tests. Any
+     * attempt to actually use an object constructed this way will fail as there is no
+     * connected Rust object.
+     */
+    @Suppress("UNUSED_PARAMETER")
+    constructor(noHandle: NoHandle) {
+        this.handle = 0
+        this.cleanable = null
+    }
+
+    protected val handle: Long
+    protected val cleanable: UniffiCleaner.Cleanable?
+
+    private val wasDestroyed = AtomicBoolean(false)
+    private val callCounter = AtomicLong(1)
+
+    override fun destroy() {
+        // Only allow a single call to this method.
+        // TODO: maybe we should log a warning if called more than once?
+        if (this.wasDestroyed.compareAndSet(false, true)) {
+            // This decrement always matches the initial count of 1 given at creation time.
+            if (this.callCounter.decrementAndGet() == 0L) {
+                cleanable?.clean()
+            }
+        }
+    }
+
+    @Synchronized
+    override fun close() {
+        this.destroy()
+    }
+
+    internal inline fun <R> callWithHandle(block: (handle: Long) -> R): R {
+        // Check and increment the call counter, to keep the object alive.
+        // This needs a compare-and-set retry loop in case of concurrent updates.
+        do {
+            val c = this.callCounter.get()
+            if (c == 0L) {
+                throw IllegalStateException("${this.javaClass.simpleName} object has already been destroyed")
+            }
+            if (c == Long.MAX_VALUE) {
+                throw IllegalStateException("${this.javaClass.simpleName} call counter would overflow")
+            }
+        } while (! this.callCounter.compareAndSet(c, c + 1L))
+        // Now we can safely do the method call without the handle being freed concurrently.
+        try {
+            return block(this.uniffiCloneHandle())
+        } finally {
+            // This decrement always matches the increment we performed above.
+            if (this.callCounter.decrementAndGet() == 0L) {
+                cleanable?.clean()
+            }
+        }
+    }
+
+    // Use a static inner class instead of a closure so as not to accidentally
+    // capture `this` as part of the cleanable's action.
+    private class UniffiCleanAction(private val handle: Long) : Runnable {
+        override fun run() {
+            if (handle == 0.toLong()) {
+                // Fake object created with `NoHandle`, don't try to free.
+                return;
+            }
+            uniffiRustCall { status ->
+                UniffiLib.uniffi_scaas_sdk_fn_free_importreview(handle, status)
+            }
+        }
+    }
+
+    /**
+     * @suppress
+     */
+    fun uniffiCloneHandle(): Long {
+        if (handle == 0.toLong()) {
+            throw InternalException("uniffiCloneHandle() called on NoHandle object");
+        }
+        return uniffiRustCall() { status ->
+            UniffiLib.uniffi_scaas_sdk_fn_clone_importreview(handle, status)
+        }
+    }
+
+    
+    /**
+     * The accounts of its keystore.
+     */override fun `accounts`(): kotlin.UInt {
+            return FfiConverterUInt.lift(
+    callWithHandle {
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_scaas_sdk_fn_method_importreview_accounts(
+        it,
+        _status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * Whether the exported profile was hidden.
+     */override fun `hidden`(): kotlin.Boolean {
+            return FfiConverterBoolean.lift(
+    callWithHandle {
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_scaas_sdk_fn_method_importreview_hidden(
+        it,
+        _status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * The export's profile name, as a plain string of the foreign language (not wiped): for a hidden profile ([`Self::hidden`])
+     * that is its hidden name, which every other entry takes as a `SecretBytes` handle (wave-2 review F-7; the Rust API has
+     * the same shape); a caller drops it as soon as the user has seen it.
+     */override fun `name`(): kotlin.String {
+            return FfiConverterString.lift(
+    callWithHandle {
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_scaas_sdk_fn_method_importreview_name(
+        it,
+        _status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * The seeds of its keystore.
+     */override fun `seeds`(): kotlin.UInt {
+            return FfiConverterUInt.lift(
+    callWithHandle {
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_scaas_sdk_fn_method_importreview_seeds(
+        it,
+        _status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * Every setting with its item id, the kept ones marked (credential references are never listed).
+     */override fun `settings`(): List<ReviewItem> {
+            return FfiConverterSequenceTypeReviewItem.lift(
+    callWithHandle {
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_scaas_sdk_fn_method_importreview_settings(
+        it,
+        _status)
+}
+    }
+    )
+    }
+    
+
+    
+
+    
+
+
+    
+    
+    /**
+     * @suppress
+     */
+    companion object
+    
+}
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeImportReview: FfiConverter<ImportReview, Long> {
+    override fun lower(value: ImportReview): Long {
+        return value.uniffiCloneHandle()
+    }
+
+    override fun lift(value: Long): ImportReview {
+        return ImportReview(UniffiWithHandle, value)
+    }
+
+    override fun read(buf: ByteBuffer): ImportReview {
+        return lift(buf.getLong())
+    }
+
+    override fun allocationSize(value: ImportReview) = 8UL
+
+    override fun write(value: ImportReview, buf: ByteBuffer) {
+        buf.putLong(lower(value))
+    }
+}
+
+
+// This template implements a class for working with a Rust struct via a handle
+// to the live Rust struct on the other side of the FFI.
+//
+// There's some subtlety here, because we have to be careful not to operate on a Rust
+// struct after it has been dropped, and because we must expose a public API for freeing
+// theq Kotlin wrapper object in lieu of reliable finalizers. The core requirements are:
+//
+//   * Each instance holds an opaque handle to the underlying Rust struct.
+//     Method calls need to read this handle from the object's state and pass it in to
+//     the Rust FFI.
+//
+//   * When an instance is no longer needed, its handle should be passed to a
+//     special destructor function provided by the Rust FFI, which will drop the
+//     underlying Rust struct.
+//
+//   * Given an instance, calling code is expected to call the special
+//     `destroy` method in order to free it after use, either by calling it explicitly
+//     or by using a higher-level helper like the `use` method. Failing to do so risks
+//     leaking the underlying Rust struct.
+//
+//   * We can't assume that calling code will do the right thing, and must be prepared
+//     to handle Kotlin method calls executing concurrently with or even after a call to
+//     `destroy`, and to handle multiple (possibly concurrent!) calls to `destroy`.
+//
+//   * We must never allow Rust code to operate on the underlying Rust struct after
+//     the destructor has been called, and must never call the destructor more than once.
+//     Doing so may trigger memory unsafety.
+//
+//   * To mitigate many of the risks of leaking memory and use-after-free unsafety, a `Cleaner`
+//     is implemented to call the destructor when the Kotlin object becomes unreachable.
+//     This is done in a background thread. This is not a panacea, and client code should be aware that
+//      1. the thread may starve if some there are objects that have poorly performing
+//     `drop` methods or do significant work in their `drop` methods.
+//      2. the thread is shared across the whole library. This can be tuned by using `android_cleaner = true`,
+//         or `android = true` in the [`kotlin` section of the `uniffi.toml` file](https://mozilla.github.io/uniffi-rs/kotlin/configuration.html).
+//
+// If we try to implement this with mutual exclusion on access to the handle, there is the
+// possibility of a race between a method call and a concurrent call to `destroy`:
+//
+//    * Thread A starts a method call, reads the value of the handle, but is interrupted
+//      before it can pass the handle over the FFI to Rust.
+//    * Thread B calls `destroy` and frees the underlying Rust struct.
+//    * Thread A resumes, passing the already-read handle value to Rust and triggering
+//      a use-after-free.
+//
+// One possible solution would be to use a `ReadWriteLock`, with each method call taking
+// a read lock (and thus allowed to run concurrently) and the special `destroy` method
+// taking a write lock (and thus blocking on live method calls). However, we aim not to
+// generate methods with any hidden blocking semantics, and a `destroy` method that might
+// block if called incorrectly seems to meet that bar.
+//
+// So, we achieve our goals by giving each instance an associated `AtomicLong` counter to track
+// the number of in-flight method calls, and an `AtomicBoolean` flag to indicate whether `destroy`
+// has been called. These are updated according to the following rules:
+//
+//    * The initial value of the counter is 1, indicating a live object with no in-flight calls.
+//      The initial value for the flag is false.
+//
+//    * At the start of each method call, we atomically check the counter.
+//      If it is 0 then the underlying Rust struct has already been destroyed and the call is aborted.
+//      If it is nonzero them we atomically increment it by 1 and proceed with the method call.
+//
+//    * At the end of each method call, we atomically decrement and check the counter.
+//      If it has reached zero then we destroy the underlying Rust struct.
+//
+//    * When `destroy` is called, we atomically flip the flag from false to true.
+//      If the flag was already true we silently fail.
+//      Otherwise we atomically decrement and check the counter.
+//      If it has reached zero then we destroy the underlying Rust struct.
+//
+// Astute readers may observe that this all sounds very similar to the way that Rust's `Arc<T>` works,
+// and indeed it is, with the addition of a flag to guard against multiple calls to `destroy`.
+//
+// The overall effect is that the underlying Rust struct is destroyed only when `destroy` has been
+// called *and* all in-flight method calls have completed, avoiding violating any of the expectations
+// of the underlying Rust code.
+//
+// This makes a cleaner a better alternative to _not_ calling `destroy()` as
+// and when the object is finished with, but the abstraction is not perfect: if the Rust object's `drop`
+// method is slow, and/or there are many objects to cleanup, and it's on a low end Android device, then the cleaner
+// thread may be starved, and the app will leak memory.
+//
+// In this case, `destroy`ing manually may be a better solution.
+//
+// The cleaner can live side by side with the manual calling of `destroy`. In the order of responsiveness, uniffi objects
+// with Rust peers are reclaimed:
+//
+// 1. By calling the `destroy` method of the object, which calls `rustObject.free()`. If that doesn't happen:
+// 2. When the object becomes unreachable, AND the Cleaner thread gets to call `rustObject.free()`. If the thread is starved then:
+// 3. The memory is reclaimed when the process terminates.
+//
+// [1] https://stackoverflow.com/questions/24376768/can-java-finalize-an-object-when-it-is-still-in-scope/24380219
+//
+
+
+/**
  * Operations: quote, submit, follow (spec §13).
  */
 public interface OpInterface {
@@ -9040,6 +9753,8 @@ public interface OpInterface {
      */
     fun `blsMultiPopPartOk`(`keyData`: kotlin.String, `part`: BlsMultiPart): kotlin.Boolean
     
+    suspend fun `followImported`(`op`: kotlin.String)
+    
     suspend fun `handOff`(`prepared`: Prepared): SignedOpBlob
     
     suspend fun `importSigned`(`blob`: SignedOpBlob, `expect`: ImportExpect): Prepared
@@ -9052,9 +9767,13 @@ public interface OpInterface {
     
     suspend fun `quoteWithGas`(`prepared`: Prepared, `path`: SubmitPath, `gas`: kotlin.ULong): SubmitQuote
     
+    suspend fun `refusal`(`op`: kotlin.String): kotlin.String?
+    
     suspend fun `registerBlsMulti`(`chain`: kotlin.String, `keyData`: kotlin.String, `parts`: List<BlsMultiPart>, `quote`: SubmitQuote): kotlin.String
     
     suspend fun `resend`(`op`: kotlin.String, `quote`: SubmitQuote)
+    
+    suspend fun `resendImported`(`op`: kotlin.String, `quote`: SubmitQuote, `confirm`: ConfirmImportedResign)
     
     suspend fun `resume`(): kotlin.UInt
     
@@ -9239,6 +9958,28 @@ open class Op: Disposable, AutoCloseable, OpInterface
     
     @Throws(SdkException::class)
     @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `followImported`(`op`: kotlin.String) {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_scaas_sdk_fn_method_op_follow_imported(
+                uniffiHandle,
+                FfiConverterString.lower(`op`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_poll_void(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_complete_void(future, continuation) },
+        { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_void(future) },
+        // lift function
+        { Unit },
+        
+        // Error FFI converter
+        SdkException.ErrorHandler,
+    )
+    }
+
+    
+    @Throws(SdkException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
     override suspend fun `handOff`(`prepared`: Prepared) : SignedOpBlob {
         return uniffiRustCallAsync(
         callWithHandle { uniffiHandle ->
@@ -9365,6 +10106,27 @@ open class Op: Disposable, AutoCloseable, OpInterface
     
     @Throws(SdkException::class)
     @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `refusal`(`op`: kotlin.String) : kotlin.String? {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_scaas_sdk_fn_method_op_refusal(
+                uniffiHandle,
+                FfiConverterString.lower(`op`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, continuation) },
+        { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer(future) },
+        // lift function
+        { FfiConverterOptionalString.lift(it) },
+        // Error FFI converter
+        SdkException.ErrorHandler,
+    )
+    }
+
+    
+    @Throws(SdkException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
     override suspend fun `registerBlsMulti`(`chain`: kotlin.String, `keyData`: kotlin.String, `parts`: List<BlsMultiPart>, `quote`: SubmitQuote) : kotlin.String {
         return uniffiRustCallAsync(
         callWithHandle { uniffiHandle ->
@@ -9392,6 +10154,28 @@ open class Op: Disposable, AutoCloseable, OpInterface
             UniffiLib.uniffi_scaas_sdk_fn_method_op_resend(
                 uniffiHandle,
                 FfiConverterString.lower(`op`),FfiConverterTypeSubmitQuote.lower(`quote`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_poll_void(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_complete_void(future, continuation) },
+        { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_void(future) },
+        // lift function
+        { Unit },
+        
+        // Error FFI converter
+        SdkException.ErrorHandler,
+    )
+    }
+
+    
+    @Throws(SdkException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `resendImported`(`op`: kotlin.String, `quote`: SubmitQuote, `confirm`: ConfirmImportedResign) {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_scaas_sdk_fn_method_op_resend_imported(
+                uniffiHandle,
+                FfiConverterString.lower(`op`),FfiConverterTypeSubmitQuote.lower(`quote`),FfiConverterTypeConfirmImportedResign.lower(`confirm`),
             )
         },
         { future, callback, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_poll_void(future, callback, continuation) },
@@ -10200,6 +10984,399 @@ public object FfiConverterTypePreparedOrder: FfiConverter<PreparedOrder, Long> {
     override fun allocationSize(value: PreparedOrder) = 8UL
 
     override fun write(value: PreparedOrder, buf: ByteBuffer) {
+        buf.putLong(lower(value))
+    }
+}
+
+
+// This template implements a class for working with a Rust struct via a handle
+// to the live Rust struct on the other side of the FFI.
+//
+// There's some subtlety here, because we have to be careful not to operate on a Rust
+// struct after it has been dropped, and because we must expose a public API for freeing
+// theq Kotlin wrapper object in lieu of reliable finalizers. The core requirements are:
+//
+//   * Each instance holds an opaque handle to the underlying Rust struct.
+//     Method calls need to read this handle from the object's state and pass it in to
+//     the Rust FFI.
+//
+//   * When an instance is no longer needed, its handle should be passed to a
+//     special destructor function provided by the Rust FFI, which will drop the
+//     underlying Rust struct.
+//
+//   * Given an instance, calling code is expected to call the special
+//     `destroy` method in order to free it after use, either by calling it explicitly
+//     or by using a higher-level helper like the `use` method. Failing to do so risks
+//     leaking the underlying Rust struct.
+//
+//   * We can't assume that calling code will do the right thing, and must be prepared
+//     to handle Kotlin method calls executing concurrently with or even after a call to
+//     `destroy`, and to handle multiple (possibly concurrent!) calls to `destroy`.
+//
+//   * We must never allow Rust code to operate on the underlying Rust struct after
+//     the destructor has been called, and must never call the destructor more than once.
+//     Doing so may trigger memory unsafety.
+//
+//   * To mitigate many of the risks of leaking memory and use-after-free unsafety, a `Cleaner`
+//     is implemented to call the destructor when the Kotlin object becomes unreachable.
+//     This is done in a background thread. This is not a panacea, and client code should be aware that
+//      1. the thread may starve if some there are objects that have poorly performing
+//     `drop` methods or do significant work in their `drop` methods.
+//      2. the thread is shared across the whole library. This can be tuned by using `android_cleaner = true`,
+//         or `android = true` in the [`kotlin` section of the `uniffi.toml` file](https://mozilla.github.io/uniffi-rs/kotlin/configuration.html).
+//
+// If we try to implement this with mutual exclusion on access to the handle, there is the
+// possibility of a race between a method call and a concurrent call to `destroy`:
+//
+//    * Thread A starts a method call, reads the value of the handle, but is interrupted
+//      before it can pass the handle over the FFI to Rust.
+//    * Thread B calls `destroy` and frees the underlying Rust struct.
+//    * Thread A resumes, passing the already-read handle value to Rust and triggering
+//      a use-after-free.
+//
+// One possible solution would be to use a `ReadWriteLock`, with each method call taking
+// a read lock (and thus allowed to run concurrently) and the special `destroy` method
+// taking a write lock (and thus blocking on live method calls). However, we aim not to
+// generate methods with any hidden blocking semantics, and a `destroy` method that might
+// block if called incorrectly seems to meet that bar.
+//
+// So, we achieve our goals by giving each instance an associated `AtomicLong` counter to track
+// the number of in-flight method calls, and an `AtomicBoolean` flag to indicate whether `destroy`
+// has been called. These are updated according to the following rules:
+//
+//    * The initial value of the counter is 1, indicating a live object with no in-flight calls.
+//      The initial value for the flag is false.
+//
+//    * At the start of each method call, we atomically check the counter.
+//      If it is 0 then the underlying Rust struct has already been destroyed and the call is aborted.
+//      If it is nonzero them we atomically increment it by 1 and proceed with the method call.
+//
+//    * At the end of each method call, we atomically decrement and check the counter.
+//      If it has reached zero then we destroy the underlying Rust struct.
+//
+//    * When `destroy` is called, we atomically flip the flag from false to true.
+//      If the flag was already true we silently fail.
+//      Otherwise we atomically decrement and check the counter.
+//      If it has reached zero then we destroy the underlying Rust struct.
+//
+// Astute readers may observe that this all sounds very similar to the way that Rust's `Arc<T>` works,
+// and indeed it is, with the addition of a flag to guard against multiple calls to `destroy`.
+//
+// The overall effect is that the underlying Rust struct is destroyed only when `destroy` has been
+// called *and* all in-flight method calls have completed, avoiding violating any of the expectations
+// of the underlying Rust code.
+//
+// This makes a cleaner a better alternative to _not_ calling `destroy()` as
+// and when the object is finished with, but the abstraction is not perfect: if the Rust object's `drop`
+// method is slow, and/or there are many objects to cleanup, and it's on a low end Android device, then the cleaner
+// thread may be starved, and the app will leak memory.
+//
+// In this case, `destroy`ing manually may be a better solution.
+//
+// The cleaner can live side by side with the manual calling of `destroy`. In the order of responsiveness, uniffi objects
+// with Rust peers are reclaimed:
+//
+// 1. By calling the `destroy` method of the object, which calls `rustObject.free()`. If that doesn't happen:
+// 2. When the object becomes unreachable, AND the Cleaner thread gets to call `rustObject.free()`. If the thread is starved then:
+// 3. The memory is reclaimed when the process terminates.
+//
+// [1] https://stackoverflow.com/questions/24376768/can-java-finalize-an-object-when-it-is-still-in-scope/24380219
+//
+
+
+/**
+ * The app's keychain (spec §11; `scaas-profile`'s `ProfileKeychain`): the store's anchors, the `protected` marker and the
+ * platform key's item, small items named `scaas.profile.<id>.<what>`. Synchronous in both surfaces (the store calls it on a
+ * blocking thread); `remove` is the item's delete (a C++ keyword), and of an item that is not there succeeds (a protected open
+ * retries a stale item's removal and says it again while it fails: review F-8). Any error, a foreign exception too, is the
+ * store's `VaultIo`.
+ */
+public interface ProfileKeychain {
+    
+    fun `get`(`name`: kotlin.String): kotlin.ByteArray?
+    
+    fun `put`(`name`: kotlin.String, `bytes`: kotlin.ByteArray)
+    
+    fun `remove`(`name`: kotlin.String)
+    
+    companion object
+}
+
+/**
+ * The app's keychain (spec §11; `scaas-profile`'s `ProfileKeychain`): the store's anchors, the `protected` marker and the
+ * platform key's item, small items named `scaas.profile.<id>.<what>`. Synchronous in both surfaces (the store calls it on a
+ * blocking thread); `remove` is the item's delete (a C++ keyword), and of an item that is not there succeeds (a protected open
+ * retries a stale item's removal and says it again while it fails: review F-8). Any error, a foreign exception too, is the
+ * store's `VaultIo`.
+ */
+open class ProfileKeychainImpl: Disposable, AutoCloseable, ProfileKeychain
+{
+
+    @Suppress("UNUSED_PARAMETER")
+    /**
+     * @suppress
+     */
+    constructor(withHandle: UniffiWithHandle, handle: Long) {
+        this.handle = handle
+        this.cleanable = UniffiLib.CLEANER.register(this, UniffiCleanAction(handle))
+    }
+
+    /**
+     * @suppress
+     *
+     * This constructor can be used to instantiate a fake object. Only used for tests. Any
+     * attempt to actually use an object constructed this way will fail as there is no
+     * connected Rust object.
+     */
+    @Suppress("UNUSED_PARAMETER")
+    constructor(noHandle: NoHandle) {
+        this.handle = 0
+        this.cleanable = null
+    }
+
+    protected val handle: Long
+    protected val cleanable: UniffiCleaner.Cleanable?
+
+    private val wasDestroyed = AtomicBoolean(false)
+    private val callCounter = AtomicLong(1)
+
+    override fun destroy() {
+        // Only allow a single call to this method.
+        // TODO: maybe we should log a warning if called more than once?
+        if (this.wasDestroyed.compareAndSet(false, true)) {
+            // This decrement always matches the initial count of 1 given at creation time.
+            if (this.callCounter.decrementAndGet() == 0L) {
+                cleanable?.clean()
+            }
+        }
+    }
+
+    @Synchronized
+    override fun close() {
+        this.destroy()
+    }
+
+    internal inline fun <R> callWithHandle(block: (handle: Long) -> R): R {
+        // Check and increment the call counter, to keep the object alive.
+        // This needs a compare-and-set retry loop in case of concurrent updates.
+        do {
+            val c = this.callCounter.get()
+            if (c == 0L) {
+                throw IllegalStateException("${this.javaClass.simpleName} object has already been destroyed")
+            }
+            if (c == Long.MAX_VALUE) {
+                throw IllegalStateException("${this.javaClass.simpleName} call counter would overflow")
+            }
+        } while (! this.callCounter.compareAndSet(c, c + 1L))
+        // Now we can safely do the method call without the handle being freed concurrently.
+        try {
+            return block(this.uniffiCloneHandle())
+        } finally {
+            // This decrement always matches the increment we performed above.
+            if (this.callCounter.decrementAndGet() == 0L) {
+                cleanable?.clean()
+            }
+        }
+    }
+
+    // Use a static inner class instead of a closure so as not to accidentally
+    // capture `this` as part of the cleanable's action.
+    private class UniffiCleanAction(private val handle: Long) : Runnable {
+        override fun run() {
+            if (handle == 0.toLong()) {
+                // Fake object created with `NoHandle`, don't try to free.
+                return;
+            }
+            uniffiRustCall { status ->
+                UniffiLib.uniffi_scaas_sdk_fn_free_profilekeychain(handle, status)
+            }
+        }
+    }
+
+    /**
+     * @suppress
+     */
+    fun uniffiCloneHandle(): Long {
+        if (handle == 0.toLong()) {
+            throw InternalException("uniffiCloneHandle() called on NoHandle object");
+        }
+        return uniffiRustCall() { status ->
+            UniffiLib.uniffi_scaas_sdk_fn_clone_profilekeychain(handle, status)
+        }
+    }
+
+    
+    @Throws(StoreException::class)override fun `get`(`name`: kotlin.String): kotlin.ByteArray? {
+            return FfiConverterOptionalByteArray.lift(
+    callWithHandle {
+    uniffiRustCallWithError(StoreException) { _status ->
+    UniffiLib.uniffi_scaas_sdk_fn_method_profilekeychain_get(
+        it,
+        FfiConverterString.lower(`name`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    @Throws(StoreException::class)override fun `put`(`name`: kotlin.String, `bytes`: kotlin.ByteArray)
+        = 
+    callWithHandle {
+    uniffiRustCallWithError(StoreException) { _status ->
+    UniffiLib.uniffi_scaas_sdk_fn_method_profilekeychain_put(
+        it,
+        FfiConverterString.lower(`name`),FfiConverterByteArray.lower(`bytes`),_status)
+}
+    }
+    
+    
+
+    
+    @Throws(StoreException::class)override fun `remove`(`name`: kotlin.String)
+        = 
+    callWithHandle {
+    uniffiRustCallWithError(StoreException) { _status ->
+    UniffiLib.uniffi_scaas_sdk_fn_method_profilekeychain_remove(
+        it,
+        FfiConverterString.lower(`name`),_status)
+}
+    }
+    
+    
+
+    
+
+    
+
+
+    
+    
+    /**
+     * @suppress
+     */
+    companion object
+    
+}
+
+
+
+// Put the implementation in an object so we don't pollute the top-level namespace
+internal object uniffiCallbackInterfaceProfileKeychain {
+    internal object `get`: UniffiCallbackInterfaceProfileKeychainMethod0 {
+        override fun callback(`uniffiHandle`: Long,`name`: RustBuffer.ByValue,`uniffiOutReturn`: RustBuffer,uniffiCallStatus: UniffiRustCallStatus,) {
+            val uniffiObj = FfiConverterTypeProfileKeychain.handleMap.get(uniffiHandle)
+            val makeCall = { ->
+                uniffiObj.`get`(
+                    FfiConverterString.lift(`name`),
+                )
+            }
+            val writeReturn = { value: kotlin.ByteArray? -> uniffiOutReturn.setValue(FfiConverterOptionalByteArray.lower(value)) }
+            uniffiTraitInterfaceCallWithError(
+                uniffiCallStatus,
+                makeCall,
+                writeReturn,
+                { e: StoreException -> FfiConverterTypeStoreError.lower(e) }
+            )
+        }
+    }
+    internal object `put`: UniffiCallbackInterfaceProfileKeychainMethod1 {
+        override fun callback(`uniffiHandle`: Long,`name`: RustBuffer.ByValue,`bytes`: RustBuffer.ByValue,`uniffiOutReturn`: Pointer,uniffiCallStatus: UniffiRustCallStatus,) {
+            val uniffiObj = FfiConverterTypeProfileKeychain.handleMap.get(uniffiHandle)
+            val makeCall = { ->
+                uniffiObj.`put`(
+                    FfiConverterString.lift(`name`),
+                    FfiConverterByteArray.lift(`bytes`),
+                )
+            }
+            val writeReturn = { _: Unit -> Unit }
+            uniffiTraitInterfaceCallWithError(
+                uniffiCallStatus,
+                makeCall,
+                writeReturn,
+                { e: StoreException -> FfiConverterTypeStoreError.lower(e) }
+            )
+        }
+    }
+    internal object `remove`: UniffiCallbackInterfaceProfileKeychainMethod2 {
+        override fun callback(`uniffiHandle`: Long,`name`: RustBuffer.ByValue,`uniffiOutReturn`: Pointer,uniffiCallStatus: UniffiRustCallStatus,) {
+            val uniffiObj = FfiConverterTypeProfileKeychain.handleMap.get(uniffiHandle)
+            val makeCall = { ->
+                uniffiObj.`remove`(
+                    FfiConverterString.lift(`name`),
+                )
+            }
+            val writeReturn = { _: Unit -> Unit }
+            uniffiTraitInterfaceCallWithError(
+                uniffiCallStatus,
+                makeCall,
+                writeReturn,
+                { e: StoreException -> FfiConverterTypeStoreError.lower(e) }
+            )
+        }
+    }
+
+    internal object uniffiFree: UniffiCallbackInterfaceFree {
+        override fun callback(handle: Long) {
+            FfiConverterTypeProfileKeychain.handleMap.remove(handle)
+        }
+    }
+
+    internal object uniffiClone: UniffiCallbackInterfaceClone {
+        override fun callback(handle: Long): Long {
+            return FfiConverterTypeProfileKeychain.handleMap.clone(handle)
+        }
+    }
+
+    internal var vtable = UniffiVTableCallbackInterfaceProfileKeychain.UniffiByValue(
+        uniffiFree,
+        uniffiClone,
+        `get`,
+        `put`,
+        `remove`,
+    )
+
+    // Registers the foreign callback with the Rust side.
+    // This method is generated for each callback interface.
+    internal fun register(lib: UniffiLib) {
+        lib.uniffi_scaas_sdk_fn_init_callback_vtable_profilekeychain(vtable)
+    }
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeProfileKeychain: FfiConverter<ProfileKeychain, Long> {
+    internal val handleMap = UniffiHandleMap<ProfileKeychain>()
+
+    override fun lower(value: ProfileKeychain): Long {
+        if (value is ProfileKeychainImpl) {
+             // Rust-implemented object.  Clone the handle and return it
+            return value.uniffiCloneHandle()
+         } else {
+            // Kotlin object, generate a new vtable handle and return that.
+            return handleMap.insert(value)
+         }
+    }
+
+    override fun lift(value: Long): ProfileKeychain {
+        if ((value and 1.toLong()) == 0.toLong()) {
+            // Rust-generated handle, construct a new class that uses the handle to implement the
+            // interface
+            return ProfileKeychainImpl(UniffiWithHandle, value)
+        } else {
+            // Kotlin-generated handle, get the object from the handle map
+            return handleMap.remove(value)
+        }
+    }
+
+    override fun read(buf: ByteBuffer): ProfileKeychain {
+        return lift(buf.getLong())
+    }
+
+    override fun allocationSize(value: ProfileKeychain) = 8UL
+
+    override fun write(value: ProfileKeychain, buf: ByteBuffer) {
         buf.putLong(lower(value))
     }
 }
@@ -11959,6 +13136,1183 @@ public object FfiConverterTypeSubscription: FfiConverter<Subscription, Long> {
 
 
 /**
+ * An open profile (spec §11): its `Sdk`, its settings, its lock. Call `lock` when done with it: a profile object a
+ * garbage-collected language drops without it keeps the instance lock until its last handle is collected, so a re-open
+ * is `ProfileInUse` meanwhile (wave-2 review D-4). `sdk`: a second call returns the same `Sdk`, opened with the first
+ * call's config; a later call's config, its limits too, is not read (lock and open the profile again to change them;
+ * review B-7). A `*_blocking` call cancelled by its token returns `Cancelled` while its work goes on: one that commits (a
+ * passphrase set or changed, a hide, a show, a rename, a delete, settings written) may have completed; `list`, or an
+ * `open` with each passphrase, tells which (review D-4).
+ */
+public interface UserProfileInterface {
+    
+    suspend fun `acceptRollback`(`part`: ProfilePart, `name`: kotlin.String)
+    
+    suspend fun `changePassphrase`(`old`: SecretBytes, `new`: SecretBytes, `kdf`: KdfParams?)
+    
+    suspend fun `delete`(`confirm`: ConfirmDeleteProfile, `unbacked`: ConfirmDeleteUnbacked?)
+    
+    suspend fun `deletePreview`(): DeletePreview
+    
+    suspend fun `disablePlatformUnlock`()
+    
+    suspend fun `enablePlatformUnlock`(`passphrase`: SecretBytes, `policy`: KeyPolicy)
+    
+    suspend fun `export`(`confirm`: ConfirmExportProfile, `profilePassphrase`: SecretBytes, `exportPassphrase`: SecretBytes, `kdf`: KdfParams?, `target`: ExportTarget)
+    
+    suspend fun `hide`(`passphrase`: SecretBytes)
+    
+    suspend fun `lock`(): List<kotlin.String>
+    
+    suspend fun `migratedSeeds`(): MigratedSeeds?
+    
+    suspend fun `rename`(`name`: SecretBytes, `passphrase`: SecretBytes?)
+    
+    suspend fun `sdk`(`config`: ProfileSdkConfig): Sdk
+    
+    suspend fun `setPassphrase`(`passphrase`: SecretBytes, `kdf`: KdfParams?, `keepSettings`: kotlin.ByteArray?, `migrated`: ConfirmMigratedSeeds?)
+    
+    suspend fun `setSettings`(`settings`: ProfileSettings, `passphrase`: SecretBytes?)
+    
+    suspend fun `settings`(): ProfileSettings
+    
+    suspend fun `show`()
+    
+    companion object
+}
+
+/**
+ * An open profile (spec §11): its `Sdk`, its settings, its lock. Call `lock` when done with it: a profile object a
+ * garbage-collected language drops without it keeps the instance lock until its last handle is collected, so a re-open
+ * is `ProfileInUse` meanwhile (wave-2 review D-4). `sdk`: a second call returns the same `Sdk`, opened with the first
+ * call's config; a later call's config, its limits too, is not read (lock and open the profile again to change them;
+ * review B-7). A `*_blocking` call cancelled by its token returns `Cancelled` while its work goes on: one that commits (a
+ * passphrase set or changed, a hide, a show, a rename, a delete, settings written) may have completed; `list`, or an
+ * `open` with each passphrase, tells which (review D-4).
+ */
+open class UserProfile: Disposable, AutoCloseable, UserProfileInterface
+{
+
+    @Suppress("UNUSED_PARAMETER")
+    /**
+     * @suppress
+     */
+    constructor(withHandle: UniffiWithHandle, handle: Long) {
+        this.handle = handle
+        this.cleanable = UniffiLib.CLEANER.register(this, UniffiCleanAction(handle))
+    }
+
+    /**
+     * @suppress
+     *
+     * This constructor can be used to instantiate a fake object. Only used for tests. Any
+     * attempt to actually use an object constructed this way will fail as there is no
+     * connected Rust object.
+     */
+    @Suppress("UNUSED_PARAMETER")
+    constructor(noHandle: NoHandle) {
+        this.handle = 0
+        this.cleanable = null
+    }
+
+    protected val handle: Long
+    protected val cleanable: UniffiCleaner.Cleanable?
+
+    private val wasDestroyed = AtomicBoolean(false)
+    private val callCounter = AtomicLong(1)
+
+    override fun destroy() {
+        // Only allow a single call to this method.
+        // TODO: maybe we should log a warning if called more than once?
+        if (this.wasDestroyed.compareAndSet(false, true)) {
+            // This decrement always matches the initial count of 1 given at creation time.
+            if (this.callCounter.decrementAndGet() == 0L) {
+                cleanable?.clean()
+            }
+        }
+    }
+
+    @Synchronized
+    override fun close() {
+        this.destroy()
+    }
+
+    internal inline fun <R> callWithHandle(block: (handle: Long) -> R): R {
+        // Check and increment the call counter, to keep the object alive.
+        // This needs a compare-and-set retry loop in case of concurrent updates.
+        do {
+            val c = this.callCounter.get()
+            if (c == 0L) {
+                throw IllegalStateException("${this.javaClass.simpleName} object has already been destroyed")
+            }
+            if (c == Long.MAX_VALUE) {
+                throw IllegalStateException("${this.javaClass.simpleName} call counter would overflow")
+            }
+        } while (! this.callCounter.compareAndSet(c, c + 1L))
+        // Now we can safely do the method call without the handle being freed concurrently.
+        try {
+            return block(this.uniffiCloneHandle())
+        } finally {
+            // This decrement always matches the increment we performed above.
+            if (this.callCounter.decrementAndGet() == 0L) {
+                cleanable?.clean()
+            }
+        }
+    }
+
+    // Use a static inner class instead of a closure so as not to accidentally
+    // capture `this` as part of the cleanable's action.
+    private class UniffiCleanAction(private val handle: Long) : Runnable {
+        override fun run() {
+            if (handle == 0.toLong()) {
+                // Fake object created with `NoHandle`, don't try to free.
+                return;
+            }
+            uniffiRustCall { status ->
+                UniffiLib.uniffi_scaas_sdk_fn_free_userprofile(handle, status)
+            }
+        }
+    }
+
+    /**
+     * @suppress
+     */
+    fun uniffiCloneHandle(): Long {
+        if (handle == 0.toLong()) {
+            throw InternalException("uniffiCloneHandle() called on NoHandle object");
+        }
+        return uniffiRustCall() { status ->
+            UniffiLib.uniffi_scaas_sdk_fn_clone_userprofile(handle, status)
+        }
+    }
+
+    
+    @Throws(SdkException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `acceptRollback`(`part`: ProfilePart, `name`: kotlin.String) {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_scaas_sdk_fn_method_userprofile_accept_rollback(
+                uniffiHandle,
+                FfiConverterTypeProfilePart.lower(`part`),FfiConverterString.lower(`name`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_poll_void(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_complete_void(future, continuation) },
+        { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_void(future) },
+        // lift function
+        { Unit },
+        
+        // Error FFI converter
+        SdkException.ErrorHandler,
+    )
+    }
+
+    
+    @Throws(SdkException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `changePassphrase`(`old`: SecretBytes, `new`: SecretBytes, `kdf`: KdfParams?) {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_scaas_sdk_fn_method_userprofile_change_passphrase(
+                uniffiHandle,
+                FfiConverterTypeSecretBytes.lower(`old`),FfiConverterTypeSecretBytes.lower(`new`),FfiConverterOptionalTypeKdfParams.lower(`kdf`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_poll_void(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_complete_void(future, continuation) },
+        { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_void(future) },
+        // lift function
+        { Unit },
+        
+        // Error FFI converter
+        SdkException.ErrorHandler,
+    )
+    }
+
+    
+    @Throws(SdkException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `delete`(`confirm`: ConfirmDeleteProfile, `unbacked`: ConfirmDeleteUnbacked?) {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_scaas_sdk_fn_method_userprofile_delete(
+                uniffiHandle,
+                FfiConverterTypeConfirmDeleteProfile.lower(`confirm`),FfiConverterOptionalTypeConfirmDeleteUnbacked.lower(`unbacked`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_poll_void(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_complete_void(future, continuation) },
+        { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_void(future) },
+        // lift function
+        { Unit },
+        
+        // Error FFI converter
+        SdkException.ErrorHandler,
+    )
+    }
+
+    
+    @Throws(SdkException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `deletePreview`() : DeletePreview {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_scaas_sdk_fn_method_userprofile_delete_preview(
+                uniffiHandle,
+                
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, continuation) },
+        { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer(future) },
+        // lift function
+        { FfiConverterTypeDeletePreview.lift(it) },
+        // Error FFI converter
+        SdkException.ErrorHandler,
+    )
+    }
+
+    
+    @Throws(SdkException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `disablePlatformUnlock`() {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_scaas_sdk_fn_method_userprofile_disable_platform_unlock(
+                uniffiHandle,
+                
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_poll_void(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_complete_void(future, continuation) },
+        { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_void(future) },
+        // lift function
+        { Unit },
+        
+        // Error FFI converter
+        SdkException.ErrorHandler,
+    )
+    }
+
+    
+    @Throws(SdkException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `enablePlatformUnlock`(`passphrase`: SecretBytes, `policy`: KeyPolicy) {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_scaas_sdk_fn_method_userprofile_enable_platform_unlock(
+                uniffiHandle,
+                FfiConverterTypeSecretBytes.lower(`passphrase`),FfiConverterTypeKeyPolicy.lower(`policy`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_poll_void(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_complete_void(future, continuation) },
+        { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_void(future) },
+        // lift function
+        { Unit },
+        
+        // Error FFI converter
+        SdkException.ErrorHandler,
+    )
+    }
+
+    
+    @Throws(SdkException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `export`(`confirm`: ConfirmExportProfile, `profilePassphrase`: SecretBytes, `exportPassphrase`: SecretBytes, `kdf`: KdfParams?, `target`: ExportTarget) {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_scaas_sdk_fn_method_userprofile_export(
+                uniffiHandle,
+                FfiConverterTypeConfirmExportProfile.lower(`confirm`),FfiConverterTypeSecretBytes.lower(`profilePassphrase`),FfiConverterTypeSecretBytes.lower(`exportPassphrase`),FfiConverterOptionalTypeKdfParams.lower(`kdf`),FfiConverterTypeExportTarget.lower(`target`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_poll_void(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_complete_void(future, continuation) },
+        { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_void(future) },
+        // lift function
+        { Unit },
+        
+        // Error FFI converter
+        SdkException.ErrorHandler,
+    )
+    }
+
+    
+    @Throws(SdkException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `hide`(`passphrase`: SecretBytes) {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_scaas_sdk_fn_method_userprofile_hide(
+                uniffiHandle,
+                FfiConverterTypeSecretBytes.lower(`passphrase`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_poll_void(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_complete_void(future, continuation) },
+        { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_void(future) },
+        // lift function
+        { Unit },
+        
+        // Error FFI converter
+        SdkException.ErrorHandler,
+    )
+    }
+
+    
+    @Throws(SdkException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `lock`() : List<kotlin.String> {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_scaas_sdk_fn_method_userprofile_lock(
+                uniffiHandle,
+                
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, continuation) },
+        { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer(future) },
+        // lift function
+        { FfiConverterSequenceString.lift(it) },
+        // Error FFI converter
+        SdkException.ErrorHandler,
+    )
+    }
+
+    
+    @Throws(SdkException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `migratedSeeds`() : MigratedSeeds? {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_scaas_sdk_fn_method_userprofile_migrated_seeds(
+                uniffiHandle,
+                
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, continuation) },
+        { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer(future) },
+        // lift function
+        { FfiConverterOptionalTypeMigratedSeeds.lift(it) },
+        // Error FFI converter
+        SdkException.ErrorHandler,
+    )
+    }
+
+    
+    @Throws(SdkException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `rename`(`name`: SecretBytes, `passphrase`: SecretBytes?) {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_scaas_sdk_fn_method_userprofile_rename(
+                uniffiHandle,
+                FfiConverterTypeSecretBytes.lower(`name`),FfiConverterOptionalTypeSecretBytes.lower(`passphrase`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_poll_void(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_complete_void(future, continuation) },
+        { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_void(future) },
+        // lift function
+        { Unit },
+        
+        // Error FFI converter
+        SdkException.ErrorHandler,
+    )
+    }
+
+    
+    @Throws(SdkException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `sdk`(`config`: ProfileSdkConfig) : Sdk {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_scaas_sdk_fn_method_userprofile_sdk(
+                uniffiHandle,
+                FfiConverterTypeProfileSdkConfig.lower(`config`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_poll_u64(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_complete_u64(future, continuation) },
+        { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_u64(future) },
+        // lift function
+        { FfiConverterTypeSdk.lift(it) },
+        // Error FFI converter
+        SdkException.ErrorHandler,
+    )
+    }
+
+    
+    @Throws(SdkException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `setPassphrase`(`passphrase`: SecretBytes, `kdf`: KdfParams?, `keepSettings`: kotlin.ByteArray?, `migrated`: ConfirmMigratedSeeds?) {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_scaas_sdk_fn_method_userprofile_set_passphrase(
+                uniffiHandle,
+                FfiConverterTypeSecretBytes.lower(`passphrase`),FfiConverterOptionalTypeKdfParams.lower(`kdf`),FfiConverterOptionalByteArray.lower(`keepSettings`),FfiConverterOptionalTypeConfirmMigratedSeeds.lower(`migrated`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_poll_void(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_complete_void(future, continuation) },
+        { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_void(future) },
+        // lift function
+        { Unit },
+        
+        // Error FFI converter
+        SdkException.ErrorHandler,
+    )
+    }
+
+    
+    @Throws(SdkException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `setSettings`(`settings`: ProfileSettings, `passphrase`: SecretBytes?) {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_scaas_sdk_fn_method_userprofile_set_settings(
+                uniffiHandle,
+                FfiConverterTypeProfileSettings.lower(`settings`),FfiConverterOptionalTypeSecretBytes.lower(`passphrase`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_poll_void(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_complete_void(future, continuation) },
+        { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_void(future) },
+        // lift function
+        { Unit },
+        
+        // Error FFI converter
+        SdkException.ErrorHandler,
+    )
+    }
+
+    
+    @Throws(SdkException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `settings`() : ProfileSettings {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_scaas_sdk_fn_method_userprofile_settings(
+                uniffiHandle,
+                
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, continuation) },
+        { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer(future) },
+        // lift function
+        { FfiConverterTypeProfileSettings.lift(it) },
+        // Error FFI converter
+        SdkException.ErrorHandler,
+    )
+    }
+
+    
+    @Throws(SdkException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `show`() {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_scaas_sdk_fn_method_userprofile_show(
+                uniffiHandle,
+                
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_poll_void(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_complete_void(future, continuation) },
+        { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_void(future) },
+        // lift function
+        { Unit },
+        
+        // Error FFI converter
+        SdkException.ErrorHandler,
+    )
+    }
+
+    
+
+    
+
+
+    
+    
+    /**
+     * @suppress
+     */
+    companion object
+    
+}
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeUserProfile: FfiConverter<UserProfile, Long> {
+    override fun lower(value: UserProfile): Long {
+        return value.uniffiCloneHandle()
+    }
+
+    override fun lift(value: Long): UserProfile {
+        return UserProfile(UniffiWithHandle, value)
+    }
+
+    override fun read(buf: ByteBuffer): UserProfile {
+        return lift(buf.getLong())
+    }
+
+    override fun allocationSize(value: UserProfile) = 8UL
+
+    override fun write(value: UserProfile, buf: ByteBuffer) {
+        buf.putLong(lower(value))
+    }
+}
+
+
+// This template implements a class for working with a Rust struct via a handle
+// to the live Rust struct on the other side of the FFI.
+//
+// There's some subtlety here, because we have to be careful not to operate on a Rust
+// struct after it has been dropped, and because we must expose a public API for freeing
+// theq Kotlin wrapper object in lieu of reliable finalizers. The core requirements are:
+//
+//   * Each instance holds an opaque handle to the underlying Rust struct.
+//     Method calls need to read this handle from the object's state and pass it in to
+//     the Rust FFI.
+//
+//   * When an instance is no longer needed, its handle should be passed to a
+//     special destructor function provided by the Rust FFI, which will drop the
+//     underlying Rust struct.
+//
+//   * Given an instance, calling code is expected to call the special
+//     `destroy` method in order to free it after use, either by calling it explicitly
+//     or by using a higher-level helper like the `use` method. Failing to do so risks
+//     leaking the underlying Rust struct.
+//
+//   * We can't assume that calling code will do the right thing, and must be prepared
+//     to handle Kotlin method calls executing concurrently with or even after a call to
+//     `destroy`, and to handle multiple (possibly concurrent!) calls to `destroy`.
+//
+//   * We must never allow Rust code to operate on the underlying Rust struct after
+//     the destructor has been called, and must never call the destructor more than once.
+//     Doing so may trigger memory unsafety.
+//
+//   * To mitigate many of the risks of leaking memory and use-after-free unsafety, a `Cleaner`
+//     is implemented to call the destructor when the Kotlin object becomes unreachable.
+//     This is done in a background thread. This is not a panacea, and client code should be aware that
+//      1. the thread may starve if some there are objects that have poorly performing
+//     `drop` methods or do significant work in their `drop` methods.
+//      2. the thread is shared across the whole library. This can be tuned by using `android_cleaner = true`,
+//         or `android = true` in the [`kotlin` section of the `uniffi.toml` file](https://mozilla.github.io/uniffi-rs/kotlin/configuration.html).
+//
+// If we try to implement this with mutual exclusion on access to the handle, there is the
+// possibility of a race between a method call and a concurrent call to `destroy`:
+//
+//    * Thread A starts a method call, reads the value of the handle, but is interrupted
+//      before it can pass the handle over the FFI to Rust.
+//    * Thread B calls `destroy` and frees the underlying Rust struct.
+//    * Thread A resumes, passing the already-read handle value to Rust and triggering
+//      a use-after-free.
+//
+// One possible solution would be to use a `ReadWriteLock`, with each method call taking
+// a read lock (and thus allowed to run concurrently) and the special `destroy` method
+// taking a write lock (and thus blocking on live method calls). However, we aim not to
+// generate methods with any hidden blocking semantics, and a `destroy` method that might
+// block if called incorrectly seems to meet that bar.
+//
+// So, we achieve our goals by giving each instance an associated `AtomicLong` counter to track
+// the number of in-flight method calls, and an `AtomicBoolean` flag to indicate whether `destroy`
+// has been called. These are updated according to the following rules:
+//
+//    * The initial value of the counter is 1, indicating a live object with no in-flight calls.
+//      The initial value for the flag is false.
+//
+//    * At the start of each method call, we atomically check the counter.
+//      If it is 0 then the underlying Rust struct has already been destroyed and the call is aborted.
+//      If it is nonzero them we atomically increment it by 1 and proceed with the method call.
+//
+//    * At the end of each method call, we atomically decrement and check the counter.
+//      If it has reached zero then we destroy the underlying Rust struct.
+//
+//    * When `destroy` is called, we atomically flip the flag from false to true.
+//      If the flag was already true we silently fail.
+//      Otherwise we atomically decrement and check the counter.
+//      If it has reached zero then we destroy the underlying Rust struct.
+//
+// Astute readers may observe that this all sounds very similar to the way that Rust's `Arc<T>` works,
+// and indeed it is, with the addition of a flag to guard against multiple calls to `destroy`.
+//
+// The overall effect is that the underlying Rust struct is destroyed only when `destroy` has been
+// called *and* all in-flight method calls have completed, avoiding violating any of the expectations
+// of the underlying Rust code.
+//
+// This makes a cleaner a better alternative to _not_ calling `destroy()` as
+// and when the object is finished with, but the abstraction is not perfect: if the Rust object's `drop`
+// method is slow, and/or there are many objects to cleanup, and it's on a low end Android device, then the cleaner
+// thread may be starved, and the app will leak memory.
+//
+// In this case, `destroy`ing manually may be a better solution.
+//
+// The cleaner can live side by side with the manual calling of `destroy`. In the order of responsiveness, uniffi objects
+// with Rust peers are reclaimed:
+//
+// 1. By calling the `destroy` method of the object, which calls `rustObject.free()`. If that doesn't happen:
+// 2. When the object becomes unreachable, AND the Cleaner thread gets to call `rustObject.free()`. If the thread is starved then:
+// 3. The memory is reclaimed when the process terminates.
+//
+// [1] https://stackoverflow.com/questions/24376768/can-java-finalize-an-object-when-it-is-still-in-scope/24380219
+//
+
+
+/**
+ * The profiles of one root (spec §10, §11). A `*_blocking` call cancelled by its token returns `Cancelled` while its
+ * work goes on: one that commits (a delete, an import) may have completed; `list` tells which (wave-2 review D-4).
+ */
+public interface UserProfilesInterface {
+    
+    suspend fun `create`(`name`: kotlin.String): UserProfileInfo
+    
+    suspend fun `createHidden`(`name`: SecretBytes, `passphrase`: SecretBytes, `kdf`: KdfParams?): UserProfile
+    
+    suspend fun `deleteLocked`(`id`: kotlin.String, `confirm`: ConfirmDeleteProfile, `unreadable`: ConfirmDeleteUnreadable)
+    
+    /**
+     * The events since the last call (no id, no name): `ProfileIndexMismatch`, `ProfileRollback`, `ProfileDamaged`,
+     * `ProfileKeychainStale` (review E-8: a list call, not a subscription).
+     */
+    fun `events`(): List<Event>
+    
+    suspend fun `hiddenMatches`(`name`: SecretBytes, `passphrase`: SecretBytes): List<HiddenMatch>
+    
+    suspend fun `import`(`review`: ImportReview, `choices`: ImportChoices, `profilePassphrase`: SecretBytes, `name`: kotlin.String?): UserProfileInfo
+    
+    suspend fun `importPreview`(`source`: ImportSource, `exportPassphrase`: SecretBytes): ImportReview
+    
+    suspend fun `list`(): List<UserProfileInfo>
+    
+    suspend fun `open`(`id`: kotlin.String, `unlock`: ProfileUnlock?): UserProfile
+    
+    suspend fun `openHidden`(`name`: SecretBytes, `passphrase`: SecretBytes): UserProfile
+    
+    suspend fun `openHiddenMatch`(`name`: SecretBytes, `passphrase`: SecretBytes, `choice`: HiddenMatch): UserProfile
+    
+    suspend fun `purgeTombstones`(`confirm`: ConfirmPurgeTombstones)
+    
+    suspend fun `rebuildIndex`(`confirm`: ConfirmRebuildIndex)
+    
+    companion object
+}
+
+/**
+ * The profiles of one root (spec §10, §11). A `*_blocking` call cancelled by its token returns `Cancelled` while its
+ * work goes on: one that commits (a delete, an import) may have completed; `list` tells which (wave-2 review D-4).
+ */
+open class UserProfiles: Disposable, AutoCloseable, UserProfilesInterface
+{
+
+    @Suppress("UNUSED_PARAMETER")
+    /**
+     * @suppress
+     */
+    constructor(withHandle: UniffiWithHandle, handle: Long) {
+        this.handle = handle
+        this.cleanable = UniffiLib.CLEANER.register(this, UniffiCleanAction(handle))
+    }
+
+    /**
+     * @suppress
+     *
+     * This constructor can be used to instantiate a fake object. Only used for tests. Any
+     * attempt to actually use an object constructed this way will fail as there is no
+     * connected Rust object.
+     */
+    @Suppress("UNUSED_PARAMETER")
+    constructor(noHandle: NoHandle) {
+        this.handle = 0
+        this.cleanable = null
+    }
+
+    protected val handle: Long
+    protected val cleanable: UniffiCleaner.Cleanable?
+
+    private val wasDestroyed = AtomicBoolean(false)
+    private val callCounter = AtomicLong(1)
+
+    override fun destroy() {
+        // Only allow a single call to this method.
+        // TODO: maybe we should log a warning if called more than once?
+        if (this.wasDestroyed.compareAndSet(false, true)) {
+            // This decrement always matches the initial count of 1 given at creation time.
+            if (this.callCounter.decrementAndGet() == 0L) {
+                cleanable?.clean()
+            }
+        }
+    }
+
+    @Synchronized
+    override fun close() {
+        this.destroy()
+    }
+
+    internal inline fun <R> callWithHandle(block: (handle: Long) -> R): R {
+        // Check and increment the call counter, to keep the object alive.
+        // This needs a compare-and-set retry loop in case of concurrent updates.
+        do {
+            val c = this.callCounter.get()
+            if (c == 0L) {
+                throw IllegalStateException("${this.javaClass.simpleName} object has already been destroyed")
+            }
+            if (c == Long.MAX_VALUE) {
+                throw IllegalStateException("${this.javaClass.simpleName} call counter would overflow")
+            }
+        } while (! this.callCounter.compareAndSet(c, c + 1L))
+        // Now we can safely do the method call without the handle being freed concurrently.
+        try {
+            return block(this.uniffiCloneHandle())
+        } finally {
+            // This decrement always matches the increment we performed above.
+            if (this.callCounter.decrementAndGet() == 0L) {
+                cleanable?.clean()
+            }
+        }
+    }
+
+    // Use a static inner class instead of a closure so as not to accidentally
+    // capture `this` as part of the cleanable's action.
+    private class UniffiCleanAction(private val handle: Long) : Runnable {
+        override fun run() {
+            if (handle == 0.toLong()) {
+                // Fake object created with `NoHandle`, don't try to free.
+                return;
+            }
+            uniffiRustCall { status ->
+                UniffiLib.uniffi_scaas_sdk_fn_free_userprofiles(handle, status)
+            }
+        }
+    }
+
+    /**
+     * @suppress
+     */
+    fun uniffiCloneHandle(): Long {
+        if (handle == 0.toLong()) {
+            throw InternalException("uniffiCloneHandle() called on NoHandle object");
+        }
+        return uniffiRustCall() { status ->
+            UniffiLib.uniffi_scaas_sdk_fn_clone_userprofiles(handle, status)
+        }
+    }
+
+    
+    @Throws(SdkException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `create`(`name`: kotlin.String) : UserProfileInfo {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_scaas_sdk_fn_method_userprofiles_create(
+                uniffiHandle,
+                FfiConverterString.lower(`name`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, continuation) },
+        { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer(future) },
+        // lift function
+        { FfiConverterTypeUserProfileInfo.lift(it) },
+        // Error FFI converter
+        SdkException.ErrorHandler,
+    )
+    }
+
+    
+    @Throws(SdkException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `createHidden`(`name`: SecretBytes, `passphrase`: SecretBytes, `kdf`: KdfParams?) : UserProfile {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_scaas_sdk_fn_method_userprofiles_create_hidden(
+                uniffiHandle,
+                FfiConverterTypeSecretBytes.lower(`name`),FfiConverterTypeSecretBytes.lower(`passphrase`),FfiConverterOptionalTypeKdfParams.lower(`kdf`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_poll_u64(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_complete_u64(future, continuation) },
+        { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_u64(future) },
+        // lift function
+        { FfiConverterTypeUserProfile.lift(it) },
+        // Error FFI converter
+        SdkException.ErrorHandler,
+    )
+    }
+
+    
+    @Throws(SdkException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `deleteLocked`(`id`: kotlin.String, `confirm`: ConfirmDeleteProfile, `unreadable`: ConfirmDeleteUnreadable) {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_scaas_sdk_fn_method_userprofiles_delete_locked(
+                uniffiHandle,
+                FfiConverterString.lower(`id`),FfiConverterTypeConfirmDeleteProfile.lower(`confirm`),FfiConverterTypeConfirmDeleteUnreadable.lower(`unreadable`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_poll_void(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_complete_void(future, continuation) },
+        { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_void(future) },
+        // lift function
+        { Unit },
+        
+        // Error FFI converter
+        SdkException.ErrorHandler,
+    )
+    }
+
+    
+    /**
+     * The events since the last call (no id, no name): `ProfileIndexMismatch`, `ProfileRollback`, `ProfileDamaged`,
+     * `ProfileKeychainStale` (review E-8: a list call, not a subscription).
+     */override fun `events`(): List<Event> {
+            return FfiConverterSequenceTypeEvent.lift(
+    callWithHandle {
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_scaas_sdk_fn_method_userprofiles_events(
+        it,
+        _status)
+}
+    }
+    )
+    }
+    
+
+    
+    @Throws(SdkException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `hiddenMatches`(`name`: SecretBytes, `passphrase`: SecretBytes) : List<HiddenMatch> {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_scaas_sdk_fn_method_userprofiles_hidden_matches(
+                uniffiHandle,
+                FfiConverterTypeSecretBytes.lower(`name`),FfiConverterTypeSecretBytes.lower(`passphrase`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, continuation) },
+        { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer(future) },
+        // lift function
+        { FfiConverterSequenceTypeHiddenMatch.lift(it) },
+        // Error FFI converter
+        SdkException.ErrorHandler,
+    )
+    }
+
+    
+    @Throws(SdkException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `import`(`review`: ImportReview, `choices`: ImportChoices, `profilePassphrase`: SecretBytes, `name`: kotlin.String?) : UserProfileInfo {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_scaas_sdk_fn_method_userprofiles_import(
+                uniffiHandle,
+                FfiConverterTypeImportReview.lower(`review`),FfiConverterTypeImportChoices.lower(`choices`),FfiConverterTypeSecretBytes.lower(`profilePassphrase`),FfiConverterOptionalString.lower(`name`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, continuation) },
+        { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer(future) },
+        // lift function
+        { FfiConverterTypeUserProfileInfo.lift(it) },
+        // Error FFI converter
+        SdkException.ErrorHandler,
+    )
+    }
+
+    
+    @Throws(SdkException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `importPreview`(`source`: ImportSource, `exportPassphrase`: SecretBytes) : ImportReview {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_scaas_sdk_fn_method_userprofiles_import_preview(
+                uniffiHandle,
+                FfiConverterTypeImportSource.lower(`source`),FfiConverterTypeSecretBytes.lower(`exportPassphrase`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_poll_u64(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_complete_u64(future, continuation) },
+        { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_u64(future) },
+        // lift function
+        { FfiConverterTypeImportReview.lift(it) },
+        // Error FFI converter
+        SdkException.ErrorHandler,
+    )
+    }
+
+    
+    @Throws(SdkException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `list`() : List<UserProfileInfo> {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_scaas_sdk_fn_method_userprofiles_list(
+                uniffiHandle,
+                
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, continuation) },
+        { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer(future) },
+        // lift function
+        { FfiConverterSequenceTypeUserProfileInfo.lift(it) },
+        // Error FFI converter
+        SdkException.ErrorHandler,
+    )
+    }
+
+    
+    @Throws(SdkException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `open`(`id`: kotlin.String, `unlock`: ProfileUnlock?) : UserProfile {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_scaas_sdk_fn_method_userprofiles_open(
+                uniffiHandle,
+                FfiConverterString.lower(`id`),FfiConverterOptionalTypeProfileUnlock.lower(`unlock`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_poll_u64(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_complete_u64(future, continuation) },
+        { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_u64(future) },
+        // lift function
+        { FfiConverterTypeUserProfile.lift(it) },
+        // Error FFI converter
+        SdkException.ErrorHandler,
+    )
+    }
+
+    
+    @Throws(SdkException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `openHidden`(`name`: SecretBytes, `passphrase`: SecretBytes) : UserProfile {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_scaas_sdk_fn_method_userprofiles_open_hidden(
+                uniffiHandle,
+                FfiConverterTypeSecretBytes.lower(`name`),FfiConverterTypeSecretBytes.lower(`passphrase`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_poll_u64(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_complete_u64(future, continuation) },
+        { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_u64(future) },
+        // lift function
+        { FfiConverterTypeUserProfile.lift(it) },
+        // Error FFI converter
+        SdkException.ErrorHandler,
+    )
+    }
+
+    
+    @Throws(SdkException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `openHiddenMatch`(`name`: SecretBytes, `passphrase`: SecretBytes, `choice`: HiddenMatch) : UserProfile {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_scaas_sdk_fn_method_userprofiles_open_hidden_match(
+                uniffiHandle,
+                FfiConverterTypeSecretBytes.lower(`name`),FfiConverterTypeSecretBytes.lower(`passphrase`),FfiConverterTypeHiddenMatch.lower(`choice`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_poll_u64(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_complete_u64(future, continuation) },
+        { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_u64(future) },
+        // lift function
+        { FfiConverterTypeUserProfile.lift(it) },
+        // Error FFI converter
+        SdkException.ErrorHandler,
+    )
+    }
+
+    
+    @Throws(SdkException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `purgeTombstones`(`confirm`: ConfirmPurgeTombstones) {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_scaas_sdk_fn_method_userprofiles_purge_tombstones(
+                uniffiHandle,
+                FfiConverterTypeConfirmPurgeTombstones.lower(`confirm`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_poll_void(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_complete_void(future, continuation) },
+        { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_void(future) },
+        // lift function
+        { Unit },
+        
+        // Error FFI converter
+        SdkException.ErrorHandler,
+    )
+    }
+
+    
+    @Throws(SdkException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `rebuildIndex`(`confirm`: ConfirmRebuildIndex) {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_scaas_sdk_fn_method_userprofiles_rebuild_index(
+                uniffiHandle,
+                FfiConverterTypeConfirmRebuildIndex.lower(`confirm`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_poll_void(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_complete_void(future, continuation) },
+        { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_void(future) },
+        // lift function
+        { Unit },
+        
+        // Error FFI converter
+        SdkException.ErrorHandler,
+    )
+    }
+
+    
+
+    
+
+
+    
+    
+    /**
+     * @suppress
+     */
+    companion object
+    
+}
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeUserProfiles: FfiConverter<UserProfiles, Long> {
+    override fun lower(value: UserProfiles): Long {
+        return value.uniffiCloneHandle()
+    }
+
+    override fun lift(value: Long): UserProfiles {
+        return UserProfiles(UniffiWithHandle, value)
+    }
+
+    override fun read(buf: ByteBuffer): UserProfiles {
+        return lift(buf.getLong())
+    }
+
+    override fun allocationSize(value: UserProfiles) = 8UL
+
+    override fun write(value: UserProfiles, buf: ByteBuffer) {
+        buf.putLong(lower(value))
+    }
+}
+
+
+// This template implements a class for working with a Rust struct via a handle
+// to the live Rust struct on the other side of the FFI.
+//
+// There's some subtlety here, because we have to be careful not to operate on a Rust
+// struct after it has been dropped, and because we must expose a public API for freeing
+// theq Kotlin wrapper object in lieu of reliable finalizers. The core requirements are:
+//
+//   * Each instance holds an opaque handle to the underlying Rust struct.
+//     Method calls need to read this handle from the object's state and pass it in to
+//     the Rust FFI.
+//
+//   * When an instance is no longer needed, its handle should be passed to a
+//     special destructor function provided by the Rust FFI, which will drop the
+//     underlying Rust struct.
+//
+//   * Given an instance, calling code is expected to call the special
+//     `destroy` method in order to free it after use, either by calling it explicitly
+//     or by using a higher-level helper like the `use` method. Failing to do so risks
+//     leaking the underlying Rust struct.
+//
+//   * We can't assume that calling code will do the right thing, and must be prepared
+//     to handle Kotlin method calls executing concurrently with or even after a call to
+//     `destroy`, and to handle multiple (possibly concurrent!) calls to `destroy`.
+//
+//   * We must never allow Rust code to operate on the underlying Rust struct after
+//     the destructor has been called, and must never call the destructor more than once.
+//     Doing so may trigger memory unsafety.
+//
+//   * To mitigate many of the risks of leaking memory and use-after-free unsafety, a `Cleaner`
+//     is implemented to call the destructor when the Kotlin object becomes unreachable.
+//     This is done in a background thread. This is not a panacea, and client code should be aware that
+//      1. the thread may starve if some there are objects that have poorly performing
+//     `drop` methods or do significant work in their `drop` methods.
+//      2. the thread is shared across the whole library. This can be tuned by using `android_cleaner = true`,
+//         or `android = true` in the [`kotlin` section of the `uniffi.toml` file](https://mozilla.github.io/uniffi-rs/kotlin/configuration.html).
+//
+// If we try to implement this with mutual exclusion on access to the handle, there is the
+// possibility of a race between a method call and a concurrent call to `destroy`:
+//
+//    * Thread A starts a method call, reads the value of the handle, but is interrupted
+//      before it can pass the handle over the FFI to Rust.
+//    * Thread B calls `destroy` and frees the underlying Rust struct.
+//    * Thread A resumes, passing the already-read handle value to Rust and triggering
+//      a use-after-free.
+//
+// One possible solution would be to use a `ReadWriteLock`, with each method call taking
+// a read lock (and thus allowed to run concurrently) and the special `destroy` method
+// taking a write lock (and thus blocking on live method calls). However, we aim not to
+// generate methods with any hidden blocking semantics, and a `destroy` method that might
+// block if called incorrectly seems to meet that bar.
+//
+// So, we achieve our goals by giving each instance an associated `AtomicLong` counter to track
+// the number of in-flight method calls, and an `AtomicBoolean` flag to indicate whether `destroy`
+// has been called. These are updated according to the following rules:
+//
+//    * The initial value of the counter is 1, indicating a live object with no in-flight calls.
+//      The initial value for the flag is false.
+//
+//    * At the start of each method call, we atomically check the counter.
+//      If it is 0 then the underlying Rust struct has already been destroyed and the call is aborted.
+//      If it is nonzero them we atomically increment it by 1 and proceed with the method call.
+//
+//    * At the end of each method call, we atomically decrement and check the counter.
+//      If it has reached zero then we destroy the underlying Rust struct.
+//
+//    * When `destroy` is called, we atomically flip the flag from false to true.
+//      If the flag was already true we silently fail.
+//      Otherwise we atomically decrement and check the counter.
+//      If it has reached zero then we destroy the underlying Rust struct.
+//
+// Astute readers may observe that this all sounds very similar to the way that Rust's `Arc<T>` works,
+// and indeed it is, with the addition of a flag to guard against multiple calls to `destroy`.
+//
+// The overall effect is that the underlying Rust struct is destroyed only when `destroy` has been
+// called *and* all in-flight method calls have completed, avoiding violating any of the expectations
+// of the underlying Rust code.
+//
+// This makes a cleaner a better alternative to _not_ calling `destroy()` as
+// and when the object is finished with, but the abstraction is not perfect: if the Rust object's `drop`
+// method is slow, and/or there are many objects to cleanup, and it's on a low end Android device, then the cleaner
+// thread may be starved, and the app will leak memory.
+//
+// In this case, `destroy`ing manually may be a better solution.
+//
+// The cleaner can live side by side with the manual calling of `destroy`. In the order of responsiveness, uniffi objects
+// with Rust peers are reclaimed:
+//
+// 1. By calling the `destroy` method of the object, which calls `rustObject.free()`. If that doesn't happen:
+// 2. When the object becomes unreachable, AND the Cleaner thread gets to call `rustObject.free()`. If the thread is starved then:
+// 3. The memory is reclaimed when the process terminates.
+//
+// [1] https://stackoverflow.com/questions/24376768/can-java-finalize-an-object-when-it-is-still-in-scope/24380219
+//
+
+
+/**
  * Seeds (spec §6).
  */
 public interface VaultInterface {
@@ -12005,6 +14359,10 @@ public interface VaultInterface {
      */
     suspend fun `lockAll`(): List<kotlin.String>
     
+    suspend fun `lockKey`(`seed`: kotlin.String, `key`: ImportedKey)
+    
+    suspend fun `lockKeySeparately`(`seed`: kotlin.String, `key`: ImportedKey, `keyPassphrase`: SecretBytes)
+    
     /**
      * The memory protection of an unlocked seed's arena.
      */
@@ -12026,6 +14384,8 @@ public interface VaultInterface {
     fun `signatureFromCompact`(`sig`: SecretBytes): SecretBytes
     
     suspend fun `unlock`(`seed`: kotlin.String, `unlock`: Unlock)
+    
+    suspend fun `unlockKey`(`seed`: kotlin.String, `key`: ImportedKey, `unlock`: Unlock)
     
     /**
      * Whether a word (a secret) is on the BIP-39 list.
@@ -12480,6 +14840,50 @@ open class Vault: Disposable, AutoCloseable, VaultInterface
     }
 
     
+    @Throws(SdkException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `lockKey`(`seed`: kotlin.String, `key`: ImportedKey) {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_scaas_sdk_fn_method_vault_lock_key(
+                uniffiHandle,
+                FfiConverterString.lower(`seed`),FfiConverterTypeImportedKey.lower(`key`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_poll_void(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_complete_void(future, continuation) },
+        { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_void(future) },
+        // lift function
+        { Unit },
+        
+        // Error FFI converter
+        SdkException.ErrorHandler,
+    )
+    }
+
+    
+    @Throws(SdkException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `lockKeySeparately`(`seed`: kotlin.String, `key`: ImportedKey, `keyPassphrase`: SecretBytes) {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_scaas_sdk_fn_method_vault_lock_key_separately(
+                uniffiHandle,
+                FfiConverterString.lower(`seed`),FfiConverterTypeImportedKey.lower(`key`),FfiConverterTypeSecretBytes.lower(`keyPassphrase`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_poll_void(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_complete_void(future, continuation) },
+        { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_void(future) },
+        // lift function
+        { Unit },
+        
+        // Error FFI converter
+        SdkException.ErrorHandler,
+    )
+    }
+
+    
     /**
      * The memory protection of an unlocked seed's arena.
      */
@@ -12629,6 +15033,28 @@ open class Vault: Disposable, AutoCloseable, VaultInterface
             UniffiLib.uniffi_scaas_sdk_fn_method_vault_unlock(
                 uniffiHandle,
                 FfiConverterString.lower(`seed`),FfiConverterTypeUnlock.lower(`unlock`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_poll_void(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_complete_void(future, continuation) },
+        { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_void(future) },
+        // lift function
+        { Unit },
+        
+        // Error FFI converter
+        SdkException.ErrorHandler,
+    )
+    }
+
+    
+    @Throws(SdkException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `unlockKey`(`seed`: kotlin.String, `key`: ImportedKey, `unlock`: Unlock) {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_scaas_sdk_fn_method_vault_unlock_key(
+                uniffiHandle,
+                FfiConverterString.lower(`seed`),FfiConverterTypeImportedKey.lower(`key`),FfiConverterTypeUnlock.lower(`unlock`),
             )
         },
         { future, callback, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_poll_void(future, callback, continuation) },
@@ -14580,6 +17006,49 @@ public object FfiConverterTypeCancelWrapOrder: FfiConverterRustBuffer<CancelWrap
 
 
 
+data class Caps (
+    var `maxFeePerGas`: kotlin.String?
+    , 
+    var `maxGas`: kotlin.ULong?
+    , 
+    var `maxCost`: kotlin.String?
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeCaps: FfiConverterRustBuffer<Caps> {
+    override fun read(buf: ByteBuffer): Caps {
+        return Caps(
+            FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalULong.read(buf),
+            FfiConverterOptionalString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: Caps) = (
+            FfiConverterOptionalString.allocationSize(value.`maxFeePerGas`) +
+            FfiConverterOptionalULong.allocationSize(value.`maxGas`) +
+            FfiConverterOptionalString.allocationSize(value.`maxCost`)
+    )
+
+    override fun write(value: Caps, buf: ByteBuffer) {
+            FfiConverterOptionalString.write(value.`maxFeePerGas`, buf)
+            FfiConverterOptionalULong.write(value.`maxGas`, buf)
+            FfiConverterOptionalString.write(value.`maxCost`, buf)
+    }
+}
+
+
+
 /**
  * A chain as the app's release pins it (spec §4).
  */
@@ -14799,6 +17268,210 @@ public object FfiConverterTypeChainProfile: FfiConverterRustBuffer<ChainProfile>
 
 
 
+data class ChainSettings (
+    var `endpoints`: List<Endpoint>
+    , 
+    var `strictMajority`: kotlin.Boolean
+    , 
+    var `caps`: Caps
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeChainSettings: FfiConverterRustBuffer<ChainSettings> {
+    override fun read(buf: ByteBuffer): ChainSettings {
+        return ChainSettings(
+            FfiConverterSequenceTypeEndpoint.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterTypeCaps.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: ChainSettings) = (
+            FfiConverterSequenceTypeEndpoint.allocationSize(value.`endpoints`) +
+            FfiConverterBoolean.allocationSize(value.`strictMajority`) +
+            FfiConverterTypeCaps.allocationSize(value.`caps`)
+    )
+
+    override fun write(value: ChainSettings, buf: ByteBuffer) {
+            FfiConverterSequenceTypeEndpoint.write(value.`endpoints`, buf)
+            FfiConverterBoolean.write(value.`strictMajority`, buf)
+            FfiConverterTypeCaps.write(value.`caps`, buf)
+    }
+}
+
+
+
+/**
+ * `delete`'s name typed again (spec §10), compared by `name_key`.
+ */
+data class ConfirmDeleteProfile (
+    var `name`: SecretBytes
+    
+): Disposable{
+    
+
+    
+
+    
+    @Suppress("UNNECESSARY_SAFE_CALL") // codegen is much simpler if we unconditionally emit safe calls here
+    override fun destroy() {
+        
+    Disposable.destroy(
+        this.`name`
+    )
+    }
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeConfirmDeleteProfile: FfiConverterRustBuffer<ConfirmDeleteProfile> {
+    override fun read(buf: ByteBuffer): ConfirmDeleteProfile {
+        return ConfirmDeleteProfile(
+            FfiConverterTypeSecretBytes.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: ConfirmDeleteProfile) = (
+            FfiConverterTypeSecretBytes.allocationSize(value.`name`)
+    )
+
+    override fun write(value: ConfirmDeleteProfile, buf: ByteBuffer) {
+            FfiConverterTypeSecretBytes.write(value.`name`, buf)
+    }
+}
+
+
+
+/**
+ * `export`'s name typed again (spec §10.1), compared by `name_key`.
+ */
+data class ConfirmExportProfile (
+    var `name`: SecretBytes
+    
+): Disposable{
+    
+
+    
+
+    
+    @Suppress("UNNECESSARY_SAFE_CALL") // codegen is much simpler if we unconditionally emit safe calls here
+    override fun destroy() {
+        
+    Disposable.destroy(
+        this.`name`
+    )
+    }
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeConfirmExportProfile: FfiConverterRustBuffer<ConfirmExportProfile> {
+    override fun read(buf: ByteBuffer): ConfirmExportProfile {
+        return ConfirmExportProfile(
+            FfiConverterTypeSecretBytes.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: ConfirmExportProfile) = (
+            FfiConverterTypeSecretBytes.allocationSize(value.`name`)
+    )
+
+    override fun write(value: ConfirmExportProfile, buf: ByteBuffer) {
+            FfiConverterTypeSecretBytes.write(value.`name`, buf)
+    }
+}
+
+
+
+/**
+ * [`Op::resend_imported`]'s confirm (review B-2): the contract a followed imported operation's self-relay calls, with the
+ * calldata of the import (its origin "imported"), shown to the user.
+ */
+data class ConfirmImportedResign (
+    var `contract`: kotlin.String
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeConfirmImportedResign: FfiConverterRustBuffer<ConfirmImportedResign> {
+    override fun read(buf: ByteBuffer): ConfirmImportedResign {
+        return ConfirmImportedResign(
+            FfiConverterString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: ConfirmImportedResign) = (
+            FfiConverterString.allocationSize(value.`contract`)
+    )
+
+    override fun write(value: ConfirmImportedResign, buf: ByteBuffer) {
+            FfiConverterString.write(value.`contract`, buf)
+    }
+}
+
+
+
+/**
+ * `set_passphrase`'s confirm of a migrated "default"'s seeds: the count the user was shown ([`UserProfile::migrated_seeds`]).
+ */
+data class ConfirmMigratedSeeds (
+    var `seeds`: kotlin.UInt
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeConfirmMigratedSeeds: FfiConverterRustBuffer<ConfirmMigratedSeeds> {
+    override fun read(buf: ByteBuffer): ConfirmMigratedSeeds {
+        return ConfirmMigratedSeeds(
+            FfiConverterUInt.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: ConfirmMigratedSeeds) = (
+            FfiConverterUInt.allocationSize(value.`seeds`)
+    )
+
+    override fun write(value: ConfirmMigratedSeeds, buf: ByteBuffer) {
+            FfiConverterUInt.write(value.`seeds`, buf)
+    }
+}
+
+
+
 /**
  * The first marker of `remove`.
  */
@@ -14994,6 +17667,64 @@ public object FfiConverterTypeCreateSeKey: FfiConverterRustBuffer<CreateSeKey> {
 
 
 
+data class CredentialRef (
+    var `chainProfile`: kotlin.String
+    , 
+    var `list`: EndpointList
+    , 
+    var `label`: kotlin.String
+    , 
+    var `kind`: CredentialKind
+    , 
+    var `file`: kotlin.String?
+    , 
+    var `env`: kotlin.String?
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeCredentialRef: FfiConverterRustBuffer<CredentialRef> {
+    override fun read(buf: ByteBuffer): CredentialRef {
+        return CredentialRef(
+            FfiConverterString.read(buf),
+            FfiConverterTypeEndpointList.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterTypeCredentialKind.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: CredentialRef) = (
+            FfiConverterString.allocationSize(value.`chainProfile`) +
+            FfiConverterTypeEndpointList.allocationSize(value.`list`) +
+            FfiConverterString.allocationSize(value.`label`) +
+            FfiConverterTypeCredentialKind.allocationSize(value.`kind`) +
+            FfiConverterOptionalString.allocationSize(value.`file`) +
+            FfiConverterOptionalString.allocationSize(value.`env`)
+    )
+
+    override fun write(value: CredentialRef, buf: ByteBuffer) {
+            FfiConverterString.write(value.`chainProfile`, buf)
+            FfiConverterTypeEndpointList.write(value.`list`, buf)
+            FfiConverterString.write(value.`label`, buf)
+            FfiConverterTypeCredentialKind.write(value.`kind`, buf)
+            FfiConverterOptionalString.write(value.`file`, buf)
+            FfiConverterOptionalString.write(value.`env`, buf)
+    }
+}
+
+
+
 /**
  * A position in a chain's logs: a page holds items strictly older than it.
  */
@@ -15099,6 +17830,47 @@ public object FfiConverterTypeDelegateRevoke: FfiConverterRustBuffer<DelegateRev
             FfiConverterString.write(value.`token`, buf)
             FfiConverterString.write(value.`epoch`, buf)
             FfiConverterTypeEnvelope.write(value.`envelope`, buf)
+    }
+}
+
+
+
+/**
+ * What a delete loses (spec §10): the seeds of the profile's keystore and how many have no backup (`backup: pending`).
+ */
+data class DeletePreview (
+    var `seeds`: kotlin.UInt
+    , 
+    var `unbacked`: kotlin.UInt
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeDeletePreview: FfiConverterRustBuffer<DeletePreview> {
+    override fun read(buf: ByteBuffer): DeletePreview {
+        return DeletePreview(
+            FfiConverterUInt.read(buf),
+            FfiConverterUInt.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: DeletePreview) = (
+            FfiConverterUInt.allocationSize(value.`seeds`) +
+            FfiConverterUInt.allocationSize(value.`unbacked`)
+    )
+
+    override fun write(value: DeletePreview, buf: ByteBuffer) {
+            FfiConverterUInt.write(value.`seeds`, buf)
+            FfiConverterUInt.write(value.`unbacked`, buf)
     }
 }
 
@@ -15316,6 +18088,54 @@ public object FfiConverterTypeDeriveFromSignature: FfiConverterRustBuffer<Derive
             FfiConverterTypeSecretBytes.write(value.`signature2`, buf)
             FfiConverterTypeSecretBytes.write(value.`derivationPassphrase`, buf)
             FfiConverterTypeSecretBytes.write(value.`vaultPassphrase`, buf)
+    }
+}
+
+
+
+data class Endpoint (
+    var `list`: EndpointList
+    , 
+    var `label`: kotlin.String
+    , 
+    var `url`: kotlin.String
+    , 
+    var `first`: kotlin.Boolean
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeEndpoint: FfiConverterRustBuffer<Endpoint> {
+    override fun read(buf: ByteBuffer): Endpoint {
+        return Endpoint(
+            FfiConverterTypeEndpointList.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterBoolean.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: Endpoint) = (
+            FfiConverterTypeEndpointList.allocationSize(value.`list`) +
+            FfiConverterString.allocationSize(value.`label`) +
+            FfiConverterString.allocationSize(value.`url`) +
+            FfiConverterBoolean.allocationSize(value.`first`)
+    )
+
+    override fun write(value: Endpoint, buf: ByteBuffer) {
+            FfiConverterTypeEndpointList.write(value.`list`, buf)
+            FfiConverterString.write(value.`label`, buf)
+            FfiConverterString.write(value.`url`, buf)
+            FfiConverterBoolean.write(value.`first`, buf)
     }
 }
 
@@ -15541,6 +18361,12 @@ data class GasBase (
     var `perItem`: GasPerItem?
     , 
     /**
+     * a second part that grows with another count of the same call, added as `per_item` is (wave-2 review B-2: a session's
+     * creation counts its members, and apart the wraps it carries, which a split sends fewer of); `None`: none
+     */
+    var `perItemAlso`: GasPerItem?
+    , 
+    /**
      * the row's regular gas, its figure's part EIP-7825's per-transaction cap holds under EIP-8037 (controller call, owner
      * auto-run 2026-11-19; at a count of 0 on a counted row, whose `per_item` then carries its slope); `None`: the whole
      * figure is held to the cap
@@ -15571,6 +18397,7 @@ public object FfiConverterTypeGasBase: FfiConverterRustBuffer<GasBase> {
             FfiConverterOptionalULong.read(buf),
             FfiConverterOptionalULong.read(buf),
             FfiConverterOptionalTypeGasPerItem.read(buf),
+            FfiConverterOptionalTypeGasPerItem.read(buf),
             FfiConverterOptionalULong.read(buf),
         )
     }
@@ -15585,6 +18412,7 @@ public object FfiConverterTypeGasBase: FfiConverterRustBuffer<GasBase> {
             FfiConverterOptionalULong.allocationSize(value.`feeExtra`) +
             FfiConverterOptionalULong.allocationSize(value.`uaExtra`) +
             FfiConverterOptionalTypeGasPerItem.allocationSize(value.`perItem`) +
+            FfiConverterOptionalTypeGasPerItem.allocationSize(value.`perItemAlso`) +
             FfiConverterOptionalULong.allocationSize(value.`regular`)
     )
 
@@ -15598,6 +18426,7 @@ public object FfiConverterTypeGasBase: FfiConverterRustBuffer<GasBase> {
             FfiConverterOptionalULong.write(value.`feeExtra`, buf)
             FfiConverterOptionalULong.write(value.`uaExtra`, buf)
             FfiConverterOptionalTypeGasPerItem.write(value.`perItem`, buf)
+            FfiConverterOptionalTypeGasPerItem.write(value.`perItemAlso`, buf)
             FfiConverterOptionalULong.write(value.`regular`, buf)
     }
 }
@@ -16044,6 +18873,44 @@ public object FfiConverterTypeGenerate: FfiConverterRustBuffer<Generate> {
 
 
 
+data class HiddenMatch (
+    var `index`: kotlin.UInt
+    , 
+    var `createdMs`: kotlin.ULong
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeHiddenMatch: FfiConverterRustBuffer<HiddenMatch> {
+    override fun read(buf: ByteBuffer): HiddenMatch {
+        return HiddenMatch(
+            FfiConverterUInt.read(buf),
+            FfiConverterULong.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: HiddenMatch) = (
+            FfiConverterUInt.allocationSize(value.`index`) +
+            FfiConverterULong.allocationSize(value.`createdMs`)
+    )
+
+    override fun write(value: HiddenMatch, buf: ByteBuffer) {
+            FfiConverterUInt.write(value.`index`, buf)
+            FfiConverterULong.write(value.`createdMs`, buf)
+    }
+}
+
+
+
 /**
  * One log naming the account in an indexed field.
  */
@@ -16169,6 +19036,48 @@ public object FfiConverterTypeHistoryPage: FfiConverterRustBuffer<HistoryPage> {
 
 
 /**
+ * What [`UserProfiles::import`] applies: the review's settings confirmed by item id, and the new passphrase's KDF
+ * parameters (`None`: 64 MiB / 3).
+ */
+data class ImportChoices (
+    var `confirm`: List<kotlin.UInt>
+    , 
+    var `kdf`: KdfParams?
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeImportChoices: FfiConverterRustBuffer<ImportChoices> {
+    override fun read(buf: ByteBuffer): ImportChoices {
+        return ImportChoices(
+            FfiConverterSequenceUInt.read(buf),
+            FfiConverterOptionalTypeKdfParams.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: ImportChoices) = (
+            FfiConverterSequenceUInt.allocationSize(value.`confirm`) +
+            FfiConverterOptionalTypeKdfParams.allocationSize(value.`kdf`)
+    )
+
+    override fun write(value: ImportChoices, buf: ByteBuffer) {
+            FfiConverterSequenceUInt.write(value.`confirm`, buf)
+            FfiConverterOptionalTypeKdfParams.write(value.`kdf`, buf)
+    }
+}
+
+
+
+/**
  * What the payee expects of an imported operation: its chain, its own ids (`0x` + 64 hex: a pay or transfer must name one as
  * `to`), and the native key that will submit it (`SubmitPath::SelfRelay`).
  */
@@ -16230,6 +19139,12 @@ data class ImportKey (
     var `secret`: SecretBytes
     , 
     var `vaultPassphrase`: SecretBytes
+    , 
+    /**
+     * user-profiles spec §7.4, CLI-UPR-24 (plan W7): a key lock, the key sealed under this passphrase of its own
+     * ([`Vault::import_key_locked`]); `None`: under the seed's unlock
+     */
+    var `keyPassphrase`: SecretBytes?
     
 ): Disposable{
     
@@ -16244,7 +19159,8 @@ data class ImportKey (
         this.`seed`,
         this.`network`,
         this.`secret`,
-        this.`vaultPassphrase`
+        this.`vaultPassphrase`,
+        this.`keyPassphrase`
     )
     }
     
@@ -16261,6 +19177,7 @@ public object FfiConverterTypeImportKey: FfiConverterRustBuffer<ImportKey> {
             FfiConverterString.read(buf),
             FfiConverterTypeSecretBytes.read(buf),
             FfiConverterTypeSecretBytes.read(buf),
+            FfiConverterOptionalTypeSecretBytes.read(buf),
         )
     }
 
@@ -16268,7 +19185,8 @@ public object FfiConverterTypeImportKey: FfiConverterRustBuffer<ImportKey> {
             FfiConverterString.allocationSize(value.`seed`) +
             FfiConverterString.allocationSize(value.`network`) +
             FfiConverterTypeSecretBytes.allocationSize(value.`secret`) +
-            FfiConverterTypeSecretBytes.allocationSize(value.`vaultPassphrase`)
+            FfiConverterTypeSecretBytes.allocationSize(value.`vaultPassphrase`) +
+            FfiConverterOptionalTypeSecretBytes.allocationSize(value.`keyPassphrase`)
     )
 
     override fun write(value: ImportKey, buf: ByteBuffer) {
@@ -16276,6 +19194,7 @@ public object FfiConverterTypeImportKey: FfiConverterRustBuffer<ImportKey> {
             FfiConverterString.write(value.`network`, buf)
             FfiConverterTypeSecretBytes.write(value.`secret`, buf)
             FfiConverterTypeSecretBytes.write(value.`vaultPassphrase`, buf)
+            FfiConverterOptionalTypeSecretBytes.write(value.`keyPassphrase`, buf)
     }
 }
 
@@ -16373,6 +19292,44 @@ public object FfiConverterTypeImportedKey: FfiConverterRustBuffer<ImportedKey> {
     override fun write(value: ImportedKey, buf: ByteBuffer) {
             FfiConverterString.write(value.`network`, buf)
             FfiConverterUInt.write(value.`index`, buf)
+    }
+}
+
+
+
+data class KdfParams (
+    var `mKib`: kotlin.UInt
+    , 
+    var `t`: kotlin.UInt
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeKdfParams: FfiConverterRustBuffer<KdfParams> {
+    override fun read(buf: ByteBuffer): KdfParams {
+        return KdfParams(
+            FfiConverterUInt.read(buf),
+            FfiConverterUInt.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: KdfParams) = (
+            FfiConverterUInt.allocationSize(value.`mKib`) +
+            FfiConverterUInt.allocationSize(value.`t`)
+    )
+
+    override fun write(value: KdfParams, buf: ByteBuffer) {
+            FfiConverterUInt.write(value.`mKib`, buf)
+            FfiConverterUInt.write(value.`t`, buf)
     }
 }
 
@@ -16519,7 +19476,17 @@ data class Limits (
      */
     var `maxFeePerGas`: kotlin.String
     , 
-    var `maxGas`: kotlin.ULong
+    /**
+     * the total cap of a transaction's gas limit, regular + EIP-8037 state gas (ARCH-POS-33): `None` the chain's block gas
+     * limit (half of it where a rule names half the block: a registry write's step, a group registration); a value lowers it
+     */
+    var `maxGas`: kotlin.ULong?
+    , 
+    /**
+     * the cap of a transaction's regular gas (ARCH-POS-33): `None` the chain profile's `tx_gas_cap` (none where it names
+     * none); a value lowers it
+     */
+    var `maxRegularGas`: kotlin.ULong?
     , 
     /**
      * decimal wei
@@ -16575,7 +19542,8 @@ public object FfiConverterTypeLimits: FfiConverterRustBuffer<Limits> {
     override fun read(buf: ByteBuffer): Limits {
         return Limits(
             FfiConverterString.read(buf),
-            FfiConverterULong.read(buf),
+            FfiConverterOptionalULong.read(buf),
+            FfiConverterOptionalULong.read(buf),
             FfiConverterString.read(buf),
             FfiConverterULong.read(buf),
             FfiConverterUInt.read(buf),
@@ -16589,7 +19557,8 @@ public object FfiConverterTypeLimits: FfiConverterRustBuffer<Limits> {
 
     override fun allocationSize(value: Limits) = (
             FfiConverterString.allocationSize(value.`maxFeePerGas`) +
-            FfiConverterULong.allocationSize(value.`maxGas`) +
+            FfiConverterOptionalULong.allocationSize(value.`maxGas`) +
+            FfiConverterOptionalULong.allocationSize(value.`maxRegularGas`) +
             FfiConverterString.allocationSize(value.`maxCost`) +
             FfiConverterULong.allocationSize(value.`watchPollMs`) +
             FfiConverterUInt.allocationSize(value.`maxWatch`) +
@@ -16602,7 +19571,8 @@ public object FfiConverterTypeLimits: FfiConverterRustBuffer<Limits> {
 
     override fun write(value: Limits, buf: ByteBuffer) {
             FfiConverterString.write(value.`maxFeePerGas`, buf)
-            FfiConverterULong.write(value.`maxGas`, buf)
+            FfiConverterOptionalULong.write(value.`maxGas`, buf)
+            FfiConverterOptionalULong.write(value.`maxRegularGas`, buf)
             FfiConverterString.write(value.`maxCost`, buf)
             FfiConverterULong.write(value.`watchPollMs`, buf)
             FfiConverterUInt.write(value.`maxWatch`, buf)
@@ -16960,6 +19930,48 @@ public object FfiConverterTypeMemoryProtection: FfiConverterRustBuffer<MemoryPro
             FfiConverterULong.write(value.`chunks`, buf)
             FfiConverterULong.write(value.`locked`, buf)
             FfiConverterULong.write(value.`noDump`, buf)
+    }
+}
+
+
+
+/**
+ * The seeds a migrated "default" moves into the profile at `set_passphrase` (owner 2026-11-28, review G-3), from the keystore's
+ * public fields: their count and labels, shown to the user before sealing.
+ */
+data class MigratedSeeds (
+    var `seeds`: kotlin.UInt
+    , 
+    var `labels`: List<kotlin.String>
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeMigratedSeeds: FfiConverterRustBuffer<MigratedSeeds> {
+    override fun read(buf: ByteBuffer): MigratedSeeds {
+        return MigratedSeeds(
+            FfiConverterUInt.read(buf),
+            FfiConverterSequenceString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: MigratedSeeds) = (
+            FfiConverterUInt.allocationSize(value.`seeds`) +
+            FfiConverterSequenceString.allocationSize(value.`labels`)
+    )
+
+    override fun write(value: MigratedSeeds, buf: ByteBuffer) {
+            FfiConverterUInt.write(value.`seeds`, buf)
+            FfiConverterSequenceString.write(value.`labels`, buf)
     }
 }
 
@@ -19268,6 +22280,183 @@ public object FfiConverterTypePqzWrapShield: FfiConverterRustBuffer<PqzWrapShiel
 
 
 /**
+ * What `UserProfile::sdk` takes: the chain profiles, the passkey RP ID, the module gas tables, the limits (`None` the
+ * profiles'; the profile's settings only lower them); the runtime is the `Sdk`'s own and the clock the device's (as
+ * `BindingConfig`).
+ */
+data class ProfileSdkConfig (
+    var `chainProfiles`: List<ChainProfile>
+    , 
+    var `rpId`: kotlin.String?
+    , 
+    var `gasTables`: List<GasTable>
+    , 
+    var `limits`: Limits?
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeProfileSdkConfig: FfiConverterRustBuffer<ProfileSdkConfig> {
+    override fun read(buf: ByteBuffer): ProfileSdkConfig {
+        return ProfileSdkConfig(
+            FfiConverterSequenceTypeChainProfile.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterSequenceTypeGasTable.read(buf),
+            FfiConverterOptionalTypeLimits.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: ProfileSdkConfig) = (
+            FfiConverterSequenceTypeChainProfile.allocationSize(value.`chainProfiles`) +
+            FfiConverterOptionalString.allocationSize(value.`rpId`) +
+            FfiConverterSequenceTypeGasTable.allocationSize(value.`gasTables`) +
+            FfiConverterOptionalTypeLimits.allocationSize(value.`limits`)
+    )
+
+    override fun write(value: ProfileSdkConfig, buf: ByteBuffer) {
+            FfiConverterSequenceTypeChainProfile.write(value.`chainProfiles`, buf)
+            FfiConverterOptionalString.write(value.`rpId`, buf)
+            FfiConverterSequenceTypeGasTable.write(value.`gasTables`, buf)
+            FfiConverterOptionalTypeLimits.write(value.`limits`, buf)
+    }
+}
+
+
+
+data class ProfileSettings (
+    var `rev`: kotlin.ULong
+    , 
+    var `chains`: ChainSettingsMap
+    , 
+    var `caps`: Caps
+    , 
+    var `defaultChain`: kotlin.String?
+    , 
+    var `idleLockS`: kotlin.ULong?
+    , 
+    var `clipboard`: kotlin.Boolean
+    , 
+    var `credentials`: List<CredentialRef>
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeProfileSettings: FfiConverterRustBuffer<ProfileSettings> {
+    override fun read(buf: ByteBuffer): ProfileSettings {
+        return ProfileSettings(
+            FfiConverterULong.read(buf),
+            FfiConverterTypeChainSettingsMap.read(buf),
+            FfiConverterTypeCaps.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalULong.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterSequenceTypeCredentialRef.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: ProfileSettings) = (
+            FfiConverterULong.allocationSize(value.`rev`) +
+            FfiConverterTypeChainSettingsMap.allocationSize(value.`chains`) +
+            FfiConverterTypeCaps.allocationSize(value.`caps`) +
+            FfiConverterOptionalString.allocationSize(value.`defaultChain`) +
+            FfiConverterOptionalULong.allocationSize(value.`idleLockS`) +
+            FfiConverterBoolean.allocationSize(value.`clipboard`) +
+            FfiConverterSequenceTypeCredentialRef.allocationSize(value.`credentials`)
+    )
+
+    override fun write(value: ProfileSettings, buf: ByteBuffer) {
+            FfiConverterULong.write(value.`rev`, buf)
+            FfiConverterTypeChainSettingsMap.write(value.`chains`, buf)
+            FfiConverterTypeCaps.write(value.`caps`, buf)
+            FfiConverterOptionalString.write(value.`defaultChain`, buf)
+            FfiConverterOptionalULong.write(value.`idleLockS`, buf)
+            FfiConverterBoolean.write(value.`clipboard`, buf)
+            FfiConverterSequenceTypeCredentialRef.write(value.`credentials`, buf)
+    }
+}
+
+
+
+/**
+ * What [`user_profiles_new`] takes (spec §11): the load check (as `BindingConfig`), the root, every profile's `Sdk` limits
+ * (`max_concurrent_heavy` also the profiles' Argon2id limiter) and this device's largest Argon2id memory in KiB.
+ */
+data class ProfilesConfig (
+    var `expectApi`: kotlin.UInt
+    , 
+    var `needFeatures`: kotlin.ULong
+    , 
+    var `root`: kotlin.String
+    , 
+    var `limits`: Limits
+    , 
+    /**
+     * this device's largest Argon2id memory in KiB (spec §7.5): 1,048,576 (1 GiB) on a desktop, 262,144 (256 MiB) on a phone
+     * and in a browser (review D-1); an envelope or an export above it is `ProfileKdfTooLarge` before any KDF runs
+     */
+    var `kdfMaxKib`: kotlin.UInt
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeProfilesConfig: FfiConverterRustBuffer<ProfilesConfig> {
+    override fun read(buf: ByteBuffer): ProfilesConfig {
+        return ProfilesConfig(
+            FfiConverterUInt.read(buf),
+            FfiConverterULong.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterTypeLimits.read(buf),
+            FfiConverterUInt.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: ProfilesConfig) = (
+            FfiConverterUInt.allocationSize(value.`expectApi`) +
+            FfiConverterULong.allocationSize(value.`needFeatures`) +
+            FfiConverterString.allocationSize(value.`root`) +
+            FfiConverterTypeLimits.allocationSize(value.`limits`) +
+            FfiConverterUInt.allocationSize(value.`kdfMaxKib`)
+    )
+
+    override fun write(value: ProfilesConfig, buf: ByteBuffer) {
+            FfiConverterUInt.write(value.`expectApi`, buf)
+            FfiConverterULong.write(value.`needFeatures`, buf)
+            FfiConverterString.write(value.`root`, buf)
+            FfiConverterTypeLimits.write(value.`limits`, buf)
+            FfiConverterUInt.write(value.`kdfMaxKib`, buf)
+    }
+}
+
+
+
+/**
  * `prepare_register`: the UA key `key` (a seed's `KeyRef::Ua`) registered on `chain`, its writes self-relayed by `payer` (a
  * native `evm` key).
  */
@@ -19885,6 +23074,49 @@ public object FfiConverterTypeReviewField: FfiConverterRustBuffer<ReviewField> {
             FfiConverterString.write(value.`value`, buf)
             FfiConverterString.write(value.`display`, buf)
             FfiConverterTypeSource.write(value.`source`, buf)
+    }
+}
+
+
+
+data class ReviewItem (
+    var `id`: kotlin.UInt
+    , 
+    var `kept`: kotlin.Boolean
+    , 
+    var `setting`: Setting
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeReviewItem: FfiConverterRustBuffer<ReviewItem> {
+    override fun read(buf: ByteBuffer): ReviewItem {
+        return ReviewItem(
+            FfiConverterUInt.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterTypeSetting.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: ReviewItem) = (
+            FfiConverterUInt.allocationSize(value.`id`) +
+            FfiConverterBoolean.allocationSize(value.`kept`) +
+            FfiConverterTypeSetting.allocationSize(value.`setting`)
+    )
+
+    override fun write(value: ReviewItem, buf: ByteBuffer) {
+            FfiConverterUInt.write(value.`id`, buf)
+            FfiConverterBoolean.write(value.`kept`, buf)
+            FfiConverterTypeSetting.write(value.`setting`, buf)
     }
 }
 
@@ -20576,7 +23808,8 @@ data class StepGas (
     var `gas`: kotlin.ULong?
     , 
     /**
-     * the bound of its regular part (EIP-8037): the table's; the estimate, whole, where the table has no row
+     * the bound of its regular part (EIP-8037): the table's, plus the estimate's excess over the table's figure (review B-1);
+     * the estimate, whole, where the table has no row
      */
     var `regularGas`: kotlin.ULong?
     
@@ -20780,9 +24013,10 @@ data class SubmitQuote (
     var `gasLimit`: kotlin.ULong
     , 
     /**
-     * the bound of `gas_limit`'s regular part, with the margin (EIP-8037; controller call, owner auto-run 2026-11-19): the part
-     * held to the chain profile's `tx_gas_cap` (EIP-7825 caps the regular gas only), the whole `gas_limit` where the split is not
-     * known (a native send's estimate, an app's figure); 0 on the gateway path
+     * the bound of `gas_limit`'s regular part, with the margin (EIP-8037; ARCH-POS-33): the part held to the regular cap
+     * (`Limits::max_regular_gas`, else the chain profile's `tx_gas_cap`: EIP-7825 caps the regular gas only); the whole
+     * `gas_limit` where no measured row splits it (the safe side), and `gas_from` then names the estimate or the app's figure
+     * as the base; 0 on the gateway path
      */
     var `regularGas`: kotlin.ULong
     , 
@@ -26600,6 +29834,54 @@ public object FfiConverterTypeUpdateMsig: FfiConverterRustBuffer<UpdateMsig> {
 
 
 
+data class UserProfileInfo (
+    var `id`: kotlin.String
+    , 
+    var `name`: kotlin.String
+    , 
+    var `protected`: kotlin.Boolean
+    , 
+    var `hidden`: kotlin.Boolean
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeUserProfileInfo: FfiConverterRustBuffer<UserProfileInfo> {
+    override fun read(buf: ByteBuffer): UserProfileInfo {
+        return UserProfileInfo(
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterBoolean.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: UserProfileInfo) = (
+            FfiConverterString.allocationSize(value.`id`) +
+            FfiConverterString.allocationSize(value.`name`) +
+            FfiConverterBoolean.allocationSize(value.`protected`) +
+            FfiConverterBoolean.allocationSize(value.`hidden`)
+    )
+
+    override fun write(value: UserProfileInfo, buf: ByteBuffer) {
+            FfiConverterString.write(value.`id`, buf)
+            FfiConverterString.write(value.`name`, buf)
+            FfiConverterBoolean.write(value.`protected`, buf)
+            FfiConverterBoolean.write(value.`hidden`, buf)
+    }
+}
+
+
+
 /**
  * A `registerWebAuthn` key, named.
  */
@@ -28426,6 +31708,93 @@ public object FfiConverterTypeClass: FfiConverterRustBuffer<Class> {
 
 
 
+sealed class CredentialKind {
+    
+    object Bearer : CredentialKind()
+    
+    
+    object Hmac : CredentialKind()
+    
+    
+    data class Header(
+        val v1: kotlin.String) : CredentialKind()
+        
+    {
+        
+
+        companion object
+    }
+    
+
+    
+
+    
+    
+
+
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeCredentialKind : FfiConverterRustBuffer<CredentialKind>{
+    override fun read(buf: ByteBuffer): CredentialKind {
+        return when(buf.getInt()) {
+            1 -> CredentialKind.Bearer
+            2 -> CredentialKind.Hmac
+            3 -> CredentialKind.Header(
+                FfiConverterString.read(buf),
+                )
+            else -> throw RuntimeException("invalid enum value, something is very wrong!!")
+        }
+    }
+
+    override fun allocationSize(value: CredentialKind) = when(value) {
+        is CredentialKind.Bearer -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+            )
+        }
+        is CredentialKind.Hmac -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+            )
+        }
+        is CredentialKind.Header -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterString.allocationSize(value.v1)
+            )
+        }
+    }
+
+    override fun write(value: CredentialKind, buf: ByteBuffer) {
+        when(value) {
+            is CredentialKind.Bearer -> {
+                buf.putInt(1)
+                Unit
+            }
+            is CredentialKind.Hmac -> {
+                buf.putInt(2)
+                Unit
+            }
+            is CredentialKind.Header -> {
+                buf.putInt(3)
+                FfiConverterString.write(value.v1, buf)
+                Unit
+            }
+        }.let { /* this makes the `when` an expression, which ensures it is exhaustive */ }
+    }
+}
+
+
+
+
+
 /**
  * One delay sentence of a power bit, by name.
  */
@@ -28687,6 +32056,41 @@ public object FfiConverterTypeEndpointAuth : FfiConverterRustBuffer<EndpointAuth
 
 
 
+
+enum class EndpointList {
+    
+    RPC,
+    GATEWAYS,
+    VERIFIERS;
+
+    
+
+
+    companion object
+}
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeEndpointList: FfiConverterRustBuffer<EndpointList> {
+    override fun read(buf: ByteBuffer) = try {
+        EndpointList.values()[buf.getInt() - 1]
+    } catch (e: IndexOutOfBoundsException) {
+        throw RuntimeException("invalid enum value, something is very wrong!!", e)
+    }
+
+    override fun allocationSize(value: EndpointList) = 4UL
+
+    override fun write(value: EndpointList, buf: ByteBuffer) {
+        buf.putInt(value.ordinal + 1)
+    }
+}
+
+
+
+
+
 /**
  * An SDK event (appended only).
  */
@@ -28819,6 +32223,13 @@ sealed class Event {
     object ProfileDamaged : Event()
     
     
+    /**
+     * A keychain item the user profile no longer uses (a platform key dropped by a re-seal) could not be removed; the next
+     * protected open removes it (review A-7, plan W7). No field.
+     */
+    object ProfileKeychainStale : Event()
+    
+    
 
     
 
@@ -28874,6 +32285,7 @@ public object FfiConverterTypeEvent : FfiConverterRustBuffer<Event>{
             12 -> Event.ProfileIndexMismatch
             13 -> Event.ProfileRollback
             14 -> Event.ProfileDamaged
+            15 -> Event.ProfileKeychainStale
             else -> throw RuntimeException("invalid enum value, something is very wrong!!")
         }
     }
@@ -28978,6 +32390,12 @@ public object FfiConverterTypeEvent : FfiConverterRustBuffer<Event>{
                 4UL
             )
         }
+        is Event.ProfileKeychainStale -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+            )
+        }
     }
 
     override fun write(value: Event, buf: ByteBuffer) {
@@ -29051,6 +32469,10 @@ public object FfiConverterTypeEvent : FfiConverterRustBuffer<Event>{
             }
             is Event.ProfileDamaged -> {
                 buf.putInt(14)
+                Unit
+            }
+            is Event.ProfileKeychainStale -> {
+                buf.putInt(15)
                 Unit
             }
         }.let { /* this makes the `when` an expression, which ensures it is exhaustive */ }
@@ -29163,6 +32585,68 @@ public object FfiConverterTypeExecuteCall : FfiConverterRustBuffer<ExecuteCall>{
                 FfiConverterString.write(value.`value`, buf)
                 FfiConverterString.write(value.`data`, buf)
                 FfiConverterOptionalTypeAllowOpaqueCall.write(value.`allow`, buf)
+                Unit
+            }
+        }.let { /* this makes the `when` an expression, which ensures it is exhaustive */ }
+    }
+}
+
+
+
+
+
+/**
+ * Where an export goes (spec §10.1): a new file at a path (native); the share sheet of mobile and wasm is wave 2.
+ */
+sealed class ExportTarget {
+    
+    data class Path(
+        val v1: kotlin.String) : ExportTarget()
+        
+    {
+        
+
+        companion object
+    }
+    
+
+    
+
+    
+    
+
+
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeExportTarget : FfiConverterRustBuffer<ExportTarget>{
+    override fun read(buf: ByteBuffer): ExportTarget {
+        return when(buf.getInt()) {
+            1 -> ExportTarget.Path(
+                FfiConverterString.read(buf),
+                )
+            else -> throw RuntimeException("invalid enum value, something is very wrong!!")
+        }
+    }
+
+    override fun allocationSize(value: ExportTarget) = when(value) {
+        is ExportTarget.Path -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterString.allocationSize(value.v1)
+            )
+        }
+    }
+
+    override fun write(value: ExportTarget, buf: ByteBuffer) {
+        when(value) {
+            is ExportTarget.Path -> {
+                buf.putInt(1)
+                FfiConverterString.write(value.v1, buf)
                 Unit
             }
         }.let { /* this makes the `when` an expression, which ensures it is exhaustive */ }
@@ -29718,6 +33202,92 @@ public object FfiConverterTypeHolderKind: FfiConverterRustBuffer<HolderKind> {
 
     override fun write(value: HolderKind, buf: ByteBuffer) {
         buf.putInt(value.ordinal + 1)
+    }
+}
+
+
+
+
+
+/**
+ * An import's file: a path, or its bytes (at most the file bound, [`scaas_profile::FILE_MAX`]).
+ */
+sealed class ImportSource {
+    
+    data class Path(
+        val v1: kotlin.String) : ImportSource()
+        
+    {
+        
+
+        companion object
+    }
+    
+    data class Bytes(
+        val v1: kotlin.ByteArray) : ImportSource()
+        
+    {
+        
+
+        companion object
+    }
+    
+
+    
+
+    
+    
+
+
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeImportSource : FfiConverterRustBuffer<ImportSource>{
+    override fun read(buf: ByteBuffer): ImportSource {
+        return when(buf.getInt()) {
+            1 -> ImportSource.Path(
+                FfiConverterString.read(buf),
+                )
+            2 -> ImportSource.Bytes(
+                FfiConverterByteArray.read(buf),
+                )
+            else -> throw RuntimeException("invalid enum value, something is very wrong!!")
+        }
+    }
+
+    override fun allocationSize(value: ImportSource) = when(value) {
+        is ImportSource.Path -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterString.allocationSize(value.v1)
+            )
+        }
+        is ImportSource.Bytes -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterByteArray.allocationSize(value.v1)
+            )
+        }
+    }
+
+    override fun write(value: ImportSource, buf: ByteBuffer) {
+        when(value) {
+            is ImportSource.Path -> {
+                buf.putInt(1)
+                FfiConverterString.write(value.v1, buf)
+                Unit
+            }
+            is ImportSource.Bytes -> {
+                buf.putInt(2)
+                FfiConverterByteArray.write(value.v1, buf)
+                Unit
+            }
+        }.let { /* this makes the `when` an expression, which ensures it is exhaustive */ }
     }
 }
 
@@ -30675,6 +34245,133 @@ public object FfiConverterTypePresence: FfiConverterRustBuffer<Presence> {
 
 
 
+
+enum class ProfilePart {
+    
+    SDK,
+    PQ_CHAT,
+    PQ_VAULT;
+
+    
+
+
+    companion object
+}
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeProfilePart: FfiConverterRustBuffer<ProfilePart> {
+    override fun read(buf: ByteBuffer) = try {
+        ProfilePart.values()[buf.getInt() - 1]
+    } catch (e: IndexOutOfBoundsException) {
+        throw RuntimeException("invalid enum value, something is very wrong!!", e)
+    }
+
+    override fun allocationSize(value: ProfilePart) = 4UL
+
+    override fun write(value: ProfilePart, buf: ByteBuffer) {
+        buf.putInt(value.ordinal + 1)
+    }
+}
+
+
+
+
+
+/**
+ * How a protected profile opens (spec §11): its passphrase, typed, or its platform wrap through the configured
+ * authenticator's platform secret (plan W3b, spec §7.6).
+ */
+sealed class ProfileUnlock: Disposable  {
+    
+    data class Passphrase(
+        val v1: uniffi.scaas_sdk.SecretBytes) : ProfileUnlock()
+        
+    {
+        
+
+        companion object
+    }
+    
+    object Platform : ProfileUnlock()
+    
+    
+
+    
+    @Suppress("UNNECESSARY_SAFE_CALL") // codegen is much simpler if we unconditionally emit safe calls here
+    override fun destroy() {
+        when(this) {
+            is ProfileUnlock.Passphrase -> {
+                
+    Disposable.destroy(
+        this.v1
+    )
+                
+            }
+            is ProfileUnlock.Platform -> {// Nothing to destroy
+            }
+        }.let { /* this makes the `when` an expression, which ensures it is exhaustive */ }
+    }
+    
+
+    
+    
+
+
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeProfileUnlock : FfiConverterRustBuffer<ProfileUnlock>{
+    override fun read(buf: ByteBuffer): ProfileUnlock {
+        return when(buf.getInt()) {
+            1 -> ProfileUnlock.Passphrase(
+                FfiConverterTypeSecretBytes.read(buf),
+                )
+            2 -> ProfileUnlock.Platform
+            else -> throw RuntimeException("invalid enum value, something is very wrong!!")
+        }
+    }
+
+    override fun allocationSize(value: ProfileUnlock) = when(value) {
+        is ProfileUnlock.Passphrase -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterTypeSecretBytes.allocationSize(value.v1)
+            )
+        }
+        is ProfileUnlock.Platform -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+            )
+        }
+    }
+
+    override fun write(value: ProfileUnlock, buf: ByteBuffer) {
+        when(value) {
+            is ProfileUnlock.Passphrase -> {
+                buf.putInt(1)
+                FfiConverterTypeSecretBytes.write(value.v1, buf)
+                Unit
+            }
+            is ProfileUnlock.Platform -> {
+                buf.putInt(2)
+                Unit
+            }
+        }.let { /* this makes the `when` an expression, which ensures it is exhaustive */ }
+    }
+}
+
+
+
+
+
 /**
  * A rescue vault's admin operation (CTR-GOV-25): `seq` the vault's shared order, from 1.
  */
@@ -30895,8 +34592,8 @@ sealed class SdkException(message: String): kotlin.Exception(message) {
         class GasUnquoted(message: String) : SdkException(message)
         
     /**
-     * An operation's `validUntil` already past on the SDK's clock, or further ahead than the chain's window (owner 2026-11-19,
-     * T13b ruling 1).
+     * An operation's `validUntil` already past on the chain's latest block time, or further ahead than the chain's window from
+     * the earlier of that time and the SDK's clock (owner 2026-11-19, T13b ruling 1; its Change of 2026-11-30).
      */
         class ValidUntilRefused(message: String) : SdkException(message)
         
@@ -31142,6 +34839,17 @@ sealed class SdkException(message: String): kotlin.Exception(message) {
         class ProfileHiddenAmbiguous(message: String) : SdkException(message)
         
     /**
+     * a user profile setting's credential names an environment variable that is not set (review B-3, plan W7)
+     */
+        class CredentialMissing(message: String) : SdkException(message)
+        
+    /**
+     * a user profile setting's credential file is not a regular file, cannot be read, is above 64 KiB or is group- or
+     * world-readable (review B-3, plan W7)
+     */
+        class CredentialFileReadable(message: String) : SdkException(message)
+        
+    /**
      * A `scaas-ua` wallet error, by its own code.
      */
         class Ua(message: String) : SdkException(message)
@@ -31270,8 +34978,10 @@ public object FfiConverterTypeSdkError : FfiConverterRustBuffer<SdkException> {
             104 -> SdkException.ProfileRollback(FfiConverterString.read(buf))
             105 -> SdkException.ProfileDamaged(FfiConverterString.read(buf))
             106 -> SdkException.ProfileHiddenAmbiguous(FfiConverterString.read(buf))
-            107 -> SdkException.Ua(FfiConverterString.read(buf))
-            108 -> SdkException.Rpc(FfiConverterString.read(buf))
+            107 -> SdkException.CredentialMissing(FfiConverterString.read(buf))
+            108 -> SdkException.CredentialFileReadable(FfiConverterString.read(buf))
+            109 -> SdkException.Ua(FfiConverterString.read(buf))
+            110 -> SdkException.Rpc(FfiConverterString.read(buf))
             else -> throw RuntimeException("invalid error enum value, something is very wrong!!")
         }
         
@@ -31707,18 +35417,243 @@ public object FfiConverterTypeSdkError : FfiConverterRustBuffer<SdkException> {
                 buf.putInt(106)
                 Unit
             }
-            is SdkException.Ua -> {
+            is SdkException.CredentialMissing -> {
                 buf.putInt(107)
                 Unit
             }
-            is SdkException.Rpc -> {
+            is SdkException.CredentialFileReadable -> {
                 buf.putInt(108)
+                Unit
+            }
+            is SdkException.Ua -> {
+                buf.putInt(109)
+                Unit
+            }
+            is SdkException.Rpc -> {
+                buf.putInt(110)
                 Unit
             }
         }.let { /* this makes the `when` an expression, which ensures it is exhaustive */ }
     }
 
 }
+
+
+
+sealed class Setting {
+    
+    data class Caps(
+        val `chain`: kotlin.String?, 
+        val `caps`: uniffi.scaas_sdk.Caps) : Setting()
+        
+    {
+        
+
+        companion object
+    }
+    
+    data class DefaultChain(
+        val v1: kotlin.String) : Setting()
+        
+    {
+        
+
+        companion object
+    }
+    
+    data class StrictMajority(
+        val v1: kotlin.String) : Setting()
+        
+    {
+        
+
+        companion object
+    }
+    
+    data class Endpoint(
+        val `chain`: kotlin.String, 
+        val `list`: uniffi.scaas_sdk.EndpointList, 
+        val `label`: kotlin.String, 
+        val `host`: kotlin.String?) : Setting()
+        
+    {
+        
+
+        companion object
+    }
+    
+    data class First(
+        val `chain`: kotlin.String, 
+        val `list`: uniffi.scaas_sdk.EndpointList, 
+        val `label`: kotlin.String) : Setting()
+        
+    {
+        
+
+        companion object
+    }
+    
+    data class IdleLock(
+        val v1: kotlin.ULong) : Setting()
+        
+    {
+        
+
+        companion object
+    }
+    
+    object Clipboard : Setting()
+    
+    
+
+    
+
+    
+    
+
+
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeSetting : FfiConverterRustBuffer<Setting>{
+    override fun read(buf: ByteBuffer): Setting {
+        return when(buf.getInt()) {
+            1 -> Setting.Caps(
+                FfiConverterOptionalString.read(buf),
+                FfiConverterTypeCaps.read(buf),
+                )
+            2 -> Setting.DefaultChain(
+                FfiConverterString.read(buf),
+                )
+            3 -> Setting.StrictMajority(
+                FfiConverterString.read(buf),
+                )
+            4 -> Setting.Endpoint(
+                FfiConverterString.read(buf),
+                FfiConverterTypeEndpointList.read(buf),
+                FfiConverterString.read(buf),
+                FfiConverterOptionalString.read(buf),
+                )
+            5 -> Setting.First(
+                FfiConverterString.read(buf),
+                FfiConverterTypeEndpointList.read(buf),
+                FfiConverterString.read(buf),
+                )
+            6 -> Setting.IdleLock(
+                FfiConverterULong.read(buf),
+                )
+            7 -> Setting.Clipboard
+            else -> throw RuntimeException("invalid enum value, something is very wrong!!")
+        }
+    }
+
+    override fun allocationSize(value: Setting) = when(value) {
+        is Setting.Caps -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterOptionalString.allocationSize(value.`chain`)
+                + FfiConverterTypeCaps.allocationSize(value.`caps`)
+            )
+        }
+        is Setting.DefaultChain -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterString.allocationSize(value.v1)
+            )
+        }
+        is Setting.StrictMajority -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterString.allocationSize(value.v1)
+            )
+        }
+        is Setting.Endpoint -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterString.allocationSize(value.`chain`)
+                + FfiConverterTypeEndpointList.allocationSize(value.`list`)
+                + FfiConverterString.allocationSize(value.`label`)
+                + FfiConverterOptionalString.allocationSize(value.`host`)
+            )
+        }
+        is Setting.First -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterString.allocationSize(value.`chain`)
+                + FfiConverterTypeEndpointList.allocationSize(value.`list`)
+                + FfiConverterString.allocationSize(value.`label`)
+            )
+        }
+        is Setting.IdleLock -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterULong.allocationSize(value.v1)
+            )
+        }
+        is Setting.Clipboard -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+            )
+        }
+    }
+
+    override fun write(value: Setting, buf: ByteBuffer) {
+        when(value) {
+            is Setting.Caps -> {
+                buf.putInt(1)
+                FfiConverterOptionalString.write(value.`chain`, buf)
+                FfiConverterTypeCaps.write(value.`caps`, buf)
+                Unit
+            }
+            is Setting.DefaultChain -> {
+                buf.putInt(2)
+                FfiConverterString.write(value.v1, buf)
+                Unit
+            }
+            is Setting.StrictMajority -> {
+                buf.putInt(3)
+                FfiConverterString.write(value.v1, buf)
+                Unit
+            }
+            is Setting.Endpoint -> {
+                buf.putInt(4)
+                FfiConverterString.write(value.`chain`, buf)
+                FfiConverterTypeEndpointList.write(value.`list`, buf)
+                FfiConverterString.write(value.`label`, buf)
+                FfiConverterOptionalString.write(value.`host`, buf)
+                Unit
+            }
+            is Setting.First -> {
+                buf.putInt(5)
+                FfiConverterString.write(value.`chain`, buf)
+                FfiConverterTypeEndpointList.write(value.`list`, buf)
+                FfiConverterString.write(value.`label`, buf)
+                Unit
+            }
+            is Setting.IdleLock -> {
+                buf.putInt(6)
+                FfiConverterULong.write(value.v1, buf)
+                Unit
+            }
+            is Setting.Clipboard -> {
+                buf.putInt(7)
+                Unit
+            }
+        }.let { /* this makes the `when` an expression, which ensures it is exhaustive */ }
+    }
+}
+
+
 
 
 
@@ -32835,6 +36770,38 @@ public object FfiConverterOptionalTypeForeignAuthenticator: FfiConverterRustBuff
 /**
  * @suppress
  */
+public object FfiConverterOptionalTypeProfileKeychain: FfiConverterRustBuffer<ProfileKeychain?> {
+    override fun read(buf: ByteBuffer): ProfileKeychain? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterTypeProfileKeychain.read(buf)
+    }
+
+    override fun allocationSize(value: ProfileKeychain?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterTypeProfileKeychain.allocationSize(value)
+        }
+    }
+
+    override fun write(value: ProfileKeychain?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterTypeProfileKeychain.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
 public object FfiConverterOptionalTypeRegistryWrite: FfiConverterRustBuffer<RegistryWrite?> {
     override fun read(buf: ByteBuffer): RegistryWrite? {
         if (buf.get().toInt() == 0) {
@@ -32857,6 +36824,70 @@ public object FfiConverterOptionalTypeRegistryWrite: FfiConverterRustBuffer<Regi
         } else {
             buf.put(1)
             FfiConverterTypeRegistryWrite.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterOptionalTypeSecretBytes: FfiConverterRustBuffer<SecretBytes?> {
+    override fun read(buf: ByteBuffer): SecretBytes? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterTypeSecretBytes.read(buf)
+    }
+
+    override fun allocationSize(value: SecretBytes?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterTypeSecretBytes.allocationSize(value)
+        }
+    }
+
+    override fun write(value: SecretBytes?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterTypeSecretBytes.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterOptionalTypeConfirmMigratedSeeds: FfiConverterRustBuffer<ConfirmMigratedSeeds?> {
+    override fun read(buf: ByteBuffer): ConfirmMigratedSeeds? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterTypeConfirmMigratedSeeds.read(buf)
+    }
+
+    override fun allocationSize(value: ConfirmMigratedSeeds?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterTypeConfirmMigratedSeeds.allocationSize(value)
+        }
+    }
+
+    override fun write(value: ConfirmMigratedSeeds?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterTypeConfirmMigratedSeeds.write(value, buf)
         }
     }
 }
@@ -33027,6 +37058,38 @@ public object FfiConverterOptionalTypeGasSources: FfiConverterRustBuffer<GasSour
 /**
  * @suppress
  */
+public object FfiConverterOptionalTypeKdfParams: FfiConverterRustBuffer<KdfParams?> {
+    override fun read(buf: ByteBuffer): KdfParams? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterTypeKdfParams.read(buf)
+    }
+
+    override fun allocationSize(value: KdfParams?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterTypeKdfParams.allocationSize(value)
+        }
+    }
+
+    override fun write(value: KdfParams?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterTypeKdfParams.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
 public object FfiConverterOptionalTypeKemRecord: FfiConverterRustBuffer<KemRecord?> {
     override fun read(buf: ByteBuffer): KemRecord? {
         if (buf.get().toInt() == 0) {
@@ -33081,6 +37144,70 @@ public object FfiConverterOptionalTypeKeyPolicy: FfiConverterRustBuffer<KeyPolic
         } else {
             buf.put(1)
             FfiConverterTypeKeyPolicy.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterOptionalTypeLimits: FfiConverterRustBuffer<Limits?> {
+    override fun read(buf: ByteBuffer): Limits? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterTypeLimits.read(buf)
+    }
+
+    override fun allocationSize(value: Limits?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterTypeLimits.allocationSize(value)
+        }
+    }
+
+    override fun write(value: Limits?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterTypeLimits.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterOptionalTypeMigratedSeeds: FfiConverterRustBuffer<MigratedSeeds?> {
+    override fun read(buf: ByteBuffer): MigratedSeeds? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterTypeMigratedSeeds.read(buf)
+    }
+
+    override fun allocationSize(value: MigratedSeeds?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterTypeMigratedSeeds.allocationSize(value)
+        }
+    }
+
+    override fun write(value: MigratedSeeds?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterTypeMigratedSeeds.write(value, buf)
         }
     }
 }
@@ -33379,6 +37506,38 @@ public object FfiConverterOptionalTypeL1Fee: FfiConverterRustBuffer<L1Fee?> {
 /**
  * @suppress
  */
+public object FfiConverterOptionalTypeProfileUnlock: FfiConverterRustBuffer<ProfileUnlock?> {
+    override fun read(buf: ByteBuffer): ProfileUnlock? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterTypeProfileUnlock.read(buf)
+    }
+
+    override fun allocationSize(value: ProfileUnlock?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterTypeProfileUnlock.allocationSize(value)
+        }
+    }
+
+    override fun write(value: ProfileUnlock?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterTypeProfileUnlock.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
 public object FfiConverterOptionalTypeAllowOpaqueCall: FfiConverterRustBuffer<AllowOpaqueCall?> {
     override fun read(buf: ByteBuffer): AllowOpaqueCall? {
         if (buf.get().toInt() == 0) {
@@ -33401,6 +37560,38 @@ public object FfiConverterOptionalTypeAllowOpaqueCall: FfiConverterRustBuffer<Al
         } else {
             buf.put(1)
             FfiConverterTypeAllowOpaqueCall.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterOptionalTypeConfirmDeleteUnbacked: FfiConverterRustBuffer<ConfirmDeleteUnbacked?> {
+    override fun read(buf: ByteBuffer): ConfirmDeleteUnbacked? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterTypeConfirmDeleteUnbacked.read(buf)
+    }
+
+    override fun allocationSize(value: ConfirmDeleteUnbacked?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterTypeConfirmDeleteUnbacked.allocationSize(value)
+        }
+    }
+
+    override fun write(value: ConfirmDeleteUnbacked?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterTypeConfirmDeleteUnbacked.write(value, buf)
         }
     }
 }
@@ -33635,6 +37826,62 @@ public object FfiConverterSequenceTypeChainProfile: FfiConverterRustBuffer<List<
 /**
  * @suppress
  */
+public object FfiConverterSequenceTypeCredentialRef: FfiConverterRustBuffer<List<CredentialRef>> {
+    override fun read(buf: ByteBuffer): List<CredentialRef> {
+        val len = buf.getInt()
+        return List<CredentialRef>(len) {
+            FfiConverterTypeCredentialRef.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<CredentialRef>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeCredentialRef.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<CredentialRef>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeCredentialRef.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeEndpoint: FfiConverterRustBuffer<List<Endpoint>> {
+    override fun read(buf: ByteBuffer): List<Endpoint> {
+        val len = buf.getInt()
+        return List<Endpoint>(len) {
+            FfiConverterTypeEndpoint.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<Endpoint>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeEndpoint.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<Endpoint>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeEndpoint.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
 public object FfiConverterSequenceTypeEndpointConfig: FfiConverterRustBuffer<List<EndpointConfig>> {
     override fun read(buf: ByteBuffer): List<EndpointConfig> {
         val len = buf.getInt()
@@ -33737,6 +37984,34 @@ public object FfiConverterSequenceTypeGasVerify: FfiConverterRustBuffer<List<Gas
         buf.putInt(value.size)
         value.iterator().forEach {
             FfiConverterTypeGasVerify.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeHiddenMatch: FfiConverterRustBuffer<List<HiddenMatch>> {
+    override fun read(buf: ByteBuffer): List<HiddenMatch> {
+        val len = buf.getInt()
+        return List<HiddenMatch>(len) {
+            FfiConverterTypeHiddenMatch.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<HiddenMatch>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeHiddenMatch.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<HiddenMatch>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeHiddenMatch.write(it, buf)
         }
     }
 }
@@ -34111,6 +38386,34 @@ public object FfiConverterSequenceTypeReviewField: FfiConverterRustBuffer<List<R
 /**
  * @suppress
  */
+public object FfiConverterSequenceTypeReviewItem: FfiConverterRustBuffer<List<ReviewItem>> {
+    override fun read(buf: ByteBuffer): List<ReviewItem> {
+        val len = buf.getInt()
+        return List<ReviewItem>(len) {
+            FfiConverterTypeReviewItem.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<ReviewItem>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeReviewItem.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<ReviewItem>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeReviewItem.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
 public object FfiConverterSequenceTypeSeedInfo: FfiConverterRustBuffer<List<SeedInfo>> {
     override fun read(buf: ByteBuffer): List<SeedInfo> {
         val len = buf.getInt()
@@ -34223,6 +38526,34 @@ public object FfiConverterSequenceTypeTokenInfo: FfiConverterRustBuffer<List<Tok
 /**
  * @suppress
  */
+public object FfiConverterSequenceTypeUserProfileInfo: FfiConverterRustBuffer<List<UserProfileInfo>> {
+    override fun read(buf: ByteBuffer): List<UserProfileInfo> {
+        val len = buf.getInt()
+        return List<UserProfileInfo>(len) {
+            FfiConverterTypeUserProfileInfo.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<UserProfileInfo>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeUserProfileInfo.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<UserProfileInfo>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeUserProfileInfo.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
 public object FfiConverterSequenceTypeZetherLeg: FfiConverterRustBuffer<List<ZetherLeg>> {
     override fun read(buf: ByteBuffer): List<ZetherLeg> {
         val len = buf.getInt()
@@ -34307,6 +38638,34 @@ public object FfiConverterSequenceTypeDelaySentence: FfiConverterRustBuffer<List
 /**
  * @suppress
  */
+public object FfiConverterSequenceTypeEvent: FfiConverterRustBuffer<List<Event>> {
+    override fun read(buf: ByteBuffer): List<Event> {
+        val len = buf.getInt()
+        return List<Event>(len) {
+            FfiConverterTypeEvent.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<Event>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeEvent.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<Event>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeEvent.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
 public object FfiConverterSequenceTypeMsigSlot: FfiConverterRustBuffer<List<MsigSlot>> {
     override fun read(buf: ByteBuffer): List<MsigSlot> {
         val len = buf.getInt()
@@ -34331,6 +38690,45 @@ public object FfiConverterSequenceTypeMsigSlot: FfiConverterRustBuffer<List<Msig
 
 
 
+
+/**
+ * @suppress
+ */
+public object FfiConverterMapStringTypeChainSettings: FfiConverterRustBuffer<Map<kotlin.String, ChainSettings>> {
+    override fun read(buf: ByteBuffer): Map<kotlin.String, ChainSettings> {
+        val len = buf.getInt()
+        return buildMap<kotlin.String, ChainSettings>(len) {
+            repeat(len) {
+                val k = FfiConverterString.read(buf)
+                val v = FfiConverterTypeChainSettings.read(buf)
+                this[k] = v
+            }
+        }
+    }
+
+    override fun allocationSize(value: Map<kotlin.String, ChainSettings>): ULong {
+        val spaceForMapSize = 4UL
+        val spaceForChildren = value.map { (k, v) ->
+            FfiConverterString.allocationSize(k) +
+            FfiConverterTypeChainSettings.allocationSize(v)
+        }.sum()
+        return spaceForMapSize + spaceForChildren
+    }
+
+    override fun write(value: Map<kotlin.String, ChainSettings>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        // The parens on `(k, v)` here ensure we're calling the right method,
+        // which is important for compatibility with older android devices.
+        // Ref https://blog.danlew.net/2017/03/16/kotlin-puzzler-whose-line-is-it-anyways/
+        value.forEach { (k, v) ->
+            FfiConverterString.write(k, buf)
+            FfiConverterTypeChainSettings.write(v, buf)
+        }
+    }
+}
+
+
+
 /**
  * Typealias from the type name used in the UDL file to the builtin type.  This
  * is needed because the UDL type name is used in function/method signatures.
@@ -34338,6 +38736,56 @@ public object FfiConverterSequenceTypeMsigSlot: FfiConverterRustBuffer<List<Msig
  */
 public typealias AllowOpaqueCall = kotlin.Boolean
 public typealias FfiConverterTypeAllowOpaqueCall = FfiConverterBoolean
+
+
+
+/**
+ * Typealias from the type name used in the UDL file to the builtin type.  This
+ * is needed because the UDL type name is used in function/method signatures.
+ * It's also what we have an external type that references a custom type.
+ */
+public typealias ChainSettingsMap = Map<kotlin.String, ChainSettings>
+public typealias FfiConverterTypeChainSettingsMap = FfiConverterMapStringTypeChainSettings
+
+
+
+/**
+ * Typealias from the type name used in the UDL file to the builtin type.  This
+ * is needed because the UDL type name is used in function/method signatures.
+ * It's also what we have an external type that references a custom type.
+ */
+public typealias ConfirmDeleteUnbacked = kotlin.Boolean
+public typealias FfiConverterTypeConfirmDeleteUnbacked = FfiConverterBoolean
+
+
+
+/**
+ * Typealias from the type name used in the UDL file to the builtin type.  This
+ * is needed because the UDL type name is used in function/method signatures.
+ * It's also what we have an external type that references a custom type.
+ */
+public typealias ConfirmDeleteUnreadable = kotlin.Boolean
+public typealias FfiConverterTypeConfirmDeleteUnreadable = FfiConverterBoolean
+
+
+
+/**
+ * Typealias from the type name used in the UDL file to the builtin type.  This
+ * is needed because the UDL type name is used in function/method signatures.
+ * It's also what we have an external type that references a custom type.
+ */
+public typealias ConfirmPurgeTombstones = kotlin.Boolean
+public typealias FfiConverterTypeConfirmPurgeTombstones = FfiConverterBoolean
+
+
+
+/**
+ * Typealias from the type name used in the UDL file to the builtin type.  This
+ * is needed because the UDL type name is used in function/method signatures.
+ * It's also what we have an external type that references a custom type.
+ */
+public typealias ConfirmRebuildIndex = kotlin.Boolean
+public typealias FfiConverterTypeConfirmRebuildIndex = FfiConverterBoolean
 
 
 
@@ -34743,5 +39191,25 @@ public typealias FfiConverterTypeValue = FfiConverterString
     )
     }
     
+
+        /**
+         * Starts the profiles of `config.root` (spec §10): the root checked, the clean-up, first run "default"; over the app's
+         * keychain (`None`: files beside each profile, spec §7.2) and authenticator (platform unlock, and every profile's `Sdk`).
+         * `AbiMismatch` is the load check (spec §16.3), run first.
+         */
+    @Throws(SdkException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+     suspend fun `userProfilesNew`(`config`: ProfilesConfig, `keychain`: ProfileKeychain?, `authenticator`: ForeignAuthenticator?) : UserProfiles {
+        return uniffiRustCallAsync(
+        UniffiLib.uniffi_scaas_sdk_fn_func_user_profiles_new(FfiConverterTypeProfilesConfig.lower(`config`),FfiConverterOptionalTypeProfileKeychain.lower(`keychain`),FfiConverterOptionalTypeForeignAuthenticator.lower(`authenticator`),),
+        { future, callback, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_poll_u64(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_complete_u64(future, continuation) },
+        { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_u64(future) },
+        // lift function
+        { FfiConverterTypeUserProfiles.lift(it) },
+        // Error FFI converter
+        SdkException.ErrorHandler,
+    )
+    }
 
 

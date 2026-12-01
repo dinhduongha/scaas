@@ -163,7 +163,8 @@ def build(g):
         "not come from checked at or under the rows. The verify caps and signature sizes are docs/contracts/accounts.md's. "
         "The T8 run on the local Nethermind copy (runs/2026-11-26-pqchat-treekem-t8-nethermind.py) included one burner "
         "transaction at the figures of each of its eight earlier points; the rows of this file are forge's. Plan and "
-        "quote only: every transaction's limit is its estimate at send time.",
+        "quote; a tree transaction's limit is the larger of its estimate and the rows' figure x 1.05, its regular bound the "
+        "rows' regular part plus the estimate's excess (prepare_app_call_measured, owner 2026-12-01).",
         "kinds": {k: {"verify": v, "sigBytes": b} for k, (v, b) in KINDS.items()},
         "sigRef": SIG65,
         "perSigByte": per_sig,
