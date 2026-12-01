@@ -331,52 +331,74 @@ linked docs; this page only explains the fit.
 
 ```mermaid
 classDiagram
-    MetaTxBase <|-- ERC20MetaTx
+    MetaTxBaseCore <|-- UAMetaTxBaseCore
+    UAMetaTxBaseCore <|-- ERC20MetaTx
     ERC20MetaTx <|-- MetaTokenBase
-    MetaTokenBase <|-- NormalToken : NORMAL
-    MetaTokenBase <|-- WrappedToken : WRAPPED (1 to 8 legs)
-    MetaTokenBase <|-- NormalZetherToken : NORMAL_ZETHER
-    MetaTokenBase <|-- WrappedZetherToken : WRAPPED_ZETHER
+    GovernanceBaseCore <|-- MetaTokenBase
+    MetaTokenBase <|-- NormalTokenCore
+    MetaTokenBase <|-- WrappedTokenCore
+    MetaTokenBase <|-- ZetherLayer
+    MetaTokenBase <|-- PqzLayer
+    MetaTokenBase <|-- RegulatedBase
+    NormalTokenCore <|-- NormalToken : 0 NORMAL
+    WrappedTokenCore <|-- WrappedToken : 1 WRAPPED
+    NormalTokenCore <|-- NormalZetherToken : 2 NORMAL_ZETHER
     ZetherLayer <|-- NormalZetherToken
+    WrappedTokenCore <|-- WrappedZetherToken : 3 WRAPPED_ZETHER
     ZetherLayer <|-- WrappedZetherToken
-    MetaTokenBase ..> TradeLib : trade
-    MetaTokenBase ..> GovernanceLib : GovernanceBase - owner, bits, roles, grants
-    MetaTokenBase ..> HederaLib : if IS_HEDERA
-    WrappedToken ..> WrappedLib : legs
-    WrappedZetherToken ..> WrappedLib : legs
-    ZetherLayer ..> ZetherLib : proofs
-    class MetaTxBase {
+    NormalTokenCore <|-- NormalPqzToken : 4 NORMAL_PQZ
+    PqzLayer <|-- NormalPqzToken
+    WrappedTokenCore <|-- WrappedPqzToken : 5 WRAPPED_PQZ
+    PqzLayer <|-- WrappedPqzToken
+    RegulatedBase <|-- RegulatedKinds : 8 to 13
+    class MetaTxBaseCore {
         <<abstract>>
         MetaTransaction, lanes, SigCheck
         mtxExecute, mtxBatch, cancelNonce
+    }
+    class UAMetaTxBaseCore {
+        <<abstract>>
+        UA signer, UAEnvelope
     }
     class ERC20MetaTx {
         <<abstract>>
         ERC-20, MetaTransfer, token fee, UA ledger
     }
+    class GovernanceBaseCore {
+        <<abstract>>
+        admin, holder bits, grants
+    }
     class MetaTokenBase {
         <<abstract>>
-        features, owner, roles, provenance
-        pay inline if PAYABLE
+        features, provenance, pay if PAYABLE
     }
     class ZetherLayer {
         <<abstract>>
-        acc and pending per UA, totalShielded
+        classical confidential balances
     }
-    class TradeLib
-    <<library>> TradeLib
-    class GovernanceLib
-    <<library>> GovernanceLib
-    class WrappedLib
-    <<library>> WrappedLib
-    class ZetherLib
-    <<library>> ZetherLib
-    class HederaLib
-    <<library>> HederaLib
+    class PqzLayer {
+        <<abstract>>
+        post-quantum confidential balances
+    }
+    class RegulatedBase {
+        <<abstract>>
+        freeze, force, pause, lists, compliance
+    }
+    class RegulatedKinds {
+        8 NORMAL_REGULATED
+        9 WRAPPED_REGULATED
+        10 NORMAL_ZETHER_REGULATED
+        11 WRAPPED_ZETHER_REGULATED
+        12 NORMAL_PQZ_REGULATED
+        13 WRAPPED_PQZ_REGULATED
+    }
 ```
 
-*The target tree ([CTR-TOK-21](contracts/token-wrappers.md#CTR-TOK-21), [CTR-MTX-07](contracts/metatx.md#CTR-MTX-07)),
-the libraries ([CTR-TOK-24](contracts/token-wrappers.md#CTR-TOK-24)); the four post-quantum kinds are reserved, not built.*
+*The built tree on `dev` ([CTR-TOK-21](contracts/token-wrappers.md#CTR-TOK-21), [CTR-MTX-07](contracts/metatx.md#CTR-MTX-07)):
+every kind of `OpenFactory.TokenKind` (6 and 7 are retired and never reused); each regulated kind `<Kind>RegulatedToken`
+adds `RegulatedBase` to the core of its unregulated kind (for example `NormalPqzRegulatedTokenCore` is
+`NormalPqzTokenCore` + `RegulatedBase`). The libraries (`TradeLib`, `GovernanceLib`, `WrappedLib`, `ZetherLib`,
+`HederaLib`; [CTR-TOK-24](contracts/token-wrappers.md#CTR-TOK-24)) are left out of the picture.*
 
 One base serves every SCaaS contract: `MetaTxBase` carries the signed call, the nonce lanes and the one signature
 check (`SigCheck`, [CTR-MTX-25](contracts/metatx.md#CTR-MTX-25)), so `MandateWallet`, `SmartKeyAccount` and
