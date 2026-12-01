@@ -408,8 +408,9 @@ MUTANTS += [
         "--test devices -- nothing_is_signed_before_the_confirm",
     ),
     (
+        # both branches kept, so the closure's types infer as in the original (`|_| Ok(..)` alone does not compile)
         "D-3-open: a False confirm marker lifted as a confirm",
-        [(PB, "            try_lift: |b| if b { Ok($t {}) } else { Err(SdkError::ConfirmationMissing.into()) },\n", "            try_lift: |_| Ok($t {}),\n")],
+        [(PB, "            try_lift: |b| if b { Ok($t {}) } else { Err(SdkError::ConfirmationMissing.into()) },\n", "            try_lift: |b| if b || !b { Ok($t {}) } else { Err(SdkError::ConfirmationMissing.into()) },\n")],
         PY,
         "test_user_profiles",
     ),
