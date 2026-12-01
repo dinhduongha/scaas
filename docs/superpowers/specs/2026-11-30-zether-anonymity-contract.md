@@ -265,7 +265,7 @@ verify; review B-8). (1) common checks; `PAUSE` on a regulated kind (the kind's 
 (`PoolDepositLegs`), `t.legs[0].yTo == H_pool` (`PoolSinkKey`), `t.decoyFee == 0` (`PoolDecoyFee`). (3) `depositor =
 toUA(t.yFrom)` is a registered Zether UA, `kindOf == 0x0141` (`AccountNotRegistered`); on kinds 10 / 11 the
 depositor's admission (ZAP-45), in this order: `_regSender(depositor)` (`TokenPaused`, `Frozen`, `NotAllowed`,
-`Denied`), then `_regReceiver(depositor)` (`NotAllowed`, `Denied`, then `NotEligible`; `IRegulatedToken`'s errors;
+`Denied`), then `_regReceiver(depositor)` (`NotAllowed`, `Denied`, then `NotEligible`, or `ComplianceRegistryUnavailable` under `KYC`, review R3-B-1; `IRegulatedToken`'s errors;
 the contract-layer review's R2-B-1). (4) `leaf < r` (`NotAField`);
 the delivery well formed (ZAP-55). (5) `label` computed (ZAP-24), absent (`LabelTaken`). (6) The statement digest (§5,
 `transfer = hashStruct(t)`, the typed `ZetherMulti` of typed-signing C3; `deliveryHash` per ZAP-55, 0 for its one empty

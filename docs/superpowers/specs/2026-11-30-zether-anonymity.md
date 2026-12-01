@@ -364,7 +364,7 @@ contract-layer review's second round (2026-12-02): per deposit entry (hidden and
 the signature check, nothing moved, each with its positive control (the same depositor accepted once listed or
 eligible); the not-eligible row kills a mutant that drops `_regReceiver(depositor)` (the lists are `_regSender`'s
 too) (R2-B-1 / R2-X-5); a frozen relayer at `fee = 0`
-accepted and at `fee > 0` refused `FeeRecipientFrozen` on both withdraws (B-8-reopen); each withdraw proof's length per
+accepted and at `fee > 0` refused `FeeRecipientFrozen` on both withdraws (B-8-reopen); each proof's length (withdraws, ragequits, deposits; ids 16–19 included, review R3-B-2) per
 `circuitId` (§10's table) accepted and one 32 B longer or shorter refused `BadProof` (R2-X-3); `poolExclude.selector`
 pinned against the router release's constant and CTR-GOV-34's relayed vectors run against the real token (R2-X-2).
 Each positive row has its negative; mutants per ARCH-POS-23.
