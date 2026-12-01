@@ -1408,7 +1408,7 @@ async fn instance_b(cfg: Value) {
         key: scaas_sdk::op::KeyRef::Ua {
             seed: ib.seed.clone(),
             kind: common::chain::KIND,
-            account: 1,
+            account: u32::try_from(cfg["b_account"].as_u64().unwrap()).unwrap(),
             index: 0,
         },
         ua: cfg["b_ua"].as_str().unwrap().into(),
@@ -1507,9 +1507,18 @@ async fn two_instances() {
         p.lock().await;
         ids.push(i.id);
     }
+    // B's key by the account the harness registered (on a node `PQCHAT_ACCOUNT_BASE` + 1, not 1: a key of another account
+    // opens no wrap of B's, the e2e's `Envelope` drop on the Nethermind copy, 2026-12-01)
+    let scaas_sdk::op::KeyRef::Ua {
+        account: b_account, ..
+    } = m[1].key
+    else {
+        panic!("B's key is a UA key")
+    };
     let cfg = serde_json::json!({
         "root": root.to_string_lossy(), "a_id": ids[0], "b_id": ids[1], "rpc": l.rpc, "uid": l.uid,
-        "registry": l.registry, "factory": l.factory, "home": l.home, "b_ua": m[1].ua, "hs": hs.base,
+        "registry": l.registry, "factory": l.factory, "home": l.home, "b_ua": m[1].ua, "b_account": b_account,
+        "hs": hs.base,
     });
     let ia = instance(&ups, &ids[0], &cfg).await.unwrap();
     let a = me_on(&m[0], &ia.seed);

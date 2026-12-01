@@ -433,6 +433,14 @@ MUTANTS += [
         "cd clients/pqchat-core && CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline -j1 --test chain_session "
         "-- --ignored --exact chain_twenty_members_in_chunks",
     ),
+    (
+        "R4: the e2e's instance B keyed by account 1 on a node",
+        [("clients/pqchat-core/tests/e2e.rs", "            account: u32::try_from(cfg[\"b_account\"].as_u64().unwrap()).unwrap(),\n",
+          "            account: 1,\n")],
+        "X2_TESTS=e2e_two_instances CAPPED_MEM=3G runs/2026-12-01-user-profiles-x2-nethermind.sh; "
+        "r=$?; git checkout -- runs/2026-12-01-user-profiles-x2-nethermind-rows.txt; exit $r",
+        "panicked at tests/e2e.rs",
+    ),
     # owner 2026-12-01 (the tree-creation ruling, option (a)): the tree creation and its pieces quoted from the tree rows
     (
         "TC-a: a measured figure not used (the estimate, whole)",
