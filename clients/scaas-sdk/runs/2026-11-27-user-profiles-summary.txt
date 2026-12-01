@@ -584,3 +584,11 @@ R4 | pqchat-core cargo test + clippy (default; vectors,user-profile,test-hooks);
 R4F | fourth re-review: forge PqChatSdkGas.t.sol re-measured (write then check); gas generate --check, test_generate; scaas-sdk --test app_core 19, --lib; scaas-rpc --all-features test + clippy; pqchat-core --test session 21, --test chain_session --ignored 2/2 (anvil 1.9.0 --enable-tx-gas-limit); docs_check | 2d28c9033 | 0 | all passed; clean
 R4F | X-2's runner on the final tree (scaas/nethermind-pqz:2.2.0-pqz11) | 2d28c9033 | 0 | chain_tree 3/3, the two-instance e2e 2/2; receipts gasUsed only
 R4F | mutants w2fix: the stale rows, the 2 R4-E-1 rows, R2-B-5 and R3-B-2 (forge, after the re-measure), the repointed R4 review row | 30a2942f1 | 0 | 6/6 killed; record 71/71, check prints no stale line
+R5 | machine-only matrix (ARCH-POS-32), first pass: pqc-chain (anvil 1.9.0 --enable-tx-gas-limit, 6 binaries) | 8741087f1 | 0 | 9 passed
+R5 | machine-only: cli-e2e (dev-chain-profiles) | 8741087f1 | 0 | 1 passed
+R5 | machine-only: X-2's runner on the Nethermind copy (scaas/nethermind-pqz:2.2.0-pqz11) | 8741087f1 | 0 | chain_tree 3/3, e2e_two_instances 2/2, 13 transactions
+R5 | machine-only: pqc-e2e (--features vectors,user-profile), red before: the hostile harness's createSession records lacked gas-8037's `treeLeaves` | 8741087f1 | 101 | e2e_run: tests/hostile/e2e.rs:118:10 `Err` value: Argument; 3 passed
+R5 | machine-only: mtx-e2e at CAPPED_MEM=3G -j2 | 8741087f1 | 137 | killed while compiling (memory), no test ran
+R5 | machine-only: sdk-soroban-e2e (Protocol 30 quickstart) | 8741087f1 | 101 | the native XLM send still `sent` after 60 s (tests/soroban_e2e.rs:407); green on the rerun below (timing)
+R5 | machine-only rerun (CAPPED_MEM=4G, owner): pqc-e2e with the hostile records' `treeLeaves` | 4415b53fe + fix | 0 | 4 passed
+R5 | machine-only rerun: mtx-e2e; sdk-e2e --test e2e --test wallet --no-fail-fast (skip e2e_bls_multi_group_limit_on_a_node: SCAAS_M20_RPC, M20 runner); sdk-soroban-e2e | 4415b53fe + fix | 0 | 2 passed; 10 + 1 passed; 1 passed
