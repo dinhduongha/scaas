@@ -26,7 +26,13 @@ rules are ARCH-POS-14 and ARCH-POS-22. This skill is the procedure; on any diffe
    - Its header holds the tag, the SHA, and each tool's **model and effort as read from its config at run time**. Never write a
      model from memory: the owner changes them.
    - It has one `queued` row per unit per tool.
-4. **Run everything.**
+4. **Layer coverage** (ARCH-POS-22, owner 2026-12-01).
+   - Before any run, map `docs/audit/INDEX.md`'s units to the layers of the code at the tag: core math (`pqz-core`,
+     `zether-prover`), verification (`pqz-core/nethermind`, the verifier service), contract (EVM and each other family),
+     `ua-rs` and the other signers, SDK, app cores, node, CLI and bindings, vectors with `clientkeys`, and operations (deploy,
+     catalogue release, gas rows).
+   - A layer of shipped code that no unit covers is raised to the owner before the round starts, with the files it holds.
+5. **Run everything.**
    - **Fable, agy and Claude:** all units in parallel.
    - **Codex:** **all units too**, never a subset to save credits, one after another in the README's tier order (Running order).
      Before the first Codex run, do the free `codex sandbox` check.
@@ -80,4 +86,5 @@ rules are ARCH-POS-14 and ARCH-POS-22. This skill is the procedure; on any diffe
 | A fixed model name from an old doc | the model is read from each tool's config and recorded in the ledger |
 | Results under `docs/audit/results/` or a system temp directory | `scratchpad/ai-audit/results/` |
 | Re-auditing everything after the fixes | only units whose scope changed, by diff |
+| Units chosen without checking every layer of the tagged code | the layer map of step 4 first; an uncovered layer goes to the owner |
 | Using `ps` to find stuck runs | the rtk hook truncates `ps`; use `rtk proxy ps -eo pid,etime,args`, then kill by PID |

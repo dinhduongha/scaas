@@ -14,9 +14,15 @@ is **PLANNED**.
   - the AI audit rounds of [ARCH-POS-14](decisions.md#ARCH-POS-14).
 - **Reviewers.** Fable reviews every crypto spec and its code. Codex runs only when the owner asks.
 - **Layer coverage** (owner 2026-12-01). A spec that adds or changes an entry point covers every layer it reaches,
-  bottom-up: contract → prover (`pqz-core`, `zether-prover`) → `ua-rs` → SDK → CLI, bindings and clients, with the node
-  and the verifier service as side services. Each layer names its interface to the layer below (entries, typehashes,
-  relation ids, the vectors it reads). Every layer up to the SDK is specified; a layer above it may be a frame; a layer
+  bottom-up: core math (`pqz-core`: relations and circuits, the statement builder, transcripts, hash constants;
+  `zether-prover`'s circuits; prove and verify) → verification (the chain-side precompile `pqz-core/nethermind`, through
+  `pqz-ffi`, where a mode uses it; the verifier service for `OFFCHAIN`) → contract (EVM and each other family, or
+  PLANNED for a family with its reason) → `ua-rs` and the other signers → SDK → app cores (`pqvault-core`,
+  `pqchat-core`, …) → CLI, bindings and clients, with the node as a side service (drawn in
+  [architecture.md §3.1](architecture.md#layers)). Two requirements cross every layer: the vectors (`smartcontracts/vectors/`,
+  generated with `clientkeys`) are the one source of bytes every layer reads; and operations: deploy scripts, the
+  factory catalogue release, and a gas row for each new entry. Each layer names its interface to the layer below
+  (entries, typehashes, relation ids, the vectors it reads). Every layer up to the SDK is specified; a layer above it may be a frame; a layer
   left out is marked PLANNED with its reason. A review checks this first ([§2](#2-areas)): a layer left out without a
   reason is a P2 finding. Layers are reviewed bottom-up, each clean before the next; no layer is built while its spec
   is missing.
@@ -235,12 +241,17 @@ dimension table. A row may say `N/A: <reason>`, but it may not be deleted. Each 
 ## Layer coverage
 | Layer | Spec section (or PLANNED: reason) |
 |---|---|
-| contract | <…> |
-| prover (`pqz-core`, `zether-prover`) | <…> |
-| `ua-rs` | <…> |
+| core math (`pqz-core`, `zether-prover`) | <…> |
+| verification: precompile (`pqz-core/nethermind`), verifier service | <…> |
+| contract: EVM | <…> |
+| contract: each other family (Soroban, Solana, NEAR, Algorand, Move, TON, Cosmos) | <…> |
+| `ua-rs` and the other signers | <…> |
 | SDK | <…> |
-| node / verifier service | <…> |
+| app cores | <…> |
+| node | <…> |
 | CLI, bindings, clients | <…> |
+| vectors + `clientkeys` (every layer) | <…> |
+| operations: deploy, catalogue release, gas rows | <…> |
 
 ## Areas
 | Area | Scope (files, entries) |
