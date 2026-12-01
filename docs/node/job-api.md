@@ -902,10 +902,11 @@ prerequisite records are canonical; a fee-deferred parent is sent only after its
   broadcast only after these checks of its link, at one pinned block: (1) the link proof verified locally
   (`pqz-offchain`'s op 14) against the statement the parent would create: `π`, the parent's `linkCommit` from its named
   fields, the current key of the auditor of the epoch the parent will record, the link's ciphertext and `ctx`; (2) on
-  an `OFFCHAIN` token the key checks the verifier will make ([VS-18](../superpowers/specs/2026-11-30-pqz-verifier-service.md#VS-18)
-  step 14, [CTR-PQZ-30](../contracts/pq-zero-knowledge.md#CTR-PQZ-30)'s checks) on every key the projected link names,
-  through [NODE-JOB-33](#NODE-JOB-33)'s ownership index and cache (a record stored `CHECKED_NONE` is never taken as
-  checked); (3) the link against the parent record the parent would write:
+  an `OFFCHAIN` token the key checks the verifier will make (PQP-62,
+  [CTR-PQZ-30](../contracts/pq-zero-knowledge.md#CTR-PQZ-30)) on every key the projected link names: the record stores
+  proof bytes hashing to its `pqzPopHash`, its `R_REG` proof verifies under `PQZL_ID` over the scoped message (a record
+  stored `CHECKED_NONE` is never taken as checked), no other UA or version holds its `pqzKeyHash`, through
+  [NODE-JOB-33](#NODE-JOB-33)'s ownership index and cache; (3) the link against the parent record the parent would write:
   `nullifier`, `chainUid` and `token` equal the parent's, `linkHash` recomputed as `keccak256(abi.encode(link))` from the
   supplied ciphertext with its lengths checked (`BadPayload()`'s rule), the link's `validUntilBlock` at least the
   parent's plus `pool_release_margin_blocks` (the node's published release margin: the blocks it needs for the child's
@@ -957,52 +958,54 @@ checkpoints, and cache by the registration evidence bound to a canonical checkpo
   block and the child's verdict-fetch block: the second check reads it; a holder `C` added to an older generation after
   the index covered `[A, B]`, holding the auditor key's hash stored `CHECKED_NONE`: zero parent sends.
 
-<a id="NODE-JOB-34"></a>**NODE-JOB-34** — **Pool verdicts: requested on the verify route and handled as the verifier
-service's rules say; renewed by request class; held back while over the gas fit; fitted before every broadcast.** Status:
-**SPECIFIED**. The request and result formats, outcomes, retry semantics, the expected verdict, the assembly and the
-request authorization by class are the verifier service's ([verifier-service spec](../superpowers/specs/2026-11-30-pqz-verifier-service.md), the reference for the rules
-both share, [ARCH-POS-35](../decisions.md#ARCH-POS-35)); this rule states what the node does with them.
+<a id="NODE-JOB-34"></a>**NODE-JOB-34** — **Pool verdicts: requested on the verify route, built with the entry's
+proof-system id, renewed by request class, held back while over the gas fit, fitted before every broadcast.** Status:
+**SPECIFIED**.
 
-- **Transport.** A pool job's verdict request is the service's `POST /v1/pqz-verify` ([VS-20](../superpowers/specs/2026-11-30-pqz-verifier-service.md#VS-20)), its outcomes
-  and fetches as VS-20 and [VS-74](../superpowers/specs/2026-11-30-pqz-verifier-service.md#VS-74) say, direct or sealed. [NODE-JOB-22](#NODE-JOB-22)'s `POST /v1/pqz-verdict`
-  ([ops.md](ops.md#pqz-verifier)) serves only its twelve debits, until [VS-71](../superpowers/specs/2026-11-30-pqz-verifier-service.md#VS-71) (a) moves them (C6); no pool
-  entry, step 1 included, is fetched there. Every such request, the node's own (a renewal included) as a step 2's
-  attachment, has its `pool_request_auth` row and retrieval material written before its first dispatch
-  ([NODE-STO-11](store.md#NODE-STO-11)), so a `202` survives a restart. The node dials the operator's `[pqz_verifier]
-  endpoints` as configured (a toml dial target, [NODE-STO-03](store.md#NODE-STO-03); a loopback verifier included); an
-  `msig` verifier's members' descriptor URLs, which come from the chain, only through the SSRF guard
+- **Transport.** A pool job's verdict request is the verifier service's `POST /v1/pqz-verify` (VS-20) with VS-1's fields:
+  the class, the class's request authorization, `verdictValidUntil` and `expiresAt`; its outcomes are `200` with a
+  single verifier's verdict or a member's part, `202` pending (fetched by `GET /v1/pqz-verify/{requestId}` or, sealed, by
+  `resultId`), or a refusal by name; a request is sent direct or sealed (VS-20, VS-30). [NODE-JOB-22](#NODE-JOB-22)'s
+  `POST /v1/pqz-verdict` ([ops.md](ops.md#pqz-verifier)) serves only its twelve debits, until VS-71 (a) moves them
+  (C6); no pool entry, step 1 included, is fetched there. Every such request, the node's own (a renewal included) as a
+  step 2's attachment, has its `pool_request_auth` row and retrieval material written before its first dispatch
+  ([NODE-STO-11](store.md#NODE-STO-11)), so a `202` survives a restart. The node dials the operator's `[pqz_verifier] endpoints` as
+  configured (a toml dial target, [NODE-STO-03](store.md#NODE-STO-03); a loopback verifier included); an `msig`
+  verifier's members' descriptor URLs, which come from the chain, only through the SSRF guard
   ([admin-auth.md](admin-auth.md#mesh-peer-url)) at every dial, retries and dials after a restart included, no redirects
   followed (VS-71 (c)). Pin: a loopback `[pqz_verifier]` endpoint dialed; a descriptor URL resolving to loopback
   refused, also after a restart.
-- **Construction.** The node rebuilds the `PqzVerdict` as [NODE-JOB-22](#NODE-JOB-22) states, as the service's expected
-  verdict ([VS-10](../superpowers/specs/2026-11-30-pqz-verifier-service.md#VS-10): the `proofSystemId` by entry), `statementHash` over the token's pool statement view for
-  the job's named fields, `proofHash` over the job's proof; the request's class, op and `verifierFee` by entry
-  ([VS-3](../superpowers/specs/2026-11-30-pqz-verifier-service.md#VS-3)'s map, [VS-25](../superpowers/specs/2026-11-30-pqz-verifier-service.md#VS-25)). [NODE-JOB-22](#NODE-JOB-22)'s `pqz_fee` applies to step 1 only. Pin: the
-  pool spec's §15 swapped-id pair, each swapped one refused by the token (`PqzVerdictMismatch(2)`) in simulation, zero
-  sends.
+- **Construction.** The node rebuilds the `PqzVerdict` as [NODE-JOB-22](#NODE-JOB-22) states, with its `proofSystemId` by
+  entry: the token's `poolPsid()` for ops 8–14 (step 2, the withdraws, step A, step B, the ragequit, the link) and the
+  token's value `proofSystemId()` for step 1 (op 1) (PQP-61); `statementHash` over the token's pool statement view for the
+  job's named fields (PQP-61's views), `proofHash` over the job's proof. [NODE-JOB-22](#NODE-JOB-22)'s `pqz_fee` applies to
+  step 1 only; the requests of ops 8–14 send `verifierFee = 0`. Request classes (VS-3, VS-72): `transfer` step 1,
+  `poolNoteIn` step 2, `poolNoteOut` the withdraws, step A, step B and the link, `poolRagequit` the ragequit. Pin: the
+  pool spec's §15 swapped-id pair, each built with the right id and each swapped one refused by the token
+  (`PqzVerdictMismatch(2)`) in simulation, zero sends.
 - **Renewal by class.** A held verdict that expired or whose epoch passed, over a statement and proof that are still
   valid, is renewed from the token's current verifier over the same proof ([NODE-JOB-22](#NODE-JOB-22)'s deadline rule),
-  never `POOL_REPROVE`, with the authorization [VS-73](../superpowers/specs/2026-11-30-pqz-verifier-service.md#VS-73) gives its class. The node's part: a `poolNoteOut`
-  renewal is signed by its lane key with nobody online, VS-73's proof check taking a unit of
-  [NODE-JOB-30](#NODE-JOB-30)'s work budget; a **step 2** (no node key may sign it, [NODE-GEN-01](README.md#NODE-GEN-01)) waits under `POOL_REQUEST_AUTH` with its proof (a journaled one only
-  from its nonce's settlement, [NODE-JOB-30](#pool-settlement)), requests no verdict, and resumes when its submitter
-  attaches the depositor's fresh request ([NODE-JOB-35](#NODE-JOB-35)). A step-2 job on an `OFFCHAIN` token that arrives
-  without a `pqz_verdict` takes the same wait once its deposit record is final and its quorum fits (before that
-  `POOL_PARENT_PENDING`, then `POOL_QUORUM_UNFIT`, in [NODE-JOB-31](#NODE-JOB-31)'s order), so an attachment is taken
-  only over a final credit.
+  never `POOL_REPROVE`; its request authorization is the class's: step 1 and a ragequit with the job's own unexpired
+  `pqzAuth` / `poolAuth`, the node choosing the times (VS-71 (a)); a `poolNoteOut` job with a `PqzVerifyRequest` signed by
+  the lane key its context word binds (VS-71's one request signature), after the node's own `pqz-offchain` check of the
+  proof (a unit of [NODE-JOB-30](#NODE-JOB-30)'s work budget), with nobody online; a **step 2** never on a node key (the
+  node holds no subject key, [NODE-GEN-01](README.md#NODE-GEN-01)): it waits under `POOL_REQUEST_AUTH` with its proof
+  (a journaled one only from its nonce's settlement, [NODE-JOB-30](#pool-settlement)), requests no verdict, and resumes when its submitter attaches the depositor's fresh request ([NODE-JOB-35](#NODE-JOB-35)).
+  A step-2 job on an `OFFCHAIN` token that arrives without a `pqz_verdict` takes the same wait once its deposit record
+  is final and its quorum fits (before that `POOL_PARENT_PENDING`, then `POOL_QUORUM_UNFIT`, in
+  [NODE-JOB-31](#NODE-JOB-31)'s order), so an attachment is taken only over a final credit.
 - **Gas fit.** A pool job fits when its encoded transaction is within the chain's transaction gas cap where it has one
   ([NET-EVM-18](../networks/evm.md#NET-EVM-18)'s profile `txGasCap`: 2^24 on the SCaaS testnet, none where `null`), the
   lane's `max_gas_per_tx` and the block's limits (regular + state, EIP-8037).
 - **Over the gas fit.** While the token's current verifier would put a step 2, a step B or a link over the gas fit (the
-  pool spec's §10 worst shape before a verdict is held; before an attachment only when no request size could fit at
-  any digest, each still-usable one with the slots of parts held for it and a fresh one with none, after it over the
-  members the actual request reaches with the parts held for its digest, [VS-34](../superpowers/specs/2026-11-30-pqz-verifier-service.md#VS-34)'s transport fit; the
-  actual encoded bytes once one is), the node neither requests a verdict nor broadcasts: the job waits under
-  `POOL_QUORUM_UNFIT`, the verifier configuration is reread at each new block, and the job resumes when a fitting quorum
-  is set (a step 2 then to `POOL_REQUEST_AUTH` unless a usable authorization is held, [NODE-JOB-36](#NODE-JOB-36)).
-- **Fit before every broadcast.** The parts are assembled by [VS-52](../superpowers/specs/2026-11-30-pqz-verifier-service.md#VS-52) (a part over its member's committed bound
-  dropped and another member asked); then the final encoded transaction, verdict included, is checked against the gas
-  fit; over it the job is not broadcast (another verdict is requested, or the job waits).
+  pool spec's §10 worst shape before a verdict is held; the actual encoded bytes once one is), the node neither requests
+  a verdict nor broadcasts: the job waits under `POOL_QUORUM_UNFIT`, the verifier configuration is reread at each new
+  block, and the job resumes when a fitting quorum is set (a step 2 then to `POOL_REQUEST_AUTH` unless a usable
+  authorization is held, [NODE-JOB-36](#NODE-JOB-36)).
+- **Fit before every broadcast.** Each verdict part is checked against its member's committed bound (VS-15) before
+  assembly (VS-52): a part over its bound is dropped and another member asked; then the final encoded transaction,
+  verdict included, against the gas fit; over it the job is not broadcast (another verdict is requested, or the job
+  waits).
 - Pins: a quorum raised after step A, zero broadcasts and verdict requests while over the gas fit, completion after a
   fitting quorum returns; the same with the verdict expired during the wait and the struct live: a renewed verdict over
   the same proof, no `POOL_REPROVE`; with the struct expired at a final block: `dead` with `POOL_REPROVE`; a `poolNoteOut`
@@ -1012,7 +1015,7 @@ both share, [ARCH-POS-35](../decisions.md#ARCH-POS-35)); this rule states what t
 <a id="NODE-JOB-35"></a>**NODE-JOB-35** — **`POST /v1/jobs/{uid}/request-auth` attaches a depositor's request
 authorization to a waiting step 2.** Status: **SPECIFIED**. Scope `submit`; the job's own namespace only, else `404
 NOT_FOUND` as `GET /v1/jobs/{uid}`. Body, named fields only (an unknown field `BAD_PAYLOAD`, a hex or packed form
-`HEX_ARGS_REFUSED`), types as [VS-1](../superpowers/specs/2026-11-30-pqz-verifier-service.md#VS-1):
+`HEX_ARGS_REFUSED`), types as VS-1:
 
 ```json
 { "verifier": "0x…", "pqzVerifierEpoch": 7, "verdictValidUntil": "1800000600", "expiresAt": "1800000120",
@@ -1029,15 +1032,15 @@ NOT_FOUND` as `GET /v1/jobs/{uid}`. Body, named fields only (an unknown field `B
   recovery read once the event has passed `feed_retention_secs`, [NODE-IDX-04](indexer-feeds.md#NODE-IDX-04)); either
   is enough, the checks below decide.
 - **Checks**, in order, at the block the node reads: the job is a step 2 `queued` under `POOL_REQUEST_AUTH`
-  (`POOL_QUORUM_UNFIT` or any other state refuses); then the carrier's checks of [VS-73](../superpowers/specs/2026-11-30-pqz-verifier-service.md#VS-73) over the job's
-  **retained** statement, proof and class, the deposit record's depositor as `subject`, against every signer the node
-  will ask. A failure is `422 REQUEST_AUTH_REFUSED` with `reason` one of `NOT_WAITING`, `QUORUM_UNFIT`, and, for VS-73's
-  checks in their order, `VERIFIER_NOT_CURRENT`, `TIME_NOT_MINUTE`, `TIME_ORDER`, `TIME_BEYOND_SIGNER_LIMIT`,
-  `SIGNATURE_INVALID` (a conclusive refusal only), `NO_FITTING_PATH` (the actual request, with the parts held for the
-  same digest, reaches too few signers for the threshold, or their worst list is over the gas fit, VS-73), and leaves the job as it was. A check that cannot conclude (an RPC
-  failure, a registry answer `UAVerifyGas`, which the service's action table makes `RPC_UNAVAILABLE`) is `503
-  RPC_UNAVAILABLE`, the job unchanged and the same attachment accepted when posted again (Codex review R2-13 of the
-  verifier-service spec). The node never signs, edits or relaxes the request.
+  (`POOL_QUORUM_UNFIT` or any other state refuses); `verifier` and `pqzVerifierEpoch` equal the token's current ones;
+  both times are multiples of 60 and `now < expiresAt ≤ verdictValidUntil`; both are within VS-4's limits of every
+  signer the node will ask, from their descriptors (`expiresAt ≤ now + request_max_secs`, `verdictValidUntil ≤ now +
+  valid_max_secs`); the node rebuilds the `PqzVerifyRequest` from the job's **retained** statement, proof and class, the
+  deposit record's depositor as `subject` and these fields, and `requestSig` verifies for the depositor under
+  `PURPOSE_PQZ_VERIFY_REQUEST` (an `eth_call` of the registry's check). A failure is `422 REQUEST_AUTH_REFUSED` with
+  `reason` one of `NOT_WAITING`, `QUORUM_UNFIT`, `VERIFIER_NOT_CURRENT`, `TIME_NOT_MINUTE`, `TIME_ORDER`,
+  `TIME_BEYOND_SIGNER_LIMIT`, `SIGNATURE_INVALID`, and leaves the job as it was. The node never signs, edits or relaxes
+  the request.
 - **Idempotency** on `(uid, payload_hash)`, the hash [NODE-JOB-04](#NODE-JOB-04) computes over the parsed body, decided
   under the job row's lock (`FOR UPDATE`), so two concurrent calls are ordered: fields equal to any attachment this job
   accepted (its hash kept for the job's retention, [NODE-STO-11](store.md#NODE-STO-11)) return `200` with the current
@@ -1059,36 +1062,51 @@ NOT_FOUND` as `GET /v1/jobs/{uid}`. Body, named fields only (an unknown field `B
   past `feed_retention_secs`, the event purged, the step 2 live: the snapshot read under `POOL_REQUEST_AUTH`, the
   attachment accepted.
 
-<a id="NODE-JOB-36"></a>**NODE-JOB-36** — **An attached authorization is used as the verifier service's request
-lifetime says; when it stops being usable, the job takes a replacement at once.** Status: **SPECIFIED**. When a request
-is **usable**, how it is delivered and sent again, what happens at its `expiresAt`, when a held verdict ends and what a
-change of verifier or epoch discards are [VS-74](../superpowers/specs/2026-11-30-pqz-verifier-service.md#VS-74)'s, the reference ([ARCH-POS-35](../decisions.md#ARCH-POS-35));
-the node applies them to each attached request and adds only its own behaviour:
+<a id="NODE-JOB-36"></a>**NODE-JOB-36** — **An attached authorization is usable while its verifier and epoch are current
+and it is unexpired or carries a current verdict; when it stops, the job takes a replacement at once.** Status:
+**SPECIFIED**.
 
-- **While usable**, another attachment is `409` ([NODE-JOB-35](#NODE-JOB-35)).
-- **Persistence.** Each signer's delivery state, the retrieval material and each verified part or complete verdict
-  (with its kind, digest, `validUntil` and epoch) are persisted ([NODE-STO-11](store.md#NODE-STO-11)) before they count:
-  a verdict is held only once persisted. A restarted node resumes the undelivered dispatches by VS-74, evaluates every
-  retained digest and uses the first still usable.
-- **When it stops being usable** (at `expiresAt` with no verdict held, a held verdict expired or of a passed epoch, or the
-  token's verifier or epoch changed) the job is back under `POOL_REQUEST_AUTH` with its proof and takes a replacement at
-  once, unless the new quorum puts it over the gas fit: then `POOL_QUORUM_UNFIT` first ([NODE-JOB-34](#NODE-JOB-34)), no
-  request, attachments refused (`QUORUM_UNFIT`), until a fitting quorum is set. VS-74's fetches of delayed results for
-  the old digest go on meanwhile; the first usable verdict is used.
+- **Usable** while its `verifier` and `pqzVerifierEpoch` are the token's current ones (read at each new block, as the
+  attach check) and either its `expiresAt` has not passed or a verdict over it is held (a single verifier's complete
+  verdict, or parts reaching the threshold, VS-52) whose `validUntil` and epoch are current. While usable, another
+  attachment is `409`.
+- **Delivery and holding survive a restart.** The node sends the request to each asked signer until that signer has
+  taken it (`200` or `202`, or its store accepted the sealed row) and persists each signer's delivery state; a restarted
+  node resumes the undelivered dispatches while the attachment is usable and before `expiresAt` (a repeat is idempotent
+  at the verifier, VS-22). A signer that took the request and later answers its fetch `404 UNKNOWN_REQUEST` (its restart
+  lost the pending request, VS-23) or a kept refusal marked `retryable` (VS-11) is sent the same request again from the
+  retained material, under the same conditions; at `expiresAt` dispatch stops and only result fetches go on. A verdict
+  is held only once persisted: a single verifier's complete `UASig` or each verified part, with its kind, digest,
+  `validUntil` and epoch ([NODE-STO-11](store.md#NODE-STO-11)); after a restart the node evaluates every retained digest
+  and uses the first still usable. Pins: a restart after the attachment's commit and before the first signer was
+  reached: the request delivered after the restart, one verdict; a signer answering `202`, restarting and then answering
+  `404 UNKNOWN_REQUEST` before `expiresAt`: the request sent again, one verdict; a complete single-signer verdict
+  received just before `expiresAt`, a restart, the endpoint down: the held verdict used, no return to
+  `POOL_REQUEST_AUTH`.
+- **At `expiresAt` with no verdict held** the node stops dispatching that request (VS-4 refuses work on it) and the job
+  is back under `POOL_REQUEST_AUTH` with its proof, a replacement accepted at once; it keeps the verified parts and
+  still fetches delayed results by id (VS-21, within VS-23's retention) for the same verdict digest while that digest's
+  `validUntil` and epoch are current, assembling them with any later part over it. The first usable verdict, over the
+  old digest or a replacement's, is used (no signature binds when the node received it). The material that retrieves
+  and opens those results is kept while that verdict can still be used ([NODE-STO-11](store.md#NODE-STO-11)).
+- **When a held verdict expires or its epoch passes**, the job is back under `POOL_REQUEST_AUTH`, the proof kept.
+- **When the token's verifier or epoch changes**, before the first result or after, the old epoch's results are
+  discarded (a result for another verifier or epoch is never an answer to the new request) and the proof kept; the job
+  is back under `POOL_REQUEST_AUTH` and takes an attachment for the new verifier and epoch at once, unless the new quorum
+  puts it over the gas fit: then `POOL_QUORUM_UNFIT` first ([NODE-JOB-34](#NODE-JOB-34)), no request, attachments refused
+  (`QUORUM_UNFIT`), until a fitting quorum is set.
 - **A journaled step 2** (`signed` / `broadcast`) takes these returns only at its nonce's settlement, and is answered
   meanwhile by [NODE-JOB-30](#pool-answers)'s table.
-- Pins (VS-74's, run against the node): a restart after the attachment's commit and before the first signer was
-  reached: the request delivered after the restart, one verdict; a signer answering `202`, restarting and then
-  answering `404 UNKNOWN_REQUEST` before `expiresAt`: the request sent again, one verdict; a complete single-signer
-  verdict received just before `expiresAt`, a restart, the endpoint down: the held verdict used, no return to
-  `POOL_REQUEST_AUTH`; a request expiring at 12:02 with `verdictValidUntil` 12:10, the verifier unavailable until 12:03:
-  at 12:02 the job under `POOL_REQUEST_AUTH` with the proof kept, a replacement attached at 12:03 accepted, delivered
-  twice with one verdict dispatch, completed; a verdict obtained at 12:01 used after 12:02, until 12:10, with no return
-  to `POOL_REQUEST_AUTH`; a two-member quorum both signing by 12:01, one part before 12:02, the second fetched at 12:03,
-  the depositor offline: the verdict assembled, the job completed with no new request signature; a switch from
-  verifier A at epoch 7 to a fitting B at epoch 8 at 12:01: `POOL_REQUEST_AUTH` at once, a replacement for B accepted at
-  12:02 (no `409`), a late A result discarded, completion; the same switch to a B whose quorum puts the step 2 over the
-  gas fit: `POOL_QUORUM_UNFIT`, no request, an attachment refused `422`.
+- Pins: a request expiring at 12:02 with `verdictValidUntil` 12:10, the verifier unavailable until 12:03: at 12:02 the
+  job under `POOL_REQUEST_AUTH` with the proof kept, a replacement attached at 12:03 accepted, delivered twice with one
+  verdict dispatch, completed; a verdict obtained at 12:01 used after 12:02, until 12:10, with no return to
+  `POOL_REQUEST_AUTH`; a delayed second part: a two-member quorum both signing by 12:01 (`validUntil` 12:10), one part
+  received before the request expires at 12:02, the second on the direct result endpoint at 12:03, the depositor
+  offline: no dispatch of the expired request after 12:02, the first part kept, the second fetched at 12:03, the verdict
+  assembled, the job completed with no new request signature; a rotation before the first result: an attachment for
+  verifier A at epoch 7 expiring at 12:10, the token switched to a fitting verifier B at epoch 8 at 12:01: `POOL_REQUEST_AUTH`
+  at once, a replacement for B at epoch 8 accepted at 12:02 (no `409`), a late A result discarded, completion; the same
+  switch to a B whose quorum puts the step 2 over the gas fit: `POOL_QUORUM_UNFIT`, no request, an attachment refused `422`.
 
 ## <a id="intake"></a>6. Intake
 
@@ -1898,7 +1916,7 @@ cancels 2 rps (burst 10).
 | 413 | `TOO_LARGE` | body > 1 MiB; a `POST /v1/jobs` body > 1,310,720 B ([NODE-GW-08](gateway.md#NODE-GW-08)), or > 3,932,160 B carrying one dependent pool group ([NODE-JOB-32](#NODE-JOB-32)) |
 | 422 | `BAD_PAYLOAD`, `HEX_DATA_REFUSED`, `HEX_ARGS_REFUSED`, `PQZ_VERDICT_MISSING`, `PQZ_VERDICT_NOT_EXPECTED`, `PQZ_VERIFIER_UNREACHABLE`, `PQZ_FEE_MISMATCH` ([NODE-JOB-22](#NODE-JOB-22)), `POOL_NOT_ADMITTED`, `POOL_FEE_BELOW_QUOTE` ([NODE-JOB-30](#NODE-JOB-30)), `POOL_PARENT_MISSING` ([NODE-JOB-32](#NODE-JOB-32)), `REQUEST_AUTH_REFUSED` (with `reason`, [NODE-JOB-35](#NODE-JOB-35)), `ROLLOVER_SIGNED_ONLY`, `AUDITOR_KEY_MISSING`, `TX_EXCEEDS_CHAIN_LIMIT` ([NODE-JOB-28](#NODE-JOB-28)), `PQZ_KEY_ROTATION_PENDING` ([NODE-JOB-23](#NODE-JOB-23)), `SERVICE_PULL_SHAPE`, `SERVICE_TOKEN_MISMATCH` ([NODE-JOB-25](#NODE-JOB-25)), `UNKNOWN_ENTRY`, `ENTRY_AMBIGUOUS`, `OP_KIND_MISMATCH`, `MANDATE_LANE`, `UNKNOWN_CHAIN`, `UNKNOWN_TOKEN`, `EXPIRED`, `VALID_TOO_LONG`, `RELAYER_NOT_OURS`, `FEATURE_UNSUPPORTED`, `UA_NOT_REGISTERED`, `BAD_SIGNATURE`, `VALUE_OUT_TOO_HIGH`, `DEPOSIT_NOT_ALLOWED` | per item; `BAD_PAYLOAD` also when a job field differs from the signed payload |
 | 429 | `RATE_LIMITED`, `QUOTA`, `SPONSOR_BUDGET`, `SPONSOR_RATE`, `SPONSOR_TOO_SHORT` (all three with `policy`), `SUBJECT_THROTTLED` (with `retry_after`) | per key: POST 20 rps (burst 40), GET 10 rps, tombstone-creating cancels 2 rps (burst 10); `Retry-After` |
-| 503 | `NOT_READY`, `STORE_FULL`, `NOT_OWNER`, `RPC_UNAVAILABLE` | store not open; `max_rows`; fencing lost; a request-auth check that cannot conclude, the job unchanged ([NODE-JOB-35](#NODE-JOB-35)) |
+| 503 | `NOT_READY`, `STORE_FULL`, `NOT_OWNER` | store not open; `max_rows`; fencing lost |
 
 Terminal reasons that are not HTTP codes: job `dead` with `error = ATTEMPTS_EXHAUSTED` (`attempt_count >
 chain.max_attempts`); job `queued` (never `dead` while the op may land) with `PQZ_VERDICT_REFUSED: <error>`, `PQZ_VERDICT_EXPIRED`, `PQZ_FEE_MISMATCH`, `PQZ_FEE_LOG_UNREAD`, `PQZ_VERIFIER_PROBE_UNREAD`, `PQZ_KEY_ROTATED`,
