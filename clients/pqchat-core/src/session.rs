@@ -635,7 +635,9 @@ impl PqChat {
         self.epoch_write(&r.me, prepared, then).await
     }
 
-    /// `then`'s record prepared for the review: its review and the quote of its first write with every wrap.
+    /// `then`'s record prepared for the review: its review and the quote of its first write with every wrap. A write with
+    /// every wrap that does not fit one transaction (`GasAboveTxCap`: its regular gas above the cap, or the whole above the
+    /// block's limit) is still reviewed, with no quote: the confirm sends it in chunks, each quoted ([`Self::fit`]).
     async fn epoch_write(
         &self,
         me: &Me,
@@ -643,9 +645,16 @@ impl PqChat {
         then: EpochWrite,
     ) -> Result<SessionWrite, PqChatError> {
         let args = json!({ then.name: then.record, "wraps": then.wraps.iter().map(wrap_json).collect::<Vec<_>>() });
-        let quote = self
-            .quote_unsigned(&then.at, then.item, args, &then.payer, &me.key)
-            .await?;
+        let quote = match self
+            .quote_unsigned(&then.at, then.item, args.clone(), &then.payer, &me.key)
+            .await
+        {
+            Err(e) if e.code() == "GasAboveTxCap" => {
+                self.review_unsigned(&then.at, then.item, args, &then.payer)
+                    .await?
+            }
+            q => q?,
+        };
         Ok(Prepared {
             review: prepared.review.clone(),
             unsigned: Unsigned::Record(prepared),

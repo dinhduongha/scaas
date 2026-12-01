@@ -205,7 +205,9 @@ impl Local {
         PqChat::new(self.sdk.clone(), Arc::new(MemoryStore::new()), self.conf()).unwrap()
     }
 
-    /// The chain's block gas limit set to `gas` (anvil's own call).
+    /// The chain's block gas limit set to `gas` (anvil's own call), then one block mined: anvil applies the limit to the next
+    /// block while the latest one still names the old limit, which the SDK reads (a quote above the new limit was broadcast
+    /// and refused, "tx.gas_limit > env.block.gas_limit"); after the mined block the latest names the limit in force.
     pub fn block_gas(&self, gas: u64) {
         cast(&[
             "rpc",
@@ -214,6 +216,7 @@ impl Local {
             "evm_setBlockGasLimit",
             &format!("{gas:#x}"),
         ]);
+        cast(&["rpc", "--rpc-url", &self.rpc, "evm_mine"]);
     }
 
     /// A view through `cast` (outside the crate's scope).
