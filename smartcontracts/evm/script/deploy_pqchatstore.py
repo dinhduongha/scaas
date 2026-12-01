@@ -68,8 +68,9 @@ SALT = "00" * 32
 # `groupMode` in `PqChatSession`: -> 869305e0; the tree entries and views of CTR-CHAT-26 / -27, 67 selectors, checked
 # 2026-11-25 against out/IPqChat.sol's methodIdentifiers on the re-review's G note: -> 7b7acc12; the TreeKEM path-less delta,
 # `createSession` and `commit` with the new records: -> 8412b2f1; CTR-CHAT-30's `entryRows` and `ENTRY_ROWS_MAX`:
-# -> e9e2068a). Equal to the forge pin of PqChatTreeViews.t.sol (test_deploy_pqchatstore.py `the_ipqchat_id_is_the_forge_pin`, the path-less review's A-2)
-IPQCHAT_ID = "e9e2068a"
+# -> e9e2068a; ARCH-POS-33, the session's `uint16 treeLeaves` in `createSession`: -> b069b703; `addPathList` in pages: -> 14633dda).
+# Equal to the forge pin of PqChatTreeViews.t.sol (test_deploy_pqchatstore.py `the_ipqchat_id_is_the_forge_pin`, the path-less review's A-2)
+IPQCHAT_ID = "14633dda"
 NAME = "PqChatStore"
 ARTIFACT = "PqChatStore.sol/PqChatStore.json"
 RELEASE = "release-data/PqChatStore.json"
