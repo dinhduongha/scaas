@@ -175,6 +175,15 @@ path, `git commit --only -- <paths>`, the session's attribution lines, no `Signe
     (ZAP-70) and its blinders `r_0`, `r_1` are drawn inside the prover (ZAP-68) and handed to the Σ link and the opening
     PoK; **`verify(vk, public, ccp, proof)`** takes the commitments in ZAP-64's order. The committing gate is
     `q_o = 1` alone on the value's wire (`cp::committing_gate`, placed after every public input).
+18. (T9, at build) **`CREATOR`'s flag constraints are redundant by one**: with `passed2 = passed + x`, any three of
+    {`passed`, `x`, `passed2` boolean; `x·passed = 0`} imply the fourth, so each single drop is an equivalent mutant. The
+    circuit keeps all four (F-4, Z-3); each mutant drops its constraint with the one other guard its cheat also violates
+    (`cr-drop-x-passed` with `x`'s gate, killed by `passed = 1, x = −1`; `cr-drop-bool-passed2` with `x·passed = 0`,
+    killed by `x = passed = 1`; `cr-drop-bool-passed` / `cr-drop-bool-x` with `passed2`'s gate). On the wire
+    `select(passed, PAIR, PASSED)` equals `PAIR + 4·passed` as a polynomial, so `cr-tag-arith` takes the tag's flag off
+    the wire (a value `Cheat::tag_passed` the relation does not read), killed by a `PASSED` leaf spent with `passed = 0`
+    and `x = 1`. `WithdrawWit` keeps `rho2` (`LINEAGE`'s `ρ′`) beside `rho2_free` (`CREATOR`'s); the tag select is
+    `Poseidon::hash2_select`.
 
 ---
 

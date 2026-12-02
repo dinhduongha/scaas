@@ -87,19 +87,48 @@ impl Poseidon {
         x: Variable,
         y: Variable,
     ) -> Result<Variable, CircuitError> {
-        let rc = &params().rc;
-        let tv = match self.tags[t as usize] {
-            Some(v) => v,
-            None => {
-                let v = c.create_constant_variable(Fr::from(t) + rc[0])?;
-                self.tags[t as usize] = Some(v);
-                v
-            }
-        };
-        let s1 = c.add_constant(x, &rc[1])?;
-        let s2 = c.add_constant(y, &rc[2])?;
-        hash2_rounds(c, [tv, s1, s2])
+        let tv = self.tag(c, t)?;
+        absorb(c, tv, x, y)
     }
+
+    /// `hash2(T(b), x, y)` with `T(b)` the select of the tags `t0` (`b = 0`) and `t1` (`b = 1`) on the wire `b`, whose
+    /// booleanity is the caller's gate (ZAP-33: a select, never a tag computed from a value).
+    pub fn hash2_select(
+        &mut self,
+        c: &mut PlonkCircuit<Fr>,
+        b: Variable,
+        t0: u64,
+        t1: u64,
+        x: Variable,
+        y: Variable,
+    ) -> Result<Variable, CircuitError> {
+        let (v0, v1) = (self.tag(c, t0)?, self.tag(c, t1)?);
+        let tv = select(c, b, v0, v1)?;
+        absorb(c, tv, x, y)
+    }
+
+    /// The state word `tag + rc[0]`, one constant per tag.
+    fn tag(&mut self, c: &mut PlonkCircuit<Fr>, t: u64) -> Result<Variable, CircuitError> {
+        if let Some(v) = self.tags[t as usize] {
+            return Ok(v);
+        }
+        let v = c.create_constant_variable(Fr::from(t) + params().rc[0])?;
+        self.tags[t as usize] = Some(v);
+        Ok(v)
+    }
+}
+
+/// The permutation's output word 1 from the state `[tv, x + rc[1], y + rc[2]]`.
+fn absorb(
+    c: &mut PlonkCircuit<Fr>,
+    tv: Variable,
+    x: Variable,
+    y: Variable,
+) -> Result<Variable, CircuitError> {
+    let rc = &params().rc;
+    let s1 = c.add_constant(x, &rc[1])?;
+    let s2 = c.add_constant(y, &rc[2])?;
+    hash2_rounds(c, [tv, s1, s2])
 }
 
 fn hash2_rounds(c: &mut PlonkCircuit<Fr>, mut s: [Variable; T]) -> Result<Variable, CircuitError> {

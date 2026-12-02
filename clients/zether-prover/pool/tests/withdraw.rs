@@ -73,6 +73,7 @@ fn example() -> (WithdrawPublic, WithdrawWit) {
         index: 2,
         asp_path: at.path(1).0,
         asp_index: 1,
+        ..WithdrawWit::default()
     };
     let pub_ = WithdrawPublic {
         root: t.root(),
