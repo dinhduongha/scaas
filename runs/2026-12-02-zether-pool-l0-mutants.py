@@ -22,6 +22,7 @@ POS = f"{POOL}/src/poseidon.rs"
 NOTE = f"{POOL}/src/note.rs"
 ZP = "clients/zether-prover"
 PLONK = f"{POOL}/src/plonk"
+DEP = f"{POOL}/src/circuit/deposit.rs"
 # R-pool-wasm; the caller exports WASM_BINDGEN (the CLI 0.2.130), as CI's job does
 R_WASM = f"cd {POOL} && CARGO_BUILD_JOBS=2 CARGO_INCREMENTAL=0 CAPPED_MEM=3G ../../../scripts/capped ./wasm-smoke.sh"
 R_ZP = f"cd {ZP} && CARGO_INCREMENTAL=0 CAPPED_MEM=3G ../../scripts/capped cargo test --locked --offline --release -j2 --lib"
@@ -150,6 +151,32 @@ TASKS = {
             [(f"{PLONK}/prover.rs", "        let r1 = Fr::rand(rng);\n", "        let r1 = Fr::zero();\n")],
             f"{R_POOL} --test cp b3_coefficient_fresh_nonzero",
             "b3_coefficient_fresh_nonzero",
+        ),
+    ],
+    "7": [
+        (
+            "dep-drop-leaf",
+            [(DEP, "    c.enforce_equal(cm, leaf)?;\n", "    let _ = (cm, leaf);\n")],
+            f"{R_POOL} --test deposit cheat_leaf",
+            "cheat_leaf",
+        ),
+        (
+            "dep-drop-cp-copy",
+            [
+                (
+                    DEP,
+                    "    let row = committing_gate(&mut c, v)?;\n",
+                    "    let fresh = c.create_variable(value)?;\n    let row = committing_gate(&mut c, fresh)?;\n",
+                )
+            ],
+            f"{R_POOL} --test deposit cheat_committed_v_wire",
+            "cheat_committed_v_wire",
+        ),
+        (
+            "dep-drop-selector-gate",
+            [(DEP, "    gadgets::selector_exercise(&mut c)?;\n", "")],
+            f"{R_POOL} --test deposit every_selector_live",
+            "is the identity",
         ),
     ],
 }

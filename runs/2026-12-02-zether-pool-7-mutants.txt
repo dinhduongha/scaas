@@ -1,0 +1,5 @@
+# 7 mutants at commit 472941981 (name | outcome | test)
+dep-drop-leaf | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ../../../scripts/capped cargo test --locked --offline --release -j2 --features test-hooks --test deposit cheat_leaf
+dep-drop-cp-copy | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ../../../scripts/capped cargo test --locked --offline --release -j2 --features test-hooks --test deposit cheat_committed_v_wire
+dep-drop-selector-gate | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ../../../scripts/capped cargo test --locked --offline --release -j2 --features test-hooks --test deposit every_selector_live
+3 mutants, 3 killed, 0 survived (0 killed elsewhere), 0 not loaded
