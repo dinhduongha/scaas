@@ -2,10 +2,12 @@
 // Copied and modified from Jellyfish `jf-plonk` 0.8.0 (tag jf-plonk-v0.8.0, commit b33995b6),
 // `plonk/src/proof_system/prover.rs` and `plonk/src/proof_system/snark.rs` (`batch_prove_internal`, `preprocess`):
 // Copyright (c) 2022 Espresso Systems (espressosys.com), MIT (the notice in `mod.rs`).
-//! The TurboPlonk prover for one circuit over BLS12-381 (the differences from upstream: `mod.rs`). UNAUDITED.
+//! The TurboPlonk prover for one circuit over BLS12-381 (the differences from upstream: `mod.rs`), with the
+//! commit-and-prove column (`cp.rs`, ours). UNAUDITED.
 
+use super::cp::{self, Committed, CpOpening};
 use super::transcript::Transcript;
-use super::{Evals, Proof, ProvingKey, VerifyingKey, NUM_WIRE_TYPES};
+use super::{CpCheat, Evals, Proof, ProvingKey, VerifyingKey, NUM_WIRE_TYPES};
 use ark_bls12_381::{Bls12_381, Fr, G1Affine};
 use ark_ff::{FftField, Field, One, UniformRand, Zero};
 use ark_poly::univariate::DensePolynomial;
@@ -45,17 +47,37 @@ struct Oracles {
     wire_polys: Vec<Poly>,
     pub_inp_poly: Poly,
     prod_perm_poly: Poly,
+    /// The commit-and-prove columns `π_k`, in ZAP-64's order.
+    cp_polys: Vec<Poly>,
 }
 
-/// Upstream `PlonkKzgSnark::preprocess`, TurboPlonk only.
+/// Condition 2 (ZAP-38): a committed row is no public-input row, inside the domain, and the rows are distinct.
+fn check_rows(rows: &[u32], num_inputs: usize, n: usize) -> Result<(), PlonkError> {
+    let bad = rows
+        .iter()
+        .enumerate()
+        .any(|(k, &j)| (j as usize) < num_inputs || j as usize >= n || rows[..k].contains(&j));
+    if bad {
+        return Err(SnarkError::ParameterError(
+            "a committed row is a public-input row or repeated".into(),
+        )
+        .into());
+    }
+    Ok(())
+}
+
+/// Upstream `PlonkKzgSnark::preprocess`, TurboPlonk only, with the committed rows `j_k` and their bases pinned in the
+/// key (ZAP-38).
 pub(crate) fn preprocess(
     srs: &UnivariateUniversalParams<Bls12_381>,
     c: &PlonkCircuit<Fr>,
+    cp_rows: &[u32],
 ) -> Result<(ProvingKey, VerifyingKey), PlonkError> {
     if c.num_wire_types() != NUM_WIRE_TYPES || c.support_lookup() {
         return Err(SnarkError::ParameterError("TurboPlonk circuits only".into()).into());
     }
     let domain_size = c.eval_domain_size()?;
+    check_rows(cp_rows, c.num_inputs(), domain_size)?;
     if srs.max_degree() < c.srs_size()? {
         return Err(PlonkError::IndexTooLarge);
     }
@@ -70,6 +92,11 @@ pub(crate) fn preprocess(
         sigma_comms: sigmas.iter().map(commit).collect::<Result<_, _>>()?,
         k: compute_coset_representatives(NUM_WIRE_TYPES, Some(domain_size)),
         open_key,
+        cp_rows: cp_rows.to_vec(),
+        cp_bases: cp_rows
+            .iter()
+            .map(|&j| cp::bases(srs, domain_size, j))
+            .collect(),
     };
     let pk = ProvingKey {
         sigmas,
@@ -85,13 +112,22 @@ pub(crate) fn prove<R: CryptoRng + RngCore>(
     rng: &mut R,
     pk: &ProvingKey,
     c: &PlonkCircuit<Fr>,
-) -> Result<Proof, PlonkError> {
+    committed: &[Committed],
+    cheat: Option<CpCheat>,
+) -> Result<(Proof, Vec<CpOpening>), PlonkError> {
     let n = c.eval_domain_size()?;
     if n != pk.vk.domain_size
         || c.num_inputs() != pk.vk.num_inputs
         || c.num_wire_types() != NUM_WIRE_TYPES
     {
         return Err(SnarkError::ParameterError("circuit and proving key differ".into()).into());
+    }
+    let rows: Vec<u32> = committed.iter().map(|x| x.row).collect();
+    check_rows(&rows, pk.vk.num_inputs, n)?;
+    if rows != pk.vk.cp_rows {
+        return Err(
+            SnarkError::ParameterError("committed rows differ from the key's".into()).into(),
+        );
     }
     let mut t = Transcript::new();
     t.vk_and_pub(&pk.vk, &c.public_input()?);
@@ -109,6 +145,27 @@ pub(crate) fn prove<R: CryptoRng + RngCore>(
         .map(|x| x.0)
         .collect();
     wires.iter().for_each(|w| t.g1(w));
+
+    // The commit-and-prove columns (ZAP-38): two fresh blinders each; `cCp_k` absorbed after the wires, before β (C-6).
+    let mut cp_polys = Vec::with_capacity(committed.len());
+    let mut openings = Vec::with_capacity(committed.len());
+    for x in committed {
+        let r0 = Fr::rand(rng);
+        let r1 = Fr::rand(rng);
+        let poly = cp::column_poly(n, x.row, x.value, r0, r1);
+        let ccp = match cheat {
+            Some(CpCheat::NotOpened(other)) => cp::commit(
+                other,
+                Fr::rand(rng),
+                Fr::rand(rng),
+                &pk.vk.cp_bases[openings.len()],
+            ),
+            None => Kzg::commit(ck, &poly)?.0,
+        };
+        cp_polys.push(poly);
+        openings.push(CpOpening { ccp, r0, r1 });
+    }
+    openings.iter().for_each(|o| t.g1(&o.ccp));
     let beta = t.challenge();
     let gamma = t.challenge();
 
@@ -132,6 +189,7 @@ pub(crate) fn prove<R: CryptoRng + RngCore>(
         wire_polys,
         pub_inp_poly: c.compute_pub_input_polynomial()?,
         prod_perm_poly,
+        cp_polys,
     };
 
     // Round 3: the quotient, split into k masked pieces.
@@ -152,20 +210,24 @@ pub(crate) fn prove<R: CryptoRng + RngCore>(
         .chain(&evals.sigmas)
         .for_each(|e| t.fr(e));
     t.fr(&evals.perm_next);
+    evals.cp.iter().for_each(|e| t.fr(e));
     let lin_poly = quotient_component_for_lin_poly(n, ch.zeta, &split)?
         + prover.non_quotient_component_for_lin_poly(pk, &ch, &oracles, &evals);
 
     // Round 5: the opening proofs at zeta and zeta·g.
     ch.v = t.challenge();
-    let (open, shifted_open) = prover.opening_proofs(pk, &ch, &oracles, &lin_poly)?;
-    Ok(Proof {
+    // a forgery whose cCp is not its column's commitment leaves the column out of the batch (condition 1's fixture)
+    let batch_cp = cheat.is_none();
+    let (open, shifted_open) = prover.opening_proofs(pk, &ch, &oracles, &lin_poly, batch_cp)?;
+    let proof = Proof {
         wires,
         prod_perm,
         quot,
         open,
         shifted_open,
         evals,
-    })
+    };
+    Ok((proof, openings))
 }
 
 /// Split the quotient `t` into `k` pieces `t = Σ_i X^{i·(n+2)}·t_i` and mask them (upstream
@@ -256,6 +318,7 @@ impl Prover {
             perm_next: o
                 .prod_perm_poly
                 .evaluate(&(ch.zeta * self.domain.group_gen)),
+            cp: o.cp_polys.iter().map(|p| p.evaluate(&ch.zeta)).collect(),
         }
     }
 
@@ -285,7 +348,12 @@ impl Prover {
         let sigmas: Vec<Vec<Fr>> = pk.sigmas.iter().map(fft).collect();
         let wires: Vec<Vec<Fr>> = o.wire_polys.iter().map(fft).collect();
         let z = fft(&o.prod_perm_poly);
-        let pi = fft(&o.pub_inp_poly);
+        // the public-input polynomial plus every commit-and-prove column (ZAP-38 condition 1)
+        let pi = o
+            .cp_polys
+            .iter()
+            .fold(o.pub_inp_poly.clone(), |acc, p| acc + p.clone());
+        let pi = fft(&pi);
         let evals: Vec<Fr> = (0..m)
             .map(|i| {
                 let w: Vec<Fr> = (0..NUM_WIRE_TYPES).map(|j| wires[j][i]).collect();
@@ -351,10 +419,15 @@ impl Prover {
         ch: &Challenges,
         o: &Oracles,
         lin_poly: &Poly,
+        batch_cp: bool,
     ) -> Result<(G1Affine, G1Affine), PlonkError> {
         let mut polys = vec![lin_poly];
         polys.extend(o.wire_polys.iter());
         polys.extend(pk.sigmas.iter().take(pk.sigmas.len() - 1));
+        // each π_k under v^10, v^11 (ZAP-38)
+        if batch_cp {
+            polys.extend(o.cp_polys.iter());
+        }
         let open = batched_witness_commitment(pk, &polys, &ch.v, &ch.zeta)?;
         let shifted = batched_witness_commitment(
             pk,

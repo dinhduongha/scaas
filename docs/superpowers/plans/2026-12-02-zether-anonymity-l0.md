@@ -169,6 +169,12 @@ path, `git commit --only -- <paths>`, the session's attribution lines, no `Signe
     build applies C-6's order (public inputs ‖ wires 0–4 ‖ `cCp_k`) and absorbs every point in `SolidityTranscript`'s
     form (`plonk/transcript.rs` `g1`, one function); the 128-byte reading is a one-line change there and in L2's
     verifier.
+17. (T6, at build) **`preprocess(srs, c, cp_rows)`** takes the committed rows and pins them and their bases in the
+    verifying key (`cp_rows`, `cp_bases`); it and the prover refuse a public-input row, a row outside the domain or a
+    repeated row (condition 2). **`prove` returns `(Proof, Vec<CpOpening>)`**: `cCp_k` is not part of the proof bytes
+    (ZAP-70) and its blinders `r_0`, `r_1` are drawn inside the prover (ZAP-68) and handed to the Σ link and the opening
+    PoK; **`verify(vk, public, ccp, proof)`** takes the commitments in ZAP-64's order. The committing gate is
+    `q_o = 1` alone on the value's wire (`cp::committing_gate`, placed after every public input).
 
 ---
 

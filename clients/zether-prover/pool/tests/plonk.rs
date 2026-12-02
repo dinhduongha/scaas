@@ -85,7 +85,7 @@ mod proving {
     fn copy_equals_upstream() {
         let (c, pi) = circuit(3);
         let srs = srs(&c);
-        let (pk, vk) = preprocess(&srs, &c).unwrap();
+        let (pk, vk) = preprocess(&srs, &c, &[]).unwrap();
         let (upk, uvk) = PlonkKzgSnark::<Bls12_381>::preprocess(&srs, &c).unwrap();
         assert_eq!(
             vk.selector_comms,
@@ -96,7 +96,7 @@ mod proving {
             uvk.sigma_comms.iter().map(|x| x.0).collect::<Vec<_>>()
         );
         let seed = [7u8; 32];
-        let p = plonk::prove_seeded(&pk, &c, seed).unwrap();
+        let (p, _) = plonk::prove_seeded(&pk, &c, &[], seed).unwrap();
         let up = PlonkKzgSnark::<Bls12_381>::prove::<_, _, SolidityTranscript>(
             &mut ChaCha20Rng::from_seed(seed),
             &c,
@@ -121,12 +121,12 @@ mod proving {
         assert_eq!(p.evals.wires, up.poly_evals.wires_evals);
         assert_eq!(p.evals.sigmas, up.poly_evals.wire_sigma_evals);
         assert_eq!(p.evals.perm_next, up.poly_evals.perm_next_eval);
-        assert!(verify(&vk, &pi, &p));
+        assert!(verify(&vk, &pi, &[], &p));
         PlonkKzgSnark::<Bls12_381>::verify::<SolidityTranscript>(&uvk, &pi, &up, None).unwrap();
         // a changed public input is refused
         let mut bad = pi.clone();
         bad[0] += Fr::from(1u64);
-        assert!(!verify(&vk, &bad, &p));
+        assert!(!verify(&vk, &bad, &[], &p));
     }
 
     /// ZAP-35 prover-level check: the `X^m` coefficient (`m = n + 2`) of every piece `t_0 … t_{k−2}` is non-zero and
@@ -174,9 +174,12 @@ mod proving {
     #[test]
     fn two_fresh_proofs_differ() {
         let (c, pi) = circuit(5);
-        let (pk, vk) = preprocess(&srs(&c), &c).unwrap();
-        let (a, b) = (prove(&pk, &c).unwrap(), prove(&pk, &c).unwrap());
-        assert!(verify(&vk, &pi, &a) && verify(&vk, &pi, &b));
+        let (pk, vk) = preprocess(&srs(&c), &c, &[]).unwrap();
+        let (a, b) = (
+            prove(&pk, &c, &[]).unwrap().0,
+            prove(&pk, &c, &[]).unwrap().0,
+        );
+        assert!(verify(&vk, &pi, &[], &a) && verify(&vk, &pi, &[], &b));
         let pts = |p: &plonk::Proof| {
             let mut v = p.wires.clone();
             v.push(p.prod_perm);
@@ -202,7 +205,7 @@ mod proving {
     #[test]
     fn proof_length_1984() {
         let (c, _) = circuit(9);
-        let (pk, _) = preprocess(&srs(&c), &c).unwrap();
-        assert_eq!(prove(&pk, &c).unwrap().to_bytes().len(), 1_984);
+        let (pk, _) = preprocess(&srs(&c), &c, &[]).unwrap();
+        assert_eq!(prove(&pk, &c, &[]).unwrap().0.to_bytes().len(), 1_984);
     }
 }

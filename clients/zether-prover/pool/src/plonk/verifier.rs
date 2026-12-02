@@ -3,7 +3,9 @@
 // `plonk/src/proof_system/verifier.rs` and `plonk/src/lagrange.rs`: Copyright (c) 2022 Espresso Systems
 // (espressosys.com), MIT (the notice in `mod.rs`).
 //! The reference TurboPlonk verifier for one proof over BLS12-381 (the differences from upstream: `mod.rs`); the
-//! chain's verifier is the contract layer's (L2). UNAUDITED.
+//! chain's verifier is the contract layer's (L2). The commit-and-prove column (ZAP-38, ours): each `cCp_k` absorbed
+//! after the wires and before `β`, `π_k(ζ)` after `permNext` and before `v`, `Σ_k π_k(ζ)` added to `PI(ζ)`, `cCp_k`
+//! batched into the opening at `ζ` under `v^10`, `v^11`. UNAUDITED.
 
 use super::transcript::Transcript;
 use super::{Proof, VerifyingKey, NUM_WIRE_TYPES};
@@ -23,10 +25,11 @@ struct Challenges {
     u: Fr,
 }
 
-fn challenges(vk: &VerifyingKey, public: &[Fr], p: &Proof) -> Challenges {
+fn challenges(vk: &VerifyingKey, public: &[Fr], ccp: &[G1Affine], p: &Proof) -> Challenges {
     let mut t = Transcript::new();
     t.vk_and_pub(vk, public);
     p.wires.iter().for_each(|w| t.g1(w));
+    ccp.iter().for_each(|c| t.g1(c));
     let beta = t.challenge();
     let gamma = t.challenge();
     t.g1(&p.prod_perm);
@@ -39,6 +42,7 @@ fn challenges(vk: &VerifyingKey, public: &[Fr], p: &Proof) -> Challenges {
         .chain(&p.evals.sigmas)
         .for_each(|e| t.fr(e));
     t.fr(&p.evals.perm_next);
+    p.evals.cp.iter().for_each(|e| t.fr(e));
     let v = t.challenge();
     t.g1(&p.open);
     t.g1(&p.shifted_open);
@@ -68,9 +72,31 @@ fn lagrange(domain: &Radix2EvaluationDomain<Fr>, len: usize, zeta: Fr) -> Vec<Fr
         .collect()
 }
 
-/// Upstream `prepare_pcs_info` and `batch_verify_opening_proofs` for one proof.
-pub(crate) fn verify(vk: &VerifyingKey, public: &[Fr], p: &Proof) -> bool {
+/// Test only: the transcript's challenges `[β, γ, α, ζ, v, u]`.
+#[cfg(feature = "test-hooks")]
+pub(crate) fn challenges_for_test(
+    vk: &VerifyingKey,
+    public: &[Fr],
+    ccp: &[G1Affine],
+    p: &Proof,
+) -> Vec<Fr> {
+    let c = challenges(vk, public, ccp, p);
+    vec![c.beta, c.gamma, c.alpha, c.zeta, c.v, c.u]
+}
+
+/// Upstream `prepare_pcs_info` and `batch_verify_opening_proofs` for one proof, with the commit-and-prove columns
+/// (`batch_cp = false` only for the test reference that shows condition 1's forged fixture live).
+pub(crate) fn verify(
+    vk: &VerifyingKey,
+    public: &[Fr],
+    ccp: &[G1Affine],
+    p: &Proof,
+    batch_cp: bool,
+) -> bool {
     let k = NUM_WIRE_TYPES;
+    if ccp.len() != vk.cp_rows.len() || p.evals.cp.len() != ccp.len() {
+        return false;
+    }
     if public.len() != vk.num_inputs
         || p.wires.len() != k
         || p.quot.len() != k
@@ -84,7 +110,7 @@ pub(crate) fn verify(vk: &VerifyingKey, public: &[Fr], p: &Proof) -> bool {
     let Some(domain) = Radix2EvaluationDomain::<Fr>::new(vk.domain_size) else {
         return false;
     };
-    let ch = challenges(vk, public, p);
+    let ch = challenges(vk, public, ccp, p);
     let vanish = domain.evaluate_vanishing_polynomial(ch.zeta);
     if vanish.is_zero() {
         return false;
@@ -99,7 +125,8 @@ pub(crate) fn verify(vk: &VerifyingKey, public: &[Fr], p: &Proof) -> bool {
         .iter()
         .zip(public)
         .map(|(l, x)| *l * x)
-        .sum();
+        .sum::<Fr>()
+        + p.evals.cp.iter().sum::<Fr>();
     let lin_const = pi
         - alpha2 * l1
         - w.iter().take(k - 1).zip(s.iter()).fold(
@@ -162,6 +189,13 @@ pub(crate) fn verify(vk: &VerifyingKey, public: &[Fr], p: &Proof) -> bool {
         sb.push((v_base, *c));
         eval += v_base * e;
         v_base *= ch.v;
+    }
+    if batch_cp {
+        for (c, e) in ccp.iter().zip(&p.evals.cp) {
+            sb.push((v_base, *c));
+            eval += v_base * e;
+            v_base *= ch.v;
+        }
     }
     sb.push((ch.u, p.prod_perm));
     eval += ch.u * p.evals.perm_next;

@@ -17,6 +17,9 @@
 //! - The quotient masking is upstream's, unchanged: `jf-plonk` 0.8.0 masks every piece (`prover::split_quotient`;
 //!   recorded by the build, ZAP-35).
 //! - The proof's byte form is ZAP-70's ([`Proof::to_bytes`]).
+//! - The commit-and-prove column (`cp.rs`, ZAP-38; ours, not upstream's): the committed rows and their bases in the
+//!   keys, the columns in the gate identity, `cCp_k` before `β`, `π_k(ζ)` after the ten evaluations, the opening batch
+//!   under `v^10`, `v^11`.
 //!
 //! The copied parts are under Jellyfish's licence:
 //!
@@ -37,6 +40,7 @@
 //! COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR
 //! OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
+pub mod cp;
 mod prover;
 pub mod transcript;
 mod verifier;
@@ -45,6 +49,7 @@ use ark_bls12_381::{Bls12_381, Fr, G1Affine};
 use ark_ec::AffineRepr;
 use ark_ff::{BigInteger, PrimeField};
 use ark_poly::univariate::DensePolynomial;
+use cp::{Committed, CpOpening};
 use jf_pcs::prelude::{UnivariateProverParam, UnivariateUniversalParams, UnivariateVerifierParam};
 pub use jf_plonk::errors::PlonkError;
 use jf_relation::PlonkCircuit;
@@ -74,14 +79,27 @@ pub struct VerifyingKey {
     /// The coset representatives of the wire subsets.
     pub k: Vec<Fr>,
     pub open_key: UnivariateVerifierParam<Bls12_381>,
+    /// The committed rows `j_k`, in ZAP-64's order (ZAP-38: fixed by the circuit, pinned with the key).
+    pub cp_rows: Vec<u32>,
+    /// `(B_1, B_2, B_3)` of each committed row.
+    pub cp_bases: Vec<cp::Bases>,
 }
 
-/// The ten evaluations at `ζ` and `ζ·g`.
+/// The ten evaluations at `ζ` and `ζ·g`, then `π_k(ζ)` per committed value.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Evals {
     pub wires: Vec<Fr>,
     pub sigmas: Vec<Fr>,
     pub perm_next: Fr,
+    pub cp: Vec<Fr>,
+}
+
+/// Test only (through [`prove_cheat`], feature `test-hooks`): a forged commit-and-prove column.
+#[derive(Clone, Copy, Debug)]
+pub enum CpCheat {
+    /// The gate identity and `π_k(ζ)` carry the circuit's value; the transcript and the returned `cCp_k` commit to
+    /// this other value; the column is left out of the opening batch (condition 1's `forgedCpNotOpened`).
+    NotOpened(Fr),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -110,7 +128,8 @@ pub fn fr_bytes(f: &Fr) -> [u8; 32] {
 }
 
 impl Proof {
-    /// ZAP-70: `wires[5], prodPerm, quot[5], open, shiftedOpen` (13 G1), then `w0 … w4, sigma0 … sigma3, permNext`.
+    /// ZAP-70: `wires[5], prodPerm, quot[5], open, shiftedOpen` (13 G1), then `w0 … w4, sigma0 … sigma3, permNext`,
+    /// then `π_k(ζ)` per committed value: 1,984 + 32 bytes per committed value.
     pub fn to_bytes(&self) -> Vec<u8> {
         let mut b = Vec::with_capacity(1_984);
         for p in self
@@ -128,6 +147,7 @@ impl Proof {
             .iter()
             .chain(&self.evals.sigmas)
             .chain([&self.evals.perm_next])
+            .chain(&self.evals.cp)
         {
             b.extend(fr_bytes(e));
         }
@@ -135,19 +155,25 @@ impl Proof {
     }
 }
 
-/// The proving and verifying keys of a finalized circuit.
+/// The proving and verifying keys of a finalized circuit whose committing gates sit on `cp_rows` (ZAP-64's order).
 pub fn preprocess(
     srs: &Srs,
     c: &PlonkCircuit<Fr>,
+    cp_rows: &[u32],
 ) -> Result<(ProvingKey, VerifyingKey), PlonkError> {
-    prover::preprocess(srs, c)
+    prover::preprocess(srs, c, cp_rows)
 }
 
-/// A proof; its blinding from 32 fresh bytes of the operating system's generator.
-pub fn prove(pk: &ProvingKey, c: &PlonkCircuit<Fr>) -> Result<Proof, PlonkError> {
+/// A proof and the commit-and-prove commitments with their blinders (for the Σ link and the opening PoK); every
+/// blinder from 32 fresh bytes of the operating system's generator (ZAP-68: no API takes one).
+pub fn prove(
+    pk: &ProvingKey,
+    c: &PlonkCircuit<Fr>,
+    committed: &[Committed],
+) -> Result<(Proof, Vec<CpOpening>), PlonkError> {
     let mut seed = [0u8; 32];
     getrandom::getrandom(&mut seed).map_err(|e| PlonkError::InvalidParameters(e.to_string()))?;
-    prover::prove(&mut ChaCha20Rng::from_seed(seed), pk, c)
+    prover::prove(&mut ChaCha20Rng::from_seed(seed), pk, c, committed, None)
 }
 
 /// Test only: a proof from a fixed seed (not zero knowledge across two proofs).
@@ -155,14 +181,56 @@ pub fn prove(pk: &ProvingKey, c: &PlonkCircuit<Fr>) -> Result<Proof, PlonkError>
 pub fn prove_seeded(
     pk: &ProvingKey,
     c: &PlonkCircuit<Fr>,
+    committed: &[Committed],
     seed: [u8; 32],
-) -> Result<Proof, PlonkError> {
-    prover::prove(&mut ChaCha20Rng::from_seed(seed), pk, c)
+) -> Result<(Proof, Vec<CpOpening>), PlonkError> {
+    prover::prove(&mut ChaCha20Rng::from_seed(seed), pk, c, committed, None)
 }
 
-/// The reference verifier: `true` iff the proof verifies for these public inputs.
-pub fn verify(vk: &VerifyingKey, public: &[Fr], proof: &Proof) -> bool {
-    verifier::verify(vk, public, proof)
+/// Test only: a forged proof ([`CpCheat`]).
+#[cfg(feature = "test-hooks")]
+pub fn prove_cheat(
+    pk: &ProvingKey,
+    c: &PlonkCircuit<Fr>,
+    committed: &[Committed],
+    cheat: CpCheat,
+    seed: [u8; 32],
+) -> Result<(Proof, Vec<CpOpening>), PlonkError> {
+    prover::prove(
+        &mut ChaCha20Rng::from_seed(seed),
+        pk,
+        c,
+        committed,
+        Some(cheat),
+    )
+}
+
+/// The reference verifier: `true` iff the proof verifies for these public inputs and commitments `cCp_k` (ZAP-64's
+/// order).
+pub fn verify(vk: &VerifyingKey, public: &[Fr], ccp: &[G1Affine], proof: &Proof) -> bool {
+    verifier::verify(vk, public, ccp, proof, true)
+}
+
+/// Test only: the reference verifier without the `v^10`, `v^11` batch terms (condition 1's fixture shown live).
+#[cfg(feature = "test-hooks")]
+pub fn verify_without_cp_batch(
+    vk: &VerifyingKey,
+    public: &[Fr],
+    ccp: &[G1Affine],
+    proof: &Proof,
+) -> bool {
+    verifier::verify(vk, public, ccp, proof, false)
+}
+
+/// Test only: the verifier's challenges `[β, γ, α, ζ, v, u]`.
+#[cfg(feature = "test-hooks")]
+pub fn verifier_challenges(
+    vk: &VerifyingKey,
+    public: &[Fr],
+    ccp: &[G1Affine],
+    proof: &Proof,
+) -> Vec<Fr> {
+    verifier::challenges_for_test(vk, public, ccp, proof)
 }
 
 /// Test only: the prover's quotient split and masking, on its own.
