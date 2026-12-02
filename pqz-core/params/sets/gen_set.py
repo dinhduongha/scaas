@@ -1010,6 +1010,8 @@ SET_FILES = {
     "rust/mod.rs",
 }
 SET_FILES |= {f"{r}_params.sage" for r in RELS} | {f"pqz_{r}_params.h" for r in RELS} | {f"rust/{r}.rs" for r in RELS}
+# the pool hash outputs of gen_pool_hash.py (PQP-10), at every set (a stub where there is no pool hash)
+SET_FILES |= {"rust/pool_hash_mds.rs", "rust/pool_hash_p2.rs", "PqzPoolPermMds.sol", "PqzPoolPermP2.sol"}
 # pqzh_set.rs: written above for a set with pqzh = true (stray() allows it there only). Hand-written research files of
 # n2304-kmax4096 (plan 5h Task 8c part 1b, owner 2026-10-22), kept as they are: pqzh_set_fallback.rs (THE preset,
 # fallback A = pqzh-ligero feature `fallback-retry`, never in production) and pqzh_set_spike_b.rs (the superseded t = 119

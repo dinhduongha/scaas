@@ -1,0 +1,132 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
+"""Tests of the pool hash generator gen_pool_hash.py (PQP-10, PQP-119 row 1; pqz-pool L0 Task 1). UNAUDITED.
+python3 -I pqz-core/params/sets/test_gen_pool_hash.py"""
+
+import hashlib
+import importlib.util
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+REPO = os.path.normpath(os.path.join(HERE, "..", "..", ".."))
+GEN = os.path.join(HERE, "gen_pool_hash.py")
+_spec = importlib.util.spec_from_file_location("gen_pool_hash", GEN)
+G = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(G)
+
+SETS = ["n2048-kmax1024", "n2304-kmax4096", "n2560-kmax16384", "n2816-kmax65536"]
+POOL_SETS = SETS[:3]
+NO_POOL = "n2816-kmax65536"
+FILES = ["rust/pool_hash_mds.rs", "rust/pool_hash_p2.rs", "PqzPoolPermMds.sol", "PqzPoolPermP2.sol"]
+# the reviewed constants of the design set (the spike's outputs, pqz-core/research/pool-spike/src/params/): sha256 of
+# the compact JSON of [RC_FULL, RC_PART, ME, MU, IV]
+PINNED = {
+    "mds": "cb169a1e64e90f9f6230dd15823f2456747c3899720a7293cec06b3f0e7e3161",
+    "p2": "e9c56b46cfa25a94306ca5e5f79a7fd2e38dea77118b8331ba610e97758f5919",
+}
+
+
+def read(*p):
+    with open(os.path.join(*p)) as h:
+        return h.read()
+
+
+def consts(set_name, variant):
+    return G.parse_rust(read(HERE, set_name, "rust", f"pool_hash_{variant}.rs"))
+
+
+def digest(c):
+    v = [c[k] for k in ("RC_FULL", "RC_PART", "ME", "MU", "IV")]
+    return hashlib.sha256(json.dumps(v, separators=(",", ":")).encode()).hexdigest()
+
+
+class GenPoolHash(unittest.TestCase):
+    def test_outputs_at_every_set(self):
+        for s in SETS:
+            for f in FILES:
+                self.assertTrue(os.path.isfile(os.path.join(HERE, s, f)), f"{s}/{f}")
+            for v in ("mds", "p2"):
+                c = consts(s, v)
+                self.assertEqual(c["HAS_POOL"], s != NO_POOL, s)
+                if s == NO_POOL:
+                    nums = [c[k] for k in ("Q", "RF", "RP", "RC_FULL", "RC_PART", "ME", "MU", "IV")]
+                    flat = json.dumps(nums).replace("[", " ").replace("]", " ").replace(",", " ").split()
+                    self.assertTrue(all(x == "0" for x in flat), f"{s} {v}: a non-zero constant in the stub")
+                    self.assertEqual(c["LABEL"], "")
+        for v, lib in (("mds", "PqzPoolPermMds"), ("p2", "PqzPoolPermP2")):
+            stub = read(HERE, NO_POOL, f"{lib}.sol")
+            self.assertIn(f"library {lib} ", stub)
+            body = stub[stub.index("function permute") :]
+            self.assertIn("revert PoolUnsupportedSet();", body)
+            for s in POOL_SETS:
+                text = read(HERE, s, f"{lib}.sol")
+                self.assertIn(f"library {lib} ", text)
+                self.assertIn("error NonCanonical();", text)
+                self.assertIn("error PoolUnsupportedSet();", text)
+            # the committed default set's copy (as src/pqz/PqzSet.sol)
+            self.assertEqual(
+                read(REPO, "smartcontracts", "evm", "src", "pqz", "pool", f"{lib}.sol"),
+                read(HERE, "n2304-kmax4096", f"{lib}.sol"),
+            )
+
+    def test_design_set_rounds(self):
+        want = {
+            "n2304-kmax4096": (35, "SCAAS-POOL-HASH-Q46-T16-X3-V0", "SCAAS-POOL-HASH-Q46-T16-X3-P2-V0"),
+            "n2560-kmax16384": (38, "SCAAS-POOL-HASH-Q50-T16-X3-V0", "SCAAS-POOL-HASH-Q50-T16-X3-P2-V0"),
+            "n2048-kmax1024": (32, "SCAAS-POOL-HASH-Q42-T16-X3-V0", "SCAAS-POOL-HASH-Q42-T16-X3-P2-V0"),
+        }
+        for s, (rp, lm, lp) in want.items():
+            for v, rf, label in (("mds", 10, lm), ("p2", 14, lp)):
+                c = consts(s, v)
+                self.assertEqual((c["RF"], c["RP"], c["LABEL"]), (rf, rp, label), f"{s} {v}")
+        # the pinned constants of the design set, derived afresh (the generator's checks included)
+        for v, pin in PINNED.items():
+            self.assertEqual(digest(G.parse_rust(G.render("n2304-kmax4096")[G.rust_path("n2304-kmax4096", v)])), pin, v)
+
+    def test_check_refuses_hand_edit(self):
+        s = "n2048-kmax1024"
+        with tempfile.TemporaryDirectory() as t:
+            for rel in [f"pqz-core/params/sets/{s}/{f}" for f in FILES + ["set.toml"]] + [
+                f"smartcontracts/vectors/pqz-pool/{s}/hash-{v}.json" for v in ("mds", "p2")
+            ]:
+                os.makedirs(os.path.dirname(os.path.join(t, rel)), exist_ok=True)
+                shutil.copy(os.path.join(REPO, rel), os.path.join(t, rel))
+            cmd = [sys.executable, "-I", GEN, "--check", "--set", s, "--root", t]
+            ok = subprocess.run(cmd, capture_output=True, text=True)
+            self.assertEqual(ok.returncode, 0, ok.stdout + ok.stderr)  # positive control
+            rs = os.path.join(t, "pqz-core", "params", "sets", s, "rust", "pool_hash_mds.rs")
+            text = read(rs)
+            i = text.index("pub const RC_PART")
+            i = next(k for k in range(i, len(text)) if text[k] in "123456789")
+            with open(rs, "w") as h:
+                h.write(text[:i] + str(int(text[i]) % 9 + 1) + text[i + 1 :])
+            bad = subprocess.run(cmd, capture_output=True, text=True)
+            self.assertEqual(bad.returncode, 1, bad.stdout + bad.stderr)
+            self.assertIn(f"pqz-core/params/sets/{s}/rust/pool_hash_mds.rs", bad.stdout + bad.stderr)
+
+    def test_rows_cross_checked(self):
+        for s in POOL_SETS:
+            out = G.render(s)
+            for v in ("mds", "p2"):
+                kat = json.loads(read(REPO, "smartcontracts", "vectors", "pqz-pool", s, f"hash-{v}.json"))
+                toml = f"pqz-core/params/sets/{s}/set.toml"
+                self.assertEqual(
+                    kat["inputs"], {toml: hashlib.sha256(open(os.path.join(REPO, toml), "rb").read()).hexdigest()}
+                )
+                # the generator's own Python permutation on the constants its Rust output carries
+                self.assertEqual(G.check_rows(G.parse_rust(out[G.rust_path(s, v)]), kat), [], f"{s} {v}")
+                modes = [(r["tag"], "sponge") for r in kat["sponge"]] + [
+                    (r["tag"], "tcompress") for r in kat["tcompress"]
+                ]
+                self.assertEqual(sorted(t for t, _ in modes), list(range(1, 13)), f"{s} {v}: tags 1-12, each once")
+                self.assertEqual({t for t, m in modes if m == "tcompress"}, {7, 9, 10, 11, 12})
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -169,6 +169,13 @@ merge: the owner says so.
     until L2 pins its own. A missing input row is an error, never a default.
 15. **`POOL_SELFTEST` source:** `gen_set.py` reads `smartcontracts/vectors/pqz-pool/<set>/selftest.json` (zero while it
     is absent, as `SELFTEST` from `selftest.json`), and writes the same value into `PqzSetIds.cs` as `PoolSelftest`.
+16. **(Task 1)** The hash rows' domains use `π` of a fixed test pair (`chainUid` = 32 × `0x76`, `token` = 20 × `0x22`,
+    the spike's rows; recorded under `"pool"`); the `π` rows of real pools stay `clientkeys`' stage `derive`.
+17. **(Task 1)** `gen_set.py`'s set-directory list and `to_rust.py --check` accept the four pool hash outputs per set;
+    `foundry.toml` `[fmt]` ignores the generated `src/pqz/pool/PqzPoolPerm*.sol`.
+18. **(Task 1)** Mutants run on the committed task (`mutant_guard` refuses a target differing from `HEAD`); the record
+    lands in a following `runs:` commit. `gen-skip-irreducible` forces the matrices' acceptance (`cauchy`, `internal`):
+    an `irreducible()` that always returns true is caught earlier by the generator's own negative controls.
 
 ---
 
