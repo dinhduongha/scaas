@@ -123,7 +123,7 @@ encoded and priced once, and each list adds its members' terms: each member's 19
 to 32 B at the kind's length (`mldsa65` 3,309 B → 3,520 B, 225,280 at the floor; `mldsa44` 2,420 B → 2,624 B; a
 native or `secp256k1` signature 65 B → 288 B; `p256` 64 B → 256 B; `webauthn-p256` at the bound below; plus the signing
 `msig`'s version tag word, CTR-UA-74), their standard calldata charge by their own bytes and zero bytes, and one
-verification cost per member kind; only the list finally used is assembled. It then takes the maximum of each side
+verification cost per member, at its kind's figure (review P-R2-4); only the list finally used is assembled. It then takes the maximum of each side
 over the admissible lists (the two maxima may come from different lists) and checks each against 2^24 and the block. **The fixture** (threshold 8; eight EOAs of weight
   1 at slots 0–7, eight `mldsa65` of weight 8 at slots 8–15; the `n2560-kmax16384` maximum step-2 proof): 2,041 lists
   are admissible (any 0–7 EOAs followed by one `mldsa65`: 255 × 8 = 2,040; all eight EOAs: 1), of which 9 would be
@@ -471,8 +471,11 @@ gas-price rise or a quorum raised within the cap no relayer may take step B or t
 `POOL_FEE_BELOW_QUOTE`). The SDK shows that state by name (PQP-117) and offers the exits the contract already allows:
 step B and the link may carry `relayer = 0`, and anyone may then send them; their recipient is already public in the
 step-A or nullifier record, so the SDK may send them from the recipient's own account, or from an account the user
-names, after showing what that links (§13); else it waits for a later quote. On an `OFFCHAIN` token the recipient
-signs that continuation's `poolNoteOut` request (VS-3). No other own-account send of a spend exists.
+names, after showing what that links (§13); else it waits for a later quote. On an `OFFCHAIN` token that
+continuation's `poolNoteOut` request needs the recipient's `requestSig` (VS-3), so there the exit is a send from the
+recipient's own account (its wallet signs the request, PQP-102), or the recipient's wallet handed the continuation; a
+payout to another party whose wallet is not the spender's waits for a later quote (review P-R2-1; test: an `OFFCHAIN`
+payout to another UA offers only those exits). No other own-account send of a spend exists.
 
 ## 20. Client behaviour toward the verifier service (SPECIFIED)
 
@@ -629,7 +632,8 @@ identity the pool hides.
 
 <a id="PQP-104"></a>**PQP-104 (was VS-73) — Request authorization by class, and who renews it** (pool PQP-63, PQP-94;
 D-V4, D-V10, D-V14). A request's authorization is VS-3's. A **renewal** (a new request over the same statement and
-proof, PQP-105: a verdict expired, its epoch or the verifier changed, or the request expired with none held) needs a
+proof, PQP-105: a verdict expired, its epoch or the verifier changed, the request expired with none held, or a final
+`refused` record for a fault the verifier names, review P-R2-2) needs a
 fresh signature only where the authorization binds the times:
 
 | Class | A renewal's authorization | Its `verdictValidUntil`, `expiresAt` | Sent by |
@@ -701,8 +705,8 @@ produced it.
   12:03 and answered; a verdict obtained at 12:01 used until 12:10; a two-member quorum both signing by 12:01, one part
   received before 12:02, the second fetched at 12:03 by `GET /v1/pqz-verify/{requestId}`, the verdict assembled with no
   new request signature; the same through a store with the client restarted between 12:02 and 12:03, the second part
-  fetched by `getResult(writer, requestId)` from the kept request; a signer answering `202`, restarting and answering
-  `404 UNKNOWN_REQUEST` before `expiresAt`: the request sent again, one verdict; a final `refused` record
+  fetched by `getResult(writer, requestId)` from the kept request; a signer answering `202`, restarting and then finalising
+  the record `refused VERIFIER_FAULT` (VS-22: the durable record survives the restart): a renewal with a fresh `requestSig`, one verdict (review P-R2-2); a final `refused` record
   `RPC_UNAVAILABLE`: a new request with another `expiresAt`, and the same request never sent again (its record answers
   it); a verifier switch A (epoch 7) → B (epoch 8) at 12:01 before the first result: the late A result discarded, B's
   verdict used; D-V11's two service pins (VS-11, VS-22): the same proof, service and `verdictValidUntil` across a

@@ -31,7 +31,7 @@ third re-review (`R3-n`: continuations priced at the verifier's maximum proof le
 projected parent record, the payout-key bundle, cache binding, op-14 restore from current state, the encoded verdict
 shape, verdict renewal) and fourth (`R4-n`: the verifier's key checks before a fee-deferred parent, the registry's key
 hashes in the bundle, the bundle from the issuer's own record and for every destination, the active auditor's key on
-the common schedule, admissible signing lists, the WebAuthn bound in the signer's descriptor, request authorization for
+the common schedule, admissible signing lists, a WebAuthn member counted at VS-34's 64 KiB (no descriptor; review P-R2-3), request authorization for
 renewal, the ABI padding per set) and fifth (`R5-n`: the signing lists of the ordinary `requireAuthorized` check, the
 node's cached key checks bound to the registration evidence and the checkpoint, renewal authority by request class, a
 job-API route that attaches a fresh request authorization to a waiting job, the result transport's fit before a
@@ -1227,7 +1227,7 @@ Codex review unless marked) it came from.
   for its digest; once a verdict is held, over the actual encoded bytes (R6-2, R7-2, R8-2, R9-2; R10-3 open: count the
   fresh digest only where a deadline the signers permit gives a digest other than the held ones).
 - **[NODE-JOB-34](../../node/job-api.md#NODE-JOB-34), fit before every broadcast.** The parts are assembled by the
-  client assembly (PQP-99): a part over its member's committed bound dropped and another member asked; then the final
+  client assembly (PQP-99): a part over VS-34's 64 KiB dropped and another member asked (review P-R2-3); then the final
   encoded transaction, verdict included, against the gas fit (wording only; same content as `dev`).
 - **[NODE-JOB-35](../../node/job-api.md#NODE-JOB-35), the attachment's checks.** After the waiting state, the carrier's
   checks (PQP-104) over the job's retained statement, proof and class, the deposit record's depositor as `subject`,
