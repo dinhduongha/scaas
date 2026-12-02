@@ -72,8 +72,9 @@ controller calls, CLI-PQC-02's Change in [decisions](../decisions.md)): a sessio
 path of a `chain` store at the store's own address: `storeMessage(1, hint, env)` (anyone writes, unsigned), `storedRange(hint,
 offset, 16)` paged from the kept position (trusted reads, [ARCH-POS-15](../decisions.md#ARCH-POS-15)), each payload checked
 as any message (CLI-PQC-07). No factory lists it, so before each use the crate checks the contract itself:
-the entry resolves only to a chain the app serves whose `chain_uid` **and** chain id it names (C-Chain and Fuji share
-`chain_uid`), the pair being the SDK chain profile's (`AppCore::chain_pair`, read from the chain profile: the pair the chain profile's node list
+the entry resolves only to a chain the app serves whose `chain_uid` **and** chain id it names (as built C-Chain and Fuji share
+`chain_uid`, the raw genesis hash; with [NET-ALL-22](../networks/README.md#NET-ALL-22)'s derived word, SPECIFIED 2026-12-02, their
+words differ and the chain id is redundant, the check stays), the pair being the SDK chain profile's (`AppCore::chain_pair`, read from the chain profile: the pair the chain profile's node list
 checks every endpoint against, CLI-RPC-03; the crate keeps no copy of the id, and a `ChainConf` whose `chain_uid` is not its
 chain profile's serves nothing: review chainstore R-8), the same pair a `chain` entry and the test-store warning resolve by
 (UA-7 §4.2 O3 (a)); the address is the one the chain's release data pins (`ChainConf.chainstore_address`, compared before any

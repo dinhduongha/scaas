@@ -174,8 +174,11 @@ CREATE TABLE chain (
   max_valid_for_secs INTEGER NOT NULL DEFAULT 3600,               -- job accept step 5, /v1/gateway, mesh accept
   max_inflight INTEGER NOT NULL DEFAULT 16,                       -- per-lane in-flight depth (NODE-LANE-24, PLANNED)
   ua_registry TEXT, ua_registry_gen INTEGER,                      -- NULL = no UA routes
-  chain_uid TEXT,          -- '0x' + 64 hex, ≠ 0; NET-ALL-22's word, derived from the genesis input and the chain id of
-                           -- the family's row there (SPECIFIED 2026-12-02; the raw genesis hash as built); required when ua_registry is set, and (SPECIFIED) on every EVM/Hedera
+  chain_uid TEXT,          -- '0x' + 64 hex, ≠ 0; NET-ALL-22's word. EVM/Hedera: derived from block 0 and the chain id and
+                           -- checked against the RPC (SPECIFIED 2026-12-02; the raw genesis hash as built). Other families:
+                           -- NET-ALL-22's non-EVM word when the profile sets one; the node neither derives nor checks it
+                           -- (its adapter compares `network`; the derivation is PLANNED with GET /v1/gateway).
+                           -- Required when ua_registry is set, and (SPECIFIED) on every EVM/Hedera
                            -- chain: the salt of every SCaaS EIP-712 domain (NODE-GW-07, NET-ALL-24)
   max_attempts INTEGER NOT NULL DEFAULT 5,                        -- NODE-LANE-14: attempt_count > it ⇒ dead ATTEMPTS_EXHAUSTED
   max_value_out TEXT NOT NULL DEFAULT '0',                        -- NODE-LANE-17, smallest native unit; GRAM profile 50000000

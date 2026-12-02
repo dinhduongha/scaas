@@ -476,8 +476,9 @@ pinned chain profiles in the same release; the node re-checks every `chainUid()`
 Transitional (BUILT, P1e): `smartcontracts/scripts/deploy.sh evm <rpc>` runs the forge script `script/Deploy.s.sol` (reads
 `PRIVATE_KEY`, `REGISTRAR`, `DEPLOY_SALT`, `CHAIN_UID`, `NOTICE_PERIOD`) through the deterministic deployer at
 `0x4e59b44847b379578588920ca78fbf26c0b4956c` (`new X{salt: DEPLOY_SALT}`; default salt `keccak256("scaas.deploy.v1")`) and
-the gate of `DeployBase.sol`: `chainUid()` of the factory and of each implementation equals `chain_uid` (`CHAIN_UID` or
-block 0's hash; past block 256 `CHAIN_UID` is required). The script stops when the deployer has no code: on such a
+the gate of `DeployBase.sol`: `chainUid()` of the factory and of each implementation equals `chain_uid` (as built: `CHAIN_UID` or
+block 0's hash; past block 256 `CHAIN_UID` is required. SPECIFIED 2026-12-02, [NET-ALL-22](README.md#NET-ALL-22): the word
+derived from block 0's hash and the chain id, which `CHAIN_UID`, when set, must equal). The script stops when the deployer has no code: on such a
 chain, deploy it first (the keyless presigned deployment transaction of that proxy, funded by a transfer to its signer)
 and re-run. `forge script … --broadcast` needs `--sender <deployer address>`, which `deploy.sh` and the e2e pass; forge
 places every library the script links, through the deterministic deployer by CREATE2 (checked 2026-11-28 on a local

@@ -401,8 +401,9 @@ an admin.** The runtime exposes no genesis hash (no syscall, no sysvar), so the 
 `SCAAS_PROGRAM_ID`; `initialize` loses its `network` argument and stores the constant; `deploy.sh` records `(program id,
 genesis hash)` in the deployments file and refuses to deploy a program id already recorded for another genesis. The
 program's network for Solana **is** the genesis hash as the RPC reports it, and the node keeps [NET-SOL-10](#NET-SOL-10)
-(RPC genesis == the profile's network == `Config.network`); the chain profile's `chain_uid` is the word derived from that
-genesis hash with chain id 0 ([NET-ALL-22](README.md#NET-ALL-22), 2026-12-02, SPECIFIED).
+(RPC genesis == the profile's network == `Config.network`); the chain profile's `chain_uid` is
+[NET-ALL-22](README.md#NET-ALL-22)'s non-EVM word over that genesis hash, label `solana` (2026-12-02, SPECIFIED; the genesis
+hash itself as built).
 
 Why: today
 `initialize(network, admin)` stores any 32 bytes (`account.rs:28-34`), so a Config initialised with another cluster's

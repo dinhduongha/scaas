@@ -39,7 +39,7 @@ pub trait ChainAdapter: Send + Sync {
     fn family(&self) -> Family;                        // the eight families of the family taxonomy
     fn chain_key(&self) -> &str;                       // "evm:22779", "sui:localnet", "cosmos:wasmd-1"…
     // chain_key alone does not identify a chain (a chain id is not assumed unique): chain_uid does (NET-ALL-22),
-    // derived from the RPC's genesis hash and chain id; the adapter compares it at start.
+    // derived from the RPC's genesis hash and chain id (SPECIFIED 2026-12-02; the raw hash as built); the adapter compares it at start.
     fn lanes(&self) -> &[Lane];                        // relayer address per lane
     async fn build(&self, job: &Job, lane: usize) -> Result<Built, SimError>;   // build + simulate
     async fn sign(&self, built: Built, lane: usize, seq: u64) -> Result<Signed>; // through the Signer
@@ -387,7 +387,8 @@ stays `dead` by design. `scaas_rpc_failover_answers_total` counts the failover a
 when its `eth_blockNumber` is at or above the highest block seen from the first endpoint (its receipts, the heads the indexer, the
 venue and the health probe poll), one value per `[[chains]]` table (recheck 2 P2-1, 3 R3-1); its own head never raises it (R3-2),
 nothing lowers it, a restart clears it. It is used only once its `eth_chainId` and block 0 hash are the chain's (the pinned
-`chain_uid`, else the first endpoint's block 0), read at first use and kept; another network (another id, or a reset or forked one
+`chain_uid`, else the first endpoint's block 0; SPECIFIED 2026-12-02: block 0 derived with the configured chain id into `chain_uid`
+before the comparison, [NET-ALL-22](../networks/README.md#NET-ALL-22)), read at first use and kept; another network (another id, or a reset or forked one
 with the same id) is dropped with a log line, an unreadable id or block 0 is logged as such and asked again (recheck 2 P3-5, 3 R3-3).
 The lane's own sends, nonces, fees and receipts stay on the first endpoint; the indexers keep their quorum. The rule itself is
 [CLI-RPC-04](../clients/scaas-rpc.md#CLI-RPC-04), BUILT in `scaas-rpc` (plan T3, T5): `Chain` holds the crate's `EvmPool`, the

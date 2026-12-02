@@ -108,7 +108,7 @@ hash and the chain id from 2026-12-02, SPECIFIED):
 immutable `chainUid`, which enters every statement and `entryRef`, so no proof, authorization or disclosure verifies on
 another chain with the same chain id; the UA registration PoP is portable and carries no chain (UA-8, [CTR-UA-07](accounts.md#CTR-UA-07)); the chain binding lives in the statements and tokens above and in the registry's `UAAuth` domain.
 
-The node binds registry, `chainUid()` and the word derived from the RPC's block 0 and chain id per chain profile and refuses a mismatch.
+The node binds registry, `chainUid()` and the word derived from the RPC's block 0 and chain id per chain profile (SPECIFIED 2026-12-02; the raw block 0 hash as built) and refuses a mismatch.
 `OpenFactory.tokenKindEnabled(NORMAL_PQZ / WRAPPED_PQZ)` starts `false` (`setTokenKindEnabled`, plan 5g-Z2; was `pqzEnabled`). NatSpec and docs: **UNAUDITED**. The SCaaS testnet is
 the owner's named target and runs our client. The owner moved the private chain off its former id 9000 because 9000
 is also Evmos Testnet, a public chain; 22779 is not assumed unique either, hence `chain_uid`. The self-test is what
@@ -3069,7 +3069,7 @@ split, never a silent acceptance (fail closed).
 1. Build the image; start a throwaway copy of the SCaaS testnet (the same chainspec parameters + `engine.Pqz` with a future
    first timestamp — path A — or from genesis — path B); runbook `pqz-core/nethermind/chain/RUNBOOK.md`.
 2. Probe: `eth_getBlockByNumber(0).hash` equals the profile's genesis hash, and the word derived from it and the chain id
-   ([NET-ALL-22](../networks/README.md#NET-ALL-22)) equals the registry's `chainUid()` (chain id 22779 alone is not assumed unique); `eth_call` to `PQZ` with `OP_SELFTEST` returns the KAT hash; `eth_estimateGas`
+   ([NET-ALL-22](../networks/README.md#NET-ALL-22), SPECIFIED 2026-12-02; as built the hash itself) equals the registry's `chainUid()` (chain id 22779 alone is not assumed unique); `eth_call` to `PQZ` with `OP_SELFTEST` returns the KAT hash; `eth_estimateGas`
    matches the gas formula; a valid and a one-bit-flipped transfer vector give 1 / 0; same for `MLDSA44` / `MLDSA65`. Compare with
    the formula, not with "it answered" (the `eip1108` lesson).
 3. Roll the signer and every follower to the image before the timestamp (or reset the testnet with `engine.Pqz` from

@@ -429,7 +429,7 @@ agreed on the option as `read_app_agreed`: an app core's check of a contract its
 (pqchat-core's `PqChatStore`, spec 2026-11-21-avax-polkadot-arweave §5.5 C4; controller call 2026-11-28; BUILT on
 `pqchat-chainstore`, test `tests/app_core.rs` `code_hash_app_is_a_trusted_code_read`, which also holds the read to the final
 block's hash with the head past it and refuses code above the app reads' 1 MiB answer bound, `Argument`). `chain_pair(chain)` is
-the chain profile's `(chain id, chain_uid)` (since 2026-12-02 `chain_uid` alone names the chain, [NET-ALL-22](../networks/README.md#NET-ALL-22); the pair stays the API's shape), the pair its node list checks every endpoint against (CLI-RPC-03), read from the
+the chain profile's `(chain id, chain_uid)` (from 2026-12-02, SPECIFIED, `chain_uid` alone names the chain, [NET-ALL-22](../networks/README.md#NET-ALL-22); the pair stays the API's shape), the pair its node list checks every endpoint against (CLI-RPC-03), read from the
 chain profile alone (`ChainUnknown` for no such chain profile), so an app core names a chain by it without a copy of its own
 (pqchat-core's `chain` and `chainstore` entries; review chainstore D-1, R-8, R-9, BUILT on `chainstore-fixes`, the same test). `read_app_agreed_named`
 is that agreed read over the chain's named endpoints only (scaas-rpc `read_at_block_agreed_named`: at least 3 named, else

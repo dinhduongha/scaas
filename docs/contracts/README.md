@@ -87,7 +87,8 @@ formulas do not change, only the word's value. Where it comes from:
 | any later contract with a signature (tender, asset suite) | the same helper, constructor argument |
 
 The deploy script derives the word from the RPC's block 0 and chain id; the deploy gate and the node, at chain activation and every
-start, require each contract's `chainUid()` = that derived word = the chain profile, and refuse a mismatch (the node
+start, require each contract's `chainUid()` = that derived word = the chain profile (SPECIFIED 2026-12-02; the raw block 0 hash
+as built), and refuse a mismatch (the node
 also refuses to relay for a wallet or account whose `chainUid()` differs). A contract cannot read its own genesis hash
 after block 256, so this is checked off chain. A wrong value makes correct signatures fail; it is unsafe only if it
 equals **another** chain's `chain_uid`, which the per-contract check against the RPC excludes. Signing clients fill
@@ -99,7 +100,8 @@ What protects is the contract: on chain B the digest uses B's `chain_uid`, so a 
 there, whichever wallet produced it. **Limit:** `chain_uid` separates chains that differ in genesis block or in chain id (another network on the SCaaS
 testnet, a private chain re-created with a new genesis, Ethereum and ETC). It does not separate two
 branches of a fork (they share genesis and chain id) nor a PoA chain re-created from the **same** genesis file under the same
-chain id. The second is closed
+chain id; and a contract keeps the word it was deployed with, so a fork that changes its chain id and keeps its state is a
+residual of its own ([NET-ALL-25](../networks/README.md#NET-ALL-25)). The second is closed
 by the deploy gate: every private chain's genesis carries a unique `extraData` nonce, and a genesis hash already
 present in any chain profile is refused. The first is ruled by the owner: a fork of a chain we run is a **new chain** —
 new chain id and `chain_key` — enforced by the deploy gate; on public chains, where a fork without a chain-id change
@@ -240,7 +242,9 @@ owner/admin is a Safe from the first block, and deployer keys come from a hardwa
 salt `keccak256("scaas.deploy.v1")`; a re-run on the same chain collides, so a new version needs a new salt), the script
 stops without the deployer and checks `chainUid()` of the token factory, of the `NORMAL` implementation and of the `SCaaSDex` implementation against `chain_uid` (the v1 contracts have no
 `chainUid()`; controller ruling, pending the owner). `CHAIN_UID`, when set, must equal the RPC's block 0 hash (read at any head
-by rolling to block 1), else the script stops; unset it defaults to that hash.
+by rolling to block 1), else the script stops; unset it defaults to that hash (as built; SPECIFIED 2026-12-02: the script derives
+the word from that hash and the chain id, refuses a zero block 0 before deriving, and `CHAIN_UID`, when set, must equal the
+derived word, [CTR-GEN-05](#CTR-GEN-05)).
 
 The script creates `deployments/` itself. It deploys `OpenFactory` with `NormalToken` as version 1 of `NORMAL` (`WrappedToken` is over
 EIP-170 and waits for the size work) and, for the node until P5, the v1 line: `OpenFactoryV1` with `MetaToken` (version 1
