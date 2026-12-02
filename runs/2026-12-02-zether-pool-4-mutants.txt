@@ -1,0 +1,4 @@
+# 4 mutants at commit 7a47d3644 (name | outcome | test)
+zp-shift-32 | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ../../scripts/capped cargo test --locked --offline --release -j2 --lib pool_id_222_bits
+zp-binding-zero | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ../../scripts/capped cargo test --locked --offline --release -j2 --lib pool_tags_roundtrip
+2 mutants, 2 killed, 0 survived (0 killed elsewhere), 0 not loaded

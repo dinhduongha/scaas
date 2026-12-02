@@ -20,6 +20,8 @@ R_POOL = (
 GEN = f"{POOL}/gen_poseidon.py"
 POS = f"{POOL}/src/poseidon.rs"
 NOTE = f"{POOL}/src/note.rs"
+ZP = "clients/zether-prover"
+R_ZP = f"cd {ZP} && CARGO_INCREMENTAL=0 CAPPED_MEM=3G ../../scripts/capped cargo test --locked --offline --release -j2 --lib"
 
 TASKS = {
     "2": [
@@ -67,6 +69,26 @@ TASKS = {
             ],
             f"{R_POOL} --test note wmemo_equal_change_differs_by_fee",
             "wmemo_equal_change_differs_by_fee",
+        ),
+    ],
+    "4": [
+        (
+            "zp-shift-32",
+            [(f"{ZP}/src/pool.rs", "    shr(&h, 34)\n", "    shr(&h, 32)\n")],
+            f"{R_ZP} pool_id_222_bits",
+            "pool_id_222_bits",
+        ),
+        (
+            "zp-binding-zero",
+            [
+                (
+                    f"{ZP}/src/zether.rs",
+                    "        binding: Binding::Unwrap(statement_digest),\n",
+                    "        binding: Binding::Direct,\n",
+                )
+            ],
+            f"{R_ZP} pool_tags_roundtrip",
+            "pool_tags_roundtrip",
         ),
     ],
 }
