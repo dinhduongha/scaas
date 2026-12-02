@@ -598,7 +598,7 @@ The rejected backends' code and runs are kept in `pqzh/stark-backup/` as the rec
 
 | Want to… | Run |
 |---|---|
-| run the full gate A / B checklist at one set (KAT, fix checks, the provers' constant-time check `ct` and the C core's sanitizer run `ub`, differential, C = Rust = wasm32, vectors, `pqz-ffi`, the Rust PQZL core's tests with the C oracle, cargo tests, PQZH cross-checks, fuzz smoke; `sh pqz-core/gate-controls.sh`: the negative controls of its scripts) | on CI, the gate's record: the workflow `pqz-gate.yml` (below); locally, the fallback: `[PQZ_SET=<set>] scripts/capped pqz-core/gate.sh [<label>]` (resumes an interrupted run; `--last` re-runs the latest) |
+| run the full gate A / B checklist at one set (KAT, fix checks, the PQZL provers' constant-time check `ct`, the PQZH prover's `cth` (Ligero `runs/ct.sh` and the wasm32 division count, at a set with PQZH) and the C core's sanitizer run `ub`, differential, C = Rust = wasm32, vectors, `pqz-ffi`, the Rust PQZL core's tests with the C oracle, cargo tests, PQZH cross-checks, fuzz smoke; `sh pqz-core/gate-controls.sh`: the negative controls of its scripts) | on CI, the gate's record: the workflow `pqz-gate.yml` (below); locally, the fallback: `[PQZ_SET=<set>] scripts/capped pqz-core/gate.sh [<label>]` (resumes an interrupted run; `--last` re-runs the latest) |
 | build PQZL (native + wasm) | `[PQZ_SET=<set>] pqzl/build.sh all` |
 | check the PQZL arithmetic against upstream LaZer | `pqzl/build/native/kat_dump > pqzl/build/native/kat-pqz.json`, then `python3 -I pqzl/kat/check.py params/sets/<set>/lazer-3330e48-kat.json pqzl/build/native/kat-pqz.json` (must print 19/19) |
 | test PQZH | `(cd pqzh/ligero && cargo test --release --offline [--features set-<set>])` |
@@ -620,7 +620,7 @@ run on that tree is the gate.
   (all four sets; works before the workflow is on the default branch), or, once it is on the default branch, Actions >
   pqz-gate > Run workflow (input `sets`: `all` or one set), `gh workflow run pqz-gate.yml -f sets=all --ref <branch>`.
   A newer push to the same branch cancels the run in progress.
-- **Jobs:** two per set on `ubuntu-26.04` (6 h each at most): part `a` runs `kat tbox sv ct ub diff`, part `b` runs
+- **Jobs:** two per set on `ubuntu-26.04` (6 h each at most): part `a` runs `kat tbox sv ct cth ub diff`, part `b` runs
   `fnv vectors ffi rust cargo xcheck fuzz`. One set's whole gate does not fit 6 h: the 2026-10-26 runs (four sets at once on
   the owner's 8-core machine) took about 5 h at `n2816-kmax65536` before `ct` and `ub` existed (`diff` 2 h 23 min,
   `vectors` 53 min, `rust` 46 min, `fnv` 33 min), and the 2026-11-27 `n2304-kmax4096` run's steps took about 4 h 20 min with them

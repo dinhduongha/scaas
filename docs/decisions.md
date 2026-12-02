@@ -7762,6 +7762,7 @@ Change (2026-11-06, owner rulings O1, O2; group 3f, CTR-PQZ-27): **the self-test
 **Cost if wrong.** A failure-prone scheme gives an attacker a key-recovery oracle.
 **Source.** `history/specs/2026-10-06-pq-zether-design.md:225`
 Change (2026-12-02, core L0 review 2026-12-02; the review table and work order approved by the owner 2026-12-02; the text follows the built code, no code change): `Enc` refuses (`Input`) two recipients with equal `pk` bytes at an equal window under one randomness, before any draw (both cores, review 3w u3-4; one key at two windows stays allowed), now written in §4.2 (Codex A-2).
+Change (2026-12-02, early audit 2026-12-02 Fable PQH-2; the adjudication's work order approved by the owner 2026-12-02; controller; status: BUILT on branch `core-l0-spec`, UNAUDITED): **the core gate gains the step `cth`**, the PQZH prover's constant-time checks at a set with PQZH (skipped at a set without): Ligero `runs/ct.sh` (memcheck over every relation, 0 secret-dependent reports, every proof verifies) and the wasm32 64-bit division count of the crate built for the set (`runs/wasm_div.py --check`: a `div` / `rem` only in the public `fft::Domain` functions `pw`, `new`, `try_new`). `pqz-gate.yml` runs it in part `a`. A secret-indexed load in `Fq::from_i64` and a 64-bit `rem` in `Ring::modq` each turn it red.
 
 ### CTR-PQZ-03 — Lattice parameters at or above Kyber-512
 - old: R272 · status: current · owner: no · date: 2026-10-07 · normative: contracts/pq-zero-knowledge.md#CTR-PQZ-03 · superseded-by: —

@@ -12,8 +12,9 @@
 # PQZ_SET: the parameter set (owner 2026-10-21: pqz-core/params/sets/<set>/, one set per library build; default
 # n2304-kmax4096, the frozen v3 set is n2048-kmax1024); named in the summary.
 # Steps: KAT 19/19 (against the set's upstream LaZer golden file), check_tbox_fixes, check_sv_fixes, ct (the
-# constant-time check of both provers under valgrind, pqzl/test/ct.sh: the 16 bench relations once each and one round of
-# KeyGen / Enc / Dec, 0 secret-dependent reports; review 3w u1-1), ub (the C core under UBSan + ASan,
+# constant-time check of both PQZL provers under valgrind, pqzl/test/ct.sh: the 16 bench relations once each and one round of
+# KeyGen / Enc / Dec, 0 secret-dependent reports; review 3w u1-1), cth (the PQZH prover's: Ligero runs/ct.sh, every
+# relation, and the wasm32 division count; at a set with PQZH), ub (the C core under UBSan + ASan,
 # pqzl/test/ub_test.sh, parts a .. h), the PQZL differential (SV vs generic, z21), C = Rust = wasm32 on the bench proofs (fnv), the vectors job (pqz-vectors --check,
 # pqz_kat.py --check, tamper, pqz-ffi selftest vectors, wasm32 replay), the pqz-ffi job (tests, symbol scans, native =
 # wasm32 digests), cargo test of pqz-stmt and Ligero, the PQZH cross-checks (C = Rust statement / witness bytes: the
@@ -201,6 +202,15 @@ sv() { (cd pqzl && sv/check_sv_fixes.sh); }
 # the guards of fix E (G-1) and of the round-2 memory-safety fixes, at the set (review 3w u1-1)
 ctg() { (cd pqzl && PQZ_ARENA_MB=2048 test/ct.sh "gate-$L" 65535 1 1); } # the C side: fnv's arena (every R_TXM shape)
 ubg() { (cd pqzl && test/ub_test.sh "gate-$L"); }
+# the PQZH prover's constant-time checks at the set (early audit 2026-12-02 Fable PQH-2): Ligero runs/ct.sh (memcheck,
+# every relation, 0 secret-dependent reports, every proof verifies) and the wasm32 64-bit div / rem count of the crate
+# (runs/wasm_div.py --check: only the public Domain functions; research/code-review-2026-10-19/O-pqzh-constant-time.md)
+cth() { (cd pqzh/ligero && part cth/ct runs/ct.sh "gate-$L" 4095 1 "$PQZ_SET" &&
+    part cth/wasm-div sh -c "W=target/wdiv-$PQZ_SET &&
+     CARGO_TARGET_DIR=\$W cargo clean -p pqzh-ligero --release --target wasm32-unknown-unknown &&
+     CARGO_TARGET_DIR=\$W cargo rustc -j2 --release --offline --no-default-features \
+     --features set-$PQZ_SET --lib --target wasm32-unknown-unknown -- --emit=asm &&
+    python3 -I runs/wasm_div.py \$(find \$W/wasm32-unknown-unknown -name 'pqzh_ligero-*.s' | head -n 1) --check"); }
 # pqz-stmt at the set; Ligero's tests at the set where it has PQZH (per-set target, plan 5h Task 8c part 2);
 # --no-fail-fast: one failing test binary must not hide the others (R0 fix round I1)
 cargo_tests() { (cd stmt && part cargo/stmt env CARGO_TARGET_DIR="target/$PQZ_SET" cargo test --release --offline --no-fail-fast --no-default-features --features "set-$PQZ_SET") &&
@@ -220,6 +230,7 @@ step kat kat
 step tbox tbox
 step sv sv
 step ct ctg
+if [ "$PQZH" = True ]; then step cth cth; else skip cth "$NOPQZH"; fi
 step ub ubg
 step diff diffs
 step fnv fnv

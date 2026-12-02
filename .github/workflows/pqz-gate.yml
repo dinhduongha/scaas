@@ -7,7 +7,7 @@
 #   Actions tab > pqz-gate > Run workflow (input sets: all or one set), or `gh workflow run pqz-gate.yml -f sets=all --ref <branch>`
 #   (workflow_dispatch works once this file is on the default branch).
 # Per set, two jobs (a set's whole gate does not fit the 6 h of a hosted runner; the estimate is in the README): part a runs
-# kat tbox sv ct ub diff, part b runs fnv vectors ffi rust cargo xcheck fuzz. The selection is gate.sh's own resume: before
+# kat tbox sv ct cth ub diff, part b runs fnv vectors ffi rust cargo xcheck fuzz. The selection is gate.sh's own resume: before
 # gate.sh, the job writes the other part's steps into runs/gate/<set>-state at the tree gate.sh will compute (resume.sh
 # gate_tree), so gate.sh reports them "resumed" and runs only its own; a step in neither list runs in both parts. gate.sh
 # and resume.sh are not edited. The job `summary` merges each set's two parts: PASS only when both parts end PASS at one
@@ -54,8 +54,8 @@ jobs:
       matrix:
         set: ${{ fromJSON((!inputs.sets || inputs.sets == 'all') && '["n2048-kmax1024","n2304-kmax4096","n2560-kmax16384","n2816-kmax65536"]' || format('["{0}"]', inputs.sets)) }}
         part:
-          - { id: a, run: "kat tbox sv ct ub diff", seed: "fnv vectors ffi rust cargo xcheck fuzz" }
-          - { id: b, run: "fnv vectors ffi rust cargo xcheck fuzz", seed: "kat tbox sv ct ub diff" }
+          - { id: a, run: "kat tbox sv ct cth ub diff", seed: "fnv vectors ffi rust cargo xcheck fuzz" }
+          - { id: b, run: "fnv vectors ffi rust cargo xcheck fuzz", seed: "kat tbox sv ct cth ub diff" }
     env:
       PQZ_SET: ${{ matrix.set }}
       SEED: ${{ matrix.part.seed }}
