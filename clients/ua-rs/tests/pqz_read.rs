@@ -676,10 +676,13 @@ fn reading_layer_against_anvil() {
         16,
     )
     .unwrap();
-    let genesis = rpc(&url, "eth_getBlockByNumber", json!(["0x0", false]))["hash"]
+    let block0 = rpc(&url, "eth_getBlockByNumber", json!(["0x0", false]))["hash"]
         .as_str()
         .unwrap()
         .to_string();
+    // the chain's word: derived from block 0 and the chain id (NET-ALL-22), not block 0 itself
+    let b0: [u8; 32] = hex::decode(&block0[2..]).unwrap().try_into().unwrap();
+    let genesis = hx(&scaas_ua::chain_uid(&b0, chain_id));
     let forge = load(&format!("smartcontracts/vectors/pqz/{SET}/state.json"));
     let n = Node {
         url: url.clone(),
@@ -1071,7 +1074,15 @@ fn reading_layer_against_anvil() {
             false,
         ),
         Some(0),
-        "R2: the genesis hash",
+        "R2: the derived chain_uid",
+    );
+    no(
+        bal(
+            base(&url, &cid, &block0, wt_s, WALLET_REG, ua_wa, "2"),
+            false,
+        ),
+        Some(0),
+        "R2: the derived chain_uid", // the raw block 0 hash as --chain-uid (NET-ALL-22)
     );
     no(
         bal(
@@ -1535,10 +1546,13 @@ fn decoys_against_anvil() {
         16,
     )
     .unwrap();
-    let genesis = rpc(&url, "eth_getBlockByNumber", json!(["0x0", false]))["hash"]
+    let block0 = rpc(&url, "eth_getBlockByNumber", json!(["0x0", false]))["hash"]
         .as_str()
         .unwrap()
         .to_string();
+    // the chain's word: derived from block 0 and the chain id (NET-ALL-22), not block 0 itself
+    let b0: [u8; 32] = hex::decode(&block0[2..]).unwrap().try_into().unwrap();
+    let genesis = hx(&scaas_ua::chain_uid(&b0, chain_id));
     let root = w32(&json!(
         "0xda865ec17214f25b93cdb133d719c79392c290a4b9089fd0bba156256c521500"
     ));
@@ -2185,10 +2199,13 @@ fn balance_proven_against_anvil() {
         16,
     )
     .unwrap();
-    let genesis = rpc(&url, "eth_getBlockByNumber", json!(["0x0", false]))["hash"]
+    let block0 = rpc(&url, "eth_getBlockByNumber", json!(["0x0", false]))["hash"]
         .as_str()
         .unwrap()
         .to_string();
+    // the chain's word: derived from block 0 and the chain id (NET-ALL-22), not block 0 itself
+    let b0: [u8; 32] = hex::decode(&block0[2..]).unwrap().try_into().unwrap();
+    let genesis = hx(&scaas_ua::chain_uid(&b0, chain_id));
     let forge = load(&format!("smartcontracts/vectors/pqz/{SET}/state.json"));
     let n = Node {
         url: url.clone(),

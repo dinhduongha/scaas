@@ -577,10 +577,13 @@ fn rpc_reading_layer_against_anvil() {
         16,
     )
     .unwrap();
-    let genesis = rpc(&url, "eth_getBlockByNumber", json!(["0x0", false]))["hash"]
+    let block0 = rpc(&url, "eth_getBlockByNumber", json!(["0x0", false]))["hash"]
         .as_str()
         .unwrap()
         .to_string();
+    // the chain's word: derived from block 0 and the chain id (NET-ALL-22), not block 0 itself
+    let b0: [u8; 32] = hex::decode(&block0[2..]).unwrap().try_into().unwrap();
+    let genesis = hx(&zether_prover::zether::chain_uid(&b0, chain_id));
     let set = |addr: &str, slot: &[u8; 32], w: &[u8; 32]| {
         assert_eq!(
             rpc(&url, "anvil_setStorageAt", json!([addr, hx(slot), hx(w)])),
@@ -717,8 +720,14 @@ fn rpc_reading_layer_against_anvil() {
     assert!(
         run(args(&cid, &hx(&[0x24; 32]), token, "2"))
             .unwrap_err()
-            .contains("R2"),
+            .contains("R2: the derived chain_uid"),
         "another chain_uid"
+    );
+    assert!(
+        run(args(&cid, &block0, token, "2"))
+            .unwrap_err()
+            .contains("R2: the derived chain_uid"),
+        "the raw block 0 hash as --chain-uid (NET-ALL-22)"
     );
     assert!(
         run(args(&cid, &genesis, token, "100"))
@@ -1155,10 +1164,13 @@ fn decoys_against_anvil() {
         16,
     )
     .unwrap();
-    let genesis = rpc(&url, "eth_getBlockByNumber", json!(["0x0", false]))["hash"]
+    let block0 = rpc(&url, "eth_getBlockByNumber", json!(["0x0", false]))["hash"]
         .as_str()
         .unwrap()
         .to_string();
+    // the chain's word: derived from block 0 and the chain id (NET-ALL-22), not block 0 itself
+    let b0: [u8; 32] = hex::decode(&block0[2..]).unwrap().try_into().unwrap();
+    let genesis = hx(&zether_prover::zether::chain_uid(&b0, chain_id));
     let set = |addr: &str, slot: &[u8; 32], w: &[u8; 32]| {
         assert_eq!(
             rpc(&url, "anvil_setStorageAt", json!([addr, hx(slot), hx(w)])),
