@@ -1797,6 +1797,27 @@ only, no byte format, relation or contract check):
   opening is kept in the vault; a line's traversal is the seed holding its nullifier secret (`nk` under `LINEAGE`,
   `ρ` under `CREATOR`).
 
+Change (controller, 2026-12-02, Codex's sixth L0 check, `scratchpad/anonymity-o4-review-20261202-1032/codex-L0-R6.md`;
+controller calls 155-172 of the PQZ spec's §17; the owner may override; owner: no; status: SPECIFIED; the owner's
+option-a structure and the Q5 reading unchanged; no byte format, relation or contract check moves):
+- **Guarantees** (calls 155-157; V-1 … V-3; each design in its own core): A5 is knowledge soundness of fresh proofs and
+  the binding of the stored leaf (and PQZ's pending `cw`, `linkCommit`) to its opening, G1 against the honestly
+  generated note or commitment it targets; G6's secret is satisfying the recorded depositor UA's authorization policy,
+  quorum included; `CREATOR` traversal is the current note's `ρ`, a successor followed when its `ρ′` derives from it
+  (PQZ `H_8`, Zether `hash2(RHO, ·)`) or its opening is held.
+- **Zether strict verify and label** (calls 158-160; V-4 … V-6): `verify_strict` serves the ragequit circuits 16 and
+  17 only, other circuits refused, `cCp` and Σ / PoK fixtures through the verifiers that consume them; each byte-check
+  failure named (`BadProof(Subgroup)` asserted at the boundary); the label builder takes a typed deposit source
+  (hidden 1, public 2) and one hidden and one public label are pinned against ZAP-24.
+- **PQZ self-test bytes** (call 161; V-7): the `RAGEQUIT-PUB C0` self-test pairs carry proof bytes at every set with a
+  pool and under both matrices; Task 21 loads each source row before the digest.
+- **Tests that can fail** (calls 162-170; V-8 … V-16; ARCH-POS-23): PQZ's first-pass salted `H_8` row and its mutant,
+  the carry gadget tested alone, the pool seed and the deposit fold pinned against independent encodings, the length
+  check counted before the first hash, the `2^32 − 1` range control; Zether's flag constraints with paired mutants and
+  single drops recorded as equivalent, the PLONK copy compared with masking on, the key digest varied by `role` alone.
+- **PQP-6 and PQP-33 wording** (calls 171, 172; R6 leads): `π` is in every pool hash's domain except `H_13`, `C_14`,
+  `C_3` (domain zero); PQP-33's later bullets keep the free-successor qualification.
+
 **Source.** The O4 Change of 2026-12-02 above: owner answers to the watch-only note's §9 ([research/2026-12-02-pool-watch-only.md](research/2026-12-02-pool-watch-only.md)), its option O4 and questions Q2–Q7 as proposed.
 
 <a id="ARCH-POS-32"></a>

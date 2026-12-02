@@ -50,7 +50,9 @@ never below it (Codex S-5, Fable F8-7); on an `msig` or a group-key UA (MuSig2, 
 the exporting member's or participant's seed's, and what it covers follows the role of that seed (Codex U-5,
 controller call 148 of the PQZ anonymity spec's §17): a deposit's reconstruction (its `ρ`, creator memo and outgoing
 record) the seed that built it, a delivery's opening the seed whose payment KEM version it was sealed to, a line's
-traversal the seed that holds its nullifier secret: under `LINEAGE` the note owner's `nk`, under `CREATOR` the line's `ρ` (its builder and each holder of a delivery); so a deposit member B builds on a request member A issued is B's outgoing
+traversal the seed that holds its nullifier secret: under `LINEAGE` the note owner's `nk`, under `CREATOR` the current note's `ρ` (its builder and each holder of its delivery or opening), continuing to a
+successor only when that successor's `ρ′` can be derived (a chained `hash2(RHO, ρ, 0)`) or its opening is held (a free
+`ρ′_free` comes from the spender's `fvkSeed`; Codex V-3, controller call 157 of the PQZ anonymity spec's §17); so a deposit member B builds on a request member A issued is B's outgoing
 deposit and A's received note, which A's keys open and follow (ZAP-53; Codex T-2). The address branches are per token,
 the payment KEM seeds per UA and version: the scope of the addresses a key issues (its token) is not the scope of the
 deliveries its KEM seeds open (every Zether pool token under its versions; ZAP-87). **Any
@@ -84,11 +86,14 @@ HKDF-SHA256, ZAP-53, ZAP-54's path), the Zether account key, and the UA's signin
 any set of outputs gives no output not derived below it (no parent, no sibling, no signing key); (A3)
 Poseidon's `hash2` is a PRF in a secret input and one-way in each tag the key chain uses (`ak = hash2(AK, ask, 0)`
 gives no `ask`, `o = hash2(IVK, ak, nk)` neither `ak` nor `nk`); (A4) the hybrid KEM and its AEAD are IND-CCA (ZAP-55);
-(A5) the circuits and Σ links are sound (§6 to §8), so an accepted proof has a witness meeting every constraint. Each
+(A5) the circuits and Σ links are knowledge-sound (§6 to §8): from any prover that produces a fresh accepted proof a
+witness meeting every constraint can be extracted, so producing one requires knowing that witness; and the stored leaf
+is binding (Poseidon, A3): no second opening of one honestly generated leaf is computable (Codex V-1, controller call
+155 of the PQZ anonymity spec's §17). Each
 guarantee's tests are what exercises it: each can fail on the defect it names; none proves the guarantee.
 
-- **G1** No view key computes a withdraw proof or a `LINEAGE` ragequit proof, and none signs. The secret: `ask` (A5
-  binds the key chain, A3 keeps `ask` behind `ak`, A2 keeps it out of every view tier's material); signing, the
+- **G1** No view key computes a withdraw proof or a `LINEAGE` ragequit proof against the honestly generated note it
+  targets, and none signs. The secret: `ask` (A5 binds the key chain, A3 keeps `ask` behind `ak`, A2 keeps it out of every view tier's material); signing, the
   signing keys (A2). Exercised by: the wrong-`ask` witnesses (a complete witness with a wrong `ask` and the correct
   `ak`, refused by the intact circuit) and their single-edge mutants: `cheat_ak` (the L0 plan's Task 8), `cheat_h_ak`
   at circuits 0–15 (Task 10), `cheat_rq_ak` at 16 (Task 11), with the chain's `IVK` and `OWNER` bindings (ZAP-73's
@@ -129,8 +134,9 @@ guarantee's tests are what exercises it: each can fail on the defect it names; n
   and index fixed), each beside the row recomputed with the original `ρ` as the equality control (Codex U-9); the PRF
   assumption itself has no test that could fail.
 - **G6** No ragequit executes without the depositor's authorization: ZAP-22's `requireAuthorized(record.depositor,
-  …)`. The secret: the depositor's signing key (A2, and its signature scheme's unforgeability), with that contract
-  check. Exercised by: §14's ragequit authorization tests, the cooperative `LINEAGE` exit and a `CREATOR` ragequit
+  …)`. The secret: satisfying the recorded depositor UA's authorization policy, its required quorum included (one
+  member's key does not satisfy an `msig` quorum; A2, and each signature scheme's unforgeability), with that contract
+  check (Codex V-2, controller call 156 of the PQZ anonymity spec's §17). Exercised by: §14's ragequit authorization tests, the cooperative `LINEAGE` exit and a `CREATOR` ragequit
   proof from an incoming opening, each refused without the depositor's authorization and accepted with it, and the
   mutant dropping the check, killed by them.
 
@@ -538,13 +544,15 @@ Zether transfer prover, its own arkworks major, ZAP-74; review R2-3; the spike s
 | Σ links and opening PoKs (ZAP-39, ZAP-40, ZAP-65, ZAP-67), nonces drawn inside (ZAP-68) | the link provers | the link verifiers in the pool body library | transcripts, links, PoKs |
 | transcripts and byte formats (ZAP-35, ZAP-70) | `SolidityTranscript` with the pinned widths | the same, read by the verifiers | `st` after every absorb |
 | verifier rules (ZAP-36, ZAP-37) | the fixtures (forged `+ r`, per-element points) | the checks | the fixtures |
-| the strict local verify (ZAP-36, ZAP-77; controller calls 145, 154) | a strict entry, bytes in: the length, every scalar `< r`, every point's encoding, curve, subgroup and identity, then the reference verifier | — (the contract's own checks) | the fixtures, each refused through it |
+| the strict local verify (ZAP-36, ZAP-77; controller calls 145, 154, 158) | a strict entry for the ragequit circuits 16 and 17 only, bytes in: the length, every scalar `< r`, every point's encoding, curve, subgroup and identity, each failure named at its check, then the reference verifier | — (the contract's own checks) | the ragequit-proof fixtures, each refused through it at its own check; the `cCp` and Σ / PoK fixtures go to the verifiers that consume them |
 | setup and keys (ZAP-41 … ZAP-43, ZAP-9) | the deterministic key generator and its `--check` | the key libraries it writes, with their digests | keys, preimages |
 
 `ua-rs`'s `zether` facade proves through this crate (ZAP-74). A local verify that gates a signature (the cooperative
 ragequit's `…_sign`, ZAP-77) calls that strict entry, through `ua-rs`'s `poolVerifyRagequit` (ZAP-74): ZAP-36's canonical
 and per-element checks before this crate's reference verifier, which reduces mod `r` (Task 13's `alias_fixtures_live`
-and `strict_refuses_fixtures`; Codex U-2, controller calls 145, 154). **What runs, per change** (no PQZ gate applies): the
+and `strict_refuses_fixtures`; Codex U-2, controller calls 145, 154). The entry serves circuits 16 and 17 only, its
+one consumer; another circuit is refused, and the `cCp` and Σ / PoK point fixtures are tested through the verifiers
+that consume those fields (Codex V-4, controller call 158). **What runs, per change** (no PQZ gate applies): the
 crate's tests at every target, wasm32 included (its build is a named task, ZAP-35); the Poseidon KAT; the transcript KATs
 reproduced by Rust and Solidity (ZAP-70); the generator's `--check` against the pinned transcript and the release
 libraries' key bytes (ZAP-42 (3)); the nonce log and its mutants (ZAP-68); the quotient-masking check and its mutant

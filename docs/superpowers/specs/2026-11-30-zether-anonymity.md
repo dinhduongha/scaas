@@ -855,6 +855,18 @@ verify's home (F11-6: ZAP-73's strict entry, `poolVerifyRagequit` in ZAP-74 and 
 plan's Task 13); the outgoing deposit's opening in the vault (F11-7, ZAP-78); the traversal's seed by mode (F11-8,
 ZAP-28, ZAP-53). F11-1, F11-3 and F11-5 are PQZ's only.
 
+Controller calls 155–172 (2026-12-02, Codex's sixth L0 check, `codex-L0-R6.md`) are listed once in the PQZ anonymity
+spec's §17 and recorded in [ARCH-POS-31](../../decisions.md#ARCH-POS-31)'s Change; this design's side: 155 A5 as
+knowledge soundness of fresh proofs and the stored leaf's binding, G1 against the honestly generated note it targets
+(ZAP-28; Codex V-1); 156 G6's secret as the depositor UA's authorization policy, quorum included (ZAP-28; V-2); 157
+`CREATOR` traversal by the current note's `ρ`, a successor followed when its `ρ′ = hash2(RHO, ρ, 0)` or its opening is
+held (ZAP-28; V-3); 158 `verify_strict` for the ragequit circuits 16 and 17 only, the `cCp` and Σ / PoK fixtures
+through the verifiers that consume them (ZAP-73, the L0 plan's Task 13; V-4); 159 the named byte-check failure
+`BadProof(Subgroup)` asserted at the boundary (Task 13; V-5); 160 the typed `DepositSource` and the pinned hidden and
+public labels (Task 4, ZAP-24; V-6); 164 the flag constraints' implications and paired mutants (Task 9; V-10); 167
+the PLONK copy compared with masking on (Task 5, ZAP-35; V-13); 170 the key digest varied by `role` alone (Task 14,
+ZAP-9; V-16); each owner: no, SPECIFIED. Calls 161–163, 165, 166, 168, 169, 171 and 172 are PQZ's only.
+
 ## 17. Open questions for the owner
 
 - **Q1 — Where the code lives.** The spike's pool is 45,313 B, of which Poseidon ≈ 33 KB [measured]; the Zether kinds are

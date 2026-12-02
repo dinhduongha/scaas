@@ -85,8 +85,10 @@ path), never below it (Codex S-5, Fable F8-7); on an `msig` or a group-key UA (M
 tier is the exporting member's or participant's seed's, and what it covers follows the role of that seed (Codex U-5,
 controller call 148): a deposit's reconstruction (its `ρ`, creator memo and outgoing record) the seed that built it, a
 delivery's opening the seed whose payment KEM version it was sealed to, a line's traversal the seed that holds
-its nullifier secret: under `LINEAGE` the note owner's `nk`, under `CREATOR` the line's `ρ` (its builder and each holder
-of a delivery); so a deposit member B builds on a request member A issued is B's outgoing deposit and A's received note,
+its nullifier secret: under `LINEAGE` the note owner's `nk`, under `CREATOR` the current note's `ρ` (its builder and
+each holder of its delivery or opening), continuing to a successor only when that successor's `ρ′` can be derived (a
+chained `H_8(ρ)`) or its opening is held (a free `ρ′` comes from the spender's `fvkSeed`; Codex V-3, controller call
+157); so a deposit member B builds on a request member A issued is B's outgoing deposit and A's received note,
 which A's keys open and follow (PQP-90; Codex T-2).
 **Any inference from the tier's material plus public chain data and the deliveries and openings it can decrypt is
 possible; the spec claims nothing further.** The owner-ruled limits stand as the overview's ruling 17 states them:
@@ -118,12 +120,15 @@ any set of outputs gives no output not derived below it (no parent, no sibling, 
 permutation is a PRF in a secret input and one-way in each tag the key chain and the pending commitments use (`ak = H_13(ask)`
 gives no `ask`, `o = C_14(ak, nk)` neither `ak` nor `nk`; `H_4` and `C_12` no opening of `cw` or `linkCommit` without
 `ρ_w` / `ρ_l`; hash note §3.3; Fable F11-3); (A4) the hybrid KEM and its AEAD are IND-CCA (PQP-81); (A5)
-the relations are sound (PQZH, the overview's §12), so an accepted proof has a witness meeting every constraint. Each
+the relations are knowledge-sound (PQZH, the overview's §12): from any prover that produces a fresh accepted proof a
+witness meeting every constraint can be extracted, so producing one requires knowing that witness; and the stored leaf
+and the pending `cw` and `linkCommit` are binding (hash note §3.3): no second opening of one honestly generated value
+is computable (Codex V-1, controller call 155). Each
 guarantee's tests are what exercises it: each can fail on the defect it names; none proves the guarantee.
 
-- **G1** No view key computes a withdraw proof, a step B, a link proof or a `C0` ragequit proof, and none signs. The
-  secret per proof: the withdraws and the `C0` ragequit, `ask` (A5 binds the key chain, A3 keeps `ask` behind `ak`, A2
-  keeps it out of every view tier's material); a step B, an opening `(w, ρ_w)` of the pending `cw = H_4(w, ρ_w)`; a
+- **G1** No view key computes a withdraw proof, a step B, a link proof or a `C0` ragequit proof against the honestly
+  generated note or pending commitment it targets, and none signs. The secret per proof: the withdraws and the `C0`
+  ragequit, `ask` (A5 binds the key chain, A3 keeps `ask` behind `ak`, A2 keeps it out of every view tier's material); a step B, an opening `(w, ρ_w)` of the pending `cw = H_4(w, ρ_w)`; a
   link, an opening `(n, ρ_l)` of the pending `linkCommit = C_12(ρ_l, (n, 0^7))` (op 14 accepts any encryption
   randomness within op 1's bounds, so its secret is that opening, not the link seed; Codex U-11): finding either
   opening without `ρ_w` or `ρ_l` is hard (A3), and both are `poolSeed`'s outputs (A2); signing, the signing keys (A2).
@@ -170,8 +175,9 @@ guarantee's tests are what exercises it: each can fail on the defect it names; n
   recomputed with the original `ρ` as the equality control (Codex U-9); the PRF assumption itself has no test that
   could fail and rests on the hash review (PQP-10).
 - **G6** No ragequit executes without the depositor's authorization: PQP-30 checks `poolAuth` by the deposit
-  record's depositor (`AuthRejected()`). The secret: the depositor's signing key (A2, and its signature scheme's
-  unforgeability), with that contract check. Exercised by: §15's ragequit authorization tests, the cooperative `C0`
+  record's depositor (`AuthRejected()`). The secret: satisfying the recorded depositor UA's authorization policy, its
+  required quorum included (one member's key does not satisfy an `msig` quorum; A2, and each signature scheme's
+  unforgeability), with that contract check (Codex V-2, controller call 156). Exercised by: §15's ragequit authorization tests, the cooperative `C0`
   exit and a `C1` ragequit proof from an incoming opening, each refused without the depositor's `poolAuth` and
   accepted with it, and the mutant dropping the check, killed by them.
 

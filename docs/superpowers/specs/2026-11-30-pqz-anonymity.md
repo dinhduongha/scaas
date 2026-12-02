@@ -1437,6 +1437,67 @@ homes only: no byte format, relation or contract check moves):
      traversal is the seed that holds its nullifier secret: under `LINEAGE` the note owner's `nk`, under `CREATOR`
      the line's `ρ` (PQP-11, ZAP-28, PQP-91, ZAP-53).
 
+Added by the fixes of Codex's sixth L0 check (2026-12-02,
+`scratchpad/anonymity-o4-review-20261202-1032/codex-L0-R6.md`; each a controller call the owner may override; the
+owner's option-a structure and the Q5 reading unchanged; no byte format, relation or contract check moves):
+
+155. A5 is knowledge soundness of fresh proofs (an accepted fresh proof means its prover knows a witness) and the
+     binding of the stored leaf and of the pending commitments (PQZ: `cw`, `linkCommit`) to their opening; G1 applies
+     to the honestly generated note or pending commitment it targets. Both designs, each in its own core (PQP-11,
+     ZAP-28) (Codex V-1, R6; owner: no; SPECIFIED).
+156. G6's secret is satisfying the recorded depositor UA's authorization policy, its required quorum included (an
+     `msig` member's key alone does not), not one signing key. Both designs (PQP-11, ZAP-28) (Codex V-2, R6; owner: no;
+     SPECIFIED).
+157. Traversal under `CREATOR` is the current note's `ρ`, continuing to a successor only when its `ρ′` can be derived
+     (PQZ: `H_8(ρ)`; Zether: `hash2(RHO, ρ, 0)`) or its opening is held; a free change `ρ′` is the spender's. Both
+     designs (PQP-11, ZAP-28); the known-disclosures lists stay unconditional "may" bounds (Codex V-3, R6; owner: no;
+     SPECIFIED).
+158. Zether only: the pool crate's `verify_strict` serves the ragequit circuits 16 and 17 only (its one consumer,
+     `poolVerifyRagequit`); another `circuitId` is `UnsupportedCircuit`; the `cCp` and Σ / PoK point fixtures and
+     `aliasCpEval` are tested through the verifiers that consume those fields (ZAP-73, the Zether L0 plan's Task 13)
+     (Codex V-4, R6; owner: no; SPECIFIED).
+159. Zether only: `verify_strict` returns each byte-check failure as `BadProof(check)` with the check named, the
+     reference verifier's refusal as `BadProof(Verify)`; `strict_refuses_fixtures` asserts `BadProof(Subgroup)` for the
+     off-subgroup fixture, so `st-skip-subgroup` cannot hide behind a downstream rejection; an honest ragequit of each
+     circuit passes the whole entry (Task 13) (Codex V-5, R6; owner: no; SPECIFIED).
+160. Zether only: the L0 label builder takes `DepositSource { Hidden = 1, Public = 2 }` and ABI-encodes ZAP-10's
+     `uint8` word itself; one hidden and one public label are pinned against ZAP-24's encoding, with the mutant
+     `zp-label-source-swapped` (Task 4) (Codex V-6, R6; owner: no; SPECIFIED).
+161. PQZ only: the self-test pairs (`RAGEQUIT-PUB C0` under each pool id) carry proof bytes at every set with a pool and
+     under both matrices, an explicit exception to the one-variant-per-op selection (§15's rows that carry proof bytes
+     already list them); Task 21's `pool_selftest_sources_load` loads each source row before the digest, a hash-only
+     row being `SelftestRowWithoutBytes` (the L0/L1 plan's item 12, Tasks 20, 21) (Codex V-7, R6; owner: no;
+     SPECIFIED).
+162. PQZ only: Task 11 adds `first_pass_salt_row` (nonzero salt, `ρ′` computed independently) and
+     `cheat_first_pass_bare_pi`, with the mutant `c-h8-no-salt` dropping the salt from the first pass's `H_8` only
+     (Codex V-8, R6; owner: no; SPECIFIED).
+163. PQZ only: `cheat_carry_m` tests the carry gadget alone (`k` free, no limb equation), since the intact low-limb
+     equation already refuses carry 5 at five addends; `conserve_carry_bounds`'s carry 4 stays the positive (Task 9)
+     (Codex V-9, R6; owner: no; SPECIFIED).
+164. Zether only: of the flag constraints (`passed`, `x`, `passed2` boolean, `x·passed = 0`, with `passed2 = passed +
+     x`) any three imply the fourth; Task 9 runs paired mutants, each killed by the cheat that meets the two kept, and
+     records each single drop as an equivalent mutant, not a kill (Codex V-10, R6; owner: no; SPECIFIED).
+165. PQZ only: Task 7's `pool_seed_pinned` compares `Seed::Pool`'s preimage and seed with an independently encoded
+     `label ‖ u8(op) ‖ be32(len) ‖ stmt`; it kills `lig-seed-op` (Codex V-11, R6; owner: no; SPECIFIED).
+166. PQZ only: Task 7's `max_len_is_first_check` requires zero calls to the first hash for a `max + 1` proof (a
+     `test-hooks` counter), a `max`-length proof moving it as the control (Codex V-12, R6; owner: no; SPECIFIED).
+167. Zether only: Task 5's `copy_equals_upstream` compares the copy with the pinned `jf-plonk` with masking on in both
+     and identical draws; the masking-off case is `masking_check`'s mutant only (Codex V-13, R6; owner: no;
+     SPECIFIED).
+168. PQZ only: Task 8's `range_refuses_2_pow_32` adds the accepted `2^32 − 1` control that kills
+     `cs-range-bits-minus-one` (Codex V-14, R6; owner: no; SPECIFIED).
+169. PQZ only: Task 19's `fold pinned` compares the production `foldMemoHash` with an independently encoded fold for
+     one fixed delivery; it kills `ck-fold-tag` (Codex V-15, R6; owner: no; SPECIFIED).
+170. Zether only: Task 14's `digest_moves_with_role` holds circuit, key, row and bases fixed and varies only `role`,
+     checking the preimage byte and the digest; it kills `keys-preimage-no-role` (Codex V-16, R6; owner: no;
+     SPECIFIED).
+171. PQZ only: PQP-6 states that `π` is in every pool hash's domain except the key chain's `H_13`, `C_14` and the
+     address's `C_3`, whose domain is zero, as the core's §5 table gives (Codex R6 lead on PQP-6; owner: no;
+     SPECIFIED).
+172. PQZ only: PQP-33's later bullets carry the section's qualification: the creator knows every later `ρ` that follows
+     by `H_8` and reclaims the remainders whose `ρ′` it knows, not a kept successor's free `ρ′` of a `β = 0` delivery
+     (Codex R6 lead on PQP-33; owner: no; SPECIFIED).
+
 ## 18. Open questions for the owner
 
 Only what the rulings do not answer:
