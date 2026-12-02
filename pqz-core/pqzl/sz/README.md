@@ -27,8 +27,9 @@ own. The LaZer maintainers confirmed both findings, and they are public as
 
 Together the two fixes change the proof transcript, so proofs made before and after are not compatible. That is why
 the proof-system id moved to **`proofSystemId` v2** (`src/pqz.h`, pq-zero-knowledge.md §8). History: v2 and every
-later id up to v4 are retired; today each parameter set has its own PQZL id `…/v5` (since the R0 review fix
-2026-10-25; `pqz-core/params/sets/README.md`, "proofSystemIds per set").
+later id up to v5 are retired (v5, one per parameter set since the R0 review fix of 2026-10-25, by the three-key round
+of 2026-11-13); today each parameter set has PQZL `…/v6`, the split id `PQZL_SPLIT_ID` `…/split-v1` (off chain only)
+and PQZH `…/v4` (`pqz-core/params/sets/README.md`, "proofSystemIds per set").
 
 ## The third finding: the Fiat–Shamir transcript (P6-FS, lazer#28, v3)
 

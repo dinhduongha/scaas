@@ -1120,7 +1120,7 @@ fixtures (`test/vectors/zether/s3/weak-fs/`).
 `j` is in the challenge for every kind (single format: `j = 0`); the disclosure vectors changed with it. Since `…/v3`
 (review C0-1) a multi-recipient leg's auditor copy is under its own `t_j`, so an `AUDITOR` opening of leg `j` uses
 `D_aud_j` as its base and opens that leg alone (with the shared `s` one opening gave `[s]Y_a` and so every leg);
-`transferCiphertext` returns `C_out ‖ D_out ‖ C_aud ‖ D_aud`. The challenge also absorbs the statement points (review C0-4, above). The nonce `k` is hedged (`H(secret ‖ statement ‖ rng)`): a repeated `k` over two openings reveals the secret. The prover's `verify_opening` mirrors `ZetherDisclosure` (`open_sender_cp` builds `SENDER_CP`); `chainUid` built in P3.
+`transferCiphertext` returns `C_out ‖ D_out ‖ C_aud ‖ D_aud`. The challenge also absorbs the statement points (review C0-4, above). The nonce `k` is hedged (`H(secret ‖ statement ‖ rng)`): a repeated `k` over two openings reveals the secret. As built, `zether-prover` hashes `x ‖ cp_prefix ‖ rng` without the statement points `G, K, B, M` (`schnorr.rs`), a code gap against this rule: open item O-21 of the [core L0 index](../superpowers/specs/2026-12-02-core-l0.md), fixed in the Zether batch with regenerated disclosure vectors; this sentence goes with that fix. The prover's `verify_opening` mirrors `ZetherDisclosure` (`open_sender_cp` builds `SENDER_CP`); `chainUid` built in P3.
 
 Additional checks: `amount < 2^n_v = 2^64` (otherwise `amount + r` would also "pass", because `[amount]G` depends only on `amount mod r`; `2^64 < r`, so each `[amount]G` has exactly one valid `amount`), `z < r`, `e ≠ 0`; `A1`, `A2` go into the same MSM (subgroup check on BLS12-381). The auditor reads exactly the per-transfer `C_aud_j` and never anyone's `acc`/`pending` (encrypted under the owners' keys). Disclosure is irrevocable once an opening is handed over (the sender's `s` opens only this transfer, [CTR-ZTH-30](#CTR-ZTH-30)).
 
@@ -1994,7 +1994,7 @@ Exported by the prover (`clients/zether-prover/vectors/`, copied into `smartcont
   tested (`ZetherS3Vectors.test_v2ProofRefused`, the prover's `v2_vectors_refused`).
 - `legacy/` (backup of superseded vectors, not current): `ua6/` holds the bn254 transfer, multi-recipient, burn,
   disclosure and Schnorr vectors (feature `bn254`, default off), beside `ua8/` and `typed-signing/`; the contracts'
-  `s3/legacy/` likewise. The contracts' `s3/weak-fs/` holds the refusal fixtures of §14. The prover's `s2/` is its copy
+  `s3/legacy/` holds `ua8/` and `typed-signing/` only. The contracts' `s3/weak-fs/` holds the refusal fixtures of §14. The prover's `s2/` is its copy
   of the contracts' `kat.py` files (`tests/s2_crosscheck.rs`).
 
 In `smartcontracts/vectors/zether/` (cross-language rows): `state.json` (storage words of a token, written by

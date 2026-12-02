@@ -8,8 +8,14 @@ Amsterdam (Glamsterdam) since its reset on 2026-10-21. The SCaaS testnet is a te
 code is unaudited. What PQZ is and how the library works: the parent [pqz-core README](../README.md), §3
 ["Two proof systems, one precompile"](../README.md#3-two-proof-systems-one-precompile).
 
-- **Image:** the plugin ships in the local Docker image `scaas/nethermind-pqz:2.2.0-pqz7` (built locally, never
-  pushed; live on the SCaaS testnet since reset 1 of 2026-11-04, `sha256:c31ce7e1…dcd`, `runs/2026-11-04-image-pqz7.txt`):
+- **Image:** the plugin ships in the local Docker image `scaas/nethermind-pqz:2.2.0-pqz11` (built locally, never
+  pushed), live on the SCaaS testnet since reset 5 of 2026-11-16: library `f397d9c1…0f31` (the reviewed `n2304-kmax4096`
+  pin), the three-key ids PQZL `…/v6` and PQZH `…/v4` (`PQZL_SPLIT_ID` `…/split-v1` is off chain only, never served by
+  the precompile), the prices of [§ Prices (calibrated 2026-11-15)](#prices-calibrated-2026-11-15)
+  (`chain/RUNBOOK.md` "Reset 5", `smartcontracts/evm/runs/2026-11-16-reset5.txt`). Before it, `2.2.0-pqz9` (reset 4,
+  2026-11-15 to 2026-11-16: library `29c351ec…`, the three-key ids with provisional rows). The images below carry
+  the retired ids PQZL v5 / PQZH v3 or older and are history: `2.2.0-pqz7` (live from reset 1 of 2026-11-04 to reset 4,
+  `sha256:c31ce7e1…dcd`, `runs/2026-11-04-image-pqz7.txt`):
   pqz6 below plus `MLDSA87` at `0x…5caa0014` (CTR-UA-39; its `mldsa87Gas` 102,000 is PROVISIONAL, not calibrated; the
   RUNBOOK section "Code size 128 KiB" and "`MLDSA87`"), the same library `dd0e7668…e5601`. Before it, `2.2.0-pqz6` (live
   2026-10-31 to 2026-11-04, `sha256:656d91d6…3e83`): Nethermind 2.2.0 + the reviewed library
@@ -200,7 +206,7 @@ sources, the base image (by digest: its link environment) and the Rust toolchain
 installed files, `RUST_TOOLCHAIN_SHA256`); no C compiler takes part (the node's library has no C backend).
 `ffi-hashes.sh` rebuilds the four libraries from a commit's tree and prints their hashes (review S-1).
 
-The commands show the first image label, `pqz1`; the live image is `pqz6` (above). History: the multi-recipient
+The commands show the first image label, `pqz1`; the live image is `pqz11` (above). History: the multi-recipient
 calibration of 2026-10-17 was `calibrate.sh pqz2 --ops 7`: it writes only the op 7 rows
 (`runs/2026-10-17-calib-ops7*`) and leaves `chain/engine-pqz.json` unchanged, because those rows join the live rows in
 a second schedule.

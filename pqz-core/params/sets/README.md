@@ -291,7 +291,7 @@ opening tokens, PQZL only, never served by the precompile (`pqz-offchain` only; 
 crate), `set.json` (`pqz_kat.py`) and `PqzSet.sol` (`PQZL_ID` / `PQZL_SPLIT_ID` / `PQZH_ID`). It checks that a
 label names its set (PQZL `d64k<k>-q<log2q>`, PQZH `fq<log2q>-n<n>k<k>t<t>` of `[pqzh_preset]`), that all ids of all
 sets differ and that none is retired (`gen_set.py` RETIRED: PQZL v2 `0x2e07e6ed…798c2f`, v3 `0x8079d65b…16baef`, the
-four v4 of the table below's previous version, PQZH v1 `0x0a47a768…2fead4`, the three v2, the STARK backup's
+four v4 of the table below's previous version, the four PQZL v5, PQZH v1 `0x0a47a768…2fead4`, the three v2, the three PQZH v3, the STARK backup's
 `0xaa1f92dd…284304`; `pqz-stmt` refuses them, test `retired_ids_refused` reads `stmt/src/sets.rs`' generated
 `RETIRED_IDS`, and every vector set has a negative row per retired id of its own: PQZL v2 / v3 / v4 / v5, PQZH v1 / v2 /
 v3).

@@ -49,7 +49,7 @@ the parent [pqz-core/README.md](../README.md) first; the design and every measur
   build: feature `fallback-retry` (THE preset, the prover re-proves until the proof fits;
   `docs/research/pqzh-set-a-proof-limit.md`). History: at the 8c change the n2048-kmax1024 proofs stayed
   byte-identical. What a chain needs to run PQZH at a set: `params/sets/<set>/PQZH.md`.
-- **Dependencies:** `sha3`, `pqz-stmt` and `shake` (the hedged prover's XOF); `ligero/Cargo.toml` is the list.
+- **Dependencies:** `sha3`, `pqz-stmt` and `shake` (SHAKE128 for the matrix `A`, SHAKE256 for the hedged prover); `ligero/Cargo.toml` is the list.
 - **Two builds:**
   - the default feature `bench` adds the reference presets, the float parameter model, soundness accounting and the
     test client — for research and tests;

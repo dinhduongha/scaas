@@ -13,7 +13,7 @@ general-purpose zero-knowledge system.
 > **Status:** built, **unaudited**. Current ids, three per parameter set (three-key round, 2026-11-13): PQZL `…/v6`,
 > `PQZL_SPLIT_ID` `…/split-v1` (opening tokens, off chain only) and PQZH `…/v4`. Four parameter sets: `n2048-kmax1024`, `n2304-kmax4096` (the default),
 > `n2560-kmax16384` and `n2816-kmax65536` (no PQZH) ([params/sets/README.md](params/sets/README.md)). The SCaaS testnet
-> runs `n2304-kmax4096` (image `scaas/nethermind-pqz:2.2.0-pqz5`, since 2026-10-26). Sizes and gas at every set are
+> runs `n2304-kmax4096` (image and ids: [nethermind/README.md](nethermind/README.md)). Sizes and gas at every set are
 > measured ([params/sets/README.md](params/sets/README.md#pqzl-per-set-proof-sizes-and-size-limits-bytes)); the
 > testnet's precompile prices are provisional, and new prove / verify times wait for the calibration of plan 5h Task 9
 > (§5). The times in §5's history are PQZL `proofSystemId` **v2** (frozen run of 2026-10-17), retired on 2026-10-19
@@ -189,10 +189,11 @@ split relation `R_TXS` / `R_TXS0` of opening tokens;
   - `src/bin/pqz-vectors.rs` generates the test vectors: `smartcontracts/vectors/pqz/` for `n2048-kmax1024`,
     `smartcontracts/vectors/pqz/<set>/` for the other sets.
 
-**Live on the SCaaS testnet** (reset on path B on 2026-10-31 and again on 2026-11-04, reset 1; genesis hash `0xf1f491ab…3164`): the
-Nethermind plugin `Nethermind.Pqz` ([nethermind/README.md](nethermind/README.md), image
-`scaas/nethermind-pqz:2.2.0-pqz7` since reset 1, `2.2.0-pqz6` before, built locally, never pushed) loads `libpqz_ffi.so` (the Rust PQZL backend, set
-`n2304-kmax4096`, reviewed library `dd0e7668…`) and adds three precompiles at 32-bit addresses (live since image
+**Live on the SCaaS testnet** (reset 5 of 2026-11-16, genesis hash `0x9ae9048b…5b13`; earlier resets in
+[nethermind/chain/RUNBOOK.md](nethermind/chain/RUNBOOK.md)): the Nethermind plugin `Nethermind.Pqz`
+([nethermind/README.md](nethermind/README.md), image `scaas/nethermind-pqz:2.2.0-pqz11` since reset 5, `2.2.0-pqz9` at
+reset 4, `2.2.0-pqz7` from reset 1; built locally, never pushed) loads `libpqz_ffi.so` (the Rust PQZL backend, set
+`n2304-kmax4096`, reviewed library `f397d9c1…`, the three-key ids) and adds three precompiles at 32-bit addresses (live since image
 `2.2.0-pqz4`, 2026-10-25; the earlier images served `0x5caa5000…0f01` / `…0012` / `…0013`):
 
 | Precompile | Address | Gas (calibrated, plan 5h Task 9 / fs3 Task 13, 2026-10-31) |
@@ -200,12 +201,13 @@ Nethermind plugin `Nethermind.Pqz` ([nethermind/README.md](nethermind/README.md)
 | `PQZ` (ops 1–7, both systems) | `0x000000000000000000000000000000005caa0f01` | per (op, `proofSystemId`, statement length) row: 1,721,000–4,634,000 + 3 per input word; the multi-recipient transfer (op 7) per (`proofSystemId`, M, auditorOn): 3,158,000–6,242,000; `OP_SELFTEST` 1,721,000; an input without a row pays the smallest row and gets `…00` without calling `pqz-ffi` |
 | `MLDSA44` (EIP-8355 layout) | `0x000000000000000000000000000000005caa0012` | 59,000 + 6 per message word (calibrated 2026-11-15; was 49,000) |
 | `MLDSA65` (EIP-8355 layout) | `0x000000000000000000000000000000005caa0013` | 100,000 + 6 per message word (calibrated 2026-11-15, TODO 3zg; was 68,000) |
-| `MLDSA87` (EIP-8355 layout; CTR-UA-39, plugin built, not on the SCaaS testnet yet) | `0x000000000000000000000000000000005caa0014` | `mldsa87Gas` 135,000 (calibrated 2026-11-15; was the provisional ≈ 102,000) + 6 per message word; inactive under a schedule without the key |
+| `MLDSA87` (EIP-8355 layout; CTR-UA-39) | `0x000000000000000000000000000000005caa0014` | `mldsa87Gas` 135,000 (calibrated 2026-11-15; was the provisional ≈ 102,000) + 6 per message word; inactive under a schedule without the key |
 
-The `PQZ` rows are provisional: the retired calibration's row of the same rank × 1.3, because the new sets' larger n
-and q verify more slowly (`nethermind/chain/engine-pqz-provisional-n2304.json`, log
-`nethermind/runs/2026-10-26-r01b-provisional-n2304-kmax4096.txt`; one file per set). Final prices come from the
-calibration of plan 5h Task 9. The ML-DSA prices are the calibrated ones of [nethermind/README.md](nethermind/README.md).
+The table's `PQZ` figures are the calibration of 2026-10-31 under the retired ids PQZL v5 / PQZH v3; since reset 5 the
+chain runs the calibration of 2026-11-15 under the three-key ids
+([nethermind/README.md](nethermind/README.md#prices-calibrated-2026-11-15)). History: the rows of 2026-10-26 were
+provisional, the retired calibration's row of the same rank × 1.3 (`nethermind/chain/engine-pqz-provisional-n2304.json`,
+log `nethermind/runs/2026-10-26-r01b-provisional-n2304-kmax4096.txt`; one file per set). The ML-DSA prices are the calibrated ones of [nethermind/README.md](nethermind/README.md).
 The prices live in the chainspec section `engine.Pqz` (a new price, or a new op as op 7 was, takes effect as a new
 schedule at a future timestamp). At start-up the plugin refuses a schedule whose ids differ from the library's set,
 and a library other than the reviewed one. Status 4 (a node fault) makes the node log `PQZ-NODE-FAULT` and exit with

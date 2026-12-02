@@ -15,4 +15,4 @@ logs), `pq/vectors.rs`. CLI `pqz-cli`: `keygen`, `register`, `balance` (decrypt 
 the envelope fields, reads `envelopeBinding`/`uaEnvelopeBinding` from the token as a cross-check, proves, and emits the
 `metatx`/`ua_metatx` job body; the envelope signature itself comes from clientkeys or the org signer, never from
 `pqz-cli`. Keys only from stdin pipes, as `zether-read-balance` (no terminal input, never leaves the machine).
-`zether-read-balance` and BSGS stay for classical tokens; PQZ never uses them ([CTR-PQZ-16](#CTR-PQZ-16)).
+`zether-read-balance` and BSGS stay for classical tokens; PQZ never uses them ([CTR-PQZ-16](../contracts/pq-zero-knowledge.md#CTR-PQZ-16)).
