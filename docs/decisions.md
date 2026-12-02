@@ -1446,6 +1446,28 @@ SDK layers, PQP-126, PQP-116, PQP-117, ZAP-87, ZAP-77, ZAP-78, ZAP-54):
   reach on another `CREATOR` token named in full; the PQZ leaf rebuilt with `a_k` under the opening key's version; the
   SDK's view-key rows and tests by tier and scope, the dedication refusals the SDK's, `ua-rs` carrying the entries.
 
+Change (controller, 2026-12-02, the O4 review's third round, `scratchpad/anonymity-o4-review-20261202-1032/fable-R3.md`;
+controller calls 73-78 of the PQZ spec's §17, under the owner's principle of lean specs (compute only what is needed,
+remove a mechanism rather than grow it); the owner may override; owner: no; status: SPECIFIED in ZAP-54, PQP-80, both
+designs' `ua-rs` and SDK layers, PQP-126, PQP-116, PQP-117, ZAP-87, ZAP-77, ZAP-78, NODE-GW-03, the `job-api.md` rows):
+- **A published request binds its order** (call 73; review R3-C-1): `UAPaymentRequestRecord` gains `uint32 seq`,
+  required equal to `paymentRequestCount(ua, family, token)` (`UAPaymentRequestSeq`), so a record signed and never
+  landed dies once another lands; the used-key slot and `UAPaymentRequestUsed` are dropped.
+- **No channel** (call 74; review R3-X-1): a dedication is token → version and covers every request for that token,
+  off-chain or published; a separate receiving channel is a token-dedicated version the user publishes under.
+- **The view-key wire form** (call 75; review R3-U-1): the `u16` count stays (the SDK's cap 1,024 entries), each entry
+  `(chainUid, token, version)`; the dedication point (the block at which the version's `setPaymentKemKey` landed)
+  and the list of earlier versions stay in the sealed store as display data only; custody role 3 stays.
+- **Confirming dedications** (call 76; review R3-S-1): one confirm call per design; versions the registry lists at
+  import that no carried entry names are shared; only a version first seen later waits for confirmation.
+- **A late dedication republishes** (call 77; review R3-X-3): the token's published request is republished under the
+  dedicated version (one `setPaymentRequest`, confirmed by the user), shown pending until it lands.
+- **The rest of the round as proposed** (call 78; reviews R3-N-1, R3-C-2, R3-X-2, R3-X-4): the selector `0x55904983`
+  pinned, the entry in the `UA_WRONG_GENERATION` list, `aK` bounded by family at the node; an empty latest view at
+  count 0 and the payer's `AnonRequestNone`, storage-word reads at a pinned layout, `UAPaymentRequestVersion`; role 3
+  in the SDK custody rows with the cosigner's member check; a published request's disclosure and the registry-read
+  address stated.
+
 Change (owner: yes, 2026-12-02; status: SPECIFIED; review X-7 of the O4 review): a wallet may self-relay a withdraw on the user's explicit choice; the ruling is recorded once, as NODE-JOB-30's Change of 2026-12-02 (NODE-GW-03 points to it).
 
 **Source.** The O4 Change of 2026-12-02 above: owner answers to the watch-only note's §9 ([research/2026-12-02-pool-watch-only.md](research/2026-12-02-pool-watch-only.md)), its option O4 and questions Q2–Q7 as proposed.

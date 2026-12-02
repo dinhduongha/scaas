@@ -104,7 +104,7 @@ for that UA derives `a_k`, rebuilds the KEM public key and issues the request on
 by the owner 2026-12-02: the payer reads nothing secret of the payee and may read its public records, PQP-92). **A
 published request** (ZAP-54, owner 2026-12-02) passes the same check before the wallet signs its
 `UAPaymentRequestRecord`: `a_k` and the KEM key from one seed, the version the registered one, the version's
-dedication respected (PQP-126); it is a note-only request. So for a group UA only the member whose seed made that KEM version issues its
+dedication respected (PQP-126), its `seq` the token's current `paymentRequestCount` (ZAP-54); it is a note-only request. So for a group UA only the member whose seed made that KEM version issues its
 requests, and the member that opens a delivery also rebuilds its leaf and holds the UA's keys. On a view handle
 (PQP-126) the version's KEM seed comes from the export (a per-version key's seed, or derived from the carried root),
 and `a_k` from the handle's `o` and `ivkSeed_v`; the check is unchanged. **The same-seed check covers
@@ -126,13 +126,20 @@ record read feeds a decryption** (every payer seals the recipient's openings to 
 [ARCH-POS-15](../../decisions.md#ARCH-POS-15)'s rule for such reads (named or default nodes, or discovered nodes only
 under the majority option with at least three); nodes that disagree, or a bundle that differs from the record, refuse
 the issuance with nothing issued (review U-5). A group's cosigners approve a
-group deposit or a group KEM version only with the building member's custody attestation (`PqzPoolCustody`,
-PQP-112, with ZAP-53's fields under `PURPOSE_PQZ_POOL` and this design's record digests; controller call 53), shown with who can spend (that member, by its spend key; for a group
+group deposit, a group KEM version or a group's published request only with the building member's custody attestation (`PqzPoolCustody`,
+PQP-112, with ZAP-53's fields under `PURPOSE_PQZ_POOL` and this design's record digests; controller call 53); for a
+published request (role 3) they also refuse an attestation whose member is not the one that made the request's KEM
+version (the member the version's role-2 attestation names, handed beside it and checked against the registry's
+record of that version): another member's `a_k` under that version yields notes nobody opens and rebuilds, funds lost,
+not stolen (review R3-X-2). The attestation is shown with who can spend (that member, by its spend key, for a published
+request everything paid to the published address; for a group
 deposit **for another owner**, the payee, by its own spend key, Codex R2-4) and who can recover or ragequit (the group by its
 threshold; that member's wallet alone holds the openings; under `LINEAGE` a deposit for another owner shows **no
 ragequit**, PQP-32's limit, and under `CREATOR` the depositor's ragequit of the line). **Vectors** (ZAP-53's, in this
 design's structs; review U-13): cosigner B receives the correct transaction with the proposal naming member C while A
-attested: B shows A; an attestation naming C signed by A, and one bound to another record digest, are refused; a
+attested: B shows A; an attestation naming C signed by A, and one bound to another record digest, are refused; for
+role 3, one bound to another request record's digest, and A's attestation for a request under a version B made, are
+refused (review R3-X-2); a
 two-member `msig` with two seeds, member A's family-2 KEM version published: member B's request for it refused, A's
 accepted and its note recovered by A after a restore from A's mnemonic and the `msig`'s `ua`.
 
@@ -161,10 +168,10 @@ every version. **Dedicated versions**
 family-2 version for it (one `setPaymentKemKey`, PQP-80), records the dedication in its sealed store (PQP-117) and
 issues that pool's requests under that version only: a request for another pool under it, and one for that pool under
 another version, are refused (`KemVersionDedicated`, PQP-116); without a dedication every pool shares a version, and
-a key of that version covers them all. A payment through a published request (ZAP-54) falls under its version; a
-separate receiving channel uses its own dedicated version: a dedication names a pool's requests or the pool's
-published request alone (`channel`, owner 2026-12-02), and the other channel of that pool then keeps its own
-version. The KEM root and `ivkSeed_v` take no chain, so version `v` is one key on every
+a key of that version covers them all. A dedication is pool → version, and the same rule covers every request for
+that pool, off-chain or published (ZAP-54): a payment through a published request falls under its version, so a
+separate receiving channel is a pool-dedicated version the user publishes under, with no second dimension
+(controller call 74, review R3-X-1). The KEM root and `ivkSeed_v` take no chain, so version `v` is one key on every
 chain: a dedication is keyed by `(ua, 2, version)` on every chain, the wallet takes a version number unused in every
 registry it uses (versions are write-once in any order, so any unused `u64` serves) and refuses that number on another
 chain except for the same dedication (review R2-Z-3). **Late dedication** (owner 2026-12-02; owner: yes; a stated
@@ -173,15 +180,22 @@ dedication point (a block of the pool's chain) onward; its earlier deliveries st
 showing them takes that version's key too, which opens every other pool on it; requests already issued for the pool
 under the shared version stay usable (a request has no expiry or amount field, and the payer reads no registry state
 for it) and are delivered under it, so the user re-issues a request under the dedicated version to each payer; from
-the dedication the wallet issues no new request for the pool under the shared version. No funds are at risk: the spend
+the dedication the wallet issues no new request for the pool under the shared version. A pool with a published
+request keeps it as `paymentRequestLatest` (write-once), so payers by UA would keep paying under the earlier version:
+the wallet republishes the pool's request under the dedicated version (one `setPaymentRequest`, a transaction the user
+confirms), and its display says that payers by UA pay under the earlier version until that request lands (controller
+call 77, review R3-X-3). No funds are at risk: the spend
 key and the root view keys see every version. The wallet's default: dedicate at the pool's first payment request when
 the user wants a per-pool key. **The dedications never rest on one device's memory** (controller call 71, review
-R2-Z-2): the registry shows how many versions a UA has, never which pool uses which, so a wallet restored from the
-seed, and any handle that holds no dedication list, issues no payment request until the user has confirmed the
-dedications (`KemDedicationsUnconfirmed`, PQP-116); a view-key export carries the dedication entries of its scope
-(every entry for the shared and the full key, those of its version for a per-version key), so a view handle refuses a
-request that breaks them, and a request under a version its list does not name is refused the same way until the user
-confirms that version's dedication on that handle. `ua-rs` carries the entries and decides none of these refusals:
+R2-Z-2): the registry shows how many versions a UA has, never which pool uses which, except through a published
+request, which names its token and version (review R3-X-4), so a wallet restored from the seed, and any handle that
+holds no dedication list, issues no payment request until the user has confirmed the dedications once, for every
+version the registry lists (an empty list is a valid answer), by the SDK's confirm call (`KemDedicationsUnconfirmed`,
+PQP-116); a view-key export carries the dedication entries of its scope (every entry for the shared and the full key,
+those of its version for a per-version key), so a view handle refuses a request that breaks them. The carried list is
+complete for the versions the registry lists when the handle imports: such a version no entry names is shared and
+needs no confirmation; only a version first seen by a later re-read is refused until the user confirms it on that
+handle (controller call 76, review R3-S-1). `ua-rs` carries the entries and decides none of these refusals:
 the SDK keeps the list and refuses (PQP-116, PQP-117; review R2-X-2). **Calls** (beside PQP-112's): `poolViewKeyExport(ua, tier, version, dedications)` (`version` names a per-version
 incoming key, none the shared one or the full key; `dedications` the entries of its scope, from the SDK's store) on the spend handle, on a full handle for either incoming key, or on
 a shared incoming handle for a per-version one (no handle exports a tier or scope above its own), returns the wire form below only after PQP-114's row was shown
@@ -201,11 +215,13 @@ would give it, PQP-33) and `poolRecover` does not exist; this is handle hygiene,
 KEM seeds, so under `CREATOR` the key's holder computes them (ruling 17's stated limit). **Wire form:** `tier` (`u8`, 1 or 2), `scope` (`u8`, 0
 shared, 1 one version; 1 only with tier 1), `ua` (32 B), `seed` (32 B, `ivkSeed`, `ivkSeed_v` or `fvkSeed`), `keys`
 (6 × 64 B, `o` or `ak`, each 8 `u64be` words), then for scope 0 `kemRoot` (32 B, ZAP-54's root) and for scope 1
-`version` (`u64`) and `paymentKemSeed` (96 B, ZAP-54's per-version seed); then `dedications`: a count (`u16`) and
-per entry `chainUid` (32 B), `token` (20 B), `channel` (`u8`, 0 the pool's requests, 1 its published request),
-`version` (`u64`), `point` (`u64`, the dedication block on that chain) and `prior` (`u64`, the earlier version that still covers the pool's history, `2^64 − 1` for none); its length is
-fixed by `scope` and the count, checked before any parse; a scope-1 entry naming another version is refused
-(`Argument`).
+`version` (`u64`) and `paymentKemSeed` (96 B, ZAP-54's per-version seed); then `dedications`: a count (`u16`; the
+SDK's cap 1,024 entries, `Argument` above it) and per entry `chainUid` (32 B), `token` (20 B) and `version` (`u64`),
+60 B; its length is fixed by `scope` and the count, checked before any parse; a scope-1 entry naming another version
+is refused (`Argument`). The dedication point and the earlier versions stay in the exporting wallet's sealed store as
+display data (PQP-117), never in the bytes: no check reads them and an importer could not verify them (controller
+call 75, review R3-U-1); the importing device shows that the key may miss a dedicated pool's earlier deliveries and
+that the earlier versions' keys come from the exporter.
 **Custody:** the bytes are a secret, carried to the device by the caller (never to a node, never logged); the handle
 lives in the importing device's key worker and vault, which never return it except by an export of its own tier or
 below. **Restore:** the spend key from the mnemonic and the `ua` (PQP-90), which exports again; a view handle only from
@@ -213,7 +229,8 @@ its export (no seed). **Stated limits:** an export is valid for ever (no key ver
 it means moving the notes, the overview's §12); a per-version key covers its version only, so a note delivered under
 another version needs another export, and the shared key covers every version of the exporting seed, later ones
 included (on an `msig` UA not a version another member's seed made, controller call 70); a per-version key sees a pool
-dedicated late only from its dedication point (above); two devices that issue requests for one UA do not see each other's issued `k`, so
+dedicated late only from its dedication point (above); a dedication made after an export reaches that handle only by
+a new export (review R3-S-1); two devices that issue requests for one UA do not see each other's issued `k`, so
 the user lets one of them issue (the SDK says so at export) or two payers can be handed one address (the payer-linking
 of ZAP-52 in the Zether anonymity spec). An `msig` UA's view key is exported by the member whose seed holds its keys
 (above), keyed by the `msig`'s `ua`.
@@ -310,9 +327,9 @@ rules:
 | ASP root | the root, its sequence and the token |
 | exclusion | the deposit number, `ref`, the chain word, that every association proof in flight is voided |
 | payment KEM version | family 2, the version and `kemPkHash` |
-| published payment request (owner 2026-12-02) | the chain, the token, the version and `k`; that the request is public, serves every payer and payment, has no amount and no expiry, and cannot be withdrawn (write-once); that payers using it pay one address (ZAP-52's payer-linking); under a dedicated version, the dedication it falls under (PQP-126) |
-| custody attestation | the `msig`, the member, the role and the record it attests |
-| view key export (PQP-126; confirmed, not signed) | the tier and the UA; incoming: every note delivered to the UA's addresses with its depositor, under `CREATOR` also the spends, changes and hidden amounts of every received line, and requests issued in the UA's name, so its holder can direct payments made on its requests away from the UA (a payer cannot check a request's address; review F-4); full: the UA's whole pool history (every note, spend, change, hidden amount and deposit → withdraw link) in every pool on every chain, past and future; a per-version incoming key: its payment KEM version, the pools the wallet dedicated it to (else every pool that uses it), for each the dedication point (block) and the earlier version that still covers the pool's history (late dedication, PQP-126), and that nothing delivered under another version reaches it; the shared incoming and the full key: every version of this seed, later ones included (on an `msig` UA not a version another member's seed made, controller call 70); the dedication entries the bytes carry (controller call 71); all: that it cannot be revoked and never withdraws |
+| published payment request (owner 2026-12-02) | the chain, the token, the version and `k`; that the request is public, serves every payer and payment, has no amount and no expiry, and cannot be withdrawn (write-once); that it shows everyone that this UA receives this token through the pool (review R3-X-4); that payers using it pay one address (ZAP-52's payer-linking); under a dedicated version, the dedication it falls under (PQP-126) |
+| custody attestation | the `msig`, the member, the role and the record it attests; for role 3, that everything paid to the published address is spent by that member alone (ruling 4's spend secret; review R3-X-2) |
+| view key export (PQP-126; confirmed, not signed) | the tier and the UA; incoming: every note delivered to the UA's addresses with its depositor, under `CREATOR` also the spends, changes and hidden amounts of every received line, and requests issued in the UA's name, so its holder can direct payments made on its requests away from the UA (a payer cannot check a request's address; review F-4); full: the UA's whole pool history (every note, spend, change, hidden amount and deposit → withdraw link) in every pool on every chain, past and future; a per-version incoming key: its payment KEM version, the pools the wallet dedicated it to (else every pool that uses it), for each, from the sealed store, the dedication point (the block at which the version's `setPaymentKemKey` landed) and the earlier versions that still cover the pool's history (late dedication, PQP-126; display data, not in the bytes, controller call 75), and that nothing delivered under another version reaches it; the shared incoming and the full key: every version of this seed, later ones included (on an `msig` UA not a version another member's seed made, controller call 70); the dedication entries the bytes carry (controller call 71); all: that it cannot be revoked and never withdraws |
 | verifier request | the class, the entry, the token, the verifier and epoch, `expiresAt` and `verdictValidUntil`, the statement and proof hashes; for `poolNoteIn` the deposit and its leaf; signed by a recipient, that it links the recipient to the withdraw before it lands (§13) |
 
 The unsigned spends (withdraws, step A, step B, the link) are approved, not signed: the SDK's confirmation
@@ -338,9 +355,11 @@ hidden PQZ-account payout, `bundle`: `scope` (`u8`: 1 `registry`, 2 `offchain-sh
 `version` (`u64`), `pqzKey` (the set's key length) and `openKem` (1,601 B on an opening scope, absent otherwise). A
 resend (PQP-39): `chainUid`, `token`, `depositNo` (`u64`, `2^64 − 1` for a record not written by a deposit),
 `leafIndex` (`u32`, `2^32 − 1` while a hidden deposit is still in the sink, as the delivery record's `uint32`; review R2-4), `kemVersion` (`u64`, the request's),
-`kemCt` (1,600 B), `sealed` (133 B). A published request (ZAP-54) read from the registry: the payer builds the
-request form above from the record and `paymentKemAt` (`bundle` absent) and runs the same checks (`a_k` words `< q`,
-`kemPk` against the stored `kemPkHash`, `chainUid` and token against the pool paid). A view key: PQP-126's form. PQP-119's delivery and derivation rows carry each form and its malformed variants (every field
+`kemCt` (1,600 B), `sealed` (133 B). A published request (ZAP-54) read from the registry as storage words at the pinned
+layout (review R3-C-2): the payer builds the request form above with `chainUid` the word of the registry it read,
+`token` the one it asked, the record's `kemVersion`, `k`, `a_k` and that version's key (`bundle` absent), and runs the
+same checks (`a_k` words `< q`, `kemPk` against the stored `kemPkHash`); the chain-word and token check is the built
+form's, when it is used to pay another pool. A view key: PQP-126's form. PQP-119's delivery and derivation rows carry each form and its malformed variants (every field
 one byte short and one long, a `bundle` on a note-only request). **Tests** (review U-13): each guard of this layer has
 a negative that can fail, beside its positive control, and a killed mutant run through `scripts/mutant_guard.py`: the
 issuance check (a `kemPkHash` of another seed, a bundle off the record, two nodes that disagree under the majority
@@ -351,7 +370,8 @@ an `OFFCHAIN` token with the key unused; the landed pair read as the positive co
 checks; the view keys (PQP-126): an export refused unconfirmed, an incoming handle's proving, signing and `poolRecover` calls and a full handle's proving calls refused (the spend handle as positive control), `poolScan` on an incoming handle returning no nullifier, a per-version import whose KEM seed is off the registered record refused, a shared import whose root rebuilds no listed version refused, and PQP-90's two-seed `msig` with member A's shared key imported: A's versions covered, B's shown outside the key (controller call 70), a full handle exporting the incoming tier and refused the full one from an incoming handle; the keys by scope (review Z-1): a per-version key opens nothing delivered under another version, the shared key opens both; the dedication entries carried through an export and an import byte for byte, a scope-1 entry for another version refused (the dedication refusals are the SDK's, PQP-116; review R2-X-2); `poolScan`'s version binding (review R2-X-1): a note for an `a_k` of version `v` delivered under version `w` fails the leaf check and is dropped (the same note under `v` as positive control), and one `k` under two versions gives two addresses; published requests (owner 2026-12-02): the issuance check before
 signing a `UAPaymentRequestRecord` (a request whose `a_k` comes from another seed refused, the own one signed), a
 published request for token A refused when paying token B, a stored `kemPk` that does not match its `kemPkHash`
-refused (the matching record paid), a channel-1 dedication's entry carried through export and import. `ua-rs`'s derivation and delivery vector tests also run on wasm32 under Node, through the harness of the
+refused (the matching record paid); the role-3 custody attestation (PQP-90's vector: another request digest, another
+member's version, refused; review R3-X-2). `ua-rs`'s derivation and delivery vector tests also run on wasm32 under Node, through the harness of the
 FN-DSA gate ([CLI-UAL-66](../../clients/ua-libraries.md#CLI-UAL-66)). Every signer wrapper (`ua-c`, `ua-cxx`, `ua-qt`, `ua-cs`, `ua-py`, `ua-go`, `ua-dart`,
 `ua-dart-frb`) adds the builders, digests and signing calls beside its PQZ calls (a facade adds custody and the ABI, no
 cryptography, [CLI-UAL-06](../../clients/ua-libraries.md#CLI-UAL-06)) and reads PQP-119's typed, derivation and
