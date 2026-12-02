@@ -156,7 +156,14 @@ From ARCH-POS-31 (2026-11-29) and its Change (2026-11-30), as they bind Zether a
     limit, no mechanism; review F-1): it carries the payment KEM seeds, so it opens each delivery and holds each
     received note's `ρ`, which under `CREATOR` gives the note's nullifier, its change secret `ρ′ = hash2(RHO, ρ, 0)`
     and `wMemo`'s mask (ZAP-33, ZAP-64); the key so sees the withdraws, change values and hidden amounts of every line
-    the UA received, to the line's end (the creator's view); only the UA's own deposits stay hidden from it.
+    the UA received, to the line's end (the creator's view); only the UA's own deposits stay hidden from it. The whole
+    line only for a note delivered with `passed = 1`: one delivered with `passed = 0` is followed to its first
+    withdraw, whose change takes `ρ′_free` (ZAP-33), and the SDK's scan reports such a delivery as unpassed (ZAP-78;
+    controller call 110, Codex L0 C-2). Under `LINEAGE` the key derives no nullifier and identifies no ordinary
+    withdraw, but a ragequit of a delivered note publishes its leaf index with `nf`, so the holder identifies it
+    (controller call 113, Codex L0 C-5). The key's capabilities are its handle's (ZAP-87): `o` and the address seed
+    issue addresses, the KEM seeds open deliveries, and the spend key's `ask` is the spend secret no withdraw is proved
+    without (controller call 112, Codex L0 C-4).
     **Per-version incoming keys** (owner 2026-12-02, option 1 of review Z-1; owner: yes): the payment KEM keys are per
     UA and version, not per token, so a view key's KEM seeds open deliveries on every token under the same versions;
     `d_k` (`k ≥ 1`) now derives from `ivkSeed_v`, the incoming branch of the payment KEM version the address is issued
@@ -300,8 +307,9 @@ another member's seed, controller call 70; a per-version key only those under it
 only from the dedication point; ruling 14) and lets its holder issue requests in the UA's name, so direct a payment made on such a request away from the UA (a payer cannot check a request's address;
 review F-4); under `CREATOR` the `ρ` a delivery carries gives that note's nullifier, its change secret and `wMemo`'s mask,
 so the holder of the payment KEM key, an incoming view key's included, sees the withdraws, change values and hidden
-amounts of every line the UA received, to its end (the creator's view above; owner 2026-12-02, a stated limit,
-ruling 14; `ua-rs` returns no nullifier on an incoming handle, ZAP-87, which is handle hygiene: the exported bytes
+amounts of every line the UA received, to its end for a note delivered with `passed = 1`, to its first withdraw for one
+delivered with `passed = 0` (controller call 110), and under `LINEAGE` a ragequit of a delivered note by its public
+index (controller call 113) (the creator's view above; owner 2026-12-02, a stated limit, ruling 14; `ua-rs` returns no nullifier on an incoming handle, ZAP-87, which is handle hygiene: the exported bytes
 hold the KEM seeds); a lost view key costs privacy, never funds. Under `LINEAGE` a deposit for another owner
 has no ragequit, and under an exclusion it is locked unless payer and payee cooperate (ZAP-46). The window liveness
 (ZAP-60). The setup's one-honest-participant assumption. Jellyfish's Rust library is unaudited [cited]; the BLS12-381
@@ -324,11 +332,11 @@ against harvest-now-decrypt-later.
 | Hidden deposit | depositor Zether UA, time, label, that its balance dropped; the auditor (FULL) reads the amount; a delivery record shows a deposit for someone else | amount, the leaf's owner |
 | Public deposit | depositor UA, denomination, time, label | the leaf's owner |
 | Withdraw | recipient, leg, amount, relayer, fee, time, `validUntilBlock`, the root (its age bounds the spent leaf's index), `CREATOR`'s delivery record shows an in-pool transfer | which deposit (among the association set) |
-| Hidden-amount withdraw | recipient Zether UA, relayer, fee, time, `validUntilBlock`, the root; the auditor (FULL) reads `w` from the copy; under `CREATOR` the label's depositor reads `w` from `wMemo` (`nsec = ρ`, ZAP-64) | the amount, which deposit |
+| Hidden-amount withdraw | recipient Zether UA, relayer, fee, time, `validUntilBlock`, the root; the auditor (FULL) reads `w` from the copy; whoever holds `nsec` reads `w` from `wMemo` (ZAP-64, call 111): under `LINEAGE` the owner and a full view key, under `CREATOR` also the label's depositor and an incoming view key that follows the line | the amount, which deposit |
 | Ragequit | the deposit, the note, its value, the line's earlier withdraws | — |
 | Exclusion | the label excluded and its `ref` | — |
 | Auditor link (on) | to the auditor: each withdraw's label, so deposit ↔ withdraw | to everyone else as without it |
-| View key (ruling 14, off chain) | to its holder only, on its token (the shared incoming and the full key also the UA's deliveries on every other Zether pool token, and on a `CREATOR` token those lines' withdraws, changes and hidden amounts; a per-version key only its version's, a token dedicated late from the dedication point): incoming, the notes delivered to the UA's addresses (value, label, so the depositor) and, under `CREATOR`, the withdraws, changes and hidden amounts of each received line (ruling 14); full, every note, withdraw, change and hidden amount of the UA, past and future | to everyone else as without it; an incoming key, the withdraws under `LINEAGE` |
+| View key (ruling 14, off chain) | to its holder only, on its token (the shared incoming and the full key also the UA's deliveries on every other Zether pool token, and on a `CREATOR` token those lines' withdraws, changes and hidden amounts; a per-version key only its version's, a token dedicated late from the dedication point): incoming, the notes delivered to the UA's addresses (value, label, so the depositor) and, under `CREATOR`, the withdraws, changes and hidden amounts of each received line (ruling 14; the whole line when delivered with `passed = 1`, to its first withdraw when delivered with `passed = 0`, call 110); full, every note, withdraw, change and hidden amount of the UA, past and future | to everyone else as without it; an incoming key, the ordinary withdraws under `LINEAGE` (a ragequit of a delivered note shows its index and `nf`, call 113) |
 
 A published payment request (ZAP-54) shows everyone that its UA receives that token through the pool, under which
 version, with its `k` and `a_k` (review R3-X-4). A payment by UA alone is built only from records the payer verified
@@ -385,8 +393,12 @@ received note, a public and a hidden-amount withdraw, a `CREATOR` pass), an inco
 with no nullifier and refusing every proving and signing call, a full handle following every line and hidden amount
 as the spend wallet's `poolRecover` does, the two traces equal except the values Q5 withholds from the full handle (the
 hidden self-deposit's value and its line's values, a `wMemo` amount on that line shown as unverified, ZAP-87; review
-X-4), and refusing a withdraw and a ragequit proof; by scope (review Z-1): a per-version key opens nothing delivered under another version, the shared key opens both, and a request under a version dedicated to another token, or for a dedicated token under another version, is refused by the SDK (`KemVersionDedicated`); a wallet restored from the seed issues no request before the dedications are confirmed by the SDK's confirm call, an empty list valid, and any handle, the spend handle included, refuses only a version first seen outside those its sealed store knows until it is confirmed there, the versions listed at import that no entry names being shared (`KemDedicationsUnconfirmed`, controller calls 71, 76, 81); ZAP-53's two-seed `msig`: member A's shared key covers A's versions and shows B's as outside it (controller call 70); the late dedication (owner 2026-12-02): the token moves from version 1 to 2, the version-2 key misses the deliveries before the point, the root key sees all, and an old version-1 request still lands and is recovered by the root key, and the token's published request is republished under version 2 (controller call 77); each refusal with
-its positive control on the spend handle; proofs per circuit variant (all 16 withdraw keys, ZAP-9) under the product transcript and under a test
+X-4), and refusing a withdraw and a ragequit proof; by scope (review Z-1): a per-version key opens nothing delivered under another version, the shared key opens both, and a request under a version dedicated to another token, or for a dedicated token under another version, is refused by the SDK (`KemVersionDedicated`); a wallet restored from the seed issues no request before the dedications are confirmed by the SDK's confirm call, an empty list valid, and any handle, the spend handle included, refuses only a version first seen outside those its sealed store knows until it is confirmed there, the versions listed at import that no entry names being shared (`KemDedicationsUnconfirmed`, controller calls 71, 76, 81); ZAP-53's two-seed `msig`: member A's shared key covers A's versions and shows B's as outside it (controller call 70); the late dedication (owner 2026-12-02): the token moves from version 1 to 2, the version-2 key misses the deliveries before the point, the root key sees all, and an old version-1 request still lands and is recovered by the root key, and the token's published request is republished under version 2 (controller call 77); under `CREATOR` (controller
+call 110, Codex L0 C-2), two deliveries, one with `passed = 1` and one with `passed = 0`, each withdrawn with a kept
+change: the incoming key's exported bytes recover the `passed = 1` line's change and hidden amount, and of the
+`passed = 0` line only its first withdraw, and the scan reports the `passed = 0` delivery as unpassed; under `LINEAGE`
+a cooperative ragequit of a delivered note identified by the incoming key from its public index (controller call
+113); each refusal with its positive control on the spend handle; proofs per circuit variant (all 16 withdraw keys, ZAP-9) under the product transcript and under a test
 SRS marked insecure; the forged `+ r` proofs; the transcript update check of our contribution and the generator's output
 (keys, CP bases). Added by the spec review (A-16 and the rows it names): the association tree (inserts, an exclusion,
 inserts after it, equal to a tree rebuilt from scratch with the leaf at 0); the nullifier record, `withdrawMemos` and
@@ -735,6 +747,16 @@ Change; this design's side: 105 the payer's key data keyed on the kind (an updat
 ZAP-54, ZAP-76); 106 the payment KEM record's pointer list read with its length word bounded, and pinned (ZAP-54,
 ZAP-77); 107 the request-signature bound's vector built from a valid `msig` (ZAP-54); 108 a UA registered from a
 registration blob registers at first receive (ZAP-54, ZAP-77).
+
+Controller calls 109–117 (2026-12-02, Codex's pass on the L0 changed by O4, `codex-L0.md`) are listed once in the PQZ
+anonymity spec's §17 and recorded in [ARCH-POS-31](../../decisions.md#ARCH-POS-31)'s Change; this design's side: 110
+full-line tracking by an incoming key only for a note delivered with `passed = 1`, an unpassed delivery reported by
+the scan, both flags tested (ZAP-28, ruling 14, §11, §12, ZAP-87, ZAP-78); 111 who reads a hidden payout (ZAP-64,
+§12); 112 the tiers by their handles, `ask` the indispensable spend-secret input (ZAP-28, ruling 14); 113 a `LINEAGE`
+ragequit shows an incoming key's holder its delivered note's `nf` by the public index (ZAP-28, ZAP-87, ruling 14,
+§11, §12); 115 the `ak` negative a complete witness with a wrong `ask`, the `wMemo` `nk` case on hidden `LINEAGE`
+withdraws only (ZAP-73, the L0 plan); 116 circuit 7's baseline 14,927 (ZAP-34). Calls 109, 114 and 117 are PQZ's
+only.
 
 ## 17. Open questions for the owner
 

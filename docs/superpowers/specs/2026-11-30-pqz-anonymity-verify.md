@@ -35,7 +35,15 @@ moves it, with new vectors in every client and a full gate. The key chain of the
 `id-digests.json` row for each pool label over the set constants, the preset, the variant's generated hash outputs (the
 constants label, the round constants, the matrix and `μ`, `R_F`, `R_P`), the depth 32, the layout tag L3, the ordered per-tag statement layout (each field's name, width and offset, §7 of the
 core), the pool transcript label `"SCAAS-PQZH-POOL-LIGERO-V1"`, the generated IV words (Codex C-3; a negative: swapping two
-equal-width fields or one IV word under the same label refuses) and the `PQZH_ID`
+equal-width fields or one IV word under the same label refuses), **each opTag's constraint fingerprint** (Codex L0 C-1,
+controller call 109: the ordered layout and the hash outputs do not move when a private wire does, so the old and the
+key-chain relations had equal rows): `keccak256` of the canonical encoding of the opTag's constraint system as the pool
+circuit builder builds it, every constraint in the builder's order with its wire indices and coefficients (a term read
+from the statement by its offset, never its value), so its hash modes, tags, `dom` words and wiring; generated per set,
+matrix and opTag by `pqz-pool-vectors` into `cs-fingerprints.json` (PQP-119), never hand-written, and read by
+`gen_set.py`, which writes a pool label's row only once that file exists, so the first released row carries it (a
+negative: one private edge rewired, the `C0` nullifier's `nk` taken from a free wire in place of the chain's, moves
+the opTags that use it and refuses under the same label), and the `PQZH_ID`
 label string whose Fiat–Shamir chain the pool transcript uses (review R2-X-2: a PQZH bump moves the row); a change
 under an existing label refuses ("bump the version"), and the hash generator's `--check` runs before `gen_set.py
 --check`. At a set without a pool (`n2816-kmax65536`) the pool constants are zero and `PqzSet.HAS_POOL` is false

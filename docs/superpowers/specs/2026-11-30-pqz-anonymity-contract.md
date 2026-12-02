@@ -549,7 +549,7 @@ included, and a refusal leaves payout 1. Tests: both payouts under `PAUSE`, and 
 depositor.
 
 <a id="PQP-32"></a>**PQP-32 — `LINEAGE`** (default). The withdraw relation fixes the change owner to the spender's `a`
-and `β′ = 0`; the ragequit proves the depositor's spend secret through the key chain (`ask`, `nk`, `d`; PQP-11, §7.6 of
+and `β′ = 0`; the ragequit proves the depositor's spend secret through the key chain (`ask`, `nk`, `d_k`; PQP-11, §7.6 of
 the core), so only notes owned by the depositor are ragequittable (a deposit for another owner has none: the stated
 limit). Nullifier `C_10(ρ, nk)` (PQP-11).
 

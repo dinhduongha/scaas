@@ -157,7 +157,7 @@ keys in three tiers, each a handle of the key worker:
 
 | Tier | Holds | Derives (PQP-90, PQP-11) | Sees | Cannot |
 |---|---|---|---|---|
-| incoming (1) | `o` per hash instance; shared (scope 0): `ivkSeed` and the family-2 payment KEM root (ZAP-54); one version `v` (scope 1): `ivkSeed_v` and that version's KEM seed | shared: every `ivkSeed_v`, `d_k`, `a_k` of the versions made from the exporting seed, later ones included; one version: that version's `d_k`, `a_k` | the notes delivered to the UA's addresses (`v`, `β`, `k`, deposit number; one version: those delivered under it only); under `CREATOR` also the spends, change values and hidden amounts of each received line (its `ρ`; the overview's ruling 17, a stated limit) | compute a `LINEAGE` nullifier, see an own deposit, under `LINEAGE` a spend or a change, prove, sign |
+| incoming (1) | `o` per hash instance; shared (scope 0): `ivkSeed` and the family-2 payment KEM root (ZAP-54); one version `v` (scope 1): `ivkSeed_v` and that version's KEM seed | shared: every `ivkSeed_v`, `d_k`, `a_k` of the versions made from the exporting seed, later ones included; one version: that version's `d_k`, `a_k` | the notes delivered to the UA's addresses (`v`, `β`, `k`, deposit number; one version: those delivered under it only); under `CREATOR` also the spends, change values and hidden amounts of each received line (its `ρ`; the overview's ruling 17, a stated limit; the whole line when delivered with `β = 1`, to its first kept change when delivered with `β = 0`, controller call 110) | compute a `LINEAGE` nullifier, see an own deposit, under `LINEAGE` a spend or a change, prove, sign |
 | full (2) | `fvkSeed`; `ak` per hash instance; the KEM root | adds `nk`, `o`, `ivkSeed`, every nullifier, own deposits' `ρ`, change `ρ′`, `seed_out`, `wMemo`'s pad, the creator memo key | the UA's whole pool history: notes, spends, changes, hidden amounts, own deposits (an own hidden deposit's step-1 amount excepted, Q5: it needs CTR-PQZ-19's `seed_enc`) | prove (no `ask`, `ρ_w`, `ρ_l`, link seed), sign |
 | spend | the BIP-39 seed and the UA (`poolSeed`) | everything | everything | — |
 
@@ -284,7 +284,7 @@ family-2 payment KEM key and its decapsulation (PQP-80), the delivery's sealing 
 keyed `(pool, leafIndex)` (where PQP-92's import keeps a resend) or re-opens the delivery record when the vault lacks
 them, and never returns them (under `CREATOR` a received `ρ` gives every nullifier of the line; review U-3).
 **Proving** runs in `ua-rs`'s `pqz` facade (`pqz-ffi` with `prove`, as op 1 today): the caller names the op,
-the token, the note or deposit by its public position and the payout; the facade derives the witness (`ask`, `nk`, `d`, `ρ`, `ρ′`,
+the token, the note or deposit by its public position and the payout; the facade derives the witness (`ask`, `nk`, `d_k`, `ρ`, `ρ′`,
 `ρ_w`, `ρ_l`, the encryption randomness) itself, on the spend handle only (PQP-126) and returns the proof, the statement and the public outputs, never a
 secret ([CLI-UAL-20](../../clients/ua-libraries.md#CLI-UAL-20) … CLI-UAL-26 hold for every new decrypting or recovering
 call: a named location, the leg bound to the handle, one refusal before the key). **The salt** (PQP-90's 16 bytes;

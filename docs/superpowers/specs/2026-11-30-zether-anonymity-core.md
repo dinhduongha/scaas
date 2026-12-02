@@ -34,10 +34,19 @@ reference file is recorded with a KAT in Rust and Solidity; the published full-r
 watch-only option O4 of [2026-12-02-pool-watch-only.md](../../research/2026-12-02-pool-watch-only.md)): `ask` (the
 spend secret) → `ak = hash2(AK, ask, 0)` → `o = hash2(IVK, ak, nk)` → `a_k = hash2(OWNER, o, d_k)`, with one `nk` per
 UA and token and one diversifier `d_k` per address (ZAP-53 derives them; `OWNER`'s third input, 0 before, is now
-`d_k`); three tiers: the **incoming view key** `(o, d_k)` gives every address and sees no `LINEAGE` nullifier (`o` is
-one-way in `nk`; under `CREATOR` its payment KEM seeds give each received note's `ρ`, so that line's nullifiers,
-changes and hidden amounts: the overview's ruling 14, a stated limit), the **full view key** adds `ak` and `nk` and cannot withdraw (`ak` is one-way in `ask`), the
-**spend key** `ask` alone proves a withdraw or a `LINEAGE` ragequit. The binding of `nk` to `a` is the collision
+`d_k`); three tiers, each a scoped handle of ZAP-87 (Codex L0 C-4; controller call 112 of the PQZ anonymity spec's
+§17): the **incoming view key** holds `o`, the address seed (`ivkSeed`, or `ivkSeed_v` for one version) and the
+payment KEM seeds, so it issues addresses and payment requests (one `(o, d_k)` computes one address only) and opens
+deliveries; it cannot derive a `LINEAGE` nullifier or identify an ordinary withdraw from the key (`o` is one-way in
+`nk`), but a `LINEAGE` ragequit (the cooperative exit of a received note, ZAP-22, ZAP-46) publishes the leaf index
+with `nf`, so a holder that recognized the delivered leaf identifies that ragequit and its nullifier without `nk`
+(Codex L0 C-5, call 113); under `CREATOR` its KEM seeds give each received note's `ρ`, so that note's nullifier (the
+overview's ruling 14, a stated limit), and the whole line (changes, hidden amounts) only for a note delivered with
+`passed = 1`, whose changes take `ρ′ = hash2(RHO, ρ, 0)`: one delivered with `passed = 0` is followed to its first
+withdraw, whose change takes `ρ′_free` (ZAP-33; Codex L0 C-2, call 110); the **full view key** adds `ak` and `nk` and
+cannot withdraw (`ak` is one-way in `ask`); the **spend key** holds `ask`, the spend secret without which no withdraw
+or `LINEAGE` ragequit is proved, the witness's other inputs (`nk`, `d_k`, the note's opening) coming from the same
+handle's branches (ZAP-53). The binding of `nk` to `a` is the collision
 resistance of `hash2` under `IVK` and `OWNER`: under `LINEAGE` one note has one nullifier only while no owner finds two
 chains with different `nk` and one `a` (review F-2). A note is `(v, label, a, ρ)` with `a =
 hash2(OWNER, o, d)`; leaf `cm =
@@ -109,9 +118,11 @@ wMemo, fee, ctx, poolId`, then `aspRoot` with association. Committed, each in it
 `w` (`cCpW`, row `j_w`), then with the auditor link `label` (`link.cCp`, row `j_l`); one commitment per committed value
 keeps each Σ link the shape of ZAP-39. Witness as the public-amount variant. Added constraints: `w ∈ [0, 2^64)` stays
 in the circuit (the range gates of ZAP-30, unchanged), so `change = v − w − fee` holds over the integers; `wMemo = w +
-hash2(WMEMO, nsec, changeLeaf)`, `nsec` the nullifier's secret (`nk` under `LINEAGE`, `ρ` under `CREATOR`), so the note's
-owner and, under `CREATOR`, the label's depositor recover `w` and the change value from state alone (ZAP-53;
-`changeLeaf = leaves[changeIndex]`) and nobody else learns it; the proof binds `wMemo`, so a payee cannot cut its
+hash2(WMEMO, nsec, changeLeaf)`, `nsec` the nullifier's secret (`nk` under `LINEAGE`, `ρ` under `CREATOR`), so whoever
+holds `nsec` recovers `w` and the change value from state alone (ZAP-53; `changeLeaf = leaves[changeIndex]`): under
+`LINEAGE` the note's owner and a full view key (`nk`); under `CREATOR` the owner, a full view key, the label's
+depositor and an incoming view key that follows the note's line (its `ρ`, ZAP-28); nobody else learns it, and each
+key's export scope is ZAP-87's (Codex L0 C-3, controller call 111 of the PQZ anonymity spec's §17); the proof binds `wMemo`, so a payee cannot cut its
 creator's ragequit of the change. **The mask is keyed to the attempt, not the note** (spec review R-1; the leak
 CTR-ZTH-30's salted `s` stops): a withdraw that does not land is public in the mempool or a reverted transaction, and a
 retry of the same note with another `w` has another `change`, so another `changeLeaf` and another mask; when only `w`
@@ -127,8 +138,8 @@ the largest domain is 2^14 (16,384 gates). The largest variant (`CREATOR`, assoc
 ZAP-64) is 15,126 gates with both committed values [measured, the L0 build's pinned counts for circuits 0–15 on branch `zether-anonymity-build`, 8,186 …
 15,126, before the key chain], 1,258 under it; ZAP-28's key chain adds two `hash2` to all 16, ≈ 390 gates [estimate],
 so ≈ 8,576 … ≈ 15,516, the largest ≈ 868 under 2^14 and every circuit on the 2^14 domain (circuits 0 and 1 move up from
-2^13, doubling their proving time) [estimate]; the public-amount variant of the same options 14,926 [measured], ≈ 15,320
-[estimate]. A circuit change that crosses 2^14 needs a new ceremony (ruling 4) or a PLONK variant whose masking
+2^13, doubling their proving time) [estimate]; the public-amount variant of the same options (circuit 7, with the link) 14,927
+[measured; 14,926 is circuit 6, without the link], ≈ 15,317 [estimate] (Codex L0 C-8, call 116). A circuit change that crosses 2^14 needs a new ceremony (ruling 4) or a PLONK variant whose masking
 fits the domain; the build measures all 16 withdraw variants' gate counts (ZAP-9) and pins them, and stops for the owner
 if one crosses 2^14; crossing 2^13 (the base `LINEAGE` variant had 6 gates of room, and the key chain crosses it) doubles that variant's domain and
 proving time, a recorded cost, not a stop; the build measures prove time and peak memory per variant and target with
@@ -451,5 +462,8 @@ it; at least: `x·passed = 0`; `ρ′ = hash2(RHO, ρ, 0)` for a passed note; `o
 committed `w` and `label` wires equal to those the relation uses; `wMemo`'s `nsec` equal to the nullifier's secret and
 its `changeLeaf` the public one; `fee` in the change equation; the ragequit's `leaf`, `v`, `index` and its key chain;
 ZAP-28's key chain in every withdraw variant and the `LINEAGE` ragequit (owner 2026-12-02): `ak = hash2(AK, ask, 0)` (a
-witness `ak` with no `ask`, the full view key's forgery), `o = hash2(IVK, ak, nk)` (a witness `o`, the incoming view
-key's forgery), `a = hash2(OWNER, o, d)`, and under `LINEAGE` the nullifier's and `wMemo`'s `nk` equal to the chain's.
+complete witness with a wrong `ask` and the correct `ak` supplied on its own, the full view key's forgery: the intact
+circuit refuses it, the mutant without that one edge accepts it; Codex L0 C-7, call 115), `o = hash2(IVK, ak, nk)` (a
+witness `o`, the incoming view key's forgery), `a = hash2(OWNER, o, d)`, and under `LINEAGE` the nullifier's `nk` equal
+to the chain's, and `wMemo`'s on the hidden `LINEAGE` withdraws only (a public withdraw and a ragequit carry no
+`wMemo`).

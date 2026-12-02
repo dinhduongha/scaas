@@ -54,7 +54,7 @@ one-block level, ≈ 183 bits). Tags and uses (`π` = PQP-6; every field word `<
 |---|---|---|---|---|---|
 | 13 | sponge | spend image `ak = H_13(ask)` (`ask` the spend secret) | `ask` (8) | 0 | 1 |
 | 14 | tagged compression | incoming view value `o = C_14(ak, nk)` | 8 + 8 | 0 | 1 |
-| 3 | tagged compression | address `a = C_3(o, d)` (`d` the address's diversifier) | 8 + 8 | 0: one static address serves every pool | 1 |
+| 3 | tagged compression | address `a_k = C_3(o, d_k)` (`d_k` the address's diversifier) | 8 + 8 | 0: one static address serves every pool | 1 |
 | 7 | tagged compression | precommitment `p = C_7(a, ρ)` | 8 + 8 | `π` | 1 |
 | 1 | sponge | leaf `cm = H_1(v_lo, v_hi, β, label, p)` | 19 | `π` | 3 |
 | 10 | tagged compression | nullifier, `LINEAGE`: `nf = C_10(ρ, nk)` (the shift on `nk`) | 8 + 8 | `π` with the leaf index added to word 0 | 1 |
@@ -70,21 +70,29 @@ one-block level, ≈ 183 bits). Tags and uses (`π` = PQP-6; every field word `<
 **The key chain** (owner 2026-12-02, ARCH-POS-31 Change: watch-only option O4 of
 [2026-12-02-pool-watch-only.md](../../research/2026-12-02-pool-watch-only.md)): `ask` (the spend secret) → `ak =
 H_13(ask)` → `o = C_14(ak, nk)` → `a_k = C_3(o, d_k)`, with one `nk` per UA and one diversifier `d_k` per address
-(PQP-90 derives them); three tiers: the **incoming view key** `(o, d_k)` gives every address, so it issues payment
-requests and rebuilds received leaves, and cannot compute a `LINEAGE` nullifier (`o` is one-way in `nk`; under
-`CREATOR` its payment KEM seeds give each received note's `ρ`, so that line's nullifiers, changes and hidden amounts:
-the overview's ruling 17, a stated limit); the **full
-view key** adds `ak` and `nk`, so it computes every nullifier and cannot withdraw (`ak` is one-way in `ask`); only the
-**spend key** (`ask`) proves a withdraw or a `C0` ragequit. Tag 3's sponge `H_3(nk)` is retired; tag 3 is now a tagged
+(PQP-90 derives them); three tiers, each a scoped handle of PQP-126 (Codex L0 C-4, controller call 112): the
+**incoming view key** holds `o`, the address seed (`ivkSeed`, or `ivkSeed_v` for one version) and the payment KEM
+seeds, so it issues addresses and payment requests (one `(o, d_k)` computes one address only), opens deliveries and
+rebuilds received leaves, and cannot compute a `LINEAGE` nullifier (`o` is one-way in `nk`); under `CREATOR` its KEM
+seeds give each received note's `ρ`, so that note's nullifier, and so its first spend: the overview's ruling 17, a
+stated limit. **Full-line tracking needs `β = 1`** (Codex L0 C-2, controller call 110): a note delivered with `β = 1`
+keeps `β′ = 1` and `ρ′ = H_8(ρ)` at every spend, so the key follows its line to the end (changes, hidden amounts);
+a note delivered with `β = 0` (a depositor that set 0, PQP-33) may be spent with a kept change, whose `ρ′` is free, so
+the key sees its first spend (and a passed change, whose `ρ′` is `H_8(ρ)`) and loses the line at a kept change; the
+**full view key** adds `ak` and `nk`, so it computes every nullifier and cannot withdraw (`ak` is one-way in `ask`); the
+**spend key** holds `ask`, the spend secret without which no withdraw or `C0` ragequit is proved; the witness's other
+inputs (`nk`, `d_k`, the note's opening) come from the same handle's branches (PQP-90). Tag 3's sponge `H_3(nk)` is retired; tag 3 is now a tagged
 compression only, so no tag is both. Each use needs preimage resistance (`ak` reveals no `ask`, `o` no `nk`) and the
-pseudorandomness of the permutation with a secret input (two addresses of one UA unlinkable without `o`; hash note §3.3),
+pseudorandomness of the permutation with a secret input (two address values of one UA unlinkable without `o`; hash note §3.3;
+the values alone: two published payment requests of one UA name it, so they link their addresses, the accepted
+disclosure of the owner's ruling on published requests, PQP-80; Codex L0 C-6, controller call 114),
 and the binding of `nk` to `a`, the collision resistance of tags 14 and 3: under `LINEAGE` one note has one nullifier
 only while no owner finds two chains with different `nk` and one `a` (at the tree's level; review F-2).
 The chain is in the relations before the first release: the pool ids (PQP-51), vectors and full gate are the first
 ones, and no statement word or length moves (the new values are witnesses).
 
 A note is `(v, β, label, a, ρ)`: `v < 2^64` as two 32-bit limbs, `β ∈ {0, 1}` the passed flag (always 0 in `LINEAGE`),
-`label` its deposit's, `a = C_3(o, d)` its owner, `ρ` a per-note secret. **The precommitment `p` is new against the
+`label` its deposit's, `a = C_3(o, d_k)` its owner, `ρ` a per-note secret. **The precommitment `p` is new against the
 spike** (whose leaf hashed `a` and `ρ` directly): a public deposit's leaf is hashed by the contract (ruling 13), which
 must not see `a` or `ρ` (a public `ρ` gives away the `CREATOR` nullifier; a public `a` publishes a stealth recipient's
 address), so the depositor gives `p` and the contract hashes `H_1(v, β, label, p)`. With the tagged compression the
@@ -96,7 +104,7 @@ the capacity, and so the domain, to `y`, so whoever chooses `y` chooses which do
 value lands in; `y` is chosen only by a party that knows every input of the hash, or fixed by the relation. Tag 7
 shifts `ρ` (the payer knows `a`), tag 9 shifts `nf` with the withdrawer's salt (the withdrawer knows `ρ′`), tag 10
 shifts the owner's `nk` (the payer chooses only `ρ`, the unshifted block), tags 11 and 12 shift `(β, 0^7)` and `(n,
-0^7)`, tag 14 shifts the owner's `nk` (the owner chooses both inputs), tag 3 shifts `d`, chosen by a holder of `o` (the owner
+0^7)`, tag 14 shifts the owner's `nk` (the owner chooses both inputs), tag 3 shifts `d_k`, chosen by a holder of `o` (the owner
 or an incoming key), which knows both inputs, so it can land an address in another tag's domain, and no relation reads
 an address in another role (review F-3); each `y` chosen by a party that knows every input. With the old
 `C_10(nk, ρ)` a payer's `ρ = κ_3 − κ_10` made `nf = a + nk` and gave the payee's `nk` away at its first spend, and a
@@ -185,8 +193,8 @@ pseudorandomness with the secret `p` (hash note §3.3). Layout L3 for `r`, `e1`.
 | `amount`, `fee` | `be8`, `be8` | `w` |
 | `linkCommit`, `feeL` | 8, `be8` (`L1`) | `w` (PQP-36; the ciphertext is the link transaction's, §7.8) |
 
-Statement: there are `ask`, `nk`, `d`, `ρ`, `v`, `β`, `label`, a leaf index `idx < 2^32` (32 committed path bits) and a path such
-that, with `a = C_3(C_14(H_13(ask), nk), d)` (PQP-11's key chain: 3 permutations, 2 more than the former `H_3(nk)`; in
+Statement: there are `ask`, `nk`, `d_k`, `ρ`, `v`, `β`, `label`, a leaf index `idx < 2^32` (32 committed path bits) and a path such
+that, with `a = C_3(C_14(H_13(ask), nk), d_k)` (PQP-11's key chain: 3 permutations, 2 more than the former `H_3(nk)`; in
 every variant, `C1` included, since `a` is the withdraw authority), `p = C_7(a, ρ; π)`, `cm = H_1(v_lo, v_hi, β, label, p)`: `cm` is leaf `idx` under `root`;
 `nf = C_10(ρ, nk)` (`C0`, the same `nk` wire as the chain's) or `H_2(ρ)` (`C1`) in the domain `π` with `idx` added to word 0 (the index from the path
 bits); `A1`: `H_5(label)` is a leaf under `aspRoot` (a depth-32 path of `C(l, r)` nodes, PQP-11, with 32 committed index bits
@@ -211,9 +219,11 @@ distinct values) in the conservation `w + fee + feeB + v′ = v` (`L1`: `w + fee
 
 The body of §7.3 without `amount`, `aspRoot` and the link (the merged form has neither, PQP-3), plus `pk_R` (`N`, the
 recipient's key at `recipientKeyVersion`, current, and the token's scope, from the registry), `pk_a` (`N`, `U1`,
-state), `u` (`N`), `v_R` (16), `v_a` (16, `U1`) from `out`. Statement: §7.3 with `w` hidden: digits `d_i < 16` forming
-`w`'s limbs in the conservation, and `u = Aᵀr + e1`, `v_R = pk_Rᵀ r + e2_R + Δ·d`, `v_a = pk_aᵀ r + e2_a + Δ·d` with one
-short `(r, e1)` at op 1's bounds (CTR-PQZ-04's shared randomness, two legs as op 1). Layout L3.
+state), `u` (`N`), `v_R` (16), `v_a` (16, `U1`) from `out`. Statement: §7.3 with `w` hidden: the payout digits `δ = (δ_0, …, δ_15)`,
+`δ_i < 16`, forming `w`'s limbs in the conservation, and `u = Aᵀr + e1`, `v_R = pk_Rᵀ r + e2_R + Δ·δ`, `v_a = pk_aᵀ r +
+e2_a + Δ·δ` with one short `(r, e1)` at op 1's bounds (CTR-PQZ-04's shared randomness, two legs as op 1). Layout L3.
+The payout digits are `δ`, the address diversifier `d_k` (Codex L0 C-9, controller call 117); §7.5 and the hidden
+ragequit (§7.6) take the same names.
 
 ### 7.5 `R_NOTE_OUT` (op 11, `NOTE-OUT`, flags `U`): step B
 
@@ -233,10 +243,10 @@ e2)` at op 1's bounds with `cw = H_4(w_lo, w_hi, ρ_w)` and the encryption of §
 | `nf` | 8 | `r.nullifier` |
 | payout | `amount` (`be8`), or `pk_D`, `[pk_a]`, `u`, `v_D`, `[v_a]` | `r`; the depositor's key at `keyVersion` (registry), the auditor key (state), `out` |
 
-Statement: there is an opening `(v, β, a, ρ)` and, under `C0`, `ask`, `nk`, `d` with `a = C_3(C_14(H_13(ask), nk), d)`
+Statement: there is an opening `(v, β, a, ρ)` and, under `C0`, `ask`, `nk`, `d_k` with `a = C_3(C_14(H_13(ask), nk), d_k)`
 (PQP-11's key chain, 2 permutations more than the former `H_3(nk)`; the `C1` ragequit proves no key), such that `cm = H_1(v_lo, v_hi,
 β, label, C_7(a, ρ; π))` and `nf` is the note's nullifier at `idx` (`C0`: `C_10(ρ, nk)`, the chain's `nk`, `C1`: `H_2(ρ)`); the payout is
-`v` in public, or `v`'s digits encrypted as §7.4 at op 1's bounds. The depositor is bound by the statement and by
+`v` in public, or `v`'s payout digits `δ` encrypted as §7.4 at op 1's bounds. The depositor is bound by the statement and by
 `poolAuth`.
 
 ### 7.7 Statement lengths

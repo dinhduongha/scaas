@@ -824,7 +824,10 @@ spender's, never re-proved), except an own hidden deposit's step-1 amount (Q5: i
 the amount "not visible to this key"), and never a spendable state: its notes are shown as watched. The **incoming**
 tier shows the notes delivered to the UA's addresses (value, `k`, deposit number, label checks as PQP-92) as
 "received, spend status not visible to this key", never as a balance (it sees no nullifier, so a spent note would
-show at its old value). A view handle issues payment requests (PQP-90's checks on it) and refuses every call that
+show at its old value). **An unpassed delivery** (controller call 110, Codex L0 C-2): under `CREATOR` a delivered
+note whose opening has `β = 0` (a public deposit's `passed = 0`) is accepted, and every tier's scan shows it as
+"unpassed: an incoming view key follows this line only to its first kept change" (ruling 17's stated limit; PQP-33);
+the overview's vectors test both flags through a kept change. A view handle issues payment requests (PQP-90's checks on it) and refuses every call that
 proves, signs or seals for another party (PQP-116's last row names them), `AnonTierRefused` with zero sends. **Reads** go through `scaas-rpc` with its node list
 ([ARCH-POS-15](../../decisions.md#ARCH-POS-15)): every read that feeds a decapsulation, an acceptance or a recovery under
 the decryption-read rule ([CLI-SDK-10](../../clients/scaas-sdk.md#CLI-SDK-10), PQP-92) at a final block, the proof's

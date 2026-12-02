@@ -280,7 +280,11 @@ spend handle shows (every note and line, withdraws, changes, hidden amounts), ex
 its notes shown with their withdraws and the amount "not visible to this key"), and never a spendable state: its notes
 are shown as watched. The **incoming** tier shows the notes delivered to the UA's addresses (value, label, ZAP-56's
 label checks) as "received, spend status not visible to this key", never as a balance (it sees no nullifier, so a
-withdrawn note would show at its old value). A view handle issues payment requests (ZAP-53's checks on it) and refuses
+withdrawn note would show at its old value). **An unpassed delivery** (controller call 110 of the PQZ anonymity
+spec's §17, Codex L0 C-2): under `CREATOR` a delivered note whose leaf carries `passed = 0` (its right pair under
+`PAIR`, ZAP-33) is accepted, and every tier's scan shows it as "unpassed: an incoming view key follows this line only
+to its first withdraw" (its change takes `ρ′_free`, ZAP-33; ruling 14's stated limit); the overview's vectors test
+both flags through a kept change. A view handle issues payment requests (ZAP-53's checks on it) and refuses
 every call that proves, signs or seals for another party (ZAP-77's last row names them), `AnonTierRefused` with zero
 sends. **Reads** go through `scaas-rpc` with its node list
 ([ARCH-POS-15](../../decisions.md#ARCH-POS-15)): every read that feeds a decryption, an acceptance or a recovery under the
