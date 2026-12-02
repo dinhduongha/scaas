@@ -291,7 +291,7 @@ fn r33_curve<C: ZCurve>() -> Value {
             if key_use == USE_CONF {
                 // the portable PoP (UA-8 P1: no chain, chainUid or registry; no PQZ key or KEM record), over the typed
                 // `UARegistration` (typed-signing TS-D3); `popDigest` is the typed `UAPortableRecord` digest
-                let pop = schnorr::zether_pop(&k, &mut rng);
+                let pop = schnorr::zether_pop(&k, &mut rng).unwrap();
                 schnorr::verify_pop(&k.y, &pop).unwrap();
                 let rd = schnorr::zether_registration_digest::<C>(&k.ua());
                 v["pop"] = json!({

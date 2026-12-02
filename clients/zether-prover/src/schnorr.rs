@@ -38,14 +38,14 @@ pub fn sign<C: ZCurve, R: RngCore + CryptoRng>(
     key: &ZetherKey<C>,
     msg: &[u8; 32],
     rng: &mut R,
-) -> Vec<u8> {
+) -> Result<Vec<u8>, ZError> {
     let mut secret = zeroize::Zeroizing::new(encode_scalar::<C>(&key.x).to_vec());
     secret.extend_from_slice(msg);
-    let k = Nonces::new(&secret, rng).next::<C>();
-    let (r, _, z) = sign_with_k(&key.x, msg, &k);
+    let k = zeroize::Zeroizing::new(Nonces::new(&secret, rng)?.next::<C>());
+    let (r, _, z) = sign_with_k::<C>(&key.x, msg, &k);
     let mut sig = encode_point::<C>(&r);
     sig.extend(encode_scalar::<C>(&z));
-    sig
+    Ok(sig)
 }
 
 pub fn verify<C: ZCurve>(y: &G<C>, msg: &[u8; 32], sig: &[u8]) -> Result<(), ZError> {
@@ -208,7 +208,10 @@ pub fn zether_registration_digest<C: ZCurve>(ua: &[u8; 32]) -> [u8; 32] {
 
 /// The `pop` of `register(0x0141, Y, …)` (UA-8 P1, portable: no chain, chainUid or registry): Schnorr by `x` under the
 /// Zether tag over `ua_message(POP_V2, zether_registration_digest(UA(Y)))`.
-pub fn zether_pop<C: ZCurve, R: RngCore + CryptoRng>(key: &ZetherKey<C>, rng: &mut R) -> Vec<u8> {
+pub fn zether_pop<C: ZCurve, R: RngCore + CryptoRng>(
+    key: &ZetherKey<C>,
+    rng: &mut R,
+) -> Result<Vec<u8>, ZError> {
     sign(
         key,
         &ua_message::<C>(&pop_tag(), &zether_registration_digest::<C>(&key.ua())),
@@ -256,7 +259,7 @@ pub fn zether_pop_v1<C: ZCurve, R: RngCore + CryptoRng>(
     chain_uid: &[u8; 32],
     registry: &[u8; 20],
     rng: &mut R,
-) -> Vec<u8> {
+) -> Result<Vec<u8>, ZError> {
     let d = pop_digest_v1(chain_id, chain_uid, registry, &key.ua(), &[0u8; 32]);
     sign(key, &ua_message::<C>(&purpose_tag("pop"), &d), rng)
 }
@@ -278,7 +281,7 @@ pub fn owner_auth<C: ZCurve, R: RngCore + CryptoRng>(
     key: &ZetherKey<C>,
     digest: &[u8; 32],
     rng: &mut R,
-) -> Vec<u8> {
+) -> Result<Vec<u8>, ZError> {
     sign(
         key,
         &ua_message::<C>(&purpose_tag("zether-owner"), digest),
@@ -301,9 +304,11 @@ pub fn auditor_pop_challenge<C: ZCurve>(d: &[u8; 32], y: &G<C>, r: &G<C>) -> Fr<
     hash_to_scalar::<C>(&keccak256(&b))
 }
 
-/// The proof with an explicit nonce: `R = [k]G`, `z = k + c·x`, `pop = R ‖ be32(z)`. Only for vectors and [`auditor_pop`].
+hazmat_pub! {
+/// The proof with an explicit nonce: `R = [k]G`, `z = k + c·x`, `pop = R ‖ be32(z)`. Only for vectors and [`auditor_pop`]
+/// (early audit CZT-1: two digests under one `k` give `x`; `hazmat` only, as [`sign_with_k`]).
 #[doc(hidden)]
-pub fn auditor_pop_with_k<C: ZCurve>(x: &Fr<C>, d: &[u8; 32], k: &Fr<C>) -> Vec<u8> {
+fn auditor_pop_with_k<C: ZCurve>(x: &Fr<C>, d: &[u8; 32], k: &Fr<C>) -> Vec<u8> {
     let g = generator::<C>();
     let r = g * k;
     let c = auditor_pop_challenge::<C>(d, &(g * x), &r);
@@ -311,17 +316,18 @@ pub fn auditor_pop_with_k<C: ZCurve>(x: &Fr<C>, d: &[u8; 32], k: &Fr<C>) -> Vec<
     pop.extend(encode_scalar::<C>(&(*k + c * x)));
     pop
 }
+}
 
 /// `setAuditorKey`'s `pop` by the new auditor's key over `d`, hedged nonce (`k = H(x ‖ d ‖ CSPRNG)`, as every opening's).
 pub fn auditor_pop<C: ZCurve, R: RngCore + CryptoRng>(
     key: &ZetherKey<C>,
     d: &[u8; 32],
     rng: &mut R,
-) -> Vec<u8> {
+) -> Result<Vec<u8>, ZError> {
     let mut secret = zeroize::Zeroizing::new(encode_scalar::<C>(&key.x).to_vec());
     secret.extend_from_slice(d);
-    let k = Nonces::new(&secret, rng).next::<C>();
-    auditor_pop_with_k::<C>(&key.x, d, &k)
+    let k = zeroize::Zeroizing::new(Nonces::new(&secret, rng)?.next::<C>());
+    Ok(auditor_pop_with_k::<C>(&key.x, d, &k))
 }
 
 /// `ZetherLib.popHolds`: the exact length, `R` a valid point, `z < r`, `c ≠ 0`, `[z]G − R − [c]Y_a == O`; `Y_a ≠ O`.
@@ -457,12 +463,12 @@ fn cp_open<C: ZCurve, R: RngCore + CryptoRng>(
     // With a dead RNG, two kinds (receiver == auditor), two legs or two amounts must not share `k`.
     let mut secret = zeroize::Zeroizing::new(encode_scalar::<C>(x).to_vec());
     secret.extend_from_slice(&cp_prefix(e, amount, kind));
-    let k = Nonces::new(&secret, rng).next::<C>();
+    let k = zeroize::Zeroizing::new(Nonces::new(&secret, rng)?.next::<C>());
     let (_, _, b) = kmb(e, kind);
-    let a1 = encode_point::<C>(&(generator::<C>() * k));
+    let a1 = encode_point::<C>(&(generator::<C>() * *k));
     let a2 = encode_point::<C>(&secret_mul(&b, &k)?);
     let c = cp_challenge(e, amount, kind, &a1, &a2);
-    let z = k + c * x;
+    let z = *k + c * x;
     Ok(abi::encode(&[
         Tok::Bytes(a1),
         Tok::Bytes(a2),
@@ -607,7 +613,7 @@ mod tests {
         let k1 = ZetherKey::<C>::conf(&[1u8; 64], 60, 0).unwrap();
         let k2 = ZetherKey::<C>::conf(&[1u8; 64], 60, 1).unwrap();
         let msg = keccak256(b"m");
-        let sig = sign(&k1, &msg, &mut rng);
+        let sig = sign(&k1, &msg, &mut rng).unwrap();
         verify(&k1.y, &msg, &sig).unwrap();
         assert!(verify(&k2.y, &msg, &sig).is_err());
         assert!(verify(&k1.y, &keccak256(b"n"), &sig).is_err());
@@ -616,12 +622,12 @@ mod tests {
         assert!(verify(&k1.y, &msg, &bad).is_err());
 
         // The portable PoP is bound to the key alone (UA-8 P1): no chain, chainUid or registry.
-        let pop = zether_pop(&k1, &mut rng);
+        let pop = zether_pop(&k1, &mut rng).unwrap();
         verify_pop(&k1.y, &pop).unwrap();
         assert!(verify_pop(&k2.y, &pop).is_err());
         // legacy chain-bound PoP (pop.v1): bound to chain, chainUid, registry and key; not a v2 PoP
         let (uid, reg) = ([0x24; 32], [0xaa; 20]);
-        let pop1 = zether_pop_v1(&k1, 31337, &uid, &reg, &mut rng);
+        let pop1 = zether_pop_v1(&k1, 31337, &uid, &reg, &mut rng).unwrap();
         verify_pop_v1(&k1.y, 31337, &uid, &reg, &pop1).unwrap();
         assert!(verify_pop_v1(&k1.y, 1337, &uid, &reg, &pop1).is_err());
         assert!(verify_pop_v1(&k1.y, 31337, &[0x25; 32], &reg, &pop1).is_err());
@@ -630,7 +636,7 @@ mod tests {
         assert!(verify_pop(&k1.y, &pop1).is_err());
         // the owner op signs zether-owner: not a PoP, not the raw digest
         let d = keccak256(b"rollover");
-        let sig = owner_auth(&k1, &d, &mut rng);
+        let sig = owner_auth(&k1, &d, &mut rng).unwrap();
         assert_eq!(
             sig.len(),
             point_len::<C>() + 32,
@@ -651,8 +657,8 @@ mod tests {
         use ark_ff::Field;
         assert_eq!((z1 - z2) * (e1 - e2).inverse().unwrap(), k1.x);
         // Hedged signing of two messages never repeats R.
-        let s1 = sign(&k1, &keccak256(b"a"), &mut rng);
-        let s2 = sign(&k1, &keccak256(b"b"), &mut rng);
+        let s1 = sign(&k1, &keccak256(b"a"), &mut rng).unwrap();
+        let s2 = sign(&k1, &keccak256(b"b"), &mut rng).unwrap();
         assert_ne!(s1[..point_len::<C>()], s2[..point_len::<C>()]);
     }
 

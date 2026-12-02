@@ -76,7 +76,9 @@ pub fn derive_master_sk<C: ZCurve>(seed: &[u8]) -> Result<Fr<C>, ZError> {
 }
 
 pub fn derive_child_sk<C: ZCurve>(parent: &Fr<C>, index: u32) -> Fr<C> {
-    hkdf_mod_r::<C>(&parent_sk_to_lamport_pk::<C>(parent, index), b"")
+    // early audit CZT-3: the compressed Lamport PK is the child's IKM: wiped
+    let pk = Zeroizing::new(parent_sk_to_lamport_pk::<C>(parent, index));
+    hkdf_mod_r::<C>(&pk[..], b"")
 }
 
 pub fn derive_path<C: ZCurve>(seed: &[u8], path: &[u32]) -> Result<Fr<C>, ZError> {

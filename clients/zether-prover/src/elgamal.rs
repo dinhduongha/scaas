@@ -327,6 +327,11 @@ impl<C: ZCurve> BsgsTable<C> {
     /// and 64 random entries recomputed (`key == key([j]G)`). With `dlog`'s final equality check
     /// a table that slips through can only make a search miss, never return a wrong balance.
     pub fn from_bytes(b: &[u8]) -> Result<Self, ZError> {
+        Self::from_bytes_rng(b, &mut rand_core::OsRng)
+    }
+
+    /// [`Self::from_bytes`] with the sampling RNG given (the tests' failing one).
+    fn from_bytes_rng<R: rand_core::RngCore>(b: &[u8], rng: &mut R) -> Result<Self, ZError> {
         let bad = |w| Err(ZError::Bsgs(w));
         let name = C::NAME.as_bytes();
         let head = MAGIC.len() + 1 + name.len() + 1;
@@ -362,7 +367,7 @@ impl<C: ZCurve> BsgsTable<C> {
         }
         let g = generator::<C>();
         let mut rnd = [0u8; 8 * 64];
-        rand_core::RngCore::fill_bytes(&mut rand_core::OsRng, &mut rnd);
+        rng.try_fill_bytes(&mut rnd).map_err(|_| ZError::Rng)?;
         for c in rnd.as_chunks::<8>().0 {
             let (k, j) = baby[(u64::from_le_bytes(*c) as usize) % n];
             if key::<C>(&(g * Fr::<C>::from(j as u64)).into_affine()) != k {
@@ -521,5 +526,27 @@ mod tests {
             e[8..].copy_from_slice(&(i as u32).to_le_bytes());
         }
         assert!(BsgsTable::<Bls12381>::from_bytes(&fake).is_err());
+        // early audit CZT-5: a failed RNG while sampling is `ZError::Rng`, never a panic
+        struct FailRng;
+        impl rand_core::RngCore for FailRng {
+            fn next_u32(&mut self) -> u32 {
+                panic!("next_u32 on a failed RNG")
+            }
+            fn next_u64(&mut self) -> u64 {
+                panic!("next_u64 on a failed RNG")
+            }
+            fn fill_bytes(&mut self, _: &mut [u8]) {
+                panic!("fill_bytes on a failed RNG")
+            }
+            fn try_fill_bytes(&mut self, _: &mut [u8]) -> Result<(), rand_core::Error> {
+                Err(core::num::NonZeroU32::new(rand_core::Error::CUSTOM_START)
+                    .unwrap()
+                    .into())
+            }
+        }
+        assert!(matches!(
+            BsgsTable::<Bls12381>::from_bytes_rng(&bytes, &mut FailRng),
+            Err(ZError::Rng)
+        ));
     }
 }
