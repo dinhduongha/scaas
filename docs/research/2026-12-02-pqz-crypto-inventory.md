@@ -74,8 +74,47 @@ that case.
 
 ## 4. UA signatures (every operation, PQZ and Zether)
 
-ML-DSA-65 / ML-DSA-87, Falcon-512, secp256k1 ECDSA, P-256 (WebAuthn), BLS12-381 multi-signatures, MuSig2, FROST, and
-`msig` quorums of these. Rules: [accounts.md](../contracts/accounts.md).
+Every kind a UA can register, from the kind table of [accounts.md](../contracts/accounts.md#kinds) (key data,
+verifiers and rules there). The message signed is `ua_msg` (ML-DSA and SLH-DSA: `pq_msg = keccak256(TAG(kind) ‖ ua_msg)`,
+empty context).
+
+**Post-quantum kinds:**
+
+| No. | Kind | Scheme | Assumption | Public key / signature |
+|---|---|---|---|---|
+| `0x0130` | `mldsa44` | ML-DSA-44 (FIPS 204) | MLWE + MSIS (module lattices) | 1,312 B / 2,420 B |
+| `0x0131` | `mldsa65` | ML-DSA-65 (FIPS 204) | MLWE + MSIS | 1,952 B / 3,309 B |
+| `0x0134` | `mldsa87` | ML-DSA-87 (FIPS 204) | MLWE + MSIS | 2,592 B / 4,627 B |
+| `0x0132` | `fndsa512` | Falcon-512 (round-3 v1.2, EIP-8052 hash-to-point) | SIS over NTRU lattices | 897 B / 666 B (padded) |
+| `0x0135` | `fndsa1024` | Falcon-1024 (round-3 v1.2) | SIS over NTRU lattices | 1,793 B / 1,280 B (padded) |
+| `0x0133` | `slhdsa128s` | SLH-DSA-SHA2-128s (FIPS 205) | hash functions only (SHA-256) | 32 B / 7,856 B |
+
+**Classical kinds** (broken by a quantum computer; kept for existing keys and devices):
+
+| No. | Kind | Scheme | Assumption |
+|---|---|---|---|
+| `0x0100` | `webauthn-p256` | WebAuthn assertion, ECDSA P-256 | ECDLP (P-256) |
+| `0x0101` | `p256` | ECDSA-P256-SHA256 (HSM, secure enclave) | ECDLP (P-256) |
+| `0x0102` | `ed25519` | Ed25519 | ECDLP (Curve25519) |
+| `0x0103` | `bip340` | BIP-340 Schnorr | ECDLP (secp256k1) |
+| `0x0108` | `secp256k1` | ECDSA over `ua_msg` | ECDLP (secp256k1) |
+| `0x0104` | `schnorr-bn254` | Schnorr | DLP (bn254 G1) |
+| `0x0105` | `schnorr-bls12381` | Schnorr | DLP (BLS12-381 G1) |
+| `0x0106` | `bls12381-minsig` | BLS min-sig | co-CDH, pairing (BLS12-381) |
+| `0x0107` | `bls-bn254-minsig` | BLS min-sig | co-CDH, pairing (bn254, about 100-bit) |
+| `0x0110` | `musig2-secp256k1` | MuSig2 (BIP-327), n-of-n | ECDLP + OMDL (secp256k1) |
+| `0x0111` | `frost-secp256k1` | FROST (RFC 9591), t-of-n | ECDLP (secp256k1) |
+| `0x0112` | `musig2-bn254` | MuSig2, n-of-n | DLP + OMDL (bn254) |
+| `0x0113` | `frost-bn254` | FROST, t-of-n | DLP (bn254) |
+| `0x0121` | `bls12381-multi` | weighted BLS multi-signature, t of Σw | co-CDH, pairing (BLS12-381) |
+| `0x0141` | `zether-bls12381` | Schnorr by the Zether key `x` | DLP (BLS12-381 G1) |
+
+**Structures and natives:**
+- `0x0120` `msig`: a weighted quorum of registered or native members of any kind above; no signature of its own. Its
+  security is the weakest member that can still reach the threshold, so a quorum of PQ members only is post-quantum.
+- Native kinds (`0x0001`–`0x0018`): a chain's own account (EVM EOA, ERC-1271 contract, Solana, Stellar, Aptos, Sui,
+  Cosmos, TON, NEAR, Algorand, Hedera), verified by that chain's own scheme (mostly ECDSA or Ed25519, classical).
+- `0x0142` `pqz-mlwe` is **not** a signing kind: it names the PQZ public key a PQ signer carries (section 1).
 
 ## 5. Amount limits: PQZ and Zether
 

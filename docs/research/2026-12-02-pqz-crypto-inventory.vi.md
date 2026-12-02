@@ -79,8 +79,49 @@ liệu đã ghi lại; PQZ tồn tại cho trường hợp đó.
 
 ## 4. Chữ ký UA (mọi thao tác, cả PQZ và Zether)
 
-ML-DSA-65 / ML-DSA-87, Falcon-512, secp256k1 ECDSA, P-256 (WebAuthn), chữ ký nhiều bên BLS12-381, MuSig2, FROST, và
-quorum `msig` gồm các loại trên. Luật: [accounts.md](../contracts/accounts.md).
+Mọi loại khóa (kind) một UA có thể đăng ký, theo bảng kind của [accounts.md](../contracts/accounts.md#kinds) (dữ
+liệu khóa, verifier và luật ở đó). Thông điệp được ký là `ua_msg` (ML-DSA và SLH-DSA ký `pq_msg`, tức keccak256 của
+`TAG(kind) ‖ ua_msg`, context rỗng).
+
+**Các kind hậu lượng tử:**
+
+| Số | Kind | Thuật toán | Giả định | Khóa công khai / chữ ký |
+|---|---|---|---|---|
+| `0x0130` | `mldsa44` | ML-DSA-44 (FIPS 204) | MLWE + MSIS (lưới module) | 1.312 B / 2.420 B |
+| `0x0131` | `mldsa65` | ML-DSA-65 (FIPS 204) | MLWE + MSIS | 1.952 B / 3.309 B |
+| `0x0134` | `mldsa87` | ML-DSA-87 (FIPS 204) | MLWE + MSIS | 2.592 B / 4.627 B |
+| `0x0132` | `fndsa512` | Falcon-512 (round-3 v1.2, hash-to-point theo EIP-8052) | SIS trên lưới NTRU | 897 B / 666 B (đã đệm) |
+| `0x0135` | `fndsa1024` | Falcon-1024 (round-3 v1.2) | SIS trên lưới NTRU | 1.793 B / 1.280 B (đã đệm) |
+| `0x0133` | `slhdsa128s` | SLH-DSA-SHA2-128s (FIPS 205) | chỉ dựa vào hàm băm (SHA-256) | 32 B / 7.856 B |
+
+**Các kind cổ điển** (máy tính lượng tử phá được; giữ lại cho khóa và thiết bị đang có):
+
+| Số | Kind | Thuật toán | Giả định |
+|---|---|---|---|
+| `0x0100` | `webauthn-p256` | WebAuthn, ECDSA P-256 | logarit rời rạc trên đường cong (P-256) |
+| `0x0101` | `p256` | ECDSA-P256-SHA256 (HSM, secure enclave) | logarit rời rạc trên đường cong (P-256) |
+| `0x0102` | `ed25519` | Ed25519 | logarit rời rạc trên đường cong (Curve25519) |
+| `0x0103` | `bip340` | Schnorr BIP-340 | logarit rời rạc trên đường cong (secp256k1) |
+| `0x0108` | `secp256k1` | ECDSA trên `ua_msg` | logarit rời rạc trên đường cong (secp256k1) |
+| `0x0104` | `schnorr-bn254` | Schnorr | logarit rời rạc (bn254 G1) |
+| `0x0105` | `schnorr-bls12381` | Schnorr | logarit rời rạc (BLS12-381 G1) |
+| `0x0106` | `bls12381-minsig` | BLS min-sig | co-CDH, pairing (BLS12-381) |
+| `0x0107` | `bls-bn254-minsig` | BLS min-sig | co-CDH, pairing (bn254, khoảng 100 bit) |
+| `0x0110` | `musig2-secp256k1` | MuSig2 (BIP-327), đủ n trên n | logarit rời rạc + OMDL (secp256k1) |
+| `0x0111` | `frost-secp256k1` | FROST (RFC 9591), t trên n | logarit rời rạc (secp256k1) |
+| `0x0112` | `musig2-bn254` | MuSig2, đủ n trên n | logarit rời rạc + OMDL (bn254) |
+| `0x0113` | `frost-bn254` | FROST, t trên n | logarit rời rạc (bn254) |
+| `0x0121` | `bls12381-multi` | chữ ký nhiều bên BLS có trọng số | co-CDH, pairing (BLS12-381) |
+| `0x0141` | `zether-bls12381` | Schnorr bằng khóa Zether `x` | logarit rời rạc (BLS12-381 G1) |
+
+**Cấu trúc và kind gốc của chain:**
+- `0x0120` `msig`: quorum có trọng số gồm các thành viên đã đăng ký hoặc kind gốc, thuộc bất kỳ kind nào ở trên; tự nó
+  không có chữ ký. Độ an toàn bằng thành viên yếu nhất còn đủ đạt ngưỡng, nên quorum chỉ gồm thành viên hậu lượng tử
+  thì mới hậu lượng tử.
+- Kind gốc (`0x0001`–`0x0018`): tài khoản riêng của từng chain (EOA và hợp đồng ERC-1271 trên EVM, Solana, Stellar,
+  Aptos, Sui, Cosmos, TON, NEAR, Algorand, Hedera), kiểm bằng thuật toán của chính chain đó (phần lớn ECDSA hoặc
+  Ed25519, cổ điển).
+- `0x0142` `pqz-mlwe` **không** phải kind ký: nó là khóa công khai PQZ mà một signer hậu lượng tử mang theo (mục 1).
 
 ## 5. Giới hạn số tiền: PQZ và Zether
 
