@@ -469,6 +469,8 @@ if __name__ == "__main__":
         assert all(needed([p])[j] for j in ("ua-py", "ua-go", "ua-cs", "ua-deps")), p
     assert not any(needed(["pqz-core/fuzz/run.sh"])[j] for j in over)  # a directory only the pqz job reads
     assert needed(["clients/scaas-ct/src/lib.rs"])["zether-prover"] and needed(["scaas-node/Cargo.lock"])["ua-deps"]
+    # the pool prover's own crate (zether-pool, plan 2026-12-02-zether-anonymity-l0 T1) runs in the zether-prover job, its deny in ua-deps
+    assert all(needed(["clients/zether-prover/pool/src/lib.rs"])[j] for j in ("zether-prover", "ua-deps"))
     assert {j for j, r in needed(["clients/scaas-ct/src/lib.rs"]).items() if r} >= {
         "scaas-ct",
         "ua-rs",

@@ -58,7 +58,7 @@
 #                  generated and harness-read files out)
 #   clients/clientkeys:    npm ci --ignore-scripts; npm test; its ML-DSA-65 signer (script/pqz/mldsa.mjs) against the DEX:
 #                          MLDSA_CLIENTKEYS=../../clients/clientkeys forge test --ffi --match-path test/liquidity/DexLiquidityMldsa.t.sol
-#   clients/zether-prover: cargo clippy --all-targets -- -D warnings, default and --features hazmat; cargo test; cargo test --features hazmat (ARCH-POS-13: the raw commands, test-only); ./wasm-smoke.sh (wasm32 build + wasm-bindgen + node smoke: the shipped wasm refuses the raw commands) and ZETHER_HAZMAT=1 ./wasm-smoke.sh (the prover in wasm); zether-cli --features hazmat against the tokens (ZetherProverCross);
+#   clients/zether-prover: cargo clippy --all-targets -- -D warnings, default and --features hazmat; cargo test; cargo test --features hazmat (ARCH-POS-13: the raw commands, test-only); ./wasm-smoke.sh (wasm32 build + wasm-bindgen + node smoke: the shipped wasm refuses the raw commands) and ZETHER_HAZMAT=1 ./wasm-smoke.sh (the prover in wasm); the pool crate (pool/): cargo clippy --all-targets -- -D warnings, default and --features test-hooks, cargo test --release, default and --features test-hooks, pool/wasm-smoke.sh; zether-cli --features hazmat against the tokens (ZetherProverCross);
 #                          cargo test --test read_balance --bin zether-read-balance -- --include-ignored, default and hazmat (the reading layer against anvil, ANVIL = foundry's)
 #   clients/ua-rs:         one matrix cell per feature set (ua-rs-sign MD-5, T18), each: cargo clippy --locked --all-targets <features> -- -D warnings; cargo test --locked <features> [<tests>]:
 #                          default (wallet + zether + pqz at n2304-kmax4096, the release cell; no_oracle, pqz_wallet_rows; then pqz_read --bin pqz-read -- --include-ignored against anvil),
@@ -1022,7 +1022,9 @@ jobs:
           components: clippy
       - uses: Swatinem/rust-cache@v2
         with:
-          workspaces: clients/zether-prover
+          workspaces: |
+            clients/zether-prover
+            clients/zether-prover/pool
       - uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11 (2026-11-26); its manifests pin each tool's sha256
         with:
           tool: wasm-bindgen@0.2.130
@@ -1041,6 +1043,20 @@ jobs:
         run: WASM_BINDGEN=wasm-bindgen ./wasm-smoke.sh
       - name: wasm build and node smoke, hazmat (the prover in wasm)
         run: ZETHER_HAZMAT=1 WASM_BINDGEN=wasm-bindgen ./wasm-smoke.sh
+      # the pool prover (zether-pool, its own crate and lock on arkworks 0.5; plan 2026-12-02-zether-anonymity-l0 T1)
+      - name: pool clippy (default, test-hooks)
+        working-directory: clients/zether-prover/pool
+        run: |
+          cargo clippy --locked --all-targets -- -D warnings
+          cargo clippy --locked --all-targets --features test-hooks -- -D warnings
+      - name: pool tests (default, test-hooks)
+        working-directory: clients/zether-prover/pool
+        run: |
+          cargo test --locked --release
+          cargo test --locked --release --features test-hooks
+      - name: pool wasm build and node smoke
+        working-directory: clients/zether-prover/pool
+        run: WASM_BINDGEN=wasm-bindgen ./wasm-smoke.sh
       - uses: ./.github/actions/foundry
         with:
           version: v1.9.0
@@ -1338,6 +1354,7 @@ jobs:
             (cd "$d" && cargo deny --locked --all-features --config ../ua-rs/deny.toml check -D index-failure)
           done
           (cd clients/ua-dart-frb/rust && cargo deny --locked --all-features --config ../../ua-rs/deny.toml check -D index-failure)
+          (cd clients/zether-prover/pool && cargo deny --locked --all-features check -D index-failure)
       - name: cargo audit (the same six, deny.toml's ignores)
         run: |
           ignore=$(python3 -c 'import tomllib; print(" ".join("--ignore " + a["id"] for a in tomllib.load(open("clients/ua-rs/deny.toml", "rb"))["advisories"]["ignore"]))')

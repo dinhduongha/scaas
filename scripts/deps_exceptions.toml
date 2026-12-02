@@ -107,6 +107,17 @@ reason = "upstream jf-plonk 0.8.0 (git tag jf-plonk-v0.8.0, Jellyfish's newest; 
 ends = "a Jellyfish release on arkworks 0.6"
 review = "2027-02-28"
 
+# The same hold for the pool prover (plan 2026-12-02-zether-anonymity-l0, controller call 1); a second row because `path` is
+# one prefix (deps_current.py load_exceptions)
+[[exception]]
+name = "ark-*"
+ecosystem = "cargo"
+line = "0.5"
+path = "clients/zether-prover/pool/"
+reason = "upstream jf-plonk 0.8.0 (git tag jf-plonk-v0.8.0, Jellyfish's newest; not on crates.io) is on arkworks 0.5; the Zether pool prover crate (zether-pool) builds on it"
+ends = "a Jellyfish release on arkworks 0.6"
+review = "2027-02-28"
+
 [[exception]]
 name = "rand_chacha"
 ecosystem = "cargo"
