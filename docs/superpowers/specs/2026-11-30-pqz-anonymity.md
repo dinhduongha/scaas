@@ -669,7 +669,7 @@ its fixed-seed proof, which `--check` regenerates.
 else, since the transcript absorbs `op`, the length and the whole statement (PQP-52). (b) **Cheat-witness proofs**:
 stored bytes at the design set, made by the `test-hooks` prover from a witness that breaks exactly one constraint, one
 per binding and per new constraint of §15's list (review R2-P-1-reopen) ("one negative and one mutant each"; Zether's ZAP-73 rule, same form); each kills its drop-the-constraint mutant, which no
-byte mutation can. **Dispatch** (reviews P-8, X-16), each with its positive control, for every reader of the statement
+byte mutation can (the refusal-only rows and the paired drops are the L0/L1 plan's cheat rule's; controller calls 212, 228). **Dispatch** (reviews P-8, X-16), each with its positive control, for every reader of the statement
 rows (the precompile, `pqz-offchain`): byte mutations (the op byte changed; the other matrix's pool id; a pool op under
 `PQZH_ID` and under `PQZL_ID`; op 3 under each pool id); a forced-circuit proof (the `test-hooks` prover runs circuit X, with an honest witness, over a statement
 carrying tag Y at the equal length; review R3-4) (`WITHDRAW` `A1` against `WITHDRAW-COMMIT`), accepted by a verifier mutant that
@@ -1685,6 +1685,29 @@ override; no test or mutant is added):
 225. Zether only: a test that recomputes a `"ctxSource": "call"` digest encodes it in the test itself, from the
      contract spec's type strings and the row's fields, never through the call's encoder (plan decision 6; Fable
      F10-3, R10 fix; owner: no; SPECIFIED).
+
+Added by the fixes of Codex's eleventh L0 check (2026-12-02,
+`scratchpad/anonymity-o4-review-20261202-1032/codex-L0-R11.md`; each a controller call the owner may override; the
+owner's option-a structure and the Q5 reading unchanged; no byte format or contract check moves; the plans keep
+properties, no signature is added):
+
+226. Zether only: the condition-4 value-mismatch fixtures (`cp_value_mismatch_<link>`) leave decision 6's test-word
+     class and are entry-bound: the credit's and the auditor link's carry the digest of their own final fields and
+     points, with PLONK, PoK and Σ made under it, and the deposit's takes `D` as a deposit row does, so an entry's
+     Σ drop alone changes the verdict (Codex AA-1, R11; owner: no; SPECIFIED).
+227. PQZ only: `cheat_beta_not_boolean` fixes `x = 0` and `β′ = β + x`; if the circuit keeps a boolean check on the
+     output flag, `c-drop-beta-bool` is an equivalent mutant like `c-drop-no-second-pass`, each fixture's kill the
+     paired drop with that check (Codex AA-2, R11; owner: no; SPECIFIED).
+228. PQZ only: the L0/L1 plan's cheat rule defines a killing row by acceptance under its named mutant, the single
+     drop or, where a task names a second constraint the assignment cannot avoid breaking, the paired drop credited
+     on acceptance; equivalent single drops are recorded apart and a row is counted once; PQP-119 points to that
+     rule (Codex AA-3 and the R10, R11 lead; owner: no; SPECIFIED).
+229. Both plans, stated once in each: a task's implementation and passing tests are committed locally before its
+     mutants run, which `scripts/mutant_guard.py` requires, and the mutant record is a second commit (Codex AA-4,
+     R11; owner: no; SPECIFIED).
+230. Zether only: `nonce_log_no_repeat` runs over two fresh calls for the same note and intended payout, each with
+     its own digest, and compares the logged draws by role and coordinate (ZAP-35; Codex AA-5, R11; owner: no;
+     SPECIFIED).
 
 ## 18. Open questions for the owner
 

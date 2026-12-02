@@ -906,6 +906,13 @@ the P1 call computes a committing withdraw's digest and the plain prover takes `
 225 a test's recompute of a `"call"` digest is encoded in the test itself (plan decision 6; F10-3); each owner: no,
 SPECIFIED. Call 224 is PQZ's only.
 
+Controller calls 226–230 (2026-12-02, Codex's eleventh L0 check, `codex-L0-R11.md`) are listed once in the PQZ
+anonymity spec's §17 and recorded in [ARCH-POS-31](../../decisions.md#ARCH-POS-31)'s Change; this design's side: 226
+the condition-4 value-mismatch fixtures are entry-bound, under the digest of their own fields and points (plan
+decision 6, Task 12; AA-1); 229 a task's implementation is committed before its mutants run (AA-4); 230
+`nonce_log_no_repeat` over two fresh calls (Task 12; AA-5); each owner: no, SPECIFIED. Calls 227 and 228 are PQZ's
+only.
+
 ## 17. Open questions for the owner
 
 - **Q1 — Where the code lives.** The spike's pool is 45,313 B, of which Poseidon ≈ 33 KB [measured]; the Zether kinds are

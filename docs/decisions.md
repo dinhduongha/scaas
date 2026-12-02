@@ -1891,6 +1891,19 @@ owner may override; owner: no; status: SPECIFIED; wording only, no test, mutant,
 - **PQZ** (call 224; F10-2): if another retained constraint also refuses the no-second-pass fixture, the single drop
   is an equivalent mutant and the paired drop is the kill; the row is not refusal-only.
 
+Change (controller, 2026-12-02, Codex's eleventh L0 check,
+`scratchpad/anonymity-o4-review-20261202-1032/codex-L0-R11.md`; controller calls 226-230 of the PQZ spec's §17; the
+owner may override; owner: no; status: SPECIFIED; the owner's option-a structure and the Q5 reading unchanged; no byte
+format or contract check moves; the plans keep properties and gain no signature):
+- **Zether tests** (calls 226, 230; AA-1, AA-5): the condition-4 value-mismatch fixtures are entry-bound, made under
+  the digest of their own final fields and points (the deposit's under `D`), so the entry's Σ drop alone changes the
+  verdict; the nonce-log test compares two fresh calls for one note and payout, not two proofs of one statement.
+- **PQZ kill rule** (calls 227, 228; AA-2, AA-3): a killing cheat row is defined by acceptance under its named mutant,
+  the single drop or a task's named paired drop; equivalent single drops are recorded apart and a row is counted
+  once; the input-flag boolean drop follows the same rule as the no-second-pass drop.
+- **Both plans, each on its own** (call 229; AA-4): a task's implementation and passing tests are committed locally
+  before its mutants run, as `scripts/mutant_guard.py` requires; the mutant record is a second commit.
+
 **Source.** The O4 Change of 2026-12-02 above: owner answers to the watch-only note's §9 ([research/2026-12-02-pool-watch-only.md](research/2026-12-02-pool-watch-only.md)), its option O4 and questions Q2–Q7 as proposed.
 
 <a id="ARCH-POS-32"></a>
