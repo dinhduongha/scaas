@@ -385,7 +385,8 @@ is allowed: refusing it would stop no window griefing (ZAP-60) and it refreshes 
 
 <a id="ZAP-69"></a>**ZAP-69 — A full tree** (a stated limit; Codex ALL-6). The tree holds 2^32 leaves: at a full tree
 (`nextIndex == 2^32`) deposits and every withdraw revert `TreeFull` (each inserts a leaf, the change included), and
-ragequit, which inserts nothing, stays open; a `LINEAGE` note made for another owner has then no exit. 2^32 inserts are ≈ 1.2 × 10^16 gas (≈ 74 years of full 60 M blocks at 12 s), unreachable in practice; the earlier
+ragequit, which inserts nothing, stays open; a `LINEAGE` note made for another owner has then no exit by either
+party alone, and the wallet shows the cooperative ragequit of ZAP-22, which inserts nothing (Codex T-6). 2^32 inserts are ≈ 1.2 × 10^16 gas (≈ 74 years of full 60 M blocks at 12 s), unreachable in practice; the earlier
 terminal spend is dropped with its circuit gadget, record bit, SDK rule and tests (owner 2026-12-01, the
 contract-layer review's B-14).
 
@@ -422,8 +423,9 @@ to the depositor (the exit of ZAP-46's lock).
 <a id="ZAP-23"></a>**ZAP-23 — Effects.** `nullifiers[nullifier] = (2, 0, amount, 0)`, `spends` appended; nothing is inserted; the payout to the depositor by
 the label's source: hidden → `pending[depositor] += [amount]G`, `pendingSeq++` (a public-amount credit to its own Zether
 account); public → `totalShielded -= amount`, then `amount·shieldScale` `SHIELD_POOL → depositor` (review B-1). A frozen depositor receives it; it stays frozen there
-(CTR-GOV-17). Event `PoolRagequit(label, depositor, nullifier, amount)`. A ragequit reveals the deposit, the note it
-spends and (for a change note) the withdraws that left it.
+(CTR-GOV-17). Event `PoolRagequit(label, depositor, nullifier, amount)`. A ragequit reveals the deposit and the note it
+spends, and, for a change note, may link its immediate predecessor: its `leafIndex` equals that withdraw's public
+`changeIndex`; earlier hops may be inferable from other evidence (Codex T-8).
 
 ### 5.5 Labels
 
@@ -1061,8 +1063,10 @@ struct UAPaymentKemRecord { bytes32 ua; uint8 family; uint64 version; uint8 sche
   R2-4; controller call 43): the opening is off-chain input, so the payee's wallet accepts it only against its locally
   scanned canonical pages (ZAP-56): it rebuilds the leaf with the owner key `a_k` of the sealed `k` and the UA and KEM
   version the request was issued under (ZAP-53), requires it to equal `leaves[leafIndex]` of this pool (`chainUid`,
-  token) at the position named, follows the note's spend status in the `poolSpends` pages as ZAP-53 (2) (a spent note
-  is followed to its change, never shown at its old value), and merges by `(pool, leafIndex)` with what the scan and
+  token) at the position named, on a handle that holds the note's nullifier material follows the note's spend status in
+  the `poolSpends` pages as ZAP-53 (2) (a spent note is followed to its change, never shown at its old value), on an
+  incoming handle keeps it receipt-only as its scan does ("received; this handle does not report spend status", never
+  a balance, ZAP-78; Codex T-3), and merges by `(pool, leafIndex)` with what the scan and
   the vault already hold, before any balance is shown. Failures stay local: dropped, no read keyed by the note, nothing
   sent back. Tests: a valid resend accepted once; a wrong opening (amount or position) refused; a resend of a spent note
   not shown as a balance; the same opening sent twice, and one the scan already found, merged to one note.

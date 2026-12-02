@@ -552,9 +552,15 @@ hands the proof to the depositor, who signs `poolAuth` over `proofHash`; the pay
 exit with payout 1 only (a hidden payout would have the owner build the depositor's credit and its seal, PQP-64; not
 offered). Two separate refusals: the owner's facade proves only after its confirmation (PQP-114) and refuses
 other terms (`Argument`, no proof), and the token refuses the proof without the depositor's `poolAuth`
-(`AuthRejected()`). Tests: both payouts under `PAUSE`, and for a frozen, a denied and an excluded depositor; the
-cooperative exit of a note deposited for another owner under `LINEAGE`, refused without the depositor's `poolAuth`
-and accepted with it.
+(`AuthRejected()`). **When it is needed** (Fable F9-8, as the Zether anonymity spec's ZAP-46): under `NAMED_ASP`
+with `LINEAGE`, a note D deposited for P under a label the ASP leaves out can be withdrawn by nobody (P's association
+proof fails) and ragequit by neither alone (D has no spend secret of P's, P is not the depositor); the cooperative
+exit returns the value to D, and P and D settle off chain. A payer who expects an exclusion can use this to strand a
+payee's value or extort it (the exit pays the payer). The wallet warns before a deposit for another owner under
+`NAMED_ASP` with `LINEAGE` (PQP-93), and the payee's wallet shows that a received note's exit depends on its label.
+With payout 1 only, the cooperative exit of a hidden deposit's note makes its value public. Tests: both payouts under
+`PAUSE`, and for a frozen, a denied and an excluded depositor; the cooperative exit of a note deposited for another
+owner under `LINEAGE`, refused without the depositor's `poolAuth` and accepted with it.
 
 <a id="PQP-32"></a>**PQP-32 — `LINEAGE`** (default). The withdraw relation fixes the change owner to the spender's `a`
 and `β′ = 0`; the ragequit proves the note owner's spend secret through the key chain (`ask`, `nk`, `d_k`; PQP-11, §7.6
@@ -693,8 +699,8 @@ verified older list includes it while a newer one omits it or is unavailable: sp
 out); *excluded* (every root of the window has a verified list and none includes the label); *no verified witness*
 (no verified list includes the label and some window root's list is unavailable or does not rebuild: the ASP's data,
 not proven absence). Each not-spendable state names the exit, the depositor's ragequit where one exists (PQP-32:
-none for a `LINEAGE` note deposited for another owner, which the wallet then shows as having no exit until the label
-is spendable again; Codex R2 on ALL-13).
+none by the depositor alone for a `LINEAGE` note deposited for another owner, for which the wallet shows the
+cooperative exit of PQP-30, which needs neither an association proof nor a new leaf; Codex R2 on ALL-13, Codex T-6).
 
 <a id="PQP-39"></a>**PQP-39 — No on-chain resend** (owner 2026-11-30, ARCH-POS-31 Change: no on-chain repair of an
 unreadable delivery record, one rule with the Zether anonymity spec's ZAP-54 / its Q5 for the shared payment KEM record). The

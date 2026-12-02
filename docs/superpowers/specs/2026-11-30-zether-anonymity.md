@@ -163,7 +163,9 @@ From ARCH-POS-31 (2026-11-29) and its Change (2026-11-30), as they bind Zether a
     and `wMemo`'s mask (ZAP-33, ZAP-64); the key so sees the withdraws, change values and hidden amounts of every line
     the UA received, to the line's end (the creator's view); only the UA's own deposits stay hidden from it (read with
     call 118 and option a, as above). A note delivered with `passed = 0` has its withdraw's change under `ρ′_free`
-    (ZAP-33), and the SDK's scan reports such a delivery as unpassed (ZAP-78; controller call 110, Codex L0 C-2). The key's capabilities are its handle's (ZAP-87): `o` and the address seed
+    (ZAP-33), and the SDK's scan reports such a delivery as unpassed (ZAP-78; controller call 110, Codex L0 C-2); read
+    with controller call 130, a later hop's amounts need its note's secret, which follows from `ρ` along `hash2(RHO, ·)`
+    for a `passed = 1` note or reaches the holder, by a delivery among others (Codex T-4). The key's capabilities are its handle's (ZAP-87): `o` and the address seed
     issue addresses, the KEM seeds open deliveries, and the spend key's `ask` is the spend secret no withdraw is proved
     without (controller call 112, Codex L0 C-4; read with call 118: the view API's refusal to prove is a handle
     restriction).
@@ -330,18 +332,29 @@ set of a withdraw shrinks to the deposits whose amounts fit, in the worst case o
 PLONK's zero knowledge and Poseidon's hiding only where amounts do not link. The delivery records use the hybrid KEM
 against harvest-now-decrypt-later.
 
-**View keys: known disclosures (examples, not exhaustive)** (owner 2026-12-02, option a; recorded with controller
-call 118's withdrawn tables). Positive statements only; no item is a guarantee or a test, and any inference from a
-tier's material plus public chain data and the deliveries and openings it can decrypt is possible (ZAP-28):
+**View keys: known disclosures** (owner 2026-12-02, option a; recorded with controller call 118's withdrawn tables;
+upper bounds, controller call 130 of the PQZ anonymity spec's §17): what a holder may compute, depending on mode and
+path (examples, not exhaustive; an item can overstate a given case, never understate it). Positive statements only; no
+item is a guarantee or a test, and any inference from a tier's material plus public chain data and the deliveries and
+openings it can decrypt is possible (ZAP-28):
 
-1. An incoming key sees every note received at the UA's addresses under its scope (value, label, so the depositor,
-   `passed`, `k`) and issues the addresses and payment requests of that scope.
-2. Under `CREATOR` (ruling 14, review F-1) an incoming key identifies a received note's withdraw (`nf = hash2(NF, ρ,
-   index + 2^32·poolId)`) and that withdraw's amounts and change (`wMemo`'s mask takes the input `ρ`, ZAP-64).
-3. A full key sees the UA's withdraws, changes and hidden amounts on its token, and can confirm a guessed amount of an
-   own hidden deposit against the public leaf (it holds the note's `ρ` and address; Fable F8-3): Q5's value is shown
-   unverified by the API, not hidden from the key's material.
-4. A public ragequit can link the withdraw that created its change: its `leafIndex` (in the entry's calldata, ZAP-22)
+1. An incoming key may see each note on its token at the UA's addresses under its scope whose authenticated delivery
+   or replacement opening the holder has (value, label, so the depositor, `passed`, `k`; Codex T-16, Fable F9-5), and
+   issues the addresses and payment requests of that scope on that token; its payment KEM seeds may also open the
+   UA's deliveries on other Zether pool tokens under its versions (the address seed is per token, the KEM seeds per UA
+   and version; ZAP-87).
+2. Under `CREATOR` (ruling 14, review F-1) an incoming key may identify a received note's withdraw (`nf = hash2(NF, ρ,
+   index + 2^32·poolId)`) and that withdraw's amounts and change (`wMemo`'s mask takes the input `ρ`, ZAP-64). A later
+   hop's amounts need its note's secret: the holder may have it when it follows from `ρ` (`hash2(RHO, ρ, 0)` for a
+   `passed = 1` note, ZAP-33) or reaches it, by a delivery among others; a `passed = 0` note's change takes `ρ′_free`
+   (Codex T-4).
+3. A full key may see the withdraws, changes and hidden amounts on its token of the notes whose nullifier material its
+   seed holds (its own notes, and under `CREATOR` the lines it created; on an `msig` or a group-key UA the exporting
+   member's or participant's seed, Codex T-2), and may confirm a guessed amount of an own hidden deposit against the
+   public leaf (it holds the note's `ρ` and address; Fable F8-3). The API shows that original value as `unknown` and
+   each later `w` read on its line as `unverified` (ZAP-78; Codex T-5); Q5's value is not hidden from the key's
+   material.
+4. A public ragequit may link the withdraw that created its change: its `leafIndex` (in the entry's calldata, ZAP-22)
    equals that withdraw's public `changeIndex`.
 
 ## 12. Privacy: what each step reveals (SPECIFIED)
@@ -355,7 +368,7 @@ tier's material plus public chain data and the deliveries and openings it can de
 | Ragequit | the deposit, the note, its value; it can link the withdraw that created its change (public data: its `leafIndex` equals that withdraw's `changeIndex`); earlier hops may be inferable | — |
 | Exclusion | the label excluded and its `ref` | — |
 | Auditor link (on) | to the auditor: each withdraw's label, so deposit ↔ withdraw | to everyone else as without it |
-| View key (ruling 14, off chain) | to its holder only, what follows from its tier's material (ZAP-28) with public chain data and the deliveries it can decrypt (call 118; owner 2026-12-02, option a), on its token (the shared incoming and the full key also the UA's deliveries on every other Zether pool token; a per-version key only its version's, a token dedicated late from the dedication point): incoming, the notes delivered to the UA's addresses (value, label, so the depositor) and, under `CREATOR`, the received lines (ruling 14); full, the UA's notes, withdraws, changes and hidden amounts, past and future; the spec claims nothing further | to everyone else as without it |
+| View key (ruling 14, off chain) | to its holder only, what follows from its tier's material (ZAP-28) with public chain data and the deliveries it can decrypt (call 118; owner 2026-12-02, option a), on its token (the shared incoming and the full key also the UA's deliveries on every other Zether pool token; a per-version key only its version's, a token dedicated late from the dedication point): at most, as §11's list reads (call 130): incoming, the notes at the UA's addresses whose delivery or replacement opening it has (value, label, so the depositor) and, under `CREATOR`, the received lines (ruling 14); full, the exporting seed's notes, withdraws, changes and hidden amounts, past and future; the spec claims nothing further | to everyone else as without it |
 
 A published payment request (ZAP-54) shows everyone that its UA receives that token through the pool, under which
 version, with its `k` and `a_k` (review R3-X-4). A payment by UA alone is built only from records the payer verified
@@ -399,7 +412,8 @@ exclusion (spec review E-6). Until it exists, an issuer accepts that a watched h
 `smartcontracts/vectors/zether-pool/`, generated once and read by the Rust prover, `ua-rs`, `clientkeys` and the forge
 tests (every language reads the same rows; one reproducer alone is a defect): Poseidon parameters from the Grain LFSR with
 the reference-file equality and a KAT; `hash2` per tag (`AK`, `IVK` included); owner, leaf (both right-pair tags), nullifier (both modes, with
-`poolId`), `ρ′` derivations; the key chain `ask → ak → o → a_k` (ZAP-28; two addresses of one UA); the empty-tree zeros and root, and the roots of an insert sequence (with a frontier
+`poolId`, from independently drawn `nk` and `ρ`, each beside a control computed without the mode's secret that differs
+from it: ZAP-28's G4), `ρ′` derivations; the key chain `ask → ak → o → a_k` (ZAP-28; two addresses of one UA); the empty-tree zeros and root, and the roots of an insert sequence (with a frontier
 crossing); `poolId`, `H_pool` and `label` derivations; every typed struct's typehash and digest and `ctx` (with a
 non-zero relayer and recipient); the transcript header at the 32- and 64-bit widths; the Σ transcripts and proofs (both
 proof systems, the auditor link, the hidden credit) with one negative per equation; the delivery record (fixed KEM test
@@ -411,15 +425,20 @@ chain, each under 2^14 (ZAP-34); the view keys of ZAP-87: from one wallet's hist
 received note, a public and a hidden-amount withdraw, a `CREATOR` pass), an incoming handle finding the received notes
 with no nullifier and refusing every proving and signing call, a full handle following every line and hidden amount
 as the spend wallet's `poolRecover` does, the two traces equal except the values Q5 withholds from the full handle (the
-hidden self-deposit's value and its line's values, a `wMemo` amount on that line shown as unverified, ZAP-87; review
-X-4), and refusing a withdraw and a ragequit proof; by scope (review Z-1): a per-version key opens nothing delivered under another version, the shared key opens both, and a request under a version dedicated to another token, or for a dedicated token under another version, is refused by the SDK (`KemVersionDedicated`); a wallet restored from the seed issues no request before the dedications are confirmed by the SDK's confirm call, an empty list valid, and any handle, the spend handle included, refuses only a version first seen outside those its sealed store knows until it is confirmed there, the versions listed at import that no entry names being shared (`KemDedicationsUnconfirmed`, controller calls 71, 76, 81); ZAP-53's two-seed `msig`: member A's shared key covers A's versions and shows B's as outside it (controller call 70); the late dedication (owner 2026-12-02): the token moves from version 1 to 2, the version-2 key misses the deliveries before the point, the root key sees all, and an old version-1 request still lands and is recovered by the root key, and the token's published request is republished under version 2 (controller call 77); under `CREATOR` a delivery with
+hidden self-deposit's value shown `unknown`, as every value of its line that depends on it, and a `wMemo` amount on
+that line shown `unverified`, the spend trace showing both as recovered and checked; ZAP-78; review X-4, Codex T-5), and refusing a withdraw and a ragequit proof; by scope (review Z-1): a per-version key opens nothing delivered under another version, the shared key opens both, and a request under a version dedicated to another token, or for a dedicated token under another version, is refused by the SDK (`KemVersionDedicated`); a wallet restored from the seed issues no request before the dedications are confirmed by the SDK's confirm call, an empty list valid, and any handle, the spend handle included, refuses only a version first seen outside those its sealed store knows until it is confirmed there, the versions listed at import that no entry names being shared (`KemDedicationsUnconfirmed`, controller calls 71, 76, 81); ZAP-53's two-seed `msig`: member A's shared key covers A's versions and shows B's as outside it (controller call 70); the late dedication (owner 2026-12-02): the token moves from version 1 to 2, the version-2 key misses the deliveries before the point, the root key sees all, and an old version-1 request still lands and is recovered by the root key, and the token's published request is republished under version 2 (controller call 77); under `CREATOR` a delivery with
 `passed = 0` reported by the scan as unpassed (controller call 110); the cooperative ragequit of ZAP-22 with its two
 refusals (the owner's `zether_anon_ragequit_prove` refusing a shown depositor or value other than the record's,
-`Argument`, no proof; the token refusing the proof without the depositor's authorization and accepting it with it);
+`Argument`, no proof; the token refusing the proof without the depositor's authorization and accepting it with it),
+run between two wallets that share no private state, the depositor's `…_sign` taking only the handoff's public fields
+and proof (ZAP-77; Codex T-7), and the same note, excluded, shown by both wallets with the cooperative exit (ZAP-46,
+ZAP-69; Codex T-6);
 a `CREATOR` ragequit proof computed by the core's prover from the opening an incoming key recovered, refused without
 the depositor's authorization and accepted with it, and the mutant dropping ZAP-22's authorization check killed by
-these two (ZAP-28's G6); `view_key_fields_by_tier` (ZAP-28's G2): each tier's wire form decoded holds exactly its row
-of ZAP-87's table and no value of a higher tier or a signing key, checked against the derivation rows; each refusal with its positive control on the spend handle; proofs per circuit variant (all 16 withdraw keys, ZAP-9) under the product transcript and under a test
+these two (ZAP-28's G6); `view_key_fields_by_tier` (ZAP-28's G2): the exact serialized fields of the shared incoming, the
+per-version incoming (`ivkSeed_v` and that version's KEM seed, never `ivkSeed` or the KEM root) and the full export,
+each equal to its value computed independently from the derivation rows, none a value of a higher tier or scope or a
+signing key, the spend handle issuing each as the positive control (Codex T-11, Fable F9-3); each refusal with its positive control on the spend handle; proofs per circuit variant (all 16 withdraw keys, ZAP-9) under the product transcript and under a test
 SRS marked insecure; the forged `+ r` proofs; the transcript update check of our contribution and the generator's output
 (keys, CP bases). Added by the spec review (A-16 and the rows it names): the association tree (inserts, an exclusion,
 inserts after it, equal to a tree rebuilt from scratch with the leaf at 0); the nullifier record, `withdrawMemos` and
@@ -442,7 +461,9 @@ a garbage PoK against the skip mutant); two hidden withdraws of one note with di
 with equal `change` whose masks differ by nothing but the public fee difference (R-1); the auditor copy of a
 hidden-amount withdraw under `FULL`, under `OPTIONAL` with the copy and under `OPTIONAL` without it: the auditor reads
 `w` from `cWa − x_a·dWa` exactly when the copy is present, and a half copy is refused (`PoolAuditorCopy`) (Codex
-S-10, controller call 128); the pool deposit's statement
+S-10, controller call 128); at the reader's surface (`zetherPoolLinkRead`, ZAP-74), a nonzero payout without the copy
+returned as absent, never as `w = 0`, beside a genuine zero payout with the copy returned as 0 (Codex T-9); the SDK's
+`auditorCopy` input under `OPTIONAL`, both values landing as chosen and the auditor's read following them (Fable F9-7); the pool deposit's statement
 under both pool `opTag`s accepted by the release's transfer verifier and refused under a plain transfer's entry, with
 `minDecoyFee > 0` (R-2); `poolCredit(nf)` with its `keyEpoch` across an auditor key replacement (R-4); the
 `poolDeposits` reader rebuilding the contract's association root after an exclusion (R-5); `d_k` per KEM version and a note
@@ -796,8 +817,17 @@ Controller calls 126–129 (2026-12-02, Codex's third L0 check and Fable's eight
 `fable-R8.md`) are listed once in the PQZ anonymity spec's §17 and recorded in
 [ARCH-POS-31](../../decisions.md#ARCH-POS-31)'s Change; this design's side: 126 the spend tier's material and the
 witness's sources by branch (ZAP-28, ZAP-87); 127 PQZ's cooperative ragequit made Zether's (ZAP-22, ZAP-46 unchanged);
-128 the auditor reads `w` whenever the copy is present (ZAP-63, ZAP-64, §12, §15); 129 Task 10's cheats and mutants
+128 the auditor reads `w` whenever the copy is present (ZAP-63, ZAP-64, §12, §14); 129 Task 10's cheats and mutants
 grouped by circuit (the L0 plan).
+
+Controller calls 130–140 (2026-12-02, Codex's fourth L0 check and Fable's ninth round, `codex-L0-R4.md`,
+`fable-R9.md`) are listed once in the PQZ anonymity spec's §17 and recorded in
+[ARCH-POS-31](../../decisions.md#ARCH-POS-31)'s Change; this design's side: 130 the known-disclosures list as upper
+bounds (§11, §12, ruling 14 annotated, ZAP-75); 131 the display states (§11, ZAP-78, §14); 132 the guarantees' wording
+and tests (ZAP-28, §14, ZAP-76's tests); 133 the witness's sources and the seed scope (ZAP-28); 134 recovery and import
+(ZAP-53, ZAP-54); 135 the cooperative exit at a full tree (ZAP-69) and the owner's approval row (ZAP-75); 136 the
+handoff (ZAP-77, §14); 137 ZAP-23; 138 the auditor reader and `auditorCopy` (ZAP-74, ZAP-75, ZAP-77, §14); 139 Task
+10's range pair (the L0 plan). Call 140 is PQZ's only.
 
 ## 17. Open questions for the owner
 

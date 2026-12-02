@@ -278,8 +278,12 @@ record, check `C_11(C_7(a, ρ), β)` against the record's `commitment`, and send
 and completes from a fresh install with the seed alone, **for a self-deposit and for a deposit to another owner** (review
 F-4). **Note recovery** (Codex ALL-8): the starting points are every own deposit (`ρ` and `v` rebuilt: hidden from the
 credit, public the denomination; the leaf checked in the leaf pages) **and every received note**, the authenticated
-deliveries of PQP-92's scan, **spent or not**. Each note's line is followed locally: its `nf` (the mode's nullifier at
-its leaf index) is matched in the `poolSpends` pages; a ragequit ends the line;
+deliveries of PQP-92's scan and the validated imported openings, **spent or not**. A line is followed only with its
+owner's nullifier material (Codex T-3): under `LINEAGE` the owner's `nk` (the spend handle or a full key of the
+owner's seed), so a deposit for another owner is recorded as an outgoing deposit (deposit number, value, payee, leaf)
+and not traversed by its depositor, which lacks the payee's `nk` and for which an unmatched nullifier would prove
+nothing; under `CREATOR` the creator's traversal below. Each note's line is followed locally: its `nf` (the mode's
+nullifier at its leaf index) is matched in the `poolSpends` pages; a ragequit ends the line;
 otherwise the change leaf is `leaves[changeIndex]` with `v′ = v − w − fee − feeB − feeL` (`w` from the record, a hidden
 payout's `w` from its blob by its re-derived randomness, or from `wMemo` in the two-step form; every fee the spend
 carried) and the mode's change rule: `LINEAGE`, and a `CREATOR` change kept, owner `a`, `ρ′` from the spender's own
@@ -462,8 +466,10 @@ off-chain input, so the payee's wallet accepts it only against its locally scann
 leaf with `a_k` of the sealed `k` and the UA and KEM version the request was issued under, requires it to equal
 `leaves[leafIndex]` of this pool at the position named (for a hidden deposit still in the sink, first `C_11(C_7(a_k,
 ρ), β)` against the deposit record's `commitment`, then the leaf once step 2 lands), runs the payee's sink check above
-on an opening token, follows the note's spend status in the `poolSpends` pages (a spent note is followed to its change,
-never shown at its old value), and merges by `(pool, leafIndex)` with what the scan and the vault already hold, before
+on an opening token, on a handle that holds the note's nullifier material (PQP-91) follows the note's spend status in
+the `poolSpends` pages (a spent note is followed to its change, never shown at its old value), and on an incoming
+handle keeps it receipt-only as its scan does ("received; this handle does not report spend status", never a balance,
+PQP-117; Codex T-3), and merges by `(pool, leafIndex)` with what the scan and the vault already hold, before
 any balance is shown; it keeps the opening in the device vault, outside seed-only recovery (a stated limit). Failures
 stay local: dropped, no read keyed by the note, nothing sent back.
 
@@ -474,7 +480,8 @@ shows what it links: the sender account is public, so it ties that account to th
 replacing review Z-4's refusal); on an `OFFCHAIN` token binds a relayer in every withdraw (its
 `poolNoteOut` request is signed by the relayer, so the recipient need not link itself early; review E-14); uses the
 newest root and one fee schedule; sets `β = 1` on a `CREATOR` deposit for another owner and writes the creator memo of
-every delivery; **shows a received `CREATOR` note as revocable** by
+every delivery; warns before a deposit for another owner under `NAMED_ASP` with `LINEAGE` (PQP-30's lock and
+extortion note; Fable F9-8); **shows a received `CREATOR` note as revocable** by
 its label's depositor (named, from the deposit record)
 until it has left the pool, never as settled money (review E-4); holds unrequested notes (a delivery to an address it
 gave no request for) apart and never sweeps them with others, so a duster cannot link its payee's spends (review E-12
@@ -775,7 +782,7 @@ does not match):
 | a submitter's handoff (PQP-94) | `pqz_anon_request_auth` | the retained request inputs | the five fields to attach | `HandoffMismatch` (another deposit, leaf or statement), `ProofNotValid` (a proof outside the set's lengths or one that fails, PQP-104) |
 | public deposit | `pqz_anon_deposit_public` | token, denomination, payee (as the hidden deposit's: a request, a payee UA alone, or none for self; review R4-X-3) | deposit number, leaf index | `AnonRequestForeign`, `KemHashMismatch`, `AnonRequestNone`, `AnonRequestUnverified` |
 | withdraw (public, merged, two-step, linked; the form from `poolWithdrawForm()` and the link) | `pqz_anon_withdraw` | token, note, recipient, payout (a public amount, or a hidden credit with the recipient's request), relayer and fee schedule, `change` (`kept`, or under `CREATOR` `passed` with the payee's request, PQP-33; review P-4) | one operation over its one to three transactions | `AnonContinuationUnfit` (§10), `PayoutBundleRequired` (a note-only request for a hidden payout, PQP-90), `PayoutBundleMismatch` (PQP-92), `AnonRequestForeign`, `KemHashMismatch` (a passed change's request, PQP-92); a self-relay only after the confirmation that names the link (PQP-93) |
-| ragequit | `pqz_anon_ragequit`; the cooperative exit (PQP-30; controller call 127) as `pqz_anon_ragequit_prove` (the owner: a proof over the statement with payout 1, handed to the depositor) and `pqz_anon_ragequit_sign` (the depositor) | token, note or deposit number, payout (public or hidden; the cooperative exit public only); for `…_prove` the two shown terms, the deposit's depositor and the note's value (PQP-114); the handed proof | operation | `AnonExitUnfit` (priced with the depositor's key class and the quorum, §10); `HandoffMismatch` (a handed proof for another deposit, note or statement) |
+| ragequit | `pqz_anon_ragequit`; the cooperative exit (PQP-30; controller call 127) as `pqz_anon_ragequit_prove` (the owner: a proof over the statement with payout 1, handed to the depositor) and `pqz_anon_ragequit_sign` (the depositor) | token, note or deposit number, payout (public or hidden; the cooperative exit public only); for `…_prove` the two shown terms, the deposit's depositor and the note's value (PQP-114); for `…_sign` the handoff | operation; `…_prove` returns the handoff: the public ragequit fields it proved over (`depositNo`, `leafIndex`, `nullifier`, payout 1, `amount`, `salt`, `validUntilBlock`) and the proof, its length within the set's bound (PQP-104), so a depositor's wallet sharing no private state with the owner's builds the entry from it (Codex T-7) | `AnonExitUnfit` (priced with the depositor's key class and the quorum, §10); `HandoffMismatch` (`…_sign`, before it signs: a record for `depositNo` whose depositor is not the signing UA or whose `status ≠ 2`, `leafIndex ≥ nextIndex`, a spent nullifier, a payout other than 1, an `amount` other than the value the depositor confirmed, a `validUntilBlock` already passed, or a proof longer than the bound or failing locally against the statement rebuilt from these fields and the stored leaf, PQP-94's local check) |
 | scanning | `pqz_anon_scan`, `pqz_anon_notes` | token; under `NAMED_ASP` each posted root's leaf list from the caller, with its size limit (PQP-92) | notes and their states (PQP-117) | `AspListRefused` (local, the list dropped, PQP-92) |
 | a replacement opening | `pqz_anon_import_opening` (payee), `pqz_anon_resend_opening` (payer: the opening sealed to the request's custody version, PQP-39, with the payee's `kemPk` kept from the paid payment request, never read again, call 64; review R4-Z-1) | token, the opening or the delivery's position | the merged note; the bytes for any off-chain channel | `OpeningRefused` (local only, PQP-92) |
 | payment KEM version | `pqz_anon_publish_kem` | own UA, version and, on the user's choice, the pool (`chainUid`, token) it is dedicated to (PQP-126) | operation (PQP-80; the registry's `setPaymentKemKey`, relayed by the gateway's registry writes, [NODE-GW-03](../../node/gateway.md#NODE-GW-03)); when that pool has a published or a pending request, its republication under the version (one `setPaymentRequest`, confirmed by the user), sent once the version's record has landed (final by the chain's rule), shown as pending until it lands; declined or failed, the display keeps saying that payers by UA pay under the earlier version (controller calls 77, 80, 84) | — |
@@ -821,8 +828,12 @@ revocable (`CREATOR`, by the named depositor); excluded, or no verified witness,
 a duplicate nullifier (PQP-93). **Scans by tier** (ruling 17, PQP-126): the reads are PQP-92's whole ordered pages
 for every tier, so a watching device's reads equal the wallet's and tell a node nothing new. The **full** tier shows
 what the spend handle shows (every note and line, spends, changes, hidden amounts, pending obligations as the
-spender's, never re-proved), except an own hidden deposit's step-1 amount (Q5: its notes shown with their spends and
-the amount "not reported by this key"), and never a spendable state: its notes are shown as watched. The **incoming**
+spender's, never re-proved), except an own hidden deposit's step-1 amount (Q5: its notes shown with their spends), and never a spendable state:
+its notes are shown as watched. **Display states** (Codex T-5): an own hidden deposit's original amount is shown with
+the value the transfer-recovery path (PQP-91, by `seed_enc`) gives and the chain confirms, else `unknown` (no
+candidate: every view handle, since no export carries `seed_enc`), and so is every value of its line that depends on
+it; a later `w` read on that line (from `wMemo` or a payout blob) is shown `unverified` (no change-leaf check without
+`v`, PQP-90). The **incoming**
 tier shows the notes delivered to the UA's addresses (value, `k`, deposit number, label checks as PQP-92) as
 "received; this handle does not report spend status", never as a balance (the handle returns no nullifier, so a spent
 note would show at its old value; Codex S-14). **An unpassed delivery** (controller call 110, Codex L0 C-2): under `CREATOR` a delivered

@@ -69,8 +69,9 @@ one-block level, ≈ 183 bits). Tags and uses (`π` = PQP-6; every field word `<
 
 **The key chain** (owner 2026-12-02, ARCH-POS-31 Change: watch-only option O4 of
 [2026-12-02-pool-watch-only.md](../../research/2026-12-02-pool-watch-only.md)): `ask` (the spend secret) → `ak =
-H_13(ask)` → `o = C_14(ak, nk)` → `a_k = C_3(o, d_k)`, with one `nk` per UA and one diversifier `d_k` per address
-(PQP-90 derives them); three tiers, each a scoped handle of PQP-126.
+H_13(ask)` → `o = C_14(ak, nk)` → `a_k = C_3(o, d_k)`, with one `nk` per UA and controlling seed (an `msig` or a
+group-key UA has one per member or participant seed that builds its deposits and versions; Codex T-2) and one
+diversifier `d_k` per address (PQP-90 derives them); three tiers, each a scoped handle of PQP-126.
 
 **What each tier holds** (Codex L0 R-4 … R-7, controller call 118, its material rule kept; its consequence table
 withdrawn by the owner 2026-12-02, option a). The material, by scope: **incoming**: `o` per hash instance, the address
@@ -80,7 +81,9 @@ version's seed); **full**: adds `ak` and `nk` per hash instance and `fvkSeed`'s 
 change `ρ′`, `seed_out`, the pads, the creator memo key; PQP-90); **spend** (the complete spend handle): the BIP-39 seed
 for the UA, so `poolSeed` (its own branch: `ask`, `ρ_w`, `ρ_l`, the link seed; below it `fvkSeed`, below that
 `ivkSeed` and every `ivkSeed_v`) and the payment KEM root, a sibling of `poolSeed` derived from the BIP-39 seed (ZAP-54's
-path), never below it (Codex S-5, Fable F8-7); on an `msig` UA every tier is the exporting member's seed's (PQP-90).
+path), never below it (Codex S-5, Fable F8-7); on an `msig` or a group-key UA (MuSig2, FROST, `bls12381-multi`) every
+tier is the exporting member's or participant's seed's, and so are the history it shows and its export confirmation:
+another seed's deposits, versions and `LINEAGE` lines are outside it (PQP-90; Codex T-2).
 **Any inference from the tier's material plus public chain data and the deliveries and openings it can decrypt is
 possible; the spec claims nothing further.** The owner-ruled limits stand as the overview's ruling 17 states them:
 under `CREATOR` an incoming key sees the received lines (review F-1), a per-version key covers only the pools of its
@@ -88,40 +91,68 @@ version (review Z-1), and a pool dedicated late only from the dedication point. 
 the note's opening `(v, β, a, ρ)` (its execution: G6 below). **The API refuses** (handle restrictions, which bind this API and not an exported key's bytes): every view
 handle refuses proving and signing (`AnonTierRefused`), an incoming handle returns no nullifier and no `ρ`, and no
 handle exports above its tier (PQP-126). **The witness's sources** (Codex S-5): `ask` from `poolSeed`; `nk` from
-`fvkSeed`; `d_0` (an own note's address) from the unversioned `ivkSeed`; `d_k` (`k ≥ 1`) from `ivkSeed_v` of the
-version the address was issued under; the note's opening from `fvkSeed`'s derivations for an own deposit or change,
-and for a received note from its authenticated delivery (opened with its version's payment KEM seed, below the KEM
-root; PQP-81) or an imported opening (PQP-92), its `ρ` chosen by its sender.
+`fvkSeed`; `d_0` (an own deposit's address) from the unversioned `ivkSeed`; `d_k` (`k ≥ 1`) from `ivkSeed_v` of the
+version the address was issued under. The opening, field by field (Codex T-1): an own deposit's `ρ` from `fvkSeed`'s
+deposit row; a free change's `ρ′` (`LINEAGE`, and a `CREATOR` change kept from a `β = 0` note) from `fvkSeed`'s change
+row over the spent `nf ‖ salt`; a chained `ρ′ = H_8(ρ)` (a `CREATOR` note with `β = 1`, or a change passed, its first
+pass under the build's salt, PQP-33) from the spent note's `ρ`, whatever that `ρ`'s source; a change's address the
+spent note's own, with its actual diversifier (a kept successor of a received note keeps the receiving `d_k`), a passed
+change's `a′` from its creator memo; a received note's opening from its authenticated delivery (opened with its
+version's payment KEM seed, below the KEM root; PQP-81) or an imported opening (PQP-92), its `ρ` chosen by its sender;
+an own hidden deposit's original `v` from the step-1 transfer recovery (PQP-91, by `seed_enc`), a public deposit's from
+its denomination, a change value from its spend (`v − w − fee − feeB − feeL`, PQP-91).
 
 **Guarantees** (owner 2026-12-02, recorded with call 118's withdrawn tables): what a tier **cannot compute** from
 its material, each with its assumption and its test; computability only, never a claim about what a holder learns
 from public data.
 
-- **G1** No view key computes a withdraw proof or a `C0` ragequit proof, and none signs: each proof proves the chain
-  from `ask`, which no view tier holds, and the UA's signing keys are not pool material. Assumption: `ak = H_13(ask)`
-  is one-way (tag 13's preimage resistance) and the circuit binds the key chain. Test: the wrong-`ask` witnesses (a
-  complete witness with a wrong `ask` and the correct `ak`, refused by the intact circuit) and their
-  drop-the-constraint mutants at every variant that proves the chain: `cheat_ak` (the L0/L1 plan's Task 10),
-  `cheat_h_ak` (Task 13), `cheat_rq_ak` (Task 14); the signing keys' absence by G2's field test.
+- **G1** No view key computes a withdraw proof, a step B, a link proof or a `C0` ragequit proof, and none signs:
+  the withdraws and the `C0` ragequit prove the chain from `ask`, a step B and a link need `ρ_w`, `ρ_l` and the link
+  seed, all `poolSeed`'s own branch (PQP-90), which no view tier holds, and the UA's signing keys are not pool
+  material. Assumption: `ak = H_13(ask)` is one-way (tag 13's preimage resistance), the circuit binds the key chain,
+  HKDF is one-way from `poolSeed` (G2), and `H_4` and `C_12` hide `ρ_w` and `ρ_l` in `cw` and `linkCommit`. Test: the
+  wrong-`ask` witnesses (a complete witness with a wrong `ask` and the correct `ak`, refused by the intact circuit)
+  and their drop-the-constraint mutants at every variant that proves the chain: `cheat_ak` (the L0/L1 plan's Task
+  10), `cheat_c1_ak` (Task 11: `C1` public withdraw and step A, mutant `c-drop-ak`; Codex T-15, Fable F9-1),
+  `cheat_h_ak` (Task 13), `cheat_rq_ak` (Task 14); `cheat_cw`, `cheat_link_commit` (Task 10) and `cheat_noteout_cw`
+  (Task 13) with their mutants (Fable F9-2); the spend branch's and the signing keys' absence by G2's field test.
 - **G2** No tier computes a higher tier's key: an incoming key no `nk`, `ak` or `ask`, a full key no `ask`.
   Assumption: `o = C_14(ak, nk)` one-way in `ak` and `nk` (tag 14), `ak` one-way in `ask`, HKDF one-way from
-  `poolSeed` to `fvkSeed` to `ivkSeed`. Test (new): `view_key_fields_by_tier`, each tier's wire form (PQP-126) decoded
-  holds exactly its row of PQP-126's table and no value of a higher tier or a signing key, against the derivation rows
-  (§15 of the overview).
+  `poolSeed` to `fvkSeed` to `ivkSeed`. Test (new): `view_key_fields_by_tier` (Codex T-11, Fable F9-3): the exact
+  serialized fields of PQP-126's three exportable forms, shared incoming (scope 0), per-version incoming (scope 1:
+  `ivkSeed_v` and that version's KEM seed, never `ivkSeed` or the KEM root) and full, each field equal to its value
+  computed independently from the derivation rows and none a value of a higher tier or scope, the spend branch or a
+  signing key; the spend handle, which has no wire form, issues each form and is the positive control (§15 of the
+  overview; PQP-115's L3 tests of the view keys).
 - **G3** A per-version incoming key computes neither the root `ivkSeed`, the KEM root nor another version's
-  `ivkSeed_v` or KEM seed. Assumption: HKDF one-way from the root to each version (review Z-1). Test: §15's scope
-  test (a per-version key opens nothing delivered under another version; the shared key opens both).
-- **G4** Under `LINEAGE` an incoming key cannot compute the nullifier `C_10(ρ, nk)` of a received note: it needs
-  `nk` (G2). Public data may still show a spend: an accepted ragequit publishes `nf` with its leaf index, and a
-  ragequit of a change note, through `leafIndex` = a withdraw's public `changeIndex`, the withdraw that made it.
-  Test: `cheat_nf_nk` (Task 10), `cheat_h_nf_nk` (Task 13), `cheat_rq_nf_nk` (Task 14) and their mutants (the
-  nullifier takes the chain's `nk`), with G2's field test.
-- **G5** An outsider holding no key cannot link two addresses of one UA, decrypt a delivery's amounts or compute a
-  note's nullifier. Assumption: the permutation is a PRF in its secret input `o` (hash note §3.3), the hybrid KEM and
-  its AEAD are IND-CCA (PQP-81), and a nullifier's inputs `ρ` and `nk` are never public. Exception, owner-ruled:
-  published payment requests name their UA and so link their addresses (PQP-80). Test: the delivery rows' malformed
-  forms and a delivery opened under another version's seed, each dropped (PQP-119); the PRF assumption has no test
-  that could fail and rests on the hash review (PQP-10).
+  `ivkSeed_v` or KEM seed. Assumption: HKDF one-way from the root to each version (review Z-1), and labelled-HKDF
+  output separation: outputs under distinct labels (another version number, the address and the KEM branch) are
+  independent, so one version's outputs give no sibling's (Codex T-12). Test: the address derivation and the KEM
+  opening checked independently, each with a same-version control: the derivation and cross-version address rows
+  (one `k` under two versions gives two addresses; a version-`v` handle rebuilds its own `a_k` and no other
+  version's), and the delivery rows (a per-version key opens its own version's delivery and nothing delivered under
+  another; the shared key opens both); G2's field test at scope 1; §15's scope test.
+- **G4** Under `LINEAGE` an observer lacking the note owner's `nk`, an incoming key's holder among them, cannot
+  predict the nullifier `C_10(ρ, nk)` of a note, even holding its `ρ` (a delivery or an opening). Assumption: `C_10`
+  is a PRF in its secret input `nk` (hash note §3.3), and `nk` is not computable from the incoming material (G2); a
+  wallet follows a `LINEAGE` line only with its owner's `nk` (PQP-91; Codex T-13). Public data may still show a
+  spend: an accepted ragequit publishes `nf` with its leaf index, and a ragequit of a change note, through `leafIndex`
+  = a withdraw's public `changeIndex`, the withdraw that made it. Test: the expected-nullifier rows of §15 (both modes,
+  two indices, two pools, from independently drawn `nk` and `ρ`), each beside a control computed without the mode's
+  secret (from `ρ` alone, or under another `nk`) that differs from it, so an implementation omitting `nk` fails the
+  row; `cheat_nf_nk` (Task 10), `cheat_h_nf_nk` (Task 13), `cheat_rq_nf_nk` (Task 14) and their mutants (the nullifier
+  takes the chain's `nk`), with G2's field test.
+- **G5** An observer holding no key of the UA and no opening of the note (so not its depositor, nor under `CREATOR`
+  the creator of its line, nor a holder of its delivery or of a replacement opening; Fable F9-4, Codex T-14) cannot
+  link two bare address values of one UA, decrypt a delivery's amounts or predict a note's nullifier. Assumption: the
+  permutation is a PRF in its secret input `o` (hash note §3.3) and, for the nullifier, in the mode's secret (`nk`
+  under `LINEAGE`; `ρ`, so the opening, under `CREATOR`), which is never public; the hybrid KEM and its AEAD are
+  IND-CCA (PQP-81). Bare address values only: a payment request names its recipient UA by design (the payer checks the
+  request against that UA, PQP-92), so requests, off-chain or published (PQP-80), link the addresses they carry. Test:
+  the derivation rows' two addresses `k = 1, 2` of one UA from distinct `d_k`, beside the control that one `d_k` gives
+  one address; the delivery rows' malformed forms and a delivery opened under another version's seed, each dropped,
+  the honest delivery opened (PQP-119); G4's nullifier rows; the PRF assumption has no test that could fail and rests
+  on the hash review (PQP-10).
 - **G6** No ragequit executes without the depositor's authorization: PQP-30 checks `poolAuth` by the deposit
   record's depositor (`AuthRejected()`). Assumption: that contract check and the depositor's signature scheme. Test:
   §15's ragequit authorization tests, the cooperative `C0` exit and a `C1` ragequit proof from an incoming opening,

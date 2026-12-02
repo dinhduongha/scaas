@@ -220,7 +220,8 @@ From ARCH-POS-31 (2026-11-29), its Change (2026-11-30) and the coordinator's rel
     the spends, change values and hidden amounts of every line the UA received, to the line's end (the creator's view);
     only the UA's own deposits stay hidden from it (read with call 118 and option a, as above). A note delivered with
     `β = 0` has a free `ρ′` on its kept change (PQP-33), and the SDK's scan reports such a delivery as unpassed
-    (PQP-117; controller call 110, Codex L0 C-2). The key's capabilities are its handle's (PQP-126):
+    (PQP-117; controller call 110, Codex L0 C-2); read with controller call 130, a successor's amounts need its
+    secret, which follows from `ρ` along `H_8` or reaches the holder, by a delivery among others (Codex T-4). The key's capabilities are its handle's (PQP-126):
     `o` and the address seed issue addresses, the KEM seeds open deliveries, and the spend key's `ask` is the spend
     secret no withdraw is proved without (controller call 112, Codex L0 C-4; read with call 118: a view key's refusal
     to prove is the API's, and a `C1` ragequit proof needs only a note's opening). **Per-version incoming keys** (owner 2026-12-02, option 1 of
@@ -375,18 +376,26 @@ incoming handle and proves on no view handle (PQP-126): the API refuses, the exp
 view key costs privacy, never funds; the hidden ragequit at `n2560-kmax16384` keeps ≈ 0.05 M under 2^24 (customer
 chains only).
 
-**View keys: known disclosures (examples, not exhaustive)** (owner 2026-12-02, option a; recorded with controller
-call 118's withdrawn tables). Positive statements only; no item is a guarantee or a test, and any inference from a
-tier's material plus public chain data and the deliveries and openings it can decrypt is possible (PQP-11):
+**View keys: known disclosures** (owner 2026-12-02, option a; recorded with controller call 118's withdrawn tables;
+upper bounds, controller call 130): what a holder may compute, depending on mode and path (examples, not exhaustive;
+an item can overstate a given case, never understate it). Positive statements only; no item is a guarantee or a test,
+and any inference from a tier's material plus public chain data and the deliveries and openings it can decrypt is
+possible (PQP-11):
 
-1. An incoming key sees every note received at the UA's addresses under its scope (value, `β`, `k`, deposit number,
-   so the depositor UA) and issues the addresses and payment requests of that scope.
-2. Under `CREATOR` (ruling 17, review F-1) an incoming key identifies a received note's spend (`nf = H_2(ρ)` at its
-   index) and that spend's amounts and change.
-3. A full key sees the UA's spends, changes and hidden amounts, and can confirm a guessed amount of an own hidden
-   deposit against the public leaf (it holds the note's `ρ` and address, so `p`; Fable F8-3): Q5's step-1 amount is
-   shown unverified by the API, not hidden from the key's material.
-4. A public ragequit can link the withdraw that created its change: its `leafIndex` equals that withdraw's public
+1. An incoming key may see each note at the UA's addresses under its scope whose authenticated delivery or
+   replacement opening the holder has (value, `β`, `k`, deposit number, so the depositor UA; Codex T-16, Fable F9-5),
+   and issues the addresses and payment requests of that scope.
+2. Under `CREATOR` (ruling 17, review F-1) an incoming key may identify a received note's spend (`nf = H_2(ρ)` at its
+   index) and, for a note delivered with `β = 1` or spent by a public withdraw, that spend's amounts and change; a
+   kept change of a `β = 0` note takes a free `ρ′` (PQP-33), which also keys `vMemo`'s pad. A successor's amounts need
+   its secret: the holder may have it when it follows from `ρ` (`H_8`, PQP-33) or reaches it, by a delivery among
+   others (Codex T-4, Fable F9-5).
+3. A full key may see the spends, changes and hidden amounts of the notes whose nullifier material its seed holds (its
+   own notes, and under `CREATOR` the lines it created; on an `msig` or a group-key UA the exporting member's or
+   participant's seed, Codex T-2), and may confirm a guessed amount of an own hidden deposit against the public leaf
+   (it holds the note's `ρ` and address, so `p`; Fable F8-3). The API shows that original amount as `unknown` and each
+   later `w` read on its line as `unverified` (PQP-117; Codex T-5); Q5's amount is not hidden from the key's material.
+4. A public ragequit may link the withdraw that created its change: its `leafIndex` equals that withdraw's public
    `changeIndex`.
 
 ## 13. Privacy: what each step reveals (SPECIFIED)
@@ -400,7 +409,7 @@ tier's material plus public chain data and the deliveries and openings it can de
 | Merged hidden withdraw | recipient UA, fee, relayer, time; under `CREATOR` kept / passed; the auditor reads `w` | `w` and which deposit |
 | Ragequit | depositor, the deposit, the leaf, its nullifier, the payout; it can link the withdraw that created its change (public data: its `leafIndex` equals that withdraw's `changeIndex`); earlier hops may be inferable | — |
 | Auditor link (option) | to the auditor only: which deposit each withdraw spends | — |
-| View key (ruling 17, off chain) | to its holder only, what follows from its tier's material (PQP-11) with public chain data and the deliveries it can decrypt (controller call 118; owner 2026-12-02, option a): incoming, the notes delivered to the UA's addresses under its scope (value, `k`, deposit number, so the depositor UA) and, under `CREATOR`, the received lines (ruling 17); full, the UA's notes, spends, changes and hidden amounts in every pool, past and future; the spec claims nothing further | to everyone else as without it |
+| View key (ruling 17, off chain) | to its holder only, what follows from its tier's material (PQP-11) with public chain data and the deliveries it can decrypt (controller call 118; owner 2026-12-02, option a): at most, as §12's list reads (call 130): incoming, the notes at the UA's addresses under its scope whose delivery or replacement opening it has (value, `k`, deposit number, so the depositor UA) and, under `CREATOR`, the received lines (ruling 17); full, the exporting seed's notes, spends, changes and hidden amounts in every pool, past and future; the spec claims nothing further | to everyone else as without it |
 | `OFFCHAIN` verifier | to the verifier only: every verdict request (statement, proof, the requester's signature), including requests that never land, and who asked; a recipient that signs a `poolNoteOut` request links itself to the withdraw before it lands | nothing the chain hides from it beyond what the statement shows |
 
 The anonymity set of a hidden withdraw is every admitted deposit; timing, counts, the fee and the root remain
@@ -419,7 +428,8 @@ deposit and payout amount with its endpoint, so unique amounts link for it.
 with their domains, tags 13, 14 and 3 included, the depth-32 roots after 0–5 inserts, the empty root through `root()`, the last valid and first
 invalid index); `π`, `pk_pool` and label derivations; the key chain `ask → ak → o → a_k` (PQP-11; two addresses `k = 1, 2`
 of one UA, each per set and `hashMatrix`); address, precommitment, leaf, nullifier (both modes, two
-indices, two pools, and as negatives the re-review's pairs: R-1's row restated for the key chain (a `LINEAGE` nullifier under the old argument order `C_10(nk, ρ)`, the shift on the payer's `ρ`, which differs from the row's; the crafted `ρ = κ_3 − κ_10` lost its meaning once `H_3(nk)` was retired, since no public word is a one-block hash of `nk`; review X-5),
+indices, two pools, from independently drawn `nk` and `ρ`, each beside a control computed without the mode's secret,
+from `ρ` alone or under another `nk`, that differs from it: PQP-11's G4; and as negatives the re-review's pairs: R-1's row restated for the key chain (a `LINEAGE` nullifier under the old argument order `C_10(nk, ρ)`, the shift on the payer's `ρ`, which differs from the row's; the crafted `ρ = κ_3 − κ_10` lost its meaning once `H_3(nk)` was retired, since no public word is a one-block hash of `nk`; review X-5),
 and R-2's `ρ` shifted by the index difference, whose nullifier differs; the spike's `lineage` vector section), commitment `c`, `H_8`, the pad and `vMemo` (a repeated `ρ` with two nullifiers, two salts);
 the folded `memoHash` of step 1; every typed struct's typehash and digest and every `ctx` (with a non-zero relayer,
 fee recipient, recipient and salt); `PqzPoolDigest` packing and a lane `≥ q` refused; the op-13 digest's preimage with both pool ids, changing when either does (controller call 123); each relation's statement bytes per
@@ -444,15 +454,19 @@ recovered from `wMemo`; a key rotation between A and B (step B re-proved at the 
 other openings refused; each statement view against the Rust builder byte for byte; the layout pin and the size-gate
 rows; a gas pin per variant that changes the form (association, opening token, link, `CREATOR`); the reserved-id
 refusals of PQP-5 per entry; the fee rules with the whole note value in `fee` on kinds 12 / 13 (review E-2); the
-`OP_POOL_SELFTEST` digest. **View keys** (ruling 17, PQP-126): from one wallet's history (a public and a hidden self-deposit, a received note, a public withdraw, a step A with its step B, a `CREATOR` pass), an incoming handle finds the received notes, returns no nullifier and refuses every proving and signing call; a full handle follows every line and hidden amount as the spend wallet's `poolRecover` does, the two traces equal except the values Q5 withholds from the full handle (the hidden self-deposit's step-1 amount and its line's values, a step A's `w` on that line shown as unverified, PQP-126; review X-4), and refuses a withdraw, a step B and a link (Q4); by scope (review Z-1): a per-version key opens nothing delivered under another version, the shared key opens both, and a request under a version dedicated to another pool, or for a dedicated pool under another version, is refused by the SDK (`KemVersionDedicated`); a wallet restored from the seed issues no request before the dedications are confirmed by the SDK's confirm call, an empty list valid, and any handle, the spend handle included, refuses only a version first seen outside those its sealed store knows until it is confirmed there, the versions listed at import that no entry names being shared (`KemDedicationsUnconfirmed`, controller calls 71, 76, 81); PQP-90's two-seed `msig`: member A's shared key covers A's versions and shows B's as outside it (controller call 70); a note for an `a_k` of version `v` delivered under version `w` is dropped (review R2-X-1); the late dedication (owner 2026-12-02): the pool moves from version 1 to 2, the version-2 key misses the deliveries before the point, the root key sees all, and an old version-1 request still lands and is recovered by the root key, and the pool's published request is republished under version 2 (controller call 77); under `CREATOR` a delivery with `β = 0` reported by the scan as unpassed (controller call 110); the cooperative exit
+`OP_POOL_SELFTEST` digest. **View keys** (ruling 17, PQP-126): from one wallet's history (a public and a hidden self-deposit, a received note, a public withdraw, a step A with its step B, a `CREATOR` pass), an incoming handle finds the received notes, returns no nullifier and refuses every proving and signing call; a full handle follows every line and hidden amount as the spend wallet's `poolRecover` does, the two traces equal except the values Q5 withholds from the full handle (the hidden self-deposit's step-1 amount shown `unknown`, as every value of its line that depends on it, and a step A's `w` on that line shown `unverified`, the spend trace showing both as recovered and checked; PQP-117; review X-4, Codex T-5), and refuses a withdraw, a step B and a link (Q4); by scope (review Z-1): a per-version key opens nothing delivered under another version, the shared key opens both, and a request under a version dedicated to another pool, or for a dedicated pool under another version, is refused by the SDK (`KemVersionDedicated`); a wallet restored from the seed issues no request before the dedications are confirmed by the SDK's confirm call, an empty list valid, and any handle, the spend handle included, refuses only a version first seen outside those its sealed store knows until it is confirmed there, the versions listed at import that no entry names being shared (`KemDedicationsUnconfirmed`, controller calls 71, 76, 81); PQP-90's two-seed `msig`: member A's shared key covers A's versions and shows B's as outside it (controller call 70); a note for an `a_k` of version `v` delivered under version `w` is dropped (review R2-X-1); the late dedication (owner 2026-12-02): the pool moves from version 1 to 2, the version-2 key misses the deliveries before the point, the root key sees all, and an old version-1 request still lands and is recovered by the root key, and the pool's published request is republished under version 2 (controller call 77); under `CREATOR` a delivery with `β = 0` reported by the scan as unpassed (controller call 110); the cooperative exit
 (PQP-30, controller call 127): a note deposited for another owner under `LINEAGE`, its `C0` ragequit proved by the
 owner's `pqz_anon_ragequit_prove`, which refuses (`Argument`, no proof) a shown depositor or value other than the
 record's, and the token refusing the proof without the depositor's `poolAuth` (`AuthRejected()`) and accepting it with
-it, the payout the depositor's; a `C1` ragequit proof computed by the core's prover from the opening an incoming key
+it, the payout the depositor's, run between two wallets that share no private state, the depositor's `…_sign` taking
+only the handoff's public fields and proof (PQP-116; Codex T-7), and the same note, excluded under `NAMED_ASP`, shown
+by both wallets with the cooperative exit (PQP-38; Codex T-6); a `C1` ragequit proof computed by the core's prover from the opening an incoming key
 recovered, refused without the depositor's `poolAuth` and accepted with it, and the mutant dropping PQP-30's
-`poolAuth` check killed by these two (PQP-11's G6); `view_key_fields_by_tier` (PQP-11's G2): each tier's wire form
-decoded holds exactly its row of PQP-126's table and no value of a higher tier or a signing key, checked against the
-derivation rows; each refusal with its positive control on the spend handle. **Published requests** (owner 2026-12-02, ZAP-54, PQP-80): the record's typehash and digest; each `setPaymentRequest` check refused one at a time against an accepted record, a stale `seq` among them (controller call 73); a payment by UA to a token with none published refused (`AnonRequestNone`); the role-3 custody attestation (review R3-X-2); the issuance check before signing; a published request for token A refused when paying token B; a stored `kemPk` that does not match its `kemPkHash` refused; a payment by UA alone landing as one on an off-chain request; the payer's verification (controller call 79, review R4-X-1): a substituted `aK`, a substituted `kemPk` with its matching hash and a record signed by a key not hashing to the UA refused (`AnonRequestUnverified`), an older genuine request served as the latest paid to the payee's own address (the residue), a version-0-tagged record of an `msig` at current version 1 from one node refused and an `msig` never updated refused without three agreeing nodes (controller call 93), a MuSig2 payee read with only `Q` refused (controller call 94); a pending request dedicated late, republished (controller call 80); the dedication list's bounds and form (1,025 entries, two versions for one pool, a contradicting confirmation; controller calls 81, 82); a role-3 attestation handed with its member's own role-2 attestation for another's version refused (controller call 83). **From Codex's ALL review:** a payment request for token A refused for token B and for
+`poolAuth` check killed by these two (PQP-11's G6); `view_key_fields_by_tier` (PQP-11's G2): the exact
+serialized fields of the shared incoming, the per-version incoming (`ivkSeed_v` and that version's KEM seed, never
+`ivkSeed` or the KEM root) and the full export, each equal to its value computed independently from the derivation
+rows, none a value of a higher tier or scope, the spend branch or a signing key, the spend handle issuing each as the
+positive control (Codex T-11, Fable F9-3); each refusal with its positive control on the spend handle. **Published requests** (owner 2026-12-02, ZAP-54, PQP-80): the record's typehash and digest; each `setPaymentRequest` check refused one at a time against an accepted record, a stale `seq` among them (controller call 73); a payment by UA to a token with none published refused (`AnonRequestNone`); the role-3 custody attestation (review R3-X-2); the issuance check before signing; a published request for token A refused when paying token B; a stored `kemPk` that does not match its `kemPkHash` refused; a payment by UA alone landing as one on an off-chain request; the payer's verification (controller call 79, review R4-X-1): a substituted `aK`, a substituted `kemPk` with its matching hash and a record signed by a key not hashing to the UA refused (`AnonRequestUnverified`), an older genuine request served as the latest paid to the payee's own address (the residue), a version-0-tagged record of an `msig` at current version 1 from one node refused and an `msig` never updated refused without three agreeing nodes (controller call 93), a MuSig2 payee read with only `Q` refused (controller call 94); a pending request dedicated late, republished (controller call 80); the dedication list's bounds and form (1,025 entries, two versions for one pool, a contradicting confirmation; controller calls 81, 82); a role-3 attestation handed with its member's own role-2 attestation for another's version refused (controller call 83). **From Codex's ALL review:** a payment request for token A refused for token B and for
 another chain word, and one key set's two addresses across the matrices (ALL-1); on an `OFFCHAIN` token an invalid op-14
 proof with a valid verdict lands, and the auditor's tool leaves it unread with its key never touched (a key wrapper
 counting uses: 0), a valid proof read with a `ctx` other than the landed one (positive control) (ALL-3); with the link,
@@ -1293,14 +1307,58 @@ override; the owner's option a rulings on the constraint fingerprint and the con
      derivation, ZAP-54's path, not below `poolSeed`); `ask` from `poolSeed`, `nk` from `fvkSeed`, `d_0` from the
      unversioned `ivkSeed`, `d_k` from `ivkSeed_v`, a received opening from its delivery under its version's KEM seed
      (PQP-11, ZAP-28, PQP-126, ZAP-87).
-127. PQZ's cooperative ragequit as Zether's (Codex S-12, Fable F8-4): the depositor alone has no ragequit of a note
-     it does not own; the note's owner proves over the statement and the depositor signs `poolAuth`, the payout the
+127. PQZ's cooperative ragequit as Zether's (Codex S-12, Fable F8-4): under `LINEAGE` the depositor alone has no
+     ragequit of a note it does not own (under `CREATOR` it ragequits its line; qualified by call 135, Codex T-6); the note's owner proves over the statement and the depositor signs `poolAuth`, the payout the
      depositor's, two separate refusals (the owner's facade, the token); the SDK offers it with payout 1 only, as
      `pqz_anon_ragequit_prove` / `_sign` (PQP-30, PQP-32, PQP-114, PQP-116, ruling 5, §15). PQZ's L0
      relation and PQP-30's checks already accepted it; the contract prose, the SDK and the confirmations did not say so.
 128. A Zether hidden-amount withdraw's auditor reads `w` whenever the withdraw carries the copy, `OPTIONAL` included
-     (Codex S-10; ZAP-63, ZAP-64, the Zether overview's §12 table and §15).
+     (Codex S-10; ZAP-63, ZAP-64, the Zether overview's §12 table and §14).
 129. The Zether L0 plan's Task 10 groups its cheats and mutants by the circuits each applies to (Codex S-15).
+
+Added by the fixes of Codex's fourth L0 check and Fable's ninth round (2026-12-02,
+`scratchpad/anonymity-o4-review-20261202-1032/codex-L0-R4.md`, `fable-R9.md`; each a controller call the owner may
+override; the owner's option-a rulings stay as ruled):
+
+130. The known-disclosures lists are upper bounds: what a holder may compute, depending on mode and path (examples, not
+     exhaustive; an item can overstate a given case, never understate it); items read "may" with their condition: an
+     incoming key, each note whose authenticated delivery or replacement opening the holder has; under `CREATOR` a
+     spend's amounts and change for a note delivered with `β = 1` or spent publicly (a `β = 0` kept change takes a
+     free `ρ′`), a successor's amounts only with its secret, by delivery included; the privacy rows and export
+     confirmations read the same (Codex T-4, T-16, Fable F9-5; both designs).
+131. One display state for an own hidden deposit's original value: the transfer-recovery path's value once the chain
+     confirms it, else `unknown` (no candidate: no export carries that path's seed, so every view handle); a later `w`
+     on its line `unverified`; the same terms in both lists, both SDKs (PQP-117, ZAP-78) and the Q5 vectors (Codex T-5).
+132. The guarantees state each assumption for the actual secret input and the observer's material: G1 adds `cheat_c1_ak`
+     (PQZ) and the step B and link (PQZ: `ρ_w`, `ρ_l` on the spend branch); G2's test compares the exact serialized
+     fields of the shared incoming, per-version incoming and full exports with independent values, the spend handle as
+     issuer and control, listed in the L3 tests; G3 adds labelled-HKDF output separation and checks address derivation
+     and KEM opening apart with same-version controls; G4 / G5 state nullifier unpredictability for an observer lacking
+     the mode's secret (`nk` under `LINEAGE`; `ρ`, so the opening, under `CREATOR`) with the expected-nullifier rows and
+     their controls, exclude holders of a note's opening, and limit address unlinkability to bare address values (a
+     payment request names its UA by design); the Zether references read §14 (Codex T-11–T-15, Fable F9-1–F9-4).
+133. The witness's sources field by field and the material by controlling seed: free and chained `ρ′`, the change's
+     actual diversifier, the original hidden value from the transfer recovery; an `msig` or group-key UA (MuSig2,
+     FROST, `bls12381-multi`) has one `nk` and one history per member or participant seed, its export confirmations
+     likewise; Zether's token-local address scope kept apart from its cross-token KEM scope (Codex T-1, T-2).
+134. Recovery records an outgoing deposit or a validated incoming opening and follows a `LINEAGE` line only with its
+     owner's nullifier material; an imported opening stays receipt-only on an incoming handle (Codex T-3; PQP-91,
+     PQP-92, ZAP-53, ZAP-54).
+135. The cooperative exit is shown for an excluded `LINEAGE` note (PQP-38) and at a full tree (ZAP-69); call 127's
+     denial of a unilateral depositor exit holds under `LINEAGE` only; PQZ takes ZAP-46's lock and extortion statement
+     with the wallet's warning (PQP-30, PQP-93), the owner's approval row names what the ragequit publishes in both
+     designs, and PQZ's public payout makes a hidden deposit's value public (Codex T-6, Fable F9-8).
+136. The cooperative exit's handoff: `…_prove` returns the public ragequit fields with the bounded proof; `…_sign`
+     checks them against state and the confirmed terms and the proof locally (`HandoffMismatch`); tested between two
+     wallets that share no private state (Codex T-7; PQP-116, ZAP-77).
+137. ZAP-23: a ragequit of a change note may link its immediate predecessor; earlier hops may be inferable (Codex T-8).
+138. The Zether auditor reader checks the copy's presence first and returns `absent` (tested: a nonzero payout without
+     the copy, a genuine zero with it); the hidden-amount withdraw takes a named `auditorCopy` input under `OPTIONAL`,
+     included by default, shown on the approval (Codex T-9, Fable F9-7; ZAP-74, ZAP-75, ZAP-77).
+139. The Zether L0 plan's `w`-range pair runs on raw circuit inputs at circuits 0–15; the commitment and `wMemo` pairs at
+     8–15 (Codex T-10, Fable F9-9).
+140. PQP-51's label bump applies to a relation released under a label; `v1` is exempt once, nothing having been built or
+     released under it, so the O4 key chain enters `v1` (Fable F9-6; the L0/L1 plan's rework entry).
 
 ## 18. Open questions for the owner
 

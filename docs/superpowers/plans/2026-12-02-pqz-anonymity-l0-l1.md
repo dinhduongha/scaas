@@ -53,7 +53,8 @@ commit with the task's gate and mutants, before Task 6:
   regenerated rows; `nf_lineage_shift` restated as below (R-1's crafted pair dropped).
 - **Task 3:** no code change; its forge KAT reads the permutation rows only, rerun at four sets on the regenerated files.
 - **Task 4:** no change expected (its digest rows read the generated constants, which carry no tag); `gen_set.py --all
-  --check` confirms it, and a moved row is recorded old → new.
+  --check` confirms it, and a moved row is recorded old → new. The label stays `v1`: no relation, vector, gate run or
+  deployment was built or released under it (PQP-51's exemption; Fable F9-6).
 - **Task 5:** no change (no statement word or length moves, PQP-11).
 
 ## Global Constraints
