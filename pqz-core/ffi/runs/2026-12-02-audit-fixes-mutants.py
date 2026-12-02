@@ -39,6 +39,10 @@ UA_T = [CAPPED, "cargo", "test", "-j2", "--locked", "--offline", "--test"]
 FACADE = (UA_T + ["facade_pqz", "transfer_and_disclosures_verify"], UA)
 STATE = (UA_T + ["facade_pqz_state"], UA)
 P3K = (UA_T + ["pqz3k"], UA)
+# item 3 (a), M7 (CLI-UAL-42): the compile_fail doctests without hazmat; the feature check's one exception
+DOC_L = (CT + ["--doc"], PR)
+DOC_F = (CT + ["--doc"], FFI)
+FEATS = (["python3", "-I", "scripts/check_test_features.py"], ".")
 JS = (["node", "--test", "test/pqz-proofpath.test.js", "test/pqz-three-keys.test.js"], "clients/clientkeys")
 M = [
     # PQH-1: a check that did not run is an error, never the skip
@@ -223,6 +227,40 @@ M = [
             )
         ],
         JS,
+    ),
+    # item 3 (a), M7: the hazmat gate removed (the non-hazmat arm pub), the feature check's exception widened
+    (
+        "M7 pqzl: decrypt_raw*, dec, dec_win pub without hazmat",
+        [
+            (
+                PR + "src/lib.rs",
+                "        #[allow(dead_code)]\n        $(#[$m])*\n        pub(crate) fn $($t)*",
+                "        #[allow(dead_code)]\n        $(#[$m])*\n        pub fn $($t)*",
+            )
+        ],
+        DOC_L,
+    ),
+    (
+        "M7 pqz-ffi: pqzl::dec, dec_win pub without hazmat",
+        [
+            (
+                FFI + "src/lib.rs",
+                "        #[allow(dead_code)]\n        $(#[$m])*\n        pub(crate) fn $($t)*",
+                "        #[allow(dead_code)]\n        $(#[$m])*\n        pub fn $($t)*",
+            )
+        ],
+        DOC_F,
+    ),
+    (
+        "M7 check_test_features: any enabler of a guarded test feature allowed",
+        [
+            (
+                "scripts/check_test_features.py",
+                "if direct and all((e, pkg, f.group(2)) in allowed for e in direct):",
+                "if direct:",
+            )
+        ],
+        FEATS,
     ),
 ]
 

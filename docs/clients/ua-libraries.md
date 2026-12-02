@@ -792,11 +792,13 @@ that to gas-level cost only (an observer keeps its UAs active), and it shrinks t
   Zether steps are two reads at two read blocks, both bounded by the same sync point; the order of the legs is the caller's
   only when it omits `recipient` (it must then shuffle itself). UNAUDITED.
 
-<a id="CLI-UAL-42"></a>**CLI-UAL-42** — **pqz-core `hazmat`, defence in depth: PLANNED** (owner 2026-11-06, plan task T15h). A feature over `pqzl`
-`decrypt_raw`, pqz-ffi's `dec` and `dec_win` and the C `pqz_dec` family, which then only pqz-ffi's self-test, its vectors and `ua-rs`'s private
-decrypt path enable. It lands with the next pqz-core change; the four-set full gate is waived for this `cfg`-only change and replaced by a
-build at all four sets plus `kat`. Not built: pqz-core is unchanged in this round. Since `ua-rs` enables it, it is in every `ua-rs` + `pqz` binary; the
-command set is the boundary.
+<a id="CLI-UAL-42"></a>**CLI-UAL-42** — **pqz-core `hazmat`, defence in depth: BUILT** (owner 2026-11-06, plan task T15h; built on branch `core-l0-spec`, core
+L0 review M7, UNAUDITED). A feature over `pqzl` `decrypt_raw`, `decrypt_raw_win`, `dec`, `dec_win`, pqz-ffi's `dec` and `dec_win` (`pub`
+only under `hazmat`, `pub(crate)` otherwise) and the C `pqz_dec` family (`pqz.h` declares `pqz_decrypt_raw*` and `pqz_dec*` only after
+`#define PQZ_HAZMAT`), which then only pqz-ffi's self-test (pqz-ffi enables `pqzl/hazmat` for its own backend), its vectors and tests, and
+`ua-rs`'s private decrypt path enable; `scripts/check_test_features.py` names that one production enabler. `compile_fail` doctests show
+the entries unnameable without it. The four-set full gate is waived for this `cfg`-only change and replaced by a build at all four sets plus
+`kat`. Since `ua-rs` enables it, it is in every `ua-rs` + `pqz` binary; the command set is the boundary.
 
 **PQZ verifier mode and key versions** (groups 3f, 3g). A PQZ verifier is a UA like any other: `ua-rs` signs `PqzVerdict` under
 the `pqz-verdict` purpose, and the libraries carry the versioned PQZ key records (`UAPqzKeyVersionRecord`, `pqzKeyAt`,

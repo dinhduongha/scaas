@@ -54,6 +54,20 @@ const _: () = assert!(
     "feature pqzh at a set without PQZH (set.toml pqzh = false)"
 );
 
+/// CLI-UAL-42 (owner 2026-11-06; core L0 review M7, ARCH-POS-13): a raw decryption entry of the backend (`pqzl::dec`,
+/// `pqzl::dec_win`: digits and noise) is `pub` only under feature `hazmat`, `pub(crate)` otherwise (the self-test keeps it)
+macro_rules! hazmat_pub {
+    ($(#[$m:meta])* fn $($t:tt)*) => {
+        #[cfg(feature = "hazmat")]
+        $(#[$m])*
+        pub fn $($t)*
+        #[cfg(not(feature = "hazmat"))]
+        #[allow(dead_code)]
+        $(#[$m])*
+        pub(crate) fn $($t)*
+    };
+}
+
 #[cfg(feature = "prove")]
 pub mod fixture;
 #[cfg(feature = "prove")]
@@ -62,6 +76,23 @@ pub mod memo;
 pub mod opening;
 #[cfg_attr(not(feature = "pqzh"), path = "pqzh_none.rs")]
 pub mod pqzh;
+#[cfg_attr(
+    not(feature = "hazmat"),
+    doc = "Without `hazmat` neither raw decryption entry is nameable (CLI-UAL-42):",
+    doc = "```compile_fail,E0603",
+    doc = "let _ = pqz_ffi::pqzl::dec;",
+    doc = "```",
+    doc = "```compile_fail,E0603",
+    doc = "let _ = pqz_ffi::pqzl::dec_win;",
+    doc = "```"
+)]
+#[cfg_attr(
+    feature = "hazmat",
+    doc = "With `hazmat` both are `pub` (the positive control of the `compile_fail` tests without it):",
+    doc = "```no_run",
+    doc = "let _ = (pqz_ffi::pqzl::dec, pqz_ffi::pqzl::dec_win);",
+    doc = "```"
+)]
 pub mod pqzl;
 pub mod selftest;
 

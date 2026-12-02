@@ -39,6 +39,11 @@ def is_test(f):
 # `vectors_sign_ua_msg`, so the feature is what it tests, never a build beside a shipped artifact); the Nethermind plugin's
 # fault library (P6f Task 2: pqz-ffi's `test-hooks` for the fault child process only, publish = false, its own workspace,
 # never in the image, which build-image.sh scans)
+# the one production enabler of a guarded test feature, by owner ruling: CLI-UAL-42 (owner 2026-11-06) gates pqz-core's raw
+# decryption (`pqzl` `decrypt_raw*`, `dec`, `dec_win`; pqz-ffi's `dec`, `dec_win`) behind `hazmat`, which `scaas-ua`'s
+# private decrypt path enables, so it is in every ua-rs + pqz binary (the command set is the boundary). (manifest, enabler
+# package, guarded package, feature)
+ALLOWED = {("clients/ua-rs/Cargo.toml", "scaas-ua", "pqz-ffi", "hazmat")}
 TEST_ONLY = {
     "clients/ua-rs/fuzz/Cargo.toml",
     "clients/ua-rs/tests/fndsa/wasm/Cargo.toml",
@@ -112,7 +117,11 @@ def check_manifest(rel, text):
             pkg = d.get("package", key) if isinstance(d, dict) else key
             names[key] = pkg
             feats = d.get("features", []) if isinstance(d, dict) else []
-            out += [f"{rel}: [{where}] {key} enables {pkg}/{f}" for f in feats if pkg in GUARDED and is_test(f)]
+            out += [
+                f"{rel}: [{where}] {key} enables {pkg}/{f}"
+                for f in feats
+                if pkg in GUARDED and is_test(f) and (rel, m.get("package", {}).get("name"), pkg, f) not in ALLOWED
+            ]
     features = m.get("features", {})
     for f, enables in features.items():
         for e in enables:
@@ -177,12 +186,18 @@ def check_graph(cwd, extra):
             f = FEATURE.match(node)
             if depth == 1 and f and f.group(1) == pkg and is_test(f.group(2)):
                 chain, d = [node], depth  # the enablers below it, down to the root's feature
+                direct = set()  # the packages that enable it directly (depth 2)
                 for dd, n in lines[i + 1 :]:
                     if dd <= depth:
                         break
+                    if dd == depth + 1:
+                        direct.add(n.split()[0])
                     if dd == d + 1:
                         chain.append(n)
                         d = dd
+                allowed = {(e, p, x) for _, e, p, x in ALLOWED}
+                if direct and all((e, pkg, f.group(2)) in allowed for e in direct):
+                    continue
                 out.append(f"{cwd}{' ' + ' '.join(extra) if extra else ''}: {' <- '.join(chain)}")
     return out
 
@@ -243,8 +258,7 @@ def main():
     bad += [] if ok else ["positive control (graph) failed"]
     # T15l (Fable P3-4): the new rows are seen too: scaas-ct's `vectors` forced into zether-prover's graph (its dev-dependency
     # enables it for the tests only) is found; the node's graph holds scaas-ua and the wasm library's pqz-ffi, so neither row is
-    # vacuous, and both are rows of ARTIFACTS (forcing scaas-ua/vectors in the node does not resolve: its serde_json pin; pqz-ffi has no test feature of its
-    # own yet, pqz-core `hazmat` is T15h)
+    # vacuous, and both are rows of ARTIFACTS (forcing scaas-ua/vectors in the node does not resolve: its serde_json pin; pqz-ffi's `hazmat` is CLI-UAL-42's)
     ct = check_graph("clients/zether-prover", ["--features", "scaas-ct/vectors"])
     rows = [r[0] for r in ARTIFACTS]
     node = "scaas-node" in rows and tree("scaas-node", "scaas-ua", []) is not None
@@ -287,6 +301,21 @@ def main():
     ok = "clients/ua-rs" in rows and any('scaas-ua feature "vectors"' in x for x in forced)
     print(f"positive control (graph): clients/ua-rs with vectors forced: {len(forced)} findings, scaas-ua found: {ok}")
     bad += [] if ok else ["positive control (graph, ua-rs row) failed"]
+    # CLI-UAL-42 (M7, core L0 review 2026-12-02): the exception is that one enabler only; pqz-ffi's `hazmat` in another
+    # manifest, or under another package name in ua-rs's, is found, and so is pqz-ffi's `hazmat` forced into the wasm library
+    hz = '[dependencies]\npqz-ffi = { path = "x", features = ["hazmat"] }\n'
+    ua = '[package]\nname = "scaas-ua"\n' + hz
+    ok = (
+        check_manifest("scratch", head + hz) != []
+        and check_manifest("clients/ua-rs/Cargo.toml", head + hz) != []
+        and check_manifest("clients/ua-rs/Cargo.toml", ua) == []
+    )
+    forced = check_graph("pqz-core/ffi/wasm", ["--features", "pqz-ffi/hazmat"])
+    ok = ok and any('pqz-ffi feature "hazmat"' in x for x in forced)
+    print(
+        f"positive control (CLI-UAL-42): pqz-ffi/hazmat outside scaas-ua found, forced in the wasm library {len(forced)}: {ok}"
+    )
+    bad += [] if ok else ["positive control (CLI-UAL-42) failed"]
     for b in bad:
         print(f"FINDING: {b}")
     print(f"check_test_features: {'FAIL' if bad else 'ok'}")

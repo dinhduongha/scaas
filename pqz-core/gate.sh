@@ -157,7 +157,8 @@ rust() { (cd pqzl/rust && export CARGO_TARGET_DIR="target/$PQZ_SET" && rf=0 &&
         echo "     Running $n ($x)"
         part "rust/$n" "$x" </dev/null || rf=1
     done <"$CARGO_TARGET_DIR/gate-tests.txt" &&
-    part rust/doc cargo test $CF --doc && [ $rf = 0 ] &&
+    part rust/doc cargo test $CF --doc &&
+    part rust/doc-nohazmat cargo test -j2 --release --offline $NODEF ${FEAT:+--features ${FEAT%,}} --doc && [ $rf = 0 ] &&
     python3 -I ../params/to_rust.py --check && python3 -I ../../params/sets/gen_set.py --all --check); }
 # "<kind>-<target> <executable>" per test binary of cargo's JSON messages
 TESTX='import json, sys

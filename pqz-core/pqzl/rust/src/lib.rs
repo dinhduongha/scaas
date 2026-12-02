@@ -456,17 +456,58 @@ pub fn encrypt_win(
     keys::encrypt(&mut None, pks, Some(win), msgs, r, e1, e2)
 }
 
+/// CLI-UAL-42 (owner 2026-11-06; core L0 review M7, ARCH-POS-13): the raw decryption entries below return the centred
+/// values or the digits **and** their noise; `pub` only under feature `hazmat`, `pub(crate)` otherwise, so no
+/// in-process caller names them without opting in (defence in depth: the name is not a boundary).
+macro_rules! hazmat_pub {
+    ($(#[$m:meta])* fn $($t:tt)*) => {
+        #[cfg(feature = "hazmat")]
+        $(#[$m])*
+        pub fn $($t)*
+        #[cfg(not(feature = "hazmat"))]
+        #[allow(dead_code)]
+        $(#[$m])*
+        pub(crate) fn $($t)*
+    };
+}
+
+hazmat_pub! {
 /// `pqz_decrypt_raw`: w_i = centre(v_i - (u^T s)_i).
-pub fn decrypt_raw(
+#[cfg_attr(
+    not(feature = "hazmat"),
+    doc = "Without `hazmat` none of the four raw entries is nameable (CLI-UAL-42):",
+    doc = "```compile_fail,E0603",
+    doc = "let _ = pqzl::decrypt_raw;",
+    doc = "```",
+    doc = "```compile_fail,E0603",
+    doc = "let _ = pqzl::decrypt_raw_win;",
+    doc = "```",
+    doc = "```compile_fail,E0603",
+    doc = "let _ = pqzl::dec;",
+    doc = "```",
+    doc = "```compile_fail,E0603",
+    doc = "let _ = pqzl::dec_win;",
+    doc = "```"
+)]
+#[cfg_attr(
+    feature = "hazmat",
+    doc = "With `hazmat` they are `pub` (the positive control of the `compile_fail` tests without it):",
+    doc = "```no_run",
+    doc = "let _ = (pqzl::decrypt_raw, pqzl::decrypt_raw_win, pqzl::dec, pqzl::dec_win);",
+    doc = "```"
+)]
+fn decrypt_raw(
     s: &[i8; N],
     u: &[u8; POLYVEC_BYTES],
     v: &[u8; V_BYTES],
 ) -> Result<[i64; 16], Error> {
     keys::decrypt_raw(s, &u[..], &v[..], 0)
 }
+}
 
+hazmat_pub! {
 /// `pqz_decrypt_raw_win`: w_i = centre(v_i - (u^T s)_{16 win + i}), win < 4 (R0-1).
-pub fn decrypt_raw_win(
+fn decrypt_raw_win(
     s: &[i8; N],
     u: &[u8; POLYVEC_BYTES],
     v: &[u8; V_BYTES],
@@ -474,19 +515,24 @@ pub fn decrypt_raw_win(
 ) -> Result<[i64; 16], Error> {
     keys::decrypt_raw(s, &u[..], &v[..], win)
 }
-
-/// `pqz_dec` of ct = u || v: the 16 digits M_i = round(w_i / Delta) and their noise w_i - Delta M_i.
-pub fn dec(s: &[i8; N], ct: &[u8; CT_BYTES]) -> Result<([i64; 16], [i64; 16]), Error> {
-    keys::dec(s, ct, 0)
 }
 
+hazmat_pub! {
+/// `pqz_dec` of ct = u || v: the 16 digits M_i = round(w_i / Delta) and their noise w_i - Delta M_i.
+fn dec(s: &[i8; N], ct: &[u8; CT_BYTES]) -> Result<([i64; 16], [i64; 16]), Error> {
+    keys::dec(s, ct, 0)
+}
+}
+
+hazmat_pub! {
 /// `pqz_dec_win`: [`dec`] of a v at window win < 4 (the auditor's copy of an R_TXM leg j: win = j mod S_AUD; R0-1).
-pub fn dec_win(
+fn dec_win(
     s: &[i8; N],
     ct: &[u8; CT_BYTES],
     win: usize,
 ) -> Result<([i64; 16], [i64; 16]), Error> {
     keys::dec(s, ct, win)
+}
 }
 
 /// `pqz_test_mutate` (test hook): decode `proof` for relation `rel` (an op, 0x81 = R_TX0, or an R_TXM shape code),

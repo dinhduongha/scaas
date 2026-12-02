@@ -6,6 +6,7 @@
  * pqz_encrypt, pqz_decrypt_raw), so pqz_init must have run (else PQZ_ERR_INTERNAL). No malloc, no stdio; the arena
  * only through pqz_rel.c.
  */
+#define PQZ_HAZMAT 1 /* the raw decryption (pqz.h, CLI-UAL-42) */
 #include "lazer.h"
 
 #include "pqz.h"

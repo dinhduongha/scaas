@@ -52,8 +52,8 @@ lines), and the Rust halves of the oracle tests (`tests/oracle_arith.rs`, `tests
 Mirrors the C ABI `pqzl/src/pqz.h` (sizes, layouts, return codes): `Ctx::{new, prove, verify, verify_fast}`,
 `Ctx::{try_verify, try_verify_fast}` (the verdict, or `Error::Memory` when an allocation failed, kept apart from
 false: a node must treat it as its own fault, not as an invalid proof; pqz-ffi maps it to a node fault),
-`keypair_from_secret`, `keygen`, `enc_seed`, `enc_group_seed`, `encrypt`, `decrypt_raw`, `dec`, `test_mutate`
-(feature `test-hooks`). `Ctx::{keygen, keypair_from_secret, encrypt, enc_seed}` take the same arguments and give
+`keypair_from_secret`, `keygen`, `enc_seed`, `enc_group_seed`, `encrypt`, `decrypt_raw`, `dec` (these two and their
+`_win` forms under feature `hazmat` only), `test_mutate` (feature `test-hooks`). `Ctx::{keygen, keypair_from_secret, encrypt, enc_seed}` take the same arguments and give
 the same results as the free functions, with the `Ctx`'s A (expanded once; for servers that encrypt in bulk).
 `Error { Internal, Input, Reject, Memory }` = the C core's codes 1, 3, 4 and arena exhaustion. `PROOF_SYSTEM_ID` =
 the set's PQZL id, keccak256 of its `set.toml` label `pqzl_id` (`rust/set.rs` `PQZL_ID` = `PQZ_PROOF_SYSTEM_ID` of its
@@ -99,6 +99,7 @@ floating point.
 | `sv` (default) | the specialised verifier, `Ctx::verify_fast` |
 | `oversize` | R_TXM with M = 16 (bench only) |
 | `test-hooks` | `test_mutate` (kinds 14 and 15 test-only: z3 ± 1, tg + 1, for the P6-FS test), `fs_trace_take` (below), the `testkit` module (`kat_dump`, `keys_kat`); with `c-oracle` the C core is built with `-DPQZ_TEST_HOOKS` |
+| `hazmat` | [CLI-UAL-42](../../../docs/clients/ua-libraries.md#CLI-UAL-42): `decrypt_raw`, `decrypt_raw_win`, `dec`, `dec_win` (centred values, digits and noise) are `pub` (`pub(crate)` without it; `compile_fail` doctests); pqz-ffi enables it for its own backend; `test-hooks`, `c-oracle` and `ctgrind` imply it |
 | `bench` | the `bench` module (`src/bin/bench.rs`, `wasm/`) |
 | `wasm-m8` | bench builds only (implies `bench`): `WASM_MAX_LEGS` = `TXM_MAX_LEGS`, so wasm32 proves op 7 with M = 16 with `oversize` (without it, 8 = the default since Task 12; the D6 measurement of the limit was built with it), never in a production build |
 | `c-oracle` | dev / test only: `build.rs` compiles the C core (`../src ../lazer` and the set's headers, build.sh's flags) plus the test entry points `tests/oracle_shim.c`, and `c_oracle::{c_prove, c_verify, c_verify_fast, c_keygen, c_enc_seed, c_dec, c_keypair_from_secret, c_encrypt, c_decrypt_raw, c_enc_group_seed, c_test_mutate}` and the layer wrappers (`c_ntt_*`, `c_polyvec_ops`, `c_int_ops`, the samplers' `c_rng` .. `c_autostable`, `c_params`, `c_ghint`) call them |

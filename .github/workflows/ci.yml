@@ -40,7 +40,7 @@
 #                  sh gate-controls.sh (the gate scripts' negative controls, stubs only);
 #                  python3 -I nethermind/chain/check-provisional-ids.py (each provisional schedule's ids = PqzSetIds.cs);
 #                  at PQZ_SET n2304-kmax4096: pqzl/build.sh native, kat/check.py (KAT); pqzl/check_tbox_fixes.sh, sv/check_sv_fixes.sh;
-#                  ffi pqz-vectors --check, smartcontracts/vectors/pqz/pqz_kat.py --check, ffi/vectors/tamper.py; cargo test --release (stmt, pqzh/ligero, ffi);
+#                  ffi pqz-vectors --check, smartcontracts/vectors/pqz/pqz_kat.py --check, ffi/vectors/tamper.py; cargo test --release (stmt, pqzh/ligero, ffi); cargo test --release --doc (ffi, pqzl/rust: CLI-UAL-42, without hazmat);
 #                  fuzz smoke (fuzz/run.sh precompile, mutate, codec: 60 s each on the committed corpora)
 #   pqz-gate.yml:  a workflow of its own, not a job here (decisions ARCH-POS-26): pqz-core/gate.sh, every step, at the four sets,
 #                  on demand only (a push to pqz-gate/<name> or a manual run), a post-check no job needs and no merge waits for
@@ -969,7 +969,7 @@ jobs:
         run: (cd pqzl && ./check_tbox_fixes.sh && sv/check_sv_fixes.sh)
       - name: pqz-vectors --check, pqz_kat.py --check, tamper
         run: |
-          (cd ffi && cargo build --release --features prove --bin pqz-vectors && target/release/pqz-vectors --check)
+          (cd ffi && cargo build --release --features prove,hazmat --bin pqz-vectors && target/release/pqz-vectors --check)
           python3 -I ../smartcontracts/vectors/pqz/pqz_kat.py --check
           (cd ffi && python3 -I vectors/tamper.py)
       - name: cargo test (pqz-stmt, Ligero, pqz-ffi)
@@ -977,6 +977,9 @@ jobs:
           (cd stmt && cargo test --release --features "set-$PQZ_SET")
           (cd pqzh/ligero && cargo test --release --features "set-$PQZ_SET")
           (cd ffi && cargo test --release --features prove,test-hooks -- --test-threads 2)
+          # CLI-UAL-42: the raw decryption is not nameable without hazmat (compile_fail doctests)
+          (cd ffi && cargo test --release --doc)
+          (cd pqzl/rust && cargo test --release --doc)
       - name: fuzz smoke (60 s per target, committed corpora)
         run: |
           sed -i 's/--offline //' fuzz/build.sh
