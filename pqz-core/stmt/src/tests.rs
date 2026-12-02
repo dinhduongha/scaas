@@ -147,7 +147,7 @@ fn lengths_and_constants() {
         );
         assert_eq!(5 + Form::Transfer.stmt_len() + MAX_PROOF_PQZH, 410_757);
     }
-    assert!(345_221 <= MAX_INPUT);
+    const { assert!(345_221 <= MAX_INPUT) };
     assert_eq!(max_proof(&PQZL_ID), Some(98_304));
     // PQZH at every set but n2816-kmax65536 (none of the current Ligero radices divides its q - 1; owner ruling: no PQZH):
     // there PQZH_ID is the zero word, refused

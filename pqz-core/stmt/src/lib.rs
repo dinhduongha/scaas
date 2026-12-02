@@ -416,9 +416,11 @@ fn word_at(b: &[u8], i: usize) -> Word {
 
 /// Every `be8` group of `b` is `< q` (and `b` is a whole number of groups).
 pub fn coeffs_ok(b: &[u8]) -> bool {
-    b.len() % 8 == 0
-        && b.chunks_exact(8)
-            .all(|c| u64::from_be_bytes(c.try_into().unwrap_or([0xff; 8])) < Q)
+    b.len().is_multiple_of(8)
+        && b.as_chunks::<8>()
+            .0
+            .iter()
+            .all(|c| u64::from_be_bytes(*c) < Q)
 }
 
 /// The coefficients of `b` (each `< q`) into `out` (`out.len() * 8 == b.len()`).
@@ -426,8 +428,8 @@ pub fn read_coeffs(b: &[u8], out: &mut [u64]) -> Result<(), Reject> {
     if b.len() != 8 * out.len() {
         return Err(Reject::Length);
     }
-    for (o, c) in out.iter_mut().zip(b.chunks_exact(8)) {
-        let v = u64::from_be_bytes(c.try_into().map_err(|_| Reject::Length)?);
+    for (o, c) in out.iter_mut().zip(b.as_chunks::<8>().0) {
+        let v = u64::from_be_bytes(*c);
         if v >= Q {
             return Err(Reject::Coefficient);
         }
