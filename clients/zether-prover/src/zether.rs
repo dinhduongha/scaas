@@ -71,7 +71,7 @@ pub struct Header {
     pub amount: u64,
     /// Burn only (transfer: 0): the recipient id, a padded address or a derived SIGNING UA (CTR-ZTH-51; word 12).
     pub recipient: [u8; 32],
-    /// Transfer only (burn: 0): 16 fresh random bytes per build, an input of [`derive_s`]; the prove functions draw it.
+    /// Transfer only (burn: 0): 16 bytes per build, hedged ([`draw_salt`], CZT-2), an input of [`derive_s`]; the prove functions draw it.
     pub salt: [u8; 16],
     /// Commit-reveal only (else 0): `keccak256` of the sender memo the payload ends with ([`seal_memo`]).
     pub memo_hash: [u8; 32],
@@ -659,7 +659,7 @@ fn sender_hkdf<C: ZCurve>(x: &Fr<C>, info: &[u8], out: &mut [u8]) {
 }
 
 /// The transfer randomness `s` (CTR-ZTH-30): `OKM mod r`, `OKM = HKDF-SHA256(seed_zether, "ZTX/s/v2" ‖ chainUid ‖ token
-/// ‖ fromUA ‖ be32(sendCounter) ‖ salt, L = 64)`. The salt (16 fresh random bytes per build, re-drawn on `s = 0`) and
+/// ‖ fromUA ‖ be32(sendCounter) ‖ salt, L = 64)`. The salt (16 hedged bytes per build, [`draw_salt`], re-drawn on `s = 0`) and
 /// `sendCounter` are on chain, so the sender rebuilds `s` from its key and chain data alone, remembers no amount, and two
 /// builds at one counter (a retry after a failed transaction) never share `s` (which would leak `v1 − v2` through
 /// `C_aud`). One `s` per transfer, every recipient (owner Z3).
@@ -692,18 +692,73 @@ pub fn derive_t<C: ZCurve>(
     t
 }
 
-/// A fresh salt whose `s` and first `n_t` auditor randomness `t_j` are not 0 (CTR-ZTH-30: re-drawn on 0), and those;
-/// `ZError::Rng` if the RNG fails (early audit CZT-5).
+/// What a build's salt is hedged over besides `x` (early audit CZT-2): the header as the prover holds it before the salt
+/// (binding, counters, fee, beneficiary, expiry), `acc`, the auditor key and every `(Y_j, v_j)`.
+fn salt_context<C: ZCurve>(
+    h: &Header,
+    acc: &Ciphertext<C>,
+    y_aud: &G<C>,
+    legs: &[(G<C>, u64)],
+) -> Zeroizing<Vec<u8>> {
+    let binding = match h.binding {
+        Binding::Direct => [0u8; 33],
+        Binding::Relayed(b) => {
+            let mut o = [1u8; 33];
+            o[1..].copy_from_slice(&b);
+            o
+        }
+        Binding::Unwrap(b) => {
+            let mut o = [2u8; 33];
+            o[1..].copy_from_slice(&b);
+            o
+        }
+    };
+    let mut c = Zeroizing::new(binding.to_vec());
+    for n in [
+        h.chain_id,
+        h.send_counter,
+        h.acc_seq,
+        h.fee,
+        h.valid_until_block,
+    ] {
+        c.extend_from_slice(&n.to_be_bytes());
+    }
+    c.extend_from_slice(&h.beneficiary);
+    c.extend(cat::<C>(&[&acc.c, &acc.d, y_aud]));
+    for (y, v) in legs {
+        c.extend(encode_point::<C>(y));
+        c.extend_from_slice(&v.to_be_bytes());
+    }
+    c
+}
+
+/// A salt whose `s` and first `n_t` auditor randomness `t_j` are not 0 (CTR-ZTH-30: re-drawn on 0), and those;
+/// `ZError::Rng` if the RNG fails (early audit CZT-5). Hedged as the proof nonces are (early audit CZT-2, ZTH §14):
+/// `salt = SHA-512("ZETHER-SALT-v1" ‖ be8(|x ‖ ctx|) ‖ x ‖ ctx ‖ rng16 ‖ be8(i))[..16]` (16 RNG bytes, as before), `ctx` = [`salt_context`], `i` the
+/// draw; a stuck RNG then repeats a salt only for a byte-identical build. The salt stays an opaque on-chain value: recovery,
+/// the statement and the verifier do not change.
 fn draw_salt<C: ZCurve, R: RngCore>(
     x: &Fr<C>,
     h: &Header,
     from_ua: &[u8; 32],
     n_t: usize,
+    ctx: &[u8],
     rng: &mut R,
 ) -> Result<([u8; 16], Fr<C>, Vec<Fr<C>>), ZError> {
-    loop {
+    use sha2::{Digest, Sha512};
+    let mut secret = Zeroizing::new(encode_scalar::<C>(x).to_vec());
+    secret.extend_from_slice(ctx);
+    for i in 0u64.. {
+        let mut r = Zeroizing::new([0u8; 16]);
+        rng.try_fill_bytes(&mut r[..]).map_err(|_| ZError::Rng)?;
+        let mut d = Sha512::new();
+        d.update(b"ZETHER-SALT-v1");
+        d.update((secret.len() as u64).to_be_bytes());
+        d.update(&secret[..]);
+        d.update(&r[..]);
+        d.update(i.to_be_bytes());
         let mut salt = [0u8; 16];
-        rng.try_fill_bytes(&mut salt).map_err(|_| ZError::Rng)?;
+        salt.copy_from_slice(&d.finalize()[..16]);
         let s = derive_s::<C>(x, h, from_ua, &salt);
         // early audit CZT-3: a re-drawn salt's `t` is wiped
         let mut t: Zeroizing<Vec<Fr<C>>> = Zeroizing::new(
@@ -715,6 +770,7 @@ fn draw_salt<C: ZCurve, R: RngCore>(
             return Ok((salt, s, std::mem::take(&mut *t)));
         }
     }
+    unreachable!("2^64 draws")
 }
 
 /// Length of the sender memo of `m` legs: `17 + 40·m` (CTR-ZTH-50).
@@ -827,7 +883,8 @@ pub fn prove_transfer<C: ZCurve, R: RngCore + CryptoRng>(
     let b_prime = (balance as u128)
         .checked_sub(v as u128 + header.fee as u128)
         .ok_or(ZError::BadStatement("insufficient balance"))? as u64;
-    let (salt, s, _) = draw_salt::<C, R>(&key.x, &header, &key.ua(), 0, rng)?;
+    let ctx = salt_context::<C>(&header, &acc, &y_aud, &[(y_to, v)]);
+    let (salt, s, _) = draw_salt::<C, R>(&key.x, &header, &key.ua(), 0, &ctx, rng)?;
     (header.salt, header.memo_hash) = (salt, [0; 32]); // the single format has no memo
     let (vf, sf) = (Fr::<C>::from(v), s);
     let st = TransferStatement {
@@ -1729,6 +1786,7 @@ pub fn prove_transfer_multi_ua<C: ZCurve, R: RngCore + CryptoRng>(
         &header,
         &key.ua(),
         if aud { recipients.len() } else { 0 },
+        &salt_context::<C>(&header, &acc, &y_aud, recipients),
         rng,
     )?;
     let t = if aud {

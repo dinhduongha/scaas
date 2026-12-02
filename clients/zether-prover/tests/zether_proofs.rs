@@ -1574,3 +1574,74 @@ fn rng_failure_is_an_error() {
         assert_eq!(e, ZError::Rng.to_string(), "{cmd}");
     }
 }
+
+/// An RNG stuck on one output (a cloned VM, a forked entropy source).
+struct Stuck;
+impl rand_chacha::rand_core::RngCore for Stuck {
+    fn next_u32(&mut self) -> u32 {
+        7
+    }
+    fn next_u64(&mut self) -> u64 {
+        7
+    }
+    fn fill_bytes(&mut self, d: &mut [u8]) {
+        d.fill(7)
+    }
+    fn try_fill_bytes(&mut self, d: &mut [u8]) -> Result<(), rand_chacha::rand_core::Error> {
+        d.fill(7);
+        Ok(())
+    }
+}
+impl rand_chacha::rand_core::CryptoRng for Stuck {}
+
+/// Early audit CZT-2: the salt is hedged like the proof nonces (`H(x ‖ the build ‖ rng)`): under a stuck RNG two builds at
+/// one `sendCounter` with other amounts never share the salt, so never `s`, a `t_j` or the memo keystream.
+#[test]
+fn salt_hedged_against_a_stuck_rng() {
+    type C = Bls12381;
+    let f = fx::<C>();
+    let single = |v| {
+        prove_transfer(
+            &f.gens,
+            &f.from,
+            header(0),
+            f.to.y,
+            f.aud.y,
+            f.acc,
+            BAL,
+            v,
+            &mut Stuck,
+        )
+        .unwrap()
+        .0
+        .header
+        .salt
+    };
+    assert_ne!(
+        single(5),
+        single(6),
+        "CZT-2: one salt for two amounts (single)"
+    );
+    let multi = |v| {
+        prove_transfer_multi(
+            &f.gens,
+            &f.from,
+            header(0),
+            0,
+            TransferMode::Hash,
+            &[(f.to.y, v), (key::<C>(3).y, 1)],
+            f.aud.y,
+            f.acc,
+            BAL,
+            &mut Stuck,
+        )
+        .map(|r| r.0.header.salt)
+    };
+    let (a, b) = (multi(5), multi(6));
+    assert!(a.is_ok(), "{:?}", a.err());
+    assert_ne!(
+        a.unwrap(),
+        b.unwrap(),
+        "CZT-2: one salt for two amounts (multi)"
+    );
+}
