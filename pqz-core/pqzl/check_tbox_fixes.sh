@@ -49,10 +49,14 @@ hon=$(blk production | grep -c '^honest   generic ACCEPT  fast ACCEPT$' || true)
 prod=$(blk production | grep -c -e '^z21_big  generic REJECT  fast REJECT$' -e '^z1_over  generic REJECT  fast REJECT$' \
     -e '^w_over   generic REJECT  fast REJECT$' || true)
 ctl=$(blk 'control: z21 term' | grep -c '^z21_big  generic ACCEPT  fast ACCEPT$' || true)
+# early audit 2026-12-02 Fable PQL-2: the removed-check controls are required too, so a z1_over / w_over that fails for
+# another reason (the hash) cannot leave its norm check untested
+cz1=$(blk 'control: z1 norm' | grep -c '^z1_over  generic ACCEPT  fast ACCEPT$' || true)
+cw=$(blk 'control: ||(z21, w' | grep -c '^w_over   generic ACCEPT  fast ACCEPT$' || true)
 echo "z21 z21_big: proved $z21/1; production: honest accepted $hon/1, z21_big / z1_over / w_over rejected by both $prod/3;" \
-    "control (z21 term removed) accepts z21_big $ctl/1"
+    "control (z21 term removed) accepts z21_big $ctl/1; controls (z1 / z2 check removed) accept z1_over $cz1/1, w_over $cw/1"
 grep '||z21||' $PB/z21-norm.txt || true
-[ "$z21" = 1 ] && [ "$hon" = 1 ] && [ "$prod" = 3 ] && [ "$ctl" = 1 ] || st=1
+[ "$z21" = 1 ] && [ "$hon" = 1 ] && [ "$prod" = 3 ] && [ "$ctl" = 1 ] && [ "$cz1" = 1 ] && [ "$cw" = 1 ] || st=1
 res P6-Z21 $st
 st=0
 if [ -x $PB/sz/fs_bind ]; then

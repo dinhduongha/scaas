@@ -52,6 +52,13 @@ LIG = "pqz-core/pqzh/ligero/"
 # item 5 (a), early Fable PQH-4 and core L0 review B-6: the compensating-blind cheat, the masks
 BLINDPAY = (CT + ["--test", "attacks", "blind_cannot_pay_for_a_constraint"], LIG)
 MASKS = (CT + ["--test", "attacks", "masks_are_present"], LIG)
+KATP = "smartcontracts/vectors/pqz/pqz_kat.py"
+# item 5 (a), early PQH-2 / Codex PQH-4: the independent checker against the regenerated vectors (n2304-kmax4096)
+KAT = (["python3", "-I", KATP, "--check"], ".")
+# item 5, early Fable PQL-1 (d) / PQL-2: each norm check of the four verifiers red on its own committed fixture
+SVD = (CT + ["--test", "sv_diff", "cheating_rejected"], PR)
+VEC = (CT + ["--features", "hazmat", "--test", "vectors", "cheating_proofs_reject"], PR)
+ORC = (CT + ["--features", "c-oracle,test-hooks", "--test", "oracle_verify", "cheating_eq_c"], PR)
 JS = (["node", "--test", "test/pqz-proofpath.test.js", "test/pqz-three-keys.test.js"], "clients/clientkeys")
 M = [
     # PQH-1: a check that did not run is an error, never the skip
@@ -344,6 +351,85 @@ M = [
         "B-6 ligero.rs: the witness rows' k - l padding points zero",
         [(LIG + "src/ligero.rs", "v.extend((ell..k).map(|_| rng.fq()));", "v.extend((ell..k).map(|_| Fq::ZERO));")],
         MASKS,
+    ),
+    (
+        "PQH-2 pqz_kat.py: the bundle R in the unpacked form",
+        [
+            (
+                KATP,
+                'return salt16 + pack_stored(u) + pack_stored(v_t) + (pack_stored(v_a) if v_a else b"") + word(to_ua)',
+                'return salt16 + u + v_t + (v_a or b"") + word(to_ua)',
+            )
+        ],
+        KAT,
+    ),
+    (
+        "PQH-4 (Codex) pqz_kat.py: the op 7 memoHash without ownTag",
+        [(KATP, 'keccak256(mm + bytes.fromhex(r["memo"]["own_tag"]))', "keccak256(mm)")],
+        KAT,
+    ),
+    (
+        "PQL-2 (Fable) Rust verify_fast: no z1 norm check",
+        [(PR + "src/sv.rs", "    if !l2_le(&zc[..DEG * mq], s.z1bnd) {", "    if false {")],
+        SVD,
+    ),
+    (
+        "PQL-2 (Fable) Rust verify_fast: no z3 norm check",
+        [(PR + "src/sv.rs", "    if !l2_le(&z3c, s.bz3sqr) {", "    if false {")],
+        SVD,
+    ),
+    (
+        "PQL-2 (Fable) Rust verify_fast: no z4 norm check",
+        [(PR + "src/sv.rs", "    if z4c.iter().any(|x| x.unsigned_abs() > s.bz4) {", "    if false {")],
+        SVD,
+    ),
+    (
+        "PQL-2 (Fable) Rust verify_fast: no ||(z21, w - gamma w1)|| check",
+        [(PR + "src/sv.rs", "    if s21 > s.bsq || !l2_le(&wl, s.bsq - s21) {", "    if false {")],
+        SVD,
+    ),
+    (
+        "PQL-2 (Fable) Rust verify: no z1 norm check",
+        [
+            (
+                PR + "src/proof/quad.rs",
+                "    ok &= polyvec::l2sqr(&mut **z1).le(&bnd);",
+                "    ok &= true || polyvec::l2sqr(&mut **z1).le(&bnd);",
+            )
+        ],
+        VEC,
+    ),
+    (
+        "PQL-2 (Fable) Rust verify: no ||(z21, w - gamma w1)|| check",
+        [(PR + "src/proof/quad.rs", "    ok &= l2.le(&p.bsqr);", "    ok &= true || l2.le(&p.bsqr);")],
+        VEC,
+    ),
+    (
+        "PQL-2 (Fable) Rust verify: no z3 norm check",
+        [
+            (
+                PR + "src/proof/tbox.rs",
+                "if polyvec::l2sqr(&mut **z3).gt(&p.bz3sqr) {",
+                "if false && polyvec::l2sqr(&mut **z3).gt(&p.bz3sqr) {",
+            )
+        ],
+        VEC,
+    ),
+    (
+        "PQL-2 (Fable) Rust verify: no z4 norm check",
+        [
+            (
+                PR + "src/proof/tbox.rs",
+                "if polyvec::linf(&mut **z4).gt(&p.bz4) {",
+                "if false && polyvec::linf(&mut **z4).gt(&p.bz4) {",
+            )
+        ],
+        VEC,
+    ),
+    (
+        "PQL-1 (Fable) (d) C pqz_verify_fast: no z1 norm check",
+        [("pqz-core/pqzl/src/pqz_sv.c", "  if (!l2_le (W.zc, DEG * mq, S->z1bnd))", "  if (0)")],
+        ORC,
     ),
 ]
 
