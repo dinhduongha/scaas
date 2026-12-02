@@ -121,6 +121,37 @@ TASKS = {
             "ERR_ASSERTION",
         ),
     ],
+    "6": [
+        (
+            # π_k(ζ) still in PI(ζ), its v^10 / v^11 batch term dropped
+            "cp-no-batch-term",
+            # (prover and verifier both: honest proofs still verify, the forged fixture must be what fails)
+            [
+                (f"{PLONK}/verifier.rs", "    if batch_cp {\n", "    if batch_cp && false {\n"),
+                (f"{PLONK}/prover.rs", "        if batch_cp {\n", "        if batch_cp && false {\n"),
+            ],
+            f"{R_POOL} --test cp cp_eval_must_open_commitment",
+            "forgedCpNotOpened accepted",
+        ),
+        (
+            "cp-absorb-after-beta",
+            [
+                (
+                    f"{PLONK}/verifier.rs",
+                    "    ccp.iter().for_each(|c| t.g1(c));\n    let beta = t.challenge();\n",
+                    "    let beta = t.challenge();\n    ccp.iter().for_each(|c| t.g1(c));\n",
+                )
+            ],
+            f"{R_POOL} --test cp cp_absorbed_before_beta",
+            "cp_absorbed_before_beta",
+        ),
+        (
+            "cp-one-blinder",
+            [(f"{PLONK}/prover.rs", "        let r1 = Fr::rand(rng);\n", "        let r1 = Fr::zero();\n")],
+            f"{R_POOL} --test cp b3_coefficient_fresh_nonzero",
+            "b3_coefficient_fresh_nonzero",
+        ),
+    ],
 }
 
 if __name__ == "__main__":
