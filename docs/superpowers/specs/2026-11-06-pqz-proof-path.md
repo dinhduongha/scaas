@@ -173,15 +173,16 @@ version's chain is `lastDebit` → `prevCounter` → …, one lookup per step (C
 
 ```
 K      = HKDF-SHA256(ikm = pqzKeySeed_v, salt = "", info = "PQZ/owntag/v1", L = 32)
-ownTag = HMAC-SHA256(K, chainUid(32) ‖ token(20) ‖ fromUA(32) ‖ be32(sendCounter) ‖ keccak256(P(u) ‖ P(v_f)))
+ownTag = HMAC-SHA256(K, chainUid(32) ‖ token(20) ‖ fromUA(32) ‖ sendCounter(32) ‖ keccak256(P(u) ‖ P(v_f)))
 ```
 
 - `pqzKeySeed_v` is the seed of the version debited (3g C8); `P(·)` the stored packed form
   ([§4.4](../../contracts/pq-zero-knowledge.md#stored-form)); `u` is `u_0` (op 1, op 7 group 0) or `u′` (burn, refresh, unwrap).
 - **`K` is counter-free on purpose:** one key per seed version; the counter, the location and the ciphertext hash are in the MAC's
   message. `K` is independent of `s`, so a check uses no secret key bit (research §15.3).
-- **Counter width:** `be32`, as CTR-PQZ-19's `info`; `sendCounter` is `uint64`, and a counter at or above 2^32 (four billion
-  debits of one UA) is out of reach; the message also covers the ciphertext hash, so two tags never share an input.
+- **Counter width:** the full 32-byte statement word `H_SEND_COUNTER` (big-endian `uint256`) as it stands, no width
+  conversion and no bound, as CTR-PQZ-19's `info` (owner 2026-12-02, final: [CTR-PQZ-34's Change](../../decisions.md#ctr-pqz-34--owntag-and-the-key-version-tail-on-every-own-debit-bound-by-memohash); this spec
+  first said `be32` of a counter below 2^32); the message also covers the ciphertext hash, so two tags never share an input.
 - **What it proves:** authorship, not inclusion. A tag match says the holder's seed wrote these bytes, not that they are the
   current state of the account. A client never treats a tag match as the latest state, and a migration's credit (a credit, not an
   own `v_f`) is checked by re-encryption (3g KV-11), not by the tag.

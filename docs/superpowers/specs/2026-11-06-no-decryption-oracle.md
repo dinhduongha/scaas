@@ -500,8 +500,9 @@ chose, Fable P2-3). Any other word a source gets wrong fails the verification (l
 #### 4.14.5 `ownTag` and `memoHash` in every debit (C-PP-4)
 
 Every debit command of path (A) and path (B) (op 1, op 7, burn, refresh, unwrap, a migration), after it builds `u` (`u_0` or `u′`)
-and `v_f`: `ownTag` as PP-3 with the debited version's seed and its `sendCounter` (`be32`; a counter at or above 2^32 is
-`Argument`, as `seed_enc`); `memoHash = keccak256(memo ‖ ownTag)`, `memo = salt ‖ sealedMemo` on HASH and empty on BUNDLE, burn,
+and `v_f`: `ownTag` as PP-3 with the debited version's seed and its `sendCounter` (the full 32-byte statement word, no width
+conversion and no bound, as `seed_enc`: owner 2026-12-02, final, [CTR-PQZ-19's Change](../../decisions.md#ctr-pqz-19--message-bound-derived-encryption-randomness); this spec first said `be32`
+with a counter at or above 2^32 `Argument`); `memoHash = keccak256(memo ‖ ownTag)`, `memo = salt ‖ sealedMemo` on HASH and empty on BUNDLE, burn,
 refresh and unwrap (proof-path spec C3). The output carries `ownTag`; the caller puts it in the payload (`PqzTransferArgs` and
 `PqzMultiArgs` after `salt`, `PqzBurnArgs` after `beneficiaryUA`; a node job's `args.ownTag`, NODE-JOB-24's job shape). The
 shared KAT is `smartcontracts/vectors/ua/pq_kat.json` `ownTag` and `memoHash` (proof-path spec C4). Changes §4.10 and T15k: their
