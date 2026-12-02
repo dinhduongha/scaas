@@ -229,7 +229,11 @@ Status: **SPECIFIED**, the node's pool round, nothing built). On a registered to
 `POST /v1/op` takes the pool entries that carry no signer as `call` jobs in `~gateway`, on
 [NODE-JOB-30](job-api.md#NODE-JOB-30)'s wire rows: the PQZ design's step 2 `mtxPoolDepositComplete`,
 `mtxPoolWithdraw`, `mtxPoolWithdrawHidden`, `mtxPoolWithdrawStepA`, `mtxPoolWithdrawStepB` and `mtxPoolLink`
-(its PQP-124), and the Zether design's `mtxPoolWithdraw` and `mtxPoolWithdrawHidden` (its ZAP-84). An end-user SDK has
+(its PQP-124), and the Zether design's `mtxPoolWithdraw` and `mtxPoolWithdrawHidden` (its ZAP-84); and the Zether
+design's signed pool entries (`mtxPoolDepositHidden`, `mtxPoolDepositPublic`, `mtxPoolRagequit`, `mtxPoolSetAspRoot`,
+ZAP-84: a direct call carrying its signer's signature, which the token checks; a Zether UA need not hold a native key;
+controller call 69 of the anonymity specs): the hidden deposit pays this node when its `t.beneficiaryUA` is this node's fee
+recipient and its inner fee meets the quote, the fee-0 ones under NODE-GW-01's fee-0 rule. An end-user SDK has
 no job API (NODE-ADM-06), and a wallet must not send a spend from its own account, so this is the anonymous spend's
 door. The proof is the authority: there is no signature to pre-check. The checks, in order, each NODE-JOB-30's rule:
 the named fields parsed and bounded (`HEX_ARGS_REFUSED`); the job pays this node, the entry's bound `relayer` naming it
@@ -247,8 +251,10 @@ all or none; on a link token a withdraw or step A without its link pays nothing 
 (`POOL_FEE_BELOW_QUOTE`). A PQZ entry on an `OFFCHAIN` token carries its `pqz_verdict`
 ([NODE-JOB-34](job-api.md#NODE-JOB-34)): the node renews a `poolNoteOut` verdict on its own lane key, never a step
 2's, to which no namespace of the depositor can attach a request ([NODE-JOB-35](job-api.md#NODE-JOB-35)), so the SDK
-submits a door-A step 2 again with a fresh verdict once its own stops being usable. The signed pool entries (the
-deposits, the ragequit, the ASP root, the exclusion) stay jobs of a namespace with the grant. Never on the mesh.
+submits a door-A step 2 again with a fresh verdict once its own stops being usable. The PQZ design's signed pool entries (its
+deposits, ragequit, ASP root) and both designs' exclusions stay jobs of a namespace with the grant (the PQZ ones have
+their `UAEnvelope` twins on the ordinary signed door). `GET /v1/gateway` (NODE-GW-05) lists, per pool token, whether
+this gateway takes the fee-0 entries (PQZ step 2, the Zether fee-0 signed entries) under its fee-0 rule (controller call 69). Never on the mesh.
 Pins (build tests): a PQZ withdraw bound to this node's lane at its quote queued, the same bound to another address
 `RELAYER_NOT_OURS` and one below the quote `POOL_FEE_BELOW_QUOTE`, zero sends each; a Zether withdraw whose `relayer`
 is this node's fee recipient queued and one naming another refused; a PQZ step 2 queued on a `private` chain and

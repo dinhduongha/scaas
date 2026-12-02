@@ -815,6 +815,10 @@ controller call the owner may override; each for both designs where it says so, 
     exclusion path) is exported by the `ua-rs` facade as public calls, read against PQP-119's hash rows, and the SDK
     calls them; CLI-SDK-01 is kept (no hash a byte format fixes is computed in SDK code). Both designs (PQP-115,
     SDK PQP-92; review X-5).
+69. The gateway door (`POST /v1/op`) also takes the Zether design's signed pool entries (hidden and public deposit,
+    ragequit, ASP root): direct calls carrying their signer's signature, which the token checks, since a Zether UA need not
+    hold a native key; the hidden deposit pays the node through `t.beneficiaryUA`, the fee-0 ones under NODE-GW-01's fee-0
+    rule; `GET /v1/gateway` lists which fee-0 pool entries a gateway takes (review R2-X-1, R2-X-2, 2026-12-02).
 
 ## 18. Open questions for the owner
 

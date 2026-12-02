@@ -256,7 +256,8 @@ receipt, reads `depositNo` from the `poolDepositAt(ua, i)` whose record's `commi
 (review P-7: two wallets of one UA may each send a step 1 in the same block), proves step 2, records its `proofHash`
 with the statement (PQP-94's handoff check) and sends it on a path NODE-JOB-30 names for step 2 (a gateway's door,
 [NODE-GW-03](../../node/gateway.md#NODE-GW-03), controller call 65; a job-API submitter; or self-relay from a native
-payer: step 2 is unsigned). **Before step 1** the SDK requires one such path for step 2, else it refuses the whole
+payer: step 2 is unsigned). **Before step 1** the SDK requires one such path for step 2 (a gateway counts only when its `GET /v1/gateway` lists
+that it takes step 2 for this token, review R2-X-2), else it refuses the whole
 operation `SubmitPathNone` ([CLI-SDK-09](../../clients/scaas-sdk.md#CLI-SDK-09)) with zero sends (review X-2: a funded
 step 1 with no step-2 path leaves the credit in the sink). A failure of step 2 is retried with no deadline (on `OFFCHAIN` a quorum raised over the cap after
 step 1 is waited out without broadcasts, §18 Q9 = (a), PQP-94; an expired verdict is renewed over the same proof,
@@ -754,7 +755,7 @@ does not match):
 | scanning | `pqz_anon_scan`, `pqz_anon_notes` | token; under `NAMED_ASP` each posted root's leaf list from the caller, with its size limit (PQP-92) | notes and their states (PQP-117) | `AspListRefused` (local, the list dropped, PQP-92) |
 | a replacement opening | `pqz_anon_import_opening` (payee), `pqz_anon_resend_opening` (payer: the opening sealed to the request's custody version, PQP-39) | token, the opening or the delivery's position | the merged note; the bytes for any off-chain channel | `OpeningRefused` (local only, PQP-92) |
 | payment KEM version | `pqz_anon_publish_kem` | own UA, version | operation (PQP-80; the registry's `setPaymentKemKey`, relayed by the gateway's registry writes, [NODE-GW-03](../../node/gateway.md#NODE-GW-03)) | — |
-| group custody (PQP-90, PQP-112; review X-6) | `pqz_anon_custody_attest` (the building member), `pqz_anon_custody_check` (each cosigner, before it approves the group's deposit or KEM version) | the `msig`, the role (1 the deposit, 2 the family-2 KEM record) and the record's digest; the attestation | the `PqzPoolCustody` attestation; the attesting member, shown with who can spend, recover and ragequit (PQP-90) | `CustodyAttestationRefused` (it does not verify, names another member than the proposal's builder, or binds another record digest; the cosigner approves nothing) |
+| group custody (PQP-90, PQP-112; review X-6) | `pqz_anon_custody_attest` (the building member), `pqz_anon_custody_check` (each cosigner, before it approves the group's deposit or KEM version) | the `msig`, the role (1 the deposit, 2 the family-2 KEM record) and the record's digest; the attestation | the `PqzPoolCustody` attestation; the attesting member, shown with who can spend, recover and ragequit (PQP-90) | `CustodyAttestationRefused` (it does not verify under the member's registered key, names no member of that `msig`, or carries another digest than the one asked (PQP-90's vector; review R2-X-3; the cosigner approves nothing) |
 | issuer and ASP | `admin::pqz_anon_exclude`, `admin::pqz_anon_post_asp_root` | token, deposit number and `ref`; root | operation (direct, or the router's `mtxPqzPoolExclude`, CTR-GOV-34) | — |
 | auditor | `pqz_anon_audit_scan`, `pqz_anon_audit_export`, `pqz_anon_audit_import` | token; the export | amounts, endpoints and links read; the three unread cases of PQP-36 | — |
 
