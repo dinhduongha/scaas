@@ -1803,8 +1803,9 @@ struct PqzVerdictRequest {
 
 /**
  * A registration carrying its PQZ key's proof as the SDK quoted it at prepare (owner 2026-11-20): one transaction, or two
- * (`register` without the proof, then `storePqzPop`, F22's restart-safe flow) when the one transaction's gas is above half
- * the chain's block gas limit or its regular gas above the per-transaction cap; each step's gas and the total.
+ * (`register` without the proof, then `storePqzPop`, F22's restart-safe flow) when the one transaction's gas is above 66 %
+ * of the chain's block gas limit (owner 2026-12-02, was half) or its regular gas above the per-transaction cap; each
+ * step's gas and the total.
  */
 struct RegistrationGas {
     /**
@@ -1833,7 +1834,7 @@ struct Limits {
     std::string max_fee_per_gas;
     /**
      * the total cap of a transaction's gas limit, regular + EIP-8037 state gas (ARCH-POS-33): `None` the chain's block gas
-     * limit (half of it where a rule names half the block: a registry write's step, a group registration); a value lowers it
+     * limit (66 % of it where a rule names the block share: a registry write's step, a group registration); a value lowers it
      */
     std::optional<uint64_t> max_gas;
     /**
@@ -8438,9 +8439,9 @@ protected:
 };
 
 /**
- * A registration step whose gas (regular + state) is above half the chain's block gas limit (owner 2026-11-20): a
- * registration carrying its PQZ key's proof above it goes in two steps, and a step above it alone is refused, nothing
- * sent.
+ * A registration step whose gas (regular + state) is above 66 % of the chain's block gas limit (owner 2026-11-20,
+ * 2026-12-02): a registration carrying its PQZ key's proof above it goes in two steps, and a step above it alone is
+ * refused, nothing sent.
  */
 struct GasAboveBlockShare: SdkError {
 

@@ -2264,7 +2264,7 @@ async fn e2e_pqz_debit_on_a_node() {
         }
     };
     // the registrations on the capped chain profile (owner ruling 2026-11-20): quoted from the gas table's rows, one transaction
-    // when it fits (whole <= 50 % of the block gas limit, regular <= the cap), else `register` then `storePqzPop`
+    // when it fits (whole <= 66 % of the block gas limit, regular <= the cap), else `register` then `storePqzPop`
     let (sdk, seed) = open(Some(1 << 24)).await;
     let payer = KeyRef::Native {
         seed: seed.clone(),

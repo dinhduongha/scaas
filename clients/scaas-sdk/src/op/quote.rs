@@ -356,6 +356,12 @@ pub(crate) fn above_caps(
     Ok(())
 }
 
+/// The block share a registration step is held to (owner 2026-12-02, was half; ARCH-POS-33): 66 % of the block gas limit
+/// `limit`, rounded down, in integers that cannot overflow.
+pub(crate) fn block_share(limit: u64) -> u64 {
+    limit / 100 * 66 + limit % 100 * 66 / 100
+}
+
 /// The regular cap (ARCH-POS-33): the lower of `Limits::max_regular_gas` and the chain profile's `tx_gas_cap`; `None` where
 /// neither names one.
 pub(crate) fn regular_cap(

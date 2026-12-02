@@ -217,7 +217,7 @@ answering endpoint reports it (the `latest` header, under the chain profile's re
 `Limits::max_gas` pins it (wave-2 review E-3; the money bound, `max_cost`, is the configuration's). `max_fee_per_gas` and
 `max_cost` are 1 to 78 ASCII digits, else `Argument` where the `Sdk` and a user profile's settings open (review E-1: a user profile's cap
 compared with them as text then only lowers). A quote handed back to `submit_native_send` or `submit_registry_write` is held to
-both caps again (review B-5; a `regular_gas` of 0 read as the gas limit, re-review E-2), a registration's to half the block too
+both caps again (review B-5; a `regular_gas` of 0 read as the gas limit, re-review E-2), a registration's to 66 % of the block too
 (re-review B-4); a tree plan's limits are the same two caps (`pqchat_tree_limits`, review B-6). A self-relay whose
 simulation is refused (`SimRefused`, never broadcast) gives its payer nonce back, so the payer's next quote takes it (EXTRA
 (l) of the wave-2 round; a `sent` row refused at a resend's simulation gives nothing back, re-review X-1; a broadcast holds its
@@ -227,11 +227,12 @@ characters, shown, never parsed, cut and stripped of control and format characte
 rows (re-reviews E-1, F-1) (EXTRA (i); BUILT, `src/op/tests.rs` `sim_refused_is_written_and_followed`). The quote's `regular_gas` comes from the rows' `regular` figures;
 without a measured row (a native send's estimate, the app's figure, a registry write without its row) the whole estimate is the
 regular figure, the safe side, and the quote's `gas_from` names the estimate or the app's figure as its base. A registration
-carrying its PQZ key's proof goes in two steps when one does not fit, each step also held to half the block gas limit (the total
-cap's default where a rule names half the block), `GasAboveBlockShare` (owner 2026-11-20). A registration carrying
+carrying its PQZ key's proof goes in two steps when one does not fit, each step also held to 66 % of the block gas limit (the total
+cap's default where a rule names the block share), `GasAboveBlockShare` (owner 2026-11-20; 66 %, was 50 %, owner 2026-12-02,
+[ARCH-POS-33](../decisions.md#ARCH-POS-33)). A registration carrying
 payment KEM entries (`attrs.paymentKems`, owner 2026-12-02; SPECIFIED, the anonymity designs' ZAP-54) splits the same way:
 the entries are taken out first, then the proof; sent as `register`, `storePqzPop`, then one `setPaymentKemKey` per
-entry, each step held to the same (the block share is [ARCH-POS-33](../decisions.md#ARCH-POS-33)'s). `ProfileSdkConfig::limits` sets an
+entry, each step held to the same share. `ProfileSdkConfig::limits` sets an
 `Sdk`'s limits on a user profile (`None`: the user profiles'), and the user profile's settings only lower them
 (`tests/user_profile.rs` `profile_sdk_config_limits_lowered_by_the_settings_only`). A payer that is an
 EIP-7702 designator is `PayerDelegated`; the payer's address is linked on chain to the subject, and a holder without a native key has no
@@ -274,7 +275,7 @@ Nethermind copy, `runs/2026-11-20-m20-nethermind-summary.txt`: 45 landed in ever
 refused in another as the node's estimate moved with the chain's state, 47, 48 and 64 refused). A larger group is refused
 `GasAboveTxCap` before anything is signed or sent, and the app splits it into smaller groups (a group is one UA; there is no
 two-step `registerBlsMulti`). The contract's cap stays 64 ([CTR-UA-52](../contracts/accounts.md#CTR-UA-52)); a chain without
-that per-transaction cap holds the registration to half its block gas limit and `Limits::max_gas` only, up to the 64.
+that per-transaction cap holds the registration to 66 % of its block gas limit (was half, owner 2026-12-02) and `Limits::max_gas` only, up to the 64.
 
 <a id="CLI-SDK-18"></a>**CLI-SDK-18** — **An operation ends only on a chain fact** (follows [CLI-RPC-09](scaas-rpc.md#CLI-RPC-09);
 BUILT: plan T10, T11b, `src/op/follow.rs`, `src/op/tests.rs`, `tests/wallet.rs`, `soroban_ops.rs`; PLANNED (review 2026-11-20,
