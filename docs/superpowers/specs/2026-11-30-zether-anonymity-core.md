@@ -388,8 +388,8 @@ and the key's digest (ZAP-9); CI verifies the phase 1 (the Zcash chain and our u
 and the final phase 2 (every contribution's checks from the circuit's initial phase-2 state), then reproduces from them
 and the deposit circuit the exact verifying key and commitment bases and compares the digest; a fixture with another
 valid phase-2 output (a second run over the same phase 1 and circuit) fails. **Crate (spec
-review A-17):** the candidate `legogroth16` 0.18.0 is on arkworks 0.4 while `jf-plonk` 0.8.0 is on 0.5: two arkworks
-majors in one prover, a second ARCH-POS-30 exception, and no audit found [cited, research note §11.1]; the option is built only
+review A-17):** the candidate `legogroth16` 0.18.0 is on arkworks 0.4 while `jf-plonk` 0.8.0 is on 0.5 and
+`zether-prover` on 0.6 (ZAP-74): a third arkworks major in `ua-rs`'s `zether` feature, a second ARCH-POS-30 exception, and no audit found [cited, research note §11.1]; the option is built only
 with a crate on the prover's arkworks major or with that exception written, and its library is UNAUDITED as Jellyfish.
 
 ## 20. Implementation homes, vectors and gate steps (SPECIFIED)

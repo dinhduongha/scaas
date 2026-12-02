@@ -45,7 +45,9 @@ OS2IP(HKDF-SHA256(ikm = poolSeed, salt = ∅, info, L = 64)) mod r` (64 bytes as
 on a result 0, `u32be(c)` is appended to `info`, `c` from 1 up, until it is non-zero; a vector at each. `nk_0 =
 F("SCAAS-ZAP-NK-V1" ‖ chainUid ‖ token(20) ‖ u32be(0))` for own notes and, for a receiving address `k ≥ 1` (gap limit
 20 per payment KEM version), `nk_k = F("SCAAS-ZAP-NK-V1" ‖ chainUid ‖ token(20) ‖ u32be(k) ‖ u64be(kemVersion))`: the
-address is bound to the payment KEM version it is issued with (spec review R-6). The payment request's recipient UA is
+address is bound to the payment KEM version it is issued with (spec review R-6). The gap limit binds issuance only (the
+next unused `k` a request may name); a delivery seals its `k` (ZAP-55), so an opening never searches and never refuses
+a sealed `k` for its size (review U-11). The payment request's recipient UA is
 the UA whose `poolSeed` derives `a_k`, and the KEM record it names is that UA's own `zether-pool` record (ZAP-54), so a
 wallet with several UAs knows which seed rebuilds the leaf. **One seed for both** (Codex RR-8): the request builder
 derives `paymentKemSeed` for that UA and version from the same BIP-39 seed as `a_k`, rebuilds the KEM public key and
@@ -103,19 +105,41 @@ hashes only after the proofs and Σ links exist (§5's two digests).
 | public deposit | `ZetherPoolDepositPublic` | `PURPOSE_ZETHER_POOL` | the depositor: any registered SIGNING UA or `msig` (an ML-DSA kind only through the registry's cache or a precompile) | ZAP-17 |
 | ragequit | `ZetherPoolRagequit`, nesting its statement | `PURPOSE_ZETHER_POOL` | the label's recorded depositor; in the cooperative exit the note's owner proves and the depositor signs | ZAP-22 |
 | ASP root | `ZetherPoolAspRoot` | `PURPOSE_ZETHER_POOL` | `aspUA`, a registered UA | ZAP-26 |
-| exclusion, relayed | `UAZetherPoolExclude` | the router's: domain `("SCaaS GovernanceRouter", "1", chain id, router, chainUid)`, `PURPOSE_METATX`, fee mode `NONE`, for a derived id the nonce `mtxNonceFor(target, …)` on `registryFor(target)` (CTR-GOV-33, [CTR-GOV-34](../../decisions.md#CTR-GOV-34); review X-12) | a holder of bit 5 `FREEZE` | ZAP-25, CTR-GOV-34 |
+| exclusion, relayed | `UAZetherPoolExclude` | the router's: domain `("SCaaS GovernanceRouter", "1", chain id, router, chainUid)`, `PURPOSE_METATX`, fee mode `NONE`, for a derived id the nonce `mtxNonceFor(target, …)` on `registryFor(target)` (CTR-GOV-33, [CTR-GOV-34](../../decisions.md#CTR-GOV-34); review X-12) | a holder of bit 5 `FREEZE` | ZAP-25, CTR-GOV-34 (its vectors include a relayed digest with a non-zero unbound `relayer` and `feeRecipient`, review X-1) |
 | payment KEM version | `UAPaymentKemRecord` with family 1 | `PURPOSE_PAYMENT_KEM` | the UA itself, any kind that signs `uaMessage`, a Zether UA's Schnorr included | ZAP-54 |
 | custody attestation | `ZetherPoolCustody` | `PURPOSE_ZETHER_POOL` (a native member: the typed digest) | the building member, as itself | ZAP-53 |
 | withdraws (both entries) | none: their authority is the proof of `nk` (ruling 5) | — | — | ZAP-20, ZAP-62 |
 
 **Inside the key worker** (no export): `poolSeed` and every derivation of ZAP-53, the payment KEM key and its
-decapsulation (ZAP-54), the delivery's sealing and opening and the creator memo (ZAP-55). **Proving** runs in `ua-rs`'s
+decapsulation (ZAP-54), the delivery's sealing and opening and the creator memo (ZAP-55), and **a received note's `ρ`**
+(ZAP-55): the facade opens it, keeps it in `ua-rs`'s vault keyed `(pool, leafIndex)` (where ZAP-54's import keeps a
+resend) or re-opens the delivery record when the vault lacks it, and never returns it (under `CREATOR` a received `ρ`
+gives every nullifier of the line; review U-3). **Proving** runs in `ua-rs`'s
 `zether` facade (`zether-prover`, BLS12-381 only): the transfer proof to `H_pool`, the deposit proof, the withdraw and
 ragequit proofs, every Σ link and opening PoK with its nonces drawn inside (ZAP-68); the caller names the entry, the
 token, the note by its public position and the payout, and the facade derives the witness itself and returns the proofs
 and public outputs, never a secret ([CLI-UAL-20](../../clients/ua-libraries.md#CLI-UAL-20) … CLI-UAL-26 for every new
-decrypting call). The facade takes the proving keys only from the release's pinned transcript, checked against
-`POOL_TRANSCRIPT_SHA256` (ZAP-9) before use.
+decrypting call). **Proving keys** (review U-7): the PLONK keys come from the release's pinned transcript (≈ 1.6 MB),
+which reaches the I/O-free library ([CLI-UAL-27](../../clients/ua-libraries.md#CLI-UAL-27)) as a byte input the caller
+supplies; the facade checks its sha256 against `POOL_TRANSCRIPT_SHA256` (ZAP-9) before use and refuses otherwise.
+LegoGroth16 (circuit 19) is not built (the L0 plan's call 9): the facade refuses to prove it, and the pin of its
+proving key (`LEGO_PHASE1_SHA256`, `LEGO_PHASE2_SHA256`, ZAP-9) is PLANNED with that option. **Arkworks majors**
+([ARCH-POS-30](../../decisions.md#ARCH-POS-30); review U-8): the `zether` feature carries two, `zether-prover` on
+arkworks 0.6 and the pool crate `zether-pool` on 0.5, held there by `jf-plonk` 0.8.0 (git tag `jf-plonk-v0.8.0`, commit
+`b33995b6`; settled 2026-12-02 by `cargo tree` on a scratch crate: every `ark-*` it pulls resolves to 0.5.x, its
+workspace manifest requiring `0.5` for each, no 0.4 and no 0.6), under the ARCH-POS-30 exception for `ark-*` 0.5 in
+`scripts/deps_exceptions.toml` with its `path` extended to the pool crate (the L0 plan's call 1: ends with a Jellyfish
+release on arkworks 0.6, review 2027-02-28). The two crates exchange bytes only, so no arkworks type crosses between
+them or into the facade's key types (CLI-UAL-24); a LegoGroth16 crate on arkworks 0.4 would be a third major (ZAP-43).
+
+**The reading calls** (review U-3), each over a named location and raw words (CLI-UAL-21), each returning public
+outputs only: **`poolScan`** (ZAP-56's scan: the decapsulation with each own family-1 version, the open, the leaf
+rebuild with `a_k`) returns per accepted note its position, `v`, `label`, `passed`, `k` and its nullifier, the one
+secret-derived value it returns, for matching in the spend pages; **`poolRecover`** (the recovery above: own deposits,
+each note's line with `ρ′`, `wMemo`'s inverse, the creator memo's open checked against the leaf, received hidden
+credits) returns positions, values, labels, `passed`, `k`, the nullifiers the traversal matches and a recovered `w`,
+never `ρ`, `ρ′`, `nsec`, an owner `a` or a pad; **`poolImport`** takes a replacement opening (ZAP-76's wire form),
+checks it as ZAP-54 says, keeps it in the vault and returns its position and `v`.
 
 <a id="ZAP-75"></a>**ZAP-75 — What is shown before each signature** (the terms checked and then signed,
 [CLI-SGN-27](../../clients/signers-clientkeys.md#CLI-SGN-27); every named field decoded, the nested transfer included,
@@ -135,12 +159,28 @@ wallet rules:
 The withdraws are approved, not signed: the SDK's confirmation ([CLI-SDK-09](../../clients/scaas-sdk.md#CLI-SDK-09))
 shows the leg, the recipient, the amount (or "hidden" with its value), the relayer and fee, under `CREATOR` an in-pool
 transfer and that the rest of the note leaves the pool in the same transaction (ZAP-33), and ZAP-52's warnings
-(a full public withdraw of a known value, a recipient linked to the depositor).
+(a full public withdraw of a known value, a recipient linked to the depositor). **The cooperative ragequit's owner
+proof** (ZAP-22; review U-6) is approved, not signed: the owner's facade proves only after a confirmation row naming
+the label's depositor as the payee of the whole note and the note's value, no other terms; the call takes those two
+shown terms as named fields and refuses (`Argument`, no proof) when they differ from the depositor of the label's
+record and the note's value it rebuilds.
 
 <a id="ZAP-76"></a>**ZAP-76 — The signer's surface and its wrappers.** `ua-rs` exports, under its `zether` feature: the
 builders and both digests of every struct of §5 and of `UAZetherPoolExclude` and `ZetherPoolCustody`; the signing calls of
 ZAP-74 on a key handle; the payment request's issuance check (ZAP-53's same-seed check) and the payer's checks
-(ZAP-54, ZAP-55); the delivery's seal and open; the proving calls of ZAP-74. Every signer wrapper (`ua-c`, `ua-cxx`,
+(ZAP-54, ZAP-55); the delivery's seal; the proving calls and the reading calls of ZAP-74 (`poolScan`,
+`poolRecover`, `poolImport`); nothing else that touches a secret (review U-3). **Wire forms** (review U-10): the
+payment request and the off-chain resend come from another party, so the facade takes each as named fields of fixed
+length and refuses by length before any parse (`Argument`). A payment request (ZAP-55): `chainUid` (32 B), `token`
+(20 B), `recipient` (32 B), `family` (`u8`, 1), `kemVersion` (`u64`), `kemPkHash` (32 B), `k` (`u32`), `a_k` (32 B,
+`< r`). A resend (ZAP-54's import): `chainUid`, `token`, `leafIndex` (`u64`), `kemVersion` (`u64`, the request's),
+`kemCt` (1,600 B), `sealed` (93 B); ZAP-79's delivery rows carry each form and its malformed variants (every field one
+byte short and one long). **Tests** (review U-13): each guard of this layer has a negative that can fail, beside its
+positive control, and a killed mutant run through `scripts/mutant_guard.py`: the issuance check (ZAP-53's two-member
+vector), the custody attestation check (ZAP-53's vector), the display check (a shown term that differs from the
+struct, ZAP-75, the cooperative ragequit's row included), the proving-key digest (a transcript one byte off refused; a circuit-19 request refused),
+the wire forms' length checks. `ua-rs`'s derivation and delivery vector tests also run on wasm32 under Node, through
+the harness of the FN-DSA gate ([CLI-UAL-66](../../clients/ua-libraries.md#CLI-UAL-66)). Every signer wrapper (`ua-c`, `ua-cxx`,
 `ua-qt`, `ua-cs`, `ua-py`, `ua-go`, `ua-dart`, `ua-dart-frb`) adds the builders, digests and signing calls beside its
 Zether calls (a facade adds custody and the ABI, no cryptography, [CLI-UAL-06](../../clients/ua-libraries.md#CLI-UAL-06))
 and reads ZAP-79's typed, derivation and delivery rows in its test. An app reaches these calls through the SDK's

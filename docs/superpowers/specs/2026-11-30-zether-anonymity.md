@@ -381,7 +381,7 @@ every layer reads the same rows (AGENTS.md: a reproducer alone is a defect):
 | transcripts (ZAP-70: `st` after every absorb and each challenge), Σ links and opening PoKs | `zether-prover` | `zether-prover`, the Solidity verifiers (forge), `ua-rs` |
 | proofs per circuit variant (under the product transcript, and under a test SRS marked insecure), the forged `+ r` proofs, the per-element point fixtures | `zether-prover` | the Solidity verifiers (forge), `zether-prover` |
 | verifying keys, CP bases and the key-digest preimages per proof system | the key generator of ZAP-42 (3) | the deploy scripts, forge, CI |
-| delivery records and creator memos (fixed KEM test keys, AEAD) and their malformed forms; payment requests | `clientkeys` | `ua-rs`, every `ua-*`, the SDK |
+| delivery records and creator memos (fixed KEM test keys, AEAD) and their malformed forms; payment requests and the off-chain resend in ZAP-76's wire forms, each with its malformed forms (review U-10) | `clientkeys` | `ua-rs`, every `ua-*`, the SDK |
 
 Every signer wrapper (`ua-c`, `ua-cxx`, `ua-qt`, `ua-cs`, `ua-py`, `ua-go`, `ua-dart`, `ua-dart-frb`) reads the typed,
 derivation and delivery rows in its own test. A changed row moves every reader in one commit.

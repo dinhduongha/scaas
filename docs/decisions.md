@@ -1318,6 +1318,16 @@ spec's §17, the review's calls 48-52, the owner may override; owner: no; status
 - **Step 1's relayed twin signs `UAPqzPoolDepositHidden`** (call 60, review R2-X-1); **the public deposit and the ASP
   root are direct `call` rows** with no envelope (call 61, review R2-X-4).
 
+Change (controller, 2026-12-02, the anonymity `ua-rs` layers' review, `scratchpad/anonymity-uars-review-20261202-0029/`;
+controller call 62 of the PQZ spec's §17, the owner may override; owner: no; status: SPECIFIED in the
+[PQZ `ua-rs` layer](superpowers/specs/2026-11-30-pqz-anonymity-ua-rs.md#PQP-90)):
+- **The PQZ pool seed is keyed by the note owner's UA** (call 62, review U-1): `poolSeed = HKDF-SHA256(ikm = BIP-39
+  seed, salt = "scaas.ua.pq.v1", info = "scaas.pqz-pool.v1" ‖ ua, L = 32)`, the Zether design's rule (ZAP-53), one rule
+  in both designs, replacing the account and index in the info, which named no account and index per UA and let two
+  UAs on one seed issue the same address. For an `msig` UA the seed is the building or issuing member's, keyed by the
+  `msig`'s UA, as the opening KEM key of a scoped record (CLI-SGN-50); a restore rebuilds every address secret from the
+  mnemonic and the UA.
+
 <a id="ARCH-POS-32"></a>
 ### ARCH-POS-32 — A round's end-of-round full matrix runs on CI by manual dispatch; the machine runs only what CI lacks
 - old: — · status: current · owner: yes · date: 2026-11-29 · normative: decisions.md#ARCH-POS-32 · superseded-by: —
@@ -3699,7 +3709,9 @@ role holder with a sibling chain's word `ChainUidMismatch`, nothing written and 
 (`GrantExpired`); a one-use grant spent on one deposit and refused on a second (`GrantExhausted`); `ref = 0`
 (`RefRequired()`); the own word as the control. **Encoding vectors:** the empty `path` (`keccak256("")` as EIP-712
 encodes an empty array, the form used where `poolAssocStep() = 2`), and refusals of a `path` of 31 or 33 digests and of
-a `siblings` array of the wrong length in the node's guard. **Node rows:** the PQZ row is written in
+a `siblings` array of the wrong length in the node's guard; per op, a relayed digest built with a non-zero `relayer`
+and `feeRecipient`, which fee mode `NONE` leaves unbound, equal to the zeroed form (`MetaTxLib.canon`; controller
+addition 2026-12-02, the anonymity `ua-rs` layers' review X-1). **Node rows:** the PQZ row is written in
 [NODE-JOB-30](node/job-api.md#NODE-JOB-30); the Zether row comes with the node's round for the Zether design (its
 ZAP-57).
 

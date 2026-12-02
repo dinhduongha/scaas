@@ -377,7 +377,8 @@ again. An excluded note stays in the wallet with its exit, its depositor's rageq
 dropped. **Per record** from the last position: decapsulate with each own `pqz-pool` payment KEM version (every version of
 `paymentKemVersions(ua, 2, …)`, PQP-80) and open under the record's anchor (PQP-81); take `(v, β, ρ, k, depositNo)` (the
 record's `depositNo` for a deposit, the sealed one for a pass), rebuild the leaf with `a_k` and accept only
-if it equals `leaves[leafIndex]`; a note whose nullifier is in the spend pages is followed to its change (PQP-91), never
+if it equals `leaves[leafIndex]` (all inside `ua-rs`'s `poolScan`, PQP-112: the SDK receives the position, `v`, `β`,
+`k`, the deposit number and the nullifier; `ρ` and `seedLeg` stay in the facade); a note whose nullifier is in the spend pages is followed to its change (PQP-91), never
 shown at its old value. On an opening token a hidden deposit's record also passes **the payee's sink check** (Codex
 ALL-5, RR-2, PQP-20): with the sealed `seedLeg` the wallet re-encrypts the step-1 credit's sink leg (`u`, `v_t` under
 `pk_pool`) to the sealed `v`'s digits and compares byte for byte, and, exactly when the step-1 blob carries the auditor

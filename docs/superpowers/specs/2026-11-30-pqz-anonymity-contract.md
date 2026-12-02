@@ -598,7 +598,8 @@ auditor decrypts a proven ciphertext in state: CTR-PQZ-24's ordinary flow, not a
 where the precompile verified the proof. **On an `OFFCHAIN` token** (Codex ALL-3, ARCH-POS-13) a verifier's signature,
 not a proof, admitted the ciphertext, and the auditor's key stays under ARCH-POS-13 on every such token but an own-key
 token without the opening (its Change); so, one rule for every `OFFCHAIN` token, the auditor's tool applies its PQZ key to a link
-ciphertext **only after it has verified an op-14 proof itself** (`pqz-offchain`, the verifier's own code): the statement
+ciphertext **only after it has verified an op-14 proof itself** (`pqz-offchain`, the verifier's own code; in
+`ua-rs`'s `poolLinkRead`, PQP-112, the same `pqz-ffi` dispatch, which refuses otherwise with the key unused): the statement
 rebuilt from **current canonical state** (Codex R3-6), whose inputs are immutable once the link lands: `π`, the settled
 link record's `linkCommit`, `auditorEpoch` and recorded key version, the epoch auditor's key at that version (registry
 key records are never deleted, CTR-UA-42 / CTR-UA-43) and the ciphertext at the record's pointer; read under
