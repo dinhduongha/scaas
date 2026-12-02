@@ -933,7 +933,7 @@ note-only request (PQP-90): a hidden PQZ-account payout still takes an off-chain
 It includes ZAP-54's **payment KEM entry at UA registration** (owner 2026-12-02; owner: yes): `register`'s
 `attrs.paymentKems` carries the family-2 shared version (version 1) as a `UAPaymentKemAttr` with `family = 2`, checked
 and stored as `setPaymentKemKey`, outside the PoP; its gas row, the auto-split into a following `setPaymentKemKey`, the
-wallet's default (both families on, the user may switch one off) and the first-receive fallback are ZAP-54's, one rule
+wallet's default (both families on, the user may switch one off; a group UA none, controller call 87) and the first-receive fallback are ZAP-54's, one rule
 for both families.
 
 <a id="PQP-81"></a>**PQP-81 — The delivery record** (the PQZ anonymity spec's own plaintext and layout, ZAP-54's KDF).

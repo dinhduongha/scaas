@@ -43,7 +43,10 @@ on them. One mechanism serves inbound subsidies ("to wallet W, value ≥ X ⇒ f
 control. The gas a policy books and caps is the transaction's whole charged gas, regular **plus** EIP-8037 state gas,
 as its receipt charges it (`gas_used × effective_gas_price`, BUILT); a policy that budgets by gas units counts the same sum, so a
 state-heavy job (a 64-member `registerBlsMulti` ≈ 28 M, [CTR-UA-52](../contracts/accounts.md#CTR-UA-52)) is priced in full, never
-by its regular part (SPECIFIED for the state part: no test yet books a job with state gas).
+by its regular part (SPECIFIED for the state part: no test yet books a job with state gas). A registration with the anonymity designs' payment KEM entries (on by default, SPECIFIED, owner 2026-12-02;
+ZAP-54 of the Zether anonymity design) costs several times a plain one and, relayed split, comes as up to two more
+`setPaymentKemKey` jobs; a registration policy and the per-chain registration quota count per registration, its
+follow-up jobs with it, never per job ([NODE-GW-03](gateway.md#NODE-GW-03)'s operator note).
 
 **Client namespaces: `unsponsored` means "booked to the namespace".** (A review finding said the node "silently spends
 lane gas" on unmatched jobs: that is the namespace's default; what was missing was the statement and the mark.) The node pays gas for every client job and books

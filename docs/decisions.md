@@ -1479,7 +1479,8 @@ ZAP-77, ZAP-78, both §12 texts):
   the payer rebuilds the payment KEM record's and the request record's digests from the words it read and checks both
   signatures under key data whose hash is the UA it was given (CTR-UA-02; CTR-UA-13). For an `msig` the reader rule of
   CTR-UA-74 ties only structure version 0 to the id, so a payee at a version ≥ 1 (or with an `msig` member at a version
-  ≥ 1, or an ERC-1271 member) is paid by UA only under ARCH-POS-15's majority option with at least three nodes. Any
+  ≥ 1, or an ERC-1271 member) is paid by UA only under ARCH-POS-15's majority option with at least three nodes
+  (amended by the fifth round's Change below, call 93: every `msig` payee, at any version). Any
   failure is `AnonRequestUnverified` with zero sends; a payer with three or more nodes reads under the majority option
   in every case (defence in depth). Stated residue: a node withholds, or serves an earlier genuine request or a genuine
   record that never landed, each paying the payee's own address. The "a lying node can redirect it" limit is removed.
@@ -1513,12 +1514,53 @@ user may switch it off. A UA registered without it, or an older UA, registers ve
 first payment request or publication, the request issued once the record has landed). Dedicated versions stay
 `*_publish_kem` on the user's choice; per-token published requests stay `setPaymentRequest`. The SDK's registration
 auto-split moves the entries into following `setPaymentKemKey` calls first, then the proof into `storePqzPop`, at
-ARCH-POS-33's share of the block gas limit (66 %, owner 2026-12-02); the node's relayed split names them. Controller
-calls beside the ruling: the entry stays outside the PoP (its own signature is its authority, so no CTR-UA-07 typehash
-moves, a copy to another chain may drop it, and a front-run without it is repaired by `setPaymentKemKey`); an `msig`
-carries none (it signs through accepted members only, none at registration); `registrationOf` returns the entries the
-registration landed; the five registration entries take new selectors (ZAP-54); a family the chain's registry release
-does not list takes no entry and registers at first receive.
+ARCH-POS-33's share of the block gas limit (cited without a figure; the figure follows ARCH-POS-33 once branch
+`register-split-66` merges); the node's relayed split names them. Controller calls beside the ruling, numbered and
+corrected by the fifth round's Change below (calls 86–92): the entry stays outside the PoP (its own signature is its
+authority, so no CTR-UA-07 typehash moves, a copy to another chain may drop it, and a front-run without it is repaired
+by `setPaymentKemKey`); a group (an `msig`, MuSig2, FROST, `bls12381-multi`) carries none by default; `registrationOf`
+returns no entries (the choice that it returned them is withdrawn); the six registration entries take new selectors
+and `UARegistered` a new topic 0 (ZAP-54); a family the registry's `paymentKemFamilies()` does not list takes no entry
+and registers at first receive.
+
+Change (controller, 2026-12-02, the O4 review's fifth round, `scratchpad/anonymity-o4-review-20261202-1032/fable-R5.md`;
+controller calls 86-96 of the PQZ spec's §17; the owner may override; owner: no; status: SPECIFIED in ZAP-54 and its
+§10 rows, ZAP-53, ZAP-74 to ZAP-79, ZAP-87, PQP-80, PQP-92, PQP-112 to PQP-116, PQP-119, PQP-126, both §12 texts,
+`accounts.md`'s pointer beside CTR-UA-32, CLI-SDK-09, NODE-GW-03, the `job-api.md` rows, `sponsorship.md`):
+- **The registration choices numbered** (calls 86-92; review R5-U-2): the seven controller choices made beside the
+  owner's ruling "payment KEM at UA registration" are calls 86-92, as judged and corrected below.
+- **A group carries no entry by default** (call 87; reviews R5-C-2, R5-X-3): an `msig` and the group-key kinds
+  (`0x0110`-`0x0113`, `0x0121`) register without an entry and register their version at first receive on the group's
+  explicit choice, the custody terms (ZAP-53, PQP-90: the building participant alone opens and spends) shown before
+  any participant signs. On chain a classical-dominant `msig`'s entry fails `UAUnauthorized`; a PQ-eligible one's
+  `pop` slots, accepted at registration, may sign one.
+- **`registrationOf` does not carry the entries** (call 88; review R5-C-1): the choice that it returned them is
+  withdrawn; it returns `attrs.paymentKems` empty, the blob does not move, the entries are read through `paymentKemAt`,
+  and the one-transaction and split forms leave the same state word for word.
+- **Six selectors and the event** (call 89; review R5-X-1): `registerBlsMulti` `0x5f0c0ad6` → `0x8af5d800` beside the
+  five stated; `UARegistered`'s topic 0 moves; the node's rows, `selector_audit.json`, the indexer, every reader and
+  `portable.json`'s registration rows move with them; `0x0121` may carry entries on chain.
+- **The family list** (call 90; review R5-S-1): the registry's `paymentKemFamilies()` bit mask; a registry without it
+  registers as before; a `PaymentKemFamily` simulation refusal registers without the entries.
+- **One entry per family** (call 91), through `setPaymentKemKey`'s path after step 8.
+- **The split's figures** (call 92; reviews R5-P-1, R5-X-4): an `mldsa65` registration with its proof and both
+  entries ≈ 4.9 M regular and ≈ 105-108 M in all on the precompile, ≈ 21.6 M regular on the cached path, which
+  therefore splits by the regular cap (2^24) whatever the block [estimate from measured,
+  `clients/scaas-sdk/gas/reference.json`]; `setPaymentKemKey` ≈ 2.5 M + ≈ 1,530 a signature byte; ARCH-POS-33's block
+  share cited without a figure until branch `register-split-66` merges; sent as `register`, `storePqzPop`, then one
+  `setPaymentKemKey` per entry.
+- **Every `msig` payee under the majority read** (call 93; review R5-F-1): this amends call 79's version split; an
+  `msig` payee at any structure version, or a payee whose quorum uses an `msig` member, is paid by UA alone only under
+  ARCH-POS-15's majority option with at least three nodes, else `AnonRequestUnverified` with zero sends; a
+  single-signature payee keeps the one-node rule.
+- **The payer's key-data read** (call 94; review R5-U-1): the registration's whole key data hashed against the id for
+  every kind, `requirePortable`'s form for both records, a quorum needing an ERC-1271 member refused in every case, and
+  `UAPaymentSigLength` for a signature past the chain's code-size limit.
+- **Operators** (call 95; review R5-N-1): the default registration's cost and follow-up jobs stated; quotas and
+  registration policies count per registration; an entry's `sig` outside `requirePortable`'s form `BAD_PAYLOAD`.
+- **Small rows** (call 96; review R5-U-2): `ua-rs` decides the dedication count and form only; the calldata row is
+  ABI, not typed data; the registration display names copying and the extra signatures; the registered versions are
+  the registering handle's own, shared.
 
 **Source.** The O4 Change of 2026-12-02 above: owner answers to the watch-only note's §9 ([research/2026-12-02-pool-watch-only.md](research/2026-12-02-pool-watch-only.md)), its option O4 and questions Q2–Q7 as proposed.
 

@@ -197,7 +197,8 @@ From ARCH-POS-31 (2026-11-29) and its Change (2026-11-30), as they bind Zether a
     pool) is registered with the UA, as the confidential-balance key is: an optional attribute of `register`'s `attrs`
     (`paymentKems`), checked as `setPaymentKemKey` (the same typed record and signature, write-once, the version
     list), outside the PoP; the SDK's auto-split moves it into a following `setPaymentKemKey` when the registration
-    would pass ARCH-POS-33's share of the block gas limit (66 %, owner 2026-12-02). Only for anonymity: the record serves pool tokens only, and it is per UA and
+    would pass ARCH-POS-33's share of the block gas limit (cited here without a figure: the figure follows
+    ARCH-POS-33 once branch `register-split-66` merges; review R5-X-4). Only for anonymity: the record serves pool tokens only, and it is per UA and
     family, never per token. Private receiving is on by default: the wallet registers both families at registration,
     whatever tokens the chain has; the user may switch it off. A UA registered without it, or an older UA, registers
     at its first receive (first request or publication). Dedicated versions stay `*_publish_kem` on the user's
@@ -333,8 +334,9 @@ against harvest-now-decrypt-later.
 A published payment request (ZAP-54) shows everyone that its UA receives that token through the pool, under which
 version, with its `k` and `a_k` (review R3-X-4). A payment by UA alone is built only from records the payer verified
 itself: the request's and the KEM record's signatures, both kept in the registry, checked under key data whose hash is
-the UA it was given (an `msig` at a structure version ≥ 1 only under ARCH-POS-15's majority option with at least three
-nodes), else `AnonRequestUnverified` with zero sends (controller call 79, review R4-X-1). A node that lies can only
+the UA it was given (the registration's whole key data; an `msig` payee, at any structure version, only under
+ARCH-POS-15's majority option with at least three nodes; a quorum needing an ERC-1271 member refused), else
+`AnonRequestUnverified` with zero sends (controller calls 79, 93, 94, reviews R4-X-1, R5-F-1, R5-U-1). A node that lies can only
 withhold the request or serve an earlier genuine one of that UA and token (or a genuine record that never landed),
 which pays the payee's own address under an earlier version, opened by its root key (the stated residue).
 
@@ -391,7 +393,7 @@ SRS marked insecure; the forged `+ r` proofs; the transcript update check of our
 inserts after it, equal to a tree rebuilt from scratch with the leaf at 0); the nullifier record, `withdrawMemos` and
 deposit record packings; `deliveryHash`, `sigmaHash`, `auditorLinkHash`, `creditHash`; both digests of every entry (the
 statement and the signed, F-1), each with a non-zero unbound field where one exists (AGENTS.md's canonicalisation trap);
-the `PURPOSE_ZETHER_POOL` and payment-KEM `uaMessage` digests, `UAPaymentKemRecord`'s and `UAPaymentRequestRecord`'s typehashes (each `setPaymentRequest` check refused one at a time, a stale `seq` among them, controller call 73; a published request for token A refused when paying token B; a stored `kemPk` that does not match its `kemPkHash` refused; a payment by UA to a token with none published refused, `AnonRequestNone`; owner 2026-12-02; the payer's verification, controller call 79: a substituted `aK`, a substituted `kemPk` with its matching hash and a record signed by a key not hashing to the UA refused, `AnonRequestUnverified`, an older genuine request served as the latest paid to the payee's own address, the residue, an `msig` payee at a structure version ≥ 1 refused without three agreeing nodes; a pending request dedicated late, republished, controller call 80; the dedication list's bounds and form, controller calls 81, 82), the role-3 custody attestation (review R3-X-2; one handed with its member's own role-2 attestation for another's version refused, controller call 83), the payment KEM root, a
+the `PURPOSE_ZETHER_POOL` and payment-KEM `uaMessage` digests, `UAPaymentKemRecord`'s and `UAPaymentRequestRecord`'s typehashes (each `setPaymentRequest` check refused one at a time, a stale `seq` among them, controller call 73; a published request for token A refused when paying token B; a stored `kemPk` that does not match its `kemPkHash` refused; a payment by UA to a token with none published refused, `AnonRequestNone`; owner 2026-12-02; the payer's verification, controller call 79: a substituted `aK`, a substituted `kemPk` with its matching hash and a record signed by a key not hashing to the UA refused, `AnonRequestUnverified`, an older genuine request served as the latest paid to the payee's own address, the residue, a version-0-tagged record of an `msig` at current version 1 from one node refused and an `msig` never updated refused without three agreeing nodes, controller call 93, a MuSig2 payee read with only `Q` refused, controller call 94; a pending request dedicated late, republished, controller call 80; the dedication list's bounds and form, controller calls 81, 82), the role-3 custody attestation (review R3-X-2; one handed with its member's own role-2 attestation for another's version refused, controller call 83), the payment KEM root, a
 per-version seed and `deliveryKey` for both families (ZAP-54); the deposit's transfer statement under the pool `opTag` with
 `envelopeBinding = statementDigest`, and the copied pair refused by both transfer entries (E-11); a `CREATOR` line (a
 deposit with `passed = 1`, a spend, the creator's ragequit of the change; and the creator's ragequit after the payee's
@@ -459,7 +461,7 @@ too) (R2-B-1 / R2-X-5); a frozen relayer at `fee = 0`
 accepted and at `fee > 0` refused `FeeRecipientFrozen` on both withdraws (B-8-reopen); each proof's length (withdraws, ragequits, deposits; ids 16–19 included, review R3-B-2) per
 `circuitId` (§10's table) accepted and one 32 B longer or shorter refused `BadProof` (R2-X-3); `poolExclude.selector`
 pinned against the router release's constant and CTR-GOV-34's relayed vectors run against the real token (R2-X-2).
-Added by the owner's ruling of 2026-12-02 (payment KEM at UA registration, ZAP-54): `UAAttrs` with `UAPaymentKemAttr` and the five registration selectors; a registration with version 1 of both families landed and read back by `paymentKemAt` and `registrationOf`; the same registration split (`register`, then one `setPaymentKemKey` per family with the entries' signatures) giving the same state; refused for an entry's bad signature (`UAUnauthorized`, nothing stored), for a second entry of one family and on a registry that lists no family (`PaymentKemFamily`); a registration front-run without its entries, repaired by `setPaymentKemKey`; a UA registered without it registering version 1 at its first payment request. Each positive row has its negative; mutants per ARCH-POS-23.
+Added by the owner's ruling of 2026-12-02 (payment KEM at UA registration, ZAP-54): the registration calldata (an ABI row, no typehash: `UAAttrs` with zero, one and two `UAPaymentKemAttr` entries; review R5-U-2) under the six registration selectors and `UARegistered`'s new topic 0, the node's `TYPED` rows equal to them both ways (review R5-X-1); a registration with version 1 of both families landed and read back by `paymentKemAt`, `registrationOf` returning `paymentKems` empty (controller call 88); the same registration split (`register`, then one `setPaymentKemKey` per family with the entries' signatures) giving the same state, word for word; a classical-dominant `msig`'s entry refused and a PQ-eligible `msig`'s signed by its `pop` slots accepted (controller call 87); a `bls12381-multi` registration with an entry accepted; refused for an entry's bad signature (`UAUnauthorized`, nothing stored), for a second entry of one family and on a registry that lists no family (`PaymentKemFamily`); a registration front-run without its entries, repaired by `setPaymentKemKey`; a UA registered without it registering version 1 at its first payment request. Each positive row has its negative; mutants per ARCH-POS-23.
 
 <a id="ZAP-79"></a>**ZAP-79 — Vectors and `clientkeys`: rows, generators, readers.** The rows above are generated once and
 every layer reads the same rows (AGENTS.md: a reproducer alone is a defect):
@@ -468,7 +470,8 @@ every layer reads the same rows (AGENTS.md: a reproducer alone is a defect):
 |---|---|---|
 | Poseidon (Grain regeneration, the reference-file equality, the KAT), `hash2` per tag, the key chain (`ak`, `o`, `a_k` from fixed test `ask`, `nk`, `d`, which the derivations row's seed → chain rows reuse; review X-5), owner, leaf, nullifier, `ρ′`, trees and roots, `poolId`, `H_pool`, labels | `zether-prover`'s vector generator | `zether-prover`, the Solidity Poseidon library and pool bodies (forge), `clientkeys`, `ua-rs` (its public tree calls, controller call 68; the SDK computes no root) |
 | derivations: ZAP-53's field elements and keys (the spend key, both view branches, `nk`, `d_k`) and the chain they give, through the `hash2` rows, `ivkSeed_v`, the view-key wire form of ZAP-87 by tier and scope (with its dedication entries) and its malformed forms, ZAP-54's payment KEM root, per-version seed and `deliveryKey` for both families | `clientkeys` | `ua-rs`, every `ua-*`, the SDK |
-| typed data: both digests of every entry (statement and signed), the nested `ZetherMulti` and its display, `ZetherPoolCustody`, `UAPaymentKemRecord`, `UAPaymentRequestRecord` (ZAP-54; owner 2026-12-02), the registration's `UAAttrs` with `UAPaymentKemAttr` entries and the five registration selectors (ZAP-54; owner 2026-12-02) (the router op's rows are CTR-GOV-34's, in `smartcontracts/vectors/typed/typed_ops.json`, no copy here; review X-7), the `uaMessage` digests, `deliveryHash`, `sigmaHash`, `auditorLinkHash`, `creditHash` | `clientkeys` | `ua-rs`, every `ua-*`, the SDK, the node, forge |
+| typed data: both digests of every entry (statement and signed), the nested `ZetherMulti` and its display, `ZetherPoolCustody`, `UAPaymentKemRecord`, `UAPaymentRequestRecord` (ZAP-54; owner 2026-12-02) (the router op's rows are CTR-GOV-34's, in `smartcontracts/vectors/typed/typed_ops.json`, no copy here; review X-7), the `uaMessage` digests, `deliveryHash`, `sigmaHash`, `auditorLinkHash`, `creditHash` | `clientkeys` | `ua-rs`, every `ua-*`, the SDK, the node, forge |
+| ABI calldata, no typehash (ZAP-54, owner 2026-12-02; reviews R5-X-1, R5-U-2): the registration calldata with zero, one and two `UAPaymentKemAttr` entries under the six registration selectors and `UARegistered`'s topic 0; the registration rows of `smartcontracts/vectors/ua/portable.json` (`registrations`, `blsMultiRegistrations` and the `register` rows of `negatives`), regenerated with `attrs.paymentKems`, empty in the existing rows (their `registrationDigest`, `popMessage` and `registration_blobs.json` unchanged) | `clientkeys` (`scripts/ua-portable-vectors.mjs` for `portable.json`) | `ua-rs`, every `ua-*`, the SDK, the node (its call-table and `TYPED` rows), forge |
 | the transfer statement under both pool `opTag`s with `envelopeBinding = statementDigest` (§2; review X-15) | `zether-prover`'s existing transfer vector generator | the transfer verifier's forge tests, `ua-rs`, `clientkeys` |
 | transcripts (ZAP-70: `st` after every absorb and each challenge), Σ links and opening PoKs | `zether-prover` | `zether-prover`, the Solidity verifiers (forge), `ua-rs` |
 | proofs per circuit variant (under the product transcript, and under a test SRS marked insecure), the forged `+ r` proofs, the per-element point fixtures | `zether-prover` | the Solidity verifiers (forge), `zether-prover` |
@@ -688,7 +691,7 @@ listed once in the PQZ anonymity spec's §17 and recorded in [ARCH-POS-31](../..
 this design's side: 79 a payment by UA alone built only from verified records: `setPaymentRequest` keeps the record's
 signature by SSTORE2 (no new slot, ≈ 1,530 per byte), the payer rebuilds both digests and checks both signatures under
 key data whose hash is the UA, an `msig` at a structure version ≥ 1 only under the majority option with at least three
-nodes, `AnonRequestUnverified`, the residue a withheld or earlier genuine request paying the payee's own address, the
+nodes (amended by call 93: every `msig` payee), `AnonRequestUnverified`, the residue a withheld or earlier genuine request paying the payee's own address, the
 redirect limit removed (ZAP-54, its §10 row, ZAP-56, ZAP-76, ZAP-77, §12); 80 a signed request kept pending until it
 lands or is dead, and a pending one republished at a late dedication (ZAP-77, ZAP-78, ZAP-87); 81 the confirm call
 adds entries, contradictions and ill-formed lists `Argument`, the carried list complete for the versions at the
@@ -697,6 +700,23 @@ enforced by `ua-rs` (ZAP-87, ZAP-76, ZAP-77); 83 role 3 checked against the cosi
 (ZAP-53, ZAP-77, ZAP-78); 84 the republication sent after the version's record lands, the dedication point from the
 `UAPaymentKemSet` event (ZAP-77, ZAP-78, ZAP-87); 85 the public deposit by UA alone and the publication's
 `KemVersionDedicated` tests (ZAP-77).
+
+Controller calls 86–96 (2026-12-02, the O4 review's fifth round, `fable-R5.md`; 86–92 number the controller choices
+beside the owner's ruling "payment KEM at UA registration", 93–96 the round's other rows; one call for both designs
+each) are listed once in the PQZ anonymity spec's §17 and recorded in [ARCH-POS-31](../../decisions.md#ARCH-POS-31)'s
+Change; this design's side: 86 the entry outside the PoP (ZAP-54); 87 an `msig` and the group-key kinds
+(`0x0110`–`0x0113`, `0x0121`) carry no entry by default, registering at first receive on the group's choice after
+ZAP-53's custody terms are shown, and the contract's `msig` fact corrected (a PQ-eligible `msig`'s `pop` slots may sign
+an entry) (ZAP-54, ZAP-53, ZAP-74, ZAP-75, ZAP-77); 88 `registrationOf` returns `paymentKems` empty, the blob does not
+move, the "same state" vectors true (ZAP-54); 89 six registration selectors (`registerBlsMulti` `0x5f0c0ad6` →
+`0x8af5d800` added), `UARegistered`'s topic 0, the node rows, `portable.json`'s registration rows regenerated, an ABI
+vector row (ZAP-54, ZAP-79); 90 `paymentKemFamilies()` as the family list, the SDK's fallbacks (ZAP-54, ZAP-77); 91
+one entry per family through `setPaymentKemKey`'s path (ZAP-54); 92 the split's figures from the measured rows (the
+cached path splits by 2^24), `setPaymentKemKey`'s row with its signature, ARCH-POS-33 cited without a figure until
+branch `register-split-66` merges, the send order (ZAP-54, its §10 rows, ZAP-77); 93 every `msig` payee only under
+the majority read with at least three nodes (ZAP-54, ZAP-76, ZAP-77, §12); 94 the payer's key-data read, the forms,
+an ERC-1271 member refused, `UAPaymentSigLength` (ZAP-54, ZAP-76); 95 the operator note (NODE-GW-03,
+`sponsorship.md`, `job-api.md`); 96 the small rows (ZAP-87, ZAP-75, ZAP-76, ZAP-79).
 
 ## 17. Open questions for the owner
 

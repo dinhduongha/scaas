@@ -515,8 +515,11 @@ transactions do; scope every family, owner 2026-10-29; details are controller ca
 `setPaymentKemKey`, published payment requests and, since the owner's ruling of 2026-12-02 (owner: yes), the optional
 registration attribute `attrs.paymentKems` (a `UAPaymentKemAttr` per pool family, checked and stored as
 `setPaymentKemKey` after step 8 of [the register steps](#registry), outside the PoP, so no typehash of
-[CTR-UA-07](#CTR-UA-07) moves; `UAAttrs` gains the field and the five registration entries new selectors; the SDK's
-split moves the entries into following `setPaymentKemKey` calls) are one rule, stated once in the Zether anonymity
+[CTR-UA-07](#CTR-UA-07) moves; `UAAttrs` gains the field, so the six registration entries, `registerBlsMulti`
+included, take new selectors and `UARegistered` a new topic 0; [CTR-UA-31](#CTR-UA-31)'s `registrationOf` returns
+`attrs.paymentKems` empty in every case, as a PQZ key added by `setPqzKey` is not in `attrs`, and the registration
+blob does not move: the entries are read through `paymentKemAt`; the SDK's split moves the entries into following
+`setPaymentKemKey` calls) are one rule, stated once in the Zether anonymity
 design's [ZAP-54](../superpowers/specs/2026-11-30-zether-anonymity-contract.md#ZAP-54) (the PQZ design's PQP-80 takes
 it with family 2). It moves here when built, beside this rule and never in its record space: the chat KEM key is
 never a payment key.
