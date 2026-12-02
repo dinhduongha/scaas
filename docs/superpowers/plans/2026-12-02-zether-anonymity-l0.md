@@ -122,7 +122,7 @@ gate and mutants, every moved pin old → new in the commit body:
 | `clients/zether-prover/pool/src/plonk/{mod,prover,verifier,transcript}.rs` | the copied TurboPlonk with the pinned header widths, the masking and the CP column | 5, 6 |
 | `clients/zether-prover/pool/src/circuit/{mod,gadgets,deposit,withdraw,ragequit}.rs` | circuits per `circuitId`, cheat witnesses | 7–11 |
 | `clients/zether-prover/pool/src/sigma.rs` | Σ links, opening PoKs, their transcripts, the nonce log | 12 |
-| `clients/zether-prover/pool/src/forged.rs` | ZAP-36 fixtures | 13 |
+| `clients/zether-prover/pool/src/forged.rs`, `src/strict.rs` | ZAP-36 fixtures; the strict verify entry (ZAP-73) | 13 |
 | `clients/zether-prover/pool/src/{setup,keys}.rs`, `src/bin/zether-pool-setup.rs`, `scripts/fetch-eip4844-transcript.sh` | update checks, contribution, key generator, digests | 14 |
 | `clients/zether-prover/pool/src/bin/zether-pool-vectors.rs`, `smartcontracts/vectors/zether-pool/` | ZAP-79's rows of this layer, `--check` | 15 |
 | `scripts/deps_exceptions.toml`, `.github/workflows/ci.yml`, `.github/ci_changes.py` | the exception's path, the CI steps | 1, 15 |
@@ -337,16 +337,16 @@ gate and mutants, every moved pin old → new in the commit body:
 
 ### Task 13: Verifier-rule fixtures (ZAP-36)
 
-**Files:** Create `src/forged.rs` (from the spike's); Test `tests/forged.rs`
+**Files:** Create `src/forged.rs` (from the spike's), `src/strict.rs`; Test `tests/forged.rs`
 
-**Interfaces:** fixtures (JSON rows for L2's verifiers) `aliasNullifier` (a public input `nf + r`), `aliasPermNext`, `aliasCpEval` (`π_k(ζ) + r`), and per ZAP-36 row (G1: PLONK commitments, opening proofs, `cCp`, Σ / PoK points; scalars) a valid element and, apart, one off the curve, one on the curve off the subgroup, one with a coordinate `≥ p`, the identity; a wrong-length proof per circuit (`BadProof`).
+**Interfaces:** fixtures (JSON rows for L2's verifiers) `aliasNullifier` (a public input `nf + r`), `aliasPermNext`, `aliasCpEval` (`π_k(ζ) + r`), and per ZAP-36 row (G1: PLONK commitments, opening proofs, `cCp`, Σ / PoK points; scalars) a valid element and, apart, one off the curve, one on the curve off the subgroup, one with a coordinate `≥ p`, the identity; a wrong-length proof per circuit (`BadProof`). Produces (not under `test-hooks`): `verify_strict(circuit_id, stmt: &[u8], proof: &[u8]) -> Result<(), VerifyError>`, ZAP-73's strict entry (the length, every scalar `< r`, every point's encoding, curve, subgroup, identity; then the reference verifier), which `ua-rs`'s `poolVerifyRagequit` calls (ZAP-74; Fable F11-6, controller call 154).
 
-- [ ] **Step 1: Write the failing tests**: `alias_fixtures_live` (each alias proof is accepted by the Rust reference verifier, which reduces mod `r`, and refused once the canonical check is on: so L2's check is tested against a forgery that works without it); `point_fixtures_shapes` (each fixture decodes to the stated defect: off-curve, off-subgroup, `≥ p`, identity); `lengths` (1,984 / 2,016 / 2,048 per circuit; another length refused).
+- [ ] **Step 1: Write the failing tests**: `alias_fixtures_live` (each alias proof is accepted by the Rust reference verifier, which reduces mod `r`, and refused once the canonical check is on: so L2's check is tested against a forgery that works without it); `point_fixtures_shapes` (each fixture decodes to the stated defect: off-curve, off-subgroup, `≥ p`, identity); `lengths` (1,984 / 2,016 / 2,048 per circuit; another length refused); `strict_refuses_fixtures` (each point fixture and each alias proof refused by `verify_strict`, the valid element and an honest proof accepted as the control).
 - [ ] **Step 2: Run** R-pool `--test forged`. Expected red: `unresolved import zether_pool::forged`.
 - [ ] **Step 3: Implement.**
 - [ ] **Step 4: Run** R-pool `--test forged`. Expected: PASS.
-- [ ] **Step 5: Mutants** (`ZPOOL_TASK=13`): `fx-alias-not-shifted` (the fixture writer forgets `+ r`) killed by `alias_fixtures_live`. Gate: R-pool, R-pool-lint.
-- [ ] **Step 6: Commit** `zether-pool L0 T13: forged + r and per-element point fixtures`.
+- [ ] **Step 5: Mutants** (`ZPOOL_TASK=13`): `fx-alias-not-shifted` (the fixture writer forgets `+ r`) killed by `alias_fixtures_live`; `st-skip-subgroup` (`verify_strict` without the subgroup check) killed by `strict_refuses_fixtures`. Gate: R-pool, R-pool-lint.
+- [ ] **Step 6: Commit** `zether-pool L0 T13: forged + r and per-element point fixtures, strict verify entry`.
 
 ### Task 14: Setup tools, key generator, key digests (ZAP-41, ZAP-42, ZAP-9)
 

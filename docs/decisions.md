@@ -1785,6 +1785,18 @@ unchanged):
   complete opening; Zether's hidden-amount withdraw takes an optional change payee's request; PQP-114's step-1 row
   carries the lock warning.
 
+Change (controller, 2026-12-02, Fable's eleventh round, `scratchpad/anonymity-o4-review-20261202-1032/fable-R11.md`;
+controller call 154 of the PQZ spec's §17; the owner may override; owner: no; status: SPECIFIED; wording and homes
+only, no byte format, relation or contract check):
+- **Fable R11's P3 rows** (call 154; F11-1 … F11-8): PQZ's known disclosures name the line's deposit amount
+  (`seedLeg`) among what an incoming key may learn under `CREATOR`, still an unconditional "may"; each list item an
+  unconditional upper bound of its case, the lists examples, not exhaustive; A3 covers the pending commitments' tags;
+  G5 and Zether's G2 worded by builder and sibling; PQZ's handoff verify is PQP-104's `verify_offchain` call (PQP-52's
+  one dispatch, op 12, the token's `poolPsid`); Zether's strict verify lives in the pool crate, reached through
+  `ua-rs`'s `poolVerifyRagequit`; `poolRecover` returns no owner address in either design and an outgoing deposit's
+  opening is kept in the vault; a line's traversal is the seed holding its nullifier secret (`nk` under `LINEAGE`,
+  `ρ` under `CREATOR`).
+
 **Source.** The O4 Change of 2026-12-02 above: owner answers to the watch-only note's §9 ([research/2026-12-02-pool-watch-only.md](research/2026-12-02-pool-watch-only.md)), its option O4 and questions Q2–Q7 as proposed.
 
 <a id="ARCH-POS-32"></a>

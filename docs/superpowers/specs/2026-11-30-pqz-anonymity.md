@@ -220,8 +220,8 @@ From ARCH-POS-31 (2026-11-29), its Change (2026-11-30) and the coordinator's rel
     the spends, change values and hidden amounts of every line the UA received, to the line's end (the creator's view);
     only the UA's own deposits stay hidden from it (read with call 118 and option a, as above). A note delivered with
     `β = 0` has a free `ρ′` on its kept change (PQP-33), and the SDK's scan reports such a delivery as unpassed
-    (PQP-117; controller call 110, Codex L0 C-2); read with controller call 141, §12's known-disclosures list is the
-    unconditional upper bound of what the key may compute (Codex T-4, U-7). The key's capabilities are its handle's (PQP-126):
+    (PQP-117; controller call 110, Codex L0 C-2); read with controller call 141, §12's known-disclosures list states each
+    case as an unconditional upper bound (Codex T-4, U-7; Fable F11-2, controller call 154). The key's capabilities are its handle's (PQP-126):
     `o` and the address seed issue addresses, the KEM seeds open deliveries, and the spend key's `ask` is the spend
     secret no withdraw is proved without (controller call 112, Codex L0 C-4; read with call 118: a view key's refusal
     to prove is the API's, and a `C1` ragequit proof needs only a note's opening). **Per-version incoming keys** (owner 2026-12-02, option 1 of
@@ -386,7 +386,7 @@ material plus public chain data and the deliveries and openings it can decrypt i
    scope covers (value, `β`, `k`, deposit number, so the depositor UA), and may issue the addresses and payment
    requests of its scope.
 2. Under `CREATOR` (ruling 17, review F-1) an incoming key may identify a received note's spends and learn the amounts
-   and changes of those spends and of later steps of its line.
+   and changes of those spends and of the other steps of its line, the line's deposit amount included (`seedLeg`, PQP-81; Fable F11-1).
 3. A full key may compute everything an incoming key may, for every note its seed built or received, in every pool its
    payment KEM scope covers; may see the spends, changes and hidden amounts of those notes and of the lines they start;
    and may confirm a guessed amount of an own hidden deposit against the public leaf (Fable F8-3; Q5's amount is not
@@ -407,7 +407,7 @@ material plus public chain data and the deliveries and openings it can decrypt i
 | Merged hidden withdraw | recipient UA, fee, relayer, time; under `CREATOR` kept / passed; the auditor reads `w` | `w` and which deposit |
 | Ragequit | depositor, the deposit, the leaf, its nullifier, the payout; it can link the withdraw that created its change (public data: its `leafIndex` equals that withdraw's `changeIndex`); earlier hops may be inferable | — |
 | Auditor link (option) | to the auditor only: which deposit each withdraw spends | — |
-| View key (ruling 17, off chain) | to its holder only, what follows from its tier's material (PQP-11) with public chain data and the deliveries it can decrypt (controller call 118; owner 2026-12-02, option a): at most what §12's list states (call 141): incoming, every note delivered to or opened for the UA's addresses of its scope (value, `k`, deposit number, so the depositor UA) and, under `CREATOR`, the received notes' spends and later steps (ruling 17); full, all an incoming key may and the spends, changes and hidden amounts of every note its seed built or received and of their lines, in every pool, past and future; the spec claims nothing further | to everyone else as without it |
+| View key (ruling 17, off chain) | to its holder only, what follows from its tier's material (PQP-11) with public chain data and the deliveries it can decrypt (controller call 118; owner 2026-12-02, option a): as §12's list states (calls 141, 154): incoming, every note delivered to or opened for the UA's addresses of its scope (value, `k`, deposit number, so the depositor UA) and, under `CREATOR`, the received notes' spends and the other steps of their lines, the line's deposit amount included (`seedLeg`, PQP-81) (ruling 17); full, all an incoming key may and the spends, changes and hidden amounts of every note its seed built or received and of their lines, in every pool, past and future; the spec claims nothing further | to everyone else as without it |
 | `OFFCHAIN` verifier | to the verifier only: every verdict request (statement, proof, the requester's signature), including requests that never land, and who asked; a recipient that signs a `poolNoteOut` request links itself to the withdraw before it lands | nothing the chain hides from it beyond what the statement shows |
 
 The anonymity set of a hidden withdraw is every admitted deposit; timing, counts, the fee and the root remain
@@ -1373,7 +1373,7 @@ simplified rather than patched (calls 141, 142):
 141. The known-disclosures lists are unconditional upper bounds: each item a broad "may" with no "when" or "unless"
      (an incoming key may see every note delivered to or opened for its scope's addresses in every pool its KEM scope
      covers; under `CREATOR` it may identify a received note's spends and learn the amounts of those spends and of
-     later steps of its line; a full key may compute everything an incoming key may for every note its seed built or
+     the other steps of its line, the line's deposit amount included (`seedLeg`, PQP-81; call 154); a full key may compute everything an incoming key may for every note its seed built or
      received, on every pool or token its KEM scope covers, and the spends, changes and hidden amounts of those notes'
      lines; a public ragequit may link earlier steps); call 130's path conditions are withdrawn; the privacy rows, the
      rulings' annotations and the export confirmations read the same (Codex U-7, U-12, Fable F10-6; both designs).
@@ -1415,6 +1415,27 @@ simplified rather than patched (calls 141, 142):
      credit's recipient, tested with both `auditorCopy` choices (Codex U-16; ZAP-77, §14).
 153. PQP-114's step-1 row carries PQP-30's lock warning for a `LINEAGE` deposit for another owner under `NAMED_ASP`
      (Fable F10-8).
+
+Added by the fixes of Fable's eleventh round (2026-12-02,
+`scratchpad/anonymity-o4-review-20261202-1032/fable-R11.md`; a controller call the owner may override; wording and
+homes only: no byte format, relation or contract check moves):
+
+154. Fable R11's eight P3 rows, one call (both designs where they apply): (F11-1) §12's item 2, §13's view-key row,
+     call 141 and PQP-114's export row name the line's deposit amount (`seedLeg` under `CREATOR` on an opening
+     token, PQP-81) among what an incoming key may learn, still an unconditional "may"; (F11-2) the rulings'
+     annotations read "states each case as an unconditional upper bound" and the privacy rows "as §12's / §11's
+     list states" (the lists stay examples, not exhaustive; an item may overstate a case, never understate it);
+     (F11-3) PQZ's A3 names the pending commitments' tags (`H_4`, `C_12`) beside the key chain's; (F11-4) G5 says a
+     delivery "it did not build", Zether's G5 names the note's builder (the line's creator or an in-pool payer) and
+     its G2 calls `ask` a sibling of `fvkSeed`; (F11-5) PQP-116's local check is PQP-104's call, `pqz-offchain`'s
+     `verify_offchain` (PQP-52's one pool dispatch, the precompile's too) with op 12, the token's `poolPsid` and the
+     rebuilt statement, after `max_proof_len`; (F11-6) Zether's strict verify has a home: the pool crate's strict
+     entry (ZAP-73), `ua-rs`'s `poolVerifyRagequit` (ZAP-74, ZAP-76) that ZAP-77's `…_sign` calls, and the L0
+     plan's Task 13 refusing each point and alias fixture through it; (F11-7) PQZ's `poolRecover` restores outgoing
+     deposits by their public identity and, as Zether's, returns no owner address (PQP-91's test shows none), and
+     both "Kept" lists hold an outgoing deposit's opening in `ua-rs`'s vault, by position; (F11-8) a line's
+     traversal is the seed that holds its nullifier secret: under `LINEAGE` the note owner's `nk`, under `CREATOR`
+     the line's `ρ` (PQP-11, ZAP-28, PQP-91, ZAP-53).
 
 ## 18. Open questions for the owner
 

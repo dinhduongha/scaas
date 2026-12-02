@@ -84,8 +84,9 @@ for the UA, so `poolSeed` (its own branch: `ask`, `ρ_w`, `ρ_l`, the link seed;
 path), never below it (Codex S-5, Fable F8-7); on an `msig` or a group-key UA (MuSig2, FROST, `bls12381-multi`) every
 tier is the exporting member's or participant's seed's, and what it covers follows the role of that seed (Codex U-5,
 controller call 148): a deposit's reconstruction (its `ρ`, creator memo and outgoing record) the seed that built it, a
-delivery's opening the seed whose payment KEM version it was sealed to, a line's traversal the seed whose `nk` owns
-the note; so a deposit member B builds on a request member A issued is B's outgoing deposit and A's received note,
+delivery's opening the seed whose payment KEM version it was sealed to, a line's traversal the seed that holds
+its nullifier secret: under `LINEAGE` the note owner's `nk`, under `CREATOR` the line's `ρ` (its builder and each holder
+of a delivery); so a deposit member B builds on a request member A issued is B's outgoing deposit and A's received note,
 which A's keys open and follow (PQP-90; Codex T-2).
 **Any inference from the tier's material plus public chain data and the deliveries and openings it can decrypt is
 possible; the spec claims nothing further.** The owner-ruled limits stand as the overview's ruling 17 states them:
@@ -114,8 +115,9 @@ seed is a labelled derivation whose outputs are one-way and mutually separated: 
 own branch (`ask`, `ρ_w`, `ρ_l`, the link seed), `fvkSeed`, `ivkSeed`, each `ivkSeed_v`, the payment KEM root and each
 version's seed (labelled HKDF-SHA256, PQP-90, ZAP-54's path), and the UA's signing keys (their own derivation paths):
 any set of outputs gives no output not derived below it (no parent, no sibling, no signing key); (A3) the
-permutation is a PRF in a secret input and one-way in each tag the key chain uses (`ak = H_13(ask)` gives no `ask`, `o
-= C_14(ak, nk)` neither `ak` nor `nk`; hash note §3.3); (A4) the hybrid KEM and its AEAD are IND-CCA (PQP-81); (A5)
+permutation is a PRF in a secret input and one-way in each tag the key chain and the pending commitments use (`ak = H_13(ask)`
+gives no `ask`, `o = C_14(ak, nk)` neither `ak` nor `nk`; `H_4` and `C_12` no opening of `cw` or `linkCommit` without
+`ρ_w` / `ρ_l`; hash note §3.3; Fable F11-3); (A4) the hybrid KEM and its AEAD are IND-CCA (PQP-81); (A5)
 the relations are sound (PQZH, the overview's §12), so an accepted proof has a witness meeting every constraint. Each
 guarantee's tests are what exercises it: each can fail on the defect it names; none proves the guarantee.
 
@@ -157,7 +159,7 @@ guarantee's tests are what exercises it: each can fail on the defect it names; n
   `cheat_h_nf_nk` (Task 13), `cheat_rq_nf_nk` (Task 14) and their mutants (the nullifier takes the chain's `nk`).
 - **G5** An observer holding no key of the UA, one capability at a time (Codex U-8): it cannot link two bare address
   values of one UA (the secret: `o` and the address seeds, A3, A2; a payment request names its recipient UA by design,
-  PQP-92, so requests, off-chain or published, PQP-80, link the addresses they carry); it cannot read a delivery (the
+  PQP-92, so requests, off-chain or published, PQP-80, link the addresses they carry); it cannot read a delivery it did not build (the
   secret: the payment KEM seed of its version, A4, A2); and under `CREATOR` an observer lacking a note's `ρ` and every
   material from which it follows (the line creator's `fvkSeed`; a delivery or opening of that note or of an earlier
   note of its `H_8` chain; a key that opens such a delivery) cannot predict the note's nullifier `H_2(ρ)` (the secret:

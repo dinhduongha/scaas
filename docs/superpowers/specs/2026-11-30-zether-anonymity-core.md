@@ -50,7 +50,7 @@ never below it (Codex S-5, Fable F8-7); on an `msig` or a group-key UA (MuSig2, 
 the exporting member's or participant's seed's, and what it covers follows the role of that seed (Codex U-5,
 controller call 148 of the PQZ anonymity spec's §17): a deposit's reconstruction (its `ρ`, creator memo and outgoing
 record) the seed that built it, a delivery's opening the seed whose payment KEM version it was sealed to, a line's
-traversal the seed whose `nk` owns the note; so a deposit member B builds on a request member A issued is B's outgoing
+traversal the seed that holds its nullifier secret: under `LINEAGE` the note owner's `nk`, under `CREATOR` the line's `ρ` (its builder and each holder of a delivery); so a deposit member B builds on a request member A issued is B's outgoing
 deposit and A's received note, which A's keys open and follow (ZAP-53; Codex T-2). The address branches are per token,
 the payment KEM seeds per UA and version: the scope of the addresses a key issues (its token) is not the scope of the
 deliveries its KEM seeds open (every Zether pool token under its versions; ZAP-87). **Any
@@ -95,7 +95,7 @@ guarantee's tests are what exercises it: each can fail on the defect it names; n
   negatives); the signing keys' absence by G2's field test.
 - **G2** No tier computes a higher tier's key: an incoming key no `nk`, `ak` or `ask`, a full key no `ask`. The secret:
   `nk` and `fvkSeed` (outputs beside and above the incoming material, A2), `ak` behind `o` (A3), `ask` (`poolSeed`'s
-  output above `fvkSeed`, A2; behind `ak`, A3). Exercised by (new): `view_key_fields_by_tier` (Codex T-11, Fable
+  output, a sibling of `fvkSeed`, A2; behind `ak`, A3). Exercised by (new): `view_key_fields_by_tier` (Codex T-11, Fable
   F9-3): the exact serialized fields of ZAP-87's three exportable forms, shared incoming (scope 0), per-version incoming
   (scope 1: `ivkSeed_v` and that version's KEM seed, never `ivkSeed` or the KEM root) and full, each field equal to its
   value computed independently from the derivation rows and none a value of a higher tier or scope or a signing key;
@@ -117,9 +117,10 @@ guarantee's tests are what exercises it: each can fail on the defect it names; n
   mutants.
 - **G5** An observer holding no key of the UA, one capability at a time (Codex U-8): it cannot link two bare address
   values of one UA (the secret: `o` and the address seeds, A3, A2; a payment request names its recipient UA by design,
-  ZAP-55, so requests, off-chain or published, ZAP-54, link the addresses they carry); it cannot read a delivery (the
+  ZAP-55, so requests, off-chain or published, ZAP-54, link the addresses they carry); it cannot read a delivery it did not build (the
   secret: the payment KEM seed of its version, A4, A2); and under `CREATOR` an observer lacking a note's `ρ` and every
-  material from which it follows (the line creator's `fvkSeed`; a delivery or opening of that note or of an earlier
+  material from which it follows (the `fvkSeed` of the note's builder: the line's creator, or the payer of an in-pool
+  transfer; a delivery or opening of that note or of an earlier
   note of its `hash2(RHO, ·)` chain; a key that opens such a delivery) cannot predict the note's nullifier
   `hash2(NF, ρ, index + 2^32·poolId)` (the secret: `ρ`, A3); one handed `ρ` alone computes it. `LINEAGE` nullifiers are
   G4's. Exercised by: the derivation rows' two addresses of one UA from distinct `d_k`, beside the control that one
@@ -537,11 +538,13 @@ Zether transfer prover, its own arkworks major, ZAP-74; review R2-3; the spike s
 | Σ links and opening PoKs (ZAP-39, ZAP-40, ZAP-65, ZAP-67), nonces drawn inside (ZAP-68) | the link provers | the link verifiers in the pool body library | transcripts, links, PoKs |
 | transcripts and byte formats (ZAP-35, ZAP-70) | `SolidityTranscript` with the pinned widths | the same, read by the verifiers | `st` after every absorb |
 | verifier rules (ZAP-36, ZAP-37) | the fixtures (forged `+ r`, per-element points) | the checks | the fixtures |
+| the strict local verify (ZAP-36, ZAP-77; controller calls 145, 154) | a strict entry, bytes in: the length, every scalar `< r`, every point's encoding, curve, subgroup and identity, then the reference verifier | — (the contract's own checks) | the fixtures, each refused through it |
 | setup and keys (ZAP-41 … ZAP-43, ZAP-9) | the deterministic key generator and its `--check` | the key libraries it writes, with their digests | keys, preimages |
 
 `ua-rs`'s `zether` facade proves through this crate (ZAP-74). A local verify that gates a signature (the cooperative
-ragequit's `…_sign`, ZAP-77) runs ZAP-36's canonical and per-element checks before this crate's reference verifier,
-which reduces mod `r` (Task 13's `alias_fixtures_live`; Codex U-2, controller call 145). **What runs, per change** (no PQZ gate applies): the
+ragequit's `…_sign`, ZAP-77) calls that strict entry, through `ua-rs`'s `poolVerifyRagequit` (ZAP-74): ZAP-36's canonical
+and per-element checks before this crate's reference verifier, which reduces mod `r` (Task 13's `alias_fixtures_live`
+and `strict_refuses_fixtures`; Codex U-2, controller calls 145, 154). **What runs, per change** (no PQZ gate applies): the
 crate's tests at every target, wasm32 included (its build is a named task, ZAP-35); the Poseidon KAT; the transcript KATs
 reproduced by Rust and Solidity (ZAP-70); the generator's `--check` against the pinned transcript and the release
 libraries' key bytes (ZAP-42 (3)); the nonce log and its mutants (ZAP-68); the quotient-masking check and its mutant

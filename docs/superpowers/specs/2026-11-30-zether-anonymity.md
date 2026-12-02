@@ -164,8 +164,8 @@ From ARCH-POS-31 (2026-11-29) and its Change (2026-11-30), as they bind Zether a
     the UA received, to the line's end (the creator's view); only the UA's own deposits stay hidden from it (read with
     call 118 and option a, as above). A note delivered with `passed = 0` has its withdraw's change under `ρ′_free`
     (ZAP-33), and the SDK's scan reports such a delivery as unpassed (ZAP-78; controller call 110, Codex L0 C-2); read
-    with controller call 141 of the PQZ anonymity spec's §17, §11's known-disclosures list is the unconditional upper
-    bound of what the key may compute (Codex T-4, U-7). The key's capabilities are its handle's (ZAP-87): `o` and the address seed
+    with controller call 141 of the PQZ anonymity spec's §17, §11's known-disclosures list states each case as an
+    unconditional upper bound (Codex T-4, U-7; Fable F11-2, controller call 154). The key's capabilities are its handle's (ZAP-87): `o` and the address seed
     issue addresses, the KEM seeds open deliveries, and the spend key's `ask` is the spend secret no withdraw is proved
     without (controller call 112, Codex L0 C-4; read with call 118: the view API's refusal to prove is a handle
     restriction).
@@ -364,7 +364,7 @@ possible (ZAP-28):
 | Ragequit | the deposit, the note, its value; it can link the withdraw that created its change (public data: its `leafIndex` equals that withdraw's `changeIndex`); earlier hops may be inferable | — |
 | Exclusion | the label excluded and its `ref` | — |
 | Auditor link (on) | to the auditor: each withdraw's label, so deposit ↔ withdraw | to everyone else as without it |
-| View key (ruling 14, off chain) | to its holder only, what follows from its tier's material (ZAP-28) with public chain data and the deliveries it can decrypt (call 118; owner 2026-12-02, option a), on its token (the shared incoming and the full key also the UA's deliveries on every other Zether pool token; a per-version key only its version's, a token dedicated late from the dedication point): at most what §11's list states (call 141): incoming, every note delivered to or opened for the UA's addresses of its scope (value, label, so the depositor) and, under `CREATOR`, the received notes' withdraws and later steps (ruling 14); full, all an incoming key may and the withdraws, changes and hidden amounts of every note its seed built or received and of their lines, past and future; the spec claims nothing further | to everyone else as without it |
+| View key (ruling 14, off chain) | to its holder only, what follows from its tier's material (ZAP-28) with public chain data and the deliveries it can decrypt (call 118; owner 2026-12-02, option a), on its token (the shared incoming and the full key also the UA's deliveries on every other Zether pool token; a per-version key only its version's, a token dedicated late from the dedication point): as §11's list states (calls 141, 154): incoming, every note delivered to or opened for the UA's addresses of its scope (value, label, so the depositor) and, under `CREATOR`, the received notes' withdraws and later steps (ruling 14); full, all an incoming key may and the withdraws, changes and hidden amounts of every note its seed built or received and of their lines, past and future; the spec claims nothing further | to everyone else as without it |
 
 A published payment request (ZAP-54) shows everyone that its UA receives that token through the pool, under which
 version, with its `k` and `a_k` (review R3-X-4). A payment by UA alone is built only from records the payer verified
@@ -847,6 +847,13 @@ that return the nullifier (ZAP-56); 148 scope by the seed's role and `nk` per se
 owner's sources (ZAP-28); 150 hidden credits' amounts (ZAP-53, ZAP-78, §11, §14); 152 the change payee on the
 hidden-amount withdraw (ZAP-77, §14). Calls 143, 144, 151 and 153 are PQZ's only. Call 131's reading is the owner's
 (owner: yes, 2026-12-02, Q5 ok).
+
+Controller call 154 (2026-12-02, Fable's eleventh round, `fable-R11.md`) is listed once in the PQZ anonymity spec's
+§17 and recorded in [ARCH-POS-31](../../decisions.md#ARCH-POS-31)'s Change; this design's side: the ruling 14
+annotation and §12's view-key row (F11-2); G5's delivery clause and builder, G2's sibling (F11-4, ZAP-28); the strict
+verify's home (F11-6: ZAP-73's strict entry, `poolVerifyRagequit` in ZAP-74 and ZAP-76, ZAP-77's `…_sign`, the L0
+plan's Task 13); the outgoing deposit's opening in the vault (F11-7, ZAP-78); the traversal's seed by mode (F11-8,
+ZAP-28, ZAP-53). F11-1, F11-3 and F11-5 are PQZ's only.
 
 ## 17. Open questions for the owner
 

@@ -116,7 +116,7 @@ followed only with its owner's nullifier material (Codex T-3): under `LINEAGE` t
 full key of the owner's seed), so an outgoing deposit is not traversed by its depositor, which lacks the payee's `nk`
 and for which an unmatched nullifier would prove nothing; under `CREATOR` the line's `ρ`. Each part follows the seed's
 role (ZAP-28; Codex U-5): the deposit's reconstruction the building seed, the delivery's opening the seed whose KEM
-version it was sealed to, the traversal the seed whose `nk` owns the note, so a deposit member B builds on member A's
+version it was sealed to, the traversal the seed that holds its nullifier secret: under `LINEAGE` the note owner's `nk`, under `CREATOR` the line's `ρ` (its builder and each holder of a delivery), so a deposit member B builds on member A's
 request is B's outgoing deposit and A's received note. Compute its `nf` from `nsec`
 and the index and find it in the `poolSpends` pages (ZAP-8), its kind read:
 the change leaf, `v′ = v − w − fee` with `w` from the record (kind 1) or `w = wMemo − hash2(WMEMO, nsec,
@@ -313,7 +313,10 @@ so the words are a proven ciphertext in state, read as `auditRead` reads a trans
 [ARCH-POS-13](../../decisions.md#ARCH-POS-13)); it returns the label whose `[label]G` equals `cA − x_a·dA` (or none)
 and, for a credit, checks the copy's presence first (under `OPTIONAL` a withdraw may carry none, stored as `(O, O)`,
 ZAP-62 (7)): absent, it returns an explicit `absent` and decodes nothing; present, `w` from `(C_wa, D_wa)`; never `x_a`
-or a pad (Codex T-9).
+or a pad (Codex T-9); **`poolVerifyRagequit`** (any handle; it reads no secret) takes a ragequit's statement, rebuilt
+by the caller from the typed operation and the stored leaf, and its proof bytes, and returns accept or one refusal from
+the pool crate's strict entry (ZAP-73: the length, ZAP-36's canonical and per-element checks, then the reference
+verifier); ZAP-77's `…_sign` calls it before it signs (Fable F11-6, controller call 154).
 
 <a id="ZAP-75"></a>**ZAP-75 — What is shown before each signature** (the terms checked and then signed,
 [CLI-SGN-27](../../clients/signers-clientkeys.md#CLI-SGN-27); every named field decoded, the nested transfer included,
@@ -349,7 +352,7 @@ record and the note's value it rebuilds.
 builders and both digests of every struct of §5 and of `UAZetherPoolExclude` and `ZetherPoolCustody`; the signing calls of
 ZAP-74 on a key handle; the payment request's issuance check (ZAP-53's same-seed check) and the payer's checks
 (ZAP-54, ZAP-55); the delivery's seal; the proving calls and the reading calls of ZAP-74 (`poolScan`,
-`poolRecover`, `poolImport`, `zetherPoolLinkRead`); the view-key calls and handles of ZAP-87 (`poolViewKeyExport`,
+`poolRecover`, `poolImport`, `zetherPoolLinkRead`, `poolVerifyRagequit`); the view-key calls and handles of ZAP-87 (`poolViewKeyExport`,
 `poolViewKeyImport`); nothing else that touches a secret (review U-3). **The payment KEM entry at registration** (owner 2026-12-02; ZAP-54): `registration_args` takes the families on (both by default) and builds `attrs.paymentKems`, each entry version 1 of that family with its own signature under `PURPOSE_PAYMENT_KEM` (the PoP's digest does not cover it), and the split's `setPaymentKemKey` arguments from the same entry, so both forms carry one signature; for an `msig` or a group-key kind (`0x0110`–`0x0113`, `0x0121`) it builds none by default (controller call 87); tests: a FROST registration by default carrying no entry (review R5-X-3), the PoP's `registrationDigest` equal with and without entries, an entry's signature verified against its record and one over another family or version refused (the `UAUnauthorized` vector), the split's arguments byte-equal to the entry. **The public
 tree calls** (controller call 68, review X-5; no secret, so CLI-SDK-01's rule puts them here): the note tree's root
 from a run of leaf pages and a leaf's path (ZAP-7), the association root from the `poolDeposits` pages and a label's
