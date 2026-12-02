@@ -1050,6 +1050,6 @@ Crypto-shredding, disclosure for reconciliation and the land gate are in
 | **Shield / unshield** | Moving value into or out of a confidential token's shielded (encrypted) balance, from or to the public balance (`mtxShield`, `mtxUnshield`) or straight from or to an underlying leg (`mtxWrapShield`, `mtxUnshieldUnwrap`) ([CTR-ZTH-45](contracts/zether.md#CTR-ZTH-45)). |
 | **Decoy** | A recipient leg of a confidential transfer that receives an encryption of 0, added by the sender to hide the real recipient ([CTR-ZTH-37](contracts/zether.md#CTR-ZTH-37)). |
 | **Opening** | Data that proves the amount of one confidential transfer leg to a checker without revealing a key: `SENDER_S`, `RECEIVER_X`, `AUDITOR`, `SENDER_CP` ([CTR-ZTH-40](contracts/zether.md#CTR-ZTH-40)). |
-| **`chain_uid`** | `keccak256("scaas.chain-uid.v1" ‖ genesisHash ‖ uint256(chainId))`: one word identifies a chain (a chain id or a genesis hash alone is not unique), and it is the `salt` of every SCaaS signing domain ([NET-ALL-22](networks/README.md#NET-ALL-22); SPECIFIED 2026-12-02, the raw genesis hash as built). |
+| **`chain_uid`** | `keccak256("scaas.chain-uid.v1" ‖ genesisHash ‖ uint256(chainId))`: one word identifies a chain (a chain id or a genesis hash alone is not unique), and it is the `salt` of every SCaaS signing domain ([NET-ALL-22](networks/README.md#NET-ALL-22); BUILT 2026-12-02 for EVM and Hedera). |
 
 </details>

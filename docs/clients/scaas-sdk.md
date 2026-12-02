@@ -432,7 +432,7 @@ agreed on the option as `read_app_agreed`: an app core's check of a contract its
 (pqchat-core's `PqChatStore`, spec 2026-11-21-avax-polkadot-arweave §5.5 C4; controller call 2026-11-28; BUILT on
 `pqchat-chainstore`, test `tests/app_core.rs` `code_hash_app_is_a_trusted_code_read`, which also holds the read to the final
 block's hash with the head past it and refuses code above the app reads' 1 MiB answer bound, `Argument`). `chain_pair(chain)` is
-the chain profile's `(chain id, chain_uid)` (from 2026-12-02, SPECIFIED, `chain_uid` alone names the chain, [NET-ALL-22](../networks/README.md#NET-ALL-22); the pair stays the API's shape), the pair its node list checks every endpoint against (CLI-RPC-03), read from the
+the chain profile's `(chain id, chain_uid)` (from 2026-12-02, BUILT, `chain_uid` alone names the chain, [NET-ALL-22](../networks/README.md#NET-ALL-22); the pair stays the API's shape), the pair its node list checks every endpoint against (CLI-RPC-03), read from the
 chain profile alone (`ChainUnknown` for no such chain profile), so an app core names a chain by it without a copy of its own
 (pqchat-core's `chain` and `chainstore` entries; review chainstore D-1, R-8, R-9, BUILT on `chainstore-fixes`, the same test). `read_app_agreed_named`
 is that agreed read over the chain's named endpoints only (scaas-rpc `read_at_block_agreed_named`: at least 3 named, else
@@ -688,7 +688,11 @@ A chain profile names its chain key (`<chain>-mainnet`, `<chain>-testnet`, `scaa
 ([NET-ALL-24](../networks/README.md#NET-ALL-24)), the RPC node list and the gateways with a credential per endpoint where one is
 needed ([CLI-RPC-02](scaas-rpc.md#CLI-RPC-02); an end-user app uses none, and no credential is ever stored in the keystore or the SDK's
 state), the finality rule of its decisive and decryption reads, the chain's per-transaction gas cap where it has one, the SCaaS
-contracts, the reviewed tokens and DEX list and the PQZ verifiers. Every chain connection pins its `chain_uid`. A gateway's or a
+contracts, the reviewed tokens and DEX list and the PQZ verifiers. Every chain connection pins its `chain_uid`. A Soroban, Solana,
+NEAR or Algorand chain profile names the family's identity in `family_params` (Soroban's passphrase; the genesis hash of the
+others), and `Sdk::open` refuses (`Argument`) a `chain_uid` other than [NET-ALL-22](../networks/README.md#NET-ALL-22)'s word
+derived from it, a profile of these families without its params, and one word in two chain profiles (BUILT on branch
+`chain-uid-derived`: plan T7a, `tests/family_words.rs`; UNAUDITED). A gateway's or a
 contract's `chain_uid` that differs from the chain profile is `ChainProfileMismatch` and that source is not used
 ([CLI-SGN-33](signers-clientkeys.md#CLI-SGN-33)); a token found through the factory's index
 ([CTR-TOK-27](../contracts/token-wrappers.md#CTR-TOK-27)) but not on the chain profile's list is shown as unlisted, its name and symbol

@@ -402,8 +402,9 @@ an admin.** The runtime exposes no genesis hash (no syscall, no sysvar), so the 
 genesis hash)` in the deployments file and refuses to deploy a program id already recorded for another genesis. The
 program's network for Solana **is** the genesis hash as the RPC reports it, and the node keeps [NET-SOL-10](#NET-SOL-10)
 (RPC genesis == the profile's network == `Config.network`); the chain profile's `chain_uid` is
-[NET-ALL-22](README.md#NET-ALL-22)'s non-EVM word over that genesis hash, label `solana` (2026-12-02, SPECIFIED; the genesis
-hash itself as built).
+[NET-ALL-22](README.md#NET-ALL-22)'s non-EVM word over that genesis hash, label `solana` (2026-12-02; BUILT in the SDK's
+chain profile, the genesis hash in `FamilyParams::Solana`, plan T7a; the program's `SCAAS_NETWORK` stays the genesis hash
+itself).
 
 Why: today
 `initialize(network, admin)` stores any 32 bytes (`account.rs:28-34`), so a Config initialised with another cluster's

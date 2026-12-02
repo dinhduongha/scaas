@@ -277,7 +277,7 @@ keys; lane keys are unaffected.
 <a id="chain-binding"></a><a id="NODE-GW-07"></a>**NODE-GW-07** — **Every SCaaS contract the node relays for is bound
 to the chain's `chain_uid`.** Status: **SPECIFIED**. At chain activation, at every start and on every RPC (re)connect, the node checks that the word derived from the RPC's genesis
 block hash (EVM/Hedera: block 0, from ≥ `finality_quorum` endpoints) and its chain id ([NET-ALL-22](../networks/README.md#NET-ALL-22);
-the raw hash as built, the derived word SPECIFIED 2026-12-02) equals `chain.chain_uid`, and that every
+the derived word BUILT 2026-12-02) equals `chain.chain_uid`, and that every
 registered SCaaS contract of the chain has code and a `chainUid()` equal to `chain.chain_uid`: each registered token
 implementation and the factory, every `chain_contract` row (DEX, account factory, tender, role-holder contracts that
 sign with a SCaaS domain) and `ua_registry`.
@@ -302,9 +302,9 @@ signatures fail, and is unsafe only if it equals another chain's `chain_uid`, wh
 from the RPC's genesis hash and chain id excludes. Cost: one `chainUid()` read per contract at start, and one per user-deployed wallet or
 account.
 
-Built (P5, legacy pull path): a lane does not start when the RPC's block 0 differs from `[[chains]] chain_uid` (unset:
-block 0 is the `chain_uid`; the derived word of the paragraph above is SPECIFIED, and then a profile that keeps the raw hash is
-refused by name, [ops.md](ops.md#operator-notes)); every contract a meta-transaction, order entry or `call` targets is checked at lease
+Built (P5, legacy pull path; the derived word BUILT 2026-12-02): a lane does not start when the word derived from the RPC's
+block 0 and the chain id differs from `[[chains]] chain_uid` (unset: that derived word is the `chain_uid`); a profile that
+keeps the raw hash is refused by name (`CHAIN_UID_RAW`, [ops.md](ops.md#operator-notes)); every contract a meta-transaction, order entry or `call` targets is checked at lease
 (`chainUid()`, cached once equal; a mismatch is `dead` with `CHAIN_UID_MISMATCH`). The multi-endpoint quorum is not built.
 
 ### <a id="eip-7702"></a>3.3 EIP-7702

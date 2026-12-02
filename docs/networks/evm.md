@@ -291,7 +291,7 @@ so a transaction priced at 1 wei is never mined; clients price at least `baseFee
 a fixed salt, with `chain_uid` read from the RPC, and the deploy gate checks every `chainUid()`.** Owner ruling
 2026-10-07; status **SPECIFIED**. The deploy script reads the chain's genesis block hash from the RPC (from ≥ the
 chain profile's RPC quorum), derives `chain_uid` from it and the chain id ([NET-ALL-22](README.md#NET-ALL-22), Change
-2026-12-02, SPECIFIED; as built it passes the raw hash) and passes that word as the `chain_uid` constructor argument of every contract that takes one
+2026-12-02, BUILT) and passes that word as the `chain_uid` constructor argument of every contract that takes one
 ([NET-ALL-22](README.md#NET-ALL-22)): the token implementations, the factory, `SmartKeyAccountFactory`, `SCaaSDex`,
 the Universal Account registry, and any later contract that checks a signature. Every deployment — implementations,
 factories, registry, DEX — goes through one deterministic CREATE2 deployer with a fixed per-contract salt, so an
@@ -476,9 +476,9 @@ pinned chain profiles in the same release; the node re-checks every `chainUid()`
 Transitional (BUILT, P1e): `smartcontracts/scripts/deploy.sh evm <rpc>` runs the forge script `script/Deploy.s.sol` (reads
 `PRIVATE_KEY`, `REGISTRAR`, `DEPLOY_SALT`, `CHAIN_UID`, `NOTICE_PERIOD`) through the deterministic deployer at
 `0x4e59b44847b379578588920ca78fbf26c0b4956c` (`new X{salt: DEPLOY_SALT}`; default salt `keccak256("scaas.deploy.v1")`) and
-the gate of `DeployBase.sol`: `chainUid()` of the factory and of each implementation equals `chain_uid` (as built: `CHAIN_UID` or
-block 0's hash; past block 256 `CHAIN_UID` is required. SPECIFIED 2026-12-02, [NET-ALL-22](README.md#NET-ALL-22): the word
-derived from block 0's hash and the chain id, which `CHAIN_UID`, when set, must equal). The script stops when the deployer has no code: on such a
+the gate of `DeployBase.sol`: `chainUid()` of the factory and of each implementation equals `chain_uid` (BUILT 2026-12-02,
+[NET-ALL-22](README.md#NET-ALL-22): the word derived from block 0's hash and the chain id, which `CHAIN_UID`, when set, must
+equal; past block 256 `CHAIN_UID` is required). The script stops when the deployer has no code: on such a
 chain, deploy it first (the keyless presigned deployment transaction of that proxy, funded by a transfer to its signer)
 and re-run. `forge script … --broadcast` needs `--sender <deployer address>`, which `deploy.sh` and the e2e pass; forge
 places every library the script links, through the deterministic deployer by CREATE2 (checked 2026-11-28 on a local
@@ -649,7 +649,7 @@ BUILT on branch `ua-mtx-merge`, UNAUDITED).
   book and a companion is `<key>-<what>.json` (`scaas-testnet.json`, `scaas-testnet-t66b-releases.json`,
   `scaas-testnet-zether-e2e.json`, `scaas-testnet-pqz.json`); a Hedera chain's book is its `<key>.json` too
   (`hedera-testnet.json`), written by `DeployHedera.s.sol`, its only deploy ([NET-HED-04](hedera.md#NET-HED-04);
-  `Deploy.s.sol` refuses chain ids 295–298). The key resolved from `chain-uids.json` by `chain_uid` ([NET-ALL-22](README.md#NET-ALL-22); by (chainId, raw genesis hash) as built); a chain not in the table
+  `Deploy.s.sol` refuses chain ids 295–298). The key resolved from `chain-uids.json` by `chain_uid` ([NET-ALL-22](README.md#NET-ALL-22), the word derived from block 0 and the chain id; BUILT 2026-12-02); a chain not in the table
   (a listed chain id with another genesis too) needs `DEPLOY_NAME` = `<name>-mainnet` | `<name>-testnet` (`[a-z0-9-]`),
   else `DEPLOY_NAME_REQUIRED`, never a chain-id fallback; `DEPLOY_NAME_INVALID`, `DEPLOY_NAME_TAKEN` (another chain's key)
   and `DEPLOY_NAME_MISMATCH` (a listed chain under another name) are named fails too. A deploy resolves the key before it

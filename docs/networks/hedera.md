@@ -69,7 +69,7 @@ zero-padded to a native id: the long-zero address for an ED25519 account, its al
 
 Target domain (SPECIFIED): `EIP712Domain{name, version, chainId, verifyingContract, salt = chain_uid}`
 ([NET-ALL-22](README.md#NET-ALL-22)). On Hedera `chain_uid` is derived from the block-0 hash the JSON-RPC relay reports and the chain id
-295–298 ([NET-ALL-22](README.md#NET-ALL-22), 2026-12-02, SPECIFIED; the raw block-0 hash before); before a
+295–298 ([NET-ALL-22](README.md#NET-ALL-22), 2026-12-02, BUILT in the node and `scaas-rpc`, plan T4); before a
 Hedera chain profile fixes that hash, the operator confirms that the value is the same across mirror-node and relay restarts and
 across two independent relays (the relay derives blocks from mirror-node record files, so this is checked, not
 assumed); an unstable value keeps the chain profile `draft`.

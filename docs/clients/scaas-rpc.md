@@ -56,7 +56,7 @@ T15–T22 (`the_failover_drops_another_network_and_skips_an_endpoint_behind` per
 [submit-lanes.md](../node/submit-lanes.md#rpc-failover), and [NET-ALL-22](../networks/README.md#NET-ALL-22)). Before any endpoint,
 the first included, answers its first read, its identity is read and compared with the configuration: EVM and Hedera
 `eth_chainId` and the block 0 hash, derived with the chain id into `chain_uid` ([NET-ALL-22](../networks/README.md#NET-ALL-22),
-SPECIFIED 2026-12-02; the raw hash as built) and compared with the pinned `chain_uid`, else with the first endpoint's; another family its network id where
+BUILT 2026-12-02) and compared with the pinned `chain_uid`, else with the first endpoint's; another family its network id where
 the RPC exposes it, else the chain profile constant (NET-ALL-22; SPECIFIED 2026-12-02, two more identities are read where the
 endpoint serves them, when the consumer configures the identity (the SDK's chain profile; the node configures none in this round): Cosmos the block hash at the profile's `initial_height` on both lists, CometBFT `block?height=` (hex) and REST
 `blocks/<initial_height>` (base64), as 32 decoded bytes, GRAM the zero-state id of TON Center v2
