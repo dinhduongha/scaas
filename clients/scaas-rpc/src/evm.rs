@@ -151,6 +151,9 @@ pub struct EvmPool {
     simulators: Vec<DynProvider>,
     pinned_uid: Option<B256>,
     uid: Arc<OnceLock<B256>>,
+    /// per endpoint, the block 0 hash whose word was not the chain's and that word (NET-ALL-22): the wrong-chain refusal
+    /// names them
+    misfit: Arc<std::sync::Mutex<std::collections::HashMap<usize, (B256, B256)>>>,
     decode: fn(&[u8]) -> String,
     /// the chain profile's `pinnedReads` (default true): false refuses every pinned read ([`EvmPool::read_at_block`])
     pinned_reads: bool,
@@ -164,8 +167,8 @@ fn is_local(url: &url::Url) -> bool {
 }
 
 impl EvmPool {
-    /// The pool of `list` for chain `chain_id`; `chain_uid` (block 0's hash) is required by `strict_majority` and by a read that
-    /// feeds a decryption (`Argument` otherwise).
+    /// The pool of `list` for chain `chain_id`; `chain_uid` (the chain's word, derived from block 0's hash and `chain_id`,
+    /// NET-ALL-22) is required by `strict_majority` and by a read that feeds a decryption (`Argument` otherwise).
     pub fn connect(
         list: NodeList,
         chain_id: u64,
@@ -197,6 +200,7 @@ impl EvmPool {
             simulators,
             pinned_uid: chain_uid,
             uid: Default::default(),
+            misfit: Default::default(),
             decode: default_decode,
             pinned_reads: true,
         })
@@ -371,7 +375,19 @@ impl EvmPool {
     fn failure_text(&self, l: &EndpointFailure) -> String {
         match l.kind {
             FailureKind::WrongChain => {
-                format!("endpoint {} is not chain {}", l.endpoint, self.number)
+                let (i, id) = (l.endpoint, self.number);
+                match self.misfit.lock().ok().and_then(|m| m.get(&i).copied()) {
+                    // short: the text is capped (TEXT_MAX)
+                    Some((g, p)) if g == p => format!(
+                        "endpoint {i} is not chain {id}: the pin is the raw block 0 hash; chain_uid is the derived word {:#x} (NET-ALL-22)",
+                        self.derive(g)
+                    ),
+                    Some((g, _)) => format!(
+                        "endpoint {i} is not chain {id}: its block 0 {g:#x} derives {:#x}, not chain_uid",
+                        self.derive(g)
+                    ),
+                    None => format!("endpoint {i} is not chain {id}"),
+                }
             }
             FailureKind::BehindHead => format!("endpoint {} {}", l.endpoint, l.text()),
             FailureKind::ChainIdentityUnreadable => {
@@ -459,8 +475,9 @@ impl EvmPool {
         })
     }
 
-    /// This chain's `chain_uid`: block 0's hash, which must equal the pinned one when set (a pruned RPC without block 0 trusts
-    /// the pin). Kept once read; an error is not kept.
+    /// This chain's `chain_uid` (NET-ALL-22): `scaas_ua::chain_uid` of block 0's hash and the pool's configured chain id, which
+    /// must equal the pinned one when set (a pruned RPC without block 0 trusts the pin only by its checkpoint). Kept once read;
+    /// an error is not kept.
     pub async fn uid(&self) -> Result<B256, RpcError> {
         if let Some(u) = self.uid.get() {
             return Ok(*u);
@@ -483,13 +500,19 @@ impl EvmPool {
             })?;
         let (genesis, at) = (genesis.0.map(|b| b.header.hash), genesis.1);
         let u = match (self.pinned_uid, genesis) {
-            (Some(p), Some(g)) if p != g => {
+            (Some(p), Some(g)) if p != self.derive(g) => {
+                let (id, w) = (self.number, self.derive(g));
+                let raw = if p == g {
+                    "; the pin is the raw block 0 hash; chain_uid is the derived word (NET-ALL-22)"
+                } else {
+                    ""
+                };
                 return Err(RpcError::argument(&format!(
-                    "chain {}: RPC block 0 {g:#x} is not chain_uid {p:#x}",
-                    self.number
-                )))
+                    "chain {id}: RPC block 0 {g:#x} with chain id {id} derives {w:#x}, not chain_uid {p:#x}{raw}"
+                )));
             }
-            (None, Some(g)) | (Some(g), Some(_)) => g,
+            (Some(p), Some(_)) => p,
+            (None, Some(g)) => self.derive(g),
             // T13 S16: no block 0: the pin only when the answering endpoint matched its checkpoint (identity)
             (Some(p), None) if self.list.endpoints()[at].checkpoint().is_some() => p,
             (Some(_), None) => {
@@ -513,6 +536,11 @@ impl EvmPool {
             }
         };
         Ok(*self.uid.get_or_init(|| u))
+    }
+
+    /// NET-ALL-22: the chain's word of block 0 hash `g` under this pool's configured chain id.
+    fn derive(&self, g: B256) -> B256 {
+        B256::from(scaas_ua::chain_uid(&g.0, self.number))
     }
 
     /// `who`'s runtime code, through the failover read.
@@ -765,8 +793,9 @@ fn transport(i: usize, e: &TransportError) -> EndpointFailure {
 impl Probe for EvmPool {
     type Hash = B256;
 
-    /// Endpoint `i`'s `eth_chainId` is the chain's and its block 0 hash is the chain's (the pinned `chain_uid`, else the one
-    /// [`EvmPool::uid`] read, else the first endpoint's block 0).
+    /// Endpoint `i`'s `eth_chainId` is the chain's and its block 0 hash is the chain's: the word it derives under the configured
+    /// chain id (which `eth_chainId` equals, checked first) is the pinned `chain_uid`, else the one [`EvmPool::uid`] kept
+    /// (NET-ALL-22); with neither, its block 0 is the first endpoint's block 0 (raw against raw).
     async fn same_chain(
         &self,
         i: usize,
@@ -781,17 +810,35 @@ impl Probe for EvmPool {
             )
         };
         let id = p.get_chain_id().await.map_err(|_| unread("chain id"))?;
+        let misfit = |m: Option<(B256, B256)>| {
+            if let Ok(mut t) = self.misfit.lock() {
+                match m {
+                    Some(m) => t.insert(i, m),
+                    None => t.remove(&i),
+                };
+            }
+        };
         if id != self.number {
+            misfit(None);
             return Ok(false);
         }
-        let want = match self.pinned_uid.or(self.uid.get().copied()) {
-            Some(u) => u,
-            None => Self::block_hash_on(&self.at(0, deadline), 0)
-                .await
-                .ok_or_else(|| unread("the first endpoint's block 0"))?,
+        // (the word, true) or (the first endpoint's block 0, false)
+        let (want, word) = match self.pinned_uid.or(self.uid.get().copied()) {
+            Some(u) => (u, true),
+            None => (
+                Self::block_hash_on(&self.at(0, deadline), 0)
+                    .await
+                    .ok_or_else(|| unread("the first endpoint's block 0"))?,
+                false,
+            ),
         };
         match p.get_block_by_number(BlockNumberOrTag::Number(0)).await {
             Err(_) => Err(unread("block 0")),
+            Ok(Some(b)) if word => {
+                let ok = self.derive(b.header.hash) == want;
+                misfit((!ok).then_some((b.header.hash, want)));
+                Ok(ok)
+            }
             Ok(Some(b)) => Ok(b.header.hash == want),
             // T13 S16: no block 0: this chain only by the checkpoint its entry names, never by the pin alone
             Ok(None) => match self.list.endpoints()[i].checkpoint() {

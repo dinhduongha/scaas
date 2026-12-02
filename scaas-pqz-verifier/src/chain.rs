@@ -89,8 +89,9 @@ impl Rpc {
         Self::connect_within(urls, chain_id, RPC_TIMEOUT).await
     }
 
-    /// As [`Rpc::connect`], and every endpoint's block 0 is the pinned `chain_uid` (T13 S11, CLI-RPC-03: the pool's identity
-    /// check, run at start; an endpoint without block 0 is refused, `ChainIdentityUnreadable`). The service starts with this.
+    /// As [`Rpc::connect`], and every endpoint's block 0 hash, with `chain_id`, derives the pinned `chain_uid` (NET-ALL-22; T13
+    /// S11, CLI-RPC-03: the pool's identity check, run at start; an endpoint without block 0 is refused,
+    /// `ChainIdentityUnreadable`). The service starts with this.
     pub async fn connect_pinned(
         urls: &[String],
         chain_id: u64,

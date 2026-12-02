@@ -618,7 +618,7 @@ impl Submitter {
                 Some(node_id.clone()),
             )
             .await?;
-        // NODE-GW-07: a lane of a chain whose block 0 is not the configured chain_uid never starts.
+        // NODE-GW-07: a lane of a chain whose block 0 does not derive the configured chain_uid (NET-ALL-22) never starts.
         let uid = chain.uid().await?;
         let pending = chain.pending_nonce().await?;
         let jobs: Vec<Inflight> = nc
@@ -2613,9 +2613,10 @@ pub(crate) mod tests {
         code_only: Option<Address>,
         /// This address's code is an EIP-7702 designator `0xef0100 ‖ 0x55…55` (an EOA, not a contract signer).
         designator: Option<Address>,
-        /// Block 0 is the recorded Hedera testnet block, not the pinned `UID` (default: block 0 hashed `UID`; scaas-rpc T13 S16).
+        /// Block 0 is the recorded Hedera testnet block, whose derived word is not the pinned `UID` (default: no block 0, the
+        /// checkpoint block; plan 2026-12-02-chain-uid-derived T4).
         genesis: bool,
-        /// Fable recheck 4 R4-1: a failover endpoint of the chain: `eth_chainId` 31337 and block 0 hashed `UID`.
+        /// Fable recheck 4 R4-1: a failover endpoint of the chain: `eth_chainId` 31337, no block 0, the checkpoint block.
         failover: bool,
         /// The fake's `eth_chainId` when not 31337 (Hedera's 296); every fake answers it (scaas-rpc T13 point 6).
         failover_id: Option<u64>,
@@ -2974,20 +2975,13 @@ pub(crate) mod tests {
                 }
                 // scaas-rpc T13 point 6 (fixture correction): endpoint 0 is identity-checked now: every fake answers its `eth_chainId`
                 "eth_chainId" => Ok(json!(format!("{:#x}", e.failover_id.unwrap_or(31337)))),
-                "eth_getBlockByNumber" if e.failover && p[0] == "0x0" => {
-                    let mut b = serde_json::from_str::<Value>(include_str!("../tests/vectors/hedera_testnet.json")).unwrap()["block"].clone();
-                    b["hash"] = json!(format!("{:#x}", B256::from(U256::from(UID))));
-                    Ok(b)
+                // plan 2026-12-02-chain-uid-derived T4 (vector-pinned): the pinned `UID` is a fixed word, which no block 0
+                // derives: no block 0, the checkpoint block the endpoints name (`pinned_chain`)
+                "eth_getBlockByNumber" if (e.failover || !e.genesis) && crate::chain::tests::checkpoint_answer(&r).is_some() => {
+                    Ok(crate::chain::tests::checkpoint_answer(&r).unwrap())
                 }
                 "eth_getBlockByNumber" if e.genesis => {
                     Ok(serde_json::from_str::<Value>(include_str!("../tests/vectors/hedera_testnet.json")).unwrap()["block"].clone())
-                }
-                // scaas-rpc T13 S16: block 0 is the pinned chain_uid's (a fixture correction: a node that serves no block 0 is
-                // refused now, never trusted on the pin alone)
-                "eth_getBlockByNumber" if p[0] == "0x0" => {
-                    let mut b = serde_json::from_str::<Value>(include_str!("../tests/vectors/hedera_testnet.json")).unwrap()["block"].clone();
-                    b["hash"] = json!(format!("{:#x}", B256::from(U256::from(UID))));
-                    Ok(b)
                 }
                 // plan T8: the tree test's reads at the final block name it, then read its header (one block, `latest` = final)
                 "eth_getBlockByNumber" if e.tree.is_some() => {
@@ -3336,7 +3330,7 @@ pub(crate) mod tests {
         tweak(&mut cfg);
         let signer = PrivateKeySigner::from_bytes(&B256::repeat_byte(key)).unwrap();
         Submitter::start(
-            Chain::with_signer(&cfg, signer).unwrap(),
+            crate::chain::tests::pinned_chain(&cfg, signer).unwrap(),
             external_pull,
             cfg,
             format!("t#{key}"),
@@ -3985,7 +3979,7 @@ pub(crate) mod tests {
             let signer = PrivateKeySigner::from_bytes(&B256::repeat_byte(1)).unwrap();
             let a = crate::adapters::hedera::HederaAdapter::new(
                 &cfg,
-                vec![Chain::with_signer(&cfg, signer).unwrap()],
+                vec![crate::chain::tests::pinned_chain(&cfg, signer).unwrap()],
             )
             .unwrap();
             let nc: crate::external_pull::NodeConfig = serde_json::from_value(json!({"finality_mode": "instant", "finality_depth": 0,
@@ -4049,7 +4043,7 @@ pub(crate) mod tests {
             }
             let a = crate::adapters::evm::EvmAdapter::new(
                 &cfg,
-                vec![Chain::with_signer(&cfg, PrivateKeySigner::random()).unwrap()],
+                vec![crate::chain::tests::pinned_chain(&cfg, PrivateKeySigner::random()).unwrap()],
                 Default::default(),
             )
             .unwrap();
@@ -4144,7 +4138,8 @@ pub(crate) mod tests {
             ..Default::default()
         })
         .await;
-        let chain = Chain::with_signer(&test_cfg(&url), PrivateKeySigner::random()).unwrap();
+        let chain =
+            crate::chain::tests::pinned_chain(&test_cfg(&url), PrivateKeySigner::random()).unwrap();
         let v = vectors();
         let (u, b) = (U256::from(5), B256::repeat_byte(0xb1));
         for (name, kind, err, want) in [
@@ -4377,7 +4372,8 @@ pub(crate) mod tests {
             ..Default::default()
         })
         .await;
-        let chain = Chain::with_signer(&test_cfg(&url), PrivateKeySigner::random()).unwrap();
+        let chain =
+            crate::chain::tests::pinned_chain(&test_cfg(&url), PrivateKeySigner::random()).unwrap();
         let v = vectors();
         for name in ["UASetAuditorKey", "UASetAuditorUA"] {
             let w = work_of_op(Some(1), &op_of(name, "gov_router", &v).unwrap(), None)
@@ -4536,7 +4532,7 @@ pub(crate) mod tests {
                     let mut cfg = test_cfg(&url);
                     cfg.governance_routers = vec![router];
                     let mut s = Submitter::start_with(
-                        Chain::with_signer(&cfg, signer).unwrap(),
+                        crate::chain::tests::pinned_chain(&cfg, signer).unwrap(),
                         external_pull,
                         cfg,
                         "t#1".into(),
@@ -4657,7 +4653,7 @@ pub(crate) mod tests {
             let mut cfg = test_cfg(&url);
             cfg.governance_routers = vec![router];
             let s = Submitter::start_with(
-                Chain::with_signer(&cfg, signer.clone()).unwrap(),
+                crate::chain::tests::pinned_chain(&cfg, signer.clone()).unwrap(),
                 external_pull,
                 cfg,
                 "t#1".into(),
@@ -5408,7 +5404,7 @@ pub(crate) mod tests {
         })
         .await;
         let cfg = test_cfg(&url);
-        let chain = Chain::with_signer(
+        let chain = crate::chain::tests::pinned_chain(
             &cfg,
             PrivateKeySigner::from_bytes(&B256::repeat_byte(1)).unwrap(),
         )
@@ -5497,7 +5493,7 @@ pub(crate) mod tests {
         );
         let job0: Job = serde_json::from_value(resign(op_job(7))).unwrap();
         let mut w = work_from_job(&job0, None).unwrap();
-        let chain = Chain::with_signer(
+        let chain = crate::chain::tests::pinned_chain(
             &test_cfg(&url),
             PrivateKeySigner::from_bytes(&B256::repeat_byte(2)).unwrap(),
         )
@@ -6148,7 +6144,7 @@ pub(crate) mod tests {
         assert!(rpc.lock().unwrap().sent.is_empty());
     }
 
-    /// NODE-GW-07: a lane whose RPC block 0 is not the pinned chain_uid never starts (review T4 I3).
+    /// NODE-GW-07: a lane whose RPC block 0 does not derive the pinned chain_uid never starts (review T4 I3).
     #[tokio::test]
     async fn a_lane_never_starts_on_a_chain_whose_block_zero_is_not_the_pin() {
         let (url, _) = fake_evm(Evm {
@@ -6178,7 +6174,7 @@ pub(crate) mod tests {
         })
         .await;
         let cfg = test_cfg(&url);
-        let chain = Chain::with_signer(
+        let chain = crate::chain::tests::pinned_chain(
             &cfg,
             PrivateKeySigner::from_bytes(&B256::repeat_byte(1)).unwrap(),
         )
@@ -6427,7 +6423,9 @@ pub(crate) mod tests {
             rpc_urls: vec!["http://127.0.0.1:9".into(), other],
             ..test_cfg(&first)
         };
-        let chain = |c: &ChainCfg| Chain::with_signer(c, PrivateKeySigner::random()).unwrap();
+        let chain = |c: &ChainCfg| {
+            crate::chain::tests::pinned_chain(c, PrivateKeySigner::random()).unwrap()
+        };
         assert!(!guard::consumed(&chain(&one), &w).await.unwrap(), "control");
         assert!(guard::consumed(&chain(&two), &w)
             .await
@@ -7480,7 +7478,7 @@ pub(crate) mod tests {
                 })
                 .await;
                 Submitter::start_with(
-                    Chain::with_signer(&cfg, signer).unwrap(),
+                    crate::chain::tests::pinned_chain(&cfg, signer).unwrap(),
                     external_pull,
                     cfg,
                     "t#1".into(),
@@ -7694,7 +7692,7 @@ pub(crate) mod tests {
                 })
                 .await;
                 Submitter::start_with(
-                    Chain::with_signer(&cfg, signer).unwrap(),
+                    crate::chain::tests::pinned_chain(&cfg, signer).unwrap(),
                     external_pull,
                     cfg,
                     "t#1".into(),

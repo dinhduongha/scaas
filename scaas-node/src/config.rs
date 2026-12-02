@@ -316,9 +316,10 @@ pub struct ChainCfg {
     pub finality: FinalityCfg,
     #[serde(default)]
     pub dex: Option<Address>,
-    /// `chain_uid` (genesis hash, `smartcontracts/evm/chain-uids.json`): the salt of every SCaaS domain on this chain
-    /// (NODE-GW-07). Set ⇒ the RPC's block 0 hash must equal it (a pruned RPC that has no block 0 trusts it); unset ⇒
-    /// the RPC's block 0 hash.
+    /// `chain_uid` (`chainUid` of `smartcontracts/evm/chain-uids.json`): the word derived from the chain's block 0 hash and
+    /// its chain id (NET-ALL-22), the salt of every SCaaS domain on this chain (NODE-GW-07). Set ⇒ the word the RPC's block 0
+    /// derives must equal it (an RPC that has no block 0 only by its endpoint's checkpoint); unset ⇒ the word the RPC's
+    /// block 0 derives. A table row's raw `genesisHash` is refused at start (`CHAIN_UID_RAW`).
     #[serde(default)]
     pub chain_uid: Option<B256>,
     /// The chain's `SmartKeyAccountFactory`: the target of the call-table row `deploy` (NODE-JOB-19).
@@ -1323,31 +1324,56 @@ impl ChainCfg {
     }
 }
 
-/// NET-ALL-25's refusals at start, by name: two EVM profiles of one pair (chain id, `chain_uid`); a profile with the genesis of a
-/// private chain of `chain-uids.json` (a chain SCaaS runs) under another chain id.
+/// NET-ALL-22 / NET-ALL-25's refusals at start, by name: two EVM profiles of one `chain_uid`; a profile with the genesis of a
+/// private chain of `chain-uids.json` (a chain SCaaS runs) under another chain id; a `chain_uid` that is a table row's raw
+/// `genesisHash` (the word is derived from it and the chain id).
 pub const CHAIN_PAIR_TAKEN: &str = "CHAIN_PAIR_TAKEN";
 pub const CHAIN_UID_PRIVATE: &str = "CHAIN_UID_PRIVATE";
+pub const CHAIN_UID_RAW: &str = "CHAIN_UID_RAW";
 /// `smartcontracts/evm/chain-uids.json`: the listed chains, the private ones marked (NET-ALL-25), the deploy gate's table too.
 const CHAIN_UIDS: &str = include_str!("../../smartcontracts/evm/chain-uids.json");
 
-/// NET-ALL-25 at start, over the profiles that set `chain_uid` (an unset one is the RPC's block 0, NODE-GW-07): no two EVM
-/// profiles share the pair (chain id, `chain_uid`), and none has a private chain's genesis under another chain id.
+/// NET-ALL-22 / NET-ALL-25 at start, over the profiles that set `chain_uid` (an unset one is derived from the RPC's block 0,
+/// NODE-GW-07): no `chain_uid` is a table row's raw `genesisHash` (`CHAIN_UID_RAW`), no two EVM profiles share one
+/// `chain_uid`, and none has a private chain's genesis under another chain id.
 fn check_chain_pairs(chains: &[ChainCfg], table: &str) -> Result<()> {
     let private = private_rows(table)?;
-    let mut pairs = std::collections::HashMap::new();
+    let raw = genesis_rows(table)?;
+    let mut words = std::collections::HashMap::new();
     for c in chains.iter().filter(|c| c.is_evm()) {
         let Some(uid) = c.chain_uid else { continue };
         let key = c.chain_key();
-        if let Some(k) = pairs.insert((c.evm_chain_number, uid), key.clone()) {
-            bail!("{CHAIN_PAIR_TAKEN}: chain {key} repeats the (chain id, chain_uid) pair of {k} (NET-ALL-25)");
+        if let Some((g, k)) = raw.iter().find(|(g, _)| *g == uid) {
+            let w = B256::from(scaas_ua::chain_uid(&g.0, c.evm_chain_number));
+            bail!("{CHAIN_UID_RAW}: chain {key}'s chain_uid is the raw genesis hash of {k}; chain_uid is the derived word, {w:#x} for chain id {} (NET-ALL-22)", c.evm_chain_number);
+        }
+        if let Some(k) = words.insert(uid, key.clone()) {
+            bail!("{CHAIN_PAIR_TAKEN}: chain {key} repeats the chain_uid of {k} (NET-ALL-25)");
         }
         check_private(&private, &key, c.evm_chain_number, uid)?;
     }
     Ok(())
 }
 
-/// (chain id, genesisHash, key) of the `chain-uids.json` rows marked private (the RPC's block 0 until the node derives
-/// chain_uid, plan 2026-12-02-chain-uid-derived T4).
+/// (genesisHash, key) of every `chain-uids.json` row.
+fn genesis_rows(table: &str) -> Result<Vec<(B256, String)>> {
+    let t: serde_json::Value = serde_json::from_str(table).context("chain-uids.json")?;
+    t["chains"]
+        .as_array()
+        .context("chain-uids.json: no chains")?
+        .iter()
+        .map(|r| {
+            let g: B256 = r["genesisHash"]
+                .as_str()
+                .unwrap_or_default()
+                .parse()
+                .context("chain-uids.json: a genesisHash")?;
+            Ok((g, r["key"].as_str().unwrap_or_default().to_string()))
+        })
+        .collect()
+}
+
+/// (chain id, genesisHash, key) of the `chain-uids.json` rows marked private.
 fn private_rows(table: &str) -> Result<Vec<(u64, B256, String)>> {
     let t: serde_json::Value = serde_json::from_str(table).context("chain-uids.json")?;
     let mut private = Vec::new();
@@ -1359,43 +1385,48 @@ fn private_rows(table: &str) -> Result<Vec<(u64, B256, String)>> {
             let id = r["chainId"]
                 .as_u64()
                 .context("chain-uids.json: a chainId")?;
-            let uid: B256 = r["genesisHash"]
+            let g: B256 = r["genesisHash"]
                 .as_str()
                 .unwrap_or_default()
                 .parse()
                 .context("chain-uids.json: a genesisHash")?;
-            private.push((id, uid, r["key"].as_str().unwrap_or_default().to_string()));
+            private.push((id, g, r["key"].as_str().unwrap_or_default().to_string()));
         }
     }
     Ok(private)
 }
 
+/// A profile whose `chain_uid` is the word of a private row's `genesisHash` under its own chain id, which is not that row's
+/// chain id (by chain id, never by key: the node's key is `evm:22779`, the table's `scaas-testnet`).
 fn check_private(private: &[(u64, B256, String)], key: &str, id: u64, uid: B256) -> Result<()> {
-    if let Some((_, _, p)) = private.iter().find(|(i, u, _)| *u == uid && *i != id) {
+    if let Some((_, _, p)) = private
+        .iter()
+        .find(|(i, g, _)| *i != id && B256::from(scaas_ua::chain_uid(&g.0, id)) == uid)
+    {
         bail!("{CHAIN_UID_PRIVATE}: chain {key} has the genesis of the private chain {p}; a chain we run that forks is a new chain with its own genesis (NET-ALL-25)");
     }
     Ok(())
 }
 
-/// The pairs the lanes resolved at start (process-wide: every adapter's), by chain key.
+/// The words the lanes resolved at start (process-wide: every adapter's), by chain key.
 static RESOLVED_PAIRS: std::sync::LazyLock<
-    std::sync::Mutex<std::collections::HashMap<(u64, B256), String>>,
+    std::sync::Mutex<std::collections::HashMap<B256, String>>,
 > = std::sync::LazyLock::new(Default::default);
 
-/// NET-ALL-25 at lane start (review P2-4), over the pair as the RPC resolved it (block 0's hash, NODE-GW-07), so a profile
-/// without `chain_uid` is checked too: a private chain's genesis under another chain id is `CHAIN_UID_PRIVATE`; a pair another
-/// chain key resolved first is `CHAIN_PAIR_TAKEN`. Fail closed: the lane does not start.
+/// NET-ALL-25 at lane start (review P2-4), over the word the RPC resolved (derived from block 0 and the chain id, NODE-GW-07),
+/// so a profile without `chain_uid` is checked too: a private chain's genesis under another chain id is `CHAIN_UID_PRIVATE`; a
+/// word another chain key resolved first is `CHAIN_PAIR_TAKEN`. Fail closed: the lane does not start.
 pub fn check_resolved_pair(key: &str, id: u64, uid: B256) -> Result<()> {
     check_private(&private_rows(CHAIN_UIDS)?, key, id, uid)?;
     let mut m = RESOLVED_PAIRS
         .lock()
-        .map_err(|_| anyhow::anyhow!("{CHAIN_PAIR_TAKEN}: the resolved pairs are unreadable"))?;
-    match m.get(&(id, uid)) {
+        .map_err(|_| anyhow::anyhow!("{CHAIN_PAIR_TAKEN}: the resolved words are unreadable"))?;
+    match m.get(&uid) {
         Some(k) if k != key => {
-            bail!("{CHAIN_PAIR_TAKEN}: chain {key} resolves the (chain id, chain_uid) pair of {k} (NET-ALL-25)")
+            bail!("{CHAIN_PAIR_TAKEN}: chain {key} resolves the chain_uid of {k} (NET-ALL-25)")
         }
         _ => {
-            m.insert((id, uid), key.to_string());
+            m.insert(uid, key.to_string());
         }
     }
     Ok(())
@@ -1549,13 +1580,20 @@ signer_key_env = "K"
 finality = { mode = "depth", depth = 1, quorum = 1 }
 "#;
 
-    /// NET-ALL-25 at start: no two EVM profiles share the pair (chain id, `chain_uid`), and a profile with a private chain's
-    /// genesis (`chain-uids.json` `private`) under another chain id is refused; the two Avalanche profiles (one genesis, 43114
-    /// and 43113) are accepted. Each refusal beside its twin.
+    /// NET-ALL-22 / NET-ALL-25 at start, on derived words: no two EVM profiles share one `chain_uid` (whatever their chain
+    /// ids), a profile with a private chain's genesis (`chain-uids.json` `private`) under another chain id is refused, the
+    /// SCaaS testnet's own profile and the two Avalanche profiles (one genesis, 43114 and 43113, two words) are accepted, and a
+    /// table row's raw `genesisHash` as `chain_uid` is `CHAIN_UID_RAW`, naming the derived word. Each refusal beside its twin.
     #[test]
     fn chain_pair_and_private_genesis_at_start() {
         const AVAX: &str = "0x31ced5b9beb7f8782b014660da0cb18cc409f121f408186886e1ca3e8eeca96b";
         const SCAAS: &str = "0x4fae525491c41b2c772f48d7fea006d095a53434d6a70cd22521361a9c601ab2";
+        let w = |g: &str, id: u64| {
+            format!(
+                "{:#x}",
+                B256::from(scaas_ua::chain_uid(&g.parse::<B256>().unwrap().0, id))
+            )
+        };
         let (u, v) = (
             format!("{:#x}", B256::repeat_byte(0x77)),
             format!("{:#x}", B256::repeat_byte(0x78)),
@@ -1569,22 +1607,35 @@ finality = { mode = "depth", depth = 1, quorum = 1 }
             c.validate().map(|_| c)
         };
         let err = |r: Result<Config>| r.map(|_| ()).unwrap_err().to_string();
-        two(("evm", 43114, AVAX), ("evm", 43113, AVAX)).unwrap();
-        // one pair in two profiles: within a family one chain key (held before NET-ALL-25), across families by the pair
-        assert!(err(two(("evm", 43114, AVAX), ("evm", 43114, AVAX))).contains("configured twice"));
+        let (avax, fuji) = (w(AVAX, 43114), w(AVAX, 43113));
+        two(("evm", 43114, &avax), ("evm", 43113, &fuji)).unwrap();
+        // one word in two profiles: within a family one chain key (held before NET-ALL-25), else CHAIN_PAIR_TAKEN, across
+        // families and across chain ids alike
+        assert!(err(two(("evm", 43114, &avax), ("evm", 43114, &avax))).contains("configured twice"));
         let e = err(two(("evm", 296, &u), ("hedera", 296, &u)));
         assert!(e.contains(CHAIN_PAIR_TAKEN), "{e}");
-        two(("evm", 296, &u), ("hedera", 296, &v)).unwrap(); // twin: another genesis
+        let e = err(two(("evm", 296, &u), ("evm", 297, &u)));
+        assert!(e.contains(CHAIN_PAIR_TAKEN), "{e}");
+        two(("evm", 296, &u), ("hedera", 296, &v)).unwrap(); // twin: another word
                                                              // the private chain's genesis under another chain id, with or without its own profile beside it
-        let e = err(two(("evm", 7623, SCAAS), ("evm", 43114, AVAX)));
+        let e = err(two(("evm", 7623, &w(SCAAS, 7623)), ("evm", 43114, &avax)));
         assert!(e.contains(CHAIN_UID_PRIVATE), "{e}");
-        let e = err(two(("evm", 22779, SCAAS), ("evm", 7623, SCAAS)));
+        let e = err(two(
+            ("evm", 22779, &w(SCAAS, 22779)),
+            ("evm", 7623, &w(SCAAS, 7623)),
+        ));
         assert!(e.contains(CHAIN_UID_PRIVATE), "{e}");
-        two(("evm", 22779, SCAAS), ("evm", 7623, &u)).unwrap(); // twin: the private chain itself, a new chain its own genesis
+        two(("evm", 22779, &w(SCAAS, 22779)), ("evm", 7623, &u)).unwrap(); // twin: the private chain's own profile
+                                                                           // a table row's raw genesis as chain_uid: refused by name, the derived word named
+        let e = err(two(("evm", 43114, AVAX), ("evm", 7623, &u)));
+        assert!(e.contains(CHAIN_UID_RAW) && e.contains(&avax), "{e}");
+        let e = err(two(("evm", 22779, SCAAS), ("evm", 7623, &u)));
+        assert!(e.contains(CHAIN_UID_RAW), "{e}");
     }
 
-    /// Review P2-4: the pair as resolved at lane start: a second chain key on a pair another resolved is refused, the same key
-    /// again is not (every lane of a chain resolves it), the private chain's genesis under another chain id is refused.
+    /// Review P2-4: the word as resolved at lane start: a second chain key on a word another resolved is refused, the same key
+    /// again is not (every lane of a chain resolves it), the private chain's genesis under another chain id is refused, under
+    /// its own accepted.
     #[test]
     fn resolved_pairs_at_lane_start() {
         let u = B256::repeat_byte(0xa7);
@@ -1594,14 +1645,16 @@ finality = { mode = "depth", depth = 1, quorum = 1 }
             .unwrap_err()
             .to_string();
         assert!(e.contains(CHAIN_PAIR_TAKEN), "{e}");
-        check_resolved_pair("hedera:4242", 4242, B256::repeat_byte(0xa8)).unwrap(); // twin: another genesis
+        check_resolved_pair("hedera:4242", 4242, B256::repeat_byte(0xa8)).unwrap(); // twin: another word
         let scaas: B256 = "0x4fae525491c41b2c772f48d7fea006d095a53434d6a70cd22521361a9c601ab2"
             .parse()
             .unwrap();
-        let e = check_resolved_pair("evm:7623", 7623, scaas)
+        let w = |id: u64| B256::from(scaas_ua::chain_uid(&scaas.0, id));
+        let e = check_resolved_pair("evm:7623", 7623, w(7623))
             .unwrap_err()
             .to_string();
         assert!(e.contains(CHAIN_UID_PRIVATE), "{e}");
+        check_resolved_pair("evm:22779", 22779, w(22779)).unwrap();
     }
 
     #[test]

@@ -1354,15 +1354,31 @@ async fn rpc_with_block_0(zero: Option<B256>) -> String {
     }))).await
 }
 
-/// Fable code review T13 S11 (CLI-RPC-03): the service starts with `Rpc::connect_pinned`: every node's block 0 is the pinned
-/// `chain_uid`; a node of another genesis, or one without block 0, and it does not start. Control: two nodes of the pin.
+/// Fable code review T13 S11 (CLI-RPC-03): the service starts with `Rpc::connect_pinned`: every node's block 0 derives the
+/// pinned `chain_uid` with the chain id (NET-ALL-22); a node of another genesis, or one without block 0, and it does not start;
+/// a pin that is the raw block 0 hash neither. Control: two nodes of the pin. A free word: the nodes serve genesis `g`, the
+/// pin is its word.
 #[tokio::test]
 async fn start_pins_block_0() {
-    let uid = Config::parse(CONFIG).unwrap().chain_uid;
-    let ours = rpc_with_block_0(Some(uid)).await;
+    let g = B256::repeat_byte(0x5c);
+    // keccak256("scaas.chain-uid.v1" || genesisHash || uint256(chainId)), as scaas_ua::chain_uid
+    let uid = keccak256(
+        [
+            b"scaas.chain-uid.v1".as_slice(),
+            g.as_slice(),
+            &U256::from(CHAIN_ID).to_be_bytes::<32>(),
+        ]
+        .concat(),
+    );
+    let ours = rpc_with_block_0(Some(g)).await;
+    let e = Rpc::connect_pinned(std::slice::from_ref(&ours), CHAIN_ID, g)
+        .await
+        .err()
+        .expect("a raw pin");
+    assert!(e.to_string().contains("rpc_urls[0]: chain identity"), "{e}");
     assert_eq!(
         Rpc::connect_pinned(
-            &[ours.clone(), rpc_with_block_0(Some(uid)).await],
+            &[ours.clone(), rpc_with_block_0(Some(g)).await],
             CHAIN_ID,
             uid
         )

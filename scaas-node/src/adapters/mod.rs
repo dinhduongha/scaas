@@ -179,7 +179,7 @@ mod tests {
     fn example_config_builds_every_family() {
         let mut cfg: Config = toml::from_str(include_str!("../../node.example.toml")).unwrap();
         cfg.validate().unwrap();
-        // review P5 m3: the EVM example pins the recorded block 0 of chain 22779
+        // review P5 m3: the EVM example pins chain 22779's word, derived from its recorded block 0 (NET-ALL-22)
         let uids: serde_json::Value =
             serde_json::from_str(include_str!("../../../smartcontracts/evm/chain-uids.json"))
                 .unwrap();
@@ -188,7 +188,7 @@ mod tests {
             .unwrap()
             .iter()
             .find(|c| c["chainId"] == 22779)
-            .unwrap()["genesisHash"]
+            .unwrap()["chainUid"]
             .as_str()
             .unwrap();
         assert_eq!(

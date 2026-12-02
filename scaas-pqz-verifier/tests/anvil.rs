@@ -650,20 +650,15 @@ async fn verdict_lands_on_anvil() {
     .await;
     (env.deps, env.libs, env.libCodeHashes) = (vec![Address::ZERO], libs, hashes);
     let ev = view(&rpc, factory, t::latestTokenEnvVersionCall { kind: 4 }).await + 1;
-    let genesis = pr
-        .get_block_by_number(0.into())
-        .await
-        .unwrap()
-        .unwrap()
-        .header
-        .hash; // the factory's chainUid
+    // the factory's chainUid: the chain's word (NET-ALL-22), the deploy's, which the registry holds too
+    let uid0 = view(&rpc, registry, IUARegistry::chainUidCall {}).await;
     send(
         &rpc,
         factory,
         t::publishTokenEnvCall {
             kind: 4,
             envVersion: ev,
-            chainUid: genesis,
+            chainUid: uid0,
             env,
         }
         .abi_encode(),
@@ -679,7 +674,7 @@ async fn verdict_lands_on_anvil() {
             envVersion: ev,
             initcode: code.into(),
             implArgs: t::ImplArgs { modules }.abi_encode().into(),
-            chainUid: genesis,
+            chainUid: uid0,
         }
         .abi_encode(),
     )
@@ -690,7 +685,7 @@ async fn verdict_lands_on_anvil() {
         t::setTokenKindEnabledCall {
             kind: 4,
             on: true,
-            chainUid: genesis,
+            chainUid: uid0,
         }
         .abi_encode(),
     )
@@ -698,13 +693,7 @@ async fn verdict_lands_on_anvil() {
 
     // the service: its own key, the chain pinned (an operator reads chainUid and the registry's generation once)
     let signer = PrivateKeySigner::random();
-    let uid = pr
-        .get_block_by_number(0.into())
-        .await
-        .unwrap()
-        .unwrap()
-        .header
-        .hash;
+    let uid = view(&rpc, registry, IUARegistry::chainUidCall {}).await; // the derived word (NET-ALL-22)
     let generation = view(&rpc, registry, t::generationCall {}).await;
     let release = view(
         &rpc,

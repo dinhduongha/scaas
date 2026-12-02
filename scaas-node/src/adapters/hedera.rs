@@ -435,7 +435,7 @@ mod tests {
         reports: Vec<Value>,
         /// `relay_claim` calls.
         claims: u32,
-        /// `eth_getBlockByNumber` (Null: block 0 with the pinned word as its hash).
+        /// `eth_getBlockByNumber` (Null: block 0 hashed [`genesis`], which derives the pinned word [`uid`]).
         block0: Value,
         /// `eth_getBlockByNumber` answers this JSON-RPC error instead; `block0_reads` counts the asks.
         block0_err: Option<Value>,
@@ -446,6 +446,16 @@ mod tests {
         invalidate_revert: Option<Vec<u8>>,
     }
     type Shared = Arc<Mutex<Net>>;
+
+    /// The fake relay's block 0 hash.
+    fn genesis() -> B256 {
+        B256::repeat_byte(0x48)
+    }
+
+    /// The fake chain's word: derived from [`genesis`] and chain id 296 (NET-ALL-22).
+    fn uid() -> B256 {
+        B256::from(scaas_ua::chain_uid(&genesis().0, 296))
+    }
     const GAS_PRICE: u128 = 0xca900a7c00; // testnet eth_gasPrice (spec §4)
 
     async fn fake_relay(
@@ -469,15 +479,15 @@ mod tests {
                 n.block0_reads += 1;
                 match n.block0_err.clone() {
                     Some(e) => json!({"jsonrpc": "2.0", "id": id, "error": e}),
-                    // scaas-rpc T13 S16: unset, block 0 is the pinned word's (a fixture correction: a node that serves no block 0
-                    // is refused now, never trusted on the pin alone)
+                    // scaas-rpc T13 S16: unset, block 0 derives the pinned word (a fixture correction: a node that serves no
+                    // block 0 is refused now, never trusted on the pin alone; NET-ALL-22)
                     None if n.block0.is_null() => {
                         let mut b = serde_json::from_str::<Value>(include_str!(
                             "../../tests/vectors/hedera_testnet.json"
                         ))
                         .unwrap()["block"]
                             .clone();
-                        b["hash"] = json!(format!("{:#x}", B256::from(U256::from(n.mtx_nonce))));
+                        b["hash"] = json!(format!("{:#x}", genesis()));
                         ok(b)
                     }
                     None => ok(n.block0.clone()),
@@ -509,6 +519,16 @@ mod tests {
                     {
                         json!(
                         {"jsonrpc": "2.0", "id": id, "error": {"code": 3, "message": "execution reverted", "data": format!("0x{}", alloy::hex::encode(d))}})
+                    }
+                    // `chainUid()` answers the chain's word (NET-ALL-22)
+                    _ if input.starts_with(&format!(
+                        "0x{}",
+                        alloy::hex::encode(
+                            <IToken::chainUidCall as alloy::sol_types::SolCall>::SELECTOR
+                        )
+                    )) =>
+                    {
+                        ok(json!(format!("{:#x}", uid())))
                     }
                     _ => ok(json!(format!("0x{:064x}", n.mtx_nonce))),
                 }
@@ -603,8 +623,8 @@ mod tests {
             .map(|u| u.to_string())
             .chain([url.clone()])
             .collect();
-        // every `eth_call` of the fake answers the same word: `chainUid()` too, so the pinned chain_uid is that word
-        cfg.chain_uid = Some(B256::from(U256::from(s.lock().unwrap().mtx_nonce)));
+        // the fake's `chainUid()` answers the word derived from its block 0 (NET-ALL-22), the pinned chain_uid
+        cfg.chain_uid = Some(uid());
         let signer = LocalSigner::new(crate::signer::Curve::Secp256k1, &[7u8; 32]).unwrap();
         let a = HederaAdapter::from_cfg(&cfg, &[signer]).unwrap();
         let nc: crate::external_pull::NodeConfig = serde_json::from_value(json!({"evm_chain_number": 296, "finality_mode": "instant",
@@ -833,7 +853,7 @@ mod tests {
     }
 
     /// Review T4 I2: the Hedera lane path keeps N6 (an invalidation already in force is done, never dead), N2 (a lane
-    /// whose RPC block 0 is not the pinned chain_uid never starts) and I1 (only registered tokens).
+    /// whose RPC block 0 does not derive the pinned chain_uid never starts) and I1 (only registered tokens).
     #[tokio::test]
     async fn the_hedera_lane_keeps_n6_n2_and_registration() {
         let inv = |token: Address| {
@@ -866,7 +886,7 @@ mod tests {
             "{}",
             last_error(&s)
         );
-        // N2: the recorded testnet block 0 is not the pinned word: the lane never takes a job (and its task, so the
+        // N2: the recorded testnet block 0 does not derive the pinned word: the lane never takes a job (and its task, so the
         // node, keeps running: review P5 m1)
         let block: Value =
             serde_json::from_str::<Value>(include_str!("../../tests/vectors/hedera_testnet.json"))
@@ -1208,7 +1228,7 @@ mod tests {
                     ))
                     .unwrap()["block"]
                         .clone();
-                    b["hash"] = json!(format!("{:#x}", B256::ZERO));
+                    b["hash"] = json!(format!("{:#x}", genesis())); // the chain's block 0 (NET-ALL-22)
                     Some(b)
                 }
                 "eth_getTransactionReceipt" => Some(

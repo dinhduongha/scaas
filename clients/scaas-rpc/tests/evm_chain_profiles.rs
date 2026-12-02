@@ -32,11 +32,12 @@ const KEYS: [&str; 14] = [
 const EVM: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../smartcontracts/evm");
 const WHO: Address = Address::repeat_byte(0x42);
 
-/// A chain profile: the chain id and `chain_uid` of its chain-uids.json row, the finality of its chain-profile.json (`"tag"` or
+/// A chain profile: the chain id, `genesisHash` (block 0) and `chainUid` (the derived word, NET-ALL-22) of its chain-uids.json row, the finality of its chain-profile.json (`"tag"` or
 /// `{"depth": n}`; none is no chain profile).
 struct ChainProfile {
     key: &'static str,
     id: u64,
+    genesis: B256,
     uid: B256,
     finality: Option<BlockChoice>,
     /// `chain-profile.json` `pinnedReads` (absent: true)
@@ -68,7 +69,8 @@ fn chain_profiles() -> Vec<ChainProfile> {
             ChainProfile {
                 key,
                 id: row["chainId"].as_u64().unwrap(),
-                uid: row["genesisHash"].as_str().unwrap().parse().unwrap(),
+                genesis: row["genesisHash"].as_str().unwrap().parse().unwrap(),
+                uid: row["chainUid"].as_str().unwrap().parse().unwrap(),
                 finality,
                 pinned_reads: p["pinnedReads"].as_bool().unwrap_or(true),
             }
@@ -104,16 +106,16 @@ const HEAD: u64 = 1_000;
 type Seen = Arc<Mutex<Vec<Value>>>;
 const FINAL: u64 = 900;
 
-/// A node of chain `id` whose block 0 is `uid`: head 1,000, `finalized` 900; every `eth_getBalance` block parameter is kept
+/// A node of chain `id` whose block 0 hash is `genesis`: head 1,000, `finalized` 900; every `eth_getBalance` block parameter is kept
 /// in `seen` and answered 42 (the endpoint's own number when `own` is set, to tell which endpoint answered).
-async fn node(id: u64, uid: B256, own: u64, seen: Arc<Mutex<Vec<Value>>>) -> String {
-    moving_node(id, uid, own, 0, seen).await
+async fn node(id: u64, genesis: B256, own: u64, seen: Arc<Mutex<Vec<Value>>>) -> String {
+    moving_node(id, genesis, own, 0, seen).await
 }
 
 /// [`node`] whose head moves: the `k`-th `eth_blockNumber` (from 0) answers `HEAD + min(k, moves)`.
 async fn moving_node(
     id: u64,
-    uid: B256,
+    genesis: B256,
     own: u64,
     moves: u64,
     seen: Arc<Mutex<Vec<Value>>>,
@@ -137,7 +139,7 @@ async fn moving_node(
                 }
                 Some("eth_getBlockByNumber") => {
                     let k = n(&p[0]);
-                    json!({"result": block(id, k, if k == 0 { uid } else { hash(id, k) })})
+                    json!({"result": block(id, k, if k == 0 { genesis } else { hash(id, k) })})
                 }
                 Some("eth_getLogs") => json!({"result": []}),
                 // Avalanche's receipt: its own gas, while the header's `gasUsed` sums the gas limits (ACP-194)
@@ -197,9 +199,9 @@ async fn each_profile_drops_an_endpoint_of_the_other_chain() {
             id => id + 1,
         };
         let seen: Arc<Mutex<Vec<Value>>> = Default::default();
-        let same_uid = node(other_id, p.uid, 1, seen.clone()).await;
+        let same_uid = node(other_id, p.genesis, 1, seen.clone()).await;
         let same_id = node(p.id, B256::repeat_byte(0x5a), 2, seen.clone()).await;
-        let own = node(p.id, p.uid, 3, seen.clone()).await;
+        let own = node(p.id, p.genesis, 3, seen.clone()).await;
         let choice = BlockChoice::Latest;
         let (v, member, _, _) = balance(&pool(&[&same_uid, &same_id, &own], p), choice)
             .await
@@ -256,7 +258,7 @@ async fn a_finalized_read_is_pinned_by_hash() {
         let choice = p.finality.unwrap();
         assert_eq!(choice, BlockChoice::Finalized, "{}: the tag", p.key);
         let seen: Arc<Mutex<Vec<Value>>> = Default::default();
-        let own = node(p.id, p.uid, 7, seen.clone()).await;
+        let own = node(p.id, p.genesis, 7, seen.clone()).await;
         let (v, _, h, n) = balance(&pool(&[&own], &p), choice).await.unwrap();
         assert_eq!(
             (v, n, h),
@@ -281,7 +283,7 @@ async fn a_finalized_read_is_pinned_by_hash() {
 #[tokio::test]
 async fn a_log_read_above_finalized_is_not_final_and_gas_is_the_receipts() {
     for p in chain_profiles() {
-        let own = node(p.id, p.uid, 7, Default::default()).await;
+        let own = node(p.id, p.genesis, 7, Default::default()).await;
         let pool = pool(&[&own], &p);
         let f = alloy::rpc::types::Filter::new();
         for (from, to, want) in [
@@ -323,7 +325,7 @@ async fn a_pinned_read_is_refused_where_pinned_reads_are_not_trusted() {
     );
     for p in &ps {
         let seen: Arc<Mutex<Vec<Value>>> = Default::default();
-        let own = node(p.id, p.uid, 7, seen.clone()).await;
+        let own = node(p.id, p.genesis, 7, seen.clone()).await;
         let pool = pool(&[&own], p).with_pinned_reads(p.pinned_reads);
         for purpose in [Purpose::Plain, Purpose::FeedsDecryption] {
             let r = pool
@@ -366,8 +368,8 @@ async fn a_sticky_read_stays_on_one_endpoint_and_retries_a_moved_head() {
         (u64::MAX, Err("HeadMoving")),
     ] {
         let (s0, s1) = (Seen::default(), Seen::default());
-        let e0 = moving_node(p.id, p.uid, 1, moves, s0.clone()).await;
-        let e1 = moving_node(p.id, p.uid, 2, moves, s1.clone()).await;
+        let e0 = moving_node(p.id, p.genesis, 1, moves, s0.clone()).await;
+        let e1 = moving_node(p.id, p.genesis, 2, moves, s1.clone()).await;
         let pool = pool(&[&e0, &e1], &p).with_pinned_reads(false);
         let r = pool
             .read_sticky(Purpose::Plain, |at| {
@@ -418,9 +420,9 @@ async fn a_sticky_read_stays_on_one_endpoint_and_retries_a_moved_head() {
     // strict majority: no agreement without a pin
     let seen: Arc<Mutex<Vec<Value>>> = Default::default();
     let urls = [
-        node(p.id, p.uid, 1, seen.clone()).await,
-        node(p.id, p.uid, 1, seen.clone()).await,
-        node(p.id, p.uid, 1, seen.clone()).await,
+        node(p.id, p.genesis, 1, seen.clone()).await,
+        node(p.id, p.genesis, 1, seen.clone()).await,
+        node(p.id, p.genesis, 1, seen.clone()).await,
     ];
     let e = urls.iter().map(|u| Endpoint::named(u).unwrap()).collect();
     let pool = EvmPool::connect(
