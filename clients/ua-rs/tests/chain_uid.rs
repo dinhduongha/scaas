@@ -28,7 +28,11 @@ fn chain_uid_kat() {
     let kat: Value = serde_json::from_str(&std::fs::read_to_string(p).unwrap()).unwrap();
     let (mut pos, mut neg, mut wrapped) = (0u64, 0u64, 0u64);
     for r in kat["rows"].as_array().unwrap() {
-        let (g, id, want) = (b32(&r["genesisHash"]), b32(&r["chainId"]), b32(&r["chainUid"]));
+        let (g, id, want) = (
+            b32(&r["genesisHash"]),
+            b32(&r["chainId"]),
+            b32(&r["chainUid"]),
+        );
         assert_eq!(chain_uid_raw(&g, &id), want, "{}", r["name"]);
         if let Some(n) = fits_u64(&id) {
             assert_eq!(chain_uid(&g, n), want, "{} (u64)", r["name"]);
