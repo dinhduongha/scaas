@@ -560,6 +560,9 @@ Added by the contract-layer review's fix round (2026-12-01; 45 and 46 confirmed 
 47. The commit-and-prove column in the evaluation form the research note sized (one `π_k(ζ)` per committed value,
     added to `PI(ζ)`, batched into the opening), over the spike's PLONK verifier as built (ZAP-38, ZAP-70; L0/L1
     review Z-2; the owner may override).
+48. The `β` preimage absorbs each point as `SolidityTranscript` does, `x ‖ y` (48 bytes each, 96 per point): the
+    upstream form and the spike verifier's, not ZAP-36's 128-byte calldata encoding (build Task 6, 2026-12-02; corrects the
+    wording of the Codex C-6 fix).
 
 Controller calls 64–69 (2026-12-02, the L4 SDK review; one call for both designs each, 67 Zether only) are listed once
 in the PQZ anonymity spec's §17 and recorded in [ARCH-POS-31](../../decisions.md#ARCH-POS-31)'s Change; this design's
