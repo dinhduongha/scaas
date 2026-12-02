@@ -19,6 +19,7 @@ R_POOL = (
 )
 GEN = f"{POOL}/gen_poseidon.py"
 POS = f"{POOL}/src/poseidon.rs"
+NOTE = f"{POOL}/src/note.rs"
 
 TASKS = {
     "2": [
@@ -45,6 +46,27 @@ TASKS = {
             [(POS, "    perm([Fr::from(tag), x, y])[1]\n", "    perm([Fr::from(tag), x, y])[0]\n")],
             f"{R_POOL} --test poseidon kat_reference",
             "kat_reference",
+        ),
+    ],
+    "3": [
+        (
+            "note-nf-no-poolid",
+            [(NOTE, "    Fr::from(index) + pool_id * Fr::from(1u64 << 32)\n", "    Fr::from(index)\n")],
+            f"{R_POOL} --test note pool_id_separates",
+            "pool_id_separates",
+        ),
+        (
+            # the mask keyed per note (as a mask from nf would be), not by the attempt's changeLeaf
+            "note-wmemo-from-nf",
+            [
+                (
+                    NOTE,
+                    "    Fr::from(w) + hash2(tag::WMEMO, nsec, change_leaf)\n",
+                    "    Fr::from(w) + hash2(tag::WMEMO, nsec, Fr::zero())\n",
+                )
+            ],
+            f"{R_POOL} --test note wmemo_equal_change_differs_by_fee",
+            "wmemo_equal_change_differs_by_fee",
         ),
     ],
 }
