@@ -10,7 +10,7 @@ L6 CLI and bindings → L7 clients; the node a side service.
 
 - **Consumes (the layer below):** the [contract](2026-11-30-zether-anonymity-contract.md)'s statement and signed structs
   with their type strings (§5), `PURPOSE_ZETHER_POOL`, the payment KEM record (ZAP-54) and the delivery record (ZAP-55);
-  L0's ([core](2026-11-30-zether-anonymity-core.md)) circuits, links and transcripts through `zether-prover`
+  L0's ([core](2026-11-30-zether-anonymity-core.md)) circuits, links and transcripts through the pool crate `zether-pool` (and `zether-prover` for the transfer)
   (ZAP-73); the vectors (ZAP-79).
 - **Offers (the layers above):** the derivations of ZAP-53 inside the key worker, proving through its `zether` facade
   with witnesses that never leave it, the signatures of ZAP-74, the sealing and opening of ZAP-54 and ZAP-55, the terms
@@ -115,7 +115,7 @@ decapsulation (ZAP-54), the delivery's sealing and opening and the creator memo 
 (ZAP-55): the facade opens it, keeps it in `ua-rs`'s vault keyed `(pool, leafIndex)` (where ZAP-54's import keeps a
 resend) or re-opens the delivery record when the vault lacks it, and never returns it (under `CREATOR` a received `ρ`
 gives every nullifier of the line; review U-3). **Proving** runs in `ua-rs`'s
-`zether` facade (`zether-prover`, BLS12-381 only): the transfer proof to `H_pool`, the deposit proof, the withdraw and
+`zether` facade (`zether-pool` and `zether-prover`, BLS12-381 only): the transfer proof to `H_pool`, the deposit proof, the withdraw and
 ragequit proofs, every Σ link and opening PoK with its nonces drawn inside (ZAP-68); the caller names the entry, the
 token, the note by its public position and the payout, and the facade derives the witness itself and returns the proofs
 and public outputs, never a secret ([CLI-UAL-20](../../clients/ua-libraries.md#CLI-UAL-20) … CLI-UAL-26 for every new

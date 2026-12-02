@@ -47,7 +47,8 @@ check (CLI-SGN-51) applies to it as to any credit. The sink reads nothing, so st
 <a id="PQP-90"></a>**PQP-90 — Seed derivations** (`ua-rs`, the one signer; `clientkeys` for the vectors; bytes in the
 Zether anonymity spec's ZAP-70 names). `poolSeed = HKDF-SHA256(ikm = BIP-39 seed, salt = "scaas.ua.pq.v1", info =
 "scaas.pqz-pool.v1" ‖ ua (32), L = 32)`, one per UA that owns a pool note, of any kind: `ua` the note owner's UA (the
-depositor UA of a self-deposit, the recipient UA of a payment request), ZAP-53's rule, one rule in both designs
+depositor UA of a self-deposit, the recipient UA of a payment request; a deposit for another owner derives its `ρ` and
+creator memo key from the depositor's own `poolSeed`, review R2-1), ZAP-53's rule, one rule in both designs
 (review U-1; controller call 62). Derived in the key worker only, its own branch (never a signing, PQZ, KEM or Zether
 key). **An `msig` UA:** the BIP-39 seed is that of the member wallet that builds the deposit or issues the request,
 keyed by the `msig`'s `ua`, as that UA's opening KEM key of a scoped record is (the holding wallet's seed with `ua` in
@@ -160,7 +161,8 @@ against `cw`, the creator memo's open checked against `leaves[changeIndex]`) ret
 pad; **`poolImport`** takes a replacement opening (PQP-115's wire form), checks it as PQP-92 says, keeps it in the vault
 and returns its position and `v`; **`poolLinkRead`** (the auditor's handle; review U-2) takes the link record's
 location (`chainUid`, `token`, the nullifier, the reader's `ua`), its raw words and SSTORE2 ciphertext, and the op-14
-`proof` with its `PqzPoolLinkOpen` (PQP-29, PQP-36): on an `OFFCHAIN` token the facade verifies the proof itself over
+`proof` with its `PqzPoolLinkOpen` (PQP-29, PQP-36): the rebuilt statement's `pk_a` must be the handle's own auditor key, else one refusal before anything else (a valid
+proof under another auditor key is a negative, review R2-2); on an `OFFCHAIN` token the facade verifies the proof itself over
 the statement it rebuilds from those words (`pqz-ffi`'s verifier, used inside and not exposed: the proof path (B)'s
 mechanism, [CLI-UAL-27](../../clients/ua-libraries.md#CLI-UAL-27)) before the key is used, and a proof that does not
 verify, or none, is one refusal (`Argument`) with the key unused
@@ -220,7 +222,7 @@ another party, so the facade takes each as named fields of fixed length and refu
 hidden PQZ-account payout, `bundle`: `scope` (`u8`: 1 `registry`, 2 `offchain-shared`, 3 `offchain-token`),
 `version` (`u64`), `pqzKey` (the set's key length) and `openKem` (1,601 B on an opening scope, absent otherwise). A
 resend (PQP-39): `chainUid`, `token`, `depositNo` (`u64`, `2^64 − 1` for a record not written by a deposit),
-`leafIndex` (`u64`, `2^64 − 1` while a hidden deposit is still in the sink), `kemVersion` (`u64`, the request's),
+`leafIndex` (`u32`, `2^32 − 1` while a hidden deposit is still in the sink, as the delivery record's `uint32`; review R2-4), `kemVersion` (`u64`, the request's),
 `kemCt` (1,600 B), `sealed` (133 B); PQP-119's delivery rows carry each form and its malformed variants (every field
 one byte short and one long, a `bundle` on a note-only request). **Tests** (review U-13): each guard of this layer has
 a negative that can fail, beside its positive control, and a killed mutant run through `scripts/mutant_guard.py`: the

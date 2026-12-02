@@ -395,10 +395,10 @@ with a crate on the prover's arkworks major or with that exception written, and 
 ## 20. Implementation homes, vectors and gate steps (SPECIFIED)
 
 <a id="ZAP-73"></a>**ZAP-73 — Where each part lives, what pins it, what runs.** §6 to §8 define the circuits, links and
-setup; this rule changes none of them and names their homes. The Rust side lives in `clients/zether-prover` (beside the
-Zether transfer prover; the spike stays under `research/anonymity/`), the Solidity side in the contract layer:
+setup; this rule changes none of them and names their homes. The Rust side lives in the pool crate `zether-pool` under `clients/zether-prover/pool/` (beside the
+Zether transfer prover, its own arkworks major, ZAP-74; review R2-3; the spike stays under `research/anonymity/`), the Solidity side in the contract layer:
 
-| Part | Rust (`zether-prover`) | Solidity (contract layer) | Vector rows (ZAP-79) |
+| Part | Rust (`zether-pool`) | Solidity (contract layer) | Vector rows (ZAP-79) |
 |---|---|---|---|
 | the transfer statement and prover under the pool `opTag` (§2; ZAP-15 (7); reviews Z-4, X-15) | the existing builder and prover, taking the pool `opTag`, `H_pool` as the one receiver key, `envelopeBinding = statementDigest`, the memo's `toUA_1 = 0` | `ZetherLib`'s builder and the transfer verifier (§2) | the transfer rows under both pool `opTag`s, byte-equal to the Solidity builder |
 | `H_pool`, `poolId`, labels (ZAP-5, ZAP-6, ZAP-24) | hash to curve and the two derivations | the token (contract layer) | the derivation rows |
