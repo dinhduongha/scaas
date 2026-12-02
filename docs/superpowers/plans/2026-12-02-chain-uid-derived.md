@@ -295,11 +295,14 @@ Gates: `capped cargo test` of both crates (features as CI), clippy.
 No change to shipped code (pass-through, spec §2.4). One test-only addition in the SDK (spec §6 "Fixtures"): the cargo feature
 `test-fixtures`, with one `#[doc(hidden)]` opener in `src/lib.rs` under `all(feature = "test-fixtures", feature = "evm")` that
 takes a checkpoint per EVM endpoint. It gets the guards of `vectors` and `test-hooks`: the `compile_error!` without
-`debug_assertions`; `test-fixtures` added to `TEST` in `scripts/check_test_features.py`, red first (before the edit the script
-lists the feature as shipped: the positive control); a self dev-dependency in the SDK's manifest
-(`scaas-sdk = { path = ".", features = ["test-fixtures"] }`), so CI's existing `cargo test` lines have it, the runs without
-`evm` included, and no workflow line changes. First step: confirm cargo takes the self dev-dependency with the locked
-lockfile; if not, `test-fixtures` is added to every `scaas-sdk` `cargo test` and clippy line of `ci.yml` and its header
+`debug_assertions`; in `scripts/check_test_features.py`, first a control block as `test-hooks` has (`"test-fixtures" not in
+shipped("clients/scaas-sdk")`, and the feature forced is found): that is the red, since the script alone exits 0 with the
+feature shipped; then `test-fixtures` added to `TEST`; a self dev-dependency in the SDK's manifest
+(`scaas-sdk = { path = ".", default-features = false, features = ["test-fixtures"] }`), so CI's existing `cargo test`
+lines have it, the runs without `evm` included, and no workflow line changes; no bit in `Sdk::features`. First step, after
+the manifest edit: confirm cargo takes the self dev-dependency with the locked lockfile;
+`cargo tree -e features -i scaas-sdk --no-default-features --features vault,file-store` shows no `scaas-sdk feature "default"`
+and no `evm`; the job's other non-build lines pass (`cargo deny --locked check`, the aws-lc-rs `cargo tree`). If not, `test-fixtures` is added to every `scaas-sdk` `cargo test` and clippy line of `ci.yml` and its header
 instead. No other crate enables the feature: every `pqchat-core`, `pqvault-core` and `scaas-cli` fixture is free-word (the
 CLI's tests run the built binary on a JSON profile: a genesis word in the fake, its derived word in the profile and the
 domain). No field on the public `EndpointConfig`, no binding regenerated. After the grep of the global constraints, each
@@ -311,7 +314,8 @@ signature). Known sites: `scaas-sdk` (`tests/common/fake_chain.rs` and its users
 `pqchat-core` (`tests/common/chain.rs`, `common/sdk.rs`), `pqvault-core` (`tests/e2e.rs`), `scaas-cli` (`tests/e2e.rs`,
 `tests/cli.rs`). Red first: each suite fails after T4 (the pool now refuses a raw pin), green after. Gates: `python3 scripts/check_test_features.py`; each crate's
 `capped cargo test` with CI's features and clippy (the SDK's vector-pinned suites must run, not be skipped: their test
-counts before → after in the commit); the Dart binding test; the anvil-backed tests (opt-in, ARCH-POS-32) locally.
+counts before → after in the commit; the test counts of the three no-`evm` steps, "vault and file store only", "without
+evm" and "Arweave without evm", unchanged, before → after); the Dart binding test; the anvil-backed tests (opt-in, ARCH-POS-32) locally.
 
 ## T7a — SDK non-EVM profiles: Soroban, Solana, NEAR, Algorand
 
@@ -367,10 +371,10 @@ task stops and reports (the identity is ruled; how the SDK reads it is not assum
   `fits`, bindings, the `None` refusal and the `Sdk::open` check as T7a.
 - `scaas-rpc` probes: Cosmos compares the block hash at the profile's `initial_height` (never an assumed 1) on both lists,
   `impl Probe for Cosmos` (CometBFT, hex) and `impl Probe for Rest` (REST, base64), as 32 decoded bytes, and GRAM the
-  zero-state id (v2 `getMasterchainInfo` → `init`) with the configured identity. The identity is an optional setter on the
-  family client: the node's adapters (`adapters/cosmos.rs` 704, `adapters/ton.rs` 1600) set none and do not change. Where the
-  endpoint serves them (an endpoint that does not: the profile constant, CLI-RPC-03's rule; the existing `node_info.network`
-  and Sui `chainIdentifier` probes stay). Doc comments (`lib.rs` 595, `config.rs` 179–185, `wallet/families/sui.rs` 3).
+  zero-state id (v2 `getMasterchainInfo` → `init`) with the configured identity, where the endpoint serves them (an endpoint that does not: the profile
+  constant, CLI-RPC-03's rule; the existing `node_info.network` and Sui `chainIdentifier` probes stay). The identity is an
+  optional setter on the family client: the node's adapters (`adapters/cosmos.rs` 704, `adapters/ton.rs` 1600) set none and do
+  not change. Doc comments (`lib.rs` 595, `config.rs` 179–185, `wallet/families/sui.rs` 3).
 
 Tests, mutants and gates in the shape of T7a, plus `scaas-rpc`'s `capped cargo test --all-features` and clippy and the
 node's clippy (it builds these clients). Plus: a CometBFT endpoint with the right chain id and another first-block hash is

@@ -344,7 +344,7 @@ Status: SPECIFIED.
   testnet's own profile. The check at lane start runs over the word the RPC resolves, so an unpinned profile is checked too.
 - **Fixtures.** A test whose chain serves a free word serves a genesis word as block 0 and pins its derived word. A test whose
   pin is a frozen vector word (the signatures of the vector verify only under that salt: `gateway.rs` 1195–1244, the callers of
-  `guard.rs` `block0_of`, and every SDK or app-core test that feeds a vector's `chainUid` to its fake chain) cannot do that (§2.5).
+  `guard.rs` `block0_of`, and every SDK test (`tests/app_core.rs` included) that feeds a vector's `chainUid` to its fake chain) cannot do that (§2.5).
   It takes **the existing checkpoint path** (`scaas-rpc` T13 S16), nothing new in the identity check: its fake serves no block 0
   (`null`) and a fixed block with a fixed hash, and its endpoint names that block as its checkpoint. Neither the node nor the SDK can name a checkpoint from its configuration
   today (the checkpoint is `scaas-rpc`'s own `Endpoint::with_checkpoint`; the node builds endpoints from `rpc_urls` strings, the
@@ -358,8 +358,10 @@ Status: SPECIFIED.
   the class of `vectors` and `test-hooks` and is held by the same three things: a `compile_error!` without `debug_assertions`
   (`src/lib.rs` 39–42), an entry in `TEST` of `scripts/check_test_features.py` (so it is in no shipped feature list and no
   manifest may enable it outside `dev-dependencies`; that script is the "no release build has it" check), and the SDK's tests
-  get it by a self dev-dependency (`scaas-sdk = { path = ".", features = ["test-fixtures"] }`), so every `cargo test` CI
-  already runs has it and no suite is skipped. No other crate enables it: the fixtures of `pqchat-core`, `pqvault-core` and
+  get it by a self dev-dependency (`scaas-sdk = { path = ".", default-features = false, features = ["test-fixtures"] }`; without
+  `default-features = false` the entry would ask for `default` and put `evm` into CI's runs without it), so every
+  `cargo test` CI already runs has it and no suite is skipped. It has no bit in `Sdk::features` (it adds no behaviour an app
+  can reach), as `frb`, `uniffi` and `wasm` have none. No other crate enables it: the fixtures of `pqchat-core`, `pqvault-core` and
   `scaas-cli` are all free-word (their fakes and anvils serve a block 0 and compare no vector signature under a vector salt;
   `scaas-cli`'s tests run the built binary on a JSON profile and could not reach a Rust opener anyway). No config field, no
   change of a public record, no binding regenerated, no bypass in `EvmPool`: the opener gives only the checkpoint path

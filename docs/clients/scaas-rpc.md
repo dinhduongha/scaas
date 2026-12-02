@@ -58,7 +58,7 @@ the first included, answers its first read, its identity is read and compared wi
 `eth_chainId` and the block 0 hash, derived with the chain id into `chain_uid` ([NET-ALL-22](../networks/README.md#NET-ALL-22),
 SPECIFIED 2026-12-02; the raw hash as built) and compared with the pinned `chain_uid`, else with the first endpoint's; another family its network id where
 the RPC exposes it, else the chain profile constant (NET-ALL-22; SPECIFIED 2026-12-02, two more identities are read where the
-endpoint serves them: Cosmos the block hash at the profile's `initial_height` on both lists, CometBFT `block?height=` (hex) and REST
+endpoint serves them, when the consumer configures the identity (the SDK's chain profile; the node configures none in this round): Cosmos the block hash at the profile's `initial_height` on both lists, CometBFT `block?height=` (hex) and REST
 `blocks/<initial_height>` (base64), as 32 decoded bytes, GRAM the zero-state id of TON Center v2
 `getMasterchainInfo`'s `init`). Equal: kept for the process. Different: the endpoint is dropped from
 every read, with one log line. Unreadable: that read fails over, the identity is asked again next time. An endpoint that serves
