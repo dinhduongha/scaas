@@ -1882,6 +1882,15 @@ gain no signature):
   Task 7's compatibility replay reads the set's `proof_pqzh.json` alone, at each pool set's own directory, and fails
   on zero rows.
 
+Change (controller, 2026-12-02, the Fable check of the R10 fix,
+`scratchpad/anonymity-o4-review-20261202-1032/fable-L0-R10fix.md`; controller calls 223-225 of the PQZ spec's §17; the
+owner may override; owner: no; status: SPECIFIED; wording only, no test, mutant, byte format or contract check moves):
+- **Zether** (calls 223, 225; F10-1, F10-3): the P1 call computes a committing withdraw's digest and the plain prover
+  takes `ctx` from its caller; a test that recomputes a call-computed digest encodes it in the test itself, not
+  through the call's encoder.
+- **PQZ** (call 224; F10-2): if another retained constraint also refuses the no-second-pass fixture, the single drop
+  is an equivalent mutant and the paired drop is the kill; the row is not refusal-only.
+
 **Source.** The O4 Change of 2026-12-02 above: owner answers to the watch-only note's §9 ([research/2026-12-02-pool-watch-only.md](research/2026-12-02-pool-watch-only.md)), its option O4 and questions Q2–Q7 as proposed.
 
 <a id="ARCH-POS-32"></a>

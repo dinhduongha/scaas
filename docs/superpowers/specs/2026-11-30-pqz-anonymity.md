@@ -1665,13 +1665,26 @@ properties, no signature is added):
      L2 adds the deposits with the typed `D` and has `clientkeys` recompute the `"call"` digests; no L0 row is
      replaced (Codex Z-2, R10; owner: no; SPECIFIED).
 220. PQZ only: Task 11 gains `cheat_second_pass` (a `β = 1` note's change with `x = 1`, only `x·β = 0` broken) and
-     `c-drop-no-second-pass`; if another retained constraint also refuses the fixture, the row is refusal-only and
-     the recorded mutant is the equivalent drop (Codex Z-3, R10; owner: no; SPECIFIED).
+     `c-drop-no-second-pass`; the case where another retained constraint also refuses the fixture is call 224's
+     (Codex Z-3, R10; owner: no; SPECIFIED).
 221. Zether only: P1's closing rule reads "no caller supplies or receives a CP opening"; the deposit's transfer
      opening of `C_out` stays its input (Codex Z-4, R10; owner: no; SPECIFIED).
 222. PQZ only: Task 7's `existing_proofs_byte_identical` replays the set's `proof_pqzh.json` alone (the unsuffixed
      directory at `n2048-kmax1024`, `<set>/` at the other two pool sets), never the PQZL files, and fails on a
      missing file or zero rows (Codex Z-5, R10; owner: no; SPECIFIED).
+
+Added by the Fable check of the R10 fix (2026-12-02,
+`scratchpad/anonymity-o4-review-20261202-1032/fable-L0-R10fix.md`; wording only, each a controller call the owner may
+override; no test or mutant is added):
+
+223. Zether only: plan P2 says the withdraw digest is computed by the P1 call for a committing withdraw, and P4's
+     plain prover takes `ctx` from its caller (Fable F10-1, R10 fix; owner: no; SPECIFIED).
+224. PQZ only: if another retained constraint also refuses `cheat_second_pass`, the single drop
+     `c-drop-no-second-pass` is recorded as an equivalent mutant, not a kill, and the paired drop is the kill with
+     that fixture, as call 164's form; the row is not refusal-only (Fable F10-2, R10 fix; owner: no; SPECIFIED).
+225. Zether only: a test that recomputes a `"ctxSource": "call"` digest encodes it in the test itself, from the
+     contract spec's type strings and the row's fields, never through the call's encoder (plan decision 6; Fable
+     F10-3, R10 fix; owner: no; SPECIFIED).
 
 ## 18. Open questions for the owner
 

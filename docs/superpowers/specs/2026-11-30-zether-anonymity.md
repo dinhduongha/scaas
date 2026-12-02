@@ -900,6 +900,12 @@ deposit's digest `D`, absorbed unreduced by its Σ link and PoK and taken `mod r
 219 the digest an L0 row carries, by the prover that made it (plan decision 6; Z-2); 221 P1's rule names the CP
 opening (Z-4); each owner: no, SPECIFIED. Calls 220 and 222 are PQZ's only.
 
+Controller calls 223–225 (2026-12-02, the Fable check of the R10 fix, `fable-L0-R10fix.md`) are listed once in the PQZ
+anonymity spec's §17 and recorded in [ARCH-POS-31](../../decisions.md#ARCH-POS-31)'s Change; this design's side: 223
+the P1 call computes a committing withdraw's digest and the plain prover takes `ctx` from its caller (plan P2; F10-1);
+225 a test's recompute of a `"call"` digest is encoded in the test itself (plan decision 6; F10-3); each owner: no,
+SPECIFIED. Call 224 is PQZ's only.
+
 ## 17. Open questions for the owner
 
 - **Q1 — Where the code lives.** The spike's pool is 45,313 B, of which Poseidon ≈ 33 KB [measured]; the Zether kinds are

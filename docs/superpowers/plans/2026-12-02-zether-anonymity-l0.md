@@ -94,11 +94,12 @@ gate and mutants, every moved pin old → new in the commit body:
     drops the openings. No caller supplies or receives a CP opening (ZAP-38 condition 5; the deposit's transfer opening
     of `C_out` is an input and no CP opening; Codex Z-4); a retry is a new call. No API takes a nonce.
   - **P2, the digest per statement.** A public-amount withdraw (the linked circuit 1 included) uses ZAP-19's
-    `ZetherPoolWithdrawCtx`, a hidden one ZAP-61's `ZetherPoolWithdrawHiddenCtx`, each computed by the call. The
-    deposit uses `D`, the EIP-712 digest of `ZetherPoolDepositHiddenStatement` (the contract spec's §5.1): it holds no
-    point the call draws and the transfer proof binds it (ZAP-15 (7)), so it exists before the call, which takes its
-    32 bytes. Every Σ and PoK transcript, the deposit's included, absorbs the digest's unreduced 32 bytes; PLONK takes
-    `ctx = digest mod r` (ZAP-29, ZAP-70; Codex Z-1).
+    `ZetherPoolWithdrawCtx`, a hidden one ZAP-61's `ZetherPoolWithdrawHiddenCtx`, computed by the P1 call for a
+    committing withdraw; P4's plain prover takes `ctx` from its caller (Fable F10-1). The deposit uses `D`, the
+    EIP-712 digest of `ZetherPoolDepositHiddenStatement` (the contract spec's §5.1): it holds no point the call draws
+    and the transfer proof binds it (ZAP-15 (7)), so it exists before the call, which takes its 32 bytes. Every Σ and
+    PoK transcript, the deposit's included, absorbs the digest's unreduced 32 bytes; PLONK takes `ctx = digest mod r`
+    (ZAP-29, ZAP-70; Codex Z-1).
   - **P3, one opening per commitment.** Each commitment, the auditor label's included, is opened by exactly one proof
     (ZAP-38 condition 5).
   - **P4, the plain prover** proves a circuit without a committed value (the ragequits, the unlinked public-amount
@@ -186,7 +187,10 @@ gate and mutants, every moved pin old → new in the commit body:
    row, a per-equation or condition-4 negative, a circuit test's proof) take `ctx` as a fixed test word
    (`"ctxSource": "test-word"`). A complete-call row of a committing withdraw (P1) carries the statement's fields and
    the digest its seeded call computed from them and from its own points (`"ctxSource": "call"`), never an
-   independently chosen word; `--check` regenerates it by the row's seed (P6). A complete-call deposit row carries
+   independently chosen word; `--check` regenerates it by the row's seed (P6). A test that recomputes a `"call"`
+   digest (`hidden_withdraw_linked`, `public_withdraw_linked`) encodes it in the test itself, from the contract
+   spec's type strings and the row's domain and statement fields, never through the call's encoder (as the PQZ
+   plan's `pool_seed_pinned` does for its seed; Fable F10-3). A complete-call deposit row carries
    `D` as the call's input, a fixed test word at L0 (P2; `"ctxSource": "test-word"`). L2 adds, by the same generator,
    the deposit rows whose `D` is the typed statement's, and `clientkeys` recomputes each `"call"` row's digest from
    its fields to the same bytes; no L0 row is replaced. ZAP-79's `clientkeys` rows (typed data, ZAP-53 / ZAP-54
