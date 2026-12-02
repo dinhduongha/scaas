@@ -192,6 +192,16 @@ From ARCH-POS-31 (2026-11-29) and its Change (2026-11-30), as they bind Zether a
     payers and many payments (no amount, no expiry) and may be public. With per-version keys, a payment through a
     published request falls under its version; a separate receiving channel uses its own dedicated version. No
     circuit or delivery-record change.
+    **Payment KEM at UA registration** (owner 2026-12-02; owner: yes; both designs; with the owner's correction of
+    the same day): the shared payment KEM version (version 1 of family 1, the Zether pool, and of family 2, the PQZ
+    pool) is registered with the UA, as the confidential-balance key is: an optional attribute of `register`'s `attrs`
+    (`paymentKems`), checked as `setPaymentKemKey` (the same typed record and signature, write-once, the version
+    list), outside the PoP; the SDK's auto-split moves it into a following `setPaymentKemKey` when the registration
+    would pass ARCH-POS-33's share of the block gas limit (66 %, owner 2026-12-02). Only for anonymity: the record serves pool tokens only, and it is per UA and
+    family, never per token. Private receiving is on by default: the wallet registers both families at registration,
+    whatever tokens the chain has; the user may switch it off. A UA registered without it, or an older UA, registers
+    at its first receive (first request or publication). Dedicated versions stay `*_publish_kem` on the user's
+    choice; per-token published requests stay `setPaymentRequest` (ZAP-54, ZAP-74, ZAP-75, ZAP-77).
 
 ## 2. Scope (SPECIFIED)
 
@@ -449,7 +459,7 @@ too) (R2-B-1 / R2-X-5); a frozen relayer at `fee = 0`
 accepted and at `fee > 0` refused `FeeRecipientFrozen` on both withdraws (B-8-reopen); each proof's length (withdraws, ragequits, deposits; ids 16–19 included, review R3-B-2) per
 `circuitId` (§10's table) accepted and one 32 B longer or shorter refused `BadProof` (R2-X-3); `poolExclude.selector`
 pinned against the router release's constant and CTR-GOV-34's relayed vectors run against the real token (R2-X-2).
-Each positive row has its negative; mutants per ARCH-POS-23.
+Added by the owner's ruling of 2026-12-02 (payment KEM at UA registration, ZAP-54): `UAAttrs` with `UAPaymentKemAttr` and the five registration selectors; a registration with version 1 of both families landed and read back by `paymentKemAt` and `registrationOf`; the same registration split (`register`, then one `setPaymentKemKey` per family with the entries' signatures) giving the same state; refused for an entry's bad signature (`UAUnauthorized`, nothing stored), for a second entry of one family and on a registry that lists no family (`PaymentKemFamily`); a registration front-run without its entries, repaired by `setPaymentKemKey`; a UA registered without it registering version 1 at its first payment request. Each positive row has its negative; mutants per ARCH-POS-23.
 
 <a id="ZAP-79"></a>**ZAP-79 — Vectors and `clientkeys`: rows, generators, readers.** The rows above are generated once and
 every layer reads the same rows (AGENTS.md: a reproducer alone is a defect):
@@ -458,7 +468,7 @@ every layer reads the same rows (AGENTS.md: a reproducer alone is a defect):
 |---|---|---|
 | Poseidon (Grain regeneration, the reference-file equality, the KAT), `hash2` per tag, the key chain (`ak`, `o`, `a_k` from fixed test `ask`, `nk`, `d`, which the derivations row's seed → chain rows reuse; review X-5), owner, leaf, nullifier, `ρ′`, trees and roots, `poolId`, `H_pool`, labels | `zether-prover`'s vector generator | `zether-prover`, the Solidity Poseidon library and pool bodies (forge), `clientkeys`, `ua-rs` (its public tree calls, controller call 68; the SDK computes no root) |
 | derivations: ZAP-53's field elements and keys (the spend key, both view branches, `nk`, `d_k`) and the chain they give, through the `hash2` rows, `ivkSeed_v`, the view-key wire form of ZAP-87 by tier and scope (with its dedication entries) and its malformed forms, ZAP-54's payment KEM root, per-version seed and `deliveryKey` for both families | `clientkeys` | `ua-rs`, every `ua-*`, the SDK |
-| typed data: both digests of every entry (statement and signed), the nested `ZetherMulti` and its display, `ZetherPoolCustody`, `UAPaymentKemRecord`, `UAPaymentRequestRecord` (ZAP-54; owner 2026-12-02) (the router op's rows are CTR-GOV-34's, in `smartcontracts/vectors/typed/typed_ops.json`, no copy here; review X-7), the `uaMessage` digests, `deliveryHash`, `sigmaHash`, `auditorLinkHash`, `creditHash` | `clientkeys` | `ua-rs`, every `ua-*`, the SDK, the node, forge |
+| typed data: both digests of every entry (statement and signed), the nested `ZetherMulti` and its display, `ZetherPoolCustody`, `UAPaymentKemRecord`, `UAPaymentRequestRecord` (ZAP-54; owner 2026-12-02), the registration's `UAAttrs` with `UAPaymentKemAttr` entries and the five registration selectors (ZAP-54; owner 2026-12-02) (the router op's rows are CTR-GOV-34's, in `smartcontracts/vectors/typed/typed_ops.json`, no copy here; review X-7), the `uaMessage` digests, `deliveryHash`, `sigmaHash`, `auditorLinkHash`, `creditHash` | `clientkeys` | `ua-rs`, every `ua-*`, the SDK, the node, forge |
 | the transfer statement under both pool `opTag`s with `envelopeBinding = statementDigest` (§2; review X-15) | `zether-prover`'s existing transfer vector generator | the transfer verifier's forge tests, `ua-rs`, `clientkeys` |
 | transcripts (ZAP-70: `st` after every absorb and each challenge), Σ links and opening PoKs | `zether-prover` | `zether-prover`, the Solidity verifiers (forge), `ua-rs` |
 | proofs per circuit variant (under the product transcript, and under a test SRS marked insecure), the forged `+ r` proofs, the per-element point fixtures | `zether-prover` | the Solidity verifiers (forge), `zether-prover` |

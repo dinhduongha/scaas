@@ -228,7 +228,10 @@ rows (re-reviews E-1, F-1) (EXTRA (i); BUILT, `src/op/tests.rs` `sim_refused_is_
 without a measured row (a native send's estimate, the app's figure, a registry write without its row) the whole estimate is the
 regular figure, the safe side, and the quote's `gas_from` names the estimate or the app's figure as its base. A registration
 carrying its PQZ key's proof goes in two steps when one does not fit, each step also held to half the block gas limit (the total
-cap's default where a rule names half the block), `GasAboveBlockShare` (owner 2026-11-20). `ProfileSdkConfig::limits` sets an
+cap's default where a rule names half the block), `GasAboveBlockShare` (owner 2026-11-20). A registration carrying
+payment KEM entries (`attrs.paymentKems`, owner 2026-12-02; SPECIFIED, the anonymity designs' ZAP-54) splits the same way:
+the entries leave first, each into a following `setPaymentKemKey`, then the proof (`storePqzPop`), each step held to the
+same. `ProfileSdkConfig::limits` sets an
 `Sdk`'s limits on a user profile (`None`: the user profiles'), and the user profile's settings only lower them
 (`tests/user_profile.rs` `profile_sdk_config_limits_lowered_by_the_settings_only`). A payer that is an
 EIP-7702 designator is `PayerDelegated`; the payer's address is linked on chain to the subject, and a holder without a native key has no

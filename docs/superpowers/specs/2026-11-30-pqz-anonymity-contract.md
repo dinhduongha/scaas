@@ -930,6 +930,11 @@ and pages (PQP-92). It includes ZAP-54's **published payment requests** (owner 2
 `UAPaymentRequestRecord` with `family = 2` and `aK` the 64-byte address at the token's hash instance,
 `setPaymentRequest`, its views and its gas row, the same rule for both families; a published family-2 request is a
 note-only request (PQP-90): a hidden PQZ-account payout still takes an off-chain request with its payout-key bundle.
+It includes ZAP-54's **payment KEM entry at UA registration** (owner 2026-12-02; owner: yes): `register`'s
+`attrs.paymentKems` carries the family-2 shared version (version 1) as a `UAPaymentKemAttr` with `family = 2`, checked
+and stored as `setPaymentKemKey`, outside the PoP; its gas row, the auto-split into a following `setPaymentKemKey`, the
+wallet's default (both families on, the user may switch one off) and the first-receive fallback are ZAP-54's, one rule
+for both families.
 
 <a id="PQP-81"></a>**PQP-81 — The delivery record** (the PQZ anonymity spec's own plaintext and layout, ZAP-54's KDF).
 `struct PqzPoolDelivery { uint8 kemScheme; bytes kemCt; bytes sealed; bytes creatorMemo; }`: all empty, or `kemScheme ==

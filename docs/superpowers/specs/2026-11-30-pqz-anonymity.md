@@ -244,6 +244,16 @@ From ARCH-POS-31 (2026-11-29), its Change (2026-11-30) and the coordinator's rel
     payers and many payments (no amount, no expiry) and may be public. With per-version keys, a payment through a
     published request falls under its version; a separate receiving channel uses its own dedicated version. No
     circuit or delivery-record change.
+    **Payment KEM at UA registration** (owner 2026-12-02; owner: yes; both designs; with the owner's correction of
+    the same day): the shared payment KEM version (version 1 of family 1, the Zether pool, and of family 2, the PQZ
+    pool) is registered with the UA, as the confidential-balance key is: an optional attribute of `register`'s `attrs`
+    (`paymentKems`), checked as `setPaymentKemKey` (the same typed record and signature, write-once, the version
+    list), outside the PoP; the SDK's auto-split moves it into a following `setPaymentKemKey` when the registration
+    would pass ARCH-POS-33's share of the block gas limit (66 %, owner 2026-12-02). Only for anonymity: the record serves pool tokens only, and it is per UA and
+    family, never per token. Private receiving is on by default: the wallet registers both families at registration,
+    whatever tokens the chain has; the user may switch it off. A UA registered without it, or an older UA, registers
+    at its first receive (first request or publication). Dedicated versions stay `*_publish_kem` on the user's
+    choice; per-token published requests stay `setPaymentRequest` (ZAP-54, PQP-80, PQP-112, PQP-114, PQP-116).
 
 ## 2. Scope (SPECIFIED)
 
@@ -566,7 +576,7 @@ typehash pinned, a relayed step 1 whose `auth` signs it lands, and one whose `au
 the same arguments, or omits `commitment` or `delivery`, is refused (R2-X-1); the token's `poolExclude.selector` and
 `PqzPoolDigest` typehash equal to the router's constants, and CTR-GOV-34's relayed vectors through the router landing
 on the real token (R2-X-2); PQP-124's table checked against `selector_audit.json` in its classes (`SIGNED`,
-`PERMISSIONLESS(reason)`, `BIT(5)`) both ways (R2-B-3). Each positive row has its negative; mutants per ARCH-POS-23.
+`PERMISSIONLESS(reason)`, `BIT(5)`) both ways (R2-B-3). Added by the owner's ruling of 2026-12-02 (payment KEM at UA registration, ZAP-54): `UAAttrs` with `UAPaymentKemAttr` and the five registration selectors; a registration with version 1 of both families (family 2 the PQZ pool's) landed and read back by `paymentKemAt` and `registrationOf`; the same registration split (`register`, then one `setPaymentKemKey` per family with the entries' signatures) giving the same state; refused for an entry's bad signature (`UAUnauthorized`, nothing stored), for a second entry of one family and on a registry that lists no family (`PaymentKemFamily`); a registration front-run without its entries, repaired by `setPaymentKemKey`; a UA registered without it registering version 1 at its first payment request. Each positive row has its negative; mutants per ARCH-POS-23.
 
 <a id="PQP-119"></a>**PQP-119 — Vectors and `clientkeys`: files, generators, readers.** The rows above are generated once
 and every layer reads the same rows (AGENTS.md: a reproducer alone is a defect); `clientkeys` is the reference for the
@@ -576,7 +586,7 @@ byte rows it generates, `pqz-core`'s generator for statements and proofs:
 |---|---|---|
 | the hash per set and `hashMatrix` (permutations, compressions, sponges per tag with their domains, roots, the empty root, the index bounds) | the hash generator of PQP-10 (`pqz-core/params/sets/`, its `--check`) | `pqzh`, `pqz-stmt`, the Solidity hash libraries (forge), `clientkeys`, `ua-rs` (its public tree calls among them, controller call 68), the SDK's tests (through those calls) |
 | derivations: `π`, `pk_pool`, labels, PQP-90's field elements (the spend key, both view branches, `nk`, `d_k`) and the chain they give, through the note-word rows' hash, `ivkSeed_v`, ZAP-54's payment KEM root and per-version seed, the view-key wire forms of PQP-126 by tier and scope (with their dedication entries) and their malformed forms, `a_k` of one `k` under two versions (review R2-X-1), the creator memo key, PQP-64's `seed_out` and leg seed, the link's `ρ_l` and its group seed, `wMemo`'s pad, the step-1 recovery rows | `clientkeys` | `ua-rs`, every `ua-*`, the SDK, forge (`π`, `pk_pool`, labels) (review X-2) |
-| typed data: every type string, typehash and digest of PQP-109 and of ZAP-54's `UAPaymentRequestRecord` with family 2 (owner 2026-12-02) (the router op's rows are CTR-GOV-34's, in `smartcontracts/vectors/typed/typed_ops.json`, no copy here; review X-7), every `ctx`, the folded `memoHash` of step 1, the envelope digest of step 1's twin (`UAPqzPoolDepositHidden`, with a non-zero relayer, fee and fee recipient), `PqzVerifyRequest` per pool class, the custody attestation of PQP-112 | `clientkeys` | `ua-rs`, every `ua-*`, the SDK, the node, `scaas-pqz-verifier`, forge |
+| typed data: every type string, typehash and digest of PQP-109 and of ZAP-54's `UAPaymentRequestRecord` with family 2 (owner 2026-12-02) and the registration's `UAPaymentKemAttr` with family 2 (owner 2026-12-02) (the router op's rows are CTR-GOV-34's, in `smartcontracts/vectors/typed/typed_ops.json`, no copy here; review X-7), every `ctx`, the folded `memoHash` of step 1, the envelope digest of step 1's twin (`UAPqzPoolDepositHidden`, with a non-zero relayer, fee and fee recipient), `PqzVerifyRequest` per pool class, the custody attestation of PQP-112 | `clientkeys` | `ua-rs`, every `ua-*`, the SDK, the node, `scaas-pqz-verifier`, forge |
 | the note words (the key chain's `ak`, `o`, `a_k` from fixed test `ask`, `nk`, `d`, which the derivations row's seed → chain rows reuse; review X-5, `nf`, `cm`, the roots, `cw`, `linkCommit`) and every ciphertext (review R3-2); statements and proofs per op, set and variant, `max_proof_len` per relation, set and matrix (§10), the self-test pairs and digest (PQP-51) | `pqz-core`'s vector generator, cross-checked by `pqz_kat.py --check` | `pqzh` / `pqz-ffi`, the precompile, `scaas-pqz-verifier`, the node, forge, the SDK, `clientkeys`, `ua-rs` (review R4-1) |
 | delivery records and creator memos (fixed KEM test keys, AEAD) and their malformed forms; the payment request, its payout-key bundle and the off-chain resend in PQP-115's wire forms, each with its malformed forms (review U-10) | `clientkeys` | `ua-rs`, every `ua-*`, the SDK |
 | the negatives of each row above | that row's generator | every reader of the row |

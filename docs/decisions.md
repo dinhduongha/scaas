@@ -1499,6 +1499,27 @@ ZAP-77, ZAP-78, both §12 texts):
 
 Change (owner: yes, 2026-12-02; status: SPECIFIED; review X-7 of the O4 review): a wallet may self-relay a withdraw on the user's explicit choice; the ruling is recorded once, as NODE-JOB-30's Change of 2026-12-02 (NODE-GW-03 points to it).
 
+Change (owner: yes, 2026-12-02, with the owner's correction of the same day; status: SPECIFIED in ZAP-54 and its §10
+row, PQP-80, both designs' `ua-rs` (ZAP-74, ZAP-75, ZAP-76; PQP-112, PQP-114, PQP-115) and SDK layers (ZAP-77,
+PQP-116), both overviews' rulings 14 and 17 and vectors, `accounts.md` beside CTR-UA-32 (a pointer to ZAP-54),
+NODE-GW-03 and the `job-api.md` rows): **the payment KEM at UA registration.** The shared payment KEM version
+(version 1 of family 1, the Zether pool, and of family 2, the PQZ pool) is registered with the UA, as the
+confidential-balance key is: an optional attribute of `register`'s `attrs` (`UAAttrs` gains `UAPaymentKemAttr[]
+paymentKems`, `{family, version, kem, sig}` as named fields, at most one per family), checked and stored as
+`setPaymentKemKey` (the same typed record and signature, write-once, the version list) after the record is stored.
+Only for anonymity: the record serves pool tokens only, and it is per UA and family, never per token. Private
+receiving is on by default: the wallet registers both families at registration, whatever tokens the chain has; the
+user may switch it off. A UA registered without it, or an older UA, registers version 1 at its first receive (its
+first payment request or publication, the request issued once the record has landed). Dedicated versions stay
+`*_publish_kem` on the user's choice; per-token published requests stay `setPaymentRequest`. The SDK's registration
+auto-split moves the entries into following `setPaymentKemKey` calls first, then the proof into `storePqzPop`, at
+ARCH-POS-33's share of the block gas limit (66 %, owner 2026-12-02); the node's relayed split names them. Controller
+calls beside the ruling: the entry stays outside the PoP (its own signature is its authority, so no CTR-UA-07 typehash
+moves, a copy to another chain may drop it, and a front-run without it is repaired by `setPaymentKemKey`); an `msig`
+carries none (it signs through accepted members only, none at registration); `registrationOf` returns the entries the
+registration landed; the five registration entries take new selectors (ZAP-54); a family the chain's registry release
+does not list takes no entry and registers at first receive.
+
 **Source.** The O4 Change of 2026-12-02 above: owner answers to the watch-only note's §9 ([research/2026-12-02-pool-watch-only.md](research/2026-12-02-pool-watch-only.md)), its option O4 and questions Q2–Q7 as proposed.
 
 <a id="ARCH-POS-32"></a>
