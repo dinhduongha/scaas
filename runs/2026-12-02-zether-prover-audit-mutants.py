@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-"""Early audit, unit zether-prover (Fable, CZT-1..CZT-5): one mutant per fix, each undoing it,
+"""Early audit, unit zether-prover (Fable, CZT-1, CZT-2, CZT-4, CZT-5; CZT-3 has none): one mutant per fix, each undoing it,
 python3 runs/2026-12-02-zether-prover-audit-mutants.py check | run"""
 
 import sys
@@ -26,6 +26,12 @@ MUTANTS = [
         CF,
     ),
     (
+        "CZT-2: the salt is the raw RNG output again",
+        [(Z, "        salt.copy_from_slice(&d.finalize()[..16]);\n", "        salt.copy_from_slice(&r[..]);\n")],
+        f"cd {ZP} && ../../scripts/capped cargo test --test zether_proofs salt_hedged_against_a_stuck_rng",
+        "CZT-2: one salt for two amounts",
+    ),
+    (
         "CZT-4: the signer gas added with wrapping_add",
         [(Z, "        .and_then(|g| g.checked_add(if relayed { signer_gas } else { 0 }))\n", "        .map(|g| g.wrapping_add(if relayed { signer_gas } else { 0 }))\n")],
         f"cd {ZP} && ../../scripts/capped cargo test --test zether_proofs ua_execute_adds_the_signer_kinds_verify_cap",
@@ -39,7 +45,7 @@ MUTANTS = [
     ),
     (
         "CZT-5 (salt): draw_salt with fill_bytes",
-        [(Z, "        rng.try_fill_bytes(&mut salt).map_err(|_| ZError::Rng)?;\n", "        rng.fill_bytes(&mut salt);\n")],
+        [(Z, "        rng.try_fill_bytes(&mut r[..]).map_err(|_| ZError::Rng)?;\n", "        rng.fill_bytes(&mut r[..]);\n")],
         RNG,
         "fill_bytes on a failed RNG",
     ),
