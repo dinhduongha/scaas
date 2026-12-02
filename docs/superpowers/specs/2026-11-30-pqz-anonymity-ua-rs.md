@@ -69,7 +69,9 @@ needs; `ivkSeed`, below it, holds the addresses alone; so a view key cannot prov
 | `fvkSeed`, the full view branch | `poolSeed` | `"SCAAS-PQZ-POOL-FVK-V1"` | 32 B |
 | `ivkSeed`, the incoming view branch | `fvkSeed` | `"SCAAS-PQZ-POOL-IVK-V1"` | 32 B |
 | `nk`, the nullifier key (one per UA) | `fvkSeed` | `"SCAAS-PQZ-POOL-NK-V1"` | `W` |
-| `d_k` (`k = 0` self-deposits, `k ≥ 1` receiving addresses) | `ivkSeed` | `"SCAAS-PQZ-POOL-ADDR-V1" ‖ u32be(k)` | `W` |
+| `ivkSeed_v`, the incoming branch of payment KEM version `v` (owner 2026-12-02, review Z-1) | `ivkSeed` | `"SCAAS-PQZ-POOL-IVK-VER-V1" ‖ u64be(v)` | 32 B |
+| `d_0` (self-deposits) | `ivkSeed` | `"SCAAS-PQZ-POOL-ADDR-V1" ‖ u32be(0)` | `W` |
+| `d_k`, `k ≥ 1` (a receiving address issued under version `v`) | `ivkSeed_v` | `"SCAAS-PQZ-POOL-ADDR-V1" ‖ u32be(k)` | `W` |
 | a deposit's `ρ` | `fvkSeed` | `"SCAAS-PQZ-POOL-RHO-V1" ‖ chainUid ‖ token ‖ salt` | `W` |
 | an own change's `ρ′` | `fvkSeed` | `"SCAAS-PQZ-POOL-CHANGE-V1" ‖ chainUid ‖ token ‖ nf ‖ salt` | `W` |
 | a withdraw's `ρ_w` | `poolSeed` | `"SCAAS-PQZ-POOL-RHOW-V1" ‖ chainUid ‖ token ‖ nf ‖ salt` | `W` |
@@ -80,7 +82,8 @@ needs; `ivkSeed`, below it, holds the addresses alone; so a view key cannot prov
 | the creator memo key (PQP-81) | `fvkSeed` | `"SCAAS-PQZ-POOL-CREATOR-MEMO-V1" ‖ chainUid ‖ token ‖ id` | 32 B |
 
 The address of `k` is `a_k = C_3(C_14(H_13(ask), nk), d_k)` (PQP-11's key chain) at the token's set and `hashMatrix`,
-so one key set has one address per hash instance (Codex ALL-1). A step B or a link takes `ρ_w` or `ρ_l` with its
+so one key set has one address per hash instance (Codex ALL-1); a receiving address is bound to the payment KEM
+version it is issued under (`d_k` from `ivkSeed_v`), as the Zether design's. A step B or a link takes `ρ_w` or `ρ_l` with its
 encryption randomness, so only the spend branch re-proves one; `seed_out` and the pad stay readable to the full view
 key, which reads a hidden payout's `w` from its blob and a step A's from `wMemo`, checked by the change leaf
 (PQP-91), not by `cw` (it has no `ρ_w`); on a line of unknown value (an own hidden deposit's, Q5) the change leaf gives
@@ -91,7 +94,7 @@ Widths: `chainUid` bytes32, `token` addr20, `nf` the nullifier's 8 words as 8 ×
 its record; `nf ‖ salt` takes the withdraw's fresh salt (review F-1), drawn as PQP-112 says; the creator memo key's
 `id` is the deposit's salt (a deposit) or the spent note's `nf ‖ salt` with the withdraw's fresh salt (a passed change:
 a rebuilt withdraw with another `a′` never reuses the single-use key; review F-4, Fable re-review R-7). **Gap limit 20**
-binds issuance only (the next unused `k` a request may name); a delivery seals its `k` (PQP-81), so an opening never
+per payment KEM version binds issuance only (the next unused `k` a request may name); a delivery seals its `k` (PQP-81), so an opening never
 searches and never refuses a sealed `k` for its size (review U-11). **One custody seed
 for the address and the KEM key** (Codex RR-11; the Zether anonymity spec's ZAP-53 rule taken over, no PQZ cryptography
 changed): a payment request names its recipient UA, the payment KEM version and `a_k`; its builder derives the
@@ -100,8 +103,8 @@ for that UA derives `a_k`, rebuilds the KEM public key and issues the request on
 `kemPkHash` for `(ua, 2, version)`, the rebuilt key carried in the request as `kemPk` (controller call 64: the payer
 then reads nothing keyed by the payee, PQP-92; this check is the only one against the registry record). So for a group UA only the member whose seed made that KEM version issues its
 requests, and the member that opens a delivery also rebuilds its leaf and holds the UA's keys. On a view handle
-(PQP-126) the KEM seed is the one the export carried from that same seed, and `a_k` comes from the handle's `o` and
-`ivkSeed`; the check is unchanged. **The same-seed check covers
+(PQP-126) the version's KEM seed comes from the export (a per-version key's seed, or derived from the carried root),
+and `a_k` from the handle's `o` and `ivkSeed_v`; the check is unchanged. **The same-seed check covers
 `a_k` and the family-2 KEM key only** (Codex R4-3), and it is all a **note-only request** needs (Codex R5-6): a request
 that offers only a pool note (a deposit or a pass for that owner, delivered through the family-2 KEM and `a_k`) carries
 no payout-key bundle, so any registered UA that may publish a family-2 payment KEM key issues it (the shared
@@ -136,33 +139,47 @@ keys in three tiers, each a handle of the key worker:
 
 | Tier | Holds | Derives (PQP-90, PQP-11) | Sees | Cannot |
 |---|---|---|---|---|
-| incoming (1) | `ivkSeed`; `o` per hash instance; the family-2 payment KEM seeds it was given | every `d_k` and `a_k` | the notes delivered to the UA's addresses (`v`, `β`, `k`, deposit number); under `CREATOR` also the spends, change values and hidden amounts of each received line (its `ρ`; the overview's ruling 17, a stated limit) | compute a `LINEAGE` nullifier, see an own deposit, under `LINEAGE` a spend or a change, prove, sign |
-| full (2) | `fvkSeed`; `ak` per hash instance; the KEM seeds | adds `nk`, `o`, `ivkSeed`, every nullifier, own deposits' `ρ`, change `ρ′`, `seed_out`, `wMemo`'s pad, the creator memo key | the UA's whole pool history: notes, spends, changes, hidden amounts, own deposits (an own hidden deposit's step-1 amount excepted, Q5: it needs CTR-PQZ-19's `seed_enc`) | prove (no `ask`, `ρ_w`, `ρ_l`, link seed), sign |
+| incoming (1) | `o` per hash instance; shared (scope 0): `ivkSeed` and the family-2 payment KEM root (ZAP-54); one version `v` (scope 1): `ivkSeed_v` and that version's KEM seed | shared: every `ivkSeed_v`, `d_k`, `a_k`, later versions included; one version: that version's `d_k`, `a_k` | the notes delivered to the UA's addresses (`v`, `β`, `k`, deposit number; one version: those delivered under it only); under `CREATOR` also the spends, change values and hidden amounts of each received line (its `ρ`; the overview's ruling 17, a stated limit) | compute a `LINEAGE` nullifier, see an own deposit, under `LINEAGE` a spend or a change, prove, sign |
+| full (2) | `fvkSeed`; `ak` per hash instance; the KEM root | adds `nk`, `o`, `ivkSeed`, every nullifier, own deposits' `ρ`, change `ρ′`, `seed_out`, `wMemo`'s pad, the creator memo key | the UA's whole pool history: notes, spends, changes, hidden amounts, own deposits (an own hidden deposit's step-1 amount excepted, Q5: it needs CTR-PQZ-19's `seed_enc`) | prove (no `ask`, `ρ_w`, `ρ_l`, link seed), sign |
 | spend | the BIP-39 seed and the UA (`poolSeed`) | everything | everything | — |
 
 **Per hash instance:** `ak` and `o` depend on the set (PQP-90's `W` keeps words `< q`) and on `hashMatrix`, so a
 view key carries one per instance with a pool, six in PQP-10's order (`n2304-kmax4096`, `n2560-kmax16384`,
 `n2048-kmax1024`, each Cauchy then Poseidon2), and covers every pool of the UA on every chain (Q3; an address carries
-no pool). **Calls** (beside PQP-112's): `poolViewKeyExport(ua, tier)` on the spend handle, or on a full handle for the
-incoming tier (no handle exports a tier above its own), returns the wire form below only after PQP-114's row was shown
+no pool). **Two incoming keys** (owner 2026-12-02, the overview's ruling 17; review Z-1): `d_k` (`k ≥ 1`) derives from
+`ivkSeed_v`, the incoming branch of the payment KEM version `v` the address is issued under, and the payment KEM keys
+from one root per UA (ZAP-54's path), so the **shared** incoming key (scope 0: `ivkSeed` and the KEM root) covers every
+version, so every pool on every chain, later versions included (Q3), and a **per-version** incoming key (scope 1:
+`ivkSeed_v` and that version's KEM seed) covers only the pools whose requests use that version. **Dedicated versions**
+(a wallet rule, the user's choice): to give a pool (`chainUid`, token) a key of its own, the wallet publishes a new
+family-2 version for it (one `setPaymentKemKey`, PQP-80), records the dedication in its sealed store (PQP-117) and
+issues that pool's requests under that version only: a request for another pool under it, and one for that pool under
+another version, are refused (`KemVersionDedicated`, PQP-116); without a dedication every pool shares a version, and
+a key of that version covers them all. The registry shows how many versions a UA has, never which pool uses which; a
+seed-only restore rebuilds every key, not the dedications, which the user sets again. **Calls** (beside PQP-112's): `poolViewKeyExport(ua, tier, version)` (`version` names a per-version
+incoming key, none the shared one or the full key) on the spend handle, on a full handle for either incoming key, or on
+a shared incoming handle for a per-version one (no handle exports a tier or scope above its own), returns the wire form below only after PQP-114's row was shown
 and confirmed; `poolViewKeyImport(bytes, chainUid)` returns a view handle of that tier for the pools of that chain (the key covers
 every chain; another chain is another import of the same bytes; review P-2) after two checks, each a refusal
 (`Argument`) with nothing kept: the length, before any parse (PQP-115's rule), every key word `< q` of its set; and
-each KEM seed's rebuilt key against the registered `kemPkHash` of `(ua, 2, version)` in that chain's registry, a read
+the KEM key it carries rebuilt against the registered `kemPkHash` of `(ua, 2, version)` in that chain's registry (a
+per-version key: its version; the shared or full key: every version the registry lists for `(ua, 2)`, rebuilt from the
+root, at least one), a read
 keyed by the watched UA (the key's `ua`, on a third party's device not the reader's own, so the nodes read learn that
 this device watches that UA, which the import shows before it reads) under ARCH-POS-15's decryption-read rule, as
 PQP-90's issuance check. A view handle has, by type, no proving and no
 signing call; on an incoming handle `poolScan` returns no nullifier (in both modes: under `CREATOR` the delivered `ρ`
 would give it, PQP-33) and `poolRecover` does not exist; this is handle hygiene, not hiding: the exported bytes hold the
-KEM seeds, so under `CREATOR` the key's holder computes them (ruling 17's stated limit). **Wire form:** `tier` (`u8`, 1 or 2), `ua` (32 B), `seed`
-(32 B, `ivkSeed` or `fvkSeed`), `keys` (6 × 64 B, `o` or `ak`, each 8 `u64be` words), `kemCount` (`u8`, at least 1),
-then per version `version` (`u64`) and `paymentKemSeed` (96 B, ZAP-54's path); its length is fixed by `kemCount`.
+KEM seeds, so under `CREATOR` the key's holder computes them (ruling 17's stated limit). **Wire form:** `tier` (`u8`, 1 or 2), `scope` (`u8`, 0
+shared, 1 one version; 1 only with tier 1), `ua` (32 B), `seed` (32 B, `ivkSeed`, `ivkSeed_v` or `fvkSeed`), `keys`
+(6 × 64 B, `o` or `ak`, each 8 `u64be` words), then for scope 0 `kemRoot` (32 B, ZAP-54's root) and for scope 1
+`version` (`u64`) and `paymentKemSeed` (96 B, ZAP-54's per-version seed); its length is fixed by `scope`.
 **Custody:** the bytes are a secret, carried to the device by the caller (never to a node, never logged); the handle
 lives in the importing device's key worker and vault, which never return it except by an export of its own tier or
 below. **Restore:** the spend key from the mnemonic and the `ua` (PQP-90), which exports again; a view handle only from
 its export (no seed). **Stated limits:** an export is valid for ever (no key version in the view branch, Q6; leaving
-it means moving the notes, the overview's §12); it covers the payment KEM versions it carries, and a note delivered to
-a later version needs a new export; two devices that issue requests for one UA do not see each other's issued `k`, so
+it means moving the notes, the overview's §12); a per-version key covers its version only, so a note delivered under
+another version needs another export, and the shared key covers every version, later ones included; two devices that issue requests for one UA do not see each other's issued `k`, so
 the user lets one of them issue (the SDK says so at export) or two payers can be handed one address (the payer-linking
 of ZAP-52 in the Zether anonymity spec). An `msig` UA's view key is exported by the member whose seed holds its keys
 (above), keyed by the `msig`'s `ua`.
@@ -259,7 +276,7 @@ rules:
 | exclusion | the deposit number, `ref`, the chain word, that every association proof in flight is voided |
 | payment KEM version | family 2, the version and `kemPkHash` |
 | custody attestation | the `msig`, the member, the role and the record it attests |
-| view key export (PQP-126; confirmed, not signed) | the tier and the UA; incoming: every note delivered to the UA's addresses with its depositor, under `CREATOR` also the spends, changes and hidden amounts of every received line, and requests issued in the UA's name, so its holder can direct payments made on its requests away from the UA (a payer cannot check a request's address; review F-4); full: the UA's whole pool history (every note, spend, change, hidden amount and deposit → withdraw link) in every pool on every chain, past and future; both: that it cannot be revoked and never withdraws, and the payment KEM versions it covers |
+| view key export (PQP-126; confirmed, not signed) | the tier and the UA; incoming: every note delivered to the UA's addresses with its depositor, under `CREATOR` also the spends, changes and hidden amounts of every received line, and requests issued in the UA's name, so its holder can direct payments made on its requests away from the UA (a payer cannot check a request's address; review F-4); full: the UA's whole pool history (every note, spend, change, hidden amount and deposit → withdraw link) in every pool on every chain, past and future; a per-version incoming key: its payment KEM version, the pools the wallet dedicated it to (else every pool that uses it), and that nothing delivered under another version reaches it; the shared incoming and the full key: every version, later ones included; all: that it cannot be revoked and never withdraws |
 | verifier request | the class, the entry, the token, the verifier and epoch, `expiresAt` and `verdictValidUntil`, the statement and proof hashes; for `poolNoteIn` the deposit and its leaf; signed by a recipient, that it links the recipient to the withdraw before it lands (§13) |
 
 The unsigned spends (withdraws, step A, step B, the link) are approved, not signed: the SDK's confirmation
@@ -293,7 +310,7 @@ option), the custody attestation check (PQP-90's vectors), the display check (a 
 struct, PQP-114, the envelope row included), the salt (a caller salt refused outside `vectors`), `poolLinkRead`'s
 verification (in `no_oracle.rs`'s form: a crafted `(u, v)` with no proof and with the proof of another link refused on
 an `OFFCHAIN` token with the key unused; the landed pair read as the positive control), the wire forms' length
-checks; the view keys (PQP-126): an export refused unconfirmed, an incoming handle's proving, signing and `poolRecover` calls and a full handle's proving calls refused (the spend handle as positive control), `poolScan` on an incoming handle returning no nullifier, an import with one KEM seed off the registered record refused, a full handle exporting the incoming tier and refused the full one from an incoming handle. `ua-rs`'s derivation and delivery vector tests also run on wasm32 under Node, through the harness of the
+checks; the view keys (PQP-126): an export refused unconfirmed, an incoming handle's proving, signing and `poolRecover` calls and a full handle's proving calls refused (the spend handle as positive control), `poolScan` on an incoming handle returning no nullifier, an import with one KEM seed off the registered record refused, a full handle exporting the incoming tier and refused the full one from an incoming handle; the keys by scope (review Z-1): a per-version key opens nothing delivered under another version, the shared key opens both, and a request under a version dedicated to another pool, or for a dedicated pool under another version, is refused by the wallet (`KemVersionDedicated`). `ua-rs`'s derivation and delivery vector tests also run on wasm32 under Node, through the harness of the
 FN-DSA gate ([CLI-UAL-66](../../clients/ua-libraries.md#CLI-UAL-66)). Every signer wrapper (`ua-c`, `ua-cxx`, `ua-qt`, `ua-cs`, `ua-py`, `ua-go`, `ua-dart`,
 `ua-dart-frb`) adds the builders, digests and signing calls beside its PQZ calls (a facade adds custody and the ABI, no
 cryptography, [CLI-UAL-06](../../clients/ua-libraries.md#CLI-UAL-06)) and reads PQP-119's typed, derivation and

@@ -918,8 +918,8 @@ fee-recipient hook (§6's regulated checks; review A-4).
 <a id="PQP-80"></a>**PQP-80 — The payment KEM record** is ZAP-54's, the one definition both designs use (Zether anonymity spec
 on branch `zether-anonymity`; owner 2026-11-30: PQZ anonymity takes its family 2): `UAPaymentKemRecord{bytes32 ua; uint8
 family; uint64 version; uint8 scheme; bytes32 kemPkHash}` with `family = 2` (`PQZ_POOL`), its signing under
-`PURPOSE_PAYMENT_KEM`, scheme 1 (ML-KEM-1024 + X25519), the per-family seed path `HKDF-SHA256(ikm = BIP-39 seed, salt =
-"scaas.ua.payment-kem.v1", info = "scaas.payment-kem.1" ‖ u8(2) ‖ ua ‖ be64(version), L = 96)`, the views and the
+`PURPOSE_PAYMENT_KEM`, scheme 1 (ML-KEM-1024 + X25519), the per-family seed path (a root per UA, `u8(2)` in its
+`info`, and a seed per version below it; review Z-1), the views and the
 family-labelled delivery KDF are ZAP-54's; nothing of it is restated here, and its rule moves to `accounts.md` when
 built. (This replaces the earlier `bytes32 family`, seed path and KDF label of this spec.) That includes ZAP-54's
 version list (Zether spec, Codex ALL-9): per `(ua, family 2)` versions are write-once in any order and kept in

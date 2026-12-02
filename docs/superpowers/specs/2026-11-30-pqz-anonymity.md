@@ -214,7 +214,15 @@ From ARCH-POS-31 (2026-11-29), its Change (2026-11-30) and the coordinator's rel
     it carries the payment KEM seeds, so it opens each delivery and holds each received note's `ρ`, which under
     `CREATOR` gives the note's nullifier, its change secret `ρ′ = H_8(ρ)` and the change pad (PQP-33); the key so sees
     the spends, change values and hidden amounts of every line the UA received, to the line's end (the creator's view);
-    only the UA's own deposits stay hidden from it.
+    only the UA's own deposits stay hidden from it. **Per-version incoming keys** (owner 2026-12-02, option 1 of
+    review Z-1; owner: yes): `d_k` (`k ≥ 1`) derives from `ivkSeed_v`, the incoming branch of the payment KEM version
+    the address is issued under, and the payment KEM keys from one root per UA (ZAP-54's path); so two incoming keys:
+    the shared one (the root `ivkSeed` and the KEM root: every version, so every pool on every chain, later ones
+    included; Q3's one key over every pool stays as this key) and a per-version one (`ivkSeed_v` and that version's
+    KEM seed: only the pools that use it). A per-pool key is the user's choice: the wallet dedicates a payment KEM
+    version to the pool (one `setPaymentKemKey`) and issues that pool's requests under it (PQP-126); otherwise every
+    pool shares a version. The registry shows how many versions a UA has, never which pool uses which. No circuit,
+    contract or delivery-record change.
 
 ## 2. Scope (SPECIFIED)
 
@@ -306,7 +314,8 @@ that no longer fits 2^24 wait, in state, until it sets a quorum that fits (§18 
 (ruling 17): **a full view key discloses the UA's whole pool history**, every note, spend, change, hidden amount and
 deposit → withdraw link, past and future, in every pool of the UA on every chain, and **cannot be revoked** (nothing on
 chain knows it; leaving it means a withdraw out of the pool and a new deposit); an incoming view key discloses every
-note delivered to the UA's addresses and lets its holder issue requests in the UA's name, so direct a payment made on
+note delivered to the UA's addresses (a per-version key only those under its payment KEM version, so only the pools that
+use it; ruling 17) and lets its holder issue requests in the UA's name, so direct a payment made on
 such a request away from the UA (a payer cannot check a request's address; review F-4); under `CREATOR` the `ρ` a
 delivery carries gives that note's nullifier, its change secret and its pad, so the holder of the payment KEM key, an
 incoming view key's included, sees the spends, change values and hidden amounts of every line the UA received, to its
@@ -361,7 +370,7 @@ boolean; the `β′` rule (red line: a note passed twice accepted); `ρ′ = H_8
 C_7(a, ρ)` on the spent note and on the change; `c` against `(β, p)` in `R_NOTE_IN`; the link (`n` ↔ `label` and `linkCommit` in the withdraw, the
 ciphertext ↔ `linkCommit` and digits 8–15 zero in op 14; a public payout before the link, and a step B before it,
 refused); the association path's own bits boolean; the self-test pairs; the delivery record and creator memo (fixed KEM
-test keys, AEAD) and their malformed forms; the seed derivations of PQP-90 (the spend key, the full and incoming branches, `nk`, `d_k`) and the view-key wire forms of PQP-126 with their malformed forms; the step-1 recovery rows (a credit, the
+test keys, AEAD) and their malformed forms; the seed derivations of PQP-90 (the spend key, the full and incoming branches, `nk`, `ivkSeed_v`, `d_k`), ZAP-54's payment KEM root and per-version seed, and the view-key wire forms of PQP-126 by tier and scope with their malformed forms; the step-1 recovery rows (a credit, the
 seed, the digits; a self-deposit and a deposit to another owner). **Contract tests** (review A-20): the association tree
 with an exclusion followed by inserts against a full recompute, and the epoch restart; a pool verdict with the token's
 PQZL id and an op-1 verdict with the pool id (`PqzVerdictMismatch(2)` both ways); a stop between step A and step B
@@ -369,7 +378,7 @@ recovered from `wMemo`; a key rotation between A and B (step B re-proved at the 
 other openings refused; each statement view against the Rust builder byte for byte; the layout pin and the size-gate
 rows; a gas pin per variant that changes the form (association, opening token, link, `CREATOR`); the reserved-id
 refusals of PQP-5 per entry; the fee rules with the whole note value in `fee` on kinds 12 / 13 (review E-2); the
-`OP_POOL_SELFTEST` digest. **View keys** (ruling 17, PQP-126): from one wallet's history (a public and a hidden self-deposit, a received note, a public withdraw, a step A with its step B, a `CREATOR` pass), an incoming handle finds the received notes, returns no nullifier and refuses every proving and signing call; a full handle follows every line and hidden amount as the spend wallet's `poolRecover` does, the two traces equal except the values Q5 withholds from the full handle (the hidden self-deposit's step-1 amount and its line's values, a step A's `w` on that line shown as unverified, PQP-126; review X-4), and refuses a withdraw, a step B and a link (Q4); each refusal with its positive control on the spend handle. **From Codex's ALL review:** a payment request for token A refused for token B and for
+`OP_POOL_SELFTEST` digest. **View keys** (ruling 17, PQP-126): from one wallet's history (a public and a hidden self-deposit, a received note, a public withdraw, a step A with its step B, a `CREATOR` pass), an incoming handle finds the received notes, returns no nullifier and refuses every proving and signing call; a full handle follows every line and hidden amount as the spend wallet's `poolRecover` does, the two traces equal except the values Q5 withholds from the full handle (the hidden self-deposit's step-1 amount and its line's values, a step A's `w` on that line shown as unverified, PQP-126; review X-4), and refuses a withdraw, a step B and a link (Q4); by scope (review Z-1): a per-version key opens nothing delivered under another version, the shared key opens both, and a request under a version dedicated to another pool, or for a dedicated pool under another version, is refused by the wallet (`KemVersionDedicated`); each refusal with its positive control on the spend handle. **From Codex's ALL review:** a payment request for token A refused for token B and for
 another chain word, and one key set's two addresses across the matrices (ALL-1); on an `OFFCHAIN` token an invalid op-14
 proof with a valid verdict lands, and the auditor's tool leaves it unread with its key never touched (a key wrapper
 counting uses: 0), a valid proof read with a `ctx` other than the landed one (positive control) (ALL-3); with the link,
@@ -537,7 +546,7 @@ byte rows it generates, `pqz-core`'s generator for statements and proofs:
 | Rows (under `smartcontracts/vectors/pqz-pool/`) | Generator | Readers |
 |---|---|---|
 | the hash per set and `hashMatrix` (permutations, compressions, sponges per tag with their domains, roots, the empty root, the index bounds) | the hash generator of PQP-10 (`pqz-core/params/sets/`, its `--check`) | `pqzh`, `pqz-stmt`, the Solidity hash libraries (forge), `clientkeys`, `ua-rs` (its public tree calls among them, controller call 68), the SDK's tests (through those calls) |
-| derivations: `π`, `pk_pool`, labels, PQP-90's field elements (the spend key, both view branches, `nk`, `d_k`) and the chain they give, through the note-word rows' hash, the view-key wire forms of PQP-126 and their malformed forms, the creator memo key, PQP-64's `seed_out` and leg seed, the link's `ρ_l` and its group seed, `wMemo`'s pad, the step-1 recovery rows | `clientkeys` | `ua-rs`, every `ua-*`, the SDK, forge (`π`, `pk_pool`, labels) (review X-2) |
+| derivations: `π`, `pk_pool`, labels, PQP-90's field elements (the spend key, both view branches, `nk`, `d_k`) and the chain they give, through the note-word rows' hash, `ivkSeed_v`, ZAP-54's payment KEM root and per-version seed, the view-key wire forms of PQP-126 by tier and scope and their malformed forms, the creator memo key, PQP-64's `seed_out` and leg seed, the link's `ρ_l` and its group seed, `wMemo`'s pad, the step-1 recovery rows | `clientkeys` | `ua-rs`, every `ua-*`, the SDK, forge (`π`, `pk_pool`, labels) (review X-2) |
 | typed data: every type string, typehash and digest of PQP-109 (the router op's rows are CTR-GOV-34's, in `smartcontracts/vectors/typed/typed_ops.json`, no copy here; review X-7), every `ctx`, the folded `memoHash` of step 1, the envelope digest of step 1's twin (`UAPqzPoolDepositHidden`, with a non-zero relayer, fee and fee recipient), `PqzVerifyRequest` per pool class, the custody attestation of PQP-112 | `clientkeys` | `ua-rs`, every `ua-*`, the SDK, the node, `scaas-pqz-verifier`, forge |
 | the note words (the key chain's `ak`, `o`, `a_k` from fixed test `ask`, `nk`, `d`, which the derivations row's seed → chain rows reuse; review X-5, `nf`, `cm`, the roots, `cw`, `linkCommit`) and every ciphertext (review R3-2); statements and proofs per op, set and variant, `max_proof_len` per relation, set and matrix (§10), the self-test pairs and digest (PQP-51) | `pqz-core`'s vector generator, cross-checked by `pqz_kat.py --check` | `pqzh` / `pqz-ffi`, the precompile, `scaas-pqz-verifier`, the node, forge, the SDK, `clientkeys`, `ua-rs` (review R4-1) |
 | delivery records and creator memos (fixed KEM test keys, AEAD) and their malformed forms; the payment request, its payout-key bundle and the off-chain resend in PQP-115's wire forms, each with its malformed forms (review U-10) | `clientkeys` | `ua-rs`, every `ua-*`, the SDK |

@@ -1384,6 +1384,17 @@ Task 10 uncommitted, built on the former relation and reworked as each plan's re
   the key so sees the spends, change values and hidden amounts of every line the UA received, to the line's end (the
   creator's view); only the UA's own deposits stay hidden from it. The PQZ overview's ruling 17, the Zether
   overview's ruling 14, both §12 texts and both tier tables (PQP-126, ZAP-87) state it.
+- **Per-version incoming keys** (owner: yes, 2026-12-02, option 1 of review Z-1, both designs): a key hierarchy by
+  payment KEM version. `ivkSeed_v = KDF(ivkSeed, kemVersion)` and the address diversifier `d_k = F_{ivkSeed_v}(k)`
+  (`k ≥ 1`), the payment KEM keys from one root per UA and family with a seed per version below it (ZAP-54's path). Two
+  incoming keys: the shared one (the root `ivkSeed` and the KEM root: every version, so every token or pool, later
+  ones included; PQZ: Q3's one key over every pool) and a per-version one (`ivkSeed_v` and that version's KEM seed:
+  only the tokens or pools that use it). A wallet rule, the user's choice: for a key of token or pool `T` alone, the
+  wallet dedicates a KEM version to `T` (one `setPaymentKemKey`) and issues `T`'s payment requests under it; otherwise
+  every token shares a version and only the shared key exists. The registry shows how many versions a UA has, never
+  which token uses which. A Zether shared key (and the full key) opens the UA's deliveries on every Zether pool token
+  (a stated limit). No circuit, contract or delivery-record change; vectors for the new derivation (PQP-90, PQP-126,
+  ZAP-53, ZAP-54, ZAP-87, PQP-116, ZAP-77).
 - **Parameter sets:** SCaaS chains use `n2304-kmax4096`; `n2560-kmax16384` serves customer chains only, where the
   PQZ hidden ragequit with an opening-token EOA verdict or an `OFFCHAIN` `mldsa65` verdict keeps ≈ 0.05 M under 2^24
   after the chain [estimate]: a stated limit for customer chains, not a blocker. The Zether withdraw circuits stay under

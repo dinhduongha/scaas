@@ -157,6 +157,16 @@ From ARCH-POS-31 (2026-11-29) and its Change (2026-11-30), as they bind Zether a
     received note's `ρ`, which under `CREATOR` gives the note's nullifier, its change secret `ρ′ = hash2(RHO, ρ, 0)`
     and `wMemo`'s mask (ZAP-33, ZAP-64); the key so sees the withdraws, change values and hidden amounts of every line
     the UA received, to the line's end (the creator's view); only the UA's own deposits stay hidden from it.
+    **Per-version incoming keys** (owner 2026-12-02, option 1 of review Z-1; owner: yes): the payment KEM keys are per
+    UA and version, not per token, so a view key's KEM seeds open deliveries on every token under the same versions;
+    `d_k` (`k ≥ 1`) now derives from `ivkSeed_v`, the incoming branch of the payment KEM version the address is issued
+    under, and the KEM keys from one root per UA (ZAP-54's path). Two incoming keys: the shared one (the root
+    `ivkSeed` and the KEM root: every version, later ones included, so it, and the full key with it, opens the UA's
+    deliveries on every Zether pool token, a stated limit) and a per-version one (`ivkSeed_v` and that version's KEM
+    seed: only the tokens that use it). A per-token incoming key is the user's choice: the wallet dedicates a payment
+    KEM version to the token (one `setPaymentKemKey`) and issues the token's requests under it (ZAP-87); otherwise
+    every token shares a version. The registry shows how many versions a UA has, never which token uses which. No
+    circuit, contract or delivery-record change.
 
 ## 2. Scope (SPECIFIED)
 
@@ -248,8 +258,9 @@ paused not even raceable (ZAP-33; spec review E-1: an
 accepted property of the owner-ruled option, shown by the wallet, ZAP-59). **View keys** (ruling 14): a full view key
 discloses the UA's whole pool history on its token (every note, withdraw, change and hidden amount), past and future,
 and **cannot be revoked** (nothing on chain knows it; leaving it means a withdraw out of the pool and a new deposit);
-an incoming view key discloses every note delivered to the UA's addresses and lets its holder issue requests in the
-UA's name, so direct a payment made on such a request away from the UA (a payer cannot check a request's address;
+an incoming view key discloses every note delivered to the UA's addresses (the shared one and the full key also the
+UA's deliveries on every other Zether pool token under every version: value, label, `ρ`; a per-version key only those
+under its version; ruling 14) and lets its holder issue requests in the UA's name, so direct a payment made on such a request away from the UA (a payer cannot check a request's address;
 review F-4); under `CREATOR` the `ρ` a delivery carries gives that note's nullifier, its change secret and `wMemo`'s mask,
 so the holder of the payment KEM key, an incoming view key's included, sees the withdraws, change values and hidden
 amounts of every line the UA received, to its end (the creator's view above; owner 2026-12-02, a stated limit,
@@ -280,7 +291,7 @@ against harvest-now-decrypt-later.
 | Ragequit | the deposit, the note, its value, the line's earlier withdraws | — |
 | Exclusion | the label excluded and its `ref` | — |
 | Auditor link (on) | to the auditor: each withdraw's label, so deposit ↔ withdraw | to everyone else as without it |
-| View key (ruling 14, off chain) | to its holder only, on its token: incoming, the notes delivered to the UA's addresses (value, label, so the depositor) and, under `CREATOR`, the withdraws, changes and hidden amounts of each received line (ruling 14); full, every note, withdraw, change and hidden amount of the UA, past and future | to everyone else as without it; an incoming key, the withdraws under `LINEAGE` |
+| View key (ruling 14, off chain) | to its holder only, on its token (the shared incoming and the full key also the UA's deliveries on every other Zether pool token; a per-version key only its version's): incoming, the notes delivered to the UA's addresses (value, label, so the depositor) and, under `CREATOR`, the withdraws, changes and hidden amounts of each received line (ruling 14); full, every note, withdraw, change and hidden amount of the UA, past and future | to everyone else as without it; an incoming key, the withdraws under `LINEAGE` |
 
 The anonymity set is every admitted deposit not yet ragequit, for hidden deposits (no amount filter at the deposit side);
 for public ones the deposits of that denomination. A small pool or a quick withdraw links by timing. The wallet's privacy rules (ZAP-52) are in the [SDK file](2026-11-30-zether-anonymity-sdk.md).
@@ -320,23 +331,23 @@ crossing); `poolId`, `H_pool` and `label` derivations; every typed struct's type
 non-zero relayer and recipient); the transcript header at the 32- and 64-bit widths; the Σ transcripts and proofs (both
 proof systems, the auditor link, the hidden credit) with one negative per equation; the delivery record (fixed KEM test
 keys, AEAD, the creator memo) and its malformed forms; the seed derivations (the 64-byte expansion and a re-draw at each,
-spec review F-7; the spend key, both view branches, `nk`, `d_k`) and the view-key wire form of ZAP-87 with its
-malformed forms; per withdraw circuit and the `LINEAGE` ragequit, a cheat witness per key-chain constraint against its
+spec review F-7; the spend key, both view branches, `nk`, `ivkSeed_v`, `d_k`) and the view-key wire form of ZAP-87 by
+tier and scope with its malformed forms; per withdraw circuit and the `LINEAGE` ragequit, a cheat witness per key-chain constraint against its
 drop-the-constraint mutant (ZAP-73's list, owner 2026-12-02); the gate counts of all 16 withdraw circuits with the key
 chain, each under 2^14 (ZAP-34); the view keys of ZAP-87: from one wallet's history (a public and a hidden self-deposit, a
 received note, a public and a hidden-amount withdraw, a `CREATOR` pass), an incoming handle finding the received notes
 with no nullifier and refusing every proving and signing call, a full handle following every line and hidden amount
 as the spend wallet's `poolRecover` does, the two traces equal except the values Q5 withholds from the full handle (the
 hidden self-deposit's value and its line's values, a `wMemo` amount on that line shown as unverified, ZAP-87; review
-X-4), and refusing a withdraw and a ragequit proof, each refusal with
+X-4), and refusing a withdraw and a ragequit proof; by scope (review Z-1): a per-version key opens nothing delivered under another version, the shared key opens both, and a request under a version dedicated to another token, or for a dedicated token under another version, is refused by the wallet (`KemVersionDedicated`); each refusal with
 its positive control on the spend handle; proofs per circuit variant (all 16 withdraw keys, ZAP-9) under the product transcript and under a test
 SRS marked insecure; the forged `+ r` proofs; the transcript update check of our contribution and the generator's output
 (keys, CP bases). Added by the spec review (A-16 and the rows it names): the association tree (inserts, an exclusion,
 inserts after it, equal to a tree rebuilt from scratch with the leaf at 0); the nullifier record, `withdrawMemos` and
 deposit record packings; `deliveryHash`, `sigmaHash`, `auditorLinkHash`, `creditHash`; both digests of every entry (the
 statement and the signed, F-1), each with a non-zero unbound field where one exists (AGENTS.md's canonicalisation trap);
-the `PURPOSE_ZETHER_POOL` and payment-KEM `uaMessage` digests, `UAPaymentKemRecord`'s typehash, the payment KEM seed and
-`deliveryKey` for both families (ZAP-54); the deposit's transfer statement under the pool `opTag` with
+the `PURPOSE_ZETHER_POOL` and payment-KEM `uaMessage` digests, `UAPaymentKemRecord`'s typehash, the payment KEM root, a
+per-version seed and `deliveryKey` for both families (ZAP-54); the deposit's transfer statement under the pool `opTag` with
 `envelopeBinding = statementDigest`, and the copied pair refused by both transfer entries (E-11); a `CREATOR` line (a
 deposit with `passed = 1`, a spend, the creator's ragequit of the change; and the creator's ragequit after the payee's
 partial withdraw, E-1); the cooperative ragequit of ZAP-46; the recovery rows of ZAP-53 (A-6, A-7); a `relayer =
@@ -411,7 +422,7 @@ every layer reads the same rows (AGENTS.md: a reproducer alone is a defect):
 | Rows (under `smartcontracts/vectors/zether-pool/`) | Generator | Readers |
 |---|---|---|
 | Poseidon (Grain regeneration, the reference-file equality, the KAT), `hash2` per tag, the key chain (`ak`, `o`, `a_k` from fixed test `ask`, `nk`, `d`, which the derivations row's seed → chain rows reuse; review X-5), owner, leaf, nullifier, `ρ′`, trees and roots, `poolId`, `H_pool`, labels | `zether-prover`'s vector generator | `zether-prover`, the Solidity Poseidon library and pool bodies (forge), `clientkeys`, `ua-rs` (its public tree calls, controller call 68; the SDK computes no root) |
-| derivations: ZAP-53's field elements and keys (the spend key, both view branches, `nk`, `d_k`) and the chain they give, through the `hash2` rows, the view-key wire form of ZAP-87 and its malformed forms, ZAP-54's payment KEM seed and `deliveryKey` for both families | `clientkeys` | `ua-rs`, every `ua-*`, the SDK |
+| derivations: ZAP-53's field elements and keys (the spend key, both view branches, `nk`, `d_k`) and the chain they give, through the `hash2` rows, `ivkSeed_v`, the view-key wire form of ZAP-87 by tier and scope and its malformed forms, ZAP-54's payment KEM root, per-version seed and `deliveryKey` for both families | `clientkeys` | `ua-rs`, every `ua-*`, the SDK |
 | typed data: both digests of every entry (statement and signed), the nested `ZetherMulti` and its display, `ZetherPoolCustody`, `UAPaymentKemRecord` (the router op's rows are CTR-GOV-34's, in `smartcontracts/vectors/typed/typed_ops.json`, no copy here; review X-7), the `uaMessage` digests, `deliveryHash`, `sigmaHash`, `auditorLinkHash`, `creditHash` | `clientkeys` | `ua-rs`, every `ua-*`, the SDK, the node, forge |
 | the transfer statement under both pool `opTag`s with `envelopeBinding = statementDigest` (§2; review X-15) | `zether-prover`'s existing transfer vector generator | the transfer verifier's forge tests, `ua-rs`, `clientkeys` |
 | transcripts (ZAP-70: `st` after every absorb and each challenge), Σ links and opening PoKs | `zether-prover` | `zether-prover`, the Solidity verifiers (forge), `ua-rs` |

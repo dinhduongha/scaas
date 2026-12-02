@@ -805,8 +805,12 @@ struct UAPaymentKemRecord { bytes32 ua; uint8 family; uint64 version; uint8 sche
   SSTORE2, a few slots) plus the signer kind's verify [estimate]; its row is in §10. The record space lives in the
   registry generation the release names; a UA held by an older generation has no payment KEM key there (moot while every
   chain is reset; stated before mainnet).
-- **Seed path, per family:** `paymentKemSeed = HKDF-SHA256(ikm = BIP-39 seed, salt = "scaas.ua.payment-kem.v1", info =
-  "scaas.payment-kem.1" ‖ u8(family) ‖ ua (32) ‖ u64be(version), L = 96)`; `(ek, dk) = ML-KEM-1024.KeyGen_internal(d =
+- **Seed path, per family** (a root and a seed per version below it: owner 2026-12-02, the overview's ruling 14,
+  review Z-1; wallet-side, nothing on chain moves): `paymentKemRoot = HKDF-SHA256(ikm = BIP-39 seed, salt =
+  "scaas.ua.payment-kem.v1", info = "scaas.payment-kem.1" ‖ u8(family) ‖ ua (32), L = 32)`, `paymentKemSeed =
+  HKDF-SHA256(ikm = paymentKemRoot, salt = ∅, info = "SCAAS-PAYMENT-KEM-VER-V1" ‖ u64be(version), L = 96)`; the root
+  gives every version, later ones included (the shared view keys of ZAP-87 and PQP-126 carry it), a version's seed
+  that version only; `(ek, dk) = ML-KEM-1024.KeyGen_internal(d =
   seed[0:32], z = seed[32:64])`, `sk_X = seed[64:96]`, as CLI-SGN-43; its own salt and the family byte, so it never
   equals the chat key or the other family's key.
 - **Payment request:** names `(recipient UA, family, version, kemPkHash)`, carries the key itself (`kemPk`, 1,601 B;
