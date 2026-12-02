@@ -92,20 +92,21 @@ tự chọn, không vượt số decimal của token gốc. Một đơn vị ẩ
 (số decimal của token gốc − số decimal) (CTR-ZTH-04, PQZ dùng y như vậy). Ví dụ: token gốc 18 decimal, số decimal 6 thì
 `shieldScale` là 10 mũ 12, tức một đơn vị ẩn bằng một nghìn tỷ đơn vị gốc.
 
-**Mỗi thiết kế có hai giới hạn.**
+**Mỗi thiết kế có ba con số.**
 
 | | PQZ | Zether |
 |---|---|---|
-| Tổng tiền ẩn của một token (trần) | `maxShielded` tối đa 2 mũ 62, khoảng 4,61 tỷ tỷ đơn vị (CTR-PQZ-17) | `maxDecryptableShielded` tối đa 2 mũ 54, khoảng 18 triệu tỷ đơn vị (CTR-ZTH-26) |
-| Một lần chuyển, tối đa | bằng số dư người gửi, nên không vượt trần | bằng số dư người gửi, nên không vượt trần |
+| Tổng tiền ẩn của một token (trần supply) | `maxShielded` tối đa 2 mũ 62, khoảng 4,61 tỷ tỷ đơn vị (CTR-PQZ-17) | `maxDecryptableShielded` tối đa 2 mũ 54, khoảng 18 triệu tỷ đơn vị (CTR-ZTH-26) |
+| Một lần chuyển, tối đa theo proof | dưới 2 mũ 64, khoảng 18,4 tỷ tỷ đơn vị (16 chữ số cơ số 16) | dưới 2 mũ 64, khoảng 18,4 tỷ tỷ đơn vị (range proof 64 bit) |
+| Một lần chuyển, tối đa thực tế | bằng số dư người gửi, nên không vượt trần supply | bằng số dư người gửi, nên không vượt trần supply |
 
-**Quy ra số token nguyên, theo số decimal** (mỗi ô vừa là tổng tiền ẩn tối đa, vừa là một lần chuyển tối đa):
+**Quy ra số token nguyên, theo số decimal:**
 
-| Số decimal | PQZ | Zether |
-|---|---|---|
-| 0 | khoảng 4,61 tỷ tỷ token | khoảng 18 triệu tỷ token |
-| 2 | khoảng 46,1 triệu tỷ token | khoảng 180 nghìn tỷ token |
-| 6 | khoảng 4,61 nghìn tỷ token | khoảng 18 tỷ token |
+| Số decimal | PQZ: supply | PQZ: một lần chuyển, theo proof | PQZ: một lần chuyển, thực tế | Zether: supply | Zether: một lần chuyển, theo proof | Zether: một lần chuyển, thực tế |
+|---|---|---|---|---|---|---|
+| 0 | khoảng 4,61 tỷ tỷ | khoảng 18,4 tỷ tỷ | khoảng 4,61 tỷ tỷ | khoảng 18 triệu tỷ | khoảng 18,4 tỷ tỷ | khoảng 18 triệu tỷ |
+| 2 | khoảng 46,1 triệu tỷ | khoảng 184 triệu tỷ | khoảng 46,1 triệu tỷ | khoảng 180 nghìn tỷ | khoảng 184 triệu tỷ | khoảng 180 nghìn tỷ |
+| 6 | khoảng 4,61 nghìn tỷ | khoảng 18,4 nghìn tỷ | khoảng 4,61 nghìn tỷ | khoảng 18 tỷ | khoảng 18,4 nghìn tỷ | khoảng 18 tỷ |
 
 Cả hai thiết kế đều không có trần riêng cho một lần chuyển: một giao dịch chuyển được bất kỳ số tiền nào trong phạm vi số
 dư, nên khoản lớn không phải chia nhỏ và số giao dịch không làm lộ quy mô khoản tiền.
