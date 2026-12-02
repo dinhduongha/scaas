@@ -1346,7 +1346,8 @@ fn check_chain_pairs(chains: &[ChainCfg], table: &str) -> Result<()> {
     Ok(())
 }
 
-/// (chain id, chain_uid, key) of the `chain-uids.json` rows marked private.
+/// (chain id, genesisHash, key) of the `chain-uids.json` rows marked private (the RPC's block 0 until the node derives
+/// chain_uid, plan 2026-12-02-chain-uid-derived T4).
 fn private_rows(table: &str) -> Result<Vec<(u64, B256, String)>> {
     let t: serde_json::Value = serde_json::from_str(table).context("chain-uids.json")?;
     let mut private = Vec::new();
@@ -1358,11 +1359,11 @@ fn private_rows(table: &str) -> Result<Vec<(u64, B256, String)>> {
             let id = r["chainId"]
                 .as_u64()
                 .context("chain-uids.json: a chainId")?;
-            let uid: B256 = r["chainUid"]
+            let uid: B256 = r["genesisHash"]
                 .as_str()
                 .unwrap_or_default()
                 .parse()
-                .context("chain-uids.json: a chainUid")?;
+                .context("chain-uids.json: a genesisHash")?;
             private.push((id, uid, r["key"].as_str().unwrap_or_default().to_string()));
         }
     }

@@ -188,7 +188,7 @@ mod tests {
             .unwrap()
             .iter()
             .find(|c| c["chainId"] == 22779)
-            .unwrap()["chainUid"]
+            .unwrap()["genesisHash"]
             .as_str()
             .unwrap();
         assert_eq!(

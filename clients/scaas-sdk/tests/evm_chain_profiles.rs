@@ -80,7 +80,7 @@ fn chain_profile(key: &str, rpc: &str) -> (ChainProfile, Finality, u8) {
         key: key.into(),
         family: Family::Evm,
         chain_id: row["chainId"].as_u64(),
-        chain_uid: row["chainUid"].as_str().unwrap().into(),
+        chain_uid: row["genesisHash"].as_str().unwrap().into(),
         rpc: vec![EndpointConfig {
             url: rpc.into(),
             class: scaas_rpc::Class::Named,

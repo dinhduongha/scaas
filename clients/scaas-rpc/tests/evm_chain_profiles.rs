@@ -68,7 +68,7 @@ fn chain_profiles() -> Vec<ChainProfile> {
             ChainProfile {
                 key,
                 id: row["chainId"].as_u64().unwrap(),
-                uid: row["chainUid"].as_str().unwrap().parse().unwrap(),
+                uid: row["genesisHash"].as_str().unwrap().parse().unwrap(),
                 finality,
                 pinned_reads: p["pinnedReads"].as_bool().unwrap_or(true),
             }
@@ -229,20 +229,23 @@ async fn each_profile_drops_an_endpoint_of_the_other_chain() {
             p.key
         );
     }
-    // Ethereum and ETC (61): one block 0 (NET-ALL-25, chain-uids.json), told apart by the chain id only
+    // Ethereum and ETC (61), Avalanche and Fuji: one block 0 each (NET-ALL-25, chain-uids.json), two chain_uid words
+    // (NET-ALL-22: the word binds the chain id)
     let rows = std::fs::read_to_string(format!("{EVM}/chain-uids.json")).unwrap();
-    let uid = |id: u64| {
+    let field = |id: u64, f: &str| {
         let v: Value = serde_json::from_str(&rows).unwrap();
         v["chains"]
             .as_array()
             .unwrap()
             .iter()
             .find(|r| r["chainId"] == id)
-            .unwrap()["chainUid"]
+            .unwrap()[f]
             .clone()
     };
-    assert_eq!(uid(1), uid(61));
-    assert_eq!(uid(43114), uid(43113));
+    for (a, b) in [(1, 61), (43114, 43113)] {
+        assert_eq!(field(a, "genesisHash"), field(b, "genesisHash"));
+        assert_ne!(field(a, "chainUid"), field(b, "chainUid"));
+    }
 }
 
 /// A chain profile whose finality is the tag (every chain profile here) reads at the `finalized` block, every request naming it by hash

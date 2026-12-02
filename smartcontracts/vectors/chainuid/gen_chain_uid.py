@@ -101,7 +101,7 @@ def main():
     rows = []
     for key in TABLE:
         r = by_key[key]
-        g = r["chainUid"].lower()  # the raw genesis hash until the table carries genesisHash (plan T3)
+        g = r["genesisHash"].lower()
         rows.append({"name": key, "genesisHash": g, "chainId": w(r["chainId"]), "chainUid": chain_uid(g, r["chainId"])})
     for name, n in WIDTH:
         rows.append(
