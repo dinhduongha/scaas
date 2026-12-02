@@ -407,14 +407,21 @@ fn negative_rows_reject() {
     // form (TRANSFER-SPLIT, TRANSFER-SPLIT0) length +- 1, op 2..5, zero / PQZL / [PQZH] id, auditorOn, u_f = q, u_f, v_f
     // and v_t bit flips, u / u_f swapped, 5 proof edits (19, 20 with PQZH) plus the coder-padding row (every set's split
     // proofs end below 0x80: + 1 each), and TRANSFER / TRANSFER0 under PQZL_SPLIT_ID (+ 2)
+    // The vectors of 39893d047 (bundle R stored form, early audit) moved one coder-padding row each, this pin not with
+    // them: n2048-kmax1024 472 rows, n2304-kmax4096 471. Header regeneration (owner 2026-12-02, PQZL v7 / split-v2
+    // ids): + 16 "retired PQZL v6 proofSystemId" and + 16 "retired PQZL split-v1 proofSystemId" rows, and the
+    // coder-padding rows as the v7 proofs' last bytes give them: n2048-kmax1024 472 -> 500 (+ 32, padding - 4: M2-on,
+    // M8-off, REGISTER, TRANSFER0 out), n2304-kmax4096 471 -> 504 (+ 32, padding + 1: M2-off in), n2560-kmax16384
+    // 469 -> 500 (+ 32, padding + 2 - 3: TRANSFER, TRANSFER0 in; M1-off, M2-off, M8-off out), n2816-kmax65536
+    // 483 -> 517 (+ 32, padding + 3 - 1: M8-off, REGISTER, TRANSFER0 in; M1-on out)
     let want = match pqzl::SET {
-        "n2048-kmax1024" => 427 + 44,
-        "n2304-kmax4096" => 428 + 44,
-        "n2560-kmax16384" => 425 + 44,
+        "n2048-kmax1024" => 427 + 44 + 29,
+        "n2304-kmax4096" => 428 + 44 + 32,
+        "n2560-kmax16384" => 425 + 44 + 31,
         // full PQZL set since 5h Task 8d part 1b, PQZL only. Against n2560-kmax16384's 384: + 16 "retired PQZH v1
         // proofSystemId" rows on its PQZL inputs, + 1 coder-padding row ("coder padding bit 7 set after the final 1-bit",
         // 15 here, 14 there: the proofs' last bytes) = 401; R0 fix as above: 428; three-key step 2 and split rows as above
-        "n2816-kmax65536" => 441 + 42,
+        "n2816-kmax65536" => 441 + 42 + 34,
         s => panic!("no negative.json row count recorded for set {s}"),
     };
     assert_eq!(rows.len(), want);

@@ -144,6 +144,13 @@ RETIRED |= {
         "scaas/pqz/pqzh/ligero-fq50-n32756k817t122-keccak256-zk-proven/v3",
     )
 }
+# the three-key ids (PQZL v6, PQZL_SPLIT_ID split-v1), retired with the 16 headers regenerated after the early audit's
+# Codex PQL-1 / PQL-2 (owner 2026-12-02: comment lines only, an id-digest change; by chain reset only); PQZH v4 stays
+RETIRED |= {
+    lab: keccak256(lab.encode()).hex()
+    for k in ("d64k32-q42l4", "d64k36-q46l4", "d64k40-q50l4", "d64k44-q54l4")
+    for lab in (f"scaas/pqz/lnp22/mlwe-{k}/v6", f"scaas/pqz/lnp22/mlwe-{k}/split-v1")
+}
 
 
 def ids(name):

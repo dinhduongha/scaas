@@ -221,18 +221,18 @@ contract PqzCtTest is PqzMock {
             0xeacf34a3a8b6b5aff9be26e24ec03176e2699784c4ff8a1b4c8921cb09276882, // retired n2560-kmax16384 PQZL v5
             0xc93f3bdd8f3f503e22e60a2815b7ca685778509a2cfd380d6d954e68ec3f3662, // retired n2560-kmax16384 PQZH v3
             0xa801f5c4697a35a88b90a28249d73cf2e1634d8875bf1a5f6af6c283ac8e8aa9, // retired n2816-kmax65536 PQZL v5
-            0xa626d57bc790f063db680c5a8263922da2ad9922b8798edce10b4879afd222ee, // n2048-kmax1024 PQZL v6
+            0xef784a3afe1facd2ade10fd9ca7ee529eda93185cc8f42f6cc642711f5d7a68e, // n2048-kmax1024 PQZL v7
             0x3cf01f8334f4a200471100233fa0d85944e60830d1dc8873577a31d4dff58439, // n2048-kmax1024 PQZH v4
-            0x41852bdcad5a49d19e7a054f1a658373a97126e7db09bd8f51aaab8d19a504fc, // n2304-kmax4096 PQZL v6
+            0x9c2af7b34ebe5caa56fdfc4b1e520a53aa2d23bcea20e94119c8ab15b0f1e0e2, // n2304-kmax4096 PQZL v7
             0x13c3adfc75c8afc38883b91793de43f4c22bcdd9c12da1af04b64c893fed70d6, // n2304-kmax4096 PQZH v4
-            0x53aa68704b996ebee81c257c513ea3c114ed04137b5e8b1ba94cfc95e3d83841, // n2560-kmax16384 PQZL v6
+            0x38f22619d8ece38f4ab290e7f4cab4c5e3f421e3b41e3792ae42ad51ed632931, // n2560-kmax16384 PQZL v7
             0x4b2d2ff295d42a34f415c1c99a0df73b68a59496ff97168335c380b90a9a9ba7, // n2560-kmax16384 PQZH v4
-            0x7a3e76790c331d1ff5b7b8e9897e876dc11773afed874fcd65c145aeba1da28f, // n2816-kmax65536 PQZL v6
+            0x5950f4e3f09adb8fa7fcec43632c8c834d34f58aec35c245520a20b1d9a23526, // n2816-kmax65536 PQZL v7
             // CTR-PQZ-38: the split ids are no precompile's (OFFCHAIN only), at their own set too
-            0x953512b6ca1f8fa48f1d528d2a8adef99ca3b78c50cd6e0ea573ad85e38f49c0, // n2048-kmax1024 PQZL split-v1
-            0xbcebf7a099a5a1398e0be05c15ca9dd5ea9bcec4819f950b6946735eb9d87a43, // n2304-kmax4096 PQZL split-v1
-            0x296b284fbf843c457b2b627d4fea847bc7be52fb0e3f9b142bf2249f37cdb74e, // n2560-kmax16384 PQZL split-v1
-            0xf4dcd2f646d99936b73878c9b3767af0ecc3161ac63b431e4a1e170c86c257fb, // n2816-kmax65536 PQZL split-v1
+            0x5be7c3642c1c2463f58a450e183b887449cd7ecb1529c6163ee825e50d2db716, // n2048-kmax1024 PQZL split-v2
+            0x63c37fa44773530621cbda7993baa450a3212626bd798e91b78a95fbfd6a3194, // n2304-kmax4096 PQZL split-v2
+            0x0e5b99cd87824a3e13c66f083b333294b10db7eacc41d976adeeb7dfe4e2d2ff, // n2560-kmax16384 PQZL split-v2
+            0xfd7f2bda9af72cc6845dd5e3318902d9ae2b8157f9e9c9906cfc07c1717ae4b2, // n2816-kmax65536 PQZL split-v2
             0xaa1f92ddc5763201c2582c8387bd6513842e52779310d6bcf39a7fec99284304, // retired STARK backup
             bytes32(0)
         ];

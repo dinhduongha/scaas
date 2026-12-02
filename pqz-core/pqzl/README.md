@@ -53,8 +53,8 @@ flowchart TB
   (the z21 norm check, verifier only) and [#28](https://github.com/lazer-crypto/lazer/issues/28) (the Fiat–Shamir
   transcript, PQZL v3: v2 was forgeable and is retired, 2026-10-19). Later transcript fixes of our own reviews (B-1 /
   A-2, plan 5h Task 8a; the R0 review fix 2026-10-25) bumped the id again; today each parameter set has its own PQZL id
-  `…/v6` and, for opening tokens, a `PQZL_SPLIT_ID` `…/split-v1` (the three-key round, 2026-11-13;
-  `../params/sets/README.md`, "proofSystemIds per set"; v2 to v5 retired). `check_tbox_fixes.sh` fails if
+  `…/v7` and, for opening tokens, a `PQZL_SPLIT_ID` `…/split-v2` (the header regeneration, 2026-12-02;
+  `../params/sets/README.md`, "proofSystemIds per set"; v2 to v6 and `split-v1` retired). `check_tbox_fixes.sh` fails if
   #24, #25, #26, #28 or A-2 is gone ([sz/README.md](sz/README.md)).
 
 ## What is in each folder

@@ -55,11 +55,11 @@ library PqzSet {
     /// the largest `deltaP` of a PQZ debit record, K_MAX - 1 (a first debit's p; later debits K_MAX - 2): a uint16, so a
     /// set whose K_MAX - 1 exceeds 65,535 fails the build
     uint16 internal constant DELTA_P_MAX = 1_023;
-    /// PQZL's proofSystemId: keccak256("scaas/pqz/lnp22/mlwe-d64k32-q42l4/v6")
-    bytes32 internal constant PQZL_ID = 0xa626d57bc790f063db680c5a8263922da2ad9922b8798edce10b4879afd222ee;
+    /// PQZL's proofSystemId: keccak256("scaas/pqz/lnp22/mlwe-d64k32-q42l4/v7")
+    bytes32 internal constant PQZL_ID = 0xef784a3afe1facd2ade10fd9ca7ee529eda93185cc8f42f6cc642711f5d7a68e;
     /// PQZL_SPLIT_ID, the id of opening tokens (pqzOpening; R_TXS split randomness; OFFCHAIN only, never the
-    /// precompile's): keccak256("scaas/pqz/lnp22/mlwe-d64k32-q42l4/split-v1")
-    bytes32 internal constant PQZL_SPLIT_ID = 0x953512b6ca1f8fa48f1d528d2a8adef99ca3b78c50cd6e0ea573ad85e38f49c0;
+    /// precompile's): keccak256("scaas/pqz/lnp22/mlwe-d64k32-q42l4/split-v2")
+    bytes32 internal constant PQZL_SPLIT_ID = 0x5be7c3642c1c2463f58a450e183b887449cd7ecb1529c6163ee825e50d2db716;
     /// PQZH (Ligero) built at this set (set.toml pqzh; pqz-stmt HAS_PQZH): true
     bool internal constant HAS_PQZH = true;
     /// PQZH value tokens (set.toml pqzh_value; owner 2026-10-27, C0-2): `init` refuses PQZH_ID unless true; the holder-kind rule applies
@@ -72,12 +72,12 @@ library PqzSet {
     bytes32 internal constant SELFTEST = 0x37c45f201c3f7a8f4dd3c84df85176f85f574d31a0209435761b1056519bfa9d;
     /// keccak256(psid || message || pk || proof) of the self-test's R_REG vector (statement_register.json row 0,
     /// proof_<sys>.json row 4): PqzKeyVerifier's pinned probe per proof system (0: no vectors / no PQZH)
-    bytes32 internal constant PROBE_PQZL = 0x15148e88013f80a7c3880085cdd25bba968a2d1da44b87a074adb01f4c354567;
+    bytes32 internal constant PROBE_PQZL = 0x0c0fa06353f86668408ee174834db97af371e6620fc74f1cfd9758ad4e6060bc;
     bytes32 internal constant PROBE_PQZH = 0xdae0fca878f009cf355174cd2fb5422f132ec576cba0ebd93f4d8f2a49dea252;
     /// the build's set identity (T-26, review 3w u5-4; owner 2026-11-13): keccak256 of the generated constant block,
     /// gen_set.py set_digest: every `<type> [internal ]constant <NAME> = <value>;` of this file but SET_DIGEST, in
     /// file order, as `<type> <NAME> = <value>` joined by one newline (PQZ_ACC_WORDS included)
-    bytes32 internal constant SET_DIGEST = 0x3cfcd2bf0c716f0f78a4bf5304c824a4d92064d1df0056879cb77ba222218dd4;
+    bytes32 internal constant SET_DIGEST = 0x5cafeed27c6859659396c74b42fbb3c29cb8344378f101de07c289a65c1a5a61;
 
     /// op 7 statement bytes: header || pk_f || pk_0..pk_{M-1} || [pk_a] || T || u_0..u_{G-1} || v_0..v_{M-1} || v_f
     /// || [v_{a,0}..v_{a,M-1}], G = ceil(M / S_AUD) with the auditor, ceil(M / 4) without (pqz-stmt multi_len)

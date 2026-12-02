@@ -87,13 +87,13 @@
  },
  "pqzl": {
   "BURN": {
-   "input": 91985,
-   "proof": 41932,
+   "input": 91987,
+   "proof": 41934,
    "row": 4840000
   },
   "DISCLOSE-AUDITOR": {
-   "input": 62278,
-   "proof": 29089,
+   "input": 62265,
+   "proof": 29076,
    "row": 3337000
   },
   "DISCLOSE-RECEIVER": {
@@ -102,68 +102,68 @@
    "row": 3337000
   },
   "DISCLOSE-SENDER": {
-   "input": 62148,
-   "proof": 28959,
+   "input": 62150,
+   "proof": 28961,
    "row": 3381000
   },
   "M1-off": {
-   "input": 108990,
-   "proof": 42425,
+   "input": 108983,
+   "proof": 42418,
    "row": 5139000
   },
   "M1-on": {
-   "input": 125814,
-   "proof": 42737,
+   "input": 125819,
+   "proof": 42742,
    "row": 4712000
   },
   "M2-off": {
-   "input": 125981,
-   "proof": 42904,
+   "input": 126001,
+   "proof": 42924,
    "row": 4975000
   },
   "M2-on": {
-   "input": 143328,
-   "proof": 43611,
+   "input": 143290,
+   "proof": 43573,
    "row": 4823000
   },
   "M4-off": {
-   "input": 160045,
-   "proof": 43944,
+   "input": 160031,
+   "proof": 43930,
    "row": 5164000
   },
   "M4-on": {
-   "input": 207661,
-   "proof": 58280,
+   "input": 207696,
+   "proof": 58315,
    "row": 5357000
   },
   "M8-off": {
-   "input": 257526,
-   "proof": 58993,
+   "input": 257534,
+   "proof": 59001,
    "row": 6941000
   },
   "M8-on": {
-   "input": 333879,
-   "proof": 85170,
+   "input": 333865,
+   "proof": 85156,
    "row": 8030000
   },
   "REFRESH": {
-   "input": 92005,
-   "proof": 41952,
+   "input": 91970,
+   "proof": 41917,
    "row": 4840000
   },
   "REGISTER": {
-   "input": 44665,
-   "proof": 28180,
+   "input": 44649,
+   "proof": 28164,
    "row": 3504000
   },
   "TRANSFER": {
-   "input": 125832,
-   "proof": 42755,
+   "input": 125845,
+   "proof": 42768,
    "row": 7032000
   },
   "TRANSFER0": {
-   "input": 108979,
-   "proof": 42414,
+   "input": 108984,
+   "proof": 42419,
    "row": 6790000
   }
  },

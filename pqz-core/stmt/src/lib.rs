@@ -131,7 +131,7 @@ pub const PQZL_ID: Word = set::PQZL_ID;
 /// the string `PQZL_ID` hashes (a test of pqzh-ligero recomputes the keccak256)
 pub const PQZL_LABEL: &str = set::PQZL_LABEL;
 /// PQZL's id of opening tokens at this set (three-key spec K3-4, `pqzOpening = true`; set.toml `pqzl_split_id`,
-/// `.../split-v1`): the split transfer (`R_TXS`, [`SPLIT_FORMS`]), burn, refresh and the sender disclosure only; the
+/// `.../split-v2`): the split transfer (`R_TXS`, [`SPLIT_FORMS`]), burn, refresh and the sender disclosure only; the
 /// same PQZL library and `MAX_PROOF`. Never the precompile's (OFFCHAIN tokens only); no op 7 under it.
 pub const PQZL_SPLIT_ID: Word = set::PQZL_SPLIT_ID;
 /// the string `PQZL_SPLIT_ID` hashes

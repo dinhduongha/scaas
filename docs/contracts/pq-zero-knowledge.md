@@ -1766,10 +1766,13 @@ upstream-shaped. We own a C fork with six rewritten layers, a rewrite rather tha
 fixes are merged by hand. **Versioning:** two proof systems, one `proofSystemId` word; since plan 5h Task 8d one PQZL
 and one PQZH id **per parameter set** ([serialization v1](#serialization); `pqz-core/params/sets/<set>/set.toml`
 `pqzl_id` / `pqzl_split_id` / `pqzh_id`, generated into `pqz_set.h` and `rust/set.rs` `PQZL_ID` / `PQZL_SPLIT_ID` / `PQZH_ID`;
-since the three-key round of 2026-11-13, K3-4b): PQZL `keccak256("scaas/pqz/lnp22/mlwe-d64k<k>-q<log2q>l4/v6")`,
-`PQZL_SPLIT_ID` `keccak256("scaas/pqz/lnp22/mlwe-d64k<k>-q<log2q>l4/split-v1")` (opening tokens only,
+since the header regeneration of 2026-12-02, owner-approved, after the three-key round of 2026-11-13, K3-4b): PQZL
+`keccak256("scaas/pqz/lnp22/mlwe-d64k<k>-q<log2q>l4/v7")`,
+`PQZL_SPLIT_ID` `keccak256("scaas/pqz/lnp22/mlwe-d64k<k>-q<log2q>l4/split-v2")` (opening tokens only,
 [CTR-PQZ-38](#CTR-PQZ-38)), PQZH `keccak256("scaas/pqz/pqzh/ligero-fq<log2q>-n<n>k<k>t<t>-keccak256-zk-proven/v4")`; each set's
-labels and hashes: its `pqz-core/params/sets/<set>/SET.md` (table in [serialization v1](#serialization)). Retired: PQZL v5 /
+labels and hashes: its `pqz-core/params/sets/<set>/SET.md` (table in [serialization v1](#serialization)). Retired: PQZL v6 /
+`split-v1` (the three-key round's, 2026-11-13: v7 / `split-v2` carry the same relations and bytes; the 16 codegen headers per
+set were regenerated after the early audit's Codex PQL-1 / PQL-2, comment lines only, which the id digest counts), PQZL v5 /
 PQZH v3 (the R0 review fix's, 2026-10-25), and before them the plan 5h Task 8d ids PQZL v4 / PQZH v2. Those had replaced PQZL v3
 `keccak256("scaas/pqz/lnp22/mlwe-d64k32-q42l4/v3")` (`0x8079d65b…16baef`, 2026-10-19, which had replaced v2, frozen by
 P6e D2 at gate A) and PQZH `keccak256("scaas/pqz/pqzh/ligero-fq-r431-keccak256-zk-proven/v1")` (`0x0a47a768…2fead4`;
@@ -1971,12 +1974,12 @@ set, each `keccak256` of its label in `pqz-core/params/sets/<set>/set.toml`; the
 
 | `proofSystemId` (label) | System | Forms served | `MAX_PROOF(id)` | Verifier | Since |
 |---|---|---|---|---|---|
-| `PQZL_ID`: `scaas/pqz/lnp22/mlwe-d64k<k>-q<log2q>l4/v6` | PQZL v6 (v5's relations, R0 review fix: R0-1 auditor windows and `s_aud` groups, R0-C2 `Bprime` 8, R0-C3 the η-filtered final challenge, KeyGen V2; and T-36, the disclosure `kind` low byte tied to the form) | every form but the split ones: ops 1 (`R_TX`, `R_TX0`), 2, 3, 4, 5, 7 | 98,304 B | precompile path: `pqz-ffi` `pqzl::verify_fast` (`pqz_verify_fast` in C) | three-key round, 2026-11-13 (K3-4b) |
-| `PQZL_SPLIT_ID`: `scaas/pqz/lnp22/mlwe-d64k<k>-q<log2q>l4/split-v1` | PQZL, opening tokens only ([CTR-PQZ-38](#CTR-PQZ-38)) | op 1 split (`R_TXS`, `R_TXS0`), op 2 (BURN, REFRESH), op 4 (`R_DS`); not ops 3, 5, 7 | 98,304 B | never the precompile: `pqz-stmt` decodes it, but `pqz-ffi` `verify_input` (the precompile path) answers `…00` for it; only the off-chain crate `pqz-offchain` `verify_offchain` dispatches it (`OFFCHAIN` tokens, [§9.5](#pqz-verifier-mode)) | the same round (K3-4) |
+| `PQZL_ID`: `scaas/pqz/lnp22/mlwe-d64k<k>-q<log2q>l4/v7` | PQZL v7 (v6's relations and bytes, the headers' comment lines regenerated 2026-12-02; v6: v5's relations, R0 review fix: R0-1 auditor windows and `s_aud` groups, R0-C2 `Bprime` 8, R0-C3 the η-filtered final challenge, KeyGen V2; and T-36, the disclosure `kind` low byte tied to the form) | every form but the split ones: ops 1 (`R_TX`, `R_TX0`), 2, 3, 4, 5, 7 | 98,304 B | precompile path: `pqz-ffi` `pqzl::verify_fast` (`pqz_verify_fast` in C) | header regeneration, 2026-12-02 (v6: three-key round, 2026-11-13, K3-4b) |
+| `PQZL_SPLIT_ID`: `scaas/pqz/lnp22/mlwe-d64k<k>-q<log2q>l4/split-v2` | PQZL, opening tokens only ([CTR-PQZ-38](#CTR-PQZ-38)) | op 1 split (`R_TXS`, `R_TXS0`), op 2 (BURN, REFRESH), op 4 (`R_DS`); not ops 3, 5, 7 | 98,304 B | never the precompile: `pqz-stmt` decodes it, but `pqz-ffi` `verify_input` (the precompile path) answers `…00` for it; only the off-chain crate `pqz-offchain` `verify_offchain` dispatches it (`OFFCHAIN` tokens, [§9.5](#pqz-verifier-mode)) | 2026-12-02 with v7 (`split-v1`: K3-4) |
 | `PQZH_ID`: `scaas/pqz/pqzh/ligero-fq<log2q>-n<n>k<k>t<t>-keccak256-zk-proven/v4` | PQZH Ligero v4 (T-35 role tags, T-36): the set's field and preset ([CTR-PQZ-44](#CTR-PQZ-44)), the relations of `PQZL_ID` but op 7 for `M` ∈ {1, 2, 4} (backup only, not offered on chain) | as `PQZL_ID` | the set's `MAX_PROOF_PQZH` (327,680 B at the three PQZH sets since the R0 fix) | `pqz-ffi` `pqzh::verify`: Ligero's `verify_unwinding` with `Params::proven()`, so a panic reaches `pqz-ffi`'s catch (status 3) and out of memory is `NodeFault` (status 4), never a verdict ([CTR-PQZ-10](#CTR-PQZ-10)); not the boolean `pqzh_ligero::verify`, which folds both into `false` | the same round (K3-4b) |
 
 No PQZH id at `n2816-kmax65536` (`pqz-stmt` `HAS_PQZH` false, its zero-word `PQZH_ID` refused). Example, the default set
-`n2304-kmax4096`: `PQZL_ID` `…/mlwe-d64k36-q46l4/v6` = `0x41852bdc…a504fc`, `PQZL_SPLIT_ID` `…/split-v1` = `0xbcebf7a0…d87a43`,
+`n2304-kmax4096`: `PQZL_ID` `…/mlwe-d64k36-q46l4/v7` = `0x9c2af7b3…f1e0e2`, `PQZL_SPLIT_ID` `…/split-v2` = `0x63c37fa4…6a3194`,
 `PQZH_ID` `…/ligero-fq46-n45752k952t120-…/v4` = `0x13c3adfc…ed70d6`. **Which form an op 1 statement is** is decided by the
 id, then the length: under `PQZL_SPLIT_ID` the split forms (`R_TXS` / `R_TXS0`), under the other two `R_TX` / `R_TX0`; no
 two lengths of op 1 are equal. An id that does not serve the statement's form is refused as `ProofSystemId`, before the
@@ -2148,7 +2151,7 @@ with its `PQZ_N`. The PQZL prover also refuses an `R_REG` or `R_DR` witness whos
 filler bound `Bprime`, R0-C2; an honest key never has it, a caller that supplies raw witnesses must). `rnd32`: 32 bytes
 of CSPRNG output, hedged per [CTR-PQZ-19](#CTR-PQZ-19).
 
-**PQZL proof (one layout from v2 to v6 and `split-v1`)** (`pqz_rel.c` `encproof` / `pqz_decproof`, `lazer/coder.c`; Rust
+**PQZL proof (one layout from v2 to v7 and `split-v1`, `split-v2`)** (`pqz_rel.c` `encproof` / `pqz_decproof`, `lazer/coder.c`; Rust
 `coder.rs` `decode_proof`). One bit string, bits filled from the least significant bit of each byte; polynomials in
 order, coefficient 0 first. Every width and count is the relation's, read from the set's
 `params/sets/<set>/pqz_<rel>_params.h` (`LOG2Q` from `pqz_set.h`; `D` the header's `dcompress` field; `g` from its

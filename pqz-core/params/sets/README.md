@@ -285,26 +285,30 @@ Task 8d ids (PQZL v4, PQZH v2) are retired. The three-key round (2026-11-13, K3-
 T-36 the disclosure `kind` byte tied to the form) bumped them again, PQZL `…/v6`, PQZH `…/v4` (v5 / v3 retired), and added
 a third id per set, `PQZL_SPLIT_ID` `…/split-v1`: the split transfer `R_TXS` / `R_TXS0`, burn / refresh and `R_DS` of
 opening tokens, PQZL only, never served by the precompile (`pqz-offchain` only; `pq-zero-knowledge.md` CTR-PQZ-38).
+The 16 codegen headers of every set were regenerated on 2026-12-02 after the early audit's Codex PQL-1 / PQL-2 (the MSIS
+bound and width of the comment lines; no parameter, relation or proof byte moved), which changes the PQZL id digest:
+PQZL `…/v7` and `…/split-v2` (owner 2026-12-02; v6 / `split-v1` retired); PQZH `…/v4` stays (its digest does not count
+the headers).
 `set.toml` holds the labels (`pqzl_id`, `pqzl_split_id`, `pqzh_id`; a controller proposal, the owner may override),
 `gen_set.py` writes keccak256 of each into `pqz_set.h` (`PQZ_PROOF_SYSTEM_ID`, `PQZ_PROOF_SYSTEM_SPLIT_ID`,
 `PQZ_PQZH_ID`), `rust/set.rs` (`PQZL_ID` / `PQZL_SPLIT_ID` / `PQZH_ID` and the labels, read by `pqz-stmt` and the `pqzl`
 crate), `set.json` (`pqz_kat.py`) and `PqzSet.sol` (`PQZL_ID` / `PQZL_SPLIT_ID` / `PQZH_ID`). It checks that a
 label names its set (PQZL `d64k<k>-q<log2q>`, PQZH `fq<log2q>-n<n>k<k>t<t>` of `[pqzh_preset]`), that all ids of all
 sets differ and that none is retired (`gen_set.py` RETIRED: PQZL v2 `0x2e07e6ed…798c2f`, v3 `0x8079d65b…16baef`, the
-four v4 of the table below's previous version, the four PQZL v5, PQZH v1 `0x0a47a768…2fead4`, the three v2, the three PQZH v3, the STARK backup's
+four v4 of the table below's previous version, the four PQZL v5, the four PQZL v6 and `split-v1`, PQZH v1 `0x0a47a768…2fead4`, the three v2, the three PQZH v3, the STARK backup's
 `0xaa1f92dd…284304`; `pqz-stmt` refuses them, test `retired_ids_refused` reads `stmt/src/sets.rs`' generated
-`RETIRED_IDS`, and every vector set has a negative row per retired id of its own: PQZL v2 / v3 / v4 / v5, PQZH v1 / v2 /
-v3).
+`RETIRED_IDS`, and every vector set has a negative row per retired id of its own: PQZL v2 / v3 / v4 / v5 / v6 / `split-v1`,
+PQZH v1 / v2 / v3).
 
 | Set | PQZL label → id | `PQZL_SPLIT_ID` label → id | PQZH label → id |
 |---|---|---|---|
-| `n2048-kmax1024` | `scaas/pqz/lnp22/mlwe-d64k32-q42l4/v6` → `0xa626d57b…d222ee` (v5 `0xc752e7f5…c6cdfe`, v4 `0x19fad50a…9a326d` retired) | `…/mlwe-d64k32-q42l4/split-v1` → `0x953512b6…8f49c0` | `scaas/pqz/pqzh/ligero-fq42-n32756k817t121-keccak256-zk-proven/v4` → `0x3cf01f83…f58439` (v3 `0x56293621…a7df5d`, v2 `0x9d945089…a7dca4` retired) |
-| `n2304-kmax4096` | `scaas/pqz/lnp22/mlwe-d64k36-q46l4/v6` → `0x41852bdc…a504fc` (v5 `0xef1ffbcb…90336e`, v4 `0x15d16d77…cb608a` retired) | `…/mlwe-d64k36-q46l4/split-v1` → `0xbcebf7a0…d87a43` | `scaas/pqz/pqzh/ligero-fq46-n45752k952t120-keccak256-zk-proven/v4` → `0x13c3adfc…ed70d6` (v3 `0x046859a8…944ead`, v2 `0xe4bc6d17…885730` retired) |
-| `n2560-kmax16384` | `scaas/pqz/lnp22/mlwe-d64k40-q50l4/v6` → `0x53aa6870…d83841` (v5 `0xeacf34a3…276882`, v4 `0xa3db21fc…70262d` retired) | `…/mlwe-d64k40-q50l4/split-v1` → `0x296b284f…cdb74e` | `scaas/pqz/pqzh/ligero-fq50-n32756k817t122-keccak256-zk-proven/v4` → `0x4b2d2ff2…9a9ba7` (v3 `0xc93f3bdd…3f3662`, v2 `0xe83ad1da…109851` retired) |
-| `n2816-kmax65536` | `scaas/pqz/lnp22/mlwe-d64k44-q54l4/v6` → `0x7a3e7679…1da28f` (v5 `0xa801f5c4…8e8aa9`, v4 `0x9d23a0de…bd53a3` retired) | `…/mlwe-d64k44-q54l4/split-v1` → `0xf4dcd2f6…c257fb` | — (no PQZH: pqz-stmt's `HAS_PQZH` false, its `PQZH_ID` the zero word, refused; plan 5h Task 8d part 1b) |
+| `n2048-kmax1024` | `scaas/pqz/lnp22/mlwe-d64k32-q42l4/v7` → `0xef784a3a…d7a68e` (v6 `0xa626d57b…d222ee`, v5 `0xc752e7f5…c6cdfe`, v4 `0x19fad50a…9a326d` retired) | `…/mlwe-d64k32-q42l4/split-v2` → `0x5be7c364…2db716` (`split-v1` `0x953512b6…8f49c0` retired) | `scaas/pqz/pqzh/ligero-fq42-n32756k817t121-keccak256-zk-proven/v4` → `0x3cf01f83…f58439` (v3 `0x56293621…a7df5d`, v2 `0x9d945089…a7dca4` retired) |
+| `n2304-kmax4096` | `scaas/pqz/lnp22/mlwe-d64k36-q46l4/v7` → `0x9c2af7b3…f1e0e2` (v6 `0x41852bdc…a504fc`, v5 `0xef1ffbcb…90336e`, v4 `0x15d16d77…cb608a` retired) | `…/mlwe-d64k36-q46l4/split-v2` → `0x63c37fa4…6a3194` (`split-v1` `0xbcebf7a0…d87a43` retired) | `scaas/pqz/pqzh/ligero-fq46-n45752k952t120-keccak256-zk-proven/v4` → `0x13c3adfc…ed70d6` (v3 `0x046859a8…944ead`, v2 `0xe4bc6d17…885730` retired) |
+| `n2560-kmax16384` | `scaas/pqz/lnp22/mlwe-d64k40-q50l4/v7` → `0x38f22619…632931` (v6 `0x53aa6870…d83841`, v5 `0xeacf34a3…276882`, v4 `0xa3db21fc…70262d` retired) | `…/mlwe-d64k40-q50l4/split-v2` → `0x0e5b99cd…e2d2ff` (`split-v1` `0x296b284f…cdb74e` retired) | `scaas/pqz/pqzh/ligero-fq50-n32756k817t122-keccak256-zk-proven/v4` → `0x4b2d2ff2…9a9ba7` (v3 `0xc93f3bdd…3f3662`, v2 `0xe83ad1da…109851` retired) |
+| `n2816-kmax65536` | `scaas/pqz/lnp22/mlwe-d64k44-q54l4/v7` → `0x5950f4e3…a23526` (v6 `0x7a3e7679…1da28f`, v5 `0xa801f5c4…8e8aa9`, v4 `0x9d23a0de…bd53a3` retired) | `…/mlwe-d64k44-q54l4/split-v2` → `0xfd7f2bda…7ae4b2` (`split-v1` `0xf4dcd2f6…c257fb` retired) | — (no PQZH: pqz-stmt's `HAS_PQZH` false, its `PQZH_ID` the zero word, refused; plan 5h Task 8d part 1b) |
 
-**Label scheme (owner 2026-10-25).** The current labels (which name the parameters and carry a version, `…/v6`,
-`…/split-v1`, `…/v4`) stay during development; at the production freeze every set switches to `scaas/pqz/<set>/pqzl/v1` and
+**Label scheme (owner 2026-10-25).** The current labels (which name the parameters and carry a version, `…/v7`,
+`…/split-v2`, `…/v4`) stay during development; at the production freeze every set switches to `scaas/pqz/<set>/pqzl/v1` and
 `scaas/pqz/<set>/pqzh/v1` (the set's directory name, e.g. `scaas/pqz/n2304-kmax4096/pqzl/v1`), and every older id stays
 refused (`gen_set.py` `RETIRED`).
 

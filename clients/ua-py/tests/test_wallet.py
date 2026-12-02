@@ -27,8 +27,8 @@ MN = {m["id"]: m for m in KEYS["mnemonics"]}
 DETERMINISTIC = {0x0101, 0x0102, 0x0106, 0x0107, 0x0108}  # RFC 6979, ed25519, BLS: byte-equal in a release build
 FALCON = (0x0132, 0x0135)
 PQZL_ID = {
-    "n2048-kmax1024": "a626d57bc790f063db680c5a8263922da2ad9922b8798edce10b4879afd222ee",
-    "n2304-kmax4096": "41852bdcad5a49d19e7a054f1a658373a97126e7db09bd8f51aaab8d19a504fc",
+    "n2048-kmax1024": "ef784a3afe1facd2ade10fd9ca7ee529eda93185cc8f42f6cc642711f5d7a68e",
+    "n2304-kmax4096": "9c2af7b34ebe5caa56fdfc4b1e520a53aa2d23bcea20e94119c8ab15b0f1e0e2",
 }
 
 

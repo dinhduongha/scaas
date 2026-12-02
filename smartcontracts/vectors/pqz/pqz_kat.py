@@ -161,16 +161,18 @@ RETIRED_IDS = {
     "PQZH v1": "0a47a7689250ba178a52ad5972cdd9153358c022cb694c08d2389e82de2fead4",
 }  # .../ligero-fq-r431-.../v1
 # this set's ids of plan 5h Task 8d (PQZL v4, PQZH v2), retired by the R0 review fix (2026-10-25), and of the R0 fix
-# (PQZL v5, PQZH v3), retired by the three-key round (2026-11-13, K3-4b: T-35 / T-36): its labels with /v6 -> /v4, /v5,
-# /v4 -> /v2, /v3
-assert _S["pqzl_label"].endswith("/v6") and (not HAS_PQZH or _S["pqzh_label"].endswith("/v4"))
-assert _S["pqzl_split_label"] == _S["pqzl_label"][:-3] + "/split-v1"
-for _v in ("4", "5"):
+# (PQZL v5, PQZH v3), retired by the three-key round (2026-11-13, K3-4b: T-35 / T-36), and of the three-key round (PQZL
+# v6, split-v1), retired by the header regeneration (owner 2026-12-02): its labels with /v7 -> /v4, /v5, /v6, /split-v1,
+# /v4 -> /v2, /v3 (pqz-vectors retired_ids)
+assert _S["pqzl_label"].endswith("/v7") and (not HAS_PQZH or _S["pqzh_label"].endswith("/v4"))
+assert _S["pqzl_split_label"] == _S["pqzl_label"][:-3] + "/split-v2"
+for _v in ("4", "5", "6"):
     RETIRED_IDS["PQZL v" + _v] = keccak256(_S["pqzl_label"][:-3].encode() + b"/v" + _v.encode()).hex()
-    if HAS_PQZH:
+    if HAS_PQZH and _v != "6":
         RETIRED_IDS["PQZH v" + str(int(_v) - 2)] = keccak256(
             _S["pqzh_label"][:-3].encode() + b"/v" + str(int(_v) - 2).encode()
         ).hex()
+RETIRED_IDS["PQZL split-v1"] = keccak256(_S["pqzl_label"][:-3].encode() + b"/split-v1").hex()
 OP_NAMES = [
     "TRANSFER",
     "BURN",
@@ -862,7 +864,7 @@ def selftest(log):
     else:
         ok("pqzh_id" not in _S and _S["max_proof_pqzh"] == 0, "no PQZH id at this set (set.json)")
     ok(
-        PQZL_SPLIT_ID.hex() == _S["pqzl_split_id"] and _S["pqzl_split_label"].endswith("/split-v1"),
+        PQZL_SPLIT_ID.hex() == _S["pqzl_split_id"] and _S["pqzl_split_label"].endswith("/split-v2"),
         f"PQZL_SPLIT_ID {_S['pqzl_split_label']} = {PQZL_SPLIT_ID.hex()[:8]}... (set.json)",
     )
     ok(
@@ -870,7 +872,10 @@ def selftest(log):
         and len({PQZL_ID, PQZH_ID, PQZL_SPLIT_ID}) == 3,
         "ids not retired, distinct",
     )
-    ok(len(RETIRED_IDS) == 5 + 2 * HAS_PQZH, f"{len(RETIRED_IDS)} retired ids (PQZL v2 to v5, PQZH v1 to v3)")
+    ok(
+        len(RETIRED_IDS) == 7 + 2 * HAS_PQZH,
+        f"{len(RETIRED_IDS)} retired ids (PQZL v2 to v6 and split-v1, PQZH v1 to v3)",
+    )
     plan = {
         "TRANSFER": "ef22f3d1",
         "BURN": "7383374d",

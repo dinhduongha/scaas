@@ -1014,7 +1014,7 @@ static void pqz_words() {
     Wallet w = wallet_of("pq_kat");
     PqzKey k = w.pqzKey(0, 0);
     CHECK(code_of([&] { k.call("balance", words.dump()); }) == "UAArgument", "a forge row: no wallet key");
-    words["psid"] = "0xa626d57bc790f063db680c5a8263922da2ad9922b8798edce10b4879afd222ee"; // n2048-kmax1024
+    words["psid"] = "0xef784a3afe1facd2ade10fd9ca7ee529eda93185cc8f42f6cc642711f5d7a68e"; // n2048-kmax1024
     CHECK(code_of([&] { k.call("balance", words.dump()); }) == "UAPqzSetMismatch", "the other set's psid");
     for (auto &c : raw)
         CHECK(code_of([&] { k.call(c, "{}"); }) == "UAArgument", c);

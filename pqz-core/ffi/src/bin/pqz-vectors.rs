@@ -369,7 +369,7 @@ const IDS: &[(&str, Word)] = if pqz_ffi::PQZH {
 /// another set's PQZL id, keccak256 of n2304-kmax4096's current label: the foreign id of the "other id" rows at a set
 /// without PQZH (review 8d1b M2: its zero PQZH word would repeat the "unknown proofSystemId (zero word)" rows byte for
 /// byte; R0 fix round m7: a live id, the retired ones have their own rows)
-const FOREIGN_LABEL: &str = "scaas/pqz/lnp22/mlwe-d64k36-q46l4/v6";
+const FOREIGN_LABEL: &str = "scaas/pqz/lnp22/mlwe-d64k36-q46l4/v7";
 
 /// the "other id" of a negative row (its name and word): the other proof system's id, and at a set without PQZH (PQZL
 /// rows only) another set's PQZL id; both are unknown ids to this set's decoder or verifier
@@ -387,8 +387,9 @@ fn other_id(id: usize) -> (&'static str, Word) {
 
 /// The retired ids of a system (decisions CTR-PQZ-09): PQZL v2 (forgeable, lazer#28; F6 / F9 path B) and v3, PQZH v1
 /// (both replaced by the per-set ids of plan 5h Task 8d), this set's own PQZL v4 / PQZH v2 of plan 5h Task 8d (retired by
-/// the R0 review fix, 2026-10-25) and PQZL v5 / PQZH v3 (retired by the three-key round, spec K3-4b, 2026-11-13): its
-/// label with /v6 -> /v4, /v5 and /v4 -> /v2, /v3; the negative rows "retired <name>
+/// the R0 review fix, 2026-10-25), PQZL v5 / PQZH v3 (retired by the three-key round, spec K3-4b, 2026-11-13) and PQZL v6 /
+/// split-v1 (retired by the header regeneration, owner 2026-12-02): its label with /v7 -> /v4, /v5, /v6, /split-v1 and
+/// /v4 -> /v2, /v3; the negative rows "retired <name>
 /// proofSystemId" put each on an honest input of that system, which every verifier must reject as an unknown id
 fn retired_ids(id: usize) -> Vec<(&'static str, Word)> {
     let k = |l: &str| keccak(&[l.as_bytes()]);
@@ -400,8 +401,10 @@ fn retired_ids(id: usize) -> Vec<(&'static str, Word)> {
         let mut v = vec![
             ("PQZL v2", k("scaas/pqz/lnp22/mlwe-d64k32-q42l4/v2")),
             ("PQZL v3", k("scaas/pqz/lnp22/mlwe-d64k32-q42l4/v3")),
-            ("PQZL v4", prev(st::PQZL_LABEL, "/v6", "/v4")),
-            ("PQZL v5", prev(st::PQZL_LABEL, "/v6", "/v5")),
+            ("PQZL v4", prev(st::PQZL_LABEL, "/v7", "/v4")),
+            ("PQZL v5", prev(st::PQZL_LABEL, "/v7", "/v5")),
+            ("PQZL v6", prev(st::PQZL_LABEL, "/v7", "/v6")),
+            ("PQZL split-v1", prev(st::PQZL_LABEL, "/v7", "/split-v1")),
         ];
         // a set without PQZH (n2816-kmax65536) has no PQZH rows: the retired PQZH v1 id goes on its PQZL inputs
         if !st::HAS_PQZH {

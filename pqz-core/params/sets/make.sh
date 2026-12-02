@@ -116,7 +116,7 @@ step_codegen() {
                 >"$O/pqz_${r}_params.h" 2>"$O/$r.err" || rc=1
             echo "== $r: $(wc -c <"$O/pqz_${r}_params.h") B, sha256 $(sha256sum <"$O/pqz_${r}_params.h" | cut -c1-16)"
             sed -n -e '3,5p' -e '/^\/\/ Proof size/{n;p}' "$O/pqz_${r}_params.h" | sed 's/^/   /'
-            grep -v 'rop: ' "$O/$r.err" | sed 's/^/   stderr: /' | head -20
+            grep -v -e 'rop: ' -e '^\[capped\]' "$O/$r.err" | sed 's/^/   stderr: /' | head -20 # (capped's slot line is not the tool's)
             rm -f "$O/$r.err"
             if [ "$FROZEN" = True ]; then
                 if cmp -s "$O/pqz_${r}_params.h" "$D/pqz_${r}_params.h"; then echo "   identical to the frozen header"; else

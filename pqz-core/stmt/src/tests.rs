@@ -167,8 +167,9 @@ fn lengths_and_constants() {
     }
     assert_eq!(MAX_INPUT, 524_288); // every set since the R0 review fix (owner 2026-10-25; n2048-kmax1024 was 393,216)
     assert_eq!(max_proof(&[0; 32]), None);
-    // PQZL v2, v3, the four v4, the four v5; PQZH v1, the three v2, the three v3; the STARK backup's
-    assert_eq!(RETIRED_IDS.len(), 18);
+    // PQZL v2, v3, the four v4, the four v5, the four v6, the four split-v1 (owner 2026-12-02); PQZH v1, the three v2,
+    // the three v3; the STARK backup's
+    assert_eq!(RETIRED_IDS.len(), 26);
     for id in retired() {
         assert_eq!(max_proof(&id), None);
     }
@@ -293,7 +294,7 @@ fn split_id_serves_its_forms_only() {
     assert_eq!(max_proof(&PQZL_SPLIT_ID), Some(MAX_PROOF_PQZL));
     assert!(built_legs(&PQZL_SPLIT_ID).is_empty());
     assert!(PQZL_SPLIT_ID != PQZL_ID && PQZL_SPLIT_ID != PQZH_ID);
-    assert!(PQZL_SPLIT_LABEL.ends_with("/split-v1") && PQZL_LABEL.ends_with("/v6"));
+    assert!(PQZL_SPLIT_LABEL.ends_with("/split-v2") && PQZL_LABEL.ends_with("/v7"));
     let refused = [
         (Form::Transfer, Reject::Length), // an R_TX-length op 1 is no split length
         (Form::Transfer0, Reject::Length),
