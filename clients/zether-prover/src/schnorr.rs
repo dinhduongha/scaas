@@ -41,8 +41,8 @@ pub fn sign<C: ZCurve, R: RngCore + CryptoRng>(
 ) -> Result<Vec<u8>, ZError> {
     let mut secret = zeroize::Zeroizing::new(encode_scalar::<C>(&key.x).to_vec());
     secret.extend_from_slice(msg);
-    let k = Nonces::new(&secret, rng)?.next::<C>();
-    let (r, _, z) = sign_with_k(&key.x, msg, &k);
+    let k = zeroize::Zeroizing::new(Nonces::new(&secret, rng)?.next::<C>());
+    let (r, _, z) = sign_with_k::<C>(&key.x, msg, &k);
     let mut sig = encode_point::<C>(&r);
     sig.extend(encode_scalar::<C>(&z));
     Ok(sig)
@@ -326,7 +326,7 @@ pub fn auditor_pop<C: ZCurve, R: RngCore + CryptoRng>(
 ) -> Result<Vec<u8>, ZError> {
     let mut secret = zeroize::Zeroizing::new(encode_scalar::<C>(&key.x).to_vec());
     secret.extend_from_slice(d);
-    let k = Nonces::new(&secret, rng)?.next::<C>();
+    let k = zeroize::Zeroizing::new(Nonces::new(&secret, rng)?.next::<C>());
     Ok(auditor_pop_with_k::<C>(&key.x, d, &k))
 }
 
@@ -463,12 +463,12 @@ fn cp_open<C: ZCurve, R: RngCore + CryptoRng>(
     // With a dead RNG, two kinds (receiver == auditor), two legs or two amounts must not share `k`.
     let mut secret = zeroize::Zeroizing::new(encode_scalar::<C>(x).to_vec());
     secret.extend_from_slice(&cp_prefix(e, amount, kind));
-    let k = Nonces::new(&secret, rng)?.next::<C>();
+    let k = zeroize::Zeroizing::new(Nonces::new(&secret, rng)?.next::<C>());
     let (_, _, b) = kmb(e, kind);
-    let a1 = encode_point::<C>(&(generator::<C>() * k));
+    let a1 = encode_point::<C>(&(generator::<C>() * *k));
     let a2 = encode_point::<C>(&secret_mul(&b, &k)?);
     let c = cp_challenge(e, amount, kind, &a1, &a2);
-    let z = k + c * x;
+    let z = *k + c * x;
     Ok(abi::encode(&[
         Tok::Bytes(a1),
         Tok::Bytes(a2),

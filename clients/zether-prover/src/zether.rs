@@ -6,7 +6,7 @@ use ark_ff::{PrimeField, Zero};
 use hkdf::Hkdf;
 use rand_core::{CryptoRng, RngCore};
 use sha2::Sha256;
-use zeroize::Zeroize;
+use zeroize::{Zeroize, Zeroizing};
 
 use crate::bulletproofs::{self as bp, msm, nz_challenge, Gens, RangeProof};
 use crate::curve::{
@@ -535,21 +535,16 @@ pub fn prove_transfer_core<C: ZCurve, R: RngCore + CryptoRng>(
         ),
         rng,
     )?;
-    let (k_x, k_v, k_s, k_b, k_gv, k_gb) = (
-        n.next::<C>(),
-        n.next::<C>(),
-        n.next::<C>(),
-        n.next::<C>(),
-        n.next::<C>(),
-        n.next::<C>(),
-    );
+    // early audit CZT-3: the Σ nonces wiped on every exit
+    let ks: Zeroizing<[Fr<C>; 6]> = Zeroizing::new(std::array::from_fn(|_| n.next::<C>()));
+    let [k_x, k_v, k_s, k_b, k_gv, k_gb] = &*ks;
     let v_v = g * w.v + hb * w.gamma_v;
     let v_b = g * w.b_prime + hb * w.gamma_b;
     let a_y = g * k_x;
     let a_d = g * k_s;
     let a_out = g * k_v + st.y_t * k_s;
     let a_deb = g * k_v + st.y_f * k_s;
-    let a_bal = g * k_b + secret_mul(&(st.acc.d - st.d_out), &k_x)?;
+    let a_bal = g * k_b + secret_mul(&(st.acc.d - st.d_out), k_x)?;
     let a_aud = if st.auditor_on() {
         g * k_v + st.y_a * k_s
     } else {
@@ -580,12 +575,12 @@ pub fn prove_transfer_core<C: ZCurve, R: RngCore + CryptoRng>(
         a_aud,
         a_vv,
         a_vb,
-        z_x: k_x + c * w.x,
-        z_v: k_v + c * w.v,
-        z_s: k_s + c * w.s,
-        z_b: k_b + c * w.b_prime,
-        z_gv: k_gv + c * w.gamma_v,
-        z_gb: k_gb + c * w.gamma_b,
+        z_x: *k_x + c * w.x,
+        z_v: *k_v + c * w.v,
+        z_s: *k_s + c * w.s,
+        z_b: *k_b + c * w.b_prime,
+        z_gv: *k_gv + c * w.gamma_v,
+        z_gb: *k_gb + c * w.gamma_b,
         bp_v,
         bp_b,
     })
@@ -710,11 +705,14 @@ fn draw_salt<C: ZCurve, R: RngCore>(
         let mut salt = [0u8; 16];
         rng.try_fill_bytes(&mut salt).map_err(|_| ZError::Rng)?;
         let s = derive_s::<C>(x, h, from_ua, &salt);
-        let t: Vec<Fr<C>> = (0..n_t)
-            .map(|j| derive_t::<C>(x, h, from_ua, &salt, j))
-            .collect();
+        // early audit CZT-3: a re-drawn salt's `t` is wiped
+        let mut t: Zeroizing<Vec<Fr<C>>> = Zeroizing::new(
+            (0..n_t)
+                .map(|j| derive_t::<C>(x, h, from_ua, &salt, j))
+                .collect(),
+        );
         if !s.is_zero() && t.iter().all(|t| !t.is_zero()) {
-            return Ok((salt, s, t));
+            return Ok((salt, s, std::mem::take(&mut *t)));
         }
     }
 }
@@ -732,10 +730,10 @@ fn memo_stream<C: ZCurve>(
     from_ua: &[u8; 32],
     salt: &[u8; 16],
     len: usize,
-) -> Vec<u8> {
+) -> Zeroizing<Vec<u8>> {
     let mut key = [0u8; 32];
     sender_hkdf::<C>(x, &sender_info(b"ZTX/memo/v1", h, from_ua, salt), &mut key);
-    let mut ks = vec![0u8; len];
+    let mut ks = Zeroizing::new(vec![0u8; len]);
     Hkdf::<Sha256>::from_prk(&key)
         .expect("32-byte PRK")
         .expand(b"ZTX/memo/ks/v1", &mut ks)
@@ -756,14 +754,14 @@ pub fn seal_memo<C: ZCurve>(
     auditor: bool,
     legs: &[(G<C>, u64)],
 ) -> Vec<u8> {
-    let mut plain = vec![u8::from(auditor)];
+    let mut plain = Zeroizing::new(vec![u8::from(auditor)]);
     for (y, v) in legs {
         plain.extend_from_slice(&v.to_be_bytes());
         plain.extend_from_slice(&ua_of::<C>(y));
     }
     let ks = memo_stream::<C>(x, h, from_ua, salt, plain.len());
     let mut memo = salt.to_vec();
-    memo.extend(plain.iter().zip(&ks).map(|(a, b)| a ^ b));
+    memo.extend(plain.iter().zip(ks.iter()).map(|(a, b)| a ^ b));
     memo
 }
 
@@ -788,7 +786,8 @@ fn open_memo<C: ZCurve>(
     }
     let salt: [u8; 16] = memo[..16].try_into().unwrap();
     let ks = memo_stream::<C>(x, h, from_ua, &salt, memo.len() - 16);
-    let plain: Vec<u8> = memo[16..].iter().zip(&ks).map(|(a, b)| a ^ b).collect();
+    let plain: Zeroizing<Vec<u8>> =
+        Zeroizing::new(memo[16..].iter().zip(ks.iter()).map(|(a, b)| a ^ b).collect());
     let legs = plain[1..]
         .chunks(40)
         .map(|c| MemoLeg {
@@ -1502,29 +1501,32 @@ pub fn prove_transfer_multi_core<C: ZCurve, R: RngCore + CryptoRng>(
     let mut secrets = vec![&w.x, &w.s, &w.b_prime, &w.gamma_b];
     secrets.extend(w.v.iter().chain(&w.t).chain(&w.gamma_v));
     let mut n = Nonces::new(&witness_bytes::<C>(&secrets, &stmt), rng)?;
-    let (k_x, k_s, k_b, k_gb) = (n.next::<C>(), n.next::<C>(), n.next::<C>(), n.next::<C>());
-    // (k_vj, k_gvj, k_tj)
-    let k: Vec<(Fr<C>, Fr<C>, Fr<C>)> = st
-        .legs
-        .iter()
-        .map(|_| (n.next::<C>(), n.next::<C>(), n.next::<C>()))
-        .collect();
-    let k_v_sum: Fr<C> = k.iter().map(|x| x.0).sum();
+    // early audit CZT-3: the Σ nonces wiped on every exit
+    let ks: Zeroizing<[Fr<C>; 4]> = Zeroizing::new(std::array::from_fn(|_| n.next::<C>()));
+    let [k_x, k_s, k_b, k_gb] = &*ks;
+    // [k_vj, k_gvj, k_tj]
+    let k: Zeroizing<Vec<[Fr<C>; 3]>> = Zeroizing::new(
+        st.legs
+            .iter()
+            .map(|_| std::array::from_fn(|_| n.next::<C>()))
+            .collect(),
+    );
+    let k_v_sum: Zeroizing<Fr<C>> = Zeroizing::new(k.iter().map(|x| x[0]).sum());
     let head = [
-        g * w.b_prime + hb * w.gamma_b,                      // V_b
-        g * k_x,                                             // A_y
-        g * k_s,                                             // A_D
-        g * k_v_sum + st.y_f * k_s,                          // A_deb
-        g * k_b + secret_mul(&(st.acc.d - st.d_out), &k_x)?, // A_bal
-        g * k_b + hb * k_gb,                                 // A_Vb
+        g * w.b_prime + hb * w.gamma_b,                     // V_b
+        g * k_x,                                            // A_y
+        g * k_s,                                            // A_D
+        g * *k_v_sum + st.y_f * k_s,                        // A_deb
+        g * k_b + secret_mul(&(st.acc.d - st.d_out), k_x)?, // A_bal
+        g * k_b + hb * k_gb,                                // A_Vb
     ];
     let o = G::<C>::zero();
     let leg_pts: Vec<[G<C>; 5]> = st
         .legs
         .iter()
-        .zip(&k)
+        .zip(k.iter())
         .enumerate()
-        .map(|(j, (l, &(k_v, k_gv, k_t)))| {
+        .map(|(j, (l, [k_v, k_gv, k_t]))| {
             [
                 g * w.v[j] + hb * w.gamma_v[j],               // V_vj
                 g * k_v + l.y_t * k_s,                        // A_out_j
@@ -1545,17 +1547,17 @@ pub fn prove_transfer_multi_core<C: ZCurve, R: RngCore + CryptoRng>(
     let mut legs = Vec::with_capacity(leg_pts.len());
     for (j, [v_v, a_out, a_aud, a_daud, a_vv]) in leg_pts.into_iter().enumerate() {
         let bp_v = bp::prove_unchecked(&mut tr, gens, N_V, &w.v[j], &w.gamma_v[j], &mut n)?;
-        let (k_v, k_gv, k_t) = k[j];
+        let [k_v, k_gv, k_t] = &k[j];
         legs.push(LegProof {
             v_v,
             a_out,
             a_aud,
             a_daud,
             a_vv,
-            z_v: k_v + c * w.v[j],
-            z_gv: k_gv + c * w.gamma_v[j],
+            z_v: *k_v + c * w.v[j],
+            z_gv: *k_gv + c * w.gamma_v[j],
             z_t: if aud {
-                k_t + c * w.t[j]
+                *k_t + c * w.t[j]
             } else {
                 Fr::<C>::zero()
             },
@@ -1571,10 +1573,10 @@ pub fn prove_transfer_multi_core<C: ZCurve, R: RngCore + CryptoRng>(
         a_deb,
         a_bal,
         a_vb,
-        z_x: k_x + c * w.x,
-        z_s: k_s + c * w.s,
-        z_b: k_b + c * w.b_prime,
-        z_gb: k_gb + c * w.gamma_b,
+        z_x: *k_x + c * w.x,
+        z_s: *k_s + c * w.s,
+        z_b: *k_b + c * w.b_prime,
+        z_gb: *k_gb + c * w.gamma_b,
         legs,
         bp_b,
     })
@@ -1925,10 +1927,12 @@ pub fn prove_burn_core<C: ZCurve, R: RngCore + CryptoRng>(
         &witness_bytes::<C>(&[&w.x, &w.b_prime, &w.gamma_b], &stmt),
         rng,
     )?;
-    let (k_x, k_b, k_gb) = (n.next::<C>(), n.next::<C>(), n.next::<C>());
+    // early audit CZT-3: the Σ nonces wiped on every exit
+    let ks: Zeroizing<[Fr<C>; 3]> = Zeroizing::new(std::array::from_fn(|_| n.next::<C>()));
+    let [k_x, k_b, k_gb] = &*ks;
     let v_b = g * w.b_prime + hb * w.gamma_b;
     let a_y = g * k_x;
-    let a_bal = g * k_b + secret_mul(&st.acc.d, &k_x)?;
+    let a_bal = g * k_b + secret_mul(&st.acc.d, k_x)?;
     let a_vb = g * k_b + hb * k_gb;
     let mut tr = Transcript::new();
     tr.absorb("statement", &stmt);
@@ -1940,9 +1944,9 @@ pub fn prove_burn_core<C: ZCurve, R: RngCore + CryptoRng>(
         a_y,
         a_bal,
         a_vb,
-        z_x: k_x + c * w.x,
-        z_b: k_b + c * w.b_prime,
-        z_gb: k_gb + c * w.gamma_b,
+        z_x: *k_x + c * w.x,
+        z_b: *k_b + c * w.b_prime,
+        z_gb: *k_gb + c * w.gamma_b,
         bp_b,
     })
 }

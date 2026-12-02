@@ -5,6 +5,8 @@
 use ark_ec::{CurveGroup, VariableBaseMSM};
 use ark_ff::{BigInteger, Field, One, PrimeField, Zero};
 
+use zeroize::Zeroizing;
+
 use crate::curve::{
     decode_point, decode_scalar, encode_point, encode_scalar, generator, point_len, Fr, ZCurve, G,
 };
@@ -177,20 +179,22 @@ pub fn prove_unchecked<C: ZCurve>(
     nonces: &mut Nonces,
 ) -> Result<RangeProof<C>, ZError> {
     assert!(n == 32 || n == 64);
+    // Early audit CZT-3: the bits of `v` and every vector derived from them or from the nonces are wiped on every exit
+    // (`Zeroizing`); scalar copies on the stack are not (`TransferWitness`'s note).
     let one = Fr::<C>::one();
-    let bits = v.into_bigint().to_bits_le();
-    let a_l: Vec<Fr<C>> = (0..n)
-        .map(|i| if bits[i] { one } else { Fr::<C>::zero() })
-        .collect();
-    let a_r: Vec<Fr<C>> = a_l.iter().map(|b| *b - one).collect();
+    let bits = Zeroizing::new(v.into_bigint().to_bits_le());
+    let a_l: Zeroizing<Vec<Fr<C>>> = Zeroizing::new(
+        (0..n)
+            .map(|i| if bits[i] { one } else { Fr::<C>::zero() })
+            .collect(),
+    );
+    let a_r: Zeroizing<Vec<Fr<C>>> = Zeroizing::new(a_l.iter().map(|b| *b - one).collect());
     let (gs, hs) = (&gens.gs[..n], &gens.hs[..n]);
 
-    let alpha = nonces.next::<C>();
-    let rho = nonces.next::<C>();
-    let tau1 = nonces.next::<C>();
-    let tau2 = nonces.next::<C>();
-    let s_l: Vec<Fr<C>> = (0..n).map(|_| nonces.next::<C>()).collect();
-    let s_r: Vec<Fr<C>> = (0..n).map(|_| nonces.next::<C>()).collect();
+    let blinds: Zeroizing<[Fr<C>; 4]> = Zeroizing::new(std::array::from_fn(|_| nonces.next::<C>()));
+    let [alpha, rho, tau1, tau2] = &*blinds;
+    let s_l: Zeroizing<Vec<Fr<C>>> = Zeroizing::new((0..n).map(|_| nonces.next::<C>()).collect());
+    let s_r: Zeroizing<Vec<Fr<C>>> = Zeroizing::new((0..n).map(|_| nonces.next::<C>()).collect());
     let a = gens.h * alpha + msm(gs, &a_l) + msm(hs, &a_r);
     let s = gens.h * rho + msm(gs, &s_l) + msm(hs, &s_r);
     let mut d = (n as u32).to_be_bytes().to_vec();
@@ -203,14 +207,16 @@ pub fn prove_unchecked<C: ZCurve>(
     let yn = powers::<C>(y, n);
     let twon = powers::<C>(Fr::<C>::from(2u64), n);
     let z2 = z * z;
-    let l0: Vec<Fr<C>> = a_l.iter().map(|x| *x - z).collect();
-    let l1 = s_l;
-    let r0: Vec<Fr<C>> = (0..n)
-        .map(|i| yn[i] * (a_r[i] + z) + z2 * twon[i])
-        .collect();
-    let r1: Vec<Fr<C>> = (0..n).map(|i| yn[i] * s_r[i]).collect();
-    let t1 = inner::<C>(&l0, &r1) + inner::<C>(&l1, &r0);
-    let t2 = inner::<C>(&l1, &r1);
+    let l0: Zeroizing<Vec<Fr<C>>> = Zeroizing::new(a_l.iter().map(|x| *x - z).collect());
+    let l1 = &s_l;
+    let r0: Zeroizing<Vec<Fr<C>>> = Zeroizing::new(
+        (0..n)
+            .map(|i| yn[i] * (a_r[i] + z) + z2 * twon[i])
+            .collect(),
+    );
+    let r1: Zeroizing<Vec<Fr<C>>> = Zeroizing::new((0..n).map(|i| yn[i] * s_r[i]).collect());
+    let t1 = inner::<C>(&l0, &r1) + inner::<C>(l1, &r0);
+    let t2 = inner::<C>(l1, &r1);
     let t1p = gens.g * t1 + gens.h * tau1;
     let t2p = gens.g * t2 + gens.h * tau2;
     let mut d = encode_point::<C>(&t1p);
@@ -221,8 +227,8 @@ pub fn prove_unchecked<C: ZCurve>(
     let l: Vec<Fr<C>> = (0..n).map(|i| l0[i] + l1[i] * x).collect();
     let r: Vec<Fr<C>> = (0..n).map(|i| r0[i] + r1[i] * x).collect();
     let t_hat = inner::<C>(&l, &r);
-    let taux = tau2 * x * x + tau1 * x + z2 * gamma;
-    let mu = alpha + rho * x;
+    let taux = *tau2 * x * x + *tau1 * x + z2 * gamma;
+    let mu = *alpha + *rho * x;
     let mut d = encode_scalar::<C>(&taux).to_vec();
     d.extend(encode_scalar::<C>(&mu));
     d.extend(encode_scalar::<C>(&t_hat));
@@ -234,7 +240,7 @@ pub fn prove_unchecked<C: ZCurve>(
     let yinvn = powers::<C>(y.inverse().expect("y != 0"), n);
     let mut gv: Vec<G<C>> = gs.to_vec();
     let mut hv: Vec<G<C>> = hs.iter().zip(&yinvn).map(|(h, s)| *h * s).collect();
-    let (mut av, mut bv) = (l, r);
+    let (mut av, mut bv) = (Zeroizing::new(l), Zeroizing::new(r));
     let (mut ls, mut rs) = (vec![], vec![]);
     while av.len() > 1 {
         let m = av.len() / 2;
@@ -249,8 +255,8 @@ pub fn prove_unchecked<C: ZCurve>(
         tr.absorb("ipa.LR", &d);
         let u = nz_challenge::<C>(tr, "ipa.u")?;
         let ui = u.inverse().expect("u != 0");
-        let na = (0..m).map(|i| a_lo[i] * u + a_hi[i] * ui).collect();
-        let nb = (0..m).map(|i| b_lo[i] * ui + b_hi[i] * u).collect();
+        let na = Zeroizing::new((0..m).map(|i| a_lo[i] * u + a_hi[i] * ui).collect());
+        let nb = Zeroizing::new((0..m).map(|i| b_lo[i] * ui + b_hi[i] * u).collect());
         let ng = (0..m).map(|i| g_lo[i] * ui + g_hi[i] * u).collect();
         let nh = (0..m).map(|i| h_lo[i] * u + h_hi[i] * ui).collect();
         ls.push(lp);

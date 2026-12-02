@@ -15,7 +15,7 @@
 use ark_ff::{PrimeField, Zero};
 use rand_core::{CryptoRng, OsRng, RngCore};
 use serde_json::{json, Value};
-use zeroize::Zeroizing;
+use zeroize::{Zeroize, Zeroizing};
 
 use crate::abi::{self, Tok};
 use crate::bulletproofs::Gens;
@@ -672,7 +672,9 @@ pub(crate) fn recover_transfer_with<C: ZCurve, Rn: RngCore + CryptoRng>(
     } = recovery_source::<C>(v)?;
     let h = recovery_header(v, send_counter)?;
     let salt: [u8; 16] = rec[..16].try_into().unwrap();
-    let s = zether::derive_s::<C>(&k.x, &h, &k.ua(), &salt);
+    // early audit CZT-3: the transfer's `s` is wiped on every exit
+    let s = Zeroizing::new(zether::derive_s::<C>(&k.x, &h, &k.ua(), &salt));
+    let s = &*s;
     let g = generator::<C>();
     let d_out = g * s;
     let stride = if single { 4 * p } else { 5 * p };
@@ -710,7 +712,7 @@ pub(crate) fn recover_transfer_with<C: ZCurve, Rn: RngCore + CryptoRng>(
                 }
                 let a = cached_table::<C>(bp.table_bits).map_err(e)?.decrypt(
                     &Ciphertext { c: c_out, d: y },
-                    &s,
+                    s,
                     bp.bound_bits,
                 );
                 legs.push((y, a.map_err(e)?));
@@ -728,7 +730,7 @@ pub(crate) fn recover_transfer_with<C: ZCurve, Rn: RngCore + CryptoRng>(
     // under its own `t_j` on a multi-recipient leg (review C0-1); `O` when the auditor is off.
     let aud_ct = |j: usize, a: u64| {
         let t = if single {
-            s
+            *s
         } else {
             zether::derive_t::<C>(&k.x, &h, &k.ua(), &salt, j)
         };
@@ -766,16 +768,16 @@ pub(crate) fn recover_transfer_with<C: ZCurve, Rn: RngCore + CryptoRng>(
             c_aud,
             d_aud,
         };
-        cps.push(hx(&schnorr::open_sender_cp(&entry, *a, &s, rng).map_err(e)?));
+        cps.push(hx(&schnorr::open_sender_cp(&entry, *a, s, rng).map_err(e)?));
     }
     let legs: Vec<Value> = legs
         .iter()
         .map(|(y, a)| json!({"toUA": hx(&ua_of::<C>(y)), "yTo": hx(&encode_point::<C>(y)), "amount": a.to_string()}))
         .collect();
     Ok(json!({
-        "s": sc::<C>(&s), "salt": hx(&salt), "sendCounter": send_counter, "entryRef": hx(&entry_ref), "legs": legs,
+        "s": sc::<C>(s), "salt": hx(&salt), "sendCounter": send_counter, "entryRef": hx(&entry_ref), "legs": legs,
         "auditorIncluded": !y_a.is_zero(), "bundles": hx(&bundles), "commitment": hx(&keccak256(&bundles)),
-        "senderS": hx(&schnorr::open_sender::<C>(&s)), "senderCp": cps,
+        "senderS": hx(&schnorr::open_sender::<C>(s)), "senderCp": cps,
     }))
 }
 
@@ -1060,19 +1062,37 @@ fn by_curve<C: ZCurve, Rn: RngCore + CryptoRng>(
     }
 }
 
-/// Dispatch one command. `input` is a JSON object; curve-specific commands need `"curve"`.
+/// Dispatch one command. `input` is a JSON object; curve-specific commands need `"curve"`. Early audit CZT-3: every string
+/// of the parsed request (a `key`'s `x`, `seed`, `mnemonic`, `passphrase`) and of the answer is wiped before return;
+/// `input` itself is the caller's to wipe.
 pub fn call(cmd: &str, input: &str) -> R<String> {
-    let v: Value = serde_json::from_str(input).map_err(e)?;
+    let mut v: Value = serde_json::from_str(input).map_err(e)?;
     let out = match cmd {
-        "envelope" | "uaEnvelope" | "typedDigest" | "namedCall" => keyless(cmd, &v)?,
-        _ => match get(&v, "curve")?.as_str() {
+        "envelope" | "uaEnvelope" | "typedDigest" | "namedCall" => keyless(cmd, &v),
+        _ => match get(&v, "curve").map(Value::as_str) {
             #[cfg(feature = "bn254")]
-            Some("bn254") => by_curve::<Bn254, _>(cmd, &v, None, &mut OsRng)?,
-            Some("bls12381") => by_curve::<Bls12381, _>(cmd, &v, None, &mut OsRng)?,
-            _ => return Err("curve must be \"bls12381\" (bn254 is a legacy build feature)".into()),
+            Ok(Some("bn254")) => by_curve::<Bn254, _>(cmd, &v, None, &mut OsRng),
+            Ok(Some("bls12381")) => by_curve::<Bls12381, _>(cmd, &v, None, &mut OsRng),
+            Ok(_) => Err("curve must be \"bls12381\" (bn254 is a legacy build feature)".into()),
+            Err(x) => Err(x),
         },
     };
-    Ok(out.to_string())
+    wipe(&mut v);
+    out.map(|mut o| {
+        let s = o.to_string();
+        wipe(&mut o);
+        s
+    })
+}
+
+/// Zeroize every string of a JSON value (numbers and keys stay: no secret is a number or a field name here).
+fn wipe(v: &mut Value) {
+    match v {
+        Value::String(s) => s.zeroize(),
+        Value::Array(a) => a.iter_mut().for_each(wipe),
+        Value::Object(o) => o.values_mut().for_each(wipe),
+        _ => {}
+    }
 }
 
 /// One command of [`call`] on a parsed request with the key handed over by a custodian that holds it (ua-rs's Zether
