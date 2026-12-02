@@ -24,7 +24,19 @@ TASKS = {
     "2": [
         (
             "pos-rc-skip-one",
-            [(GEN, "        rc.append(v)\n", "        rc.append(v)\n        if len(rc) == 7:\n            rnd()\n")],
+            # one accepted output dropped (a rejected draw skipped would be an equivalent mutant), 195 constants kept
+            [
+                (
+                    GEN,
+                    "    for _ in range((R_F + R_P) * T):\n",
+                    "    skipped = []\n    while len(rc) < (R_F + R_P) * T:\n",
+                ),
+                (
+                    GEN,
+                    "        rc.append(v)\n",
+                    "        if len(rc) == 7 and not skipped:\n            skipped.append(v)\n            continue\n        rc.append(v)\n",
+                ),
+            ],
             f"python3 -I {POOL}/test_gen_poseidon.py GenPoseidon.test_grain_regenerates_committed",
             "FAIL: test_grain_regenerates_committed",
         ),

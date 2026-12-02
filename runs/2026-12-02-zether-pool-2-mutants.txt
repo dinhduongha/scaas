@@ -1,0 +1,4 @@
+# 2 mutants at commit fbd8b4b40 (name | outcome | test)
+pos-rc-skip-one | killed | python3 -I clients/zether-prover/pool/test_gen_poseidon.py GenPoseidon.test_grain_regenerates_committed
+pos-out-index-0 | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ../../../scripts/capped cargo test --locked --offline --release -j2 --features test-hooks --test poseidon kat_reference
+2 mutants, 2 killed, 0 survived (0 killed elsewhere), 0 not loaded
