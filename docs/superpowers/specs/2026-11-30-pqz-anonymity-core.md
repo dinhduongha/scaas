@@ -133,10 +133,11 @@ Ligero with fresh randomness, PQP-52): an honest proof's transcript reveals noth
 [ARCH-POS-14](../../decisions.md#ARCH-POS-14)) PQZH's Ligero under the pool transcript, the proof system of every
 pool relation of PQP-41's table (no pool op uses PQZL), is simulation-extractable in the classical random-oracle model
 with `op`, the length and the whole statement absorbed in its transcript (PQP-52). The scope is by rule, not by a
-list: every pool op an attempt of which is authorized by its proof and not by a subject signature over that attempt;
-op 8 is one (its unsigned completion's `validUntilBlock` is bound only through `ctx`, PQP-21; Codex AC-2). Each statement carries `ctx`, the typed digest of that entry's own PQP-109 struct: what it binds
-differs per entry and is that struct's fields and the state-supplied inputs, beside the statement's public words
-(Codex AC-5). From a prover that has seen honest proofs, a witness is extracted for any accepted (statement, proof)
+list: every pool op whose entry verifies a pool proof (PQP-41's table); the proof is the witness holder's
+authorization of that attempt, alone (ops 8–11 and 14; op 8's unsigned completion binds its `validUntilBlock` only
+through `ctx`, PQP-21) or beside the depositor's `poolAuth` (op 12, PQP-30) (Codex AC-2, Fable F14-1). Each statement
+carries `ctx`, the typed digest of that entry's own PQP-109 struct: `ctx` binds that struct's fields, which differ per
+entry, and the statement binds the state-supplied inputs and its other public words (Codex AC-5). From a prover that has seen honest proofs, a witness is extracted for any accepted (statement, proof)
 pair not among them. So observing proofs gives a party that holds no witness for a different statement (a relayer, a
 front-runner, a view-key holder) no way to authorize that statement. Two cases are outside it: resubmitting an
 observed pair unchanged is no new pair (the nullifier and the entry's own checks decide it), and a party that holds a

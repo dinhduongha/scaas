@@ -1973,7 +1973,8 @@ owner may override; owner: no; status: SPECIFIED; no byte format or contract che
   Ligero under the pool transcript) is simulation-extractable in the random-oracle model with its whole statement
   absorbed. A6 is UNAUDITED and an item of the next AI audit round ([ARCH-POS-14](#ARCH-POS-14)); only the Σ result
   is cited. Under A6, G1 holds for an observer of honest proofs and the overviews' relayer rows stand; each plan
-  tests a re-targeted honest proof per spend kind, with a mutant that drops the statement from the binding.
+  tests a re-targeted honest proof per spend kind, with a mutant that drops the statement from the binding (the
+  conclusion scoped to a witnessless party by call 275, below).
 - **PQZ tests** (calls 268, 271, 272, 274; F13-4, F13-7, F13-8, F13-10): the auditor leg's digits and shared `r` per
   op (op 10, op 11, the hidden ragequit); call-site range mutants apart from the gadget's; the carry test at `m = 3,
   4, 5`; the hash note's §3.3 follows PQP-11's key chain.
@@ -1988,8 +1989,8 @@ UNAUDITED):
 - **A6 scoped, each core on its own** (call 275; AC-1): observing proofs gives a party without a witness for a
   different statement no way to authorize it; an unchanged resubmission and a party proving with its own witness
   (G6's case) are outside the assumption.
-- **PQZ's A6** (calls 276, 277, 279; AC-2, AC-3, AC-5): its scope is by rule, every pool op authorized by its proof,
-  op 8 included; its model is the classical random-oracle model, the quantum case named as UNAUDITED in the same
+- **PQZ's A6** (calls 276, 277, 279; AC-2, AC-3, AC-5): its scope is by rule, every pool op whose entry verifies a
+  pool proof, the proof alone (op 8 included) or beside the depositor's `poolAuth` (op 12; call 286); its model is the classical random-oracle model, the quantum case named as UNAUDITED in the same
   audit item and no more than the PQZH threat model's T10; `ctx` is each entry's own typed digest, and the retarget
   test iterates the eight relation names.
 - **Zether's A6** (calls 278, 280; AC-4, AC-6): the citation states what its theorem gives; the retarget test
@@ -1997,6 +1998,17 @@ UNAUDITED):
 - **Tests** (calls 281-285; AC-7 … AC-10, R13 lead): Zether's out-of-span fixture is entry-bound and its `passed`
   boolean fixture sits at circuit 17; PQZ's constants test compares the sponge IV with Rust, the Task 4 rework names
   its two new mutants, and Task 22's pool-id mutant is the shared guard's.
+
+Change (controller, 2026-12-02, the Fable check of that fix,
+`scratchpad/anonymity-o4-review-20261202-1032/fable-L0-ACfix.md`; controller calls 286-291 of the PQZ spec's §17; the
+owner may override; owner: no; status: SPECIFIED; wording and test scope only; A6 stays UNAUDITED; the owner closed
+the L0 review loop after this round):
+- **PQZ** (calls 286, 291; F14-1, lead): A6's scope rule is every pool op whose entry verifies a pool proof, so the
+  signed ragequit (op 12) is inside it; PQP-21's step-2 relayer sentence points at A6.
+- **Zether** (calls 287, 288, 290; F14-2, F14-3, F14-5): the citation claims nothing specific of its theorem's
+  conditions; `ctx` is each entry's own digest, the ragequit's and the deposit's included; the retarget test's
+  digest assertion runs on the two call-computed withdraws, both encoders under the omission mutants.
+- **Records** (call 289; F14-4): call 267 and its bullet note the scope call 275 gave.
 
 **Source.** The O4 Change of 2026-12-02 above: owner answers to the watch-only note's §9 ([research/2026-12-02-pool-watch-only.md](research/2026-12-02-pool-watch-only.md)), its option O4 and questions Q2–Q7 as proposed.
 

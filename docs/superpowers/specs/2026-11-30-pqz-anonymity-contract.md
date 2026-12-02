@@ -336,7 +336,7 @@ leaf; the auditor of an opening token holds the credit's randomness and digits (
 cannot prove step 2 (review E-11). No race is reopened (owner condition, 2026-11-30): the label is fixed at step 1's
 landing, before
 step 2 is proved, and nothing step 2 proves depends on the order of other deposits; `ctx` binds `validUntilBlock`, and
-the delivery is step 1's (signed), so a relayer of step 2 can refuse or delay it, never change it. Open under `PAUSE` and
+the delivery is step 1's (signed), so a relayer of step 2 can refuse or delay it, never change it (under assumption A6 of PQP-11, UNAUDITED). Open under `PAUSE` and
 `FREEZE` (no value leaves the depositor; admission was decided at step 1, PQP-70).
 
 ### 6.3 Public deposit (option)

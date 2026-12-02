@@ -952,6 +952,13 @@ A6 scoped to a party without a witness for the new statement (AC-1); 278 what th
 boolean fixture at circuit 17 (AC-10); each owner: no, SPECIFIED. Calls 276, 277, 279, 282, 283 and 285 are PQZ's
 only.
 
+Controller calls 286–291 (2026-12-02, the Fable check of that fix, `fable-L0-ACfix.md`; the owner closed the L0 review
+loop after this round) are listed once in the PQZ anonymity spec's §17 and recorded in
+[ARCH-POS-31](../../decisions.md#ARCH-POS-31)'s Change; this design's side: 287 the citation claims nothing specific
+of the cited theorem's conditions (F14-2); 288 `ctx` as each entry's own digest, the deposit and the ragequit included
+(F14-3); 289 call 267 notes call 275's scope (F14-4); 290 `retarget_refused`'s digest assertion on the two `"call"`
+withdraws (F14-5); each owner: no, SPECIFIED. Calls 286 and 291 are PQZ's only.
+
 ## 17. Open questions for the owner
 
 - **Q1 — Where the code lives.** The spike's pool is 45,313 B, of which Poseidon ≈ 33 KB [measured]; the Zether kinds are

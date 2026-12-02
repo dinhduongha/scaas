@@ -1850,7 +1850,7 @@ added; PQZ pairs no drops):
      kind with a mutant that drops the statement from the binding (Zether Task 12: `c-free-ctx`,
      `pr-digest-skip-<field>`; PQZ Task 16: `ffi-seed-no-stmt`). The Σ result is cited; for the PLONK copy and for
      Ligero the property is to be established by the audit. This supersedes the residual of calls 246 and 266
-     (Fable F13-1, F13-2, F13-3; owner: no; SPECIFIED).
+     (Fable F13-1, F13-2, F13-3; owner: no; SPECIFIED; the conclusion scoped to a witnessless party by call 275).
 268. PQZ only: the auditor leg's two bindings are named per op: `cheat_va_digits` and `cheat_shared_r` at op 10 `U1`
      and op 11 `U1` (`no-drop-va`, `no-two-r` beside `h-drop-va`, `h-two-r`), `cheat_rq_va_digits` and
      `cheat_rq_shared_r` at the hidden ragequit `U1` (`rq-drop-va`, `rq-two-r`) (Fable F13-4; owner: no; SPECIFIED).
@@ -1878,15 +1878,16 @@ mechanism added; A6 stays an UNAUDITED assumption for the next audit round):
      relayer, a front-runner, a view-key holder); an unchanged resubmission is no new pair, and a holder of its own
      witness (the owner, a `CREATOR` / `C1` opening holder for a ragequit) proves its own statements, G6's case. G1's
      observer clause says the holder has no witness (Codex AC-1, R13; owner: no; SPECIFIED).
-276. PQZ only: A6 covers, by rule, every pool op whose attempt is authorized by its proof and not by a subject
-     signature, op 8 included (its completion's `validUntilBlock` through `ctx`); `retarget_refused` iterates
-     PQP-41's eight relation names (Codex AC-2, R13; owner: no; SPECIFIED).
+276. PQZ only: A6 covers, by rule, every pool op whose entry verifies a pool proof: the proof is the witness
+     holder's authorization of that attempt, alone (ops 8–11 and 14, op 8's completion binding its `validUntilBlock`
+     through `ctx`) or beside the depositor's `poolAuth` (op 12); `retarget_refused` iterates PQP-41's eight relation
+     names (Codex AC-2, R13; owner: no; SPECIFIED; the rule reworded by call 286).
 277. PQZ only: A6's model is the classical random-oracle model of PQZH's figure (T10); against a quantum observer the
      same property in the quantum random-oracle model is needed, UNAUDITED and in the same audit item; nothing claims
      more than T10 (Codex AC-3, R13; owner: no; SPECIFIED).
-278. Zether only: A6's citation names Faust et al.'s Theorem 3 and what it gives (weak simulation extractability,
-     unique responses, an extraction error, a simulator experiment); the composed property stays A6's (Codex AC-4,
-     R13; owner: no; SPECIFIED).
+278. Zether only: A6's citation says what Faust et al.'s paper gives under its own conditions (weak simulation
+     extractability in the random-oracle model, an extraction error, a simulator experiment); the composed property
+     stays A6's (Codex AC-4, R13; owner: no; SPECIFIED; reworded by call 287).
 279. PQZ only: A6 and `retarget_refused` describe `ctx` as each entry's own PQP-109 digest, the `ctx` flip as a
      synthetic transcript-binding check, and pick fixtures by relation name (Codex AC-5, R13; owner: no; SPECIFIED).
 280. Zether only: `retarget_refused` first asserts the call's digest equal to the test's own encoding of the
@@ -1902,6 +1903,27 @@ mechanism added; A6 stays an UNAUDITED assumption for the next audit round):
      SPECIFIED).
 285. PQZ only: Task 22's `pc-op1-accepts-pool-id` is stated as the drop of the guard shared by ops 1–7, which its
      op-3 test reaches (Codex R13 lead; owner: no; SPECIFIED).
+
+Added by the Fable check of that fix (2026-12-02, `scratchpad/anonymity-o4-review-20261202-1032/fable-L0-ACfix.md`;
+each a controller call the owner may override; wording and test scope only; A6 stays an UNAUDITED assumption for the
+next audit round). The owner closed the L0 review loop after this round:
+
+286. PQZ only: A6's scope rule no longer excludes a signed op: it is every pool op whose entry verifies a pool proof,
+     the proof alone (ops 8–11, 14) or beside the depositor's `poolAuth` (op 12), so both ragequit relations are in
+     it; `ctx` binds its struct's fields and the statement the state-supplied inputs. Call 276 carries the same
+     sentence (Fable F14-1; owner: no; SPECIFIED).
+287. Zether only: A6's citation claims nothing specific of the Faust et al. theorem's conditions or number; whether
+     the links meet them is A6's, for the audit (Fable F14-2; owner: no; SPECIFIED).
+288. Zether only: A6 names `ctx` as each entry's own typed digest (the withdraws' ZAP-19 / ZAP-61, the ragequit's
+     ZAP-22 statement, the deposit's `D`) and its subject as each proof system of the pool's entries (Fable F14-3;
+     owner: no; SPECIFIED).
+289. Each record on its own: call 267 and its Change bullet note that call 275 scoped the conclusion to a
+     witnessless party (Fable F14-4; owner: no; SPECIFIED).
+290. Zether only: `retarget_refused` uses the linked public-amount withdraw (circuit 1) and a hidden withdraw for its
+     digest-equality assertion, the `"call"` rows only; the ragequit and the deposit keep the `ctx` / `D` flip; each
+     omission mutant is applied to both encoders (Fable F14-5; owner: no; SPECIFIED).
+291. PQZ only: PQP-21's "a relayer of step 2 can refuse or delay it, never change it" points at A6 (Fable lead;
+     owner: no; SPECIFIED).
 
 ## 18. Open questions for the owner
 

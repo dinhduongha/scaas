@@ -98,21 +98,21 @@ included (Fable FZ-1, controller call 245 of the PQZ anonymity spec's §17); and
 ZAP-35's blinding and quotient masking and ZAP-38 condition 5's CP blinders, the Σ links and PoKs with ZAP-68's fresh
 nonces): an honest proof's transcript reveals nothing of its witness beyond its statement (Codex W-17, controller call
 189 of the PQZ anonymity spec's §17); (A6, **UNAUDITED**, an assumption the next AI audit round must examine,
-[ARCH-POS-14](../../decisions.md#ARCH-POS-14)) each proof system of a spend, the PLONK copy with its CP column and the
+[ARCH-POS-14](../../decisions.md#ARCH-POS-14)) each proof system of the pool's entries, the PLONK copy with its CP column and the
 Σ links and PoKs under Fiat–Shamir, is simulation-extractable in the random-oracle model with its whole statement
-absorbed in its transcript (the public inputs with `ctx`, which binds recipient, amount, relayer, fee, root, nullifier
-and every other field of ZAP-19 / ZAP-61; the CP points; the Σ and PoK `stmt`, ZAP-70): from a prover that has seen
+absorbed in its transcript (the public inputs with `ctx`, each entry's own typed digest: the withdraws' ZAP-19 /
+ZAP-61, the ragequit's ZAP-22 statement, the deposit's `D`; the CP points; the Σ and PoK `stmt`, ZAP-70; Fable F14-3): from a prover that has seen
 honest proofs, a witness is extracted for any accepted (statement, proof) pair not among them. So observing proofs
 gives a party that holds no witness for a different statement (a relayer, a front-runner, a view-key holder) no way to
 authorize that statement. Two cases are outside it: resubmitting an observed pair unchanged is no new pair (the
 nullifier and the entry's own checks decide it), and a party that holds a witness of its own (the owner; under
 `CREATOR` a holder of the note's opening, for a ragequit under any `ctx`) proves its own statements, which is its
-authority, not malleability: G6's depositor authorization governs that case (Codex AC-1). The published basis is
-narrower than A6: for a Fiat–Shamir Σ protocol with unique responses, Faust, Kohlweiss, Marson, Venturi ("On the
-Non-malleability of the Fiat-Shamir Transform", 2012), Theorem 3, give weak simulation extractability, with an
-extraction error, in an experiment with a proof simulator; the pool's observer of honest proofs is the application
-of it. The exact property of these links as composed, and of this PLONK copy (the CP column, the quotient masking),
-is A6 itself, to be established by the audit with ZAP-38 condition 6's unit (Codex AC-4). Under A6, G1 holds also
+authority, not malleability: G6's depositor authorization governs that case (Codex AC-1). A narrower published
+property exists: for Fiat–Shamir Σ protocols meeting that paper's conditions, Faust, Kohlweiss, Marson, Venturi ("On
+the Non-malleability of the Fiat-Shamir Transform", 2012) give weak simulation extractability in the random-oracle
+model, with an extraction error, in a simulator experiment. Whether these links meet its conditions, and the property
+of the links as composed and of this PLONK copy (the CP column, the quotient masking), are A6's, to be established by
+the audit with ZAP-38 condition 6's unit (Codex AC-4, Fable F14-2). Under A6, G1 holds also
 for an observer of earlier honest proofs, and the overview's T3 (a relayer cannot redirect or re-price a spend) rests
 on A6 (Fable FZ-2, F13-1, controller calls 246, 267, 275, 278 of the PQZ anonymity spec's §17). Each
 guarantee's tests are what exercises it: each can fail on the defect it names; none proves the guarantee.
