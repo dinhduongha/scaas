@@ -620,6 +620,8 @@ impl Submitter {
             .await?;
         // NODE-GW-07: a lane of a chain whose block 0 does not derive the configured chain_uid (NET-ALL-22) never starts.
         let uid = chain.uid().await?;
+        // NET-ALL-25 over the resolved word: an `evm` lane starts here, never through an adapter's `start_check` (review E-1)
+        crate::config::check_resolved_pair(&cfg.chain_key(), cfg.evm_chain_number, uid)?;
         let pending = chain.pending_nonce().await?;
         let jobs: Vec<Inflight> = nc
             .inflight
@@ -3316,6 +3318,53 @@ pub(crate) mod tests {
             max_fee_cap_gwei: 500,
             chain_uid: Some(B256::from(U256::from(UID))),
             ..Default::default()
+        }
+    }
+
+    /// Review E-1 (NET-ALL-25, NODE-GW-07): an `evm` lane resolves its word in `Submitter::start_with`, never through an
+    /// adapter's `start_check`, so the pair check runs there too. A profile without `chain_uid` on the SCaaS testnet's genesis
+    /// under another chain id is `CHAIN_UID_PRIVATE` and the lane does not start; the same genesis under 22779 starts.
+    #[tokio::test]
+    async fn an_unpinned_evm_lane_is_checked_at_start() {
+        let scaas: B256 = "0x4fae525491c41b2c772f48d7fea006d095a53434d6a70cd22521361a9c601ab2"
+            .parse()
+            .unwrap();
+        for (id, ok) in [(7623, false), (22779, true)] {
+            let (url, _) = crate::chain::tests::fake_rpc_on(
+                |r| match r["method"].as_str() {
+                    Some("eth_getTransactionCount") => json!({"result": "0x0"}),
+                    _ => json!({"error": {"code": -32000, "message": "busy"}}),
+                },
+                id,
+                scaas,
+            )
+            .await;
+            let (external_pull, _) = fake_external_pull(Fake {
+                tokens: toks(),
+                ..Default::default()
+            })
+            .await;
+            let cfg = ChainCfg {
+                evm_chain_number: id,
+                chain_uid: None,
+                ..test_cfg(&url)
+            };
+            let r = Submitter::start(
+                Chain::with_signer(&cfg, PrivateKeySigner::random()).unwrap(),
+                external_pull,
+                cfg,
+                "t#1".into(),
+                InflightSet::default(),
+            )
+            .await;
+            match (ok, r) {
+                (true, r) => drop(r.unwrap()),
+                (false, Ok(_)) => panic!("chain {id}: the lane started"),
+                (false, Err(e)) => assert!(
+                    e.to_string().contains(crate::config::CHAIN_UID_PRIVATE),
+                    "{e}"
+                ),
+            }
         }
     }
 
