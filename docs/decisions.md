@@ -1925,6 +1925,21 @@ check moves): PQP-119 (b) names the refusal-only rows as the exception to "each 
 the output-flag and input-flag fixtures state that every other constraint is met as it reads at that value, `ρ′`
 included (call 236; F12-2); call 220 notes its fallback case removed by call 231 (call 237; F12-3).
 
+Change (controller, 2026-12-02, Codex's twelfth L0 check,
+`scratchpad/anonymity-o4-review-20261202-1032/codex-L0-R12.md`; controller calls 238-244 of the PQZ spec's §17; the
+owner may override; owner: no; status: SPECIFIED; the owner's option-a structure and the Q5 reading unchanged; no byte
+format or contract check moves; the plans keep properties and gain no signature):
+- **Assumption A5, each core on its own** (call 240; AB-3): G1 relied on a Merkle-path binding A5 did not state. PQZ's
+  A5 now names the collision resistance of the tree node `C`, Zether's that of `hash2` under the `NODE` tag: a leaf
+  and path extracted under a statement's root are the stored leaf of that index. Nothing else is added.
+- **Zether** (calls 238, 241; AB-1, AB-4): the credit's and the auditor link's value-mismatch fixtures recompute their
+  typed digest in the test from the final row; the release step generates and checks one product-transcript proof
+  row per circuit, so ZAP-79 holds as written.
+- **PQZ** (calls 242-244; AB-5, AB-6, R12 lead): the link's ciphertext binding has its own single-drop mutant; the
+  self-test digest is written before the set constants are regenerated; PQP-119 (b) notes the refusal-only witness.
+- **Both plans, each on its own** (call 239; AB-2): the mutant list is committed with the implementation and the
+  last commit holds the record only, replacing call 233's wording.
+
 **Source.** The O4 Change of 2026-12-02 above: owner answers to the watch-only note's §9 ([research/2026-12-02-pool-watch-only.md](research/2026-12-02-pool-watch-only.md)), its option O4 and questions Q2–Q7 as proposed.
 
 <a id="ARCH-POS-32"></a>

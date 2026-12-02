@@ -667,7 +667,8 @@ its fixed-seed proof, which `--check` regenerates.
 **Negatives, two kinds** (review R2-P-1). (a) **Byte mutations** the reader applies to a positive's proof or statement
 (a named mutation, no stored bytes): they test the decoder, the pre-checks and the transcript binding, and nothing
 else, since the transcript absorbs `op`, the length and the whole statement (PQP-52). (b) **Cheat-witness proofs**:
-stored bytes at the design set, made by the `test-hooks` prover from a witness that breaks exactly one constraint, one
+stored bytes at the design set, made by the `test-hooks` prover from a witness that breaks exactly one constraint (a
+refusal-only row's witness also breaks others, below), one
 per binding and per new constraint of §15's list (review R2-P-1-reopen) ("one negative and one mutant each"; Zether's ZAP-73 rule, same form); each kills its drop-the-constraint mutant, which no
 byte mutation can, except a row marked refusal-only, stored and refused but credited with no kill (controller call 212). **Dispatch** (reviews P-8, X-16), each with its positive control, for every reader of the statement
 rows (the precompile, `pqz-offchain`): byte mutations (the op byte changed; the other matrix's pool id; a pool op under
@@ -1729,7 +1730,7 @@ four rounds (Z-3, F10-2, AA-2, AA-3), so by the owner's lean-spec rule (2026-12-
      and `check_regenerates` regenerates them (Fable F11-2, R11 fix; owner: no; SPECIFIED).
 233. Both plans, stated once in each: a survivor's fix (test or code) is committed before the mutants run again, and
      the last commit holds the mutant record and the runner's list only; the rework paragraphs say "its own commits
-     (the global order rule)" (Fable F11-3, R11 fix; owner: no; SPECIFIED).
+     (the global order rule)" (Fable F11-3, R11 fix; owner: no; SPECIFIED; the runner's list moved by call 239).
 234. Zether only: `nonce_log_no_repeat` runs two fresh calls per entry with the same inputs, the deposit (the same
      inputs and `D`) named beside the withdraw (Fable F11-4, R11 fix; owner: no; SPECIFIED).
 
@@ -1741,6 +1742,33 @@ wording only, each a controller call the owner may override; no test or mutant i
 236. PQZ only: `cheat_beta_prime_flag` and `cheat_beta_not_boolean` state, as `cheat_x_not_boolean` does, that every
      other constraint is met as it reads at that value, `ρ′` included (Fable F12-2; owner: no; SPECIFIED).
 237. PQZ only: call 220 notes that its fallback case was removed by call 231 (Fable F12-3; owner: no; SPECIFIED).
+
+Added by the fixes of Codex's twelfth L0 check (2026-12-02,
+`scratchpad/anonymity-o4-review-20261202-1032/codex-L0-R12.md`; each a controller call the owner may override; the
+owner's option-a structure and the Q5 reading unchanged; no byte format or contract check moves; the plans keep
+properties, no signature is added):
+
+238. Zether only: the credit's and the auditor link's condition-4 fixtures recompute their typed digest in the test
+     from the final stored row, before the reference verdicts (plan decision 6, Task 12; Codex AB-1, R12; owner: no;
+     SPECIFIED).
+239. Both plans, stated once in each: a task's mutant list in the runner is committed with the implementation, so the
+     SHA the record names holds it; a survivor's fix, a list entry included, is committed before the rerun; the last
+     commit holds the record only. This replaces call 233's "the record and the runner's list" (Codex AB-2, R12;
+     owner: no; SPECIFIED).
+240. Each core on its own: assumption A5 states the Merkle-path binding G1 relies on. PQZ (PQP-11): the tree node `C`
+     is collision resistant; Zether (ZAP-28): `hash2` under the `NODE` tag is. So a leaf and path extracted under a
+     statement's root are the stored leaf of that index. No guarantee or mechanism is added (Codex AB-3, R12; owner:
+     no; SPECIFIED).
+241. Zether only: ZAP-79's product-transcript proof rows are made in Task 17, by Task 15's generator over the pinned
+     release transcript: one row per circuit id 0–18, verified under its release key, checked in CI, 19 rows counted.
+     ZAP-79 is unchanged (Codex AB-4, R12; owner: no; SPECIFIED).
+242. PQZ only: Task 14 gains `ln-drop-enc` (the ciphertext ↔ committed-digits binding dropped alone), killed by
+     `cheat_link_enc`, whose fixture keeps the high digits and the commitment valid (Codex AB-5, R12; owner: no;
+     SPECIFIED).
+243. PQZ only: Task 21 Step 4 first rewrites `selftest.json`'s digest and preimage with `pqz-pool-vectors proofs` at
+     each pool set, then runs `gen_set.py --all`, then R-ffi and R-gen (Codex AB-6, R12; owner: no; SPECIFIED).
+244. PQZ only: PQP-119 (b)'s opening clause notes that a refusal-only row's witness breaks more than one constraint
+     (Codex R12 lead; owner: no; SPECIFIED).
 
 ## 18. Open questions for the owner
 

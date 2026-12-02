@@ -123,7 +123,9 @@ gives no `ask`, `o = C_14(ak, nk)` neither `ak` nor `nk`; `H_4` and `C_12` no op
 the relations are knowledge-sound (PQZH, the overview's §12): from any prover that produces a fresh accepted proof a
 witness meeting every constraint can be extracted, so producing one requires knowing that witness; and the stored leaf
 and the pending `cw` and `linkCommit` are binding (hash note §3.3): no second opening of one honestly generated value
-is computable (Codex V-1, controller call 155); and the honest proofs are honest-verifier zero-knowledge (PQZH's
+is computable (Codex V-1, controller call 155); and the tree node `C` (PQP-11) is collision resistant (hash note
+§3.3), so an accepted root binds the leaf at each path index: a leaf and path extracted under a statement's root are
+the stored leaf of that index (Codex AB-3, controller call 240); and the honest proofs are honest-verifier zero-knowledge (PQZH's
 Ligero with fresh randomness, PQP-52): an honest proof's transcript reveals nothing of its witness beyond its statement,
 so G1 holds also for an observer of earlier honest proofs (Codex W-17, controller call 189). Each
 guarantee's tests are what exercises it: each can fail on the defect it names; none proves the guarantee.

@@ -920,6 +920,13 @@ before the mutants run again and the last commit holds the record only (F11-3); 
 deposit's two calls beside the withdraw's (F11-4); each owner: no, SPECIFIED. Call 231 is PQZ's only, and so are calls 235–237 (2026-12-02, the Fable check of that fix,
 `fable-L0-F11fix.md`), listed and recorded in the same two places.
 
+Controller calls 238–244 (2026-12-02, Codex's twelfth L0 check, `codex-L0-R12.md`) are listed once in the PQZ
+anonymity spec's §17 and recorded in [ARCH-POS-31](../../decisions.md#ARCH-POS-31)'s Change; this design's side: 238
+the credit's and the auditor link's condition-4 fixtures recompute their digest in the test (AB-1); 239 the mutant
+list is committed with the implementation (AB-2); 240 ZAP-28's A5 states the `NODE` hash's collision resistance and
+the path binding it gives (AB-3); 241 Task 17 makes ZAP-79's product-transcript proof rows, one per circuit (AB-4);
+each owner: no, SPECIFIED. Calls 242–244 are PQZ's only.
+
 ## 17. Open questions for the owner
 
 - **Q1 — Where the code lives.** The spike's pool is 45,313 B, of which Poseidon ≈ 33 KB [measured]; the Zether kinds are

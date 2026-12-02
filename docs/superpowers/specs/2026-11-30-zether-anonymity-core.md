@@ -89,7 +89,9 @@ gives no `ask`, `o = hash2(IVK, ak, nk)` neither `ak` nor `nk`); (A4) the hybrid
 (A5) the circuits and Σ links are knowledge-sound (§6 to §8): from any prover that produces a fresh accepted proof a
 witness meeting every constraint can be extracted, so producing one requires knowing that witness; and the stored leaf
 is binding (Poseidon, A3): no second opening of one honestly generated leaf is computable (Codex V-1, controller call
-155 of the PQZ anonymity spec's §17); and the honest proofs are honest-verifier zero-knowledge (the PLONK proof with
+155 of the PQZ anonymity spec's §17); and `hash2` under the tree's `NODE` tag is collision resistant, so an accepted
+root binds the leaf at each path index: a leaf and path extracted under a statement's root are the stored leaf of that
+index (Codex AB-3, controller call 240 of the PQZ anonymity spec's §17); and the honest proofs are honest-verifier zero-knowledge (the PLONK proof with
 ZAP-35's blinding and quotient masking, the Σ links and PoKs with ZAP-68's fresh nonces): an honest proof's transcript
 reveals nothing of its witness beyond its statement, so G1 holds also for an observer of earlier honest proofs (Codex
 W-17, controller call 189 of the PQZ anonymity spec's §17). Each

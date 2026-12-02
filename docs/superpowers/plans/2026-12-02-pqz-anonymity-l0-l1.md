@@ -85,10 +85,11 @@ commits (the global order rule) with the task's gate and mutants, before Task 6:
   failure text (`expect`); `killed elsewhere` counts as a survivor. Run: `POOL_TASK=<n> python3 -I
   runs/2026-12-02-pqz-pool-l0-l1-mutants.py check`, then `… run`.
 - **Order of Steps 5 and 6 in every task** (ARCH-POS-23: `scripts/mutant_guard.py` refuses a target that differs from
-  `HEAD`, exit 2): Step 6's commit, the implementation with its passing tests, is made locally first; Step 5's mutants
-  then run against that SHA. A survivor's fix (a test or code) is committed first, then the mutants run again; the
-  last local commit, `<Step 6's title>: mutants`, holds the mutant record and the runner's list only. No task runs
-  its mutants on an uncommitted tree (Codex AA-4, Fable F11-3).
+  `HEAD`, exit 2): Step 6's commit, the implementation with its passing tests and the task's mutant list in the
+  runner, is made locally first; Step 5's mutants then run against that SHA, which the record names. A survivor's fix
+  (a test, code or a list entry) is committed first, then the mutants run again; the last local commit, `<Step 6's
+  title>: mutants`, holds the mutant record only. No task runs its mutants on an uncommitted tree (Codex AA-4, AB-2,
+  Fable F11-3).
 - Negative tests can fail: positive control first, one change per negative. A killing cheat-witness negative is a
   proof the `test-hooks` prover made from a witness that breaks exactly one constraint; it must be refused by the real
   verifier and accepted by the verifier of the mutant that drops that constraint (that is what kills the mutant). A row
@@ -435,11 +436,11 @@ commits (the global order rule) with the task's gate and mutants, before Task 6:
 
 **Interfaces:** Consumes Tasks 9–13. Produces the ragequit witness (`v`, `β`, `ρ`, the owner: under `C0` the key chain `ask, nk, d_k`, under `C1` the address `a`, no key; the payout's encryption when hidden) and the link witness (`n`, `ρ_l`, the digits, its encryption randomness).
 
-- [ ] **Step 1: Write the failing tests**: positives ragequit `PUB` and `HID` at `C0/C1` (`HID` at `U0/U1`), link; `ragequit_c0_c1_same_length`; cheats refused: `cheat_rq_leaf` (opened leaf ≠ `cm` of the statement), `cheat_rq_nf`, the key chain at `C0`: `cheat_rq_ak` (`ak ≠ H_13(ask)`), `cheat_rq_ivk` (`o ≠ C_14(ak, nk)`), `cheat_rq_addr` (`a ≠ C_3(o, d_k)`), `cheat_rq_nf_nk` (the nullifier's `nk` ≠ the chain's), `cheat_rq_payout_value`, `cheat_link_digit8` (digit 8 non-zero), `cheat_link_commit`, `cheat_link_enc`.
+- [ ] **Step 1: Write the failing tests**: positives ragequit `PUB` and `HID` at `C0/C1` (`HID` at `U0/U1`), link; `ragequit_c0_c1_same_length`; cheats refused: `cheat_rq_leaf` (opened leaf ≠ `cm` of the statement), `cheat_rq_nf`, the key chain at `C0`: `cheat_rq_ak` (`ak ≠ H_13(ask)`), `cheat_rq_ivk` (`o ≠ C_14(ak, nk)`), `cheat_rq_addr` (`a ≠ C_3(o, d_k)`), `cheat_rq_nf_nk` (the nullifier's `nk` ≠ the chain's), `cheat_rq_payout_value`, `cheat_link_digit8` (digit 8 non-zero), `cheat_link_commit`, `cheat_link_enc` (the ciphertext encrypts other digits than the committed ones, the high digits zero and the commitment valid: only the ciphertext ↔ committed-digits binding is broken; Codex AB-5).
 - [ ] **Step 2: Run** R-ligero `--test pool_ragequit_link`. Expected red: `no variant named Ragequit`.
 - [ ] **Step 3: Implement** §7.6 and §7.8 (the link: the shape of `R_NOTE_OUT` `U0` with `C_12` for `H_4`, digits 8–15 zero).
 - [ ] **Step 4: Run** R-ligero `--test pool_ragequit_link` at three sets. Expected: PASS.
-- [ ] **Step 5: Mutants** (`POOL_TASK=14`): `rq-drop-leaf`, `rq-drop-nf`, `rq-drop-ak`, `rq-drop-ivk`, `rq-drop-addr`, `rq-drop-nf-nk`, `ln-drop-high-digits`, `ln-drop-commit`, each killed by its cheat. Gate: R-ligero, R-lint.
+- [ ] **Step 5: Mutants** (`POOL_TASK=14`): `rq-drop-leaf`, `rq-drop-nf`, `rq-drop-ak`, `rq-drop-ivk`, `rq-drop-addr`, `rq-drop-nf-nk`, `ln-drop-high-digits`, `ln-drop-commit`, `ln-drop-enc` (drops the ciphertext ↔ committed-digits binding alone; killed by `cheat_link_enc`, Codex AB-5), each killed by its cheat. Gate: R-ligero, R-lint.
 - [ ] **Step 6: Commit** `pqz-pool L0 T14: op 12 ragequit and op 14 the link`.
 
 ### Task 15: `max_proof_len` and the test-hooks provers
@@ -541,7 +542,7 @@ commits (the global order rule) with the task's gate and mutants, before Task 6:
 - [ ] **Step 1: Write the failing test** in `ffi/tests/ffi.rs`: `pool_selftest_vector` (`pool_digest()` equals `selftest.json`'s digest; the four results `1, 0, 1, 0`); `pool_selftest_invalid_flips_amount` (the invalid statement differs only in its last byte, still canonical); `pool_selftest_sources_load` (at every set with a pool, `build.rs`'s loader reads both source rows' proof bytes from `selftest.json`'s source rows before the digest is computed; a source row carrying only a `keccak256` is a named build error, `SelftestRowWithoutBytes`, and its control the stored row loads; Codex V-7); `pool_selftest_binds_ids` (controller call 123: `selftest.json`'s preimage row equals PQP-51's concatenation, and the digest recomputed with one byte of `PQZH_POOL_ID_MDS`, then of `PQZH_POOL_ID_P2`, changed differs from the pinned one). `gen_set.py`'s `selfcheck()`: `pool_selftest_from_vectors`.
 - [ ] **Step 2: Run** R-ffi `selftest`. Expected red: `cannot find function pool_digest`.
 - [ ] **Step 3: Implement**; `pqz-pool-vectors proofs` writes `selftest.json`'s digest field and its preimage (hex) from `pool_digest()`'s formula; `gen_set.py --all` reads it.
-- [ ] **Step 4: Run** R-ffi, then `python3 -I pqz-core/params/sets/gen_set.py --all`, then R-gen. Expected: PASS; `SET_DIGEST` moves again.
+- [ ] **Step 4: Run** `pqz-pool-vectors proofs` at each pool set (it rewrites `selftest.json`'s digest and preimage from the stored source pairs; the proof rows of Task 20 unchanged, `--check`), then `python3 -I pqz-core/params/sets/gen_set.py --all`, then R-ffi and R-gen (Codex AB-6). Expected: PASS; `SET_DIGEST` moves again.
 - [ ] **Step 5: Mutants** (`POOL_TASK=21`): `st-order-p2-first` killed by `pool_selftest_vector`; `st-drop-ids` (the two ids left out of the preimage) killed by `pool_selftest_binds_ids`. Gate: R-ffi, R-gen, the PQZ forge matrix at four sets (PqzSet changed; pins old → new), plugin `run-tests.sh` with `PQZ_TEST_FILTER=Name~Provisional_schedule` at each set.
 - [ ] **Step 6: Commit** `pqz-pool L0 T21: the pool self-test digest and POOL_SELFTEST per set`.
 
