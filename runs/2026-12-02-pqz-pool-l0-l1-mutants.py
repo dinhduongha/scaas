@@ -21,6 +21,8 @@ LIG = (
     " --release --offline -j2 --features set-n2304-kmax4096,test-hooks"
 )
 T2 = LIG + " --test pool_hash"
+SOL = "smartcontracts/evm/src/pqz/pool/PqzPoolPermMds.sol"
+LANES = "smartcontracts/evm/script/pqz/lanes.sh"
 
 TASKS = {
     "1": [
@@ -78,6 +80,35 @@ TASKS = {
             [(HASH, "        let fits = self.next < 1u64 << DEPTH;", "        let fits = self.next <= 1u64 << DEPTH;")],
             T2,
             "tree_full_at_2_pow_32",
+        ),
+    ],
+    "3": [
+        (
+            "sol-perm-sbox",
+            [
+                (
+                    SOL,
+                    "            { let x := add(mload(add(t, 0x0)), 0x3459a8bddabd) mstore(add(t, 0x0), mod(mul(mul(x, x), x), q)) }",
+                    "            { let x := add(mload(add(t, 0x0)), 0x3459a8bddabd) mstore(add(t, 0x0), addmod(mul(mul(x, x), x), 1, q)) }",
+                )
+            ],
+            # the mutants lane takes the work tree's src/pqz/pool/ copy (the default set's)
+            'sh smartcontracts/evm/script/pqz/at-set.sh mutants "$PWD/scripts/capped" forge test --match-path "test/pqz/pool/*"',
+            "test_permutationRows_mds",
+        ),
+        (
+            # the install dropped: no exclude, no copy, so the lane keeps the work tree's default-set library
+            "lanes-no-install",
+            [
+                (LANES, "    XP=--exclude=/src/pqz/pool/PqzPoolPerm*.sol\n", "    XP=\n"),
+                (
+                    LANES,
+                    '            cp "$L/pqz-core/params/sets/$S/$f" "$LE/src/pqz/pool/$f"\n',
+                    "            true\n",
+                ),
+            ],
+            'sh smartcontracts/evm/script/pqz/at-set.sh n2560-kmax16384 test --match-path "test/pqz/pool/*"',
+            "test_permutationRows_mds",
         ),
     ],
 }

@@ -185,6 +185,11 @@ merge: the owner says so.
     `"SCAAS-POOL-DOM-V0" ‖ chainUid ‖ token` both go through it); `Tree` also has `len`, `is_empty`, `leaf`, and
     `Tree::at` keeps no earlier leaves (inserts and root only; a wallet's paths come from `Tree::new`). The pqzh tests
     read the vector rows with a small JSON reader in `tests/common/mod.rs` (no JSON dependency, D11).
+21. **(Task 3)** Task 3's PQZ forge matrix runs once with Task 4's (Task 3's tree is a prefix of Task 4's and its new
+    `src/pqz/pool/` libraries are internal, imported by no deployed contract: the size gate shows every contract's
+    size unchanged); Task 3 runs `test/pqz/pool/*` at the four sets and the size gate. The four sets run one lane at a
+    time when `others` waits on memory. Mutant `lanes-no-install` drops both the lane's exclude and its copy (dropping
+    the copy alone leaves the lane's earlier install in place, or, in a fresh lane, no file at all: a compile error).
 
 ---
 
