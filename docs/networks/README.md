@@ -379,14 +379,19 @@ chainId     = 0
 | Solana (`solana`) | genesis hash | 32 | `getGenesisHash` |
 | NEAR (`near`) | genesis hash | 32 | `status` → `genesis_hash` |
 | Algorand (`algorand`) | genesis hash | 32 | `GET /v2/transactions/params` → `genesis-hash` |
-| Sui (`sui`) | genesis checkpoint digest (not `Root.network`) | 32 | checkpoint 0's `digest`; `chainIdentifier` is its first 4 bytes |
-| Cosmos (`cosmos`) | genesis hash: the first block's block hash (not `sha256(chain_id)`); CometBFT serves no hash of the genesis document | 32 | `block?height=<initial_height>` → `block_id.hash` |
+| Sui (`sui`) | genesis checkpoint digest (not `Root.network`) | 32 | checkpoint 0's `digest` |
+| Cosmos (`cosmos`) | genesis hash: the first block's block hash (not `sha256(chain_id)`); CometBFT serves no hash of the genesis document | 32 | `block?height=<initial_height>` → `block_id.hash`, `initial_height` from the chain profile |
 | Aptos (`aptos`) | `chain_id`; Aptos exposes no genesis-level hash that a pruned node keeps serving | 1 | `GET /v1` → `chain_id` |
-| GRAM (`ton`) | masterchain zero-state hash: root hash, then file hash (not 32 zero bytes) | 64 | `getMasterchainInfo` → `init` |
+| GRAM (`ton`) | masterchain zero-state hash: root hash, then file hash (not 32 zero bytes) | 64 | TON Center v2 `getMasterchainInfo` → `init` |
 
 The label is inside the hashed input, so two families never share a word, and a non-EVM word is never an EVM word (an EVM chain
-id is never 0). The encoding, its limits (Aptos localnets share chain id 4; a weaker payload identity on Sui, Cosmos and GRAM)
-and the vectors are in the [spec](../superpowers/specs/2026-12-02-chain-uid-derived.md) §9.
+id is never 0). Known answer: identity `00 01 … 1f` under `solana` gives
+`0x6e535a2187d121e2de7435660d0362247b9c298a748da5e113f3ead96029ca71`, under `near`
+`0xadd4cb9389d411f7b216da5cdf409931b38ab9be282398100e5ff95a00c2c6ae`. The node neither derives nor checks a non-EVM word
+(PLANNED with `GET /v1/gateway`, [gateway.md](../node/gateway.md#chain-binding)); the SDK checks its own chain profiles. The
+encoding, its limits (Aptos localnets share chain id 4; a Soroban test network reset under an unchanged passphrase keeps its
+word; a weaker payload identity on Sui, Cosmos and GRAM) and the vectors are in the
+[spec](../superpowers/specs/2026-12-02-chain-uid-derived.md) §9.
 
 Why: chain ids are a registry convention, not unique — 9000 is also Evmos
 Testnet, which is why the private chain moved to the SCaaS testnet ([NET-EVM-02](evm.md#NET-EVM-02)). Status: the two sources BUILT on branch `ua-mtx-merge` (T71–T74; the factory's

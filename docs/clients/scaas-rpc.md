@@ -57,7 +57,9 @@ T15–T22 (`the_failover_drops_another_network_and_skips_an_endpoint_behind` per
 the first included, answers its first read, its identity is read and compared with the configuration: EVM and Hedera
 `eth_chainId` and the block 0 hash, derived with the chain id into `chain_uid` ([NET-ALL-22](../networks/README.md#NET-ALL-22),
 SPECIFIED 2026-12-02; the raw hash as built) and compared with the pinned `chain_uid`, else with the first endpoint's; another family its network id where
-the RPC exposes it, else the chain profile constant (NET-ALL-22). Equal: kept for the process. Different: the endpoint is dropped from
+the RPC exposes it, else the chain profile constant (NET-ALL-22; SPECIFIED 2026-12-02, two more identities are read where the
+endpoint serves them: Cosmos the block hash at the profile's `initial_height`, GRAM the zero-state id of TON Center v2
+`getMasterchainInfo`'s `init`). Equal: kept for the process. Different: the endpoint is dropped from
 every read, with one log line. Unreadable: that read fails over, the identity is asked again next time. An endpoint that serves
 no block 0 (a pruned node) is refused by name (`ChainIdentityUnreadable`), for the process, unless its list entry names a
 checkpoint (a block number and its hash) that it then matches; it is never trusted on the pinned `chain_uid` alone. `strict_majority` and every

@@ -90,7 +90,7 @@ Paths are under `smartcontracts/evm/` unless they start with `smartcontracts/` o
 | Site | Today | Change |
 |---|---|---|
 | `clients/scaas-rpc/src/evm.rs` `EvmPool::uid` (462–516) | block 0 vs the pin, else block 0 is the word | derived from block 0 and the pool's configured chain id |
-| `scaas-rpc/src/evm.rs` `same_chain` (764–805), used by `pool.rs` `identity_ok` | endpoint's `eth_chainId` and block 0 vs pin or endpoint 0 | block 0 derived before the comparison, on both branches (pinned, and the word kept by `uid`) |
+| `scaas-rpc/src/evm.rs` `same_chain` (764–805), used by `pool.rs` `identity_ok` | endpoint's `eth_chainId` and block 0 vs pin or endpoint 0 | the endpoint's block 0 derived before the comparison with the pin or with the word `uid` kept; with neither (an unpinned pool before `uid` ran) the third source stays as built, the endpoint's raw block 0 against endpoint 0's raw block 0 (§6) |
 | `scaas-node/src/config.rs` `check_chain_pairs`, `private_rows`, `check_private`, `check_resolved_pair`, `CHAIN_UIDS` (1326–1400) | pair `(chain id, chain_uid)`; private genesis under another chain id | one word; private check by deriving each private row's `genesisHash` with the profile's chain id (§6) |
 | `scaas-node/src/adapters/evm.rs` `start_check`; `chain.rs` `Chain::uid`; `guard.rs` `bound`; `config.rs` `order_ua_line`; `mesh/`, `typed.rs`, `dex.rs` | through `EvmPool::uid`, or word vs word | pass-through |
 | `scaas-node/node.example.toml` (scaas-testnet line 103, about 16 commented public rows 185–218, comments 103–104 and 234–235), `config.rs` and `adapters/evm.rs` test literals | raw genesis | derived; the comments say "derived word" (the "DERIVED" of the Hedera rows means the relay's hash) |
@@ -138,7 +138,8 @@ which do not change (§9). New: one KAT file (§3).
 
 No Soroban, Solana, NEAR, Algorand, Aptos, Sui, GRAM or Cosmos contract has a `chain_uid` or a `homeChain`; each binds its native
 identity in its signed payload (§9). The only non-EVM `chain_uid` in code is the SDK's chain profile word (§2.4). The node's
-non-EVM profiles hold `network`, no `chain_uid`.
+non-EVM adapters key their chain by `network` and read no `chain_uid`; a non-EVM node profile may set one, which the node
+neither derives nor checks (§6).
 
 ### 2.7 Docs that define `chain_uid` as the raw genesis hash
 
@@ -207,7 +208,9 @@ non-EVM rows of §9 land with the SDK tasks that use them (plan T7a, T7b), in th
   2^53 + 1 row), `chain-id-low-64-bits` (on the 2^64 row). A reader asserts that its own word for the row's inputs is not
   `wrongChainUid`; the same inputs are a positive row, so a reader that fails says which mistake it made.
 - The file's top level carries `positive` and `negative` counts. Every reader checks every row and asserts the two counts it
-  checked against the file's and against a literal in the test; no reader skips a row by its shape.
+  checked against the file's and against a literal in the test; no reader skips a row by its shape. The one stated
+  exception is the `family` section of §9, which only the readers with the family helper read; the others assert its row count
+  as not theirs.
 - The generator uses the Python helper (no second Python copy of the formula) and, before it writes, asserts the three literals
   of this section (`0xe3faa0cd…2e19`, `0x30ef9194…c053`, `0x155ce1e5…0f13`), so the file is anchored to values computed outside
   the helper. A second run leaves `git diff` empty.
@@ -277,8 +280,10 @@ Status: SPECIFIED.
   `genesisHash` is block 0's hash as the chain's EVM RPC reports it, with two kinds of row that keep their caveat in the row's
   `note`: the Polkadot Hub rows (the Substrate side's `chain_getBlockHash(0)`; their eth-rpc answers block 0 null; accepted by the
   owner 2026-11-22) and the Hedera rows (the first 32 bytes of the mirror node's block-0 hash, to be confirmed against the relay
-  before use). A deploy and the node derive from the RPC's block 0, so on such a chain the row's word is confirmed, or corrected,
-  at the first deploy. The rewrite keeps `note` and `sources`; `description`, `method` and `privateNote` say what each field is.
+  before use). A deploy and the node derive from the RPC's block 0, so a Hedera row's word is confirmed, or corrected, at the
+  first deploy. The two Polkadot Hub rows are not: their eth-rpc answers block 0 null, so `_chainUid()` refuses a deploy there
+  (the zero guard, as built) and the pool takes the pin on the checkpoint path; that word is never checked against an EVM RPC
+  and rests on the Substrate-side read the owner accepted. The rewrite keeps `note` and `sources`; `description`, `method` and `privateNote` say what each field is.
 - **The table's checks, in both readers** (`deploybook.py` `table()` and `DeployBook._bookRowsAt`; `BookRow` and its
   `parseJsonTypeArray` type string gain `bytes32 genesisHash`), on every read:
   - `CHAIN_UID_DERIVATION`: a row whose `chainUid` is not the derivation of its `genesisHash` and `chainId`, or whose
@@ -297,7 +302,8 @@ Status: SPECIFIED.
   `CTX[:] = [chain, chain_uid(block0, chain)]`; `e2e.py`, `pq.py`, `mldsa_on.py` and `pq_verifiers.py` call it and no tool sets
   `CTX` itself. `pq_verifiers.py` takes its row from `deploybook.row()`. `deploy_pqchatstore.py` writes its book header with the
   derived word.
-- **A kept command.** `python3 -I script/deploybook.py chain-uid <genesisHash> <chainId>` prints the word. It writes the table's
+- **A kept command.** `python3 -I script/deploybook.py chain-uid <genesisHash> <chainId>` prints the word (`chain-uid-family` for a non-EVM
+  chain, §9). It writes the table's
   rewrite, a later row, and the testnet reset's row (§11); no row's two words are edited by hand, and `CHAIN_UID_DERIVATION`
   catches one that was.
 - **Books.** `deployments/<key>.json` keeps its header (`key`, `name`, `chainId`, `chainUid`, `network`); `chainUid` is the derived
@@ -316,7 +322,10 @@ Status: SPECIFIED.
 - **Which chain id.** Everywhere in the node, `scaas-rpc` and the readers the word is derived with **the configured chain id,
   which the endpoint's `eth_chainId` must equal first**, on the same endpoint. `same_chain` already compares `eth_chainId` with
   the pool's number before it reads block 0; the derivation comes after that comparison, so a wrong-chain endpoint keeps the
-  error it gets today.
+  error it gets today. `same_chain` has three sources for the word it compares with: the pin and the word `uid` kept, against
+  which the endpoint's block 0 is derived first; and, with neither, endpoint 0's raw block 0, against which the endpoint's raw
+  block 0 is compared as today (deriving one side only would drop every failover endpoint of an unpinned pool before `uid`
+  ran).
 - **NODE-GW-07.** At chain activation, at every start and on every RPC (re)connect: `eth_chainId` = the profile's chain id (as
   today), and `chain_uid(block 0, that chain id)` = `chain.chain_uid`, block 0 from ≥ `finality_quorum` endpoints; every
   registered contract's `chainUid()` = `chain.chain_uid` (unchanged). The derivation lives in `scaas-rpc`'s `EvmPool` (`uid`,
@@ -337,10 +346,15 @@ Status: SPECIFIED.
   pin is a frozen vector word (the signatures of the vector verify only under that salt: `gateway.rs` 1195–1244, the callers of
   `guard.rs` `block0_of`, and every SDK or app-core test that feeds a vector's `chainUid` to its fake chain) cannot do that (§2.5).
   It takes **the existing checkpoint path** (`scaas-rpc` T13 S16), nothing new in the identity check: its fake serves no block 0
-  (`null`) and a fixed block with a fixed hash, and its endpoint names that block as its checkpoint. The SDK's list entries
-  already carry a checkpoint (`EndpointConfig.checkpoint`). The node builds its endpoints from `rpc_urls` strings only, so its
-  tests get a `#[cfg(test)]` constructor that takes built endpoints (`Chain::with_signer` calls the same body); no config field
-  and no bypass in `EvmPool`. No vector is regenerated.
+  (`null`) and a fixed block with a fixed hash, and its endpoint names that block as its checkpoint. Neither the node nor the SDK can name a checkpoint from its configuration
+  today (the checkpoint is `scaas-rpc`'s own `Endpoint::with_checkpoint`; the node builds endpoints from `rpc_urls` strings, the
+  SDK's `EndpointConfig` is `url, class, label, auth` and its `list()` builds `Endpoint::new`), and this round adds no public
+  field for it: each gets a test-only route. The node's tests are in `src`, so it gets a `#[cfg(test)]` constructor that takes
+  built endpoints (`Chain::with_signer` calls the same body). The SDK's tests, and those of `pqchat-core`, `pqvault-core` and
+  `scaas-cli`, are integration tests, so the SDK gets a cargo feature `test-fixtures` (off by default, enabled only by
+  `dev-dependencies`, in no binding or release build) with one `#[doc(hidden)]` opener that takes a checkpoint per EVM endpoint
+  and builds the same pool. No config field, no change of a public record, no binding regenerated, no bypass in `EvmPool`. No
+  vector is regenerated.
 - **Gateway.** `GET /v1/gateway`'s `chain_uid` for an EVM or Hedera chain is the derived word (the field's value changes; one
   operator note, §10).
 - **Non-EVM.** The adapters are unchanged: each keys its chain by `network` and compares the family's native identity with the
@@ -368,7 +382,8 @@ Status: SPECIFIED.
 - **`scaas-sdk`, non-EVM**: the chain profile's `chain_uid` is the word of §9 and can no longer be decoded into the native
   identity. Each family's `FamilyParams` names its identity in the family's own text form, as named, typed fields:
   - existing variants gain a field: Solana `genesis` (base58), Sui `genesis_checkpoint` (base58), Cosmos `genesis` (hex, the
-    first block's hash); Soroban keeps `passphrase`, Aptos keeps `chain_id`;
+    first block's hash) and `initial_height` (`u64`, ≥ 1 in `fits`: the height of that block, which is not 1 on a chain
+    restarted from an exported genesis); Soroban keeps `passphrase`, Aptos keeps `chain_id`;
   - **new variants** (the enum has Cosmos, Aptos, Solana, Soroban, Sui and Substrate today; NEAR and Algorand profiles carry
     `family_params: None`, and no GRAM identity is anywhere in the SDK): `Near { genesis }` (base58), `Algorand { genesis }`
     (base64), `Ton { zero_state_root, zero_state_file }` (base64, as GRAM's configuration spells them). `fits` gets their form
@@ -380,8 +395,12 @@ Status: SPECIFIED.
     are compiled in (the derivation needs only `scaas_ua` and a base58, base64 or hex decode).
   - `Sdk::open` refuses two profiles with one `chain_uid` (`Argument`); today only a repeated `key` is refused.
   - The family clients are named by the native identity, as now, and their RPC probes compare what they compare today. Two
-    probes are new, for the two families whose identity the probe does not read yet: Cosmos (the first block's hash) and GRAM
-    (the zero-state id), each "where the RPC exposes it, else the chain profile constant", CLI-RPC-03's existing rule.
+    probes are new, for the two families whose identity the probe does not read yet: Cosmos (the block hash at the profile's
+    `initial_height`, never at an assumed height 1) and GRAM (the zero-state id, TON Center v2 `getMasterchainInfo` → `init`;
+    the v3 `masterchainInfo` the client reads its head from carries no `init`), each "where the RPC exposes it, else the chain
+    profile constant", CLI-RPC-03's existing rule. They change two built sentences ("TON Center names no network", "a TON chain
+    profile has no family params"), so CLI-RPC-03 and NET-TON-11 carry a Change line and `scaas-rpc.md` and `ton.md` a
+    SPECIFIED sentence.
   - `SignedOpBlob.chain_uid` carries the word; the import check "the blob's `chain_uid` and the family's network identity equal
     the chain profile's" is unchanged in form. `check_gateways` is unchanged: it compares with the profile's word, which is now
     §9's (§6 "Non-EVM"). The SDK spec's Solana cross-check (specified, not built: the SDK has no Solana import or self-relay)
@@ -454,10 +473,10 @@ The label is the chain profile's family id as the node's configuration and `GET 
 | Solana (`solana`) | genesis hash, base58-decoded | 32 | `getGenesisHash` | the same hash (`Config.network`) |
 | NEAR (`near`) | genesis hash, base58-decoded | 32 | `status` → `genesis_hash` | the same hash |
 | Algorand (`algorand`) | genesis hash, base64-decoded | 32 | `GET /v2/transactions/params` → `genesis-hash` | the same hash (`global GenesisHash`) |
-| Sui (`sui`) | genesis checkpoint digest, base58-decoded (not `Root.network`, a label an admin sets once) | 32 | checkpoint 0's `digest` (`sui_getCheckpoint("0")`); the probe the clients run today, `chainIdentifier`, is its first 4 bytes | `Root.network` (weaker) |
-| Cosmos (`cosmos`) | genesis hash: the block hash of the chain's first block (not `sha256(chain_id)`; a chain id repeats, [NET-COS-07](../../networks/cosmos.md#NET-COS-07)). CometBFT serves the genesis document but no hash of it; the first block's hash is the genesis-level hash a node serves, and it commits to the chain id, the genesis time, the initial validators and the genesis app hash | 32 | CometBFT `block?height=<initial_height>` → `block_id.hash` | `env.block.chain_id` (weaker) |
+| Sui (`sui`) | genesis checkpoint digest, base58-decoded (not `Root.network`, a label an admin sets once) | 32 | checkpoint 0's `digest` (`sui_getCheckpoint("0")`); JSON-RPC's `sui_getChainIdentifier` is its first 4 bytes; the SDK's GraphQL probe already compares the whole digest | `Root.network` (weaker) |
+| Cosmos (`cosmos`) | genesis hash: the block hash of the chain's first block (not `sha256(chain_id)`; a chain id repeats, [NET-COS-07](../../networks/cosmos.md#NET-COS-07)). CometBFT serves the genesis document but no hash of it; the first block's hash is the genesis-level hash a node serves, and it commits to the chain id, the genesis time, the initial validators and the genesis app hash | 32 | CometBFT `block?height=<initial_height>` → `block_id.hash`, `initial_height` from the chain profile | `env.block.chain_id` (weaker) |
 | Aptos (`aptos`) | `chain_id`. Aptos exposes no genesis-level hash that every node keeps serving: ledger info carries none, and the genesis transaction (version 0) is gone from a pruned node. The one-byte `chain_id` is the strongest identity available | 1 | `GET /v1` (ledger info) → `chain_id` | the same `chain_id` |
-| GRAM (`ton`) | zero-state hash of the masterchain: root hash, then file hash (not 32 zero bytes) | 64 | `getMasterchainInfo` → `init.root_hash`, `init.file_hash` (liteserver; the HTTP API the SDK uses is confirmed to serve `init` at the build, plan T7b) | the global id (weaker) |
+| GRAM (`ton`) | zero-state hash of the masterchain: root hash, then file hash (not 32 zero bytes) | 64 | `getMasterchainInfo` → `init.root_hash`, `init.file_hash` (a liteserver, and TON Center v2 `/api/v2/getMasterchainInfo`, confirmed at the build, plan T7b; not the v3 call the SDK's probe uses today) | the global id (weaker) |
 
 What the rule gives, and its limits:
 
@@ -471,19 +490,34 @@ What the rule gives, and its limits:
   signature that replays between two such chains is stopped by the profile and blob checks off chain, not by the contract;
   that is as today.
 - Aptos has only its `chain_id`: every Aptos localnet (4) has one word, as their signatures already cannot tell them apart.
+  The same holds for Soroban: a test network reset under an unchanged passphrase keeps its network id and so its word.
+- The node neither derives nor checks a non-EVM word in this round (§6); the checks named here are the SDK's.
 - A pruned node that no longer serves the genesis-level read (Cosmos's first block) leaves the identity a chain profile
   constant, checked only for the profile's own consistency: CLI-RPC-03's existing rule for a family identity the RPC does not
   expose.
 
 **Helper and vectors.** Rust: `scaas_ua::chain_uid_family(label: &str, identity: &[u8]) -> [u8; 32]`, over `chain_uid_raw`
 (§3), outside every feature; Python: `chain_uid_family(label, identity)` beside `chain_uid` in `deploybook.py`, for the
-generator. No Solidity helper: no contract derives a non-EVM word. The non-EVM rows of `chain_uid.json` are
-`{name, family, identity, genesisHash, chainId, chainUid}` (`identity` as `0x` hex of the row's width, `chainId` the zero
-word), one per family from a fixed test identity or the family's own vector file where it has one: every reader of the base
-helper checks them through `genesisHash` and `chainId`, and the readers with the family helper also check
-`genesisHash = sha256(label ‖ 0x00 ‖ identity)`. Negative rows: `other-family` (one 32-byte identity under `solana` and under
-`near`: two different words, each row's `wrongChainUid` the other's), `no-label` (the raw identity as `genesisHash`),
-`label-without-separator`, `sha256-of-identity-only`, `label-upper-case`.
+generator. No Solidity helper: no contract derives a non-EVM word. A kept command beside `chain-uid` prints a non-EVM word for a profile author:
+`python3 -I script/deploybook.py chain-uid-family <label> <identity hex>`.
+
+**Known answer.** Identity `00 01 … 1f` (32 bytes): under `solana`, `genesisHash` =
+`0x1153638ea07aa8f849d62a18a02d97a94ea6f0df5a9fd46035979b657cbd025c` and `chain_uid` =
+`0x6e535a2187d121e2de7435660d0362247b9c298a748da5e113f3ead96029ca71`; under `near`, `genesisHash` =
+`0x865d5fbc39872c301c27f2b0cff2714cba98dc3198d1a7b373ad09be16958f25` and `chain_uid` =
+`0xadd4cb9389d411f7b216da5cdf409931b38ab9be282398100e5ff95a00c2c6ae`. Computed by the writer and, independently, by the
+re-review, with `eth.py`'s Keccak and `hashlib`. The generator asserts both words before it writes a family row.
+
+**Rows.** The non-EVM rows of `chain_uid.json` form a section of their own, `family`, with its own `positive` and `negative`
+counts, and are checked **only through the family helper** (Rust, Python). The base readers (Solidity, `zether-prover`) do not
+read that section and assert, with a literal, the number of rows that are not theirs.
+
+- Positive: `{name, family, identity, chainUid}` (`identity` as `0x` hex of the row's width), one per family from a fixed test
+  identity or the family's own vector file where it has one, and the two known-answer rows above.
+- Negative: `{name, mistake, family, identity, wrongChainUid}`: the reader is handed the label and the identity, never a
+  `genesisHash`, so a wrong helper can produce `wrongChainUid` and the row can fail. `other-family` (the known-answer identity
+  under `solana` with `wrongChainUid` the `near` word, and the reverse), `no-label` (the raw identity as `genesisHash`),
+  `label-without-separator`, `sha256-of-identity-only`, `label-upper-case`.
 
 ## 10. Docs
 
@@ -492,7 +526,8 @@ replace "the genesis hash" by "`chain_uid` ([NET-ALL-22](../../networks/README.m
 the chain id", and keep no copy of the formula (one rule, one place). Each changed sentence carries SPECIFIED until its code
 lands; a sentence that describes built code says "as built". `node/ops.md` carries one operator note: the value of
 `[[chains]] chain_uid`, of the verifier's `chain_uid` and of the gateway's `chain_uid` field changes for every EVM and Hedera
-chain, and a profile that keeps the raw hash is refused by name. NET-ALL-22 carries the non-EVM rule and its table (§9), marked
+chain, and a profile that keeps the raw hash is refused by name; a non-EVM profile's `chain_uid` changes too, for SDK profile
+authors and for a node profile that sets one. NET-ALL-22 carries the non-EVM rule and its table (§9), marked
 SPECIFIED with the as-built word (the family's raw identity) named beside it.
 
 ## 11. The testnet reset

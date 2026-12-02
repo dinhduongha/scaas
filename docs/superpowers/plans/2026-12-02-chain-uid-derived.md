@@ -235,7 +235,8 @@ the derived word. The node e2e is not a T3 gate: the node still compares the raw
 - `clients/scaas-rpc/src/evm.rs`: `EvmPool::uid` derives `scaas_ua::chain_uid(block0, chain_id)` with the pool's configured chain
   id and compares it with the pin; the refusal reads "RPC block 0 {g} with chain id {id} derives {w}, not chain_uid {p}" and, when
   `p == g`, adds "the pin is the raw block 0 hash; chain_uid is the derived word (NET-ALL-22)"; no pin: the derived word is the
-  chain's. `same_chain` derives before comparing, on both branches (the pin, and the word `uid` kept), after its existing
+  chain's. `same_chain` derives the endpoint's block 0 before comparing it with the pin or with the word `uid` kept; with
+  neither, its third source stays raw against raw (the endpoint's block 0 and endpoint 0's), all after its existing
   `eth_chainId` comparison: the chain id is the configured one, which the endpoint's `eth_chainId` must equal first (spec §6).
   The checkpoint path for a pruned endpoint unchanged.
 - `scaas-node/src/config.rs`: `check_chain_pairs` refuses two profiles with one `chain_uid`, over every profile that sets one
@@ -255,7 +256,7 @@ the derived word. The node e2e is not a T3 gate: the node still compares the raw
     from T6 because T4's gate runs that suite);
   - **vector-pinned** (the pin is a frozen vector word): the fake serves no block 0 and a fixed checkpoint block, and the
     endpoint names that checkpoint — the existing T13 S16 path, nothing new in `EvmPool` (node `gateway.rs` 1195–1244,
-    `guard.rs` `block0_of` and its callers at 2898, 2947, 3179, 3310, 5043, 5227, 5436). The node gets a `#[cfg(test)]`
+    `guard.rs` `block0_of` and every caller of it). The node gets a `#[cfg(test)]`
     constructor that takes built endpoints, with `Chain::with_signer` on the same body; no config field.
 
 Tests, red first: `evm_fakes.rs` `chain_uid_is_derived_from_block_zero_and_a_raw_pin_is_refused` (replaces
@@ -271,7 +272,8 @@ id refused, under its own accepted.
 Mutants: `same_chain` comparing raw block 0, on the pinned branch and on the kept-word branch (two mutants); `uid` deriving with
 chain id 0; `uid` returning the raw block 0 when unpinned; `check_private` comparing raw; `check_private` comparing keys;
 `private_rows` reading `chainUid` instead of `genesisHash`; the private check dropped from `check_resolved_pair`;
-`check_chain_pairs` keyed on the old pair; the `CHAIN_UID_RAW` check dropped.
+`check_chain_pairs` keyed on the old pair; the `CHAIN_UID_RAW` check dropped; `same_chain`'s third source derived on one side only
+(killed by a test: an unpinned pool, before `uid` ran, keeps a second endpoint that serves the same block 0).
 
 Gates: `scaas-rpc` `capped cargo test` (all features as CI runs them) and `cargo clippy --all-targets -- -D warnings`;
 `scaas-node` `capped cargo test` alone (6 GB) and clippy; `cargo test --test e2e -- --ignored` locally on anvil, against a T3
@@ -290,9 +292,12 @@ Gates: `capped cargo test` of both crates (features as CI), clippy.
 
 ## T6 — client test fixtures (EVM)
 
-No source change (pass-through, spec §2.4). After the grep of the global constraints, each fixture is put in T4's two classes:
-free word (a genesis word and its derived word through `scaas_ua::chain_uid`) or vector-pinned (no block 0, a checkpoint in the
-list entry, `EndpointConfig.checkpoint`). Known sites: `scaas-sdk` (`tests/common/fake_chain.rs` and its users, `dex.rs`,
+No change to shipped code (pass-through, spec §2.4). One test-only addition in the SDK (spec §6 "Fixtures"): the cargo feature
+`test-fixtures`, off by default and in no binding or release build, with one `#[doc(hidden)]` opener that takes a checkpoint per
+EVM endpoint; `pqchat-core`, `pqvault-core` and `scaas-cli` enable it in `dev-dependencies` only. No field on the public
+`EndpointConfig`, no binding regenerated. After the grep of the global constraints, each fixture is put in T4's two classes:
+free word (a genesis word and its derived word through `scaas_ua::chain_uid`) or vector-pinned (no block 0, a checkpoint
+through that opener). A test asserts the default build has no such opener (the feature is off). Known sites: `scaas-sdk` (`tests/common/fake_chain.rs` and its users, `dex.rs`,
 `wallet_ops.rs`, `handoff.rs`, `admin_tests.rs`, `msig_tests.rs`, `account_ops.rs`, `app_core.rs`, `e2e.rs`, `wallet.rs`,
 `evm_chain_profiles.rs`, and the binding test `bindings/dart/test/e2e_test.dart` 59–64, which reads block 0 as `chainUid`),
 `pqchat-core` (`tests/common/chain.rs`, `common/sdk.rs`), `pqvault-core` (`tests/e2e.rs`), `scaas-cli` (`tests/e2e.rs`,
@@ -302,13 +307,15 @@ list entry, `EndpointConfig.checkpoint`). Known sites: `scaas-sdk` (`tests/commo
 ## T7a — SDK non-EVM profiles: Soroban, Solana, NEAR, Algorand
 
 - Helper (spec §9): `scaas_ua::chain_uid_family(label, identity)` over `chain_uid_raw`, outside every feature, and
-  `chain_uid_family` in `deploybook.py` for the generator. `chain_uid.json` gains these four families' rows
-  (`{name, family, identity, genesisHash, chainId, chainUid}`: Soroban from the standalone passphrase of
-  `families/soroban.json`; NEAR and Algorand from the test genesis words of their family vector files; Solana from a fixed test
-  word, its vector file holds PDA rows only) and the negative rows `other-family` (one identity under `solana` and under
-  `near`), `no-label`, `label-without-separator`, `sha256-of-identity-only`, `label-upper-case`; the counts and every reader's
-  literal move. Every base-helper reader (Solidity, Python, Rust, `zether-prover`) checks the new rows through `genesisHash`
-  and `chainId`; the Rust and Python family helpers also check `genesisHash`.
+  `chain_uid_family` in `deploybook.py` for the generator, with the kept CLI `chain-uid-family <label> <identity hex>`.
+  `chain_uid.json` gains its `family` section (spec §9 "Rows") with these four families' positive rows
+  (`{name, family, identity, chainUid}`: the two known-answer rows of spec §9, identity `00 … 1f` under `solana` and `near`;
+  Soroban from the standalone passphrase of `families/soroban.json`; NEAR and Algorand from the test genesis words of their
+  family vector files) and the negative rows `{name, mistake, family, identity, wrongChainUid}`: `other-family` (both
+  directions), `no-label`, `label-without-separator`, `sha256-of-identity-only`, `label-upper-case`. The generator asserts
+  the two literals of spec §9 (`0x6e535a21…ca71`, `0xadd4cb93…c6ae`) before it writes a family row. The section is checked only
+  through the family helper (Rust `tests/chain_uid.rs`, Python); the base readers (Solidity, `zether-prover`) assert with a
+  literal the count of rows that are not theirs, and their own counts do not move.
 - `clients/scaas-sdk/src/config.rs` `FamilyParams`: Solana gains `genesis` (base58); **new variants** `Near { genesis }`
   (base58) and `Algorand { genesis }` (base64); Soroban keeps `passphrase`. `fits` gets their form checks (exactly 32 decoded
   bytes). A public enum changes shape: the uniffi and wasm forms and every generated binding (`bindings/`,
@@ -323,7 +330,8 @@ list entry, `EndpointConfig.checkpoint`). Known sites: `scaas-sdk` (`tests/commo
   so there is no such code to change).
 
 Tests red first: per family, a profile built from the KAT row (the native identity in, the row's `chainUid` as the pin) opens;
-the old shapes are refused (`chain_uid` = the raw identity or `sha256(passphrase)`; `family_params: None`); malformed identities
+the old shapes are refused (`chain_uid` = the raw identity or `sha256(passphrase)`; `family_params: None`); the helper ignoring
+its label fails `other-family` (a mutant); malformed identities
 are refused (31 and 33 bytes, hex in a base58 field, base58 in Algorand's base64 field); one word in two profiles refused;
 `tests/soroban_ops.rs`' fake gateway announces the ruled word and a gateway announcing the raw network id is left out
 (`ChainProfileMismatch`). Mutants: the `chain_uid` check removed; the `None` refusal removed; another family's label; the label
@@ -334,22 +342,27 @@ these four (machine only, ARCH-POS-32).
 
 ## T7b — SDK non-EVM profiles: Sui, Cosmos, Aptos, GRAM
 
-First step, no edit: on the family localnets, confirm the two reads spec §9 names and the SDK does not make yet: CometBFT
-`block?height=<initial_height>` → `block_id.hash` (Cosmos) and `getMasterchainInfo` → `init.root_hash`, `init.file_hash` through
-the HTTP API the SDK's GRAM client uses. If that API does not serve `init`, the task stops and reports (the identity is ruled;
-how the SDK reads it is not assumed).
+First step, no edit: on the family localnets, confirm the two reads spec §9 names and the SDK does not make yet. Cosmos:
+CometBFT `block?height=<initial_height>` → `block_id.hash`, 32 bytes, the same on two reads and after a node restart. GRAM:
+TON Center v2 `/api/v2/getMasterchainInfo` → `init.root_hash`, `init.file_hash` (the v3 `masterchainInfo` the SDK's probe reads
+today has no `init`). Each read has two outcomes: served as stated, the task goes on; not served, or in another shape, the
+task stops and reports (the identity is ruled; how the SDK reads it is not assumed). A localnet starts at height 1, so the
+`initial_height` ≠ 1 case is covered by a fake endpoint in the tests below, not by this step.
 
 - `chain_uid.json` gains the four families' rows (Sui a fixed test digest; Cosmos a fixed test block hash; Aptos chain id 4,
   one byte; GRAM a fixed 64-byte zero-state id) and a negative row `aptos-as-32-bytes` (the id zero-padded to 32 bytes).
 - `FamilyParams`: Sui gains `genesis_checkpoint` (base58) and `lib.rs` 603 stops decoding `chain_uid`; Cosmos gains `genesis`
-  (hex, 32 bytes); Aptos keeps `chain_id`; **new variant** `Ton { zero_state_root, zero_state_file }` (base64, 32 bytes each).
+  (hex, 32 bytes) and `initial_height` (`u64`, ≥ 1 in `fits`); Aptos keeps `chain_id`; **new variant** `Ton { zero_state_root, zero_state_file }` (base64, 32 bytes each).
   `fits`, bindings, the `None` refusal and the `Sdk::open` check as T7a.
-- `scaas-rpc` probes: Cosmos compares the first block's hash and GRAM the zero-state id with the configured identity where the
+- `scaas-rpc` probes: Cosmos compares the block hash at the profile's `initial_height` (never an assumed 1) and GRAM the
+  zero-state id (v2 `getMasterchainInfo` → `init`) with the configured identity where the
   endpoint serves them (an endpoint that does not: the profile constant, CLI-RPC-03's rule; the existing `node_info.network`
   and Sui `chainIdentifier` probes stay). Doc comments (`lib.rs` 595, `config.rs` 179–185, `wallet/families/sui.rs` 3).
 
 Tests, mutants and gates in the shape of T7a, plus: a Cosmos endpoint with the right chain id and another first-block hash is
-dropped; a GRAM endpoint with another zero state is dropped; mutants on each new probe comparison.
+dropped; a Cosmos chain with `initial_height` ≠ 1 (a fake that serves no block 1) is identified by the block at its
+`initial_height`, with the mutant "the probe reads height 1"; a GRAM endpoint with another zero state is dropped; mutants on
+each new probe comparison; `initial_height` 0 refused by `fits`.
 
 ## T8 — non-EVM families
 
@@ -365,7 +378,8 @@ runs for a docs-only change.
 As each task lands: its sentences marked SPECIFIED become BUILT with the commit — NET-ALL-22 (the EVM rule with T1–T4; each
 non-EVM row with T7a or T7b, a row not yet built stays SPECIFIED), NET-ALL-25, CTR-GEN-05, CTR-TOK-29, NET-EVM-05, NET-EVM-13,
 NODE-GW-07, `store.md`, `submit-lanes.md`, `ops.md` (the PQZ profile check and the operator note), CLI-UAL-32, CLI-APP-22,
-`scaas-rpc.md`, `scaas-sdk.md` (CLI-SDK-15 names which families are built), `accounts.md`, `settlement.md`,
+`scaas-rpc.md` (the EVM line, and the Cosmos and GRAM probes with T7b), `ton.md` (NET-TON-11, with T7b), `scaas-sdk.md`
+(CLI-SDK-15 names which families are built), `accounts.md`, `settlement.md`,
 `pq-zero-knowledge.md`, `zether.md`, `hedera.md`, `solana.md` (NET-SOL-01), `pqchat-core.md`, `architecture.md`,
 `integration-odoo-example.md`, the SDK spec's note; the decision entries' status (the three Changes of 2026-12-02 and the pointer
 lines under the entries they name) becomes BUILT with the commits; `smartcontracts/vectors/README.md`; `COMPLETED.md`.
@@ -377,7 +391,8 @@ The `scaas-review` skill, every dimension of `docs/review.md` §5 (ARCH-POS-22):
 scripts, node and `scaas-rpc`, SDK, reference readers), a cross-layer area (every producer and checker agrees on the word, the
 KAT read everywhere), a cryptography area (the encoding, domain separation of the tag, the family label's collision argument), an
 adversarial area (a sibling chain with one genesis and another chain id, a pruned RPC, a forged `CHAIN_UID`, a configured factory
-on a chain without a provable genesis, a raw pin). Fable and Codex. Re-review after every fix round until no P0, P1 or P2 is open.
+on a chain without a provable genesis, a raw pin). Reviewers per ARCH-POS-36: a fresh Fable agent, never the writer; Codex only
+when the owner asks. Re-review after every fix round until no P0, P1 or P2 is open.
 
 ## T11 — round-end matrix
 
