@@ -202,6 +202,10 @@ merge: the owner says so.
     `OP_POOL_WITHDRAW_HIDDEN`, `OP_POOL_NOTE_OUT`, `OP_POOL_RAGEQUIT`; `PoolName::norm` maps a token's four options to
     the op's variant (a letter the op does not vary on is 0); `preimage`, `op_tag` and `stmt_len` normalise. R-lint on
     `pqz-stmt` also allows its pre-existing `clippy::chunks_exact_to_as_chunks` and `clippy::assertions_on_constants`.
+24. **(Tasks 3-4)** The local PQZ forge matrix is `at-set.sh <set> sensitive` at the four sets, one lane at a time
+    (a whole-directory `at-set.sh <set> test` exceeds `capped`'s 3 GB: killed, rc 143); every directory at every set
+    runs in CI's `ci-full` dispatch at the round's end. The plugin's `Provisional_schedule` filter runs against each
+    set's `pqz-ffi` release library built in the worktree (`target/neth-<set>`, README §Another parameter set).
 
 ---
 
