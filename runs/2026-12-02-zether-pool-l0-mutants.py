@@ -23,6 +23,15 @@ NOTE = f"{POOL}/src/note.rs"
 ZP = "clients/zether-prover"
 PLONK = f"{POOL}/src/plonk"
 DEP = f"{POOL}/src/circuit/deposit.rs"
+WD = f"{POOL}/src/circuit/withdraw.rs"
+GAD = f"{POOL}/src/circuit/gadgets.rs"
+
+
+def w8(name, file, old, new, test):
+    """A Task 8 mutant: a value the relation fixes made free (or a constraint dropped), killed by its cheat test."""
+    return (name, [(file, old, new)], f"{R_POOL} --test withdraw {test}", test)
+
+
 # R-pool-wasm; the caller exports WASM_BINDGEN (the CLI 0.2.130), as CI's job does
 R_WASM = f"cd {POOL} && CARGO_BUILD_JOBS=2 CARGO_INCREMENTAL=0 CAPPED_MEM=3G ../../../scripts/capped ./wasm-smoke.sh"
 R_ZP = f"cd {ZP} && CARGO_INCREMENTAL=0 CAPPED_MEM=3G ../../scripts/capped cargo test --locked --offline --release -j2 --lib"
@@ -177,6 +186,54 @@ TASKS = {
             [(DEP, "    gadgets::selector_exercise(&mut c)?;\n", "")],
             f"{R_POOL} --test deposit every_selector_live",
             "is the identity",
+        ),
+    ],
+    "8": [
+        w8(
+            "w-drop-owner",
+            WD,
+            "    let a = h.hash2(&mut c, tag::OWNER, nk, zero)?;\n",
+            "    let a = c.create_variable(cheat.owner.unwrap_or(crate::note::owner(wit.nk)))?;\n",
+            "cheat_owner",
+        ),
+        w8("w-drop-bitcheck", GAD, "    c.enforce_bool(b)?;\n", "", "cheat_path_bit_two"),
+        w8(
+            "w-drop-index-pack",
+            WD,
+            "    let index = gadgets::pack_index(&mut c, &bit_vars)?;\n",
+            "    let index = c.create_variable(cheat.index_nf.unwrap_or(Fr::from(wit.index)))?;\n",
+            "cheat_index_free",
+        ),
+        w8(
+            "w-drop-poolid",
+            WD,
+            "        &[Fr::one(), Fr::from(1u64 << 32), Fr::zero(), Fr::zero()],\n",
+            "        &[Fr::one(), Fr::zero(), Fr::zero(), Fr::zero()],\n",
+            "cheat_nf_no_pool_id",
+        ),
+        w8("w-drop-range-change", WD, "    gadgets::range64(&mut c, change)?;\n", "", "cheat_change_range"),
+        w8(
+            "w-drop-fee",
+            WD,
+            "    let spent = c.add(w, fee)?;\n",
+            "    let spent = c.add(w, zero)?;\n",
+            "cheat_fee_not_in_change",
+        ),
+        w8(
+            "w-drop-change-owner",
+            WD,
+            "    let p2 = h.hash2(&mut c, tag::PAIR, a, rho2)?;\n",
+            "    let aw = c.witness(a)?;\n    let a2 = c.create_variable(cheat.owner2.unwrap_or(aw))?;\n"
+            "    let p2 = h.hash2(&mut c, tag::PAIR, a2, rho2)?;\n",
+            "cheat_change_owner",
+        ),
+        w8(
+            "w-drop-assoc-label",
+            WD,
+            "        let al = h.hash2(&mut c, tag::ASSOC, label, zero)?;\n",
+            "        let lab = c.create_variable(cheat.assoc_label.unwrap_or(wit.label))?;\n"
+            "        let al = h.hash2(&mut c, tag::ASSOC, lab, zero)?;\n",
+            "cheat_assoc_label",
         ),
     ],
 }
