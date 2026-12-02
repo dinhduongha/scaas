@@ -84,16 +84,53 @@ path), never below it (Codex S-5, Fable F8-7); on an `msig` UA every tier is the
 **Any inference from the tier's material plus public chain data and the deliveries and openings it can decrypt is
 possible; the spec claims nothing further.** The owner-ruled limits stand as the overview's ruling 17 states them:
 under `CREATOR` an incoming key sees the received lines (review F-1), a per-version key covers only the pools of its
-version (review Z-1), and a pool dedicated late only from the dedication point. **Authority:** a withdraw or a `C0`
-ragequit proves the chain from `ask`, so it needs the spend key; a `C1` ragequit proves no key, only the note's
-opening `(v, β, a, ρ)`; executing any ragequit needs the depositor's `poolAuth` (the payout is the depositor's,
-PQP-30). **The API refuses** (handle restrictions, which bind this API and not an exported key's bytes): every view
+version (review Z-1), and a pool dedicated late only from the dedication point. A `C1` ragequit proves no key, only
+the note's opening `(v, β, a, ρ)` (its execution: G6 below). **The API refuses** (handle restrictions, which bind this API and not an exported key's bytes): every view
 handle refuses proving and signing (`AnonTierRefused`), an incoming handle returns no nullifier and no `ρ`, and no
 handle exports above its tier (PQP-126). **The witness's sources** (Codex S-5): `ask` from `poolSeed`; `nk` from
 `fvkSeed`; `d_0` (an own note's address) from the unversioned `ivkSeed`; `d_k` (`k ≥ 1`) from `ivkSeed_v` of the
 version the address was issued under; the note's opening from `fvkSeed`'s derivations for an own deposit or change,
 and for a received note from its authenticated delivery (opened with its version's payment KEM seed, below the KEM
-root; PQP-81) or an imported opening (PQP-92), its `ρ` chosen by its sender. Tag 3's sponge `H_3(nk)` is retired; tag 3 is now a tagged
+root; PQP-81) or an imported opening (PQP-92), its `ρ` chosen by its sender.
+
+**Guarantees** (owner 2026-12-02, recorded with call 118's withdrawn tables): what a tier **cannot compute** from
+its material, each with its assumption and its test; computability only, never a claim about what a holder learns
+from public data.
+
+- **G1** No view key computes a withdraw proof or a `C0` ragequit proof, and none signs: each proof proves the chain
+  from `ask`, which no view tier holds, and the UA's signing keys are not pool material. Assumption: `ak = H_13(ask)`
+  is one-way (tag 13's preimage resistance) and the circuit binds the key chain. Test: the wrong-`ask` witnesses (a
+  complete witness with a wrong `ask` and the correct `ak`, refused by the intact circuit) and their
+  drop-the-constraint mutants at every variant that proves the chain: `cheat_ak` (the L0/L1 plan's Task 10),
+  `cheat_h_ak` (Task 13), `cheat_rq_ak` (Task 14); the signing keys' absence by G2's field test.
+- **G2** No tier computes a higher tier's key: an incoming key no `nk`, `ak` or `ask`, a full key no `ask`.
+  Assumption: `o = C_14(ak, nk)` one-way in `ak` and `nk` (tag 14), `ak` one-way in `ask`, HKDF one-way from
+  `poolSeed` to `fvkSeed` to `ivkSeed`. Test (new): `view_key_fields_by_tier`, each tier's wire form (PQP-126) decoded
+  holds exactly its row of PQP-126's table and no value of a higher tier or a signing key, against the derivation rows
+  (§15 of the overview).
+- **G3** A per-version incoming key computes neither the root `ivkSeed`, the KEM root nor another version's
+  `ivkSeed_v` or KEM seed. Assumption: HKDF one-way from the root to each version (review Z-1). Test: §15's scope
+  test (a per-version key opens nothing delivered under another version; the shared key opens both).
+- **G4** Under `LINEAGE` an incoming key cannot compute the nullifier `C_10(ρ, nk)` of a received note: it needs
+  `nk` (G2). Public data may still show a spend: an accepted ragequit publishes `nf` with its leaf index, and a
+  ragequit of a change note, through `leafIndex` = a withdraw's public `changeIndex`, the withdraw that made it.
+  Test: `cheat_nf_nk` (Task 10), `cheat_h_nf_nk` (Task 13), `cheat_rq_nf_nk` (Task 14) and their mutants (the
+  nullifier takes the chain's `nk`), with G2's field test.
+- **G5** An outsider holding no key cannot link two addresses of one UA, decrypt a delivery's amounts or compute a
+  note's nullifier. Assumption: the permutation is a PRF in its secret input `o` (hash note §3.3), the hybrid KEM and
+  its AEAD are IND-CCA (PQP-81), and a nullifier's inputs `ρ` and `nk` are never public. Exception, owner-ruled:
+  published payment requests name their UA and so link their addresses (PQP-80). Test: the delivery rows' malformed
+  forms and a delivery opened under another version's seed, each dropped (PQP-119); the PRF assumption has no test
+  that could fail and rests on the hash review (PQP-10).
+- **G6** No ragequit executes without the depositor's authorization: PQP-30 checks `poolAuth` by the deposit
+  record's depositor (`AuthRejected()`). Assumption: that contract check and the depositor's signature scheme. Test:
+  §15's ragequit authorization tests, the cooperative `C0` exit and a `C1` ragequit proof from an incoming opening,
+  each refused without the depositor's `poolAuth` and accepted with it, and the mutant dropping the check, killed by
+  them.
+
+**Known disclosures (examples, not exhaustive):** the overview's list (§12).
+
+Tag 3's sponge `H_3(nk)` is retired; tag 3 is now a tagged
 compression only, so no tag is both. Each use needs preimage resistance (`ak` reveals no `ask`, `o` no `nk`) and the
 pseudorandomness of the permutation with a secret input (two address values of one UA unlinkable without `o`; hash note §3.3;
 the values alone: two published payment requests of one UA name it, so they link their addresses, the accepted

@@ -301,7 +301,7 @@ wallet rules:
 |---|---|
 | hidden deposit | that it is a hidden deposit into the pool of that token and chain; the amount and the transfer's fee; the payee (the request's recipient UA, KEM version and `a_k`) or "self"; under `LINEAGE` a deposit for another owner has no ragequit by the depositor alone (only the cooperative exit with the payee's proof, ZAP-22); under `CREATOR` that the payee's note stays revocable; under `NAMED_ASP`, for another owner, ZAP-46's lock warning; on an `msig` the attesting member and who can spend, recover and ragequit (ZAP-53) |
 | public deposit | the denomination, the payee or "self", the same mode lines |
-| ragequit | the label, the note's value, the payout to the depositor's own account by the label's source (a Zether credit or public units), that it reveals the deposit, the note and the line's earlier withdraws (§12) |
+| ragequit | the label, the note's value, the payout to the depositor's own account by the label's source (a Zether credit or public units), that it publishes the deposit and the note, can link the withdraw that created its change (public data), and that earlier hops may be inferable (§12) |
 | ASP root | the root, `seq` and the token |
 | exclusion | the label, `ref`, the chain word, that it is permanent and voids every association proof in flight |
 | payment KEM version | family 1, the version and `kemPkHash` |

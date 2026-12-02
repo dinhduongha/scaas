@@ -1707,6 +1707,19 @@ and change; a full key sees the UA's spends, changes and hidden amounts and can 
 hidden deposit against the public leaf (Q5's amount is shown unverified by the API, not hidden from the key's
 material); a public ragequit can link the withdraw that created its change. The export confirmations are drawn from
 that list, in general terms. Tests left: the API's refusals per handle and each tier's recovery of its own notes.
+Owner follow-up the same day: the important negative points stay as **guarantees of computability**, never as claims
+about what a holder learns. PQP-11 and ZAP-28 list six, each with its assumption and its test or mutant: G1 no view
+key computes a withdraw or a key-proving ragequit proof, or signs (needs `ask`; `ak` one-way; the circuit binds the
+key chain); G2 no tier computes a higher tier's key (`o` one-way in `ak` and `nk`, `ak` in `ask`, HKDF one-way); G3 a
+per-version key computes neither the root nor another version (HKDF one-way); G4 under `LINEAGE` an incoming key
+cannot compute a received note's nullifier (needs `nk`), while public data such as a ragequit's leaf index may still
+show a spend; G5 an outsider holding no key cannot link two addresses of one UA, decrypt a delivery's amounts or
+compute a nullifier (PRF, KEM, hidden inputs), except that published payment requests link their addresses; G6 no
+ragequit executes without the depositor's authorization (the contract's check). Existing tests are reused (the
+wrong-`ask` witnesses, the key-chain mutants, the scope tests); two are added (`view_key_fields_by_tier` for G2, a
+`C1` / `CREATOR` ragequit proof from an incoming opening refused without the depositor's authorization for G6). The
+ragequit privacy rows and confirmations read: it can link the withdraw that created its change (public data); earlier
+hops may be inferable.
 
 Change (controller, 2026-12-02, Codex's third L0 check and Fable's eighth round,
 `scratchpad/anonymity-o4-review-20261202-1032/codex-L0-R3.md`, `fable-R8.md`; controller calls 126-129 of the PQZ

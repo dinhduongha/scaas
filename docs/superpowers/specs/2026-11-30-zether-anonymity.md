@@ -352,7 +352,7 @@ tier's material plus public chain data and the deliveries and openings it can de
 | Public deposit | depositor UA, denomination, time, label | the leaf's owner |
 | Withdraw | recipient, leg, amount, relayer, fee, time, `validUntilBlock`, the root (its age bounds the spent leaf's index), `CREATOR`'s delivery record shows an in-pool transfer | which deposit (among the association set) |
 | Hidden-amount withdraw | recipient Zether UA, relayer, fee, time, `validUntilBlock`, the root; the auditor reads `w` from the copy whenever the withdraw carries one (`FULL` always, `OPTIONAL` when included; controller call 128); from `wMemo`, a holder of the spent note's `nsec` reads `w`, and the change value when it also holds `v` (ZAP-64, call 118): under `LINEAGE` the owner and a full view key, under `CREATOR` whoever holds that note's `ρ` (the owner, a full key, anyone whose material or deliveries give it); the recipient opens `w` from its credit | the amount, which deposit |
-| Ragequit | the deposit, the note, its value, the line's earlier withdraws | — |
+| Ragequit | the deposit, the note, its value; it can link the withdraw that created its change (public data: its `leafIndex` equals that withdraw's `changeIndex`); earlier hops may be inferable | — |
 | Exclusion | the label excluded and its `ref` | — |
 | Auditor link (on) | to the auditor: each withdraw's label, so deposit ↔ withdraw | to everyone else as without it |
 | View key (ruling 14, off chain) | to its holder only, what follows from its tier's material (ZAP-28) with public chain data and the deliveries it can decrypt (call 118; owner 2026-12-02, option a), on its token (the shared incoming and the full key also the UA's deliveries on every other Zether pool token; a per-version key only its version's, a token dedicated late from the dedication point): incoming, the notes delivered to the UA's addresses (value, label, so the depositor) and, under `CREATOR`, the received lines (ruling 14); full, the UA's notes, withdraws, changes and hidden amounts, past and future; the spec claims nothing further | to everyone else as without it |
@@ -416,7 +416,10 @@ X-4), and refusing a withdraw and a ragequit proof; by scope (review Z-1): a per
 `passed = 0` reported by the scan as unpassed (controller call 110); the cooperative ragequit of ZAP-22 with its two
 refusals (the owner's `zether_anon_ragequit_prove` refusing a shown depositor or value other than the record's,
 `Argument`, no proof; the token refusing the proof without the depositor's authorization and accepting it with it);
-each refusal with its positive control on the spend handle; proofs per circuit variant (all 16 withdraw keys, ZAP-9) under the product transcript and under a test
+a `CREATOR` ragequit proof computed by the core's prover from the opening an incoming key recovered, refused without
+the depositor's authorization and accepted with it, and the mutant dropping ZAP-22's authorization check killed by
+these two (ZAP-28's G6); `view_key_fields_by_tier` (ZAP-28's G2): each tier's wire form decoded holds exactly its row
+of ZAP-87's table and no value of a higher tier or a signing key, checked against the derivation rows; each refusal with its positive control on the spend handle; proofs per circuit variant (all 16 withdraw keys, ZAP-9) under the product transcript and under a test
 SRS marked insecure; the forged `+ r` proofs; the transcript update check of our contribution and the generator's output
 (keys, CP bases). Added by the spec review (A-16 and the rows it names): the association tree (inserts, an exclusion,
 inserts after it, equal to a tree rebuilt from scratch with the leaf at 0); the nullifier record, `withdrawMemos` and
