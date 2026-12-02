@@ -42,8 +42,10 @@ integration branch: `git show origin/ua-rs-sign:docs/review.md`, or `origin/dev`
 7. **Dispatch.** One reviewer per area, in parallel. The prompt is one line: "Read `<dir>/BRIEF.md`. Your area is `<X>`. Write
    `<dir>/<reviewer>-<X>.md`." Here `<reviewer>` is the tool in lower case (`fable`, `codex`, `agy`) and `<X>` is the area's
    letter, e.g. `fable-A.md`. Codex runs only when the owner asks, with the model and effort from its config.
-8. **Collect.** Write `<dir>/STATUS.md`, one row per finding, in the §5 row format. Rule on each finding: fix, reject (with a
-   reason), or ask the owner.
+8. **Collect and verify.** Write `<dir>/STATUS.md`, one row per finding, in the §5 row format. Before any fix, a fresh
+   Fable agent (neither the writer nor the reporter) challenges each P0–P2 against the tree and rules it **confirmed**,
+   **wording** or **rejected** with evidence (ARCH-POS-37, `docs/review.md` §3). Then rule on each row: fix (confirmed
+   or wording; a wording row is fixed in the text only), reject (with the verifier's reason), or ask the owner.
 9. **Fix**, task by task, on a work branch.
    - Each new check gets its test **red first**, with the red line pasted in the commit, then a mutant.
    - Gates are sized to the change (AGENTS.md "Verify").
