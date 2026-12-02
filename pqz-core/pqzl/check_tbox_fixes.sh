@@ -14,6 +14,8 @@
 #          honest proof must verify. Observation only (which bytes seed which challenge), no cheating prover.
 #          Since B-1 (review B) also the tg mutation: the V4 / V3 seeds must change and the proof must be rejected
 #          (review A's cheating prover itself is rust/tests/cheat_b1.rs, gate step rust).
+#   P6-Z34 (early audit 2026-12-02, Fable PQL-1 / PQL-2): rust/tests/fixtures/cheating/z34poc.sh, z3_over / z4_over
+#          rejected by both production verifiers, accepted by both with the z3 / z4 check removed (the controls).
 #   A-2 (review A): sv/review/review.sh dom, no two Schwartz-Zippel calls of one R_REG prove share a dom.
 # Needs build/native/libpqz.a (./build.sh native). Heavy: run under scripts/capped. Exit 0 = all fixes in place.
 set -eu
@@ -58,6 +60,21 @@ echo "z21 z21_big: proved $z21/1; production: honest accepted $hon/1, z21_big / 
 grep '||z21||' $PB/z21-norm.txt || true
 [ "$z21" = 1 ] && [ "$hon" = 1 ] && [ "$prod" = 3 ] && [ "$ctl" = 1 ] && [ "$cz1" = 1 ] && [ "$cw" = 1 ] || st=1
 res P6-Z21 $st
+# P6-Z34 (early audit 2026-12-02, Fable PQL-1 / PQL-2): rust/tests/fixtures/cheating/z34poc.sh, the z3_over / z4_over
+# proofs (past the final hash, one norm broken) rejected by both production verifiers, the honest control accepted, and
+# each accepted by both verifiers of the control with that one check removed (noz3, noz4)
+st=0
+rust/tests/fixtures/cheating/z34poc.sh >$PB/z34poc.txt 2>&1 || st=1
+zb() { sed -n "/^== $1/,/^==/p" $PB/z34poc.txt; }
+zp=$(grep -c -e '^z3_over  prove rc=0' -e '^z4_over  prove rc=0' -e '^honest   prove rc=0' $PB/z34poc.txt || true)
+zh=$(zb production | grep -c '^honest   generic ACCEPT  fast ACCEPT$' || true)
+zr=$(zb production | grep -c -e '^z3_over  generic REJECT  fast REJECT$' -e '^z4_over  generic REJECT  fast REJECT$' || true)
+c3=$(zb 'control: z3 check' | grep -c '^z3_over  generic ACCEPT  fast ACCEPT$' || true)
+c4=$(zb 'control: z4 check' | grep -c '^z4_over  generic ACCEPT  fast ACCEPT$' || true)
+echo "z34 z3_over / z4_over / honest proved $zp/3; production: honest accepted $zh/1, z3_over / z4_over rejected by both" \
+    "$zr/2; controls (z3 / z4 check removed) accept z3_over $c3/1, z4_over $c4/1"
+[ "$zp" = 3 ] && [ "$zh" = 1 ] && [ "$zr" = 2 ] && [ "$c3" = 1 ] && [ "$c4" = 1 ] || st=1
+res P6-Z34 $st
 st=0
 if [ -x $PB/sz/fs_bind ]; then
     $PB/sz/fs_bind >$PB/fs-bind.txt 2>&1 || st=1
