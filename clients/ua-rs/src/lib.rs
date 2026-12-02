@@ -290,6 +290,19 @@ pub fn keccak256(data: &[u8]) -> [u8; 32] {
     keccak(&[data])
 }
 
+/// NET-ALL-22: the chain's one word, `keccak256("scaas.chain-uid.v1" ‖ genesis ‖ chain_id_be)`, the chain id as its
+/// 32-byte unsigned big-endian word. Total (a zero genesis included). KAT: `smartcontracts/vectors/chainuid/chain_uid.json`.
+pub fn chain_uid_raw(genesis: &[u8; 32], chain_id_be: &[u8; 32]) -> [u8; 32] {
+    keccak(&[b"scaas.chain-uid.v1", genesis, chain_id_be])
+}
+
+/// [`chain_uid_raw`] with the chain id zero-extended from `u64` (an EVM chain id as `eth_chainId` gives it).
+pub fn chain_uid(genesis: &[u8; 32], chain_id: u64) -> [u8; 32] {
+    let mut id = [0u8; 32];
+    id[24..].copy_from_slice(&chain_id.to_be_bytes());
+    chain_uid_raw(genesis, &id)
+}
+
 /// SHA-256 of `data` (FIPS 180-4): for a byte format a client fixes outside a signature, such as the scaas-sdk keystore anchor
 /// (scaas-sdk spec §6.3), so no client hashes on its own (CLI-SDK-01).
 pub fn sha256(data: &[u8]) -> [u8; 32] {

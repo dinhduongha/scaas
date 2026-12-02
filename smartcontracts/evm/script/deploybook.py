@@ -10,6 +10,7 @@ BOOK_NETWORK_MISMATCH. An old book by chain id with none by the key: BOOK_OLD_NA
 the form of json.dumps(…, indent=2), the header first. script/DeployBook.sol is the same rule for the forge scripts.
   python3 -I script/deploybook.py key <chainId> <chainUid>               the key
   python3 -I script/deploybook.py path <chainId> <chainUid> [<suffix>]   deployments/<key><suffix> (default .json)
+  python3 -I script/deploybook.py chain-uid <genesisHash> <chainId>      the chain's chain_uid (NET-ALL-22)
 NET-ALL-25: chain-uids.json as read refuses a second row of one (chainId, chainUid) pair (CHAIN_PAIR_TAKEN), a private
 chain's genesis in another row or under another chain id (CHAIN_UID_PRIVATE), a row without `private` (CHAIN_ROW_PRIVATE);
 a kind keeping or checking records bound to chain_uid without the chain id (`homeChainKinds`) on a genesis another row
@@ -32,11 +33,24 @@ import re
 import sys
 
 EVM = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+sys.path.insert(0, os.path.join(EVM, "../../pqz-core/nethermind/chain"))
+from eth import keccak256  # noqa: E402  stdlib Keccak-256 (genesis-hash.py's)
+
+CHAIN_UID_TAG = b"scaas.chain-uid.v1"
 HEADER = ("key", "name", "chainId", "chainUid", "network")
 
 
 class BookError(SystemExit):
     """A named fail (the message starts with its name); uncaught, it prints the message and exits 1."""
+
+
+def chain_uid(genesis_hex, chain_id):
+    """NET-ALL-22: keccak256("scaas.chain-uid.v1" ‖ genesisHash ‖ uint256(chainId)) as 0x-hex; `chain_id` an int in
+    [0, 2^256). Total: a zero genesis is a word too (the callers refuse a missing block 0)."""
+    g = bytes.fromhex(genesis_hex[2:] if genesis_hex[:2].lower() == "0x" else genesis_hex)
+    if len(g) != 32:
+        raise ValueError(f"genesis hash is {len(g)} bytes, not 32")
+    return "0x" + keccak256(CHAIN_UID_TAG + g + chain_id.to_bytes(32, "big")).hex()
 
 
 def table():
@@ -254,6 +268,8 @@ if __name__ == "__main__":
         print(find(a[1], a[2], *a[3:]))
     elif a[:1] == ["kind-check"] and len(a) == 4:
         print(kind_check(a[1], a[2], a[3]))
+    elif a[:1] == ["chain-uid"] and len(a) == 3:  # chain-uid <genesisHash> <chainId>: the derived word (NET-ALL-22)
+        print(chain_uid(a[1], int(a[2], 0)))
     elif a[:1] == ["set-check"] and len(a) in (2, 3):
         print(set_label(a[1], *a[2:]))
     elif a[:1] == ["set-merge"] and len(a) == 5:

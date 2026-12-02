@@ -265,7 +265,27 @@ def home_chain_kinds_refused():
     assert d.kind_check("PqChat", 43112, OTHER) == "PqChat"
 
 
-for t in (avalanche_rows_resolve, pair_taken_refused, private_genesis_refused, home_chain_kinds_refused):
+def test_chain_uid_kat():
+    """NET-ALL-22: chain_uid(genesisHash, chainId) against every row of smartcontracts/vectors/chainuid/chain_uid.json; a
+    negative row's word for its inputs is not the word of its named mistake."""
+    kat = json.load(open(os.path.join(EVM0, "../vectors/chainuid/chain_uid.json")))
+    pos = neg = 0
+    for r in kat["rows"]:
+        assert d.chain_uid(r["genesisHash"], int(r["chainId"], 16)) == r["chainUid"], r["name"]
+        pos += 1
+    for r in kat["negatives"]:
+        assert d.chain_uid(r["genesisHash"], int(r["chainId"], 16)) != r["wrongChainUid"], r["mistake"]
+        neg += 1
+    assert (pos, neg) == (kat["positive"], kat["negative"]) == (16, 13), (pos, neg)
+
+
+for t in (
+    avalanche_rows_resolve,
+    pair_taken_refused,
+    private_genesis_refused,
+    home_chain_kinds_refused,
+    test_chain_uid_kat,
+):
     try:
         t()
     except BaseException as e:  # noqa: BLE001  the test's name in the failing output (the mutants' `expect`)
