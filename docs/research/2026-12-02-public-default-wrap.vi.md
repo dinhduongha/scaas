@@ -335,3 +335,11 @@ Một entry đọc underlying, dựng và encode một `TokenConfig` lồng nhau
    đó ([ARCH-POS-18](../decisions.md#ARCH-POS-18)).
 4. **Change của CTR-TOK-16:** chấp nhận một phép tra cứu chỉ ra wrap của creator công khai cho `(U, kind, d)`? Khuyến nghị
    có, diễn đạt như nguồn gốc ("bản wrap mà creator công khai đã tạo"), không bao giờ là "chính thức".
+
+**Trả lời của chủ sở hữu (2026-12-02).**
+1. Nơi tạo: **(A)**, một entry trong `OpenFactory` (không dùng creator riêng). Factory còn 312 B dưới ngưỡng `plain`;
+   size lever cho entry này do chủ sở hữu quyết, hỏi kèm số đo khi viết spec.
+2. Phần dư: **chỉ kéo phần bội**; phần còn lại ở lại với người gửi (`WrappedLib`, mọi kind wrapped).
+3. Chain không có precompile PQZ: **không có wrap PQZ public**; ở đó wrap public chỉ là Zether.
+4. CTR-TOK-16: **đồng ý** tra cứu theo nguồn gốc ("wrap do public creator tạo"), không bao giờ gọi là "official". Bit 0
+   `PAYABLE` và bit 17 `RESCUABLE` bật và khóa (`features = lockedFeatures = 0x20001`).

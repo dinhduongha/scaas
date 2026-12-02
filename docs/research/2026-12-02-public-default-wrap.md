@@ -337,3 +337,11 @@ is the owner's to approve. Under (B) the factory does not change; `PublicWrapCre
    available on that chain ([ARCH-POS-18](../decisions.md#ARCH-POS-18)).
 4. **The CTR-TOK-16 Change:** accept a lookup that names the public creator's wrap of `(U, kind, d)`? Recommended yes,
    worded as provenance ("the wrap the public creator made"), never as "official".
+
+**Owner answers (2026-12-02).**
+1. Placement: **(A)**, an `OpenFactory` entry (not the separate creator). The factory has 312 B below the `plain` line;
+   the size lever the entry needs is the owner's call, asked with measured sizes when the spec is written.
+2. Remainder: **pull only the multiple**; the rest stays with the sender (`WrappedLib`, every wrapped kind).
+3. A chain without the PQZ precompile: **no public PQZ wrap**; the public wraps there are Zether only.
+4. CTR-TOK-16: **accepted** as a provenance lookup ("the wrap the public creator made"), never "official". Bit 0
+   `PAYABLE` and bit 17 `RESCUABLE` set and locked (`features = lockedFeatures = 0x20001`) confirmed.
