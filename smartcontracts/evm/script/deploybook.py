@@ -12,6 +12,9 @@ script/DeployBook.sol is the same rule for the forge scripts. A missing or zero 
   python3 -I script/deploybook.py key <chainId> <genesisHash>               the key
   python3 -I script/deploybook.py path <chainId> <genesisHash> [<suffix>]   deployments/<key><suffix> (default .json)
   python3 -I script/deploybook.py chain-uid <genesisHash> <chainId>         the chain's chain_uid (NET-ALL-22)
+  python3 -I script/deploybook.py chain-uid-family <label> <identity hex>   a non-EVM chain's chain_uid (NET-ALL-22): the
+    label one of FAMILY_WIDTH, the identity hex of its raw bytes (base58 / base64 decoded first; Soroban's the SHA-256 of
+    the passphrase); else CHAIN_UID_FAMILY_UNKNOWN or CHAIN_UID_IDENTITY_WIDTH
 NET-ALL-25: chain-uids.json as read refuses a row whose chainUid is not chain_uid(genesisHash, chainId) or whose
 genesisHash is zero (CHAIN_UID_DERIVATION), two rows with one chainUid (CHAIN_PAIR_TAKEN), a private chain's genesisHash
 in another row whatever its chain id (CHAIN_UID_PRIVATE), a row without `private` (CHAIN_ROW_PRIVATE); a chain with no row
@@ -51,6 +54,25 @@ def chain_uid(genesis_hex, chain_id):
     if len(g) != 32:
         raise ValueError(f"genesis hash is {len(g)} bytes, not 32")
     return "0x" + keccak256(CHAIN_UID_TAG + g + chain_id.to_bytes(32, "big")).hex()
+
+
+# NET-ALL-22, the non-EVM rule (spec 2026-12-02-chain-uid-derived §9): each family's label and its identity's width in bytes
+FAMILY_WIDTH = {"soroban": 32, "solana": 32, "near": 32, "algorand": 32, "sui": 32, "cosmos": 32, "aptos": 1, "ton": 64}
+
+
+def chain_uid_family(label, identity):
+    """NET-ALL-22, non-EVM: chain_uid(sha256(label ‖ 0x00 ‖ identity), 0) as 0x-hex; `identity` the raw bytes. A label
+    outside FAMILY_WIDTH: CHAIN_UID_FAMILY_UNKNOWN; another width than the family's: CHAIN_UID_IDENTITY_WIDTH."""
+    import hashlib
+
+    if label not in FAMILY_WIDTH:
+        raise BookError(f"CHAIN_UID_FAMILY_UNKNOWN: {label!r} is none of {', '.join(FAMILY_WIDTH)}")
+    if len(identity) != FAMILY_WIDTH[label]:
+        raise BookError(
+            f"CHAIN_UID_IDENTITY_WIDTH: a {label} identity is {FAMILY_WIDTH[label]} bytes, not {len(identity)}"
+        )
+    g = hashlib.sha256(label.encode() + b"\0" + identity).hexdigest()
+    return chain_uid("0x" + g, 0)
 
 
 def table():
@@ -270,6 +292,8 @@ if __name__ == "__main__":
         print(find(a[1], a[2], *a[3:]))
     elif a[:1] == ["chain-uid"] and len(a) == 3:  # chain-uid <genesisHash> <chainId>: the derived word (NET-ALL-22)
         print(chain_uid(a[1], int(a[2], 0)))
+    elif a[:1] == ["chain-uid-family"] and len(a) == 3:  # chain-uid-family <label> <identity hex>: the non-EVM word
+        print(chain_uid_family(a[1], bytes.fromhex(a[2][2:] if a[2][:2].lower() == "0x" else a[2])))
     elif a[:1] == ["set-check"] and len(a) in (2, 3):
         print(set_label(a[1], *a[2:]))
     elif a[:1] == ["set-merge"] and len(a) == 5:

@@ -6,7 +6,8 @@ import {ChainUid} from "../../src/common/ChainUid.sol";
 
 /// NET-ALL-22: `ChainUid.derive` against every row of `smartcontracts/vectors/chainuid/chain_uid.json` (its generator:
 /// `gen_chain_uid.py`). A positive row's word is the row's `chainUid`; a negative row's word for its inputs is not the word
-/// of the named mistake. The counts checked equal the file's and the literals here.
+/// of the named mistake. The counts checked equal the file's and the literals here; the non-EVM `family` section is counted
+/// only.
 contract ChainUidKatTest is Test {
     string internal constant KAT = "../vectors/chainuid/chain_uid.json";
 
@@ -34,6 +35,13 @@ contract ChainUidKatTest is Test {
         assertEq(neg, vm.parseJsonUint(j, ".negative"), "negative count");
         assertEq(pos, 16, "positive literal");
         assertEq(neg, 13, "negative literal");
+        // the `family` section (NET-ALL-22, non-EVM) is not this reader's: only its size, a literal (spec §9 "Rows")
+        uint256 other;
+        for (; vm.keyExistsJson(j, _at("family.rows", other)); ++other) {}
+        for (uint256 i; vm.keyExistsJson(j, _at("family.negatives", i)); ++i) {
+            ++other;
+        }
+        assertEq(other, 11, "family rows, not this reader's");
     }
 
     function _at(string memory list, uint256 i) internal pure returns (string memory) {

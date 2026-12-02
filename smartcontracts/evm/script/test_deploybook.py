@@ -304,6 +304,37 @@ def test_chain_uid_kat():
     assert (pos, neg) == (kat["positive"], kat["negative"]) == (16, 13), (pos, neg)
 
 
+def test_chain_uid_family():
+    """NET-ALL-22, non-EVM: chain_uid_family against the `family` section of chain_uid.json (positive rows equal, a negative
+    row's word not its mistake's); the spec's two known answers; an unknown label and a wrong width refused by name, also
+    through the kept CLI."""
+    import subprocess
+
+    kat = json.load(open(os.path.join(EVM0, "../vectors/chainuid/chain_uid.json")))["family"]
+    pos = neg = 0
+    for r in kat["rows"]:
+        assert d.chain_uid_family(r["family"], bytes.fromhex(r["identity"][2:])) == r["chainUid"], r["name"]
+        pos += 1
+    for r in kat["negatives"]:
+        assert d.chain_uid_family(r["family"], bytes.fromhex(r["identity"][2:])) != r["wrongChainUid"], r["mistake"]
+        neg += 1
+    assert (pos, neg) == (kat["positive"], kat["negative"]) == (5, 6), (pos, neg)
+    kat32 = bytes(range(32))
+    assert d.chain_uid_family("solana", kat32) == "0x6e535a2187d121e2de7435660d0362247b9c298a748da5e113f3ead96029ca71"
+    assert d.chain_uid_family("near", kat32) == "0xadd4cb9389d411f7b216da5cdf409931b38ab9be282398100e5ff95a00c2c6ae"
+    for label in ("gram", "stellar", "SOLANA"):
+        fails("CHAIN_UID_FAMILY_UNKNOWN", d.chain_uid_family, label, kat32)
+    for label, n in (("solana", 31), ("near", 33), ("aptos", 32), ("ton", 32)):
+        fails("CHAIN_UID_IDENTITY_WIDTH", d.chain_uid_family, label, bytes(n))
+    cli = [sys.executable, "-I", os.path.join(EVM0, "script/deploybook.py"), "chain-uid-family"]
+    out = subprocess.run(cli + ["near", "0x" + kat32.hex()], capture_output=True, text=True)
+    assert out.stdout.strip() == "0xadd4cb9389d411f7b216da5cdf409931b38ab9be282398100e5ff95a00c2c6ae", out
+    out = subprocess.run(cli + ["gram", kat32.hex()], capture_output=True, text=True)
+    assert out.returncode != 0 and "CHAIN_UID_FAMILY_UNKNOWN" in out.stderr, out
+    out = subprocess.run(cli + ["aptos", "0x0404"], capture_output=True, text=True)
+    assert out.returncode != 0 and "CHAIN_UID_IDENTITY_WIDTH" in out.stderr, out
+
+
 for t in (
     shared_genesis_rows_resolve,
     derivation_checked,
@@ -313,6 +344,7 @@ for t in (
     kind_check_retired,
     row_finds_by_derived_word,
     test_chain_uid_kat,
+    test_chain_uid_family,
 ):
     try:
         t()

@@ -192,5 +192,86 @@
       "chainId": "0x0000000000000000000000000000000000000000000000010000000000000000",
       "wrongChainUid": "0x4ba27b3381ddc9438ac39aa2f5977486d634fb307aa1ff13846445671f7358df"
     }
-  ]
+  ],
+  "family": {
+    "description": "NET-ALL-22, non-EVM: chain_uid = chain_uid(sha256(label || 0x00 || identity), 0), label the family id (soroban, solana, near, algorand, sui, cosmos, aptos, ton), identity the family's raw bytes as 0x hex. Checked only through the family helper (scaas_ua::chain_uid_family, deploybook.chain_uid_family): a positive row's word is chainUid; a negative row's word for its family and identity is not wrongChainUid.",
+    "positive": 5,
+    "negative": 6,
+    "rows": [
+      {
+        "name": "solana-kat",
+        "family": "solana",
+        "identity": "0x000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+        "chainUid": "0x6e535a2187d121e2de7435660d0362247b9c298a748da5e113f3ead96029ca71"
+      },
+      {
+        "name": "near-kat",
+        "family": "near",
+        "identity": "0x000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+        "chainUid": "0xadd4cb9389d411f7b216da5cdf409931b38ab9be282398100e5ff95a00c2c6ae"
+      },
+      {
+        "name": "soroban-standalone",
+        "family": "soroban",
+        "identity": "0xbaefd734b8d3e48472cff83912375fedbc7573701912fe308af730180f97d74a",
+        "chainUid": "0xbe6d1957abfa7943f24a4b1835602b9a3616e783e11995f0ab9d7d5d9791fc9b"
+      },
+      {
+        "name": "near-vectors",
+        "family": "near",
+        "identity": "0x4c37f035e2b9c74e85a48e18e073babbcf3a9a44cc998262a11db1ef40096bfd",
+        "chainUid": "0x6c8c9deab2e0793de82d42fc57d633f0cf813e4424a8646f16269b08bcd035d1"
+      },
+      {
+        "name": "algorand-vectors",
+        "family": "algorand",
+        "identity": "0xc01a360d27c380723677550ff22ee9d74f91a44d660b97d0c990ef9e587e2a06",
+        "chainUid": "0x8028b0497397289e77a89e057a7fbbea4c325c2b638e1ab7259c99f07a3c3703"
+      }
+    ],
+    "negatives": [
+      {
+        "name": "solana-kat/other-family",
+        "mistake": "other-family",
+        "family": "solana",
+        "identity": "0x000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+        "wrongChainUid": "0xadd4cb9389d411f7b216da5cdf409931b38ab9be282398100e5ff95a00c2c6ae"
+      },
+      {
+        "name": "near-kat/other-family",
+        "mistake": "other-family",
+        "family": "near",
+        "identity": "0x000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+        "wrongChainUid": "0x6e535a2187d121e2de7435660d0362247b9c298a748da5e113f3ead96029ca71"
+      },
+      {
+        "name": "solana-kat/no-label",
+        "mistake": "no-label",
+        "family": "solana",
+        "identity": "0x000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+        "wrongChainUid": "0x5fb3c148ad068353504763d004d9bb9ecf31d9d110b00f902250c0e5ffe154f4"
+      },
+      {
+        "name": "solana-kat/label-without-separator",
+        "mistake": "label-without-separator",
+        "family": "solana",
+        "identity": "0x000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+        "wrongChainUid": "0xad1fdc7e311ce92403d012b1b79235f252e5ffc72f7059ee8ff3fd33f6948a7b"
+      },
+      {
+        "name": "solana-kat/sha256-of-identity-only",
+        "mistake": "sha256-of-identity-only",
+        "family": "solana",
+        "identity": "0x000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+        "wrongChainUid": "0x17ec1e5f603aad550dd2ed7fd81663f06f62bb445f04629aa2ab4d0acbffc5c6"
+      },
+      {
+        "name": "solana-kat/label-upper-case",
+        "mistake": "label-upper-case",
+        "family": "solana",
+        "identity": "0x000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+        "wrongChainUid": "0xee3ee7bf03cfc1fd25529c030c9ab087af980b05d5e36f75f94b55870ff8f726"
+      }
+    ]
+  }
 }

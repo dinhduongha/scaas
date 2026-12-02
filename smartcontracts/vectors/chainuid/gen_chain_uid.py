@@ -15,7 +15,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 EVM = os.path.join(HERE, "../../evm")
 sys.path.insert(0, os.path.join(EVM, "script"))
 import deploybook  # noqa: E402
-from deploybook import CHAIN_UID_TAG as TAG, chain_uid, keccak256  # noqa: E402
+from deploybook import CHAIN_UID_TAG as TAG, chain_uid, chain_uid_family, keccak256  # noqa: E402
 
 TABLE = (
     "scaas-testnet",
@@ -94,6 +94,91 @@ ON = {
 }
 
 
+# NET-ALL-22, non-EVM (spec §9 "Known answer"): identity 00 01 … 1f under solana and near, computed outside the helper
+FAMILY_KAT = bytes(range(32))
+FAMILY_LITERALS = {
+    "solana": "0x6e535a2187d121e2de7435660d0362247b9c298a748da5e113f3ead96029ca71",
+    "near": "0xadd4cb9389d411f7b216da5cdf409931b38ab9be282398100e5ff95a00c2c6ae",
+}
+ROOT = os.path.join(HERE, "../..")
+
+
+def family_identities():
+    """The `family` section's positive inputs (plan T7a): the two known answers; Soroban's network id from the standalone
+    passphrase of families/soroban.json; NEAR's and Algorand's test genesis words from their family vector files."""
+    sor = json.load(open(os.path.join(ROOT, "vectors/families/soroban.json")))
+    pp = {v["passphrase"] for v in _walk(sor) if isinstance(v, dict) and "passphrase" in v}
+    assert pp == {"Standalone Network ; February 2017"}, pp
+    (passphrase,) = pp
+    near = {
+        v["network"]
+        for v in _walk(json.load(open(os.path.join(ROOT, "near/vectors/near-vectors.json"))))
+        if isinstance(v, dict) and "network" in v
+    }
+    algo = {
+        v["network"]
+        for v in _walk(json.load(open(os.path.join(ROOT, "algorand/vectors/algorand-vectors.json"))))
+        if isinstance(v, dict) and "network" in v
+    }
+    assert len(near) == 1 and len(algo) == 1, (near, algo)
+    return [
+        ("solana-kat", "solana", FAMILY_KAT),
+        ("near-kat", "near", FAMILY_KAT),
+        ("soroban-standalone", "soroban", hashlib.sha256(passphrase.encode()).digest()),
+        ("near-vectors", "near", b(near.pop())),
+        ("algorand-vectors", "algorand", b(algo.pop())),
+    ]
+
+
+def _walk(v):
+    yield v
+    if isinstance(v, dict):
+        for x in v.values():
+            yield from _walk(x)
+    elif isinstance(v, list):
+        for x in v:
+            yield from _walk(x)
+
+
+def family_section():
+    for label, want in FAMILY_LITERALS.items():
+        assert chain_uid_family(label, FAMILY_KAT) == want, label
+    rows = [
+        {"name": n, "family": f, "identity": "0x" + i.hex(), "chainUid": chain_uid_family(f, i)}
+        for n, f, i in family_identities()
+    ]
+    i = FAMILY_KAT
+    z = u256(0)
+
+    def h(*parts):
+        return hashlib.sha256(b"".join(parts)).digest()
+
+    mistakes = [  # (name, mistake, family the reader is handed, wrong word)
+        ("solana-kat/other-family", "other-family", "solana", FAMILY_LITERALS["near"]),
+        ("near-kat/other-family", "other-family", "near", FAMILY_LITERALS["solana"]),
+        ("solana-kat/no-label", "no-label", "solana", k(TAG, i, z)),
+        ("solana-kat/label-without-separator", "label-without-separator", "solana", k(TAG, h(b"solana", i), z)),
+        ("solana-kat/sha256-of-identity-only", "sha256-of-identity-only", "solana", k(TAG, h(i), z)),
+        ("solana-kat/label-upper-case", "label-upper-case", "solana", k(TAG, h(b"SOLANA\0", i), z)),
+    ]
+    negs = []
+    for name, mistake, f, wrong in mistakes:
+        assert wrong != chain_uid_family(f, i), mistake
+        negs.append({"name": name, "mistake": mistake, "family": f, "identity": "0x" + i.hex(), "wrongChainUid": wrong})
+    return {
+        "description": (
+            "NET-ALL-22, non-EVM: chain_uid = chain_uid(sha256(label || 0x00 || identity), 0), label the family id "
+            "(soroban, solana, near, algorand, sui, cosmos, aptos, ton), identity the family's raw bytes as 0x hex. Checked "
+            "only through the family helper (scaas_ua::chain_uid_family, deploybook.chain_uid_family): a positive row's "
+            "word is chainUid; a negative row's word for its family and identity is not wrongChainUid."
+        ),
+        "positive": len(rows),
+        "negative": len(negs),
+        "rows": rows,
+        "negatives": negs,
+    }
+
+
 def main():
     for (g, n), want in LITERALS.items():
         assert chain_uid(g, n) == want, (g, n)
@@ -135,6 +220,7 @@ def main():
         "negative": len(negs),
         "rows": rows,
         "negatives": negs,
+        "family": family_section(),
     }
     with open(os.path.join(HERE, "chain_uid.json"), "w") as f:
         json.dump(out, f, indent=2)
