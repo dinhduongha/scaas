@@ -894,6 +894,12 @@ digest per statement (ZAP-70; Y-2); 211 what `nsec` reveals (ZAP-64; Y-5); 216 t
 deposit (Task 7; X-3); 217 freshness per role and one seed per call (Task 12; Y-9, Y-4); each owner: no, SPECIFIED.
 Calls 212–215 are PQZ's only.
 
+Controller calls 218–222 (2026-12-02, Codex's tenth L0 check, `codex-L0-R10.md`) are listed once in the PQZ anonymity
+spec's §17 and recorded in [ARCH-POS-31](../../decisions.md#ARCH-POS-31)'s Change; this design's side: 218 the
+deposit's digest `D`, absorbed unreduced by its Σ link and PoK and taken `mod r` by PLONK (plan P1, P2, ZAP-70; Z-1);
+219 the digest an L0 row carries, by the prover that made it (plan decision 6; Z-2); 221 P1's rule names the CP
+opening (Z-4); each owner: no, SPECIFIED. Calls 220 and 222 are PQZ's only.
+
 ## 17. Open questions for the owner
 
 - **Q1 — Where the code lives.** The spike's pool is 45,313 B, of which Poseidon ≈ 33 KB [measured]; the Zether kinds are

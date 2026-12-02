@@ -342,9 +342,10 @@ spec once wrote `be32` for 4 bytes, ZAP-53, ZAP-55); each absorb's own length wo
 zether.md §5's `absorb(label, data)` and `challenge(label)` with `init` replaced by `st = keccak256(<init string>)`;
 each absorb's `label` is the ASCII name in the table, its `data` the encoding shown; the challenge is
 `challenge("e")`, refused at 0. The `stmt` absorb is the unreduced 32-byte statement digest (ZAP-19's `ZetherPoolWithdrawCtx` for a public-amount
-withdraw, the linked circuit 1 included, ZAP-61's `ZetherPoolWithdrawHiddenCtx` for a hidden one; Codex Y-2,
-controller call 210 of the PQZ anonymity spec's §17); the PLONK proof takes the
-same digest as its public input `ctx = digest mod r` (ZAP-61), a field element (Codex X-2, controller call 194 of the
+withdraw, the linked circuit 1 included, ZAP-61's `ZetherPoolWithdrawHiddenCtx` for a hidden one, the digest of
+`ZetherPoolDepositHiddenStatement` for the deposit's Σ link and its PoK, ZAP-15; Codex Y-2, Z-1,
+controller calls 210, 218 of the PQZ anonymity spec's §17); the PLONK proof takes the
+same digest as its public input `ctx = digest mod r` (ZAP-19, ZAP-61, ZAP-15 (8)), a field element (Codex X-2, controller call 194 of the
 PQZ anonymity spec's §17).
 
 | Transcript, init string | Absorbs in order (`label`: encoding) |

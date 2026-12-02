@@ -1869,6 +1869,19 @@ detail is removed:
   counted apart; the kept-owner equality's own fixture and mutant; freshness checked per commitment role; the
   committed-circuit refusal on the deposit; §15's two `β′` items apart; PQP-33's sources of `a′`.
 
+Change (controller, 2026-12-02, Codex's tenth L0 check, `scratchpad/anonymity-o4-review-20261202-1032/codex-L0-R10.md`;
+controller calls 218-222 of the PQZ spec's §17; the owner may override; owner: no; status: SPECIFIED; the owner's
+option-a structure and the Q5 reading unchanged; no byte format or contract check moves; the plans keep properties and
+gain no signature):
+- **Zether digests** (calls 218, 219, 221; Z-1, Z-2, Z-4): the deposit's digest `D` (the EIP-712 digest of
+  `ZetherPoolDepositHiddenStatement`) is an input of its consuming call, absorbed unreduced by its Σ link and PoK and
+  taken `mod r` by PLONK, tested with `D ≥ r`; an L0 vector row's digest follows the prover that made it (a test word
+  for plain-prover rows, isolated fixtures and the deposit's input; the seeded call's own digest for a committing
+  withdraw), L2 adding rows and replacing none; P1 forbids a CP opening, not the deposit's transfer opening.
+- **PQZ tests** (calls 220, 222; Z-3, Z-5): the no-second-pass equation `x·β = 0` has its own fixture and mutant;
+  Task 7's compatibility replay reads the set's `proof_pqzh.json` alone, at each pool set's own directory, and fails
+  on zero rows.
+
 **Source.** The O4 Change of 2026-12-02 above: owner answers to the watch-only note's §9 ([research/2026-12-02-pool-watch-only.md](research/2026-12-02-pool-watch-only.md)), its option O4 and questions Q2–Q7 as proposed.
 
 <a id="ARCH-POS-32"></a>
