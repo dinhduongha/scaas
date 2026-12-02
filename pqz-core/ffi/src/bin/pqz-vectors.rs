@@ -2952,7 +2952,11 @@ fn multi_rows() -> Vec<MRow> {
             }
             f.extend([
                 ("fee", V::I(fee)),
-                ("sendCounter", V::I(3 + idx as u64)),
+                // the odd rows' counters above 2^32: the memo key takes the 32-byte word (owner 2026-12-02)
+                (
+                    "sendCounter",
+                    V::I(3 + idx as u64 + (idx as u64 % 2) * (1 << 32)),
+                ),
                 ("p", V::I(5)),
                 ("validUntilBlock", V::I(1_000_000)),
                 ("plainUsed", V::I(plain)),
@@ -3671,7 +3675,7 @@ fn generate() -> (Vec<(String, String)>, bool) {
          on) pk_a once per leg of the group, from seed_enc_g = seed_enc (g = 0) or SHAKE256(SCAAS-PQZ-ENC-GROUP-V1 || \
          seed_enc || be4(g))[0..32), ctr = its counter. memo (§5.4, CTR-PQZ-23): salt || ((u8(auditorOn) || u8(M) || \
          (be8(a_j) || UA_j)_j) XOR ks), key = HKDF-SHA256(IKM key_seed, no salt, info PQZ/memo/v1 || chainUid || \
-         token(20) || fromUA || be4(sendCounter) || salt)[32], ks = HKDF-Expand-SHA256(key, PQZ/memo/ks/v1, 2 + 40 M); \
+         token(20) || fromUA || sendCounter || salt)[32] (sendCounter the 32-byte header word; the odd rows' counters above 2^32), ks = HKDF-Expand-SHA256(key, PQZ/memo/ks/v1, 2 + 40 M); \
          memoHash = keccak256(memo). memo_open: memo open (the sender's recovery) on edited memos (resize, flip [byte, \
          bit]) of the case, result = (auditorOn, [amount, UA]) or none. stmt = the PQZL-id bytes (PQZH: bytes 32..63 \
          replaced); stmt_keccak / auth_digest per id (auth_proof as statement_transfer.json); entry_ref as op 1. Groups of S_AUD legs with the auditor (set.json \

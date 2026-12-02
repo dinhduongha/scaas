@@ -33,6 +33,13 @@ WIT = (CT + ["--features", "prove,test-hooks", "--lib", "witness"], FFI)
 UB = ([CAPPED, "pqz-core/pqzl/test/ub_test.sh", "mutant"], ".")
 WIPE = (CT + ["--features", "test-hooks", "--test", "wipe"], PR)
 HANDLE = ([CAPPED, "cargo", "test", "-j2", "--locked", "--offline", "--test", "pqz3k", "--", "handle::"], UA)
+# item 3 (d), the sendCounter word (owner 2026-12-02): the memo key, seed_enc and ownTag take the 32-byte word
+MEMO = (CT + ["--features", "prove", "--test", "recover_versions", "memo_key_takes_the_counter_word"], FFI)
+UA_T = [CAPPED, "cargo", "test", "-j2", "--locked", "--offline", "--test"]
+FACADE = (UA_T + ["facade_pqz", "transfer_and_disclosures_verify"], UA)
+STATE = (UA_T + ["facade_pqz_state"], UA)
+P3K = (UA_T + ["pqz3k"], UA)
+JS = (["node", "--test", "test/pqz-proofpath.test.js", "test/pqz-three-keys.test.js"], "clients/clientkeys")
 M = [
     # PQH-1: a check that did not run is an error, never the skip
     (
@@ -149,6 +156,73 @@ M = [
             )
         ],
         WIPE,
+    ),
+    # item 3 (d): sendCounter enters the three derivations as the 32-byte statement word, no bound
+    (
+        "sendCounter: the memo key takes the word's low 4 bytes (be4)",
+        [(FFI + "src/memo.rs", "        &header[H_SEND_COUNTER],", "        &header[H_SEND_COUNTER][28..],")],
+        MEMO,
+    ),
+    (
+        "sendCounter: seed_enc takes be4 of the counter",
+        [
+            (
+                UA + "src/facade/pqz.rs",
+                "        &u64_word(send_counter),\n",
+                "        &(send_counter as u32).to_be_bytes(),\n",
+            )
+        ],
+        FACADE,
+    ),
+    (
+        "sendCounter: the facade's ownTag takes the word's low 4 bytes",
+        [(UA + "src/facade/pqz.rs", "        &w(H_SEND_COUNTER)?[..],", "        &w(H_SEND_COUNTER)?[28..],")],
+        STATE,
+    ),
+    (
+        "sendCounter: the handle's ownTag takes be8, not the word",
+        [
+            (
+                UA + "src/pqz3k.rs",
+                "&[[0u8; 24].as_slice(), &send_counter.to_be_bytes()].concat(),",
+                "&send_counter.to_be_bytes(),",
+            )
+        ],
+        P3K,
+    ),
+    (
+        "sendCounter: the handle's gate refuses lastDebit - 1 >= 2^32 again",
+        [
+            (
+                H,
+                "                Some(n - 1)\n",
+                '                Some(u64::from(u32::try_from(n - 1).map_err(|_| Refused::Input("2^32"))?))\n',
+            )
+        ],
+        P3K,
+    ),
+    (
+        "sendCounter: clientkeys' ownTag takes the counter mod 2^32",
+        [
+            (
+                "clients/clientkeys/src/evm.js",
+                "word(sendCounter), ct)",
+                "word(BigInt(sendCounter) & 0xffffffffn), ct)",
+            )
+        ],
+        JS,
+    ),
+    (
+        "sendCounter: clientkeys' withSecretDebit refuses lastDebit - 1 >= 2^32 again",
+        [
+            (
+                "clients/clientkeys/src/pqzopen.js",
+                '        refuse("EmptyDebit: no own part, no window entry and no shieldIn");\n',
+                '        refuse("EmptyDebit: no own part, no window entry and no shieldIn");\n'
+                '      if (own && last - 1n >= 1n << 32n) refuse("Input: 2^32");\n',
+            )
+        ],
+        JS,
     ),
 ]
 

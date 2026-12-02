@@ -369,12 +369,24 @@ test("pqzKeyHandle: the planted probe never loads the secret; a mark lets the wi
       32,
       "control: the own part alone",
     );
+    // owner 2026-12-02 (final): the counter enters ownTag as the 32-byte word, no bound below 2^64: lastDebit 2^32 + 5
+    const far = { ...own };
+    far.ownTag = h.withSecretKeygen(
+      (s) =>
+        pqzOwnTag({ seed32: s, chainUid: CU[0], token: tok, fromUA: UA, sendCounter: 2n ** 32n + 4n, ...own }).ownTag,
+    );
+    assert.equal(
+      h.withSecretDebit(deb(2n ** 32n + 5n, [], far), (s) => s.length),
+      32,
+      "an own part at counter 2^32 + 4",
+    );
+    assert.throws(() => h.withSecretDebit(deb(5, [], far), () => 0), /OwnTag/, "its tag is not counter 4's");
     assert.equal(
       h.withSecretDebit(deb(0, w(MARKED)), (s) => s.length),
       32,
       "control: a first debit, the window alone",
     );
-    assert.equal(h.secretLoads, 3);
+    assert.equal(h.secretLoads, 4);
     // the own part's gates (T21 L43): no empty-window bypass; every field named
     assert.throws(() => h.withSecretDebit(deb(5, []), () => 0), /OwnRequired/, "lastDebit > 0, zero entries");
     assert.throws(() => h.withSecretDebit(deb(5, w(MARKED)), () => 0), /OwnRequired/, "lastDebit > 0, no own part");
@@ -474,7 +486,7 @@ test("pqzKeyHandle: the planted probe never loads the secret; a mark lets the wi
         "a class-3 debit of another token",
       );
     }
-    assert.equal(h.secretLoads, token ? 5 : 6, "no refusal loaded the secret");
+    assert.equal(h.secretLoads, token ? 6 : 7, "no refusal loaded the secret"); // + the own part at counter 2^32 + 4
     const o2 = pqzKeyHandle(
       SEED.map((x) => x ^ 1),
       { ...at0, token },
@@ -547,7 +559,7 @@ test("pqzKeyHandle: the planted probe never loads the secret; a mark lets the wi
       h.withSecretKeygen((s) => s.length),
       32,
     );
-    assert.equal(h.keygens, 2);
+    assert.equal(h.keygens, 3); // + the tag of the own part at counter 2^32 + 4
     // U4h-4: after wipe the honest credit that was accepted above is refused locally, never a (markable) skip
     h.wipe();
     assert.throws(() => h.withSecretKeygen(() => 0), /wiped/);

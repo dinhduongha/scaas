@@ -779,14 +779,11 @@ def hkdf_expand(prk, info, n):
 
 def memo_stream(key_seed, hw, salt, n):
     """the op 7 memo keystream (P6-ANON §5.4, CTR-PQZ-23): key = HKDF-SHA256(IKM key_seed, no salt, info "PQZ/memo/v1"
-    || chainUid || token (20 bytes) || fromUA || be4(sendCounter) || salt) (32 B); ks = HKDF-Expand-SHA256(key,
-    "PQZ/memo/ks/v1", n). hw: header words by MULTI_HEADER name. None if sendCounter >= 2^32."""
-    ctr = int.from_bytes(hw["sendCounter"], "big")
-    if ctr >= 2**32:
-        return None
+    || chainUid || token (20 bytes) || fromUA || sendCounter || salt) (32 B), sendCounter the 32-byte header word as it
+    stands (owner 2026-12-02); ks = HKDF-Expand-SHA256(key, "PQZ/memo/ks/v1", n). hw: header words by MULTI_HEADER name."""
     prk = hmac.new(bytes(32), key_seed, hashlib.sha256).digest()
     key = hkdf_expand(
-        prk, b"PQZ/memo/v1" + hw["chainUid"] + hw["token"][12:] + hw["fromUA"] + ctr.to_bytes(4, "big") + salt, 32
+        prk, b"PQZ/memo/v1" + hw["chainUid"] + hw["token"][12:] + hw["fromUA"] + hw["sendCounter"] + salt, 32
     )
     return hkdf_expand(key, b"PQZ/memo/ks/v1", n)
 
@@ -805,8 +802,6 @@ def memo_open(key_seed, hw, memo):
     if len(memo) < 58 or (len(memo) - 18) % 40:
         return None
     ks = memo_stream(key_seed, hw, memo[:16], len(memo) - 16)
-    if ks is None:
-        return None
     plain = bytes(x ^ y for x, y in zip(memo[16:], ks))
     if plain[0] > 1 or 18 + 40 * plain[1] != len(memo):
         return None

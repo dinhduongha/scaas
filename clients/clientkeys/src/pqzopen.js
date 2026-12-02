@@ -489,8 +489,8 @@ export function pqzKeyHandle(seed, { account = 0, index = 0, chainUid, token, ua
      *  every field named and required but `own`. Refused, in this order (ua-rs `PqzKeyHandle::gate`; the error names are its
      *  `Refused` names): wiped (KeyRevoked); another token than the handle's (NotThisHandle); `lastDebit > 0` without `own`
      *  (OwnRequired: no empty-window bypass); `own` at `lastDebit = 0` (Input); no `own`, no window entry and `shieldIn = 0`
-     *  (EmptyDebit; owner 2026-11-16: a first debit of `Trivial(shieldIn)` alone passes); the own part's counter `lastDebit − 1`
-     *  at or above 2^32 or its parts not of the layout's lengths (Input); more than `kMax − 2` entries, an entry of another token,
+     *  (EmptyDebit; owner 2026-11-16: a first debit of `Trivial(shieldIn)` alone passes); the own part's parts not of the
+     *  layout's lengths (Input; the counter `lastDebit − 1` has no bound, owner 2026-12-02); more than `kMax − 2` entries, an entry of another token,
      *  indexes not strictly ascending, or an entry neither skip-marked, TRIVIAL nor accepted by this handle for that token, index
      *  and bytes (Window); the own part's `ownTag` (OwnTag, constant time). Then `f(seed32)`, counted. clientkeys has no PQZ
      *  arithmetic: `f` is the binding's (ua-rs builds and decrypts `T` inside its handle). `f` must not wipe this handle. */
@@ -508,7 +508,6 @@ export function pqzKeyHandle(seed, { account = 0, index = 0, chainUid, token, ua
       if (last === 0n && own) refuse("Input: an own part on an account that never debited (lastDebit 0)");
       if (last === 0n && window.length === 0 && shield === 0n)
         refuse("EmptyDebit: no own part, no window entry and no shieldIn");
-      if (own && last - 1n >= 1n << 32n) refuse("Input: lastDebit − 1 at or above 2^32");
       if (
         own &&
         (asBytes(own.pu, undefined, "own.pu").length !== layout.pkp ||

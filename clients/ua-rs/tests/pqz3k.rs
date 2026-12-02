@@ -787,16 +787,19 @@ mod handle {
                 Some(Refused::EmptyDebit),
                 "nothing gated"
             );
+            // owner 2026-12-02 (final): no counter bound below 2^64; a counter at or above 2^32 reaches the tag check
             let mut far = deb(t1, last, own, &[]);
             far.last_debit = (1 << 32) + 1;
-            assert!(
-                matches!(h.open_debit(&far), Err(Refused::Input(_))),
-                "a counter at 2^32"
+            assert_eq!(
+                h.open_debit(&far).err(),
+                Some(Refused::OwnTag),
+                "a counter at 2^32: the tag is checked, not the width"
             );
-            far.last_debit = 1 << 32;
-            assert!(
-                !matches!(h.open_debit(&far), Err(Refused::Input(_))),
-                "control: counter 2^32 - 1 is no Input"
+            far.last_debit = u64::MAX;
+            assert_eq!(
+                h.open_debit(&far).err(),
+                Some(Refused::OwnTag),
+                "a counter at 2^64 - 2"
             );
             // owner 2026-11-16: a first debit of Trivial(shieldIn) alone
             let sh = Debit {
@@ -1233,7 +1236,8 @@ mod handle {
         let e = pqzl::enc(&[&pk], &[digits(1000)], &[0x31; 32]).unwrap();
         let (pu, pvf) = (op::pack(&e.u[..]), op::pack(&e.vs[0]));
         let seed32 = h.with_secret_keygen(|s| *s).unwrap();
-        let ctr = 4u32;
+        // owner 2026-12-02 (final): the counter is the 32-byte statement word, no bound below 2^64: counter 2^32 + 4
+        let ctr: u64 = (1 << 32) + 4;
         let k_tag = hkdf_sha256(&seed32, &[], b"PQZ/owntag/v1", 32).unwrap();
         let tag = hmac_sha256(
             &k_tag,
@@ -1241,7 +1245,7 @@ mod handle {
                 &cu[..],
                 &t1,
                 &ua,
-                &ctr.to_be_bytes(),
+                &[[0u8; 24].as_slice(), &ctr.to_be_bytes()].concat(),
                 &keccak256(&[&pu[..], &pvf[..]].concat()),
             ]
             .concat(),
@@ -1256,7 +1260,7 @@ mod handle {
             shield_in: 3,
             ..deb(
                 t1,
-                u64::from(ctr) + 1,
+                ctr + 1,
                 Some(Own {
                     pu: &pu,
                     pvf: &pvf,

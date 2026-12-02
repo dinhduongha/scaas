@@ -1252,8 +1252,8 @@ signer) and every binding through it; no opening-token "decrypt credit" entry ex
     | none, window: [{ token, index, slot, code, accepted }], shieldIn }`, refused in this order: revoked (`KeyRevoked`, first
     for every entry); another token than the handle's (`NotThisHandle`); `lastDebit > 0` without the own part (`OwnRequired`: a
     window of zero entries never skips it); an own part at `lastDebit = 0` (`Input`); no own part, no window entry and `shieldIn =
-    0` (`EmptyDebit`; a first debit of `Trivial(shieldIn)` alone passes); the own part's counter `lastDebit − 1` at or above 2^32
-    or its parts not of the set's lengths (`Input`); more than `K_MAX − 2` window entries, an entry of another token, indexes not
+    0` (`EmptyDebit`; a first debit of `Trivial(shieldIn)` alone passes); the own part's parts not of the set's lengths (`Input`;
+    the counter `lastDebit − 1` has no bound: it enters `ownTag` as the 32-byte word, owner 2026-12-02); more than `K_MAX − 2` window entries, an entry of another token, indexes not
     strictly ascending, or an entry neither skip-marked, TRIVIAL nor accepted by this handle for that token, index and bytes
     (`Window`); the own part's `ownTag` at counter `lastDebit − 1` not verifying under the handle's key, compared in constant time
     (`OwnTag`). `ua-rs` `open_debit` then builds `T` from exactly those parts and decrypts it inside the handle (`{ t, balance }`),

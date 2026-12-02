@@ -1576,8 +1576,9 @@ fn memo_hash_is_the_contracts() {
 }
 
 /// The test's 3h formulas (proof-path spec C3, C4), written from the spec and not from the facade: `memoHash = keccak256(memo ‖
-/// ownTag)`; `ownTag = HMAC-SHA256(HKDF-SHA256(seed32, "", "PQZ/owntag/v1", 32), chainUid ‖ token ‖ fromUA ‖ be32(sendCounter)
-/// ‖ keccak256(P(u) ‖ P(v_f)))`, the location from the statement's header and `P` the test's packer.
+/// ownTag)`; `ownTag = HMAC-SHA256(HKDF-SHA256(seed32, "", "PQZ/owntag/v1", 32), chainUid ‖ token ‖ fromUA ‖ sendCounter
+/// ‖ keccak256(P(u) ‖ P(v_f)))`, `sendCounter` the 32-byte statement word (owner 2026-12-02, final), the location from the
+/// statement's header and `P` the test's packer.
 fn memo_hash(memo: &[u8], own_tag: &Word) -> Word {
     scaas_ua::keccak256(&[memo, &own_tag[..]].concat())
 }
@@ -1585,14 +1586,20 @@ fn tag_message(
     chain_uid: &[u8],
     token: &[u8],
     from_ua: &[u8],
-    counter: u32,
+    counter: &[u8],
     ct_hash: &[u8],
 ) -> Vec<u8> {
     assert_eq!(
-        (chain_uid.len(), token.len(), from_ua.len(), ct_hash.len()),
-        (32, 20, 32, 32)
+        (
+            chain_uid.len(),
+            token.len(),
+            from_ua.len(),
+            counter.len(),
+            ct_hash.len()
+        ),
+        (32, 20, 32, 32, 32)
     );
-    [chain_uid, token, from_ua, &counter.to_be_bytes(), ct_hash].concat()
+    [chain_uid, token, from_ua, counter, ct_hash].concat()
 }
 fn tag_mac(seed32: &[u8], message: &[u8]) -> Word {
     scaas_ua::wallet::hmac_sha256(
@@ -1601,7 +1608,7 @@ fn tag_mac(seed32: &[u8], message: &[u8]) -> Word {
     )
 }
 fn own_tag_of(seed32: &[u8], hd: &[Word; 20], u: &[u8], v_f: &[u8]) -> Word {
-    let counter = u32::try_from(st::word_u64(&hd[st::H_SEND_COUNTER]).unwrap()).unwrap();
+    let counter = &hd[st::H_SEND_COUNTER];
     let ct_hash = scaas_ua::keccak256(&[pack(u), pack(v_f)].concat());
     tag_mac(
         seed32,
@@ -1635,18 +1642,20 @@ fn own_tag_and_memo_hash_kat() {
     );
     let k: Value = serde_json::from_str(&std::fs::read_to_string(&p).unwrap()).unwrap();
     let tags = k["ownTag"].as_array().unwrap();
-    assert_eq!(tags.len(), 3);
+    assert_eq!(tags.len(), 4);
+    assert!(
+        tags[3]["sendCounter"].as_u64().unwrap() > 1 << 32,
+        "a row with a counter above 2^32"
+    );
     for r in tags {
         assert_eq!(r["label"], "PQZ/owntag/v1");
-        let (seed, ctr) = (
-            h(&r["seed32"]),
-            u32::try_from(r["sendCounter"].as_u64().unwrap()).unwrap(),
-        );
+        let (seed, ctr) = (h(&r["seed32"]), r["sendCounter"].as_u64().unwrap());
+        let word = [[0u8; 24].as_slice(), &ctr.to_be_bytes()].concat();
         let msg = tag_message(
             &h(&r["chainUid"]),
             &h(&r["token"]),
             &h(&r["fromUA"]),
-            ctr,
+            &word,
             &h(&r["ctHash"]),
         );
         assert_eq!(

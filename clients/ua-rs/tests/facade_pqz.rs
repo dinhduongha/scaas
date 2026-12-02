@@ -984,7 +984,7 @@ fn transfer_and_disclosures_verify() {
     );
     let t = balance(&a, 1000);
     let req = merge(
-        header(3),
+        header((1 << 32) + 3), // owner 2026-12-02 (final): a counter above 2^32, the 32-byte word in seed_enc
         json!({"proofSystemId": hx(&PQZL_ID), "toUA": hx(&[0xB0; 32]), "pkT": hx(&b.pk()), "pkA": hx(&c.pk()),
         "T": hx(&t), "amount": 300, "memoHash": hx(&[0xD1; 32])}),
     );
@@ -1009,7 +1009,7 @@ fn transfer_and_disclosures_verify() {
         &[0xC1; 32][..],
         &[0x11; 20],
         &[0xA1; 32],
-        &3u32.to_be_bytes(),
+        &[[0u8; 24].as_slice(), &((1u64 << 32) + 3).to_be_bytes()].concat(),
         &salt,
     ]
     .concat();
@@ -1047,10 +1047,10 @@ fn transfer_and_disclosures_verify() {
         d.u,
         d.v_t.unwrap(),
     );
-    let origin = json!({"stmt": hx(&ss), "fromUA": hx(&[0xA1; 32]), "sendCounter": 3, "salt": hx(&salt), "auditorOn": true});
+    let origin = json!({"stmt": hx(&ss), "fromUA": hx(&[0xA1; 32]), "sendCounter": (1u64 << 32) + 3, "salt": hx(&salt), "auditorOn": true});
     let s = call(&a, "rawProveDiscloseSender", &origin).unwrap();
     assert!(verify(4, &ss, &h(&s["proof"])));
-    let wrong = merge(origin.clone(), json!({"sendCounter": 4}));
+    let wrong = merge(origin.clone(), json!({"sendCounter": 3})); // the low 32 bits alone: another seed
     refused_before_the_prover("another counter: another seed", || {
         call(&a, "rawProveDiscloseSender", &wrong)
     });

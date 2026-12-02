@@ -60,8 +60,8 @@ pub enum Refused {
     /// A credit, debit or blob of another token (class 3), recipient or key version than the handle's.
     NotThisHandle,
     /// The inputs are missing or malformed locally (a blob of another length, a slot whose offsets are not an op 1 credit's, a
-    /// TRIVIAL entry, no auditor keys for an audited leg, an own part on an account that never debited, a counter at 2^32, a
-    /// proof system of another build): an error before the check, never a skip (Fable P2-1).
+    /// TRIVIAL entry, no auditor keys for an audited leg, an own part on an account that never debited, a proof
+    /// system of another build): an error before the check, never a skip (Fable P2-1).
     Input(&'static str),
     /// A window entry of another token, out of strictly ascending order, more entries than `K_MAX − 2`, or not accepted by this
     /// handle for that token, index and bytes and neither TRIVIAL nor skip-marked (spec §6, §14.18).
@@ -520,11 +520,11 @@ impl PqzKeyHandle {
     /// The debit's gates on its public inputs (spec §6, §14.18, T21 L43; the review's F1, F2), in this order: revoked
     /// (`KeyRevoked`); another token than the handle's (`NotThisHandle`); `lastDebit > 0` without the own part (`OwnRequired`);
     /// an own part at `lastDebit = 0` (`Input`); no own part, no window entry and `shield_in = 0` (`EmptyDebit`); the own
-    /// part's counter `lastDebit − 1` at or above 2^32, or its parts not of this set's lengths (`Input`: decided with the own
-    /// part, before any entry); more than `K_MAX − 2` window entries (the own and the `shieldIn` units beside them), an entry of
+    /// part's parts not of this set's lengths (`Input`: decided with the own part, before any entry; the counter has no bound,
+    /// owner 2026-12-02); more than `K_MAX − 2` window entries (the own and the `shieldIn` units beside them), an entry of
     /// another token, indexes not strictly ascending, or an entry neither skip-marked, TRIVIAL nor accepted by this handle with
     /// the same token, index and bytes (`Window`). The `ownTag` is checked after these, with the seed. Returns the own counter.
-    fn gate(&self, d: &Debit) -> Result<Option<u32>, Refused> {
+    fn gate(&self, d: &Debit) -> Result<Option<u64>, Refused> {
         self.live()?;
         if !self.token_ok(&d.token) {
             return Err(Refused::NotThisHandle);
@@ -544,10 +544,7 @@ impl PqzKeyHandle {
                 if o.pu.len() != LAYOUT.pkp || o.pvf.len() != LAYOUT.vp {
                     return Err(Refused::Input("the own part's P(u), P(v_f) lengths"));
                 }
-                Some(
-                    u32::try_from(n - 1)
-                        .map_err(|_| Refused::Input("lastDebit − 1 at or above 2^32"))?,
-                )
+                Some(n - 1)
             }
         };
         if d.window.len() + 2 > K_MAX {

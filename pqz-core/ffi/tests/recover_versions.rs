@@ -15,10 +15,11 @@ fn keys(tag: u8, n: u8) -> Vec<Key> {
         .collect()
 }
 
-/// CTR-PQZ-19: `seed_enc = HKDF-SHA256(ikm = pqzKeySeed, salt = "SCAAS-PQZ-ENC-V2", info = chainUid ‖ token ‖ fromUA ‖ be32(counter) ‖ salt)`.
+/// CTR-PQZ-19: `seed_enc = HKDF-SHA256(ikm = pqzKeySeed, salt = "SCAAS-PQZ-ENC-V2", info = chainUid ‖ token ‖ fromUA ‖ sendCounter ‖
+/// salt)`, `sendCounter` the 32-byte statement word (owner 2026-12-02).
 fn seed_enc(key_seed: &[u8; 32], salt: &[u8; 16]) -> [u8; 32] {
     let mut info = vec![0x77; 32 + 20 + 32];
-    info.extend_from_slice(&5u32.to_be_bytes());
+    info.extend_from_slice(&pqz_ffi::stmt::u64_word(5));
     info.extend_from_slice(salt);
     let mut out = [0; 32];
     Hkdf::<Sha256>::new(Some(b"SCAAS-PQZ-ENC-V2"), key_seed)
@@ -221,6 +222,60 @@ fn recovery_is_additive_over_the_versions() {
             trials,
             n + m * n + m * n,
             "m = {m}, {n} versions: the sum of the lists, not their product"
+        );
+    }
+}
+
+/// Owner 2026-12-02 (CTR-PQZ-23, final): the memo key's `info` takes `sendCounter` as the statement word itself (32 bytes,
+/// big-endian, `H_SEND_COUNTER`), with no width conversion and no bound: counters below and at or above 2^32 seal, the memo
+/// equals the one built here from the 32-byte word, and it opens.
+#[test]
+fn memo_key_takes_the_counter_word() {
+    use pqz_ffi::memo;
+    use pqz_ffi::stmt::{H_CHAIN_UID, H_FROM, H_SALT, H_SEND_COUNTER, H_TOKEN};
+    let seed = [0x42u8; 32];
+    let legs = [(1234u64, [0x55u8; 32])];
+    for ctr in [7u64, 1 << 32, (1 << 32) + 3, u64::MAX] {
+        let mut h = [[0u8; 32]; 20];
+        h[H_CHAIN_UID] = [0x11; 32];
+        h[H_TOKEN][12..].fill(0x22);
+        h[H_FROM] = [0x33; 32];
+        h[H_SALT][16..].fill(0x44);
+        h[H_SEND_COUNTER][24..].copy_from_slice(&ctr.to_be_bytes());
+        let got = memo::seal(&seed, &h, true, &legs);
+        let info = [
+            &b"PQZ/memo/v1"[..],
+            &h[H_CHAIN_UID],
+            &h[H_TOKEN][12..],
+            &h[H_FROM],
+            &h[H_SEND_COUNTER],
+            &h[H_SALT][16..],
+        ]
+        .concat();
+        let mut key = [0u8; 32];
+        Hkdf::<Sha256>::new(None, &seed)
+            .expand(&info, &mut key)
+            .unwrap();
+        let mut ks = [0u8; 42];
+        Hkdf::<Sha256>::from_prk(&key)
+            .unwrap()
+            .expand(b"PQZ/memo/ks/v1", &mut ks)
+            .unwrap();
+        let plain = [&[1u8, 1][..], &1234u64.to_be_bytes(), &[0x55; 32]].concat();
+        let want: Vec<u8> = h[H_SALT][16..]
+            .iter()
+            .copied()
+            .chain(plain.iter().zip(&ks).map(|(p, k)| p ^ k))
+            .collect();
+        assert_eq!(
+            got,
+            Some(want.clone()),
+            "counter {ctr}: the memo of the 32-byte word"
+        );
+        assert_eq!(
+            memo::open(&seed, &h, &want),
+            Some((true, legs.to_vec())),
+            "counter {ctr}"
         );
     }
 }
