@@ -917,7 +917,8 @@ Controller calls 231–234 (2026-12-02, the Fable check of the R11 fix, `fable-L
 anonymity spec's §17 and recorded in [ARCH-POS-31](../../decisions.md#ARCH-POS-31)'s Change; this design's side: 232
 the condition-4 fixtures are stored, seeded rows that Task 15 regenerates (F11-2); 233 a survivor's fix is committed
 before the mutants run again and the last commit holds the record only (F11-3); 234 `nonce_log_no_repeat` names the
-deposit's two calls beside the withdraw's (F11-4); each owner: no, SPECIFIED. Call 231 is PQZ's only.
+deposit's two calls beside the withdraw's (F11-4); each owner: no, SPECIFIED. Call 231 is PQZ's only, and so are calls 235–237 (2026-12-02, the Fable check of that fix,
+`fable-L0-F11fix.md`), listed and recorded in the same two places.
 
 ## 17. Open questions for the owner
 

@@ -669,7 +669,7 @@ its fixed-seed proof, which `--check` regenerates.
 else, since the transcript absorbs `op`, the length and the whole statement (PQP-52). (b) **Cheat-witness proofs**:
 stored bytes at the design set, made by the `test-hooks` prover from a witness that breaks exactly one constraint, one
 per binding and per new constraint of §15's list (review R2-P-1-reopen) ("one negative and one mutant each"; Zether's ZAP-73 rule, same form); each kills its drop-the-constraint mutant, which no
-byte mutation can. **Dispatch** (reviews P-8, X-16), each with its positive control, for every reader of the statement
+byte mutation can, except a row marked refusal-only, stored and refused but credited with no kill (controller call 212). **Dispatch** (reviews P-8, X-16), each with its positive control, for every reader of the statement
 rows (the precompile, `pqz-offchain`): byte mutations (the op byte changed; the other matrix's pool id; a pool op under
 `PQZH_ID` and under `PQZL_ID`; op 3 under each pool id); a forced-circuit proof (the `test-hooks` prover runs circuit X, with an honest witness, over a statement
 carrying tag Y at the equal length; review R3-4) (`WITHDRAW` `A1` against `WITHDRAW-COMMIT`), accepted by a verifier mutant that
@@ -1666,7 +1666,7 @@ properties, no signature is added):
      replaced (Codex Z-2, R10; owner: no; SPECIFIED).
 220. PQZ only: Task 11 gains `cheat_second_pass` (a `β = 1` note's change with `x = 1`, only `x·β = 0` broken) and
      `c-drop-no-second-pass`; the case where another retained constraint also refuses the fixture is call 224's
-     (Codex Z-3, R10; owner: no; SPECIFIED).
+     (that case removed by call 231) (Codex Z-3, R10; owner: no; SPECIFIED).
 221. Zether only: P1's closing rule reads "no caller supplies or receives a CP opening"; the deposit's transfer
      opening of `C_out` stays its input (Codex Z-4, R10; owner: no; SPECIFIED).
 222. PQZ only: Task 7's `existing_proofs_byte_identical` replays the set's `proof_pqzh.json` alone (the unsuffixed
@@ -1723,7 +1723,8 @@ four rounds (Z-3, F10-2, AA-2, AA-3), so by the owner's lean-spec rule (2026-12-
      second half of call 227 (the same for `c-drop-beta-bool`; its fixture's `x = 0`, `β′ = β + x` stays) and call
      228 (the paired-drop clause of the plan's cheat rule and PQP-119's pointer to it): the cheat rule is again "a
      witness that breaks exactly one constraint, accepted by the mutant that drops it", with call 212's refusal-only
-     rows, and PQP-119 reads as before call 228 (Fable F11-1, R11 fix; owner: no; SPECIFIED).
+     rows, and PQP-119 keeps call 212's refusal-only rows and loses the paired drops (Fable F11-1, R11 fix; owner:
+     no; SPECIFIED).
 232. Zether only: Task 15 lists the condition-4 value-mismatch fixture per link as stored rows, one fixed seed each,
      and `check_regenerates` regenerates them (Fable F11-2, R11 fix; owner: no; SPECIFIED).
 233. Both plans, stated once in each: a survivor's fix (test or code) is committed before the mutants run again, and
@@ -1731,6 +1732,15 @@ four rounds (Z-3, F10-2, AA-2, AA-3), so by the owner's lean-spec rule (2026-12-
      (the global order rule)" (Fable F11-3, R11 fix; owner: no; SPECIFIED).
 234. Zether only: `nonce_log_no_repeat` runs two fresh calls per entry with the same inputs, the deposit (the same
      inputs and `D`) named beside the withdraw (Fable F11-4, R11 fix; owner: no; SPECIFIED).
+
+Added by the Fable check of that fix (2026-12-02, `scratchpad/anonymity-o4-review-20261202-1032/fable-L0-F11fix.md`;
+wording only, each a controller call the owner may override; no test or mutant is added):
+
+235. PQZ only: PQP-119 (b) names the exception to "each kills its drop-the-constraint mutant": a row marked
+     refusal-only, stored and refused but credited with no kill (call 212) (Fable F12-1; owner: no; SPECIFIED).
+236. PQZ only: `cheat_beta_prime_flag` and `cheat_beta_not_boolean` state, as `cheat_x_not_boolean` does, that every
+     other constraint is met as it reads at that value, `ρ′` included (Fable F12-2; owner: no; SPECIFIED).
+237. PQZ only: call 220 notes that its fallback case was removed by call 231 (Fable F12-3; owner: no; SPECIFIED).
 
 ## 18. Open questions for the owner
 

@@ -1918,6 +1918,13 @@ and gain no signature):
 - **Both plans, each on its own** (call 233; F11-3): a survivor's fix is committed before the mutants run again; the
   last commit holds the mutant record and the runner's list only.
 
+Change (controller, 2026-12-02, the Fable check of that fix,
+`scratchpad/anonymity-o4-review-20261202-1032/fable-L0-F11fix.md`; controller calls 235-237 of the PQZ spec's §17; the
+owner may override; owner: no; status: SPECIFIED; PQZ only, wording only, no test, mutant, byte format or contract
+check moves): PQP-119 (b) names the refusal-only rows as the exception to "each kills its mutant" (call 235; F12-1);
+the output-flag and input-flag fixtures state that every other constraint is met as it reads at that value, `ρ′`
+included (call 236; F12-2); call 220 notes its fallback case removed by call 231 (call 237; F12-3).
+
 **Source.** The O4 Change of 2026-12-02 above: owner answers to the watch-only note's §9 ([research/2026-12-02-pool-watch-only.md](research/2026-12-02-pool-watch-only.md)), its option O4 and questions Q2–Q7 as proposed.
 
 <a id="ARCH-POS-32"></a>
