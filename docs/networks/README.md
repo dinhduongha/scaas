@@ -380,7 +380,7 @@ chainId     = 0
 | NEAR (`near`) | genesis hash | 32 | `status` → `genesis_hash` |
 | Algorand (`algorand`) | genesis hash | 32 | `GET /v2/transactions/params` → `genesis-hash` |
 | Sui (`sui`) | genesis checkpoint digest (not `Root.network`) | 32 | checkpoint 0's `digest` |
-| Cosmos (`cosmos`) | genesis hash: the first block's block hash (not `sha256(chain_id)`); CometBFT serves no hash of the genesis document | 32 | `block?height=<initial_height>` → `block_id.hash`, `initial_height` from the chain profile |
+| Cosmos (`cosmos`) | genesis hash: the first block's block hash (not `sha256(chain_id)`); CometBFT serves no hash of the genesis document | 32 | CometBFT `block?height=<initial_height>` → `block_id.hash` (hex) and REST `blocks/<initial_height>` → `block_id.hash` (base64), the same 32 bytes; `initial_height` from the chain profile |
 | Aptos (`aptos`) | `chain_id`; Aptos exposes no genesis-level hash that a pruned node keeps serving | 1 | `GET /v1` → `chain_id` |
 | GRAM (`ton`) | masterchain zero-state hash: root hash, then file hash (not 32 zero bytes) | 64 | TON Center v2 `getMasterchainInfo` → `init` |
 

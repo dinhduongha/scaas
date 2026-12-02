@@ -293,21 +293,30 @@ Gates: `capped cargo test` of both crates (features as CI), clippy.
 ## T6 — client test fixtures (EVM)
 
 No change to shipped code (pass-through, spec §2.4). One test-only addition in the SDK (spec §6 "Fixtures"): the cargo feature
-`test-fixtures`, off by default and in no binding or release build, with one `#[doc(hidden)]` opener that takes a checkpoint per
-EVM endpoint; `pqchat-core`, `pqvault-core` and `scaas-cli` enable it in `dev-dependencies` only. No field on the public
-`EndpointConfig`, no binding regenerated. After the grep of the global constraints, each fixture is put in T4's two classes:
-free word (a genesis word and its derived word through `scaas_ua::chain_uid`) or vector-pinned (no block 0, a checkpoint
-through that opener). A test asserts the default build has no such opener (the feature is off). Known sites: `scaas-sdk` (`tests/common/fake_chain.rs` and its users, `dex.rs`,
+`test-fixtures`, with one `#[doc(hidden)]` opener in `src/lib.rs` under `all(feature = "test-fixtures", feature = "evm")` that
+takes a checkpoint per EVM endpoint. It gets the guards of `vectors` and `test-hooks`: the `compile_error!` without
+`debug_assertions`; `test-fixtures` added to `TEST` in `scripts/check_test_features.py`, red first (before the edit the script
+lists the feature as shipped: the positive control); a self dev-dependency in the SDK's manifest
+(`scaas-sdk = { path = ".", features = ["test-fixtures"] }`), so CI's existing `cargo test` lines have it, the runs without
+`evm` included, and no workflow line changes. First step: confirm cargo takes the self dev-dependency with the locked
+lockfile; if not, `test-fixtures` is added to every `scaas-sdk` `cargo test` and clippy line of `ci.yml` and its header
+instead. No other crate enables the feature: every `pqchat-core`, `pqvault-core` and `scaas-cli` fixture is free-word (the
+CLI's tests run the built binary on a JSON profile: a genesis word in the fake, its derived word in the profile and the
+domain). No field on the public `EndpointConfig`, no binding regenerated. After the grep of the global constraints, each
+fixture is put in T4's two classes: free word (a genesis word and its derived word through `scaas_ua::chain_uid`) or
+vector-pinned (no block 0, a checkpoint through that opener; SDK suites only, those that compare a vector's digest or
+signature). Known sites: `scaas-sdk` (`tests/common/fake_chain.rs` and its users, `dex.rs`,
 `wallet_ops.rs`, `handoff.rs`, `admin_tests.rs`, `msig_tests.rs`, `account_ops.rs`, `app_core.rs`, `e2e.rs`, `wallet.rs`,
 `evm_chain_profiles.rs`, and the binding test `bindings/dart/test/e2e_test.dart` 59–64, which reads block 0 as `chainUid`),
 `pqchat-core` (`tests/common/chain.rs`, `common/sdk.rs`), `pqvault-core` (`tests/e2e.rs`), `scaas-cli` (`tests/e2e.rs`,
-`tests/cli.rs`). Red first: each suite fails after T4 (the pool now refuses a raw pin), green after. Gates: each crate's
-`capped cargo test` with CI's features and clippy; the Dart binding test; the anvil-backed tests (opt-in, ARCH-POS-32) locally.
+`tests/cli.rs`). Red first: each suite fails after T4 (the pool now refuses a raw pin), green after. Gates: `python3 scripts/check_test_features.py`; each crate's
+`capped cargo test` with CI's features and clippy (the SDK's vector-pinned suites must run, not be skipped: their test
+counts before → after in the commit); the Dart binding test; the anvil-backed tests (opt-in, ARCH-POS-32) locally.
 
 ## T7a — SDK non-EVM profiles: Soroban, Solana, NEAR, Algorand
 
 - Helper (spec §9): `scaas_ua::chain_uid_family(label, identity)` over `chain_uid_raw`, outside every feature, and
-  `chain_uid_family` in `deploybook.py` for the generator, with the kept CLI `chain-uid-family <label> <identity hex>`.
+  `chain_uid_family` in `deploybook.py` for the generator, with the kept CLI `chain-uid-family <label> <identity hex>`, which refuses an unknown label and a width other than the family's by name (spec §9; one test each).
   `chain_uid.json` gains its `family` section (spec §9 "Rows") with these four families' positive rows
   (`{name, family, identity, chainUid}`: the two known-answer rows of spec §9, identity `00 … 1f` under `solana` and `near`;
   Soroban from the standalone passphrase of `families/soroban.json`; NEAR and Algorand from the test genesis words of their
@@ -330,8 +339,8 @@ through that opener). A test asserts the default build has no such opener (the f
   so there is no such code to change).
 
 Tests red first: per family, a profile built from the KAT row (the native identity in, the row's `chainUid` as the pin) opens;
-the old shapes are refused (`chain_uid` = the raw identity or `sha256(passphrase)`; `family_params: None`); the helper ignoring
-its label fails `other-family` (a mutant); malformed identities
+the old shapes are refused (`chain_uid` = the raw identity or `sha256(passphrase)`; `family_params: None`); the helper that uses `solana` whatever its
+argument fails `other-family` (a mutant; one that drops the label fails the positive rows instead); malformed identities
 are refused (31 and 33 bytes, hex in a base58 field, base58 in Algorand's base64 field); one word in two profiles refused;
 `tests/soroban_ops.rs`' fake gateway announces the ruled word and a gateway announcing the raw network id is left out
 (`ChainProfileMismatch`). Mutants: the `chain_uid` check removed; the `None` refusal removed; another family's label; the label
@@ -342,8 +351,10 @@ these four (machine only, ARCH-POS-32).
 
 ## T7b — SDK non-EVM profiles: Sui, Cosmos, Aptos, GRAM
 
-First step, no edit: on the family localnets, confirm the two reads spec §9 names and the SDK does not make yet. Cosmos:
-CometBFT `block?height=<initial_height>` → `block_id.hash`, 32 bytes, the same on two reads and after a node restart. GRAM:
+First step, no edit: on the family localnets, confirm the reads spec §9 names and the SDK does not make yet. Cosmos:
+CometBFT `block?height=<initial_height>` → `block_id.hash` (hex) and REST
+`/cosmos/base/tendermint/v1beta1/blocks/<initial_height>` → `block_id.hash` (base64): the same 32 bytes, the same on two reads
+and after a node restart. GRAM:
 TON Center v2 `/api/v2/getMasterchainInfo` → `init.root_hash`, `init.file_hash` (the v3 `masterchainInfo` the SDK's probe reads
 today has no `init`). Each read has two outcomes: served as stated, the task goes on; not served, or in another shape, the
 task stops and reports (the identity is ruled; how the SDK reads it is not assumed). A localnet starts at height 1, so the
@@ -354,15 +365,18 @@ task stops and reports (the identity is ruled; how the SDK reads it is not assum
 - `FamilyParams`: Sui gains `genesis_checkpoint` (base58) and `lib.rs` 603 stops decoding `chain_uid`; Cosmos gains `genesis`
   (hex, 32 bytes) and `initial_height` (`u64`, ≥ 1 in `fits`); Aptos keeps `chain_id`; **new variant** `Ton { zero_state_root, zero_state_file }` (base64, 32 bytes each).
   `fits`, bindings, the `None` refusal and the `Sdk::open` check as T7a.
-- `scaas-rpc` probes: Cosmos compares the block hash at the profile's `initial_height` (never an assumed 1) and GRAM the
-  zero-state id (v2 `getMasterchainInfo` → `init`) with the configured identity where the
+- `scaas-rpc` probes: Cosmos compares the block hash at the profile's `initial_height` (never an assumed 1) on both lists,
+  `impl Probe for Cosmos` (CometBFT, hex) and `impl Probe for Rest` (REST, base64), as 32 decoded bytes, and GRAM the
+  zero-state id (v2 `getMasterchainInfo` → `init`) with the configured identity. The identity is an optional setter on the
+  family client: the node's adapters (`adapters/cosmos.rs` 704, `adapters/ton.rs` 1600) set none and do not change. Where the
   endpoint serves them (an endpoint that does not: the profile constant, CLI-RPC-03's rule; the existing `node_info.network`
   and Sui `chainIdentifier` probes stay). Doc comments (`lib.rs` 595, `config.rs` 179–185, `wallet/families/sui.rs` 3).
 
-Tests, mutants and gates in the shape of T7a, plus: a Cosmos endpoint with the right chain id and another first-block hash is
-dropped; a Cosmos chain with `initial_height` ≠ 1 (a fake that serves no block 1) is identified by the block at its
-`initial_height`, with the mutant "the probe reads height 1"; a GRAM endpoint with another zero state is dropped; mutants on
-each new probe comparison; `initial_height` 0 refused by `fits`.
+Tests, mutants and gates in the shape of T7a, plus `scaas-rpc`'s `capped cargo test --all-features` and clippy and the
+node's clippy (it builds these clients). Plus: a CometBFT endpoint with the right chain id and another first-block hash is
+dropped, and so is a REST gateway (one test and one mutant per list: each list's comparison removed); a Cosmos chain with `initial_height` ≠ 1 (a fake that serves no block 1) is identified by the block at its
+`initial_height`, with the mutant "the probe reads height 1"; a GRAM endpoint with another zero state is dropped, with its
+comparison's mutant; `initial_height` 0 refused by `fits`.
 
 ## T8 — non-EVM families
 
