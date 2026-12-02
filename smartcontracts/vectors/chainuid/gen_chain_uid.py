@@ -87,7 +87,11 @@ MISTAKES = {  # name -> (word of the mistake for (genesis bytes, chain id int), 
     "chain-id-through-f64": lambda g, n: k(TAG, g, u256(int(float(n)))),
     "chain-id-low-64-bits": lambda g, n: k(TAG, g, u256(n & (2**64 - 1))),
 }
-ON = {"chain-id-low-32-bits": "width-2^32+1", "chain-id-through-f64": "width-2^53+1", "chain-id-low-64-bits": "width-2^64"}
+ON = {
+    "chain-id-low-32-bits": "width-2^32+1",
+    "chain-id-through-f64": "width-2^53+1",
+    "chain-id-low-64-bits": "width-2^64",
+}
 
 
 def main():
@@ -100,7 +104,9 @@ def main():
         g = r["chainUid"].lower()  # the raw genesis hash until the table carries genesisHash (plan T3)
         rows.append({"name": key, "genesisHash": g, "chainId": w(r["chainId"]), "chainUid": chain_uid(g, r["chainId"])})
     for name, n in WIDTH:
-        rows.append({"name": name, "genesisHash": TEST_GENESIS, "chainId": w(n), "chainUid": chain_uid(TEST_GENESIS, n)})
+        rows.append(
+            {"name": name, "genesisHash": TEST_GENESIS, "chainId": w(n), "chainUid": chain_uid(TEST_GENESIS, n)}
+        )
     rows.append({"name": "zero-genesis", "genesisHash": w(0), "chainId": w(22779), "chainUid": chain_uid(w(0), 22779)})
     pos = {r["name"]: r for r in rows}
     negs = []
@@ -120,7 +126,7 @@ def main():
         )
     out = {
         "description": (
-            "NET-ALL-22: chain_uid = keccak256(\"scaas.chain-uid.v1\" || genesisHash || uint256(chainId)). Written by "
+            'NET-ALL-22: chain_uid = keccak256("scaas.chain-uid.v1" || genesisHash || uint256(chainId)). Written by '
             "gen_chain_uid.py; every value 0x + 64 hex digits, chainId the 32-byte big-endian word. A reader checks every "
             "row: a positive row's word is chainUid; a negative row's word for its inputs is not wrongChainUid (the word of "
             "the named mistake)."
