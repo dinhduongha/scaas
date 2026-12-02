@@ -123,9 +123,9 @@ value stays shielded); step 1's own op-1 effects do (`shieldIn`, its fee; PQP-9'
 <a id="PQP-6"></a>**PQP-6 — The pool constant.** `π` = six field words of `keccak256("SCAAS-POOL-DOM-V0" ‖ chainUid ‖
 token(20) ‖ be64(ctr))` read as the spike's `hash::pool_dom` (8-byte words masked to `LOG2Q` bits, accepted below `q`),
 derived once and stored (two slots). It is in the domain of every tagged hash of the pool except the key chain's `H_13`
-and `C_14` and the address's `C_3`, whose domain is zero (the untagged tree compression `C(l, r)` takes no domain; the
-leaves it joins carry `π`; Codex R7 lead, controller call 190) (the core spec's §5 table; PQP-11; Codex R6 lead, controller call
-171), so a proof, a note or a nullifier of one pool is void in another.
+and `C_14` and the address's `C_3`, whose domain is zero (the core spec's §5 table; PQP-11). The untagged
+tree compression `C(l, r)` takes no domain: the populated leaves it joins carry `π`, and the empty leaf `0^8` (PQP-7)
+is pool-independent (Codex R6, R7, R8 leads, controller calls 171, 190, 206). So a proof, a note or a nullifier of one pool is void in another.
 
 <a id="PQP-7"></a>**PQP-7 — The note tree.** One append-only tree of depth 32 (PQP-11's compression): `nextIndex` (an
 insert at `2^32` reverts `TreeFull()`, in the reference code too: hash review CF-9), `frontier[32]`, every leaf in state
@@ -592,7 +592,8 @@ the depositor lacks; Codex U-15, controller call 151).
   the change value of every note of its line whose `ρ′` it knows, as above, from the nullifier records (`nf`, `salt`
   public, `ρ′` its own), and ragequits a note only with its complete opening `(v′, β′, label, a′, ρ′)`; `a′` of a passed
   change comes from the creator memo (PQP-81) of the pass's builder, so a pass another payer built (the holder of a
-  `β = 0` delivery) leaves the creator without `a′` unless that memo opens to it (Codex R7 lead, controller call 191). Nullifier `H_2(ρ)`, the same for a withdraw and a ragequit, so the first to land is paid.
+  `β = 0` delivery) leaves the creator without `a′` unless that memo opens to it or the complete opening is supplied to it (an imported opening, PQP-92; Codex R7 lead,
+  controller call 191; R8 lead, controller call 207). Nullifier `H_2(ρ)`, the same for a withdraw and a ragequit, so the first to land is paid.
 - Limits (stated; ruling 5, not reopened; review E-4): the creator can compute its payee's nullifiers and so sees when the
   payee spends (the recipient, time and, on a public payout, the amount); a passed line cannot be passed on again; **a
   note received under `CREATOR` is never final while it is in the pool**: its line's depositor can ragequit it, or the

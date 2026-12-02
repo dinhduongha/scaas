@@ -300,8 +300,10 @@ silently when malformed; no contract reacts to their content. The auditor decryp
 nullifier and sees every spend of the notes it can open, the payee's later change notes included (ZAP-33's derived `ρ′`,
 the consequence of ruling 11), the amount of a hidden-amount withdraw among them (`wMemo` under `nsec = ρ`, ZAP-64;
 spec review R-1), and **a note made for another owner is revocable by the label's depositor until its value
-leaves the pool**, the payee's withdraw front-runnable by that depositor's ragequit, and for as long as the token is
-paused not even raceable (ZAP-33; spec review E-1: an
+leaves the pool** while the depositor holds its live opening (always on the `passed = 1` path the wallet sets; not a
+kept successor of a `passed = 0` delivery, whose `ρ′_free` is its holder's; Codex R8 lead, controller call 208), the
+payee's withdraw front-runnable by that depositor's ragequit, and for as long as the token is paused not even raceable
+(ZAP-33; spec review E-1: an
 accepted property of the owner-ruled option, shown by the wallet, ZAP-59). **View keys** (ruling 14): a view key discloses what follows
 from its tier's material (ZAP-28) with public chain data and the deliveries and openings it can decrypt; the spec
 claims nothing further (controller call 118 of the PQZ anonymity spec's §17; owner 2026-12-02, option a); a full view
@@ -876,6 +878,14 @@ narrowed to notes whose live opening the depositor holds (W-6); 179 the hidden w
 check (W-11); 185 the detached tag-flag mutant (Task 9; W-13); 186 the test-only zero challenge (Task 12; W-14); 189
 A5's zero knowledge (ZAP-28; W-17); each owner: no, SPECIFIED. Calls 176, 177, 181, 182, 184, 187, 188 and 190–192 are
 PQZ's only.
+
+Controller calls 193–208 (2026-12-02, Codex's eighth L0 check, `codex-L0-R8.md`) are listed once in the PQZ anonymity
+spec's §17 and recorded in [ARCH-POS-31](../../decisions.md#ARCH-POS-31)'s Change; this design's side: 193 one
+consuming proving entry per committing proof, no public CP opening (ZAP-38 condition 5; the L0 plan's Tasks 5, 6, 12;
+X-1, W-7); 194 the digest's two forms (ZAP-70, Task 12; X-2); 195 finality and `wMemo` qualified (ZAP-33, ZAP-64;
+W-6); 200 decision 8's reproducibility check (W-11); 201 the ragequit's one flag (ZAP-33; X-8); 204 the CP binding
+test in Task 7 and Task 12 after 10 and 11 (X-3); 205 the 1,984-byte example (ZAP-70; X-9); 208 ZAP-51's
+qualification (R8 lead); each owner: no, SPECIFIED. Calls 196–199, 202, 203, 206 and 207 are PQZ's only.
 
 ## 17. Open questions for the owner
 

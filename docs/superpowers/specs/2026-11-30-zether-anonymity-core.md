@@ -200,7 +200,8 @@ hash2(PAIR, v, label), hash2(T(passed), a, ρ))`, `nf` as above; no key. Size: t
 build], ≈ 8,780 with the key chain (domain 2^14), with association 14,926 [measured], ≈ 15,320 [estimate]; the ragequit
 ≈ 4 `hash2` [estimate], unchanged. A depositor that marks a note for another
 owner `passed = 0` only loses its own ragequit of the later hops (a wallet rule sets it). **Booleans (spec review F-4):**
-`passed`, `x` and `passed2` are each boolean by their own gate in the withdraw and the ragequit, and `T(·)` is a select
+`passed` is boolean by its own gate in the withdraw and the ragequit, `x` and `passed2` in the withdraw (the ragequit
+has no transfer or successor; Codex X-8, controller call 201 of the PQZ anonymity spec's §17), and `T(·)` is a select
 between the two tags, never `PAIR + 4·passed`; a leaf whose right pair carries neither tag (the deposit proof takes `p`
 as a free witness) is unspendable, the depositor's own loss. **One output (spec review A-11):** an in-pool transfer
 (`x = 1`) has one new leaf, the payee's; the rest of the spent note leaves the pool in the same transaction as the
@@ -209,7 +210,10 @@ the wallet says so before proving. A second output leaf is not taken (≈ 2.7 M 
 **Revocable payments (spec review E-1; an accepted property of the owner-ruled option, ruling 11):** a note made for
 another owner, and every change note of its line whose live opening the depositor holds (always on the `passed = 1`
 path the wallet sets), is revocable by the label's depositor until the value leaves the pool: the depositor's ragequit (≈ 0.7 M) spends the shared nullifier, and it can front-run the payee's withdraw
-(≈ 3.25 M) it sees in flight. Under `CREATOR` an in-pool payment is therefore never final against the payer; a wallet
+(≈ 3.25 M) it sees in flight. Under `CREATOR` an in-pool payment is therefore never final against the label's depositor while the depositor holds
+its live opening (always on the `passed = 1` path); a payer that is not the depositor (the holder of a `passed = 0`
+delivery) has no ragequit, which is the depositor's alone (ZAP-22; Codex W-6, controller call 195 of the PQZ anonymity
+spec's §17); a wallet
 shows such a note as revocable, never as money (ZAP-59). **Under `PAUSE`** (spec review R2-5; both parts owner-ruled)
 the depositor's ragequit stays open (ZAP-22) while the payee's withdraw is stopped (ZAP-45): for as long as the token is
 paused the depositor can take back every note of its line whose live opening it holds (always on the `passed = 1`
@@ -228,8 +232,10 @@ whoever holds the spent note's `nsec` unmasks `w` from state (ZAP-53; `changeLea
 holds that note's `ρ` (the owner, a full view key, and anyone whose material or deliveries give it: the label's
 depositor along its line, a holder of the note's delivery, an incoming key's included). From the credit: the recipient
 opens `w` as an incoming transfer, and the auditor reads it from the credit copy whenever the withdraw carries one
-(always under `FULL`, under `OPTIONAL` when the withdraw includes it; ZAP-62, ZAP-63; Codex S-10). Each key's export scope is ZAP-87's; the proof binds `wMemo`, so a payee cannot cut its
-creator's ragequit of the change. **The mask is keyed to the attempt, not the note** (spec review R-1; the leak
+(always under `FULL`, under `OPTIONAL` when the withdraw includes it; ZAP-62, ZAP-63; Codex S-10). Each key's export scope is ZAP-87's; the proof binds `wMemo`, so a payee cannot hide the
+change value from whoever holds the spent note's `nsec`; a ragequit of the change still needs its live opening and the
+depositor's authorization (ZAP-33, ZAP-22: on the `passed = 1` path its `ρ′` follows from `ρ`; a `ρ′_free` is its
+builder's; Codex W-6). **The mask is keyed to the attempt, not the note** (spec review R-1; the leak
 CTR-ZTH-30's salted `s` stops): a withdraw that does not land is public in the mempool or a reverted transaction, and a
 retry of the same note with another `w` has another `change`, so another `changeLeaf` and another mask; when only `w`
 and `fee` trade off (`change` equal) the two masks are equal and the difference `wMemo₁ − wMemo₂` is the public fee
@@ -334,7 +340,9 @@ spec once wrote `be32` for 4 bytes, ZAP-53, ZAP-55); each absorb's own length wo
 `be4(len(data))`, i.e. `u32be(len(data))` (review Z-6). **Σ and PoK transcripts:**
 zether.md §5's `absorb(label, data)` and `challenge(label)` with `init` replaced by `st = keccak256(<init string>)`;
 each absorb's `label` is the ASCII name in the table, its `data` the encoding shown; the challenge is
-`challenge("e")`, refused at 0.
+`challenge("e")`, refused at 0. The `stmt` absorb is the unreduced 32-byte statement digest; the PLONK proof takes the
+same digest as its public input `ctx = digest mod r` (ZAP-61), a field element (Codex X-2, controller call 194 of the
+PQZ anonymity spec's §17).
 
 | Transcript, init string | Absorbs in order (`label`: encoding) |
 |---|---|
@@ -349,7 +357,7 @@ after every absorb and the challenge of each transcript, reproduced by two imple
 **The PLONK proof** (reviews Z-2, X-15; the spike's `PlonkVerifierBls.sol` layout): `wires[5]`, `prodPerm`, `quot[5]`,
 `open`, `shiftedOpen` (13 × `G1`, 1,664 B), then the evaluations `w0 … w4`, `sigma0 … sigma3`, `permNext` (10 ×
 `Fr32be`, 320 B), then one `Fr32be` evaluation `π_k(ζ)` per committed value, in ZAP-64's order: 1,984 B for a circuit
-with no committed value (the ragequits, a withdraw without the auditor link), 2,016 B with one (the deposit's `v`, a
+with no committed value (the ragequits, a public-amount withdraw without the auditor link; Codex X-9, controller call 205 of the PQZ anonymity spec's §17), 2,016 B with one (the deposit's `v`, a
 public-amount withdraw's `label`, a hidden withdraw's `w`), 2,048 B with two (a hidden withdraw's `w` and `label`). The
 absorb order is ZAP-35's, each `cCp_k` after the five wire commitments and immediately before `β` (the `β` preimage is
 public inputs ‖ wire commitments 0–4 ‖ `cCp_k` in ZAP-64's order, each point as `SolidityTranscript` absorbs it, `x ‖ y`, 48 bytes each (the
@@ -401,7 +409,9 @@ value differ once the opened part is removed); condition 6 is an audit-unit stat
    column with non-zero values on other rows is refused (the span restriction). Soundness does not rest on this
    argument alone: the explicit opening PoK of ZAP-67 is carried as well (owner 2026-11-30; the item below).
 5. **Blinders = openings of `π` + 1.** `π` is opened once, at `ζ` (its evaluation in the proof), so two
-   blinders, `r_0` and `r_1`.
+   blinders, `r_0` and `r_1`. Each commitment is opened by exactly one proof: the crate's public proving entries draw
+   the blinders, prove and finish the Σ link and PoK in one consuming call, and no public type holds a CP opening (the
+   L0 plan's Task 12; Codex X-1, controller call 193 of the PQZ anonymity spec's §17).
 6. **Jellyfish has no such column** [from the spike review]: the change touches the prover and the verifier of an
    unaudited library and is its own audit unit (ARCH-POS-14).
 

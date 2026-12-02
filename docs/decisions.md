@@ -1837,6 +1837,22 @@ option-a structure and the Q5 reading unchanged; no byte format or contract chec
 - **PQP-6 and PQP-33 wording** (calls 190-192; R7 leads): `π` in every tagged hash; reclaim needs the complete opening,
   `a′` included; the same-`ρ` example under one first-pass salt.
 
+Change (controller, 2026-12-02, Codex's eighth L0 check, `scratchpad/anonymity-o4-review-20261202-1032/codex-L0-R8.md`;
+controller calls 193-208 of the PQZ spec's §17; the owner may override; owner: no; status: SPECIFIED; the owner's
+option-a structure and the Q5 reading unchanged; no byte format or contract check moves; shapes that remove each hazard
+rather than added checks):
+- **Zether proving shape** (calls 193, 194, 204; X-1, W-7, X-2, X-3): one consuming public entry per committing proof
+  (prepare, digest over the fresh points, PLONK, Σ and PoK, openings dropped), no public type holding a CP opening;
+  Σ absorbs the unreduced digest, PLONK `digest mod r`; the CP binding test where the deposit circuit exists.
+- **Claims qualified** (calls 195, 201, 205, 208; W-6, X-8, X-9, R8 lead): Zether finality and `wMemo` need the live
+  opening and the depositor's authorization; the ragequit has one flag; the 1,984-byte example is public-amount;
+  ZAP-51 carries the qualification.
+- **PQZ tests and inputs** (calls 196-199, 202, 203; X-4 … X-7, X-10, X-11): the `p2` control made in Task 16; one
+  deterministic `prove_seeded` with a hook selector; the production carry-range kill by the spike's field-carry
+  fixture; exact `max_proof_len` per matrix; one `rows()` type; the output-flag equation's own fixture.
+- **Wording** (calls 200, 206, 207; W-11, R8 leads): decision 8's reproducibility check; PQP-6's empty leaf; PQP-33's
+  imported opening.
+
 **Source.** The O4 Change of 2026-12-02 above: owner answers to the watch-only note's §9 ([research/2026-12-02-pool-watch-only.md](research/2026-12-02-pool-watch-only.md)), its option O4 and questions Q2–Q7 as proposed.
 
 <a id="ARCH-POS-32"></a>

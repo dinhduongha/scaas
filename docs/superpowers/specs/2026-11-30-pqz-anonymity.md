@@ -1561,6 +1561,55 @@ what the relation gives it is narrowed, and an interface with a cycle or two inp
 192. PQZ only: PQP-33's same-`ρ` example holds for passes under one first-pass salt (Codex R7 lead on PQP-33; owner: no;
      SPECIFIED).
 
+Added by the fixes of Codex's eighth L0 check (2026-12-02,
+`scratchpad/anonymity-o4-review-20261202-1032/codex-L0-R8.md`; each a controller call the owner may override; the
+owner's option-a structure and the Q5 reading unchanged; no byte format or contract check moves; the review did not
+converge on interface detail, so the shapes below remove each hazard rather than add checks):
+
+193. Zether only: one consuming public entry per proof that commits a value (`prove_deposit`, `prove_withdraw`): it
+     prepares the commitments, draws every scalar, takes the statement digest over the fresh points from the caller's
+     `digest_of`, proves, finishes each Σ link and PoK and drops the openings; no public type holds a CP opening, so no
+     public call opens one commitment twice (ZAP-38 condition 5); Task 5's public `prove` serves circuits without a
+     committed value; Task 6's `Committed` is a descriptor and `cp::prepare` is crate-internal; `pr-cache-prepared` is
+     killed by `two_withdraws_fresh` (Tasks 5, 6, 12) (Codex X-1, R8, P1, and W-7; owner: no; SPECIFIED).
+194. Zether only: ZAP-70 states the forms: Σ transcripts absorb the unreduced 32-byte digest, PLONK takes `ctx = digest
+     mod r`; `hidden_withdraw_linked` uses a digest `≥ r` and compares each to its own form; `sig-digest-reduced` is
+     its mutant (Task 12) (Codex X-2, R8; owner: no; SPECIFIED).
+195. Zether only: ZAP-33's finality sentence and ZAP-64's `wMemo` sentence carry the live-opening and
+     depositor-authorization qualifications: a payment is never final against the depositor while it holds the live
+     opening; a payer that is not the depositor has no ragequit; binding `wMemo` hides no change value from the
+     holder of `nsec` and does not by itself give a ragequit (Codex W-6, R8; owner: no; SPECIFIED).
+196. PQZ only: Task 16's `p2_proof_verifies` makes its genuine `p2` proof with Task 15's `prove_seeded`; Task 20 later
+     replays the stored row (Codex X-4, R8; owner: no; SPECIFIED).
+197. PQZ only: one deterministic `test-hooks` entry, `prove_seeded(s, w, seed, hook)` with `Hook::{Honest,
+     Cheat(Cheat), Forced(..)}`, so cheat and forced proofs regenerate byte-identical; "only deterministic entry"
+     is scoped to a pool statement (item 11, Tasks 9, 10, 15) (Codex X-5, R8; owner: no; SPECIFIED).
+198. PQZ only: Task 10's `cheat_carry_field` (the spike's full-withdraw `carry_cheat`, conservation mod `q` only with
+     a field-element carry) kills the production `w-drop-carry-range`, its test asserting the mutant accepts it;
+     `cheat_carry_5` is a refusal-only row; Task 9's isolated gadget test stays (Codex X-6, R8; owner: no; SPECIFIED).
+199. PQZ only: Task 15's `max_len_exact_per_matrix` checks every bound against `max_len_exact` of independently
+     recorded row counts and one relation whose matrices differ; it kills `b-max-off-by-matrix` and `b-max-outer-cap`
+     (Codex X-7, R8; owner: no; SPECIFIED).
+200. Zether only: the plan's decision 8 matches Task 14: the fetched transcript gets a reproducibility check; `keys
+     --check` against committed rows is Task 17's (Codex W-11, R8; owner: no; SPECIFIED).
+201. Zether only: ZAP-33 requires `passed` boolean in the withdraw and the ragequit, `x` and `passed2` in the withdraw
+     only (Codex X-8, R8; owner: no; SPECIFIED).
+202. PQZ only: `pqz-ffi`'s `rows()` re-export keeps `pqz-stmt`'s `usize`; `pqz_pool_rows` converts with a checked
+     `u32::try_from` (Task 16) (Codex X-10, R8; owner: no; SPECIFIED).
+203. PQZ only: `c-drop-beta-prime-rule` drops the output-flag equation `β′ = β + x` alone and is killed by
+     `cheat_beta_prime_flag` (kept change, valid owner, `β′ = 1`); `cheat_passed_twice` is a refusal-only row (Task 11)
+     (Codex X-11, R8, UNSURE; owner: no; SPECIFIED).
+204. Zether only: `cp_point_bound` and `plonk-skip-cp-absorb` move to Task 7, where the deposit circuit exists; Task 12
+     runs after Tasks 10 and 11 (Codex X-3, R8; owner: no; SPECIFIED).
+205. Zether only: ZAP-70's 1,984-byte example is a public-amount withdraw without the auditor link (Codex X-9, R8;
+     owner: no; SPECIFIED).
+206. PQZ only: PQP-6 says the populated leaves carry `π` and the empty leaf `0^8` is pool-independent (Codex R8 lead on
+     PQP-6; owner: no; SPECIFIED).
+207. PQZ only: PQP-33 names a supplied complete opening (an imported opening, PQP-92) as the other source of `a′`
+     (Codex R8 lead on PQP-33; owner: no; SPECIFIED).
+208. Zether only: ZAP-51's revocability and `PAUSE` sentence carries ZAP-33's live-opening qualification (Codex R8 lead
+     on ZAP-51; owner: no; SPECIFIED).
+
 ## 18. Open questions for the owner
 
 Only what the rulings do not answer:
