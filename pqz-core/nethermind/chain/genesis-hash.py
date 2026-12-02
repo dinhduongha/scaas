@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-"""genesis-hash.py <chainspec.json> | --check: the genesis block hash (= chainUid, NET-ALL-22, chain-uids.json) that
-Nethermind gives a Clique chainspec of the SCaaS testnet's shape, without a node (owner 2026-11-26: the move to chain id
+"""genesis-hash.py <chainspec.json> | --check: the genesis block hash (chain-uids.json's genesisHash) that Nethermind gives a
+Clique chainspec of the SCaaS testnet's shape, without a node, and the chain's chain_uid for the chainspec's chain id
+(chainUid, NET-ALL-22: keccak256("scaas.chain-uid.v1" || genesisHash || uint256(chainId)), the word CHAIN_UID takes) (owner 2026-11-26: the move to chain id
 22779 records the new genesis hash before the reset). Python stdlib and eth.py (Keccak-256, RLP); run with python3 -I.
 
 stateRoot: the Merkle Patricia trie over keccak256(address) -> RLP[nonce, balance, storageRoot, keccak256(code)], each
@@ -11,13 +12,16 @@ withdrawalsRoot slot (EIP-4844 active at genesis and EIP-4895 not: what Nethermi
 NET-EVM-02 traps), blobGasUsed 0 and excessBlobGas 0. Only that shape is validated (--check: reset 4's live genesis hash
 reproduced); a chainspec with another set of header forks at its genesis timestamp (EIP-4895, EIP-4788, EIP-7685,
 EIP-7928 active, EIP-1559 or EIP-4844 not) is refused with GENESIS_SHAPE_NOT_VALIDATED. The chain id is no header field:
-only the header and the alloc move the hash (NET-ALL-25: a private chain's new genesis carries a unique extraData nonce).
+only the header and the alloc move the hash (NET-ALL-25: a private chain's new genesis carries a unique extraData nonce);
+the chain id moves the derived chainUid.
 
 --check: the committed scaas-testnet/genesis.json (chain id 22779) gives its pinned hash; with the extraData nonce
 zeroed and reset 4's RescueVault account (scaas-testnet/reset4-rescue-vault.json) in place of today's vault (rebuilt
 2026-11-29, owner) it gives 0x9ae9…5b13, the hash the SCaaS testnet's RPC reported after reset 4 (2026-11-15, the same
-header and alloc) -- the positive control; one storage value changed gives another hash; a shape outside the validated one is
-refused."""
+header and alloc) -- the positive control; the pinned hash at chain id 22779 derives chain_uid.json's KAT word; one storage
+value changed gives another hash; a shape outside the validated one is refused.
+
+Output: two lines, `genesisHash 0x…` and `chainUid 0x…`."""
 
 import json
 import os
@@ -34,7 +38,14 @@ PINNED = "0x4fae525491c41b2c772f48d7fea006d095a53434d6a70cd22521361a9c601ab2"
 RESET4 = (
     "0x9ae9048bfd6165d6b25290fa9295ad14e38c3e158371b80049d9a554341e5b13"  # chain-uids.json, eth_getBlockByNumber 0x0
 )
+# smartcontracts/vectors/chainuid/chain_uid.json: PINNED at chain id 22779
+PINNED_UID = "0xe3faa0cd65abc095cd5b5908719593572b79c73ecfaf616b244157287a0d2e19"
 EMPTY = keccak256(rlp(b""))
+
+
+def chain_uid(genesis, chain_id):
+    """NET-ALL-22: keccak256("scaas.chain-uid.v1" || genesisHash || uint256(chainId)), as deploybook.chain_uid."""
+    return "0x" + keccak256(b"scaas.chain-uid.v1" + _bytes(genesis) + int(chain_id).to_bytes(32, "big")).hex()
 
 
 def _num(x):
@@ -131,6 +142,10 @@ def check():
     got = genesis_hash(g)
     assert got == PINNED, f"{GENESIS}: {got}, pinned {PINNED}"
     print(f"  scaas-testnet/genesis.json (chain id {_num(g['params']['chainId'])}): {got} (pinned)")
+    uid = chain_uid(got, _num(g["params"]["chainId"]))
+    assert uid == PINNED_UID, f"chainUid {uid}, the KAT {PINNED_UID}"
+    assert chain_uid(got, 22777) != uid
+    print(f"  its chainUid at chain id 22779: {uid} (chain_uid.json's KAT); at 22777 another word")
     z = json.loads(json.dumps(g))
     z["genesis"]["extraData"] = "0x" + "00" * 32 + g["genesis"]["extraData"][66:]
     r4 = json.load(open(RESET4_VAULT))
@@ -163,6 +178,8 @@ if __name__ == "__main__":
     if sys.argv[1:] == ["--check"]:
         check()
     elif len(sys.argv) == 2:
-        print(genesis_hash(json.load(open(sys.argv[1]))))
+        spec = json.load(open(sys.argv[1]))
+        g = genesis_hash(spec)
+        print(f"genesisHash {g}\nchainUid {chain_uid(g, _num(spec['params']['chainId']))}")
     else:
         sys.exit(__doc__)

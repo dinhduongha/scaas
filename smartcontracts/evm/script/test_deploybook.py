@@ -170,10 +170,12 @@ def book_fields_roundtrip():
 
 book_fields_roundtrip()
 
-# NET-ALL-25 (the pair; C18): chain-uids.json as read refuses a second row of one (chainId, chainUid) pair and a private
-# chain's genesis anywhere else; the resolver refuses a private chain's genesis under a new chain id; the deploy gate refuses
-# a kind keeping homeChain records on a genesis another row shares. Each refusal beside its positive twin.
+# NET-ALL-22, NET-ALL-25: chain-uids.json as read refuses a row whose chainUid is not the derived word of its genesisHash
+# (or whose genesisHash is zero), two rows with one chainUid, and a private chain's genesisHash in any other row; the
+# resolver finds a chain's row by the word derived from its block 0 and chain id, and refuses a chain with no row whose
+# block 0 is a private row's genesisHash. Each refusal beside its positive twin.
 AVAX = "0x31ced5b9beb7f8782b014660da0cb18cc409f121f408186886e1ca3e8eeca96b"  # avalanche-mainnet 43114, avalanche-testnet 43113
+ETH = "0xd4e56740f876aef8c010b86a40d5f56745a118d0906a34e69aec8c0db1cb8fa3"  # ethereum-mainnet 1, etc-mainnet 61
 EVM0 = d.EVM = os.path.abspath(os.path.join(HERE, ".."))  # the find() block above left d.EVM on its temp dir
 
 
@@ -190,28 +192,38 @@ def with_table(edit, f):
             d.EVM = EVM0
 
 
-def row(key, chain_id, uid, private=False):
+def row(key, chain_id, genesis, private=False):
     return {
         "key": key,
         "name": key,
         "chainId": chain_id,
         "network": key.rsplit("-", 1)[1],
         "testnet": True,
-        "chainUid": uid,
         "private": private,
+        "genesisHash": genesis,
+        "chainUid": d.chain_uid(genesis, chain_id),
     }
 
 
-def avalanche_rows_resolve():
+def shared_genesis_rows_resolve():
+    # one genesis, two chain ids, two words, two rows: each resolves to its own key
     assert d.resolve(43114, AVAX, env={}) == ("avalanche-mainnet", "Avalanche C-Chain", "mainnet")
     assert d.resolve(43113, AVAX, env={}) == ("avalanche-testnet", "Avalanche Fuji", "testnet")
-    assert (
-        d.resolve(1, "0xd4e56740f876aef8c010b86a40d5f56745a118d0906a34e69aec8c0db1cb8fa3", env={})[0]
-        == "ethereum-mainnet"
-    )
-    assert (
-        d.resolve(61, "0xd4e56740f876aef8c010b86a40d5f56745a118d0906a34e69aec8c0db1cb8fa3", env={})[0] == "etc-mainnet"
-    )
+    assert d.resolve(1, ETH, env={})[0] == "ethereum-mainnet"
+    assert d.resolve(61, ETH, env={})[0] == "etc-mainnet"
+    by = {r["key"]: r for r in d.rows()}
+    assert by["ethereum-mainnet"]["chainUid"] != by["etc-mainnet"]["chainUid"]
+    assert by["avalanche-mainnet"]["chainUid"] != by["avalanche-testnet"]["chainUid"]
+
+
+def derivation_checked():
+    raw = lambda t: t["chains"][1].update(chainUid=t["chains"][1]["genesisHash"])  # noqa: E731  the old word
+    fails("CHAIN_UID_DERIVATION", with_table, raw, d.rows)
+    zero = lambda t: t["chains"].append(row("zero-testnet", 7, "0x" + "00" * 32))  # noqa: E731
+    fails("CHAIN_UID_DERIVATION", with_table, zero, d.rows)
+    other = lambda t: t["chains"][1].update(chainUid=d.chain_uid(ETH, 61))  # noqa: E731  ETC's word on Ethereum's row
+    fails("CHAIN_UID_DERIVATION", with_table, other, d.rows)
+    assert len(with_table(lambda t: t["chains"].append(row("x-testnet", 7, OTHER)), d.rows)) == len(d.rows()) + 1
 
 
 def pair_taken_refused():
@@ -224,14 +236,14 @@ def pair_taken_refused():
 
 def private_genesis_refused():
     assert [r["key"] for r in d.rows() if r["private"]] == ["scaas-testnet"]
-    # the resolver: a private chain's genesis under a new chain id (a fork, a copy), even with DEPLOY_NAME
+    # the resolver: a chain with no row whose block 0 is a private chain's genesis (a fork, a copy), even with DEPLOY_NAME
     fails("CHAIN_UID_PRIVATE", d.resolve, 7623, SCAAS[1], env={"DEPLOY_NAME": "fork-testnet"})
     fails("CHAIN_UID_PRIVATE", d.resolve, 7623, SCAAS[1], env={})
     assert d.resolve(7623, OTHER, env={"DEPLOY_NAME": "fork-testnet"})[0] == "fork-testnet"  # twin: its own genesis
     assert d.resolve(*SCAAS, env={})[0] == "scaas-testnet"  # twin: the private chain itself
     # a public chain's genesis under a new chain id: no private refusal (DEPLOY_NAME as for any unlisted chain)
     assert d.resolve(43112, AVAX, env={"DEPLOY_NAME": "avax-copy-testnet"})[0] == "avax-copy-testnet"
-    # the table: a row repeating a private chain's genesis, under another chain id
+    # the table: a second row repeating a private chain's genesisHash under another chain id (its own, derived, word)
     rep = lambda t: t["chains"].append(row("fork-testnet", 7623, SCAAS[1].lower()))  # noqa: E731
     fails("CHAIN_UID_PRIVATE", with_table, rep, d.rows)
     pub = lambda t: (rep(t), t["chains"][0].update(private=False))  # noqa: E731
@@ -244,25 +256,38 @@ def private_genesis_refused():
     fails("CHAIN_ROW_PRIVATE", with_table, lambda t: t["chains"][3].update(private="no"), d.rows)
 
 
-def home_chain_kinds_refused():
-    # UARegistry (review P1-2): UAMsigUpdate and UAPqzScopedKey(Record) bind chain_uid under the portable domain, no chain id
-    kinds = ("PqChat", "OpenFactory", "PqVault", "UARegistry")
-    assert d.table()["homeChainKinds"] == list(kinds)
-    for cid in (43114, 43113):
-        for kind in kinds:
-            fails("HOME_CHAIN_SHARED_GENESIS", d.kind_check, kind, cid, AVAX)
-        assert d.kind_check("PqChatStore", cid, AVAX) == "PqChatStore"  # twin: the store keeps no homeChain record
-    for kind in kinds:  # twin: a genesis no other row shares
-        assert d.kind_check(kind, *SCAAS) == kind
-        assert (
-            d.kind_check(kind, 11155111, "0x25a5cc106eea7138acab33231d7160d69cb777ee0c2c553fcddf5138993e6dd9") == kind
-        )
-    # a kind name on neither list (a typo) is refused, never passed (review P3-1); a kind of the other list passes
-    fails("KIND_UNKNOWN", d.kind_check, "PqChatt", *SCAAS)
-    fails("KIND_UNKNOWN", d.kind_check, "uaregistry", 43113, AVAX)
-    assert "PqChatStore" in d.table()["otherKinds"] and d.kind_check("RescueVault", 43113, AVAX) == "RescueVault"
-    fails("HOME_CHAIN_SHARED_GENESIS", d.kind_check, "PqChat", 43112, AVAX)  # an unlisted chain on a listed genesis
-    assert d.kind_check("PqChat", 43112, OTHER) == "PqChat"
+def block0_required():
+    for g in (None, "", "0x", "0x" + "00" * 32, "0x1234"):
+        fails("BLOCK0_MISSING", d.resolve, 22779, g, env={})
+        fails("BLOCK0_MISSING", d.row, 22779, g)
+    fails("BLOCK0_MISSING", d.find, 22779, "0x" + "00" * 32)
+
+
+def kind_check_retired():
+    import subprocess
+
+    p = subprocess.run(
+        [sys.executable, "-I", os.path.join(HERE, "deploybook.py"), "kind-check", "PqChat", "22779", SCAAS[1]],
+        capture_output=True,
+        text=True,
+    )
+    assert p.returncode != 0 and "kind-check" not in p.stdout and not hasattr(d, "kind_check"), p
+    assert "homeChainKinds" not in d.table()
+
+
+def row_finds_by_derived_word():
+    # pq_verifiers.py's lookup: a flagged row is found by deploybook.row (chain id + block 0, derived); the old match,
+    # (chainId, chainUid == block 0), misses it
+    flag = lambda t: t["chains"].append(dict(row("draft-testnet", 7625, OTHER), probe_draft_precompiles=True))  # noqa: E731
+
+    def look():
+        r = d.row(7625, OTHER)
+        old = next((x for x in d.rows() if x["chainId"] == 7625 and x["chainUid"].lower() == OTHER), None)
+        return r, old
+
+    r, old = with_table(flag, look)
+    assert r["key"] == "draft-testnet" and r["probe_draft_precompiles"] and old is None
+    assert d.row(7625, OTHER) is None  # twin: the real table has no such row
 
 
 def test_chain_uid_kat():
@@ -280,10 +305,13 @@ def test_chain_uid_kat():
 
 
 for t in (
-    avalanche_rows_resolve,
+    shared_genesis_rows_resolve,
+    derivation_checked,
     pair_taken_refused,
     private_genesis_refused,
-    home_chain_kinds_refused,
+    block0_required,
+    kind_check_retired,
+    row_finds_by_derived_word,
     test_chain_uid_kat,
 ):
     try:

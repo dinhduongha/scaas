@@ -6,11 +6,11 @@
 #                            (default the RPC); TX_GAS_CAP is the book's owner-set value, used only where no cap is found, else
 #                            it must equal the probe's), UA_GEN_BOOK? (a later UARegistry generation over that book's
 #                            registry, script/DeployUAGen.s.sol, SMART_KEY_ACCOUNT_IMPL), REGISTRAR?, DEMO_SUPPLY?,
-#                            DEMO_HOLDER?, CHAIN_UID? (genesis hash from evm/chain-uids.json; defaults to blockhash(0),
-#                            which is 0 past block 256, so a long-running chain needs it), DEPLOY_SALT? (CREATE2 salt);
+#                            DEMO_HOLDER?, CHAIN_UID? (the derived word of evm/chain-uids.json, NET-ALL-22; it must equal
+#                            the word derived from the RPC's block 0 and chain id, which is its default), DEPLOY_SALT? (CREATE2 salt);
 #                            FOUNDRY_PROFILE=scaas-testnet|gnosis|celo|bsc|polygon|base (all osaka). Needs the deterministic
 #                            CREATE2 deployer on the chain (NET-EVM-05). Writes evm/deployments/<key>.json (NET-EVM-13:
-#                            the key from evm/chain-uids.json by (chain id, genesis hash); a chain not in it needs
+#                            the key from evm/chain-uids.json by the derived word of the RPC's chain id and block 0 hash; a chain not in it needs
 #                            DEPLOY_NAME=<name>-testnet | <name>-mainnet, else DEPLOY_NAME_REQUIRED before anything is
 #                            sent; the book's header first; the previous file is put back if the broadcast fails). Every chain gets the UA registry
 #                            (`ua_registry`; its EIP-2537 / bn254-G2 kinds by an eth_call precompile probe, the Zether
@@ -142,18 +142,12 @@ case "$FAMILY" in
         # NET-EVM-13: the book by the chain's key (DEPLOY_NAME for a chain not in chain-uids.json), a named fail first
         G0="$(cast block 0 --field hash --rpc-url "$NET")"
         K="$(python3 -I script/deploybook.py key "$C" "$G0")"
+        UID0="$(python3 -I script/deploybook.py chain-uid "$G0" "$C")" # the chain's word (NET-ALL-22), the books' chainUid
         # NET-EVM-06 / NET-EVM-18: a chain profile whose fork is not amsterdam (src/chains/<key>/chain-profile.json evmFork) takes no
         # whole SCaaS set, refused by name before anything is sent; a single contract deploys there through
         # script/forkcheck.py deploy (the five checks); a key without the file is refused (FORKCHECK_PROFILE) but the reset
         # chain and a local anvil (local-…-testnet)
         python3 -I script/forkcheck.py set-gate "$K" || exit 1
-        # NET-ALL-25 (C18; review P3-1): the kinds this deploy creates, refused by name on a shared genesis before anything is
-        # sent (deploybook.py kind-check; the forge scripts repeat it where each kind is created)
-        KINDS="UARegistry"
-        [ -n "${UA_GEN_BOOK:-}" ] || KINDS="$KINDS OpenFactory"
-        case "${DEPLOY_PQCHAT:-}" in 1 | true) KINDS="$KINDS PqChat" ;; esac
-        case "${DEPLOY_PQVAULT:-}" in 1 | true) KINDS="$KINDS PqVault" ;; esac
-        for KIND in $KINDS; do python3 -I script/deploybook.py kind-check "$KIND" "$C" "$G0" >/dev/null || exit 1; done
         # deploy sets (owner 2026-11-16: option 2, one chain, two deploy sets): DEPLOY_SET names this deploy's set
         # (mldsa-off with MLDSA_PRECOMPILE=off, mldsa-on with on), refused by name before anything is sent; the book then
         # keeps every set of this chain (deploybook.py set-merge)
@@ -273,7 +267,7 @@ json.dump({"from": [x["from"] for x in t], "to": [x.get("to") or "0x" + "00" * 2
         done
         if [ -n "$DS" ]; then # this set beside the chain's other sets (a previous book of another chain is not kept)
             PB=-
-            [ -f "$J.prev" ] && [ "$(python3 -I -c 'import json, sys; print(json.load(open(sys.argv[1])).get("chainUid", ""))' "$J.prev")" = "$(echo "$G0" | tr A-F a-f)" ] && PB="$J.prev"
+            [ -f "$J.prev" ] && [ "$(python3 -I -c 'import json, sys; print(json.load(open(sys.argv[1])).get("chainUid", ""))' "$J.prev")" = "$UID0" ] && PB="$J.prev"
             python3 -I script/deploybook.py set-merge "$J" "$PB" "$DS" "${RELEASES_JSON:-}" ||
                 {
                     say "FAIL set-merge: $J stays this deploy's book alone, the previous one in $J.prev"
