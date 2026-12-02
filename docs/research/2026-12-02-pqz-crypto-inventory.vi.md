@@ -29,9 +29,9 @@ bootstrapping. CKKS (xấp xỉ, giải mã làm lộ nhiễu) và TFHE bị lo�
 dồn luôn giải mã đúng (ngân sách nhiễu).
 
 **Tham số (set mặc định `n2304-kmax4096`, dùng trên các chain của chúng ta;**
-[SET.md](../../pqz-core/params/sets/n2304-kmax4096/SET.md)**):** vành `R_q = Z_q[X]/(X^64 + 1)`, hạng module `k = 36`
-(chiều LWE 2304), `q ≈ 2^45.80` nguyên tố với `q ≡ 9 mod 16` (NTT tách 4 phần, LNP22 cần điều này để challenge khả
-nghịch), `Δ = ⌊q / 2^18⌋`, bí mật CBD(1), nhiễu CBD(20), `K_MAX = 4096`. Mục tiêu an toàn: mọi tấn công được ước lượng
+[SET.md](../../pqz-core/params/sets/n2304-kmax4096/SET.md)**):** vành `R_q` (đa thức bậc dưới 64, hệ số theo modulo `q`, rút gọn theo X mũ 64 + 1), hạng module `k = 36`
+(chiều LWE 2304), `q` khoảng 2 mũ 45,8, nguyên tố với `q ≡ 9 mod 16` (NTT tách 4 phần, LNP22 cần điều này để challenge khả
+nghịch), `Δ` = phần nguyên của `q` chia 2 mũ 18, bí mật CBD(1), nhiễu CBD(20), `K_MAX = 4096`. Mục tiêu an toàn: mọi tấn công được ước lượng
 trên MLWE của mã hóa và trên MSIS / MLWE của proof đều tốn ít nhất bằng Kyber-512 (kích thước khối core-SVP β ≥ 450);
 mã hóa không có hint ước lượng ở β 496. Các set khác (`n2048-kmax1024`, `n2560-kmax16384`, `n2816-kmax65536`) dành
 cho chain của khách hàng.
@@ -84,50 +84,51 @@ quorum `msig` gồm các loại trên. Luật: [accounts.md](../contracts/accoun
 
 ## 5. Giới hạn số tiền: PQZ và Zether
 
+Cách đọc số trong mục này: "2 mũ 62" là 2 nhân với chính nó 62 lần. Một tỷ = 1.000.000.000; nghìn tỷ = 1.000 tỷ; triệu
+tỷ = 1.000 nghìn tỷ; tỷ tỷ = 1.000 triệu tỷ.
+
 Số tiền tính bằng **đơn vị ẩn** (shielded unit). Mỗi token chọn phía ẩn giữ bao nhiêu chữ số thập phân trong số
-decimals của nó (**số decimal giữ lại**); `shieldScale = 10^(decimals − số decimal giữ lại)` đơn vị gốc làm thành một
-đơn vị ẩn (CTR-ZTH-04, PQZ dùng y như vậy). Ví dụ: token 18 decimal giữ lại 6 decimal thì `shieldScale = 10^12`.
+decimals của nó (**số decimal giữ lại**). Một đơn vị ẩn bằng `shieldScale` đơn vị gốc, với `shieldScale` là 10 mũ
+(decimals − số decimal giữ lại) (CTR-ZTH-04, PQZ dùng y như vậy). Ví dụ: token 18 decimal giữ lại 6 decimal thì
+`shieldScale` là 10 mũ 12, tức một đơn vị ẩn bằng một nghìn tỷ đơn vị gốc.
 
 **Mỗi thiết kế có hai giới hạn.**
 
 | | PQZ | Zether |
 |---|---|---|
-| Tổng tiền ẩn của một token (trần) | `maxShielded ≤ 2^62` ≈ 4,61·10^18 đơn vị (CTR-PQZ-17) | `maxDecryptableShielded ≤ 2^54` ≈ 1,80·10^16 đơn vị (CTR-ZTH-26) |
-| Một lần chuyển, tối đa | bằng số dư người gửi, nên không vượt trần: 2^62 đơn vị | bằng số dư người gửi, nên không vượt trần: 2^54 đơn vị |
+| Tổng tiền ẩn của một token (trần) | `maxShielded` tối đa 2 mũ 62, khoảng 4,61 tỷ tỷ đơn vị (CTR-PQZ-17) | `maxDecryptableShielded` tối đa 2 mũ 54, khoảng 18 triệu tỷ đơn vị (CTR-ZTH-26) |
+| Một lần chuyển, tối đa | bằng số dư người gửi, nên không vượt trần | bằng số dư người gửi, nên không vượt trần |
 
-**Quy ra số token nguyên, theo số decimal giữ lại:**
+**Quy ra số token nguyên, theo số decimal giữ lại** (mỗi ô vừa là tổng tiền ẩn tối đa, vừa là một lần chuyển tối đa):
 
-| Số decimal giữ lại | PQZ: tổng tiền ẩn | PQZ: một lần chuyển, tối đa | Zether: tổng tiền ẩn | Zether: một lần chuyển, tối đa |
-|---|---|---|---|---|
-| 0 | ≈ 4,61·10^18 | ≈ 4,61·10^18 | ≈ 1,80·10^16 | ≈ 1,80·10^16 |
-| 2 | ≈ 4,61·10^16 | ≈ 4,61·10^16 | ≈ 1,80·10^14 | ≈ 1,80·10^14 |
-| 6 | ≈ 4,61·10^12 | ≈ 4,61·10^12 | ≈ 1,80·10^10 | ≈ 1,80·10^10 |
-
-Cách đọc: 10^12 = nghìn tỷ, 10^15 = triệu tỷ, 10^18 = tỷ tỷ. Ví dụ 4,61·10^16 ≈ 46 triệu tỷ; 1,80·10^14 ≈ 180 nghìn tỷ;
-1,80·10^10 ≈ 18 tỷ.
+| Số decimal giữ lại | PQZ | Zether |
+|---|---|---|
+| 0 | khoảng 4,61 tỷ tỷ token | khoảng 18 triệu tỷ token |
+| 2 | khoảng 46,1 triệu tỷ token | khoảng 180 nghìn tỷ token |
+| 6 | khoảng 4,61 nghìn tỷ token | khoảng 18 tỷ token |
 
 Cả hai thiết kế đều không có trần riêng cho một lần chuyển: một giao dịch chuyển được bất kỳ số tiền nào trong phạm vi số
 dư, nên khoản lớn không phải chia nhỏ và số giao dịch không làm lộ quy mô khoản tiền.
 
-**Vì sao proof chấp nhận tới `2^64` trong khi tổng tiền nhỏ hơn.** Cả hai thiết kế chứng minh mỗi số tiền và mỗi số dư
-mới nằm trong khoảng `[0, 2^64)` (PQZ: 16 chữ số cơ số 16; Zether: range proof 64 bit). Khoảng này là phép kiểm
-soundness, không phải giới hạn nghiệp vụ: nó chặn một số tiền âm quay vòng theo modulo `q` (PQZ) hoặc bậc nhóm `r`
-(Zether) để in tiền. Giới hạn dùng được là trần tổng, chặt hơn, mà mọi số dư (và vì vậy mọi lần chuyển) luôn nằm dưới.
-Trần cố ý đặt thấp hơn `2^64`:
-- **PQZ (`2^62`):** số dư + số tiền + phí phải luôn dưới `2^64` với mọi trạng thái hợp lệ, để range proof luôn chứng
+**Vì sao proof chấp nhận tới 2 mũ 64 (khoảng 18,4 tỷ tỷ) trong khi tổng tiền nhỏ hơn.** Cả hai thiết kế chứng minh mỗi
+số tiền và mỗi số dư mới nằm trong khoảng từ 0 đến dưới 2 mũ 64 (PQZ: 16 chữ số cơ số 16; Zether: range proof 64 bit).
+Khoảng này là phép kiểm soundness, không phải giới hạn nghiệp vụ: nó chặn một số tiền âm "quay vòng" theo modulo `q`
+(PQZ) hoặc bậc nhóm `r` (Zether) để in tiền. Giới hạn dùng được là trần tổng, chặt hơn, mà mọi số dư (và vì vậy mọi lần
+chuyển) luôn nằm dưới. Trần cố ý đặt thấp hơn 2 mũ 64:
+- **PQZ (2 mũ 62):** số dư + số tiền + phí phải luôn dưới 2 mũ 64 với mọi trạng thái hợp lệ, để range proof luôn chứng
   minh được (completeness), và giá trị vừa kiểu số nguyên có dấu 64 bit ở client.
-- **Zether (`2^54`):** Zether giải mã bằng cách giải logarit rời rạc (BSGS), nên mọi số dư phải đủ nhỏ để tìm được:
-  `2^54` cần khoảng 1,3·10^8 bước, vài phút trên một nhân CPU; `2^64` sẽ mất khoảng 50 phút mỗi nhân (zether.md, mục
-  "Raising the bound further").
+- **Zether (2 mũ 54):** Zether giải mã bằng cách giải logarit rời rạc (BSGS), nên mọi số dư phải đủ nhỏ để tìm được:
+  trần 2 mũ 54 cần khoảng 130 triệu bước, chừng 1–6 phút trên một nhân CPU; trần 2 mũ 64 sẽ mất khoảng 50 phút mỗi nhân
+  (zether.md, mục "Raising the bound further").
 
-PQZ đọc thẳng 16 chữ số nên không có giới hạn giải mã; vì vậy tổng của PQZ gấp `2^8` = 256 lần Zether.
+PQZ đọc thẳng 16 chữ số nên không có giới hạn giải mã; vì vậy tổng của PQZ gấp 256 lần Zether.
 
-Để hình dung: giữ lại 0 decimal, một token VND trên Zether chứa được khoảng 1,8·10^16 đồng (18 triệu tỷ), gần 1,6 lần
-GDP một năm của Việt Nam (khoảng 1,1·10^16 đồng); trên PQZ khoảng 4,6·10^18 đồng.
+Để hình dung: giữ lại 0 decimal, một token VND trên Zether chứa được khoảng 18 triệu tỷ đồng, gần 1,6 lần GDP một năm của
+Việt Nam (khoảng 11 triệu tỷ đồng); trên PQZ khoảng 4,6 tỷ tỷ đồng.
 
 ### 5.1 Mở rộng số tiền PQZ lên 128 bit (ước lượng, 2026-12-02; chưa đo)
 
-Nâng `maxShielded` lên gần `2^64` chỉ được thêm 4 lần (số dư + số tiền + phí vẫn phải dưới `2^64`) và client mất kiểu số
+Nâng `maxShielded` lên gần 2 mũ 64 chỉ được thêm 4 lần (số dư + số tiền + phí vẫn phải dưới 2 mũ 64) và client mất kiểu số
 nguyên có dấu 64 bit. Phương án thật là bản rõ 128 bit: 32 chữ số cơ số 16 ở hệ số 0..31 của `v`. `v` có 64 hệ số, nên
 ciphertext, khóa, `q`, `Δ`, `K_MAX` và ngân sách nhiễu theo hệ số giữ nguyên (vẫn phải tính lại ngân sách nhiễu để xác
 nhận).
@@ -162,8 +163,8 @@ Phần lớn witness (khóa và nhiễu mã hóa, 144 đa thức; các khối `e
 
 **Kết luận.** Về kỹ thuật thì rẻ (proof +6–8 %), vì chữ số số tiền chỉ là phần nhỏ của witness. Cái đắt là công sức:
 định dạng byte đổi ở mọi tầng (`uint64` → `uint128` trong hợp đồng, statement, ffi, node, `ua-rs`, clientkeys, mọi
-client `ua-*`, SDK), relation của pool cần thêm limb (số tiền là phần tử `F_q`, `q ≈ 2^45.8`), `proofSystemId` mới, sinh
-lại toàn bộ vector, full gate ở 4 set và audit lại phần code đã đổi. Chưa nằm trong kế hoạch; 2^62 cùng số decimal giữ lại riêng
+client `ua-*`, SDK), relation của pool cần thêm limb (số tiền là phần tử `F_q`, `q` khoảng 2 mũ 45,8), `proofSystemId` mới, sinh
+lại toàn bộ vector, full gate ở 4 set và audit lại phần code đã đổi. Chưa nằm trong kế hoạch; trần 2 mũ 62 cùng số decimal giữ lại riêng
 cho từng token đủ cho mọi token tiền tệ đang tính tới. Owner quyết nếu có nhu cầu thật.
 
 ## 6. Tóm tắt giả định
