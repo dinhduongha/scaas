@@ -819,6 +819,10 @@ controller call the owner may override; each for both designs where it says so, 
     ragequit, ASP root): direct calls carrying their signer's signature, which the token checks, since a Zether UA need not
     hold a native key; the hidden deposit pays the node through `t.beneficiaryUA`, the fee-0 ones under NODE-GW-01's fee-0
     rule; `GET /v1/gateway` lists which fee-0 pool entries a gateway takes (review R2-X-1, R2-X-2, 2026-12-02).
+Owner ruling (2026-12-02): a WebAuthn (`webauthn-p256`) verifier member keeps VS-34's 64 KiB bound, no tighter one;
+it counts in a step-2 quorum only at `n2048-kmax1024` (16,581,528 with the member alone), and at the larger sets
+(17,406,872 at `n2304-kmax4096`, 19,196,824 at `n2560-kmax16384` [computed]) a quorum must reach its threshold without
+it: a stated limit (PQP-97, §10 of the SDK spec).
 
 ## 18. Open questions for the owner
 

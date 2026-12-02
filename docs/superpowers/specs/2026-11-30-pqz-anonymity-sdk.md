@@ -151,9 +151,9 @@ over the admissible lists (the two maxima may come from different lists) and che
   ABI, a list holding it is 16,581,528 at `n2048-kmax1024` with that member alone (195,688 under 2^24: room beside it
   for at most ten EOA members and no `mldsa65`), 17,406,872 at `n2304-kmax4096` and 19,196,824 at `n2560-kmax16384`
   (both over) [computed]; a list that does not fit is not counted, so the SDK admits only when a supported quorum
-  exists without the member (step B and the link, whose margins are smaller, likewise). **A stated limit:** until the
-  owner answers whether a variable-length verifier member wants a bound below VS-34's 64 KiB (raised with these
-  figures, 2026-12-02), a WebAuthn verifier member counts in a step-2 quorum only at `n2048-kmax1024`.
+  exists without the member (step B and the link, whose margins are smaller, likewise). **A stated limit** (owner
+  2026-12-02: no tighter bound than VS-34's 64 KiB for a variable-length verifier member): a WebAuthn verifier member
+  counts in a step-2 quorum only at `n2048-kmax1024`; at the larger sets a quorum must reach its threshold without it.
   **Transport fit** (Codex R5-5, R6-3; realigned to the lean service, review P-1): before counting a signer (an `msig`
   member, or a single-key verifier), the SDK checks that its configuration names a path to it (an endpoint, or a store
   it puts requests into, for that chain and verifier or member UA: PQP-97) and that the **outcome that signer returns**
