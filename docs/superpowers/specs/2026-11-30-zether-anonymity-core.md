@@ -86,15 +86,22 @@ HKDF-SHA256, ZAP-53, ZAP-54's path), the Zether account key, and the UA's signin
 any set of outputs gives no output not derived below it (no parent, no sibling, no signing key); (A3)
 Poseidon's `hash2` is a PRF in a secret input and one-way in each tag the key chain uses (`ak = hash2(AK, ask, 0)`
 gives no `ask`, `o = hash2(IVK, ak, nk)` neither `ak` nor `nk`); (A4) the hybrid KEM and its AEAD are IND-CCA (ZAP-55);
-(A5) the circuits and Σ links are knowledge-sound (§6 to §8): from any prover that produces a fresh accepted proof a
+(A5) the circuits and Σ links are knowledge-sound (§6 to §8): from any prover that produces a fresh accepted proof (one made with no honest proof as input) a
 witness meeting every constraint can be extracted, so producing one requires knowing that witness; and the stored leaf
 is binding (Poseidon, A3): no second opening of one honestly generated leaf is computable (Codex V-1, controller call
 155 of the PQZ anonymity spec's §17); and `hash2` under the tree's `NODE` tag is collision resistant, so an accepted
 root binds the leaf at each path index: a leaf and path extracted under a statement's root are the stored leaf of that
-index (Codex AB-3, controller call 240 of the PQZ anonymity spec's §17); and the honest proofs are honest-verifier zero-knowledge (the PLONK proof with
-ZAP-35's blinding and quotient masking, the Σ links and PoKs with ZAP-68's fresh nonces): an honest proof's transcript
-reveals nothing of its witness beyond its statement, so G1 holds also for an observer of earlier honest proofs (Codex
-W-17, controller call 189 of the PQZ anonymity spec's §17). Each
+index (Codex AB-3, controller call 240 of the PQZ anonymity spec's §17); and `hash2` is collision resistant under
+`OWNER` and `IVK` as well (the tags of the nullifier paragraph below; review F-2), so an address has one computable
+`(o, d)` and `o` one `(ak, nk)`: the chain of a witness extracted for an honest note's `a` is that note's, `ak`
+included (Fable FZ-1, controller call 245 of the PQZ anonymity spec's §17); and the honest proofs are honest-verifier zero-knowledge (the PLONK proof with
+ZAP-35's blinding and quotient masking and ZAP-38 condition 5's CP blinders, the Σ links and PoKs with ZAP-68's fresh
+nonces): an honest proof's transcript reveals nothing of its witness beyond its statement (Codex W-17, controller call
+189 of the PQZ anonymity spec's §17). **Residual, not claimed:** against an observer of honest proofs G1 also needs
+that an observed proof cannot be turned into an accepted proof of another statement (simulation extractability), which
+A1–A5 do not state and this spec does not claim for the PLONK copy with its CP column, the Σ links or the PoKs; what
+the design gives is that each of them absorbs its statement digest (ZAP-70), and ZAP-38 condition 6's audit unit
+examines the CP column (Fable FZ-2, controller call 246 of the PQZ anonymity spec's §17). Each
 guarantee's tests are what exercises it: each can fail on the defect it names; none proves the guarantee.
 
 - **G1** No view key computes a withdraw proof or a `LINEAGE` ragequit proof against the honestly generated note it
@@ -190,7 +197,7 @@ alone under `LINEAGE` (ruling 11); the note's owner and the depositor can ragequ
 `passed = 0`, `T = PASSED` for `passed = 1`. `nf = hash2(NF, ρ, index + 2^32·poolId)`: from the per-note secret its creator
 chose. Withdraw (public inputs as ZAP-30): spend authority stays `a`, proven through ZAP-28's key chain from `ask`
 (the withdraw's `nf` takes no `nk`, but `o` does); a boolean witness `x` (an
-in-pool transfer) with `x·passed = 0`; `owner2 = x ? o2 : a`; `passed2 = passed + x`; `ρ′ = passed ? hash2(RHO, ρ, 0) :
+in-pool transfer) with `x·passed = 0`; `owner2 = x ? a2 : a` (`a2` the payee's address `a_k`, never an incoming key `o`; Fable FZ-10); `passed2 = passed + x`; `ρ′ = passed ? hash2(RHO, ρ, 0) :
 ρ′_free` (`ρ′_free` a witness the SDK derives from `nf` and `owner2`, ZAP-53); `changeLeaf = hash2(LEAF, hash2(PAIR, change, label), hash2(T(passed2), owner2, ρ′))`. So a note made for
 another owner (at deposit with `passed = 1`, or by an in-pool transfer) keeps its owner, passes on no further, and its
 change secret derives from the secret its creator knows: on that path (`passed = 1` from the deposit on, every `ρ′ =
@@ -365,10 +372,10 @@ after every absorb and the challenge of each transcript, reproduced by two imple
 `Fr32be`, 320 B), then one `Fr32be` evaluation `π_k(ζ)` per committed value, in ZAP-64's order: 1,984 B for a circuit
 with no committed value (the ragequits, a public-amount withdraw without the auditor link; Codex X-9, controller call 205 of the PQZ anonymity spec's §17), 2,016 B with one (the deposit's `v`, a
 public-amount withdraw's `label`, a hidden withdraw's `w`), 2,048 B with two (a hidden withdraw's `w` and `label`). The
-absorb order is ZAP-35's, each `cCp_k` after the five wire commitments and immediately before `β` (the `β` preimage is
+absorb order is ZAP-35's, each `cCp_k` after the five wire commitments and immediately before `β` (the `β` preimage ends with
 public inputs ‖ wire commitments 0–4 ‖ `cCp_k` in ZAP-64's order, each point as `SolidityTranscript` absorbs it, `x ‖ y`, 48 bytes each (the
 upstream form and the spike verifier's 96 bytes, not ZAP-36's 128-byte calldata encoding; controller call 48, build
-Task 6); pinned for the one-column deposit and the two-column hidden withdraw; Codex C-6), each `π_k(ζ)` after `permNext` and
+Task 6); pinned as vector rows for the one-column deposit and one two-column hidden withdraw, the L0 plan's Task 15; Codex C-6, Fable FZ-11), each `π_k(ζ)` after `permNext` and
 before `v`. **The LegoGroth16 deposit proof** (the key library of that option; review R2-Z-1): `A` (`G1`), `B` (`G2`),
 `C` (`G1`), in that order with ZAP-36's encodings: 128 + 256 + 128 = 512 B; another length is `BadProof`. Its
 commitment `D` is not in the proof: the pairing check takes the entry's `sigma.cCp`, the one point the Σ link and the
@@ -588,9 +595,13 @@ variable freed, as the spike's `Cheat`) that the circuit must refuse, and a muta
 it; at least: the flag constraints (`passed`, `x`, `passed2` boolean and `x·passed = 0`; with `passed2 = passed + x`
 any three imply the fourth, so a single drop is an equivalent mutant, recorded, and the L0 plan's Task 9 kills paired
 drops; Codex W-2, controller call 174); `ρ′ = hash2(RHO, ρ, 0)` for a passed note; `owner2 = a` at `x = 0`; the tag select
-`T(passed2)`; `nf` from `ρ` under `CREATOR`; `poolId` in `nf`; the association path's label equal to the note's; the
-committed `w` and `label` wires equal to those the relation uses; `wMemo`'s `nsec` equal to the nullifier's secret and
-its `changeLeaf` the public one; `fee` in the change equation; the ragequit's `leaf`, `v`, `index` and its key chain;
+`T(passed2)`; `nf` from `ρ` under `CREATOR`; `poolId` in `nf`; the Merkle membership (`root`); the association path's
+label equal to the note's and its root the public `aspRoot`; the
+committed `w` and `label` wires equal to those the relation uses; `wMemo`'s `nsec` equal to the nullifier's secret,
+its `w` the relation's and its `changeLeaf` the public one; `fee` in the change equation and in range; the equation's
+`v` the leaf's; the change leaf's value the range-checked `change` and its `label` the note's; the deposit's leaf
+`label` the public one; the ragequit's `leaf`, `v`, `index`, its leaf `label` the public one, `poolId` in its `nf`,
+under `CREATOR` its `nf`'s secret the leaf's `ρ`, and its key chain (Fable FZ-4, controller call 248 of the PQZ anonymity spec's §17);
 ZAP-28's key chain in every withdraw variant and the `LINEAGE` ragequit (owner 2026-12-02): `ak = hash2(AK, ask, 0)` (a
 complete witness with a wrong `ask` and the correct `ak` supplied on its own, the full view key's forgery: the intact
 circuit refuses it, the mutant without that one edge accepts it; Codex L0 C-7, call 115), `o = hash2(IVK, ak, nk)` (a

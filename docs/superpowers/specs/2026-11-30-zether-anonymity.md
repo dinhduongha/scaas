@@ -448,7 +448,7 @@ the depositor's authorization and accepted with it, and the mutant dropping ZAP-
 these two (ZAP-28's G6); `view_key_fields_by_tier` (ZAP-28's G2): the exact serialized fields of the shared incoming, the
 per-version incoming (`ivkSeed_v` and that version's KEM seed, never `ivkSeed` or the KEM root) and the full export,
 each equal to its value computed independently from the derivation rows, none a value of a higher tier or scope or a
-signing key, the spend handle issuing each as the positive control (Codex T-11, Fable F9-3); each refusal with its positive control on the spend handle; proofs per circuit variant (all 16 withdraw keys, ZAP-9) under the product transcript and under a test
+signing key, the spend handle issuing each as the positive control (Codex T-11, Fable F9-3); each refusal with its positive control on the spend handle; proofs per circuit variant (all 19 built circuits: the 16 withdraw keys, the two ragequits and the deposit, ZAP-9) under the product transcript and under a test
 SRS marked insecure; the forged `+ r` proofs; the transcript update check of our contribution and the generator's output
 (keys, CP bases). Added by the spec review (A-16 and the rows it names): the association tree (inserts, an exclusion,
 inserts after it, equal to a tree rebuilt from scratch with the leaf at 0); the nullifier record, `withdrawMemos` and
@@ -926,6 +926,16 @@ the credit's and the auditor link's condition-4 fixtures recompute their digest 
 list is committed with the implementation (AB-2); 240 ZAP-28's A5 states the `NODE` hash's collision resistance and
 the path binding it gives (AB-3); 241 Task 17 makes ZAP-79's product-transcript proof rows, one per circuit (AB-4);
 each owner: no, SPECIFIED. Calls 242–244 are PQZ's only.
+
+Controller calls 245–266 (2026-12-02, two Fable full passes over L0, `fable-L0-full-zether.md` and
+`fable-L0-full-pqz.md`) are listed once in the PQZ anonymity spec's §17 and recorded in
+[ARCH-POS-31](../../decisions.md#ARCH-POS-31)'s Change; this design's side, 245–256: 245 collision resistance under
+`OWNER` and `IVK` in A5 (FZ-1); 246 the observer case of G1 withdrawn and stated as a residual (FZ-2); 247 the
+out-of-span forged proof (FZ-3); 248 cheats and mutants for the constraints ZAP-73's list lacked (FZ-4); 249 one
+negative and one mutant per Σ equation (FZ-5); 250 Task 8's and Task 9's cheats at every circuit (FZ-6); 251 the PoK's
+digest form at the withdraw (FZ-7); 252 the strict entry's mutants (FZ-8); 253 the selector test named and run over
+every key (FZ-9); 254 `a2` for `o2` (FZ-10); 255 the `β` preimage rows (FZ-11); 256 §14's 19 circuits; each owner:
+no, SPECIFIED. Calls 257–266 are PQZ's only.
 
 ## 17. Open questions for the owner
 

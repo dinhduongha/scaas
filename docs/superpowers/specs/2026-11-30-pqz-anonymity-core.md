@@ -120,14 +120,19 @@ any set of outputs gives no output not derived below it (no parent, no sibling, 
 permutation is a PRF in a secret input and one-way in each tag the key chain and the pending commitments use (`ak = H_13(ask)`
 gives no `ask`, `o = C_14(ak, nk)` neither `ak` nor `nk`; `H_4` and `C_12` no opening of `cw` or `linkCommit` without
 `ρ_w` / `ρ_l`; hash note §3.3; Fable F11-3); (A4) the hybrid KEM and its AEAD are IND-CCA (PQP-81); (A5)
-the relations are knowledge-sound (PQZH, the overview's §12): from any prover that produces a fresh accepted proof a
+the relations are knowledge-sound (PQZH, the overview's §12): from any prover that produces a fresh accepted proof (one made with no honest proof as input) a
 witness meeting every constraint can be extracted, so producing one requires knowing that witness; and the stored leaf
 and the pending `cw` and `linkCommit` are binding (hash note §3.3): no second opening of one honestly generated value
 is computable (Codex V-1, controller call 155); and the tree node `C` (PQP-11) is collision resistant (hash note
 §3.3), so an accepted root binds the leaf at each path index: a leaf and path extracted under a statement's root are
-the stored leaf of that index (Codex AB-3, controller call 240); and the honest proofs are honest-verifier zero-knowledge (PQZH's
-Ligero with fresh randomness, PQP-52): an honest proof's transcript reveals nothing of its witness beyond its statement,
-so G1 holds also for an observer of earlier honest proofs (Codex W-17, controller call 189). Each
+the stored leaf of that index (Codex AB-3, controller call 240); and tags 3 and 14 are collision resistant (review
+F-2), so an address has one computable `(ak, nk, d_k)`: a witness extracted for an honest note's `a` carries its `ak`
+(Fable FP-2, controller call 258); and the honest proofs are honest-verifier zero-knowledge (PQZH's
+Ligero with fresh randomness, PQP-52): an honest proof's transcript reveals nothing of its witness beyond its statement
+(Codex W-17, controller call 189). **Residual, not claimed:** against an observer of honest proofs G1 also needs that
+an observed proof cannot be turned into an accepted proof of another statement (simulation extractability), which
+A1–A5 do not state and this spec does not claim for PQZH; what the design gives is that the transcript absorbs `op`,
+the length and the whole statement (PQP-52) (controller call 266). Each
 guarantee's tests are what exercises it: each can fail on the defect it names; none proves the guarantee.
 
 - **G1** No view key computes a withdraw proof, a step B, a link proof or a `C0` ragequit proof against the honestly
@@ -306,7 +311,7 @@ every variant, `C1` included, since `a` is the withdraw authority), `p = C_7(a, 
 bits); `A1`: `H_5(label)` is a leaf under `aspRoot` (a depth-32 path of `C(l, r)` nodes, PQP-11, with 32 committed index bits
 and the empty subtrees `z_h` of PQP-7; its path bits boolean, as the note path's; review F-10, P-7);
 `amount + fee + v′ = v` (`L1`: `amount + fee + feeL + v′ = v`) limb-wise, every limb in `[0, 2^32)`, with one carry
-`k ∈ [0, m)` for `m` addends on the left (Codex ALL-19: the low sum of `m` limbs is below `m · 2^32`; `m` = 3 public
+`k ∈ [0, m)`, the range exact (`k = m … 2^bits − 1` refused; the bit width is only its encoding; Fable FP-6), for `m` addends on the left (Codex ALL-19: the low sum of `m` limbs is below `m · 2^32`; `m` = 3 public
 (`amount`, `fee`, `v′`), 4 public with the link, 4 step A (`w`, `fee`, `feeB`, `v′`), 5 step A with the link, 3 merged,
 so `k` takes three bits at 5; Codex W-16, controller call 188), and the high limbs `Σ hi + k = v_hi` exact
 in `F_q` (at most `5 · 2^32 + 4 < q` at every set); the change `changeLeaf = H_1(v′_lo, v′_hi, β′, label, C_7(a′, ρ′;
@@ -424,6 +429,6 @@ have a pool, once, on the final core tree (AGENTS.md). The steps it adds beside 
 generator's `--check`; the pool rows of the `vectors` step (statements, proofs, `max_proof_len`, the self-test digest)
 and of `pqz_kat.py --check`; one fuzz target per op 8–14 in `fuzz`; the Nethermind plugin's start-up id check
 (`PqzSetIds`); `ffi/offchain` runs the pool rows of the vectors (positives and every negative) as its own test, and the
-pool rows run in the gate's wasm32 replay and in its native = wasm32 digest step (reviews X-4, X-13). The gate scripts' relation counts gain the seven ops in the same edit, before the run. Code compiled only
+pool rows run in the gate's wasm32 replay and in its native = wasm32 digest step (reviews X-4, X-13). What moves in the gate scripts, in the same edit and before the run: the `vectors` step's pool checks and the fuzz target list; the `fnv` step's 16 relations are the PQZL bench relations and do not move; the plugin's id check runs in the plugin's own CI job, not in `pqz-gate.yml` (Fable FP-5). Code compiled only
 under `test-hooks` (the fixed prover seed) runs its affected steps only. The release then takes an AI audit round
 ([ARCH-POS-14](../../decisions.md#ARCH-POS-14)), PQP-52.

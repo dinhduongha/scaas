@@ -433,8 +433,8 @@ and R-2's `ρ` shifted by the index difference, whose nullifier differs; the spi
 the folded `memoHash` of step 1; every typed struct's typehash and digest and every `ctx` (with a non-zero relayer,
 fee recipient, recipient and salt); `PqzPoolDigest` packing and a lane `≥ q` refused; the op-13 digest's preimage with both pool ids, changing when either does (controller call 123); each relation's statement bytes per
 set and variant with a proof (fixed prover seed under `test-hooks`, marked not zero knowledge) and a negative per binding
-(the spike's mutants: root, association leaf, nullifier, index, limbs, carry, high limb, bits, selection, owner, leaf,
-encryption ranges, the L3 remainder); **one negative and one mutant each for the new constraints** (review F-10): the
+(the spike's mutants: root, association leaf, the `aspRoot` equality, nullifier, index, limbs, carry, the low-limb
+equation, high limb, bits, selection, owner, leaf, the `v` row of each encryption, encryption ranges, the L3 remainder); **one negative and one mutant each for the new constraints** (review F-10): the
 key chain (ruling 17), in the public withdraw, step A, the merged hidden withdraw and the `C0` ragequit, each a
 cheat witness against its drop-the-constraint mutant: `ak ≠ H_13(ask)` (a complete witness with a wrong `ask` and the
 correct `ak` supplied on its own, the full view key's forgery: the intact circuit refuses it, the mutant without that
@@ -1556,7 +1556,7 @@ what the relation gives it is narrowed, and an interface with a cycle or two inp
 189. Both designs: A5 adds that honest proofs are honest-verifier zero-knowledge (PQZ: PQZH's Ligero with fresh
      randomness; Zether: PLONK with ZAP-35's blinding and masking, Σ and PoKs with ZAP-68's fresh nonces), so G1
      holds for an observer of earlier honest proofs; one sentence per core, no new mechanism (Codex W-17, R7, UNSURE;
-     owner: no; SPECIFIED).
+     owner: no; SPECIFIED; the inference about the observer withdrawn by calls 246 and 266).
 190. PQZ only: PQP-6 says "every tagged hash"; the untagged tree compression `C(l, r)` takes no domain (Codex R7 lead
      on PQP-6; owner: no; SPECIFIED).
 191. PQZ only: PQP-33's reclaim needs the complete opening, `a′` included; a passed change's `a′` is in the pass
@@ -1769,6 +1769,70 @@ properties, no signature is added):
      each pool set, then runs `gen_set.py --all`, then R-ffi and R-gen (Codex AB-6, R12; owner: no; SPECIFIED).
 244. PQZ only: PQP-119 (b)'s opening clause notes that a refusal-only row's witness breaks more than one constraint
      (Codex R12 lead; owner: no; SPECIFIED).
+
+Added by the fixes of two Fable full passes over L0 (2026-12-02,
+`scratchpad/anonymity-o4-review-20261202-1032/fable-L0-full-zether.md` and `fable-L0-full-pqz.md`; each a controller
+call the owner may override; the owner's option-a structure and the Q5 reading unchanged; no byte format or contract
+check moves; clauses, named tests and single-drop mutants only, no signature and no mechanism added; PQZ pairs no
+drops, call 231):
+
+245. Zether only: A5 states that `hash2` is collision resistant under `OWNER` and `IVK`, so a witness extracted for an
+     honest note's `a` carries that note's chain; G1's "A5 binds the key chain" rests on it (Fable FZ-1; owner: no;
+     SPECIFIED).
+246. Zether only: A5's "so G1 holds also for an observer of earlier honest proofs" is withdrawn (it does not follow
+     from knowledge soundness and zero knowledge) and replaced by a stated residual: simulation extractability is
+     not among A1–A5 and not claimed; "fresh" means made with no honest proof as input; the CP blinders join the
+     zero-knowledge basis. This narrows call 189 (Fable FZ-2; owner: no; SPECIFIED).
+247. Zether only: Task 12 gains `cp_out_of_span`, the forged proof behind `forgedCpOnPublicRow` (accepted with the
+     PoK and Σ calls both dropped, refused in full) and its mutant; Task 6's test keeps the honest refusal only
+     (Fable FZ-3; owner: no; SPECIFIED).
+248. Zether only: ZAP-73's list and Tasks 7, 8, 10, 11 gain a cheat and a single-edge mutant for the change leaf's
+     value and label, the equation's `v`, the `fee` range, the Merkle membership, the association root, the
+     deposit's and the ragequit's leaf label, the ragequit's `poolId` and `CREATOR` `nf` secret, and `wMemo`'s `w`
+     (Fable FZ-4; owner: no; SPECIFIED).
+249. Zether only: Task 12 names one negative per Σ equation (`credit_wrong_s`, `credit_copy_wrong_w`,
+     `credit_copy_wrong_t`, `audit_wrong_t` beside the three present) and one equation-drop mutant each (Fable FZ-5;
+     owner: no; SPECIFIED).
+250. Zether only: Task 10 runs Task 8's and Task 9's cheats and mutants at every `circuitId` each applies to (Fable
+     FZ-6; owner: no; SPECIFIED).
+251. Zether only: the withdraw tests compare each PoK's absorbed digest too; `sig-digest-reduced` on the PoK is one
+     mutant per call site (Fable FZ-7; owner: no; SPECIFIED).
+252. Zether only: `verify_strict` gains the mutants `st-skip-scalar`, `st-skip-curve`, `st-skip-identity`,
+     `st-skip-length` (Fable FZ-8; owner: no; SPECIFIED).
+253. Zether only: `selector_commitments_live` is named in Task 7 and run over every built key in Task 14 (Fable
+     FZ-9; owner: no; SPECIFIED).
+254. Zether only: ZAP-33's and Task 9's passed-change witness is named `a2`, the payee's address, not `o2` (Fable
+     FZ-10; owner: no; SPECIFIED).
+255. Zether only: ZAP-70 says the PLONK `β` preimage ends with the public inputs, wire commitments and `cCp_k`;
+     Task 15 stores that preimage for circuit 18 and one two-column hidden circuit (Fable FZ-11; owner: no;
+     SPECIFIED).
+256. Zether only: the overview's §14 says the product-transcript proofs cover all 19 built circuits, as Task 17
+     writes (Fable lead; owner: no; SPECIFIED).
+257. PQZ only: one fixture and one single-drop mutant each for the low-limb equation (Task 9), the `aspRoot`
+     equality (Task 10) and the `v` row of the encryption in op 8, op 10, op 11 and the hidden ragequit (Tasks
+     12–14), ported from the spike; the overview's §15 list names them (Fable FP-1 and its lead; owner: no;
+     SPECIFIED).
+258. PQZ only: A5 states that tags 3 and 14 are collision resistant, so a witness extracted for an honest note's `a`
+     carries its `ak`; G1's "A5 binds the key chain" rests on it (Fable FP-2; owner: no; SPECIFIED).
+259. PQZ only: `c-pad-no-salt` is killed by the new `cheat_pad_bare_pi`; six cheats that had no mutant gain a
+     single-drop one (`c-drop-nf`, `c-pad-free-nf`, `ni-drop-e1-range`, `ni-drop-digit-range`, `h-drop-e2a-norm`,
+     `rq-drop-payout`) (Fable FP-3; owner: no; SPECIFIED).
+260. PQZ only: `proof_over_max_pqzh` asserts the outer pre-check's own refusal; `oc-own-dispatch` is replaced by
+     `oc-no-op14` (Fable FP-4; owner: no; SPECIFIED).
+261. PQZ only: PQP-111 and Task 26 name what moves in the gate scripts (the `vectors` step's pool checks, the fuzz
+     targets), say no relation count moves and where the plugin's id check runs; Task 26's red is the missing pool
+     result lines (Fable FP-5; owner: no; SPECIFIED).
+262. PQZ only: the carry's range is exact, `k ∈ [0, m)`, the bit width only its encoding (core §7.3, Task 9) (Fable
+     FP-6; owner: no; SPECIFIED).
+263. PQZ only: the hash files carry a constants section Task 17 reads; `step1.json` joins the `proofs` stage list
+     (Fable FP-7; owner: no; SPECIFIED).
+264. PQZ only: Task 4 tests PQP-51's two digest-row negatives (layout swap, IV word) with a mutant each (Fable FP-8;
+     owner: no; SPECIFIED).
+265. PQZ only: Task 10's chain cheats run on `WITHDRAW` and `WITHDRAW-COMMIT`, Task 14's on `PUB` and `HID`;
+     `preimage_examples` has eight rows (Fable FP-9; owner: no; SPECIFIED).
+266. PQZ only: the same narrowing as call 246, in PQZ's own terms: PQP-11's A5 drops "so G1 holds also for an
+     observer of earlier honest proofs" and states the residual; this narrows call 189 (same class as Fable FZ-2;
+     owner: no; SPECIFIED).
 
 ## 18. Open questions for the owner
 

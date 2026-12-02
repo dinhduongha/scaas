@@ -1940,6 +1940,27 @@ format or contract check moves; the plans keep properties and gain no signature)
 - **Both plans, each on its own** (call 239; AB-2): the mutant list is committed with the implementation and the
   last commit holds the record only, replacing call 233's wording.
 
+Change (controller, 2026-12-02, two Fable full passes over L0,
+`scratchpad/anonymity-o4-review-20261202-1032/fable-L0-full-zether.md` and `fable-L0-full-pqz.md`; controller calls
+245-266 of the PQZ spec's §17; the owner may override; owner: no; status: SPECIFIED; the owner's option-a structure
+and the Q5 reading unchanged; no byte format or contract check moves; clauses, named tests and single-drop mutants
+only):
+- **G1 narrowed, each core on its own** (calls 246, 266; FZ-2): the sentence "so G1 holds also for an observer of
+  earlier honest proofs" (call 189) did not follow from knowledge soundness and zero knowledge, so by the lean-spec
+  rule it is withdrawn, not backed by a new assumption: simulation extractability is stated as a residual that
+  A1–A5 do not give and neither spec claims.
+- **A5's key-chain binding, each core on its own** (calls 245, 258; FZ-1, FP-2): Zether's A5 names the collision
+  resistance of `hash2` under `OWNER` and `IVK`, PQZ's that of tags 3 and 14, which G1's "A5 binds the key chain"
+  used without stating.
+- **Zether tests** (calls 247-255; FZ-3 … FZ-11): the out-of-span forged proof; a cheat and a mutant for each
+  constraint the list lacked; one negative and mutant per Σ equation; the earlier cheats at every circuit; the PoK's
+  digest form at the withdraw; the strict entry's mutants; the selector test; `a2` for `o2`; the `β` preimage rows.
+  Call 256: the overview's §14 counts 19 circuits.
+- **PQZ tests** (calls 257, 259-265; FP-1, FP-3 … FP-9): fixtures and single-drop mutants for the low-limb equation,
+  the `aspRoot` equality and the `v` rows; a killer or a mutant for seven unmatched rows; two mutants whose answers
+  could not differ repaired; Task 26's red and PQP-111's gate wording; the exact carry range; the constants section
+  and `step1.json`; the digest row's two negatives; the variants the chain cheats run on.
+
 **Source.** The O4 Change of 2026-12-02 above: owner answers to the watch-only note's §9 ([research/2026-12-02-pool-watch-only.md](research/2026-12-02-pool-watch-only.md)), its option O4 and questions Q2–Q7 as proposed.
 
 <a id="ARCH-POS-32"></a>
