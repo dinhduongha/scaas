@@ -876,7 +876,7 @@ struct UAPaymentKemRecord { bytes32 ua; uint8 family; uint64 version; uint8 sche
   request (`seq` is the index, not stored): two to four new slots, ≈ 0.2–0.4 M of state (≈ 97,920 per new slot), plus
   the signature by SSTORE2 at ≈ 1,530 per byte and its code account's creation (controller call 79: its pointer packed,
   so no new slot; a 64 B signature ≈ + 0.1 M, an `mldsa65` one, 3,309 B, ≈ + 5.1 M), plus ≈ 0.05 M regular and the UA
-  kind's signature verify; the list's slots sit at a pinned layout (a `test/v2/layout/` row and `ua-rs`'s layout
+  kind's signature verify; the list's slots and the payment KEM record's pointer list (`setPaymentKemKey`'s store; controller call 106, review R7-C-1) sit at a pinned layout (a `test/v2/layout/` row and `ua-rs`'s layout
   constants when built), since the payer reads them as storage words; the entry adds
   ≈ 1–2 KB to the registry's runtime (the SSTORE2 write is `setPaymentKemKey`'s, so keeping the signature adds
   little), held to the size gate when built (a split is the owner's). Its row is in §10.
@@ -890,9 +890,9 @@ struct UAPaymentKemRecord { bytes32 ua; uint8 family; uint64 version; uint8 sche
   `seq` the index read; the storage holds neither of the first two) and checks both signatures over `uaMessage(kind,
   PURPOSE_PAYMENT_KEM, digest)` under key data whose hash is the UA it was given (CTR-UA-02: a native id is its key,
   any other id `keccak256(keccak256(kind_tag) ‖ key_data)`, so key data read from any node is checked against the id;
-  no key rotates inside a UA, CTR-UA-13), by `ua-rs`'s portable record checks (ZAP-76). **The key data and the forms** (controller call 94, review R5-U-1):
+  no key rotates inside a UA, CTR-UA-13), by `ua-rs`'s portable record checks (ZAP-76). **The record's read** (controller call 106, review R7-C-1): the payment KEM record is read as `setKemKey`'s is: the pointer list's length word, that many pointer words, then each piece's code in order, joined; the first 1,601 B are the key, the rest the stored signature. The length word comes from the nodes read before any signature is checked, so it is bounded first: at most the pieces the key and the payee kind's largest stored signature need (one for every single-key kind; for an `msig` what its structure's limits allow, 256 members, two levels, a `ua-rs` constant when built); a larger count is `AnonRequestUnverified` with no piece read. **The key data and the forms** (controller call 94, review R5-U-1):
   the key data is the one `registrationOf` returns (for `bls12381-multi`, `0x0121`, expanded from the pointer's `ua ‖`
-  48-byte-limb form; for a kind with no pointer the blob alone; controller call 102, review R6-U-1), hashed whole
+  48-byte-limb form; for a kind that stores no key (an `msig` among them, whose `keyPtr` after an `updateMsig` holds its current structure) the blob's key data alone; controller calls 102 and 105, reviews R6-U-1 and R7-U-1), hashed whole
   against the id for every kind, the group key taken from inside it; for a stored kind `keyOf`
   alone is the verification key (MuSig2 `Q`, FROST `Y`), which does not hash to the id, so a read of it alone is
   refused. Both records' `UASig` are in `requirePortable`'s form (a single key: `signature` only, `keyData` and
@@ -940,9 +940,7 @@ struct UAPaymentKemRecord { bytes32 ua; uint8 family; uint64 version; uint8 sche
   (controller call 104, review R6-T-1); a MuSig2 payee verified from its full key data and the same
   read with only `Q` refused, a quorum needing an ERC-1271 member refused (controller call 94, review R5-U-1); a
   `bls12381-multi` payee verified from the key data `registrationOf` returns (controller call 102, review R6-U-1); a
-  request signature of 65,535 stored bytes refused `SSTORE2WriteFailed` beside one that fits, and a 40 KB `msig`
-  signature accepted by `setPaymentKemKey` and read back whole by `paymentKemAt` (controller call 97, review
-  R6-C-1). No circuit or delivery-record change.
+  valid `msig` request signature whose stored form is over 65,534 B refused `SSTORE2WriteFailed`, beside the same `msig` with one member signature fewer, under the bound, accepted (controller call 107, review R7-T-1), and a 40 KB `msig` signature accepted by `setPaymentKemKey` and read back whole by `paymentKemAt` (controller call 97, review R6-C-1); a node serving a pointer-list length word above the kind's bound refused `AnonRequestUnverified` with no piece read (controller call 106, review R7-C-1). No circuit or delivery-record change.
 - **At UA registration** (owner 2026-12-02; owner: yes; optional, both families): the shared version (version 1 of
   each pool family the user enables: family 1 the Zether pool, family 2 the PQZ pool) is registered with the UA, as
   the confidential-balance key is, as an attribute of `register`'s `attrs`, checked as `setPaymentKemKey` is. Only
@@ -1036,8 +1034,7 @@ struct UAPaymentKemRecord { bytes32 ua; uint8 family; uint64 version; uint8 sche
   accept, because a group's KEM version goes through ZAP-53's custody terms: the version is derived from the seed of
   the one participant whose wallet builds it, who alone opens and spends what is paid to it. Such a UA registers its
   version at first receive on the group's explicit choice, and before any participant signs its `UAPaymentKemRecord`
-  the wallet shows those custody terms. A UA registered without it (switched off, a group, a registry that listed no
-  family then), or an older UA, registers version 1 at its first receive (its first payment request or publication,
+  the wallet shows those custody terms. A UA registered without it (switched off, a group, a registry that listed no family then, a UA registered from a registration blob, whose `v: 1` omits `paymentKems`, a sponsored registration among them; controller call 108, review R7-X-1), or an older UA, registers version 1 at its first receive (its first payment request or publication,
   ZAP-77, PQP-116). Dedicated versions stay `*_publish_kem` on the user's choice (ZAP-87, PQP-126); per-token
   published requests stay `setPaymentRequest`. **Vectors and negatives** (ZAP-79, PQP-119): a registration with one
   entry per family landed, its versions read back by `paymentKemAt` and `paymentKemVersions`, and `registrationOf`
@@ -1049,8 +1046,7 @@ struct UAPaymentKemRecord { bytes32 ua; uint8 family; uint64 version; uint8 sche
   refused `UAUnauthorized` and a PQ-eligible `msig`'s entry signed by its `pop` slots accepted (review R5-C-2); a
   `bls12381-multi` registration with an entry accepted; the six selectors and the event's topic 0 pinned, the node's
   `PLAIN` (`REG`) rows, `guard.rs`'s registry rule and `selector_audit.json` equal to them both ways; a registration front-run without its entries, then repaired by
-  `setPaymentKemKey`; a UA registered without it registering version 1 at its first payment request, the request
-  issued after the record lands.
+  `setPaymentKemKey`; a UA registered without it registering version 1 at its first payment request, the request issued after the record lands; a UA registered from a registration blob read back with no entry, repaired at its first receive (controller call 108, review R7-X-1).
 - **The family-labelled delivery KDF:** `deliveryKey(family, kemSecret, chainUid, token, anchor) = HKDF-SHA256(ikm =
   kemSecret, salt = ∅, info = "SCAAS-POOL-DELIVERY-V1" ‖ u8(family) ‖ chainUid (32) ‖ token (20) ‖ anchor, L = 32)`,
   `anchor` the family's fixed-length anchor, a digest in state the payer knows before inclusion (`zether-pool`: the

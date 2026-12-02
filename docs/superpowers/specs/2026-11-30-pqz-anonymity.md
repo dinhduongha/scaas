@@ -252,8 +252,7 @@ From ARCH-POS-31 (2026-11-29), its Change (2026-11-30) and the coordinator's rel
     would pass ARCH-POS-33's share of the block gas limit (cited here without a figure: the figure follows
     ARCH-POS-33 once branch `register-split-66` merges; review R5-X-4). Only for anonymity: the record serves pool tokens only, and it is per UA and
     family, never per token. Private receiving is on by default: the wallet registers both families at registration,
-    whatever tokens the chain has; the user may switch it off. A UA registered without it, or an older UA, registers
-    at its first receive (first request or publication). Dedicated versions stay `*_publish_kem` on the user's
+    whatever tokens the chain has; the user may switch it off. A UA registered without it (a UA registered from a registration blob among them, controller call 108), or an older UA, registers at its first receive (first request or publication). Dedicated versions stay `*_publish_kem` on the user's
     choice; per-token published requests stay `setPaymentRequest` (ZAP-54, PQP-80, PQP-112, PQP-114, PQP-116).
 
 ## 2. Scope (SPECIFIED)
@@ -1086,8 +1085,7 @@ files; the owner's rulings themselves are not reopened):
     withdrawn by call 97).
     Vectors: a MuSig2 payee verified from its full key data and refused with only `Q` (ZAP-54, ZAP-76, PQP-115).
 95. Operators are told (review R5-N-1): NODE-GW-03 and `sponsorship.md` carry the default registration's gas by kind
-    class and the split's two follow-up jobs, quotas and registration policies counting per registration, not per
-    job; an entry's `sig` outside `requirePortable`'s form is `BAD_PAYLOAD` before simulation (`job-api.md`'s row).
+    class and the split's two follow-up jobs, quotas and registration policies counting per registration, not per job (amended by call 103: only the node's own split's follow-up jobs); an entry's `sig` outside `requirePortable`'s form is `BAD_PAYLOAD` before simulation (`job-api.md`'s row).
 96. The small rows of review R5-U-2: `ua-rs` decides the dedication list's count and form and none of its other
     refusals; the registration calldata is an ABI row, not typed data; the registration display says that anyone may
     copy the record to any chain (so a family off on one chain stays on there once on anywhere) and that each family
@@ -1104,7 +1102,7 @@ Zether side in its own files; the owner's rulings are not reopened):
     signature the kind allows is stored; `UAPaymentSigLength` is withdrawn (a contract cannot read a chain's code-size
     limit). `setPaymentRequest` keeps its signature in one `SSTORE2.write` blob (one packed pointer): stored bytes over
     65,534 B, or a `CREATE` the chain refuses, revert the library's `SSTORE2WriteFailed` at the effects, and such a UA
-    is paid on an off-chain request. Vectors: a request signature of 65,535 B refused beside one that fits; a 40 KB
+    is paid on an off-chain request. Vectors: a request signature of 65,535 B refused beside one that fits (corrected by call 107: a valid `msig` request signature whose stored form is over 65,534 B, beside the same `msig` with one member signature fewer); a 40 KB
     `msig` signature accepted by `setPaymentKemKey` and read back whole by `paymentKemAt` (ZAP-54, its §10 row, PQP-80).
 98. A registry without `paymentKemFamilies()` (a release before the payment KEM record) is no target of this release
     (review R6-X-1; every chain is reset; this amends call 90): the SDK refuses to register on it by name
@@ -1122,7 +1120,7 @@ Zether side in its own files; the owner's rulings are not reopened):
      `UAPaymentKemSet`; the "same state" vectors add equal `UARegistered` data for the two forms (review R6-C-2;
      ZAP-54, both overviews' vectors).
 102. The payer's key data is the one `registrationOf` returns: for `bls12381-multi` (`0x0121`) expanded from the
-     pointer's `ua ‖` 48-byte-limb form, for a kind with no pointer the blob alone, hashed whole against the id; a
+     pointer's `ua ‖` 48-byte-limb form, for a kind that stores no key (an `msig` among them, whose `keyPtr` after an `updateMsig` holds its current structure) the blob's key data alone (keyed on the kind by call 105), hashed whole against the id; a
      vector: a `bls12381-multi` payee verified (review R6-U-1; ZAP-54, ZAP-76, PQP-115).
 103. The quota counts a registration with the follow-up jobs the node's own split creates from one
      `POST /v1/ua/register`; a `setPaymentKemKey` that arrives as its own job is counted and priced by its own row
@@ -1131,6 +1129,28 @@ Zether side in its own files; the owner's rulings are not reopened):
      `updateMsig`, read with three agreeing nodes, still paid (CTR-UA-74), and one of three nodes serving a record
      signed by the retired version-0 slots outvoted; call 79's text in `decisions.md` is marked amended by calls 93
      and 94 (ZAP-54, ZAP-76, ZAP-77, PQP-115, PQP-116).
+
+Added by the O4 review's seventh-round fixes (2026-12-02, `scratchpad/anonymity-o4-review-20261202-1032/fable-R7.md`;
+each a controller call the owner may override; each for both designs; call 95's text above is marked amended by call
+103, review R7-D-1):
+
+105. The payer's key data is keyed on the kind, as `UAStore.registration` keys it (review R7-U-1; amends call 102's
+     wording): for a kind that stores no key (an `msig` among them, whose `keyPtr` after an `updateMsig` holds its
+     current structure, not key data) the blob's key data alone (ZAP-54, ZAP-76, PQP-115).
+106. The payer reads the payment KEM record as `setKemKey`'s is read (review R7-C-1): the pointer list's length word,
+     that many pointer words, each piece's code in order, joined, the key the first 1,601 B and the rest the stored
+     signature; the length word, served before any signature is checked, is bounded by the pieces the key and the
+     payee kind's largest stored signature need (one for every single-key kind; an `msig` by its structure's limits),
+     a larger count `AnonRequestUnverified` with no piece read; the pinned layout names the record's pointer list
+     beside the request list. Vector: an oversized length word refused with no piece read (ZAP-54, PQP-80, both SDK
+     layers).
+107. The request-signature bound's vector is buildable (review R7-T-1; corrects call 97's vector): a valid `msig`
+     request signature whose stored form is over 65,534 B refused `SSTORE2WriteFailed`, beside the same `msig` with
+     one member signature fewer, under the bound, accepted (ZAP-54).
+108. A UA registered from a registration blob (a sponsored registration among them) carries no payment KEM entry,
+     the blob's `v: 1` omitting `paymentKems` (call 99), and registers version 1 at its first receive like any UA
+     registered without it (review R7-X-1; ZAP-54, ZAP-77, PQP-116, both overviews). Test: a blob registration read
+     back with no entry, repaired at first receive.
 
 ## 18. Open questions for the owner
 

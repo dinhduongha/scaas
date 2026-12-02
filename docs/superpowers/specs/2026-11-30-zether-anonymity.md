@@ -200,8 +200,7 @@ From ARCH-POS-31 (2026-11-29) and its Change (2026-11-30), as they bind Zether a
     would pass ARCH-POS-33's share of the block gas limit (cited here without a figure: the figure follows
     ARCH-POS-33 once branch `register-split-66` merges; review R5-X-4). Only for anonymity: the record serves pool tokens only, and it is per UA and
     family, never per token. Private receiving is on by default: the wallet registers both families at registration,
-    whatever tokens the chain has; the user may switch it off. A UA registered without it, or an older UA, registers
-    at its first receive (first request or publication). Dedicated versions stay `*_publish_kem` on the user's
+    whatever tokens the chain has; the user may switch it off. A UA registered without it (a UA registered from a registration blob among them, controller call 108), or an older UA, registers at its first receive (first request or publication). Dedicated versions stay `*_publish_kem` on the user's
     choice; per-token published requests stay `setPaymentRequest` (ZAP-54, ZAP-74, ZAP-75, ZAP-77).
 
 ## 2. Scope (SPECIFIED)
@@ -729,6 +728,13 @@ without `paymentKems` (ZAP-54, ZAP-79); 100 the node's `PLAIN` (`REG`) rows, not
 `UARegistered` emits `paymentKems` empty (ZAP-54); 102 the payer's key data as `registrationOf` returns it, the
 `bls12381-multi` form included (ZAP-54, ZAP-76); 103 the quota's follow-up jobs are the node's own split's
 (NODE-GW-03, `sponsorship.md`); 104 the `msig` tests that pin the version tag (ZAP-54, ZAP-76, ZAP-77).
+
+Controller calls 105–108 (2026-12-02, the O4 review's seventh round, `fable-R7.md`; one call for both designs each)
+are listed once in the PQZ anonymity spec's §17 and recorded in [ARCH-POS-31](../../decisions.md#ARCH-POS-31)'s
+Change; this design's side: 105 the payer's key data keyed on the kind (an updated `msig`'s `keyPtr` is no key data;
+ZAP-54, ZAP-76); 106 the payment KEM record's pointer list read with its length word bounded, and pinned (ZAP-54,
+ZAP-77); 107 the request-signature bound's vector built from a valid `msig` (ZAP-54); 108 a UA registered from a
+registration blob registers at first receive (ZAP-54, ZAP-77).
 
 ## 17. Open questions for the owner
 

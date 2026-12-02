@@ -341,7 +341,7 @@ already has (`ua_portable::check_*`, and `check_*_current` with CTR-UA-74's read
 passing whether its reads agreed under ARCH-POS-15's majority option with at least three nodes (an `msig` payee at
 any structure version, or one whose quorum uses an `msig` member, refused without it; controller call 93, review
 R5-F-1). The key data is the one `registrationOf` returns (for `bls12381-multi`, `0x0121`, expanded from the
-pointer's `ua ‖` 48-byte-limb form; for a kind with no pointer the blob alone; controller call 102, review R6-U-1),
+pointer's `ua ‖` 48-byte-limb form; for a kind that stores no key (an `msig` among them, whose `keyPtr` after an `updateMsig` holds its current structure) the blob's key data alone; controller calls 102 and 105, reviews R6-U-1 and R7-U-1),
 hashed whole against the id, the group key taken from inside it, the stored key alone refused; both
 signatures in `requirePortable`'s form; a quorum needing an ERC-1271 member (`NotVerifiable`) refused in every case
 (controller call 94, review R5-U-1). Any failure `AnonRequestUnverified`, nothing built. A view key: ZAP-87's form. ZAP-79's delivery and derivation rows carry each form and its malformed variants (every field one
