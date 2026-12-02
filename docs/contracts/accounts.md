@@ -511,6 +511,19 @@ transactions do; scope every family, owner 2026-10-29; details are controller ca
   `sig`) / version 0 the committed hash (`UAKemKeyHash`). `setKemKey` decodes the whole registration blob (the key data and `pop` of a single
   PQ key), a few per cent of its gas ([§1.15](#gas)).
 
+**Payment KEM records (SPECIFIED; the anonymity designs, not built).** The pool payment KEM record space,
+`setPaymentKemKey`, published payment requests and, since the owner's ruling of 2026-12-02 (owner: yes), the optional
+registration attribute `attrs.paymentKems` (a `UAPaymentKemAttr` per pool family, checked and stored as
+`setPaymentKemKey` after step 8 of [the register steps](#registry), outside the PoP, so no typehash of
+[CTR-UA-07](#CTR-UA-07) moves; `UAAttrs` gains the field, so the six registration entries, `registerBlsMulti`
+included, take new selectors and `UARegistered` a new topic 0; [CTR-UA-31](#CTR-UA-31)'s `registrationOf` returns
+`attrs.paymentKems` empty in every case, as a PQZ key added by `setPqzKey` is not in `attrs`, and the registration
+blob does not move: the entries are read through `paymentKemAt`; the SDK's split moves the entries into following
+`setPaymentKemKey` calls) are one rule, stated once in the Zether anonymity
+design's [ZAP-54](../superpowers/specs/2026-11-30-zether-anonymity-contract.md#ZAP-54) (the PQZ design's PQP-80 takes
+it with family 2). It moves here when built, beside this rule and never in its record space: the chat KEM key is
+never a payment key.
+
 <a id="CTR-UA-34"></a>**CTR-UA-34** — **Relayer-checked mode: where a chain cannot verify a part, a listed relayer checks it off chain, the record says so, and nothing it marks ever authorises** (owner rulings P10 and P11 of 2026-10-29, UA-8 spec P11 rules 1 to 6; the Soroban form is controller calls, owner may override; [decisions.md](../decisions.md)). Soroban is the first family to run it ([NET-SOR-27](../networks/soroban.md#NET-SOR-27)); **EVM does not**, every part it stores is verified on chain, so `checked` there is derived ([CTR-UA-31](#CTR-UA-31)). Status: **BUILT** on Soroban (ua-portable-soroban B4, B6, B7b), not yet on a network (B10); every other family: SPECIFIED, in its own UA round.
 
 1. **The relayer checks before it submits.** The full verification the EVM registry does: the id from canonical key data, `pop` over the registration digest, every KEM record signature, the minimal form of an `msig` signature ([CTR-UA-07](#CTR-UA-07)), `keccak256(pqz_pop) == pqz_pop_hash` (the PQZ proof itself is not checked where there is no verifier). The node does it with `scaas_ua::ua_portable::check_*` (feature `pq`, exact-pinned PQ crates, accepted only if every KAT row agrees) and never submits a record that fails it; `clientkeys` re-checks with its own verifiers.
