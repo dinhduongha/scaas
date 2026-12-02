@@ -14,6 +14,13 @@ from mutants_lib import main
 
 GEN = "pqz-core/params/sets/gen_pool_hash.py"
 T1 = "python3 -I pqz-core/params/sets/test_gen_pool_hash.py"
+HASH = "pqz-core/pqzh/ligero/src/pool/hash.rs"
+# R-ligero at the design set
+LIG = (
+    "CARGO_INCREMENTAL=0 CAPPED_MEM=3G scripts/capped cargo test --manifest-path pqz-core/pqzh/ligero/Cargo.toml"
+    " --release --offline -j2 --features set-n2304-kmax4096,test-hooks"
+)
+T2 = LIG + " --test pool_hash"
 
 TASKS = {
     "1": [
@@ -45,6 +52,32 @@ TASKS = {
             ],
             T1,
             "FAIL: test_design_set_rounds",
+        ),
+    ],
+    "2": [
+        (
+            "hash-capacity-len",
+            [(HASH, "        1 => Fq(len as u64),", "        1 => Fq(0),")],
+            T2,
+            "rows_match_mds",
+        ),
+        (
+            "hash-tcompress-shift-x",
+            [
+                (
+                    HASH,
+                    "    compress(m, x, &std::array::from_fn(|i| y[i] + kappa[i]))",
+                    "    compress(m, &std::array::from_fn(|i| x[i] + kappa[i]), y)",
+                )
+            ],
+            T2,
+            "nf_lineage_shift",
+        ),
+        (
+            "hash-tree-full",
+            [(HASH, "        let fits = self.next < 1u64 << DEPTH;", "        let fits = self.next <= 1u64 << DEPTH;")],
+            T2,
+            "tree_full_at_2_pow_32",
         ),
     ],
 }

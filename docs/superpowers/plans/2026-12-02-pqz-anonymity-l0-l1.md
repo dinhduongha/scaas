@@ -176,6 +176,15 @@ merge: the owner says so.
 18. **(Task 1)** Mutants run on the committed task (`mutant_guard` refuses a target differing from `HEAD`); the record
     lands in a following `runs:` commit. `gen-skip-irreducible` forces the matrices' acceptance (`cauchy`, `internal`):
     an `irreducible()` that always returns true is caught earlier by the generator's own negative controls.
+19. **(Task 2)** R-lint on `pqzh-ligero` and `pqz-stmt`: the crates' code before this plan is not clippy-clean at Rust
+    1.100.1 (no CI job lints `pqz-core`); R-lint runs with those pre-existing lints allowed by name
+    (`-A clippy::bool_assert_comparison -A clippy::manual_div_ceil -A clippy::manual_is_multiple_of -A
+    clippy::needless_range_loop -A clippy::should_implement_trait -A clippy::type_complexity`), so every target and
+    every new file is still linted with `-D warnings`; fixing the old findings is out of this plan.
+20. **(Task 2)** `pool::expand` takes any byte string (`&[u8]`; PQP-5's 32-byte seed and PQP-6's
+    `"SCAAS-POOL-DOM-V0" ‖ chainUid ‖ token` both go through it); `Tree` also has `len`, `is_empty`, `leaf`, and
+    `Tree::at` keeps no earlier leaves (inserts and root only; a wallet's paths come from `Tree::new`). The pqzh tests
+    read the vector rows with a small JSON reader in `tests/common/mod.rs` (no JSON dependency, D11).
 
 ---
 

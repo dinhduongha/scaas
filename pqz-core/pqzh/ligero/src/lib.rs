@@ -21,6 +21,7 @@ pub mod fft;
 pub mod fq;
 pub mod ligero;
 pub mod merkle;
+pub mod pool;
 pub mod ring;
 pub mod set;
 pub mod transcript;
