@@ -41,15 +41,18 @@ abstract contract DeployBook is Script {
     }
 
     /// @dev `_chainUid`'s checks: a zero block 0 refused before anything is derived; the chain id derived with is the
-    ///      RPC's; `given` (zero: unset) must be the derived word, never the raw block 0.
+    ///      RPC's; `given` (zero: unset) must be the derived word, never the raw block 0; the refusal names the word.
     function _chainUidOf(bytes32 block0, uint256 rpcChainId, bytes32 given) internal view returns (bytes32 u) {
         require(block0 != bytes32(0), "RPC gave no block 0 hash");
         require(rpcChainId == block.chainid, "block.chainid differs from the RPC's eth_chainId");
         u = ChainUid.derive(block0, block.chainid);
+        if (given == bytes32(0) || given == u) return u;
+        string memory w = vm.toString(u);
         require(
-            given == bytes32(0) || given == u,
-            "CHAIN_UID differs from the derived word of the RPC's block 0 and chain id"
+            given != block0,
+            string.concat("CHAIN_UID is the raw block 0 hash; the chain's word is ", w, " (NET-ALL-22)")
         );
+        revert(string.concat("CHAIN_UID differs from ", w, ", the word derived from the RPC's block 0 and chain id"));
     }
 
     /// @dev `DEPLOY_NAME` env, empty when unset (a test harness overrides it).

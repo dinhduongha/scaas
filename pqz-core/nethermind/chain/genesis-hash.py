@@ -35,9 +35,7 @@ GENESIS = os.path.join(HERE, "scaas-testnet", "genesis.json")
 RESET4_VAULT = os.path.join(HERE, "scaas-testnet", "reset4-rescue-vault.json")
 # scaas-testnet/genesis.json, chain id 22779: 0x9693692c…5be86 (2026-11-26) -> this (2026-11-29, the rebuilt RescueVault)
 PINNED = "0x4fae525491c41b2c772f48d7fea006d095a53434d6a70cd22521361a9c601ab2"
-RESET4 = (
-    "0x9ae9048bfd6165d6b25290fa9295ad14e38c3e158371b80049d9a554341e5b13"  # chain-uids.json, eth_getBlockByNumber 0x0
-)
+RESET4 = "0x9ae9048bfd6165d6b25290fa9295ad14e38c3e158371b80049d9a554341e5b13"  # reset 4's block 0 as the live chain answered it
 # smartcontracts/vectors/chainuid/chain_uid.json: PINNED at chain id 22779
 PINNED_UID = "0xe3faa0cd65abc095cd5b5908719593572b79c73ecfaf616b244157287a0d2e19"
 EMPTY = keccak256(rlp(b""))

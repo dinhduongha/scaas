@@ -285,7 +285,7 @@ interface IUARegistry is IERC5267 {
     /// argument from the deploy book (EIP-7825's 2^24 on the SCaaS chains and Ethereum), `verifyBudget ≤ txGasCap`; every bound
     /// of this generation (`msigBound`, the PQZ debit bound) reads it. A raised cap later is a new generation.
     function txGasCap() external view returns (uint64);
-    function chainUid() external view returns (bytes32); // genesis hash, constructor immutable
+    function chainUid() external view returns (bytes32); // the chain's `chain_uid` (NET-ALL-22), constructor immutable
     function chainKeyHash() external view returns (bytes32); // keccak256("evm:" ‖ decimal(chainid)), at deploy (CTR-UA-07)
     function hederaNative() external view returns (bool); // Hedera chain profile: 0x0003 ∈ MEMBER
     function uaOf(uint16 kind, bytes calldata keyData) external pure returns (bytes32);

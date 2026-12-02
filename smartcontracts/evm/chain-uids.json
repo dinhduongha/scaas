@@ -449,7 +449,7 @@
       "sources": [
         "https://mainnet-public.mirrornode.hedera.com/api/v1/blocks/0"
       ],
-      "note": "DERIVED: first 32 bytes of the 48-byte mirror-node block-0 hash (relay convention); hashio relay errored on block 0 \u2014 confirm against the relay before use"
+      "note": "genesisHash DERIVED: first 32 bytes of the 48-byte mirror-node block-0 hash (relay convention); hashio relay errored on block 0 \u2014 confirm against the relay before use"
     },
     {
       "key": "hedera-testnet",
@@ -464,7 +464,7 @@
       "sources": [
         "https://testnet.mirrornode.hedera.com/api/v1/blocks/0"
       ],
-      "note": "DERIVED as mainnet; Hedera testnet is reset periodically (this genesis: 2024-02-01) \u2014 a reset is a new chain_uid"
+      "note": "genesisHash DERIVED as mainnet's; Hedera testnet is reset periodically (this genesis: 2024-02-01) \u2014 a reset is a new chain_uid"
     }
   ],
   "unreachable": [

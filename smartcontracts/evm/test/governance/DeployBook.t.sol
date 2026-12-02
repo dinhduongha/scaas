@@ -216,8 +216,16 @@ contract DeployBookTest is Test {
         vm.chainId(22779);
         assertEq(h.chainUidOf(SCAAS_G, 22779, bytes32(0)), SCAAS_UID, "unset: the derived word (the KAT)");
         assertEq(h.chainUidOf(SCAAS_G, 22779, SCAAS_UID), SCAAS_UID, "CHAIN_UID the derived word");
-        vm.expectRevert(bytes("CHAIN_UID differs from the derived word of the RPC's block 0 and chain id"));
+        // review A-2: the refusal names the expected word, and says so when CHAIN_UID is the raw block 0 hash
+        string memory w = "0xe3faa0cd65abc095cd5b5908719593572b79c73ecfaf616b244157287a0d2e19";
+        vm.expectRevert(
+            bytes(string.concat("CHAIN_UID is the raw block 0 hash; the chain's word is ", w, " (NET-ALL-22)"))
+        );
         h.chainUidOf(SCAAS_G, 22779, SCAAS_G);
+        vm.expectRevert(
+            bytes(string.concat("CHAIN_UID differs from ", w, ", the word derived from the RPC's block 0 and chain id"))
+        );
+        h.chainUidOf(SCAAS_G, 22779, bytes32(uint256(1)));
         vm.expectRevert(bytes("RPC gave no block 0 hash"));
         h.chainUidOf(bytes32(0), 22779, bytes32(0));
         vm.expectRevert(bytes("RPC gave no block 0 hash"));

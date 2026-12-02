@@ -107,7 +107,7 @@ contract ReleaseProbe {
 abstract contract DeployBase is DeployBook {
     /// @notice CREATE2 salt of every contract: `DEPLOY_SALT` env, default `keccak256("scaas.deploy.v1")`.
     bytes32 internal salt;
-    /// @notice The chain's genesis hash (`DeployBook._chainUid`).
+    /// @notice The chain's `chain_uid`, derived from the RPC's block 0 hash and chain id (`DeployBook._chainUid`).
     bytes32 internal uid;
     /// @notice `DEPLOY_ZETHER` env (default false): also deploy the Zether stack (`_deployZether`, any chain
     ///         but Hedera; owner ruling 2026-10-31).
@@ -1044,13 +1044,13 @@ abstract contract DeployBase is DeployBook {
     }
 
     /// @notice Chain-neutral spec §3.1, §3.3 (Fable P1-1): this chain's values, once, the registrar's transaction on the
-    ///         factory: `chain_uid` (the RPC's genesis hash, `_chainUid`), the notice period, the router, and a reference block (the head's parent and
-    ///         its hash as this chain's RPC reports it; `_setup` checked the genesis hash against `chain-uids.json`), so the transaction is void on a sibling with the same chain id;
+    ///         factory: `chain_uid` (derived from the RPC's block 0 hash and chain id, `_chainUid`), the notice period, the router, and a reference block (the head's parent and
+    ///         its hash as this chain's RPC reports it; `_setup` checked the derived word against `chain-uids.json`), so the transaction is void on a sibling with the same chain id;
     ///         `NO_REF_BLOCK=true` on a chain whose `BLOCKHASH` is not its own block's (a pseudo-blockhash). `forge script`
     ///         without `--broadcast` is the dry run (the same call by `eth_call` against the RPC). On a chain id
     ///         `chain-uids.json` lists more than once (siblings), the run stops after this step until `SIBLINGS_CONFIGURED`
     ///         is set: the operator configures every sibling, each with its own reference, before any other registrar
-    ///         transaction on any of them. Then the gate: the factory's `chainUid()` the genesis hash, its address and the
+    ///         transaction on any of them. Then the gate: the factory's `chainUid()` the derived word, its address and the
     ///         registrar's code hash the release list's.
     function _configureChain(OpenFactory f, address registrar) internal {
         uint256 ref = vm.envOr("NO_REF_BLOCK", false) || block.number < 2 ? 0 : block.number - 1;
@@ -2140,7 +2140,8 @@ abstract contract DeployBase is DeployBook {
         return f.createToken(IOpenFactory.TokenKind.NORMAL, 1, abi.encode(c), tokenSalt);
     }
 
-    /// @notice The deploy gate (CTR-GEN-05): `chainUid()` of the deployed contract equals the RPC's genesis hash.
+    /// @notice The deploy gate (CTR-GEN-05): `chainUid()` of the deployed contract equals the chain's `chain_uid`, the word
+    ///         derived from the RPC's block 0 hash and chain id.
     function _gate(address c) internal view {
         (bool ok, bytes memory ret) = c.staticcall(abi.encodeWithSignature("chainUid()"));
         require(ok && ret.length == 32 && abi.decode(ret, (bytes32)) == uid, "chainUid() gate");
