@@ -87,9 +87,9 @@ quorum `msig` gồm các loại trên. Luật: [accounts.md](../contracts/accoun
 Cách đọc số trong mục này: "2 mũ 62" là 2 nhân với chính nó 62 lần. Một tỷ = 1.000.000.000; nghìn tỷ = 1.000 tỷ; triệu
 tỷ = 1.000 nghìn tỷ; tỷ tỷ = 1.000 triệu tỷ.
 
-Số tiền tính bằng **đơn vị ẩn** (shielded unit). Mỗi token chọn phía ẩn giữ bao nhiêu chữ số thập phân trong số
-decimals của nó (**số decimal giữ lại**). Một đơn vị ẩn bằng `shieldScale` đơn vị gốc, với `shieldScale` là 10 mũ
-(decimals − số decimal giữ lại) (CTR-ZTH-04, PQZ dùng y như vậy). Ví dụ: token 18 decimal giữ lại 6 decimal thì
+Số tiền tính bằng **đơn vị ẩn** (shielded unit). **Số decimal** dưới đây là số chữ số thập phân của phía ẩn, mỗi token
+tự chọn, không vượt số decimal của token gốc. Một đơn vị ẩn bằng `shieldScale` đơn vị gốc, với `shieldScale` là 10 mũ
+(số decimal của token gốc − số decimal) (CTR-ZTH-04, PQZ dùng y như vậy). Ví dụ: token gốc 18 decimal, số decimal 6 thì
 `shieldScale` là 10 mũ 12, tức một đơn vị ẩn bằng một nghìn tỷ đơn vị gốc.
 
 **Mỗi thiết kế có hai giới hạn.**
@@ -99,9 +99,9 @@ decimals của nó (**số decimal giữ lại**). Một đơn vị ẩn bằng 
 | Tổng tiền ẩn của một token (trần) | `maxShielded` tối đa 2 mũ 62, khoảng 4,61 tỷ tỷ đơn vị (CTR-PQZ-17) | `maxDecryptableShielded` tối đa 2 mũ 54, khoảng 18 triệu tỷ đơn vị (CTR-ZTH-26) |
 | Một lần chuyển, tối đa | bằng số dư người gửi, nên không vượt trần | bằng số dư người gửi, nên không vượt trần |
 
-**Quy ra số token nguyên, theo số decimal giữ lại** (mỗi ô vừa là tổng tiền ẩn tối đa, vừa là một lần chuyển tối đa):
+**Quy ra số token nguyên, theo số decimal** (mỗi ô vừa là tổng tiền ẩn tối đa, vừa là một lần chuyển tối đa):
 
-| Số decimal giữ lại | PQZ | Zether |
+| Số decimal | PQZ | Zether |
 |---|---|---|
 | 0 | khoảng 4,61 tỷ tỷ token | khoảng 18 triệu tỷ token |
 | 2 | khoảng 46,1 triệu tỷ token | khoảng 180 nghìn tỷ token |
@@ -123,7 +123,7 @@ chuyển) luôn nằm dưới. Trần cố ý đặt thấp hơn 2 mũ 64:
 
 PQZ đọc thẳng 16 chữ số nên không có giới hạn giải mã; vì vậy tổng của PQZ gấp 256 lần Zether.
 
-Để hình dung: giữ lại 0 decimal, một token VND trên Zether chứa được khoảng 18 triệu tỷ đồng, gần 1,6 lần GDP một năm của
+Để hình dung: với số decimal 0, một token VND trên Zether chứa được khoảng 18 triệu tỷ đồng, gần 1,6 lần GDP một năm của
 Việt Nam (khoảng 11 triệu tỷ đồng); trên PQZ khoảng 4,6 tỷ tỷ đồng.
 
 ### 5.1 Mở rộng số tiền PQZ lên 128 bit (ước lượng, 2026-12-02; chưa đo)
@@ -164,7 +164,7 @@ Phần lớn witness (khóa và nhiễu mã hóa, 144 đa thức; các khối `e
 **Kết luận.** Về kỹ thuật thì rẻ (proof +6–8 %), vì chữ số số tiền chỉ là phần nhỏ của witness. Cái đắt là công sức:
 định dạng byte đổi ở mọi tầng (`uint64` → `uint128` trong hợp đồng, statement, ffi, node, `ua-rs`, clientkeys, mọi
 client `ua-*`, SDK), relation của pool cần thêm limb (số tiền là phần tử `F_q`, `q` khoảng 2 mũ 45,8), `proofSystemId` mới, sinh
-lại toàn bộ vector, full gate ở 4 set và audit lại phần code đã đổi. Chưa nằm trong kế hoạch; trần 2 mũ 62 cùng số decimal giữ lại riêng
+lại toàn bộ vector, full gate ở 4 set và audit lại phần code đã đổi. Chưa nằm trong kế hoạch; trần 2 mũ 62 cùng số decimal riêng
 cho từng token đủ cho mọi token tiền tệ đang tính tới. Owner quyết nếu có nhu cầu thật.
 
 ## 6. Tóm tắt giả định

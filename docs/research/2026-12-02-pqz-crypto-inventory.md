@@ -79,9 +79,10 @@ ML-DSA-65 / ML-DSA-87, Falcon-512, secp256k1 ECDSA, P-256 (WebAuthn), BLS12-381 
 
 ## 5. Amount limits: PQZ and Zether
 
-Amounts are counted in **shielded units**. A token chooses how many of its decimals the shielded side keeps (the
-**decimals kept**); `shieldScale = 10^(decimals − decimals kept)` raw units make one shielded unit (CTR-ZTH-04, which PQZ
-takes as is). Example: an 18-decimal token that keeps 6 decimals has `shieldScale = 10^12`.
+Amounts are counted in **shielded units**. **Decimals** below are the shielded side's decimals,
+chosen per token and at most the underlying token's; `shieldScale = 10^(underlying decimals − decimals)` raw units make
+one shielded unit (CTR-ZTH-04, which PQZ takes as is). Example: an 18-decimal token with 6 decimals shielded has
+`shieldScale = 10^12`.
 
 **Two limits per design.**
 
@@ -90,9 +91,9 @@ takes as is). Example: an 18-decimal token that keeps 6 decimals has `shieldScal
 | Total shielded supply of one token (the cap) | `maxShielded ≤ 2^62` ≈ 4.61·10^18 units (CTR-PQZ-17) | `maxDecryptableShielded ≤ 2^54` ≈ 1.80·10^16 units (CTR-ZTH-26) |
 | One transfer, at most | the sender's balance, so at most the cap: 2^62 units | the sender's balance, so at most the cap: 2^54 units |
 
-**In whole tokens, by decimals kept:**
+**In whole tokens, by decimals:**
 
-| Decimals kept | PQZ total supply | PQZ one transfer, at most | Zether total supply | Zether one transfer, at most |
+| Decimals | PQZ total supply | PQZ one transfer, at most | Zether total supply | Zether one transfer, at most |
 |---|---|---|---|---|
 | 0 | ≈ 4.61·10^18 | ≈ 4.61·10^18 | ≈ 1.80·10^16 | ≈ 1.80·10^16 |
 | 2 | ≈ 4.61·10^16 | ≈ 4.61·10^16 | ≈ 1.80·10^14 | ≈ 1.80·10^14 |
@@ -114,7 +115,7 @@ stays under. The cap sits below `2^64` on purpose:
 
 PQZ decrypts its 16 digits directly and has no decryption bound; its total is therefore `2^8` = 256 times Zether's.
 
-For scale: keeping 0 decimals, a VND token on Zether holds about 1.8·10^16 đồng, roughly 1.6 times Vietnam's annual GDP
+For scale: with 0 decimals, a VND token on Zether holds about 1.8·10^16 đồng, roughly 1.6 times Vietnam's annual GDP
 (about 1.1·10^16 đồng); on PQZ about 4.6·10^18 đồng.
 
 ### 5.1 Widening PQZ amounts to 128 bits (estimate, 2026-12-02; not measured)
@@ -156,7 +157,7 @@ The bulk of the witness (key and encryption noise, 144 polynomials; the `e2` blo
 the work: byte formats change at every layer (`uint64` → `uint128` in contracts, statements, ffi, node, `ua-rs`,
 clientkeys, every `ua-*` client, the SDK), the pool relations need more limbs (amounts are `F_q` elements, `q ≈ 2^45.8`),
 a new `proofSystemId`, every vector regenerated, the full gate at the four sets, and a new audit of the changed code. Not
-planned; 2^62 with per-token decimals kept covers every currency token in view. The owner decides if a use case appears.
+planned; 2^62 with per-token decimals covers every currency token in view. The owner decides if a use case appears.
 
 ## 6. Summary of assumptions
 
