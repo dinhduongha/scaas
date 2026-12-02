@@ -81,7 +81,11 @@ pub fn seal(
 /// `None` for a length that is not `18 + 40·M`, an M byte that disagrees with it, a flags byte other than 0 / 1, or M
 /// over 203 (the HKDF-SHA256 output limit, as in [`seal`]).
 pub fn open(key_seed: &[u8], header: &[Word; 20], memo: &[u8]) -> Option<(bool, Vec<(u64, Word)>)> {
-    if memo.len() < memo_len(1) || !(memo.len() - 18).is_multiple_of(40) {
+    // M over 203 refused before the keystream is allocated (core L0 review M19, Codex C-2)
+    if memo.len() < memo_len(1)
+        || memo.len() > memo_len(203)
+        || !(memo.len() - 18).is_multiple_of(40)
+    {
         return None;
     }
     let ks = stream(key_seed, header, &memo[..16], memo.len() - 16)?;

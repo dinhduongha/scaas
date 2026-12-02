@@ -34,7 +34,9 @@ UB = ([CAPPED, "pqz-core/pqzl/test/ub_test.sh", "mutant"], ".")
 WIPE = (CT + ["--features", "test-hooks", "--test", "wipe"], PR)
 HANDLE = ([CAPPED, "cargo", "test", "-j2", "--locked", "--offline", "--test", "pqz3k", "--", "handle::"], UA)
 # item 3 (d), the sendCounter word (owner 2026-12-02): the memo key, seed_enc and ownTag take the 32-byte word
-MEMO = (CT + ["--features", "prove", "--test", "recover_versions", "memo_key_takes_the_counter_word"], FFI)
+MEMO = (CT + ["--features", "prove,hazmat", "--test", "recover_versions", "memo_key_takes_the_counter_word"], FFI)
+# item 3 (c), M19 (Codex C-2): memo::open refuses M over 203 before the keystream
+MEMO_OPEN = (CT + ["--features", "prove,hazmat", "--test", "recover_versions", "memo_open"], FFI)
 UA_T = [CAPPED, "cargo", "test", "-j2", "--locked", "--offline", "--test"]
 FACADE = (UA_T + ["facade_pqz", "transfer_and_disclosures_verify"], UA)
 STATE = (UA_T + ["facade_pqz_state"], UA)
@@ -310,6 +312,12 @@ M = [
             )
         ],
         FEATS,
+    ),
+    # item 3 (c), M19: the bound removed (the keystream of an oversized memo allocated, then HKDF refuses)
+    (
+        "M19 memo::open: no M <= 203 bound before the keystream",
+        [(FFI + "src/memo.rs", "        || memo.len() > memo_len(203)\n", "")],
+        MEMO_OPEN,
     ),
 ]
 

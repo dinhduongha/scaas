@@ -279,3 +279,56 @@ fn memo_key_takes_the_counter_word() {
         );
     }
 }
+
+/// M19 (core L0 review 2026-12-02, Codex C-2 = early Codex PQH-5): the largest single allocation of this thread while
+/// `WATCH` is set; the system allocator otherwise
+struct Peak;
+
+std::thread_local! {
+    static WATCH: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    static PEAK: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+unsafe impl std::alloc::GlobalAlloc for Peak {
+    unsafe fn alloc(&self, l: std::alloc::Layout) -> *mut u8 {
+        let _ = WATCH.try_with(|w| {
+            if w.get() {
+                PEAK.with(|p| p.set(p.get().max(l.size())));
+            }
+        });
+        unsafe { std::alloc::System.alloc(l) }
+    }
+    unsafe fn dealloc(&self, p: *mut u8, l: std::alloc::Layout) {
+        unsafe { std::alloc::System.dealloc(p, l) }
+    }
+}
+
+#[global_allocator]
+static PEAK_ALLOC: Peak = Peak;
+
+/// `memo::open`'s largest allocation for a zero memo of `m` legs, and its result
+fn open_peak(m: usize) -> (usize, bool) {
+    let memo = vec![0u8; pqz_ffi::memo::memo_len(m)];
+    PEAK.with(|p| p.set(0));
+    WATCH.with(|w| w.set(true));
+    let r = pqz_ffi::memo::open(&[1; 32], &[[0; 32]; 20], &memo);
+    WATCH.with(|w| w.set(false));
+    (PEAK.with(|p| p.get()), r.is_some())
+}
+
+/// M19: a memo over the 203-leg limit (the HKDF output bound) is refused before the keystream is allocated; positive
+/// control: a memo of 203 legs reaches the keystream (2 + 40·203 B), so the observer sees allocations
+#[test]
+fn memo_open_refuses_an_oversized_memo_before_the_keystream() {
+    let (peak, _) = open_peak(203);
+    assert!(
+        peak >= 2 + 40 * 203,
+        "control: the keystream of 203 legs not seen ({peak} B)"
+    );
+    let (peak, some) = open_peak(4096);
+    assert!(!some, "a memo of 4096 legs opened");
+    assert!(
+        peak < 1024,
+        "M19: open allocated {peak} B for a memo over the 203-leg limit"
+    );
+}
