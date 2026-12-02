@@ -20,6 +20,8 @@ import mutant_guard as guard  # noqa: E402
 FFI = "pqz-core/ffi/"
 UA = "clients/ua-rs/"
 OPN, RB, CB, H = FFI + "src/opening.rs", FFI + "src/pqzl/rust.rs", FFI + "src/pqzl/c.rs", UA + "src/pqz3k/handle.rs"
+FX, KEYS = FFI + "src/fixture.rs", "pqz-core/pqzl/src/pqz_keys.c"
+PR = "pqz-core/pqzl/rust/"
 CAPPED = os.path.abspath("scripts/capped")
 CT = [CAPPED, "cargo", "test", "-j2", "--release", "--offline"]
 FAULT = (CT + ["--features", "prove,test-hooks", "--test", "fault"], FFI)
@@ -27,6 +29,9 @@ FAULT_C = (
     CT + ["--no-default-features", "--features", "pqzl-c,set-n2304-kmax4096,prove,test-hooks", "--test", "fault"],
     FFI,
 )
+WIT = (CT + ["--features", "prove,test-hooks", "--lib", "witness"], FFI)
+UB = ([CAPPED, "pqz-core/pqzl/test/ub_test.sh", "mutant"], ".")
+WIPE = (CT + ["--features", "test-hooks", "--test", "wipe"], PR)
 HANDLE = ([CAPPED, "cargo", "test", "-j2", "--locked", "--offline", "--test", "pqz3k", "--", "handle::"], UA)
 M = [
     # PQH-1: a check that did not run is an error, never the skip
@@ -61,6 +66,89 @@ M = [
         "PQH-1 ua-rs handle: a check that did not run read as a skip",
         [(H, "            .map_err(|_| Refused::Input(NOT_CHECKED))", "            .or(Ok(None))")],
         HANDLE,
+    ),
+    # the core batch: PQH-3, Codex PQL-4, Codex PQL-3
+    (
+        "PQH-3 wit_debit grows from the key's buffer",
+        [
+            (
+                FX,
+                "Vec::with_capacity(6 * pqzl::N + 32 * c.e2.len() + 16 * digit_vecs.len());",
+                "Vec::with_capacity(3 * pqzl::N);",
+            )
+        ],
+        WIT,
+    ),
+    (
+        "PQH-3 wit_multi grows from the key's buffer",
+        [
+            (
+                FX,
+                "    let mut w = Vec::with_capacity(\n        3 * pqzl::N * (1 + c.groups.len())",
+                "    let mut w = Vec::with_capacity(\n        3 * pqzl::N + 0 * (1 + c.groups.len())",
+            )
+        ],
+        WIT,
+    ),
+    (
+        "Codex PQL-4 an input check's exit skips the output wipe",
+        [
+            (
+                KEYS,
+                "            goto out;\n        /* review 3w u3-4",
+                "            return PQZ_ERR_INPUT;\n        /* review 3w u3-4",
+            )
+        ],
+        UB,
+    ),
+    (
+        "Codex PQL-3 Poly::urandom_bnd's IntVec not wiped",
+        [
+            (
+                PR + "src/arith/poly.rs",
+                "let mut v = crate::Wiped(IntVec::new(D, 1)?);",
+                "let mut v = IntVec::new(D, 1)?;",
+            )
+        ],
+        WIPE,
+    ),
+    (
+        "Codex PQL-3 evaleq's R2 s not wiped",
+        [
+            (
+                PR + "src/proof/tbox.rs",
+                "let mut tmp = crate::Wiped(PolyVec::new(s.len())?);\n        crate::name_buf(&tmp.0 .0);",
+                "let mut tmp = PolyVec::new(s.len())?;\n        crate::name_buf(&tmp.0);",
+            )
+        ],
+        WIPE,
+    ),
+    (
+        "Codex PQL-3 sample_i32's stream bits not wiped",
+        [
+            (
+                PR + "src/rand/grandom.rs",
+                "    let mut out = crate::Wiped(Vec::new());",
+                "    let mut out = Vec::new();",
+            ),
+            (
+                PR + "src/rand/grandom.rs",
+                "    crate::name_buf(&*out);\n    let mut st",
+                "    crate::name_buf(&out);\n    let mut st",
+            ),
+        ],
+        WIPE,
+    ),
+    (
+        "Codex PQL-3 urandom_i64: no wipe before a shorter refill",
+        [
+            (
+                PR + "src/rand/urandom.rs",
+                "        crate::wipe(&mut out[..]);\n        out.clear();",
+                "        out.clear();",
+            )
+        ],
+        WIPE,
     ),
 ]
 
