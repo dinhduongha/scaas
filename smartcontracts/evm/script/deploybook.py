@@ -26,6 +26,8 @@ MLDSA_PRECOMPILE=off, the default set; `mldsa-on`, MLDSA_PRECOMPILE=on). The cha
 (`default_set`), so a reader without a set reads the default set. An unknown label: DEPLOY_SET_UNKNOWN; a label the book
 lacks: DEPLOY_SET_MISSING; a label that is not the deploy's MLDSA_PRECOMPILE: DEPLOY_SET_MISMATCH.
   python3 -I script/deploybook.py set-check <label> [<MLDSA_PRECOMPILE>]   the label known (and the deploy's mode its own)
+  python3 -I script/deploybook.py set-prev <previous book> <chain_uid> <block 0 hash>   the path when a set deploy keeps
+    its sets, `-` when it is another chain's book; this chain's book under the raw block 0 hash: BOOK_SET_CHAIN
   python3 -I script/deploybook.py set-merge <book> <previous book | -> <label> <releases json>   the new set into the book
   python3 -I script/deploybook.py set-book <book> <label> <out>   header + that set's entries in <out> (a reader's book)
   python3 -I script/deploybook.py add <book> <fields json>   the fields (e.g. tx_gas_cap.py --rows-out) into the book"""
@@ -36,6 +38,8 @@ import re
 import sys
 
 EVM = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+# that directory holds another `e2e.py` (the chain's), now first on sys.path: a tool that also wants script/pqz/e2e.py
+# puts script/pqz ahead of this import or loads it by path (script/pqz/test_set_ctx.py does)
 sys.path.insert(0, os.path.join(EVM, "../../pqz-core/nethermind/chain"))
 from eth import keccak256  # noqa: E402  stdlib Keccak-256 (genesis-hash.py's)
 
@@ -212,6 +216,20 @@ def set_label(label, mode=None):
     return label
 
 
+def set_prev(prev, uid, block0):
+    """Whether a set deploy keeps the sets of `prev`, the book found under the chain's key before it; `uid` the chain's
+    chain_uid, `block0` its raw block 0 hash. True: this chain's book. False: another chain's (a local chain restarted
+    under one key), not kept. This chain's book under the old word, the raw block 0 hash (before NET-ALL-22's derivation):
+    BOOK_SET_CHAIN, its sets are not this word's; the deploy stops before anything is sent."""
+    w = str(prev.get("chainUid", "")).lower()
+    if w == block0.lower():
+        raise BookError(
+            f"BOOK_SET_CHAIN: the previous book {prev.get('key')} is under the raw block 0 hash {w[:10]}…, the word before "
+            f"NET-ALL-22 (now {uid[:10]}…); set it aside first"
+        )
+    return w == uid.lower()
+
+
 def set_merge(new, prev, label, releases):
     """The book after a deploy of set `label`: `new` (forge's book of this deploy, flat) under `sets.<label>`, beside the
     sets of `prev` (the chain's book before it, or None); the top level the default set's entries (else this set's)."""
@@ -296,6 +314,8 @@ if __name__ == "__main__":
         print(chain_uid_family(a[1], bytes.fromhex(a[2][2:] if a[2][:2].lower() == "0x" else a[2])))
     elif a[:1] == ["set-check"] and len(a) in (2, 3):
         print(set_label(a[1], *a[2:]))
+    elif a[:1] == ["set-prev"] and len(a) == 4:
+        print(a[1] if set_prev(json.load(open(a[1])), a[2], a[3]) else "-")
     elif a[:1] == ["set-merge"] and len(a) == 5:
         new = json.load(open(a[1]))
         prev = None if a[2] == "-" else json.load(open(a[2]))

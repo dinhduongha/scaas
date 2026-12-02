@@ -134,6 +134,15 @@ fails("DEPLOY_SET_MISSING", d.set_book, b1, "mldsa-off")
 fails("DEPLOY_SET_UNKNOWN", d.set_book, b2, "mldsa-x")
 fails("DEPLOY_SET_UNKNOWN", d.set_merge, on, None, "mldsa-x", "r.json")
 fails("BOOK_SET_CHAIN", d.set_merge, on, dict(b1, chainUid=OTHER), "mldsa-on", "r.json")
+# review A-1 (spec 2026-12-02-chain-uid-derived §5 "Books"): a set deploy's previous book is kept when it is this chain's
+# (its chainUid the derived word), dropped when another chain's (a local chain restarted), and refused by name when it is
+# this chain's book under the old word, the raw block 0 hash (red until deploybook.set_prev exists)
+UID = d.chain_uid(SCAAS[1], SCAAS[0])
+assert d.set_prev(dict(b1, chainUid=UID), UID.upper().replace("0X", "0x"), SCAAS[1]) is True
+assert d.set_prev(dict(b1, chainUid=OTHER), UID, SCAAS[1]) is False
+assert d.set_prev({"key": "x"}, UID, SCAAS[1]) is False  # no chainUid: a book from before NET-EVM-13, no chain's
+fails("BOOK_SET_CHAIN", d.set_prev, dict(b1, chainUid=SCAAS[1].lower()), UID, SCAAS[1])
+fails("BOOK_SET_CHAIN", d.set_prev, dict(b1, chainUid=SCAAS[1]), UID, SCAAS[1].lower())
 
 # plan 2026-11-19-registry-verify-only-kinds Task 13 (spec §9, F14): the later-generation book fields round-trip (red until
 # deploybook.gen_fields / gen_check exist)

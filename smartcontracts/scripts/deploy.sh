@@ -61,7 +61,11 @@
 #                            DEPLOY_SALT and RELEASES_JSON; an unknown label or one that is not the deploy's mode refused
 #                            by name before anything is sent (DEPLOY_SET_UNKNOWN, DEPLOY_SET_MISMATCH); the book then holds
 #                            every set of the chain under sets.<label>, its top level the default set mldsa-off
-#                            (deploybook.py set-merge); unset: one deploy, one book, as before.
+#                            (deploybook.py set-merge); unset: one deploy, one book, as before. The book already
+#                            under the chain's key (deploybook.py set-prev): this chain's, its sets are kept; this
+#                            chain's under the old word, the raw block 0 hash: BOOK_SET_CHAIN before anything is sent
+#                            (set it aside); another chain's (a reset or restarted chain has another block 0): not
+#                            merged, said in one line and left in <book>.prev until the next deploy.
 #                            Progress (owner 2026-11-15, runs never silent): short [deploy] lines on stdout: simulate
 #                            start / ok <N> txs, est gas; after each batch one line per transaction from its receipts (send
 #                            <i>/<N> <phase> <contract> gas <used> <address> tx <hash>; the phase from the plan: libraries,
@@ -159,6 +163,12 @@ case "$FAMILY" in
             }
         # forge writes the JSON in the simulation, before the broadcast: keep the previous one until it succeeds
         J="deployments/$K.json"
+        # a set deploy beside this chain's book under the old word (the raw block 0 hash): BOOK_SET_CHAIN, nothing sent
+        [ -z "$DS" ] || [ ! -f "$J" ] || python3 -I script/deploybook.py set-prev "$J" "$UID0" "$G0" >/dev/null ||
+            {
+                echo "[deploy] FAIL $J refused, nothing sent"
+                exit 1
+            }
         [ -f "$J" ] && cp "$J" "$J.prev"
         # NET-EVM-11: Deploy.s.sol simulated on the RPC's fork, nothing sent (the JSON, the release list, the plan in
         # forge's dry-run file), then DeploySend.s.sol sends that plan, each transaction with an explicit gas limit
@@ -265,9 +275,13 @@ json.dump({"from": [x["from"] for x in t], "to": [x.get("to") or "0x" + "00" * 2
                 }
             say "batch $k/$NB ok: txs $((lo + 1))-$hi/$N, nonce +$(($(cast nonce --rpc-url "$NET" "$S") - N0)), $((SECONDS - tb))s"
         done
-        if [ -n "$DS" ]; then # this set beside the chain's other sets (a previous book of another chain is not kept)
-            PB=-
-            [ -f "$J.prev" ] && [ "$(python3 -I -c 'import json, sys; print(json.load(open(sys.argv[1])).get("chainUid", ""))' "$J.prev")" = "$UID0" ] && PB="$J.prev"
+        if [ -n "$DS" ]; then # this set beside the chain's other sets (a previous book of another chain is not merged)
+            PB=- KEEP=
+            [ -f "$J.prev" ] && PB="$(python3 -I script/deploybook.py set-prev "$J.prev" "$UID0" "$G0")"
+            [ ! -f "$J.prev" ] || [ "$PB" != - ] || {
+                KEEP=1
+                say "the previous book is another chain's (not $UID0): its sets are not merged, the file stays in $J.prev"
+            }
             python3 -I script/deploybook.py set-merge "$J" "$PB" "$DS" "${RELEASES_JSON:-}" ||
                 {
                     say "FAIL set-merge: $J stays this deploy's book alone, the previous one in $J.prev"
@@ -279,7 +293,7 @@ json.dump({"from": [x["from"] for x in t], "to": [x.get("to") or "0x" + "00" * 2
         JW="$J"
         [ -z "${UA_GEN_BOOK:-}" ] || JW="$(ls -t "deployments/$K-ua-gen"*.json | head -n 1)"
         python3 -I script/deploybook.py add "$JW" "$TXR" && rm -f "$TXR"
-        rm -f "$J.prev"
+        [ -n "${KEEP:-}" ] || rm -f "$J.prev"
         say "ok $(python3 -I -c 'import json, sys; print(len(json.load(open(sys.argv[1]))["receipts"]))' "$AL" 2>/dev/null || echo 0) txs $((SECONDS - T0))s book $J"
         # NET-EVM-12: a remote deploy is source-verified on the chain's explorer, VERIFY_TARGET naming its config
         # (scaas-testnet, or VERIFY_EXPLORER / VERIFY_URL / VERIFY_API_KEY_ENV); chain 31337 or VERIFY_TARGET=local

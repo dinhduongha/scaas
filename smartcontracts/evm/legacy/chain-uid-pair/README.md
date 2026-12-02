@@ -10,6 +10,8 @@ delete), of the code that NET-ALL-22's derived `chain_uid` retired:
   `_deployUARegistry`, `_deployUARegistryGen`) and `script/onchain/PqChat.s.sol`.
 - `script/deploybook.py`: `kind_check` and the `kind-check` CLI; the resolver by `(chainId, raw block 0)`.
 - `scripts/deploy.sh` (`smartcontracts/scripts/deploy.sh`): the kind loop over `kind-check`.
+- `chain-uids.json` (`smartcontracts/evm/chain-uids.json` at the parent of T3's table commit `ae7d0371a`): the table those
+  copies read, with `homeChainKinds`, `otherKinds` and their notes and `chainUid` the raw genesis hash (review D-9).
 - Their tests: `script/test_deploybook.py` (`home_chain_kinds_refused`), `test/governance/DeployBook.t.sol`
   (`test_homeChainKindsRefused`, `test_kindGateWhereCreated`, `test_registryRefusedOnSharedGenesis`) and
   `test/governance/GovDeploy.t.sol` (`test_pqVaultRefusedOnSharedGenesis`).
