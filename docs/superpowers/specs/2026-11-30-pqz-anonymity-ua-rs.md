@@ -83,7 +83,8 @@ The address of `k` is `a_k = C_3(C_14(H_13(ask), nk), d_k)` (PQP-11's key chain)
 so one key set has one address per hash instance (Codex ALL-1). A step B or a link takes `ρ_w` or `ρ_l` with its
 encryption randomness, so only the spend branch re-proves one; `seed_out` and the pad stay readable to the full view
 key, which reads a hidden payout's `w` from its blob and a step A's from `wMemo`, checked by the change leaf
-(PQP-91), not by `cw`.
+(PQP-91), not by `cw` (it has no `ρ_w`); on a line of unknown value (an own hidden deposit's, Q5) the change leaf gives
+no check, so that `w` is shown as unverified (review X-4).
 
 Widths: `chainUid` bytes32, `token` addr20, `nf` the nullifier's 8 words as 8 × `u64be` (64 B, PQP-8's `be8` words),
 `salt` 16 B, `recipient` bytes32 (its UA), `keccak256(·)` 32 B. The deposit's salt is fresh per deposit and stored in
@@ -135,7 +136,7 @@ keys in three tiers, each a handle of the key worker:
 
 | Tier | Holds | Derives (PQP-90, PQP-11) | Sees | Cannot |
 |---|---|---|---|---|
-| incoming (1) | `ivkSeed`; `o` per hash instance; the family-2 payment KEM seeds it was given | every `d_k` and `a_k` | the notes delivered to the UA's addresses (`v`, `β`, `k`, deposit number) | compute a `LINEAGE` nullifier, see an own deposit, a spend or a change, prove, sign |
+| incoming (1) | `ivkSeed`; `o` per hash instance; the family-2 payment KEM seeds it was given | every `d_k` and `a_k` | the notes delivered to the UA's addresses (`v`, `β`, `k`, deposit number); under `CREATOR` also the spends, change values and hidden amounts of each received line (its `ρ`; the overview's ruling 17, a stated limit) | compute a `LINEAGE` nullifier, see an own deposit, under `LINEAGE` a spend or a change, prove, sign |
 | full (2) | `fvkSeed`; `ak` per hash instance; the KEM seeds | adds `nk`, `o`, `ivkSeed`, every nullifier, own deposits' `ρ`, change `ρ′`, `seed_out`, `wMemo`'s pad, the creator memo key | the UA's whole pool history: notes, spends, changes, hidden amounts, own deposits (an own hidden deposit's step-1 amount excepted, Q5: it needs CTR-PQZ-19's `seed_enc`) | prove (no `ask`, `ρ_w`, `ρ_l`, link seed), sign |
 | spend | the BIP-39 seed and the UA (`poolSeed`) | everything | everything | — |
 
@@ -144,12 +145,16 @@ view key carries one per instance with a pool, six in PQP-10's order (`n2304-kma
 `n2048-kmax1024`, each Cauchy then Poseidon2), and covers every pool of the UA on every chain (Q3; an address carries
 no pool). **Calls** (beside PQP-112's): `poolViewKeyExport(ua, tier)` on the spend handle, or on a full handle for the
 incoming tier (no handle exports a tier above its own), returns the wire form below only after PQP-114's row was shown
-and confirmed; `poolViewKeyImport(bytes)` returns a view handle of that tier after two checks, each a refusal
+and confirmed; `poolViewKeyImport(bytes, chainUid)` returns a view handle of that tier for the pools of that chain (the key covers
+every chain; another chain is another import of the same bytes; review P-2) after two checks, each a refusal
 (`Argument`) with nothing kept: the length, before any parse (PQP-115's rule), every key word `< q` of its set; and
-each KEM seed's rebuilt key against the registered `kemPkHash` of `(ua, 2, version)`, a read keyed by the reader's own
-UA under ARCH-POS-15's decryption-read rule, as PQP-90's issuance check. A view handle has, by type, no proving and no
+each KEM seed's rebuilt key against the registered `kemPkHash` of `(ua, 2, version)` in that chain's registry, a read
+keyed by the watched UA (the key's `ua`, on a third party's device not the reader's own, so the nodes read learn that
+this device watches that UA, which the import shows before it reads) under ARCH-POS-15's decryption-read rule, as
+PQP-90's issuance check. A view handle has, by type, no proving and no
 signing call; on an incoming handle `poolScan` returns no nullifier (in both modes: under `CREATOR` the delivered `ρ`
-would give it, PQP-33) and `poolRecover` does not exist. **Wire form:** `tier` (`u8`, 1 or 2), `ua` (32 B), `seed`
+would give it, PQP-33) and `poolRecover` does not exist; this is handle hygiene, not hiding: the exported bytes hold the
+KEM seeds, so under `CREATOR` the key's holder computes them (ruling 17's stated limit). **Wire form:** `tier` (`u8`, 1 or 2), `ua` (32 B), `seed`
 (32 B, `ivkSeed` or `fvkSeed`), `keys` (6 × 64 B, `o` or `ak`, each 8 `u64be` words), `kemCount` (`u8`, at least 1),
 then per version `version` (`u64`) and `paymentKemSeed` (96 B, ZAP-54's path); its length is fixed by `kemCount`.
 **Custody:** the bytes are a secret, carried to the device by the caller (never to a node, never logged); the handle
@@ -207,7 +212,7 @@ nullifier, the one secret-derived value it returns, for matching in the spend pa
 PQP-126); **`poolRecover`** (PQP-91: own
 deposits by the step-1 digit recovery (the spend handle; a full handle finds them by `c` and the leaf, without the
 amount, PQP-126), each note's line with `ρ′`, the change leaf check, `wMemo`'s inverse checked
-against `cw` (on a full handle by the change leaf), the creator memo's open checked against `leaves[changeIndex]`) returns positions, values, `β` and
+against `cw` (on a full handle by the change leaf, or marked unverified on a line of unknown value), the creator memo's open checked against `leaves[changeIndex]`) returns positions, values, `β` and
 `passed`, `k`, deposit numbers, the nullifiers the traversal matches and a recovered `w`, never `ρ`, `ρ′`, `a′` or a
 pad; **`poolImport`** takes a replacement opening (PQP-115's wire form), checks it as PQP-92 says, keeps it in the vault
 and returns its position and `v`; **`poolLinkRead`** (the auditor's handle; review U-2) takes the link record's
@@ -254,7 +259,7 @@ rules:
 | exclusion | the deposit number, `ref`, the chain word, that every association proof in flight is voided |
 | payment KEM version | family 2, the version and `kemPkHash` |
 | custody attestation | the `msig`, the member, the role and the record it attests |
-| view key export (PQP-126; confirmed, not signed) | the tier and the UA; incoming: every note delivered to the UA's addresses with its depositor, and requests issued in the UA's name; full: the UA's whole pool history (every note, spend, change, hidden amount and deposit → withdraw link) in every pool on every chain, past and future; both: that it cannot be revoked and never withdraws, and the payment KEM versions it covers |
+| view key export (PQP-126; confirmed, not signed) | the tier and the UA; incoming: every note delivered to the UA's addresses with its depositor, under `CREATOR` also the spends, changes and hidden amounts of every received line, and requests issued in the UA's name, so its holder can direct payments made on its requests away from the UA (a payer cannot check a request's address; review F-4); full: the UA's whole pool history (every note, spend, change, hidden amount and deposit → withdraw link) in every pool on every chain, past and future; both: that it cannot be revoked and never withdraws, and the payment KEM versions it covers |
 | verifier request | the class, the entry, the token, the verifier and epoch, `expiresAt` and `verdictValidUntil`, the statement and proof hashes; for `poolNoteIn` the deposit and its leaf; signed by a recipient, that it links the recipient to the withdraw before it lands (§13) |
 
 The unsigned spends (withdraws, step A, step B, the link) are approved, not signed: the SDK's confirmation

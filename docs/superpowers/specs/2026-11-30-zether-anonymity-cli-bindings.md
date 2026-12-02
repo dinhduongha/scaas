@@ -14,8 +14,9 @@ L6 CLI and bindings → L7 clients; the node a side service.
 
 <a id="ZAP-82"></a>**ZAP-82 — The CLI.** One command per SDK call of ZAP-77, named after it, its options the call's named
 inputs, its `--json` the SDK's API ([CLI-CMD-02](../../clients/scaas-cli.md#CLI-CMD-02)), every refusal a named code and a
-fixed exit code ([CLI-CMD-01](../../clients/scaas-cli.md#CLI-CMD-01)); no secret on the command line; a call the CLI does
-not offer is listed in its excluded list ([CLI-SDK-17](../../clients/scaas-cli.md#CLI-SDK-17)).
+fixed exit code ([CLI-CMD-01](../../clients/scaas-cli.md#CLI-CMD-01)); no secret on the command line; the view-key export writes
+its bytes to a file the user names, created owner-only, never to stdout or `--json`, and the import reads a file or
+stdin (ZAP-87's custody; review X-6); a call the CLI does not offer is listed in its excluded list ([CLI-SDK-17](../../clients/scaas-cli.md#CLI-SDK-17)).
 
 <a id="ZAP-86"></a>**ZAP-86 — Bindings** (split from ZAP-83, 2026-12-01). Every call of ZAP-77 is bound by the SDK's generated bindings
 ([CLI-SDK-12](../../clients/scaas-sdk.md#CLI-SDK-12)) or named in `clients/scaas-sdk/tests/binding.rs`'s Rust-only list,

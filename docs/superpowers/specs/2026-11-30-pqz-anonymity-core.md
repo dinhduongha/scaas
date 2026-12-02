@@ -71,11 +71,15 @@ one-block level, ≈ 183 bits). Tags and uses (`π` = PQP-6; every field word `<
 [2026-12-02-pool-watch-only.md](../../research/2026-12-02-pool-watch-only.md)): `ask` (the spend secret) → `ak =
 H_13(ask)` → `o = C_14(ak, nk)` → `a_k = C_3(o, d_k)`, with one `nk` per UA and one diversifier `d_k` per address
 (PQP-90 derives them); three tiers: the **incoming view key** `(o, d_k)` gives every address, so it issues payment
-requests and rebuilds received leaves, and cannot compute a `LINEAGE` nullifier (`o` is one-way in `nk`); the **full
+requests and rebuilds received leaves, and cannot compute a `LINEAGE` nullifier (`o` is one-way in `nk`; under
+`CREATOR` its payment KEM seeds give each received note's `ρ`, so that line's nullifiers, changes and hidden amounts:
+the overview's ruling 17, a stated limit); the **full
 view key** adds `ak` and `nk`, so it computes every nullifier and cannot withdraw (`ak` is one-way in `ask`); only the
 **spend key** (`ask`) proves a withdraw or a `C0` ragequit. Tag 3's sponge `H_3(nk)` is retired; tag 3 is now a tagged
 compression only, so no tag is both. Each use needs preimage resistance (`ak` reveals no `ask`, `o` no `nk`) and the
-pseudorandomness of the permutation with a secret input (two addresses of one UA unlinkable without `o`; hash note §3.3).
+pseudorandomness of the permutation with a secret input (two addresses of one UA unlinkable without `o`; hash note §3.3),
+and the binding of `nk` to `a`, the collision resistance of tags 14 and 3: under `LINEAGE` one note has one nullifier
+only while no owner finds two chains with different `nk` and one `a` (at the tree's level; review F-2).
 The chain is in the relations before the first release: the pool ids (PQP-51), vectors and full gate are the first
 ones, and no statement word or length moves (the new values are witnesses).
 
@@ -92,8 +96,9 @@ the capacity, and so the domain, to `y`, so whoever chooses `y` chooses which do
 value lands in; `y` is chosen only by a party that knows every input of the hash, or fixed by the relation. Tag 7
 shifts `ρ` (the payer knows `a`), tag 9 shifts `nf` with the withdrawer's salt (the withdrawer knows `ρ′`), tag 10
 shifts the owner's `nk` (the payer chooses only `ρ`, the unshifted block), tags 11 and 12 shift `(β, 0^7)` and `(n,
-0^7)`, tags 14 and 3 shift the owner's `nk` and `d` (the owner chooses both inputs), each chosen by the one party that
-knows every input. With the old
+0^7)`, tag 14 shifts the owner's `nk` (the owner chooses both inputs), tag 3 shifts `d`, chosen by a holder of `o` (the owner
+or an incoming key), which knows both inputs, so it can land an address in another tag's domain, and no relation reads
+an address in another role (review F-3); each `y` chosen by a party that knows every input. With the old
 `C_10(nk, ρ)` a payer's `ρ = κ_3 − κ_10` made `nf = a + nk` and gave the payee's `nk` away at its first spend, and a
 `ρ` shifted by the index difference gave two notes one nullifier (R-2). Tags alone do not keep uses apart. The property
 each use needs and its level are in hash note §3.3. The SIS hash is not a mode here.

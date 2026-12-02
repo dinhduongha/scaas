@@ -21,7 +21,7 @@ L6 CLI and bindings → L7 clients; the node a side service.
 ## 12. Wallet privacy (part of §12; SPECIFIED)
 
 <a id="ZAP-52"></a>**ZAP-52 — Wallet privacy rules:** prove against the newest root (an old root narrows the set and, as a habit, fingerprints a wallet); use
-the relayers' public fee schedule (an odd fee links); submit through a relayer, never the user's own account; a payer
+the relayers' public fee schedule (an odd fee links); submit through a relayer by default, a self-relay only as ZAP-59 allows (the user's explicit choice after the display names the link; owner 2026-12-02); a payer
 learns the payee's `a` for that address index, so a payee gives each payer a fresh index (ZAP-53). Further rules (spec
 review E-10): **amounts** — a full public withdraw (`w + fee = v`) of a hidden deposit links to it for anyone who knows
 `v` (the payer of a delivered note; the auditor under `FULL` even with the auditor link off), so the wallet prefers the
@@ -166,7 +166,7 @@ over 2^24, ZAP-17) or regular + state over the block (ZAP-48) is `GasAboveTxCap`
 | issuer and ASP | `admin::zether_anon_exclude`, `admin::zether_anon_set_asp_root` (each named after its contract entry) | token, label, `ref` (the siblings from state, by the tree call); root and `seq` | operation (direct, or the router's `mtxZetherPoolExclude`); a `ref` staled by a deposit (`AssociationPathStale`, ZAP-25) is rebuilt and its ZAP-75 row shown again before it is signed again, never re-signed unseen (review Z-11) | — |
 | auditor | `zether_anon_audit_scan` | token | deposit and payout amounts, each withdraw's label under the link (ZAP-40), the hidden credits' copies (ZAP-13), each read by `zetherPoolLinkRead` (ZAP-74; review X-3) | — |
 | view keys (ruling 14, ZAP-87) | `zether_anon_view_key_export` (the spend handle; a full view key for the incoming tier), `zether_anon_view_key_import` (the watching device) | own UA, token, tier; the export's bytes | the bytes, after ZAP-75's row is confirmed; a view handle of that tier | `AnonTierRefused` (a tier above the handle's) |
-| every call above that proves or signs, run on a view handle (all but the request, the scans, the imports and the export) | — | — | — | `AnonTierRefused` (the handle's tier lacks the right; zero sends) |
+| on a view handle (either tier; review X-3): `zether_anon_deposit_hidden`, `zether_anon_deposit_public`, `zether_anon_withdraw`, `zether_anon_withdraw_hidden`, `zether_anon_ragequit`, `zether_anon_ragequit_prove`, `zether_anon_ragequit_sign`, `zether_anon_resend_opening`, `zether_anon_publish_kem`, `zether_anon_custody_attest` (each proves, signs or seals for another party); a view handle keeps `zether_anon_request`, the scans, `zether_anon_import_opening`, `zether_anon_custody_check` and the view-key calls; the issuer, ASP and auditor calls take their own keys, never a pool handle | — | — | — | `AnonTierRefused` (the handle's tier lacks the right; zero sends) |
 
 **The `ua-rs` call behind each** (review X-10): the scan runs `poolScan` (per accepted note its position, `v`, `label`,
 `passed`, `k` and nullifier), a fresh install's recovery `poolRecover`, the import `poolImport`, the auditor's scan
@@ -226,7 +226,8 @@ its notes shown with their withdraws and the amount "not visible to this key"), 
 are shown as watched. The **incoming** tier shows the notes delivered to the UA's addresses (value, label, ZAP-56's
 label checks) as "received, spend status not visible to this key", never as a balance (it sees no nullifier, so a
 withdrawn note would show at its old value). A view handle issues payment requests (ZAP-53's checks on it) and refuses
-every call that proves or signs, `AnonTierRefused` with zero sends. **Reads** go through `scaas-rpc` with its node list
+every call that proves, signs or seals for another party (ZAP-77's last row names them), `AnonTierRefused` with zero
+sends. **Reads** go through `scaas-rpc` with its node list
 ([ARCH-POS-15](../../decisions.md#ARCH-POS-15)): every read that feeds a decryption, an acceptance or a recovery under the
 decryption-read rule ([CLI-SDK-10](../../clients/scaas-sdk.md#CLI-SDK-10), ZAP-56) at a final block, the proof's root
 alone at the head (controller call 66), whole ordered pages and reads keyed by the reader's own UA only; writes send the

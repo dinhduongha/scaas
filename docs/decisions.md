@@ -1356,11 +1356,14 @@ and in the Zether design's own files for its side):
   the owner; `NO_FITTING_PATH` is an SDK-local refusal.
 
 Change (owner 2026-12-02, the watch-only research note's options and questions; owner: yes; status: SPECIFIED in both
-designs' layers, the PQZ overview's ruling 17 and the Zether overview's ruling 14, nothing built):
+designs' layers, the PQZ overview's ruling 17 and the Zether overview's ruling 14; no merged code: the L0 build
+branches predate it, `pqz-anonymity-build` with its plan's Tasks 1–5 and `zether-anonymity-build` with Tasks 1–9 and
+Task 10 uncommitted, built on the former relation and reworked as each plan's rework entry says, after the
+`core-l0-spec` PR is in `dev` (owner)):
 - **Watch-only is option O4: three key tiers in both pools.** A spend secret `ask`, its image `ak`, a nullifier key
   `nk` (one per UA in PQZ, one per UA and token in Zether), the incoming view value `o = hash(ak, nk)` and a
   diversifier `d_k` per address, with the address `a_k = hash(o, d_k)`. The **incoming view key** `(o, d_k)` sees the
-  notes delivered to the UA's addresses and issues payment requests, and cannot see spends; the **full view key** adds
+  notes delivered to the UA's addresses and issues payment requests, and under `LINEAGE` cannot see spends; the **full view key** adds
   `ak` and `nk`, sees every spend, change and hidden amount, and cannot withdraw; the **spend key** is the withdraw
   authority. The withdraw (public, step A, merged hidden; every Zether withdraw circuit) and the `LINEAGE` ragequit
   prove the chain from `ask`: two more hashes (PQZ: tags 13 and 14, tag 3 now the address compression; Zether: tags
@@ -1375,12 +1378,20 @@ designs' layers, the PQZ overview's ruling 17 and the Zether overview's ruling 1
   amount beyond what the chain gives.
 - **Q6:** no key version in the view branch: a view key is valid for ever and cannot be revoked (accepted).
 - **Q7:** no proof-based per-note disclosure now.
+- **Under `CREATOR` the incoming view key sees the received lines** (owner: yes, 2026-12-02, a stated limit, no
+  mechanism; review F-1 of the O4 review): it carries the payment KEM seeds, so it opens each delivery and holds each
+  received note's `ρ`, which under `CREATOR` gives the note's nullifier, its change secret and the change pad or mask;
+  the key so sees the spends, change values and hidden amounts of every line the UA received, to the line's end (the
+  creator's view); only the UA's own deposits stay hidden from it. The PQZ overview's ruling 17, the Zether
+  overview's ruling 14, both §12 texts and both tier tables (PQP-126, ZAP-87) state it.
 - **Parameter sets:** SCaaS chains use `n2304-kmax4096`; `n2560-kmax16384` serves customer chains only, where the
   PQZ hidden ragequit with an opening-token EOA verdict or an `OFFCHAIN` `mldsa65` verdict keeps ≈ 0.05 M under 2^24
   after the chain [estimate]: a stated limit for customer chains, not a blocker. The Zether withdraw circuits stay under
   2^14 (≈ 15.5 k gates at most [estimate]).
 
-**Source.** The Change of 2026-12-02 above: owner answers to the watch-only note's §9 ([research/2026-12-02-pool-watch-only.md](research/2026-12-02-pool-watch-only.md)), its option O4 and questions Q2–Q7 as proposed.
+Change (owner: yes, 2026-12-02; status: SPECIFIED; review X-7 of the O4 review): a wallet may self-relay a withdraw on the user's explicit choice; the ruling is recorded once, as NODE-JOB-30's Change of 2026-12-02 (NODE-GW-03 points to it).
+
+**Source.** The O4 Change of 2026-12-02 above: owner answers to the watch-only note's §9 ([research/2026-12-02-pool-watch-only.md](research/2026-12-02-pool-watch-only.md)), its option O4 and questions Q2–Q7 as proposed.
 
 <a id="ARCH-POS-32"></a>
 ### ARCH-POS-32 — A round's end-of-round full matrix runs on CI by manual dispatch; the machine runs only what CI lacks
@@ -2464,6 +2475,7 @@ It said: quorum on one block hash.
 Change (2026-10-30, owner ruling R-node): the gateway's `call` jobs and the one `~gateway` `call` sponsor policy shape cover all four UA-8 registry writes — `register`, `setKemKey`, `storePqzPop`, `setPqzKey` — not `register` only (each is chain-free, signed by the UA and relayable by anyone, no fee, CTR-UA-31). Why, cost and the split rule (min(block gas limit, relayer cap), testnet cap 64 M): CTR-UA-31, owner rulings of 2026-10-30. Status: decided (owner); the node's call-table rows (`Rule::UaRegistry`, target `[[chains]] ua_registry`) and the `UA_REGISTER_SPLIT` refusal are built on `ua8` in `64c233d4`; the gateway route `POST /v1/ua/register` and the `~gateway` sponsor policy do not exist in code (no route, no sponsor-policy code) and are a node-stream TODO item.
 Change (controller, 2026-12-02, controller call 65 of the PQZ anonymity spec's §17, the anonymity SDK layers' review X-1, X-2, X-8; the owner may override; owner: no; status: SPECIFIED in [gateway.md](node/gateway.md#NODE-GW-03)): `POST /v1/op` also takes, on a pool token, the pool entries that carry no signer (the PQZ design's step 2, withdraws, step A, step B and link; the Zether design's two withdraws) as `call` jobs in `~gateway`, one entry or one dependent group per body: the proof is the authority; the node takes one only when its bound `relayer` names this node (a lane address for PQZ, the fee recipient for Zether) and its fee meets the quote (PQZ step 2 under NODE-GW-01's fee-0 rule), under the `~gateway` namespace's proof-work budget and the simulation guard; the PQZ signed pool entries stay namespace jobs (the Zether signed ones: the next Change). An end-user SDK has no job API and must not send a spend from its own account, so without this door the anonymous spend had none. The registry writes gain `setPaymentKemKey` (`0x3cbc8a46`), the payment KEM record's write (Zether ZAP-54, PQZ PQP-80), relayable by anyone with no fee as `setKemKey`.
 Change (controller, 2026-12-02, controller call 69 of the PQZ anonymity spec's §17, the anonymity SDK layers' review R2-X-1, R2-X-2, R3-X-1; the owner may override; owner: no; status: SPECIFIED in [gateway.md](node/gateway.md#NODE-GW-03)): the gateway's door also takes the Zether design's signed pool entries (`mtxPoolDepositHidden`, `mtxPoolDepositPublic`, `mtxPoolRagequit`, `mtxPoolSetAspRoot`): direct calls carrying their signer's signature, which the token checks (the node pre-checks none), since a Zether UA need not hold a native key; the hidden deposit pays the node through `t.beneficiaryUA`, the fee-0 ones under NODE-GW-01's fee-0 rule; `GET /v1/gateway` lists, per pool token, which fee-0 pool entries the gateway takes.
+Change (owner: yes, 2026-12-02; status: SPECIFIED in [gateway.md](node/gateway.md#NODE-GW-03), review X-7 of the anonymity O4 review): the first Change's "an end-user SDK ... must not send a spend from its own account" no longer holds: the owner's self-relay ruling (NODE-JOB-30's Change of 2026-12-02; PQP-93, ZAP-59) lets a wallet self-relay a withdraw on the user's explicit choice after the display names the link; this door stays the default path.
 
 ### NODE-GW-04 — Gateway CORS only with auth none
 - old: R328 · status: current · owner: no · date: 2026-10-06 · normative: node/gateway.md#NODE-GW-04 · superseded-by: —

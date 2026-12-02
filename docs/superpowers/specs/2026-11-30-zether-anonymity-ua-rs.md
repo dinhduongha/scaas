@@ -106,8 +106,8 @@ keys on one token in three tiers, each a handle of the key worker:
 
 | Tier | Holds | Derives (ZAP-53, ZAP-28) | Sees | Cannot |
 |---|---|---|---|---|
-| incoming (1) | `ivkSeed`, `o`, the family-1 payment KEM seeds it was given | every `d_k` and `a_k` | the notes delivered to the UA's addresses on that token (`v`, `label`, `passed`, `k`) | compute a `LINEAGE` nullifier, see an own deposit, a withdraw or a change, prove, sign |
-| full (2) | `fvkSeed`, `ak`, the KEM seeds | adds `nk`, `o`, `ivkSeed`, every nullifier, `ρ`, `ρ′`, `wMemo`'s masks, the creator memo key | the UA's whole pool history on that token: notes, withdraws, changes, hidden amounts, own deposits (an own hidden deposit's value excepted, Q5: it needs CTR-ZTH-30's `s`; its notes are followed by their nullifiers without values) | prove (no `ask`), sign |
+| incoming (1) | `ivkSeed`, `o`, the family-1 payment KEM seeds it was given | every `d_k` and `a_k` | the notes delivered to the UA's addresses on that token (`v`, `label`, `passed`, `k`); under `CREATOR` also the withdraws, change values and hidden amounts of each received line (its `ρ`; the overview's ruling 14, a stated limit) | compute a `LINEAGE` nullifier, see an own deposit, under `LINEAGE` a withdraw or a change, prove, sign |
+| full (2) | `fvkSeed`, `ak`, the KEM seeds | adds `nk`, `o`, `ivkSeed`, every nullifier, `ρ`, `ρ′`, `wMemo`'s masks, the creator memo key | the UA's whole pool history on that token: notes, withdraws, changes, hidden amounts, own deposits (an own hidden deposit's value excepted, Q5: it needs CTR-ZTH-30's `s`; its notes are followed by their nullifiers without values, and a `wMemo` amount on such a line is shown as unverified, review X-4) | prove (no `ask`), sign |
 | spend | the BIP-39 seed and the UA (`poolSeed`) | everything | everything | — |
 
 A view key is per `(chainUid, token)` (Q3): every branch below `poolSeed` takes both. **Calls** (beside ZAP-74's):
@@ -115,10 +115,14 @@ A view key is per `(chainUid, token)` (Q3): every branch below `poolSeed` takes 
 handle exports a tier above its own), returns the wire form below only after ZAP-75's row was shown and confirmed;
 `poolViewKeyImport(bytes)` returns a view handle of that tier after two checks, each a refusal (`Argument`) with
 nothing kept: the length, before any parse (ZAP-76's rule), the key word `< r`; and each KEM seed's rebuilt key
-against the registered `kemPkHash` of `(ua, 1, version)`, a read keyed by the reader's own UA under ARCH-POS-15's
-decryption-read rule, as ZAP-53's issuance check. A view handle has, by type, no proving and no signing call (the
+against the registered `kemPkHash` of `(ua, 1, version)` in the registry of the key's `chainUid`, a read keyed by the
+watched UA (the key's `ua`, on a third party's device not the reader's own, so the nodes read learn that this device
+watches that UA, which the import shows before it reads; review P-2) under ARCH-POS-15's decryption-read rule, as
+ZAP-53's issuance check. A view handle has, by type, no proving and no signing call (the
 cooperative ragequit's owner proof included, ZAP-75); on an incoming handle `poolScan` returns no nullifier (in both
-modes: under `CREATOR` the delivered `ρ` would give it) and `poolRecover` does not exist. **Wire form:** `tier` (`u8`,
+modes: under `CREATOR` the delivered `ρ` would give it) and `poolRecover` does not exist; this is handle hygiene, not
+hiding: the exported bytes hold the KEM seeds, so under `CREATOR` the key's holder computes them (ruling 14's stated
+limit). **Wire form:** `tier` (`u8`,
 1 or 2), `ua` (32 B), `chainUid` (32 B), `token` (20 B), `seed` (32 B, `ivkSeed` or `fvkSeed`), `key` (32 B, `o` or
 `ak`, `Fr32be`), `kemCount` (`u8`, at least 1), then per version `version` (`u64`) and `paymentKemSeed` (96 B,
 ZAP-54's path); its length is fixed by `kemCount`. **Custody:** the bytes are a secret, carried to the device by the
@@ -206,7 +210,7 @@ wallet rules:
 | exclusion | the label, `ref`, the chain word, that it is permanent and voids every association proof in flight |
 | payment KEM version | family 1, the version and `kemPkHash` |
 | custody attestation | the `msig`, the member, the role and the record it attests |
-| view key export (ZAP-87; confirmed, not signed) | the tier, the UA and the token; incoming: every note delivered to the UA's addresses on that token with its label, and requests issued in the UA's name; full: the UA's whole pool history on that token (every note, withdraw, change, hidden amount), past and future; both: that it cannot be revoked and never withdraws, and the payment KEM versions it covers |
+| view key export (ZAP-87; confirmed, not signed) | the tier, the UA and the token; incoming: every note delivered to the UA's addresses on that token with its label, under `CREATOR` also the withdraws, changes and hidden amounts of every received line, and requests issued in the UA's name, so its holder can direct payments made on its requests away from the UA (a payer cannot check a request's address; review F-4); full: the UA's whole pool history on that token (every note, withdraw, change, hidden amount), past and future; both: that it cannot be revoked and never withdraws, and the payment KEM versions it covers |
 
 The withdraws are approved, not signed: the SDK's confirmation ([CLI-SDK-09](../../clients/scaas-sdk.md#CLI-SDK-09))
 shows the leg, the recipient, the amount (or "hidden" with its value), the relayer and fee, under `CREATOR` an in-pool

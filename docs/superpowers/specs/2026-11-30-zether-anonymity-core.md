@@ -35,8 +35,11 @@ watch-only option O4 of [2026-12-02-pool-watch-only.md](../../research/2026-12-0
 spend secret) → `ak = hash2(AK, ask, 0)` → `o = hash2(IVK, ak, nk)` → `a_k = hash2(OWNER, o, d_k)`, with one `nk` per
 UA and token and one diversifier `d_k` per address (ZAP-53 derives them; `OWNER`'s third input, 0 before, is now
 `d_k`); three tiers: the **incoming view key** `(o, d_k)` gives every address and sees no `LINEAGE` nullifier (`o` is
-one-way in `nk`), the **full view key** adds `ak` and `nk` and cannot withdraw (`ak` is one-way in `ask`), the
-**spend key** `ask` alone proves a withdraw or a `LINEAGE` ragequit. A note is `(v, label, a, ρ)` with `a =
+one-way in `nk`; under `CREATOR` its payment KEM seeds give each received note's `ρ`, so that line's nullifiers,
+changes and hidden amounts: the overview's ruling 14, a stated limit), the **full view key** adds `ak` and `nk` and cannot withdraw (`ak` is one-way in `ask`), the
+**spend key** `ask` alone proves a withdraw or a `LINEAGE` ragequit. The binding of `nk` to `a` is the collision
+resistance of `hash2` under `IVK` and `OWNER`: under `LINEAGE` one note has one nullifier only while no owner finds two
+chains with different `nk` and one `a` (review F-2). A note is `(v, label, a, ρ)` with `a =
 hash2(OWNER, o, d)`; leaf `cm =
 hash2(LEAF, hash2(PAIR, v, label), p)` with the right pair `p = hash2(PAIR, a, ρ)` (under `CREATOR`, `p` takes tag
 `PASSED` for a passed-on note, ZAP-33). Nullifier under `LINEAGE`: `nf = hash2(NF, nk, index + 2^32·poolId)` (the chain's `nk`), `index`

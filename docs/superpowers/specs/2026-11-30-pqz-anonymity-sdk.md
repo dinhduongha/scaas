@@ -762,8 +762,8 @@ does not match):
 | group custody (PQP-90, PQP-112; review X-6) | `pqz_anon_custody_attest` (the building member), `pqz_anon_custody_check` (each cosigner, before it approves the group's deposit or KEM version) | the `msig`, the role (1 the deposit, 2 the family-2 KEM record) and the record's digest; the attestation | the `PqzPoolCustody` attestation; the attesting member, shown with who can spend, recover and ragequit (PQP-90) | `CustodyAttestationRefused` (it does not verify under the member's registered key, names no member of that `msig`, or carries another digest than the one asked (PQP-90's vector; review R2-X-3); the cosigner approves nothing) |
 | issuer and ASP | `admin::pqz_anon_exclude`, `admin::pqz_anon_post_asp_root` | token, deposit number and `ref`; root | operation (direct, or the router's `mtxPqzPoolExclude`, CTR-GOV-34) | — |
 | auditor | `pqz_anon_audit_scan`, `pqz_anon_audit_export`, `pqz_anon_audit_import` | token; the export | amounts, endpoints and links read; the three unread cases of PQP-36 | — |
-| view keys (ruling 17, PQP-126) | `pqz_anon_view_key_export` (the spend handle; a full view key for the incoming tier), `pqz_anon_view_key_import` (the watching device) | own UA, tier; the export's bytes | the bytes, after PQP-114's row is confirmed; a view handle of that tier | `AnonTierRefused` (a tier above the handle's) |
-| every call above that proves or signs, run on a view handle (all but the request, the scans, the imports and the export) | — | — | — | `AnonTierRefused` (the handle's tier lacks the right; zero sends) |
+| view keys (ruling 17, PQP-126) | `pqz_anon_view_key_export` (the spend handle; a full view key for the incoming tier), `pqz_anon_view_key_import` (the watching device) | own UA, tier; the export's bytes and the chain whose registry the import checks (PQP-126) | the bytes, after PQP-114's row is confirmed; a view handle of that tier for that chain's pools | `AnonTierRefused` (a tier above the handle's) |
+| on a view handle (either tier; review X-3): `pqz_anon_deposit_hidden`, `pqz_anon_deposit_complete`, `pqz_anon_request_auth`, `pqz_anon_deposit_public`, `pqz_anon_withdraw`, `pqz_anon_ragequit`, `pqz_anon_resend_opening`, `pqz_anon_publish_kem`, `pqz_anon_custody_attest` (each proves, signs or seals for another party); a view handle keeps `pqz_anon_availability`, `pqz_anon_request`, the scans, `pqz_anon_import_opening`, `pqz_anon_custody_check` and the view-key calls; the issuer, ASP and auditor calls take their own keys, never a pool handle | — | — | — | `AnonTierRefused` (the handle's tier lacks the right; zero sends) |
 
 **When an operation ends** (review Z-3; CLI-SDK-18's terminal facts read as the pool has them): every pool entry but
 step 1 is a direct call, with no executed event and no lane nonce of the user's, so its facts are the consumption
@@ -796,7 +796,7 @@ the amount "not visible to this key"), and never a spendable state: its notes ar
 tier shows the notes delivered to the UA's addresses (value, `k`, deposit number, label checks as PQP-92) as
 "received, spend status not visible to this key", never as a balance (it sees no nullifier, so a spent note would
 show at its old value). A view handle issues payment requests (PQP-90's checks on it) and refuses every call that
-proves or signs, `AnonTierRefused` with zero sends. **Reads** go through `scaas-rpc` with its node list
+proves, signs or seals for another party (PQP-116's last row names them), `AnonTierRefused` with zero sends. **Reads** go through `scaas-rpc` with its node list
 ([ARCH-POS-15](../../decisions.md#ARCH-POS-15)): every read that feeds a decapsulation, an acceptance or a recovery under
 the decryption-read rule ([CLI-SDK-10](../../clients/scaas-sdk.md#CLI-SDK-10), PQP-92) at a final block, the proof's
 root alone at the head (controller call 66), whole ordered pages and reads keyed by the reader's own UA only; writes

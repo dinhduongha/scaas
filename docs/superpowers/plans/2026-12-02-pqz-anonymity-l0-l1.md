@@ -28,8 +28,9 @@ PQP-32 / PQP-33 the ragequit modes, PQP-36 the link, PQP-109 the `ctx` structs) 
 [2026-11-30-pqz-anonymity-spike.md](2026-11-30-pqz-anonymity-spike.md)), research code, BUILT and measured,
 UNAUDITED.
 
-**Status:** PLANNED (2026-12-02). Nothing of it is built; the specs are SPECIFIED and reviewed clean (Fable, four
-rounds). Every relation, hash, statement, prover and verifier this plan builds is **UNAUDITED**; the release takes an
+**Status:** PLANNED (2026-12-02). Tasks 1–5 are built on branch `pqz-anonymity-build` on the relation before the key
+chain and are reworked as the entry below says; the specs are SPECIFIED and reviewed clean (Fable, four rounds), then
+revised for the owner's watch-only ruling (O4, the overview's ruling 17). Every relation, hash, statement, prover and verifier this plan builds is **UNAUDITED**; the release takes an
 AI audit round (ARCH-POS-14) after L1. L2 (the contract) is not in this plan: it starts after L1 is merged and the
 calibration (Task 30) has passed. Out of scope as well: the SIS hash (PQP-12, PLANNED, a later spec) and the verifier
 service's own build (its spec, ARCH-POS-35; it consumes Task 23's `pqz-offchain`). PQZ ≠ Zether: the Zether plan is
@@ -39,6 +40,21 @@ service's own build (its spec, ARCH-POS-35; it consumes Task 23's `pqz-offchain`
 <main checkout> core kat research`, then `check`). Commits local, staged by explicit path, `git commit --only --
 <paths>` (`rtk proxy git …` where the hook rewrites), the session's attribution lines, no `Signed-off-by`. No push, no
 merge: the owner says so.
+
+**Rework of the tasks built before O4** (owner 2026-12-02; review X-1 of the O4 review). Tasks 1–5 were built on
+`pqz-anonymity-build` (head `b47f01ea2`) with `a = H_3(nk)` and tags 1–12 (tag 3 a sponge). The owner's order: the
+rework starts only after the `core-l0-spec` PR is in `dev`; then each task below is redone on that branch as its own
+commit with the task's gate and mutants, before Task 6:
+- **Task 1:** tag 3 moves from the sponge cases to the tagged compressions (`dom` 0), tag 13 joins the sponges (8
+  words, `dom` 0) and tag 14 the tagged compressions (`dom` 0) in `gen_pool_hash.py` (`SPONGE_CASES`, `TCOMPRESS_TAGS`
+  and the KAT's use table, whose tag-3 row "address H_3(nk)" goes); `test_rows_cross_checked` asserts tags 1–14; the
+  hash rows are regenerated and `--check`ed.
+- **Task 2:** `TAG_SPEND = 13`, `TAG_IVK = 14`, tag 3 `TAG_ADDR` a tagged compression; `rows_match_*` against the
+  regenerated rows; `nf_lineage_shift` restated as below (R-1's crafted pair dropped).
+- **Task 3:** no code change; its forge KAT reads the permutation rows only, rerun at four sets on the regenerated files.
+- **Task 4:** no change expected (its digest rows read the generated constants, which carry no tag); `gen_set.py --all
+  --check` confirms it, and a moved row is recorded old → new.
+- **Task 5:** no change (no statement word or length moves, PQP-11).
 
 ## Global Constraints
 
@@ -182,9 +198,9 @@ merge: the owner says so.
 - Test: `pqz-core/params/sets/test_gen_pool_hash.py`
 
 **Interfaces:**
-- Produces: Rust consts per variant module: `Q: u64`, `RF: usize`, `RP: usize`, `RC_FULL: [[u64; 16]; RF]`, `RC_PART: [u64; RP]`, `ME: [[u64; 16]; 16]`, `MU: [u64; 16]`, `IV: [u64; 6]`, `LABEL: &str`, `HAS_POOL: bool` (false and all-zero at `n2816-kmax65536`). Solidity libraries `PqzPoolPermMds` / `PqzPoolPermP2` with `permute(uint256[16] memory)`, errors `NonCanonical()`, `PoolUnsupportedSet()`. Hash rows (PQP-119 row 1): permutation, compression `C`, one sponge per sponge tag (1–6, 8) and one tagged compression per compression tag (7, 9–12) with their domains, depth-32 roots after 0–5 inserts, the empty root `z_32`, the last valid index `2^32 − 1` and the first invalid `2^32`, edge inputs (zeros, all `q − 1`, a unit vector).
+- Produces: Rust consts per variant module: `Q: u64`, `RF: usize`, `RP: usize`, `RC_FULL: [[u64; 16]; RF]`, `RC_PART: [u64; RP]`, `ME: [[u64; 16]; 16]`, `MU: [u64; 16]`, `IV: [u64; 6]`, `LABEL: &str`, `HAS_POOL: bool` (false and all-zero at `n2816-kmax65536`). Solidity libraries `PqzPoolPermMds` / `PqzPoolPermP2` with `permute(uint256[16] memory)`, errors `NonCanonical()`, `PoolUnsupportedSet()`. Hash rows (PQP-119 row 1): permutation, compression `C`, one sponge per sponge tag (1, 2, 4, 5, 6, 8, 13) and one tagged compression per compression tag (3, 7, 9–12, 14) with their domains (PQP-11's key chain), depth-32 roots after 0–5 inserts, the empty root `z_32`, the last valid index `2^32 − 1` and the first invalid `2^32`, edge inputs (zeros, all `q − 1`, a unit vector).
 
-- [ ] **Step 1: Write the failing test** `test_gen_pool_hash.py`: `test_outputs_at_every_set` (each of the four sets has both `.rs` and both `.sol`, same file names; at `n2816-kmax65536` `HAS_POOL = false`, every constant 0, the Solidity `permute` body reverts `PoolUnsupportedSet()`); `test_design_set_rounds` (`n2304-kmax4096`: `mds` `(10, 35)`, `p2` `(14, 35)`, labels `SCAAS-POOL-HASH-Q46-T16-X3-V0` / `SCAAS-POOL-HASH-Q46-T16-X3-P2-V0`; `n2560-kmax16384` `(10, 38)` / `(14, 38)`; `n2048-kmax1024` `(10, 32)` / `(14, 32)`); `test_check_refuses_hand_edit` (flip one digit of a generated `.rs` in a temp copy: `--check` exits 1 naming the file); `test_rows_cross_checked` (every row of `hash-*.json` recomputed by the generator's own Python permutation, tags 1–12 each present once with its mode).
+- [ ] **Step 1: Write the failing test** `test_gen_pool_hash.py`: `test_outputs_at_every_set` (each of the four sets has both `.rs` and both `.sol`, same file names; at `n2816-kmax65536` `HAS_POOL = false`, every constant 0, the Solidity `permute` body reverts `PoolUnsupportedSet()`); `test_design_set_rounds` (`n2304-kmax4096`: `mds` `(10, 35)`, `p2` `(14, 35)`, labels `SCAAS-POOL-HASH-Q46-T16-X3-V0` / `SCAAS-POOL-HASH-Q46-T16-X3-P2-V0`; `n2560-kmax16384` `(10, 38)` / `(14, 38)`; `n2048-kmax1024` `(10, 32)` / `(14, 32)`); `test_check_refuses_hand_edit` (flip one digit of a generated `.rs` in a temp copy: `--check` exits 1 naming the file); `test_rows_cross_checked` (every row of `hash-*.json` recomputed by the generator's own Python permutation, tags 1–14 each present once with its mode).
 - [ ] **Step 2: Run** `python3 -I pqz-core/params/sets/test_gen_pool_hash.py`. Expected red: `FileNotFoundError: ... gen_pool_hash.py`.
 - [ ] **Step 3: Implement** `gen_pool_hash.py [--check] [--set <set>]`: move the spike generator (SHAKE256 constants, rejection sampling, the irreducibility check of every `M^i`, `i ≤ max(2t, R_P)`, `M_4` MDS mod `q`), `q` from `params/sets/<set>/set.toml`; templates from the spike's Rust and Solidity outputs with the production header; the hash rows written with `"inputs"` (controller call 5: the set's `set.toml`). `--check` = regenerate into a temp dir, compare byte for byte, recompute every row.
 - [ ] **Step 4: Run** the test and `python3 -I pqz-core/params/sets/gen_pool_hash.py --check`. Expected: PASS, `--check` rc 0.
@@ -200,9 +216,9 @@ merge: the owner says so.
 
 **Interfaces:**
 - Consumes: Task 1's generated consts (`#[path = "../../../../params/sets/<set>/rust/pool_hash_mds.rs"]`, selected by the `set-<set>` feature as `pqz-stmt`'s `sets.rs` does).
-- Produces: `pub enum PoolMatrix { Mds, P2 }`; `pub const HAS_POOL: bool`; `pub type D8 = [Fq; 8]`; `pub type Dom = [Fq; 6]`; `permute(m: PoolMatrix, s: &mut [Fq; 16])`; `compress(m, l: &D8, r: &D8) -> D8`; `sponge(m, tag: u64, dom: &Dom, msg: &[Fq]) -> D8` (`msg.len() ≤ 19`); `tcompress(m, tag: u64, dom: &Dom, x: &D8, y: &D8) -> D8`; tag consts `TAG_LEAF = 1 … TAG_LINK = 12`; `pool_dom(chain_uid: &[u8; 32], token: &[u8; 20]) -> Dom` (PQP-6); `nf_dom(pool: &Dom, idx: u32) -> Dom`; `pad_dom(pool: &Dom, salt: [Fq; 2]) -> Dom`; `expand(seed: &[u8; 32], n: usize) -> Vec<Fq>` (PQP-5); `zeros(m) -> [D8; 33]`; `struct Tree` with `insert(&mut self, leaf: D8) -> Result<u32, TreeFull>`, `path(idx: u32) -> [D8; 32]`, `root() -> D8`; `root_of(m, leaf: &D8, idx: u32, path: &[D8; 32]) -> D8`.
+- Produces: `pub enum PoolMatrix { Mds, P2 }`; `pub const HAS_POOL: bool`; `pub type D8 = [Fq; 8]`; `pub type Dom = [Fq; 6]`; `permute(m: PoolMatrix, s: &mut [Fq; 16])`; `compress(m, l: &D8, r: &D8) -> D8`; `sponge(m, tag: u64, dom: &Dom, msg: &[Fq]) -> D8` (`msg.len() ≤ 19`); `tcompress(m, tag: u64, dom: &Dom, x: &D8, y: &D8) -> D8`; tag consts `TAG_LEAF = 1 … TAG_LINK = 12`, `TAG_SPEND = 13`, `TAG_IVK = 14` (tag 3 `TAG_ADDR` a tagged compression, PQP-11); `pool_dom(chain_uid: &[u8; 32], token: &[u8; 20]) -> Dom` (PQP-6); `nf_dom(pool: &Dom, idx: u32) -> Dom`; `pad_dom(pool: &Dom, salt: [Fq; 2]) -> Dom`; `expand(seed: &[u8; 32], n: usize) -> Vec<Fq>` (PQP-5); `zeros(m) -> [D8; 33]`; `struct Tree` with `insert(&mut self, leaf: D8) -> Result<u32, TreeFull>`, `path(idx: u32) -> [D8; 32]`, `root() -> D8`; `root_of(m, leaf: &D8, idx: u32, path: &[D8; 32]) -> D8`.
 
-- [ ] **Step 1: Write the failing test** `pool_hash.rs`: `rows_match_mds`, `rows_match_p2` (every row of `smartcontracts/vectors/pqz-pool/<set>/hash-<m>.json`); `variants_differ` (one input, `permute(Mds) != permute(P2)`); `empty_root_is_z32`; `tree_full_at_2_pow_32` (an insert at `next = 2^32` returns `Err(TreeFull)`; reference tree with `next` set by a test constructor `Tree::at(m, 2^32 − 1, frontier)`); `nf_lineage_shift` (R-1: with `ρ = κ_3 − κ_10`, `nf − a ≠ nk`); `nf_index_shift` (R-2: `ρ` shifted by the index difference gives a different nullifier).
+- [ ] **Step 1: Write the failing test** `pool_hash.rs`: `rows_match_mds`, `rows_match_p2` (every row of `smartcontracts/vectors/pqz-pool/<set>/hash-<m>.json`); `variants_differ` (one input, `permute(Mds) != permute(P2)`); `empty_root_is_z32`; `tree_full_at_2_pow_32` (an insert at `next = 2^32` returns `Err(TreeFull)`; reference tree with `next` set by a test constructor `Tree::at(m, 2^32 − 1, frontier)`); `nf_lineage_shift` (R-1's class, restated for the key chain: `C_10(ρ, nk)` equals `compress(ρ, nk + κ_10)`, the shift on the owner's `nk`, and differs from the old order `compress(nk, ρ + κ_10)`; the crafted `ρ = κ_3 − κ_10` lost its meaning once `H_3(nk)` was retired, since no public word is a one-block hash of `nk`); `nf_index_shift` (R-2: `ρ` shifted by the index difference gives a different nullifier).
 - [ ] **Step 2: Run** R-ligero with filter `--test pool_hash`. Expected red: `error[E0432]: unresolved import pqzh_ligero::pool`.
 - [ ] **Step 3: Implement** `pool/hash.rs` (the spike's functions, generic over `PoolMatrix`; at `n2816-kmax65536` the module compiles and every entry returns `PoolUnsupportedSet` / panics only under `cfg(test)`); `mod.rs` re-exports.
 - [ ] **Step 4: Run** R-ligero `--test pool_hash` at the three pool sets (`pqzh` is not built at `n2816-kmax65536`, which has no PQZH; its stub files are checked by Task 1 and Task 3). Expected: PASS.
@@ -321,7 +337,7 @@ merge: the owner says so.
 - Consumes: Tasks 2, 8.
 - Produces: the key chain of PQP-11 (owner 2026-12-02): `spend_image(b, ask) -> [V; 8]` (`H_13`), `ivk(b, ak, nk) -> [V; 8]` (`C_14`), `addr(b, o, d) -> [V; 8]` (`C_3`), each `dom` 0; `precommit(b, m, pi, a, rho) -> [V; 8]` (`C_7`); `leaf(b, m, pi, v: [V; 2], beta: &V, label, p) -> [V; 8]` (`H_1`, 19 words); `nf_lineage(b, m, pi, idx_bits, rho, nk)` (`C_10`, shift on `nk`), `nf_creator(b, m, pi, idx_bits, rho)` (`H_2`); `path32(b, m, leaf, bits: [V; 32], sibs) -> [V; 8]` (each bit boolean by its own gate, PQP-7 `z_h`); `idx_from_bits(bits) -> V`; `conserve(b, lhs: &[[V; 2]], rhs: [V; 2])` (limbs in `[0, 2^32)`, one carry `k ∈ [0, m)` in `ceil(log2 m)` bits, high limbs exact); `digits16(b, d: [V; 16]) -> [V; 2]` (`d_i < 16`); `enc_leg(b, pk, u, v, r, e1, e2, d)` at op 1's bounds `BETA_S`, `BETA_E`, `BETA_2`. `Cheat` lists one variant per constraint of §15 (Task 10–14 add theirs).
 
-- [ ] **Step 1: Write the failing test** `pool_gadgets.rs`, one honest proof per gadget against the reference of Task 2 (`leaf_matches_reference`, `nf_both_modes_match_reference`, `path_idx_2_pow_32_minus_1`, `conserve_carry_bounds` with `m = 3, 4, 5`), and per constraint a cheat proof refused: `cheat_path_bit_two` (bit = 2), `cheat_path_sel` (the selection's copy of a bit unbound from the bit, the spike's `DropSel`), `cheat_limb_2_pow_32`, `cheat_carry_m` (carry `= m`), `cheat_high_limb_off`, `cheat_digit_16`, `cheat_enc_e2_over_beta2`.
+- [ ] **Step 1: Write the failing test** `pool_gadgets.rs`, one honest proof per gadget against the reference of Task 2 (`key_chain_matches_reference` (`spend_image`, `ivk`, `addr`; two `d` of one key set give two addresses), `leaf_matches_reference`, `nf_both_modes_match_reference`, `path_idx_2_pow_32_minus_1`, `conserve_carry_bounds` with `m = 3, 4, 5`), and per constraint a cheat proof refused: `cheat_path_bit_two` (bit = 2), `cheat_path_sel` (the selection's copy of a bit unbound from the bit, the spike's `DropSel`), `cheat_limb_2_pow_32`, `cheat_carry_m` (carry `= m`), `cheat_high_limb_off`, `cheat_digit_16`, `cheat_enc_e2_over_beta2`.
 - [ ] **Step 2: Run** R-ligero `--test pool_gadgets`. Expected red: `unresolved import pqzh_ligero::pool::gadgets`.
 - [ ] **Step 3: Implement** the gadgets (spike's `rel.rs` helpers with the spec's precommitment `p` and `β`).
 - [ ] **Step 4: Run** R-ligero `--test pool_gadgets` at three sets. Expected: PASS.
@@ -336,13 +352,13 @@ merge: the owner says so.
 
 **Interfaces:**
 - Consumes: Tasks 6 (statement structs), 9.
-- Produces: `pub struct PoolWit` (enum per relation; `Withdraw { nk, rho, v, beta, label, idx, path, asp_path: Option<_>, change: ChangeWit, link: Option<(u32 /* n */, D8 /* rho_l */)>, … }`); `pub fn circuit(m: PoolMatrix, s: &PoolStmt, w: Option<&PoolWit>) -> Result<(Circuit, Vec<Fq>), Reject>` (the verifier's circuit from the statement alone: `w = None`); `pub fn prove(m, s: &PoolStmt, w: &PoolWit, rnd32: [u8; 32]) -> Result<Vec<u8>, &'static str>`; `pub fn verify(m, s: &PoolStmt, stmt_bytes: &[u8], proof: &[u8]) -> Result<bool, Oom>`.
+- Produces: `pub struct PoolWit` (enum per relation; `Withdraw { ask, nk, d, rho, v, beta, label, idx, path, asp_path: Option<_>, change: ChangeWit, link: Option<(u32 /* n */, D8 /* rho_l */)>, … }`); `pub fn circuit(m: PoolMatrix, s: &PoolStmt, w: Option<&PoolWit>) -> Result<(Circuit, Vec<Fq>), Reject>` (the verifier's circuit from the statement alone: `w = None`); `pub fn prove(m, s: &PoolStmt, w: &PoolWit, rnd32: [u8; 32]) -> Result<Vec<u8>, &'static str>`; `pub fn verify(m, s: &PoolStmt, stmt_bytes: &[u8], proof: &[u8]) -> Result<bool, Oom>`.
 
 - [ ] **Step 1: Write the failing tests**: positives for `WITHDRAW` and `WITHDRAW-COMMIT` at `A0/A1 × L0/L1` (`C0`); `carry_max_linked_step_a` (every low limb `2^32 − 1`, `m = 5`: carry 4 proved); cheats, each refused: `cheat_ak` (`ak ≠ H_13(ask)`), `cheat_ivk` (`o ≠ C_14(ak, nk)`), `cheat_addr` (`a ≠ C_3(o, d)`), `cheat_nf_nk` (the nullifier's `nk` ≠ the chain's), `cheat_root`, `cheat_asp_leaf_raw_label` (association leaf the raw label, not `H_5`), `cheat_asp_bit`, `cheat_nf` (public `nf` ≠ `C_10(ρ, nk)` at the index), `cheat_nf_free_idx` (index not from the path bits), `cheat_owner2` (change owner `≠ a`), `cheat_beta_prime_one` (`β′ = 1` under `C0`), `cheat_change_p` (`p′ ≠ C_7(a′, ρ′)`), `cheat_spent_p` (`p ≠ C_7(a, ρ)`), `cheat_link_label` (`label ≠ H_6(π; n)`), `cheat_link_commit` (`linkCommit ≠ C_12(ρ_l, (n, 0^7))`), `cheat_cw` (step A: `cw ≠ H_4(w, ρ_w)`), `cheat_carry_5` (carry 5 at `m = 5`).
 - [ ] **Step 2: Run** R-ligero `--test pool_withdraw`. Expected red: `unresolved import pqzh_ligero::pool::rel`.
 - [ ] **Step 3: Implement** the relation of §7.3 (conservation `amount + fee [+ feeL] + v′ = v`; step A `w + fee + feeB [+ feeL] + v′ = v`), the circuit from the statement alone.
 - [ ] **Step 4: Run** R-ligero `--test pool_withdraw` at three sets. Expected: PASS; record row counts per variant (deterministic) in the commit body.
-- [ ] **Step 5: Mutants** (`POOL_TASK=10`), each killed by the named cheat: `w-drop-root`, `w-drop-asp-leaf-hash`, `w-drop-asp-bit`, `w-drop-nf`, `w-drop-idx`, `w-drop-owner`, `w-drop-beta-prime`, `w-drop-change-p`, `w-drop-spent-p`, `w-drop-link-label`, `w-drop-link-commit`, `w-drop-cw`; and `w-carry-bits-2` (the carry's range 3 bits → 2 at `m = 5`) killed by the positive `carry_max_linked_step_a`. Gate: R-ligero, R-lint.
+- [ ] **Step 5: Mutants** (`POOL_TASK=10`), each killed by the named cheat: `w-drop-ak`, `w-drop-ivk`, `w-drop-addr`, `w-drop-nf-nk`, `w-drop-root`, `w-drop-asp-leaf-hash`, `w-drop-asp-bit`, `w-drop-nf`, `w-drop-idx`, `w-drop-owner`, `w-drop-beta-prime`, `w-drop-change-p`, `w-drop-spent-p`, `w-drop-link-label`, `w-drop-link-commit`, `w-drop-cw`; and `w-carry-bits-2` (the carry's range 3 bits → 2 at `m = 5`) killed by the positive `carry_max_linked_step_a`. Gate: R-ligero, R-lint.
 - [ ] **Step 6: Commit** `pqz-pool L0 T10: op 9 withdraw and step A (LINEAGE, association, link)`.
 
 ### Task 11: `CREATOR` (`C1`) on op 9
@@ -351,11 +367,11 @@ merge: the owner says so.
 
 **Interfaces:** Consumes Task 10. Produces `ChangeWit::{Kept { rho2 }, Passed { a2 }}` for `C1` (PQP-33), the `vMemo` / salt public words.
 
-- [ ] **Step 1: Write the failing tests**: positives `kept` and `passed` from a `β = 0` note, `beta1_keeps_owner` from a `β = 1` note; cheats refused: `cheat_beta_not_boolean` (`β = 2`), `cheat_passed_twice` (a `β = 1` note's change with `a′ ≠ a`: red line "a note passed twice accepted" is the mutant's), `cheat_rho_next` (`ρ′ ≠ H_8(ρ)` on a passed change), `cheat_vmemo_pad` (pad from another salt), `cheat_pad_domain` (pad over `nf` of another index), `cheat_nf_creator_uses_nk`.
+- [ ] **Step 1: Write the failing tests**: positives `kept` and `passed` from a `β = 0` note, `beta1_keeps_owner` from a `β = 1` note; cheats refused: `cheat_beta_not_boolean` (`β = 2`), `cheat_passed_twice` (a `β = 1` note's change with `a′ ≠ a`: red line "a note passed twice accepted" is the mutant's), `cheat_rho_next` (`ρ′ ≠ H_8(ρ)` on a passed change), `cheat_vmemo_pad` (pad from another salt), `cheat_pad_domain` (pad over `nf` of another index), `cheat_nf_creator_uses_nk`; the key chain under `C1` (`a` is the authority, §7.3): `cheat_c1_ak` (`ak ≠ H_13(ask)`), `cheat_c1_ivk` (an `a` from a witness `o`), `cheat_c1_addr` (`a ≠ C_3(o, d)`).
 - [ ] **Step 2: Run** R-ligero `--test pool_creator`. Expected red: `no variant named Passed`.
 - [ ] **Step 3: Implement** PQP-33's change rule (witness bit `x`, `x·β = 0` style select, `β′ = β + x`), `vMemo_j = v′_j + pad_j` with `pad = first two words of C_9(ρ′, nf; π + salt)`.
 - [ ] **Step 4: Run** R-ligero `--test pool_creator` at three sets. Expected: PASS.
-- [ ] **Step 5: Mutants** (`POOL_TASK=11`): `c-drop-beta-bool`, `c-drop-beta-prime-rule`, `c-drop-rho-next`, `c-drop-vmemo`, `c-pad-no-salt`, each killed by its cheat. Gate: R-ligero, R-lint.
+- [ ] **Step 5: Mutants** (`POOL_TASK=11`): `c-drop-beta-bool`, `c-drop-beta-prime-rule`, `c-drop-rho-next`, `c-drop-vmemo`, `c-pad-no-salt`, `c-drop-ak`, `c-drop-ivk`, `c-drop-addr`, each killed by its cheat. Gate: R-ligero, R-lint.
 - [ ] **Step 6: Commit** `pqz-pool L0 T11: CREATOR rule on op 9 (beta, H_8 chain, vMemo pad)`.
 
 ### Task 12: Op 8, `R_NOTE_IN`
@@ -375,26 +391,26 @@ merge: the owner says so.
 
 **Files:** Modify `pool/rel.rs`; Test `pqz-core/pqzh/ligero/tests/pool_hidden.rs`
 
-**Interfaces:** Consumes Tasks 9–11. Produces `PoolWit::WithdrawHidden { …, digits, r, e1, e2_r, e2_a: Option<_> }`, `PoolWit::NoteOut { w, rho_w, digits, r, e1, e2_r, e2_a }`.
+**Interfaces:** Consumes Tasks 9–11. Produces `PoolWit::WithdrawHidden { … (Task 10's, `ask`, `nk`, `d` included), digits, r, e1, e2_r, e2_a: Option<_> }`, `PoolWit::NoteOut { w, rho_w, digits, r, e1, e2_r, e2_a }`.
 
-- [ ] **Step 1: Write the failing tests**: positives op 10 at `C0/C1 × U0/U1`, op 11 at `U0/U1`; cheats refused: `cheat_shared_r` (the auditor leg with another `r`), `cheat_va_digits` (auditor copy of other digits), `cheat_w_digits_conservation` (digits ≠ the conserved `w`), `cheat_noteout_cw`, the encryption ranges `cheat_e2a_norm`, `cheat_l3_remainder` (L3's sparse remainder over its norm).
+- [ ] **Step 1: Write the failing tests**: positives op 10 at `C0/C1 × U0/U1`, op 11 at `U0/U1`; cheats refused: `cheat_shared_r` (the auditor leg with another `r`), `cheat_va_digits` (auditor copy of other digits), `cheat_w_digits_conservation` (digits ≠ the conserved `w`), `cheat_noteout_cw`, the encryption ranges `cheat_e2a_norm`, `cheat_l3_remainder` (L3's sparse remainder over its norm); the key chain (§7.4 is §7.3 with `w` hidden): `cheat_h_ak`, `cheat_h_ivk`, `cheat_h_addr` at `C0` and `C1`, `cheat_h_nf_nk` at `C0`.
 - [ ] **Step 2: Run** R-ligero `--test pool_hidden`. Expected red: `no variant named WithdrawHidden`.
 - [ ] **Step 3: Implement** §7.4 and §7.5 with one short `(r, e1)` and two legs.
 - [ ] **Step 4: Run** R-ligero `--test pool_hidden` at three sets. Expected: PASS.
-- [ ] **Step 5: Mutants** (`POOL_TASK=13`): `h-two-r`, `h-drop-va`, `h-drop-w-conserve`, `no-drop-cw`, `h-drop-rest` (L3 remainder), each killed by its cheat. Gate: R-ligero, R-lint.
+- [ ] **Step 5: Mutants** (`POOL_TASK=13`): `h-two-r`, `h-drop-va`, `h-drop-w-conserve`, `no-drop-cw`, `h-drop-rest` (L3 remainder), `h-drop-ak`, `h-drop-ivk`, `h-drop-addr`, `h-drop-nf-nk`, each killed by its cheat. Gate: R-ligero, R-lint.
 - [ ] **Step 6: Commit** `pqz-pool L0 T13: op 10 merged hidden withdraw and op 11 R_NOTE_OUT`.
 
 ### Task 14: Op 12 ragequit (`PUB`, `HID`) and op 14 the link
 
 **Files:** Modify `pool/rel.rs`; Test `pqz-core/pqzh/ligero/tests/pool_ragequit_link.rs`
 
-**Interfaces:** Consumes Tasks 9–13. Produces `PoolWit::Ragequit { v, beta, a_or_nk, rho, payout_enc: Option<_> }`, `PoolWit::Link { n, rho_l, digits, r_l, e1_l, e2_l }`.
+**Interfaces:** Consumes Tasks 9–13. Produces `PoolWit::Ragequit { v, beta, owner: RqOwner /* C0: Chain { ask, nk, d }; C1: Addr { a } (no key) */, rho, payout_enc: Option<_> }`, `PoolWit::Link { n, rho_l, digits, r_l, e1_l, e2_l }`.
 
-- [ ] **Step 1: Write the failing tests**: positives ragequit `PUB` and `HID` at `C0/C1` (`HID` at `U0/U1`), link; `ragequit_c0_c1_same_length`; cheats refused: `cheat_rq_leaf` (opened leaf ≠ `cm` of the statement), `cheat_rq_nf`, `cheat_rq_nk_addr` (`C0`: each key-chain constraint, `ak ≠ H_13(ask)`, `o ≠ C_14(ak, nk)`, `a ≠ C_3(o, d)`, the nullifier's `nk` ≠ the chain's), `cheat_rq_payout_value`, `cheat_link_digit8` (digit 8 non-zero), `cheat_link_commit`, `cheat_link_enc`.
+- [ ] **Step 1: Write the failing tests**: positives ragequit `PUB` and `HID` at `C0/C1` (`HID` at `U0/U1`), link; `ragequit_c0_c1_same_length`; cheats refused: `cheat_rq_leaf` (opened leaf ≠ `cm` of the statement), `cheat_rq_nf`, the key chain at `C0`: `cheat_rq_ak` (`ak ≠ H_13(ask)`), `cheat_rq_ivk` (`o ≠ C_14(ak, nk)`), `cheat_rq_addr` (`a ≠ C_3(o, d)`), `cheat_rq_nf_nk` (the nullifier's `nk` ≠ the chain's), `cheat_rq_payout_value`, `cheat_link_digit8` (digit 8 non-zero), `cheat_link_commit`, `cheat_link_enc`.
 - [ ] **Step 2: Run** R-ligero `--test pool_ragequit_link`. Expected red: `no variant named Ragequit`.
 - [ ] **Step 3: Implement** §7.6 and §7.8 (the link: the shape of `R_NOTE_OUT` `U0` with `C_12` for `H_4`, digits 8–15 zero).
 - [ ] **Step 4: Run** R-ligero `--test pool_ragequit_link` at three sets. Expected: PASS.
-- [ ] **Step 5: Mutants** (`POOL_TASK=14`): `rq-drop-leaf`, `rq-drop-nf`, `rq-drop-addr`, `ln-drop-high-digits`, `ln-drop-commit`, each killed by its cheat. Gate: R-ligero, R-lint.
+- [ ] **Step 5: Mutants** (`POOL_TASK=14`): `rq-drop-leaf`, `rq-drop-nf`, `rq-drop-ak`, `rq-drop-ivk`, `rq-drop-addr`, `rq-drop-nf-nk`, `ln-drop-high-digits`, `ln-drop-commit`, each killed by its cheat. Gate: R-ligero, R-lint.
 - [ ] **Step 6: Commit** `pqz-pool L0 T14: op 12 ragequit and op 14 the link`.
 
 ### Task 15: `max_proof_len` and the test-hooks provers
@@ -447,7 +463,7 @@ merge: the owner says so.
 
 **Interfaces:**
 - Consumes: `hash-*.json`, `derive.json` (refuses `STALE_INPUT` / missing), Tasks 2, 16.
-- Produces rows: addresses, precommitments, leaves (`β` 0 and 1), nullifiers (both modes, two indices, two pools, R-1's and R-2's negative pairs), `c` (tag 11), `H_8`, pads and `vMemo` (a repeated `ρ` with two nullifiers, two salts), `cw`, `linkCommit`, roots after the fixture inserts; step-1 and payout ciphertexts `(u, v)` under fixed test keys and seeds (PQP-119 row 4: "every ciphertext", review R3-2).
+- Produces rows: the key chain `ak`, `o`, `a_k` from fixed test `ask`, `nk`, `d` (two addresses of one key set; PQP-90's seed → chain rows are L3's and reuse these, review X-5), precommitments, leaves (`β` 0 and 1), nullifiers (both modes, two indices, two pools, R-1's restated row (the old argument order) and R-2's negative pair), `c` (tag 11), `H_8`, pads and `vMemo` (a repeated `ρ` with two nullifiers, two salts), `cw`, `linkCommit`, roots after the fixture inserts; step-1 and payout ciphertexts `(u, v)` under fixed test keys and seeds (PQP-119 row 4: "every ciphertext", review R3-2).
 
 - [ ] **Step 1: Write the failing test** in the binary's `#[cfg(test)]` and `ffi/tests/pool_vectors.rs`: `notes_recompute` (`--check` on a fresh `notes.json` passes); `notes_refuse_stale_derive` (a temp `derive.json` with one changed `π`: `STALE_INPUT derive.json`); `pi_matches_clientkeys` (Rust `pool_dom` = `derive.json`'s `π`).
 - [ ] **Step 2: Run** R-ffi `--test pool_vectors`. Expected red: `no bin target named pqz-pool-vectors`.
@@ -593,7 +609,7 @@ merge: the owner says so.
 
 **Files:** Modify `pqz-core/nethermind/Calibrate/Program.cs` (pool rows: one row per `(op, id, stmtLen)` at the dearest variant sharing it, PQP-53's four op-9 pairs, ragequit and `NOTE-IN` `C0` / `C1`; `poolSelftestGas`; per row the verifier's peak memory beside the time, review U-2), `pqz-core/nethermind/corpus.py` (the pool positives and adversarial inputs from `smartcontracts/vectors/pqz-pool/<set>/`); Create `pqz-core/nethermind/pool_ceilings.py`, `pqz-core/nethermind/test_pool_ceilings.py`, `pqz-core/nethermind/pool-ceilings.json` (generated)
 
-- [ ] **Step 1: Write the failing test** `test_pool_ceilings.py`: `design_set_figures` (at `n2304-kmax4096` the public withdraw ≈ 7.13 M, with association ≈ 6.88 M, `R_NOTE_IN` ≈ 6.73 M, the merged form ≈ 6.2 M, each within 0.5 % of the spec's [computed] figures; they come from the spike's measured inputs); `larger_set_lower` (R2-P-4: the `n2560-kmax16384` ceiling of each relation ≤ the design set's); `missing_input_is_error`.
+- [ ] **Step 1: Write the failing test** `test_pool_ceilings.py`: `design_set_figures` (at `n2304-kmax4096` the public withdraw ≈ 7.13 M, with association ≈ 6.88 M, `R_NOTE_IN` ≈ 6.73 M, the merged form ≈ 6.2 M, each within 0.5 % of the spec's [computed] figures; they come from the spike's measured inputs, and the key chain's ≈ 1.0–1.6 KB of proof lowers each by ≈ 0.02–0.03 M, inside that margin); `larger_set_lower` (R2-P-4: the `n2560-kmax16384` ceiling of each relation ≤ the design set's); `missing_input_is_error`.
 - [ ] **Step 2: Run** `python3 -I pqz-core/nethermind/test_pool_ceilings.py`. Expected red: `ModuleNotFoundError: pool_ceilings`.
 - [ ] **Step 3: Implement** the ceilings (controller call 14) and the `Calibrate` rows; `Calibrate` gains `--dry` for the pool rows (every input decoded and verified once, no clock read, no price written).
 - [ ] **Step 4: Run** the ceilings test; build the calib image (`build-image.sh` with `CALIB=1`, its docker `--memory`) and `Calibrate run … --ops 8,9,10,11,12,13,14 --dry` inside it. Expected: every pool row listed once, every input verifies to its expected answer, rc 0. No time figure is printed.

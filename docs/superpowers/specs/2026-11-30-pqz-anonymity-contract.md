@@ -69,12 +69,14 @@ window, under `CHAIN_DERIVED` the empty association root pushed into its window,
 `poolWithdrawForm()` (1 merged, 2 two-step; review A-1, F-5, E-3; Codex ALL-22): merged only when `associationMode =
 ALL`, `auditorLink` is off, `hashMatrix = 0` (Cauchy), the token is `PRECOMPILE` and the set is `n2304-kmax4096` or
 `n2048-kmax1024`, on every kind alike (kinds 12 / 13 included: the listed conditions alone decide, review R2-A-4); two-step otherwise (every association mode, the link, the Poseidon2 matrix,
-every `OFFCHAIN` token, `n2560-kmax16384`). The merged circuit with an association path is ≈ 16.9 M at the design set,
-over 2^24, and ≈ 16.2 M at `n2048-kmax1024`, under the ≈ 1 M headroom rule; with the Poseidon2 matrix its proof is
+every `OFFCHAIN` token, `n2560-kmax16384`). The figures here carry PQP-11's key chain (§10's byte table; owner
+2026-12-02). The merged circuit with an association path is ≈ 17.0 M at the design set,
+over 2^24, and ≈ 16.3 M at `n2048-kmax1024`, under the ≈ 1 M headroom rule; with the Poseidon2 matrix its proof is
 7,184–9,376 B larger (+0.46 to +0.60 M at the floor [computed from L1, `runs/2026-11-30-fix-measure.txt`]), so its
-worst `CREATOR` row is ≈ 16.65 M (≈ 0.13 M under); an `OFFCHAIN` verdict adds ≈ 0.21 M per `mldsa65` signature and a
+worst `CREATOR` row is ≈ 16.71–16.75 M (≈ 0.03–0.07 M under; ≈ 16.65 M before the chain), a form that is two-step
+already; an `OFFCHAIN` verdict adds ≈ 0.21 M per `mldsa65` signature and a
 `msig` verifier's quorum signs with several, changeable after creation by `pqzSetVerifier`, so the worst `OFFCHAIN` row
-(≈ 16.9 M) is over [estimate, §10] (controller call 27). The SDK reads the view; the entry of the other form reverts
+(≈ 16.9–17.0 M) is over [estimate, §10] (controller call 27). The SDK reads the view; the entry of the other form reverts
 `PoolWithdrawForm(uint8 form)`. Under `CHAIN_DERIVED`, **where the association
 leaf is inserted**, `poolAssocStep()` (owner 2026-11-30, §18 Q5): 1, at step 1, where step 1 fits 2^24, i.e. where the
 chain has the ML-DSA precompile (read at `initialize` from the registry's verification path for ML-DSA, CTR-UA-23: the
@@ -771,7 +773,10 @@ spike's measured proof bytes and computed gas ([measured] bytes, [computed] gas,
 fields: 548 B for the withdraws, `RQ_FIELDS` = 3,633 B for the ragequits and `NOTE_IN_FIELDS` = 3,569 B for step 2, both
 with a 3,309 B depositor signature, `src/bin/pool_measure.rs`); "this spec" replaces each row's spike fields once by its
 final ABI and adds the parts of the byte table below [estimate] (review A-3, A-4; Codex ALL-21: the ragequit rows
-counted their signature twice and step 2 kept one it no longer has). State gas: 97,920 per new
+counted their signature twice and step 2 kept one it no longer has). **The key chain** (PQP-11, owner 2026-12-02)
+adds two permutations to every withdraw, step A, the merged hidden withdraw and the `C0` ragequit: its row in the byte
+table, and the rows that carry it name it; step 1, step 2, step B, the link transaction and the exclusion do not move
+[estimate, until the L0 build measures the proofs]. State gas: 97,920 per new
 slot, SSTORE2 ≈ 1,530 per byte [measured, `pqz-pack.md`].
 
 | Part this spec adds (beyond the spike's calldata) | Bytes | At the floor (64 / B) |
@@ -786,6 +791,7 @@ slot, SSTORE2 ≈ 1,530 per byte [measured, `pqz-pack.md`].
 | an association path (`A1`) | 15,696 of proof [measured, (b) − (a)] | +1.00 M |
 | the auditor link in the withdraw (PQP-36): `label = H_6(π; n)` and `linkCommit = C_12(…)`, two permutations, and 72 B of statement | ≈ 1,500 | ≈ +0.1 M |
 | the hash against the spike: the `LINEAGE` nullifier one permutation fewer; `CREATOR` two more (`H_8`, the pad) | ∓ ≈ 0.7 rows each | ∓ ≈ 0.05 M each |
+| the key chain (PQP-11): `ak = H_13(ask)` and `o = C_14(ak, nk)`, two permutations, in every withdraw, step A, the merged hidden withdraw and the `C0` ragequit | ≈ 1,000–1,600 of proof | ≈ +0.06–0.10 M where the floor binds; less where the standard side binds |
 
 | Entry | Spike | This spec, regular | Headroom under 2^24 | State (EIP-8037) | Binds |
 |---|---|---|---|---|---|
@@ -794,30 +800,31 @@ slot, SSTORE2 ≈ 1,530 per byte [measured, `pqz-pack.md`].
 | Step 2, `R_NOTE_IN` | 203,080 B, 13.24 M | ≈ 13.06 M (same 4 permutations; the spike's signature out, the verdict and struct in) | ≈ 3.7 M | ≈ 0.4 M (+ 97,920 for the completion log's new slot every eighth completion, PQP-9); the first note-tree insert ≈ 6.7 M | floor |
 | Step 2, `CHAIN_DERIVED`, `poolAssocStep() = 2` (Poseidon2 matrix) | — | ≈ 15.2 M: the standard side ≈ 12.35 M less the Cauchy insert 5.55 M, plus the note insert 3.99 M and the association write ≈ 4.4 M (32 compressions as the insert, 64 sibling reads, 66 node writes with the level-0 node, Codex ALL-11) [estimate; Fable's ≈ 14.8 M counts two frontier inserts]; the floor ≈ 13.2 M (the P2 proof ≈ 2 KB larger) | ≈ 1.6 M | ≈ 0.9 M; ≈ 6.8 M when the write creates every node of its path (budgeted for every such step 2, Codex RR-16), ≈ 13.6 M at the first deposit (both trees' first writes, Codex ALL-23) | standard |
 | Public deposit | — | ≈ 6.4 M (insert + 4 permutations + signature); `CHAIN_DERIVED` ≈ 12.1 M | ≥ 4.7 M | ≈ 0.6 M (+ delivery) | standard |
-| Withdraw, public, `ALL` | 186,264 B, 11.97 M | ≈ 12.05 M | ≈ 4.7 M | ≈ 0.4 M | standard |
-| Withdraw, public, association | 201,960 B, 12.98 M | ≈ 13.06 M | ≈ 3.7 M | ≈ 0.4 M | floor |
-| Withdraw, public, + link commitment (PQP-36) | — | `ALL` ≈ 12.15 M; association ≈ 13.16 M | ≈ 4.6 M; ≈ 3.6 M | ≈ 0.5 M | floor |
+| Withdraw, public, `ALL` (with the key chain) | 186,264 B, 11.97 M | ≈ 12.07–12.15 M (≈ 12.05 M before the chain) | ≈ 4.6 M | ≈ 0.4 M | standard |
+| Withdraw, public, association (with the key chain) | 201,960 B, 12.98 M | ≈ 13.12–13.16 M | ≈ 3.6 M | ≈ 0.4 M | floor |
+| Withdraw, public, + link commitment (PQP-36; with the key chain) | — | `ALL` ≈ 12.21–12.25 M; association ≈ 13.22–13.26 M | ≈ 4.5 M; ≈ 3.5 M | ≈ 0.5 M | floor |
 | The link transaction (PQP-29, op 14) | `R_NOTE_OUT`'s shape, 202,856 B, 14.21 M | ≈ 14.3 M (one leg, no openings) [estimate, measured first] | ≈ 2.5 M | ≈ 28.5 M (the 18,560 B ciphertext) | floor |
-| **Merged hidden withdraw** (`U1`, `LINEAGE`; `PRECOMPILE`, Cauchy only, PQP-3) | 227,112 B, **15.78 M** | **≈ 15.86 M** | **≈ 0.92 M** (§18 Q7) | ≈ 21 M (the payout blob) | floor (up to a price ≈ 6.2 M) |
-| Merged hidden, `CREATOR` | 225,656 B, 15.69 M | ≈ 15.92 M; a pass delivery ≈ 16.05 M | ≈ 0.86 M; **≈ 0.73 M** (§18 Q7) | ≈ 21 M (+ delivery) | floor |
-| Merged hidden, forms PQP-3 sends to two steps (Codex ALL-22) | — | Poseidon2 matrix ≈ 16.32 M (`LINEAGE`) to ≈ 16.65 M (`CREATOR` pass) [L1's +7,184 / +9,376 B]; `OFFCHAIN` with openings and an `mldsa65` verdict ≈ 16.46 M (one signature) to ≈ 16.88 M (three) | ≈ 0.45 M … over | | floor |
-| Merged hidden with an association path | not measured | ≈ 16.9 M (+1.00 M) | over: the two-step form (PQP-3) | | floor |
-| Step A, association | 186,808 B, 12.01 M (no `A1`) | ≈ 13.1 M; `CREATOR` pass ≈ 13.3 M; + link commitment ≈ 13.2 M (the link transaction apart) | ≈ 3.7 M; ≈ 3.6 M | ≈ 0.5 M | floor |
+| **Merged hidden withdraw** (`U1`, `LINEAGE`; `PRECOMPILE`, Cauchy only, PQP-3; with the key chain) | 227,112 B, **15.78 M** | **≈ 15.92–15.96 M** (≈ 15.86 M before the chain) | **≈ 0.82–0.86 M** (§18 Q7) | ≈ 21 M (the payout blob) | floor (up to a price ≈ 6.2 M) |
+| Merged hidden, `CREATOR` (with the key chain) | 225,656 B, 15.69 M | ≈ 15.98–16.02 M; a pass delivery ≈ 16.11–16.15 M | ≈ 0.76–0.80 M; **≈ 0.63–0.67 M** (§18 Q7) | ≈ 21 M (+ delivery) | floor |
+| Merged hidden, forms PQP-3 sends to two steps (Codex ALL-22; with the key chain) | — | Poseidon2 matrix ≈ 16.38–16.42 M (`LINEAGE`) to ≈ 16.71–16.75 M (`CREATOR` pass) [L1's +7,184 / +9,376 B]; `OFFCHAIN` with openings and an `mldsa65` verdict ≈ 16.52–16.56 M (one signature) to ≈ 16.94–16.98 M (three) | ≈ 0.36–0.40 M … over | | floor |
+| Merged hidden with an association path (with the key chain) | not measured | ≈ 17.0 M (+1.00 M) | over: the two-step form (PQP-3) | | floor |
+| Step A, association (with the key chain) | 186,808 B, 12.01 M (no `A1`) | ≈ 13.16–13.2 M; `CREATOR` pass ≈ 13.36–13.4 M; + link commitment ≈ 13.26–13.3 M (the link transaction apart) | ≈ 3.6 M; ≈ 3.5 M | ≈ 0.5 M | floor |
 | Step B, `R_NOTE_OUT` | 202,856 B, 14.21 M | ≈ 14.27 M; opening token ≈ 14.48 M; + `OFFCHAIN` `mldsa65` ≈ 14.69 M | ≥ 2.1 M | ≈ 21 M | floor |
-| Ragequit, public | 165,064 B, 10.81 M (`poolAuth` included) | ≈ 10.90 M | ≈ 5.9 M | ≈ 0.2 M | floor |
-| Ragequit, hidden | 205,264 B, 14.58 M (`poolAuth` included) | ≈ 14.67 M; opening token ≈ 14.88 M; + `OFFCHAIN` `mldsa65` ≈ 15.09 M | ≥ 1.7 M | ≈ 21 M | floor |
+| Ragequit, public | 165,064 B, 10.81 M (`poolAuth` included) | ≈ 10.90 M; `C0` with the key chain ≈ 10.96–11.0 M | ≈ 5.8 M | ≈ 0.2 M | floor |
+| Ragequit, hidden | 205,264 B, 14.58 M (`poolAuth` included) | ≈ 14.67 M; opening token ≈ 14.88 M; + `OFFCHAIN` `mldsa65` ≈ 15.09 M; `C0` with the key chain each ≈ +0.06–0.10 M (≤ ≈ 15.19 M) | ≥ 1.6 M | ≈ 21 M | floor |
 | Exclusion | — | ≈ 9.2 M (64 compressions at 142,423 [measured]); where `poolAssocStep() = 2` ≈ 4.4 M (stored nodes, 32 compressions at the Poseidon2 matrix) [estimate] | ≈ 7.5 M | ≈ 0 | standard |
 | Exclusion, relayed (`mtxPqzPoolExclude`, CTR-GOV-34) | — | the row above + the router's pipeline ≈ 0.1 M + the holder's signature (an `mldsa65` holder ≈ 0.24 M on the ML-DSA precompile, ≈ 5.81 M cached without it) + the path's calldata (2,048 B, ≈ 0.03 M standard) [estimate]: ≈ 9.6 M where `poolAssocStep() = 1` (the precompile is there), ≈ 10.4 M where 2 | ≥ 6.4 M | ≈ 0.1 M (the router's nonce slot on first use) | standard |
 | ASP root (`mtxPoolPostAspRoot`) | — | ≈ 0.05 M (the struct and a ring write) + the ASP's signature (≈ 0.24 M on the precompile, ≈ 5.81 M cached without it) [estimate] | ≥ 10.9 M | ≈ 0.1 M for each of the first 30 ring slots | standard |
 
-Other sets (spike, L3, plus the byte table): `n2048-kmax1024` merged 214,408 B / 14.84 M → ≈ 14.92 M (≈ 1.86 M
-headroom; worst `PRECOMPILE` Cauchy row, a `CREATOR` pass, ≈ 15.1 M), step A with association ≈ 12.5 M, `R_NOTE_IN`
-≈ 12.3 M, ragequit hidden ≈ 13.6 M;
-`n2560-kmax16384` step A 197,604 B / 12.70 M → ≈ 12.8 M (association ≈ 14.3 M), step B 228,604 B / 15.99 M → ≈ 16.05 M
+Other sets (spike, L3, plus the byte table; the rows the key chain moves with it, each ≈ +0.06–0.10 M): `n2048-kmax1024`
+merged 214,408 B / 14.84 M → ≈ 14.98–15.02 M (≈ 1.76–1.80 M headroom; worst `PRECOMPILE` Cauchy row, a `CREATOR`
+pass, ≈ 15.2 M), step A with association ≈ 12.6 M, `R_NOTE_IN` ≈ 12.3 M, ragequit hidden ≈ 13.7 M;
+`n2560-kmax16384` step A 197,604 B / 12.70 M → ≈ 12.9 M (association ≈ 14.4 M), step B 228,604 B / 15.99 M → ≈ 16.05 M
 (0.73 M under; opening token ≈ 16.26 M, 0.52 M; with an `OFFCHAIN` `mldsa65` verdict ≈ 16.47 M, 0.31 M), `R_NOTE_IN`
-≈ 14.9 M, ragequit hidden 16.33 M → ≈ 16.42 M (≈ 0.36 M under; Codex ALL-21: ≈ 0.21 M below the earlier rows, which
-counted its signature twice), ≈ 16.63 M on an opening token with a 65-byte EOA verdict or on any token with an
-`OFFCHAIN` `mldsa65` verdict (≈ 0.15 M under), **≈ 16.84 M on an opening token with an `mldsa65` verdict, over 2^24**
+≈ 14.9 M, ragequit hidden 16.33 M → ≈ 16.48–16.52 M (≈ 0.26–0.30 M under; Codex ALL-21: ≈ 0.21 M below the earlier
+rows, which counted its signature twice), ≈ 16.69–16.73 M on an opening token with a 65-byte EOA verdict or on any
+token with an `OFFCHAIN` `mldsa65` verdict (≈ 0.05–0.09 M under: the customer-chain limit of ruling 17), **≈ 16.90–16.94 M
+on an opening token with an `mldsa65` verdict, over 2^24**
 (§18 Q7; key class and verification path are separate properties, Fable re-review R-7); the link transaction ≈ 16.05 M (step B's shape, ≈ 0.73 M under) and ≈ 31.6 M of state (20,608 B) [estimate]. The merged circuit at `n2560-kmax16384` is 18.03 M: two
 transactions (PQP-28).
 
