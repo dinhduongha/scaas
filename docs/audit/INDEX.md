@@ -55,24 +55,25 @@ An early run audits a unit, or reviews a spec, before the round's tag, so that i
 a frozen tree: `dev` at `7904416f4` in a detached worktree (run name `early-pqzl-7904416f4`), not a tag. The reports, the
 ledger rows and the closure tables stay local under `scratchpad/` (owner 2026-11-24); this section is a status table only:
 who ran what, when, at which commit, the adjudicated counts and where the fixes go (owner 2026-12-02). An early run changes no
-label: the code stays `UNAUDITED` until a round closes at a tag, and the full round re-audits these units on the diff since
-`7904416f4`. Counts are P0/P1/P2/P3 (info in brackets when the report gives it); "trimmed copy" is a tree from which the
-earlier reports and the negative-test harnesses were removed, because Codex refused the full tree ("flagged for possible
-cybersecurity risk"), so dimension 12 was not covered.
+label: the code stays `UNAUDITED` until a round closes at a tag that covers it. Counts are P0/P1/P2/P3 (info in brackets
+when the report gives it). "Trimmed copy": Codex refused unit 10's full tree ("flagged for possible cybersecurity risk"), so
+its runs of units 10 and 11 read a copy from which the earlier reports and the negative-test harnesses were removed, with the
+unit's prompt less its prior-reports part (no closure table); dimension 12 was not covered. Fable read the full tree with
+the prompt as committed.
 
 **Spec reviews of L0** (the layers of [architecture.md §3.1](../architecture.md#31-layers)):
 
 | Object | Scope | Fable | Codex | Opus UltraCode | Adjudicated | Fixes |
 |---|---|---|---|---|---|---|
-| Anonymity L0/L1 specs | the PQZ and Zether pools: L0 core math and L1 verification (branch `pool-specs-layers`) | four rounds, clean: the first 2026-12-01 at `4efd3a893`, areas P, Z, X, 0/1/16/17; the second at `14c23ede3` 0/0/2/9; the third at `adf221ee2` 0/0/2/4; the fourth at `54df28d5c` 0/0/0/2 | done 2026-12-02 at `62ce08dbc`, one pass (gpt-6.2-astra, high), 0/2/2/3 (1 unsure) | not run | Fable's rows ruled in its fix rounds (owner and controller calls); Codex's not adjudicated apart, all seven fixed | on `pool-specs-layers`: `8489a98b2`, `14c23ede3` (first Fable round), `adf221ee2` (second), `54df28d5c` (third), `8470eda5d` (Codex) |
-| Core L0 spec | the index of the core math [2026-12-02-core-l0.md](../superpowers/specs/2026-12-02-core-l0.md) at `b492f4ac2` (`pqz-core`, `zether-prover`) | done 2026-12-02: areas A+B 0/0/6/11, areas C+D+X 0/0/11/15 | done 2026-12-02 (gpt-6.2-astra, high): areas C+D+X 0/4/20/12; areas A+B 0/4/15/3 | not run | Fable, a fresh agent, over the first three reports: 0/0/13 at P2, the rest P3 (Codex's four P1 lowered to P2); Codex A+B being verified in the doc-fix pass; table and order approved by the owner 2026-12-02 | on `core-l0-spec`, docs first |
+| Anonymity L0/L1 specs | the PQZ and Zether pools: L0 core math and L1 verification (branch `pool-specs-layers`) | four rounds on 2026-12-01, the last clean: the first at `4efd3a893`, areas P, Z, X, 0/1/16/17; the second at `14c23ede3` 0/0/2/9; the third at `adf221ee2` 0/0/2/4; the fourth at `54df28d5c` 0/0/0/2 | done 2026-12-02 at `62ce08dbc`, one pass (gpt-6.2-astra, high), 0/2/2/3 (1 unsure) | not run | Fable's rows ruled in its fix rounds (owner and controller calls); Codex's not adjudicated apart, all seven fixed | on `pool-specs-layers`: `8489a98b2`, `14c23ede3` (first Fable round), `adf221ee2` (second), `54df28d5c` (third), `4412b0a0f` (fourth), `8470eda5d` (Codex) |
+| Core L0 spec | the index of the core math [2026-12-02-core-l0.md](../superpowers/specs/2026-12-02-core-l0.md) at `b492f4ac2` (`pqz-core`, `zether-prover`) | done 2026-12-02: areas A+B 0/0/6/11, areas C+D+X 0/0/11/15 | done 2026-12-02 (gpt-6.2-astra, high): areas C+D+X 0/4/20/12; areas A+B 0/4/15/3 | not run | Fable 5.2, over the first three reports (Fable A+B, Fable C+D+X, Codex C+D+X): no P0 or P1, 13 merged rows at P2, the rest P3 (Codex C+D+X's four P1 lowered to P2); Codex A+B being verified in the doc-fix pass; table and order approved by the owner 2026-12-02 | on `core-l0-spec`, docs first |
 
 **Early code-audit runs** (units of [Units](#units); prompts of 2026-12-02):
 
 | Unit | Frozen commit | Fable | Codex | Opus UltraCode | Adjudicated | Fixes |
 |---|---|---|---|---|---|---|
-| 10 `pqz-core-pqzl` | `7904416f4`; prompt at `f0ca575d4` | done 2026-12-02, full tree, 0/0/0/4 (5 info) | done 2026-12-02 (gpt-6.2-astra, high), trimmed copy, 0/0/3/4 | not run | Fable, a fresh agent: 0/0/0, Codex's three P2 lowered to P3; approved by the owner 2026-12-02 | approved; on `core-l0-spec` |
-| 11 `pqz-core-pqzh-stmt-ffi` | `7904416f4`; prompt at `eaa6f1ddc` | done 2026-12-02, full tree, 0/0/0/4 (3 info) | done 2026-12-02 (gpt-6.2-astra, high), trimmed copy, 0/1/2/3 | not run | Fable, a fresh agent: one P1 confirmed (PQH-1), Codex's two P2 lowered to P3; approved by the owner 2026-12-02 | approved; on `core-l0-spec` (PQH-1 with PQH-6 at `921c32e81`) |
+| 10 `pqz-core-pqzl` | `7904416f4`; prompt as committed at `f0ca575d4` | done 2026-12-02, full tree, 0/0/0/4 (5 info) | done 2026-12-02 (gpt-6.2-astra, high), trimmed copy, 0/0/3/4 (0 info) | not run | Fable, a fresh agent: no P0, P1 or P2 (Codex's three P2 lowered to P3); approved by the owner 2026-12-02 | approved; on `core-l0-spec` |
+| 11 `pqz-core-pqzh-stmt-ffi` | `7904416f4`; prompt as committed at `eaa6f1ddc` | done 2026-12-02, full tree, 0/0/0/4 (3 info) | done 2026-12-02 (gpt-6.2-astra, high), trimmed copy, 0/1/2/3 (0 info) | not run | Fable, a fresh agent: one P1 confirmed (PQH-1), Codex's two P2 lowered to P3, no P0; approved by the owner 2026-12-02 | approved; on `core-l0-spec` (PQH-1 with PQH-6 at `921c32e81`) |
 | 12 `pqz-core-params-vectors` | — | not run | not run | not run | — | — |
 | 26 `crypto-pqz` | — | not run | not run | not run | — | — |
 | 28 `crypto-zether` (holds `clients/zether-prover`, which has no unit of its own) | — | not run | not run | not run | — | — |
