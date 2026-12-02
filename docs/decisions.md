@@ -1480,7 +1480,8 @@ ZAP-77, ZAP-78, both §12 texts):
   signatures under key data whose hash is the UA it was given (CTR-UA-02; CTR-UA-13). For an `msig` the reader rule of
   CTR-UA-74 ties only structure version 0 to the id, so a payee at a version ≥ 1 (or with an `msig` member at a version
   ≥ 1, or an ERC-1271 member) is paid by UA only under ARCH-POS-15's majority option with at least three nodes
-  (amended by the fifth round's Change below, call 93: every `msig` payee, at any version). Any
+  (amended by the fifth round's Change below, calls 93 and 94: every `msig` payee, at any version; an ERC-1271 member
+  refused in every case). Any
   failure is `AnonRequestUnverified` with zero sends; a payer with three or more nodes reads under the majority option
   in every case (defence in depth). Stated residue: a node withholds, or serves an earlier genuine request or a genuine
   record that never landed, each paying the payee's own address. The "a lying node can redirect it" limit is removed.
@@ -1541,7 +1542,8 @@ controller calls 86-96 of the PQZ spec's §17; the owner may override; owner: no
   five stated; `UARegistered`'s topic 0 moves; the node's rows, `selector_audit.json`, the indexer, every reader and
   `portable.json`'s registration rows move with them; `0x0121` may carry entries on chain.
 - **The family list** (call 90; review R5-S-1): the registry's `paymentKemFamilies()` bit mask; a registry without it
-  registers as before; a `PaymentKemFamily` simulation refusal registers without the entries.
+  registers as before (amended by the sixth round's call 98: refused by name); a `PaymentKemFamily` simulation
+  refusal registers without the entries.
 - **One entry per family** (call 91), through `setPaymentKemKey`'s path after step 8.
 - **The split's figures** (call 92; reviews R5-P-1, R5-X-4): an `mldsa65` registration with its proof and both
   entries ≈ 4.9 M regular and ≈ 105-108 M in all on the precompile, ≈ 21.6 M regular on the cached path, which
@@ -1555,12 +1557,42 @@ controller calls 86-96 of the PQZ spec's §17; the owner may override; owner: no
   single-signature payee keeps the one-node rule.
 - **The payer's key-data read** (call 94; review R5-U-1): the registration's whole key data hashed against the id for
   every kind, `requirePortable`'s form for both records, a quorum needing an ERC-1271 member refused in every case, and
-  `UAPaymentSigLength` for a signature past the chain's code-size limit.
+  `UAPaymentSigLength` for a signature past the chain's code-size limit (withdrawn by the sixth round's call 97).
 - **Operators** (call 95; review R5-N-1): the default registration's cost and follow-up jobs stated; quotas and
   registration policies count per registration; an entry's `sig` outside `requirePortable`'s form `BAD_PAYLOAD`.
 - **Small rows** (call 96; review R5-U-2): `ua-rs` decides the dedication count and form only; the calldata row is
   ABI, not typed data; the registration display names copying and the extra signatures; the registered versions are
   the registering handle's own, shared.
+
+Change (controller, 2026-12-02, the O4 review's sixth round, `scratchpad/anonymity-o4-review-20261202-1032/fable-R6.md`;
+controller calls 97-104 of the PQZ spec's §17; the owner may override; owner: no; status: SPECIFIED in ZAP-54 and its
+§10 row, ZAP-76, ZAP-77, ZAP-79, PQP-80, PQP-115, PQP-116, PQP-119, both overviews' test and vector rows, both `ua-rs`
+and SDK layers, NODE-GW-03, `sponsorship.md`):
+- **The payment KEM record stores like `setKemKey`** (call 97; review R6-C-1): `setPaymentKemKey` and the
+  registration's entries store `kemPk ‖ sig` by `SSTORE2.writeChunks` (pieces of at most 32,768 B), so any signature
+  the kind allows is stored; `UAPaymentSigLength` is withdrawn, since a contract cannot read a chain's code-size
+  limit. `setPaymentRequest` keeps one `SSTORE2.write` blob for its signature: over 65,534 B, or a `CREATE` the chain
+  refuses, it reverts the library's `SSTORE2WriteFailed` at the effects, and such a UA is paid on an off-chain request.
+- **No earlier-release path** (call 98; review R6-X-1; amends call 90): a registry without `paymentKemFamilies()` is
+  no target of this release, every chain being reset; the SDK refuses to register on it by name
+  (`RegistryReleaseUnsupported`, zero sends), and neither the SDK nor the node keeps the earlier registration
+  selectors or `UARegistered` topic 0. The `PaymentKemFamily` simulation fallback stays.
+- **Vector rows by rule** (call 99; review R6-X-2): every row of `ua/portable.json` and `ua/nested.json` carrying
+  `args.attrs` gains `paymentKems`, empty in the existing rows; the SDK's registration blob (`v: 1`) omits
+  `paymentKems`, so `registration_blobs.json` does not move.
+- **`PLAIN` rows** (call 100; review R6-N-1): the six registration entries are the node's `PLAIN` (`REG`) rows of
+  `typed.rs`; the pins name them, `guard.rs`'s registry rule and `selector_audit.json`.
+- **The event's `attrs`** (call 101; review R6-C-2): `UARegistered` emits `attrs.paymentKems` empty, as
+  `registrationOf` returns it; the entries have their own `UAPaymentKemSet`; both forms' `UARegistered` data equal.
+- **The payer's key data** (call 102; review R6-U-1): the key data `registrationOf` returns (for `bls12381-multi`
+  expanded from the pointer's `ua ‖` limb form; for a kind with no pointer the blob alone), hashed whole against the
+  id; a `bls12381-multi` payee vector.
+- **The quota's follow-up jobs** (call 103; review R6-N-2): only those the node's own split creates from one
+  `POST /v1/ua/register` count with the registration; a `setPaymentKemKey` sent as its own job is counted and priced
+  by its own row.
+- **The `msig` tests** (call 104; review R6-T-1): a genuine version-0 record landed before an `updateMsig`, read with
+  three agreeing nodes, paid; one of three nodes serving a retired-slot record outvoted; call 79's text above marked
+  amended by calls 93 and 94.
 
 **Source.** The O4 Change of 2026-12-02 above: owner answers to the watch-only note's §9 ([research/2026-12-02-pool-watch-only.md](research/2026-12-02-pool-watch-only.md)), its option O4 and questions Q2–Q7 as proposed.
 

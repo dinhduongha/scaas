@@ -388,8 +388,9 @@ signatures verified over `uaMessage(kind, PURPOSE_PAYMENT_KEM, digest)` under ke
 by the portable record checks `ua-rs` already has (`ua_portable::check_*`, and `check_*_current` with CTR-UA-74's
 reader rule for an `msig`), the caller passing whether its reads agreed under ARCH-POS-15's majority option with at
 least three nodes (an `msig` payee at any structure version, or one whose quorum uses an `msig` member, refused
-without it; controller call 93, review R5-F-1). The key data is the registration's whole key data (`keyPtr`'s code
-with the blob's rest, as `registrationOf` assembles it), hashed against the id, the group key taken from inside it,
+without it; controller call 93, review R5-F-1). The key data is the one `registrationOf` returns (for
+`bls12381-multi`, `0x0121`, expanded from the pointer's `ua ‖` 48-byte-limb form; for a kind with no pointer the blob
+alone; controller call 102, review R6-U-1), hashed whole against the id, the group key taken from inside it,
 the stored key alone refused; both signatures in `requirePortable`'s form; a quorum needing an ERC-1271 member
 (`NotVerifiable`) refused in every case (controller call 94, review R5-U-1). Any failure `AnonRequestUnverified`,
 nothing built. A view key: PQP-126's form. PQP-119's delivery and derivation rows carry each form and its malformed variants (every field
@@ -408,8 +409,10 @@ member's version, refused; review R3-X-2; a member's own role-2 attestation hand
 against the kept one, review R4-X-2); the published-request check (ZAP-54's vectors, review R4-X-1): a substituted
 `aK`, a substituted `kemPk` with its matching hash and key data of another UA, each refused beside the honest read, an
 older genuine request verified (the residue), a version-0-tagged record of an `msig` at current version 1 read from one node refused and an `msig` never updated
-refused without agreement, verified with it (review R5-F-1), a MuSig2 payee verified from its full key data and
-refused with only `Q`, a quorum needing an ERC-1271 member refused (review R5-U-1); the dedication count
+refused without agreement, verified with it (review R5-F-1), a genuine version-0 record that landed before an
+`updateMsig`, read with agreement, verified (review R6-T-1), a MuSig2 payee verified from its full key data and
+refused with only `Q`, a quorum needing an ERC-1271 member refused (review R5-U-1), a `bls12381-multi` payee verified
+(review R6-U-1); the dedication count
 (review R4-U-1): 1,024 entries accepted and 1,025 refused, at export and at import; a list with two versions for one
 `(chainUid, token)` and one with one version for two tokens of one chain refused at import (review R4-S-1). `ua-rs`'s derivation and delivery vector tests also run on wasm32 under Node, through the harness of the
 FN-DSA gate ([CLI-UAL-66](../../clients/ua-libraries.md#CLI-UAL-66)). Every signer wrapper (`ua-c`, `ua-cxx`, `ua-qt`, `ua-cs`, `ua-py`, `ua-go`, `ua-dart`,

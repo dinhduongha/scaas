@@ -578,7 +578,7 @@ typehash pinned, a relayed step 1 whose `auth` signs it lands, and one whose `au
 the same arguments, or omits `commitment` or `delivery`, is refused (R2-X-1); the token's `poolExclude.selector` and
 `PqzPoolDigest` typehash equal to the router's constants, and CTR-GOV-34's relayed vectors through the router landing
 on the real token (R2-X-2); PQP-124's table checked against `selector_audit.json` in its classes (`SIGNED`,
-`PERMISSIONLESS(reason)`, `BIT(5)`) both ways (R2-B-3). Added by the owner's ruling of 2026-12-02 (payment KEM at UA registration, ZAP-54): the registration calldata (an ABI row, no typehash: `UAAttrs` with zero, one and two `UAPaymentKemAttr` entries; review R5-U-2) under the six registration selectors and `UARegistered`'s new topic 0, the node's `TYPED` rows equal to them both ways (review R5-X-1); a registration with version 1 of both families (family 2 the PQZ pool's) landed and read back by `paymentKemAt`, `registrationOf` returning `paymentKems` empty (controller call 88); the same registration split (`register`, then one `setPaymentKemKey` per family with the entries' signatures) giving the same state, word for word; a classical-dominant `msig`'s entry refused and a PQ-eligible `msig`'s signed by its `pop` slots accepted (controller call 87); a `bls12381-multi` registration with an entry accepted; refused for an entry's bad signature (`UAUnauthorized`, nothing stored), for a second entry of one family and on a registry that lists no family (`PaymentKemFamily`); a registration front-run without its entries, repaired by `setPaymentKemKey`; a UA registered without it registering version 1 at its first payment request. Each positive row has its negative; mutants per ARCH-POS-23.
+`PERMISSIONLESS(reason)`, `BIT(5)`) both ways (R2-B-3). Added by the owner's ruling of 2026-12-02 (payment KEM at UA registration, ZAP-54): the registration calldata (an ABI row, no typehash: `UAAttrs` with zero, one and two `UAPaymentKemAttr` entries; review R5-U-2) under the six registration selectors and `UARegistered`'s new topic 0, the node's `PLAIN` (`REG`) rows, `guard.rs`'s registry rule and `selector_audit.json` equal to them both ways (reviews R5-X-1, R6-N-1); a registration with version 1 of both families (family 2 the PQZ pool's) landed and read back by `paymentKemAt`, `registrationOf` returning `paymentKems` empty (controller call 88); the same registration split (`register`, then one `setPaymentKemKey` per family with the entries' signatures) giving the same state, word for word, and equal `UARegistered` data (`attrs.paymentKems` empty in both; review R6-C-2); a classical-dominant `msig`'s entry refused and a PQ-eligible `msig`'s signed by its `pop` slots accepted (controller call 87); a `bls12381-multi` registration with an entry accepted; refused for an entry's bad signature (`UAUnauthorized`, nothing stored), for a second entry of one family and on a registry that lists no family (`PaymentKemFamily`); a registration front-run without its entries, repaired by `setPaymentKemKey`; a UA registered without it registering version 1 at its first payment request. Each positive row has its negative; mutants per ARCH-POS-23.
 
 <a id="PQP-119"></a>**PQP-119 — Vectors and `clientkeys`: files, generators, readers.** The rows above are generated once
 and every layer reads the same rows (AGENTS.md: a reproducer alone is a defect); `clientkeys` is the reference for the
@@ -589,7 +589,7 @@ byte rows it generates, `pqz-core`'s generator for statements and proofs:
 | the hash per set and `hashMatrix` (permutations, compressions, sponges per tag with their domains, roots, the empty root, the index bounds) | the hash generator of PQP-10 (`pqz-core/params/sets/`, its `--check`) | `pqzh`, `pqz-stmt`, the Solidity hash libraries (forge), `clientkeys`, `ua-rs` (its public tree calls among them, controller call 68), the SDK's tests (through those calls) |
 | derivations: `π`, `pk_pool`, labels, PQP-90's field elements (the spend key, both view branches, `nk`, `d_k`) and the chain they give, through the note-word rows' hash, `ivkSeed_v`, ZAP-54's payment KEM root and per-version seed, the view-key wire forms of PQP-126 by tier and scope (with their dedication entries) and their malformed forms, `a_k` of one `k` under two versions (review R2-X-1), the creator memo key, PQP-64's `seed_out` and leg seed, the link's `ρ_l` and its group seed, `wMemo`'s pad, the step-1 recovery rows | `clientkeys` | `ua-rs`, every `ua-*`, the SDK, forge (`π`, `pk_pool`, labels) (review X-2) |
 | typed data: every type string, typehash and digest of PQP-109 and of ZAP-54's `UAPaymentRequestRecord` with family 2 (owner 2026-12-02) (the router op's rows are CTR-GOV-34's, in `smartcontracts/vectors/typed/typed_ops.json`, no copy here; review X-7), every `ctx`, the folded `memoHash` of step 1, the envelope digest of step 1's twin (`UAPqzPoolDepositHidden`, with a non-zero relayer, fee and fee recipient), `PqzVerifyRequest` per pool class, the custody attestation of PQP-112 | `clientkeys` | `ua-rs`, every `ua-*`, the SDK, the node, `scaas-pqz-verifier`, forge |
-| ABI calldata, no typehash (ZAP-54, owner 2026-12-02; reviews R5-X-1, R5-U-2): the registration calldata with zero, one and two `UAPaymentKemAttr` entries under the six registration selectors and `UARegistered`'s topic 0; the registration rows of `smartcontracts/vectors/ua/portable.json` (`registrations`, `blsMultiRegistrations` and the `register` rows of `negatives`), regenerated with `attrs.paymentKems`, empty in the existing rows (their `registrationDigest`, `popMessage` and `registration_blobs.json` unchanged) | `clientkeys` (`scripts/ua-portable-vectors.mjs` for `portable.json`) | `ua-rs`, every `ua-*`, the SDK, the node (its call-table and `TYPED` rows), forge |
+| ABI calldata, no typehash (ZAP-54, owner 2026-12-02; reviews R5-X-1, R5-U-2): the registration calldata with zero, one and two `UAPaymentKemAttr` entries under the six registration selectors and `UARegistered`'s topic 0; every row of `smartcontracts/vectors/ua/portable.json` and `ua/nested.json` that carries `args.attrs`, regenerated with `attrs.paymentKems`, empty in the existing rows (their `registrationDigest` and `popMessage` unchanged; the SDK's registration blob `v: 1` omits `paymentKems`, so `registration_blobs.json` is unchanged; review R6-X-2) | `clientkeys` (`scripts/ua-portable-vectors.mjs` for both files) | `ua-rs`, every `ua-*`, the SDK, the node (its call-table, `PLAIN` (`REG`) rows and `guard.rs`'s registry rule; review R6-N-1), forge |
 | the note words (the key chain's `ak`, `o`, `a_k` from fixed test `ask`, `nk`, `d`, which the derivations row's seed → chain rows reuse; review X-5, `nf`, `cm`, the roots, `cw`, `linkCommit`) and every ciphertext (review R3-2); statements and proofs per op, set and variant, `max_proof_len` per relation, set and matrix (§10), the self-test pairs and digest (PQP-51) | `pqz-core`'s vector generator, cross-checked by `pqz_kat.py --check` | `pqzh` / `pqz-ffi`, the precompile, `scaas-pqz-verifier`, the node, forge, the SDK, `clientkeys`, `ua-rs` (review R4-1) |
 | delivery records and creator memos (fixed KEM test keys, AEAD) and their malformed forms; the payment request, its payout-key bundle and the off-chain resend in PQP-115's wire forms, each with its malformed forms (review U-10) | `clientkeys` | `ua-rs`, every `ua-*`, the SDK |
 | the negatives of each row above | that row's generator | every reader of the row |
@@ -1049,12 +1049,12 @@ files; the owner's rulings themselves are not reopened):
 89. Six registration entries move, not five (choice 4, completed; review R5-X-1): `registerBlsMulti` `0x5f0c0ad6` →
     `0x8af5d800` beside the five stated, each recomputed as keccak-256 of the canonical signature with every old value
     reproduced first; `UARegistered`'s topic 0 moves (`0x3262…c2bd` → `0x4ec0…02da`, in full in ZAP-54); the node's
-    call-table and `TYPED` rows, `selector_audit.json`, NODE-GW-03 and the `job-api.md` rows equal to the contract both
-    ways, the indexer's filter, every log and `registrationOf` reader; `portable.json`'s registration rows regenerated
+    call-table and `PLAIN` (`REG`) rows (call 100 corrects "`TYPED`"), `guard.rs`'s registry rule,
+    `selector_audit.json`, NODE-GW-03 and the `job-api.md` rows equal to the contract both ways, the indexer's filter, every log and `registrationOf` reader; `portable.json`'s registration rows regenerated
     by their generator; the calldata rows moved from typed data to an ABI row; `0x0121` may carry entries on chain.
 90. The family list has one source (choice 5, completed; review R5-S-1): the registry's `paymentKemFamilies()`, a
-    `uint256` bit mask; the SDK builds the registration by the registry's release (a registry without the view: as
-    before, its own selectors and no entries) and, on a `PaymentKemFamily` simulation refusal, registers without the
+    `uint256` bit mask; the SDK builds the registration by the registry's release (a registry without the view:
+    refused by name, amended by call 98) and, on a `PaymentKemFamily` simulation refusal, registers without the
     entries, left to the first receive; the node bounds `paymentKems` by the same view; one test each (ZAP-54, ZAP-77,
     PQP-116, NODE-GW-03).
 91. At most one entry per family, checked after CTR-UA-07's step 8 through `setPaymentKemKey`'s own path (choice 6),
@@ -1077,12 +1077,13 @@ files; the owner's rulings themselves are not reopened):
     record of an `msig` at current version 1 from one node, refused, and an `msig` never updated refused with fewer
     than three nodes and paid with three that agree (ZAP-54, ZAP-76, ZAP-77, PQP-92, PQP-115, PQP-116, both §12
     texts, the ARCH-POS-31 Change).
-94. The payer's read of the key data and the forms (review R5-U-1): the registration's whole key data (`keyPtr`'s
-    code with the blob's rest, as `registrationOf` assembles it) hashed against the id for every kind, the group key
+94. The payer's read of the key data and the forms (review R5-U-1): the registration's whole key data (as
+    `registrationOf` returns it, amended by call 102) hashed against the id for every kind, the group key
     from inside it, a read of the stored key alone refused; both records' `UASig` in `requirePortable`'s form, stored
     as CTR-UA-74 says; members read the same way within the structure's limits (256 members, two levels); a quorum that
     needs an ERC-1271 member refused in every case (pay on an off-chain request); a signature whose stored code would
-    pass the chain's code-size limit refused by `setPaymentKemKey` and `setPaymentRequest` (`UAPaymentSigLength`).
+    pass the chain's code-size limit refused by `setPaymentKemKey` and `setPaymentRequest` (`UAPaymentSigLength`;
+    withdrawn by call 97).
     Vectors: a MuSig2 payee verified from its full key data and refused with only `Q` (ZAP-54, ZAP-76, PQP-115).
 95. Operators are told (review R5-N-1): NODE-GW-03 and `sponsorship.md` carry the default registration's gas by kind
     class and the split's two follow-up jobs, quotas and registration policies counting per registration, not per
@@ -1093,6 +1094,43 @@ files; the owner's rulings themselves are not reopened):
     asks one more signature; the versions registered with the UA count as the registering handle's own publications,
     shared, never "first seen"; the choices of `d9d9e91ef` are numbered here (86–92) (PQP-126, PQP-114; ZAP-87,
     ZAP-75).
+
+Added by the O4 review's sixth-round fixes (2026-12-02, `scratchpad/anonymity-o4-review-20261202-1032/fable-R6.md`;
+each a controller call the owner may override, under the owner's principle of lean specs; each for both designs, the
+Zether side in its own files; the owner's rulings are not reopened):
+
+97. The payment KEM record stores like the chat KEM record (review R6-C-1): `setPaymentKemKey` and the registration's
+    entries store `kemPk ‖ sig` by `SSTORE2.writeChunks`, exactly as `setKemKey` (pieces of at most 32,768 B), so any
+    signature the kind allows is stored; `UAPaymentSigLength` is withdrawn (a contract cannot read a chain's code-size
+    limit). `setPaymentRequest` keeps its signature in one `SSTORE2.write` blob (one packed pointer): stored bytes over
+    65,534 B, or a `CREATE` the chain refuses, revert the library's `SSTORE2WriteFailed` at the effects, and such a UA
+    is paid on an off-chain request. Vectors: a request signature of 65,535 B refused beside one that fits; a 40 KB
+    `msig` signature accepted by `setPaymentKemKey` and read back whole by `paymentKemAt` (ZAP-54, its §10 row, PQP-80).
+98. A registry without `paymentKemFamilies()` (a release before the payment KEM record) is no target of this release
+    (review R6-X-1; every chain is reset; this amends call 90): the SDK refuses to register on it by name
+    (`RegistryReleaseUnsupported`, zero sends) and neither the SDK nor the node keeps the earlier registration
+    selectors or `UARegistered` topic 0; the test "registered as before" becomes that refusal; the `PaymentKemFamily`
+    simulation fallback stays (ZAP-54, ZAP-77, PQP-116).
+99. The vector rows that move are named by rule (review R6-X-2): every row of `ua/portable.json` and `ua/nested.json`
+    that carries `args.attrs` gains `paymentKems`, empty in the existing rows, both written by
+    `ua-portable-vectors.mjs`; the SDK's registration blob (`v: 1`) omits `paymentKems` (a copier takes the entries from
+    `paymentKemAt`), so `registration_blobs.json` does not move (ZAP-54, ZAP-79, PQP-119).
+100. The six registration entries are the node's `PLAIN` (`REG`) rows of `typed.rs`, not `TYPED` rows: the pins name
+     those rows, `guard.rs`'s registry rule and `selector_audit.json` (review R6-N-1; ZAP-54, both overviews' test and
+     vector rows, NODE-GW-03).
+101. `UARegistered` emits `attrs.paymentKems` empty, as `registrationOf` returns it; the entries have their own
+     `UAPaymentKemSet`; the "same state" vectors add equal `UARegistered` data for the two forms (review R6-C-2;
+     ZAP-54, both overviews' vectors).
+102. The payer's key data is the one `registrationOf` returns: for `bls12381-multi` (`0x0121`) expanded from the
+     pointer's `ua ‖` 48-byte-limb form, for a kind with no pointer the blob alone, hashed whole against the id; a
+     vector: a `bls12381-multi` payee verified (review R6-U-1; ZAP-54, ZAP-76, PQP-115).
+103. The quota counts a registration with the follow-up jobs the node's own split creates from one
+     `POST /v1/ua/register`; a `setPaymentKemKey` that arrives as its own job is counted and priced by its own row
+     (review R6-N-2; NODE-GW-03, `sponsorship.md`).
+104. The `msig` rule's tests pin the version tag (review R6-T-1): a genuine version-0 record that landed before an
+     `updateMsig`, read with three agreeing nodes, still paid (CTR-UA-74), and one of three nodes serving a record
+     signed by the retired version-0 slots outvoted; call 79's text in `decisions.md` is marked amended by calls 93
+     and 94 (ZAP-54, ZAP-76, ZAP-77, PQP-115, PQP-116).
 
 ## 18. Open questions for the owner
 
