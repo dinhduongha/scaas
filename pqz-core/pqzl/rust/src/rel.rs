@@ -1019,7 +1019,7 @@ fn debit_witness(t: &mut Pub, w: &[u8], s1: &mut PolyVec, r: &Rel) -> Result<boo
         }
     }
     let bad = crate::ct::verdict(bad);
-    if bad {
+    if bad && !cheat_skips_checks() {
         return Ok(false);
     }
     for i in 0..16 {
@@ -1060,7 +1060,18 @@ fn dr_witness(t: &mut Pub, w: &[u8], s1: &mut PolyVec) -> bool {
         }
     }
     let bad = crate::ct::verdict(bad); // review E: the verdict is public (prove fails)
-    !bad // bad: not an encryption of amount under this key
+    !bad || cheat_skips_checks() // bad: not an encryption of amount under this key
+}
+
+/// cheat mode 5 (test hook, `set_cheat`; M8, core L0 review 2026-12-02): besides the toolbox's own relation checks the
+/// prover skips the witness's consistency with the statement (the carries of row 7, R_DR's `e'` range), so a statement
+/// whose evaluation rows are false at the witness is proved anyway and reaches the verifiers. Always false without
+/// `test-hooks`.
+fn cheat_skips_checks() -> bool {
+    #[cfg(feature = "test-hooks")]
+    return crate::cheat() == 5;
+    #[cfg(not(feature = "test-hooks"))]
+    false
 }
 
 /// `set_upsilon`: the slack polys upsilon_z = binexp(B_z^2 - ||x_z||^2) of the exact-l2 blocks (s1 slots [st, st +

@@ -366,12 +366,29 @@ pub fn split(b: &[u8]) -> Option<(u8, &[u8], &[u8])> {
 /// the per-block slack, so the fixed verifier rejects it too (check_tbox_fixes.sh requires that)
 pub type Fixture = (&'static str, u8, Vec<u8>, Vec<u8>, bool);
 
-pub fn cheating() -> Vec<Fixture> {
-    // the v3 set's fixtures at tests/fixtures/cheating, another set's under tests/fixtures/cheating/<set>/ (export.sh)
-    let mut dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/cheating");
+/// the cheating fixtures' directory: n2048-kmax1024's at tests/fixtures/cheating, another set's under
+/// tests/fixtures/cheating/<set>/ (export.sh)
+pub fn cheating_dir() -> PathBuf {
+    let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/cheating");
     if pqzl::SET != "n2048-kmax1024" {
-        dir = dir.join(pqzl::SET);
+        return dir.join(pqzl::SET);
     }
+    dir
+}
+
+/// the evaluation-row cheating proofs (M8, `tests/eval_cheat.rs`: cheat mode 5 on a vector row with one public word
+/// changed) with their ops
+pub const EVAL_CHEATS: [(&str, u8); 6] = [
+    ("eval_overspend", 1),
+    ("eval_burn_amount", 2),
+    ("eval_disclose_sender_amount", 4),
+    ("eval_disclose_receiver_amount", 5),
+    ("eval_auditor_window", 5),
+    ("eval_txm_leg_sum", 7),
+];
+
+pub fn cheating() -> Vec<Fixture> {
+    let dir = cheating_dir();
     let rd = |f: String| std::fs::read(dir.join(&f)).unwrap_or_else(|e| panic!("{f}: {e}"));
     [
         "l2dom_honest",
@@ -395,5 +412,14 @@ pub fn cheating() -> Vec<Fixture> {
             c == "norm_honest",
         )
     })
+    .chain(EVAL_CHEATS.into_iter().map(|(c, op)| {
+        (
+            c,
+            op,
+            rd(format!("{c}.stmt")),
+            rd(format!("{c}.proof")),
+            false,
+        )
+    }))
     .collect()
 }

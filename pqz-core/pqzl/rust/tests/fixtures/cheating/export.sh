@@ -5,7 +5,9 @@
 # its proof of an honest witness, which the fixed verifier also rejects), the norm PoC prover's (sv/review/review.sh norm, P6-Z21: z21_big, z1_over, w_over and its
 # honest control) and this directory's z34poc.sh (a patched copy of lnp-tbox.c: z3_over, z4_over, the z3 / z4 bounds
 # of _lnp_tbox_check_z34). <case>.stmt / <case>.proof; tests/vectors.rs cheating_proofs_reject and tests/sv_diff.rs
-# cheating_rejected read them (tests/common cheating()). P6-SZ has no
+# cheating_rejected read them (tests/common cheating()). The evaluation-row cases eval_* (M8, core L0 review
+# 2026-12-02): tests/eval_cheat.rs (cheat mode 5 on this set's vector rows, one public word changed) writes them under
+# PQZL_WRITE_EVAL=1, last step below; without it the test requires the committed bytes. P6-SZ has no
 # cheating prover (sz/sz_trace only traces an honest prove); the honest v2 vectors cover its transcript.
 set -eu
 F=$(cd "$(dirname "$0")" && pwd)
@@ -38,4 +40,9 @@ for c in z3_over z4_over; do
     cp "$PB/z34poc/out/$c.stmt" "$F/norm_$c.stmt"
     cp "$PB/z34poc/out/$c.proof" "$F/norm_$c.proof"
 done
+# M8: the evaluation-row cases, from this set's vectors (feature test-hooks)
+SF="--features test-hooks"
+[ "$PQZ_SET" = n2304-kmax4096 ] || SF="--no-default-features --features sv,test-hooks,set-$PQZ_SET"
+# shellcheck disable=SC2086 # SF is a word list
+(cd rust && PQZL_WRITE_EVAL=1 CARGO_TARGET_DIR=target/$PQZ_SET cargo test -j2 --release --offline $SF --test eval_cheat)
 ls -l "$F"

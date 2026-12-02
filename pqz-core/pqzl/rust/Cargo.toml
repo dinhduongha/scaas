@@ -119,6 +119,10 @@ required-features = ["c-oracle", "test-hooks"]
 name = "wipe"
 required-features = ["test-hooks"]
 
+[[test]]
+name = "eval_cheat"
+required-features = ["test-hooks"]
+
 [profile.release]
 debug = 1
 panic = "unwind"

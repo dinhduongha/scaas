@@ -632,8 +632,9 @@ pub mod fstrace {
 /// cancelled through g, 3 `z4[0][0] += 1` not cancelled (control); 4 (review 3w-delta U1h-1, `tests/wipe.rs`) the first z3 /
 /// z4 try rejected, an honest proof from the second (the retry path on every prove); 5 (review 3w-delta U1h-2,
 /// `tests/split.rs`) none of the prover's own relation checks (`__check_coeff0` of the evaluation equations and the
-/// accumulators, the h_i asserts): a false statement is proved anyway and reaches the verifiers; an honest one gives
-/// the honest proof. The cancellation folds the z3 / z4 error with the V
+/// accumulators, the h_i asserts; since M8 of the core L0 review, 2026-12-02, also the witness's consistency with the
+/// statement, `rel.rs` `cheat_skips_checks`): a false statement is proved anyway and reaches the verifiers; an honest
+/// one gives the honest proof. The cancellation folds the z3 / z4 error with the V
 /// the cheater can know before `tg`, i.e. V seeded from hz (`tbox::prove`); since B-1 V is drawn after `tg`, so the
 /// proofs of modes 1 and 2 no longer verify. Never set in a production build (no `test-hooks`: always 0).
 #[cfg(feature = "test-hooks")]

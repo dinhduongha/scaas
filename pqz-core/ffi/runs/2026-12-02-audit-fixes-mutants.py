@@ -39,6 +39,8 @@ UA_T = [CAPPED, "cargo", "test", "-j2", "--locked", "--offline", "--test"]
 FACADE = (UA_T + ["facade_pqz", "transfer_and_disclosures_verify"], UA)
 STATE = (UA_T + ["facade_pqz_state"], UA)
 P3K = (UA_T + ["pqz3k"], UA)
+# item 3 (b), M8: the evaluation-row cheating proofs, the four verifiers (Rust and C, generic and specialised)
+EVAL = (CT + ["--features", "c-oracle,test-hooks", "--test", "eval_cheat"], PR)
 # item 3 (a), M7 (CLI-UAL-42): the compile_fail doctests without hazmat; the feature check's one exception
 DOC_L = (CT + ["--doc"], PR)
 DOC_F = (CT + ["--doc"], FFI)
@@ -228,6 +230,53 @@ M = [
         ],
         JS,
     ),
+    # item 3 (b), M8: each verifier without "h's coefficients 0 and d/2 are zero" accepts the false evaluation rows
+    (
+        "M8 Rust verify: no h coefficient check",
+        [
+            (
+                PR + "src/proof/tbox.rs",
+                "        if !(h.get_coeff(0).eqzero() && h.get_coeff(D / 2).eqzero()) {",
+                "        if false && !(h.get_coeff(0).eqzero() && h.get_coeff(D / 2).eqzero()) {",
+            )
+        ],
+        EVAL,
+    ),
+    (
+        "M8 Rust verify_fast: no h coefficient check",
+        [
+            (
+                PR + "src/sv.rs",
+                "        if hc[DEG * i] != 0 || hc[DEG * i + DEG / 2] != 0 {",
+                "        if false && (hc[DEG * i] != 0 || hc[DEG * i + DEG / 2] != 0) {",
+            )
+        ],
+        EVAL,
+    ),
+    (
+        "M8 C pqz_verify (lnp_tbox_verify): no h coefficient check",
+        [
+            (
+                "pqz-core/pqzl/lazer/lnp-tbox.c",
+                "      coeff = poly_get_coeff (poly, 0);\n      if (int_eqzero (coeff) != 1)\n        goto ret;\n"
+                "      coeff = poly_get_coeff (poly, d / 2);\n      if (int_eqzero (coeff) != 1)\n        goto ret;",
+                "      coeff = poly_get_coeff (poly, 0);\n      (void) coeff;\n"
+                "      coeff = poly_get_coeff (poly, d / 2);\n      (void) coeff;",
+            )
+        ],
+        EVAL,
+    ),
+    (
+        "M8 C pqz_verify_fast: no h coefficient check",
+        [
+            (
+                "pqz-core/pqzl/src/pqz_sv.c",
+                "    if (hc[DEG * i] != 0 || hc[DEG * i + DEG / 2] != 0)\n      return 0;\n  /* round over tg */",
+                "    if (0 && (hc[DEG * i] != 0 || hc[DEG * i + DEG / 2] != 0))\n      return 0;\n  /* round over tg */",
+            )
+        ],
+        EVAL,
+    ),
     # item 3 (a), M7: the hazmat gate removed (the non-hazmat arm pub), the feature check's exception widened
     (
         "M7 pqzl: decrypt_raw*, dec, dec_win pub without hazmat",
@@ -290,13 +339,13 @@ for n, (name, reps, (suite, cwd)) in enumerate(M[lo - 1 : hi], lo):
     out = r.stdout + r.stderr
     loaded = "could not compile" not in out
     failed = sorted(set(re.findall(r"^---- (.+?) stdout ----", out, re.M)))
-    msgs = sorted(set(re.findall(r"^(?:assertion .*|.*PQH-\d.*)$", out, re.M)))[:3]
+    msgs = sorted(set(re.findall(r"^(?:assertion .*|.*PQH-\d.*|.*not rejected.*)$", out, re.M)))[:3]
     survived = not r.timeout and (r.returncode == 0 or not loaded)
     bad += survived
     verdict = guard.outcome(r, "SURVIVED" if r.returncode == 0 else "NO-LOAD " if not loaded else "killed  ")
     where = ", ".join(sorted({f for f, _, _ in reps}))
     print(
-        f"{verdict} | M{n} {name} | {where} | rc={r.returncode} | failed: {', '.join(failed)} | {' / '.join(msgs)[:300]}",
+        f"{verdict} | M{n} {name} | {where} | rc={r.returncode} | failed: {', '.join(failed)} | {' / '.join(msgs)[:600]}",
         flush=True,
     )
 print(f"mutants M{lo}-M{hi} of {len(M)}, survived or not loaded: {bad}")
