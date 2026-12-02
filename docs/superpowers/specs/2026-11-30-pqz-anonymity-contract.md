@@ -483,8 +483,8 @@ again, §18 Q9 = (a), a stated limit: the step-A record stays, no deadline, and 
 `openingsHash`; the statement from
 the record and the struct (§7.5), the proof; then the credit as PQP-27, `feeB` to `feeRecipient` out of `SHIELD_POOL`,
 `consumed`, and the spend log entry (event 5).
-Open under `PAUSE` (the note is already spent). `wMemo = w XOR first 8 bytes of HKDF(poolSeed, "SCAAS-PQZ-POOL-WMEMO-V1" ‖
-chainUid ‖ token ‖ nf ‖ salt)` lets a wallet stopped between the steps recover `w` (checked against `cw`).
+Open under `PAUSE` (the note is already spent). `wMemo = w XOR first 8 bytes of HKDF(fvkSeed, "SCAAS-PQZ-POOL-WMEMO-V1" ‖
+chainUid ‖ token ‖ nf ‖ salt)` (`fvkSeed` the full view branch, PQP-90) lets a wallet stopped between the steps recover `w` (checked against `cw`).
 
 <a id="PQP-29"></a>**PQP-29 — `mtxPoolLink(PqzPoolLinkOpen l, PqzPoolLink link, bytes proof, PqzSignedVerdict
 pqzVerdict)`**, the link transaction (PQP-36), no signature, anyone may send it (only the withdrawer can prove it):
@@ -547,8 +547,9 @@ included, and a refusal leaves payout 1. Tests: both payouts under `PAUSE`, and 
 depositor.
 
 <a id="PQP-32"></a>**PQP-32 — `LINEAGE`** (default). The withdraw relation fixes the change owner to the spender's `a`
-and `β′ = 0`; the ragequit opens with the depositor's `nk` (so only notes owned by the depositor are ragequittable; a
-deposit for another owner has none: the stated limit). Nullifier `C_10(ρ, nk)` (PQP-11).
+and `β′ = 0`; the ragequit proves the depositor's spend secret through the key chain (`ask`, `nk`, `d`; PQP-11, §7.6 of
+the core), so only notes owned by the depositor are ragequittable (a deposit for another owner has none: the stated
+limit). Nullifier `C_10(ρ, nk)` (PQP-11).
 
 <a id="PQP-33"></a>**PQP-33 — `CREATOR`** (option): one hop, every note ragequittable by its depositor.
 
@@ -688,7 +689,7 @@ unreadable delivery record, one rule with the Zether anonymity spec's ZAP-54 / i
 earlier `mtxPoolDeliver` is dropped: no entry, selector, node row or gas row. A record the recipient cannot open stays
 in state as it is; the payer resends the opening off chain (the sealed content of PQP-81, by any channel) **to the
 note's custodian** (Codex R2-4): encapsulated to the `pqz-pool` payment KEM version the original payment request named
-(whose key PQP-90 tied to the seed that holds `nk_k`) and to no other key, **never to the UA's latest version as
+(whose key PQP-90 tied to the seed that derives `a_k`) and to no other key, **never to the UA's latest version as
 such** (Codex R3-3: no signed payload binds a replacement transport key to the original request, so none is
 accepted):
 on a group UA another member may have published a later version, and that member could read the opening (a sink
@@ -727,7 +728,7 @@ anonymous spend, and a bound `relayer` is `msg.sender`.
 |---|---|---|---|---|
 | step 1 `mtxPoolDepositHidden` | its `UAEnvelope` twin, as op 1 (the direct overload is the twin's inner self-call; its statement reads the ticket's binding, CTR-PQZ-21; the outer fee from the signer's public balance, 0 allowed), `auth` over `UAPqzPoolDepositHidden` (PQP-109) | the direct overload, as op 1's | both overloads `SIGNED`, as op 1's | `ua_metatx`, `typed.rs` row `UAPqzPoolDepositHidden` (the node's round) |
 | step 2 `mtxPoolDepositComplete` | a direct call by anyone | no | `PERMISSIONLESS(a proof over the step-1 credit; the leaf is a function of state)` | `call` |
-| `mtxPoolWithdraw`, `mtxPoolWithdrawHidden`, `mtxPoolWithdrawStepA`, `mtxPoolWithdrawStepB`, `mtxPoolLink` | a direct call; with `relayer ≠ 0` only from that address | no | `PERMISSIONLESS(a proof of the note's nk, or of the recorded obligation; ctx binds every payee)` | `call` |
+| `mtxPoolWithdraw`, `mtxPoolWithdrawHidden`, `mtxPoolWithdrawStepA`, `mtxPoolWithdrawStepB`, `mtxPoolLink` | a direct call; with `relayer ≠ 0` only from that address | no | `PERMISSIONLESS(a proof of the note's spend secret, or of the recorded obligation; ctx binds every payee)` | `call` |
 | `mtxPoolRagequit` | a direct call by anyone (`poolAuth` in its arguments) | no | `SIGNED` (`poolAuth`, the depositor) | `call` |
 | `mtxPoolDepositPublic`, `mtxPoolPostAspRoot` | a direct call by anyone, the signature in its arguments, its signed struct carrying `batch` and `nonce` (the UA ledger's nonce map); no envelope (controller call 61, review R2-X-4) | no | `SIGNED` (`poolAuth` / `auth`) | `call` |
 | `poolExclude` | a direct call by a native holder of bit 5; else the router's `mtxPqzPoolExclude` (CTR-GOV-34) | no | `BIT(5)`, error `MissingRole(uint8,bytes32)` as `freeze` | the router's `gov_router` row |
@@ -884,7 +885,7 @@ association window restarted; ragequit stays open, so an excluded or frozen depo
 where `FREEZE` holds the value; under `CHAIN_DERIVED` the token is `CREATOR` (PQP-2), so a deposit made for another
 owner keeps its depositor's exit too (review A-2). Withdraw recipients pass the receiver check and fee recipients the
 fee-recipient hook (§6's regulated checks; review A-4).
-**`FORCE` does not reach value in the pool** (only `nk` or the depositor's ragequit moves it): an accepted risk (ruling
+**`FORCE` does not reach value in the pool** (only the note's spend secret or the depositor's ragequit moves it): an accepted risk (ruling
 9). **Neither `PAUSE` nor `FREEZE` is required** (owner 2026-11-30); the limits of a token without them are stated
 (reviews A-19, E-5):
 

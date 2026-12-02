@@ -185,7 +185,7 @@ path, `git commit --only -- <paths>`, the session's attribution lines, no `Signe
 **Files:** Create `src/note.rs`, `src/tree.rs` (from the spike); Test `tests/note.rs`
 
 **Interfaces:**
-- Produces: `owner(nk) -> Fr` (`hash2(OWNER, nk, 0)`); `pair_right(passed: bool, a, rho) -> Fr` (tag `PAIR` / `PASSED`); `leaf(v, label, p) -> Fr` (`hash2(LEAF, hash2(PAIR, v, label), p)`); `nf_lineage(nk, index: u32, pool_id: Fr) -> Fr` and `nf_creator(rho, index, pool_id)` (`hash2(NF, ·, index + 2^32·poolId)`); `rho_next(rho) -> Fr` (`hash2(RHO, ρ, 0)`); `assoc_leaf(label)`; `wmemo(w: u64, nsec, change_leaf) -> Fr` and `wmemo_recover(wmemo, nsec, change_leaf) -> Option<u64>`; `Tree` with `zeros()` (`z_0 = 0`, `z_{i+1} = hash2(NODE, z_i, z_i)`), `insert -> Result<u32, TreeFull>`, `path(i)`, `root()`, `frontier()`.
+- Produces: the key chain of ZAP-28 (owner 2026-12-02): `ak(ask) -> Fr` (`hash2(AK, ask, 0)`), `ivk(ak, nk) -> Fr` (`hash2(IVK, ak, nk)`), `owner(o, d) -> Fr` (`hash2(OWNER, o, d)`); `pair_right(passed: bool, a, rho) -> Fr` (tag `PAIR` / `PASSED`); `leaf(v, label, p) -> Fr` (`hash2(LEAF, hash2(PAIR, v, label), p)`); `nf_lineage(nk, index: u32, pool_id: Fr) -> Fr` and `nf_creator(rho, index, pool_id)` (`hash2(NF, ·, index + 2^32·poolId)`); `rho_next(rho) -> Fr` (`hash2(RHO, ρ, 0)`); `assoc_leaf(label)`; `wmemo(w: u64, nsec, change_leaf) -> Fr` and `wmemo_recover(wmemo, nsec, change_leaf) -> Option<u64>`; `Tree` with `zeros()` (`z_0 = 0`, `z_{i+1} = hash2(NODE, z_i, z_i)`), `insert -> Result<u32, TreeFull>`, `path(i)`, `root()`, `frontier()`.
 
 - [ ] **Step 1: Write the failing tests**: `two_leaves_two_nullifiers` (one opening at two indices, F-2); `pool_id_separates` (one `(nk, index)` in two pools); `right_pair_position` (Z-5: a right pair equal to some `hash2(PAIR, v′, label′)` makes a note whose owner is `v′`, not a collision of the leaf); `wmemo_roundtrip` and `wmemo_equal_change_differs_by_fee` (R-1: two attempts with equal `change` differ by exactly the fee difference); `tree_full_at_2_pow_32`; `frontier_crossing_roots` (the spike's insert sequence).
 - [ ] **Step 2: Run** R-pool `--test note`. Expected red: `unresolved import zether_pool::note`.
@@ -258,7 +258,7 @@ path, `git commit --only -- <paths>`, the session's attribution lines, no `Signe
 **Interfaces:**
 - Produces: `withdraw::build(v: Variant { hidden, creator, association, link }, pub_: WithdrawPublic, wit: Option<WithdrawWit>) -> (PlonkCircuit<Fr>, Vec<Committed>)`; public order `root, nf, changeLeaf, w, fee, ctx, poolId`, then `aspRoot` (association); with the link one committed `label` (role 3).
 
-- [ ] **Step 1: Write the failing tests**: positives for circuits 0 and 2 (`LINEAGE`, ± association); cheats refused: `cheat_owner` (`a ≠ hash2(OWNER, nk, 0)`), `cheat_root`, `cheat_path_bit_two`, `cheat_index_free` (nf's index not from the bits), `cheat_nf_no_pool_id`, `cheat_change_range` (`change ≥ 2^64`), `cheat_fee_not_in_change`, `cheat_change_owner` (change leaf with another `a`), `cheat_assoc_label` (the association path's label ≠ the note's); `gate_count_c0` = 8,186 (spike 8,185 + `poolId`, domain 2^13).
+- [ ] **Step 1: Write the failing tests**: positives for circuits 0 and 2 (`LINEAGE`, ± association); cheats refused: `cheat_ak` (`ak ≠ hash2(AK, ask, 0)`), `cheat_ivk` (`o ≠ hash2(IVK, ak, nk)`), `cheat_owner` (`a ≠ hash2(OWNER, o, d)`), `cheat_nf_nk` (the nullifier's `nk` ≠ the chain's), `cheat_root`, `cheat_path_bit_two`, `cheat_index_free` (nf's index not from the bits), `cheat_nf_no_pool_id`, `cheat_change_range` (`change ≥ 2^64`), `cheat_fee_not_in_change`, `cheat_change_owner` (change leaf with another `a`), `cheat_assoc_label` (the association path's label ≠ the note's); `gate_count_c0` measured with the key chain (8,186 before it: spike 8,185 + `poolId`; ≈ 8,576 [estimate], domain 2^14, ZAP-34).
 - [ ] **Step 2: Run** R-pool `--test withdraw`. Expected red: `cannot find function build in module withdraw`.
 - [ ] **Step 3: Implement** from the spike's relation plus `poolId` and association.
 - [ ] **Step 4: Run** R-pool `--test withdraw`. Expected: PASS.
@@ -297,7 +297,7 @@ path, `git commit --only -- <paths>`, the session's attribution lines, no `Signe
 
 **Interfaces:** public `leaf, index, label, v, nf, poolId, ctx`; `LINEAGE` witness `nk, ρ`; `CREATOR` witness `a, ρ, passed` (no `nk`).
 
-- [ ] **Step 1: Write the failing tests**: positives 16 and 17; `same_nf_as_withdraw` (the ragequit's `nf` equals the note's withdraw `nf`); cheats refused: `cheat_rq_leaf`, `cheat_rq_v`, `cheat_rq_index`, `cheat_rq_nk_to_a`, `cheat_rq_passed_two`.
+- [ ] **Step 1: Write the failing tests**: positives 16 and 17; `same_nf_as_withdraw` (the ragequit's `nf` equals the note's withdraw `nf`); cheats refused: `cheat_rq_leaf`, `cheat_rq_v`, `cheat_rq_index`, `cheat_rq_nk_to_a` (each key-chain constraint: `ak`, `o`, `a`, the nullifier's `nk`), `cheat_rq_passed_two`.
 - [ ] **Step 2: Run** R-pool `--test ragequit`. Expected red: `unresolved import zether_pool::circuit::ragequit`.
 - [ ] **Step 3: Implement.**
 - [ ] **Step 4: Run** R-pool `--test ragequit`. Expected: PASS (≈ 5 `hash2`, domain 2^10 [estimate], counts pinned).

@@ -356,7 +356,7 @@ proof and the link's `a1..a3`, `z*` are outside it (they are bound to it through
 computed by the contract, never taken from calldata. The spike's `keccak(recipient, w, relayer, fee)` binds no chain,
 pool or expiry and is not carried (review F-5).
 
-<a id="ZAP-20"></a>**ZAP-20 — Checks, in order** (no signature: the proof of `nk` is the authority, ruling 5). (1) Common checks; `PAUSE`.
+<a id="ZAP-20"></a>**ZAP-20 — Checks, in order** (no signature: the proof of the spend secret is the authority, ruling 5). (1) Common checks; `PAUSE`.
 (2) `leg ∈ {1, 2}` (`PoolLeg`); `recipient` non-zero and neither `SHIELD_POOL` nor `UA_POOL` (`PoolPayee`); `PUBLIC`: a
 native id or a registered SIGNING UA, as `mtxUnshield`'s recipient (CTR-ZTH-51); `ZETHER`: a registered Zether UA
 (`AccountNotRegistered`); neither `recipient` nor `relayer` the token's own address (`PoolPayee`, before the
@@ -590,7 +590,7 @@ batchable. The node's rows (ZAP-57) mirror this table, both directions.
 |---|---|---|---|---|
 | `mtxPoolDepositHidden` | anyone, with the depositor's signature | no | `SIGNED` (the depositor's Schnorr; and its proof) | the transfer's inner fee to `t.beneficiaryUA` (CTR-ZTH-05) |
 | `mtxPoolDepositPublic` | anyone, with the depositor's signature | no | `SIGNED` | none (fee 0) |
-| `mtxPoolWithdraw`, `mtxPoolWithdrawHidden` | anyone | no | `PERMISSIONLESS(unsigned; the proof of nk is the authority, ruling 5)` | `fee` to `relayer` |
+| `mtxPoolWithdraw`, `mtxPoolWithdrawHidden` | anyone | no | `PERMISSIONLESS(unsigned; the proof of the spend secret is the authority, ruling 5)` | `fee` to `relayer` |
 | `mtxPoolRagequit` | anyone, with the depositor's signature (also under `PAUSE`, and for a frozen depositor) | no | `SIGNED` (and its proof) | none (fee 0) |
 | `mtxPoolSetAspRoot` | anyone, with the ASP's signature | no | `SIGNED` | none (fee 0) |
 | `poolExclude` | a native holder of bit 5; else the router's `mtxZetherPoolExclude` (CTR-GOV-34) | no | `BIT(5)` | — |
@@ -639,7 +639,7 @@ bits, `PAUSE` → exclusions → `FREEZE` → resume, submitted as one private s
 **The lock of a deposit for another owner under `LINEAGE`** (spec review A-8, E-5; ruling 11's stated limit, not
 reopened). Under `NAMED_ASP`, when the ASP leaves a label out (under `CHAIN_DERIVED` the token is `CREATOR`, ZAP-2, so
 the depositor ragequits the note it made), a note D deposited for P under an excluded label can be withdrawn by nobody (P's association proof fails) and
-ragequit by neither alone (D has no `nk`, P is not the depositor), and `FORCE` does not reach the pool. **Exit:** the
+ragequit by neither alone (D has no spend secret of P's, P is not the depositor), and `FORCE` does not reach the pool. **Exit:** the
 cooperative ragequit of ZAP-22: P proves over the ragequit's statement digest, D signs, the value returns to D's own
 account (frozen there if D is frozen); P and D settle off chain. A payer who expects an exclusion can use this to strand
 a payee's value or extort it (the exit pays the payer). The wallet warns before a deposit for another owner under
@@ -759,7 +759,7 @@ regenerates `reference.json` / `sdk_gas.json` rows, and pins each with old → n
 where needed (≈ −0.33 M per insert, A-4), Poseidon's optimized partial rounds with a KAT, the zero subtrees as constants
 (ZAP-7 already), a root mapping beside the ring (≈ −63 k). **Prover figures the build measures** (none exists yet; no
 wall-clock figure is taken beside other heavy work, and timing runs need the owner's go): proving time and peak memory
-at domains 2^9 (deposit), 2^13 and 2^14 (withdraw variants) on desktop, wasm32 and a mobile target, and the wallet's
+at domains 2^9 (deposit) and 2^14 (every withdraw variant with the key chain of ZAP-28, ZAP-34) on desktop, wasm32 and a mobile target, and the wallet's
 reference-string download (the final transcript of ZAP-41, ≈ 1.6 MB, checked against `POOL_TRANSCRIPT_SHA256`; the
 powers derived from it, no second pin, controller call 67); ZAP-60's ceiling takes them.
 

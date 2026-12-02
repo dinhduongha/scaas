@@ -152,7 +152,7 @@ over 2^24, ZAP-17) or regular + state over the block (ZAP-48) is `GasAboveTxCap`
 
 | Step | Call | Inputs | Output | The SDK's own refusals |
 |---|---|---|---|---|
-| payment request | `zether_anon_request` | token, own UA, payment KEM version, `k` | the request's named fields (ZAP-55), the payment KEM key `kemPk` among them (controller call 64) | `KemKeyNotOwn` (ZAP-53's same-seed check) |
+| payment request (spend handle or either view key, ZAP-87) | `zether_anon_request` | token, own UA, payment KEM version, `k` | the request's named fields (ZAP-55), the payment KEM key `kemPk` among them (controller call 64) | `KemKeyNotOwn` (ZAP-53's same-seed check) |
 | hidden deposit | `zether_anon_deposit_hidden` | token, amount, payee (a request, or none for self), relayer and fee schedule (paid as `t.beneficiaryUA`) | the label and the leaf index | `AnonRequestForeign` (chain word or token, ZAP-55), `KemHashMismatch` (the request's `kemPk` against its `kemPkHash`, ZAP-56) |
 | public deposit | `zether_anon_deposit_public` | token, denomination, payee | the label and the leaf index | the same |
 | withdraw | `zether_anon_withdraw` | token, note, leg (`PUBLIC` or `ZETHER`), recipient, amount, relayer and fee schedule, under `CREATOR` an in-pool payee's request | operation | `AnonRequestForeign`, `KemHashMismatch`, `AnonSelfRelayRefused` (ZAP-59) |
@@ -164,6 +164,8 @@ over 2^24, ZAP-17) or regular + state over the block (ZAP-48) is `GasAboveTxCap`
 | group custody (ZAP-53, ZAP-74; review X-6) | `zether_anon_custody_attest` (the building member), `zether_anon_custody_check` (each cosigner, before it approves the group's public deposit or KEM version) | the `msig`, the role (1 the deposit, 2 the family-1 KEM record) and the record's digest; the attestation | the `ZetherPoolCustody` attestation; the attesting member, shown with who can spend, recover and ragequit (ZAP-53) | `CustodyAttestationRefused` (it does not verify under the member's registered key, names no member of that `msig`, or carries another digest than the one asked (ZAP-53's vector; review R2-X-3); the cosigner approves nothing) |
 | issuer and ASP | `admin::zether_anon_exclude`, `admin::zether_anon_set_asp_root` (each named after its contract entry) | token, label, `ref` (the siblings from state, by the tree call); root and `seq` | operation (direct, or the router's `mtxZetherPoolExclude`); a `ref` staled by a deposit (`AssociationPathStale`, ZAP-25) is rebuilt and its ZAP-75 row shown again before it is signed again, never re-signed unseen (review Z-11) | — |
 | auditor | `zether_anon_audit_scan` | token | deposit and payout amounts, each withdraw's label under the link (ZAP-40), the hidden credits' copies (ZAP-13), each read by `zetherPoolLinkRead` (ZAP-74; review X-3) | — |
+| view keys (ruling 14, ZAP-87) | `zether_anon_view_key_export` (the spend handle; a full view key for the incoming tier), `zether_anon_view_key_import` (the watching device) | own UA, token, tier; the export's bytes | the bytes, after ZAP-75's row is confirmed; a view handle of that tier | `AnonTierRefused` (a tier above the handle's) |
+| every call above that proves or signs, run on a view handle (all but the request, the scans, the imports and the export) | — | — | — | `AnonTierRefused` (the handle's tier lacks the right; zero sends) |
 
 **The `ua-rs` call behind each** (review X-10): the scan runs `poolScan` (per accepted note its position, `v`, `label`,
 `passed`, `k` and nullifier), a fresh install's recovery `poolRecover`, the import `poolImport`, the auditor's scan
@@ -197,7 +199,9 @@ bytes through a gateway sent), `HandoffMismatch` (another label, another note, a
 handoff), `AspListRefused` (a list that does not rebuild a posted root, one over the caller's limit, one with a
 duplicate position; a matching list used), `OpeningRefused` (ZAP-54's import tests; a matching opening merged),
 `CustodyAttestationRefused` (ZAP-53's vectors: an attestation naming another member, one bound to another record
-digest; the attesting member shown), and `GasAboveTxCap` on a pool row (a depositor kind over 2^24, a deposit over the
+digest; the attesting member shown), `AnonTierRefused` (on an incoming and on a full view handle: both withdraws, a
+ragequit and its cooperative proof, a deposit, a KEM publication, and a full export from an incoming handle; the same
+calls on the spend handle, and a request on each view handle, as positive controls), and `GasAboveTxCap` on a pool row (a depositor kind over 2^24, a deposit over the
 block; one under both caps quoted). Each "zero sends" is asserted on a counting gateway and a counting RPC list. With
 them: ZAP-56's request trace and a lying-node fixture (a leaf page altered, refused because it does not rebuild a ring
 root; a root withheld; two nodes that disagree under the majority option; the honest node as positive control); no
@@ -214,7 +218,14 @@ replacement openings (the vault, outside seed-only recovery, ZAP-54), each paid 
 (the resend's key, call 64; review R3-X-2) and unrequested notes, apart. **Note states** shown
 by `zether_anon_notes`: spendable; spendable using an older root, at risk; excluded, or no verified witness, with its exit
 (ZAP-26); revocable (`CREATOR`, by the named depositor); locked for another owner under an exclusion, with the
-cooperative exit (ZAP-46). **Reads** go through `scaas-rpc` with its node list
+cooperative exit (ZAP-46). **Scans by tier** (ruling 14, ZAP-87): the reads are ZAP-56's whole ordered pages for every
+tier, so a watching device's reads equal the wallet's and tell a node nothing new. The **full** tier shows what the
+spend handle shows (every note and line, withdraws, changes, hidden amounts), except an own hidden deposit's value (Q5:
+its notes shown with their withdraws and the amount "not visible to this key"), and never a spendable state: its notes
+are shown as watched. The **incoming** tier shows the notes delivered to the UA's addresses (value, label, ZAP-56's
+label checks) as "received, spend status not visible to this key", never as a balance (it sees no nullifier, so a
+withdrawn note would show at its old value). A view handle issues payment requests (ZAP-53's checks on it) and refuses
+every call that proves or signs, `AnonTierRefused` with zero sends. **Reads** go through `scaas-rpc` with its node list
 ([ARCH-POS-15](../../decisions.md#ARCH-POS-15)): every read that feeds a decryption, an acceptance or a recovery under the
 decryption-read rule ([CLI-SDK-10](../../clients/scaas-sdk.md#CLI-SDK-10), ZAP-56) at a final block, the proof's root
 alone at the head (controller call 66), whole ordered pages and reads keyed by the reader's own UA only; writes send the

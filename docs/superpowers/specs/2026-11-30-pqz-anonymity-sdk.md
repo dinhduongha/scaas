@@ -273,7 +273,7 @@ PQP-92's reads only (ordered whole pages and reads keyed by the wallet's own UA,
 re-derive `(r, e1, e2)` from `seed_enc` (CTR-PQZ-19, CTR-PQZ-23; on an opening token from its `seed_leg`), recover the
 digits from `v_t − pk_poolᵀ r − e2 = Δ·d` (no decryption: the sink has no secret), **re-encrypt and compare with the
 stored `(u, v_t)` byte for byte** (so a lying node cannot feed it another credit; review F-11), re-derive `ρ` from the
-record's salt, `a` from `nk_0` or, for a deposit for another owner, from the creator memo of the deposit's delivery
+record's salt, `a` = `a_0` (PQP-90) or, for a deposit for another owner, from the creator memo of the deposit's delivery
 record, check `C_11(C_7(a, ρ), β)` against the record's `commitment`, and send step 2. A test stops between the steps
 and completes from a fresh install with the seed alone, **for a self-deposit and for a deposit to another owner** (review
 F-4). **Note recovery** (Codex ALL-8): the starting points are every own deposit (`ρ` and `v` rebuilt: hidden from the
@@ -283,9 +283,9 @@ its leaf index) is matched in the `poolSpends` pages; a ragequit ends the line;
 otherwise the change leaf is `leaves[changeIndex]` with `v′ = v − w − fee − feeB − feeL` (`w` from the record, a hidden
 payout's `w` from its blob by its re-derived randomness, or from `wMemo` in the two-step form; every fee the spend
 carried) and the mode's change rule: `LINEAGE`, and a `CREATOR` change kept, owner `a`, `ρ′` from the spender's own
-`poolSeed` over `nf ‖ salt` (PQP-90; the payee of a received note is that spender); a `CREATOR` note with `β = 1`, or a
+full view branch `fvkSeed` over `nf ‖ salt` (PQP-90; the payee of a received note is that spender); a `CREATOR` note with `β = 1`, or a
 change passed, `ρ′ = H_8(ρ)` (a first pass under the salt-keyed domain, PQP-33, Codex C-1), the passed change's owner `a′` from its creator memo (the creator's view). **Two
-traversals** (Codex RR-10): the **spender's** wallet (it holds `nk` and its own `poolSeed`) takes `w` as above, a
+traversals** (Codex RR-10): the **spender's** wallet (it holds `nk` and its own full view branch: the spend handle or a full view key, PQP-126) takes `w` as above, a
 hidden payout's from its blob by PQP-64's seed over the keys at the blob's recorded versions; the **creator's**
 wallet, for a `CREATOR` line whose later spends are another owner's (a passed note and its successors, `β = 1`), uses
 only what it holds: for each note of the line with secret `ρ_i` (`ρ_(i+1) = H_8(ρ_i)`), its nullifier `H_2(ρ_i)`
@@ -295,7 +295,7 @@ the line's owner `a′` (its creator memo) and
 `β = 1`; it never needs the spender's `w`, fees or seed. A line also ends at a zero change, but the spending wallet
 keeps every unfinished obligation of a spend, zero change or not: a step A whose step B has not landed (`w` from
 `wMemo`), a withdraw or step A whose link has not landed (its link proof rebuilt from `ρ_l`'s derivation, PQP-36),
-each **re-proved and re-sent by the spending wallet only** (it alone holds their derivations) until it lands; the
+each **re-proved and re-sent by the spending wallet only** (it alone holds their derivations: `ρ_w` and `ρ_l` are on the spend branch, PQP-90; a view key shows them, never re-proves them, ruling 17's Q4) until it lands; the
 creator's wallet shows them as the payee's pending spends. The recovery test (§15) restores an ordinary payee as well as
 the depositor: a received note of 10, a withdraw of 3, the change of 7 found after a reinstall; and under `CREATOR`
 fresh restores of both the creator's and the payee's wallets after the payee's hidden partial spend of a passed note,
@@ -304,7 +304,7 @@ the creator finding the change from `vMemo`, the payee re-proving its pending st
 <a id="PQP-92"></a>**PQP-92 — Delivery and scanning.** A payment request (off chain) carries ZAP-54's `(recipient UA,
 family 2, payment KEM version, kemPkHash)` and the pool's own fields `(chainUid, token, k, a_k)` (and, only on a
 request offering a hidden PQZ-account payout, the payout-key bundle below; PQP-90, Codex R5-6), `a_k` derived for that
-token's hash instance (its set and `hashMatrix`, read from `poolConfig()`; Codex ALL-1: the two matrices give one `nk`
+token's hash instance (its set and `hashMatrix`, read from `poolConfig()`; Codex ALL-1: the two matrices give one key set
 two different addresses, both canonical, so a note paid under the other instance fails the payee's leaf rebuild and,
 a `LINEAGE` deposit for another owner having no ragequit, is lost); the payer's wallet shows both and refuses, before
 step 1 or a public debit, a request whose `chainUid` or token is not the one it pays (the Zether anonymity spec's ZAP-55 rule
@@ -748,7 +748,7 @@ does not match):
 | Step | Call | Inputs | Output | The SDK's own refusals |
 |---|---|---|---|---|
 | availability | `pqz_anon_availability` | token | available or not; the continuation that does not fit; the largest fitting quorum (§10) | — |
-| payment request | `pqz_anon_request` | token, own UA, payment KEM version, `k`, whether it offers a hidden PQZ-account payout | the request's named fields (PQP-92), the payment KEM key `kemPk` among them (controller call 64), with the payout-key bundle when offered | `KemKeyNotOwn` (PQP-90's same-seed check), `PayoutBundleNotCurrent` |
+| payment request (spend handle or either view key, PQP-126) | `pqz_anon_request` | token, own UA, payment KEM version, `k`, whether it offers a hidden PQZ-account payout | the request's named fields (PQP-92), the payment KEM key `kemPk` among them (controller call 64), with the payout-key bundle when offered | `KemKeyNotOwn` (PQP-90's same-seed check), `PayoutBundleNotCurrent` |
 | hidden deposit (step 1, then step 2) | `pqz_anon_deposit_hidden` | token, amount, payee (a request, or none for self), relay path | the deposit number and, once step 2 lands, the leaf index | `AnonDepositUnavailable` (step 2 or another continuation would not fit, or a fit read could not be made, §10), `AnonPayeeDepositUnfit` (the owner's Q7 restriction, §10), `AnonRequestForeign` (chain word or token, PQP-92), `KemHashMismatch` (the request's `kemPk` against its `kemPkHash`), `AnonBlockTooSmall` (§10's block rule), `SubmitPathNone` (no path for step 2, PQP-91) |
 | step 2 alone (resume, recovery) | `pqz_anon_deposit_complete` | token, deposit number | the leaf index | none: it waits (PQP-91) |
 | a submitter's handoff (PQP-94) | `pqz_anon_request_auth` | the retained request inputs | the five fields to attach | `HandoffMismatch` (another deposit, leaf or statement), `ProofNotValid` (a proof outside the set's lengths or one that fails, PQP-104) |
@@ -761,6 +761,8 @@ does not match):
 | group custody (PQP-90, PQP-112; review X-6) | `pqz_anon_custody_attest` (the building member), `pqz_anon_custody_check` (each cosigner, before it approves the group's deposit or KEM version) | the `msig`, the role (1 the deposit, 2 the family-2 KEM record) and the record's digest; the attestation | the `PqzPoolCustody` attestation; the attesting member, shown with who can spend, recover and ragequit (PQP-90) | `CustodyAttestationRefused` (it does not verify under the member's registered key, names no member of that `msig`, or carries another digest than the one asked (PQP-90's vector; review R2-X-3); the cosigner approves nothing) |
 | issuer and ASP | `admin::pqz_anon_exclude`, `admin::pqz_anon_post_asp_root` | token, deposit number and `ref`; root | operation (direct, or the router's `mtxPqzPoolExclude`, CTR-GOV-34) | — |
 | auditor | `pqz_anon_audit_scan`, `pqz_anon_audit_export`, `pqz_anon_audit_import` | token; the export | amounts, endpoints and links read; the three unread cases of PQP-36 | — |
+| view keys (ruling 17, PQP-126) | `pqz_anon_view_key_export` (the spend handle; a full view key for the incoming tier), `pqz_anon_view_key_import` (the watching device) | own UA, tier; the export's bytes | the bytes, after PQP-114's row is confirmed; a view handle of that tier | `AnonTierRefused` (a tier above the handle's) |
+| every call above that proves or signs, run on a view handle (all but the request, the scans, the imports and the export) | — | — | — | `AnonTierRefused` (the handle's tier lacks the right; zero sends) |
 
 **When an operation ends** (review Z-3; CLI-SDK-18's terminal facts read as the pool has them): every pool entry but
 step 1 is a direct call, with no executed event and no lane nonce of the user's, so its facts are the consumption
@@ -785,7 +787,15 @@ openings (the vault, outside seed-only recovery) and unrequested notes, apart. *
 `pqz_anon_notes`: spendable; pending (in the sink, waiting for step B or the link, waiting with a named node reason, or
 "committed fee below every quote" with PQP-93's exits);
 revocable (`CREATOR`, by the named depositor); excluded, or no verified witness, with its exit (PQP-38); unrequested;
-a duplicate nullifier (PQP-93). **Reads** go through `scaas-rpc` with its node list
+a duplicate nullifier (PQP-93). **Scans by tier** (ruling 17, PQP-126): the reads are PQP-92's whole ordered pages
+for every tier, so a watching device's reads equal the wallet's and tell a node nothing new. The **full** tier shows
+what the spend handle shows (every note and line, spends, changes, hidden amounts, pending obligations as the
+spender's, never re-proved), except an own hidden deposit's step-1 amount (Q5: its notes shown with their spends and
+the amount "not visible to this key"), and never a spendable state: its notes are shown as watched. The **incoming**
+tier shows the notes delivered to the UA's addresses (value, `k`, deposit number, label checks as PQP-92) as
+"received, spend status not visible to this key", never as a balance (it sees no nullifier, so a spent note would
+show at its old value). A view handle issues payment requests (PQP-90's checks on it) and refuses every call that
+proves or signs, `AnonTierRefused` with zero sends. **Reads** go through `scaas-rpc` with its node list
 ([ARCH-POS-15](../../decisions.md#ARCH-POS-15)): every read that feeds a decapsulation, an acceptance or a recovery under
 the decryption-read rule ([CLI-SDK-10](../../clients/scaas-sdk.md#CLI-SDK-10), PQP-92) at a final block, the proof's
 root alone at the head (controller call 66), whole ordered pages and reads keyed by the reader's own UA only; writes
@@ -818,7 +828,9 @@ configured), `HandoffMismatch` (another deposit, another leaf, another statement
 a gateway sent), `OpeningRefused` (PQP-92's import checks; a matching opening merged), `AspListRefused` (a list that
 does not rebuild a posted root, one over the caller's limit, one with a duplicate position; a matching list used),
 `CustodyAttestationRefused` (PQP-90's vectors: an attestation naming another member, one bound to another record
-digest; the attesting member shown), `AnonExitUnfit`, `NO_FITTING_PATH` and `RECIPIENT_UNVERIFIED` (PQP-97, PQP-98).
+digest; the attesting member shown), `AnonTierRefused` (on an incoming and on a full view handle: a withdraw, a step B
+re-prove, a link, a ragequit, a deposit, step 2, a KEM publication, and a full export from an incoming handle; the
+same calls on the spend handle, and a request on each view handle, as positive controls), `AnonExitUnfit`, `NO_FITTING_PATH` and `RECIPIENT_UNVERIFIED` (PQP-97, PQP-98).
 Each "zero sends" is asserted on a counting gateway and a counting RPC list. With them: §10's lying-node pin (review
 P-5), PQP-101's result bounds, PQP-104's handoff bounds and PQP-92's
 pointer bound (a node serving a delivery record one byte longer than PQP-81's: refused before parsing and the read

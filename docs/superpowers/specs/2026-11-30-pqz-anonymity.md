@@ -35,7 +35,7 @@ the common schedule, admissible signing lists, a WebAuthn member counted at VS-3
 renewal, the ABI padding per set) and fifth (`R5-n`: the signing lists of the ordinary `requireAuthorized` check, the
 node's cached key checks bound to the registration evidence and the checkpoint, renewal authority by request class, a
 job-API route that attaches a fresh request authorization to a waiting job, the result transport's fit before a
-signer is counted, the payout-key bundle only on a request offering a hidden PQZ-account payout). Docs only: no build
+signer is counted, the payout-key bundle only on a request offering a hidden PQZ-account payout). Revised 2026-12-02 for the owner's watch-only ruling (§1 ruling 17: three key tiers, option O4 of the watch-only research note). Docs only: no build
 plan.
 **PQZ ≠ Zether:** this is PQZ anonymity; Zether anonymity is a separate design with its own spec on branch
 `zether-anonymity`, and nothing here applies to it.
@@ -126,7 +126,7 @@ flowchart BT
 | L1 verification: the verifier service (`OFFCHAIN`) | [verifier-service spec](2026-11-30-pqz-verifier-service.md); §19 here | PQP-62, PQP-63, PQP-95 (D-V rows) | SPECIFIED, in its own spec (ARCH-POS-35) | L0 (`pqz-offchain`) | its own round | spec reviewed (R1 … R30, PR #44) |
 | L2 contract: EVM | [contract](2026-11-30-pqz-anonymity-contract.md) | §3, §4, §6, §9, §10, §11, §14 part, §23, §24: PQP-1 … PQP-9, PQP-20 … PQP-42, PQP-60, PQP-61, PQP-70, PQP-71, PQP-80, PQP-81, PQP-108 … PQP-110, PQP-124 | SPECIFIED | L1, L0; the router op of [CTR-GOV-34](../../decisions.md#CTR-GOV-34) | L1 merged, the router op with it | round 1 fixed (`4bf32d340`), re-review pending |
 | L2 contract: other families | [PQP-108](2026-11-30-pqz-anonymity-contract.md#PQP-108) | PQP-108 | PLANNED: no PQZ kind outside EVM; each family's PQZ round | — | that round | — |
-| L3 `ua-rs` and the other signers | [ua-rs](2026-11-30-pqz-anonymity-ua-rs.md) | §9 part, §14 part, §26: PQP-64, PQP-90, PQP-112 … PQP-115 | SPECIFIED | L2 (structs, purposes), L0 (prove) | L2 merged | not reviewed |
+| L3 `ua-rs` and the other signers | [ua-rs](2026-11-30-pqz-anonymity-ua-rs.md) | §9 part, §14 part, §26: PQP-64, PQP-90, PQP-112 … PQP-115, PQP-126 | SPECIFIED | L2 (structs, purposes), L0 (prove) | L2 merged | not reviewed |
 | L4 SDK | [sdk](2026-11-30-pqz-anonymity-sdk.md) | §10 part, §14 part, §20, §27: PQP-91 … PQP-93, PQP-96 … PQP-105, PQP-116 … PQP-118 | SPECIFIED; §20 OPEN | L3, L2 (views), node, verifier service | L3 merged | not reviewed |
 | L5 app cores | [app](2026-11-30-pqz-anonymity-app.md) | §28 part: PQP-121 | FRAME | L4 | L4 merged | not reviewed |
 | L6 CLI and bindings | [cli-bindings](2026-11-30-pqz-anonymity-cli-bindings.md) | §28 part: PQP-122, PQP-125 | FRAME | L4 | L4 merged | not reviewed |
@@ -148,7 +148,8 @@ From ARCH-POS-31 (2026-11-29), its Change (2026-11-30) and the coordinator's rel
    step B) and with the auditor link.
 3. **Public deposits are an option, off by default:** fixed denominations, a list set at creation; no variable public
    amount.
-4. **Withdraw authority is the zero-knowledge proof of `nk` alone** (no UA signature); the context word binds
+4. **Withdraw authority is the zero-knowledge proof of the spend secret alone** (no UA signature; owner 2026-12-02,
+   ruling 17's Q2, was "of `nk`"); the context word binds
    recipient, amount, relayer and fee; the recipient is any UA or address. Deposits (the public deposit, the hidden
    deposit's step 1) and ragequit are signed by the depositor UA, which must be a [CTR-PQZ-12](../../contracts/pq-zero-knowledge.md#CTR-PQZ-12) holder
    (`UAPqzHolder`); the signature is checked on the UA's path ([CTR-UA-23](../../contracts/accounts.md#CTR-UA-23)).
@@ -195,6 +196,21 @@ From ARCH-POS-31 (2026-11-29), its Change (2026-11-30) and the coordinator's rel
 16. **A deferred payout rechecks its receiver at payout** (owner 2026-11-30, §18 Q8 = (a)): a payout the link or step B
     pays runs CTR-AS-07 (no exception) when it lands; a refused receiver makes it revert with nothing consumed until the
     receiver is allowed again or frozen; an issuer that never acts holds the payout (accepted).
+17. **Watch-only: three key tiers** (owner 2026-12-02, ARCH-POS-31 Change; option O4 of
+    [2026-12-02-pool-watch-only.md](../../research/2026-12-02-pool-watch-only.md)): an **incoming view key** (sees the
+    notes delivered to the UA's addresses, issues payment requests, sees no spend), a **full view key** (also every
+    spend, change and hidden amount; cannot withdraw) and the **spend key** (withdraw authority). The key chain `ask →
+    ak → o → a_k` (PQP-11) adds two permutations to ops 9, 10 and the `C0` ragequit (§7.3, §7.6 of the core); the
+    tiers, their derivations and the export are PQP-90 and PQP-126; the SDK's scans by tier PQP-117. The owner's
+    answers to the note's questions, as proposed: (Q2) ruling 4 reads "the proof of the spend secret"; (Q3) one PQZ view
+    key covers every pool of the UA (an address carries no pool); (Q4) a view key never re-proves a pending step B or
+    link, only the spend key proves (`ρ_w`, `ρ_l` and the link seed stay on the spend branch, PQP-90); (Q5) no change to
+    CTR-PQZ-19's derivation: a view key does not see an own hidden deposit's amount beyond what the chain gives; (Q6)
+    no key version in the view branch; (Q7) no proof-based per-note disclosure. **Our chains use `n2304-kmax4096`;**
+    `n2560-kmax16384` is for customer chains, where the hidden ragequit with an opening-token EOA verdict or an
+    `OFFCHAIN` `mldsa65` verdict keeps ≈ 0.05 M under 2^24 after the chain (≈ 0.15 M before) [estimate, the note §6;
+    the contract layer's §10 rows are before the chain, each affected row ≈ 0.06–0.10 M higher]: a stated limit for
+    customer chains, not a blocker.
 
 ## 2. Scope (SPECIFIED)
 
@@ -229,7 +245,7 @@ before a plan is written, against the 131,072 B ceiling, linked libraries first 
   groups and the sink binding (§7.2), Keccak (statement and auth digests, `memoHash`, Fiat–Shamir), the pseudorandomness
   of the permutation with a secret 8-word input (`p`, the nullifiers, `c`, `c_w`, the `H_8` chain, the value pad), and,
   on `OFFCHAIN`, the verifier UA (T27). The one-block preimage figures assume a secret drawn from the whole 8-word
-  domain; a wallet's `nk`, `ρ` and pads come from `poolSeed` through HKDF-SHA256 (PQP-90), so recovering them end to end
+  domain; a wallet's `ask`, `nk`, `d_k`, `ρ` and pads come from `poolSeed` and its view branches through HKDF-SHA256 (PQP-90), so recovering them end to end
   is a search over the seed, at most ≈ 2^256 classical and ≈ 2^128 quantum (Grover), each candidate checkable against
   a public address or nullifier, and lower for a seed of less entropy (Codex ALL-24; hash note §3.3).
 - **Conservation:** `amount + fee + v′ = v` (step A: `w + fee + feeB + v′ = v`; with the link `feeL` beside them) per
@@ -282,7 +298,15 @@ recipient (owner 2026-12-01; the contract layer's §6 fee rules); on kinds 12 / 
 party's notes leaving the pool (no exclusion under `ALL`, only the ASP's roots under `NAMED_ASP`; PQP-71); an
 unreadable delivery record is repaired off chain only, the replacement outside seed-only recovery (PQP-39); on
 `OFFCHAIN` an issuer that raises the verifier quorum while a step 2, step B or link is pending makes a continuation
-that no longer fits 2^24 wait, in state, until it sets a quorum that fits (§18 Q9 = (a); PQP-28, PQP-94).
+that no longer fits 2^24 wait, in state, until it sets a quorum that fits (§18 Q9 = (a); PQP-28, PQP-94). View keys
+(ruling 17): **a full view key discloses the UA's whole pool history**, every note, spend, change, hidden amount and
+deposit → withdraw link, past and future, in every pool of the UA on every chain, and **cannot be revoked** (nothing on
+chain knows it; leaving it means a withdraw out of the pool and a new deposit); an incoming view key discloses every
+note delivered to the UA's addresses and lets its holder issue requests in the UA's name; under `CREATOR` the `ρ` a
+delivery carries gives that note's nullifier, so the holder of the payment KEM key, a view key's included, can see
+that note's spends (the creator's view of PQP-33; `ua-rs` returns no nullifier on an incoming handle, PQP-126); a lost
+view key costs privacy, never funds; the hidden ragequit at `n2560-kmax16384` keeps ≈ 0.05 M under 2^24 (customer
+chains only).
 
 ## 13. Privacy: what each step reveals (SPECIFIED)
 
@@ -295,6 +319,7 @@ that no longer fits 2^24 wait, in state, until it sets a quorum that fits (§18 
 | Merged hidden withdraw | recipient UA, fee, relayer, time; under `CREATOR` kept / passed; the auditor reads `w` | `w` and which deposit |
 | Ragequit | depositor, the deposit, the leaf, its nullifier (so the spends of its line before it), the payout | — |
 | Auditor link (option) | to the auditor only: which deposit each withdraw spends | — |
+| View key (ruling 17, off chain) | to its holder only: incoming, the notes delivered to the UA's addresses (value, `k`, deposit number, so the depositor UA); full, every note, spend, change, hidden amount and deposit → withdraw link of the UA, in every pool, past and future | to everyone else as without it; an incoming key, the spends under `LINEAGE` |
 | `OFFCHAIN` verifier | to the verifier only: every verdict request (statement, proof, the requester's signature), including requests that never land, and who asked; a recipient that signs a `poolNoteOut` request links itself to the withdraw before it lands | nothing the chain hides from it beyond what the statement shows |
 
 The anonymity set of a hidden withdraw is every admitted deposit; timing, counts, the fee and the root remain
@@ -310,20 +335,26 @@ deposit and payout amount with its endpoint, so unique amounts link for it.
 `smartcontracts/vectors/pqz-pool/`, generated once and read by `pqzh` / `pqz-ffi`, `ua-rs`, `clientkeys`,
 `scaas-pqz-verifier`, the node and the forge tests (one reproducer alone is a defect): the hash per set and variant
 (the spike's KAT rows: permutations, compressions, a sponge per sponge tag and a tagged compression per compression tag
-with their domains, the depth-32 roots after 0–5 inserts, the empty root through `root()`, the last valid and first
-invalid index); `π`, `pk_pool` and label derivations; address, precommitment, leaf, nullifier (both modes, two
+with their domains, tags 13, 14 and 3 included, the depth-32 roots after 0–5 inserts, the empty root through `root()`, the last valid and first
+invalid index); `π`, `pk_pool` and label derivations; the key chain `ask → ak → o → a_k` (PQP-11; two addresses `k = 1, 2`
+of one UA, each per set and `hashMatrix`); address, precommitment, leaf, nullifier (both modes, two
 indices, two pools, and as negatives the re-review's pairs: R-1's crafted `ρ = κ_3 − κ_10`, whose `nf − a` is not `nk`,
 and R-2's `ρ` shifted by the index difference, whose nullifier differs; the spike's `lineage` vector section), commitment `c`, `H_8`, the pad and `vMemo` (a repeated `ρ` with two nullifiers, two salts);
 the folded `memoHash` of step 1; every typed struct's typehash and digest and every `ctx` (with a non-zero relayer,
 fee recipient, recipient and salt); `PqzPoolDigest` packing and a lane `≥ q` refused; each relation's statement bytes per
 set and variant with a proof (fixed prover seed under `test-hooks`, marked not zero knowledge) and a negative per binding
 (the spike's mutants: root, association leaf, nullifier, index, limbs, carry, high limb, bits, selection, owner, leaf,
-encryption ranges, the L3 remainder); **one negative and one mutant each for the new constraints** (review F-10): `β`
+encryption ranges, the L3 remainder); **one negative and one mutant each for the new constraints** (review F-10): the
+key chain (ruling 17), in the public withdraw, step A, the merged hidden withdraw and the `C0` ragequit, each a
+cheat witness against its drop-the-constraint mutant: `ak ≠ H_13(ask)` (a witness `ak` with no `ask`, the full view
+key's forgery), `o ≠ C_14(ak, nk)` (a witness `o`, the incoming key's forgery), `a ≠ C_3(o, d)`, and the
+nullifier's `nk` other than the chain's (`C0`: a note opened with one `nk` and spent under another's nullifier), the
+`C1` withdraw's chain likewise (`a` from a witness `o`); `β`
 boolean; the `β′` rule (red line: a note passed twice accepted); `ρ′ = H_8(ρ)` and its first-pass salt-keyed domain (Codex C-1); `vMemo` and its pad's domain; `p =
 C_7(a, ρ)` on the spent note and on the change; `c` against `(β, p)` in `R_NOTE_IN`; the link (`n` ↔ `label` and `linkCommit` in the withdraw, the
 ciphertext ↔ `linkCommit` and digits 8–15 zero in op 14; a public payout before the link, and a step B before it,
 refused); the association path's own bits boolean; the self-test pairs; the delivery record and creator memo (fixed KEM
-test keys, AEAD) and their malformed forms; the seed derivations of PQP-90; the step-1 recovery rows (a credit, the
+test keys, AEAD) and their malformed forms; the seed derivations of PQP-90 (the spend key, the full and incoming branches, `nk`, `d_k`) and the view-key wire forms of PQP-126 with their malformed forms; the step-1 recovery rows (a credit, the
 seed, the digits; a self-deposit and a deposit to another owner). **Contract tests** (review A-20): the association tree
 with an exclusion followed by inserts against a full recompute, and the epoch restart; a pool verdict with the token's
 PQZL id and an op-1 verdict with the pool id (`PqzVerdictMismatch(2)` both ways); a stop between step A and step B
@@ -331,8 +362,8 @@ recovered from `wMemo`; a key rotation between A and B (step B re-proved at the 
 other openings refused; each statement view against the Rust builder byte for byte; the layout pin and the size-gate
 rows; a gas pin per variant that changes the form (association, opening token, link, `CREATOR`); the reserved-id
 refusals of PQP-5 per entry; the fee rules with the whole note value in `fee` on kinds 12 / 13 (review E-2); the
-`OP_POOL_SELFTEST` digest. **From Codex's ALL review:** a payment request for token A refused for token B and for
-another chain word, and one `nk`'s two addresses across the matrices (ALL-1); on an `OFFCHAIN` token an invalid op-14
+`OP_POOL_SELFTEST` digest. **View keys** (ruling 17, PQP-126): from one wallet's history (a self-deposit, a received note, a public withdraw, a step A with its step B, a `CREATOR` pass), an incoming handle finds the received notes, returns no nullifier and refuses every proving and signing call; a full handle follows every line and hidden amount as the spend wallet's `poolRecover` does, the two traces equal, and refuses a withdraw, a step B and a link (Q4); an own hidden deposit's step-1 amount shown by neither (Q5); each refusal with its positive control on the spend handle. **From Codex's ALL review:** a payment request for token A refused for token B and for
+another chain word, and one key set's two addresses across the matrices (ALL-1); on an `OFFCHAIN` token an invalid op-14
 proof with a valid verdict lands, and the auditor's tool leaves it unread with its key never touched (a key wrapper
 counting uses: 0), a valid proof read with a `ctx` other than the landed one (positive control) (ALL-3); with the link,
 the balance of `SHIELD_POOL`, `totalShielded` and every output's spendability while the link is pending, the whole note
@@ -499,9 +530,9 @@ byte rows it generates, `pqz-core`'s generator for statements and proofs:
 | Rows (under `smartcontracts/vectors/pqz-pool/`) | Generator | Readers |
 |---|---|---|
 | the hash per set and `hashMatrix` (permutations, compressions, sponges per tag with their domains, roots, the empty root, the index bounds) | the hash generator of PQP-10 (`pqz-core/params/sets/`, its `--check`) | `pqzh`, `pqz-stmt`, the Solidity hash libraries (forge), `clientkeys`, `ua-rs` (its public tree calls among them, controller call 68), the SDK's tests (through those calls) |
-| derivations: `π`, `pk_pool`, labels, PQP-90's field elements, the creator memo key, PQP-64's `seed_out` and leg seed, the link's `ρ_l` and its group seed, `wMemo`'s pad, the step-1 recovery rows | `clientkeys` | `ua-rs`, every `ua-*`, the SDK, forge (`π`, `pk_pool`, labels) (review X-2) |
+| derivations: `π`, `pk_pool`, labels, PQP-90's field elements (the spend key, both view branches, `nk`, `d_k`), the view-key wire forms of PQP-126 and their malformed forms, the creator memo key, PQP-64's `seed_out` and leg seed, the link's `ρ_l` and its group seed, `wMemo`'s pad, the step-1 recovery rows | `clientkeys` | `ua-rs`, every `ua-*`, the SDK, forge (`π`, `pk_pool`, labels) (review X-2) |
 | typed data: every type string, typehash and digest of PQP-109 (the router op's rows are CTR-GOV-34's, in `smartcontracts/vectors/typed/typed_ops.json`, no copy here; review X-7), every `ctx`, the folded `memoHash` of step 1, the envelope digest of step 1's twin (`UAPqzPoolDepositHidden`, with a non-zero relayer, fee and fee recipient), `PqzVerifyRequest` per pool class, the custody attestation of PQP-112 | `clientkeys` | `ua-rs`, every `ua-*`, the SDK, the node, `scaas-pqz-verifier`, forge |
-| the note words (`nf`, `cm`, the roots, `cw`, `linkCommit`) and every ciphertext (review R3-2); statements and proofs per op, set and variant, `max_proof_len` per relation, set and matrix (§10), the self-test pairs and digest (PQP-51) | `pqz-core`'s vector generator, cross-checked by `pqz_kat.py --check` | `pqzh` / `pqz-ffi`, the precompile, `scaas-pqz-verifier`, the node, forge, the SDK, `clientkeys`, `ua-rs` (review R4-1) |
+| the note words (the key chain's `ak`, `o`, `a_k` from PQP-90's derivation rows, `nf`, `cm`, the roots, `cw`, `linkCommit`) and every ciphertext (review R3-2); statements and proofs per op, set and variant, `max_proof_len` per relation, set and matrix (§10), the self-test pairs and digest (PQP-51) | `pqz-core`'s vector generator, cross-checked by `pqz_kat.py --check` | `pqzh` / `pqz-ffi`, the precompile, `scaas-pqz-verifier`, the node, forge, the SDK, `clientkeys`, `ua-rs` (review R4-1) |
 | delivery records and creator memos (fixed KEM test keys, AEAD) and their malformed forms; the payment request, its payout-key bundle and the off-chain resend in PQP-115's wire forms, each with its malformed forms (review U-10) | `clientkeys` | `ua-rs`, every `ua-*`, the SDK |
 | the negatives of each row above | that row's generator | every reader of the row |
 
@@ -555,14 +586,14 @@ sequenceDiagram
     W->>R: step 2 (mtxPoolDepositComplete), any sender
     R->>T: credit unconsumed, statement from state (label, c, credit), verify
     T->>T: credit consumed, leaf inserted, root pushed, status 2
-    Note over W: recovery on a fresh install: own deposit records with status 1,<br/>(r, e1, e2) from seed_enc, digits from v_t - pk_pool^T r - e2 = Delta d,<br/>a from nk_0 or the creator memo, check c, then step 2
+    Note over W: recovery on a fresh install: own deposit records with status 1,<br/>(r, e1, e2) from seed_enc, digits from v_t - pk_pool^T r - e2 = Delta d,<br/>a = a_0 or from the creator memo, check c, then step 2
 ```
 
 Withdraw (PQP-26, PQP-27, PQP-28):
 
 ```mermaid
 sequenceDiagram
-    participant O as Note owner (nk)
+    participant O as Note owner (spend key)
     participant R as Relayer
     participant T as Token (pool)
     O->>T: newest root, path from the leaves in state, association root, poolWithdrawForm()
@@ -788,7 +819,7 @@ owner may override):
 62. `poolSeed` keyed by the note owner's `ua` (`info = "scaas.pqz-pool.v1" ‖ ua`), as the Zether design's ZAP-53, in
     place of `u32(account) ‖ u32(i)`, which named no `(account, i)` per UA and let two UAs on one seed issue the same
     `a_k`; for an `msig` UA the building or issuing member's BIP-39 seed keyed by the `msig`'s `ua`, as CLI-SGN-50's
-    opening KEM key of a scoped record; a restore rebuilds `nk_k` from the mnemonic and the `ua` (PQP-90; review U-1).
+    opening KEM key of a scoped record; a restore rebuilds every address secret from the mnemonic and the `ua` (PQP-90; review U-1).
 63. A `CREATOR` first pass keys `ρ′ = H_8(ρ)` with the passing build's salt (the domain `π` with the salt's two words added
     to words 0, 1, as tag 9's pad), so an expired pass to one payee does not give a later payee's `ρ′` away (Codex L0 review
     C-1, 2026-12-02); a note already passed keeps `H_8(ρ)` under `π`.

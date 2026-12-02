@@ -24,14 +24,22 @@ layer's circuits and keys.
 
 <a id="ZAP-27"></a>**ZAP-27 — The hash.** Poseidon over BLS12-381 `Fr`: `t = 3`, S-box `x^5`, `R_F = 8`, `R_P = 57` (the reference instance
 `poseidonperm_x5_255_3.sage`, IAIK `hadeshash` [cited]); `hash2(tag, x, y) = perm([tag, x, y])[1]`. Tags: `OWNER 1`,
-`PAIR 2`, `LEAF 3`, `NF 4`, `NODE 5` (the spike's), `PASSED 6`, `RHO 7`, `ASSOC 8`, `WMEMO 9` (new). The constants are regenerated
+`PAIR 2`, `LEAF 3`, `NF 4`, `NODE 5` (the spike's), `PASSED 6`, `RHO 7`, `ASSOC 8`, `WMEMO 9` (new), `AK 10`, `IVK 11`
+(the key chain of ZAP-28, owner 2026-12-02). The constants are regenerated
 once from the Grain LFSR (`generate_parameters_grain.sage 1 0 255 3 8 57 <r>`) and their equality with the hash-pinned
 reference file is recorded with a KAT in Rust and Solidity; the published full-round margin stays, no reduced-round or
 `*_optimized` form without a KAT (review F-8). Every input word is `< r`.
 
-<a id="ZAP-28"></a>**ZAP-28 — Note, leaf, owner, nullifier.** A note is `(v, label, a, ρ)` with `a = hash2(OWNER, nk, 0)`; leaf `cm =
+<a id="ZAP-28"></a>**ZAP-28 — Note, leaf, owner, nullifier.** **The key chain** (owner 2026-12-02, ARCH-POS-31 Change:
+watch-only option O4 of [2026-12-02-pool-watch-only.md](../../research/2026-12-02-pool-watch-only.md)): `ask` (the
+spend secret) → `ak = hash2(AK, ask, 0)` → `o = hash2(IVK, ak, nk)` → `a_k = hash2(OWNER, o, d_k)`, with one `nk` per
+UA and token and one diversifier `d_k` per address (ZAP-53 derives them; `OWNER`'s third input, 0 before, is now
+`d_k`); three tiers: the **incoming view key** `(o, d_k)` gives every address and sees no `LINEAGE` nullifier (`o` is
+one-way in `nk`), the **full view key** adds `ak` and `nk` and cannot withdraw (`ak` is one-way in `ask`), the
+**spend key** `ask` alone proves a withdraw or a `LINEAGE` ragequit. A note is `(v, label, a, ρ)` with `a =
+hash2(OWNER, o, d)`; leaf `cm =
 hash2(LEAF, hash2(PAIR, v, label), p)` with the right pair `p = hash2(PAIR, a, ρ)` (under `CREATOR`, `p` takes tag
-`PASSED` for a passed-on note, ZAP-33). Nullifier under `LINEAGE`: `nf = hash2(NF, nk, index + 2^32·poolId)`, `index`
+`PASSED` for a passed-on note, ZAP-33). Nullifier under `LINEAGE`: `nf = hash2(NF, nk, index + 2^32·poolId)` (the chain's `nk`), `index`
 the spent leaf's position (review F-2: two leaves with one opening have two nullifiers; `poolId`: one `(nk, index)` in two
 pools never shares one; one gate on the measured circuit, controller call consistent with the PQZ anonymity spec's E-4). The left pair `hash2(PAIR, v, label)` and the right pair
 `hash2(PAIR, a, ρ)` share the tag; position separates them: the leaf hash is ordered, so a right pair chosen as some
@@ -44,7 +52,9 @@ in `[0, 2^64)` by the transfer's range proof and `≤ 2^54` by CTR-ZTH-26, and t
 
 <a id="ZAP-30"></a>**ZAP-30 — Withdraw statement, `LINEAGE`** (the spike's relation, review fixes included, plus `poolId`). Public, in this
 order: `root, nf, changeLeaf, w, fee, ctx, poolId`, then `aspRoot` with association; with the auditor link one committed
-value `label` (ZAP-40). Witness: `v, label, nk, ρ, ρ′`, the path and its 32 bits. Constraints: `a = hash2(OWNER, nk, 0)`;
+value `label` (ZAP-40). Witness: `v, label, ask, nk, d, ρ, ρ′`, the path and its 32 bits. Constraints: `ak = hash2(AK,
+ask, 0)`, `o = hash2(IVK, ak, nk)`, `a = hash2(OWNER, o, d)` (ZAP-28's key chain; two `hash2` more than the former
+`hash2(OWNER, nk, 0)`, in every withdraw variant);
 `cm = leaf(v, label, a, ρ)` reaches `root` through the path, each bit boolean by its own gate (the select gadget is written
 for any bit, never relying on the library's witness check); `index` packed from the bits; `nf = hash2(NF, nk, index +
 2^32·poolId)`; `change = v − w − fee` with `w`, `fee`, `change ∈ [0, 2^64)`; `changeLeaf = leaf(change, label, a, ρ′)`
@@ -52,26 +62,29 @@ for any bit, never relying on the library's witness check); `index` packed from 
 **the change note keeps the spender's `a`** (ruling 11, review E-2); with association, `hash2(ASSOC, label, 0)` reaches
 `aspRoot` through a second path (positions free: one label has one association leaf). One gate on zero wires keeps every
 selector commitment live (review A-12). Size: 8,185 gates measured, 8,186 with `poolId` (domain 2^13); with association
-≈ 14.6 k (domain 2^14) [estimate].
+14,720 [measured, the L0 build's pinned counts]; the key chain adds two `hash2`, ≈ 390 gates [estimate: ≈ 195 each,
+ZAP-64], so ≈ 8,576 (domain 2^14) and ≈ 15,110 with association [estimate].
 
-<a id="ZAP-31"></a>**ZAP-31 — Ragequit statement, `LINEAGE`.** Public: `leaf, index, label, v, nf, poolId, ctx`. Witness: `nk, ρ`.
-Constraints: `a = hash2(OWNER, nk, 0)`, `leaf = leaf(v, label, a, ρ)`, `nf = hash2(NF, nk, index + 2^32·poolId)`. The same
+<a id="ZAP-31"></a>**ZAP-31 — Ragequit statement, `LINEAGE`.** Public: `leaf, index, label, v, nf, poolId, ctx`. Witness: `ask, nk, d, ρ`.
+Constraints: ZAP-28's key chain to `a = hash2(OWNER, o, d)`, `leaf = leaf(v, label, a, ρ)`, `nf = hash2(NF, nk, index + 2^32·poolId)`. The same
 nullifier as the note's withdraw, so whichever lands first wins. A deposit made for another owner has no ragequit under
-`LINEAGE` (ruling 11). ≈ 5 `hash2`, domain 2^10 [estimate].
+`LINEAGE` (ruling 11). ≈ 7 `hash2` with the key chain (≈ 5 before), ≈ 1.4 k gates, domain 2^11 [estimate].
 
 <a id="ZAP-32"></a>**ZAP-32 — `ragequitMode`.** `LINEAGE` (default): ZAP-30, ZAP-31. `CREATOR` (option): ZAP-33.
 
 <a id="ZAP-33"></a>**ZAP-33 — `CREATOR` statements.** The leaf's right pair carries a flag `passed`: `p = hash2(T, a, ρ)` with `T = PAIR` for
 `passed = 0`, `T = PASSED` for `passed = 1`. `nf = hash2(NF, ρ, index + 2^32·poolId)`: from the per-note secret its creator
-chose. Withdraw (public inputs as ZAP-30): spend authority stays `a = hash2(OWNER, nk, 0)`; a boolean witness `x` (an
+chose. Withdraw (public inputs as ZAP-30): spend authority stays `a`, proven through ZAP-28's key chain from `ask`
+(the withdraw's `nf` takes no `nk`, but `o` does); a boolean witness `x` (an
 in-pool transfer) with `x·passed = 0`; `owner2 = x ? o2 : a`; `passed2 = passed + x`; `ρ′ = passed ? hash2(RHO, ρ, 0) :
 ρ′_free` (`ρ′_free` a witness the SDK derives from `nf` and `owner2`, ZAP-53); `changeLeaf = hash2(LEAF, hash2(PAIR, change, label), hash2(T(passed2), owner2, ρ′))`. So a note made for
 another owner (at deposit with `passed = 1`, or by an in-pool transfer) keeps its owner, passes on no further, and its
 change secret derives from the secret its creator knows: the depositor can open, and ragequit, every note of its label's
 line (ruling 11's "every note stays ragequittable by its depositor"; the `passed` flag and the derived `ρ′` are the
 controller's construction of that ruling). Ragequit: public as ZAP-31; witness `a, ρ, passed`; `leaf = hash2(LEAF,
-hash2(PAIR, v, label), hash2(T(passed), a, ρ))`, `nf` as above; no `nk`. Size: the withdraw ≈ 8.4 k (one more `hash2`,
-domain 2^14), with association ≈ 14.9 k; the ragequit ≈ 4 `hash2` [estimate]. A depositor that marks a note for another
+hash2(PAIR, v, label), hash2(T(passed), a, ρ))`, `nf` as above; no key. Size: the withdraw 8,392 [measured, the L0
+build], ≈ 8,780 with the key chain (domain 2^14), with association 14,926 [measured], ≈ 15,320 [estimate]; the ragequit
+≈ 4 `hash2` [estimate], unchanged. A depositor that marks a note for another
 owner `passed = 0` only loses its own ragequit of the later hops (a wallet rule sets it). **Booleans (spec review F-4):**
 `passed`, `x` and `passed2` are each boolean by their own gate in the withdraw and the ragequit, and `T(·)` is a select
 between the two tags, never `PAIR + 4·passed`; a leaf whose right pair carries neither tag (the deposit proof takes `p`
@@ -104,14 +117,17 @@ difference. A mask from `nf` would give `w₁ − w₂` in clear. `w` appears in
 the public inputs nor `ctx`; `fee` stays public. The recipient's key `Y_rcpt` and the auditor key `Y_a` enter through the
 credit's Σ transcript (ZAP-65) and `ctx` (the credit's points, the recipient UA). Size: the public-amount variant + one
 `hash2` (≈ 195 gates) + one addition + the commitment's row [estimate]; largest (`CREATOR`, association, auditor link,
-hidden) ≈ 15.1 k.
+hidden) 15,126 [measured, the L0 build], ≈ 15,516 with the key chain [estimate].
 
 <a id="ZAP-34"></a>**ZAP-34 — The size budget.** Jellyfish needs `n + 3` G1 powers for a domain of `n`, so under the 32,768-power transcript
 the largest domain is 2^14 (16,384 gates). The largest variant (`CREATOR`, association, auditor link, hidden amount,
-ZAP-64) is ≈ 15.1 k with both committed values [estimate], ≈ 1.2 k under it; the public-amount variant of the same
-options ≈ 14.9 k. A circuit change that crosses 2^14 needs a new ceremony (ruling 4) or a PLONK variant whose masking
+ZAP-64) is 15,126 gates with both committed values [measured, the L0 build's pinned counts for circuits 0–15 on branch `zether-anonymity-build`, 8,186 …
+15,126, before the key chain], 1,258 under it; ZAP-28's key chain adds two `hash2` to all 16, ≈ 390 gates [estimate],
+so ≈ 8,576 … ≈ 15,516, the largest ≈ 868 under 2^14 and every circuit on the 2^14 domain (circuits 0 and 1 move up from
+2^13, doubling their proving time) [estimate]; the public-amount variant of the same options 14,926 [measured], ≈ 15,320
+[estimate]. A circuit change that crosses 2^14 needs a new ceremony (ruling 4) or a PLONK variant whose masking
 fits the domain; the build measures all 16 withdraw variants' gate counts (ZAP-9) and pins them, and stops for the owner
-if one crosses 2^14; crossing 2^13 (the base `LINEAGE` variant has 6 gates of room) doubles that variant's domain and
+if one crosses 2^14; crossing 2^13 (the base `LINEAGE` variant had 6 gates of room, and the key chain crosses it) doubles that variant's domain and
 proving time, a recorded cost, not a stop; the build measures prove time and peak memory per variant and target with
 the gate counts, a timing run only with the owner's go (review Z-7).
 
@@ -430,4 +446,7 @@ variable freed, as the spike's `Cheat`) that the circuit must refuse, and a muta
 it; at least: `x·passed = 0`; `ρ′ = hash2(RHO, ρ, 0)` for a passed note; `owner2 = a` at `x = 0`; the tag select
 `T(passed2)`; `nf` from `ρ` under `CREATOR`; `poolId` in `nf`; the association path's label equal to the note's; the
 committed `w` and `label` wires equal to those the relation uses; `wMemo`'s `nsec` equal to the nullifier's secret and
-its `changeLeaf` the public one; `fee` in the change equation; the ragequit's `leaf`, `v`, `index` and `nk → a`.
+its `changeLeaf` the public one; `fee` in the change equation; the ragequit's `leaf`, `v`, `index` and its key chain;
+ZAP-28's key chain in every withdraw variant and the `LINEAGE` ragequit (owner 2026-12-02): `ak = hash2(AK, ask, 0)` (a
+witness `ak` with no `ask`, the full view key's forgery), `o = hash2(IVK, ak, nk)` (a witness `o`, the incoming view
+key's forgery), `a = hash2(OWNER, o, d)`, and under `LINEAGE` the nullifier's and `wMemo`'s `nk` equal to the chain's.

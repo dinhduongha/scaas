@@ -1355,6 +1355,33 @@ and in the Zether design's own files for its side):
   at `n2048-kmax1024` (16,581,528 against 2^24 alone; 17,406,872 at `n2304-kmax4096`) [computed], a stated limit put to
   the owner; `NO_FITTING_PATH` is an SDK-local refusal.
 
+Change (owner 2026-12-02, the watch-only research note's options and questions; owner: yes; status: SPECIFIED in both
+designs' layers, the PQZ overview's ruling 17 and the Zether overview's ruling 14, nothing built):
+- **Watch-only is option O4: three key tiers in both pools.** A spend secret `ask`, its image `ak`, a nullifier key
+  `nk` (one per UA in PQZ, one per UA and token in Zether), the incoming view value `o = hash(ak, nk)` and a
+  diversifier `d_k` per address, with the address `a_k = hash(o, d_k)`. The **incoming view key** `(o, d_k)` sees the
+  notes delivered to the UA's addresses and issues payment requests, and cannot see spends; the **full view key** adds
+  `ak` and `nk`, sees every spend, change and hidden amount, and cannot withdraw; the **spend key** is the withdraw
+  authority. The withdraw (public, step A, merged hidden; every Zether withdraw circuit) and the `LINEAGE` ragequit
+  prove the chain from `ask`: two more hashes (PQZ: tags 13 and 14, tag 3 now the address compression; Zether: tags
+  `AK` and `IVK`, `OWNER` taking `d_k`). Statements, records and entries are unchanged.
+- **Q2:** the withdraw authority of the rule above and of PQZ ruling 4 and Zether ruling 5 reads "the zero-knowledge
+  proof of the spend secret alone", replacing "the proof of `nk`"; "only `nk` or the depositor's ragequit moves it"
+  reads "only the spend secret or the depositor's ragequit".
+- **Q3:** one PQZ view key covers every pool of the UA (a PQZ address carries no pool); a Zether view key is per token.
+- **Q4:** a view key never re-proves a pending step B or link; only the spend key proves (the derivations those proofs
+  need stay on the spend branch).
+- **Q5:** no change to CTR-PQZ-19's or CTR-ZTH-30's derivations: a view key does not see an own hidden deposit's
+  amount beyond what the chain gives.
+- **Q6:** no key version in the view branch: a view key is valid for ever and cannot be revoked (accepted).
+- **Q7:** no proof-based per-note disclosure now.
+- **Parameter sets:** SCaaS chains use `n2304-kmax4096`; `n2560-kmax16384` serves customer chains only, where the
+  PQZ hidden ragequit with an opening-token EOA verdict or an `OFFCHAIN` `mldsa65` verdict keeps ≈ 0.05 M under 2^24
+  after the chain [estimate]: a stated limit for customer chains, not a blocker. The Zether withdraw circuits stay under
+  2^14 (≈ 15.5 k gates at most [estimate]).
+
+**Source.** The Change of 2026-12-02 above: owner answers to the watch-only note's §9 ([research/2026-12-02-pool-watch-only.md](research/2026-12-02-pool-watch-only.md)), its option O4 and questions Q2–Q7 as proposed.
+
 <a id="ARCH-POS-32"></a>
 ### ARCH-POS-32 — A round's end-of-round full matrix runs on CI by manual dispatch; the machine runs only what CI lacks
 - old: — · status: current · owner: yes · date: 2026-11-29 · normative: decisions.md#ARCH-POS-32 · superseded-by: —
