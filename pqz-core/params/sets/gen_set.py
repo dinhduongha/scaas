@@ -195,6 +195,27 @@ def load(name):
     return t
 
 
+# the hint study, all four sets at their own q (CTR-PQZ-03's record of the encryption instance with hints)
+HINTS = os.path.join(CORE, "pqzl", "params", "anon", "hints-s.txt")
+# CTR-PQZ-03's owner-accepted exception (2026-10-15, restated 2026-10-25): n2048-kmax1024's groups (s_aud 2 with the
+# auditor, 4 without) are above the study's largest passing s (1 / 3); the set is documented as not recommended
+HINT_EXCEPTIONS = {"n2048-kmax1024": 2}
+
+
+def s_aud_ok(name, s_aud):
+    """s_aud in 1..4 (one pk_a^T r_g of 64 coefficients holds at most 4 windows of 16) and, by the hint study's record of
+    the set (M16, core L0 review 2026-12-02), at most its largest passing s with the auditor, and the groups of 4 without
+    it at most the largest without; an owner-accepted exception only as HINT_EXCEPTIONS names it"""
+    m = re.search(
+        rf"^{re.escape(name)}: 3\. .*?^largest s in \(1\.\.4\) with .*?: auditor on (\d), auditor off (\d)",
+        open(HINTS, encoding="utf-8").read(),
+        re.M | re.S,
+    )
+    if not m or not 1 <= s_aud <= 4:
+        return False
+    return (s_aud <= int(m[1]) and 4 <= int(m[2])) or HINT_EXCEPTIONS.get(name) == s_aud
+
+
 def consts(name):
     t = load(name)
     n, K, q = t["n"], t["k_max"], t["q"]
@@ -206,7 +227,7 @@ def consts(name):
     # need 256 q < 2^63, i.e. L <= 55 (review R2-C1 / R1-C12; pqz_sv.c and sv.rs assert the same)
     assert L <= 55, f"{name}: log2 q = {L} > 55 (the SV's JL fold / modq_i64 bound)"
     s_aud = t["s_aud"]
-    assert 1 <= s_aud <= 4, f"{name}: s_aud {s_aud} (one pk_a^T r_g of 64 coefficients holds at most 4 windows of 16)"
+    assert s_aud_ok(name, s_aud), f"{name}: s_aud {s_aud} (1..4, and within {os.path.relpath(HINTS, REPO)}'s largest s)"
     # g: the smallest quadratic non-residue >= 3, so zeta = g^((q - 1) / 8) has order 8 (g^((q - 1) / 2) = -1); 3 for
     # n2048-kmax1024, n2304-kmax4096 and n2560-kmax16384, 5 for n2816-kmax65536 (q = 2^54 - 327: 3 is a residue). Any
     # primitive 8th root gives the same ring arithmetic: the NTT is internal to the cores (2026-10-22, 8b item 6)
@@ -1213,6 +1234,11 @@ def main(argv):
 
 
 def selfcheck():
+    # M16 (core L0 review 2026-12-02, Fable A-3): s_aud within the hint study's largest passing s (auditor on; groups of
+    # 4 auditor off); n2048-kmax1024's owner-accepted exception (CTR-PQZ-03) is the one set above it
+    assert s_aud_ok("n2304-kmax4096", 3) and s_aud_ok(N2048, 2) and s_aud_ok("n2560-kmax16384", 4)
+    assert not s_aud_ok("n2304-kmax4096", 4), "M16: s_aud 4 at n2304-kmax4096 (128 hints, dual 443.21) accepted"
+    assert not s_aud_ok(N2048, 3) and not s_aud_ok("n9999-kmax1", 1)
     # Keccak-256, not SHA3-256: the retired PQZL v1..v3 / PQZH v1 ids (pqz_kat.py's keccak256, decisions CTR-PQZ-09)
     for lab, h in RETIRED.items():
         assert h is None or keccak256(lab.encode()).hex() == h, lab
