@@ -48,6 +48,10 @@ EVAL = (CT + ["--features", "c-oracle,test-hooks", "--test", "eval_cheat"], PR)
 DOC_L = (CT + ["--doc"], PR)
 DOC_F = (CT + ["--doc"], FFI)
 FEATS = (["python3", "-I", "scripts/check_test_features.py"], ".")
+LIG = "pqz-core/pqzh/ligero/"
+# item 5 (a), early Fable PQH-4 and core L0 review B-6: the compensating-blind cheat, the masks
+BLINDPAY = (CT + ["--test", "attacks", "blind_cannot_pay_for_a_constraint"], LIG)
+MASKS = (CT + ["--test", "attacks", "masks_are_present"], LIG)
 JS = (["node", "--test", "test/pqz-proofpath.test.js", "test/pqz-three-keys.test.js"], "clients/clientkeys")
 M = [
     # PQH-1: a check that did not run is an error, never the skip
@@ -325,6 +329,21 @@ M = [
         "M16 gen_set.py: s_aud above the hint study's largest passing s accepted",
         [("pqz-core/params/sets/gen_set.py", "return (s_aud <= int(m[1]) and 4 <= int(m[2])) or", "return True or")],
         (["python3", "-I", "pqz-core/params/sets/gen_set.py", "--all", "--check"], "."),
+    ),
+    (
+        "PQH-4 (Fable) cs.rs: the linear test's first weight exponent 0",
+        [(LIG + "src/cs.rs", "        next: 1,\n        oom: false,", "        next: 0,\n        oom: false,")],
+        BLINDPAY,
+    ),
+    (
+        "B-6 ligero.rs: the mask u_0 left zero",
+        [(LIG + "src/ligero.rs", "from_fn(|_| take(rng.vec(d2))));", "from_fn(|_| vec![Fq::ZERO; d2]));")],
+        MASKS,
+    ),
+    (
+        "B-6 ligero.rs: the witness rows' k - l padding points zero",
+        [(LIG + "src/ligero.rs", "v.extend((ell..k).map(|_| rng.fq()));", "v.extend((ell..k).map(|_| Fq::ZERO));")],
+        MASKS,
     ),
 ]
 
