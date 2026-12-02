@@ -25,6 +25,12 @@ SOL = "smartcontracts/evm/src/pqz/pool/PqzPoolPermMds.sol"
 LANES = "smartcontracts/evm/script/pqz/lanes.sh"
 GS = "pqz-core/params/sets/gen_set.py"
 T4 = "python3 -I pqz-core/params/sets/gen_set.py --all --check"
+POOL = "pqz-core/stmt/src/pool.rs"
+# R-stmt at the design set
+T5 = (
+    "CARGO_INCREMENTAL=0 CAPPED_MEM=3G scripts/capped cargo test --manifest-path pqz-core/stmt/Cargo.toml"
+    " --release --offline -j2 --features set-n2304-kmax4096 pool::"
+)
 
 TASKS = {
     "1": [
@@ -137,6 +143,32 @@ TASKS = {
             ],
             T4,
             "pool_ids_are_labels_keccak",
+        ),
+    ],
+    "5": [
+        (
+            "stmt-c1-ragequit",
+            [
+                (
+                    POOL,
+                    "PoolName::RagequitPub => 32 + PI + BE8 + 3 * DIGEST + BE8,",
+                    "PoolName::RagequitPub => 32 + PI + BE8 + 3 * DIGEST + BE8 + memo,",
+                )
+            ],
+            T5,
+            "shared_lengths",
+        ),
+        (
+            "stmt-letter-not-varying",
+            [
+                (
+                    POOL,
+                    "flags(f.a && v.a, f.c && v.c, f.l && v.l, f.u && v.u)",
+                    "flags(f.a && v.a, f.c && v.c, f.l && v.l, f.u)",
+                )
+            ],
+            T5,
+            "thirty_one_tags",
         ),
     ],
 }

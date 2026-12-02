@@ -1186,5 +1186,8 @@ pub fn decode_input(b: &[u8]) -> Result<Input<'_>, Reject> {
     })
 }
 
+/// the anonymity pool's statements (core section 7)
+pub mod pool;
+
 #[cfg(test)]
 mod tests;

@@ -564,6 +564,14 @@ def rs_text(name):
         f'    ("{pre}", &[{", ".join(f'("{nm}", {w})' for nm, w, _ in fs)}]),\n'
         for pre, fs in (pool_layouts(load(name)["n"]) if pi else [])
     )
+    tags = "".join(
+        f'    ("{pre}", [{", ".join(f"0x{x:02x}" for x in keccak256(pre.encode()))}]),\n'
+        for pre, _ in pool_layouts(load(name)["n"])
+    )
+    out.append(
+        "/// the 31 pool opTags (PQP-41): (preimage, keccak256(preimage)), at every set\n"
+        f"pub(crate) const POOL_OP_TAGS: &[(&str, [u8; 32])] = &[\n{tags}];"
+    )
     out.append(
         "/// the pool statements' layouts (core section 7, PQP-40 / PQP-41): per opTag preimage, the ordered (field, bytes)\n"
         "/// from offset 0, the header included; the pool ids' digest rows cover them (Codex C-3). Empty without a pool\n"

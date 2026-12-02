@@ -197,6 +197,11 @@ merge: the owner says so.
     equal-width fields swapped, one IV word, the transcript label, a `PQZH_ID` bump), and written into `rust/set.rs` as
     `POOL_LAYOUT`; `pqz-stmt`'s length table (Task 5) and decoder (Task 6) are tested equal to it. `POOL_SELFTEST` is 0
     until Task 21. `gen_set.py` runs `gen_pool_hash.py --check` before it writes or checks.
+23. **(Task 5)** `pqz-stmt` has no Keccak (no dependencies): `gen_set.py` also writes the 31 `(preimage, opTag)` into
+    `rust/set.rs` (`POOL_OP_TAGS`, at every set) and `op_tag` reads it. The ops 9–12 are `OP_POOL_WITHDRAW`,
+    `OP_POOL_WITHDRAW_HIDDEN`, `OP_POOL_NOTE_OUT`, `OP_POOL_RAGEQUIT`; `PoolName::norm` maps a token's four options to
+    the op's variant (a letter the op does not vary on is 0); `preimage`, `op_tag` and `stmt_len` normalise. R-lint on
+    `pqz-stmt` also allows its pre-existing `clippy::chunks_exact_to_as_chunks` and `clippy::assertions_on_constants`.
 
 ---
 
