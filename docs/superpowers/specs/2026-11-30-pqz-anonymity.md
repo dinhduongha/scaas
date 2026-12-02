@@ -320,11 +320,13 @@ before a plan is written, against the 131,072 B ceiling, linked libraries first 
   exclusion does the same for association proofs at ≈ 9.2 M; honest load alone has the same effect above 30 inserts per
   (prove + queue + inclusion) time (review E-15, informational; a relayer orders its queued withdraws before its own newer
   inserts, PQP-94).
-- **Paying by UA alone** (ZAP-54, PQP-92; review R3-X-4): a published request shows everyone that its UA receives
-  that token through the pool, under which version; a payment by UA alone takes the payee's address and key from the
-  registry through the payer's node list, so a named or default node that lies can redirect it (the contract binds no
-  `a_k` to a UA), a risk an off-chain request does not carry; the deposit's confirmation says that the address was read
-  from the registry.
+- **Paying by UA alone** (ZAP-54, PQP-92; reviews R3-X-4, R4-X-1): a published request shows everyone that its UA
+  receives that token through the pool, under which version. A payment by UA alone is built only from records the
+  payer verified itself: the request's and the KEM record's signatures, both kept in the registry, checked under key
+  data whose hash is the UA it was given (an `msig` at a structure version ≥ 1 only under ARCH-POS-15's majority option
+  with at least three nodes), else `AnonRequestUnverified` with zero sends (controller call 79). A node that lies can
+  only withhold the request or serve an earlier genuine one of that UA and token (or a genuine record that never
+  landed), which pays the payee's own address under an earlier version, opened by its root key (the stated residue).
 
 Accepted risks (owner): T27 for `OFFCHAIN` pools; `FORCE` outside the pool; the `LINEAGE` stealth-deposit limit (outside
 `CHAIN_DERIVED`, which requires `CREATOR`, owner 2026-12-01); the
@@ -405,7 +407,7 @@ recovered from `wMemo`; a key rotation between A and B (step B re-proved at the 
 other openings refused; each statement view against the Rust builder byte for byte; the layout pin and the size-gate
 rows; a gas pin per variant that changes the form (association, opening token, link, `CREATOR`); the reserved-id
 refusals of PQP-5 per entry; the fee rules with the whole note value in `fee` on kinds 12 / 13 (review E-2); the
-`OP_POOL_SELFTEST` digest. **View keys** (ruling 17, PQP-126): from one wallet's history (a public and a hidden self-deposit, a received note, a public withdraw, a step A with its step B, a `CREATOR` pass), an incoming handle finds the received notes, returns no nullifier and refuses every proving and signing call; a full handle follows every line and hidden amount as the spend wallet's `poolRecover` does, the two traces equal except the values Q5 withholds from the full handle (the hidden self-deposit's step-1 amount and its line's values, a step A's `w` on that line shown as unverified, PQP-126; review X-4), and refuses a withdraw, a step B and a link (Q4); by scope (review Z-1): a per-version key opens nothing delivered under another version, the shared key opens both, and a request under a version dedicated to another pool, or for a dedicated pool under another version, is refused by the SDK (`KemVersionDedicated`); a wallet restored from the seed issues no request before the dedications are confirmed by the SDK's confirm call, an empty list valid, and a view handle refuses only a version first seen after its import until it is confirmed there, the versions listed at import that no entry names being shared (`KemDedicationsUnconfirmed`, controller calls 71, 76); PQP-90's two-seed `msig`: member A's shared key covers A's versions and shows B's as outside it (controller call 70); a note for an `a_k` of version `v` delivered under version `w` is dropped (review R2-X-1); the late dedication (owner 2026-12-02): the pool moves from version 1 to 2, the version-2 key misses the deliveries before the point, the root key sees all, and an old version-1 request still lands and is recovered by the root key, and the pool's published request is republished under version 2 (controller call 77); each refusal with its positive control on the spend handle. **Published requests** (owner 2026-12-02, ZAP-54, PQP-80): the record's typehash and digest; each `setPaymentRequest` check refused one at a time against an accepted record, a stale `seq` among them (controller call 73); a payment by UA to a token with none published refused (`AnonRequestNone`); the role-3 custody attestation (review R3-X-2); the issuance check before signing; a published request for token A refused when paying token B; a stored `kemPk` that does not match its `kemPkHash` refused; a payment by UA alone landing as one on an off-chain request. **From Codex's ALL review:** a payment request for token A refused for token B and for
+`OP_POOL_SELFTEST` digest. **View keys** (ruling 17, PQP-126): from one wallet's history (a public and a hidden self-deposit, a received note, a public withdraw, a step A with its step B, a `CREATOR` pass), an incoming handle finds the received notes, returns no nullifier and refuses every proving and signing call; a full handle follows every line and hidden amount as the spend wallet's `poolRecover` does, the two traces equal except the values Q5 withholds from the full handle (the hidden self-deposit's step-1 amount and its line's values, a step A's `w` on that line shown as unverified, PQP-126; review X-4), and refuses a withdraw, a step B and a link (Q4); by scope (review Z-1): a per-version key opens nothing delivered under another version, the shared key opens both, and a request under a version dedicated to another pool, or for a dedicated pool under another version, is refused by the SDK (`KemVersionDedicated`); a wallet restored from the seed issues no request before the dedications are confirmed by the SDK's confirm call, an empty list valid, and any handle, the spend handle included, refuses only a version first seen outside those its sealed store knows until it is confirmed there, the versions listed at import that no entry names being shared (`KemDedicationsUnconfirmed`, controller calls 71, 76, 81); PQP-90's two-seed `msig`: member A's shared key covers A's versions and shows B's as outside it (controller call 70); a note for an `a_k` of version `v` delivered under version `w` is dropped (review R2-X-1); the late dedication (owner 2026-12-02): the pool moves from version 1 to 2, the version-2 key misses the deliveries before the point, the root key sees all, and an old version-1 request still lands and is recovered by the root key, and the pool's published request is republished under version 2 (controller call 77); each refusal with its positive control on the spend handle. **Published requests** (owner 2026-12-02, ZAP-54, PQP-80): the record's typehash and digest; each `setPaymentRequest` check refused one at a time against an accepted record, a stale `seq` among them (controller call 73); a payment by UA to a token with none published refused (`AnonRequestNone`); the role-3 custody attestation (review R3-X-2); the issuance check before signing; a published request for token A refused when paying token B; a stored `kemPk` that does not match its `kemPkHash` refused; a payment by UA alone landing as one on an off-chain request; the payer's verification (controller call 79, review R4-X-1): a substituted `aK`, a substituted `kemPk` with its matching hash and a record signed by a key not hashing to the UA refused (`AnonRequestUnverified`), an older genuine request served as the latest paid to the payee's own address (the residue), an `msig` payee at a structure version ≥ 1 refused without three agreeing nodes; a pending request dedicated late, republished (controller call 80); the dedication list's bounds and form (1,025 entries, two versions for one pool, a contradicting confirmation; controller calls 81, 82); a role-3 attestation handed with its member's own role-2 attestation for another's version refused (controller call 83). **From Codex's ALL review:** a payment request for token A refused for token B and for
 another chain word, and one key set's two addresses across the matrices (ALL-1); on an `OFFCHAIN` token an invalid op-14
 proof with a valid verdict lands, and the auditor's tool leaves it unread with its key never touched (a key wrapper
 counting uses: 0), a valid proof read with a `ctx` other than the landed one (positive control) (ALL-3); with the link,
@@ -958,6 +960,54 @@ needed, remove a mechanism rather than grow it; each for both designs, the Zethe
     version's, its vector and display (R3-X-2); a published request named in the registry's disclosure, its display
     row, the registry-read address in §12 and the deposit confirmation, and the Zether ruling 14's "of the exporting
     seed" (R3-X-4).
+
+Added by the O4 review's fourth-round fixes (2026-12-02, `scratchpad/anonymity-o4-review-20261202-1032/fable-R4.md`;
+each a controller call the owner may override, under the owner's principle of lean specs; each for both designs, the
+Zether side in its own files):
+
+79. A payment by UA alone is built only from records the payer verified itself (review R4-X-1, closed rather than
+    stated): `setPaymentRequest` keeps the record's signature by SSTORE2, as `setPaymentKemKey` keeps its own, its
+    pointer packed in the request's first slot (`kemVersion ‖ k ‖ sigPtr`), so no new slot; ≈ 1,530 state gas per
+    stored byte and the code account's creation [estimate]: a 64 B signature ≈ + 0.1 M, an `mldsa65` one ≈ + 5.1 M;
+    the views return the signature. The payer rebuilds both digests from the words read (`chainUid` the pinned chain's,
+    `token` the one asked, `seq` the index read; `kemPkHash = keccak256(kemPk)`) and checks both signatures over
+    `uaMessage(kind, PURPOSE_PAYMENT_KEM, digest)` under key data whose hash is the UA it was given (CTR-UA-02; no
+    rotation, CTR-UA-13). For an `msig`, CTR-UA-74's reader rule ties only version 0 to the id (`uaOf(0x0120, bytes(s))
+    == ua`); a structure at a version ≥ 1, an `msig` member at its own version ≥ 1 and an ERC-1271 member are state the
+    id does not commit to, so such a payee is paid by UA only under ARCH-POS-15's majority option with at least three
+    nodes. Any failure is `AnonRequestUnverified`, zero sends; a payer with three or more nodes reads under the
+    majority option in every case (defence in depth, not the guard). The stated residue: a node withholds, or serves an
+    earlier genuine request or a genuine record that never landed, each paying the payee's own address. The "a lying
+    node can redirect it" limit and the deposit confirmation's registry notice are removed. Vectors and negatives: a
+    forged `aK` in a valid-looking record, a substituted `kemPk` with its hash, a signature by a key not hashing to the
+    UA, a replayed older genuine request (paid to the payee, asserted), an `msig` at version ≥ 1 without agreement
+    (ZAP-54, ZAP-56, ZAP-76, ZAP-77, PQP-80, PQP-92, PQP-115, PQP-116, both §12 texts; the ARCH-POS-31 owner Change's
+    payer, "checking the record's chain word and token", now also verifies the signatures).
+80. A signed `setPaymentRequest` is kept by the SDK as pending until it lands or is dead (the token's count passed its
+    `seq`), the display saying that anyone may land a pending one; a dedication of a token with a published or a
+    pending request republishes it (call 77's condition widened) (PQP-116, PQP-117, PQP-126; ZAP-77, ZAP-78, ZAP-87;
+    review R4-C-1).
+81. The confirm call adds entries for versions not yet confirmed, and an entry that contradicts a held one is
+    `Argument`; a list is well formed when per chain each token has at most one version and each version at most one
+    token, else `Argument` at export, import and confirm; the carried list is complete for the versions listed at the
+    export, a version published and dedicated between export and import being taken as shared (the stated limit of
+    R3-S-1, a new export), and the import's display shows every listed version with its status; any handle, the spend
+    handle included, refuses a request under a version outside those its sealed store knows until it is confirmed
+    there (PQP-126, PQP-116; ZAP-87, ZAP-77; review R4-S-1).
+82. The 1,024-entry cap is enforced by `ua-rs` at export and import (`Argument`, before any parse), the confirm call
+    takes at most as many, both SDK view-key rows name it, and both `ua-rs` test lists carry 1,024 accepted and 1,025
+    refused (PQP-126, PQP-115, PQP-116; ZAP-87, ZAP-76, ZAP-77; review R4-U-1).
+83. A cosigner checks a role-3 custody attestation against the role-2 attestation it kept in its sealed store when it
+    approved that version, never one handed with the request; with none kept it shows "the version's member is not
+    verified" and approves nothing by default; the vector adds a member's own role-2 attestation handed for another's
+    version (PQP-90, PQP-116, PQP-117; ZAP-53, ZAP-77, ZAP-78; review R4-X-2).
+84. A late dedication's republication is sent once the version's `setPaymentKemKey` has landed, final by the chain's
+    rule; declined or failed, the display keeps saying payers by UA pay under the earlier version; the dedication point
+    is re-read from the `UAPaymentKemSet` event, display data absent when the logs are not served (PQP-116, PQP-117,
+    PQP-126; ZAP-77, ZAP-78, ZAP-87; review R4-S-2).
+85. Both public-deposit rows take a payee UA alone, as the hidden deposit's, with `AnonRequestNone` and
+    `AnonRequestUnverified`; both `KemVersionDedicated` tests cover the publication in both directions, the dedicated
+    pair published as control (PQP-116, ZAP-77; review R4-X-3).
 
 ## 18. Open questions for the owner
 

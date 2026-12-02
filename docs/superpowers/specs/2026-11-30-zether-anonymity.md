@@ -321,10 +321,12 @@ against harvest-now-decrypt-later.
 | View key (ruling 14, off chain) | to its holder only, on its token (the shared incoming and the full key also the UA's deliveries on every other Zether pool token, and on a `CREATOR` token those lines' withdraws, changes and hidden amounts; a per-version key only its version's, a token dedicated late from the dedication point): incoming, the notes delivered to the UA's addresses (value, label, so the depositor) and, under `CREATOR`, the withdraws, changes and hidden amounts of each received line (ruling 14); full, every note, withdraw, change and hidden amount of the UA, past and future | to everyone else as without it; an incoming key, the withdraws under `LINEAGE` |
 
 A published payment request (ZAP-54) shows everyone that its UA receives that token through the pool, under which
-version, with its `k` and `a_k`. A payment by UA alone takes the payee's address and key from the registry through the
-payer's node list: a named or default node that lies can redirect it (the contract binds no `a_k` to a UA), a risk an
-off-chain request does not carry; the deposit's confirmation says that the address was read from the registry
-(review R3-X-4).
+version, with its `k` and `a_k` (review R3-X-4). A payment by UA alone is built only from records the payer verified
+itself: the request's and the KEM record's signatures, both kept in the registry, checked under key data whose hash is
+the UA it was given (an `msig` at a structure version ≥ 1 only under ARCH-POS-15's majority option with at least three
+nodes), else `AnonRequestUnverified` with zero sends (controller call 79, review R4-X-1). A node that lies can only
+withhold the request or serve an earlier genuine one of that UA and token (or a genuine record that never landed),
+which pays the payee's own address under an earlier version, opened by its root key (the stated residue).
 
 The anonymity set is every admitted deposit not yet ragequit, for hidden deposits (no amount filter at the deposit side);
 for public ones the deposits of that denomination. A small pool or a quick withdraw links by timing. The wallet's privacy rules (ZAP-52) are in the [SDK file](2026-11-30-zether-anonymity-sdk.md).
@@ -372,14 +374,14 @@ received note, a public and a hidden-amount withdraw, a `CREATOR` pass), an inco
 with no nullifier and refusing every proving and signing call, a full handle following every line and hidden amount
 as the spend wallet's `poolRecover` does, the two traces equal except the values Q5 withholds from the full handle (the
 hidden self-deposit's value and its line's values, a `wMemo` amount on that line shown as unverified, ZAP-87; review
-X-4), and refusing a withdraw and a ragequit proof; by scope (review Z-1): a per-version key opens nothing delivered under another version, the shared key opens both, and a request under a version dedicated to another token, or for a dedicated token under another version, is refused by the SDK (`KemVersionDedicated`); a wallet restored from the seed issues no request before the dedications are confirmed by the SDK's confirm call, an empty list valid, and a view handle refuses only a version first seen after its import until it is confirmed there, the versions listed at import that no entry names being shared (`KemDedicationsUnconfirmed`, controller calls 71, 76); ZAP-53's two-seed `msig`: member A's shared key covers A's versions and shows B's as outside it (controller call 70); the late dedication (owner 2026-12-02): the token moves from version 1 to 2, the version-2 key misses the deliveries before the point, the root key sees all, and an old version-1 request still lands and is recovered by the root key, and the token's published request is republished under version 2 (controller call 77); each refusal with
+X-4), and refusing a withdraw and a ragequit proof; by scope (review Z-1): a per-version key opens nothing delivered under another version, the shared key opens both, and a request under a version dedicated to another token, or for a dedicated token under another version, is refused by the SDK (`KemVersionDedicated`); a wallet restored from the seed issues no request before the dedications are confirmed by the SDK's confirm call, an empty list valid, and any handle, the spend handle included, refuses only a version first seen outside those its sealed store knows until it is confirmed there, the versions listed at import that no entry names being shared (`KemDedicationsUnconfirmed`, controller calls 71, 76, 81); ZAP-53's two-seed `msig`: member A's shared key covers A's versions and shows B's as outside it (controller call 70); the late dedication (owner 2026-12-02): the token moves from version 1 to 2, the version-2 key misses the deliveries before the point, the root key sees all, and an old version-1 request still lands and is recovered by the root key, and the token's published request is republished under version 2 (controller call 77); each refusal with
 its positive control on the spend handle; proofs per circuit variant (all 16 withdraw keys, ZAP-9) under the product transcript and under a test
 SRS marked insecure; the forged `+ r` proofs; the transcript update check of our contribution and the generator's output
 (keys, CP bases). Added by the spec review (A-16 and the rows it names): the association tree (inserts, an exclusion,
 inserts after it, equal to a tree rebuilt from scratch with the leaf at 0); the nullifier record, `withdrawMemos` and
 deposit record packings; `deliveryHash`, `sigmaHash`, `auditorLinkHash`, `creditHash`; both digests of every entry (the
 statement and the signed, F-1), each with a non-zero unbound field where one exists (AGENTS.md's canonicalisation trap);
-the `PURPOSE_ZETHER_POOL` and payment-KEM `uaMessage` digests, `UAPaymentKemRecord`'s and `UAPaymentRequestRecord`'s typehashes (each `setPaymentRequest` check refused one at a time, a stale `seq` among them, controller call 73; a published request for token A refused when paying token B; a stored `kemPk` that does not match its `kemPkHash` refused; a payment by UA to a token with none published refused, `AnonRequestNone`; owner 2026-12-02), the role-3 custody attestation (review R3-X-2), the payment KEM root, a
+the `PURPOSE_ZETHER_POOL` and payment-KEM `uaMessage` digests, `UAPaymentKemRecord`'s and `UAPaymentRequestRecord`'s typehashes (each `setPaymentRequest` check refused one at a time, a stale `seq` among them, controller call 73; a published request for token A refused when paying token B; a stored `kemPk` that does not match its `kemPkHash` refused; a payment by UA to a token with none published refused, `AnonRequestNone`; owner 2026-12-02; the payer's verification, controller call 79: a substituted `aK`, a substituted `kemPk` with its matching hash and a record signed by a key not hashing to the UA refused, `AnonRequestUnverified`, an older genuine request served as the latest paid to the payee's own address, the residue, an `msig` payee at a structure version ≥ 1 refused without three agreeing nodes; a pending request dedicated late, republished, controller call 80; the dedication list's bounds and form, controller calls 81, 82), the role-3 custody attestation (review R3-X-2; one handed with its member's own role-2 attestation for another's version refused, controller call 83), the payment KEM root, a
 per-version seed and `deliveryKey` for both families (ZAP-54); the deposit's transfer statement under the pool `opTag` with
 `envelopeBinding = statementDigest`, and the copied pair refused by both transfer entries (E-11); a `CREATOR` line (a
 deposit with `passed = 1`, a spend, the creator's ragequit of the change; and the creator's ragequit after the payee's
@@ -670,6 +672,21 @@ version's `setPaymentKemKey`, `prior` a list, custody role 3 kept (ZAP-87, ZAP-7
 a late dedication republishes the token's published request, shown pending until it lands (ZAP-87, ZAP-77); 78
 reviews R3-N-1, R3-C-2, R3-X-2 and R3-X-4 as proposed (the node rows, ZAP-54's views and reads, ZAP-53's role 3,
 §12 and the overview's ruling 14).
+
+Controller calls 79–85 (2026-12-02, the O4 review's fourth round, `fable-R4.md`; one call for both designs each) are
+listed once in the PQZ anonymity spec's §17 and recorded in [ARCH-POS-31](../../decisions.md#ARCH-POS-31)'s Change;
+this design's side: 79 a payment by UA alone built only from verified records: `setPaymentRequest` keeps the record's
+signature by SSTORE2 (no new slot, ≈ 1,530 per byte), the payer rebuilds both digests and checks both signatures under
+key data whose hash is the UA, an `msig` at a structure version ≥ 1 only under the majority option with at least three
+nodes, `AnonRequestUnverified`, the residue a withheld or earlier genuine request paying the payee's own address, the
+redirect limit removed (ZAP-54, its §10 row, ZAP-56, ZAP-76, ZAP-77, §12); 80 a signed request kept pending until it
+lands or is dead, and a pending one republished at a late dedication (ZAP-77, ZAP-78, ZAP-87); 81 the confirm call
+adds entries, contradictions and ill-formed lists `Argument`, the carried list complete for the versions at the
+export, the import's status display, any handle refusing a version first seen (ZAP-87, ZAP-77); 82 the 1,024 cap
+enforced by `ua-rs` (ZAP-87, ZAP-76, ZAP-77); 83 role 3 checked against the cosigner's kept role-2 attestation
+(ZAP-53, ZAP-77, ZAP-78); 84 the republication sent after the version's record lands, the dedication point from the
+`UAPaymentKemSet` event (ZAP-77, ZAP-78, ZAP-87); 85 the public deposit by UA alone and the publication's
+`KemVersionDedicated` tests (ZAP-77).
 
 ## 17. Open questions for the owner
 

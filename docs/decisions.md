@@ -1468,6 +1468,35 @@ designs' `ua-rs` and SDK layers, PQP-126, PQP-116, PQP-117, ZAP-87, ZAP-77, ZAP-
   in the SDK custody rows with the cosigner's member check; a published request's disclosure and the registry-read
   address stated.
 
+Change (controller, 2026-12-02, the O4 review's fourth round, `scratchpad/anonymity-o4-review-20261202-1032/fable-R4.md`;
+controller calls 79-85 of the PQZ spec's §17; the owner may override; owner: no; status: SPECIFIED in ZAP-54, ZAP-53,
+PQP-80, PQP-90, PQP-92, both designs' `ua-rs` and SDK layers, PQP-126, PQP-115, PQP-116, PQP-117, ZAP-87, ZAP-76,
+ZAP-77, ZAP-78, both §12 texts):
+- **A payment by UA alone pays only verified records** (call 79; review R4-X-1, closed rather than stated): this amends
+  the owner Change of 2026-12-02 above, whose payer only checked the record's chain word and token. `setPaymentRequest`
+  keeps the record's signature by SSTORE2, as `setPaymentKemKey` does (its pointer packed in the request's first slot,
+  so no new slot; ≈ 1,530 state gas per stored byte [estimate]: a 64 B signature ≈ + 0.1 M, an `mldsa65` one ≈ + 5.1 M);
+  the payer rebuilds the payment KEM record's and the request record's digests from the words it read and checks both
+  signatures under key data whose hash is the UA it was given (CTR-UA-02; CTR-UA-13). For an `msig` the reader rule of
+  CTR-UA-74 ties only structure version 0 to the id, so a payee at a version ≥ 1 (or with an `msig` member at a version
+  ≥ 1, or an ERC-1271 member) is paid by UA only under ARCH-POS-15's majority option with at least three nodes. Any
+  failure is `AnonRequestUnverified` with zero sends; a payer with three or more nodes reads under the majority option
+  in every case (defence in depth). Stated residue: a node withholds, or serves an earlier genuine request or a genuine
+  record that never landed, each paying the payee's own address. The "a lying node can redirect it" limit is removed.
+- **A signed request stays pending** (call 80; review R4-C-1): the SDK keeps it until it lands or its `seq` is passed;
+  a late dedication of a token with a published or pending request republishes it.
+- **Dedication lists** (calls 81, 82; reviews R4-S-1, R4-U-1): the confirm call adds entries, a contradicting entry
+  and a list with two versions for one token or one version for two tokens of one chain are `Argument`; the carried
+  list is complete for the versions at the export (a later one is taken as shared: R3-S-1's limit) and the import
+  shows each version's status; any handle refuses a version first seen until confirmed; `ua-rs` enforces the
+  1,024-entry cap at export and import.
+- **Custody role 3** (call 83; review R4-X-2): the cosigner checks against the role-2 attestation it kept when it
+  approved the version; with none kept it shows the member as not verified and approves nothing by default.
+- **Republication order and the dedication point** (call 84; review R4-S-2): the republication is sent once the
+  version's record has landed; the point is re-read from the `UAPaymentKemSet` event, display data only.
+- **Table gaps** (call 85; review R4-X-3): a public deposit takes a payee UA alone with the hidden deposit's refusals;
+  the `KemVersionDedicated` tests cover publication in both directions.
+
 Change (owner: yes, 2026-12-02; status: SPECIFIED; review X-7 of the O4 review): a wallet may self-relay a withdraw on the user's explicit choice; the ruling is recorded once, as NODE-JOB-30's Change of 2026-12-02 (NODE-GW-03 points to it).
 
 **Source.** The O4 Change of 2026-12-02 above: owner answers to the watch-only note's §9 ([research/2026-12-02-pool-watch-only.md](research/2026-12-02-pool-watch-only.md)), its option O4 and questions Q2–Q7 as proposed.

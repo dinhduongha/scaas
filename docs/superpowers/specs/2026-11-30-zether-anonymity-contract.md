@@ -733,7 +733,7 @@ deposit. **Every verdict is provisional** until the build measures the integrate
 | Exclusion | ≈ 4.7 M (64 permutations: the old root checked and the new one computed, 2 × 2,213,903, + siblings, frontier rewrites; spec review A-12); relayed by `mtxZetherPoolExclude` + the router's pipeline ≈ 0.1 M, the siblings' calldata (1,024 B) and the holder kind's signature (a Zether Schnorr ≈ 0.15 M; an `mldsa65` holder ≈ 0.24 M on the precompile, ≈ 5.81 M cached) [estimate] | ≈ 0 (rewrites); ≈ 0.1 M for the router's nonce slot on first use | ≈ 4.7 M direct; ≈ 5.0 M relayed by a Zether UA, ≈ 10.6 M by a cached `mldsa65` | fits |
 | ASP root | ≈ 0.05 M + the ASP UA kind's signature | ≈ 0.1 M first ring slots | ≈ 0.15 M + signature | fits with a signature that fits |
 | Payment KEM record (`setPaymentKemKey`, ZAP-54) | ≈ 0.1 M + the UA kind's signature | ≈ 2.5 M (the key and signature by SSTORE2, a few slots) | ≈ 2.6 M + signature | fits with a signature that fits |
-| Published payment request (`setPaymentRequest`, ZAP-54) | ≈ 0.05 M + the UA kind's signature | ≈ 0.2–0.4 M (two to four new slots; review R3-C-1) | ≈ 0.25–0.45 M + signature | fits with a signature that fits |
+| Published payment request (`setPaymentRequest`, ZAP-54) | ≈ 0.05 M + the UA kind's signature | ≈ 0.2–0.4 M (two to four new slots; review R3-C-1) + the signature by SSTORE2, ≈ 1,530 per byte and its code account (its pointer packed, no new slot; a 64 B signature ≈ + 0.1 M, an `mldsa65` one ≈ + 5.1 M; controller call 79) [estimate] | ≈ 0.35–0.55 M + signature (64 B); ≈ 5.4 M + verify (`mldsa65`) | fits with a signature that fits |
 | Token creation with the property | `H_pool`'s hash to curve, the token's four key digests recomputed (ZAP-9, a few thousand each), the first ring slots [estimate, measured in the build] | the empty roots and the configuration slots | measured in the build (ZAP-80's deploy check) | — |
 
 **First use, itemized against the steady rows** (Codex R2-5; [estimate from measured]). The token's first hidden
@@ -790,8 +790,8 @@ struct UAPaymentKemRecord { bytes32 ua; uint8 family; uint64 version; uint8 sche
 - **Record:** scheme 1 only (ML-KEM-1024 + X25519, `kemPk = 0x01 ‖ ek (1,568) ‖ pk_X (32)`, 1,601 B, CTR-UA-32's form,
   CLI-SGN-43's combiner and checks); per `(ua, family)` its own versions and rotation, write-once in any order, never
   revoked; the registry stores the key and its hash and runs no KEM (no precompile, no verifier), and per `(ua,
-  family)` the versions in publication order (one slot each). Views: `paymentKemAt(ua, family, version)` (key and
-  hash), `paymentKemCount(ua, family)`, `paymentKemVersions(ua, family, from, n)` (n ≤ 100, in publication order) and
+  family)` the versions in publication order (one slot each). Views: `paymentKemAt(ua, family, version)` (key,
+  hash and the record's signature, kept after the key; controller call 79), `paymentKemCount(ua, family)`, `paymentKemVersions(ua, family, from, n)` (n ≤ 100, in publication order) and
   `paymentKemLatest(ua, family)` (the last published, not the highest number). A restored wallet finds its own versions
   by count and pages (a read keyed by its own UA, ZAP-56), sparse and out-of-order ones included (Codex ALL-9). These
   views and the version list are part of the shared record; the PQZ anonymity spec's PQP-80 takes them with family 2.
@@ -842,8 +842,8 @@ struct UAPaymentKemRecord { bytes32 ua; uint8 family; uint64 version; uint8 sche
   binds the publication order (controller call 73, review R3-C-1). **Signing:** `uaMessage(kind, PURPOSE_PAYMENT_KEM, digest)`, `digest` the
   record's EIP-712 digest under the registry's portable domain, as the KEM record; any UA that may publish a payment KEM
   record may publish a request; an `msig`'s cosigners approve one only with the building member's custody attestation
-  (role 3, `recordDigest` the request record's digest), and only when that member is the one whose role-2 attestation
-  made the request's KEM version (ZAP-53, PQP-90; review R3-X-2). **The write entry:**
+  (role 3, `recordDigest` the request record's digest), and only when that member is the one named by the role-2
+  attestation the cosigner kept when it approved the request's KEM version (ZAP-53, PQP-90; reviews R3-X-2, R4-X-2). **The write entry:**
   `setPaymentRequest(bytes32 ua, uint8 family, bytes32 chainUid, address token, uint32 seq, uint64 kemVersion, uint32 k,
   bytes aK, IUARegistry.UASig sig)` (selector `0x55904983` [computed from this canonical signature]) on the registry,
   anyone, no fee (as `setPaymentKemKey`: the signature is the authority, so a
@@ -855,30 +855,51 @@ struct UAPaymentKemRecord { bytes32 ua; uint8 family; uint64 version; uint8 sche
   `paymentRequestCount(ua, family, token)` (`UAPaymentRequestSeq`): the order is per `(ua, family, chainUid, token)`,
   `chainUid` this chain's own, so a record signed and never landed (a gateway that answered an error, a relayer that
   kept it) dies once another lands for that token, and a landed one is never replayed, with no used-key slot
-  (controller call 73, review R3-C-1); the signature over `uaMessage(kind, PURPOSE_PAYMENT_KEM, digest)`
+  (controller call 73, review R3-C-1); one with no successor stays landable by anyone, so the SDK keeps it as pending
+  until it lands or dies (ZAP-77, PQP-116; controller call 80, review R4-C-1); the signature over `uaMessage(kind, PURPOSE_PAYMENT_KEM, digest)`
   (`UAUnauthorized`). The registry checks no derivation (it runs no pool hash): `a_k`'s match to the version is the
   issuing wallet's same-seed check before it signs (ZAP-53, PQP-90), and the words' range is the payer's (ZAP-76's and
-  PQP-115's wire-form checks). Effects: the record appended to the per-`(ua, family, token)` list in publication order,
-  write-once, never revoked (as the version list); event `UAPaymentRequestSet(ua, family, token, seq, kemVersion, k)`.
+  PQP-115's wire-form checks). Effects: the record and its signature appended to the per-`(ua, family, token)` list in publication order, write-once, never
+  revoked (as the version list); the signature by SSTORE2, as `setPaymentKemKey` keeps its own, so every reader re-verifies
+  the record (controller call 79, review R4-X-1); event `UAPaymentRequestSet(ua, family, token, seq, kemVersion, k)`.
   **Views:** `paymentRequestCount(ua, family, token)`, `paymentRequests(ua, family, token, from, n)` (n ≤ 100, in
-  publication order, each `(kemVersion, k, aK)`) and `paymentRequestLatest(ua, family, token)` (the last published,
-  the one a payer by UA uses; at count 0 it returns `(0, 0, "")`, the empty `aK` marking none, since a published
-  `aK` is never empty; review R3-C-2). **Storage and gas** [estimate]: per request two slots (`kemVersion ‖ k` packed,
-  `aK` inline) for family 1, three for family 2, and the list's length slot on a token's first request (`seq` is the
-  index, not stored): two to four new slots, ≈ 0.2–0.4 M of state (≈ 97,920 per new slot) plus ≈ 0.05 M regular and
-  the UA kind's signature; the list's slots sit at a pinned layout (a `test/v2/layout/` row and `ua-rs`'s layout
+  publication order, each `(kemVersion, k, aK, sig)`) and `paymentRequestLatest(ua, family, token)` (the last published,
+  the one a payer by UA uses; at count 0 it returns `(0, 0, "", "")`, the empty `aK` marking none, since a published
+  `aK` is never empty; review R3-C-2). **Storage and gas** [estimate]: per request two slots (`kemVersion ‖ k ‖ sigPtr`
+  packed, 8 + 4 + 20 B, and `aK` inline) for family 1, three for family 2, and the list's length slot on a token's first
+  request (`seq` is the index, not stored): two to four new slots, ≈ 0.2–0.4 M of state (≈ 97,920 per new slot), plus
+  the signature by SSTORE2 at ≈ 1,530 per byte and its code account's creation (controller call 79: its pointer packed,
+  so no new slot; a 64 B signature ≈ + 0.1 M, an `mldsa65` one, 3,309 B, ≈ + 5.1 M), plus ≈ 0.05 M regular and the UA
+  kind's signature verify; the list's slots sit at a pinned layout (a `test/v2/layout/` row and `ua-rs`'s layout
   constants when built), since the payer reads them as storage words; the entry adds
-  ≈ 1–2 KB to the registry's runtime, held to the size gate when built (a split is the owner's). Its row is in §10.
-  **The payer by UA** (ZAP-56, PQP-92): reads what `paymentRequestLatest(payee, family, token)` and `paymentKemAt(payee,
-  family, kemVersion)` return, as storage words at the pinned layout under ARCH-POS-15's decryption-read rule
-  (CLI-SDK-10: words, never views; a lying node could substitute a key and an address of its own), refuses a token
-  with none published (`AnonRequestNone`, zero sends) and a key whose `keccak256` is not the stored `kemPkHash`
-  (`KemHashMismatch`), builds the request form with `chainUid` the word of the registry it read and `token` the one it
-  asked (the storage holds neither), checks `aK` as the request's wire form, and pays as on an off-chain request; the
-  form's `AnonRequestForeign` refusal is that form's, used to pay another token or chain (review R3-C-2). The address
-  comes from the registry through the payer's node list: a named or default node that lies can redirect the payment
-  (the contract binds no `a_k` to a UA), a risk an off-chain request does not carry; the deposit's confirmation says
-  that the address was read from the registry (review R3-X-4). **With per-version keys** (ZAP-87, PQP-126): a payment
+  ≈ 1–2 KB to the registry's runtime (the SSTORE2 write is `setPaymentKemKey`'s, so keeping the signature adds
+  little), held to the size gate when built (a split is the owner's). Its row is in §10.
+  **The payer by UA** (ZAP-56, PQP-92; controller call 79, review R4-X-1): a payment by UA alone is built only from
+  records the payer verified itself, never from a node's word. It reads what `paymentRequestLatest(payee, family,
+  token)` and `paymentKemAt(payee, family, kemVersion)` return, each record with its signature, as storage words and
+  SSTORE2 code at the pinned layout under ARCH-POS-15's decryption-read rule (CLI-SDK-10: words, never views), refuses
+  a token with none published (`AnonRequestNone`, zero sends) and a key whose `keccak256` is not the stored
+  `kemPkHash` (`KemHashMismatch`), rebuilds both digests from the words read (the `UAPaymentKemRecord` with `kemPkHash
+  = keccak256(kemPk)`; the `UAPaymentRequestRecord` with `chainUid` the pinned chain's word, `token` the one it asked,
+  `seq` the index read; the storage holds neither of the first two) and checks both signatures over `uaMessage(kind,
+  PURPOSE_PAYMENT_KEM, digest)` under key data whose hash is the UA it was given (CTR-UA-02: a native id is its key,
+  any other id `keccak256(keccak256(kind_tag) ‖ key_data)`, so key data read from any node is checked against the id;
+  no key rotates inside a UA, CTR-UA-13), by `ua-rs`'s portable record checks (ZAP-76). **An `msig` payee**
+  (CTR-UA-74's reader rule, steps 1 to 5): the stored signature's tag names the structure version; at version 0 the
+  reader checks `uaOf(0x0120, bytes(s)) == ua`, so the structure needs no trust in the read; at a version ≥ 1 the
+  structure `msigAt` returns is state the id does not commit to (the update's signatures are not kept on chain), as
+  is an `msig` member at its own version ≥ 1 and a member that verifies by ERC-1271 (a call into the contract
+  wallet's state), so for such a payee the reads run under ARCH-POS-15's agreement option with at least three nodes
+  (a strict majority at one block), else the payment is refused. Any failure (a signature that does not verify, key
+  data that does not hash to the UA, a structure not tied to the id without that agreement, a malformed tag) is
+  `AnonRequestUnverified`, zero sends. A payer whose list holds three or more nodes reads under the agreement option
+  in every case (defence in depth; the signatures are the guard). It then builds the request form (`chainUid` and
+  `token` as above), checks `aK` as the request's wire form, and pays as on an off-chain request; the form's
+  `AnonRequestForeign` refusal is that form's, used to pay another token or chain (review R3-C-2). **What a lying
+  node can still do** (the stated residue): withhold (`AnonRequestNone`, or a read that fails) or serve an earlier
+  genuine request of that UA and token, or a genuine record that never landed; each is signed by the UA, so the
+  payment goes to the payee's own address, under an earlier version, opened by the root key; no node chooses where
+  the value goes. **With per-version keys** (ZAP-87, PQP-126): a payment
   through a published request falls under its version; a token's dedication (token → version) covers its published
   request as it covers its off-chain requests, so a separate receiving channel is a token-dedicated version the user
   publishes under, with no second dimension (controller call 74, review R3-X-1); a dedication made after the token's
@@ -888,7 +909,13 @@ struct UAPaymentKemRecord { bytes32 ua; uint8 family; uint64 version; uint8 sche
   negatives** (ZAP-79, PQP-119): the record's typehash and digest; each check above refused one at a time against an
   accepted record, a stale `seq` among them (a record signed at count `n` refused once another landed at `n`); a
   token with none published refused by the payer; a published request for token A refused when paying
-  token B; a `kemPk` that does not match its `kemPkHash` refused. No circuit or delivery-record change.
+  token B; a `kemPk` that does not match its `kemPkHash` refused; the payer's verification (controller call 79,
+  review R4-X-1): an `aK` substituted in an otherwise genuine record, a `kemPk` substituted with its matching hash,
+  and a record signed by a key whose data does not hash to the UA, each refused (`AnonRequestUnverified`) beside the
+  honest read; an older genuine request of that UA and token served as the latest verified and paid to the payee's
+  own address, recovered by its root key (the residue, asserted), and the same record rebuilt for another token or
+  chain word refused; an `msig` payee at structure version 0 verified from one node, at a version ≥ 1 refused with
+  fewer than three nodes and verified with three that agree. No circuit or delivery-record change.
 - **The family-labelled delivery KDF:** `deliveryKey(family, kemSecret, chainUid, token, anchor) = HKDF-SHA256(ikm =
   kemSecret, salt = ∅, info = "SCAAS-POOL-DELIVERY-V1" ‖ u8(family) ‖ chainUid (32) ‖ token (20) ‖ anchor, L = 32)`,
   `anchor` the family's fixed-length anchor, a digest in state the payer knows before inclusion (`zether-pool`: the

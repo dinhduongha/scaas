@@ -38,15 +38,20 @@ the registry's portable domain: `role` 1 a deposit (`recordDigest` its signed di
 request only with an attestation that verifies under that member's registered key, names a member of that `msig`, and
 carries the exact digest it is asked to sign; the member it shows comes from the verified attestation, never from the
 proposal text. For a published request (role 3) it also refuses an attestation whose member is not the one that made
-the request's KEM version (the member the version's role-2 attestation names, handed beside it and checked against the
-registry's record of that version): another member's `a_k` under that version yields notes nobody opens and rebuilds,
-funds lost, not stolen (review R3-X-2). The display states apart who can spend (a self-deposit: the attesting member
+the request's KEM version: the member named by the role-2 attestation this cosigner kept in its sealed store when it
+approved that version (ZAP-78), never one handed with the request, since any member can sign a role-2 attestation
+naming itself for any registered version; a cosigner that kept none for that version (one that joined later, or a
+restored device) shows "the version's member is not verified" and approves nothing by default (controller call 83,
+review R4-X-2). Another member's `a_k` under that version yields notes nobody opens and rebuilds, funds lost, not
+stolen (review R3-X-2). The display states apart who can spend (a self-deposit: the attesting member
 alone, by its spend key; a deposit for another owner: the payee; a published request: the attesting member alone, for
 everything paid to the published address, ruling 5) and who can recover or ragequit (the `msig` authorizes a ragequit by its threshold; the
 attesting member's wallet alone holds the opening and the creator memo key). Vector: cosigner B receives the correct
 transaction with the proposal naming member C while A attested: B shows A; an attestation naming C signed by A, and
 one bound to another record digest, are refused; for role 3, one bound to another request record's digest, and A's
-attestation for a request under a version B made, are refused (review R3-X-2). Field elements: `F_s(info) =
+attestation for a request under a version B made, are refused (review R3-X-2), and so is B's role-3 attestation for a
+request under A's version handed with B's own role-2 attestation for that version, the cosigner holding A's
+(review R4-X-2); a cosigner holding no role-2 attestation for the version shows its member as not verified. Field elements: `F_s(info) =
 OS2IP(HKDF-SHA256(ikm = s, salt = ∅, info, L = 64)) mod r` (64 bytes as CTR-ZTH-30, so the bias is negligible);
 on a result 0, `u32be(c)` is appended to `info`, `c` from 1 up, until it is non-zero; a vector at each. **Three
 branches per token** (owner 2026-12-02, the overview's ruling 14, option O4): `poolSeed` itself is the spend key's,
@@ -150,9 +155,13 @@ under the shared version stay usable (a request has no expiry or amount field, Z
 state for it) and are delivered under it, so the user re-issues a request under the dedicated version to each payer;
 from the dedication the wallet issues no new request for the token under the shared version. A token with a
 published request keeps it as `paymentRequestLatest` (write-once), so payers by UA would keep paying under the earlier
-version: the wallet republishes the token's request under the dedicated version (one `setPaymentRequest`, a
-transaction the user confirms), and its display says that payers by UA pay under the earlier version until that
-request lands (controller call 77, review R3-X-3). No funds are at risk: the
+version, and a signed request still pending (ZAP-77: kept until it lands or its `seq` is passed; anyone may land it)
+would land under it: for a token with a published or a pending request the wallet republishes the token's request
+under the dedicated version (one `setPaymentRequest`, a transaction the user confirms), sent once the version's
+`setPaymentKemKey` has landed, final by the chain's rule (the registry refuses a request under an unpublished
+version, `UAPaymentRequestVersion`); until that request lands, and while the user declines it or its send fails, the
+display says that payers by UA pay under the earlier version (controller calls 77, 80, 84; reviews R3-X-3, R4-C-1,
+R4-S-2). No funds are at risk: the
 spend key and the root view keys see every version. The wallet's default: dedicate at the token's first payment
 request when the user wants a per-token key. **The dedications never rest on one device's memory** (controller call
 71, review R2-Z-2): the registry shows how many versions a UA has, never which token uses which, except through a
@@ -161,9 +170,18 @@ handle that holds no dedication list, issues no payment request until the user h
 for every version the registry lists (an empty list is a valid answer), by the SDK's confirm call
 (`KemDedicationsUnconfirmed`, ZAP-77); a view-key export carries the dedication entries of its scope (every entry for
 the shared and the full key, those of its version for a per-version key), so a view handle refuses a request that
-breaks them. The carried list is complete for the versions the registry lists when the handle imports: such a version
-no entry names is shared and needs no confirmation; only a version first seen by a later re-read is refused until the
-user confirms it on that handle (controller call 76, review R3-S-1). `ua-rs` carries the entries and decides none of these refusals:
+breaks them. The carried list is complete for the versions the registry listed at the export: a version the import
+lists that no entry names is taken as shared, and the import's display shows every listed version with its status
+(dedicated to a token by a carried entry, or shared) before the handle issues; a version published and dedicated
+between the export and the import is taken as shared, the stated limit of review R3-S-1 (a new export). Any handle,
+the spend handle included (the original wallet when another device of the same seed published a version, or a
+restored one), refuses a request under a version first seen, by its scan's or the issuance's read of
+`paymentKemVersions`, outside the versions its sealed store knows (its own publications, its last confirmation or
+its import), until the user confirms it there (controller calls 76,
+81; reviews R3-S-1, R4-S-1). The confirm call adds entries for versions not yet confirmed; an entry that contradicts
+one the handle holds is `Argument`. **A well-formed list** (controller call 81, review R4-S-1): per chain at most one
+version per token and one token per version; a list that breaks it is `Argument` at export, at import and at
+confirm. `ua-rs` carries the entries and decides none of these refusals:
 the SDK keeps the list and refuses (ZAP-77, ZAP-78; review R2-X-2). **Calls** (beside ZAP-74's):
 `poolViewKeyExport(ua, chainUid, token, tier, version, dedications)` (`version` names a per-version incoming key, none the shared
 one or the full key; `dedications` the entries of its scope, from the SDK's store) on the spend handle, on a full handle for either incoming key, or on a shared incoming handle for
@@ -185,8 +203,9 @@ limit). **Wire form:** `tier` (`u8`,
 1 or 2), `scope` (`u8`, 0 shared, 1 one version; 1 only with tier 1), `ua` (32 B), `chainUid` (32 B), `token` (20 B),
 `seed` (32 B, `ivkSeed`, `ivkSeed_v` or `fvkSeed`), `key` (32 B, `o` or `ak`, `Fr32be`), then for scope 0 `kemRoot`
 (32 B, ZAP-54's root) and for scope 1 `version` (`u64`) and `paymentKemSeed` (96 B, ZAP-54's per-version seed); then
-`dedications`: a count (`u16`; the SDK's cap 1,024 entries, `Argument` above it) and per entry `chainUid` (32 B),
-`token` (20 B) and `version` (`u64`), 60 B; its length is fixed by `scope` and the count, checked before any parse; a
+`dedications`: a count (`u16`; at most 1,024 entries, enforced by `ua-rs` at export and at import, `Argument`
+above it, before any parse; the SDK's confirm call takes at most the same number; controller call 82, review R4-U-1)
+and per entry `chainUid` (32 B), `token` (20 B) and `version` (`u64`), 60 B; its length is fixed by `scope` and the count, checked before any parse; a
 scope-1 entry naming another version is refused (`Argument`). The dedication point and the earlier versions stay in
 the exporting wallet's sealed store as display data (ZAP-78), never in the bytes: no check reads them and an importer
 could not verify them (controller call 75, review R3-U-1); the importing device shows that the key may miss a
@@ -308,7 +327,14 @@ controller call 64), `k` (`u32`), `a_k` (32 B, `< r`). A resend (ZAP-54's import
 `kemCt` (1,600 B), `sealed` (93 B). A published request (ZAP-54) read from the registry as storage words at the pinned layout (review R3-C-2): the
 payer builds the request form above with `chainUid` the word of the registry it read, `token` the one it asked, and
 the record's `kemVersion`, `k`, `aK` and that version's key, and runs the same checks (`a_k < r`, `kemPk` against the
-stored `kemPkHash`); the chain-word and token check is the built form's, when it is used to pay another pool. A view key: ZAP-87's form. ZAP-79's delivery and derivation rows carry each form and its malformed variants (every field one
+stored `kemPkHash`); the chain-word and token check is the built form's, when it is used to pay another pool. Before
+it, the published-request check (controller call 79, review R4-X-1; ZAP-54's payer rule): both digests rebuilt from
+the words read (`seq` the index read) and both stored signatures verified over `uaMessage(kind,
+PURPOSE_PAYMENT_KEM, digest)` under key data whose hash is the payee's UA, by the portable record checks `ua-rs`
+already has (`ua_portable::check_*`, and `check_*_current` with CTR-UA-74's reader rule for an `msig`), the caller
+passing whether its reads agreed under ARCH-POS-15's majority option with at least three nodes (an `msig` at a
+structure version ≥ 1, or with an ERC-1271 member, refused without it); any failure `AnonRequestUnverified`, nothing
+built. A view key: ZAP-87's form. ZAP-79's delivery and derivation rows carry each form and its malformed variants (every field one
 byte short and one long). **Tests** (review U-13): each guard of this layer has a negative that can fail, beside its
 positive control, and a killed mutant run through `scripts/mutant_guard.py`: the issuance check (ZAP-53's two-member
 vector), the custody attestation check (ZAP-53's vector), the display check (a shown term that differs from the
@@ -319,7 +345,13 @@ calls against ZAP-79's rows; the view keys (ZAP-87): an export refused unconfirm
 published requests (owner 2026-12-02): the issuance check before signing a `UAPaymentRequestRecord` (a request whose
 `a_k` comes from another seed refused, the own one signed), a published request for token A refused when paying token
 B, a stored `kemPk` that does not match its `kemPkHash` refused (the matching record paid); the role-3 custody
-attestation (ZAP-53's vector: another request digest, another member's version, refused; review R3-X-2). `ua-rs`'s derivation and delivery vector tests also run on wasm32 under Node, through
+attestation (ZAP-53's vector: another request digest, another member's version, refused; review R3-X-2; a member's
+own role-2 attestation handed for another's version refused against the kept one, review R4-X-2); the published-request
+check (ZAP-54's vectors, review R4-X-1): a substituted `aK`, a substituted `kemPk` with its matching hash and key data
+of another UA, each refused beside the honest read, an older genuine request verified (the residue), an `msig` at
+version ≥ 1 refused without agreement; the dedication count (review R4-U-1): 1,024 entries accepted and 1,025
+refused, at export and at import; a list with two versions for one `(chainUid, token)` and one with one version for
+two tokens of one chain refused at import (review R4-S-1). `ua-rs`'s derivation and delivery vector tests also run on wasm32 under Node, through
 the harness of the FN-DSA gate ([CLI-UAL-66](../../clients/ua-libraries.md#CLI-UAL-66)). Every signer wrapper (`ua-c`, `ua-cxx`,
 `ua-qt`, `ua-cs`, `ua-py`, `ua-go`, `ua-dart`, `ua-dart-frb`) adds the builders, digests and signing calls beside its
 Zether calls (a facade adds custody and the ABI, no cryptography, [CLI-UAL-06](../../clients/ua-libraries.md#CLI-UAL-06))
