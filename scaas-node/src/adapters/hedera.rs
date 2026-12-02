@@ -925,11 +925,11 @@ mod tests {
             ..Default::default()
         })
         .await;
-        a.start_check().await.expect("a pruned RPC trusts the pin");
+        a.start_check().await.expect("block 0 derives the pin");
     }
 
     /// Review P5 m1: with a pinned chain_uid, an RPC that errors on block 0 keeps the lane stopped, never the node: the
-    /// lane asks again with backoff and starts once block 0 reads (here pruned, so the pin is trusted).
+    /// lane asks again with backoff and starts once block 0 reads (here block 0 derives the pin).
     #[tokio::test]
     async fn a_block_zero_rpc_error_keeps_the_lane_stopped_and_retries() {
         let err = json!({"code": -32603, "message": "block 0 unavailable"});
