@@ -544,8 +544,8 @@ simulation.** Status: **SPECIFIED**.
   | `mtxPoolPostAspRoot` (PQP-38) | `call`, the pool token, direct (no envelope; PQP-124) | `auth` of `aspUA` | none | `a.validUntilBlock` | the UA nonce `(aspUA, batch, nonce)` |
   | `mtxPqzPoolExclude` ([CTR-GOV-34](../decisions.md#CTR-GOV-34)), forwarding to the token's direct entry `poolExclude` (PQP-37) | `ua_metatx` on the chain's `GovernanceRouter` ([NODE-JOB-19](#NODE-JOB-19)); never a token row, the lane holds no role | the `FREEZE` holder's router op | none | none (`valid_until_block` NULL: the entry carries no block bound; the router op's signed `validUntil` is its time bound) | the router op's nonce |
 
-  The `call` rows need the namespace's `allow_call` ([NODE-JOB-09](#NODE-JOB-09)), except the unsigned ones, which
-  the gateway's door also takes into `~gateway` ([NODE-GW-03](gateway.md#NODE-GW-03), controller call 65); the pool
+  The `call` rows need the namespace's `allow_call` ([NODE-JOB-09](#NODE-JOB-09)), except the unsigned ones and the Zether signed
+  ones, which the gateway's door also takes into `~gateway` ([NODE-GW-03](gateway.md#NODE-GW-03), controller calls 65, 69); the pool
   token keeps its own replay protection by these records.
 
   **Zether pool rows** (the Zether anonymity design's ZAP-84 and ZAP-57; controller call 65; SPECIFIED, nothing built).
@@ -604,8 +604,8 @@ simulation.** Status: **SPECIFIED**.
   or at the gateway's door under [NODE-GW-01](gateway.md#NODE-GW-01)'s fee-0 rule ([NODE-GW-03](gateway.md#NODE-GW-03),
   controller call 65), never from the mesh. **Zether:** a withdraw only when its `relayer` is this node's fee recipient
   and its `fee` at or above its quote, and a hidden deposit only when `t.beneficiaryUA` is and the transfer's inner fee
-  is (the Zether design's ZAP-57; `POOL_FEE_BELOW_QUOTE` otherwise); its signed rows pay nothing (fee 0) and are taken
-  from a namespace. `GET /v1/info` lists per pool token the minimum `fee`,
+  is (the Zether design's ZAP-57; `POOL_FEE_BELOW_QUOTE` otherwise); its other signed rows pay nothing (fee 0) and are taken
+  from a namespace or at the gateway's door under NODE-GW-01's fee-0 rule (controller call 69). `GET /v1/info` lists per pool token the minimum `fee`,
   `feeB`, `feeL` it takes and its `pool_release_margin_blocks` ([NODE-JOB-32](#NODE-JOB-32)); lane caps and quotes apply
   [NODE-JOB-34](#NODE-JOB-34)'s gas fit.
 - **Admission: one claim per operation.** A claim `(chain_key, token, class, key)` in `pool_spend_claim`

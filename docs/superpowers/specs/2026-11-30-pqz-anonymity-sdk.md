@@ -464,7 +464,8 @@ any own note, spent or not** (only one of them can ever be spent; it keeps such 
 (c), restored in this form after Fable's re-review R-2, which showed the index alone did not make nullifiers unique);
 keeps pool notes in the device vault. **Another relayer** (review Z-5): a withdraw's `ctx` binds its relayer (PQP-26),
 so its bytes are refused by every other relayer; on a refusal or a timeout the SDK builds again for the next relayer
-of its list (a fresh salt, `ctx` bound to that relayer, a new proof) and keeps both attempts as one operation until one
+of its list (a fresh salt, `ctx` bound to that relayer, a new proof; each new fee shown and confirmed again unless the
+first confirmation covered the whole relayer list at one fee, review R3-Z-1) and keeps both attempts as one operation until one
 lands or each expires at its block bound (one nullifier: at most one lands), the earlier attempt shown as still live;
 a relayer-bound entry is never sent as the same bytes to another gateway (the exception to PQP-117's write rule).
 **A committed fee below every quote** (review P-2): `feeB` and `feeL` are fixed at the first spend (§6), so after a
@@ -474,8 +475,10 @@ step B and the link may carry `relayer = 0`, and anyone may then send them; thei
 step-A or nullifier record, so the SDK may send them from the recipient's own account, or from an account the user
 names, after showing what that links (§13); else it waits for a later quote. On an `OFFCHAIN` token that
 continuation's `poolNoteOut` request needs the recipient's `requestSig` (VS-3), so there the exit is a send from the
-recipient's own account (its wallet signs the request, PQP-102), or the recipient's wallet handed the continuation; a
-payout to another party whose wallet is not the spender's waits for a later quote (review P-R2-1; test: an `OFFCHAIN`
+recipient's own account (its wallet signs the request, PQP-102), or the recipient's wallet handed the continuation; or an
+account the user names, bound as that continuation's own `relayer`, which signs its request (VS-3 accepts the bound
+relayer's `requestSig`) and sends it, after showing what that links (§13; review P-R3-1); otherwise a payout to another
+party waits for a later quote (review P-R2-1; test: an `OFFCHAIN`
 payout to another UA offers only those exits). No other own-account send of a spend exists.
 
 ## 20. Client behaviour toward the verifier service (SPECIFIED)
@@ -707,7 +710,7 @@ produced it.
   received before 12:02, the second fetched at 12:03 by `GET /v1/pqz-verify/{requestId}`, the verdict assembled with no
   new request signature; the same through a store with the client restarted between 12:02 and 12:03, the second part
   fetched by `getResult(writer, requestId)` from the kept request; a signer answering `202`, restarting and then finalising
-  the record `refused VERIFIER_FAULT` (VS-22: the durable record survives the restart): a renewal with a fresh `requestSig`, one verdict (review P-R2-2); a final `refused` record
+  the record `refused VERIFIER_FAULT` (VS-11, VS-23: the durable record survives the restart): a renewal with a fresh `requestSig`, one verdict (review P-R2-2); a final `refused` record
   `RPC_UNAVAILABLE`: a new request with another `expiresAt`, and the same request never sent again (its record answers
   it); a verifier switch A (epoch 7) → B (epoch 8) at 12:01 before the first result: the late A result discarded, B's
   verdict used; D-V11's two service pins (VS-11, VS-22): the same proof, service and `verdictValidUntil` across a
@@ -755,7 +758,7 @@ does not match):
 | scanning | `pqz_anon_scan`, `pqz_anon_notes` | token; under `NAMED_ASP` each posted root's leaf list from the caller, with its size limit (PQP-92) | notes and their states (PQP-117) | `AspListRefused` (local, the list dropped, PQP-92) |
 | a replacement opening | `pqz_anon_import_opening` (payee), `pqz_anon_resend_opening` (payer: the opening sealed to the request's custody version, PQP-39) | token, the opening or the delivery's position | the merged note; the bytes for any off-chain channel | `OpeningRefused` (local only, PQP-92) |
 | payment KEM version | `pqz_anon_publish_kem` | own UA, version | operation (PQP-80; the registry's `setPaymentKemKey`, relayed by the gateway's registry writes, [NODE-GW-03](../../node/gateway.md#NODE-GW-03)) | — |
-| group custody (PQP-90, PQP-112; review X-6) | `pqz_anon_custody_attest` (the building member), `pqz_anon_custody_check` (each cosigner, before it approves the group's deposit or KEM version) | the `msig`, the role (1 the deposit, 2 the family-2 KEM record) and the record's digest; the attestation | the `PqzPoolCustody` attestation; the attesting member, shown with who can spend, recover and ragequit (PQP-90) | `CustodyAttestationRefused` (it does not verify under the member's registered key, names no member of that `msig`, or carries another digest than the one asked (PQP-90's vector; review R2-X-3; the cosigner approves nothing) |
+| group custody (PQP-90, PQP-112; review X-6) | `pqz_anon_custody_attest` (the building member), `pqz_anon_custody_check` (each cosigner, before it approves the group's deposit or KEM version) | the `msig`, the role (1 the deposit, 2 the family-2 KEM record) and the record's digest; the attestation | the `PqzPoolCustody` attestation; the attesting member, shown with who can spend, recover and ragequit (PQP-90) | `CustodyAttestationRefused` (it does not verify under the member's registered key, names no member of that `msig`, or carries another digest than the one asked (PQP-90's vector; review R2-X-3); the cosigner approves nothing) |
 | issuer and ASP | `admin::pqz_anon_exclude`, `admin::pqz_anon_post_asp_root` | token, deposit number and `ref`; root | operation (direct, or the router's `mtxPqzPoolExclude`, CTR-GOV-34) | — |
 | auditor | `pqz_anon_audit_scan`, `pqz_anon_audit_export`, `pqz_anon_audit_import` | token; the export | amounts, endpoints and links read; the three unread cases of PQP-36 | — |
 

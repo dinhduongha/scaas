@@ -561,7 +561,7 @@ Added by the contract-layer review's fix round (2026-12-01; 45 and 46 confirmed 
     added to `PI(ζ)`, batched into the opening), over the spike's PLONK verifier as built (ZAP-38, ZAP-70; L0/L1
     review Z-2; the owner may override).
 
-Controller calls 64–68 (2026-12-02, the L4 SDK review; one call for both designs each, 67 Zether only) are listed once
+Controller calls 64–69 (2026-12-02, the L4 SDK review; one call for both designs each, 67 Zether only) are listed once
 in the PQZ anonymity spec's §17 and recorded in [ARCH-POS-31](../../decisions.md#ARCH-POS-31)'s Change; this design's
 side: 64 the payee's key in the request, nothing read keyed by a destination (ZAP-54, ZAP-56, ZAP-76); 65 the gateway
 door for the pool entries (ZAP-57, ZAP-77); 66 the proof's root at the head, the rest at a final block (ZAP-56,
