@@ -40278,8 +40278,9 @@ class AccountImpl extends RustOpaque implements Account {
   /// The quote of `write` by its payer (spec §13.3): its gas (controller call, owner auto-run 2026-11-19: where the gas table
   /// has the write's rows, the gas limit max(the estimate of its calldata, the table's) and the regular bound the table's
   /// plus the estimate's excess over it, review B-1;
-  /// else the estimate, whole), the chain's and the SDK's caps (a registration step also half the block gas limit, owner
-  /// 2026-11-20), the payer's nonce. Quote a later step only after the one before it landed (its estimate reverts before).
+  /// else the estimate, whole), the chain's and the SDK's caps (a registration step also 66 % of the block gas limit, owner
+  /// 2026-11-20, 2026-12-02), the payer's nonce. Quote a later step only after the one before it landed (its estimate
+  /// reverts before).
   /// `PreparedUnknown`, `GasAboveTxCap`, `GasAboveBlockShare`, `GasCountUnknown` (an `msig` above the counts measured),
   /// `FeeAboveCap`.
   Future<SubmitQuote> quoteRegistryWrite({required ArcRegistryWrite write}) =>

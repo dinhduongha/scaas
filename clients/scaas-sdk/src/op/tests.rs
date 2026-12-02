@@ -3684,8 +3684,9 @@ async fn bls_multi_register_quote_by_n() {
         .await
         .unwrap();
     sent_txs(&big, 1).await;
-    // T26 B2-3: a chain without a per-transaction cap holds the registration to half its block gas limit, at the quote and at
-    // `register_bls_multi`, before anything is signed; the control above (200 M, a cap of 2^24) sent it
+    // T26 B2-3: a chain without a per-transaction cap holds the registration to 66 % of its block gas limit (owner 2026-12-02,
+    // was half), at the quote and at `register_bls_multi`, before anything is signed; the control above (200 M, a cap of
+    // 2^24) sent it
     let uncapped = setup(0, |p, l| {
         p.registry = Some(REGISTRY.into());
         p.gas_opt_in = vec![gas::REFERENCE.into()];
@@ -3700,8 +3701,16 @@ async fn bls_multi_register_quote_by_n() {
         .quote_register_bls_multi("local".into(), d64.clone(), payer(&uncapped))
         .await
         .unwrap();
-    let half = q.gas_limit * 2 - 2;
-    uncapped.chain.lock().unwrap().block_gas_limit = half;
+    // the smallest block whose 66 % (rounded down) reaches the gas limit quotes it (the control); one below is refused
+    let fits = (q.gas_limit * 100).div_ceil(66);
+    uncapped.chain.lock().unwrap().block_gas_limit = fits;
+    uncapped
+        .sdk
+        .op()
+        .quote_register_bls_multi("local".into(), d64.clone(), payer(&uncapped))
+        .await
+        .unwrap();
+    uncapped.chain.lock().unwrap().block_gas_limit = fits - 1;
     assert_eq!(
         code(
             uncapped
