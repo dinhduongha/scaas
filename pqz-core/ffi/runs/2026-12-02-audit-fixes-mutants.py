@@ -320,6 +320,12 @@ M = [
         [(FFI + "src/memo.rs", "        || memo.len() > memo_len(203)\n", "")],
         MEMO_OPEN,
     ),
+    # item 5 (c), M16 (Fable A-3): gen_set.py's s_aud bound by the hint study's record
+    (
+        "M16 gen_set.py: s_aud above the hint study's largest passing s accepted",
+        [("pqz-core/params/sets/gen_set.py", "return (s_aud <= int(m[1]) and 4 <= int(m[2])) or", "return True or")],
+        (["python3", "-I", "pqz-core/params/sets/gen_set.py", "--all", "--check"], "."),
+    ),
 ]
 
 if sys.argv[1:] == ["check"]:
