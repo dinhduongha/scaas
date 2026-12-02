@@ -97,7 +97,7 @@ A duplicate returns `200` with the stored state (idempotent).
 | Route | Body / answer | Accept checks, in order |
 |---|---|---|
 | `GET /v1/gateway` | above | — |
-| `POST /v1/op {chain, op}` (EVM, typed-signing N1; the merged entries ua-mtx-merge T15) | `202 {"status":"queued"}` | `op` = one `mtx*` [named entry](job-api.md#named-entries) on a **registered token**, or one of the six `PqChat` topic records on a class-3 instance ([NODE-GW-09](#NODE-GW-09)): the merged entries with `auth` a `UASig` ([CTR-MTX-30](../contracts/metatx.md#CTR-MTX-30)) and the address ones left (the wraps, `signature` 65–2048 bytes by `sig_bytes`); `token not served` otherwise, zero simulations: the factory, the registry, a DEX, a wallet, a relay fee and a router op are jobs of a namespace with the grant, never door A; parse; expiry (`expired`); the guard with its signature pre-check, a derived `from` or `to` needing the token's UA ledger (`FEATURE_UNSUPPORTED` at `registry() == 0`); the simulation; the typed digest as the in-flight key, computed locally. Test: `op_door_takes_a_merged_entry_with_uasig` |
+| `POST /v1/op {chain, op}` (EVM, typed-signing N1; the merged entries ua-mtx-merge T15) | `202 {"status":"queued"}` | `op` = one `mtx*` [named entry](job-api.md#named-entries) on a **registered token**, or one of the six `PqChat` topic records on a class-3 instance ([NODE-GW-09](#NODE-GW-09)), or on a pool token one unsigned pool entry or one dependent group of them ([NODE-GW-03](#NODE-GW-03), SPECIFIED): the merged entries with `auth` a `UASig` ([CTR-MTX-30](../contracts/metatx.md#CTR-MTX-30)) and the address ones left (the wraps, `signature` 65–2048 bytes by `sig_bytes`); `token not served` otherwise, zero simulations: the factory, the registry, a DEX, a wallet, a relay fee and a router op are jobs of a namespace with the grant, never door A; parse; expiry (`expired`); the guard with its signature pre-check, a derived `from` or `to` needing the token's UA ledger (`FEATURE_UNSUPPORTED` at `registry() == 0`); the simulation; the typed digest as the in-flight key, computed locally. Test: `op_door_takes_a_merged_entry_with_uasig` |
 | `POST /v1/metatx {chain, token, contract?, …}` (an address `MetaTransfer`) | `400` | no token and no mandate wallet has that entry since the merge ([CTR-MTX-30](../contracts/metatx.md#CTR-MTX-30)): a served token or `contract = wallet` ⇒ `OP_KIND_MISMATCH` by name, pointing at `/v1/ua-metatx` and `/v1/op`; any other token ⇒ `token not served`; the rest of the body is never read. Tests: `metatx_door_refuses_a_token_by_name`, `metatx_door_refuses_a_mandate_wallet_by_name` |
 | `POST /v1/ops {chain, op}` | `op` = the job API `signed_op` payload; `202 {"status": "queued", "intent_id": "<digest hex>"}` | below |
 | `POST /v1/ua-metatx {chain, token, contract?, struct?, m: WireUAMetaTransfer, auth}` (BUILT, ua-mtx-merge T15) | `202 {"status":"queued"}` | the job API's `ua_metatx` struct job with the same checks: token served; `m` a `UAMetaTransfer` on ids and `auth` its `UASig`, relayed as `mtxExecuteTransfer` (any `entryRef`, no `PayMeta`: a pay with its metadata is the entry `mtxPay` on `/v1/op`); `struct = call` and a `data` field refused `HEX_DATA_REFUSED`; normalization ([NODE-LANE-10](submit-lanes.md#NODE-LANE-10)); expiry; the guard: a derived `from` or `to` needs `registry() ≠ 0` (`FEATURE_UNSUPPORTED`), an all-native transfer runs at `registry() == 0`; the simulation; the typed digest, computed locally. Tests: `ua_metatx_door_runs_an_eoa_at_registry_zero`, `ua_metatx_door_refuses_a_derived_side_at_registry_zero_by_name`. SPECIFIED: the registry-record read of a derived `from` (`from >> 160 ≠ 0`; [UA record cache](#ua-cache), `UA_NOT_REGISTERED`) and the local verify of cheap kinds ([NODE-GSP-15](gossip.md#NODE-GSP-15)) |
@@ -203,25 +203,58 @@ off, a `public` chain by default, a key past its bucket refused, another key tak
 SDK's `AppCore::relay_app_call` ([scaas-sdk.md](../clients/scaas-sdk.md)).
 
 <a id="ua-register"></a><a id="NODE-GW-03"></a>**NODE-GW-03** — **Gateway `call` jobs exist only for the UA
-registry's writes.** `POST /v1/op` is no such door: it takes a registered token's signed `mtx*` entries (typed-signing N1) and
-the six signed `PqChat` topic records of [NODE-GW-09](#NODE-GW-09) only. Gateway `call` jobs in `~gateway` go only to the chain's `ua_registry` (node config `[[chains]] ua_registry`), for the
+registry's writes and the unsigned pool entries.** `POST /v1/op` takes a registered token's signed `mtx*` entries
+(typed-signing N1), the six signed `PqChat` topic records of [NODE-GW-09](#NODE-GW-09) and, on a pool token, the
+unsigned pool entries below; no other `call` job. Gateway `call` jobs in `~gateway` go only to the chain's `ua_registry` (node config `[[chains]] ua_registry`), for the
 writes of [CTR-UA-36](../contracts/accounts.md#CTR-UA-36): `register` (`0x4e229efb`), `registerMsig` (`0x61947129`), `registerWebAuthn` (`0xee03a1fe`), `registerMuSig2` (`0xe1eddcdf`),
-`registerFrost` (`0x7bd63410`), `setKemKey` (`0x6a3318f9`), `storePqzPop` (`0x7fac161a`), `setPqzKey` (`0x0052c1b5`) and `acceptMembership` (`0x2c1ac986`, [CTR-UA-37](../contracts/accounts.md#CTR-UA-37)), and since 3ze `updateMsig` (`0x533f2d73`, [CTR-UA-44](../contracts/accounts.md#CTR-UA-44)) — all relayable by anyone, gasless, no fee
+`registerFrost` (`0x7bd63410`), `setKemKey` (`0x6a3318f9`), `storePqzPop` (`0x7fac161a`), `setPqzKey` (`0x0052c1b5`) and `acceptMembership` (`0x2c1ac986`, [CTR-UA-37](../contracts/accounts.md#CTR-UA-37)), and since 3ze `updateMsig` (`0x533f2d73`, [CTR-UA-44](../contracts/accounts.md#CTR-UA-44)), and with the payment KEM record's registry release `setPaymentKemKey` (`0x3cbc8a46`, from the signature the Zether anonymity design's ZAP-54 states; the PQZ design's PQP-80 takes it with family 2; SPECIFIED, review X-8) — all relayable by anyone, gasless, no fee
 ([CTR-UA-31](../contracts/accounts.md#CTR-UA-31)); `POST /v1/ua/register` builds the entry's calldata from the checked body, as the plain rows of [the table](job-api.md#named-entries) do. A relayed PQ registration whose `eth_estimateGas`
 of the full call exceeds min(block gas limit, relayer per-transaction cap) is split: `register` without `pqzPop`, then
 `storePqzPop` (the SCaaS testnet: 200 M block, relayer cap `max_gas_per_tx` 64 M, so every PQ registration with its
 proof, 84.7–108.9 M, is relayed split there). Owner 2026-10-30, ruling R-node: the node relays every registry write (call
 table rows, guard rule `Rule::UaRegistry`; a relayed `register` / `registerMsig` with its proof over the cap is refused `UA_REGISTER_SPLIT: <why>;
-send register without pqzPop, then storePqzPop`) and the sponsor policy below covers all nine; the call-table rows and the refusal
-are built (`ua8` `64c233d4`, the typed rows in `typed-signing` Part R); **this route and the sponsor policy are not built** (no gateway route, no sponsor-policy code;
+send register without pqzPop, then storePqzPop`) and the sponsor policy below covers every write above; the call-table rows and the refusal
+are built for the writes before `setPaymentKemKey` (`ua8` `64c233d4`, the typed rows in `typed-signing` Part R); **this route and the sponsor policy are not built** (no gateway route, no sponsor-policy code;
 `TODO.md`), so relaying goes through job-API `call` jobs today (`op` with the entry and named `args`). It is a gateway
 capability, not an `allow_call` grant ("gateway capability, not a namespace grant") ([NODE-JOB-09](job-api.md#NODE-JOB-09) is unchanged for namespaces);
 `job_live_call` dedupes retries; every registration lives in `~gateway`, so the per-namespace index
 ([NODE-JOB-13](job-api.md#NODE-JOB-13)) dedupes them node-wide. Sponsored registration spam is bounded by the per-chain
 registration quota and the sponsor budget; the one `~gateway` `call` sponsor policy shape allowed is `contract =
-chain.ua_registry` (node config `[[chains]] ua_registry`), `selector` ∈ the nine above, `max_tx_per_payer_hour = 0`
+chain.ua_registry` (node config `[[chains]] ua_registry`), `selector` ∈ the writes above, `max_tx_per_payer_hour = 0`
 ([sponsorship.md#admin](sponsorship.md#admin)). The universal-account migration uses this route
 ([contracts/accounts.md#migration](../contracts/accounts.md#migration)).
+
+**Unsigned pool entries at door A** (controller call 65, the owner may override; the anonymity SDK review's X-1, X-2;
+Status: **SPECIFIED**, the node's pool round, nothing built). On a registered token with the pool property,
+`POST /v1/op` takes the pool entries that carry no signer as `call` jobs in `~gateway`, on
+[NODE-JOB-30](job-api.md#NODE-JOB-30)'s wire rows: the PQZ design's step 2 `mtxPoolDepositComplete`,
+`mtxPoolWithdraw`, `mtxPoolWithdrawHidden`, `mtxPoolWithdrawStepA`, `mtxPoolWithdrawStepB` and `mtxPoolLink`
+(its PQP-124), and the Zether design's `mtxPoolWithdraw` and `mtxPoolWithdrawHidden` (its ZAP-84). An end-user SDK has
+no job API (NODE-ADM-06), and a wallet must not send a spend from its own account, so this is the anonymous spend's
+door. The proof is the authority: there is no signature to pre-check. The checks, in order, each NODE-JOB-30's rule:
+the named fields parsed and bounded (`HEX_ARGS_REFUSED`); the job pays this node, the entry's bound `relayer` naming it
+(PQZ: one of this chain's lane addresses, the only sender the token accepts, else `RELAYER_NOT_OURS`; Zether: this
+node's fee recipient, `relayer` binding no sender) and its fee (`fee`, `feeB`, `feeL` by entry) at or above the node's
+quote (`POOL_FEE_BELOW_QUOTE`); PQZ step 2, which names neither, under [NODE-GW-01](#NODE-GW-01)'s fee-0 rule (a
+`private` chain takes it, a `public` one only under a matching sponsor policy); admission per operation
+(`POOL_NOT_ADMITTED`); the `~gateway` namespace's proof-work budget (`pool_work_per_minute`), a unit reserved for the intake
+simulation (none left: `QUOTA`, nothing simulated), which bounds junk proofs where NODE-GW-01 (d)'s per-`from` bucket
+cannot (an unsigned entry names no `from`); the simulation, a revert refused by
+name (`POOL_ROOT_STALE` for `UnknownRoot` / `UnknownAspRoot`, else `SIMULATION_REVERT`); the queue. A dependent group of
+[NODE-JOB-32](job-api.md#NODE-JOB-32) (a withdraw or step A with its link, a step A with its step B) arrives in one
+body, `op` the parent and `children` its dependants in chain order, read within NODE-JOB-32's group cap and inserted
+all or none; on a link token a withdraw or step A without its link pays nothing and is refused
+(`POOL_FEE_BELOW_QUOTE`). A PQZ entry on an `OFFCHAIN` token carries its `pqz_verdict`
+([NODE-JOB-34](job-api.md#NODE-JOB-34)): the node renews a `poolNoteOut` verdict on its own lane key, never a step
+2's, to which no namespace of the depositor can attach a request ([NODE-JOB-35](job-api.md#NODE-JOB-35)), so the SDK
+submits a door-A step 2 again with a fresh verdict once its own stops being usable. The signed pool entries (the
+deposits, the ragequit, the ASP root, the exclusion) stay jobs of a namespace with the grant. Never on the mesh.
+Pins (build tests): a PQZ withdraw bound to this node's lane at its quote queued, the same bound to another address
+`RELAYER_NOT_OURS` and one below the quote `POOL_FEE_BELOW_QUOTE`, zero sends each; a Zether withdraw whose `relayer`
+is this node's fee recipient queued and one naming another refused; a PQZ step 2 queued on a `private` chain and
+refused on a `public` one without a sponsor policy; a withdraw whose root left the window refused `POOL_ROOT_STALE`
+with zero queued; a linked withdraw with its link in one body queued as a pair, the withdraw alone refused; the `~gateway`
+namespace past its proof-work budget: the next withdraw refused `QUOTA` with no simulation, taken in the next minute.
 
 ### 3.1 UA record cache
 

@@ -1328,6 +1328,33 @@ controller call 62 of the PQZ spec's §17, the owner may override; owner: no; st
   `msig`'s UA, as the opening KEM key of a scoped record (CLI-SGN-50); a restore rebuilds every address secret from the
   mnemonic and the UA.
 
+Change (controller, 2026-12-02, the anonymity SDK layers' review, `scratchpad/anonymity-sdk-review-20261202-0823/`;
+controller calls 64-68 of the PQZ spec's §17, the owner may override; owner: no; status: SPECIFIED in the
+[PQZ SDK layer](superpowers/specs/2026-11-30-pqz-anonymity-sdk.md#PQP-92), the PQZ `ua-rs` layer and the node spec,
+and in the Zether design's own files for its side):
+- **The payee's payment KEM key travels in the payment request** (call 64, both designs; review P-3, Z-1): the request
+  carries the canonical 1,601-byte key as a fixed-length named field; the payer checks it against the request's
+  `kemPkHash` and reads nothing keyed by the payee while it builds; only the payee's own issuance check compares the key
+  with its registry record. A build-time read keyed by the payee would give a node the depositor-to-payee link the
+  chain hides.
+- **Unsigned pool entries at the gateway** (call 65, both designs; review X-1, X-2): the gateway's operation door takes
+  the pool entries that carry no signer as `call` jobs, the proof the authority; a node sends one only when the
+  entry's bound relayer names it and its fee meets its quote, after its simulation; the PQZ step 2, which pays no fee,
+  under the gateway's existing fee-0 rule. The Zether pool rows enter the node spec (NODE-GW-03, NODE-JOB-30).
+- **Which block a pool read uses** (call 66, both designs; review Z-2): the proof's root is read at the head, where the
+  30-root window and the chain refuse a stale or reorganised root and a refusal rebuilds the proof; a note is shown as
+  received only from final blocks (CLI-SDK-10).
+- **The Zether reference string** (call 67, Zether only; review X-4): the SDK fetches the final transcript, checks it
+  against the existing `POOL_TRANSCRIPT_SHA256` and derives the powers from it; no second pin.
+- **The tree arithmetic is exported by `ua-rs`** (call 68, both designs; review X-5): the root from the leaf pages, the
+  association root, an ASP list's root and the membership and exclusion paths are public calls of the facade, read
+  against the vectors' hash rows, and the SDK calls them; CLI-SDK-01 (no hash a byte format fixes in SDK code) is kept.
+- With them (not numbered calls; review P-1, X-9): the PQZ SDK's client behaviour toward the verifier service
+  (PQP-96 … PQP-105) follows the lean verifier service: no descriptor, sealing, padding or per-signer assertion bound;
+  a variable-length verifier member counts at VS-34's 64 KiB result bound, which at the maximum step-2 proof fits only
+  at `n2048-kmax1024` (16,581,528 against 2^24 alone; 17,406,872 at `n2304-kmax4096`) [computed], a stated limit put to
+  the owner; `NO_FITTING_PATH` is an SDK-local refusal.
+
 <a id="ARCH-POS-32"></a>
 ### ARCH-POS-32 — A round's end-of-round full matrix runs on CI by manual dispatch; the machine runs only what CI lacks
 - old: — · status: current · owner: yes · date: 2026-11-29 · normative: decisions.md#ARCH-POS-32 · superseded-by: —
@@ -2049,6 +2076,7 @@ Change (2026-12-01, controller call; Codex re-review R6 of branch `node-pool-dep
 Change (2026-12-01, controller call; Codex re-review R7 of branch `node-pool-deps`, rows R7-1, R7-2, R7-4 … R7-9; status: SPECIFIED): the settlement rule: (2) an operation cannot serve when its nonce was journaled before the last restore (its rows' `restore_epoch`), so an older backup never re-enables a replacement; each stuck round reads consumption, simulates and checks fit at the block whose lane count it read (the nonce unused there, so a replacement never sees the transaction it would replace); a replacement passes NODE-JOB-34's pre-request fit before any renewal request, then reserves units, renews, simulates, and is signed with that simulation's gas limit (never a kept one); a winner whose hash the store does not keep, whatever its shape (a 0-value self-send included), is unexplained use of the lane key: it settles nothing and the lane does not lease until `lane accept-nonce` adopts it under RB-04; the operation is the winner calling the job's entry over its named fields, whatever hash; a successful operation is `mined`, otherwise one order at the newest final block when the settlement is written: `consumed`, `dead` by a bound (the two-bound precedence, both passed: the time bound first when `valid_until` is below the timestamp of block `valid_until_block + 1`) or final evidence, `reverted` for a reverted operation, else the waiting reason at the head, receipt and cost kept ([job-api.md](node/job-api.md#pool-settlement)).
 Change (2026-12-01, controller call; Codex re-review R8 of branch `node-pool-deps`, rows R8-1 … R8-6; status: SPECIFIED): the settlement rule: an unkept winner is adopted only by the hash the operator reviewed (`lane accept-nonce --confirm-winner <nonce>:<hash>`); an operation replacement is tried only when the lane count read equals its nonce, deferred below it; a renewal answered later (`202`) defers the round, the next one reading afresh; the final-block quorum covers the winner, consumption and `dead`-evidence reads, the waiting reason alone is read at the canonical head, a failed head read settling nothing; a journaled job's two bounds are read at its settlement on final blocks only (number above `valid_until_block`, timestamp above `valid_until`), the settlement waiting while the clock is past `valid_until` and no final block passes either ([job-api.md](node/job-api.md#pool-settlement)).
 Change (2026-12-01, controller call; Codex re-review R9 of branch `node-pool-deps`, rows R9-3, R9-4; status: SPECIFIED): a renewal ends the stuck round whichever way it is answered (`200`, or `202` and a fetch), the next round reading afresh before any simulation or signing; the settlement waits on the two bounds' order only where that order decides its outcome (not consumption, other final evidence, or a link whose parent is journaled); both pinned as required build tests ([job-api.md](node/job-api.md#pool-settlement)).
+Change (controller, 2026-12-02, controller call 65 of the PQZ anonymity spec's §17, the anonymity SDK layers' review X-1, X-2; the owner may override; owner: no; status: SPECIFIED in [job-api.md](node/job-api.md#NODE-JOB-30)): the Zether anonymity design's pool rows enter this rule (its ZAP-84 and ZAP-57: every entry a direct `call`, no verdict, no dependent job; a withdraw sent from any lane, `relayer` the fee's payee only; consumption by the nullifier, the depositor's counter or nonce, the ASP sequence), and the unsigned rows of both designs are also taken at the gateway's door (NODE-GW-03), PQZ step 2 included under NODE-GW-01's fee-0 rule, no longer the job API only.
 
 ### NODE-JOB-31 — A pool job waits under a named reason, ends dead with POOL_REPROVE only when its proof is unusable, and is consumed by its own record
 - old: — · status: current · owner: no · date: 2026-11-30 · normative: node/job-api.md#NODE-JOB-31 · superseded-by: —
@@ -2405,6 +2433,7 @@ It said: quorum on one block hash.
 **Source.** [history/specs/2026-10-06-node-independence-design.md](history/specs/2026-10-06-node-independence-design.md) line 137.
 
 Change (2026-10-30, owner ruling R-node): the gateway's `call` jobs and the one `~gateway` `call` sponsor policy shape cover all four UA-8 registry writes — `register`, `setKemKey`, `storePqzPop`, `setPqzKey` — not `register` only (each is chain-free, signed by the UA and relayable by anyone, no fee, CTR-UA-31). Why, cost and the split rule (min(block gas limit, relayer cap), testnet cap 64 M): CTR-UA-31, owner rulings of 2026-10-30. Status: decided (owner); the node's call-table rows (`Rule::UaRegistry`, target `[[chains]] ua_registry`) and the `UA_REGISTER_SPLIT` refusal are built on `ua8` in `64c233d4`; the gateway route `POST /v1/ua/register` and the `~gateway` sponsor policy do not exist in code (no route, no sponsor-policy code) and are a node-stream TODO item.
+Change (controller, 2026-12-02, controller call 65 of the PQZ anonymity spec's §17, the anonymity SDK layers' review X-1, X-2, X-8; the owner may override; owner: no; status: SPECIFIED in [gateway.md](node/gateway.md#NODE-GW-03)): `POST /v1/op` also takes, on a pool token, the pool entries that carry no signer (the PQZ design's step 2, withdraws, step A, step B and link; the Zether design's two withdraws) as `call` jobs in `~gateway`, one entry or one dependent group per body: the proof is the authority; the node takes one only when its bound `relayer` names this node (a lane address for PQZ, the fee recipient for Zether) and its fee meets the quote (PQZ step 2 under NODE-GW-01's fee-0 rule), under the `~gateway` namespace's proof-work budget and the simulation guard; the signed pool entries stay namespace jobs. An end-user SDK has no job API and must not send a spend from its own account, so without this door the anonymous spend had none. The registry writes gain `setPaymentKemKey` (`0x3cbc8a46`), the payment KEM record's write (Zether ZAP-54, PQZ PQP-80), relayable by anyone with no fee as `setKemKey`.
 
 ### NODE-GW-04 — Gateway CORS only with auth none
 - old: R328 · status: current · owner: no · date: 2026-10-06 · normative: node/gateway.md#NODE-GW-04 · superseded-by: —

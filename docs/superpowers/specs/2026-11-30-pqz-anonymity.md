@@ -436,14 +436,14 @@ ordering of the two required), landing with `max(floor, standard) ≤ 2^24` and 
 limit (R6-5, R7-2, R8-3); and an additional
 signature after the threshold (eight EOAs then one `mldsa65`) refused by it; the cap-crossing verifier of §10 (one EOA
 and seven `mldsa65` of weight 1, then one `mldsa65` of weight 8) refused before step 1 with zero sends (16,858,008),
-the heavy member at slot 0 admitted as its positive control (16,651,160) (R4-5, R5-1); a `webauthn-p256` member's part at its
-committed descriptor bound used, a part at the next canonical encoded length above it dropped before assembly with no
-broadcast, and a member with no committed bound admitted only through a quorum without it (R4-6); §10's transport
-pins, each on one mailbox asked in JSON then in ABI: the member boundary (a 32,416 B committed WebAuthn bound counted in
-JSON, framed `part` 65,514 B; 32,448 B not in JSON, counted in ABI), the single-key boundary sized as the `verdict`
-outcome with its full `UASig` (96-byte `keyData`, each fixture accepted by `requireAuthorized`; 32,320 B: 65,537 B in
-JSON, ABI selected, the deposit admitted with its requests in ABI; 32,288 B in JSON, 65,473 B), and a 65,536 B bound
-counted in neither encoding as a member or a single-key verifier (66,724 B in ABI) (R5-5, R6-3, R7-1); a relayed step 2 whose verdict expires with the depositor offline,
+the heavy member at slot 0 admitted as its positive control (16,651,160) (R4-5, R5-1); a `webauthn-p256` verifier member counted
+at VS-34's 64 KiB bound (64,512 B in ABI): a quorum of it alone admitted at `n2048-kmax1024` (16,581,528) and refused
+before step 1 at `n2304-kmax4096` (17,406,872), a quorum without it admitted (R4-6, realigned to the lean service in
+the SDK round, review P-1); §10's transport pins, each signer asked in JSON then in ABI: the member boundary (a
+32,416 B assertion counted in JSON, `part` 65,475 B; 32,448 B not in JSON, counted in ABI), the single-key boundary
+sized as the `verdict` outcome with its full `UASig` (96-byte `keyData`, each fixture accepted by `requireAuthorized`;
+32,352 B: 65,562 B in JSON, ABI selected, the deposit admitted with its requests in ABI; 32,320 B in JSON, 65,498 B)
+(R5-5, R6-3, R7-1; the sizes VS-7's and VS-10's lean forms, unpadded, no prefix); a relayed step 2 whose verdict expires with the depositor offline,
 across a node restart: `waiting` with `POOL_REQUEST_AUTH`, the proof kept, no `POOL_REPROVE`, then the restarted
 wallet, holding no `uid`, completing it through a separate server-side submitter (restarted, `uid` recovered by
 resending its original submission) by PQP-94's handoff: inputs handed, checked, a fresh depositor request over the
@@ -498,7 +498,7 @@ byte rows it generates, `pqz-core`'s generator for statements and proofs:
 
 | Rows (under `smartcontracts/vectors/pqz-pool/`) | Generator | Readers |
 |---|---|---|
-| the hash per set and `hashMatrix` (permutations, compressions, sponges per tag with their domains, roots, the empty root, the index bounds) | the hash generator of PQP-10 (`pqz-core/params/sets/`, its `--check`) | `pqzh`, `pqz-stmt`, the Solidity hash libraries (forge), `clientkeys`, `ua-rs`, the SDK |
+| the hash per set and `hashMatrix` (permutations, compressions, sponges per tag with their domains, roots, the empty root, the index bounds) | the hash generator of PQP-10 (`pqz-core/params/sets/`, its `--check`) | `pqzh`, `pqz-stmt`, the Solidity hash libraries (forge), `clientkeys`, `ua-rs` (its public tree calls among them, controller call 68), the SDK's tests (through those calls) |
 | derivations: `π`, `pk_pool`, labels, PQP-90's field elements, the creator memo key, PQP-64's `seed_out` and leg seed, the link's `ρ_l` and its group seed, `wMemo`'s pad, the step-1 recovery rows | `clientkeys` | `ua-rs`, every `ua-*`, the SDK, forge (`π`, `pk_pool`, labels) (review X-2) |
 | typed data: every type string, typehash and digest of PQP-109 (the router op's rows are CTR-GOV-34's, in `smartcontracts/vectors/typed/typed_ops.json`, no copy here; review X-7), every `ctx`, the folded `memoHash` of step 1, the envelope digest of step 1's twin (`UAPqzPoolDepositHidden`, with a non-zero relayer, fee and fee recipient), `PqzVerifyRequest` per pool class, the custody attestation of PQP-112 | `clientkeys` | `ua-rs`, every `ua-*`, the SDK, the node, `scaas-pqz-verifier`, forge |
 | the note words (`nf`, `cm`, the roots, `cw`, `linkCommit`) and every ciphertext (review R3-2); statements and proofs per op, set and variant, `max_proof_len` per relation, set and matrix (§10), the self-test pairs and digest (PQP-51) | `pqz-core`'s vector generator, cross-checked by `pqz_kat.py --check` | `pqzh` / `pqz-ffi`, the precompile, `scaas-pqz-verifier`, the node, forge, the SDK, `clientkeys`, `ua-rs` (review R4-1) |
@@ -677,7 +677,8 @@ sequenceDiagram
     at most 16 slots, enumerated; each member kind at its length; the registry's `_authBytes` a budget only, never the
     encoding), each list's full calldata floor and standard side (its own calldata charge included) computed before
     the maxima are taken; a WebAuthn member only at the maximum assertion length its authenticated descriptor commits
-    to, else not counted; a member counted only when a configured result path carries its largest framed part in a
+    to, else not counted (realigned in the SDK round to the lean service: VS-34's 64 KiB result bound, the descriptor
+    dropped; SDK §10); a member counted only when a configured result path carries its largest framed part in a
     selectable encoding, sized as the outcome that signer returns (a single-key verifier's `verdict` with its full
     kind-specific `UASig`, a WebAuthn signer's 96-byte `keyData` included, each fixture accepted by
     `requireAuthorized`; a member's `part`); each part checked against its member's bound before assembly and the final encoded bytes
@@ -792,6 +793,29 @@ owner may override):
     to words 0, 1, as tag 9's pad), so an expired pass to one payee does not give a later payee's `ρ′` away (Codex L0 review
     C-1, 2026-12-02); a note already passed keeps `H_8(ρ)` under `π`.
 
+Added by the SDK layer review's fix round (2026-12-02, `scratchpad/anonymity-sdk-review-20261202-0823/`; each a
+controller call the owner may override; each for both designs where it says so, the Zether side in its own files):
+
+64. The payee's payment KEM public key travels in the payment request (`kemPk`, the canonical 1,601 B key, a
+    fixed-length named field of PQP-115's wire form); the payer checks `keccak256(kemPk)` against the request's
+    `kemPkHash` and reads nothing keyed by the payee while it builds; the key's match to the payee's registry record is
+    checked only by the payee's own tools (the issuance check, PQP-90), never by a build-time keyed read. Both designs
+    (the Zether design's ZAP-56 as stated) (SDK PQP-92; review P-3, Z-1).
+65. The gateway's `POST /v1/op` takes the unsigned pool entries of PQP-124 and of the Zether design's ZAP-84 as `call`
+    rows: the proof is the authority; the node sends one only when the entry's bound `relayer` names this node (PQZ:
+    one of its lane addresses, which alone may send; Zether: its fee recipient) and its fee meets the node's quote, after
+    the existing simulation guard; PQZ step 2 the same, fee 0 under the gateway's existing fee-0 rule. NODE-GW-03 and
+    NODE-JOB-30 carry it, with the Zether pool rows added to the node spec (SDK PQP-91; review X-1, X-2).
+66. The proof's root is read at the head: the 30-root window and the chain refuse a stale or reorganised root, and a
+    refusal rebuilds the proof; a note is shown as received only from final blocks (CLI-SDK-10). Both designs (SDK
+    PQP-92, PQP-117; review Z-2).
+67. Zether design only (recorded here to keep one numbering): the SDK fetches the final transcript, checks it against
+    the existing `POOL_TRANSCRIPT_SHA256` and derives the powers from it; no second pin (review X-4).
+68. The tree arithmetic (a root from the leaf pages, the association root, an ASP list's root, a label's path and the
+    exclusion path) is exported by the `ua-rs` facade as public calls, read against PQP-119's hash rows, and the SDK
+    calls them; CLI-SDK-01 is kept (no hash a byte format fixes is computed in SDK code). Both designs (PQP-115,
+    SDK PQP-92; review X-5).
+
 ## 18. Open questions for the owner
 
 Only what the rulings do not answer:
@@ -905,9 +929,9 @@ The node and the verifier service are side services, specified separately
 … [NODE-JOB-36](../../node/job-api.md#NODE-JOB-36), [NODE-STO-11](../../node/store.md#NODE-STO-11)), the verifier service
 in [2026-11-30-pqz-verifier-service.md](2026-11-30-pqz-verifier-service.md). This section states what the design requires
 of each (PQP-62, PQP-63 for the verifier service, PQP-94 for the node, PQP-95's table of where each requirement is
-written) and keeps PQP-106's node proposals, which are OPEN: the node's side of the client rules PQP-98, PQP-99, PQP-104
-and PQP-105 (`NO_FITTING_PATH`, the fit before an attachment per digest) is not aligned and waits for the node's own
-round. The clients of both services (the SDK, a relayer) follow the [SDK file](2026-11-30-pqz-anonymity-sdk.md)'s §20.
+written) and keeps PQP-106's node proposals, which are OPEN. The client rules PQP-96 … PQP-105 were realigned to the
+lean verifier service in the SDK round (2026-12-02): `NO_FITTING_PATH` is an SDK-local refusal, and the fit before an
+attachment per digest is withdrawn with the path-size levels it rested on. The clients of both services (the SDK, a relayer) follow the [SDK file](2026-11-30-pqz-anonymity-sdk.md)'s §20.
 
 ### 19.1 The verifier service's duties for the design
 
@@ -924,7 +948,8 @@ service does not read them (D-V2, D-V3). For `poolNoteOut` it takes `relayer` an
 for step B from the step-A record at the pinned block ([VS-3](2026-11-30-pqz-verifier-service.md#VS-3), PQP-103).
 Signature sizes: a result is bounded by [VS-34](2026-11-30-pqz-verifier-service.md#VS-34)'s 64 KiB in its record's
 encoding and an input signature by [VS-5](2026-11-30-pqz-verifier-service.md#VS-5)'s `sig_max`; the earlier per-signer
-committed WebAuthn bound is dropped (D-V5), so the SDK's pricing in §10 that counts it is realigned in the SDK round. It
+committed WebAuthn bound is dropped (D-V5), and the SDK's pricing in §10 counts such a signer at VS-34's 64 KiB
+(realigned in the SDK round, 2026-12-02). It
 decrypts nothing and holds no secret of the pool (there is none).
 
 <a id="PQP-63"></a>**PQP-63 — The request classes** (verifier-service VS-3, PQP-103): `transfer` covers step 1 (its entry
@@ -944,7 +969,8 @@ node's job API (PQP-94).
 
 <a id="PQP-94"></a>**PQP-94 — Node** (its own round): `typed.rs` rows and `guard.rs` per-kind rules for every pool entry,
 equal to PQP-124's relay table both ways (its `mtxSelectors()` / `_uaAllowed` column and `selector_audit.json` class;
-no `mtxPoolDeliver` row: PQP-39); the withdraw jobs, step 2, step B
+no `mtxPoolDeliver` row: PQP-39; the payment KEM record's write `setPaymentKemKey`, PQP-80, is one of the gateway's
+registry writes, [NODE-GW-03](../../node/gateway.md#NODE-GW-03), review X-8); the withdraw jobs, step 2, step B
 and the link carry no signer:
 the node builds their bytes from named fields, refuses hex forms (`HEX_ARGS_REFUSED`), bounds every decode by length and
 depth; it simulates every pool job and refuses a reverting one by name (`POOL_ROOT_STALE` for `UnknownRoot` /
@@ -953,7 +979,8 @@ total limits (ARCH-POS-33). **Unsigned jobs** (review E-7, as ZAP-57): the node 
 when the job pays this node at or above its quote (`relayer` its lane key and `fee` / `feeL` / `feeB` to its fee
 recipient; on a link token the withdraw and step A pay nothing until the link lands, PQP-26, so the node takes them only
 together with their link job, which the withdrawer proves at once); step 2 pays no fee, so a node sends it only for a
-requester it serves (its own quote and rate limit, or the depositor's own submission). **Dependent jobs** (Codex RR-5;
+requester it serves (its own quote and rate limit, or the depositor's own submission), its gateway door included
+(NODE-GW-03, controller call 65). **Dependent jobs** (Codex RR-5;
 controller call 38): a link depends on its withdraw or step A, a step B on its step A and, with the link, on the link.
 The node **accepts** a dependent job together with its parent and persists the pair (it survives a restart), but runs
 the child's simulation, its `OFFCHAIN` verdict fetch (at a pinned block that contains the parent's record) and its
@@ -1034,7 +1061,7 @@ step-2 job of that deposit in `POOL_REQUEST_AUTH` answers with the **retained re
 proof from its original submission, the statement the node rebuilds from them with `statementHash` and `proofHash`, the
 request's other fields (family, chain id, `chainUid`, registry, token, release, set, `setDigest`, `proofSystemId`,
 the class and its entry), the token's current `verifier` and `pqzVerifierEpoch`, the signers to be asked with their
-VS-4 limits from their descriptors, the `verdictValidUntil` of the last attachment it posted for the job, if any
+VS-4 limits from its configuration, the `verdictValidUntil` of the last attachment it posted for the job, if any
 (Codex R9-1 of the verifier-service spec), and the job's origin as an opaque handle; none of it is secret (struct, statement
 and proof land on chain with step 2; the deposit record is public); (3) the wallet signs only when the struct names its
 own deposit and the leaf it re-derives from its seed (PQP-91's recovery), the statement equals the one its own
@@ -1077,10 +1104,9 @@ signs, edits or relaxes the request: the authorization is the depositor's, the n
 It ends the job `dead` with `POOL_REPROVE` (a fresh `ctx` is needed) only when the pool struct's `validUntilBlock` has
 passed or a proof-bound input changed (a key version the statement reads, a root that left its window, the parent
 record): the job ends `dead` with `POOL_REPROVE`; the obligation stays in state and a new job completes it (owner
-2026-11-30; [NODE-JOB-31](../../node/job-api.md#NODE-JOB-31)). Before every broadcast of a pool job the node checks each verdict part against its
-member's committed bound before assembly, then the final encoded transaction, verdict included, against 2^24 and the
-block (§10): a part over its bound is dropped and another member asked, and a transaction over the limits is not
-broadcast (it requests another verdict or keeps waiting). The SDK does the same for its own submissions. Pins: a
+2026-11-30; [NODE-JOB-31](../../node/job-api.md#NODE-JOB-31)). Before every broadcast of a pool job the node checks the final encoded transaction,
+verdict included, against 2^24 and the block (§10; every part is a result within VS-34's 64 KiB, which §10 prices): a
+transaction over the limits is not broadcast (it requests another verdict or keeps waiting). The SDK does the same for its own submissions. Pins: a
 quorum raised after step A, zero broadcasts and verdict requests while over the cap, completion after a fitting quorum
 returns; the same with the verdict expired during the wait and the struct still live: a renewed verdict over the same
 proof, no `POOL_REPROVE`; with the struct expired: `dead` with `POOL_REPROVE`; a relayed step 2 whose verdict expires with the
@@ -1154,7 +1180,7 @@ the item.
 | D-V2 | VS-18 steps 6, 7 | The statement rebuilt by entry, its header, context word and fee word inside the rebuild (step 6); the sink key recomputed from the chain's sink seed for ops 1 and 8 (step 7, PQP-5); freshness and consumed state are the contract's, not read by the service. | PQP-61, PQP-62 | ALL-16, RR-12, R9-2 | SPECIFIED in VS-18 steps 6, 7 (the merged spec's mapping) |
 | D-V3 | — | Dropped: the request has no `verifierFee` field; the fee word is checked only inside the rebuild (VS-18 step 6, VS-25). | PQP-62 | RR-12 | dropped in the merged spec |
 | D-V4 | VS-1, VS-3, PQP-103, VS-18 step 4 | `poolNoteIn` is authenticated by a `requestSig` of the deposit record's depositor; it carries no `poolAuth` (VS-1 and VS-3's authentication table as well as PQP-103, so a conforming `requestSig` is not refused `BAD_REQUEST`). The recipient subject of a recipient-signed step B or link comes from PQP-63's pinned record, read at the pinned block **before** the subject check of VS-18 step 4 (the step-A record for step B, the nullifier record for the link; `PqzPoolLinkOpen` carries no `recipient`), so a request signed by the recorded recipient is not refused `SUBJECT_MISMATCH`. | PQP-63 | review A-2 (c), RR-12, R9-2, R10-1 | SPECIFIED in VS-1, VS-3, VS-18 step 4, PQP-103 |
-| D-V5 | — | Dropped with the descriptor: no per-signer committed assertion bound; a result is bounded by VS-34's 64 KiB in its record's encoding, an input signature by VS-5's `sig_max`. | PQP-62, §10 | R3-7, R4-6 | dropped in the merged spec; the SDK's §10 pricing realigned in the SDK round |
+| D-V5 | — | Dropped with the descriptor: no per-signer committed assertion bound; a result is bounded by VS-34's 64 KiB in its record's encoding, an input signature by VS-5's `sig_max`. | PQP-62, §10 | R3-7, R4-6 | dropped in the merged spec; the SDK's §10 pricing realigned (2026-12-02) |
 | D-V6 | PQP-99 | Client side, assembly drops a part over VS-34's 64 KiB (the committed bound went with D-V5; review X-6-reopen); its predicate is the ordinary `requireAuthorized` check (`UARegistry._msig`: enabled and accepted members in increasing slot order, the weight before the last member below the threshold, the total at least the threshold, no minimality), which its shortest index prefix reaching the threshold meets. The R4 minimality instruction is withdrawn. | §10, PQP-94 | R4-6, R5-1, R6-4 | PQP-99 still uses VS-15's dropped `maxAssertionLen`: realigned in the SDK round (review R3-3) |
 | D-V7 | VS-10, VS-11, VS-34 | Results bounded by 64 KiB in the record's encoding, unpadded, no length prefix; the fit is client side (PQP-98). | §10, PQP-62 | R5-5, R6-3, R7-1 | SPECIFIED in VS-10, VS-11, VS-34 |
 | D-V8 | VS-10 | The result's JSON serialization is fixed (separators, number forms), so a client computes a framed result's size exactly. | §10 | R6-3 | SPECIFIED in VS-10 (the JSON form) |
@@ -1183,7 +1209,10 @@ PQP-94's other node duties are written once in the node spec too: the rows, name
 
 ### 19.4 Node proposals (OPEN, not reviewed)
 
-<a id="PQP-106"></a>**PQP-106 — Node side toward the verifier service and the pool (OPEN, not reviewed).** The node
+<a id="PQP-106"></a>**PQP-106 — Node side toward the verifier service and the pool (OPEN, not reviewed).** Since the SDK
+round's realignment to the lean service (2026-12-02), the items below that rest on path-size levels, `NO_FITTING_PATH`,
+committed part bounds or sealed-result retrieval (`reply_master`, `resultId(w)`) are withdrawn with those mechanisms;
+they stay here as the record of what was proposed. The node
 text this branch carried at commit `3715f6081` and dropped when `docs/node/` returned to `dev`'s (PR #39) text under
 [ARCH-POS-35](../../decisions.md#ARCH-POS-35); kept here as proposals for the node's own round, none in force. Each
 item names the node rule it would change, its content as it stood, and the review rows (of the verifier-service spec's

@@ -1,6 +1,7 @@
 # PQZ anonymity: the SDK layer
 
-**Status:** SPECIFIED, except §20 (OPEN, not reviewed); nothing built; **UNAUDITED**. One layer of the PQZ anonymity
+**Status:** SPECIFIED (§20 rewritten on 2026-12-02 against the lean verifier service, not yet re-reviewed); nothing
+built; **UNAUDITED**. One layer of the PQZ anonymity
 design, split by layer (owner 2026-12-01); the overview, [2026-11-30-pqz-anonymity.md](2026-11-30-pqz-anonymity.md),
 holds the rulings, security, privacy, the vectors, the node and verifier-service requirements (§19) and the open
 questions. Rule ids and section numbers are the design's, unchanged. PQZ ≠ Zether.
@@ -9,7 +10,7 @@ questions. Rule ids and section numbers are the design's, unchanged. PQZ ≠ Zet
 L6 CLI and bindings → L7 clients; the node a side service.
 
 - **Consumes (the layer below):** [`ua-rs`](2026-11-30-pqz-anonymity-ua-rs.md)'s derivations, proving, signing,
-  sealing and assembly (PQP-112 … PQP-115); the [contract](2026-11-30-pqz-anonymity-contract.md)'s entries, views,
+  the delivery's sealing, the public tree calls (controller call 68) and assembly (PQP-112 … PQP-115); the [contract](2026-11-30-pqz-anonymity-contract.md)'s entries, views,
   ordered pages and errors (§6, PQP-42) through `scaas-rpc`, and its gas figures (§10); the
   [core](2026-11-30-pqz-anonymity-core.md)'s `max_proof_len` (§10); the node's job API and gateway (overview §19)
   and the verifier service's API (the verifier-service spec), as their client.
@@ -113,15 +114,17 @@ These items of §10 are the SDK's; the figures they read are the [contract file]
   "Minimal form of a stored `msig` signature"; none of them authorizes a verdict). The R4 text applied that
   minimality and so under-priced. A verifier has at most 16 enabled slots (CTR-UA-44), so the SDK enumerates the
   subsets of its enabled and accepted slots at the pinned block (at most 2^16, each in slot order) and keeps those that
-  predicate accepts. **For each admissible list** it builds the continuation's full transaction with that list's
-  verdict (each member's 192 B head plus its signature rounded up to 32 B at the kind's length: `mldsa65` 3,309 B →
-  3,520 B, 225,280 at the floor; `mldsa44` 2,420 B → 2,624 B; a native or `secp256k1` signature 65 B → 288 B; `p256`
-  64 B → 256 B; `webauthn-p256` at its **committed bound**, below; plus the signing `msig`'s version tag word,
-  CTR-UA-74) and computes both sides of that transaction: its **full calldata floor** and its **standard side**, the
-  intrinsic gas plus that list's own standard calldata charge plus the execution, signature verification included (the
-  ML-DSA precompile or, without it, the Solidity verifier, ≈ 5.81 M per `mldsa65` signature on the cached key
-  [measured, CTR-UA-23]); only then does it take the maximum of each over the admissible lists (the two maxima may come
-  from different lists) and checks each against 2^24 and the block. **The fixture** (threshold 8; eight EOAs of weight
+  predicate accepts. **For each admissible list** it computes both sides of the continuation's transaction with that
+list's verdict: its **full calldata floor** and its **standard side**, the intrinsic gas plus that list's own standard
+calldata charge plus the execution, signature verification included (the ML-DSA precompile or, without it, the
+Solidity verifier, ≈ 5.81 M per `mldsa65` signature on the cached key [measured, CTR-UA-23]). Both sides are additive
+in the members (review P-8): the transaction's fixed part (selector, struct, proof budget, framing, version word) is
+encoded and priced once, and each list adds its members' terms: each member's 192 B head plus its signature rounded up
+to 32 B at the kind's length (`mldsa65` 3,309 B → 3,520 B, 225,280 at the floor; `mldsa44` 2,420 B → 2,624 B; a
+native or `secp256k1` signature 65 B → 288 B; `p256` 64 B → 256 B; `webauthn-p256` at the bound below; plus the signing
+`msig`'s version tag word, CTR-UA-74), their standard calldata charge by their own bytes and zero bytes, and one
+verification cost per member kind; only the list finally used is assembled. It then takes the maximum of each side
+over the admissible lists (the two maxima may come from different lists) and checks each against 2^24 and the block. **The fixture** (threshold 8; eight EOAs of weight
   1 at slots 0–7, eight `mldsa65` of weight 8 at slots 8–15; the `n2560-kmax16384` maximum step-2 proof): 2,041 lists
   are admissible (any 0–7 EOAs followed by one `mldsa65`: 255 × 8 = 2,040; all eight EOAs: 1), of which 9 would be
   minimal; the worst floor is **seven EOAs followed by one `mldsa65`**, 15,410,072 (one `mldsa65` alone 15,281,048;
@@ -136,22 +139,32 @@ These items of §10 are the SDK's; the figures they read are the [contract file]
   the cap. With the heavy member at slot 0 instead, no light member precedes it and the worst is 16,651,160: admitted.
   A list with a signature **after** the threshold is reached is refused by the check (`acc ≥ threshold` before the
   next member) and is never assembled. So a threshold of 3 over two enabled members of weight 3 prices one signature,
-  never three. **A `webauthn-p256` member** (R4-6): its assertion is variable (`authenticatorData`,
-  `clientDataJSON`; `WebAuthnP256Verifier` accepts any canonical encoding), so it counts only at the maximum canonical
-  encoded assertion length its **authenticated service descriptor** commits to (PQP-62, VS-15); a member whose
-  descriptor commits to none is left out of every admissible list, so the SDK admits only when a supported quorum
-  exists without it (never at the registry's 1,024 B allowance, which a 1,056 B canonical assertion exceeds).
-  **Transport fit** (Codex R5-5, R6-3): before counting a signer (an `msig` member, or a single-key verifier), the SDK
-  checks that at least one result path configured for it (its descriptor's endpoints, mailbox or stores, VS-34) carries
-  its **largest framed response** in an encoding the client can select (VS-7: JSON or ABI). The response sized is the
-  **outcome that signer returns** (VS-10, VS-7's `PqzVerifyResultWire`): for a single-key verifier `outcome =
-  "verdict"`, the `pqzVerdict` and its full `UASig` (`pqzVerdictSig`: `keyData`, `signature`, `members`); for an
-  `msig` member `outcome = "part"`, the `pqzVerdict` and its `MemberSig` (`index`, `members`, `sig`); each at the
-  signer's maximum signature (the kind's length, or a WebAuthn signer's committed bound) and at the request's own field
-  values (chain id, epoch, `verdictValidUntil`, the member's index), in that encoding, plus VS-34's `be32` length
-  prefix, within the path's limit (VS-34's 64 KiB result bucket for a mailbox or store row). The SDK then sends its
-  requests to that signer in an encoding that fits; a signer with no fitting path and encoding is left out of every
-  admissible list, as above (a single-key verifier so fitting none leaves the token without a fitting verdict, the
+  never three. **A `webauthn-p256` member** (R4-6; realigned to the lean verifier service, review P-1): its assertion is
+  variable (`authenticatorData`, `clientDataJSON`; `WebAuthnP256Verifier` accepts any canonical encoding, whose length
+  moves in 32 B steps), and no signer commits to a bound any more (the signed descriptor and its per-signer assertion
+  bound are dropped, D-V5): its only bound is [VS-34](2026-11-30-pqz-verifier-service.md#VS-34)'s 64 KiB on the
+  result that carries it (never the registry's 1,024 B allowance, which a 1,056 B canonical assertion exceeds). So the
+  SDK counts it at the longest canonical assertion whose result fits 64 KiB in ABI: **64,512 B** for an `msig`
+  member's `part` and **64,416 B** for a single-key verifier's `verdict` with its 96-byte `keyData` (1,024 B and
+  1,120 B of `PqzVerifyResultWire` beside the signature [computed, VS-7]). A part at 64,512 B is 64,704 B of the
+  step-2 verdict, ≈ 4.14 M at the floor (an `mldsa65` member 0.23 M): at the maximum step-2 proof with the full step-2
+  ABI, a list holding it is 16,581,528 at `n2048-kmax1024` with that member alone (195,688 under 2^24: room beside it
+  for at most ten EOA members and no `mldsa65`), 17,406,872 at `n2304-kmax4096` and 19,196,824 at `n2560-kmax16384`
+  (both over) [computed]; a list that does not fit is not counted, so the SDK admits only when a supported quorum
+  exists without the member (step B and the link, whose margins are smaller, likewise). **A stated limit:** until the
+  owner answers whether a variable-length verifier member wants a bound below VS-34's 64 KiB (raised with these
+  figures, 2026-12-02), a WebAuthn verifier member counts in a step-2 quorum only at `n2048-kmax1024`.
+  **Transport fit** (Codex R5-5, R6-3; realigned to the lean service, review P-1): before counting a signer (an `msig`
+  member, or a single-key verifier), the SDK checks that its configuration names a path to it (an endpoint, or a store
+  it puts requests into, for that chain and verifier or member UA: PQP-97) and that the **outcome that signer returns**
+  fits VS-34's 64 KiB in an encoding the client can ask in (VS-7: JSON or ABI; every signer takes both). The result
+  sized is VS-7's `PqzVerifyResultWire`, unpadded, with no length prefix: for a single-key verifier `outcome =
+  "verdict"`, the `pqzVerdict` and its full `UASig` (`pqzVerdictSig`: `keyData`, `signature`, `members`); for an `msig`
+  member `outcome = "part"`, the `pqzVerdict` and its `MemberSig` (`index`, `members`, `sig`); each at the signer's
+  longest signature (the kind's length, or the WebAuthn bound above) and at the request's own field values (chain id,
+  epoch, `verdictValidUntil`, the member's index). The SDK then asks that signer in an encoding that fits (a record keeps
+  the encoding of the copy that created it, VS-11); a signer with no configured path or no fitting encoding is left out
+  of every admissible list, as above (a single-key verifier so left out leaves the token without a fitting verdict, the
   deposit refused before step 1 with zero sends). The single-key `verdict` carries the **full kind-specific `UASig`**
   (Codex R7-1, R8-4): a single-key verifier signs under `PURPOSE_PQZ_VERDICT`, checked by the verifier's kind
   (`UARegistry`'s kind dispatch): for a single-key `webauthn-p256` verifier the registry derives the UA from the
@@ -161,29 +174,25 @@ These items of §10 are the SDK's; the figures they read are the [contract file]
   keys are read from storage); a member's `part` signs under
   `PURPOSE_MEMBER` against its registered key, with no `keyData`. Every single-key size fixture first passes
   `requireAuthorized` (an `eth_call`). The two outcomes then differ at the boundary: with chain id 11155111, epoch
-  1,000, ten-digit times, member index 0 and the JSON separators `", "` and `": "`, the framed sizes are [computed,
-  Codex R7-1; the 32,448 B row at 2 B per signature byte in JSON, 1 B in ABI, the member figure as Codex R6-3]:
+  1,000, ten-digit times, member index 0 and VS-10's fixed JSON form, the result sizes are [computed, VS-7 and VS-10 of
+  the lean service: 643 B and 858 B of JSON, 1,024 B and 1,120 B of ABI beside the signature; 2 B per signature byte in
+  JSON, 1 B in ABI]:
 
-  | Assertion | Member JSON `part` | Single-key JSON `verdict` | Single-key ABI `verdict` |
-  |---:|---:|---:|---:|
-  | 32,288 B | 65,258 B | 65,473 B | 33,476 B |
-  | 32,320 B | 65,322 B | **65,537 B** (over) | 33,508 B |
-  | 32,416 B | 65,514 B | 65,729 B (over) | 33,604 B |
-  | 32,448 B | **65,578 B** (over) | 65,793 B (over) | 33,636 B |
+  | Assertion | Member JSON `part` | Single-key JSON `verdict` | Member ABI `part` | Single-key ABI `verdict` |
+  |---:|---:|---:|---:|---:|
+  | 32,320 B | 65,283 B | 65,498 B | 33,344 B | 33,440 B |
+  | 32,352 B | 65,347 B | **65,562 B** (over) | 33,376 B | 33,472 B |
+  | 32,416 B | 65,475 B | 65,690 B (over) | 33,440 B | 33,536 B |
+  | 32,448 B | **65,539 B** (over) | 65,754 B (over) | 33,472 B | 33,568 B |
+  | 64,416 B | over | over | 65,440 B | 65,536 B |
+  | 64,448 B | over | over | 65,472 B | **65,568 B** (over) |
+  | 64,512 B | over | over | 65,536 B | over |
 
-  (a 65,536 B signature: the single-key `verdict` 66,724 B framed in ABI, over in both encodings); the JSON byte counts
-  depend on the serialization,
-  which the build fixes from the verifier service's JSON form ([§19](2026-11-30-pqz-anonymity.md#PQP-95) D-V8) and regenerates. Every endpoint
-  and store adapter takes both encodings (VS-7), so "a path in JSON" below is the same mailbox asked in JSON, not a
-  mailbox that refuses ABI. JSON doubles a signature into hex: a
-  32,768 B canonical assertion is 65,536 hex characters before the result's other fields and the prefix, so it does not
-  fit a JSON mailbox result, while the same part in ABI does (at the `n2048-kmax1024` maximum step-2 proof, a versioned
-  flat `msig` with that one member is 14,549,912 at the floor [computed, Codex R5-5], so the calldata alone would have
-  counted it); a 65,536 B assertion fits neither encoding once framed. The node
-  and the SDK check each verdict part against its own member's bound **before assembly** (a longer part is unusable:
-  dropped, another member asked), then the assembled verdict, then the **final encoded transaction** with that verdict
-  against 2^24 and the block before every broadcast (PQP-94): a whole-verdict check alone would let an oversized
-  WebAuthn part pass inside room priced for a heavier alternative member. Pins: a weighted quorum; a versioned `msig`;
+  The JSON byte counts depend on the serialization, which the build takes from VS-10's fixed form
+  ([§19](2026-11-30-pqz-anonymity.md#PQP-95) D-V8) and regenerates. JSON doubles a signature into hex, so a part above
+  32,416 B and a single-key verdict above 32,320 B are asked in ABI. The node and the SDK check the **final encoded
+  transaction** with the assembled verdict against 2^24 and the block before every broadcast (PQP-94); every part is a
+  result within 64 KiB (a longer one is never returned, VS-18 step 9), which the pricing above already assumed. Pins: a weighted quorum; a versioned `msig`;
   the fixture above admitted at `n2560-kmax16384` where the earlier rule refused it: the **pre-funding budget test**
   asserts its worst list, seven EOAs followed by one `mldsa65`, at **15,410,072** at the 234,238 B maximum proof (the
   admission figure, never a landed one; a proof padded to the budget is not a valid proof); the **landing test**
@@ -210,18 +219,23 @@ These items of §10 are the SDK's; the figures they read are the [contract file]
   signature after the threshold (eight EOAs then one `mldsa65`; one `mldsa65` then an EOA) refused by it; the
   cap-crossing verifier refused before step 1 with zero sends, and the same members with the heavy one at slot 0
   admitted as its positive control; a flat 16-of-16 EOA verdict on the measured 230,686 B proof priced by its ABI (not
-  `_authBytes`), its floor asserted at 15,123,352 (16,073,624 by the budget, both below 2^24) and landing; a
-  `webauthn-p256` member's part at its committed bound used, and one at the next canonical
-  encoded length above it (32 B longer) dropped before assembly with no broadcast; a member with no committed bound
-  admitted only through a quorum without it; transport, each on one mailbox asked first in JSON, then in ABI (VS-7):
-  an `msig` member at a 32,416 B committed bound counted with its requests in JSON (framed `part` 65,514 B), at the
-  next canonical length (32,448 B, 32 B longer) not counted in JSON (65,578 B) and counted in ABI (its requests sent in
-  ABI); a **single-key** `webauthn-p256` verifier sized as its `verdict` with its full `UASig` (the 96-byte `keyData`;
-  each fixture verdict accepted by `requireAuthorized`), at a 32,320 B bound not counted in JSON (65,537 B, one byte
-  over, though its `part`-shaped size would fit) and selected in ABI (33,508 B), the deposit admitted with its requests
-  in ABI, and at 32,288 B counted in JSON (65,473 B) (Codex R7-1); and a 65,536 B bound counted in neither encoding as a
-  member (admitted only through a quorum without it, else refused before step 1 with zero sends) nor as a single-key
-  verifier (66,724 B framed in ABI; refused before step 1 with zero sends). The ragequits, which are exits rather
+  `_authBytes`), its floor asserted at 15,123,352 (16,073,624 by the budget, both below 2^24) and landing; a `webauthn-p256` verifier member counted at 64,512 B: a quorum of that member alone admitted at
+  `n2048-kmax1024` (16,581,528) and the same verifier refused before step 1 with zero sends at `n2304-kmax4096`
+  (17,406,872), with a quorum there that does not need the member admitted as its positive control; transport, each
+  signer asked first in JSON, then in ABI (VS-7): an `msig` member's part at a 32,416 B assertion counted with its
+  requests in JSON (65,475 B), at 32,448 B (32 B longer) not counted in JSON (65,539 B) and counted in ABI (33,472 B,
+  its requests sent in ABI); a **single-key** `webauthn-p256` verifier sized as its `verdict` with its full `UASig` (the
+  96-byte `keyData`; each fixture verdict accepted by `requireAuthorized`), at 32,352 B not counted in JSON (65,562 B,
+  though its `part`-shaped size would fit) and selected in ABI (33,472 B), the deposit admitted with its requests in
+  ABI, and at 32,320 B counted in JSON (65,498 B); a signer with no endpoint or store in the client's configuration
+  not counted (a single-key verifier so: refused before step 1 with zero sends). **The reads** (review P-5): every chain
+  read the fit and the availability use (the token's set, `hashMatrix`, `poolConfig()`, `poolAssocStep()`, the tree's
+  emptiness, `pqzVerifyConfig().verifier`, `msigOf` and `memberAccepted`, the block gas limit) is made at one block on
+  the client's RPC list under [ARCH-POS-15](../../decisions.md#ARCH-POS-15) (failover by default, never mixing nodes;
+  under the strict-majority option, the agreed answer of the whole read); a read that cannot be made refuses the deposit
+  `AnonDepositUnavailable` with zero sends. Pin: under the majority option with three nodes, one answering a
+  three-member verifier that fits and two answering the cap-crossing verifier above: refused before step 1 with zero
+  sends; the three agreeing on the fitting verifier: admitted (the positive control). The ragequits, which are exits rather
   than continuations, are priced with the depositor's key class and the quorum when chosen. Routes known unfit
   [estimate, ≈ 0.21 M per `mldsa65` verdict signature at the floor; the build prices the budget and the shape as
   above]: at `n2560-kmax16384` step B on an opening `OFFCHAIN` token is ≈ 16.47 M with one `mldsa65` verdict
@@ -238,8 +252,13 @@ These items of §10 are the SDK's; the figures they read are the [contract file]
 <a id="PQP-91"></a>**PQP-91 — The hidden deposit as one operation.** The SDK prices step 2 first (§10's continuations at
 the verifier's maximum proof length, Codex R2-1, R3-1: a step 2 that would not fit refuses the operation with zero
 sends, and the wallet has shown the token's deposit availability before funding), then sends step 1, waits for its
-receipt, reads `depositNo` from `poolDepositAt(ua, i)`, proves step 2, records its `proofHash` with the statement
-(PQP-94's handoff check) and sends it (itself or through any relayer; step 2 is unsigned); a failure of step 2 is retried with no deadline (on `OFFCHAIN` a quorum raised over the cap after
+receipt, reads `depositNo` from the `poolDepositAt(ua, i)` whose record's `commitment` and salt equal the ones it built
+(review P-7: two wallets of one UA may each send a step 1 in the same block), proves step 2, records its `proofHash`
+with the statement (PQP-94's handoff check) and sends it on a path NODE-JOB-30 names for step 2 (a gateway's door,
+[NODE-GW-03](../../node/gateway.md#NODE-GW-03), controller call 65; a job-API submitter; or self-relay from a native
+payer: step 2 is unsigned). **Before step 1** the SDK requires one such path for step 2, else it refuses the whole
+operation `SubmitPathNone` ([CLI-SDK-09](../../clients/scaas-sdk.md#CLI-SDK-09)) with zero sends (review X-2: a funded
+step 1 with no step-2 path leaves the credit in the sink). A failure of step 2 is retried with no deadline (on `OFFCHAIN` a quorum raised over the cap after
 step 1 is waited out without broadcasts, §18 Q9 = (a), PQP-94; an expired verdict is renewed over the same proof,
 which is re-proved only when the step-2 struct expired or a proof-bound input changed, Codex R3-8; the renewal's
 request is the depositor's signer's, on the wallet side, PQP-63, so a step 2 waits for it as `POOL_REQUEST_AUTH` and
@@ -287,13 +306,28 @@ request offering a hidden PQZ-account payout, the payout-key bundle below; PQP-9
 token's hash instance (its set and `hashMatrix`, read from `poolConfig()`; Codex ALL-1: the two matrices give one `nk`
 two different addresses, both canonical, so a note paid under the other instance fails the payee's leaf rebuild and,
 a `LINEAGE` deposit for another owner having no ragequit, is lost); the payer's wallet shows both and refuses, before
-step 1 or a public debit, a request whose `chainUid` or token is not the one it pays (the Zether anonymity spec's ZAP-55 rule); it
-reads the key under ARCH-POS-15, refuses one whose `keccak256` is not `kemPkHash`, and encapsulates (PQP-81). **Reads** (review E-6, A-22): delivery records, leaves, roots,
+step 1 or a public debit, a request whose `chainUid` or token is not the one it pays (the Zether anonymity spec's ZAP-55 rule
+for the same check), takes the payee's payment KEM key from the request itself (`kemPk`, the canonical 1,601 B key, a
+fixed-length named field, PQP-115), refuses one whose `keccak256` is not the request's `kemPkHash` (`KemHashMismatch`),
+and encapsulates (PQP-81). **No read keyed by the payee** (controller call 64, review P-3): the payer never reads
+`paymentKemAt(payee, 2, version)` while it builds; the key's match to the payee's registry record is the issuing
+wallet's check (PQP-90, a read keyed by its own UA), and the request's integrity covers `kemPk` as it covers the
+recipient UA it names, so a node learns no depositor → payee link a hidden deposit's chain record does not show. **Reads** (review E-6, A-22): delivery records, leaves, roots,
 deposit and nullifier records feed a decapsulation, an acceptance or a recovery, so they follow
 [ARCH-POS-15](../../decisions.md#ARCH-POS-15)'s rule for reads that feed a decryption (named or default nodes, or
 discovered nodes only under the majority option with at least three); leaves are downloaded in whole pages in order from
 the wallet's last position (never the pages around its own index), the root recomputed and accepted only against a root
 of `poolRoots()` read that way; one node per path build, failover between builds, never mixing pages of two nodes.
+The roots of the leaf tree, of the association tree and of an ASP list are computed by `ua-rs`'s public tree calls
+(PQP-115, controller call 68), never by SDK code. **Which block** (controller call 66, review Z-2): every read that
+feeds a scan, an acceptance, a recovery or anything shown as a balance is made at one **final** block
+([CLI-SDK-10](../../clients/scaas-sdk.md#CLI-SDK-10)), so a note is shown as received only from final blocks; the
+proof's root alone is read at the **head**: the leaf pages from the wallet's last final checkpoint to the head and the
+newest root of `poolRoots()` there, the root recomputed from them and checked against it, never fed to a decapsulation
+and never shown. The 30-root window and the chain refuse a stale or reorganised root (`UnknownRoot`, the node's
+`POOL_ROOT_STALE`), and on that refusal the SDK rebuilds the proof against the newest root. **Bounds** (review P-6):
+a pointer's bytes are read within the length its record type fixes (CTR-PQZ-40's stored sizes; PQP-81's delivery
+record), refused above it before any parse, and the read fails over to another node.
 **Privacy** (Codex ALL-7; the Zether anonymity spec's ZAP-56 rule taken over): a node sees every read, and majority agreement
 gives integrity, not query privacy; so a wallet's and the auditor's pool reads are whole ordered pages from position 0
 or the reader's last position (`poolLeaves`, `poolDeliveries`, `poolDeposits`, `poolSpends`, the root rings) plus reads
@@ -304,7 +338,12 @@ number, label, leaf or change index of its own notes (`poolNullifier`, `poolDepo
 page chosen around its own position; matching is local. **The bytes behind the pages too** (Codex RR-7): a reader
 fetches the bytes of **every** pointer of every page it scans (a step-1 credit's op blob, a hidden payout's blob, a
 link ciphertext, a delivery record), in position order, whether or not it matches, never only the blobs of its own
-matches, and caches each pointer's bytes (Codex R2-9; the cache rule below). **Which keys** (Codex R2-5, R3-4, R4-4):
+matches, and caches each pointer's bytes (Codex R2-9; the cache rule below). **`NAMED_ASP` lists** (review Z-6): the SDK fetches none; its caller (the app layer) hands it each posted
+root's leaf list as bytes with the size limit it sets (PQP-38's "wallet's size limit"), and the SDK reads the list
+within that limit before parsing, parses it by PQP-38's bounds, rebuilds its root through the facade's tree call and
+uses it only when that root is one of `poolAspRoots()` read at the scan's final block; any other list is dropped
+(`AspListRefused`, local, nothing sent), its notes shown as PQP-38's "no verified witness". **Which keys** (Codex R2-5,
+R3-4, R4-4):
 not only the version but the UA is chosen by the pages, never by a match: for every page it scans, the reader fetches
 the whole PQZ key-version list of **every UA the page names publicly as a hidden-payout recipient** (a ragequit's
 depositor included), and of every auditor epoch's UA, and the key bytes of every `(ua, version)` those blobs record,
@@ -356,7 +395,10 @@ the views serve relayers, verifiers and tests). Cost [estimate]: ≈ 14–19 KB 
 without openings (§10's state figures at ≈ 1,530 gas per byte) and **≈ 30 KB on an opening token** (the design set's
 op-1 blob with the auditor is 30,165 B [cited, `pq-zero-knowledge.md` CTR-PQZ-40's stored sizes]), so a first scan of
 10^5 such entries reads ≈ 1.4–1.9 GB, or ≈ 3.0 GB on an opening token, plus ≈ 18 KB per distinct `(ua, version)` key
-(the design set's `PK` bytes), then incremental. Building an entry reads nothing keyed either (a ragequit takes its
+(the design set's `PK` bytes), then incremental. A first scan reads every list from the token's creation (position 0)
+and every later scan from the wallet's stored checkpoint (review P-11): for a pool of 10^6 such entries the first scan
+is ≈ 14–19 GB, ≈ 30 GB on an opening token [estimate, the figures above], a stated limit on a phone. Building an entry
+reads nothing keyed either (a ragequit takes its
 record and leaf from the pages it holds). **Checkpoints** (Codex ALL-12): a reader's checkpoint (its last position
 per list) is bound to the block it was read at (number and hash) and to `assocEpoch` (under `NAMED_ASP`, `aspSeq`);
 every incremental read runs at one block. The lists are append-only except fields that change in place behind a
@@ -407,7 +449,9 @@ any balance is shown; it keeps the opening in the device vault, outside seed-onl
 stay local: dropped, no read keyed by the note, nothing sent back.
 
 <a id="PQP-93"></a>**PQP-93 — Wallet.** Shows what each step reveals (§13) before signing; never sends a withdraw from the
-user's own account (a relayer, any open node); on an `OFFCHAIN` token binds a relayer in every withdraw (its
+user's own account (a relayer, any open node): a self-relay of a withdraw, a merged hidden withdraw or a step A, the
+generic `resend` of [CLI-SDK-09](../../clients/scaas-sdk.md#CLI-SDK-09) included, is refused `AnonSelfRelayRefused`
+with zero sends (review Z-4; the one exception is the committed-fee exit below); on an `OFFCHAIN` token binds a relayer in every withdraw (its
 `poolNoteOut` request is signed by the relayer, so the recipient need not link itself early; review E-14); uses the
 newest root and one fee schedule; sets `β = 1` on a `CREATOR` deposit for another owner and writes the creator memo of
 every delivery; **shows a received `CREATOR` note as revocable** by
@@ -417,396 +461,270 @@ gave no request for) apart and never sweeps them with others, so a duster cannot
 (b)); **computes the nullifier of every received note and does not show as money a note whose nullifier equals that of
 any own note, spent or not** (only one of them can ever be spent; it keeps such a note apart and says why; review E-12
 (c), restored in this form after Fable's re-review R-2, which showed the index alone did not make nullifiers unique);
-keeps pool notes in the device vault.
+keeps pool notes in the device vault. **Another relayer** (review Z-5): a withdraw's `ctx` binds its relayer (PQP-26),
+so its bytes are refused by every other relayer; on a refusal or a timeout the SDK builds again for the next relayer
+of its list (a fresh salt, `ctx` bound to that relayer, a new proof) and keeps both attempts as one operation until one
+lands or each expires at its block bound (one nullifier: at most one lands), the earlier attempt shown as still live;
+a relayer-bound entry is never sent as the same bytes to another gateway (the exception to PQP-117's write rule).
+**A committed fee below every quote** (review P-2): `feeB` and `feeL` are fixed at the first spend (§6), so after a
+gas-price rise or a quorum raised within the cap no relayer may take step B or the link at its quote (the node's
+`POOL_FEE_BELOW_QUOTE`). The SDK shows that state by name (PQP-117) and offers the exits the contract already allows:
+step B and the link may carry `relayer = 0`, and anyone may then send them; their recipient is already public in the
+step-A or nullifier record, so the SDK may send them from the recipient's own account, or from an account the user
+names, after showing what that links (§13); else it waits for a later quote. On an `OFFCHAIN` token the recipient
+signs that continuation's `poolNoteOut` request (VS-3). No other own-account send of a spend exists.
 
-## 20. Client behaviour toward the verifier service (OPEN, not reviewed)
+## 20. Client behaviour toward the verifier service (SPECIFIED)
 
-<a id="PQP-96"></a>**PQP-96 — What a client does toward the verifier service.** **Status: OPEN, not reviewed in this
-place.** Owner 2026-12-01 ([ARCH-POS-35](../../decisions.md#ARCH-POS-35)): the node and the verifier service are
-specified separately; the verifier-service spec
-([2026-11-30-pqz-verifier-service.md](2026-11-30-pqz-verifier-service.md))
-holds the service only, its API the wire protocol every client calls; the client, wallet, carrier and pool behaviour the
-pool needs moved here as it stood at commit `3715f6081` ([PQP-97](#PQP-97) … [PQP-105](#PQP-105), each naming its former
-`VS-n`, and the
-sentences below). In this section `VS-n` names a rule of the verifier-service spec and `R<n>-<k>` a row of that spec's
-Codex review. The node's own rules ([NODE-JOB-34](../../node/job-api.md#NODE-JOB-34) …
-[NODE-JOB-36](../../node/job-api.md#NODE-JOB-36), [NODE-STO-11](../../node/store.md#NODE-STO-11)) do not carry these
-rows' later changes (`NO_FITTING_PATH`, the fit before an attachment per digest); aligning the node's side is open.
+<a id="PQP-96"></a>**PQP-96 — What a client does toward the verifier service.** **Status: SPECIFIED**, rewritten on
+2026-12-02 against the lean verifier-service spec (review P-1, X-9); not yet re-reviewed in this form. Owner
+2026-12-01 ([ARCH-POS-35](../../decisions.md#ARCH-POS-35)): the node and the verifier service are specified
+separately; the verifier-service spec ([2026-11-30-pqz-verifier-service.md](2026-11-30-pqz-verifier-service.md)) holds
+the service only, its API the wire protocol every client calls; the client behaviour the pool needs is here
+([PQP-97](#PQP-97) … [PQP-105](#PQP-105), each naming its former `VS-n`). In this section `VS-n` names a rule of that
+spec and `R<n>-<k>` a row of its earlier Codex review. **What the lean service dropped, and the client with it:** the
+signed descriptor and its channels (VS-15 … VS-17), every encryption and reply secret (VS-12, VS-13, VS-35), padding
+(VS-33), the per-backend rules and the `http` mailbox (VS-37 … VS-44) and the per-signer assertion bound (D-V5).
+Requests and results are plain named fields (VS-1, VS-10); a result is fetched by `requestId` (VS-20, VS-21) or from a
+store by `(writer, requestId)` (VS-34, VS-36); the service checks VS-18's nine steps and nothing the token refuses by
+itself. So a client keeps no seal, reply secret, descriptor version or path-size level; endpoints and stores are its
+configuration and the signers' keys come from the chain (PQP-97). The node's own rules
+([NODE-JOB-34](../../node/job-api.md#NODE-JOB-34) … [NODE-JOB-36](../../node/job-api.md#NODE-JOB-36),
+[NODE-STO-11](../../node/store.md#NODE-STO-11)) are the node's (PQP-94); `NO_FITTING_PATH` is an SDK-local refusal
+(PQP-98), not a node answer.
 
-**Client sentences moved out of service rules** (2026-12-01):
+**The earlier review rows**, as they stand after the rewrite:
 
-- from VS-4, the choice of `verdictValidUntil`: A client picks one `verdictValidUntil` inside every asked signer's
-`validMaxSecs`, drawn at random among the multiples of 60 in `[expiresAt + 60, expiresAt + 600]` where those caps allow,
-never a fixed offset of `expiresAt` (PQP-98's linkage); where those caps leave that range empty (a signer's
-`validMaxSecs` of 60 s), it takes the largest multiple of 60 the caps allow at or above `expiresAt`, `verdictValidUntil
-=
-expiresAt` included (R1-20).
-- from VS-10, the expected verdict: **the expected verdict**
-(one rule for the SDK, the node and any relayer): the client rebuilds `PqzVerdict` from its own request (token, chain
-id,
-the `proofSystemId` by entry, the two hashes, the verifier and epoch it read, `verdictValidUntil`) and accepts a result
-only if equal, if the signature verifies (`requireAuthorized(verifier, PURPOSE_PQZ_VERDICT, digest, sig)` by
-`eth_call`, a part as §8) and, for a `webauthn-p256` signer, if its signature is within the `maxAssertionLen` of the
-descriptor the client counted that signer with (VS-15, PQP-98; a longer one is dropped, as PQP-99 drops a part; R1-16).
-The `proofSystemId` by entry (D-V13, pool PQP-61): the token's value `proofSystemId()` for every op outside the pool
-(step 1 included), its `poolPsid()` for ops 8–14 (VS-3's map); a verdict built with the other id is refused by the
-token (`PqzVerdictMismatch(2)`). A result whose epoch or verifier is not the one the client now reads is never an
-answer (VS-11, PQP-105). Nothing in a result is trusted for having come from a store or an endpoint; an unsigned refusal
-is a hint only (PQP-100).
-- from VS-11, the client's action per answer (R1-10; `retryable` as the service answers it):
-
-| Answer | `retryable` | The client's action |
+| Row | Item | State |
 |---|---|---|
-| a valid verdict or part | — | used (VS-10, PQP-99); it wins over every refusal of the same key, whenever received |
-| `202 pending` | — | fetch later by VS-11's key or `resultId(w)` (PQP-105) |
-| `RATE_LIMITED`, `SUBJECT_THROTTLED`, `BUSY`, `RPC_UNAVAILABLE`, `RPC_NO_MAJORITY`, `VERIFIER_FAULT`, `404 UNKNOWN_REQUEST` after the signer took the request | `true` | send the same request again, unchanged, after a back-off, while usable and before `expiresAt` (PQP-105) |
-| `RESULT_TOO_LARGE` | `true` | send the same request again in the other encoding (PQP-98); sealed, its results come under that encoding's own `resultId(w, enc)` from the same `replyMaster` (VS-12; R2-8, R3-5) |
-| `KEY_RECORD_FULL` (`503`, the verifier's own key-record capacity), `BODY_TIMEOUT` (`408`) | `true` | send the same request again, unchanged, after a back-off or to the signer's next endpoint (R2-6) |
-| a chain-state refusal of steps 11 to 14, answered at once or fetched after a `202` (R3-2) | `true` | read the chain again; send the same request again once the client's own reads at a newer block no longer show the refused state; `EPOCH_MISMATCH` or `NOT_THIS_VERIFIER` with a changed configuration: a new request for the current verifier and epoch (PQP-105) |
-| a refusal of steps 1 to 10 (`BAD_REQUEST`, `SUBJECT_MISMATCH`, `SUBJECT_SIG_INVALID`, `REQUEST_EXPIRED`, …) | `false` | never sent again unchanged: the request is wrong; a new request only after the client fixed what it built |
-| `VERDICT_ZERO` | `false` | no new request over that proof to that signer; the client keeps fetching results of the key until `verdictValidUntil` (a valid part still wins, PQP-100) and never re-proves for this answer alone (PQP-104) |
+| R6-1 | a signing list with a member the wallet cannot bound is not counted; none countable: zero step-1 sends | kept, PQP-98 (the bound is the signer's `sig_max`) |
+| R7-1 | the wallet signs only with a list PQP-98 counted | kept, PQP-104 |
+| R7-3 | parts held for one digest counted once per slot | kept, PQP-99 |
+| R8-3 | the counted-list rule only where the admission decision is held; a standalone or restored signer assembles from actual bytes | kept, PQP-104 |
+| R8-4 | budget figures for worst-shape checks, the actual floor for a completion | kept, §10's pins and the pins below |
+| R9-1 | a restored signer reuses a handed `verdictValidUntil` still within the signers' caps, so held parts count | kept, PQP-104 |
+| R6-2, R7-2, R8-1, R8-2, R9-2, R9-3 | request sizes per path level (256 KiB, 512 KiB) and the per-digest fit before an attachment | withdrawn: no path levels exist (VS-33 dropped; a request within VS-5's `sig_max` is within `body_limit`) |
+| R10-1, R10-2, R10-3 (open) | a carrier's fit refusal repeated by a reused deadline; no signing-list fallback after it; the fresh-digest candidate | closed: the carrier's per-path fit refusal they patched no longer exists |
 
-- from VS-16, descriptors on the client: A client reads descriptors from at least two channels where it
-has them and stores, per (chain, verifier, signer), every version it has seen whose signature verifies. Once a version
-is in use the client never goes back to a lower one, even if the higher one is later not served
-again. Two validly signed descriptors of one signer with the same `keyVersion` and different **typed digests** (a
-re-signed,
-byte-different signature over the same record is no conflict): that signer is refused `DESCRIPTOR_CONFLICT` until a
-higher
-version is in use. A client served only the old version keeps sealing to it until its
-`validUntil` at most, and those envelopes are not opened after the grace.
-- from VS-31, stores on the client: Per recipient a client puts the envelope into the stores both its own list and the
-  recipient's
-descriptor name (matched by `kind` and `url`), the first `store_fanout` reachable of them (default 2); none in common:
-the
-direct transport, else `NO_COMMON_STORE`. It fails over at `store_timeout_ms`. A client whose request is refused before
-authentication (no store row, VS-31) sees no result, as for an envelope that does not open (VS-35),
-and fails over to the direct transport, where it is answered. The client reads a writer's results from the stores it
-wrote
-that writer's envelope to and, except for a `disclose` request, from that writer's `arweave` stores.
-- from VS-55: A client that dies may restart from its
-request and `replyMaster`, kept as long as PQP-105 says (D-V12).
-- from VS-5, VS-38, VS-39, VS-50 and VS-54 (Codex R11-18): The client seals JSON when it fits the largest bucket, else
-  the binary form, else (a debit or a pool class) it sends the request unsealed on the direct transport only; a `disclose`
-  request that fits in neither is refused by the client by name, `REQUEST_TOO_LARGE_FOR_SEAL`, with no unsealed fallback
-  (owner Q10). A client polls `get(result, resultId(w))` every `poll_ms` until a valid verdict or part, or
-  `verdictValidUntil`. A client puts only into stores its own list names (VS-31), so a store known only from a descriptor
-  is never written by it. the SDK refuses such a put before sealing (`DISCLOSE_PERMANENT_STORE`), and and the client reads
-  none there (VS-31) It may skip members until the expected weight reaches the threshold, and add more after a timeout.
-  clients show the stored shape's members.
+<a id="PQP-97"></a>**PQP-97 (was VS-26) — Where a client finds a signer; the reads that choose it.** **Keys come from
+the chain:** the token's `pqzVerifyConfig().verifier` and, for an `msig` verifier, its structure, version and accepted
+slots (`msigOf`, `memberAccepted`), read at one block on the client's RPC list under
+[ARCH-POS-15](../../decisions.md#ARCH-POS-15) (failover by default, never mixing nodes; the strict-majority option where
+the client sets it), as §10's admission reads; a read that cannot be made sends nothing (`RECIPIENT_UNVERIFIED`).
+**Paths come from configuration:** per chain and verifier or member UA, the client's configuration names the signer's
+endpoints (the chain profile's verifier list, [CLI-SDK-10](../../clients/scaas-sdk.md#CLI-SDK-10)), asked in order
+with failover, and the stores (VS-36 adapters) it puts requests into; nothing names a path on chain. The verdict needs
+no majority: it is self-authenticating (`requireAuthorized`). The token refuses a verdict of a verifier it no longer
+names, of another epoch or of a changed shape (CTR-PQZ-28, VS-54), so neither the client nor the service pre-checks
+those (VS-18). **A pool wallet never calls a pool statement view** with its own note values: it builds the statement
+locally (PQP-92), and only a verifier, a relayer or a test calls the views (R1-2).
 
-**Open items** (the verifier-service spec's Codex review rows in this section's text; none re-reviewed here):
-
-| Row | Sev | Here | Item | State |
-|---|---|---|---|---|
-| R6-1 | P2 | PQP-98 | a signing list with a member the wallet cannot bound is not counted; none countable: zero step-1 sends | text as moved, not re-reviewed |
-| R6-2 | P2 | PQP-98, PQP-104 | the node never sizes a request it does not hold; the carrier check sizes the actual bytes | text as moved, not re-reviewed |
-| R7-1 | P2 | PQP-104 | the wallet signs only with a list PQP-98 counted | text as moved, not re-reviewed |
-| R7-2 | P2 | PQP-98, PQP-104 | before an attachment unfit only when no request size could fit; after it the gas rule over the reached members | text as moved, not re-reviewed |
-| R7-3 | P2 edge (build test) | PQP-104 | the carrier counts parts held for the same digest by distinct slot | text as moved, not re-reviewed |
-| R8-1 | P2 | PQP-98 | before funding, the carrier rule at every path-limit level a counted request can fall in | text as moved, not re-reviewed |
-| R8-2 | P2 edge (build test) | PQP-98 | the pre-attachment fit counts held parts of a still-usable digest | text as moved, not re-reviewed |
-| R8-3 | P2 | PQP-104 | the counted-list rule only where the admission decision is held; a standalone or restored signer assembles from actual bytes | text as moved, not re-reviewed |
-| R8-4 | P3 | pins | budget figures for worst-shape checks, the actual floor for a completion | text as moved, not re-reviewed |
-| R9-1 | P2 | PQP-104, PQP-94 | a restored signer leaves transport and gas fit to the carrier and reuses the handed `verdictValidUntil` | text as moved, not re-reviewed |
-| R9-2 | P2 edge (build test) | PQP-98 | the pre-attachment fit per digest: each still-usable one with its held slots and a fresh one with none | text as moved, not re-reviewed |
-| R9-3 | P3 | pins | pre-funding pin 17,146,776 at the 206,248 B proof budget; 16,944,024 only for an actual-size check | text as moved, not re-reviewed |
-| R10-1 | P2 substantive | PQP-104, PQP-94 | mandatory reuse of a handed `verdictValidUntil` repeats a digest the carrier refused; after a conclusive fit refusal another permitted deadline is needed | open, not fixed |
-| R10-2 | P2 substantive | PQP-104, PQP-94 | a restored wallet gets no signing-list fallback after the carrier's fit refusal although another held admissible list would fit | open, not fixed |
-| R10-3 | P2 edge (build test) | PQP-98 | the fresh-digest candidate counts only where a deadline VS-4 permits gives a digest other than the held ones | open, not fixed |
-
-**Pins** (moved from VS-80; required build tests of the SDK and of a carrier, open):
-
-- the anonymity spec's §15 swapped-id pair refused by the client's expected verdict (formerly VS-10);
-- descriptor selection: a higher version whose `validFrom` is ahead stored and not used, then used from its `validFrom`;
-- an `msig` assembly row (three parts out of order, threshold two, the expected `members` list) at version 0 and at
-  version 1
-  (the tag `0x0000000000000001`); a part after the threshold dropped; a part at a slot not accepted dropped; parts for
-  two
-  `verdictValidUntil` that never combine;
-- a WebAuthn part one canonical length over its member's bound dropped before assembly (PQP-99);
-- a depositor whose only signing list holds an unboundable ERC-1271 member: zero step-1
-sends; the 1,024 B-bounded depositor's attachment accepted and dispatched by the node over the 256 KiB path, and an
-attachment over every path refused with zero dispatches (R6-1, R6-2); a threshold-2 depositor with a foreign ERC-1271
-member of weight 1 at slot 0 and an `mldsa65` of weight 2 at slot 1, both contributions in hand, only `[1]` counted:
-the request carries `[1]` and is dispatched with no second signing round (R7-1); the pool's §10 cap-crossing verifier
-(one EOA and seven light `mldsa65` of weight 1, a heavy `mldsa65` of weight 8, threshold 8) with only the heavy member's
-path too small for the step-2 request: the SDK funds, the node takes the attachment (no `POOL_QUORUM_UNFIT` before it),
-asks the eight reachable members and completes, and the same with that member reachable refused with zero dispatches
-(R7-2): the worst-shape budget checks assert 16,651,160 and 16,858,008 at the 234,238 B proof budget, and the completion
-asserts the floor of its actual encoded transaction over a valid proof (16,423,832 at the measured 230,686 B proof),
-never the budget figure (pool §10; R8-4); nine weight-1 `mldsa65` verifier members on 512 KiB paths and a weight-9
-`webauthn-p256` verifier member (`maxAssertionLen` 32,288 B) on a 256 KiB path, threshold 9, a depositor whose own
-assertion puts its requests at 256 KiB (1,024 B) or 512 KiB (its 32,288 B bound): the SDK refuses before step 1 (the
-256 KiB level reaches the WebAuthn verifier member: 17,146,776 at the 206,248 B proof budget, 369,560 over the
-16,777,216 cap), zero sends (R8-1, R9-3); 16,944,024, that list at the measured 203,080 B proof, only in an actual-size
-check; an `msig` disclosure with a supplied ERC-1271 contribution that fits a seal, signing a list it assembled from
-actual bytes (R8-3); a fresh wallet with no store in common with the verifier and no endpoint, completing through the
-handoff over a mailbox only the carrier shares with the verifier, and the two-of-two restart below completed this way
-with the handed `verdictValidUntil`, the carrier holding A's part and dispatching to B only (R8-3, R9-1); a two-of-two
-verifier, A's part persisted, a restart, a replacement
-over the same digest whose path reaches only B: sent to B and assembled, and with only `verdictValidUntil` changed
-refused `NO_FITTING_PATH` (R7-3, build test); the same with A having no request path at any size: no
-`POOL_QUORUM_UNFIT`, the replacement accepted and sent to B only (R8-2, build test); a two-of-three verifier (A a
-`webauthn-p256` member at slot 0, B and C EOAs), A's part held, after a restart only B and C with paths and a lane cap
-admitting B+C but not A+B: no `POOL_QUORUM_UNFIT` (a fresh digest fits), the same-digest replacement refused
-`NO_FITTING_PATH`, a fresh-digest one accepted for B+C (R9-2, build test);
-- a two-member `mldsa65` + `webauthn-p256` depositor at
-`n2304-kmax4096` whose bounded step-2 request crosses from the 256 KiB to the 512 KiB bucket only with a 32,288 B
-assertion: with no fixed bound a 256 KiB-only path not counted (zero step-1 sends), with the wallet's own authenticator
-bounded at 1,024 B counted, and a request signature over that bound never made (R5-1);
-- request fit (R4-8): the same oversized debit counted on a fitting clear endpoint and refused on a store-only path; a
-  depositor `msig` with an `slhdsa128s` member whose bounded step-2 request crosses a path's limit while its response
-  fits: that path not counted, and with no other path zero step-1 sends;
-
-<a id="PQP-97"></a>**PQP-97 (was VS-26) — Clients take a list; the reads that choose a recipient.** A client reaches a
-verifier through the
-descriptor's `endpoints`, asked in order (failover); the verdict needs no majority, being self-authenticating. **The
-reads
-that decide whom a request is sealed or sent to** (the token's `pqzVerifyConfig().verifier`, an `msig` verifier's
-structure,
-version and accepted slots, the token's stored verifier shape, and the `requireAuthorized` check of each descriptor) are
-made at one block on one RPC policy
-([ARCH-POS-15](../../decisions.md#ARCH-POS-15)): under failover only on nodes the client's operator trusts; with any
-discovered node only under the strict-majority option with at least three nodes; and **for a `disclose` request always
-under
-the strict-majority option with at least three nodes**. A read that cannot meet its policy refuses on the client
-(`RECIPIENT_UNVERIFIED`; nothing is sealed or sent). **The shape check** (R1-1): at that block the client recomputes the
-verifier's shape as the token does (`PqzCore.verifierShape`, CTR-PQZ-28's frozen shape: a native id's code hash, a
-derived
-key's kind, an `msig`'s structure with each slot's accepted flag and each native member's code hash, from `kindOf`,
-`msigOf`, `memberAccepted` and code hashes) and compares it with the token's stored `pqzVerifierShape` (read by
-`eth_getStorageAt` at its pinned layout slot, `test/v2/layout/`); a difference means the token refuses every verdict
-(`PqzVerifierChanged()`, VS-54), so it is `RECIPIENT_UNVERIFIED` and nothing is sealed or sent, to no member. So a
-member
-accepted after the verifier's assignment never receives a request, a disclosure's included. The other chain reads (the
-verdict's check, a debit's statement view) follow ARCH-POS-15 with the client's RPC list. **A pool wallet never calls a
-pool statement view** with its own note values: it builds the statement locally (pool PQP-92) and only the verifier, a
-relayer or a test calls the views (R1-2).
-
-<a id="PQP-98"></a>**PQP-98 (was the second half of VS-34) — Transport fit before a signer is counted** (D-V7, pool §10;
-the SDK's and any relayer's rule). For each signer a
-client would count (a single-key verifier, or an `msig` member), it sizes the **outcome that signer returns** at the
-request's own field values (chain id, epoch, `verdictValidUntil`, the member's index): a single-key verifier's
-`verdict` with its full kind-specific `UASig` (VS-10: a `webauthn-p256` key's 96-byte `keyData` included), a member's
-`part` (`MemberSig`, no `keyData`); each at the signer's longest signature (its kind's length, or a WebAuthn signer's
-`maxAssertionLen`, VS-15); in JSON by VS-10's fixed form and in ABI by VS-7's types; plus the `be32` prefix. A signer
-counts only where at least one path the client can use carries both ways in one encoding the client then sends its
-request in (every path takes both, VS-7): the request in the form it travels there (a clear direct `POST` within VS-5's
-body limit; a sealed one, on a store or a sealed direct `POST`, padded and sealed by VS-32 and VS-33, within VS-36 and
-the backend's own limits, e.g. a chain backend's transaction, VS-40; R3-7) and that framed result within 64 KiB.
-**Before the request exists** (the SDK before a deposit's step 1) its size is taken from above: the relation's
-`MAX_PROOF` (the pool's generated `max_proof_len(relation, set, matrix)` where the pool gives one), the statement length
-of its `(op, opTag)` at the set, `op.args` at the entry's largest form, the authorization at the largest of the
-subject's admissible signing lists (`UARegistry._msig`'s predicate, PQP-99) with each member at its kind's longest
-encoded signature (VS-5: an `slhdsa128s` member 7,856 B), in the chosen encoding with its framing (R4-1). A member whose
-kind has no fixed length (a `webauthn-p256` member, a native ERC-1271 member, at any level) counts at the longest
-signature the wallet's own signer for it can produce, a bound the wallet then never exceeds when it signs (PQP-104;
-R5-1); a signing list with a member the wallet cannot bound (a foreign ERC-1271 contract) is not counted, as pool §10
-leaves out a signer with no committed bound, and with no countable list the SDK refuses the deposit before step 1 with
-zero sends (R6-1). A shorter request can reach more signers, so the SDK applies PQP-104's carrier rule (threshold and
-worst
-admissible list within the gas fit, over the signers reached) at every path-limit level any request of its counted lists
-can fall in, from the shortest to the longest, and funds step 1 only when every such level fits (R8-1). The node never
-sizes a request it does not hold: before an attachment it holds the job back as unfit
-(NODE-JOB-34) only when no request size could fit at any digest a replacement could take, i.e. for every path limit
-`L` among the verifier's members and for each digest (each still-usable one with the slots of parts it holds for it,
-PQP-105, each slot once, R8-2; a fresh one with none, R9-2), the members whose results fit and whose request paths carry
-at least `L`, with those slots, either cannot reach the threshold or put the worst admissible list over the gas fit; it
-then sizes the request on the attachment's actual bytes and applies the full gas
-rule to the members that request reaches (PQP-104's carrier checks; R6-2, R7-2). The actual bytes replace the bound once
-they exist (R3-8). The path is one of the signer's endpoints, or a store both the signer's descriptor and the client's
-own list
-name (VS-31; R1-15, R2-9); a signer with no such path is not counted. Pins: the pool's §10 boundary rows (a member at a
-32,416 B bound counted in JSON and at 32,448 B
-only in ABI; a single-key `webauthn-p256` verifier at 32,288 B counted in JSON, at 32,320 B only in ABI; a 65,536 B
-bound counted in neither), each figure regenerated from this JSON form and each fixture verdict accepted by
-`requireAuthorized`.
+<a id="PQP-98"></a>**PQP-98 (was the second half of VS-34) — What a client checks before it counts a signer** (D-V7,
+pool §10; the SDK's and any relayer's rule). For each signer a client would count (a single-key verifier, or an `msig`
+member): **(a) a path**, an endpoint or store its configuration names for that signer (PQP-97); **(b) the result**,
+the outcome that signer returns (a single-key verifier's `verdict` with its full kind-specific `UASig`, a
+`webauthn-p256` key's 96-byte `keyData` included; a member's `part`, its `MemberSig`, no `keyData`) at the request's
+own field values and the signer's longest signature (its kind's length; a variable-length signer the longest whose
+result fits, §10), within VS-34's 64 KiB in one encoding (VS-7), the encoding the client then asks it in;
+**(c) the request**, every leaf signature of its authentication within that signer's `sig_max` (VS-5: from the
+client's configuration, else 7,856 B, the least any signer sets), so no request is `BAD_REQUEST` for a signature's
+length (VS-5 derives `body_limit` from the same maxima). A member of the subject's own signing list whose kind has no
+fixed length counts at the longest signature the wallet's own signer for it produces, a bound the wallet never exceeds
+when it signs (PQP-104); a list with a member the wallet cannot bound within `sig_max` (a foreign ERC-1271 contract, an
+authenticator whose longest assertion exceeds it) is not counted (R6-1). A signer that fails (a), (b) or (c) is not
+asked. With no countable list, or when the signers that pass cannot reach the threshold with their worst admissible
+list within the gas fit (§10), the SDK refuses a deposit before step 1 (`AnonDepositUnavailable`, zero sends) and any
+later request `NO_FITTING_PATH` (SDK-local, zero requests sent). Pins: §10's boundary rows; a depositor's WebAuthn
+authenticator bounded at 1,024 B counted, one whose longest assertion is 8,192 B not counted against a signer at the
+7,856 B floor (no other list: zero step-1 sends) and counted against a signer configured with `sig_max` 8,192 B; a
+verifier whose configured paths reach members below its threshold: `NO_FITTING_PATH`, zero requests, and with one more
+member's endpoint configured: asked (the positive control).
 
 <a id="PQP-99"></a>**PQP-99 (was VS-52) — Assembly by anyone.** A pure function (in `ua-rs`, used by the SDK; any
-relayer or the node may
-run the same): given the `msig`'s structure and version at a block and the parts for one `PqzVerdict`, keep the parts
-whose
-index is an accepted, enabled slot, whose signature is within its member's committed bound (a `webauthn-p256` member's
-`maxAssertionLen`, VS-15; a part over it is dropped before assembly and another member asked, D-V6) and verifies, keep
-one part per slot (a copy delivered on two paths counts once; R1-14), sort by index, take the shortest prefix whose
-weight reaches the threshold, and build `UASig{keyData: "", signature: tag, members:
-[parts]}` with `tag` the structure's version tag ([CTR-UA-74](../../contracts/accounts.md#CTR-UA-74): empty at version
-0,
-else the version as 8 bytes big-endian). **The predicate** is the ordinary verdict check, `requireAuthorized` through
+relayer or the node may run the same): given the `msig`'s structure and version at a block and the parts for one
+`PqzVerdict`, keep the parts whose index is an accepted, enabled slot and which verify (each a result within VS-34's
+64 KiB, D-V6), keep one part per slot (a copy delivered on two paths counts once; R1-14, R7-3), sort by index, take the
+shortest prefix whose weight reaches the threshold, and build `UASig{keyData: "", signature: tag, members: [parts]}`
+with `tag` the structure's version tag ([CTR-UA-74](../../contracts/accounts.md#CTR-UA-74): empty at version 0, else the
+version as 8 bytes big-endian). **The predicate** is the ordinary verdict check, `requireAuthorized` through
 `UARegistry._msig` ([CTR-UA-07](../../contracts/accounts.md#CTR-UA-07)): members at enabled and accepted slots in
-strictly
-increasing slot order, the weight accumulated before the last member below the threshold, the total at least the
-threshold, a member after the threshold refused, **no minimality** (the "every slot necessary" form belongs to stored
-portable signatures and `updateMsig`, not to a verdict); the shortest index prefix reaching the threshold always meets
-it. The earlier minimality instruction (pool review R4) is withdrawn. The assembler checks the result by `eth_call` of
-`requireAuthorized(verifier, PURPOSE_PQZ_VERDICT, verdictDigest, sig)` before use. Parts made for different
-`verdictValidUntil` never combine (different
-digests).
+strictly increasing slot order, the weight accumulated before the last member below the threshold, the total at least
+the threshold, a member after the threshold refused, **no minimality** (the "every slot necessary" form belongs to
+stored portable signatures and `updateMsig`, not to a verdict); the shortest index prefix reaching the threshold always
+meets it. The assembler checks the result by `eth_call` of `requireAuthorized(verifier, PURPOSE_PQZ_VERDICT,
+verdictDigest, sig)` before use. Parts made for different `verdictValidUntil` never combine (different digests).
 
-<a id="PQP-100"></a>**PQP-100 (was VS-53) — Fewer than k; refusals.** No verdict exists; the op waits. Until
-`verdictValidUntil` the client
-may ask more members, or the same members on another endpoint or store, and keeps collecting parts as PQP-105 says,
-after
-`expiresAt` too (D-V9). After `verdictValidUntil` the parts are useless; the client sends a new request with a later
-`verdictValidUntil` (a new key under VS-11, its authorization by class, PQP-104), and members re-check and re-sign. A
-refusal carries no signature, so it is a hint: the client reads every row of a member's `resultId` (at most 4), keeps
-reading until a valid part or `verdictValidUntil`, and a valid part always wins over a refusal; parts are never mixed
-with
-a refusal. A member that only refuses is reported by its code. **A refusal never makes a client re-prove** (D-V10): a
-signer of a request checks the proof before it signs (PQP-104), and a client that receives `VERDICT_ZERO` from a
-verifier
-or a member does not discard its proof for that answer alone.
+<a id="PQP-100"></a>**PQP-100 (was VS-53) — Fewer than k; refusals; the client's action per answer.** With fewer than
+k parts no verdict exists and the op waits. Until `verdictValidUntil` the client may ask more members, or the same
+members on another endpoint or store, and keeps collecting parts as PQP-105 says, after `expiresAt` too (D-V9). After
+`verdictValidUntil` the parts are useless; the client sends a new request with a later `verdictValidUntil` (a new
+`requestId`, VS-2; its authorization by class, PQP-104), and members check and sign again. A refusal carries no
+signature, so it is a hint: the client reads every row a store returns for `(writer, requestId)` (an adapter that
+cannot authenticate writers returns a collection, VS-36) and the direct fetch, keeps reading until a valid part or
+`verdictValidUntil`, and a valid part always wins over a refusal; parts are never mixed with a refusal. A member that
+only refuses is reported by its code. **A refusal never makes a client re-prove** (D-V10): a signer of a request checks
+the proof before it signs (PQP-104), and a client that receives `VERDICT_ZERO` does not discard its proof for that
+answer alone. **The action per answer** (VS-18's steps, VS-11's records, VS-20's routes):
 
-<a id="PQP-101"></a>**PQP-101 (was VS-70) — Clients.** The SDK builds the request from the op it is preparing (the
-statement, the proof, the op's
-`pqzAuth`, the token's config read through `scaas-rpc`), sends it to the verifiers before it hands the op to anyone,
-keeps `replyMaster`, the request and its verified parts as PQP-105 says, picks endpoints and stores from descriptors and
-its
-configuration (VS-16, PQP-97, VS-31, VS-39), checks results (VS-10, PQP-98's transport fit) and assembles parts.
-`ua-rs`, the
-one signer, signs nothing new for a debit (its `pqzAuth` is the op's, after the proof under gas-8037's release); it
-signs
-`PqzVerifyRequest` for a pool deposit's step 2, a withdraw and a disclosure (one new purpose in its signing table),
-after
-PQP-104's check, seals envelopes (`seal`, BUILT), derives `replySecret`, `resultId` and `resultKey`, opens results,
-encodes
-and decodes both encodings, and runs the assembly of PQP-99. clientkeys gets the same functions for the vectors.
+| Answer | Where it comes from | The client's action |
+|---|---|---|
+| a valid `verdict` or `part` | a final `ok` record (VS-11) | used (PQP-101's expected verdict, PQP-99); it wins over every refusal for the same digest, whenever received |
+| `202 {"status": "pending"}` | a `pending` record | fetch later: `GET /v1/pqz-verify/{requestId}`, or the store's `getResult(writer, requestId)` |
+| `RATE_LIMITED`, `BUSY`, `BODY_TIMEOUT`; `RPC_UNAVAILABLE`, `RPC_NO_MAJORITY` at steps 3 and 4 | no record exists (kept nowhere, VS-11) | the same request again, unchanged, after a back-off or at the signer's next endpoint, while it is usable (PQP-105) |
+| `404 UNKNOWN_REQUEST` | a fetch of an id the signer does not hold (never taken, or past VS-23's retention) | the same request again while it is usable (a repeat creates the record if absent, VS-22) |
+| `REQUEST_EXPIRED`, `VALID_UNTIL_RANGE` | step 2: the times outside that signer's caps (VS-4) | a new request with shorter times (PQP-105), down to `verdictValidUntil = expiresAt` |
+| `CHAIN_MISMATCH`, `NOT_THIS_VERIFIER`, `OP_NOT_SERVED`, `NOT_A_TOKEN`, `UNKNOWN_RELEASE`, `FOREIGN_REGISTRY`, `FOREIGN_CHAIN_UID` | steps 2 and 3: that endpoint does not serve the request | the signer's next configured endpoint; none left: that signer is not reached (PQP-98) |
+| `BODY_TOO_LARGE`, `JSON_TOO_DEEP`, `BAD_REQUEST`, `STATEMENT_LENGTH`, `PROOF_TOO_LARGE`, `SUBJECT_MISMATCH`, `SUBJECT_SIG_INVALID` | steps 1, 2 and 4: the request is wrong | never sent again unchanged; a new request only after the client fixed what it built |
+| `RPC_UNAVAILABLE`, `RPC_NO_MAJORITY`, `VERIFIER_FAULT`, `KEY_RECORD_FULL`, a quota hook's code | a final `refused` record (steps 5 to 9; a final record never changes) | a new request (another `expiresAt`, so another `requestId`) after a back-off, or another member; never the same request, which its record answers again |
+| `STATEMENT_VIEW_REVERTED`, `STATEMENT_MISMATCH` | step 6 | read the chain again: a new request once the client's own rebuild at a newer block equals the statement, else the op is rebuilt (the state moved) |
+| `KEY_*`, `POP_*`, `KEY_SINK_MISMATCH` | step 7 | no new request over that statement to that signer (a key the statement names fails CTR-PQZ-30 there) |
+| `VERDICT_ZERO` | step 8 | no new request over that proof to that signer; other members' results still fetched until `verdictValidUntil`; never a re-prove for this answer alone |
+| `RESULT_TOO_LARGE` | step 9 | asked in JSON: a new request in ABI (PQP-98 sizes first, so this is rare); asked in ABI: that signer is not counted |
+
+<a id="PQP-101"></a>**PQP-101 (was VS-70) — Clients.** The SDK builds the request from the op it is preparing (VS-1:
+the statement, the proof, the op's `pqzAuth`, the token's config read through `scaas-rpc`), sends it to the signers
+before it hands the op to anyone, keeps the request and its verified parts as PQP-105 says (no reply secret exists,
+D-V12), picks endpoints and stores from its configuration (PQP-97), checks results (PQP-98 and the expected verdict
+below) and assembles parts (PQP-99). **Reading a result** (review P-6): a result body is read within 64 KiB plus 1 KiB
+of framing (VS-34, VS-36's row bound) before any parse, its JSON depth checked on the raw bytes before materialising (at
+most 6, VS-5's rule), a collection reply element by element within VS-36's bound; a longer or deeper body is dropped
+unparsed, as an answer that did not arrive. **The expected verdict** (was VS-10; one rule for the SDK, the node and any
+relayer): the client rebuilds `PqzVerdict` from its own request (token, chain id, the `proofSystemId` by entry, the two
+hashes, the verifier and epoch it read, `verdictValidUntil`) and accepts a result only if equal and if the signature
+verifies (`requireAuthorized(verifier, PURPOSE_PQZ_VERDICT, digest, sig)` by `eth_call`, a part as VS-51). The
+`proofSystemId` by entry (D-V13, pool PQP-61): the token's value `proofSystemId()` for every op outside the pool (step 1
+included), its `poolPsid()` for ops 8–14 (VS-3's map); a verdict built with the other id is refused by the token
+(`PqzVerdictMismatch(2)`). A result whose epoch or verifier is not the one the client now reads is never an answer
+(VS-11, PQP-105). Nothing in a result is trusted for having come from a store or an endpoint; an unsigned refusal is a
+hint only (PQP-100). **`ua-rs`**, the one signer, signs nothing new for a debit (its `pqzAuth` is the op's, after the
+proof under gas-8037's release); it signs `PqzVerifyRequest` for a pool deposit's step 2, a withdraw and a disclosure
+(one new purpose in its signing table) after PQP-104's check, encodes and decodes both encodings (VS-7) and runs the
+assembly of PQP-99; nothing is encrypted to a verifier (VS-62; PQP-113). clientkeys gets the same functions for the
+vectors.
 
 <a id="PQP-102"></a>**PQP-102 (was VS-71) — The node and relayers.** The node is specified separately in `docs/node/`
 ([ARCH-POS-35](../../decisions.md#ARCH-POS-35)); this is the client-side view of a relayer or the node as a caller of
-the
-service's API, as moved (OPEN): (a) its verdict fetch (NODE-JOB-22) moves to `POST /v1/pqz-verify`; for the requests it
-authorizes with the job's own `pqzAuth` / `poolAuth` (a debit, step 1, a ragequit) and for its own `poolNoteOut`
-requests
-it builds the request from the job and chooses `verdictValidUntil` and `expiresAt` itself (VS-4); no new job field is
+the service's API: (a) its verdict fetch (NODE-JOB-22) moves to `POST /v1/pqz-verify`; for the requests it authorizes
+with the job's own `pqzAuth` / `poolAuth` (a debit, step 1, a ragequit) and for its own `poolNoteOut` requests it
+builds the request from the job and chooses `verdictValidUntil` and `expiresAt` itself (PQP-105); no new job field is
 needed for a debit; **a step 2's (`poolNoteIn`) request is never the node's**: it dispatches the depositor's request,
-handed to it by the job's submitter, with the depositor's `verdictValidUntil` and `expiresAt` (PQP-104; D-V14); (b) a
-node may host the `http` mailbox of VS-42, or forward
-direct requests, as a service of its own, holding no key; it then applies its own per-client limit, and a verifier may
-list it
-in `forwarders` to rate it apart from one client address (its subject quotas still apply); (c) a node or relayer dials
-only
-endpoints in its own configuration, or a descriptor's URLs through its SSRF guard
-([admin-auth.md](../../node/admin-auth.md#mesh-peer-url)),
-checked at every dial, with no redirects followed; the SDK too refuses a non-HTTPS URL and a redirect. A relayer may do
-the
-same. Neither signs a verdict. **One request signature is allowed:** for a pool withdraw whose context word names its
-address as `relayer`, the key of that address (for the node: the lane key it named there) signs that request's
-`PqzVerifyRequest` under `PURPOSE_PQZ_VERIFY_REQUEST` (owner Q1): typed, off chain, it authorizes nothing and gives the
-key no
-contract role. Before it signs, it makes PQP-104's check, running `pqz-offchain` on a withdraw's proof (its own check,
-so it
-never signs a junk proof a client handed it; the verifier still charges that subject's quota only after the proof check,
-VS-24).
+handed to it by the job's submitter, with the depositor's `verdictValidUntil` and `expiresAt` (PQP-104; D-V14);
+(b) a node or relayer reaches a signer only through the endpoints and stores of its own configuration (the first
+form's `http` mailbox and `forwarders` went with VS-42); (c) it dials only endpoints in its own configuration, checked
+at every dial by its SSRF guard ([admin-auth.md](../../node/admin-auth.md#mesh-peer-url)), with no redirects followed;
+the SDK too refuses a non-HTTPS URL and a redirect. Neither signs a verdict. **One request signature is allowed:** for
+a pool withdraw whose context word names its address as `relayer`, the key of that address (for the node: the lane key
+it named there) signs that request's `PqzVerifyRequest` under `PURPOSE_PQZ_VERIFY_REQUEST` (owner Q1): typed, off
+chain, it authorizes nothing and gives the key no contract role. Before it signs, it makes PQP-104's check, running
+`pqz-offchain` on a withdraw's proof (its own check, so it never signs a junk proof a client handed it).
 
 <a id="PQP-103"></a>**PQP-103 (was VS-72) — The pool's PQZH relations.** On an `OFFCHAIN` pool token (ARCH-POS-31) the
-verifier serves the pool's
-PQZH relations under the op classes `poolNoteIn` (the hidden deposit's step 2, which carries no signature: its request
-is
-the depositor's `requestSig`, VS-3; D-V4), `poolNoteOut` (the withdraws, step A, step B and the link, `requestSig` by
-the
-struct's relayer or the recipient), `poolRagequit` (by its depositor signature, `poolAuth`); `transfer` covers the
-deposit's step 1 (op 1 to the sink, `pqzAuth`). VS-3's map names each entry's op, class and statement view, VS-18 its
-checks by entry. Their lengths and ids and the ragequit's typed struct come from the pool's spec, whose
-`PqzPoolRagequitAuth`
-binds `proofHash` (C15, VS-6); this spec applies every rule above. A request is never signed by the note's owner, whose
+verifier serves the pool's PQZH relations under the op classes `poolNoteIn` (the hidden deposit's step 2, which carries
+no signature: its request is the depositor's `requestSig`, VS-3; D-V4), `poolNoteOut` (the withdraws, step A, step B
+and the link, `requestSig` by the struct's relayer or the recipient), `poolRagequit` (by its depositor signature,
+`poolAuth`); `transfer` covers the deposit's step 1 (op 1 to the sink, `pqzAuth`). VS-3's map names each entry's op,
+class and statement view, VS-18 its checks. Their lengths and ids and the ragequit's typed struct come from the pool's
+spec, whose `PqzPoolRagequitAuth` binds `proofHash` (C15, VS-6). A request is never signed by the note's owner, whose
 identity the pool hides.
 
 <a id="PQP-104"></a>**PQP-104 (was VS-73) — Request authorization by class, and who renews it** (pool PQP-63, PQP-94;
-D-V4, D-V10, D-V14).
-A request's authorization is VS-3's. A **renewal** (a new request over the same statement and proof, PQP-105: a verdict
-expired, its epoch or the verifier changed, or the request expired with none held) needs a fresh signature only where
-the authorization binds the times:
+D-V4, D-V10, D-V14). A request's authorization is VS-3's. A **renewal** (a new request over the same statement and
+proof, PQP-105: a verdict expired, its epoch or the verifier changed, or the request expired with none held) needs a
+fresh signature only where the authorization binds the times:
 
 | Class | A renewal's authorization | Its `verdictValidUntil`, `expiresAt` | Sent by |
 |---|---|---|---|
-| the debits (`transfer`, `burn`, `refresh`, `unwrap`; the pool's step 1), `poolRagequit` | the operation's own `pqzAuth` / `poolAuth`, unchanged, while the operation is unexpired (it binds the proof, not the times) | the requester's (VS-4) | whoever holds the operation: the SDK, a relayer, the node |
-| `disclose` | a fresh `PqzVerifyRequest` by one of VS-3's subjects for its kind | the signer's | the signer (always sealed, VS-20) |
+| the debits (`transfer`, `burn`, `refresh`, `unwrap`; the pool's step 1), `poolRagequit` | the operation's own `pqzAuth` / `poolAuth`, unchanged, while the operation is unexpired (it binds the proof, not the times) | the requester's (PQP-105) | whoever holds the operation: the SDK, a relayer, the node |
+| `disclose` | a fresh `PqzVerifyRequest` by one of VS-3's subjects for its kind | the signer's | the signer |
 | `poolNoteOut` | a fresh `PqzVerifyRequest` by either authorized subject: the struct's `relayer` (for the node its lane key, PQP-102) or the recipient | the signer's | the signer, or whoever it hands the signed request to |
 | `poolNoteIn` (step 2) | a fresh `PqzVerifyRequest` by the depositor's signer, on the wallet side only (its wallet or SDK, or a wallet process of an operator), never a relayer's or the node's key ([NODE-GEN-01](../../node/README.md#NODE-GEN-01)) | the depositor's | the depositor's signer, or the step-2 job's submitter it hands the request to |
 
 **Before a `requestSig`** (C24) the signer checks what it signs: the statement equals the one its own builder rebuilds
-from
-the entry's struct (for step 2 a struct naming its own deposit and the leaf it re-derives, pool PQP-91), both hashes
-recompute (VS-2), the verifier and epoch equal its own reads (ARCH-POS-15), the times follow VS-4's rule within every
-signer it lists, the signature it makes stays within any bound it fixed for its own variable-length members when the
-request's path was chosen, and, where it holds that admission decision (the SDK that funded a deposit), the signing
-list it assembles is one PQP-98 counted: a contribution of a member outside every counted list is not used, so with
-`[1]`
-counted and `[0, 1]` not, the request carries `[1]` (PQP-98; R5-1, R7-1); a signer with no admission record instead
-assembles an admissible list from the contributions it holds, preferring lists without a member whose length it cannot
-bound (R8-3): a standalone disclosure, which it sends itself, one whose actual request fits a path to signers reaching
-the threshold; a wallet restored through the pool's handoff (PQP-94) leaves the transport and gas fit to the carrier,
-whose checks below run over the actual bytes with the parts it holds, and reuses a handed `verdictValidUntil` still
-within VS-4's limits so that those parts count (R9-1); and the proof is known valid: its `proofHash` one it recorded
-when it proved or verified that statement,
-else it runs `pqz-offchain` on the proof against its rebuilt statement first. A proof that fails gets no signature and
-the signer proves afresh where it can (a signed request spends the subject's quota at step 11; a refusal is never the
-trigger, PQP-100).
+from the entry's struct (for step 2 a struct naming its own deposit and the leaf it re-derives, pool PQP-91), both hashes
+recompute (VS-2), the verifier and epoch equal its own reads (ARCH-POS-15), the times follow PQP-105's rule within every
+signer it asks, and every leaf signature it makes is within the bound PQP-98 counted it at; where it holds the admission
+decision (the SDK that funded a deposit), the signing list it assembles is one PQP-98 counted: a contribution of a
+member outside every counted list is not used, so with `[1]` counted and `[0, 1]` not, the request carries `[1]` (R7-1);
+a signer with no admission record assembles an admissible list from the contributions it holds whose signatures are
+within the asked signers' `sig_max`, preferring lists without a member whose length it cannot bound (R8-3); a wallet
+restored through the pool's handoff (PQP-94) leaves the gas fit to the carrier and reuses a handed `verdictValidUntil`
+still within the signers' caps, so that the parts held for that digest count (R9-1); and the proof is known valid: its
+`proofHash` one it recorded when it proved or verified that statement, else it runs `pqz-offchain` on the proof against
+its rebuilt statement first. **A handed-over proof is bounded first** (review P-6): the statement's length is the set's
+for its op (op 8 for a step 2) and `len(proof) ≤ max_proof_len(R_NOTE_IN, set, matrix)` (§10) before `pqz-offchain`
+runs, and the outcome is remembered per `(deposit, proofHash)`, so one submitter's proof is verified once whatever it
+sends again; a proof outside those lengths, or one that fails, gets no signature, and the signer proves afresh where it
+can (a refusal of the service is never the trigger, PQP-100). **A carrier** (a relayer or submitter dispatching a
+request whose times it did not choose, e.g. the node with a depositor's request) sends the request unchanged: it never
+signs, edits or relaxes it; what the node checks before it carries a depositor's request is the node's rule
+([NODE-JOB-35](../../node/job-api.md#NODE-JOB-35)).
 
-**A carrier's checks** (a relayer or submitter dispatching a request whose times it did not choose, e.g. the node with
-a depositor's request): before the first dispatch, at a block it reads, `verifier` and `pqzVerifierEpoch` equal the
-token's current ones; both times are multiples of 60 and `now < expiresAt ≤ verdictValidUntil`; both are within VS-4's
-limits of every signer it will ask (`expiresAt ≤ now + requestMaxSecs`, `verdictValidUntil ≤ now + validMaxSecs`, from
-their descriptors); then the authentication VS-3 names for the class, with VS-3's subject (step 2's depositor read from
-the deposit record): a `requestSig` over the `PqzVerifyRequest` rebuilt from the statement, proof and class it holds,
-under `PURPOSE_PQZ_VERIFY_REQUEST`; a `pqzAuth` or `poolAuth` over the statement and proof as VS-3 checks it (an
-`eth_call` either way); and the request, at its actual bytes, fits a path to each signer it will ask (PQP-98's request
-side), else that signer is not asked; the signers it reaches, with the parts already held for the same verdict digest
-(PQP-105, distinct slots counted once), must reach the threshold with their worst admissible list within the gas fit,
-else the request is refused (R6-2, R7-2, R7-3). These are
-steps 4, 10 and 12 run early, so a request every signer would refuse is not
-dispatched; the carrier never signs, edits or relaxes the request (R1-7).
+<a id="PQP-105"></a>**PQP-105 (was VS-74) — A request's lifetime: times, delivery, usability, expiry, held results.**
+One rule for every client (the SDK, a relayer, the node); a client that holds a verdict may use it whichever request
+produced it.
 
-<a id="PQP-105"></a>**PQP-105 (was VS-74) — A request's lifetime: delivery, usability, expiry, held results.** One rule
-for every client
-(the SDK, a relayer, the node); a client that holds a verdict may use it whichever request produced it.
-
-- **Delivery.** The client sends the request to each signer it asks (an endpoint, or a sealed row into a store) until
-  that signer has taken it: `200`, `202`, or the store accepted the row. Each answer then takes VS-11's action: a
-  retryable one (a `404 UNKNOWN_REQUEST` from a signer that had taken it, its restart having lost pending work, VS-23,
-  included) sends the same request again while it is usable and before `expiresAt` (a repeat is idempotent, VS-22); a
-  transport error fails over (PQP-97) under the same conditions. **On a store** a client cannot tell pending work from
-  lost
-  work (a missing result row is `ROW_UNKNOWN` either way), and an identical row put again is answered `200` and skipped
-  by the poller (VS-38); so every send again through a store (after a retryable refusal row, or where no result row of
-  that signer has appeared within `store_resend_secs`, default 60, of its last put) is a fresh seal of the same request
-  (new encapsulation, so a new `envelopeId`; the same
-  `replySecret(w)`, so the same `resultId(w, enc)` for the same encoding), at most once per `store_resend_secs` and
-  before `expiresAt` (R1-11, R2-7). A
-  verifier answers it from VS-11's kept key without a second proof check.
+- **The times** (was a sentence of VS-4). `expiresAt` and `verdictValidUntil` are multiples of 60 within every asked
+  signer's caps (`request_max_secs`, `valid_max_secs`: VS-4, the signer's configuration, learned from the operator,
+  hence the client's configuration, or by refusal). A client picks one `verdictValidUntil` drawn at random among the
+  multiples of 60 in `[expiresAt + 60, expiresAt + 600]` where the caps allow, never a fixed offset of `expiresAt` (a
+  fixed offset would link a request to its op's timing); where the caps leave that range empty, the largest multiple of
+  60 they allow at or above `expiresAt`, `verdictValidUntil = expiresAt` included (R1-20). A `REQUEST_EXPIRED` or
+  `VALID_UNTIL_RANGE` refusal is answered by a new request with shorter times (PQP-100).
+- **Delivery.** The client sends the request to each signer it asks (an endpoint's `POST /v1/pqz-verify`, or a
+  request row put into a store, VS-32) until that signer has taken it: `200`, `202`, or the store accepted the row;
+  then it fetches the result by `requestId` (`GET /v1/pqz-verify/{requestId}`) or by `getResult(writer, requestId)` on
+  the stores it put the row into, until a valid verdict or part, or `verdictValidUntil`. Each answer takes PQP-100's
+  action; a repeat is answered from the record (VS-22). Through a store a missing result row is no answer (pending and
+  lost work look alike, and an identical row put again is the same `rowId`, which a signer processes once, VS-36): where
+  no result row of a signer has appeared within 60 s of the put, the client sends the same request to that signer's
+  endpoint where it has one, else a new request (another `expiresAt`; PQP-104 for its authorization) before `expiresAt`.
+  A transport error fails over (PQP-97) under the same conditions.
 - **Usable** while its `verifier` and `pqzVerifierEpoch` are the token's current ones (read at each new block the
   client reads) and either `now < expiresAt` or a verdict over it is held (a single verifier's verdict, or verified
   parts reaching the threshold, PQP-99) whose `validUntil` and epoch are current.
 - **At `expiresAt` with no verdict held** dispatch stops (VS-4 refuses new work), but the client keeps its verified
-  parts
-  and keeps fetching delayed results by id (VS-21, within VS-23's retention) for the same verdict digest while that
-  digest's `validUntil` and epoch are current, and assembles them with any later part over that digest (parts combine by
-  digest, never by request: a replacement with the same `verdictValidUntil` asks for the same digest). Meanwhile it may
-  send a replacement request (PQP-104 for its authorization). The first usable verdict, over the old digest or a
+  parts and keeps fetching delayed results by id (VS-21, within VS-23's retention) for the same verdict digest while that
+  digest's `validUntil` and epoch are current, and assembles them with any later part over that digest (parts combine
+  by digest, never by request: a replacement with the same `verdictValidUntil` asks for the same digest). Meanwhile it
+  may send a replacement request (PQP-104 for its authorization). The first usable verdict, over the old digest or a
   replacement's, is used: no signature binds when a result was received (D-V9).
 - **A held verdict that expires or whose epoch passes** ends the request's use; a new request follows (PQP-104).
 - **A change of the token's verifier or epoch**, before the first result or after: the old `(verifier,
-  pqzVerifierEpoch)`'s results and parts are
-  discarded, never an answer to a request for the new one (VS-11, VS-22), and a request for the new one is sent.
-- **What a client keeps** (D-V12): the request, its `replyMaster` (the input of every `resultId(w)` and `resultKey(w)`)
-  and
-  its verified parts, while a verdict over that request can still be used (its `validUntil` and epoch current), not only
-  until `expiresAt`, also after a replacement request is sent and across the client's restart; then it drops them. The
-  SDK keeps them in its wallet store, the node in its own ([NODE-STO-11](../../node/store.md#NODE-STO-11)).
-- **Pins** (each a required build test of the SDK and of the node): a request expiring at 12:02 with `verdictValidUntil`
-  12:10, the verifier unavailable until 12:03: no dispatch after 12:02, a replacement sent at 12:03 and answered; a
-  verdict obtained at 12:01 used until 12:10; a two-member quorum both signing by 12:01, one part received before 12:02,
-  the second fetched at 12:03 from the direct result endpoint, the verdict assembled with no new request signature; the
-  same on a mailbox-only path with the client restarted between 12:02 and 12:03, the second part opened from the kept
-  `replyMaster`; a signer answering `202`, restarting and answering `404 UNKNOWN_REQUEST` before `expiresAt`: the
-  request
-  sent again, one verdict; a verifier switch A (epoch 7) → B (epoch 8) at 12:01 before the first result: the late A
-  result discarded, B's verdict used; D-V11's two service pins (VS-11, VS-22): the same proof, service and
-  `verdictValidUntil` across a reassignment A (epoch 7) → B → A (epoch 9) before the epoch-7 verdict's `validUntil`,
-  answered with a fresh epoch-9 verdict; overlapping epoch-7 and epoch-9 requests with the epoch-7 work finishing last,
-  the epoch-9 verdict fetchable under its own key and the epoch-7 one never returned for it.
+  pqzVerifierEpoch)`'s results and parts are discarded, never an answer to a request for the new one (VS-11, VS-22),
+  and a request for the new one is sent.
+- **What a client keeps** (D-V12): the request and its verified parts, while a verdict over that request can still be
+  used (its `validUntil` and epoch current), not only until `expiresAt`, also after a replacement request is sent and
+  across the client's restart; then it drops them. The SDK keeps them in its wallet store, the node in its own
+  ([NODE-STO-11](../../node/store.md#NODE-STO-11)).
+- **Pins** (each a required build test of the SDK and, for the node's side, of the node): a request expiring at 12:02
+  with `verdictValidUntil` 12:10, the verifier unavailable until 12:03: no dispatch after 12:02, a replacement sent at
+  12:03 and answered; a verdict obtained at 12:01 used until 12:10; a two-member quorum both signing by 12:01, one part
+  received before 12:02, the second fetched at 12:03 by `GET /v1/pqz-verify/{requestId}`, the verdict assembled with no
+  new request signature; the same through a store with the client restarted between 12:02 and 12:03, the second part
+  fetched by `getResult(writer, requestId)` from the kept request; a signer answering `202`, restarting and answering
+  `404 UNKNOWN_REQUEST` before `expiresAt`: the request sent again, one verdict; a final `refused` record
+  `RPC_UNAVAILABLE`: a new request with another `expiresAt`, and the same request never sent again (its record answers
+  it); a verifier switch A (epoch 7) → B (epoch 8) at 12:01 before the first result: the late A result discarded, B's
+  verdict used; D-V11's two service pins (VS-11, VS-22): the same proof, service and `verdictValidUntil` across a
+  reassignment A (epoch 7) → B → A (epoch 9) before the epoch-7 verdict's `validUntil`, answered with a fresh epoch-9
+  verdict; overlapping epoch-7 and epoch-9 requests with the epoch-7 work finishing last, the epoch-9 verdict fetchable
+  under its own `requestId` and the epoch-7 one never returned for it.
+
+**Pins of this section** (required build tests of the SDK, and of a carrier where named): the anonymity spec's §15
+swapped-id pair refused by the client's expected verdict (PQP-101); an `msig` assembly row (three parts out of order,
+threshold two, the expected `members` list) at version 0 and at version 1 (the tag `0x0000000000000001`); a part after
+the threshold dropped; a part at a slot not accepted dropped; parts for two `verdictValidUntil` that never combine; a
+depositor whose only signing list holds an unboundable ERC-1271 member: zero step-1 sends (R6-1); a threshold-2
+depositor with a foreign ERC-1271 member of weight 1 at slot 0 and an `mldsa65` of weight 2 at slot 1, both
+contributions in hand, only `[1]` counted: the request carries `[1]` with no second signing round (R7-1); the
+worst-shape budget checks at 16,651,160 and 16,858,008 at the 234,238 B proof budget, and the completion's floor from
+its actual encoded transaction over a valid proof (16,423,832 at the measured 230,686 B proof), never the budget figure
+(pool §10; R8-4); a two-of-two verifier with A's part held, the depositor's wallet restored through the handoff with the
+handed `verdictValidUntil`: the replacement over the same digest sent to B only and assembled with A's held part (R9-1);
+**result bounds** (review P-6): a store answering a 200 MB body for a `(writer, requestId)` dropped unparsed after
+65 KiB, a JSON result nested seven deep dropped before materialising, and a 64 KiB result accepted as the positive
+control; a handed-over step-2 proof one byte over `max_proof_len` refused before `pqz-offchain` runs, and the same junk
+proof handed twice verified once.
 
 ## 27. The SDK's calls, records and quotes (SPECIFIED)
 
@@ -822,36 +740,82 @@ does not match):
 | Step | Call | Inputs | Output | The SDK's own refusals |
 |---|---|---|---|---|
 | availability | `pqz_anon_availability` | token | available or not; the continuation that does not fit; the largest fitting quorum (§10) | — |
-| payment request | `pqz_anon_request` | token, own UA, payment KEM version, `k`, whether it offers a hidden PQZ-account payout | the request's named fields (PQP-92), with the payout-key bundle when offered | `KemKeyNotOwn` (PQP-90's same-seed check), `PayoutBundleNotCurrent` |
-| hidden deposit (step 1, then step 2) | `pqz_anon_deposit_hidden` | token, amount, payee (a request, or none for self), relay path | the deposit number and, once step 2 lands, the leaf index | `AnonDepositUnavailable` (step 2 or another continuation would not fit, §10), `AnonPayeeDepositUnfit` (the owner's Q7 restriction, §10), `AnonRequestForeign` (chain word or token, PQP-92), `KemHashMismatch`, `AnonBlockTooSmall` (§10's block rule) |
+| payment request | `pqz_anon_request` | token, own UA, payment KEM version, `k`, whether it offers a hidden PQZ-account payout | the request's named fields (PQP-92), the payment KEM key `kemPk` among them (controller call 64), with the payout-key bundle when offered | `KemKeyNotOwn` (PQP-90's same-seed check), `PayoutBundleNotCurrent` |
+| hidden deposit (step 1, then step 2) | `pqz_anon_deposit_hidden` | token, amount, payee (a request, or none for self), relay path | the deposit number and, once step 2 lands, the leaf index | `AnonDepositUnavailable` (step 2 or another continuation would not fit, or a fit read could not be made, §10), `AnonPayeeDepositUnfit` (the owner's Q7 restriction, §10), `AnonRequestForeign` (chain word or token, PQP-92), `KemHashMismatch` (the request's `kemPk` against its `kemPkHash`), `AnonBlockTooSmall` (§10's block rule), `SubmitPathNone` (no path for step 2, PQP-91) |
 | step 2 alone (resume, recovery) | `pqz_anon_deposit_complete` | token, deposit number | the leaf index | none: it waits (PQP-91) |
-| a submitter's handoff (PQP-94) | `pqz_anon_request_auth` | the retained request inputs | the five fields to attach | `HandoffMismatch` (another deposit, leaf or statement), `ProofNotValid` |
+| a submitter's handoff (PQP-94) | `pqz_anon_request_auth` | the retained request inputs | the five fields to attach | `HandoffMismatch` (another deposit, leaf or statement), `ProofNotValid` (a proof outside the set's lengths or one that fails, PQP-104) |
 | public deposit | `pqz_anon_deposit_public` | token, denomination, payee | deposit number, leaf index | `AnonRequestForeign`, `KemHashMismatch` |
-| withdraw (public, merged, two-step, linked; the form from `poolWithdrawForm()` and the link) | `pqz_anon_withdraw` | token, note, recipient, payout (a public amount, or a hidden credit with the recipient's request), relayer and fee schedule | one operation over its one to three transactions | `AnonContinuationUnfit` (§10), `PayoutBundleRequired` (a note-only request for a hidden payout, PQP-90), `PayoutBundleMismatch` (PQP-92) |
+| withdraw (public, merged, two-step, linked; the form from `poolWithdrawForm()` and the link) | `pqz_anon_withdraw` | token, note, recipient, payout (a public amount, or a hidden credit with the recipient's request), relayer and fee schedule, `change` (`kept`, or under `CREATOR` `passed` with the payee's request, PQP-33; review P-4) | one operation over its one to three transactions | `AnonContinuationUnfit` (§10), `PayoutBundleRequired` (a note-only request for a hidden payout, PQP-90), `PayoutBundleMismatch` (PQP-92), `AnonRequestForeign`, `KemHashMismatch` (a passed change's request, PQP-92), `AnonSelfRelayRefused` (PQP-93) |
 | ragequit | `pqz_anon_ragequit` | token, note, payout (public or hidden) | operation | `AnonExitUnfit` (priced with the depositor's key class and the quorum, §10) |
-| scanning | `pqz_anon_scan`, `pqz_anon_notes` | token | notes and their states (PQP-117) | — |
+| scanning | `pqz_anon_scan`, `pqz_anon_notes` | token; under `NAMED_ASP` each posted root's leaf list from the caller, with its size limit (PQP-92) | notes and their states (PQP-117) | `AspListRefused` (local, the list dropped, PQP-92) |
 | a replacement opening | `pqz_anon_import_opening` (payee), `pqz_anon_resend_opening` (payer: the opening sealed to the request's custody version, PQP-39) | token, the opening or the delivery's position | the merged note; the bytes for any off-chain channel | `OpeningRefused` (local only, PQP-92) |
-| payment KEM version | `pqz_anon_publish_kem` | own UA, version | operation (PQP-80) | — |
+| payment KEM version | `pqz_anon_publish_kem` | own UA, version | operation (PQP-80; the registry's `setPaymentKemKey`, relayed by the gateway's registry writes, [NODE-GW-03](../../node/gateway.md#NODE-GW-03)) | — |
+| group custody (PQP-90, PQP-112; review X-6) | `pqz_anon_custody_attest` (the building member), `pqz_anon_custody_check` (each cosigner, before it approves the group's deposit or KEM version) | the `msig`, the role (1 the deposit, 2 the family-2 KEM record) and the record's digest; the attestation | the `PqzPoolCustody` attestation; the attesting member, shown with who can spend, recover and ragequit (PQP-90) | `CustodyAttestationRefused` (it does not verify, names another member than the proposal's builder, or binds another record digest; the cosigner approves nothing) |
 | issuer and ASP | `admin::pqz_anon_exclude`, `admin::pqz_anon_post_asp_root` | token, deposit number and `ref`; root | operation (direct, or the router's `mtxPqzPoolExclude`, CTR-GOV-34) | — |
 | auditor | `pqz_anon_audit_scan`, `pqz_anon_audit_export`, `pqz_anon_audit_import` | token; the export | amounts, endpoints and links read; the three unread cases of PQP-36 | — |
+
+**When an operation ends** (review Z-3; CLI-SDK-18's terminal facts read as the pool has them): every pool entry but
+step 1 is a direct call, with no executed event and no lane nonce of the user's, so its facts are the consumption
+column of [NODE-JOB-30](../../node/job-api.md#NODE-JOB-30)'s rows, read from the ordered pages the wallet already reads
+at a final block (PQP-92), never by a read keyed by the note: **landed** when the record the operation writes is there
+with its own values (a withdraw, merged withdraw or step A: its nullifier in the `poolSpends` pages with its event (1, or
+3 for step A) and `leaves[changeIndex]` equal to the change leaf it proved; step B and the link: their spend log entries (events 5 and 4); step 2: the
+deposit's completion entry and its leaf; a ragequit: its nullifier with event 2; a public deposit and an
+ASP root: the depositor's or `aspUA`'s UA nonce used with its record); **consumed** when that record was written by
+another operation (under `CREATOR` the depositor's ragequit ahead of the payee's withdraw: the nullifier spent with
+event 2, the payee shown its note revoked, never paid); **expired** when the struct's `validUntilBlock` is below
+a final block's number with the record absent. **No pool operation has a cancel**: an unsigned entry handed to a
+relayer stays live until it lands, is consumed or expires, so the wallet shows it as live until then and never as
+cancelled. Step 1 keeps CLI-SDK-18's facts (its envelope's event and UA nonce).
 
 <a id="PQP-117"></a>**PQP-117 — Records, scanning and reads.** **Kept** in the open profile's sealed store, never in
 clear: each own deposit (deposit number, salt, step state, the step-2 proof's `proofHash` with its statement), each
 note with its line (PQP-91), each pending obligation of a spend (a step A without step B, a withdraw or step A
-without its link) with what re-proving needs, each verifier request with its `replyMaster` and verified parts while
-usable (PQP-105), the auditor's verified link evidence (PQP-36), the checkpoints and caches of PQP-92, replacement
+without its link) with what re-proving needs, each verifier request with its verified parts while usable (PQP-105),
+the auditor's verified link evidence (PQP-36), the checkpoints and caches of PQP-92, replacement
 openings (the vault, outside seed-only recovery) and unrequested notes, apart. **Note states** shown by
-`pqz_anon_notes`: spendable; pending (in the sink, waiting for step B or the link, waiting with a named node reason);
+`pqz_anon_notes`: spendable; pending (in the sink, waiting for step B or the link, waiting with a named node reason, or
+"committed fee below every quote" with PQP-93's exits);
 revocable (`CREATOR`, by the named depositor); excluded, or no verified witness, with its exit (PQP-38); unrequested;
 a duplicate nullifier (PQP-93). **Reads** go through `scaas-rpc` with its node list
 ([ARCH-POS-15](../../decisions.md#ARCH-POS-15)): every read that feeds a decapsulation, an acceptance or a recovery under
-the decryption-read rule ([CLI-SDK-10](../../clients/scaas-sdk.md#CLI-SDK-10), PQP-92), whole ordered pages and reads
-keyed by the reader's own UA only; writes send the same signed bytes to every gateway chosen; verifier requests follow
-§20. Events by subscription ([CLI-SDK-11](../../clients/scaas-sdk.md#CLI-SDK-11)): a deposit landed or completed, a
+the decryption-read rule ([CLI-SDK-10](../../clients/scaas-sdk.md#CLI-SDK-10), PQP-92) at a final block, the proof's
+root alone at the head (controller call 66), whole ordered pages and reads keyed by the reader's own UA only; writes
+send the same signed bytes to every gateway chosen, except a relayer-bound pool entry, which goes to its relayer only
+and is built again for another (PQP-93); verifier requests follow §20. Events by subscription ([CLI-SDK-11](../../clients/scaas-sdk.md#CLI-SDK-11)): a deposit landed or completed, a
 continuation pending or landed, a note received, revoked or excluded, a job waiting with its reason.
 
 <a id="PQP-118"></a>**PQP-118 — Quotes and gas rows.** A quote takes the chain profile's gas rows for the entry and the
 variant of PQP-120 (regular and state apart, [ARCH-POS-33](../../decisions.md#ARCH-POS-33)) by CLI-SDK-09's gas-table
 rule; with no measured row, CLI-SDK-09's estimate rule (the app's figure and the margin), never a figure in SDK code,
-the quote naming its source. The fit checks before the first irreversible step (§10's pricing) compute the actual or
-budgeted calldata floor and the standard side from the same rows, the proof budget and the authorization shape.
+the quote naming its source. **The row's key** (review X-7): a pool row is keyed by the entry and its `variant`, the
+string of PQP-120's columns for that entry in that table's order, each named by its value (e.g. `mtxPoolWithdraw` with
+`A=1,C=0,L=1`), beside CLI-SDK-09's key (a direct pool call takes its domain kind from the token and has no fresh-lane
+part); the SDK picks the variant from `poolConfig()`, the verifier shape it read (§10) and the operation's own fields,
+and a column it may not read without a read keyed by the destination takes the dearest row of the entry over that
+column. The key field is CLI-SDK-09's format's to carry (a key outside the format is `GasFieldUnknown`), added with the
+pool's gas rows. The fit checks before the first irreversible step (§10's pricing) compute the actual or budgeted
+calldata floor and the standard side from the same rows, the proof budget and the authorization shape.
+
+**Tests** (review P-9; as L3's PQP-115 for its layer): each refusal of PQP-116's last column has a negative that can
+fail beside its positive control, and a killed mutant run through `scripts/mutant_guard.py`: `KemKeyNotOwn` (a
+`kemPkHash` of another seed; the own one issued), `PayoutBundleNotCurrent` (a superseded version; the current one),
+`AnonDepositUnavailable` and `AnonContinuationUnfit` (§10's pins), `AnonPayeeDepositUnfit` (a populated delivery over
+2^24; the self-deposit under it), `AnonRequestForeign` (another token, another `chainUid`; the request's own),
+`KemHashMismatch` (a request whose `kemPk` is one byte off its `kemPkHash`, for a deposit and for a passed change; the
+matching key), `AnonBlockTooSmall`, `SubmitPathNone` (no gateway, submitter or payer configured: zero step-1 sends; one
+configured), `HandoffMismatch` (another deposit, another leaf, another statement; the matching handoff), `ProofNotValid`
+(a proof one byte over `max_proof_len`, a proof changed in one place; the valid one), `PayoutBundleRequired`,
+`PayoutBundleMismatch`, `AnonSelfRelayRefused` (a withdraw's `resend` by self-relay: zero sends; the same bytes through
+a gateway sent), `OpeningRefused` (PQP-92's import checks; a matching opening merged), `AspListRefused` (a list that
+does not rebuild a posted root, one over the caller's limit, one with a duplicate position; a matching list used),
+`CustodyAttestationRefused` (PQP-90's vectors: an attestation naming another member, one bound to another record
+digest; the attesting member shown), `AnonExitUnfit`, `NO_FITTING_PATH` and `RECIPIENT_UNVERIFIED` (PQP-97, PQP-98).
+Each "zero sends" is asserted on a counting gateway and a counting RPC list. With them: §10's lying-node pin (review
+P-5), PQP-101's result bounds, PQP-104's handoff bounds and PQP-92's
+pointer bound (a node serving a delivery record one byte longer than PQP-81's: refused before parsing and the read
+failed over; the right length accepted) (review P-6), the terminal facts of PQP-116 (a `CREATOR`
+withdraw consumed by the depositor's ragequit shown revoked, never landed; a withdraw past its block bound shown expired,
+never cancelled), the relayer failover of PQP-93 (the first relayer refusing: a second build bound to the second
+relayer, both attempts shown live until one lands), and the committed-fee state of PQP-93 (every quote above `feeB`:
+the state named, the recipient's own send of step B with `relayer = 0` offered after the display, never sent unasked).

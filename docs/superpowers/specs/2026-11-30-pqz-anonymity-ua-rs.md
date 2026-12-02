@@ -83,7 +83,8 @@ for the address and the KEM key** (Codex RR-11; the Zether anonymity spec's ZAP-
 changed): a payment request names its recipient UA, the payment KEM version and `a_k`; its builder derives the
 `pqz-pool` payment KEM seed for that UA and version (PQP-80's path) from **the same BIP-39 seed** whose `poolSeed`
 for that UA derives `a_k`, rebuilds the KEM public key and issues the request only when its `keccak256` equals the registered
-`kemPkHash` for `(ua, 2, version)`. So for a group UA only the member whose seed made that KEM version issues its
+`kemPkHash` for `(ua, 2, version)`, the rebuilt key carried in the request as `kemPk` (controller call 64: the payer
+then reads nothing keyed by the payee, PQP-92; this check is the only one against the registry record). So for a group UA only the member whose seed made that KEM version issues its
 requests, and the member that opens a delivery also rebuilds its leaf and holds `nk_k`. **The same-seed check covers
 `a_k` and the family-2 KEM key only** (Codex R4-3), and it is all a **note-only request** needs (Codex R5-6): a request
 that offers only a pool note (a deposit or a pass for that owner, delivered through the family-2 KEM and `a_k`) carries
@@ -184,8 +185,8 @@ own reads, the times by VS-4, the proof known valid):
 | `poolNoteIn` (step 2) | the deposit record's depositor, on the wallet side only | a relayer's or the node's key (NODE-GEN-01) |
 | `poolNoteOut` (withdraws, step A, step B, the link) | the struct's `relayer` (its lane key, an EOA) or the recipient | the note's owner |
 
-Nothing is encrypted to the verifier: the request travels in clear on the direct path or sealed to a store as the
-verifier-service spec says, and `ua-rs` seals only what that spec seals. The assembly of verdict parts (PQP-99) is a
+Nothing is encrypted to the verifier: the request travels in clear on every path, direct or through a store (the
+verifier-service spec's VS-1 and VS-62), and `ua-rs` seals nothing for it. The assembly of verdict parts (PQP-99) is a
 pure function in `ua-rs`.
 
 <a id="PQP-114"></a>**PQP-114 — What is shown before each signature** (the terms checked and then signed,
@@ -215,10 +216,15 @@ per set (`pqz-set-<set>`): the builders and digests of every struct of PQP-109, 
 signing calls of PQP-112 and PQP-113 on a key handle; the payment request's issuance check (PQP-90's same-seed and
 bundle checks) and the payer's checks (PQP-92); the delivery's seal; the proving calls and the reading calls of
 PQP-112 (`poolScan`, `poolRecover`, `poolImport`, `poolLinkRead`); the verdict assembly (PQP-99); nothing else that
-touches a secret (review U-3). **Wire forms** (review U-10): the payment request and the off-chain resend come from
+touches a secret (review U-3). **The public tree calls** (controller call 68; no secret, so outside that rule): the
+leaf tree's root from an ordered run of leaf pages, the association root from the `poolDeposits` pages and the
+completion log, an ASP list's root, a label's membership path and the exclusion's path, each per set and `hashMatrix`
+and read against PQP-119's hash rows; the SDK calls them and computes no hash a byte format fixes
+([CLI-SDK-01](../../clients/scaas-sdk.md#CLI-SDK-01)). **Wire forms** (review U-10): the payment request and the off-chain resend come from
 another party, so the facade takes each as named fields of fixed length and refuses by length before any parse
 (`Argument`). A payment request: `recipient` (32 B), `family` (`u8`, 2), `kemVersion` (`u64`), `kemPkHash` (32 B),
-`chainUid` (32 B), `token` (20 B), `k` (`u32`), `a_k` (64 B, 8 words each `< q`) and, only on a request offering a
+`chainUid` (32 B), `token` (20 B), `k` (`u32`), `a_k` (64 B, 8 words each `< q`), `kemPk` (1,601 B, the canonical
+`0x01 ‖ ek ‖ x25519` key; controller call 64) and, only on a request offering a
 hidden PQZ-account payout, `bundle`: `scope` (`u8`: 1 `registry`, 2 `offchain-shared`, 3 `offchain-token`),
 `version` (`u64`), `pqzKey` (the set's key length) and `openKem` (1,601 B on an opening scope, absent otherwise). A
 resend (PQP-39): `chainUid`, `token`, `depositNo` (`u64`, `2^64 − 1` for a record not written by a deposit),
