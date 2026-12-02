@@ -78,7 +78,10 @@ pub const H_SEND_COUNTER: usize = 11;
 pub const H_P: usize = 12;
 pub const H_VALID_UNTIL: usize = 13;
 pub const H_AUDITOR_ON: usize = 14;
-pub const H_PLAIN_USED: usize = 15;
+/// `shieldIn` (CTR-PQZ-12; `plainUsed` before 5h)
+pub const H_SHIELD_IN: usize = 15;
+/// the old name of [`H_SHIELD_IN`] (core L0 review O-14), kept for callers outside this tree
+pub const H_PLAIN_USED: usize = H_SHIELD_IN;
 pub const H_CHAIN_UID: usize = 16;
 pub const H_ENVELOPE: usize = 17;
 pub const H_SALT: usize = 18;
@@ -1014,19 +1017,21 @@ pub fn parse_multi(stmt: &[u8]) -> Result<Multi<'_>, Reject> {
     })
 }
 
-/// Disclosure bundle `R = salt(16) ‖ u ‖ v_t ‖ [v_a] ‖ toUA(32)` (CTR-PQZ-23): 16,688 B, 16,560 B without `v_a`.
+/// Legacy (early audit 2026-12-02 PQH-2): the unpacked bundle `salt(16) ‖ u ‖ v_t ‖ [v_a] ‖ toUA(32)` of before P46, 16,688 B
+/// / 16,560 B without `v_a` at n2048-kmax1024. Not the contract's `R`, which holds every part in the stored form
+/// (CTR-PQZ-23; `pqz_ffi::opening::pack`); kept for the legacy opening rows of `negative.json` and the fuzz targets.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Bundle<'a> {
+pub struct LegacyBundle<'a> {
     pub salt: [u8; 16],
     pub u: &'a [u8],
     pub v_t: &'a [u8],
     pub v_a: Option<&'a [u8]>,
     pub to_ua: Word,
 }
-pub const BUNDLE_BYTES: usize = 16 + PK_BYTES + 2 * V_BYTES + 32;
-pub const BUNDLE0_BYTES: usize = 16 + PK_BYTES + V_BYTES + 32;
+pub const LEGACY_BUNDLE_BYTES: usize = 16 + PK_BYTES + 2 * V_BYTES + 32;
+pub const LEGACY_BUNDLE0_BYTES: usize = 16 + PK_BYTES + V_BYTES + 32;
 
-impl<'a> Bundle<'a> {
+impl<'a> LegacyBundle<'a> {
     pub fn encode(&self) -> Result<Vec<u8>, Reject> {
         if self.u.len() != PK_BYTES
             || self.v_t.len() != V_BYTES
@@ -1034,7 +1039,7 @@ impl<'a> Bundle<'a> {
         {
             return Err(Reject::Length);
         }
-        let mut out = Vec::with_capacity(BUNDLE_BYTES);
+        let mut out = Vec::with_capacity(LEGACY_BUNDLE_BYTES);
         out.extend_from_slice(&self.salt);
         out.extend_from_slice(self.u);
         out.extend_from_slice(self.v_t);
@@ -1047,10 +1052,10 @@ impl<'a> Bundle<'a> {
 }
 
 /// A bundle by its length (with / without `v_a`); coefficients `< q`.
-pub fn parse_bundle(b: &[u8]) -> Result<Bundle<'_>, Reject> {
+pub fn legacy_parse_bundle(b: &[u8]) -> Result<LegacyBundle<'_>, Reject> {
     let aud = match b.len() {
-        BUNDLE_BYTES => true,
-        BUNDLE0_BYTES => false,
+        LEGACY_BUNDLE_BYTES => true,
+        LEGACY_BUNDLE0_BYTES => false,
         _ => return Err(Reject::Length),
     };
     let n = b.len();
@@ -1068,7 +1073,7 @@ pub fn parse_bundle(b: &[u8]) -> Result<Bundle<'_>, Reject> {
     } else {
         None
     };
-    Ok(Bundle {
+    Ok(LegacyBundle {
         salt,
         u,
         v_t,
@@ -1083,8 +1088,8 @@ fn abi_tail(out: &mut Vec<u8>, b: &[u8]) {
     out.resize(out.len() + (32 - b.len() % 32) % 32, 0);
 }
 
-/// `opening = abi.encode(bytes bundle, bytes proof)` (§7.9).
-pub fn opening(bundle: &[u8], proof: &[u8]) -> Vec<u8> {
+/// Legacy `opening = abi.encode(bytes bundle, bytes proof)` (§7.9 of before CTR-PQZ-14: the opening is now the proof alone).
+pub fn legacy_opening(bundle: &[u8], proof: &[u8]) -> Vec<u8> {
     let pad1 = bundle.len().div_ceil(32) * 32;
     let mut out = Vec::with_capacity(4 * 32 + pad1 + proof.len().div_ceil(32) * 32);
     out.extend_from_slice(&u64_word(64));
@@ -1095,7 +1100,7 @@ pub fn opening(bundle: &[u8], proof: &[u8]) -> Vec<u8> {
 }
 
 /// The canonical `abi.encode(bytes, bytes)`: head offsets 64 and 96 + padded length, zero padding, nothing after.
-pub fn parse_opening(b: &[u8]) -> Result<(&[u8], &[u8]), Reject> {
+pub fn legacy_parse_opening(b: &[u8]) -> Result<(&[u8], &[u8]), Reject> {
     let w = |i: usize| -> Result<usize, Reject> {
         let s = b
             .get(i..i.checked_add(32).ok_or(Reject::Opening)?)

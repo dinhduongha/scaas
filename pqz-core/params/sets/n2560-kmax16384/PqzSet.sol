@@ -48,10 +48,10 @@ library PqzSet {
     uint256 internal constant STMT_REGISTER = 20_576;
     /// op 4 / 5 statement
     uint256 internal constant STMT_DISCLOSE = 41_376;
-    /// disclosure bundle, auditor on
-    uint256 internal constant BUNDLE = 20_784;
-    /// disclosure bundle, auditor off
-    uint256 internal constant BUNDLE0 = 20_656;
+    /// the bundle R (stored form, CTR-PQZ-23), auditor on
+    uint256 internal constant BUNDLE = 16_248;
+    /// the bundle R (stored form), auditor off
+    uint256 internal constant BUNDLE0 = 16_148;
     /// the largest `deltaP` of a PQZ debit record, K_MAX - 1 (a first debit's p; later debits K_MAX - 2): a uint16, so a
     /// set whose K_MAX - 1 exceeds 65,535 fails the build
     uint16 internal constant DELTA_P_MAX = 16_383;
@@ -77,7 +77,7 @@ library PqzSet {
     /// the build's set identity (T-26, review 3w u5-4; owner 2026-11-13): keccak256 of the generated constant block,
     /// gen_set.py set_digest: every `<type> [internal ]constant <NAME> = <value>;` of this file but SET_DIGEST, in
     /// file order, as `<type> <NAME> = <value>` joined by one newline (PQZ_ACC_WORDS included)
-    bytes32 internal constant SET_DIGEST = 0x46e1584a2bd29ccf2bc72440fa53bca7ce21a1560a45b0508202d111e79a0368;
+    bytes32 internal constant SET_DIGEST = 0x65a8b25dfa21ecd26af8d44146bba38ea1f058b48ccd084bae089e5dc8596074;
 
     /// op 7 statement bytes: header || pk_f || pk_0..pk_{M-1} || [pk_a] || T || u_0..u_{G-1} || v_0..v_{M-1} || v_f
     /// || [v_{a,0}..v_{a,M-1}], G = ceil(M / S_AUD) with the auditor, ceil(M / 4) without (pqz-stmt multi_len)

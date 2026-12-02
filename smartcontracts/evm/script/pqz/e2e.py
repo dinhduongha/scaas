@@ -3061,7 +3061,7 @@ def header_of(tok, ua, k, r, txh, form, aud, m):
         sendCounter=k,
         p=r["p"],
         validUntilBlock=u_(x[1]),
-        plainUsed=r["shieldIn"],
+        shieldIn=r["shieldIn"],
         chainUid=CTX[1],
         envelopeBinding=binding,
     )

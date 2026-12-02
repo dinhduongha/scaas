@@ -69,8 +69,8 @@ use pqz_ffi::selftest::digits;
 use pqz_ffi::stmt::{
     built_legs, check_pk, coeffs_ok, legs_per_group, u64_word, Debit, Disclose, Form, Multi,
     Register, Stmt, Word, DELTA, DISC_WORDS, DW_AMOUNT, H_AMOUNT, H_BENEFICIARY, H_CHAIN_ID,
-    H_CHAIN_UID, H_ENVELOPE, H_FEE, H_FROM, H_MEMO_HASH, H_P, H_PLAIN_USED, H_RECIPIENT,
-    H_RECIPIENTS_HASH, H_REGISTRY, H_SALT, H_SEND_COUNTER, H_TO, H_TOKEN, H_VALID_UNTIL, PQZH_ID,
+    H_CHAIN_UID, H_ENVELOPE, H_FEE, H_FROM, H_MEMO_HASH, H_P, H_RECIPIENT, H_RECIPIENTS_HASH,
+    H_REGISTRY, H_SALT, H_SEND_COUNTER, H_SHIELD_IN, H_TO, H_TOKEN, H_VALID_UNTIL, PQZH_ID,
     PQZL_ID, Q,
 };
 use rand_core::{OsRng, RngCore};
@@ -444,7 +444,7 @@ const HEADER: &[&str] = &[
     "sendCounter",
     "p",
     "validUntilBlock",
-    "plainUsed",
+    "shieldIn",
     "chainUid",
     "envelopeBinding",
 ];
@@ -615,7 +615,7 @@ impl<'a> Fields<'a> {
             send_counter: self.u64("sendCounter")?,
             p: self.u64("p")?,
             valid_until_block: self.u64("validUntilBlock")?,
-            plain_used: self.u64("plainUsed")?,
+            shield_in: self.u64("shieldIn")?,
             chain_uid: self.word("chainUid")?,
             envelope_binding: self.word("envelopeBinding")?,
         })
@@ -678,7 +678,7 @@ struct Header {
     send_counter: u64,
     p: u64,
     valid_until_block: u64,
-    plain_used: u64,
+    shield_in: u64,
     chain_uid: Word,
     envelope_binding: Word,
 }
@@ -702,7 +702,7 @@ impl Header {
             (H_SEND_COUNTER, u64_word(self.send_counter)),
             (H_P, u64_word(self.p)),
             (H_VALID_UNTIL, u64_word(self.valid_until_block)),
-            (H_PLAIN_USED, u64_word(self.plain_used)),
+            (H_SHIELD_IN, u64_word(self.shield_in)),
             (H_CHAIN_UID, self.chain_uid),
             (H_ENVELOPE, self.envelope_binding),
         ] {
@@ -1443,7 +1443,7 @@ fn own_header(f: &Fields<'_>, o: &Own) -> Result<Header> {
         send_counter: o.send_counter,
         p: o.p,
         valid_until_block: f.u64("validUntilBlock")?,
-        plain_used: f.u64("shieldIn")?,
+        shield_in: f.u64("shieldIn")?,
         chain_uid: f.word("chainUid")?,
         envelope_binding: f.word("envelopeBinding")?,
     })

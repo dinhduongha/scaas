@@ -25,37 +25,37 @@
    "row": 3757000
   },
   "M1-off": {
-   "honest": 248504,
+   "honest": 249112,
    "input": 326365,
    "proof": 251608,
    "row": 4709000
   },
   "M1-on": {
-   "honest": 247000,
+   "honest": 247208,
    "input": 344925,
    "proof": 251608,
    "row": 4745000
   },
   "M2-off": {
-   "honest": 248024,
+   "honest": 248792,
    "input": 344925,
    "proof": 251608,
    "row": 4632000
   },
   "M2-on": {
-   "honest": 248402,
+   "honest": 248808,
    "input": 364333,
    "proof": 252328,
    "row": 5201000
   },
   "M4-off": {
-   "honest": 249512,
+   "honest": 249384,
    "input": 382765,
    "proof": 252328,
    "row": 5344000
   },
   "M4-on": {
-   "honest": 292824,
+   "honest": 293720,
    "input": 464061,
    "proof": 296248,
    "row": 6075000
@@ -107,43 +107,43 @@
    "row": 2438000
   },
   "M1-off": {
-   "input": 121078,
-   "proof": 46321,
+   "input": 121113,
+   "proof": 46356,
    "row": 3246000
   },
   "M1-on": {
-   "input": 139995,
-   "proof": 46678,
+   "input": 139973,
+   "proof": 46656,
    "row": 3171000
   },
   "M2-off": {
-   "input": 140158,
-   "proof": 46841,
+   "input": 140168,
+   "proof": 46851,
    "row": 3205000
   },
   "M2-on": {
-   "input": 159502,
-   "proof": 47497,
+   "input": 159499,
+   "proof": 47494,
    "row": 3376000
   },
   "M4-off": {
-   "input": 178288,
-   "proof": 47851,
+   "input": 178271,
+   "proof": 47834,
    "row": 3436000
   },
   "M4-on": {
-   "input": 231706,
-   "proof": 63893,
+   "input": 231707,
+   "proof": 63894,
    "row": 5035000
   },
   "M8-off": {
-   "input": 287716,
-   "proof": 64607,
+   "input": 287741,
+   "proof": 64632,
    "row": 6375000
   },
   "M8-on": {
-   "input": 341285,
-   "proof": 80288,
+   "input": 341287,
+   "proof": 80290,
    "row": 8030000
   },
   "REFRESH": {

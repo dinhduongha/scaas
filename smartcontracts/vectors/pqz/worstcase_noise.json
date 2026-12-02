@@ -1,6 +1,6 @@
 {
  "file": "worstcase_noise.json",
- "description": "Completeness at the noise cap (pq-zether.md 4.3, 14; P6e D9): K_MAX - 1 = 1,023 proven-norm credits to a known receiver key, aligned to maximise the decryption noise in coefficient 0, plus the plain unit, summed into T; the receiver's debit R_TX over T proves and verifies in both systems. Stored as seeds, per-credit ctHash and the aggregate (not 1,023 ciphertexts). bound: the worst case the verifier accepts (attacker-registered key at the norm bounds, T noise 1,023 * B_FRESH, the plain unit has noise 0); illustrative: an honest key. Margins against the proven range 2^24 and the mint threshold Delta - 2^24 (pq-zether.md 4.3).",
+ "description": "Completeness at the noise cap (pq-zero-knowledge.md 4.3, 14; P6e D9): K_MAX - 1 = 1,023 proven-norm credits to a known receiver key, aligned to maximise the decryption noise in coefficient 0, plus the plain unit, summed into T; the receiver's debit R_TX over T proves and verifies in both systems. Stored as seeds, per-credit ctHash and the aggregate (not 1,023 ciphertexts). bound: the worst case the verifier accepts (attacker-registered key at the norm bounds, T noise 1,023 * B_FRESH, the plain unit has noise 0); illustrative: an honest key. Margins against the proven range 2^24 and the mint threshold Delta - 2^24 (pq-zero-knowledge.md 4.3).",
  "generator": "pqz-core/ffi src/bin/pqz-vectors.rs, P6e Task 11",
  "k_max": 1024,
  "credits_n": 1023,
@@ -75,7 +75,7 @@
     "fee": 7,
     "p": 5,
     "validUntilBlock": 1000000,
-    "plainUsed": 1000,
+    "shieldIn": 1000,
     "chainUid": "c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1",
     "salt": "5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c"
    },
@@ -128,7 +128,7 @@
     }
    ]
   },
-  "plain_used": 281474976710655,
+  "shield_in": 281474976710655,
   "T_keccak": "476875add2eaf6216af9bf2bb60860e109a54f2f91e3ecb58ae90fcac8fdeecd",
   "T_M": [15360, 15360, 15360, 15360, 15360, 15360, 15360, 15360, 15360, 15360, 15360, 15360, 0, 0, 0, 0],
   "T_noise": [12145056, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
@@ -148,7 +148,7 @@
     "sendCounter": 1,
     "p": 1023,
     "validUntilBlock": 1000000,
-    "plainUsed": 281474976710655,
+    "shieldIn": 281474976710655,
     "chainUid": "c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1",
     "salt": "5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b"
    },
@@ -197,8 +197,8 @@
   "receiver_seed": "5757575757575757575757575757575757575757575757575757575757575757",
   "generator_seed": "5858585858585858585858585858585858585858585858585858585858585858",
   "credit_value": 281474976710655,
-  "plain_used": 281474976710655,
-  "alignment": "Noise of a credit in coefficient 0 = <rot(e), r> - <rot(s), e1> + e2[0] for the receiver key (s, e), rot(x) per poly = (x_0, -x_63, ..., -x_1). r: the same for every credit, greedy max of <rot(e), r> with ||r||^2 <= 1296 over integer increments (k, a) (gain |w_k|, cost 2a + 1) by gain / cost descending, ties by (k, a). e1 of credit k: every coordinate with rot(s) != 0 at level L (largest with L^2 N <= 26896), X = (26896 - L^2 N) / (2L + 1) of them at L + 1, the X first by (prio, index), prio_i = be32 of SHAKE256(SCAAS-PQZ-WORSTCASE-V1 || generator_seed || be4(k)) bytes 4i..4i+4, sign -sign(rot(s)). e2 = (64, 0, ..., 0). Message digits(credit_value). Credits by pqz_encrypt (C), T = sum of the credits + Trivial(digits(plain_used)) mod q.",
+  "shield_in": 281474976710655,
+  "alignment": "Noise of a credit in coefficient 0 = <rot(e), r> - <rot(s), e1> + e2[0] for the receiver key (s, e), rot(x) per poly = (x_0, -x_63, ..., -x_1). r: the same for every credit, greedy max of <rot(e), r> with ||r||^2 <= 1296 over integer increments (k, a) (gain |w_k|, cost 2a + 1) by gain / cost descending, ties by (k, a). e1 of credit k: every coordinate with rot(s) != 0 at level L (largest with L^2 N <= 26896), X = (26896 - L^2 N) / (2L + 1) of them at L + 1, the X first by (prio, index), prio_i = be32 of SHAKE256(SCAAS-PQZ-WORSTCASE-V1 || generator_seed || be4(k)) bytes 4i..4i+4, sign -sign(rot(s)). e2 = (64, 0, ..., 0). Message digits(credit_value). Credits by pqz_encrypt (C), T = sum of the credits + Trivial(digits(shield_in)) mod q.",
   "credit_norms_sq": {
    "r": 1296,
    "e1": 26888,
@@ -1249,7 +1249,7 @@
     "sendCounter": 1,
     "p": 1023,
     "validUntilBlock": 1000000,
-    "plainUsed": 281474976710655,
+    "shieldIn": 281474976710655,
     "chainUid": "c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1",
     "salt": "5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b"
    },

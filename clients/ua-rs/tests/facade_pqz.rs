@@ -69,7 +69,7 @@ fn refused_before_the_prover<T: std::fmt::Debug>(what: &str, f: impl FnOnce() ->
 /// A debit header as a caller gives it (counter `ctr`, fee 7).
 fn header(ctr: u64) -> Value {
     json!({"chainId": 22779, "token": hx(&[0x11; 20]), "registry": hx(&[0x22; 20]), "fromUA": hx(&[0xA1; 32]),
-        "beneficiaryUA": hx(&[0xA3; 32]), "fee": 7, "sendCounter": ctr, "p": 5, "validUntilBlock": 1_000_000, "plainUsed": 0,
+        "beneficiaryUA": hx(&[0xA3; 32]), "fee": 7, "sendCounter": ctr, "p": 5, "validUntilBlock": 1_000_000, "shieldIn": 0,
         "chainUid": hx(&[0xC1; 32]), "envelopeBinding": hx(&[0xE1; 32])})
 }
 /// `T` = Enc(`k`'s pk, `value`) through the facade's `enc`.
@@ -1478,7 +1478,7 @@ mod vectors {
             "sendCounter",
             "p",
             "validUntilBlock",
-            "plainUsed",
+            "shieldIn",
         ] {
             o[k] = f[k].clone();
         }
@@ -1618,9 +1618,10 @@ mod vectors {
             );
             let memo = h(&hash["memo"]);
             assert_eq!(memo, h(&st_row["memo"]["memo"]), "{case}: HASH memo");
+            // the contract's `_memoHash`: keccak256(memo ‖ ownTag), the row's own_tag (early audit 2026-12-02, Codex PQH-4)
             assert_eq!(
                 m.header[st::H_MEMO_HASH],
-                scaas_ua::keccak256(&memo),
+                scaas_ua::keccak256(&[&memo[..], &h(&st_row["memo"]["own_tag"])[..]].concat()),
                 "{case}: the row's memoHash (pqz-core's word)"
             );
             let bundle = run("BUNDLE");

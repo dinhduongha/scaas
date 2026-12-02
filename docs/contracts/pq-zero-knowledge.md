@@ -2059,7 +2059,7 @@ address as 12 zero bytes ‖ address).
 | 10 | 320 | `recipient` | transfers and REFRESH: 0; BURN: hashed |
 | 11–13 | 352, 384, 416 | `sendCounter`, `p`, `validUntilBlock` | hashed |
 | 14 | 448 | `auditorOn` | op 1: 1 with 83,072 B, 0 with 66,560 B, any other word ⇒ `0` (read by both relations); BURN, REFRESH: 0 |
-| 15–17 | 480, 512, 544 | `shieldIn`, `chainUid`, `envelopeBinding` | hashed (word 15 is `H_PLAIN_USED` / `plainUsed` in `pqz-stmt` and `pqz_kat.py`, the name before plan 5h part A's rename; one rename of the constant, the JSON field and every reader is scheduled with the next generator pass) |
+| 15–17 | 480, 512, 544 | `shieldIn`, `chainUid`, `envelopeBinding` | hashed (word 15 is `H_SHIELD_IN` / `shieldIn` in `pqz-stmt`, the vectors and `pqz_kat.py` since the core L0 generator pass; `H_PLAIN_USED` stays a `pqz-stmt` alias of the name before plan 5h part A) |
 | 18 | 576 | `salt` | bytes 576..591 zero (16 zero bytes ‖ the 16-byte salt); BURN, REFRESH: the whole word 0 |
 | 19 | 608 | `memoHash` | hashed |
 
@@ -2114,11 +2114,14 @@ specialised verifiers only hash that byte ([CTR-PQZ-38](#CTR-PQZ-38) "The existi
   `n2048-kmax1024`'s (the frozen set); every set's are in `pqz-core/params/sets/README.md`.
 - `out = u ‖ v_t ‖ v_f ‖ v_a`, 16,768 B, 16,640 B without `v_a`; burn / refresh `u ‖ v_f`, 16,512 B.
 - Secret: the 32-byte KeyGen seed ([algorithms](#42-algorithms)); never on the wire.
-- Disclosure bundle `R = salt(16) ‖ u ‖ v_t ‖ v_a ‖ toUA(word)`, 16,688 B; without `v_a` 16,560 B (the length says
-  which); `u`, `v_t`, `v_a` coefficients `< q` (`pqz-stmt` `parse_bundle`).
-- Opening `abi.encode(bytes bundle, bytes proof)`, canonical only: `word(64) ‖ word(96 + P1) ‖ word(len(bundle)) ‖
-  bundle ‖ zero bytes to P1 ‖ word(len(proof)) ‖ proof ‖ zero bytes to P2`, with `P1`, `P2` the two lengths rounded
-  up to a multiple of 32, nothing after (`parse_opening`; `negative.json` has 8 rejected openings).
+- Disclosure bundle `R = salt(16) ‖ P(u) ‖ P(v_t) ‖ [P(v_a)] ‖ toUA(word)`, every part in the stored form
+  ([CTR-PQZ-23](#CTR-PQZ-23)): 10,968 B, without `v_a` 10,884 B; `transferCiphertextHash = keccak256(R)`, the vectors'
+  `bundle_keccak`. The unpacked form of before P46 (16,688 / 16,560 B) is `pqz-stmt` `legacy_parse_bundle`, kept only
+  as the base of the legacy opening rows.
+- Legacy opening (before [CTR-PQZ-14](#CTR-PQZ-14) made the opening the proof alone): `abi.encode(bytes bundle, bytes
+  proof)`, canonical only: `word(64) ‖ word(96 + P1) ‖ word(len(bundle)) ‖ bundle ‖ zero bytes to P1 ‖ word(len(proof))
+  ‖ proof ‖ zero bytes to P2`, with `P1`, `P2` the two lengths rounded up to a multiple of 32, nothing after
+  (`legacy_parse_opening`; `negative.json` keeps 8 rejected legacy openings). No contract or client decodes it.
 - `entryRef = keccak256(keccak256("SCAAS-PQZ-ENTRY-V1") ‖ word(chainId) ‖ word(chainUid) ‖ word(token) ‖ word(fromUA)
   ‖ word(sendCounter))` (= the `abi.encode` of §7.4); `authDigest` = the typed `PqzAuth` digest (header words verbatim + `bodyHash = keccak256(stmt[640:])` + `proofHash = keccak256(proof)`, typed-signing C4, `proofHash` since ARCH-POS-33; was `keccak256("SCAAS-PQZ-AUTH-V1" ‖ keccak256(stmt))`).
 

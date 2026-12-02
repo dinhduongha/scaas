@@ -590,9 +590,11 @@ def specs(name):
 
 
 # ---------------------------------------------------------------- set.json and PqzSet.sol
-def lengths(k):
-    """the statement / object byte lengths of pqz-stmt for k polys per vector (n2048-kmax1024: k = 32)"""
+def lengths(k, pack):
+    """the statement / object byte lengths of pqz-stmt for k polys per vector (n2048-kmax1024: k = 32); the bundle `R` in
+    the stored form, every part's be8 lanes as `pack` = PACK_BITS bits (CTR-PQZ-23; early audit 2026-12-02 PQH-2)"""
     pk, v, h = 512 * k, 128, 640
+    pkp, vp = pk // 8 * pack // 8, v // 8 * pack // 8
     return {
         "pk": pk,
         "v": v,
@@ -611,8 +613,8 @@ def lengths(k):
             "TRANSFER-SPLIT": h + 6 * pk + 4 * v,
             "TRANSFER-SPLIT0": h + 5 * pk + 3 * v,
         },
-        "bundle": 16 + pk + 2 * v + 32,
-        "bundle0": 16 + pk + v + 32,
+        "bundle": 16 + pkp + 2 * vp + 32,
+        "bundle0": 16 + pkp + vp + 32,
     }
 
 
@@ -635,7 +637,7 @@ def json_text(name):
             "e": 2 ** (c["ebits"] - 1),
             "b_fresh": 2 * c["beta_e"] * c["beta_s"] + c["beta_2"],
             "pack_bits": pack_bits(t["q"]),
-            "lengths": lengths(c["k"]),
+            "lengths": lengths(c["k"], pack_bits(t["q"])),
         }
     )
     if not t.get("core_only"):
@@ -709,7 +711,7 @@ def acc_words(name):
     t = load(name)
     pack = pack_bits(t["q"])
     assert pack % 2 == 0, f"{name}: PACK_BITS {pack} is odd (a packed word would not be whole bytes)"
-    return -(-lengths(t["n"] // 64)["ct"] // 32 * pack // 2 // 32)
+    return -(-lengths(t["n"] // 64, pack)["ct"] // 32 * pack // 2 // 32)
 
 
 def roll_max(name):
@@ -735,9 +737,9 @@ def debit_min_gas(name):
 def sol_text(name):
     t, b, cs = consts(name)
     c = {k: v for k, v, s, d in cs if s is None}
-    ln = lengths(c["K"])
-    u = lambda x: f"{x:_}"  # noqa: E731
     pack = pack_bits(t["q"])
+    ln = lengths(c["K"], pack)
+    u = lambda x: f"{x:_}"  # noqa: E731
     rows = [
         ("N", c["N"], "ring dimension n = k d"),
         ("K", c["K"], "polys per key / ciphertext vector u"),
@@ -775,8 +777,8 @@ def sol_text(name):
         ("STMT_BURN", ln["stmt"]["BURN"], "op 2 statement (burn / refresh)"),
         ("STMT_REGISTER", ln["stmt"]["REGISTER"], "op 3 statement"),
         ("STMT_DISCLOSE", ln["stmt"]["DISCLOSE-SENDER"], "op 4 / 5 statement"),
-        ("BUNDLE", ln["bundle"], "disclosure bundle, auditor on"),
-        ("BUNDLE0", ln["bundle0"], "disclosure bundle, auditor off"),
+        ("BUNDLE", ln["bundle"], "the bundle R (stored form, CTR-PQZ-23), auditor on"),
+        ("BUNDLE0", ln["bundle0"], "the bundle R (stored form), auditor off"),
     ]
     out = [
         "// SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0",
@@ -1255,8 +1257,12 @@ def selfcheck():
         25,
     )
     assert (c["BETA_S"], c["BETA_E"], c["ZETA"], c["INVZ3"]) == (36, 164, 3367489746414, 1030556764475)
-    assert lengths(32)["stmt"]["TRANSFER"] == 83_072 and lengths(32)["bundle"] == 16_688
-    assert lengths(32)["stmt"]["TRANSFER-SPLIT"] == 99_456 and lengths(32)["stmt"]["TRANSFER-SPLIT0"] == 82_944  # K3-4
+    assert lengths(32, 42)["stmt"]["TRANSFER"] == 83_072 and lengths(32, 42)["bundle"] == 10_968
+    assert (
+        lengths(32, 42)["stmt"]["TRANSFER-SPLIT"] == 99_456 and lengths(32, 42)["stmt"]["TRANSFER-SPLIT0"] == 82_944
+    )  # K3-4
+    # CTR-PQZ-23 (early audit 2026-12-02 PQH-2): R in the stored form, 13,480 / 13,388 B at n2304-kmax4096
+    assert (lengths(36, 46)["bundle"], lengths(36, 46)["bundle0"]) == (13_480, 13_388)
     # T-26: SET_DIGEST covers every constant; one edited constant (value, name or type), or a dropped one, fails; the
     # digest line itself and the comments do not count
     sol = sol_text(N2048)

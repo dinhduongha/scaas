@@ -21,43 +21,43 @@
    "row": 3381000
   },
   "M1-off": {
-   "input": 145652,
-   "proof": 54511,
+   "input": 145678,
+   "proof": 54537,
    "row": 5139000
   },
   "M1-on": {
-   "input": 168669,
-   "proof": 54872,
+   "input": 168621,
+   "proof": 54824,
    "row": 4712000
   },
   "M2-off": {
-   "input": 168806,
-   "proof": 55009,
+   "input": 168788,
+   "proof": 54991,
    "row": 4975000
   },
   "M2-on": {
-   "input": 194346,
-   "proof": 57765,
+   "input": 194335,
+   "proof": 57754,
    "row": 4823000
   },
   "M4-off": {
-   "input": 217193,
-   "proof": 58084,
+   "input": 217238,
+   "proof": 58129,
    "row": 5164000
   },
   "M4-on": {
-   "input": 241644,
-   "proof": 59495,
+   "input": 241631,
+   "proof": 59482,
    "row": 5357000
   },
   "M8-off": {
-   "input": 348628,
-   "proof": 76367,
+   "input": 348624,
+   "proof": 76363,
    "row": 6941000
   },
   "M8-on": {
-   "input": 375030,
-   "proof": 79217,
+   "input": 375032,
+   "proof": 79219,
    "row": 8030000
   },
   "REFRESH": {

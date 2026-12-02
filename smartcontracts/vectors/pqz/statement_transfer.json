@@ -1,6 +1,6 @@
 {
  "file": "statement_transfer.json",
- "description": "Statements (pq-zether.md 7.2, 7.7, 7.9; serialization v1, P6e plan D15 / R6) built from keygen seeds and Enc parameters: header / words (ints, or hex bytes left-padded to a 32-byte word: addresses 20 B, salt 16 B; opTag, proofSystemId and auditorOn follow from the form and id), objects (keys by KeyGen seed; T = Enc + Trivial(plus_trivial); out = u || v_j; a disclosure's u, v = leg of an Enc), stmt = the bytes under the PQZL id (the PQZH statement differs only in bytes 32..63), keccak256 per id and, on a debit (a register or disclosure statement authorises nothing), auth_digest = the EIP-712 digest of the typed PqzAuth(op, the 20 header words, bodyHash = keccak256(stmt[640..]), proofHash = keccak256(auth_proof), auth_proof a fixed string, not a proof) under the token's domain (name SCaaS PqzToken, version 1, the header's chainId, token, chainUid as salt); transfers: entryRef, the disclosure bundle R = salt || u || v_t || [v_a] || toUA.",
+ "description": "Statements (pq-zero-knowledge.md 7.2, 7.7, 7.9; serialization v1, P6e plan D15 / R6) built from keygen seeds and Enc parameters: header / words (ints, or hex bytes left-padded to a 32-byte word: addresses 20 B, salt 16 B; opTag, proofSystemId and auditorOn follow from the form and id), objects (keys by KeyGen seed; T = Enc + Trivial(plus_trivial); out = u || v_j; a disclosure's u, v = leg of an Enc), stmt = the bytes under the PQZL id (the PQZH statement differs only in bytes 32..63), keccak256 per id and, on a debit (a register or disclosure statement authorises nothing), auth_digest = the EIP-712 digest of the typed PqzAuth(op, the 20 header words, bodyHash = keccak256(stmt[640..]), proofHash = keccak256(auth_proof), auth_proof a fixed string, not a proof) under the token's domain (name SCaaS PqzToken, version 1, the header's chainId, token, chainUid as salt); transfers: entryRef, bundle_bytes / bundle_keccak of R = salt || P(u) || P(v_t) || [P(v_a)] || toUA, every part in the stored form (P46): transferCiphertextHash's preimage (CTR-PQZ-23).",
  "generator": "pqz-core/ffi src/bin/pqz-vectors.rs, P6e Task 11",
  "rows": [
   {
@@ -17,7 +17,7 @@
     "sendCounter": 3,
     "p": 5,
     "validUntilBlock": 1000000,
-    "plainUsed": 1000,
+    "shieldIn": 1000,
     "chainUid": "c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1",
     "envelopeBinding": "e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1",
     "salt": "5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a",
@@ -57,8 +57,8 @@
    },
    "auth_proof": "70717a2d766563746f72733a207468652070726f6f662062797465732050717a417574682e70726f6f66486173682062696e647320286e6f7420612070726f6f6629",
    "entry_ref": "7622577914877e788d47ac0474c2f005652f73201fb3fb809ea7c02eedb82720",
-   "bundle_bytes": 16688,
-   "bundle_keccak": "d4b99476d23f11908f4d83b4b770f1006758ff5a3b72ce54d9279f966769730c"
+   "bundle_bytes": 10968,
+   "bundle_keccak": "3503786aaf87dce53c55f584291ea06fb7a10a5ecf0a028cbf9cc0dbad805410"
   },
   {
    "form": "TRANSFER0",
@@ -74,7 +74,7 @@
     "sendCounter": 3,
     "p": 5,
     "validUntilBlock": 1000000,
-    "plainUsed": 1000,
+    "shieldIn": 1000,
     "chainUid": "c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1",
     "envelopeBinding": "e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1",
     "salt": "5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a",
@@ -111,8 +111,8 @@
    },
    "auth_proof": "70717a2d766563746f72733a207468652070726f6f662062797465732050717a417574682e70726f6f66486173682062696e647320286e6f7420612070726f6f6629",
    "entry_ref": "7622577914877e788d47ac0474c2f005652f73201fb3fb809ea7c02eedb82720",
-   "bundle_bytes": 16560,
-   "bundle_keccak": "be11a5b25a5285c76b3d4b86566328287513478727ac52996b4808e027a6145e"
+   "bundle_bytes": 10884,
+   "bundle_keccak": "83f29ed6f9be702a8452bc7c41bcfe4e0b00dbac31fa5b8f97c587b75a9740ce"
   }
  ]
 }
