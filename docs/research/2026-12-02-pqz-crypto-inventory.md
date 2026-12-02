@@ -79,30 +79,42 @@ ML-DSA-65 / ML-DSA-87, Falcon-512, secp256k1 ECDSA, P-256 (WebAuthn), BLS12-381 
 
 ## 5. Amount limits: PQZ and Zether
 
-Amounts are in **shielded units**: a token keeps `keep` of its `decimals`, and `shieldScale = 10^(decimals − keep)`
-raw units make one shielded unit (CTR-ZTH-04, which PQZ takes as is). The limits below are in shielded units and, per
-column, in whole tokens for `keep` = 0, 2 and 6.
+Amounts are counted in **shielded units**. A token chooses how many of its decimals the shielded side keeps (the
+**decimals kept**); `shieldScale = 10^(decimals − decimals kept)` raw units make one shielded unit (CTR-ZTH-04, which PQZ
+takes as is). Example: an 18-decimal token that keeps 6 decimals has `shieldScale = 10^12`.
 
-| Limit | Rule | Shielded units | `keep` = 0 | `keep` = 2 | `keep` = 6 |
-|---|---|---|---|---|---|
-| **PQZ: total shielded supply of a token** | `maxShielded ≤ 2^62` (CTR-PQZ-17) | 2^62 ≈ 4.61·10^18 | ≈ 4.61·10^18 | ≈ 4.61·10^16 | ≈ 4.61·10^12 |
-| **PQZ: one transfer, proof bound** | `amount < 2^64` (16 base-16 digits) | 2^64 ≈ 1.84·10^19 | ≈ 1.84·10^19 | ≈ 1.84·10^17 | ≈ 1.84·10^13 |
-| **PQZ: one transfer, in practice** | at most the sender's balance ≤ the total | ≤ 2^62 | ≈ 4.61·10^18 | ≈ 4.61·10^16 | ≈ 4.61·10^12 |
-| **Zether: total shielded supply of a token** | `maxDecryptableShielded ≤ 2^54` (CTR-ZTH-26) | 2^54 ≈ 1.80·10^16 | ≈ 1.80·10^16 | ≈ 1.80·10^14 | ≈ 1.80·10^10 |
-| **Zether: one transfer, proof bound** | 64-bit range proof, `v < 2^64` | 2^64 ≈ 1.84·10^19 | ≈ 1.84·10^19 | ≈ 1.84·10^17 | ≈ 1.84·10^13 |
-| **Zether: one transfer, in practice** | at most the sender's balance ≤ the total | ≤ 2^54 | ≈ 1.80·10^16 | ≈ 1.80·10^14 | ≈ 1.80·10^10 |
+**Two limits per design.**
+
+| | PQZ | Zether |
+|---|---|---|
+| Total shielded supply of one token (the cap) | `maxShielded ≤ 2^62` ≈ 4.61·10^18 units (CTR-PQZ-17) | `maxDecryptableShielded ≤ 2^54` ≈ 1.80·10^16 units (CTR-ZTH-26) |
+| One transfer, at most | the sender's balance, so at most the cap: 2^62 units | the sender's balance, so at most the cap: 2^54 units |
+
+**In whole tokens, by decimals kept:**
+
+| Decimals kept | PQZ total supply | PQZ one transfer, at most | Zether total supply | Zether one transfer, at most |
+|---|---|---|---|---|
+| 0 | ≈ 4.61·10^18 | ≈ 4.61·10^18 | ≈ 1.80·10^16 | ≈ 1.80·10^16 |
+| 2 | ≈ 4.61·10^16 | ≈ 4.61·10^16 | ≈ 1.80·10^14 | ≈ 1.80·10^14 |
+| 6 | ≈ 4.61·10^12 | ≈ 4.61·10^12 | ≈ 1.80·10^10 | ≈ 1.80·10^10 |
 
 Neither design has a separate per-transfer cap: one transaction moves any amount up to the sender's balance, so a large
 payment is not split and its size is not revealed by a count of transactions.
 
-**Why the totals differ.** Zether decrypts by solving a discrete logarithm (BSGS), so every balance must stay small
-enough to search: `2^54` takes ≈ 1.3·10^8 steps, minutes on one CPU core; `2^64` would take about 50 minutes per core
-(zether.md, "Raising the bound further"). PQZ decrypts its 16 digits directly and has no such bound; its cap of `2^62`
-keeps balance + amount + fee below `2^64` for honest states and in signed 64-bit for clients. PQZ's total is therefore
-2^8 = 256 times Zether's. A wider PQZ amount (e.g. 128 bits, 32 digits) would be a new parameter set: twice the digit
-range proofs and carries, a recomputed noise budget, larger proofs and a new `proofSystemId`.
+**Why the proofs accept up to `2^64` although the supply is smaller.** Both designs prove each amount and each new
+balance in the range `[0, 2^64)` (PQZ: 16 base-16 digits; Zether: a 64-bit range proof). That range is a soundness
+check, not a business limit: it stops a negative amount that wraps around modulo `q` (PQZ) or the group order `r`
+(Zether) from minting value. The usable limit is the stricter supply cap, which every balance, and so every transfer,
+stays under. The cap sits below `2^64` on purpose:
+- **PQZ (`2^62`):** balance + amount + fee must stay below `2^64` for every honest state, so the range proofs always have
+  room (completeness), and values fit a signed 64-bit integer in clients.
+- **Zether (`2^54`):** Zether decrypts by solving a discrete logarithm (BSGS), so every balance must stay small enough to
+  search: `2^54` takes ≈ 1.3·10^8 steps, minutes on one CPU core; `2^64` would take about 50 minutes per core
+  (zether.md, "Raising the bound further").
 
-For scale: with `keep` = 0, a VND token on Zether holds about 1.8·10^16 đồng, roughly 1.6 times Vietnam's annual GDP
+PQZ decrypts its 16 digits directly and has no decryption bound; its total is therefore `2^8` = 256 times Zether's.
+
+For scale: keeping 0 decimals, a VND token on Zether holds about 1.8·10^16 đồng, roughly 1.6 times Vietnam's annual GDP
 (about 1.1·10^16 đồng); on PQZ about 4.6·10^18 đồng.
 
 ### 5.1 Widening PQZ amounts to 128 bits (estimate, 2026-12-02; not measured)
@@ -144,7 +156,7 @@ The bulk of the witness (key and encryption noise, 144 polynomials; the `e2` blo
 the work: byte formats change at every layer (`uint64` → `uint128` in contracts, statements, ffi, node, `ua-rs`,
 clientkeys, every `ua-*` client, the SDK), the pool relations need more limbs (amounts are `F_q` elements, `q ≈ 2^45.8`),
 a new `proofSystemId`, every vector regenerated, the full gate at the four sets, and a new audit of the changed code. Not
-planned; 2^62 with a per-token `keep` covers every currency token in view. The owner decides if a use case appears.
+planned; 2^62 with per-token decimals kept covers every currency token in view. The owner decides if a use case appears.
 
 ## 6. Summary of assumptions
 

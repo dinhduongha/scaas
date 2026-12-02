@@ -84,18 +84,24 @@ quorum `msig` gồm các loại trên. Luật: [accounts.md](../contracts/accoun
 
 ## 5. Giới hạn số tiền: PQZ và Zether
 
-Số tiền tính bằng **đơn vị ẩn** (shielded unit): một token giữ `keep` trong số `decimals` chữ số thập phân của nó, và
-`shieldScale = 10^(decimals − keep)` đơn vị gốc làm thành một đơn vị ẩn (CTR-ZTH-04, PQZ dùng y như vậy). Các giới hạn
-dưới đây tính bằng đơn vị ẩn và, theo từng cột, bằng số token nguyên khi `keep` = 0, 2 và 6.
+Số tiền tính bằng **đơn vị ẩn** (shielded unit). Mỗi token chọn phía ẩn giữ bao nhiêu chữ số thập phân trong số
+decimals của nó (**số decimal giữ lại**); `shieldScale = 10^(decimals − số decimal giữ lại)` đơn vị gốc làm thành một
+đơn vị ẩn (CTR-ZTH-04, PQZ dùng y như vậy). Ví dụ: token 18 decimal giữ lại 6 decimal thì `shieldScale = 10^12`.
 
-| Giới hạn | Luật | Đơn vị ẩn | `keep` = 0 | `keep` = 2 | `keep` = 6 |
-|---|---|---|---|---|---|
-| **PQZ: tổng tiền ẩn của một token** | `maxShielded ≤ 2^62` (CTR-PQZ-17) | 2^62 ≈ 4,61·10^18 | ≈ 4,61·10^18 | ≈ 4,61·10^16 | ≈ 4,61·10^12 |
-| **PQZ: một lần chuyển, giới hạn của proof** | `amount < 2^64` (16 chữ số cơ số 16) | 2^64 ≈ 1,84·10^19 | ≈ 1,84·10^19 | ≈ 1,84·10^17 | ≈ 1,84·10^13 |
-| **PQZ: một lần chuyển, thực tế** | không vượt số dư người gửi ≤ tổng | ≤ 2^62 | ≈ 4,61·10^18 | ≈ 4,61·10^16 | ≈ 4,61·10^12 |
-| **Zether: tổng tiền ẩn của một token** | `maxDecryptableShielded ≤ 2^54` (CTR-ZTH-26) | 2^54 ≈ 1,80·10^16 | ≈ 1,80·10^16 | ≈ 1,80·10^14 | ≈ 1,80·10^10 |
-| **Zether: một lần chuyển, giới hạn của proof** | range proof 64 bit, `v < 2^64` | 2^64 ≈ 1,84·10^19 | ≈ 1,84·10^19 | ≈ 1,84·10^17 | ≈ 1,84·10^13 |
-| **Zether: một lần chuyển, thực tế** | không vượt số dư người gửi ≤ tổng | ≤ 2^54 | ≈ 1,80·10^16 | ≈ 1,80·10^14 | ≈ 1,80·10^10 |
+**Mỗi thiết kế có hai giới hạn.**
+
+| | PQZ | Zether |
+|---|---|---|
+| Tổng tiền ẩn của một token (trần) | `maxShielded ≤ 2^62` ≈ 4,61·10^18 đơn vị (CTR-PQZ-17) | `maxDecryptableShielded ≤ 2^54` ≈ 1,80·10^16 đơn vị (CTR-ZTH-26) |
+| Một lần chuyển, tối đa | bằng số dư người gửi, nên không vượt trần: 2^62 đơn vị | bằng số dư người gửi, nên không vượt trần: 2^54 đơn vị |
+
+**Quy ra số token nguyên, theo số decimal giữ lại:**
+
+| Số decimal giữ lại | PQZ: tổng tiền ẩn | PQZ: một lần chuyển, tối đa | Zether: tổng tiền ẩn | Zether: một lần chuyển, tối đa |
+|---|---|---|---|---|
+| 0 | ≈ 4,61·10^18 | ≈ 4,61·10^18 | ≈ 1,80·10^16 | ≈ 1,80·10^16 |
+| 2 | ≈ 4,61·10^16 | ≈ 4,61·10^16 | ≈ 1,80·10^14 | ≈ 1,80·10^14 |
+| 6 | ≈ 4,61·10^12 | ≈ 4,61·10^12 | ≈ 1,80·10^10 | ≈ 1,80·10^10 |
 
 Cách đọc: 10^12 = nghìn tỷ, 10^15 = triệu tỷ, 10^18 = tỷ tỷ. Ví dụ 4,61·10^16 ≈ 46 triệu tỷ; 1,80·10^14 ≈ 180 nghìn tỷ;
 1,80·10^10 ≈ 18 tỷ.
@@ -103,15 +109,21 @@ Cách đọc: 10^12 = nghìn tỷ, 10^15 = triệu tỷ, 10^18 = tỷ tỷ. Ví 
 Cả hai thiết kế đều không có trần riêng cho một lần chuyển: một giao dịch chuyển được bất kỳ số tiền nào trong phạm vi số
 dư, nên khoản lớn không phải chia nhỏ và số giao dịch không làm lộ quy mô khoản tiền.
 
-**Vì sao tổng khác nhau.** Zether giải mã bằng cách giải logarit rời rạc (BSGS), nên mọi số dư phải đủ nhỏ để tìm được:
-`2^54` cần khoảng 1,3·10^8 bước, vài phút trên một nhân CPU; `2^64` sẽ mất khoảng 50 phút mỗi nhân (zether.md, mục
-"Raising the bound further"). PQZ đọc thẳng 16 chữ số nên không có giới hạn này; trần `2^62` để số dư + số tiền + phí
-luôn dưới `2^64` với trạng thái hợp lệ, và vừa kiểu số nguyên có dấu 64 bit ở client. Vì vậy tổng của PQZ gấp 2^8 = 256
-lần Zether. Muốn số tiền PQZ rộng hơn (ví dụ 128 bit, 32 chữ số) thì phải có một set tham số mới: gấp đôi số range
-proof theo chữ số và số nhớ, tính lại ngân sách nhiễu, proof lớn hơn, và `proofSystemId` mới.
+**Vì sao proof chấp nhận tới `2^64` trong khi tổng tiền nhỏ hơn.** Cả hai thiết kế chứng minh mỗi số tiền và mỗi số dư
+mới nằm trong khoảng `[0, 2^64)` (PQZ: 16 chữ số cơ số 16; Zether: range proof 64 bit). Khoảng này là phép kiểm
+soundness, không phải giới hạn nghiệp vụ: nó chặn một số tiền âm quay vòng theo modulo `q` (PQZ) hoặc bậc nhóm `r`
+(Zether) để in tiền. Giới hạn dùng được là trần tổng, chặt hơn, mà mọi số dư (và vì vậy mọi lần chuyển) luôn nằm dưới.
+Trần cố ý đặt thấp hơn `2^64`:
+- **PQZ (`2^62`):** số dư + số tiền + phí phải luôn dưới `2^64` với mọi trạng thái hợp lệ, để range proof luôn chứng
+  minh được (completeness), và giá trị vừa kiểu số nguyên có dấu 64 bit ở client.
+- **Zether (`2^54`):** Zether giải mã bằng cách giải logarit rời rạc (BSGS), nên mọi số dư phải đủ nhỏ để tìm được:
+  `2^54` cần khoảng 1,3·10^8 bước, vài phút trên một nhân CPU; `2^64` sẽ mất khoảng 50 phút mỗi nhân (zether.md, mục
+  "Raising the bound further").
 
-Để hình dung: với `keep` = 0, một token VND trên Zether chứa được khoảng 1,8·10^16 đồng (18 triệu tỷ), gần 1,6 lần GDP
-một năm của Việt Nam (khoảng 1,1·10^16 đồng); trên PQZ khoảng 4,6·10^18 đồng.
+PQZ đọc thẳng 16 chữ số nên không có giới hạn giải mã; vì vậy tổng của PQZ gấp `2^8` = 256 lần Zether.
+
+Để hình dung: giữ lại 0 decimal, một token VND trên Zether chứa được khoảng 1,8·10^16 đồng (18 triệu tỷ), gần 1,6 lần
+GDP một năm của Việt Nam (khoảng 1,1·10^16 đồng); trên PQZ khoảng 4,6·10^18 đồng.
 
 ### 5.1 Mở rộng số tiền PQZ lên 128 bit (ước lượng, 2026-12-02; chưa đo)
 
@@ -151,8 +163,8 @@ Phần lớn witness (khóa và nhiễu mã hóa, 144 đa thức; các khối `e
 **Kết luận.** Về kỹ thuật thì rẻ (proof +6–8 %), vì chữ số số tiền chỉ là phần nhỏ của witness. Cái đắt là công sức:
 định dạng byte đổi ở mọi tầng (`uint64` → `uint128` trong hợp đồng, statement, ffi, node, `ua-rs`, clientkeys, mọi
 client `ua-*`, SDK), relation của pool cần thêm limb (số tiền là phần tử `F_q`, `q ≈ 2^45.8`), `proofSystemId` mới, sinh
-lại toàn bộ vector, full gate ở 4 set và audit lại phần code đã đổi. Chưa nằm trong kế hoạch; 2^62 cùng `keep` riêng cho
-từng token đủ cho mọi token tiền tệ đang tính tới. Owner quyết nếu có nhu cầu thật.
+lại toàn bộ vector, full gate ở 4 set và audit lại phần code đã đổi. Chưa nằm trong kế hoạch; 2^62 cùng số decimal giữ lại riêng
+cho từng token đủ cho mọi token tiền tệ đang tính tới. Owner quyết nếu có nhu cầu thật.
 
 ## 6. Tóm tắt giả định
 
