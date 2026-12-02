@@ -48,7 +48,8 @@ pub enum Binding {
     /// `ZTX_V1_RELAYED` with `envelopeBinding` from [`crate::envelope::envelope_binding`].
     Relayed([u8; 32]),
     /// `ZTX_V1_DIRECT` with [`crate::envelope::unwrap_binding`]: a direct `mtxUnshieldUnwrap` binds its leg and
-    /// `minOut` (controller ruling, pending the owner).
+    /// `minOut` (controller ruling, pending the owner). The pool deposit's transfer carries the same words with
+    /// `envelopeBinding = statementDigest` ([`prove_pool_deposit`]; ZAP-15 (7)).
     Unwrap([u8; 32]),
 }
 
@@ -755,10 +756,23 @@ pub fn seal_memo<C: ZCurve>(
     auditor: bool,
     legs: &[(G<C>, u64)],
 ) -> Vec<u8> {
+    let legs: Vec<(u64, [u8; 32])> = legs.iter().map(|(y, v)| (*v, ua_of::<C>(y))).collect();
+    seal_memo_to::<C>(x, h, from_ua, salt, auditor, &legs)
+}
+
+/// [`seal_memo`] over `(v_j, toUA_j)`: the pool deposit's leg names no UA (`toUA_1 = 0`, ZAP-15 (7)).
+fn seal_memo_to<C: ZCurve>(
+    x: &Fr<C>,
+    h: &Header,
+    from_ua: &[u8; 32],
+    salt: &[u8; 16],
+    auditor: bool,
+    legs: &[(u64, [u8; 32])],
+) -> Vec<u8> {
     let mut plain = vec![u8::from(auditor)];
-    for (y, v) in legs {
+    for (v, ua) in legs {
         plain.extend_from_slice(&v.to_be_bytes());
-        plain.extend_from_slice(&ua_of::<C>(y));
+        plain.extend_from_slice(ua);
     }
     let ks = memo_stream::<C>(x, h, from_ua, salt, plain.len());
     let mut memo = salt.to_vec();
@@ -1127,6 +1141,22 @@ impl TransferMode {
     fn from_tag(t: &[u8]) -> Option<Self> {
         Self::ALL.into_iter().find(|m| m.op_tag() == t)
     }
+
+    fn from_pool_tag(t: &[u8]) -> Option<Self> {
+        Self::ALL
+            .into_iter()
+            .find(|m| op_tag_pool_deposit(*m == Self::Bundle) == t)
+    }
+}
+
+/// The pool deposit's multi-transfer opTag (overview §2, ZAP-15 (7)): `keccak256("SCAAS-ZETHER-OP-POOL-DEPOSIT-V1/" ‖
+/// mode)`, `BUNDLE` or `HASH` (commit-reveal) as the token's mode. Relation and transcript are the multi transfer's.
+pub fn op_tag_pool_deposit(bundle: bool) -> [u8; 32] {
+    keccak256(if bundle {
+        b"SCAAS-ZETHER-OP-POOL-DEPOSIT-V1/BUNDLE".as_slice()
+    } else {
+        b"SCAAS-ZETHER-OP-POOL-DEPOSIT-V1/HASH"
+    })
 }
 
 /// One recipient: `Y_t`, `C_out = [v]G + [s]Y_t`, and the auditor copy under its own randomness `t` (review C0-1, owner
@@ -1145,6 +1175,8 @@ pub struct Leg<C: ZCurve> {
 pub struct MultiTransferStatement<C: ZCurve> {
     pub header: Header,
     pub mode: TransferMode,
+    /// A pool deposit's transfer ([`prove_pool_deposit`]): the pool opTag, one leg to `H_pool`.
+    pub pool: bool,
     pub y_f: G<C>,
     pub y_a: G<C>,
     pub acc: Ciphertext<C>,
@@ -1161,11 +1193,20 @@ impl<C: ZCurve> MultiTransferStatement<C> {
             .collect()
     }
 
+    /// Word 0: the mode's multi-transfer opTag, or the pool deposit's.
+    pub fn op_tag(&self) -> [u8; 32] {
+        if self.pool {
+            op_tag_pool_deposit(self.mode == TransferMode::Bundle)
+        } else {
+            self.mode.op_tag()
+        }
+    }
+
     /// `header ‖ Y_f ‖ Y_a ‖ C_acc ‖ D_acc ‖ D_out ‖ C_deb ‖ be32(M) ‖ (Y_tj ‖ C_out_j ‖ C_aud_j ‖ D_aud_j)_j`.
     pub fn encode(&self) -> Vec<u8> {
         let mut b = self
             .header
-            .encode_with(self.mode.op_tag(), proof_system_id_multi::<C>());
+            .encode_with(self.op_tag(), proof_system_id_multi::<C>());
         b.extend(cat::<C>(&[
             &self.y_f,
             &self.y_a,
@@ -1179,19 +1220,34 @@ impl<C: ZCurve> MultiTransferStatement<C> {
         b
     }
 
-    /// The mode comes from `opTag`.
+    /// The mode comes from `opTag`; a pool deposit's opTag is refused (`BadStatement("opTag")`, [`Self::decode_pool`]).
     pub fn decode(b: &[u8]) -> Result<Self, ZError> {
+        Self::decode_as(b, false)
+    }
+
+    /// A pool deposit's transfer: the pool opTags only.
+    pub fn decode_pool(b: &[u8]) -> Result<Self, ZError> {
+        Self::decode_as(b, true)
+    }
+
+    fn decode_as(b: &[u8], pool: bool) -> Result<Self, ZError> {
         let p = point_len::<C>();
         let at_m = HEADER_LEN + 6 * p;
         if b.len() < at_m + 32 {
             return Err(ZError::BadStatement("multi transfer statement length"));
         }
-        let mode = TransferMode::from_tag(&b[..32]).ok_or(ZError::BadStatement("opTag"))?;
+        let mode = if pool {
+            TransferMode::from_pool_tag(&b[..32])
+        } else {
+            TransferMode::from_tag(&b[..32])
+        }
+        .ok_or(ZError::BadStatement("opTag"))?;
         let m = u64_of(&b[at_m..at_m + 32])? as usize;
         if m == 0 || m > MAX_RECIPIENTS || b.len() != at_m + 32 + 4 * p * m {
             return Err(ZError::BadStatement("multi transfer statement length"));
         }
-        let header = Header::decode_with(b, mode.op_tag(), proof_system_id_multi::<C>())?;
+        let header =
+            Header::decode_with(b, b[..32].try_into().unwrap(), proof_system_id_multi::<C>())?;
         let mut r = Reader::<C>::new(b, HEADER_LEN);
         let (y_f, y_a) = (r.point()?, r.point()?);
         let acc = Ciphertext {
@@ -1213,6 +1269,7 @@ impl<C: ZCurve> MultiTransferStatement<C> {
         Ok(Self {
             header,
             mode,
+            pool,
             y_f,
             y_a,
             acc,
@@ -1264,6 +1321,14 @@ impl<C: ZCurve> MultiTransferStatement<C> {
         }
         if self.legs.is_empty() || self.legs.len() > MAX_RECIPIENTS {
             return Err(ZError::BadStatement("recipient count"));
+        }
+        // ZAP-15 (7): one leg (to H_pool), ZTX_V1_DIRECT with envelopeBinding = statementDigest (never 0)
+        if self.pool
+            && (self.legs.len() != 1 || !matches!(h.binding, Binding::Unwrap(b) if b != [0u8; 32]))
+        {
+            return Err(ZError::BadStatement(
+                "pool deposit: one leg, direct, binding = statementDigest",
+            ));
         }
         if h.beneficiary == [0u8; 32] && !h.fee.is_multiple_of(self.legs.len() as u64) {
             return Err(ZError::BadStatement(
@@ -1673,6 +1738,81 @@ pub fn prove_transfer_multi_ua<C: ZCurve, R: RngCore + CryptoRng>(
     ),
     ZError,
 > {
+    prove_multi(
+        gens, key, header, decoy_fee, mode, false, recipients, y_aud, acc, balance, signer_gas, rng,
+    )
+}
+
+/// The pool deposit's transfer (overview §2, ZAP-15 (7)): the multi-transfer relation under the pool opTag of `mode`,
+/// one leg of `v` to the sink key `h_pool` ([`crate::pool::h_pool`]; no UA, no registry lookup), `bindingTag =
+/// ZTX_V1_DIRECT` with `envelopeBinding = statement_digest` (the deposit's signed statement digest, never 0), no decoy
+/// fee (`minDecoyFee` does not apply), and on commit-reveal the memo's `toUA_1 = 0`. `header.fee` is the txFee.
+#[allow(clippy::too_many_arguments)]
+pub fn prove_pool_deposit<C: ZCurve, R: RngCore + CryptoRng>(
+    gens: &Gens<C>,
+    key: &ZetherKey<C>,
+    header: Header,
+    mode: TransferMode,
+    h_pool: G<C>,
+    v: u64,
+    y_aud: G<C>,
+    acc: Ciphertext<C>,
+    balance: u64,
+    statement_digest: [u8; 32],
+    rng: &mut R,
+) -> Result<
+    (
+        MultiTransferStatement<C>,
+        MultiTransferProof<C>,
+        MultiTransferWitness<C>,
+    ),
+    ZError,
+> {
+    if statement_digest == [0u8; 32] {
+        return Err(ZError::BadStatement("pool deposit: statementDigest = 0"));
+    }
+    let header = Header {
+        binding: Binding::Unwrap(statement_digest),
+        ..header
+    };
+    prove_multi(
+        gens,
+        key,
+        header,
+        0,
+        mode,
+        true,
+        &[(h_pool, v)],
+        y_aud,
+        acc,
+        balance,
+        0,
+        rng,
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+fn prove_multi<C: ZCurve, R: RngCore + CryptoRng>(
+    gens: &Gens<C>,
+    key: &ZetherKey<C>,
+    header: Header,
+    decoy_fee: u64,
+    mode: TransferMode,
+    pool: bool,
+    recipients: &[(G<C>, u64)],
+    y_aud: G<C>,
+    acc: Ciphertext<C>,
+    balance: u64,
+    signer_gas: u64,
+    rng: &mut R,
+) -> Result<
+    (
+        MultiTransferStatement<C>,
+        MultiTransferProof<C>,
+        MultiTransferWitness<C>,
+    ),
+    ZError,
+> {
     let mut header = header;
     let g = generator::<C>();
     if acc.c - secret_mul(&acc.d, &key.x)? != g * Fr::<C>::from(balance) {
@@ -1717,7 +1857,11 @@ pub fn prove_transfer_multi_ua<C: ZCurve, R: RngCore + CryptoRng>(
     };
     header.salt = salt;
     let memo = if mode == TransferMode::Hash {
-        seal_memo::<C>(&key.x, &header, &key.ua(), &salt, aud, recipients)
+        let to: Vec<(u64, [u8; 32])> = recipients
+            .iter()
+            .map(|(y, v)| (*v, if pool { [0u8; 32] } else { ua_of::<C>(y) }))
+            .collect();
+        seal_memo_to::<C>(&key.x, &header, &key.ua(), &salt, aud, &to)
     } else {
         Vec::new()
     };
@@ -1741,6 +1885,7 @@ pub fn prove_transfer_multi_ua<C: ZCurve, R: RngCore + CryptoRng>(
         .collect();
     let st = MultiTransferStatement {
         mode,
+        pool,
         y_f: key.y,
         y_a: y_aud,
         acc,
@@ -1983,4 +2128,101 @@ pub fn prove_burn<C: ZCurve, R: RngCore + CryptoRng>(
     };
     let p = prove_burn_core(gens, &st, &w, rng)?;
     Ok((st, p, w))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::curve::Bls12381;
+    use crate::elgamal::encrypt;
+    use crate::pool::h_pool;
+    use rand_chacha::rand_core::SeedableRng;
+    use rand_chacha::ChaCha20Rng;
+
+    /// Overview §2, ZAP-15 (7): the multi-transfer builder under both pool opTags, `H_pool` the one receiver key,
+    /// `bindingTag = ZTX_V1_DIRECT` with `envelopeBinding = statementDigest`, the memo's `toUA_1 = 0`; the plain
+    /// multi-transfer decoder refuses a pool statement and the pool decoder a plain one.
+    #[test]
+    fn pool_tags_roundtrip() {
+        type C = Bls12381;
+        let gens = Gens::<C>::new();
+        let key = ZetherKey::<C>::conf(&[7u8; 64], 60, 0).unwrap();
+        let acc = encrypt(&key.y, 1_000_000, &Fr::<C>::from(987_654_321u64));
+        let (uid, token, digest) = ([0x24u8; 32], [0x11u8; 20], [0x5du8; 32]);
+        let header = Header {
+            chain_id: 31337,
+            chain_uid: uid,
+            token,
+            binding: Binding::Direct,
+            send_counter: 3,
+            acc_seq: 5,
+            fee: 0,
+            beneficiary: [0; 32],
+            amount: 0,
+            recipient: [0; 32],
+            salt: [0; 16],
+            memo_hash: [0; 32],
+            valid_until_block: 1_000,
+        };
+        let hp = h_pool(&uid, &token);
+        let mut rng = ChaCha20Rng::seed_from_u64(42);
+        assert_ne!(op_tag_pool_deposit(true), op_tag_pool_deposit(false));
+        for mode in TransferMode::ALL {
+            let (st, p, w) = prove_pool_deposit(
+                &gens,
+                &key,
+                header.clone(),
+                mode,
+                hp,
+                250_000,
+                G::<C>::zero(),
+                acc,
+                1_000_000,
+                digest,
+                &mut rng,
+            )
+            .unwrap();
+            let b = st.encode();
+            assert_eq!(b[..32], op_tag_pool_deposit(mode == TransferMode::Bundle));
+            assert_eq!(b[160..192], keccak256(b"ZTX_V1_DIRECT"), "bindingTag");
+            assert_eq!(b[192..224], digest, "envelopeBinding = statementDigest");
+            assert_eq!(st.legs.len(), 1);
+            assert!(st.legs[0].y_t == hp);
+            let back = MultiTransferStatement::<C>::decode_pool(&b).unwrap();
+            assert!(back == st);
+            verify_transfer_multi(&gens, &back, &p).unwrap();
+            assert!(matches!(
+                MultiTransferStatement::<C>::decode(&b),
+                Err(ZError::BadStatement("opTag"))
+            ));
+            let mut plain = b.clone();
+            plain[..32].copy_from_slice(&mode.op_tag());
+            assert!(matches!(
+                MultiTransferStatement::<C>::decode_pool(&plain),
+                Err(ZError::BadStatement("opTag"))
+            ));
+            if mode == TransferMode::Hash {
+                let (_, _, legs) = open_memo::<C>(&key.x, &st.header, &key.ua(), &w.memo).unwrap();
+                assert_eq!(
+                    (legs[0].amount, legs[0].to_ua),
+                    (250_000, [0u8; 32]),
+                    "toUA_1 = 0"
+                );
+            }
+        }
+        let zero = prove_pool_deposit(
+            &gens,
+            &key,
+            header,
+            TransferMode::Bundle,
+            hp,
+            1,
+            G::<C>::zero(),
+            acc,
+            1_000_000,
+            [0u8; 32],
+            &mut rng,
+        );
+        assert!(matches!(zero, Err(ZError::BadStatement(_))));
+    }
 }

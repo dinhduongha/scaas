@@ -233,3 +233,38 @@ fn api_roundtrip_mnemonic_keygen_prove_decrypt() {
     let bad_y = json!({"curve": "bls12381", "Y": "0x".to_string() + &"11".repeat(64), "amount": 1});
     assert!(zether_prover::api::call("shieldCalldata", &bad_y.to_string()).is_err());
 }
+
+/// ZAP-79: the pool rows this crate generates (`smartcontracts/vectors/zether-pool/`: `derive.json` with `poolId`,
+/// `H_pool` and labels; `transfer_pool.json`, the transfer under both pool opTags) equal a fresh regeneration, and each
+/// pool transfer verifies under its pool decoder and is refused by the plain one.
+#[test]
+fn committed_pool_vectors_are_current_and_verify() {
+    use zether_prover::bulletproofs::Gens;
+    use zether_prover::curve::Bls12381;
+    use zether_prover::zether::{
+        verify_transfer_multi, MultiTransferProof, MultiTransferStatement,
+    };
+    let dir = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../smartcontracts/vectors/zether-pool"
+    );
+    let mut n = 0;
+    for (name, v) in zether_prover::vectors::pool() {
+        let on_disk: Value = serde_json::from_str(
+            &std::fs::read_to_string(format!("{dir}/{name}")).unwrap_or_else(|_| {
+                panic!("{name} missing: run `cargo run --bin zether-cli pool-vectors ../../smartcontracts/vectors/zether-pool`")
+            }),
+        )
+        .unwrap();
+        assert_eq!(on_disk, v, "{name} drifted: run `zether-cli pool-vectors`");
+        for row in v["transfers"].as_array().into_iter().flatten() {
+            let h = |k: &str| hex::decode(&row[k].as_str().unwrap()[2..]).unwrap();
+            let st = MultiTransferStatement::<Bls12381>::decode_pool(&h("statement")).unwrap();
+            let p = MultiTransferProof::<Bls12381>::decode(&h("proof"), 1).unwrap();
+            verify_transfer_multi(&Gens::<Bls12381>::new(), &st, &p).unwrap();
+            assert!(MultiTransferStatement::<Bls12381>::decode(&h("statement")).is_err());
+            n += 1;
+        }
+    }
+    assert_eq!(n, 2);
+}

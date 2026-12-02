@@ -146,6 +146,19 @@ path, `git commit --only -- <paths>`, the session's attribution lines, no `Signe
    arkworks major before the option is built; Task 16 writes that finding. The deposit is CP-PLONK (circuit 18).
 10. **The committed-value rows `j_k`** are the rows of the committing gates the builder places last in each circuit,
     fixed by the circuit, never by the transcript, and pinned with the key (ZAP-38).
+11. (T1, at build) **The pool's `ark-*` exception is a second row** of `scripts/deps_exceptions.toml` (`path` is one prefix
+    in `deps_current.py`); CI's `ua-deps` job also runs `cargo deny` on the pool's own `deny.toml`; `wasm-bindgen` is
+    pinned `=0.2.130`, the CLI version of CI.
+12. (T2, at build) **The reference-equality row is `smartcontracts/vectors/zether-pool/poseidon-reference.json`**
+    (digest = sha256 of the 195 round constants then the MDS rows, each 32-byte big-endian); CI's `zether-prover` job runs
+    `gen_poseidon.py --check` and `test_gen_poseidon.py` from T2, before T15.
+13. (T3, at build) **`tree_full_at_2_pow_32` uses `Tree::at_index`**, a `test-hooks` constructor (a 2^32-leaf tree cannot
+    be built in a test); amounts are `u64` in `leaf` and `wmemo`.
+14. (T4, at build) **The pool deposit's transfer is `MultiTransferStatement` with `pool: true`**: `decode` takes the plain
+    multi-transfer opTags only, `decode_pool` the pool ones; `prove_pool_deposit` sets `Binding::Unwrap(statementDigest)`
+    (the same header words: `ZTX_V1_DIRECT`, `envelopeBinding = statementDigest`) and `validate` refuses a pool statement
+    with another binding or more than one leg. Its rows (`derive.json`, `transfer_pool.json`) are written into
+    `smartcontracts/vectors/zether-pool/` by `zether-cli pool-vectors`; `tests/vectors.rs` checks them current.
 
 ---
 
