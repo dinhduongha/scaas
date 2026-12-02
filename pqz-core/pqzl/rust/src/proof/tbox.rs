@@ -1008,10 +1008,12 @@ fn evaleq<S: Pv + ?Sized>(
         polyvec::adddot2(&mut res, r1, s, false);
     }
     if let Some(r2) = r2 {
-        let mut tmp = PolyVec::new(s.len())?;
-        polyvec::mulsparse(&mut *tmp, r2, s);
-        polyvec::fromcrt(&mut *tmp);
-        polyvec::adddot(&mut res, s, &mut *tmp, false);
+        // R2 s (early audit 2026-12-02, Codex PQL-3): cleared on drop
+        let mut tmp = crate::Wiped(PolyVec::new(s.len())?);
+        crate::name_buf(&tmp.0 .0);
+        polyvec::mulsparse(&mut tmp[..], r2, s);
+        polyvec::fromcrt(&mut tmp[..]);
+        polyvec::adddot(&mut res, s, &mut tmp[..], false);
     }
     res.fromcrt();
     let mut res = Poly::mod_(&mut res);
