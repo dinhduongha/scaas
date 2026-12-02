@@ -1395,10 +1395,39 @@ Task 10 uncommitted, built on the former relation and reworked as each plan's re
   which token uses which. A Zether shared key (and the full key) opens the UA's deliveries on every Zether pool token
   (a stated limit). No circuit, contract or delivery-record change; vectors for the new derivation (PQP-90, PQP-126,
   ZAP-53, ZAP-54, ZAP-87, PQP-116, ZAP-77).
+- **Late dedication** (owner: yes, 2026-12-02, both designs, a stated limit): when a wallet dedicates a payment KEM
+  version to a token or pool `T` after `T` has already received under the shared version, the per-version key sees
+  `T`'s deliveries only from the dedication onward; the earlier ones stay under the shared version, and showing them
+  takes that version's key too, which opens every other token on it. Payment requests already issued for `T` under the
+  shared version stay usable (a request has no expiry or amount field; the payer reads no registry state for it) and
+  are delivered under it, so the user re-issues a request under the dedicated version to each payer; from the
+  dedication the wallet issues no new request for `T` under the shared version. No funds risk: the spend key and the
+  root view keys see every version. The export display shows the dedication point (block) and names the earlier
+  version that still covers `T`'s history. Default: dedicate at `T`'s first payment request when the user wants a
+  per-token key. Test: `T` moves from version 1 to 2; the version-2 key misses the deliveries before the point, the
+  root key sees all, an old version-1 request still lands and is recovered by the root key (PQP-126, PQP-114, PQP-117,
+  ZAP-87, ZAP-75, ZAP-78; both overviews' rulings 17 and 14).
 - **Parameter sets:** SCaaS chains use `n2304-kmax4096`; `n2560-kmax16384` serves customer chains only, where the
   PQZ hidden ragequit with an opening-token EOA verdict or an `OFFCHAIN` `mldsa65` verdict keeps ≈ 0.05 M under 2^24
   after the chain [estimate]: a stated limit for customer chains, not a blocker. The Zether withdraw circuits stay under
   2^14 (≈ 15.5 k gates at most [estimate]).
+
+Change (controller, 2026-12-02, the O4 review's second round, `scratchpad/anonymity-o4-review-20261202-1032/`; controller
+calls 70-72 of the PQZ spec's §17, the owner may override; owner: no; status: SPECIFIED in both designs' `ua-rs` and
+SDK layers, PQP-126, PQP-116, PQP-117, ZAP-87, ZAP-77, ZAP-78, ZAP-54):
+- **The root keys' reach on an `msig`** (call 70; review R2-Z-1): the shared and the full view key cover the payment
+  KEM versions made from the exporting seed, every one, later ones included; on an `msig` UA a version made from
+  another member's seed is outside them (a stated limit). The import checks every listed version whose `kemPkHash` the
+  carried root rebuilds, at least one, and shows the others as outside the key.
+- **Dedications fail closed** (call 71; review R2-Z-2): a wallet restored from the seed, and any handle without the
+  dedication list or whose list does not name the version, issue no payment request until the user has confirmed the
+  dedications (`KemDedicationsUnconfirmed`); a view-key export carries the dedication entries of its scope, so a view
+  handle refuses a request that breaks them.
+- **The rest of the round as proposed** (call 72; reviews R2-Z-3 … R2-X-2): a dedication keyed by `(ua, family,
+  version)` on every chain, the version number unused in every registry the wallet uses; a shared or full handle
+  re-reads the watched UA's version list at each scan under the decryption-read rule; the Zether shared or full key's
+  reach on another `CREATOR` token named in full; the PQZ leaf rebuilt with `a_k` under the opening key's version; the
+  SDK's view-key rows and tests by tier and scope, the dedication refusals the SDK's, `ua-rs` carrying the entries.
 
 Change (owner: yes, 2026-12-02; status: SPECIFIED; review X-7 of the O4 review): a wallet may self-relay a withdraw on the user's explicit choice; the ruling is recorded once, as NODE-JOB-30's Change of 2026-12-02 (NODE-GW-03 points to it).
 

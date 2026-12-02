@@ -810,7 +810,8 @@ struct UAPaymentKemRecord { bytes32 ua; uint8 family; uint64 version; uint8 sche
   "scaas.ua.payment-kem.v1", info = "scaas.payment-kem.1" ‖ u8(family) ‖ ua (32), L = 32)`, `paymentKemSeed =
   HKDF-SHA256(ikm = paymentKemRoot, salt = ∅, info = "SCAAS-PAYMENT-KEM-VER-V1" ‖ u64be(version), L = 96)`; the root
   gives every version, later ones included (the shared view keys of ZAP-87 and PQP-126 carry it), a version's seed
-  that version only; `(ek, dk) = ML-KEM-1024.KeyGen_internal(d =
+  that version only; the path takes no chain, so version `v` is one key on every chain, and a dedication of ZAP-87 is
+  keyed by `(ua, family, version)` on every chain (review R2-Z-3); `(ek, dk) = ML-KEM-1024.KeyGen_internal(d =
   seed[0:32], z = seed[32:64])`, `sk_X = seed[64:96]`, as CLI-SGN-43; its own salt and the family byte, so it never
   equals the chat key or the other family's key.
 - **Payment request:** names `(recipient UA, family, version, kemPkHash)`, carries the key itself (`kemPk`, 1,601 B;
