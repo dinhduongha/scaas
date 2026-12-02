@@ -241,8 +241,8 @@ pub(crate) fn rel_of(op: u8, stmt: &[u8]) -> Option<usize> {
     (stmt.len() == stmt_bytes(&RELS[ri])).then_some(ri)
 }
 
-/// `pqz_stmt_hash`: SHAKE128("SCAAS-PQZ-TRANSCRIPT-V1" || op || be32(len) || stmt); `Error::Input` for a length that
-/// does not fit be32 (unreachable after `rel_of`'s exact length, but never truncated)
+/// `pqz_stmt_hash`: SHAKE128("SCAAS-PQZ-TRANSCRIPT-V1" || op || be4(len) || stmt); `Error::Input` for a length that
+/// does not fit be4 (unreachable after `rel_of`'s exact length, but never truncated)
 pub(crate) fn stmt_hash(op: u8, stmt: &[u8]) -> Result<[u8; 32], Error> {
     let len = u32::try_from(stmt.len()).map_err(|_| Error::Input)?;
     let mut h = [0u8; 32];

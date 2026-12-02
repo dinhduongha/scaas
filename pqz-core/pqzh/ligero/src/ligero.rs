@@ -5,7 +5,8 @@
 //!
 //! Proof bytes: root (32) | w: 2k-1 F_q^4 coefficients | q: 2k-1 | h: 2k-1-l | nonce (be64) | per distinct opened
 //! column in increasing index order: salt (32) and m + 12 F_q values | pruned multiproof digests. F_q^4 = 4 F_q
-//! elements, F_q = 6 bytes big-endian, canonical. Every length follows from the parameters and the transcript.
+//! elements, F_q = `fq::EB` bytes big-endian (ceil(log2 q / 8): 6, 7 at n2560-kmax16384 and up), canonical. Every
+//! length follows from the parameters and the transcript.
 
 use shake::{ExtendableOutput, Update, XofReader};
 

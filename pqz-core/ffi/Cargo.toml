@@ -53,7 +53,8 @@ cc = { version = "1", optional = true }
 # the PQZL backend (CTR-PQZ-09, owner 2026-10-18): the Rust crate by default, no C compiled; the parameter set
 # n2304-kmax4096, the default set on chain (owner 2026-10-21; plan 5h Task 8d)
 default = ["pqzl-rust", "set-n2304-kmax4096"]
-# the parameter set (pqz-core/params/sets/<set>, owner 2026-10-21): exactly one; another set than the default needs
+# the parameter set (pqz-core/params/sets/<set>, owner 2026-10-21): one (pqz-stmt: at most one; none builds
+# n2048-kmax1024, core L0 review C-4); another set than the default needs
 # --no-default-features --features pqzl-rust,set-<set>. Vectors: smartcontracts/vectors/pqz/<set>/
 # (n2048-kmax1024: smartcontracts/vectors/pqz/).
 # BEGIN gen_set.py sets

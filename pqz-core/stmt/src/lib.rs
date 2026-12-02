@@ -1141,7 +1141,7 @@ pub struct Input<'a> {
     pub proof: &'a [u8],
 }
 
-/// `u8(op) ‖ be32(len(stmt)) ‖ stmt ‖ proof` (§9.1).
+/// `u8(op) ‖ be4(len(stmt)) ‖ stmt ‖ proof` (§9.1; be4 = 4 bytes big-endian).
 pub fn input(op: u8, stmt: &[u8], proof: &[u8]) -> Vec<u8> {
     let mut out = Vec::with_capacity(5 + stmt.len() + proof.len());
     out.push(op);

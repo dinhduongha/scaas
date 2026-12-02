@@ -41,8 +41,8 @@ use std::panic::{catch_unwind, AssertUnwindSafe};
 
 pub use pqz_stmt::{self as stmt, Input, Reject, Word, MAX_INPUT, PQZH_ID, PQZL_ID};
 
-// the parameter set (owner 2026-10-21: one per build): feature `set-<set>`, forwarded to pqz-stmt (which refuses to
-// build without exactly one) and pqzl; `stmt::SET` names it
+// the parameter set (owner 2026-10-21: one per build): feature `set-<set>`, forwarded to pqz-stmt (at most one: two
+// refuse to build; none builds n2048-kmax1024, core L0 review C-4) and pqzl; `stmt::SET` names it
 /// whether PQZH (Ligero) is compiled in: every set whose set.json says pqzh (plan 5h Task 8c part 2: three of the four
 /// sets with pqz-ffi; not n2816-kmax65536). A set without PQZH knows no PQZH id (pqz-stmt `HAS_PQZH`): its zero-word
 /// `PQZH_ID` is refused by the decoder, so the verdict is `…00`, and its prover refuses
