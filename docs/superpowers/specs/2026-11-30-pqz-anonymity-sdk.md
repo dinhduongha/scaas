@@ -1,6 +1,6 @@
 # PQZ anonymity: the SDK layer
 
-**Status:** SPECIFIED (§20 rewritten on 2026-12-02 against the lean verifier service, not yet re-reviewed); nothing
+**Status:** SPECIFIED (§20 rewritten on 2026-12-02 against the lean verifier service and re-reviewed, L4 review rounds 2–3); nothing
 built; **UNAUDITED**. One layer of the PQZ anonymity
 design, split by layer (owner 2026-12-01); the overview, [2026-11-30-pqz-anonymity.md](2026-11-30-pqz-anonymity.md),
 holds the rulings, security, privacy, the vectors, the node and verifier-service requirements (§19) and the open
@@ -484,7 +484,7 @@ payout to another UA offers only those exits). No other own-account send of a sp
 ## 20. Client behaviour toward the verifier service (SPECIFIED)
 
 <a id="PQP-96"></a>**PQP-96 — What a client does toward the verifier service.** **Status: SPECIFIED**, rewritten on
-2026-12-02 against the lean verifier-service spec (review P-1, X-9); not yet re-reviewed in this form. Owner
+2026-12-02 against the lean verifier-service spec (review P-1, X-9); re-reviewed in this form (L4 review, area P rounds 2–3). Owner
 2026-12-01 ([ARCH-POS-35](../../decisions.md#ARCH-POS-35)): the node and the verifier service are specified
 separately; the verifier-service spec ([2026-11-30-pqz-verifier-service.md](2026-11-30-pqz-verifier-service.md)) holds
 the service only, its API the wire protocol every client calls; the client behaviour the pool needs is here
@@ -756,7 +756,7 @@ does not match):
 | withdraw (public, merged, two-step, linked; the form from `poolWithdrawForm()` and the link) | `pqz_anon_withdraw` | token, note, recipient, payout (a public amount, or a hidden credit with the recipient's request), relayer and fee schedule, `change` (`kept`, or under `CREATOR` `passed` with the payee's request, PQP-33; review P-4) | one operation over its one to three transactions | `AnonContinuationUnfit` (§10), `PayoutBundleRequired` (a note-only request for a hidden payout, PQP-90), `PayoutBundleMismatch` (PQP-92), `AnonRequestForeign`, `KemHashMismatch` (a passed change's request, PQP-92), `AnonSelfRelayRefused` (PQP-93) |
 | ragequit | `pqz_anon_ragequit` | token, note, payout (public or hidden) | operation | `AnonExitUnfit` (priced with the depositor's key class and the quorum, §10) |
 | scanning | `pqz_anon_scan`, `pqz_anon_notes` | token; under `NAMED_ASP` each posted root's leaf list from the caller, with its size limit (PQP-92) | notes and their states (PQP-117) | `AspListRefused` (local, the list dropped, PQP-92) |
-| a replacement opening | `pqz_anon_import_opening` (payee), `pqz_anon_resend_opening` (payer: the opening sealed to the request's custody version, PQP-39) | token, the opening or the delivery's position | the merged note; the bytes for any off-chain channel | `OpeningRefused` (local only, PQP-92) |
+| a replacement opening | `pqz_anon_import_opening` (payee), `pqz_anon_resend_opening` (payer: the opening sealed to the request's custody version, PQP-39, with the payee's `kemPk` kept from the paid payment request, never read again, call 64; review R4-Z-1) | token, the opening or the delivery's position | the merged note; the bytes for any off-chain channel | `OpeningRefused` (local only, PQP-92) |
 | payment KEM version | `pqz_anon_publish_kem` | own UA, version | operation (PQP-80; the registry's `setPaymentKemKey`, relayed by the gateway's registry writes, [NODE-GW-03](../../node/gateway.md#NODE-GW-03)) | — |
 | group custody (PQP-90, PQP-112; review X-6) | `pqz_anon_custody_attest` (the building member), `pqz_anon_custody_check` (each cosigner, before it approves the group's deposit or KEM version) | the `msig`, the role (1 the deposit, 2 the family-2 KEM record) and the record's digest; the attestation | the `PqzPoolCustody` attestation; the attesting member, shown with who can spend, recover and ragequit (PQP-90) | `CustodyAttestationRefused` (it does not verify under the member's registered key, names no member of that `msig`, or carries another digest than the one asked (PQP-90's vector; review R2-X-3); the cosigner approves nothing) |
 | issuer and ASP | `admin::pqz_anon_exclude`, `admin::pqz_anon_post_asp_root` | token, deposit number and `ref`; root | operation (direct, or the router's `mtxPqzPoolExclude`, CTR-GOV-34) | — |
