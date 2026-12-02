@@ -165,7 +165,8 @@ notes start with the research banner. Prefer Mermaid for flows; SVG overviews wh
 one; Opus does inventories, fact-gathering research, plans from a settled spec, well-defined code fixes and code from a
 plan. The reviewer is never the
 writer (a fresh Fable agent; then Codex for cryptography). Plans state an interface's required properties and their tests,
-never hand-written signatures.
+never hand-written signatures. **A finding is verified before it is fixed** ([ARCH-POS-37](docs/decisions.md#ARCH-POS-37)):
+a fresh Fable agent, neither writer nor reporter, rules each P0–P2 confirmed, wording (fix the text only) or rejected.
 
 ## Verify
 
