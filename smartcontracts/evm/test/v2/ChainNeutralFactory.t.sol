@@ -148,6 +148,7 @@ contract ChainNeutralFactoryTest is Test {
         vm.chainId(id);
         vm.roll(200);
         vm.setBlockhash(0, g0);
+        vm.store(HISTORY, bytes32(0), bytes32(0)); // BLOCKHASH(0) alone answers (forge seeds EIP-2935's slot 0 too)
         assertEq(ChainUid.derive(g0, block.chainid), want, "the KAT");
         _refusedThenDerived(new OpenFactory(nid(registrar)), g0, want);
     }
