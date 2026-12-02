@@ -179,6 +179,17 @@ From ARCH-POS-31 (2026-11-29) and its Change (2026-11-30), as they bind Zether a
     export display shows the dedication point (block) and names the earlier version that still covers the token's
     history. The wallet's default: dedicate at the token's first payment request when the user wants a per-token key
     (ZAP-87, ZAP-75).
+    **Published payment requests; controller call 64 restated** (owner 2026-12-02; owner: yes; both designs): a lookup
+    by the payer is not a privacy defect (a wallet may read many UAs' receiving data, cache it and spread its reads
+    over its ARCH-POS-15 node list; a read proves no payment), so the payer reads nothing secret keyed by the payee (no
+    secret key material; nothing of the payee is secret on chain) and may read public data keyed by the payee (the
+    public `kemPk`, a published request, registry records). Optionally a UA publishes in the registry, beside the
+    payment KEM record, the full `kemPk` once per version (the record already stores it) and per token a request
+    `(token, kemVersion, k, a_k)`, one transaction each, so a payer pays with the payee's UA alone (ZAP-54's
+    `setPaymentRequest`, the PQZ design's PQP-80); off-chain requests (QR, website, message) stay as they are: one request serves many
+    payers and many payments (no amount, no expiry) and may be public. With per-version keys, a payment through a
+    published request falls under its version; a separate receiving channel uses its own dedicated version. No
+    circuit or delivery-record change.
 
 ## 2. Scope (SPECIFIED)
 
@@ -360,7 +371,7 @@ SRS marked insecure; the forged `+ r` proofs; the transcript update check of our
 inserts after it, equal to a tree rebuilt from scratch with the leaf at 0); the nullifier record, `withdrawMemos` and
 deposit record packings; `deliveryHash`, `sigmaHash`, `auditorLinkHash`, `creditHash`; both digests of every entry (the
 statement and the signed, F-1), each with a non-zero unbound field where one exists (AGENTS.md's canonicalisation trap);
-the `PURPOSE_ZETHER_POOL` and payment-KEM `uaMessage` digests, `UAPaymentKemRecord`'s typehash, the payment KEM root, a
+the `PURPOSE_ZETHER_POOL` and payment-KEM `uaMessage` digests, `UAPaymentKemRecord`'s and `UAPaymentRequestRecord`'s typehashes (each `setPaymentRequest` check refused one at a time, a published request for token A refused when paying token B, a stored `kemPk` that does not match its `kemPkHash` refused; owner 2026-12-02), the payment KEM root, a
 per-version seed and `deliveryKey` for both families (ZAP-54); the deposit's transfer statement under the pool `opTag` with
 `envelopeBinding = statementDigest`, and the copied pair refused by both transfer entries (E-11); a `CREATOR` line (a
 deposit with `passed = 1`, a spend, the creator's ragequit of the change; and the creator's ragequit after the payee's
@@ -437,7 +448,7 @@ every layer reads the same rows (AGENTS.md: a reproducer alone is a defect):
 |---|---|---|
 | Poseidon (Grain regeneration, the reference-file equality, the KAT), `hash2` per tag, the key chain (`ak`, `o`, `a_k` from fixed test `ask`, `nk`, `d`, which the derivations row's seed → chain rows reuse; review X-5), owner, leaf, nullifier, `ρ′`, trees and roots, `poolId`, `H_pool`, labels | `zether-prover`'s vector generator | `zether-prover`, the Solidity Poseidon library and pool bodies (forge), `clientkeys`, `ua-rs` (its public tree calls, controller call 68; the SDK computes no root) |
 | derivations: ZAP-53's field elements and keys (the spend key, both view branches, `nk`, `d_k`) and the chain they give, through the `hash2` rows, `ivkSeed_v`, the view-key wire form of ZAP-87 by tier and scope (with its dedication entries) and its malformed forms, ZAP-54's payment KEM root, per-version seed and `deliveryKey` for both families | `clientkeys` | `ua-rs`, every `ua-*`, the SDK |
-| typed data: both digests of every entry (statement and signed), the nested `ZetherMulti` and its display, `ZetherPoolCustody`, `UAPaymentKemRecord` (the router op's rows are CTR-GOV-34's, in `smartcontracts/vectors/typed/typed_ops.json`, no copy here; review X-7), the `uaMessage` digests, `deliveryHash`, `sigmaHash`, `auditorLinkHash`, `creditHash` | `clientkeys` | `ua-rs`, every `ua-*`, the SDK, the node, forge |
+| typed data: both digests of every entry (statement and signed), the nested `ZetherMulti` and its display, `ZetherPoolCustody`, `UAPaymentKemRecord`, `UAPaymentRequestRecord` (ZAP-54; owner 2026-12-02) (the router op's rows are CTR-GOV-34's, in `smartcontracts/vectors/typed/typed_ops.json`, no copy here; review X-7), the `uaMessage` digests, `deliveryHash`, `sigmaHash`, `auditorLinkHash`, `creditHash` | `clientkeys` | `ua-rs`, every `ua-*`, the SDK, the node, forge |
 | the transfer statement under both pool `opTag`s with `envelopeBinding = statementDigest` (§2; review X-15) | `zether-prover`'s existing transfer vector generator | the transfer verifier's forge tests, `ua-rs`, `clientkeys` |
 | transcripts (ZAP-70: `st` after every absorb and each challenge), Σ links and opening PoKs | `zether-prover` | `zether-prover`, the Solidity verifiers (forge), `ua-rs` |
 | proofs per circuit variant (under the product transcript, and under a test SRS marked insecure), the forged `+ r` proofs, the per-element point fixtures | `zether-prover` | the Solidity verifiers (forge), `zether-prover` |
@@ -487,7 +498,7 @@ sequenceDiagram
     participant O as Note owner (spend key)
     participant R as Relayer
     participant T as Token (pool)
-    O->>T: read newest root, leaf pages and Y_a (ARCH-POS-15), Y_rcpt taken from the recipient, never read (call 64)
+    O->>T: read newest root, leaf pages and Y_a (ARCH-POS-15), Y_rcpt taken from the recipient (an input)
     O->>O: credit (cW, dW), auditor copy (cWa, dWa), cCpW, wMemo, ctx = statement digest mod r
     O->>O: PLONK proof (root, nf, changeLeaf, wMemo, fee, ctx, poolId; w committed), credit Σ link, opening PoK of cCpW
     O->>R: named fields + proof + Σ (no signature)
@@ -627,7 +638,8 @@ Added by the contract-layer review's fix round (2026-12-01; 45 and 46 confirmed 
 
 Controller calls 64–69 (2026-12-02, the L4 SDK review; one call for both designs each, 67 Zether only) are listed once
 in the PQZ anonymity spec's §17 and recorded in [ARCH-POS-31](../../decisions.md#ARCH-POS-31)'s Change; this design's
-side: 64 the payee's key in the request, nothing read keyed by a destination (ZAP-54, ZAP-56, ZAP-76); 65 the gateway
+side: 64 the payee's key in the request, nothing secret of a destination read (as restated by the owner 2026-12-02,
+ruling 14: public data keyed by the payee may be read; ZAP-54, ZAP-56, ZAP-76); 65 the gateway
 door for the pool entries (ZAP-57, ZAP-77); 66 the proof's root at the head, the rest at a final block (ZAP-56,
 ZAP-60); 67 the final transcript, no second pin (ZAP-48, ZAP-78); 68 the tree calls in `ua-rs` (ZAP-76, ZAP-79).
 

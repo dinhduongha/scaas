@@ -232,6 +232,17 @@ From ARCH-POS-31 (2026-11-29), its Change (2026-11-30) and the coordinator's rel
     shared version. No funds risk: the spend key and the root view keys see every version. The export display shows
     the dedication point (block) and names the earlier version that still covers the pool's history. The wallet's
     default: dedicate at the pool's first payment request when the user wants a per-pool key (PQP-126, PQP-114).
+    **Published payment requests; controller call 64 restated** (owner 2026-12-02; owner: yes; both designs): a lookup
+    by the payer is not a privacy defect (a wallet may read many UAs' receiving data, cache it and spread its reads
+    over its ARCH-POS-15 node list; a read proves no payment), so the payer reads nothing secret keyed by the payee (no
+    secret key material; nothing of the payee is secret on chain) and may read public data keyed by the payee (the
+    public `kemPk`, a published request, registry records). Optionally a UA publishes in the registry, beside the
+    payment KEM record, the full `kemPk` once per version (the record already stores it) and per token a request
+    `(token, kemVersion, k, a_k)`, one transaction each, so a payer pays with the payee's UA alone (ZAP-54's
+    `setPaymentRequest`, PQP-80); off-chain requests (QR, website, message) stay as they are: one request serves many
+    payers and many payments (no amount, no expiry) and may be public. With per-version keys, a payment through a
+    published request falls under its version; a separate receiving channel uses its own dedicated version. No
+    circuit or delivery-record change.
 
 ## 2. Scope (SPECIFIED)
 
@@ -388,7 +399,7 @@ recovered from `wMemo`; a key rotation between A and B (step B re-proved at the 
 other openings refused; each statement view against the Rust builder byte for byte; the layout pin and the size-gate
 rows; a gas pin per variant that changes the form (association, opening token, link, `CREATOR`); the reserved-id
 refusals of PQP-5 per entry; the fee rules with the whole note value in `fee` on kinds 12 / 13 (review E-2); the
-`OP_POOL_SELFTEST` digest. **View keys** (ruling 17, PQP-126): from one wallet's history (a public and a hidden self-deposit, a received note, a public withdraw, a step A with its step B, a `CREATOR` pass), an incoming handle finds the received notes, returns no nullifier and refuses every proving and signing call; a full handle follows every line and hidden amount as the spend wallet's `poolRecover` does, the two traces equal except the values Q5 withholds from the full handle (the hidden self-deposit's step-1 amount and its line's values, a step A's `w` on that line shown as unverified, PQP-126; review X-4), and refuses a withdraw, a step B and a link (Q4); by scope (review Z-1): a per-version key opens nothing delivered under another version, the shared key opens both, and a request under a version dedicated to another pool, or for a dedicated pool under another version, is refused by the SDK (`KemVersionDedicated`); a wallet restored from the seed and a shared view handle issue no request before the dedications are confirmed (`KemDedicationsUnconfirmed`, controller call 71); PQP-90's two-seed `msig`: member A's shared key covers A's versions and shows B's as outside it (controller call 70); a note for an `a_k` of version `v` delivered under version `w` is dropped (review R2-X-1); the late dedication (owner 2026-12-02): the pool moves from version 1 to 2, the version-2 key misses the deliveries before the point, the root key sees all, and an old version-1 request still lands and is recovered by the root key; each refusal with its positive control on the spend handle. **From Codex's ALL review:** a payment request for token A refused for token B and for
+`OP_POOL_SELFTEST` digest. **View keys** (ruling 17, PQP-126): from one wallet's history (a public and a hidden self-deposit, a received note, a public withdraw, a step A with its step B, a `CREATOR` pass), an incoming handle finds the received notes, returns no nullifier and refuses every proving and signing call; a full handle follows every line and hidden amount as the spend wallet's `poolRecover` does, the two traces equal except the values Q5 withholds from the full handle (the hidden self-deposit's step-1 amount and its line's values, a step A's `w` on that line shown as unverified, PQP-126; review X-4), and refuses a withdraw, a step B and a link (Q4); by scope (review Z-1): a per-version key opens nothing delivered under another version, the shared key opens both, and a request under a version dedicated to another pool, or for a dedicated pool under another version, is refused by the SDK (`KemVersionDedicated`); a wallet restored from the seed and a shared view handle issue no request before the dedications are confirmed (`KemDedicationsUnconfirmed`, controller call 71); PQP-90's two-seed `msig`: member A's shared key covers A's versions and shows B's as outside it (controller call 70); a note for an `a_k` of version `v` delivered under version `w` is dropped (review R2-X-1); the late dedication (owner 2026-12-02): the pool moves from version 1 to 2, the version-2 key misses the deliveries before the point, the root key sees all, and an old version-1 request still lands and is recovered by the root key; each refusal with its positive control on the spend handle. **Published requests** (owner 2026-12-02, ZAP-54, PQP-80): the record's typehash and digest; each `setPaymentRequest` check refused one at a time against an accepted record; the issuance check before signing; a published request for token A refused when paying token B; a stored `kemPk` that does not match its `kemPkHash` refused; a payment by UA alone landing as one on an off-chain request. **From Codex's ALL review:** a payment request for token A refused for token B and for
 another chain word, and one key set's two addresses across the matrices (ALL-1); on an `OFFCHAIN` token an invalid op-14
 proof with a valid verdict lands, and the auditor's tool leaves it unread with its key never touched (a key wrapper
 counting uses: 0), a valid proof read with a `ctx` other than the landed one (positive control) (ALL-3); with the link,
@@ -557,7 +568,7 @@ byte rows it generates, `pqz-core`'s generator for statements and proofs:
 |---|---|---|
 | the hash per set and `hashMatrix` (permutations, compressions, sponges per tag with their domains, roots, the empty root, the index bounds) | the hash generator of PQP-10 (`pqz-core/params/sets/`, its `--check`) | `pqzh`, `pqz-stmt`, the Solidity hash libraries (forge), `clientkeys`, `ua-rs` (its public tree calls among them, controller call 68), the SDK's tests (through those calls) |
 | derivations: `π`, `pk_pool`, labels, PQP-90's field elements (the spend key, both view branches, `nk`, `d_k`) and the chain they give, through the note-word rows' hash, `ivkSeed_v`, ZAP-54's payment KEM root and per-version seed, the view-key wire forms of PQP-126 by tier and scope (with their dedication entries) and their malformed forms, `a_k` of one `k` under two versions (review R2-X-1), the creator memo key, PQP-64's `seed_out` and leg seed, the link's `ρ_l` and its group seed, `wMemo`'s pad, the step-1 recovery rows | `clientkeys` | `ua-rs`, every `ua-*`, the SDK, forge (`π`, `pk_pool`, labels) (review X-2) |
-| typed data: every type string, typehash and digest of PQP-109 (the router op's rows are CTR-GOV-34's, in `smartcontracts/vectors/typed/typed_ops.json`, no copy here; review X-7), every `ctx`, the folded `memoHash` of step 1, the envelope digest of step 1's twin (`UAPqzPoolDepositHidden`, with a non-zero relayer, fee and fee recipient), `PqzVerifyRequest` per pool class, the custody attestation of PQP-112 | `clientkeys` | `ua-rs`, every `ua-*`, the SDK, the node, `scaas-pqz-verifier`, forge |
+| typed data: every type string, typehash and digest of PQP-109 and of ZAP-54's `UAPaymentRequestRecord` with family 2 (owner 2026-12-02) (the router op's rows are CTR-GOV-34's, in `smartcontracts/vectors/typed/typed_ops.json`, no copy here; review X-7), every `ctx`, the folded `memoHash` of step 1, the envelope digest of step 1's twin (`UAPqzPoolDepositHidden`, with a non-zero relayer, fee and fee recipient), `PqzVerifyRequest` per pool class, the custody attestation of PQP-112 | `clientkeys` | `ua-rs`, every `ua-*`, the SDK, the node, `scaas-pqz-verifier`, forge |
 | the note words (the key chain's `ak`, `o`, `a_k` from fixed test `ask`, `nk`, `d`, which the derivations row's seed → chain rows reuse; review X-5, `nf`, `cm`, the roots, `cw`, `linkCommit`) and every ciphertext (review R3-2); statements and proofs per op, set and variant, `max_proof_len` per relation, set and matrix (§10), the self-test pairs and digest (PQP-51) | `pqz-core`'s vector generator, cross-checked by `pqz_kat.py --check` | `pqzh` / `pqz-ffi`, the precompile, `scaas-pqz-verifier`, the node, forge, the SDK, `clientkeys`, `ua-rs` (review R4-1) |
 | delivery records and creator memos (fixed KEM test keys, AEAD) and their malformed forms; the payment request, its payout-key bundle and the off-chain resend in PQP-115's wire forms, each with its malformed forms (review U-10) | `clientkeys` | `ua-rs`, every `ua-*`, the SDK |
 | the negatives of each row above | that row's generator | every reader of the row |
@@ -706,7 +717,8 @@ sequenceDiagram
     ALL-4; PQP-26).
 31. `reservedLeaves` reserved at step 1 (Codex ALL-9; PQP-7). The terminal spend at a full tree and the SDK's
     `TreeFull` rule are dropped (owner 2026-12-01, the contract-layer review's B-14).
-32. The spend log and the ordered pages `poolDeposits` / `poolSpends`, reads keyed by the reader's own UA only, and
+32. The spend log and the ordered pages `poolDeposits` / `poolSpends`, reads of nothing secret of another UA (the
+    owner's restatement of call 64, 2026-12-02; was "reads keyed by the reader's own UA only"), and
     checkpoints bound to the block hash and `assocEpoch`, taken from the Zether anonymity spec's ZAP-56 / ZAP-66 (Codex ALL-7,
     ALL-12; PQP-9, PQP-42, PQP-92).
 33. The auditor of a two-step or linked obligation is the epoch's at the withdraw / step A (`auditorEpoch` in the
@@ -855,7 +867,9 @@ controller call the owner may override; each for both designs where it says so, 
 
 64. The payee's payment KEM public key travels in the payment request (`kemPk`, the canonical 1,601 B key, a
     fixed-length named field of PQP-115's wire form); the payer checks `keccak256(kemPk)` against the request's
-    `kemPkHash` and reads nothing keyed by the payee while it builds; the key's match to the payee's registry record is
+    `kemPkHash` and reads nothing keyed by the payee while it builds (**restated by the owner 2026-12-02**, ruling 17:
+    the payer reads nothing secret of the payee; public data keyed by the payee, its `kemPk`, a published request,
+    registry records, may be read); the key's match to the payee's registry record is
     checked only by the payee's own tools (the issuance check, PQP-90), never by a build-time keyed read. Both designs
     (the Zether design's ZAP-56 as stated) (SDK PQP-92; review P-3, Z-1).
 65. The gateway's `POST /v1/op` takes the unsigned pool entries of PQP-124 and of the Zether design's ZAP-84 as `call`
@@ -900,7 +914,8 @@ controller call the owner may override; each for both designs, the Zether side i
     that breaks them (PQP-126, PQP-117; ZAP-87, ZAP-78; review R2-Z-2).
 72. Rows R2-Z-3 … R2-X-2 as the review proposed: a dedication keyed by `(ua, family, version)` on every chain, a
     version number unused in every registry the wallet uses (R2-Z-3); a shared or full handle re-reads the watched
-    UA's version list at each scan under the decryption-read rule (R2-Z-4); a Zether shared or full key's reach on
+    UA's version list at each scan under the decryption-read rule (R2-Z-4; a read the owner's restatement of call 64,
+    2026-12-02, allows as public data, not an exception); a Zether shared or full key's reach on
     another `CREATOR` token named in full (R2-Z-5); the PQZ leaf rebuilt with `a_k` under the opening key's version,
     with its vector (R2-X-1); the SDK's view-key rows and tests by tier and scope, the dedication refusals the SDK's,
     and `ua-rs` carrying the dedication entries without deciding them (R2-X-2: of the review's two options, the first).

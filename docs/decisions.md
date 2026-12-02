@@ -1336,7 +1336,8 @@ and in the Zether design's own files for its side):
   carries the canonical 1,601-byte key as a fixed-length named field; the payer checks it against the request's
   `kemPkHash` and reads nothing keyed by the payee while it builds; only the payee's own issuance check compares the key
   with its registry record. A build-time read keyed by the payee would give a node the depositor-to-payee link the
-  chain hides.
+  chain hides. Restated by the owner 2026-12-02 (the O4 Change below, owner: yes): the payer reads nothing secret
+  keyed by the payee; public data keyed by the payee may be read.
 - **Unsigned pool entries at the gateway** (call 65, both designs; review X-1, X-2): the gateway's operation door takes
   the pool entries that carry no signer as `call` jobs, the proof the authority; a node sends one only when the
   entry's bound relayer names it and its fee meets its quote, after its simulation; the PQZ step 2, which pays no fee,
@@ -1407,6 +1408,21 @@ Task 10 uncommitted, built on the former relation and reworked as each plan's re
   per-token key. Test: `T` moves from version 1 to 2; the version-2 key misses the deliveries before the point, the
   root key sees all, an old version-1 request still lands and is recovered by the root key (PQP-126, PQP-114, PQP-117,
   ZAP-87, ZAP-75, ZAP-78; both overviews' rulings 17 and 14).
+- **Published payment requests; call 64 restated** (owner: yes, 2026-12-02, both designs): a lookup by the payer is
+  not a privacy defect (a wallet may read many UAs' receiving data, cache it and spread its reads over its ARCH-POS-15
+  list; a read proves no payment). Call 64 now reads: the payer reads nothing secret keyed by the payee (no secret key
+  material); public data keyed by the payee (the public `kemPk`, a published request, registry records) may be read;
+  the SDK's "reads keyed by the reader's own UA only" becomes "reads nothing secret of another UA", which closes the
+  O4 review's R2-Z-4. Optionally a UA publishes in the registry, beside the payment KEM record, the full `kemPk` once
+  per version (already stored by `setPaymentKemKey`) and per token a request `(token, kemVersion, k, a_k)` by
+  `setPaymentRequest` (typed `UAPaymentRequestRecord` under `PURPOSE_PAYMENT_KEM`, anyone may send it, fee 0
+  allowed, write-once in publication order, views by count, page and latest), one transaction each; a payer then
+  pays with the payee's UA alone, reading both under the decryption-read rule and checking the key against its hash
+  and the record's chain word and token. Off-chain requests stay as they are: one request serves many payers and many
+  payments (no amount, no expiry) and may be public. With per-version keys a payment through a published request
+  falls under its version; a separate receiving channel uses its own dedicated version. No circuit or
+  delivery-record change (ZAP-54, ZAP-55, ZAP-56, ZAP-74, ZAP-75, ZAP-77, ZAP-87, PQP-80, PQP-90, PQP-92, PQP-112,
+  PQP-114, PQP-116, PQP-126; both overviews' rulings 17 and 14).
 - **Parameter sets:** SCaaS chains use `n2304-kmax4096`; `n2560-kmax16384` serves customer chains only, where the
   PQZ hidden ragequit with an opening-token EOA verdict or an `OFFCHAIN` `mldsa65` verdict keeps ≈ 0.05 M under 2^24
   after the chain [estimate]: a stated limit for customer chains, not a blocker. The Zether withdraw circuits stay under
@@ -1425,7 +1441,8 @@ SDK layers, PQP-126, PQP-116, PQP-117, ZAP-87, ZAP-77, ZAP-78, ZAP-54):
   handle refuses a request that breaks them.
 - **The rest of the round as proposed** (call 72; reviews R2-Z-3 … R2-X-2): a dedication keyed by `(ua, family,
   version)` on every chain, the version number unused in every registry the wallet uses; a shared or full handle
-  re-reads the watched UA's version list at each scan under the decryption-read rule; the Zether shared or full key's
+  re-reads the watched UA's version list at each scan under the decryption-read rule (public data, which the owner's
+  restatement of call 64 below allows); the Zether shared or full key's
   reach on another `CREATOR` token named in full; the PQZ leaf rebuilt with `a_k` under the opening key's version; the
   SDK's view-key rows and tests by tier and scope, the dedication refusals the SDK's, `ua-rs` carrying the entries.
 

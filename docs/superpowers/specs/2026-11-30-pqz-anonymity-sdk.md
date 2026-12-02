@@ -310,10 +310,17 @@ a `LINEAGE` deposit for another owner having no ragequit, is lost); the payer's 
 step 1 or a public debit, a request whose `chainUid` or token is not the one it pays (the Zether anonymity spec's ZAP-55 rule
 for the same check), takes the payee's payment KEM key from the request itself (`kemPk`, the canonical 1,601 B key, a
 fixed-length named field, PQP-115), refuses one whose `keccak256` is not the request's `kemPkHash` (`KemHashMismatch`),
-and encapsulates (PQP-81). **No read keyed by the payee** (controller call 64, review P-3): the payer never reads
-`paymentKemAt(payee, 2, version)` while it builds; the key's match to the payee's registry record is the issuing
-wallet's check (PQP-90, a read keyed by its own UA), and the request's integrity covers `kemPk` as it covers the
-recipient UA it names, so a node learns no depositor → payee link a hidden deposit's chain record does not show. **Reads** (review E-6, A-22): delivery records, leaves, roots,
+and encapsulates (PQP-81). **Nothing secret of the payee** (controller call 64 as restated by the owner 2026-12-02;
+owner: yes; review P-3): the payer reads no secret key material keyed by the payee; public data keyed by the payee
+(its `kemPk`, a published request, registry records) may be read, since a lookup proves no payment and a wallet may
+read many UAs' receiving data, cache it and spread its reads over its node list. On an off-chain request the payer
+builds from the request alone; the key's match to the payee's registry record is the issuing wallet's check (PQP-90),
+and the request's integrity covers `kemPk` as it covers the recipient UA it names, so a node learns no depositor →
+payee link a hidden deposit's chain record does not show. **Paying by UA alone** (owner 2026-12-02): with no request
+in hand the payer reads the payee's published request and key (ZAP-54, PQP-80: `paymentRequestLatest(payee, 2,
+token)`, `paymentKemAt(payee, 2, kemVersion)`) under the decryption-read rule and runs the same checks
+(`KemHashMismatch` against the stored hash, `AnonRequestForeign` for another chain word or token, the `a_k` words);
+such a request is note-only, and the node sees a lookup of the payee, which the owner accepts. **Reads** (review E-6, A-22): delivery records, leaves, roots,
 deposit and nullifier records feed a decapsulation, an acceptance or a recovery, so they follow
 [ARCH-POS-15](../../decisions.md#ARCH-POS-15)'s rule for reads that feed a decryption (named or default nodes, or
 discovered nodes only under the majority option with at least three); leaves are downloaded in whole pages in order from
@@ -372,8 +379,8 @@ has no opening field, since that record signs none. The recipient's wallet issue
 from its own UA's current record and matched to it (PQP-90; never rebuilt from its seed, Codex R4-3); the payer checks
 the chain word, the token and the scope against the token it pays, the key length against the set and both hashes
 against the bytes, requires a bundle for a `(ua, version)` whose key it already holds from the pages to equal that
-key, and builds with them: no read keyed by the destination until the job's submission, when the recipient becomes
-public in `ctx` anyway; a cancelled build reads nothing keyed by it. The bundle's integrity is the request's (whoever
+key, and builds with them: it needs no read keyed by the destination until the job's submission, when the recipient
+becomes public in `ctx` anyway (public reads keyed by it are allowed, controller call 64 as restated). The bundle's integrity is the request's (whoever
 can change it can change the recipient UA it names); the chain binds it at landing: the statement takes the
 recipient's current key at the scope from state (a stale or wrong `pqzKey` fails it, `StaleKeyVersion` on step B), the
 `OFFCHAIN` verifier checks the key on its scoped record (PQP-62), and a wrong `openKem` under the right key would make
@@ -751,7 +758,8 @@ does not match):
 |---|---|---|---|---|
 | availability | `pqz_anon_availability` | token | available or not; the continuation that does not fit; the largest fitting quorum (§10) | — |
 | payment request (spend handle or either view key, PQP-126) | `pqz_anon_request` | token, own UA, payment KEM version, `k`, whether it offers a hidden PQZ-account payout | the request's named fields (PQP-92), the payment KEM key `kemPk` among them (controller call 64), with the payout-key bundle when offered | `KemKeyNotOwn` (PQP-90's same-seed check), `PayoutBundleNotCurrent`, `KemVersionDedicated` (a version dedicated to another pool, or another version for a pool with a dedicated one; PQP-126), `KemDedicationsUnconfirmed` (a wallet restored from the seed, or a handle without the dedication list or whose list does not name the version, before the user confirms the dedications; PQP-126, controller call 71) |
-| hidden deposit (step 1, then step 2) | `pqz_anon_deposit_hidden` | token, amount, payee (a request, or none for self), relay path | the deposit number and, once step 2 lands, the leaf index | `AnonDepositUnavailable` (step 2 or another continuation would not fit, or a fit read could not be made, §10), `AnonPayeeDepositUnfit` (the owner's Q7 restriction, §10), `AnonRequestForeign` (chain word or token, PQP-92), `KemHashMismatch` (the request's `kemPk` against its `kemPkHash`), `AnonBlockTooSmall` (§10's block rule), `SubmitPathNone` (no path for step 2, PQP-91) |
+| published request (owner 2026-12-02, ZAP-54, PQP-80) | `pqz_anon_publish_request` (the spend handle: it signs), `pqz_anon_published_request` (anyone: the read) | token, own UA, payment KEM version, `k`; for the read, the payee UA and token | operation (the registry's `setPaymentRequest`, relayed by the gateway's registry writes, NODE-GW-03, fee 0 allowed); the request's named fields, no bundle | as `pqz_anon_request`'s, the dedication's `channel` included; for the read `KemHashMismatch`, `AnonRequestForeign` |
+| hidden deposit (step 1, then step 2) | `pqz_anon_deposit_hidden` | token, amount, payee (a request, a payee UA whose published request the SDK reads, PQP-92, or none for self), relay path | the deposit number and, once step 2 lands, the leaf index | `AnonDepositUnavailable` (step 2 or another continuation would not fit, or a fit read could not be made, §10), `AnonPayeeDepositUnfit` (the owner's Q7 restriction, §10), `AnonRequestForeign` (chain word or token, PQP-92), `KemHashMismatch` (the request's `kemPk` against its `kemPkHash`), `AnonBlockTooSmall` (§10's block rule), `SubmitPathNone` (no path for step 2, PQP-91) |
 | step 2 alone (resume, recovery) | `pqz_anon_deposit_complete` | token, deposit number | the leaf index | none: it waits (PQP-91) |
 | a submitter's handoff (PQP-94) | `pqz_anon_request_auth` | the retained request inputs | the five fields to attach | `HandoffMismatch` (another deposit, leaf or statement), `ProofNotValid` (a proof outside the set's lengths or one that fails, PQP-104) |
 | public deposit | `pqz_anon_deposit_public` | token, denomination, payee | deposit number, leaf index | `AnonRequestForeign`, `KemHashMismatch` |
@@ -764,7 +772,7 @@ does not match):
 | issuer and ASP | `admin::pqz_anon_exclude`, `admin::pqz_anon_post_asp_root` | token, deposit number and `ref`; root | operation (direct, or the router's `mtxPqzPoolExclude`, CTR-GOV-34) | — |
 | auditor | `pqz_anon_audit_scan`, `pqz_anon_audit_export`, `pqz_anon_audit_import` | token; the export | amounts, endpoints and links read; the three unread cases of PQP-36 | — |
 | view keys (ruling 17, PQP-126) | `pqz_anon_view_key_export` (the spend handle; a full view key for either incoming key; a shared incoming key for a per-version one; the dedication entries of the export's scope from the sealed store, controller call 71), `pqz_anon_view_key_import` (the watching device) | own UA, tier and, for an incoming key, the shared scope or one version (a pool's dedicated version); the export's bytes and the chain whose registry the import checks (PQP-126) | the bytes, after PQP-114's row is confirmed; a view handle of that tier for that chain's pools | `AnonTierRefused` (a tier or scope above the handle's: a full key from an incoming handle, the shared key or another version from a per-version handle) |
-| on a view handle (either tier; review X-3): `pqz_anon_deposit_hidden`, `pqz_anon_deposit_complete`, `pqz_anon_request_auth`, `pqz_anon_deposit_public`, `pqz_anon_withdraw`, `pqz_anon_ragequit`, `pqz_anon_resend_opening`, `pqz_anon_publish_kem`, `pqz_anon_custody_attest` (each proves, signs or seals for another party); a view handle keeps `pqz_anon_availability`, `pqz_anon_request`, the scans, `pqz_anon_import_opening`, `pqz_anon_custody_check` and the view-key calls; the issuer, ASP and auditor calls take their own keys, never a pool handle | — | — | — | `AnonTierRefused` (the handle's tier lacks the right; zero sends) |
+| on a view handle (either tier; review X-3): `pqz_anon_deposit_hidden`, `pqz_anon_deposit_complete`, `pqz_anon_request_auth`, `pqz_anon_deposit_public`, `pqz_anon_withdraw`, `pqz_anon_ragequit`, `pqz_anon_resend_opening`, `pqz_anon_publish_kem`, `pqz_anon_publish_request`, `pqz_anon_custody_attest` (each proves, signs or seals for another party); a view handle keeps `pqz_anon_availability`, `pqz_anon_request`, the scans, `pqz_anon_import_opening`, `pqz_anon_custody_check` and the view-key calls; the issuer, ASP and auditor calls take their own keys, never a pool handle | — | — | — | `AnonTierRefused` (the handle's tier lacks the right; zero sends) |
 
 **When an operation ends** (review Z-3; CLI-SDK-18's terminal facts read as the pool has them): every pool entry but
 step 1 is a direct call, with no executed event and no lane nonce of the user's, so its facts are the consumption
@@ -803,9 +811,10 @@ show at its old value). A view handle issues payment requests (PQP-90's checks o
 proves, signs or seals for another party (PQP-116's last row names them), `AnonTierRefused` with zero sends. **Reads** go through `scaas-rpc` with its node list
 ([ARCH-POS-15](../../decisions.md#ARCH-POS-15)): every read that feeds a decapsulation, an acceptance or a recovery under
 the decryption-read rule ([CLI-SDK-10](../../clients/scaas-sdk.md#CLI-SDK-10), PQP-92) at a final block, the proof's
-root alone at the head (controller call 66), whole ordered pages and reads keyed by the reader's own UA only, except
-on a shared or full view handle the watched UA's `paymentKemVersions`, read again at each scan under the
-decryption-read rule (PQP-126; review R2-Z-4); writes
+root alone at the head (controller call 66), whole ordered pages, and reads of nothing secret of another UA (public
+data keyed by another UA may be read: a payee's published request and `kemPk`, a watched UA's `paymentKemVersions`,
+read again at each scan by a shared or full view handle, PQP-126; controller call 64 as restated by the owner
+2026-12-02, which closes review R2-Z-4); writes
 send the same signed bytes to every gateway chosen, except a relayer-bound pool entry, which goes to its relayer only
 and is built again for another (PQP-93); verifier requests follow §20. Events by subscription ([CLI-SDK-11](../../clients/scaas-sdk.md#CLI-SDK-11)): a deposit landed or completed, a
 continuation pending or landed, a note received, revoked or excluded, a job waiting with its reason.
@@ -827,8 +836,10 @@ fail beside its positive control, and a killed mutant run through `scripts/mutan
 `kemPkHash` of another seed; the own one issued), `PayoutBundleNotCurrent` (a superseded version; the current one),
 `AnonDepositUnavailable` and `AnonContinuationUnfit` (§10's pins), `AnonPayeeDepositUnfit` (a populated delivery over
 2^24; the self-deposit under it), `AnonRequestForeign` (another token, another `chainUid`; the request's own),
-`KemHashMismatch` (a request whose `kemPk` is one byte off its `kemPkHash`, for a deposit and for a passed change; the
-matching key), `AnonBlockTooSmall`, `SubmitPathNone` (no gateway, submitter or payer configured: zero step-1 sends; one
+`KemHashMismatch` (a request whose `kemPk` is one byte off its `kemPkHash`, for a deposit and for a passed change, and a
+published record whose stored key is one byte off its stored hash; the matching key), a published request for token A
+refused when paying token B (`AnonRequestForeign`; owner 2026-12-02), a payment by UA alone reading the payee's
+published request and key, `AnonBlockTooSmall`, `SubmitPathNone` (no gateway, submitter or payer configured: zero step-1 sends; one
 configured), `HandoffMismatch` (another deposit, another leaf, another statement; the matching handoff), `ProofNotValid`
 (a proof one byte over `max_proof_len`, a proof changed in one place; the valid one), `PayoutBundleRequired`,
 `PayoutBundleMismatch`, the self-relay display (a self-relayed withdraw sent only after the confirmation that names the link; without it, zero

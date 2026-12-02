@@ -926,7 +926,10 @@ version list (Zether spec, Codex ALL-9): per `(ua, family 2)` versions are write
 publication order, read through `paymentKemAt(ua, 2, version)`, `paymentKemCount(ua, 2)`, `paymentKemVersions(ua, 2,
 from, n)` (`n ≤ 100`) and `paymentKemLatest(ua, 2)` (the last published, not the highest number); a payment request
 names its version explicitly, and a restored wallet finds every own family-2 version, sparse or out of order, by count
-and pages (PQP-92).
+and pages (PQP-92). It includes ZAP-54's **published payment requests** (owner 2026-12-02; owner: yes; optional):
+`UAPaymentRequestRecord` with `family = 2` and `aK` the 64-byte address at the token's hash instance,
+`setPaymentRequest`, its views and its gas row, the same rule for both families; a published family-2 request is a
+note-only request (PQP-90): a hidden PQZ-account payout still takes an off-chain request with its payout-key bundle.
 
 <a id="PQP-81"></a>**PQP-81 — The delivery record** (the PQZ anonymity spec's own plaintext and layout, ZAP-54's KDF).
 `struct PqzPoolDelivery { uint8 kemScheme; bytes kemCt; bytes sealed; bytes creatorMemo; }`: all empty, or `kemScheme ==
