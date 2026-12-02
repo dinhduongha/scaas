@@ -51,7 +51,8 @@ a sealed `k` for its size (review U-11). The payment request's recipient UA is
 the UA whose `poolSeed` derives `a_k`, and the KEM record it names is that UA's own `zether-pool` record (ZAP-54), so a
 wallet with several UAs knows which seed rebuilds the leaf. **One seed for both** (Codex RR-8): the request builder
 derives `paymentKemSeed` for that UA and version from the same BIP-39 seed as `a_k`, rebuilds the KEM public key and
-issues the request only when its `keccak256` equals the registry's `kemPkHash` for `(ua, 1, version)`; so for an `msig`
+issues the request, carrying that key (`kemPk`, controller call 64: the payer reads nothing keyed by the payee), only
+when its `keccak256` equals the registry's `kemPkHash` for `(ua, 1, version)`; so for an `msig`
 UA only the member whose seed made that KEM version issues its requests, and the member that opens a delivery also
 rebuilds its leaf. Vector: a two-member `msig` with two seeds, member A's KEM version published, member B's request for
 it refused, A's accepted and its note recovered by A after a restore. **A deposit's `ρ`** (Codex ALL-12): `ρ = F("SCAAS-ZAP-RHO-V1"
@@ -139,7 +140,17 @@ secret-derived value it returns, for matching in the spend pages; **`poolRecover
 each note's line with `ρ′`, `wMemo`'s inverse, the creator memo's open checked against the leaf, received hidden
 credits) returns positions, values, labels, `passed`, `k`, the nullifiers the traversal matches and a recovered `w`,
 never `ρ`, `ρ′`, `nsec`, an owner `a` or a pad; **`poolImport`** takes a replacement opening (ZAP-76's wire form),
-checks it as ZAP-54 says, keeps it in the vault and returns its position and `v`.
+checks it as ZAP-54 says, keeps it in the vault and returns its position and `v`; **`zetherPoolLinkRead`** (the
+auditor's handle; review X-3) takes a spend record's location (`chainUid`, `token`, its position in the `poolSpends`
+pages, the reader's `ua`), its raw words and SSTORE2 bytes: the auditor link `(cA, dA, cCp)` with its `keyEpoch`
+(ZAP-13, ZAP-40) and, for a hidden-amount withdraw, the credit record `R_w` with its `keyEpoch`, and the labels of the
+`poolDeposits` pages the caller holds. The record's `keyEpoch` must name the handle's own auditor key (the token's
+auditor key of that epoch, CTR-ZTH-95, read in the same words, equal to the handle's), else one refusal (`Argument`)
+before the key is used (a record of another epoch, or of another auditor key, is a negative; ZAP-13's R-4). The proof
+was checked first, on chain, before the words were written (the link's Σ, ZAP-40; the credit's Σ, ZAP-65; ZAP-62 (9)),
+so the words are a proven ciphertext in state, read as `auditRead` reads a transfer's (CTR-ZTH-09's flow,
+[ARCH-POS-13](../../decisions.md#ARCH-POS-13)); it returns the label whose `[label]G` equals `cA − x_a·dA` (or none)
+and a credit's `w` from `(C_wa, D_wa)`, never `x_a` or a pad.
 
 <a id="ZAP-75"></a>**ZAP-75 — What is shown before each signature** (the terms checked and then signed,
 [CLI-SGN-27](../../clients/signers-clientkeys.md#CLI-SGN-27); every named field decoded, the nested transfer included,
@@ -169,17 +180,23 @@ record and the note's value it rebuilds.
 builders and both digests of every struct of §5 and of `UAZetherPoolExclude` and `ZetherPoolCustody`; the signing calls of
 ZAP-74 on a key handle; the payment request's issuance check (ZAP-53's same-seed check) and the payer's checks
 (ZAP-54, ZAP-55); the delivery's seal; the proving calls and the reading calls of ZAP-74 (`poolScan`,
-`poolRecover`, `poolImport`); nothing else that touches a secret (review U-3). **Wire forms** (review U-10): the
+`poolRecover`, `poolImport`, `zetherPoolLinkRead`); nothing else that touches a secret (review U-3). **The public
+tree calls** (controller call 68, review X-5; no secret, so CLI-SDK-01's rule puts them here): the note tree's root
+from a run of leaf pages and a leaf's path (ZAP-7), the association root from the `poolDeposits` pages and a label's
+path or an exclusion's `ref` (ZAP-12, ZAP-25), and an ASP list's root (ZAP-26); ZAP-79's tree and root rows are their
+vectors. **Wire forms** (review U-10): the
 payment request and the off-chain resend come from another party, so the facade takes each as named fields of fixed
 length and refuses by length before any parse (`Argument`). A payment request (ZAP-55): `chainUid` (32 B), `token`
-(20 B), `recipient` (32 B), `family` (`u8`, 1), `kemVersion` (`u64`), `kemPkHash` (32 B), `k` (`u32`), `a_k` (32 B,
-`< r`). A resend (ZAP-54's import): `chainUid`, `token`, `leafIndex` (`u64`), `kemVersion` (`u64`, the request's),
+(20 B), `recipient` (32 B), `family` (`u8`, 1), `kemVersion` (`u64`), `kemPkHash` (32 B), `kemPk` (1,601 B,
+controller call 64), `k` (`u32`), `a_k` (32 B, `< r`). A resend (ZAP-54's import): `chainUid`, `token`, `leafIndex` (`u64`), `kemVersion` (`u64`, the request's),
 `kemCt` (1,600 B), `sealed` (93 B); ZAP-79's delivery rows carry each form and its malformed variants (every field one
 byte short and one long). **Tests** (review U-13): each guard of this layer has a negative that can fail, beside its
 positive control, and a killed mutant run through `scripts/mutant_guard.py`: the issuance check (ZAP-53's two-member
 vector), the custody attestation check (ZAP-53's vector), the display check (a shown term that differs from the
 struct, ZAP-75, the cooperative ragequit's row included), the proving-key digest (a transcript one byte off refused; a circuit-19 request refused),
-the wire forms' length checks. `ua-rs`'s derivation and delivery vector tests also run on wasm32 under Node, through
+the wire forms' length checks, `zetherPoolLinkRead`'s epoch check (in `no_oracle.rs`'s form: a link and a
+credit of another `keyEpoch` refused with the key unused; the landed records read as the positive control), the tree
+calls against ZAP-79's rows. `ua-rs`'s derivation and delivery vector tests also run on wasm32 under Node, through
 the harness of the FN-DSA gate ([CLI-UAL-66](../../clients/ua-libraries.md#CLI-UAL-66)). Every signer wrapper (`ua-c`, `ua-cxx`,
 `ua-qt`, `ua-cs`, `ua-py`, `ua-go`, `ua-dart`, `ua-dart-frb`) adds the builders, digests and signing calls beside its
 Zether calls (a facade adds custody and the ABI, no cryptography, [CLI-UAL-06](../../clients/ua-libraries.md#CLI-UAL-06))

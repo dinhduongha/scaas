@@ -270,7 +270,7 @@ here: every proof is verified on chain.
 <a id="ZAP-57"></a>**ZAP-57 — Node.** The new entries get their `typed.rs` rows and `guard.rs` per-kind rules equal to
 ZAP-84's table both ways, every entry a direct `call` row (R2-X-7) (the withdraws are jobs with no signer: the node builds their bytes from named fields, refuses
 hex forms with `HEX_ARGS_REFUSED`, bounds every decode by length and depth); it simulates every pool job before sending
-and refuses a reverting one by name (`POOL_ROOT_STALE` for `UnknownRoot` / `UnknownAspRoot`, the client re-proves); it
+and refuses a reverting one by name (`POOL_ROOT_STALE` for `UnknownRoot` / `UnknownAspRoot`, the client re-proves when its own root read confirms it, ZAP-60); it
 never reports `dead` while the transaction may land; lane caps and quotes apply regular and total limits (ARCH-POS-33);
 the indexer serves the pool's views from state (ZAP-66: leaves, deposits, spends and deliveries in pages of ≤ 100, the
 root rings, the keyed records), never from logs alone, and serves every list by page, so a client need not name its
@@ -374,7 +374,7 @@ every layer reads the same rows (AGENTS.md: a reproducer alone is a defect):
 
 | Rows (under `smartcontracts/vectors/zether-pool/`) | Generator | Readers |
 |---|---|---|
-| Poseidon (Grain regeneration, the reference-file equality, the KAT), `hash2` per tag, owner, leaf, nullifier, `ρ′`, trees and roots, `poolId`, `H_pool`, labels | `zether-prover`'s vector generator | `zether-prover`, the Solidity Poseidon library and pool bodies (forge), `clientkeys`, `ua-rs`, the SDK |
+| Poseidon (Grain regeneration, the reference-file equality, the KAT), `hash2` per tag, owner, leaf, nullifier, `ρ′`, trees and roots, `poolId`, `H_pool`, labels | `zether-prover`'s vector generator | `zether-prover`, the Solidity Poseidon library and pool bodies (forge), `clientkeys`, `ua-rs` (its public tree calls, controller call 68; the SDK computes no root) |
 | derivations: ZAP-53's field elements and keys, ZAP-54's payment KEM seed and `deliveryKey` for both families | `clientkeys` | `ua-rs`, every `ua-*`, the SDK |
 | typed data: both digests of every entry (statement and signed), the nested `ZetherMulti` and its display, `ZetherPoolCustody`, `UAPaymentKemRecord` (the router op's rows are CTR-GOV-34's, in `smartcontracts/vectors/typed/typed_ops.json`, no copy here; review X-7), the `uaMessage` digests, `deliveryHash`, `sigmaHash`, `auditorLinkHash`, `creditHash` | `clientkeys` | `ua-rs`, every `ua-*`, the SDK, the node, forge |
 | the transfer statement under both pool `opTag`s with `envelopeBinding = statementDigest` (§2; review X-15) | `zether-prover`'s existing transfer vector generator | the transfer verifier's forge tests, `ua-rs`, `clientkeys` |
@@ -426,7 +426,7 @@ sequenceDiagram
     participant O as Note owner (nk)
     participant R as Relayer
     participant T as Token (pool)
-    O->>T: read newest root, leaf pages, the recipient's key Y_rcpt and Y_a (ARCH-POS-15)
+    O->>T: read newest root, leaf pages and Y_a (ARCH-POS-15), Y_rcpt taken from the recipient, never read (call 64)
     O->>O: credit (cW, dW), auditor copy (cWa, dWa), cCpW, wMemo, ctx = statement digest mod r
     O->>O: PLONK proof (root, nf, changeLeaf, wMemo, fee, ctx, poolId; w committed), credit Σ link, opening PoK of cCpW
     O->>R: named fields + proof + Σ (no signature)
@@ -560,6 +560,12 @@ Added by the contract-layer review's fix round (2026-12-01; 45 and 46 confirmed 
 47. The commit-and-prove column in the evaluation form the research note sized (one `π_k(ζ)` per committed value,
     added to `PI(ζ)`, batched into the opening), over the spike's PLONK verifier as built (ZAP-38, ZAP-70; L0/L1
     review Z-2; the owner may override).
+
+Controller calls 64–68 (2026-12-02, the L4 SDK review; one call for both designs each, 67 Zether only) are listed once
+in the PQZ anonymity spec's §17 and recorded in [ARCH-POS-31](../../decisions.md#ARCH-POS-31)'s Change; this design's
+side: 64 the payee's key in the request, nothing read keyed by a destination (ZAP-54, ZAP-56, ZAP-76); 65 the gateway
+door for the pool entries (ZAP-57, ZAP-77); 66 the proof's root at the head, the rest at a final block (ZAP-56,
+ZAP-60); 67 the final transcript, no second pin (ZAP-48, ZAP-78); 68 the tree calls in `ua-rs` (ZAP-76, ZAP-79).
 
 ## 17. Open questions for the owner
 

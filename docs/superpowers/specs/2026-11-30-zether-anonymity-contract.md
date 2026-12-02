@@ -760,7 +760,8 @@ where needed (≈ −0.33 M per insert, A-4), Poseidon's optimized partial round
 (ZAP-7 already), a root mapping beside the ring (≈ −63 k). **Prover figures the build measures** (none exists yet; no
 wall-clock figure is taken beside other heavy work, and timing runs need the owner's go): proving time and peak memory
 at domains 2^9 (deposit), 2^13 and 2^14 (withdraw variants) on desktop, wasm32 and a mobile target, and the wallet's
-reference-string download (16,387 G1 powers, ≈ 0.79 MB compressed [estimate]); ZAP-60's ceiling takes them.
+reference-string download (the final transcript of ZAP-41, ≈ 1.6 MB, checked against `POOL_TRANSCRIPT_SHA256`; the
+powers derived from it, no second pin, controller call 67); ZAP-60's ceiling takes them.
 
 ## 13. The payment KEM record and the delivery record (part of §13; SPECIFIED)
 
@@ -808,10 +809,11 @@ struct UAPaymentKemRecord { bytes32 ua; uint8 family; uint64 version; uint8 sche
   "scaas.payment-kem.1" ‖ u8(family) ‖ ua (32) ‖ u64be(version), L = 96)`; `(ek, dk) = ML-KEM-1024.KeyGen_internal(d =
   seed[0:32], z = seed[32:64])`, `sk_X = seed[64:96]`, as CLI-SGN-43; its own salt and the family byte, so it never
   equals the chat key or the other family's key.
-- **Payment request:** names `(recipient UA, family, version, kemPkHash)` and the pool's own fields (for the Zether
-  pool the chain word and the token among them, ZAP-55); the payer reads
-  the key under [ARCH-POS-15](../../decisions.md#ARCH-POS-15) and refuses one whose `keccak256` is not `kemPkHash`, so a
-  node cannot swap the payee's key (spec review A-14).
+- **Payment request:** names `(recipient UA, family, version, kemPkHash)`, carries the key itself (`kemPk`, 1,601 B;
+  controller call 64) and the pool's own fields (for the Zether pool the chain word and the token among them, ZAP-55);
+  the payer refuses a key whose `keccak256` is not `kemPkHash` and reads nothing keyed by the payee (ZAP-56), so no node
+  sees the payer ask for the payee's key (review Z-1); the key's match to the payee's registry record is the issuing
+  wallet's check (ZAP-53), and the request's integrity covers `kemPk` as it covers the recipient UA (spec review A-14).
 - **The family-labelled delivery KDF:** `deliveryKey(family, kemSecret, chainUid, token, anchor) = HKDF-SHA256(ikm =
   kemSecret, salt = ∅, info = "SCAAS-POOL-DELIVERY-V1" ‖ u8(family) ‖ chainUid (32) ‖ token (20) ‖ anchor, L = 32)`,
   `anchor` the family's fixed-length anchor, a digest in state the payer knows before inclusion (`zether-pool`: the
@@ -832,11 +834,11 @@ struct UAPaymentKemRecord { bytes32 ua; uint8 family; uint64 version; uint8 sche
   not shown as a balance; the same opening sent twice, and one the scan already found, merged to one note.
 
 <a id="ZAP-55"></a>**ZAP-55 — Delivery records.** A payment request (off chain; a QR payload kind is PLANNED) carries `(chainUid, token,
-recipient UA, family 1, payment KEM version, kemPkHash, k, a_k)` (ZAP-54). `a_k` derives from the chain word and the
+recipient UA, family 1, payment KEM version, kemPkHash, kemPk, k, a_k)` (ZAP-54). `a_k` derives from the chain word and the
 token (ZAP-53), so the payer's wallet shows both and refuses, before building, a request whose `chainUid` or token is not
 the one it pays (Codex ALL-8: a note paid on another token or chain fails the payee's leaf check and is lost to the
 payee); vector: one recipient and KEM version, a request for token A refused for token B and for another chain word.
-The payer reads and checks the key, encapsulates (`kemCt`, 1,600 B), takes `deliveryKey(1, kemSecret, chainUid, token,
+The payer checks the request's key against its hash, encapsulates (`kemCt`, 1,600 B), takes `deliveryKey(1, kemSecret, chainUid, token,
 leaf)` (the Zether anchor is the leaf) and ZAP-54's AAD, and seals `u64be(v) ‖ Fr32be(label) ‖ Fr32be(ρ) ‖ u8(passed) ‖ u32be(k)` (77 B): `sealed` 93
 B. Under `CREATOR`, a record for a leaf owned by another (a deposit with `passed = 1`, an in-pool transfer) also carries
 `creatorMemo`: `Fr32be(a) ‖ u8(passed)` (33 B) sealed with AES-256-GCM-SIV under the creator memo key of ZAP-53 (zero
