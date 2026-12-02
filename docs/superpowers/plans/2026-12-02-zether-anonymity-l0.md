@@ -159,6 +159,16 @@ path, `git commit --only -- <paths>`, the session's attribution lines, no `Signe
     (the same header words: `ZTX_V1_DIRECT`, `envelopeBinding = statementDigest`) and `validate` refuses a pool statement
     with another binding or more than one leg. Its rows (`derive.json`, `transfer_pool.json`) are written into
     `smartcontracts/vectors/zether-pool/` by `zether-cli pool-vectors`; `tests/vectors.rs` checks them current.
+15. (T5, at build) **`jf-plonk` 0.8.0 masks the quotient itself** (`split_quotient_polynomial`; ZAP-35's record), so the
+    copy keeps that step and Task 5's equality test runs with masking on (`copy_equals_upstream`: keys, commitments
+    and evaluations equal upstream's from one seed); `prove` takes no committed values until Task 6. The copy is
+    TurboPlonk, one proof, BLS12-381 only, under `MIT AND LicenseRef-Vegan-Community-1.0` with Jellyfish's notice.
+16. (T5, at build; **open for the owner**) **Point bytes in the PLONK transcript.** ZAP-35 / ZAP-70 keep
+    `SolidityTranscript` (a point absorbed as `x ‖ y`, 48 bytes each: upstream's form, the spike verifier's `_g96`),
+    while spec commit `8470eda5d` (Codex C-6) says the `β` preimage's points are "in ZAP-36's G1 encoding" (128 B). The
+    build applies C-6's order (public inputs ‖ wires 0–4 ‖ `cCp_k`) and absorbs every point in `SolidityTranscript`'s
+    form (`plonk/transcript.rs` `g1`, one function); the 128-byte reading is a one-line change there and in L2's
+    verifier.
 
 ---
 

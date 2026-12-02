@@ -34,6 +34,11 @@ ark-std = "0.5"
 hex = "0.4"
 # ARCH-POS-30 exception: the rand_core 0.6 generation, held by ark-std 0.5 (rand 0.8), as zether-prover
 rand_chacha = "0.3"
+# the prover's blinding seed (src/plonk/mod.rs `prove`); the rand_core 0.6 generation's getrandom (ARCH-POS-30 exception
+# `getrandom`), its wasm32 `js` backend below
+getrandom = "0.2"
+# the PLONK transcript's keccak256 (src/plonk/transcript.rs)
+sha3 = "0.12"
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 # the wasm32 smoke's binding (wasm-smoke.sh); exact: the wasm-bindgen CLI of CI (0.2.130) must equal it

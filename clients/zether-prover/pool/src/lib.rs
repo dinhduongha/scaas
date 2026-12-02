@@ -2,6 +2,7 @@
 //! The Zether pool prover, L0 (docs/superpowers/specs/2026-11-30-zether-anonymity-core.md). UNAUDITED.
 
 pub mod note;
+pub mod plonk;
 pub mod poseidon;
 mod poseidon_consts;
 pub mod tree;
@@ -19,6 +20,12 @@ mod wasm {
     #[wasm_bindgen(js_name = version)]
     pub fn version_js() -> String {
         super::version().into()
+    }
+
+    /// ZAP-35's transcript header (the wasm32 header KAT: `u64` widths on a 32-bit target).
+    #[wasm_bindgen(js_name = plonkHeader)]
+    pub fn plonk_header_js(field_bits: u32, domain: u64, inputs: u64) -> String {
+        hex::encode(crate::plonk::transcript::header(field_bits, domain, inputs))
     }
 
     /// `hash2(tag, x, y)` over 32-byte big-endian hex words (the wasm32 Poseidon KAT); a word `>= r` is refused.

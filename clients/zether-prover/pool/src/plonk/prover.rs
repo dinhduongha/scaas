@@ -1,0 +1,445 @@
+// SPDX-License-Identifier: MIT AND LicenseRef-Vegan-Community-1.0
+// Copied and modified from Jellyfish `jf-plonk` 0.8.0 (tag jf-plonk-v0.8.0, commit b33995b6),
+// `plonk/src/proof_system/prover.rs` and `plonk/src/proof_system/snark.rs` (`batch_prove_internal`, `preprocess`):
+// Copyright (c) 2022 Espresso Systems (espressosys.com), MIT (the notice in `mod.rs`).
+//! The TurboPlonk prover for one circuit over BLS12-381 (the differences from upstream: `mod.rs`). UNAUDITED.
+
+use super::transcript::Transcript;
+use super::{Evals, Proof, ProvingKey, VerifyingKey, NUM_WIRE_TYPES};
+use ark_bls12_381::{Bls12_381, Fr, G1Affine};
+use ark_ff::{FftField, Field, One, UniformRand, Zero};
+use ark_poly::univariate::DensePolynomial;
+use ark_poly::{
+    DenseUVPolynomial, EvaluationDomain, GeneralEvaluationDomain, Polynomial,
+    Radix2EvaluationDomain,
+};
+use ark_std::rand::{CryptoRng, RngCore};
+use jf_pcs::prelude::{UnivariateKzgPCS, UnivariateUniversalParams};
+use jf_pcs::{PolynomialCommitmentScheme, StructuredReferenceString};
+use jf_plonk::errors::{PlonkError, SnarkError};
+use jf_relation::constants::{compute_coset_representatives, GATE_WIDTH};
+use jf_relation::{Arithmetization, Circuit, PlonkCircuit};
+
+type Poly = DensePolynomial<Fr>;
+type Kzg = UnivariateKzgPCS<Bls12_381>;
+
+/// `(k·(n + 1) + 2) / n + 1`: the quotient domain over the evaluation domain (upstream `constants.rs`).
+fn domain_size_ratio(n: usize, k: usize) -> usize {
+    (k * (n + 1) + 2) / n + 1
+}
+
+/// The degree of the quotient polynomial, `k·(n + 1) + 2`.
+pub(crate) fn quotient_degree(n: usize, k: usize) -> usize {
+    k * (n + 1) + 2
+}
+
+pub(crate) struct Challenges {
+    pub alpha: Fr,
+    pub beta: Fr,
+    pub gamma: Fr,
+    pub zeta: Fr,
+    pub v: Fr,
+}
+
+struct Oracles {
+    wire_polys: Vec<Poly>,
+    pub_inp_poly: Poly,
+    prod_perm_poly: Poly,
+}
+
+/// Upstream `PlonkKzgSnark::preprocess`, TurboPlonk only.
+pub(crate) fn preprocess(
+    srs: &UnivariateUniversalParams<Bls12_381>,
+    c: &PlonkCircuit<Fr>,
+) -> Result<(ProvingKey, VerifyingKey), PlonkError> {
+    if c.num_wire_types() != NUM_WIRE_TYPES || c.support_lookup() {
+        return Err(SnarkError::ParameterError("TurboPlonk circuits only".into()).into());
+    }
+    let domain_size = c.eval_domain_size()?;
+    if srs.max_degree() < c.srs_size()? {
+        return Err(PlonkError::IndexTooLarge);
+    }
+    let selectors = c.compute_selector_polynomials()?;
+    let sigmas = c.compute_extended_permutation_polynomials()?;
+    let (commit_key, open_key) = srs.trim(c.srs_size()?)?;
+    let commit = |p: &Poly| Kzg::commit(&commit_key, p).map(|x| x.0);
+    let vk = VerifyingKey {
+        domain_size,
+        num_inputs: c.num_inputs(),
+        selector_comms: selectors.iter().map(commit).collect::<Result<_, _>>()?,
+        sigma_comms: sigmas.iter().map(commit).collect::<Result<_, _>>()?,
+        k: compute_coset_representatives(NUM_WIRE_TYPES, Some(domain_size)),
+        open_key,
+    };
+    let pk = ProvingKey {
+        sigmas,
+        selectors,
+        commit_key,
+        vk: vk.clone(),
+    };
+    Ok((pk, vk))
+}
+
+/// Upstream `batch_prove_internal` for one TurboPlonk instance.
+pub(crate) fn prove<R: CryptoRng + RngCore>(
+    rng: &mut R,
+    pk: &ProvingKey,
+    c: &PlonkCircuit<Fr>,
+) -> Result<Proof, PlonkError> {
+    let n = c.eval_domain_size()?;
+    if n != pk.vk.domain_size
+        || c.num_inputs() != pk.vk.num_inputs
+        || c.num_wire_types() != NUM_WIRE_TYPES
+    {
+        return Err(SnarkError::ParameterError("circuit and proving key differ".into()).into());
+    }
+    let mut t = Transcript::new();
+    t.vk_and_pub(&pk.vk, &c.public_input()?);
+    let prover = Prover::new(n)?;
+    let ck = &pk.commit_key;
+
+    // Round 1: the wire polynomials, each masked with a degree-1 multiple of Z_H.
+    let wire_polys: Vec<Poly> = c
+        .compute_wire_polynomials()?
+        .into_iter()
+        .map(|p| prover.mask_polynomial(rng, p, 1))
+        .collect();
+    let wires: Vec<G1Affine> = Kzg::batch_commit(ck, &wire_polys)?
+        .into_iter()
+        .map(|x| x.0)
+        .collect();
+    wires.iter().for_each(|w| t.g1(w));
+    let beta = t.challenge();
+    let gamma = t.challenge();
+
+    // Round 2: the permutation product, masked with a degree-2 multiple of Z_H.
+    let prod_perm_poly = prover.mask_polynomial(
+        rng,
+        c.compute_prod_permutation_polynomial(&beta, &gamma)?,
+        2,
+    );
+    let prod_perm = Kzg::commit(ck, &prod_perm_poly)?.0;
+    t.g1(&prod_perm);
+    let alpha = t.challenge();
+    let mut ch = Challenges {
+        alpha,
+        beta,
+        gamma,
+        zeta: Fr::zero(),
+        v: Fr::zero(),
+    };
+    let oracles = Oracles {
+        wire_polys,
+        pub_inp_poly: c.compute_pub_input_polynomial()?,
+        prod_perm_poly,
+    };
+
+    // Round 3: the quotient, split into k masked pieces.
+    let quot_poly = prover.compute_quotient_polynomial(&ch, pk, &oracles)?;
+    let split = split_quotient(rng, &quot_poly, n, NUM_WIRE_TYPES)?;
+    let quot: Vec<G1Affine> = Kzg::batch_commit(ck, &split)?
+        .into_iter()
+        .map(|x| x.0)
+        .collect();
+    quot.iter().for_each(|q| t.g1(q));
+    ch.zeta = t.challenge();
+
+    // Round 4: the evaluations and the linearisation polynomial.
+    let evals = prover.compute_evaluations(pk, &ch, &oracles);
+    evals
+        .wires
+        .iter()
+        .chain(&evals.sigmas)
+        .for_each(|e| t.fr(e));
+    t.fr(&evals.perm_next);
+    let lin_poly = quotient_component_for_lin_poly(n, ch.zeta, &split)?
+        + prover.non_quotient_component_for_lin_poly(pk, &ch, &oracles, &evals);
+
+    // Round 5: the opening proofs at zeta and zeta·g.
+    ch.v = t.challenge();
+    let (open, shifted_open) = prover.opening_proofs(pk, &ch, &oracles, &lin_poly)?;
+    Ok(Proof {
+        wires,
+        prod_perm,
+        quot,
+        open,
+        shifted_open,
+        evals,
+    })
+}
+
+/// Split the quotient `t` into `k` pieces `t = Σ_i X^{i·(n+2)}·t_i` and mask them (upstream
+/// `split_quotient_polynomial`, unchanged; ZAP-35): every piece but the last gets a fresh `b_i·X^(n+2)`, and every
+/// piece but the first, the last included, subtracts the preceding `b_i` from its constant coefficient.
+pub(crate) fn split_quotient<R: CryptoRng + RngCore>(
+    rng: &mut R,
+    quot_poly: &Poly,
+    n: usize,
+    k: usize,
+) -> Result<Vec<Poly>, PlonkError> {
+    let expected = quotient_degree(n, k);
+    if quot_poly.degree() != expected {
+        return Err(SnarkError::WrongQuotientPolyDegree(quot_poly.degree(), expected).into());
+    }
+    let mut split: Vec<Poly> = (0..k)
+        .map(|i| {
+            let end = if i < k - 1 {
+                (i + 1) * (n + 2)
+            } else {
+                quot_poly.degree() + 1
+            };
+            Poly::from_coefficients_slice(&quot_poly.coeffs[i * (n + 2)..end])
+        })
+        .collect();
+    let mut last_randomizer = Fr::zero();
+    for poly in split.iter_mut().take(k - 1) {
+        let now_randomizer = Fr::rand(rng);
+        poly.coeffs[0] -= last_randomizer;
+        assert_eq!(poly.degree(), n + 1);
+        poly.coeffs.push(now_randomizer);
+        last_randomizer = now_randomizer;
+    }
+    split[k - 1].coeffs[0] -= last_randomizer;
+    Ok(split)
+}
+
+/// `−Z_H(ζ)·[t_0(X) + ζ^{n+2}·t_1(X) + … ]`.
+fn quotient_component_for_lin_poly(n: usize, zeta: Fr, split: &[Poly]) -> Result<Poly, PlonkError> {
+    let vanish_eval = zeta.pow([n as u64]) - Fr::one();
+    let zeta_to_n_plus_2 = (vanish_eval + Fr::one()) * zeta * zeta;
+    let mut r = split.first().ok_or(PlonkError::IndexError)?.clone();
+    let mut coeff = Fr::one();
+    for poly in split.iter().skip(1) {
+        coeff *= zeta_to_n_plus_2;
+        r = r + mul_poly(poly, &coeff);
+    }
+    Ok(mul_poly(&r, &-vanish_eval))
+}
+
+fn mul_poly(poly: &Poly, coeff: &Fr) -> Poly {
+    Poly::from_coefficients_vec(poly.coeffs.iter().map(|c| *coeff * c).collect())
+}
+
+struct Prover {
+    domain: Radix2EvaluationDomain<Fr>,
+    quot_domain: GeneralEvaluationDomain<Fr>,
+}
+
+impl Prover {
+    fn new(n: usize) -> Result<Prover, PlonkError> {
+        Ok(Prover {
+            domain: Radix2EvaluationDomain::new(n).ok_or(PlonkError::DomainCreationError)?,
+            quot_domain: GeneralEvaluationDomain::new(n * domain_size_ratio(n, NUM_WIRE_TYPES))
+                .ok_or(PlonkError::DomainCreationError)?,
+        })
+    }
+
+    /// `poly + r(X)·Z_H(X)`, `r` random of degree `hiding_bound`.
+    fn mask_polynomial<R: CryptoRng + RngCore>(
+        &self,
+        rng: &mut R,
+        poly: Poly,
+        hiding_bound: usize,
+    ) -> Poly {
+        Poly::rand(hiding_bound, rng).mul_by_vanishing_poly(self.domain) + poly
+    }
+
+    fn compute_evaluations(&self, pk: &ProvingKey, ch: &Challenges, o: &Oracles) -> Evals {
+        Evals {
+            wires: o.wire_polys.iter().map(|p| p.evaluate(&ch.zeta)).collect(),
+            sigmas: pk
+                .sigmas
+                .iter()
+                .take(NUM_WIRE_TYPES - 1)
+                .map(|p| p.evaluate(&ch.zeta))
+                .collect(),
+            perm_next: o
+                .prod_perm_poly
+                .evaluate(&(ch.zeta * self.domain.group_gen)),
+        }
+    }
+
+    /// The quotient by (i)FFTs on a coset of the quotient domain.
+    fn compute_quotient_polynomial(
+        &self,
+        ch: &Challenges,
+        pk: &ProvingKey,
+        o: &Oracles,
+    ) -> Result<Poly, PlonkError> {
+        let n = self.domain.size();
+        let m = self.quot_domain.size();
+        let ratio = m / n;
+        let z_h_inv: Vec<Fr> = (0..ratio)
+            .map(|i| {
+                ((Fr::GENERATOR * self.quot_domain.element(i)).pow([n as u64]) - Fr::one())
+                    .inverse()
+                    .unwrap()
+            })
+            .collect();
+        let coset = self
+            .quot_domain
+            .get_coset(Fr::GENERATOR)
+            .ok_or(PlonkError::DomainCreationError)?;
+        let fft = |p: &Poly| coset.fft(p.coeffs());
+        let selectors: Vec<Vec<Fr>> = pk.selectors.iter().map(fft).collect();
+        let sigmas: Vec<Vec<Fr>> = pk.sigmas.iter().map(fft).collect();
+        let wires: Vec<Vec<Fr>> = o.wire_polys.iter().map(fft).collect();
+        let z = fft(&o.prod_perm_poly);
+        let pi = fft(&o.pub_inp_poly);
+        let evals: Vec<Fr> = (0..m)
+            .map(|i| {
+                let w: Vec<Fr> = (0..NUM_WIRE_TYPES).map(|j| wires[j][i]).collect();
+                let t_circ = quotient_circuit_contribution(i, &w, &pi[i], &selectors);
+                let (t_perm_1, t_perm_2) = quotient_copy_constraint_contribution(
+                    i,
+                    self.quot_domain.element(i) * Fr::GENERATOR,
+                    pk,
+                    &w,
+                    &z[i],
+                    &z[(i + ratio) % m],
+                    ch,
+                    &sigmas,
+                );
+                (t_circ + t_perm_1) * z_h_inv[i % ratio] + t_perm_2
+            })
+            .collect();
+        Ok(Poly::from_coefficients_vec(coset.ifft(&evals)))
+    }
+
+    /// The linearisation polynomial without its quotient part (upstream, `alpha_base = 1`).
+    fn non_quotient_component_for_lin_poly(
+        &self,
+        pk: &ProvingKey,
+        ch: &Challenges,
+        o: &Oracles,
+        e: &Evals,
+    ) -> Poly {
+        lin_poly_circuit_contribution(pk, &e.wires)
+            + self.lin_poly_copy_constraint_contribution(pk, ch, e, o)
+    }
+
+    fn lin_poly_copy_constraint_contribution(
+        &self,
+        pk: &ProvingKey,
+        ch: &Challenges,
+        e: &Evals,
+        o: &Oracles,
+    ) -> Poly {
+        let n = self.domain.size();
+        let l1 =
+            (ch.zeta.pow([n as u64]) - Fr::one()) / (Fr::from(n as u64) * (ch.zeta - Fr::one()));
+        let coeff = e.wires.iter().enumerate().fold(ch.alpha, |acc, (j, &w)| {
+            acc * (w + ch.beta * pk.vk.k[j] * ch.zeta + ch.gamma)
+        }) + ch.alpha.square() * l1;
+        let mut r = mul_poly(&o.prod_perm_poly, &coeff);
+        let coeff = -e
+            .wires
+            .iter()
+            .take(NUM_WIRE_TYPES - 1)
+            .zip(e.sigmas.iter())
+            .fold(ch.alpha * ch.beta * e.perm_next, |acc, (&w, &s)| {
+                acc * (w + ch.beta * s + ch.gamma)
+            });
+        r = r + mul_poly(&pk.sigmas[NUM_WIRE_TYPES - 1], &coeff);
+        r
+    }
+
+    /// The batched opening proofs at `ζ` (`lin, w_0..w_4, σ_0..σ_3` under `1, v, …, v^9`) and at `ζ·g` (`z`).
+    fn opening_proofs(
+        &self,
+        pk: &ProvingKey,
+        ch: &Challenges,
+        o: &Oracles,
+        lin_poly: &Poly,
+    ) -> Result<(G1Affine, G1Affine), PlonkError> {
+        let mut polys = vec![lin_poly];
+        polys.extend(o.wire_polys.iter());
+        polys.extend(pk.sigmas.iter().take(pk.sigmas.len() - 1));
+        let open = batched_witness_commitment(pk, &polys, &ch.v, &ch.zeta)?;
+        let shifted = batched_witness_commitment(
+            pk,
+            &[&o.prod_perm_poly],
+            &ch.v,
+            &(self.domain.group_gen * ch.zeta),
+        )?;
+        Ok((open, shifted))
+    }
+}
+
+/// `[(Σ_i r^i·p_i(X)) / (X − point)]_1`.
+fn batched_witness_commitment(
+    pk: &ProvingKey,
+    polys: &[&Poly],
+    r: &Fr,
+    point: &Fr,
+) -> Result<G1Affine, PlonkError> {
+    let (batch, _) = polys
+        .iter()
+        .fold((Poly::zero(), Fr::one()), |(acc, c), &p| {
+            (acc + mul_poly(p, &c), c * r)
+        });
+    let witness = &batch / &Poly::from_coefficients_vec(vec![-*point, Fr::one()]);
+    Ok(Kzg::commit(&pk.commit_key, &witness)?.0)
+}
+
+/// The selectors' order: `q_lc[4], q_mul[2], q_hash[4], q_o, q_c, q_ecc`.
+fn quotient_circuit_contribution(i: usize, w: &[Fr], pi: &Fr, s: &[Vec<Fr>]) -> Fr {
+    let q = |j: usize| s[j][i];
+    let g = GATE_WIDTH;
+    q(2 * g + 3)
+        + pi
+        + q(0) * w[0]
+        + q(1) * w[1]
+        + q(2) * w[2]
+        + q(3) * w[3]
+        + q(g) * w[0] * w[1]
+        + q(g + 1) * w[2] * w[3]
+        + q(2 * g + 4) * w[0] * w[1] * w[2] * w[3] * w[4]
+        + q(g + 2) * w[0].pow([5])
+        + q(g + 3) * w[1].pow([5])
+        + q(g + 4) * w[2].pow([5])
+        + q(g + 5) * w[3].pow([5])
+        - q(2 * g + 2) * w[4]
+}
+
+#[allow(clippy::too_many_arguments)]
+fn quotient_copy_constraint_contribution(
+    i: usize,
+    x: Fr,
+    pk: &ProvingKey,
+    w: &[Fr],
+    z_x: &Fr,
+    z_xw: &Fr,
+    ch: &Challenges,
+    sigmas: &[Vec<Fr>],
+) -> (Fr, Fr) {
+    let n = pk.vk.domain_size;
+    let mut r1 = ch.alpha
+        * w.iter().enumerate().fold(*z_x, |acc, (j, &w)| {
+            acc * (w + pk.vk.k[j] * x * ch.beta + ch.gamma)
+        });
+    r1 -= ch.alpha
+        * w.iter().enumerate().fold(*z_xw, |acc, (j, &w)| {
+            acc * (w + sigmas[j][i] * ch.beta + ch.gamma)
+        });
+    let r2 = ch.alpha.square() * (*z_x - Fr::one()) / (Fr::from(n as u64) * (x - Fr::one()));
+    (r1, r2)
+}
+
+fn lin_poly_circuit_contribution(pk: &ProvingKey, w: &[Fr]) -> Poly {
+    let s = &pk.selectors;
+    let g = GATE_WIDTH;
+    mul_poly(&s[0], &w[0])
+        + mul_poly(&s[1], &w[1])
+        + mul_poly(&s[2], &w[2])
+        + mul_poly(&s[3], &w[3])
+        + mul_poly(&s[g], &(w[0] * w[1]))
+        + mul_poly(&s[g + 1], &(w[2] * w[3]))
+        + mul_poly(&s[g + 2], &w[0].pow([5]))
+        + mul_poly(&s[g + 3], &w[1].pow([5]))
+        + mul_poly(&s[g + 4], &w[2].pow([5]))
+        + mul_poly(&s[g + 5], &w[3].pow([5]))
+        + mul_poly(&s[2 * g + 4], &(w[0] * w[1] * w[2] * w[3] * w[4]))
+        + mul_poly(&s[2 * g + 2], &(-w[4]))
+        + s[2 * g + 3].clone()
+}
