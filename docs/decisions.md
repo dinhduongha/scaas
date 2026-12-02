@@ -3434,6 +3434,32 @@ Change (owner 2026-11-07, as specified 2026-11-09 in the T66b spec §2; status: 
 Change (2026-11-11, Fable review A-2; controller call under the owner's leave; status: BUILT on branch `ua-mtx-fix-contracts`, UNAUDITED): the "native `from` with code" refusal of `operatorTransfer` reads `SigCheck.isContract`, as the rest of the tree does: an EIP-7702 designator account is an EOA ([CTR-UA-24](#ctr-ua-24--eip-7702-eoas-are-native-classify-by-code)) and stays within the operator's reach. Before, one 7702 authorization put any EOA holder out of it while it kept transacting by signature. Test: `test/as/OperatorTransfer.t.sol` `test_designatorFromIsAnEoa`.
 Change (owner 2026-11-13, [CTR-GOV-28](#CTR-GOV-28)'s Change; status: BUILT, build 3zb + 3zc, branch `burner-wrap-caps`; UNAUDITED): the holder's direct entry carries the chain word, checked after the caller and before any write: `operatorTransfer(bytes32 from, bytes32 to, uint256 amount, bytes32 ref, bytes32 chainUid_)`; `UAOperatorTransfer` signs `bytes32 chainUid` after its own fields.
 
+<a id="ARCH-POS-36"></a>
+### ARCH-POS-36 — Which model writes what: Fable writes every spec, Opus does mechanical work; the reviewer is never the writer
+- old: — · status: current · owner: yes · date: 2026-12-02 · normative: decisions.md#ARCH-POS-36 · superseded-by: —
+
+**Rule.** The agent that writes a piece of work is chosen by what an error in it costs:
+
+| Work | Writer |
+|---|---|
+| Every spec, and every fix or rewrite of a spec (a review's findings included) | Fable |
+| Code inventories, research notes that collect facts, plans built from a settled spec, fixes of well-defined findings, doc edits | Opus |
+| Code written from a plan, red test first | Opus (audited by Fable afterwards) |
+| Review, audit, adjudication | Fable, a fresh agent that did not write the work; Codex as well where the review rules call for it |
+
+The reviewer is never the writer. A cryptography spec is reviewed in two tiers: a fresh Fable agent, then Codex. A plan
+states the **required properties** of an interface and the tests that check them, never hand-written function signatures
+or struct layouts; signatures are fixed in code, test first.
+**Measure.** Each review's `STATUS.md` records the writer's model, the rounds to clean and the P0–P2 count per round.
+**Why.** The anonymity O4 L0 spec, written and fixed by Opus, did not converge under Codex (P2 5, 7, 6, 8 over rounds R6–R9),
+and most new P2 came from interface detail the fixes themselves added; Fable as reviewer and auditor found real defects
+(the zether-prover early audit, the O4 rows).
+**Cost if wrong.** A slower, costlier writer on mechanical work; or, the other way, review rounds that do not converge on
+work whose errors lose value or leak secrets.
+**Source.** Owner 2026-12-02 (through the controller): if a spec still fails review and must be rewritten, Fable writes it
+and another Fable agent reviews it; the owner approved the table above, asked that it always apply, and then widened the
+first row: every spec is written by Fable.
+
 <a id="CTR-GOV-21"></a>
 ### CTR-GOV-21 — TAX: bit 23, the regulated kinds, any holder, granted with the issuer seat, not delay-relaxed
 - old: — · status: current · owner: yes · date: 2026-11-06 · normative: decisions.md#CTR-GOV-21 · superseded-by: —
