@@ -53,8 +53,6 @@ contract OpenFactory is IOpenFactory, UAAdmin {
     /// @dev The longest notice period (review 5g-Z2 P2-4): near `2^64` every `deployTokenImplementation` would overflow
     ///      `usableFrom` and brick the catalogue.
     uint64 public constant MAX_NOTICE_PERIOD = 30 days;
-    /// @dev EIP-2935's history contract, queried with a raw 32-byte block number (chain-neutral spec §3.1, Fable P3-2).
-    address internal constant HISTORY = 0x0000F90827F1C53a10cb7A02335B175320002935;
     /// @dev The approval key's tag per deploy domain (spec §5.6 table).
     bytes32 private constant _TAG_TOKEN = keccak256("scaas.factory.release.token");
     bytes32 private constant _TAG_DEX = keccak256("scaas.factory.release.dex");
@@ -148,7 +146,8 @@ contract OpenFactory is IOpenFactory, UAAdmin {
 
     // ------------------------------------------------------------------ the chain (chain-neutral spec §3.1)
 
-    /// @notice Admin only (direct: before it there is no router), once. `chainUid_` must equal the genesis hash whenever the EVM can prove it
+    /// @notice Admin only (direct: before it there is no router), once. `chainUid_` must equal the derived word of the
+    ///         genesis hash and `block.chainid` (`ChainUid.derive`, NET-ALL-22) whenever the EVM can prove the genesis
     ///         (`BLOCKHASH(0)` within 256 blocks, else EIP-2935; no answer is nothing to compare); a reference block
     ///         `refBlock ≠ 0` must have the hash `refHash` on this chain (no answer is a mismatch), which ties the
     ///         transaction to this chain against a sibling with the same chain id (Fable P1-1); a router has the code
@@ -165,13 +164,8 @@ contract OpenFactory is IOpenFactory, UAAdmin {
         if (chainUid != bytes32(0)) revert ChainAlreadyConfigured();
         if (chainUid_ == bytes32(0)) revert ChainUidZero();
         if (noticePeriod_ > MAX_NOTICE_PERIOD) revert NoticePeriodTooLong(noticePeriod_);
-        bytes32 g = block.number <= 256 ? blockhash(0) : _history(0);
-        if (g != bytes32(0) && g != chainUid_) revert ChainUidNotGenesis(chainUid_, g);
-        if (refBlock != 0) {
-            bytes32 a = blockhash(refBlock);
-            if (a == bytes32(0)) a = _history(refBlock);
-            if (a == bytes32(0) || a != refHash) revert RefBlockMismatch(refBlock, refHash, a);
-        }
+        // the genesis (derived word, NET-ALL-22) and the reference block: `OpenFactoryLib` (the size split, owner 2026-12-02)
+        OpenFactoryLib.checkChain(chainUid_, refBlock, refHash);
         // the router's code hash, chain, registry, clone hash and `factory()` (G-3): `OpenFactoryLib` (the size split)
         if (govRouter_ != address(0)) {
             OpenFactoryLib.checkRouter(govRouter_, govRouterCodeHash, chainUid_, address(this));
@@ -1072,12 +1066,6 @@ contract OpenFactory is IOpenFactory, UAAdmin {
     function _requireChainUid(address target, bytes32 expected) private view {
         (bool ok, uint256 got) = _word(target, bytes4(keccak256("chainUid()")));
         if (!ok || bytes32(got) != expected) revert ChainUidMismatch(expected, ok ? bytes32(got) : bytes32(0));
-    }
-
-    /// @dev EIP-2935's answer for block `n`: a revert or a return of another length is no answer (0).
-    function _history(uint256 n) private view returns (bytes32 h) {
-        (bool ok, bytes memory r) = HISTORY.staticcall(abi.encode(n));
-        if (ok && r.length == 32) h = abi.decode(r, (bytes32));
     }
 
     /// @dev The creator's UA id (S3): the direct caller, `pad(msg.sender)`; from the chain's router (its one-time

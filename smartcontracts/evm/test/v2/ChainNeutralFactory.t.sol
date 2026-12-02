@@ -16,6 +16,7 @@ import {RelayFeeRouter} from "../../src/metatx/RelayFeeRouter.sol";
 import {SmartKeyAccountFactory} from "../../src/account/SmartKeyAccountFactory.sol";
 import {ComplianceRegistry} from "../../src/regulated/ComplianceRegistry.sol";
 import {SigCheck} from "../../src/common/SigCheck.sol";
+import {ChainUid} from "../../src/common/ChainUid.sol";
 import {MockERC20, StubUARegistry} from "../helpers/Mocks.sol";
 import {Catalogue, plainEnv} from "../helpers/Catalogue.sol";
 import {EnvKit} from "../helpers/EnvKit.sol";
@@ -115,31 +116,57 @@ contract ChainNeutralFactoryTest is Test {
         vm.stopPrank();
     }
 
-    /// Within 256 blocks of genesis `BLOCKHASH(0)` proves it: another value is refused.
-    function test_configureChain_genesisProvableByBlockhash() public {
-        OpenFactory g = new OpenFactory(nid(registrar));
+    /// The harness's "no answer" (chain-uid-derived plan T2): `vm.setBlockhash(0, 0)` makes `BLOCKHASH(0)` answer zero
+    /// under `isolate = true`, and history slot 0 cleared makes EIP-2935 answer zero past block 256, so any non-zero word
+    /// is accepted; each beside its control (the same source seeded refuses another word).
+    function test_configureChain_noAnswerWhenBothSourcesCleared() public {
         vm.roll(200);
-        vm.setBlockhash(0, UID_);
+        vm.setBlockhash(0, keccak256("genesis"));
+        OpenFactory g = new OpenFactory(nid(registrar));
         vm.prank(registrar);
-        vm.expectRevert(abi.encodeWithSelector(IOpenFactory.ChainUidNotGenesis.selector, keccak256("other"), UID_));
+        vm.expectPartialRevert(IOpenFactory.ChainUidNotGenesis.selector); // control: BLOCKHASH(0) answers
         g.configureChain(keccak256("other"), 0, address(0), bytes32(0), 0, bytes32(0));
-        _configure(g, UID_, 0, bytes32(0));
-        assertEq(g.chainUid(), UID_);
+        vm.setBlockhash(0, bytes32(0));
+        _configure(g, keccak256("other"), 0, bytes32(0));
+        assertEq(g.chainUid(), keccak256("other"));
+        vm.roll(1000);
+        vm.store(HISTORY, bytes32(0), keccak256("genesis"));
+        OpenFactory h = new OpenFactory(nid(registrar));
+        vm.prank(registrar);
+        vm.expectPartialRevert(IOpenFactory.ChainUidNotGenesis.selector); // control: EIP-2935 answers
+        h.configureChain(keccak256("other"), 0, address(0), bytes32(0), 0, bytes32(0));
+        vm.store(HISTORY, bytes32(0), bytes32(0));
+        _configure(h, keccak256("other"), 0, bytes32(0));
+        assertEq(h.chainUid(), keccak256("other"));
     }
 
-    /// Past 256 blocks, EIP-2935 (raw 32-byte input): an answer must match; a revert, a short answer or no contract is
-    /// nothing to compare (Fable P3-2).
+    /// NET-ALL-22: within 256 blocks of genesis `BLOCKHASH(0)` proves it, and the word must be its derived word for
+    /// `block.chainid` (the SCaaS testnet's KAT row): the raw genesis hash and the derived word of another chain id are
+    /// refused with the expected word.
+    function test_configureChain_genesisProvableByBlockhash() public {
+        (bytes32 g0, uint256 id, bytes32 want) = _kat();
+        vm.chainId(id);
+        vm.roll(200);
+        vm.setBlockhash(0, g0);
+        assertEq(ChainUid.derive(g0, block.chainid), want, "the KAT");
+        _refusedThenDerived(new OpenFactory(nid(registrar)), g0, want);
+    }
+
+    /// Past 256 blocks, EIP-2935 (raw 32-byte input): an answer is the genesis, the word its derived word; a revert, a
+    /// short answer or no contract is nothing to compare (Fable P3-2).
     function test_configureChain_genesisByHistory() public {
+        (bytes32 g0, uint256 id, bytes32 want) = _kat();
+        vm.chainId(id);
         vm.roll(1000);
         HistoryStub hs = new HistoryStub();
         vm.etch(HISTORY, address(hs).code);
-        HistoryStub(HISTORY).set(UID_, 0);
+        HistoryStub(HISTORY).set(g0, 0);
         OpenFactory g = new OpenFactory(nid(registrar));
         vm.prank(registrar);
-        vm.expectRevert(abi.encodeWithSelector(IOpenFactory.ChainUidNotGenesis.selector, keccak256("other"), UID_));
+        vm.expectRevert(abi.encodeWithSelector(IOpenFactory.ChainUidNotGenesis.selector, keccak256("other"), want));
         g.configureChain(keccak256("other"), 0, address(0), bytes32(0), 0, bytes32(0));
         for (uint8 m = 1; m <= 2; ++m) {
-            HistoryStub(HISTORY).set(UID_, m);
+            HistoryStub(HISTORY).set(g0, m);
             OpenFactory gm = new OpenFactory(nid(registrar));
             _configure(gm, keccak256("other"), 0, bytes32(0)); // nothing to compare: accepted
             assertEq(gm.chainUid(), keccak256("other"));
@@ -148,8 +175,31 @@ contract ChainNeutralFactoryTest is Test {
         OpenFactory g3 = new OpenFactory(nid(registrar));
         _configure(g3, keccak256("other"), 0, bytes32(0)); // no history contract: nothing to compare
         vm.etch(HISTORY, address(hs).code);
-        HistoryStub(HISTORY).set(UID_, 0);
-        _configure(g, UID_, 0, bytes32(0)); // positive control: the matching answer
+        HistoryStub(HISTORY).set(g0, 0);
+        _refusedThenDerived(g, g0, want);
+    }
+
+    /// The KAT's SCaaS testnet row (smartcontracts/vectors/chainuid/chain_uid.json): its genesis, chain id and word.
+    function _kat() internal view returns (bytes32 g0, uint256 id, bytes32 want) {
+        string memory j = vm.readFile("../vectors/chainuid/chain_uid.json");
+        assertEq(vm.parseJsonString(j, ".rows[0].name"), "scaas-testnet");
+        g0 = vm.parseJsonBytes32(j, ".rows[0].genesisHash");
+        id = uint256(vm.parseJsonBytes32(j, ".rows[0].chainId"));
+        want = vm.parseJsonBytes32(j, ".rows[0].chainUid");
+    }
+
+    /// The raw genesis and another chain id's word refused (`ChainUidNotGenesis(given, expected)`), the derived word
+    /// accepted.
+    function _refusedThenDerived(OpenFactory g, bytes32 g0, bytes32 want) internal {
+        vm.prank(registrar);
+        vm.expectRevert(abi.encodeWithSelector(IOpenFactory.ChainUidNotGenesis.selector, g0, want));
+        g.configureChain(g0, 0, address(0), bytes32(0), 0, bytes32(0));
+        bytes32 other = ChainUid.derive(g0, block.chainid + 1);
+        vm.prank(registrar);
+        vm.expectRevert(abi.encodeWithSelector(IOpenFactory.ChainUidNotGenesis.selector, other, want));
+        g.configureChain(other, 0, address(0), bytes32(0), 0, bytes32(0));
+        _configure(g, want, 0, bytes32(0));
+        assertEq(g.chainUid(), want);
     }
 
     /// A supplied reference block must have that hash on this chain (Fable P1-1); no answer is a mismatch.
