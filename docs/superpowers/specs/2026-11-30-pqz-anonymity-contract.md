@@ -548,7 +548,7 @@ exception to CTR-AS-07, which governs credits to others); payout 2 runs op 1's c
 included, and a refusal leaves payout 1. **The cooperative exit** (Codex S-12, Fable F8-4; controller call 127, as
 the Zether anonymity spec's ZAP-22): the proof and `poolAuth` are separate inputs, so a note's owner and the deposit's
 depositor can ragequit together: the owner proves over the statement (under `C0` its key chain, §7.6 of the core) and
-hands the proof to the depositor, who signs `poolAuth` over `proofHash`; the payout is the depositor's; the SDK builds the cooperative
+hands the proof with the complete typed operation (PQP-116) to the depositor, who signs `poolAuth` over `proofHash`; the payout is the depositor's; the SDK builds the cooperative
 exit with payout 1 only (a hidden payout would have the owner build the depositor's credit and its seal, PQP-64; not
 offered). Two separate refusals: the owner's facade proves only after its confirmation (PQP-114) and refuses
 other terms (`Argument`, no proof), and the token refuses the proof without the depositor's `poolAuth`
@@ -569,7 +569,9 @@ notes it owns: a deposit for another owner has no ragequit by its depositor alon
 ragequit); the note's owner and the depositor can ragequit it together (PQP-30's cooperative exit, as the Zether
 anonymity spec's ZAP-22). Nullifier `C_10(ρ, nk)` (PQP-11).
 
-<a id="PQP-33"></a>**PQP-33 — `CREATOR`** (option): one hop, every note ragequittable by its depositor.
+<a id="PQP-33"></a>**PQP-33 — `CREATOR`** (option): one hop, every note ragequittable by its depositor with the live note's
+complete opening (always on the `β = 1` path the wallet sets; a kept successor of a `β = 0` delivery takes a free `ρ′`
+the depositor lacks; Codex U-15, controller call 151).
 
 - A deposit for another owner sets `β = 1` (hidden: in the commitment; public: `passed`; the wallet's duty; a depositor
   that sets 0 loses only its own ragequit).

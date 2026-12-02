@@ -61,7 +61,7 @@ branches per token** (owner 2026-12-02, the overview's ruling 14, option O4): `p
 `fvkSeed = HKDF-SHA256(ikm = poolSeed, salt = ∅, info = "SCAAS-ZAP-FVK-V1" ‖ chainUid ‖ token(20), L = 32)` the full
 view branch, `ivkSeed = HKDF-SHA256(ikm = fvkSeed, salt = ∅, info = "SCAAS-ZAP-IVK-V1", L = 32)` the incoming one; so a
 view key is per token (Q3). The spend secret `ask = F_poolSeed("SCAAS-ZAP-ASK-V1" ‖ chainUid ‖ token(20))`; the
-nullifier key `nk = F_fvkSeed("SCAAS-ZAP-NK-V1")`, one per UA and token; the diversifier `d_0 =
+nullifier key `nk = F_fvkSeed("SCAAS-ZAP-NK-V1")`, one per UA, token and seed (ZAP-28; Codex T-2, Fable F10-4); the diversifier `d_0 =
 F_ivkSeed("SCAAS-ZAP-ADDR-V1" ‖ u32be(0))` for own notes and, for a receiving address `k ≥ 1` (gap limit 20 per
 payment KEM version), `d_k = F_{ivkSeed_v}("SCAAS-ZAP-ADDR-V1" ‖ u32be(k))` with `ivkSeed_v = HKDF-SHA256(ikm = ivkSeed, salt = ∅, info =
 "SCAAS-ZAP-IVK-VER-V1" ‖ u64be(kemVersion), L = 32)`, the incoming branch of that payment KEM version (owner
@@ -105,11 +105,19 @@ commit-reveal, CTR-ZTH-50, and from the full record otherwise, `C_out − s·H_p
 and `R`'s salt, CTR-ZTH-30, as the sender's recovery of any full-record transfer; spec review R-10; public: the
 denomination), the owner (own `a_0`; under `CREATOR` for a deposit for another owner, `a ‖ passed` from the
 creator memo, which the wallet finds by opening each delivery record's memo for that record's leaf, one AEAD each;
-spec review A-7), then `ρ`, and check the leaf in the leaf pages. (2) Each note's line, followed only with its owner's
-nullifier material (Codex T-3): under `LINEAGE` the owner's `nk` (the spend handle or a full key of the owner's seed),
-so a deposit for another owner is recorded as an outgoing deposit (label, value, payee, leaf) and not traversed by its
-depositor, which lacks the payee's `nk` and for which an unmatched nullifier would prove nothing; under `CREATOR` the
-line's `ρ`. Compute its `nf` from `nsec`
+spec review A-7), then `ρ`, and check the leaf in the leaf pages. **An outgoing deposit** (Codex U-3, Fable F10-1;
+controller call 146): under `LINEAGE` a deposit whose leaf does not rebuild with `a_0` is a deposit for another owner
+(no creator memo under `LINEAGE`, ZAP-55, and its `ρ` takes the payee's address, so the seed cannot rebuild it); it is
+restored by its public identity, the label, the value and the record's leaf index, its payee (UA, request, address)
+and its opening from the sealed store when present, else `unknown`; it is not a read fault (the leaf is state, read
+under the decryption-read rule); under `CREATOR` the payee's address and the opening come from the creator memo and
+the payee's UA and request from the sealed store, else `unknown`; no byte format changes. (2) Each note's line,
+followed only with its owner's nullifier material (Codex T-3): under `LINEAGE` the owner's `nk` (the spend handle or a
+full key of the owner's seed), so an outgoing deposit is not traversed by its depositor, which lacks the payee's `nk`
+and for which an unmatched nullifier would prove nothing; under `CREATOR` the line's `ρ`. Each part follows the seed's
+role (ZAP-28; Codex U-5): the deposit's reconstruction the building seed, the delivery's opening the seed whose KEM
+version it was sealed to, the traversal the seed whose `nk` owns the note, so a deposit member B builds on member A's
+request is B's outgoing deposit and A's received note. Compute its `nf` from `nsec`
 and the index and find it in the `poolSpends` pages (ZAP-8), its kind read:
 the change leaf, `v′ = v − w − fee` with `w` from the record (kind 1) or `w = wMemo − hash2(WMEMO, nsec,
 changeLeaf)`, `changeLeaf = leaves[changeIndex]` from the pages (kind 3, ZAP-64); the owner first (`a`, or for a `CREATOR` in-pool transfer the creator memo of the change leaf's
@@ -117,10 +125,18 @@ delivery record), then `ρ′` per the rules above (under `CREATOR` it takes the
 (spec review A-6); received
 hidden credits from the `poolSpends` pages, kind 3 records whose `Y_rcpt` is the
 wallet's key, opened as any incoming
-transfer (the aggregate `pending` does not give them apart after a roll-over). A test on a fresh install recovers, on a
+transfer (the aggregate `pending` does not give them apart after a roll-over), the amount by the Zether account's read
+key (the spend handle) or from a spend the handle reads (its own hidden withdraw's `w` by `wMemo`); a view handle holds
+no account read key, so a credit paid from an unrelated note shows with its amount `unknown` (Codex U-13; controller
+call 150). A test on a fresh install recovers, on a
 BUNDLE and a COMPACT token: a hidden deposit, two partial withdraws (one of them hidden-amount) and a ragequit; a
 received note after one partial withdraw; under `CREATOR` a deposit for another owner, the payee's partial withdraw and
-the creator's ragequit of the change; a public deposit by a non-Zether SIGNING UA for another owner under `CREATOR`,
+the creator's ragequit of the change; under `LINEAGE` a deposit for another owner on a private third-party request,
+restored from the seed alone: shown outgoing with its label, value and leaf index, the payee `unknown`, no read fault
+(Codex U-3, Fable F10-1); member B's deposit on member A's request of a two-seed `msig`: B's restore shows it
+outgoing, A's finds and follows it, each member's own self-deposit outside the other's (Codex U-5); a hidden credit
+from an unrelated note: its amount recovered by the spend handle and `unknown` on the full pool handle alone (Codex
+U-13); a public deposit by a non-Zether SIGNING UA for another owner under `CREATOR`,
 its opening recovered after reinstall (Codex ALL-11); a hidden credit received before a roll-over. The test's node
 serves no logs and records every request; ZAP-56's privacy check runs on that record.
 
@@ -283,7 +299,7 @@ rebuild with `a_k`) returns per accepted note its position, `v`, `label`, `passe
 secret-derived value it returns, for matching in the spend pages (none on an incoming handle, ZAP-87); **`poolRecover`** (the spend and full handles; the recovery above: own deposits (on a full handle an own hidden deposit's
 value excepted, ZAP-87),
 each note's line with `ρ′`, `wMemo`'s inverse, the creator memo's open checked against the leaf, received hidden
-credits) returns positions, values, labels, `passed`, `k`, the nullifiers the traversal matches and a recovered `w`,
+credits, their amounts as (3) says; outgoing deposits by their public identity) returns positions, values, labels, `passed`, `k`, the nullifiers the traversal matches and a recovered `w`,
 never `ρ`, `ρ′`, `nsec`, an owner `a` or a pad; **`poolImport`** takes a replacement opening (ZAP-76's wire form),
 checks it as ZAP-54 says, keeps it in the vault and returns its position and `v`; **`zetherPoolLinkRead`** (the
 auditor's handle; review X-3) takes a spend record's location (`chainUid`, `token`, its position in the `poolSpends`
@@ -316,7 +332,7 @@ wallet rules:
 | payment KEM version of a group UA (an `msig`, `0x0110`–`0x0113`, `0x0121`; controller call 87, review R5-X-3) | before any participant signs the `UAPaymentKemRecord`: ZAP-53's custody terms, that the version is derived from the seed of the participant whose wallet builds it, who alone opens and spends what is paid to it, and who can spend, recover and ragequit; that the group registers it by its explicit choice, never by default |
 | published payment request (owner 2026-12-02) | the chain, the token, the version and `k`; that the request is public, serves every payer and payment, has no amount and no expiry, and cannot be withdrawn (write-once); that it shows everyone that this UA receives this token through the pool (review R3-X-4); that payers using it pay one address (ZAP-52's payer-linking); under a dedicated version, the dedication it falls under (ZAP-87) |
 | custody attestation | the `msig`, the member, the role and the record it attests; for role 3, that everything paid to the published address is spent by that member alone (ruling 5; review R3-X-2) |
-| view key export (ZAP-87; confirmed, not signed) | the tier, the UA and the token; in general terms, drawn from the overview's known disclosures (§11's list; owner 2026-12-02, option a: honest and general, no enumeration beyond it): an incoming key, the notes at the UA's addresses on that token under its scope whose delivery or replacement opening its holder has and, under `CREATOR`, the withdraws of those notes with, by path, their amounts and change and the later hops whose secret it has; a full key, the notes, withdraws, changes and hidden amounts on that token of this seed (on a group UA, this member's or participant's seed only; Codex T-2), past and future, and that a guessed amount of an own hidden deposit can be confirmed from it; that a public ragequit can link the withdraw that made its change; for both, that more may be inferred from the key with public chain data; that an incoming key issues requests in the UA's name, so its holder can direct payments made on its requests away from the UA (a payer cannot check a request's address; review F-4); a per-version incoming key: its payment KEM version, the tokens the wallet dedicated it to (else every token that uses it), for each, from the sealed store, the dedication point (the block at which the version's `setPaymentKemKey` landed) and the earlier versions that still cover the token's history (late dedication, ZAP-87; display data, not in the bytes, controller call 75), and that nothing delivered under another version reaches it; the shared incoming and the full key: every version of this seed, later ones included (on an `msig` UA not a version another member's seed made, controller call 70), and the UA's deliveries on every other Zether pool token under them (review R2-Z-5); the dedication entries the bytes carry (controller call 71); all: that it cannot be revoked, that no withdraw is proved from it (no `ask`), and that the wallet's refusals on a view handle bind this API, not the exported bytes |
+| view key export (ZAP-87; confirmed, not signed) | the tier, the UA and the token; in general terms, drawn from the overview's known disclosures (§11's list; owner 2026-12-02, option a: honest and general, no enumeration beyond it): an incoming key, every note delivered to or opened for the UA's addresses of its scope and, under `CREATOR`, those notes' withdraws and the amounts and changes of those withdraws and of later steps of their lines; a full key, all an incoming key may and the withdraws, changes and hidden amounts on that token of every note this seed built or received and of their lines (on a group UA, this member's or participant's seed; Codex T-2, U-5), past and future, and that a guessed amount of an own hidden deposit can be confirmed from it; that a public ragequit can link earlier steps of its line (controller call 141 of the PQZ anonymity spec's §17); for both, that more may be inferred from the key with public chain data; that an incoming key issues requests in the UA's name, so its holder can direct payments made on its requests away from the UA (a payer cannot check a request's address; review F-4); a per-version incoming key: its payment KEM version, the tokens the wallet dedicated it to (else every token that uses it), for each, from the sealed store, the dedication point (the block at which the version's `setPaymentKemKey` landed) and the earlier versions that still cover the token's history (late dedication, ZAP-87; display data, not in the bytes, controller call 75), and that nothing delivered under another version reaches it; the shared incoming and the full key: every version of this seed, later ones included (on an `msig` UA not a version another member's seed made, controller call 70), and the UA's deliveries on every other Zether pool token under them (review R2-Z-5); the dedication entries the bytes carry (controller call 71); all: that it cannot be revoked, that no withdraw is proved from it (no `ask`), and that the wallet's refusals on a view handle bind this API, not the exported bytes |
 
 The withdraws are approved, not signed: the SDK's confirmation ([CLI-SDK-09](../../clients/scaas-sdk.md#CLI-SDK-09))
 shows the leg, the recipient, the amount (or "hidden" with its value, and whether the auditor reads it, ZAP-77's

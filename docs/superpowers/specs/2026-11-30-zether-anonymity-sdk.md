@@ -103,8 +103,10 @@ opened the record** (ZAP-53) equals `leaves[leafIndex]`. The pairing is cryptogr
 replacing E-4's request-log quarantine): a note made for an `a_k` learned from one request and delivered under another
 key version fails the leaf check and is dropped, with no device log, so a reinstall changes nothing (spec review E-4's
 linking stays closed). Residual, informational: a past payer can still send dust under the pair it was given; the
-label check below covers what is shown. A note whose nullifier is in the spend pages is followed to its change leaf as
-ZAP-53 (2) (spec review A-6) and dropped only when no leaf matches. **Before showing** a received note the wallet checks
+label check below covers what is shown. On a handle that returns the nullifier, a note whose nullifier is in the spend
+pages is followed to its change leaf as ZAP-53 (2) (spec review A-6) and dropped only when no leaf matches; on an
+incoming handle, which returns none, the note stays receipt-only (ZAP-78; Codex U-4, controller call 147 of the PQZ
+anonymity spec's §17). **Before showing** a received note the wallet checks
 its label in the pages it already holds (under `CHAIN_DERIVED` not `excluded` in the `poolDeposits` pages; under
 `NAMED_ASP` ZAP-26's spendability against the ASP window, not only its newest root) and shows that the note's exit
 depends on that label (spec review E-5); under `CREATOR` it shows the note as revocable by the label's depositor until
@@ -174,8 +176,8 @@ over 2^24, ZAP-17) or regular + state over the block (ZAP-48) is `GasAboveTxCap`
 | hidden deposit | `zether_anon_deposit_hidden` | token, amount, payee (a request, a payee UA whose published request the SDK reads and verifies, ZAP-56, or none for self), relayer and fee schedule (paid as `t.beneficiaryUA`) | the label and the leaf index | `AnonRequestForeign` (chain word or token, ZAP-55), `KemHashMismatch` (the request's `kemPk` against its `kemPkHash`, ZAP-56), `AnonRequestNone` (a payee UA with none published), `AnonRequestUnverified` (a published request that does not verify, ZAP-54) |
 | public deposit | `zether_anon_deposit_public` | token, denomination, payee (as the hidden deposit's: a request, a payee UA alone, or none for self; review R4-X-3) | the label and the leaf index | the hidden deposit's: `AnonRequestForeign`, `KemHashMismatch`, `AnonRequestNone`, `AnonRequestUnverified` |
 | withdraw | `zether_anon_withdraw` | token, note, leg (`PUBLIC` or `ZETHER`), recipient, amount, relayer and fee schedule, under `CREATOR` an in-pool payee's request | operation | `AnonRequestForeign`, `KemHashMismatch`; a self-relay only after the confirmation that names the link (ZAP-59) |
-| hidden-amount withdraw | `zether_anon_withdraw_hidden` | token, note, recipient Zether UA with its key `Y_rcpt` (from the recipient, ZAP-56), amount, relayer and fee schedule, `auditorCopy` (read under `OPTIONAL` only: the user's choice, included by default as PQZ's pool always carries it, PQP-35; under `FULL` the copy is always built, under `NONE` never; Fable F9-7) | operation | the same |
-| ragequit | `zether_anon_ragequit`; the cooperative exit (ZAP-22) as `zether_anon_ragequit_prove` (the owner: a proof over the statement digest, handed to the depositor) and `zether_anon_ragequit_sign` (the depositor) | token, note or label; for `…_prove` the two shown terms, the label's depositor and the note's value (ZAP-75); for `…_sign` the handoff | operation; `…_prove` returns the handoff: the public ragequit fields it proved over (`label`, `leafIndex`, `amount`, `nullifier`, `validUntilBlock`) and the proof, its fixed length checked, so a depositor's wallet sharing no private state with the owner's builds the entry from it (Codex T-7) | `HandoffMismatch` (`…_sign`, before it signs: a `label` whose record's depositor is not the signing UA, `leafIndex ≥ nextIndex`, a spent nullifier or one `≥ r`, an `amount` other than the value the depositor confirmed, a `validUntilBlock` already passed, or a proof of another length or failing locally against the statement rebuilt from these fields and the stored leaf) |
+| hidden-amount withdraw | `zether_anon_withdraw_hidden` | token, note, recipient Zether UA with its key `Y_rcpt` (from the recipient, ZAP-56), amount, relayer and fee schedule, `auditorCopy` (read under `OPTIONAL` only: the user's choice, included by default as PQZ's pool always carries it, PQP-35; under `FULL` the copy is always built, under `NONE` never; Fable F9-7), under `CREATOR` an optional change payee's request (an in-pool transfer of the change, `x = 1`, ZAP-33: the change owner and its delivery and creator memo built from it; it may name another UA than the credit's recipient; Codex U-16, controller call 152) | operation | the same (the change payee's request checked as the withdraw's) |
+| ragequit | `zether_anon_ragequit`; the cooperative exit (ZAP-22) as `zether_anon_ragequit_prove` (the owner: a proof over the statement digest, handed to the depositor) and `zether_anon_ragequit_sign` (the depositor) | token, note or label; for `…_prove` the two shown terms, the label's depositor and the note's value (ZAP-75); for `…_sign` the handoff | operation; `…_prove` returns the handoff: the public ragequit fields it proved over (`label`, `leafIndex`, `amount`, `nullifier`, `validUntilBlock`) and the proof, its fixed length checked, so a depositor's wallet sharing no private state with the owner's builds the entry from it (Codex T-7) | `HandoffMismatch` (`…_sign`, before it signs: a `label` whose record's depositor is not the signing UA, `leafIndex ≥ nextIndex`, a spent nullifier or one `≥ r`, an `amount` other than the value the depositor confirmed, a `validUntilBlock` already passed, or a proof of another length or failing locally against the statement rebuilt from these fields and the stored leaf, the local verifier applying the contract's proof-byte checks of ZAP-36 first: every evaluation and scalar `< r`, every point's encoding, curve and subgroup checks, the identity refused; Codex U-2, controller call 145) |
 | scanning | `zether_anon_scan`, `zether_anon_notes` | token; under `NAMED_ASP` each posted root's leaf list from the caller, with its size limit (ZAP-56) | notes and their states (ZAP-78) | `AspListRefused` (local, the list dropped, ZAP-56) |
 | a replacement opening | `zether_anon_import_opening` (payee), `zether_anon_resend_opening` (payer; the payee's `kemPk` from the payment request the payer kept with the deposit's record, never read again, call 64; review R2-Z-3) | token, the opening or the delivery's position | the merged note; the bytes for any off-chain channel | `OpeningRefused` (local only, ZAP-54) |
 | payment KEM version | `zether_anon_publish_kem` | own UA, version and, on the user's choice, the token it is dedicated to (ZAP-87) | operation (ZAP-54; the registry's `setPaymentKemKey`, relayed by the gateway's registry writes, NODE-GW-03); when that token has a published or a pending request, its republication under the version (one `setPaymentRequest`, confirmed by the user), sent once the version's record has landed (final by the chain's rule), shown as pending until it lands; declined or failed, the display keeps saying that payers by UA pay under the earlier version (controller calls 77, 80, 84) | — |
@@ -261,7 +263,8 @@ live until one lands); ZAP-60's re-prove rule (a `POOL_ROOT_STALE` while the own
 proof, the next relayer; the root gone: one re-prove).
 
 <a id="ZAP-78"></a>**ZAP-78 — Records, reads and quotes.** **Kept** in the open profile's sealed store, never in clear:
-each note with its line (ZAP-53's recovery), the labels and deposit records it holds, the checkpoints of ZAP-56,
+each note with its line (ZAP-53's recovery), each outgoing deposit for another owner (label, value, leaf index, the
+payee's UA, request and address, the opening; Fable F10-3), the labels and deposit records it holds, the checkpoints of ZAP-56,
 replacement openings (the vault, outside seed-only recovery, ZAP-54), each paid payment request with the payee's `kemPk`
 (the resend's key, call 64; review R3-X-2) and unrequested notes, apart; each signed `setPaymentRequest` as pending
 until it lands or is dead (the token's count passed its `seq`; controller call 80, review R4-C-1); a cosigner's
@@ -274,14 +277,19 @@ outside seed-only recovery: a wallet restored from the seed, and a view handle, 
 the import carried, and issue no request before (`KemDedicationsUnconfirmed`, controller call 71). **Note states** shown
 by `zether_anon_notes`: spendable; spendable using an older root, at risk; excluded, or no verified witness, with its exit
 (ZAP-26); revocable (`CREATOR`, by the named depositor); locked for another owner under an exclusion, with the
-cooperative exit (ZAP-46). **Scans by tier** (ruling 14, ZAP-87): the reads are ZAP-56's whole ordered pages for every
+cooperative exit (ZAP-46); outgoing, a deposit for another owner (payee or `unknown`, label, leaf index; under
+`LINEAGE` no exit by this wallet alone, the cooperative exit on the owner's handoff, ZAP-22; Fable F10-3, controller
+call 146 of the PQZ anonymity spec's §17). **Scans by tier** (ruling 14, ZAP-87): the reads are ZAP-56's whole ordered pages for every
 tier, so a watching device's reads equal the wallet's and tell a node nothing new. The **full** tier shows what the
 spend handle shows (every note and line, withdraws, changes, hidden amounts), except an own hidden deposit's value (Q5:
-its notes shown with their withdraws), and never a spendable state: its notes are shown as watched. **Display states**
+its notes shown with their withdraws) and a received hidden credit's amount it reads no spend for (below), and never a spendable state: its notes are shown as watched. **Display states**
 (Codex T-5): an own hidden deposit's original value is shown with the value the transfer-recovery path (ZAP-53 (1),
 by the Zether account seed) gives and the chain confirms, else `unknown` (no candidate: every view handle, since no
 export carries that seed), and so is every value of its line that depends on it; a later `w` read on that line from
-`wMemo` is shown `unverified` (no change-leaf check without `v`). The **incoming** tier shows the notes delivered to the UA's addresses (value, label, ZAP-56's
+`wMemo` is shown `unverified` (no change-leaf check without `v`), and a public withdraw's amount as its record states
+(the record is authenticated state; Codex U-12). A received hidden credit's amount is shown when the handle holds the
+Zether account's read key (the spend handle) or reads the spend that paid it (its own hidden withdraw's `w`), else
+`unknown` (ZAP-53 (3); Codex U-13). The **incoming** tier shows the notes delivered to the UA's addresses (value, label, ZAP-56's
 label checks) as "received; this handle does not report spend status", never as a balance (the handle returns no
 nullifier, so a withdrawn note would show at its old value; Codex S-14). **An unpassed delivery** (controller call 110 of the PQZ anonymity
 spec's §17, Codex L0 C-2): under `CREATOR` a delivered note whose leaf carries `passed = 0` (its right pair under

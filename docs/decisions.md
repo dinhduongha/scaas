@@ -1728,7 +1728,7 @@ spec's §17; the owner may override; owner: no; status: SPECIFIED):
   `poolSeed` and, beside it, the payment KEM root (a sibling derivation, not below `poolSeed`); the witness's sources
   by branch: `ask` from `poolSeed`, `nk` from `fvkSeed`, `d_0` from the unversioned `ivkSeed`, `d_k` from `ivkSeed_v`.
 - **PQZ's cooperative ragequit** (call 127; S-12, F8-4): as Zether's ZAP-22 / ZAP-46: under `LINEAGE` the depositor
-  alone has no ragequit of a note it does not own (qualified by call 135); the note's owner proves, the depositor signs `poolAuth`, the payout the
+  alone has no ragequit of a note it does not own (qualified by calls 135 and 151); the note's owner proves, the depositor signs `poolAuth`, the payout the
   depositor's; two separate refusals (the owner's facade, the token); the SDK offers it with payout 1 only.
 - **The auditor's read of a hidden Zether payout** (call 128; S-10): whenever the withdraw carries the copy, `OPTIONAL`
   included.
@@ -1739,10 +1739,11 @@ Change (controller, 2026-12-02, Codex's fourth L0 check and Fable's ninth round,
 spec's §17; the owner may override; owner: no; status: SPECIFIED; the owner's option-a rulings above unchanged):
 - **Known disclosures as upper bounds** (call 130; T-4, T-16, F9-5): what a holder may compute, depending on mode and
   path (examples, not exhaustive; an item can overstate a given case, never understate it); "may" with the condition
-  where it varies (a delivered or replacement opening held; a `β = 0` kept change's free `ρ′`; a successor's secret).
+  where it varies (a delivered or replacement opening held; a `β = 0` kept change's free `ρ′`; a successor's secret). The conditions are replaced
+  by call 141.
 - **Display states** (call 131; T-5): an own hidden deposit's original value `unknown` without a confirmed
   transfer-recovery value (every view handle), a later `w` on its line `unverified`; the option-a Change's "Q5's amount
-  is shown unverified by the API" reads as these two states.
+  is shown unverified by the API" reads as these two states. Owner: yes, 2026-12-02 (Q5 ok).
 - **Guarantee wording** (call 132; T-11–T-15, F9-1–F9-4): each assumption for the actual secret input; G2's exact-field
   test of the three exportable forms; G3 labelled-HKDF output separation with address and KEM checks apart; G4 / G5
   nullifier unpredictability without the mode's secret, holders of an opening excluded, address unlinkability for bare
@@ -1757,7 +1758,32 @@ spec's §17; the owner may override; owner: no; status: SPECIFIED; the owner's o
 - **Zether details** (calls 137–139; T-8, T-9, T-10, F9-7, F9-9): ZAP-23's immediate predecessor; the auditor reader's
   explicit `absent`; a named `auditorCopy` input; the `w`-range pair at circuits 0–15.
 - **`v1` exemption** (call 140; F9-6): PQP-51's label bump applies to a released relation; nothing was released under
-  `v1`, so the O4 key chain enters it.
+  `v1`, so the O4 key chain enters it. Replaced by call 143.
+
+Change (controller, 2026-12-02, Codex's fifth L0 check and Fable's tenth round,
+`scratchpad/anonymity-o4-review-20261202-1032/codex-L0-R5.md`, `fable-R10.md`; controller calls 141-153 of the PQZ
+spec's §17; the owner may override; owner: no; status: SPECIFIED; the owner's option-a rulings and the Q5 reading
+unchanged):
+- **Known disclosures, unconditional** (call 141; U-7, U-12, F10-6): each item a broad "may" with no condition; a full
+  key may compute everything an incoming key may for every note its seed built or received, on every pool or token
+  its KEM scope covers; call 130's path conditions withdrawn.
+- **Guarantee assumptions** (call 142; U-8 … U-11, F10-7): one assumptions paragraph per design (seed entropy;
+  labelled, one-way, mutually separated derivations from the BIP-39 seed, siblings and signing keys included; the
+  hash a PRF and one-way; KEM / AEAD IND-CCA; sound relations); each guarantee names its secret (PQZ's link: an
+  opening of the pending `linkCommit`; the `CREATOR` nullifier: `ρ`); nullifier rows vary only the mode's secret with
+  an equality control; tests are "exercised by".
+- **`v1`** (call 143; U-14, F10-5): the first implementation of the pool relations' proofs; the owner's process
+  applies to every later relation edit.
+- **Cooperative-exit handoff** (calls 144, 145; U-1, U-2, F10-2): the complete typed operation (PQZ); the local
+  verification applies the contract-equivalent proof-byte checks (both).
+- **Recovery and scope** (calls 146-150; U-3 … U-6, U-13, F10-1, F10-3, F10-4): an outgoing deposit restored by its
+  public identity, payee and opening from the memo or sealed store else `unknown`, an "outgoing" note state;
+  traversal and duplicate-nullifier checks only on handles that return the nullifier; scope by the seed's role
+  (builder, KEM custodian, note owner); a passed change's owner from the request when built, from the memo when
+  recovered; a Zether hidden credit's amount only with the account read key or a readable spend.
+- **Exits and inputs** (calls 151-153; U-15, U-16, F10-8): the unilateral `CREATOR` exit needs the live note's
+  complete opening; Zether's hidden-amount withdraw takes an optional change payee's request; PQP-114's step-1 row
+  carries the lock warning.
 
 **Source.** The O4 Change of 2026-12-02 above: owner answers to the watch-only note's §9 ([research/2026-12-02-pool-watch-only.md](research/2026-12-02-pool-watch-only.md)), its option O4 and questions Q2–Q7 as proposed.
 

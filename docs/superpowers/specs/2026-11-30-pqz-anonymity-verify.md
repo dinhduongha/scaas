@@ -40,12 +40,14 @@ label string whose Fiat–Shamir chain the pool transcript uses (review R2-X-2: 
 under an existing label refuses ("bump the version"), and the hash generator's `--check` runs before `gen_set.py
 --check`. **A relation change the row cannot see** (Codex L0 C-1; the owner 2026-12-02 removed the per-opTag constraint
 fingerprint of controller calls 109, 120–122): the ordered layout and the hash outputs do not move when only a private
-wire of a relation does, so the row does not detect it. That case is closed by process: any change to a relation released under a
-label (its vectors committed and the gate run) takes a new label and so a new pool id (the `proofSystemId`), new vectors in every client and the full gate (AGENTS.md
-"Cryptography"), and the per-opTag proof vectors (PQP-119) catch a prover that no longer matches the verifier.
-Residual, stated: a relation edit made with a forgotten label bump and consistently regenerated vectors is caught only
-by review. The `v1` labels are exempt from the bump once: nothing was built or released under `v1` (no relation,
-vector, gate run or deployment), so the O4 key chain enters `v1` (the L0/L1 plan's rework entry; Fable F9-6). At a set without a pool (`n2816-kmax65536`) the pool constants are zero and `PqzSet.HAS_POOL` is false
+wire of a relation does, so the row does not detect it. That case is closed by process: any change to a relation takes a new label and so a new pool id
+(the `proofSystemId`), new vectors in every client and the full gate (AGENTS.md "Cryptography"), and the per-opTag
+proof vectors (PQP-119) catch a prover that no longer matches the verifier. Residual, stated: a relation edit made
+with a forgotten label bump and consistently regenerated vectors is caught only by review. **`v1`** (controller call
+143, replacing call 140; Codex U-14, Fable F10-5): `v1` is the first implementation of the pool relations' proofs,
+the O4 key chain included; what exists under it before, on the unmerged `pqz-anonymity-build` branch (the hash rows,
+their KATs and the assigned ids), is hash rows, not relation-proof vectors. The process above applies to every
+relation edit after that first implementation (the L0/L1 plan's rework entry). At a set without a pool (`n2816-kmax65536`) the pool constants are zero and `PqzSet.HAS_POOL` is false
 (review X-9); there op 13 answers `…00`, a schedule holding `poolSelftestGas` is refused at start-up, and the start-up
 compare is skipped (review R2-P-3). Adding the pool constants moves `SET_DIGEST` for every PQZ token of the release (`ModuleMismatch`, a
 payment request's `setDigest`), which needs no migration while every chain is test-only; op 6's `SELFTEST` does not

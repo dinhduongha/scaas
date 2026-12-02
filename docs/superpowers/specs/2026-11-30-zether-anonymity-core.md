@@ -47,8 +47,11 @@ derivations (own deposits' `ρ`, change `ρ′`, `wMemo`'s masks, the creator me
 spend handle): the BIP-39 seed for the UA, so `poolSeed` (`ask`; below it, per token, `fvkSeed`, below that `ivkSeed`
 and every `ivkSeed_v`) and the payment KEM root, a sibling of `poolSeed` derived from the BIP-39 seed (ZAP-54's path),
 never below it (Codex S-5, Fable F8-7); on an `msig` or a group-key UA (MuSig2, FROST, `bls12381-multi`) every tier is
-the exporting member's or participant's seed's, and so are the history it shows and its export confirmation: another
-seed's deposits, versions and `LINEAGE` lines are outside it (ZAP-53; Codex T-2). The address branches are per token,
+the exporting member's or participant's seed's, and what it covers follows the role of that seed (Codex U-5,
+controller call 148 of the PQZ anonymity spec's §17): a deposit's reconstruction (its `ρ`, creator memo and outgoing
+record) the seed that built it, a delivery's opening the seed whose payment KEM version it was sealed to, a line's
+traversal the seed whose `nk` owns the note; so a deposit member B builds on a request member A issued is B's outgoing
+deposit and A's received note, which A's keys open and follow (ZAP-53; Codex T-2). The address branches are per token,
 the payment KEM seeds per UA and version: the scope of the addresses a key issues (its token) is not the scope of the
 deliveries its KEM seeds open (every Zether pool token under its versions; ZAP-87). **Any
 inference from the tier's material plus public chain data and the deliveries and openings it can decrypt is possible;
@@ -64,62 +67,71 @@ under. The opening, field by field (Codex T-1): an own deposit's `ρ` from `fvkS
 `ρ′` (`LINEAGE`, and under `CREATOR` `ρ′_free` for a `passed = 0` note) from `fvkSeed`'s change row (ZAP-53); a
 chained `ρ′ = hash2(RHO, ρ, 0)` (a `passed = 1` note, ZAP-33) from the spent note's `ρ`, whatever that `ρ`'s source;
 a change's owner the spent note's own `a`, with its actual diversifier (a kept successor of a received note keeps the
-receiving `d_k`), an in-pool transfer's `owner2` the payee's `a_k` from its request; a received note's opening from its
+receiving `d_k`), an in-pool transfer's `owner2` the payee's `a_k` from its request when the payer builds it and from the change leaf's
+creator memo when recovered (ZAP-53 (2); Codex U-6, controller call 149); a received note's opening from its
 authenticated delivery (opened with its version's payment KEM seed, below the KEM root; ZAP-55) or an imported opening
 (ZAP-54's import), its `ρ` chosen by its sender; an own hidden deposit's original `v` from the transfer recovery of
 ZAP-53 (1) (`R` with the memo or `s`, CTR-ZTH-30, CTR-ZTH-50), a public deposit's from its denomination, a change value
 from its spend (`v − w − fee`).
 
 **Guarantees** (owner 2026-12-02, recorded with call 118 of the PQZ anonymity spec's §17, its tables withdrawn):
-what a tier **cannot compute** from its material, each with its assumption and its test; computability only, never a
-claim about what a holder learns from public data.
+what a tier **cannot compute** from its material, each naming the secret it rests on; computability only, never a
+claim about what a holder learns from public data. **Assumptions**, stated once for G1–G6 (controller call 142 of the
+PQZ anonymity spec's §17; Codex U-10): (A1) the BIP-39 seed has full entropy; (A2) every derivation branch from the
+BIP-39 seed is a labelled derivation whose outputs are one-way and mutually separated: `poolSeed` and `ask` on its own
+branch, per token `fvkSeed`, `ivkSeed`, each `ivkSeed_v`, the payment KEM root and each version's seed (labelled
+HKDF-SHA256, ZAP-53, ZAP-54's path), the Zether account key, and the UA's signing keys (their own derivation paths):
+any set of outputs gives no output not derived below it (no parent, no sibling, no signing key); (A3)
+Poseidon's `hash2` is a PRF in a secret input and one-way in each tag the key chain uses (`ak = hash2(AK, ask, 0)`
+gives no `ask`, `o = hash2(IVK, ak, nk)` neither `ak` nor `nk`); (A4) the hybrid KEM and its AEAD are IND-CCA (ZAP-55);
+(A5) the circuits and Σ links are sound (§6 to §8), so an accepted proof has a witness meeting every constraint. Each
+guarantee's tests are what exercises it: each can fail on the defect it names; none proves the guarantee.
 
-- **G1** No view key computes a withdraw proof or a `LINEAGE` ragequit proof, and none signs: each proof proves the
-  chain from `ask`, which no view tier holds, and the UA's signing keys are not pool material. Assumption: `ak =
-  hash2(AK, ask, 0)` is one-way and the circuit binds the key chain. Test: the wrong-`ask` witnesses (a complete
-  witness with a wrong `ask` and the correct `ak`, refused by the intact circuit) and their drop-the-constraint
-  mutants: `cheat_ak` (the L0 plan's Task 8), `cheat_h_ak` at circuits 0–15 (Task 10), `cheat_rq_ak` at 16 (Task
-  11); the signing keys' absence by G2's field test.
-- **G2** No tier computes a higher tier's key: an incoming key no `nk`, `ak` or `ask`, a full key no `ask`.
-  Assumption: `o = hash2(IVK, ak, nk)` one-way in `ak` and `nk`, `ak` one-way in `ask`, HKDF one-way from `poolSeed`
-  to `fvkSeed` to `ivkSeed`. Test (new): `view_key_fields_by_tier` (Codex T-11, Fable F9-3): the exact serialized
-  fields of ZAP-87's three exportable forms, shared incoming (scope 0), per-version incoming (scope 1: `ivkSeed_v` and
-  that version's KEM seed, never `ivkSeed` or the KEM root) and full, each field equal to its value computed
-  independently from the derivation rows and none a value of a higher tier or scope or a signing key; the spend
-  handle, which has no wire form, issues each form and is the positive control (§14 of the overview; ZAP-76's L3
-  tests).
+- **G1** No view key computes a withdraw proof or a `LINEAGE` ragequit proof, and none signs. The secret: `ask` (A5
+  binds the key chain, A3 keeps `ask` behind `ak`, A2 keeps it out of every view tier's material); signing, the
+  signing keys (A2). Exercised by: the wrong-`ask` witnesses (a complete witness with a wrong `ask` and the correct
+  `ak`, refused by the intact circuit) and their single-edge mutants: `cheat_ak` (the L0 plan's Task 8), `cheat_h_ak`
+  at circuits 0–15 (Task 10), `cheat_rq_ak` at 16 (Task 11), with the chain's `IVK` and `OWNER` bindings (ZAP-73's
+  negatives); the signing keys' absence by G2's field test.
+- **G2** No tier computes a higher tier's key: an incoming key no `nk`, `ak` or `ask`, a full key no `ask`. The secret:
+  `nk` and `fvkSeed` (outputs beside and above the incoming material, A2), `ak` behind `o` (A3), `ask` (`poolSeed`'s
+  output above `fvkSeed`, A2; behind `ak`, A3). Exercised by (new): `view_key_fields_by_tier` (Codex T-11, Fable
+  F9-3): the exact serialized fields of ZAP-87's three exportable forms, shared incoming (scope 0), per-version incoming
+  (scope 1: `ivkSeed_v` and that version's KEM seed, never `ivkSeed` or the KEM root) and full, each field equal to its
+  value computed independently from the derivation rows and none a value of a higher tier or scope or a signing key;
+  the spend handle, which has no wire form, issues each form and is the positive control (§14 of the overview;
+  ZAP-76's L3 tests).
 - **G3** A per-version incoming key computes neither the root `ivkSeed`, the KEM root nor another version's
-  `ivkSeed_v` or KEM seed. Assumption: HKDF one-way from the root to each version (review Z-1), and labelled-HKDF
-  output separation: outputs under distinct labels (another version number, the address and the KEM branch) are
-  independent, so one version's outputs give no sibling's (Codex T-12). Test: the address derivation and the KEM
-  opening checked independently, each with a same-version control: the derivation and cross-version address rows
-  (one `k` under two versions gives two addresses; a version-`v` handle rebuilds its own `a_k` and no other
-  version's), and the delivery rows (a per-version key opens its own version's delivery and nothing delivered under
-  another; the shared key opens both); G2's field test at scope 1; §14's scope test.
+  `ivkSeed_v` or KEM seed. The secret: those parent and sibling outputs (A2; review Z-1, Codex T-12). Exercised by:
+  the address derivation and the KEM opening checked independently, each with a same-version control: the derivation
+  and cross-version address rows (one `k` under two versions gives two addresses; a version-`v` handle rebuilds its own
+  `a_k` and no other version's), and the delivery rows (a per-version key opens its own version's delivery and nothing
+  delivered under another; the shared key opens both); G2's field test at scope 1; §14's scope test.
 - **G4** Under `LINEAGE` an observer lacking the note owner's `nk`, an incoming key's holder among them, cannot
-  predict the nullifier `hash2(NF, nk, index + 2^32·poolId)` of a note, even holding its opening. Assumption:
-  `hash2` is a PRF in its secret input `nk`, and `nk` is not computable from the incoming material (G2); a wallet
-  follows a `LINEAGE` line only with its owner's `nk` (ZAP-53; Codex T-13). Public data may still show a spend: a ragequit publishes `nf` with its
-  `leafIndex` (in the entry's calldata, ZAP-22), and a ragequit of a change note, through `leafIndex` = a withdraw's
-  public `changeIndex`, the withdraw that made it. Test: the expected-nullifier rows of §14 (both modes, with
-  `poolId`, from independently drawn `nk` and `ρ`), each beside a control computed without the mode's secret (under
-  another `nk`, or from `ρ` under `LINEAGE`) that differs from it, so an implementation omitting `nk` fails the row;
+  predict the nullifier `hash2(NF, nk, index + 2^32·poolId)` of a note, even holding its opening. The secret: `nk`
+  (A3, the PRF in `nk`; G2: not computable from the incoming material); a wallet follows a `LINEAGE` line only with its
+  owner's `nk` (ZAP-53). Public data may still show a spend (the overview's §11 list). Exercised by: §14's `LINEAGE`
+  expected-nullifier rows with only `nk` varied (pool and index fixed), each beside the row recomputed with the
+  original `nk` as the equality control (Codex U-9), so an implementation that ignores `nk` fails the varied row;
   `cheat_nf_nk` (Task 8), `cheat_h_nf_nk` at circuits 0–3, 8–11 (Task 10), `cheat_rq_nf_nk` (Task 11) and their
-  mutants, with G2's field test.
-- **G5** An observer holding no key of the UA and no opening of the note (so not its depositor, nor under `CREATOR`
-  the creator of its line, nor a holder of its delivery or of a replacement opening; Fable F9-4, Codex T-14) cannot
-  link two bare address values of one UA, decrypt a delivery's amounts or predict a note's nullifier. Assumption:
-  Poseidon's `hash2` is a PRF in its secret input `o` and, for the nullifier, in the nullifier's secret (`nk` under
-  `LINEAGE`, `ρ` under `CREATOR`), which is never public; the hybrid KEM and its AEAD are IND-CCA (ZAP-55). Bare
-  address values only: a payment request names its recipient UA by design (the payer checks the request against that
-  UA, ZAP-55), so requests, off-chain or published (ZAP-54), link the addresses they carry. Test: the derivation rows'
-  two addresses of one UA from distinct `d_k`, beside the control that one `d_k` gives one address; the delivery
-  record's malformed forms and a delivery opened under another version's seed, each dropped, the honest delivery
-  opened (ZAP-79); G4's nullifier rows; the PRF assumption has no test that could fail.
+  mutants.
+- **G5** An observer holding no key of the UA, one capability at a time (Codex U-8): it cannot link two bare address
+  values of one UA (the secret: `o` and the address seeds, A3, A2; a payment request names its recipient UA by design,
+  ZAP-55, so requests, off-chain or published, ZAP-54, link the addresses they carry); it cannot read a delivery (the
+  secret: the payment KEM seed of its version, A4, A2); and under `CREATOR` an observer lacking a note's `ρ` and every
+  material from which it follows (the line creator's `fvkSeed`; a delivery or opening of that note or of an earlier
+  note of its `hash2(RHO, ·)` chain; a key that opens such a delivery) cannot predict the note's nullifier
+  `hash2(NF, ρ, index + 2^32·poolId)` (the secret: `ρ`, A3); one handed `ρ` alone computes it. `LINEAGE` nullifiers are
+  G4's. Exercised by: the derivation rows' two addresses of one UA from distinct `d_k`, beside the control that one
+  `d_k` gives one address; the delivery record's malformed forms and a delivery opened under another version's seed,
+  each dropped, the honest delivery opened (ZAP-79); §14's `CREATOR` expected-nullifier rows with only `ρ` varied (pool
+  and index fixed), each beside the row recomputed with the original `ρ` as the equality control (Codex U-9); the PRF
+  assumption itself has no test that could fail.
 - **G6** No ragequit executes without the depositor's authorization: ZAP-22's `requireAuthorized(record.depositor,
-  …)`. Assumption: that contract check and the depositor's signature scheme. Test: §14's ragequit authorization tests,
-  the cooperative `LINEAGE` exit and a `CREATOR` ragequit proof from an incoming opening, each refused without the
-  depositor's authorization and accepted with it, and the mutant dropping the check, killed by them.
+  …)`. The secret: the depositor's signing key (A2, and its signature scheme's unforgeability), with that contract
+  check. Exercised by: §14's ragequit authorization tests, the cooperative `LINEAGE` exit and a `CREATOR` ragequit
+  proof from an incoming opening, each refused without the depositor's authorization and accepted with it, and the
+  mutant dropping the check, killed by them.
 
 **Known disclosures (examples, not exhaustive):** the overview's list (§11).
 
@@ -527,7 +539,9 @@ Zether transfer prover, its own arkworks major, ZAP-74; review R2-3; the spike s
 | verifier rules (ZAP-36, ZAP-37) | the fixtures (forged `+ r`, per-element points) | the checks | the fixtures |
 | setup and keys (ZAP-41 … ZAP-43, ZAP-9) | the deterministic key generator and its `--check` | the key libraries it writes, with their digests | keys, preimages |
 
-`ua-rs`'s `zether` facade proves through this crate (ZAP-74). **What runs, per change** (no PQZ gate applies): the
+`ua-rs`'s `zether` facade proves through this crate (ZAP-74). A local verify that gates a signature (the cooperative
+ragequit's `…_sign`, ZAP-77) runs ZAP-36's canonical and per-element checks before this crate's reference verifier,
+which reduces mod `r` (Task 13's `alias_fixtures_live`; Codex U-2, controller call 145). **What runs, per change** (no PQZ gate applies): the
 crate's tests at every target, wasm32 included (its build is a named task, ZAP-35); the Poseidon KAT; the transcript KATs
 reproduced by Rust and Solidity (ZAP-70); the generator's `--check` against the pinned transcript and the release
 libraries' key bytes (ZAP-42 (3)); the nonce log and its mutants (ZAP-68); the quotient-masking check and its mutant

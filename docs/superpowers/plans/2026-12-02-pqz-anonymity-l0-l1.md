@@ -53,8 +53,10 @@ commit with the task's gate and mutants, before Task 6:
   regenerated rows; `nf_lineage_shift` restated as below (R-1's crafted pair dropped).
 - **Task 3:** no code change; its forge KAT reads the permutation rows only, rerun at four sets on the regenerated files.
 - **Task 4:** no change expected (its digest rows read the generated constants, which carry no tag); `gen_set.py --all
-  --check` confirms it, and a moved row is recorded old → new. The label stays `v1`: no relation, vector, gate run or
-  deployment was built or released under it (PQP-51's exemption; Fable F9-6).
+  --check` confirms it, and a moved row is recorded old → new. The label stays `v1`: `v1` is the first implementation of the
+  pool relations' proofs; the hash rows, KATs and assigned ids built before are hash rows, not relation-proof vectors;
+  every relation edit after that first implementation takes a new label, new vectors and the full gate (PQP-51;
+  controller call 143, Codex U-14, Fable F10-5).
 - **Task 5:** no change (no statement word or length moves, PQP-11).
 
 ## Global Constraints
@@ -464,7 +466,7 @@ commit with the task's gate and mutants, before Task 6:
 
 **Interfaces:**
 - Consumes: `hash-*.json`, `derive.json` (refuses `STALE_INPUT` / missing), Tasks 2, 16.
-- Produces rows: the key chain `ak`, `o`, `a_k` from fixed test `ask`, `nk`, `d_k` (two addresses of one key set; PQP-90's seed → chain rows are L3's and reuse these, review X-5), precommitments, leaves (`β` 0 and 1), nullifiers (both modes, two indices, two pools, R-1's restated row (the old argument order) and R-2's negative pair), `c` (tag 11), `H_8`, pads and `vMemo` (a repeated `ρ` with two nullifiers, two salts), `cw`, `linkCommit`, roots after the fixture inserts; step-1 and payout ciphertexts `(u, v)` under fixed test keys and seeds (PQP-119 row 4: "every ciphertext", review R3-2).
+- Produces rows: the key chain `ak`, `o`, `a_k` from fixed test `ask`, `nk`, `d_k` (two addresses of one key set; PQP-90's seed → chain rows are L3's and reuse these, review X-5), precommitments, leaves (`β` 0 and 1), nullifiers (both modes, two indices, two pools; under `LINEAGE` only `nk` varied and under `CREATOR` only `ρ` varied, pool and index fixed, each beside the row recomputed with the original secret as the equality control, PQP-11's G4, G5, Fable F10-7, Codex U-9; R-1's restated row (the old argument order) and R-2's negative pair), `c` (tag 11), `H_8`, pads and `vMemo` (a repeated `ρ` with two nullifiers, two salts), `cw`, `linkCommit`, roots after the fixture inserts; step-1 and payout ciphertexts `(u, v)` under fixed test keys and seeds (PQP-119 row 4: "every ciphertext", review R3-2).
 
 - [ ] **Step 1: Write the failing test** in the binary's `#[cfg(test)]` and `ffi/tests/pool_vectors.rs`: `notes_recompute` (`--check` on a fresh `notes.json` passes); `notes_refuse_stale_derive` (a temp `derive.json` with one changed `π`: `STALE_INPUT derive.json`); `pi_matches_clientkeys` (Rust `pool_dom` = `derive.json`'s `π`).
 - [ ] **Step 2: Run** R-ffi `--test pool_vectors`. Expected red: `no bin target named pqz-pool-vectors`.
