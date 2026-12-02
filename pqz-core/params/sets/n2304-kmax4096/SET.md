@@ -26,11 +26,15 @@ chain) and, since plan 5h Task 8d part 2, of the contracts (the committed `smart
 | PQZH | built (plan 5h Task 8c part 2): preset B (radices 2/7/17/19/43/431, n 45,752, k 952, t 120; owner 2026-10-22), `pqzh_set.rs` generated from `set.toml` `[pqzh_preset]`; `MAX_PROOF_PQZH` 327,680 (owner 2026-10-25: the audited R_TXM M = 4 with G = 2 has the bound 296,248 B; was 262,144), `MAX_INPUT` 524,288; in pqz-ffi, the vectors and the gate; conditions: [PQZH.md](PQZH.md) |
 | upstream KAT | `lazer-3330e48-kat.json`: pqz-core = upstream LaZer 3330e48 (+ HEXL), 19/19 |
 
-Proof sizes (`smartcontracts/vectors/pqz/n2304-kmax4096/proof_pqzl.json`, byte-identical C = Rust = wasm32): TRANSFER
-46,662 B, TRANSFER0 46,329, BURN 45,835, REFRESH 45,819, REGISTER 30,381, DISCLOSE-SENDER 30,814, -RECEIVER 31,546,
--AUDITOR 31,558; op 7 with the auditor M = 1 / 2 / 4 / 8: 46,678 / 47,503 / 63,885 / 80,290 B (G = 1 / 1 / 2 / 3), without 46,342 /
-46,857 / 47,821 / 64,607 B (largest 80,290 B, the M = 8 row; M8-on-boundary 80,288 B; 18,014 B under `MAX_PROOF` 98,304); PQZH audited M = 4
-293,112 B (bound 296,248). Object sizes: pk 18,432 B, ciphertext 18,560 B, op 1
+Proof sizes of the vectors at the current ids (`smartcontracts/vectors/pqz/n2304-kmax4096/proof_pqzl.json` under PQZL
+`…/v6`, byte-identical C = Rust = wasm32; one honest proof each, fixed `rnd32`, so a point measurement, not a protocol
+maximum): TRANSFER 46,660 B, TRANSFER0 46,312, BURN 45,814, REFRESH 45,833, REGISTER 30,379, DISCLOSE-SENDER 30,807,
+-RECEIVER 31,559, -AUDITOR 31,538; op 7 with the auditor M = 1 / 2 / 4 / 8: 46,678 / 47,497 / 63,893 / 80,288 B
+(G = 1 / 1 / 2 / 3), without 46,321 / 46,841 / 47,851 / 64,607 B (largest 80,288 B, the M = 8 row; M8-on-boundary
+80,251 B; 18,016 B under `MAX_PROOF` 98,304); the split transfer (`proof_pqzl_split.json`, `PQZL_SPLIT_ID`) 61,276 /
+60,957 B with / without the auditor. Measured earlier at PQZL v5 (the R0 review fix's vectors): TRANSFER 46,662,
+REGISTER 30,381, the largest op 7 row 80,290 B (core L0 review 2026-12-02, Codex A-12). PQZH audited M = 4 293,112 B
+(bound 296,248). Object sizes: pk 18,432 B, ciphertext 18,560 B, op 1
 statement 93,312 B (auditor on). Heap: C prover arena peaks after the R0 review fix (the gate's bench,
 `pqz-core/runs/gate/n2304-kmax4096-fnv-c.jsonl`) 380 MB (R_TX) / 471 MB (R_TXM M = 2) / 1,345 MB (R_TXM M = 8 with the
 auditor: needs `PQZ_ARENA_MB=2048`); before it 117 MB (R_REG) … 937 MB (R_TXM M = 8), `pqzl/runs/t8b-n2304-bench.txt`;

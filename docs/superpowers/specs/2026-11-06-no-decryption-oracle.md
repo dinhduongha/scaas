@@ -223,10 +223,17 @@ ciphertext; `value()` keeps wiping the noise.
 - `zether-prover`: the raw commands stay behind `hazmat` (T15c), and so do the public helpers that bypass the dispatcher
   (`api::open_memo_json` and the decrypt and disclosure primitives in `api.rs`, `elgamal.rs`, `schnorr.rs`): `pub` only under
   `hazmat`, `pub(crate)` otherwise, so the crate's own code keeps its access (T15c2).
+- **Residual at the library level (of §4.12; core-l0 review 2026-12-02, M10):** `zether-prover`'s public debit wrappers
+  `prove_transfer`, `prove_transfer_multi_ua` and `prove_burn` take `acc` and `balance` and refuse with "balance does not
+  decrypt from acc" when `[balance]G ≠ C − [x]D`: the same equality test as the gated `elgamal::check_balance`. They take the
+  key handle, so only a caller that already holds `x` reaches them; for that caller it is a balance-equality test on a
+  ciphertext it supplied, as §4.12 states for fabricated words. `zether::open_memo` (opens a supplied memo under `x`) is still
+  `pub` in the default build; it moves under `hazmat` like the helpers above: PLANNED (the review's Zether batch, step 2).
 - A debit's optional balance hint (the holder's plaintext, zether-limits D5: a balance above the device BSGS bound) and
   `checkBalance` take the holder's own **sealed balance-cache box** `{iv, ct}` (`cacheBox`; clientkeys `sealBalanceCache`),
   never a number (T15l, Fable P3-1): the box is opened inside under the handle's key (`HKDF-SHA256(x,
-  "scaas-zether-balance-cache-v1")`, AAD `zether-cache:bls12381`), its entry `<UA>:<token>` is used only at the words'
+  "scaas-zether-balance-cache-v1")`, AAD `zether-cache:bls12381`), its entry `<UA>:<token>` (the built key; the chain-bound key of
+  [CTR-ZTH-24](../../contracts/zether.md#CTR-ZTH-24) is not built, scheduled separately by the owner, 2026-12-02) is used only at the words'
   `accSeq` and checked against the rebuilt `acc` (`[b]G == C − [x]D`); a stale entry falls back to BSGS of the rebuilt `acc`.
   No one without the key can make a box that opens, so the rule "the hint comes from the holder's own box" is code, not a duty
   of the caller. Residual: fabricated words with the holder's real box are still a balance-equality test (§4.12). A box that

@@ -37,8 +37,8 @@ flowchart TB
   `pqz_verify` (the generic reference verifier) and `pqz_verify_fast` (the specialised verifier, SV) take
   `op ‖ statement ‖ proof`; `pqz_keygen`, `pqz_enc_seed`, `pqz_dec` and their raw forms handle keys and ciphertexts,
   all deterministic from seeds.
-- **The relations** (`src/pqz_rel.c`): `R_REG`, `R_TX`, `R_TX0`, `R_BURN`, `R_DS`, `R_DR` and the multi-recipient
-  transfer `R_TXM` (op 7). Each turns a statement into the equations LaZer proves. The prover mixes the secret
+- **The relations** (`src/pqz_rel.c`): `R_REG`, `R_TX`, `R_TX0`, `R_BURN`, `R_DS`, `R_DR`, the split transfer
+  `R_TXS` / `R_TXS0` of opening tokens (`PQZL_SPLIT_ID` only) and the multi-recipient transfer `R_TXM` (op 7). Each turns a statement into the equations LaZer proves. The prover mixes the secret
   witness into its random masks ("hedged"), so a weak random number generator cannot leak keys.
 - **The specialised verifier** (`src/pqz_sv.c`): checks the same proofs as `pqz_verify`, but with precomputed tables
   per relation, much faster (history, run `d6`, 2026-10-18, PQZL v2 at the `n2048-kmax1024` parameters: `R_TX`
@@ -53,7 +53,8 @@ flowchart TB
   (the z21 norm check, verifier only) and [#28](https://github.com/lazer-crypto/lazer/issues/28) (the Fiat–Shamir
   transcript, PQZL v3: v2 was forgeable and is retired, 2026-10-19). Later transcript fixes of our own reviews (B-1 /
   A-2, plan 5h Task 8a; the R0 review fix 2026-10-25) bumped the id again; today each parameter set has its own PQZL id
-  `…/v5` (`../params/sets/README.md`, "proofSystemIds per set"; v2, v3 and v4 retired). `check_tbox_fixes.sh` fails if
+  `…/v6` and, for opening tokens, a `PQZL_SPLIT_ID` `…/split-v1` (the three-key round, 2026-11-13;
+  `../params/sets/README.md`, "proofSystemIds per set"; v2 to v5 retired). `check_tbox_fixes.sh` fails if
   #24, #25, #26, #28 or A-2 is gone ([sz/README.md](sz/README.md)).
 
 ## What is in each folder

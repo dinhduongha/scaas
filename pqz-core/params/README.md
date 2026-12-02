@@ -5,7 +5,8 @@ PQZ's lattice parameters live in **parameter sets**, one directory per set under
 and Rust cores, `pqz-stmt`, `pqz-ffi` (precompile, prover API, `pqz-vectors`), the fuzz targets and `pqz_kat.py` take
 every parameter-dependent number from the chosen set, PQZH (`pqzh-ligero`, its `pqzh_set.rs`) too since plan 5h Task 8c
 part 2 (every set whose `set.toml` says `pqzh`; the precompile limits `MAX_PROOF_PQZH` / `MAX_INPUT` per set). Each
-set has its own `proofSystemId`s (PQZL `…/v5`, PQZH `…/v3` since the R0 review fix of 2026-10-25; the table in
+set has its own `proofSystemId`s (PQZL `…/v6`, `PQZL_SPLIT_ID` `…/split-v1`, PQZH `…/v4` since the three-key round of
+2026-11-13; the table in
 [`sets/README.md`](sets/README.md#proofsystemids-per-set-plan-5h-task-8d-part-1-bumped-by-the-r0-review-fix-2026-10-25)).
 
 | Set | n | `K_MAX` | q | Status |

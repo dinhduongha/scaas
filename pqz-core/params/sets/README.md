@@ -75,7 +75,7 @@ exists at a set depends on q:
 
 | Set | PQZH |
 |---|---|
-| `n2048-kmax1024` | built (`pqz-ffi`, vectors, gate): THE preset (of the D3 id, PQZH v1 `0x0a47a768…`, retired; the id is PQZH `…/v3` since the R0 review fix) |
+| `n2048-kmax1024` | built (`pqz-ffi`, vectors, gate): THE preset (of the D3 id, PQZH v1 `0x0a47a768…`, retired; the id is PQZH `…/v4` since the three-key round of 2026-11-13) |
 | `n2304-kmax4096` | built (plan 5h Task 8c part 2; owner 2026-10-22): the **radix-7/17 preset** (radices 2 / 7 / 17 / 19 / 43 / 431, n 45,752, k 952, t 120), debit bounds 251,608–252,328 B, 296,248 B for the audited R_TXM M = 4 (G = 2 since the R0 review fix), under `MAX_PROOF_PQZH` 327,680 (262,144 until 2026-10-25), soundness 127.40 bits; the two other options below stay as fallbacks (re-prove under the limit: Cargo feature `fallback-retry`, never in production builds; per-set limit raise: documented only) |
 | `n2560-kmax16384` | built (plan 5h Task 8c part 2): debit proofs above 262,144 and no set-specific preset (q − 1 = 2^3 · 19 · 43 · 431 · 5,659 · 70,627 has no other small radix; re-proving cannot close a ≈ 40 KB gap) → **owner 2026-10-23: `MAX_PROOF_PQZH` = 327,680 B (320 KiB)** (per-set limit raise, decisions CTR-PQZ-10; first for this set only, since 2026-10-25 the limit of every PQZH set) and t = 122 on THE preset's n / k (soundness 127.55 bits, above the other sets'): debit bounds 303,412–305,120 B |
 | `n2816-kmax65536` | none (owner ruling 2026-10-24): q − 1 = 2^3 · 3 · 1,789 · 419,563,967,521 has no power-of-two part beyond 2^3 and a smooth part of only 24, none of the radices the current Ligero presets use (19 / 43 / 431; 7 / 17 at `n2304-kmax4096`). F_q^* does have subgroups of order 1,789 and 42,936 (= 24 · 1,789), so PQZH here would need a radix-1,789 FFT step and a new preset at a different rate (k = 1,789, n = 42,936: rate 1/24 against ≈ 1/40 today, more column queries, a fresh soundness and size analysis) — unexplored work, not in scope — or another q, i.e. another set. **Not pursued (owner ruling 2026-10-25: no spike, write the reason down).** Controller estimate from the cost model of `pqz-core/pqzh/ligero/ligero_params.py` (`fft_cost(n) = n · Σ (r + 1)` over the radices of n; computed by hand, not run): (1) a radix-r stage costs ≈ r + 1 products per point, so the largest FFT at n = 42,936 = 2^3 · 3 · 1,789 is ≈ 77.4 M products against ≈ 3.7 M at `n2304-kmax4096`'s n = 45,752 (≈ 21×); k = 1,789 about halves the row count, so the prover's work is ≈ 10× `n2304-kmax4096`'s, most likely over the prover budget (`PMAX` 4e9 base products), and the prover runs on the client (wasm32 in the browser). (2) A fast 1,789-point DFT (Rader) needs a cyclic convolution of length 1,788 = 2^2 · 3 · 149, which has no NTT in F_q (149 does not divide q − 1); an extension field does not help (q + 1 = 2 · 31 · 109 · 409 · 6,517,458,439 is not smooth either); only nested Winograd-style convolutions remain — several days of work with an uncertain result. (3) The verifier (the precompile) would not be the problem: it evaluates at the t opened columns (Lagrange), with no size-n FFT. A chain that needs PQZH with `K_MAX` 65,536 needs another parameter set whose q − 1 is smooth like the other sets' (2^3 · 19 · 43 · 431 divides q − 1), with a full parameter and estimator run. The set is PQZL only (`set.toml` `pqzh = false`): pqz-stmt knows no PQZH id there, pqz-ffi has no PQZH build, the gate skips Ligero and the cross-checks |
@@ -274,39 +274,49 @@ plan 5h Task 8d part 1 the node takes its precompile input limit from the librar
 in the table fits; the former node literal 393,216 did not fit the largest inputs of `n2304-kmax4096` (R_TXM M = 4) and
 `n2560-kmax16384` (R_TX, R_TXM M = 1, 2, 4).
 
-### proofSystemIds per set (plan 5h Task 8d part 1; bumped by the R0 review fix 2026-10-25)
+<a id="proofsystemids-per-set-plan-5h-task-8d-part-1-bumped-by-the-r0-review-fix-2026-10-25"></a>
+### proofSystemIds per set (plan 5h Task 8d part 1; bumped by the R0 review fix 2026-10-25 and the three-key round 2026-11-13)
 
 The one `proofSystemId` bump of plan 5h Task 8 (B-1, A-2, `R_REG` and the new parameters; decisions CTR-PQZ-09 / D23)
 gave every set its own ids, so a proof of one set never verifies under another set's id. The R0 review fix
 (2026-10-25, `pqz-core/research/code-review-2026-10-25/`: R0-1 the auditor copies' windows and the `s_aud` groups,
 R0-C2 `Bprime` 8, R0-C3 the eta-filtered final challenge) bumped every set once more: PQZL `…/v5`, PQZH `…/v3`; the
-Task 8d ids (PQZL v4, PQZH v2) are retired. `set.toml` holds the labels
-(`pqzl_id`, `pqzh_id`; a controller proposal, the owner may override), `gen_set.py` writes keccak256 of each into
-`pqz_set.h` (`PQZ_PROOF_SYSTEM_ID`, `PQZ_PQZH_ID`), `rust/set.rs` (`PQZL_ID` / `PQZH_ID` and the labels, read by
-`pqz-stmt` and the `pqzl` crate), `set.json` (`pqz_kat.py`) and `PqzSet.sol` (`PQZL_ID` / `PQZH_ID`). It checks that a
+Task 8d ids (PQZL v4, PQZH v2) are retired. The three-key round (2026-11-13, K3-4 / K3-4b: T-35 role tags in Ligero,
+T-36 the disclosure `kind` byte tied to the form) bumped them again, PQZL `…/v6`, PQZH `…/v4` (v5 / v3 retired), and added
+a third id per set, `PQZL_SPLIT_ID` `…/split-v1`: the split transfer `R_TXS` / `R_TXS0`, burn / refresh and `R_DS` of
+opening tokens, PQZL only, never served by the precompile (`pqz-offchain` only; `pq-zero-knowledge.md` CTR-PQZ-38).
+`set.toml` holds the labels (`pqzl_id`, `pqzl_split_id`, `pqzh_id`; a controller proposal, the owner may override),
+`gen_set.py` writes keccak256 of each into `pqz_set.h` (`PQZ_PROOF_SYSTEM_ID`, `PQZ_PROOF_SYSTEM_SPLIT_ID`,
+`PQZ_PQZH_ID`), `rust/set.rs` (`PQZL_ID` / `PQZL_SPLIT_ID` / `PQZH_ID` and the labels, read by `pqz-stmt` and the `pqzl`
+crate), `set.json` (`pqz_kat.py`) and `PqzSet.sol` (`PQZL_ID` / `PQZL_SPLIT_ID` / `PQZH_ID`). It checks that a
 label names its set (PQZL `d64k<k>-q<log2q>`, PQZH `fq<log2q>-n<n>k<k>t<t>` of `[pqzh_preset]`), that all ids of all
 sets differ and that none is retired (`gen_set.py` RETIRED: PQZL v2 `0x2e07e6ed…798c2f`, v3 `0x8079d65b…16baef`, the
 four v4 of the table below's previous version, PQZH v1 `0x0a47a768…2fead4`, the three v2, the STARK backup's
 `0xaa1f92dd…284304`; `pqz-stmt` refuses them, test `retired_ids_refused` reads `stmt/src/sets.rs`' generated
-`RETIRED_IDS`, and every vector set has a negative row per retired id of its own: PQZL v2 / v3 / v4, PQZH v1 / v2).
+`RETIRED_IDS`, and every vector set has a negative row per retired id of its own: PQZL v2 / v3 / v4 / v5, PQZH v1 / v2 /
+v3).
 
-| Set | PQZL label → id | PQZH label → id |
-|---|---|---|
-| `n2048-kmax1024` | `scaas/pqz/lnp22/mlwe-d64k32-q42l4/v5` → `0xc752e7f5…c6cdfe` (v4 `0x19fad50a…9a326d` retired) | `scaas/pqz/pqzh/ligero-fq42-n32756k817t121-keccak256-zk-proven/v3` → `0x56293621…a7df5d` (v2 `0x9d945089…a7dca4` retired) |
-| `n2304-kmax4096` | `scaas/pqz/lnp22/mlwe-d64k36-q46l4/v5` → `0xef1ffbcb…90336e` (v4 `0x15d16d77…cb608a` retired) | `scaas/pqz/pqzh/ligero-fq46-n45752k952t120-keccak256-zk-proven/v3` → `0x046859a8…944ead` (v2 `0xe4bc6d17…885730` retired) |
-| `n2560-kmax16384` | `scaas/pqz/lnp22/mlwe-d64k40-q50l4/v5` → `0xeacf34a3…276882` (v4 `0xa3db21fc…70262d` retired) | `scaas/pqz/pqzh/ligero-fq50-n32756k817t122-keccak256-zk-proven/v3` → `0xc93f3bdd…3f3662` (v2 `0xe83ad1da…109851` retired) |
-| `n2816-kmax65536` | `scaas/pqz/lnp22/mlwe-d64k44-q54l4/v5` → `0xa801f5c4…8e8aa9` (v4 `0x9d23a0de…bd53a3` retired) | — (no PQZH: pqz-stmt's `HAS_PQZH` false, its `PQZH_ID` the zero word, refused; plan 5h Task 8d part 1b) |
+| Set | PQZL label → id | `PQZL_SPLIT_ID` label → id | PQZH label → id |
+|---|---|---|---|
+| `n2048-kmax1024` | `scaas/pqz/lnp22/mlwe-d64k32-q42l4/v6` → `0xa626d57b…d222ee` (v5 `0xc752e7f5…c6cdfe`, v4 `0x19fad50a…9a326d` retired) | `…/mlwe-d64k32-q42l4/split-v1` → `0x953512b6…8f49c0` | `scaas/pqz/pqzh/ligero-fq42-n32756k817t121-keccak256-zk-proven/v4` → `0x3cf01f83…f58439` (v3 `0x56293621…a7df5d`, v2 `0x9d945089…a7dca4` retired) |
+| `n2304-kmax4096` | `scaas/pqz/lnp22/mlwe-d64k36-q46l4/v6` → `0x41852bdc…a504fc` (v5 `0xef1ffbcb…90336e`, v4 `0x15d16d77…cb608a` retired) | `…/mlwe-d64k36-q46l4/split-v1` → `0xbcebf7a0…d87a43` | `scaas/pqz/pqzh/ligero-fq46-n45752k952t120-keccak256-zk-proven/v4` → `0x13c3adfc…ed70d6` (v3 `0x046859a8…944ead`, v2 `0xe4bc6d17…885730` retired) |
+| `n2560-kmax16384` | `scaas/pqz/lnp22/mlwe-d64k40-q50l4/v6` → `0x53aa6870…d83841` (v5 `0xeacf34a3…276882`, v4 `0xa3db21fc…70262d` retired) | `…/mlwe-d64k40-q50l4/split-v1` → `0x296b284f…cdb74e` | `scaas/pqz/pqzh/ligero-fq50-n32756k817t122-keccak256-zk-proven/v4` → `0x4b2d2ff2…9a9ba7` (v3 `0xc93f3bdd…3f3662`, v2 `0xe83ad1da…109851` retired) |
+| `n2816-kmax65536` | `scaas/pqz/lnp22/mlwe-d64k44-q54l4/v6` → `0x7a3e7679…1da28f` (v5 `0xa801f5c4…8e8aa9`, v4 `0x9d23a0de…bd53a3` retired) | `…/mlwe-d64k44-q54l4/split-v1` → `0xf4dcd2f6…c257fb` | — (no PQZH: pqz-stmt's `HAS_PQZH` false, its `PQZH_ID` the zero word, refused; plan 5h Task 8d part 1b) |
 
-**Label scheme (owner 2026-10-25).** The current labels (which name the parameters and carry a version, `…/v5`,
-`…/v3`) stay during development; at the production freeze every set switches to `scaas/pqz/<set>/pqzl/v1` and
+**Label scheme (owner 2026-10-25).** The current labels (which name the parameters and carry a version, `…/v6`,
+`…/split-v1`, `…/v4`) stay during development; at the production freeze every set switches to `scaas/pqz/<set>/pqzl/v1` and
 `scaas/pqz/<set>/pqzh/v1` (the set's directory name, e.g. `scaas/pqz/n2304-kmax4096/pqzl/v1`), and every older id stays
 refused (`gen_set.py` `RETIRED`).
 
-**Changing a label (an owner override, or a later bump).** Edit the set's `pqzl_id` / `pqzh_id` in `set.toml`, then:
-`python3 -I pqz-core/params/sets/gen_set.py --all` (the generated files, `stmt/src/sets.rs`' `ALL_IDS`; at
-`n2304-kmax4096`, the contracts' set, also `PQZ_SOL_INSTALL=1 make.sh n2304-kmax4096 sol`, the contracts' `PqzSet.sol`), regenerate the
-set's vectors (`PQZ_SET=<set> scripts/capped pqz-core/ffi/vectors/run.sh <label> write`) and the pinned
-`negative_rows_reject` counts in `pqzl/rust/tests/vectors.rs` if the coder-padding rows move, and run the set's gate.
+**Changing a label (an owner override, or a later bump).** Edit the set's `pqzl_id` / `pqzl_split_id` / `pqzh_id` in
+`set.toml`, then, in this order: `python3 -I pqz-core/params/sets/gen_set.py --all` (the generated files,
+`stmt/src/sets.rs`' `ALL_IDS`); regenerate the set's vectors (`PQZ_SET=<set> scripts/capped
+pqz-core/ffi/vectors/run.sh <label> write`) and the pinned `negative_rows_reject` counts in `pqzl/rust/tests/vectors.rs`
+if the coder-padding rows move; run `gen_set.py --all` **again** (it reads the new `selftest.json` hash and the probe
+hashes from the vectors into `PqzSet.sol`; before the vectors exist it writes zero pins and `--check` fails); only then,
+at `n2304-kmax4096`, the contracts' set, `PQZ_SOL_INSTALL=1 make.sh n2304-kmax4096 sol` (the contracts' `PqzSet.sol`);
+`gen_set.py --all --check`; and run the set's gate. (`make.sh <set> all` runs `vectors` before `sol` but has no second
+`specs` step yet: a script fix of the core batch, core L0 review M29.)
 Copies that are not generated: at `n2048-kmax1024` the PQZL id literal in `pqzh/stark-backup/src/rel.rs`
 (`PQZL_PROOF_SYSTEM_ID`; the STARK cross-check fails loudly otherwise) and the fuzz input
 `fuzz/regress/valid/fixture-disclose-receiver-rnd33` (re-prove it under the new id, as

@@ -373,8 +373,12 @@ iterations with a masked swap, and wipes `ρ`, `k'` and the swap state. Covered:
 scaas Schnorr nonce point, the BLS signature, the MuSig2-bn254 nonces, FROST-BN254 through an element newtype, and in zether-prover
 every `x` times a supplied point and the proofs' nonces over `x` on supplied points. `mul_bigint` and friends are refused by
 `clippy.toml`; a structural test under `vectors` shows, per path, one point, two integers, each `≥ r` and `≡ k`, 384 iterations.
-Residual: arkworks field arithmetic, point-addition cases, the scalar arithmetic of a signature, Zether's fixed-base `[x]G`, `[k]G` and
-per-transfer secrets (a leak of those reveals that transfer's amounts, never `x`). Blinding narrows; it does not make them constant time. BUILT.
+Residual: arkworks field arithmetic, point-addition cases, the scalar arithmetic of a signature, and Zether's fixed-base
+multiplications: `[x]G`, the nonces over `x` on the fixed base (`[k_x]G`: `A_y = g * k_x` in `zether.rs`, `A1 = G * k` of the
+disclosure opening in `schnorr.rs`) and the per-transfer secrets. A timing leak of a per-transfer secret reveals that transfer's
+amounts; a timing leak of a nonce over `x` can reveal `x` itself, since `z_x = k_x + c·x` is public (partial leaks over many
+proofs form a hidden-number problem). The risk stays accepted with this wording (owner 2026-12-02). Blinding narrows; it does not
+make them constant time. BUILT.
 
 <a id="CLI-UAL-09"></a>**CLI-UAL-09** — **One secret store per wallet; `lock()` revokes every handle for good.** The store is a
 read-write lock over `{generation, arena}`, shared by `Arc`. Every handle (`UaKey`, `NativeKey`, a derived `KemKeyPair`, a group

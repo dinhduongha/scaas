@@ -1,5 +1,12 @@
 > **Research note — background and rationale only, not normative; the current rules are in docs/ (see decisions.md).**
 
+> **Stale (2026-12-02, core L0 review M15).** This note describes the specialised verifier at `proofSystemId` v2 for five
+> relations, on a branch since merged. It now covers nine relation shapes (`R_REG`, `R_TX`, `R_TX0`, `R_TXS`, `R_TXS0`,
+> `R_BURN`, `R_DS`, `R_DR`, `R_TXM`) at the current ids, and the rule is that it accepts exactly what the generic
+> verifier accepts ([CTR-PQZ-09](../contracts/pq-zero-knowledge.md#CTR-PQZ-09) "Relations", the differential tests named
+> there); the code headers (`pqz-core/pqzl/rust/src/sv.rs`, `pqz-core/pqzl/src/pqz_sv.c`) are current, this note's
+> figures and status are history.
+
 # PQZL specialised verifier: the five PQZ relations without LaZer's generic machinery (P6-SV)
 
 Written 2026-10-13 for the owner's P6-SV spike (TODO P6-SV), after the verifier-floor analysis

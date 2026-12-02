@@ -10,8 +10,8 @@ independent proof systems, the code that reads and checks statements, and the on
 calls to verify a proof. Each operation (transfer, burn, register, …) has its own fixed relation; PQZ is not a
 general-purpose zero-knowledge system.
 
-> **Status:** built, **unaudited**. Current ids: PQZL `…/v5` and PQZH `…/v3`, one pair per
-> parameter set (R0 review fix, 2026-10-25). Four parameter sets: `n2048-kmax1024`, `n2304-kmax4096` (the default),
+> **Status:** built, **unaudited**. Current ids, three per parameter set (three-key round, 2026-11-13): PQZL `…/v6`,
+> `PQZL_SPLIT_ID` `…/split-v1` (opening tokens, off chain only) and PQZH `…/v4`. Four parameter sets: `n2048-kmax1024`, `n2304-kmax4096` (the default),
 > `n2560-kmax16384` and `n2816-kmax65536` (no PQZH) ([params/sets/README.md](params/sets/README.md)). The SCaaS testnet
 > runs `n2304-kmax4096` (image `scaas/nethermind-pqz:2.2.0-pqz5`, since 2026-10-26). Sizes and gas at every set are
 > measured ([params/sets/README.md](params/sets/README.md#pqzl-per-set-proof-sizes-and-size-limits-bytes)); the
@@ -151,7 +151,10 @@ the challenges that check them, so v2 proofs are forgeable; the reason for `proo
 prover-side zero-knowledge fixes, D-2 and D-3). Two later bumps came from this project's own reviews: PQZL v4 / PQZH v2
 (plan 5h Task 8: the transcript fixes B-1 and A-2, the `R_REG` message, the new parameters, one id pair per set) and
 PQZL v5 / PQZH v3 (the R0 review fix of 2026-10-25: R0-1 the auditor copies' randomness groups, R0-C2 `Bprime`, R0-C3
-the η-filtered final challenge; [params/sets/README.md](params/sets/README.md#proofsystemids-per-set-plan-5h-task-8d-part-1-bumped-by-the-r0-review-fix-2026-10-25)).
+the η-filtered final challenge), then PQZL v6 / PQZH v4 with the new `PQZL_SPLIT_ID` (the three-key round of
+2026-11-13: T-35 role tags in Ligero's Merkle tree and transcript, T-36 the disclosure `kind` byte tied to the form, the
+split relation `R_TXS` / `R_TXS0` of opening tokens;
+[params/sets/README.md](params/sets/README.md#proofsystemids-per-set-plan-5h-task-8d-part-1-bumped-by-the-r0-review-fix-2026-10-25)).
 
 **Shared by both systems:**
 
@@ -265,13 +268,16 @@ Statement sizes depend on the parameter set. The table gives the default `n2304-
     at `n2816-kmax65536`; §3).
 
 The proof system ids (a change to either proof system needs a new id): since plan 5h Task 8d one PQZL and one PQZH id
-per parameter set, from the set's `set.toml` labels. The table gives the default set and the retired ids (all sets:
+per parameter set, and since the three-key round a third, `PQZL_SPLIT_ID`, from the set's `set.toml` labels. The table gives the default set and the retired ids (all sets:
 [params/sets/README.md](params/sets/README.md#proofsystemids-per-set-plan-5h-task-8d-part-1-bumped-by-the-r0-review-fix-2026-10-25)):
 
 | `proofSystemId` | keccak256 of | Value | Status |
 |---|---|---|---|
-| PQZL, `n2304-kmax4096` (default) | `scaas/pqz/lnp22/mlwe-d64k36-q46l4/v5` | `0xef1ffbcbd05394f8276e50a6c254022edf53bbd08a56e22aadddac2b9b90336e` | current (R0 review fix, 2026-10-25) |
-| PQZH, `n2304-kmax4096` | `scaas/pqz/pqzh/ligero-fq46-n45752k952t120-keccak256-zk-proven/v3` | `0x046859a8592a38d374195f4cddc102ff54656c6e14c6dcfa2eeafd2724944ead` | current (R0 review fix, 2026-10-25) |
+| PQZL, `n2304-kmax4096` (default) | `scaas/pqz/lnp22/mlwe-d64k36-q46l4/v6` | `0x41852bdcad5a49d19e7a054f1a658373a97126e7db09bd8f51aaab8d19a504fc` | current (three-key round, 2026-11-13) |
+| `PQZL_SPLIT_ID`, `n2304-kmax4096` | `scaas/pqz/lnp22/mlwe-d64k36-q46l4/split-v1` | `0xbcebf7a099a5a1398e0be05c15ca9dd5ea9bcec4819f950b6946735eb9d87a43` | current: opening tokens, `R_TXS` / `R_TXS0`, burn / refresh, `R_DS`; off chain only (`pqz-offchain`) |
+| PQZH, `n2304-kmax4096` | `scaas/pqz/pqzh/ligero-fq46-n45752k952t120-keccak256-zk-proven/v4` | `0x13c3adfc75c8afc38883b91793de43f4c22bcdd9c12da1af04b64c893fed70d6` | current (three-key round, 2026-11-13) |
+| PQZL v5 (retired by the three-key round) | `scaas/pqz/lnp22/mlwe-d64k36-q46l4/v5` | `0xef1ffbcbd05394f8276e50a6c254022edf53bbd08a56e22aadddac2b9b90336e` | was current from the R0 review fix (2026-10-25) |
+| PQZH v3 (retired by the three-key round) | `scaas/pqz/pqzh/ligero-fq46-n45752k952t120-keccak256-zk-proven/v3` | `0x046859a8592a38d374195f4cddc102ff54656c6e14c6dcfa2eeafd2724944ead` | was current from the R0 review fix (2026-10-25) |
 | PQZL v4 (retired by the R0 fix) | `scaas/pqz/lnp22/mlwe-d64k36-q46l4/v4` | `0x15d16d775baed2374e6e41fd153eb6d0cfc75b3b59a7057943be2338e0cb608a` | was current from plan 5h Task 8d part 1 |
 | PQZH v2 (retired by the R0 fix) | `scaas/pqz/pqzh/ligero-fq46-n45752k952t120-keccak256-zk-proven/v2` | `0xe4bc6d17ac1395670158d149b01898476ea32ffa482ce3f4c3f495d6b9885730` | was current from plan 5h Task 8d part 1 |
 | PQZL v3 (retired by 8d) | `scaas/pqz/lnp22/mlwe-d64k32-q42l4/v3` | `0x8079d65b5e5c15e330f7e65c875776dfc1b0f6c93ced90c045e83865d116baef` | was frozen at vectors `8af584b` (branch `pqzl-fs3`) |
@@ -279,7 +285,7 @@ per parameter set, from the set's `set.toml` labels. The table gives the default
 
 Retired: PQZL v2 (`…/v2`, `0x2e07e6ed…798c2f`, frozen at gate A), **forgeable** (lazer#28), removed from the accepted
 set and from `pqz-stmt` on 2026-10-19. Every retired id is refused (`gen_set.py` `RETIRED`, `pqz-stmt`
-`RETIRED_IDS`). The SCaaS testnet runs the current `n2304-kmax4096` ids since image `2.2.0-pqz5` (2026-10-26). At
+`RETIRED_IDS`). Which image and ids the SCaaS testnet runs: [nethermind/README.md](nethermind/README.md). At
 the production freeze every set switches to the labels `scaas/pqz/<set>/pqzl/v1` / `…/pqzh/v1` (owner 2026-10-25).
 
 Size and time limits:
@@ -298,7 +304,7 @@ Size and time limits:
 
 <a id="5-measurements-frozen-2026-10-17"></a>
 
-### Current state (PQZL v5 / PQZH v3, four parameter sets)
+### Current state (four parameter sets)
 
 What is measured at the current ids, and where the numbers are. This README does not copy the tables; the sources
 below are kept up to date.

@@ -1072,8 +1072,10 @@ tours (Sui and Solana with fake Wallet Standard wallets end to end to a queued `
 
 <a id="CLI-SGN-10"></a>**CLI-SGN-10** — **Zether confidential keys come from the same seed on their own paths.** Owner
 decision ("seed words generate a separate Zether key on another path"). `auth_custody` and `conf_custody` are separate: a
-leaked signing key reveals no balances; a leaked `x` authorises no transfer — so `x` has its **own path** and never equals
-any signing scalar. BIP-32/SLIP-10 have no bn254 or BLS12-381, so derivation is **hardened-only EIP-2333-style** (HKDF-SHA256,
+leaked signing key reveals no balances. `x` is not a viewing-only key: in Zether, transfer, unshield and burn authenticate by
+the proof alone (knowledge of `x`), and `x` signs the account's UA-ledger writes (`uaSig` in `clients/zether-prover/src/api.rs`),
+so a leaked `x` loses the funds and the privacy together (accepted, CTR-UA-30; [ZTH "The key is the
+authority"](../contracts/zether.md#registry)). `x` has its **own path** and never equals any signing scalar. BIP-32/SLIP-10 have no bn254 or BLS12-381, so derivation is **hardened-only EIP-2333-style** (HKDF-SHA256,
 `r` = the group order, domain-separated):
 
 - **BLS12-381:** exactly EIP-2333 (`derive_master_SK`, `derive_child_SK`, salt `"BLS-SIG-KEYGEN-SALT-"`), EIP-2334-style
