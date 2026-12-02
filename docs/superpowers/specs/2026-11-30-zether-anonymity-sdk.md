@@ -101,10 +101,11 @@ that limit before parsing, parses it by ZAP-26's bounds, rebuilds its root throu
 only when that root is one of `poolAspRoots()` read at the scan's final block; any other list is dropped
 (`AspListRefused`, local, nothing sent), its notes shown as ZAP-26's "no verified witness".
 
-<a id="ZAP-59"></a>**ZAP-59 — Wallet.** Shows what each step reveals (§12) before signing; never submits a withdraw from the user's own
-account (a relayer's gateway door, [NODE-GW-03](../../node/gateway.md#NODE-GW-03), controller call 65): a self-relay of
-either withdraw, the generic `resend` of [CLI-SDK-09](../../clients/scaas-sdk.md#CLI-SDK-09) included, is refused
-`AnonSelfRelayRefused` with zero sends (review Z-4; nothing on chain stops it, ZAP-84); sets `passed = 1` on a `CREATOR` deposit for another owner and writes its creator memo; under `CREATOR` shows a
+<a id="ZAP-59"></a>**ZAP-59 — Wallet.** Shows what each step reveals (§12) before signing; submits a withdraw through a relayer's gateway door by default ([NODE-GW-03](../../node/gateway.md#NODE-GW-03), controller
+call 65); a self-relay (the user's own account as sender, either withdraw, the generic `resend` of
+[CLI-SDK-09](../../clients/scaas-sdk.md#CLI-SDK-09) included) is allowed on the user's explicit choice, after the
+display shows what it links: the sender account is public, so it ties that account to the withdrawal (owner
+2026-12-02, replacing review Z-4's refusal; ZAP-84 lets anyone send); sets `passed = 1` on a `CREATOR` deposit for another owner and writes its creator memo; under `CREATOR` shows a
 received note as revocable by the label's depositor until withdrawn, never as settled money, names that depositor and,
 while the token is paused, says the depositor can still revoke it and the payee cannot withdraw (spec review E-1, A-17,
 R2-5); warns before a deposit for another owner under `NAMED_ASP` that an
@@ -143,7 +144,7 @@ crate and its second arkworks major (ZAP-74), so an app with plain Zether carrie
 call is an operation that is quoted, confirmed, written ahead and sent ([CLI-SDK-09](../../clients/scaas-sdk.md#CLI-SDK-09))
 and ends only on chain facts ([CLI-SDK-18](../../clients/scaas-sdk.md#CLI-SDK-18), as the pool has them: below). Every
 pool entry is a direct call (ZAP-84); its path is a relayer's gateway door (`POST /v1/op`,
-[NODE-GW-03](../../node/gateway.md#NODE-GW-03), controller call 65), as ZAP-52 asks; a withdraw is never self-relayed (ZAP-59). Inputs are
+[NODE-GW-03](../../node/gateway.md#NODE-GW-03), controller call 65), as ZAP-52 asks; a withdraw is self-relayed only on the user's choice (ZAP-59). Inputs are
 named fields; secrets stay in `ua-rs` (ZAP-74). The contract's errors reach the caller under their own names
 ([CLI-SDK-13](../../clients/scaas-sdk.md#CLI-SDK-13)); the SDK pre-checks nothing the contract enforces, and refuses on
 its own, with zero sends, only what no contract can see. Every row is held to CLI-SDK-09's two gas caps as every
@@ -155,7 +156,7 @@ over 2^24, ZAP-17) or regular + state over the block (ZAP-48) is `GasAboveTxCap`
 | payment request (spend handle or either view key, ZAP-87) | `zether_anon_request` | token, own UA, payment KEM version, `k` | the request's named fields (ZAP-55), the payment KEM key `kemPk` among them (controller call 64) | `KemKeyNotOwn` (ZAP-53's same-seed check) |
 | hidden deposit | `zether_anon_deposit_hidden` | token, amount, payee (a request, or none for self), relayer and fee schedule (paid as `t.beneficiaryUA`) | the label and the leaf index | `AnonRequestForeign` (chain word or token, ZAP-55), `KemHashMismatch` (the request's `kemPk` against its `kemPkHash`, ZAP-56) |
 | public deposit | `zether_anon_deposit_public` | token, denomination, payee | the label and the leaf index | the same |
-| withdraw | `zether_anon_withdraw` | token, note, leg (`PUBLIC` or `ZETHER`), recipient, amount, relayer and fee schedule, under `CREATOR` an in-pool payee's request | operation | `AnonRequestForeign`, `KemHashMismatch`, `AnonSelfRelayRefused` (ZAP-59) |
+| withdraw | `zether_anon_withdraw` | token, note, leg (`PUBLIC` or `ZETHER`), recipient, amount, relayer and fee schedule, under `CREATOR` an in-pool payee's request | operation | `AnonRequestForeign`, `KemHashMismatch`; a self-relay only after the confirmation that names the link (ZAP-59) |
 | hidden-amount withdraw | `zether_anon_withdraw_hidden` | token, note, recipient Zether UA with its key `Y_rcpt` (from the recipient, ZAP-56), amount, relayer and fee schedule | operation | the same |
 | ragequit | `zether_anon_ragequit`; the cooperative exit (ZAP-22) as `zether_anon_ragequit_prove` (the owner: a proof over the statement digest, handed to the depositor) and `zether_anon_ragequit_sign` (the depositor) | token, note or label; for `…_prove` the two shown terms, the label's depositor and the note's value (ZAP-75); the handed proof | operation | `HandoffMismatch` (a handed proof for another label, note or statement) |
 | scanning | `zether_anon_scan`, `zether_anon_notes` | token; under `NAMED_ASP` each posted root's leaf list from the caller, with its size limit (ZAP-56) | notes and their states (ZAP-78) | `AspListRefused` (local, the list dropped, ZAP-56) |
@@ -194,8 +195,8 @@ nonce).
 fail beside its positive control, and a killed mutant run through `scripts/mutant_guard.py`: `KemKeyNotOwn` (a
 `kemPkHash` of another seed; the own one issued), `AnonRequestForeign` (another token, another `chainUid`; the
 request's own), `KemHashMismatch` (a request whose `kemPk` is one byte off its `kemPkHash`, for a deposit and for an
-in-pool payee; the matching key), `AnonSelfRelayRefused` (a withdraw's `resend` by self-relay: zero sends; the same
-bytes through a gateway sent), `HandoffMismatch` (another label, another note, another statement; the matching
+in-pool payee; the matching key), the self-relay display (a self-relayed withdraw sent only after the confirmation that names the link; without it, zero
+sends; owner 2026-12-02), `HandoffMismatch` (another label, another note, another statement; the matching
 handoff), `AspListRefused` (a list that does not rebuild a posted root, one over the caller's limit, one with a
 duplicate position; a matching list used), `OpeningRefused` (ZAP-54's import tests; a matching opening merged),
 `CustodyAttestationRefused` (ZAP-53's vectors: an attestation naming another member, one bound to another record

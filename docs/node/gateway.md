@@ -234,7 +234,8 @@ design's signed pool entries (`mtxPoolDepositHidden`, `mtxPoolDepositPublic`, `m
 ZAP-84: a direct call carrying its signer's signature, which the token checks; a Zether UA need not hold a native key;
 controller call 69 of the anonymity specs): the hidden deposit pays this node when its `t.beneficiaryUA` is this node's fee
 recipient and its inner fee meets the quote, the fee-0 ones under NODE-GW-01's fee-0 rule. An end-user SDK has
-no job API (NODE-ADM-06), and a wallet must not send a spend from its own account, so this is the anonymous spend's
+no job API (NODE-ADM-06), and a wallet that has no native account, or does not want its account tied to the withdrawal (a self-relay is
+allowed, the wallet's choice), uses this door: it is the anonymous spend's
 door. The proof is the authority for an unsigned entry; a Zether signed entry's signature is left to the token and the intake
 simulation (the node pre-checks no Zether signature). The checks, in order, each NODE-JOB-30's rule:
 the named fields parsed and bounded (`HEX_ARGS_REFUSED`); the job pays this node, the entry's bound `relayer` naming it

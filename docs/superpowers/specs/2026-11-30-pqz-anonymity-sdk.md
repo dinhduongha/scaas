@@ -449,10 +449,11 @@ never shown at its old value), and merges by `(pool, leafIndex)` with what the s
 any balance is shown; it keeps the opening in the device vault, outside seed-only recovery (a stated limit). Failures
 stay local: dropped, no read keyed by the note, nothing sent back.
 
-<a id="PQP-93"></a>**PQP-93 — Wallet.** Shows what each step reveals (§13) before signing; never sends a withdraw from the
-user's own account (a relayer, any open node): a self-relay of a withdraw, a merged hidden withdraw or a step A, the
-generic `resend` of [CLI-SDK-09](../../clients/scaas-sdk.md#CLI-SDK-09) included, is refused `AnonSelfRelayRefused`
-with zero sends (review Z-4; the one exception is the committed-fee exit below); on an `OFFCHAIN` token binds a relayer in every withdraw (its
+<a id="PQP-93"></a>**PQP-93 — Wallet.** Shows what each step reveals (§13) before signing; sends a withdraw through a relayer (any open node) by default; a self-relay (the user's own account as sender: a withdraw,
+a merged hidden withdraw or a step A, the generic `resend` of [CLI-SDK-09](../../clients/scaas-sdk.md#CLI-SDK-09)
+included; its `relayer` the user's own address, fee 0) is allowed on the user's explicit choice, after the display
+shows what it links: the sender account is public, so it ties that account to the withdrawal (owner 2026-12-02,
+replacing review Z-4's refusal); on an `OFFCHAIN` token binds a relayer in every withdraw (its
 `poolNoteOut` request is signed by the relayer, so the recipient need not link itself early; review E-14); uses the
 newest root and one fee schedule; sets `β = 1` on a `CREATOR` deposit for another owner and writes the creator memo of
 every delivery; **shows a received `CREATOR` note as revocable** by
@@ -479,7 +480,7 @@ recipient's own account (its wallet signs the request, PQP-102), or the recipien
 account the user names, bound as that continuation's own `relayer`, which signs its request (VS-3 accepts the bound
 relayer's `requestSig`) and sends it, after showing what that links (§13; review P-R3-1); otherwise a payout to another
 party waits for a later quote (review P-R2-1; test: an `OFFCHAIN`
-payout to another UA offers only those exits). No other own-account send of a spend exists.
+payout to another UA offers only those exits). A self-relay of any spend follows PQP-93's rule above (owner 2026-12-02).
 
 ## 20. Client behaviour toward the verifier service (SPECIFIED)
 
@@ -753,7 +754,7 @@ does not match):
 | step 2 alone (resume, recovery) | `pqz_anon_deposit_complete` | token, deposit number | the leaf index | none: it waits (PQP-91) |
 | a submitter's handoff (PQP-94) | `pqz_anon_request_auth` | the retained request inputs | the five fields to attach | `HandoffMismatch` (another deposit, leaf or statement), `ProofNotValid` (a proof outside the set's lengths or one that fails, PQP-104) |
 | public deposit | `pqz_anon_deposit_public` | token, denomination, payee | deposit number, leaf index | `AnonRequestForeign`, `KemHashMismatch` |
-| withdraw (public, merged, two-step, linked; the form from `poolWithdrawForm()` and the link) | `pqz_anon_withdraw` | token, note, recipient, payout (a public amount, or a hidden credit with the recipient's request), relayer and fee schedule, `change` (`kept`, or under `CREATOR` `passed` with the payee's request, PQP-33; review P-4) | one operation over its one to three transactions | `AnonContinuationUnfit` (§10), `PayoutBundleRequired` (a note-only request for a hidden payout, PQP-90), `PayoutBundleMismatch` (PQP-92), `AnonRequestForeign`, `KemHashMismatch` (a passed change's request, PQP-92), `AnonSelfRelayRefused` (PQP-93) |
+| withdraw (public, merged, two-step, linked; the form from `poolWithdrawForm()` and the link) | `pqz_anon_withdraw` | token, note, recipient, payout (a public amount, or a hidden credit with the recipient's request), relayer and fee schedule, `change` (`kept`, or under `CREATOR` `passed` with the payee's request, PQP-33; review P-4) | one operation over its one to three transactions | `AnonContinuationUnfit` (§10), `PayoutBundleRequired` (a note-only request for a hidden payout, PQP-90), `PayoutBundleMismatch` (PQP-92), `AnonRequestForeign`, `KemHashMismatch` (a passed change's request, PQP-92); a self-relay only after the confirmation that names the link (PQP-93) |
 | ragequit | `pqz_anon_ragequit` | token, note, payout (public or hidden) | operation | `AnonExitUnfit` (priced with the depositor's key class and the quorum, §10) |
 | scanning | `pqz_anon_scan`, `pqz_anon_notes` | token; under `NAMED_ASP` each posted root's leaf list from the caller, with its size limit (PQP-92) | notes and their states (PQP-117) | `AspListRefused` (local, the list dropped, PQP-92) |
 | a replacement opening | `pqz_anon_import_opening` (payee), `pqz_anon_resend_opening` (payer: the opening sealed to the request's custody version, PQP-39, with the payee's `kemPk` kept from the paid payment request, never read again, call 64; review R4-Z-1) | token, the opening or the delivery's position | the merged note; the bytes for any off-chain channel | `OpeningRefused` (local only, PQP-92) |
@@ -824,8 +825,8 @@ fail beside its positive control, and a killed mutant run through `scripts/mutan
 matching key), `AnonBlockTooSmall`, `SubmitPathNone` (no gateway, submitter or payer configured: zero step-1 sends; one
 configured), `HandoffMismatch` (another deposit, another leaf, another statement; the matching handoff), `ProofNotValid`
 (a proof one byte over `max_proof_len`, a proof changed in one place; the valid one), `PayoutBundleRequired`,
-`PayoutBundleMismatch`, `AnonSelfRelayRefused` (a withdraw's `resend` by self-relay: zero sends; the same bytes through
-a gateway sent), `OpeningRefused` (PQP-92's import checks; a matching opening merged), `AspListRefused` (a list that
+`PayoutBundleMismatch`, the self-relay display (a self-relayed withdraw sent only after the confirmation that names the link; without it, zero
+sends; through a gateway, no such row; owner 2026-12-02), `OpeningRefused` (PQP-92's import checks; a matching opening merged), `AspListRefused` (a list that
 does not rebuild a posted root, one over the caller's limit, one with a duplicate position; a matching list used),
 `CustodyAttestationRefused` (PQP-90's vectors: an attestation naming another member, one bound to another record
 digest; the attesting member shown), `AnonTierRefused` (on an incoming and on a full view handle: a withdraw, a step B

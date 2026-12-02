@@ -854,6 +854,9 @@ Owner ruling (2026-12-02): a WebAuthn (`webauthn-p256`) verifier member keeps VS
 it counts in a step-2 quorum only at `n2048-kmax1024` (16,581,528 with the member alone), and at the larger sets
 (17,406,872 at `n2304-kmax4096`, 19,196,824 at `n2560-kmax16384` [computed]) a quorum must reach its threshold without
 it: a stated limit (PQP-97, §10 of the SDK spec).
+Owner ruling (2026-12-02): a self-relay of a withdraw (the user's own account as sender) is allowed, in both designs, on
+the user's explicit choice after the display shows that the sender account is tied to the withdrawal; the relayer
+remains the default path (PQP-93, the Zether design's ZAP-59; replaces review Z-4's `AnonSelfRelayRefused`).
 
 ## 18. Open questions for the owner
 
