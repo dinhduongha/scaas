@@ -60,7 +60,7 @@ one-block level, ≈ 183 bits). Tags and uses (`π` = PQP-6; every field word `<
 | 6 | sponge | label `H_6(depositNo)` | 1 (`< 2^32`) | `π` | 1 |
 | 5 | sponge | association leaf `H_5(label)` | 8 | `π` | 1 |
 | 4 | sponge | amount commitment `c_w = H_4(w_lo, w_hi, ρ_w)` (step A) | 10 | `π` | 2 |
-| 8 | sponge | `CREATOR` secret chain `ρ_next = H_8(ρ)` | 8 | `π` | 1 |
+| 8 | sponge | `CREATOR` secret chain `ρ_next = H_8(ρ)` | 8 | `π`; on a first pass `π` with the salt's two words added to words 0, 1 (PQP-33, Codex C-1) | 1 |
 | 9 | tagged compression | `CREATOR` value pad `C_9(ρ′, nf)`, first two words | 8 + 8 | `π` with the salt's two words added to words 0, 1 | 1 |
 | 11 | tagged compression | step-1 commitment `c = C_11(p, (β, 0^7))` | 8 + 8 | `π` | 1 |
 | 12 | tagged compression | the auditor link's commitment `cl = C_12(ρ_l, (n, 0^7))` (PQP-36) | 8 + 8 | `π` | 1 |
@@ -175,13 +175,16 @@ and the empty subtrees `z_h` of PQP-7; its path bits boolean, as the note path's
 4 public and step A, 5 step A with the link, so `k` takes three bits there), and the high limbs `Σ hi + k = v_hi` exact
 in `F_q` (at most `5 · 2^32 + 4 < q` at every set); the change `changeLeaf = H_1(v′_lo, v′_hi, β′, label, C_7(a′, ρ′;
 π))` (no zero-leaf alternative: the terminal spend is dropped, owner 2026-12-01, PQP-7), with `owner2 = a′ = a` and `β′ = 0` under `C0`
-(PQP-32) and PQP-33's rule under `C1`; `C1`: PQP-33's memo `vMemo_j = v′_j + pad_j` for `j = 0, 1`, the pad's domain from `salt`; `L1`:
+(PQP-32) and PQP-33's rule under `C1`; `C1`: PQP-33's memo `vMemo_j = v′_j + pad_j` for `j = 0, 1`, the pad's domain from `salt`, and on a first pass `ρ′`'s
+`H_8` domain from `salt` too (PQP-33; a negative: a first-pass `ρ′` computed under bare `π`); `L1`:
 `label = H_6(π; n)` with `n < 2^32` and
 `linkCommit = C_12(ρ_l, (n, 0^7); π)` (PQP-36). `ctx` binds recipient, amount, relayer, fee, fee recipient, salt,
 delivery, `linkCommit`, `feeL`, chain, token and pool.
 
 **Step A** (op 9, `WITHDRAW-COMMIT`): the same, `amount` replaced by `cw` (8 words, from `w.cw`) with `cw = H_4(w_lo,
-w_hi, ρ_w)`, plus `feeB` (`be8`) in the conservation `w + fee + feeB + v′ = v` (`L1`: `w + fee + feeB + feeL + v′ = v`).
+w_hi, ρ_w)`, plus `feeB` (`be8`) placed right after `fee` (the body's suffix is `cw, fee, feeB` without `L1`, `cw, fee,
+feeB, linkCommit, feeL` with it; Codex C-5; the linked layout vector gives `feeB`, `feeL` and the commitment lanes
+distinct values) in the conservation `w + fee + feeB + v′ = v` (`L1`: `w + fee + feeB + feeL + v′ = v`).
 
 ### 7.4 Merged hidden withdraw (op 10, `WITHDRAW-HIDDEN`, flags `C U`)
 

@@ -319,7 +319,7 @@ fee recipient, recipient and salt); `PqzPoolDigest` packing and a lane `≥ q` r
 set and variant with a proof (fixed prover seed under `test-hooks`, marked not zero knowledge) and a negative per binding
 (the spike's mutants: root, association leaf, nullifier, index, limbs, carry, high limb, bits, selection, owner, leaf,
 encryption ranges, the L3 remainder); **one negative and one mutant each for the new constraints** (review F-10): `β`
-boolean; the `β′` rule (red line: a note passed twice accepted); `ρ′ = H_8(ρ)`; `vMemo` and its pad's domain; `p =
+boolean; the `β′` rule (red line: a note passed twice accepted); `ρ′ = H_8(ρ)` and its first-pass salt-keyed domain (Codex C-1); `vMemo` and its pad's domain; `p =
 C_7(a, ρ)` on the spent note and on the change; `c` against `(β, p)` in `R_NOTE_IN`; the link (`n` ↔ `label` and `linkCommit` in the withdraw, the
 ciphertext ↔ `linkCommit` and digits 8–15 zero in op 14; a public payout before the link, and a step B before it,
 refused); the association path's own bits boolean; the self-test pairs; the delivery record and creator memo (fixed KEM
@@ -788,6 +788,9 @@ owner may override):
     place of `u32(account) ‖ u32(i)`, which named no `(account, i)` per UA and let two UAs on one seed issue the same
     `a_k`; for an `msig` UA the building or issuing member's BIP-39 seed keyed by the `msig`'s `ua`, as CLI-SGN-50's
     opening KEM key of a scoped record; a restore rebuilds `nk_k` from the mnemonic and the `ua` (PQP-90; review U-1).
+63. A `CREATOR` first pass keys `ρ′ = H_8(ρ)` with the passing build's salt (the domain `π` with the salt's two words added
+    to words 0, 1, as tag 9's pad), so an expired pass to one payee does not give a later payee's `ρ′` away (Codex L0 review
+    C-1, 2026-12-02); a note already passed keeps `H_8(ρ)` under `π`.
 
 ## 18. Open questions for the owner
 

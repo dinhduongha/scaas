@@ -555,8 +555,13 @@ deposit for another owner has none: the stated limit). Nullifier `C_10(ρ, nk)` 
 - A deposit for another owner sets `β = 1` (hidden: in the commitment; public: `passed`; the wallet's duty; a depositor
   that sets 0 loses only its own ragequit).
 - A withdraw of a note with `β = 0` makes its change either **kept** (`a′ = a`, `β′ = 0`, `ρ′` free) or **passed**
-  (`a′` free, `β′ = 1`, `ρ′ = H_8(ρ)`), chosen by a witness bit; a note with `β = 1` keeps its owner, `β′ = 1` and
-  `ρ′ = H_8(ρ)`. So no note is passed twice, and the creator of a line, who knows its first `ρ`, knows every later `ρ`.
+  (`a′` free, `β′ = 1`, `ρ′ = H_8(ρ)` under the domain `π` with the build's salt added to words 0, 1, as tag 9's pad),
+  chosen by a witness bit; a note with `β = 1` keeps its owner, `β′ = 1` and `ρ′ = H_8(ρ)` under `π`. The passing build's
+  salt keys the first pass (Codex C-1, controller call 63): a payer whose pass to one payee expired and who then passes the
+  same note to another, with a fresh salt (PQP-8), gives the second payee a `ρ′` the first never received. So no note is
+  passed twice, and the creator of a line, who knows its first `ρ` and reads each salt from the nullifier records, knows
+  every later `ρ`. Vector: the expired pass to A and the landed pass to B, B's `ρ′` differing from A's and recovered by
+  the creator.
 - Every `CREATOR` withdraw publishes `vMemo = (v′_lo + pad_0, v′_hi + pad_1) mod q` with `(pad_0, pad_1)` the first two
   words of `C_9(ρ′, nf; π + salt)`, proven: the pad binds the consumed nullifier (unique per note and pool; hash review
   CF-6) and the build's salt (a retry of one note, review F-1), so no two published memos share a pad. The creator reads

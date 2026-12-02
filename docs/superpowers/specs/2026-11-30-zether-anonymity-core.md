@@ -126,8 +126,9 @@ E-5). **Quotient masking** (spec review F, informational; Codex ALL-19). Zero kn
 `t_0 … t_{k−1}` of split degree `m` with `t = Σ_i X^{i·m}·t_i` (Jellyfish: `k` the wire count, `m = n + 2`, confirmed
 on the pinned version by the build); each of the `k − 1` boundaries `i = 1 … k − 1` takes a fresh scalar `b_i`, added as
 `b_i·X^m` to piece `i − 1` and subtracted as `b_i` from piece `i`, so `Σ_i X^{i·m}·t_i′ = t` exactly and the verifier
-is unchanged (the PLONK paper's split blinding). Every piece but the last is masked; the masks cancel only in the
-recombination. The build records whether `jf-plonk` 0.8.0 does this; where it does not, adding it is part of the CP
+is unchanged (the PLONK paper's split blinding). Each non-final piece receives a fresh high-degree mask and each non-first piece, the last one included, subtracts the
+preceding mask from its constant coefficient (Codex C-7: the pinned Jellyfish prover does this); the masks cancel only in
+the recombination. The build records whether `jf-plonk` 0.8.0 does this; where it does not, adding it is part of the CP
 change's audit unit (ZAP-38 condition 6), with the zero-knowledge argument for the column and the masked pieces.
 Prover-level check (test feature): the `X^m` coefficient of every piece `t_0 … t_{k−2}` is non-zero and differs
 between two proofs whose other draws are fixed, and the pieces recombine to `t`; a mutant that drops the masking step
@@ -214,7 +215,9 @@ after every absorb and the challenge of each transcript, reproduced by two imple
 `Fr32be`, 320 B), then one `Fr32be` evaluation `π_k(ζ)` per committed value, in ZAP-64's order: 1,984 B for a circuit
 with no committed value (the ragequits, a withdraw without the auditor link), 2,016 B with one (the deposit's `v`, a
 public-amount withdraw's `label`, a hidden withdraw's `w`), 2,048 B with two (a hidden withdraw's `w` and `label`). The
-absorb order is ZAP-35's, each `cCp_k` after the public inputs and before `β`, each `π_k(ζ)` after `permNext` and
+absorb order is ZAP-35's, each `cCp_k` after the five wire commitments and immediately before `β` (the `β` preimage is
+public inputs ‖ wire commitments 0–4 ‖ `cCp_k` in ZAP-64's order, each point in ZAP-36's G1 encoding; pinned for the
+one-column deposit and the two-column hidden withdraw; Codex C-6), each `π_k(ζ)` after `permNext` and
 before `v`. **The LegoGroth16 deposit proof** (the key library of that option; review R2-Z-1): `A` (`G1`), `B` (`G2`),
 `C` (`G1`), in that order with ZAP-36's encodings: 128 + 256 + 128 = 512 B; another length is `BadProof`. Its
 commitment `D` is not in the proof: the pairing check takes the entry's `sigma.cCp`, the one point the Σ link and the

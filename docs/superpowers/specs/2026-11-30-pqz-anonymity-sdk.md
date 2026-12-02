@@ -264,7 +264,7 @@ otherwise the change leaf is `leaves[changeIndex]` with `v′ = v − w − fee 
 payout's `w` from its blob by its re-derived randomness, or from `wMemo` in the two-step form; every fee the spend
 carried) and the mode's change rule: `LINEAGE`, and a `CREATOR` change kept, owner `a`, `ρ′` from the spender's own
 `poolSeed` over `nf ‖ salt` (PQP-90; the payee of a received note is that spender); a `CREATOR` note with `β = 1`, or a
-change passed, `ρ′ = H_8(ρ)`, the passed change's owner `a′` from its creator memo (the creator's view). **Two
+change passed, `ρ′ = H_8(ρ)` (a first pass under the salt-keyed domain, PQP-33, Codex C-1), the passed change's owner `a′` from its creator memo (the creator's view). **Two
 traversals** (Codex RR-10): the **spender's** wallet (it holds `nk` and its own `poolSeed`) takes `w` as above, a
 hidden payout's from its blob by PQP-64's seed over the keys at the blob's recorded versions; the **creator's**
 wallet, for a `CREATOR` line whose later spends are another owner's (a passed note and its successors, `β = 1`), uses
