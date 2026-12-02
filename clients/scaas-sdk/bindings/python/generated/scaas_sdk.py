@@ -12631,8 +12631,9 @@ class _UniffiFfiConverterSequenceTypeStepGas(_UniffiConverterRustBuffer):
 class RegistrationGas:
     """
     A registration carrying its PQZ key's proof as the SDK quoted it at prepare (owner 2026-11-20): one transaction, or two
-    (`register` without the proof, then `storePqzPop`, F22's restart-safe flow) when the one transaction's gas is above half
-    the chain's block gas limit or its regular gas above the per-transaction cap; each step's gas and the total.
+    (`register` without the proof, then `storePqzPop`, F22's restart-safe flow) when the one transaction's gas is above 66 %
+    of the chain's block gas limit (owner 2026-12-02, was half) or its regular gas above the per-transaction cap; each
+    step's gas and the total.
 """
     def __init__(self, *, transactions:int, steps:typing.List[StepGas], total_gas:typing.Optional[int]):
         self.transactions = transactions
@@ -14114,9 +14115,9 @@ class SdkError:  # type: ignore
     _UniffiTempSdkError.PqzAuditorNative = PqzAuditorNative # type: ignore
     class GasAboveBlockShare(_UniffiTempSdkError):
         """
-        A registration step whose gas (regular + state) is above half the chain's block gas limit (owner 2026-11-20): a
-        registration carrying its PQZ key's proof above it goes in two steps, and a step above it alone is refused, nothing
-        sent.
+        A registration step whose gas (regular + state) is above 66 % of the chain's block gas limit (owner 2026-11-20,
+        2026-12-02): a registration carrying its PQZ key's proof above it goes in two steps, and a step above it alone is
+        refused, nothing sent.
 """
         def __repr__(self):
             return "SdkError.GasAboveBlockShare({})".format(repr(str(self)))

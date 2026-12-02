@@ -25296,7 +25296,7 @@ class FfiConverterTypeKeyPolicy: FfiConverterRustBuffer<KeyPolicy> {
 /// </param>
 /// <param name="MaxGas">
 /// the total cap of a transaction's gas limit, regular + EIP-8037 state gas (ARCH-POS-33): `None` the chain's block gas
-/// limit (half of it where a rule names half the block: a registry write's step, a group registration); a value lowers it
+/// limit (66 % of it where a rule names the block share: a registry write's step, a group registration); a value lowers it
 /// </param>
 /// <param name="MaxRegularGas">
 /// the cap of a transaction's regular gas (ARCH-POS-33): `None` the chain profile's `tx_gas_cap` (none where it names
@@ -25331,7 +25331,7 @@ internal record Limits (
     string MaxFeePerGas, 
     /// <summary>
     /// the total cap of a transaction's gas limit, regular + EIP-8037 state gas (ARCH-POS-33): `None` the chain's block gas
-    /// limit (half of it where a rule names half the block: a registry write's step, a group registration); a value lowers it
+    /// limit (66 % of it where a rule names the block share: a registry write's step, a group registration); a value lowers it
     /// </summary>
     ulong? MaxGas, 
     /// <summary>
@@ -28068,8 +28068,9 @@ class FfiConverterTypeRegistrationBlob: FfiConverterRustBuffer<RegistrationBlob>
 
 /// <summary>
 /// A registration carrying its PQZ key's proof as the SDK quoted it at prepare (owner 2026-11-20): one transaction, or two
-/// (`register` without the proof, then `storePqzPop`, F22's restart-safe flow) when the one transaction's gas is above half
-/// the chain's block gas limit or its regular gas above the per-transaction cap; each step's gas and the total.
+/// (`register` without the proof, then `storePqzPop`, F22's restart-safe flow) when the one transaction's gas is above 66 %
+/// of the chain's block gas limit (owner 2026-12-02, was half) or its regular gas above the per-transaction cap; each
+/// step's gas and the total.
 /// </summary>
 /// <param name="Transactions">
 /// 1 or 2
@@ -38843,9 +38844,9 @@ internal class SdkException: UniffiException {
     }
     
     /// <summary>
-    /// A registration step whose gas (regular + state) is above half the chain's block gas limit (owner 2026-11-20): a
-    /// registration carrying its PQZ key's proof above it goes in two steps, and a step above it alone is refused, nothing
-    /// sent.
+    /// A registration step whose gas (regular + state) is above 66 % of the chain's block gas limit (owner 2026-11-20,
+    /// 2026-12-02): a registration carrying its PQZ key's proof above it goes in two steps, and a step above it alone is
+    /// refused, nothing sent.
     /// </summary>
     public class GasAboveBlockShare: SdkException {
         public GasAboveBlockShare(string message): base(message) {}
