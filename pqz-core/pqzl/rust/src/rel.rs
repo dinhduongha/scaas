@@ -1096,7 +1096,9 @@ fn set_upsilon(p: &Tbox, s1: &mut PolyVec, blocks: &[(usize, usize)]) -> bool {
         crate::wipe(&mut d.l);
         crate::wipe(&mut n2i.l);
         crate::wipe(core::slice::from_mut(&mut n2));
-        if above {
+        // mode 5 (test hook): a block above its bound is proved anyway with upsilon_z = 0, so its exact-l2 equation
+        // alone is false (early audit 2026-12-02, Fable PQL-1 (b), `tests/bound_cheat.rs`)
+        if above && !cheat_skips_checks() {
             return false; // witness above its norm bound
         }
     }

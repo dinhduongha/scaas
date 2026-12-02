@@ -64,6 +64,43 @@ const fn cheat_skips_s3() -> bool {
     false
 }
 
+/// the bound cheats (early audit 2026-12-02, Fable PQL-1 (c); `set_cheat` 11..=14, test hook only): z3 just below /
+/// above Bz3sqr, z4 at / one above Bz4, ground through the z3 / z4 loop without rejection sampling (`tests/bound_cheat.rs`)
+#[cfg(feature = "test-hooks")]
+fn cheat_bound() -> u32 {
+    match crate::cheat() {
+        m @ 11..=14 => m,
+        _ => 0,
+    }
+}
+#[cfg(not(feature = "test-hooks"))]
+#[inline(always)]
+const fn cheat_bound() -> u32 {
+    0
+}
+
+/// the bound cheats' window: ||z3||^2 in [B - B / 2^10, B] (mode 11) or (B, B + B / 2^10] (mode 12)
+#[cfg(feature = "test-hooks")]
+pub(crate) const CHEAT_WINDOW_LOG2: u32 = 10;
+
+/// a bound cheat's y: every coefficient scaled so that ||y||^2 is about `t` (test hook only)
+#[cfg(feature = "test-hooks")]
+pub(crate) fn cheat_scale(v: &mut PolyVec, t: i64) -> Result<(), Error> {
+    let c = coeffs_i64(v)?;
+    let n: i128 = c.iter().map(|&x| (x as i128).pow(2)).sum();
+    // k = sqrt(t / n) in 16.16 fixed point (no float arithmetic in the crate)
+    let k = ((t.max(1) as i128) << 32) / n.max(1);
+    let k = k.isqrt();
+    for (i, x) in v.iter_mut().enumerate() {
+        let w: Vec<i64> = c[i * D..(i + 1) * D]
+            .iter()
+            .map(|&y| ((y as i128 * k + (1 << 15)) >> 16) as i64)
+            .collect();
+        x.set_i64(&w);
+    }
+    Ok(())
+}
+
 /// `n` uniform values mod q from (seed, dom) (`intvec_urandom (V, q, log2q, seed, dom)`, `dom` not shifted)
 fn urandom_q(n: usize, seed: &[u8; 32], dom: u64) -> Result<Vec<i64>, Error> {
     let mut v = vec_of(n, |_| 0i64)?;
@@ -1153,8 +1190,17 @@ fn compute_z34(
     let (mut beta3, mut beta4) = (0i64, 0i64);
     let (mut z3v, mut z4v) = (Wiped(Vec::new()), Wiped(Vec::new()));
     let mut tries = 0;
+    let bc = cheat_bound();
+    #[cfg(feature = "test-hooks")]
+    let (b3, b4, wn) = (
+        p.bz3sqr.get_i64(),
+        p.bz4.get_i64(),
+        p.bz3sqr.get_i64() >> CHEAT_WINDOW_LOG2,
+    );
+    #[cfg(feature = "test-hooks")]
+    let mut est3 = 0i64; // the last try's ||beta3 R s3||^2, for the next try's scale
     let cseed = loop {
-        if tries >= REJ_MAX {
+        if tries >= if bc == 0 { REJ_MAX } else { 1 << 22 } {
             return Err(Error::Reject);
         }
         tries += 1;
@@ -1166,6 +1212,11 @@ fn compute_z34(
         if nex > 0 {
             polyvec_grandom(&mut *y3, p.log2stdev3, seed, dom)?;
             dom += 1;
+            #[cfg(feature = "test-hooks")]
+            if bc == 11 || bc == 12 {
+                let t = if bc == 11 { b3 - wn / 2 } else { b3 + wn / 2 };
+                cheat_scale(&mut y3, t - est3)?;
+            }
             polyvec::set(&mut m.sub(l, w, 1), &*y3);
             let mut ty3 = f.t_b.sub(l, w, 1);
             polyvec::set(&mut ty3, &*y3);
@@ -1183,6 +1234,11 @@ fn compute_z34(
         if nprime > 0 {
             polyvec_grandom(&mut *y4, p.log2stdev4, seed, dom)?;
             dom += 1;
+            #[cfg(feature = "test-hooks")]
+            if bc == 13 || bc == 14 {
+                y4[0].fromcrt();
+                y4[0].set_coeff(0, &int(if bc == 13 { b4 } else { b4 + 1 }));
+            }
             polyvec::set(&mut m.sub(l + oy4, w, 1), &*y4);
             let mut ty4 = f.t_b.sub(l + oy4, w, 1);
             polyvec::set(&mut ty4, &*y4);
@@ -1261,8 +1317,27 @@ fn compute_z34(
                 .zip(rs4.iter())
                 .for_each(|(z, &r)| *z += beta4 * r);
         }
+        // the bound cheats: a try counts only if it lands where the case wants it (no rejection sampling then)
+        #[cfg(feature = "test-hooks")]
+        if bc != 0 {
+            let n3: i64 = z3v.iter().map(|x| x * x).sum();
+            est3 = n3 - coeffs_i64(&mut y3)?.iter().map(|x| x * x).sum::<i64>();
+            let ok4 = z4v
+                .iter()
+                .enumerate()
+                .all(|(k, x)| (k == 0 && bc >= 13) || x.abs() <= b4);
+            let hit = match bc {
+                11 => n3 <= b3 && n3 >= b3 - wn,
+                12 => n3 > b3 && n3 <= b3 + wn,
+                13 => n3 <= b3 && z4v[0] == b4,
+                _ => n3 <= b3 && z4v[0] == b4 + 1,
+            };
+            if !(hit && ok4) {
+                continue;
+            }
+        }
         // rejection sampling (rej3 = rej4 = 2 in every relation: bimodal)
-        if nex > 0 && p.rej3 != 0 && !cheat_skips_s3() {
+        if nex > 0 && p.rej3 != 0 && !cheat_skips_s3() && cheat_bound() == 0 {
             let (zi, ri) = (Wiped(intvec(&z3v)?), Wiped(intvec(&rs3)?));
             crate::name_buf(zi.0.buf());
             crate::name_buf(ri.0.buf());
@@ -1272,7 +1347,7 @@ fn compute_z34(
                 continue;
             }
         }
-        if nprime > 0 && p.rej4 != 0 {
+        if nprime > 0 && p.rej4 != 0 && cheat_bound() == 0 {
             let (zi, ri) = (Wiped(intvec(&z4v)?), Wiped(intvec(&rs4)?));
             crate::name_buf(zi.0.buf());
             crate::name_buf(ri.0.buf());
@@ -1410,6 +1485,12 @@ pub(crate) fn prove(
         if let Some(&(o0, o32)) = offs.get(i) {
             (v[0], v[D / 2]) = (-o0, -o32);
         }
+        // modes 6, 7 (early audit 2026-12-02, Fable PQL-1 (a)): h_0's coefficient 0 / d/2 is 1, committed in tg, so
+        // the proof is otherwise consistent and only the verifiers' "h's coefficients 0 and d/2 are zero" refuses it
+        #[cfg(feature = "test-hooks")]
+        if i == 0 && (mode == 6 || mode == 7) {
+            v[if mode == 6 { 0 } else { D / 2 }] = 1;
+        }
         f.h[i].set_i64(&v);
     }
     polyvec::set(&mut m.sub(qe.l as usize, lambda / 2, 1), &*f.h);
@@ -1474,6 +1555,8 @@ pub(crate) fn prove(
         }
         if mode != 3
             && mode != 5
+            && mode != 6
+            && mode != 7
             && !(f.h[i].get_coeff(0).eqzero() && f.h[i].get_coeff(D / 2).eqzero())
         {
             return Err(Error::Internal);

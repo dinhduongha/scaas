@@ -387,6 +387,28 @@ pub const EVAL_CHEATS: [(&str, u8); 6] = [
     ("eval_txm_leg_sum", 7),
 ];
 
+/// the bound cheats on the TRANSFER vector row (early audit 2026-12-02, Fable PQL-1 (a), (c), (e); `tests/bound_cheat.rs`):
+/// (case, cheat mode, accepted?). h_0's coefficient 0 / d/2 is 1 (modes 6, 7); ||z1||^2 just below / above the z1 bound
+/// (9, 10) and ||z3||^2 Bz3sqr's (11, 12), within the bound / 2^10; z4's coefficient 0 at Bz4 / Bz4 + 1 (13, 14)
+pub const BOUND_CHEATS: [(&str, u32, bool); 8] = [
+    ("bound_h_coeff0", 6, false),
+    ("bound_h_coeff_half", 7, false),
+    ("bound_z1_below", 9, true),
+    ("bound_z1_above", 10, false),
+    ("bound_z3_below", 11, true),
+    ("bound_z3_above", 12, false),
+    ("bound_z4_at", 13, true),
+    ("bound_z4_above", 14, false),
+];
+
+/// the exact-l2 block cheats (Fable PQL-1 (b); `tests/bound_cheat.rs`): (bench relation, op, fixture prefix, blocks):
+/// every block of R_TX and of R_TXM M = 2 with the auditor (the shape's `blk`: s_f, e_f, (r_g, e1_g) per group, the
+/// legs' e2, v_f's, the auditor copies'), each alone just above its bound, the statement built from that witness
+pub fn l2_cheats() -> [(usize, u8, &'static str, usize); 2] {
+    let g = 2usize.div_ceil(pqzl::S_AUD);
+    [(1, 1, "l2_tx", 7), (7, 7, "l2_txm2", 2 + 2 * g + 2 + 1 + 2)]
+}
+
 pub fn cheating() -> Vec<Fixture> {
     let dir = cheating_dir();
     let rd = |f: String| std::fs::read(dir.join(&f)).unwrap_or_else(|e| panic!("{f}: {e}"));
@@ -420,6 +442,23 @@ pub fn cheating() -> Vec<Fixture> {
             rd(format!("{c}.proof")),
             false,
         )
+    }))
+    .chain(
+        BOUND_CHEATS
+            .into_iter()
+            .map(|(c, _, acc)| (c, 1, rd(format!("{c}.stmt")), rd(format!("{c}.proof")), acc)),
+    )
+    .chain(l2_cheats().into_iter().flat_map(|(_, op, pre, n)| {
+        (0..n).map(move |z| {
+            let c: &'static str = Box::leak(format!("{pre}_b{z}").into_boxed_str());
+            (
+                c,
+                op,
+                rd(format!("{c}.stmt")),
+                rd(format!("{c}.proof")),
+                false,
+            )
+        })
     }))
     .collect()
 }

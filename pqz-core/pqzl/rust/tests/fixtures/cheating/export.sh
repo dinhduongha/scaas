@@ -7,7 +7,8 @@
 # of _lnp_tbox_check_z34). <case>.stmt / <case>.proof; tests/vectors.rs cheating_proofs_reject and tests/sv_diff.rs
 # cheating_rejected read them (tests/common cheating()). The evaluation-row cases eval_* (M8, core L0 review
 # 2026-12-02): tests/eval_cheat.rs (cheat mode 5 on this set's vector rows, one public word changed) writes them under
-# PQZL_WRITE_EVAL=1, last step below; without it the test requires the committed bytes. P6-SZ has no
+# PQZL_WRITE_EVAL=1; the bound cases bound_*, l2_tx_b*, l2_txm2_b* (early audit 2026-12-02, Fable PQL-1) likewise
+# tests/bound_cheat.rs under PQZL_WRITE_BOUND=1, the last steps below; without them the tests require the committed bytes. P6-SZ has no
 # cheating prover (sz/sz_trace only traces an honest prove); the honest v2 vectors cover its transcript.
 set -eu
 F=$(cd "$(dirname "$0")" && pwd)
@@ -45,4 +46,9 @@ SF="--features test-hooks"
 [ "$PQZ_SET" = n2304-kmax4096 ] || SF="--no-default-features --features sv,test-hooks,set-$PQZ_SET"
 # shellcheck disable=SC2086 # SF is a word list
 (cd rust && PQZL_WRITE_EVAL=1 CARGO_TARGET_DIR=target/$PQZ_SET cargo test -j2 --release --offline $SF --test eval_cheat)
+# Fable PQL-1 (early audit 2026-12-02): the bound cases bound_* (h coefficients, z1 / z3 / z4 at their bounds, on the
+# TRANSFER row) and l2_tx_b*, l2_txm2_b* (one exact-l2 block above its bound); tests/bound_cheat.rs writes them under
+# PQZL_WRITE_BOUND=1 (features test-hooks, bench)
+# shellcheck disable=SC2086
+(cd rust && PQZL_WRITE_BOUND=1 CARGO_TARGET_DIR=target/$PQZ_SET cargo test -j2 --release --offline ${SF},bench --test bound_cheat)
 ls -l "$F"

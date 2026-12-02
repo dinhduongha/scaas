@@ -123,6 +123,10 @@ required-features = ["test-hooks"]
 name = "eval_cheat"
 required-features = ["test-hooks"]
 
+[[test]]
+name = "bound_cheat"
+required-features = ["test-hooks", "bench"]
+
 [profile.release]
 debug = 1
 panic = "unwind"

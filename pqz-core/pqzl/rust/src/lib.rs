@@ -634,7 +634,10 @@ pub mod fstrace {
 /// `tests/split.rs`) none of the prover's own relation checks (`__check_coeff0` of the evaluation equations and the
 /// accumulators, the h_i asserts; since M8 of the core L0 review, 2026-12-02, also the witness's consistency with the
 /// statement, `rel.rs` `cheat_skips_checks`): a false statement is proved anyway and reaches the verifiers; an honest
-/// one gives the honest proof. The cancellation folds the z3 / z4 error with the V
+/// one gives the honest proof (since Fable PQL-1 (b), early audit 2026-12-02, also a witness block above its exact-l2
+/// bound, its upsilon left 0); the bound cheats of Fable PQL-1 (`tests/bound_cheat.rs`): 6 / 7 h_0's coefficient 0 /
+/// d/2 is 1, 9 / 10 ||z1||^2 just below / above its bound, 11 / 12 ||z3||^2 Bz3sqr's, 13 / 14 z4's coefficient 0 at
+/// Bz4 / Bz4 + 1 (without rejection sampling). The cancellation folds the z3 / z4 error with the V
 /// the cheater can know before `tg`, i.e. V seeded from hz (`tbox::prove`); since B-1 V is drawn after `tg`, so the
 /// proofs of modes 1 and 2 no longer verify. Never set in a production build (no `test-hooks`: always 0).
 #[cfg(feature = "test-hooks")]
