@@ -222,9 +222,9 @@ TASKS = {
         w8(
             "w-drop-change-owner",
             WD,
-            "    let p2 = h.hash2(&mut c, tag::PAIR, a, rho2)?;\n",
-            "    let aw = c.witness(a)?;\n    let a2 = c.create_variable(cheat.owner2.unwrap_or(aw))?;\n"
-            "    let p2 = h.hash2(&mut c, tag::PAIR, a2, rho2)?;\n",
+            "            h.hash2(&mut c, tag::PAIR, a, rho2)?\n",
+            "            let aw = c.witness(a)?;\n            let a2 = c.create_variable(cheat.owner2.unwrap_or(aw))?;\n"
+            "            h.hash2(&mut c, tag::PAIR, a2, rho2)?\n",
             "cheat_change_owner",
         ),
         w8(
@@ -237,6 +237,52 @@ TASKS = {
         ),
     ],
 }
+
+def w9(name, edits, test):
+    """A Task 9 mutant (CREATOR), killed by its cheat in tests/creator.rs."""
+    return (name, [(WD, o, n) for o, n in edits], f"{R_POOL} --test creator {test}", test)
+
+
+# CREATOR's flag constraints: any three of {passed, x, passed2 bits; x·passed = 0} imply the fourth, so each single drop
+# is an equivalent mutant; each mutant drops its constraint with the one other guard its cheat also violates
+BOOL_P = ("        let passed = gadgets::bit(&mut c, ", "        let passed = c.create_variable(")
+BOOL_X = ("        let x = gadgets::bit(&mut c, ", "        let x = c.create_variable(")
+BOOL_P2 = ("        c.enforce_bool(passed2)?;\n", "")
+X_P = ("        c.mul_gate(x, passed, zero)?;\n", "")
+TASKS["9"] = [
+    w9("cr-drop-x-passed", [X_P, BOOL_X], "cheat_x_times_passed"),
+    w9(
+        "cr-drop-rho-next",
+        [
+            (
+                "            let rho2 = gadgets::select(&mut c, passed, rho2_free, rho_nx)?;\n",
+                "            let _ = rho_nx;\n            let rho2 = rho2_free;\n",
+            )
+        ],
+        "cheat_rho_next",
+    ),
+    w9(
+        "cr-drop-owner2",
+        [("            let owner2 = gadgets::select(&mut c, x, a, o2)?;\n", "            let owner2 = o2;\n")],
+        "cheat_owner2_at_x0",
+    ),
+    w9(
+        # the tag `PAIR + 4·t` of a value `t` off the `passed` wire (on the wire the form equals the select)
+        "cr-tag-arith",
+        [
+            (
+                "        Some((passed, _, _)) => h.hash2_select(&mut c, passed, tag::PAIR, tag::PASSED, a, rho)?,\n",
+                "        Some(_) => {\n            let t = c.create_variable(cheat.tag_passed.unwrap_or(Fr::from(wit.passed)))?;\n"
+                "            h.hash2_select(&mut c, t, tag::PAIR, tag::PASSED, a, rho)?\n        }\n",
+            )
+        ],
+        "cheat_tag_select",
+    ),
+    w9("cr-nf-nk", [("    let nsec = if var.creator { rho } else { nk };\n", "    let nsec = nk;\n")], "cheat_nf_from_nk"),
+    w9("cr-drop-bool-passed", [BOOL_P, BOOL_P2], "cheat_passed_two"),
+    w9("cr-drop-bool-x", [BOOL_X, BOOL_P2], "cheat_x_two"),
+    w9("cr-drop-bool-passed2", [BOOL_P2, X_P], "cheat_passed2_two"),
+]
 
 if __name__ == "__main__":
     task = os.environ.get("ZPOOL_TASK", "")

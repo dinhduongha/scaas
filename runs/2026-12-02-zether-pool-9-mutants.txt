@@ -1,0 +1,10 @@
+# 9 mutants at commit 0a21a4fc5 (name | outcome | test)
+cr-drop-x-passed | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ../../../scripts/capped cargo test --locked --offline --release -j2 --features test-hooks --test creator cheat_x_times_passed
+cr-drop-rho-next | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ../../../scripts/capped cargo test --locked --offline --release -j2 --features test-hooks --test creator cheat_rho_next
+cr-drop-owner2 | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ../../../scripts/capped cargo test --locked --offline --release -j2 --features test-hooks --test creator cheat_owner2_at_x0
+cr-tag-arith | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ../../../scripts/capped cargo test --locked --offline --release -j2 --features test-hooks --test creator cheat_tag_select
+cr-nf-nk | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ../../../scripts/capped cargo test --locked --offline --release -j2 --features test-hooks --test creator cheat_nf_from_nk
+cr-drop-bool-passed | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ../../../scripts/capped cargo test --locked --offline --release -j2 --features test-hooks --test creator cheat_passed_two
+cr-drop-bool-x | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ../../../scripts/capped cargo test --locked --offline --release -j2 --features test-hooks --test creator cheat_x_two
+cr-drop-bool-passed2 | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ../../../scripts/capped cargo test --locked --offline --release -j2 --features test-hooks --test creator cheat_passed2_two
+8 mutants, 8 killed, 0 survived (0 killed elsewhere), 0 not loaded
