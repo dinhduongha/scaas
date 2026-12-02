@@ -97,15 +97,22 @@ index (Codex AB-3, controller call 240 of the PQZ anonymity spec's §17); and `h
 included (Fable FZ-1, controller call 245 of the PQZ anonymity spec's §17); and the honest proofs are honest-verifier zero-knowledge (the PLONK proof with
 ZAP-35's blinding and quotient masking and ZAP-38 condition 5's CP blinders, the Σ links and PoKs with ZAP-68's fresh
 nonces): an honest proof's transcript reveals nothing of its witness beyond its statement (Codex W-17, controller call
-189 of the PQZ anonymity spec's §17). **Residual, not claimed:** against an observer of honest proofs G1 also needs
-that an observed proof cannot be turned into an accepted proof of another statement (simulation extractability), which
-A1–A5 do not state and this spec does not claim for the PLONK copy with its CP column, the Σ links or the PoKs; what
-the design gives is that each of them absorbs its statement digest (ZAP-70), and ZAP-38 condition 6's audit unit
-examines the CP column (Fable FZ-2, controller call 246 of the PQZ anonymity spec's §17). Each
+189 of the PQZ anonymity spec's §17); (A6, **UNAUDITED**, an assumption the next AI audit round must examine,
+[ARCH-POS-14](../../decisions.md#ARCH-POS-14)) each proof system of a spend, the PLONK copy with its CP column and the
+Σ links and PoKs under Fiat–Shamir, is simulation-extractable in the random-oracle model with its whole statement
+absorbed in its transcript (the public inputs with `ctx`, which binds recipient, amount, relayer, fee, root, nullifier
+and every other field of ZAP-19 / ZAP-61; the CP points; the Σ and PoK `stmt`, ZAP-70): from a prover that has seen
+honest proofs, a witness is extracted for any accepted (statement, proof) pair not among them, so a proof seen in
+flight cannot be turned into an accepted proof of a different statement. For Fiat–Shamir Σ protocols this is a
+published result under its own conditions (Faust, Kohlweiss, Marson, Venturi, "On the Non-malleability of the Fiat-Shamir Transform", 2012);
+that it holds for this PLONK copy (the CP column, the quotient masking) and for these links as composed is to be
+established by the audit, with ZAP-38 condition 6's unit. Under A6, G1 holds also for an observer of earlier honest
+proofs, and the overview's T3 (a relayer cannot redirect or re-price a spend) rests on A6 (Fable FZ-2, F13-1,
+controller calls 246, 267 of the PQZ anonymity spec's §17). Each
 guarantee's tests are what exercises it: each can fail on the defect it names; none proves the guarantee.
 
 - **G1** No view key computes a withdraw proof or a `LINEAGE` ragequit proof against the honestly generated note it
-  targets, and none signs. The secret: `ask` (A5 binds the key chain, A3 keeps `ask` behind `ak`, A2 keeps it out of every view tier's material); signing, the
+  targets, and none signs, from its key material and public state (A1–A5) and, having observed honest proofs, under A6. The secret: `ask` (A5 binds the key chain, A3 keeps `ask` behind `ak`, A2 keeps it out of every view tier's material); signing, the
   signing keys (A2). Exercised by: the wrong-`ask` witnesses (a complete witness with a wrong `ask` and the correct
   `ak`, refused by the intact circuit) and their single-edge mutants: `cheat_ak` (the L0 plan's Task 8), `cheat_h_ak`
   at circuits 0–15 (Task 10), `cheat_rq_ak` at 16 (Task 11), with the chain's `IVK` and `OWNER` bindings (ZAP-73's

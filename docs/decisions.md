@@ -1824,7 +1824,9 @@ option-a structure and the Q5 reading unchanged; no byte format or contract chec
 - **Claims narrowed** (calls 175, 178, 189; W-3, W-6, W-17): G6's quorum reads as accepted signer weight reaching the
   recorded threshold; Zether's depositor opens and ragequits every note of its line on the `passed = 1` path and
   otherwise only notes whose live opening it holds (revocability and `PAUSE` likewise); A5 adds honest-verifier zero
-  knowledge of honest proofs, so G1 holds for an observer of earlier proofs.
+  knowledge of honest proofs, so G1 holds for an observer of earlier proofs (this inference was withdrawn by calls
+  246, 266 and is now stated under assumption A6, call 267: the Changes of the two Fable full passes and of their
+  check, below).
 - **Interfaces reshaped** (calls 179-182; W-7 … W-10): Zether's hidden-withdraw points are prepared once and `ctx`
   computed from them before PLONK and Σ; Zether's `verify` takes the external `cCp` points; PQZ's pool `prove` draws
   OS randomness inside (caller-chosen randomness only under `test-hooks`); PQZ's pool `verify` decodes one canonical
@@ -1960,6 +1962,24 @@ only):
   the `aspRoot` equality and the `v` rows; a killer or a mutant for seven unmatched rows; two mutants whose answers
   could not differ repaired; Task 26's red and PQP-111's gate wording; the exact carry range; the constants section
   and `step1.json`; the digest row's two negatives; the variants the chain cheats run on.
+
+Change (controller, 2026-12-02, the Fable check of that fix,
+`scratchpad/anonymity-o4-review-20261202-1032/fable-L0-FZFPfix.md`; controller calls 267-274 of the PQZ spec's §17; the
+owner may override; owner: no; status: SPECIFIED; no byte format or contract check moves; no mechanism added):
+- **Assumption A6, each core on its own** (call 267; F13-1 … F13-3): the residual of calls 246 and 266 (the bullet "G1
+  narrowed" above) left "a relayer can refuse or delay, never forge or alter" unsupported for the pools, where the
+  proof is the only binding of a spend's recipient and fee. Non-malleability is therefore a stated assumption, not a
+  residual: each proof system of a spend (Zether: the PLONK copy with its CP column, the Σ links and PoKs; PQZ: PQZH's
+  Ligero under the pool transcript) is simulation-extractable in the random-oracle model with its whole statement
+  absorbed. A6 is UNAUDITED and an item of the next AI audit round ([ARCH-POS-14](#ARCH-POS-14)); only the Σ result
+  is cited. Under A6, G1 holds for an observer of honest proofs and the overviews' relayer rows stand; each plan
+  tests a re-targeted honest proof per spend kind, with a mutant that drops the statement from the binding.
+- **PQZ tests** (calls 268, 271, 272, 274; F13-4, F13-7, F13-8, F13-10): the auditor leg's digits and shared `r` per
+  op (op 10, op 11, the hidden ragequit); call-site range mutants apart from the gadget's; the carry test at `m = 3,
+  4, 5`; the hash note's §3.3 follows PQP-11's key chain.
+- **Zether tests** (calls 269, 270; F13-5, F13-6): the ten Σ equations listed with negative and mutant; the strict
+  entry's `Encoding` and `Length` checks.
+- **Both plans, each on its own** (call 273; F13-9): fixture parameters named.
 
 **Source.** The O4 Change of 2026-12-02 above: owner answers to the watch-only note's §9 ([research/2026-12-02-pool-watch-only.md](research/2026-12-02-pool-watch-only.md)), its option O4 and questions Q2–Q7 as proposed.
 

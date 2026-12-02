@@ -125,18 +125,25 @@ witness meeting every constraint can be extracted, so producing one requires kno
 and the pending `cw` and `linkCommit` are binding (hash note §3.3): no second opening of one honestly generated value
 is computable (Codex V-1, controller call 155); and the tree node `C` (PQP-11) is collision resistant (hash note
 §3.3), so an accepted root binds the leaf at each path index: a leaf and path extracted under a statement's root are
-the stored leaf of that index (Codex AB-3, controller call 240); and tags 3 and 14 are collision resistant (review
+the stored leaf of that index (Codex AB-3, controller call 240); and tags 3 and 14 are collision resistant (hash note §3.3; review
 F-2), so an address has one computable `(ak, nk, d_k)`: a witness extracted for an honest note's `a` carries its `ak`
 (Fable FP-2, controller call 258); and the honest proofs are honest-verifier zero-knowledge (PQZH's
 Ligero with fresh randomness, PQP-52): an honest proof's transcript reveals nothing of its witness beyond its statement
-(Codex W-17, controller call 189). **Residual, not claimed:** against an observer of honest proofs G1 also needs that
-an observed proof cannot be turned into an accepted proof of another statement (simulation extractability), which
-A1–A5 do not state and this spec does not claim for PQZH; what the design gives is that the transcript absorbs `op`,
-the length and the whole statement (PQP-52) (controller call 266). Each
+(Codex W-17, controller call 189); (A6, **UNAUDITED**, an assumption the next AI audit round must examine,
+[ARCH-POS-14](../../decisions.md#ARCH-POS-14)) PQZH's Ligero under the pool transcript, the one proof system of the
+pool's spends (ops 9–12 and 14; no pool op uses PQZL), is simulation-extractable in the random-oracle model with `op`,
+the length and the whole statement absorbed in its transcript (PQP-52; the statement carries `ctx`, which binds
+recipient, amount, relayer, fee and the other signed-over fields, beside the root, the nullifier and every public
+word): from a prover that has seen honest proofs, a witness is extracted for any accepted (statement, proof) pair not
+among them, so a proof seen in flight cannot be turned into an accepted proof of a different statement. No published
+result is cited for it here: it is to be established by the audit. Under A6, G1 holds also for an observer of earlier
+honest proofs, and the overview's relayer rule (refuse or delay, never redirect) rests on A6 (Fable F13-1, controller
+calls 266, 267). Each
 guarantee's tests are what exercises it: each can fail on the defect it names; none proves the guarantee.
 
 - **G1** No view key computes a withdraw proof, a step B, a link proof or a `C0` ragequit proof against the honestly
-  generated note or pending commitment it targets, and none signs. The secret per proof: the withdraws and the `C0`
+  generated note or pending commitment it targets, and none signs, from its key material and public state (A1–A5)
+  and, having observed honest proofs, under A6. The secret per proof: the withdraws and the `C0`
   ragequit, `ask` (A5 binds the key chain, A3 keeps `ask` behind `ak`, A2 keeps it out of every view tier's material); a step B, an opening `(w, ρ_w)` of the pending `cw = H_4(w, ρ_w)`; a
   link, an opening `(n, ρ_l)` of the pending `linkCommit = C_12(ρ_l, (n, 0^7))` (op 14 accepts any encryption
   randomness within op 1's bounds, so its secret is that opening, not the link seed; Codex U-11): finding either

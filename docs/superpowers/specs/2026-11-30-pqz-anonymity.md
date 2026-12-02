@@ -327,7 +327,7 @@ before a plan is written, against the 131,072 B ceiling, linked libraries first 
 - **Replay:** step 2 consumes its credit; withdraws, step B and ragequits consume a nullifier or a step-A record; the
   public deposit, step 1 and `mtxPoolPostAspRoot` consume a UA nonce or `sendCounter`; `chainUid`, `token` and
   `validUntilBlock` are in every struct and `ctx`.
-- **Relayers** can refuse or delay, never redirect: `ctx` binds recipient, amount, relayer, fee, fee recipient, salt,
+- **Relayers** can refuse or delay, never redirect (under assumption A6 of PQP-11: PQZH's non-malleability, UNAUDITED): `ctx` binds recipient, amount, relayer, fee, fee recipient, salt,
   delivery and `linkCommit`; a bound `relayer` is the only sender (PQP-26); step 2's leaf is a function of state
   (PQP-21); the link transaction's ciphertext is bound by `linkHash` in its own `ctx` and proven against the
   withdraw's `linkCommit` (PQP-29).
@@ -1556,7 +1556,7 @@ what the relation gives it is narrowed, and an interface with a cycle or two inp
 189. Both designs: A5 adds that honest proofs are honest-verifier zero-knowledge (PQZ: PQZH's Ligero with fresh
      randomness; Zether: PLONK with ZAP-35's blinding and masking, Σ and PoKs with ZAP-68's fresh nonces), so G1
      holds for an observer of earlier honest proofs; one sentence per core, no new mechanism (Codex W-17, R7, UNSURE;
-     owner: no; SPECIFIED; the inference about the observer withdrawn by calls 246 and 266).
+     owner: no; SPECIFIED; the inference about the observer withdrawn by calls 246 and 266, then stated under assumption A6 by call 267).
 190. PQZ only: PQP-6 says "every tagged hash"; the untagged tree compression `C(l, r)` takes no domain (Codex R7 lead
      on PQP-6; owner: no; SPECIFIED).
 191. PQZ only: PQP-33's reclaim needs the complete opening, `a′` included; a passed change's `a′` is in the pass
@@ -1782,7 +1782,8 @@ drops, call 231):
 246. Zether only: A5's "so G1 holds also for an observer of earlier honest proofs" is withdrawn (it does not follow
      from knowledge soundness and zero knowledge) and replaced by a stated residual: simulation extractability is
      not among A1–A5 and not claimed; "fresh" means made with no honest proof as input; the CP blinders join the
-     zero-knowledge basis. This narrows call 189 (Fable FZ-2; owner: no; SPECIFIED).
+     zero-knowledge basis. This narrows call 189 (Fable FZ-2; owner: no; SPECIFIED; the residual superseded by call
+     267, the rest stands).
 247. Zether only: Task 12 gains `cp_out_of_span`, the forged proof behind `forgedCpOnPublicRow` (accepted with the
      PoK and Σ calls both dropped, refused in full) and its mutant; Task 6's test keeps the honest refusal only
      (Fable FZ-3; owner: no; SPECIFIED).
@@ -1832,7 +1833,41 @@ drops, call 231):
      `preimage_examples` has eight rows (Fable FP-9; owner: no; SPECIFIED).
 266. PQZ only: the same narrowing as call 246, in PQZ's own terms: PQP-11's A5 drops "so G1 holds also for an
      observer of earlier honest proofs" and states the residual; this narrows call 189 (same class as Fable FZ-2;
-     owner: no; SPECIFIED).
+     owner: no; SPECIFIED; the residual superseded by call 267).
+
+Added by the Fable check of that fix (2026-12-02, `scratchpad/anonymity-o4-review-20261202-1032/fable-L0-FZFPfix.md`;
+each a controller call the owner may override; no byte format or contract check moves; no signature and no mechanism
+added; PQZ pairs no drops):
+
+267. Each core on its own: the residual of calls 246 and 266 contradicted the repository's relayer rule (a relayer
+     can refuse or delay, never forge or alter), since a pool spend's proof is the only binding of its recipient and
+     fee. It becomes a stated assumption, **A6**, UNAUDITED and named for the next AI audit round: each proof system
+     of a spend (Zether: the PLONK copy with its CP column, the Σ links and PoKs under Fiat–Shamir; PQZ: PQZH's
+     Ligero under the pool transcript) is simulation-extractable in the random-oracle model with its whole statement
+     absorbed, so a proof seen in flight cannot be turned into an accepted proof of another statement. Under A6, G1
+     holds for an observer of earlier honest proofs ("fresh" stays as defined), each G1 bullet says so, and the
+     overviews' relayer rows (Zether T3, PQZ's "Relayers") point at A6. Each plan gains `retarget_refused` per spend
+     kind with a mutant that drops the statement from the binding (Zether Task 12: `c-free-ctx`,
+     `pr-digest-skip-<field>`; PQZ Task 16: `ffi-seed-no-stmt`). The Σ result is cited; for the PLONK copy and for
+     Ligero the property is to be established by the audit. This supersedes the residual of calls 246 and 266
+     (Fable F13-1, F13-2, F13-3; owner: no; SPECIFIED).
+268. PQZ only: the auditor leg's two bindings are named per op: `cheat_va_digits` and `cheat_shared_r` at op 10 `U1`
+     and op 11 `U1` (`no-drop-va`, `no-two-r` beside `h-drop-va`, `h-two-r`), `cheat_rq_va_digits` and
+     `cheat_rq_shared_r` at the hidden ragequit `U1` (`rq-drop-va`, `rq-two-r`) (Fable F13-4; owner: no; SPECIFIED).
+269. Zether only: Task 12 lists the ten Σ equations with the negative and the mutant of each, and says each
+     `cp_value_mismatch_<link>` fixture's Σ is made over the linked value, so only the `cCp` equation refuses (Fable
+     F13-5; owner: no; SPECIFIED).
+270. Zether only: `st-skip-encoding` joins the strict entry's mutants and `strict_refuses_fixtures` asserts
+     `BadProof(Length)` at 16 and 17, the killer of `st-skip-length` (Fable F13-6; owner: no; SPECIFIED).
+271. PQZ only: Task 12's and Task 13's range mutants drop the range at that relation's call site only, Task 9's
+     gadget mutants staying apart; Task 12's digit test is `cheat_ni_digit_16` (Fable F13-7; owner: no; SPECIFIED).
+272. PQZ only: `cheat_carry_m` runs at `m = 3, 4, 5` (Fable F13-8; owner: no; SPECIFIED).
+273. Both plans, each on its own: fixture parameters named. Zether: `cheat_rq_pool_id` with `poolId ≠ 0`,
+     `cp_out_of_span` on circuit 1. PQZ: the variants of `cheat_ni_enc`, `cheat_h_enc`, `cheat_noteout_enc`,
+     `cheat_rq_enc`, `cheat_rq_payout_value`; Task 1's `test_constants_section_equals_outputs` (Fable F13-9; owner:
+     no; SPECIFIED).
+274. PQZ only: the hash note's §3.3 marks `H_3(nk)` superseded and names the properties of tags 13, 14 and 3 as
+     PQP-11 uses them; A5's clause cites it (Fable F13-10; owner: no; SPECIFIED).
 
 ## 18. Open questions for the owner
 

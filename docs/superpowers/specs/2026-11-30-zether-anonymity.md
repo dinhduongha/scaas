@@ -265,7 +265,7 @@ round covers it at its commit (the verifier's earlier review does not carry over
 |---|---|---|
 | T1 | Double spend by nullifier aliasing (`nf + r`) | ZAP-36: public inputs `< r` in the verifier, `nf < r` at entry; fixture `aliasNullifier` |
 | T2 | One sink credit replayed into two leaves (`2v` out of `v`) | ZAP-16: the credit and its leaf in one transaction; the Σ transcript and the deposit proof bind the entry |
-| T3 | Relayer redirects or re-prices a withdraw | ZAP-19: `ctx` binds every field; a front-runner can only submit the same effect |
+| T3 | Relayer redirects or re-prices a withdraw | ZAP-19: `ctx` binds every field; a front-runner can only submit the same effect (under assumption A6 of ZAP-28: the proof systems' non-malleability, UNAUDITED) |
 | T4 | Replay across chains, tokens, pools | EIP-712 domain + `chainUid`; `poolId` in every nullifier |
 | T5 | A forged proof from a known setup trapdoor | ZAP-41: one honest contributor, ours included; the LegoGroth16 option adds its phase 2 |
 | T6 | Missing precompile read as zeros | ZAP-37 `PrecompileMissing` |
@@ -936,6 +936,14 @@ negative and one mutant per Σ equation (FZ-5); 250 Task 8's and Task 9's cheats
 digest form at the withdraw (FZ-7); 252 the strict entry's mutants (FZ-8); 253 the selector test named and run over
 every key (FZ-9); 254 `a2` for `o2` (FZ-10); 255 the `β` preimage rows (FZ-11); 256 §14's 19 circuits; each owner:
 no, SPECIFIED. Calls 257–266 are PQZ's only.
+
+Controller calls 267–274 (2026-12-02, the Fable check of that fix, `fable-L0-FZFPfix.md`) are listed once in the PQZ
+anonymity spec's §17 and recorded in [ARCH-POS-31](../../decisions.md#ARCH-POS-31)'s Change; this design's side: 267
+call 246's residual becomes assumption A6 of ZAP-28 (simulation extractability of the PLONK copy, the Σ links and the
+PoKs; UNAUDITED, for the next audit round), under which G1 holds for an observer of honest proofs and T3 stands, with
+`retarget_refused` per spend kind (F13-1 … F13-3); 269 the Σ equations' list of negatives and mutants (F13-5); 270
+the strict entry's `Encoding` and `Length` checks (F13-6); 273 fixture parameters named (F13-9); each owner: no,
+SPECIFIED. Calls 268, 271, 272 and 274 are PQZ's only.
 
 ## 17. Open questions for the owner
 
