@@ -60,6 +60,30 @@ SVD = (CT + ["--test", "sv_diff", "cheating_rejected"], PR)
 VEC = (CT + ["--features", "hazmat", "--test", "vectors", "cheating_proofs_reject"], PR)
 ORC = (CT + ["--features", "c-oracle,test-hooks", "--test", "oracle_verify", "cheating_eq_c"], PR)
 JS = (["node", "--test", "test/pqz-proofpath.test.js", "test/pqz-three-keys.test.js"], "clients/clientkeys")
+# PQH-2 (Fable): Ligero runs/ct.sh and the wasm32 division count, as gate.sh's step cth runs them (at the default set)
+CTH = ([CAPPED, "runs/ct.sh", "mutant", "4095", "1", "n2304-kmax4096"], LIG)
+WDIV = (
+    [
+        CAPPED,
+        "sh",
+        "-c",
+        "W=target/wdiv-mutant && CARGO_TARGET_DIR=$W cargo clean -p pqzh-ligero --release --target wasm32-unknown-unknown"
+        " && CARGO_TARGET_DIR=$W cargo rustc -j2 --release --offline --no-default-features"
+        " --features set-n2304-kmax4096 --lib --target wasm32-unknown-unknown -- --emit=asm"
+        " && python3 -I runs/wasm_div.py $(find $W/wasm32-unknown-unknown -name 'pqzh_ligero-*.s' | head -n 1) --check",
+    ],
+    LIG,
+)
+# PQL-1 (Fable) (a), (b), (c), (e): the bound fixtures, Rust and C verifiers (tests/bound_cheat.rs)
+BND = (CT + ["--features", "c-oracle,test-hooks,bench", "--test", "bound_cheat"], PR)
+# PQL-2 (Fable): z34poc.sh's verdicts asserted by check_tbox_fixes.sh (P6-Z34), after a fresh native build
+TBOX = ([CAPPED, "sh", "-c", "./build.sh native >/dev/null 2>&1 && ./check_tbox_fixes.sh"], "pqz-core/pqzl")
+TB, SVR, LT, SVC = (
+    PR + "src/proof/tbox.rs",
+    PR + "src/sv.rs",
+    "pqz-core/pqzl/lazer/lnp-tbox.c",
+    "pqz-core/pqzl/src/pqz_sv.c",
+)
 M = [
     # PQH-1: a check that did not run is an error, never the skip
     (
@@ -431,6 +455,120 @@ M = [
         [("pqz-core/pqzl/src/pqz_sv.c", "  if (!l2_le (W.zc, DEG * mq, S->z1bnd))", "  if (0)")],
         ORC,
     ),
+    (
+        "PQH-2 (Fable) ct.sh: Fq::from_i64 picks its sign mask by a secret index",
+        [
+            (
+                LIG + "src/fq.rs",
+                "let s = (v >> 63) as u64; // all ones if v < 0",
+                "let s = [0u64, u64::MAX][(v as u64 >> 63) as usize]; // all ones if v < 0",
+            )
+        ],
+        CTH,
+    ),
+    (
+        "PQH-2 (Fable) wasm_div: Ring::modq by a 64-bit rem",
+        [
+            (
+                LIG + "src/ring.rs",
+                "let r = crate::fq::Fq::from_i64(v).0 as i64;",
+                "let r = v.rem_euclid(Q as i64);",
+            )
+        ],
+        WDIV,
+    ),
+    (
+        "PQL-1 (Fable) (a) Rust verify: no h coefficient-0 check",
+        [
+            (
+                TB,
+                "if !(h.get_coeff(0).eqzero() && h.get_coeff(D / 2).eqzero()) {",
+                "if !(true && h.get_coeff(D / 2).eqzero()) {",
+            )
+        ],
+        BND,
+    ),
+    (
+        "PQL-1 (Fable) (a) Rust verify_fast: no h coefficient-d/2 check",
+        [(SVR, "if hc[DEG * i] != 0 || hc[DEG * i + DEG / 2] != 0 {", "if hc[DEG * i] != 0 {")],
+        BND,
+    ),
+    (
+        "PQL-1 (Fable) (a) C pqz_verify: no h coefficient-0 check",
+        [
+            (
+                LT,
+                "      coeff = poly_get_coeff (poly, 0);\n      if (int_eqzero (coeff) != 1)\n        goto ret;\n"
+                "      coeff = poly_get_coeff (poly, d / 2);",
+                "      coeff = poly_get_coeff (poly, d / 2);",
+            )
+        ],
+        BND,
+    ),
+    (
+        "PQL-1 (Fable) (a) C pqz_verify_fast: no h coefficient-d/2 check",
+        [(SVC, "    if (hc[DEG * i] != 0 || hc[DEG * i + DEG / 2] != 0)", "    if (hc[DEG * i] != 0)")],
+        BND,
+    ),
+    (
+        "PQL-1 (Fable) (c) Rust verify_fast: z4 refused at Bz4",
+        [
+            (
+                SVR,
+                "if z4c.iter().any(|x| x.unsigned_abs() > s.bz4) {",
+                "if z4c.iter().any(|x| x.unsigned_abs() >= s.bz4) {",
+            )
+        ],
+        BND,
+    ),
+    (
+        "PQL-1 (Fable) (c) C pqz_verify_fast: z4 accepted at Bz4 + 1",
+        [(SVC, "    if (uabs64 (z4c[j]) > S->Bz4)", "    if (uabs64 (z4c[j]) > S->Bz4 + 1)")],
+        BND,
+    ),
+    (
+        "PQL-1 (Fable) (c) Rust verify_fast: z3 bound 2^-9 looser",
+        [(SVR, "if !l2_le(&z3c, s.bz3sqr) {", "if !l2_le(&z3c, s.bz3sqr + (s.bz3sqr >> 9)) {")],
+        BND,
+    ),
+    (
+        "PQL-1 (Fable) (c) C pqz_verify_fast: z3 bound 2^-9 tighter",
+        [(SVC, "  if (!l2_le (z3c, JLR, S->Bz3sqr))", "  if (!l2_le (z3c, JLR, S->Bz3sqr - (S->Bz3sqr >> 9)))")],
+        BND,
+    ),
+    (
+        "PQL-1 (Fable) (c) Rust verify: z1 bound 400 / 399 looser",
+        [(PR + "src/proof/quad.rs", "let mut tmp = Int::from_i64(1, 400);", "let mut tmp = Int::from_i64(1, 399);")],
+        BND,
+    ),
+    (
+        "PQL-1 (Fable) (c) C pqz_verify_fast: z1 bound 2^-9 tighter",
+        [
+            (
+                SVC,
+                "  if (!l2_le (W.zc, DEG * mq, S->z1bnd))",
+                "  if (!l2_le (W.zc, DEG * mq, S->z1bnd - (S->z1bnd >> 9)))",
+            )
+        ],
+        BND,
+    ),
+    (
+        "PQL-2 (Fable) C pqz_verify_fast: Bz3sqr x 64 (z34poc's patch lines untouched)",
+        [
+            (
+                SVC,
+                "    ok &= int_u64 (&S->Bz3sqr, P->Bz3sqr) & int_u64 (&S->Bz4, P->Bz4) & int_u64 (&S->Bsq, qm->Bsqr);",
+                "    ok &= int_u64 (&S->Bz3sqr, P->Bz3sqr) & int_u64 (&S->Bz4, P->Bz4) & int_u64 (&S->Bsq, qm->Bsqr);\n"
+                "    S->Bz3sqr <<= 6;",
+            )
+        ],
+        TBOX,
+    ),
+    (
+        "PQL-2 (Fable) C pqz_verify: ||z4||_inf read as 0 (z34poc's patch lines untouched)",
+        [(LT, "      polyvec_linf (linf, z4);", "      polyvec_linf (linf, z4);\n      int_set_i64 (linf, 0);")],
+        TBOX,
+    ),
 ]
 
 if sys.argv[1:] == ["check"]:
@@ -461,7 +599,15 @@ for n, (name, reps, (suite, cwd)) in enumerate(M[lo - 1 : hi], lo):
     ran = sum(int(p) + int(f) for p, f in re.findall(r"^test result: \w+\. (\d+) passed; (\d+) failed", out, re.M))
     loaded = "could not compile" not in out and ("cargo" not in suite or ran > 0)
     failed = sorted(set(re.findall(r"^---- (.+?) stdout ----", out, re.M)))
-    msgs = sorted(set(re.findall(r"^(?:assertion .*|.*PQH-\d.*|.*not rejected.*)$", out, re.M)))[:3]
+    msgs = sorted(
+        set(
+            re.findall(
+                r"^(?:assertion .*|.*PQH-\d.*|.*not rejected.*|a bound cheat with the wrong verdict.*|ct mutant: .*|wasm_div: .*|z34 .*|checks: .*)$",
+                out,
+                re.M,
+            )
+        )
+    )[:3]
     survived = not r.timeout and (r.returncode == 0 or not loaded)
     bad += survived
     verdict = guard.outcome(r, "SURVIVED" if r.returncode == 0 else "NO-LOAD " if not loaded else "killed  ")
