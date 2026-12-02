@@ -1092,6 +1092,7 @@ fn s_inputs() {
 }
 
 /// CTR-ZTH-50: the memo opens under the sender's key and header to the flag and the legs, and under nothing else.
+#[cfg(feature = "hazmat")] // `open_memo` is `pub` only there (ARCH-POS-13, L0 M10)
 #[test]
 fn memo_roundtrip() {
     let (x, ua, salt) = (Fr::<Bls12381>::from(7u64), [0x77u8; 32], [0x5a; 16]);

@@ -265,7 +265,8 @@ impl<C: ZCurve> BsgsTable<C> {
         self.bits
     }
 
-    /// Discrete log of `target` base g in `[0, 2^bound_bits)`, or `ZError::DecryptBound`. Giant
+    /// Discrete log of `target` base g in `[0, 2^bound_bits]` (the endpoint by one comparison after the search: a balance
+    /// may equal `MAX_TOTAL_SHIELDED = 2^54`, CTR-ZTH-26, L0 M22), or `ZError::DecryptBound`. Giant
     /// steps go in batches of 4096 sharing one inversion. A table entry only proposes `v`; the
     /// answer is `v` only when `[v]G == target`, so a bad table can miss but never lie.
     pub fn dlog(&self, target: &G<C>, bound_bits: u32) -> Result<u64, ZError> {
@@ -295,6 +296,9 @@ impl<C: ZCurve> BsgsTable<C> {
                 }
             }
             i += pts.len() as u64;
+        }
+        if g * Fr::<C>::from(bound) == *target {
+            return Ok(bound);
         }
         Err(ZError::DecryptBound)
     }
@@ -402,19 +406,23 @@ mod tests {
         // Wrong key does not decrypt to the value.
         let (x2, _) = keypair::<C>(&mut rng);
         assert_ne!(t.decrypt(&a, &x2, 24).ok(), Some(1_000_000));
-        // Bound edges, giant steps crossing a 4096 batch: 2^26 − 1 decrypts, 2^26 does not.
+        // Bound edges, giant steps crossing a 4096 batch: 2^26 − 1 and 2^26 decrypt, 2^26 + 1 does not (L0 M22).
         let r = Fr::<C>::rand(&mut rng);
         assert_eq!(
             t.decrypt(&encrypt(&y, (1 << 26) - 1, &r), &x, 26).unwrap(),
             (1 << 26) - 1
         );
         assert_eq!(
-            t.decrypt(&encrypt(&y, 1 << 26, &r), &x, 26),
+            t.decrypt(&encrypt(&y, 1 << 26, &r), &x, 26).unwrap(),
+            1 << 26
+        );
+        assert_eq!(
+            t.decrypt(&encrypt(&y, (1 << 26) + 1, &r), &x, 26),
             Err(ZError::DecryptBound)
         );
         // bound < table: values the table would find but the bound excludes are refused.
         assert_eq!(
-            t.decrypt(&encrypt(&y, 1 << 12, &r), &x, 12),
+            t.decrypt(&encrypt(&y, (1 << 12) + 1, &r), &x, 12),
             Err(ZError::DecryptBound)
         );
         assert_eq!(
@@ -438,6 +446,20 @@ mod tests {
     #[test]
     fn elgamal_bls12_381() {
         homomorphic::<Bls12381>();
+    }
+
+    /// L0 M22 (CTR-ZTH-26: every balance is `≤ 2^54` and decryptable up to 2^54): the endpoint `2^bound_bits` is a value,
+    /// one above it is not.
+    #[test]
+    fn dlog_endpoint() {
+        type C = Bls12381;
+        let (t, g) = (cached_table::<C>(18).unwrap(), generator::<C>());
+        assert_eq!(t.dlog(&(g * Fr::<C>::from(1023u64)), 10), Ok(1023));
+        assert_eq!(t.dlog(&(g * Fr::<C>::from(1024u64)), 10), Ok(1024));
+        assert_eq!(
+            t.dlog(&(g * Fr::<C>::from(1025u64)), 10),
+            Err(ZError::DecryptBound)
+        );
     }
 
     #[test]

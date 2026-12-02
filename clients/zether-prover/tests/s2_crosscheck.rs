@@ -7,10 +7,11 @@ use zether_prover::bulletproofs::Gens;
 #[cfg(feature = "bn254")]
 use zether_prover::curve::Bn254;
 use zether_prover::curve::{
-    decode_point, decode_scalar, encode_point, encode_scalar, keccak256, proof_system_id, Bls12381,
-    ZCurve,
+    decode_point, encode_point, encode_scalar, keccak256, proof_system_id, Bls12381, ZCurve,
 };
-use zether_prover::schnorr::{sign_with_k, verify};
+#[cfg(feature = "hazmat")] // `pub` only there (ARCH-POS-13, L0 M24)
+use zether_prover::schnorr::sign_with_k;
+use zether_prover::schnorr::verify;
 use zether_prover::transcript::{hash_to_scalar, Transcript};
 
 fn load(name: &str) -> Value {
@@ -87,13 +88,17 @@ fn transcript_matches_s2() {
 
 fn schnorr<C: ZCurve>() {
     let v = load(&format!("schnorr_{}.json", C::NAME));
-    let x = decode_scalar::<C>(&hx(&v["x"])).unwrap();
-    let k = decode_scalar::<C>(&hx(&v["k"])).unwrap();
     let msg: [u8; 32] = hx(&v["msg"]).try_into().unwrap();
-    let (r, e, z) = sign_with_k::<C>(&x, &msg, &k);
-    assert_eq!(hx(&v["R"]), encode_point::<C>(&r));
-    assert_eq!(hx(&v["e"]), encode_scalar::<C>(&e));
-    assert_eq!(hx(&v["z"]), encode_scalar::<C>(&z));
+    #[cfg(feature = "hazmat")]
+    {
+        use zether_prover::curve::decode_scalar;
+        let x = decode_scalar::<C>(&hx(&v["x"])).unwrap();
+        let k = decode_scalar::<C>(&hx(&v["k"])).unwrap();
+        let (r, e, z) = sign_with_k::<C>(&x, &msg, &k);
+        assert_eq!(hx(&v["R"]), encode_point::<C>(&r));
+        assert_eq!(hx(&v["e"]), encode_scalar::<C>(&e));
+        assert_eq!(hx(&v["z"]), encode_scalar::<C>(&z));
+    }
     let y = decode_point::<C>(&hx(&v["Y"])).unwrap();
     verify::<C>(&y, &msg, &hx(&v["sig"])).unwrap();
 }
