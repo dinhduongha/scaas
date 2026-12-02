@@ -90,6 +90,11 @@ user-profile = ["vault", "file-store", "scaas-ua/user-profile", "dep:scaas-profi
 # user-profiles spec §7.5 (bit 34): the test KDF set (8 MiB / 1 / 4) and the test hooks; refused in a release build
 # (`compile_error!` without `debug_assertions`), never in a binding (scripts/check_test_features.py, the bind-gen check)
 test-hooks = ["user-profile", "scaas-ua/test-hooks", "scaas-profile/test-hooks"]
+# chain-uid-derived T6 (spec 2026-12-02-chain-uid-derived §6 "Fixtures"): a test-only opener that names a checkpoint per EVM
+# endpoint, for the suites whose chain_uid is a frozen vector word (no genesis derives it); refused in a release build
+# (`compile_error!` without `debug_assertions`), never shipped (scripts/check_test_features.py); the tests take it through the
+# self dev-dependency below; no bit in `Sdk::features`
+test-fixtures = []
 # the Dart adapter (src/frb.rs): the platform interfaces as records of async closures; no dependency of its own
 frb = []
 # T20b-T20h (spec §16.1): the UniFFI surface (src/binding.rs), async (Python, Kotlin, Swift, Java, C# and Go where their
@@ -158,6 +163,9 @@ serde-wasm-bindgen = { version = "0.6", optional = true }
 
 
 [dev-dependencies]
+# chain-uid-derived T6: the tests' own copy of the SDK with `test-fixtures` (the vector-pinned suites' opener); features unify,
+# so every `cargo test` line has it, the runs without `evm` included, and no CI line changes
+scaas-sdk = { path = ".", default-features = false, features = ["test-fixtures"] }
 # "net", "io-util": tests/account.rs's fake JSON-RPC endpoints on 127.0.0.1:0
 tokio = { version = "1", features = ["rt", "rt-multi-thread", "sync", "time", "macros", "net", "io-util"] }
 # the tests' mnemonics of every length (the reference outside the SDK; the pin of scaas-ua)

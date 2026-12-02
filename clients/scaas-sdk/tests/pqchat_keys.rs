@@ -130,7 +130,8 @@ fn chain_profile(url: String, genesis: String) -> ChainProfile {
 async fn on_fake() -> (Arc<Sdk>, String, Fake) {
     let chain = fake();
     let url = serve(chain.clone()).await;
-    let genesis = chain.lock().unwrap().genesis.clone();
+    // the chain's word, derived from the fake's block 0 (NET-ALL-22)
+    let genesis = fake_chain::uid_of(&chain.lock().unwrap().genesis);
     let s = Sdk::open(SdkConfig {
         chain_profiles: vec![chain_profile(url, genesis)],
         store: MemoryStore::new(),

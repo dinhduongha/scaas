@@ -314,6 +314,10 @@ pub const EXCLUDED: &[(&str, &str)] = &[
     ),
     ("mod::set_sdk_hook", "feature test-hooks: debug-build tests only, never a command"),
     ("mod::open_sets", "feature test-hooks: debug-build tests only, never a command"),
+    (
+        "Sdk::open_with_checkpoints",
+        "feature test-fixtures: debug-build tests only (the vector-pinned suites' checkpoint opener), never a command",
+    ),
 ];
 
 fn take<T: serde::de::DeserializeOwned>(m: Map<String, Value>) -> Result<T, Fail> {

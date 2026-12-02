@@ -145,16 +145,19 @@ async fn party(url: &str, uid: &str, disabled: Vec<String>) -> (Arc<Sdk>, String
         disabled_kinds: disabled,
         family_params: None,
     };
-    let sdk = Sdk::open(SdkConfig {
-        chain_profiles: vec![chain_profile],
-        store: MemoryStore::new(),
-        authenticator: None,
-        rp_id: None,
-        runtime: RuntimeChoice::Adopt(tokio::runtime::Handle::current()),
-        limits: Limits::default(),
-        clock: Some(Arc::new(|| NOW)),
-        gas_tables: vec![],
-    })
+    let sdk = Sdk::open_with_checkpoints(
+        SdkConfig {
+            chain_profiles: vec![chain_profile],
+            store: MemoryStore::new(),
+            authenticator: None,
+            rp_id: None,
+            runtime: RuntimeChoice::Adopt(tokio::runtime::Handle::current()),
+            limits: Limits::default(),
+            clock: Some(Arc::new(|| NOW)),
+            gas_tables: vec![],
+        },
+        fake_chain::checkpoints(&[url]),
+    )
     .await
     .unwrap();
     let seed = sdk
@@ -193,7 +196,9 @@ async fn setup() -> T {
         let mut c = chain.lock().unwrap();
         c.domains
             .insert(VND.into(), ("SCaaS MetaToken".into(), salt.clone()));
-        c.genesis = salt.clone();
+        // vector-pinned (chain-uid-derived T6): chain_uid is the vectors' salt, which no genesis derives: no block 0, the
+        // endpoint names its checkpoint (Sdk::open_with_checkpoints)
+        c.no_block_0 = true;
         let sel = fake_chain::keccak_hex(b"isRegistered(bytes32)")[..10].to_string();
         c.answers
             .push((REGISTRY.into(), sel, format!("0x{}1", "0".repeat(63))));

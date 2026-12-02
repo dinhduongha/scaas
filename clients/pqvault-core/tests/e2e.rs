@@ -203,7 +203,18 @@ fn profile_of(rpc: &str, chain_id: u64, registry: &str, factory: &str) -> ChainP
         key: "anvil".into(),
         family: Family::Evm,
         chain_id: Some(chain_id),
-        chain_uid: cast(&["block", "0", "--field", "hash", "--rpc-url", rpc]),
+        // the word block 0 and the chain id derive (NET-ALL-22)
+        chain_uid: {
+            let g = cast(&["block", "0", "--field", "hash", "--rpc-url", rpc]);
+            let g: [u8; 32] = alloy::hex::decode(g.trim_start_matches("0x"))
+                .unwrap()
+                .try_into()
+                .unwrap();
+            format!(
+                "0x{}",
+                alloy::hex::encode(scaas_ua::chain_uid(&g, chain_id))
+            )
+        },
         rpc: vec![EndpointConfig {
             url: rpc.to_string(),
             class: scaas_rpc::Class::Named,

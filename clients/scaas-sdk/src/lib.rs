@@ -40,6 +40,8 @@ compile_error!("scaas-sdk needs the feature `vault` (every module does)");
 compile_error!("scaas-sdk's feature `vectors` is test-only: never in a release build");
 #[cfg(all(feature = "test-hooks", not(debug_assertions)))]
 compile_error!("scaas-sdk's feature `test-hooks` is test-only: never in a release build");
+#[cfg(all(feature = "test-fixtures", not(debug_assertions)))]
+compile_error!("scaas-sdk's feature `test-fixtures` is test-only: never in a release build");
 
 // decisions CLI-SDK-33 (100): the UniFFI surface is built over `evm` (the reference library's default features); UniFFI's
 // `#[uniffi::export]` on an impl block exports every method whatever its `#[cfg]`, so a list entry under `evm` cannot drop out
@@ -426,6 +428,25 @@ impl Sdk {
     /// table the SDK does not hold (or one twice), a module gas table named `reference`, of a family other than `evm`, or two of
     /// one name (`Argument`).
     pub async fn open(config: SdkConfig) -> Result<Arc<Sdk>, SdkError> {
+        Self::open_at(config, &|_| None).await
+    }
+
+    /// Test-only (feature `test-fixtures`, chain-uid-derived T6, spec §6 "Fixtures"): [`Sdk::open`] with a checkpoint (block
+    /// number, hash) per EVM endpoint URL, for the suites whose `chain_uid` is a frozen vector word that no genesis derives: their
+    /// fake serves no block 0, and the endpoint is that chain by its checkpoint (CLI-RPC-03).
+    #[cfg(all(feature = "test-fixtures", feature = "evm"))]
+    #[doc(hidden)]
+    pub async fn open_with_checkpoints(
+        config: SdkConfig,
+        checkpoints: HashMap<String, (u64, [u8; 32])>,
+    ) -> Result<Arc<Sdk>, SdkError> {
+        Self::open_at(config, &|u| checkpoints.get(u).copied()).await
+    }
+
+    async fn open_at(
+        config: SdkConfig,
+        checkpoint: &CheckpointOf<'_>,
+    ) -> Result<Arc<Sdk>, SdkError> {
         config.limits.check()?;
         let gas_tables = gas_tables(config.gas_tables)?;
         let mut keys = HashSet::new();
@@ -488,7 +509,7 @@ impl Sdk {
             {
                 return Err(SdkError::Argument);
             }
-            let rpc = list(&p.rpc, p.rpc_policy)?;
+            let rpc = list_at(&p.rpc, p.rpc_policy, checkpoint)?;
             let gateways = if p.gateways.is_empty() {
                 None
             } else {
@@ -997,10 +1018,28 @@ fn live(tasks: &Option<Vec<tokio::task::AbortHandle>>) -> Result<(), SdkError> {
     }
 }
 
+/// An endpoint URL's checkpoint (block number, hash), if it names one ([`Sdk::open`]: none; test-only otherwise).
+type CheckpointOf<'a> = dyn Fn(&str) -> Option<(u64, [u8; 32])> + Sync + 'a;
+
 fn list(entries: &[EndpointConfig], policy: scaas_rpc::Policy) -> Result<NodeList, SdkError> {
+    list_at(entries, policy, &|_| None)
+}
+
+/// [`list`], each endpoint naming the checkpoint `checkpoint` gives for its URL ([`Sdk::open`]: none).
+fn list_at(
+    entries: &[EndpointConfig],
+    policy: scaas_rpc::Policy,
+    checkpoint: &CheckpointOf<'_>,
+) -> Result<NodeList, SdkError> {
     let endpoints = entries
         .iter()
-        .map(|e| Endpoint::new(&e.url, e.class, e.label.as_deref(), e.auth.clone()))
+        .map(|e| {
+            let x = Endpoint::new(&e.url, e.class, e.label.as_deref(), e.auth.clone())?;
+            Ok::<_, SdkError>(match checkpoint(&e.url) {
+                Some((n, h)) => x.with_checkpoint(n, h),
+                None => x,
+            })
+        })
         .collect::<Result<Vec<_>, _>>()?;
     Ok(NodeList::new(
         endpoints,

@@ -11,7 +11,7 @@
 #[path = "common/fake_chain.rs"]
 mod fake_chain;
 
-use fake_chain::{fake, hash_of, serve, Fake, CHAIN_ID};
+use fake_chain::{fake, serve, uid, Fake, CHAIN_ID};
 use scaas_sdk::op::{KeyRef, OpState, SubmitPath};
 use scaas_sdk::vault::{ImportWords, MemoryStore};
 use scaas_sdk::wallet::NativeSend;
@@ -92,8 +92,7 @@ fn tokens(c: &Fake) {
         (USD, "Dollar", "USD", 6),
         (ODD, "Odd\u{202e}dsu\u{200b} token", "U\u{202e}SD\u{7}", 18),
     ] {
-        c.tokens
-            .insert(a.into(), (n.into(), s.into(), d, hash_of(0)));
+        c.tokens.insert(a.into(), (n.into(), s.into(), d, uid()));
     }
     c.balances.insert(VND.into(), 1_000);
     c.balances.insert(USD.into(), 5_000_000);
@@ -137,7 +136,7 @@ async fn one(gateways: usize) -> (Arc<Sdk>, String, Fake) {
     for _ in 0..gateways {
         gws.push(serve(c.clone()).await);
     }
-    let (s, seed) = sdk(chain_profile(vec![url], gws, &hash_of(0))).await;
+    let (s, seed) = sdk(chain_profile(vec![url], gws, &uid())).await;
     (s, seed, c)
 }
 
@@ -227,7 +226,7 @@ async fn unlisted_name_is_sanitised() {
     c.lock()
         .unwrap()
         .tokens
-        .insert(USD.into(), (long.clone(), "USD".into(), 6, hash_of(0)));
+        .insert(USD.into(), (long.clone(), "USD".into(), 6, uid()));
     c.lock().unwrap().index = vec![ODD.into()];
     let t = s.wallet().tokens("local".into(), true).await.unwrap();
     let odd = t.iter().find(|t| t.address == ODD).unwrap();
@@ -272,7 +271,7 @@ async fn strict_majority_profile_reads_agree() {
         serve(liar.clone()).await,
         serve(b.clone()).await,
     ];
-    let mut p = chain_profile(urls, vec![], &hash_of(0));
+    let mut p = chain_profile(urls, vec![], &uid());
     p.rpc_policy = scaas_rpc::Policy::StrictMajority;
     let (s, _) = sdk(p).await;
     let bal = s

@@ -70,14 +70,14 @@ fn code<T>(r: Result<T, PqChatError>) -> &'static str {
 }
 
 fn chain(contract: &str) -> Value {
-    json!({"kind": "chain", "chainId": "31337", "chainUid": hex(&[7; 32]), "contract": contract})
+    json!({"kind": "chain", "chainId": "31337", "chainUid": uid(), "contract": contract})
 }
 
 /// `type(IPqChatStore).interfaceId`: its four selectors XORed (PqChatStore.t.sol `test_erc165`).
 const STORE_ID: &str = "0xf33ad180";
 
 fn chainstore_on(chain_id: &str, contract: &str) -> Value {
-    json!({"kind": "chainstore", "chainId": chain_id, "chainUid": hex(&[7; 32]), "contract": contract})
+    json!({"kind": "chainstore", "chainId": chain_id, "chainUid": uid(), "contract": contract})
 }
 
 fn chainstore(contract: &str) -> Value {
@@ -230,7 +230,7 @@ async fn signed_epoch(
                 k.clone(),
                 PqSessionNew {
                     nonce,
-                    home_chain: hex(&[7; 32]),
+                    home_chain: uid(),
                     home_chat_contract: HOME.into(),
                     admins: admins.clone(),
                     members: keys,
@@ -896,7 +896,7 @@ async fn test_chain_store_warned() {
     let mut c = conf();
     c.chains.push(ChainConf {
         chain: TESTNET.into(),
-        chain_uid: hex(&[7; 32]),
+        chain_uid: uid(),
         chainstore_code_hash: None,
         chainstore_address: None,
         registry: REGISTRY.into(),
@@ -909,8 +909,7 @@ async fn test_chain_store_warned() {
         Arc::new(MemoryStore::new()),
         c,
     );
-    let test =
-        json!({"kind": "chain", "chainId": "43113", "chainUid": hex(&[7; 32]), "contract": HOME});
+    let test = json!({"kind": "chain", "chainId": "43113", "chainUid": uid(), "contract": HOME});
     let info: pqchat_core::session::Info =
         serde_json::from_value(json!({"stores": [chain(HOME), test], "name": "", "topic": ""}))
             .unwrap();
@@ -1395,7 +1394,7 @@ async fn store_entries_resolve_by_the_chain_pair() {
     store_at(&w, STORE, true);
     let pq = two_ids(&w);
     let fuji_home =
-        json!({"kind": "chain", "chainId": "43114", "chainUid": hex(&[7; 32]), "contract": HOME});
+        json!({"kind": "chain", "chainId": "43114", "chainUid": uid(), "contract": HOME});
     let (_, s) = alice_sends_on(&w, &pq, vec![chainstore(STORE), chain(HOME), fuji_home]).await;
     let rep = pq
         .send_content(&s, &me(&w.alice), &txt("x"), None, &opts(&w))
@@ -1919,8 +1918,9 @@ async fn chain_entries_by_identity() {
     let _one = ONE.lock().await;
     let w = ready().await;
     store_at(&w, STORE, true);
-    let upper = json!({"kind": "chainstore", "chainId": "31337", "chainUid": hex(&[7; 32]).to_ascii_uppercase().replace("0X", "0x"), "contract": STORE.to_ascii_uppercase().replace("0X", "0x")});
-    let number = json!({"kind": "chainstore", "chainId": 31337, "chainUid": hex(&[7; 32]), "contract": STORE});
+    let upper = json!({"kind": "chainstore", "chainId": "31337", "chainUid": uid().to_ascii_uppercase().replace("0X", "0x"), "contract": STORE.to_ascii_uppercase().replace("0X", "0x")});
+    let number =
+        json!({"kind": "chainstore", "chainId": 31337, "chainUid": uid(), "contract": STORE});
     for twin in [upper, number.clone()] {
         let i: pqchat_core::session::Info = serde_json::from_value(
             json!({"stores": [chainstore(STORE), twin], "name": "", "topic": ""}),
