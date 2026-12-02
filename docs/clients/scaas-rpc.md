@@ -63,7 +63,10 @@ endpoint serves them, when the consumer configures the identity (the SDK's chain
 `getMasterchainInfo`'s `init`). Equal: kept for the process. Different: the endpoint is dropped from
 every read, with one log line. Unreadable: that read fails over, the identity is asked again next time. An endpoint that serves
 no block 0 (a pruned node) is refused by name (`ChainIdentityUnreadable`), for the process, unless its list entry names a
-checkpoint (a block number and its hash) that it then matches; it is never trusted on the pinned `chain_uid` alone. `strict_majority` and every
+checkpoint (a block number and its hash) that it then matches; it is never trusted on the pinned `chain_uid` alone. On that
+checkpoint path nothing is derived: the pool takes the pin as the `chain_uid`, so a raw block 0 hash pinned there is not
+refused by the pool (the node and the SDK name a checkpoint in tests only; a consumer that builds its own endpoint list
+with a checkpoint pins the derived word itself). `strict_majority` and every
 read that feeds a decryption ([CLI-RPC-06](#CLI-RPC-06)) need a pinned `chain_uid` (`Argument` otherwise).
 
 ## 3. Reads

@@ -1,6 +1,8 @@
 # `chain_uid` derived from the genesis hash and the chain id: design
 
-**Status:** SPECIFIED; nothing built. Owner rulings of 2026-12-02 (owner: yes), recorded as Changes of
+**Status:** BUILT on branch `chain-uid-derived` for EVM and Hedera (plan T1–T6) and for Soroban, Solana, NEAR and Algorand
+(T7a); SPECIFIED for Sui, Cosmos, Aptos and GRAM (T7b); the testnet reset (§11) PLANNED. The section tags below date from
+the design; the component docs carry the status per sentence. Owner rulings of 2026-12-02 (owner: yes), recorded as Changes of
 [NET-ALL-22](../../decisions.md#NET-ALL-22) and [CTR-GEN-05](../../decisions.md#CTR-GEN-05) in `decisions.md`; the normative
 text is [NET-ALL-22](../../networks/README.md#NET-ALL-22) and [CTR-GEN-05](../../contracts/README.md#CTR-GEN-05). Plan:
 [`2026-12-02-chain-uid-derived.md`](../plans/2026-12-02-chain-uid-derived.md). Lands before the SCaaS mainnet (22777) launches;
@@ -307,7 +309,11 @@ Status: SPECIFIED.
   rewrite, a later row, and the testnet reset's row (§11); no row's two words are edited by hand, and `CHAIN_UID_DERIVATION`
   catches one that was.
 - **Books.** `deployments/<key>.json` keeps its header (`key`, `name`, `chainId`, `chainUid`, `network`); `chainUid` is the derived
-  word. A book written under the old word is refused by the set merge (`BOOK_SET_CHAIN`), which is the right refusal.
+  word. A set deploy (`DEPLOY_SET`) that finds this chain's book under the old word, the raw block 0 hash, is refused
+  before anything is sent (`BOOK_SET_CHAIN`, `deploybook.py set-prev`): its sets are not this word's. A book of another
+  chain under the same key (a reset chain has another block 0) is not refused: its sets are not merged, one line says so
+  and the file stays in `<book>.prev` until the next deploy. A deploy without `DEPLOY_SET` writes a new book in the old
+  one's place. So an old book that must be kept is set aside first (§11).
 - **Retired** (§8): `homeChainKinds`, `otherKinds` and their notes in the table; `_requireKindHere`, `bookKinds` and the six
   calls, `kind_check` and the `kind-check` CLI, the kind loop of `deploy.sh`, the errors `HOME_CHAIN_SHARED_GENESIS` and
   `KIND_UNKNOWN`, and their tests (`test_deploybook.py`, `DeployBook.t.sol`, `GovDeploy.t.sol` 260–282). The retired code moves to
@@ -318,7 +324,8 @@ Status: SPECIFIED.
 Status: SPECIFIED.
 
 - **Profile.** `chain_uid` in a chain profile ([NET-ALL-24](../../networks/README.md#NET-ALL-24)) is the derived word. An unset
-  `chain_uid` is derived from the RPC's block 0 and the profile's `evm_chain_number`, as an unset one is the RPC's block 0 today.
+  `chain_uid` is derived from the RPC's block 0 and the profile's `evm_chain_number`, as an unset one is the RPC's block 0 today
+  (the legacy pull path's TOML profile; the store-backed chain row refuses an unset one, SPECIFIED, `docs/node/store.md` §7).
 - **Which chain id.** Everywhere in the node, `scaas-rpc` and the readers the word is derived with **the configured chain id,
   which the endpoint's `eth_chainId` must equal first**, on the same endpoint. `same_chain` already compares `eth_chainId` with
   the pool's number before it reads block 0; the derivation comes after that comparison, so a wrong-chain endpoint keeps the
@@ -374,7 +381,8 @@ Status: SPECIFIED.
   one, which must be §9's word, and the node task that derives that word from the adapter's identity and refuses a profile that
   differs is PLANNED with the route. Until then the SDK's `check_gateways` compares a gateway's word with its own checked
   profile (§7), so a gateway that announces none or another is not used. `check_chain_pairs` refuses one `chain_uid` in two
-  profiles of any family that set it.
+  EVM or Hedera profiles (`CHAIN_PAIR_TAKEN`, as `docs/node/store.md` §7 states it); the node reads no non-EVM word in this
+  round, so a non-EVM profile's word is not part of that check.
 
 ## 7. Clients
 
@@ -498,7 +506,9 @@ What the rule gives, and its limits:
 - **No two families share a word.** The label is inside the hashed input and no label contains the zero byte, so equal
   identities under two labels give different `genesisHash` values; the KAT has that row (below). Within a family the width is
   fixed, so the input is unambiguous.
-- **A non-EVM word is never an EVM word**: an EVM chain id is never 0 (the node refuses it) and every non-EVM row's is 0.
+- **A non-EVM word is never an EVM word**: every non-EVM row's chain id is 0 and the node refuses chain id 0 for an EVM
+  profile; elsewhere (`scaas-rpc`, the SDK, the readers, `ChainUid.derive`) chain id 0 is not refused and the separation
+  rests on the hash: an EVM block hash, a Keccak-256 output, would have to equal `sha256(label ‖ 0x00 ‖ identity)`.
 - No family uses a zero `genesisHash` or a signed chain id; the helper needs no `int256` form.
 - Where the payload's own identity is weaker than the chain's (Sui, Cosmos, GRAM), the word follows the chain: two chains with
   one Cosmos chain id, one Sui label or one GRAM global id get different words. The payload's binding is unchanged, so a
@@ -553,8 +563,9 @@ SPECIFIED with the as-built word (the family's raw identity) named beside it.
 
 Status: PLANNED (owner's step). The SCaaS testnet (22779) is reset and redeployed at its next reset with the derived word: its
 `chain-uids.json` row is rewritten from the reset genesis with `deploybook.py chain-uid` (`genesis-hash.py` prints both values
-too), the old `deployments/scaas-testnet*.json` books are set aside first (a book under the old word is refused,
-`BOOK_SET_CHAIN`), every per-chain contract (`UARegistry`, `GovernanceRouter`, `SmartKeyAccountFactory`, mandate wallets,
+too), the old `deployments/scaas-testnet*.json` books are set aside first (the reset chain has another block 0, so the
+deploy replaces them without a refusal, §5 "Books"; `BOOK_SET_CHAIN` stops only a set deploy on a chain that still has
+the old book's block 0), every per-chain contract (`UARegistry`, `GovernanceRouter`, `SmartKeyAccountFactory`, mandate wallets,
 `ComplianceRegistry`) gets a new address, the factory is configured with the derived word, and every book, node profile and
 client profile follows from the deploy. Signatures, records and books made under the old word are not carried over. Nothing
 touches the live testnet before that reset.

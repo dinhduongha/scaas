@@ -388,8 +388,9 @@ chainId     = 0
 | Aptos (`aptos`) | `chain_id`; Aptos exposes no genesis-level hash that a pruned node keeps serving | 1 | `GET /v1` → `chain_id` |
 | GRAM (`ton`) | masterchain zero-state hash: root hash, then file hash (not 32 zero bytes) | 64 | TON Center v2 `getMasterchainInfo` → `init` |
 
-The label is inside the hashed input, so two families never share a word, and a non-EVM word is never an EVM word (an EVM chain
-id is never 0). Known answer: identity `00 01 … 1f` under `solana` gives
+The label is inside the hashed input, so two families never share a word, and a non-EVM word is never an EVM word: every non-EVM
+word is derived with chain id 0, which the node refuses for an EVM profile; elsewhere the separation rests on the hash (an EVM
+block hash would have to equal a SHA-256 output). Known answer: identity `00 01 … 1f` under `solana` gives
 `0x6e535a2187d121e2de7435660d0362247b9c298a748da5e113f3ead96029ca71`, under `near`
 `0xadd4cb9389d411f7b216da5cdf409931b38ab9be282398100e5ff95a00c2c6ae`. The node neither derives nor checks a non-EVM word
 (PLANNED with `GET /v1/gateway`, [gateway.md](../node/gateway.md#chain-binding)); the SDK checks its own chain profiles. The

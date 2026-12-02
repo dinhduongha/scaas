@@ -295,8 +295,8 @@ chain (readiness reason `chain_uid mismatch`, as `finality violated`): nothing i
 
 Every EIP-712 domain `salt` the node computes (token, subject account, mandate wallet, DEX, registry),
 and the `metatx-cancel` digest use `chain.chain_uid`, never the chain id alone (the registration PoP is portable and has no chain in it). The post-quantum Zether
-chain profile adds the same binding for its registry and tokens (RPC genesis hash `==` profile `genesis_hash`, and the word
-derived from it and the chain id `==` `registry.chainUid()` `==` each token's `chainUid`, [ops.md#pqz](ops.md#pqz)). Why: a contract cannot read its own
+chain profile adds the same binding for its registry and tokens (the word derived from the RPC's block 0 hash and
+the chain id `==` `[[chains]] chain_uid` `==` `registry.chainUid()` `==` each token's `chainUid`, [ops.md#pqz](ops.md#pqz)). Why: a contract cannot read its own
 genesis hash after block 256, so a wrong constructor value is caught only off chain; a wrong value makes correct
 signatures fail, and is unsafe only if it equals another chain's `chain_uid`, which the comparison with the word derived
 from the RPC's genesis hash and chain id excludes. Cost: one `chainUid()` read per contract at start, and one per user-deployed wallet or

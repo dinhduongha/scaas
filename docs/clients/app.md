@@ -288,7 +288,7 @@ trusted.** (a) Once per RPC at adapter load the chain identity is checked; a mis
 
 | Family | Call | Must equal |
 |---|---|---|
-| EVM, Hedera | `eth_chainId`; block 0 hash | the id in `key`; the word derived from block 0 and the chain id equals the chain profile's `chain_uid` (a chain id such as 22779 is not assumed unique, [NET-ALL-22](../networks/README.md#NET-ALL-22); the raw block 0 hash as built) |
+| EVM, Hedera | `eth_chainId`; block 0 hash | the id in `key`; the word derived from block 0 and the chain id equals the chain profile's `chain_uid` (a chain id such as 22779 is not assumed unique, [NET-ALL-22](../networks/README.md#NET-ALL-22); BUILT 2026-12-02 in `scaas-rpc`, [CLI-RPC-03](scaas-rpc.md#CLI-RPC-03)) |
 | Sui | `sui_getChainIdentifier` | the configured `chainIdentifier` (from the `key` network: mainnet/testnet/devnet known values; localnet: first-run pinned in dev only) |
 | Solana | `getGenesisHash` | `<genesis>` in `key` |
 | Soroban | `getNetwork().passphrase` | `networkPassphrase` |

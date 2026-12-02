@@ -680,7 +680,8 @@ two families ([NODE-LANE-20](submit-lanes.md#NODE-LANE-20)); `gateway_cors_origi
 `hmac` ([NODE-GW-04](gateway.md#NODE-GW-04)); a private profile with `gossip = 1` or a policy `pool_visibility =
 open`; `submit` on `contract = "*"`; a mesh peer of class `private` without chains; `ua_registry` without `chain_uid`;
 a `chain_uid` already used by another EVM or Hedera chain row (`CHAIN_PAIR_TAKEN`, [NET-ALL-25](../networks/README.md#NET-ALL-25);
-BUILT 2026-12-02); (SPECIFIED) an EVM or Hedera chain without `chain_uid`, and a `chain_contract` row of kind `dex` whose
+BUILT 2026-12-02); (SPECIFIED, the store-backed target: until the store is built an unset one is derived from the RPC,
+[NODE-GW-07](gateway.md#NODE-GW-07) "Built") an EVM or Hedera chain without `chain_uid`, and a `chain_contract` row of kind `dex` whose
 `chainUid()` differs ([NODE-GW-07](gateway.md#NODE-GW-07)).
 
 ## 8. Immutable programs

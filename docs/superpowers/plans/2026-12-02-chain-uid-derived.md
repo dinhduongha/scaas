@@ -1,6 +1,7 @@
 # `chain_uid` derived from the genesis hash and the chain id — build plan
 
-**Status:** PLANNED. Spec: [`2026-12-02-chain-uid-derived.md`](../specs/2026-12-02-chain-uid-derived.md) (revision 2). Rule:
+**Status:** BUILT on branch `chain-uid-derived`: T1–T6, T7a, T9 (UNAUDITED); T7b stopped at its first step (SPECIFIED);
+T10, T11 and T12 (the owner's reset) open. Spec: [`2026-12-02-chain-uid-derived.md`](../specs/2026-12-02-chain-uid-derived.md) (revision 2). Rule:
 [NET-ALL-22](../../networks/README.md#NET-ALL-22), [CTR-GEN-05](../../contracts/README.md#CTR-GEN-05),
 [NET-ALL-25](../../networks/README.md#NET-ALL-25); decision entries of 2026-12-02 (owner: yes). Branch `chain-uid-derived`, one
 worktree. Lands before the SCaaS mainnet (22777); every chain is test-only, no migration. UNAUDITED.
@@ -239,7 +240,7 @@ the derived word. The node e2e is not a T3 gate: the node still compares the raw
   neither, its third source stays raw against raw (the endpoint's block 0 and endpoint 0's), all after its existing
   `eth_chainId` comparison: the chain id is the configured one, which the endpoint's `eth_chainId` must equal first (spec §6).
   The checkpoint path for a pruned endpoint unchanged.
-- `scaas-node/src/config.rs`: `check_chain_pairs` refuses two profiles with one `chain_uid`, over every profile that sets one
+- `scaas-node/src/config.rs`: `check_chain_pairs` refuses two profiles with one `chain_uid`, over every EVM or Hedera profile that sets one
   (`CHAIN_PAIR_TAKEN`); `check_private` refuses a profile whose `chain_uid` = `chain_uid(g, its chain id)` for a private row's
   `genesisHash` `g` **and whose chain id is not that row's `chainId`** (`CHAIN_UID_PRIVATE`; by chain id, never by key: the
   node's key is `evm:22779`, the table's `scaas-testnet`); `check_resolved_pair` the same over the word the RPC resolves;
@@ -425,7 +426,8 @@ gate-trigger path changed).
 
 The owner's step, after the merge, at the next reset of the SCaaS testnet (22779), from `RUNBOOK.md` as T3 left it: the reset
 genesis (new `extraData` nonce); `genesis-hash.py` or `deploybook.py chain-uid` for its hash and derived word; the
-`chain-uids.json` row written by that command; the old `deployments/scaas-testnet*.json` books set aside (a book under the old
-word is refused, `BOOK_SET_CHAIN`); the deploy with `CHAIN_UID` = the derived word; every contract verified on the explorer; the
+`chain-uids.json` row written by that command; the old `deployments/scaas-testnet*.json` books set aside first (the reset
+chain has another block 0, so the deploy replaces them without a refusal: spec §5 "Books"; `BOOK_SET_CHAIN` stops only a
+set deploy on a chain that still has the old book's block 0); the deploy with `CHAIN_UID` = the derived word; every contract verified on the explorer; the
 node and client profiles from the new book; `eth_getBlockByNumber 0x0` confirmed after the reset. Agents do not touch the live
 testnet.
