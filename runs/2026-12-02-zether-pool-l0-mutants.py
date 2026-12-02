@@ -21,6 +21,9 @@ GEN = f"{POOL}/gen_poseidon.py"
 POS = f"{POOL}/src/poseidon.rs"
 NOTE = f"{POOL}/src/note.rs"
 ZP = "clients/zether-prover"
+PLONK = f"{POOL}/src/plonk"
+# R-pool-wasm; the caller exports WASM_BINDGEN (the CLI 0.2.130), as CI's job does
+R_WASM = f"cd {POOL} && CARGO_BUILD_JOBS=2 CARGO_INCREMENTAL=0 CAPPED_MEM=3G ../../../scripts/capped ./wasm-smoke.sh"
 R_ZP = f"cd {ZP} && CARGO_INCREMENTAL=0 CAPPED_MEM=3G ../../scripts/capped cargo test --locked --offline --release -j2 --lib"
 
 TASKS = {
@@ -89,6 +92,33 @@ TASKS = {
             ],
             f"{R_ZP} pool_tags_roundtrip",
             "pool_tags_roundtrip",
+        ),
+    ],
+    "5": [
+        (
+            "plonk-drop-masking",
+            [
+                (
+                    f"{PLONK}/prover.rs",
+                    "        let now_randomizer = Fr::rand(rng);\n",
+                    "        let now_randomizer = Fr::zero();\n",
+                )
+            ],
+            f"{R_POOL} --test plonk masking_check",
+            "masking_check",
+        ),
+        (
+            # upstream's usize widths: equal on a 64-bit host, 4 bytes each on wasm32
+            "plonk-usize-header",
+            [
+                (
+                    f"{PLONK}/transcript.rs",
+                    "        &domain.to_be_bytes(),\n        &inputs.to_be_bytes(),\n",
+                    "        &(domain as usize).to_be_bytes(),\n        &(inputs as usize).to_be_bytes(),\n",
+                )
+            ],
+            R_WASM,
+            "ERR_ASSERTION",
         ),
     ],
 }
