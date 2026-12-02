@@ -38,7 +38,8 @@ MEMO = (CT + ["--features", "prove,hazmat", "--test", "recover_versions", "memo_
 # item 3 (c), M19 (Codex C-2): memo::open refuses M over 203 before the keystream
 MEMO_OPEN = (CT + ["--features", "prove,hazmat", "--test", "recover_versions", "memo_open"], FFI)
 UA_T = [CAPPED, "cargo", "test", "-j2", "--locked", "--offline", "--test"]
-FACADE = (UA_T + ["facade_pqz", "transfer_and_disclosures_verify"], UA)
+# the seed_enc check of transfer_and_disclosures_verify needs feature vectors (without it the test is filtered out)
+FACADE = (UA_T + ["facade_pqz", "--features", "vectors", "transfer_and_disclosures_verify"], UA)
 STATE = (UA_T + ["facade_pqz_state"], UA)
 P3K = (UA_T + ["pqz3k"], UA)
 # item 3 (b), M8: the evaluation-row cheating proofs, the four verifiers (Rust and C, generic and specialised)
@@ -345,7 +346,9 @@ for n, (name, reps, (suite, cwd)) in enumerate(M[lo - 1 : hi], lo):
     finally:
         guard.restore(saved)
     out = r.stdout + r.stderr
-    loaded = "could not compile" not in out
+    # a cargo suite that ran no test (a filter or a missing required feature) has not loaded the mutant
+    ran = sum(int(p) + int(f) for p, f in re.findall(r"^test result: \w+\. (\d+) passed; (\d+) failed", out, re.M))
+    loaded = "could not compile" not in out and ("cargo" not in suite or ran > 0)
     failed = sorted(set(re.findall(r"^---- (.+?) stdout ----", out, re.M)))
     msgs = sorted(set(re.findall(r"^(?:assertion .*|.*PQH-\d.*|.*not rejected.*)$", out, re.M)))[:3]
     survived = not r.timeout and (r.returncode == 0 or not loaded)
