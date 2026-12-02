@@ -12,7 +12,7 @@
 //! unless the crate is built with feature `hazmat` (off by default and in every wasm build; tests, the vector tools and
 //! ua-rs's `vectors` turn it on) until they take proven state (ua-rs-sign T14b).
 
-use ark_ff::{UniformRand, Zero};
+use ark_ff::{PrimeField, Zero};
 use rand_core::{CryptoRng, OsRng, RngCore};
 use serde_json::{json, Value};
 use zeroize::Zeroizing;
@@ -66,6 +66,9 @@ type R<T> = Result<T, String>;
     doc = "```",
     doc = "```compile_fail,E0603",
     doc = "let _ = zether_prover::schnorr::sign_with_k::<zether_prover::curve::Bls12381>;",
+    doc = "```",
+    doc = "```compile_fail,E0603",
+    doc = "let _ = zether_prover::schnorr::auditor_pop_with_k::<zether_prover::curve::Bls12381>;",
     doc = "```"
 )]
 #[cfg_attr(
@@ -90,6 +93,9 @@ type R<T> = Result<T, String>;
     doc = "```",
     doc = "```no_run",
     doc = "let _ = zether_prover::schnorr::sign_with_k::<zether_prover::curve::Bls12381>;",
+    doc = "```",
+    doc = "```no_run",
+    doc = "let _ = zether_prover::schnorr::auditor_pop_with_k::<zether_prover::curve::Bls12381>;",
     doc = "```"
 )]
 pub const HAZMAT: [&str; 9] = [
@@ -930,7 +936,11 @@ fn by_curve<C: ZCurve, Rn: RngCore + CryptoRng>(
             Ok(out)
         }
         "encrypt" => {
-            let r = Fr::<C>::rand(rng);
+            // early audit CZT-5: a failed RNG is `ZError::Rng`, never `Fr::rand`'s panic
+            let mut b = Zeroizing::new([0u8; 64]);
+            rng.try_fill_bytes(&mut b[..])
+                .map_err(|_| e(crate::ZError::Rng))?;
+            let r = Fr::<C>::from_be_bytes_mod_order(&b[..]);
             Ok(ct_json::<C>(&encrypt(
                 &point::<C>(v, "Y")?,
                 num(v, "amount")?,
@@ -982,7 +992,7 @@ fn by_curve<C: ZCurve, Rn: RngCore + CryptoRng>(
                 "kind": zether_kind::<C>(), "Y": hx(&k.encoded_y()), "UA": hx(&k.ua()),
                 "popDigest": hx(&schnorr::zether_record_digest::<C>(&k.ua())), "registrationDigest": hx(&rd),
                 "uaMsg": hx(&schnorr::ua_message::<C>(&schnorr::pop_tag(), &rd)),
-                "pop": hx(&schnorr::zether_pop(&k, rng)),
+                "pop": hx(&schnorr::zether_pop(&k, rng).map_err(e)?),
             }))
         }
         // Set-auditor (CTR-ZTH-95, spec §5.2): the new auditor's proof of possession for `setAuditorKey`, over the token's typed
@@ -997,7 +1007,7 @@ fn by_curve<C: ZCurve, Rn: RngCore + CryptoRng>(
             let t = crate::typed::typed_digest("AuditorConsent", chain_id, &chain_uid, &token, &m)?;
             let d = fixed::<32>(&t, "digest")?;
             Ok(
-                json!({"digest": hx(&d), "auditor": hx(&k.ua()), "pop": hx(&schnorr::auditor_pop(&k, &d, rng))}),
+                json!({"digest": hx(&d), "auditor": hx(&k.ua()), "pop": hx(&schnorr::auditor_pop(&k, &d, rng).map_err(e)?)}),
             )
         }
         // A self account's owner op (roll-over, mode): `sig` is the raw R‖z of `UASig{signature: sig}` for `mtxRollOverSigned` / `mtxSetRollOverMode`.
@@ -1006,7 +1016,7 @@ fn by_curve<C: ZCurve, Rn: RngCore + CryptoRng>(
             let d = fixed::<32>(v, "digest")?;
             Ok(json!({
                 "uaMsg": hx(&schnorr::ua_message::<C>(&schnorr::purpose_tag("zether-owner"), &d)),
-                "sig": hx(&schnorr::owner_auth(&k, &d, rng)),
+                "sig": hx(&schnorr::owner_auth(&k, &d, rng).map_err(e)?),
             }))
         }
         // The Zether UA signs every UA-ledger write (UA-6): `sig` = Schnorr by x over `ua_message(purpose, digest)`.
@@ -1035,7 +1045,7 @@ fn by_curve<C: ZCurve, Rn: RngCore + CryptoRng>(
                 ));
             }
             let m = schnorr::ua_message::<C>(&schnorr::purpose_tag(purpose), &d);
-            Ok(json!({"uaMsg": hx(&m), "sig": hx(&schnorr::sign(&k, &m, rng))}))
+            Ok(json!({"uaMsg": hx(&m), "sig": hx(&schnorr::sign(&k, &m, rng).map_err(e)?)}))
         }
         "shieldCalldata" => {
             // `mtxShield(bytes32 toUA, uint256 amount)`: the Zether key is the UA (CTR-UA-30)

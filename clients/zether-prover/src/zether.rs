@@ -534,7 +534,7 @@ pub fn prove_transfer_core<C: ZCurve, R: RngCore + CryptoRng>(
             &stmt,
         ),
         rng,
-    );
+    )?;
     let (k_x, k_v, k_s, k_b, k_gv, k_gb) = (
         n.next::<C>(),
         n.next::<C>(),
@@ -697,23 +697,24 @@ pub fn derive_t<C: ZCurve>(
     t
 }
 
-/// A fresh salt whose `s` and first `n_t` auditor randomness `t_j` are not 0 (CTR-ZTH-30: re-drawn on 0), and those.
+/// A fresh salt whose `s` and first `n_t` auditor randomness `t_j` are not 0 (CTR-ZTH-30: re-drawn on 0), and those;
+/// `ZError::Rng` if the RNG fails (early audit CZT-5).
 fn draw_salt<C: ZCurve, R: RngCore>(
     x: &Fr<C>,
     h: &Header,
     from_ua: &[u8; 32],
     n_t: usize,
     rng: &mut R,
-) -> ([u8; 16], Fr<C>, Vec<Fr<C>>) {
+) -> Result<([u8; 16], Fr<C>, Vec<Fr<C>>), ZError> {
     loop {
         let mut salt = [0u8; 16];
-        rng.fill_bytes(&mut salt);
+        rng.try_fill_bytes(&mut salt).map_err(|_| ZError::Rng)?;
         let s = derive_s::<C>(x, h, from_ua, &salt);
         let t: Vec<Fr<C>> = (0..n_t)
             .map(|j| derive_t::<C>(x, h, from_ua, &salt, j))
             .collect();
         if !s.is_zero() && t.iter().all(|t| !t.is_zero()) {
-            return (salt, s, t);
+            return Ok((salt, s, t));
         }
     }
 }
@@ -827,7 +828,7 @@ pub fn prove_transfer<C: ZCurve, R: RngCore + CryptoRng>(
     let b_prime = (balance as u128)
         .checked_sub(v as u128 + header.fee as u128)
         .ok_or(ZError::BadStatement("insufficient balance"))? as u64;
-    let (salt, s, _) = draw_salt::<C, R>(&key.x, &header, &key.ua(), 0, rng);
+    let (salt, s, _) = draw_salt::<C, R>(&key.x, &header, &key.ua(), 0, rng)?;
     (header.salt, header.memo_hash) = (salt, [0; 32]); // the single format has no memo
     let (vf, sf) = (Fr::<C>::from(v), s);
     let st = TransferStatement {
@@ -846,7 +847,7 @@ pub fn prove_transfer<C: ZCurve, R: RngCore + CryptoRng>(
         header,
     };
     st.validate()?;
-    let mut n = Nonces::new(&witness_bytes::<C>(&[&key.x], &st.encode()), rng);
+    let mut n = Nonces::new(&witness_bytes::<C>(&[&key.x], &st.encode()), rng)?;
     let w = TransferWitness {
         x: key.x,
         v: vf,
@@ -1018,7 +1019,8 @@ pub fn ua_signer_gas(kind: &str) -> Option<u64> {
 }
 
 /// [`transfer_gas`] plus [`DECOY_LEG_GAS`] per leg when the build pays a `decoyFee`, plus `signer_gas` (a `uaExecute`
-/// relay's [`ua_signer_gas`]; a direct build has no UA envelope, so it adds nothing there).
+/// relay's [`ua_signer_gas`]; a direct build has no UA envelope, so it adds nothing there). A sum past `u64` (a caller's
+/// `uaSignerGas` near 2^64, early audit CZT-4) is refused, never wrapped below the cap.
 pub fn build_gas<C: ZCurve>(
     mode: TransferMode,
     auditor: bool,
@@ -1026,10 +1028,18 @@ pub fn build_gas<C: ZCurve>(
     m: usize,
     decoy: bool,
     signer_gas: u64,
-) -> u64 {
-    transfer_gas::<C>(mode, auditor, relayed, m)
-        + if decoy { m as u64 * DECOY_LEG_GAS } else { 0 }
-        + if relayed { signer_gas } else { 0 }
+) -> Result<u64, ZError> {
+    let decoy_gas = if decoy {
+        (m as u64).checked_mul(DECOY_LEG_GAS)
+    } else {
+        Some(0)
+    };
+    decoy_gas
+        .and_then(|d| transfer_gas::<C>(mode, auditor, relayed, m).checked_add(d))
+        .and_then(|g| g.checked_add(if relayed { signer_gas } else { 0 }))
+        .ok_or(ZError::BadStatement(
+            "gas estimate overflows u64 (uaSignerGas)",
+        ))
 }
 
 /// Refuse a build over the cap, naming the estimate, the most recipients this form takes and the cheaper forms that
@@ -1044,9 +1054,11 @@ fn check_gas<C: ZCurve>(
     decoy: bool,
     signer_gas: u64,
 ) -> Result<(), ZError> {
-    let fits =
-        |f, a, n| build_gas::<C>(f, a, relayed, n, decoy, signer_gas) <= TX_GAS_CAP - GAS_MARGIN;
-    let gas = build_gas::<C>(mode, auditor, relayed, m, decoy, signer_gas);
+    let fits = |f, a, n| {
+        build_gas::<C>(f, a, relayed, n, decoy, signer_gas)
+            .is_ok_and(|g| g <= TX_GAS_CAP - GAS_MARGIN)
+    };
+    let gas = build_gas::<C>(mode, auditor, relayed, m, decoy, signer_gas)?;
     if gas <= TX_GAS_CAP - GAS_MARGIN {
         return Ok(());
     }
@@ -1062,7 +1074,7 @@ fn check_gas<C: ZCurve>(
         .flat_map(|f| [(f, true), (f, false)])
         .filter(|&(f, a)| (a <= auditor) && (f, a) != (mode, auditor))
         .filter_map(|(f, a)| {
-            let g = build_gas::<C>(f, a, relayed, m, decoy, signer_gas);
+            let g = build_gas::<C>(f, a, relayed, m, decoy, signer_gas).ok()?;
             fits(f, a, m).then(|| format!("{} {} (~{g})", f.name(), aud(a)))
         })
         .collect::<Vec<_>>()
@@ -1489,7 +1501,7 @@ pub fn prove_transfer_multi_core<C: ZCurve, R: RngCore + CryptoRng>(
     let aud = st.auditor_on();
     let mut secrets = vec![&w.x, &w.s, &w.b_prime, &w.gamma_b];
     secrets.extend(w.v.iter().chain(&w.t).chain(&w.gamma_v));
-    let mut n = Nonces::new(&witness_bytes::<C>(&secrets, &stmt), rng);
+    let mut n = Nonces::new(&witness_bytes::<C>(&secrets, &stmt), rng)?;
     let (k_x, k_s, k_b, k_gb) = (n.next::<C>(), n.next::<C>(), n.next::<C>(), n.next::<C>());
     // (k_vj, k_gvj, k_tj)
     let k: Vec<(Fr<C>, Fr<C>, Fr<C>)> = st
@@ -1716,7 +1728,7 @@ pub fn prove_transfer_multi_ua<C: ZCurve, R: RngCore + CryptoRng>(
         &key.ua(),
         if aud { recipients.len() } else { 0 },
         rng,
-    );
+    )?;
     let t = if aud {
         t
     } else {
@@ -1757,7 +1769,7 @@ pub fn prove_transfer_multi_ua<C: ZCurve, R: RngCore + CryptoRng>(
         header,
     };
     st.validate()?;
-    let mut n = Nonces::new(&witness_bytes::<C>(&[&key.x], &st.encode()), rng);
+    let mut n = Nonces::new(&witness_bytes::<C>(&[&key.x], &st.encode()), rng)?;
     let w = MultiTransferWitness {
         x: key.x,
         s,
@@ -1912,7 +1924,7 @@ pub fn prove_burn_core<C: ZCurve, R: RngCore + CryptoRng>(
     let mut n = Nonces::new(
         &witness_bytes::<C>(&[&w.x, &w.b_prime, &w.gamma_b], &stmt),
         rng,
-    );
+    )?;
     let (k_x, k_b, k_gb) = (n.next::<C>(), n.next::<C>(), n.next::<C>());
     let v_b = g * w.b_prime + hb * w.gamma_b;
     let a_y = g * k_x;
@@ -1981,7 +1993,7 @@ pub fn prove_burn<C: ZCurve, R: RngCore + CryptoRng>(
         acc,
     };
     st.validate()?;
-    let mut n = Nonces::new(&witness_bytes::<C>(&[&key.x], &st.encode()), rng);
+    let mut n = Nonces::new(&witness_bytes::<C>(&[&key.x], &st.encode()), rng)?;
     let w = BurnWitness {
         x: key.x,
         b: Fr::<C>::from(balance),

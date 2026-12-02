@@ -382,7 +382,7 @@ mod tests {
         let mut rng = ChaCha20Rng::seed_from_u64(7);
         let gamma = Fr::<C>::rand(&mut rng);
         let vc = gens.g * v + gens.h * gamma;
-        let mut nonces = Nonces::new(b"t", &mut rng);
+        let mut nonces = Nonces::new(b"t", &mut rng).unwrap();
         (
             vc,
             prove_unchecked(&mut stmt::<C>(&vc, b"s"), gens, n, &v, &gamma, &mut nonces).unwrap(),
@@ -412,7 +412,7 @@ mod tests {
             // >= 2^n and negative: the honest prover refuses, a cheating proof fails.
             for bad in [Fr::<C>::from(1u128 << n), -Fr::<C>::one()] {
                 let mut rng = ChaCha20Rng::seed_from_u64(1);
-                let mut nn = Nonces::new(b"t", &mut rng);
+                let mut nn = Nonces::new(b"t", &mut rng).unwrap();
                 let r = prove(
                     &mut Transcript::new(),
                     &g,
