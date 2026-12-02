@@ -16,6 +16,8 @@
  *       read (and the 10,552-zero-byte R_REG proof); (f) Q-E the bounds asserts return before the write, Q-F pqz__div
  *       nn < dn; on the arena (built without -DPQZ_DEBUG_MALLOC): (g) Q-B the arena is zero above the mark after every
  *       secret-holding call; (h) Q-C an undersized arena traps before any write (ASan: no report).
+ *   early audit 2026-12-02 (Codex PQL-4): (i) pqz_enc_seed_win zeroes its outputs on every error exit, the input
+ *       checks' early returns included (pqz.h: "on an error exit the outputs are zeroed").
  *   pqz_ub_test [parts]     parts: any of a .. f (default abcdef); the arena binary: g, h
  */
 #include "lazer.h"
@@ -495,6 +497,47 @@ static void test_exhaustion(uint8_t *arena, size_t len) {
 }
 #endif
 
+/* ---- (i) pqz_enc_seed_win's error exits ---- */
+
+static int all_zero(const void *p, size_t n) {
+    const uint8_t *b = p;
+    for (size_t i = 0; i < n; i++)
+        if (b[i])
+            return 0;
+    return 1;
+}
+
+static void test_enc_error_wipe(void) {
+    static int8_t s[PQZ_N], r[PQZ_N];
+    static int16_t e[PQZ_N], e1[PQZ_N], e2[2][16];
+    static uint8_t pk[PQZ_POLYVEC_BYTES], pkx[PQZ_POLYVEC_BYTES], u[PQZ_POLYVEC_BYTES], vs[2][PQZ_V_BYTES];
+    uint8_t seed[32] = {7}, msgs[2][16] = {{0}}, win[2] = {0, 0};
+    check("(i) keygen", pqz_keygen(seed, pk, s, e, NULL) == PQZ_OK);
+    memset(pkx, 0xff, sizeof pkx); /* every be8 lane >= q: not canonical */
+    /* one bad input each: the second key, the second window, the second recipient's digit 3 */
+    const struct {
+        const char *name;
+        const uint8_t *pk1;
+        uint8_t w1, d;
+    } cases[] = {
+        {"a non-canonical pk", pkx, 1, 0},
+        {"a window >= 4", pk, 4, 0},
+        {"the same key twice at one window", pk, 0, 0},
+        {"a digit > 15", pk, 1, 16},
+    };
+    for (unsigned c = 0; c < sizeof cases / sizeof cases[0]; c++) {
+        char name[96];
+        const uint8_t *pp[2] = {pk, cases[c].pk1};
+        win[1] = cases[c].w1, msgs[1][3] = cases[c].d;
+        memset(u, 0xa5, sizeof u), memset(vs, 0xa5, sizeof vs), memset(r, 0x5a, sizeof r);
+        memset(e1, 0x5a, sizeof e1), memset(e2, 0x5a, sizeof e2);
+        int rc = pqz_enc_seed_win(pp, 2, win, (const uint8_t (*)[16])msgs, seed, u, vs, r, e1, e2, NULL);
+        snprintf(name, sizeof name, "(i) Codex PQL-4: %s: PQZ_ERR_INPUT, every output zeroed", cases[c].name);
+        check(name, rc == PQZ_ERR_INPUT && all_zero(u, sizeof u) && all_zero(vs, sizeof vs) && all_zero(r, sizeof r) &&
+                        all_zero(e1, sizeof e1) && all_zero(e2, sizeof e2));
+    }
+}
+
 int main(int argc, char **argv) {
     static uint8_t arena[(size_t)64 << 20];
     /* the parts to run, one process each in ub_test.sh: a, b, c (2026-10-18), d, e, f (review round 2) on the libc heap
@@ -502,7 +545,7 @@ int main(int argc, char **argv) {
     const char *part = argc > 1 ? argv[1] : "abcdef";
     if (strchr(part, 'a'))
         test_fixexp(), test_satsub(), test_rejection(), test_onetime();
-    if (strchr(part, 'b') || strchr(part, 'e'))
+    if (strchr(part, 'b') || strchr(part, 'e') || strchr(part, 'i'))
         check("pqz_init", pqz_init(arena, sizeof arena) == PQZ_OK);
     if (strchr(part, 'b'))
         test_enc_dec();
@@ -514,6 +557,8 @@ int main(int argc, char **argv) {
         test_truncated();
     if (strchr(part, 'f'))
         test_asserts();
+    if (strchr(part, 'i'))
+        test_enc_error_wipe();
 #ifndef PQZ_DEBUG_MALLOC
     if (strchr(part, 'g')) {
         const size_t big = (size_t)256 << 20; /* R_REG prove: about 100 MB of arena */

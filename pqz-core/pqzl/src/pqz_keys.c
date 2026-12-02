@@ -143,21 +143,23 @@ int pqz_enc_seed_win(const uint8_t *const pks[], unsigned npk, const uint8_t win
                      const uint8_t seed_enc[32], uint8_t u[PQZ_POLYVEC_BYTES], uint8_t vs[][PQZ_V_BYTES],
                      int8_t r[PQZ_N], int16_t e1[PQZ_N], int16_t e2[][16], unsigned *ctr_used) {
     bits_t b;
-    int bad = 0, rc = PQZ_ERR_REJECT;
+    /* early audit 2026-12-02 (Codex PQL-4): the input checks' exits go through the output wipe too (pqz.h) */
+    int bad = 0, rc = PQZ_ERR_INPUT;
     for (unsigned k = 0; k < npk; k++) {
         if (!canonical(pks[k], PQZ_POLYVEC_BYTES) || (win != NULL && win[k] >= 4))
-            return PQZ_ERR_INPUT;
+            goto out;
         /* review 3w u3-4 (the contract's KV-9 _distinct): two recipients with the same key at the same window under one
          randomness give v_j - v_k = Delta (m_j - m_k) + noise in public: refused (keys and windows are public) */
         for (unsigned j = 0; j < k; j++)
             if ((win == NULL || win[j] == win[k]) && same_bytes(pks[j], pks[k], PQZ_POLYVEC_BYTES))
-                return PQZ_ERR_INPUT;
+                goto out;
         for (unsigned i = 0; i < 16; i++)
             bad |= msgs[k][i] > 15; /* review E: the digits are secret, only the verdict is public */
     }
     PQZ_CT_PUBLIC(&bad, sizeof bad);
     if (bad)
-        return PQZ_ERR_INPUT;
+        goto out;
+    rc = PQZ_ERR_REJECT;
     for (uint32_t ctr = 0; ctr < MAXCTR; ctr++) {
         stream(&b, "SCAAS-PQZ-ENC-V1", 16, seed_enc, ctr);
         int ok = cbd8(&b, r, N) <= BS * BS;
@@ -175,6 +177,7 @@ int pqz_enc_seed_win(const uint8_t *const pks[], unsigned npk, const uint8_t win
             break;
         }
     }
+out:
     /* review R2-C10: the encryption randomness of a rejected or failed attempt does not stay in the caller's buffers */
     explicit_bzero(r, PQZ_N), explicit_bzero(e1, 2 * PQZ_N), explicit_bzero(u, PQZ_POLYVEC_BYTES);
     for (unsigned k = 0; k < npk; k++)
