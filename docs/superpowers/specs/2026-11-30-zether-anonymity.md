@@ -945,6 +945,13 @@ PoKs; UNAUDITED, for the next audit round), under which G1 holds for an observer
 the strict entry's `Encoding` and `Length` checks (F13-6); 273 fixture parameters named (F13-9); each owner: no,
 SPECIFIED. Calls 268, 271, 272 and 274 are PQZ's only.
 
+Controller calls 275–285 (2026-12-02, Codex's thirteenth L0 check, `codex-L0-R13.md`) are listed once in the PQZ
+anonymity spec's §17 and recorded in [ARCH-POS-31](../../decisions.md#ARCH-POS-31)'s Change; this design's side: 275
+A6 scoped to a party without a witness for the new statement (AC-1); 278 what the cited theorem gives (AC-4); 280
+`retarget_refused`'s digest-equality assertion (AC-6); 281 `cp_out_of_span` entry-bound (AC-7); 284 the `passed`
+boolean fixture at circuit 17 (AC-10); each owner: no, SPECIFIED. Calls 276, 277, 279, 282, 283 and 285 are PQZ's
+only.
+
 ## 17. Open questions for the owner
 
 - **Q1 — Where the code lives.** The spike's pool is 45,313 B, of which Poseidon ≈ 33 KB [measured]; the Zether kinds are

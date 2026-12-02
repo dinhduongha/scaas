@@ -102,17 +102,23 @@ nonces): an honest proof's transcript reveals nothing of its witness beyond its 
 Σ links and PoKs under Fiat–Shamir, is simulation-extractable in the random-oracle model with its whole statement
 absorbed in its transcript (the public inputs with `ctx`, which binds recipient, amount, relayer, fee, root, nullifier
 and every other field of ZAP-19 / ZAP-61; the CP points; the Σ and PoK `stmt`, ZAP-70): from a prover that has seen
-honest proofs, a witness is extracted for any accepted (statement, proof) pair not among them, so a proof seen in
-flight cannot be turned into an accepted proof of a different statement. For Fiat–Shamir Σ protocols this is a
-published result under its own conditions (Faust, Kohlweiss, Marson, Venturi, "On the Non-malleability of the Fiat-Shamir Transform", 2012);
-that it holds for this PLONK copy (the CP column, the quotient masking) and for these links as composed is to be
-established by the audit, with ZAP-38 condition 6's unit. Under A6, G1 holds also for an observer of earlier honest
-proofs, and the overview's T3 (a relayer cannot redirect or re-price a spend) rests on A6 (Fable FZ-2, F13-1,
-controller calls 246, 267 of the PQZ anonymity spec's §17). Each
+honest proofs, a witness is extracted for any accepted (statement, proof) pair not among them. So observing proofs
+gives a party that holds no witness for a different statement (a relayer, a front-runner, a view-key holder) no way to
+authorize that statement. Two cases are outside it: resubmitting an observed pair unchanged is no new pair (the
+nullifier and the entry's own checks decide it), and a party that holds a witness of its own (the owner; under
+`CREATOR` a holder of the note's opening, for a ragequit under any `ctx`) proves its own statements, which is its
+authority, not malleability: G6's depositor authorization governs that case (Codex AC-1). The published basis is
+narrower than A6: for a Fiat–Shamir Σ protocol with unique responses, Faust, Kohlweiss, Marson, Venturi ("On the
+Non-malleability of the Fiat-Shamir Transform", 2012), Theorem 3, give weak simulation extractability, with an
+extraction error, in an experiment with a proof simulator; the pool's observer of honest proofs is the application
+of it. The exact property of these links as composed, and of this PLONK copy (the CP column, the quotient masking),
+is A6 itself, to be established by the audit with ZAP-38 condition 6's unit (Codex AC-4). Under A6, G1 holds also
+for an observer of earlier honest proofs, and the overview's T3 (a relayer cannot redirect or re-price a spend) rests
+on A6 (Fable FZ-2, F13-1, controller calls 246, 267, 275, 278 of the PQZ anonymity spec's §17). Each
 guarantee's tests are what exercises it: each can fail on the defect it names; none proves the guarantee.
 
 - **G1** No view key computes a withdraw proof or a `LINEAGE` ragequit proof against the honestly generated note it
-  targets, and none signs, from its key material and public state (A1–A5) and, having observed honest proofs, under A6. The secret: `ask` (A5 binds the key chain, A3 keeps `ask` behind `ak`, A2 keeps it out of every view tier's material); signing, the
+  targets, and none signs, from its key material and public state (A1–A5) and, having observed honest proofs, under A6 (it holds no witness for the statement it targets). The secret: `ask` (A5 binds the key chain, A3 keeps `ask` behind `ak`, A2 keeps it out of every view tier's material); signing, the
   signing keys (A2). Exercised by: the wrong-`ask` witnesses (a complete witness with a wrong `ask` and the correct
   `ak`, refused by the intact circuit) and their single-edge mutants: `cheat_ak` (the L0 plan's Task 8), `cheat_h_ak`
   at circuits 0–15 (Task 10), `cheat_rq_ak` at 16 (Task 11), with the chain's `IVK` and `OWNER` bindings (ZAP-73's

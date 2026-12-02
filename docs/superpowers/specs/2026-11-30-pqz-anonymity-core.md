@@ -130,20 +130,30 @@ F-2), so an address has one computable `(ak, nk, d_k)`: a witness extracted for 
 (Fable FP-2, controller call 258); and the honest proofs are honest-verifier zero-knowledge (PQZH's
 Ligero with fresh randomness, PQP-52): an honest proof's transcript reveals nothing of its witness beyond its statement
 (Codex W-17, controller call 189); (A6, **UNAUDITED**, an assumption the next AI audit round must examine,
-[ARCH-POS-14](../../decisions.md#ARCH-POS-14)) PQZH's Ligero under the pool transcript, the one proof system of the
-pool's spends (ops 9–12 and 14; no pool op uses PQZL), is simulation-extractable in the random-oracle model with `op`,
-the length and the whole statement absorbed in its transcript (PQP-52; the statement carries `ctx`, which binds
-recipient, amount, relayer, fee and the other signed-over fields, beside the root, the nullifier and every public
-word): from a prover that has seen honest proofs, a witness is extracted for any accepted (statement, proof) pair not
-among them, so a proof seen in flight cannot be turned into an accepted proof of a different statement. No published
-result is cited for it here: it is to be established by the audit. Under A6, G1 holds also for an observer of earlier
-honest proofs, and the overview's relayer rule (refuse or delay, never redirect) rests on A6 (Fable F13-1, controller
-calls 266, 267). Each
+[ARCH-POS-14](../../decisions.md#ARCH-POS-14)) PQZH's Ligero under the pool transcript, the proof system of every
+pool relation of PQP-41's table (no pool op uses PQZL), is simulation-extractable in the classical random-oracle model
+with `op`, the length and the whole statement absorbed in its transcript (PQP-52). The scope is by rule, not by a
+list: every pool op an attempt of which is authorized by its proof and not by a subject signature over that attempt;
+op 8 is one (its unsigned completion's `validUntilBlock` is bound only through `ctx`, PQP-21; Codex AC-2). Each statement carries `ctx`, the typed digest of that entry's own PQP-109 struct: what it binds
+differs per entry and is that struct's fields and the state-supplied inputs, beside the statement's public words
+(Codex AC-5). From a prover that has seen honest proofs, a witness is extracted for any accepted (statement, proof)
+pair not among them. So observing proofs gives a party that holds no witness for a different statement (a relayer, a
+front-runner, a view-key holder) no way to authorize that statement. Two cases are outside it: resubmitting an
+observed pair unchanged is no new pair (the nullifier and the entry's own checks decide it), and a party that holds a
+witness of its own (the owner; under `C1` a holder of the note's opening, for a ragequit under any `ctx`) proves its
+own statements, which is its authority, not malleability: G6's depositor authorization governs that case (Codex
+AC-1). **The model:** classical, as PQZH's 128-bit figure in the random-oracle model (the PQZH threat model's T10,
+`docs/contracts/pq-zero-knowledge.md`); T10 assumes quantum-ROM soundness, which does not by itself give simulation
+extractability, so against a quantum observer G1's observer clause and the relayer rule need simulation
+extractability in the quantum random-oracle model as well, UNAUDITED and part of the same audit item; nothing here
+claims more than T10 (Codex AC-3). No published result is cited for either: both are to be established by the audit.
+Under A6, G1 holds also for an observer of earlier honest proofs, and the overview's relayer rule (refuse or delay,
+never redirect) rests on A6 (Fable F13-1, controller calls 266, 267, 275–277, 279). Each
 guarantee's tests are what exercises it: each can fail on the defect it names; none proves the guarantee.
 
 - **G1** No view key computes a withdraw proof, a step B, a link proof or a `C0` ragequit proof against the honestly
   generated note or pending commitment it targets, and none signs, from its key material and public state (A1–A5)
-  and, having observed honest proofs, under A6. The secret per proof: the withdraws and the `C0`
+  and, having observed honest proofs, under A6 (it holds no witness for the statement it targets). The secret per proof: the withdraws and the `C0`
   ragequit, `ask` (A5 binds the key chain, A3 keeps `ask` behind `ak`, A2 keeps it out of every view tier's material); a step B, an opening `(w, ρ_w)` of the pending `cw = H_4(w, ρ_w)`; a
   link, an opening `(n, ρ_l)` of the pending `linkCommit = C_12(ρ_l, (n, 0^7))` (op 14 accepts any encryption
   randomness within op 1's bounds, so its secret is that opening, not the link seed; Codex U-11): finding either

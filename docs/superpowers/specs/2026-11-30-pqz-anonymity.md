@@ -1869,6 +1869,40 @@ added; PQZ pairs no drops):
 274. PQZ only: the hash note's §3.3 marks `H_3(nk)` superseded and names the properties of tags 13, 14 and 3 as
      PQP-11 uses them; A5's clause cites it (Fable F13-10; owner: no; SPECIFIED).
 
+Added by the fixes of Codex's thirteenth L0 check (2026-12-02,
+`scratchpad/anonymity-o4-review-20261202-1032/codex-L0-R13.md`; each a controller call the owner may override; the
+owner's option-a structure and the Q5 reading unchanged; no byte format or contract check moves; no signature and no
+mechanism added; A6 stays an UNAUDITED assumption for the next audit round):
+
+275. Each core on its own: A6's conclusion is scoped to a party that holds no witness for the different statement (a
+     relayer, a front-runner, a view-key holder); an unchanged resubmission is no new pair, and a holder of its own
+     witness (the owner, a `CREATOR` / `C1` opening holder for a ragequit) proves its own statements, G6's case. G1's
+     observer clause says the holder has no witness (Codex AC-1, R13; owner: no; SPECIFIED).
+276. PQZ only: A6 covers, by rule, every pool op whose attempt is authorized by its proof and not by a subject
+     signature, op 8 included (its completion's `validUntilBlock` through `ctx`); `retarget_refused` iterates
+     PQP-41's eight relation names (Codex AC-2, R13; owner: no; SPECIFIED).
+277. PQZ only: A6's model is the classical random-oracle model of PQZH's figure (T10); against a quantum observer the
+     same property in the quantum random-oracle model is needed, UNAUDITED and in the same audit item; nothing claims
+     more than T10 (Codex AC-3, R13; owner: no; SPECIFIED).
+278. Zether only: A6's citation names Faust et al.'s Theorem 3 and what it gives (weak simulation extractability,
+     unique responses, an extraction error, a simulator experiment); the composed property stays A6's (Codex AC-4,
+     R13; owner: no; SPECIFIED).
+279. PQZ only: A6 and `retarget_refused` describe `ctx` as each entry's own PQP-109 digest, the `ctx` flip as a
+     synthetic transcript-binding check, and pick fixtures by relation name (Codex AC-5, R13; owner: no; SPECIFIED).
+280. Zether only: `retarget_refused` first asserts the call's digest equal to the test's own encoding of the
+     original fields and points; the digest-omission mutants die there (Codex AC-6, R13; owner: no; SPECIFIED).
+281. Zether only: `cp_out_of_span` is entry-bound, its `ctx` the typed digest of its final row, recomputed in the
+     test before its verdicts (plan decision 6, Task 12) (Codex AC-7, R13; owner: no; SPECIFIED).
+282. PQZ only: `test_constants_section_equals_outputs` compares the whole section with the Rust output; the Solidity
+     library, which has no sponge IV, is checked through its permutation rows (Codex AC-8, R13; owner: no;
+     SPECIFIED).
+283. PQZ only: the rework entry for Task 4 adds the two digest-row tests and their runner entries before Task 6
+     (Codex AC-9, R13; owner: no; SPECIFIED).
+284. Zether only: `cheat_rq_passed_two` and `rq-drop-bool` belong to circuit 17 alone (Codex AC-10, R13; owner: no;
+     SPECIFIED).
+285. PQZ only: Task 22's `pc-op1-accepts-pool-id` is stated as the drop of the guard shared by ops 1–7, which its
+     op-3 test reaches (Codex R13 lead; owner: no; SPECIFIED).
+
 ## 18. Open questions for the owner
 
 Only what the rulings do not answer:

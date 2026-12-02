@@ -1981,6 +1981,23 @@ owner may override; owner: no; status: SPECIFIED; no byte format or contract che
   entry's `Encoding` and `Length` checks.
 - **Both plans, each on its own** (call 273; F13-9): fixture parameters named.
 
+Change (controller, 2026-12-02, Codex's thirteenth L0 check,
+`scratchpad/anonymity-o4-review-20261202-1032/codex-L0-R13.md`; controller calls 275-285 of the PQZ spec's §17; the
+owner may override; owner: no; status: SPECIFIED; no byte format or contract check moves; no mechanism added; A6 stays
+UNAUDITED):
+- **A6 scoped, each core on its own** (call 275; AC-1): observing proofs gives a party without a witness for a
+  different statement no way to authorize it; an unchanged resubmission and a party proving with its own witness
+  (G6's case) are outside the assumption.
+- **PQZ's A6** (calls 276, 277, 279; AC-2, AC-3, AC-5): its scope is by rule, every pool op authorized by its proof,
+  op 8 included; its model is the classical random-oracle model, the quantum case named as UNAUDITED in the same
+  audit item and no more than the PQZH threat model's T10; `ctx` is each entry's own typed digest, and the retarget
+  test iterates the eight relation names.
+- **Zether's A6** (calls 278, 280; AC-4, AC-6): the citation states what its theorem gives; the retarget test
+  asserts the digest against its own encoding first.
+- **Tests** (calls 281-285; AC-7 … AC-10, R13 lead): Zether's out-of-span fixture is entry-bound and its `passed`
+  boolean fixture sits at circuit 17; PQZ's constants test compares the sponge IV with Rust, the Task 4 rework names
+  its two new mutants, and Task 22's pool-id mutant is the shared guard's.
+
 **Source.** The O4 Change of 2026-12-02 above: owner answers to the watch-only note's §9 ([research/2026-12-02-pool-watch-only.md](research/2026-12-02-pool-watch-only.md)), its option O4 and questions Q2–Q7 as proposed.
 
 <a id="ARCH-POS-32"></a>
