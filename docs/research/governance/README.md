@@ -10,7 +10,7 @@ Read in this order.
 | File | What it is | Status |
 |---|---|---|
 | [the spec](../../superpowers/specs/2026-11-02-governance.md) | The buildable design: rulings, ABI, holder, enum, regulated confidential rules, receiver check, hybrid, families, matrix, disposition of every finding, size gate, tests, build order, proposed doc text | BUILT on branch `governance` (EVM) as far as its sections say |
-| [bit-table.md](bit-table.md) | The bit table after the decisions of 2026-11-02 | Record; the spec's §1.2 fixes it |
+| [bit-table.md](bit-table.md) | The bit table as of 2026-12-02: every allocated bit 0–32 with its kinds, status and rules, the per-kind masks, the open points (supersedes the table of 2026-11-02) | Current summary; `GovernanceBits.sol` and decisions.md are the authority |
 | [permission-model.md](permission-model.md) | The model, version 2: `GovernanceBase`, bit bands, `Grant`, the global bit table, the families, prior art, D1-D9 with their recommendations | Accepted as the design; its status against the build (2026-11-04) heads the note, and superseded statements are marked |
 | [permission-model-gaps.md](permission-model-gaps.md) | The gaps closed after v2: a holder contract for a UA or `msig` (with the gas it runs under), the rule for relayed admin, the governance matrix from code with `file:line`, v2 re-verified, the proposed Change to CTR-AS-17, what the owner's statement on regulated confidential kinds contradicts | Record; superseded by the built model (identity by UA, the router in place of a holder contract) |
 | [prototype/RESULTS.md](prototype/RESULTS.md) | The measurement: bytes per contract, room to the stop line, gas before and after, what contradicts v2, the commands | Measured |
