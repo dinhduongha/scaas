@@ -164,30 +164,45 @@ pub fn enc(pks: &[&[u8; PK_BYTES]], msgs: &[[u8; 16]], seed_enc: &[u8; 32]) -> O
     enc_win(pks, None, msgs, seed_enc)
 }
 
-/// `pqz_enc_seed_win`: recipient j's v at window `win[j]` < 4 (None: every window 0; R0-1)
+/// `pqz_enc_seed_win`: recipient j's v at window `win[j]` < 4 (None: every window 0; R0-1). `None` on any failure;
+/// [`try_enc_win`] keeps a local fault apart.
 pub fn enc_win(
     pks: &[&[u8; PK_BYTES]],
     win: Option<&[u8]>,
     msgs: &[[u8; 16]],
     seed_enc: &[u8; 32],
 ) -> Option<Enc> {
+    try_enc_win(pks, win, msgs, seed_enc).ok().flatten()
+}
+
+/// [`enc_win`] with the outcome kept apart (early audit 2026-12-02, PQH-1): `Ok(None)` is the core's verdict on the
+/// inputs (`Input`, `Reject`: the same for every node), `Err(NodeFault)` a fault of this process (the worker or the
+/// `Ctx` unavailable, `Memory`, `Internal`), which says nothing about the inputs.
+pub fn try_enc_win(
+    pks: &[&[u8; PK_BYTES]],
+    win: Option<&[u8]>,
+    msgs: &[[u8; 16]],
+    seed_enc: &[u8; 32],
+) -> Result<Option<Enc>, NodeFault> {
     if pks.is_empty() {
-        return None; // as the C backend (the core takes a count; the lengths it checks)
+        return Ok(None); // as the C backend (the core takes a count; the lengths it checks)
     }
     let c = match win {
         None => with_ctx(|c| c.enc_seed(pks, msgs, seed_enc)),
         Some(w) => with_ctx(|c| c.enc_seed_win(pks, w, msgs, seed_enc)),
+    }?;
+    match c {
+        Ok(c) => Ok(Some(Enc {
+            u: c.u,
+            vs: c.vs,
+            r: c.r,
+            e1: c.e1,
+            e2: c.e2,
+            ctr: c.ctr,
+        })),
+        Err(::pqzl::Error::Input | ::pqzl::Error::Reject) => Ok(None),
+        Err(::pqzl::Error::Memory | ::pqzl::Error::Internal) => Err(NodeFault),
     }
-    .ok()?
-    .ok()?;
-    Some(Enc {
-        u: c.u,
-        vs: c.vs,
-        r: c.r,
-        e1: c.e1,
-        e2: c.e2,
-        ctr: c.ctr,
-    })
 }
 
 /// `seed_enc_g` of `R_TXM` group `g` (P6-ANON D13, `pqz_enc_group_seed`): `seed_enc` for g = 0, else

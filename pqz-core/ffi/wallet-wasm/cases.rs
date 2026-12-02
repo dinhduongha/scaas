@@ -121,8 +121,8 @@ fn main() {
     let mut case = |name: String, check: &str, seed: &[u8; 96], c: &C| {
         let cr = credit(c);
         let native = match check {
-            "recipient" => outcome_r(op::check_recipient(seed, &cr)),
-            _ => outcome_a(op::check_auditor(seed, &cr)),
+            "recipient" => outcome_r(op::check_recipient(seed, &cr).expect("the check ran")),
+            _ => outcome_a(op::check_auditor(seed, &cr).expect("the check ran")),
         };
         cases.push(format!(
             "{{\"name\":\"{name}\",\"check\":\"{check}\",\"openKemSeed\":{},\"credit\":{},\"native\":{native}}}",

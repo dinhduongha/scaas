@@ -221,6 +221,39 @@ fn roll_over_struct_hash_equals_typed_ops() {
 
 // ------------------------------------------------------------------ the key handle (T21 O5 (b); spec §14.1, §14.18, §14.19)
 
+/// This binary's allocator: `during(size, f)` refuses every allocation of exactly `size` bytes while `f` runs (a null pointer,
+/// as an exhausted heap); off otherwise. Only the PQH-1 case arms it, in a child process of its own.
+#[cfg(feature = "pqz")]
+mod deny {
+    use std::alloc::{GlobalAlloc, Layout, System};
+    use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
+
+    static SIZE: AtomicUsize = AtomicUsize::new(0);
+
+    pub fn during<R>(size: usize, f: impl FnOnce() -> R) -> R {
+        SIZE.store(size, Relaxed);
+        let r = f();
+        SIZE.store(0, Relaxed);
+        r
+    }
+
+    struct Deny;
+    unsafe impl GlobalAlloc for Deny {
+        unsafe fn alloc(&self, l: Layout) -> *mut u8 {
+            match l.size() == SIZE.load(Relaxed) {
+                true => std::ptr::null_mut(),
+                false => unsafe { System.alloc(l) },
+            }
+        }
+        unsafe fn dealloc(&self, p: *mut u8, l: Layout) {
+            unsafe { System.dealloc(p, l) }
+        }
+    }
+
+    #[global_allocator]
+    static A: Deny = Deny;
+}
+
 #[cfg(feature = "pqz")]
 mod handle {
     use super::{a, b, bip39_seed, load, n};
@@ -469,6 +502,55 @@ mod handle {
             Ok(Checked::Accepted(acc, x)) if x == amount => acc,
             r => panic!("the honest credit: {r:?}"),
         }
+    }
+
+    /// Early audit 2026-12-02, PQH-1: a check that did not run (out of memory inside pqz-ffi's PQZL core: [`super::deny`] refuses
+    /// the encryption's noise box, `Error::Memory`, pqz-ffi's `NodeFault`) is `Refused::Input(NOT_CHECKED)`, never
+    /// `Checked::Skip`, so `marks` never gets it. Controls: the honest credit accepted and a planted one skipped, before and after.
+    /// The denial is process-wide: the case runs in a child process of this test binary, alone.
+    #[test]
+    fn check_that_did_not_run_is_refused_not_skipped() {
+        if pqz_ffi::stmt::SET != "n2304-kmax4096" {
+            return; // pqz3k_kat.json's wallet (kat()) is of one set
+        }
+        const NAME: &str = "handle::check_that_did_not_run_is_refused_not_skipped";
+        if std::env::var_os("PQZ3K_FAULT_CHILD").is_none() {
+            let out = std::process::Command::new(std::env::current_exe().unwrap())
+                .args(["--exact", NAME, "--test-threads", "1"])
+                .env("PQZ3K_FAULT_CHILD", "1")
+                .output()
+                .unwrap();
+            let so = String::from_utf8_lossy(&out.stdout);
+            assert!(
+                out.status.success() && so.contains("1 passed"),
+                "the child: {so}\n{}",
+                String::from_utf8_lossy(&out.stderr)
+            );
+            return;
+        }
+        let (_, w, ua, cu) = kat();
+        let t1 = [0xa1u8; 20];
+        let h = w.pqz_scoped_key(&scope(ua, cu, None, 0)).unwrap();
+        let good = credit_to(&h, &ua, &cu, &t1, 0x1234, Plant::Honest, 1);
+        let bad = credit_to(&h, &ua, &cu, &t1, 0x99, Plant::CraftedV, 2);
+        let controls = || {
+            accepted(h.check(&credit(t1, 0, &good)), 0x1234);
+            assert!(matches!(
+                h.check(&credit(t1, 1, &bad)),
+                Ok(Checked::Skip(_))
+            ));
+        };
+        controls();
+        let r = super::deny::during(2 * pqzl::N, || {
+            [
+                h.check(&credit(t1, 0, &good)),
+                h.check(&credit(t1, 1, &bad)),
+            ]
+        });
+        for x in r {
+            assert_eq!(x.err(), Some(Refused::Input(pqz3k::NOT_CHECKED)), "PQH-1");
+        }
+        controls();
     }
 
     /// pq_kat.json `pqzScopedSeeds` and pqz3k_kat.json `handles` through `Wallet::pqz_scoped_key` (the store derivation equals
@@ -1310,11 +1392,12 @@ mod handle {
         }
     }
 
-    fn outcome_recipient(x: Option<[u8; 16]>) -> String {
-        x.map_or("skip".into(), |d| format!("accepted:{}", hex::encode(d)))
+    fn outcome_recipient(x: Result<Option<[u8; 16]>, pqz_ffi::NodeFault>) -> String {
+        x.expect("the check ran")
+            .map_or("skip".into(), |d| format!("accepted:{}", hex::encode(d)))
     }
-    fn outcome_auditor(x: AuditorOutcome) -> String {
-        match x {
+    fn outcome_auditor(x: Result<AuditorOutcome, pqz_ffi::NodeFault>) -> String {
+        match x.expect("the check ran") {
             AuditorOutcome::Read(d) => format!("read:{}", hex::encode(d)),
             AuditorOutcome::RecipientUnreadable => "recipient-unreadable".into(),
             AuditorOutcome::Unreadable => "unreadable".into(),

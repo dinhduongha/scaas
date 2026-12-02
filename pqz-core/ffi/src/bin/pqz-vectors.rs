@@ -1106,7 +1106,7 @@ fn opening_file() -> (String, String) {
                 }),
                 ..c
             };
-            assert_eq!(op::check_recipient(&seed_t, &c), Some(d));
+            assert_eq!(op::check_recipient(&seed_t, &c), Ok(Some(d)));
             let mut kv = vec![
                 ("auditorOn", J::from(aud)),
                 ("seed_enc", hx(&seed_enc)),
@@ -1142,7 +1142,10 @@ fn opening_file() -> (String, String) {
                     ),
                     ("opening_a", hx(o_a)),
                 ]);
-                assert_eq!(op::check_auditor(&seed_a, &c), op::AuditorOutcome::Read(d));
+                assert_eq!(
+                    op::check_auditor(&seed_a, &c),
+                    Ok(op::AuditorOutcome::Read(d))
+                );
                 rejects = opening_rejects(&c, &s.seed_leg, &seed_t, &seed_a);
             }
             o(kv)
@@ -1185,8 +1188,9 @@ fn opening_rejects(
     let a = c.auditor.expect("the audited row");
     let outcome = |x: &Credit| {
         let r = op::check_recipient(seed_t, x)
+            .expect("the check ran")
             .map_or("skip".to_string(), |d| format!("accepted:{}", hex(&d)));
-        let au = match op::check_auditor(seed_a, x) {
+        let au = match op::check_auditor(seed_a, x).expect("the check ran") {
             Ao::Read(d) => format!("read:{}", hex(&d)),
             Ao::RecipientUnreadable => "recipient-unreadable".to_string(),
             Ao::Unreadable => "unreadable".to_string(),
@@ -1215,7 +1219,7 @@ fn opening_rejects(
         }),
         ..*c
     };
-    assert_eq!(op::check_auditor(seed_a, &x), Ao::Unreadable);
+    assert_eq!(op::check_auditor(seed_a, &x), Ok(Ao::Unreadable));
     out.push(row(
         "O_a other coins (role 0's)",
         "auditor.opening",

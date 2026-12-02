@@ -79,6 +79,9 @@ pub enum Refused {
     KeyRevoked,
 }
 
+/// [`Refused::Input`]'s text when the holder check did not run (a fault of this process, not of the credit; retry).
+pub const NOT_CHECKED: &str = "the check did not run (a local fault): retry";
+
 /// How the wallet read the state a check used (ARCH-POS-15).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Reads {
@@ -413,7 +416,8 @@ impl PqzKeyHandle {
     /// the acceptance vouches for exactly the bytes checked) or incomplete inputs, then runs pqz-ffi
     /// `opening::check_recipient` with its opening KEM seed on the blob's own bytes, its own `pk` and `kemPk` and the auditor's
     /// keys as given. Every failure of the check is one outcome, skip; an acceptance is bound to the handle, the token, the index
-    /// and `h(i)`.
+    /// and `h(i)`. A check that did not run (a fault of this process, pqz-ffi's `NodeFault`) is `Refused::Input` with
+    /// [`NOT_CHECKED`], never a skip (early audit 2026-12-02, PQH-1).
     pub fn check(&self, c: &Credit) -> Result<Checked, Refused> {
         self.live()?;
         if slot_trivial(&c.slot) {
@@ -467,7 +471,8 @@ impl PqzKeyHandle {
                 v: v_a,
                 opening: o_a,
             });
-            Ok(op::check_recipient(
+            // a check that did not run (pqz-ffi `NodeFault`) is a refusal, never a skip (early audit 2026-12-02, PQH-1)
+            op::check_recipient(
                 ok,
                 &op::Credit {
                     chain_uid: &self.chain_uid,
@@ -476,7 +481,8 @@ impl PqzKeyHandle {
                     to,
                     auditor: aud,
                 },
-            ))
+            )
+            .map_err(|_| Refused::Input(NOT_CHECKED))
         })?;
         Ok(match digits {
             Some(d) => Checked::Accepted(

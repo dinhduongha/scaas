@@ -1272,7 +1272,10 @@ signer) and every binding through it; no opening-token "decrypt credit" entry ex
     and the input (the opening KEM seed) after.
   - **One outcome per failure, as the Rust API**: the recipient's `null` (skip) or `{ digits, amount }`; the auditor's `read`,
     `recipient-unreadable`, `unreadable`. A malformed input to the loader (a wrong length, type or key version) is that
-    outcome, never a throw with detail; a trap re-instantiates the module. No error detail or step number leaves
+    outcome, never a throw with detail. A check that did not run (the module's code 3, the Rust API's `Err(NodeFault)`, or a
+    trap: a fault of the wallet, never of the credit) is no outcome: the loader re-instantiates the module and throws, never a
+    skip; `ua-rs` `PqzKeyHandle::check` refuses it (`Input`) (early audit 2026-12-02, PQH-1). The loader tests the cap on the
+    fields' lengths before it decodes or copies one (PQH-6). No error detail or step number leaves
     ([ARCH-POS-13](../decisions.md#ARCH-POS-13)).
   - **Loader**: `loadPqzWallet(bytes | WebAssembly.Module)` takes what the caller gives and fetches nothing; it refuses a module
     whose exports or imports are not the wallet's. `pqzUnpack(P, packBits)` gives the lanes of a stored form.
@@ -1282,8 +1285,8 @@ signer) and every binding through it; no opening-token "decrypt credit" entry ex
     to no other `verify`. A module of another set than the handle's layout, or a missing `pk`, is an error before the check.
   - **Tests** (`pqz-core/ffi/wallet-wasm/run.sh`, `mutants.py`; summary `pqz-core/ffi/runs/2026-11-15-wallet-wasm.txt`): at the
     four sets, `opening.json`'s rows rebuilt natively and checked field by field, every case (the rows and their one-change
-    variants) wasm = native, the raw ABI's and the loader's malformed inputs, a trapped instance replaced, the handle with a
-    planted `u*`; 14 mutants of the wrapper, loader and handle, each red. `pqz-core/ffi/run.sh` runs it as its part
+    variants) wasm = native, the raw ABI's and the loader's malformed inputs, a trapped instance replaced, code 3 and a trap
+    thrown, the cap before the decoding, the handle with a planted `u*`; 17 mutants of the wrapper, loader and handle, each red. `pqz-core/ffi/run.sh` runs it as its part
     `ffi/wallet` at the run's set, so every gate covers it; the set lines of its `Cargo.toml` are `gen_set.py`'s. `clientkeys` `test/pqz-wallet-wasm.test.js` is skipped without the built modules
     (`PQZ_WALLET_DIR`).
 - **A skip is no reason to mark on one read** (Fable P2-1): a mark is irreversible, and the auditor's key and opening KEM key that

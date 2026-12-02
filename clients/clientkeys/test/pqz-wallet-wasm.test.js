@@ -271,7 +271,7 @@ for (const set of SETS) {
     console.log(`# ${set}: ${n} loader negatives, one outcome each`);
   });
 
-  test(`${set}: a trap drops the instance: the next call runs on a fresh one and gives the right outcome`, async () => {
+  test(`${set}: a trap drops the instance and throws (no outcome, PQH-1): the next call runs on a fresh one`, async () => {
     // a correct module cannot be made to trap from outside, so the test wraps the loader's first instance: once armed, its
     // checks throw WebAssembly.RuntimeError and keep throwing (a trapped instance's state is not trusted again)
     const Real = WebAssembly.Instance;
@@ -305,7 +305,11 @@ for (const set of SETS) {
       assert.equal(outcomeR(w.checkRecipient(rc.openKemSeed, rc.credit)), rc.native, "control on the first instance");
       assert.equal(made, 1);
       armed = true;
-      assert.equal(w.checkRecipient(rc.openKemSeed, rc.credit), null, "a trap is the one outcome, no throw");
+      assert.throws(
+        () => w.checkRecipient(rc.openKemSeed, rc.credit),
+        /did not run/,
+        "a trap is no outcome: a throw, never a skip (PQH-1)",
+      );
       assert.ok(trapped);
       armed = false;
       assert.equal(made, 2, "the trapped instance was replaced");
@@ -321,6 +325,63 @@ for (const set of SETS) {
     } finally {
       WebAssembly.Instance = Real;
     }
+  });
+
+  test(`${set}: code 3 (the check did not run) throws, never a skip or unreadable (PQH-1)`, async () => {
+    const Real = WebAssembly.Instance;
+    let armed = false;
+    WebAssembly.Instance = function (m, imports) {
+      const i = new Real(m, imports);
+      const not =
+        (f) =>
+        (...a) => {
+          const r = f(...a);
+          return armed ? 3 : r;
+        };
+      return {
+        exports: {
+          ...i.exports,
+          check_recipient: not(i.exports.check_recipient),
+          check_auditor: not(i.exports.check_auditor),
+        },
+      };
+    };
+    try {
+      const w = await loadPqzWallet(bytes);
+      const rc = C.cases.find((c) => c.name === "aud recipient control");
+      const ac = C.cases.find((c) => c.name === "aud auditor control");
+      armed = true;
+      assert.throws(() => w.checkRecipient(rc.openKemSeed, rc.credit), /did not run/, "recipient: code 3");
+      assert.throws(() => w.checkAuditor(ac.openKemSeed, ac.credit), /did not run/, "auditor: code 3");
+      armed = false;
+      assert.equal(outcomeR(w.checkRecipient(rc.openKemSeed, rc.credit)), rc.native, "control afterwards");
+      assert.equal(outcomeA(w.checkAuditor(ac.openKemSeed, ac.credit)), ac.native);
+    } finally {
+      WebAssembly.Instance = Real;
+    }
+  });
+
+  test(`${set}: the loader tests the cap on the lengths, before it decodes or copies a field (PQH-6)`, async () => {
+    const w = await loadPqzWallet(bytes);
+    const rc = C.cases.find((c) => c.name === "aud recipient control");
+    const big = 1 << 20; // above every set's input cap
+    const from = Uint8Array.from;
+    let decoded = 0;
+    Uint8Array.from = function (x, ...a) {
+      decoded = Math.max(decoded, x?.length ?? 0);
+      return from.call(this, x, ...a);
+    };
+    try {
+      for (const opening of [`0x${"00".repeat(big)}`, new Uint8Array(big)]) {
+        const x = { ...rc.credit, to: { ...rc.credit.to, opening } };
+        assert.equal(w.checkRecipient(rc.openKemSeed, x), null);
+        assert.deepEqual(w.checkAuditor(rc.openKemSeed, x), { outcome: "unreadable" });
+      }
+    } finally {
+      Uint8Array.from = from;
+    }
+    assert.ok(decoded < big, `a field of ${decoded} bytes was decoded before the cap test`);
+    assert.equal(outcomeR(w.checkRecipient(rc.openKemSeed, rc.credit)), rc.native, "control afterwards");
   });
 
   test(`${set}: pqzKeyHandle.check(credit, wallet): accepted with the module's digits; a planted u* is a skip`, async () => {

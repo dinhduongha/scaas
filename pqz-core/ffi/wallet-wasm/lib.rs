@@ -21,7 +21,9 @@
 //! over-long slice could still say recipient-unreadable; state never holds one).
 //!
 //! Outcomes, one per failure as the Rust API: `check_recipient` 0 skip, 1 accepted; `check_auditor` 0 unreadable, 1 read,
-//! 2 recipient-unreadable. On 1 the output holds the 16 digits, else zeros. Every call zeroes the output first and the
+//! 2 recipient-unreadable; both [`NOT_CHECKED`] (3) when the check did not run (the Rust API's `Err(NodeFault)`: a fault of
+//! this module, no outcome; the loader throws, never a skip; early audit 2026-12-02, PQH-1). On 1 the output holds the 16
+//! digits, else zeros. Every call zeroes the output first and the
 //! whole input after (it held the opening KEM seed). No error detail, no step number leaves (ARCH-POS-13). A panic traps
 //! (wasm32 aborts); the loader then drops the instance.
 use std::cell::RefCell;
@@ -139,27 +141,32 @@ pub extern "C" fn pk_bytes() -> u32 {
     PK_BYTES as u32
 }
 
-/// K3-7 for the recipient: 1 accepted (the digits in `out_ptr`), 0 skip.
+/// The check did not run (PQH-1): no outcome.
+pub const NOT_CHECKED: u32 = 3;
+
+/// K3-7 for the recipient: 1 accepted (the digits in `out_ptr`), 0 skip, [`NOT_CHECKED`].
 #[no_mangle]
 pub extern "C" fn check_recipient(n: u32) -> u32 {
     with_frame(n, 0, |seed, c| match op::check_recipient(seed, c) {
-        Some(d) => {
+        Ok(Some(d)) => {
             put(d);
             1
         }
-        None => 0,
+        Ok(None) => 0,
+        Err(_) => NOT_CHECKED,
     })
 }
 
-/// K3-7 for the auditor: 1 read (the digits in `out_ptr`), 2 recipient-unreadable, 0 unreadable.
+/// K3-7 for the auditor: 1 read (the digits in `out_ptr`), 2 recipient-unreadable, 0 unreadable, [`NOT_CHECKED`].
 #[no_mangle]
 pub extern "C" fn check_auditor(n: u32) -> u32 {
     with_frame(n, 0, |seed, c| match op::check_auditor(seed, c) {
-        AuditorOutcome::Read(d) => {
+        Ok(AuditorOutcome::Read(d)) => {
             put(d);
             1
         }
-        AuditorOutcome::RecipientUnreadable => 2,
-        AuditorOutcome::Unreadable => 0,
+        Ok(AuditorOutcome::RecipientUnreadable) => 2,
+        Ok(AuditorOutcome::Unreadable) => 0,
+        Err(_) => NOT_CHECKED,
     })
 }

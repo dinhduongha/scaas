@@ -24,6 +24,8 @@ use std::sync::Mutex;
 use super::{on_worker, Enc, Key, NodeFault, Worker, CT_BYTES, N, PK_BYTES};
 
 const PQZ_ERR_ARENA: i32 = 2; // pqz_rt.h
+const PQZ_ERR_INPUT: i32 = 3;
+const PQZ_ERR_REJECT: i32 = 4;
 
 /// Test hooks (feature `test-hooks`, never in a production build): a fixed arena size for every (re)initialisation,
 /// and a byte pattern written over the arena before `pqz_init` (`0x100 | byte`; 0 = none).
@@ -301,16 +303,29 @@ pub fn enc(pks: &[&[u8; PK_BYTES]], msgs: &[[u8; 16]], seed_enc: &[u8; 32]) -> O
     enc_win(pks, None, msgs, seed_enc)
 }
 
-/// `pqz_enc_seed_win`: recipient j's v at window `win[j]` < 4 (None: every window 0; R0-1)
+/// `pqz_enc_seed_win`: recipient j's v at window `win[j]` < 4 (None: every window 0; R0-1). `None` on any failure;
+/// [`try_enc_win`] keeps a local fault apart.
 pub fn enc_win(
     pks: &[&[u8; PK_BYTES]],
     win: Option<&[u8]>,
     msgs: &[[u8; 16]],
     seed_enc: &[u8; 32],
 ) -> Option<Enc> {
+    try_enc_win(pks, win, msgs, seed_enc).ok().flatten()
+}
+
+/// [`enc_win`] with the outcome kept apart (early audit 2026-12-02, PQH-1): `Ok(None)` is the core's verdict on the
+/// inputs (`PQZ_ERR_INPUT`, `PQZ_ERR_REJECT`: the same for every node), `Err(NodeFault)` a fault of this process (the
+/// core or the worker unavailable, the arena exhausted: `with_core`; `PQZ_ERR_INTERNAL` or any other code).
+pub fn try_enc_win(
+    pks: &[&[u8; PK_BYTES]],
+    win: Option<&[u8]>,
+    msgs: &[[u8; 16]],
+    seed_enc: &[u8; 32],
+) -> Result<Option<Enc>, NodeFault> {
     let n = pks.len();
     if n == 0 || msgs.len() != n || win.is_some_and(|w| w.len() != n) {
-        return None;
+        return Ok(None);
     }
     let mut c = Enc {
         u: Box::new([0; PK_BYTES]),
@@ -335,9 +350,12 @@ pub fn enc_win(
             c.e2.as_mut_ptr(),
             &mut c.ctr,
         )
-    })
-    .ok()?;
-    (rc == 0).then_some(c)
+    })?;
+    match rc {
+        0 => Ok(Some(c)),
+        PQZ_ERR_INPUT | PQZ_ERR_REJECT => Ok(None),
+        _ => Err(NodeFault),
+    }
 }
 
 /// `seed_enc_g` of `R_TXM` group `g` (P6-ANON D13, `pqz_enc_group_seed`): `seed_enc` for g = 0, else
