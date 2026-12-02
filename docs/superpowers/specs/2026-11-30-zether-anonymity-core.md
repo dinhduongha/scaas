@@ -89,7 +89,10 @@ gives no `ask`, `o = hash2(IVK, ak, nk)` neither `ak` nor `nk`); (A4) the hybrid
 (A5) the circuits and Σ links are knowledge-sound (§6 to §8): from any prover that produces a fresh accepted proof a
 witness meeting every constraint can be extracted, so producing one requires knowing that witness; and the stored leaf
 is binding (Poseidon, A3): no second opening of one honestly generated leaf is computable (Codex V-1, controller call
-155 of the PQZ anonymity spec's §17). Each
+155 of the PQZ anonymity spec's §17); and the honest proofs are honest-verifier zero-knowledge (the PLONK proof with
+ZAP-35's blinding and quotient masking, the Σ links and PoKs with ZAP-68's fresh nonces): an honest proof's transcript
+reveals nothing of its witness beyond its statement, so G1 holds also for an observer of earlier honest proofs (Codex
+W-17, controller call 189 of the PQZ anonymity spec's §17). Each
 guarantee's tests are what exercises it: each can fail on the defect it names; none proves the guarantee.
 
 - **G1** No view key computes a withdraw proof or a `LINEAGE` ragequit proof against the honestly generated note it
@@ -134,8 +137,9 @@ guarantee's tests are what exercises it: each can fail on the defect it names; n
   and index fixed), each beside the row recomputed with the original `ρ` as the equality control (Codex U-9); the PRF
   assumption itself has no test that could fail.
 - **G6** No ragequit executes without the depositor's authorization: ZAP-22's `requireAuthorized(record.depositor,
-  …)`. The secret: satisfying the recorded depositor UA's authorization policy, its required quorum included (one
-  member's key does not satisfy an `msig` quorum; A2, and each signature scheme's unforgeability), with that contract
+  …)`. The secret: satisfying the recorded depositor UA's authorization policy, its required quorum included (the
+  accepted signers' weight reaches the recorded threshold, CTR-UA-36; A2, and each signature scheme's unforgeability;
+  Codex W-3, controller call 175 of the PQZ anonymity spec's §17), with that contract
   check (Codex V-2, controller call 156 of the PQZ anonymity spec's §17). Exercised by: §14's ragequit authorization tests, the cooperative `LINEAGE` exit and a `CREATOR` ragequit
   proof from an incoming opening, each refused without the depositor's authorization and accepted with it, and the
   mutant dropping the check, killed by them.
@@ -187,8 +191,10 @@ chose. Withdraw (public inputs as ZAP-30): spend authority stays `a`, proven thr
 in-pool transfer) with `x·passed = 0`; `owner2 = x ? o2 : a`; `passed2 = passed + x`; `ρ′ = passed ? hash2(RHO, ρ, 0) :
 ρ′_free` (`ρ′_free` a witness the SDK derives from `nf` and `owner2`, ZAP-53); `changeLeaf = hash2(LEAF, hash2(PAIR, change, label), hash2(T(passed2), owner2, ρ′))`. So a note made for
 another owner (at deposit with `passed = 1`, or by an in-pool transfer) keeps its owner, passes on no further, and its
-change secret derives from the secret its creator knows: the depositor can open, and ragequit, every note of its label's
-line (ruling 11's "every note stays ragequittable by its depositor"; the `passed` flag and the derived `ρ′` are the
+change secret derives from the secret its creator knows: on that path (`passed = 1` from the deposit on, every `ρ′ =
+hash2(RHO, ρ, 0)` and the owner kept) the depositor can open, and ragequit, every note of its label's line; it ragequits
+only a note whose live opening it holds, so not a kept successor of a `passed = 0` delivery, whose `ρ′_free` is its
+holder's (Codex W-6, controller call 178 of the PQZ anonymity spec's §17; ruling 11's "every note stays ragequittable by its depositor"; the `passed` flag and the derived `ρ′` are the
 controller's construction of that ruling). Ragequit: public as ZAP-31; witness `a, ρ, passed`; `leaf = hash2(LEAF,
 hash2(PAIR, v, label), hash2(T(passed), a, ρ))`, `nf` as above; no key. Size: the withdraw 8,392 [measured, the L0
 build], ≈ 8,780 with the key chain (domain 2^14), with association 14,926 [measured], ≈ 15,320 [estimate]; the ragequit
@@ -201,12 +207,13 @@ as a free witness) is unspendable, the depositor's own loss. **One output (spec 
 public `w` (or the hidden credit, ZAP-64), so paying part of a note in the pool links the payer's exit to the payment;
 the wallet says so before proving. A second output leaf is not taken (≈ 2.7 M more regular gas, a design change).
 **Revocable payments (spec review E-1; an accepted property of the owner-ruled option, ruling 11):** a note made for
-another owner, and every change note of its line, is revocable by the label's depositor until the value leaves the
-pool: the depositor's ragequit (≈ 0.7 M) spends the shared nullifier, and it can front-run the payee's withdraw
+another owner, and every change note of its line whose live opening the depositor holds (always on the `passed = 1`
+path the wallet sets), is revocable by the label's depositor until the value leaves the pool: the depositor's ragequit (≈ 0.7 M) spends the shared nullifier, and it can front-run the payee's withdraw
 (≈ 3.25 M) it sees in flight. Under `CREATOR` an in-pool payment is therefore never final against the payer; a wallet
 shows such a note as revocable, never as money (ZAP-59). **Under `PAUSE`** (spec review R2-5; both parts owner-ruled)
 the depositor's ragequit stays open (ZAP-22) while the payee's withdraw is stopped (ZAP-45): for as long as the token is
-paused the depositor can take back every note of its line and the payee has no race to win.
+paused the depositor can take back every note of its line whose live opening it holds (always on the `passed = 1`
+path) and the payee has no race to win.
 
 <a id="ZAP-64"></a>**ZAP-64 — Hidden-amount withdraw statement** (both `ragequitMode`s; spec review F-2). As ZAP-30 (`LINEAGE`) or ZAP-33
 (`CREATOR`), with `w` moved out of the public inputs into a commitment. Public, in this order: `root, nf, changeLeaf,
@@ -562,7 +569,9 @@ verifiers are each an audit unit ([ARCH-POS-14](../../decisions.md#ARCH-POS-14))
 statement and the trees run byte-equal to the Solidity builders, as `zether-cross` does for the plain transfer.
 **Per-constraint negatives** (review Z-3): every constraint of ZAP-29 … ZAP-33 and ZAP-64 has a cheat witness (one
 variable freed, as the spike's `Cheat`) that the circuit must refuse, and a mutant that drops the constraint, killed by
-it; at least: `x·passed = 0`; `ρ′ = hash2(RHO, ρ, 0)` for a passed note; `owner2 = a` at `x = 0`; the tag select
+it; at least: the flag constraints (`passed`, `x`, `passed2` boolean and `x·passed = 0`; with `passed2 = passed + x`
+any three imply the fourth, so a single drop is an equivalent mutant, recorded, and the L0 plan's Task 9 kills paired
+drops; Codex W-2, controller call 174); `ρ′ = hash2(RHO, ρ, 0)` for a passed note; `owner2 = a` at `x = 0`; the tag select
 `T(passed2)`; `nf` from `ρ` under `CREATOR`; `poolId` in `nf`; the association path's label equal to the note's; the
 committed `w` and `label` wires equal to those the relation uses; `wMemo`'s `nsec` equal to the nullifier's secret and
 its `changeLeaf` the public one; `fee` in the change equation; the ragequit's `leaf`, `v`, `index` and its key chain;

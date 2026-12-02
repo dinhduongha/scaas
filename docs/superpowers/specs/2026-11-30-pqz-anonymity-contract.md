@@ -122,8 +122,9 @@ value stays shielded); step 1's own op-1 effects do (`shieldIn`, its fee; PQP-9'
 
 <a id="PQP-6"></a>**PQP-6 — The pool constant.** `π` = six field words of `keccak256("SCAAS-POOL-DOM-V0" ‖ chainUid ‖
 token(20) ‖ be64(ctr))` read as the spike's `hash::pool_dom` (8-byte words masked to `LOG2Q` bits, accepted below `q`),
-derived once and stored (two slots). It is in the domain of every hash of the pool except the key chain's `H_13` and
-`C_14` and the address's `C_3`, whose domain is zero (the core spec's §5 table; PQP-11; Codex R6 lead, controller call
+derived once and stored (two slots). It is in the domain of every tagged hash of the pool except the key chain's `H_13`
+and `C_14` and the address's `C_3`, whose domain is zero (the untagged tree compression `C(l, r)` takes no domain; the
+leaves it joins carry `π`; Codex R7 lead, controller call 190) (the core spec's §5 table; PQP-11; Codex R6 lead, controller call
 171), so a proof, a note or a nullifier of one pool is void in another.
 
 <a id="PQP-7"></a>**PQP-7 — The note tree.** One append-only tree of depth 32 (PQP-11's compression): `nextIndex` (an
@@ -589,14 +590,16 @@ the depositor lacks; Codex U-15, controller call 151).
   words of `C_9(ρ′, nf; π + salt)`, proven: the pad binds the consumed nullifier (unique per note and pool; hash review
   CF-6) and the build's salt (a retry of one note, review F-1), so no two published memos share a pad. The creator reads
   the change value of every note of its line whose `ρ′` it knows, as above, from the nullifier records (`nf`, `salt`
-  public, `ρ′` its own) and ragequits it with the opening `(v′, β′, label, a′, ρ′)`; `a′` of a passed change comes from the creator memo
-  (PQP-81). Nullifier `H_2(ρ)`, the same for a withdraw and a ragequit, so the first to land is paid.
+  public, `ρ′` its own), and ragequits a note only with its complete opening `(v′, β′, label, a′, ρ′)`; `a′` of a passed
+  change comes from the creator memo (PQP-81) of the pass's builder, so a pass another payer built (the holder of a
+  `β = 0` delivery) leaves the creator without `a′` unless that memo opens to it (Codex R7 lead, controller call 191). Nullifier `H_2(ρ)`, the same for a withdraw and a ragequit, so the first to land is paid.
 - Limits (stated; ruling 5, not reopened; review E-4): the creator can compute its payee's nullifiers and so sees when the
   payee spends (the recipient, time and, on a public payout, the amount); a passed line cannot be passed on again; **a
   note received under `CREATOR` is never final while it is in the pool**: its line's depositor can ragequit it, or the
-  remainder after any partial withdraw whose `ρ′` follows by `H_8` (always on the `β = 1` path the wallet sets), at any time, and can front-run the payee's withdraw with its ragequit (the
+  remainder after any partial withdraw whose complete opening it holds (always on the `β = 1` path the wallet sets), at any time, and can front-run the payee's withdraw with its ragequit (the
   payee's relayer then loses the gas of a reverted transaction). The wallet shows such a note as revocable (PQP-93). Two `β = 0` notes of one creator with one
-`ρ`, passed to two payees, give both payees one `H_8` chain (each computes the other's nullifiers and pads): an honest
+`ρ`, passed to two payees under one first-pass salt, give both payees one `H_8` chain (each computes the other's nullifiers and
+pads; distinct salts give distinct first-pass `H_8` inputs; Codex R7 lead, controller call 192): an honest
 wallet never repeats a `ρ` (PQP-90 derives it from a fresh salt), so this needs a fault of the creator's wallet
 (stated, review P-10).
 

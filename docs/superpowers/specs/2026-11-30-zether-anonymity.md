@@ -867,6 +867,16 @@ public labels (Task 4, ZAP-24; V-6); 164 the flag constraints' implications and 
 the PLONK copy compared with masking on (Task 5, ZAP-35; V-13); 170 the key digest varied by `role` alone (Task 14,
 ZAP-9; V-16); each owner: no, SPECIFIED. Calls 161–163, 165, 166, 168, 169, 171 and 172 are PQZ's only.
 
+Controller calls 173–192 (2026-12-02, Codex's seventh L0 check, `codex-L0-R7.md`) are listed once in the PQZ anonymity
+spec's §17 and recorded in [ARCH-POS-31](../../decisions.md#ARCH-POS-31)'s Change; this design's side: 173 the rework
+list's Tasks 4, 5 and 9 (the L0 plan; W-1); 174 ZAP-73's flag constraints as one group with Task 9's paired kills
+(W-2); 175 G6's threshold wording (ZAP-28, CTR-UA-36; W-3); 178 ZAP-33's depositor, revocability and `PAUSE` claims
+narrowed to notes whose live opening the depositor holds (W-6); 179 the hidden withdraw's points prepared once before
+`ctx` (Tasks 5, 12; W-7); 180 `verify` with the external `cCp` points (Task 5; W-8); 183 Task 14's reproducibility
+check (W-11); 185 the detached tag-flag mutant (Task 9; W-13); 186 the test-only zero challenge (Task 12; W-14); 189
+A5's zero knowledge (ZAP-28; W-17); each owner: no, SPECIFIED. Calls 176, 177, 181, 182, 184, 187, 188 and 190–192 are
+PQZ's only.
+
 ## 17. Open questions for the owner
 
 - **Q1 — Where the code lives.** The spike's pool is 45,313 B, of which Poseidon ≈ 33 KB [measured]; the Zether kinds are

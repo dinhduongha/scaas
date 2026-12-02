@@ -123,7 +123,9 @@ gives no `ask`, `o = C_14(ak, nk)` neither `ak` nor `nk`; `H_4` and `C_12` no op
 the relations are knowledge-sound (PQZH, the overview's §12): from any prover that produces a fresh accepted proof a
 witness meeting every constraint can be extracted, so producing one requires knowing that witness; and the stored leaf
 and the pending `cw` and `linkCommit` are binding (hash note §3.3): no second opening of one honestly generated value
-is computable (Codex V-1, controller call 155). Each
+is computable (Codex V-1, controller call 155); and the honest proofs are honest-verifier zero-knowledge (PQZH's
+Ligero with fresh randomness, PQP-52): an honest proof's transcript reveals nothing of its witness beyond its statement,
+so G1 holds also for an observer of earlier honest proofs (Codex W-17, controller call 189). Each
 guarantee's tests are what exercises it: each can fail on the defect it names; none proves the guarantee.
 
 - **G1** No view key computes a withdraw proof, a step B, a link proof or a `C0` ragequit proof against the honestly
@@ -176,8 +178,8 @@ guarantee's tests are what exercises it: each can fail on the defect it names; n
   could fail and rests on the hash review (PQP-10).
 - **G6** No ragequit executes without the depositor's authorization: PQP-30 checks `poolAuth` by the deposit
   record's depositor (`AuthRejected()`). The secret: satisfying the recorded depositor UA's authorization policy, its
-  required quorum included (one member's key does not satisfy an `msig` quorum; A2, and each signature scheme's
-  unforgeability), with that contract check (Codex V-2, controller call 156). Exercised by: §15's ragequit authorization tests, the cooperative `C0`
+  required quorum included (the accepted signers' weight reaches the recorded threshold, CTR-UA-36; A2, and each
+  signature scheme's unforgeability; Codex W-3, controller call 175), with that contract check (Codex V-2, controller call 156). Exercised by: §15's ragequit authorization tests, the cooperative `C0`
   exit and a `C1` ragequit proof from an incoming opening, each refused without the depositor's `poolAuth` and
   accepted with it, and the mutant dropping the check, killed by them.
 
@@ -302,8 +304,9 @@ every variant, `C1` included, since `a` is the withdraw authority), `p = C_7(a, 
 bits); `A1`: `H_5(label)` is a leaf under `aspRoot` (a depth-32 path of `C(l, r)` nodes, PQP-11, with 32 committed index bits
 and the empty subtrees `z_h` of PQP-7; its path bits boolean, as the note path's; review F-10, P-7);
 `amount + fee + v′ = v` (`L1`: `amount + fee + feeL + v′ = v`) limb-wise, every limb in `[0, 2^32)`, with one carry
-`k ∈ [0, m)` for `m` addends on the left (Codex ALL-19: the low sum of `m` limbs is below `m · 2^32`; `m` = 3 merged,
-4 public and step A, 5 step A with the link, so `k` takes three bits there), and the high limbs `Σ hi + k = v_hi` exact
+`k ∈ [0, m)` for `m` addends on the left (Codex ALL-19: the low sum of `m` limbs is below `m · 2^32`; `m` = 3 public
+(`amount`, `fee`, `v′`), 4 public with the link, 4 step A (`w`, `fee`, `feeB`, `v′`), 5 step A with the link, 3 merged,
+so `k` takes three bits at 5; Codex W-16, controller call 188), and the high limbs `Σ hi + k = v_hi` exact
 in `F_q` (at most `5 · 2^32 + 4 < q` at every set); the change `changeLeaf = H_1(v′_lo, v′_hi, β′, label, C_7(a′, ρ′;
 π))` (no zero-leaf alternative: the terminal spend is dropped, owner 2026-12-01, PQP-7), with `owner2 = a′ = a` and `β′ = 0` under `C0`
 (PQP-32) and PQP-33's rule under `C1`; `C1`: PQP-33's memo `vMemo_j = v′_j + pad_j` for `j = 0, 1`, the pad's domain from `salt`, and on a first pass `ρ′`'s

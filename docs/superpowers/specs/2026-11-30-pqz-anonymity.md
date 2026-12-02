@@ -1498,6 +1498,69 @@ owner's option-a structure and the Q5 reading unchanged; no byte format, relatio
      by `H_8` and reclaims the remainders whose `ρ′` it knows, not a kept successor's free `ρ′` of a `β = 0` delivery
      (Codex R6 lead on PQP-33; owner: no; SPECIFIED).
 
+Added by the fixes of Codex's seventh L0 check (2026-12-02,
+`scratchpad/anonymity-o4-review-20261202-1032/codex-L0-R7.md`; each a controller call the owner may override; the
+owner's option-a structure and the Q5 reading unchanged; no byte format or contract check moves; where a claim exceeded
+what the relation gives it is narrowed, and an interface with a cycle or two input sources is reshaped, not checked):
+
+173. Zether only: the L0 plan's rework list adds Task 4 (`DepositSource`, `label_rows_pinned`,
+     `zp-label-source-swapped`), Task 5 (V-13's comparison, W-8's `verify`) and Task 9's new mutants; Tasks 1, 6, 7
+     stay unchanged (Codex W-1, R7, closing V-6; owner: no; SPECIFIED).
+174. Zether only: ZAP-73's list names the four flag constraints together: any three imply the fourth, a single drop is
+     an equivalent mutant, recorded, and Task 9's paired drops are the kills (Codex W-2, R7, closing V-10; owner: no;
+     SPECIFIED).
+175. Both designs: G6's quorum example reads "the accepted signers' weight reaches the recorded threshold"
+     (CTR-UA-36), not "one member's key does not satisfy it" (PQP-11, ZAP-28) (Codex W-3, R7; owner: no; SPECIFIED).
+176. PQZ only: Task 9's isolated `cheat_carry_m` is its own circuit's fixture, not a `Cheat` variant or a `cheat.json`
+     row; Task 10's `cheat_carry_5` stays a refused production row and counts as no carry-range kill (Tasks 9, 10, 20)
+     (Codex W-4, R7; owner: no; SPECIFIED).
+177. PQZ only: Task 11's first-pass row cites PQP-11's tag 8 in the core's §5 table (Codex W-5, R7; owner: no;
+     SPECIFIED).
+178. Zether only: ZAP-33's depositor claims are narrowed to what the relation gives: the depositor opens and
+     ragequits every note of its line on the `passed = 1` path, and otherwise only a note whose live opening it holds;
+     the revocability and `PAUSE` sentences carry the same qualification (Codex W-6, R7; owner: no; SPECIFIED).
+179. Zether only: the hidden withdraw's credit and auditor-link points are prepared once (`prepare_credit`,
+     `prepare_auditor_link` return the public points and non-copyable openings), `ctx` is computed from those points,
+     PLONK takes the prepared CP openings and `credit_sigma` / `auditor_sigma` consume them; `hidden_withdraw_linked`
+     rebuilds the digest from the returned points (Tasks 5, 12) (Codex W-7, R7; owner: no; SPECIFIED).
+180. Zether only: the general PLONK `verify` takes the ordered external `cCp` points; `cp_point_bound` refuses an
+     honest committed proof whose supplied `cCp` alone changed, killing `plonk-skip-cp-absorb` (Task 5) (Codex W-8, R7;
+     owner: no; SPECIFIED).
+181. PQZ only: the public pool `prove(s, w)` draws its randomness from the OS inside; the entropy-taking body is
+     private, `prove_circuit` is `pub` only under `test-hooks`, and `prove_seeded` is the one deterministic entry
+     (Tasks 7, 10, 15) (Codex W-9, R7; owner: no; SPECIFIED).
+182. PQZ only: the public pool `verify(op, stmt_bytes, proof)` has one canonical source: the statement decoded once,
+     the matrix from its pool id, the circuit and the transcript from the same bytes; `prove` and the `test-hooks`
+     provers take the matrix from the statement; `pqz-ffi`'s `verify` calls it (Tasks 10, 15, 16) (Codex W-10, R7;
+     owner: no; SPECIFIED).
+183. Zether only: Task 14 checks the fetched transcript by reproducibility (two `keys` runs byte-identical, nothing
+     committed); the comparison with committed release rows is Task 17's, against its pinned transcript (Codex W-11,
+     R7; owner: no; SPECIFIED).
+184. PQZ only: Task 16's `p2_proof_verifies` (a genuine `p2` statement and proof true through production dispatch)
+     kills `ffi-matrix-default-mds` (Codex W-12, R7; owner: no; SPECIFIED).
+185. Zether only: Task 9 replaces the arithmetic-tag cheat with `cheat_tag_flag_detached` and the mutant
+     `cr-tag-detached` (the select's flag a free wire); `PAIR + 4·passed2` on the constrained boolean is recorded as
+     equivalent (Codex W-13, R7; owner: no; SPECIFIED).
+186. Zether only: `sig-zero-challenge-ok` is killed by `zero_challenge_refused`, the shared challenge check fed a
+     test-only derived zero, with a nonzero control; the transcript KATs stay on the production derivation (Task 12)
+     (Codex W-14, R7; owner: no; SPECIFIED).
+187. PQZ only: op 12's proof-carrying row is `RAGEQUIT-HID A0C0L0U1` (equal statement length to `C1`, more
+     constraints); Task 20's `proof_rows_follow_selection` checks every chosen row against the rule from actual row
+     counts (Codex W-15, R7; owner: no; SPECIFIED).
+188. PQZ only: the conservation's addend counts are explicit: 3 public, 4 public with the link, 4 step A, 5 step A
+     with the link, 3 merged (PQP-40's text in the core) (Codex W-16, R7; owner: no; SPECIFIED).
+189. Both designs: A5 adds that honest proofs are honest-verifier zero-knowledge (PQZ: PQZH's Ligero with fresh
+     randomness; Zether: PLONK with ZAP-35's blinding and masking, Σ and PoKs with ZAP-68's fresh nonces), so G1
+     holds for an observer of earlier honest proofs; one sentence per core, no new mechanism (Codex W-17, R7, UNSURE;
+     owner: no; SPECIFIED).
+190. PQZ only: PQP-6 says "every tagged hash"; the untagged tree compression `C(l, r)` takes no domain (Codex R7 lead
+     on PQP-6; owner: no; SPECIFIED).
+191. PQZ only: PQP-33's reclaim needs the complete opening, `a′` included; a passed change's `a′` is in the pass
+     builder's creator memo, so a pass another payer built can leave the creator without it (Codex R7 lead on
+     PQP-33; owner: no; SPECIFIED).
+192. PQZ only: PQP-33's same-`ρ` example holds for passes under one first-pass salt (Codex R7 lead on PQP-33; owner: no;
+     SPECIFIED).
+
 ## 18. Open questions for the owner
 
 Only what the rulings do not answer:

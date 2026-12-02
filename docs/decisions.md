@@ -1818,6 +1818,25 @@ option-a structure and the Q5 reading unchanged; no byte format, relation or con
 - **PQP-6 and PQP-33 wording** (calls 171, 172; R6 leads): `π` is in every pool hash's domain except `H_13`, `C_14`,
   `C_3` (domain zero); PQP-33's later bullets keep the free-successor qualification.
 
+Change (controller, 2026-12-02, Codex's seventh L0 check, `scratchpad/anonymity-o4-review-20261202-1032/codex-L0-R7.md`;
+controller calls 173-192 of the PQZ spec's §17; the owner may override; owner: no; status: SPECIFIED; the owner's
+option-a structure and the Q5 reading unchanged; no byte format or contract check moves):
+- **Claims narrowed** (calls 175, 178, 189; W-3, W-6, W-17): G6's quorum reads as accepted signer weight reaching the
+  recorded threshold; Zether's depositor opens and ragequits every note of its line on the `passed = 1` path and
+  otherwise only notes whose live opening it holds (revocability and `PAUSE` likewise); A5 adds honest-verifier zero
+  knowledge of honest proofs, so G1 holds for an observer of earlier proofs.
+- **Interfaces reshaped** (calls 179-182; W-7 … W-10): Zether's hidden-withdraw points are prepared once and `ctx`
+  computed from them before PLONK and Σ; Zether's `verify` takes the external `cCp` points; PQZ's pool `prove` draws
+  OS randomness inside (caller-chosen randomness only under `test-hooks`); PQZ's pool `verify` decodes one canonical
+  statement as its single source.
+- **Plans and tests** (calls 173, 174, 176, 177, 183-188; W-1, W-2, W-4, W-5, W-11 … W-16): Zether's rework list
+  includes Tasks 4, 5, 9; the flag constraints tested by paired mutants with single drops equivalent (ZAP-73); PQZ's
+  isolated carry fixture outside `cheat.json`; Task 14's reproducibility check; a genuine `p2` positive; the detached
+  tag-flag mutant; a test-only zero challenge; op 12's selected row `A0C0L0U1` with the rule asserted; the
+  conservation's addend counts explicit.
+- **PQP-6 and PQP-33 wording** (calls 190-192; R7 leads): `π` in every tagged hash; reclaim needs the complete opening,
+  `a′` included; the same-`ρ` example under one first-pass salt.
+
 **Source.** The O4 Change of 2026-12-02 above: owner answers to the watch-only note's §9 ([research/2026-12-02-pool-watch-only.md](research/2026-12-02-pool-watch-only.md)), its option O4 and questions Q2–Q7 as proposed.
 
 <a id="ARCH-POS-32"></a>
