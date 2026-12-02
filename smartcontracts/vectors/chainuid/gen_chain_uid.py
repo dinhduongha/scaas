@@ -1,7 +1,10 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 """NET-ALL-22 KAT: writes chain_uid.json beside this file (spec 2026-12-02-chain-uid-derived §3).
-  python3 -I smartcontracts/vectors/chainuid/gen_chain_uid.py      a second run leaves `git diff` empty
+  python3 -I smartcontracts/vectors/chainuid/gen_chain_uid.py                  a second run leaves `git diff` empty
+  python3 -I smartcontracts/vectors/chainuid/gen_chain_uid.py --check [FILE]   writes nothing: regenerates in memory and
+                                                                               compares with chain_uid.json (or FILE), rc 1
+                                                                               and the first differing line on a difference
 Positive rows {name, genesisHash, chainId, chainUid} through deploybook.chain_uid (the one Python helper); negative rows
 {name, mistake, genesisHash, chainId, wrongChainUid}: the word a reader computes for one named mistake, over the inputs of a
 positive row. Every value is 0x + 64 hex digits (chainId the 32-byte big-endian word)."""
@@ -222,9 +225,21 @@ def main():
         "negatives": negs,
         "family": family_section(),
     }
-    with open(os.path.join(HERE, "chain_uid.json"), "w") as f:
-        json.dump(out, f, indent=2)
-        f.write("\n")
+    text = json.dumps(out, indent=2) + "\n"
+    path = os.path.join(HERE, "chain_uid.json")
+    if sys.argv[1:2] == ["--check"]:
+        path = sys.argv[2] if len(sys.argv) > 2 else path
+        have = open(path).read()
+        if have != text:
+            pairs = zip(have.splitlines(), text.splitlines())
+            n = next((i for i, (x, y) in enumerate(pairs, 1) if x != y), "the last")
+            sys.exit(f"gen_chain_uid.py --check: FAIL {path} is not the generator's output (line {n})")
+        print(f"gen_chain_uid.py --check: ok ({len(rows)} positive, {len(negs)} negative)")
+        return
+    if sys.argv[1:]:
+        sys.exit(f"gen_chain_uid.py: unknown argument {sys.argv[1]!r} (only --check [FILE])")
+    with open(path, "w") as f:
+        f.write(text)
     print(f"chain_uid.json: {len(rows)} positive, {len(negs)} negative")
 
 

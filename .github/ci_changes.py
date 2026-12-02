@@ -45,7 +45,7 @@ PROFILE = ["clients/scaas-profile/"]
 JOBS = {
     "contract-evm": ["smartcontracts/evm/"]
     + SC
-    + ["pqz-core/params/", "scripts/size_gate.py", "scripts/evm_libs.sh"]
+    + ["pqz-core/params/", "pqz-core/nethermind/chain/genesis-hash.py", "scripts/size_gate.py", "scripts/evm_libs.sh"]
     + VENDOR,
     "contract-soroban": ["smartcontracts/soroban/"] + SC + RT,
     "contract-solana": ["smartcontracts/solana/"] + SC + RT,
@@ -326,6 +326,7 @@ if __name__ == "__main__":
         r = needed([f"smartcontracts/{d}/x"])
         assert [j for j in r if j.startswith("contract-") and r[j]] == [f"contract-{fam}"], fam
     assert all(needed(["pqz-core/params/sets/a"])[j] for j in ("contract-evm", "pqz"))
+    assert needed(["pqz-core/nethermind/chain/genesis-hash.py"])["contract-evm"]  # its --check runs in the script tests
     for p in ("smartcontracts/scripts/test.sh", "smartcontracts/vectors/metatx/legacy/ua-mtx-merge/paymeta.json"):
         assert all(needed([p])[j] for j in GROUPS["ci-full-contracts"]), p
     # groups: a label on a docs-only pull request runs `docs` and that group, nothing else
