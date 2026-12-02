@@ -66,6 +66,21 @@ pub(crate) const PQZH: bool = false;
 pub(crate) const PQZH_LABEL: &str = "";
 /// no PQZH at this set: the zero word (pqz-stmt refuses it: `PQZH` is false)
 pub(crate) const PQZH_ID: [u8; 32] = [0; 32];
+/// whether this set has the anonymity pool (PQZH and x^3 a permutation of F_q; PQP-51): without it the pool
+/// ids are the zero word and the labels empty
+pub(crate) const HAS_POOL: bool = false;
+/// the pool id label of hashMatrix mds (PQP-51)
+pub(crate) const PQZH_POOL_LABEL_MDS: &str = "";
+/// the pool id of hashMatrix mds: keccak256(PQZH_POOL_LABEL_MDS) (zero without a pool)
+pub(crate) const PQZH_POOL_ID_MDS: [u8; 32] = [0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00];
+/// the pool id label of hashMatrix p2 (PQP-51)
+pub(crate) const PQZH_POOL_LABEL_P2: &str = "";
+/// the pool id of hashMatrix p2: keccak256(PQZH_POOL_LABEL_P2) (zero without a pool)
+pub(crate) const PQZH_POOL_ID_P2: [u8; 32] = [0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00];
+/// the pool statements' layouts (core section 7, PQP-40 / PQP-41): per opTag preimage, the ordered (field, bytes)
+/// from offset 0, the header included; the pool ids' digest rows cover them (Codex C-3). Empty without a pool
+pub(crate) const POOL_LAYOUT: &[(&str, &[(&str, usize)])] = &[
+];
 /// PQZL's proofSystemId label (set.toml pqzl_id)
 pub(crate) const PQZL_LABEL: &str = "scaas/pqz/lnp22/mlwe-d64k44-q54l4/v6";
 /// PQZL's proofSystemId: keccak256(PQZL_LABEL)

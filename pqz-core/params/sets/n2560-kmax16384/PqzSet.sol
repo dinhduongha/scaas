@@ -66,6 +66,15 @@ library PqzSet {
     bool internal constant PQZH_VALUE = false;
     /// PQZH's proofSystemId: keccak256("scaas/pqz/pqzh/ligero-fq50-n32756k817t122-keccak256-zk-proven/v4")
     bytes32 internal constant PQZH_ID = 0x4b2d2ff295d42a34f415c1c99a0df73b68a59496ff97168335c380b90a9a9ba7;
+    /// the anonymity pool at this set (PQZH and x^3 a permutation of F_q; PQP-51): without it the pool ids are
+    /// the zero word
+    bool internal constant HAS_POOL = true;
+    /// the pool id of hashMatrix mds: keccak256("scaas/pqz/pqzh-pool/ligero-fq50-n32756k817t122-mds-keccak256-zk-proven/v1")
+    bytes32 internal constant PQZH_POOL_ID_MDS = 0xcbd4c9a71aa64c5975ceefd9bd923463dd66b14639e30bb9e11c280190e7f520;
+    /// the pool id of hashMatrix p2: keccak256("scaas/pqz/pqzh-pool/ligero-fq50-n32756k817t122-p2-keccak256-zk-proven/v1")
+    bytes32 internal constant PQZH_POOL_ID_P2 = 0x9c9a267e32189c7febdfc0664334fc0cf5197a50268aa869945ca4a6952e718d;
+    /// the precompile's op 13 (OP_POOL_SELFTEST) answer at this set (0: no pool self-test vectors yet)
+    bytes32 internal constant POOL_SELFTEST = 0x0000000000000000000000000000000000000000000000000000000000000000;
     /// keccak256 of the zero ciphertext Trivial(0) packed at PACK_BITS (16,100 zero bytes: a new account's `acc`, P46)
     bytes32 internal constant ZERO_HASH = 0xdb188caf390e435cf86da66b12d3313c7eeae1c9315e249ce459f39b595b88e5;
     /// the precompile's OP_SELFTEST answer at this set (smartcontracts/vectors/pqz/n2560-kmax16384/selftest.json hash; 0: no vectors yet)
@@ -77,7 +86,7 @@ library PqzSet {
     /// the build's set identity (T-26, review 3w u5-4; owner 2026-11-13): keccak256 of the generated constant block,
     /// gen_set.py set_digest: every `<type> [internal ]constant <NAME> = <value>;` of this file but SET_DIGEST, in
     /// file order, as `<type> <NAME> = <value>` joined by one newline (PQZ_ACC_WORDS included)
-    bytes32 internal constant SET_DIGEST = 0x46e1584a2bd29ccf2bc72440fa53bca7ce21a1560a45b0508202d111e79a0368;
+    bytes32 internal constant SET_DIGEST = 0x426198d032feb9d9f375b756e330bf56563bdd7b115fec376c6d3cb7b21917f8;
 
     /// op 7 statement bytes: header || pk_f || pk_0..pk_{M-1} || [pk_a] || T || u_0..u_{G-1} || v_0..v_{M-1} || v_f
     /// || [v_{a,0}..v_{a,M-1}], G = ceil(M / S_AUD) with the auditor, ceil(M / 4) without (pqz-stmt multi_len)

@@ -190,6 +190,13 @@ merge: the owner says so.
     size unchanged); Task 3 runs `test/pqz/pool/*` at the four sets and the size gate. The four sets run one lane at a
     time when `others` waits on memory. Mutant `lanes-no-install` drops both the lane's exclude and its copy (dropping
     the copy alone leaves the lane's earlier install in place, or, in a fresh lane, no file at all: a compile error).
+22. **(Task 4; spec `8470eda5d`, Codex C-3, C-5)** The ordered per-tag statement layout is generated once, by
+    `gen_set.py` (`pool_layouts`: the header and each body field's name, width and offset per opTag preimage, core §7,
+    step A's suffix `cw, fee, feeB [, linkCommit, feeL]`), checked there against §7.7's lengths, covered by each pool
+    id's digest row with the transcript label `SCAAS-PQZH-POOL-LIGERO-V1` and the generated IV words (negatives: two
+    equal-width fields swapped, one IV word, the transcript label, a `PQZH_ID` bump), and written into `rust/set.rs` as
+    `POOL_LAYOUT`; `pqz-stmt`'s length table (Task 5) and decoder (Task 6) are tested equal to it. `POOL_SELFTEST` is 0
+    until Task 21. `gen_set.py` runs `gen_pool_hash.py --check` before it writes or checks.
 
 ---
 

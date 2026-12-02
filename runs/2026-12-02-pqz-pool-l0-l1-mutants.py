@@ -23,6 +23,8 @@ LIG = (
 T2 = LIG + " --test pool_hash"
 SOL = "smartcontracts/evm/src/pqz/pool/PqzPoolPermMds.sol"
 LANES = "smartcontracts/evm/script/pqz/lanes.sh"
+GS = "pqz-core/params/sets/gen_set.py"
+T4 = "python3 -I pqz-core/params/sets/gen_set.py --all --check"
 
 TASKS = {
     "1": [
@@ -109,6 +111,32 @@ TASKS = {
             ],
             'sh smartcontracts/evm/script/pqz/at-set.sh n2560-kmax16384 test --match-path "test/pqz/pool/*"',
             "test_permutationRows_mds",
+        ),
+    ],
+    "4": [
+        (
+            "gen-digest-skip-hash",
+            [
+                (
+                    GS,
+                    "    return hashlib.sha256(json.dumps(d, sort_keys=True).encode()).hexdigest()",
+                    '    return hashlib.sha256(json.dumps({k: v for k, v in d.items() if k != "hash"}, sort_keys=True).encode()).hexdigest()',
+                )
+            ],
+            T4,
+            "pool_digest_row_moves",
+        ),
+        (
+            "gen-label-matrix",
+            [
+                (
+                    GS,
+                    "-n{p['n']}k{p['k']}t{p['t']}-{m}-keccak256-zk-proven/v1\"",
+                    "-n{p['n']}k{p['k']}t{p['t']}-mds-keccak256-zk-proven/v1\"",
+                )
+            ],
+            T4,
+            "pool_ids_are_labels_keccak",
         ),
     ],
 }
