@@ -578,7 +578,8 @@ the credit's Σ (ZAP-65; `BadCreditSigma`); the opening PoKs of `cCpW` and, when
 (ZAP-13); `pending[recipient] += (cW, dW)`, `pendingSeq++`; `fee·shieldScale` `SHIELD_POOL → relayer`, `totalShielded
 -= fee` (the credit moves no units, ZAP-14), `keyEpoch` with `R_w`; event `PoolWithdrawnHidden(nullifier, recipient, relayer, fee,
 changeIndex)`. The recipient opens the credit as any incoming transfer (its `pending` and `R_w` from state); the auditor
-under `FULL` reads `w` from `cWa − x_a·dWa`, a proven ciphertext in state (ZAP-50).
+reads `w` from `cWa − x_a·dWa`, a proven ciphertext in state (ZAP-50), whenever the copy is present: always under
+`FULL`, and under `OPTIONAL` when the withdraw carries it (Codex S-10).
 
 ### 5.8 Relay paths and type strings
 

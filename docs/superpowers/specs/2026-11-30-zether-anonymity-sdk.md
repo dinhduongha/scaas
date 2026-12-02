@@ -277,14 +277,13 @@ by `zether_anon_notes`: spendable; spendable using an older root, at risk; exclu
 cooperative exit (ZAP-46). **Scans by tier** (ruling 14, ZAP-87): the reads are ZAP-56's whole ordered pages for every
 tier, so a watching device's reads equal the wallet's and tell a node nothing new. The **full** tier shows what the
 spend handle shows (every note and line, withdraws, changes, hidden amounts), except an own hidden deposit's value (Q5:
-its notes shown with their withdraws and the amount "not visible to this key"), and never a spendable state: its notes
+its notes shown with their withdraws and the amount "not reported by this key"), and never a spendable state: its notes
 are shown as watched. The **incoming** tier shows the notes delivered to the UA's addresses (value, label, ZAP-56's
-label checks) as "received, spend status not visible to this key", never as a balance (it sees no nullifier, so a
-withdrawn note would show at its old value). **An unpassed delivery** (controller call 110 of the PQZ anonymity
+label checks) as "received; this handle does not report spend status", never as a balance (the handle returns no
+nullifier, so a withdrawn note would show at its old value; Codex S-14). **An unpassed delivery** (controller call 110 of the PQZ anonymity
 spec's §17, Codex L0 C-2): under `CREATOR` a delivered note whose leaf carries `passed = 0` (its right pair under
-`PAIR`, ZAP-33) is accepted, and every tier's scan shows it as "unpassed: an incoming view key follows this line only
-to its first withdraw" (its change takes `ρ′_free`, ZAP-33; ruling 14's stated limit); the overview's vectors test
-both flags through a kept change. A view handle issues payment requests (ZAP-53's checks on it) and refuses
+`PAIR`, ZAP-33) is accepted, and every tier's scan shows it as "unpassed" (its withdraw's change takes `ρ′_free`,
+ZAP-33). A view handle issues payment requests (ZAP-53's checks on it) and refuses
 every call that proves, signs or seals for another party (ZAP-77's last row names them), `AnonTierRefused` with zero
 sends. **Reads** go through `scaas-rpc` with its node list
 ([ARCH-POS-15](../../decisions.md#ARCH-POS-15)): every read that feeds a decryption, an acceptance or a recovery under the

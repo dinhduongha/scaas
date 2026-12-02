@@ -545,13 +545,23 @@ verdict like every proof (PQP-60). Effects: the nullifier record (`kind = 2`), t
 stays frozen there. Event `PoolRagequit(nf, depositNo, leafIndex)`. **Receiver checks** (review A-3): payout 1 runs
 none: the value returns to the admitted source account, where `FREEZE` and the lists hold it (ruling 9's exit, no
 exception to CTR-AS-07, which governs credits to others); payout 2 runs op 1's credit checks, `_regReceiver`
-included, and a refusal leaves payout 1. Tests: both payouts under `PAUSE`, and for a frozen, a denied and an excluded
-depositor.
+included, and a refusal leaves payout 1. **The cooperative exit** (Codex S-12, Fable F8-4; controller call 127, as
+the Zether anonymity spec's ZAP-22): the proof and `poolAuth` are separate inputs, so a note's owner and the deposit's
+depositor can ragequit together: the owner proves over the statement (under `C0` its key chain, §7.6 of the core) and
+hands the proof to the depositor, who signs `poolAuth` over `proofHash`; the payout is the depositor's; the SDK builds the cooperative
+exit with payout 1 only (a hidden payout would have the owner build the depositor's credit and its seal, PQP-64; not
+offered). Two separate refusals: the owner's facade proves only after its confirmation (PQP-114) and refuses
+other terms (`Argument`, no proof), and the token refuses the proof without the depositor's `poolAuth`
+(`AuthRejected()`). Tests: both payouts under `PAUSE`, and for a frozen, a denied and an excluded depositor; the
+cooperative exit of a note deposited for another owner under `LINEAGE`, refused without the depositor's `poolAuth`
+and accepted with it.
 
 <a id="PQP-32"></a>**PQP-32 — `LINEAGE`** (default). The withdraw relation fixes the change owner to the spender's `a`
-and `β′ = 0`; the ragequit proves the depositor's spend secret through the key chain (`ask`, `nk`, `d_k`; PQP-11, §7.6 of
-the core), so only notes owned by the depositor are ragequittable (a deposit for another owner has none: the stated
-limit). Nullifier `C_10(ρ, nk)` (PQP-11).
+and `β′ = 0`; the ragequit proves the note owner's spend secret through the key chain (`ask`, `nk`, `d_k`; PQP-11, §7.6
+of the core) and executes only with the depositor's `poolAuth` (PQP-30), so the depositor alone ragequits only the
+notes it owns: a deposit for another owner has no ragequit by its depositor alone (the stated limit, on unilateral
+ragequit); the note's owner and the depositor can ragequit it together (PQP-30's cooperative exit, as the Zether
+anonymity spec's ZAP-22). Nullifier `C_10(ρ, nk)` (PQP-11).
 
 <a id="PQP-33"></a>**PQP-33 — `CREATOR`** (option): one hop, every note ragequittable by its depositor.
 
