@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! The Zether pool prover, L0 (docs/superpowers/specs/2026-11-30-zether-anonymity-core.md). UNAUDITED.
 
+pub mod circuit;
 pub mod note;
 pub mod plonk;
 pub mod poseidon;

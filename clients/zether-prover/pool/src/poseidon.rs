@@ -25,12 +25,12 @@ pub mod tag {
     pub const WMEMO: u64 = 9;
 }
 
-struct Params {
-    rc: Vec<Fr>,
-    mds: [[Fr; T]; T],
+pub(crate) struct Params {
+    pub(crate) rc: Vec<Fr>,
+    pub(crate) mds: [[Fr; T]; T],
 }
 
-fn params() -> &'static Params {
+pub(crate) fn params() -> &'static Params {
     static P: OnceLock<Params> = OnceLock::new();
     P.get_or_init(|| {
         let fr = |h: &str| -> Fr {
