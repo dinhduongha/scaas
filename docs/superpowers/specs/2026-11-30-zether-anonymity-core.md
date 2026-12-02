@@ -34,19 +34,42 @@ reference file is recorded with a KAT in Rust and Solidity; the published full-r
 watch-only option O4 of [2026-12-02-pool-watch-only.md](../../research/2026-12-02-pool-watch-only.md)): `ask` (the
 spend secret) → `ak = hash2(AK, ask, 0)` → `o = hash2(IVK, ak, nk)` → `a_k = hash2(OWNER, o, d_k)`, with one `nk` per
 UA and token and one diversifier `d_k` per address (ZAP-53 derives them; `OWNER`'s third input, 0 before, is now
-`d_k`); three tiers, each a scoped handle of ZAP-87 (Codex L0 C-4; controller call 112 of the PQZ anonymity spec's
-§17): the **incoming view key** holds `o`, the address seed (`ivkSeed`, or `ivkSeed_v` for one version) and the
-payment KEM seeds, so it issues addresses and payment requests (one `(o, d_k)` computes one address only) and opens
-deliveries; it cannot derive a `LINEAGE` nullifier or identify an ordinary withdraw from the key (`o` is one-way in
-`nk`), but a `LINEAGE` ragequit (the cooperative exit of a received note, ZAP-22, ZAP-46) publishes the leaf index
-with `nf`, so a holder that recognized the delivered leaf identifies that ragequit and its nullifier without `nk`
-(Codex L0 C-5, call 113); under `CREATOR` its KEM seeds give each received note's `ρ`, so that note's nullifier (the
-overview's ruling 14, a stated limit), and the whole line (changes, hidden amounts) only for a note delivered with
-`passed = 1`, whose changes take `ρ′ = hash2(RHO, ρ, 0)`: one delivered with `passed = 0` is followed to its first
-withdraw, whose change takes `ρ′_free` (ZAP-33; Codex L0 C-2, call 110); the **full view key** adds `ak` and `nk` and
-cannot withdraw (`ak` is one-way in `ask`); the **spend key** holds `ask`, the spend secret without which no withdraw
-or `LINEAGE` ragequit is proved, the witness's other inputs (`nk`, `d_k`, the note's opening) coming from the same
-handle's branches (ZAP-53). The binding of `nk` to `a` is the collision
+`d_k`); three tiers, each a scoped handle of ZAP-87.
+
+**What a tier computes: one rule** (Codex L0 R-4 … R-7; controller call 118 of the PQZ anonymity spec's §17, the
+same rule as its PQP-11; it replaces the tier descriptions of calls 110, 112 and 113). A holder of a tier computes
+exactly what follows from that tier's **material**, together with public chain data (the leaves and labels, the
+nullifier records `(kind, changeIndex, amount, fee)`, `withdrawMemos`, the events with their `changeIndex`, a
+ragequit's `label`, `leafIndex`, `nf` and amount) and the deliveries and openings it can decrypt or was handed;
+nothing more is claimed, in either direction. The material, per token: **incoming**: `o`, the address seed
+(`ivkSeed`, or `ivkSeed_v` for one version, so every `d_k` and `a_k` of its scope) and the family-1 payment KEM seeds
+of its scope (the root, or one version's seed); **full**: adds `ak`, `nk` and the full branch's derivations (own
+deposits' `ρ`, change `ρ′`, `wMemo`'s masks, the creator memo key; ZAP-53); **spend**: `poolSeed`, so `ask` and
+everything. **Cryptographically**, whatever software holds the material: `ak` is one-way in `ask` and `o` in `nk`,
+so a withdraw or a `LINEAGE` ragequit, each proving the chain from `ask`, needs the spend key; a `CREATOR` ragequit
+proves no key, only the opening `(a, ρ, passed)` with `v` and `label`, so a holder of that opening (an incoming key
+that opened a `CREATOR` delivery) can compute its proof, and executing any ragequit still needs the recorded
+depositor's authorization (`requireAuthorized(record.depositor, …)`, the payout the depositor's, ZAP-22). **The API
+refuses** (handle restrictions, separate from what the material computes: an exported key's bytes reach the rule's
+whole extent in other software): every view handle refuses proving and signing (`AnonTierRefused`), an incoming handle
+returns no nullifier and no `ρ`, and no handle exports above its tier (ZAP-87). **The witness's sources:** `ask` and
+`nk` from the spend branch; `d_k` from the address seed of the version the address was issued under; the note's
+opening from the spend branch's derivations for an own deposit or change, and for a received note from its
+authenticated delivery (ZAP-55) or an imported opening (ZAP-54's import), its `ρ` chosen by its sender.
+
+| # | Consequence of the rule | From the material and public data | Test (§15 of the overview) |
+|---|---|---|---|
+| 1 | an incoming key issues addresses and payment requests of its scope, one `(o, d_k)` computing one `a_k` | `o`, the address seed | view keys: the key's `a_k` equal the spend handle's |
+| 2 | it recovers each received note of its scope (`v`, `label`, so the depositor, `passed`, `k`, `ρ`) and finds its leaf | the KEM seeds, the delivery records, the leaves | view keys: the received notes |
+| 3 | `LINEAGE`: it computes no nullifier (`hash2(NF, nk, ·)` needs `nk`), so the material identifies no ordinary withdraw of a received note; a ragequit of that note or of its change (the owner's key-chain proof, the depositor's authorization, ZAP-22, ZAP-46) publishes `label`, `leafIndex`, `nf` and the amount, and a `leafIndex` equal to a withdraw's public `changeIndex` identifies that withdraw (its `nf`, amount or `wMemo`, fee) | row 2, the records and events | the withdraw then ragequit of its change |
+| 4 | `CREATOR`: it identifies a received note's withdraw, `nf = hash2(NF, ρ, index + 2^32·poolId)` (the overview's ruling 14, a stated limit) | `ρ` | the two change notes |
+| 5 | `CREATOR`: that withdraw's amounts: `w` public, or from `wMemo`, whose mask takes the **input** `ρ` as `nsec` (ZAP-64), and the change value `v − w − fee` with the delivered `v` | `ρ`, `v`, `wMemo` | the two change notes |
+| 6 | `CREATOR`: the successor's withdraw is identified when its `ρ′` follows (`hash2(RHO, ρ, 0)`, a `passed = 1` note), so that line to its end; after a `passed = 0` note's withdraw (`ρ′_free`) only through public data, as row 3 | rows 4, 5 | the two change notes, both spent |
+| 7 | the material holds no `ρ` or opening of an own deposit (the chain shows the deposit to everyone) | — | view keys: the self-deposits |
+| 8 | the `CREATOR` ragequit proof of a note it opened (row 2) is computable; it lands only with the depositor's authorization | the opening | view keys: the incoming opening's ragequit |
+| 9 | a full key computes every `LINEAGE` nullifier and the nullifier of every note whose `ρ` its material or a delivery gives, so the UA's withdraws, changes and `wMemo` amounts; an own hidden deposit's `v` is not its material (Q5: CTR-ZTH-30's `s`), so that line's change values are not computed and its `wMemo` amounts are shown unverified; no `ask` | `nk`, the full branch | the full-view control |
+
+A combination not listed follows, or not, by the rule; no row is a guarantee beyond it. The binding of `nk` to `a` is the collision
 resistance of `hash2` under `IVK` and `OWNER`: under `LINEAGE` one note has one nullifier only while no owner finds two
 chains with different `nk` and one `a` (review F-2). A note is `(v, label, a, ρ)` with `a =
 hash2(OWNER, o, d)`; leaf `cm =
@@ -118,11 +141,16 @@ wMemo, fee, ctx, poolId`, then `aspRoot` with association. Committed, each in it
 `w` (`cCpW`, row `j_w`), then with the auditor link `label` (`link.cCp`, row `j_l`); one commitment per committed value
 keeps each Σ link the shape of ZAP-39. Witness as the public-amount variant. Added constraints: `w ∈ [0, 2^64)` stays
 in the circuit (the range gates of ZAP-30, unchanged), so `change = v − w − fee` holds over the integers; `wMemo = w +
-hash2(WMEMO, nsec, changeLeaf)`, `nsec` the nullifier's secret (`nk` under `LINEAGE`, `ρ` under `CREATOR`), so whoever
-holds `nsec` recovers `w` and the change value from state alone (ZAP-53; `changeLeaf = leaves[changeIndex]`): under
-`LINEAGE` the note's owner and a full view key (`nk`); under `CREATOR` the owner, a full view key, the label's
-depositor and an incoming view key that follows the note's line (its `ρ`, ZAP-28); nobody else learns it, and each
-key's export scope is ZAP-87's (Codex L0 C-3, controller call 111 of the PQZ anonymity spec's §17); the proof binds `wMemo`, so a payee cannot cut its
+hash2(WMEMO, nsec, changeLeaf)`, `nsec` the nullifier's secret (`nk` under `LINEAGE`, `ρ` under `CREATOR`). **Who
+reads `w`** (Codex L0 R-5, controller call 118 of the PQZ anonymity spec's §17, by ZAP-28's rule; amends call 111):
+from `wMemo`, a holder of the spent note's **current** `nsec` unmasks `w` from state (ZAP-53; `changeLeaf =
+leaves[changeIndex]`), and computes the change value `v − w − fee` only when it also holds `v`: under `LINEAGE` the
+owner and a full view key (`nk`; on an own hidden deposit's line a full key lacks `v`, Q5, and shows the amount
+unverified); under `CREATOR` whoever holds that note's `ρ`: the owner, a full view key, the label's depositor while the
+line's `ρ` follows from its own (`passed = 1` hops; not after a `passed = 0` note's withdraw, whose change takes
+`ρ′_free`), and an incoming key that opened the note's delivery or follows its line (ZAP-28's rows 4–6). Separately,
+from the credit: the recipient opens `w` as an incoming transfer and the auditor under `FULL` reads it from the
+credit copy (ZAP-63). Each key's export scope is ZAP-87's; the proof binds `wMemo`, so a payee cannot cut its
 creator's ragequit of the change. **The mask is keyed to the attempt, not the note** (spec review R-1; the leak
 CTR-ZTH-30's salted `s` stops): a withdraw that does not land is public in the mempool or a reverted transaction, and a
 retry of the same note with another `w` has another `change`, so another `changeLeaf` and another mask; when only `w`

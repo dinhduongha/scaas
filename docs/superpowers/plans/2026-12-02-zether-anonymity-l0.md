@@ -301,11 +301,11 @@ gate and mutants, every moved pin old → new in the commit body:
 
 **Interfaces:** hidden public order `root, nf, changeLeaf, wMemo, fee, ctx, poolId`, then `aspRoot`; committed `w` (`cCpW`, row `j_w`, role 2), then with the link `label` (`link.cCp`, row `j_l`, role 3); `wMemo = w + hash2(WMEMO, nsec, changeLeaf)`, `nsec` = `nk` (`LINEAGE`) or `ρ` (`CREATOR`); `w ∈ [0, 2^64)` stays in the circuit.
 
-- [ ] **Step 1: Write the failing tests**: one positive per `circuitId` 0–15; cheats refused: `cheat_committed_w_wire`, `cheat_committed_label_wire`, `cheat_wmemo_nsec` (`nsec` ≠ the nullifier's secret), `cheat_wmemo_change_leaf` (not the public one), `cheat_w_range`; the key chain in the hidden variants (every withdraw variant, ZAP-73): `cheat_h_ak`, `cheat_h_ivk`, `cheat_h_owner` at circuits 8 and 12, `cheat_h_nf_nk` at 8; `gate_counts_pinned` (a table of the 16 counts and domains; **fails with "variant <id> over 2^14: stop, owner" if any domain exceeds 16,384**: Jellyfish needs `n + 3` G1 powers for a domain of `n`, so 2^14 is the largest under the 32,768-power transcript).
+- [ ] **Step 1: Write the failing tests**: one positive per `circuitId` 0–15; cheats refused: `cheat_committed_w_wire`, `cheat_committed_label_wire`, `cheat_wmemo_nsec` (`nsec` ≠ the nullifier's secret), `cheat_wmemo_change_leaf` (not the public one), `cheat_w_range`; the key chain over every withdraw variant (ZAP-73; Codex L0 R-8, controller call 124 of the PQZ anonymity spec's §17), each test parameterized over `circuitId`: `cheat_h_ak` (a complete witness with a wrong `ask` and the correct `ak`, as Task 8's `cheat_ak`), `cheat_h_ivk`, `cheat_h_owner` at all 16 (0–15), `cheat_h_nf_nk` at the `LINEAGE` ones (0–3, 8–11), and `cheat_wmemo_nk` (`wMemo`'s `nsec` ≠ the chain's `nk`) at the hidden `LINEAGE` circuits 8–11; `gate_counts_pinned` (a table of the 16 counts and domains; **fails with "variant <id> over 2^14: stop, owner" if any domain exceeds 16,384**: Jellyfish needs `n + 3` G1 powers for a domain of `n`, so 2^14 is the largest under the 32,768-power transcript).
 - [ ] **Step 2: Run** R-pool `--test variants`. Expected red: the first hidden variant's `build` returns `Unsupported`.
 - [ ] **Step 3: Implement.**
 - [ ] **Step 4: Run** R-pool `--test variants`. Expected: PASS with every count ≤ 2^14 (largest ≈ 15,516 with the key chain [estimate]; 15,126 measured before it); if not, stop here and report the counts to the owner.
-- [ ] **Step 5: Mutants** (`ZPOOL_TASK=10`): `h-drop-w-copy`, `h-drop-label-copy`, `h-wmemo-free-nsec`, `h-wmemo-free-leaf`, `h-drop-w-range`, `h-drop-ak`, `h-drop-ivk`, `h-drop-owner`, `h-drop-nf-nk`, each killed by its cheat. Gate: R-pool, R-pool-lint.
+- [ ] **Step 5: Mutants** (`ZPOOL_TASK=10`): `h-drop-w-copy`, `h-drop-label-copy`, `h-wmemo-free-nsec`, `h-wmemo-free-leaf`, `h-drop-w-range`, `h-drop-ak`, `h-drop-ivk`, `h-drop-owner` (each run at all 16 `circuitId`s), `h-drop-nf-nk` (at 0–3, 8–11), `h-wmemo-nsec-free-nk` (at 8–11), each killed by its cheat at every `circuitId` it runs at (controller call 124). Gate: R-pool, R-pool-lint.
 - [ ] **Step 6: Commit** `zether-pool L0 T10: hidden-amount and linked withdraws; 16 variants, gate counts pinned`.
 
 ### Task 11: Ragequit (ZAP-31, ZAP-33; circuits 16, 17)
@@ -314,7 +314,7 @@ gate and mutants, every moved pin old → new in the commit body:
 
 **Interfaces:** public `leaf, index, label, v, nf, poolId, ctx`; `LINEAGE` witness `ask, nk, d, ρ` (ZAP-31's key chain); `CREATOR` witness `a, ρ, passed` (no key).
 
-- [ ] **Step 1: Write the failing tests**: positives 16 and 17; `same_nf_as_withdraw` (the ragequit's `nf` equals the note's withdraw `nf`); cheats refused: `cheat_rq_leaf`, `cheat_rq_v`, `cheat_rq_index`, the key chain at 16: `cheat_rq_ak`, `cheat_rq_ivk`, `cheat_rq_owner`, `cheat_rq_nf_nk`, `cheat_rq_passed_two`.
+- [ ] **Step 1: Write the failing tests**: positives 16 and 17; `same_nf_as_withdraw` (the ragequit's `nf` equals the note's withdraw `nf`); cheats refused: `cheat_rq_leaf`, `cheat_rq_v`, `cheat_rq_index`, the key chain at 16: `cheat_rq_ak` (a complete witness with a wrong `ask` and the correct `ak`, controller call 124), `cheat_rq_ivk`, `cheat_rq_owner`, `cheat_rq_nf_nk`, `cheat_rq_passed_two`.
 - [ ] **Step 2: Run** R-pool `--test ragequit`. Expected red: `unresolved import zether_pool::circuit::ragequit`.
 - [ ] **Step 3: Implement.**
 - [ ] **Step 4: Run** R-pool `--test ragequit`. Expected: PASS (16: ≈ 7 `hash2` with the key chain, ≈ 1.4 k gates, domain 2^11; 17: ≈ 4 `hash2` [estimate]; counts pinned).

@@ -70,18 +70,41 @@ one-block level, ≈ 183 bits). Tags and uses (`π` = PQP-6; every field word `<
 **The key chain** (owner 2026-12-02, ARCH-POS-31 Change: watch-only option O4 of
 [2026-12-02-pool-watch-only.md](../../research/2026-12-02-pool-watch-only.md)): `ask` (the spend secret) → `ak =
 H_13(ask)` → `o = C_14(ak, nk)` → `a_k = C_3(o, d_k)`, with one `nk` per UA and one diversifier `d_k` per address
-(PQP-90 derives them); three tiers, each a scoped handle of PQP-126 (Codex L0 C-4, controller call 112): the
-**incoming view key** holds `o`, the address seed (`ivkSeed`, or `ivkSeed_v` for one version) and the payment KEM
-seeds, so it issues addresses and payment requests (one `(o, d_k)` computes one address only), opens deliveries and
-rebuilds received leaves, and cannot compute a `LINEAGE` nullifier (`o` is one-way in `nk`); under `CREATOR` its KEM
-seeds give each received note's `ρ`, so that note's nullifier, and so its first spend: the overview's ruling 17, a
-stated limit. **Full-line tracking needs `β = 1`** (Codex L0 C-2, controller call 110): a note delivered with `β = 1`
-keeps `β′ = 1` and `ρ′ = H_8(ρ)` at every spend, so the key follows its line to the end (changes, hidden amounts);
-a note delivered with `β = 0` (a depositor that set 0, PQP-33) may be spent with a kept change, whose `ρ′` is free, so
-the key sees its first spend (and a passed change, whose `ρ′` is `H_8(ρ)`) and loses the line at a kept change; the
-**full view key** adds `ak` and `nk`, so it computes every nullifier and cannot withdraw (`ak` is one-way in `ask`); the
-**spend key** holds `ask`, the spend secret without which no withdraw or `C0` ragequit is proved; the witness's other
-inputs (`nk`, `d_k`, the note's opening) come from the same handle's branches (PQP-90). Tag 3's sponge `H_3(nk)` is retired; tag 3 is now a tagged
+(PQP-90 derives them); three tiers, each a scoped handle of PQP-126.
+
+**What a tier computes: one rule** (Codex L0 R-4 … R-7, controller call 118; it replaces the tier descriptions of
+calls 110, 112 and 113). A holder of a tier computes exactly what follows from that tier's **material**, together
+with public chain data (the leaves, the nullifier and spend records, the events with their `depositNo`, `leafIndex`
+and `changeIndex`, the `vMemo` and salt words, the payouts) and the deliveries and openings it can decrypt or was
+handed; nothing more is claimed, in either direction. The material: **incoming**: `o` per hash instance, the address
+seed (`ivkSeed`, or `ivkSeed_v` for one version, so every `d_k` and `a_k` of its scope) and the payment KEM seeds of
+its scope (the root, or one version's seed); **full**: adds `ak` and `nk` per hash instance and the full branch's
+derivations (own deposits' `ρ`, change `ρ′`, `seed_out`, the pads, the creator memo key; PQP-90); **spend**:
+`poolSeed`, so `ask` and everything. **Cryptographically**, whatever software holds the material: `ak` is one-way in
+`ask` and `o` in `nk`, so a withdraw or a `C0` ragequit, each proving the chain from `ask`, needs the spend key; a `C1`
+ragequit proves no key, only the note's opening `(v, β, a, ρ)`, so a holder of that opening (an incoming key that
+opened a `CREATOR` delivery) can compute its proof, and executing any ragequit still needs the depositor's `poolAuth`
+(the payout is the depositor's, PQP-30). **The API refuses** (handle restrictions, separate from what the material
+computes: an exported key's bytes reach the rule's whole extent in other software): every view handle refuses proving
+and signing (`AnonTierRefused`), an incoming handle returns no nullifier and no `ρ`, and no handle exports above its
+tier (PQP-126). **The witness's sources:** `ask` and `nk` from the spend branch; `d_k` from the address seed of the
+version the address was issued under; the note's opening from the spend branch's derivations for an own deposit or
+change, and for a received note from its authenticated delivery (PQP-81) or an imported opening (PQP-92), its `ρ`
+chosen by its sender.
+
+| # | Consequence of the rule | From the material and public data | Test (§15 of the overview) |
+|---|---|---|---|
+| 1 | an incoming key issues addresses and payment requests of its scope, one `(o, d_k)` computing one `a_k` | `o`, the address seed | view keys: the key's `a_k` equal the spend handle's |
+| 2 | it recovers each received note of its scope (`v`, `β`, `k`, deposit number, so the depositor UA, `ρ`, `seedLeg`) and finds its leaf | the KEM seeds, the delivery records, the leaves | view keys: the received notes |
+| 3 | `LINEAGE`: it computes no nullifier (`C_10(ρ, nk)` needs `nk`), so the material identifies no ordinary spend of a received note; an accepted ragequit of that note or of its change (the owner's key-chain proof under the depositor's `poolAuth`) publishes `(nf, depositNo, leafIndex)`, and a `leafIndex` equal to a withdraw's public `changeIndex` identifies that withdraw | row 2, the events | the withdraw then ragequit of its change |
+| 4 | `CREATOR`: it identifies a received note's spend, `nf = H_2(ρ)` at the known index (the overview's ruling 17, a stated limit) | `ρ` | the two change notes |
+| 5 | `CREATOR`: that spend's amounts: a public withdraw gives `amount`, `fee` and so `v′ = v − amount − fee`; a hidden spend's change value is in `vMemo` under the pad `C_9(ρ′, nf)` of the **output** `ρ′`, recovered when `ρ′ = H_8(ρ)` (any change of a `β = 1` note; a passed change, whose first-pass domain takes the public salt) and not when `ρ′` is free (a kept change of a `β = 0` note: then neither `w` nor `v′`) | `ρ`, `vMemo`, the salt | the two change notes |
+| 6 | `CREATOR`: the successor's spend is identified when its `ρ′` follows (`H_8(ρ)`), so a `β = 1` line to its end; after a kept change of a `β = 0` note only through public data, as row 3 | rows 4, 5 | the two change notes, both spent |
+| 7 | the material holds no `ρ` or opening of an own deposit (the chain shows its step 1 to everyone) | — | view keys: the self-deposits |
+| 8 | the `C1` ragequit proof of a `CREATOR` note it opened (row 2) is computable; it lands only with the depositor's `poolAuth` | the opening | view keys: the incoming opening's ragequit |
+| 9 | a full key computes the nullifier of every note whose `ρ` its material or a delivery gives, so the UA's spends, changes and hidden amounts; not an own hidden deposit's step-1 amount (Q5: `seed_enc` is not its material; shown unverified); no `ask` | `nk`, the full branch | the full-view control |
+
+A combination not listed follows, or not, by the rule; no row is a guarantee beyond it. Tag 3's sponge `H_3(nk)` is retired; tag 3 is now a tagged
 compression only, so no tag is both. Each use needs preimage resistance (`ak` reveals no `ask`, `o` no `nk`) and the
 pseudorandomness of the permutation with a secret input (two address values of one UA unlinkable without `o`; hash note §3.3;
 the values alone: two published payment requests of one UA name it, so they link their addresses, the accepted

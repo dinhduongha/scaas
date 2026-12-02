@@ -37,13 +37,35 @@ constants label, the round constants, the matrix and `μ`, `R_F`, `R_P`), the de
 core), the pool transcript label `"SCAAS-PQZH-POOL-LIGERO-V1"`, the generated IV words (Codex C-3; a negative: swapping two
 equal-width fields or one IV word under the same label refuses), **each opTag's constraint fingerprint** (Codex L0 C-1,
 controller call 109: the ordered layout and the hash outputs do not move when a private wire does, so the old and the
-key-chain relations had equal rows): `keccak256` of the canonical encoding of the opTag's constraint system as the pool
-circuit builder builds it, every constraint in the builder's order with its wire indices and coefficients (a term read
-from the statement by its offset, never its value), so its hash modes, tags, `dom` words and wiring; generated per set,
-matrix and opTag by `pqz-pool-vectors` into `cs-fingerprints.json` (PQP-119), never hand-written, and read by
-`gen_set.py`, which writes a pool label's row only once that file exists, so the first released row carries it (a
-negative: one private edge rewired, the `C0` nullifier's `nk` taken from a free wire in place of the chain's, moves
-the opTags that use it and refuses under the same label), and the `PQZH_ID`
+key-chain relations had equal rows): `keccak256(E)`, `E` the opTag's constraint system as the pool circuit builder
+builds it, **framed and byte-exact** (Codex L0 R-1, controller call 120): `E = "SCAAS-PQZH-POOL-CS-V1" ‖ u8(op) ‖
+opTag ‖ u8(hashMatrix) ‖ u8(3) (layout L3) ‖ u32be(slots) ‖ list(gate) ‖ list(lin) ‖ list(ring)`, every list
+`u32be(count)` then its items, every integer big-endian, every field element `be8` below `q`. A **gate** is `u8(kind)
+‖ u32be(first slot)` (kinds 1 free, 2 bit, 3 square, 4 multiply, 5 cube), in allocation order. A **linear constraint**
+(`Σ c_i·x_i = rhs`, in the builder's push order) is `list(term) ‖ list(const)`: a term `u32be(slot) ‖ be8(c_i)`, slots
+ascending, no zero coefficient (so the ordered operands of each gate's copy constraints); the right-hand side as its
+typed sources **before constant folding**, each const either `u8(1) ‖ be8(literal)` (a set value: a round constant,
+an IV word, a matrix coefficient) or `u8(2) ‖ be8(coefficient) ‖ u32be(statement offset) ‖ u8(projection) ‖
+u16be(index)`, the projection 1 word `index` of a field-word field, 2 the low and 3 the high 32-bit limb of a `be8`
+integer, 4 coefficient `index` of a polynomial field, never the statement's value. A **ring-row block** is
+`u32be(rows) ‖ u32be(columns) ‖ u32be(coefficients per row) ‖ list(input slot)` then each matrix entry's and each
+right-hand side's coefficients as consts of the same two forms (the set's matrix by literals, a key or ciphertext by
+projection 4). So `E` fixes the hash modes, tags, `dom` words, operand order and wiring, and which projection of which
+public word each constraint reads. **One preimage is pinned:** `cs-fingerprints.json`'s `probe` row holds `E` and its
+digest for the fixed probe circuit `cs_probe` (a public `be8` amount at offset 0 split into its two limbs, one gate of
+each kind, one literal, one field word), with two checks: the probe built for another amount gives the same `E`, and
+the probe with its two limb projections swapped gives another digest. The fingerprints are generated per set, matrix
+and opTag by `pqz-pool-vectors` into `cs-fingerprints.json` (PQP-119), never hand-written, and read by `gen_set.py`
+**only as the builder's current output** (Codex L0 R-2, controller call 121): before a pool label's first binding (no
+row of it in `id-digests.json`) the file may be absent, and then the ids and constants are written and no row; once
+the label is bound, `gen_set.py`, `--check` included, first runs `pqz-pool-vectors fingerprints --check` (as it runs
+the hash generator's `--check`) and refuses a missing file, a stale one (not the builder's current output) and one
+without exactly the 31 distinct opTags of PQP-41 for each set and matrix, so an old file cannot reproduce an old row
+after a builder change; the first released row carries the fingerprints (a negative, controller call 122: in a
+temporary ledger first bound to the honest output, one private edge rewired with the slot and constraint counts held
+fixed, the `C0` nullifier's `nk` read from a spare slot both builds allocate in place of the chain's, moves exactly
+the 13 `C0` opTags that compute `C_10` (`WITHDRAW` and `WITHDRAW-COMMIT` 4 each, `WITHDRAW-HIDDEN` 2, `RAGEQUIT-PUB` 1,
+`RAGEQUIT-HID` 2) per matrix and refuses under the same label), and the `PQZH_ID`
 label string whose Fiat–Shamir chain the pool transcript uses (review R2-X-2: a PQZH bump moves the row); a change
 under an existing label refuses ("bump the version"), and the hash generator's `--check` runs before `gen_set.py
 --check`. At a set without a pool (`n2816-kmax65536`) the pool constants are zero and `PqzSet.HAS_POOL` is false

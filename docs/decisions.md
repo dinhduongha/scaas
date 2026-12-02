@@ -1370,7 +1370,8 @@ Task 10 uncommitted, built on the former relation and reworked as each plan's re
   prove the chain from `ask`: two more hashes (PQZ: tags 13 and 14, tag 3 now the address compression; Zether: tags
   `AK` and `IVK`, `OWNER` taking `d_k`). Statements, records and entries are unchanged. (Amended by calls 112 and
   113 below: each tier is a scoped handle, one `(o, d_k)` computing one address, `ask` the indispensable spend-secret
-  input; a Zether `LINEAGE` ragequit shows an incoming key's holder its delivered note's `nf` by the public index.)
+  input; a Zether `LINEAGE` ragequit shows an incoming key's holder its delivered note's `nf` by the public index.
+  Read with call 118 below: each tier computes what its material gives with public chain data, nothing more claimed.)
 - **Q2:** the withdraw authority of the rule above and of PQZ ruling 4 and Zether ruling 5 reads "the zero-knowledge
   proof of the spend secret alone", replacing "the proof of `nk`"; "only `nk` or the depositor's ragequit moves it"
   reads "only the spend secret or the depositor's ragequit".
@@ -1387,7 +1388,8 @@ Task 10 uncommitted, built on the former relation and reworked as each plan's re
   the key so sees the spends, change values and hidden amounts of every line the UA received, to the line's end (the
   creator's view); only the UA's own deposits stay hidden from it. The PQZ overview's ruling 17, the Zether
   overview's ruling 14, both §12 texts and both tier tables (PQP-126, ZAP-87) state it. (Amended by call 110 below:
-  the whole line only for a note delivered with `passed = 1`.)
+  the whole line only for a note delivered with `passed = 1`; read with call 118 below: which spends, amounts and
+  successors follow from a received `ρ` is PQP-11's and ZAP-28's consequence table.)
 - **Per-version incoming keys** (owner: yes, 2026-12-02, option 1 of review Z-1, both designs): a key hierarchy by
   payment KEM version. `ivkSeed_v = KDF(ivkSeed, kemVersion)` and the address diversifier `d_k = F_{ivkSeed_v}(k)`
   (`k ≥ 1`), the payment KEM keys from one root per UA and family with a seed per version below it (ZAP-54's path). Two
@@ -1641,6 +1643,38 @@ L0 plans; the owner's rulings on F-1's `CREATOR` limit, Z-1, published requests 
   [estimate].
 - **PQZ names** (call 117; C-9): `d_k` for the address diversifier throughout, `δ` for the payout digit vector in the
   merged hidden withdraw and the hidden ragequit.
+
+Change (controller, 2026-12-02, Codex's re-check of the L0 pass,
+`scratchpad/anonymity-o4-review-20261202-1032/codex-L0-R2.md`; controller calls 118-125 of the PQZ spec's §17; the
+owner may override; owner: no; status: SPECIFIED in both cores, PQP-51, both overviews, both `ua-rs` layers, both L0
+plans; the owner's rulings are not reopened, their texts annotated "read with call 118"):
+- **Each tier's power is one material-based rule** (call 118; R-4 … R-7, replacing the tier descriptions of calls 110,
+  112 and 113 and amending 111): a holder of a tier computes exactly what follows from the tier's material (incoming:
+  `o`, the address seed, the payment KEM seeds of its scope; full: adds `ak`, `nk` and the full branch's derivations;
+  spend: `poolSeed`) with public chain data and the deliveries and openings it can decrypt; nothing more is claimed.
+  PQP-11 and ZAP-28 each carry one consequence table with its tests: under `LINEAGE` a ragequit of a received note or
+  of its change shows its index and `nf`, and through a public `changeIndex` the withdraw that made the change; under
+  `CREATOR` the current spend, its amounts and the successor's spend are stated apart (PQZ's `vMemo` pad takes the
+  output `ρ′`, Zether's `wMemo` mask the input `ρ`); a hidden Zether payout is read from `wMemo` by a holder of the
+  spent note's current `nsec` (with `v` for the change value) and from the credit by the recipient and a `FULL`
+  auditor (ZAP-64); a received note's opening comes from its delivery or an imported opening, and a `C1` /
+  `CREATOR` ragequit proof needs only the opening and executes only with the depositor's authorization. Handle
+  restrictions read "the API refuses", apart from what the material computes (PQP-126, ZAP-87, both export
+  confirmations, both §12 texts and privacy tables).
+- **View-key vectors** (call 119; R-4, R-7): both `CREATOR` change notes spent again, checked against a full-view
+  control; a `LINEAGE` withdraw then a ragequit of its change; a `C1` / `CREATOR` ragequit proof from an incoming
+  opening, refused without the depositor's authorization.
+- **The fingerprint's encoding** (call 120; R-1): framed and byte-exact (gate kinds, ordered operands, coefficients,
+  literals, typed statement projections before constant folding), one preimage and digest pinned as the `probe` row.
+- **Fingerprints of a bound label** (call 121; R-2): absence only before the label's first binding; then the builder's
+  current output with exactly 31 distinct opTags per set and matrix, checked by `gen_set.py` first.
+- **The one-edge negative** (call 122; R-3): honest output bound in a temporary ledger first, counts held fixed, exactly
+  the 13 `C0` opTags per matrix; the real ledger generated before it is checked.
+- **The op-13 digest in the plan** (call 123; R-10): both pool ids in Task 21's preimage in PQP-51's order, with a
+  vector.
+- **Zether key-chain negatives over every variant** (call 124; R-8): all 16 withdraw circuits and the `LINEAGE`
+  ragequit; the `wMemo` `nk` case on circuits 8–11.
+- **`d_k` in the PQZ plan** (call 125; R-9): every witness declaration and address-constraint test.
 
 **Source.** The O4 Change of 2026-12-02 above: owner answers to the watch-only note's §9 ([research/2026-12-02-pool-watch-only.md](research/2026-12-02-pool-watch-only.md)), its option O4 and questions Q2–Q7 as proposed.
 
