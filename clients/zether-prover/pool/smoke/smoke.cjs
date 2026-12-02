@@ -4,4 +4,8 @@ const assert = require("node:assert/strict");
 const pool = require("../pkg/zether_pool.js");
 
 assert.ok(pool.version().length > 0, "version");
+// ZAP-27 on wasm32: hash2(0, 1, 2) is word 1 of the reference KAT perm([0, 1, 2]) (tests/poseidon.rs kat_reference)
+const w = (n) => n.toString(16).padStart(64, "0");
+assert.equal(pool.poseidonHash2(0, w(1), w(2)), "51f3e312c95343a896cfd8945ea82ba956c1118ce9b9859b6ea56637b4b1ddc4");
+assert.throws(() => pool.poseidonHash2(0, "73eda753299d7d483339d80809a1d80553bda402fffe5bfeffffffff00000001", w(2)));
 console.log("zether-pool wasm32 smoke: ok");
