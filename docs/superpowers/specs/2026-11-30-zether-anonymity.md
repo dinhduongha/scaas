@@ -913,6 +913,12 @@ decision 6, Task 12; AA-1); 229 a task's implementation is committed before its 
 `nonce_log_no_repeat` over two fresh calls (Task 12; AA-5); each owner: no, SPECIFIED. Calls 227 and 228 are PQZ's
 only.
 
+Controller calls 231–234 (2026-12-02, the Fable check of the R11 fix, `fable-L0-R11fix.md`) are listed once in the PQZ
+anonymity spec's §17 and recorded in [ARCH-POS-31](../../decisions.md#ARCH-POS-31)'s Change; this design's side: 232
+the condition-4 fixtures are stored, seeded rows that Task 15 regenerates (F11-2); 233 a survivor's fix is committed
+before the mutants run again and the last commit holds the record only (F11-3); 234 `nonce_log_no_repeat` names the
+deposit's two calls beside the withdraw's (F11-4); each owner: no, SPECIFIED. Call 231 is PQZ's only.
+
 ## 17. Open questions for the owner
 
 - **Q1 — Where the code lives.** The spike's pool is 45,313 B, of which Poseidon ≈ 33 KB [measured]; the Zether kinds are

@@ -441,7 +441,7 @@ correct `ak` supplied on its own, the full view key's forgery: the intact circui
 one edge accepts it; controller call 115, Codex L0 C-7), `o ≠ C_14(ak, nk)` (a witness `o`, the incoming key's forgery), `a ≠ C_3(o, d_k)`, and the
 nullifier's `nk` other than the chain's (`C0`: a note opened with one `nk` and spent under another's nullifier), the
 `C1` withdraw's chain likewise (`a` from a witness `o`); `β`
-boolean; the `β′` rule (`β′ = β + x`, its fixture a kept change with the wrong output flag) and the kept owner `a′ = a` at
+boolean; the witness bit `x` boolean (its fixture a `β = 0` note's change with `x = 2`; controller call 231); the `β′` rule (`β′ = β + x`, its fixture a kept change with the wrong output flag) and the kept owner `a′ = a` at
 `x = 0` (red line: a note passed twice accepted; its fixture a `β = 1` note's change with only the owner changed;
 Codex R9 lead, controller call 214) and no second pass `x·β = 0` (its fixture a `β = 1` note's change built as a pass,
 `x = 1`; Codex Z-3, controller call 220); `ρ′ = H_8(ρ)` and its first-pass salt-keyed domain (Codex C-1); `vMemo` and its pad's domain; `p =
@@ -669,7 +669,7 @@ its fixed-seed proof, which `--check` regenerates.
 else, since the transcript absorbs `op`, the length and the whole statement (PQP-52). (b) **Cheat-witness proofs**:
 stored bytes at the design set, made by the `test-hooks` prover from a witness that breaks exactly one constraint, one
 per binding and per new constraint of §15's list (review R2-P-1-reopen) ("one negative and one mutant each"; Zether's ZAP-73 rule, same form); each kills its drop-the-constraint mutant, which no
-byte mutation can (the refusal-only rows and the paired drops are the L0/L1 plan's cheat rule's; controller calls 212, 228). **Dispatch** (reviews P-8, X-16), each with its positive control, for every reader of the statement
+byte mutation can. **Dispatch** (reviews P-8, X-16), each with its positive control, for every reader of the statement
 rows (the precompile, `pqz-offchain`): byte mutations (the op byte changed; the other matrix's pool id; a pool op under
 `PQZH_ID` and under `PQZL_ID`; op 3 under each pool id); a forced-circuit proof (the `test-hooks` prover runs circuit X, with an honest witness, over a statement
 carrying tag Y at the equal length; review R3-4) (`WITHDRAW` `A1` against `WITHDRAW-COMMIT`), accepted by a verifier mutant that
@@ -1681,7 +1681,8 @@ override; no test or mutant is added):
      plain prover takes `ctx` from its caller (Fable F10-1, R10 fix; owner: no; SPECIFIED).
 224. PQZ only: if another retained constraint also refuses `cheat_second_pass`, the single drop
      `c-drop-no-second-pass` is recorded as an equivalent mutant, not a kill, and the paired drop is the kill with
-     that fixture, as call 164's form; the row is not refusal-only (Fable F10-2, R10 fix; owner: no; SPECIFIED).
+     that fixture, as call 164's form; the row is not refusal-only (Fable F10-2, R10 fix; owner: no; SPECIFIED;
+     superseded by call 231).
 225. Zether only: a test that recomputes a `"ctxSource": "call"` digest encodes it in the test itself, from the
      contract spec's type strings and the row's fields, never through the call's encoder (plan decision 6; Fable
      F10-3, R10 fix; owner: no; SPECIFIED).
@@ -1697,17 +1698,39 @@ properties, no signature is added):
      Σ drop alone changes the verdict (Codex AA-1, R11; owner: no; SPECIFIED).
 227. PQZ only: `cheat_beta_not_boolean` fixes `x = 0` and `β′ = β + x`; if the circuit keeps a boolean check on the
      output flag, `c-drop-beta-bool` is an equivalent mutant like `c-drop-no-second-pass`, each fixture's kill the
-     paired drop with that check (Codex AA-2, R11; owner: no; SPECIFIED).
+     paired drop with that check (Codex AA-2, R11; owner: no; SPECIFIED; the part after the semicolon superseded by
+     call 231).
 228. PQZ only: the L0/L1 plan's cheat rule defines a killing row by acceptance under its named mutant, the single
      drop or, where a task names a second constraint the assignment cannot avoid breaking, the paired drop credited
      on acceptance; equivalent single drops are recorded apart and a row is counted once; PQP-119 points to that
-     rule (Codex AA-3 and the R10, R11 lead; owner: no; SPECIFIED).
+     rule (Codex AA-3 and the R10, R11 lead; owner: no; SPECIFIED; superseded by call 231).
 229. Both plans, stated once in each: a task's implementation and passing tests are committed locally before its
      mutants run, which `scripts/mutant_guard.py` requires, and the mutant record is a second commit (Codex AA-4,
      R11; owner: no; SPECIFIED).
 230. Zether only: `nonce_log_no_repeat` runs over two fresh calls for the same note and intended payout, each with
      its own digest, and compares the logged draws by role and coordinate (ZAP-35; Codex AA-5, R11; owner: no;
      SPECIFIED).
+
+Added by the Fable check of the R11 fix (2026-12-02,
+`scratchpad/anonymity-o4-review-20261202-1032/fable-L0-R11fix.md`; each a controller call the owner may override; no
+byte format or contract check moves). Task 11's conditional on a boolean check of the output flag did not converge in
+four rounds (Z-3, F10-2, AA-2, AA-3), so by the owner's lean-spec rule (2026-12-01) it is removed:
+
+231. PQZ only: Task 11 states the `CREATOR` flag constraints as exactly four, `β` boolean, `x` boolean, `x·β = 0`,
+     `β′ = β + x`, with no separate boolean check on `β′` (the four imply it), one fixture and one single-drop mutant
+     each; `cheat_x_not_boolean` (`β = 0`, `x = 2`) kills the new `c-drop-x-bool`, and §15's list gains "`x`
+     boolean". This supersedes call 224 (the paired drop and equivalent record for `c-drop-no-second-pass`), the
+     second half of call 227 (the same for `c-drop-beta-bool`; its fixture's `x = 0`, `β′ = β + x` stays) and call
+     228 (the paired-drop clause of the plan's cheat rule and PQP-119's pointer to it): the cheat rule is again "a
+     witness that breaks exactly one constraint, accepted by the mutant that drops it", with call 212's refusal-only
+     rows, and PQP-119 reads as before call 228 (Fable F11-1, R11 fix; owner: no; SPECIFIED).
+232. Zether only: Task 15 lists the condition-4 value-mismatch fixture per link as stored rows, one fixed seed each,
+     and `check_regenerates` regenerates them (Fable F11-2, R11 fix; owner: no; SPECIFIED).
+233. Both plans, stated once in each: a survivor's fix (test or code) is committed before the mutants run again, and
+     the last commit holds the mutant record and the runner's list only; the rework paragraphs say "its own commits
+     (the global order rule)" (Fable F11-3, R11 fix; owner: no; SPECIFIED).
+234. Zether only: `nonce_log_no_repeat` runs two fresh calls per entry with the same inputs, the deposit (the same
+     inputs and `D`) named beside the withdraw (Fable F11-4, R11 fix; owner: no; SPECIFIED).
 
 ## 18. Open questions for the owner
 

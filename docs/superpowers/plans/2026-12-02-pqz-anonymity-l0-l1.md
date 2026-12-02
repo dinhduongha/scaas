@@ -44,7 +44,7 @@ merge: the owner says so.
 **Rework of the tasks built before O4** (owner 2026-12-02; review X-1 of the O4 review). Tasks 1–5 were built on
 `pqz-anonymity-build` (head `b47f01ea2`) with `a = H_3(nk)` and tags 1–12 (tag 3 a sponge). The owner's order: the
 rework starts only after the `core-l0-spec` PR is in `dev`; then each task below is redone on that branch as its own
-commit with the task's gate and mutants, before Task 6:
+commits (the global order rule) with the task's gate and mutants, before Task 6:
 - **Task 1:** tag 3 moves from the sponge cases to the tagged compressions (`dom` 0), tag 13 joins the sponges (8
   words, `dom` 0) and tag 14 the tagged compressions (`dom` 0) in `gen_pool_hash.py` (`SPONGE_CASES`, `TCOMPRESS_TAGS`
   and the KAT's use table, whose tag-3 row "address H_3(nk)" goes); `test_rows_cross_checked` asserts tags 1–14; the
@@ -86,17 +86,15 @@ commit with the task's gate and mutants, before Task 6:
   runs/2026-12-02-pqz-pool-l0-l1-mutants.py check`, then `… run`.
 - **Order of Steps 5 and 6 in every task** (ARCH-POS-23: `scripts/mutant_guard.py` refuses a target that differs from
   `HEAD`, exit 2): Step 6's commit, the implementation with its passing tests, is made locally first; Step 5's mutants
-  then run against that SHA; the mutant record, and any test a survivor forces, is a second local commit, `<Step 6's
-  title>: mutants`. No task runs its mutants on an uncommitted tree (Codex AA-4).
+  then run against that SHA. A survivor's fix (a test or code) is committed first, then the mutants run again; the
+  last local commit, `<Step 6's title>: mutants`, holds the mutant record and the runner's list only. No task runs
+  its mutants on an uncommitted tree (Codex AA-4, Fable F11-3).
 - Negative tests can fail: positive control first, one change per negative. A killing cheat-witness negative is a
-  proof the `test-hooks` prover made from a cheating witness that the real verifier refuses and the verifier of its
-  named mutant accepts (that acceptance is what kills the mutant). The named mutant drops the one constraint the
-  witness breaks; where a task names a second retained constraint the same assignment cannot avoid breaking, the
-  named mutant is the paired drop of both, credited only when its verifier accepts the fixture, and each single drop
-  is written in the mutant record as an equivalent mutant, neither a kill nor a survivor (the form of controller
-  calls 164 and 224). A killing row is counted once, whichever drop it kills. A row the plan marks **refusal-only**
-  (retained constraints no task pairs also refuse its assignment) is refused by the real verifier, kills no mutant
-  and is counted apart; `cheat.json` holds both kinds and Task 20 counts each (Codex Y-7, AA-3, controller call 212).
+  proof the `test-hooks` prover made from a witness that breaks exactly one constraint; it must be refused by the real
+  verifier and accepted by the verifier of the mutant that drops that constraint (that is what kills the mutant). A row
+  the plan marks **refusal-only** (other retained constraints also refuse its assignment) is refused by the real
+  verifier, kills no mutant and is counted apart; `cheat.json` holds both kinds and Task 20 counts each (Codex Y-7,
+  controller call 212). No task pairs drops or records an equivalent mutant (controller call 231).
 - **Proving and verifying properties** (stated once; the tasks name no proving or verifying signature beyond them;
   owner 2026-12-01 lean-spec rule, controller call 209):
   - **Q1, the prover** takes a pool statement and its witness, the matrix from the statement's pool id and the
@@ -396,13 +394,13 @@ commit with the task's gate and mutants, before Task 6:
 
 **Files:** Modify `pqz-core/pqzh/ligero/src/pool/rel.rs`; Test `pqz-core/pqzh/ligero/tests/pool_creator.rs`
 
-**Interfaces:** Consumes Task 10. Produces `ChangeWit::{Kept { rho2 }, Passed { a2 }}` for `C1` (PQP-33), the `vMemo` / salt public words.
+**Interfaces:** Consumes Task 10. Produces `ChangeWit::{Kept { rho2 }, Passed { a2 }}` for `C1` (PQP-33), the `vMemo` / salt public words. The flag constraints, exactly these four: `β` boolean, the witness bit `x` boolean, `x·β = 0`, `β′ = β + x`; no separate boolean check on `β′`, which the four imply, so each has one fixture that breaks it alone and one single-drop mutant (Fable F11-1, controller call 231).
 
-- [ ] **Step 1: Write the failing tests**: positives `kept` and `passed` from a `β = 0` note, `beta1_keeps_owner` from a `β = 1` note; cheats refused: `cheat_beta_not_boolean` (`β = 2`, with `x = 0` and the output flag `β′ = β + x`, so only `β`'s boolean check is broken; Codex AA-2), `cheat_beta_prime_flag` (a `β = 0` note's kept change, `x = 0`, `a′ = a` valid, whose output leaf carries `β′ = 1`: the output flag varied alone; Codex X-11, controller call 203), `cheat_passed_twice` (a `β = 1` note's change with `x = 0` pinned, `β′ = 1` and the chained `ρ′ = H_8(ρ)` valid, only the successor owner changed, `a′ ≠ a`: it exercises the kept-owner equality `a′ = a` at `x = 0` alone; Codex Y-8, controller call 213), `cheat_second_pass` (a `β = 1` note's change built as a pass, `x = 1`, with `a′ ≠ a`, the passed branch's `ρ′` and the output flag `β′ = β + x`, so only `x·β = 0` is broken; Codex Z-3), `cheat_rho_next` (`ρ′ ≠ H_8(ρ)` on a passed change), `first_pass_salt_row` (a first pass under a nonzero salt: `ρ′` equals the value computed independently in the test as `H_8(ρ)` under `π` with the salt's two words added to words 0, 1, PQP-11's tag 8, the core spec's §5 table; Codex W-5, controller call 177) and `cheat_first_pass_bare_pi` (the same pass with `ρ′` under bare `π`, refused; Codex V-8), `cheat_vmemo_pad` (pad from another salt), `cheat_pad_domain` (pad over `nf` of another index), `cheat_nf_creator_uses_nk`; the key chain under `C1` (`a` is the authority, §7.3): `cheat_c1_ak` (`ak ≠ H_13(ask)`), `cheat_c1_ivk` (an `a` from a witness `o`), `cheat_c1_addr` (`a ≠ C_3(o, d_k)`).
+- [ ] **Step 1: Write the failing tests**: positives `kept` and `passed` from a `β = 0` note, `beta1_keeps_owner` from a `β = 1` note; cheats refused: `cheat_beta_not_boolean` (`β = 2`, with `x = 0` and the output flag `β′ = β + x`, so only `β`'s boolean check is broken; Codex AA-2), `cheat_x_not_boolean` (a `β = 0` note's change with `x = 2` and `β′ = β + x`, every other constraint met as it reads at `x = 2`: only `x`'s boolean check is broken; Fable F11-1), `cheat_beta_prime_flag` (a `β = 0` note's kept change, `x = 0`, `a′ = a` valid, whose output leaf carries `β′ = 1`: the output flag varied alone; Codex X-11, controller call 203), `cheat_passed_twice` (a `β = 1` note's change with `x = 0` pinned, `β′ = 1` and the chained `ρ′ = H_8(ρ)` valid, only the successor owner changed, `a′ ≠ a`: it exercises the kept-owner equality `a′ = a` at `x = 0` alone; Codex Y-8, controller call 213), `cheat_second_pass` (a `β = 1` note's change built as a pass, `x = 1`, with `a′ ≠ a`, the passed branch's `ρ′` and the output flag `β′ = β + x`, so only `x·β = 0` is broken; Codex Z-3), `cheat_rho_next` (`ρ′ ≠ H_8(ρ)` on a passed change), `first_pass_salt_row` (a first pass under a nonzero salt: `ρ′` equals the value computed independently in the test as `H_8(ρ)` under `π` with the salt's two words added to words 0, 1, PQP-11's tag 8, the core spec's §5 table; Codex W-5, controller call 177) and `cheat_first_pass_bare_pi` (the same pass with `ρ′` under bare `π`, refused; Codex V-8), `cheat_vmemo_pad` (pad from another salt), `cheat_pad_domain` (pad over `nf` of another index), `cheat_nf_creator_uses_nk`; the key chain under `C1` (`a` is the authority, §7.3): `cheat_c1_ak` (`ak ≠ H_13(ask)`), `cheat_c1_ivk` (an `a` from a witness `o`), `cheat_c1_addr` (`a ≠ C_3(o, d_k)`).
 - [ ] **Step 2: Run** R-ligero `--test pool_creator`. Expected red: `no variant named Passed`.
-- [ ] **Step 3: Implement** PQP-33's change rule (witness bit `x`, `x·β = 0` style select, `β′ = β + x`), `vMemo_j = v′_j + pad_j` with `pad = first two words of C_9(ρ′, nf; π + salt)`.
+- [ ] **Step 3: Implement** PQP-33's change rule (the four flag constraints above), `vMemo_j = v′_j + pad_j` with `pad = first two words of C_9(ρ′, nf; π + salt)`.
 - [ ] **Step 4: Run** R-ligero `--test pool_creator` at three sets. Expected: PASS.
-- [ ] **Step 5: Mutants** (`POOL_TASK=11`): `c-drop-beta-bool` killed by `cheat_beta_not_boolean`, `c-drop-beta-prime-rule` (drops the output-flag equation `β′ = β + x` alone) killed by `cheat_beta_prime_flag`, `c-drop-kept-owner` (drops `a′ = a` at `x = 0` under `C1`) killed by `cheat_passed_twice`, `c-drop-no-second-pass` (drops `x·β = 0` alone) killed by `cheat_second_pass`; if the circuit also keeps a boolean check on the output flag `β′`, it refuses both `cheat_beta_not_boolean` and `cheat_second_pass` (`β′ = 2` in each), so by the global paired-drop rule `c-drop-beta-bool` and `c-drop-no-second-pass` are each recorded as an equivalent mutant and each fixture's kill is the paired drop of its own constraint with that check (Codex Z-3, AA-2, Fable F10-2), `c-drop-rho-next`, `c-drop-vmemo`, `c-pad-no-salt`, `c-h8-no-salt` (the salt dropped from the first pass's `H_8` only, the memo pad keeping it) killed by `first_pass_salt_row` and `cheat_first_pass_bare_pi`, `c-drop-ak`, `c-drop-ivk`, `c-drop-addr`, each killed by its cheat. Gate: R-ligero, R-lint.
+- [ ] **Step 5: Mutants** (`POOL_TASK=11`): `c-drop-beta-bool` killed by `cheat_beta_not_boolean`, `c-drop-x-bool` killed by `cheat_x_not_boolean`, `c-drop-beta-prime-rule` (drops the output-flag equation `β′ = β + x` alone) killed by `cheat_beta_prime_flag`, `c-drop-kept-owner` (drops `a′ = a` at `x = 0` under `C1`) killed by `cheat_passed_twice`, `c-drop-no-second-pass` (drops `x·β = 0` alone) killed by `cheat_second_pass` (Codex Z-3), `c-drop-rho-next`, `c-drop-vmemo`, `c-pad-no-salt`, `c-h8-no-salt` (the salt dropped from the first pass's `H_8` only, the memo pad keeping it) killed by `first_pass_salt_row` and `cheat_first_pass_bare_pi`, `c-drop-ak`, `c-drop-ivk`, `c-drop-addr`, each killed by its cheat. Gate: R-ligero, R-lint.
 - [ ] **Step 6: Commit** `pqz-pool L0 T11: CREATOR rule on op 9 (beta, H_8 chain, vMemo pad)`.
 
 ### Task 12: Op 8, `R_NOTE_IN`

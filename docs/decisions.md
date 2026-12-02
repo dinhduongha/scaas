@@ -1904,6 +1904,20 @@ format or contract check moves; the plans keep properties and gain no signature)
 - **Both plans, each on its own** (call 229; AA-4): a task's implementation and passing tests are committed locally
   before its mutants run, as `scripts/mutant_guard.py` requires; the mutant record is a second commit.
 
+Change (controller, 2026-12-02, the Fable check of the R11 fix,
+`scratchpad/anonymity-o4-review-20261202-1032/fable-L0-R11fix.md`; controller calls 231-234 of the PQZ spec's §17; the
+owner may override; owner: no; status: SPECIFIED; no byte format or contract check moves; the plans keep properties
+and gain no signature):
+- **PQZ, a conditional removed** (call 231; F11-1): Task 11's branch on a boolean check of the output flag did not
+  converge in four rounds, so by the lean-spec rule (owner 2026-12-01) it is removed. The `CREATOR` flag constraints
+  are exactly `β` boolean, `x` boolean, `x·β = 0` and `β′ = β + x`, with no separate check on `β′`, one fixture and
+  one single-drop mutant each (`x` boolean's are new). This supersedes call 224, the second half of call 227 and
+  call 228: no paired drop, no equivalent-mutant record, and the cheat rule is again "exactly one constraint broken".
+- **Zether** (calls 232, 234; F11-2, F11-4): the condition-4 fixtures are stored, seeded rows the vector check
+  regenerates; the nonce-log test names the deposit's two calls beside the withdraw's.
+- **Both plans, each on its own** (call 233; F11-3): a survivor's fix is committed before the mutants run again; the
+  last commit holds the mutant record and the runner's list only.
+
 **Source.** The O4 Change of 2026-12-02 above: owner answers to the watch-only note's §9 ([research/2026-12-02-pool-watch-only.md](research/2026-12-02-pool-watch-only.md)), its option O4 and questions Q2–Q7 as proposed.
 
 <a id="ARCH-POS-32"></a>
