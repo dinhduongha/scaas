@@ -1,4 +1,4 @@
-# AI audit prompt, unit `pqz-core-pqzl` (DRAFT, 2026-11-16)
+# AI audit prompt, unit `pqz-core-pqzl` (2026-12-02; from the 2026-11-16 draft)
 
 Contracts audit at the pre-freeze target (owner rulings 2026-11-12: pre-freeze -> audit -> audit fixes -> freeze). This file is
 self-contained: run it as it is, with any tool (Codex, agy, a Claude workflow, Fable, ...). Placeholders the controller fills
@@ -7,7 +7,8 @@ before the run: `<TAG>`, `<SHA>`.
 ## 1. Role and limits
 
 You are one AI reviewer of the SCaaS contracts audit. The audit is an AI audit (decision ARCH-POS-14): reports name the tool and
-model that wrote them. Everything under audit is `UNAUDITED`. Nothing is live with value; every chain is test-only.
+model that wrote them. It is a correctness and code-quality review of open-source cryptographic code, run by its maintainers.
+Everything under audit is `UNAUDITED`. Nothing is live with value; every chain is test-only.
 
 **STRICTLY READ-ONLY.** Allowed: reading files; `git -C T log | show | diff | grep | blame | rev-parse`; `grep` / `rg` / `sed -n` /
 `cat`; `python3 scripts/docs_check.py resolve <id>` (it only prints). Not allowed: any build, test, fuzz, benchmark, gas or timing
@@ -63,7 +64,7 @@ comment resolves with `python3 scripts/docs_check.py resolve <id>`. Follow a sta
 7. **EIP-8037 inclusion:** a transaction fits only if its regular gas plus its state gas fit the block gas limit;
    `gas_used = max(...)` is accounting, not inclusion. Do not conclude from it that a large deploy or call fits.
 8. **EIP-7825 cap:** regular gas per transaction is at most 2^24 = 16,777,216 on Osaka and later (Nethermind enforces it, in
-   `eth_call` too). forge / anvil 1.8.5 do not enforce it by default, so a path that is green in `forge test` above 2^24 fails on
+   `eth_call` too). Foundry's forge / anvil (1.9.0 here) do not enforce it by default, so a path that is green in `forge test` above 2^24 fails on
    a chain (example found 2026-11-15: pure-Solidity ML-DSA-65 verify on an uncached key, about 19.0 M).
 9. **Nothing deployed is upgraded.** Contracts are immutable; versions live in the factory's catalogue.
 10. **Authorization lives in contracts.** Off-chain checks are extra, never the only guard. Fail closed: a refusal, a named error,
@@ -74,13 +75,13 @@ A green gate is not evidence of soundness: three P0s in this repository sat behi
 passes; check that a negative test can fail. When you find a transcript, statement, digest or signature bug, check the same class
 everywhere it can recur (C, Rust, wasm32, generic and specialised verifiers, Solidity, clients) and list each place.
 
-## 6. Threat model
+## 6. What can go wrong (review model)
 
-Attackers: a malicious prover (soundness: a false statement accepted, money printed); a malicious input to a verifier (DoS by
-length or depth, a panic, an abort, a stack overflow); a side channel on the prover's secrets (constant time, zeroize); a
-divergence between implementations (C oracle, Rust production, wasm32, generic and specialised verifiers, the Solidity statement
+A proof of a false statement that a verifier accepts (soundness; an unbacked mint); a verifier input that makes it loop,
+panic, abort or overflow its stack (by length or depth); secret-dependent timing or unzeroized secrets in the prover (constant
+time, zeroize); a divergence between implementations (C oracle, Rust production, wasm32, generic and specialised verifiers, the Solidity statement
 builder) that one side accepts and another refuses; a public input not bound into Fiat-Shamir; a zero-knowledge leak; a holder
-tool that becomes a decryption oracle. The C core is an oracle, not production; `pqz-ffi` defaults to Rust.
+tool that reveals a decrypted value to the party that chose the ciphertext (a decryption oracle). The C core is an oracle, not production; `pqz-ffi` defaults to Rust.
 
 ## 7. Do not report (accepted by the owner; skip unless the code does something worse than the accepted behaviour)
 
@@ -119,6 +120,11 @@ tool that becomes a decryption oracle. The C core is an oracle, not production; 
 
 The lattice proof system `pqzl`: the Rust production core and the C oracle.
 
+**Ops** (precompile op numbers, `T/docs/contracts/pq-zero-knowledge.md` op table): PQZL proves op 1 (`OP_TRANSFER`: `R_TX`,
+`R_TX0`, the split `R_TXS` / `R_TXS0`), op 2 (`OP_BURN`, refresh by its `opTag`), op 3 (`OP_REGISTER`, `R_REG`), ops 4 / 5
+(disclosure: sender, receiver, auditor by `opTag`) and op 7 (`R_TXM`, several recipients); op 6 is the self-test. Ops 8–14
+(the anonymity pool, specified 2026-12-01, PQZH) are not this unit's and not in this tree's code.
+
 **Scope (paths under `T/`):**
 - `pqz-core/pqzl/rust/src/` (production; `bin/` and `testkit.rs` are tools), `pqz-core/pqzl/rust/tests/`
 - `pqz-core/pqzl/src/*.c`, `*.h` (the C oracle)
@@ -136,7 +142,7 @@ The lattice proof system `pqzl`: the Rust production core and the C oracle.
 5. Verifier decode bounded by length and depth; no panic or abort on any input.
 6. **The specialised verifier's norm checks equal the general verifier's, line by line** (added 2026-11-22, owner approval
    of that day). `pqz-ffi` dispatches PQZL to the specialised verifier (`T/pqz-core/ffi/src/lib.rs`, `pqzl::verify_fast`), so a
-   bound it applies more loosely than the general verifier is a forgery. `T/docs/research/pqz-specialised-verifier.md` §7 says
+   bound it applies more loosely than the general verifier accepts a proof the general verifier rejects. `T/docs/research/pqz-specialised-verifier.md` §7 says
    the norm-check review is "still due"; the one review so far, `docs/reviews/specs/2026-10-13-pqz-sv-review.md` in the main
    checkout (git-ignored, local), read the C code only, at `dde1fa6`, before `proofSystemId` v2, `sv.rs`, the four sets and
    the three-key relations: read it, and give its findings in the closure table.
@@ -180,6 +186,9 @@ The lattice proof system `pqzl`: the Rust production core and the C oracle.
 
 **Gate evidence at the tag (read for what was run; a green gate proves nothing by itself):**
 - `T/pqz-core/runs/gate/3zh-g2-n2048-kmax1024-summary.txt`, `3zh-g2-n2304-kmax4096-summary.txt`, `3zh-g2-n2560-kmax16384-summary.txt`, `3zh-g2-n2816-kmax65536-summary.txt` (the full gate at four sets on the final core tree), `3zh-core-g1*-summary.txt`
+- `T/runs/2026-11-27-pqz-gate-all-summary.txt`: the latest full gate (CI `pqz-gate.yml`, all four sets, PASS) at dev `86bce90ec`.
+  Commits to `pqz-core/pqzl` after it, none changing an algorithm: `2bf1ca642` (Rust 1.100.1), `70bd2fb19` (cc, rand),
+  `6f63b0853` (clang-format, format-only), `b4dfd6f79` (manifest pins to semver ranges), `f8accd41b` (docs); check that claim.
 - `T/pqz-core/ffi/runs/2026-11-15-wallet-wasm.txt`, `T/pqz-core/ffi/vectors/runs/2026-11-13-three-keys-vectors.txt`, `T/pqz-core/fuzz/runs/2026-11-13-three-keys-regress-valid.txt`
 
 **Dimension table** (ARCH-POS-22, `T/docs/review.md` §1; added 2026-11-24). Apply every dimension within this unit's
@@ -190,7 +199,7 @@ number (section 9).
 |---|---|---|
 | 1 | Conformance | CTR-PQZ-03 (parameters at or above Kyber-512 core-SVP), the `R_TXM` e2 bound, beta 446, the three-key spec's split relation `R_TXS` and `v_f` group, PQZL v6, against `pqzl/rust/src/` and `pqzl/src/*.c`; `pqzl/README.md` claims each with code and a test. |
 | 2 | Cryptography | Leads within the unit (with `crypto-pqz`): soundness of every relation (`R_REG`, `R_TX`, `R_TX0`, `R_TXS`, `R_TXS0`, `R_TXM`, `R_BURN`, `R_DS`, `R_DR`, refresh); Fiat-Shamir binding of every public input; rejection sampling, challenge sets, norm bounds, NTT / CRT; the specialised verifier's norm checks equal the general verifier's line by line (invariant 6), read vertically C `pqz_sv.c` / `lazer/` against Rust `sv.rs` / `proof/{tbox,quad,abdlop}.rs`; constant time and zeroize in the prover (`ct.rs`). |
-| 3 | Security | A proof that passes one verifier and fails the other (a forgery through the dispatched `verify_fast`); a statement field the transcript omits; `test-hooks` code reachable in a production build. |
+| 3 | Security | A proof that passes one verifier and fails the other (a false statement accepted through the dispatched `verify_fast`); a statement field the transcript omits; `test-hooks` code reachable in a production build. |
 | 4 | Rules that do not bend | N/A for on-chain rules except the oracle rule: nothing in the core decrypts; the PQZ ciphertext format kept intact (never only a hash) is the contracts'. |
 | 5 | Secrets and privacy | Secrets in the prover (witness, randomness) zeroized and not logged; timing of secret-dependent code (`ct.rs`). |
 | 6 | Robustness and denial of service | Verifier decode bounded by length and depth; no panic or abort on any input; overflow at `n2816-kmax65536` (the widths of invariant 6). |
@@ -214,7 +223,7 @@ Summary: counts P0 / P1 / P2 / P3 / info; one line per P0 and P1.
 - Rule or invariant: <rule id or invariant from section 8>
 - Dimension: <number and name, from the dimension table of section 8 (`docs/review.md` §1)>
 - Claim: <one or two sentences>
-- Failure scenario: <concrete inputs or call sequence -> wrong outcome (forgery, loss, leak, lock, crash, divergence)>
+- Failure scenario: <concrete inputs or call sequence -> wrong outcome (false statement accepted, loss, disclosure, lock, crash, divergence)>
 - Evidence: <quoted code, doc or standard clause, and the reasoning>
 - Fix: <concrete change>
 - Confidence: CONFIRMED (traced end to end) | PLAUSIBLE (say what is not traced)
@@ -229,7 +238,7 @@ Summary: counts P0 / P1 / P2 / P3 / info; one line per P0 and P1.
 <what you did not reach>
 ```
 
-Severity: **P0** forgery, theft or loss of funds, an unbacked mint, a break of privacy of amounts, balances or keys, a permanent
+Severity: **P0** a false statement accepted, a loss of funds, an unbacked mint, a disclosure of amounts, balances or keys, a permanent
 lock, a decryption oracle, a lost ciphertext, a consensus split; **P1** a break of a section-5 rule or an owner ruling with a
 real path, a relayer able to alter an intent, a DoS of a whole contract or node; **P2** a bounded loss, griefing, a wrong
 refusal that blocks a legitimate user, a missing check with a defence elsewhere; **P3** low impact; **info** a note with a security
