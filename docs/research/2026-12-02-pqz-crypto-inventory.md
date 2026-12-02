@@ -84,21 +84,20 @@ chosen per token and at most the underlying token's; `shieldScale = 10^(underlyi
 one shielded unit (CTR-ZTH-04, which PQZ takes as is). Example: an 18-decimal token with 6 decimals shielded has
 `shieldScale = 10^12`.
 
-**Three figures per design.**
+**Two figures per design.**
 
 | | PQZ | Zether |
 |---|---|---|
 | Total shielded supply of one token (the cap) | `maxShielded ≤ 2^62` ≈ 4.61·10^18 units (CTR-PQZ-17) | `maxDecryptableShielded ≤ 2^54` ≈ 1.80·10^16 units (CTR-ZTH-26) |
-| One transfer, proof bound | `< 2^64` ≈ 1.84·10^19 units (16 base-16 digits) | `< 2^64` ≈ 1.84·10^19 units (64-bit range proof) |
-| One transfer, in practice | the sender's balance, so at most the cap: 2^62 units | the sender's balance, so at most the cap: 2^54 units |
+| One transfer, at most | the sender's balance, so at most the cap: 2^62 units | the sender's balance, so at most the cap: 2^54 units |
 
 **In whole tokens, by decimals:**
 
-| Decimals | PQZ supply | PQZ one transfer, proof bound | PQZ one transfer, in practice | Zether supply | Zether one transfer, proof bound | Zether one transfer, in practice |
-|---|---|---|---|---|---|---|
-| 0 | ≈ 4.61·10^18 | ≈ 1.84·10^19 | ≈ 4.61·10^18 | ≈ 1.80·10^16 | ≈ 1.84·10^19 | ≈ 1.80·10^16 |
-| 2 | ≈ 4.61·10^16 | ≈ 1.84·10^17 | ≈ 4.61·10^16 | ≈ 1.80·10^14 | ≈ 1.84·10^17 | ≈ 1.80·10^14 |
-| 6 | ≈ 4.61·10^12 | ≈ 1.84·10^13 | ≈ 4.61·10^12 | ≈ 1.80·10^10 | ≈ 1.84·10^13 | ≈ 1.80·10^10 |
+| Decimals | PQZ supply | PQZ one transfer, at most | Zether supply | Zether one transfer, at most |
+|---|---|---|---|---|
+| 0 | ≈ 4.61·10^18 | ≈ 4.61·10^18 | ≈ 1.80·10^16 | ≈ 1.80·10^16 |
+| 2 | ≈ 4.61·10^16 | ≈ 4.61·10^16 | ≈ 1.80·10^14 | ≈ 1.80·10^14 |
+| 6 | ≈ 4.61·10^12 | ≈ 4.61·10^12 | ≈ 1.80·10^10 | ≈ 1.80·10^10 |
 
 Neither design has a separate per-transfer cap: one transaction moves any amount up to the sender's balance, so a large
 payment is not split and its size is not revealed by a count of transactions.
