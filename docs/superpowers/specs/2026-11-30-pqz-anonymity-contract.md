@@ -592,8 +592,8 @@ the depositor lacks; Codex U-15, controller call 151).
   the change value of every note of its line whose `ρ′` it knows, as above, from the nullifier records (`nf`, `salt`
   public, `ρ′` its own), and ragequits a note only with its complete opening `(v′, β′, label, a′, ρ′)`; `a′` of a passed
   change comes from the creator memo (PQP-81) of the pass's builder, so a pass another payer built (the holder of a
-  `β = 0` delivery) leaves the creator without `a′` unless that memo opens to it or the complete opening is supplied to it (an imported opening, PQP-92; Codex R7 lead,
-  controller call 191; R8 lead, controller call 207). Nullifier `H_2(ρ)`, the same for a withdraw and a ragequit, so the first to land is paid.
+  `β = 0` delivery) leaves the creator without `a′` unless it learns `a′`: that memo opens to it, or the payer or holder supplies `a′`
+  or the complete opening (an imported opening, PQP-92; Codex R7, R8, R9 leads, controller calls 191, 207, 215). Nullifier `H_2(ρ)`, the same for a withdraw and a ragequit, so the first to land is paid.
 - Limits (stated; ruling 5, not reopened; review E-4): the creator can compute its payee's nullifiers and so sees when the
   payee spends (the recipient, time and, on a public payout, the amount); a passed line cannot be passed on again; **a
   note received under `CREATOR` is never final while it is in the pool**: its line's depositor can ragequit it, or the

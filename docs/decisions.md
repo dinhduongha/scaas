@@ -1853,6 +1853,22 @@ rather than added checks):
 - **Wording** (calls 200, 206, 207; W-11, R8 leads): decision 8's reproducibility check; PQP-6's empty leaf; PQP-33's
   imported opening.
 
+Change (controller, 2026-12-02, Codex's ninth L0 check, `scratchpad/anonymity-o4-review-20261202-1032/codex-L0-R9.md`;
+controller calls 209-217 of the PQZ spec's §17; the owner may override; owner: no; status: SPECIFIED; the owner's
+option-a structure and the Q5 reading unchanged; no byte format or contract check moves). The review's P2 count did not
+converge and its rows sat in the plans' hand-written interface detail, so by the lean-spec rule (owner 2026-12-01) that
+detail is removed:
+- **Properties, not signatures** (call 209; Y-1, Y-3, Y-4, Y-6, X-7): each L0 plan states its proving and verifying
+  interface once as required properties (Zether P1–P6: one consuming entry per committing proof taking each needed
+  input once and drawing every other secret, the digest per statement, one opening per commitment, the plain prover,
+  the verifier with external CP points, one seed per call under `test-hooks`; PQZ Q1–Q4: OS randomness inside the
+  prover, the one-source verifier, one deterministic `test-hooks` prover with a hook selector, the length bound from
+  recorded row counts) and names no signature, helper struct or field layout beyond them.
+- **Spec and tests** (calls 210-217; Y-2, Y-5, Y-7, Y-8, Y-9, X-3, R9 leads): ZAP-19's digest for public-amount
+  withdraws and ZAP-61's for hidden ones; `nsec` reveals `w`, the change value needs `v` too; refusal-only rows
+  counted apart; the kept-owner equality's own fixture and mutant; freshness checked per commitment role; the
+  committed-circuit refusal on the deposit; §15's two `β′` items apart; PQP-33's sources of `a′`.
+
 **Source.** The O4 Change of 2026-12-02 above: owner answers to the watch-only note's §9 ([research/2026-12-02-pool-watch-only.md](research/2026-12-02-pool-watch-only.md)), its option O4 and questions Q2–Q7 as proposed.
 
 <a id="ARCH-POS-32"></a>

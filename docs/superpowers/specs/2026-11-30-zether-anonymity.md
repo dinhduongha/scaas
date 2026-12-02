@@ -887,6 +887,13 @@ W-6); 200 decision 8's reproducibility check (W-11); 201 the ragequit's one flag
 test in Task 7 and Task 12 after 10 and 11 (X-3); 205 the 1,984-byte example (ZAP-70; X-9); 208 ZAP-51's
 qualification (R8 lead); each owner: no, SPECIFIED. Calls 196–199, 202, 203, 206 and 207 are PQZ's only.
 
+Controller calls 209–217 (2026-12-02, Codex's ninth L0 check, `codex-L0-R9.md`) are listed once in the PQZ anonymity
+spec's §17 and recorded in [ARCH-POS-31](../../decisions.md#ARCH-POS-31)'s Change; this design's side: 209 the L0
+plan's proving and verifying properties P1–P6 in place of signatures and struct layouts (Y-1, Y-3, Y-4); 210 the
+digest per statement (ZAP-70; Y-2); 211 what `nsec` reveals (ZAP-64; Y-5); 216 the committed-circuit refusal on the
+deposit (Task 7; X-3); 217 freshness per role and one seed per call (Task 12; Y-9, Y-4); each owner: no, SPECIFIED.
+Calls 212–215 are PQZ's only.
+
 ## 17. Open questions for the owner
 
 - **Q1 — Where the code lives.** The spike's pool is 45,313 B, of which Poseidon ≈ 33 KB [measured]; the Zether kinds are

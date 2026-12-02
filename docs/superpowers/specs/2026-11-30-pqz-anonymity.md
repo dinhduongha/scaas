@@ -441,7 +441,9 @@ correct `ak` supplied on its own, the full view key's forgery: the intact circui
 one edge accepts it; controller call 115, Codex L0 C-7), `o ≠ C_14(ak, nk)` (a witness `o`, the incoming key's forgery), `a ≠ C_3(o, d_k)`, and the
 nullifier's `nk` other than the chain's (`C0`: a note opened with one `nk` and spent under another's nullifier), the
 `C1` withdraw's chain likewise (`a` from a witness `o`); `β`
-boolean; the `β′` rule (red line: a note passed twice accepted); `ρ′ = H_8(ρ)` and its first-pass salt-keyed domain (Codex C-1); `vMemo` and its pad's domain; `p =
+boolean; the `β′` rule (`β′ = β + x`, its fixture a kept change with the wrong output flag) and the kept owner `a′ = a` at
+`x = 0` (red line: a note passed twice accepted; its fixture a `β = 1` note's change with only the owner changed;
+Codex R9 lead, controller call 214); `ρ′ = H_8(ρ)` and its first-pass salt-keyed domain (Codex C-1); `vMemo` and its pad's domain; `p =
 C_7(a, ρ)` on the spent note and on the change; `c` against `(β, p)` in `R_NOTE_IN`; the link (`n` ↔ `label` and `linkCommit` in the withdraw, the
 ciphertext ↔ `linkCommit` and digits 8–15 zero in op 14; a public payout before the link, and a step B before it,
 refused); the association path's own bits boolean; the self-test pairs; the delivery record and creator memo (fixed KEM
@@ -1609,6 +1611,41 @@ converge on interface detail, so the shapes below remove each hazard rather than
      (Codex R8 lead on PQP-33; owner: no; SPECIFIED).
 208. Zether only: ZAP-51's revocability and `PAUSE` sentence carries ZAP-33's live-opening qualification (Codex R8 lead
      on ZAP-51; owner: no; SPECIFIED).
+
+Added by the fixes of Codex's ninth L0 check (2026-12-02,
+`scratchpad/anonymity-o4-review-20261202-1032/codex-L0-R9.md`; each a controller call the owner may override; the
+owner's option-a structure and the Q5 reading unchanged; no byte format or contract check moves). The P2 count did not
+converge and its rows sat in the plans' hand-written interface detail, so by the owner's lean-spec rule (2026-12-01)
+that detail is removed and replaced by required properties:
+
+209. Both L0 plans state their proving and verifying interfaces once, as properties, and name no signature, helper
+     struct or field layout beyond them. Zether (P1–P6): one consuming entry per committing proof that takes every
+     input the statement needs and cannot derive (the amounts and fee, `poolId`, the keys, the deposit's transfer
+     opening), each once, and draws every other secret itself; the digest per statement; one opening per commitment,
+     the auditor label's included; the plain prover for circuits without a committed value; the verifier with the
+     external CP points; one seed per call under `test-hooks` for every draw. PQZ (Q1–Q4): the prover with OS
+     randomness inside, the one-source verifier, one deterministic `test-hooks` prover with a hook selector created in
+     Task 10 with the witness type, and the length bound from row counts each relation task records (Codex Y-1, Y-3,
+     Y-4, Y-6, X-7, R9; owner: no; SPECIFIED).
+210. Zether only: the statement digest is ZAP-19's `ZetherPoolWithdrawCtx` for a public-amount withdraw, the linked
+     circuit 1 included, and ZAP-61's for a hidden one (ZAP-70, plan P2); `public_withdraw_linked` exercises circuit 1
+     (Codex Y-2, R9; owner: no; SPECIFIED).
+211. Zether only: ZAP-64 says `nsec` reveals `w`, and a holder who also knows `v` recovers `v − w − fee` (Codex Y-5,
+     R9; owner: no; SPECIFIED).
+212. PQZ only: the global cheat rule distinguishes killing fixtures from refusal-only rows, counted apart in
+     `cheat.json`; Task 9's carry explanation is limited to the `k = 5` assignment (Codex Y-7, R9; owner: no;
+     SPECIFIED).
+213. PQZ only: Task 11's `cheat_passed_twice` pins `x = 0`, keeps `β′` and the chained `ρ′` valid and changes only the
+     successor owner; it kills `c-drop-kept-owner` (Codex Y-8, R9; owner: no; SPECIFIED).
+214. PQZ only: §15's list names the output-flag equation and the kept-owner equality separately, the red line "a note
+     passed twice accepted" with the latter (Codex R9 lead; owner: no; SPECIFIED).
+215. PQZ only: PQP-33 lets the creator learn `a′` alone or the complete opening from the payer or holder (Codex R9 lead;
+     owner: no; SPECIFIED).
+216. Zether only: `committed_circuit_refused` runs on Task 7's deposit circuit, so Task 5 needs no CP column (Codex X-3,
+     R9; owner: no; SPECIFIED).
+217. Zether only: `calls_fresh_per_role` compares every returned CP point by role (the deposit's, `cCpW`, the label's)
+     and the credit and auditor points across two calls, with one reuse mutant per role; `seeded_call_reproducible`
+     and `pr-seed-plonk-only` check P6 (Codex Y-9, Y-4, R9; owner: no; SPECIFIED).
 
 ## 18. Open questions for the owner
 

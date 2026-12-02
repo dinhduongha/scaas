@@ -232,8 +232,9 @@ whoever holds the spent note's `nsec` unmasks `w` from state (ZAP-53; `changeLea
 holds that note's `ρ` (the owner, a full view key, and anyone whose material or deliveries give it: the label's
 depositor along its line, a holder of the note's delivery, an incoming key's included). From the credit: the recipient
 opens `w` as an incoming transfer, and the auditor reads it from the credit copy whenever the withdraw carries one
-(always under `FULL`, under `OPTIONAL` when the withdraw includes it; ZAP-62, ZAP-63; Codex S-10). Each key's export scope is ZAP-87's; the proof binds `wMemo`, so a payee cannot hide the
-change value from whoever holds the spent note's `nsec`; a ragequit of the change still needs its live opening and the
+(always under `FULL`, under `OPTIONAL` when the withdraw includes it; ZAP-62, ZAP-63; Codex S-10). Each key's export scope is ZAP-87's; the proof binds `wMemo`, so a payee cannot hide `w`
+from whoever holds the spent note's `nsec`, and a holder who also knows `v` recovers the change value `v − w − fee`
+(Codex Y-5, controller call 211 of the PQZ anonymity spec's §17); a ragequit of the change still needs its live opening and the
 depositor's authorization (ZAP-33, ZAP-22: on the `passed = 1` path its `ρ′` follows from `ρ`; a `ρ′_free` is its
 builder's; Codex W-6). **The mask is keyed to the attempt, not the note** (spec review R-1; the leak
 CTR-ZTH-30's salted `s` stops): a withdraw that does not land is public in the mempool or a reverted transaction, and a
@@ -340,7 +341,9 @@ spec once wrote `be32` for 4 bytes, ZAP-53, ZAP-55); each absorb's own length wo
 `be4(len(data))`, i.e. `u32be(len(data))` (review Z-6). **Σ and PoK transcripts:**
 zether.md §5's `absorb(label, data)` and `challenge(label)` with `init` replaced by `st = keccak256(<init string>)`;
 each absorb's `label` is the ASCII name in the table, its `data` the encoding shown; the challenge is
-`challenge("e")`, refused at 0. The `stmt` absorb is the unreduced 32-byte statement digest; the PLONK proof takes the
+`challenge("e")`, refused at 0. The `stmt` absorb is the unreduced 32-byte statement digest (ZAP-19's `ZetherPoolWithdrawCtx` for a public-amount
+withdraw, the linked circuit 1 included, ZAP-61's `ZetherPoolWithdrawHiddenCtx` for a hidden one; Codex Y-2,
+controller call 210 of the PQZ anonymity spec's §17); the PLONK proof takes the
 same digest as its public input `ctx = digest mod r` (ZAP-61), a field element (Codex X-2, controller call 194 of the
 PQZ anonymity spec's §17).
 
