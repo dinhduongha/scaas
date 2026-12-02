@@ -234,8 +234,9 @@ keys; lane keys are unaffected.
 ### <a id="chain-binding"></a>3.2 Chain binding
 
 <a id="chain-binding"></a><a id="NODE-GW-07"></a>**NODE-GW-07** — **Every SCaaS contract the node relays for is bound
-to the chain's `chain_uid`.** Status: **SPECIFIED**. At chain activation, at every start and on every RPC (re)connect, the node checks that the RPC's genesis
-block hash (EVM/Hedera: block 0, from ≥ `finality_quorum` endpoints) equals `chain.chain_uid`, and that every
+to the chain's `chain_uid`.** Status: **SPECIFIED**. At chain activation, at every start and on every RPC (re)connect, the node checks that the word derived from the RPC's genesis
+block hash (EVM/Hedera: block 0, from ≥ `finality_quorum` endpoints) and its chain id ([NET-ALL-22](../networks/README.md#NET-ALL-22);
+the raw hash as built, the derived word SPECIFIED 2026-12-02) equals `chain.chain_uid`, and that every
 registered SCaaS contract of the chain has code and a `chainUid()` equal to `chain.chain_uid`: each registered token
 implementation and the factory, every `chain_contract` row (DEX, account factory, tender, role-holder contracts that
 sign with a SCaaS domain) and `ua_registry`.

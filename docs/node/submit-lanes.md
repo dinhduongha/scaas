@@ -38,8 +38,8 @@ trait in `scaas-node/src/adapter.rs` is the reference:
 pub trait ChainAdapter: Send + Sync {
     fn family(&self) -> Family;                        // the eight families of the family taxonomy
     fn chain_key(&self) -> &str;                       // "evm:22779", "sui:localnet", "cosmos:wasmd-1"…
-    // chain_key alone does not identify a chain (a chain id is not assumed unique): chain = (chain_key, chain_uid),
-    // chain_uid = genesis hash reported by the RPC (NET-ALL-22); the adapter compares it at start.
+    // chain_key alone does not identify a chain (a chain id is not assumed unique): chain_uid does (NET-ALL-22),
+    // derived from the RPC's genesis hash and chain id; the adapter compares it at start.
     fn lanes(&self) -> &[Lane];                        // relayer address per lane
     async fn build(&self, job: &Job, lane: usize) -> Result<Built, SimError>;   // build + simulate
     async fn sign(&self, built: Built, lane: usize, seq: u64) -> Result<Signed>; // through the Signer

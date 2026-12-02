@@ -1901,7 +1901,7 @@ interface IUARegistry is IERC5267 {
     function kindEnabled(uint16 kind) external view returns (bool);          // kindEnabled(0x0142): this generation accepts PQZ keys
     function verifyCap(uint16 kind) external view returns (uint64);          // measured per chain; verifyCap(0x0142) = the R_REG cap
     function verifyBudget() external view returns (uint64);                  // UA_VERIFY_BUDGET of this chain
-    function chainUid() external view returns (bytes32);                     // genesis hash, constructor immutable
+    function chainUid() external view returns (bytes32);                     // chain_uid (NET-ALL-22), constructor immutable
     function chainKeyHash() external view returns (bytes32);                 // keccak256("evm:" ‖ decimal(chainid)), at deploy
     function hederaNative() external view returns (bool);                    // Hedera profile: 0x0003 ∈ MEMBER
     function uaOf(uint16 kind, bytes calldata keyData) external pure returns (bytes32);
@@ -2700,16 +2700,17 @@ lets a 7702 account disable its base key, ECDSA acceptance for it must follow th
 Chain level: EIP-7702 is off on the SCaaS testnet from the fs3 Task 13 reset and on the SCaaS mainnet from its launch
 ([NET-EVM-07](../networks/evm.md#NET-EVM-07)); customer chains keep 7702, so the contract rule above stays on every chain.
 
-A chain is identified by `(chain_key, chain_uid)` (`chain_key` is the mesh form `evm:<chainid>`, `chainKeyHash = keccak256(chain_key)`, computed from `block.chainid` in the constructor, never a constructor string), never by its chain id alone ([NET-ALL-22](../networks/README.md#NET-ALL-22)):
-`chain_uid` (`bytes32`, `≠ 0`) is the genesis block hash as the RPC reports it (EVM, Hedera), a **constructor
+A chain is identified by its `chain_uid` (`chain_key` is the mesh form `evm:<chainid>`, `chainKeyHash = keccak256(chain_key)`, computed from `block.chainid` in the constructor, never a constructor string), never by its chain id alone ([NET-ALL-22](../networks/README.md#NET-ALL-22)):
+`chain_uid` (`bytes32`, `≠ 0`) is the word derived from the genesis block hash and the chain id (EVM, Hedera; NET-ALL-22,
+2026-12-02, SPECIFIED; the raw genesis hash as built), a **constructor
 immutable** of the registry exposed as `chainUid()` and published in the chain profile. It is bound into
 the registry's EIP-712 domain `salt` (`UAAuth`), the v3 `UAMetaTransaction` domain `salt` and the `metatx-cancel` digest,
 and, as a constructor argument, it also makes the CREATE2 address differ per chain. The EVM cannot read its own genesis
 hash after block 256, so the registry cannot *prove* `chain_uid`; what the rule guarantees is that two honest registries
 on chains sharing a chain id (22779, or any other) never accept each other's `UAAuth` or v3 signatures (the registration PoP is the exception: it is portable by design, [CTR-UA-07](#CTR-UA-07), and registers the same UA on both). A replica
 deployed elsewhere with a copy of our profile's arguments is trusted by nothing of ours: tokens bind the registry
-address at `initialize`, and the node binds the registry address, its `chainUid()` and the RPC's genesis hash per chain
-profile and refuses a mismatch. A chain reset (new genesis) needs a new registry; dev chains redeploy anyway.
+address at `initialize`, and the node binds the registry address, its `chainUid()` and the word derived from the RPC's block 0
+and chain id per chain profile and refuses a mismatch. A chain reset (new genesis) needs a new registry; dev chains redeploy anyway.
 
 ### 1.11 Credentials (optional)
 

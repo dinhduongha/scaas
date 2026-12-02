@@ -392,8 +392,8 @@ Wallets set it a short horizon ahead (the PQZ client's value); `type(uint64).max
 the statement header (above), the envelope binding ([CTR-ZTH-06](#CTR-ZTH-06)), the disclosure challenge
 ([disclosure](#disclosure)), the rollover digest `ZETHER_ROLLOVER_V1` and the mode digest
 `ZETHER_SET_ROLLOVER_MODE_V1` ([rollover](#rollover)) and `entryRef` (`SCAAS-ZETHER-ENTRY-V1`). `chainUid` is the
-implementation's constructor immutable, exposed as `chainUid()` and equal to the chain's genesis hash
-([CTR-GEN-05](README.md#CTR-GEN-05)).
+implementation's constructor immutable, exposed as `chainUid()` and equal to the chain's `chain_uid`
+([CTR-GEN-05](README.md#CTR-GEN-05); derived from the genesis hash and the chain id from 2026-12-02, SPECIFIED).
 
 Without it a re-created chain restarts `modeNonce`, `accSeq`, `sendCounter` and
 block numbers, so a captured mode or rollover signature, a proof or a disclosure would verify there; `entryRef` gains

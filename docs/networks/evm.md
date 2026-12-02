@@ -290,7 +290,8 @@ so a transaction priced at 1 wei is never mined; clients price at least `baseFee
 <a id="NET-EVM-05"></a>**NET-EVM-05** — **SCaaS contracts are deployed through a deterministic CREATE2 deployer with
 a fixed salt, with `chain_uid` read from the RPC, and the deploy gate checks every `chainUid()`.** Owner ruling
 2026-10-07; status **SPECIFIED**. The deploy script reads the chain's genesis block hash from the RPC (from ≥ the
-chain profile's RPC quorum) and passes it as the `chain_uid` constructor argument of every contract that takes one
+chain profile's RPC quorum), derives `chain_uid` from it and the chain id ([NET-ALL-22](README.md#NET-ALL-22), Change
+2026-12-02, SPECIFIED; as built it passes the raw hash) and passes that word as the `chain_uid` constructor argument of every contract that takes one
 ([NET-ALL-22](README.md#NET-ALL-22)): the token implementations, the factory, `SmartKeyAccountFactory`, `SCaaSDex`,
 the Universal Account registry, and any later contract that checks a signature. Every deployment — implementations,
 factories, registry, DEX — goes through one deterministic CREATE2 deployer with a fixed per-contract salt, so an
@@ -298,8 +299,9 @@ address depends only on the init code: a contract whose constructor takes `chain
 different address on each chain, one without a chain-specific argument the same address on every chain.
 
 Before the
-run passes, the deploy gate requires, for each deployed contract, `chainUid()` = the RPC's genesis hash = the chain
-profile's `chain_uid`; refuses a genesis hash already present in another chain profile
+run passes, the deploy gate requires, for each deployed contract, `chainUid()` = the word derived from the RPC's genesis hash and chain id
+= the chain profile's `chain_uid`; refuses a `chain_uid` already present in another chain profile, and a private chain's genesis hash
+under another chain id
 ([NET-ALL-25](README.md#NET-ALL-25)); and requires the factory to have registered only implementations whose
 `chainUid()` equals its own. The run writes `chain_uid` and the DEX list into `deployments/<key>.json` ([NET-EVM-13](#NET-EVM-13)), which seeds
 the chain profiles of the node and the clients ([NET-ALL-24](README.md#NET-ALL-24)). Why: a CREATE address depends on
@@ -646,7 +648,7 @@ BUILT on branch `ua-mtx-merge`, UNAUDITED).
   book and a companion is `<key>-<what>.json` (`scaas-testnet.json`, `scaas-testnet-t66b-releases.json`,
   `scaas-testnet-zether-e2e.json`, `scaas-testnet-pqz.json`); a Hedera chain's book is its `<key>.json` too
   (`hedera-testnet.json`), written by `DeployHedera.s.sol`, its only deploy ([NET-HED-04](hedera.md#NET-HED-04);
-  `Deploy.s.sol` refuses chain ids 295–298). The key resolved from `chain-uids.json` by (chainId, chain_uid) ([NET-ALL-22](README.md#NET-ALL-22)); a chain not in the table
+  `Deploy.s.sol` refuses chain ids 295–298). The key resolved from `chain-uids.json` by `chain_uid` ([NET-ALL-22](README.md#NET-ALL-22); by (chainId, raw genesis hash) as built); a chain not in the table
   (a listed chain id with another genesis too) needs `DEPLOY_NAME` = `<name>-mainnet` | `<name>-testnet` (`[a-z0-9-]`),
   else `DEPLOY_NAME_REQUIRED`, never a chain-id fallback; `DEPLOY_NAME_INVALID`, `DEPLOY_NAME_TAKEN` (another chain's key)
   and `DEPLOY_NAME_MISMATCH` (a listed chain under another name) are named fails too. A deploy resolves the key before it

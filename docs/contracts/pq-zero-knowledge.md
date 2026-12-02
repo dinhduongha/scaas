@@ -102,12 +102,13 @@ No chain-id allowlist (owner ruling 2026-10-31: PQZ is open on every chain that 
 capability only — every `PRECOMPILE` token's `initialize` runs the precompile self-test ([self-test](#self-test)), whatever the
 chain id; a chain without the precompile (today every chain but the SCaaS testnet), or with one built for another set,
 fails it. An `OFFCHAIN` token ([CTR-PQZ-27](#CTR-PQZ-27)) runs no self-test and never calls the precompile, on any chain: its
-proofs are accepted on its verifier UA's signed verdict, with the trust model stated there. **And** the chain is identified by `(chainid, chain_uid)` ([NET-ALL-22](../networks/README.md#NET-ALL-22)):
-`PqzToken.initialize` copies `registry.chainUid()` (the genesis hash, a registry constructor immutable, `≠ 0`) into an
+proofs are accepted on its verifier UA's signed verdict, with the trust model stated there. **And** the chain is identified by its `chain_uid` ([NET-ALL-22](../networks/README.md#NET-ALL-22); derived from the genesis
+hash and the chain id from 2026-12-02, SPECIFIED):
+`PqzToken.initialize` copies `registry.chainUid()` (a registry constructor immutable, `≠ 0`) into an
 immutable `chainUid`, which enters every statement and `entryRef`, so no proof, authorization or disclosure verifies on
 another chain with the same chain id; the UA registration PoP is portable and carries no chain (UA-8, [CTR-UA-07](accounts.md#CTR-UA-07)); the chain binding lives in the statements and tokens above and in the registry's `UAAuth` domain.
 
-The node binds registry, `chainUid()` and the RPC genesis hash per chain profile and refuses a mismatch.
+The node binds registry, `chainUid()` and the word derived from the RPC's block 0 and chain id per chain profile and refuses a mismatch.
 `OpenFactory.tokenKindEnabled(NORMAL_PQZ / WRAPPED_PQZ)` starts `false` (`setTokenKindEnabled`, plan 5g-Z2; was `pqzEnabled`). NatSpec and docs: **UNAUDITED**. The SCaaS testnet is
 the owner's named target and runs our client. The owner moved the private chain off its former id 9000 because 9000
 is also Evmos Testnet, a public chain; 22779 is not assumed unique either, hence `chain_uid`. The self-test is what
@@ -3067,8 +3068,8 @@ split, never a silent acceptance (fail closed).
 
 1. Build the image; start a throwaway copy of the SCaaS testnet (the same chainspec parameters + `engine.Pqz` with a future
    first timestamp — path A — or from genesis — path B); runbook `pqz-core/nethermind/chain/RUNBOOK.md`.
-2. Probe: `eth_getBlockByNumber(0).hash` equals the profile's genesis hash and the registry's `chainUid()` (chain id
-   22779 alone is not assumed unique); `eth_call` to `PQZ` with `OP_SELFTEST` returns the KAT hash; `eth_estimateGas`
+2. Probe: `eth_getBlockByNumber(0).hash` equals the profile's genesis hash, and the word derived from it and the chain id
+   ([NET-ALL-22](../networks/README.md#NET-ALL-22)) equals the registry's `chainUid()` (chain id 22779 alone is not assumed unique); `eth_call` to `PQZ` with `OP_SELFTEST` returns the KAT hash; `eth_estimateGas`
    matches the gas formula; a valid and a one-bit-flipped transfer vector give 1 / 0; same for `MLDSA44` / `MLDSA65`. Compare with
    the formula, not with "it answered" (the `eip1108` lesson).
 3. Roll the signer and every follower to the image before the timestamp (or reset the testnet with `engine.Pqz` from
@@ -3225,7 +3226,7 @@ service is the user's (or the organization's key oracle), never a third party's 
 | T13 | Precompile bug ⇒ consensus split or false accept | single C core shared with prover tests; continuous ASan/UBSan fuzzing of `pqz_verify`; fail-closed returndata check; deterministic integer code |
 | T13a | Precompile **crash** (abort, OOB, stack overflow) on crafted input ⇒ the single signer dies ⇒ chain halt | never-crash requirement: Rust bounds-checked decoder, error returns instead of `abort`, fixed arena and stack, bounded loops, no timeouts ([CTR-PQZ-10](#CTR-PQZ-10)); follower-only public RPC and pre-simulation |
 | T13b | Malicious recipient keys extract hints on the shared `(r, e1)` (forms `e^T r − s^T e1 + e2`) | assumption "MLWE with ≤ 32 adversarial perfect hints on `(r, e1)`" (DDGR20 worst case β 463.9); for `R_TXM` per `(r_g, e1_g)` see T21; fresh `(r, e1)` per operation; split-randomness fallback ([CTR-PQZ-04](#CTR-PQZ-04)) |
-| T13c | Chain-id collision (former id 9000 = Evmos Testnet; 22779 not assumed unique) | owner move to the SCaaS testnet; precompile self-test; `chainUid` (genesis hash) in every statement, `entryRef` and `UAAuth`; node binds genesis hash, registry `chainUid()` and token |
+| T13c | Chain-id collision (former id 9000 = Evmos Testnet; 22779 not assumed unique) | owner move to the SCaaS testnet; precompile self-test; `chainUid` (NET-ALL-22: genesis hash and chain id) in every statement, `entryRef` and `UAAuth`; node binds genesis hash, registry `chainUid()` and token |
 | T14 | Rogue / stolen public key registration; claiming a victim's PQ signer for one's own PQZ key | `R_REG` PoP over the portable digest of the signer's UA and its attributes, beside the signer's own PoP over the `registrationDigest` that covers the proof's hash ([CTR-UA-07](accounts.md#CTR-UA-07)); keyHash group `pqz-mlwe`, held only by proven keys, so listing a victim's key without a proof blocks nobody; front-running yields the identical record |
 | T15 | Leaked PQZ key | read-only breach (auth key separate, [CTR-PQZ-12](#CTR-PQZ-12)); move funds to a new UA |
 | T16 | Leaked ML-DSA key | cannot spend without the PQZ key's proof; since 3g the PQZ key rotates by versions ([CTR-PQZ-31](#CTR-PQZ-31)): add a version and migrate, or move funds to a new UA |

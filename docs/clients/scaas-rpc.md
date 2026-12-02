@@ -55,7 +55,8 @@ T13 point 6 and S16: `the_first_endpoint_is_identity_checked_too`, `a_wrong_chai
 T15–T22 (`the_failover_drops_another_network_and_skips_an_endpoint_behind` per family), Cosmos's REST gateways by `node_info`'s network (T21) and its first CometBFT endpoint by `status`'s `node_info.network`; endpoint 0's own reads, outside the failover, in every family too (T24.8: `<family>_endpoint_0_of_another_network_answers_no_read`); lifted from the node,
 [submit-lanes.md](../node/submit-lanes.md#rpc-failover), and [NET-ALL-22](../networks/README.md#NET-ALL-22)). Before any endpoint,
 the first included, answers its first read, its identity is read and compared with the configuration: EVM and Hedera
-`eth_chainId` and the block 0 hash (the pinned `chain_uid`, else the first endpoint's block 0); another family its network id where
+`eth_chainId` and the block 0 hash, derived with the chain id into `chain_uid` ([NET-ALL-22](../networks/README.md#NET-ALL-22),
+SPECIFIED 2026-12-02; the raw hash as built) and compared with the pinned `chain_uid`, else with the first endpoint's; another family its network id where
 the RPC exposes it, else the chain profile constant (NET-ALL-22). Equal: kept for the process. Different: the endpoint is dropped from
 every read, with one log line. Unreadable: that read fails over, the identity is asked again next time. An endpoint that serves
 no block 0 (a pruned node) is refused by name (`ChainIdentityUnreadable`), for the process, unless its list entry names a
