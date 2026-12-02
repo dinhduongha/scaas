@@ -60,6 +60,12 @@ type R<T> = Result<T, String>;
     doc = "```",
     doc = "```compile_fail,E0603",
     doc = "let _ = zether_prover::schnorr::open_sender::<zether_prover::curve::Bls12381>;",
+    doc = "```",
+    doc = "```compile_fail,E0603",
+    doc = "let _ = zether_prover::zether::open_memo::<zether_prover::curve::Bls12381>;",
+    doc = "```",
+    doc = "```compile_fail,E0603",
+    doc = "let _ = zether_prover::schnorr::sign_with_k::<zether_prover::curve::Bls12381>;",
     doc = "```"
 )]
 #[cfg_attr(
@@ -78,6 +84,12 @@ type R<T> = Result<T, String>;
     doc = "```",
     doc = "```no_run",
     doc = "let _ = zether_prover::schnorr::open_sender::<zether_prover::curve::Bls12381>;",
+    doc = "```",
+    doc = "```no_run",
+    doc = "let _ = zether_prover::zether::open_memo::<zether_prover::curve::Bls12381>;",
+    doc = "```",
+    doc = "```no_run",
+    doc = "let _ = zether_prover::schnorr::sign_with_k::<zether_prover::curve::Bls12381>;",
     doc = "```"
 )]
 pub const HAZMAT: [&str; 9] = [
@@ -774,13 +786,15 @@ fn payload_record<C: ZCurve>(b: &[u8]) -> R<(Vec<u8>, Option<Vec<u8>>)> {
         }
         return Ok((r, None));
     }
-    let m = abi::word_u64(b, 112).ok_or("payload: M")? as usize;
+    // bounded as a u64 before the cast and any use (L0 M23: wasm32 read 2^32 + M as M; 4·P·M overflowed)
+    let m = abi::word_u64(b, 112).ok_or("payload: M")?;
+    if m == 0 || m > zether::MAX_RECIPIENTS as u64 {
+        return Err("payload: neither format".into());
+    }
+    let m = m as usize;
     // … ‖ be32(M) ‖ be32(decoyFee) ‖ Y_f ‖ D_out ‖ C_deb ‖ (Y_tj ‖ C_out_j ‖ C_aud_j ‖ D_aud_j)_j
     let end = 176 + 3 * p + 4 * p * m;
-    if m == 0
-        || m > zether::MAX_RECIPIENTS
-        || (b.len() != end && b.len() != end + zether::memo_len(m))
-    {
+    if b.len() != end && b.len() != end + zether::memo_len(m) {
         return Err("payload: neither format".into());
     }
     for j in 0..m {
@@ -1116,4 +1130,21 @@ fn keyless(cmd: &str, v: &Value) -> R<Value> {
         "namedCall" => typed::named_call(v)?,
         _ => return Err(format!("unknown command `{cmd}`")),
     })
+}
+
+#[cfg(test)]
+mod tests {
+    /// L0 M23: the payload's `M` is bounded as a `u64` before any use (wasm32 read `2^32 + 1` as 1; a 64-bit build
+    /// overflowed `4·P·M`).
+    #[test]
+    fn payload_m_bounded_before_use() {
+        for m in [1u64 << 62, (1 << 32) + 1, 17, 0] {
+            let mut b = vec![0u8; 176];
+            b[112 + 24..112 + 32].copy_from_slice(&m.to_be_bytes());
+            assert!(
+                super::payload_record::<crate::curve::Bls12381>(&b).is_err(),
+                "M = {m}"
+            );
+        }
+    }
 }

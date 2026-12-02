@@ -37,6 +37,17 @@ for (const curve of ["bls12381"]) {
   assert.equal(from.UA, r33[curve].keys[0].UA);
   n++;
 
+  // L0 M23: the multi statement's M is bounded as a u64 before its usize cast (wasm32 read 2^32 + 3 as 3).
+  const mv = JSON.parse(fs.readFileSync(path.join(__dirname, `../vectors/transfer_multi_${curve}.json`), "utf8"));
+  assert.equal(call("verifyTransferMulti", { curve, statement: mv.statement, proof: mv.proof }).ok, true);
+  const at = 2 + 2 * (512 + 6 * 128 + 27); // the byte of 2^32 in the M word (HEADER_LEN + 6P, P = 128)
+  const wide = mv.statement.slice(0, at) + "01" + mv.statement.slice(at + 2);
+  assert.match(
+    call("verifyTransferMulti", { curve, statement: wide, proof: mv.proof }).error,
+    /multi transfer statement length/,
+  );
+  n++;
+
   const acc = call("encrypt", { curve, Y: from.Y, amount: 50000 });
   if (!hazmat) {
     for (const cmd of HAZMAT) {

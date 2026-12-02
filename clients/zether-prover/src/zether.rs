@@ -773,9 +773,10 @@ pub struct MemoLeg {
     pub to_ua: [u8; 32],
 }
 
+hazmat_pub! {
 /// [`seal_memo`] backwards: the salt, the auditor flag and every `(v_j, toUA_j)`; `h` needs `chainUid`, `token` and
 /// `sendCounter`. A wrong key gives garbage, caught by the commitment.
-pub fn open_memo<C: ZCurve>(
+fn open_memo<C: ZCurve>(
     x: &Fr<C>,
     h: &Header,
     from_ua: &[u8; 32],
@@ -795,6 +796,7 @@ pub fn open_memo<C: ZCurve>(
         })
         .collect();
     Ok((salt, plain[0] & 1 == 1, legs))
+}
 }
 
 /// Build the statement from the sender's state and prove it.
@@ -1187,8 +1189,13 @@ impl<C: ZCurve> MultiTransferStatement<C> {
             return Err(ZError::BadStatement("multi transfer statement length"));
         }
         let mode = TransferMode::from_tag(&b[..32]).ok_or(ZError::BadStatement("opTag"))?;
-        let m = u64_of(&b[at_m..at_m + 32])? as usize;
-        if m == 0 || m > MAX_RECIPIENTS || b.len() != at_m + 32 + 4 * p * m {
+        // bounded as a u64 before the cast (L0 M23: wasm32 read 2^32 + M as M)
+        let m = u64_of(&b[at_m..at_m + 32])?;
+        if m == 0 || m > MAX_RECIPIENTS as u64 {
+            return Err(ZError::BadStatement("multi transfer statement length"));
+        }
+        let m = m as usize;
+        if b.len() != at_m + 32 + 4 * p * m {
             return Err(ZError::BadStatement("multi transfer statement length"));
         }
         let header = Header::decode_with(b, mode.op_tag(), proof_system_id_multi::<C>())?;
