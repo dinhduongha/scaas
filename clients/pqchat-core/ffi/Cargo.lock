@@ -4070,6 +4070,8 @@ version = "0.1.0"
 dependencies = [
  "alloy",
  "async-trait",
+ "base64 0.23.1",
+ "bs58",
  "getrandom 0.2.17",
  "scaas-rpc",
  "scaas-ua",

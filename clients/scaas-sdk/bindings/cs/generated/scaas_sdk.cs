@@ -23156,7 +23156,9 @@ class FfiConverterTypeCaps: FfiConverterRustBuffer<Caps> {
 /// EVM and Hedera
 /// </param>
 /// <param name="ChainUid">
-/// `0x` + 64 hex (NET-ALL-24): every SCaaS EIP-712 domain's salt, pinned on every connection
+/// `0x` + 64 hex (NET-ALL-24): every SCaaS EIP-712 domain's salt, pinned on every connection; NET-ALL-22's word, derived
+/// from the chain's identity: EVM and Hedera from block 0's hash and `chain_id` (the pool checks it); Soroban, Solana, NEAR
+/// and Algorand from the identity `family_params` names, checked at `Sdk::open`
 /// </param>
 /// <param name="Gateways">
 /// scaas-node gateways; empty: no gateway path on this chain
@@ -23228,7 +23230,9 @@ internal record ChainProfile (
     /// </summary>
     ulong? ChainId, 
     /// <summary>
-    /// `0x` + 64 hex (NET-ALL-24): every SCaaS EIP-712 domain's salt, pinned on every connection
+    /// `0x` + 64 hex (NET-ALL-24): every SCaaS EIP-712 domain's salt, pinned on every connection; NET-ALL-22's word, derived
+    /// from the chain's identity: EVM and Hedera from block 0's hash and `chain_id` (the pool checks it); Soroban, Solana, NEAR
+    /// and Algorand from the identity `family_params` names, checked at `Sdk::open`
     /// </summary>
     string ChainUid, 
     EndpointConfig[] Rpc, 
@@ -36999,19 +37003,38 @@ internal record FamilyParams {
     
     /// <summary>
     /// Solana: the `scaas` program's id (base58 of 32 bytes), under which an owner's SCaaS Account is the `["acct", owner]`
-    /// program address (`ua-rs` `families::solana`); the cluster's identity is its genesis hash, `chain_uid`'s 32 bytes
+    /// program address (`ua-rs` `families::solana`), and the cluster's identity, its genesis hash (`getGenesisHash`, base58 of
+    /// 32 bytes), from which `chain_uid` is derived (NET-ALL-22, checked at `Sdk::open`)
     /// </summary>
     public record Solana (
-        string Program
+        string Program,
+        string Genesis
     ) : FamilyParams {}
     
     /// <summary>
-    /// Soroban: the network passphrase its RPC endpoints name (`getNetwork`; its SHA-256 is `chain_uid`, checked at `Sdk::open`)
-    /// and the XLM SAC contract (`C…`), pinned, whose balance entry is a `C…` holder's native XLM (never derived here)
+    /// Soroban: the network passphrase its RPC endpoints name (`getNetwork`; its SHA-256, the network id, is the identity
+    /// `chain_uid` is derived from, NET-ALL-22, checked at `Sdk::open`) and the XLM SAC contract (`C…`), pinned, whose balance
+    /// entry is a `C…` holder's native XLM (never derived here)
     /// </summary>
     public record Soroban (
         string Passphrase,
         string XlmSac
+    ) : FamilyParams {}
+    
+    /// <summary>
+    /// NEAR: the network's genesis hash (`status` → `genesis_hash`, base58 of 32 bytes), the identity its endpoints name and
+    /// `chain_uid` is derived from (NET-ALL-22, checked at `Sdk::open`)
+    /// </summary>
+    public record Near (
+        string Genesis
+    ) : FamilyParams {}
+    
+    /// <summary>
+    /// Algorand: the network's genesis hash (`/v2/transactions/params` → `genesis-hash`, base64 of 32 bytes), the identity its
+    /// endpoints name and `chain_uid` is derived from (NET-ALL-22, checked at `Sdk::open`)
+    /// </summary>
+    public record Algorand (
+        string Genesis
     ) : FamilyParams {}
     
     /// <summary>
@@ -37062,6 +37085,7 @@ class FfiConverterTypeFamilyParams : FfiConverterRustBuffer<FamilyParams>{
                 );
             case 3:
                 return new FamilyParams.Solana(
+                    FfiConverterString.INSTANCE.Read(stream),
                     FfiConverterString.INSTANCE.Read(stream)
                 );
             case 4:
@@ -37070,11 +37094,19 @@ class FfiConverterTypeFamilyParams : FfiConverterRustBuffer<FamilyParams>{
                     FfiConverterString.INSTANCE.Read(stream)
                 );
             case 5:
+                return new FamilyParams.Near(
+                    FfiConverterString.INSTANCE.Read(stream)
+                );
+            case 6:
+                return new FamilyParams.Algorand(
+                    FfiConverterString.INSTANCE.Read(stream)
+                );
+            case 7:
                 return new FamilyParams.Sui(
                     FfiConverterSequenceTypeEndpointConfig.INSTANCE.Read(stream),
                     FfiConverterTypePolicy.INSTANCE.Read(stream)
                 );
-            case 6:
+            case 8:
                 return new FamilyParams.Substrate(
                     FfiConverterSequenceTypeEndpointConfig.INSTANCE.Read(stream),
                     FfiConverterTypePolicy.INSTANCE.Read(stream),
@@ -37101,11 +37133,18 @@ class FfiConverterTypeFamilyParams : FfiConverterRustBuffer<FamilyParams>{
                     + FfiConverterString.INSTANCE.AllocationSize(variant_value.Package);
             case FamilyParams.Solana variant_value:
                 return 4
-                    + FfiConverterString.INSTANCE.AllocationSize(variant_value.Program);
+                    + FfiConverterString.INSTANCE.AllocationSize(variant_value.Program)
+                    + FfiConverterString.INSTANCE.AllocationSize(variant_value.Genesis);
             case FamilyParams.Soroban variant_value:
                 return 4
                     + FfiConverterString.INSTANCE.AllocationSize(variant_value.Passphrase)
                     + FfiConverterString.INSTANCE.AllocationSize(variant_value.XlmSac);
+            case FamilyParams.Near variant_value:
+                return 4
+                    + FfiConverterString.INSTANCE.AllocationSize(variant_value.Genesis);
+            case FamilyParams.Algorand variant_value:
+                return 4
+                    + FfiConverterString.INSTANCE.AllocationSize(variant_value.Genesis);
             case FamilyParams.Sui variant_value:
                 return 4
                     + FfiConverterSequenceTypeEndpointConfig.INSTANCE.AllocationSize(variant_value.Graphql)
@@ -37139,19 +37178,28 @@ class FfiConverterTypeFamilyParams : FfiConverterRustBuffer<FamilyParams>{
             case FamilyParams.Solana variant_value:
                 stream.WriteInt(3);
                 FfiConverterString.INSTANCE.Write(variant_value.Program, stream);
+                FfiConverterString.INSTANCE.Write(variant_value.Genesis, stream);
                 break;
             case FamilyParams.Soroban variant_value:
                 stream.WriteInt(4);
                 FfiConverterString.INSTANCE.Write(variant_value.Passphrase, stream);
                 FfiConverterString.INSTANCE.Write(variant_value.XlmSac, stream);
                 break;
-            case FamilyParams.Sui variant_value:
+            case FamilyParams.Near variant_value:
                 stream.WriteInt(5);
+                FfiConverterString.INSTANCE.Write(variant_value.Genesis, stream);
+                break;
+            case FamilyParams.Algorand variant_value:
+                stream.WriteInt(6);
+                FfiConverterString.INSTANCE.Write(variant_value.Genesis, stream);
+                break;
+            case FamilyParams.Sui variant_value:
+                stream.WriteInt(7);
                 FfiConverterSequenceTypeEndpointConfig.INSTANCE.Write(variant_value.Graphql, stream);
                 FfiConverterTypePolicy.INSTANCE.Write(variant_value.GraphqlPolicy, stream);
                 break;
             case FamilyParams.Substrate variant_value:
-                stream.WriteInt(6);
+                stream.WriteInt(8);
                 FfiConverterSequenceTypeEndpointConfig.INSTANCE.Write(variant_value.Rpc, stream);
                 FfiConverterTypePolicy.INSTANCE.Write(variant_value.RpcPolicy, stream);
                 FfiConverterString.INSTANCE.Write(variant_value.Genesis, stream);

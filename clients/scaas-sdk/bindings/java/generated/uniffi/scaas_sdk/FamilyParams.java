@@ -38,10 +38,12 @@ public sealed interface FamilyParams {
   
     /**
      * Solana: the `scaas` program's id (base58 of 32 bytes), under which an owner's SCaaS Account is the `["acct", owner]`
-     * program address (`ua-rs` `families::solana`); the cluster's identity is its genesis hash, `chain_uid`'s 32 bytes
+     * program address (`ua-rs` `families::solana`), and the cluster's identity, its genesis hash (`getGenesisHash`, base58 of
+     * 32 bytes), from which `chain_uid` is derived (NET-ALL-22, checked at `Sdk::open`)
      */
   record Solana(
-    java.lang.String program) implements FamilyParams {
+    java.lang.String program, 
+    java.lang.String genesis) implements FamilyParams {
     
     
     
@@ -49,12 +51,37 @@ public sealed interface FamilyParams {
   }
   
     /**
-     * Soroban: the network passphrase its RPC endpoints name (`getNetwork`; its SHA-256 is `chain_uid`, checked at `Sdk::open`)
-     * and the XLM SAC contract (`C…`), pinned, whose balance entry is a `C…` holder's native XLM (never derived here)
+     * Soroban: the network passphrase its RPC endpoints name (`getNetwork`; its SHA-256, the network id, is the identity
+     * `chain_uid` is derived from, NET-ALL-22, checked at `Sdk::open`) and the XLM SAC contract (`C…`), pinned, whose balance
+     * entry is a `C…` holder's native XLM (never derived here)
      */
   record Soroban(
     java.lang.String passphrase, 
     java.lang.String xlmSac) implements FamilyParams {
+    
+    
+    
+
+  }
+  
+    /**
+     * NEAR: the network's genesis hash (`status` → `genesis_hash`, base58 of 32 bytes), the identity its endpoints name and
+     * `chain_uid` is derived from (NET-ALL-22, checked at `Sdk::open`)
+     */
+  record Near(
+    java.lang.String genesis) implements FamilyParams {
+    
+    
+    
+
+  }
+  
+    /**
+     * Algorand: the network's genesis hash (`/v2/transactions/params` → `genesis-hash`, base64 of 32 bytes), the identity its
+     * endpoints name and `chain_uid` is derived from (NET-ALL-22, checked at `Sdk::open`)
+     */
+  record Algorand(
+    java.lang.String genesis) implements FamilyParams {
     
     
     

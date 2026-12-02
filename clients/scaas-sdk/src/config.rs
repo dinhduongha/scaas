@@ -68,7 +68,9 @@ pub struct ChainProfile {
     pub family: Family,
     /// EVM and Hedera
     pub chain_id: Option<u64>,
-    /// `0x` + 64 hex (NET-ALL-24): every SCaaS EIP-712 domain's salt, pinned on every connection
+    /// `0x` + 64 hex (NET-ALL-24): every SCaaS EIP-712 domain's salt, pinned on every connection; NET-ALL-22's word, derived
+    /// from the chain's identity: EVM and Hedera from block 0's hash and `chain_id` (the pool checks it); Soroban, Solana, NEAR
+    /// and Algorand from the identity `family_params` names, checked at `Sdk::open`
     pub chain_uid: String,
     pub rpc: Vec<EndpointConfig>,
     #[cfg_attr(feature = "wasm", serde(with = "crate::wasm::PolicyDef"))]
@@ -176,11 +178,19 @@ pub enum FamilyParams {
     /// (NET-APT-05), as `0x` + 64 lowercase hex (AIP-40's long form)
     Aptos { chain_id: u8, package: String },
     /// Solana: the `scaas` program's id (base58 of 32 bytes), under which an owner's SCaaS Account is the `["acct", owner]`
-    /// program address (`ua-rs` `families::solana`); the cluster's identity is its genesis hash, `chain_uid`'s 32 bytes
-    Solana { program: String },
-    /// Soroban: the network passphrase its RPC endpoints name (`getNetwork`; its SHA-256 is `chain_uid`, checked at `Sdk::open`)
-    /// and the XLM SAC contract (`C…`), pinned, whose balance entry is a `C…` holder's native XLM (never derived here)
+    /// program address (`ua-rs` `families::solana`), and the cluster's identity, its genesis hash (`getGenesisHash`, base58 of
+    /// 32 bytes), from which `chain_uid` is derived (NET-ALL-22, checked at `Sdk::open`)
+    Solana { program: String, genesis: String },
+    /// Soroban: the network passphrase its RPC endpoints name (`getNetwork`; its SHA-256, the network id, is the identity
+    /// `chain_uid` is derived from, NET-ALL-22, checked at `Sdk::open`) and the XLM SAC contract (`C…`), pinned, whose balance
+    /// entry is a `C…` holder's native XLM (never derived here)
     Soroban { passphrase: String, xlm_sac: String },
+    /// NEAR: the network's genesis hash (`status` → `genesis_hash`, base58 of 32 bytes), the identity its endpoints name and
+    /// `chain_uid` is derived from (NET-ALL-22, checked at `Sdk::open`)
+    Near { genesis: String },
+    /// Algorand: the network's genesis hash (`/v2/transactions/params` → `genesis-hash`, base64 of 32 bytes), the identity its
+    /// endpoints name and `chain_uid` is derived from (NET-ALL-22, checked at `Sdk::open`)
+    Algorand { genesis: String },
     /// Sui: the GraphQL endpoints the reads go to, with their policy (public fullnodes refuse JSON-RPC, docs/networks/sui.md
     /// §14; the chain profile's `rpc` are the JSON-RPC endpoints), each named by `chain_uid`, the genesis checkpoint's digest, whose
     /// 32 bytes in base58 `chainIdentifier` must answer
@@ -210,6 +220,53 @@ pub(crate) fn is_base58_key(s: &str) -> bool {
             .all(|b| b"123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz".contains(&b))
 }
 
+/// Exactly 32 bytes in base58 (Bitcoin's alphabet), else `None`.
+pub(crate) fn base58_32(s: &str) -> Option<[u8; 32]> {
+    bs58::decode(s).into_vec().ok()?.try_into().ok()
+}
+
+/// Exactly 32 bytes in base64 (the standard alphabet, padded), else `None`.
+pub(crate) fn base64_32(s: &str) -> Option<[u8; 32]> {
+    use base64::Engine as _;
+    base64::engine::general_purpose::STANDARD
+        .decode(s)
+        .ok()?
+        .try_into()
+        .ok()
+}
+
+/// NET-ALL-22, the non-EVM rule (spec 2026-12-02-chain-uid-derived §9): the word a chain profile of `family` must carry as its
+/// `chain_uid`, derived from the identity its params name (`scaas_ua::chain_uid_family`); `Ok(None)` for a family outside the
+/// rule's built rows (EVM and Hedera are checked by their pool; Sui, Cosmos, Aptos and GRAM are not built yet); `Argument` for
+/// a family of the rule without its params (the old shape: the identity read back from `chain_uid`) or with malformed ones.
+/// Needs no family feature.
+pub(crate) fn family_word(
+    family: Family,
+    params: Option<&FamilyParams>,
+) -> Result<Option<[u8; 32]>, crate::SdkError> {
+    let (label, identity) = match (family, params) {
+        (Family::Soroban, Some(FamilyParams::Soroban { passphrase, .. })) => {
+            ("soroban", scaas_ua::sha256(passphrase.as_bytes()))
+        }
+        (Family::Solana, Some(FamilyParams::Solana { genesis, .. })) => (
+            "solana",
+            base58_32(genesis).ok_or(crate::SdkError::Argument)?,
+        ),
+        (Family::Near, Some(FamilyParams::Near { genesis })) => {
+            ("near", base58_32(genesis).ok_or(crate::SdkError::Argument)?)
+        }
+        (Family::Algorand, Some(FamilyParams::Algorand { genesis })) => (
+            "algorand",
+            base64_32(genesis).ok_or(crate::SdkError::Argument)?,
+        ),
+        (Family::Soroban | Family::Solana | Family::Near | Family::Algorand, _) => {
+            return Err(crate::SdkError::Argument)
+        }
+        _ => return Ok(None),
+    };
+    Ok(Some(scaas_ua::chain_uid_family(label, &identity)))
+}
+
 /// An Aptos address in AIP-40's long form: `0x` + 64 lowercase hex.
 pub(crate) fn is_aptos_address(s: &str) -> bool {
     s.len() == 66
@@ -222,7 +279,9 @@ pub(crate) fn is_aptos_address(s: &str) -> bool {
 impl FamilyParams {
     /// Its family, and each field in its form: Cosmos, a chain id of 1 to 50 printable ASCII bytes (CometBFT's bound), a denom
     /// as the Cosmos SDK's rule (`[a-zA-Z][a-zA-Z0-9/:._-]{2,127}`), a prefix of 1 to 83 lowercase letters and digits; Aptos,
-    /// a chain id other than 0 and the package in the long form; Solana, the program in base58's form; Soroban, a passphrase of 1 to 256 printable ASCII bytes and a `C…` SAC.
+    /// a chain id other than 0 and the package in the long form; Solana, the program in base58's form and the genesis hash
+    /// exactly 32 bytes in base58; Soroban, a passphrase of 1 to 256 printable ASCII bytes and a `C…` SAC; NEAR, the genesis hash
+    /// exactly 32 bytes in base58; Algorand, exactly 32 bytes in base64.
     pub(crate) fn fits(&self, family: Family) -> bool {
         match self {
             FamilyParams::Cosmos {
@@ -247,7 +306,15 @@ impl FamilyParams {
             FamilyParams::Aptos { chain_id, package } => {
                 family == Family::Aptos && *chain_id != 0 && is_aptos_address(package)
             }
-            FamilyParams::Solana { program } => family == Family::Solana && is_base58_key(program),
+            FamilyParams::Solana { program, genesis } => {
+                family == Family::Solana && is_base58_key(program) && base58_32(genesis).is_some()
+            }
+            FamilyParams::Near { genesis } => {
+                family == Family::Near && base58_32(genesis).is_some()
+            }
+            FamilyParams::Algorand { genesis } => {
+                family == Family::Algorand && base64_32(genesis).is_some()
+            }
             FamilyParams::Soroban {
                 passphrase,
                 xlm_sac,

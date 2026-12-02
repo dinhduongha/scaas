@@ -14,7 +14,9 @@ public class ChainProfile {
      */
     private java.lang.Long chainId;
     /**
-     * `0x` + 64 hex (NET-ALL-24): every SCaaS EIP-712 domain's salt, pinned on every connection
+     * `0x` + 64 hex (NET-ALL-24): every SCaaS EIP-712 domain's salt, pinned on every connection; NET-ALL-22's word, derived
+     * from the chain's identity: EVM and Hedera from block 0's hash and `chain_id` (the pool checks it); Soroban, Solana, NEAR
+     * and Algorand from the identity `family_params` names, checked at `Sdk::open`
      */
     private java.lang.String chainUid;
     private java.util.List<EndpointConfig> rpc;

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! Solana's balances (spec §8.7, Solana row; docs/networks/solana.md): through the chain profile's JSON-RPC endpoints, each named by
-//! the cluster's genesis hash (`chain_uid`'s 32 bytes in base58). A read set is one JSON-RPC batch (`scaas-rpc`
+//! the cluster's genesis hash (`FamilyParams::Solana`'s `genesis`, base58; `chain_uid` is derived from it, NET-ALL-22). A read set is one JSON-RPC batch (`scaas-rpc`
 //! `Solana::batch`: its calls answered together) at `finalized`: the holder's `getBalance` (lamports, a u64 integer) and, per
 //! listed mint, `getTokenAccountsByOwner(pda, {mint}, jsonParsed)` on the owner's SCaaS Account, the `["acct", owner]` program
 //! address under the params' program (`ua-rs` derives it: no hash here, rule 6), every account's `tokenAmount.amount` summed

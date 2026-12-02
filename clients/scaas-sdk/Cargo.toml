@@ -46,19 +46,19 @@ admin = ["evm"]
 mlock = ["vault", "scaas-ua/mlock"]
 # T24.soroban: the ledger keys and entries in base64 (an encoding; the XDR read by fixed templates in the SDK)
 # T41.soroban: the operations through `/v1/ops` (`scaas-rpc`'s node client, no alloy) and the self-relay
-soroban = ["wallet", "scaas-rpc/soroban", "scaas-rpc/node-client", "dep:base64", "scaas-ua/fam-soroban"]
+soroban = ["wallet", "scaas-rpc/soroban", "scaas-rpc/node-client", "scaas-ua/fam-soroban"]
 # T24.solana: the genesis hash, the program, the holder and the mints in base58 (an encoding; the PDA is ua-rs's)
-solana = ["scaas-rpc/solana", "dep:bs58", "scaas-ua/fam-solana"]
+solana = ["scaas-rpc/solana", "scaas-ua/fam-solana"]
 # T24 (spec §8.7): the family's balance reads; base58 (the genesis hash the endpoint names) and base64 (a view's arguments) are
 # encodings, no cryptography
-near = ["scaas-rpc/near", "dep:bs58", "dep:base64", "scaas-ua/fam-near"]
+near = ["scaas-rpc/near", "scaas-ua/fam-near"]
 # T24: the boxes' names and values and the genesis hash in base64 (an encoding)
-algorand = ["scaas-rpc/algorand", "dep:base64", "scaas-ua/fam-algorand"]
+algorand = ["scaas-rpc/algorand", "scaas-ua/fam-algorand"]
 aptos = ["scaas-rpc/aptos", "scaas-ua/fam-aptos"]
 # T24.sui: chain_uid in base58 (an encoding; the Account<T> id is ua-rs's)
-sui = ["scaas-rpc/sui", "dep:bs58", "scaas-ua/fam-sui"]
+sui = ["scaas-rpc/sui", "scaas-ua/fam-sui"]
 # T24: a CW20 smart query is base64 JSON in the path (an encoding)
-cosmos = ["scaas-rpc/cosmos", "dep:base64", "scaas-ua/fam-cosmos"]
+cosmos = ["scaas-rpc/cosmos", "scaas-ua/fam-cosmos"]
 ton = ["scaas-rpc/ton", "scaas-ua/fam-ton"]
 # T32's read part (decisions CLI-SDK-32's Change of 2026-11-22): native DOT on Polkadot Hub's Substrate side; the SS58 form
 # and the storage key are scaas-ua's; the side is a part of Hub's chain profile, an EVM one, so it needs `evm`
@@ -124,9 +124,11 @@ zeroize = "1.9.2"
 # ids (seed, account, operation): a UUID v4 from 16 bytes of the OS generator (not a key)
 uuid = { version = "1", default-features = false }
 getrandom = "0.2"
-# T24: the non-EVM families' encodings (the versions in the graph already: bs58 by scaas-ua, base64 by scaas-rpc)
-bs58 = { version = "0.5.1", default-features = false, features = ["alloc"], optional = true }
-base64 = { version = "0.23", optional = true }
+# T24: the non-EVM families' encodings (the versions in the graph already: bs58 by scaas-ua, base64 by scaas-rpc); outside
+# every feature since chain-uid-derived T7a: `Sdk::open` decodes a non-EVM profile's identity whatever families are compiled
+# in (NET-ALL-22)
+bs58 = { version = "0.5.1", default-features = false, features = ["alloc"] }
+base64 = "0.23"
 # feature `uniffi` (T20b): the one UniFFI version of every generator (uniffi-bindgen-cpp v0.10.0+v0.31.0, -cs v0.11.1+v0.31.0,
 # -go v0.7.1+v0.31.0, -java 0.4.2, the official Python / Kotlin / Swift of 0.31.2); `=` because the crate and every
 # uniffi-bindgen must be one UniFFI line.

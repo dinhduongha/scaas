@@ -273,10 +273,10 @@ pub(crate) struct Chain {
     /// the chain profile's PQZ verifiers (spec §9.3; owner 2026-11-19, T16-a)
     #[cfg(feature = "pqz")]
     pub(crate) verifiers: Option<scaas_rpc::node::VerifierClient>,
-    /// a NEAR chain profile's family client (plan T24), named by its genesis hash: `chain_uid`'s 32 bytes in base58
+    /// a NEAR chain profile's family client (plan T24), named by its params' genesis hash (base58)
     #[cfg(all(feature = "wallet", feature = "near"))]
     pub(crate) near: Option<Arc<scaas_rpc::near::Near>>,
-    /// an Algorand chain profile's family client (plan T24), named by its genesis hash: `chain_uid`'s 32 bytes in base64
+    /// an Algorand chain profile's family client (plan T24), named by its params' genesis hash (base64)
     #[cfg(all(feature = "wallet", feature = "algorand"))]
     pub(crate) algorand: Option<Arc<scaas_rpc::algorand::Algorand>>,
     /// a Cosmos chain profile's family client (plan T24), named by its params' chain id
@@ -285,8 +285,8 @@ pub(crate) struct Chain {
     /// an Aptos chain profile's family client (plan T24), named by its params' chain id
     #[cfg(all(feature = "wallet", feature = "aptos"))]
     pub(crate) aptos: Option<Arc<scaas_rpc::aptos::Aptos>>,
-    /// a Solana chain profile's family client (plan T24.solana), named by its genesis hash (`chain_uid`'s 32 bytes in base58), and
-    /// its params' program
+    /// a Solana chain profile's family client (plan T24.solana), named by its params' genesis hash (base58), and its params'
+    /// program
     #[cfg(all(feature = "wallet", feature = "solana"))]
     pub(crate) solana: Option<(Arc<scaas_rpc::solana::Solana>, [u8; 32])>,
     /// a Soroban chain profile's family client (plan T24.soroban), named by its params' passphrase, and the XLM SAC's contract id
@@ -450,6 +450,7 @@ impl Sdk {
         config.limits.check()?;
         let gas_tables = gas_tables(config.gas_tables)?;
         let mut keys = HashSet::new();
+        let mut words = HashSet::new();
         let mut chains = Vec::with_capacity(config.chain_profiles.len());
         for p in config.chain_profiles {
             if !config::is_word_hex(&p.chain_uid) {
@@ -458,8 +459,19 @@ impl Sdk {
             if !keys.insert(p.key.clone()) {
                 return Err(SdkError::Argument);
             }
+            // one word names one chain (NET-ALL-22): two profiles with one `chain_uid` are refused, whatever the family
+            if !words.insert(p.chain_uid.to_ascii_lowercase()) {
+                return Err(SdkError::Argument);
+            }
             if p.family_params.as_ref().is_some_and(|f| !f.fits(p.family)) {
                 return Err(SdkError::Argument);
+            }
+            // NET-ALL-22, non-EVM (Soroban, Solana, NEAR, Algorand): `chain_uid` is the word derived from the identity the
+            // params name; a profile without its params, or with another word (the raw identity), is refused
+            if let Some(w) = config::family_word(p.family, p.family_params.as_ref())? {
+                if text::unhex(&p.chain_uid.to_ascii_lowercase())?.as_slice() != w.as_slice() {
+                    return Err(SdkError::Argument);
+                }
             }
             // the head as final (`Depth(0)`) only on a local chain (anvil's chain id) or in a `dev-chain-profiles` build (owner
             // 2026-11-23, T26 B-22): on a real chain it would make decisive and decryption reads rest on the head
@@ -516,26 +528,19 @@ impl Sdk {
                 Some(list(&p.gateways, scaas_rpc::Policy::Failover)?)
             };
             #[cfg(all(feature = "wallet", feature = "near"))]
-            let near = match p.family {
-                Family::Near => {
-                    let uid = text::unhex(&p.chain_uid.to_ascii_lowercase())?;
+            let near = match &p.family_params {
+                Some(FamilyParams::Near { genesis }) => {
                     let client = scaas_rpc::family::Client::new(list(&p.rpc, p.rpc_policy)?)?;
-                    Some(Arc::new(scaas_rpc::near::Near::new(
-                        client,
-                        &bs58::encode(uid).into_string(),
-                    )))
+                    Some(Arc::new(scaas_rpc::near::Near::new(client, genesis)))
                 }
                 _ => None,
             };
             #[cfg(all(feature = "wallet", feature = "algorand"))]
-            let algorand = match p.family {
-                Family::Algorand => {
-                    use base64::Engine;
-                    let uid = text::unhex(&p.chain_uid.to_ascii_lowercase())?;
+            let algorand = match &p.family_params {
+                Some(FamilyParams::Algorand { genesis }) => {
                     let client = scaas_rpc::family::Client::new(list(&p.rpc, p.rpc_policy)?)?;
                     Some(Arc::new(scaas_rpc::algorand::Algorand::new(
-                        client,
-                        &base64::engine::general_purpose::STANDARD.encode(uid),
+                        client, genesis,
                     )))
                 }
                 _ => None,
@@ -569,38 +574,32 @@ impl Sdk {
                 }
                 _ => None,
             };
-            // a Solana chain profile's family client (plan T24.solana): its JSON-RPC endpoints (`rpc`), named by the genesis hash;
-            // the params' program decoded to its 32 bytes, else `Argument`
+            // a Solana chain profile's family client (plan T24.solana): its JSON-RPC endpoints (`rpc`), named by the params'
+            // genesis hash; the params' program decoded to its 32 bytes, else `Argument`
             #[cfg(all(feature = "wallet", feature = "solana"))]
             let solana = match &p.family_params {
-                Some(FamilyParams::Solana { program }) => {
+                Some(FamilyParams::Solana { program, genesis }) => {
                     let program: [u8; 32] = bs58::decode(program)
                         .into_vec()
                         .ok()
                         .and_then(|v| v.try_into().ok())
                         .ok_or(SdkError::Argument)?;
-                    let genesis =
-                        bs58::encode(text::unhex(&p.chain_uid.to_ascii_lowercase())?).into_string();
                     let client = scaas_rpc::family::Client::new(list(&p.rpc, p.rpc_policy)?)?;
                     Some((
-                        Arc::new(scaas_rpc::solana::Solana::new(client, &genesis)),
+                        Arc::new(scaas_rpc::solana::Solana::new(client, genesis)),
                         program,
                     ))
                 }
                 _ => None,
             };
-            // a Soroban chain profile's family client (plan T24.soroban): its RPC endpoints (`rpc`), named by the params' passphrase,
-            // whose SHA-256 (`ua-rs`'s) must be `chain_uid`; the XLM SAC decoded from its strkey, else `Argument`
+            // a Soroban chain profile's family client (plan T24.soroban): its RPC endpoints (`rpc`), named by the params' passphrase
+            // (its word checked above); the XLM SAC decoded from its strkey, else `Argument`
             #[cfg(all(feature = "wallet", feature = "soroban"))]
             let soroban = match &p.family_params {
                 Some(FamilyParams::Soroban {
                     passphrase,
                     xlm_sac,
                 }) => {
-                    let uid = text::unhex(&p.chain_uid.to_ascii_lowercase())?;
-                    if scaas_ua::sha256(passphrase.as_bytes()).as_slice() != uid.as_slice() {
-                        return Err(SdkError::Argument);
-                    }
                     let sac = match wallet::families::soroban::holder(xlm_sac) {
                         Some(wallet::families::soroban::Holder::Contract(k)) => k,
                         _ => return Err(SdkError::Argument),

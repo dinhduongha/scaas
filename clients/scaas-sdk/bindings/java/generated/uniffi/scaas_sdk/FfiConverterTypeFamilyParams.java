@@ -16,15 +16,20 @@ public enum FfiConverterTypeFamilyParams implements FfiConverterRustBuffer<Famil
         case 2 -> new FamilyParams.Aptos(FfiConverterByte.INSTANCE.read(buf),
           FfiConverterString.INSTANCE.read(buf)
           );
-        case 3 -> new FamilyParams.Solana(FfiConverterString.INSTANCE.read(buf)
+        case 3 -> new FamilyParams.Solana(FfiConverterString.INSTANCE.read(buf),
+          FfiConverterString.INSTANCE.read(buf)
           );
         case 4 -> new FamilyParams.Soroban(FfiConverterString.INSTANCE.read(buf),
           FfiConverterString.INSTANCE.read(buf)
           );
-        case 5 -> new FamilyParams.Sui(FfiConverterSequenceTypeEndpointConfig.INSTANCE.read(buf),
+        case 5 -> new FamilyParams.Near(FfiConverterString.INSTANCE.read(buf)
+          );
+        case 6 -> new FamilyParams.Algorand(FfiConverterString.INSTANCE.read(buf)
+          );
+        case 7 -> new FamilyParams.Sui(FfiConverterSequenceTypeEndpointConfig.INSTANCE.read(buf),
           FfiConverterTypePolicy.INSTANCE.read(buf)
           );
-        case 6 -> new FamilyParams.Substrate(FfiConverterSequenceTypeEndpointConfig.INSTANCE.read(buf),
+        case 8 -> new FamilyParams.Substrate(FfiConverterSequenceTypeEndpointConfig.INSTANCE.read(buf),
           FfiConverterTypePolicy.INSTANCE.read(buf),
           FfiConverterString.INSTANCE.read(buf),
           FfiConverterShort.INSTANCE.read(buf)
@@ -48,13 +53,20 @@ public enum FfiConverterTypeFamilyParams implements FfiConverterRustBuffer<Famil
             (4L
             + FfiConverterByte.INSTANCE.allocationSize(chainId)
             + FfiConverterString.INSTANCE.allocationSize(_package));
-          case FamilyParams.Solana(var program) ->
+          case FamilyParams.Solana(var program, var genesis) ->
             (4L
-            + FfiConverterString.INSTANCE.allocationSize(program));
+            + FfiConverterString.INSTANCE.allocationSize(program)
+            + FfiConverterString.INSTANCE.allocationSize(genesis));
           case FamilyParams.Soroban(var passphrase, var xlmSac) ->
             (4L
             + FfiConverterString.INSTANCE.allocationSize(passphrase)
             + FfiConverterString.INSTANCE.allocationSize(xlmSac));
+          case FamilyParams.Near(var genesis) ->
+            (4L
+            + FfiConverterString.INSTANCE.allocationSize(genesis));
+          case FamilyParams.Algorand(var genesis) ->
+            (4L
+            + FfiConverterString.INSTANCE.allocationSize(genesis));
           case FamilyParams.Sui(var graphql, var graphqlPolicy) ->
             (4L
             + FfiConverterSequenceTypeEndpointConfig.INSTANCE.allocationSize(graphql)
@@ -84,22 +96,31 @@ public enum FfiConverterTypeFamilyParams implements FfiConverterRustBuffer<Famil
           FfiConverterByte.INSTANCE.write(chainId, buf);
           FfiConverterString.INSTANCE.write(_package, buf);
         }
-        case FamilyParams.Solana(var program) -> {
+        case FamilyParams.Solana(var program, var genesis) -> {
           buf.putInt(3);
           FfiConverterString.INSTANCE.write(program, buf);
+          FfiConverterString.INSTANCE.write(genesis, buf);
         }
         case FamilyParams.Soroban(var passphrase, var xlmSac) -> {
           buf.putInt(4);
           FfiConverterString.INSTANCE.write(passphrase, buf);
           FfiConverterString.INSTANCE.write(xlmSac, buf);
         }
-        case FamilyParams.Sui(var graphql, var graphqlPolicy) -> {
+        case FamilyParams.Near(var genesis) -> {
           buf.putInt(5);
+          FfiConverterString.INSTANCE.write(genesis, buf);
+        }
+        case FamilyParams.Algorand(var genesis) -> {
+          buf.putInt(6);
+          FfiConverterString.INSTANCE.write(genesis, buf);
+        }
+        case FamilyParams.Sui(var graphql, var graphqlPolicy) -> {
+          buf.putInt(7);
           FfiConverterSequenceTypeEndpointConfig.INSTANCE.write(graphql, buf);
           FfiConverterTypePolicy.INSTANCE.write(graphqlPolicy, buf);
         }
         case FamilyParams.Substrate(var rpc, var rpcPolicy, var genesis, var ss58Prefix) -> {
-          buf.putInt(6);
+          buf.putInt(8);
           FfiConverterSequenceTypeEndpointConfig.INSTANCE.write(rpc, buf);
           FfiConverterTypePolicy.INSTANCE.write(rpcPolicy, buf);
           FfiConverterString.INSTANCE.write(genesis, buf);

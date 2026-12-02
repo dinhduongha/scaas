@@ -17066,7 +17066,9 @@ data class ChainProfile (
     var `chainId`: kotlin.ULong?
     , 
     /**
-     * `0x` + 64 hex (NET-ALL-24): every SCaaS EIP-712 domain's salt, pinned on every connection
+     * `0x` + 64 hex (NET-ALL-24): every SCaaS EIP-712 domain's salt, pinned on every connection; NET-ALL-22's word, derived
+     * from the chain's identity: EVM and Hedera from block 0's hash and `chain_id` (the pool checks it); Soroban, Solana, NEAR
+     * and Algorand from the identity `family_params` names, checked at `Sdk::open`
      */
     var `chainUid`: kotlin.String
     , 
@@ -32742,10 +32744,12 @@ sealed class FamilyParams {
     
     /**
      * Solana: the `scaas` program's id (base58 of 32 bytes), under which an owner's SCaaS Account is the `["acct", owner]`
-     * program address (`ua-rs` `families::solana`); the cluster's identity is its genesis hash, `chain_uid`'s 32 bytes
+     * program address (`ua-rs` `families::solana`), and the cluster's identity, its genesis hash (`getGenesisHash`, base58 of
+     * 32 bytes), from which `chain_uid` is derived (NET-ALL-22, checked at `Sdk::open`)
      */
     data class Solana(
-        val `program`: kotlin.String) : FamilyParams()
+        val `program`: kotlin.String, 
+        val `genesis`: kotlin.String) : FamilyParams()
         
     {
         
@@ -32754,12 +32758,39 @@ sealed class FamilyParams {
     }
     
     /**
-     * Soroban: the network passphrase its RPC endpoints name (`getNetwork`; its SHA-256 is `chain_uid`, checked at `Sdk::open`)
-     * and the XLM SAC contract (`C…`), pinned, whose balance entry is a `C…` holder's native XLM (never derived here)
+     * Soroban: the network passphrase its RPC endpoints name (`getNetwork`; its SHA-256, the network id, is the identity
+     * `chain_uid` is derived from, NET-ALL-22, checked at `Sdk::open`) and the XLM SAC contract (`C…`), pinned, whose balance
+     * entry is a `C…` holder's native XLM (never derived here)
      */
     data class Soroban(
         val `passphrase`: kotlin.String, 
         val `xlmSac`: kotlin.String) : FamilyParams()
+        
+    {
+        
+
+        companion object
+    }
+    
+    /**
+     * NEAR: the network's genesis hash (`status` → `genesis_hash`, base58 of 32 bytes), the identity its endpoints name and
+     * `chain_uid` is derived from (NET-ALL-22, checked at `Sdk::open`)
+     */
+    data class Near(
+        val `genesis`: kotlin.String) : FamilyParams()
+        
+    {
+        
+
+        companion object
+    }
+    
+    /**
+     * Algorand: the network's genesis hash (`/v2/transactions/params` → `genesis-hash`, base64 of 32 bytes), the identity its
+     * endpoints name and `chain_uid` is derived from (NET-ALL-22, checked at `Sdk::open`)
+     */
+    data class Algorand(
+        val `genesis`: kotlin.String) : FamilyParams()
         
     {
         
@@ -32829,16 +32860,23 @@ public object FfiConverterTypeFamilyParams : FfiConverterRustBuffer<FamilyParams
                 )
             3 -> FamilyParams.Solana(
                 FfiConverterString.read(buf),
+                FfiConverterString.read(buf),
                 )
             4 -> FamilyParams.Soroban(
                 FfiConverterString.read(buf),
                 FfiConverterString.read(buf),
                 )
-            5 -> FamilyParams.Sui(
+            5 -> FamilyParams.Near(
+                FfiConverterString.read(buf),
+                )
+            6 -> FamilyParams.Algorand(
+                FfiConverterString.read(buf),
+                )
+            7 -> FamilyParams.Sui(
                 FfiConverterSequenceTypeEndpointConfig.read(buf),
                 FfiConverterTypePolicy.read(buf),
                 )
-            6 -> FamilyParams.Substrate(
+            8 -> FamilyParams.Substrate(
                 FfiConverterSequenceTypeEndpointConfig.read(buf),
                 FfiConverterTypePolicy.read(buf),
                 FfiConverterString.read(buf),
@@ -32873,6 +32911,7 @@ public object FfiConverterTypeFamilyParams : FfiConverterRustBuffer<FamilyParams
             (
                 4UL
                 + FfiConverterString.allocationSize(value.`program`)
+                + FfiConverterString.allocationSize(value.`genesis`)
             )
         }
         is FamilyParams.Soroban -> {
@@ -32881,6 +32920,20 @@ public object FfiConverterTypeFamilyParams : FfiConverterRustBuffer<FamilyParams
                 4UL
                 + FfiConverterString.allocationSize(value.`passphrase`)
                 + FfiConverterString.allocationSize(value.`xlmSac`)
+            )
+        }
+        is FamilyParams.Near -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterString.allocationSize(value.`genesis`)
+            )
+        }
+        is FamilyParams.Algorand -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterString.allocationSize(value.`genesis`)
             )
         }
         is FamilyParams.Sui -> {
@@ -32923,6 +32976,7 @@ public object FfiConverterTypeFamilyParams : FfiConverterRustBuffer<FamilyParams
             is FamilyParams.Solana -> {
                 buf.putInt(3)
                 FfiConverterString.write(value.`program`, buf)
+                FfiConverterString.write(value.`genesis`, buf)
                 Unit
             }
             is FamilyParams.Soroban -> {
@@ -32931,14 +32985,24 @@ public object FfiConverterTypeFamilyParams : FfiConverterRustBuffer<FamilyParams
                 FfiConverterString.write(value.`xlmSac`, buf)
                 Unit
             }
-            is FamilyParams.Sui -> {
+            is FamilyParams.Near -> {
                 buf.putInt(5)
+                FfiConverterString.write(value.`genesis`, buf)
+                Unit
+            }
+            is FamilyParams.Algorand -> {
+                buf.putInt(6)
+                FfiConverterString.write(value.`genesis`, buf)
+                Unit
+            }
+            is FamilyParams.Sui -> {
+                buf.putInt(7)
                 FfiConverterSequenceTypeEndpointConfig.write(value.`graphql`, buf)
                 FfiConverterTypePolicy.write(value.`graphqlPolicy`, buf)
                 Unit
             }
             is FamilyParams.Substrate -> {
-                buf.putInt(6)
+                buf.putInt(8)
                 FfiConverterSequenceTypeEndpointConfig.write(value.`rpc`, buf)
                 FfiConverterTypePolicy.write(value.`rpcPolicy`, buf)
                 FfiConverterString.write(value.`genesis`, buf)

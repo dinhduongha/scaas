@@ -16233,7 +16233,9 @@ type ChainProfile struct {
 	Family Family
 	// EVM and Hedera
 	ChainId *uint64
-	// `0x` + 64 hex (NET-ALL-24): every SCaaS EIP-712 domain's salt, pinned on every connection
+	// `0x` + 64 hex (NET-ALL-24): every SCaaS EIP-712 domain's salt, pinned on every connection; NET-ALL-22's word, derived
+	// from the chain's identity: EVM and Hedera from block 0's hash and `chain_id` (the pool checks it); Soroban, Solana, NEAR
+	// and Algorand from the identity `family_params` names, checked at `Sdk::open`
 	ChainUid  string
 	Rpc       []EndpointConfig
 	RpcPolicy Policy
@@ -30994,17 +30996,21 @@ func (e FamilyParamsAptos) Destroy() {
 }
 
 // Solana: the `scaas` program's id (base58 of 32 bytes), under which an owner's SCaaS Account is the `["acct", owner]`
-// program address (`ua-rs` `families::solana`); the cluster's identity is its genesis hash, `chain_uid`'s 32 bytes
+// program address (`ua-rs` `families::solana`), and the cluster's identity, its genesis hash (`getGenesisHash`, base58 of
+// 32 bytes), from which `chain_uid` is derived (NET-ALL-22, checked at `Sdk::open`)
 type FamilyParamsSolana struct {
 	Program string
+	Genesis string
 }
 
 func (e FamilyParamsSolana) Destroy() {
 	FfiDestroyerString{}.Destroy(e.Program)
+	FfiDestroyerString{}.Destroy(e.Genesis)
 }
 
-// Soroban: the network passphrase its RPC endpoints name (`getNetwork`; its SHA-256 is `chain_uid`, checked at `Sdk::open`)
-// and the XLM SAC contract (`C…`), pinned, whose balance entry is a `C…` holder's native XLM (never derived here)
+// Soroban: the network passphrase its RPC endpoints name (`getNetwork`; its SHA-256, the network id, is the identity
+// `chain_uid` is derived from, NET-ALL-22, checked at `Sdk::open`) and the XLM SAC contract (`C…`), pinned, whose balance
+// entry is a `C…` holder's native XLM (never derived here)
 type FamilyParamsSoroban struct {
 	Passphrase string
 	XlmSac     string
@@ -31013,6 +31019,26 @@ type FamilyParamsSoroban struct {
 func (e FamilyParamsSoroban) Destroy() {
 	FfiDestroyerString{}.Destroy(e.Passphrase)
 	FfiDestroyerString{}.Destroy(e.XlmSac)
+}
+
+// NEAR: the network's genesis hash (`status` → `genesis_hash`, base58 of 32 bytes), the identity its endpoints name and
+// `chain_uid` is derived from (NET-ALL-22, checked at `Sdk::open`)
+type FamilyParamsNear struct {
+	Genesis string
+}
+
+func (e FamilyParamsNear) Destroy() {
+	FfiDestroyerString{}.Destroy(e.Genesis)
+}
+
+// Algorand: the network's genesis hash (`/v2/transactions/params` → `genesis-hash`, base64 of 32 bytes), the identity its
+// endpoints name and `chain_uid` is derived from (NET-ALL-22, checked at `Sdk::open`)
+type FamilyParamsAlgorand struct {
+	Genesis string
+}
+
+func (e FamilyParamsAlgorand) Destroy() {
+	FfiDestroyerString{}.Destroy(e.Genesis)
 }
 
 // Sui: the GraphQL endpoints the reads go to, with their policy (public fullnodes refuse JSON-RPC, docs/networks/sui.md
@@ -31080,6 +31106,7 @@ func (FfiConverterFamilyParams) Read(reader io.Reader) FamilyParams {
 	case 3:
 		return FamilyParamsSolana{
 			FfiConverterStringINSTANCE.Read(reader),
+			FfiConverterStringINSTANCE.Read(reader),
 		}
 	case 4:
 		return FamilyParamsSoroban{
@@ -31087,11 +31114,19 @@ func (FfiConverterFamilyParams) Read(reader io.Reader) FamilyParams {
 			FfiConverterStringINSTANCE.Read(reader),
 		}
 	case 5:
+		return FamilyParamsNear{
+			FfiConverterStringINSTANCE.Read(reader),
+		}
+	case 6:
+		return FamilyParamsAlgorand{
+			FfiConverterStringINSTANCE.Read(reader),
+		}
+	case 7:
 		return FamilyParamsSui{
 			FfiConverterSequenceEndpointConfigINSTANCE.Read(reader),
 			FfiConverterPolicyINSTANCE.Read(reader),
 		}
-	case 6:
+	case 8:
 		return FamilyParamsSubstrate{
 			FfiConverterSequenceEndpointConfigINSTANCE.Read(reader),
 			FfiConverterPolicyINSTANCE.Read(reader),
@@ -31119,16 +31154,23 @@ func (FfiConverterFamilyParams) Write(writer io.Writer, value FamilyParams) {
 	case FamilyParamsSolana:
 		writeInt32(writer, 3)
 		FfiConverterStringINSTANCE.Write(writer, variant_value.Program)
+		FfiConverterStringINSTANCE.Write(writer, variant_value.Genesis)
 	case FamilyParamsSoroban:
 		writeInt32(writer, 4)
 		FfiConverterStringINSTANCE.Write(writer, variant_value.Passphrase)
 		FfiConverterStringINSTANCE.Write(writer, variant_value.XlmSac)
-	case FamilyParamsSui:
+	case FamilyParamsNear:
 		writeInt32(writer, 5)
+		FfiConverterStringINSTANCE.Write(writer, variant_value.Genesis)
+	case FamilyParamsAlgorand:
+		writeInt32(writer, 6)
+		FfiConverterStringINSTANCE.Write(writer, variant_value.Genesis)
+	case FamilyParamsSui:
+		writeInt32(writer, 7)
 		FfiConverterSequenceEndpointConfigINSTANCE.Write(writer, variant_value.Graphql)
 		FfiConverterPolicyINSTANCE.Write(writer, variant_value.GraphqlPolicy)
 	case FamilyParamsSubstrate:
-		writeInt32(writer, 6)
+		writeInt32(writer, 8)
 		FfiConverterSequenceEndpointConfigINSTANCE.Write(writer, variant_value.Rpc)
 		FfiConverterPolicyINSTANCE.Write(writer, variant_value.RpcPolicy)
 		FfiConverterStringINSTANCE.Write(writer, variant_value.Genesis)

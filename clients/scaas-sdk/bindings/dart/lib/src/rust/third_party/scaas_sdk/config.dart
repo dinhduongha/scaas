@@ -24,7 +24,9 @@ class ChainProfile {
   /// EVM and Hedera
   final BigInt? chainId;
 
-  /// `0x` + 64 hex (NET-ALL-24): every SCaaS EIP-712 domain's salt, pinned on every connection
+  /// `0x` + 64 hex (NET-ALL-24): every SCaaS EIP-712 domain's salt, pinned on every connection; NET-ALL-22's word, derived
+  /// from the chain's identity: EVM and Hedera from block 0's hash and `chain_id` (the pool checks it); Soroban, Solana, NEAR
+  /// and Algorand from the identity `family_params` names, checked at `Sdk::open`
   final String chainUid;
   final List<EndpointConfig> rpc;
   final Policy rpcPolicy;
@@ -235,16 +237,30 @@ sealed class FamilyParams with _$FamilyParams {
   }) = FamilyParams_Aptos;
 
   /// Solana: the `scaas` program's id (base58 of 32 bytes), under which an owner's SCaaS Account is the `["acct", owner]`
-  /// program address (`ua-rs` `families::solana`); the cluster's identity is its genesis hash, `chain_uid`'s 32 bytes
-  const factory FamilyParams.solana({required String program}) =
-      FamilyParams_Solana;
+  /// program address (`ua-rs` `families::solana`), and the cluster's identity, its genesis hash (`getGenesisHash`, base58 of
+  /// 32 bytes), from which `chain_uid` is derived (NET-ALL-22, checked at `Sdk::open`)
+  const factory FamilyParams.solana({
+    required String program,
+    required String genesis,
+  }) = FamilyParams_Solana;
 
-  /// Soroban: the network passphrase its RPC endpoints name (`getNetwork`; its SHA-256 is `chain_uid`, checked at `Sdk::open`)
-  /// and the XLM SAC contract (`C…`), pinned, whose balance entry is a `C…` holder's native XLM (never derived here)
+  /// Soroban: the network passphrase its RPC endpoints name (`getNetwork`; its SHA-256, the network id, is the identity
+  /// `chain_uid` is derived from, NET-ALL-22, checked at `Sdk::open`) and the XLM SAC contract (`C…`), pinned, whose balance
+  /// entry is a `C…` holder's native XLM (never derived here)
   const factory FamilyParams.soroban({
     required String passphrase,
     required String xlmSac,
   }) = FamilyParams_Soroban;
+
+  /// NEAR: the network's genesis hash (`status` → `genesis_hash`, base58 of 32 bytes), the identity its endpoints name and
+  /// `chain_uid` is derived from (NET-ALL-22, checked at `Sdk::open`)
+  const factory FamilyParams.near({required String genesis}) =
+      FamilyParams_Near;
+
+  /// Algorand: the network's genesis hash (`/v2/transactions/params` → `genesis-hash`, base64 of 32 bytes), the identity its
+  /// endpoints name and `chain_uid` is derived from (NET-ALL-22, checked at `Sdk::open`)
+  const factory FamilyParams.algorand({required String genesis}) =
+      FamilyParams_Algorand;
 
   /// Sui: the GraphQL endpoints the reads go to, with their policy (public fullnodes refuse JSON-RPC, docs/networks/sui.md
   /// §14; the chain profile's `rpc` are the JSON-RPC endpoints), each named by `chain_uid`, the genesis checkpoint's digest, whose

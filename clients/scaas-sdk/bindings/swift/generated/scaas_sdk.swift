@@ -10440,7 +10440,9 @@ public struct ChainProfile: Equatable, Hashable {
      */
     public var chainId: UInt64?
     /**
-     * `0x` + 64 hex (NET-ALL-24): every SCaaS EIP-712 domain's salt, pinned on every connection
+     * `0x` + 64 hex (NET-ALL-24): every SCaaS EIP-712 domain's salt, pinned on every connection; NET-ALL-22's word, derived
+     * from the chain's identity: EVM and Hedera from block 0's hash and `chain_id` (the pool checks it); Soroban, Solana, NEAR
+     * and Algorand from the identity `family_params` names, checked at `Sdk::open`
      */
     public var chainUid: String
     public var rpc: [EndpointConfig]
@@ -10533,7 +10535,9 @@ public struct ChainProfile: Equatable, Hashable {
          * EVM and Hedera
          */chainId: UInt64?, 
         /**
-         * `0x` + 64 hex (NET-ALL-24): every SCaaS EIP-712 domain's salt, pinned on every connection
+         * `0x` + 64 hex (NET-ALL-24): every SCaaS EIP-712 domain's salt, pinned on every connection; NET-ALL-22's word, derived
+         * from the chain's identity: EVM and Hedera from block 0's hash and `chain_id` (the pool checks it); Soroban, Solana, NEAR
+         * and Algorand from the identity `family_params` names, checked at `Sdk::open`
          */chainUid: String, rpc: [EndpointConfig], rpcPolicy: Policy, 
         /**
          * scaas-node gateways; empty: no gateway path on this chain
@@ -29253,15 +29257,29 @@ public enum FamilyParams: Equatable, Hashable {
     )
     /**
      * Solana: the `scaas` program's id (base58 of 32 bytes), under which an owner's SCaaS Account is the `["acct", owner]`
-     * program address (`ua-rs` `families::solana`); the cluster's identity is its genesis hash, `chain_uid`'s 32 bytes
+     * program address (`ua-rs` `families::solana`), and the cluster's identity, its genesis hash (`getGenesisHash`, base58 of
+     * 32 bytes), from which `chain_uid` is derived (NET-ALL-22, checked at `Sdk::open`)
      */
-    case solana(program: String
+    case solana(program: String, genesis: String
     )
     /**
-     * Soroban: the network passphrase its RPC endpoints name (`getNetwork`; its SHA-256 is `chain_uid`, checked at `Sdk::open`)
-     * and the XLM SAC contract (`C…`), pinned, whose balance entry is a `C…` holder's native XLM (never derived here)
+     * Soroban: the network passphrase its RPC endpoints name (`getNetwork`; its SHA-256, the network id, is the identity
+     * `chain_uid` is derived from, NET-ALL-22, checked at `Sdk::open`) and the XLM SAC contract (`C…`), pinned, whose balance
+     * entry is a `C…` holder's native XLM (never derived here)
      */
     case soroban(passphrase: String, xlmSac: String
+    )
+    /**
+     * NEAR: the network's genesis hash (`status` → `genesis_hash`, base58 of 32 bytes), the identity its endpoints name and
+     * `chain_uid` is derived from (NET-ALL-22, checked at `Sdk::open`)
+     */
+    case near(genesis: String
+    )
+    /**
+     * Algorand: the network's genesis hash (`/v2/transactions/params` → `genesis-hash`, base64 of 32 bytes), the identity its
+     * endpoints name and `chain_uid` is derived from (NET-ALL-22, checked at `Sdk::open`)
+     */
+    case algorand(genesis: String
     )
     /**
      * Sui: the GraphQL endpoints the reads go to, with their policy (public fullnodes refuse JSON-RPC, docs/networks/sui.md
@@ -29305,16 +29323,22 @@ public struct FfiConverterTypeFamilyParams: FfiConverterRustBuffer {
         case 2: return .aptos(chainId: try FfiConverterUInt8.read(from: &buf), package: try FfiConverterString.read(from: &buf)
         )
         
-        case 3: return .solana(program: try FfiConverterString.read(from: &buf)
+        case 3: return .solana(program: try FfiConverterString.read(from: &buf), genesis: try FfiConverterString.read(from: &buf)
         )
         
         case 4: return .soroban(passphrase: try FfiConverterString.read(from: &buf), xlmSac: try FfiConverterString.read(from: &buf)
         )
         
-        case 5: return .sui(graphql: try FfiConverterSequenceTypeEndpointConfig.read(from: &buf), graphqlPolicy: try FfiConverterTypePolicy.read(from: &buf)
+        case 5: return .near(genesis: try FfiConverterString.read(from: &buf)
         )
         
-        case 6: return .substrate(rpc: try FfiConverterSequenceTypeEndpointConfig.read(from: &buf), rpcPolicy: try FfiConverterTypePolicy.read(from: &buf), genesis: try FfiConverterString.read(from: &buf), ss58Prefix: try FfiConverterUInt16.read(from: &buf)
+        case 6: return .algorand(genesis: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 7: return .sui(graphql: try FfiConverterSequenceTypeEndpointConfig.read(from: &buf), graphqlPolicy: try FfiConverterTypePolicy.read(from: &buf)
+        )
+        
+        case 8: return .substrate(rpc: try FfiConverterSequenceTypeEndpointConfig.read(from: &buf), rpcPolicy: try FfiConverterTypePolicy.read(from: &buf), genesis: try FfiConverterString.read(from: &buf), ss58Prefix: try FfiConverterUInt16.read(from: &buf)
         )
         
         default: throw UniffiInternalError.unexpectedEnumCase
@@ -29340,9 +29364,10 @@ public struct FfiConverterTypeFamilyParams: FfiConverterRustBuffer {
             FfiConverterString.write(package, into: &buf)
             
         
-        case let .solana(program):
+        case let .solana(program,genesis):
             writeInt(&buf, Int32(3))
             FfiConverterString.write(program, into: &buf)
+            FfiConverterString.write(genesis, into: &buf)
             
         
         case let .soroban(passphrase,xlmSac):
@@ -29351,14 +29376,24 @@ public struct FfiConverterTypeFamilyParams: FfiConverterRustBuffer {
             FfiConverterString.write(xlmSac, into: &buf)
             
         
-        case let .sui(graphql,graphqlPolicy):
+        case let .near(genesis):
             writeInt(&buf, Int32(5))
+            FfiConverterString.write(genesis, into: &buf)
+            
+        
+        case let .algorand(genesis):
+            writeInt(&buf, Int32(6))
+            FfiConverterString.write(genesis, into: &buf)
+            
+        
+        case let .sui(graphql,graphqlPolicy):
+            writeInt(&buf, Int32(7))
             FfiConverterSequenceTypeEndpointConfig.write(graphql, into: &buf)
             FfiConverterTypePolicy.write(graphqlPolicy, into: &buf)
             
         
         case let .substrate(rpc,rpcPolicy,genesis,ss58Prefix):
-            writeInt(&buf, Int32(6))
+            writeInt(&buf, Int32(8))
             FfiConverterSequenceTypeEndpointConfig.write(rpc, into: &buf)
             FfiConverterTypePolicy.write(rpcPolicy, into: &buf)
             FfiConverterString.write(genesis, into: &buf)

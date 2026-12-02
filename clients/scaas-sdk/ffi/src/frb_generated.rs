@@ -20795,8 +20795,9 @@ const _: fn() = || {
             let _: u8 = chain_id;
             let _: String = package;
         }
-        scaas_sdk::config::FamilyParams::Solana { program } => {
+        scaas_sdk::config::FamilyParams::Solana { program, genesis } => {
             let _: String = program;
+            let _: String = genesis;
         }
         scaas_sdk::config::FamilyParams::Soroban {
             passphrase,
@@ -20804,6 +20805,12 @@ const _: fn() = || {
         } => {
             let _: String = passphrase;
             let _: String = xlm_sac;
+        }
+        scaas_sdk::config::FamilyParams::Near { genesis } => {
+            let _: String = genesis;
+        }
+        scaas_sdk::config::FamilyParams::Algorand { genesis } => {
+            let _: String = genesis;
         }
         scaas_sdk::config::FamilyParams::Sui {
             graphql,
@@ -24842,8 +24849,10 @@ impl SseDecode for scaas_sdk::config::FamilyParams {
             }
             2 => {
                 let mut var_program = <String>::sse_decode(deserializer);
+                let mut var_genesis = <String>::sse_decode(deserializer);
                 return scaas_sdk::config::FamilyParams::Solana {
                     program: var_program,
+                    genesis: var_genesis,
                 };
             }
             3 => {
@@ -24855,6 +24864,18 @@ impl SseDecode for scaas_sdk::config::FamilyParams {
                 };
             }
             4 => {
+                let mut var_genesis = <String>::sse_decode(deserializer);
+                return scaas_sdk::config::FamilyParams::Near {
+                    genesis: var_genesis,
+                };
+            }
+            5 => {
+                let mut var_genesis = <String>::sse_decode(deserializer);
+                return scaas_sdk::config::FamilyParams::Algorand {
+                    genesis: var_genesis,
+                };
+            }
+            6 => {
                 let mut var_graphql =
                     <Vec<scaas_sdk::config::EndpointConfig>>::sse_decode(deserializer);
                 let mut var_graphqlPolicy = <crate::api::Policy>::sse_decode(deserializer);
@@ -24863,7 +24884,7 @@ impl SseDecode for scaas_sdk::config::FamilyParams {
                     graphql_policy: var_graphqlPolicy,
                 };
             }
-            5 => {
+            7 => {
                 let mut var_rpc =
                     <Vec<scaas_sdk::config::EndpointConfig>>::sse_decode(deserializer);
                 let mut var_rpcPolicy = <crate::api::Policy>::sse_decode(deserializer);
@@ -33665,9 +33686,12 @@ impl flutter_rust_bridge::IntoDart for FrbWrapper<scaas_sdk::config::FamilyParam
                 package.into_into_dart().into_dart(),
             ]
             .into_dart(),
-            scaas_sdk::config::FamilyParams::Solana { program } => {
-                [2.into_dart(), program.into_into_dart().into_dart()].into_dart()
-            }
+            scaas_sdk::config::FamilyParams::Solana { program, genesis } => [
+                2.into_dart(),
+                program.into_into_dart().into_dart(),
+                genesis.into_into_dart().into_dart(),
+            ]
+            .into_dart(),
             scaas_sdk::config::FamilyParams::Soroban {
                 passphrase,
                 xlm_sac,
@@ -33677,11 +33701,17 @@ impl flutter_rust_bridge::IntoDart for FrbWrapper<scaas_sdk::config::FamilyParam
                 xlm_sac.into_into_dart().into_dart(),
             ]
             .into_dart(),
+            scaas_sdk::config::FamilyParams::Near { genesis } => {
+                [4.into_dart(), genesis.into_into_dart().into_dart()].into_dart()
+            }
+            scaas_sdk::config::FamilyParams::Algorand { genesis } => {
+                [5.into_dart(), genesis.into_into_dart().into_dart()].into_dart()
+            }
             scaas_sdk::config::FamilyParams::Sui {
                 graphql,
                 graphql_policy,
             } => [
-                4.into_dart(),
+                6.into_dart(),
                 graphql.into_into_dart().into_dart(),
                 graphql_policy.into_into_dart().into_dart(),
             ]
@@ -33692,7 +33722,7 @@ impl flutter_rust_bridge::IntoDart for FrbWrapper<scaas_sdk::config::FamilyParam
                 genesis,
                 ss58_prefix,
             } => [
-                5.into_dart(),
+                7.into_dart(),
                 rpc.into_into_dart().into_dart(),
                 rpc_policy.into_into_dart().into_dart(),
                 genesis.into_into_dart().into_dart(),
@@ -40440,9 +40470,10 @@ impl SseEncode for scaas_sdk::config::FamilyParams {
                 <u8>::sse_encode(chain_id, serializer);
                 <String>::sse_encode(package, serializer);
             }
-            scaas_sdk::config::FamilyParams::Solana { program } => {
+            scaas_sdk::config::FamilyParams::Solana { program, genesis } => {
                 <i32>::sse_encode(2, serializer);
                 <String>::sse_encode(program, serializer);
+                <String>::sse_encode(genesis, serializer);
             }
             scaas_sdk::config::FamilyParams::Soroban {
                 passphrase,
@@ -40452,11 +40483,19 @@ impl SseEncode for scaas_sdk::config::FamilyParams {
                 <String>::sse_encode(passphrase, serializer);
                 <String>::sse_encode(xlm_sac, serializer);
             }
+            scaas_sdk::config::FamilyParams::Near { genesis } => {
+                <i32>::sse_encode(4, serializer);
+                <String>::sse_encode(genesis, serializer);
+            }
+            scaas_sdk::config::FamilyParams::Algorand { genesis } => {
+                <i32>::sse_encode(5, serializer);
+                <String>::sse_encode(genesis, serializer);
+            }
             scaas_sdk::config::FamilyParams::Sui {
                 graphql,
                 graphql_policy,
             } => {
-                <i32>::sse_encode(4, serializer);
+                <i32>::sse_encode(6, serializer);
                 <Vec<scaas_sdk::config::EndpointConfig>>::sse_encode(graphql, serializer);
                 <crate::api::Policy>::sse_encode(graphql_policy, serializer);
             }
@@ -40466,7 +40505,7 @@ impl SseEncode for scaas_sdk::config::FamilyParams {
                 genesis,
                 ss58_prefix,
             } => {
-                <i32>::sse_encode(5, serializer);
+                <i32>::sse_encode(7, serializer);
                 <Vec<scaas_sdk::config::EndpointConfig>>::sse_encode(rpc, serializer);
                 <crate::api::Policy>::sse_encode(rpc_policy, serializer);
                 <String>::sse_encode(genesis, serializer);

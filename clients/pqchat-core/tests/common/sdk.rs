@@ -59,6 +59,24 @@ pub fn uid() -> String {
     fake_chain::uid_of(&hex(&[7; 32]))
 }
 
+/// The word of block 0 `genesis` under `chain_id` (NET-ALL-22).
+pub fn uid_on(genesis: &str, chain_id: u64) -> String {
+    let g: [u8; 32] = alloy::hex::decode(genesis.trim_start_matches("0x"))
+        .unwrap()
+        .try_into()
+        .unwrap();
+    format!(
+        "0x{}",
+        alloy::hex::encode(scaas_ua::chain_uid(&g, chain_id))
+    )
+}
+
+/// The test chain profile's word (`fuji-testnet`, chain id 43113, on the same block 0 `[7; 32]`): one word names one chain.
+#[allow(dead_code)]
+pub fn testnet_uid() -> String {
+    uid_on(&hex(&[7; 32]), TESTNET_ID)
+}
+
 /// The chain profile over `rpc` of the fake chain whose block 0 hash is `genesis`: its `chain_uid` the word it derives.
 pub fn chain_profile(rpc: Vec<EndpointConfig>, genesis: String) -> ChainProfile {
     ChainProfile {
@@ -112,6 +130,8 @@ pub async fn sdk_on(rpc: Vec<EndpointConfig>, genesis: String) -> (Arc<Sdk>, Str
     let mut testnet = chain_profile(rpc.clone(), genesis.clone());
     testnet.key = TESTNET.into();
     testnet.chain_id = Some(TESTNET_ID);
+    // its own word: the same block 0 under chain id 43113 (NET-ALL-22; one word names one chain)
+    testnet.chain_uid = uid_on(&genesis, TESTNET_ID);
     let s = Sdk::open(SdkConfig {
         chain_profiles: vec![chain_profile(rpc, genesis), testnet],
         store: Vaults::new(),

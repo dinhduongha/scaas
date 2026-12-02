@@ -1801,7 +1801,8 @@ fn deploy_line(rpc: &str, chain_id: u64) -> (Value, String) {
 
 /// Controller call 2026-11-22 (CLI-PQV-15, F2): PqVault's dedicated path on a registry line of two generations (its own
 /// anvil at anvil's chain id 31337: the SDK takes the head as final only there, owner 2026-11-23, T26 B-22; chain 31930
-/// before 2026-11-27). The chain profile `g2` binds generation 2, `g1` generation 1, where the FN-DSA-512 UA and the `msig` M of it and a
+/// before 2026-11-27). The chain profile `g2` binds generation 2, `g1` generation 1 (each in its own SDK: one word names one
+/// chain, NET-ALL-25), where the FN-DSA-512 UA and the `msig` M of it and a
 /// native EVM key are registered (generation 2 holds neither). Through `g2`: M's chain-bound record is signed with its native
 /// member over `UAAuth` in generation 1's domain (M's holder), generation 2's `requireAuthorized` forwards it there and
 /// accepts it, and `verify_pqvault_record` agrees; the native key signing alone is generation 2's (its own check); the same
@@ -1832,7 +1833,10 @@ async fn pqvault_records_on_a_two_generation_line() {
     p1.key = "g1".into();
     let mut p2 = profile_of(&rpc, CHAIN, &gen2, &factory);
     p2.key = "g2".into();
-    let d = device_with(&rpc, vec![p1, p2], REPO).await;
+    // one chain, one word (NET-ALL-25, NET-ALL-22): the two generations' chain profiles share the chain's `chain_uid`, so
+    // each is opened in its own SDK over the same words (`d` through g1, `d2` through g2)
+    let d = device_with(&rpc, vec![p1], REPO).await;
+    let d2 = device_with(&rpc, vec![p2], REPO).await;
     let ka = KeyRef::Ua {
         seed: d.seed.clone(),
         kind: FNDSA512,
@@ -2002,13 +2006,51 @@ async fn pqvault_records_on_a_two_generation_line() {
         chain: chain.into(),
         purpose: None,
     };
-    let ms = KeyRef::Msig {
-        ua: m.clone(),
-        slots: slots.clone(),
+    // the same keys in `d2`'s vault (the same words under its own seed id)
+    let re = |k: &KeyRef| match k {
+        KeyRef::Ua {
+            kind,
+            account,
+            index,
+            ..
+        } => KeyRef::Ua {
+            seed: d2.seed.clone(),
+            kind: *kind,
+            account: *account,
+            index: *index,
+        },
+        KeyRef::Native { network, index, .. } => KeyRef::Native {
+            seed: d2.seed.clone(),
+            network: network.clone(),
+            index: *index,
+        },
+        _ => unreachable!(),
     };
+    let native2 = re(&native);
+    let slots2: Vec<MsigSlot> = slots
+        .iter()
+        .map(|x| match x {
+            MsigSlot::Member { index, key } => MsigSlot::Member {
+                index: *index,
+                key: re(key),
+            },
+            _ => unreachable!(),
+        })
+        .collect();
+    let ms2 = KeyRef::Msig {
+        ua: m.clone(),
+        slots: slots2.clone(),
+    };
+    // generation 1's own native record through g1 (`d`), signed before g2's core opens (one live core per app's labels)
+    let s1 = core
+        .sign_pqvault_record(native.clone(), cb("g1"), None, tb.clone())
+        .await
+        .unwrap();
+    drop(core);
+    let core2 = PqVault::scope(&d2.sdk).unwrap();
     // M, chain-bound through generation 2: its native member in generation 1's domain
-    let sm = core
-        .sign_pqvault_record(ms.clone(), cb("g2"), None, tb.clone())
+    let sm = core2
+        .sign_pqvault_record(ms2.clone(), cb("g2"), None, tb.clone())
         .await
         .unwrap();
     assert!(
@@ -2019,11 +2061,11 @@ async fn pqvault_records_on_a_two_generation_line() {
         !accepts(&gen2, "requireAuthorized", &m, &hex(&p_v.0), &twin(&sm)),
         "the twin"
     );
-    assert!(core
+    assert!(core2
         .verify_pqvault_record("g2".into(), m.clone(), cb("g2"), tb.clone(), app_sig(&sm))
         .await
         .unwrap());
-    assert!(!core
+    assert!(!core2
         .verify_pqvault_record(
             "g2".into(),
             m.clone(),
@@ -2034,22 +2076,18 @@ async fn pqvault_records_on_a_two_generation_line() {
         .await
         .unwrap());
     // the native key alone, chain-bound: generation 2's own domain; through g1 generation 1's, which generation 2 refuses
-    let sn = core
-        .sign_pqvault_record(native.clone(), cb("g2"), None, tb.clone())
+    let sn = core2
+        .sign_pqvault_record(native2.clone(), cb("g2"), None, tb.clone())
         .await
         .unwrap();
     assert!(
         accepts(&gen2, "requireAuthorized", &nid, &hex(&p_v.0), &sn),
         "a native id in generation 2's domain"
     );
-    assert!(core
+    assert!(core2
         .verify_pqvault_record("g2".into(), nid.clone(), cb("g2"), tb.clone(), app_sig(&sn))
         .await
         .unwrap());
-    let s1 = core
-        .sign_pqvault_record(native.clone(), cb("g1"), None, tb.clone())
-        .await
-        .unwrap();
     assert_ne!(s1.signature, sn.signature);
     assert!(
         accepts(&gen1, "requireAuthorized", &nid, &hex(&p_v.0), &s1),
@@ -2060,8 +2098,8 @@ async fn pqvault_records_on_a_two_generation_line() {
         "generation 1's domain refused by generation 2"
     );
     // M's portable record, its records named on g2: requirePortableApp forwards it to the holder
-    let sp = core
-        .sign_pqvault_record(ms, AppPath::Portable, Some("g2".into()), tv.clone())
+    let sp = core2
+        .sign_pqvault_record(ms2, AppPath::Portable, Some("g2".into()), tv.clone())
         .await
         .unwrap();
     assert!(accepts(
@@ -2075,7 +2113,7 @@ async fn pqvault_records_on_a_two_generation_line() {
         !accepts(&gen2, "requirePortableApp", &m, &hex(&app_id.0), &twin(&sp)),
         "the twin"
     );
-    assert!(core
+    assert!(core2
         .verify_pqvault_record("g2".into(), m.clone(), AppPath::Portable, tv, app_sig(&sp))
         .await
         .unwrap());
@@ -2096,7 +2134,7 @@ async fn pqvault_records_on_a_two_generation_line() {
     // a generic app's scope (PqVault's purpose is its dedicated path's only)
     let gen_app = format!("0x{}", "5a".repeat(32));
     let gc = scaas_sdk::app_core::AppCore::new(
-        d.sdk.clone(),
+        d2.sdk.clone(),
         scaas_sdk::app_core::AppDesc {
             app_id: Some(gen_app.clone()),
             name: "E2E App".into(),
@@ -2114,7 +2152,7 @@ async fn pqvault_records_on_a_two_generation_line() {
     )
     .0);
     let gn = gc
-        .sign_app_record(native.clone(), cb("g2"), note.clone())
+        .sign_app_record(native2.clone(), cb("g2"), note.clone())
         .await
         .unwrap();
     assert!(
@@ -2151,6 +2189,7 @@ async fn pqvault_records_on_a_two_generation_line() {
     // F2, (120)), signed by both slots of the stored structure. Threshold 2 -> 1 lets the native member authorize alone: M is
     // no longer PQ-eligible, which the chain refuses (UA-6 U3, `msigBound`'s `UAPqzHolder`), its reason kept (decision (161))
     // `pq`: the PQ member's weight (the native one weighs 1)
+    let acc2 = d2.sdk.account();
     let update = |pq: u16, threshold: u16| {
         let mut members = st.members.clone();
         for m in members.iter_mut().filter(|m| m.kind == FNDSA512) {
@@ -2158,30 +2197,30 @@ async fn pqvault_records_on_a_two_generation_line() {
         }
         let structure = msig_structure(members, threshold).unwrap();
         let block: u64 = cast(&["block-number", "--rpc-url", &rpc]).parse().unwrap();
-        acc.prepare_update_msig(scaas_sdk::account::UpdateMsig {
+        acc2.prepare_update_msig(scaas_sdk::account::UpdateMsig {
             chain: "g2".into(),
             ua: m.clone(),
             structure,
             enabled: vec![0, 1],
             valid_until_block: block + 100,
-            slots: slots.clone(),
-            payer: d.payer.clone(),
+            slots: slots2.clone(),
+            payer: d2.payer.clone(),
             verifier: false,
             family_without_update: false,
         })
     };
     let plan = update(1, 1).await.unwrap();
-    let e = acc.quote_registry_write(plan.write).await.unwrap_err();
+    let e = acc2.quote_registry_write(plan.write).await.unwrap_err();
     assert!(
         format!("{e:?}").contains("UAPqzHolder") || format!("{e:?}").contains("5c98ad17"),
         "the chain's reason: {e:?}"
     );
     // the twin: the PQ member weighs 2, threshold 2: every quorum holds it, M stays PQ-eligible
     let plan = update(2, 2).await.unwrap();
-    let q = acc.quote_registry_write(plan.write.clone()).await.unwrap();
-    let op = acc.submit_registry_write(plan.write, q).await.unwrap();
-    assert!(matches!(follow(&d.sdk, op).await, OpState::Landed { .. }));
-    let st = acc.msig_state("g2".into(), m.clone()).await.unwrap();
+    let q = acc2.quote_registry_write(plan.write.clone()).await.unwrap();
+    let op = acc2.submit_registry_write(plan.write, q).await.unwrap();
+    assert!(matches!(follow(&d2.sdk, op).await, OpState::Landed { .. }));
+    let st = acc2.msig_state("g2".into(), m.clone()).await.unwrap();
     assert!(st.version == 1 && st.active, "{st:?}");
     say("M's updateMsig with its native member landed at generation 1");
 }

@@ -123,6 +123,15 @@ enum Fam {
     Solana(SolanaFam),
     Soroban(SorobanFam),
     Sui(SuiFam),
+    Near(GenesisFam),
+    Algorand(GenesisFam),
+}
+
+/// NEAR's genesis hash (base58) or Algorand's (base64): the identity `chain_uid` is derived from (NET-ALL-22).
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct GenesisFam {
+    genesis: String,
 }
 
 #[derive(Deserialize)]
@@ -144,6 +153,7 @@ struct SorobanFam {
 #[serde(deny_unknown_fields)]
 struct SolanaFam {
     program: String,
+    genesis: String,
 }
 
 #[derive(Deserialize)]
@@ -177,7 +187,12 @@ fn fam(f: Fam) -> FamilyParams {
             chain_id: a.chain_id,
             package: a.package,
         },
-        Fam::Solana(s) => FamilyParams::Solana { program: s.program },
+        Fam::Solana(s) => FamilyParams::Solana {
+            program: s.program,
+            genesis: s.genesis,
+        },
+        Fam::Near(n) => FamilyParams::Near { genesis: n.genesis },
+        Fam::Algorand(a) => FamilyParams::Algorand { genesis: a.genesis },
         Fam::Soroban(s) => FamilyParams::Soroban {
             passphrase: s.passphrase,
             xlm_sac: s.xlm_sac,
@@ -355,7 +370,9 @@ mod tests {
     }
     const COSMOS: &str = r#"{"cosmos":{"chain_id":"scaas-local-1","rest":[{"url":"http://127.0.0.1:1","label":"r"},{"url":"http://127.0.0.1:2","label":"s"}],"rest_policy":"strict_majority","denom":"uscaas","prefix":"wasm"}}"#;
     const APTOS: &str = r#"{"aptos":{"chain_id":4,"package":"0x00000000000000000000000000000000000000000000000000000000000000aa"}}"#;
-    const SOLANA: &str = r#"{"solana":{"program":"7DYCAhqwQSKqqL1h8V1XmY1BTcMWxrASQYKNMy87jeg3"}}"#;
+    /// The genesis hash `00 … 1f` in base58, and its word: chain_uid.json's `solana-kat` row (NET-ALL-22).
+    const SOLANA: &str = r#"{"solana":{"program":"7DYCAhqwQSKqqL1h8V1XmY1BTcMWxrASQYKNMy87jeg3","genesis":"1thX6LZfHDZZKUs92febYZhYRcXddmzfzF2NvTkPNE"}}"#;
+    const SOLANA_UID: &str = "0x6e535a2187d121e2de7435660d0362247b9c298a748da5e113f3ead96029ca71";
     const SUI: &str = r#"{"sui":{"graphql":[{"url":"http://127.0.0.1:1","label":"g"},{"url":"http://127.0.0.1:2","label":"h"}],"graphql_policy":"strict_majority"}}"#;
 
     /// A chain profile states its finality, the tag or a depth (owner 2026-11-22, ETC dropped, decisions CLI-SDK-32: no chain without
@@ -409,6 +426,23 @@ mod tests {
             Some(scaas_sdk::FamilyParams::Sui { graphql, graphql_policy: Policy::StrictMajority })
                 if graphql.len() == 2 && graphql[1].label.as_deref() == Some("h")
         ));
+        // chain-uid-derived T7a: the identities NET-ALL-22's word is derived from
+        for (params, family, want) in [
+            (r#"{"near":{"genesis":"n"}}"#, "Near", "n"),
+            (r#"{"algorand":{"genesis":"a"}}"#, "Algorand", "a"),
+            (r#"{"solana":{"program":"p","genesis":"s"}}"#, "Solana", "s"),
+        ] {
+            let p = parse_chain_profiles(&fam(params, family)).unwrap();
+            let g = match &p[0].family_params {
+                Some(scaas_sdk::FamilyParams::Near { genesis }) => genesis.clone(),
+                Some(scaas_sdk::FamilyParams::Algorand { genesis }) => genesis.clone(),
+                Some(scaas_sdk::FamilyParams::Solana { program, genesis }) if program == "p" => {
+                    genesis.clone()
+                }
+                _ => panic!("no {family} params"),
+            };
+            assert_eq!(g, want, "{family}");
+        }
         // without the field: none (an EVM chain profile)
         assert!(parse_chain_profiles(P).unwrap()[0].family_params.is_none());
         // an unknown field, an unknown family, two families at once: refused by name, each beside the controls above
@@ -439,7 +473,11 @@ mod tests {
             (SOLANA, "Solana"),
             (SUI, "Sui"),
         ] {
-            let sdk = open_with(&fam(params, family)).await.unwrap();
+            let mut doc = fam(params, family);
+            if family == "Solana" {
+                doc = doc.replace(&format!("0x{}2", "0".repeat(63)), SOLANA_UID);
+            }
+            let sdk = open_with(&doc).await.unwrap();
             let id = match family {
                 "Solana" => "US517G5965aydkZ46HS38QLi7UQiSojurfbQfKCELFx",
                 _ => "0x0000000000000000000000000000000000000000000000000000000000000003",
@@ -448,13 +486,10 @@ mod tests {
             let r = sdk.wallet().balances(id, "f".into()).await;
             assert_ne!(code(r.map_err(Fail::Sdk)), "FeatureMissing", "{family}");
         }
-        // Soroban: the passphrase's SHA-256 is the chain profile's chain_uid
-        use sha2::Digest;
+        // Soroban: the chain profile's chain_uid is the word the passphrase's network id derives (NET-ALL-22; chain_uid.json's
+        // `soroban-standalone` row)
         let pass = "Standalone Network ; February 2017";
-        let uid: String = sha2::Sha256::digest(pass)
-            .iter()
-            .map(|b| format!("{b:02x}"))
-            .collect();
+        let uid = "be6d1957abfa7943f24a4b1835602b9a3616e783e11995f0ab9d7d5d9791fc9b";
         let sor = fam(
             &format!(r#"{{"soroban":{{"passphrase":"{pass}","xlm_sac":"CCJSG6X7HADWBAWWDQVBUOJJYIMMCTSW7UMWKPJPTZ5GKOBLZ77E4WQA"}}}}"#),
             "Soroban",

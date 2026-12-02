@@ -20230,18 +20230,25 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           package: dco_decode_String(raw[2]),
         );
       case 2:
-        return FamilyParams_Solana(program: dco_decode_String(raw[1]));
+        return FamilyParams_Solana(
+          program: dco_decode_String(raw[1]),
+          genesis: dco_decode_String(raw[2]),
+        );
       case 3:
         return FamilyParams_Soroban(
           passphrase: dco_decode_String(raw[1]),
           xlmSac: dco_decode_String(raw[2]),
         );
       case 4:
+        return FamilyParams_Near(genesis: dco_decode_String(raw[1]));
+      case 5:
+        return FamilyParams_Algorand(genesis: dco_decode_String(raw[1]));
+      case 6:
         return FamilyParams_Sui(
           graphql: dco_decode_list_endpoint_config(raw[1]),
           graphqlPolicy: dco_decode_policy(raw[2]),
         );
-      case 5:
+      case 7:
         return FamilyParams_Substrate(
           rpc: dco_decode_list_endpoint_config(raw[1]),
           rpcPolicy: dco_decode_policy(raw[2]),
@@ -27491,7 +27498,8 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
         return FamilyParams_Aptos(chainId: var_chainId, package: var_package);
       case 2:
         var var_program = sse_decode_String(deserializer);
-        return FamilyParams_Solana(program: var_program);
+        var var_genesis = sse_decode_String(deserializer);
+        return FamilyParams_Solana(program: var_program, genesis: var_genesis);
       case 3:
         var var_passphrase = sse_decode_String(deserializer);
         var var_xlmSac = sse_decode_String(deserializer);
@@ -27500,13 +27508,19 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           xlmSac: var_xlmSac,
         );
       case 4:
+        var var_genesis = sse_decode_String(deserializer);
+        return FamilyParams_Near(genesis: var_genesis);
+      case 5:
+        var var_genesis = sse_decode_String(deserializer);
+        return FamilyParams_Algorand(genesis: var_genesis);
+      case 6:
         var var_graphql = sse_decode_list_endpoint_config(deserializer);
         var var_graphqlPolicy = sse_decode_policy(deserializer);
         return FamilyParams_Sui(
           graphql: var_graphql,
           graphqlPolicy: var_graphqlPolicy,
         );
-      case 5:
+      case 7:
         var var_rpc = sse_decode_list_endpoint_config(deserializer);
         var var_rpcPolicy = sse_decode_policy(deserializer);
         var var_genesis = sse_decode_String(deserializer);
@@ -36155,9 +36169,10 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
         sse_encode_i_32(1, serializer);
         sse_encode_u_8(chainId, serializer);
         sse_encode_String(package, serializer);
-      case FamilyParams_Solana(program: final program):
+      case FamilyParams_Solana(program: final program, genesis: final genesis):
         sse_encode_i_32(2, serializer);
         sse_encode_String(program, serializer);
+        sse_encode_String(genesis, serializer);
       case FamilyParams_Soroban(
         passphrase: final passphrase,
         xlmSac: final xlmSac,
@@ -36165,11 +36180,17 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
         sse_encode_i_32(3, serializer);
         sse_encode_String(passphrase, serializer);
         sse_encode_String(xlmSac, serializer);
+      case FamilyParams_Near(genesis: final genesis):
+        sse_encode_i_32(4, serializer);
+        sse_encode_String(genesis, serializer);
+      case FamilyParams_Algorand(genesis: final genesis):
+        sse_encode_i_32(5, serializer);
+        sse_encode_String(genesis, serializer);
       case FamilyParams_Sui(
         graphql: final graphql,
         graphqlPolicy: final graphqlPolicy,
       ):
-        sse_encode_i_32(4, serializer);
+        sse_encode_i_32(6, serializer);
         sse_encode_list_endpoint_config(graphql, serializer);
         sse_encode_policy(graphqlPolicy, serializer);
       case FamilyParams_Substrate(
@@ -36178,7 +36199,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
         genesis: final genesis,
         ss58Prefix: final ss58Prefix,
       ):
-        sse_encode_i_32(5, serializer);
+        sse_encode_i_32(7, serializer);
         sse_encode_list_endpoint_config(rpc, serializer);
         sse_encode_policy(rpcPolicy, serializer);
         sse_encode_String(genesis, serializer);

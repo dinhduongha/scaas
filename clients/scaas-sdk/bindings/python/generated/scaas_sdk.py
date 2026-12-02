@@ -8141,11 +8141,15 @@ class FamilyParams:
     class SOLANA:
         """
         Solana: the `scaas` program's id (base58 of 32 bytes), under which an owner's SCaaS Account is the `["acct", owner]`
-        program address (`ua-rs` `families::solana`); the cluster's identity is its genesis hash, `chain_uid`'s 32 bytes
+        program address (`ua-rs` `families::solana`), and the cluster's identity, its genesis hash (`getGenesisHash`, base58 of
+        32 bytes), from which `chain_uid` is derived (NET-ALL-22, checked at `Sdk::open`)
 """
         
-        def __init__(self, program:str):
+        def __init__(self, program:str, genesis:str):
             self.program = program
+            
+            
+            self.genesis = genesis
             
             
             pass
@@ -8155,7 +8159,7 @@ class FamilyParams:
             
     
         def __str__(self):
-            return "FamilyParams.SOLANA(program={})".format(self.program)
+            return "FamilyParams.SOLANA(program={}, genesis={})".format(self.program, self.genesis)
         def __eq__(self, other):
             if not isinstance(other, FamilyParams):
                 return NotImplemented
@@ -8163,13 +8167,16 @@ class FamilyParams:
                 return False
             if self.program != other.program:
                 return False
+            if self.genesis != other.genesis:
+                return False
             return True
 
     @dataclass
     class SOROBAN:
         """
-        Soroban: the network passphrase its RPC endpoints name (`getNetwork`; its SHA-256 is `chain_uid`, checked at `Sdk::open`)
-        and the XLM SAC contract (`C…`), pinned, whose balance entry is a `C…` holder's native XLM (never derived here)
+        Soroban: the network passphrase its RPC endpoints name (`getNetwork`; its SHA-256, the network id, is the identity
+        `chain_uid` is derived from, NET-ALL-22, checked at `Sdk::open`) and the XLM SAC contract (`C…`), pinned, whose balance
+        entry is a `C…` holder's native XLM (never derived here)
 """
         
         def __init__(self, passphrase:str, xlm_sac:str):
@@ -8195,6 +8202,62 @@ class FamilyParams:
             if self.passphrase != other.passphrase:
                 return False
             if self.xlm_sac != other.xlm_sac:
+                return False
+            return True
+
+    @dataclass
+    class NEAR:
+        """
+        NEAR: the network's genesis hash (`status` → `genesis_hash`, base58 of 32 bytes), the identity its endpoints name and
+        `chain_uid` is derived from (NET-ALL-22, checked at `Sdk::open`)
+"""
+        
+        def __init__(self, genesis:str):
+            self.genesis = genesis
+            
+            
+            pass
+
+    
+            
+            
+    
+        def __str__(self):
+            return "FamilyParams.NEAR(genesis={})".format(self.genesis)
+        def __eq__(self, other):
+            if not isinstance(other, FamilyParams):
+                return NotImplemented
+            if not other.is_NEAR():
+                return False
+            if self.genesis != other.genesis:
+                return False
+            return True
+
+    @dataclass
+    class ALGORAND:
+        """
+        Algorand: the network's genesis hash (`/v2/transactions/params` → `genesis-hash`, base64 of 32 bytes), the identity its
+        endpoints name and `chain_uid` is derived from (NET-ALL-22, checked at `Sdk::open`)
+"""
+        
+        def __init__(self, genesis:str):
+            self.genesis = genesis
+            
+            
+            pass
+
+    
+            
+            
+    
+        def __str__(self):
+            return "FamilyParams.ALGORAND(genesis={})".format(self.genesis)
+        def __eq__(self, other):
+            if not isinstance(other, FamilyParams):
+                return NotImplemented
+            if not other.is_ALGORAND():
+                return False
+            if self.genesis != other.genesis:
                 return False
             return True
 
@@ -8297,6 +8360,14 @@ class FamilyParams:
         return isinstance(self, FamilyParams.SOROBAN)
     def is_soroban(self) -> bool:
         return isinstance(self, FamilyParams.SOROBAN)
+    def is_NEAR(self) -> bool:
+        return isinstance(self, FamilyParams.NEAR)
+    def is_near(self) -> bool:
+        return isinstance(self, FamilyParams.NEAR)
+    def is_ALGORAND(self) -> bool:
+        return isinstance(self, FamilyParams.ALGORAND)
+    def is_algorand(self) -> bool:
+        return isinstance(self, FamilyParams.ALGORAND)
     def is_SUI(self) -> bool:
         return isinstance(self, FamilyParams.SUI)
     def is_sui(self) -> bool:
@@ -8314,6 +8385,8 @@ FamilyParams.COSMOS = type("FamilyParams.COSMOS", (FamilyParams.COSMOS, FamilyPa
 FamilyParams.APTOS = type("FamilyParams.APTOS", (FamilyParams.APTOS, FamilyParams,), {})  # type: ignore
 FamilyParams.SOLANA = type("FamilyParams.SOLANA", (FamilyParams.SOLANA, FamilyParams,), {})  # type: ignore
 FamilyParams.SOROBAN = type("FamilyParams.SOROBAN", (FamilyParams.SOROBAN, FamilyParams,), {})  # type: ignore
+FamilyParams.NEAR = type("FamilyParams.NEAR", (FamilyParams.NEAR, FamilyParams,), {})  # type: ignore
+FamilyParams.ALGORAND = type("FamilyParams.ALGORAND", (FamilyParams.ALGORAND, FamilyParams,), {})  # type: ignore
 FamilyParams.SUI = type("FamilyParams.SUI", (FamilyParams.SUI, FamilyParams,), {})  # type: ignore
 FamilyParams.SUBSTRATE = type("FamilyParams.SUBSTRATE", (FamilyParams.SUBSTRATE, FamilyParams,), {})  # type: ignore
 
@@ -8340,6 +8413,7 @@ class _UniffiFfiConverterTypeFamilyParams(_UniffiConverterRustBuffer):
         if variant == 3:
             return FamilyParams.SOLANA(
                 _UniffiFfiConverterString.read(buf),
+                _UniffiFfiConverterString.read(buf),
             )
         if variant == 4:
             return FamilyParams.SOROBAN(
@@ -8347,11 +8421,19 @@ class _UniffiFfiConverterTypeFamilyParams(_UniffiConverterRustBuffer):
                 _UniffiFfiConverterString.read(buf),
             )
         if variant == 5:
+            return FamilyParams.NEAR(
+                _UniffiFfiConverterString.read(buf),
+            )
+        if variant == 6:
+            return FamilyParams.ALGORAND(
+                _UniffiFfiConverterString.read(buf),
+            )
+        if variant == 7:
             return FamilyParams.SUI(
                 _UniffiFfiConverterSequenceTypeEndpointConfig.read(buf),
                 _UniffiFfiConverterTypePolicy.read(buf),
             )
-        if variant == 6:
+        if variant == 8:
             return FamilyParams.SUBSTRATE(
                 _UniffiFfiConverterSequenceTypeEndpointConfig.read(buf),
                 _UniffiFfiConverterTypePolicy.read(buf),
@@ -8375,10 +8457,17 @@ class _UniffiFfiConverterTypeFamilyParams(_UniffiConverterRustBuffer):
             return
         if value.is_SOLANA():
             _UniffiFfiConverterString.check_lower(value.program)
+            _UniffiFfiConverterString.check_lower(value.genesis)
             return
         if value.is_SOROBAN():
             _UniffiFfiConverterString.check_lower(value.passphrase)
             _UniffiFfiConverterString.check_lower(value.xlm_sac)
+            return
+        if value.is_NEAR():
+            _UniffiFfiConverterString.check_lower(value.genesis)
+            return
+        if value.is_ALGORAND():
+            _UniffiFfiConverterString.check_lower(value.genesis)
             return
         if value.is_SUI():
             _UniffiFfiConverterSequenceTypeEndpointConfig.check_lower(value.graphql)
@@ -8408,16 +8497,23 @@ class _UniffiFfiConverterTypeFamilyParams(_UniffiConverterRustBuffer):
         if value.is_SOLANA():
             buf.write_i32(3)
             _UniffiFfiConverterString.write(value.program, buf)
+            _UniffiFfiConverterString.write(value.genesis, buf)
         if value.is_SOROBAN():
             buf.write_i32(4)
             _UniffiFfiConverterString.write(value.passphrase, buf)
             _UniffiFfiConverterString.write(value.xlm_sac, buf)
-        if value.is_SUI():
+        if value.is_NEAR():
             buf.write_i32(5)
+            _UniffiFfiConverterString.write(value.genesis, buf)
+        if value.is_ALGORAND():
+            buf.write_i32(6)
+            _UniffiFfiConverterString.write(value.genesis, buf)
+        if value.is_SUI():
+            buf.write_i32(7)
             _UniffiFfiConverterSequenceTypeEndpointConfig.write(value.graphql, buf)
             _UniffiFfiConverterTypePolicy.write(value.graphql_policy, buf)
         if value.is_SUBSTRATE():
-            buf.write_i32(6)
+            buf.write_i32(8)
             _UniffiFfiConverterSequenceTypeEndpointConfig.write(value.rpc, buf)
             _UniffiFfiConverterTypePolicy.write(value.rpc_policy, buf)
             _UniffiFfiConverterString.write(value.genesis, buf)
