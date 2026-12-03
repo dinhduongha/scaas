@@ -1,11 +1,12 @@
 # SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-"""chain-uid-derived code review 2026-12-03, the fix round's mutants (rows E-1, D-1 / F-1, A-4, A-2, A-5, B-2, C-1, C-3): each
-breaks one fix and must fail its named check (runs/mutants_lib.py on scripts/mutant_guard.py: baseline first, every file
-restored byte for byte, a target differing from HEAD refused):
+"""chain-uid-derived code review 2026-12-03, the fix round's mutants (rows E-1, D-1 / F-1, A-4, A-1, A-2, A-5, B-2, C-1, C-3)
+and the fix re-review's (R1-1, R1-2, R2-4): each breaks one fix and must fail its named check (runs/mutants_lib.py on
+scripts/mutant_guard.py: baseline first, every file restored byte for byte, a target differing from HEAD refused):
   python3 runs/2026-12-03-chain-uid-derived-review-mutants.py check | run [name ...]
-D-1's and A-4's command is the CI step's own list (.github/workflows/ci.yml, "script tests"), so a mutant killed there is
-killed on CI. C-1's mutant cannot fail by result (`Argument` either way): its test does not return, and the deadline of
-mutant_guard.py (10 min at least) counts it as killed."""
+The record's test column is the command that kills the mutant. D-1's, F-1's and A-4's are each one line of the CI step
+"script tests" (.github/workflows/ci.yml), so a mutant killed there is killed on CI. R1-1's is the anvil runner (a local
+run, not on CI). C-1's and R2-4's mutants cannot fail by result (`Argument` either way): their tests do not return, and
+the deadline of mutant_guard.py (10 min at least) counts them as killed."""
 
 import sys
 from pathlib import Path
@@ -14,10 +15,14 @@ sys.path.insert(0, str(Path(__file__).parent))
 from mutants_lib import main
 
 EVM = "smartcontracts/evm/"
-CI = (
-    'cd smartcontracts/evm && for t in script/test_*.py; do echo "## $t"; python3 "$t" || exit 1; done && '
-    "python3 -I script/pqz/test_set_ctx.py && python3 -I ../../pqz-core/nethermind/chain/genesis-hash.py --check && "
-    "python3 -I ../vectors/chainuid/gen_chain_uid.py --check"
+SET_CTX = "cd smartcontracts/evm && python3 -I script/pqz/test_set_ctx.py"
+GENESIS = "cd smartcontracts/evm && python3 -I ../../pqz-core/nethermind/chain/genesis-hash.py --check"
+KAT = "cd smartcontracts/evm && python3 -I ../vectors/chainuid/gen_chain_uid.py --check"
+DEPLOYBOOK = "cd smartcontracts/evm && python3 script/test_deploybook.py"
+ANVIL = "cd smartcontracts/evm && ../../scripts/capped bash runs/2026-12-03-chain-uid-derived-sets-anvil.sh"
+CHANGES = "python3 -I .github/ci_changes.py"
+SOLANA = (
+    "cd clients/scaas-sdk && ../../scripts/capped cargo test --locked -j2 --features solana --test solana an_oversized"
 )
 NODE = (
     "cd scaas-node && ../scripts/capped cargo test --locked -j 2 --lib -- "
@@ -51,8 +56,8 @@ MUTANTS = [
                 "CTX[:] = [chain, bytes.fromhex(block0[2:])]",
             )
         ],
-        CI,
-        "test_set_ctx.py",
+        SET_CTX,
+        "AssertionError",
     ),
     (
         "F-1: genesis-hash.py's own formula takes the chain id little-endian",
@@ -63,14 +68,56 @@ MUTANTS = [
                 '_bytes(genesis) + int(chain_id).to_bytes(32, "little")',
             )
         ],
-        CI,
-        "genesis-hash.py",
+        GENESIS,
+        "AssertionError: chainUid",
     ),
     (
         "A-4: chain_uid.json differs from its generator (a row's name)",
         [("smartcontracts/vectors/chainuid/chain_uid.json", '"name": "zero-genesis"', '"name": "zero-genesiz"')],
-        CI,
+        KAT,
         "gen_chain_uid.py --check: FAIL",
+    ),
+    (
+        "A-1: set_prev never raises",
+        [
+            (
+                EVM + "script/deploybook.py",
+                "    if w == block0.lower():\n        raise BookError(",
+                "    if False:\n        raise BookError(",
+            )
+        ],
+        DEPLOYBOOK,
+        "d.set_prev",
+    ),
+    (
+        "R1-1: deploy.sh without the previous-book check before the broadcast",
+        [
+            (
+                "smartcontracts/scripts/deploy.sh",
+                '[ -z "$DS" ] || [ ! -f "$JP" ] || python3 -I',
+                '[ -z "$DS" ] || true || python3 -I',
+            )
+        ],
+        ANVIL,
+        "old FAIL",
+    ),
+    (
+        "R1-1: the check reads the book only, not the .prev the merge reads",
+        [("smartcontracts/scripts/deploy.sh", '        [ -f "$J" ] || JP="$J.prev"\n', "")],
+        ANVIL,
+        "prev FAIL",
+    ),
+    (
+        "R1-2: contract-evm starts on genesis-hash.py only",
+        [
+            (
+                ".github/ci_changes.py",
+                '"pqz-core/nethermind/chain/", "scripts/size_gate.py"',
+                '"pqz-core/nethermind/chain/genesis-hash.py", "scripts/size_gate.py"',
+            )
+        ],
+        CHANGES,
+        "AssertionError: eth.py",
     ),
     (
         "A-2: the raw-pin text dropped from the CHAIN_UID refusal",
@@ -124,6 +171,17 @@ MUTANTS = [
             )
         ],
         SDK,
+    ),
+    (
+        "R2-4: the Solana key decode without its length guard",
+        [
+            (
+                "clients/scaas-sdk/src/wallet/families/solana.rs",
+                "    crate::config::base58_32(s)\n",
+                "    bs58::decode(s).into_vec().ok()?.try_into().ok()\n",
+            )
+        ],
+        SOLANA,
     ),
     (
         "C-3: pqz-read's R2 compares the raw block 0",
