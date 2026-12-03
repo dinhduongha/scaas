@@ -187,6 +187,16 @@ fn point<C: ZCurve>(v: &Value, k: &str) -> R<G<C>> {
     decode_point::<C>(&bytes(v, k)?).map_err(|x| format!("`{k}`: {x}"))
 }
 
+/// A public key `Y` to encrypt or shield to (core-l0 CZT-6): the identity `O` is refused (no one holds its secret, and an
+/// encryption to it is `C = [b]G` in the clear); [`decode_point`] keeps `O`, which account state needs.
+fn key_point<C: ZCurve>(v: &Value) -> R<G<C>> {
+    let y = point::<C>(v, "Y")?;
+    if y.is_zero() {
+        return Err("`Y` is the identity point: no key to encrypt to".into());
+    }
+    Ok(y)
+}
+
 /// The `key` field of a request (see the module doc).
 pub fn key<C: ZCurve>(v: &Value) -> R<ZetherKey<C>> {
     let k = get(v, "key")?;
@@ -944,7 +954,7 @@ fn by_curve<C: ZCurve, Rn: RngCore + CryptoRng>(
                 .map_err(|_| e(crate::ZError::Rng))?;
             let r = Fr::<C>::from_be_bytes_mod_order(&b[..]);
             Ok(ct_json::<C>(&encrypt(
-                &point::<C>(v, "Y")?,
+                &key_point::<C>(v)?,
                 num(v, "amount")?,
                 &r,
             )))
@@ -1053,7 +1063,7 @@ fn by_curve<C: ZCurve, Rn: RngCore + CryptoRng>(
             // `mtxShield(bytes32 toUA, uint256 amount)`: the Zether key is the UA (CTR-UA-30)
             let mut d = envelope::selector("mtxShield(bytes32,uint256)").to_vec();
             d.extend(abi::encode(&[
-                Tok::Word(ua_of::<C>(&point::<C>(v, "Y")?)),
+                Tok::Word(ua_of::<C>(&key_point::<C>(v)?)),
                 Tok::Word(abi::u256(num(v, "amount")?)),
             ]));
             Ok(json!({"calldata": hx(&d)}))

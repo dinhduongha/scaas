@@ -158,7 +158,29 @@ T5B = [
     ),
 ]
 
-TASKS = {"t5a": T5A, "t5b": T5B}
+ZA = "clients/zether-prover/src/api.rs"
+ZE = "clients/zether-prover/src/envelope.rs"
+ZW = "clients/zether-prover/src/wasm.rs"
+TC = "cd clients/zether-prover && ../../scripts/capped cargo test --locked "
+T5C = [
+    (
+        "CZT-6 the identity accepted as Y",
+        [(ZA, "    if y.is_zero() {\n", "    if false {\n")],
+        TC + "--test call_with_key encrypt_and_shield_refuse_the_identity_key",
+    ),
+    (
+        "CZT-9 a multi payload of 0 or 17 legs accepted",
+        [(ZE, "    if !(1..=crate::zether::MAX_RECIPIENTS).contains(&m) {\n", "    if false {\n")],
+        TC + "--test typed_ops named_call_refuses_a_leg_count_out_of_range",
+    ),
+    (
+        "ZP-CZT-7 the wasm request unbounded",
+        [(ZW, "    bounded(&input)?;\n", "    let _ = bounded;\n")],
+        "cd clients/zether-prover && ../../scripts/capped ./wasm-smoke.sh",
+    ),
+]
+
+TASKS = {"t5a": T5A, "t5b": T5B, "t5c": T5C}
 
 if __name__ == "__main__":
     task = sys.argv[1] if len(sys.argv) > 1 and sys.argv[1].startswith("t5") else None
