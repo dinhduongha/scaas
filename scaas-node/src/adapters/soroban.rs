@@ -6998,7 +6998,7 @@ mod tests {
                                     entries.extend(e.map(|e| e.to_xdr_base64(Limits::none()).unwrap()));
                                 }
                                 (LedgerKey::ConfigSetting(_), l) => entries.extend(l.map(bandwidth)),
-                                (LedgerKey::ContractData(k), _) if matches!(k.key, ScVal::LedgerKeyNonce(_)) => {
+                                (LedgerKey::ContractData(k), _) if matches!(k.key, ScVal::LedgerKeyNonce(_)) && k.durability == ContractDataDurability::Temporary => {
                                     let ScVal::LedgerKeyNonce(n) = &k.key else { unreachable!() };
                                     if net.nonces.contains(&(k.contract.clone(), n.nonce)) {
                                         entries.push(LedgerEntryData::ContractData(ContractDataEntry {
