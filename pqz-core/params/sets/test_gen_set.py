@@ -13,7 +13,6 @@ import json
 import os
 import re
 import shutil
-import stat
 import subprocess
 import sys
 import tempfile
@@ -120,20 +119,19 @@ def make_env(t, hdr):
     return {**os.environ, "PATH": b + os.pathsep + os.environ["PATH"]}
 
 
-def codegen(hdr_edit=None, ro=False):
-    """make.sh <S> codegen with the docker stub; the stub's headers are the committed ones, `hdr_edit` changes one"""
+def codegen(hdr_edit=None, mv_fails=False):
+    """make.sh <S> codegen with the docker stub; the stub's headers are the committed ones, `hdr_edit` changes one;
+    `mv_fails`: an mv stub that fails (the move of the new headers, the step's only mv)"""
 
     def cmd(t):
         hdr = os.path.join(t, "hdr")
         shutil.copytree(os.path.join(t, "pqz-core/params/sets", S), hdr)
         if hdr_edit:
             hdr_edit(hdr)
-        if ro:
-            os.chmod(os.path.join(t, "pqz-core/params/sets", S), stat.S_IRUSR | stat.S_IXUSR)
-        try:
-            return run(t, "sh", "pqz-core/params/sets/make.sh", S, "codegen", env=make_env(t, hdr))
-        finally:
-            os.chmod(os.path.join(t, "pqz-core/params/sets", S), 0o755)
+        env = make_env(t, hdr)
+        if mv_fails:
+            stub(os.path.join(t, "bin", "mv"), "exit 1\n")
+        return run(t, "sh", "pqz-core/params/sets/make.sh", S, "codegen", env=env)
 
     return cmd
 
@@ -280,7 +278,7 @@ def main():
         "ks_check",
     )
     # PQP-9: a failing move of the new headers fails the step
-    case("PQP-9: make.sh codegen, the set directory read-only", nothing, codegen(ro=True), 1)
+    case("PQP-9: make.sh codegen, the move of the new headers fails", nothing, codegen(mv_fails=True), 1, "moving")
     # PQP-5: a PQZ_TOOLS checkout must be at the pinned commit; the record names it
     case(
         "PQP-5: PQZ_TOOLS at the pinned commits (control): the step names the override",
