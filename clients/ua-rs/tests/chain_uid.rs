@@ -92,5 +92,10 @@ fn chain_uid_family_kat() {
     }
     assert_eq!(pos, f["positive"].as_u64().unwrap());
     assert_eq!(neg, f["negative"].as_u64().unwrap());
-    assert_eq!((pos, neg), (27, 7));
+    assert_eq!((pos, neg), (29, 8));
+    // NET-ICP-04's known answer, outside the file: the 96-byte root key 00 01 … 5f under `icp`
+    assert_eq!(
+        hex::encode(chain_uid_family("icp", &(0u8..96).collect::<Vec<_>>())),
+        "43e80763a206b8099f4aed2013daba0e6345d3c5fabc463144198701e56c459f"
+    );
 }

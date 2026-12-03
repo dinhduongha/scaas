@@ -61,7 +61,18 @@ def chain_uid(genesis_hex, chain_id):
 
 
 # NET-ALL-22, the non-EVM rule (spec 2026-12-02-chain-uid-derived §9): each family's label and its identity's width in bytes
-FAMILY_WIDTH = {"soroban": 32, "solana": 32, "near": 32, "algorand": 32, "sui": 32, "cosmos": 32, "aptos": 1, "ton": 64}
+# (ICP, NET-ICP-04: the raw 96-byte BLS12-381 G2 root key, the DER form's 37-byte prefix removed)
+FAMILY_WIDTH = {
+    "soroban": 32,
+    "solana": 32,
+    "near": 32,
+    "algorand": 32,
+    "sui": 32,
+    "cosmos": 32,
+    "aptos": 1,
+    "ton": 64,
+    "icp": 96,
+}
 
 
 def chain_uid_family(label, identity):

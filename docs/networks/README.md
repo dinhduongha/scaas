@@ -392,7 +392,7 @@ chainId     = 0
 | Cosmos (`cosmos`) | genesis hash: the first block's block hash (not `sha256(chain_id)`); CometBFT serves no hash of the genesis document | 32 | CometBFT `block?height=<initial_height>` → `block_id.hash` (hex) and REST `blocks/<initial_height>` → `block_id.hash` (base64), the same 32 bytes; `initial_height` from the chain profile |
 | Aptos (`aptos`) | `chain_id`; Aptos exposes no genesis-level hash that a pruned node keeps serving | 1 | `GET /v1` → `chain_id` |
 | GRAM (`ton`) | masterchain zero-state hash: root hash, then file hash (not 32 zero bytes) | 64 | TON Center v2 `getMasterchainInfo` → `init` |
-| ICP (`icp`) | root public key, the raw BLS12-381 G2 key (SPECIFIED, [NET-ICP-04](icp.md#NET-ICP-04): not yet in the helper or the vectors) | 96 | `GET /api/v2/status` → `root_key` on a development instance; a chain profile constant on mainnet, proven by a certificate |
+| ICP (`icp`) | root public key, the raw BLS12-381 G2 key ([NET-ICP-04](icp.md#NET-ICP-04); BUILT in `deploybook.py`'s width table and the vectors' `icp-kat` and `icp-mainnet` rows; the SDK's `FamilyParams::Icp` is PLANNED) | 96 | `GET /api/v2/status` → `root_key` on a development instance; a chain profile constant on mainnet, proven by a certificate |
 
 The label is inside the hashed input, so two families never share a word, and a non-EVM word is never an EVM word: every non-EVM
 word is derived with chain id 0, which the node refuses for an EVM chain profile; elsewhere the separation rests on the hash (an EVM
