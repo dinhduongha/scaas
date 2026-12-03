@@ -650,8 +650,9 @@ impl SorobanAdapter {
     }
 
     /// NET-SOR-12 for a `signed_op`: the host writes the nonce entry of `op.from` (`ContractData{contract: from, key:
-    /// LedgerKeyNonce{nonce}, Temporary}`) when anyone submits the auth entry, so present ⇒ consumed; a token `pay` root also reads
-    /// `ref_used(from, pay_ref)` on a token of the chain (the same payer paid that ref under another signature). The first endpoint's
+    /// LedgerKeyNonce{nonce}, Temporary}`) when anyone submits the auth entry, so present ⇒ consumed; a token `pay`, `pay_to_ua` or
+    /// `pay_meta` root (its ref `meta_pay_id(salt, meta)`) whose payer is the entry's signer also reads `ref_used(from, pay_ref)` on a
+    /// token of the chain (the same payer paid or cancelled that ref under another signature). The first endpoint's
     /// answer only; one with no `latestLedger` is an `Err` (no conclusion). A job that does not parse is unknown.
     async fn signed_op_consumed(&self, op: &Value) -> Result<Option<bool>> {
         let Ok((entry, call)) = auth_entry(op) else {
@@ -673,26 +674,35 @@ impl SorobanAdapter {
         if r["entries"].get(0).is_some() {
             return Ok(Some(true));
         }
-        let a = call.args.as_slice();
-        if call.function_name.0.as_slice() == b"pay"
-            && a.len() == 5
-            && self.relay_fee.token(&call.contract_address)
+        let pay_ref = match (call.function_name.0.as_slice(), call.args.as_slice()) {
+            (b"pay" | b"pay_to_ua", [_, _, _, r, _]) => r.clone(),
+            (b"pay_meta", [_, _, _, salt, meta, _]) => {
+                let (Some(salt), Some(meta)) = (bytes_arg(salt), bytes_arg(meta)) else {
+                    return Ok(Some(false));
+                };
+                ScVal::Bytes(meta_pay_id(salt, meta).to_vec().try_into()?)
+            }
+            _ => return Ok(Some(false)),
+        };
+        // the payer is the entry's signer: another payer's ref says nothing about this entry
+        if !self.relay_fee.token(&call.contract_address)
+            || call.args[0] != ScVal::Address(c.address.clone())
         {
-            return Ok(
-                match self
-                    .view_or_unknown(
-                        &call.contract_address,
-                        "ref_used",
-                        vec![a[0].clone(), a[3].clone()],
-                    )
-                    .await?
-                {
-                    Some(ScVal::Bool(b)) => Some(b),
-                    _ => None,
-                },
-            );
+            return Ok(Some(false));
         }
-        Ok(Some(false))
+        Ok(
+            match self
+                .view_or_unknown(
+                    &call.contract_address,
+                    "ref_used",
+                    vec![call.args[0].clone(), pay_ref],
+                )
+                .await?
+            {
+                Some(ScVal::Bool(b)) => Some(b),
+                _ => None,
+            },
+        )
     }
 
     /// `view` for `op_consumed`: a view the host refuses says nothing about the op, so the answer is unknown. As a failed read the job
@@ -7330,12 +7340,13 @@ mod tests {
     async fn op_consumed_signed_op_reads_the_host_nonce() {
         let used = Arc::new(Mutex::new(false));
         let u2 = used.clone();
+        let refs = Arc::new(Mutex::new(Vec::new()));
+        let r2 = refs.clone();
         let answer: Answer = Arc::new(move |c| match c.function_name.0.as_slice() {
             b"ref_used" => {
-                assert_eq!(
-                    (c.args[0].clone(), c.args[1].clone()),
-                    (addr(FROM), byt(&[3; 32]))
-                );
+                r2.lock()
+                    .unwrap()
+                    .push((c.args[0].clone(), c.args[1].clone()));
                 view_ok(ScVal::Bool(*u2.lock().unwrap()))
             }
             f => panic!("{}", String::from_utf8_lossy(f)),
@@ -7386,6 +7397,41 @@ mod tests {
             crate::guard::Verdict::Requeue(_)
         ));
         net.lock().unwrap().no_entries_result = false;
+        assert!(refs
+            .lock()
+            .unwrap()
+            .iter()
+            .all(|r| *r == (addr(FROM), byt(&[3; 32]))));
+        // Fable B-3: `pay_to_ua` (same args) and `pay_meta` (its ref is `meta_pay_id(salt, meta)`) read `ref_used` too, so a
+        // job cancelled by a 0-unit pay ends `consumed` like a `pay`
+        net.lock().unwrap().nonces = vec![];
+        let to_ua = job(signed_on(10, CONTRACT, "pay_to_ua"));
+        assert_eq!(a.op_consumed(&to_ua).await.unwrap(), Some(true));
+        let (salt, meta) = ([4u8; 32], b"m".to_vec());
+        let pay_meta = job(
+            json!({"id": 11, "kind": "signed_op", "op": {"payload": payload(inv(CONTRACT, "pay_meta",
+            vec![addr(FROM), addr(WALLET), i128v(1), byt(&salt), byt(&meta), ScVal::U64(u64::MAX)], vec![])),
+            "from": FROM, "signature": sig(), "contract": CONTRACT, "valid_until": crate::submit::now() + 600, "extra": {}}}),
+        );
+        assert_eq!(a.op_consumed(&pay_meta).await.unwrap(), Some(true));
+        assert_eq!(
+            refs.lock().unwrap().last(),
+            Some(&(addr(FROM), byt(&meta_pay_id(&salt, &meta))))
+        );
+        // Fable B-4: the view is asked for the entry's signer only; a root whose payer is someone else is not consumed by that
+        // payer's ref
+        let n = refs.lock().unwrap().len();
+        let other = job(
+            json!({"id": 12, "kind": "signed_op", "op": {"payload": payload(inv(CONTRACT, "pay",
+            vec![addr(WALLET), addr(WALLET2), i128v(1), byt(&[3; 32]), ScVal::U64(u64::MAX)], vec![])),
+            "from": FROM, "signature": sig(), "contract": CONTRACT, "valid_until": crate::submit::now() + 600, "extra": {}}}),
+        );
+        assert_eq!(a.op_consumed(&other).await.unwrap(), Some(false));
+        assert_eq!(
+            refs.lock().unwrap().len(),
+            n,
+            "no ref_used for another payer"
+        );
         let bad = job(json!({"id": 9, "kind": "signed_op", "op": {}}));
         assert_eq!(a.op_consumed(&bad).await.unwrap(), None);
     }
