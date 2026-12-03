@@ -1425,6 +1425,34 @@ async fn start_pins_generation_and_chain_uid() {
     assert!(e.contains("has chainUid"), "{e}");
 }
 
+/// CPZ-6 (CTR-UA-70, `UARegistry.MAX_GENERATION` = 16): `registry_generation` is 1 to 16; a pin that differs from the
+/// registry's `generation()` is still refused at start.
+#[tokio::test]
+async fn registry_generation_is_1_to_16() {
+    let with = |g: u32| {
+        CONFIG.replace(
+            "registry_generation = 1\n",
+            &format!("registry_generation = {g}\n"),
+        )
+    };
+    for g in [1, 2, 3, 16] {
+        assert!(Config::parse(&with(g)).is_ok(), "generation {g}");
+    }
+    for g in [0, 17] {
+        assert!(Config::parse(&with(g)).is_err(), "generation {g}");
+    }
+    let s = service(world(&[], &[]), all_valid());
+    s.world().pins.0 = 3;
+    let e = check_pins(&*s.fake, &Config::parse(&with(16)).unwrap())
+        .await
+        .unwrap_err()
+        .to_string();
+    assert!(e.contains("is generation 3, the config pins 16"), "{e}");
+    check_pins(&*s.fake, &Config::parse(&with(3)).unwrap())
+        .await
+        .unwrap();
+}
+
 /// A node of chain `CHAIN_ID` whose block 0 has hash `zero` (`None`: a node without block 0).
 async fn rpc_with_block_0(zero: Option<B256>) -> String {
     rpc_server(Arc::new(move |r| Some(match r["method"].as_str().unwrap() {

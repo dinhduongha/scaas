@@ -61,6 +61,8 @@ const PQZ_MLWE: u16 = 0x0142;
 const OFFCHAIN: u8 = 1;
 const HEADER: usize = stmt::HEADER_BYTES;
 const PK: usize = stmt::PK_BYTES;
+/// `UARegistry.MAX_GENERATION` (CTR-UA-70): a registry line holds up to 16 generations.
+pub const MAX_GENERATION: u8 = 16;
 /// One sealed opening in an op blob, `mlkemCt(1568) ‖ x25519Eph(32) ‖ sealedSeed(48)` (`PqzCore.OPEN`; pqz-ffi's
 /// `opening::OPENING`, which is built with its `prove` feature only).
 const OPENING: usize = 1568 + 32 + 48;
@@ -124,7 +126,7 @@ pub struct Config {
     pub chain_uid: B256,
     /// the UA registry every served token names in its code
     pub registry: Address,
-    /// that registry's generation (1 or 2): its domain's version
+    /// that registry's generation (1 to 16, CTR-UA-70): its domain's version
     pub registry_generation: u8,
     pub keystore: PathBuf,
     /// the name of the environment variable that holds the keystore's password
@@ -165,8 +167,8 @@ impl Config {
             "chain_id, chain_uid, registry: required, non-zero"
         );
         anyhow::ensure!(
-            matches!(c.registry_generation, 1 | 2),
-            "registry_generation: 1 or 2"
+            (1..=MAX_GENERATION).contains(&c.registry_generation),
+            "registry_generation: 1 to {MAX_GENERATION} (CTR-UA-70)"
         );
         for (a, set) in &c.releases {
             anyhow::ensure!(

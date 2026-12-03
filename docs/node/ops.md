@@ -880,7 +880,7 @@ refuse_shield_when_unserved = false                # opt-in
     it by the operator who turns it on; no majority is `RPC_NO_MAJORITY` (503); owner ruling 2026-11-11 ([decisions.md](../decisions.md)
     CTR-PQZ-29 Change): the option is deferred to the shared `scaas-rpc` crate (TODO 8b), the block is pinned by number not
     hash (R-6, deferred with it), and a lying RPC could pass a key check (§6, CTR-PQZ-30: the key record, its stored `pqzPop` bytes, `keyOwner`) that `OFFCHAIN` tokens trust the verifier for), `chain_id` (required; every endpoint must answer it at start or
-    the service does not start), `chain_uid`, `registry` and `registry_generation` (1 or 2; at start the registry's
+    the service does not start), `chain_uid`, `registry` and `registry_generation` (1 to 16, [CTR-UA-70](../contracts/accounts.md#CTR-UA-70); at start the registry's
     `chainUid()` and `generation()` on every endpoint must equal them): the one chain and registry it serves, and the only inputs of the `UAAuth` digest it signs (never a hash read from the
     chain). New refusals: `FOREIGN_REGISTRY` and `FOREIGN_CHAIN_UID` (the token's code names another registry or `chainUid`),
     `BODY_TIMEOUT` (408: the body not read within 15 s; read before a queue place is taken), `KEY_RECORD_FULL` (503: the

@@ -22,7 +22,7 @@ signed `PqzVerdict` instead of the precompile's answer. This binary is one such 
 - The verdict carries the token's `proofSystemId`.
 
 **What it signs.** One process serves one chain, pinned in its configuration: `chain_id` (the RPC must answer it at start),
-`chain_uid`, and the UA `registry` with its `registry_generation`. The only thing signed is the `UAAuth` digest of a
+`chain_uid`, and the UA `registry` with its `registry_generation` (1 to 16, [CTR-UA-70](../docs/contracts/accounts.md#CTR-UA-70)). The only thing signed is the `UAAuth` digest of a
 `PqzVerdict` (`UAKinds.uaAuthDigest`: `UAAuth{ua, PURPOSE_PQZ_VERDICT, digest}` in the registry's domain `"SCaaS UARegistry"`,
 the generation, the chain id, the registry, salt `chainUid`), built locally from those pinned values; a hash an RPC or a
 contract returns is never signed (Fable C-1). A token whose code names another registry or `chainUid` is refused
@@ -79,7 +79,7 @@ Chain reads ([ARCH-POS-15](../docs/decisions.md#ARCH-POS-15)): `rpc_urls` is a l
 request comes from one node at one block number (its head when the request starts); a node that does not answer within
 10 s (`RPC_TIMEOUT`), or answers with an error that is not a revert (`header not found`, a rate limit), sends the whole
 request to the next one; a revert (revert data, or `execution reverted`) or a refusal is an answer. At start every
-endpoint must answer the pinned `chain_id`, and the pinned registry its `registry_generation` and `chain_uid`, or the
+endpoint must answer the pinned `chain_id`, and the pinned registry its `registry_generation` (1 to 16, [CTR-UA-70](../docs/contracts/accounts.md#CTR-UA-70)) and `chain_uid`, or the
 service does not start. With `rpc_policy = "strict_majority"` the reads of a request are agreed first (the operator rule above;
 no majority is `RPC_NO_MAJORITY`, 503, nothing signed). Both policies read an error answer by `scaas-rpc`'s classifier: revert
 data, a "revert", or an execution error that is not a node's own limit is a revert (a refusal by name).
