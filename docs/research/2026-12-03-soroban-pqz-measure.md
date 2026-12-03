@@ -206,6 +206,35 @@ caches; warm = the caches already in memory.
   memory limit is a node setting (wasmvm `instance_memory_limit_bytes`); the ~12.9 MB (freeing allocator) to ~23 MB
   (bump) of §4 is the figure to compare. wasmvm 3 refuses bulk memory; the `wasm32v1-none` build has none.
 
+### ICP fees and data durability (ESTIMATE, added 2026-12-03)
+
+Rates from docs.internetcomputer.org "Cycle costs" (rate of 2026-05-22), 13-node application subnet; a 34-node subnet costs
+about 2.6× (the page's table): update message execution 5,000,000 cycles per call; 1 cycle per wasm32 instruction (wasm64
+2 cycles); ingress message reception 1,200,000 cycles plus 2,000 per byte; storage 317,500 cycles per GiB per second;
+1 trillion cycles = 1 XDR ≈ US$1.37. On ICP the canister pays (reverse gas), not the sender.
+
+| Operation | Cycles | US$ (13-node) |
+|---|---|---|
+| PQZ TRANSFER, warm (1.06 G instructions + ~66 KB ingress) | ~1.2 G | ~0.0016 (34-node ~0.0043) |
+| PQZ TRANSFER, cold (5.53 G instructions) | ~5.7 G | ~0.0077 (34-node ~0.020) |
+| An op with a UA signature check in wasm (~6 KB key + signature; verify instructions assumed ~10 M, not measured) | ~30 M | ~0.00004 |
+| PqChat message, 1 KB | ~20 M | ~0.00003, then ~0.000014 per year stored |
+| PqVault note, 4 KB | ~25 M | ~0.00004, then ~0.00005 per year stored |
+| Image, 1 MB (one ingress message holds at most ~2 MiB) | ~2 G | ~0.003, then ~0.014 per year stored |
+| The verifier's caches kept in the heap (~10.4 MB) | ~97 G per year | ~0.13 per year |
+
+Storage is the recurring cost: about US$13.7 per GiB per year on a 13-node subnet, paid for as long as the data is kept
+(an EVM chain charges a state write once).
+
+**A canister that is not topped up** (docs.internetcomputer.org, "Cycles", "Topping up a canister", "Cycles management"):
+below its freezing threshold (default: 30 days of idle cost) it is frozen and update calls fail; sources differ on whether
+queries still answer. Storage keeps being charged; at zero cycles the canister is **uninstalled: its code, heap and
+stable memory are deleted, irreversibly**; only its id, controllers and settings remain. Anyone may top up a canister,
+and a top-up before deletion unfreezes it. On ICP this conflicts with the rule that ciphertexts are never lost unless a
+deployment keeps the canister funded, for example: a long freezing threshold, monitoring with automatic top-up, public
+top-up, and a copy of stored ciphertexts elsewhere. A canister with no controller cannot be upgraded (matching "nothing
+deployed is upgraded") but still needs cycles. These are inputs for the ICP round's spec, not decisions.
+
 ## 6. ML-DSA host verifies (3a, 3b)
 
 Measured in the same harness (in-test keys from a fixed seed, FIPS 204 pure, empty context; a flipped signature byte
