@@ -993,7 +993,9 @@ contract RouterG1Test is RegistryLineFixture {
             "no factory, eoa",
             "router on gen2, pq65"
         ];
-        uint256[7] memory pin = [uint256(123_827), 138_864, 122_413, 105_559, 121_931, 105_559, 123_018];
+        // ICP T1 (the native kind 0x0019 in UAKinds, inlined in the registry: a derived signer's registry call): 123,827 -> 123,856,
+        // 138,864 -> 138,893, 122,413 -> 122,442, 121,931 -> 121,960, 123,018 -> 123,047; the native rows unchanged
+        uint256[7] memory pin = [uint256(123_856), 138_893, 122_442, 105_559, 121_960, 105_559, 123_047];
         for (uint256 i; i < 7; ++i) {
             emit log_named_uint(n[i], g[i]);
         }
@@ -1392,7 +1394,9 @@ contract RouterG1Test is RegistryLineFixture {
         string[4] memory n = ["keyed, gen2 env, pq65", "own, gen1 env, pq", "own, native", "mtxCancelNonce, pq"];
         // G-7 (the re-review of 2026-11-25: `TargetHasNoCode` at the head, the target's code read first): 94,086 -> 94,326,
         // 92,199 -> 92,439, 72,445 -> 75,585 (a native signer's target was not read before: its cold account), 88,894 unchanged
-        uint256[4] memory pin = [uint256(94_326), 92_439, 75_585, 88_894];
+        // ICP T1 (the native kind 0x0019 in UAKinds, inlined in the registry): 94,326 -> 94,355, 92,439 -> 92,468, 88,894 -> 88,923;
+        // the native row unchanged
+        uint256[4] memory pin = [uint256(94_355), 92_468, 75_585, 88_923];
         for (uint256 i; i < 4; ++i) {
             emit log_named_uint(n[i], g[i]);
         }
