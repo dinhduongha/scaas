@@ -229,8 +229,11 @@ so anyone who sees a pending `settle` (transactions flood to every peer before t
 entries with `maker_fill = 1`: both nonces are consumed for a dust fill, the real `settle` fails (the relayer pays) and
 both makers must sign again. Binding the settler means only the DEX operator's lane can spend the auth entries; roles
 and `maker_fill` are chosen by the (trusted) operator. Binding `(order, fill)` into the signature is not possible: a
-resting order is signed before its fill is known. SPECIFIED (as built `Order` has no relayer, `:35-47`). Test: a third
-party re-submits both auth entries with `maker_fill = 1` ⇒ fails; the right relayer settles.
+resting order is signed before its fill is known. **BUILT**: `Order.relayer` since the UA-Soroban deployment (T7); the
+equality since round `soroban-ua-gaps` (`maker.relayer != taker.relayer` ⇒ `RelayerMismatch = 12`, checked before
+`maker.relayer.require_auth()`; a DEX deployed before it has no upgrade and settles two orders naming two relayers when both
+authorise). Test (`dex_native_orders_bind_relayer`): a third party re-submits both auth entries with `maker_fill = 1` ⇒ fails;
+a taker naming another relayer ⇒ `RelayerMismatch`, with either relayer's authority or both; the right relayer settles.
 
 - <a id="NET-SOR-05"></a>**NET-SOR-05** — **One signature settles once.** An auth entry consumes its nonce when used:
   a partially filled order needs the maker to sign again for the rest; `filled[order_hash]` (the hash holds no nonce)
