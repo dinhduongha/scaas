@@ -658,7 +658,7 @@ mod tests {
             let sig = alloy::hex::decode(&r["signature"].as_str().unwrap()[2..]).unwrap();
             assert!(crate::typed::recovers(ua, &sig, verifier), "{}", r["form"]);
         }
-        assert_eq!(rows.len(), 22);
+        assert_eq!(rows.len(), 23); // T1c (0ccb2770c): + DISCLOSE-AUDITOR, M4-on leg 1 (F-PQP-7)
     }
 
     /// A verifier endpoint: `mode` 0 answers a verdict, 1 answers after a second (past the test's timeout), 2 answers 422; counting
