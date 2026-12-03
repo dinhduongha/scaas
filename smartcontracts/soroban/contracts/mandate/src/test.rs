@@ -916,6 +916,47 @@ fn mandate_instance_ttl_on_every_entry() {
     assert_eq!(ttl(), TTL_BUMP);
 }
 
+/// NET-SOR-11: a payment under the mandate extends the payee entry it reads, so a payee in daily use is not archived 60
+/// days after it was allowed.
+#[test]
+fn mandate_pay_extends_the_payee_ttl() {
+    use soroban_sdk::testutils::storage::Persistent as _;
+    let s = base();
+    let e = &s.env;
+    let (owner, delegate, payee) = (
+        Address::generate(e),
+        Address::generate(e),
+        Address::generate(e),
+    );
+    let (o, d, p) = (
+        Holder::Addr(owner.clone()),
+        Holder::Addr(delegate.clone()),
+        Holder::Addr(payee),
+    );
+    let w = s.mandate(&o, 100);
+    s.set_mandate(
+        &w,
+        Who::Native(&owner),
+        &d,
+        10,
+        100,
+        3600,
+        NOW + 86_400,
+        1,
+        0,
+    )
+    .unwrap();
+    s.set_payee(&w, Who::Native(&owner), &p, true, 1, 1)
+        .unwrap();
+    let k = Key::Payee(s.t.address.clone(), p.clone());
+    let ttl = || e.as_contract(&w.address, || e.storage().persistent().get_ttl(&k));
+    e.ledger().with_mut(|l| l.sequence_number += 35 * DAY);
+    assert_eq!(ttl(), TTL_BUMP - 35 * DAY);
+    s.pay(&w, Who::Native(&delegate), &p, 10, 9, NOW + 60)
+        .unwrap();
+    assert_eq!(ttl(), TTL_BUMP);
+}
+
 /// A UA owner needs a registry (a native owner does not: every other test of the native path could run without one).
 #[test]
 #[should_panic(expected = "Error(Contract, #12)")]

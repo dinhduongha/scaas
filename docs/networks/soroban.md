@@ -155,10 +155,13 @@ StellarAsset, Account }` — `Some(Executable::Account)` for classic `G...` acco
   keys. The account is deployed permissionlessly with `__constructor(first_key)` and must exist before it pays.
 
 <a id="NET-SOR-13"></a>**NET-SOR-13** — **The Soroban passkey verifier refuses `"crossOrigin":true` and any
-`topOrigin`** (the common grammar, [NET-ALL-04](README.md#NET-ALL-04)). SPECIFIED (as built `verify_webauthn` checks
-only `type`/`challenge`/`origin`, `smart-key-account/src/lib.rs:149-153`, so an RP page embeddable in a cross-origin iframe —
-Permissions-Policy `publickey-credentials-get` — yields valid assertions under an attacker's page). Test: an assertion
-with `crossOrigin:true` ⇒ `BadClientData`.
+`topOrigin`** (the common grammar, [NET-ALL-04](README.md#NET-ALL-04)). Why: a verifier that checks only
+`type`/`challenge`/`origin` lets an RP page embeddable in a cross-origin iframe — Permissions-Policy
+`publickey-credentials-get` — yield valid assertions under an attacker's page. **BUILT** (round `soroban-ua-gaps`):
+`verify_webauthn` runs the registry's grammar, one function in `ua-common` (`webauthn_client_data_origin`), then compares
+the origin with the registered one exactly. Test: an assertion with `crossOrigin:true` or a `topOrigin` ⇒ `BadClientData`
+(`passkey_refuses_cross_origin_and_top_origin`). An account deployed before this round has no upgrade and keeps the old
+check; the rule holds for an account deployed from this round on.
 
 ## <a id="contracts"></a>4. Contracts
 
@@ -181,28 +184,31 @@ with `crossOrigin:true` ⇒ `BadClientData`.
 - **`SmartKeyAccount`** — the multi-key subject account above.
 
 <a id="pay-ref"></a><a id="NET-SOR-09"></a>**NET-SOR-09** — **`pay_ref` is one-shot per `(from, pay_ref)`, not
-globally, and `pay` moves a positive amount.** `Token::pay` keys `Key::PayRef(from, pay_ref)`; `ref_used(from,
-pay_ref)`; `pay` with `amount ≤ 0` (`amount <= 0`) ⇒ `Error::NonPositiveAmount` (`i128`: a negative amount is refused too; owner
-decision on the error name). The mandate path keys by the mandate's address automatically and keeps its own
-`Key::Ref(pay_ref)`. Why: with a global key, a stranger's 0- or 1-unit `pay(attacker, receiver, …, victim_ref)` burns
-the victim's ref and blocks the victim's signed payment; booking already sums settlements per `entry_ref` and
-receiver, so a stranger's payment with someone else's ref is only money in (same direction as Cosmos, which never
-locks `pay_ref`, and the EVM `MetaToken`). The `(from, pay_ref)` key is **BUILT** (`Key::PayRef(from, pay_ref)`, `ref_used(from,
-pay_ref)`); the positive-amount rule is SPECIFIED (as built `check_amount` refuses only a negative amount,
-`NegativeAmount`, and accepts 0). Tests: a third party `pay(self, x, 0, victim_ref)` ⇒ `NonPositiveAmount`;
-`pay(self, x, 1, victim_ref)` does not block the victim's `pay`; the same `from` paying the same `pay_ref` twice (two
-signatures) ⇒ `RefUsed`; `pay_under_mandate` cannot be burnt by a third party.
+globally, and a 0-unit pay is valid.** `Token::pay` keys `Key::PayRef(from, pay_ref)`; `ref_used(from, pay_ref)`. The mandate
+path keys by the mandate's address automatically and keeps its own `Key::Ref(pay_ref)`. Why: with a global key, a stranger's
+0- or 1-unit `pay(attacker, receiver, …, victim_ref)` burns the victim's ref and blocks the victim's signed payment; booking
+already sums settlements per `entry_ref` and receiver, so a stranger's payment with someone else's ref is only money in
+(same direction as Cosmos, which never locks `pay_ref`, and the EVM `MetaToken`). Amounts (owner 2026-12-03): `pay`,
+`pay_meta` and `pay_to_ua` accept 0 and refuse a negative amount (`check_amount`, `NegativeAmount`). A 0-unit pay settles,
+moves nothing and consumes the payer's own `(from, pay_ref)`: it is the normal way to cancel an earlier signed pay, which
+then fails `RefUsed`. A stranger's 0-unit pay with someone else's ref adds 0 to the receiver's books and cannot block a real
+payment (the key carries `from`). A relayer fee of 0 is therefore a `pay` of 0 too (the native router `relay`). **BUILT**
+(`Key::PayRef(from, pay_ref)`, `ref_used(from, pay_ref)`, `settle_pay` and `pay_to_ua` through `check_amount`). Tests: a
+0-unit `pay`, `pay_meta` and `pay_to_ua` settle and consume the ref, the earlier signed pay with that ref then fails `RefUsed`;
+a third party `pay(self, x, 0, victim_ref)` and `pay(self, x, 1, victim_ref)` do not block the victim's `pay`; a negative
+amount ⇒ `NegativeAmount`; the same `from` paying the same `pay_ref` twice (two signatures) ⇒ `RefUsed`; router `relay` and
+`ua_relay` with a fee of 0 run their call; `pay_under_mandate` cannot be burnt by a third party.
 
 <a id="ttl"></a><a id="NET-SOR-11"></a>**NET-SOR-11** — **Entries in daily use extend their TTL, and an archived
 footprint is restored by the lane and retried.** `pay_under_mandate` extends `Key::Payee` on every use;
 `SmartKeyAccount.__check_auth` extends the account instance; when simulation returns a `restorePreamble`, the lane
 submits `RestoreFootprintOp` with the preamble's footprint and fee, then rebuilds the job; the restore rent is a
 lane-paid deposit bounded by `chain.max_deposit_per_job` and charged to the `from` subject
-([NODE-LANE-18](../node/submit-lanes.md#NODE-LANE-18)). The node's restore half is **BUILT** (UA-Soroban, [NET-SOR-23](#NET-SOR-23): a simulation that restores archived entries is accepted within `params.max_deposit_per_job`; TTL extension on the UA entries and the mandate and DEX instances, [NET-SOR-22](#NET-SOR-22)); the rest is SPECIFIED (as first written a `restorePreamble` ⇒ `Revert` ⇒ job `dead`, `sim_data`;
-only `set_payee` extends the payee, `mandate/src/lib.rs:131-140`, `:167` only `has`; the account
-extends only on `save`, `smart-key-account/src/lib.rs:75-78`, `__check_auth` `:215-229` does not — so an account in daily use is
-archived ~60 days after its last key change, a payee 60 days after it was allowed). Tests: TTL after
-`pay_under_mandate` / `__check_auth` is raised; end to end: archive ⇒ restore ⇒ `mined`. System relayers may also call
+([NODE-LANE-18](../node/submit-lanes.md#NODE-LANE-18)). The node's restore half is **BUILT** (UA-Soroban, [NET-SOR-23](#NET-SOR-23): a simulation that restores archived entries is accepted within `params.max_deposit_per_job`; TTL extension on the UA entries and the mandate and DEX instances, [NET-SOR-22](#NET-SOR-22)). The contract halves are **BUILT**: `mtx_mandate_pay` (was
+`pay_under_mandate`) extends `Key::Payee` through the read that checks it (`mandate_pay_extends_the_payee_ttl`), and
+`__check_auth` extends the account instance after a good signature (round `soroban-ua-gaps`,
+`check_auth_extends_the_instance_ttl`; an account deployed before it extends only on a key change, so in daily use it is
+archived ~60 days after its last one). SPECIFIED: the end-to-end test archive ⇒ restore ⇒ `mined`. System relayers may also call
 `extend_ttl` for long-lived state.
 
 ## <a id="dex"></a>5. DEX
@@ -225,8 +231,11 @@ so anyone who sees a pending `settle` (transactions flood to every peer before t
 entries with `maker_fill = 1`: both nonces are consumed for a dust fill, the real `settle` fails (the relayer pays) and
 both makers must sign again. Binding the settler means only the DEX operator's lane can spend the auth entries; roles
 and `maker_fill` are chosen by the (trusted) operator. Binding `(order, fill)` into the signature is not possible: a
-resting order is signed before its fill is known. SPECIFIED (as built `Order` has no relayer, `:35-47`). Test: a third
-party re-submits both auth entries with `maker_fill = 1` ⇒ fails; the right relayer settles.
+resting order is signed before its fill is known. **BUILT**: `Order.relayer` since the UA-Soroban deployment (T7); the
+equality since round `soroban-ua-gaps` (`maker.relayer != taker.relayer` ⇒ `RelayerMismatch = 12`, checked before
+`maker.relayer.require_auth()`; a DEX deployed before it has no upgrade and settles two orders naming two relayers when both
+authorise). Test (`dex_native_orders_bind_relayer`): a third party re-submits both auth entries with `maker_fill = 1` ⇒ fails;
+a taker naming another relayer ⇒ `RelayerMismatch`, with either relayer's authority or both; the right relayer settles.
 
 - <a id="NET-SOR-05"></a>**NET-SOR-05** — **One signature settles once.** An auth entry consumes its nonce when used:
   a partially filled order needs the maker to sign again for the rest; `filled[order_hash]` (the hash holds no nonce)
@@ -273,9 +282,10 @@ party re-submits both auth entries with `maker_fill = 1` ⇒ fails; the right re
 <a id="NET-SOR-15"></a>**NET-SOR-15** — **`build` takes `valid_until` (hence `TimeBounds.max_time` and the runner's
 expiry) and `contract` from the signed invocation** (the `valid_until` arg, `contract_address`), never from the job
 JSON; a mismatch ⇒ `422 BAD_PAYLOAD` ([NODE-LANE-16](../node/submit-lanes.md#NODE-LANE-16)). BUILT for `ua_metatx` (the built call's
-arguments, also after a restart); SPECIFIED for a `signed_op`, whose deadline is `op.valid_until` (`job_tx`): nothing the node reads signs
-it, so it is required, after now and at most 3,600 s later, as a `call` job's, `0` being no `max_time` on chain. Test: a job whose JSON
-`valid_until` exceeds the signed arg ⇒ refused. **Whatever the kind, `max_time` is the deadline capped at `now + 3,600 s`** (`tx_deadline`,
+arguments, also after a restart). **BUILT** for a `signed_op` (round `soroban-ua-gaps`): its deadline is `op.valid_until` (`job_tx`), required,
+after now and at most 3,600 s later, as a `call` job's, `0` being no `max_time` on chain; where its root signs a `valid_until` argument
+(`pay`, `pay_to_ua`, `pay_meta`, the router's `relay`, a mandate entry), an `op.valid_until` later than that argument is refused `BAD_PAYLOAD`
+(`422` at `/v1/ops`, `dead` on the pull path), an earlier one narrows it. Test: `signed_op_valid_until_never_past_the_signed_arg`. **Whatever the kind, `max_time` is the deadline capped at `now + 3,600 s`** (`tx_deadline`,
 BUILT, the RV review): a lost transaction holds its lane until `max_time`, so a client's deadline only narrows the bound
 (NODE-LANE-16). A deadline already past is `Revert` at `build`. The lost transaction is `dead` at `max_time`; the op is still good until
 its signed deadline, and the client sends it again.
@@ -315,11 +325,19 @@ bounded per `from` by the grief score ([NODE-LANE-15](../node/submit-lanes.md#NO
 code).
 
 <a id="NET-SOR-12"></a>**NET-SOR-12** — **`op_consumed` reads the host nonce key** (`getLedgerEntries` of
-`ContractData{contract: from, key: LedgerKeyNonce{nonce}, Temporary}`): present ⇒ `Some(true)`; for `pay` also
-`ref_used(from, pay_ref)`. An auth entry consumed by someone else (a dust-fill attacker, a stranger's `pay`, or the
+`ContractData{contract: from, key: LedgerKeyNonce{nonce}, Temporary}`): present ⇒ `Some(true)`; for `pay`, `pay_to_ua` and
+`pay_meta` also `ref_used(from, pay_ref)`, for the router's `relay` `ref_used(signer, call_ref)`. An auth entry consumed by someone else (a dust-fill attacker, a stranger's `pay`, or the
 subject itself) makes the job `consumed`, not `dead`/`reverted`, so the client never asks the payer to re-sign an op
-that already ran ([NODE-LANE-09](../node/submit-lanes.md#NODE-LANE-09)). SPECIFIED (as built the default `Ok(None)`,
-`adapter.rs:127-129`). Test: an auth entry already submitted by someone else ⇒ job `consumed`.
+that already ran ([NODE-LANE-09](../node/submit-lanes.md#NODE-LANE-09)). **BUILT**: a `ua_metatx` reads its UA's lane, pay ref or
+accepted slot (spec §9.3); a `signed_op` (round `soroban-ua-gaps`, `signed_op_consumed`) reads the nonce entry of `op.from` at the
+payload's nonce on the first endpoint, and for a `pay`, `pay_to_ua` or `pay_meta` root (its ref `meta_pay_id(salt, meta)`) on a token
+of the chain whose payer is the entry's signer also `ref_used(from, pay_ref)`, and for a `relay` root on the configured router
+`ref_used(signer, relay_ref(target, func, args, salt))` on its signed `token` (its inner `pay` consumes that ref; the payer is the
+signer), so a job cancelled by a 0-unit pay ends `consumed`; an answer with no
+`latestLedger` is no conclusion (back in the queue), a job that does not parse is unknown. Test
+(`op_consumed_signed_op_reads_the_host_nonce`): an auth entry already submitted by someone else ⇒ `consumed` (`revert_verdict`);
+the ref read for `pay`, `pay_to_ua`, `pay_meta` and the router's `relay`, never for a payer other than the signer nor for a
+`relay` off the configured router.
 
 <a id="NET-SOR-08"></a>**NET-SOR-08** — **A Soroban token address is a per-family string.** The token configuration
 holds the address as the family's own string (`TokenCfg.address`, `config.rs:302-306`) and `index_step` passes it

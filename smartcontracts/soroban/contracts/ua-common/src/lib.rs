@@ -505,3 +505,56 @@ pub fn meta_pay_id(env: &Env, salt: &BytesN<32>, meta: &Bytes) -> BytesN<32> {
         &[salt, &env.crypto().keccak256(meta).to_bytes()],
     )
 }
+
+const B64: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+
+/// base64url without padding of 32 bytes (43 characters).
+pub fn b64url32(x: &[u8; 32]) -> [u8; 43] {
+    let mut out = [0u8; 43];
+    for (k, o) in out.iter_mut().enumerate() {
+        let bit = 6 * k;
+        let (i, sh) = (bit / 8, bit % 8);
+        let pair = (x[i] as u16) << 8 | *x.get(i + 1).unwrap_or(&0) as u16;
+        *o = B64[(pair >> (10 - sh) & 63) as usize];
+    }
+    out
+}
+
+fn contains(hay: &[u8], needle: &[u8]) -> bool {
+    hay.windows(needle.len()).any(|w| w == needle)
+}
+
+/// NET-ALL-04's one `clientDataJSON` grammar, for every Soroban passkey verifier (the registry's `webauthn-p256`,
+/// `SmartKeyAccount`; NET-SOR-13): `{"type":"webauthn.get","challenge":"<b64url(challenge)>","origin":"<origin>"` then
+/// exactly `}`, or `,"crossOrigin":false` followed by `}` or by `,` … `}`; no `"topOrigin"` member anywhere. The origin's
+/// bytes when `cd` matches, `None` otherwise; the caller compares them with a stored origin, or not at all.
+pub fn webauthn_client_data_origin<'a>(cd: &'a [u8], challenge: &[u8; 32]) -> Option<&'a [u8]> {
+    const P1: &[u8] = b"{\"type\":\"webauthn.get\",\"challenge\":\"";
+    const P2: &[u8] = b"\",\"origin\":\"";
+    const CROSS_FALSE: &[u8] = b",\"crossOrigin\":false";
+    let p = P1.len() + 43 + P2.len();
+    let n = cd.len();
+    if n < p + 2
+        || &cd[..P1.len()] != P1
+        || cd[P1.len()..P1.len() + 43] != b64url32(challenge)
+        || &cd[P1.len() + 43..p] != P2
+    {
+        return None;
+    }
+    let end = cd[p..].iter().position(|c| *c == b'"').map(|i| p + i)?;
+    let origin = Some(&cd[p..end]);
+    if contains(&cd[end..], b"\"topOrigin\"") || end + 1 >= n {
+        return None;
+    }
+    if cd[end + 1] == b'}' {
+        return origin.filter(|_| end + 2 == n);
+    }
+    let after = end + 1 + CROSS_FALSE.len();
+    if after >= n || &cd[end + 1..after] != CROSS_FALSE {
+        return None;
+    }
+    if cd[after] == b'}' {
+        return origin.filter(|_| after + 1 == n);
+    }
+    origin.filter(|_| cd[after] == b',' && cd[n - 1] == b'}')
+}

@@ -3,6 +3,7 @@
 //! host giữ (không tuần tự, R30). Thêm/xoá khoá cần chính account uỷ quyền (một khoá hiện có ký).
 //! Guardian + trễ khôi phục: seam (R8-2).
 #![no_std]
+use scaas_ua_common::webauthn_client_data_origin;
 use soroban_sdk::{
     auth::{Context, CustomAccountInterface},
     contract, contracterror, contractimpl, contracttype,
@@ -96,69 +97,22 @@ pub fn merkle_root(env: &Env, payload: &BytesN<32>, proof: &Vec<BytesN<32>>) -> 
     node
 }
 
-pub fn base64url(input: &[u8; 32], out: &mut [u8; 43]) {
-    const A: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
-    let (mut buf, mut bits, mut j) = (0u32, 0u32, 0usize);
-    for &b in input {
-        buf = (buf << 8) | b as u32;
-        bits += 8;
-        while bits >= 6 {
-            out[j] = A[((buf >> (bits - 6)) & 63) as usize];
-            j += 1;
-            bits -= 6;
-        }
-    }
-    if bits > 0 {
-        out[j] = A[((buf << (6 - bits)) & 63) as usize];
-    }
-}
-
-fn contains(hay: &[u8], needle: &[u8]) -> bool {
-    needle.len() <= hay.len() && hay.windows(needle.len()).any(|w| w == needle)
-}
-
-/// `"<field>":"<value>"` có mặt nguyên văn. clientDataJSON do trình duyệt sinh và authenticator ký: giá trị đã được
-/// escape JSON nên một origin/challenge không thể giả một cặp khoá-giá trị khác.
-fn has_field(hay: &[u8], field: &[u8], value: &[u8]) -> bool {
-    let mut pat = [0u8; 256];
-    let n = field.len() + value.len() + 5;
-    if n > pat.len() {
-        return false;
-    }
-    pat[0] = b'"';
-    pat[1..1 + field.len()].copy_from_slice(field);
-    let mut i = 1 + field.len();
-    pat[i..i + 3].copy_from_slice(b"\":\"");
-    i += 3;
-    pat[i..i + value.len()].copy_from_slice(value);
-    i += value.len();
-    pat[i] = b'"';
-    contains(hay, &pat[..n])
-}
-
 fn verify_webauthn(env: &Env, pk: &Passkey, payload: &BytesN<32>, sig: &WebAuthnSig) {
     let challenge = if sig.proof.is_empty() {
         payload.clone()
     } else {
         merkle_root(env, payload, &sig.proof)
     };
+    // NET-SOR-13: the registry's grammar (NET-ALL-04), then the registered origin exactly.
     let cd_len = sig.client_data_json.len() as usize;
-    if cd_len > MAX_CLIENT_DATA || pk.origin.len() as usize > 200 {
+    if cd_len > MAX_CLIENT_DATA {
         panic_with_error!(env, Error::BadClientData);
     }
     let mut cd = [0u8; MAX_CLIENT_DATA];
     sig.client_data_json.copy_into_slice(&mut cd[..cd_len]);
-    let mut b64 = [0u8; 43];
-    base64url(&challenge.to_array(), &mut b64);
-    let mut origin = [0u8; 200];
-    let olen = pk.origin.len() as usize;
-    pk.origin.copy_into_slice(&mut origin[..olen]);
-    let cd = &cd[..cd_len];
-    if !has_field(cd, b"type", b"webauthn.get")
-        || !has_field(cd, b"challenge", &b64)
-        || !has_field(cd, b"origin", &origin[..olen])
-    {
-        panic_with_error!(env, Error::BadClientData);
+    match webauthn_client_data_origin(&cd[..cd_len], &challenge.to_array()) {
+        Some(o) if Bytes::from_slice(env, o) == pk.origin => {}
+        _ => panic_with_error!(env, Error::BadClientData),
     }
     let ad = &sig.authenticator_data;
     if ad.len() < 37 || ad.slice(0..32) != Bytes::from(pk.rp_id_hash.clone()) {
@@ -240,6 +194,8 @@ impl CustomAccountInterface for SmartKeyAccount {
                 _ => return Err(Error::WrongKeyKind),
             },
         }
+        // NET-SOR-11: an account in daily use stays live, not only one whose keys changed (`save`).
+        env.storage().instance().extend_ttl(30 * DAY, 60 * DAY);
         Ok(())
     }
 }

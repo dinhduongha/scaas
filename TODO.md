@@ -754,7 +754,10 @@ Owner/operator gates from `docs/history/HANDOFF-blockchain.md` §1 (O1–O8 are 
 - [ ] **UA leftovers:** HIP-632 in a view (R19, UA-2a); FRB as a Flutter plugin with Android/iOS/web builds (does
   `scaas-ua` build for wasm?) and Qt packaging for Windows/macOS (UA-1b); T-V3-4 and the `ua*` fallback decoder wait for
   Glamsterdam (owner; real chains at 24,576 cannot take any token implementation until then); `metatx3.json` rows for
-  the group kinds and `msig` (UA F3). Local Qt builds of `clients/ua-qt` need
+  the group kinds and `msig` (UA F3). NET-ALL-04 parity (owner to rule; Fable review of `soroban-ua-gaps` D-2): a `topOrigin`
+  member is refused by the Soroban, NEAR, Algorand and Aptos grammars but accepted by `WebAuthnClientData.sol`, `ua-rs`
+  `client_data_ok` and clientkeys `clientDataOk` (no honest browser sends it with `crossOrigin:false`; a portable-record
+  gap, not an attack). Local Qt builds of `clients/ua-qt` need
   `QMAKE=~/usr/Qt/6.8.2/gcc_64/bin/qmake6`.
 - [ ] **UA F5 (node UA jobs; paused by the priority rule):** node `ua_metatx` jobs (EVM outbox path, `uaPayMeta`, `uaRelay` and
   the `UAPaymentSettled` join BUILT on `node-ua-jobs` 2026-10-30; left: gateway `/v1/ua-metatx` and the record cache), mesh `evm.ua_meta_tx`, indexing

@@ -517,10 +517,15 @@ async fn post_ops(State(s): State<AppState>, Json(r): Json<OpsReq>) -> Reply {
             return refuse(StatusCode::SERVICE_UNAVAILABLE, "RPC_UNAVAILABLE", e)
         }
         Err(SimError::Revert(e)) => {
-            let code = ["BAD_SIGNATURE", "RELAYER_NOT_OURS", "TOKEN_NOT_SERVED"]
-                .into_iter()
-                .find(|k| e.starts_with(k))
-                .unwrap_or("SIMULATION_REVERT");
+            let code = [
+                "BAD_SIGNATURE",
+                "RELAYER_NOT_OURS",
+                "TOKEN_NOT_SERVED",
+                "BAD_PAYLOAD",
+            ]
+            .into_iter()
+            .find(|k| e.starts_with(k))
+            .unwrap_or("SIMULATION_REVERT");
             return refuse(StatusCode::UNPROCESSABLE_ENTITY, code, e);
         }
     }
@@ -2091,6 +2096,12 @@ mod ops_tests {
             (
                 SimError::Revert("RELAYER_NOT_OURS: wasm1x".into()),
                 "RELAYER_NOT_OURS",
+            ),
+            (
+                SimError::Revert(
+                    "BAD_PAYLOAD: op.valid_until 9 is later than the signed valid_until 8".into(),
+                ),
+                "BAD_PAYLOAD",
             ),
             (SimError::Revert("out of gas".into()), "SIMULATION_REVERT"),
             (SimError::Transport("timeout".into()), "RPC_UNAVAILABLE"),
