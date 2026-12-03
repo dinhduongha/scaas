@@ -343,6 +343,51 @@ fn relay_open_mode_pays_relayer() {
     assert_eq!(d[1], hv(&t.env, Holder::Addr(t.relayer.clone())));
 }
 
+/// AGENTS.md: every state-changing mtx is relayable with a fee of 0 too. `relay` with amount 0 runs the call and pays 0
+/// through `pay` (owner 2026-12-03: `pay` accepts 0), which consumes the payer's ref like any fee: in open mode and to a
+/// bound payee, with mocked auth and with the payer's exact entries. A negative amount is refused by `pay`.
+#[test]
+fn relay_with_fee_zero_runs_the_call() {
+    let t = setup();
+    t.relay(&t.router.address, 0).unwrap();
+    assert!(
+        t.wallet.mandate(&t.token.address).is_none(),
+        "the target call ran"
+    );
+    assert_eq!(
+        (
+            t.token.balance(&t.owner),
+            t.token.balance(&t.relayer),
+            t.token.balance(&t.router.address)
+        ),
+        (100, 0, 0)
+    );
+    assert!(t.token.ref_used(&t.owner, &t.rf(1)));
+    let t = setup();
+    let treasury = Address::generate(&t.env);
+    t.relay(&treasury, 0).unwrap();
+    assert!(t.wallet.mandate(&t.token.address).is_none());
+    assert_eq!(
+        (t.token.balance(&t.owner), t.token.balance(&treasury)),
+        (100, 0)
+    );
+    // With the payer's and the relayer's exact entries (target: a view, which needs no other auth).
+    let t = setup();
+    let (tk, owner) = (t.token.address.clone(), t.owner.clone());
+    let bargs: soroban_sdk::Vec<Val> = (&owner,).into_val(&t.env);
+    t.relay_as(&owner, &tk, "balance", &bargs, 1, &t.router.address, 0, &[])
+        .unwrap();
+    let rf = t
+        .router
+        .relay_ref(&tk, &Symbol::new(&t.env, "balance"), &bargs, &t.salt(1));
+    assert!(t.token.ref_used(&owner, &rf));
+    let t = setup();
+    assert_eq!(
+        t.relay(&t.router.address, -1),
+        err(scaas_token::Error::NegativeAmount)
+    );
+}
+
 #[test]
 fn relay_bound_payee() {
     let t = setup();
@@ -404,17 +449,7 @@ fn relay_attacker_cannot_pre_burn_the_ref() {
     let t = setup();
     let attacker = Address::generate(&t.env);
     let rf = t.rf(1);
-    // NET-SOR-09: a 0-unit pay is refused; a 1-unit one burns only the attacker's own (from, ref).
-    assert_eq!(
-        t.token
-            .try_pay(&attacker, &attacker, &0, &rf, &(NOW + 60))
-            .err()
-            .unwrap()
-            .unwrap(),
-        scaas_token::Error::NonPositiveAmount.into()
-    );
-    t.token.mint(&attacker, &1);
-    t.token.pay(&attacker, &attacker, &1, &rf, &(NOW + 60));
+    t.token.pay(&attacker, &attacker, &0, &rf, &(NOW + 60));
     t.relay(&t.router.address, 7).unwrap();
     assert_eq!(t.token.balance(&t.relayer), 7);
 }
@@ -1411,6 +1446,27 @@ fn ua_relay_open_mode_pays_submitter() {
             hv(e, Holder::Ua(u.id.clone())),
             hv(e, Holder::Addr(s.relayer.clone()))
         )
+    );
+}
+
+/// The same rule for a UA payer: `ua_relay` with a fee of 0 runs the call; nothing moves.
+#[test]
+fn ua_relay_with_fee_zero_runs_the_call() {
+    let s = ua_setup();
+    let e = &s.env;
+    let u = s.ua(1, 100);
+    let args = s.cancel_args(&u, 3);
+    let (rf, open) = (s.rf(&args, 1), s.open());
+    s.relay_cancel(&u, &args, 1, &open, 0, &s.fee_auth(&u, &open, 0, &rf))
+        .unwrap();
+    assert_eq!(
+        s.token.ua_nonce(&u.id, &b32(e, 3)),
+        1,
+        "the target call ran"
+    );
+    assert_eq!(
+        (s.token.ua_balance(&u.id), s.token.balance(&s.relayer)),
+        (100, 0)
     );
 }
 

@@ -1299,3 +1299,6 @@ account/src/lib.rs:149-153	obsolete	the as-built line of the old SmartKeyAccount
 mandate/src/lib.rs:131-140	obsolete	an as-built line of the TTL gap; the contract halves of NET-SOR-11 are BUILT (round soroban-ua-gaps): networks/soroban.md#NET-SOR-11
 account/src/lib.rs:75-78	obsolete	an as-built line of the TTL gap; the contract halves of NET-SOR-11 are BUILT (round soroban-ua-gaps): networks/soroban.md#NET-SOR-11
 :215-229	obsolete	an as-built line of the TTL gap; the contract halves of NET-SOR-11 are BUILT (round soroban-ua-gaps): networks/soroban.md#NET-SOR-11
+amount <= 0	superseded	the positive-amount pay rule, withdrawn by the owner 2026-12-03 (a 0-unit pay is valid): networks/soroban.md#NET-SOR-09
+Error::NonPositiveAmount	superseded	the positive-amount pay rule, withdrawn by the owner 2026-12-03 (a 0-unit pay is valid): networks/soroban.md#NET-SOR-09
+amount ≤ 0	superseded	the positive-amount pay rule, withdrawn by the owner 2026-12-03 (a 0-unit pay is valid): networks/soroban.md#NET-SOR-09

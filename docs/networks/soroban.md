@@ -184,18 +184,20 @@ check; the rule holds for an account deployed from this round on.
 - **`SmartKeyAccount`** — the multi-key subject account above.
 
 <a id="pay-ref"></a><a id="NET-SOR-09"></a>**NET-SOR-09** — **`pay_ref` is one-shot per `(from, pay_ref)`, not
-globally, and `pay` moves a positive amount.** `Token::pay` keys `Key::PayRef(from, pay_ref)`; `ref_used(from,
-pay_ref)`; `pay` with `amount ≤ 0` (`amount <= 0`) ⇒ `Error::NonPositiveAmount` (`i128`: a negative amount is refused too; owner
-decision on the error name). The mandate path keys by the mandate's address automatically and keeps its own
-`Key::Ref(pay_ref)`. Why: with a global key, a stranger's 0- or 1-unit `pay(attacker, receiver, …, victim_ref)` burns
-the victim's ref and blocks the victim's signed payment; booking already sums settlements per `entry_ref` and
-receiver, so a stranger's payment with someone else's ref is only money in (same direction as Cosmos, which never
-locks `pay_ref`, and the EVM `MetaToken`). The `(from, pay_ref)` key is **BUILT** (`Key::PayRef(from, pay_ref)`, `ref_used(from,
-pay_ref)`); the positive-amount rule is **BUILT** (round `soroban-ua-gaps`: `settle_pay`, the body of `pay` and `pay_meta`,
-refuses `amount <= 0` with `NonPositiveAmount = 14` before the ref is touched; a token deployed before this round has no
-upgrade and keeps accepting 0). Tests: a third party `pay(self, x, 0, victim_ref)` ⇒ `NonPositiveAmount`;
-`pay(self, x, 1, victim_ref)` does not block the victim's `pay`; the same `from` paying the same `pay_ref` twice (two
-signatures) ⇒ `RefUsed`; `pay_under_mandate` cannot be burnt by a third party.
+globally, and a 0-unit pay is valid.** `Token::pay` keys `Key::PayRef(from, pay_ref)`; `ref_used(from, pay_ref)`. The mandate
+path keys by the mandate's address automatically and keeps its own `Key::Ref(pay_ref)`. Why: with a global key, a stranger's
+0- or 1-unit `pay(attacker, receiver, …, victim_ref)` burns the victim's ref and blocks the victim's signed payment; booking
+already sums settlements per `entry_ref` and receiver, so a stranger's payment with someone else's ref is only money in
+(same direction as Cosmos, which never locks `pay_ref`, and the EVM `MetaToken`). Amounts (owner 2026-12-03): `pay`,
+`pay_meta` and `pay_to_ua` accept 0 and refuse a negative amount (`check_amount`, `NegativeAmount`). A 0-unit pay settles,
+moves nothing and consumes the payer's own `(from, pay_ref)`: it is the normal way to cancel an earlier signed pay, which
+then fails `RefUsed`. A stranger's 0-unit pay with someone else's ref adds 0 to the receiver's books and cannot block a real
+payment (the key carries `from`). A relayer fee of 0 is therefore a `pay` of 0 too (the native router `relay`). **BUILT**
+(`Key::PayRef(from, pay_ref)`, `ref_used(from, pay_ref)`, `settle_pay` and `pay_to_ua` through `check_amount`). Tests: a
+0-unit `pay`, `pay_meta` and `pay_to_ua` settle and consume the ref, the earlier signed pay with that ref then fails `RefUsed`;
+a third party `pay(self, x, 0, victim_ref)` and `pay(self, x, 1, victim_ref)` do not block the victim's `pay`; a negative
+amount ⇒ `NegativeAmount`; the same `from` paying the same `pay_ref` twice (two signatures) ⇒ `RefUsed`; router `relay` and
+`ua_relay` with a fee of 0 run their call; `pay_under_mandate` cannot be burnt by a third party.
 
 <a id="ttl"></a><a id="NET-SOR-11"></a>**NET-SOR-11** — **Entries in daily use extend their TTL, and an archived
 footprint is restored by the lane and retried.** `pay_under_mandate` extends `Key::Payee` on every use;

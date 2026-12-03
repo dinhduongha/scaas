@@ -143,7 +143,7 @@ fn pay_moves_funds_once_per_ref_and_respects_expiry() {
             .err()
             .unwrap()
             .unwrap(),
-        Error::NonPositiveAmount.into()
+        Error::NegativeAmount.into()
     );
     // A failed pay leaves the ref unused.
     assert!(!t.ref_used(&a, &r2));
@@ -374,6 +374,36 @@ fn soroban_pay_meta_mismatch_and_replay() {
 }
 
 /// controller call 2026-10-27: the PayRef set is per payer, so nobody can pre-burn another payer's ref / payId.
+/// Owner 2026-12-03 (NET-SOR-09): a 0-unit `pay` / `pay_meta` settles and consumes the payer's own (from, ref), the
+/// normal way to cancel an earlier signed pay: that pay then fails `RefUsed`. Nothing moves.
+#[test]
+fn zero_pay_cancels_an_earlier_signed_pay() {
+    let (env, t, _) = setup();
+    let (a, b) = (Address::generate(&env), Address::generate(&env));
+    t.mint(&a, &100);
+    let r = BytesN::from_array(&env, &[6; 32]);
+    t.pay(&a, &b, &0, &r, &(NOW + 10));
+    assert!(t.ref_used(&a, &r));
+    assert_eq!(
+        t.try_pay(&a, &b, &10, &r, &(NOW + 10))
+            .err()
+            .unwrap()
+            .unwrap(),
+        Error::RefUsed.into()
+    );
+    let (salt, meta, pay_id, _) = row(&env, &paymeta_rows()[0]);
+    t.pay_meta(&a, &b, &0, &salt, &meta, &(NOW + 10));
+    assert!(t.ref_used(&a, &pay_id));
+    assert_eq!(
+        t.try_pay_meta(&a, &b, &10, &salt, &meta, &(NOW + 10))
+            .err()
+            .unwrap()
+            .unwrap(),
+        Error::RefUsed.into()
+    );
+    assert_eq!((t.balance(&a), t.balance(&b)), (100, 0));
+}
+
 #[test]
 fn pay_ref_is_per_payer_nobody_can_pre_burn_it() {
     let (env, t, _) = setup();
@@ -383,27 +413,12 @@ fn pay_ref_is_per_payer_nobody_can_pre_burn_it() {
         Address::generate(&env),
     );
     t.mint(&victim, &100);
-    t.mint(&attacker, &2);
     let (salt, meta, pay_id, _) = row(&env, &paymeta_rows()[0]);
     let plain = BytesN::from_array(&env, &[5; 32]);
-    // NET-SOR-09: a payment moves a positive amount, so a 0-unit pay with the victim's ref is refused outright.
-    assert_eq!(
-        t.try_pay(&attacker, &attacker, &0, &plain, &(NOW + 10))
-            .err()
-            .unwrap()
-            .unwrap(),
-        Error::NonPositiveAmount.into()
-    );
-    assert_eq!(
-        t.try_pay_meta(&attacker, &attacker, &0, &salt, &meta, &(NOW + 10))
-            .err()
-            .unwrap()
-            .unwrap(),
-        Error::NonPositiveAmount.into()
-    );
-    // The attacker burns the victim's payId and a plain ref under the attacker's own name, 1 unit each.
-    t.pay_meta(&attacker, &attacker, &1, &salt, &meta, &(NOW + 10));
-    t.pay(&attacker, &attacker, &1, &plain, &(NOW + 10));
+    // A stranger's 0-unit pay with the victim's refs settles (owner 2026-12-03) but burns only the stranger's own
+    // (from, ref) and adds 0 to the receiver's books.
+    t.pay_meta(&attacker, &b, &0, &salt, &meta, &(NOW + 10));
+    t.pay(&attacker, &b, &0, &plain, &(NOW + 10));
     assert!(t.ref_used(&attacker, &pay_id) && !t.ref_used(&victim, &pay_id));
     t.pay_meta(&victim, &b, &10, &salt, &meta, &(NOW + 10));
     t.pay(&victim, &b, &10, &plain, &(NOW + 10));
