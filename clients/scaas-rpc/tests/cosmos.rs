@@ -175,3 +175,155 @@ async fn a_rest_read_at_a_height_sends_the_height_header() {
         "control"
     );
 }
+
+// ------------------------------------------------------------ the first block's hash (chain-uid-derived T7b, NET-ALL-22)
+//
+// Recorded 2026-12-03 from Cosmos Hub (`cosmoshub-4`, genesis `initial_height` 5200791) on a public archive node's two lists,
+// CometBFT `https://rpc.cosmoshub-4-archive.citizenweb3.com/block?height=5200791` and REST
+// `https://api.cosmoshub-4-archive.citizenweb3.com/cosmos/base/tendermint/v1beta1/blocks/5200791`: the same 32 bytes, hex on
+// the one and base64 on the other, the same on two reads; and the answers of both to height 5200790, below the chain's first
+// block (CometBFT's JSON-RPC error at HTTP 500, REST's `{code, message}` at HTTP 500). Trimmed to the fields read, under
+// `tests/fixtures/cosmos/`.
+
+/// The Hub's first block: its height and its hash.
+const HUB_HEIGHT: u64 = 5200791;
+const HUB_FIRST: &str = "1455A0C15AC49BB506992EC85A3CD4D32367E53A087689815E01A524231C3ADF";
+
+fn hex32(s: &str) -> [u8; 32] {
+    let v: Vec<u8> = (0..32)
+        .map(|i| u8::from_str_radix(&s[2 * i..2 * i + 2], 16).unwrap())
+        .collect();
+    v.try_into().unwrap()
+}
+
+fn recorded(name: &str) -> Value {
+    serde_json::from_str(match name {
+        "comet" => include_str!("fixtures/cosmos/comet_block_initial.json"),
+        "rest" => include_str!("fixtures/cosmos/rest_block_initial.json"),
+        "comet-pruned" => include_str!("fixtures/cosmos/comet_pruned.json"),
+        "rest-pruned" => include_str!("fixtures/cosmos/rest_pruned.json"),
+        _ => unreachable!(),
+    })
+    .unwrap()
+}
+
+/// A Hub node (both lists in one) serving its first block with hash `first` (hex), the recorded answers' shape; `None`: a
+/// pruned node, which serves no block at the initial height. Every other height is the recorded pruned answer (no block 1).
+async fn hub(first: Option<&'static str>) -> String {
+    serve(axum::Router::new().fallback(move |uri: axum::http::Uri| async move {
+        use base64::Engine as _;
+        let (p, q) = (uri.path().to_string(), uri.query().unwrap_or_default().to_string());
+        let ok = |v: Value| (axum::http::StatusCode::OK, serde_json::to_vec(&v).unwrap());
+        let pruned = |v: Value| (axum::http::StatusCode::INTERNAL_SERVER_ERROR, serde_json::to_vec(&v).unwrap());
+        let at = format!("height={HUB_HEIGHT}");
+        match (p.as_str(), first) {
+            ("/status", _) => ok(json!({"result": {"node_info": {"network": "cosmoshub-4"}, "sync_info": {"latest_block_height": "30000000"}}})),
+            ("/block", Some(h)) if q == at => {
+                let mut v = recorded("comet");
+                v["result"]["block_id"]["hash"] = h.into();
+                ok(v)
+            }
+            ("/block", _) => pruned(recorded("comet-pruned")),
+            ("/cosmos/base/tendermint/v1beta1/node_info", _) => ok(json!({"default_node_info": {"network": "cosmoshub-4"}})),
+            ("/cosmos/base/tendermint/v1beta1/blocks/latest", _) => ok(json!({"block": {"header": {"height": "30000000"}}})),
+            (x, Some(h)) if x == format!("/cosmos/base/tendermint/v1beta1/blocks/{HUB_HEIGHT}") => {
+                let mut v = recorded("rest");
+                v["block_id"]["hash"] = base64::engine::general_purpose::STANDARD.encode(hex32(h)).into();
+                ok(v)
+            }
+            _ => pruned(recorded("rest-pruned")),
+        }
+    }))
+    .await
+}
+
+/// Another first block under the same chain id (a chain restarted from an exported genesis keeps its id).
+const OTHER_FIRST: &str = "ABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABAB";
+
+fn hub_client(rpc: &[&str], rest: &[&str]) -> Cosmos {
+    let l = |u: &[&str]| {
+        Client::of_urls(&u.iter().map(|s| s.to_string()).collect::<Vec<_>>(), None).unwrap()
+    };
+    Cosmos::new(l(rpc), l(rest), "cosmoshub-4").with_genesis(HUB_HEIGHT, hex32(HUB_FIRST))
+}
+
+/// The recorded answers: CometBFT's hex and REST's base64 are the same 32 bytes, the configured first block.
+#[test]
+fn the_recorded_first_block_is_one_hash_on_both_lists() {
+    use base64::Engine as _;
+    let c = recorded("comet");
+    let r = recorded("rest");
+    assert_eq!(
+        c["result"]["block"]["header"]["height"],
+        HUB_HEIGHT.to_string()
+    );
+    assert_eq!(r["block"]["header"]["height"], HUB_HEIGHT.to_string());
+    assert_eq!(c["result"]["block_id"]["hash"], HUB_FIRST);
+    let b = base64::engine::general_purpose::STANDARD
+        .decode(r["block_id"]["hash"].as_str().unwrap())
+        .unwrap();
+    assert_eq!(b, hex32(HUB_FIRST));
+}
+
+/// A chain whose first block is at its `initial_height` (5 200 791 here; the node serves no block 1) is identified by that
+/// block on both lists; a pruned node (no block at the initial height) is this chain by its chain id, the chain profile constant
+/// (CLI-RPC-03).
+#[tokio::test]
+async fn the_first_block_at_the_initial_height_identifies_both_lists() {
+    let (good, pruned) = (hub(Some(HUB_FIRST)).await, hub(None).await);
+    for u in [&good, &pruned] {
+        let n = hub_client(&[u], &[u]);
+        assert!(n.rpc_at(0, "status").await.is_ok(), "{u}");
+        assert!(
+            n.rest
+                .get(0, "/cosmos/base/tendermint/v1beta1/node_info")
+                .await
+                .is_ok(),
+            "{u}"
+        );
+    }
+}
+
+/// The CometBFT list: an endpoint with the right chain id and another first block is dropped; the right one answers.
+#[tokio::test]
+async fn a_cometbft_endpoint_of_another_first_block_is_dropped() {
+    let (other, good) = (hub(Some(OTHER_FIRST)).await, hub(Some(HUB_FIRST)).await);
+    let n = hub_client(&[DOWN, &other, &good], &[&good]);
+    let a = n
+        .rpc
+        .failover(
+            &n,
+            |i| async move { Ok::<usize, scaas_rpc::pool::ReadError>(i) },
+        )
+        .await
+        .unwrap();
+    assert_eq!(a.endpoint, 2);
+    assert_eq!(n.rpc.pool().identity_of(1), Some(false));
+    // endpoint 0 of another first block answers nothing
+    assert!(hub_client(&[&other], &[&good])
+        .rpc_at(0, "status")
+        .await
+        .is_err());
+}
+
+/// The REST list: a gateway with the right chain id and another first block is dropped; the right one answers.
+#[tokio::test]
+async fn a_rest_gateway_of_another_first_block_is_dropped() {
+    let (other, good) = (hub(Some(OTHER_FIRST)).await, hub(Some(HUB_FIRST)).await);
+    let n = hub_client(&[&good], &[DOWN, &other, &good]);
+    let a = n
+        .rest
+        .client
+        .failover(&n.rest, |i| async move {
+            Ok::<usize, scaas_rpc::pool::ReadError>(i)
+        })
+        .await
+        .unwrap();
+    assert_eq!(a.endpoint, 2);
+    assert_eq!(n.rest.client.pool().identity_of(1), Some(false));
+    assert!(hub_client(&[&good], &[&other])
+        .rest
+        .get(0, "/cosmos/base/tendermint/v1beta1/node_info")
+        .await
+        .is_err());
+}

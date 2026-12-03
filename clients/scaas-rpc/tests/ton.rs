@@ -198,3 +198,102 @@ async fn a_later_endpoint_is_checked_by_endpoint_0s_root_hash() {
         "another root hash: dropped"
     );
 }
+
+// ------------------------------------------------------------ the zero state (chain-uid-derived T7b, NET-ALL-22)
+//
+// Recorded 2026-12-03: TON Center v2 `getMasterchainInfo` of `https://toncenter.com/api/v2/getMasterchainInfo` (mainnet) and
+// `https://testnet.toncenter.com/api/v2/getMasterchainInfo` (testnet), trimmed to `ok` and `result.init` (the masterchain zero
+// state's block id), under `tests/fixtures/ton-v2/`. Both equal `validator.zero_state` of ton.org's global configs.
+
+/// The testnet zero state's root hash and file hash (base64, as TON Center writes them).
+const TESTNET_ROOT: &str = "gj+B8wb/AmlPk1z1AhVI484rhrUpgSr2oSFIh56VoSg=";
+const TESTNET_FILE: &str = "Z+IKwYS54DmmJmesw/nAD5DzWadnOCMzee+kdgSYDOg=";
+
+fn b64_32(s: &str) -> [u8; 32] {
+    use base64::Engine as _;
+    base64::engine::general_purpose::STANDARD
+        .decode(s)
+        .unwrap()
+        .try_into()
+        .unwrap()
+}
+
+/// A TON Center whose v2 `getMasterchainInfo` is the recorded answer `net` (`mainnet`, `testnet`); `None`: no v2 (404, as the
+/// local shim), the v3 reads of [`center`] beside it.
+async fn center_v2(net: Option<&'static str>) -> String {
+    serve(
+        axum::Router::new().fallback(move |uri: axum::http::Uri| async move {
+            let p = uri.path().to_string();
+            let ok = |s: &str| (axum::http::StatusCode::OK, s.as_bytes().to_vec());
+            match (p.as_str(), net) {
+                ("/api/v2/getMasterchainInfo", Some("mainnet")) => ok(include_str!(
+                    "fixtures/ton-v2/masterchain_info_mainnet.json"
+                )),
+                ("/api/v2/getMasterchainInfo", Some(_)) => ok(include_str!(
+                    "fixtures/ton-v2/masterchain_info_testnet.json"
+                )),
+                ("/api/v3/masterchainInfo", _) => {
+                    ok(r#"{"last": {"seqno": 7, "root_hash": "rh"}}"#)
+                }
+                ("/api/v3/blocks", _) => ok(r#"{"blocks": [{"root_hash": "b7"}]}"#),
+                _ => (axum::http::StatusCode::NOT_FOUND, b"not found".to_vec()),
+            }
+        }),
+    )
+    .await
+}
+
+fn testnet(urls: &[&str]) -> Ton {
+    ton(urls, None).with_zero_state(b64_32(TESTNET_ROOT), b64_32(TESTNET_FILE))
+}
+
+/// The recorded answers carry the zero state's ids the client compares.
+#[test]
+fn the_recorded_zero_states() {
+    let t: Value = serde_json::from_str(include_str!(
+        "fixtures/ton-v2/masterchain_info_testnet.json"
+    ))
+    .unwrap();
+    assert_eq!(
+        (
+            t["result"]["init"]["root_hash"].as_str(),
+            t["result"]["init"]["file_hash"].as_str()
+        ),
+        (Some(TESTNET_ROOT), Some(TESTNET_FILE))
+    );
+    assert_eq!(t["result"]["init"]["seqno"], 0);
+}
+
+/// A TON Center of another zero state (mainnet's) is not this network: endpoint 0 answers nothing, a later endpoint is
+/// dropped. The configured one answers; one serving no v2 is this network as before (the chain profile constant for endpoint
+/// 0, CLI-RPC-03).
+#[tokio::test]
+async fn a_ton_center_of_another_zero_state_is_dropped() {
+    let (main, test, none) = (
+        center_v2(Some("mainnet")).await,
+        center_v2(Some("testnet")).await,
+        center_v2(None).await,
+    );
+    assert!(testnet(&[&main]).masterchain_last(0).await.is_err());
+    for u in [&test, &none] {
+        assert_eq!(
+            testnet(&[u]).masterchain_last(0).await.unwrap()["seqno"],
+            7,
+            "{u}"
+        );
+    }
+    // endpoint 0 down: endpoint 1 (mainnet; its v3 block at seqno 7 has the hash endpoint 0 showed) is dropped by its zero
+    // state, endpoint 2 answers
+    let n = testnet(&[DOWN, &main, &test]);
+    n.saw(7, "b7");
+    let a = n
+        .client
+        .failover(
+            &n,
+            |i| async move { Ok::<usize, scaas_rpc::pool::ReadError>(i) },
+        )
+        .await
+        .unwrap();
+    assert_eq!(a.endpoint, 2);
+    assert_eq!(n.client.pool().identity_of(1), Some(false));
+}
