@@ -19657,6 +19657,14 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   }
 
   @protected
+  ZetherAuditorChoice dco_decode_box_autoadd_zether_auditor_choice(
+    dynamic raw,
+  ) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dco_decode_zether_auditor_choice(raw);
+  }
+
+  @protected
   ZetherBalanceRequest dco_decode_box_autoadd_zether_balance_request(
     dynamic raw,
   ) {
@@ -21559,6 +21567,16 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   WebAuthnArgs? dco_decode_opt_box_autoadd_web_authn_args(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return raw == null ? null : dco_decode_box_autoadd_web_authn_args(raw);
+  }
+
+  @protected
+  ZetherAuditorChoice? dco_decode_opt_box_autoadd_zether_auditor_choice(
+    dynamic raw,
+  ) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw == null
+        ? null
+        : dco_decode_box_autoadd_zether_auditor_choice(raw);
   }
 
   @protected
@@ -24090,6 +24108,12 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   }
 
   @protected
+  ZetherAuditorChoice dco_decode_zether_auditor_choice(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return ZetherAuditorChoice.values[raw as int];
+  }
+
+  @protected
   ZetherBalance dco_decode_zether_balance(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
@@ -24228,8 +24252,8 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   ZetherTransfer dco_decode_zether_transfer(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 11)
-      throw Exception('unexpected arr length: expect 11 but see ${arr.length}');
+    if (arr.length != 12)
+      throw Exception('unexpected arr length: expect 12 but see ${arr.length}');
     return ZetherTransfer(
       seed: dco_decode_String(arr[0]),
       account: dco_decode_u_32(arr[1]),
@@ -24242,6 +24266,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
       envelope: dco_decode_envelope(arr[8]),
       tableBits: dco_decode_opt_box_autoadd_u_32(arr[9]),
       boundBits: dco_decode_opt_box_autoadd_u_32(arr[10]),
+      auditor: dco_decode_opt_box_autoadd_zether_auditor_choice(arr[11]),
     );
   }
 
@@ -24249,8 +24274,8 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   ZetherTransferMulti dco_decode_zether_transfer_multi(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 13)
-      throw Exception('unexpected arr length: expect 13 but see ${arr.length}');
+    if (arr.length != 14)
+      throw Exception('unexpected arr length: expect 14 but see ${arr.length}');
     return ZetherTransferMulti(
       seed: dco_decode_String(arr[0]),
       account: dco_decode_u_32(arr[1]),
@@ -24265,6 +24290,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
       envelope: dco_decode_envelope(arr[10]),
       tableBits: dco_decode_opt_box_autoadd_u_32(arr[11]),
       boundBits: dco_decode_opt_box_autoadd_u_32(arr[12]),
+      auditor: dco_decode_opt_box_autoadd_zether_auditor_choice(arr[13]),
     );
   }
 
@@ -26873,6 +26899,14 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   }
 
   @protected
+  ZetherAuditorChoice sse_decode_box_autoadd_zether_auditor_choice(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_zether_auditor_choice(deserializer));
+  }
+
+  @protected
   ZetherBalanceRequest sse_decode_box_autoadd_zether_balance_request(
     SseDeserializer deserializer,
   ) {
@@ -29287,6 +29321,19 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
 
     if (sse_decode_bool(deserializer)) {
       return (sse_decode_box_autoadd_web_authn_args(deserializer));
+    } else {
+      return null;
+    }
+  }
+
+  @protected
+  ZetherAuditorChoice? sse_decode_opt_box_autoadd_zether_auditor_choice(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    if (sse_decode_bool(deserializer)) {
+      return (sse_decode_box_autoadd_zether_auditor_choice(deserializer));
     } else {
       return null;
     }
@@ -32388,6 +32435,15 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   }
 
   @protected
+  ZetherAuditorChoice sse_decode_zether_auditor_choice(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var inner = sse_decode_i_32(deserializer);
+    return ZetherAuditorChoice.values[inner];
+  }
+
+  @protected
   ZetherBalance sse_decode_zether_balance(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     var var_amount = sse_decode_String(deserializer);
@@ -32556,6 +32612,9 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
     var var_envelope = sse_decode_envelope(deserializer);
     var var_tableBits = sse_decode_opt_box_autoadd_u_32(deserializer);
     var var_boundBits = sse_decode_opt_box_autoadd_u_32(deserializer);
+    var var_auditor = sse_decode_opt_box_autoadd_zether_auditor_choice(
+      deserializer,
+    );
     return ZetherTransfer(
       seed: var_seed,
       account: var_account,
@@ -32568,6 +32627,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
       envelope: var_envelope,
       tableBits: var_tableBits,
       boundBits: var_boundBits,
+      auditor: var_auditor,
     );
   }
 
@@ -32589,6 +32649,9 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
     var var_envelope = sse_decode_envelope(deserializer);
     var var_tableBits = sse_decode_opt_box_autoadd_u_32(deserializer);
     var var_boundBits = sse_decode_opt_box_autoadd_u_32(deserializer);
+    var var_auditor = sse_decode_opt_box_autoadd_zether_auditor_choice(
+      deserializer,
+    );
     return ZetherTransferMulti(
       seed: var_seed,
       account: var_account,
@@ -32603,6 +32666,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
       envelope: var_envelope,
       tableBits: var_tableBits,
       boundBits: var_boundBits,
+      auditor: var_auditor,
     );
   }
 
@@ -35660,6 +35724,15 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   }
 
   @protected
+  void sse_encode_box_autoadd_zether_auditor_choice(
+    ZetherAuditorChoice self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_zether_auditor_choice(self, serializer);
+  }
+
+  @protected
   void sse_encode_box_autoadd_zether_balance_request(
     ZetherBalanceRequest self,
     SseSerializer serializer,
@@ -37753,6 +37826,19 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   }
 
   @protected
+  void sse_encode_opt_box_autoadd_zether_auditor_choice(
+    ZetherAuditorChoice? self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    sse_encode_bool(self != null, serializer);
+    if (self != null) {
+      sse_encode_box_autoadd_zether_auditor_choice(self, serializer);
+    }
+  }
+
+  @protected
   void sse_encode_opt_list_prim_u_8_strict(
     Uint8List? self,
     SseSerializer serializer,
@@ -39821,6 +39907,15 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   }
 
   @protected
+  void sse_encode_zether_auditor_choice(
+    ZetherAuditorChoice self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.index, serializer);
+  }
+
+  @protected
   void sse_encode_zether_balance(ZetherBalance self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_String(self.amount, serializer);
@@ -39945,6 +40040,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
     sse_encode_envelope(self.envelope, serializer);
     sse_encode_opt_box_autoadd_u_32(self.tableBits, serializer);
     sse_encode_opt_box_autoadd_u_32(self.boundBits, serializer);
+    sse_encode_opt_box_autoadd_zether_auditor_choice(self.auditor, serializer);
   }
 
   @protected
@@ -39966,6 +40062,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
     sse_encode_envelope(self.envelope, serializer);
     sse_encode_opt_box_autoadd_u_32(self.tableBits, serializer);
     sse_encode_opt_box_autoadd_u_32(self.boundBits, serializer);
+    sse_encode_opt_box_autoadd_zether_auditor_choice(self.auditor, serializer);
   }
 
   @protected
@@ -41161,8 +41258,8 @@ class ConfidentialImpl extends RustOpaque implements Confidential {
   /// Prepares `UAPqzTransferSingle` (spec §9.2): the holder's words and the recipient's (and the auditor's) current key read at
   /// the final block, the proof by the facade, `PqzAuth` signed by `submit` first. `WalletLocked`, `ChainUnknown`,
   /// `ChainProfileMismatch`, `TokenUncatalogued`, `PqzOpeningUnsupported`, `PqzSetMismatch`, `LegKeyMismatch`,
-  /// `ReceiverUnregistered`, `VerdictRefused` (an `OFFCHAIN` token), `Argument` (a word set the facade refuses, a balance
-  /// below the amount and fee), the pool's codes.
+  /// `ReceiverUnregistered`, `Argument` (a word set the facade refuses, a balance below the amount and fee), the pool's codes.
+  /// An `OFFCHAIN` token's verdict is `submit`'s (`VerdictRefused` there).
   Future<ArcPrepared> preparePqzTransfer({required PqzTransfer r}) => ScaasSdk
       .instance
       .api

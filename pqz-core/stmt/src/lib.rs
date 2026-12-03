@@ -123,9 +123,10 @@ const fn nib(c: u8) -> u8 {
 }
 
 /// PQZL's id at this set: keccak256 of set.toml's `pqzl_id` (gen_set.py, rust/set.rs; one id per set, CTR-PQZ-09 / D23;
-/// `.../mlwe-d64k<k>-q<log2q>l4/v6` since the three-key round, 2026-11-13, K3-4b). The retired ids (gen_set.py RETIRED:
-/// PQZL v2 `0x2e07e6ed…798c2f`, forgeable, F9 path B; v3 `0x8079d65b…16baef`; the per-set v4 of plan 5h Task 8d and v5
-/// of the R0 review fix; PQZH v1 `0x0a47a768…2fead4`, the per-set v2 and v3, the STARK backup's) and every other set's
+/// `.../mlwe-d64k<k>-q<log2q>l4/v7` since 2026-12-02; v6 was the three-key round's, 2026-11-13, K3-4b). The retired ids
+/// (gen_set.py RETIRED: PQZL v2 `0x2e07e6ed…798c2f`, forgeable, F9 path B; v3 `0x8079d65b…16baef`; the per-set v4 of plan
+/// 5h Task 8d, v5 of the R0 review fix, v6 and split-v1 retired 2026-12-02; PQZH v1 `0x0a47a768…2fead4`, the per-set v2
+/// and v3, the STARK backup's) and every other set's
 /// ids are unknown ids here (`Reject::ProofSystemId`). Serves every form but the split transfer.
 pub const PQZL_ID: Word = set::PQZL_ID;
 /// the string `PQZL_ID` hashes (a test of pqzh-ligero recomputes the keccak256)

@@ -195,6 +195,7 @@ One table per area; ids in brackets are the rule prefixes each area owns.
 | [sui.md](networks/sui.md) · [aptos.md](networks/aptos.md) · [solana.md](networks/solana.md) | Move families and Solana |
 | [near.md](networks/near.md) | NEAR |
 | [algorand.md](networks/algorand.md) | Algorand |
+| [icp.md](networks/icp.md) | Internet Computer (ICP): SPECIFIED, nothing built |
 
 ### Clients (`CLI-*`) and integration (`INT-*`)
 

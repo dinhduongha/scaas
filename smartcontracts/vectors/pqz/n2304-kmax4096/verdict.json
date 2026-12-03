@@ -263,6 +263,17 @@
       "structHash": "0x883988b36bd1e6ea912178266e5125d17d74cc6d08f89427b7b5b7875f805ef7",
       "uaAuthDigest": "0xa3df1b3abcfb7fd1c643c8e3fef46b65931a56d184a4732c3c935ad0c82e785f",
       "validUntil": 1800000022
+    },
+    {
+      "digest": "0x91e8375e63968e14914525efb17e778e24eae56cedf323e7d08a72c7a8b1cd7d",
+      "form": "DISCLOSE-AUDITOR",
+      "pqzVerifierEpoch": 1,
+      "proofHash": "0xc24370b1f2bb797eef1b689b83b76955e3b9f0447d53aa714e7f79ecf6030ad5",
+      "signature": "0x246f2edb00b0e05ef29dea21509d2da017ae9eb330264a8b09db985313aabcb07c7edcfc0f053108af5bcda351c95d9b7e5acbf29d1d1021b0259e460fe4cc7a1c",
+      "statementHash": "0x438eb860473d928716bc696b2cfcb27e4a3feac52d6c65ab669c3ab776af58e7",
+      "structHash": "0xdad7813be17c1394a05e9a7449b6613f2f11cb2aefd8349894db6b1ae56ea8a7",
+      "uaAuthDigest": "0x376b15f3a8c38085b5c389d63d944a478cbeecce25a197c4193e3a9eeb203a2d",
+      "validUntil": 1800000023
     }
   ],
   "set": "n2304-kmax4096",

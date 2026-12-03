@@ -195,6 +195,7 @@ Owner rulings that still constrain open work (full text in COMPLETED.md; decisio
   **Pre-freeze work order (owner 2026-10-31):** finish everything that changes contracts / the core, then freeze, then
   audit, then the clients. Order:
   1. T14 — the one e2e run of UA-Soroban on the public Stellar testnet: possible from 2026-11-03, when that network votes Protocol 30, with SDK 30.0.0. **It blocks nothing** (owner 2026-10-29: nothing waits for it; SOR-D17: the round's last step): all code runs on a local Protocol 30 network, and neither the merge of `ua8-soroban` nor the audit waits for it.
+     - `0x0134` (ML-DSA-87, `soroban-mldsa87` review A-2, deferred 2026-12-03): add a local-network e2e leg (node submit of a register and a `require_authorized` call) to the next Soroban e2e run; today coverage is the unit host only.
   2. (Status 2026-11-02: M3, B1-B7, B7b, B7c, V1, B9a, B8, N2 built on branch `ua8-soroban`; N2 fix round WIP `f47ed86a`, not compiled or tested; then B9, RV, B10. HANDOFF has the order.) `ua8-soroban` (UA-8 Part B on Soroban), together with: the msig `pop` minimal form, built for EVM `UARegistry` and
      Soroban (NEAR and Algorand have no UA registry yet — the rule is a requirement for their later UA rounds); the gen-1 registry kind set — **owner 2026-10-31: option (a)**, every
      gen-1 deploy carries every kind the chain can run (`DeployBase` already does; add a gate that refuses a gen-1
@@ -753,7 +754,10 @@ Owner/operator gates from `docs/history/HANDOFF-blockchain.md` §1 (O1–O8 are 
 - [ ] **UA leftovers:** HIP-632 in a view (R19, UA-2a); FRB as a Flutter plugin with Android/iOS/web builds (does
   `scaas-ua` build for wasm?) and Qt packaging for Windows/macOS (UA-1b); T-V3-4 and the `ua*` fallback decoder wait for
   Glamsterdam (owner; real chains at 24,576 cannot take any token implementation until then); `metatx3.json` rows for
-  the group kinds and `msig` (UA F3). Local Qt builds of `clients/ua-qt` need
+  the group kinds and `msig` (UA F3). NET-ALL-04 parity (owner to rule; Fable review of `soroban-ua-gaps` D-2): a `topOrigin`
+  member is refused by the Soroban, NEAR, Algorand and Aptos grammars but accepted by `WebAuthnClientData.sol`, `ua-rs`
+  `client_data_ok` and clientkeys `clientDataOk` (no honest browser sends it with `crossOrigin:false`; a portable-record
+  gap, not an attack). Local Qt builds of `clients/ua-qt` need
   `QMAKE=~/usr/Qt/6.8.2/gcc_64/bin/qmake6`.
 - [ ] **UA F5 (node UA jobs; paused by the priority rule):** node `ua_metatx` jobs (EVM outbox path, `uaPayMeta`, `uaRelay` and
   the `UAPaymentSettled` join BUILT on `node-ua-jobs` 2026-10-30; left: gateway `/v1/ua-metatx` and the record cache), mesh `evm.ua_meta_tx`, indexing

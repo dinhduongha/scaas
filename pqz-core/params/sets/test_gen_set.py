@@ -30,16 +30,24 @@ HANG = 60  # seconds: a generator that has not exited by then is a hang (PQP-7, 
 def tree(t):
     """a copy of what gen_set.py reads and writes, under t (same relative layout)"""
     paths = set(g.files(g.sets())) | {g.SOL_EVM}
-    paths |= {os.path.join(g.vec_dir(s), f) for s in g.sets() for f in os.listdir(g.vec_dir(s))
-              if f in ("selftest.json", "statement_register.json", "proof_pqzl.json", "proof_pqzh.json")}
+    paths |= {
+        os.path.join(g.vec_dir(s), f)
+        for s in g.sets()
+        for f in os.listdir(g.vec_dir(s))
+        if f in ("selftest.json", "statement_register.json", "proof_pqzl.json", "proof_pqzh.json")
+    }
     for p in paths:
         if os.path.exists(p):
             q = os.path.join(t, os.path.relpath(p, REPO))
             os.makedirs(os.path.dirname(q), exist_ok=True)
             shutil.copy(p, q)
     for d in ("pqz-core/params", "pqz-core/pqzl/params"):
-        shutil.copytree(os.path.join(REPO, d), os.path.join(t, d), dirs_exist_ok=True,
-                        ignore=shutil.ignore_patterns(".codegen", ".solcheck", "__pycache__"))
+        shutil.copytree(
+            os.path.join(REPO, d),
+            os.path.join(t, d),
+            dirs_exist_ok=True,
+            ignore=shutil.ignore_patterns(".codegen", ".solcheck", "__pycache__"),
+        )
     os.makedirs(os.path.join(t, "scripts"))
     stub(os.path.join(t, "scripts", "capped"), 'exec "$@"\n')
     os.makedirs(os.path.join(t, "vendor"))
@@ -113,7 +121,7 @@ def make_env(t, hdr):
     os.makedirs(b, exist_ok=True)
     stub(
         os.path.join(b, "docker"),
-        'for a; do case $a in *_params.sage:/lz/params.sage:ro) r=${a%%_params.sage:*}; r=${r##*/} ;; esac; done\n'
+        "for a; do case $a in *_params.sage:/lz/params.sage:ro) r=${a%%_params.sage:*}; r=${r##*/} ;; esac; done\n"
         f'cat "{hdr}/pqz_$r""_params.h"\n',
     )
     return {**os.environ, "PATH": b + os.pathsep + os.environ["PATH"]}
@@ -143,7 +151,7 @@ def break_bz3(hdr):
     m = re.search(r"(_Bz3sqr_limbs\[\] = \{)([^}]*)\}", h)
     limbs = [x.strip() for x in m[2].split(",")]
     limbs[0] = str(int(limbs[0].rstrip("UL")) * 1_000_000) + "UL"  # the low limb (the high one is 0)
-    open(p, "w").write(h[: m.start(2)] + ", ".join(limbs) + h[m.end(2):])
+    open(p, "w").write(h[: m.start(2)] + ", ".join(limbs) + h[m.end(2) :])
 
 
 def tools_env(t, dirty):
@@ -192,8 +200,9 @@ def main():
     # PQP-6 / F-I-3: the hint study's record of a set is its own section, matched by q
     case(
         "PQP-6: the set's 'largest s' line removed: s_aud not accepted from the next set's record",
-        lambda t: edit(t, "pqz-core/pqzl/params/anon/hints-s.txt",
-                       "auditor on 4, auditor off 4 (no dual", "(line removed)", 1),
+        lambda t: edit(
+            t, "pqz-core/pqzl/params/anon/hints-s.txt", "auditor on 4, auditor off 4 (no dual", "(line removed)", 1
+        ),
         lambda t: gen(t, S2, "--check"),
         1,
         "s_aud",
@@ -238,13 +247,19 @@ def main():
         1,
         "e-s0.txt",
     )
+
     # F-PQP-3: max_input / max_proof are in the label's digest: a change under the same label writes nothing
     def max_input(t):
         edit(t, toml(S), "max_input = 524288", "max_input = 524289")
         return gen(t, S)
 
-    case("F-PQP-3: max_input changed under the same label: the write refused", nothing,
-         lambda t: max_input(t), 1, "bump the version")
+    case(
+        "F-PQP-3: max_input changed under the same label: the write refused",
+        nothing,
+        lambda t: max_input(t),
+        1,
+        "bump the version",
+    )
     case(
         "F-PQP-3: max_proof changed under the same label: the write refused",
         lambda t: edit(t, toml(S), f"max_proof = {p['max_proof']}", f"max_proof = {p['max_proof'] + 4096}"),

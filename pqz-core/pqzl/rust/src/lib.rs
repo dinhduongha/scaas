@@ -106,7 +106,7 @@ pub const WASM_MAX_LEGS: usize = if cfg!(feature = "wasm-m8") {
     8
 };
 /// the set's PQZL proofSystemId: keccak256 of its set.toml label `pqzl_id` (gen_set.py, rust/set.rs; plan 5h Task 8d:
-/// one id per set, `.../mlwe-d64k<k>-q<log2q>l4/v6`; v5 and older are retired, CTR-PQZ-09). The core only hashes it
+/// one id per set, `.../mlwe-d64k<k>-q<log2q>l4/v7`; v6 and older are retired, CTR-PQZ-09). The core only hashes it
 pub const PROOF_SYSTEM_ID: [u8; 32] = params::set::PQZL_ID;
 /// the set's PQZL proofSystemId of opening tokens (three-key spec K3-4): keccak256 of set.toml's `pqzl_split_id`; its op 1
 /// is R_TXS / R_TXS0 (the statement's length picks the relation; pqz-stmt ties the forms to the id). The core only
@@ -250,6 +250,14 @@ impl Ctx {
     /// caller that must tell the two apart uses [`Ctx::try_verify`]).
     pub fn verify(&mut self, op: u8, stmt: &[u8], proof: &[u8]) -> bool {
         self.verify_rel(op, stmt, proof) == Ok(true)
+    }
+
+    /// Every relation's specialised-verifier tables, built now (core-l0 F-CPZ-2; pqz-ffi's self-test): `Err` if any
+    /// relation's `setup` refuses, which `verify_fast` would otherwise fold into the verdict false for every proof of that
+    /// relation. Kept in the `Ctx`: they are what the first `verify_fast` of each relation builds.
+    #[cfg(feature = "sv")]
+    pub fn sv_setup_all(&mut self) -> Result<(), Error> {
+        (0..rel::NREL).try_for_each(|ri| self.sv_ready(ri))
     }
 
     /// `pqz_verify_fast` (the specialised verifier): accepts exactly the proofs `verify` accepts. False also when
@@ -675,3 +683,7 @@ std::thread_local! {
 pub(crate) fn cheat() -> u32 {
     CHEAT.with(|c| c.get())
 }
+
+/// Test hook (feature `test-hooks`; core-l0 F-CPZ-2): the relation code whose specialised-verifier `setup` refuses, 0 = none.
+#[cfg(all(feature = "test-hooks", feature = "sv"))]
+pub use sv::TEST_SETUP_REFUSE;

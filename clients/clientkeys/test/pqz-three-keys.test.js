@@ -591,7 +591,7 @@ test("U2-2: opening.json rejects: a malformed opening opens to null, O_a under r
     hex(sealOpening({ seedLeg: fromHex(h0(r1.seed_leg)), role: 0, kemPk: T.kemPk, aad: h0(r1.aad_t) }).bytes),
     h0(r1.opening_t),
   );
-  assert.ok(K.rejects.length >= 22);
+  assert.ok(K.rejects.length >= 24);
   const seen = new Set();
   for (const x of K.rejects) {
     seen.add(x.field);
@@ -780,6 +780,31 @@ test("P2-1: an audited credit checked against the auditor's key of another versi
     /without the auditor's keys/,
     "a missing read is an error, not a skip",
   );
+});
+
+test("CPZ-2: an audited leg's auditor kemPk absent, empty, short or of scheme 2 is Input, never a skip a mark could use", () => {
+  const h = pqzKeyHandle(SEED, at0);
+  const audUA = "0x" + "33".repeat(32);
+  const kp = openKemKey(openKemSeed(SEED, { ua: audUA, chainUid: CU[0], version: 0 })).kemPk;
+  const code = blob({ h, token: TOK[0], seedLeg: filled(32, 0x5e), aud: { ua: audUA, kemPk: kp, kv: 0 } });
+  const all = { block: 100, finalized: true, strictMajority: true };
+  const c = (kemPk) => ({
+    token: TOK[0],
+    index: 4,
+    slot: SLOT,
+    code,
+    auditor: { ua: audUA, pk: "0x", kemPk },
+    reads: all,
+  });
+  assert.equal(h.check(c(kp), () => 5n).value, 5n, "control: the full inputs accept");
+  for (const [kemPk, why] of [
+    [undefined, "absent"],
+    ["0x", "empty"],
+    [kp.subarray(0, 100), "100 bytes"],
+    [concatBytes(Uint8Array.of(2), kp.subarray(1)), "scheme 2"],
+  ]) {
+    assert.throws(() => h.check(c(kemPk), () => 5n), /Input: the auditor's kemPk/, why);
+  }
 });
 
 test("the review (Codex 2): an acceptance keeps a copy of its token bytes; the caller overwriting its buffer moves nothing", () => {

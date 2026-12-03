@@ -117,6 +117,7 @@ impl Op {
                     message: p.t.message.clone(),
                     extra: extra.clone(),
                     fact: None,
+                    verdict: None,
                     basis: None,
                 };
                 // the write ahead: the signature leaves the SDK only in the blob returned after it

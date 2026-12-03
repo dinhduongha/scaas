@@ -27,7 +27,7 @@ fn have_vectors(test: &str) -> bool {
     h
 }
 
-/// the vectors give 27 PQZL rows (proof_pqzl.json, with the four op 7 disclosures since the R0 fix, + fee0.json); a set without vectors (core_only) gives one C-proved
+/// the vectors give 28 PQZL rows (proof_pqzl.json, with the op 7 disclosures: four since the R0 fix, five since core-l0 F-PQP-7, + fee0.json); a set without vectors (core_only) gives one C-proved
 /// bench row per relation (`common::pqzl_rows`), so the C = Rust checks still run there
 fn check_row_count(rows: &[common::Row]) {
     #[cfg(feature = "bench")]
@@ -35,7 +35,7 @@ fn check_row_count(rows: &[common::Row]) {
     #[cfg(not(feature = "bench"))]
     let bench = 0; // unreachable: without vectors and feature bench, pqzl_rows panics first
     let want = if common::vectors_dir().is_some() {
-        27
+        28
     } else {
         bench
     };
@@ -414,14 +414,16 @@ fn negative_rows_reject() {
     // M8-off, REGISTER, TRANSFER0 out), n2304-kmax4096 471 -> 504 (+ 32, padding + 1: M2-off in), n2560-kmax16384
     // 469 -> 500 (+ 32, padding + 2 - 3: TRANSFER, TRANSFER0 in; M1-off, M2-off, M8-off out), n2816-kmax65536
     // 483 -> 517 (+ 32, padding + 3 - 1: M8-off, REGISTER, TRANSFER0 in; M1-on out)
+    // core-l0 F-PQP-7 (the fifth op 7 disclosure, M4-on leg 1 auditor): + 2 PQZL rows at each set (kind window shifted,
+    // window S_AUD): 500 -> 502, 504 -> 506, 500 -> 502, 517 -> 519
     let want = match pqzl::SET {
-        "n2048-kmax1024" => 427 + 44 + 29,
-        "n2304-kmax4096" => 428 + 44 + 32,
-        "n2560-kmax16384" => 425 + 44 + 31,
+        "n2048-kmax1024" => 427 + 44 + 31,
+        "n2304-kmax4096" => 428 + 44 + 34,
+        "n2560-kmax16384" => 425 + 44 + 33,
         // full PQZL set since 5h Task 8d part 1b, PQZL only. Against n2560-kmax16384's 384: + 16 "retired PQZH v1
         // proofSystemId" rows on its PQZL inputs, + 1 coder-padding row ("coder padding bit 7 set after the final 1-bit",
         // 15 here, 14 there: the proofs' last bytes) = 401; R0 fix as above: 428; three-key step 2 and split rows as above
-        "n2816-kmax65536" => 441 + 42 + 34,
+        "n2816-kmax65536" => 441 + 42 + 36,
         s => panic!("no negative.json row count recorded for set {s}"),
     };
     assert_eq!(rows.len(), want);

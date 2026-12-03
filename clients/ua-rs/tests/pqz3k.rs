@@ -376,8 +376,23 @@ mod handle {
         plant: Plant,
         salt: u8,
     ) -> Vec<u8> {
+        credit_to_key(h, &h.pk(), ua, cu, token, amount, plant, salt)
+    }
+
+    /// [`credit_to`] with `v_t` and the opening made for the key `pk` (the handle's own, or another).
+    #[allow(clippy::too_many_arguments)]
+    fn credit_to_key(
+        h: &PqzKeyHandle,
+        pk: &[u8],
+        ua: &[u8; 32],
+        cu: &[u8; 32],
+        token: &[u8; 20],
+        amount: u64,
+        plant: Plant,
+        salt: u8,
+    ) -> Vec<u8> {
         let kf = pqzl::keygen(&[0x46; 32]).unwrap();
-        let pk_t: Box<[u8; PK_BYTES]> = h.pk().into_boxed_slice().try_into().unwrap();
+        let pk_t: Box<[u8; PK_BYTES]> = pk.to_vec().into_boxed_slice().try_into().unwrap();
         let s = op::enc_split(
             &kf.pk,
             [2; 16],
@@ -551,6 +566,27 @@ mod handle {
             assert_eq!(x.err(), Some(Refused::Input(pqz3k::NOT_CHECKED)), "PQH-1");
         }
         controls();
+    }
+
+    /// F-CPZ-1 (core-l0 T5d, the class control): a credit whose `v_t` and opening are made for a neighbour key `pk' = pk + δ`
+    /// (one coefficient moved by 1) is a skip: the handle checks against its own seed's `pk`, never one a caller gives. Control:
+    /// the same credit made for the handle's own `pk` is accepted.
+    #[test]
+    fn neighbour_key_credit_is_a_skip() {
+        if pqz_ffi::stmt::SET != "n2304-kmax4096" {
+            return; // pqz3k_kat.json's wallet (kat()) is of one set
+        }
+        let (_, w, ua, cu) = kat();
+        let t1 = [0xa1u8; 20];
+        let h = w.pqz_scoped_key(&scope(ua, cu, None, 0)).unwrap();
+        let own = h.pk();
+        let mut near = own.clone();
+        let c = u64::from_be_bytes(near[..8].try_into().unwrap());
+        near[..8].copy_from_slice(&((c + 1) % pqz_ffi::stmt::Q).to_be_bytes());
+        let good = credit_to_key(&h, &own, &ua, &cu, &t1, 0x42, Plant::Honest, 5);
+        accepted(h.check(&credit(t1, 0, &good)), 0x42);
+        let n = credit_to_key(&h, &near, &ua, &cu, &t1, 0x42, Plant::Honest, 6);
+        assert!(matches!(h.check(&credit(t1, 1, &n)), Ok(Checked::Skip(_))));
     }
 
     /// pq_kat.json `pqzScopedSeeds` and pqz3k_kat.json `handles` through `Wallet::pqz_scoped_key` (the store derivation equals
@@ -1065,6 +1101,11 @@ mod handle {
                 matches!(h.prove_reg(&[0x77; 32]), Err(Refused::Input(_))),
                 "another build's proof system"
             );
+            // CTR-UA-43 (core-l0 CPZ-5): PQZL only; the PQZH id, this build's too, is `Input`
+            assert!(
+                matches!(h.prove_reg(&pqz_ffi::PQZH_ID), Err(Refused::Input(_))),
+                "the PQZH id"
+            );
             assert_eq!(h.keygens(), 1);
         }
     }
@@ -1469,7 +1510,7 @@ mod handle {
             "control"
         );
         let rejects = o["rejects"].as_array().unwrap();
-        assert!(rejects.len() >= 22);
+        assert!(rejects.len() >= 24);
         let mut seen = std::collections::BTreeSet::new();
         for r in rejects {
             let (field, v, case) = (
@@ -1608,6 +1649,22 @@ mod handle {
             matches!(check(&h, &x.leg, 0, short), Err(Refused::Input(_))),
             "an auditor key one byte short"
         );
+        // core-l0 CPZ-2: the auditor's opening KEM key is 1,601 bytes with scheme byte 1, else `Input` before the check (a
+        // skip that `marks` would sign); the full key accepts (above)
+        let mut scheme2 = x.kem_a.clone();
+        scheme2[0] = 2;
+        for (bad, case) in [
+            (vec![], "absent"),
+            (x.kem_a[1..].to_vec(), "one byte short"),
+            ([x.kem_a.as_slice(), &[0]].concat(), "one byte long"),
+            (scheme2, "scheme byte 2"),
+        ] {
+            let kem: &'static [u8] = Box::leak(bad.into_boxed_slice());
+            assert!(
+                matches!(check(&h, &x.leg, 0, aud(kem)), Err(Refused::Input(_))),
+                "the auditor's KEM key {case}"
+            );
+        }
         let mut ran = 0;
         for r in o["rejects"].as_array().unwrap() {
             let (field, v, case) = (

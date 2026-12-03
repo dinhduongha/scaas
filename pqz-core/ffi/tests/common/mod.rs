@@ -69,18 +69,20 @@ pub fn ids() -> Vec<Word> {
 }
 
 /// The "other id" of a negative case: the other proof system's, and at a set without PQZH (PQZL inputs only) another
-/// set's PQZL id, n2304-kmax4096's current keccak256("scaas/pqz/lnp22/mlwe-d64k36-q46l4/v5") (review 8d1b M2: not the
-/// zero word, which the "unknown id" case already sends; R0 fix round m7: a live id, not a retired one; pqz-vectors' rows
-/// use the same id)
+/// set's PQZL id, keccak256 of n2304-kmax4096's current label, read from its set.toml (core-l0 F-I-2: a copied id
+/// outlives an id rotation) (review 8d1b M2: not the zero word, which the "unknown id" case already sends; R0 fix round
+/// m7: a live id, not a retired one; pqz-vectors' rows use the same id)
 pub fn other_id(pqzl: bool) -> Word {
-    const FOREIGN: &str = "ef1ffbcbd05394f8276e50a6c254022edf53bbd08a56e22aadddac2b9b90336e";
     match (pqzl, stmt::HAS_PQZH) {
         (false, _) => PQZL_ID,
         (true, true) => PQZH_ID,
         (true, false) => {
-            let w: Word = std::array::from_fn(|i| {
-                u8::from_str_radix(&FOREIGN[2 * i..2 * i + 2], 16).unwrap()
-            });
+            let label = include_str!("../../../params/sets/n2304-kmax4096/set.toml")
+                .lines()
+                .find_map(|l| l.strip_prefix("pqzl_id = \""))
+                .and_then(|r| r.split('"').next())
+                .expect("n2304-kmax4096 set.toml: pqzl_id");
+            let w = selftest::keccak(&[label.as_bytes()]);
             assert_ne!(w, PQZL_ID, "the foreign id is this set's");
             w
         }

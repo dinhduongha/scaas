@@ -17,6 +17,11 @@ path = "lib.rs"
 # the PQZL backend is the Rust crate (the C core is an oracle, never in a wallet)
 pqz-ffi = { path = "..", default-features = false, features = ["prove", "pqzl-rust"] }
 
+# the native case generator's key handle rows (cases.rs: K3-2's HKDF of the BIP-39 seed; pqz-ffi's versions)
+[dev-dependencies]
+hkdf = "0.13.0"
+sha2 = "0.11"
+
 # the native case generator of the wasm = native differential (./run.sh)
 [[example]]
 name = "cases"

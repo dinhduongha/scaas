@@ -13,11 +13,11 @@ library RescueLib {
     using SafeERC20 for IERC20;
 
     /// @notice CTR-GOV-25 (owner 2026-11-12): the destination when a stored `rescueTo` is 0, the same on every chain: the
-    ///         `RescueVault` (admin `0xAb92b0E9bD2E18F7003c30dAFE93Ef9bc3e1248C` as a native UA, rescuer the dev EOA
-    ///         `0x0389f77E846ff687d44db57bcC9DCB55dd6f4131`) at its CREATE2 address
+    ///         `RescueVault` (admin `0xc2c7d325ab26063a7e6b0385a829b97f92902788` as a native UA since owner 2026-12-03,
+    ///         rescuer the dev EOA `0x0389f77E846ff687d44db57bcC9DCB55dd6f4131`) at its CREATE2 address
     ///         through `0x4e59b44847b379578588920ca78fbf26c0b4956c`, salt `keccak256("scaas.rescue-vault.v1")`
     ///         (`test/governance/RescueVault.t.sol` `test_addressIsTheConstant`).
-    address internal constant SCAAS_DEV_RESCUE = 0xf687dc5A3CdA3ac47032AD9DD07730aAeCEa0e73;
+    address internal constant SCAAS_DEV_RESCUE = 0xEA6267e8E26fee29babCD5dA1AEEdaA02168D099;
 
     /// @notice The effective destination: `stored`, or `SCAAS_DEV_RESCUE` for 0.
     function to(address stored) internal pure returns (address) {

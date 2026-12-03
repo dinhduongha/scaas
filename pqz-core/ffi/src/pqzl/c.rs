@@ -211,6 +211,13 @@ pub fn arena_bytes() -> usize {
         .map_or(0, |c| c.arena.capacity() * 16)
 }
 
+/// The Rust backend builds every relation's specialised-verifier tables here (core-l0 F-CPZ-2). The C core differs: it
+/// builds a relation's tables at that relation's first `pqz_verify_fast` and has no entry that reports a refusal (its
+/// `pqz_sv_setup` refusing is the verdict 0, as a reject). The C core is the oracle, not production: nothing here.
+pub fn sv_setup_all() -> Result<(), NodeFault> {
+    Ok(())
+}
+
 /// The precompile path (plan R5): the specialised verifier. `stmt` / `proof` are passed through as given; the caller
 /// (`crate::verify`) has decoded them.
 pub fn verify_fast(op: u8, stmt: &[u8], proof: &[u8]) -> Result<bool, NodeFault> {

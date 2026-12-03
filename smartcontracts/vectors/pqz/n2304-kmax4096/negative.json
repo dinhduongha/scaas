@@ -12884,6 +12884,66 @@
    "input_sha3": "18c495a605812f54ca1c47177b6231d527b2c27aa17706480d886fec65a47a12",
    "expect": "0",
    "reason": "Kind"
+  },
+  {
+   "name": "M4-on-leg1-auditor: kind window 1 -> 2",
+   "form": "DISCLOSE-AUDITOR",
+   "case": "M4-on-leg1-auditor",
+   "id": "pqzl",
+   "edits": [
+    {
+     "stmt_set": [286, "02"]
+    }
+   ],
+   "input_bytes": 68833,
+   "input_sha3": "9818bac79f950e43b4428e493c8a8817def0e2d5bd2b85eec861685d494e7cc3",
+   "expect": "0",
+   "reason": "verify"
+  },
+  {
+   "name": "M4-on-leg1-auditor: kind window 3",
+   "form": "DISCLOSE-AUDITOR",
+   "case": "M4-on-leg1-auditor",
+   "id": "pqzl",
+   "edits": [
+    {
+     "stmt_set": [286, "03"]
+    }
+   ],
+   "input_bytes": 68833,
+   "input_sha3": "e997ba8e7c9631d34950452d02ae05db3563bbeeda5264a219328724d4484762",
+   "expect": "0",
+   "reason": "Kind"
+  },
+  {
+   "name": "M4-on-leg1-auditor: kind window 1 -> 2",
+   "form": "DISCLOSE-AUDITOR",
+   "case": "M4-on-leg1-auditor",
+   "id": "pqzh",
+   "edits": [
+    {
+     "stmt_set": [286, "02"]
+    }
+   ],
+   "input_bytes": 241419,
+   "input_sha3": "ba33e0c596dd3b26f6b20db824776a53aeae5d8ac70f99d94d5f9aaf46f10ea0",
+   "expect": "0",
+   "reason": "verify"
+  },
+  {
+   "name": "M4-on-leg1-auditor: kind window 3",
+   "form": "DISCLOSE-AUDITOR",
+   "case": "M4-on-leg1-auditor",
+   "id": "pqzh",
+   "edits": [
+    {
+     "stmt_set": [286, "03"]
+    }
+   ],
+   "input_bytes": 241419,
+   "input_sha3": "5eb61936b4af25f35c0e0a29cfc34c2e4e9e3c5a7ed9ff78cf01b053e7c2aa36",
+   "expect": "0",
+   "reason": "Kind"
   }
  ],
  "split_rows": [

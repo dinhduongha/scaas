@@ -355,6 +355,13 @@ fn check(
         return Err(scaas_ua::wallet::Error::PqzSetMismatch.into());
     }
     let x = r.rest.ok_or(SdkError::Internal)?;
+    // XPQZ2-2 (core-l0): an `OFFCHAIN` token of the shared scope, or one with the opening, is the handles' too, whatever its
+    // id says (CTR-PQZ-37: the shared key goes with the opening)
+    if (field(&x.slot0, "pqzVerifyMode") == 1 && field(&x.slot0, "pqzOwnKey") == 0)
+        || field(&x.slot0, "pqzOpening") == 1
+    {
+        return Err(SdkError::PqzOpeningUnsupported);
+    }
     // R5 (T16-b): a release of 3h or later stores `proofStore` NONE or LOG
     if field(&x.slot0, "proofStore") > 1 {
         return Err(SdkError::TokenUncatalogued);

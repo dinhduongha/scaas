@@ -788,7 +788,7 @@ fn dex_ua_maker_native_taker_settles() {
     );
 }
 
-/// NET-SOR-10: an order names its relayer, and only that relayer's submission settles it.
+/// NET-SOR-10: an order names its relayer, both orders the same one, and only that relayer's submission settles them.
 #[test]
 fn dex_native_orders_bind_relayer() {
     let s = ua_setup(false);
@@ -806,22 +806,30 @@ fn dex_native_orders_bind_relayer() {
     let bid = s.bid(100, Holder::Addr(s.bob.clone()));
     let no = UaSig::none(env);
     let other = Address::generate(env);
+    // A third party re-submits both makers' entries with maker_fill = 1: refused.
     assert_eq!(
-        s.settle_as(&[other.clone()], &s.dex, &ask, &bid, 50, &no, &no),
+        s.settle_as(&[other.clone()], &s.dex, &ask, &bid, 1, &no, &no),
         Err(HOST_REFUSED)
     );
-    // Each order binds its own relayer: a taker naming `other` needs `other` too.
+    // Both orders name one relayer (`maker.relayer == taker.relayer`): a taker naming `other` is refused, with either
+    // relayer's authority or both.
     let bid_other = Order {
         relayer: other.clone(),
         ..bid.clone()
     };
-    assert_eq!(
-        s.settle_as(&[s.relayer.clone()], &s.dex, &ask, &bid_other, 50, &no, &no),
-        Err(HOST_REFUSED)
-    );
+    for rs in [
+        vec![s.relayer.clone()],
+        vec![other.clone()],
+        vec![s.relayer.clone(), other.clone()],
+    ] {
+        assert_eq!(
+            s.settle_as(&rs, &s.dex, &ask, &bid_other, 50, &no, &no),
+            Err(Error::RelayerMismatch.into())
+        );
+    }
     assert_eq!(s.dex.filled(&s.dex.order_hash(&ask)), 0);
-    s.settle(&s.dex, &ask, &bid, 50, &no, &no).unwrap();
-    s.settle(&s.dex, &ask, &bid_other, 50, &no, &no).unwrap();
+    // The right relayer settles.
+    s.settle(&s.dex, &ask, &bid, 100, &no, &no).unwrap();
     assert_eq!((s.a.balance(&s.bob), s.b.balance(&alice)), (100, 200));
 }
 

@@ -368,8 +368,15 @@ const IDS: &[(&str, Word)] = if pqz_ffi::PQZH {
 
 /// another set's PQZL id, keccak256 of n2304-kmax4096's current label: the foreign id of the "other id" rows at a set
 /// without PQZH (review 8d1b M2: its zero PQZH word would repeat the "unknown proofSystemId (zero word)" rows byte for
-/// byte; R0 fix round m7: a live id, the retired ones have their own rows)
-const FOREIGN_LABEL: &str = "scaas/pqz/lnp22/mlwe-d64k36-q46l4/v7";
+/// byte; R0 fix round m7: a live id, the retired ones have their own rows). Read from that set's set.toml at build
+/// time (core-l0 F-I-2: a copied label outlives an id rotation)
+fn foreign_label() -> &'static str {
+    include_str!("../../../params/sets/n2304-kmax4096/set.toml")
+        .lines()
+        .find_map(|l| l.strip_prefix("pqzl_id = \""))
+        .and_then(|r| r.split('"').next())
+        .expect("n2304-kmax4096 set.toml: pqzl_id")
+}
 
 /// the "other id" of a negative row (its name and word): the other proof system's id, and at a set without PQZH (PQZL
 /// rows only) another set's PQZL id; both are unknown ids to this set's decoder or verifier
@@ -379,7 +386,7 @@ fn other_id(id: usize) -> (&'static str, Word) {
     } else if st::HAS_PQZH {
         ("the other system's proofSystemId", PQZH_ID)
     } else {
-        let w = keccak(&[FOREIGN_LABEL.as_bytes()]);
+        let w = keccak(&[foreign_label().as_bytes()]);
         assert_ne!(w, PQZL_ID, "the foreign id is this set's");
         ("another set's proofSystemId (n2304-kmax4096 PQZL)", w)
     }
@@ -1382,6 +1389,22 @@ fn opening_rejects(
         &x,
         ("seal", J::from("refused")),
     ));
+    // core-l0 CPZ-2 (appended): an audited leg's auditor kemPk empty (a missing read) and of scheme 2 at the right
+    // length; both refused by seal, a key handle refuses either as Input before the check
+    let mut a2 = a.kem_pk.to_vec();
+    a2[0] = 2;
+    for (n, k) in [
+        ("auditor kemPk empty", &[][..]),
+        ("auditor kemPk scheme 2", &a2[..]),
+    ] {
+        let q = Party { kem_pk: k, ..a };
+        assert!(op::seal(Role::Auditor, c, &q, seed_leg).is_none(), "{n}");
+        let x = Credit {
+            auditor: Some(q),
+            ..*c
+        };
+        out.push(row(n, "auditor.kemPk", k, &x, ("seal", J::from("refused"))));
+    }
     out
 }
 
@@ -3131,7 +3154,7 @@ fn multi_rows() -> Vec<MRow> {
 /// op 7 disclosures (R0-1: R_DR / R_DA at the window of the disclosed v): (case, op 7 case, leg, auditor). The auditor
 /// copies of M8-on-boundary's real legs b - 1 and b (`boundary()`) and of leg 2 of M4-on (windows j mod S_AUD: some
 /// nonzero at every set) and the receiver of M8-on-boundary's leg b (window 0, its group's u)
-fn mdisc() -> [(&'static str, &'static str, usize, bool); 4] {
+fn mdisc() -> [(&'static str, &'static str, usize, bool); 5] {
     let b = boundary();
     let nm = |j: usize, who: &str| leak(format!("M8-on-boundary-leg{j}-{who}"));
     [
@@ -3139,6 +3162,9 @@ fn mdisc() -> [(&'static str, &'static str, usize, bool); 4] {
         (nm(b, "auditor"), "M8-on-boundary", b, true),
         ("M4-on-leg2-auditor", "M4-on", 2, true),
         (nm(b, "receiver"), "M8-on-boundary", b, false),
+        // core-l0 F-PQP-7 (appended: the rows above and their rnd32 stay): window 1, so the auditor rows' windows are
+        // every w < S_AUD at the four sets (S_AUD 2, 3, 4)
+        ("M4-on-leg1-auditor", "M4-on", 1, true),
     ]
 }
 
@@ -3571,7 +3597,7 @@ fn multi_negatives(rows: &[MRow], mp: &MProofs) -> Vec<(String, String, usize, V
 }
 
 // ---------------------------------------------------------------- everything
-fn generate() -> (Vec<(String, String)>, bool) {
+fn generate() -> (Vec<(String, String)>, bool, String) {
     let stale;
     let t0 = Instant::now();
     let mut files = vec![
@@ -3677,6 +3703,43 @@ fn generate() -> (Vec<(String, String)>, bool) {
     }
     // op 7 disclosures (R0-1): both ids' proofs
     let mdisc = multi_disclosures(&mrows);
+    // the forge copy (core-l0 F-PQP-6: written and checked here, never by hand): smartcontracts/evm/test/vectors/
+    // pqz-disclosures/<set>.json, each disclosure's case, M, leg and head words (the multi file exceeds forge's memory gas)
+    let evm = {
+        let rows = crate::mdisc()
+            .iter()
+            .zip(&mdisc)
+            .map(|(&(case, mc, j, _), r)| {
+                let m = mrows.iter().find(|x| x.case == mc).unwrap().m;
+                o(vec![
+                    ("case", J::from(case)),
+                    ("legs", J::from(m)),
+                    ("leg", J::from(j)),
+                    ("head", hx(&r.stmt[..288])),
+                ])
+            })
+            .collect();
+        let src = format!(
+            "smartcontracts/vectors/pqz/{}statement_transfer_multi.json .disclosures: each row's case, its op 7 case's M \
+             (auditor on), leg and the first 288 statement bytes (words opTag ... kind)",
+            if V3 { String::new() } else { format!("{}/", st::SET) }
+        );
+        let mut t = String::new();
+        write(
+            &o(vec![
+                ("source", J::from(src)),
+                (
+                    "generator",
+                    J::from("pqz-core/ffi src/bin/pqz-vectors.rs (core-l0 F-PQP-6)"),
+                ),
+                ("rows", J::A(rows)),
+            ]),
+            0,
+            &mut t,
+        );
+        t.push('\n');
+        t
+    };
     for r in &mdisc {
         for (i, (nm, id)) in IDS.iter().enumerate() {
             let s = with_id(&r.stmt, id);
@@ -4233,7 +4296,7 @@ fn generate() -> (Vec<(String, String)>, bool) {
         vec![("rows", J::A(rows0))],
     ));
     eprintln!("total: {:.1} s", t0.elapsed().as_secs_f64());
-    (files, stale)
+    (files, stale, evm)
 }
 
 /// Files in a vectors directory that another writer owns, with the test that checks each (review 3w u5-1): `--check`
@@ -4258,7 +4321,12 @@ const OTHER_WRITERS: [(&str, &str, Option<&str>); 4] = [
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
-    let check = args.first().is_some_and(|a| a == "--check");
+    // core-l0 PQP-4: --check in any position; any other flag is refused, never ignored (a typo is not a write)
+    if let Some(f) = args.iter().find(|a| a.starts_with('-') && *a != "--check") {
+        eprintln!("pqz-vectors: unknown flag {f}: [--check] [dir]");
+        std::process::exit(2);
+    }
+    let check = args.iter().any(|a| a == "--check");
     let dir = args
         .iter()
         .find(|a| !a.starts_with("--"))
@@ -4274,7 +4342,14 @@ fn main() {
             }
         });
     std::fs::create_dir_all(&dir).unwrap();
-    let (files, stale) = generate();
+    // the forge copy of the disclosures (F-PQP-6), with the set's own vectors only (no directory argument)
+    let evm_path = args.iter().all(|a| a.starts_with("--")).then(|| {
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(format!(
+            "../../smartcontracts/evm/test/vectors/pqz-disclosures/{}.json",
+            st::SET
+        ))
+    });
+    let (files, stale, evm) = generate();
     if stale {
         println!("self-test proofs compiled into this binary differ from the REGISTER rows: rebuild, then --check");
     }
@@ -4284,10 +4359,28 @@ fn main() {
             std::fs::write(dir.join(n), s).unwrap();
             println!("wrote {n} {} B", s.len());
         }
+        if let Some(e) = &evm_path {
+            std::fs::write(e, &evm).unwrap();
+            println!(
+                "wrote evm/test/vectors/pqz-disclosures/{}.json {} B",
+                st::SET,
+                evm.len()
+            );
+        }
         println!("pqz-vectors: {} files, {total} B", files.len());
         return;
     }
     let mut bad = stale as usize;
+    if let Some(e) = &evm_path {
+        let ok = std::fs::read(e).is_ok_and(|b| b == evm.as_bytes());
+        println!(
+            "{} evm/test/vectors/pqz-disclosures/{}.json {} B",
+            if ok { "same" } else { "DIFF" },
+            st::SET,
+            evm.len()
+        );
+        bad += !ok as usize;
+    }
     for (n, s) in &files {
         let ok = std::fs::read(dir.join(n)).is_ok_and(|b| b == s.as_bytes());
         println!("{} {n} {} B", if ok { "same" } else { "DIFF" }, s.len());

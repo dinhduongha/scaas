@@ -37,6 +37,11 @@ for (const curve of ["bls12381"]) {
   assert.equal(from.UA, r33[curve].keys[0].UA);
   n++;
 
+  // core-l0 ZP-CZT-7: a request above the cap (1 MiB, as ua-rs's Zether facade bounds its command JSON) is refused by name
+  // before it is parsed
+  assert.throws(() => zetherCall("keygen", " ".repeat((1 << 20) + 1)), /above 1048576 bytes/);
+  n++;
+
   // L0 M23: the multi statement's M is bounded as a u64 before its usize cast (wasm32 read 2^32 + 3 as 3).
   const mv = JSON.parse(fs.readFileSync(path.join(__dirname, `../vectors/transfer_multi_${curve}.json`), "utf8"));
   assert.equal(call("verifyTransferMulti", { curve, statement: mv.statement, proof: mv.proof }).ok, true);

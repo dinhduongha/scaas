@@ -80,7 +80,7 @@ revoked (hot, ≤ 2 s) by a `key_custodian` (`POST /v1/admin/keys`, `POST /v1/ad
 submission — job API, gateway door A, mesh scheduler, DEX `mtxSettle` — is a `job` row; mesh `intent` rows reference
 `job_uid` instead of carrying their own lane, outer nonce and tx hash. `job.digest` is **derived by the node** from
 the decoded payload with the mesh digest library ([mesh.md#intent-id](mesh.md#intent-id) per family; Soroban: SHA-256
-of the `HashIdPreimage` the payload's named fields rebuild); a client `digest` that differs ⇒ `422 BAD_PAYLOAD`. A unique
+of the `HashIdPreimage` the payload's named fields rebuild); a client `digest` that differs ⇒ `400 BAD_PAYLOAD`. A unique
 live-digest index (`(chain_key, digest)` over live states; emulated on MySQL) makes G2
 ([README.md#invariants](README.md#invariants)) durable across namespaces and restarts. Two journals would mean two
 `plan()` inputs and two outcome sinks; a client-supplied digest would let one tenant squat another's intent or bypass
