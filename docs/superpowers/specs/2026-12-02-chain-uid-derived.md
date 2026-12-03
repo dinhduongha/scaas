@@ -199,8 +199,10 @@ non-EVM rows of §9 land with the SDK tasks that use them (plan T7a, T7b), in th
 
 - Row form: `{name, genesisHash, chainId, chainUid}`, every value `0x` + 64 hex digits, `chainId` the 32-byte big-endian word.
   One reading in every language, no decimal string, no JSON number.
-- Positive rows from the chain table: `scaas-testnet` (22779), `ethereum-mainnet` (1) and `etc-mainnet` (61), `avalanche-mainnet`
-  (43114) and `avalanche-testnet` (43113), `hedera-testnet` (296), `celo-testnet` (11142220), `polkadot-hub-mainnet` (420420419).
+- Positive rows from the chain table: one row per chain of `smartcontracts/evm/chain-uids.json`, in the table's order, from
+  its `genesisHash` and `chainId` (owner 2026-12-03; 32 rows today, opBNB 204 and 5611 among them; eight named rows before:
+  the SCaaS testnet, Ethereum and ETC on one genesis, Avalanche and Fuji on one, Hedera, Celo Sepolia, Polkadot Hub). A new
+  table row is a new KAT row: the generator is rerun and every reader's count literal moves with it.
 - Positive synthetic rows over one fixed test genesis word, for the width of the chain id: 0, 2^32 + 1, 2^53 + 1, 2^64 − 1, 2^64,
   2^255, 2^256 − 1; and one row with a zero `genesisHash` (the helpers are total).
 - Negative rows: `{name, mistake, genesisHash, chainId, wrongChainUid}`, each over the inputs of a positive row, `wrongChainUid`
@@ -542,7 +544,12 @@ counts, and are checked **only through the family helper** (Rust, Python). The b
 read that section and assert, with a literal, the number of rows that are not theirs.
 
 - Positive: `{name, family, identity, chainUid}` (`identity` as `0x` hex of the row's width), one per family from a fixed test
-  identity or the family's own vector file where it has one, and the two known-answer rows above.
+  identity or the family's own vector file where it has one, and the two known-answer rows above. Then the public networks
+  (owner 2026-12-03): mainnet and testnet of every family (Stellar and Pi for `soroban`; Solana also devnet), each identity
+  stored in the generator in the form its network publishes, with its source and read date; the generator reads no network.
+  Cosmos Hub's public testnet has no row (no public endpoint served its first block; nothing is guessed). A row of Sui,
+  Cosmos, Aptos or GRAM pins the helper's bytes only: nothing in SCaaS checks that word until the family's rule is built
+  (SPECIFIED, plan T7b).
 - Negative: `{name, mistake, family, identity, wrongChainUid}`: the reader is handed the label and the identity, never a
   `genesisHash`, so a wrong helper can produce `wrongChainUid` and the row can fail. `other-family` (the known-answer identity
   under `solana` with `wrongChainUid` the `near` word, and the reverse), `no-label` (the raw identity as `genesisHash`),

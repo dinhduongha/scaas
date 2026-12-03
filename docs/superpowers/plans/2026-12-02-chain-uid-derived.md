@@ -367,6 +367,9 @@ task stops and reports (the identity is ruled; how the SDK reads it is not assum
 
 - `chain_uid.json` gains the four families' rows (Sui a fixed test digest; Cosmos a fixed test block hash; Aptos chain id 4,
   one byte; GRAM a fixed 64-byte zero-state id) and a negative row `aptos-as-32-bytes` (the id zero-padded to 32 bytes).
+  The four positive rows are in the file since the code review's F-2 (`sui-kat`, `cosmos-kat`, `aptos-kat`, `ton-kat`),
+  and the families' mainnet and testnet rows since 2026-12-03 (owner; no Cosmos Hub testnet row): this task adds the
+  negative row and the readers that check those words.
 - `FamilyParams`: Sui gains `genesis_checkpoint` (base58) and `lib.rs` 603 stops decoding `chain_uid`; Cosmos gains `genesis`
   (hex, 32 bytes) and `initial_height` (`u64`, ≥ 1 in `fits`); Aptos keeps `chain_id`; **new variant** `Ton { zero_state_root, zero_state_file }` (base64, 32 bytes each).
   `fits`, bindings, the `None` refusal and the `Sdk::open` check as T7a.
