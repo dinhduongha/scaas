@@ -105,8 +105,63 @@ T5A = [
     ),
 ]
 
+T5B = [
+    (
+        "CZT-7 a burn takes the auditor key again",
+        [(Z, '                let y_aud = if p.cmd == "proveBurn" {\n', "                let y_aud = if false {\n")],
+        TZ + "zether_auditor_choice",
+    ),
+    (
+        "CZT-7 the choice ignored (the mode decides)",
+        [
+            (Z, "        (0, None | Some(Omit)) | (2, Some(Omit)) => Ok(false),\n", "        (0, _) => Ok(false),\n"),
+            (
+                Z,
+                "        (1 | 2, None | Some(Include)) => y_aud.map(|_| true).ok_or(SdkError::Argument),\n",
+                "        (1 | 2, _) => y_aud.map(|_| true).ok_or(SdkError::Argument),\n",
+            ),
+        ],
+        TZ + "zether_auditor_choice",
+    ),
+    (
+        "CZT-8 the auditor's exclusion dropped",
+        [
+            (
+                Z,
+                "                        exclude.push(hex(&scaas_ua::derive_ua(ZETHER_KIND, y, false).map_err(|_| SdkError::Argument)?));\n",
+                "                        let _ = y;\n",
+            )
+        ],
+        TZ + "zether_auditor_never_a_decoy",
+    ),
+    (
+        "ZP-CZT-3 cap 17",
+        [
+            (
+                Z,
+                "(1..=zether_prover::zether::MAX_RECIPIENTS as u64).contains(&n)",
+                "(1..=zether_prover::zether::MAX_RECIPIENTS as u64 + 1).contains(&n)",
+            )
+        ],
+        TZ + "zether_leg_count_refused_before_any_request",
+    ),
+    (
+        "ZP-CZT-6 a COMPACT token's single transfer accepted",
+        [
+            (
+                Z,
+                '                if p.cmd == "proveTransfer" && r.disclosure_mode == 1 {\n',
+                "                if false {\n",
+            )
+        ],
+        TZ + "zether_compact_token_refuses_the_single_transfer",
+    ),
+]
+
+TASKS = {"t5a": T5A, "t5b": T5B}
+
 if __name__ == "__main__":
     task = sys.argv[1] if len(sys.argv) > 1 and sys.argv[1].startswith("t5") else None
     if task:
         del sys.argv[1]
-    mutants_lib.main(task or "t5a", {"t5a": T5A}.get(task or "t5a", T5A))
+    mutants_lib.main(task or "t5a", TASKS[task or "t5a"])

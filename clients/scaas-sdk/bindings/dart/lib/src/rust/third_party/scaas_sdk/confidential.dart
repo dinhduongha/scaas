@@ -665,6 +665,12 @@ class PqzWrapShield {
           envelope == other.envelope;
 }
 
+/// The sender's auditor choice on a Zether transfer (CTR-ZTH-42's SDK surface; core-l0 CZT-7, ZP-CZT-2): in JSON `"include"`
+/// or `"omit"`. Absent, the token's mode decides: FULL and OPTIONAL include, NONE omits (the bytes of every token before the
+/// field). Given, OPTIONAL follows it (`Omit`: the statement's `Y_a = O`, every `C_aud = O`); `Omit` on FULL and `Include` on
+/// NONE are `Argument` before any proof. The resolved choice is the review field `auditor`.
+enum ZetherAuditorChoice { include, omit }
+
 /// A decrypted balance, for the holder only.
 class ZetherBalance {
   /// the smallest unit, decimal
@@ -1009,6 +1015,9 @@ class ZetherTransfer {
   final int? tableBits;
   final int? boundBits;
 
+  /// the auditor choice ([`ZetherAuditorChoice`]; `None`: the token's mode decides)
+  final ZetherAuditorChoice? auditor;
+
   const ZetherTransfer({
     required this.seed,
     required this.account,
@@ -1021,6 +1030,7 @@ class ZetherTransfer {
     required this.envelope,
     this.tableBits,
     this.boundBits,
+    this.auditor,
   });
 
   @override
@@ -1035,7 +1045,8 @@ class ZetherTransfer {
       validUntilBlock.hashCode ^
       envelope.hashCode ^
       tableBits.hashCode ^
-      boundBits.hashCode;
+      boundBits.hashCode ^
+      auditor.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -1052,7 +1063,8 @@ class ZetherTransfer {
           validUntilBlock == other.validUntilBlock &&
           envelope == other.envelope &&
           tableBits == other.tableBits &&
-          boundBits == other.boundBits;
+          boundBits == other.boundBits &&
+          auditor == other.auditor;
 }
 
 /// `UAZetherTransfer` / `UAZetherTransferCompact`: the real `recipients` and `decoys` legs of amount 0 drawn uniformly from
@@ -1075,6 +1087,9 @@ class ZetherTransferMulti {
   final int? tableBits;
   final int? boundBits;
 
+  /// the auditor choice ([`ZetherAuditorChoice`]; `None`: the token's mode decides)
+  final ZetherAuditorChoice? auditor;
+
   const ZetherTransferMulti({
     required this.seed,
     required this.account,
@@ -1089,6 +1104,7 @@ class ZetherTransferMulti {
     required this.envelope,
     this.tableBits,
     this.boundBits,
+    this.auditor,
   });
 
   @override
@@ -1105,7 +1121,8 @@ class ZetherTransferMulti {
       validUntilBlock.hashCode ^
       envelope.hashCode ^
       tableBits.hashCode ^
-      boundBits.hashCode;
+      boundBits.hashCode ^
+      auditor.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -1124,7 +1141,8 @@ class ZetherTransferMulti {
           validUntilBlock == other.validUntilBlock &&
           envelope == other.envelope &&
           tableBits == other.tableBits &&
-          boundBits == other.boundBits;
+          boundBits == other.boundBits &&
+          auditor == other.auditor;
 }
 
 /// `UAZetherUnshield`: `amount` out of the holder's Zether account to `recipient` (a 32-byte id).

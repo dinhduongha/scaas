@@ -155,6 +155,18 @@ pub struct ZetherRollOverBatch {
 
 // --- the rows with a proof ---
 
+/// The sender's auditor choice on a Zether transfer (CTR-ZTH-42's SDK surface; core-l0 CZT-7, ZP-CZT-2): in JSON `"include"`
+/// or `"omit"`. Absent, the token's mode decides: FULL and OPTIONAL include, NONE omits (the bytes of every token before the
+/// field). Given, OPTIONAL follows it (`Omit`: the statement's `Y_a = O`, every `C_aud = O`); `Omit` on FULL and `Include` on
+/// NONE are `Argument` before any proof. The resolved choice is the review field `auditor`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Enum))]
+#[serde(rename_all = "lowercase")]
+pub enum ZetherAuditorChoice {
+    Include,
+    Omit,
+}
+
 /// `UAZetherTransferSingle`: `amount` from the holder's Zether account (`seed`, `account`) to `to_ua` (a registered Zether
 /// UA), the proof valid until block `valid_until_block`.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -173,6 +185,10 @@ pub struct ZetherTransfer {
     /// the BSGS bits of the balance the proof needs (`None`: the facade's defaults)
     pub table_bits: Option<u32>,
     pub bound_bits: Option<u32>,
+    /// the auditor choice ([`ZetherAuditorChoice`]; `None`: the token's mode decides)
+    #[cfg_attr(feature = "uniffi", uniffi(default = None))]
+    #[serde(default)]
+    pub auditor: Option<ZetherAuditorChoice>,
 }
 
 /// `UAZetherUnshield`: `amount` out of the holder's Zether account to `recipient` (a 32-byte id).
@@ -247,6 +263,10 @@ pub struct ZetherTransferMulti {
     pub envelope: Envelope,
     pub table_bits: Option<u32>,
     pub bound_bits: Option<u32>,
+    /// the auditor choice ([`ZetherAuditorChoice`]; `None`: the token's mode decides)
+    #[cfg_attr(feature = "uniffi", uniffi(default = None))]
+    #[serde(default)]
+    pub auditor: Option<ZetherAuditorChoice>,
 }
 
 /// The owner's roll-over (`ZetherRollOver`, its direct call `mtxRollOverSigned`; or with `relayed`, `UARollOverSigned`): every
@@ -323,6 +343,24 @@ struct Proof {
     review: Vec<crate::op::ReviewField>,
     valid_until_block: u64,
     bsgs: (Option<u32>, Option<u32>),
+    /// a transfer's auditor choice (a burn: `None`, and the auditor key is never taken)
+    auditor: Option<ZetherAuditorChoice>,
+}
+
+/// Whether a transfer on a token of `auditorMode` `mode` (0 NONE, 1 FULL, 2 OPTIONAL) with auditor key `y_aud` carries the
+/// auditor's copies (CTR-ZTH-42, CTR-ZTH-49; core-l0 CZT-7): the choice `given`, else the mode's. `Argument`: `Omit` on FULL,
+/// `Include` on NONE, an auditor-carrying mode without a key, an unknown mode.
+fn auditor_on(
+    mode: u8,
+    y_aud: Option<&[u8]>,
+    given: Option<ZetherAuditorChoice>,
+) -> Result<bool, SdkError> {
+    use ZetherAuditorChoice::{Include, Omit};
+    match (mode, given) {
+        (0, None | Some(Omit)) | (2, Some(Omit)) => Ok(false),
+        (1 | 2, None | Some(Include)) => y_aud.map(|_| true).ok_or(SdkError::Argument),
+        _ => Err(SdkError::Argument),
+    }
 }
 
 impl super::Confidential {
@@ -449,6 +487,7 @@ impl super::Confidential {
             ],
             valid_until_block: r.valid_until_block,
             bsgs: (r.table_bits, r.bound_bits),
+            auditor: r.auditor,
         })
         .await
     }
@@ -480,6 +519,7 @@ impl super::Confidential {
             review: vec![],
             valid_until_block: r.valid_until_block,
             bsgs: (r.table_bits, r.bound_bits),
+            auditor: None,
         })
         .await
     }
@@ -518,6 +558,7 @@ impl super::Confidential {
             review: vec![],
             valid_until_block: r.valid_until_block,
             bsgs: (r.table_bits, r.bound_bits),
+            auditor: None,
         })
         .await
     }
@@ -544,6 +585,13 @@ impl super::Confidential {
         name: &'static str,
         r: ZetherTransferMulti,
     ) -> Result<Arc<Prepared>, SdkError> {
+        // ZP-CZT-3 (core-l0 T5b): `1 ≤ recipients + decoys ≤ MAX_RECIPIENTS` (the sum checked), before any field or request
+        let n = u64::try_from(r.recipients.len())
+            .ok()
+            .and_then(|n| n.checked_add(u64::from(r.decoys)));
+        if !n.is_some_and(|n| (1..=zether_prover::zether::MAX_RECIPIENTS as u64).contains(&n)) {
+            return Err(SdkError::Argument);
+        }
         let mut legs = Vec::with_capacity(r.recipients.len());
         let mut review = Vec::new();
         for (i, l) in r.recipients.iter().enumerate() {
@@ -596,6 +644,7 @@ impl super::Confidential {
             review,
             valid_until_block: r.valid_until_block,
             bsgs: (r.table_bits, r.bound_bits),
+            auditor: r.auditor,
         })
         .await
     }
@@ -762,7 +811,7 @@ impl super::Confidential {
             .await
     }
 
-    async fn proved(&self, p: Proof) -> Result<Arc<Prepared>, SdkError> {
+    async fn proved(&self, mut p: Proof) -> Result<Arc<Prepared>, SdkError> {
         let sdk = self.sdk.clone();
         self.sdk
             .spawn(async move {
@@ -777,10 +826,17 @@ impl super::Confidential {
                     // every leg's position shuffled; both draws by the facade's CSPRNG (`pickDecoys`), on public data only
                     let mut exclude = vec![hex(&ua)];
                     exclude.extend(legs.iter().map(|l| hex(&l.0)));
-                    let want = u64::from(*decoys).saturating_add(exclude.len() as u64);
-                    let cands = read::candidates(&sdk, &p.chain, &p.token, want).await?;
+                    // one more for the auditor's UA (CZT-8), whatever the token's mode: the sample's size stays the request's
+                    let want = u64::from(*decoys).saturating_add(exclude.len() as u64 + 1);
+                    let s = read::candidates(&sdk, &p.chain, &p.token, want).await?;
+                    // CZT-8: a transfer carrying the auditor's copies never takes the auditor as a decoy (the prover's
+                    // `AuditorKeyAsParty`)
+                    if auditor_on(s.auditor_mode, s.y_aud.as_deref(), p.auditor)? {
+                        let y = s.y_aud.as_deref().ok_or(SdkError::Internal)?;
+                        exclude.push(hex(&scaas_ua::derive_ua(ZETHER_KIND, y, false).map_err(|_| SdkError::Argument)?));
+                    }
                     let hx = |v: &[[u8; 32]]| v.iter().map(|u| hex(u)).collect::<Vec<_>>();
-                    let req = json!({"candidates": hx(&cands), "exclude": exclude, "count": decoys});
+                    let req = json!({"candidates": hx(&s.list), "exclude": exclude, "count": decoys});
                     let d = call(&sdk, handle(&sdk, &p.seed, p.account)?, "pickDecoys", req).await?;
                     let mut all: Vec<String> = legs.iter().map(|l| hex(&l.0)).collect();
                     for x in at(&d, &["decoys"])?.as_array().ok_or(SdkError::Internal)? {
@@ -797,6 +853,23 @@ impl super::Confidential {
                 }
                 // the words first (§9.4); every check of them runs before anything else is read
                 let r = read::zether(&sdk, &p.chain, &p.token, Some(&y), ua, &others).await?;
+                // ZP-CZT-6: a COMPACT token's single transfer reverts (`TransferEntryDisabled`, CTR-ZTH-48); refused here
+                if p.cmd == "proveTransfer" && r.disclosure_mode == 1 {
+                    return Err(SdkError::Argument);
+                }
+                // CZT-7: the auditor key for a transfer only, by the resolved choice (a burn's `proveBurn` takes none)
+                let y_aud = if p.cmd == "proveBurn" {
+                    None
+                } else {
+                    let on = auditor_on(r.auditor_mode, r.y_aud.as_deref(), p.auditor)?;
+                    let v = if on { "include" } else { "omit" };
+                    p.review.push(field("auditor", v, v, Source::Derived));
+                    if on {
+                        Some(r.y_aud.as_deref().ok_or(SdkError::Internal)?)
+                    } else {
+                        None
+                    }
+                };
                 let e = &p.envelope;
                 let batch = dec(&json!(p.batch))?;
                 // the read half last (CLI-SDK-10's order, core-l0 T5a): the nonce and the chain's time, before the facade
@@ -841,10 +914,8 @@ impl super::Confidential {
                 } else if let Some(y) = r.ys.first() {
                     o.insert("yTo".into(), json!(hex(y)));
                 }
-                if r.auditor_mode != 0 {
-                    if let Some(a) = &r.y_aud {
-                        o.insert("yAud".into(), json!(hex(a)));
-                    }
+                if let Some(a) = y_aud {
+                    o.insert("yAud".into(), json!(hex(a)));
                 }
                 for (k, v) in [("tableBits", p.bsgs.0), ("boundBits", p.bsgs.1)] {
                     if let Some(v) = v {

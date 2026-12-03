@@ -2288,3 +2288,95 @@ async fn offchain_shared_scope_or_opening_refused() {
         );
     }
 }
+
+/// core-l0 T5b (CZT-7's PQZ twin, `pkA` on ops 1 and 7 only): an audited token (`auditorMode` 1, `auditorUA` a third
+/// registered UA) on every debit form. The transfers (single and multi, each in both forms) read the auditor's key and carry its
+/// part (`vAuditor` non-empty on the single); the burns (`proveBurn`, plain and unwrapping) take no `pkA` and prepare.
+#[tokio::test(flavor = "multi_thread")]
+async fn pqz_audited_token_every_form() {
+    use scaas_sdk::confidential::{PqzLeg, PqzTransferMulti, PqzUnshield, PqzUnshieldUnwrap};
+    let (s, seed, c, a, _, store) = debit_setup(false).await;
+    let mut slot0 = [0u8; 32];
+    slot0[32 - 21 - 1] = 1;
+    put(&c, TOKEN, &root(), &slot0);
+    // the auditor: a third UA, registered with row "A v0"'s key (another key than the recipient's)
+    let aud = ua_of(&s, &seed, 2).await;
+    let r0 = row("A v0");
+    pqz_state(&c, &aud, &r0);
+    // the same record at versions 0 to 3, whichever one its versions word names current
+    for v in 0..4 {
+        put(
+            &c,
+            REGISTRY,
+            &map(&be(v), &map(&aud, &be(2))),
+            &w(&r0["request"]["keyRecord"]),
+        );
+    }
+    put(&c, TOKEN, &add(&root(), 7), &aud);
+    let cf = s.confidential();
+    for compact in [false, true] {
+        let r = transfer(&seed, &a, "10");
+        let p = if compact {
+            cf.prepare_pqz_transfer_compact(r).await
+        } else {
+            cf.prepare_pqz_transfer(r).await
+        }
+        .unwrap_or_else(|e| panic!("single, compact {compact}: {e:?}"));
+        let (_, op) = relay(&s, &c, &store, p).await;
+        assert_ne!(
+            op["args"]["args"]["vAuditor"],
+            serde_json::json!("0x"),
+            "single, compact {compact}"
+        );
+        let m = PqzTransferMulti {
+            signer: signer(&seed, 1),
+            chain: "local".into(),
+            token: TOKEN.into(),
+            batch: "0".into(),
+            key_version: 0,
+            legs: vec![PqzLeg {
+                to_ua: hx(&a),
+                amount: "10".into(),
+            }],
+            decoys: 0,
+            decoy_fee: "0".into(),
+            valid_until_block: 1000,
+            envelope: env(),
+        };
+        let p = if compact {
+            cf.prepare_pqz_transfer_multi_compact(m).await
+        } else {
+            cf.prepare_pqz_transfer_multi(m).await
+        };
+        p.unwrap_or_else(|e| panic!("multi, compact {compact}: {e:?}"));
+    }
+    let to = hx(&[3u8; 32]);
+    cf.prepare_pqz_unshield(PqzUnshield {
+        signer: signer(&seed, 1),
+        chain: "local".into(),
+        token: TOKEN.into(),
+        batch: "0".into(),
+        key_version: 0,
+        recipient: to.clone(),
+        amount: "7".into(),
+        valid_until_block: 1000,
+        envelope: env(),
+    })
+    .await
+    .unwrap();
+    cf.prepare_pqz_unshield_unwrap(PqzUnshieldUnwrap {
+        signer: signer(&seed, 1),
+        chain: "local".into(),
+        token: TOKEN.into(),
+        batch: "1".into(),
+        key_version: 0,
+        underlying: "0x5ca00000000000000000000000000000000000a1".into(),
+        recipient: to,
+        amount: "7".into(),
+        min_out: "5".into(),
+        valid_until_block: 1000,
+        envelope: env(),
+    })
+    .await
+    .unwrap();
+}
