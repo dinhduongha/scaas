@@ -548,9 +548,8 @@ read that section and assert, with a literal, the number of rows that are not th
   identity or the family's own vector file where it has one, and the two known-answer rows above. Then the public networks
   (owner 2026-12-03): mainnet and testnet of every family (Stellar and Pi for `soroban`; Solana also devnet), each identity
   stored in the generator in the form its network publishes, with its source and read date; the generator reads no network.
-  Cosmos Hub's public testnet has no row (no public endpoint served its first block; nothing is guessed). A row of Sui,
-  Cosmos, Aptos or GRAM pins the helper's bytes only: nothing in SCaaS checks that word until the family's rule is built
-  (SPECIFIED, plan T7b).
+  Cosmos Hub's public testnet has no row (no public endpoint served its first block; nothing is guessed). The rows of Sui,
+  Cosmos, Aptos and GRAM are checked by their built rules (plan T7b, BUILT 2026-12-03).
 - Negative: `{name, mistake, family, identity, wrongChainUid}`: the reader is handed the label and the identity, never a
   `genesisHash`, so a wrong helper can produce `wrongChainUid` and the row can fail. `other-family` (the known-answer identity
   under `solana` with `wrongChainUid` the `near` word, and the reverse), `no-label` (the raw identity as `genesisHash`),
