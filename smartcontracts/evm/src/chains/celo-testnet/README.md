@@ -1,7 +1,7 @@
 # Celo Sepolia (`celo-testnet`)
 
-Public EVM testnet. Row `celo-testnet` of [`chain-uids.json`](../../../chain-uids.json): chain id **11142220**, chain_uid
-`0xabcc77fb92a7ea1e7d330042d81200585d251355b33408ed1c27fb54175b1fe2`, network `testnet`. A chain is (chainId, chain_uid) (NET-ALL-22).
+Public EVM testnet. Row `celo-testnet` of [`chain-uids.json`](../../../chain-uids.json): chain id **11142220**, genesis hash
+`0xabcc77fb92a7ea1e7d330042d81200585d251355b33408ed1c27fb54175b1fe2`, chain_uid `0x227b44d32b0f946e5a3e92ed8e9df952224ab934be2a2213ec8fdb5460a23dad` (derived, NET-ALL-22), network `testnet`.
 
 **EVM tier** ([NET-EVM-20](../../../../../docs/networks/evm.md#NET-EVM-20), owner 2026-11-26): *Tier 3: not yet eligible.* Block 30 M: `mldsa44`, `mldsa65`, `mldsa87` and PQZ disabled.
 

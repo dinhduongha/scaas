@@ -1,7 +1,7 @@
 # Celo (`celo-mainnet`)
 
-Public EVM mainnet. Row `celo-mainnet` of [`chain-uids.json`](../../../chain-uids.json): chain id **42220**, chain_uid
-`0x19ea3339d3c8cda97235bc8293240d5b9dadcdfbb5d4b0b90ee731cac1bd11c3`, network `mainnet`. A chain is (chainId, chain_uid) (NET-ALL-22).
+Public EVM mainnet. Row `celo-mainnet` of [`chain-uids.json`](../../../chain-uids.json): chain id **42220**, genesis hash
+`0x19ea3339d3c8cda97235bc8293240d5b9dadcdfbb5d4b0b90ee731cac1bd11c3`, chain_uid `0xbe51a2d063afc427ff11b9e5bc74f8cda2430c18d17aabc4c6f263e46db33ff9` (derived, NET-ALL-22), network `mainnet`.
 
 **EVM tier** ([NET-EVM-20](../../../../../docs/networks/evm.md#NET-EVM-20), owner 2026-11-26): *Tier 3: not yet eligible.* Block 30 M: `mldsa44`, `mldsa65`, `mldsa87` and PQZ disabled.
 

@@ -14,7 +14,7 @@
 mod fake_chain;
 
 use alloy::primitives::U256;
-use fake_chain::{fake, hash_of, serve, Fake, CHAIN_ID};
+use fake_chain::{fake, serve, uid, Fake, CHAIN_ID};
 use scaas_sdk::op::KeyRef;
 use scaas_sdk::vault::{ImportWords, MemoryStore};
 use scaas_sdk::wallet::NativeSend;
@@ -39,7 +39,7 @@ fn chain_profile(rpc: &str, l1_fee: Option<L1Fee>) -> ChainProfile {
         key: "local".into(),
         family: Family::Evm,
         chain_id: Some(CHAIN_ID),
-        chain_uid: hash_of(0),
+        chain_uid: uid(),
         rpc: vec![EndpointConfig {
             url: rpc.into(),
             class: scaas_rpc::Class::Named,

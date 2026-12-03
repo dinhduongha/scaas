@@ -2,7 +2,7 @@
 //! pqz-read — the PQZ reference reading layer (ARCH-POS-13, "never a decryption oracle"; spec no-decryption-oracle §4.2 R1–R7,
 //! §4.3, §4.12; ua-rs-sign T15m, owner 2026-11-07). The PQZ twin of `zether-read-balance --rpc`. Native only. UNAUDITED.
 //!
-//!   pqz-read --rpc <url> [--rpc <url> … [--rpc-agree]] --chain-id <n> --chain-uid <genesis hash> --factory <address>
+//!   pqz-read --rpc <url> [--rpc <url> … [--rpc-agree]] --chain-id <n> --chain-uid <chain_uid> --factory <address>
 //!            --registry <address> --token <address> --ua <bytes32> (--depth <n> | --finalized)
 //!            [--command balance] --key-version <v> --for-op7 <true|false>               (the holder's own balance of version v)
 //!            --command balanceProven --key-version <v> --for-op7 <true|false>          (the same by the proof path, path (B))
@@ -492,8 +492,17 @@ fn configured(a: &Args, url: &str) -> Result<(), String> {
         return Err("R2: eth_chainId is not the configured chain".into());
     }
     let genesis = rpc(url, "eth_getBlockByNumber", json!(["0x0", false]))?;
-    if unhex(genesis["hash"].as_str().ok_or("R2: no genesis hash")?)? != a.chain_uid {
-        return Err("R2: the genesis hash is not the configured chain_uid".into());
+    let g: Word = unhex(genesis["hash"].as_str().ok_or("R2: no genesis hash")?)?
+        .try_into()
+        .map_err(|_| "R2: the block 0 hash is not 32 bytes")?;
+    // NET-ALL-22: the chain's word is derived from block 0 and the (already checked) chain id
+    let want = scaas_ua::chain_uid(&g, a.chain_id);
+    if want != a.chain_uid {
+        return Err(format!(
+            "R2: the derived chain_uid of block 0 and chain id {} ({}) is not the configured --chain-uid",
+            a.chain_id,
+            hx(&want)
+        ));
     }
     Ok(())
 }

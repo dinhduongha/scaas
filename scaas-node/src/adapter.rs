@@ -176,8 +176,8 @@ pub trait ChainAdapter: Send + Sync {
     fn in_call_share(&self, job: &Job) -> bool {
         call_share_by_kind(job)
     }
-    /// NODE-GW-07 at lane start: an EVM chain whose RPC's block 0 is not the configured `chain_uid` never runs a
-    /// lane (review T4 I2). Default: nothing to check.
+    /// NODE-GW-07 at lane start: an EVM chain whose RPC's block 0 does not derive the configured `chain_uid` (NET-ALL-22) never
+    /// runs a lane (review T4 I2). Default: nothing to check.
     async fn start_check(&self) -> Result<()> {
         Ok(())
     }

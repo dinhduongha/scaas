@@ -275,8 +275,9 @@ keys; lane keys are unaffected.
 ### <a id="chain-binding"></a>3.2 Chain binding
 
 <a id="chain-binding"></a><a id="NODE-GW-07"></a>**NODE-GW-07** — **Every SCaaS contract the node relays for is bound
-to the chain's `chain_uid`.** Status: **SPECIFIED**. At chain activation, at every start and on every RPC (re)connect, the node checks that the RPC's genesis
-block hash (EVM/Hedera: block 0, from ≥ `finality_quorum` endpoints) equals `chain.chain_uid`, and that every
+to the chain's `chain_uid`.** Status: **SPECIFIED**. At chain activation, at every start and on every RPC (re)connect, the node checks that the word derived from the RPC's genesis
+block hash (EVM/Hedera: block 0, from ≥ `finality_quorum` endpoints) and its chain id ([NET-ALL-22](../networks/README.md#NET-ALL-22);
+the derived word BUILT 2026-12-02) equals `chain.chain_uid`, and that every
 registered SCaaS contract of the chain has code and a `chainUid()` equal to `chain.chain_uid`: each registered token
 implementation and the factory, every `chain_contract` row (DEX, account factory, tender, role-holder contracts that
 sign with a SCaaS domain) and `ua_registry`.
@@ -286,21 +287,24 @@ the factory registers only implementations whose `chainUid()` equals its own. Co
 `MandateWallet`, `SmartKeyAccount` — are read once before the node relays anything for them (cached; a mismatch ⇒
 `403 CALL_TARGET_REFUSED`, [NODE-JOB-19](job-api.md#NODE-JOB-19)). Non-EVM families compare the family's network id
 where the RPC exposes it (Soroban network id, Solana genesis hash), else trust the profile constant
-([NET-ALL-22](../networks/README.md#NET-ALL-22)). A mismatch of the genesis hash or of a chain-wide contract holds the
+([NET-ALL-22](../networks/README.md#NET-ALL-22)); the node derives no non-EVM `chain_uid` (PLANNED with `GET /v1/gateway`,
+which for a non-EVM chain announces the profile's `chain_uid` when the profile sets one). The word is derived with the
+configured chain id, which the endpoint's `eth_chainId` must equal first. A mismatch of the derived word or of a chain-wide contract holds the
 chain (readiness reason `chain_uid mismatch`, as `finality violated`): nothing is leased, UA routes answer
 `UNKNOWN_CHAIN`.
 
 Every EIP-712 domain `salt` the node computes (token, subject account, mandate wallet, DEX, registry),
 and the `metatx-cancel` digest use `chain.chain_uid`, never the chain id alone (the registration PoP is portable and has no chain in it). The post-quantum Zether
-chain profile adds the same binding for its registry and tokens (RPC genesis hash `==` profile `genesis_hash` `==`
-`registry.chainUid()` `==` each token's `chainUid`, [ops.md#pqz](ops.md#pqz)). Why: a contract cannot read its own
+chain profile adds the same binding for its registry and tokens (the word derived from the RPC's block 0 hash and
+the chain id `==` `[[chains]] chain_uid` `==` `registry.chainUid()` `==` each token's `chainUid`, [ops.md#pqz](ops.md#pqz)). Why: a contract cannot read its own
 genesis hash after block 256, so a wrong constructor value is caught only off chain; a wrong value makes correct
-signatures fail, and is unsafe only if it equals another chain's `chain_uid`, which the comparison with the RPC's
-genesis hash excludes. Cost: one `chainUid()` read per contract at start, and one per user-deployed wallet or
+signatures fail, and is unsafe only if it equals another chain's `chain_uid`, which the comparison with the word derived
+from the RPC's genesis hash and chain id excludes. Cost: one `chainUid()` read per contract at start, and one per user-deployed wallet or
 account.
 
-Built (P5, legacy pull path): a lane does not start when the RPC's block 0 differs from `[[chains]] chain_uid` (unset:
-block 0 is the `chain_uid`); every contract a meta-transaction, order entry or `call` targets is checked at lease
+Built (P5, legacy pull path; the derived word BUILT 2026-12-02): a lane does not start when the word derived from the RPC's
+block 0 and the chain id differs from `[[chains]] chain_uid` (unset: that derived word is the `chain_uid`); a profile that
+keeps the raw hash is refused by name (`CHAIN_UID_RAW`, [ops.md](ops.md#operator-notes)); every contract a meta-transaction, order entry or `call` targets is checked at lease
 (`chainUid()`, cached once equal; a mismatch is `dead` with `CHAIN_UID_MISMATCH`). The multi-endpoint quorum is not built.
 
 ### <a id="eip-7702"></a>3.3 EIP-7702

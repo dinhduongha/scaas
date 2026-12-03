@@ -1,7 +1,7 @@
 # Ethereum (`ethereum-mainnet`)
 
-Public EVM mainnet. Row `ethereum-mainnet` of [`chain-uids.json`](../../../chain-uids.json): chain id **1**, chain_uid
-`0xd4e56740f876aef8c010b86a40d5f56745a118d0906a34e69aec8c0db1cb8fa3`, network `mainnet`. A chain is (chainId, chain_uid) (NET-ALL-22). **Ethereum (1) and Ethereum Classic (61) share block 0**: the chain id separates them (NET-ALL-25).
+Public EVM mainnet. Row `ethereum-mainnet` of [`chain-uids.json`](../../../chain-uids.json): chain id **1**, genesis hash
+`0xd4e56740f876aef8c010b86a40d5f56745a118d0906a34e69aec8c0db1cb8fa3`, chain_uid `0x30ef9194d58ca45f21ebd08da34a1da098dc84ed0c04848941baece35585c053` (derived, NET-ALL-22), network `mainnet`. **Ethereum (1) and Ethereum Classic (61) share block 0**: their chain ids give them two chain_uid words (NET-ALL-22).
 
 **EVM tier** ([NET-EVM-20](../../../../../docs/networks/evm.md#NET-EVM-20), owner 2026-11-26): Tier 2: deployable once the chain raises its code size. Block 59.9 M, every kind fits; `osaka`, runtime 24,576 B until its Glamsterdam fork.
 

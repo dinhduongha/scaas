@@ -66,7 +66,7 @@ contract ZetherE2E is DeployBook {
     uint256 internal constant WRAPPED = 500;
 
     string internal dep;
-    bytes32 internal bookUid; // this chain's genesis hash: its books (NET-EVM-13)
+    bytes32 internal bookUid; // this chain's chain_uid (derived from block 0 and the chain id, NET-ALL-22): its books (NET-EVM-13)
     IUARegistry internal reg;
     OpenFactory internal fac;
     ITransferDisclosure internal dis;

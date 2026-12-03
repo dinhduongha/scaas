@@ -422,7 +422,7 @@ async fn code_hash_app_is_a_trusted_code_read() {
         keccak_hex(&vec![0x60; 1 << 20])
     );
     // the chain profile's pair, the one its endpoints are checked against (CLI-RPC-03); no such chain profile: `ChainUnknown`
-    let uid = chain.lock().unwrap().genesis.clone();
+    let uid = fake_chain::uid_of(&chain.lock().unwrap().genesis);
     assert_eq!(a.chain_pair("local").unwrap(), (CHAIN_ID, uid));
     assert_eq!(code(a.chain_pair("nowhere")), "ChainUnknown");
 }
@@ -682,7 +682,7 @@ async fn on_fake_tables(
     let chain = fake();
     let url = serve(chain.clone()).await;
     let mut p = chain_profile();
-    p.chain_uid = chain.lock().unwrap().genesis.clone();
+    p.chain_uid = fake_chain::uid_of(&chain.lock().unwrap().genesis); // the derived word (NET-ALL-22)
     p.rpc[0].url = url;
     p.rpc[0].class = class;
     p.factory = factory.map(Into::into);
@@ -1050,7 +1050,7 @@ async fn verify_app_record_reads_the_registry() {
         generation: 1,
         chain_id: CHAIN_ID,
         registry: reg,
-        chain_uid: alloy::hex::decode(&chain.lock().unwrap().genesis[2..])
+        chain_uid: alloy::hex::decode(&fake_chain::uid_of(&chain.lock().unwrap().genesis)[2..])
             .unwrap()
             .try_into()
             .unwrap(),
@@ -2220,7 +2220,7 @@ async fn relay_app_call_posts_the_job_to_the_gateways() {
     let chain = fake();
     let url = serve(chain.clone()).await;
     let mut p = chain_profile();
-    p.chain_uid = chain.lock().unwrap().genesis.clone();
+    p.chain_uid = fake_chain::uid_of(&chain.lock().unwrap().genesis); // the derived word (NET-ALL-22)
     p.rpc[0].url = url.clone();
     p.gateways = vec![EndpointConfig {
         url,

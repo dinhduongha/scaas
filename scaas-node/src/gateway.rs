@@ -952,7 +952,7 @@ mod tests {
             Json(match r["method"].as_str().unwrap() {
                 // scaas-rpc T13 point 6 (fixture correction): endpoint 0 is identity-checked now: chain 7's `eth_chainId`
                 "eth_chainId" => json!({"jsonrpc": "2.0", "id": r["id"], "result": "0x7"}),
-                // scaas-rpc T13 S16: block 0 is the pinned chain_uid's (a fixture correction: a node that serves no block 0 is
+                // scaas-rpc T13 S16: block 0 derives the pinned chain_uid (a fixture correction: a node that serves no block 0 is
                 // refused now, never trusted on the pin alone)
                 "eth_getBlockByNumber" if r["params"][0] == "0x0" => json!({"jsonrpc": "2.0", "id": r["id"], "result":
                     block0(B256::repeat_byte(0x24))}),
@@ -967,7 +967,7 @@ mod tests {
         let cfg = crate::config::ChainCfg {
             evm_chain_number: 7,
             rpc_urls: vec![url],
-            chain_uid: Some(B256::repeat_byte(0x24)),
+            chain_uid: Some(B256::from(scaas_ua::chain_uid(&[0x24; 32], 7))), // the fake's block 0 (NET-ALL-22)
             ..Default::default()
         };
         let token = Address::repeat_byte(0xcd);
@@ -1032,7 +1032,7 @@ mod tests {
         let cfg = crate::config::ChainCfg {
             evm_chain_number: 7,
             rpc_urls: vec!["http://127.0.0.1:9".into(), url],
-            chain_uid: Some(B256::repeat_byte(0x24)),
+            chain_uid: Some(B256::from(scaas_ua::chain_uid(&[0x24; 32], 7))), // the fake's block 0 (NET-ALL-22)
             ..Default::default()
         };
         let token = Address::repeat_byte(0xcd);
@@ -1218,10 +1218,10 @@ mod tests {
                 l2.lock().unwrap().push(m.clone());
                 let input = r["params"][0]["input"].as_str().or(r["params"][0]["data"].as_str()).unwrap_or("0x").to_string();
                 Json(match m.as_str() {
-                    // scaas-rpc T13 S16: block 0 is the pinned chain_uid's (a fixture correction, as above)
-                    "eth_getBlockByNumber" if r["params"][0] == "0x0" => json!({"jsonrpc": "2.0", "id": r["id"], "result":
-                        block0(uid.as_str().unwrap().parse().unwrap())}),
-                    "eth_getBlockByNumber" => json!({"jsonrpc": "2.0", "id": r["id"], "result": null}),
+                    // plan 2026-12-02-chain-uid-derived T4 (vector-pinned): the pin is the vector's salt, which no block 0
+                    // derives: no block 0, the checkpoint block the endpoint names
+                    "eth_getBlockByNumber" => json!({"jsonrpc": "2.0", "id": r["id"], "result":
+                        crate::chain::tests::checkpoint_answer(&r).unwrap_or(Value::Null)}),
                     "eth_call" if input.starts_with(&reg) => json!({"jsonrpc": "2.0", "id": r["id"], "result": format!("{:#x}", B256::ZERO)}),
                     "eth_call" if crate::typed::testkit::domain_answer(&input, r["params"][0]["to"].as_str().unwrap_or_default().parse().unwrap_or_default()).is_some() =>
                         json!({"jsonrpc": "2.0", "id": r["id"], "result": crate::typed::testkit::domain_answer(&input,
@@ -1251,8 +1251,11 @@ mod tests {
         let (tx, rx) = mpsc::channel(4);
         let gw = GwChain {
             chain: Arc::new(
-                Chain::with_signer(&cfg, alloy::signers::local::PrivateKeySigner::random())
-                    .unwrap(),
+                crate::chain::tests::pinned_chain(
+                    &cfg,
+                    alloy::signers::local::PrivateKeySigner::random(),
+                )
+                .unwrap(),
             ),
             tx,
             tokens: tokens.clone(),
@@ -1506,9 +1509,13 @@ mod tests {
         let door = |cfg: &crate::config::ChainCfg| {
             let (tx, rx) = mpsc::channel(16);
             let gw = GwChain {
+                // vector-pinned fixture (`guard::tests::factory_rpc`): the chain by its checkpoint (NET-ALL-22)
                 chain: Arc::new(
-                    Chain::with_signer(cfg, alloy::signers::local::PrivateKeySigner::random())
-                        .unwrap(),
+                    crate::chain::tests::pinned_chain(
+                        cfg,
+                        alloy::signers::local::PrivateKeySigner::random(),
+                    )
+                    .unwrap(),
                 ),
                 tx,
                 tokens: Default::default(),

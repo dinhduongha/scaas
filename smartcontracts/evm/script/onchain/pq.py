@@ -1365,7 +1365,7 @@ def standalone(a):
     its test seeds, a UA id is the key's, registry-free; key version 0, which the full run leaves for these holders)."""
     E.RPC = a.rpc
     chain = int(_rpc0("eth_chainId"), 16)
-    E.CTX[:] = [chain, E.hb(_rpc0("eth_getBlockByNumber", ["0x0", False])["hash"])]
+    E.set_ctx(chain, _rpc0("eth_getBlockByNumber", ["0x0", False])["hash"])
     book = json.load(open(os.path.join(EVM, f"deployments/onchain-{NET}-{GROUP}.json")))
     by = {}
     for x, lab in book.items():

@@ -7,6 +7,12 @@
 //! (rpc T24.ton-seqno): [`Ton::run_get_at`] and [`Ton::account_at`] on TON Center's `/api/v2/` paths of the same endpoints
 //! (v3's `runGetMethod` and `walletInformation` take no seqno), each answer naming that block; the stack's cells through the
 //! bounded [`crate::boc`] reader.
+//!
+//! The network's identity (chain-uid-derived T7b, NET-ALL-22): set with [`Ton::with_zero_state`] (the SDK's chain profile; the
+//! node sets none), every endpoint, endpoint 0 included, is first compared by its masterchain zero state, v2
+//! `getMasterchainInfo` → `init` (root hash, file hash; v3's `masterchainInfo` carries no `init`): another zero state is
+//! another network. An endpoint that serves no v2 (404, as the local shim) keeps the rule above; another status leaves the
+//! identity unread (asked again).
 use crate::family::{Client, FamilyError, ANSWER_MAX};
 use crate::pool::{BlockChoice, Probe};
 use crate::{EndpointFailure, FailureKind};
@@ -18,6 +24,8 @@ pub struct Ton {
     pub client: Client,
     /// endpoint 0's last masterchain block seen: (seqno, root hash), a later endpoint's identity reference (T24.6)
     seen: std::sync::Mutex<Option<(u64, String)>>,
+    /// the masterchain zero state's root hash and file hash, when configured
+    zero_state: Option<([u8; 32], [u8; 32])>,
 }
 
 impl Ton {
@@ -25,6 +33,50 @@ impl Ton {
         Self {
             client,
             seen: Default::default(),
+            zero_state: None,
+        }
+    }
+
+    /// The network's identity: its masterchain zero state's root hash and file hash (chain-uid-derived T7b).
+    pub fn with_zero_state(mut self, root_hash: [u8; 32], file_hash: [u8; 32]) -> Self {
+        self.zero_state = Some((root_hash, file_hash));
+        self
+    }
+
+    /// Endpoint `i`'s zero state against the configured one: `Some(equal)` where v2 `getMasterchainInfo` is served, `None`
+    /// where it is not (404) or none is configured.
+    async fn zero_state_is(&self, i: usize) -> Result<Option<bool>, EndpointFailure> {
+        use base64::Engine as _;
+        let Some((root, file)) = self.zero_state else {
+            return Ok(None);
+        };
+        let v = match self
+            .fetch(i, reqwest::Method::GET, "/api/v2/getMasterchainInfo", None)
+            .await
+        {
+            Ok(v) => v,
+            Err(FamilyError::Status { status: 404, .. }) => return Ok(None),
+            Err(e) => return Err(unread(i, e)),
+        };
+        let id = |k: &str| -> Option<[u8; 32]> {
+            let s = v.pointer(&format!("/result/init/{k}"))?.as_str()?;
+            base64::engine::general_purpose::STANDARD
+                .decode(s)
+                .ok()?
+                .try_into()
+                .ok()
+        };
+        match (
+            v.get("ok") == Some(&Value::Bool(true)),
+            id("root_hash"),
+            id("file_hash"),
+        ) {
+            (true, Some(r), Some(f)) => Ok(Some(r == root && f == file)),
+            _ => Err(EndpointFailure::new(
+                i,
+                FailureKind::AnswerMalformed,
+                "getMasterchainInfo without init's root and file hash",
+            )),
         }
     }
 
@@ -121,10 +173,14 @@ impl Ton {
 
 impl Probe for Ton {
     type Hash = String;
-    /// Endpoint 0: the chain profile constant (NET-ALL-22: TON Center exposes no network id, the configured list names the network).
+    /// With a zero state configured, first: an endpoint serving another is another network (dropped). Then endpoint 0: the chain profile constant (NET-ALL-22: TON Center exposes no network id, the configured list names the network).
     /// A later endpoint: its masterchain block at endpoint 0's last seen seqno has endpoint 0's root hash (T24.6); none seen
     /// yet, or its block unreadable: unread (skipped, asked again); another hash: another network (dropped).
     async fn same_chain(&self, i: usize, d: Option<Instant>) -> Result<bool, EndpointFailure> {
+        // another zero state is another network (T7b), whatever the endpoint
+        if self.zero_state_is(i).await? == Some(false) {
+            return Ok(false);
+        }
         if i == 0 {
             return Ok(true);
         }

@@ -10440,7 +10440,9 @@ public struct ChainProfile: Equatable, Hashable {
      */
     public var chainId: UInt64?
     /**
-     * `0x` + 64 hex (NET-ALL-24): every SCaaS EIP-712 domain's salt, pinned on every connection
+     * `0x` + 64 hex (NET-ALL-24): every SCaaS EIP-712 domain's salt, pinned on every connection; NET-ALL-22's word, derived
+     * from the chain's identity: EVM and Hedera from block 0's hash and `chain_id` (the pool checks it); every other family from
+     * the identity `family_params` names, checked at `Sdk::open`
      */
     public var chainUid: String
     public var rpc: [EndpointConfig]
@@ -10496,9 +10498,9 @@ public struct ChainProfile: Equatable, Hashable {
      */
     public var wrappers: [String]
     /**
-     * the family data a non-EVM read needs beyond the fields above (spec §8.7 rule 2), release data as the rest; `None` on a
-     * family that needs none. Params of another family than `family`, or a field out of its form, are `Argument` at
-     * `Sdk::open`
+     * the family data a non-EVM read needs beyond the fields above (spec §8.7 rule 2), release data as the rest, with the
+     * chain's identity (NET-ALL-22); `None` on an EVM chain profile only. Params of another family than `family`, a field out of
+     * its form, or none on a non-EVM chain profile are `Argument` at `Sdk::open`
      */
     public var familyParams: FamilyParams?
     /**
@@ -10533,7 +10535,9 @@ public struct ChainProfile: Equatable, Hashable {
          * EVM and Hedera
          */chainId: UInt64?, 
         /**
-         * `0x` + 64 hex (NET-ALL-24): every SCaaS EIP-712 domain's salt, pinned on every connection
+         * `0x` + 64 hex (NET-ALL-24): every SCaaS EIP-712 domain's salt, pinned on every connection; NET-ALL-22's word, derived
+         * from the chain's identity: EVM and Hedera from block 0's hash and `chain_id` (the pool checks it); every other family from
+         * the identity `family_params` names, checked at `Sdk::open`
          */chainUid: String, rpc: [EndpointConfig], rpcPolicy: Policy, 
         /**
          * scaas-node gateways; empty: no gateway path on this chain
@@ -10572,9 +10576,9 @@ public struct ChainProfile: Equatable, Hashable {
          * the reviewed wrapped tokens a `UAWrapOrder` may mint (`Expect::WrapOrder`'s list; `DexNotListed` for another)
          */wrappers: [String], 
         /**
-         * the family data a non-EVM read needs beyond the fields above (spec §8.7 rule 2), release data as the rest; `None` on a
-         * family that needs none. Params of another family than `family`, or a field out of its form, are `Argument` at
-         * `Sdk::open`
+         * the family data a non-EVM read needs beyond the fields above (spec §8.7 rule 2), release data as the rest, with the
+         * chain's identity (NET-ALL-22); `None` on an EVM chain profile only. Params of another family than `family`, a field out of
+         * its form, or none on a non-EVM chain profile are `Argument` at `Sdk::open`
          */familyParams: FamilyParams?, 
         /**
          * the chain's L1 data fee model of a self-relay quote (plan T38, spec §27.3; T26 B2-1): `OpStack` on Base, Celo and OP
@@ -29238,37 +29242,63 @@ public func FfiConverterTypeFamily_lower(_ value: Family) -> RustBuffer {
 public enum FamilyParams: Equatable, Hashable {
     
     /**
-     * Cosmos: the chain id the gateways' `node_info` must name (the identity a Cosmos node answers; `chain_uid` stays the
-     * chain profile's 32-byte network id), the REST gateways with their policy (the chain profile's `rpc` are the CometBFT endpoints),
-     * the native denom and the bech32 prefix of the chain's addresses
+     * Cosmos: the chain id the endpoints' `node_info` must name, the REST gateways with their policy (the chain profile's `rpc`
+     * are the CometBFT endpoints), the native denom, the bech32 prefix of the chain's addresses, and the chain's identity: the
+     * hash of its first block (`genesis`, 64 hex digits as CometBFT writes it, either case, no `0x`) at `initial_height` (1 or
+     * more; not 1 on a chain restarted from an exported genesis), from which `chain_uid` is derived (NET-ALL-22, checked at
+     * `Sdk::open`) and which both lists' endpoints must serve at that height where they serve it
      */
-    case cosmos(chainId: String, rest: [EndpointConfig], restPolicy: Policy, denom: String, prefix: String
+    case cosmos(chainId: String, rest: [EndpointConfig], restPolicy: Policy, denom: String, prefix: String, genesis: String, initialHeight: UInt64
     )
     /**
-     * Aptos: the chain id ledger info must name (`aptos_framework::chain_id`, 1 to 255; the identity an Aptos node answers)
-     * and the `scaas` package's address, whose view `meta::account_of(owner)` gives the Account an owner's tokens are in
-     * (NET-APT-05), as `0x` + 64 lowercase hex (AIP-40's long form)
+     * Aptos: the chain id ledger info must name (`aptos_framework::chain_id`, 1 to 255; the identity an Aptos node answers,
+     * its one byte the identity `chain_uid` is derived from, NET-ALL-22, checked at `Sdk::open`) and the `scaas` package's
+     * address, whose view `meta::account_of(owner)` gives the Account an owner's tokens are in (NET-APT-05), as `0x` + 64
+     * lowercase hex (AIP-40's long form)
      */
     case aptos(chainId: UInt8, package: String
     )
     /**
      * Solana: the `scaas` program's id (base58 of 32 bytes), under which an owner's SCaaS Account is the `["acct", owner]`
-     * program address (`ua-rs` `families::solana`); the cluster's identity is its genesis hash, `chain_uid`'s 32 bytes
+     * program address (`ua-rs` `families::solana`), and the cluster's identity, its genesis hash (`getGenesisHash`, base58 of
+     * 32 bytes), from which `chain_uid` is derived (NET-ALL-22, checked at `Sdk::open`)
      */
-    case solana(program: String
+    case solana(program: String, genesis: String
     )
     /**
-     * Soroban: the network passphrase its RPC endpoints name (`getNetwork`; its SHA-256 is `chain_uid`, checked at `Sdk::open`)
-     * and the XLM SAC contract (`C…`), pinned, whose balance entry is a `C…` holder's native XLM (never derived here)
+     * Soroban: the network passphrase its RPC endpoints name (`getNetwork`; its SHA-256, the network id, is the identity
+     * `chain_uid` is derived from, NET-ALL-22, checked at `Sdk::open`) and the XLM SAC contract (`C…`), pinned, whose balance
+     * entry is a `C…` holder's native XLM (never derived here)
      */
     case soroban(passphrase: String, xlmSac: String
     )
     /**
-     * Sui: the GraphQL endpoints the reads go to, with their policy (public fullnodes refuse JSON-RPC, docs/networks/sui.md
-     * §14; the chain profile's `rpc` are the JSON-RPC endpoints), each named by `chain_uid`, the genesis checkpoint's digest, whose
-     * 32 bytes in base58 `chainIdentifier` must answer
+     * NEAR: the network's genesis hash (`status` → `genesis_hash`, base58 of 32 bytes), the identity its endpoints name and
+     * `chain_uid` is derived from (NET-ALL-22, checked at `Sdk::open`)
      */
-    case sui(graphql: [EndpointConfig], graphqlPolicy: Policy
+    case near(genesis: String
+    )
+    /**
+     * Algorand: the network's genesis hash (`/v2/transactions/params` → `genesis-hash`, base64 of 32 bytes), the identity its
+     * endpoints name and `chain_uid` is derived from (NET-ALL-22, checked at `Sdk::open`)
+     */
+    case algorand(genesis: String
+    )
+    /**
+     * Sui: the GraphQL endpoints the reads go to, with their policy (public fullnodes refuse JSON-RPC, docs/networks/sui.md
+     * §14; the chain profile's `rpc` are the JSON-RPC endpoints), and the network's identity, its genesis checkpoint's digest
+     * (`genesis_checkpoint`, base58 of 32 bytes), which each endpoint's `chainIdentifier` must answer and from which
+     * `chain_uid` is derived (NET-ALL-22, checked at `Sdk::open`)
+     */
+    case sui(graphql: [EndpointConfig], graphqlPolicy: Policy, genesisCheckpoint: String
+    )
+    /**
+     * GRAM (TON): the network's identity, its masterchain zero state's root hash and file hash (`zero_state_root`,
+     * `zero_state_file`, base64 of 32 bytes each, as GRAM's configuration and TON Center v2 `getMasterchainInfo` → `init`
+     * write them), from which `chain_uid` is derived (NET-ALL-22, checked at `Sdk::open`) and which an endpoint serving that
+     * read must answer
+     */
+    case ton(zeroStateRoot: String, zeroStateFile: String
     )
     /**
      * Polkadot Hub's Substrate side on its EVM chain profile (decisions CLI-SDK-32's Change of 2026-11-22, plan T32's read part): the
@@ -29299,22 +29329,31 @@ public struct FfiConverterTypeFamilyParams: FfiConverterRustBuffer {
         let variant: Int32 = try readInt(&buf)
         switch variant {
         
-        case 1: return .cosmos(chainId: try FfiConverterString.read(from: &buf), rest: try FfiConverterSequenceTypeEndpointConfig.read(from: &buf), restPolicy: try FfiConverterTypePolicy.read(from: &buf), denom: try FfiConverterString.read(from: &buf), prefix: try FfiConverterString.read(from: &buf)
+        case 1: return .cosmos(chainId: try FfiConverterString.read(from: &buf), rest: try FfiConverterSequenceTypeEndpointConfig.read(from: &buf), restPolicy: try FfiConverterTypePolicy.read(from: &buf), denom: try FfiConverterString.read(from: &buf), prefix: try FfiConverterString.read(from: &buf), genesis: try FfiConverterString.read(from: &buf), initialHeight: try FfiConverterUInt64.read(from: &buf)
         )
         
         case 2: return .aptos(chainId: try FfiConverterUInt8.read(from: &buf), package: try FfiConverterString.read(from: &buf)
         )
         
-        case 3: return .solana(program: try FfiConverterString.read(from: &buf)
+        case 3: return .solana(program: try FfiConverterString.read(from: &buf), genesis: try FfiConverterString.read(from: &buf)
         )
         
         case 4: return .soroban(passphrase: try FfiConverterString.read(from: &buf), xlmSac: try FfiConverterString.read(from: &buf)
         )
         
-        case 5: return .sui(graphql: try FfiConverterSequenceTypeEndpointConfig.read(from: &buf), graphqlPolicy: try FfiConverterTypePolicy.read(from: &buf)
+        case 5: return .near(genesis: try FfiConverterString.read(from: &buf)
         )
         
-        case 6: return .substrate(rpc: try FfiConverterSequenceTypeEndpointConfig.read(from: &buf), rpcPolicy: try FfiConverterTypePolicy.read(from: &buf), genesis: try FfiConverterString.read(from: &buf), ss58Prefix: try FfiConverterUInt16.read(from: &buf)
+        case 6: return .algorand(genesis: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 7: return .sui(graphql: try FfiConverterSequenceTypeEndpointConfig.read(from: &buf), graphqlPolicy: try FfiConverterTypePolicy.read(from: &buf), genesisCheckpoint: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 8: return .ton(zeroStateRoot: try FfiConverterString.read(from: &buf), zeroStateFile: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 9: return .substrate(rpc: try FfiConverterSequenceTypeEndpointConfig.read(from: &buf), rpcPolicy: try FfiConverterTypePolicy.read(from: &buf), genesis: try FfiConverterString.read(from: &buf), ss58Prefix: try FfiConverterUInt16.read(from: &buf)
         )
         
         default: throw UniffiInternalError.unexpectedEnumCase
@@ -29325,13 +29364,15 @@ public struct FfiConverterTypeFamilyParams: FfiConverterRustBuffer {
         switch value {
         
         
-        case let .cosmos(chainId,rest,restPolicy,denom,prefix):
+        case let .cosmos(chainId,rest,restPolicy,denom,prefix,genesis,initialHeight):
             writeInt(&buf, Int32(1))
             FfiConverterString.write(chainId, into: &buf)
             FfiConverterSequenceTypeEndpointConfig.write(rest, into: &buf)
             FfiConverterTypePolicy.write(restPolicy, into: &buf)
             FfiConverterString.write(denom, into: &buf)
             FfiConverterString.write(prefix, into: &buf)
+            FfiConverterString.write(genesis, into: &buf)
+            FfiConverterUInt64.write(initialHeight, into: &buf)
             
         
         case let .aptos(chainId,package):
@@ -29340,9 +29381,10 @@ public struct FfiConverterTypeFamilyParams: FfiConverterRustBuffer {
             FfiConverterString.write(package, into: &buf)
             
         
-        case let .solana(program):
+        case let .solana(program,genesis):
             writeInt(&buf, Int32(3))
             FfiConverterString.write(program, into: &buf)
+            FfiConverterString.write(genesis, into: &buf)
             
         
         case let .soroban(passphrase,xlmSac):
@@ -29351,14 +29393,31 @@ public struct FfiConverterTypeFamilyParams: FfiConverterRustBuffer {
             FfiConverterString.write(xlmSac, into: &buf)
             
         
-        case let .sui(graphql,graphqlPolicy):
+        case let .near(genesis):
             writeInt(&buf, Int32(5))
+            FfiConverterString.write(genesis, into: &buf)
+            
+        
+        case let .algorand(genesis):
+            writeInt(&buf, Int32(6))
+            FfiConverterString.write(genesis, into: &buf)
+            
+        
+        case let .sui(graphql,graphqlPolicy,genesisCheckpoint):
+            writeInt(&buf, Int32(7))
             FfiConverterSequenceTypeEndpointConfig.write(graphql, into: &buf)
             FfiConverterTypePolicy.write(graphqlPolicy, into: &buf)
+            FfiConverterString.write(genesisCheckpoint, into: &buf)
+            
+        
+        case let .ton(zeroStateRoot,zeroStateFile):
+            writeInt(&buf, Int32(8))
+            FfiConverterString.write(zeroStateRoot, into: &buf)
+            FfiConverterString.write(zeroStateFile, into: &buf)
             
         
         case let .substrate(rpc,rpcPolicy,genesis,ss58Prefix):
-            writeInt(&buf, Int32(6))
+            writeInt(&buf, Int32(9))
             FfiConverterSequenceTypeEndpointConfig.write(rpc, into: &buf)
             FfiConverterTypePolicy.write(rpcPolicy, into: &buf)
             FfiConverterString.write(genesis, into: &buf)

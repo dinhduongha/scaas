@@ -1,7 +1,7 @@
 # Arbitrum One (`arbitrum-mainnet`)
 
-Public EVM mainnet. Row `arbitrum-mainnet` of [`chain-uids.json`](../../../chain-uids.json): chain id **42161**, chain_uid
-`0x7ee576b35482195fc49205cec9af72ce14f003b9ae69f6ba0faef4514be8b442`, network `mainnet`. A chain is (chainId, chain_uid) (NET-ALL-22).
+Public EVM mainnet. Row `arbitrum-mainnet` of [`chain-uids.json`](../../../chain-uids.json): chain id **42161**, genesis hash
+`0x7ee576b35482195fc49205cec9af72ce14f003b9ae69f6ba0faef4514be8b442`, chain_uid `0xa58e74ad64fd8a60f6f4e4cb4bb5dd6217e4426f06f2174f2ed6dd4504fdf2aa` (derived, NET-ALL-22), network `mainnet`.
 
 **EVM tier** ([NET-EVM-20](../../../../../docs/networks/evm.md#NET-EVM-20), owner 2026-11-26): *Tier 3: not yet eligible.* A transaction at most 32 M: `mldsa44`, `mldsa65`, `mldsa87` and PQZ disabled.
 

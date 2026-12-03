@@ -100,8 +100,8 @@ lanes = [0, 1, 2, 3]                  # 4 relayer accounts: hold gas only, never
 # private_key = { env = "SCAAS_RELAYER_KEY_SCAAS_TESTNET" }   # alternative: one raw key = one lane
 finality = { mode = "depth", depth = 1, quorum = 1 }
 # dex = "0x..."                                  # SCaaSDex ("scaas_dex" in smartcontracts/evm/deployments/scaas-testnet.json)
-chain_uid = "0x4fae525491c41b2c772f48d7fea006d095a53434d6a70cd22521361a9c601ab2" # block 0 (evm/chain-uids.json):
-# a lane whose RPC block 0 differs never starts (NODE-GW-07)
+chain_uid = "0xe3faa0cd65abc095cd5b5908719593572b79c73ecfaf616b244157287a0d2e19" # derived (evm/chain-uids.json
+# chainUid, NET-ALL-22): a lane whose RPC block 0 does not derive it never starts (NODE-GW-07)
 # account_factory = "0x..."                      # SmartKeyAccountFactory: the only `deploy` call target (unset: refused)
 # token_factory = "0x..."                        # the token factory (OpenFactory): never a call target; its infoOf
 # lists the PqChat instances (class 3, version != 0) that pqchat jobs
@@ -182,40 +182,40 @@ breaker = { spike_ratio = 3.0, gas_budget_per_hour = "50000000000000000", min_re
 # providers (two independent ones at least, NET-EVM-19); finality is each chain profile's: `tag` (the `finalized` block) where the chain serves it.
 # Ethereum Classic is dropped (owner 2026-11-22, decisions CLI-SDK-32: no finalized block): no rows. On OP, Arbitrum, Base mainnet and Celo the owner
 # disabled mldsa44, mldsa65, mldsa87 and PQZ (their largest transactions are above the chain's limit; each chain profile's README).
-# [[chains]] # ethereum-mainnet: family = "evm", evm_chain_number = 1, chain_uid = "0xd4e56740f876aef8c010b86a40d5f56745a118d0906a34e69aec8c0db1cb8fa3",
+# [[chains]] # ethereum-mainnet: family = "evm", evm_chain_number = 1, chain_uid = "0x30ef9194d58ca45f21ebd08da34a1da098dc84ed0c04848941baece35585c053",
 #   finality = { mode = "tag", quorum = 2 }
-# [[chains]] # ethereum-testnet: family = "evm", evm_chain_number = 11155111, chain_uid = "0x25a5cc106eea7138acab33231d7160d69cb777ee0c2c553fcddf5138993e6dd9",
+# [[chains]] # ethereum-testnet: family = "evm", evm_chain_number = 11155111, chain_uid = "0x5bf8e4692b2facb0e46d8be6e0cd44d0de091de5402a0dc25df5891286bd1198",
 #   finality = { mode = "tag", quorum = 2 }
-# [[chains]] # op-mainnet: family = "evm", evm_chain_number = 10, chain_uid = "0x7ca38a1916c42007829c55e69d3e9a73265554b586a499015373241b8a3fa48b",
+# [[chains]] # op-mainnet: family = "evm", evm_chain_number = 10, chain_uid = "0x81a6052b620c454739d1b56e9e4fe9c429c5e76a2cc89d672bb62a6e39d90720",
 #   finality = { mode = "tag", quorum = 2 }, params = { l1_fee = "op-stack" }
-# [[chains]] # op-testnet: family = "evm", evm_chain_number = 11155420, chain_uid = "0x102de6ffb001480cc9b8b548fd05c34cd4f46ae4aa91759393db90ea0409887d",
+# [[chains]] # op-testnet: family = "evm", evm_chain_number = 11155420, chain_uid = "0x07d002d53ea41a1f9bfd3267bdbd45df3b27b72fc547681296a27900eb7ae9a8",
 #   finality = { mode = "tag", quorum = 2 }, params = { l1_fee = "op-stack" }
-# [[chains]] # arbitrum-mainnet: family = "evm", evm_chain_number = 42161, chain_uid = "0x7ee576b35482195fc49205cec9af72ce14f003b9ae69f6ba0faef4514be8b442",
+# [[chains]] # arbitrum-mainnet: family = "evm", evm_chain_number = 42161, chain_uid = "0xa58e74ad64fd8a60f6f4e4cb4bb5dd6217e4426f06f2174f2ed6dd4504fdf2aa",
 #   finality = { mode = "tag", quorum = 2 }
-# [[chains]] # arbitrum-testnet: family = "evm", evm_chain_number = 421614, chain_uid = "0x77194da4010e549a7028a9c3c51c3e277823be6ac7d138d0bb8a70197b5c004c",
+# [[chains]] # arbitrum-testnet: family = "evm", evm_chain_number = 421614, chain_uid = "0xcbd6bf738500ae96a9d80d3103ce60799049ea66ceed469350d28e27e6e2d48f",
 #   finality = { mode = "tag", quorum = 2 }
-# [[chains]] # linea-mainnet: family = "evm", evm_chain_number = 59144, chain_uid = "0xb6762a65689107b2326364aefc18f94cda413209fab35c00d4af51eaa20ffbc6",
+# [[chains]] # linea-mainnet: family = "evm", evm_chain_number = 59144, chain_uid = "0xfddbd90e55b1506df8a00bdb10da4083f9e42cceffcbcbd64e0682764e83fe89",
 #   finality = { mode = "tag", quorum = 2 }
-# [[chains]] # linea-testnet: family = "evm", evm_chain_number = 59141, chain_uid = "0x65a64c825d7c13ce1bf077801d0b6b2a89853e19e4a89a5433d7d85d2102a20b",
+# [[chains]] # linea-testnet: family = "evm", evm_chain_number = 59141, chain_uid = "0x638977949f9d2ed4f0cfb1ea7ec168fd7b25662a4d7e27155c15a000765f5c9c",
 #   finality = { mode = "tag", quorum = 2 }
 
 # ---- chains-arweave plan T2 and T11 chain profiles, `draft` (smartcontracts/evm/src/chains/<key>/): no SCaaS set deploys there
 # before NET-EVM-06 holds (Avalanche is Cancun; Hub and Moonbeam cap runtime code at 24,576 B). Avalanche shares one block 0
-# between C-Chain and Fuji (the chain id separates them, NET-ALL-25). Hub's eth-rpc serves no block 0: each rpc endpoint needs a
+# between C-Chain and Fuji (the chain id gives each its own chain_uid, NET-ALL-22). Hub's eth-rpc serves no block 0: each rpc endpoint needs a
 # checkpoint (CLI-RPC-03), and Hub gas is no Ethereum gas (max_gas_per_tx waits for the Paseo measurement, chains-arweave T13).
 # Westend Hub is dropped (owner 2026-11-22, decisions ARCH-POS-20). Fuji disables mldsa44, mldsa65, mldsa87 and PQZ (its 32 M
 # block); Moonbeam's pinned reads are not trusted (chain-profile.json pinnedReads false).
-# [[chains]] # avalanche-mainnet: family = "evm", evm_chain_number = 43114, chain_uid = "0x31ced5b9beb7f8782b014660da0cb18cc409f121f408186886e1ca3e8eeca96b",
+# [[chains]] # avalanche-mainnet: family = "evm", evm_chain_number = 43114, chain_uid = "0x9261329375dd8ecbc3a912b310e89532206416d059d2e37b92075175107cb3d6",
 #   finality = { mode = "tag", quorum = 2 }
-# [[chains]] # avalanche-testnet: family = "evm", evm_chain_number = 43113, chain_uid = "0x31ced5b9beb7f8782b014660da0cb18cc409f121f408186886e1ca3e8eeca96b",
+# [[chains]] # avalanche-testnet: family = "evm", evm_chain_number = 43113, chain_uid = "0x05b515df27b633c6beb724dc853eb6e8e8fcc92a0651acd384035ad3573056d5",
 #   finality = { mode = "tag", quorum = 2 }
-# [[chains]] # polkadot-hub-mainnet: family = "evm", evm_chain_number = 420420419, chain_uid = "0x68d56f15f85d3136970ec16946040bc1752654e906147f7e43e9d539d7c3de2f",
+# [[chains]] # polkadot-hub-mainnet: family = "evm", evm_chain_number = 420420419, chain_uid = "0xca7cf6455163868baabbdded649e1fe4879dca083b40b148a184ef0729782c89",
 #   finality = { mode = "tag", quorum = 2 }
-# [[chains]] # polkadot-hub-testnet: family = "evm", evm_chain_number = 420420417, chain_uid = "0xd6eec26135305a8ad257a20d003357284c8aa03d0bdb2b357ab0a22371e11ef2",
+# [[chains]] # polkadot-hub-testnet: family = "evm", evm_chain_number = 420420417, chain_uid = "0x9fa2ac1e0a67c5e8bc7f1cc79515737f3927248084d3670de1aa8b7146b901b8",
 #   finality = { mode = "tag", quorum = 2 }
-# [[chains]] # moonbeam-mainnet: family = "evm", evm_chain_number = 1284, chain_uid = "0x7e6b3bbed86828a558271c9c9f62354b1d8b5aa15ff85fd6f1e7cbe9af9dde7e",
+# [[chains]] # moonbeam-mainnet: family = "evm", evm_chain_number = 1284, chain_uid = "0x635df6bde0f57e5a1e54ee3a43722d815028f32c27b5ac53049727e2b16d3647",
 #   finality = { mode = "tag", quorum = 2 }
-# [[chains]] # moonbeam-testnet: family = "evm", evm_chain_number = 1287, chain_uid = "0x33638dde636f9264b6472b9d976d58e757fe88badac53f204f3f530ecc5aacfa",
+# [[chains]] # moonbeam-testnet: family = "evm", evm_chain_number = 1287, chain_uid = "0x6485cbadf122b1e07d0f338ed0d764edaac7f1ae861b44413a9d7f6f1e6a524a",
 #   finality = { mode = "tag", quorum = 2 }
 
 # ---- Other network families (R58): one [[chains]] each; delete the ones you do not run. ----
@@ -231,7 +231,7 @@ lanes = [0, 1]                               # ECDSA accounts (HIP-583 alias): f
 finality = { mode = "instant", quorum = 1 }  # aBFT: a record file is final
 max_gas_per_tx = 3000000
 max_fee_cap_gwei = 2000                      # fixed fee schedule: testnet eth_gasPrice ~870 gwei-equivalent
-# chain_uid = "0x5699954170cc8177692691d15368cad54f1e7a90c9e16b782f989de1b8d19358"  # DERIVED (chain-uids.json):
+# chain_uid = "0x4296f8ea0ed13f59b167d3edbae6be041ea3e27b8d0cf25a4da216ee36afcbdb"  # chainUid (chain-uids.json, NET-ALL-22):
 # confirm on the relay first; an RPC error on block 0 keeps the lane stopped
 
 [[chains]] # Cosmos SDK + CosmWasm

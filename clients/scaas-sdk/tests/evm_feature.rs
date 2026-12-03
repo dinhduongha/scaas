@@ -7,8 +7,8 @@
 use scaas_sdk::account::{AddNative, AddUa};
 use scaas_sdk::vault::{ImportWords, MemoryStore};
 use scaas_sdk::{
-    bits, ChainProfile, EndpointConfig, Family, Finality, Limits, RuntimeChoice, Sdk, SdkConfig,
-    SdkError,
+    bits, ChainProfile, EndpointConfig, Family, FamilyParams, Finality, Limits, RuntimeChoice, Sdk,
+    SdkConfig, SdkError,
 };
 use scaas_ua::wallet::SecretBytes;
 use std::sync::Arc;
@@ -22,7 +22,12 @@ fn chain_profile(key: &str, family: Family) -> ChainProfile {
         key: key.into(),
         family,
         chain_id: (family == Family::Evm).then_some(31337),
-        chain_uid: format!("0x{}", "60".repeat(32)),
+        chain_uid: if family == Family::Near {
+            // the word NEAR's genesis `00 … 1f` derives (NET-ALL-22; chain_uid.json's `near-kat`)
+            "0xadd4cb9389d411f7b216da5cdf409931b38ab9be282398100e5ff95a00c2c6ae".into()
+        } else {
+            format!("0x{}", "60".repeat(32))
+        },
         rpc: vec![EndpointConfig {
             url: "http://127.0.0.1:9".into(),
             class: scaas_rpc::Class::Named,
@@ -47,7 +52,9 @@ fn chain_profile(key: &str, family: Family) -> ChainProfile {
         l1_fee: None,
         pinned_reads: true,
         disabled_kinds: vec![],
-        family_params: None,
+        family_params: (family == Family::Near).then(|| FamilyParams::Near {
+            genesis: bs58::encode((0u8..32).collect::<Vec<_>>()).into_string(),
+        }),
     }
 }
 

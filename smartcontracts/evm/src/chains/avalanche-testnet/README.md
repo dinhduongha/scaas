@@ -1,7 +1,7 @@
 # Avalanche Fuji (`avalanche-testnet`)
 
-Public EVM testnet. Row `avalanche-testnet` of [`chain-uids.json`](../../../chain-uids.json): chain id **43113**, chain_uid
-`0x31ced5b9beb7f8782b014660da0cb18cc409f121f408186886e1ca3e8eeca96b`, network `testnet`. A chain is (chainId, chain_uid) (NET-ALL-22). **It shares block 0 with C-Chain (43114)**: the chain id separates them (NET-ALL-25); NET-EVM-16.
+Public EVM testnet. Row `avalanche-testnet` of [`chain-uids.json`](../../../chain-uids.json): chain id **43113**, genesis hash
+`0x31ced5b9beb7f8782b014660da0cb18cc409f121f408186886e1ca3e8eeca96b`, chain_uid `0x05b515df27b633c6beb724dc853eb6e8e8fcc92a0651acd384035ad3573056d5` (derived, NET-ALL-22), network `testnet`. **It shares block 0 with C-Chain (43114)**: their chain ids give them two chain_uid words (NET-ALL-22); NET-EVM-16.
 
 **EVM tier** ([NET-EVM-20](../../../../../docs/networks/evm.md#NET-EVM-20), owner 2026-11-26): *Tier 3: not yet eligible.* Block 32 M: `mldsa44`, `mldsa65`, `mldsa87` and PQZ disabled.
 

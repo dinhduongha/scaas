@@ -70,7 +70,7 @@ async fn pq_registration_split() {
         key: "local".into(),
         family: Family::Evm,
         chain_id: Some(CHAIN_ID),
-        chain_uid: chain.lock().unwrap().genesis.clone(),
+        chain_uid: fake_chain::uid_of(&chain.lock().unwrap().genesis),
         rpc: vec![EndpointConfig {
             url,
             class: scaas_rpc::Class::Named,
@@ -344,7 +344,7 @@ async fn reg_setup_with(name: &str, block: u64, rows: Vec<crate::GasBase>, limit
         key: "local".into(),
         family: Family::Evm,
         chain_id: Some(CHAIN_ID),
-        chain_uid: chain.lock().unwrap().genesis.clone(),
+        chain_uid: fake_chain::uid_of(&chain.lock().unwrap().genesis),
         rpc: vec![EndpointConfig {
             url,
             class: scaas_rpc::Class::Named,
@@ -991,7 +991,7 @@ async fn write_targets_follow_the_line() {
         key: "local".into(),
         family: Family::Evm,
         chain_id: Some(CHAIN_ID),
-        chain_uid: chain.lock().unwrap().genesis.clone(),
+        chain_uid: fake_chain::uid_of(&chain.lock().unwrap().genesis),
         rpc: vec![EndpointConfig {
             url,
             class: scaas_rpc::Class::Named,

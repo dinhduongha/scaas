@@ -53,12 +53,37 @@ fn sec(s: &str) -> Arc<SecretBytes> {
     Arc::new(SecretBytes::from_zeroizing(Zeroizing::new(s.as_bytes().to_vec())).unwrap())
 }
 
+/// The fake chain's word: derived from its block 0 hash `[7; 32]` on chain 31337 (NET-ALL-22), the `ChainConf`'s and the
+/// store entries' `chainUid`.
+pub fn uid() -> String {
+    fake_chain::uid_of(&hex(&[7; 32]))
+}
+
+/// The word of block 0 `genesis` under `chain_id` (NET-ALL-22).
+pub fn uid_on(genesis: &str, chain_id: u64) -> String {
+    let g: [u8; 32] = alloy::hex::decode(genesis.trim_start_matches("0x"))
+        .unwrap()
+        .try_into()
+        .unwrap();
+    format!(
+        "0x{}",
+        alloy::hex::encode(scaas_ua::chain_uid(&g, chain_id))
+    )
+}
+
+/// The test chain profile's word (`fuji-testnet`, chain id 43113, on the same block 0 `[7; 32]`): one word names one chain.
+#[allow(dead_code)]
+pub fn testnet_uid() -> String {
+    uid_on(&hex(&[7; 32]), TESTNET_ID)
+}
+
+/// The chain profile over `rpc` of the fake chain whose block 0 hash is `genesis`: its `chain_uid` the word it derives.
 pub fn chain_profile(rpc: Vec<EndpointConfig>, genesis: String) -> ChainProfile {
     ChainProfile {
         key: CHAIN.into(),
         family: Family::Evm,
         chain_id: Some(31337),
-        chain_uid: genesis,
+        chain_uid: fake_chain::uid_of(&genesis),
         rpc,
         rpc_policy: scaas_rpc::Policy::Failover,
         gateways: vec![],
@@ -105,6 +130,8 @@ pub async fn sdk_on(rpc: Vec<EndpointConfig>, genesis: String) -> (Arc<Sdk>, Str
     let mut testnet = chain_profile(rpc.clone(), genesis.clone());
     testnet.key = TESTNET.into();
     testnet.chain_id = Some(TESTNET_ID);
+    // its own word: the same block 0 under chain id 43113 (NET-ALL-22; one word names one chain)
+    testnet.chain_uid = uid_on(&genesis, TESTNET_ID);
     let s = Sdk::open(SdkConfig {
         chain_profiles: vec![chain_profile(rpc, genesis), testnet],
         store: Vaults::new(),
@@ -289,7 +316,7 @@ pub fn conf() -> PqChatConfig {
     PqChatConfig {
         chains: vec![ChainConf {
             chain: CHAIN.into(),
-            chain_uid: hex(&[7; 32]),
+            chain_uid: uid(),
             chainstore_code_hash: Some(STORE_CODE.into()),
             chainstore_address: Some(STORE.into()),
             registry: REGISTRY.into(),
@@ -302,7 +329,7 @@ pub fn conf() -> PqChatConfig {
 
 pub async fn world() -> World {
     let chain = fake();
-    // block 0's hash is the tests' `chain_uid` (the `ChainConf` and the store entries name `[7; 32]`; review R-8)
+    // block 0's hash derives the tests' `chain_uid` (the `ChainConf` and the store entries name [`uid`]; review R-8, NET-ALL-22)
     chain.lock().unwrap().genesis = hex(&[7; 32]);
     let url = serve(chain.clone()).await;
     let genesis = chain.lock().unwrap().genesis.clone();
@@ -418,7 +445,7 @@ fn members_json(e: &Epoch) -> Vec<Value> {
 pub fn put_record(net: &FakeNet, contract: &str, e: &Epoch) {
     net.answer(contract, "IPqChat.sigStore", json!({}), json!({"0": "0"}));
     if e.epoch == 0 {
-        let s = json!({"creator": e.author, "nonce": e.nonce.to_string(), "homeChain": hex(&[7; 32]),
+        let s = json!({"creator": e.author, "nonce": e.nonce.to_string(), "homeChain": uid(),
             "homeChatContract": HOME, "groupMode": "0", "pathRefreshBound": "0", "confirmTag": format!("0x{}", "00".repeat(32)), "admins": e.admins, "members": members_json(e), "wrapHashes": e.wrap_hashes,
             "sealedInfo": hex(&e.sealed_info)});
         net.answer(

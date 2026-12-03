@@ -31,7 +31,7 @@ fn info() -> Info {
     Info {
         stores: vec![StoreEntry::Chain {
             chain_id: "31337".into(),
-            chain_uid: hex(&[7; 32]),
+            chain_uid: common::sdk::uid(),
             contract: HOME.into(),
         }],
         name: "t5".into(),

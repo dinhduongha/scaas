@@ -40,6 +40,26 @@ pub fn op_tag_burn() -> [u8; 32] {
     keccak256(b"SCAAS-ZETHER-OP-BURN-V1")
 }
 
+/// NET-ALL-22: the chain's word, `keccak256("scaas.chain-uid.v1" ‖ genesis ‖ chain_id_be)` (the chain id as its 32-byte
+/// unsigned big-endian word), for the reader's R2 (`zether-read-balance`); this crate's one copy (it does not depend on
+/// `ua-rs`). KAT: `smartcontracts/vectors/chainuid/chain_uid.json` (`tests/chain_uid.rs`).
+pub fn chain_uid_raw(genesis: &[u8; 32], chain_id_be: &[u8; 32]) -> [u8; 32] {
+    use sha3::{Digest, Keccak256};
+    Keccak256::new()
+        .chain_update(b"scaas.chain-uid.v1")
+        .chain_update(genesis)
+        .chain_update(chain_id_be)
+        .finalize()
+        .into()
+}
+
+/// [`chain_uid_raw`] with the chain id zero-extended from `u64`.
+pub fn chain_uid(genesis: &[u8; 32], chain_id: u64) -> [u8; 32] {
+    let mut id = [0u8; 32];
+    id[24..].copy_from_slice(&chain_id.to_be_bytes());
+    chain_uid_raw(genesis, &id)
+}
+
 /// `bindingTag` + `envelopeBinding` (zether.md §7, §12).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Binding {
@@ -58,7 +78,7 @@ pub enum Binding {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Header {
     pub chain_id: u64,
-    /// The token's `chainUid()`: the chain's genesis hash (CTR-GEN-05).
+    /// The token's `chainUid()`: the chain's `chain_uid`, derived from its genesis hash and chain id (NET-ALL-22, CTR-GEN-05).
     pub chain_uid: [u8; 32],
     pub token: [u8; 20],
     pub binding: Binding,

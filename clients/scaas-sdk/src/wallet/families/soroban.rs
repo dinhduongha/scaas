@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! Soroban's balances (spec §8.7, Soroban row; docs/networks/soroban.md NET-SOR-22): through the chain profile's Soroban RPC
-//! endpoints, each named by the network passphrase of `FamilyParams::Soroban` (whose SHA-256, `ua-rs`'s, is `chain_uid`). A
+//! endpoints, each named by the network passphrase of `FamilyParams::Soroban` (its SHA-256, the network id, derives `chain_uid`). A
 //! read set is **one** `getLedgerEntries` of every key, so its answer is one ledger, `latestLedger` (SCP: a closed ledger is
 //! final): a `G…` holder's account entry (native stroops), a `C…` holder's `Balance(Address)` entry of the params' XLM SAC
 //! (`{amount, authorized, clawback}`), and per listed token (`C…`) the holder's `Balance(Address)` or, for a `0x` UA id,
