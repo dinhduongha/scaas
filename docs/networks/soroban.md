@@ -155,10 +155,13 @@ StellarAsset, Account }` — `Some(Executable::Account)` for classic `G...` acco
   keys. The account is deployed permissionlessly with `__constructor(first_key)` and must exist before it pays.
 
 <a id="NET-SOR-13"></a>**NET-SOR-13** — **The Soroban passkey verifier refuses `"crossOrigin":true` and any
-`topOrigin`** (the common grammar, [NET-ALL-04](README.md#NET-ALL-04)). SPECIFIED (as built `verify_webauthn` checks
-only `type`/`challenge`/`origin`, `smart-key-account/src/lib.rs:149-153`, so an RP page embeddable in a cross-origin iframe —
-Permissions-Policy `publickey-credentials-get` — yields valid assertions under an attacker's page). Test: an assertion
-with `crossOrigin:true` ⇒ `BadClientData`.
+`topOrigin`** (the common grammar, [NET-ALL-04](README.md#NET-ALL-04)). Why: a verifier that checks only
+`type`/`challenge`/`origin` lets an RP page embeddable in a cross-origin iframe — Permissions-Policy
+`publickey-credentials-get` — yield valid assertions under an attacker's page. **BUILT** (round `soroban-ua-gaps`):
+`verify_webauthn` runs the registry's grammar, one function in `ua-common` (`webauthn_client_data_origin`), then compares
+the origin with the registered one exactly. Test: an assertion with `crossOrigin:true` or a `topOrigin` ⇒ `BadClientData`
+(`passkey_refuses_cross_origin_and_top_origin`). An account deployed before this round has no upgrade and keeps the old
+check; the rule holds for an account deployed from this round on.
 
 ## <a id="contracts"></a>4. Contracts
 

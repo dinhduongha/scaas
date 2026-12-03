@@ -246,6 +246,8 @@ struct Assertion {
     origin: &'static str,
     kind: &'static str,
     rp: [u8; 32],
+    /// What follows the origin's closing quote.
+    tail: &'static str,
 }
 
 const GOOD: Assertion = Assertion {
@@ -253,6 +255,7 @@ const GOOD: Assertion = Assertion {
     origin: ORIGIN,
     kind: "webauthn.get",
     rp: [0; 32],
+    tail: r#","crossOrigin":false}"#,
 };
 
 fn webauthn(
@@ -262,13 +265,13 @@ fn webauthn(
     proof: std::vec::Vec<[u8; 32]>,
     a: &Assertion,
 ) -> ScVal {
-    let mut b64 = [0u8; 43];
-    base64url(&challenge, &mut b64);
+    let b64 = scaas_ua_common::b64url32(&challenge);
     let cd = std::format!(
-        r#"{{"type":"{}","challenge":"{}","origin":"{}","crossOrigin":false}}"#,
+        r#"{{"type":"{}","challenge":"{}","origin":"{}"{}"#,
         a.kind,
         core::str::from_utf8(&b64).unwrap(),
-        a.origin
+        a.origin,
+        a.tail
     );
     let mut ad = if a.rp == [0; 32] {
         rp_hash().to_vec()
@@ -354,6 +357,55 @@ fn passkey_pays_and_bad_assertions_are_refused() {
     ));
     assert!(!passkey_pay(&t, 0, 6, 6, &GOOD), "key 0 is ed25519");
     assert_eq!(t.t1.balance(&t.payee), 5);
+}
+
+/// NET-SOR-13: the common grammar (NET-ALL-04). `"crossOrigin":true` and any `topOrigin` are `BadClientData`, as are a
+/// member before `crossOrigin`, whitespace and an origin that only starts with the registered one; the two good tails pass.
+#[test]
+fn passkey_refuses_cross_origin_and_top_origin() {
+    let t = setup();
+    let id = add_passkey(&t);
+    let payload = [0x5A; 32];
+    let check = |a: &Assertion| {
+        let sig = Val::try_from_val(&t.env, &webauthn(&t, id, payload, std::vec![], a)).unwrap();
+        t.env.try_invoke_contract_check_auth::<Error>(
+            &t.account,
+            &BytesN::from_array(&t.env, &payload),
+            sig,
+            &soroban_sdk::Vec::new(&t.env),
+        )
+    };
+    for tail in [
+        r#"}"#,
+        r#","crossOrigin":false}"#,
+        r#","crossOrigin":false,"x":1}"#,
+    ] {
+        assert_eq!(check(&Assertion { tail, ..GOOD }), Ok(()), "{tail}");
+    }
+    for (origin, tail) in [
+        (ORIGIN, r#","crossOrigin":true}"#),
+        (
+            ORIGIN,
+            r#","crossOrigin":false,"topOrigin":"https://evil.example"}"#,
+        ),
+        (
+            ORIGIN,
+            r#","topOrigin":"https://evil.example","crossOrigin":false}"#,
+        ),
+        (ORIGIN, r#","other":1,"crossOrigin":false}"#),
+        (ORIGIN, r#", "crossOrigin":false}"#),
+        ("https://shop.example.evil", r#"}"#),
+    ] {
+        assert_eq!(
+            check(&Assertion {
+                origin,
+                tail,
+                ..GOOD
+            }),
+            Err(Ok(Error::BadClientData)),
+            "{origin} {tail}"
+        );
+    }
 }
 
 #[test]
