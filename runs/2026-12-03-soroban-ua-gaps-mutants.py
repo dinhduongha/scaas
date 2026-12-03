@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 """The `soroban-ua-gaps` round's mutants (owner 2026-12-03): NET-SOR-13 (the shared clientDataJSON grammar, the origin compare),
-NET-SOR-09 (a positive `pay`), NET-SOR-10 (one relayer for both orders), NET-SOR-11 (the TTL extensions), NET-SOR-15 (a
+NET-SOR-09 (a 0-unit pay settles and consumes the ref, owner 2026-12-03; a router fee of 0), NET-SOR-10 (one relayer for both orders), NET-SOR-11 (the TTL extensions), NET-SOR-15 (a
 `signed_op`'s deadline against its signed argument) and NET-SOR-12 (a `signed_op`'s consumption read). One chunk per item:
 python3 runs/2026-12-03-soroban-ua-gaps-mutants.py check | run <webauthn|amount|relayer|ttl|deadline|consumed>
 (each chunk writes its own -<chunk>-mutants.txt)"""
@@ -15,6 +15,8 @@ PREFIX = "2026-12-03-soroban-ua-gaps"
 UC = "smartcontracts/soroban/contracts/ua-common/src/lib.rs"
 SKA = "smartcontracts/soroban/contracts/smart-key-account/src/lib.rs"
 TOK = "smartcontracts/soroban/contracts/token/src/lib.rs"
+UA_TOK = "smartcontracts/soroban/contracts/token/src/ua.rs"
+RF = "smartcontracts/soroban/contracts/relay-fee/src/lib.rs"
 DEX = "smartcontracts/soroban/contracts/dex/src/lib.rs"
 MAN = "smartcontracts/soroban/contracts/mandate/src/lib.rs"
 N = "scaas-node/src/adapters/soroban.rs"
@@ -57,28 +59,79 @@ CHUNKS = {
     ],
     "amount": [
         (
-            "settle_pay: 0 accepted",
+            "settle_pay: a 0-unit pay refused",
             [
                 (
                     TOK,
-                    "        if amount <= 0 {\n            panic_with_error!(env, Error::NonPositiveAmount);",
-                    "        if amount < 0 {\n            panic_with_error!(env, Error::NonPositiveAmount);",
+                    "        not_pool(env, to);\n        Self::use_pay_ref(env, from, pay_ref, valid_until);\n",
+                    (
+                        "        if amount == 0 {\n            panic_with_error!(env, Error::NegativeAmount);\n        }\n"
+                        "        not_pool(env, to);\n        Self::use_pay_ref(env, from, pay_ref, valid_until);\n"
+                    ),
                 )
             ],
-            SOR + "-p scaas-token -- pay_ref_is_per_payer_nobody_can_pre_burn_it",
-            "pay_ref_is_per_payer_nobody_can_pre_burn_it",
+            SOR + "-p scaas-token -- zero_pay_cancels_an_earlier_signed_pay",
+            "zero_pay_cancels_an_earlier_signed_pay",
         ),
         (
-            "settle_pay: the check removed (a negative pay is check_amount's NegativeAmount)",
+            "settle_pay: a 0-unit pay does not consume the ref",
             [
                 (
                     TOK,
-                    "        if amount <= 0 {\n            panic_with_error!(env, Error::NonPositiveAmount);",
-                    "        if false {\n            panic_with_error!(env, Error::NonPositiveAmount);",
+                    "        not_pool(env, to);\n        Self::use_pay_ref(env, from, pay_ref, valid_until);\n",
+                    (
+                        "        not_pool(env, to);\n        if amount != 0 {\n"
+                        "            Self::use_pay_ref(env, from, pay_ref, valid_until);\n        }\n"
+                    ),
+                )
+            ],
+            SOR + "-p scaas-token -- zero_pay_cancels_an_earlier_signed_pay",
+            "zero_pay_cancels_an_earlier_signed_pay",
+        ),
+        (
+            "pay_to_ua: a 0-unit pay does not consume the ref",
+            [
+                (
+                    UA_TOK,
+                    (
+                        "        Self::use_pay_ref(&env, &from, &pay_ref, valid_until);\n"
+                        "        move_funds(&env, &from, &pool(&env), amount);"
+                    ),
+                    (
+                        "        if amount != 0 {\n            Self::use_pay_ref(&env, &from, &pay_ref, valid_until);\n        }\n"
+                        "        move_funds(&env, &from, &pool(&env), amount);"
+                    ),
+                )
+            ],
+            SOR + "-p scaas-token -- pay_to_ua_zero_cancels_an_earlier_signed_pay",
+            "pay_to_ua_zero_cancels_an_earlier_signed_pay",
+        ),
+        (
+            "move_funds: a negative amount not refused",
+            [
+                (
+                    TOK,
+                    "    check_amount(env, amount);\n    let b = balance_of(env, from);",
+                    "    let b = balance_of(env, from);",
                 )
             ],
             SOR + "-p scaas-token -- pay_moves_funds_once_per_ref_and_respects_expiry",
             "pay_moves_funds_once_per_ref_and_respects_expiry",
+        ),
+        (
+            "router relay: a fee of 0 refused",
+            [
+                (
+                    RF,
+                    "        payer.require_auth_for_args(signed);\n",
+                    (
+                        "        payer.require_auth_for_args(signed);\n"
+                        "        if amount == 0 {\n            panic_with_error!(&env, Error::BadPayee);\n        }\n"
+                    ),
+                )
+            ],
+            SOR + "-p scaas-relay-fee -- relay_with_fee_zero_runs_the_call",
+            "relay_with_fee_zero_runs_the_call",
         ),
     ],
     "relayer": [
