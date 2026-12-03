@@ -172,6 +172,8 @@ const GROUP_MLDSA44: [u8; 32] =
     h32("97a431380a20af85ba723ef86a2744e0b7f438ae5ef677d03c595ab697478065");
 const GROUP_MLDSA65: [u8; 32] =
     h32("ce664790de9584777bd32d6bbce84b26b1a479d86be05f03ba5120eae90d40b2");
+const GROUP_MLDSA87: [u8; 32] =
+    h32("c5e84c0417199f952a934515c1c120e85b0cff6e3865d844157414f18d817b0e");
 const GROUP_BN254_G1: [u8; 32] =
     h32("8cf87f06e45b58fb9da912f12ece897bac88c2018da2c7b86056b954f5a1727b");
 const GROUP_BN254_G2: [u8; 32] =
@@ -273,7 +275,7 @@ fn layout_member_ok(kind: u32, id: &[u8; 32]) -> bool {
     match kind {
         EVM_EOA | EVM_CONTRACT => in_native_space(id),
         STELLAR_ACCOUNT | SOROBAN_CONTRACT => true, // 32-byte G… / C… ids share the derived space (spec §2)
-        0x0100..=0x0108 | 0x0110..=0x0113 | 0x0130..=0x0133 => !in_native_space(id),
+        0x0100..=0x0108 | 0x0110..=0x0113 | 0x0130..=0x0134 => !in_native_space(id),
         _ => false,
     }
 }
@@ -298,14 +300,14 @@ fn msig_layout_ok(d: &Bytes) -> bool {
     threshold != 0 && threshold <= total
 }
 
-/// EVM `_pqEligible` (CTR-PQZ-12): the members outside 0x0130–0x0133 weigh less than the threshold, so a PQ member must
+/// EVM `_pqEligible` (CTR-PQZ-12): the members outside 0x0130–0x0135 weigh less than the threshold, so a PQ member must
 /// sign. Only such an `msig` has a `pop` of its own (U8S-D2, CTR-UA-07).
 fn pq_eligible(d: &Bytes) -> bool {
     let (threshold, count) = (u16_at(d, 0), u16_at(d, 2));
     let mut classical = 0;
     for i in 0..count {
         let (kind, _, w) = member(d, i);
-        if !(0x0130..=0x0133).contains(&kind) {
+        if !(0x0130..=0x0135).contains(&kind) {
             classical += w;
         }
     }
@@ -347,6 +349,7 @@ fn check_key_data(env: &Env, kind: u32, d: &Bytes) {
         ED25519 => d.len() == 32 && verify::ed25519_key_ok(&word(d, 0)),
         MLDSA44 => d.len() == 1312,
         MLDSA65 => d.len() == 1952,
+        MLDSA87 => d.len() == 2592,
         BIP340 | SLHDSA128S => d.len() == 32,
         SCHNORR_BN254 => d.len() == 64,
         SCHNORR_BLS12381 | BLS_BN254_MINSIG | ZETHER_BLS12381 => d.len() == 128,
@@ -379,6 +382,7 @@ pub(crate) fn key_hash(env: &Env, kind: u32, d: &Bytes) -> Option<BytesN<32>> {
         BLS12381_MINSIG => (GROUP_BLS12381_G2, d.clone()),
         MLDSA44 => (GROUP_MLDSA44, d.clone()),
         MLDSA65 => (GROUP_MLDSA65, d.clone()),
+        MLDSA87 => (GROUP_MLDSA87, d.clone()),
         FNDSA512 => (GROUP_FNDSA512, d.clone()),
         SLHDSA128S => (GROUP_SLHDSA128S, d.clone()),
         _ => return None,
@@ -603,9 +607,9 @@ fn holder(kind: u32, d: &Bytes) -> bool {
 }
 
 /// A KEM holder (EVM `_kemHolder`; CTR-UA-32, owner 2026-11-05, confirmed 2026-11-07): the single PQ kinds this registry has,
-/// `mldsa44`, `mldsa65`, `fndsa512`. Never an `msig`, PQ-eligible or not: a sender seals to each accepted member's own key.
+/// `mldsa44`, `mldsa65`, `fndsa512`, `mldsa87`. Never an `msig`, PQ-eligible or not: a sender seals to each accepted member's own key.
 fn kem_holder(kind: u32) -> bool {
-    matches!(kind, MLDSA44 | MLDSA65 | FNDSA512)
+    matches!(kind, MLDSA44 | MLDSA65 | FNDSA512 | MLDSA87)
 }
 
 /// TS-D12: a single key only `signature`, an `msig` only `members`, `key_data` never.
@@ -862,6 +866,7 @@ fn register_record(
         MSIG,
         MLDSA44,
         MLDSA65,
+        MLDSA87,
     ]
     .contains(&kind)
         && !relayer_checked(kind)
