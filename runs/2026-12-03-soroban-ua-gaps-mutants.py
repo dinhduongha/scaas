@@ -230,6 +230,24 @@ CHUNKS = {
             "signed_op_mismatch_is_bad_payload_at_build",
         ),
         (
+            "pay_meta_job: op.salt / op.meta mismatch without BAD_PAYLOAD (Fable re-check R-1)",
+            [(N, 'bail!("BAD_PAYLOAD: op.salt / op.meta differ', 'bail!("op.salt / op.meta differ')],
+            NODE + "json_copy_mismatch_is_bad_payload",
+            "json_copy_mismatch_is_bad_payload",
+        ),
+        (
+            "pay_meta_job: pay_ref mismatch without BAD_PAYLOAD (Fable re-check R-1)",
+            [(N, 'bail!("BAD_PAYLOAD: pay_ref != metaPayId', 'bail!("pay_ref != metaPayId')],
+            NODE + "json_copy_mismatch_is_bad_payload",
+            "json_copy_mismatch_is_bad_payload",
+        ),
+        (
+            "relay_fee_job: op.ref mismatch without BAD_PAYLOAD (Fable re-check R-1)",
+            [(N, 'bail!("BAD_PAYLOAD: op.ref != relay_ref', 'bail!("op.ref != relay_ref')],
+            NODE + "json_copy_mismatch_is_bad_payload",
+            "json_copy_mismatch_is_bad_payload",
+        ),
+        (
             "signed_valid_until: pay_meta's deadline read at the wrong argument",
             [(N, 'b"pay_meta" => 5,', 'b"pay_meta" => 4,')],
             NODE + "signed_op_valid_until_never_past_the_signed_arg",
@@ -290,8 +308,8 @@ CHUNKS = {
             [
                 (
                     N,
-                    "        if !self.relay_fee.token(&call.contract_address)\n            ||",
-                    "        if false\n            ||",
+                    "        if !self.relay_fee.token(token) || *payer != signer {",
+                    "        if *payer != signer {",
                 )
             ],
             NODE + "op_consumed_signed_op_reads_the_host_nonce",
@@ -299,13 +317,19 @@ CHUNKS = {
         ),
         (
             "signed_op_consumed: ref_used asked for a payer other than the signer (Fable B-4)",
-            [(N, "\n            || call.args[0] != ScVal::Address(c.address.clone())\n", "\n")],
+            [
+                (
+                    N,
+                    "        if !self.relay_fee.token(token) || *payer != signer {",
+                    "        if !self.relay_fee.token(token) {",
+                )
+            ],
             NODE + "op_consumed_signed_op_reads_the_host_nonce",
             "op_consumed_signed_op_reads_the_host_nonce",
         ),
         (
             "signed_op_consumed: pay_to_ua's ref not read (Fable B-3)",
-            [(N, '(b"pay" | b"pay_to_ua", [_, _, _, r, _])', '(b"pay", [_, _, _, r, _])')],
+            [(N, '(b"pay" | b"pay_to_ua", [p, _, _, r, _])', '(b"pay", [p, _, _, r, _])')],
             NODE + "op_consumed_signed_op_reads_the_host_nonce",
             "op_consumed_signed_op_reads_the_host_nonce",
         ),
@@ -314,8 +338,44 @@ CHUNKS = {
             [
                 (
                     N,
-                    "ScVal::Bytes(meta_pay_id(salt, meta).to_vec().try_into()?)",
-                    "ScVal::Bytes(salt.to_vec().try_into()?)",
+                    "(&call.contract_address, p, b32(meta_pay_id(salt, meta))?)",
+                    "(&call.contract_address, p, ScVal::Bytes(salt.to_vec().try_into()?))",
+                )
+            ],
+            NODE + "op_consumed_signed_op_reads_the_host_nonce",
+            "op_consumed_signed_op_reads_the_host_nonce",
+        ),
+        (
+            "signed_op_consumed: a relay root's call_ref not read (Fable re-check R-2)",
+            [
+                (
+                    N,
+                    "            ) if self.relay_fee.router.as_ref() == Some(&call.contract_address) => {",
+                    "            ) if false => {",
+                )
+            ],
+            NODE + "op_consumed_signed_op_reads_the_host_nonce",
+            "op_consumed_signed_op_reads_the_host_nonce",
+        ),
+        (
+            "signed_op_consumed: a relay off the configured router read (Fable re-check R-2)",
+            [
+                (
+                    N,
+                    "            ) if self.relay_fee.router.as_ref() == Some(&call.contract_address) => {",
+                    "            ) => {",
+                )
+            ],
+            NODE + "op_consumed_signed_op_reads_the_host_nonce",
+            "op_consumed_signed_op_reads_the_host_nonce",
+        ),
+        (
+            "signed_op_consumed: a relay's ref computed without its salt (Fable re-check R-2)",
+            [
+                (
+                    N,
+                    "let r = relay_ref(&self.network_id, target, func, inner.as_slice(), &salt);",
+                    "let r = relay_ref(&self.network_id, target, func, inner.as_slice(), &[0; 32]);",
                 )
             ],
             NODE + "op_consumed_signed_op_reads_the_host_nonce",
