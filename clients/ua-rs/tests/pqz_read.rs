@@ -260,6 +260,94 @@ fn the_holders_configuration_is_required() {
     }
 }
 
+/// A fake JSON-RPC node for R2 alone (no anvil): `eth_chainId` is 31337, block 0 is `{"hash": hash}`, any other method is an
+/// error, so a read that passes R2 fails at its next request.
+fn r2_node(hash: String) -> String {
+    let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let url = format!("http://{}", l.local_addr().unwrap());
+    std::thread::spawn(move || {
+        for c in l.incoming() {
+            let Ok(mut c) = c else { continue };
+            let mut r = BufReader::new(c.try_clone().unwrap());
+            let mut len = 0usize;
+            loop {
+                let mut line = String::new();
+                if r.read_line(&mut line).unwrap_or(0) == 0 || line == "\r\n" {
+                    break;
+                }
+                if let Some(v) = line.to_ascii_lowercase().strip_prefix("content-length:") {
+                    len = v.trim().parse().unwrap();
+                }
+            }
+            let mut body = vec![0u8; len];
+            if r.read_exact(&mut body).is_err() {
+                continue;
+            }
+            let req: Value = serde_json::from_slice(&body).unwrap();
+            let out = if req["method"] == "eth_chainId" {
+                json!({"jsonrpc": "2.0", "id": 1, "result": "0x7a69"})
+            } else if req["method"] == "eth_getBlockByNumber" && req["params"][0] == "0x0" {
+                json!({"jsonrpc": "2.0", "id": 1, "result": {"number": "0x0", "hash": hash}})
+            } else {
+                json!({"jsonrpc": "2.0", "id": 1, "error": {"code": -32601, "message": "not served by this fake"}})
+            }
+            .to_string();
+            let _ = write!(c, "HTTP/1.1 200 OK\r\ncontent-type: application/json\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{out}", out.len());
+        }
+    });
+    url
+}
+
+/// Review C-3 (CLI-UAL-32 R2, NET-ALL-22), on every `cargo test` (no anvil): the raw block 0 hash as `--chain-uid` is refused
+/// and the refusal prints the derived word; the derived word passes R2 (the read then fails at the fake's next answer, not
+/// at R2); a block 0 hash of 31 bytes is refused by name.
+#[cfg(not(feature = "vectors"))]
+#[test]
+fn r2_derives_the_word_from_block_zero() {
+    let g = [0x5c; 32];
+    let word = hx(&scaas_ua::chain_uid(&g, 31337));
+    let (a20, a32) = (
+        "0x00000000000000000000000000000000000000aa",
+        format!("0x{}", "ab".repeat(32)),
+    );
+    let read = |url: &str, uid: &str| {
+        let a = s(&[
+            "--rpc",
+            url,
+            "--chain-id",
+            "31337",
+            "--chain-uid",
+            uid,
+            "--factory",
+            a20,
+            "--registry",
+            a20,
+            "--token",
+            a20,
+            "--ua",
+            &a32,
+            "--depth",
+            "1",
+            "--key-version",
+            "0",
+            "--for-op7",
+            "false",
+        ]);
+        cli(&a, Some(&kat(0))).unwrap_err()
+    };
+    let url = r2_node(hx(&g));
+    let e = read(&url, &hx(&g));
+    assert!(
+        e.contains("R2: the derived chain_uid") && e.contains(&word),
+        "the raw block 0 hash as --chain-uid: {e}"
+    );
+    let e = read(&url, &word);
+    assert!(!e.contains("R2"), "the derived word passes R2: {e}");
+    assert!(e.contains("not served by this fake"), "{e}");
+    let e = read(&r2_node(format!("0x{}", "5c".repeat(31))), &word);
+    assert!(e.contains("R2: the block 0 hash is not 32 bytes"), "{e}");
+}
+
 // ------------------------------------------------------------------------------------------------------------------------------
 // the anvil fixture
 // ------------------------------------------------------------------------------------------------------------------------------
