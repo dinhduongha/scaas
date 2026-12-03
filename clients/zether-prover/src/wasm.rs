@@ -8,9 +8,23 @@
 use wasm_bindgen::prelude::*;
 use zeroize::Zeroizing;
 
-/// `zetherCall("proveTransfer", JSON.stringify(req))` → JSON string, throws on error.
+/// The request's cap in bytes (core-l0 ZP-CZT-7), as `ua-rs`'s Zether facade bounds its command JSON (`CMD_MAX`).
+pub const INPUT_MAX: usize = 1 << 20;
+
+/// `zetherCall("proveTransfer", JSON.stringify(req))` → JSON string, throws on error. A request above [`INPUT_MAX`] bytes is
+/// refused before it is parsed.
 #[wasm_bindgen(js_name = zetherCall)]
 pub fn zether_call(cmd: &str, input: String) -> Result<String, JsError> {
     let input = Zeroizing::new(input);
+    bounded(&input)?;
     crate::api::call(cmd, &input).map_err(|e| JsError::new(&e))
+}
+
+fn bounded(input: &str) -> Result<(), JsError> {
+    if input.len() > INPUT_MAX {
+        return Err(JsError::new(&format!(
+            "the request is above {INPUT_MAX} bytes"
+        )));
+    }
+    Ok(())
 }

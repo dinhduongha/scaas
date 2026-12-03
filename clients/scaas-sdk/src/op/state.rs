@@ -93,6 +93,11 @@ pub(crate) struct Row {
     /// (`UAOrderCancelled`, `OrderCancelled`, `UATradeFilled`); `None`: the executed event of the operation's digest
     #[serde(default)]
     pub fact: Option<(String, String, String)>,
+    /// an `OFFCHAIN` PQZ debit written ahead without its verdict (CTR-PQZ-81, CLI-SDK-10): `{request, sig, extra, quote}`, the
+    /// verdict request, the holder's signatures and the confirmed quote; [`super::submit`] attaches the checked verdict, then
+    /// clears it. A row holding it is never sent
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub verdict: Option<Value>,
 }
 
 impl Row {

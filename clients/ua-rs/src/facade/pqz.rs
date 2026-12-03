@@ -23,7 +23,7 @@
 //!   `openMemo`; the raw `dec` and `raw*` commands only under feature `vectors`): named-field JSON (bounded reader, 4 MiB, depth 8), each field on its
 //!   command's allow-list (so no `key`, `seed32`, `s`, `e` or witness field passes, at any depth: the only nested objects are
 //!   the legs `{pk, ua, amount}`), parsed into typed values. `enc` (`pqzl::enc`), `dec` (`dec` / `dec_win`), the proofs
-//!   `proveRegister` / `proveKeyRecord` (op 3 `R_REG` over `pqz_reg_message` / the `setPqzKey` message of the named key
+//!   `proveRegister` / `proveKeyRecord` (op 3 `R_REG`, under the build's PQZL id only (CTR-UA-43), over `pqz_reg_message` / the `setPqzKey` message of the named key
 //!   `version`: `UAPqzKey` at 0, `UAPqzKeyVersion` from 1, group 3g), `proveTransfer`
 //!   (op 1, `R_TX` / `R_TX0`) and `proveTransferMulti` (op 7), each with an explicit `mode` (owner 2026-11-06; T15b, T15k): `HASH`
 //!   with the sender memo `memo::seal` under `seed32` (op 1: op 7's encoding with M = 1, `PqzCore.SEALED` = 42, T36a),
@@ -622,6 +622,13 @@ impl<'a> Fields<'a> {
     }
     fn id(&self) -> Result<Word> {
         system(&self.word("proofSystemId")?)
+    }
+    /// An `R_REG` proof's `proofSystemId`: the build's PQZL id only (CTR-UA-43, core-l0 CPZ-5); another, the PQZH id
+    /// included, is `PqzSetMismatch`.
+    fn reg_id(&self) -> Result<Word> {
+        Some(self.id()?)
+            .filter(|id| *id == PQZL_ID)
+            .ok_or(Error::PqzSetMismatch)
     }
     /// The op 7 legs `{pk, ua, amount}`.
     fn legs(&self) -> Result<Vec<(Vec<u8>, Word, u64)>> {
@@ -1522,7 +1529,7 @@ fn req(cmd: &str, f: &Fields<'_>) -> Result<(Req, Option<Vec<u8>>)> {
         }
         "proveRegister" => (
             Req::Register {
-                id: f.id()?,
+                id: f.reg_id()?,
                 kind: u16::try_from(f.u64("kind")?).map_err(|_| Error::Argument)?,
                 ua: f.word("ua")?,
                 kem_pk: f.has("kemPk").then(|| f.bytes("kemPk")).transpose()?,
@@ -1531,7 +1538,7 @@ fn req(cmd: &str, f: &Fields<'_>) -> Result<(Req, Option<Vec<u8>>)> {
         ),
         "proveKeyRecord" => (
             Req::KeyRecord {
-                id: f.id()?,
+                id: f.reg_id()?,
                 ua: f.word("ua")?,
                 version: f.u64("version")?,
             },

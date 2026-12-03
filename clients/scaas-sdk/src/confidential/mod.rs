@@ -4,7 +4,9 @@
 //! ([`verdict`], spec §9.3). Zether and PQZ are separate: separate keys, words, facades and features. The key stays in `ua-rs`'s Zether facade: every decryption and proof runs in its JSON `call`, whose
 //! requests carry no key (CLI-UAL-06), over words the reading layer read at one final block. A decryption runs only after the
 //! read returned and its result goes to the caller (the holder) only: nothing the SDK sends, reads next or retries depends on
-//! it (spec §9.5). UNAUDITED.
+//! it (spec §9.5). In a `prepare`, no pool request and no verifier request follows the facade's prove call, on success or
+//! refusal, so its requests are the same for every outcome of the decryption (CLI-SDK-10, core-l0 T5a); a `PqzKeyHandle`
+//! call counts as a facade call. An `OFFCHAIN` PQZ debit's verdict is `submit`'s (CTR-PQZ-81). UNAUDITED.
 #[cfg(feature = "pqz")]
 pub(crate) mod pqz;
 #[cfg(feature = "pqz")]
@@ -21,6 +23,8 @@ mod zether;
 pub use pqz::*;
 #[cfg(feature = "pqz")]
 pub use pqz_debit::*;
+#[cfg(feature = "pqz")]
+pub(crate) use verdict::request as verdict_of;
 #[cfg(feature = "pqz")]
 pub use verdict::PqzVerdictRequest;
 #[cfg(feature = "zether")]
@@ -204,5 +208,115 @@ impl Confidential {
                 })
             })
             .await
+    }
+}
+
+/// T5a property 5 (CLI-SDK-10, core-l0 X-PQZ-1): in this module no request follows a decrypting facade call in the same
+/// function. A decrypting call takes the opened key (`call(&sdk, key`, `call(sdk, key`, `decrypt(`) or is a `PqzKeyHandle` gate
+/// (`.check(`, `open_debit(`, `.prove_`; XPQZ2-3); a request is a pool read, a lane or head read, a `prepare` that reads, or a
+/// verdict request.
+#[cfg(test)]
+mod order {
+    const SOURCES: [(&str, &str); 7] = [
+        ("mod.rs", include_str!("mod.rs")),
+        ("pqz.rs", include_str!("pqz.rs")),
+        ("pqz_debit.rs", include_str!("pqz_debit.rs")),
+        ("read.rs", include_str!("read.rs")),
+        ("verdict.rs", include_str!("verdict.rs")),
+        ("words.rs", include_str!("words.rs")),
+        ("zether.rs", include_str!("zether.rs")),
+    ];
+    const FACADE: [&str; 6] = [
+        "call(&sdk, key",
+        "call(sdk, key",
+        "decrypt(",
+        ".check(",
+        "open_debit(",
+        ".prove_",
+    ];
+    const REQUESTS: [&str; 16] = [
+        "read(",
+        "read::",
+        "read_all(",
+        "read_at_block",
+        "lane_nonce(",
+        "head(",
+        "final_number(",
+        "Op::prepare",
+        "Op::reads",
+        "drawn(",
+        "line::",
+        "pool",
+        "fetch(",
+        "verdict(&",
+        "verdict_of(",
+        "request(&",
+    ];
+
+    /// Each `fn`'s text, its body to the matching brace.
+    fn fns(src: &str) -> Vec<&str> {
+        let mut out = vec![];
+        let mut i = 0;
+        while let Some(k) = src.get(i..).and_then(|s| s.find("fn ")) {
+            let start = i + k;
+            let Some(open) = src.get(start..).and_then(|s| s.find('{')) else {
+                break;
+            };
+            let mut depth = 0usize;
+            let mut end = None;
+            for (j, ch) in src.get(start + open..).unwrap_or_default().char_indices() {
+                match ch {
+                    '{' => depth += 1,
+                    '}' => {
+                        depth = depth.saturating_sub(1);
+                        if depth == 0 {
+                            end = Some(start + open + j + 1);
+                            break;
+                        }
+                    }
+                    _ => {}
+                }
+            }
+            let Some(end) = end else { break };
+            out.extend(src.get(start..end));
+            i = end;
+        }
+        out
+    }
+
+    /// Every `(file, request)` that follows a decrypting call in its function.
+    fn after_a_facade_call(sources: &[(&str, &str)]) -> Vec<(String, String)> {
+        let mut bad = vec![];
+        for (name, src) in sources {
+            let src = src
+                .split("#[cfg(test)]\nmod order")
+                .next()
+                .unwrap_or_default();
+            for body in fns(src) {
+                let Some(at) = FACADE.iter().filter_map(|f| body.find(f)).min() else {
+                    continue;
+                };
+                let rest = body.get(at..).unwrap_or_default();
+                for r in REQUESTS.iter().filter(|r| rest.contains(*r)) {
+                    bad.push(((*name).to_string(), (*r).to_string()));
+                }
+            }
+        }
+        bad
+    }
+
+    #[test]
+    fn no_request_after_a_facade_call() {
+        let bad = after_a_facade_call(&SOURCES);
+        assert!(bad.is_empty(), "a request after a facade call: {bad:?}");
+    }
+
+    /// The guard can fail: a head read after the prove call, as the tree before T5a had it, is found.
+    #[test]
+    fn the_guard_finds_a_request_after_the_call() {
+        let src = "async fn f() {\n    let x = call(&sdk, key, cmd, &req).await?;\n    let (_, now) = head(&pool).await?;\n}\n";
+        assert_eq!(after_a_facade_call(&[("t.rs", src)]).len(), 2);
+        let ok = "async fn f() {\n    let (_, now) = head(&pool).await?;\n    let x = call(&sdk, key, cmd, &req).await?;\n}\n";
+        assert!(after_a_facade_call(&[("t.rs", ok)]).is_empty());
     }
 }

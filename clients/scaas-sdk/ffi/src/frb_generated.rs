@@ -22742,6 +22742,7 @@ const _: fn() = || {
         let _: scaas_sdk::wallet::Envelope = ZetherTransfer.envelope;
         let _: Option<u32> = ZetherTransfer.table_bits;
         let _: Option<u32> = ZetherTransfer.bound_bits;
+        let _: Option<scaas_sdk::confidential::ZetherAuditorChoice> = ZetherTransfer.auditor;
     }
     {
         let ZetherTransferMulti = None::<scaas_sdk::confidential::ZetherTransferMulti>.unwrap();
@@ -22758,6 +22759,7 @@ const _: fn() = || {
         let _: scaas_sdk::wallet::Envelope = ZetherTransferMulti.envelope;
         let _: Option<u32> = ZetherTransferMulti.table_bits;
         let _: Option<u32> = ZetherTransferMulti.bound_bits;
+        let _: Option<scaas_sdk::confidential::ZetherAuditorChoice> = ZetherTransferMulti.auditor;
     }
     {
         let ZetherUnshield = None::<scaas_sdk::confidential::ZetherUnshield>.unwrap();
@@ -26799,6 +26801,19 @@ impl SseDecode for Option<scaas_sdk::account::WebAuthnArgs> {
     }
 }
 
+impl SseDecode for Option<scaas_sdk::confidential::ZetherAuditorChoice> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        if (<bool>::sse_decode(deserializer)) {
+            return Some(<scaas_sdk::confidential::ZetherAuditorChoice>::sse_decode(
+                deserializer,
+            ));
+        } else {
+            return None;
+        }
+    }
+}
+
 impl SseDecode for Option<Vec<u8>> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -30127,6 +30142,18 @@ impl SseDecode for scaas_sdk::wallet::WrapToUa {
     }
 }
 
+impl SseDecode for scaas_sdk::confidential::ZetherAuditorChoice {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut inner = <i32>::sse_decode(deserializer);
+        return match inner {
+            0 => scaas_sdk::confidential::ZetherAuditorChoice::Include,
+            1 => scaas_sdk::confidential::ZetherAuditorChoice::Omit,
+            _ => unreachable!("Invalid variant for ZetherAuditorChoice: {}", inner),
+        };
+    }
+}
+
 impl SseDecode for scaas_sdk::confidential::ZetherBalance {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -30303,6 +30330,8 @@ impl SseDecode for scaas_sdk::confidential::ZetherTransfer {
         let mut var_envelope = <scaas_sdk::wallet::Envelope>::sse_decode(deserializer);
         let mut var_tableBits = <Option<u32>>::sse_decode(deserializer);
         let mut var_boundBits = <Option<u32>>::sse_decode(deserializer);
+        let mut var_auditor =
+            <Option<scaas_sdk::confidential::ZetherAuditorChoice>>::sse_decode(deserializer);
         return scaas_sdk::confidential::ZetherTransfer {
             seed: var_seed,
             account: var_account,
@@ -30315,6 +30344,7 @@ impl SseDecode for scaas_sdk::confidential::ZetherTransfer {
             envelope: var_envelope,
             table_bits: var_tableBits,
             bound_bits: var_boundBits,
+            auditor: var_auditor,
         };
     }
 }
@@ -30336,6 +30366,8 @@ impl SseDecode for scaas_sdk::confidential::ZetherTransferMulti {
         let mut var_envelope = <scaas_sdk::wallet::Envelope>::sse_decode(deserializer);
         let mut var_tableBits = <Option<u32>>::sse_decode(deserializer);
         let mut var_boundBits = <Option<u32>>::sse_decode(deserializer);
+        let mut var_auditor =
+            <Option<scaas_sdk::confidential::ZetherAuditorChoice>>::sse_decode(deserializer);
         return scaas_sdk::confidential::ZetherTransferMulti {
             seed: var_seed,
             account: var_account,
@@ -30350,6 +30382,7 @@ impl SseDecode for scaas_sdk::confidential::ZetherTransferMulti {
             envelope: var_envelope,
             table_bits: var_tableBits,
             bound_bits: var_boundBits,
+            auditor: var_auditor,
         };
     }
 }
@@ -38935,6 +38968,27 @@ impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<scaas_sdk::wallet::WrapToUa>>
     }
 }
 // Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for FrbWrapper<scaas_sdk::confidential::ZetherAuditorChoice> {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        match self.0 {
+            scaas_sdk::confidential::ZetherAuditorChoice::Include => 0.into_dart(),
+            scaas_sdk::confidential::ZetherAuditorChoice::Omit => 1.into_dart(),
+            _ => unreachable!(),
+        }
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for FrbWrapper<scaas_sdk::confidential::ZetherAuditorChoice>
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<scaas_sdk::confidential::ZetherAuditorChoice>>
+    for scaas_sdk::confidential::ZetherAuditorChoice
+{
+    fn into_into_dart(self) -> FrbWrapper<scaas_sdk::confidential::ZetherAuditorChoice> {
+        self.into()
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
 impl flutter_rust_bridge::IntoDart for FrbWrapper<scaas_sdk::confidential::ZetherBalance> {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
         [
@@ -39165,6 +39219,7 @@ impl flutter_rust_bridge::IntoDart for FrbWrapper<scaas_sdk::confidential::Zethe
             self.0.envelope.into_into_dart().into_dart(),
             self.0.table_bits.into_into_dart().into_dart(),
             self.0.bound_bits.into_into_dart().into_dart(),
+            self.0.auditor.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -39197,6 +39252,7 @@ impl flutter_rust_bridge::IntoDart for FrbWrapper<scaas_sdk::confidential::Zethe
             self.0.envelope.into_into_dart().into_dart(),
             self.0.table_bits.into_into_dart().into_dart(),
             self.0.bound_bits.into_into_dart().into_dart(),
+            self.0.auditor.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -42006,6 +42062,16 @@ impl SseEncode for Option<scaas_sdk::account::WebAuthnArgs> {
     }
 }
 
+impl SseEncode for Option<scaas_sdk::confidential::ZetherAuditorChoice> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <bool>::sse_encode(self.is_some(), serializer);
+        if let Some(value) = self {
+            <scaas_sdk::confidential::ZetherAuditorChoice>::sse_encode(value, serializer);
+        }
+    }
+}
+
 impl SseEncode for Option<Vec<u8>> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -44116,6 +44182,22 @@ impl SseEncode for scaas_sdk::wallet::WrapToUa {
     }
 }
 
+impl SseEncode for scaas_sdk::confidential::ZetherAuditorChoice {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(
+            match self {
+                scaas_sdk::confidential::ZetherAuditorChoice::Include => 0,
+                scaas_sdk::confidential::ZetherAuditorChoice::Omit => 1,
+                _ => {
+                    unimplemented!("");
+                }
+            },
+            serializer,
+        );
+    }
+}
+
 impl SseEncode for scaas_sdk::confidential::ZetherBalance {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -44229,6 +44311,10 @@ impl SseEncode for scaas_sdk::confidential::ZetherTransfer {
         <scaas_sdk::wallet::Envelope>::sse_encode(self.envelope, serializer);
         <Option<u32>>::sse_encode(self.table_bits, serializer);
         <Option<u32>>::sse_encode(self.bound_bits, serializer);
+        <Option<scaas_sdk::confidential::ZetherAuditorChoice>>::sse_encode(
+            self.auditor,
+            serializer,
+        );
     }
 }
 
@@ -44248,6 +44334,10 @@ impl SseEncode for scaas_sdk::confidential::ZetherTransferMulti {
         <scaas_sdk::wallet::Envelope>::sse_encode(self.envelope, serializer);
         <Option<u32>>::sse_encode(self.table_bits, serializer);
         <Option<u32>>::sse_encode(self.bound_bits, serializer);
+        <Option<scaas_sdk::confidential::ZetherAuditorChoice>>::sse_encode(
+            self.auditor,
+            serializer,
+        );
     }
 }
 

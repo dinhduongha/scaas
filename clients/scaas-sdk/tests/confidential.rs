@@ -821,6 +821,7 @@ async fn zether_transfer_single_pair() {
         envelope: env(),
         table_bits: Some(18),
         bound_bits: Some(18),
+        auditor: None,
     };
     // a balance below the amount: refused before anything is signed
     assert_eq!(
@@ -886,6 +887,69 @@ async fn zether_transfer_single_pair() {
         code(s.confidential().prepare_zether_transfer(t("3")).await),
         "ReceiverUnregistered"
     );
+}
+
+/// ZP-CZT-1 (core-l0 T5a; CLI-SDK-10's order): `prepare` of a transfer and of an unshield of an amount the holder has (3 of 5)
+/// and of one it has not (6) makes the same chain requests, every one before the facade proves; the second is the facade's
+/// refusal.
+#[tokio::test(flavor = "multi_thread")]
+async fn zether_prepare_requests_equal_for_every_outcome() {
+    use scaas_sdk::confidential::{ZetherTransfer, ZetherUnshield};
+    let (s, seed, c, _, k2) = pairs_setup().await;
+    let cf = s.confidential();
+    // the pool's first contact (its chain pin) is a session's, not an operation's
+    let _ = cf.zether_balance(req(&seed)).await;
+    for unshield in [false, true] {
+        let mut seen = vec![];
+        for amount in ["3", "6"] {
+            c.lock().unwrap().requests.clear();
+            let r = if unshield {
+                cf.prepare_zether_unshield(ZetherUnshield {
+                    seed: seed.clone(),
+                    account: 0,
+                    chain: "local".into(),
+                    token: TOKEN.into(),
+                    batch: "0".into(),
+                    recipient: format!("0x{}{}", "00".repeat(12), "11".repeat(20)),
+                    amount: amount.into(),
+                    valid_until_block: 1000,
+                    envelope: env(),
+                    table_bits: Some(18),
+                    bound_bits: Some(18),
+                })
+                .await
+            } else {
+                cf.prepare_zether_transfer(ZetherTransfer {
+                    seed: seed.clone(),
+                    account: 0,
+                    chain: "local".into(),
+                    token: TOKEN.into(),
+                    batch: "0".into(),
+                    to_ua: k2.ua.clone(),
+                    amount: amount.into(),
+                    valid_until_block: 1000,
+                    envelope: env(),
+                    table_bits: Some(18),
+                    bound_bits: Some(18),
+                    auditor: None,
+                })
+                .await
+            };
+            seen.push((code(r), log(&c)));
+        }
+        assert_eq!(
+            (seen[0].0, seen[1].0),
+            ("Ok", "Argument"),
+            "unshield {unshield}"
+        );
+        assert!(!seen[0].1.is_empty());
+        assert!(
+            seen[0].1 == seen[1].1,
+            "unshield {unshield}: the requests of prepare are the same for both outcomes ({} and {} requests)",
+            seen[0].1.len(),
+            seen[1].1.len()
+        );
+    }
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -1140,6 +1204,7 @@ async fn zether_decoy_list_sampled() {
             envelope: env(),
             table_bits: Some(18),
             bound_bits: Some(18),
+            auditor: None,
         })
         .await;
     let n = log(&c)
@@ -1175,6 +1240,7 @@ async fn zether_transfer_multi_pairs() {
         envelope: env(),
         table_bits: Some(18),
         bound_bits: Some(18),
+        auditor: None,
     };
     // more decoys than the list holds besides the holder and the recipient: refused before anything is proved
     assert_eq!(
@@ -1273,6 +1339,7 @@ async fn zether_ua_verify_gas_from_the_table_then_the_request() {
                 envelope: env(),
                 table_bits: Some(18),
                 bound_bits: Some(18),
+                auditor: None,
             })
             .await;
         assert_eq!(
@@ -1543,6 +1610,7 @@ async fn zether_decoy_list_at_kind_home() {
         envelope: env(),
         table_bits: Some(18),
         bound_bits: Some(18),
+        auditor: None,
     };
     let count = map(&be(0x0141), &be(4));
     let reads_at = |c: &Fake, who: &str| {
@@ -1602,4 +1670,279 @@ fn with_tx(mut rows: scaas_sdk::GasRows) -> scaas_sdk::GasRows {
         regular: None,
     });
     rows
+}
+
+/// The token's modes word (`disclosureMode` byte 20, `auditorMode` byte 21: 0 NONE, 1 FULL, 2 OPTIONAL) and its auditor key
+/// (`auditorKey`, slot 5), `None`: no key.
+fn modes(c: &Fake, disclosure: u8, auditor: u8, key: Option<&ZetherKeyInfo>) {
+    let mut w = [0u8; 32];
+    w[32 - 20 - 1] = disclosure;
+    w[32 - 21 - 1] = auditor;
+    put(c, TOKEN, &ROOT, &w);
+    match key {
+        Some(k) => put_point(c, TOKEN, &add(&ROOT, 5), &unhex(&k.y)),
+        None => put(c, TOKEN, &add(&ROOT, 5), &[0; 32]),
+    }
+}
+
+/// Whether the posted single transfer's `cAud` (the gateway body `n`) is the identity `O` (every coordinate word zero).
+async fn posted_c_aud_is_o(
+    c: &Fake,
+    n: usize,
+    p: &scaas_sdk::op::Prepared,
+    k: &ZetherKeyInfo,
+) -> bool {
+    let body = signed_by_zether(c, n, &p.id(), k).await;
+    let a = body["op"]["args"]["args"]["cAud"]
+        .as_object()
+        .cloned()
+        .unwrap_or_else(|| panic!("no cAud in {body}"));
+    assert_eq!(a.len(), 4);
+    a.values().all(|w| {
+        w.as_str()
+            .unwrap()
+            .trim_start_matches("0x")
+            .bytes()
+            .all(|b| b == b'0')
+    })
+}
+
+/// CZT-7 + ZP-CZT-2 (core-l0 T5b; CTR-ZTH-42's SDK surface): the transfer's `auditor` field. Absent, the mode decides (FULL
+/// and OPTIONAL include, NONE omits); `Omit` on FULL and `Include` on NONE are `Argument` before any proof; on OPTIONAL
+/// `Omit` is followed (`C_aud = O` in the posted operation); the resolved choice is the
+/// review field `auditor`. A burn never carries the auditor key, on every mode.
+#[tokio::test(flavor = "multi_thread")]
+async fn zether_auditor_choice() {
+    use scaas_sdk::confidential::{
+        ZetherAuditorChoice::{Include, Omit},
+        ZetherTransfer, ZetherUnshield, ZetherUnshieldUnwrap,
+    };
+    use scaas_sdk::op::Source::Derived;
+    let (s, seed, c, k, k2) = pairs_setup().await;
+    let ka = s.confidential().zether_key(seed.clone(), 3).await.unwrap();
+    let t = |auditor| ZetherTransfer {
+        seed: seed.clone(),
+        account: 0,
+        chain: "local".into(),
+        token: TOKEN.into(),
+        batch: "0".into(),
+        to_ua: k2.ua.clone(),
+        amount: "1".into(),
+        valid_until_block: 1000,
+        envelope: env(),
+        table_bits: Some(18),
+        bound_bits: Some(18),
+        auditor,
+    };
+    let to = format!("0x{}{}", "00".repeat(12), "11".repeat(20));
+    let burn = || ZetherUnshield {
+        seed: seed.clone(),
+        account: 0,
+        chain: "local".into(),
+        token: TOKEN.into(),
+        batch: "0".into(),
+        recipient: to.clone(),
+        amount: "1".into(),
+        valid_until_block: 1000,
+        envelope: env(),
+        table_bits: Some(18),
+        bound_bits: Some(18),
+    };
+    let unwrap = || ZetherUnshieldUnwrap {
+        seed: seed.clone(),
+        account: 0,
+        chain: "local".into(),
+        token: TOKEN.into(),
+        batch: "0".into(),
+        underlying: UNDERLYING.into(),
+        recipient: to.clone(),
+        amount: "1".into(),
+        min_out: "1".into(),
+        valid_until_block: 1000,
+        envelope: env(),
+        table_bits: Some(18),
+        bound_bits: Some(18),
+    };
+    let cf = s.confidential();
+    let mut sent = 0;
+    // (auditorMode, key, the choice, the resolved choice or the refusal)
+    for (mode, key, given, want) in [
+        (1, true, None, "include"),
+        (1, true, Some(Include), "include"),
+        (1, true, Some(Omit), "Argument"),
+        (2, true, None, "include"),
+        (2, true, Some(Include), "include"),
+        (2, true, Some(Omit), "omit"),
+        (0, false, None, "omit"),
+        (0, false, Some(Omit), "omit"),
+        (0, false, Some(Include), "Argument"),
+    ] {
+        modes(&c, 0, mode, key.then_some(&ka));
+        let case = format!("mode {mode}, {given:?}");
+        // a burn never carries the key (`proveBurn` takes no `yAud`)
+        assert_eq!(
+            code(cf.prepare_zether_unshield(burn()).await),
+            "Ok",
+            "unshield, {case}"
+        );
+        assert_eq!(
+            code(cf.prepare_zether_unshield_unwrap(unwrap()).await),
+            "Ok",
+            "unwrap, {case}"
+        );
+        let r = cf.prepare_zether_transfer(t(given)).await;
+        if want == "Argument" {
+            assert_eq!(code(r), "Argument", "{case}");
+            continue;
+        }
+        let p = r.unwrap_or_else(|e| panic!("{case}: {e:?}"));
+        assert_eq!(
+            rev(&p, "auditor"),
+            Some((want.to_string(), Derived)),
+            "{case}"
+        );
+        set_amount(&c, &k, 5);
+        send(&s, p.clone()).await;
+        let o = posted_c_aud_is_o(&c, sent, &p, &k).await;
+        sent += 1;
+        assert_eq!(o, want == "omit", "{case}: C_aud = O exactly when omitted");
+    }
+}
+
+/// ZP-CZT-6 (core-l0 T5b): a single transfer on a COMPACT token (`mtxConfidentialTransferSingle` reverts
+/// `TransferEntryDisabled` there, CTR-ZTH-48) is refused before the proof; the multi-recipient form is the token's
+/// commit-reveal.
+#[tokio::test(flavor = "multi_thread")]
+async fn zether_compact_token_refuses_the_single_transfer() {
+    use scaas_sdk::confidential::{ZetherLeg, ZetherTransfer, ZetherTransferMulti};
+    let (s, seed, c, k, k2) = pairs_setup().await;
+    let k3 = s.confidential().zether_key(seed.clone(), 2).await.unwrap();
+    register(&c, &k3, KEYPTR3);
+    list(&c, &[&k, &k2, &k3]);
+    modes(&c, 1, 0, None);
+    let r = s
+        .confidential()
+        .prepare_zether_transfer(ZetherTransfer {
+            seed: seed.clone(),
+            account: 0,
+            chain: "local".into(),
+            token: TOKEN.into(),
+            batch: "0".into(),
+            to_ua: k2.ua.clone(),
+            amount: "1".into(),
+            valid_until_block: 1000,
+            envelope: env(),
+            table_bits: Some(18),
+            bound_bits: Some(18),
+            auditor: None,
+        })
+        .await;
+    assert_eq!(code(r), "Argument");
+    let p = s
+        .confidential()
+        .prepare_zether_transfer_multi(ZetherTransferMulti {
+            seed: seed.clone(),
+            account: 0,
+            chain: "local".into(),
+            token: TOKEN.into(),
+            batch: "0".into(),
+            recipients: vec![ZetherLeg {
+                to_ua: k2.ua.clone(),
+                amount: "1".into(),
+            }],
+            decoys: 1,
+            decoy_fee: "0".into(),
+            ua_signer_gas: 0,
+            valid_until_block: 1000,
+            envelope: env(),
+            table_bits: Some(18),
+            bound_bits: Some(18),
+            auditor: None,
+        })
+        .await
+        .unwrap();
+    assert_eq!(p.entry(), "mtxConfidentialTransfer");
+}
+
+/// ZP-CZT-3 (core-l0 T5b): `recipients + decoys` outside `1..=16` (zether-prover `MAX_RECIPIENTS`; the sum checked) is
+/// `Argument` before any request; `u32::MAX` decoys asked the pool for about 137 GB of draws before.
+#[tokio::test(flavor = "multi_thread")]
+async fn zether_leg_count_refused_before_any_request() {
+    use scaas_sdk::confidential::{ZetherLeg, ZetherTransferMulti};
+    let (s, seed, c, _, k2) = pairs_setup().await;
+    let t = |decoys: u32| ZetherTransferMulti {
+        seed: seed.clone(),
+        account: 0,
+        chain: "local".into(),
+        token: TOKEN.into(),
+        batch: "0".into(),
+        recipients: vec![ZetherLeg {
+            to_ua: k2.ua.clone(),
+            amount: "1".into(),
+        }],
+        decoys,
+        decoy_fee: "0".into(),
+        ua_signer_gas: 0,
+        valid_until_block: 1000,
+        envelope: env(),
+        table_bits: Some(18),
+        bound_bits: Some(18),
+        auditor: None,
+    };
+    for decoys in [16, u32::MAX] {
+        c.lock().unwrap().requests.clear();
+        assert_eq!(
+            code(
+                s.confidential()
+                    .prepare_zether_transfer_multi(t(decoys))
+                    .await
+            ),
+            "Argument",
+            "{decoys}"
+        );
+        assert!(log(&c).is_empty(), "{decoys}: no request");
+    }
+    // control: 1 + 15 legs passes the count (the list is then too short: a later refusal, after the reads)
+    c.lock().unwrap().requests.clear();
+    let _ = s.confidential().prepare_zether_transfer_multi(t(15)).await;
+    assert!(!log(&c).is_empty(), "16 legs reach the reads");
+}
+
+/// CZT-8 (core-l0 T5b): with the auditor on, its UA is never a decoy (the prover's `AuditorKeyAsParty`): the list holds the
+/// holder, the recipient, the auditor and one other; one decoy, twenty runs, no refusal (about half refused before).
+#[tokio::test(flavor = "multi_thread")]
+async fn zether_auditor_never_a_decoy() {
+    use scaas_sdk::confidential::{ZetherLeg, ZetherTransferMulti};
+    let (s, seed, c, k, k2) = pairs_setup().await;
+    let k3 = s.confidential().zether_key(seed.clone(), 2).await.unwrap();
+    let ka = s.confidential().zether_key(seed.clone(), 3).await.unwrap();
+    register(&c, &k3, KEYPTR3);
+    register(&c, &ka, KEYPTR4);
+    list(&c, &[&k, &k2, &ka, &k3]);
+    modes(&c, 0, 1, Some(&ka));
+    for i in 0..20 {
+        let r = s
+            .confidential()
+            .prepare_zether_transfer_multi(ZetherTransferMulti {
+                seed: seed.clone(),
+                account: 0,
+                chain: "local".into(),
+                token: TOKEN.into(),
+                batch: "0".into(),
+                recipients: vec![ZetherLeg {
+                    to_ua: k2.ua.clone(),
+                    amount: "1".into(),
+                }],
+                decoys: 1,
+                decoy_fee: "0".into(),
+                ua_signer_gas: 0,
+                valid_until_block: 1000,
+                envelope: env(),
+                table_bits: Some(18),
+                bound_bits: Some(18),
+                auditor: None,
+            })
+            .await;
+        assert_eq!(code(r), "Ok", "run {i}");
+    }
 }
