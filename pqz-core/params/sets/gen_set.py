@@ -195,8 +195,26 @@ def sets():
 
 # the keys a set.toml may hold (core-l0 F-I-4: an unknown key, a typo of a known one, is refused, never ignored)
 KEYS = {
-    "description", "n", "k_max", "q", "pqz_delta", "s_aud", "kmlwe_min", "pqzh", "pqzh_value", "max_input", "roll_max",
-    "debit_min_gas", "pqzl_id", "pqzl_split_id", "pqzh_id", "core_only", "frozen", "pqzh_preset", "pqzl_c", "approval",
+    "description",
+    "n",
+    "k_max",
+    "q",
+    "pqz_delta",
+    "s_aud",
+    "kmlwe_min",
+    "pqzh",
+    "pqzh_value",
+    "max_input",
+    "roll_max",
+    "debit_min_gas",
+    "pqzl_id",
+    "pqzl_split_id",
+    "pqzh_id",
+    "core_only",
+    "frozen",
+    "pqzh_preset",
+    "pqzl_c",
+    "approval",
 }
 SUBKEYS = {
     "pqzh_preset": {"description", "radices", "n", "k", "t", "max_proof"},
@@ -241,9 +259,7 @@ def s_aud_ok(name, q, s_aud, text=None):
     the set at its q (M16, core L0 review 2026-12-02; core-l0 PQP-6), at most its largest passing s with the auditor, and
     the groups of 4 without it at most the largest without; an owner-accepted exception only as HINT_EXCEPTIONS names it"""
     rec = hint_record(name, q, text)
-    m = rec and re.search(
-        r"^largest s in \(1\.\.4\) with .*?: auditor on (\d), auditor off (\d)", rec, re.M
-    )
+    m = rec and re.search(r"^largest s in \(1\.\.4\) with .*?: auditor on (\d), auditor off (\d)", rec, re.M)
     if not m or not 1 <= s_aud <= 4:
         return False
     return (s_aud <= int(m[1]) and 4 <= int(m[2])) or HINT_EXCEPTIONS.get(name) == s_aud
