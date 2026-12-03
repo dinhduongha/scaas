@@ -162,7 +162,7 @@ chain profile constant and the client proves the endpoint by verifying a certifi
 signature from a test instance is worthless anywhere else. ICP has no public test network: chain keys are `icp-mainnet` and
 `icp-local`. If a network's root key were ever replaced, deployed canisters keep the word of the old key while certificates
 verify under the new one: that is a new chain with a new chain profile and new canisters
-([NET-ALL-25](README.md#NET-ALL-25)); the old profile is withdrawn.
+([NET-ALL-25](README.md#NET-ALL-25)); the old chain profile is withdrawn.
 
 ## 4. Holders, kinds and verifiers
 
@@ -485,7 +485,7 @@ content, not freshness, so every negative conclusion rests on the time inside th
 evidence.** `rpc_urls` lists HTTPS API endpoints (boundary nodes), named, default or discovered
 ([ARCH-POS-15](../decisions.md#ARCH-POS-15)). An endpoint answers for the configured network only if a certificate it
 serves verifies under the chain profile's root key ([CLI-RPC-03](../clients/scaas-rpc.md#CLI-RPC-03)); on `icp-local` its
-`status` root key must equal the profile's.
+`status` root key must equal the chain profile's.
 
 - **Certified reads** (`read_state` certificates; log blocks under a tip certificate): an operation's outcome,
   `op_consumed`, the index, the controllers and module hash of the gate and the start checks. An endpoint can withhold
