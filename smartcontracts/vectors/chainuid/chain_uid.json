@@ -195,7 +195,7 @@
   ],
   "family": {
     "description": "NET-ALL-22, non-EVM: chain_uid = chain_uid(sha256(label || 0x00 || identity), 0), label the family id (soroban, solana, near, algorand, sui, cosmos, aptos, ton), identity the family's raw bytes as 0x hex. Checked only through the family helper (scaas_ua::chain_uid_family, deploybook.chain_uid_family): a positive row's word is chainUid; a negative row's word for its family and identity is not wrongChainUid.",
-    "positive": 5,
+    "positive": 9,
     "negative": 6,
     "rows": [
       {
@@ -227,6 +227,30 @@
         "family": "algorand",
         "identity": "0xc01a360d27c380723677550ff22ee9d74f91a44d660b97d0c990ef9e587e2a06",
         "chainUid": "0x8028b0497397289e77a89e057a7fbbea4c325c2b638e1ab7259c99f07a3c3703"
+      },
+      {
+        "name": "sui-kat",
+        "family": "sui",
+        "identity": "0x000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+        "chainUid": "0xa343d0ecad330c7bf60a0f6d39064b2b07600b1a7e0cb1cc135ce657ba55ccce"
+      },
+      {
+        "name": "cosmos-kat",
+        "family": "cosmos",
+        "identity": "0x000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+        "chainUid": "0x19d57737d80658eede8f2d81b8901d1ca799d069093771a3fcf28b645a693971"
+      },
+      {
+        "name": "aptos-kat",
+        "family": "aptos",
+        "identity": "0x04",
+        "chainUid": "0xa08463ef2a5c9ee99f3c2d23867b7be0e333c1e5174957a1770eb7542372b67c"
+      },
+      {
+        "name": "ton-kat",
+        "family": "ton",
+        "identity": "0x000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f",
+        "chainUid": "0xbdd8641102cc003e3550decbdaafac81e6bdb228934b519a50f3c9a13396e910"
       }
     ],
     "negatives": [

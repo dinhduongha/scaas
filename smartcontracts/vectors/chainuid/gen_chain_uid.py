@@ -108,7 +108,8 @@ ROOT = os.path.join(HERE, "../..")
 
 def family_identities():
     """The `family` section's positive inputs (plan T7a): the two known answers; Soroban's network id from the standalone
-    passphrase of families/soroban.json; NEAR's and Algorand's test genesis words from their family vector files."""
+    passphrase of families/soroban.json; NEAR's and Algorand's test genesis words from their family vector files; one
+    test identity for each of Sui, Cosmos, Aptos (1 byte) and GRAM (64 bytes)."""
     sor = json.load(open(os.path.join(ROOT, "vectors/families/soroban.json")))
     pp = {v["passphrase"] for v in _walk(sor) if isinstance(v, dict) and "passphrase" in v}
     assert pp == {"Standalone Network ; February 2017"}, pp
@@ -130,6 +131,11 @@ def family_identities():
         ("soroban-standalone", "soroban", hashlib.sha256(passphrase.encode()).digest()),
         ("near-vectors", "near", b(near.pop())),
         ("algorand-vectors", "algorand", b(algo.pop())),
+        # review F-2: one row per remaining label the helpers serve, at the family's width (test identities, no chain's)
+        ("sui-kat", "sui", FAMILY_KAT),
+        ("cosmos-kat", "cosmos", FAMILY_KAT),
+        ("aptos-kat", "aptos", b"\x04"),
+        ("ton-kat", "ton", bytes(range(64))),
     ]
 
 

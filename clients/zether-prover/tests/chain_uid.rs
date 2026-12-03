@@ -60,6 +60,6 @@ fn chain_uid_kat() {
     let f = &kat["family"];
     assert_eq!(
         f["rows"].as_array().unwrap().len() + f["negatives"].as_array().unwrap().len(),
-        11
+        15
     );
 }

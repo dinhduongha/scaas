@@ -41,7 +41,7 @@ contract ChainUidKatTest is Test {
         for (uint256 i; vm.keyExistsJson(j, _at("family.negatives", i)); ++i) {
             ++other;
         }
-        assertEq(other, 11, "family rows, not this reader's");
+        assertEq(other, 15, "family rows, not this reader's");
     }
 
     function _at(string memory list, uint256 i) internal pure returns (string memory) {
