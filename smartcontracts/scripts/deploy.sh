@@ -163,10 +163,14 @@ case "$FAMILY" in
             }
         # forge writes the JSON in the simulation, before the broadcast: keep the previous one until it succeeds
         J="deployments/$K.json"
-        # a set deploy beside this chain's book under the old word (the raw block 0 hash): BOOK_SET_CHAIN, nothing sent
-        [ -z "$DS" ] || [ ! -f "$J" ] || python3 -I script/deploybook.py set-prev "$J" "$UID0" "$G0" >/dev/null ||
+        # a set deploy beside this chain's book under the old word (the raw block 0 hash): BOOK_SET_CHAIN, nothing sent.
+        # The file checked is the one the set merge reads after the broadcast: the book (copied to .prev below), or
+        # with no book a .prev already there (a book set aside under that name, or left by a stopped run)
+        JP="$J"
+        [ -f "$J" ] || JP="$J.prev"
+        [ -z "$DS" ] || [ ! -f "$JP" ] || python3 -I script/deploybook.py set-prev "$JP" "$UID0" "$G0" >/dev/null ||
             {
-                echo "[deploy] FAIL $J refused, nothing sent"
+                echo "[deploy] FAIL $JP refused, nothing sent"
                 exit 1
             }
         [ -f "$J" ] && cp "$J" "$J.prev"

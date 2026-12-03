@@ -4,6 +4,8 @@
 # the two deploy sets under the derived chain_uid, on one throwaway anvil:
 #   (old)   the book under the chain's key carries the raw block 0 hash as chainUid (the word before NET-ALL-22): a set
 #           deploy is refused BOOK_SET_CHAIN before anything is sent (deployer nonce 0), the book untouched
+#   (prev)  no book, that raw-word book already set aside as <book>.prev (the file the set merge reads after the
+#           broadcast; re-review R1-1): refused the same way, nothing sent
 #   (other) the book is another chain's: mldsa-off deploys, one line says its sets are not merged, the file stays in .prev
 #   (sets)  mldsa-on on the same chain: the book holds both sets, mldsa-off on top, chainUid the derived word
 # From smartcontracts/evm, under scripts/capped:
@@ -55,6 +57,20 @@ ok=$([ "$rc" != 0 ] && grep -q 'BOOK_SET_CHAIN' "$L" && grep -q 'refused, nothin
     [ "$(sha256sum <"$J")" = "$before" ] && [ ! -e "$J.prev" ] && echo ok || echo FAIL)
 say "old $ok: rc $rc, deployer nonce $n, $(grep -m1 BOOK_SET_CHAIN "$L" | cut -c1-150)"
 [ "$ok" = ok ] || bad=1
+
+rm -f "$J"
+book "$G0"
+mv "$J" "$J.prev"
+say "prev: start (a set deploy with no book, the raw-word book already set aside as .prev: the file the merge reads)"
+dep prev DEPLOY_SET=mldsa-off MLDSA_PRECOMPILE=off DEPLOY_SALT="$(cast keccak scaas.deploy.cuidsets.off)"
+rc=$?
+L=$HERE/2026-12-03-chain-uid-derived-sets-anvil-prev.log
+n=$(cast nonce --rpc-url "$RPC" $S)
+ok=$([ "$rc" != 0 ] && grep -q 'BOOK_SET_CHAIN' "$L" && grep -q 'refused, nothing sent' "$L" && [ "$n" = 0 ] &&
+    [ ! -e "$J" ] && [ "$(sha256sum <"$J.prev")" = "$before" ] && echo ok || echo FAIL)
+say "prev $ok: rc $rc, deployer nonce $n, $(grep -m1 'refused, nothing sent' "$L" | cut -c1-150)"
+[ "$ok" = ok ] || bad=1
+rm -f "$J" "$J.prev"
 
 book "0x$(printf '01%.0s' $(seq 32))"
 say "other: start (mldsa-off beside another chain's book; a full deploy, minutes)"

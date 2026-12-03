@@ -1,8 +1,12 @@
-# chain-uid-derived review A-1, A-5: deploy.sh evm on a local anvil (31337, amsterdam), tree 2856d28b9 + this runner
-# ../../scripts/capped bash runs/2026-12-03-chain-uid-derived-sets-anvil.sh   rc 0, 40 s
+# chain-uid-derived review A-1, A-5 and re-review R1-1: deploy.sh evm on a local anvil (31337, amsterdam), tree 3988566d9 +
+# the R1-1 change of deploy.sh and this runner
+# ../../scripts/capped bash runs/2026-12-03-chain-uid-derived-sets-anvil.sh   rc 0
 # case | rc | evidence
-old   | 1 | deployer nonce 0; book untouched, no .prev; "BOOK_SET_CHAIN: the previous book local-cuidsets-testnet is under the raw block 0 hash 0x3ecfca09…, the word before NET-ALL-22 (now 0x663b0c22…); set it aside first"; "[deploy] FAIL deployments/local-cuidsets-testnet.json refused, nothing sent"
-other | 0 | 55 txs; book sets [mldsa-off], chainUid the derived word 0x663b0c22…; "[deploy] the previous book is another chain's (not 0x663b0c22…38e8): its sets are not merged, the file stays in deployments/local-cuidsets-testnet.json.prev"
-sets  | 0 | 36 txs; book sets [mldsa-off, mldsa-on], default mldsa-off, chainUid 0x663b0c22…; the mldsa-on registry's chainUid() read back equal; no .prev left
-block 0 0x3ecfca092a45661cdf120066f6dbe01c9a4476806b57b8074d7561c81ef52ac3, chain_uid 0x663b0c229c146d80135aa22c199f6b06af85cb96e7e6e44dd7b1b3c54e0938e8
-A first run failed before any case's check ("GEN_TX_CAP_UNKNOWN": the runner lacked TX_GAS_CAP); fixed in the runner, nothing else changed.
+old   | 1 | deployer nonce 0; book untouched, no .prev; "BOOK_SET_CHAIN: the previous book local-cuidsets-testnet is under the raw block 0 hash 0x0f449c08…, the word before NET-ALL-22 (now 0x8e6182a4…); set it aside first"; "[deploy] FAIL deployments/local-cuidsets-testnet.json refused, nothing sent"
+prev  | 1 | no book, the raw-word book as .prev: deployer nonce 0; no book written, .prev untouched; "[deploy] FAIL deployments/local-cuidsets-testnet.json.prev refused, nothing sent"
+other | 0 | 55 txs; book sets [mldsa-off], chainUid the derived word 0x8e6182a4…; "[deploy] the previous book is another chain's (not 0x8e6182a4…8615): its sets are not merged, the file stays in deployments/local-cuidsets-testnet.json.prev"
+sets  | 0 | 36 txs; book sets [mldsa-off, mldsa-on], default mldsa-off, chainUid 0x8e6182a4…; the mldsa-on registry's chainUid() read back equal; no .prev left
+block 0 0x0f449c08dd60543f110a389b5577be1826ce96aa7198ecc9f4465e62782a5d97, chain_uid 0x8e6182a4936194c5f3d79e8cafbc40050c8492b1ec35c3501543885904228615
+Red before the R1-1 change (deploy.sh at 3988566d9, this runner): "prev FAIL: rc 1, deployer nonce 55" (55 transactions
+sent, then BOOK_SET_CHAIN from the merge, no set-merge, no FAIL line of the script's own).
+The first run of 2026-12-03 (tree 2856d28b9, cases old, other, sets) is in d925f1e38.
