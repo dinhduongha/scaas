@@ -63,7 +63,7 @@
       },
       "ua_extra": {
         "gas": 15000,
-        "measured": 14241,
+        "measured": 14183,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#token_mtxExecuteTransfer_ua_normal-token_mtxExecuteTransfer_fresh_normal-verify_0x0108_delta,token_mtxExecuteTransfer_ua_normal_reg-token_mtxExecuteTransfer_fresh_normal_reg-verify_0x0108_delta,token_mtxExecuteTransfer_ua_wrapped-token_mtxExecuteTransfer_fresh_wrapped-verify_0x0108_delta,token_mtxExecuteTransfer_ua_wrapped_reg-token_mtxExecuteTransfer_fresh_wrapped_reg-verify_0x0108_delta"
       },
       "regular": {
@@ -86,7 +86,7 @@
       },
       "ua_extra": {
         "gas": 15000,
-        "measured": 14241,
+        "measured": 14183,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#token_mtxExecuteTransfer_ua_normal-token_mtxExecuteTransfer_fresh_normal-verify_0x0108_delta,token_mtxExecuteTransfer_ua_normal_reg-token_mtxExecuteTransfer_fresh_normal_reg-verify_0x0108_delta,token_mtxExecuteTransfer_ua_wrapped-token_mtxExecuteTransfer_fresh_wrapped-verify_0x0108_delta,token_mtxExecuteTransfer_ua_wrapped_reg-token_mtxExecuteTransfer_fresh_wrapped_reg-verify_0x0108_delta"
       },
       "regular": {
@@ -119,7 +119,7 @@
       },
       "ua_extra": {
         "gas": 15000,
-        "measured": 14224,
+        "measured": 14166,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#token_mtxPay_ua_normal-token_mtxPay_fresh_normal-verify_0x0108_delta,token_mtxPay_ua_normal_reg-token_mtxPay_fresh_normal_reg-verify_0x0108_delta,token_mtxPay_ua_wrapped-token_mtxPay_fresh_wrapped-verify_0x0108_delta,token_mtxPay_ua_wrapped_reg-token_mtxPay_fresh_wrapped_reg-verify_0x0108_delta"
       },
       "regular": {
@@ -152,7 +152,7 @@
       },
       "ua_extra": {
         "gas": 15000,
-        "measured": 14224,
+        "measured": 14166,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#token_mtxPay_ua_normal-token_mtxPay_fresh_normal-verify_0x0108_delta,token_mtxPay_ua_normal_reg-token_mtxPay_fresh_normal_reg-verify_0x0108_delta,token_mtxPay_ua_wrapped-token_mtxPay_fresh_wrapped-verify_0x0108_delta,token_mtxPay_ua_wrapped_reg-token_mtxPay_fresh_wrapped_reg-verify_0x0108_delta"
       },
       "regular": {
@@ -180,10 +180,10 @@
       },
       "ua_extra": {
         "gas": 15000,
-        "measured": 14202,
+        "measured": 14144,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#token_mtxPayWithPayeeFee_ua_normal-token_mtxPayWithPayeeFee_fresh_normal-verify_0x0108_delta,token_mtxPayWithPayeeFee_ua_normal_reg-token_mtxPayWithPayeeFee_fresh_normal_reg-verify_0x0108_delta,token_mtxPayWithPayeeFee_ua_wrapped-token_mtxPayWithPayeeFee_fresh_wrapped-verify_0x0108_delta,token_mtxPayWithPayeeFee_ua_wrapped_reg-token_mtxPayWithPayeeFee_fresh_wrapped_reg-verify_0x0108_delta",
         "second_party": {
-          "measured": -4712,
+          "measured": -4770,
           "source": "smartcontracts/evm/test/vectors/sdk_gas.json#token_mtxPayWithPayeeFee_ua2_normal-token_mtxPayWithPayeeFee_ua_normal-verify_0x0108_delta,token_mtxPayWithPayeeFee_ua2_normal_reg-token_mtxPayWithPayeeFee_ua_normal_reg-verify_0x0108_delta,token_mtxPayWithPayeeFee_ua2_wrapped-token_mtxPayWithPayeeFee_ua_wrapped-verify_0x0108_delta,token_mtxPayWithPayeeFee_ua2_wrapped_reg-token_mtxPayWithPayeeFee_ua_wrapped_reg-verify_0x0108_delta"
         }
       },
@@ -212,10 +212,10 @@
       },
       "ua_extra": {
         "gas": 15000,
-        "measured": 14202,
+        "measured": 14144,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#token_mtxPayWithPayeeFee_ua_normal-token_mtxPayWithPayeeFee_fresh_normal-verify_0x0108_delta,token_mtxPayWithPayeeFee_ua_normal_reg-token_mtxPayWithPayeeFee_fresh_normal_reg-verify_0x0108_delta,token_mtxPayWithPayeeFee_ua_wrapped-token_mtxPayWithPayeeFee_fresh_wrapped-verify_0x0108_delta,token_mtxPayWithPayeeFee_ua_wrapped_reg-token_mtxPayWithPayeeFee_fresh_wrapped_reg-verify_0x0108_delta",
         "second_party": {
-          "measured": -4712,
+          "measured": -4770,
           "source": "smartcontracts/evm/test/vectors/sdk_gas.json#token_mtxPayWithPayeeFee_ua2_normal-token_mtxPayWithPayeeFee_ua_normal-verify_0x0108_delta,token_mtxPayWithPayeeFee_ua2_normal_reg-token_mtxPayWithPayeeFee_ua_normal_reg-verify_0x0108_delta,token_mtxPayWithPayeeFee_ua2_wrapped-token_mtxPayWithPayeeFee_ua_wrapped-verify_0x0108_delta,token_mtxPayWithPayeeFee_ua2_wrapped_reg-token_mtxPayWithPayeeFee_ua_wrapped_reg-verify_0x0108_delta"
         }
       },
@@ -249,7 +249,7 @@
       },
       "ua_extra": {
         "gas": 17000,
-        "measured": 16432,
+        "measured": 16374,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#token_mtxPayWithTax_ua_normal_reg-token_mtxPayWithTax_fresh_normal_reg-verify_0x0108_delta,token_mtxPayWithTax_ua_wrapped_reg-token_mtxPayWithTax_fresh_wrapped_reg-verify_0x0108_delta"
       },
       "regular": {
@@ -282,7 +282,7 @@
       },
       "ua_extra": {
         "gas": 17000,
-        "measured": 16432,
+        "measured": 16374,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#token_mtxPayWithTax_ua_normal_reg-token_mtxPayWithTax_fresh_normal_reg-verify_0x0108_delta,token_mtxPayWithTax_ua_wrapped_reg-token_mtxPayWithTax_fresh_wrapped_reg-verify_0x0108_delta"
       },
       "regular": {
@@ -300,7 +300,7 @@
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#token_mtxRelayFee_fresh_normal,token_mtxRelayFee_fresh_normal_reg,token_mtxRelayFee_fresh_wrapped,token_mtxRelayFee_fresh_wrapped_reg",
       "ua_extra": {
         "gas": 15000,
-        "measured": 14239,
+        "measured": 14181,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#token_mtxRelayFee_ua_normal-token_mtxRelayFee_fresh_normal-verify_0x0108_delta,token_mtxRelayFee_ua_normal_reg-token_mtxRelayFee_fresh_normal_reg-verify_0x0108_delta,token_mtxRelayFee_ua_wrapped-token_mtxRelayFee_fresh_wrapped-verify_0x0108_delta,token_mtxRelayFee_ua_wrapped_reg-token_mtxRelayFee_fresh_wrapped_reg-verify_0x0108_delta"
       },
       "regular": {
@@ -318,7 +318,7 @@
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#token_mtxRelayFee_used_normal,token_mtxRelayFee_used_normal_reg,token_mtxRelayFee_used_wrapped,token_mtxRelayFee_used_wrapped_reg",
       "ua_extra": {
         "gas": 15000,
-        "measured": 14239,
+        "measured": 14181,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#token_mtxRelayFee_ua_normal-token_mtxRelayFee_fresh_normal-verify_0x0108_delta,token_mtxRelayFee_ua_normal_reg-token_mtxRelayFee_fresh_normal_reg-verify_0x0108_delta,token_mtxRelayFee_ua_wrapped-token_mtxRelayFee_fresh_wrapped-verify_0x0108_delta,token_mtxRelayFee_ua_wrapped_reg-token_mtxRelayFee_fresh_wrapped_reg-verify_0x0108_delta"
       },
       "regular": {
@@ -341,7 +341,7 @@
       },
       "ua_extra": {
         "gas": 1000,
-        "measured": 89,
+        "measured": 31,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#token_mtxCancelNonce_ua_normal-token_mtxCancelNonce_fresh_normal-verify_0x0108_delta,token_mtxCancelNonce_ua_normal_reg-token_mtxCancelNonce_fresh_normal_reg-verify_0x0108_delta,token_mtxCancelNonce_ua_wrapped-token_mtxCancelNonce_fresh_wrapped-verify_0x0108_delta,token_mtxCancelNonce_ua_wrapped_reg-token_mtxCancelNonce_fresh_wrapped_reg-verify_0x0108_delta"
       },
       "regular": {
@@ -364,7 +364,7 @@
       },
       "ua_extra": {
         "gas": 1000,
-        "measured": 89,
+        "measured": 31,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#token_mtxCancelNonce_ua_normal-token_mtxCancelNonce_fresh_normal-verify_0x0108_delta,token_mtxCancelNonce_ua_normal_reg-token_mtxCancelNonce_fresh_normal_reg-verify_0x0108_delta,token_mtxCancelNonce_ua_wrapped-token_mtxCancelNonce_fresh_wrapped-verify_0x0108_delta,token_mtxCancelNonce_ua_wrapped_reg-token_mtxCancelNonce_fresh_wrapped_reg-verify_0x0108_delta"
       },
       "regular": {
@@ -387,7 +387,7 @@
       },
       "ua_extra": {
         "gas": 15000,
-        "measured": 14800,
+        "measured": 14742,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#token_mtxBurn_ua_normal-token_mtxBurn_fresh_normal-verify_0x0108_delta,token_mtxBurn_ua_normal_reg-token_mtxBurn_fresh_normal_reg-verify_0x0108_delta"
       },
       "regular": {
@@ -410,7 +410,7 @@
       },
       "ua_extra": {
         "gas": 15000,
-        "measured": 14800,
+        "measured": 14742,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#token_mtxBurn_ua_normal-token_mtxBurn_fresh_normal-verify_0x0108_delta,token_mtxBurn_ua_normal_reg-token_mtxBurn_fresh_normal_reg-verify_0x0108_delta"
       },
       "regular": {
@@ -577,7 +577,7 @@
       },
       "ua_extra": {
         "gas": 15000,
-        "measured": 14807,
+        "measured": 14749,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#token_mtxUnwrap_ua_wrapped-token_mtxUnwrap_fresh_wrapped-verify_0x0108_delta,token_mtxUnwrap_ua_wrapped_reg-token_mtxUnwrap_fresh_wrapped_reg-verify_0x0108_delta"
       },
       "regular": {
@@ -600,7 +600,7 @@
       },
       "ua_extra": {
         "gas": 15000,
-        "measured": 14807,
+        "measured": 14749,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#token_mtxUnwrap_ua_wrapped-token_mtxUnwrap_fresh_wrapped-verify_0x0108_delta,token_mtxUnwrap_ua_wrapped_reg-token_mtxUnwrap_fresh_wrapped_reg-verify_0x0108_delta"
       },
       "regular": {
@@ -623,7 +623,7 @@
       },
       "ua_extra": {
         "gas": 15000,
-        "measured": 14807,
+        "measured": 14749,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#token_mtxUnwrapLeg_ua_wrapped-token_mtxUnwrapLeg_fresh_wrapped-verify_0x0108_delta,token_mtxUnwrapLeg_ua_wrapped_reg-token_mtxUnwrapLeg_fresh_wrapped_reg-verify_0x0108_delta"
       },
       "regular": {
@@ -646,7 +646,7 @@
       },
       "ua_extra": {
         "gas": 15000,
-        "measured": 14807,
+        "measured": 14749,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#token_mtxUnwrapLeg_ua_wrapped-token_mtxUnwrapLeg_fresh_wrapped-verify_0x0108_delta,token_mtxUnwrapLeg_ua_wrapped_reg-token_mtxUnwrapLeg_fresh_wrapped_reg-verify_0x0108_delta"
       },
       "regular": {
@@ -669,7 +669,7 @@
       },
       "ua_extra": {
         "gas": 12000,
-        "measured": 11907,
+        "measured": 11849,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#token_mtxUnwrapToUA_ua_wrapped-token_mtxUnwrapToUA_fresh_wrapped-verify_0x0108_delta,token_mtxUnwrapToUA_ua_wrapped_reg-token_mtxUnwrapToUA_fresh_wrapped_reg-verify_0x0108_delta"
       },
       "regular": {
@@ -692,7 +692,7 @@
       },
       "ua_extra": {
         "gas": 12000,
-        "measured": 11907,
+        "measured": 11849,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#token_mtxUnwrapToUA_ua_wrapped-token_mtxUnwrapToUA_fresh_wrapped-verify_0x0108_delta,token_mtxUnwrapToUA_ua_wrapped_reg-token_mtxUnwrapToUA_fresh_wrapped_reg-verify_0x0108_delta"
       },
       "regular": {
@@ -715,7 +715,7 @@
       },
       "ua_extra": {
         "gas": 15000,
-        "measured": 14241,
+        "measured": 14183,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxExecuteTransfer_ua_normal-zether_mtxExecuteTransfer_fresh_normal-verify_0x0108_delta,zether_mtxExecuteTransfer_ua_normal_reg-zether_mtxExecuteTransfer_fresh_normal_reg-verify_0x0108_delta,zether_mtxExecuteTransfer_ua_wrapped-zether_mtxExecuteTransfer_fresh_wrapped-verify_0x0108_delta,zether_mtxExecuteTransfer_ua_wrapped_reg-zether_mtxExecuteTransfer_fresh_wrapped_reg-verify_0x0108_delta"
       },
       "regular": {
@@ -738,7 +738,7 @@
       },
       "ua_extra": {
         "gas": 15000,
-        "measured": 14241,
+        "measured": 14183,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxExecuteTransfer_ua_normal-zether_mtxExecuteTransfer_fresh_normal-verify_0x0108_delta,zether_mtxExecuteTransfer_ua_normal_reg-zether_mtxExecuteTransfer_fresh_normal_reg-verify_0x0108_delta,zether_mtxExecuteTransfer_ua_wrapped-zether_mtxExecuteTransfer_fresh_wrapped-verify_0x0108_delta,zether_mtxExecuteTransfer_ua_wrapped_reg-zether_mtxExecuteTransfer_fresh_wrapped_reg-verify_0x0108_delta"
       },
       "regular": {
@@ -771,7 +771,7 @@
       },
       "ua_extra": {
         "gas": 15000,
-        "measured": 14244,
+        "measured": 14186,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxPay_ua_normal-zether_mtxPay_fresh_normal-verify_0x0108_delta,zether_mtxPay_ua_normal_reg-zether_mtxPay_fresh_normal_reg-verify_0x0108_delta,zether_mtxPay_ua_wrapped-zether_mtxPay_fresh_wrapped-verify_0x0108_delta,zether_mtxPay_ua_wrapped_reg-zether_mtxPay_fresh_wrapped_reg-verify_0x0108_delta"
       },
       "regular": {
@@ -804,7 +804,7 @@
       },
       "ua_extra": {
         "gas": 15000,
-        "measured": 14244,
+        "measured": 14186,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxPay_ua_normal-zether_mtxPay_fresh_normal-verify_0x0108_delta,zether_mtxPay_ua_normal_reg-zether_mtxPay_fresh_normal_reg-verify_0x0108_delta,zether_mtxPay_ua_wrapped-zether_mtxPay_fresh_wrapped-verify_0x0108_delta,zether_mtxPay_ua_wrapped_reg-zether_mtxPay_fresh_wrapped_reg-verify_0x0108_delta"
       },
       "regular": {
@@ -832,10 +832,10 @@
       },
       "ua_extra": {
         "gas": 15000,
-        "measured": 14202,
+        "measured": 14144,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxPayWithPayeeFee_ua_normal-zether_mtxPayWithPayeeFee_fresh_normal-verify_0x0108_delta,zether_mtxPayWithPayeeFee_ua_normal_reg-zether_mtxPayWithPayeeFee_fresh_normal_reg-verify_0x0108_delta,zether_mtxPayWithPayeeFee_ua_wrapped-zether_mtxPayWithPayeeFee_fresh_wrapped-verify_0x0108_delta,zether_mtxPayWithPayeeFee_ua_wrapped_reg-zether_mtxPayWithPayeeFee_fresh_wrapped_reg-verify_0x0108_delta",
         "second_party": {
-          "measured": -4712,
+          "measured": -4770,
           "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxPayWithPayeeFee_ua2_normal-zether_mtxPayWithPayeeFee_ua_normal-verify_0x0108_delta,zether_mtxPayWithPayeeFee_ua2_normal_reg-zether_mtxPayWithPayeeFee_ua_normal_reg-verify_0x0108_delta,zether_mtxPayWithPayeeFee_ua2_wrapped-zether_mtxPayWithPayeeFee_ua_wrapped-verify_0x0108_delta,zether_mtxPayWithPayeeFee_ua2_wrapped_reg-zether_mtxPayWithPayeeFee_ua_wrapped_reg-verify_0x0108_delta"
         }
       },
@@ -864,10 +864,10 @@
       },
       "ua_extra": {
         "gas": 15000,
-        "measured": 14202,
+        "measured": 14144,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxPayWithPayeeFee_ua_normal-zether_mtxPayWithPayeeFee_fresh_normal-verify_0x0108_delta,zether_mtxPayWithPayeeFee_ua_normal_reg-zether_mtxPayWithPayeeFee_fresh_normal_reg-verify_0x0108_delta,zether_mtxPayWithPayeeFee_ua_wrapped-zether_mtxPayWithPayeeFee_fresh_wrapped-verify_0x0108_delta,zether_mtxPayWithPayeeFee_ua_wrapped_reg-zether_mtxPayWithPayeeFee_fresh_wrapped_reg-verify_0x0108_delta",
         "second_party": {
-          "measured": -4712,
+          "measured": -4770,
           "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxPayWithPayeeFee_ua2_normal-zether_mtxPayWithPayeeFee_ua_normal-verify_0x0108_delta,zether_mtxPayWithPayeeFee_ua2_normal_reg-zether_mtxPayWithPayeeFee_ua_normal_reg-verify_0x0108_delta,zether_mtxPayWithPayeeFee_ua2_wrapped-zether_mtxPayWithPayeeFee_ua_wrapped-verify_0x0108_delta,zether_mtxPayWithPayeeFee_ua2_wrapped_reg-zether_mtxPayWithPayeeFee_ua_wrapped_reg-verify_0x0108_delta"
         }
       },
@@ -901,7 +901,7 @@
       },
       "ua_extra": {
         "gas": 17000,
-        "measured": 16432,
+        "measured": 16374,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxPayWithTax_ua_normal_reg-zether_mtxPayWithTax_fresh_normal_reg-verify_0x0108_delta,zether_mtxPayWithTax_ua_wrapped_reg-zether_mtxPayWithTax_fresh_wrapped_reg-verify_0x0108_delta"
       },
       "regular": {
@@ -934,7 +934,7 @@
       },
       "ua_extra": {
         "gas": 17000,
-        "measured": 16432,
+        "measured": 16374,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxPayWithTax_ua_normal_reg-zether_mtxPayWithTax_fresh_normal_reg-verify_0x0108_delta,zether_mtxPayWithTax_ua_wrapped_reg-zether_mtxPayWithTax_fresh_wrapped_reg-verify_0x0108_delta"
       },
       "regular": {
@@ -952,7 +952,7 @@
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxRelayFee_fresh_normal,zether_mtxRelayFee_fresh_normal_reg,zether_mtxRelayFee_fresh_wrapped,zether_mtxRelayFee_fresh_wrapped_reg",
       "ua_extra": {
         "gas": 15000,
-        "measured": 14239,
+        "measured": 14181,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxRelayFee_ua_normal-zether_mtxRelayFee_fresh_normal-verify_0x0108_delta,zether_mtxRelayFee_ua_normal_reg-zether_mtxRelayFee_fresh_normal_reg-verify_0x0108_delta,zether_mtxRelayFee_ua_wrapped-zether_mtxRelayFee_fresh_wrapped-verify_0x0108_delta,zether_mtxRelayFee_ua_wrapped_reg-zether_mtxRelayFee_fresh_wrapped_reg-verify_0x0108_delta"
       },
       "regular": {
@@ -970,7 +970,7 @@
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxRelayFee_used_normal,zether_mtxRelayFee_used_normal_reg,zether_mtxRelayFee_used_wrapped,zether_mtxRelayFee_used_wrapped_reg",
       "ua_extra": {
         "gas": 15000,
-        "measured": 14239,
+        "measured": 14181,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxRelayFee_ua_normal-zether_mtxRelayFee_fresh_normal-verify_0x0108_delta,zether_mtxRelayFee_ua_normal_reg-zether_mtxRelayFee_fresh_normal_reg-verify_0x0108_delta,zether_mtxRelayFee_ua_wrapped-zether_mtxRelayFee_fresh_wrapped-verify_0x0108_delta,zether_mtxRelayFee_ua_wrapped_reg-zether_mtxRelayFee_fresh_wrapped_reg-verify_0x0108_delta"
       },
       "regular": {
@@ -993,7 +993,7 @@
       },
       "ua_extra": {
         "gas": 1000,
-        "measured": 89,
+        "measured": 31,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxCancelNonce_ua_normal-zether_mtxCancelNonce_fresh_normal-verify_0x0108_delta,zether_mtxCancelNonce_ua_normal_reg-zether_mtxCancelNonce_fresh_normal_reg-verify_0x0108_delta,zether_mtxCancelNonce_ua_wrapped-zether_mtxCancelNonce_fresh_wrapped-verify_0x0108_delta,zether_mtxCancelNonce_ua_wrapped_reg-zether_mtxCancelNonce_fresh_wrapped_reg-verify_0x0108_delta"
       },
       "regular": {
@@ -1016,7 +1016,7 @@
       },
       "ua_extra": {
         "gas": 1000,
-        "measured": 89,
+        "measured": 31,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxCancelNonce_ua_normal-zether_mtxCancelNonce_fresh_normal-verify_0x0108_delta,zether_mtxCancelNonce_ua_normal_reg-zether_mtxCancelNonce_fresh_normal_reg-verify_0x0108_delta,zether_mtxCancelNonce_ua_wrapped-zether_mtxCancelNonce_fresh_wrapped-verify_0x0108_delta,zether_mtxCancelNonce_ua_wrapped_reg-zether_mtxCancelNonce_fresh_wrapped_reg-verify_0x0108_delta"
       },
       "regular": {
@@ -1039,7 +1039,7 @@
       },
       "ua_extra": {
         "gas": 15000,
-        "measured": 14800,
+        "measured": 14742,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxBurn_ua_normal-zether_mtxBurn_fresh_normal-verify_0x0108_delta,zether_mtxBurn_ua_normal_reg-zether_mtxBurn_fresh_normal_reg-verify_0x0108_delta"
       },
       "regular": {
@@ -1062,7 +1062,7 @@
       },
       "ua_extra": {
         "gas": 15000,
-        "measured": 14800,
+        "measured": 14742,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxBurn_ua_normal-zether_mtxBurn_fresh_normal-verify_0x0108_delta,zether_mtxBurn_ua_normal_reg-zether_mtxBurn_fresh_normal_reg-verify_0x0108_delta"
       },
       "regular": {
@@ -1229,7 +1229,7 @@
       },
       "ua_extra": {
         "gas": 15000,
-        "measured": 14787,
+        "measured": 14729,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxUnwrap_ua_wrapped-zether_mtxUnwrap_fresh_wrapped-verify_0x0108_delta,zether_mtxUnwrap_ua_wrapped_reg-zether_mtxUnwrap_fresh_wrapped_reg-verify_0x0108_delta"
       },
       "regular": {
@@ -1252,7 +1252,7 @@
       },
       "ua_extra": {
         "gas": 15000,
-        "measured": 14787,
+        "measured": 14729,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxUnwrap_ua_wrapped-zether_mtxUnwrap_fresh_wrapped-verify_0x0108_delta,zether_mtxUnwrap_ua_wrapped_reg-zether_mtxUnwrap_fresh_wrapped_reg-verify_0x0108_delta"
       },
       "regular": {
@@ -1275,7 +1275,7 @@
       },
       "ua_extra": {
         "gas": 15000,
-        "measured": 14807,
+        "measured": 14749,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxUnwrapLeg_ua_wrapped-zether_mtxUnwrapLeg_fresh_wrapped-verify_0x0108_delta,zether_mtxUnwrapLeg_ua_wrapped_reg-zether_mtxUnwrapLeg_fresh_wrapped_reg-verify_0x0108_delta"
       },
       "regular": {
@@ -1298,7 +1298,7 @@
       },
       "ua_extra": {
         "gas": 15000,
-        "measured": 14807,
+        "measured": 14749,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxUnwrapLeg_ua_wrapped-zether_mtxUnwrapLeg_fresh_wrapped-verify_0x0108_delta,zether_mtxUnwrapLeg_ua_wrapped_reg-zether_mtxUnwrapLeg_fresh_wrapped_reg-verify_0x0108_delta"
       },
       "regular": {
@@ -1321,7 +1321,7 @@
       },
       "ua_extra": {
         "gas": 12000,
-        "measured": 11907,
+        "measured": 11849,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxUnwrapToUA_ua_wrapped-zether_mtxUnwrapToUA_fresh_wrapped-verify_0x0108_delta,zether_mtxUnwrapToUA_ua_wrapped_reg-zether_mtxUnwrapToUA_fresh_wrapped_reg-verify_0x0108_delta"
       },
       "regular": {
@@ -1344,7 +1344,7 @@
       },
       "ua_extra": {
         "gas": 12000,
-        "measured": 11907,
+        "measured": 11849,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxUnwrapToUA_ua_wrapped-zether_mtxUnwrapToUA_fresh_wrapped-verify_0x0108_delta,zether_mtxUnwrapToUA_ua_wrapped_reg-zether_mtxUnwrapToUA_fresh_wrapped_reg-verify_0x0108_delta"
       },
       "regular": {
@@ -1367,7 +1367,7 @@
       },
       "ua_extra": {
         "gas": 15000,
-        "measured": 14241,
+        "measured": 14183,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxExecuteTransfer_ua_normal-pqz_mtxExecuteTransfer_fresh_normal-verify_0x0108_delta,pqz_mtxExecuteTransfer_ua_normal_reg-pqz_mtxExecuteTransfer_fresh_normal_reg-verify_0x0108_delta,pqz_mtxExecuteTransfer_ua_wrapped-pqz_mtxExecuteTransfer_fresh_wrapped-verify_0x0108_delta,pqz_mtxExecuteTransfer_ua_wrapped_reg-pqz_mtxExecuteTransfer_fresh_wrapped_reg-verify_0x0108_delta"
       },
       "regular": {
@@ -1390,7 +1390,7 @@
       },
       "ua_extra": {
         "gas": 15000,
-        "measured": 14241,
+        "measured": 14183,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxExecuteTransfer_ua_normal-pqz_mtxExecuteTransfer_fresh_normal-verify_0x0108_delta,pqz_mtxExecuteTransfer_ua_normal_reg-pqz_mtxExecuteTransfer_fresh_normal_reg-verify_0x0108_delta,pqz_mtxExecuteTransfer_ua_wrapped-pqz_mtxExecuteTransfer_fresh_wrapped-verify_0x0108_delta,pqz_mtxExecuteTransfer_ua_wrapped_reg-pqz_mtxExecuteTransfer_fresh_wrapped_reg-verify_0x0108_delta"
       },
       "regular": {
@@ -1423,7 +1423,7 @@
       },
       "ua_extra": {
         "gas": 15000,
-        "measured": 14224,
+        "measured": 14166,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxPay_ua_normal-pqz_mtxPay_fresh_normal-verify_0x0108_delta,pqz_mtxPay_ua_normal_reg-pqz_mtxPay_fresh_normal_reg-verify_0x0108_delta,pqz_mtxPay_ua_wrapped-pqz_mtxPay_fresh_wrapped-verify_0x0108_delta,pqz_mtxPay_ua_wrapped_reg-pqz_mtxPay_fresh_wrapped_reg-verify_0x0108_delta"
       },
       "regular": {
@@ -1456,7 +1456,7 @@
       },
       "ua_extra": {
         "gas": 15000,
-        "measured": 14224,
+        "measured": 14166,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxPay_ua_normal-pqz_mtxPay_fresh_normal-verify_0x0108_delta,pqz_mtxPay_ua_normal_reg-pqz_mtxPay_fresh_normal_reg-verify_0x0108_delta,pqz_mtxPay_ua_wrapped-pqz_mtxPay_fresh_wrapped-verify_0x0108_delta,pqz_mtxPay_ua_wrapped_reg-pqz_mtxPay_fresh_wrapped_reg-verify_0x0108_delta"
       },
       "regular": {
@@ -1484,10 +1484,10 @@
       },
       "ua_extra": {
         "gas": 15000,
-        "measured": 14202,
+        "measured": 14144,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxPayWithPayeeFee_ua_normal-pqz_mtxPayWithPayeeFee_fresh_normal-verify_0x0108_delta,pqz_mtxPayWithPayeeFee_ua_normal_reg-pqz_mtxPayWithPayeeFee_fresh_normal_reg-verify_0x0108_delta,pqz_mtxPayWithPayeeFee_ua_wrapped-pqz_mtxPayWithPayeeFee_fresh_wrapped-verify_0x0108_delta,pqz_mtxPayWithPayeeFee_ua_wrapped_reg-pqz_mtxPayWithPayeeFee_fresh_wrapped_reg-verify_0x0108_delta",
         "second_party": {
-          "measured": -4712,
+          "measured": -4770,
           "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxPayWithPayeeFee_ua2_normal-pqz_mtxPayWithPayeeFee_ua_normal-verify_0x0108_delta,pqz_mtxPayWithPayeeFee_ua2_normal_reg-pqz_mtxPayWithPayeeFee_ua_normal_reg-verify_0x0108_delta,pqz_mtxPayWithPayeeFee_ua2_wrapped-pqz_mtxPayWithPayeeFee_ua_wrapped-verify_0x0108_delta,pqz_mtxPayWithPayeeFee_ua2_wrapped_reg-pqz_mtxPayWithPayeeFee_ua_wrapped_reg-verify_0x0108_delta"
         }
       },
@@ -1516,10 +1516,10 @@
       },
       "ua_extra": {
         "gas": 15000,
-        "measured": 14202,
+        "measured": 14144,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxPayWithPayeeFee_ua_normal-pqz_mtxPayWithPayeeFee_fresh_normal-verify_0x0108_delta,pqz_mtxPayWithPayeeFee_ua_normal_reg-pqz_mtxPayWithPayeeFee_fresh_normal_reg-verify_0x0108_delta,pqz_mtxPayWithPayeeFee_ua_wrapped-pqz_mtxPayWithPayeeFee_fresh_wrapped-verify_0x0108_delta,pqz_mtxPayWithPayeeFee_ua_wrapped_reg-pqz_mtxPayWithPayeeFee_fresh_wrapped_reg-verify_0x0108_delta",
         "second_party": {
-          "measured": -4712,
+          "measured": -4770,
           "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxPayWithPayeeFee_ua2_normal-pqz_mtxPayWithPayeeFee_ua_normal-verify_0x0108_delta,pqz_mtxPayWithPayeeFee_ua2_normal_reg-pqz_mtxPayWithPayeeFee_ua_normal_reg-verify_0x0108_delta,pqz_mtxPayWithPayeeFee_ua2_wrapped-pqz_mtxPayWithPayeeFee_ua_wrapped-verify_0x0108_delta,pqz_mtxPayWithPayeeFee_ua2_wrapped_reg-pqz_mtxPayWithPayeeFee_ua_wrapped_reg-verify_0x0108_delta"
         }
       },
@@ -1553,7 +1553,7 @@
       },
       "ua_extra": {
         "gas": 17000,
-        "measured": 16432,
+        "measured": 16374,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxPayWithTax_ua_normal_reg-pqz_mtxPayWithTax_fresh_normal_reg-verify_0x0108_delta,pqz_mtxPayWithTax_ua_wrapped_reg-pqz_mtxPayWithTax_fresh_wrapped_reg-verify_0x0108_delta"
       },
       "regular": {
@@ -1586,7 +1586,7 @@
       },
       "ua_extra": {
         "gas": 17000,
-        "measured": 16432,
+        "measured": 16374,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxPayWithTax_ua_normal_reg-pqz_mtxPayWithTax_fresh_normal_reg-verify_0x0108_delta,pqz_mtxPayWithTax_ua_wrapped_reg-pqz_mtxPayWithTax_fresh_wrapped_reg-verify_0x0108_delta"
       },
       "regular": {
@@ -1604,7 +1604,7 @@
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxRelayFee_fresh_normal,pqz_mtxRelayFee_fresh_normal_reg,pqz_mtxRelayFee_fresh_wrapped,pqz_mtxRelayFee_fresh_wrapped_reg",
       "ua_extra": {
         "gas": 15000,
-        "measured": 14219,
+        "measured": 14161,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxRelayFee_ua_normal-pqz_mtxRelayFee_fresh_normal-verify_0x0108_delta,pqz_mtxRelayFee_ua_normal_reg-pqz_mtxRelayFee_fresh_normal_reg-verify_0x0108_delta,pqz_mtxRelayFee_ua_wrapped-pqz_mtxRelayFee_fresh_wrapped-verify_0x0108_delta,pqz_mtxRelayFee_ua_wrapped_reg-pqz_mtxRelayFee_fresh_wrapped_reg-verify_0x0108_delta"
       },
       "regular": {
@@ -1622,7 +1622,7 @@
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxRelayFee_used_normal,pqz_mtxRelayFee_used_normal_reg,pqz_mtxRelayFee_used_wrapped,pqz_mtxRelayFee_used_wrapped_reg",
       "ua_extra": {
         "gas": 15000,
-        "measured": 14219,
+        "measured": 14161,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxRelayFee_ua_normal-pqz_mtxRelayFee_fresh_normal-verify_0x0108_delta,pqz_mtxRelayFee_ua_normal_reg-pqz_mtxRelayFee_fresh_normal_reg-verify_0x0108_delta,pqz_mtxRelayFee_ua_wrapped-pqz_mtxRelayFee_fresh_wrapped-verify_0x0108_delta,pqz_mtxRelayFee_ua_wrapped_reg-pqz_mtxRelayFee_fresh_wrapped_reg-verify_0x0108_delta"
       },
       "regular": {
@@ -1645,7 +1645,7 @@
       },
       "ua_extra": {
         "gas": 1000,
-        "measured": 89,
+        "measured": 31,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxCancelNonce_ua_normal-pqz_mtxCancelNonce_fresh_normal-verify_0x0108_delta,pqz_mtxCancelNonce_ua_normal_reg-pqz_mtxCancelNonce_fresh_normal_reg-verify_0x0108_delta,pqz_mtxCancelNonce_ua_wrapped-pqz_mtxCancelNonce_fresh_wrapped-verify_0x0108_delta,pqz_mtxCancelNonce_ua_wrapped_reg-pqz_mtxCancelNonce_fresh_wrapped_reg-verify_0x0108_delta"
       },
       "regular": {
@@ -1668,7 +1668,7 @@
       },
       "ua_extra": {
         "gas": 1000,
-        "measured": 89,
+        "measured": 31,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxCancelNonce_ua_normal-pqz_mtxCancelNonce_fresh_normal-verify_0x0108_delta,pqz_mtxCancelNonce_ua_normal_reg-pqz_mtxCancelNonce_fresh_normal_reg-verify_0x0108_delta,pqz_mtxCancelNonce_ua_wrapped-pqz_mtxCancelNonce_fresh_wrapped-verify_0x0108_delta,pqz_mtxCancelNonce_ua_wrapped_reg-pqz_mtxCancelNonce_fresh_wrapped_reg-verify_0x0108_delta"
       },
       "regular": {
@@ -1691,7 +1691,7 @@
       },
       "ua_extra": {
         "gas": 15000,
-        "measured": 14780,
+        "measured": 14722,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxBurn_ua_normal-pqz_mtxBurn_fresh_normal-verify_0x0108_delta,pqz_mtxBurn_ua_normal_reg-pqz_mtxBurn_fresh_normal_reg-verify_0x0108_delta"
       },
       "regular": {
@@ -1714,7 +1714,7 @@
       },
       "ua_extra": {
         "gas": 15000,
-        "measured": 14780,
+        "measured": 14722,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxBurn_ua_normal-pqz_mtxBurn_fresh_normal-verify_0x0108_delta,pqz_mtxBurn_ua_normal_reg-pqz_mtxBurn_fresh_normal_reg-verify_0x0108_delta"
       },
       "regular": {
@@ -1881,7 +1881,7 @@
       },
       "ua_extra": {
         "gas": 15000,
-        "measured": 14807,
+        "measured": 14749,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxUnwrap_ua_wrapped-pqz_mtxUnwrap_fresh_wrapped-verify_0x0108_delta,pqz_mtxUnwrap_ua_wrapped_reg-pqz_mtxUnwrap_fresh_wrapped_reg-verify_0x0108_delta"
       },
       "regular": {
@@ -1904,7 +1904,7 @@
       },
       "ua_extra": {
         "gas": 15000,
-        "measured": 14807,
+        "measured": 14749,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxUnwrap_ua_wrapped-pqz_mtxUnwrap_fresh_wrapped-verify_0x0108_delta,pqz_mtxUnwrap_ua_wrapped_reg-pqz_mtxUnwrap_fresh_wrapped_reg-verify_0x0108_delta"
       },
       "regular": {
@@ -1927,7 +1927,7 @@
       },
       "ua_extra": {
         "gas": 15000,
-        "measured": 14807,
+        "measured": 14749,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxUnwrapLeg_ua_wrapped-pqz_mtxUnwrapLeg_fresh_wrapped-verify_0x0108_delta,pqz_mtxUnwrapLeg_ua_wrapped_reg-pqz_mtxUnwrapLeg_fresh_wrapped_reg-verify_0x0108_delta"
       },
       "regular": {
@@ -1950,7 +1950,7 @@
       },
       "ua_extra": {
         "gas": 15000,
-        "measured": 14807,
+        "measured": 14749,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxUnwrapLeg_ua_wrapped-pqz_mtxUnwrapLeg_fresh_wrapped-verify_0x0108_delta,pqz_mtxUnwrapLeg_ua_wrapped_reg-pqz_mtxUnwrapLeg_fresh_wrapped_reg-verify_0x0108_delta"
       },
       "regular": {
@@ -1973,7 +1973,7 @@
       },
       "ua_extra": {
         "gas": 12000,
-        "measured": 11907,
+        "measured": 11849,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxUnwrapToUA_ua_wrapped-pqz_mtxUnwrapToUA_fresh_wrapped-verify_0x0108_delta,pqz_mtxUnwrapToUA_ua_wrapped_reg-pqz_mtxUnwrapToUA_fresh_wrapped_reg-verify_0x0108_delta"
       },
       "regular": {
@@ -1996,7 +1996,7 @@
       },
       "ua_extra": {
         "gas": 12000,
-        "measured": 11907,
+        "measured": 11849,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxUnwrapToUA_ua_wrapped-pqz_mtxUnwrapToUA_fresh_wrapped-verify_0x0108_delta,pqz_mtxUnwrapToUA_ua_wrapped_reg-pqz_mtxUnwrapToUA_fresh_wrapped_reg-verify_0x0108_delta"
       },
       "regular": {
@@ -2014,7 +2014,7 @@
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#wallet_mtxSetMandate_fresh_hedera,wallet_mtxSetMandate_fresh_mandate",
       "ua_extra": {
         "gas": 1000,
-        "measured": 235,
+        "measured": 177,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#wallet_mtxSetMandate_ua_hedera-wallet_mtxSetMandate_fresh_hedera-verify_0x0108_delta,wallet_mtxSetMandate_ua_mandate-wallet_mtxSetMandate_fresh_mandate-verify_0x0108_delta"
       },
       "regular": {
@@ -2032,7 +2032,7 @@
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#wallet_mtxSetMandate_used_hedera,wallet_mtxSetMandate_used_mandate",
       "ua_extra": {
         "gas": 1000,
-        "measured": 235,
+        "measured": 177,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#wallet_mtxSetMandate_ua_hedera-wallet_mtxSetMandate_fresh_hedera-verify_0x0108_delta,wallet_mtxSetMandate_ua_mandate-wallet_mtxSetMandate_fresh_mandate-verify_0x0108_delta"
       },
       "regular": {
@@ -2050,7 +2050,7 @@
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#wallet_mtxSetPayee_fresh_hedera,wallet_mtxSetPayee_fresh_mandate",
       "ua_extra": {
         "gas": 1000,
-        "measured": 222,
+        "measured": 164,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#wallet_mtxSetPayee_ua_hedera-wallet_mtxSetPayee_fresh_hedera-verify_0x0108_delta,wallet_mtxSetPayee_ua_mandate-wallet_mtxSetPayee_fresh_mandate-verify_0x0108_delta"
       },
       "regular": {
@@ -2068,7 +2068,7 @@
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#wallet_mtxSetPayee_used_hedera,wallet_mtxSetPayee_used_mandate",
       "ua_extra": {
         "gas": 1000,
-        "measured": 222,
+        "measured": 164,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#wallet_mtxSetPayee_ua_hedera-wallet_mtxSetPayee_fresh_hedera-verify_0x0108_delta,wallet_mtxSetPayee_ua_mandate-wallet_mtxSetPayee_fresh_mandate-verify_0x0108_delta"
       },
       "regular": {
@@ -2086,7 +2086,7 @@
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#wallet_mtxRevokeMandate_fresh_hedera,wallet_mtxRevokeMandate_fresh_mandate",
       "ua_extra": {
         "gas": 1000,
-        "measured": 234,
+        "measured": 176,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#wallet_mtxRevokeMandate_ua_hedera-wallet_mtxRevokeMandate_fresh_hedera-verify_0x0108_delta,wallet_mtxRevokeMandate_ua_mandate-wallet_mtxRevokeMandate_fresh_mandate-verify_0x0108_delta"
       },
       "regular": {
@@ -2104,7 +2104,7 @@
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#wallet_mtxRevokeMandate_used_hedera,wallet_mtxRevokeMandate_used_mandate",
       "ua_extra": {
         "gas": 1000,
-        "measured": 234,
+        "measured": 176,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#wallet_mtxRevokeMandate_ua_hedera-wallet_mtxRevokeMandate_fresh_hedera-verify_0x0108_delta,wallet_mtxRevokeMandate_ua_mandate-wallet_mtxRevokeMandate_fresh_mandate-verify_0x0108_delta"
       },
       "regular": {
@@ -2127,7 +2127,7 @@
       },
       "ua_extra": {
         "gas": 1000,
-        "measured": 234,
+        "measured": 176,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#wallet_mtxExecute_ua_hedera-wallet_mtxExecute_fresh_hedera-verify_0x0108_delta,wallet_mtxExecute_ua_mandate-wallet_mtxExecute_fresh_mandate-verify_0x0108_delta"
       },
       "regular": {
@@ -2150,7 +2150,7 @@
       },
       "ua_extra": {
         "gas": 1000,
-        "measured": 234,
+        "measured": 176,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#wallet_mtxExecute_ua_hedera-wallet_mtxExecute_fresh_hedera-verify_0x0108_delta,wallet_mtxExecute_ua_mandate-wallet_mtxExecute_fresh_mandate-verify_0x0108_delta"
       },
       "regular": {
@@ -2168,7 +2168,7 @@
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#wallet_mtxCancelNonce_fresh_hedera,wallet_mtxCancelNonce_fresh_mandate",
       "ua_extra": {
         "gas": 1000,
-        "measured": 222,
+        "measured": 164,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#wallet_mtxCancelNonce_ua_hedera-wallet_mtxCancelNonce_fresh_hedera-verify_0x0108_delta,wallet_mtxCancelNonce_ua_mandate-wallet_mtxCancelNonce_fresh_mandate-verify_0x0108_delta"
       },
       "regular": {
@@ -2186,7 +2186,7 @@
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#wallet_mtxCancelNonce_used_hedera,wallet_mtxCancelNonce_used_mandate",
       "ua_extra": {
         "gas": 1000,
-        "measured": 222,
+        "measured": 164,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#wallet_mtxCancelNonce_ua_hedera-wallet_mtxCancelNonce_fresh_hedera-verify_0x0108_delta,wallet_mtxCancelNonce_ua_mandate-wallet_mtxCancelNonce_fresh_mandate-verify_0x0108_delta"
       },
       "regular": {
@@ -2214,7 +2214,7 @@
       },
       "ua_extra": {
         "gas": 1000,
-        "measured": 224,
+        "measured": 166,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#wallet_mtxPayUnderMandate_ua_hedera-wallet_mtxPayUnderMandate_fresh_hedera-verify_0x0108_delta,wallet_mtxPayUnderMandate_ua_mandate-wallet_mtxPayUnderMandate_fresh_mandate-verify_0x0108_delta"
       },
       "regular": {
@@ -2242,7 +2242,7 @@
       },
       "ua_extra": {
         "gas": 1000,
-        "measured": 224,
+        "measured": 166,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#wallet_mtxPayUnderMandate_ua_hedera-wallet_mtxPayUnderMandate_fresh_hedera-verify_0x0108_delta,wallet_mtxPayUnderMandate_ua_mandate-wallet_mtxPayUnderMandate_fresh_mandate-verify_0x0108_delta"
       },
       "regular": {
@@ -2260,7 +2260,7 @@
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#wallet_mtxDelegateRevoke_fresh_hedera,wallet_mtxDelegateRevoke_fresh_mandate",
       "ua_extra": {
         "gas": 1000,
-        "measured": 235,
+        "measured": 177,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#wallet_mtxDelegateRevoke_ua_hedera-wallet_mtxDelegateRevoke_fresh_hedera-verify_0x0108_delta,wallet_mtxDelegateRevoke_ua_mandate-wallet_mtxDelegateRevoke_fresh_mandate-verify_0x0108_delta"
       },
       "regular": {
@@ -2278,7 +2278,7 @@
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#wallet_mtxDelegateRevoke_used_hedera,wallet_mtxDelegateRevoke_used_mandate",
       "ua_extra": {
         "gas": 1000,
-        "measured": 235,
+        "measured": 177,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#wallet_mtxDelegateRevoke_ua_hedera-wallet_mtxDelegateRevoke_fresh_hedera-verify_0x0108_delta,wallet_mtxDelegateRevoke_ua_mandate-wallet_mtxDelegateRevoke_fresh_mandate-verify_0x0108_delta"
       },
       "regular": {
@@ -2296,7 +2296,7 @@
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxCancelNonce_fresh_router",
       "ua_extra": {
         "gas": 1000,
-        "measured": 84,
+        "measured": 26,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxCancelNonce_ua_router-gov_router_mtxCancelNonce_fresh_router-verify_0x0108_delta"
       },
       "regular": {
@@ -2314,7 +2314,7 @@
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxCancelNonce_used_router",
       "ua_extra": {
         "gas": 1000,
-        "measured": 84,
+        "measured": 26,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxCancelNonce_ua_router-gov_router_mtxCancelNonce_fresh_router-verify_0x0108_delta"
       },
       "regular": {
@@ -2332,7 +2332,7 @@
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxCancelNonceFor_fresh_router",
       "ua_extra": {
         "gas": 1000,
-        "measured": 596,
+        "measured": 538,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxCancelNonceFor_ua_router-gov_router_mtxCancelNonceFor_fresh_router-verify_0x0108_delta"
       },
       "regular": {
@@ -2350,7 +2350,7 @@
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxCancelNonceFor_used_router",
       "ua_extra": {
         "gas": 1000,
-        "measured": 596,
+        "measured": 538,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxCancelNonceFor_ua_router-gov_router_mtxCancelNonceFor_fresh_router-verify_0x0108_delta"
       },
       "regular": {
@@ -2366,11 +2366,6 @@
       "gas": 137000,
       "measured": 136759,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#token_mtxCancelOrder_fresh_normal,token_mtxCancelOrder_fresh_normal_reg,token_mtxCancelOrder_fresh_normal_reg_wo,token_mtxCancelOrder_fresh_normal_wo,token_mtxCancelOrder_fresh_wrapped,token_mtxCancelOrder_fresh_wrapped_reg,token_mtxCancelOrder_fresh_wrapped_reg_wo,token_mtxCancelOrder_fresh_wrapped_wo",
-      "ua_extra": {
-        "gas": 1000,
-        "measured": 19,
-        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#token_mtxCancelOrder_ua_normal-token_mtxCancelOrder_fresh_normal-verify_0x0108_delta,token_mtxCancelOrder_ua_normal_reg-token_mtxCancelOrder_fresh_normal_reg-verify_0x0108_delta,token_mtxCancelOrder_ua_normal_reg_wo-token_mtxCancelOrder_fresh_normal_reg_wo-verify_0x0108_delta,token_mtxCancelOrder_ua_normal_wo-token_mtxCancelOrder_fresh_normal_wo-verify_0x0108_delta,token_mtxCancelOrder_ua_wrapped-token_mtxCancelOrder_fresh_wrapped-verify_0x0108_delta,token_mtxCancelOrder_ua_wrapped_reg-token_mtxCancelOrder_fresh_wrapped_reg-verify_0x0108_delta,token_mtxCancelOrder_ua_wrapped_reg_wo-token_mtxCancelOrder_fresh_wrapped_reg_wo-verify_0x0108_delta,token_mtxCancelOrder_ua_wrapped_wo-token_mtxCancelOrder_fresh_wrapped_wo-verify_0x0108_delta"
-      },
       "regular": {
         "gas": 39000,
         "measured": 38839,
@@ -2384,11 +2379,6 @@
       "gas": 137000,
       "measured": 136759,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#token_mtxCancelOrder_used_normal,token_mtxCancelOrder_used_normal_reg,token_mtxCancelOrder_used_normal_reg_wo,token_mtxCancelOrder_used_normal_wo,token_mtxCancelOrder_used_wrapped,token_mtxCancelOrder_used_wrapped_reg,token_mtxCancelOrder_used_wrapped_reg_wo,token_mtxCancelOrder_used_wrapped_wo",
-      "ua_extra": {
-        "gas": 1000,
-        "measured": 19,
-        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#token_mtxCancelOrder_ua_normal-token_mtxCancelOrder_fresh_normal-verify_0x0108_delta,token_mtxCancelOrder_ua_normal_reg-token_mtxCancelOrder_fresh_normal_reg-verify_0x0108_delta,token_mtxCancelOrder_ua_normal_reg_wo-token_mtxCancelOrder_fresh_normal_reg_wo-verify_0x0108_delta,token_mtxCancelOrder_ua_normal_wo-token_mtxCancelOrder_fresh_normal_wo-verify_0x0108_delta,token_mtxCancelOrder_ua_wrapped-token_mtxCancelOrder_fresh_wrapped-verify_0x0108_delta,token_mtxCancelOrder_ua_wrapped_reg-token_mtxCancelOrder_fresh_wrapped_reg-verify_0x0108_delta,token_mtxCancelOrder_ua_wrapped_reg_wo-token_mtxCancelOrder_fresh_wrapped_reg_wo-verify_0x0108_delta,token_mtxCancelOrder_ua_wrapped_wo-token_mtxCancelOrder_fresh_wrapped_wo-verify_0x0108_delta"
-      },
       "regular": {
         "gas": 39000,
         "measured": 38839,
@@ -2402,11 +2392,6 @@
       "gas": 133000,
       "measured": 132015,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#token_mtxInvalidateNonces_fresh_normal,token_mtxInvalidateNonces_fresh_normal_reg,token_mtxInvalidateNonces_fresh_wrapped,token_mtxInvalidateNonces_fresh_wrapped_reg",
-      "ua_extra": {
-        "gas": 1000,
-        "measured": 35,
-        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#token_mtxInvalidateNonces_ua_normal-token_mtxInvalidateNonces_fresh_normal-verify_0x0108_delta,token_mtxInvalidateNonces_ua_normal_reg-token_mtxInvalidateNonces_fresh_normal_reg-verify_0x0108_delta,token_mtxInvalidateNonces_ua_wrapped-token_mtxInvalidateNonces_fresh_wrapped-verify_0x0108_delta,token_mtxInvalidateNonces_ua_wrapped_reg-token_mtxInvalidateNonces_fresh_wrapped_reg-verify_0x0108_delta"
-      },
       "regular": {
         "gas": 35000,
         "measured": 34095,
@@ -2420,11 +2405,6 @@
       "gas": 133000,
       "measured": 132015,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#token_mtxInvalidateNonces_used_normal,token_mtxInvalidateNonces_used_normal_reg,token_mtxInvalidateNonces_used_wrapped,token_mtxInvalidateNonces_used_wrapped_reg",
-      "ua_extra": {
-        "gas": 1000,
-        "measured": 35,
-        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#token_mtxInvalidateNonces_ua_normal-token_mtxInvalidateNonces_fresh_normal-verify_0x0108_delta,token_mtxInvalidateNonces_ua_normal_reg-token_mtxInvalidateNonces_fresh_normal_reg-verify_0x0108_delta,token_mtxInvalidateNonces_ua_wrapped-token_mtxInvalidateNonces_fresh_wrapped-verify_0x0108_delta,token_mtxInvalidateNonces_ua_wrapped_reg-token_mtxInvalidateNonces_fresh_wrapped_reg-verify_0x0108_delta"
-      },
       "regular": {
         "gas": 35000,
         "measured": 34095,
@@ -2440,7 +2420,7 @@
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#token_mtxWrapOrder_fresh_wrapped,token_mtxWrapOrder_fresh_wrapped_reg",
       "ua_extra": {
         "gas": 140000,
-        "measured": 139737,
+        "measured": 139679,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#token_mtxWrapOrder_ua_wrapped-token_mtxWrapOrder_fresh_wrapped-verify_0x0108_delta,token_mtxWrapOrder_ua_wrapped_reg-token_mtxWrapOrder_fresh_wrapped_reg-verify_0x0108_delta"
       },
       "regular": {
@@ -2458,7 +2438,7 @@
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#token_mtxWrapOrder_used_wrapped,token_mtxWrapOrder_used_wrapped_reg",
       "ua_extra": {
         "gas": 140000,
-        "measured": 139737,
+        "measured": 139679,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#token_mtxWrapOrder_ua_wrapped-token_mtxWrapOrder_fresh_wrapped-verify_0x0108_delta,token_mtxWrapOrder_ua_wrapped_reg-token_mtxWrapOrder_fresh_wrapped_reg-verify_0x0108_delta"
       },
       "regular": {
@@ -2474,11 +2454,6 @@
       "gas": 137000,
       "measured": 136781,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxCancelOrder_fresh_normal,zether_mtxCancelOrder_fresh_normal_reg,zether_mtxCancelOrder_fresh_normal_reg_wo,zether_mtxCancelOrder_fresh_normal_wo,zether_mtxCancelOrder_fresh_wrapped,zether_mtxCancelOrder_fresh_wrapped_reg,zether_mtxCancelOrder_fresh_wrapped_reg_wo,zether_mtxCancelOrder_fresh_wrapped_wo",
-      "ua_extra": {
-        "gas": 1000,
-        "measured": 19,
-        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxCancelOrder_ua_normal-zether_mtxCancelOrder_fresh_normal-verify_0x0108_delta,zether_mtxCancelOrder_ua_normal_reg-zether_mtxCancelOrder_fresh_normal_reg-verify_0x0108_delta,zether_mtxCancelOrder_ua_normal_reg_wo-zether_mtxCancelOrder_fresh_normal_reg_wo-verify_0x0108_delta,zether_mtxCancelOrder_ua_normal_wo-zether_mtxCancelOrder_fresh_normal_wo-verify_0x0108_delta,zether_mtxCancelOrder_ua_wrapped-zether_mtxCancelOrder_fresh_wrapped-verify_0x0108_delta,zether_mtxCancelOrder_ua_wrapped_reg-zether_mtxCancelOrder_fresh_wrapped_reg-verify_0x0108_delta,zether_mtxCancelOrder_ua_wrapped_reg_wo-zether_mtxCancelOrder_fresh_wrapped_reg_wo-verify_0x0108_delta,zether_mtxCancelOrder_ua_wrapped_wo-zether_mtxCancelOrder_fresh_wrapped_wo-verify_0x0108_delta"
-      },
       "regular": {
         "gas": 39000,
         "measured": 38861,
@@ -2492,11 +2467,6 @@
       "gas": 137000,
       "measured": 136781,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxCancelOrder_used_normal,zether_mtxCancelOrder_used_normal_reg,zether_mtxCancelOrder_used_normal_reg_wo,zether_mtxCancelOrder_used_normal_wo,zether_mtxCancelOrder_used_wrapped,zether_mtxCancelOrder_used_wrapped_reg,zether_mtxCancelOrder_used_wrapped_reg_wo,zether_mtxCancelOrder_used_wrapped_wo",
-      "ua_extra": {
-        "gas": 1000,
-        "measured": 19,
-        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxCancelOrder_ua_normal-zether_mtxCancelOrder_fresh_normal-verify_0x0108_delta,zether_mtxCancelOrder_ua_normal_reg-zether_mtxCancelOrder_fresh_normal_reg-verify_0x0108_delta,zether_mtxCancelOrder_ua_normal_reg_wo-zether_mtxCancelOrder_fresh_normal_reg_wo-verify_0x0108_delta,zether_mtxCancelOrder_ua_normal_wo-zether_mtxCancelOrder_fresh_normal_wo-verify_0x0108_delta,zether_mtxCancelOrder_ua_wrapped-zether_mtxCancelOrder_fresh_wrapped-verify_0x0108_delta,zether_mtxCancelOrder_ua_wrapped_reg-zether_mtxCancelOrder_fresh_wrapped_reg-verify_0x0108_delta,zether_mtxCancelOrder_ua_wrapped_reg_wo-zether_mtxCancelOrder_fresh_wrapped_reg_wo-verify_0x0108_delta,zether_mtxCancelOrder_ua_wrapped_wo-zether_mtxCancelOrder_fresh_wrapped_wo-verify_0x0108_delta"
-      },
       "regular": {
         "gas": 39000,
         "measured": 38861,
@@ -2510,11 +2480,6 @@
       "gas": 133000,
       "measured": 132037,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxInvalidateNonces_fresh_normal,zether_mtxInvalidateNonces_fresh_normal_reg,zether_mtxInvalidateNonces_fresh_wrapped,zether_mtxInvalidateNonces_fresh_wrapped_reg",
-      "ua_extra": {
-        "gas": 1000,
-        "measured": 35,
-        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxInvalidateNonces_ua_normal-zether_mtxInvalidateNonces_fresh_normal-verify_0x0108_delta,zether_mtxInvalidateNonces_ua_normal_reg-zether_mtxInvalidateNonces_fresh_normal_reg-verify_0x0108_delta,zether_mtxInvalidateNonces_ua_wrapped-zether_mtxInvalidateNonces_fresh_wrapped-verify_0x0108_delta,zether_mtxInvalidateNonces_ua_wrapped_reg-zether_mtxInvalidateNonces_fresh_wrapped_reg-verify_0x0108_delta"
-      },
       "regular": {
         "gas": 35000,
         "measured": 34117,
@@ -2528,11 +2493,6 @@
       "gas": 133000,
       "measured": 132037,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxInvalidateNonces_used_normal,zether_mtxInvalidateNonces_used_normal_reg,zether_mtxInvalidateNonces_used_wrapped,zether_mtxInvalidateNonces_used_wrapped_reg",
-      "ua_extra": {
-        "gas": 1000,
-        "measured": 35,
-        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxInvalidateNonces_ua_normal-zether_mtxInvalidateNonces_fresh_normal-verify_0x0108_delta,zether_mtxInvalidateNonces_ua_normal_reg-zether_mtxInvalidateNonces_fresh_normal_reg-verify_0x0108_delta,zether_mtxInvalidateNonces_ua_wrapped-zether_mtxInvalidateNonces_fresh_wrapped-verify_0x0108_delta,zether_mtxInvalidateNonces_ua_wrapped_reg-zether_mtxInvalidateNonces_fresh_wrapped_reg-verify_0x0108_delta"
-      },
       "regular": {
         "gas": 35000,
         "measured": 34117,
@@ -2548,7 +2508,7 @@
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxWrapOrder_fresh_wrapped,zether_mtxWrapOrder_fresh_wrapped_reg",
       "ua_extra": {
         "gas": 140000,
-        "measured": 139959,
+        "measured": 139903,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxWrapOrder_ua_wrapped-zether_mtxWrapOrder_fresh_wrapped-verify_0x0108_delta,zether_mtxWrapOrder_ua_wrapped_reg-zether_mtxWrapOrder_fresh_wrapped_reg-verify_0x0108_delta"
       },
       "regular": {
@@ -2566,7 +2526,7 @@
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxWrapOrder_used_wrapped,zether_mtxWrapOrder_used_wrapped_reg",
       "ua_extra": {
         "gas": 140000,
-        "measured": 139959,
+        "measured": 139903,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxWrapOrder_ua_wrapped-zether_mtxWrapOrder_fresh_wrapped-verify_0x0108_delta,zether_mtxWrapOrder_ua_wrapped_reg-zether_mtxWrapOrder_fresh_wrapped_reg-verify_0x0108_delta"
       },
       "regular": {
@@ -2582,11 +2542,6 @@
       "gas": 137000,
       "measured": 136759,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxCancelOrder_fresh_normal,pqz_mtxCancelOrder_fresh_normal_reg,pqz_mtxCancelOrder_fresh_normal_reg_wo,pqz_mtxCancelOrder_fresh_normal_wo,pqz_mtxCancelOrder_fresh_wrapped,pqz_mtxCancelOrder_fresh_wrapped_reg,pqz_mtxCancelOrder_fresh_wrapped_reg_wo,pqz_mtxCancelOrder_fresh_wrapped_wo",
-      "ua_extra": {
-        "gas": 1000,
-        "measured": 19,
-        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxCancelOrder_ua_normal-pqz_mtxCancelOrder_fresh_normal-verify_0x0108_delta,pqz_mtxCancelOrder_ua_normal_reg-pqz_mtxCancelOrder_fresh_normal_reg-verify_0x0108_delta,pqz_mtxCancelOrder_ua_normal_reg_wo-pqz_mtxCancelOrder_fresh_normal_reg_wo-verify_0x0108_delta,pqz_mtxCancelOrder_ua_normal_wo-pqz_mtxCancelOrder_fresh_normal_wo-verify_0x0108_delta,pqz_mtxCancelOrder_ua_wrapped-pqz_mtxCancelOrder_fresh_wrapped-verify_0x0108_delta,pqz_mtxCancelOrder_ua_wrapped_reg-pqz_mtxCancelOrder_fresh_wrapped_reg-verify_0x0108_delta,pqz_mtxCancelOrder_ua_wrapped_reg_wo-pqz_mtxCancelOrder_fresh_wrapped_reg_wo-verify_0x0108_delta,pqz_mtxCancelOrder_ua_wrapped_wo-pqz_mtxCancelOrder_fresh_wrapped_wo-verify_0x0108_delta"
-      },
       "regular": {
         "gas": 39000,
         "measured": 38839,
@@ -2600,11 +2555,6 @@
       "gas": 137000,
       "measured": 136759,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxCancelOrder_used_normal,pqz_mtxCancelOrder_used_normal_reg,pqz_mtxCancelOrder_used_normal_reg_wo,pqz_mtxCancelOrder_used_normal_wo,pqz_mtxCancelOrder_used_wrapped,pqz_mtxCancelOrder_used_wrapped_reg,pqz_mtxCancelOrder_used_wrapped_reg_wo,pqz_mtxCancelOrder_used_wrapped_wo",
-      "ua_extra": {
-        "gas": 1000,
-        "measured": 19,
-        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxCancelOrder_ua_normal-pqz_mtxCancelOrder_fresh_normal-verify_0x0108_delta,pqz_mtxCancelOrder_ua_normal_reg-pqz_mtxCancelOrder_fresh_normal_reg-verify_0x0108_delta,pqz_mtxCancelOrder_ua_normal_reg_wo-pqz_mtxCancelOrder_fresh_normal_reg_wo-verify_0x0108_delta,pqz_mtxCancelOrder_ua_normal_wo-pqz_mtxCancelOrder_fresh_normal_wo-verify_0x0108_delta,pqz_mtxCancelOrder_ua_wrapped-pqz_mtxCancelOrder_fresh_wrapped-verify_0x0108_delta,pqz_mtxCancelOrder_ua_wrapped_reg-pqz_mtxCancelOrder_fresh_wrapped_reg-verify_0x0108_delta,pqz_mtxCancelOrder_ua_wrapped_reg_wo-pqz_mtxCancelOrder_fresh_wrapped_reg_wo-verify_0x0108_delta,pqz_mtxCancelOrder_ua_wrapped_wo-pqz_mtxCancelOrder_fresh_wrapped_wo-verify_0x0108_delta"
-      },
       "regular": {
         "gas": 39000,
         "measured": 38839,
@@ -2618,11 +2568,6 @@
       "gas": 133000,
       "measured": 132059,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxInvalidateNonces_fresh_normal,pqz_mtxInvalidateNonces_fresh_normal_reg,pqz_mtxInvalidateNonces_fresh_wrapped,pqz_mtxInvalidateNonces_fresh_wrapped_reg",
-      "ua_extra": {
-        "gas": 1000,
-        "measured": 35,
-        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxInvalidateNonces_ua_normal-pqz_mtxInvalidateNonces_fresh_normal-verify_0x0108_delta,pqz_mtxInvalidateNonces_ua_normal_reg-pqz_mtxInvalidateNonces_fresh_normal_reg-verify_0x0108_delta,pqz_mtxInvalidateNonces_ua_wrapped-pqz_mtxInvalidateNonces_fresh_wrapped-verify_0x0108_delta,pqz_mtxInvalidateNonces_ua_wrapped_reg-pqz_mtxInvalidateNonces_fresh_wrapped_reg-verify_0x0108_delta"
-      },
       "regular": {
         "gas": 35000,
         "measured": 34139,
@@ -2636,11 +2581,6 @@
       "gas": 133000,
       "measured": 132059,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxInvalidateNonces_used_normal,pqz_mtxInvalidateNonces_used_normal_reg,pqz_mtxInvalidateNonces_used_wrapped,pqz_mtxInvalidateNonces_used_wrapped_reg",
-      "ua_extra": {
-        "gas": 1000,
-        "measured": 35,
-        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxInvalidateNonces_ua_normal-pqz_mtxInvalidateNonces_fresh_normal-verify_0x0108_delta,pqz_mtxInvalidateNonces_ua_normal_reg-pqz_mtxInvalidateNonces_fresh_normal_reg-verify_0x0108_delta,pqz_mtxInvalidateNonces_ua_wrapped-pqz_mtxInvalidateNonces_fresh_wrapped-verify_0x0108_delta,pqz_mtxInvalidateNonces_ua_wrapped_reg-pqz_mtxInvalidateNonces_fresh_wrapped_reg-verify_0x0108_delta"
-      },
       "regular": {
         "gas": 35000,
         "measured": 34139,
@@ -2656,7 +2596,7 @@
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxWrapOrder_fresh_wrapped,pqz_mtxWrapOrder_fresh_wrapped_reg",
       "ua_extra": {
         "gas": 140000,
-        "measured": 139872,
+        "measured": 139814,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxWrapOrder_ua_wrapped-pqz_mtxWrapOrder_fresh_wrapped-verify_0x0108_delta,pqz_mtxWrapOrder_ua_wrapped_reg-pqz_mtxWrapOrder_fresh_wrapped_reg-verify_0x0108_delta"
       },
       "regular": {
@@ -2674,7 +2614,7 @@
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxWrapOrder_used_wrapped,pqz_mtxWrapOrder_used_wrapped_reg",
       "ua_extra": {
         "gas": 140000,
-        "measured": 139872,
+        "measured": 139814,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxWrapOrder_ua_wrapped-pqz_mtxWrapOrder_fresh_wrapped-verify_0x0108_delta,pqz_mtxWrapOrder_ua_wrapped_reg-pqz_mtxWrapOrder_fresh_wrapped_reg-verify_0x0108_delta"
       },
       "regular": {
@@ -3736,7 +3676,7 @@
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxPqzCancelVerifier_fresh_pqz",
       "ua_extra": {
         "gas": 1000,
-        "measured": 647,
+        "measured": 589,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxPqzCancelVerifier_ua_pqz-gov_router_mtxPqzCancelVerifier_fresh_pqz-verify_0x0108_delta"
       },
       "regular": {
@@ -3754,7 +3694,7 @@
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxPqzCancelVerifier_used_pqz",
       "ua_extra": {
         "gas": 1000,
-        "measured": 647,
+        "measured": 589,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxPqzCancelVerifier_ua_pqz-gov_router_mtxPqzCancelVerifier_fresh_pqz-verify_0x0108_delta"
       },
       "regular": {
@@ -3772,7 +3712,7 @@
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxPqzRevokeVerifier_fresh_pqz",
       "ua_extra": {
         "gas": 1000,
-        "measured": 667,
+        "measured": 609,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxPqzRevokeVerifier_ua_pqz-gov_router_mtxPqzRevokeVerifier_fresh_pqz-verify_0x0108_delta"
       },
       "regular": {
@@ -3790,7 +3730,7 @@
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxPqzRevokeVerifier_used_pqz",
       "ua_extra": {
         "gas": 1000,
-        "measured": 667,
+        "measured": 609,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxPqzRevokeVerifier_ua_pqz-gov_router_mtxPqzRevokeVerifier_fresh_pqz-verify_0x0108_delta"
       },
       "regular": {
@@ -3808,7 +3748,7 @@
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxPqzSetVerifier_fresh_pqz",
       "ua_extra": {
         "gas": 1000,
-        "measured": 645,
+        "measured": 587,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxPqzSetVerifier_ua_pqz-gov_router_mtxPqzSetVerifier_fresh_pqz-verify_0x0108_delta"
       },
       "regular": {
@@ -3826,7 +3766,7 @@
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxPqzSetVerifier_used_pqz",
       "ua_extra": {
         "gas": 1000,
-        "measured": 645,
+        "measured": 587,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxPqzSetVerifier_ua_pqz-gov_router_mtxPqzSetVerifier_fresh_pqz-verify_0x0108_delta"
       },
       "regular": {
@@ -4202,7 +4142,7 @@
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxSetAuditorKey_fresh_zether",
       "ua_extra": {
         "gas": 1000,
-        "measured": 666,
+        "measured": 608,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxSetAuditorKey_ua_zether-gov_router_mtxSetAuditorKey_fresh_zether-verify_0x0108_delta"
       },
       "regular": {
@@ -4220,7 +4160,7 @@
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxSetAuditorKey_used_zether",
       "ua_extra": {
         "gas": 1000,
-        "measured": 666,
+        "measured": 608,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxSetAuditorKey_ua_zether-gov_router_mtxSetAuditorKey_fresh_zether-verify_0x0108_delta"
       },
       "regular": {
@@ -4728,7 +4668,7 @@
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxSetProofStore_fresh_pqz",
       "ua_extra": {
         "gas": 1000,
-        "measured": 665,
+        "measured": 607,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxSetProofStore_ua_pqz-gov_router_mtxSetProofStore_fresh_pqz-verify_0x0108_delta"
       },
       "regular": {
@@ -4746,7 +4686,7 @@
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxSetProofStore_used_pqz",
       "ua_extra": {
         "gas": 1000,
-        "measured": 665,
+        "measured": 607,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxSetProofStore_ua_pqz-gov_router_mtxSetProofStore_fresh_pqz-verify_0x0108_delta"
       },
       "regular": {
@@ -4872,7 +4812,7 @@
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxSetVerifierFee_fresh_pqz",
       "ua_extra": {
         "gas": 1000,
-        "measured": 645,
+        "measured": 587,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxSetVerifierFee_ua_pqz-gov_router_mtxSetVerifierFee_fresh_pqz-verify_0x0108_delta"
       },
       "regular": {
@@ -4890,7 +4830,7 @@
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxSetVerifierFee_used_pqz",
       "ua_extra": {
         "gas": 1000,
-        "measured": 645,
+        "measured": 587,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxSetVerifierFee_ua_pqz-gov_router_mtxSetVerifierFee_fresh_pqz-verify_0x0108_delta"
       },
       "regular": {
@@ -5089,7 +5029,7 @@
       },
       "ua_extra": {
         "gas": 12000,
-        "measured": 11764,
+        "measured": 11726,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxShield_ua_normal-zether_mtxShield_fresh_normal-verify_0x0108_delta,zether_mtxShield_ua_normal_reg-zether_mtxShield_fresh_normal_reg-verify_0x0108_delta,zether_mtxShield_ua_wrapped-zether_mtxShield_fresh_wrapped-verify_0x0108_delta,zether_mtxShield_ua_wrapped_reg-zether_mtxShield_fresh_wrapped_reg-verify_0x0108_delta"
       },
       "regular": {
@@ -5112,7 +5052,7 @@
       },
       "ua_extra": {
         "gas": 12000,
-        "measured": 11764,
+        "measured": 11726,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxShield_ua_normal-zether_mtxShield_fresh_normal-verify_0x0108_delta,zether_mtxShield_ua_normal_reg-zether_mtxShield_fresh_normal_reg-verify_0x0108_delta,zether_mtxShield_ua_wrapped-zether_mtxShield_fresh_wrapped-verify_0x0108_delta,zether_mtxShield_ua_wrapped_reg-zether_mtxShield_fresh_wrapped_reg-verify_0x0108_delta"
       },
       "regular": {
@@ -5279,7 +5219,7 @@
       },
       "ua_extra": {
         "gas": 1000,
-        "measured": 131,
+        "measured": 73,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxRollOver_ua_normal-zether_mtxRollOver_fresh_normal-verify_0x0108_delta,zether_mtxRollOver_ua_normal_reg-zether_mtxRollOver_fresh_normal_reg-verify_0x0108_delta,zether_mtxRollOver_ua_wrapped-zether_mtxRollOver_fresh_wrapped-verify_0x0108_delta,zether_mtxRollOver_ua_wrapped_reg-zether_mtxRollOver_fresh_wrapped_reg-verify_0x0108_delta"
       },
       "regular": {
@@ -5302,7 +5242,7 @@
       },
       "ua_extra": {
         "gas": 1000,
-        "measured": 131,
+        "measured": 73,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxRollOver_ua_normal-zether_mtxRollOver_fresh_normal-verify_0x0108_delta,zether_mtxRollOver_ua_normal_reg-zether_mtxRollOver_fresh_normal_reg-verify_0x0108_delta,zether_mtxRollOver_ua_wrapped-zether_mtxRollOver_fresh_wrapped-verify_0x0108_delta,zether_mtxRollOver_ua_wrapped_reg-zether_mtxRollOver_fresh_wrapped_reg-verify_0x0108_delta"
       },
       "regular": {
@@ -5316,7 +5256,7 @@
       "kind": "zether",
       "fresh": true,
       "gas": 994000,
-      "measured": 993637,
+      "measured": 993666,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxRollOverSigned_fresh_normal,zether_mtxRollOverSigned_fresh_normal_reg,zether_mtxRollOverSigned_fresh_wrapped,zether_mtxRollOverSigned_fresh_wrapped_reg",
       "fee_extra": {
         "gas": 150000,
@@ -5325,7 +5265,7 @@
       },
       "regular": {
         "gas": 309000,
-        "measured": 308197,
+        "measured": 308226,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxRollOverSigned_fresh_normal_regular,zether_mtxRollOverSigned_fresh_normal_reg_regular,zether_mtxRollOverSigned_fresh_wrapped_regular,zether_mtxRollOverSigned_fresh_wrapped_reg_regular"
       }
     },
@@ -5334,7 +5274,7 @@
       "kind": "zether",
       "fresh": false,
       "gas": 896000,
-      "measured": 895717,
+      "measured": 895746,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxRollOverSigned_used_normal,zether_mtxRollOverSigned_used_normal_reg,zether_mtxRollOverSigned_used_wrapped,zether_mtxRollOverSigned_used_wrapped_reg",
       "fee_extra": {
         "gas": 150000,
@@ -5343,7 +5283,7 @@
       },
       "regular": {
         "gas": 309000,
-        "measured": 308197,
+        "measured": 308226,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxRollOverSigned_used_normal_regular,zether_mtxRollOverSigned_used_normal_reg_regular,zether_mtxRollOverSigned_used_wrapped_regular,zether_mtxRollOverSigned_used_wrapped_reg_regular"
       }
     },
@@ -5352,7 +5292,7 @@
       "kind": "zether",
       "fresh": true,
       "gas": 340000,
-      "measured": 339696,
+      "measured": 339725,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxSetRollOverMode_fresh_normal,zether_mtxSetRollOverMode_fresh_normal_reg,zether_mtxSetRollOverMode_fresh_wrapped,zether_mtxSetRollOverMode_fresh_wrapped_reg",
       "fee_extra": {
         "gas": 150000,
@@ -5361,7 +5301,7 @@
       },
       "regular": {
         "gas": 144000,
-        "measured": 143856,
+        "measured": 143885,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxSetRollOverMode_fresh_normal_regular,zether_mtxSetRollOverMode_fresh_normal_reg_regular,zether_mtxSetRollOverMode_fresh_wrapped_regular,zether_mtxSetRollOverMode_fresh_wrapped_reg_regular"
       }
     },
@@ -5370,7 +5310,7 @@
       "kind": "zether",
       "fresh": false,
       "gas": 242000,
-      "measured": 241776,
+      "measured": 241805,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxSetRollOverMode_used_normal,zether_mtxSetRollOverMode_used_normal_reg,zether_mtxSetRollOverMode_used_wrapped,zether_mtxSetRollOverMode_used_wrapped_reg",
       "fee_extra": {
         "gas": 150000,
@@ -5379,7 +5319,7 @@
       },
       "regular": {
         "gas": 144000,
-        "measured": 143856,
+        "measured": 143885,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxSetRollOverMode_used_normal_regular,zether_mtxSetRollOverMode_used_normal_reg_regular,zether_mtxSetRollOverMode_used_wrapped_regular,zether_mtxSetRollOverMode_used_wrapped_reg_regular"
       }
     },
@@ -5501,7 +5441,7 @@
       },
       "ua_extra": {
         "gas": 1000,
-        "measured": 130,
+        "measured": 72,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxRollOverBatch_ua_normal-zether_mtxRollOverBatch_fresh_normal-verify_0x0108_delta,zether_mtxRollOverBatch_ua_normal_reg-zether_mtxRollOverBatch_fresh_normal_reg-verify_0x0108_delta,zether_mtxRollOverBatch_ua_wrapped-zether_mtxRollOverBatch_fresh_wrapped-verify_0x0108_delta,zether_mtxRollOverBatch_ua_wrapped_reg-zether_mtxRollOverBatch_fresh_wrapped_reg-verify_0x0108_delta"
       },
       "item": "accounts",
@@ -5532,7 +5472,7 @@
       },
       "ua_extra": {
         "gas": 1000,
-        "measured": 130,
+        "measured": 72,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#zether_mtxRollOverBatch_ua_normal-zether_mtxRollOverBatch_fresh_normal-verify_0x0108_delta,zether_mtxRollOverBatch_ua_normal_reg-zether_mtxRollOverBatch_fresh_normal_reg-verify_0x0108_delta,zether_mtxRollOverBatch_ua_wrapped-zether_mtxRollOverBatch_fresh_wrapped-verify_0x0108_delta,zether_mtxRollOverBatch_ua_wrapped_reg-zether_mtxRollOverBatch_fresh_wrapped_reg-verify_0x0108_delta"
       },
       "item": "accounts",
@@ -5563,7 +5503,7 @@
       },
       "ua_extra": {
         "gas": 12000,
-        "measured": 11794,
+        "measured": 11736,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxShield_ua_normal-pqz_mtxShield_fresh_normal-verify_0x0108_delta,pqz_mtxShield_ua_normal_reg-pqz_mtxShield_fresh_normal_reg-verify_0x0108_delta,pqz_mtxShield_ua_wrapped-pqz_mtxShield_fresh_wrapped-verify_0x0108_delta,pqz_mtxShield_ua_wrapped_reg-pqz_mtxShield_fresh_wrapped_reg-verify_0x0108_delta"
       },
       "regular": {
@@ -5586,7 +5526,7 @@
       },
       "ua_extra": {
         "gas": 12000,
-        "measured": 11794,
+        "measured": 11736,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxShield_ua_normal-pqz_mtxShield_fresh_normal-verify_0x0108_delta,pqz_mtxShield_ua_normal_reg-pqz_mtxShield_fresh_normal_reg-verify_0x0108_delta,pqz_mtxShield_ua_wrapped-pqz_mtxShield_fresh_wrapped-verify_0x0108_delta,pqz_mtxShield_ua_wrapped_reg-pqz_mtxShield_fresh_wrapped_reg-verify_0x0108_delta"
       },
       "regular": {
@@ -5681,7 +5621,7 @@
       },
       "ua_extra": {
         "gas": 1000,
-        "measured": 110,
+        "measured": 72,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxRollOver_ua_normal-pqz_mtxRollOver_fresh_normal-verify_0x0108_delta,pqz_mtxRollOver_ua_normal_reg-pqz_mtxRollOver_fresh_normal_reg-verify_0x0108_delta,pqz_mtxRollOver_ua_wrapped-pqz_mtxRollOver_fresh_wrapped-verify_0x0108_delta,pqz_mtxRollOver_ua_wrapped_reg-pqz_mtxRollOver_fresh_wrapped_reg-verify_0x0108_delta"
       },
       "item": "entries",
@@ -5712,7 +5652,7 @@
       },
       "ua_extra": {
         "gas": 1000,
-        "measured": 110,
+        "measured": 72,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_mtxRollOver_ua_normal-pqz_mtxRollOver_fresh_normal-verify_0x0108_delta,pqz_mtxRollOver_ua_normal_reg-pqz_mtxRollOver_fresh_normal_reg-verify_0x0108_delta,pqz_mtxRollOver_ua_wrapped-pqz_mtxRollOver_fresh_wrapped-verify_0x0108_delta,pqz_mtxRollOver_ua_wrapped_reg-pqz_mtxRollOver_fresh_wrapped_reg-verify_0x0108_delta"
       },
       "item": "entries",
@@ -6189,11 +6129,11 @@
       "kind": "pqz-key",
       "fresh": true,
       "gas": 28952000,
-      "measured": 28951092,
+      "measured": 28951121,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz-key_register_fresh_mldsa87",
       "regular": {
         "gas": 272000,
-        "measured": 271242,
+        "measured": 271271,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz-key_register_fresh_mldsa87_regular"
       }
     },
@@ -6202,11 +6142,11 @@
       "kind": "pqz-pop",
       "fresh": true,
       "gas": 79017000,
-      "measured": 79016797,
+      "measured": 79016855,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz-pop_register_fresh_mldsa87",
       "regular": {
         "gas": 3085000,
-        "measured": 3084427,
+        "measured": 3084485,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz-pop_register_fresh_mldsa87_regular"
       },
       "stand_in": "the PQZ precompile a GasBurner at the set's calibrated row (test/vectors/pqz-gas/n2304-kmax4096.json, calibrated rows 2026-11-15: REGISTER 2,093,000 + 3 a word of its 48,912-byte input = 2,097,587) less 2,900 (a cold stand-in against a warm precompile), behind the registry's PqzKeyVerifier (slot 0x0142); the key and proof the set's self-test R_REG vector (30,379 bytes); the addition measured on ML-DSA-87, its PoP on its stand-in (cancels in the difference)"
@@ -6216,11 +6156,11 @@
       "kind": "pqz",
       "fresh": true,
       "gas": 50108000,
-      "measured": 50107544,
+      "measured": 50107602,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_storePqzPop_fresh_mldsa87",
       "regular": {
         "gas": 2856000,
-        "measured": 2855024,
+        "measured": 2855082,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_storePqzPop_fresh_mldsa87_regular"
       },
       "stand_in": "the PQZ precompile a GasBurner at the set's calibrated row (test/vectors/pqz-gas/n2304-kmax4096.json, calibrated rows 2026-11-15: REGISTER 2,093,000 + 3 a word of its 48,912-byte input = 2,097,587) less 2,900 (a cold stand-in against a warm precompile), behind the registry's PqzKeyVerifier (slot 0x0142); the key and proof the set's self-test R_REG vector (30,379 bytes)"
@@ -6360,70 +6300,70 @@
     {
       "signer": 256,
       "gas": 218000,
-      "measured": 217922,
+      "measured": 217980,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#verify_0x0100_delta",
       "sig_bytes": 1344
     },
     {
       "signer": 257,
       "gas": 19000,
-      "measured": 18844,
+      "measured": 18902,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#verify_0x0101_delta",
       "sig_bytes": 128
     },
     {
       "signer": 258,
       "gas": 180000,
-      "measured": 179425,
+      "measured": 179483,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#verify_0x0102_delta",
       "sig_bytes": 96
     },
     {
       "signer": 259,
       "gas": 20000,
-      "measured": 19637,
+      "measured": 19695,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#verify_0x0103_delta",
       "sig_bytes": 96
     },
     {
       "signer": 260,
       "gas": 38000,
-      "measured": 37279,
+      "measured": 37337,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#verify_0x0104_delta",
       "sig_bytes": 160
     },
     {
       "signer": 261,
       "gas": 50000,
-      "measured": 49238,
+      "measured": 49296,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#verify_0x0105_delta",
       "sig_bytes": 288
     },
     {
       "signer": 262,
-      "gas": 172000,
-      "measured": 171945,
+      "gas": 173000,
+      "measured": 172003,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#verify_0x0106_delta",
       "sig_bytes": 384
     },
     {
       "signer": 263,
       "gas": 155000,
-      "measured": 154554,
+      "measured": 154612,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#verify_0x0107_delta",
       "sig_bytes": 192
     },
     {
       "signer": 264,
       "gas": 15000,
-      "measured": 14525,
+      "measured": 14583,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#verify_0x0108_delta",
       "sig_bytes": 160
     },
     {
       "signer": 304,
       "gas": 81000,
-      "measured": 80097,
+      "measured": 80126,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#verify_0x0130_delta",
       "sig_bytes": 2432,
       "stand_in": "ML-DSA-44 on a GasBurner standing in for its precompile (SCaaS testnet address 0x...5caa0012) at the calibrated 59,000 + 6 a message word; a chain without the precompile runs the registry's cached path, far dearer"
@@ -6431,7 +6371,7 @@
     {
       "signer": 305,
       "gas": 123000,
-      "measured": 122562,
+      "measured": 122591,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#verify_0x0131_delta",
       "sig_bytes": 3328,
       "stand_in": "ML-DSA-65 on a GasBurner standing in for its precompile (0x...5caa0013) at the calibrated 100,000 + 6 a message word; a chain without the precompile runs the registry's cached path, far dearer"
@@ -6439,7 +6379,7 @@
     {
       "signer": 306,
       "gas": 2355000,
-      "measured": 2354885,
+      "measured": 2354914,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#verify_0x0132_delta",
       "sig_bytes": 672,
       "margin": 1000
@@ -6447,14 +6387,14 @@
     {
       "signer": 307,
       "gas": 1339000,
-      "measured": 1338409,
+      "measured": 1338438,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#verify_0x0133_delta",
       "sig_bytes": 7872
     },
     {
       "signer": 308,
       "gas": 160000,
-      "measured": 159464,
+      "measured": 159493,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#verify_0x0134_delta",
       "sig_bytes": 4640,
       "stand_in": "ML-DSA-87 on a GasBurner standing in for its precompile (0x...5caa0014) at the calibrated 135,000 + 6 a message word; the kind is enabled only where a precompile verifies it (CTR-UA-39)"
@@ -6462,7 +6402,7 @@
     {
       "signer": 309,
       "gas": 4824000,
-      "measured": 4823727,
+      "measured": 4823756,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#verify_0x0135_delta",
       "sig_bytes": 1280,
       "margin": 1000
@@ -6470,7 +6410,7 @@
     {
       "signer": 321,
       "gas": 52000,
-      "measured": 51420,
+      "measured": 51449,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#verify_0x0141_delta",
       "sig_bytes": 160
     },
@@ -6490,7 +6430,7 @@
     {
       "signer": 257,
       "gas": 27000,
-      "measured": 26848,
+      "measured": 26906,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#verify_0x0101_delta + clients/scaas-sdk/gas/inputs.json#verify_line.kinds.257.precompile[0]-holder (smartcontracts/evm/test/ua/UAVerifyOnlyGas.t.sol test_T_GAS_voConsumer_perDepth: p256 requireAuthorized)",
       "sig_bytes": 128,
       "stand_in": "registry overhead on stand-in verifiers (the verify-only verifier VerifyOnlyStandIn, generation 1's verifiers the MockVerifier rule), added to the kind's measured verify delta: the row holds the holder verifier's cost, not the chain precompile's",
@@ -6500,7 +6440,7 @@
     {
       "signer": 257,
       "gas": 40000,
-      "measured": 39258,
+      "measured": 39316,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#verify_0x0101_delta + clients/scaas-sdk/gas/inputs.json#verify_line.kinds.257.precompile[1]-holder (smartcontracts/evm/test/ua/UAVerifyOnlyGas.t.sol test_T_GAS_voConsumer_perDepth: p256 requireAuthorized)",
       "sig_bytes": 128,
       "stand_in": "registry overhead on stand-in verifiers (the verify-only verifier VerifyOnlyStandIn, generation 1's verifiers the MockVerifier rule), added to the kind's measured verify delta: the row holds the holder verifier's cost, not the chain precompile's",
@@ -6510,7 +6450,7 @@
     {
       "signer": 257,
       "gas": 52000,
-      "measured": 51668,
+      "measured": 51726,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#verify_0x0101_delta + clients/scaas-sdk/gas/inputs.json#verify_line.kinds.257.precompile[2]-holder (smartcontracts/evm/test/ua/UAVerifyOnlyGas.t.sol test_T_GAS_voConsumer_perDepth: p256 requireAuthorized)",
       "sig_bytes": 128,
       "stand_in": "registry overhead on stand-in verifiers (the verify-only verifier VerifyOnlyStandIn, generation 1's verifiers the MockVerifier rule), added to the kind's measured verify delta: the row holds the holder verifier's cost, not the chain precompile's",
@@ -6520,7 +6460,7 @@
     {
       "signer": 257,
       "gas": 65000,
-      "measured": 64078,
+      "measured": 64136,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#verify_0x0101_delta + clients/scaas-sdk/gas/inputs.json#verify_line.kinds.257.precompile[3]-holder (smartcontracts/evm/test/ua/UAVerifyOnlyGas.t.sol test_T_GAS_voConsumer_perDepth: p256 requireAuthorized)",
       "sig_bytes": 128,
       "stand_in": "registry overhead on stand-in verifiers (the verify-only verifier VerifyOnlyStandIn, generation 1's verifiers the MockVerifier rule), added to the kind's measured verify delta: the row holds the holder verifier's cost, not the chain precompile's",
@@ -6530,7 +6470,7 @@
     {
       "signer": 257,
       "gas": 40000,
-      "measured": 39584,
+      "measured": 39642,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#verify_0x0101_delta + clients/scaas-sdk/gas/inputs.json#verify_line.kinds.257.fallback[0]-holder (smartcontracts/evm/test/ua/UAVerifyOnlyGas.t.sol test_T_GAS_voConsumer_perDepth: p256 requireAuthorized)",
       "sig_bytes": 128,
       "stand_in": "registry overhead on stand-in verifiers (the verify-only verifier VerifyOnlyStandIn, generation 1's verifiers the MockVerifier rule), added to the kind's measured verify delta: the row holds the holder verifier's cost, not the chain precompile's",
@@ -6539,8 +6479,8 @@
     },
     {
       "signer": 257,
-      "gas": 52000,
-      "measured": 51994,
+      "gas": 53000,
+      "measured": 52052,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#verify_0x0101_delta + clients/scaas-sdk/gas/inputs.json#verify_line.kinds.257.fallback[1]-holder (smartcontracts/evm/test/ua/UAVerifyOnlyGas.t.sol test_T_GAS_voConsumer_perDepth: p256 requireAuthorized)",
       "sig_bytes": 128,
       "stand_in": "registry overhead on stand-in verifiers (the verify-only verifier VerifyOnlyStandIn, generation 1's verifiers the MockVerifier rule), added to the kind's measured verify delta: the row holds the holder verifier's cost, not the chain precompile's",
@@ -6550,7 +6490,7 @@
     {
       "signer": 257,
       "gas": 65000,
-      "measured": 64404,
+      "measured": 64462,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#verify_0x0101_delta + clients/scaas-sdk/gas/inputs.json#verify_line.kinds.257.fallback[2]-holder (smartcontracts/evm/test/ua/UAVerifyOnlyGas.t.sol test_T_GAS_voConsumer_perDepth: p256 requireAuthorized)",
       "sig_bytes": 128,
       "stand_in": "registry overhead on stand-in verifiers (the verify-only verifier VerifyOnlyStandIn, generation 1's verifiers the MockVerifier rule), added to the kind's measured verify delta: the row holds the holder verifier's cost, not the chain precompile's",
@@ -6560,7 +6500,7 @@
     {
       "signer": 257,
       "gas": 77000,
-      "measured": 76814,
+      "measured": 76872,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#verify_0x0101_delta + clients/scaas-sdk/gas/inputs.json#verify_line.kinds.257.fallback[3]-holder (smartcontracts/evm/test/ua/UAVerifyOnlyGas.t.sol test_T_GAS_voConsumer_perDepth: p256 requireAuthorized)",
       "sig_bytes": 128,
       "stand_in": "registry overhead on stand-in verifiers (the verify-only verifier VerifyOnlyStandIn, generation 1's verifiers the MockVerifier rule), added to the kind's measured verify delta: the row holds the holder verifier's cost, not the chain precompile's",
@@ -6570,7 +6510,7 @@
     {
       "signer": 306,
       "gas": 2390000,
-      "measured": 2389153,
+      "measured": 2389182,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#verify_0x0132_delta + clients/scaas-sdk/gas/inputs.json#verify_line.kinds.306.precompile[0]-holder (smartcontracts/evm/test/ua/UAVerifyOnlyGas.t.sol test_T_GAS_voConsumer_perDepth: fndsa512 requirePortable)",
       "sig_bytes": 672,
       "margin": 1000,
@@ -6581,7 +6521,7 @@
     {
       "signer": 306,
       "gas": 2402000,
-      "measured": 2401563,
+      "measured": 2401592,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#verify_0x0132_delta + clients/scaas-sdk/gas/inputs.json#verify_line.kinds.306.precompile[1]-holder (smartcontracts/evm/test/ua/UAVerifyOnlyGas.t.sol test_T_GAS_voConsumer_perDepth: fndsa512 requirePortable)",
       "sig_bytes": 672,
       "margin": 1000,
@@ -6591,8 +6531,8 @@
     },
     {
       "signer": 306,
-      "gas": 2414000,
-      "measured": 2413973,
+      "gas": 2415000,
+      "measured": 2414002,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#verify_0x0132_delta + clients/scaas-sdk/gas/inputs.json#verify_line.kinds.306.precompile[2]-holder (smartcontracts/evm/test/ua/UAVerifyOnlyGas.t.sol test_T_GAS_voConsumer_perDepth: fndsa512 requirePortable)",
       "sig_bytes": 672,
       "margin": 1000,
@@ -6603,7 +6543,7 @@
     {
       "signer": 306,
       "gas": 2427000,
-      "measured": 2426383,
+      "measured": 2426412,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#verify_0x0132_delta + clients/scaas-sdk/gas/inputs.json#verify_line.kinds.306.precompile[3]-holder (smartcontracts/evm/test/ua/UAVerifyOnlyGas.t.sol test_T_GAS_voConsumer_perDepth: fndsa512 requirePortable)",
       "sig_bytes": 672,
       "margin": 1000,
@@ -6614,7 +6554,7 @@
     {
       "signer": 306,
       "gas": 2408000,
-      "measured": 2407478,
+      "measured": 2407507,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#verify_0x0132_delta + clients/scaas-sdk/gas/inputs.json#verify_line.kinds.306.fallback[0]-holder (smartcontracts/evm/test/ua/UAVerifyOnlyGas.t.sol test_T_GAS_voConsumer_perDepth: fndsa512 requirePortable)",
       "sig_bytes": 672,
       "margin": 1000,
@@ -6625,7 +6565,7 @@
     {
       "signer": 306,
       "gas": 2420000,
-      "measured": 2419888,
+      "measured": 2419917,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#verify_0x0132_delta + clients/scaas-sdk/gas/inputs.json#verify_line.kinds.306.fallback[1]-holder (smartcontracts/evm/test/ua/UAVerifyOnlyGas.t.sol test_T_GAS_voConsumer_perDepth: fndsa512 requirePortable)",
       "sig_bytes": 672,
       "margin": 1000,
@@ -6636,7 +6576,7 @@
     {
       "signer": 306,
       "gas": 2433000,
-      "measured": 2432298,
+      "measured": 2432327,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#verify_0x0132_delta + clients/scaas-sdk/gas/inputs.json#verify_line.kinds.306.fallback[2]-holder (smartcontracts/evm/test/ua/UAVerifyOnlyGas.t.sol test_T_GAS_voConsumer_perDepth: fndsa512 requirePortable)",
       "sig_bytes": 672,
       "margin": 1000,
@@ -6647,7 +6587,7 @@
     {
       "signer": 306,
       "gas": 2445000,
-      "measured": 2444708,
+      "measured": 2444737,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#verify_0x0132_delta + clients/scaas-sdk/gas/inputs.json#verify_line.kinds.306.fallback[3]-holder (smartcontracts/evm/test/ua/UAVerifyOnlyGas.t.sol test_T_GAS_voConsumer_perDepth: fndsa512 requirePortable)",
       "sig_bytes": 672,
       "margin": 1000,
@@ -6658,7 +6598,7 @@
     {
       "signer": 257,
       "gas": 28000,
-      "measured": 27499,
+      "measured": 27557,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#verify_0x0101_delta + clients/scaas-sdk/gas/inputs.json#verify_line.write.accept: depth x the dearest step (smartcontracts/evm/test/ua/UAVerifyOnlyGas.t.sol test_T_GAS_voWrite_perDepth: acceptMembership of a p256 member held in generation 1)",
       "sig_bytes": 128,
       "stand_in": "registry overhead on stand-in verifiers (the verify-only verifier VerifyOnlyStandIn, generation 1's verifiers the MockVerifier rule), added to the kind's measured verify delta: the row holds the holder verifier's cost, not the chain precompile's",
@@ -6668,7 +6608,7 @@
     {
       "signer": 257,
       "gas": 37000,
-      "measured": 36154,
+      "measured": 36212,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#verify_0x0101_delta + clients/scaas-sdk/gas/inputs.json#verify_line.write.accept: depth x the dearest step (smartcontracts/evm/test/ua/UAVerifyOnlyGas.t.sol test_T_GAS_voWrite_perDepth: acceptMembership of a p256 member held in generation 1)",
       "sig_bytes": 128,
       "stand_in": "registry overhead on stand-in verifiers (the verify-only verifier VerifyOnlyStandIn, generation 1's verifiers the MockVerifier rule), added to the kind's measured verify delta: the row holds the holder verifier's cost, not the chain precompile's",
@@ -6678,7 +6618,7 @@
     {
       "signer": 257,
       "gas": 45000,
-      "measured": 44809,
+      "measured": 44867,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#verify_0x0101_delta + clients/scaas-sdk/gas/inputs.json#verify_line.write.accept: depth x the dearest step (smartcontracts/evm/test/ua/UAVerifyOnlyGas.t.sol test_T_GAS_voWrite_perDepth: acceptMembership of a p256 member held in generation 1)",
       "sig_bytes": 128,
       "stand_in": "registry overhead on stand-in verifiers (the verify-only verifier VerifyOnlyStandIn, generation 1's verifiers the MockVerifier rule), added to the kind's measured verify delta: the row holds the holder verifier's cost, not the chain precompile's",
@@ -6688,7 +6628,7 @@
     {
       "signer": 257,
       "gas": 54000,
-      "measured": 53464,
+      "measured": 53522,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#verify_0x0101_delta + clients/scaas-sdk/gas/inputs.json#verify_line.write.accept: depth x the dearest step (smartcontracts/evm/test/ua/UAVerifyOnlyGas.t.sol test_T_GAS_voWrite_perDepth: acceptMembership of a p256 member held in generation 1)",
       "sig_bytes": 128,
       "stand_in": "registry overhead on stand-in verifiers (the verify-only verifier VerifyOnlyStandIn, generation 1's verifiers the MockVerifier rule), added to the kind's measured verify delta: the row holds the holder verifier's cost, not the chain precompile's",
