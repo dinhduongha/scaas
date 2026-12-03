@@ -195,6 +195,7 @@ Owner rulings that still constrain open work (full text in COMPLETED.md; decisio
   **Pre-freeze work order (owner 2026-10-31):** finish everything that changes contracts / the core, then freeze, then
   audit, then the clients. Order:
   1. T14 — the one e2e run of UA-Soroban on the public Stellar testnet: possible from 2026-11-03, when that network votes Protocol 30, with SDK 30.0.0. **It blocks nothing** (owner 2026-10-29: nothing waits for it; SOR-D17: the round's last step): all code runs on a local Protocol 30 network, and neither the merge of `ua8-soroban` nor the audit waits for it.
+     - `0x0134` (ML-DSA-87, `soroban-mldsa87` review A-2, deferred 2026-12-03): add a local-network e2e leg (node submit of a register and a `require_authorized` call) to the next Soroban e2e run; today coverage is the unit host only.
   2. (Status 2026-11-02: M3, B1-B7, B7b, B7c, V1, B9a, B8, N2 built on branch `ua8-soroban`; N2 fix round WIP `f47ed86a`, not compiled or tested; then B9, RV, B10. HANDOFF has the order.) `ua8-soroban` (UA-8 Part B on Soroban), together with: the msig `pop` minimal form, built for EVM `UARegistry` and
      Soroban (NEAR and Algorand have no UA registry yet — the rule is a requirement for their later UA rounds); the gen-1 registry kind set — **owner 2026-10-31: option (a)**, every
      gen-1 deploy carries every kind the chain can run (`DeployBase` already does; add a gate that refuses a gen-1

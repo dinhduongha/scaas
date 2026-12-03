@@ -1950,7 +1950,7 @@ fn ua_portable_register_slot_fields_pop() {
 }
 
 /// An n-of-n `msig` of in-test ML-DSA keys of `kind` (0x0131 or 0x0134), weight 1 each, its members registered: every slot
-/// signs, so a stored signature holds `n` of them. Returns the `msig` and its slots under `purpose` over `d`.
+/// signs, so a stored signature holds `n` of them. Returns the `msig` and its member keys.
 fn ml_n_of_n(
     env: &Env,
     c: &UaRegistryClient,
