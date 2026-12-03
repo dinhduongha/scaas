@@ -652,7 +652,8 @@ impl SorobanAdapter {
     /// NET-SOR-12 for a `signed_op`: the host writes the nonce entry of `op.from` (`ContractData{contract: from, key:
     /// LedgerKeyNonce{nonce}, Temporary}`) when anyone submits the auth entry, so present ⇒ consumed; a token `pay`, `pay_to_ua` or
     /// `pay_meta` root (its ref `meta_pay_id(salt, meta)`) whose payer is the entry's signer also reads `ref_used(from, pay_ref)` on a
-    /// token of the chain (the same payer paid or cancelled that ref under another signature). The first endpoint's
+    /// token of the chain (the same payer paid or cancelled that ref under another signature); a `relay` root on the configured router
+    /// reads `ref_used(signer, relay_ref(target, func, args, salt))` on its signed `token`, the ref its inner `pay` consumes. The first endpoint's
     /// answer only; one with no `latestLedger` is an `Err` (no conclusion). A job that does not parse is unknown.
     async fn signed_op_consumed(&self, op: &Value) -> Result<Option<bool>> {
         let Ok((entry, call)) = auth_entry(op) else {
@@ -674,29 +675,38 @@ impl SorobanAdapter {
         if r["entries"].get(0).is_some() {
             return Ok(Some(true));
         }
-        let pay_ref = match (call.function_name.0.as_slice(), call.args.as_slice()) {
-            (b"pay" | b"pay_to_ua", [_, _, _, r, _]) => r.clone(),
-            (b"pay_meta", [_, _, _, salt, meta, _]) => {
+        let signer = ScVal::Address(c.address.clone());
+        let b32 = |b: [u8; 32]| -> Result<ScVal> { Ok(ScVal::Bytes(b.to_vec().try_into()?)) };
+        // (the token that keys the ref, the payer, the ref); the payer must be the entry's signer: another payer's ref says
+        // nothing about this entry
+        let (token, payer, pay_ref) = match (call.function_name.0.as_slice(), call.args.as_slice())
+        {
+            (b"pay" | b"pay_to_ua", [p, _, _, r, _]) => (&call.contract_address, p, r.clone()),
+            (b"pay_meta", [p, _, _, salt, meta, _]) => {
                 let (Some(salt), Some(meta)) = (bytes_arg(salt), bytes_arg(meta)) else {
                     return Ok(Some(false));
                 };
-                ScVal::Bytes(meta_pay_id(salt, meta).to_vec().try_into()?)
+                (&call.contract_address, p, b32(meta_pay_id(salt, meta))?)
+            }
+            // the router's `relay` pays through `token.pay(signer, …, call_ref, …)`: its payer is the signer
+            (
+                b"relay",
+                [ScVal::Address(target), ScVal::Symbol(func), ScVal::Vec(Some(inner)), salt, ScVal::Address(token), _, _, _],
+            ) if self.relay_fee.router.as_ref() == Some(&call.contract_address) => {
+                let Some(salt) = bytes_arg(salt).and_then(|b| <[u8; 32]>::try_from(b).ok()) else {
+                    return Ok(Some(false));
+                };
+                let r = relay_ref(&self.network_id, target, func, inner.as_slice(), &salt);
+                (token, &signer, b32(r)?)
             }
             _ => return Ok(Some(false)),
         };
-        // the payer is the entry's signer: another payer's ref says nothing about this entry
-        if !self.relay_fee.token(&call.contract_address)
-            || call.args[0] != ScVal::Address(c.address.clone())
-        {
+        if !self.relay_fee.token(token) || *payer != signer {
             return Ok(Some(false));
         }
         Ok(
             match self
-                .view_or_unknown(
-                    &call.contract_address,
-                    "ref_used",
-                    vec![call.args[0].clone(), pay_ref],
-                )
+                .view_or_unknown(token, "ref_used", vec![payer.clone(), pay_ref])
                 .await?
             {
                 Some(ScVal::Bool(b)) => Some(b),
@@ -7403,7 +7413,7 @@ mod tests {
             }
             f => panic!("{}", String::from_utf8_lossy(f)),
         });
-        let (a, calls, net) = spend_adapter(answer, Net::default(), false).await;
+        let (a, calls, net) = spend_adapter_with(answer, Net::default(), false, true).await;
         let job = |v: Value| -> Job { serde_json::from_value(v).unwrap() };
         let pay = job(signed_on(7, CONTRACT, "pay"));
         let on_dex = job(signed_on(8, DEX, "pay"));
@@ -7484,6 +7494,29 @@ mod tests {
             n,
             "no ref_used for another payer"
         );
+        // Fable re-check R-2: a router `relay` root pays through `token.pay(payer, …, call_ref, …)`, so a `call_ref` cancelled by
+        // a 0-unit pay makes the job `consumed`: `ref_used(signer, relay_ref(target, func, args, salt))` on the signed `token`
+        let rf = relay_ref(
+            &a.network_id,
+            &sc(WALLET),
+            &ScSymbol("revoke".try_into().unwrap()),
+            &[addr(CONTRACT), addr(OWNER)],
+            &SALT,
+        );
+        let relay = job(json!({"id": 13, "kind": "signed_op", "op": relay_job(&rf, &rf)}));
+        assert_eq!(a.op_consumed(&relay).await.unwrap(), Some(true));
+        assert_eq!(refs.lock().unwrap().last(), Some(&(addr(OWNER), byt(&rf))));
+        *used.lock().unwrap() = false;
+        assert_eq!(a.op_consumed(&relay).await.unwrap(), Some(false));
+        *used.lock().unwrap() = true;
+        // a `relay` on a contract that is not the configured router asks nothing
+        let n = refs.lock().unwrap().len();
+        let mut elsewhere = relay_job(&rf, &rf);
+        elsewhere["payload"]["invocation"]["contract"] = json!(DEX);
+        elsewhere["contract"] = json!(DEX);
+        let elsewhere = job(json!({"id": 14, "kind": "signed_op", "op": elsewhere}));
+        assert_eq!(a.op_consumed(&elsewhere).await.unwrap(), Some(false));
+        assert_eq!(refs.lock().unwrap().len(), n, "no ref_used off the router");
         let bad = job(json!({"id": 9, "kind": "signed_op", "op": {}}));
         assert_eq!(a.op_consumed(&bad).await.unwrap(), None);
     }
@@ -9600,6 +9633,20 @@ mod tests {
         Arc<Mutex<Vec<String>>>,
         Arc<Mutex<Net>>,
     ) {
+        spend_adapter_with(answer, net, fee_bump, false).await
+    }
+
+    /// `spend_adapter` with the relay-fee router (`WALLET2`) when `router`.
+    async fn spend_adapter_with(
+        answer: Answer,
+        net: Net,
+        fee_bump: bool,
+        router: bool,
+    ) -> (
+        Arc<SorobanAdapter>,
+        Arc<Mutex<Vec<String>>>,
+        Arc<Mutex<Net>>,
+    ) {
         let (calls, net) = (Arc::new(Mutex::new(Vec::new())), Arc::new(Mutex::new(net)));
         let url = rpc_stub_net(
             answer,
@@ -9630,6 +9677,11 @@ mod tests {
         c.params.insert("dex".into(), DEX.into());
         c.params
             .insert("mandates".into(), toml::Value::Array(vec![WALLET.into()]));
+        if router {
+            let mut rf = toml::Table::new();
+            rf.insert("router".into(), WALLET2.into());
+            c.params.insert("relay_fee".into(), toml::Value::Table(rf));
+        }
         if fee_bump {
             c.params.insert("fee_bump_lane".into(), 0.into());
         }
