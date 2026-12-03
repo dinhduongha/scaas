@@ -284,7 +284,7 @@ expiry) and `contract` from the signed invocation** (the `valid_until` arg, `con
 JSON; a mismatch ⇒ `422 BAD_PAYLOAD` ([NODE-LANE-16](../node/submit-lanes.md#NODE-LANE-16)). BUILT for `ua_metatx` (the built call's
 arguments, also after a restart). **BUILT** for a `signed_op` (round `soroban-ua-gaps`): its deadline is `op.valid_until` (`job_tx`), required,
 after now and at most 3,600 s later, as a `call` job's, `0` being no `max_time` on chain; where its root signs a `valid_until` argument
-(`pay`, `pay_meta`, the router's `relay`, a mandate entry), an `op.valid_until` later than that argument is refused `BAD_PAYLOAD`
+(`pay`, `pay_to_ua`, `pay_meta`, the router's `relay`, a mandate entry), an `op.valid_until` later than that argument is refused `BAD_PAYLOAD`
 (`422` at `/v1/ops`, `dead` on the pull path), an earlier one narrows it. Test: `signed_op_valid_until_never_past_the_signed_arg`. **Whatever the kind, `max_time` is the deadline capped at `now + 3,600 s`** (`tx_deadline`,
 BUILT, the RV review): a lost transaction holds its lane until `max_time`, so a client's deadline only narrows the bound
 (NODE-LANE-16). A deadline already past is `Revert` at `build`. The lost transaction is `dead` at `max_time`; the op is still good until

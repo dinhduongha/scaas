@@ -1992,12 +1992,12 @@ fn bounded_deadline(op: &Value) -> Result<u64> {
     Ok(valid_until)
 }
 
-/// The `valid_until` argument a `signed_op`'s root signs, where it has one (NET-SOR-15): the token's `pay` (4) and `pay_meta` (5), the
-/// router's `relay` (7), a mandate entry by `UA_FNS`. `None`: the root signs no deadline (`transfer`, `settle`, `cancel`), or the
-/// argument is no `u64`, which the host refuses.
+/// The `valid_until` argument a `signed_op`'s root signs, where it has one (NET-SOR-15): the token's `pay` and `pay_to_ua` (4) and
+/// `pay_meta` (5), the router's `relay` (7), a mandate entry by `UA_FNS`. `None`: the root signs no deadline (`transfer`, `settle`,
+/// `cancel`), or the argument is no `u64`, which the host refuses.
 fn signed_valid_until(root: &InvokeContractArgs) -> Option<u64> {
     let i = match root.function_name.0.as_slice() {
-        b"pay" => 4,
+        b"pay" | b"pay_to_ua" => 4,
         b"pay_meta" => 5,
         b"relay" => 7,
         f => {
@@ -6555,8 +6555,11 @@ mod tests {
             .unwrap();
         let mandate = json!({"payload": payload(inv(WALLET, "mtx_mandate_pay", margs, vec![])),
             "from": FROM, "signature": sig(), "contract": WALLET, "extra": {}});
+        let pay_to_ua = json!({"payload": payload(inv(CONTRACT, "pay_to_ua", vec![addr(FROM), byt(&[9; 32]), i128v(1), byt(&[3; 32]), ScVal::U64(0)], vec![])),
+            "from": FROM, "signature": sig(), "contract": CONTRACT, "extra": {}});
         for (name, op, i) in [
             ("pay", pay.clone(), 4),
+            ("pay_to_ua", pay_to_ua, 4),
             ("pay_meta", pay_meta, 5),
             ("relay", relay, 7),
             ("mtx_mandate_pay", mandate, 5),

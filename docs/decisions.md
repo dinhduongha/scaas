@@ -10293,7 +10293,7 @@ Change (2026-11-01, branch `ua8-soroban` B9a review, owner ruling I-1): `lane_ba
 **Rule.** `build` takes `valid_until` (hence `TimeBounds.max_time` and the runner's expiry) and `contract` from the signed invocation
 **Why.** `build` read `valid_until` from the unsigned job JSON, so a job could carry a later expiry than the one signed (NODE-LANE-16).
 **Source.** [history/specs/2026-10-03-net-soroban.md](history/specs/2026-10-03-net-soroban.md) line 242.
-Change (2026-12-03, owner, the `soroban-ua-gaps` round; status: BUILT on branch `soroban-ua-gaps`, UNAUDITED): a `signed_op` whose root signs a `valid_until` argument (`pay` 4, `pay_meta` 5, the router's `relay` 7, a mandate entry by its `UA_FNS` row) is refused `BAD_PAYLOAD` when `op.valid_until` is later than that argument (an earlier one narrows it); `op.valid_until` stays required, after now and at most 3,600 s later. `/v1/ops` keeps a build refusal starting `BAD_PAYLOAD` as that code (422).
+Change (2026-12-03, owner, the `soroban-ua-gaps` round; status: BUILT on branch `soroban-ua-gaps`, UNAUDITED): a `signed_op` whose root signs a `valid_until` argument (`pay` and `pay_to_ua` 4, `pay_meta` 5, the router's `relay` 7, a mandate entry by its `UA_FNS` row; `pay_to_ua` added after the Fable review of the round) is refused `BAD_PAYLOAD` when `op.valid_until` is later than that argument (an earlier one narrows it); `op.valid_until` stays required, after now and at most 3,600 s later. `/v1/ops` keeps a build refusal starting `BAD_PAYLOAD` as that code (422).
 
 ### NET-SOR-16 — Soroban target: host authorizations of mtx_ functions
 - old: — · status: current · owner: yes · date: 2026-10-08 · normative: networks/soroban.md#NET-SOR-16 · superseded-by: —
