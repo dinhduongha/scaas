@@ -1904,6 +1904,11 @@ pub fn job_tx(
             let valid_until = bounded_deadline(op)?;
             let (call, auth) = job_call(network, op, lane, policy)?;
             runs_as_read(op, &call, policy)?;
+            if let Some(signed) = signed_valid_until(&host_call(op)?.0) {
+                if valid_until > signed {
+                    bail!("BAD_PAYLOAD: op.valid_until {valid_until} is later than the signed valid_until {signed} (NODE-LANE-16)");
+                }
+            }
             (call, auth, valid_until)
         }
         Some("call") => {
@@ -1933,6 +1938,27 @@ fn bounded_deadline(op: &Value) -> Result<u64> {
         bail!("op.valid_until {valid_until} is not within {max} s after now ({now})");
     }
     Ok(valid_until)
+}
+
+/// The `valid_until` argument a `signed_op`'s root signs, where it has one (NET-SOR-15): the token's `pay` (4) and `pay_meta` (5), the
+/// router's `relay` (7), a mandate entry by `UA_FNS`. `None`: the root signs no deadline (`transfer`, `settle`, `cancel`), or the
+/// argument is no `u64`, which the host refuses.
+fn signed_valid_until(root: &InvokeContractArgs) -> Option<u64> {
+    let i = match root.function_name.0.as_slice() {
+        b"pay" => 4,
+        b"pay_meta" => 5,
+        b"relay" => 7,
+        f => {
+            UA_FNS
+                .iter()
+                .find(|u| u.name.as_bytes() == f)?
+                .valid_until?
+        }
+    };
+    match root.args.get(i) {
+        Some(ScVal::U64(v)) => Some(*v),
+        _ => None,
+    }
 }
 
 fn max_valid_for() -> u64 {
@@ -4263,7 +4289,7 @@ mod tests {
     fn soroban_kind_router_and_payee_rules() {
         let lane = ScAddress::from_str(LANE).unwrap();
         let pay = |to: &str| {
-            json!({"payload": payload(inv(CONTRACT, "pay", vec![addr(FROM), addr(to), i128v(1), byt(&[3; 32]), ScVal::U64(1)], vec![])),
+            json!({"payload": payload(inv(CONTRACT, "pay", vec![addr(FROM), addr(to), i128v(1), byt(&[3; 32]), ScVal::U64(u64::MAX)], vec![])),
             "from": FROM, "signature": sig(), "contract": CONTRACT, "valid_until": 1_800_000_300u64, "extra": {}})
         };
         assert!(job_call(&NET7, &pay(WALLET), &lane, &policy()).is_ok());
@@ -5152,7 +5178,7 @@ mod tests {
         refused(job(&o), "a relayed call's args").await;
 
         // signed_op: a plain pay, and the relay fee
-        let pay = json!({"payload": payload(inv(CONTRACT, "pay", vec![addr(FROM), addr(WALLET), i128v(1), byt(&[3; 32]), ScVal::U64(1)], vec![])),
+        let pay = json!({"payload": payload(inv(CONTRACT, "pay", vec![addr(FROM), addr(WALLET), i128v(1), byt(&[3; 32]), ScVal::U64(u64::MAX)], vec![])),
                          "from": FROM, "signature": sig(), "contract": CONTRACT, "valid_until": crate::submit::now() + 60, "extra": {}});
         let signed = |op: &Value| json!({"id": 7, "kind": "signed_op", "op": op});
         assert_eq!(
@@ -5560,7 +5586,7 @@ mod tests {
 
     /// A plain `signed_op`, `function` on `contract`, its deadline `VU`.
     fn signed_on(id: i64, contract: &str, function: &str) -> Value {
-        json!({"id": id, "kind": "signed_op", "op": {"payload": payload(inv(contract, function, vec![addr(FROM), addr(WALLET), i128v(1), byt(&[3; 32]), ScVal::U64(1)], vec![])),
+        json!({"id": id, "kind": "signed_op", "op": {"payload": payload(inv(contract, function, vec![addr(FROM), addr(WALLET), i128v(1), byt(&[3; 32]), ScVal::U64(u64::MAX)], vec![])),
             "from": FROM, "signature": sig(), "contract": contract, "valid_until": crate::submit::now() + 600, "extra": {}}})
     }
 
@@ -6372,7 +6398,7 @@ mod tests {
         p.executor.set(executor()).unwrap();
         let ex = executor().to_string();
         let pay = |to: &str| {
-            json!({"payload": payload(inv(CONTRACT, "pay", vec![addr(FROM), addr(to), i128v(1), byt(&[3; 32]), ScVal::U64(1)], vec![])),
+            json!({"payload": payload(inv(CONTRACT, "pay", vec![addr(FROM), addr(to), i128v(1), byt(&[3; 32]), ScVal::U64(u64::MAX)], vec![])),
             "from": FROM, "signature": sig(), "contract": CONTRACT, "valid_until": crate::submit::now() + 600, "extra": {}})
         };
         assert!(job_call(&NET7, &pay(WALLET), &lane(), &p).is_ok());
@@ -6432,11 +6458,91 @@ mod tests {
         assert!(e.contains("executor"), "{e}");
     }
 
+    /// NET-SOR-15 / NODE-LANE-16: a `signed_op`'s deadline is `op.valid_until`, required, after now and at most 3,600 s later; where
+    /// its root signs a `valid_until` argument (`pay` 4, `pay_meta` 5, the router's `relay` 7, a mandate entry by `UA_FNS`), the JSON
+    /// copy may narrow it, never pass it (`BAD_PAYLOAD`). A root with no such argument (`transfer`) has `op.valid_until` alone.
+    #[test]
+    fn signed_op_valid_until_never_past_the_signed_arg() {
+        let now = crate::submit::now();
+        let p = RelayFeePolicy {
+            mandates: vec![sc(WALLET)],
+            ..policy()
+        };
+        p.executor.set(executor()).unwrap();
+        let vu = |op: &Value| {
+            job_tx(&NET7, Some("signed_op"), op, &lane(), &p)
+                .map(|t| t.2)
+                .map_err(|e| e.to_string())
+        };
+        // the signed argument `i` of `op`'s root set to `signed` (and the relay's token `pay` with it), and `op.valid_until` to `json`
+        let at = |mut op: Value, i: usize, signed: u64, json: Value| {
+            op["payload"]["invocation"]["args"][i] = relayed(&ScVal::U64(signed));
+            if let Some(pay) = op["payload"]["invocation"]["sub_invocations"].get_mut(0) {
+                pay["args"][4] = relayed(&ScVal::U64(signed));
+            }
+            op["valid_until"] = json;
+            op
+        };
+        let pay = json!({"payload": payload(inv(CONTRACT, "pay", vec![addr(FROM), addr(WALLET), i128v(1), byt(&[3; 32]), ScVal::U64(0)], vec![])),
+            "from": FROM, "signature": sig(), "contract": CONTRACT, "extra": {}});
+        let r = meta_row();
+        let (salt, meta) = (strip(&r["salt"]), strip(&r["meta"]));
+        let mut pay_meta = pay_meta_op(&salt, &meta, &salt, &meta);
+        pay_meta["kind"] = json!("pay_meta");
+        let rf = relay_ref(
+            &NET7,
+            &sc(WALLET),
+            &ScSymbol("revoke".try_into().unwrap()),
+            &[addr(CONTRACT), addr(OWNER)],
+            &SALT,
+        );
+        let relay = relay_job(&rf, &rf);
+        let (_, _, margs) = ua_ops(ScVal::Void)
+            .into_iter()
+            .find(|o| o.1 == "mtx_mandate_pay")
+            .unwrap();
+        let mandate = json!({"payload": payload(inv(WALLET, "mtx_mandate_pay", margs, vec![])),
+            "from": FROM, "signature": sig(), "contract": WALLET, "extra": {}});
+        for (name, op, i) in [
+            ("pay", pay.clone(), 4),
+            ("pay_meta", pay_meta, 5),
+            ("relay", relay, 7),
+            ("mtx_mandate_pay", mandate, 5),
+        ] {
+            assert_eq!(
+                vu(&at(op.clone(), i, now + 600, json!(now + 600))),
+                Ok(now + 600),
+                "{name}: equal"
+            );
+            assert_eq!(
+                vu(&at(op.clone(), i, now + 600, json!(now + 300))),
+                Ok(now + 300),
+                "{name}: narrows"
+            );
+            let e = vu(&at(op, i, now + 300, json!(now + 600))).unwrap_err();
+            assert!(
+                e.starts_with("BAD_PAYLOAD") && e.contains("valid_until"),
+                "{name}: {e}"
+            );
+        }
+        // required, after now, at most 3,600 s later, whatever the signed argument
+        for bad in [Value::Null, json!(0), json!(now), json!(now + 3_601)] {
+            assert!(
+                vu(&at(pay.clone(), 4, u64::MAX, bad.clone())).is_err(),
+                "{bad}"
+            );
+        }
+        // `transfer` signs no deadline: `op.valid_until` alone
+        let transfer = json!({"payload": payload(inv(CONTRACT, "transfer", vec![addr(FROM), addr(WALLET), i128v(1)], vec![])),
+            "from": FROM, "signature": sig(), "contract": CONTRACT, "valid_until": now + 600, "extra": {}});
+        assert_eq!(vu(&transfer), Ok(now + 600));
+    }
+
     /// The node's job kinds (S15): `ua_metatx`, `call`, and `signed_op` / none for the native jobs; anything else is refused.
     #[test]
     fn soroban_unknown_job_kind_refused() {
         let p = policy();
-        let pay = json!({"payload": payload(inv(CONTRACT, "pay", vec![addr(FROM), addr(WALLET), i128v(1), byt(&[3; 32]), ScVal::U64(1)], vec![])),
+        let pay = json!({"payload": payload(inv(CONTRACT, "pay", vec![addr(FROM), addr(WALLET), i128v(1), byt(&[3; 32]), ScVal::U64(u64::MAX)], vec![])),
             "from": FROM, "signature": sig(), "contract": CONTRACT, "valid_until": crate::submit::now() + 600, "extra": {}});
         for k in [None, Some("signed_op")] {
             assert_eq!(
@@ -8616,7 +8722,7 @@ mod tests {
         a.start_check().await.unwrap();
         assert_eq!(logged(&calls), ["relayers"], "logged, the lane starts");
 
-        let pay = json!({"payload": payload(inv(CONTRACT, "pay", vec![addr(FROM), addr(WALLET), i128v(1), byt(&[3; 32]), ScVal::U64(1)], vec![])),
+        let pay = json!({"payload": payload(inv(CONTRACT, "pay", vec![addr(FROM), addr(WALLET), i128v(1), byt(&[3; 32]), ScVal::U64(u64::MAX)], vec![])),
             "from": FROM, "signature": sig(), "contract": CONTRACT, "valid_until": crate::submit::now() + 600, "extra": {}});
         run_kind(&a, "signed_op", &pay).await.unwrap();
         assert_eq!(logged(&calls), ["pay", "SEND"]);
@@ -9832,7 +9938,7 @@ mod tests {
         }))
         .await;
         a.start_check().await.unwrap();
-        let pay = json!({"payload": payload(inv(CONTRACT, "pay", vec![addr(FROM), addr(WALLET), i128v(1), byt(&[3; 32]), ScVal::U64(1)], vec![])),
+        let pay = json!({"payload": payload(inv(CONTRACT, "pay", vec![addr(FROM), addr(WALLET), i128v(1), byt(&[3; 32]), ScVal::U64(u64::MAX)], vec![])),
             "from": FROM, "signature": sig(), "contract": CONTRACT, "valid_until": crate::submit::now() + 600, "extra": {}});
         let (external_pull, o) = fake_external_pull(Fake {
             jobs: vec![json!({"id": 7, "kind": "signed_op", "op": pay})],

@@ -174,8 +174,8 @@ refused by name, `FAMILY_NOT_SUPPORTED`, until its node computes the digest (its
 2026-11-22): the trait's default refuses, so no adapter inherits a client digest (the defect fixed 2026-11-22: the default
 took the client's field, so step 3's comparison could not fail and the intent was client-chosen). Step 4 reads the chain's registered tokens
 in the family's canonical form (refreshed every 30 s; none while the chain is paused). Steps 6–8 are the lane's own build on
-lane 0 (build and simulation, as the lane runs it again at lease): a refusal starting `BAD_SIGNATURE`, `RELAYER_NOT_OURS`
-or `TOKEN_NOT_SERVED` keeps that code, any other is `SIMULATION_REVERT` (422), an RPC failure `RPC_UNAVAILABLE` (503). Step
+lane 0 (build and simulation, as the lane runs it again at lease): a refusal starting `BAD_SIGNATURE`, `RELAYER_NOT_OURS`,
+`TOKEN_NOT_SERVED` or `BAD_PAYLOAD` (a JSON copy that differs from the signed field, [NODE-LANE-16](submit-lanes.md#NODE-LANE-16)) keeps that code, any other is `SIMULATION_REVERT` (422), an RPC failure `RPC_UNAVAILABLE` (503). Step
 9 inserts the `signed_op` row in `~gateway` (origin `gateway/gateway/<digest>`, `bus_scope = restricted`); a second
 submission of the same op answers `200` with the stored state. The family's lanes take these rows through the same calls as
 the pull path (poll, claim = the store's `queued → leased` CAS by the lane's label, report = the store's transition, restart
