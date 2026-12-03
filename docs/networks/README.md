@@ -474,12 +474,14 @@ The check is the bounded parsing algorithm of WebAuthn Level 3 (§5.8.1.2 of tha
 origin (EVM stores `originHash` = keccak(origin) in the key), then only the allowed suffixes. No client-supplied
 `typeIndex/challengeIndex` is needed; a browser that orders members differently fails closed.
 
-The shared vectors `smartcontracts/test/vectors/webauthn_kat.json` (accept cases in the Safari Level 2 and
-Chrome/Firefox Level 3 shapes; reject cases: `crossOrigin:true`, `topOrigin`, a member before `crossOrigin`,
-whitespace, an origin extended by a suffix, wrong rpIdHash, UV unset, high-s, the challenge of another digest) run in
-every family's test suite. Why: a page that can obtain an assertion for the rpId (sibling subdomain, related origin,
+Shared vectors (accept cases in the Safari Level 2 and Chrome/Firefox Level 3 shapes; reject cases: `crossOrigin:true`,
+`topOrigin`, a member before `crossOrigin`, whitespace, an origin extended by a suffix, wrong rpIdHash, UV unset, high-s, the
+challenge of another digest) run in every family's test suite: PLANNED (no shared file exists yet; each family's tests carry
+these cases inline). Why: a page that can obtain an assertion for the rpId (sibling subdomain, related origin,
 delegated iframe) would otherwise sign any op; a cross-origin iframe yields assertions that carry the RP's origin.
-Status: BUILT on EVM and Aptos, on NEAR and on Algorand; SPECIFIED for the strict grammar and exact origin on Sui, Soroban, GRAM and Solana and
+Status: BUILT on EVM and Aptos, on NEAR, on Algorand, and on Soroban (round `soroban-ua-gaps`: the registry and new
+`SmartKeyAccount` deployments; an account deployed earlier keeps its old check); SPECIFIED for the strict grammar and exact
+origin on Sui, GRAM and Solana and
 for rpIdHash/origin/UV/low-s on Cosmos ([NET-COS-03](cosmos.md#NET-COS-03)).
 
 Client side: WebAuthn returns a **DER** signature and authenticators do not enforce low-s, so the client decodes DER
