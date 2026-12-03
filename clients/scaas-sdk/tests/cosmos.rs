@@ -25,9 +25,10 @@ use serde_json::{json, Value};
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
-/// The chain's first block hash, 0x11 × 32 (`FamilyParams::Cosmos`'s `genesis`, CometBFT's hex), at height 1, and the word
-/// derived from it (`chain_uid`, NET-ALL-22: `deploybook.py chain-uid-family cosmos 11…11`). The fake serves no block read:
-/// its endpoints are this chain by the chain id, the chain profile constant (the first block's probe: scaas-rpc's tests).
+/// The chain's first block hash, 0x11 × 32 (`FamilyParams::Cosmos`'s `genesis`, CometBFT's hex), at height `INITIAL`, and the
+/// word derived from it (`chain_uid`, NET-ALL-22: `deploybook.py chain-uid-family cosmos 11…11`; the word is over the hash, not
+/// the height). The fake serves that block at `INITIAL` only (REST `blocks/<INITIAL>`, base64), so a probe of another height
+/// leaves the identity unread (review T1-1: the SDK hands the profile's `initial_height`, never 1).
 const UID: &str = "0x95ce1d2398f5f7f04592059ef0145abe21db8c8f1250cca57e61064e1d6820b6";
 const GENESIS: &str = "1111111111111111111111111111111111111111111111111111111111111111";
 const CHAIN: &str = "scaas-local-1";
@@ -41,6 +42,8 @@ const OSMO_ALICE: &str = "osmo1qurswpc8qurswpc8qurswpc8qurswpc8mg52kn";
 /// 0x01 × 32 with a padding bit set, its checksum right (a decoder refuses it)
 const PADDED: &str = "wasm1qyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyq3dmzs3f";
 const H: u64 = 7_000;
+/// The chain's `initial_height` (not 1: a chain restarted from an exported genesis)
+const INITIAL: u64 = 4_242;
 
 /// One fake gateway's state.
 #[derive(Clone)]
@@ -57,8 +60,8 @@ struct Node {
     raw: Option<Vec<u8>>,
     /// the heights the balance reads named
     heights: Vec<Option<u64>>,
-    /// the block at the initial height (1): its hash (REST `blocks/1`, base64); `None`: not served (a pruned gateway's error)
-    first: Option<[u8; 32]>,
+    /// the first block: its height and its hash (REST `blocks/<height>`, base64)
+    first: (u64, [u8; 32]),
 }
 
 type Fake = Arc<Mutex<Node>>;
@@ -72,7 +75,7 @@ fn node() -> Fake {
         moved: None,
         raw: None,
         heights: vec![],
-        first: None,
+        first: (INITIAL, [0x11; 32]),
     };
     n.native.insert(ALICE.into(), json!("2500000"));
     n.cw.insert((USDC.into(), ALICE.into()), json!("5000000"));
@@ -98,8 +101,8 @@ fn answer(n: &mut Node, path: &str, head: &str) -> (u16, Vec<u8>) {
         ["cosmos", "base", "tendermint", "v1beta1", "blocks", "latest"] => {
             ok(json!({"block": {"header": {"height": n.height.to_string()}}}))
         }
-        ["cosmos", "base", "tendermint", "v1beta1", "blocks", "1"] if n.first.is_some() => {
-            let h = base64::engine::general_purpose::STANDARD.encode(n.first.unwrap());
+        ["cosmos", "base", "tendermint", "v1beta1", "blocks", h] if h == n.first.0.to_string() => {
+            let h = base64::engine::general_purpose::STANDARD.encode(n.first.1);
             ok(json!({"block_id": {"hash": h}}))
         }
         ["cosmos", "bank", "v1beta1", "balances", a, "by_denom"] => {
@@ -171,7 +174,7 @@ fn params(rest: &[&str], policy: scaas_rpc::Policy) -> FamilyParams {
         denom: DENOM.into(),
         prefix: "wasm".into(),
         genesis: GENESIS.into(),
-        initial_height: 1,
+        initial_height: INITIAL,
     }
 }
 
@@ -317,7 +320,7 @@ async fn cosmos_holder_and_token_forms() {
             denom: denom.into(),
             prefix: "wasm".into(),
             genesis: GENESIS.into(),
-            initial_height: 1,
+            initial_height: INITIAL,
         });
         assert_eq!(code(open(p).await), "Argument", "{chain_id:?} {denom:?}");
     }
@@ -451,8 +454,7 @@ async fn cosmos_endpoint_of_another_chain_id_is_dropped() {
 #[tokio::test(flavor = "multi_thread")]
 async fn cosmos_endpoint_of_another_first_block_is_dropped() {
     let (other, good) = (node(), node());
-    other.lock().unwrap().first = Some([0xab; 32]);
-    good.lock().unwrap().first = Some([0x11; 32]);
+    other.lock().unwrap().first.1 = [0xab; 32];
     let (uo, ug) = (up(&other).await, up(&good).await);
     assert_eq!(code(balances(&[&uo], ALICE).await), "EndpointAllFailed");
     let r = balances(&[&uo, &ug], ALICE).await.unwrap();
