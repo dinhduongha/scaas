@@ -5886,13 +5886,15 @@ async fn offchain_stack_vf(chain_id: u64, vf: u64) -> OffchainStack {
         .await;
     to.register_scoped(&rpc, registry, &deployer, token, key_a, pop)
         .await;
-    let uid = pr
+    // NET-ALL-22: the word derived from block 0's hash and the chain id, the one the registry and the token hold
+    let g = pr
         .get_block_by_number(0.into())
         .await
         .unwrap()
         .unwrap()
         .header
         .hash;
+    let uid = B256::from(scaas_ua::chain_uid(&g.0, chain_id));
     OffchainStack {
         _anvil: anvil,
         rpc,

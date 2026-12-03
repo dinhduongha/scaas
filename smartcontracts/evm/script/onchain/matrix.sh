@@ -20,7 +20,8 @@
 #                             MATRIX_DEPLOY=1
 # DEPLOY_SET: the deploy set of a book with sets (owner 2026-11-16: one chain, two deploy sets), default the book's default
 # set mldsa-off; DEPLOY_SET_UNKNOWN / DEPLOY_SET_MISSING stop the target.
-# Books by the chain's key (NET-EVM-13, script/deploybook.py: chain-uids.json by (chain id, genesis hash); a chain not in
+# Books by the chain's key (NET-EVM-13, script/deploybook.py: chain-uids.json by the chain_uid derived from block 0 and the
+# chain id, NET-ALL-22; a chain not in
 # it needs DEPLOY_NAME), DEPLOY_JSON = deployments/<key>.json, RELEASES_JSON = deployments/<key>-releases.json; a book
 # still named by chain id stops the target (BOOK_OLD_NAME: rename it).
 # ONCHAIN_PQZ: precompile (the node answers OP_SELFTEST), offchain (only the OFFCHAIN group), off (no PQ group).

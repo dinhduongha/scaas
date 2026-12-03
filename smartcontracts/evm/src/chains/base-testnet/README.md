@@ -1,7 +1,7 @@
 # Base Sepolia (`base-testnet`)
 
-Public EVM testnet. Row `base-testnet` of [`chain-uids.json`](../../../chain-uids.json): chain id **84532**, chain_uid
-`0x0dcc9e089e30b90ddfc55be9a37dd15bc551aeee999d2e2b51414c54eaf934e4`, network `testnet`. A chain is (chainId, chain_uid) (NET-ALL-22).
+Public EVM testnet. Row `base-testnet` of [`chain-uids.json`](../../../chain-uids.json): chain id **84532**, genesis hash
+`0x0dcc9e089e30b90ddfc55be9a37dd15bc551aeee999d2e2b51414c54eaf934e4`, chain_uid `0x415ef799b2f0309fe752bbd697a1debde492994586384d5c4aca3e50dbba4a6a` (derived, NET-ALL-22), network `testnet`.
 
 **EVM tier** ([NET-EVM-20](../../../../../docs/networks/evm.md#NET-EVM-20), owner 2026-11-26): Tier 2: deployable once the chain raises its code size. Block 120 M, every kind fits; `osaka`, runtime 24,576 B (controller classification, owner may move it).
 

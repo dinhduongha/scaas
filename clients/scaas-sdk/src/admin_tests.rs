@@ -71,7 +71,9 @@ async fn setup() -> (Arc<Sdk>, KeyRef, Value) {
             text(&v["ops"]["AuditorConsent"]["domains"]["zether"]["domain"]["verifyingContract"]);
         c.domains
             .insert(zether, ("SCaaS ZetherToken".into(), salt.clone()));
-        c.genesis = salt.clone();
+        // vector-pinned (chain-uid-derived T6): chain_uid is the vectors' salt, which no genesis derives: no block 0, the
+        // endpoint names its checkpoint
+        c.no_block_0 = true;
         // structures.json context A's registry, generation 1 (`predecessor() == 0`): a native auditor's consent domain
         c.answers.push((
             REGISTRY.into(),
@@ -106,16 +108,19 @@ async fn setup() -> (Arc<Sdk>, KeyRef, Value) {
         disabled_kinds: vec![],
         family_params: None,
     };
-    let sdk = Sdk::open(SdkConfig {
-        chain_profiles: vec![chain_profile],
-        store: MemoryStore::new(),
-        authenticator: None,
-        rp_id: None,
-        runtime: RuntimeChoice::Adopt(tokio::runtime::Handle::current()),
-        limits: Limits::default(),
-        clock: Some(Arc::new(|| 1_800_000_000)),
-        gas_tables: vec![],
-    })
+    let sdk = Sdk::open_with_checkpoints(
+        SdkConfig {
+            chain_profiles: vec![chain_profile],
+            store: MemoryStore::new(),
+            authenticator: None,
+            rp_id: None,
+            runtime: RuntimeChoice::Adopt(tokio::runtime::Handle::current()),
+            limits: Limits::default(),
+            clock: Some(Arc::new(|| 1_800_000_000)),
+            gas_tables: vec![],
+        },
+        fake_chain::checkpoints(&[&url]),
+    )
     .await
     .unwrap();
     let seed = sdk

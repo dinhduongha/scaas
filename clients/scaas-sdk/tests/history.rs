@@ -11,7 +11,7 @@
 #[path = "common/fake_chain.rs"]
 mod fake_chain;
 
-use fake_chain::{fake, hash_of, keccak_hex, serve, Fake, CHAIN_ID};
+use fake_chain::{fake, hash_of, keccak_hex, serve, uid, Fake, CHAIN_ID};
 use scaas_sdk::account::AddWatch;
 use scaas_sdk::vault::{ImportWords, MemoryStore, SecureStore};
 use scaas_sdk::wallet::Cursor;
@@ -49,10 +49,8 @@ async fn chain(n: usize, fin: u64) -> (Fake, String) {
         g.head = fin;
         g.finalized = fin;
         for i in 0..n {
-            g.tokens.insert(
-                token_addr(i),
-                (format!("T{i}"), format!("T{i}"), 0, hash_of(0)),
-            );
+            g.tokens
+                .insert(token_addr(i), (format!("T{i}"), format!("T{i}"), 0, uid()));
             g.balances.insert(token_addr(i), 1_000);
         }
     }
@@ -65,7 +63,7 @@ async fn open(url: &str, n: usize, store: Arc<dyn SecureStore>, limits: Limits) 
         key: "local".into(),
         family: Family::Evm,
         chain_id: Some(CHAIN_ID),
-        chain_uid: hash_of(0),
+        chain_uid: uid(),
         rpc: vec![EndpointConfig {
             url: url.into(),
             class: scaas_rpc::Class::Named,

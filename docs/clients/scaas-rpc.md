@@ -55,11 +55,23 @@ T13 point 6 and S16: `the_first_endpoint_is_identity_checked_too`, `a_wrong_chai
 T15–T22 (`the_failover_drops_another_network_and_skips_an_endpoint_behind` per family), Cosmos's REST gateways by `node_info`'s network (T21) and its first CometBFT endpoint by `status`'s `node_info.network`; endpoint 0's own reads, outside the failover, in every family too (T24.8: `<family>_endpoint_0_of_another_network_answers_no_read`); lifted from the node,
 [submit-lanes.md](../node/submit-lanes.md#rpc-failover), and [NET-ALL-22](../networks/README.md#NET-ALL-22)). Before any endpoint,
 the first included, answers its first read, its identity is read and compared with the configuration: EVM and Hedera
-`eth_chainId` and the block 0 hash (the pinned `chain_uid`, else the first endpoint's block 0); another family its network id where
-the RPC exposes it, else the chain profile constant (NET-ALL-22). Equal: kept for the process. Different: the endpoint is dropped from
+`eth_chainId` and the block 0 hash, derived with the chain id into `chain_uid` ([NET-ALL-22](../networks/README.md#NET-ALL-22),
+BUILT 2026-12-02) and compared with the pinned `chain_uid`, else with the first endpoint's; another family its network id where
+the RPC exposes it, else the chain profile constant (NET-ALL-22; BUILT 2026-12-03, plan chain-uid-derived T7b, UNAUDITED: two
+more identities are read where the endpoint serves them, when the consumer configures the identity (the SDK's chain profile;
+the node configures none in this round): Cosmos the block hash at the chain profile's `initial_height` on both lists, CometBFT
+`block?height=` (hex) and REST `blocks/<initial_height>` (base64), as 32 decoded bytes (`Cosmos::with_genesis`; an endpoint whose answer
+states that the block is below its lowest height, `height <h> is not available, lowest height is <b>` with `b > h` in
+CometBFT's `error.data` or with the gateway's `code` 2, leaves the chain id; one whose head is below `initial_height`, CometBFT
+by `status`, the gateway by `code` 3 and its latest block, is dropped; any other error is unread; review T2-1, 2026-12-03), GRAM the zero-state id of TON Center v2 `getMasterchainInfo`'s `init`, every
+endpoint the first included (`Ton::with_zero_state`; no v2, a 404, leaves the rule before); tested on answers
+recorded from public networks, the GRAM localnet end-to-end run later, owner 2026-12-03). Equal: kept for the process. Different: the endpoint is dropped from
 every read, with one log line. Unreadable: that read fails over, the identity is asked again next time. An endpoint that serves
 no block 0 (a pruned node) is refused by name (`ChainIdentityUnreadable`), for the process, unless its list entry names a
-checkpoint (a block number and its hash) that it then matches; it is never trusted on the pinned `chain_uid` alone. `strict_majority` and every
+checkpoint (a block number and its hash) that it then matches; it is never trusted on the pinned `chain_uid` alone. On that
+checkpoint path nothing is derived: the pool takes the pin as the `chain_uid`, so a raw block 0 hash pinned there is not
+refused by the pool (the node and the SDK name a checkpoint in tests only; a consumer that builds its own endpoint list
+with a checkpoint pins the derived word itself). `strict_majority` and every
 read that feeds a decryption ([CLI-RPC-06](#CLI-RPC-06)) need a pinned `chain_uid` (`Argument` otherwise).
 
 ## 3. Reads

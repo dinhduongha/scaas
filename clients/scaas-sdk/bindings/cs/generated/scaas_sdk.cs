@@ -23156,7 +23156,9 @@ class FfiConverterTypeCaps: FfiConverterRustBuffer<Caps> {
 /// EVM and Hedera
 /// </param>
 /// <param name="ChainUid">
-/// `0x` + 64 hex (NET-ALL-24): every SCaaS EIP-712 domain's salt, pinned on every connection
+/// `0x` + 64 hex (NET-ALL-24): every SCaaS EIP-712 domain's salt, pinned on every connection; NET-ALL-22's word, derived
+/// from the chain's identity: EVM and Hedera from block 0's hash and `chain_id` (the pool checks it); every other family from
+/// the identity `family_params` names, checked at `Sdk::open`
 /// </param>
 /// <param name="Gateways">
 /// scaas-node gateways; empty: no gateway path on this chain
@@ -23195,9 +23197,9 @@ class FfiConverterTypeCaps: FfiConverterRustBuffer<Caps> {
 /// the reviewed wrapped tokens a `UAWrapOrder` may mint (`Expect::WrapOrder`'s list; `DexNotListed` for another)
 /// </param>
 /// <param name="FamilyParams">
-/// the family data a non-EVM read needs beyond the fields above (spec §8.7 rule 2), release data as the rest; `None` on a
-/// family that needs none. Params of another family than `family`, or a field out of its form, are `Argument` at
-/// `Sdk::open`
+/// the family data a non-EVM read needs beyond the fields above (spec §8.7 rule 2), release data as the rest, with the
+/// chain's identity (NET-ALL-22); `None` on an EVM chain profile only. Params of another family than `family`, a field out of
+/// its form, or none on a non-EVM chain profile are `Argument` at `Sdk::open`
 /// </param>
 /// <param name="L1Fee">
 /// the chain's L1 data fee model of a self-relay quote (plan T38, spec §27.3; T26 B2-1): `OpStack` on Base, Celo and OP
@@ -23228,7 +23230,9 @@ internal record ChainProfile (
     /// </summary>
     ulong? ChainId, 
     /// <summary>
-    /// `0x` + 64 hex (NET-ALL-24): every SCaaS EIP-712 domain's salt, pinned on every connection
+    /// `0x` + 64 hex (NET-ALL-24): every SCaaS EIP-712 domain's salt, pinned on every connection; NET-ALL-22's word, derived
+    /// from the chain's identity: EVM and Hedera from block 0's hash and `chain_id` (the pool checks it); every other family from
+    /// the identity `family_params` names, checked at `Sdk::open`
     /// </summary>
     string ChainUid, 
     EndpointConfig[] Rpc, 
@@ -23284,9 +23288,9 @@ internal record ChainProfile (
     /// </summary>
     string[] Wrappers, 
     /// <summary>
-    /// the family data a non-EVM read needs beyond the fields above (spec §8.7 rule 2), release data as the rest; `None` on a
-    /// family that needs none. Params of another family than `family`, or a field out of its form, are `Argument` at
-    /// `Sdk::open`
+    /// the family data a non-EVM read needs beyond the fields above (spec §8.7 rule 2), release data as the rest, with the
+    /// chain's identity (NET-ALL-22); `None` on an EVM chain profile only. Params of another family than `family`, a field out of
+    /// its form, or none on a non-EVM chain profile are `Argument` at `Sdk::open`
     /// </summary>
     FamilyParams? FamilyParams, 
     /// <summary>
@@ -36975,22 +36979,27 @@ class FfiConverterTypeFamily: FfiConverterRustBuffer<Family> {
 internal record FamilyParams {
     
     /// <summary>
-    /// Cosmos: the chain id the gateways' `node_info` must name (the identity a Cosmos node answers; `chain_uid` stays the
-    /// chain profile's 32-byte network id), the REST gateways with their policy (the chain profile's `rpc` are the CometBFT endpoints),
-    /// the native denom and the bech32 prefix of the chain's addresses
+    /// Cosmos: the chain id the endpoints' `node_info` must name, the REST gateways with their policy (the chain profile's `rpc`
+    /// are the CometBFT endpoints), the native denom, the bech32 prefix of the chain's addresses, and the chain's identity: the
+    /// hash of its first block (`genesis`, 64 hex digits as CometBFT writes it, either case, no `0x`) at `initial_height` (1 or
+    /// more; not 1 on a chain restarted from an exported genesis), from which `chain_uid` is derived (NET-ALL-22, checked at
+    /// `Sdk::open`) and which both lists' endpoints must serve at that height where they serve it
     /// </summary>
     public record Cosmos (
         string ChainId,
         EndpointConfig[] Rest,
         Policy RestPolicy,
         string Denom,
-        string Prefix
+        string Prefix,
+        string Genesis,
+        ulong InitialHeight
     ) : FamilyParams {}
     
     /// <summary>
-    /// Aptos: the chain id ledger info must name (`aptos_framework::chain_id`, 1 to 255; the identity an Aptos node answers)
-    /// and the `scaas` package's address, whose view `meta::account_of(owner)` gives the Account an owner's tokens are in
-    /// (NET-APT-05), as `0x` + 64 lowercase hex (AIP-40's long form)
+    /// Aptos: the chain id ledger info must name (`aptos_framework::chain_id`, 1 to 255; the identity an Aptos node answers,
+    /// its one byte the identity `chain_uid` is derived from, NET-ALL-22, checked at `Sdk::open`) and the `scaas` package's
+    /// address, whose view `meta::account_of(owner)` gives the Account an owner's tokens are in (NET-APT-05), as `0x` + 64
+    /// lowercase hex (AIP-40's long form)
     /// </summary>
     public record Aptos (
         byte ChainId,
@@ -36999,15 +37008,18 @@ internal record FamilyParams {
     
     /// <summary>
     /// Solana: the `scaas` program's id (base58 of 32 bytes), under which an owner's SCaaS Account is the `["acct", owner]`
-    /// program address (`ua-rs` `families::solana`); the cluster's identity is its genesis hash, `chain_uid`'s 32 bytes
+    /// program address (`ua-rs` `families::solana`), and the cluster's identity, its genesis hash (`getGenesisHash`, base58 of
+    /// 32 bytes), from which `chain_uid` is derived (NET-ALL-22, checked at `Sdk::open`)
     /// </summary>
     public record Solana (
-        string Program
+        string Program,
+        string Genesis
     ) : FamilyParams {}
     
     /// <summary>
-    /// Soroban: the network passphrase its RPC endpoints name (`getNetwork`; its SHA-256 is `chain_uid`, checked at `Sdk::open`)
-    /// and the XLM SAC contract (`C…`), pinned, whose balance entry is a `C…` holder's native XLM (never derived here)
+    /// Soroban: the network passphrase its RPC endpoints name (`getNetwork`; its SHA-256, the network id, is the identity
+    /// `chain_uid` is derived from, NET-ALL-22, checked at `Sdk::open`) and the XLM SAC contract (`C…`), pinned, whose balance
+    /// entry is a `C…` holder's native XLM (never derived here)
     /// </summary>
     public record Soroban (
         string Passphrase,
@@ -37015,13 +37027,42 @@ internal record FamilyParams {
     ) : FamilyParams {}
     
     /// <summary>
+    /// NEAR: the network's genesis hash (`status` → `genesis_hash`, base58 of 32 bytes), the identity its endpoints name and
+    /// `chain_uid` is derived from (NET-ALL-22, checked at `Sdk::open`)
+    /// </summary>
+    public record Near (
+        string Genesis
+    ) : FamilyParams {}
+    
+    /// <summary>
+    /// Algorand: the network's genesis hash (`/v2/transactions/params` → `genesis-hash`, base64 of 32 bytes), the identity its
+    /// endpoints name and `chain_uid` is derived from (NET-ALL-22, checked at `Sdk::open`)
+    /// </summary>
+    public record Algorand (
+        string Genesis
+    ) : FamilyParams {}
+    
+    /// <summary>
     /// Sui: the GraphQL endpoints the reads go to, with their policy (public fullnodes refuse JSON-RPC, docs/networks/sui.md
-    /// §14; the chain profile's `rpc` are the JSON-RPC endpoints), each named by `chain_uid`, the genesis checkpoint's digest, whose
-    /// 32 bytes in base58 `chainIdentifier` must answer
+    /// §14; the chain profile's `rpc` are the JSON-RPC endpoints), and the network's identity, its genesis checkpoint's digest
+    /// (`genesis_checkpoint`, base58 of 32 bytes), which each endpoint's `chainIdentifier` must answer and from which
+    /// `chain_uid` is derived (NET-ALL-22, checked at `Sdk::open`)
     /// </summary>
     public record Sui (
         EndpointConfig[] Graphql,
-        Policy GraphqlPolicy
+        Policy GraphqlPolicy,
+        string GenesisCheckpoint
+    ) : FamilyParams {}
+    
+    /// <summary>
+    /// GRAM (TON): the network's identity, its masterchain zero state's root hash and file hash (`zero_state_root`,
+    /// `zero_state_file`, base64 of 32 bytes each, as GRAM's configuration and TON Center v2 `getMasterchainInfo` → `init`
+    /// write them), from which `chain_uid` is derived (NET-ALL-22, checked at `Sdk::open`) and which an endpoint serving that
+    /// read must answer
+    /// </summary>
+    public record Ton (
+        string ZeroStateRoot,
+        string ZeroStateFile
     ) : FamilyParams {}
     
     /// <summary>
@@ -37053,7 +37094,9 @@ class FfiConverterTypeFamilyParams : FfiConverterRustBuffer<FamilyParams>{
                     FfiConverterSequenceTypeEndpointConfig.INSTANCE.Read(stream),
                     FfiConverterTypePolicy.INSTANCE.Read(stream),
                     FfiConverterString.INSTANCE.Read(stream),
-                    FfiConverterString.INSTANCE.Read(stream)
+                    FfiConverterString.INSTANCE.Read(stream),
+                    FfiConverterString.INSTANCE.Read(stream),
+                    FfiConverterUInt64.INSTANCE.Read(stream)
                 );
             case 2:
                 return new FamilyParams.Aptos(
@@ -37062,6 +37105,7 @@ class FfiConverterTypeFamilyParams : FfiConverterRustBuffer<FamilyParams>{
                 );
             case 3:
                 return new FamilyParams.Solana(
+                    FfiConverterString.INSTANCE.Read(stream),
                     FfiConverterString.INSTANCE.Read(stream)
                 );
             case 4:
@@ -37070,11 +37114,25 @@ class FfiConverterTypeFamilyParams : FfiConverterRustBuffer<FamilyParams>{
                     FfiConverterString.INSTANCE.Read(stream)
                 );
             case 5:
-                return new FamilyParams.Sui(
-                    FfiConverterSequenceTypeEndpointConfig.INSTANCE.Read(stream),
-                    FfiConverterTypePolicy.INSTANCE.Read(stream)
+                return new FamilyParams.Near(
+                    FfiConverterString.INSTANCE.Read(stream)
                 );
             case 6:
+                return new FamilyParams.Algorand(
+                    FfiConverterString.INSTANCE.Read(stream)
+                );
+            case 7:
+                return new FamilyParams.Sui(
+                    FfiConverterSequenceTypeEndpointConfig.INSTANCE.Read(stream),
+                    FfiConverterTypePolicy.INSTANCE.Read(stream),
+                    FfiConverterString.INSTANCE.Read(stream)
+                );
+            case 8:
+                return new FamilyParams.Ton(
+                    FfiConverterString.INSTANCE.Read(stream),
+                    FfiConverterString.INSTANCE.Read(stream)
+                );
+            case 9:
                 return new FamilyParams.Substrate(
                     FfiConverterSequenceTypeEndpointConfig.INSTANCE.Read(stream),
                     FfiConverterTypePolicy.INSTANCE.Read(stream),
@@ -37094,22 +37152,36 @@ class FfiConverterTypeFamilyParams : FfiConverterRustBuffer<FamilyParams>{
                     + FfiConverterSequenceTypeEndpointConfig.INSTANCE.AllocationSize(variant_value.Rest)
                     + FfiConverterTypePolicy.INSTANCE.AllocationSize(variant_value.RestPolicy)
                     + FfiConverterString.INSTANCE.AllocationSize(variant_value.Denom)
-                    + FfiConverterString.INSTANCE.AllocationSize(variant_value.Prefix);
+                    + FfiConverterString.INSTANCE.AllocationSize(variant_value.Prefix)
+                    + FfiConverterString.INSTANCE.AllocationSize(variant_value.Genesis)
+                    + FfiConverterUInt64.INSTANCE.AllocationSize(variant_value.InitialHeight);
             case FamilyParams.Aptos variant_value:
                 return 4
                     + FfiConverterUInt8.INSTANCE.AllocationSize(variant_value.ChainId)
                     + FfiConverterString.INSTANCE.AllocationSize(variant_value.Package);
             case FamilyParams.Solana variant_value:
                 return 4
-                    + FfiConverterString.INSTANCE.AllocationSize(variant_value.Program);
+                    + FfiConverterString.INSTANCE.AllocationSize(variant_value.Program)
+                    + FfiConverterString.INSTANCE.AllocationSize(variant_value.Genesis);
             case FamilyParams.Soroban variant_value:
                 return 4
                     + FfiConverterString.INSTANCE.AllocationSize(variant_value.Passphrase)
                     + FfiConverterString.INSTANCE.AllocationSize(variant_value.XlmSac);
+            case FamilyParams.Near variant_value:
+                return 4
+                    + FfiConverterString.INSTANCE.AllocationSize(variant_value.Genesis);
+            case FamilyParams.Algorand variant_value:
+                return 4
+                    + FfiConverterString.INSTANCE.AllocationSize(variant_value.Genesis);
             case FamilyParams.Sui variant_value:
                 return 4
                     + FfiConverterSequenceTypeEndpointConfig.INSTANCE.AllocationSize(variant_value.Graphql)
-                    + FfiConverterTypePolicy.INSTANCE.AllocationSize(variant_value.GraphqlPolicy);
+                    + FfiConverterTypePolicy.INSTANCE.AllocationSize(variant_value.GraphqlPolicy)
+                    + FfiConverterString.INSTANCE.AllocationSize(variant_value.GenesisCheckpoint);
+            case FamilyParams.Ton variant_value:
+                return 4
+                    + FfiConverterString.INSTANCE.AllocationSize(variant_value.ZeroStateRoot)
+                    + FfiConverterString.INSTANCE.AllocationSize(variant_value.ZeroStateFile);
             case FamilyParams.Substrate variant_value:
                 return 4
                     + FfiConverterSequenceTypeEndpointConfig.INSTANCE.AllocationSize(variant_value.Rpc)
@@ -37130,6 +37202,8 @@ class FfiConverterTypeFamilyParams : FfiConverterRustBuffer<FamilyParams>{
                 FfiConverterTypePolicy.INSTANCE.Write(variant_value.RestPolicy, stream);
                 FfiConverterString.INSTANCE.Write(variant_value.Denom, stream);
                 FfiConverterString.INSTANCE.Write(variant_value.Prefix, stream);
+                FfiConverterString.INSTANCE.Write(variant_value.Genesis, stream);
+                FfiConverterUInt64.INSTANCE.Write(variant_value.InitialHeight, stream);
                 break;
             case FamilyParams.Aptos variant_value:
                 stream.WriteInt(2);
@@ -37139,19 +37213,34 @@ class FfiConverterTypeFamilyParams : FfiConverterRustBuffer<FamilyParams>{
             case FamilyParams.Solana variant_value:
                 stream.WriteInt(3);
                 FfiConverterString.INSTANCE.Write(variant_value.Program, stream);
+                FfiConverterString.INSTANCE.Write(variant_value.Genesis, stream);
                 break;
             case FamilyParams.Soroban variant_value:
                 stream.WriteInt(4);
                 FfiConverterString.INSTANCE.Write(variant_value.Passphrase, stream);
                 FfiConverterString.INSTANCE.Write(variant_value.XlmSac, stream);
                 break;
-            case FamilyParams.Sui variant_value:
+            case FamilyParams.Near variant_value:
                 stream.WriteInt(5);
+                FfiConverterString.INSTANCE.Write(variant_value.Genesis, stream);
+                break;
+            case FamilyParams.Algorand variant_value:
+                stream.WriteInt(6);
+                FfiConverterString.INSTANCE.Write(variant_value.Genesis, stream);
+                break;
+            case FamilyParams.Sui variant_value:
+                stream.WriteInt(7);
                 FfiConverterSequenceTypeEndpointConfig.INSTANCE.Write(variant_value.Graphql, stream);
                 FfiConverterTypePolicy.INSTANCE.Write(variant_value.GraphqlPolicy, stream);
+                FfiConverterString.INSTANCE.Write(variant_value.GenesisCheckpoint, stream);
+                break;
+            case FamilyParams.Ton variant_value:
+                stream.WriteInt(8);
+                FfiConverterString.INSTANCE.Write(variant_value.ZeroStateRoot, stream);
+                FfiConverterString.INSTANCE.Write(variant_value.ZeroStateFile, stream);
                 break;
             case FamilyParams.Substrate variant_value:
-                stream.WriteInt(6);
+                stream.WriteInt(9);
                 FfiConverterSequenceTypeEndpointConfig.INSTANCE.Write(variant_value.Rpc, stream);
                 FfiConverterTypePolicy.INSTANCE.Write(variant_value.RpcPolicy, stream);
                 FfiConverterString.INSTANCE.Write(variant_value.Genesis, stream);

@@ -4052,6 +4052,7 @@ dependencies = [
  "p256",
  "scaas-profile",
  "scaas-rpc",
+ "scaas-sdk",
  "scaas-ua",
  "serde",
  "serde-wasm-bindgen",

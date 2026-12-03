@@ -60,28 +60,28 @@ struct T {
     seed: String,
 }
 
-async fn setup(registry: &str, genesis: Option<&str>) -> T {
-    setup_auth(registry, genesis, None, true).await
+/// `uid`: a vector row's chain_uid (vector-pinned, chain-uid-derived T6: no block 0, the endpoint names its checkpoint);
+/// `None`: the word the fake's block 0 derives (NET-ALL-22).
+async fn setup(registry: &str, uid: Option<&str>) -> T {
+    setup_auth(registry, uid, None, true).await
 }
 
 async fn setup_auth(
     registry: &str,
-    genesis: Option<&str>,
+    uid: Option<&str>,
     authenticator: Option<Arc<dyn crate::platform::Authenticator>>,
     pinned_reads: bool,
 ) -> T {
     let chain = fake();
-    if let Some(g) = genesis {
-        chain.lock().unwrap().genesis = g.into();
-    }
+    chain.lock().unwrap().no_block_0 = uid.is_some();
     let url = serve(chain.clone()).await;
     let chain_profile = ChainProfile {
         key: "local".into(),
         family: Family::Evm,
         chain_id: Some(CHAIN_ID),
-        chain_uid: chain.lock().unwrap().genesis.clone(),
+        chain_uid: uid.map_or_else(fake_chain::uid, String::from),
         rpc: vec![EndpointConfig {
-            url,
+            url: url.clone(),
             class: scaas_rpc::Class::Named,
             label: None,
             auth: None,
@@ -106,7 +106,7 @@ async fn setup_auth(
         disabled_kinds: vec![],
         family_params: None,
     };
-    let sdk = Sdk::open(SdkConfig {
+    let config = SdkConfig {
         chain_profiles: vec![chain_profile],
         store: MemoryStore::new(),
         authenticator,
@@ -115,8 +115,11 @@ async fn setup_auth(
         limits: Limits::default(),
         clock: None,
         gas_tables: vec![],
-    })
-    .await
+    };
+    let sdk = match uid {
+        Some(_) => Sdk::open_with_checkpoints(config, fake_chain::checkpoints(&[&url])).await,
+        None => Sdk::open(config).await,
+    }
     .unwrap();
     let sec = |s: &str| {
         Arc::new(SecretBytes::from_zeroizing(Zeroizing::new(s.as_bytes().to_vec())).unwrap())
@@ -1064,8 +1067,8 @@ async fn msig_auditor_pqz_consent() {
     let token = "0x5ca00000000000000000000000000000000000a3";
     {
         let mut c = t.chain.lock().unwrap();
-        let g = c.genesis.clone();
-        c.domains.insert(token.into(), ("SCaaS PqzToken".into(), g));
+        c.domains
+            .insert(token.into(), ("SCaaS PqzToken".into(), fake_chain::uid()));
     }
     let wallet = Wallet::from_mnemonic(REPO, "").unwrap();
     let id_of = |i: u32| hex(&wallet.ua_key(FNDSA512, 0, i).unwrap().ua().unwrap());

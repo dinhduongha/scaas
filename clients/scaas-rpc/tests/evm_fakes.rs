@@ -19,7 +19,7 @@ fn list(urls: &[&str], timeout_ms: u64, slow_ms: u64) -> NodeList {
 
 /// The node's pool for chain 296 (shared head and failover total), pinned to [`genesis`].
 fn node_pool(urls: &[&str]) -> EvmPool {
-    node_pool_with(urls, Some(genesis()), Shared::default(), 30_000, 120_000)
+    node_pool_with(urls, Some(uid()), Shared::default(), 30_000, 120_000)
 }
 
 fn node_pool_with(
@@ -36,7 +36,7 @@ fn node_pool_with(
 
 /// The SDK's pool: every endpoint identity-checked.
 fn sdk_pool(urls: &[&str], timeout_ms: u64) -> EvmPool {
-    EvmPool::connect(list(urls, timeout_ms, timeout_ms), 296, Some(genesis())).unwrap()
+    EvmPool::connect(list(urls, timeout_ms, timeout_ms), 296, Some(uid())).unwrap()
 }
 
 fn five() -> Bytes {
@@ -315,14 +315,14 @@ async fn chain_reads_fail_over_on_transport_errors_never_on_a_revert() {
     let shared = Shared::default();
     let lane = node_pool_with(
         &[DOWN, &level],
-        Some(genesis()),
+        Some(uid()),
         shared.clone(),
         30_000,
         120_000,
     );
     let venue = node_pool_with(
         &[DOWN, &level],
-        Some(genesis()),
+        Some(uid()),
         shared.clone(),
         30_000,
         120_000,
@@ -520,7 +520,7 @@ async fn each_log_span_has_its_own_timeout() {
         ))
         .await
     }
-    let c = |url: &str| node_pool_with(&[url], Some(genesis()), Shared::default(), 1_000, 120_000);
+    let c = |url: &str| node_pool_with(&[url], Some(uid()), Shared::default(), 1_000, 120_000);
     let t = std::time::Instant::now();
     let logs = c(&slow(400).await)
         .logs_since(Address::ZERO, B256::ZERO, 10_000)
@@ -659,7 +659,7 @@ async fn a_hung_endpoint_and_the_block_gas_read_fail_over() {
         "control"
     );
     let quick = |urls: &[&str], read: u64, simulate: u64| {
-        node_pool_with(urls, Some(genesis()), Shared::default(), read, simulate)
+        node_pool_with(urls, Some(uid()), Shared::default(), read, simulate)
     };
     let two = quick(&[&stuck, &good], 500, 500);
     let got = tokio::time::timeout(std::time::Duration::from_secs(20), call(&two)).await;
@@ -776,9 +776,12 @@ async fn an_aborted_execution_is_transport() {
     );
 }
 
+/// NET-ALL-22: the chain's `chain_uid` is the word derived from block 0's hash and the pool's chain id (296 here); no pin: that
+/// word is the chain's; a pin that is another word, the raw block 0 among them, is refused (the raw pin named as such).
 #[tokio::test]
-async fn chain_uid_is_block_zero_and_a_wrong_pin_is_refused() {
+async fn chain_uid_is_derived_from_block_zero_and_a_raw_pin_is_refused() {
     let g = B256::repeat_byte(0x42);
+    let w = B256::from(scaas_ua::chain_uid(&g.0, 296));
     let b = block(0x2760215, g);
     let url = serve(axum::Router::new().route(
         "/",
@@ -794,9 +797,34 @@ async fn chain_uid_is_block_zero_and_a_wrong_pin_is_refused() {
     ))
     .await;
     let c = |u: &str, pin| node_pool_with(&[u], pin, Shared::default(), 30_000, 120_000);
-    assert_eq!(c(&url, None).uid().await.unwrap(), g);
-    assert_eq!(c(&url, Some(g)).uid().await.unwrap(), g);
-    assert!(c(&url, Some(B256::repeat_byte(1))).uid().await.is_err());
+    assert_eq!(
+        c(&url, None).uid().await.unwrap(),
+        w,
+        "no pin: the derived word"
+    );
+    assert_eq!(c(&url, Some(w)).uid().await.unwrap(), w);
+    let e = c(&url, Some(g)).uid().await.unwrap_err().to_string();
+    assert!(
+        e.contains(&format!(
+            "endpoint 0 is not chain 296: the pin is the raw block 0 hash; chain_uid is the derived word {w:#x} (NET-ALL-22)"
+        )),
+        "{e}"
+    );
+    let e = c(&url, Some(B256::repeat_byte(1)))
+        .uid()
+        .await
+        .unwrap_err()
+        .to_string();
+    assert!(
+        e.contains(&format!("its block 0 {g:#x} derives {w:#x}, not chain_uid"))
+            && !e.contains("raw block 0"),
+        "{e}"
+    );
+    assert_ne!(
+        B256::from(scaas_ua::chain_uid(&g.0, 1)),
+        w,
+        "the chain id is part of the word"
+    );
     let pruned = serve(axum::Router::new().route(
         "/",
         axum::routing::post(|axum::Json(r): axum::Json<Value>| async move {
@@ -817,10 +845,46 @@ async fn chain_uid_is_block_zero_and_a_wrong_pin_is_refused() {
         .unwrap_err();
     assert!(e.to_string().contains("ChainIdentityUnreadable"), "{e}");
     assert!(c(&pruned, None).uid().await.is_err());
-    let d = c(DOWN, Some(g));
+    let d = c(DOWN, Some(w));
     assert!(
         d.uid().await.is_err() && d.uid().await.is_err(),
         "unreachable: not trusted, not kept"
+    );
+}
+
+/// NET-ALL-22, `same_chain` without a pin: a second endpoint that serves endpoint 0's block 0 is kept, before `uid` ran (its
+/// block 0 against endpoint 0's, raw against raw) and after (the word `uid` kept, derived from it); one of another block 0 is
+/// dropped. Endpoint 0 answers block 0 and fails every other read, so each call reaches endpoint 1.
+#[tokio::test]
+async fn an_unpinned_pool_keeps_an_endpoint_of_the_same_block_zero() {
+    let (busy, _) =
+        fake_rpc(|_| json!({"error": {"code": -32000, "message": "header not found"}})).await;
+    let answer = |_: &Value| json!({"result": format!("0x{:064x}", 5)});
+    let (same, _) = fake_rpc(answer).await;
+    let (other, _) = fake_rpc_on(answer, 296, B256::repeat_byte(0x61)).await;
+    let c = |u: &str| node_pool_with(&[&busy, u], None, Shared::default(), 30_000, 120_000);
+    let before = c(&same);
+    assert_eq!(
+        call(&before).await.unwrap(),
+        five(),
+        "before uid: raw against raw"
+    );
+    let after = c(&same);
+    assert_eq!(after.uid().await.unwrap(), uid());
+    assert_eq!(
+        call(&after).await.unwrap(),
+        five(),
+        "after uid: the kept word"
+    );
+    assert!(
+        call(&c(&other)).await.is_err(),
+        "another block 0, before uid"
+    );
+    let other_after = c(&other);
+    other_after.uid().await.unwrap();
+    assert!(
+        call(&other_after).await.is_err(),
+        "another block 0, after uid"
     );
 }
 
@@ -878,7 +942,7 @@ fn strict(urls: &[&str]) -> EvmPool {
     EvmPool::connect(
         NodeList::new(e, Policy::StrictMajority, 5_000, 5_000, 20_000).unwrap(),
         296,
-        Some(genesis()),
+        Some(uid()),
     )
     .unwrap()
 }
@@ -1476,7 +1540,7 @@ async fn final_from_a_discovered_first_endpoint_is_not_terminal() {
     let p = EvmPool::connect(
         NodeList::new(e, Policy::Failover, 2_000, 2_000, 5_000).unwrap(),
         296,
-        Some(genesis()),
+        Some(uid()),
     )
     .unwrap();
     let s = p.tx_state(ID, FROM, 3, depth(1)).await.unwrap();
@@ -1715,7 +1779,7 @@ async fn an_endpoint_without_block_0_is_refused_unless_it_names_a_checkpoint() {
         EvmPool::connect(
             NodeList::new(vec![e], Policy::Failover, 2_000, 2_000, 5_000).unwrap(),
             296,
-            Some(genesis()),
+            Some(uid()),
         )
         .unwrap()
     };
@@ -2003,11 +2067,7 @@ async fn a_block_0_gone_after_the_identity_is_never_trusted_on_the_pin() {
     let c = |u: &str| sdk_pool(&[u], 2_000);
     let e = c(&flaky(false).await).uid().await.unwrap_err();
     assert!(e.to_string().contains("ChainIdentityUnreadable"), "{e}");
-    assert_eq!(
-        c(&flaky(true).await).uid().await.unwrap(),
-        genesis(),
-        "control"
-    );
+    assert_eq!(c(&flaky(true).await).uid().await.unwrap(), uid(), "control");
 }
 
 /// scaas-sdk T13b ruling 5: `simulate_value` sends the value with the call and the estimate (a payable path costs what it costs;

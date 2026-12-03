@@ -40,6 +40,20 @@ pub fn cast(args: &[&str]) -> String {
     String::from_utf8(out.stdout).unwrap().trim().to_string()
 }
 
+/// The chain's `chain_uid` at `rpc` (NET-ALL-22): the word its block 0 hash and chain id derive (`scaas_ua::chain_uid`).
+pub fn chain_uid_at(rpc: &str) -> String {
+    let g = cast(&["block", "0", "--field", "hash", "--rpc-url", rpc]);
+    let id: u64 = cast(&["chain-id", "--rpc-url", rpc]).parse().unwrap();
+    let g: Vec<u8> = (0..32)
+        .map(|i| u8::from_str_radix(&g[2 + 2 * i..4 + 2 * i], 16).unwrap())
+        .collect();
+    let w = scaas_ua::chain_uid(&g.try_into().unwrap(), id);
+    format!(
+        "0x{}",
+        w.iter().map(|x| format!("{x:02x}")).collect::<String>()
+    )
+}
+
 /// An `anvil` (stopped on drop) on a port the OS gave as free, ready to answer as chain 31337 while the child is alive; its
 /// URL. Never a computed port: another node of the machine (another agent's `anvil`, the testnet stack) is never asked.
 pub async fn anvil() -> (Anvil, String) {

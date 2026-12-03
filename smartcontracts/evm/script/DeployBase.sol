@@ -107,7 +107,7 @@ contract ReleaseProbe {
 abstract contract DeployBase is DeployBook {
     /// @notice CREATE2 salt of every contract: `DEPLOY_SALT` env, default `keccak256("scaas.deploy.v1")`.
     bytes32 internal salt;
-    /// @notice The chain's genesis hash (`DeployBook._chainUid`).
+    /// @notice The chain's `chain_uid`, derived from the RPC's block 0 hash and chain id (`DeployBook._chainUid`).
     bytes32 internal uid;
     /// @notice `DEPLOY_ZETHER` env (default false): also deploy the Zether stack (`_deployZether`, any chain
     ///         but Hedera; owner ruling 2026-10-31).
@@ -489,7 +489,10 @@ abstract contract DeployBase is DeployBook {
         releasesWrite = vm.envOr("RELEASES_WRITE", false);
         bool listedUid;
         (chainSiblings, listedUid) = _chainUidListed();
-        require(chainSiblings == 0 || listedUid, "chain_uid is not chain-uids.json's for this chain id (NET-ALL-22)");
+        require(
+            chainSiblings == 0 || listedUid,
+            "chain_uid is not chain-uids.json's derived word for this chain id (NET-ALL-22)"
+        );
         require(
             CREATE2_FACTORY.code.length != 0,
             "no deterministic CREATE2 deployer at 0x4e59b44847b379578588920ca78fbf26c0b4956c (runbook NET-EVM-05)"
@@ -554,7 +557,6 @@ abstract contract DeployBase is DeployBook {
         internal
         returns (OpenFactory f)
     {
-        _requireKindHere("OpenFactory", uid); // NET-ALL-25 (C18), where the factory is created (review P3-1)
         if (deployZether) {
             require(!isHedera, "DEPLOY_ZETHER: not on Hedera (ZetherLayer refuses a Hedera env)");
             (bool bls,) = _precompiles(); // fail before deploying anything (CTR-ZTH-52: the only chain requirement)
@@ -709,7 +711,6 @@ abstract contract DeployBase is DeployBook {
     ///         `pqchat_topics`, `pqchat_tree` (CTR-CHAT-26), `pqchat_tree_views`, `pqchat_tree_members` (owner 2026-11-24).
     ///         **UNAUDITED.**
     function _deployPqChat(OpenFactory f, address reg) internal {
-        _requireKindHere("PqChat", uid); // NET-ALL-25 (C18), where PqChat is created (review P3-1)
         address topics = _module("PqChatTopics.sol:PqChatTopics", abi.encode(address(f)), 3, 0);
         address tree = _module("PqChatTree.sol:PqChatTree", abi.encode(address(f)), 3, 0); // CTR-CHAT-26
         address views = _module("PqChatTreeViews.sol:PqChatTreeViews", abi.encode(address(f)), 3, 0); // owner 2026-11-24
@@ -741,7 +742,6 @@ abstract contract DeployBase is DeployBook {
     ///         no UA when the notice period lets it be created now (JSON `pqvault_instance`; else created after the notice period
     ///         by anyone). JSON `pqvault_implementation`. **UNAUDITED.**
     function _deployPqVault(OpenFactory f, address reg) internal {
-        _requireKindHere("PqVault", uid); // NET-ALL-25 (C18), where PqVault is created (review P3-1)
         IFactoryToken.Env memory e;
         e.registry = reg;
         e.params = new bytes32[](1);
@@ -1044,13 +1044,13 @@ abstract contract DeployBase is DeployBook {
     }
 
     /// @notice Chain-neutral spec §3.1, §3.3 (Fable P1-1): this chain's values, once, the registrar's transaction on the
-    ///         factory: `chain_uid` (the RPC's genesis hash, `_chainUid`), the notice period, the router, and a reference block (the head's parent and
-    ///         its hash as this chain's RPC reports it; `_setup` checked the genesis hash against `chain-uids.json`), so the transaction is void on a sibling with the same chain id;
+    ///         factory: `chain_uid` (derived from the RPC's block 0 hash and chain id, `_chainUid`), the notice period, the router, and a reference block (the head's parent and
+    ///         its hash as this chain's RPC reports it; `_setup` checked the derived word against `chain-uids.json`), so the transaction is void on a sibling with the same chain id;
     ///         `NO_REF_BLOCK=true` on a chain whose `BLOCKHASH` is not its own block's (a pseudo-blockhash). `forge script`
     ///         without `--broadcast` is the dry run (the same call by `eth_call` against the RPC). On a chain id
     ///         `chain-uids.json` lists more than once (siblings), the run stops after this step until `SIBLINGS_CONFIGURED`
     ///         is set: the operator configures every sibling, each with its own reference, before any other registrar
-    ///         transaction on any of them. Then the gate: the factory's `chainUid()` the genesis hash, its address and the
+    ///         transaction on any of them. Then the gate: the factory's `chainUid()` the derived word, its address and the
     ///         registrar's code hash the release list's.
     function _configureChain(OpenFactory f, address registrar) internal {
         uint256 ref = vm.envOr("NO_REF_BLOCK", false) || block.number < 2 ? 0 : block.number - 1;
@@ -1310,7 +1310,6 @@ abstract contract DeployBase is DeployBook {
     }
 
     function _deployUARegistry(address smartKeyAccountImpl, bool isHedera) internal returns (UARegistry reg) {
-        _requireKindHere("UARegistry", uid); // NET-ALL-25: UAMsigUpdate and the scoped keys bind chain_uid, no chain id
         require(txGasCap != 0, "TX_GAS_CAP: the chain's per-transaction gas cap from the deploy book (owner X1)");
         (bool bls, bool bnG2) = _precompiles();
         (bool pqz, bool[3] memory ml) = _pqPrecompiles();
@@ -1478,7 +1477,6 @@ abstract contract DeployBase is DeployBook {
     ///         `0x0142` where a predecessor enables it, the book's `gen_verify_only` kinds. A kind no predecessor enables (an
     ///         ordinary later-generation kind) is not built in this mode. **UNAUDITED.**
     function _deployUARegistryGen(string memory book, address ska) internal returns (UARegistry reg) {
-        _requireKindHere("UARegistry", uid); // NET-ALL-25, as _deployUARegistry: before the book is read
         UARegistry pred = UARegistry(vm.parseJsonAddress(book, ".ua_registry"));
         address latest = vm.keyExistsJson(book, ".ua_registry_latest")
             ? vm.parseJsonAddress(book, ".ua_registry_latest")
@@ -2142,7 +2140,8 @@ abstract contract DeployBase is DeployBook {
         return f.createToken(IOpenFactory.TokenKind.NORMAL, 1, abi.encode(c), tokenSalt);
     }
 
-    /// @notice The deploy gate (CTR-GEN-05): `chainUid()` of the deployed contract equals the RPC's genesis hash.
+    /// @notice The deploy gate (CTR-GEN-05): `chainUid()` of the deployed contract equals the chain's `chain_uid`, the word
+    ///         derived from the RPC's block 0 hash and chain id.
     function _gate(address c) internal view {
         (bool ok, bytes memory ret) = c.staticcall(abi.encodeWithSignature("chainUid()"));
         require(ok && ret.length == 32 && abi.decode(ret, (bytes32)) == uid, "chainUid() gate");

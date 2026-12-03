@@ -20223,6 +20223,8 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           restPolicy: dco_decode_policy(raw[3]),
           denom: dco_decode_String(raw[4]),
           prefix: dco_decode_String(raw[5]),
+          genesis: dco_decode_String(raw[6]),
+          initialHeight: dco_decode_u_64(raw[7]),
         );
       case 1:
         return FamilyParams_Aptos(
@@ -20230,18 +20232,31 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           package: dco_decode_String(raw[2]),
         );
       case 2:
-        return FamilyParams_Solana(program: dco_decode_String(raw[1]));
+        return FamilyParams_Solana(
+          program: dco_decode_String(raw[1]),
+          genesis: dco_decode_String(raw[2]),
+        );
       case 3:
         return FamilyParams_Soroban(
           passphrase: dco_decode_String(raw[1]),
           xlmSac: dco_decode_String(raw[2]),
         );
       case 4:
+        return FamilyParams_Near(genesis: dco_decode_String(raw[1]));
+      case 5:
+        return FamilyParams_Algorand(genesis: dco_decode_String(raw[1]));
+      case 6:
         return FamilyParams_Sui(
           graphql: dco_decode_list_endpoint_config(raw[1]),
           graphqlPolicy: dco_decode_policy(raw[2]),
+          genesisCheckpoint: dco_decode_String(raw[3]),
         );
-      case 5:
+      case 7:
+        return FamilyParams_Ton(
+          zeroStateRoot: dco_decode_String(raw[1]),
+          zeroStateFile: dco_decode_String(raw[2]),
+        );
+      case 8:
         return FamilyParams_Substrate(
           rpc: dco_decode_list_endpoint_config(raw[1]),
           rpcPolicy: dco_decode_policy(raw[2]),
@@ -27478,12 +27493,16 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
         var var_restPolicy = sse_decode_policy(deserializer);
         var var_denom = sse_decode_String(deserializer);
         var var_prefix = sse_decode_String(deserializer);
+        var var_genesis = sse_decode_String(deserializer);
+        var var_initialHeight = sse_decode_u_64(deserializer);
         return FamilyParams_Cosmos(
           chainId: var_chainId,
           rest: var_rest,
           restPolicy: var_restPolicy,
           denom: var_denom,
           prefix: var_prefix,
+          genesis: var_genesis,
+          initialHeight: var_initialHeight,
         );
       case 1:
         var var_chainId = sse_decode_u_8(deserializer);
@@ -27491,7 +27510,8 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
         return FamilyParams_Aptos(chainId: var_chainId, package: var_package);
       case 2:
         var var_program = sse_decode_String(deserializer);
-        return FamilyParams_Solana(program: var_program);
+        var var_genesis = sse_decode_String(deserializer);
+        return FamilyParams_Solana(program: var_program, genesis: var_genesis);
       case 3:
         var var_passphrase = sse_decode_String(deserializer);
         var var_xlmSac = sse_decode_String(deserializer);
@@ -27500,13 +27520,28 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           xlmSac: var_xlmSac,
         );
       case 4:
+        var var_genesis = sse_decode_String(deserializer);
+        return FamilyParams_Near(genesis: var_genesis);
+      case 5:
+        var var_genesis = sse_decode_String(deserializer);
+        return FamilyParams_Algorand(genesis: var_genesis);
+      case 6:
         var var_graphql = sse_decode_list_endpoint_config(deserializer);
         var var_graphqlPolicy = sse_decode_policy(deserializer);
+        var var_genesisCheckpoint = sse_decode_String(deserializer);
         return FamilyParams_Sui(
           graphql: var_graphql,
           graphqlPolicy: var_graphqlPolicy,
+          genesisCheckpoint: var_genesisCheckpoint,
         );
-      case 5:
+      case 7:
+        var var_zeroStateRoot = sse_decode_String(deserializer);
+        var var_zeroStateFile = sse_decode_String(deserializer);
+        return FamilyParams_Ton(
+          zeroStateRoot: var_zeroStateRoot,
+          zeroStateFile: var_zeroStateFile,
+        );
+      case 8:
         var var_rpc = sse_decode_list_endpoint_config(deserializer);
         var var_rpcPolicy = sse_decode_policy(deserializer);
         var var_genesis = sse_decode_String(deserializer);
@@ -36144,6 +36179,8 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
         restPolicy: final restPolicy,
         denom: final denom,
         prefix: final prefix,
+        genesis: final genesis,
+        initialHeight: final initialHeight,
       ):
         sse_encode_i_32(0, serializer);
         sse_encode_String(chainId, serializer);
@@ -36151,13 +36188,16 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
         sse_encode_policy(restPolicy, serializer);
         sse_encode_String(denom, serializer);
         sse_encode_String(prefix, serializer);
+        sse_encode_String(genesis, serializer);
+        sse_encode_u_64(initialHeight, serializer);
       case FamilyParams_Aptos(chainId: final chainId, package: final package):
         sse_encode_i_32(1, serializer);
         sse_encode_u_8(chainId, serializer);
         sse_encode_String(package, serializer);
-      case FamilyParams_Solana(program: final program):
+      case FamilyParams_Solana(program: final program, genesis: final genesis):
         sse_encode_i_32(2, serializer);
         sse_encode_String(program, serializer);
+        sse_encode_String(genesis, serializer);
       case FamilyParams_Soroban(
         passphrase: final passphrase,
         xlmSac: final xlmSac,
@@ -36165,20 +36205,35 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
         sse_encode_i_32(3, serializer);
         sse_encode_String(passphrase, serializer);
         sse_encode_String(xlmSac, serializer);
+      case FamilyParams_Near(genesis: final genesis):
+        sse_encode_i_32(4, serializer);
+        sse_encode_String(genesis, serializer);
+      case FamilyParams_Algorand(genesis: final genesis):
+        sse_encode_i_32(5, serializer);
+        sse_encode_String(genesis, serializer);
       case FamilyParams_Sui(
         graphql: final graphql,
         graphqlPolicy: final graphqlPolicy,
+        genesisCheckpoint: final genesisCheckpoint,
       ):
-        sse_encode_i_32(4, serializer);
+        sse_encode_i_32(6, serializer);
         sse_encode_list_endpoint_config(graphql, serializer);
         sse_encode_policy(graphqlPolicy, serializer);
+        sse_encode_String(genesisCheckpoint, serializer);
+      case FamilyParams_Ton(
+        zeroStateRoot: final zeroStateRoot,
+        zeroStateFile: final zeroStateFile,
+      ):
+        sse_encode_i_32(7, serializer);
+        sse_encode_String(zeroStateRoot, serializer);
+        sse_encode_String(zeroStateFile, serializer);
       case FamilyParams_Substrate(
         rpc: final rpc,
         rpcPolicy: final rpcPolicy,
         genesis: final genesis,
         ss58Prefix: final ss58Prefix,
       ):
-        sse_encode_i_32(5, serializer);
+        sse_encode_i_32(8, serializer);
         sse_encode_list_endpoint_config(rpc, serializer);
         sse_encode_policy(rpcPolicy, serializer);
         sse_encode_String(genesis, serializer);

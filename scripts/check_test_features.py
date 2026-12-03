@@ -23,11 +23,12 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 GUARDED = ("scaas-ua", "zether-prover", "pqz-ffi", "scaas-ct", "scaas-sdk", "scaas-profile")
-TEST = ("vectors", "hazmat", "test-hooks")
+TEST = ("vectors", "hazmat", "test-hooks", "test-fixtures")
 
 
 def is_test(f):
-    """A test feature: `vectors`, `hazmat`, `test-hooks` (user-profiles spec §7.5: the test KDF set and hooks), or a
+    """A test feature: `vectors`, `hazmat`, `test-hooks` (user-profiles spec §7.5: the test KDF set and hooks),
+    `test-fixtures` (chain-uid-derived T6: the SDK's checkpoint opener of the vector-pinned suites), or a
     `xcheck-<family>` (plan T42: a chain crate as a third cross-check, tests and
     CI only, never default, never in a release build)."""
     return f in TEST or f.startswith("xcheck-")
@@ -282,6 +283,16 @@ def main():
         f"positive control (graph): clients/scaas-sdk with test-hooks forced: {len(forced)} findings, the three crates found: {ok}"
     )
     bad += [] if ok else ["positive control (graph, scaas-sdk test-hooks) failed"]
+    # chain-uid-derived T6: the SDK's `test-fixtures` (the vector-pinned suites' checkpoint opener) ships in no artifact, and
+    # forced it is found in the SDK
+    forced = check_graph("clients/scaas-sdk", ["--features", "test-fixtures"])
+    ok = "test-fixtures" not in shipped("clients/scaas-sdk")[1].split(",") and any(
+        'scaas-sdk feature "test-fixtures"' in x for x in forced
+    )
+    print(
+        f"positive control (graph): clients/scaas-sdk with test-fixtures forced: {len(forced)} findings, the SDK found: {ok}"
+    )
+    bad += [] if ok else ["positive control (graph, scaas-sdk test-fixtures) failed"]
     # T15m: the ua-rs row is not vacuous: its own `vectors` forced is found
     forced = check_graph("clients/ua-rs", ["--features", "vectors"])
     ok = "clients/ua-rs" in rows and any('scaas-ua feature "vectors"' in x for x in forced)

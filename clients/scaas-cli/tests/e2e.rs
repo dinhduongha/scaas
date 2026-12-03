@@ -16,7 +16,7 @@
 #[path = "../../scaas-sdk/tests/common/anvil.rs"]
 mod anvil_chain;
 
-use anvil_chain::{anvil, cast, deploy, funded_holder, REPO};
+use anvil_chain::{anvil, cast, chain_uid_at, deploy, funded_holder, REPO};
 use serde_json::{json, Value};
 use std::io::Write;
 use std::process::{Command, Output, Stdio};
@@ -83,11 +83,11 @@ async fn cli_pay_on_anvil() {
         &[("DEMO_SUPPLY", "1000000000000"), ("DEMO_HOLDER", &holder)],
     );
     let token = dep["demo_token"].as_str().unwrap().to_ascii_lowercase();
-    let uid = cast(&["block", "0", "--field", "hash", "--rpc-url", rpc]);
-    // the SDK e2e's chain profile: Depth(0) (anvil mines a block per transaction), the measured mtxPay row (no native-key row in
-    // the table yet)
-    // and the chain's transaction row (its per-byte calldata gas), which every quote reads since T26 B2-1 (the SDK e2e's
-    // `with_tx`)
+    let uid = chain_uid_at(rpc); // the derived word (NET-ALL-22)
+                                 // the SDK e2e's chain profile: Depth(0) (anvil mines a block per transaction), the measured mtxPay row (no native-key row in
+                                 // the table yet)
+                                 // and the chain's transaction row (its per-byte calldata gas), which every quote reads since T26 B2-1 (the SDK e2e's
+                                 // `with_tx`)
     let gas = scaas_sdk::GasRows {
         base: vec![
             scaas_sdk::GasBase {

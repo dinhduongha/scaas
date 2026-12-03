@@ -174,8 +174,11 @@ CREATE TABLE chain (
   max_valid_for_secs INTEGER NOT NULL DEFAULT 3600,               -- job accept step 5, /v1/gateway, mesh accept
   max_inflight INTEGER NOT NULL DEFAULT 16,                       -- per-lane in-flight depth (NODE-LANE-24, PLANNED)
   ua_registry TEXT, ua_registry_gen INTEGER,                      -- NULL = no UA routes
-  chain_uid TEXT,          -- '0x' + 64 hex, ≠ 0; EVM/Hedera genesis block hash, else the family's network id or a
-                           -- profile constant; required when ua_registry is set, and (SPECIFIED) on every EVM/Hedera
+  chain_uid TEXT,          -- '0x' + 64 hex, ≠ 0; NET-ALL-22's word. EVM/Hedera: derived from block 0 and the chain id and
+                           -- checked against the RPC (BUILT 2026-12-02). Other families:
+                           -- NET-ALL-22's non-EVM word when the profile sets one; the node neither derives nor checks it
+                           -- (its adapter compares `network`; the derivation is PLANNED with GET /v1/gateway).
+                           -- Required when ua_registry is set, and (SPECIFIED) on every EVM/Hedera
                            -- chain: the salt of every SCaaS EIP-712 domain (NODE-GW-07, NET-ALL-24)
   max_attempts INTEGER NOT NULL DEFAULT 5,                        -- NODE-LANE-14: attempt_count > it ⇒ dead ATTEMPTS_EXHAUSTED
   max_value_out TEXT NOT NULL DEFAULT '0',                        -- NODE-LANE-17, smallest native unit; GRAM profile 50000000
@@ -676,8 +679,10 @@ Also refused: an upgradeable program on a chain being activated ([NODE-STO-07](#
 two families ([NODE-LANE-20](submit-lanes.md#NODE-LANE-20)); `gateway_cors_origins` with gateway auth `bearer` or
 `hmac` ([NODE-GW-04](gateway.md#NODE-GW-04)); a private profile with `gossip = 1` or a policy `pool_visibility =
 open`; `submit` on `contract = "*"`; a mesh peer of class `private` without chains; `ua_registry` without `chain_uid`;
-(SPECIFIED) an EVM or Hedera chain without `chain_uid`, a `chain_uid` already used by another chain row, and a
-`chain_contract` row of kind `dex` whose `chainUid()` differs ([NODE-GW-07](gateway.md#NODE-GW-07)).
+a `chain_uid` already used by another EVM or Hedera chain row (`CHAIN_PAIR_TAKEN`, [NET-ALL-25](../networks/README.md#NET-ALL-25);
+BUILT 2026-12-02); (SPECIFIED, the store-backed target: until the store is built an unset one is derived from the RPC,
+[NODE-GW-07](gateway.md#NODE-GW-07) "Built") an EVM or Hedera chain without `chain_uid`, and a `chain_contract` row of kind `dex` whose
+`chainUid()` differs ([NODE-GW-07](gateway.md#NODE-GW-07)).
 
 ## 8. Immutable programs
 
