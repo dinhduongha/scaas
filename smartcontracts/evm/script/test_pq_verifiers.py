@@ -105,7 +105,45 @@ def vo_args_rows():
     assert rows2 == rows, "the rows do not depend on the candidates"
 
 
+def chain_draft_finds_row_by_derived_word():
+    """NET-ALL-22: the chain's row is found by its chain id and the word derived from block 0 (deploybook.row, as resolve);
+    a flagged row with no book is DRAFT_PROBE_UNCONFIRMED; the old match (chainUid == block 0) found no row and probed no
+    Draft. Twin: the real table has no such chain."""
+    import tempfile
+
+    import deploybook as d
+
+    g, evm0 = "0x" + "7e" * 32, d.EVM
+    t = json.load(open(os.path.join(evm0, "chain-uids.json")))
+    t["chains"].append(
+        {
+            "key": "draft-testnet",
+            "name": "d",
+            "chainId": 7625,
+            "network": "testnet",
+            "testnet": True,
+            "private": False,
+            "genesisHash": g,
+            "chainUid": d.chain_uid(g, 7625),
+            "probe_draft_precompiles": True,
+        }
+    )
+    with tempfile.TemporaryDirectory() as tmp:
+        json.dump(t, open(os.path.join(tmp, "chain-uids.json"), "w"))
+        d.EVM = tmp
+        try:
+            P.chain_draft(7625, g)
+        except SystemExit as e:
+            assert "DRAFT_PROBE_UNCONFIRMED" in str(e), str(e)
+        else:
+            raise AssertionError("the flagged row was not found")
+        finally:
+            d.EVM = evm0
+    assert P.chain_draft(7625, g) is False
+
+
 for t in (
+    chain_draft_finds_row_by_derived_word,
     vo_args_rows,
     draft_not_probed_by_default,
     draft_probed_under_flag_and_book,

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! Sui's balances (spec §8.7, Sui row; docs/networks/sui.md NET-SUI-03): through the params' GraphQL endpoints
-//! (`FamilyParams::Sui`; public fullnodes refuse JSON-RPC), each named by `chain_uid` (the genesis checkpoint's digest) in
-//! base58 against `chainIdentifier`. The set's height is the answering endpoint's latest checkpoint (a certified checkpoint is
+//! (`FamilyParams::Sui`; public fullnodes refuse JSON-RPC), each named by the params' `genesis_checkpoint` (base58) against
+//! `chainIdentifier`. The set's height is the answering endpoint's latest checkpoint (a certified checkpoint is
 //! final), and one query reads the whole set at it, every read pinned by `atCheckpoint` (pinned in the request: no retry), the
 //! answer's `checkpoint` naming it: the holder's `0x2::sui::SUI` `totalBalance` (MIST), and per listed token (a `Registry<T>`
 //! id) the object at the owner's `Account<T>` id, which `ua-rs` derives (`families::sui::account_of`, `derive_address`: no hash

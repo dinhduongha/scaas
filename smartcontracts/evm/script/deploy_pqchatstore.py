@@ -20,7 +20,8 @@ build, through the deterministic deployer 0x4e59b448…956c with salt 0, so one 
 The book is written from reads at the `finalized` block once the transaction's block is final (review P3-8): the send is
 decided at latest, the code hash and the probe's read taken at the final block; not final within the wait: CHATSTORE_SEND,
 no entry, and a rerun sends nothing.
-  CHATSTORE_BOOK         the chain's key (deploybook.py: chain-uids.json by (chainId, chain_uid), else DEPLOY_NAME).
+  CHATSTORE_BOOK         the chain's key (deploybook.py: chain-uids.json by the chain_uid derived from block 0 and the
+                         chain id, NET-ALL-22, else DEPLOY_NAME).
 The chain's key names both its chain profile (src/chains/<key>/chain-profile.json) and its book (deployments/<key>.json, the deploybook
 header, the entry under `PqChatStore`). Reads take the strict majority of the node list; a write sends the same signed bytes
 to every node (ARCH-POS-15). Signing is cast's (`cast mktx`, its wallet options after `--`, e.g. `--account <name>`), the
@@ -166,10 +167,11 @@ def _read(nodes, method, params, pick):
 def chain_key(nodes, env):
     """The chain's key and book header (deploybook.py)."""
     cid = _read(nodes, "eth_chainId", [], f.qty)
-    uid = _read(nodes, "eth_getBlockByNumber", ["0x0", False], lambda r: f.data(r["hash"]))
+    block0 = _read(nodes, "eth_getBlockByNumber", ["0x0", False], lambda r: f.data(r["hash"]))
     try:
-        key, name, net = deploybook.resolve(cid, uid, env)
-    except deploybook.BookError as e:
+        key, name, net = deploybook.resolve(cid, block0, env)
+        uid = deploybook.chain_uid(block0, cid)  # the header names the derived word (NET-ALL-22), not block 0
+    except (deploybook.BookError, ValueError) as e:
         raise StoreError(f"CHATSTORE_BOOK: {e}") from None
     return key, deploybook.header(key, name, cid, uid, net)
 

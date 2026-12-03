@@ -1262,6 +1262,756 @@ trust in its verifier) turns out unacceptable to an issuer and needs a token-pro
 
 **Source.** The Change: owner answers, 2026-11-30, to the questions of the PQZ spike ([research/2026-11-30-pqz-pool-hash.md](research/2026-11-30-pqz-pool-hash.md)) and the Zether spike ([research/2026-11-28-zether-anonymity.md](research/2026-11-28-zether-anonymity.md) §11).
 
+Change (owner 2026-12-01, the PQZ anonymity design's contract-layer review, `scratchpad/anonymity-contract-review-20261201-1324/`; status: SPECIFIED in the [PQZ contract layer](superpowers/specs/2026-11-30-pqz-anonymity-contract.md)):
+- **Regulated kinds 12 / 13 need not use `CHAIN_DERIVED`**: any association mode is allowed on them; a deposit then
+  follows the token's own sender and receiver rules (PQP-70). This replaces "`CHAIN_DERIVED` mandatory" above for the PQZ
+  design; the Zether design's kinds 10 / 11 keep `CHAIN_DERIVED` (its controller call 2, owner-confirmed 2026-11-30)
+  until the owner rules on them.
+- **`CHAIN_DERIVED` requires `ragequitMode = CREATOR`** (a creation check), so the label's depositor always has an exit
+  and "ragequit stays open" holds for a deposit made for another owner too (review A-2, option (a)).
+- **One sink key per chain and parameter set**, its seed without the token, stored once and shared by every pool token
+  of that set; no per-token sink key (review A-10, option (a)).
+- **A refused fee recipient at a deferred payment** (the link, step B; frozen or denied): it is paid nothing, the fee
+  goes to the payout's recipient, which receives the full value; nothing is burned and the payment lands (review A-11,
+  option (b)).
+- **`poolExclude` kept as specified**, under `CHAIN_DERIVED` only.
+
+Change (owner 2026-12-01, the same review's second set of answers; status: SPECIFIED in both designs' contract layers):
+- **Ruling 9, the Zether design too:** kinds 10 / 11 take any association mode, `CHAIN_DERIVED` requires `CREATOR`, and a
+  deposit is admitted by the token's own sender and receiver rules, as the PQZ design's kinds 12 / 13 (one rule on every
+  chain; replaces the Zether reading kept in the Change above).
+- **No terminal spend at a full tree**, in both designs: the tree holds 2^32 leaves (≈ 1.2 × 10^16 gas of inserts,
+  ≈ 74 years of full 60 M blocks), unreachable in practice; at a full tree deposits and withdraws revert `TreeFull` and
+  ragequit stays open, a stated limit; the mechanism (circuit gadget, record bit, SDK rule) and its tests are removed.
+- **Zether relay and sink, confirmed:** every Zether pool entry is a direct call, none on `mtxSelectors()` /
+  `_uaAllowed` (the hidden deposit's relayer paid by `t.beneficiaryUA`, the rest at fee 0); the sink keeps no aggregate
+  account, each deposit's own record `R` holding its credit.
+- **Layers and build order:** L0 core mathematics → L1 verification (the precompile, the verifier service; Zether:
+  EIP-2537, no layer of its own) → L2 contract → L3 `ua-rs` → L4 SDK → app cores → CLI, bindings, clients (ARCH-POS-22's
+  Change of the same day); build order (b), replacing (a): the contract layer is built after L0 and L1, with its
+  proof-carrying tests and the Zether verifying-key libraries from the start.
+
+Change (owner 2026-12-01, the PQZ and Zether anonymity designs' L0/L1 review; status: SPECIFIED in the PQZ core,
+verify and contract layers):
+- **The price calibration is a mandatory exit gate of L1**: the PQZ precompile's prices per relation, set and pool id
+  (`pool_calib`) are measured and checked against each relation's 2^24 ceiling before L2 is built; the owner schedules
+  the timing run (PQP-53).
+- **The sink key's seed takes the parameter set's own name**, not `SET_DIGEST` (which moves with gas pins and self-test
+  constants): one key per chain and parameter set (PQP-5), fixed before any vector is generated, with the vector
+  generation order stated (PQP-119).
+
+Change (controller, 2026-12-02, the PQZ anonymity contract layer's re-review; controller calls 57-61 of the PQZ
+spec's §17, the review's calls 48-52, the owner may override; owner: no; status: SPECIFIED in the
+[PQZ contract layer](superpowers/specs/2026-11-30-pqz-anonymity-contract.md)):
+- **The shared sink key is checked by the token** (call 57, review R2-A-1): `initialize` expands the key from its seed
+  (its own `chainUid`, the set's name) and refuses a pointer whose data hashes otherwise, `PoolSinkKeyMismatch()`. The
+  review's call 48 named a per-set constant written by the set generator; the seed carries `chainUid`, so the token
+  expands the key instead (under 1 M regular gas, no state [estimate]).
+- **A refused fee recipient at a deferred payment** (the Change of 2026-12-01 above, narrowed; call 58, review R2-A-2):
+  only the fee-recipient hook's decisions (frozen, not allowed, denied, not eligible) redirect the fee; an unavailable
+  or gas-starved compliance registry reverts the paying entry with nothing consumed.
+- **A redirected fee follows the payout's own path** (call 59, review R2-A-3): the payout's recipient passes the
+  receiver check at the paying entry, a step A's link included; a refusal holds the fee with the deferred payout
+  (ruling 16). An event names each redirect (review R2-A-7).
+- **Kinds 12 / 13 take the merged hidden withdraw** where PQP-3's conditions hold (`ALL`, no link, the Cauchy matrix,
+  `PRECOMPILE`, `n2304-kmax4096` or `n2048-kmax1024`); nothing else sends them to the two-step form (review R2-A-4).
+- **Step 1's relayed twin signs `UAPqzPoolDepositHidden`** (call 60, review R2-X-1); **the public deposit and the ASP
+  root are direct `call` rows** with no envelope (call 61, review R2-X-4).
+
+Change (controller, 2026-12-02, the anonymity `ua-rs` layers' review, `scratchpad/anonymity-uars-review-20261202-0029/`;
+controller call 62 of the PQZ spec's §17, the owner may override; owner: no; status: SPECIFIED in the
+[PQZ `ua-rs` layer](superpowers/specs/2026-11-30-pqz-anonymity-ua-rs.md#PQP-90)):
+- **The PQZ pool seed is keyed by the note owner's UA** (call 62, review U-1): `poolSeed = HKDF-SHA256(ikm = BIP-39
+  seed, salt = "scaas.ua.pq.v1", info = "scaas.pqz-pool.v1" ‖ ua, L = 32)`, the Zether design's rule (ZAP-53), one rule
+  in both designs, replacing the account and index in the info, which named no account and index per UA and let two
+  UAs on one seed issue the same address. For an `msig` UA the seed is the building or issuing member's, keyed by the
+  `msig`'s UA, as the opening KEM key of a scoped record (CLI-SGN-50); a restore rebuilds every address secret from the
+  mnemonic and the UA.
+
+Change (controller, 2026-12-02, the anonymity SDK layers' review, `scratchpad/anonymity-sdk-review-20261202-0823/`;
+controller calls 64-68 of the PQZ spec's §17, the owner may override; owner: no; status: SPECIFIED in the
+[PQZ SDK layer](superpowers/specs/2026-11-30-pqz-anonymity-sdk.md#PQP-92), the PQZ `ua-rs` layer and the node spec,
+and in the Zether design's own files for its side):
+- **The payee's payment KEM key travels in the payment request** (call 64, both designs; review P-3, Z-1): the request
+  carries the canonical 1,601-byte key as a fixed-length named field; the payer checks it against the request's
+  `kemPkHash` and reads nothing keyed by the payee while it builds; only the payee's own issuance check compares the key
+  with its registry record. A build-time read keyed by the payee would give a node the depositor-to-payee link the
+  chain hides. Restated by the owner 2026-12-02 (the O4 Change below, owner: yes): the payer reads nothing secret
+  keyed by the payee; public data keyed by the payee may be read.
+- **Unsigned pool entries at the gateway** (call 65, both designs; review X-1, X-2): the gateway's operation door takes
+  the pool entries that carry no signer as `call` jobs, the proof the authority; a node sends one only when the
+  entry's bound relayer names it and its fee meets its quote, after its simulation; the PQZ step 2, which pays no fee,
+  under the gateway's existing fee-0 rule. The Zether pool rows enter the node spec (NODE-GW-03, NODE-JOB-30).
+- **Which block a pool read uses** (call 66, both designs; review Z-2): the proof's root is read at the head, where the
+  30-root window and the chain refuse a stale or reorganised root and a refusal rebuilds the proof; a note is shown as
+  received only from final blocks (CLI-SDK-10).
+- **The Zether reference string** (call 67, Zether only; review X-4): the SDK fetches the final transcript, checks it
+  against the existing `POOL_TRANSCRIPT_SHA256` and derives the powers from it; no second pin.
+- **The tree arithmetic is exported by `ua-rs`** (call 68, both designs; review X-5): the root from the leaf pages, the
+  association root, an ASP list's root and the membership and exclusion paths are public calls of the facade, read
+  against the vectors' hash rows, and the SDK calls them; CLI-SDK-01 (no hash a byte format fixes in SDK code) is kept.
+- With them (not numbered calls; review P-1, X-9): the PQZ SDK's client behaviour toward the verifier service
+  (PQP-96 … PQP-105) follows the lean verifier service: no descriptor, sealing, padding or per-signer assertion bound;
+  a variable-length verifier member counts at VS-34's 64 KiB result bound, which at the maximum step-2 proof fits only
+  at `n2048-kmax1024` (16,581,528 against 2^24 alone; 17,406,872 at `n2304-kmax4096`) [computed], a stated limit put to
+  the owner; `NO_FITTING_PATH` is an SDK-local refusal.
+
+Change (owner 2026-12-02, the watch-only research note's options and questions; owner: yes; status: SPECIFIED in both
+designs' layers, the PQZ overview's ruling 17 and the Zether overview's ruling 14; no merged code: the L0 build
+branches predate it, `pqz-anonymity-build` with its plan's Tasks 1–5 and `zether-anonymity-build` with Tasks 1–9 and
+Task 10 uncommitted, built on the former relation and reworked as each plan's rework entry says, after the
+`core-l0-spec` PR is in `dev` (owner)):
+- **Watch-only is option O4: three key tiers in both pools.** A spend secret `ask`, its image `ak`, a nullifier key
+  `nk` (one per UA in PQZ, one per UA and token in Zether), the incoming view value `o = hash(ak, nk)` and a
+  diversifier `d_k` per address, with the address `a_k = hash(o, d_k)`. The **incoming view key** `(o, d_k)` sees the
+  notes delivered to the UA's addresses and issues payment requests, and under `LINEAGE` cannot see spends; the **full view key** adds
+  `ak` and `nk`, sees every spend, change and hidden amount, and cannot withdraw; the **spend key** is the withdraw
+  authority. The withdraw (public, step A, merged hidden; every Zether withdraw circuit) and the `LINEAGE` ragequit
+  prove the chain from `ask`: two more hashes (PQZ: tags 13 and 14, tag 3 now the address compression; Zether: tags
+  `AK` and `IVK`, `OWNER` taking `d_k`). Statements, records and entries are unchanged. (Amended by calls 112 and
+  113 below: each tier is a scoped handle, one `(o, d_k)` computing one address, `ask` the indispensable spend-secret
+  input; a Zether `LINEAGE` ragequit shows an incoming key's holder its delivered note's `nf` by the public index.
+  Read with call 118 below and the owner's option a of 2026-12-02 below: each tier's material is stated; any inference
+  from it plus public chain data and the deliveries and openings it can decrypt is possible; nothing further is claimed.)
+- **Q2:** the withdraw authority of the rule above and of PQZ ruling 4 and Zether ruling 5 reads "the zero-knowledge
+  proof of the spend secret alone", replacing "the proof of `nk`"; "only `nk` or the depositor's ragequit moves it"
+  reads "only the spend secret or the depositor's ragequit".
+- **Q3:** one PQZ view key covers every pool of the UA (a PQZ address carries no pool); a Zether view key is per token.
+- **Q4:** a view key never re-proves a pending step B or link; only the spend key proves (the derivations those proofs
+  need stay on the spend branch).
+- **Q5:** no change to CTR-PQZ-19's or CTR-ZTH-30's derivations: a view key does not see an own hidden deposit's
+  amount beyond what the chain gives.
+- **Q6:** no key version in the view branch: a view key is valid for ever and cannot be revoked (accepted).
+- **Q7:** no proof-based per-note disclosure now.
+- **Under `CREATOR` the incoming view key sees the received lines** (owner: yes, 2026-12-02, a stated limit, no
+  mechanism; review F-1 of the O4 review): it carries the payment KEM seeds, so it opens each delivery and holds each
+  received note's `ρ`, which under `CREATOR` gives the note's nullifier, its change secret and the change pad or mask;
+  the key so sees the spends, change values and hidden amounts of every line the UA received, to the line's end (the
+  creator's view); only the UA's own deposits stay hidden from it. The PQZ overview's ruling 17, the Zether
+  overview's ruling 14, both §12 texts and both tier tables (PQP-126, ZAP-87) state it. (Amended by call 110 below:
+  the whole line only for a note delivered with `passed = 1`; read with call 118 and the owner's option a of 2026-12-02
+  below: no table enumerates what follows from a received `ρ`; each overview lists known disclosures as examples.)
+- **Per-version incoming keys** (owner: yes, 2026-12-02, option 1 of review Z-1, both designs): a key hierarchy by
+  payment KEM version. `ivkSeed_v = KDF(ivkSeed, kemVersion)` and the address diversifier `d_k = F_{ivkSeed_v}(k)`
+  (`k ≥ 1`), the payment KEM keys from one root per UA and family with a seed per version below it (ZAP-54's path). Two
+  incoming keys: the shared one (the root `ivkSeed` and the KEM root: every version, so every token or pool, later
+  ones included; PQZ: Q3's one key over every pool) and a per-version one (`ivkSeed_v` and that version's KEM seed:
+  only the tokens or pools that use it). A wallet rule, the user's choice: for a key of token or pool `T` alone, the
+  wallet dedicates a KEM version to `T` (one `setPaymentKemKey`) and issues `T`'s payment requests under it; otherwise
+  every token shares a version and only the shared key exists. The registry shows how many versions a UA has, never
+  which token uses which. A Zether shared key (and the full key) opens the UA's deliveries on every Zether pool token
+  (a stated limit). No circuit, contract or delivery-record change; vectors for the new derivation (PQP-90, PQP-126,
+  ZAP-53, ZAP-54, ZAP-87, PQP-116, ZAP-77).
+- **Late dedication** (owner: yes, 2026-12-02, both designs, a stated limit): when a wallet dedicates a payment KEM
+  version to a token or pool `T` after `T` has already received under the shared version, the per-version key sees
+  `T`'s deliveries only from the dedication onward; the earlier ones stay under the shared version, and showing them
+  takes that version's key too, which opens every other token on it. Payment requests already issued for `T` under the
+  shared version stay usable (a request has no expiry or amount field; the payer reads no registry state for it) and
+  are delivered under it, so the user re-issues a request under the dedicated version to each payer; from the
+  dedication the wallet issues no new request for `T` under the shared version. No funds risk: the spend key and the
+  root view keys see every version. The export display shows the dedication point (block) and names the earlier
+  version that still covers `T`'s history. Default: dedicate at `T`'s first payment request when the user wants a
+  per-token key. Test: `T` moves from version 1 to 2; the version-2 key misses the deliveries before the point, the
+  root key sees all, an old version-1 request still lands and is recovered by the root key (PQP-126, PQP-114, PQP-117,
+  ZAP-87, ZAP-75, ZAP-78; both overviews' rulings 17 and 14).
+- **Published payment requests; call 64 restated** (owner: yes, 2026-12-02, both designs): a lookup by the payer is
+  not a privacy defect (a wallet may read many UAs' receiving data, cache it and spread its reads over its ARCH-POS-15
+  list; a read proves no payment). Call 64 now reads: the payer reads nothing secret keyed by the payee (no secret key
+  material); public data keyed by the payee (the public `kemPk`, a published request, registry records) may be read;
+  the SDK's "reads keyed by the reader's own UA only" becomes "reads nothing secret of another UA", which closes the
+  O4 review's R2-Z-4. Optionally a UA publishes in the registry, beside the payment KEM record, the full `kemPk` once
+  per version (already stored by `setPaymentKemKey`) and per token a request `(token, kemVersion, k, a_k)` by
+  `setPaymentRequest` (typed `UAPaymentRequestRecord` under `PURPOSE_PAYMENT_KEM`, anyone may send it, fee 0
+  allowed, write-once in publication order, views by count, page and latest), one transaction each; a payer then
+  pays with the payee's UA alone, reading both under the decryption-read rule and checking the key against its hash
+  and the record's chain word and token. Off-chain requests stay as they are: one request serves many payers and many
+  payments (no amount, no expiry) and may be public. With per-version keys a payment through a published request
+  falls under its version; a separate receiving channel uses its own dedicated version. No circuit or
+  delivery-record change (ZAP-54, ZAP-55, ZAP-56, ZAP-74, ZAP-75, ZAP-77, ZAP-87, PQP-80, PQP-90, PQP-92, PQP-112,
+  PQP-114, PQP-116, PQP-126; both overviews' rulings 17 and 14).
+- **Parameter sets:** SCaaS chains use `n2304-kmax4096`; `n2560-kmax16384` serves customer chains only, where the
+  PQZ hidden ragequit with an opening-token EOA verdict or an `OFFCHAIN` `mldsa65` verdict keeps ≈ 0.05 M under 2^24
+  after the chain [estimate]: a stated limit for customer chains, not a blocker. The Zether withdraw circuits stay under
+  2^14 (≈ 15.5 k gates at most [estimate]).
+
+Change (controller, 2026-12-02, the O4 review's second round, `scratchpad/anonymity-o4-review-20261202-1032/`; controller
+calls 70-72 of the PQZ spec's §17, the owner may override; owner: no; status: SPECIFIED in both designs' `ua-rs` and
+SDK layers, PQP-126, PQP-116, PQP-117, ZAP-87, ZAP-77, ZAP-78, ZAP-54):
+- **The root keys' reach on an `msig`** (call 70; review R2-Z-1): the shared and the full view key cover the payment
+  KEM versions made from the exporting seed, every one, later ones included; on an `msig` UA a version made from
+  another member's seed is outside them (a stated limit). The import checks every listed version whose `kemPkHash` the
+  carried root rebuilds, at least one, and shows the others as outside the key.
+- **Dedications fail closed** (call 71; review R2-Z-2): a wallet restored from the seed, and any handle without the
+  dedication list or whose list does not name the version, issue no payment request until the user has confirmed the
+  dedications (`KemDedicationsUnconfirmed`); a view-key export carries the dedication entries of its scope, so a view
+  handle refuses a request that breaks them.
+- **The rest of the round as proposed** (call 72; reviews R2-Z-3 … R2-X-2): a dedication keyed by `(ua, family,
+  version)` on every chain, the version number unused in every registry the wallet uses; a shared or full handle
+  re-reads the watched UA's version list at each scan under the decryption-read rule (public data, which the owner's
+  restatement of call 64 below allows); the Zether shared or full key's
+  reach on another `CREATOR` token named in full; the PQZ leaf rebuilt with `a_k` under the opening key's version; the
+  SDK's view-key rows and tests by tier and scope, the dedication refusals the SDK's, `ua-rs` carrying the entries.
+
+Change (controller, 2026-12-02, the O4 review's third round, `scratchpad/anonymity-o4-review-20261202-1032/fable-R3.md`;
+controller calls 73-78 of the PQZ spec's §17, under the owner's principle of lean specs (compute only what is needed,
+remove a mechanism rather than grow it); the owner may override; owner: no; status: SPECIFIED in ZAP-54, PQP-80, both
+designs' `ua-rs` and SDK layers, PQP-126, PQP-116, PQP-117, ZAP-87, ZAP-77, ZAP-78, NODE-GW-03, the `job-api.md` rows):
+- **A published request binds its order** (call 73; review R3-C-1): `UAPaymentRequestRecord` gains `uint32 seq`,
+  required equal to `paymentRequestCount(ua, family, token)` (`UAPaymentRequestSeq`), so a record signed and never
+  landed dies once another lands; the used-key slot and `UAPaymentRequestUsed` are dropped.
+- **No channel** (call 74; review R3-X-1): a dedication is token → version and covers every request for that token,
+  off-chain or published; a separate receiving channel is a token-dedicated version the user publishes under.
+- **The view-key wire form** (call 75; review R3-U-1): the `u16` count stays (the SDK's cap 1,024 entries), each entry
+  `(chainUid, token, version)`; the dedication point (the block at which the version's `setPaymentKemKey` landed)
+  and the list of earlier versions stay in the sealed store as display data only; custody role 3 stays.
+- **Confirming dedications** (call 76; review R3-S-1): one confirm call per design; versions the registry lists at
+  import that no carried entry names are shared; only a version first seen later waits for confirmation.
+- **A late dedication republishes** (call 77; review R3-X-3): the token's published request is republished under the
+  dedicated version (one `setPaymentRequest`, confirmed by the user), shown pending until it lands.
+- **The rest of the round as proposed** (call 78; reviews R3-N-1, R3-C-2, R3-X-2, R3-X-4): the selector `0x55904983`
+  pinned, the entry in the `UA_WRONG_GENERATION` list, `aK` bounded by family at the node; an empty latest view at
+  count 0 and the payer's `AnonRequestNone`, storage-word reads at a pinned layout, `UAPaymentRequestVersion`; role 3
+  in the SDK custody rows with the cosigner's member check; a published request's disclosure and the registry-read
+  address stated.
+
+Change (controller, 2026-12-02, the O4 review's fourth round, `scratchpad/anonymity-o4-review-20261202-1032/fable-R4.md`;
+controller calls 79-85 of the PQZ spec's §17; the owner may override; owner: no; status: SPECIFIED in ZAP-54, ZAP-53,
+PQP-80, PQP-90, PQP-92, both designs' `ua-rs` and SDK layers, PQP-126, PQP-115, PQP-116, PQP-117, ZAP-87, ZAP-76,
+ZAP-77, ZAP-78, both §12 texts):
+- **A payment by UA alone pays only verified records** (call 79; review R4-X-1, closed rather than stated): this amends
+  the owner Change of 2026-12-02 above, whose payer only checked the record's chain word and token. `setPaymentRequest`
+  keeps the record's signature by SSTORE2, as `setPaymentKemKey` does (its pointer packed in the request's first slot,
+  so no new slot; ≈ 1,530 state gas per stored byte [estimate]: a 64 B signature ≈ + 0.1 M, an `mldsa65` one ≈ + 5.1 M);
+  the payer rebuilds the payment KEM record's and the request record's digests from the words it read and checks both
+  signatures under key data whose hash is the UA it was given (CTR-UA-02; CTR-UA-13). For an `msig` the reader rule of
+  CTR-UA-74 ties only structure version 0 to the id, so a payee at a version ≥ 1 (or with an `msig` member at a version
+  ≥ 1, or an ERC-1271 member) is paid by UA only under ARCH-POS-15's majority option with at least three nodes
+  (amended by the fifth round's Change below, calls 93 and 94: every `msig` payee, at any version; an ERC-1271 member
+  refused in every case). Any
+  failure is `AnonRequestUnverified` with zero sends; a payer with three or more nodes reads under the majority option
+  in every case (defence in depth). Stated residue: a node withholds, or serves an earlier genuine request or a genuine
+  record that never landed, each paying the payee's own address. The "a lying node can redirect it" limit is removed.
+- **A signed request stays pending** (call 80; review R4-C-1): the SDK keeps it until it lands or its `seq` is passed;
+  a late dedication of a token with a published or pending request republishes it.
+- **Dedication lists** (calls 81, 82; reviews R4-S-1, R4-U-1): the confirm call adds entries, a contradicting entry
+  and a list with two versions for one token or one version for two tokens of one chain are `Argument`; the carried
+  list is complete for the versions at the export (a later one is taken as shared: R3-S-1's limit) and the import
+  shows each version's status; any handle refuses a version first seen until confirmed; `ua-rs` enforces the
+  1,024-entry cap at export and import.
+- **Custody role 3** (call 83; review R4-X-2): the cosigner checks against the role-2 attestation it kept when it
+  approved the version; with none kept it shows the member as not verified and approves nothing by default.
+- **Republication order and the dedication point** (call 84; review R4-S-2): the republication is sent once the
+  version's record has landed; the point is re-read from the `UAPaymentKemSet` event, display data only.
+- **Table gaps** (call 85; review R4-X-3): a public deposit takes a payee UA alone with the hidden deposit's refusals;
+  the `KemVersionDedicated` tests cover publication in both directions.
+
+Change (owner: yes, 2026-12-02; status: SPECIFIED; review X-7 of the O4 review): a wallet may self-relay a withdraw on the user's explicit choice; the ruling is recorded once, as NODE-JOB-30's Change of 2026-12-02 (NODE-GW-03 points to it).
+
+Change (owner: yes, 2026-12-02, with the owner's correction of the same day; status: SPECIFIED in ZAP-54 and its §10
+row, PQP-80, both designs' `ua-rs` (ZAP-74, ZAP-75, ZAP-76; PQP-112, PQP-114, PQP-115) and SDK layers (ZAP-77,
+PQP-116), both overviews' rulings 14 and 17 and vectors, `accounts.md` beside CTR-UA-32 (a pointer to ZAP-54),
+NODE-GW-03 and the `job-api.md` rows): **the payment KEM at UA registration.** The shared payment KEM version
+(version 1 of family 1, the Zether pool, and of family 2, the PQZ pool) is registered with the UA, as the
+confidential-balance key is: an optional attribute of `register`'s `attrs` (`UAAttrs` gains `UAPaymentKemAttr[]
+paymentKems`, `{family, version, kem, sig}` as named fields, at most one per family), checked and stored as
+`setPaymentKemKey` (the same typed record and signature, write-once, the version list) after the record is stored.
+Only for anonymity: the record serves pool tokens only, and it is per UA and family, never per token. Private
+receiving is on by default: the wallet registers both families at registration, whatever tokens the chain has; the
+user may switch it off. A UA registered without it, or an older UA, registers version 1 at its first receive (its
+first payment request or publication, the request issued once the record has landed). Dedicated versions stay
+`*_publish_kem` on the user's choice; per-token published requests stay `setPaymentRequest`. The SDK's registration
+auto-split moves the entries into following `setPaymentKemKey` calls first, then the proof into `storePqzPop`, at
+ARCH-POS-33's share of the block gas limit (cited without a figure; the figure follows ARCH-POS-33 once branch
+`register-split-66` merges); the node's relayed split names them. Controller calls beside the ruling, numbered and
+corrected by the fifth round's Change below (calls 86–92): the entry stays outside the PoP (its own signature is its
+authority, so no CTR-UA-07 typehash moves, a copy to another chain may drop it, and a front-run without it is repaired
+by `setPaymentKemKey`); a group (an `msig`, MuSig2, FROST, `bls12381-multi`) carries none by default; `registrationOf`
+returns no entries (the choice that it returned them is withdrawn); the six registration entries take new selectors
+and `UARegistered` a new topic 0 (ZAP-54); a family the registry's `paymentKemFamilies()` does not list takes no entry
+and registers at first receive.
+
+Change (controller, 2026-12-02, the O4 review's fifth round, `scratchpad/anonymity-o4-review-20261202-1032/fable-R5.md`;
+controller calls 86-96 of the PQZ spec's §17; the owner may override; owner: no; status: SPECIFIED in ZAP-54 and its
+§10 rows, ZAP-53, ZAP-74 to ZAP-79, ZAP-87, PQP-80, PQP-92, PQP-112 to PQP-116, PQP-119, PQP-126, both §12 texts,
+`accounts.md`'s pointer beside CTR-UA-32, CLI-SDK-09, NODE-GW-03, the `job-api.md` rows, `sponsorship.md`):
+- **The registration choices numbered** (calls 86-92; review R5-U-2): the seven controller choices made beside the
+  owner's ruling "payment KEM at UA registration" are calls 86-92, as judged and corrected below.
+- **A group carries no entry by default** (call 87; reviews R5-C-2, R5-X-3): an `msig` and the group-key kinds
+  (`0x0110`-`0x0113`, `0x0121`) register without an entry and register their version at first receive on the group's
+  explicit choice, the custody terms (ZAP-53, PQP-90: the building participant alone opens and spends) shown before
+  any participant signs. On chain a classical-dominant `msig`'s entry fails `UAUnauthorized`; a PQ-eligible one's
+  `pop` slots, accepted at registration, may sign one.
+- **`registrationOf` does not carry the entries** (call 88; review R5-C-1): the choice that it returned them is
+  withdrawn; it returns `attrs.paymentKems` empty, the blob does not move, the entries are read through `paymentKemAt`,
+  and the one-transaction and split forms leave the same state word for word.
+- **Six selectors and the event** (call 89; review R5-X-1): `registerBlsMulti` `0x5f0c0ad6` → `0x8af5d800` beside the
+  five stated; `UARegistered`'s topic 0 moves; the node's rows, `selector_audit.json`, the indexer, every reader and
+  `portable.json`'s registration rows move with them; `0x0121` may carry entries on chain.
+- **The family list** (call 90; review R5-S-1): the registry's `paymentKemFamilies()` bit mask; a registry without it
+  registers as before (amended by the sixth round's call 98: refused by name); a `PaymentKemFamily` simulation
+  refusal registers without the entries.
+- **One entry per family** (call 91), through `setPaymentKemKey`'s path after step 8.
+- **The split's figures** (call 92; reviews R5-P-1, R5-X-4): an `mldsa65` registration with its proof and both
+  entries ≈ 4.9 M regular and ≈ 105-108 M in all on the precompile, ≈ 21.6 M regular on the cached path, which
+  therefore splits by the regular cap (2^24) whatever the block [estimate from measured,
+  `clients/scaas-sdk/gas/reference.json`]; `setPaymentKemKey` ≈ 2.5 M + ≈ 1,530 a signature byte; ARCH-POS-33's block
+  share cited without a figure until branch `register-split-66` merges; sent as `register`, `storePqzPop`, then one
+  `setPaymentKemKey` per entry.
+- **Every `msig` payee under the majority read** (call 93; review R5-F-1): this amends call 79's version split; an
+  `msig` payee at any structure version, or a payee whose quorum uses an `msig` member, is paid by UA alone only under
+  ARCH-POS-15's majority option with at least three nodes, else `AnonRequestUnverified` with zero sends; a
+  single-signature payee keeps the one-node rule.
+- **The payer's key-data read** (call 94; review R5-U-1): the registration's whole key data hashed against the id for
+  every kind, `requirePortable`'s form for both records, a quorum needing an ERC-1271 member refused in every case, and
+  `UAPaymentSigLength` for a signature past the chain's code-size limit (withdrawn by the sixth round's call 97).
+- **Operators** (call 95; review R5-N-1): the default registration's cost and follow-up jobs stated; quotas and registration policies count per registration (amended by call 103: only the node's own split's follow-up jobs); an entry's `sig` outside `requirePortable`'s form `BAD_PAYLOAD`.
+- **Small rows** (call 96; review R5-U-2): `ua-rs` decides the dedication count and form only; the calldata row is
+  ABI, not typed data; the registration display names copying and the extra signatures; the registered versions are
+  the registering handle's own, shared.
+
+Change (controller, 2026-12-02, the O4 review's sixth round, `scratchpad/anonymity-o4-review-20261202-1032/fable-R6.md`;
+controller calls 97-104 of the PQZ spec's §17; the owner may override; owner: no; status: SPECIFIED in ZAP-54 and its
+§10 row, ZAP-76, ZAP-77, ZAP-79, PQP-80, PQP-115, PQP-116, PQP-119, both overviews' test and vector rows, both `ua-rs`
+and SDK layers, NODE-GW-03, `sponsorship.md`):
+- **The payment KEM record stores like `setKemKey`** (call 97; review R6-C-1): `setPaymentKemKey` and the
+  registration's entries store `kemPk ‖ sig` by `SSTORE2.writeChunks` (pieces of at most 32,768 B), so any signature
+  the kind allows is stored; `UAPaymentSigLength` is withdrawn, since a contract cannot read a chain's code-size
+  limit. `setPaymentRequest` keeps one `SSTORE2.write` blob for its signature: over 65,534 B, or a `CREATE` the chain
+  refuses, it reverts the library's `SSTORE2WriteFailed` at the effects, and such a UA is paid on an off-chain request.
+- **No earlier-release path** (call 98; review R6-X-1; amends call 90): a registry without `paymentKemFamilies()` is
+  no target of this release, every chain being reset; the SDK refuses to register on it by name
+  (`RegistryReleaseUnsupported`, zero sends), and neither the SDK nor the node keeps the earlier registration
+  selectors or `UARegistered` topic 0. The `PaymentKemFamily` simulation fallback stays.
+- **Vector rows by rule** (call 99; review R6-X-2): every row of `ua/portable.json` and `ua/nested.json` carrying
+  `args.attrs` gains `paymentKems`, empty in the existing rows; the SDK's registration blob (`v: 1`) omits
+  `paymentKems`, so `registration_blobs.json` does not move.
+- **`PLAIN` rows** (call 100; review R6-N-1): the six registration entries are the node's `PLAIN` (`REG`) rows of
+  `typed.rs`; the pins name them, `guard.rs`'s registry rule and `selector_audit.json`.
+- **The event's `attrs`** (call 101; review R6-C-2): `UARegistered` emits `attrs.paymentKems` empty, as
+  `registrationOf` returns it; the entries have their own `UAPaymentKemSet`; both forms' `UARegistered` data equal.
+- **The payer's key data** (call 102; review R6-U-1): the key data `registrationOf` returns (for `bls12381-multi`
+  expanded from the pointer's `ua ‖` limb form; for a kind that stores no key, an `msig` among them, the blob's key data alone, keyed on the kind by call 105), hashed whole against the
+  id; a `bls12381-multi` payee vector.
+- **The quota's follow-up jobs** (call 103; review R6-N-2): only those the node's own split creates from one
+  `POST /v1/ua/register` count with the registration; a `setPaymentKemKey` sent as its own job is counted and priced
+  by its own row.
+- **The `msig` tests** (call 104; review R6-T-1): a genuine version-0 record landed before an `updateMsig`, read with
+  three agreeing nodes, paid; one of three nodes serving a retired-slot record outvoted; call 79's text above marked
+  amended by calls 93 and 94.
+
+Change (controller, 2026-12-02, the O4 review's seventh round, `scratchpad/anonymity-o4-review-20261202-1032/fable-R7.md`;
+controller calls 105-108 of the PQZ spec's §17; the owner may override; owner: no; status: SPECIFIED in ZAP-54, ZAP-76,
+ZAP-77, PQP-80, PQP-115, PQP-116, both overviews, both `ua-rs` and SDK layers; call 95's text above marked amended by
+call 103, review R7-D-1):
+- **The payer's key data by kind** (call 105; review R7-U-1): for a kind that stores no key (an `msig` among them,
+  whose `keyPtr` after an `updateMsig` holds its current structure) the blob's key data alone, as
+  `UAStore.registration` keys it.
+- **The record's read** (call 106; review R7-C-1): the payment KEM record read as `setKemKey`'s (length word,
+  pointers, pieces in order; the key the first 1,601 B); the length word bounded by the payee kind's largest stored
+  signature before any piece is read, a larger count `AnonRequestUnverified`; the record's pointer list in the
+  layout pin.
+- **A buildable bound vector** (call 107; review R7-T-1): a valid `msig` request signature whose stored form passes
+  65,534 B refused `SSTORE2WriteFailed`, beside one member signature fewer accepted.
+- **Blob registrations** (call 108; review R7-X-1): a UA registered from a registration blob, a sponsored one
+  included, carries no entry and registers version 1 at its first receive.
+
+Change (controller, 2026-12-02, Codex's pass on the L0 changed by O4,
+`scratchpad/anonymity-o4-review-20261202-1032/codex-L0.md`; controller calls 109-117 of the PQZ spec's §17; the owner
+may override; owner: no; status: SPECIFIED in both cores, PQP-51, both overviews, both `ua-rs` and SDK layers, both
+L0 plans; the owner's rulings on F-1's `CREATOR` limit, Z-1, published requests and registration are not reopened):
+- **Constraint fingerprints in the pool id's digest row** (call 109; C-1): each opTag's `keccak256` of its constraint
+  system's canonical encoding, generated by the circuit builder into `cs-fingerprints.json` and read by `gen_set.py`;
+  a pool label's row is written only once the file exists; one rewired private edge under the same label refuses. The
+  L0/L1 plan's Tasks 4, 20 and 21 and its rework entry for the built Task 4 say how. Withdrawn by owner 2026-12-02,
+  option a (below).
+- **Full-line tracking needs `passed = 1`** (call 110; C-2): an incoming key follows a received line to its end only
+  when the note was delivered with `passed = 1`; one delivered with `passed = 0` is followed to its first kept change
+  (PQZ) or first withdraw (Zether); the SDK scan accepts such a delivery and shows it as unpassed; vectors test both
+  flags through a kept change.
+- **Who reads a hidden Zether payout** (call 111; C-3): whoever holds `nsec`: under `LINEAGE` the owner and a full view
+  key, under `CREATOR` also the label's depositor and an incoming key that follows the line (ZAP-64, ZAP-87).
+- **Tiers are scoped handles** (call 112; C-4): one `(o, d_k)` computes one address; address issuance, delivery
+  opening and the complete witness are the handles' of PQP-126 and ZAP-87; `ask` is the spend secret without which
+  no withdraw is proved.
+- **A Zether `LINEAGE` ragequit and the incoming key** (call 113; C-5): the key derives no `LINEAGE` nullifier and
+  identifies no ordinary withdraw, but a ragequit publishes the leaf index with `nf`, so a holder that recognized the
+  delivered leaf identifies it.
+- **Address unlinkability** (call 114; C-6): the hash claim covers the address values alone; published requests of
+  one UA link their addresses (the accepted publication disclosure).
+- **Key-chain negatives** (call 115; C-7): a complete witness with a wrong `ask` and the correct `ak`, refused by the
+  intact circuit and accepted by the single-edge mutant; Zether's `wMemo` `nk` wire case on the hidden `LINEAGE`
+  withdraws only.
+- **Zether gate baseline** (call 116; C-8): circuit 7's pre-chain count is 14,927 [measured], ≈ 15,317 with the chain
+  [estimate].
+- **PQZ names** (call 117; C-9): `d_k` for the address diversifier throughout, `δ` for the payout digit vector in the
+  merged hidden withdraw and the hidden ragequit.
+
+Change (controller, 2026-12-02, Codex's re-check of the L0 pass,
+`scratchpad/anonymity-o4-review-20261202-1032/codex-L0-R2.md`; controller calls 118-125 of the PQZ spec's §17; the
+owner may override; owner: no; status: SPECIFIED in both cores, PQP-51, both overviews, both `ua-rs` layers, both L0
+plans; the owner's rulings are not reopened, their texts annotated "read with call 118"):
+- **Each tier's power is one material-based rule** (call 118; R-4 … R-7, replacing the tier descriptions of calls 110,
+  112 and 113 and amending 111): a holder of a tier computes exactly what follows from the tier's material (incoming:
+  `o`, the address seed, the payment KEM seeds of its scope; full: adds `ak`, `nk` and the full branch's derivations;
+  spend: `poolSeed`) with public chain data and the deliveries and openings it can decrypt; nothing more is claimed.
+  PQP-11 and ZAP-28 each carry one consequence table with its tests: under `LINEAGE` a ragequit of a received note or
+  of its change shows its index and `nf`, and through a public `changeIndex` the withdraw that made the change; under
+  `CREATOR` the current spend, its amounts and the successor's spend are stated apart (PQZ's `vMemo` pad takes the
+  output `ρ′`, Zether's `wMemo` mask the input `ρ`); a hidden Zether payout is read from `wMemo` by a holder of the
+  spent note's current `nsec` (with `v` for the change value) and from the credit by the recipient and a `FULL`
+  auditor (ZAP-64); a received note's opening comes from its delivery or an imported opening, and a `C1` /
+  `CREATOR` ragequit proof needs only the opening and executes only with the depositor's authorization. Handle
+  restrictions read "the API refuses", apart from what the material computes (PQP-126, ZAP-87, both export
+  confirmations, both §12 texts and privacy tables). Its consequence tables and the "Computes" columns withdrawn by
+  owner 2026-12-02, option a (below); the material rule kept.
+- **View-key vectors** (call 119; R-4, R-7): both `CREATOR` change notes spent again, checked against a full-view
+  control; a `LINEAGE` withdraw then a ragequit of its change; a `C1` / `CREATOR` ragequit proof from an incoming
+  opening, refused without the depositor's authorization. Withdrawn by owner 2026-12-02, option a (below), with the
+  tables it tested.
+- **The fingerprint's encoding** (call 120; R-1): framed and byte-exact (gate kinds, ordered operands, coefficients,
+  literals, typed statement projections before constant folding), one preimage and digest pinned as the `probe` row.
+  Withdrawn by owner 2026-12-02, option a (below).
+- **Fingerprints of a bound label** (call 121; R-2): absence only before the label's first binding; then the builder's
+  current output with exactly 31 distinct opTags per set and matrix, checked by `gen_set.py` first. Withdrawn by owner
+  2026-12-02, option a (below).
+- **The one-edge negative** (call 122; R-3): honest output bound in a temporary ledger first, counts held fixed, exactly
+  the 13 `C0` opTags per matrix; the real ledger generated before it is checked. Withdrawn by owner 2026-12-02, option
+  a (below).
+- **The op-13 digest in the plan** (call 123; R-10): both pool ids in Task 21's preimage in PQP-51's order, with a
+  vector.
+- **Zether key-chain negatives over every variant** (call 124; R-8): all 16 withdraw circuits and the `LINEAGE`
+  ragequit; the `wMemo` `nk` case on circuits 8–11.
+- **`d_k` in the PQZ plan** (call 125; R-9): every witness declaration and address-constraint test.
+
+Change (owner 2026-12-02, option a on Codex L0 C-1; owner: yes; status: SPECIFIED in PQP-51 and the PQZ L0/L1 plan's
+Tasks 4, 20, 21 and rework entry): **the per-opTag constraint fingerprint is removed.** No `cs-fingerprints.json`, no
+framed encoding, no probe circuit, no freshness rule for such a file, no fingerprint in the pool id's digest row, and
+`gen_set.py` runs no Rust check; controller calls 109 and 120–122 are withdrawn. A relation change that moves only a
+private wire is not seen by the digest row; it is closed by process: any relation change takes a new label and so a
+new pool id (`proofSystemId`), new vectors in every client and the full gate (AGENTS.md "Cryptography"), and the
+per-opTag proof vectors catch a prover that no longer matches the verifier. Residual, stated: a relation edit made
+with a forgotten label bump and consistently regenerated vectors is caught only by review. Call 123 (both pool ids in
+the op-13 preimage) stays.
+
+Change (owner 2026-12-02, option a on the per-tier consequence tables; owner: yes; status: SPECIFIED in PQP-11, ZAP-28,
+ZAP-64, PQP-126, ZAP-87, both export confirmations, both SDKs' scans by tier, both overviews' rulings 17 / 14, privacy
+texts and tables and view-key tests): **the consequence tables are removed.** PQP-11's and ZAP-28's rows, the
+"Computes" columns of PQP-126 and ZAP-87 and every absolute claim of what a tier cannot learn go, with the tests tied
+only to them (controller call 119). Kept: the material per tier and scope (shared, per version, an `msig` member's
+seed), the API's refusals per handle, the owner-ruled limits (the `CREATOR` incoming view, the per-version scope, late
+dedication), and one sentence: any inference from the tier's material plus public chain data and the deliveries and
+openings it can decrypt is possible; the spec claims nothing further. Each overview keeps a short list of known
+disclosures, examples and not exhaustive, positive statements only: an incoming key sees every received note of its
+scope and issues its addresses; under `CREATOR` an incoming key identifies a received note's spend with its amounts
+and change; a full key sees the UA's spends, changes and hidden amounts and can confirm a guessed amount of an own
+hidden deposit against the public leaf (Q5's amount is shown unverified by the API, not hidden from the key's
+material); a public ragequit can link the withdraw that created its change. The export confirmations are drawn from
+that list, in general terms. Tests left: the API's refusals per handle and each tier's recovery of its own notes.
+Owner follow-up the same day: the important negative points stay as **guarantees of computability**, never as claims
+about what a holder learns. PQP-11 and ZAP-28 list six, each with its assumption and its test or mutant: G1 no view
+key computes a withdraw or a key-proving ragequit proof, or signs (needs `ask`; `ak` one-way; the circuit binds the
+key chain); G2 no tier computes a higher tier's key (`o` one-way in `ak` and `nk`, `ak` in `ask`, HKDF one-way); G3 a
+per-version key computes neither the root nor another version (HKDF one-way); G4 under `LINEAGE` an incoming key
+cannot compute a received note's nullifier (needs `nk`), while public data such as a ragequit's leaf index may still
+show a spend; G5 an outsider holding no key cannot link two addresses of one UA, decrypt a delivery's amounts or
+compute a nullifier (PRF, KEM, hidden inputs), except that published payment requests link their addresses; G6 no
+ragequit executes without the depositor's authorization (the contract's check). Existing tests are reused (the
+wrong-`ask` witnesses, the key-chain mutants, the scope tests); two are added (`view_key_fields_by_tier` for G2, a
+`C1` / `CREATOR` ragequit proof from an incoming opening refused without the depositor's authorization for G6). The
+ragequit privacy rows and confirmations read: it can link the withdraw that created its change (public data); earlier
+hops may be inferable.
+
+Change (controller, 2026-12-02, Codex's third L0 check and Fable's eighth round,
+`scratchpad/anonymity-o4-review-20261202-1032/codex-L0-R3.md`, `fable-R8.md`; controller calls 126-129 of the PQZ
+spec's §17; the owner may override; owner: no; status: SPECIFIED):
+- **The spend tier's material** (call 126; S-5, F8-7): the complete spend handle is the BIP-39 seed for the UA, so
+  `poolSeed` and, beside it, the payment KEM root (a sibling derivation, not below `poolSeed`); the witness's sources
+  by branch: `ask` from `poolSeed`, `nk` from `fvkSeed`, `d_0` from the unversioned `ivkSeed`, `d_k` from `ivkSeed_v`.
+- **PQZ's cooperative ragequit** (call 127; S-12, F8-4): as Zether's ZAP-22 / ZAP-46: under `LINEAGE` the depositor
+  alone has no ragequit of a note it does not own (qualified by calls 135 and 151); the note's owner proves, the depositor signs `poolAuth`, the payout the
+  depositor's; two separate refusals (the owner's facade, the token); the SDK offers it with payout 1 only.
+- **The auditor's read of a hidden Zether payout** (call 128; S-10): whenever the withdraw carries the copy, `OPTIONAL`
+  included.
+- **Zether Task 10's grouping** (call 129; S-15): cheats and mutants by the circuits each applies to.
+
+Change (controller, 2026-12-02, Codex's fourth L0 check and Fable's ninth round,
+`scratchpad/anonymity-o4-review-20261202-1032/codex-L0-R4.md`, `fable-R9.md`; controller calls 130-140 of the PQZ
+spec's §17; the owner may override; owner: no; status: SPECIFIED; the owner's option-a rulings above unchanged):
+- **Known disclosures as upper bounds** (call 130; T-4, T-16, F9-5): what a holder may compute, depending on mode and
+  path (examples, not exhaustive; an item can overstate a given case, never understate it); "may" with the condition
+  where it varies (a delivered or replacement opening held; a `β = 0` kept change's free `ρ′`; a successor's secret). The conditions are replaced
+  by call 141.
+- **Display states** (call 131; T-5): an own hidden deposit's original value `unknown` without a confirmed
+  transfer-recovery value (every view handle), a later `w` on its line `unverified`; the option-a Change's "Q5's amount
+  is shown unverified by the API" reads as these two states. Owner: yes, 2026-12-02 (Q5 ok).
+- **Guarantee wording** (call 132; T-11–T-15, F9-1–F9-4): each assumption for the actual secret input; G2's exact-field
+  test of the three exportable forms; G3 labelled-HKDF output separation with address and KEM checks apart; G4 / G5
+  nullifier unpredictability without the mode's secret, holders of an opening excluded, address unlinkability for bare
+  address values only (a payment request names its UA).
+- **Witness sources and seed scope** (call 133; T-1, T-2): per field (free and chained `ρ′`, the change's diversifier,
+  the original hidden value by transfer recovery); material, history and export confirmations per controlling seed on
+  `msig` and group-key UAs.
+- **Recovery** (call 134; T-3): a `LINEAGE` line followed only with its owner's `nk`; an import receipt-only on an
+  incoming handle.
+- **Cooperative exit** (calls 135, 136; T-6, T-7, F9-8): shown for excluded and full-tree `LINEAGE` notes; PQZ states
+  ZAP-46's lock and warns; the handoff carries the public ragequit fields, checked by the depositor's `…_sign`.
+- **Zether details** (calls 137–139; T-8, T-9, T-10, F9-7, F9-9): ZAP-23's immediate predecessor; the auditor reader's
+  explicit `absent`; a named `auditorCopy` input; the `w`-range pair at circuits 0–15.
+- **`v1` exemption** (call 140; F9-6): PQP-51's label bump applies to a released relation; nothing was released under
+  `v1`, so the O4 key chain enters it. Replaced by call 143.
+
+Change (controller, 2026-12-02, Codex's fifth L0 check and Fable's tenth round,
+`scratchpad/anonymity-o4-review-20261202-1032/codex-L0-R5.md`, `fable-R10.md`; controller calls 141-153 of the PQZ
+spec's §17; the owner may override; owner: no; status: SPECIFIED; the owner's option-a rulings and the Q5 reading
+unchanged):
+- **Known disclosures, unconditional** (call 141; U-7, U-12, F10-6): each item a broad "may" with no condition; a full
+  key may compute everything an incoming key may for every note its seed built or received, on every pool or token
+  its KEM scope covers; call 130's path conditions withdrawn.
+- **Guarantee assumptions** (call 142; U-8 … U-11, F10-7): one assumptions paragraph per design (seed entropy;
+  labelled, one-way, mutually separated derivations from the BIP-39 seed, siblings and signing keys included; the
+  hash a PRF and one-way; KEM / AEAD IND-CCA; sound relations); each guarantee names its secret (PQZ's link: an
+  opening of the pending `linkCommit`; the `CREATOR` nullifier: `ρ`); nullifier rows vary only the mode's secret with
+  an equality control; tests are "exercised by".
+- **`v1`** (call 143; U-14, F10-5): the first implementation of the pool relations' proofs; the owner's process
+  applies to every later relation edit.
+- **Cooperative-exit handoff** (calls 144, 145; U-1, U-2, F10-2): the complete typed operation (PQZ); the local
+  verification applies the contract-equivalent proof-byte checks (both).
+- **Recovery and scope** (calls 146-150; U-3 … U-6, U-13, F10-1, F10-3, F10-4): an outgoing deposit restored by its
+  public identity, payee and opening from the memo or sealed store else `unknown`, an "outgoing" note state;
+  traversal and duplicate-nullifier checks only on handles that return the nullifier; scope by the seed's role
+  (builder, KEM custodian, note owner); a passed change's owner from the request when built, from the memo when
+  recovered; a Zether hidden credit's amount only with the account read key or a readable spend.
+- **Exits and inputs** (calls 151-153; U-15, U-16, F10-8): the unilateral `CREATOR` exit needs the live note's
+  complete opening; Zether's hidden-amount withdraw takes an optional change payee's request; PQP-114's step-1 row
+  carries the lock warning.
+
+Change (controller, 2026-12-02, Fable's eleventh round, `scratchpad/anonymity-o4-review-20261202-1032/fable-R11.md`;
+controller call 154 of the PQZ spec's §17; the owner may override; owner: no; status: SPECIFIED; wording and homes
+only, no byte format, relation or contract check):
+- **Fable R11's P3 rows** (call 154; F11-1 … F11-8): PQZ's known disclosures name the line's deposit amount
+  (`seedLeg`) among what an incoming key may learn under `CREATOR`, still an unconditional "may"; each list item an
+  unconditional upper bound of its case, the lists examples, not exhaustive; A3 covers the pending commitments' tags;
+  G5 and Zether's G2 worded by builder and sibling; PQZ's handoff verify is PQP-104's `verify_offchain` call (PQP-52's
+  one dispatch, op 12, the token's `poolPsid`); Zether's strict verify lives in the pool crate, reached through
+  `ua-rs`'s `poolVerifyRagequit`; `poolRecover` returns no owner address in either design and an outgoing deposit's
+  opening is kept in the vault; a line's traversal is the seed holding its nullifier secret (`nk` under `LINEAGE`,
+  `ρ` under `CREATOR`).
+
+Change (controller, 2026-12-02, Codex's sixth L0 check, `scratchpad/anonymity-o4-review-20261202-1032/codex-L0-R6.md`;
+controller calls 155-172 of the PQZ spec's §17; the owner may override; owner: no; status: SPECIFIED; the owner's
+option-a structure and the Q5 reading unchanged; no byte format, relation or contract check moves):
+- **Guarantees** (calls 155-157; V-1 … V-3; each design in its own core): A5 is knowledge soundness of fresh proofs and
+  the binding of the stored leaf (and PQZ's pending `cw`, `linkCommit`) to its opening, G1 against the honestly
+  generated note or commitment it targets; G6's secret is satisfying the recorded depositor UA's authorization policy,
+  quorum included; `CREATOR` traversal is the current note's `ρ`, a successor followed when its `ρ′` derives from it
+  (PQZ `H_8`, Zether `hash2(RHO, ·)`) or its opening is held.
+- **Zether strict verify and label** (calls 158-160; V-4 … V-6): `verify_strict` serves the ragequit circuits 16 and
+  17 only, other circuits refused, `cCp` and Σ / PoK fixtures through the verifiers that consume them; each byte-check
+  failure named (`BadProof(Subgroup)` asserted at the boundary); the label builder takes a typed deposit source
+  (hidden 1, public 2) and one hidden and one public label are pinned against ZAP-24.
+- **PQZ self-test bytes** (call 161; V-7): the `RAGEQUIT-PUB C0` self-test pairs carry proof bytes at every set with a
+  pool and under both matrices; Task 21 loads each source row before the digest.
+- **Tests that can fail** (calls 162-170; V-8 … V-16; ARCH-POS-23): PQZ's first-pass salted `H_8` row and its mutant,
+  the carry gadget tested alone, the pool seed and the deposit fold pinned against independent encodings, the length
+  check counted before the first hash, the `2^32 − 1` range control; Zether's flag constraints with paired mutants and
+  single drops recorded as equivalent, the PLONK copy compared with masking on, the key digest varied by `role` alone.
+- **PQP-6 and PQP-33 wording** (calls 171, 172; R6 leads): `π` is in every pool hash's domain except `H_13`, `C_14`,
+  `C_3` (domain zero); PQP-33's later bullets keep the free-successor qualification.
+
+Change (controller, 2026-12-02, Codex's seventh L0 check, `scratchpad/anonymity-o4-review-20261202-1032/codex-L0-R7.md`;
+controller calls 173-192 of the PQZ spec's §17; the owner may override; owner: no; status: SPECIFIED; the owner's
+option-a structure and the Q5 reading unchanged; no byte format or contract check moves):
+- **Claims narrowed** (calls 175, 178, 189; W-3, W-6, W-17): G6's quorum reads as accepted signer weight reaching the
+  recorded threshold; Zether's depositor opens and ragequits every note of its line on the `passed = 1` path and
+  otherwise only notes whose live opening it holds (revocability and `PAUSE` likewise); A5 adds honest-verifier zero
+  knowledge of honest proofs, so G1 holds for an observer of earlier proofs (this inference was withdrawn by calls
+  246, 266 and is now stated under assumption A6, call 267: the Changes of the two Fable full passes and of their
+  check, below).
+- **Interfaces reshaped** (calls 179-182; W-7 … W-10): Zether's hidden-withdraw points are prepared once and `ctx`
+  computed from them before PLONK and Σ; Zether's `verify` takes the external `cCp` points; PQZ's pool `prove` draws
+  OS randomness inside (caller-chosen randomness only under `test-hooks`); PQZ's pool `verify` decodes one canonical
+  statement as its single source.
+- **Plans and tests** (calls 173, 174, 176, 177, 183-188; W-1, W-2, W-4, W-5, W-11 … W-16): Zether's rework list
+  includes Tasks 4, 5, 9; the flag constraints tested by paired mutants with single drops equivalent (ZAP-73); PQZ's
+  isolated carry fixture outside `cheat.json`; Task 14's reproducibility check; a genuine `p2` positive; the detached
+  tag-flag mutant; a test-only zero challenge; op 12's selected row `A0C0L0U1` with the rule asserted; the
+  conservation's addend counts explicit.
+- **PQP-6 and PQP-33 wording** (calls 190-192; R7 leads): `π` in every tagged hash; reclaim needs the complete opening,
+  `a′` included; the same-`ρ` example under one first-pass salt.
+
+Change (controller, 2026-12-02, Codex's eighth L0 check, `scratchpad/anonymity-o4-review-20261202-1032/codex-L0-R8.md`;
+controller calls 193-208 of the PQZ spec's §17; the owner may override; owner: no; status: SPECIFIED; the owner's
+option-a structure and the Q5 reading unchanged; no byte format or contract check moves; shapes that remove each hazard
+rather than added checks):
+- **Zether proving shape** (calls 193, 194, 204; X-1, W-7, X-2, X-3): one consuming public entry per committing proof
+  (prepare, digest over the fresh points, PLONK, Σ and PoK, openings dropped), no public type holding a CP opening;
+  Σ absorbs the unreduced digest, PLONK `digest mod r`; the CP binding test where the deposit circuit exists.
+- **Claims qualified** (calls 195, 201, 205, 208; W-6, X-8, X-9, R8 lead): Zether finality and `wMemo` need the live
+  opening and the depositor's authorization; the ragequit has one flag; the 1,984-byte example is public-amount;
+  ZAP-51 carries the qualification.
+- **PQZ tests and inputs** (calls 196-199, 202, 203; X-4 … X-7, X-10, X-11): the `p2` control made in Task 16; one
+  deterministic `prove_seeded` with a hook selector; the production carry-range kill by the spike's field-carry
+  fixture; exact `max_proof_len` per matrix; one `rows()` type; the output-flag equation's own fixture.
+- **Wording** (calls 200, 206, 207; W-11, R8 leads): decision 8's reproducibility check; PQP-6's empty leaf; PQP-33's
+  imported opening.
+
+Change (controller, 2026-12-02, Codex's ninth L0 check, `scratchpad/anonymity-o4-review-20261202-1032/codex-L0-R9.md`;
+controller calls 209-217 of the PQZ spec's §17; the owner may override; owner: no; status: SPECIFIED; the owner's
+option-a structure and the Q5 reading unchanged; no byte format or contract check moves). The review's P2 count did not
+converge and its rows sat in the plans' hand-written interface detail, so by the lean-spec rule (owner 2026-12-01) that
+detail is removed:
+- **Properties, not signatures** (call 209; Y-1, Y-3, Y-4, Y-6, X-7): each L0 plan states its proving and verifying
+  interface once as required properties (Zether P1–P6: one consuming entry per committing proof taking each needed
+  input once and drawing every other secret, the digest per statement, one opening per commitment, the plain prover,
+  the verifier with external CP points, one seed per call under `test-hooks`; PQZ Q1–Q4: OS randomness inside the
+  prover, the one-source verifier, one deterministic `test-hooks` prover with a hook selector, the length bound from
+  recorded row counts) and names no signature, helper struct or field layout beyond them.
+- **Spec and tests** (calls 210-217; Y-2, Y-5, Y-7, Y-8, Y-9, X-3, R9 leads): ZAP-19's digest for public-amount
+  withdraws and ZAP-61's for hidden ones; `nsec` reveals `w`, the change value needs `v` too; refusal-only rows
+  counted apart; the kept-owner equality's own fixture and mutant; freshness checked per commitment role; the
+  committed-circuit refusal on the deposit; §15's two `β′` items apart; PQP-33's sources of `a′`.
+
+Change (controller, 2026-12-02, Codex's tenth L0 check, `scratchpad/anonymity-o4-review-20261202-1032/codex-L0-R10.md`;
+controller calls 218-222 of the PQZ spec's §17; the owner may override; owner: no; status: SPECIFIED; the owner's
+option-a structure and the Q5 reading unchanged; no byte format or contract check moves; the plans keep properties and
+gain no signature):
+- **Zether digests** (calls 218, 219, 221; Z-1, Z-2, Z-4): the deposit's digest `D` (the EIP-712 digest of
+  `ZetherPoolDepositHiddenStatement`) is an input of its consuming call, absorbed unreduced by its Σ link and PoK and
+  taken `mod r` by PLONK, tested with `D ≥ r`; an L0 vector row's digest follows the prover that made it (a test word
+  for plain-prover rows, isolated fixtures and the deposit's input; the seeded call's own digest for a committing
+  withdraw), L2 adding rows and replacing none; P1 forbids a CP opening, not the deposit's transfer opening.
+- **PQZ tests** (calls 220, 222; Z-3, Z-5): the no-second-pass equation `x·β = 0` has its own fixture and mutant;
+  Task 7's compatibility replay reads the set's `proof_pqzh.json` alone, at each pool set's own directory, and fails
+  on zero rows.
+
+Change (controller, 2026-12-02, the Fable check of the R10 fix,
+`scratchpad/anonymity-o4-review-20261202-1032/fable-L0-R10fix.md`; controller calls 223-225 of the PQZ spec's §17; the
+owner may override; owner: no; status: SPECIFIED; wording only, no test, mutant, byte format or contract check moves):
+- **Zether** (calls 223, 225; F10-1, F10-3): the P1 call computes a committing withdraw's digest and the plain prover
+  takes `ctx` from its caller; a test that recomputes a call-computed digest encodes it in the test itself, not
+  through the call's encoder.
+- **PQZ** (call 224; F10-2): if another retained constraint also refuses the no-second-pass fixture, the single drop
+  is an equivalent mutant and the paired drop is the kill; the row is not refusal-only.
+
+Change (controller, 2026-12-02, Codex's eleventh L0 check,
+`scratchpad/anonymity-o4-review-20261202-1032/codex-L0-R11.md`; controller calls 226-230 of the PQZ spec's §17; the
+owner may override; owner: no; status: SPECIFIED; the owner's option-a structure and the Q5 reading unchanged; no byte
+format or contract check moves; the plans keep properties and gain no signature):
+- **Zether tests** (calls 226, 230; AA-1, AA-5): the condition-4 value-mismatch fixtures are entry-bound, made under
+  the digest of their own final fields and points (the deposit's under `D`), so the entry's Σ drop alone changes the
+  verdict; the nonce-log test compares two fresh calls for one note and payout, not two proofs of one statement.
+- **PQZ kill rule** (calls 227, 228; AA-2, AA-3): a killing cheat row is defined by acceptance under its named mutant,
+  the single drop or a task's named paired drop; equivalent single drops are recorded apart and a row is counted
+  once; the input-flag boolean drop follows the same rule as the no-second-pass drop.
+- **Both plans, each on its own** (call 229; AA-4): a task's implementation and passing tests are committed locally
+  before its mutants run, as `scripts/mutant_guard.py` requires; the mutant record is a second commit.
+
+Change (controller, 2026-12-02, the Fable check of the R11 fix,
+`scratchpad/anonymity-o4-review-20261202-1032/fable-L0-R11fix.md`; controller calls 231-234 of the PQZ spec's §17; the
+owner may override; owner: no; status: SPECIFIED; no byte format or contract check moves; the plans keep properties
+and gain no signature):
+- **PQZ, a conditional removed** (call 231; F11-1): Task 11's branch on a boolean check of the output flag did not
+  converge in four rounds, so by the lean-spec rule (owner 2026-12-01) it is removed. The `CREATOR` flag constraints
+  are exactly `β` boolean, `x` boolean, `x·β = 0` and `β′ = β + x`, with no separate check on `β′`, one fixture and
+  one single-drop mutant each (`x` boolean's are new). This supersedes call 224, the second half of call 227 and
+  call 228: no paired drop, no equivalent-mutant record, and the cheat rule is again "exactly one constraint broken".
+- **Zether** (calls 232, 234; F11-2, F11-4): the condition-4 fixtures are stored, seeded rows the vector check
+  regenerates; the nonce-log test names the deposit's two calls beside the withdraw's.
+- **Both plans, each on its own** (call 233; F11-3): a survivor's fix is committed before the mutants run again; the
+  last commit holds the mutant record and the runner's list only.
+
+Change (controller, 2026-12-02, the Fable check of that fix,
+`scratchpad/anonymity-o4-review-20261202-1032/fable-L0-F11fix.md`; controller calls 235-237 of the PQZ spec's §17; the
+owner may override; owner: no; status: SPECIFIED; PQZ only, wording only, no test, mutant, byte format or contract
+check moves): PQP-119 (b) names the refusal-only rows as the exception to "each kills its mutant" (call 235; F12-1);
+the output-flag and input-flag fixtures state that every other constraint is met as it reads at that value, `ρ′`
+included (call 236; F12-2); call 220 notes its fallback case removed by call 231 (call 237; F12-3).
+
+Change (controller, 2026-12-02, Codex's twelfth L0 check,
+`scratchpad/anonymity-o4-review-20261202-1032/codex-L0-R12.md`; controller calls 238-244 of the PQZ spec's §17; the
+owner may override; owner: no; status: SPECIFIED; the owner's option-a structure and the Q5 reading unchanged; no byte
+format or contract check moves; the plans keep properties and gain no signature):
+- **Assumption A5, each core on its own** (call 240; AB-3): G1 relied on a Merkle-path binding A5 did not state. PQZ's
+  A5 now names the collision resistance of the tree node `C`, Zether's that of `hash2` under the `NODE` tag: a leaf
+  and path extracted under a statement's root are the stored leaf of that index. Nothing else is added.
+- **Zether** (calls 238, 241; AB-1, AB-4): the credit's and the auditor link's value-mismatch fixtures recompute their
+  typed digest in the test from the final row; the release step generates and checks one product-transcript proof
+  row per circuit, so ZAP-79 holds as written.
+- **PQZ** (calls 242-244; AB-5, AB-6, R12 lead): the link's ciphertext binding has its own single-drop mutant; the
+  self-test digest is written before the set constants are regenerated; PQP-119 (b) notes the refusal-only witness.
+- **Both plans, each on its own** (call 239; AB-2): the mutant list is committed with the implementation and the
+  last commit holds the record only, replacing call 233's wording.
+
+Change (controller, 2026-12-02, two Fable full passes over L0,
+`scratchpad/anonymity-o4-review-20261202-1032/fable-L0-full-zether.md` and `fable-L0-full-pqz.md`; controller calls
+245-266 of the PQZ spec's §17; the owner may override; owner: no; status: SPECIFIED; the owner's option-a structure
+and the Q5 reading unchanged; no byte format or contract check moves; clauses, named tests and single-drop mutants
+only):
+- **G1 narrowed, each core on its own** (calls 246, 266; FZ-2): the sentence "so G1 holds also for an observer of
+  earlier honest proofs" (call 189) did not follow from knowledge soundness and zero knowledge, so by the lean-spec
+  rule it is withdrawn, not backed by a new assumption: simulation extractability is stated as a residual that
+  A1–A5 do not give and neither spec claims.
+- **A5's key-chain binding, each core on its own** (calls 245, 258; FZ-1, FP-2): Zether's A5 names the collision
+  resistance of `hash2` under `OWNER` and `IVK`, PQZ's that of tags 3 and 14, which G1's "A5 binds the key chain"
+  used without stating.
+- **Zether tests** (calls 247-255; FZ-3 … FZ-11): the out-of-span forged proof; a cheat and a mutant for each
+  constraint the list lacked; one negative and mutant per Σ equation; the earlier cheats at every circuit; the PoK's
+  digest form at the withdraw; the strict entry's mutants; the selector test; `a2` for `o2`; the `β` preimage rows.
+  Call 256: the overview's §14 counts 19 circuits.
+- **PQZ tests** (calls 257, 259-265; FP-1, FP-3 … FP-9): fixtures and single-drop mutants for the low-limb equation,
+  the `aspRoot` equality and the `v` rows; a killer or a mutant for seven unmatched rows; two mutants whose answers
+  could not differ repaired; Task 26's red and PQP-111's gate wording; the exact carry range; the constants section
+  and `step1.json`; the digest row's two negatives; the variants the chain cheats run on.
+
+Change (controller, 2026-12-02, the Fable check of that fix,
+`scratchpad/anonymity-o4-review-20261202-1032/fable-L0-FZFPfix.md`; controller calls 267-274 of the PQZ spec's §17; the
+owner may override; owner: no; status: SPECIFIED; no byte format or contract check moves; no mechanism added):
+- **Assumption A6, each core on its own** (call 267; F13-1 … F13-3): the residual of calls 246 and 266 (the bullet "G1
+  narrowed" above) left "a relayer can refuse or delay, never forge or alter" unsupported for the pools, where the
+  proof is the only binding of a spend's recipient and fee. Non-malleability is therefore a stated assumption, not a
+  residual: each proof system of a spend (Zether: the PLONK copy with its CP column, the Σ links and PoKs; PQZ: PQZH's
+  Ligero under the pool transcript) is simulation-extractable in the random-oracle model with its whole statement
+  absorbed. A6 is UNAUDITED and an item of the next AI audit round ([ARCH-POS-14](#ARCH-POS-14)); only the Σ result
+  is cited. Under A6, G1 holds for an observer of honest proofs and the overviews' relayer rows stand; each plan
+  tests a re-targeted honest proof per spend kind, with a mutant that drops the statement from the binding (the
+  conclusion scoped to a witnessless party by call 275, below).
+- **PQZ tests** (calls 268, 271, 272, 274; F13-4, F13-7, F13-8, F13-10): the auditor leg's digits and shared `r` per
+  op (op 10, op 11, the hidden ragequit); call-site range mutants apart from the gadget's; the carry test at `m = 3,
+  4, 5`; the hash note's §3.3 follows PQP-11's key chain.
+- **Zether tests** (calls 269, 270; F13-5, F13-6): the ten Σ equations listed with negative and mutant; the strict
+  entry's `Encoding` and `Length` checks.
+- **Both plans, each on its own** (call 273; F13-9): fixture parameters named.
+
+Change (controller, 2026-12-02, Codex's thirteenth L0 check,
+`scratchpad/anonymity-o4-review-20261202-1032/codex-L0-R13.md`; controller calls 275-285 of the PQZ spec's §17; the
+owner may override; owner: no; status: SPECIFIED; no byte format or contract check moves; no mechanism added; A6 stays
+UNAUDITED):
+- **A6 scoped, each core on its own** (call 275; AC-1): observing proofs gives a party without a witness for a
+  different statement no way to authorize it; an unchanged resubmission and a party proving with its own witness
+  (G6's case) are outside the assumption.
+- **PQZ's A6** (calls 276, 277, 279; AC-2, AC-3, AC-5): its scope is by rule, every pool op whose entry verifies a
+  pool proof, the proof alone (op 8 included) or beside the depositor's `poolAuth` (op 12; call 286); its model is the classical random-oracle model, the quantum case named as UNAUDITED in the same
+  audit item and no more than the PQZH threat model's T10; `ctx` is each entry's own typed digest, and the retarget
+  test iterates the eight relation names.
+- **Zether's A6** (calls 278, 280; AC-4, AC-6): the citation states what its theorem gives; the retarget test
+  asserts the digest against its own encoding first.
+- **Tests** (calls 281-285; AC-7 … AC-10, R13 lead): Zether's out-of-span fixture is entry-bound and its `passed`
+  boolean fixture sits at circuit 17; PQZ's constants test compares the sponge IV with Rust, the Task 4 rework names
+  its two new mutants, and Task 22's pool-id mutant is the shared guard's.
+
+Change (controller, 2026-12-02, the Fable check of that fix,
+`scratchpad/anonymity-o4-review-20261202-1032/fable-L0-ACfix.md`; controller calls 286-291 of the PQZ spec's §17; the
+owner may override; owner: no; status: SPECIFIED; wording and test scope only; A6 stays UNAUDITED; the owner closed
+the L0 review loop after this round):
+- **PQZ** (calls 286, 291; F14-1, lead): A6's scope rule is every pool op whose entry verifies a pool proof, so the
+  signed ragequit (op 12) is inside it; PQP-21's step-2 relayer sentence points at A6.
+- **Zether** (calls 287, 288, 290; F14-2, F14-3, F14-5): the citation claims nothing specific of its theorem's
+  conditions; `ctx` is each entry's own digest, the ragequit's and the deposit's included; the retarget test's
+  digest assertion runs on the two call-computed withdraws, both encoders under the omission mutants.
+- **Records** (call 289; F14-4): call 267 and its bullet note the scope call 275 gave.
+
+**Source.** The O4 Change of 2026-12-02 above: owner answers to the watch-only note's §9 ([research/2026-12-02-pool-watch-only.md](research/2026-12-02-pool-watch-only.md)), its option O4 and questions Q2–Q7 as proposed.
+
 <a id="ARCH-POS-32"></a>
 ### ARCH-POS-32 — A round's end-of-round full matrix runs on CI by manual dispatch; the machine runs only what CI lacks
 - old: — · status: current · owner: yes · date: 2026-11-29 · normative: decisions.md#ARCH-POS-32 · superseded-by: —
@@ -1290,7 +2040,8 @@ where EIP-7825 applies) and its regular + EIP-8037 state gas is at most the bloc
 take the contracts), which replaces [NET-EVM-18](#net-evm-18--a-contract-deploys-before-a-chains-amsterdam-fork-only-when-its-amsterdam-build-fits-that-chain).
 The round `gas-8037` carries it out:
 - **SDK.** `Limits` holds a regular cap (default: the chain's transaction cap) and a total cap (default: the block gas
-  limit, or half of it where a rule names half the block); `ProfileSdkConfig` can set the limits (a profile's settings
+  limit, or 66 % of it where a rule names the block share: a registration step, a group registration; owner 2026-12-02,
+  was half); `ProfileSdkConfig` can set the limits (a profile's settings
   still only lower them); `FeeAboveCap` and the quoted maximum cost count regular + state gas. Without a measured row the
   SDK keeps the whole estimate as the regular figure (the safe side) and the quote says so; the SCaaS chain profiles opt
   in to the reference table by default.
@@ -1417,6 +2168,17 @@ PQZ tokens and TreeKEM first; TreeKEM in one transaction across the three modes 
 Amsterdam not supported (the code-size limit); without a measured row the whole estimate stays the regular figure;
 the `gasleft()` and forwarded-gas check first, and the contract release before reset 8b-6.
 
+Change (owner: yes, 2026-12-02; status: BUILT on branch `register-split-66`, UNAUDITED): the block share is **66 %** of the
+chain's block gas limit, was 50 %: a registration carrying its PQZ key's proof goes in two steps when its whole gas
+(regular + state) is above 66 % of the block gas limit, each step and its quote handed back to the submit held to the same
+66 % (`GasAboveBlockShare`), and a group registration (`register_bls_multi`) on a chain without a per-transaction cap is
+held to it too; the regular gas is still held to the chain's per-transaction cap (`GasAboveTxCap`). Computed in integers,
+`limit / 100 * 66 + limit % 100 * 66 / 100` (no overflow; equal to `limit * 66 / 100` rounded down). Tests
+(`clients/scaas-sdk`): `account::register::tests` `pq_registration_split_at_66_percent_of_the_block` (the smallest block
+whose 66 % reaches the one-transaction whole keeps one transaction, one gas below splits),
+`pq_registration_two_steps_above_the_block_share` (was `pq_registration_two_steps_above_half_the_block`),
+`pq_registration_step_that_does_not_fit_refused`, `pq_registration_one_transaction_above_2_24`, `op::tests::bls_multi_register_quote_by_n`.
+
 <a id="ARCH-POS-34"></a>
 ### ARCH-POS-34 — Language bindings support a floor version per language, chosen once
 - old: — · status: current · owner: yes · date: 2026-11-30 · normative: decisions.md#ARCH-POS-34 · superseded-by: —
@@ -1443,7 +2205,7 @@ answers them, verdict signing, the two transports as the service sees them, `msi
 That API is the shared wire protocol; the node calls it as a client, as the SDK and relayers do. The node's rules live in
 `docs/node/` and link no `VS-n` rule as their definition. Client, wallet, carrier and pool behaviour toward the service
 (recipient reads, transport fit, assembly, deadlines, request authorization by class and renewal, a request's lifetime,
-the restored wallet's handoff) lives in the pool spec (`superpowers/specs/2026-11-30-pqz-anonymity-pool.md`, PQP-96 …
+the restored wallet's handoff) lives in the pool spec (`superpowers/specs/2026-11-30-pqz-anonymity-sdk.md`, PQP-96 …
 PQP-105). **Supersedes** this entry's first form of 2026-12-01 ("the verifier service is the reference for the rules it
 shares with the node; the node follows it") and the owner's ruling of 2026-11-30 for the spec phase, "the node spec is
 written first and is the reference over the verifier-service spec" (pool spec PQP-95).
@@ -1972,7 +2734,7 @@ Change (owner 2026-11-19, spec `2026-11-19-registry-verify-only-kinds.md` F9; st
 **Status.** SPECIFIED (the node's pool round).
 **Why.** The node is open: the pool's requirements on a relayer are the node's guarantees, written once in the node spec.
 **Cost if wrong.** A relayer pays for unsigned jobs that never pay it, or relays a junk proof at a full verify per simulation.
-**Source.** Controller call, 2026-11-30: pool spec `superpowers/specs/2026-11-30-pqz-anonymity-pool.md` PQP-94 (review E-4, E-7; Codex ALL-10), carried into the node spec under PQP-95; the code names `POOL_FEE_BELOW_QUOTE`, `POOL_NOT_ADMITTED` and the default 6 are this controller's.
+**Source.** Controller call, 2026-11-30: pool spec `superpowers/specs/2026-11-30-pqz-anonymity.md` PQP-94 (review E-4, E-7; Codex ALL-10), carried into the node spec under PQP-95; the code names `POOL_FEE_BELOW_QUOTE`, `POOL_NOT_ADMITTED` and the default 6 are this controller's.
 Change (2026-11-30, controller call; Codex ALL review of branch `node-pool-deps`, rows ALL-4, ALL-5, ALL-6, ALL-7, ALL-9, ALL-14, ALL-22; status: SPECIFIED): one wire row per entry (job kind and target, authorization, proof and verdict fields, block bound, consumption read; the exclusion only through the `GovernanceRouter`); two bounds in their own units, `valid_until_block` and `valid_until` (`pool_max_valid_for_secs`, default 30 days); admission at intake is store-only, one `pool_spend_claim` per first spend, link or step B inserted after the idempotency lookup (`POOL_NOT_ADMITTED: pending`), a step 2 kept to one in flight per credit at lease, the record reads run after acceptance; `pool_sim_per_minute` becomes `pool_work_per_minute`, charged before each simulation and each local proof check, an over-budget job waiting under `POOL_WORK_BUDGET` with no attempt counted; the pool read route `GET /v1/pool/…` at one block hash ([job-api.md](node/job-api.md#NODE-JOB-30)).
 Change (2026-11-30, controller call; Codex re-review R of branch `node-pool-deps`, rows R-4, R-5, R-6, R-8, R-9, R-10, R-12, R-15; status: SPECIFIED): only a first spend claims at intake; a link, step B or step 2 claims in its journal transaction after its release and simulation, the lease skipping a job whose claim another holds, so an unverified job arriving first blocks no valid one, and one step 2 per `(chain, token, depositNo)` is in flight; the lease reserves every work unit of the run it starts from one counter per namespace, fewer left meaning `POOL_WORK_BUDGET`; a pool job's intake bounds apply to a new insertion only, after the idempotency lookup; `valid_until_block` stored lossless; the exclusion carries no block bound (NULL); step 1 only as its `UAEnvelope` twin, a `ua_metatx` job, as the PQZ debits; the pool read route serves one logical read from one source (`409 READ_SOURCE_LOST`) and applies ARCH-POS-15's decryption clause ([job-api.md](node/job-api.md#NODE-JOB-30), [indexer-feeds.md](node/indexer-feeds.md#pqz-pool-rows)).
 Change (2026-11-30, controller call; Codex re-review R2 of branch `node-pool-deps`, rows R2-2, R2-3, R2-4, R2-8, R2-9, R2-10; status: SPECIFIED): a continuation's claim is held only while a transaction the job journaled can still land (released when a requeued job's journaled nonces are settled, taken again at its next journal); every local proof check takes a work unit (registration proofs verified outside the cache included), a lease reserves the most its run can take, counted from the job, and returns what it did not use, and work outside a lease (a renewal for a replacement) reserves first; the pool read route answers a `read_id` naming its source and block, later pages pass it, and an id the node does not hold (a restart) is `409 READ_SOURCE_LOST`; a sponsor policy's `min_valid_secs` check is its step-8 admission's, for a new insertion only; the step-1 wire pin names its verifier mode and `pqz_fee`; the PQZ job-kind row and integration.md's PQZ envelope row point at the submission body cap ([job-api.md](node/job-api.md#NODE-JOB-30), [indexer-feeds.md](node/indexer-feeds.md#pqz-pool-rows)).
@@ -1983,6 +2745,9 @@ Change (2026-12-01, controller call; Codex re-review R6 of branch `node-pool-dep
 Change (2026-12-01, controller call; Codex re-review R7 of branch `node-pool-deps`, rows R7-1, R7-2, R7-4 … R7-9; status: SPECIFIED): the settlement rule: (2) an operation cannot serve when its nonce was journaled before the last restore (its rows' `restore_epoch`), so an older backup never re-enables a replacement; each stuck round reads consumption, simulates and checks fit at the block whose lane count it read (the nonce unused there, so a replacement never sees the transaction it would replace); a replacement passes NODE-JOB-34's pre-request fit before any renewal request, then reserves units, renews, simulates, and is signed with that simulation's gas limit (never a kept one); a winner whose hash the store does not keep, whatever its shape (a 0-value self-send included), is unexplained use of the lane key: it settles nothing and the lane does not lease until `lane accept-nonce` adopts it under RB-04; the operation is the winner calling the job's entry over its named fields, whatever hash; a successful operation is `mined`, otherwise one order at the newest final block when the settlement is written: `consumed`, `dead` by a bound (the two-bound precedence, both passed: the time bound first when `valid_until` is below the timestamp of block `valid_until_block + 1`) or final evidence, `reverted` for a reverted operation, else the waiting reason at the head, receipt and cost kept ([job-api.md](node/job-api.md#pool-settlement)).
 Change (2026-12-01, controller call; Codex re-review R8 of branch `node-pool-deps`, rows R8-1 … R8-6; status: SPECIFIED): the settlement rule: an unkept winner is adopted only by the hash the operator reviewed (`lane accept-nonce --confirm-winner <nonce>:<hash>`); an operation replacement is tried only when the lane count read equals its nonce, deferred below it; a renewal answered later (`202`) defers the round, the next one reading afresh; the final-block quorum covers the winner, consumption and `dead`-evidence reads, the waiting reason alone is read at the canonical head, a failed head read settling nothing; a journaled job's two bounds are read at its settlement on final blocks only (number above `valid_until_block`, timestamp above `valid_until`), the settlement waiting while the clock is past `valid_until` and no final block passes either ([job-api.md](node/job-api.md#pool-settlement)).
 Change (2026-12-01, controller call; Codex re-review R9 of branch `node-pool-deps`, rows R9-3, R9-4; status: SPECIFIED): a renewal ends the stuck round whichever way it is answered (`200`, or `202` and a fetch), the next round reading afresh before any simulation or signing; the settlement waits on the two bounds' order only where that order decides its outcome (not consumption, other final evidence, or a link whose parent is journaled); both pinned as required build tests ([job-api.md](node/job-api.md#pool-settlement)).
+Change (controller, 2026-12-02, controller call 65 of the PQZ anonymity spec's §17, the anonymity SDK layers' review X-1, X-2; the owner may override; owner: no; status: SPECIFIED in [job-api.md](node/job-api.md#NODE-JOB-30)): the Zether anonymity design's pool rows enter this rule (its ZAP-84 and ZAP-57: every entry a direct `call`, no verdict, no dependent job; a withdraw sent from any lane, `relayer` the fee's payee only; consumption by the nullifier, the depositor's counter or nonce, the ASP sequence), and the unsigned rows of both designs are also taken at the gateway's door (NODE-GW-03), PQZ step 2 included under NODE-GW-01's fee-0 rule, no longer the job API only.
+Change (controller, 2026-12-02, controller call 69 of the PQZ anonymity spec's §17, review R3-X-1, R4-X-1; the owner may override; owner: no; status: SPECIFIED): the Zether design's signed pool entries (`mtxPoolDepositHidden`, `mtxPoolDepositPublic`, `mtxPoolRagequit`, `mtxPoolSetAspRoot`) are also taken at the gateway's door (NODE-GW-03), their signature left to the token and the intake simulation; their fee-0 ones under NODE-GW-01's fee-0 rule.
+Change (owner: yes, 2026-12-02; status: SPECIFIED in the anonymity SDK specs PQP-93 and ZAP-59): a wallet may self-relay a withdraw (its own account as sender) on the user's explicit choice, after the display shows that the sender account is tied to the withdrawal; the relayer and the gateway door stay the default path. Replaces the SDK review's Z-4 refusal (`AnonSelfRelayRefused`).
 
 ### NODE-JOB-31 — A pool job waits under a named reason, ends dead with POOL_REPROVE only when its proof is unusable, and is consumed by its own record
 - old: — · status: current · owner: no · date: 2026-11-30 · normative: node/job-api.md#NODE-JOB-31 · superseded-by: —
@@ -2339,6 +3104,9 @@ It said: quorum on one block hash.
 **Source.** [history/specs/2026-10-06-node-independence-design.md](history/specs/2026-10-06-node-independence-design.md) line 137.
 
 Change (2026-10-30, owner ruling R-node): the gateway's `call` jobs and the one `~gateway` `call` sponsor policy shape cover all four UA-8 registry writes — `register`, `setKemKey`, `storePqzPop`, `setPqzKey` — not `register` only (each is chain-free, signed by the UA and relayable by anyone, no fee, CTR-UA-31). Why, cost and the split rule (min(block gas limit, relayer cap), testnet cap 64 M): CTR-UA-31, owner rulings of 2026-10-30. Status: decided (owner); the node's call-table rows (`Rule::UaRegistry`, target `[[chains]] ua_registry`) and the `UA_REGISTER_SPLIT` refusal are built on `ua8` in `64c233d4`; the gateway route `POST /v1/ua/register` and the `~gateway` sponsor policy do not exist in code (no route, no sponsor-policy code) and are a node-stream TODO item.
+Change (controller, 2026-12-02, controller call 65 of the PQZ anonymity spec's §17, the anonymity SDK layers' review X-1, X-2, X-8; the owner may override; owner: no; status: SPECIFIED in [gateway.md](node/gateway.md#NODE-GW-03)): `POST /v1/op` also takes, on a pool token, the pool entries that carry no signer (the PQZ design's step 2, withdraws, step A, step B and link; the Zether design's two withdraws) as `call` jobs in `~gateway`, one entry or one dependent group per body: the proof is the authority; the node takes one only when its bound `relayer` names this node (a lane address for PQZ, the fee recipient for Zether) and its fee meets the quote (PQZ step 2 under NODE-GW-01's fee-0 rule), under the `~gateway` namespace's proof-work budget and the simulation guard; the PQZ signed pool entries stay namespace jobs (the Zether signed ones: the next Change). An end-user SDK has no job API and must not send a spend from its own account, so without this door the anonymous spend had none. The registry writes gain `setPaymentKemKey` (`0x3cbc8a46`), the payment KEM record's write (Zether ZAP-54, PQZ PQP-80), relayable by anyone with no fee as `setKemKey`.
+Change (controller, 2026-12-02, controller call 69 of the PQZ anonymity spec's §17, the anonymity SDK layers' review R2-X-1, R2-X-2, R3-X-1; the owner may override; owner: no; status: SPECIFIED in [gateway.md](node/gateway.md#NODE-GW-03)): the gateway's door also takes the Zether design's signed pool entries (`mtxPoolDepositHidden`, `mtxPoolDepositPublic`, `mtxPoolRagequit`, `mtxPoolSetAspRoot`): direct calls carrying their signer's signature, which the token checks (the node pre-checks none), since a Zether UA need not hold a native key; the hidden deposit pays the node through `t.beneficiaryUA`, the fee-0 ones under NODE-GW-01's fee-0 rule; `GET /v1/gateway` lists, per pool token, which fee-0 pool entries the gateway takes.
+Change (owner: yes, 2026-12-02; status: SPECIFIED in [gateway.md](node/gateway.md#NODE-GW-03), review X-7 of the anonymity O4 review): the first Change's "an end-user SDK ... must not send a spend from its own account" no longer holds: the owner's self-relay ruling (NODE-JOB-30's Change of 2026-12-02; PQP-93, ZAP-59) lets a wallet self-relay a withdraw on the user's explicit choice after the display names the link; this door stays the default path.
 
 ### NODE-GW-04 — Gateway CORS only with auth none
 - old: R328 · status: current · owner: no · date: 2026-10-06 · normative: node/gateway.md#NODE-GW-04 · superseded-by: —
@@ -2365,6 +3133,7 @@ Change (2026-11-11, ua-mtx-fix-node, Fable review of ua-mtx-merge E N-8; control
 **Why.** `chain_uid` is the salt of every SCaaS domain; a contract cannot read its own genesis hash after block 256, so a wrong constructor value can only be caught off chain. The node compares each contract's `chainUid()` with the RPC's genesis hash and the chain profile at activation and every start, and reads per-user wallets and accounts before relaying for them.
 **Cost if wrong.** Correct signatures fail on a mis-deployed contract, or — if the value equals another chain's — signatures replay across chains.
 **Source.** [history/specs/2026-10-07-metatx-generic.md](history/specs/2026-10-07-metatx-generic.md) §3 MG-4, MG-6; §13 L-12(b).
+Change (2026-12-02, through NET-ALL-22's Change of that day; owner: yes; status: BUILT on branch `chain-uid-derived` (plan T4, 0dbc08687, UNAUDITED); spec `superpowers/specs/2026-12-02-chain-uid-derived.md`): the node compares `chain.chain_uid` with the word derived from the RPC's block 0 and the configured chain id, which the endpoint's `eth_chainId` must equal first; old, with the RPC's genesis hash. The contracts' `chainUid()` comparison is unchanged.
 
 ### NODE-GW-08 — A job submission's body cap fits the largest PQZ debit, on every chain
 - old: — · status: current · owner: no · date: 2026-11-20 · normative: node/gateway.md#NODE-GW-08 · superseded-by: —
@@ -3182,6 +3951,7 @@ Change (2026-11-27, TODO 8b-9 (4b), [ARCH-POS-24](#ARCH-POS-24); owner: no; stat
 **Cost if wrong.** A signature for one chain verifies on another that shares its chain id; a second salt source lets a clone declare another chain.
 **Source.** `history/specs/2026-10-07-metatx-generic.md` §2 (fixed constraints), §3 MG-4, §10 OQ3, §12 (H9, M4).
 Change (2026-11-07, chain-neutral releases, CTR-TOK-29): the `chain_uid` of a factory-made contract (every token kind, `SCaaSDex`, a generic class such as `PqChat`) is no longer an immutable of its implementation: the factory appends it in the instance's `ChainEnv` to the clone's code, read on every use with no cache; the implementation reads an all-zero env and signs nothing (`ChainUidZero`). `OpenFactory`'s own is set once by `configureChain`. Contracts outside the factory keep their constructor immutable. Status: BUILT (T71 `b61ac38d`, T72 `612981b9`).
+Change (owner 2026-12-02; owner: yes; status: BUILT on branch `chain-uid-derived` (plan T1 d1ab134b7, T2 97822df3c, UNAUDITED); spec `superpowers/specs/2026-12-02-chain-uid-derived.md` §4): the salt is NET-ALL-22's derived word, `keccak256("scaas.chain-uid.v1" ‖ genesisHash ‖ uint256(chainId))`, through one Solidity helper `ChainUid.derive` (`src/common/ChainUid.sol`). Old: `chain_uid` was the genesis hash, and `configureChain` required `chainUid_` = `BLOCKHASH(0)` (else EIP-2935's block 0) when provable. New: `configureChain` requires `chainUid_` = `ChainUid.derive(that hash, block.chainid)` when provable, `ChainUidNotGenesis(given, expected)` naming the derived word; ABI, order of checks and the reference-block path unchanged. Every contract that takes the word (constructor immutable or `ChainEnv`) is unchanged; every digest formula is unchanged. The deploy gate and the node compare `chainUid()` with the word derived from the RPC's block 0 and chain id. Size (owner 2026-12-02): `OpenFactory` is 34,974 B, 312 B under its line of 35,286 B; if the measured runtime after the change exceeds its ratchet or line, the allowed lever is moving code into the linked external library `OpenFactoryLib`, or splitting that library into a further linked external library (ARCH-POS-29: declared entries, no fallback routing), with size figures old → new; no other lever without the owner. Why and cost: NET-ALL-22's Change of the same day.
 
 ### CTR-GEN-06 — CREATE2 deployer with a fixed salt for every contract
 - old: — · status: current · owner: yes · date: 2026-10-08 · normative: contracts/README.md#CTR-GEN-06 · superseded-by: —
@@ -3422,6 +4192,51 @@ Change (owner 2026-11-07, as specified 2026-11-09 in the T66b spec §2; status: 
 Change (2026-11-11, Fable review A-2; controller call under the owner's leave; status: BUILT on branch `ua-mtx-fix-contracts`, UNAUDITED): the "native `from` with code" refusal of `operatorTransfer` reads `SigCheck.isContract`, as the rest of the tree does: an EIP-7702 designator account is an EOA ([CTR-UA-24](#ctr-ua-24--eip-7702-eoas-are-native-classify-by-code)) and stays within the operator's reach. Before, one 7702 authorization put any EOA holder out of it while it kept transacting by signature. Test: `test/as/OperatorTransfer.t.sol` `test_designatorFromIsAnEoa`.
 Change (owner 2026-11-13, [CTR-GOV-28](#CTR-GOV-28)'s Change; status: BUILT, build 3zb + 3zc, branch `burner-wrap-caps`; UNAUDITED): the holder's direct entry carries the chain word, checked after the caller and before any write: `operatorTransfer(bytes32 from, bytes32 to, uint256 amount, bytes32 ref, bytes32 chainUid_)`; `UAOperatorTransfer` signs `bytes32 chainUid` after its own fields.
 
+<a id="ARCH-POS-36"></a>
+### ARCH-POS-36 — Which model writes what: Fable writes every spec, Opus does mechanical work; the reviewer is never the writer
+- old: — · status: current · owner: yes · date: 2026-12-02 · normative: decisions.md#ARCH-POS-36 · superseded-by: —
+
+**Rule.** The agent that writes a piece of work is chosen by what an error in it costs:
+
+| Work | Writer |
+|---|---|
+| Every spec, and every fix or rewrite of a spec (a review's findings included) | Fable |
+| Code inventories, research notes that collect facts, plans built from a settled spec, fixes of well-defined findings, doc edits | Opus |
+| Code written from a plan, red test first | Opus (audited by Fable afterwards) |
+| Review, audit, adjudication | Fable, a fresh agent that did not write the work; Codex as well where the review rules call for it |
+
+The reviewer is never the writer. A cryptography spec is reviewed in two tiers: a fresh Fable agent, then Codex. A plan
+states the **required properties** of an interface and the tests that check them, never hand-written function signatures
+or struct layouts; signatures are fixed in code, test first.
+**Measure.** Each review's `STATUS.md` records the writer's model, the rounds to clean and the P0–P2 count per round.
+**Why.** The anonymity O4 L0 spec, written and fixed by Opus, did not converge under Codex (P2 5, 7, 6, 8 over rounds R6–R9),
+and most new P2 came from interface detail the fixes themselves added; Fable as reviewer and auditor found real defects
+(the zether-prover early audit, the O4 rows).
+**Cost if wrong.** A slower, costlier writer on mechanical work; or, the other way, review rounds that do not converge on
+work whose errors lose value or leak secrets.
+**Source.** Owner 2026-12-02 (through the controller): if a spec still fails review and must be rewritten, Fable writes it
+and another Fable agent reviews it; the owner approved the table above, asked that it always apply, and then widened the
+first row: every spec is written by Fable.
+
+<a id="ARCH-POS-37"></a>
+### ARCH-POS-37 — A review finding is verified by a fresh agent before it is fixed
+- old: — · status: current · owner: yes · date: 2026-12-03 · normative: decisions.md#ARCH-POS-37 · superseded-by: —
+
+**Rule.** No review or audit finding is fixed on the reporter's word. Before the fix, a fresh Fable agent that neither
+wrote the work nor reported the finding challenges every P0–P2, and every P3 whose fix would add a mechanism, a test
+or a byte, against the tree: it reproduces the failure scenario from the text and rules **confirmed** (a real defect;
+the verifier sets the severity), **wording** (the design is right and only the text claims more or less than it; fixed
+in the words alone, with no new mechanism, test or byte) or **rejected** (with the evidence). Only confirmed and wording
+rows go to the writer; the verdicts and their evidence are recorded in the review's `STATUS.md`. This applies to every
+reviewer (Codex, Fable, agy, Claude) and to the audit rounds, whose adjudication step is this check.
+**Status.** BUILT as a procedure: `docs/review.md` §3, the `scaas-review` skill's step 8.
+**Why.** In the anonymity O4 L0 loop a finding whose substance was the spec's wording (Codex R13 AC-1, a claim of A6
+stated too broadly) was taken as a defect to fix, and each fix round added text that the next round reported again;
+findings went to the writer without anyone checking whether they stood.
+**Cost if wrong.** One more agent per round; a real defect rejected by a wrong verdict stays until the next review.
+**Source.** Owner 2026-12-03 (through the controller): after AC-1, a wording error reported by Codex, findings are
+challenged and confirmed before they are fixed.
+
 <a id="CTR-GOV-21"></a>
 ### CTR-GOV-21 — TAX: bit 23, the regulated kinds, any holder, granted with the issuer seat, not delay-relaxed
 - old: — · status: current · owner: yes · date: 2026-11-06 · normative: decisions.md#CTR-GOV-21 · superseded-by: —
@@ -3610,6 +4425,55 @@ every governed contract, not only tokens.
 Change (2026-11-24, G-1 (P2) and G-3 (P3) of Fable's code review of 2026-11-24; controller calls; owner: no; status: BUILT on branch `review-fix-contract`, UNAUDITED: G-1 in `OpenFactory`'s creation paths, G-3 in `OpenFactoryLib.checkRouter`, an external library the factory links, split out when G-3 took the factory over its 35,286 B line, a split the owner pre-approved, relayed by the controller 2026-11-25): **G-1** old, the factory called an instance's initializer before indexing it, so during creation `registryFor` gave the router's own registry and one signature could run in two maps; new, every creation path indexes the instance before its initializer runs, so `target` fixes the registry for the whole creation transaction (a revert unwinds both). **G-3** old, only the deploy script checked the router's `factory()`; new, `configureChain` refuses a router whose `factory()` is not this factory (`RouterFactoryMismatch`; no word fails closed), so a router with factory 0 cannot switch G1 off. Source: Fable code review 2026-11-24, area G.
 
 Change (owner 2026-11-24, the keyed cancel, see Source; status: BUILT on branch `router-cancel`, UNAUDITED): a derived signer whose ops on a target are checked on another registry's keyed map can cancel a lane there: `mtxCancelNonceFor(UAEnvelope e, address target, uint256 lane, UASig auth)` over `UACancelNonceFor(bytes32 from,address target,uint256 lane,uint256 batch,uint256 nonce,uint256 validUntil,uint32 mode,address relayer,uint256 fee,address feeRecipient)` (typehash `0xf95871f9b540540086a6c02b3913b94db8c1b97f96855346e198e85ff41f0c4e`), in the router's domain, the registry `registryFor(target)` and never one the caller names, the op's own checks and envelope (its nonce spent in that map, the signature on that registry, fee mode `NONE`), `lane` bumped by one. Controller calls (2026-11-24): for a native id or a target on the router's own registry it does exactly what `mtxCancelNonce` does (the one map, `UANonceCancelled`), not a refusal; `mtxNonceFor` answers for the target as it is when read, so a client reads it for a new instance only after the instance exists (review G-6: documented, no code change; an op signed ahead is refused, fail closed). Rule text: [CTR-GOV-33](contracts/token-wrappers.md#CTR-GOV-33).
+
+<a id="CTR-GOV-34"></a>
+### CTR-GOV-34 — Excluding a pool deposit: the token's direct entry `poolExclude`, relayed by a GovernanceRouter op per entry shape
+- old: — · status: current · owner: yes · date: 2026-12-01 · normative: decisions.md#CTR-GOV-34 · superseded-by: —
+
+**Rule.** Exclusion follows the regulated `freeze` pattern exactly ([contracts/asset-suite.md §2.3](contracts/asset-suite.md#23-interface)). **The token** (contract layer) holds all logic and state: a direct entry `poolExclude`, PQZ `poolExclude(uint64 depositNo, bytes32 ref, PqzPoolDigest[] path, bytes32 chainUid_)` (PQP-37), Zether `poolExclude(bytes32 label, bytes32 ref, bytes32[32] siblings, bytes32 chainUid_)` (ZAP-25), gated through `GovernanceBase` by bit 5 `FREEZE` (CTR-GOV-10's band 0–127) with `freeze`'s two checks in its order (`_holderOnChain(FREEZE, chainUid_)`, then `GovernanceUse.use(FREEZE, subject, 0)`) and the chain word ([CTR-GOV-28](#CTR-GOV-28)'s Change), then `ref ≠ 0`, the record not already excluded, the path check, the leaf set to 0, the root recomputed, `assocEpoch + 1`, the event; no `mtx` twin on the token, and `poolExclude` is on no `mtxSelectors()` or `_uaAllowed` list of the token (`selector_audit.json`: a governance direct entry). **The `GovernanceRouter`** carries the relay of a holder that is no native account, by a typed op forwarding to `poolExclude` as `mtxFreeze` forwards to `freeze`. The two entries take different arguments, so there is one router op per entry shape, named so they do not clash:
+
+| Router op | Typehash constant (pinned) and type string | Forwards to `target` |
+|---|---|---|
+| `mtxPqzPoolExclude(MetaTxLib.UAEnvelope e, address target, uint64 depositNo, bytes32 ref, PqzPoolDigest[] path, bytes32 chainUid, IUARegistry.UASig auth)` | `UA_PQZ_POOL_EXCLUDE` = `UAPqzPoolExclude(bytes32 from,address target,uint64 depositNo,bytes32 ref,PqzPoolDigest[] path,bytes32 chainUid,uint256 batch,uint256 nonce,uint256 validUntil,uint32 mode,address relayer,uint256 fee,address feeRecipient)PqzPoolDigest(uint256 w0,uint256 w1)` | `poolExclude(depositNo, ref, path, chainUid)` |
+| `mtxZetherPoolExclude(MetaTxLib.UAEnvelope e, address target, bytes32 label, bytes32 ref, bytes32[32] siblings, bytes32 chainUid, IUARegistry.UASig auth)` | `UA_ZETHER_POOL_EXCLUDE` = `UAZetherPoolExclude(bytes32 from,address target,bytes32 label,bytes32 ref,bytes32[32] siblings,bytes32 chainUid,uint256 batch,uint256 nonce,uint256 validUntil,uint32 mode,address relayer,uint256 fee,address feeRecipient)` | `poolExclude(label, ref, siblings, chainUid)` |
+
+Both join the router's closed table of typed ops ([contracts README §8](contracts/README.md#governance)): the chain word the last op field before `batch`, fee mode `NONE`, relayable at fee 0. Each array is signed as EIP-712 encodes it (`keccak256` over the encoded members: the 32 words of `siblings`, the members' `hashStruct`s of `path`) and forwarded inline, so each op builds the signed words and the call apart, as `mtxSetAllowed` does (`_uaCall`), not `mtxFreeze`'s single byte string (`_ua`). The router's generic `mtxSelectors()` stays empty (typed ops are outside it). **Node:** two `gov_router` rows of `typed.rs` `TYPED` ([NODE-JOB-19](node/job-api.md#NODE-JOB-19)) built from named fields, and their `guard.rs` rules: `path` empty or 32 digests, `siblings` exactly 32 words, every decode bounded by length and depth. **Vectors** in `smartcontracts/vectors/typed/typed_ops.json` (`clientkeys`; read by every `ua-*`, the node and forge): each typehash, the full digest of an op with 32 distinct siblings or path members through the router, the direct and the relayed exclusion with a sibling chain's word refused with nothing written and no grant debited. **Build:** the router's size-gate row is run with the ops (`scripts/size_gate.py`, `size-baseline.json`), its move recorded old → new.
+**Status.** SPECIFIED (2026-12-01); not built. The router release carrying both ops lands before or with the contract layer of each design ([PQZ](superpowers/specs/2026-11-30-pqz-anonymity-contract.md#PQP-110), [Zether](superpowers/specs/2026-11-30-zether-anonymity-contract.md#ZAP-25)).
+**Why.** The router's ops belong to the router's rules, in one place, as the regulated controls' do. The two designs had written the relay in their own specs, under one name, `mtxPoolExclude`, for two different parameter lists (the PQZ one as the token's own entry).
+**Cost if wrong.** Two more router ops, two typehashes and two node rows in the router's release, and the router's code size; a design that needs another governance op adds it to the router the same way.
+**Source.** Owner ruling 2026-12-01 on controller call 52 of the PQZ anonymity spec's layer split: exclusion follows the regulated `freeze` pattern; all logic and state in the token's direct entry `poolExclude` (PQZ's PQP-37 renamed from `mtxPoolExclude`); the GovernanceRouter gains the relay op, specified in the router's own rules and linked from both contract layers; one op per entry shape where the arguments differ. Replaces controller call 52.
+
+Change (owner 2026-12-01, the contract-layer review's X-2; status: SPECIFIED): both ops belong to the contract release
+before the pre-freeze tag and land with the next testnet reset. The router is immutable CREATE2 code, so two more ops
+are a new router address, and the factory takes its router once (`configureChain`): the release is a reset of each
+chain (factory, router, compliance registry, every kind's environment, the node's `governance_routers`). "A design that
+needs another governance op adds it the same way" holds only before the freeze; after it no live factory takes a new
+router.
+
+Change (controller, 2026-12-01, the same review's X-5, X-6, X-8, X-10; owner: no; status: SPECIFIED): **Gas:** each op
+has its forge gas pin and its `reference.json` / `sdk_gas.json` rows per chain profile and holder key class, beside its
+size-gate row. **Authority vectors** (the shared set; each design runs it direct and relayed, each negative with its
+positive control): bit 5 disabled (`FeatureNotSet`); a stranger with the bit enabled `MissingRole` whatever its word; a
+role holder with a sibling chain's word `ChainUidMismatch`, nothing written and no grant debited; an expired grant
+(`GrantExpired`); a one-use grant spent on one deposit and refused on a second (`GrantExhausted`); `ref = 0`
+(`RefRequired()`); the own word as the control. **Encoding vectors:** the empty `path` (`keccak256("")` as EIP-712
+encodes an empty array, the form used where `poolAssocStep() = 2`), and refusals of a `path` of 31 or 33 digests and of
+a `siblings` array of the wrong length in the node's guard; per op, a relayed digest built with a non-zero `relayer`
+and `feeRecipient`, which fee mode `NONE` leaves unbound, equal to the zeroed form (`MetaTxLib.canon`; controller
+addition 2026-12-02, the anonymity `ua-rs` layers' review X-1). **Node rows:** the PQZ row is written in
+[NODE-JOB-30](node/job-api.md#NODE-JOB-30); the Zether row comes with the node's round for the Zether design (its
+ZAP-57).
+
+Change (controller, 2026-12-02, the anonymity contract layers' re-review, R2-X-2; owner: no; status: SPECIFIED):
+the router may be fixed before either contract layer is built, so three pins hold its forwarded calls to the tokens.
+(a) The router release defines `PqzPoolDigest` and pins as constants, each with a test, the two forwarded selectors,
+`poolExclude(uint64,bytes32,(uint256,uint256)[],bytes32)` (PQZ) and `poolExclude(bytes32,bytes32,bytes32[32],bytes32)`
+(Zether), and `PqzPoolDigest`'s typehash. (b) Each contract layer's first merge pins its token's `poolExclude.selector`
+(and, for PQZ, `PqzPoolDigest`'s typehash) against the router's constant and runs this entry's relayed vectors through
+the router against the real token, which must decode and land the forwarded call. (c) A router-only release runs the
+relayed vectors against a test stub implementing exactly the two signatures. A mismatch is a red test; after the freeze
+no new router is taken.
+
 
 ## 17. Contracts — Meta-transactions
 Change (2026-11-25, G-7 of the Fable re-review of the review-fix round; controller call; owner: no; status: BUILT on branch `review-fix2-contract`, UNAUDITED): `mtxCancelNonceFor` refuses a target with no code (`TargetHasNoCode`) before anything moves, as an op does in `_call`; old, a keyed cancel for a predicted address ran in the router's own map and its calldata ran again in the keyed map once the factory created the target there, bumping that lane once more. The controller call of 2026-11-24 ("an address with no code" among the targets on the router's own map) is narrowed accordingly. Cost: one code-size read; the keyed cancel 94,086 -> 94,326 gas, on the own map 92,199 -> 92,439, by a native signer 72,445 -> 75,585 (its target's account read cold); the SDK's measured row now names the router itself as its target.
@@ -4424,6 +5288,7 @@ Change (owner 2026-11-10, group 3r; status: BUILT on branch `ua-mtx-3r`, UNAUDIT
 Change (2026-11-11, Fable review D P3-2, 3r3s3t P3-6, P3-5, P3-10; controller calls under the owner's leave; status: BUILT / documented on branch `ua-mtx-fix-contracts`): (1) documented, no code change (fixed by the next Change, 2026-11-12): `deprecateToken`, `deprecateDex`, `deprecateRelease`, `setTokenKindEnabled`, `setClassKindEnabled` carry no `chainUid` word; a native admin's direct call replays on a sibling with the same chain id when its nonce matches there; on siblings use the router ([token-wrappers.md](contracts/token-wrappers.md#factory)). (2) `DeployBase` takes every expected directory and router code hash from this build (`keccak256(runtimeCode)` without immutables, else the code at this build's CREATE2 address of its init code, `_builtHash`), never from an address alone. (3) `DeploySend` checks "already deployed" again before each send in the same simulation (forge runs `run()` before it sends, so the second check sees no front-run) and compares the factory's registered `envVersion`; its header no longer claims a front-runner cannot fail the plan (re-run after one). (4) `setChainEntries` emits `ChainEntrySet` for the relay executor too (`view_` = `relayFeeExecutor.selector`); test `test_relayPair_executorEvent`.
 Change (2026-11-12, owner: fix the documented limits now, not list them, Fable review D P3-2; status: BUILT on branch `ua-mtx-fix2-contracts`, UNAUDITED): `deprecateToken`, `deprecateDex`, `deprecateRelease`, `setTokenKindEnabled` and `setClassKindEnabled` take the factory's `chainUid_` (before a `reason`, else last), checked as the approvals check theirs: `ChainNotConfigured` before `configureChain`, `ChainUidMismatch(expected, got)` for another word, before any write; a native admin's direct transaction made for a sibling with the same chain id is void here. The five router ops sign the same `bytes32 chainUid` word (typehashes `UADeprecateToken`, `UADeprecateDex`, `UADeprecateRelease`, `UASetTokenKindEnabled`, `UASetClassKindEnabled` moved; ua-rs, clientkeys, the node's `typed.rs` and `vectors/typed/typed_ops.json` follow). The documented sibling-replay limit of [token-wrappers.md](contracts/token-wrappers.md#factory) is replaced by the rule.
 Change (2026-11-12, owner: Fable recheck-2 P3-1 option (a), [CTR-GOV-23](#ctr-gov-23--one-admin-per-contract-a-ua-named-admin-on-every-contract)'s Change; status: BUILT on branch `ua-mtx-fix2-contracts`, UNAUDITED): `deployTokenImplementation`, `deployDexImplementation` and `deployImplementation` take a last `chainUid_`, the factory's word, checked first (modifier `onChain`: `ChainNotConfigured`, `ChainUidMismatch`), before the approval: the native admin's own deploy carries no approval key, so its direct transaction made for a sibling with the same chain id is void here. A stranger's zero-argument deploy now meets `ChainUidMismatch` before `ReleaseNotApproved` (the selector audit rows say so). `setChainEntries` is not changed (stopped: CTR-GOV-27).
+Change (2026-12-02, through NET-ALL-22's Change of that day; owner: yes; status: BUILT on branch `chain-uid-derived` (plan T2, 97822df3c, UNAUDITED); spec `superpowers/specs/2026-12-02-chain-uid-derived.md`): `configureChain` requires `chainUid` = `ChainUid.derive(genesis hash, block.chainid)` whenever the EVM can prove the genesis hash; old, = the genesis hash. `ChainUidNotGenesis`'s second argument is the expected word; ABI and the reference-block path unchanged (CTR-GEN-05).
 
 ### CTR-TOK-30 — Body modules: every body but the ERC-20 core runs in a DELEGATECALL module of its kind
 - old: — · status: current · owner: yes · date: 2026-11-09 · normative: contracts/token-wrappers.md#CTR-TOK-30 · superseded-by: —
@@ -8714,13 +9579,15 @@ Change (2026-10-08): EVM rotation runs through `mtxExecute` signed by the accoun
 **Source.** [history/specs/2026-10-06-universal-account-design.md](history/specs/2026-10-06-universal-account-design.md) line 311; [history/specs/2026-10-06-universal-account-design.md](history/specs/2026-10-06-universal-account-design.md) line 1413.
 Change (2026-10-30, owner ruling 2026-10-30; status: current; first used by branch ua-soroban, task T4, clientkeys `soroban.js` `uaUrn`): the URN's `<kind>` segment is the kind's **name** as in `kinds.json` (e.g. `urn:scaas:ua:v1:webauthn-p256:<hex32>`), not the numeric code (`0x0100`); `<hex32>` is lower-case hex. Options were name (readable, matches the prose and the `KINDS` table of `ua.js`) or code (shorter, independent of a later rename); the owner chose the name. Cost if wrong: a kind rename changes its URN, so kind names are frozen once used in a URN. Every family's clients and wallets follow it.
 
-### NET-ALL-22 — Chain identified by (chain_key, chain_uid); chain_uid salts every SCaaS domain
+### NET-ALL-22 — Chain identified by its chain_uid; chain_uid salts every SCaaS domain
 - old: R330 · status: current · owner: no · date: 2026-10-08 · normative: networks/README.md#NET-ALL-22 · superseded-by: —
 
 Change: `chain_uid` is a constructor immutable of every SCaaS contract with a signature and the `salt` of every SCaaS EIP-712 domain, also bound into the confidential token's non-EIP-712 digests; CREATE2 deployer stated (addresses per chain for contracts that take `chain_uid`); fork limit stated (NET-ALL-25); Hedera block-0 hash stability check. Source add: §3 MG-4, §7 NET-ALL-22.
 Change (2026-10-08): `chain_uid` (or the family identifier) is the `network` field of `MetaCall`/`MetaTransfer` (NET-ALL-26). Source add: `history/specs/2026-10-08-nonevm-metacall-design.md` §3 NM-1.
 Edit note (2026-10-08): `chain_uid` alone is not unique (Ethereum/ETC, Avalanche C-Chain/Fuji share a genesis), so a chain is `(chainId, chain_uid)`; pruned RPCs may not serve block 0, so deploy scripts and the node read `smartcontracts/evm/chain-uids.json`. Not a new id.
 Change (2026-11-07, owner; chain-neutral releases, [CTR-TOK-29](contracts/token-wrappers.md#CTR-TOK-29); spec `superpowers/specs/2026-11-07-chain-neutral-releases.md` §9): **`chainUid()` comes from one of two sources, the same on every chain.** Old: a constructor immutable of every SCaaS contract with a signature (token implementations, the factory, the subject account factory, mandate wallets, the DEX, the registry). New: the factory and every factory-made contract are chain-neutral bytecode at the same address on every chain; the factory's `chain_uid` is written once by its registrar (`configureChain`, equal to the genesis hash whenever `BLOCKHASH(0)` / EIP-2935 can prove it, tied to the chain by a reference block hash), every token, DEX and generic instance carries the factory's value in its own code, appended at creation, and an implementation carries none (`chainUid()` = 0, it cannot sign); the registry, the governance router, the subject account factory, its accounts and the mandate wallets keep the constructor immutable. An instance's address depends only on the factory, the creator's UA id, the class, the kind and the salt (CREATE3). On a chain id shared by several live chains the factory is configured on each before any other registrar transaction there. Status: BUILT on branch `ua-mtx-merge` (T71–T74).
+Change (owner 2026-12-02; owner: yes; status: BUILT on branch `chain-uid-derived` (plan T1–T6 for EVM and Hedera; the non-EVM rule by its own Change below, UNAUDITED); spec `superpowers/specs/2026-12-02-chain-uid-derived.md`, plan `superpowers/plans/2026-12-02-chain-uid-derived.md`): **`chain_uid` is derived from the genesis hash and the chain id.** Old: `chain_uid` = the chain's raw genesis block hash, so a chain was identified by the pair `(chainId, chain_uid)`, and records naming their home by `chain_uid` alone (`PqChatSession`, `PqTopic`, PqVault's `homeChain`, the registry's `UAMsigUpdate`, `UAPqzScopedKey`, `UAPqzScopedKeyRecord`) could not tell two chains with one genesis apart. New: `chain_uid = keccak256("scaas.chain-uid.v1" ‖ genesisHash ‖ uint256(chainId))` over the 18 ASCII bytes of the tag, the raw 32-byte genesis hash and the chain id as 32 bytes big-endian (Solidity `abi.encodePacked`); one word identifies a chain. Known answer: the SCaaS testnet's genesis `0x4fae525491c41b2c772f48d7fea006d095a53434d6a70cd22521361a9c601ab2` (`genesis-hash.py` of `scaas-testnet/genesis.json`) with chain id 22779 gives `0xe3faa0cd65abc095cd5b5908719593572b79c73ecfaf616b244157287a0d2e19` (`cast keccak`, pycryptodome and `eth_hash` agree); vector file `smartcontracts/vectors/chainuid/chain_uid.json` (BUILT, plan T1). Every digest, domain, storage key and address formula that takes `chain_uid` keeps its form; only the word's value changes. What changes form: `OpenFactory.configureChain` compares the word with the derivation of `BLOCKHASH(0)` / EIP-2935's block-0 hash and `block.chainid` when provable (CTR-GEN-05); the deploy script derives the word from the RPC's block 0 and chain id; `chain-uids.json` rows carry `genesisHash` and the derived `chainUid`; the node's and `scaas-rpc`'s identity check derives from block 0 and the configured chain id, which the endpoint's `eth_chainId` must equal first (NODE-GW-07); the reference readers' known-chain check (CLI-UAL-32). Hedera runs the same contracts and follows the EVM rule (the relay's block-0 hash, chain ids 295–298). Non-EVM: no contract changes, each signed payload keeps the family's native network identity; the word of a non-EVM chain is the next Change. The pair rule and the `homeChain` exception of 2026-11-21 (NET-ALL-25) are no longer needed and go; the deploy gate's kind lists are retired. Why: a genesis hash is not unique (Ethereum and ETC, Avalanche C-Chain and Fuji), so the raw hash did not carry its meaning. Cost: every per-chain contract address and every chain profile's word changes; the SCaaS testnet (22779) is reset and redeployed at its next reset; no migration, every chain is test-only; lands before the SCaaS mainnet (22777). Limit kept: two branches of a fork share genesis and chain id (NET-ALL-25).
+Change (owner 2026-12-02; owner: yes · date: 2026-12-02; owner ruling through the controller: family label in the non-EVM preimage; strongest identity per family; status: BUILT on branch `chain-uid-derived` for Soroban, Solana, NEAR and Algorand (plan T7a: `ua-rs` `chain_uid_family`, `deploybook.py chain-uid-family`, `chain_uid.json`'s `family` section, the SDK's check; UNAUDITED) and for Sui, Cosmos, Aptos and GRAM (plan T7b, owner ruling 2026-12-03 option (b): the reads confirmed on public networks' answers recorded as test fixtures, the GRAM localnet end-to-end run later (MyLocalTon or a v2 shim); the SDK's check and the `scaas-rpc` Cosmos and GRAM probes; UNAUDITED); spec `superpowers/specs/2026-12-02-chain-uid-derived.md` §9, §12 Q1, plan T7a, T7b): **the word of a non-EVM chain.** Old (as built): where SCaaS names a non-EVM chain by one word (the SDK's chain profile, a `SignedOpBlob`), the word is the family's raw 32-byte network identity. Withdrawn (revision 1 of the spec, a controller proposal never ruled): the raw identity with chain id 0, `sha256(chain_id)` for Cosmos, 32 zero bytes with the integer for Aptos and GRAM; its review found Cosmos and Soroban one function of a string, Aptos and GRAM one input space, and a Cosmos chain id and Sui's `Root.network` no identity of a chain. New: the EVM formula unchanged, with `genesisHash = sha256(label ‖ 0x00 ‖ identity)` and `chainId = 0`, where `label` is the family id in lower-case ASCII (`soroban`, `solana`, `near`, `algorand`, `sui`, `cosmos`, `aptos`, `ton`), followed by one zero byte, and `identity` is the family's strongest identity as raw bytes: Soroban the network id `sha256(passphrase)` (32; Soroban RPC serves no genesis ledger), Solana, NEAR and Algorand the genesis hash (32), Sui the genesis checkpoint digest (32; not `Root.network`), Cosmos the first block's block hash (32; not `sha256(chain_id)`; CometBFT serves no hash of the genesis document), Aptos the `chain_id` (1 byte; no genesis-level hash that a pruned node keeps serving), GRAM the masterchain zero-state root hash then file hash (64; not 32 zero bytes). The label is inside the hashed input, so no two families share a word, and chain id 0 is never an EVM chain id. The SDK names each identity in `FamilyParams` (new variants for NEAR, Algorand and GRAM, new fields for Solana, Sui and Cosmos), derives the word and refuses a profile that differs or carries no `FamilyParams`; The Cosmos profile also names `initial_height`, the height the probe reads. Known answer: identity `00 01 … 1f` under `solana` gives `0x6e535a2187d121e2de7435660d0362247b9c298a748da5e113f3ead96029ca71`, under `near` `0xadd4cb9389d411f7b216da5cdf409931b38ab9be282398100e5ff95a00c2c6ae`. KAT rows per family and a row with one identity under two labels in `smartcontracts/vectors/chainuid/chain_uid.json` (BUILT, plan T7a: its `family` section; T7b adds the negative row `aptos-as-32-bytes`, the chain id zero-padded to 32 bytes). Owner 2026-12-03: the file also holds one EVM row per chain of `chain-uids.json` and, in `family`, the mainnet and testnet identity of every family's public networks, stored in the generator with their sources (no row where no public endpoint served the identity: Cosmos Hub's testnet). No non-EVM contract changes; each signed payload keeps its native identity. Limits: Aptos localnets share chain id 4; where the payload binds less than the chain's identity (Sui, Cosmos, GRAM) the word follows the chain and the contract's binding is unchanged. The node derives no non-EVM word in this round (its adapters keep `network`; the gateway's derivation is PLANNED with the route).
 
 ### NET-ALL-23 — Sui/Solana wallet signatures readable, passkey-first
 - old: CR-WSF-1 · status: current · owner: no · date: 2026-10-08 · normative: networks/README.md#NET-ALL-23 · superseded-by: —
@@ -8739,7 +9606,7 @@ Change (2026-11-02, typed-signing CD; owner 2026-10-31, one rule (owner 2026-10-
 **Source.** [history/specs/2026-10-07-metatx-generic.md](history/specs/2026-10-07-metatx-generic.md) §3 MG-4, MG-6; §4; §13 N-H1.
 Change (2026-11-09, group 3i, owner Q1 B): a chain profile also lists its services, the `chain_contract` rows of kind `service` (the node's `[[chains.services]]` today, [NODE-JOB-25](node/job-api.md#NODE-JOB-25)), advisory as the DEX list is: a client warns for a service off the list. Status: the node's config BUILT (T79 `711f4f35`); the chain profile's published list SPECIFIED.
 
-### NET-ALL-25 — A chain we run that forks becomes a new chain; no two chain profiles share `(chainId, chain_uid)`
+### NET-ALL-25 — A chain we run that forks becomes a new chain; no two chain profiles share a `chain_uid`
 - old: — · status: current · owner: yes · date: 2026-10-08 · normative: networks/README.md#NET-ALL-25 · superseded-by: —
 
 **Why.** Two branches of a fork share genesis, so `chain_uid` cannot separate them; a PoA chain re-created from the same genesis file repeats its hash. Owner ruling (2026-10-08): a fork of a chain we run gets a new chain id and `chain_key`; every private genesis carries a unique `extraData` nonce and a known genesis hash is refused.
@@ -8747,6 +9614,7 @@ Change (2026-11-09, group 3i, owner Q1 B): a chain profile also lists its servic
 **Source.** [history/specs/2026-10-07-metatx-generic.md](history/specs/2026-10-07-metatx-generic.md) §3 MG-4 (limits), §10 OQ3.
 Change (controller call of 2026-11-21, [ARCH-POS-19](#ARCH-POS-19) Q8; owner: no; status: the text current, the pair check SPECIFIED, plan [`2026-11-21-avax-polkadot-arweave.md`](superpowers/plans/2026-11-21-avax-polkadot-arweave.md) T1): old, "no two chain profiles share a genesis hash"; new, "no two chain profiles share the pair `(chainId, chain_uid)`": a private chain's genesis hash stays unique (its `extraData` nonce) and a known private genesis hash is still refused; public chains may share a genesis (Avalanche C-Chain and Fuji, Ethereum and ETC) and are told apart by the chain id, a chain profile whose pair is already present refused; every chain-bound SCaaS digest binds the chain id beside `chain_uid`. Why: the old text was false for public chains already in `chain-uids.json`, while NET-ALL-22, NET-EVM-13 and the deploy gate already key on the pair.
 Change (2026-11-21, the spec's revision 2 after Fable's review; controller call, ARCH-POS-20 C18; owner: no; status: SPECIFIED, plan T1): old, "every chain-bound SCaaS digest binds the chain id beside `chain_uid`"; new: a digest that binds the chain id is told apart on a shared genesis, a record that names its home by `homeChain` (`chain_uid`) alone is not (`PqChatSession`, `PqTopic`, PqVault's records), so the deploy gate refuses a kind that keeps such records on a profile whose `chain_uid` another profile shares, until the records carry the chain id; clients refuse such a home as well (O3); T1 audits every digest that binds `chain_uid` and defines the `chain-uids.json` field that marks a chain as private. Why: review F9, the old sentence was false for `homeChain` records, and a client refusal alone is an off-chain guard. The owner may override the rewording.
+Change (owner 2026-12-02, through NET-ALL-22's Change of the same day; owner: yes; status: BUILT on branch `chain-uid-derived` (plan T3 250ae2faa, T4 0dbc08687, UNAUDITED)): old, "no two chain profiles share the pair `(chainId, chain_uid)`" with the `homeChain` exception and the deploy gate's `homeChainKinds` refusal (controller calls of 2026-11-21, C18); new, "no two chain profiles share a `chain_uid`" (the derived word, equivalently the pair `(chainId, genesisHash)`): among chains that each have their own deployment every record binding `chain_uid` names one chain, so the exception and the kind lists go (`homeChainKinds`, `otherKinds`, `_requireKindHere`, `kind_check`, `HOME_CHAIN_SHARED_GENESIS`, `KIND_UNKNOWN`; the code moves to `smartcontracts/evm/legacy/chain-uid-pair/`). The fork rule and the private-genesis rule (unique `extraData` nonce; a private chain's genesis hash in no other chain profile and no other table row under any chain id, `CHAIN_UID_PRIVATE` comparing `genesisHash`, the node by chain id) stay. Residual, stated and not new: a contract stores the word it was deployed with, so on a public chain that forks into a new chain id and keeps its state the inherited contracts hold the parent's word, and a record that binds `chain_uid` without the chain id replays between the two branches until the new one is redeployed; closing it would take a chain id in those records, which this ruling does not add. New cost: a chain id change makes a new chain (the inherited contracts are refused, the canonical factory cannot be configured again; a fresh deployment under a new `DEPLOY_SALT`).
 
 Under "Networks — EVM":
 
@@ -8889,6 +9757,7 @@ Change (2026-11-19, owner; status: BUILT on branch `prefreeze-contracts`): the U
 Change (2026-11-07, owner; chain-neutral releases, CTR-TOK-29): the deterministic deployer is a requirement of every chain, the SCaaS mainnet's genesis alloc included; the factory (constructor `(registrar)`, `configureChain` once), its libraries, the body modules and the releases are chain-neutral and land at the same address everywhere, while contracts with a `chain_uid` constructor differ per chain; the release list `releases.json` pins every factory, library, module, release and the registrar by address and code hash, a later chain's deploy refuses a row that differs, and on a chain id listed more than once in `chain-uids.json` the registrar's run stops after `configureChain` until the siblings are configured. Status: BUILT on branch `ua-mtx-merge` (T71–T74; `test/v2/ChainNeutral.t.sol`, `ChainNeutralFactory.t.sol`; `DeployBase`).
 
 Change (owner 2026-11-10, group 3r; status: BUILT on branch `ua-mtx-3r`, UNAUDITED): the deploy order is the relay pair (under its constant salt, reused when already there), `SmartKeyAccountFactory` (its implementation is an argument of the next two), the UA registry, the router, `ComplianceRegistry(admin, router)`, `OpenFactory(pad(deployer))`, `configureChain` (the first admin's direct call, with the router's code hash), `setChainEntries`, the envs and the releases, then `transferAdmin` to an `msig` or PQ UA, accepted through the router. **Custody:** the first admin's key is in the factory's init code, so it stays the sole authority over the factory's address on every chain not yet configured; it is kept offline and used only for a new chain's `configureChain`, its first writes and its `transferAdmin`. Source: owner 2026-11-10; spec `superpowers/specs/2026-11-10-admin-not-owner.md` §5.2, §6, §13.10; Fable review 2026-11-10 (P2-1, P2-2, P2-4).
+Change (2026-12-02, through NET-ALL-22's Change of that day; owner: yes; status: BUILT on branch `chain-uid-derived` (plan T3, 250ae2faa, UNAUDITED); spec `superpowers/specs/2026-12-02-chain-uid-derived.md`): the deploy script derives `chain_uid` from the RPC's block 0 (a zero block 0 refused before the derivation) and the chain id and passes that word; old, it passed the raw genesis hash. The gate compares every `chainUid()` with the derived word.
 
 ### NET-EVM-06 — Every profile compiles for Amsterdam (Glamsterdam required on every chain)
 - old: — · status: current · owner: yes · date: 2026-10-21 · normative: networks/evm.md#NET-EVM-06 · superseded-by: —
@@ -9011,6 +9880,7 @@ Change (2026-11-16, owner, relayed by the controller: many transactions per bloc
 **Source.** Owner rulings 2026-11-10 (TODO 3q: every chain the same). Status: (1) **done** on branch `ua-mtx-3q` (`c5b06283`); (2), (3) **done** on branch `ua-mtx-3q` (`8f8464c2`, (3) in the commit after it: `script/DeployBook.sol`, `script/deploybook.py`, every writer and reader; the git-ignored live books are renamed and given their header by hand at the merge, no reader falls back: `BOOK_OLD_NAME`).
 
 Change (2026-11-16, owner ruling relayed by the controller: option 2, one chain with two deploy sets; status: BUILT on branch `reset5`, UNAUDITED): **deploy sets.** One chain may carry two deploys of the same build, each with its own `DEPLOY_SALT`, named `mldsa-off` (`MLDSA_PRECOMPILE=off`) and `mldsa-on` (`MLDSA_PRECOMPILE=on`, the shipped default). `deploy.sh evm` takes `DEPLOY_SET` and refuses an unknown label (`DEPLOY_SET_UNKNOWN`) or one that is not the deploy's mode (`DEPLOY_SET_MISMATCH`) before anything is sent; the chain's one book `deployments/<key>.json` holds every set under `sets.<label>` (its entries, `set`, `releases_json`) and the default set `mldsa-off` at its top level (`default_set`), so a reader without a set reads `mldsa-off`; `matrix.sh` targets `DEPLOY_SET` (default the book's default set; `DEPLOY_SET_MISSING` for a set the book lacks), `verify.sh` / `vcheck.py` read every set by default or the one named, `coverage.py` prints the set (`deploybook.py` holds the labels, `set-check`, `set-merge`, `set-book`). Why: forge's local EVM has neither the ML-DSA nor the PQZ precompile, so every forge matrix group that registers or signs with an ML-DSA UA (`tokens`, `pqchat`, `pqzkeys`, `pqzwallet`) is refused in its simulation against a registry whose ML-DSA verifiers call the chain's precompiles (evidence: reset 4b's `MldsaVerifier(0x0134)` `0xc514bbc3e178e21acf13ac736ca4d7f3262f2528`, `verify` of its `pq_kat.json` row: true by the node's `eth_call`, false executed locally on a fork). The forge matrix runs against `mldsa-off`; `mldsa-on` is checked by real transactions only, and the port of `pqzkeys` / `pqzwallet` and of the ML-DSA rows of `tokens` / `pqchat` to real-transaction scripts (`script/pqz/e2e.py`) is the follow-up that runs against `mldsa-on` on the same chain, no further reset needed (it also needs real R_REG proofs for the scoped records, which the testnet's real `PqzKeyVerifier` checks). One rule on every chain, not a split: on / off is a deploy-time setting chosen by the chain's precompile availability; a chain with the precompiles ships `mldsa-on`, the second set exists for a test chain's matrix. Addendum (2026-11-16, owner, relayed by the controller): two FULL deploy sets on the SCaaS testnet, each its own `OpenFactory`, UA registry, `GovernanceRouter`, releases and tokens, are accepted as a test-only layout; the one-`GovernanceRouter`-per-chain rule (owner 2026-11-04) applies per deploy set; a mainnet or a customer chain carries one set, chosen by the chain's precompile availability; the two sets share the chain, its genesis, the RescueVault genesis alloc (NET-EVM-14) and Blockscout, nothing else (a UA of one set is unknown to the other). Cost if wrong: two sets double the deploy (about 150 transactions each on the SCaaS testnet) and the verify; a reader that ignores `sets` reads `mldsa-off` only. Rule text [networks/evm.md](networks/evm.md#NET-EVM-13); evidence `smartcontracts/evm/runs/2026-11-16-reset5.txt`.
+Change (2026-12-02, through NET-ALL-22's Change of that day; owner: yes; status: BUILT on branch `chain-uid-derived` (plan T3, 250ae2faa ae7d0371a, UNAUDITED); spec `superpowers/specs/2026-12-02-chain-uid-derived.md`): a book's key is resolved from `chain-uids.json` by `chain_uid`, each row carrying `genesisHash` and the derived `chainUid` (`CHAIN_UID_DERIVATION`); old, by (chainId, raw genesis hash). The book header's `chainUid` is the derived word.
 
 ### NET-EVM-14 — Only test networks get the RescueVault genesis alloc; no mainnet ever does
 - old: — · status: current · owner: yes · date: 2026-11-14 · normative: networks/evm.md#NET-EVM-14 · superseded-by: —
@@ -10138,6 +11008,7 @@ It said: Committed OOG requeued without limit; replaced by NET-APT-21.
 **Why.** Today `initialize(network, admin)` stores any 32 bytes (`account.rs:28-34`), so a Config initialised with another cluster's hash makes that cluster's signatures valid here for the same PDA, for any relayer; our node is protected by the cross-check, third-party relayers are not.
 **Cost if wrong.** one build per cluster (already one per program id). SPECIFIED. **Operator invariant until it lands:** never reuse a Solana program id across clusters, and keep the node's genesis cross-check on. Chains are keyed `solana:<genesis hash>`.
 **Source.** [history/specs/2026-10-03-blockchain-round3-design.md](history/specs/2026-10-03-blockchain-round3-design.md) line 663.
+Change (2026-12-02, through NET-ALL-22's second Change of that day; owner: yes; status: BUILT on branch `chain-uid-derived` in the SDK's chain profile, the genesis hash in `FamilyParams::Solana` (plan T7a, UNAUDITED); spec `superpowers/specs/2026-12-02-chain-uid-derived.md`): the Solana chain profile's `chain_uid` is NET-ALL-22's non-EVM word over the genesis hash (label `solana`); old, the genesis hash itself. The program's `network` and the node's cross-check (RPC genesis == the chain profile's network == `Config.network`) are unchanged.
 
 ### NET-SOL-02 — Solana Rejected table; scaas errors Reverted
 - old: RS12-16(table) · status: current · owner: no · date: 2026-10-04 · normative: networks/solana.md#NET-SOL-02 · superseded-by: —
@@ -10462,6 +11333,7 @@ Change (owner 2026-11-29; owner: yes; status: round `ton-tolk`, branch held): th
 **Rule.** The node uses TON Center API v3
 **Why.** It is available on mainnet, on testnet and in MyLocalTon (indexer profile).
 **Source.** [history/specs/2026-10-03-net-ton.md](history/specs/2026-10-03-net-ton.md) line 32.
+Change (2026-12-02, under NET-ALL-22's second Change of that day; owner: no; controller call under that Change's ruling, which fixes the identity and not how it is read; status: BUILT on branch `chain-uid-derived` (plan T7b, UNAUDITED: `scaas-rpc` `Ton::with_zero_state`, the SDK's `FamilyParams::Ton`); spec `superpowers/specs/2026-12-02-chain-uid-derived.md` §7, §9, plan T7b): the SDK's GRAM identity read uses TON Center v2 `getMasterchainInfo` (`init`: the zero-state root and file hash), which v3's `masterchainInfo` does not carry, beside the v2 reads the client already makes. To be confirmed on a localnet before the build (plan T7b's first step: stop and report otherwise). First step, 2026-12-03: not confirmed; the local TON stack is the sandbox shim (`smartcontracts/ton/shim/`), which serves TON Center v3 only, and MyLocalTon (its `indexer` profile, NET-TON-11) is not set up on the build machine, so no localnet answered v2 `getMasterchainInfo`; T7b stopped and reported. Owner ruling 2026-12-03 (owner: yes; "as proposed", option (b)): the build goes on with unit tests on recorded answers; the GRAM localnet end-to-end run comes later (MyLocalTon or a v2 shim). Recorded 2026-12-03: `toncenter.com` and `testnet.toncenter.com` v2 `getMasterchainInfo` serve `init.root_hash` and `init.file_hash` (base64), equal to ton.org's global configs' `validator.zero_state` (`clients/scaas-rpc/tests/fixtures/ton-v2/masterchain_info_*.json`). An endpoint that serves no v2 (404, as the local shim) keeps the rule before; another status leaves its identity unread.
 
 ### NET-TON-12 — Events authenticated by derived wallet address
 - old: R10-10 · status: current · owner: no · date: 2026-10-07 · normative: networks/ton.md#NET-TON-12 · superseded-by: —
@@ -12162,6 +13034,7 @@ Change (2026-11-02, typed-signing CD; owner 2026-10-31 scope: every operation an
 **Why.** A third-party RPC can forge every read.
 **Cost if wrong.** One extra call per token and chain.
 **Source.** [history/specs/2026-10-06-scaas-app-design.md](history/specs/2026-10-06-scaas-app-design.md) line 127.
+Change (2026-12-02, through NET-ALL-22's Change of that day; owner: yes; status: BUILT on branch `chain-uid-derived` (plan T4, 0dbc08687, UNAUDITED); spec `superpowers/specs/2026-12-02-chain-uid-derived.md`): EVM and Hedera: the word derived from block 0 and the chain id must equal the chain profile's `chain_uid`; old, the block 0 hash.
 
 ### CLI-APP-23 — approve only on outside tokens, spender allowlist
 - old: R174 · status: current · owner: no · date: 2026-10-08 · normative: clients/app.md#CLI-APP-23 · superseded-by: —
@@ -12488,6 +13361,7 @@ no discovery, YAGNI; owner 2026-11-08: confirmed); the default list and discover
 **Why.** A chain the holder did not configure can serve any state.
 **Status.** SPECIFIED; the reference layers check it (mutants killed).
 **Source.** [no-oracle spec](superpowers/specs/2026-11-06-no-decryption-oracle.md) §4.2.
+Change (2026-12-02, through NET-ALL-22's Change of that day; owner: yes; status: BUILT on branch `chain-uid-derived` (plan T5, cc80e04a4, UNAUDITED); spec `superpowers/specs/2026-12-02-chain-uid-derived.md`): the checkable assertion becomes: `eth_chainId` equals the configured chain id and the word derived from it and block 0's hash equals the configured `chain_uid`; old, `eth_chainId` and block 0's hash equal the configured pair.
 
 ### CLI-UAL-33 — Requirement 3: one final block
 - old: — · status: current · owner: yes · date: 2026-11-06 · normative: clients/ua-libraries.md#CLI-UAL-33 · superseded-by: —
@@ -13280,6 +14154,8 @@ Change (2026-11-17, plan T13 S16, Fable code review; the controller's call, the 
 Change (owner 2026-11-18, on the families' review, plan T24.6; owner: yes; status: BUILT on branch `scaas-sdk`, UNAUDITED): TON's later endpoints are checked, no longer taken on the chain profile constant: a later endpoint is this network when its masterchain block at the last seqno endpoint 0 showed (its polled head) has endpoint 0's root hash (`Probe::header` reads it). Unreadable, or nothing seen yet: the endpoint is skipped and asked again; another hash: dropped for the process. Endpoint 0 stays the chain profile constant (NET-ALL-22: TON Center names no network). Old: every listed endpoint was this network.
 
 Change (owner 2026-11-18, on the families' review, plan T24.11; owner: yes; status: BUILT on branch `scaas-sdk`, UNAUDITED): Sui takes an optional `params.chain_identifier`. Set, every endpoint, endpoint 0 included, is checked against it before its first read (one of another identifier answers nothing); unset, the first endpoint's identifier stays the reference, as before.
+Change (2026-12-02, through NET-ALL-22's Change of that day; owner: yes; status: BUILT on branch `chain-uid-derived` (plan T4, 0dbc08687, UNAUDITED); spec `superpowers/specs/2026-12-02-chain-uid-derived.md`): EVM and Hedera: the block 0 hash is derived with the configured chain id into `chain_uid` before the comparison with the pin or the first endpoint's word; a raw pin is refused with a text that says so. The checkpoint path of a pruned endpoint is unchanged.
+Change (2026-12-02, under NET-ALL-22's second Change of that day; owner: no; controller call under that Change's ruling, which fixes the identity and not how it is read; status: BUILT on branch `chain-uid-derived` (plan T7b, UNAUDITED: `Cosmos::with_genesis`, `Ton::with_zero_state`, `clients/scaas-rpc/tests/cosmos.rs`, `tests/ton.rs`); spec `superpowers/specs/2026-12-02-chain-uid-derived.md` §7, §9, plan T7b): two identity probes are added where the endpoint serves the read, when the consumer configures the identity (the SDK's chain profile; the node configures none in this round), else the chain profile constant as before: Cosmos compares the block hash at the chain profile's `initial_height` on both endpoint lists, as 32 decoded bytes (CometBFT `block?height=`, hex, beside `status`; REST `blocks/<initial_height>`, base64, beside `node_info`), GRAM compares the zero-state id (TON Center v2 `getMasterchainInfo`'s `init`). Old: Cosmos by the chain id only; TON Center named no network. First step, 2026-12-03: Cosmos confirmed on a wasmd v0.61.15 localnet (`initial_height` 1; CometBFT `block?height=1` in hex and REST `blocks/1` in base64 the same 32 bytes, on two reads and after a restart); GRAM not (above); T7b stopped. Owner ruling 2026-12-03 (option (b), NET-TON-11's Change): built with unit tests on answers recorded 2026-12-03 from public networks: Cosmos Hub (`cosmoshub-4`, `initial_height` 5200791) on an archive node's two lists, CometBFT `block?height=5200791` (hex) and REST `blocks/5200791` (base64) the same 32 bytes, pruned nodes' answers to height 5200791 (HTTP 500: CometBFT's JSON-RPC error with `data` "height 5200791 is not available, lowest height is <b>", REST's `{code: 2, message}` with the same text) and the archive node's answers above its head (CometBFT HTTP 500 `-32603`, REST HTTP 400 `code` 3); TON Center v2 `getMasterchainInfo`'s `init` on mainnet and testnet (`clients/scaas-rpc/tests/fixtures/cosmos/`, `ton-v2/`). An endpoint whose answer to the first-block read states that the block is below its lowest height (a pruned node: `height <h> is not available, lowest height is <b>` with `b > h`, in CometBFT's `error.data` or with the gateway's `code` 2) or TON Center serving no v2 (404) is checked by the rule before (the chain id; for TON, endpoint 0 the chain profile constant, a later one by endpoint 0's root hash); a Cosmos endpoint whose head is below `initial_height` (CometBFT's `status`; the gateway's `code` 3 with its latest block below) is another chain and dropped (narrowed 2026-12-03 by review T2-1 from "any error answer with a `code`", which kept a halted predecessor under the same chain id and a transient error for the process); a served value that differs drops the endpoint; a served value not 32 bytes is the endpoint's `AnswerMalformed`; any other failure of the read leaves the identity unread (asked again).
 
 ### CLI-RPC-04 — Failover: one endpoint answers a whole read; status reads stay on the first endpoint
 - old: — · status: current · owner: yes · date: 2026-11-17 · normative: clients/scaas-rpc.md#CLI-RPC-04 · superseded-by: —
@@ -13625,6 +14501,7 @@ Change (controller calls, 2026-11-21, plan rpc T24.ton-seqno built (owner auto-r
 Change (controller calls, 2026-11-22, plan T24.ton built (owner auto-run 2026-11-19); owner: no; status: BUILT for TON, `clients/scaas-sdk/src/wallet/families/ton.rs`, `clients/scaas-sdk/tests/ton.rs`, the CLI's feature `ton`, mutants `clients/scaas-sdk/runs/2026-11-17-scaas-sdk-t24ton-mutants.txt`; UNAUDITED): (1) A TON chain profile has no family params: its `rpc` are its TON Center endpoints, `chain_uid` stays the chain profile constant (TON Center names no network, NET-ALL-22). (2) The set's height is the answering endpoint's last masterchain seqno (`masterchainInfo`; a masterchain block is final); every read names it in the request (`seqno`) and its answer must name that block (rpc T24.ton-seqno), so no retry. Endpoint 0's block (seqno, root hash) is the later endpoints' identity reference: with endpoint 0 down no other endpoint is identified and the read fails closed (`EndpointAllFailed`). (3) Native: the holder's `getAddressInformation` balance (nanoton), bounded by the shared `amount` (78 digits within a U256). (4) A listed token's `address` is its jetton master. The holder's wallet is what the master's `get_wallet_address(owner)` answers (no cell hash in the SDK, rule 6); exit codes 0 and 1 are TVM's successes, any other is `AnswerMalformed`. The wallet `uninitialized` at that block holds 0 (the master derives one wallet per owner); `active` is read by `get_wallet_data`, whose stack[1] must be the holder and stack[2] the master, stack[0] a number of at most 128 bits; any other state (`frozen`) is `AnswerMalformed`. (5) The holder and the tokens are raw `wc:hex` (workchain 0 or -1, any case); TON has no UA ledger, so a `0x` id, the user-friendly base64 form and any other form are `Argument`, nothing read. (6) Under `strict_majority` the other endpoints read the set at the answering endpoint's seqno (`read_set`). Mutants: `runs/2026-11-17-scaas-sdk-t24ton-mutants.txt`.
 
 Change (controller call, 2026-11-21, owner decisions of that date relayed by the coordinator; owner: no for the placement; status: SPECIFIED): Sui and TON join the SDK round; every `scaas-rpc` and client-stack task of the chains-arweave plan (`docs/superpowers/plans/2026-11-21-avax-polkadot-arweave.md`: the Avalanche part of T2, T7, T16, T17, T19, T20; the Polkadot Hub and Moonbeam chain profile handling in `scaas-rpc`, T12's probe runner as a `scaas-rpc` test tool, T14's chain profile field with its value unset until T13's measurement) moves to the sdk-complete branch, so only one branch edits `scaas-rpc`; chains-arweave keeps the contracts, the deploy checks, the node lanes and the chain profile data rows. T18 and T13 wait for the owner's word.
+Change (2026-12-02, through NET-ALL-22's two Changes of that day; owner: yes; status: BUILT on branch `chain-uid-derived` for every family (plan T6, T7a, T7b: `clients/scaas-sdk/src/config.rs`, `src/lib.rs`, `tests/family_words.rs`, the CLI's chain profile file reading `near`, `algorand` and Solana's `genesis`, every generated binding regenerated, `bs58` and `base64` out of the feature list so the check is compiled whatever families are on; mutants `runs/2026-12-02-chain-uid-derived-t7a-mutants.txt`; T7b: `Ton { zero_state_root, zero_state_file }`, `Sui`'s `genesis_checkpoint`, `Cosmos`'s `genesis` (CometBFT's hex, either case, no `0x`) and `initial_height` (1 or more), Aptos's one-byte `chain_id` as its identity, the CLI's chain profile file reading them, mutants `runs/2026-12-03-chain-uid-derived-t7b-mutants.txt`; UNAUDITED); spec `superpowers/specs/2026-12-02-chain-uid-derived.md`): an EVM or Hedera chain profile's `chain_uid` is the derived word (no SDK code changes). A non-EVM chain profile's `chain_uid` is NET-ALL-22's non-EVM word and is no longer decoded into the native identity: `FamilyParams` names the identity (new variants `Near`, `Algorand`, `Ton`; new fields on `Solana`, `Sui`, `Cosmos`; the bindings regenerate), `Sdk::open` derives the word, refuses a chain profile that differs, a non-EVM chain profile with no `FamilyParams`, and two chain profiles with one word; old, `chain_uid` was the family's raw 32-byte identity.
 
 ### CLI-SDK-16 — EVM keys sign only built transactions; other native chains sign through one guarded entry
 - old: — · status: current · owner: yes · date: 2026-11-17 · normative: clients/scaas-sdk.md#CLI-SDK-16 · superseded-by: —
@@ -13833,7 +14710,7 @@ Change (controller call (owner auto-run 2026-11-19), Fable's review of the merge
 
 Change (controller call (owner auto-run 2026-11-19), registry writes quoted from the gas table; not an owner ruling; status: BUILT at `58945dcc7` (the rows) and `e6f847525` (the SDK), tests `account::register::tests` `reference_rows_cover_every_registry_write`, `registry_write_shapes`, `registration_regular_above_the_cap_refused`, mutants `r20reg`): a successful estimate is never read as proof that the regular gas fits (anvil and a node that does not enforce EIP-7825 pass anything). A registry write is quoted like an operation where the gas table has its form's rows: the regular bound from the rows (with the intrinsic cost, 64 gas a calldata byte and the margin), the gas limit max(the node's estimate, the rows' figure); a registration step is also held to half the block gas limit (the owner's ruling below). Every registry write form the SDK builds has rows, measured by the new forge suite `smartcontracts/evm/test/gas/SdkGasRegistry.t.sol` (real calls on the registry as a deploy configures it; ML-DSA-87's PoP and the `PQZ` precompile behind the `0x0142` `PqzKeyVerifier` on `GasBurner` stand-ins at their calibrated rows, stated in `inputs.json` `base_stand_in`), the registry's first write of its kind only (a `fresh_only` group of `gas/generate.py`): `register` by the registering UA's kind (`ua-0x0101` … `ua-0x0108`, `ua-0x0130` … `ua-0x0135`, `ua-0x0141`; `registerWebAuthn` `ua-0x0100`; each kind's vector PoP plus its forced worst case from the verify rows), the additions `kem` (a KEM key, full or committed), `pqz-key` (a PQZ key, its proof later) and `pqz-pop` (with its proof), each measured as the registration with it less the same one without it; `setKemKey` (`kem`), `storePqzPop` (`pqz`), `cacheExpandedKey` (`ua-0x0130`, `ua-0x0131`, the worst part); `registerMsig`, `acceptMembership`, `updateMsig` (`msig`, counted by `members`, measured to 16) plus each signing slot's verify row; `registerBlsMulti` as before. Forms that keep the whole-figure rule (the node's estimate, whole, held to the cap), each for want of a row that cannot apply: a sponsored blob of a kind the SDK does not register itself (`musig2`, `frost`: no row), an `msig` slot of a kind without a verify row (a nested `msig`, a contract member), `cacheExpandedKey` of ML-DSA-87 (a deploy enables the kind only where its precompile answers, so its cache is never asked); an `msig` above 16 slots is `GasCountUnknown` (fail closed, M18).
 
-Change (owner 2026-11-20; owner: yes; status: BUILT at `e6f847525`, tests `account::register::tests` `pq_registration_one_transaction_above_2_24`, `pq_registration_two_steps_above_half_the_block`, `pq_registration_step_that_does_not_fit_refused`, `pq_registration_resumes_the_second_step`): a registration that does not fit in one transaction is automatically sent in two steps — `register` (record + key) then `storePqzPop` (the proof) — using the existing split path (F22's restart-safe flow). The SDK quotes the one-transaction form first; if its whole gas exceeds 50 % of the chain's block gas limit (read from the node, the same block read the quote already does) or its regular gas exceeds tx_gas_cap, it switches to the two-step form; each step is quoted separately (regular from the table rows, whole = max(estimate, table)) and must itself fit (whole ≤ 50 % of block limit, regular ≤ cap), else refuse with a named error. The quote states whether it is one or two transactions, each step's gas, and the total. Resend/restart: the second step resumes from the stored state (F22). Reasons: the fee is paid once per registration and is high mainly on Ethereum L1; chain throughput is the chain's concern, not SCaaS's. Rejected by the owner, L1–L4 of the gas analysis (drop the proof bytes, the P46 key encoding, the PoP hash only, a smaller set): all bytes stay in state. Built as: the named refusals `GasAboveTxCap` (a step's regular gas above the cap) and the new code `GasAboveBlockShare` (a step's whole above half the block gas limit; controller call: the one new name the ruling asks for, spec §15), and `FeeAboveCap` for a step above the app's own `Limits::max_gas`, nothing kept or sent; the one transaction also goes in two steps when the node cannot estimate it or with an ML-DSA expanded-key cache still pending (it cannot be estimated before), as before; `RegistryWrite::registration_gas` (`RegistrationGas { transactions, steps: [StepGas { entry, gas, regular_gas }], total_gas }`, in the FRB binding through `RegistryWriteView`) states the plan on both steps' writes, and on a resumed `storePqzPop` alone as the second of two; `quote_registry_write` holds each step to the same again.
+Change (owner 2026-11-20; owner: yes; status: BUILT at `e6f847525`, tests `account::register::tests` `pq_registration_one_transaction_above_2_24`, `pq_registration_two_steps_above_half_the_block`, `pq_registration_step_that_does_not_fit_refused`, `pq_registration_resumes_the_second_step`): a registration that does not fit in one transaction is automatically sent in two steps — `register` (record + key) then `storePqzPop` (the proof) — using the existing split path (F22's restart-safe flow). The SDK quotes the one-transaction form first; if its whole gas exceeds 50 % (66 % from 2026-12-02, [ARCH-POS-33](#ARCH-POS-33)) of the chain's block gas limit (read from the node, the same block read the quote already does) or its regular gas exceeds tx_gas_cap, it switches to the two-step form; each step is quoted separately (regular from the table rows, whole = max(estimate, table)) and must itself fit (whole ≤ 50 % of block limit, regular ≤ cap), else refuse with a named error. The quote states whether it is one or two transactions, each step's gas, and the total. Resend/restart: the second step resumes from the stored state (F22). Reasons: the fee is paid once per registration and is high mainly on Ethereum L1; chain throughput is the chain's concern, not SCaaS's. Rejected by the owner, L1–L4 of the gas analysis (drop the proof bytes, the P46 key encoding, the PoP hash only, a smaller set): all bytes stay in state. Built as: the named refusals `GasAboveTxCap` (a step's regular gas above the cap) and the new code `GasAboveBlockShare` (a step's whole above half the block gas limit; controller call: the one new name the ruling asks for, spec §15), and `FeeAboveCap` for a step above the app's own `Limits::max_gas`, nothing kept or sent; the one transaction also goes in two steps when the node cannot estimate it or with an ML-DSA expanded-key cache still pending (it cannot be estimated before), as before; `RegistryWrite::registration_gas` (`RegistrationGas { transactions, steps: [StepGas { entry, gas, regular_gas }], total_gas }`, in the FRB binding through `RegistryWriteView`) states the plan on both steps' writes, and on a resumed `storePqzPop` alone as the second of two; `quote_registry_write` holds each step to the same again.
 
 Change (owner 2026-11-20: approved lowering the registry-write margin; owner: yes; status: BUILT, tests `account::register::tests` `registry_margin_on_the_data_dependent_parts_only`, `registry_quote_never_below_the_m20_receipts`, `op::tests::bls_multi_register_quote_by_n`, the e2e `e2e_pqz_debit_on_a_node` holding each receipt's `gasUsed` to its quote, mutants `r20margin`): a registry write is measured fixed cost, so `registry_gas` quotes a base row whose measured part holds no data-dependent verify, the intrinsic cost and the calldata (64 gas a byte) as measured, without the margin of half; the margin stays where the gas depends on the data: a `register` row of ed25519 (`0x0102`) or FN-DSA (`0x0132`, `0x0135`, the kinds `DATA_DEPENDENT` names, owner 2026-11-19) and an `msig` slot's verify row of one of them (a counted row is quoted only up to its measured count, M18). `registerBlsMulti`'s quote is a registry write's the same way. Operations (`mtx*`) keep the margin. Checked on the local Nethermind copy (M20, `clients/scaas-sdk/runs/2026-11-20-m20-nethermind-summary.txt`): the reference table's quote of an ML-DSA-65 registration with its PQZ key is `register` 45,755,640 against 38,807,855 used (x1.18), `storePqzPop` 52,083,048 against 50,603,833 (x1.03), the one transaction 97,766,240 whole and 12,602,240 regular, within half the 200 M block and 2^24: the registration now goes in one transaction there (run 2 of the summary).
 

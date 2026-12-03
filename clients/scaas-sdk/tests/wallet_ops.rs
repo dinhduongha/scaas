@@ -85,7 +85,9 @@ async fn setup(gateways: usize) -> T {
             c.domains.insert(at.into(), (name.into(), salt.clone()));
         }
         c.gw_info["chains"][0]["chain_uid"] = json!(salt);
-        c.genesis = salt.clone();
+        // vector-pinned (chain-uid-derived T6): chain_uid is the vectors' salt, which no genesis derives: no block 0, the
+        // endpoint names its checkpoint (Sdk::open_with_checkpoints)
+        c.no_block_0 = true;
         // the registry holds every receiver here (a pay to a derived UA needs a registry: owner 2026-11-19, R3)
         let sel = fake_chain::keccak_hex(b"isRegistered(bytes32)")[..10].to_string();
         c.answers
@@ -127,16 +129,19 @@ async fn setup(gateways: usize) -> T {
         family_params: None,
     };
     let store = MemoryStore::new();
-    let sdk = Sdk::open(SdkConfig {
-        chain_profiles: vec![chain_profile],
-        store: store.clone(),
-        authenticator: None,
-        rp_id: None,
-        runtime: RuntimeChoice::Adopt(tokio::runtime::Handle::current()),
-        limits: Limits::default(),
-        clock: Some(std::sync::Arc::new(|| 1_800_000_000)),
-        gas_tables: vec![],
-    })
+    let sdk = Sdk::open_with_checkpoints(
+        SdkConfig {
+            chain_profiles: vec![chain_profile],
+            store: store.clone(),
+            authenticator: None,
+            rp_id: None,
+            runtime: RuntimeChoice::Adopt(tokio::runtime::Handle::current()),
+            limits: Limits::default(),
+            clock: Some(std::sync::Arc::new(|| 1_800_000_000)),
+            gas_tables: vec![],
+        },
+        fake_chain::checkpoints(&[&url]),
+    )
     .await
     .unwrap();
     let seed = sdk
@@ -1381,7 +1386,11 @@ async fn smart_execute_decoded_only() {
         .to_ascii_lowercase();
     {
         let mut c = t.chain.lock().unwrap();
-        let salt = c.genesis.clone();
+        // the chain's word: the vectors' salt (vector-pinned), as the gateway announces it
+        let salt = c.gw_info["chains"][0]["chain_uid"]
+            .as_str()
+            .unwrap()
+            .to_string();
         c.domains
             .insert(account.clone(), ("SCaaS SmartKeyAccount".into(), salt));
     }

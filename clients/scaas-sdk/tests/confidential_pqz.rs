@@ -14,7 +14,7 @@
 #[path = "common/fake_chain.rs"]
 mod fake_chain;
 
-use fake_chain::{fake, hash_of, serve, Fake, CHAIN_ID};
+use fake_chain::{fake, serve, uid, Fake, CHAIN_ID};
 use scaas_sdk::confidential::PqzBalanceRequest;
 use scaas_sdk::op::KeyRef;
 use scaas_sdk::vault::{ImportWords, MemoryStore};
@@ -116,7 +116,7 @@ fn chain_profile(rpc: Vec<EndpointConfig>) -> ChainProfile {
         key: "local".into(),
         family: Family::Evm,
         chain_id: Some(CHAIN_ID),
-        chain_uid: hash_of(0),
+        chain_uid: uid(),
         rpc,
         rpc_policy: scaas_rpc::Policy::Failover,
         gateways: vec![],
@@ -232,7 +232,7 @@ fn pqz_state(c: &Fake, ua: &W, r: &Value) {
     tw[12..].copy_from_slice(&t);
     put(c, FACTORY, &add(&map(&tw, &be(8)), 1), &rec);
     let env = ChainEnv {
-        chain_uid: unhex(&hash_of(0)).try_into().unwrap(),
+        chain_uid: unhex(&uid()).try_into().unwrap(),
         registry: a20(REGISTRY),
         gov_router: [0; 20],
         smart_key_account_impl: [0; 20],
@@ -616,7 +616,7 @@ const PROOF: &str = "0x0a0b";
 
 /// The verifier's answer: `m` signed by the key of `index` under `pqz-verdict`.
 fn answer(m: &Value, index: u32) -> Value {
-    let uid: W = unhex(&hash_of(0)).try_into().unwrap();
+    let uid: W = unhex(&uid()).try_into().unwrap();
     // the verdict's own token and chain (a verdict of another token or chain is signed as such: T3)
     let token = a20(m["token"].as_str().unwrap_or(TOKEN));
     let chain = m["chainId"].as_u64().unwrap_or(CHAIN_ID);
@@ -918,7 +918,7 @@ async fn pqz_plain_pairs() {
         let mut cc = c.lock().unwrap();
         cc.timestamp = now();
         cc.domains
-            .insert(TOKEN.into(), ("SCaaS PqzToken".into(), hash_of(0)));
+            .insert(TOKEN.into(), ("SCaaS PqzToken".into(), uid()));
     }
     let ua = hx(&ua_of(&s, &seed, 1).await);
     let cf = s.confidential();
@@ -1000,7 +1000,7 @@ async fn pqz_plain_pairs() {
     c.lock()
         .unwrap()
         .domains
-        .insert(TOKEN.into(), ("SCaaS ZetherToken".into(), hash_of(0)));
+        .insert(TOKEN.into(), ("SCaaS ZetherToken".into(), uid()));
     assert_eq!(code(cf.prepare_pqz_roll_over(acct("3")).await), "Argument");
     let shield = PqzShield {
         signer: signer(&seed, 1),
@@ -1084,7 +1084,7 @@ async fn debit_setup(offchain: bool) -> (Arc<Sdk>, String, Fake, W, W, Arc<Memor
         let mut cc = c.lock().unwrap();
         cc.timestamp = now();
         cc.domains
-            .insert(TOKEN.into(), ("SCaaS PqzToken".into(), hash_of(0)));
+            .insert(TOKEN.into(), ("SCaaS PqzToken".into(), uid()));
     }
     if offchain {
         let mut slot0 = [0u8; 32];
@@ -1174,7 +1174,7 @@ fn auth_of(p: &scaas_sdk::op::Prepared) -> (Value, W) {
         }
     }
     let m = Value::Object(m);
-    let uid: W = unhex(&hash_of(0)).try_into().unwrap();
+    let uid: W = unhex(&uid()).try_into().unwrap();
     let td = scaas_ua::wallet::scaas_typed_data(
         "PqzAuth",
         Some("SCaaS PqzToken"),
@@ -1576,7 +1576,7 @@ async fn pqz_auth_attached_by_the_facade() {
         fee: word(&e["fee"]),
         fee_recipient: zero,
     };
-    let uid: W = unhex(&hash_of(0)).try_into().unwrap();
+    let uid: W = unhex(&uid()).try_into().unwrap();
     let binding = envelope_binding(CHAIN_ID, &uid, &a20(TOKEN), &pe);
     let want = bind_mode(
         &binding,
@@ -1752,7 +1752,7 @@ fn native_verifier(
 
 /// `m` signed by the EVM key `index` as a native-id verifier: `uaAuthDigest` under the registry's generation-`generation` domain.
 fn native_answer(m: &Value, index: u32, generation: u32) -> Value {
-    let uid: W = unhex(&hash_of(0)).try_into().unwrap();
+    let uid: W = unhex(&uid()).try_into().unwrap();
     // the verdict's own token and chain (a verdict of another token or chain is signed as such: T3)
     let token = a20(m["token"].as_str().unwrap_or(TOKEN));
     let chain = m["chainId"].as_u64().unwrap_or(CHAIN_ID);

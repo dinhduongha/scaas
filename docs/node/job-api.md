@@ -335,11 +335,12 @@ Values: `uint` as canonical decimal strings (`uint8`, `uint16`, `uint32` may be 
 | Zether (`zether`) | `mtxShield`, `mtxWrapShield` (an `Envelope`, `signature`), `mtxRollOver`, `mtxConfidentialTransferSingle`, `mtxConfidentialTransfer`, `mtxConfidentialTransferCompact`, `mtxUnshield`, `mtxUnshieldUnwrap`, `mtxRollOverSigned` / `mtxSetRollOverMode` (`UARollOverSigned` / `UASetRollOverMode` with an envelope and `args.ownerSig`, or the owner statements `ZetherRollOver` / `ZetherSetRollOverMode`, no envelope, a `metatx` job), `mtxRollOverBatch` |
 | PQZ (`pqz`) | `mtxShield`, `mtxWrapShield` (an `Envelope`, `signature`), `mtxRollOver`, `mtxPrepareAcc`, `mtxConfidentialTransferSingle`, `…SingleCompact`, `mtxConfidentialTransfer`, `…Compact`, `mtxUnshield`, `mtxUnshieldUnwrap` (+ `args.pqzAuth`, a `UASig`); every proof-carrying entry takes `args.pqz_verdict` ([NODE-JOB-22](#NODE-JOB-22)); every debit, rollover and prepare names `keyVersion` ([NODE-JOB-23](#NODE-JOB-23)); every debit names `ownTag` ([below](#pqz-owntag)) |
 | PQZ pool (`pqz`) | the pool entries, one wire row each in [NODE-JOB-30](#NODE-JOB-30) (SPECIFIED) |
+| Zether pool (`zether`) | the pool entries, one wire row each in [NODE-JOB-30](#NODE-JOB-30)'s Zether rows (SPECIFIED) |
 | `MandateWallet` (`wallet`) | `mtxSetMandate`, `mtxSetPayee`, `mtxRevokeMandate`, `mtxPayUnderMandate` (+ `args.meta`, last and unsigned, bound by the signed `entryRef`), `mtxDelegateRevoke`, `mtxExecute` (`args.data` is `bytes`), `mtxCancelNonce`; owner and delegate are ids. The flat builders and `mtxExecuteAsOwner(Raw)` are in legacy (MD-11 (a), `legacy/ua-mtx-merge/typed.rs`) |
 | `SmartKeyAccount` (`account`) | the address entries `mtxAddKey`, `mtxRemoveKey`, `mtxRotateKey`, `mtxSetGuardian`, `mtxCancelRecovery`, `mtxExecute` (`auth` an `AccountSig`), `mtxCancelNonce` (`signature`); plain `mtxExecuteAsOwner` |
 | Relay fee | `mtxRelayFee` with `call` ([above](#paymeta-relayfee-jobs)). The node parses `call` without its `fee_recipient`: the payer hashed those bytes, so an unbound inner `relayer` / `feeRecipient` is 0 in what it signs |
 | `dex`, plain | `mtxSettle`, `mtxExchange`, `mtxExchangeVia`, `mtxExchangeBatch`, `mtxHybrid`, `mtxHybridVia`, `mtxCancelOrders`: legs as `{sellToken, shape, order, uaOrder, sig, auth, fill}`; `mtxLiquidity` ([CTR-DEX-30](../contracts/dex.md#CTR-DEX-30)): `{p: {ref, order: LiquidityOrder (17 named fields), auth, pull, positionId, extraTokens}, interactions}`, at most eight inputs, outputs and extra tokens, one `pull` per input, ticks as `int24` numbers (BUILT: the row, the bounded decode, the digest, the pre-checks before simulation `DEX_NOT_LIQUIDITY` (the liquidity mark: a module of group 11 among the DEX's `modules()`), `LIQUIDITY_WRONG_RELAYER` (`relayer` neither 0 nor this lane), `LIQUIDITY_DIGEST_MISMATCH` (the node's `h` is not the DEX's `liquidityOrderDigest`), `BAD_SIGNATURE` (a native signer without code that does not sign `h`), `LIQUIDITY_ORDER_CLOSED` (`pulled(h) ≠ 0`: reported `consumed`, never `dead`), `LIQUIDITY_TOKEN_UNSUPPORTED`, `LIQUIDITY_TOO_LARGE` (the signer's cap × SCaaS inputs + 1 M within min(`max_gas_per_tx`, the block gas limit)), the job's deadline narrowed to the signed `validUntil`, and a starved `NotLiquidityDex` requeued; completion by `LiquiditySettled` and the indexer rows SPECIFIED, spec 2026-11-10-dex-liquidity.md §11); `mtxLiquidityPull` is never a job (a token's DEX-only pull) |
-| `registry`, plain | `register`, `registerMsig`, `registerWebAuthn`, `registerMuSig2`, `registerFrost`, `setKemKey`, `storePqzPop`, `setPqzKey`, `acceptMembership` (`args`: `ua`, `memberSig` `{index, keyData: "0x", sig}`, [CTR-UA-37](../contracts/accounts.md#CTR-UA-37): the member signs, the relayer submits, so a member needs no gas), `updateMsig` (`args`: `ua`, `version`, `structure` `{threshold, members: [{kind, id, weight}]}` at most 256 members, `enabled` a decimal string, `validUntilBlock`, `sigs` at most 16 slots, `chainUid`; [CTR-UA-44](../contracts/accounts.md#CTR-UA-44); operator note: a fee-0 `call` whose cost grows with the slot count, about 16 M gas at 256 slots with EIP-8037 state gas, so a relayer sets its own gas ceiling for this row) |
+| `registry`, plain | `register`, `registerMsig`, `registerWebAuthn`, `registerMuSig2`, `registerFrost`, `registerBlsMulti` (their `attrs` gain `paymentKems`, at most one `{family, version, kem {scheme, mlkemEk, x25519}, sig}` per family the registry's `paymentKemFamilies()` lists, decoded with `setPaymentKemKey`'s bounds, each `sig` in `requirePortable`'s form (`keyData` empty; `members` empty for a single-signature kind), anything else `BAD_PAYLOAD` before simulation, with the payment KEM record's registry release and the six new selectors of ZAP-54; owner 2026-12-02, SPECIFIED, [NODE-GW-03](gateway.md#NODE-GW-03); the O4 review's fifth round), `setKemKey`, `setPaymentKemKey` (`args`: `ua`, `family`, `version`, `kem` `{scheme, mlkemEk, x25519}`, `sig`; the payment KEM record of the anonymity designs, SPECIFIED, [NODE-GW-03](gateway.md#NODE-GW-03)), `setPaymentRequest` (`args`: `ua`, `family`, `chainUid`, `token`, `seq` (`uint32`), `kemVersion` (`uint64`), `k` (`uint32`), `aK`, `sig`; `aK` exactly 32 B for `family` 1 and 64 B for `family` 2, any other length or family `BAD_PAYLOAD` before simulation; the published payment request of the anonymity designs' ZAP-54, SPECIFIED, owner 2026-12-02), `storePqzPop`, `setPqzKey`, `acceptMembership` (`args`: `ua`, `memberSig` `{index, keyData: "0x", sig}`, [CTR-UA-37](../contracts/accounts.md#CTR-UA-37): the member signs, the relayer submits, so a member needs no gas), `updateMsig` (`args`: `ua`, `version`, `structure` `{threshold, members: [{kind, id, weight}]}` at most 256 members, `enabled` a decimal string, `validUntilBlock`, `sigs` at most 16 slots, `chainUid`; [CTR-UA-44](../contracts/accounts.md#CTR-UA-44); operator note: a fee-0 `call` whose cost grows with the slot count, about 16 M gas at 256 slots with EIP-8037 state gas, so a relayer sets its own gas ceiling for this row) |
 | `factory`, plain | `deploy` |
 | `pqchat`, plain | the nineteen `PqChat` writes ([call table](#pqchat-calls), [tree writes](#pqchat-tree-calls)) |
 
@@ -516,33 +517,56 @@ under `PROOF_STORE_OVER_LANE_CAP` ([NODE-JOB-24](submit-lanes.md#NODE-JOB-24)).
 
 ### <a id="pool-jobs"></a>5.4 Pool jobs
 
-<a id="pool-jobs"></a>The PQZ anonymity pool's entries on a pool token ([pool spec](../superpowers/specs/2026-11-30-pqz-anonymity-pool.md),
-its [PQP-94](../superpowers/specs/2026-11-30-pqz-anonymity-pool.md#PQP-94) and [PQP-95](../superpowers/specs/2026-11-30-pqz-anonymity-pool.md#PQP-95)
-node rows): what the node guarantees for them is stated here, for every consumer. Status: **SPECIFIED** (the node's pool
+<a id="pool-jobs"></a>The PQZ anonymity design's entries on a pool token ([anonymity spec](../superpowers/specs/2026-11-30-pqz-anonymity.md),
+its [PQP-94](../superpowers/specs/2026-11-30-pqz-anonymity.md#PQP-94) and [PQP-95](../superpowers/specs/2026-11-30-pqz-anonymity.md#PQP-95)
+node rows) and, since the anonymity SDK round (controller call 65), the Zether anonymity design's
+([its ZAP-57 and ZAP-84](../superpowers/specs/2026-11-30-zether-anonymity-contract.md#ZAP-84)): what the node
+guarantees for them is stated here, for every consumer. Status: **SPECIFIED** (the node's pool
 round); nothing below is built. The pool spec's "`waiting`" is the node state `queued` under a `POOL_*` reason
 ([NODE-JOB-31](#NODE-JOB-31)). Each entry's wire row is [NODE-JOB-30](#NODE-JOB-30)'s.
 
 <a id="NODE-JOB-30"></a>**NODE-JOB-30** — **Pool jobs: rows, named fields, bounds, payment, admission, work budget,
 simulation.** Status: **SPECIFIED**.
 
-- **Rows.** `typed.rs` rows and `guard.rs` per-kind rules for every pool entry, equal to the token's `mtxSelectors()` and
-  `selector_audit.json` in both directions; no `mtxPoolDeliver` row (PQP-39). No new job kind
+- **Rows.** `typed.rs` rows and `guard.rs` per-kind rules for every pool entry, equal to the pool spec's relay table (PQP-124;
+  on a Zether pool token the Zether design's ZAP-84) and `selector_audit.json` in both directions; no `mtxPoolDeliver` row (PQP-39). No new job kind
   ([CTR-PQZ-15](../contracts/pq-zero-knowledge.md#CTR-PQZ-15)); never on the mesh. One wire row per entry:
 
   | Entry | Job kind, target | Authorization | Proof, verdict | Block bound | Consumption read ([NODE-JOB-31](#NODE-JOB-31)) |
   |---|---|---|---|---|---|
-  | step 1 `mtxPoolDepositHidden` (PQP-20) | its `UAEnvelope` twin only, a `ua_metatx` job on the pool token, as the PQZ debits ([NODE-JOB-22](#NODE-JOB-22): the direct overload is the envelope's inner call and no row of any kind; a depositor sends it itself) | the envelope's `auth` (the depositor; `digest` the envelope's typed digest) and `args.pqzAuth` | `proof`, `pqz_verdict`, `pqz_fee` | its `PqzTransferArgs`' (a `uint256`) | the envelope's UA nonce `(from, batch, nonce)` |
+  | step 1 `mtxPoolDepositHidden` (PQP-20) | its `UAEnvelope` twin only, a `ua_metatx` job on the pool token, as the PQZ debits ([NODE-JOB-22](#NODE-JOB-22): the direct overload is the envelope's inner call and no row of any kind; a depositor sends it itself) | the envelope's `auth` (the depositor; `digest` the envelope's typed digest, struct `UAPqzPoolDepositHidden`, PQP-109) and `args.pqzAuth` | `proof`, `pqz_verdict`, `pqz_fee` | its `PqzTransferArgs`' (a `uint256`) | the envelope's UA nonce `(from, batch, nonce)` |
   | step 2 `mtxPoolDepositComplete` (PQP-21) | `call`, the pool token, direct | none | `proof`, `pqz_verdict` | `n.validUntilBlock` | `poolDeposit(depositNo)`, matched to the job's step 1 |
   | `mtxPoolWithdraw` (PQP-26), `mtxPoolWithdrawHidden` (PQP-27), step A (PQP-28) | `call`, direct, from the lane its `relayer` names ([NODE-JOB-08](#NODE-JOB-08)) | none | `proof`, `pqz_verdict` | the struct's | `poolNullifier(nf)` |
   | step B (PQP-28) | as above | none | as above | the struct's | `poolStepA(nf).consumed` |
   | the link `mtxPoolLink` (PQP-29) | as above | none | as above | the struct's | `poolLink(nf).linked` |
   | `mtxPoolRagequit` (PQP-30) | `call`, direct | `poolAuth` in `args` (no nonce in its struct) | `proof`, `pqz_verdict` | `r.validUntilBlock` | `poolNullifier(nf)` |
-  | `mtxPoolDepositPublic` (PQP-24) | `ua_metatx`, the pool token | `poolAuth` of `depositor` | none | `d.validUntilBlock` | the UA nonce `(depositor, batch, nonce)` |
-  | `mtxPoolPostAspRoot` (PQP-38) | `ua_metatx`, the pool token | `auth` of `aspUA` | none | `a.validUntilBlock` | the UA nonce `(aspUA, batch, nonce)` |
-  | `mtxPoolExclude` (PQP-37) | `ua_metatx` on the chain's `GovernanceRouter` ([NODE-JOB-19](#NODE-JOB-19)); never a token row, the lane holds no role | the `FREEZE` holder's router op | none | none (`valid_until_block` NULL: the entry carries no block bound; the router op's signed `validUntil` is its time bound) | the router op's nonce |
+  | `mtxPoolDepositPublic` (PQP-24) | `call`, the pool token, direct (no envelope; PQP-124) | `poolAuth` of `depositor` | none | `d.validUntilBlock` | the UA nonce `(depositor, batch, nonce)` |
+  | `mtxPoolPostAspRoot` (PQP-38) | `call`, the pool token, direct (no envelope; PQP-124) | `auth` of `aspUA` | none | `a.validUntilBlock` | the UA nonce `(aspUA, batch, nonce)` |
+  | `mtxPqzPoolExclude` ([CTR-GOV-34](../decisions.md#CTR-GOV-34)), forwarding to the token's direct entry `poolExclude` (PQP-37) | `ua_metatx` on the chain's `GovernanceRouter` ([NODE-JOB-19](#NODE-JOB-19)); never a token row, the lane holds no role | the `FREEZE` holder's router op | none | none (`valid_until_block` NULL: the entry carries no block bound; the router op's signed `validUntil` is its time bound) | the router op's nonce |
 
-  The `call` rows need the namespace's `allow_call` ([NODE-JOB-09](#NODE-JOB-09)); the pool token keeps its own replay
-  protection by these records. Pin: step 1 on an `OFFCHAIN` pool token as `{kind: "ua_metatx", payload: {op: {entry:
+  The `call` rows need the namespace's `allow_call` ([NODE-JOB-09](#NODE-JOB-09)), except the unsigned ones and the Zether signed
+  ones, which the gateway's door also takes into `~gateway` ([NODE-GW-03](gateway.md#NODE-GW-03), controller calls 65, 69); the pool
+  token keeps its own replay protection by these records.
+
+  **Zether pool rows** (the Zether anonymity design's ZAP-84 and ZAP-57; controller call 65; SPECIFIED, nothing built).
+  Every entry is a direct `call` on the pool token, none on `mtxSelectors()` or `_uaAllowed`, none batchable; every
+  proof is verified on chain, so no row carries a verdict, and there is no step 2, step B, link or dependent job:
+
+  | Entry | Job kind, target | Authorization | Proof | Block bound | Consumption read ([NODE-JOB-31](#NODE-JOB-31)) |
+  |---|---|---|---|---|---|
+  | `mtxPoolDepositHidden` (ZAP-15) | `call`, the pool token, direct (no envelope) | `auth`, the depositor's signature over the entry | `transferProof`, `depositProof` | the entry's `validUntilBlock` and `t.validUntilBlock`, the earlier | the depositor's `sendCounter` past `t.sendCounter` |
+  | `mtxPoolDepositPublic` (ZAP-17) | `call`, direct | `auth` of `depositor` | none | `validUntilBlock` | `poolNonce(depositor)` past `nonce` |
+  | `mtxPoolWithdraw` (ZAP-20), `mtxPoolWithdrawHidden` (ZAP-62) | `call`, direct, from any lane (`relayer` is the fee's payee only and binds no sender) | none | `proof` | `w.validUntilBlock` | `poolNullifier(nf)` |
+  | `mtxPoolRagequit` (ZAP-22) | `call`, direct | `auth` of the label's depositor | `proof` | `validUntilBlock` | `poolNullifier(nf)` |
+  | `mtxPoolSetAspRoot` (ZAP-26) | `call`, direct | `auth` of `aspUA` | none | `validUntilBlock` | the pool's `aspSeq` at or past `seq` |
+  | `mtxZetherPoolExclude` ([CTR-GOV-34](../decisions.md#CTR-GOV-34)), forwarding to the token's `poolExclude` (ZAP-25) | `ua_metatx` on the chain's `GovernanceRouter` ([NODE-JOB-19](#NODE-JOB-19)); never a token row | the `FREEZE` holder's router op | none | none (the router op's signed `validUntil` is its time bound) | the router op's nonce |
+
+  What this rule states below applies to these rows as to the PQZ ones where it names no PQZ-only part: bytes, the
+  two bounds, admission (a `first_spend` claim by the nullifier for a withdraw and a ragequit), the work budget, the
+  simulation and settlement; of [NODE-JOB-31](#NODE-JOB-31)'s reasons only `POOL_ROOT_STALE` and `POOL_WORK_BUDGET`
+  arise. Pins (build tests): one wire row per entry built from named fields and simulated; a withdraw sent from a lane
+  whose address is not `relayer` landing (no lane binding); the hidden deposit's `auth` refused by simulation when
+  signed by another UA. Pin: step 1 on an `OFFCHAIN` pool token as `{kind: "ua_metatx", payload: {op: {entry:
   "mtxPoolDepositHidden", contract: "pqz", token, envelope, args: {args, commitment, delivery, proof, pqzAuth, accHint,
   pqz_verdict, pqz_fee}, auth}}}`, `pqz_fee` the proof's fee word ([NODE-JOB-22](#NODE-JOB-22)), accepted, its `digest` the envelope's typed digest, consumed by the envelope's UA nonce; the same entry as a `call`
   refused `403 CALL_TARGET_REFUSED`.
@@ -575,9 +599,13 @@ simulation.** Status: **SPECIFIED**.
 - **Payment of unsigned jobs.** The node sends a withdraw, a step A, a link or a step B only when the job pays this node
   at or above its quote: `relayer` its lane key and `fee` / `feeL` / `feeB` to its fee recipient (else
   `POOL_FEE_BELOW_QUOTE`, zero sends); on a link token a withdraw and a step A pay nothing until the link lands, so they are
-  taken only together with their link ([NODE-JOB-32](#NODE-JOB-32)). Step 2 pays no fee: it is taken only on this job
-  API, from a namespace under its rate limits and quotas (a requester the operator serves, or the depositor's own
-  backend), never from the gateway's open door or the mesh. `GET /v1/info` lists per pool token the minimum `fee`,
+  taken only together with their link ([NODE-JOB-32](#NODE-JOB-32)). Step 2 pays no fee: it is taken on this job API,
+  from a namespace under its rate limits and quotas (a requester the operator serves, or the depositor's own backend),
+  or at the gateway's door under [NODE-GW-01](gateway.md#NODE-GW-01)'s fee-0 rule ([NODE-GW-03](gateway.md#NODE-GW-03),
+  controller call 65), never from the mesh. **Zether:** a withdraw only when its `relayer` is this node's fee recipient
+  and its `fee` at or above its quote, and a hidden deposit only when `t.beneficiaryUA` is and the transfer's inner fee
+  is (the Zether design's ZAP-57; `POOL_FEE_BELOW_QUOTE` otherwise); its other signed rows pay nothing (fee 0) and are taken
+  from a namespace or at the gateway's door under NODE-GW-01's fee-0 rule (controller call 69). `GET /v1/info` lists per pool token the minimum `fee`,
   `feeB`, `feeL` it takes and its `pool_release_margin_blocks` ([NODE-JOB-32](#NODE-JOB-32)); lane caps and quotes apply
   [NODE-JOB-34](#NODE-JOB-34)'s gas fit.
 - **Admission: one claim per operation.** A claim `(chain_key, token, class, key)` in `pool_spend_claim`
@@ -1002,9 +1030,9 @@ proof-system id, renewed by request class, held back while over the gas fit, fit
   a verdict nor broadcasts: the job waits under `POOL_QUORUM_UNFIT`, the verifier configuration is reread at each new
   block, and the job resumes when a fitting quorum is set (a step 2 then to `POOL_REQUEST_AUTH` unless a usable
   authorization is held, [NODE-JOB-36](#NODE-JOB-36)).
-- **Fit before every broadcast.** Each verdict part is checked against its member's committed bound (VS-15) before
-  assembly (VS-52): a part over its bound is dropped and another member asked; then the final encoded transaction,
-  verdict included, against the gas fit; over it the job is not broadcast (another verdict is requested, or the job
+- **Fit before every broadcast.** The parts are assembled by the client assembly (the pool's PQP-99; each part a
+  result within the verifier service's 64 KiB, VS-34, which the pool's §10 prices: the per-member committed bound went
+  with the service's descriptor, 2026-12-02); then the final encoded transaction, verdict included, against the gas fit; over it the job is not broadcast (another verdict is requested, or the job
   waits).
 - Pins: a quorum raised after step A, zero broadcasts and verdict requests while over the gas fit, completion after a
   fitting quorum returns; the same with the verdict expired during the wait and the struct live: a renewed verdict over
@@ -1678,7 +1706,7 @@ ever reaches the node.
 | `SmartKeyAccount.mtxExecuteAsOwner(bytes,uint256,uint256,bytes)` (built in P4) | runtime code = EIP-1167 clone of that factory's `IMPLEMENTATION` (checked at lease, cached); the account address is predicted per chain (the factory's constructor takes `chain_uid`, so the same owner has a different account address on each chain) | client subject accounts; role holders that are subject accounts |
 | `MandateWallet` named entries (`mtxPayUnderMandate`, `mtxDelegateRevoke`) and flat builders (`mtxPayUnderMandate`, `mtxRevoke`), all epoch-bound: the job re-reads `epoch(token)` and re-signs on `StaleEpoch`, [CTR-ACC-07](../contracts/mandates.md#CTR-ACC-07); `mtxExecuteAsOwner`; `HederaMandateWallet.mtxExecuteAsOwnerRaw` | any address that is not a registered token and whose `chainUid()` equals `chain.chain_uid` (self-authenticating: the target checks the delegate/owner signature; a wallet is deployed per user with a deployer-chosen value, so it is read at lease and cached) | client payment requests, auto-pay |
 | `SCaaSDex.mtxSettle` / `mtxExchange` / `mtxExchangeVia` / `mtxHybrid` / `mtxHybridVia` / `mtxExchangeBatch` ([CTR-DEX-20](../contracts/dex.md#CTR-DEX-20), [-27](../contracts/dex.md#CTR-DEX-27), [-28](../contracts/dex.md#CTR-DEX-28), BUILT on the new `SCaaSDex` (P2c); the node side, [NODE-DEX-17](dex-venue.md#NODE-DEX-17), SPECIFIED) / `mtxCancelOrders` / `mtxInvalidateNonces` | a DEX on the chain profile's DEX list (`chain_contract.kind = dex`, [NET-ALL-24](../networks/README.md#NET-ALL-24)); never any other address | DEX venue (`~dex`) |
-| `UARegistry.register`, `registerMsig`, `registerWebAuthn`, `registerMuSig2`, `registerFrost`, `setKemKey`, `storePqzPop`, `setPqzKey`, `acceptMembership`, `updateMsig` (CTR-UA-44), `cacheExpandedKey` (PERMISSIONLESS, [NODE-JOB-29](#NODE-JOB-29)) (the UA registry, deployed on every chain since UA-3; `deployments/<key>.json` `ua_registry`; the writes of [CTR-UA-36](../contracts/accounts.md#CTR-UA-36), each relayable by anyone, owner 2026-10-30 ruling R-node, built on `ua8` in `64c233d4`, the typed rows in `typed-signing` Part R; every generation of the chain's registry line, so the writes for the records of every generation are relayable, and a write sent to the wrong generation is refused before sending by name: `UA_VERIFY_ONLY` (a registration or `cacheExpandedKey` off `kindHome(kind)`), `UA_WRONG_GENERATION` (`setKemKey` / `acceptMembership` / `updateMsig` off `holderOf(ua)`, a PQZ write off `pqzHomeOf(ua)`), each naming its target, read through the line's newest generation ([CTR-UA-65](../contracts/accounts.md#CTR-UA-65), BUILT on `multi-gen-verify` `d019be659`); a relayed `register` / `registerMsig` with its proof over min(`max_gas_per_tx`, block gas limit) is refused `UA_REGISTER_SPLIT`) | `Rule::UaRegistry`: a generation of the chain's `[[chains]] ua_registries` (the line, validated on chain at start, [ops.md](ops.md); unset ⇒ refused; the former `ua_registry` is refused at load), bound to this chain ([NODE-GW-03](gateway.md#NODE-GW-03)) | namespaces with `allow_call`, relayers; the node gateway once `POST /v1/ua/register` is built |
+| `UARegistry.register`, `registerMsig`, `registerWebAuthn`, `registerMuSig2`, `registerFrost`, `registerBlsMulti`, `setKemKey`, `setPaymentKemKey`, `setPaymentRequest` (SPECIFIED, [NODE-GW-03](gateway.md#NODE-GW-03)), `storePqzPop`, `setPqzKey`, `acceptMembership`, `updateMsig` (CTR-UA-44), `cacheExpandedKey` (PERMISSIONLESS, [NODE-JOB-29](#NODE-JOB-29)) (the UA registry, deployed on every chain since UA-3; `deployments/<key>.json` `ua_registry`; the writes of [CTR-UA-36](../contracts/accounts.md#CTR-UA-36), each relayable by anyone, owner 2026-10-30 ruling R-node, built on `ua8` in `64c233d4`, the typed rows in `typed-signing` Part R; every generation of the chain's registry line, so the writes for the records of every generation are relayable, and a write sent to the wrong generation is refused before sending by name: `UA_VERIFY_ONLY` (a registration or `cacheExpandedKey` off `kindHome(kind)`), `UA_WRONG_GENERATION` (`setKemKey` / `setPaymentKemKey` / `setPaymentRequest` / `acceptMembership` / `updateMsig` off `holderOf(ua)`, a PQZ write off `pqzHomeOf(ua)`), each naming its target, read through the line's newest generation ([CTR-UA-65](../contracts/accounts.md#CTR-UA-65), BUILT on `multi-gen-verify` `d019be659`); a relayed `register` / `registerMsig` with its proof, or with payment KEM entries (SPECIFIED, owner 2026-12-02), over min(`max_gas_per_tx`, block gas limit) is refused `UA_REGISTER_SPLIT`) | `Rule::UaRegistry`: a generation of the chain's `[[chains]] ua_registries` (the line, validated on chain at start, [ops.md](ops.md); unset ⇒ refused; the former `ua_registry` is refused at load), bound to this chain ([NODE-GW-03](gateway.md#NODE-GW-03)) | namespaces with `allow_call`, relayers; the node gateway once `POST /v1/ua/register` is built |
 | `SealedBidTender.commitBid`, `revealBid`, `withdrawDeposit`, `settleTender` | `chain_contract.kind = tender` | client tender flows ([contracts/tender.md](../contracts/tender.md)) |
 | `VestingGrant.release`; `Distribution.claim`, `claimMany` | runtime code = EIP-1167 clone of the registered asset-suite implementation (codehash checked at lease, cached) | client asset-suite flows ([contracts/asset-suite.md](../contracts/asset-suite.md)) |
 | `ExchangeOffer.exchange(MetaTransaction,bytes)` | EIP-1167 clone of the registered `ExchangeOffer` implementation (like `SCaaSDex.mtxSettle`: the leg carries the holder's own signature) | client corporate actions |

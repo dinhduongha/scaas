@@ -64,7 +64,6 @@ impl Chain {
     }
 
     pub fn with_signer(cfg: &ChainCfg, signer: PrivateKeySigner) -> Result<Self> {
-        let address = signer.address();
         if cfg.rpc_urls.is_empty() {
             return Err(anyhow!("chain {}: no rpc_urls", cfg.evm_chain_number));
         }
@@ -74,6 +73,34 @@ impl Chain {
             .map(|u| scaas_rpc::Endpoint::named(u))
             .collect::<Result<Vec<_>, _>>()
             .map_err(|e| anyhow!("chain {}: rpc_urls: {e}", cfg.evm_chain_number))?;
+        Self::over(cfg, signer, endpoints)
+    }
+
+    /// Test only (plan 2026-12-02-chain-uid-derived T4, a fixture pinned to a vector word): [`Chain::with_signer`] over
+    /// `rpc_urls`, each endpoint naming the checkpoint `(number, hash)` (scaas-rpc T13 S16: an endpoint that serves no block 0
+    /// is this chain only by its checkpoint). No configuration field: the node's endpoints name none.
+    #[cfg(test)]
+    pub(crate) fn with_checkpoint(
+        cfg: &ChainCfg,
+        signer: PrivateKeySigner,
+        number: u64,
+        hash: B256,
+    ) -> Result<Self> {
+        let endpoints = cfg
+            .rpc_urls
+            .iter()
+            .map(|u| scaas_rpc::Endpoint::named(u).map(|e| e.with_checkpoint(number, hash.0)))
+            .collect::<Result<Vec<_>, _>>()
+            .map_err(|e| anyhow!("chain {}: rpc_urls: {e}", cfg.evm_chain_number))?;
+        Self::over(cfg, signer, endpoints)
+    }
+
+    fn over(
+        cfg: &ChainCfg,
+        signer: PrivateKeySigner,
+        endpoints: Vec<scaas_rpc::Endpoint>,
+    ) -> Result<Self> {
+        let address = signer.address();
         // each request bounded by rpc_timeout_ms, a simulation's by rpc_simulate_timeout_ms (recheck 2 P3-4, recheck 4 R4-3)
         let list = scaas_rpc::NodeList::new(
             endpoints,
@@ -204,8 +231,9 @@ impl Chain {
             .map_err(|e| anyhow!("{e}"))
     }
 
-    /// This chain's `chain_uid`: the RPC's block 0 hash, which must equal the configured `chain_uid` when one is set; a pruned
-    /// RPC without block 0 is refused (`ChainIdentityUnreadable`, scaas-rpc T13 S16). Read once; an error is not remembered.
+    /// This chain's `chain_uid` (NET-ALL-22): the word derived from the RPC's block 0 hash and the configured chain id, which
+    /// must equal the configured `chain_uid` when one is set; a pruned RPC without block 0 is refused
+    /// (`ChainIdentityUnreadable`, scaas-rpc T13 S16). Read once; an error is not remembered.
     pub async fn uid(&self) -> Result<B256> {
         self.pool.uid().await.map_err(|e| anyhow!("{e}"))
     }
@@ -662,9 +690,47 @@ pub(crate) mod tests {
         fake_rpc_on(f, 296, genesis()).await
     }
 
-    /// The block 0 hash of the fake chain 296 ([`chain_of`] pins it).
+    /// The block 0 hash of the fake chain 296.
     fn genesis() -> B256 {
         B256::repeat_byte(0x60)
+    }
+
+    /// The fake chain 296's `chain_uid` ([`chain_of`] pins it): the word derived from [`genesis`] and 296 (NET-ALL-22).
+    pub(crate) fn uid() -> B256 {
+        B256::from(scaas_ua::chain_uid(&genesis().0, 296))
+    }
+
+    /// Plan 2026-12-02-chain-uid-derived T4, a fixture pinned to a vector word (no block 0 derives it): its endpoints serve no
+    /// block 0 and name this checkpoint, the recorded Hedera testnet block's own number with [`checkpoint_hash`].
+    pub(crate) const CHECKPOINT: u64 = 0x2760215;
+
+    pub(crate) fn checkpoint_hash() -> B256 {
+        B256::repeat_byte(0xc5)
+    }
+
+    /// A vector-pinned fixture's answer to `r`: block 0 none (`null`), block [`CHECKPOINT`] the recorded block with
+    /// [`checkpoint_hash`]; else `None`.
+    pub(crate) fn checkpoint_answer(r: &Value) -> Option<Value> {
+        if r["method"] != "eth_getBlockByNumber" {
+            return None;
+        }
+        if r["params"][0] == "0x0" {
+            return Some(Value::Null);
+        }
+        if r["params"][0] != format!("{CHECKPOINT:#x}") {
+            return None;
+        }
+        let mut b =
+            serde_json::from_str::<Value>(include_str!("../tests/vectors/hedera_testnet.json"))
+                .unwrap()["block"]
+                .clone();
+        b["hash"] = json!(format!("{:#x}", checkpoint_hash()));
+        Some(b)
+    }
+
+    /// [`Chain::with_checkpoint`] at [`CHECKPOINT`].
+    pub(crate) fn pinned_chain(cfg: &ChainCfg, signer: PrivateKeySigner) -> Result<Chain> {
+        Chain::with_checkpoint(cfg, signer, CHECKPOINT, checkpoint_hash())
     }
 
     /// [`fake_rpc`] answering `eth_chainId` with `id` (P3-5) and block 0 with hash `zero` (R3-3); neither is counted.
@@ -712,7 +778,7 @@ pub(crate) mod tests {
         ChainCfg {
             evm_chain_number: 296,
             rpc_urls: urls.iter().map(|u| u.to_string()).collect(),
-            chain_uid: Some(genesis()),
+            chain_uid: Some(uid()),
             ..Default::default()
         }
     }
@@ -1413,12 +1479,29 @@ pub(crate) mod tests {
         );
     }
 
-    /// NODE-GW-07: the chain's `chain_uid` is its block 0 hash; a configured one that differs refuses the chain.
+    /// NODE-GW-07, NET-ALL-22: the chain's `chain_uid` is the word derived from its block 0 hash and the configured chain id
+    /// (296); no pin: that word; a configured one that differs refuses the chain, the raw block 0 named as such.
     #[tokio::test]
-    async fn chain_uid_is_block_zero_and_a_wrong_pin_is_refused() {
+    async fn chain_uid_is_derived_from_block_zero_and_a_raw_pin_is_refused() {
         let (url, genesis) = rpc().await;
-        assert_eq!(chain(&url, None).uid().await.unwrap(), genesis);
-        assert_eq!(chain(&url, Some(genesis)).uid().await.unwrap(), genesis);
+        let w = B256::from(scaas_ua::chain_uid(&genesis.0, 296));
+        assert_eq!(
+            chain(&url, None).uid().await.unwrap(),
+            w,
+            "no pin: the derived word"
+        );
+        assert_eq!(chain(&url, Some(w)).uid().await.unwrap(), w);
+        let e = chain(&url, Some(genesis))
+            .uid()
+            .await
+            .unwrap_err()
+            .to_string();
+        assert!(
+            e.contains(&format!(
+                "the pin is the raw block 0 hash; chain_uid is the derived word {w:#x} (NET-ALL-22)"
+            )),
+            "{e}"
+        );
         assert!(chain(&url, Some(B256::repeat_byte(1))).uid().await.is_err());
         // scaas-rpc T13 S16 (coordinator's call): a pruned RPC (no block 0) is never trusted on the pin alone, and without one
         // there is no chain_uid either
@@ -1445,7 +1528,7 @@ pub(crate) mod tests {
         assert!(e.contains("ChainIdentityUnreadable"), "{e}");
         assert!(chain(&pruned, None).uid().await.is_err());
         // review T4 m3: an unreachable RPC is not a pruned one — no pin is trusted, nothing is cached, it asks again
-        let c = chain("http://127.0.0.1:9", Some(genesis));
+        let c = chain("http://127.0.0.1:9", Some(w));
         assert!(c.uid().await.is_err() && c.uid().await.is_err());
         assert!(c.uid.get().is_none());
     }

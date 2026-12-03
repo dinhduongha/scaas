@@ -1320,3 +1320,5 @@ rebuild_state	obsolete	the zether-prover feature pq and pqz-cli were never built
 --envelope none|v1|v3	obsolete	the zether-prover feature pq and pqz-cli were never built (ARCH-POS-13); the PQZ prover is pqz-ffi feature prove: contracts/pq-zero-knowledge.md#CTR-PQZ-18; the old paragraph: history/2026-12-02-pqz-prover-zether-prover-pq.md
 prove_transfer	obsolete	the pq/api.rs functions of the never-built zether-prover feature pq (the classical zether-prover functions of the same name are zether.rs): contracts/pq-zero-knowledge.md#CTR-PQZ-18
 prove_burn	obsolete	the pq/api.rs functions of the never-built zether-prover feature pq (the classical zether-prover functions of the same name are zether.rs): contracts/pq-zero-knowledge.md#CTR-PQZ-18
+(chainid, chain_uid)	obsolete	the pair rule ended 2026-12-02: chain_uid is derived from the genesis hash and the chain id, one word identifies a chain (networks/README.md#NET-ALL-22)
+(chain_key, chain_uid)	obsolete	the pair rule ended 2026-12-02: chain_uid is derived from the genesis hash and the chain id, one word identifies a chain; chain_key still names a chain profile (networks/README.md#NET-ALL-22)

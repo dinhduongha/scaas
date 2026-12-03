@@ -68,7 +68,9 @@ pub struct ChainProfile {
     pub family: Family,
     /// EVM and Hedera
     pub chain_id: Option<u64>,
-    /// `0x` + 64 hex (NET-ALL-24): every SCaaS EIP-712 domain's salt, pinned on every connection
+    /// `0x` + 64 hex (NET-ALL-24): every SCaaS EIP-712 domain's salt, pinned on every connection; NET-ALL-22's word, derived
+    /// from the chain's identity: EVM and Hedera from block 0's hash and `chain_id` (the pool checks it); every other family from
+    /// the identity `family_params` names, checked at `Sdk::open`
     pub chain_uid: String,
     pub rpc: Vec<EndpointConfig>,
     #[cfg_attr(feature = "wasm", serde(with = "crate::wasm::PolicyDef"))]
@@ -106,9 +108,9 @@ pub struct ChainProfile {
     pub dexes: Vec<ListedDex>,
     /// the reviewed wrapped tokens a `UAWrapOrder` may mint (`Expect::WrapOrder`'s list; `DexNotListed` for another)
     pub wrappers: Vec<String>,
-    /// the family data a non-EVM read needs beyond the fields above (spec §8.7 rule 2), release data as the rest; `None` on a
-    /// family that needs none. Params of another family than `family`, or a field out of its form, are `Argument` at
-    /// `Sdk::open`
+    /// the family data a non-EVM read needs beyond the fields above (spec §8.7 rule 2), release data as the rest, with the
+    /// chain's identity (NET-ALL-22); `None` on an EVM chain profile only. Params of another family than `family`, a field out of
+    /// its form, or none on a non-EVM chain profile are `Argument` at `Sdk::open`
     pub family_params: Option<FamilyParams>,
     /// the chain's L1 data fee model of a self-relay quote (plan T38, spec §27.3; T26 B2-1): `OpStack` on Base, Celo and OP
     /// (the node's `params.l1_fee = "op-stack"`), added to `max_cost`; `InEstimate` on Arbitrum, in the gas limit; `Linea` on
@@ -160,9 +162,11 @@ pub enum L1Fee {
 #[cfg_attr(feature = "wasm", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "wasm", serde(deny_unknown_fields))]
 pub enum FamilyParams {
-    /// Cosmos: the chain id the gateways' `node_info` must name (the identity a Cosmos node answers; `chain_uid` stays the
-    /// chain profile's 32-byte network id), the REST gateways with their policy (the chain profile's `rpc` are the CometBFT endpoints),
-    /// the native denom and the bech32 prefix of the chain's addresses
+    /// Cosmos: the chain id the endpoints' `node_info` must name, the REST gateways with their policy (the chain profile's `rpc`
+    /// are the CometBFT endpoints), the native denom, the bech32 prefix of the chain's addresses, and the chain's identity: the
+    /// hash of its first block (`genesis`, 64 hex digits as CometBFT writes it, either case, no `0x`) at `initial_height` (1 or
+    /// more; not 1 on a chain restarted from an exported genesis), from which `chain_uid` is derived (NET-ALL-22, checked at
+    /// `Sdk::open`) and which both lists' endpoints must serve at that height where they serve it
     Cosmos {
         chain_id: String,
         rest: Vec<EndpointConfig>,
@@ -170,24 +174,45 @@ pub enum FamilyParams {
         rest_policy: Policy,
         denom: String,
         prefix: String,
+        genesis: String,
+        initial_height: u64,
     },
-    /// Aptos: the chain id ledger info must name (`aptos_framework::chain_id`, 1 to 255; the identity an Aptos node answers)
-    /// and the `scaas` package's address, whose view `meta::account_of(owner)` gives the Account an owner's tokens are in
-    /// (NET-APT-05), as `0x` + 64 lowercase hex (AIP-40's long form)
+    /// Aptos: the chain id ledger info must name (`aptos_framework::chain_id`, 1 to 255; the identity an Aptos node answers,
+    /// its one byte the identity `chain_uid` is derived from, NET-ALL-22, checked at `Sdk::open`) and the `scaas` package's
+    /// address, whose view `meta::account_of(owner)` gives the Account an owner's tokens are in (NET-APT-05), as `0x` + 64
+    /// lowercase hex (AIP-40's long form)
     Aptos { chain_id: u8, package: String },
     /// Solana: the `scaas` program's id (base58 of 32 bytes), under which an owner's SCaaS Account is the `["acct", owner]`
-    /// program address (`ua-rs` `families::solana`); the cluster's identity is its genesis hash, `chain_uid`'s 32 bytes
-    Solana { program: String },
-    /// Soroban: the network passphrase its RPC endpoints name (`getNetwork`; its SHA-256 is `chain_uid`, checked at `Sdk::open`)
-    /// and the XLM SAC contract (`C…`), pinned, whose balance entry is a `C…` holder's native XLM (never derived here)
+    /// program address (`ua-rs` `families::solana`), and the cluster's identity, its genesis hash (`getGenesisHash`, base58 of
+    /// 32 bytes), from which `chain_uid` is derived (NET-ALL-22, checked at `Sdk::open`)
+    Solana { program: String, genesis: String },
+    /// Soroban: the network passphrase its RPC endpoints name (`getNetwork`; its SHA-256, the network id, is the identity
+    /// `chain_uid` is derived from, NET-ALL-22, checked at `Sdk::open`) and the XLM SAC contract (`C…`), pinned, whose balance
+    /// entry is a `C…` holder's native XLM (never derived here)
     Soroban { passphrase: String, xlm_sac: String },
+    /// NEAR: the network's genesis hash (`status` → `genesis_hash`, base58 of 32 bytes), the identity its endpoints name and
+    /// `chain_uid` is derived from (NET-ALL-22, checked at `Sdk::open`)
+    Near { genesis: String },
+    /// Algorand: the network's genesis hash (`/v2/transactions/params` → `genesis-hash`, base64 of 32 bytes), the identity its
+    /// endpoints name and `chain_uid` is derived from (NET-ALL-22, checked at `Sdk::open`)
+    Algorand { genesis: String },
     /// Sui: the GraphQL endpoints the reads go to, with their policy (public fullnodes refuse JSON-RPC, docs/networks/sui.md
-    /// §14; the chain profile's `rpc` are the JSON-RPC endpoints), each named by `chain_uid`, the genesis checkpoint's digest, whose
-    /// 32 bytes in base58 `chainIdentifier` must answer
+    /// §14; the chain profile's `rpc` are the JSON-RPC endpoints), and the network's identity, its genesis checkpoint's digest
+    /// (`genesis_checkpoint`, base58 of 32 bytes), which each endpoint's `chainIdentifier` must answer and from which
+    /// `chain_uid` is derived (NET-ALL-22, checked at `Sdk::open`)
     Sui {
         graphql: Vec<EndpointConfig>,
         #[cfg_attr(feature = "wasm", serde(with = "crate::wasm::PolicyDef"))]
         graphql_policy: Policy,
+        genesis_checkpoint: String,
+    },
+    /// GRAM (TON): the network's identity, its masterchain zero state's root hash and file hash (`zero_state_root`,
+    /// `zero_state_file`, base64 of 32 bytes each, as GRAM's configuration and TON Center v2 `getMasterchainInfo` → `init`
+    /// write them), from which `chain_uid` is derived (NET-ALL-22, checked at `Sdk::open`) and which an endpoint serving that
+    /// read must answer
+    Ton {
+        zero_state_root: String,
+        zero_state_file: String,
     },
     /// Polkadot Hub's Substrate side on its EVM chain profile (decisions CLI-SDK-32's Change of 2026-11-22, plan T32's read part): the
     /// Substrate JSON-RPC endpoints with their policy, each named by `genesis` (`0x` + 64 hex, `chain_getBlockHash(0)`), and the
@@ -210,6 +235,103 @@ pub(crate) fn is_base58_key(s: &str) -> bool {
             .all(|b| b"123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz".contains(&b))
 }
 
+/// Exactly 32 bytes in base58 (Bitcoin's alphabet), else `None`. Bounded by length before the decode (32 bytes are at most
+/// 44 characters; base58 decoding costs the square of its input).
+pub(crate) fn base58_32(s: &str) -> Option<[u8; 32]> {
+    if !is_base58_key(s) {
+        return None;
+    }
+    bs58::decode(s).into_vec().ok()?.try_into().ok()
+}
+
+/// Exactly 32 bytes in base64 (the standard alphabet, padded: 44 characters), else `None`.
+pub(crate) fn base64_32(s: &str) -> Option<[u8; 32]> {
+    use base64::Engine as _;
+    if s.len() != 44 {
+        return None;
+    }
+    base64::engine::general_purpose::STANDARD
+        .decode(s)
+        .ok()?
+        .try_into()
+        .ok()
+}
+
+/// Exactly 32 bytes in hex (64 digits, either case, no `0x`: CometBFT's form), else `None`.
+pub(crate) fn hex_32(s: &str) -> Option<[u8; 32]> {
+    if s.len() != 64 || !s.bytes().all(|b| b.is_ascii_hexdigit()) {
+        return None;
+    }
+    let mut out = [0u8; 32];
+    for (o, j) in out.iter_mut().zip((0..64).step_by(2)) {
+        *o = u8::from_str_radix(&s[j..j + 2], 16).ok()?;
+    }
+    Some(out)
+}
+
+/// NET-ALL-22, the non-EVM rule (spec 2026-12-02-chain-uid-derived §9): the word a chain profile of `family` must carry as its
+/// `chain_uid`, derived from the identity its params name (`scaas_ua::chain_uid_family`); `Ok(None)` for EVM and Hedera
+/// (checked by their pool); `Argument` for another family without its params (the old shape: the identity read back from
+/// `chain_uid`) or with malformed ones. Needs no family feature.
+pub(crate) fn family_word(
+    family: Family,
+    params: Option<&FamilyParams>,
+) -> Result<Option<[u8; 32]>, crate::SdkError> {
+    let (label, identity) = match (family, params) {
+        (Family::Soroban, Some(FamilyParams::Soroban { passphrase, .. })) => {
+            ("soroban", scaas_ua::sha256(passphrase.as_bytes()).to_vec())
+        }
+        (Family::Solana, Some(FamilyParams::Solana { genesis, .. })) => (
+            "solana",
+            base58_32(genesis)
+                .ok_or(crate::SdkError::Argument)?
+                .to_vec(),
+        ),
+        (Family::Near, Some(FamilyParams::Near { genesis })) => (
+            "near",
+            base58_32(genesis)
+                .ok_or(crate::SdkError::Argument)?
+                .to_vec(),
+        ),
+        (Family::Algorand, Some(FamilyParams::Algorand { genesis })) => (
+            "algorand",
+            base64_32(genesis)
+                .ok_or(crate::SdkError::Argument)?
+                .to_vec(),
+        ),
+        (
+            Family::Sui,
+            Some(FamilyParams::Sui {
+                genesis_checkpoint, ..
+            }),
+        ) => (
+            "sui",
+            base58_32(genesis_checkpoint)
+                .ok_or(crate::SdkError::Argument)?
+                .to_vec(),
+        ),
+        (Family::Cosmos, Some(FamilyParams::Cosmos { genesis, .. })) => (
+            "cosmos",
+            hex_32(genesis).ok_or(crate::SdkError::Argument)?.to_vec(),
+        ),
+        (Family::Aptos, Some(FamilyParams::Aptos { chain_id, .. })) => ("aptos", vec![*chain_id]),
+        (
+            Family::Ton,
+            Some(FamilyParams::Ton {
+                zero_state_root,
+                zero_state_file,
+            }),
+        ) => {
+            let root = base64_32(zero_state_root).ok_or(crate::SdkError::Argument)?;
+            let file = base64_32(zero_state_file).ok_or(crate::SdkError::Argument)?;
+            ("ton", [root, file].concat())
+        }
+        (Family::Evm, _) => return Ok(None),
+        _ => return Err(crate::SdkError::Argument),
+    };
+    Ok(Some(scaas_ua::chain_uid_family(label, &identity)))
+}
+
 /// An Aptos address in AIP-40's long form: `0x` + 64 lowercase hex.
 pub(crate) fn is_aptos_address(s: &str) -> bool {
     s.len() == 66
@@ -221,18 +343,26 @@ pub(crate) fn is_aptos_address(s: &str) -> bool {
 
 impl FamilyParams {
     /// Its family, and each field in its form: Cosmos, a chain id of 1 to 50 printable ASCII bytes (CometBFT's bound), a denom
-    /// as the Cosmos SDK's rule (`[a-zA-Z][a-zA-Z0-9/:._-]{2,127}`), a prefix of 1 to 83 lowercase letters and digits; Aptos,
-    /// a chain id other than 0 and the package in the long form; Solana, the program in base58's form; Soroban, a passphrase of 1 to 256 printable ASCII bytes and a `C…` SAC.
+    /// as the Cosmos SDK's rule (`[a-zA-Z][a-zA-Z0-9/:._-]{2,127}`), a prefix of 1 to 83 lowercase letters and digits, the
+    /// first block's hash exactly 32 bytes in hex and an `initial_height` of 1 or more; Aptos, a chain id other than 0 and the
+    /// package in the long form; Solana, the program in base58's form and the genesis hash exactly 32 bytes in base58; Soroban,
+    /// a passphrase of 1 to 256 printable ASCII bytes and a `C…` SAC; NEAR, the genesis hash exactly 32 bytes in base58;
+    /// Algorand, exactly 32 bytes in base64; Sui, the genesis checkpoint exactly 32 bytes in base58; GRAM, the zero state's
+    /// root and file hash exactly 32 bytes each in base64.
     pub(crate) fn fits(&self, family: Family) -> bool {
         match self {
             FamilyParams::Cosmos {
                 chain_id,
                 denom,
                 prefix,
+                genesis,
+                initial_height,
                 ..
             } => {
                 let d = denom.as_bytes();
                 family == Family::Cosmos
+                    && hex_32(genesis).is_some()
+                    && *initial_height >= 1
                     && (1..=50).contains(&chain_id.len())
                     && chain_id.bytes().all(|b| b.is_ascii_graphic())
                     && (3..=128).contains(&d.len())
@@ -247,7 +377,15 @@ impl FamilyParams {
             FamilyParams::Aptos { chain_id, package } => {
                 family == Family::Aptos && *chain_id != 0 && is_aptos_address(package)
             }
-            FamilyParams::Solana { program } => family == Family::Solana && is_base58_key(program),
+            FamilyParams::Solana { program, genesis } => {
+                family == Family::Solana && is_base58_key(program) && base58_32(genesis).is_some()
+            }
+            FamilyParams::Near { genesis } => {
+                family == Family::Near && base58_32(genesis).is_some()
+            }
+            FamilyParams::Algorand { genesis } => {
+                family == Family::Algorand && base64_32(genesis).is_some()
+            }
             FamilyParams::Soroban {
                 passphrase,
                 xlm_sac,
@@ -258,7 +396,17 @@ impl FamilyParams {
                     && xlm_sac.len() == 56
                     && xlm_sac.starts_with('C')
             }
-            FamilyParams::Sui { .. } => family == Family::Sui,
+            FamilyParams::Sui {
+                genesis_checkpoint, ..
+            } => family == Family::Sui && base58_32(genesis_checkpoint).is_some(),
+            FamilyParams::Ton {
+                zero_state_root,
+                zero_state_file,
+            } => {
+                family == Family::Ton
+                    && base64_32(zero_state_root).is_some()
+                    && base64_32(zero_state_file).is_some()
+            }
             FamilyParams::Substrate {
                 genesis,
                 ss58_prefix,
@@ -822,7 +970,7 @@ pub struct Limits {
     /// decimal wei
     pub max_fee_per_gas: String,
     /// the total cap of a transaction's gas limit, regular + EIP-8037 state gas (ARCH-POS-33): `None` the chain's block gas
-    /// limit (half of it where a rule names half the block: a registry write's step, a group registration); a value lowers it
+    /// limit (66 % of it where a rule names the block share: a registry write's step, a group registration); a value lowers it
     #[serde(default)]
     pub max_gas: Option<u64>,
     /// the cap of a transaction's regular gas (ARCH-POS-33): `None` the chain profile's `tx_gas_cap` (none where it names

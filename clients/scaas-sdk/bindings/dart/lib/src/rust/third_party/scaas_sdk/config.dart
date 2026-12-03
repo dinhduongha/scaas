@@ -24,7 +24,9 @@ class ChainProfile {
   /// EVM and Hedera
   final BigInt? chainId;
 
-  /// `0x` + 64 hex (NET-ALL-24): every SCaaS EIP-712 domain's salt, pinned on every connection
+  /// `0x` + 64 hex (NET-ALL-24): every SCaaS EIP-712 domain's salt, pinned on every connection; NET-ALL-22's word, derived
+  /// from the chain's identity: EVM and Hedera from block 0's hash and `chain_id` (the pool checks it); every other family from
+  /// the identity `family_params` names, checked at `Sdk::open`
   final String chainUid;
   final List<EndpointConfig> rpc;
   final Policy rpcPolicy;
@@ -70,9 +72,9 @@ class ChainProfile {
   /// the reviewed wrapped tokens a `UAWrapOrder` may mint (`Expect::WrapOrder`'s list; `DexNotListed` for another)
   final List<String> wrappers;
 
-  /// the family data a non-EVM read needs beyond the fields above (spec §8.7 rule 2), release data as the rest; `None` on a
-  /// family that needs none. Params of another family than `family`, or a field out of its form, are `Argument` at
-  /// `Sdk::open`
+  /// the family data a non-EVM read needs beyond the fields above (spec §8.7 rule 2), release data as the rest, with the
+  /// chain's identity (NET-ALL-22); `None` on an EVM chain profile only. Params of another family than `family`, a field out of
+  /// its form, or none on a non-EVM chain profile are `Argument` at `Sdk::open`
   final FamilyParams? familyParams;
 
   /// the chain's L1 data fee model of a self-relay quote (plan T38, spec §27.3; T26 B2-1): `OpStack` on Base, Celo and OP
@@ -215,44 +217,74 @@ enum Family { evm, soroban, solana, near, algorand, aptos, sui, cosmos, ton }
 sealed class FamilyParams with _$FamilyParams {
   const FamilyParams._();
 
-  /// Cosmos: the chain id the gateways' `node_info` must name (the identity a Cosmos node answers; `chain_uid` stays the
-  /// chain profile's 32-byte network id), the REST gateways with their policy (the chain profile's `rpc` are the CometBFT endpoints),
-  /// the native denom and the bech32 prefix of the chain's addresses
+  /// Cosmos: the chain id the endpoints' `node_info` must name, the REST gateways with their policy (the chain profile's `rpc`
+  /// are the CometBFT endpoints), the native denom, the bech32 prefix of the chain's addresses, and the chain's identity: the
+  /// hash of its first block (`genesis`, 64 hex digits as CometBFT writes it, either case, no `0x`) at `initial_height` (1 or
+  /// more; not 1 on a chain restarted from an exported genesis), from which `chain_uid` is derived (NET-ALL-22, checked at
+  /// `Sdk::open`) and which both lists' endpoints must serve at that height where they serve it
   const factory FamilyParams.cosmos({
     required String chainId,
     required List<EndpointConfig> rest,
     required Policy restPolicy,
     required String denom,
     required String prefix,
+    required String genesis,
+    required BigInt initialHeight,
   }) = FamilyParams_Cosmos;
 
-  /// Aptos: the chain id ledger info must name (`aptos_framework::chain_id`, 1 to 255; the identity an Aptos node answers)
-  /// and the `scaas` package's address, whose view `meta::account_of(owner)` gives the Account an owner's tokens are in
-  /// (NET-APT-05), as `0x` + 64 lowercase hex (AIP-40's long form)
+  /// Aptos: the chain id ledger info must name (`aptos_framework::chain_id`, 1 to 255; the identity an Aptos node answers,
+  /// its one byte the identity `chain_uid` is derived from, NET-ALL-22, checked at `Sdk::open`) and the `scaas` package's
+  /// address, whose view `meta::account_of(owner)` gives the Account an owner's tokens are in (NET-APT-05), as `0x` + 64
+  /// lowercase hex (AIP-40's long form)
   const factory FamilyParams.aptos({
     required int chainId,
     required String package,
   }) = FamilyParams_Aptos;
 
   /// Solana: the `scaas` program's id (base58 of 32 bytes), under which an owner's SCaaS Account is the `["acct", owner]`
-  /// program address (`ua-rs` `families::solana`); the cluster's identity is its genesis hash, `chain_uid`'s 32 bytes
-  const factory FamilyParams.solana({required String program}) =
-      FamilyParams_Solana;
+  /// program address (`ua-rs` `families::solana`), and the cluster's identity, its genesis hash (`getGenesisHash`, base58 of
+  /// 32 bytes), from which `chain_uid` is derived (NET-ALL-22, checked at `Sdk::open`)
+  const factory FamilyParams.solana({
+    required String program,
+    required String genesis,
+  }) = FamilyParams_Solana;
 
-  /// Soroban: the network passphrase its RPC endpoints name (`getNetwork`; its SHA-256 is `chain_uid`, checked at `Sdk::open`)
-  /// and the XLM SAC contract (`C…`), pinned, whose balance entry is a `C…` holder's native XLM (never derived here)
+  /// Soroban: the network passphrase its RPC endpoints name (`getNetwork`; its SHA-256, the network id, is the identity
+  /// `chain_uid` is derived from, NET-ALL-22, checked at `Sdk::open`) and the XLM SAC contract (`C…`), pinned, whose balance
+  /// entry is a `C…` holder's native XLM (never derived here)
   const factory FamilyParams.soroban({
     required String passphrase,
     required String xlmSac,
   }) = FamilyParams_Soroban;
 
+  /// NEAR: the network's genesis hash (`status` → `genesis_hash`, base58 of 32 bytes), the identity its endpoints name and
+  /// `chain_uid` is derived from (NET-ALL-22, checked at `Sdk::open`)
+  const factory FamilyParams.near({required String genesis}) =
+      FamilyParams_Near;
+
+  /// Algorand: the network's genesis hash (`/v2/transactions/params` → `genesis-hash`, base64 of 32 bytes), the identity its
+  /// endpoints name and `chain_uid` is derived from (NET-ALL-22, checked at `Sdk::open`)
+  const factory FamilyParams.algorand({required String genesis}) =
+      FamilyParams_Algorand;
+
   /// Sui: the GraphQL endpoints the reads go to, with their policy (public fullnodes refuse JSON-RPC, docs/networks/sui.md
-  /// §14; the chain profile's `rpc` are the JSON-RPC endpoints), each named by `chain_uid`, the genesis checkpoint's digest, whose
-  /// 32 bytes in base58 `chainIdentifier` must answer
+  /// §14; the chain profile's `rpc` are the JSON-RPC endpoints), and the network's identity, its genesis checkpoint's digest
+  /// (`genesis_checkpoint`, base58 of 32 bytes), which each endpoint's `chainIdentifier` must answer and from which
+  /// `chain_uid` is derived (NET-ALL-22, checked at `Sdk::open`)
   const factory FamilyParams.sui({
     required List<EndpointConfig> graphql,
     required Policy graphqlPolicy,
+    required String genesisCheckpoint,
   }) = FamilyParams_Sui;
+
+  /// GRAM (TON): the network's identity, its masterchain zero state's root hash and file hash (`zero_state_root`,
+  /// `zero_state_file`, base64 of 32 bytes each, as GRAM's configuration and TON Center v2 `getMasterchainInfo` → `init`
+  /// write them), from which `chain_uid` is derived (NET-ALL-22, checked at `Sdk::open`) and which an endpoint serving that
+  /// read must answer
+  const factory FamilyParams.ton({
+    required String zeroStateRoot,
+    required String zeroStateFile,
+  }) = FamilyParams_Ton;
 
   /// Polkadot Hub's Substrate side on its EVM chain profile (decisions CLI-SDK-32's Change of 2026-11-22, plan T32's read part): the
   /// Substrate JSON-RPC endpoints with their policy, each named by `genesis` (`0x` + 64 hex, `chain_getBlockHash(0)`), and the
@@ -605,7 +637,7 @@ class Limits {
   final String maxFeePerGas;
 
   /// the total cap of a transaction's gas limit, regular + EIP-8037 state gas (ARCH-POS-33): `None` the chain's block gas
-  /// limit (half of it where a rule names half the block: a registry write's step, a group registration); a value lowers it
+  /// limit (66 % of it where a rule names the block share: a registry write's step, a group registration); a value lowers it
   final BigInt? maxGas;
 
   /// the cap of a transaction's regular gas (ARCH-POS-33): `None` the chain profile's `tx_gas_cap` (none where it names

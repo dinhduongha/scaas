@@ -175,7 +175,7 @@ Fake wallets are not duplicated: end-to-end tests inject clientkeys `test/wallet
     { "key": "evm:100", "family": "evm", "label": "Gnosis", "rpc": ["https://a…", "https://b…"],
       "explorer": "https://gnosisscan.io", "native": { "symbol": "xDAI", "decimals": 18 },
       "dev": false, "private": false, "gatewayNode": "main",
-      "chainUid": "0x…",                                     // genesis hash = every domain salt (NET-ALL-24)
+      "chainUid": "0x…",                                     // chain_uid (NET-ALL-22) = every domain salt (NET-ALL-24)
       "contracts": { "factory": "0x…", "dex": "0x…",               // dex = the venue's SCaaSDex clone
                      "dexes": ["0x…"],                         // the DEX list (NET-ALL-24, SPECIFIED)
                      "smartKeyAccountFactory": "0x…", "uaRegistry": null },
@@ -288,7 +288,7 @@ trusted.** (a) Once per RPC at adapter load the chain identity is checked; a mis
 
 | Family | Call | Must equal |
 |---|---|---|
-| EVM, Hedera | `eth_chainId`; block 0 hash | the id in `key`; the chain profile's `chain_uid` (genesis hash; a chain id such as 22779 is not assumed unique, [NET-ALL-22](../networks/README.md#NET-ALL-22)) |
+| EVM, Hedera | `eth_chainId`; block 0 hash | the id in `key`; the word derived from block 0 and the chain id equals the chain profile's `chain_uid` (a chain id such as 22779 is not assumed unique, [NET-ALL-22](../networks/README.md#NET-ALL-22); BUILT 2026-12-02 in `scaas-rpc`, [CLI-RPC-03](scaas-rpc.md#CLI-RPC-03)) |
 | Sui | `sui_getChainIdentifier` | the configured `chainIdentifier` (from the `key` network: mainnet/testnet/devnet known values; localnet: first-run pinned in dev only) |
 | Solana | `getGenesisHash` | `<genesis>` in `key` |
 | Soroban | `getNetwork().passphrase` | `networkPassphrase` |

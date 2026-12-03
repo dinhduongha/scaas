@@ -17066,7 +17066,9 @@ data class ChainProfile (
     var `chainId`: kotlin.ULong?
     , 
     /**
-     * `0x` + 64 hex (NET-ALL-24): every SCaaS EIP-712 domain's salt, pinned on every connection
+     * `0x` + 64 hex (NET-ALL-24): every SCaaS EIP-712 domain's salt, pinned on every connection; NET-ALL-22's word, derived
+     * from the chain's identity: EVM and Hedera from block 0's hash and `chain_id` (the pool checks it); every other family from
+     * the identity `family_params` names, checked at `Sdk::open`
      */
     var `chainUid`: kotlin.String
     , 
@@ -17139,9 +17141,9 @@ data class ChainProfile (
     var `wrappers`: List<kotlin.String>
     , 
     /**
-     * the family data a non-EVM read needs beyond the fields above (spec §8.7 rule 2), release data as the rest; `None` on a
-     * family that needs none. Params of another family than `family`, or a field out of its form, are `Argument` at
-     * `Sdk::open`
+     * the family data a non-EVM read needs beyond the fields above (spec §8.7 rule 2), release data as the rest, with the
+     * chain's identity (NET-ALL-22); `None` on an EVM chain profile only. Params of another family than `family`, a field out of
+     * its form, or none on a non-EVM chain profile are `Argument` at `Sdk::open`
      */
     var `familyParams`: FamilyParams?
     , 
@@ -19478,7 +19480,7 @@ data class Limits (
     , 
     /**
      * the total cap of a transaction's gas limit, regular + EIP-8037 state gas (ARCH-POS-33): `None` the chain's block gas
-     * limit (half of it where a rule names half the block: a registry write's step, a group registration); a value lowers it
+     * limit (66 % of it where a rule names the block share: a registry write's step, a group registration); a value lowers it
      */
     var `maxGas`: kotlin.ULong?
     , 
@@ -22675,8 +22677,9 @@ public object FfiConverterTypeRegistrationBlob: FfiConverterRustBuffer<Registrat
 
 /**
  * A registration carrying its PQZ key's proof as the SDK quoted it at prepare (owner 2026-11-20): one transaction, or two
- * (`register` without the proof, then `storePqzPop`, F22's restart-safe flow) when the one transaction's gas is above half
- * the chain's block gas limit or its regular gas above the per-transaction cap; each step's gas and the total.
+ * (`register` without the proof, then `storePqzPop`, F22's restart-safe flow) when the one transaction's gas is above 66 %
+ * of the chain's block gas limit (owner 2026-12-02, was half) or its regular gas above the per-transaction cap; each
+ * step's gas and the total.
  */
 data class RegistrationGas (
     /**
@@ -32707,16 +32710,20 @@ public object FfiConverterTypeFamily: FfiConverterRustBuffer<Family> {
 sealed class FamilyParams {
     
     /**
-     * Cosmos: the chain id the gateways' `node_info` must name (the identity a Cosmos node answers; `chain_uid` stays the
-     * chain profile's 32-byte network id), the REST gateways with their policy (the chain profile's `rpc` are the CometBFT endpoints),
-     * the native denom and the bech32 prefix of the chain's addresses
+     * Cosmos: the chain id the endpoints' `node_info` must name, the REST gateways with their policy (the chain profile's `rpc`
+     * are the CometBFT endpoints), the native denom, the bech32 prefix of the chain's addresses, and the chain's identity: the
+     * hash of its first block (`genesis`, 64 hex digits as CometBFT writes it, either case, no `0x`) at `initial_height` (1 or
+     * more; not 1 on a chain restarted from an exported genesis), from which `chain_uid` is derived (NET-ALL-22, checked at
+     * `Sdk::open`) and which both lists' endpoints must serve at that height where they serve it
      */
     data class Cosmos(
         val `chainId`: kotlin.String, 
         val `rest`: List<uniffi.scaas_sdk.EndpointConfig>, 
         val `restPolicy`: uniffi.scaas_sdk.Policy, 
         val `denom`: kotlin.String, 
-        val `prefix`: kotlin.String) : FamilyParams()
+        val `prefix`: kotlin.String, 
+        val `genesis`: kotlin.String, 
+        val `initialHeight`: kotlin.ULong) : FamilyParams()
         
     {
         
@@ -32725,9 +32732,10 @@ sealed class FamilyParams {
     }
     
     /**
-     * Aptos: the chain id ledger info must name (`aptos_framework::chain_id`, 1 to 255; the identity an Aptos node answers)
-     * and the `scaas` package's address, whose view `meta::account_of(owner)` gives the Account an owner's tokens are in
-     * (NET-APT-05), as `0x` + 64 lowercase hex (AIP-40's long form)
+     * Aptos: the chain id ledger info must name (`aptos_framework::chain_id`, 1 to 255; the identity an Aptos node answers,
+     * its one byte the identity `chain_uid` is derived from, NET-ALL-22, checked at `Sdk::open`) and the `scaas` package's
+     * address, whose view `meta::account_of(owner)` gives the Account an owner's tokens are in (NET-APT-05), as `0x` + 64
+     * lowercase hex (AIP-40's long form)
      */
     data class Aptos(
         val `chainId`: kotlin.UByte, 
@@ -32741,10 +32749,12 @@ sealed class FamilyParams {
     
     /**
      * Solana: the `scaas` program's id (base58 of 32 bytes), under which an owner's SCaaS Account is the `["acct", owner]`
-     * program address (`ua-rs` `families::solana`); the cluster's identity is its genesis hash, `chain_uid`'s 32 bytes
+     * program address (`ua-rs` `families::solana`), and the cluster's identity, its genesis hash (`getGenesisHash`, base58 of
+     * 32 bytes), from which `chain_uid` is derived (NET-ALL-22, checked at `Sdk::open`)
      */
     data class Solana(
-        val `program`: kotlin.String) : FamilyParams()
+        val `program`: kotlin.String, 
+        val `genesis`: kotlin.String) : FamilyParams()
         
     {
         
@@ -32753,8 +32763,9 @@ sealed class FamilyParams {
     }
     
     /**
-     * Soroban: the network passphrase its RPC endpoints name (`getNetwork`; its SHA-256 is `chain_uid`, checked at `Sdk::open`)
-     * and the XLM SAC contract (`C…`), pinned, whose balance entry is a `C…` holder's native XLM (never derived here)
+     * Soroban: the network passphrase its RPC endpoints name (`getNetwork`; its SHA-256, the network id, is the identity
+     * `chain_uid` is derived from, NET-ALL-22, checked at `Sdk::open`) and the XLM SAC contract (`C…`), pinned, whose balance
+     * entry is a `C…` holder's native XLM (never derived here)
      */
     data class Soroban(
         val `passphrase`: kotlin.String, 
@@ -32767,13 +32778,57 @@ sealed class FamilyParams {
     }
     
     /**
+     * NEAR: the network's genesis hash (`status` → `genesis_hash`, base58 of 32 bytes), the identity its endpoints name and
+     * `chain_uid` is derived from (NET-ALL-22, checked at `Sdk::open`)
+     */
+    data class Near(
+        val `genesis`: kotlin.String) : FamilyParams()
+        
+    {
+        
+
+        companion object
+    }
+    
+    /**
+     * Algorand: the network's genesis hash (`/v2/transactions/params` → `genesis-hash`, base64 of 32 bytes), the identity its
+     * endpoints name and `chain_uid` is derived from (NET-ALL-22, checked at `Sdk::open`)
+     */
+    data class Algorand(
+        val `genesis`: kotlin.String) : FamilyParams()
+        
+    {
+        
+
+        companion object
+    }
+    
+    /**
      * Sui: the GraphQL endpoints the reads go to, with their policy (public fullnodes refuse JSON-RPC, docs/networks/sui.md
-     * §14; the chain profile's `rpc` are the JSON-RPC endpoints), each named by `chain_uid`, the genesis checkpoint's digest, whose
-     * 32 bytes in base58 `chainIdentifier` must answer
+     * §14; the chain profile's `rpc` are the JSON-RPC endpoints), and the network's identity, its genesis checkpoint's digest
+     * (`genesis_checkpoint`, base58 of 32 bytes), which each endpoint's `chainIdentifier` must answer and from which
+     * `chain_uid` is derived (NET-ALL-22, checked at `Sdk::open`)
      */
     data class Sui(
         val `graphql`: List<uniffi.scaas_sdk.EndpointConfig>, 
-        val `graphqlPolicy`: uniffi.scaas_sdk.Policy) : FamilyParams()
+        val `graphqlPolicy`: uniffi.scaas_sdk.Policy, 
+        val `genesisCheckpoint`: kotlin.String) : FamilyParams()
+        
+    {
+        
+
+        companion object
+    }
+    
+    /**
+     * GRAM (TON): the network's identity, its masterchain zero state's root hash and file hash (`zero_state_root`,
+     * `zero_state_file`, base64 of 32 bytes each, as GRAM's configuration and TON Center v2 `getMasterchainInfo` → `init`
+     * write them), from which `chain_uid` is derived (NET-ALL-22, checked at `Sdk::open`) and which an endpoint serving that
+     * read must answer
+     */
+    data class Ton(
+        val `zeroStateRoot`: kotlin.String, 
+        val `zeroStateFile`: kotlin.String) : FamilyParams()
         
     {
         
@@ -32821,6 +32876,8 @@ public object FfiConverterTypeFamilyParams : FfiConverterRustBuffer<FamilyParams
                 FfiConverterTypePolicy.read(buf),
                 FfiConverterString.read(buf),
                 FfiConverterString.read(buf),
+                FfiConverterString.read(buf),
+                FfiConverterULong.read(buf),
                 )
             2 -> FamilyParams.Aptos(
                 FfiConverterUByte.read(buf),
@@ -32828,16 +32885,28 @@ public object FfiConverterTypeFamilyParams : FfiConverterRustBuffer<FamilyParams
                 )
             3 -> FamilyParams.Solana(
                 FfiConverterString.read(buf),
+                FfiConverterString.read(buf),
                 )
             4 -> FamilyParams.Soroban(
                 FfiConverterString.read(buf),
                 FfiConverterString.read(buf),
                 )
-            5 -> FamilyParams.Sui(
+            5 -> FamilyParams.Near(
+                FfiConverterString.read(buf),
+                )
+            6 -> FamilyParams.Algorand(
+                FfiConverterString.read(buf),
+                )
+            7 -> FamilyParams.Sui(
                 FfiConverterSequenceTypeEndpointConfig.read(buf),
                 FfiConverterTypePolicy.read(buf),
+                FfiConverterString.read(buf),
                 )
-            6 -> FamilyParams.Substrate(
+            8 -> FamilyParams.Ton(
+                FfiConverterString.read(buf),
+                FfiConverterString.read(buf),
+                )
+            9 -> FamilyParams.Substrate(
                 FfiConverterSequenceTypeEndpointConfig.read(buf),
                 FfiConverterTypePolicy.read(buf),
                 FfiConverterString.read(buf),
@@ -32857,6 +32926,8 @@ public object FfiConverterTypeFamilyParams : FfiConverterRustBuffer<FamilyParams
                 + FfiConverterTypePolicy.allocationSize(value.`restPolicy`)
                 + FfiConverterString.allocationSize(value.`denom`)
                 + FfiConverterString.allocationSize(value.`prefix`)
+                + FfiConverterString.allocationSize(value.`genesis`)
+                + FfiConverterULong.allocationSize(value.`initialHeight`)
             )
         }
         is FamilyParams.Aptos -> {
@@ -32872,6 +32943,7 @@ public object FfiConverterTypeFamilyParams : FfiConverterRustBuffer<FamilyParams
             (
                 4UL
                 + FfiConverterString.allocationSize(value.`program`)
+                + FfiConverterString.allocationSize(value.`genesis`)
             )
         }
         is FamilyParams.Soroban -> {
@@ -32882,12 +32954,35 @@ public object FfiConverterTypeFamilyParams : FfiConverterRustBuffer<FamilyParams
                 + FfiConverterString.allocationSize(value.`xlmSac`)
             )
         }
+        is FamilyParams.Near -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterString.allocationSize(value.`genesis`)
+            )
+        }
+        is FamilyParams.Algorand -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterString.allocationSize(value.`genesis`)
+            )
+        }
         is FamilyParams.Sui -> {
             // Add the size for the Int that specifies the variant plus the size needed for all fields
             (
                 4UL
                 + FfiConverterSequenceTypeEndpointConfig.allocationSize(value.`graphql`)
                 + FfiConverterTypePolicy.allocationSize(value.`graphqlPolicy`)
+                + FfiConverterString.allocationSize(value.`genesisCheckpoint`)
+            )
+        }
+        is FamilyParams.Ton -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterString.allocationSize(value.`zeroStateRoot`)
+                + FfiConverterString.allocationSize(value.`zeroStateFile`)
             )
         }
         is FamilyParams.Substrate -> {
@@ -32911,6 +33006,8 @@ public object FfiConverterTypeFamilyParams : FfiConverterRustBuffer<FamilyParams
                 FfiConverterTypePolicy.write(value.`restPolicy`, buf)
                 FfiConverterString.write(value.`denom`, buf)
                 FfiConverterString.write(value.`prefix`, buf)
+                FfiConverterString.write(value.`genesis`, buf)
+                FfiConverterULong.write(value.`initialHeight`, buf)
                 Unit
             }
             is FamilyParams.Aptos -> {
@@ -32922,6 +33019,7 @@ public object FfiConverterTypeFamilyParams : FfiConverterRustBuffer<FamilyParams
             is FamilyParams.Solana -> {
                 buf.putInt(3)
                 FfiConverterString.write(value.`program`, buf)
+                FfiConverterString.write(value.`genesis`, buf)
                 Unit
             }
             is FamilyParams.Soroban -> {
@@ -32930,14 +33028,31 @@ public object FfiConverterTypeFamilyParams : FfiConverterRustBuffer<FamilyParams
                 FfiConverterString.write(value.`xlmSac`, buf)
                 Unit
             }
-            is FamilyParams.Sui -> {
+            is FamilyParams.Near -> {
                 buf.putInt(5)
+                FfiConverterString.write(value.`genesis`, buf)
+                Unit
+            }
+            is FamilyParams.Algorand -> {
+                buf.putInt(6)
+                FfiConverterString.write(value.`genesis`, buf)
+                Unit
+            }
+            is FamilyParams.Sui -> {
+                buf.putInt(7)
                 FfiConverterSequenceTypeEndpointConfig.write(value.`graphql`, buf)
                 FfiConverterTypePolicy.write(value.`graphqlPolicy`, buf)
+                FfiConverterString.write(value.`genesisCheckpoint`, buf)
+                Unit
+            }
+            is FamilyParams.Ton -> {
+                buf.putInt(8)
+                FfiConverterString.write(value.`zeroStateRoot`, buf)
+                FfiConverterString.write(value.`zeroStateFile`, buf)
                 Unit
             }
             is FamilyParams.Substrate -> {
-                buf.putInt(6)
+                buf.putInt(9)
                 FfiConverterSequenceTypeEndpointConfig.write(value.`rpc`, buf)
                 FfiConverterTypePolicy.write(value.`rpcPolicy`, buf)
                 FfiConverterString.write(value.`genesis`, buf)
@@ -34692,9 +34807,9 @@ sealed class SdkException(message: String): kotlin.Exception(message) {
         class PqzAuditorNative(message: String) : SdkException(message)
         
     /**
-     * A registration step whose gas (regular + state) is above half the chain's block gas limit (owner 2026-11-20): a
-     * registration carrying its PQZ key's proof above it goes in two steps, and a step above it alone is refused, nothing
-     * sent.
+     * A registration step whose gas (regular + state) is above 66 % of the chain's block gas limit (owner 2026-11-20,
+     * 2026-12-02): a registration carrying its PQZ key's proof above it goes in two steps, and a step above it alone is
+     * refused, nothing sent.
      */
         class GasAboveBlockShare(message: String) : SdkException(message)
         

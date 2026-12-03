@@ -82,6 +82,11 @@ async fn genesis(url: &str) -> B256 {
         .unwrap()
 }
 
+/// The anvil chain's `chain_uid` (NET-ALL-22): the word derived from `url`'s block 0 and chain id 31337, what a pool pins.
+async fn uid(url: &str) -> B256 {
+    B256::from(scaas_ua::chain_uid(&genesis(url).await.0, 31337))
+}
+
 fn list(urls: &[(&str, Class)], policy: Policy) -> NodeList {
     let e = urls
         .iter()
@@ -95,12 +100,7 @@ async fn pool(anvils: &[&Anvil], policy: Policy) -> EvmPool {
         .iter()
         .map(|a| (a.url.as_str(), Class::Named))
         .collect();
-    EvmPool::connect(
-        list(&urls, policy),
-        31337,
-        Some(genesis(&anvils[0].url).await),
-    )
-    .unwrap()
+    EvmPool::connect(list(&urls, policy), 31337, Some(uid(&anvils[0].url).await)).unwrap()
 }
 
 const WHO: Address = address!("00000000000000000000000000000000000c0de1");
@@ -235,7 +235,7 @@ async fn a_read_feeding_a_decryption_skips_a_discovered_endpoint() {
     let p = EvmPool::connect(
         list(&urls, Policy::Failover),
         31337,
-        Some(genesis(&b.url).await),
+        Some(uid(&b.url).await),
     )
     .unwrap();
     let r = storage(&p, Purpose::FeedsDecryption, BlockChoice::default())

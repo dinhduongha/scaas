@@ -19,7 +19,8 @@ follower reject every header) and maxCodeSizeTransition 0 (the 64 KiB code size 
 old history). It also sets the genesis gasLimit to 200,000,000 (0xbebc200, TODO "SCaaS testnet at the next reset",
 plan fs3 Task 13): under Amsterdam (EIP-8037) a transaction's gas limit (regular + state) must fit the block gas limit,
 and from the old 0x1000000 the 1/1024-per-block ramp took ~2.5 h to reach the 110 M a 64 KiB deploy needs. This changes
-the genesis header, so the genesis hash (= chainUid, smartcontracts/evm/chain-uids.json) changes with the reset. It sets
+the genesis header, so the genesis hash (smartcontracts/evm/chain-uids.json's genesisHash, and the chainUid derived from it,
+NET-ALL-22) changes with the reset. It sets
 maxCodeSize 0x20000 (131,072 B) and removes eip7954TransitionTimestamp from params, every other Amsterdam key kept (owner
 2026-11-03, CTR-GOV-19, NET-EVM-06's Change): with EIP-7954 active the code limit is 65,536 B whatever maxCodeSize says,
 without it maxCodeSize carries the code and the init code limit is 2 x maxCodeSize (pqz-core/nethermind/runs/
@@ -32,8 +33,8 @@ RescueVault at RescueLib.SCAAS_DEV_RESCUE with its runtime code and test-key sto
 smartcontracts/vectors/governance/rescue_vault_testnet_alloc.json (made by test_testnetGenesisAlloc). Only test networks
 get it: a genesis with chain id 22777 (scaas-mainnet) or an alloc file whose chain key ends in -mainnet is refused with
 RESCUE_VAULT_ALLOC_MAINNET_REFUSED before any other check; on every mainnet the vault comes through the public CREATE2
-deployer with the real dev admin, never an alloc. The alloc changes the genesis state root, so the genesis hash (=
-chainUid) moves. patch-chainspec.py --check runs the self-check. Run with python3 -I."""
+deployer with the real dev admin, never an alloc. The alloc changes the genesis state root, so the genesis hash (and
+the derived chainUid) moves. patch-chainspec.py --check runs the self-check. Run with python3 -I."""
 
 import difflib
 import json

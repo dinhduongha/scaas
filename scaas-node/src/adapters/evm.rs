@@ -363,15 +363,20 @@ impl ChainAdapter for EvmAdapter {
 mod tests {
     use super::*;
 
-    /// Review P2-4: NET-ALL-25 at lane start over the pair the RPC resolves, so a profile without `chain_uid` is checked: the
-    /// private chain's genesis served under another chain id is `CHAIN_UID_PRIVATE`, the lane does not start; its twin, a
-    /// genesis of its own, starts.
+    /// Review P2-4: NET-ALL-25 at lane start over the word the RPC resolves (derived from block 0 and the chain id,
+    /// NET-ALL-22), so a profile without `chain_uid` is checked: the private chain's genesis served under another chain id is
+    /// `CHAIN_UID_PRIVATE`, the lane does not start; the same genesis under its own chain id (22779) starts, and so does a
+    /// genesis of its own.
     #[tokio::test]
     async fn an_unpinned_profile_is_checked_at_lane_start() {
         let scaas: B256 = "0x4fae525491c41b2c772f48d7fea006d095a53434d6a70cd22521361a9c601ab2"
             .parse()
             .unwrap();
-        for (id, zero, ok) in [(7623, scaas, false), (7624, B256::repeat_byte(0xa9), true)] {
+        for (id, zero, ok) in [
+            (7623, scaas, false),
+            (22779, scaas, true),
+            (7624, B256::repeat_byte(0xa9), true),
+        ] {
             let (url, _) = crate::chain::tests::fake_rpc_on(
                 |_| json!({"error": {"code": -32000, "message": "busy"}}),
                 id,

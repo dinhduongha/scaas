@@ -1,0 +1,36 @@
+# SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
+# The pqzl verifier alone in wasm32v1-none (no chain SDK, no imports): the family-independent figures of the research
+# note (instructions by count/, memory by its counting allocator). `cargo build --release --target wasm32v1-none`.
+[package]
+name = "pqz-measure-guest"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.100.1"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+path = "src/lib.rs"
+
+[dependencies]
+pqzl = { path = "../../../../../pqz-core/pqzl/rust", default-features = false, features = ["sv"] }
+
+[features]
+default = ["set-n2304-kmax4096"]
+set-n2048-kmax1024 = ["pqzl/set-n2048-kmax1024"]
+set-n2304-kmax4096 = ["pqzl/set-n2304-kmax4096"]
+set-n2560-kmax16384 = ["pqzl/set-n2560-kmax16384"]
+set-n2816-kmax65536 = ["pqzl/set-n2816-kmax65536"]
+
+[workspace]
+
+# the Soroban contract's release-o3 profile (pqzl at opt-level 3), names kept for the per-function counts
+[profile.release]
+opt-level = 3
+overflow-checks = true
+debug = 0
+strip = false
+debug-assertions = false
+panic = "abort"
+codegen-units = 1
+lto = true

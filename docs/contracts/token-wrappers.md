@@ -897,7 +897,8 @@ values in each clone's code** (owner 2026-11-07, option I; S3 the signing UA). *
 chains T74; `test/v2/ChainNeutral.t.sol`, `ChainNeutralFactory.t.sol`, `test/governance/GovRouterCreate.t.sol`).
 - `OpenFactory(bytes32 admin)`; `configureChain(chainUid, noticePeriod, govRouter, govRouterCodeHash, refBlock, refHash)` once
   (`ChainAlreadyConfigured`): `chainUid` the genesis hash whenever the EVM can prove it (`BLOCKHASH(0)`, EIP-2935;
-  `ChainUidNotGenesis`), a reference block's hash checked when given (`RefBlockMismatch`, against a sibling chain with the
+  `ChainUidNotGenesis`; from 2026-12-02, BUILT: the word derived from that hash and `block.chainid`,
+  [CTR-GEN-05](README.md#CTR-GEN-05), the error's second argument the expected word), a reference block's hash checked when given (`RefBlockMismatch`, against a sibling chain with the
   same chain id), the router's `chainUid()` equal; `noticePeriod` at most 30 days (`NoticePeriodTooLong`).
 - The published `Env` holds no factory, `chainUid` or router; the factory appends each instance's `ChainEnv {chainUid,
   registry, govRouter, smartKeyAccountImpl, hedera, deps, params}` to its clone's runtime code (`ChainEnvCode`), read by

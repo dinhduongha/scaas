@@ -25,8 +25,10 @@ use serde_json::{json, Value};
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
-/// the cluster's genesis hash: 0x11 × 32 (`chain_uid`), base58 on the wire
-const UID: &str = "0x1111111111111111111111111111111111111111111111111111111111111111";
+/// the cluster's genesis hash 0x11 × 32 (base58 on the wire and in `FamilyParams::Solana`), in its `0x` form: no holder
+const RAW: &str = "0x1111111111111111111111111111111111111111111111111111111111111111";
+/// the word derived from it (`chain_uid`, NET-ALL-22: `deploybook.py chain-uid-family solana 11…11`)
+const UID: &str = "0x3f0d093c9901d66a4df498e7bc8ddeb88b431d37e4c854d03405f0cf4d9d32df";
 const SLOT: u64 = 9_000;
 const TOKEN: &str = "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA";
 const TOKEN22: &str = "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb";
@@ -234,6 +236,7 @@ fn chain_profile(rpc: &[&str], policy: scaas_rpc::Policy) -> ChainProfile {
         disabled_kinds: vec![],
         family_params: Some(FamilyParams::Solana {
             program: b58(program()),
+            genesis: genesis(),
         }),
     }
 }
@@ -426,7 +429,7 @@ async fn solana_holder_token_and_program_forms() {
     let u = up(&f).await;
     let al = alice();
     for id in [
-        UID.to_string(),
+        RAW.to_string(),
         bs58::encode([7u8; 31]).into_string(),
         bs58::encode([7u8; 33]).into_string(),
         format!("{}0", &al[..al.len() - 1]),
@@ -456,6 +459,7 @@ async fn solana_holder_token_and_program_forms() {
         let mut p = chain_profile(&[&u], scaas_rpc::Policy::Failover);
         p.family_params = Some(FamilyParams::Solana {
             program: program.clone(),
+            genesis: genesis(),
         });
         assert_eq!(code(open(p).await), "Argument", "{program}");
     }
@@ -535,4 +539,18 @@ async fn solana_strict_majority_agrees_on_the_set() {
     );
     assert_eq!(code(majority(&[&ux, &uo, &ul]).await), "EndpointNoMajority");
     assert_eq!(code(majority(&[&ux, &uo, &uy]).await), "Ok", "control");
+}
+
+/// A token address or an id far longer than a key is refused before it is decoded (base58 costs the square of its
+/// input; 4 MiB of it is far past any test deadline when decoded): `Argument`, the same answer as a short wrong one.
+#[tokio::test(flavor = "multi_thread")]
+async fn solana_an_oversized_address_is_refused_before_it_is_decoded() {
+    let f = node();
+    let u = up(&f).await;
+    let huge = "2".repeat(1 << 22);
+    let mut p = chain_profile(&[&u], scaas_rpc::Policy::Failover);
+    p.tokens.push(token(&huge, "BIG", 0));
+    assert_eq!(code(read(p, &alice()).await), "Argument", "a token address");
+    assert_eq!(code(balances(&[&u], &huge).await), "Argument", "the id");
+    assert_eq!(code(balances(&[&u], &alice()).await), "Ok", "control");
 }

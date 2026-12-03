@@ -25,7 +25,8 @@ abstract contract SaltedEIP712Core {
     bytes32 private constant TYPE_HASH =
         keccak256("EIP712Domain(string name,string version,uint256 chainId,address verifyingContract,bytes32 salt)");
 
-    /// @notice The chain's genesis block hash (NET-ALL-22), fixed by the implementation's constructor.
+    /// @notice The chain's `chain_uid`, the word derived from block 0's hash and the chain id (NET-ALL-22), fixed by the
+    ///         implementation's constructor.
     bytes32 internal immutable CHAIN_UID;
 
     ShortString private immutable _name;
@@ -36,7 +37,7 @@ abstract contract SaltedEIP712Core {
     uint256 private immutable _cachedChainId;
     address private immutable _cachedThis;
 
-    /// @param chainUid_ the chain's genesis hash; 0 only on a factory-made contract (`_chainUidInCode()`).
+    /// @param chainUid_ the chain's `chain_uid` (NET-ALL-22); 0 only on a factory-made contract (`_chainUidInCode()`).
     constructor(string memory name_, string memory version_, bytes32 chainUid_) {
         if (chainUid_ == bytes32(0) && !_chainUidInCode()) revert ChainUidZero();
         _name = ShortStrings.toShortString(name_);

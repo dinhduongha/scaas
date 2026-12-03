@@ -195,6 +195,13 @@ Each report ends with:
 - what was read and what was not;
 - a verdict: approve, approve with fixes, or rework.
 
+**Verification before a fix** ([ARCH-POS-37](decisions.md#ARCH-POS-37)). No finding is fixed on the reporter's word.
+A fresh Fable agent, neither the writer of the work nor the reporter, challenges every P0–P2 (and every P3 that would
+add a mechanism, a test or a byte) against the tree: it reproduces the failure scenario from the text and gives one
+verdict per row: **confirmed** (a real defect, severity set by the verifier), **wording** (the design is right and only
+the text says more or less than it; fixed in the words, with no new mechanism, test or byte), or **rejected** (with the
+evidence). Only confirmed and wording rows go to the writer; the verdicts and evidence go into `STATUS.md`.
+
 **Fixes** go task by task. Every check gets its test red first, then a mutant. `STATUS.md` holds one row per finding
 with its commit.
 

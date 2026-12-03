@@ -4,6 +4,7 @@ pragma solidity ^0.8.24;
 import {DeployBase} from "../../script/DeployBase.sol";
 import {UAPrecompileProbe} from "../../script/UAPrecompileProbe.sol";
 import {OpenFactory} from "../../src/factory/OpenFactory.sol";
+import {ChainUid} from "../../src/common/ChainUid.sol";
 import {IUARegistry} from "../../src/ua/IUARegistry.sol";
 
 /// The deploy steps without the RPC parts (`_setup`, the `eth_call` probe): the salt, `chain_uid`, `DEPLOY_ZETHER` and
@@ -172,12 +173,29 @@ contract DeployHarness is DeployBase {
         public
         returns (OpenFactory f, string memory json)
     {
+        // the chain of the fixed word uid_ (no genesis preimage, NET-ALL-22): no answer for block 0, by BLOCKHASH(0) or by
+        // EIP-2935 (forge's history contract), so configureChain takes the word (chain-uid-derived spec §4)
+        return _deployOn(uid_, bytes32(0), zether, ska, hedera);
+    }
+
+    /// A full deploy on a chain that proves its genesis `genesis_` (BLOCKHASH(0) and EIP-2935): the word is
+    /// `ChainUid.derive(genesis_, block.chainid)`, which `configureChain` checks (chain-uid-derived plan T2).
+    function deployOnGenesis(bytes32 genesis_, bool zether, address ska)
+        external
+        returns (OpenFactory f, string memory json)
+    {
+        return _deployOn(ChainUid.derive(genesis_, block.chainid), genesis_, zether, ska, false);
+    }
+
+    function _deployOn(bytes32 uid_, bytes32 genesis_, bool zether, address ska, bool hedera)
+        internal
+        returns (OpenFactory f, string memory json)
+    {
         salt = keccak256("scaas.deploy.v1");
         uid = uid_;
-        // the chain this harness stands for: its genesis hash, by BLOCKHASH(0) and by EIP-2935 (forge's history contract)
-        if (block.number >= 1 && block.number <= 256) vm.setBlockhash(0, uid_);
+        if (block.number >= 1 && block.number <= 256) vm.setBlockhash(0, genesis_);
         address history = 0x0000F90827F1C53a10cb7A02335B175320002935;
-        if (history.code.length != 0) vm.store(history, bytes32(0), uid_);
+        if (history.code.length != 0) vm.store(history, bytes32(0), genesis_);
         deployZether = zether;
         f = _deployTokenFactory(address(this), true, ska, hedera);
         json = vm.serializeBytes32("deploy", "chain_uid", uid);

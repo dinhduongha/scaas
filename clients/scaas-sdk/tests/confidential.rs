@@ -12,7 +12,7 @@
 #[path = "common/fake_chain.rs"]
 mod fake_chain;
 
-use fake_chain::{fake, hash_of, serve, Fake, CHAIN_ID};
+use fake_chain::{fake, hash_of, serve, uid, Fake, CHAIN_ID};
 use scaas_sdk::confidential::{ZetherBalanceRequest, ZetherKeyInfo};
 use scaas_sdk::vault::{ImportWords, MemoryStore};
 use scaas_sdk::{
@@ -104,7 +104,7 @@ pub fn chain_profile(
         key: "local".into(),
         family: Family::Evm,
         chain_id: Some(CHAIN_ID),
-        chain_uid: hash_of(0),
+        chain_uid: uid(),
         rpc,
         rpc_policy: policy,
         gateways: vec![],
@@ -183,7 +183,7 @@ pub fn zether_state(c: &Fake, k: &ZetherKeyInfo, amount: u64) {
     rec[31] = 1;
     put(c, FACTORY, &add(&map(&pad(&a20(TOKEN)), &be(8)), 1), &rec);
     let env = ChainEnv {
-        chain_uid: unhex(&hash_of(0)).try_into().unwrap(),
+        chain_uid: unhex(&uid()).try_into().unwrap(),
         registry: a20(REGISTRY),
         gov_router: [0; 20],
         smart_key_account_impl: [0; 20],
@@ -758,7 +758,7 @@ async fn pairs_setup_verify(
         let mut cc = c.lock().unwrap();
         cc.timestamp = now();
         cc.domains
-            .insert(TOKEN.into(), ("SCaaS ZetherToken".into(), hash_of(0)));
+            .insert(TOKEN.into(), ("SCaaS ZetherToken".into(), uid()));
     }
     (s, seed, c, k, k2)
 }
@@ -1001,7 +1001,7 @@ async fn zether_plain_pairs() {
     c.lock()
         .unwrap()
         .domains
-        .insert(TOKEN.into(), ("SCaaS PqzToken".into(), hash_of(0)));
+        .insert(TOKEN.into(), ("SCaaS PqzToken".into(), uid()));
     let r = cf
         .prepare_zether_roll_over(ZetherRollOver {
             signer: zether_signer(&seed),
@@ -1337,7 +1337,7 @@ async fn zether_owner_statements() {
     let sig = &b["op"]["auth"];
     assert!(zether_sig_ok(&k, "zether-owner", &p.id(), sig), "{b}");
     // the relayed forms: the envelope under metatx, the owner statement's signature (zether-owner) as `ownerSig`
-    let uid: W = unhex(&hash_of(0)).try_into().unwrap();
+    let uid: W = unhex(&uid()).try_into().unwrap();
     for (n, (p, inner)) in [
         (cf.prepare_zether_roll_over_signed(roll(), relay()).await.unwrap(),
          json!({"ua": k.ua, "accSeq": "1", "expectedPendingSeq": "3", "validUntilBlock": "1000"})),
@@ -1379,7 +1379,7 @@ async fn watch_reads_a_zether_account() {
     {
         let mut g = c.lock().unwrap();
         g.tokens
-            .insert(TOKEN.into(), ("Z".into(), "Z".into(), 0, hash_of(0)));
+            .insert(TOKEN.into(), ("Z".into(), "Z".into(), 0, uid()));
         g.balances.insert(TOKEN.into(), 0);
     }
     // only an account a keystore row names (C2): the Zether UA's row first

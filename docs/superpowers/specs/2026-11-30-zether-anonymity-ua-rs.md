@@ -1,0 +1,406 @@
+# Zether anonymity: the signer layer (`ua-rs`)
+
+**Status:** SPECIFIED; nothing built; **UNAUDITED**. One layer of the Zether anonymity design, split by layer (owner
+2026-12-01); the overview, [2026-11-30-zether-anonymity.md](2026-11-30-zether-anonymity.md), holds the rulings, security,
+privacy (§12), the vectors (§14) and the controller calls. Rule ids and section numbers are the design's, unchanged.
+Zether ≠ PQZ.
+**Layer order** (owner 2026-12-01, correcting ARCH-POS-22's list: the mathematics is below the contract): L0 core
+→ L1 verification → L2 contract → L3 `ua-rs` → L4 SDK → L5 app cores →
+L6 CLI and bindings → L7 clients; the node a side service.
+
+- **Consumes (the layer below):** the [contract](2026-11-30-zether-anonymity-contract.md)'s statement and signed structs
+  with their type strings (§5), `PURPOSE_ZETHER_POOL`, the payment KEM record (ZAP-54) and the delivery record (ZAP-55);
+  L0's ([core](2026-11-30-zether-anonymity-core.md)) circuits, links and transcripts through the pool crate `zether-pool` (and `zether-prover` for the transfer)
+  (ZAP-73); the vectors (ZAP-79).
+- **Offers (the layers above):** the derivations of ZAP-53 inside the key worker, the view keys of ZAP-87 (three tiers, export, import), proving through its `zether` facade
+  with witnesses that never leave it, the signatures of ZAP-74, the sealing and opening of ZAP-54 and ZAP-55, the terms
+  shown before each signature (ZAP-75), and the calls every `ua-*` wrapper exposes (ZAP-76).
+- **Build when:** L2, the contract layer, is merged (ZAP-71).
+
+## 13. Seed derivations (part of §13; SPECIFIED)
+
+<a id="ZAP-53"></a>**ZAP-53 — Seed derivations** (`ua-rs`, the one signer, for the SDK; one rule for every client; spec review F-7; byte names of ZAP-70; layer split 2026-12-01: derived in `ua-rs`'s key worker, ZAP-74).
+`poolSeed = HKDF-SHA256(ikm = BIP-39 seed, salt = "scaas.zether-pool.v1", info = "scaas.zether-pool.1" ‖ ua (32), L =
+32)`, one per UA that deposits or receives in the pool, of any kind (Codex ALL-11): the depositor UA of a deposit (the
+Zether UA of a hidden deposit, the SIGNING UA or `msig` of a public one, CTR-ZTH-51) and the recipient UA of a payment
+request; its own branch: never derived from or into a signing, Zether, BLS or KEM key (controller call). **A group
+signer** (`msig` depositor): the note's secrets come from the BIP-39 seed of the member wallet that builds the deposit,
+keyed by the `msig`'s UA id; that wallet alone holds and recovers them (the other members authorize the deposit and its
+ragequit by their signatures and hold no opening), and it says so before building. The same holds for a group-key
+UA (MuSig2, FROST, `bls12381-multi`) that receives: its payment KEM version is derived from the seed of the
+participant whose wallet builds it, so it carries none by default and is registered on the group's explicit choice
+after these terms are shown (ZAP-54's wallet rule; controller call 87, review R5-X-3). Since withdraw authority is the spend
+secret alone (ruling 5), that member can also withdraw a self-deposit's note alone (Codex RR-8). **Custody attestation**
+(Codex R2-3; controller call 42): a cosigner cannot infer the building member from `kemPkHash` or a public deposit's
+`rightPair`, so a proposal's member name is not evidence. The building member signs, off chain and as itself (as it
+signs `acceptMembership`, CTR-UA-37: a native member the typed digest, a UA member `uaMessage(kind,
+PURPOSE_ZETHER_POOL, digest)`), `ZetherPoolCustody(bytes32 msig,bytes32 member,uint8 role,bytes32 recordDigest)` under
+the registry's portable domain: `role` 1 a deposit (`recordDigest` its signed digest, §5), 2 a payment KEM version
+(`recordDigest` the `UAPaymentKemRecord` digest, ZAP-54), 3 a published payment request (`recordDigest` the
+`UAPaymentRequestRecord` digest, ZAP-54). A cosigner's wallet approves the `msig` deposit, KEM record or published
+request only with an attestation that verifies under that member's registered key, names a member of that `msig`, and
+carries the exact digest it is asked to sign; the member it shows comes from the verified attestation, never from the
+proposal text. For a published request (role 3) it also refuses an attestation whose member is not the one that made
+the request's KEM version: the member named by the role-2 attestation this cosigner kept in its sealed store when it
+approved that version (ZAP-78), never one handed with the request, since any member can sign a role-2 attestation
+naming itself for any registered version; a cosigner that kept none for that version (one that joined later, or a
+restored device) shows "the version's member is not verified" and approves nothing by default (controller call 83,
+review R4-X-2). Another member's `a_k` under that version yields notes nobody opens and rebuilds, funds lost, not
+stolen (review R3-X-2). The display states apart who can spend (a self-deposit: the attesting member
+alone, by its spend key; a deposit for another owner: the payee; a published request: the attesting member alone, for
+everything paid to the published address, ruling 5) and who can recover or ragequit (the `msig` authorizes a ragequit by its threshold; the
+attesting member's wallet alone holds the opening and the creator memo key). Vector: cosigner B receives the correct
+transaction with the proposal naming member C while A attested: B shows A; an attestation naming C signed by A, and
+one bound to another record digest, are refused; for role 3, one bound to another request record's digest, and A's
+attestation for a request under a version B made, are refused (review R3-X-2), and so is B's role-3 attestation for a
+request under A's version handed with B's own role-2 attestation for that version, the cosigner holding A's
+(review R4-X-2); a cosigner holding no role-2 attestation for the version shows its member as not verified. Field elements: `F_s(info) =
+OS2IP(HKDF-SHA256(ikm = s, salt = ∅, info, L = 64)) mod r` (64 bytes as CTR-ZTH-30, so the bias is negligible);
+on a result 0, `u32be(c)` is appended to `info`, `c` from 1 up, until it is non-zero; a vector at each. **Three
+branches per token** (owner 2026-12-02, the overview's ruling 14, option O4): `poolSeed` itself is the spend key's,
+`fvkSeed = HKDF-SHA256(ikm = poolSeed, salt = ∅, info = "SCAAS-ZAP-FVK-V1" ‖ chainUid ‖ token(20), L = 32)` the full
+view branch, `ivkSeed = HKDF-SHA256(ikm = fvkSeed, salt = ∅, info = "SCAAS-ZAP-IVK-V1", L = 32)` the incoming one; so a
+view key is per token (Q3). The spend secret `ask = F_poolSeed("SCAAS-ZAP-ASK-V1" ‖ chainUid ‖ token(20))`; the
+nullifier key `nk = F_fvkSeed("SCAAS-ZAP-NK-V1")`, one per UA, token and seed (ZAP-28; Codex T-2, Fable F10-4); the diversifier `d_0 =
+F_ivkSeed("SCAAS-ZAP-ADDR-V1" ‖ u32be(0))` for own notes and, for a receiving address `k ≥ 1` (gap limit 20 per
+payment KEM version), `d_k = F_{ivkSeed_v}("SCAAS-ZAP-ADDR-V1" ‖ u32be(k))` with `ivkSeed_v = HKDF-SHA256(ikm = ivkSeed, salt = ∅, info =
+"SCAAS-ZAP-IVK-VER-V1" ‖ u64be(kemVersion), L = 32)`, the incoming branch of that payment KEM version (owner
+2026-12-02, review Z-1): the address `a_k =
+hash2(OWNER, hash2(IVK, hash2(AK, ask, 0), nk), d_k)` (ZAP-28's key chain) is bound to the payment KEM version it is
+issued with (spec review R-6). Every other value below is derived over `fvkSeed` (`F_fvkSeed`, or HKDF with `ikm =
+fvkSeed`). The gap limit binds issuance only (the
+next unused `k` a request may name); a delivery seals its `k` (ZAP-55), so an opening never searches and never refuses
+a sealed `k` for its size (review U-11). The payment request's recipient UA is
+the UA whose `poolSeed` derives `a_k`, and the KEM record it names is that UA's own `zether-pool` record (ZAP-54), so a
+wallet with several UAs knows which seed rebuilds the leaf. **One seed for both** (Codex RR-8): the request builder
+derives `paymentKemSeed` for that UA and version from the same BIP-39 seed as `a_k`, rebuilds the KEM public key and
+issues the request, carrying that key (`kemPk`, controller call 64 as restated by the owner 2026-12-02: the payer
+reads nothing secret of the payee and may read its public records), only
+when its `keccak256` equals the registry's `kemPkHash` for `(ua, 1, version)`; a **published request** (ZAP-54, owner
+2026-12-02) passes the same check, and the version's dedication (ZAP-87), before the wallet signs its
+`UAPaymentRequestRecord`, its `seq` the token's current `paymentRequestCount` (ZAP-54); so for an `msig`
+UA only the member whose seed made that KEM version issues its requests, and the member that opens a delivery also
+rebuilds its leaf. On a view handle (ZAP-87) the version's KEM seed comes from the export (a per-version key's seed,
+or derived from the carried root) and `a_k` from the handle's `o` and `ivkSeed_v`; the check is unchanged. Vector: a two-member `msig` with two seeds, member A's KEM version published, member B's request for
+it refused, A's accepted and its note recovered by A after a restore. **A deposit's `ρ`** (Codex ALL-12): `ρ = F_fvkSeed("SCAAS-ZAP-RHO-V1"
+‖ chainUid ‖ token(20) ‖ u8(source) ‖ u64be(nonce) ‖ salt (16) ‖ Fr32be(owner))`, `source` and `nonce` the label's
+(ZAP-24), `owner` the leaf's `a` (own `a_0`, a payee's `a_k`), `salt` 16 fresh CSPRNG bytes per build, never
+reused by a rebuild (hidden: `t.salt`, which CTR-ZTH-30 already draws fresh per build, kept in `R`; public: the entry's
+`salt`, kept in its record); so a deposit rebuilt for another payee at the same nonce, even with a repeated salt, has
+another `ρ`, and the first payee, who saw the first build's delivery record, cannot compute the second's. Under
+`LINEAGE` a change note's `ρ′ = F_fvkSeed("SCAAS-ZAP-CHANGE-V1" ‖ chainUid ‖ token(20) ‖ Fr32be(nf))`; under `CREATOR` `ρ′ =
+hash2(RHO, ρ, 0)` for a passed note (ZAP-33), else `ρ′_free = F_fvkSeed("SCAAS-ZAP-CHANGE-V1" ‖ chainUid ‖ token(20) ‖
+Fr32be(nf) ‖ Fr32be(owner2))`, `owner2` the change leaf's owner: `a` for own change, the payee's `a_k` for an in-pool
+transfer (spec review R2-2: an attempt that does not land published its delivery record to its payee; a retry of the
+note to another payee has another `ρ′`, so the first payee cannot follow the second's note); the creator memo key
+`HKDF-SHA256(ikm = fvkSeed, salt = ∅, info = "SCAAS-ZAP-CREATOR-MEMO-V1" ‖ chainUid ‖ token(20) ‖ Fr32be(leaf), L =
+32)` (ZAP-55).
+
+**Recovery from the seed and state alone**, by the reads of ZAP-56 only (ordered whole pages and the wallet's own UA;
+Codex ALL-1). (1) Own deposits: for each own counter (the `sendCounter` history, a pool deposit marked by `R`'s receiver
+key `Y_t1 = H_pool` on both disclosure paths, and on commit-reveal also by the memo's `toUA_1 = 0`, ZAP-15 (7);
+`poolNonce(ua)` of a public depositor UA), compute the label and find it in the `poolDeposits` pages (its record gives
+the leaf index); rebuild `v` (hidden: `R` by `entryRef`, the wallet's own transfer record, `v` from the memo on
+commit-reveal, CTR-ZTH-50, and from the full record otherwise, `C_out − s·H_pool = [v]G` with `s` rebuilt from the seed
+and `R`'s salt, CTR-ZTH-30, as the sender's recovery of any full-record transfer; spec review R-10; public: the
+denomination), the owner (own `a_0`; under `CREATOR` for a deposit for another owner, `a ‖ passed` from the
+creator memo, which the wallet finds by opening each delivery record's memo for that record's leaf, one AEAD each;
+spec review A-7), then `ρ`, and check the leaf in the leaf pages. **An outgoing deposit** (Codex U-3, Fable F10-1;
+controller call 146): under `LINEAGE` a deposit whose leaf does not rebuild with `a_0` is a deposit for another owner
+(no creator memo under `LINEAGE`, ZAP-55, and its `ρ` takes the payee's address, so the seed cannot rebuild it); it is
+restored by its public identity, the label, the value and the record's leaf index, its payee (UA, request, address)
+and its opening from the sealed store when present, else `unknown`; it is not a read fault (the leaf is state, read
+under the decryption-read rule); under `CREATOR` the payee's address and the opening come from the creator memo and
+the payee's UA and request from the sealed store, else `unknown`; no byte format changes. (2) Each note's line,
+followed only with its owner's nullifier material (Codex T-3): under `LINEAGE` the owner's `nk` (the spend handle or a
+full key of the owner's seed), so an outgoing deposit is not traversed by its depositor, which lacks the payee's `nk`
+and for which an unmatched nullifier would prove nothing; under `CREATOR` the line's `ρ`. Each part follows the seed's
+role (ZAP-28; Codex U-5): the deposit's reconstruction the building seed, the delivery's opening the seed whose KEM
+version it was sealed to, the traversal the seed that holds its nullifier secret: under `LINEAGE` the note owner's `nk`, under `CREATOR` the line's `ρ` (its builder and each holder of a delivery), so a deposit member B builds on member A's
+request is B's outgoing deposit and A's received note. Compute its `nf` from `nsec`
+and the index and find it in the `poolSpends` pages (ZAP-8), its kind read:
+the change leaf, `v′ = v − w − fee` with `w` from the record (kind 1) or `w = wMemo − hash2(WMEMO, nsec,
+changeLeaf)`, `changeLeaf = leaves[changeIndex]` from the pages (kind 3, ZAP-64); the owner first (`a`, or for a `CREATOR` in-pool transfer the creator memo of the change leaf's
+delivery record), then `ρ′` per the rules above (under `CREATOR` it takes the owner); until a ragequit or a zero change. (3) Received notes and validated imported openings: ZAP-56's scan and ZAP-54's import, a spent one followed as (2)
+(spec review A-6); received
+hidden credits from the `poolSpends` pages, kind 3 records whose `Y_rcpt` is the
+wallet's key, opened as any incoming
+transfer (the aggregate `pending` does not give them apart after a roll-over), the amount by the Zether account's read
+key (the spend handle) or from a spend the handle reads (its own hidden withdraw's `w` by `wMemo`); a view handle holds
+no account read key, so a credit paid from an unrelated note shows with its amount `unknown` (Codex U-13; controller
+call 150). A test on a fresh install recovers, on a
+BUNDLE and a COMPACT token: a hidden deposit, two partial withdraws (one of them hidden-amount) and a ragequit; a
+received note after one partial withdraw; under `CREATOR` a deposit for another owner, the payee's partial withdraw and
+the creator's ragequit of the change; under `LINEAGE` a deposit for another owner on a private third-party request,
+restored from the seed alone: shown outgoing with its label, value and leaf index, the payee `unknown`, no read fault
+(Codex U-3, Fable F10-1); member B's deposit on member A's request of a two-seed `msig`: B's restore shows it
+outgoing, A's finds and follows it, each member's own self-deposit outside the other's (Codex U-5); a hidden credit
+from an unrelated note: its amount recovered by the spend handle and `unknown` on the full pool handle alone (Codex
+U-13); a public deposit by a non-Zether SIGNING UA for another owner under `CREATOR`,
+its opening recovered after reinstall (Codex ALL-11); a hidden credit received before a roll-over. The test's node
+serves no logs and records every request; ZAP-56's privacy check runs on that record.
+
+<a id="ZAP-87"></a>**ZAP-87 — View keys: tiers, export, import, custody, restore** (owner 2026-12-02, the overview's
+ruling 14, option O4 of [2026-12-02-pool-watch-only.md](../../research/2026-12-02-pool-watch-only.md)). One UA's pool
+keys on one token in three tiers, each a handle of the key worker. Each tier's material is the core's (ZAP-28,
+controller call 118 of the PQZ anonymity spec's §17; its consequence table and this table's former "Computes" column
+withdrawn by the owner 2026-12-02, option a): any inference from it plus public chain data and the deliveries and
+openings it can decrypt is possible; the spec claims nothing further. The last column is what the API refuses, a
+handle restriction that binds this API, not the exported bytes:
+
+| Tier | Holds | Derives (ZAP-53, ZAP-28) | The API refuses (handle) |
+|---|---|---|---|
+| incoming (1) | `o`; shared (scope 0): `ivkSeed` and the family-1 payment KEM root (ZAP-54); one version `v` (scope 1): `ivkSeed_v` and that version's KEM seed | shared: `d_0` and every `ivkSeed_v`, `d_k`, `a_k` on that token of the versions made from the exporting seed, later ones included; one version: that version's `d_k`, `a_k` | a nullifier, `ρ`, proving, signing, an export above its tier |
+| full (2) | `fvkSeed`, `ak`, the KEM root (so the shared key's reach on other tokens) | adds `nk`, `o`, `ivkSeed`, `ρ`, `ρ′`, `wMemo`'s masks, the creator memo key | proving, signing |
+| spend | the BIP-39 seed and the UA: `poolSeed` and, beside it, the payment KEM root (a sibling derivation from the BIP-39 seed, ZAP-54's path; Codex S-5) | every value of ZAP-53 | — |
+
+A view key is per `(chainUid, token)` (Q3): every branch below `poolSeed` takes both. **Two incoming keys** (owner 2026-12-02, the overview's ruling 14; review Z-1): the address
+branches are per token, the payment KEM keys per UA and version (ZAP-54), so `d_k` (`k ≥ 1`) derives from `ivkSeed_v`,
+the incoming branch of the payment KEM version `v` the address is issued under, and the KEM keys from one root per UA.
+The **shared** incoming key (scope 0: `ivkSeed` and the KEM root) covers every version made from the exporting seed,
+later ones included, and so,
+like the full key, which carries the root too, opens the UA's deliveries on every Zether pool token under any such version
+(a stated limit, review R2-Z-5: what follows from those deliveries is ZAP-28's material rule's); a
+**per-version** incoming key (scope 1: `ivkSeed_v` and that version's KEM seed) opens only that version's deliveries,
+so only the tokens whose requests use it. On an `msig` UA whose members publish versions from their own seeds
+(ZAP-53), a version made from another member's seed is outside this member's shared and full keys (a stated limit;
+controller call 70, review R2-Z-1); a single-seed UA's root covers every version. **Dedicated versions** (a wallet rule, the user's choice): to give token `T`
+a key of its own, the wallet publishes a new family-1 version for `T` (one `setPaymentKemKey`, ZAP-54), records the
+dedication in its sealed store (ZAP-78) and issues `T`'s requests under that version only: a request for another
+token under it, and one for `T` under another version, are refused (`KemVersionDedicated`, ZAP-77); without a
+dedication every token shares a version. A dedication is token → version, and the same rule covers every request for
+that token, off-chain or published (ZAP-54): a payment through a published request falls under its version, so a
+separate receiving channel is a token-dedicated version the user publishes under, with no second dimension
+(controller call 74, review R3-X-1). The KEM root takes no chain, so version `v` is one key on every chain: a
+dedication is keyed by `(ua, 1, version)` on every chain, the wallet takes a version number unused in every registry it
+uses (versions are write-once in any order, so any unused `u64` serves) and refuses that number on another chain
+except for the same dedication (review R2-Z-3). **Late dedication** (owner 2026-12-02; owner: yes; a stated limit): a
+token dedicated after it already received under a shared version is seen by the per-version key only from the
+dedication point (a block of the token's chain) onward; its earlier deliveries stay under the shared version, and
+showing them takes that version's key too, which opens every other token on it; requests already issued for the token
+under the shared version stay usable (a request has no expiry or amount field, ZAP-55, and the payer reads no registry
+state for it) and are delivered under it, so the user re-issues a request under the dedicated version to each payer;
+from the dedication the wallet issues no new request for the token under the shared version. A token with a
+published request keeps it as `paymentRequestLatest` (write-once), so payers by UA would keep paying under the earlier
+version, and a signed request still pending (ZAP-77: kept until it lands or its `seq` is passed; anyone may land it)
+would land under it: for a token with a published or a pending request the wallet republishes the token's request
+under the dedicated version (one `setPaymentRequest`, a transaction the user confirms), sent once the version's
+`setPaymentKemKey` has landed, final by the chain's rule (the registry refuses a request under an unpublished
+version, `UAPaymentRequestVersion`); until that request lands, and while the user declines it or its send fails, the
+display says that payers by UA pay under the earlier version (controller calls 77, 80, 84; reviews R3-X-3, R4-C-1,
+R4-S-2). No funds are at risk: the
+spend key and the root view keys see every version. The wallet's default: dedicate at the token's first payment
+request when the user wants a per-token key. **The dedications never rest on one device's memory** (controller call
+71, review R2-Z-2): the registry shows how many versions a UA has, never which token uses which, except through a
+published request, which names its token and version (review R3-X-4), so a wallet restored from the seed, and any
+handle that holds no dedication list, issues no payment request until the user has confirmed the dedications once,
+for every version the registry lists (an empty list is a valid answer), by the SDK's confirm call
+(`KemDedicationsUnconfirmed`, ZAP-77); a view-key export carries the dedication entries of its scope (every entry for
+the shared and the full key, those of its version for a per-version key), so a view handle refuses a request that
+breaks them. The carried list is complete for the versions the registry listed at the export: a version the import
+lists that no entry names is taken as shared, and the import's display shows every listed version with its status
+(dedicated to a token by a carried entry, or shared) before the handle issues; a version published and dedicated
+between the export and the import is taken as shared, the stated limit of review R3-S-1 (a new export). Any handle,
+the spend handle included (the original wallet when another device of the same seed published a version, or a
+restored one), refuses a request under a version first seen, by its scan's or the issuance's read of
+`paymentKemVersions`, outside the versions its sealed store knows (its own publications, the versions registered with the UA among them, known to the registering handle as shared, controller call 96, review R5-U-2; its last confirmation or
+its import), until the user confirms it there (controller calls 76,
+81; reviews R3-S-1, R4-S-1). The confirm call adds entries for versions not yet confirmed; an entry that contradicts
+one the handle holds is `Argument`. **A well-formed list** (controller call 81, review R4-S-1): per chain at most one
+version per token and one token per version; a list that breaks it is `Argument` at export, at import and at
+confirm. `ua-rs` carries the entries and decides none of the dedication refusals but the count and the list's form (controller calls 81, 82; review R5-U-2):
+the SDK keeps the list and refuses (ZAP-77, ZAP-78; review R2-X-2). **Calls** (beside ZAP-74's):
+`poolViewKeyExport(ua, chainUid, token, tier, version, dedications)` (`version` names a per-version incoming key, none the shared
+one or the full key; `dedications` the entries of its scope, from the SDK's store) on the spend handle, on a full handle for either incoming key, or on a shared incoming handle for
+a per-version one (no handle exports a tier or scope above its own), returns the wire form below only after ZAP-75's row was shown and confirmed;
+`poolViewKeyImport(bytes)` returns a view handle of that tier, with its dedication entries, after two checks, each a refusal (`Argument`) with
+nothing kept: the length, before any parse (ZAP-76's rule), the key word `< r`; and the KEM key it carries
+rebuilt against the registered `kemPkHash` of `(ua, 1, version)` in the registry of the key's `chainUid` (a per-version
+key: its version; the shared or full key: every version the registry lists for `(ua, 1)` whose `kemPkHash` the carried
+root rebuilds, at least one, the others shown as outside the key; controller call 70), a read keyed by the
+watched UA (the key's `ua`, on a third party's device not the reader's own, so the nodes read learn that this device
+watches that UA, which the import shows before it reads; review P-2) under ARCH-POS-15's decryption-read rule, as
+ZAP-53's issuance check. A shared or full handle reads the watched UA's `paymentKemVersions` again at each scan, so
+later versions reach it (the version numbers are sparse and unordered; the import's notice covers this read, under the
+same rule), each new version taken only when the root rebuilds its `kemPkHash`, as at import (review R2-Z-4). A view handle has, by type, no proving and no signing call (the
+cooperative ragequit's owner proof included, ZAP-75); on an incoming handle `poolScan` returns no nullifier (in both
+modes: under `CREATOR` the delivered `ρ` would give it) and `poolRecover` does not exist; this is handle hygiene, not
+hiding: the exported bytes hold the KEM seeds, so under `CREATOR` the key's holder computes them (ruling 14's stated
+limit). **Wire form:** `tier` (`u8`,
+1 or 2), `scope` (`u8`, 0 shared, 1 one version; 1 only with tier 1), `ua` (32 B), `chainUid` (32 B), `token` (20 B),
+`seed` (32 B, `ivkSeed`, `ivkSeed_v` or `fvkSeed`), `key` (32 B, `o` or `ak`, `Fr32be`), then for scope 0 `kemRoot`
+(32 B, ZAP-54's root) and for scope 1 `version` (`u64`) and `paymentKemSeed` (96 B, ZAP-54's per-version seed); then
+`dedications`: a count (`u16`; at most 1,024 entries, enforced by `ua-rs` at export and at import, `Argument`
+above it, before any parse; the SDK's confirm call takes at most the same number; controller call 82, review R4-U-1)
+and per entry `chainUid` (32 B), `token` (20 B) and `version` (`u64`), 60 B; its length is fixed by `scope` and the count, checked before any parse; a
+scope-1 entry naming another version is refused (`Argument`). The dedication point and the earlier versions stay in
+the exporting wallet's sealed store as display data (ZAP-78), never in the bytes: no check reads them and an importer
+could not verify them (controller call 75, review R3-U-1); the importing device shows that the key may miss a
+dedicated token's earlier deliveries and that the earlier versions' keys come from the exporter. **Custody:** the bytes are a secret, carried to the device by the
+caller (never to a node, never logged); the handle lives in the importing device's key worker and vault, which never
+return it except by an export of its own tier or below. **Restore:** the spend key from the mnemonic and the `ua`
+(ZAP-53), which exports again; a view handle only from its export (no seed). **Stated limits:** an export is valid for
+ever (no key version in the view branch, Q6; leaving it means moving the notes, the overview's ZAP-51); a per-version
+key covers its version only, so a note delivered under another version needs another export, and the shared key covers
+every version of the exporting seed, later ones included (on an `msig` UA not a version another member's seed made,
+controller call 70); a per-version key sees a token dedicated late only from its dedication point (above); a dedication made after an
+export reaches that handle only by a new export (review R3-S-1); two devices that issue
+requests for one UA do not see each other's issued `k`, so the user lets one of them issue (the SDK says so at export)
+or two payers can be handed one address (ZAP-52). An `msig` UA's view key is exported by the member whose seed holds
+its keys (above), keyed by the `msig`'s `ua`.
+
+## 21. Signing, display and the signer's surface (SPECIFIED)
+
+<a id="ZAP-74"></a>**ZAP-74 — What `ua-rs` signs for the design, and who may sign.** `ua-rs` is the one signer
+([CLI-UAL-01](../../clients/ua-libraries.md#CLI-UAL-01)): it builds each struct from named fields with the type strings
+of §5 (one builder pair per struct, [CLI-SGN-42](../../clients/signers-clientkeys.md#CLI-SGN-42)), signs through the UA's
+own path under the purpose named (the contract checks it by `requireAuthorized`), and signs a struct that nests proof
+hashes only after the proofs and Σ links exist (§5's two digests).
+
+| What | Struct | Purpose | Who signs (key kinds) | Rule |
+|---|---|---|---|---|
+| hidden deposit | `ZetherPoolDepositHidden`, nesting `ZetherPoolDepositHiddenStatement` and the typed `ZetherMulti` | `PURPOSE_ZETHER_POOL` | the depositor Zether UA (`kindOf == 0x0141`), its Schnorr | ZAP-15 |
+| public deposit | `ZetherPoolDepositPublic` | `PURPOSE_ZETHER_POOL` | the depositor: any registered SIGNING UA or `msig` (an ML-DSA kind only through the registry's cache or a precompile) | ZAP-17 |
+| ragequit | `ZetherPoolRagequit`, nesting its statement | `PURPOSE_ZETHER_POOL` | the label's recorded depositor; in the cooperative exit the note's owner proves and the depositor signs | ZAP-22 |
+| ASP root | `ZetherPoolAspRoot` | `PURPOSE_ZETHER_POOL` | `aspUA`, a registered UA | ZAP-26 |
+| exclusion, relayed | `UAZetherPoolExclude` | the router's: domain `("SCaaS GovernanceRouter", "1", chain id, router, chainUid)`, `PURPOSE_METATX`, fee mode `NONE`, for a derived id the nonce `mtxNonceFor(target, …)` on `registryFor(target)` (CTR-GOV-33, [CTR-GOV-34](../../decisions.md#CTR-GOV-34); review X-12) | a holder of bit 5 `FREEZE` | ZAP-25, CTR-GOV-34 (its vectors include a relayed digest with a non-zero unbound `relayer` and `feeRecipient`, review X-1) |
+| payment KEM version | `UAPaymentKemRecord` with family 1 | `PURPOSE_PAYMENT_KEM` | the UA itself, any kind that signs `uaMessage`, a Zether UA's Schnorr included | ZAP-54 |
+| payment KEM entry at UA registration (owner 2026-12-02) | `UAPaymentKemRecord` with family 1, version 1 (the shared version) | `PURPOSE_PAYMENT_KEM`, its own signature beside the PoP, which does not cover it | the registering UA itself, a single-signature kind; an `msig` and the group-key kinds (MuSig2 `0x0110`, `0x0112`, FROST `0x0111`, `0x0113`, `bls12381-multi` `0x0121`) build none by default and sign their version at first receive on the group's explicit choice, after ZAP-53's custody terms are shown (controller call 87, review R5-X-3) | ZAP-54 |
+| published payment request (owner 2026-12-02) | `UAPaymentRequestRecord` with family 1 | `PURPOSE_PAYMENT_KEM` | the UA itself, as the KEM record, after ZAP-53's same-seed check | ZAP-54 |
+| custody attestation | `ZetherPoolCustody` | `PURPOSE_ZETHER_POOL` (a native member: the typed digest) | the building member, as itself | ZAP-53 |
+| withdraws (both entries) | none: their authority is the proof of the spend secret (ruling 5) | — | — | ZAP-20, ZAP-62 |
+
+**Inside the key worker** (no export but ZAP-87's): `poolSeed` and every derivation of ZAP-53 (the spend secret `ask`, both view branches, `nk`, `d_k`), the imported view handles (ZAP-87), the payment KEM key and its
+decapsulation (ZAP-54), the delivery's sealing and opening and the creator memo (ZAP-55), and **a received note's `ρ`**
+(ZAP-55): the facade opens it, keeps it in `ua-rs`'s vault keyed `(pool, leafIndex)` (where ZAP-54's import keeps a
+resend) or re-opens the delivery record when the vault lacks it, and never returns it (under `CREATOR` a received `ρ`
+gives its note's nullifier; review U-3; withholding it is the API's restriction, not a limit of an
+exported key's bytes, which hold the KEM seeds). **Proving** runs in `ua-rs`'s
+`zether` facade (`zether-pool` and `zether-prover`, BLS12-381 only): the transfer proof to `H_pool`, the deposit proof, the withdraw and
+ragequit proofs, every Σ link and opening PoK with its nonces drawn inside (ZAP-68); the caller names the entry, the
+token, the note by its public position and the payout, and the facade derives the witness itself (`ask`, `nk`, `d`, `ρ`, `ρ′`; on the spend handle only, ZAP-87) and returns the proofs
+and public outputs, never a secret ([CLI-UAL-20](../../clients/ua-libraries.md#CLI-UAL-20) … CLI-UAL-26 for every new
+decrypting call). **Proving keys** (review U-7): the PLONK keys come from the release's pinned transcript (≈ 1.6 MB),
+which reaches the I/O-free library ([CLI-UAL-27](../../clients/ua-libraries.md#CLI-UAL-27)) as a byte input the caller
+supplies; the facade checks its sha256 against `POOL_TRANSCRIPT_SHA256` (ZAP-9) before use and refuses otherwise.
+LegoGroth16 (circuit 19) is not built (the L0 plan's call 9): the facade refuses to prove it, and the pin of its
+proving key (`LEGO_PHASE1_SHA256`, `LEGO_PHASE2_SHA256`, ZAP-9) is PLANNED with that option. **Arkworks majors**
+([ARCH-POS-30](../../decisions.md#ARCH-POS-30); review U-8): the `zether` feature carries two, `zether-prover` on
+arkworks 0.6 and the pool crate `zether-pool` on 0.5, held there by `jf-plonk` 0.8.0 (git tag `jf-plonk-v0.8.0`, commit
+`b33995b6`; settled 2026-12-02 by `cargo tree` on a scratch crate: every `ark-*` it pulls resolves to 0.5.x, its
+workspace manifest requiring `0.5` for each, no 0.4 and no 0.6), under the ARCH-POS-30 exception for `ark-*` 0.5 in
+`scripts/deps_exceptions.toml` with its `path` extended to the pool crate (the L0 plan's call 1: ends with a Jellyfish
+release on arkworks 0.6, review 2027-02-28). The two crates exchange bytes only, so no arkworks type crosses between
+them or into the facade's key types (CLI-UAL-24); a LegoGroth16 crate on arkworks 0.4 would be a third major (ZAP-43).
+
+**The reading calls** (review U-3), each over a named location and raw words (CLI-UAL-21), each returning public
+outputs only: **`poolScan`** (ZAP-56's scan: the decapsulation with each own family-1 version, the open, the leaf
+rebuild with `a_k`) returns per accepted note its position, `v`, `label`, `passed`, `k` and its nullifier, the one
+secret-derived value it returns, for matching in the spend pages (none on an incoming handle, ZAP-87); **`poolRecover`** (the spend and full handles; the recovery above: own deposits (on a full handle an own hidden deposit's
+value excepted, ZAP-87),
+each note's line with `ρ′`, `wMemo`'s inverse, the creator memo's open checked against the leaf, received hidden
+credits, their amounts as (3) says; outgoing deposits by their public identity) returns positions, values, labels, `passed`, `k`, the nullifiers the traversal matches and a recovered `w`,
+never `ρ`, `ρ′`, `nsec`, an owner `a` or a pad; **`poolImport`** takes a replacement opening (ZAP-76's wire form),
+checks it as ZAP-54 says, keeps it in the vault and returns its position and `v`; **`zetherPoolLinkRead`** (the
+auditor's handle; review X-3) takes a spend record's location (`chainUid`, `token`, its position in the `poolSpends`
+pages, the reader's `ua`), its raw words and SSTORE2 bytes: the auditor link `(cA, dA, cCp)` with its `keyEpoch`
+(ZAP-13, ZAP-40) and, for a hidden-amount withdraw, the credit record `R_w` with its `keyEpoch`, and the labels of the
+`poolDeposits` pages the caller holds. The record's `keyEpoch` must name the handle's own auditor key (the token's
+auditor key of that epoch, CTR-ZTH-95, read in the same words, equal to the handle's), else one refusal (`Argument`)
+before the key is used (a record of another epoch, or of another auditor key, is a negative; ZAP-13's R-4). The proof
+was checked first, on chain, before the words were written (the link's Σ, ZAP-40; the credit's Σ, ZAP-65; ZAP-62 (9)),
+so the words are a proven ciphertext in state, read as `auditRead` reads a transfer's (CTR-ZTH-09's flow,
+[ARCH-POS-13](../../decisions.md#ARCH-POS-13)); it returns the label whose `[label]G` equals `cA − x_a·dA` (or none)
+and, for a credit, checks the copy's presence first (under `OPTIONAL` a withdraw may carry none, stored as `(O, O)`,
+ZAP-62 (7)): absent, it returns an explicit `absent` and decodes nothing; present, `w` from `(C_wa, D_wa)`; never `x_a`
+or a pad (Codex T-9); **`poolVerifyRagequit`** (any handle; it reads no secret) takes a ragequit's statement, rebuilt
+by the caller from the typed operation and the stored leaf, and its proof bytes, and returns accept or one refusal from
+the pool crate's strict entry (ZAP-73: the length, ZAP-36's canonical and per-element checks, then the reference
+verifier); ZAP-77's `…_sign` calls it before it signs (Fable F11-6, controller call 154).
+
+<a id="ZAP-75"></a>**ZAP-75 — What is shown before each signature** (the terms checked and then signed,
+[CLI-SGN-27](../../clients/signers-clientkeys.md#CLI-SGN-27); every named field decoded, the nested transfer included,
+[CLI-SDK-08](../../clients/scaas-sdk.md#CLI-SDK-08)), beside §12's row of what the step reveals, with ZAP-52's and ZAP-59's
+wallet rules:
+
+| Signature | Shown, besides the struct's named fields |
+|---|---|
+| hidden deposit | that it is a hidden deposit into the pool of that token and chain; the amount and the transfer's fee; the payee (the request's recipient UA, KEM version and `a_k`) or "self"; under `LINEAGE` a deposit for another owner has no ragequit by the depositor alone (only the cooperative exit with the payee's proof, ZAP-22); under `CREATOR` that the payee's note stays revocable; under `NAMED_ASP`, for another owner, ZAP-46's lock warning; on an `msig` the attesting member and who can spend, recover and ragequit (ZAP-53) |
+| public deposit | the denomination, the payee or "self", the same mode lines |
+| ragequit | the label, the note's value, the payout to the depositor's own account by the label's source (a Zether credit or public units), that it publishes the deposit and the note, can link the withdraw that created its change (public data), and that earlier hops may be inferable (§12) |
+| ASP root | the root, `seq` and the token |
+| exclusion | the label, `ref`, the chain word, that it is permanent and voids every association proof in flight |
+| payment KEM version | family 1, the version and `kemPkHash` |
+| registration with payment KEM entries (owner 2026-12-02) | beside the registration's own rows, per family on: the family, version 1 and `kemPkHash`; that private receiving is on by default and may be switched off per family (then the version is registered at the first receive); that the record is public and write-once and shows that this UA holds a payment KEM key of that family, naming no token; that anyone may copy the record to any chain's registry, so switching a family off on one chain does not keep it off there once it is on anywhere; that each family on asks one more signature (a passkey: one more assertion); when the registration splits, the transactions it takes (review R5-U-2) |
+| payment KEM version of a group UA (an `msig`, `0x0110`–`0x0113`, `0x0121`; controller call 87, review R5-X-3) | before any participant signs the `UAPaymentKemRecord`: ZAP-53's custody terms, that the version is derived from the seed of the participant whose wallet builds it, who alone opens and spends what is paid to it, and who can spend, recover and ragequit; that the group registers it by its explicit choice, never by default |
+| published payment request (owner 2026-12-02) | the chain, the token, the version and `k`; that the request is public, serves every payer and payment, has no amount and no expiry, and cannot be withdrawn (write-once); that it shows everyone that this UA receives this token through the pool (review R3-X-4); that payers using it pay one address (ZAP-52's payer-linking); under a dedicated version, the dedication it falls under (ZAP-87) |
+| custody attestation | the `msig`, the member, the role and the record it attests; for role 3, that everything paid to the published address is spent by that member alone (ruling 5; review R3-X-2) |
+| view key export (ZAP-87; confirmed, not signed) | the tier, the UA and the token; in general terms, drawn from the overview's known disclosures (§11's list; owner 2026-12-02, option a: honest and general, no enumeration beyond it): an incoming key, every note delivered to or opened for the UA's addresses of its scope and, under `CREATOR`, those notes' withdraws and the amounts and changes of those withdraws and of later steps of their lines; a full key, all an incoming key may and the withdraws, changes and hidden amounts on that token of every note this seed built or received and of their lines (on a group UA, this member's or participant's seed; Codex T-2, U-5), past and future, and that a guessed amount of an own hidden deposit can be confirmed from it; that a public ragequit can link earlier steps of its line (controller call 141 of the PQZ anonymity spec's §17); for both, that more may be inferred from the key with public chain data; that an incoming key issues requests in the UA's name, so its holder can direct payments made on its requests away from the UA (a payer cannot check a request's address; review F-4); a per-version incoming key: its payment KEM version, the tokens the wallet dedicated it to (else every token that uses it), for each, from the sealed store, the dedication point (the block at which the version's `setPaymentKemKey` landed) and the earlier versions that still cover the token's history (late dedication, ZAP-87; display data, not in the bytes, controller call 75), and that nothing delivered under another version reaches it; the shared incoming and the full key: every version of this seed, later ones included (on an `msig` UA not a version another member's seed made, controller call 70), and the UA's deliveries on every other Zether pool token under them (review R2-Z-5); the dedication entries the bytes carry (controller call 71); all: that it cannot be revoked, that no withdraw is proved from it (no `ask`), and that the wallet's refusals on a view handle bind this API, not the exported bytes |
+
+The withdraws are approved, not signed: the SDK's confirmation ([CLI-SDK-09](../../clients/scaas-sdk.md#CLI-SDK-09))
+shows the leg, the recipient, the amount (or "hidden" with its value, and whether the auditor reads it, ZAP-77's
+`auditorCopy`; Fable F9-7), the relayer and fee, under `CREATOR` an in-pool
+transfer and that the rest of the note leaves the pool in the same transaction (ZAP-33), and ZAP-52's warnings
+(a full public withdraw of a known value, a recipient linked to the depositor). **The cooperative ragequit's owner
+proof** (ZAP-22; review U-6) is approved, not signed: the owner's facade proves only after a confirmation row naming
+the label's depositor as the payee of the whole note and the note's value, and that the ragequit publishes the
+note's value and nullifier and can link the withdraw that created it (§12; Fable F9-8), no other terms; the call takes those two
+shown terms as named fields and refuses (`Argument`, no proof) when they differ from the depositor of the label's
+record and the note's value it rebuilds.
+
+<a id="ZAP-76"></a>**ZAP-76 — The signer's surface and its wrappers.** `ua-rs` exports, under its `zether` feature: the
+builders and both digests of every struct of §5 and of `UAZetherPoolExclude` and `ZetherPoolCustody`; the signing calls of
+ZAP-74 on a key handle; the payment request's issuance check (ZAP-53's same-seed check) and the payer's checks
+(ZAP-54, ZAP-55); the delivery's seal; the proving calls and the reading calls of ZAP-74 (`poolScan`,
+`poolRecover`, `poolImport`, `zetherPoolLinkRead`, `poolVerifyRagequit`); the view-key calls and handles of ZAP-87 (`poolViewKeyExport`,
+`poolViewKeyImport`); nothing else that touches a secret (review U-3). **The payment KEM entry at registration** (owner 2026-12-02; ZAP-54): `registration_args` takes the families on (both by default) and builds `attrs.paymentKems`, each entry version 1 of that family with its own signature under `PURPOSE_PAYMENT_KEM` (the PoP's digest does not cover it), and the split's `setPaymentKemKey` arguments from the same entry, so both forms carry one signature; for an `msig` or a group-key kind (`0x0110`–`0x0113`, `0x0121`) it builds none by default (controller call 87); tests: a FROST registration by default carrying no entry (review R5-X-3), the PoP's `registrationDigest` equal with and without entries, an entry's signature verified against its record and one over another family or version refused (the `UAUnauthorized` vector), the split's arguments byte-equal to the entry. **The public
+tree calls** (controller call 68, review X-5; no secret, so CLI-SDK-01's rule puts them here): the note tree's root
+from a run of leaf pages and a leaf's path (ZAP-7), the association root from the `poolDeposits` pages and a label's
+path or an exclusion's `ref` (ZAP-12, ZAP-25), and an ASP list's root (ZAP-26); ZAP-79's tree and root rows are their
+vectors. **Wire forms** (review U-10): the
+payment request and the off-chain resend come from another party, so the facade takes each as named fields of fixed
+length and refuses by length before any parse (`Argument`). A payment request (ZAP-55): `chainUid` (32 B), `token`
+(20 B), `recipient` (32 B), `family` (`u8`, 1), `kemVersion` (`u64`), `kemPkHash` (32 B), `kemPk` (1,601 B,
+controller call 64), `k` (`u32`), `a_k` (32 B, `< r`). A resend (ZAP-54's import): `chainUid`, `token`, `leafIndex` (`u64`), `kemVersion` (`u64`, the request's),
+`kemCt` (1,600 B), `sealed` (93 B). A published request (ZAP-54) read from the registry as storage words at the pinned layout (review R3-C-2): the
+payer builds the request form above with `chainUid` the word of the registry it read, `token` the one it asked, and
+the record's `kemVersion`, `k`, `aK` and that version's key, and runs the same checks (`a_k < r`, `kemPk` against the
+stored `kemPkHash`); the chain-word and token check is the built form's, when it is used to pay another pool. Before
+it, the published-request check (controller call 79, review R4-X-1; ZAP-54's payer rule): both digests rebuilt from
+the words read (`seq` the index read) and both stored signatures verified over `uaMessage(kind,
+PURPOSE_PAYMENT_KEM, digest)` under key data whose hash is the payee's UA, by the portable record checks `ua-rs`
+already has (`ua_portable::check_*`, and `check_*_current` with CTR-UA-74's reader rule for an `msig`), the caller
+passing whether its reads agreed under ARCH-POS-15's majority option with at least three nodes (an `msig` payee at
+any structure version, or one whose quorum uses an `msig` member, refused without it; controller call 93, review
+R5-F-1). The key data is the one `registrationOf` returns (for `bls12381-multi`, `0x0121`, expanded from the
+pointer's `ua ‖` 48-byte-limb form; for a kind that stores no key (an `msig` among them, whose `keyPtr` after an `updateMsig` holds its current structure) the blob's key data alone; controller calls 102 and 105, reviews R6-U-1 and R7-U-1),
+hashed whole against the id, the group key taken from inside it, the stored key alone refused; both
+signatures in `requirePortable`'s form; a quorum needing an ERC-1271 member (`NotVerifiable`) refused in every case
+(controller call 94, review R5-U-1). Any failure `AnonRequestUnverified`, nothing built. A view key: ZAP-87's form. ZAP-79's delivery and derivation rows carry each form and its malformed variants (every field one
+byte short and one long). **Tests** (review U-13): each guard of this layer has a negative that can fail, beside its
+positive control, and a killed mutant run through `scripts/mutant_guard.py`: the issuance check (ZAP-53's two-member
+vector), the custody attestation check (ZAP-53's vector), the display check (a shown term that differs from the
+struct, ZAP-75, the cooperative ragequit's row included), the proving-key digest (a transcript one byte off refused; a circuit-19 request refused),
+the wire forms' length checks, `zetherPoolLinkRead`'s copy check (a nonzero payout without the copy returned
+`absent`, a genuine zero payout with it returned as 0; Codex T-9) and its epoch check (in `no_oracle.rs`'s form: a link and a
+credit of another `keyEpoch` refused with the key unused; the landed records read as the positive control), the tree
+calls against ZAP-79's rows; the view keys (ZAP-87): an export refused unconfirmed, an incoming handle's proving, signing and `poolRecover` calls and a full handle's proving calls refused (the spend handle as positive control), `poolScan` on an incoming handle returning no nullifier, a per-version import whose KEM seed is off the registered record refused, a shared import whose root rebuilds no listed version refused, `view_key_fields_by_tier` (ZAP-28's G2: the three exportable forms' exact fields against independently expected values, the spend handle as issuer and control; Codex T-11, Fable F9-3), and ZAP-53's two-seed `msig` with member A's shared key imported: A's versions covered, B's shown outside the key (controller call 70), one for another token refused for this token's pool; the keys by scope (review Z-1): a per-version key opens nothing delivered under another version, the shared key opens both; the dedication entries carried through an export and an import byte for byte, a scope-1 entry for another version refused (the dedication refusals are the SDK's, ZAP-77; review R2-X-2);
+published requests (owner 2026-12-02): the issuance check before signing a `UAPaymentRequestRecord` (a request whose
+`a_k` comes from another seed refused, the own one signed), a published request for token A refused when paying token
+B, a stored `kemPk` that does not match its `kemPkHash` refused (the matching record paid); the role-3 custody
+attestation (ZAP-53's vector: another request digest, another member's version, refused; review R3-X-2; a member's
+own role-2 attestation handed for another's version refused against the kept one, review R4-X-2); the published-request
+check (ZAP-54's vectors, review R4-X-1): a substituted `aK`, a substituted `kemPk` with its matching hash and key data
+of another UA, each refused beside the honest read, an older genuine request verified (the residue), a
+version-0-tagged record of an `msig` at current version 1 read from one node refused and an `msig` never updated
+refused without agreement, verified with it (review R5-F-1), a genuine version-0 record that landed before an
+`updateMsig`, read with agreement, verified (review R6-T-1), a MuSig2 payee verified from its full key data and
+refused with only `Q`, a quorum needing an ERC-1271 member refused (review R5-U-1), a `bls12381-multi` payee verified
+(review R6-U-1); the dedication count (review R4-U-1): 1,024 entries accepted and 1,025
+refused, at export and at import; a list with two versions for one `(chainUid, token)` and one with one version for
+two tokens of one chain refused at import (review R4-S-1). `ua-rs`'s derivation and delivery vector tests also run on wasm32 under Node, through
+the harness of the FN-DSA gate ([CLI-UAL-66](../../clients/ua-libraries.md#CLI-UAL-66)). Every signer wrapper (`ua-c`, `ua-cxx`,
+`ua-qt`, `ua-cs`, `ua-py`, `ua-go`, `ua-dart`, `ua-dart-frb`) adds the builders, digests and signing calls beside its
+Zether calls (a facade adds custody and the ABI, no cryptography, [CLI-UAL-06](../../clients/ua-libraries.md#CLI-UAL-06))
+and reads ZAP-79's typed, derivation and delivery rows in its test. An app reaches these calls through the SDK's
+generated bindings ([CLI-SDK-12](../../clients/scaas-sdk.md#CLI-SDK-12); ZAP-86).

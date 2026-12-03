@@ -16233,7 +16233,9 @@ type ChainProfile struct {
 	Family Family
 	// EVM and Hedera
 	ChainId *uint64
-	// `0x` + 64 hex (NET-ALL-24): every SCaaS EIP-712 domain's salt, pinned on every connection
+	// `0x` + 64 hex (NET-ALL-24): every SCaaS EIP-712 domain's salt, pinned on every connection; NET-ALL-22's word, derived
+	// from the chain's identity: EVM and Hedera from block 0's hash and `chain_id` (the pool checks it); every other family from
+	// the identity `family_params` names, checked at `Sdk::open`
 	ChainUid  string
 	Rpc       []EndpointConfig
 	RpcPolicy Policy
@@ -16269,9 +16271,9 @@ type ChainProfile struct {
 	Dexes []ListedDex
 	// the reviewed wrapped tokens a `UAWrapOrder` may mint (`Expect::WrapOrder`'s list; `DexNotListed` for another)
 	Wrappers []string
-	// the family data a non-EVM read needs beyond the fields above (spec §8.7 rule 2), release data as the rest; `None` on a
-	// family that needs none. Params of another family than `family`, or a field out of its form, are `Argument` at
-	// `Sdk::open`
+	// the family data a non-EVM read needs beyond the fields above (spec §8.7 rule 2), release data as the rest, with the
+	// chain's identity (NET-ALL-22); `None` on an EVM chain profile only. Params of another family than `family`, a field out of
+	// its form, or none on a non-EVM chain profile are `Argument` at `Sdk::open`
 	FamilyParams *FamilyParams
 	// the chain's L1 data fee model of a self-relay quote (plan T38, spec §27.3; T26 B2-1): `OpStack` on Base, Celo and OP
 	// (the node's `params.l1_fee = "op-stack"`), added to `max_cost`; `InEstimate` on Arbitrum, in the gas limit; `Linea` on
@@ -18574,7 +18576,7 @@ type Limits struct {
 	// decimal wei
 	MaxFeePerGas string
 	// the total cap of a transaction's gas limit, regular + EIP-8037 state gas (ARCH-POS-33): `None` the chain's block gas
-	// limit (half of it where a rule names half the block: a registry write's step, a group registration); a value lowers it
+	// limit (66 % of it where a rule names the block share: a registry write's step, a group registration); a value lowers it
 	MaxGas *uint64
 	// the cap of a transaction's regular gas (ARCH-POS-33): `None` the chain profile's `tx_gas_cap` (none where it names
 	// none); a value lowers it
@@ -21677,8 +21679,9 @@ func (_ FfiDestroyerRegistrationBlob) Destroy(value RegistrationBlob) {
 }
 
 // A registration carrying its PQZ key's proof as the SDK quoted it at prepare (owner 2026-11-20): one transaction, or two
-// (`register` without the proof, then `storePqzPop`, F22's restart-safe flow) when the one transaction's gas is above half
-// the chain's block gas limit or its regular gas above the per-transaction cap; each step's gas and the total.
+// (`register` without the proof, then `storePqzPop`, F22's restart-safe flow) when the one transaction's gas is above 66 %
+// of the chain's block gas limit (owner 2026-12-02, was half) or its regular gas above the per-transaction cap; each
+// step's gas and the total.
 type RegistrationGas struct {
 	// 1 or 2
 	Transactions uint32
@@ -30960,15 +30963,19 @@ type FamilyParams interface {
 	Destroy()
 }
 
-// Cosmos: the chain id the gateways' `node_info` must name (the identity a Cosmos node answers; `chain_uid` stays the
-// chain profile's 32-byte network id), the REST gateways with their policy (the chain profile's `rpc` are the CometBFT endpoints),
-// the native denom and the bech32 prefix of the chain's addresses
+// Cosmos: the chain id the endpoints' `node_info` must name, the REST gateways with their policy (the chain profile's `rpc`
+// are the CometBFT endpoints), the native denom, the bech32 prefix of the chain's addresses, and the chain's identity: the
+// hash of its first block (`genesis`, 64 hex digits as CometBFT writes it, either case, no `0x`) at `initial_height` (1 or
+// more; not 1 on a chain restarted from an exported genesis), from which `chain_uid` is derived (NET-ALL-22, checked at
+// `Sdk::open`) and which both lists' endpoints must serve at that height where they serve it
 type FamilyParamsCosmos struct {
-	ChainId    string
-	Rest       []EndpointConfig
-	RestPolicy Policy
-	Denom      string
-	Prefix     string
+	ChainId       string
+	Rest          []EndpointConfig
+	RestPolicy    Policy
+	Denom         string
+	Prefix        string
+	Genesis       string
+	InitialHeight uint64
 }
 
 func (e FamilyParamsCosmos) Destroy() {
@@ -30977,11 +30984,14 @@ func (e FamilyParamsCosmos) Destroy() {
 	FfiDestroyerPolicy{}.Destroy(e.RestPolicy)
 	FfiDestroyerString{}.Destroy(e.Denom)
 	FfiDestroyerString{}.Destroy(e.Prefix)
+	FfiDestroyerString{}.Destroy(e.Genesis)
+	FfiDestroyerUint64{}.Destroy(e.InitialHeight)
 }
 
-// Aptos: the chain id ledger info must name (`aptos_framework::chain_id`, 1 to 255; the identity an Aptos node answers)
-// and the `scaas` package's address, whose view `meta::account_of(owner)` gives the Account an owner's tokens are in
-// (NET-APT-05), as `0x` + 64 lowercase hex (AIP-40's long form)
+// Aptos: the chain id ledger info must name (`aptos_framework::chain_id`, 1 to 255; the identity an Aptos node answers,
+// its one byte the identity `chain_uid` is derived from, NET-ALL-22, checked at `Sdk::open`) and the `scaas` package's
+// address, whose view `meta::account_of(owner)` gives the Account an owner's tokens are in (NET-APT-05), as `0x` + 64
+// lowercase hex (AIP-40's long form)
 type FamilyParamsAptos struct {
 	ChainId uint8
 	Package string
@@ -30993,17 +31003,21 @@ func (e FamilyParamsAptos) Destroy() {
 }
 
 // Solana: the `scaas` program's id (base58 of 32 bytes), under which an owner's SCaaS Account is the `["acct", owner]`
-// program address (`ua-rs` `families::solana`); the cluster's identity is its genesis hash, `chain_uid`'s 32 bytes
+// program address (`ua-rs` `families::solana`), and the cluster's identity, its genesis hash (`getGenesisHash`, base58 of
+// 32 bytes), from which `chain_uid` is derived (NET-ALL-22, checked at `Sdk::open`)
 type FamilyParamsSolana struct {
 	Program string
+	Genesis string
 }
 
 func (e FamilyParamsSolana) Destroy() {
 	FfiDestroyerString{}.Destroy(e.Program)
+	FfiDestroyerString{}.Destroy(e.Genesis)
 }
 
-// Soroban: the network passphrase its RPC endpoints name (`getNetwork`; its SHA-256 is `chain_uid`, checked at `Sdk::open`)
-// and the XLM SAC contract (`C…`), pinned, whose balance entry is a `C…` holder's native XLM (never derived here)
+// Soroban: the network passphrase its RPC endpoints name (`getNetwork`; its SHA-256, the network id, is the identity
+// `chain_uid` is derived from, NET-ALL-22, checked at `Sdk::open`) and the XLM SAC contract (`C…`), pinned, whose balance
+// entry is a `C…` holder's native XLM (never derived here)
 type FamilyParamsSoroban struct {
 	Passphrase string
 	XlmSac     string
@@ -31014,17 +31028,54 @@ func (e FamilyParamsSoroban) Destroy() {
 	FfiDestroyerString{}.Destroy(e.XlmSac)
 }
 
+// NEAR: the network's genesis hash (`status` → `genesis_hash`, base58 of 32 bytes), the identity its endpoints name and
+// `chain_uid` is derived from (NET-ALL-22, checked at `Sdk::open`)
+type FamilyParamsNear struct {
+	Genesis string
+}
+
+func (e FamilyParamsNear) Destroy() {
+	FfiDestroyerString{}.Destroy(e.Genesis)
+}
+
+// Algorand: the network's genesis hash (`/v2/transactions/params` → `genesis-hash`, base64 of 32 bytes), the identity its
+// endpoints name and `chain_uid` is derived from (NET-ALL-22, checked at `Sdk::open`)
+type FamilyParamsAlgorand struct {
+	Genesis string
+}
+
+func (e FamilyParamsAlgorand) Destroy() {
+	FfiDestroyerString{}.Destroy(e.Genesis)
+}
+
 // Sui: the GraphQL endpoints the reads go to, with their policy (public fullnodes refuse JSON-RPC, docs/networks/sui.md
-// §14; the chain profile's `rpc` are the JSON-RPC endpoints), each named by `chain_uid`, the genesis checkpoint's digest, whose
-// 32 bytes in base58 `chainIdentifier` must answer
+// §14; the chain profile's `rpc` are the JSON-RPC endpoints), and the network's identity, its genesis checkpoint's digest
+// (`genesis_checkpoint`, base58 of 32 bytes), which each endpoint's `chainIdentifier` must answer and from which
+// `chain_uid` is derived (NET-ALL-22, checked at `Sdk::open`)
 type FamilyParamsSui struct {
-	Graphql       []EndpointConfig
-	GraphqlPolicy Policy
+	Graphql           []EndpointConfig
+	GraphqlPolicy     Policy
+	GenesisCheckpoint string
 }
 
 func (e FamilyParamsSui) Destroy() {
 	FfiDestroyerSequenceEndpointConfig{}.Destroy(e.Graphql)
 	FfiDestroyerPolicy{}.Destroy(e.GraphqlPolicy)
+	FfiDestroyerString{}.Destroy(e.GenesisCheckpoint)
+}
+
+// GRAM (TON): the network's identity, its masterchain zero state's root hash and file hash (`zero_state_root`,
+// `zero_state_file`, base64 of 32 bytes each, as GRAM's configuration and TON Center v2 `getMasterchainInfo` → `init`
+// write them), from which `chain_uid` is derived (NET-ALL-22, checked at `Sdk::open`) and which an endpoint serving that
+// read must answer
+type FamilyParamsTon struct {
+	ZeroStateRoot string
+	ZeroStateFile string
+}
+
+func (e FamilyParamsTon) Destroy() {
+	FfiDestroyerString{}.Destroy(e.ZeroStateRoot)
+	FfiDestroyerString{}.Destroy(e.ZeroStateFile)
 }
 
 // Polkadot Hub's Substrate side on its EVM chain profile (decisions CLI-SDK-32's Change of 2026-11-22, plan T32's read part): the
@@ -31070,6 +31121,8 @@ func (FfiConverterFamilyParams) Read(reader io.Reader) FamilyParams {
 			FfiConverterPolicyINSTANCE.Read(reader),
 			FfiConverterStringINSTANCE.Read(reader),
 			FfiConverterStringINSTANCE.Read(reader),
+			FfiConverterStringINSTANCE.Read(reader),
+			FfiConverterUint64INSTANCE.Read(reader),
 		}
 	case 2:
 		return FamilyParamsAptos{
@@ -31079,6 +31132,7 @@ func (FfiConverterFamilyParams) Read(reader io.Reader) FamilyParams {
 	case 3:
 		return FamilyParamsSolana{
 			FfiConverterStringINSTANCE.Read(reader),
+			FfiConverterStringINSTANCE.Read(reader),
 		}
 	case 4:
 		return FamilyParamsSoroban{
@@ -31086,11 +31140,25 @@ func (FfiConverterFamilyParams) Read(reader io.Reader) FamilyParams {
 			FfiConverterStringINSTANCE.Read(reader),
 		}
 	case 5:
+		return FamilyParamsNear{
+			FfiConverterStringINSTANCE.Read(reader),
+		}
+	case 6:
+		return FamilyParamsAlgorand{
+			FfiConverterStringINSTANCE.Read(reader),
+		}
+	case 7:
 		return FamilyParamsSui{
 			FfiConverterSequenceEndpointConfigINSTANCE.Read(reader),
 			FfiConverterPolicyINSTANCE.Read(reader),
+			FfiConverterStringINSTANCE.Read(reader),
 		}
-	case 6:
+	case 8:
+		return FamilyParamsTon{
+			FfiConverterStringINSTANCE.Read(reader),
+			FfiConverterStringINSTANCE.Read(reader),
+		}
+	case 9:
 		return FamilyParamsSubstrate{
 			FfiConverterSequenceEndpointConfigINSTANCE.Read(reader),
 			FfiConverterPolicyINSTANCE.Read(reader),
@@ -31111,6 +31179,8 @@ func (FfiConverterFamilyParams) Write(writer io.Writer, value FamilyParams) {
 		FfiConverterPolicyINSTANCE.Write(writer, variant_value.RestPolicy)
 		FfiConverterStringINSTANCE.Write(writer, variant_value.Denom)
 		FfiConverterStringINSTANCE.Write(writer, variant_value.Prefix)
+		FfiConverterStringINSTANCE.Write(writer, variant_value.Genesis)
+		FfiConverterUint64INSTANCE.Write(writer, variant_value.InitialHeight)
 	case FamilyParamsAptos:
 		writeInt32(writer, 2)
 		FfiConverterUint8INSTANCE.Write(writer, variant_value.ChainId)
@@ -31118,16 +31188,28 @@ func (FfiConverterFamilyParams) Write(writer io.Writer, value FamilyParams) {
 	case FamilyParamsSolana:
 		writeInt32(writer, 3)
 		FfiConverterStringINSTANCE.Write(writer, variant_value.Program)
+		FfiConverterStringINSTANCE.Write(writer, variant_value.Genesis)
 	case FamilyParamsSoroban:
 		writeInt32(writer, 4)
 		FfiConverterStringINSTANCE.Write(writer, variant_value.Passphrase)
 		FfiConverterStringINSTANCE.Write(writer, variant_value.XlmSac)
-	case FamilyParamsSui:
+	case FamilyParamsNear:
 		writeInt32(writer, 5)
+		FfiConverterStringINSTANCE.Write(writer, variant_value.Genesis)
+	case FamilyParamsAlgorand:
+		writeInt32(writer, 6)
+		FfiConverterStringINSTANCE.Write(writer, variant_value.Genesis)
+	case FamilyParamsSui:
+		writeInt32(writer, 7)
 		FfiConverterSequenceEndpointConfigINSTANCE.Write(writer, variant_value.Graphql)
 		FfiConverterPolicyINSTANCE.Write(writer, variant_value.GraphqlPolicy)
+		FfiConverterStringINSTANCE.Write(writer, variant_value.GenesisCheckpoint)
+	case FamilyParamsTon:
+		writeInt32(writer, 8)
+		FfiConverterStringINSTANCE.Write(writer, variant_value.ZeroStateRoot)
+		FfiConverterStringINSTANCE.Write(writer, variant_value.ZeroStateFile)
 	case FamilyParamsSubstrate:
-		writeInt32(writer, 6)
+		writeInt32(writer, 9)
 		FfiConverterSequenceEndpointConfigINSTANCE.Write(writer, variant_value.Rpc)
 		FfiConverterPolicyINSTANCE.Write(writer, variant_value.RpcPolicy)
 		FfiConverterStringINSTANCE.Write(writer, variant_value.Genesis)
@@ -33805,16 +33887,16 @@ func (self SdkErrorPqzAuditorNative) Is(target error) bool {
 	return target == ErrSdkErrorPqzAuditorNative
 }
 
-// A registration step whose gas (regular + state) is above half the chain's block gas limit (owner 2026-11-20): a
-// registration carrying its PQZ key's proof above it goes in two steps, and a step above it alone is refused, nothing
-// sent.
+// A registration step whose gas (regular + state) is above 66 % of the chain's block gas limit (owner 2026-11-20,
+// 2026-12-02): a registration carrying its PQZ key's proof above it goes in two steps, and a step above it alone is
+// refused, nothing sent.
 type SdkErrorGasAboveBlockShare struct {
 	message string
 }
 
-// A registration step whose gas (regular + state) is above half the chain's block gas limit (owner 2026-11-20): a
-// registration carrying its PQZ key's proof above it goes in two steps, and a step above it alone is refused, nothing
-// sent.
+// A registration step whose gas (regular + state) is above 66 % of the chain's block gas limit (owner 2026-11-20,
+// 2026-12-02): a registration carrying its PQZ key's proof above it goes in two steps, and a step above it alone is
+// refused, nothing sent.
 func NewSdkErrorGasAboveBlockShare() *SdkError {
 	return &SdkError{err: &SdkErrorGasAboveBlockShare{}}
 }

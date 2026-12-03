@@ -1,7 +1,7 @@
 # Arbitrum Sepolia (`arbitrum-testnet`)
 
-Public EVM testnet. Row `arbitrum-testnet` of [`chain-uids.json`](../../../chain-uids.json): chain id **421614**, chain_uid
-`0x77194da4010e549a7028a9c3c51c3e277823be6ac7d138d0bb8a70197b5c004c`, network `testnet`. A chain is (chainId, chain_uid) (NET-ALL-22).
+Public EVM testnet. Row `arbitrum-testnet` of [`chain-uids.json`](../../../chain-uids.json): chain id **421614**, genesis hash
+`0x77194da4010e549a7028a9c3c51c3e277823be6ac7d138d0bb8a70197b5c004c`, chain_uid `0xcbd6bf738500ae96a9d80d3103ce60799049ea66ceed469350d28e27e6e2d48f` (derived, NET-ALL-22), network `testnet`.
 
 **EVM tier** ([NET-EVM-20](../../../../../docs/networks/evm.md#NET-EVM-20), owner 2026-11-26): *Tier 3: not yet eligible.* A transaction at most 32 M: `mldsa44`, `mldsa65`, `mldsa87` and PQZ disabled.
 
