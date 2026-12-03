@@ -234,6 +234,7 @@ fn expected_key_hash(env: &Env, kind: u32, kd: &[u8]) -> BytesN<32> {
         0x0102 => "ed25519",
         0x0108 => "secp256k1",
         0x0130 => "mldsa44",
+        0x0134 => "mldsa87",
         _ => "mldsa65",
     };
     let row = json(KINDS)["groups"]
@@ -260,6 +261,7 @@ pub(crate) enum Sk {
     Wa(p256::ecdsa::SigningKey),
     K1(k256::ecdsa::SigningKey),
     Ml(std::boxed::Box<ml_dsa::SigningKey<ml_dsa::MlDsa65>>),
+    Ml87(std::boxed::Box<ml_dsa::SigningKey<ml_dsa::MlDsa87>>),
 }
 
 pub(crate) fn ed(seed: u8) -> Sk {
@@ -271,6 +273,12 @@ fn p256k(seed: u8) -> p256::ecdsa::SigningKey {
 /// An in-test `mldsa65` key: an in-test `msig` of a PQ majority needs a real member signature over its own digest.
 pub(crate) fn ml(seed: u8) -> Sk {
     Sk::Ml(std::boxed::Box::new(ml_dsa::SigningKey::from_seed(
+        &ml_dsa::Seed::from([seed; 32]),
+    )))
+}
+/// An in-test `mldsa87` key (CTR-UA-39): a member of an `msig` and a signer like `ml`.
+pub(crate) fn ml87(seed: u8) -> Sk {
+    Sk::Ml87(std::boxed::Box::new(ml_dsa::SigningKey::from_seed(
         &ml_dsa::Seed::from([seed; 32]),
     )))
 }
@@ -308,6 +316,7 @@ impl Sk {
             Sk::Ed(_) => 0x0102,
             Sk::K1(_) => 0x0108,
             Sk::Ml(_) => 0x0131,
+            Sk::Ml87(_) => 0x0134,
         }
     }
     pub(crate) fn key_data(&self, env: &Env) -> Bytes {
@@ -321,6 +330,7 @@ impl Sk {
             .concat(),
             Sk::K1(k) => k.verifying_key().to_sec1_point(false).as_bytes()[1..].to_vec(),
             Sk::Ml(k) => k.verifying_key().encode().as_slice().to_vec(),
+            Sk::Ml87(k) => k.verifying_key().encode().as_slice().to_vec(),
         };
         b(env, &v)
     }
@@ -341,6 +351,18 @@ impl Sk {
                 let pq = env
                     .crypto()
                     .keccak256(&b(env, &[digest::TAG(env, 0x0131).to_array(), *m].concat()))
+                    .to_array();
+                k.expanded_key()
+                    .sign_deterministic(&pq, &[])
+                    .unwrap()
+                    .encode()
+                    .as_slice()
+                    .to_vec()
+            }
+            Sk::Ml87(k) => {
+                let pq = env
+                    .crypto()
+                    .keccak256(&b(env, &[digest::TAG(env, 0x0134).to_array(), *m].concat()))
                     .to_array();
                 k.expanded_key()
                     .sign_deterministic(&pq, &[])
@@ -573,9 +595,10 @@ fn register_disabled_kind_refused() {
     let relayer = Address::generate(&env);
     let c = deploy(&env, &[relayer.clone()]);
     let (d, none) = (b(&env, &[1; 32]), Bytes::new(&env));
-    // 0x0134 mldsa87, 0x0135 fndsa1024: EVM first (CTR-UA-39 / -40), refused here until their Soroban round; 0x0136 is no kind
+    // 0x0135 fndsa1024: EVM first (CTR-UA-40), refused here until its Soroban round; 0x0136 is no kind. 0x0134 mldsa87 is
+    // enabled (owner 2026-12-03, ARCH-POS-18: `verify_sig_ml_dsa_87`), `register_mldsa87_chain`
     for kind in [
-        0x0001, 0x0011, 0x0012, 0x0109, 0x0114, 0x0134, 0x0135, 0x0136, 0x0140, 0x0142, 0x0143,
+        0x0001, 0x0011, 0x0012, 0x0109, 0x0114, 0x0135, 0x0136, 0x0140, 0x0142, 0x0143,
     ] {
         for r in [None, Some(relayer.clone())] {
             assert_eq!(
@@ -587,12 +610,81 @@ fn register_disabled_kind_refused() {
     }
     // their portable.json rows, which every language reads (the digests: `portable_digests_match_portable_json`, the record
     // tests): the same refusal for the valid registration, with or without a relayer
-    for name in ["mldsa87", "fndsa1024"] {
+    for name in ["fndsa1024"] {
         let row = portable(&env, name);
         for r in [None, Some(relayer.clone())] {
             assert_eq!(err(row.tried_by(&c, &r)), Error::KindDisabled, "{name}");
         }
     }
+}
+
+/// `mldsa87` (0x0134, CTR-UA-39) is a `Chain` kind (owner 2026-12-03, ARCH-POS-18: Protocol 30's `verify_sig_ml_dsa_87`): its
+/// `portable.json` row registers, verified by the chain whatever the relayer; a PQ holder, so the KEM and PQZ attributes of
+/// `ua_portable_kem_from_vectors` / `ua_portable_set_pqz_key_from_vectors` take it.
+#[test]
+fn register_mldsa87_chain() {
+    let env = new_env();
+    let relayer = Address::generate(&env);
+    let c = deploy(&env, &[relayer.clone()]);
+    let row = portable(&env, "mldsa87");
+    let ua = row.on_by(&c, &Some(relayer));
+    assert_eq!(ua, row.ua);
+    let rec = c.record_of(&ua).unwrap();
+    assert!(rec.signable && rec.pop_checked == Checked::Chain && c.receivable(&ua));
+    assert_eq!(c.ua_count(&0x0134), 1);
+    assert_eq!(
+        c.kem_key_of(&ua).unwrap().0,
+        0,
+        "a KEM holder: its row's key at version 0"
+    );
+    assert_eq!(
+        c.key_owner(&expected_key_hash(&env, 0x0134, &vecu8(&row.kd))),
+        Some(ua.clone())
+    );
+    // the `pop` is the chain's check: one byte off is refused (a host error), and so is a `pop` of the other ML-DSA kinds
+    let (env, c) = setup();
+    let mut bad = portable(&env, "mldsa87");
+    let mut p = vecu8(&bad.pop);
+    p[100] ^= 1;
+    bad.pop = b(&env, &p);
+    assert!(bad.tried(&c).is_err());
+    let mut short = portable(&env, "mldsa87");
+    short.pop = short.pop.slice(0..3309);
+    assert_eq!(short.refused(&c), Error::Pop);
+}
+
+/// A PQ-eligible `msig` of one `mldsa87` member (CTR-UA-39 Q5: a member on Soroban since its round): its `pop` and a signature
+/// are the member's ML-DSA-87 signatures, checked by the chain.
+#[test]
+fn msig_mldsa87_member() {
+    let (env, c) = setup();
+    let q = ml87(31);
+    q.register(&env, &c);
+    let m = msig(&env, 1, &[(0x0134, q.ua(&env).to_array(), 1)]);
+    let rd = reg_digest(&env, &m.ua, 0x0120);
+    let pop = member_sigs(&env, &[m.slot(&env, &q, PURPOSE_POP_V2, &rd)]);
+    assert_eq!(m.register(&env, &c, &pop), m.ua);
+    let rec = c.record_of(&m.ua).unwrap();
+    assert!(rec.signable && rec.pop_checked == Checked::Chain);
+    m.accepted_by(&env, &c, &[&q]);
+    let d = n(&env, [0x72; 32]);
+    let s = m.slot(&env, &q, PURPOSE_METATX, &d);
+    c.require_authorized(
+        &m.ua,
+        &n(&env, PURPOSE_METATX),
+        &d,
+        &msig_auth(&env, &[s.clone()]),
+    );
+    let mut bad = s;
+    bad.2[7] ^= 1;
+    assert!(c
+        .try_require_authorized(
+            &m.ua,
+            &n(&env, PURPOSE_METATX),
+            &d,
+            &msig_auth(&env, &[bad])
+        )
+        .is_err());
 }
 
 /// T3's `register_attrs_refused_4b` under the UA-8 rule: PQZ / KEM attributes register on a holder; on a non-holder, and a
@@ -660,13 +752,13 @@ fn key_hash_unique() {
     let mut seen = 0;
     for r in json(KINDS)["valid"].as_array().unwrap() {
         let kind = kind_of(&r["kind"]);
-        if [0x0100, 0x0101, 0x0102, 0x0108, 0x0130, 0x0131].contains(&kind) {
+        if [0x0100, 0x0101, 0x0102, 0x0108, 0x0130, 0x0131, 0x0134].contains(&kind) {
             let kh = crate::key_hash(&env, kind, &b(&env, &hx(&r["keyData"]))).unwrap();
             assert_eq!(kh.to_array().to_vec(), hx(&r["keyHash"]), "{}", r["name"]);
             seen += 1;
         }
     }
-    assert!(seen >= 6);
+    assert!(seen >= 7);
     // One P-256 key, two kinds (same group, same x): the second is `KeyInUse`.
     let (p, w) = (Sk::P256(p256k(9)), Sk::Wa(p256k(9)));
     let ua = p.register(&env, &c);
@@ -694,7 +786,11 @@ fn key_data_invalid_rows_refused() {
     let mut keydata = 0;
     for r in json(KINDS)["invalid"].as_array().unwrap() {
         let kind = kind_of(&r["kind"]);
-        if ![0x0100, 0x0101, 0x0102, 0x0108, 0x0120, 0x0130, 0x0131].contains(&kind) {
+        if ![
+            0x0100, 0x0101, 0x0102, 0x0108, 0x0120, 0x0130, 0x0131, 0x0134,
+        ]
+        .contains(&kind)
+        {
             continue;
         }
         let kd = hx(&r["keyData"]);
@@ -738,7 +834,7 @@ fn key_data_invalid_rows_refused() {
             keydata += 1;
         }
     }
-    assert!(keydata >= 55, "{keydata}");
+    assert!(keydata >= 58, "{keydata}"); // + mldsa87's three length rows
 }
 
 #[test]
@@ -780,11 +876,11 @@ fn msig_member_unknown_refused() {
         err(c.try_register_msig(&m.s, &no_attrs(&env), &pop, &Bytes::new(&env), &None)),
         Error::MemberUnknown
     );
-    // mldsa87 (0x0134, CTR-UA-39 Q5): no member kind on Soroban until its round, so the layout refuses it
+    // mldsa87 (0x0134, CTR-UA-39 Q5) is a member kind since its Soroban round: an unregistered one is unknown, not `KeyData`
     let m = msig(&env, 1, &[(0x0134, [0x77; 32], 1)]);
     assert_eq!(
         err(c.try_register_msig(&m.s, &no_attrs(&env), &pop, &Bytes::new(&env), &None)),
-        Error::KeyData
+        Error::MemberUnknown
     );
     // fndsa1024 (0x0135, CTR-UA-40) the same
     let m = msig(&env, 1, &[(0x0135, [0x77; 32], 1)]);
@@ -1266,7 +1362,7 @@ fn require_authorized_each_kind_and_purpose() {
         .iter()
         .map(|nm| derived(SIGNATURES, "derived", nm))
         .chain(
-            ["mldsa44", "mldsa65"]
+            ["mldsa44", "mldsa65", "mldsa87"]
                 .iter()
                 .map(|nm| derived(PQ_SIGNATURES, "kinds", nm)),
         )
@@ -1311,6 +1407,7 @@ fn require_authorized_each_kind_and_purpose() {
         Sk::P256(p256k(12)),
         ed(13),
         Sk::K1(k1(14)),
+        ml87(15),
     ] {
         let ua = s.register(&env, &c);
         let d = n(&env, [0x71; 32]);

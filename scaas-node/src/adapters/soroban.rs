@@ -2650,11 +2650,12 @@ fn sim_data(
 /// The `msig` kind.
 const MSIG: u16 = 0x0120;
 
-/// U8S-D8's `Chain` kinds. Every other kind goes through `check_*`, so a kind this table does not know fails closed.
+/// U8S-D8's `Chain` kinds (`mldsa87` 0x0134 since owner 2026-12-03). Every other kind goes through `check_*`, so a kind this
+/// table does not know fails closed.
 fn chain_kind(kind: u16) -> bool {
     matches!(
         kind,
-        0x0100 | 0x0101 | 0x0102 | 0x0108 | MSIG | 0x0130 | 0x0131
+        0x0100 | 0x0101 | 0x0102 | 0x0108 | MSIG | 0x0130 | 0x0131 | 0x0134
     )
 }
 
@@ -3772,14 +3773,13 @@ mod tests {
     }
 
     /// U8S-D8's `Chain` kinds are the Soroban registry's own register gate (`ua-registry` `register_record`), both directions;
-    /// `mldsa87` (0x0134, CTR-UA-39 Q5) stays out until its Soroban round, so its records fail closed through `check_*`.
+    /// `mldsa87` (0x0134, CTR-UA-39) is one since its Soroban round (owner 2026-12-03, ARCH-POS-18: `verify_sig_ml_dsa_87`).
     #[test]
-    fn chain_kind_is_the_registry_gate_without_mldsa87() {
-        let registry = [0x0100, 0x0101, 0x0102, 0x0108, MSIG, 0x0130, 0x0131];
+    fn chain_kind_is_the_registry_gate() {
+        let registry = [0x0100, 0x0101, 0x0102, 0x0108, MSIG, 0x0130, 0x0131, 0x0134];
         for kind in 0x0001..=0x0150u16 {
             assert_eq!(chain_kind(kind), registry.contains(&kind), "{kind:#06x}");
         }
-        assert!(!chain_kind(0x0134));
     }
 
     /// `fndsa1024` (0x0135, CTR-UA-40) stays out of the Soroban gate too until its Soroban round (EVM first): a record of it fails
