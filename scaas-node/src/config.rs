@@ -47,7 +47,8 @@ pub struct Config {
 /// nobody serves. The node holds no verifier key and signs nothing.
 #[derive(Debug, Clone, Deserialize, PartialEq, Eq)]
 pub struct PqzVerifierCfg {
-    /// Base URLs of PQZ verifiers (off-chain), asked in order; empty: a job without `pqz_verdict` is `PQZ_VERDICT_MISSING`.
+    /// Base URLs of PQZ verifiers (off-chain), asked in order; empty: a job without `pqz_verdict` waits, `queued`
+    /// `PQZ_VERDICT_MISSING` with zero sends, to its deadline (NODE-JOB-22).
     #[serde(default)]
     pub endpoints: Vec<String>,
     /// Refuse shield and wrap-shield jobs into an `OFFCHAIN` token whose verifier is revoked or that no endpoint serves
