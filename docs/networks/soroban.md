@@ -326,8 +326,11 @@ code).
 `ContractData{contract: from, key: LedgerKeyNonce{nonce}, Temporary}`): present ⇒ `Some(true)`; for `pay` also
 `ref_used(from, pay_ref)`. An auth entry consumed by someone else (a dust-fill attacker, a stranger's `pay`, or the
 subject itself) makes the job `consumed`, not `dead`/`reverted`, so the client never asks the payer to re-sign an op
-that already ran ([NODE-LANE-09](../node/submit-lanes.md#NODE-LANE-09)). SPECIFIED (as built the default `Ok(None)`,
-`adapter.rs:127-129`). Test: an auth entry already submitted by someone else ⇒ job `consumed`.
+that already ran ([NODE-LANE-09](../node/submit-lanes.md#NODE-LANE-09)). **BUILT**: a `ua_metatx` reads its UA's lane, pay ref or
+accepted slot (spec §9.3); a `signed_op` (round `soroban-ua-gaps`, `signed_op_consumed`) reads the nonce entry of `op.from` at the
+payload's nonce on the first endpoint, and for a `pay` root on a token of the chain also `ref_used(from, pay_ref)`; an answer with no
+`latestLedger` is no conclusion (back in the queue), a job that does not parse is unknown. Test
+(`op_consumed_signed_op_reads_the_host_nonce`): an auth entry already submitted by someone else ⇒ `consumed` (`revert_verdict`).
 
 <a id="NET-SOR-08"></a>**NET-SOR-08** — **A Soroban token address is a per-family string.** The token configuration
 holds the address as the family's own string (`TokenCfg.address`, `config.rs:302-306`) and `index_step` passes it

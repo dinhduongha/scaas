@@ -30,7 +30,7 @@ use stellar_xdr::{
     Int256Parts, InvokeContractArgs, InvokeHostFunctionOp, LedgerEntry, LedgerEntryData, LedgerKey,
     LedgerKeyAccount, LedgerKeyConfigSetting, LedgerKeyContractData, Limits, Memo, MuxedAccount,
     Operation, OperationBody, Preconditions, PublicKey, ReadXdr, ScAddress, ScMap, ScMapEntry,
-    ScString, ScSymbol, ScVal, ScVec, SequenceNumber, Signature, SignatureHint,
+    ScNonceKey, ScString, ScSymbol, ScVal, ScVec, SequenceNumber, Signature, SignatureHint,
     SorobanAddressCredentials, SorobanAuthorizationEntry, SorobanAuthorizedFunction,
     SorobanAuthorizedInvocation, SorobanCredentials, SorobanTransactionData,
     SorobanTransactionDataExt, TimeBounds, TimePoint, Transaction, TransactionEnvelope,
@@ -647,6 +647,52 @@ impl SorobanAdapter {
     ) -> Result<Option<ScVal>> {
         let (value, restore) = self.sim_view(contract, f, args, true).await?;
         Ok(value.filter(|_| !restore))
+    }
+
+    /// NET-SOR-12 for a `signed_op`: the host writes the nonce entry of `op.from` (`ContractData{contract: from, key:
+    /// LedgerKeyNonce{nonce}, Temporary}`) when anyone submits the auth entry, so present ⇒ consumed; a token `pay` root also reads
+    /// `ref_used(from, pay_ref)` on a token of the chain (the same payer paid that ref under another signature). The first endpoint's
+    /// answer only; one with no `latestLedger` is an `Err` (no conclusion). A job that does not parse is unknown.
+    async fn signed_op_consumed(&self, op: &Value) -> Result<Option<bool>> {
+        let Ok((entry, call)) = auth_entry(op) else {
+            return Ok(None);
+        };
+        let SorobanCredentials::Address(c) = &entry.credentials else {
+            return Ok(None);
+        };
+        let k = LedgerKey::ContractData(LedgerKeyContractData {
+            contract: c.address.clone(),
+            key: ScVal::LedgerKeyNonce(ScNonceKey { nonce: c.nonce }),
+            durability: ContractDataDurability::Temporary,
+        })
+        .to_xdr_base64(Limits::none())?;
+        let r = self.rpc("getLedgerEntries", json!({"keys": [k]})).await?;
+        if r.get("latestLedger").is_none() {
+            bail!("getLedgerEntries without latestLedger: {r}");
+        }
+        if r["entries"].get(0).is_some() {
+            return Ok(Some(true));
+        }
+        let a = call.args.as_slice();
+        if call.function_name.0.as_slice() == b"pay"
+            && a.len() == 5
+            && self.relay_fee.token(&call.contract_address)
+        {
+            return Ok(
+                match self
+                    .view_or_unknown(
+                        &call.contract_address,
+                        "ref_used",
+                        vec![a[0].clone(), a[3].clone()],
+                    )
+                    .await?
+                {
+                    Some(ScVal::Bool(b)) => Some(b),
+                    _ => None,
+                },
+            );
+        }
+        Ok(Some(false))
     }
 
     /// `view` for `op_consumed`: a view the host refuses says nothing about the op, so the answer is unknown. As a failed read the job
@@ -1273,8 +1319,14 @@ impl ChainAdapter for SorobanAdapter {
     /// mandate's `paid(pay_ref)`), or the UA's lane past the job's nonce (`ua_nonce(ua, lane) > nonce`; a mandate owner
     /// entry reads `owner()` first), or a slot accepted (`member_accepted`). A view that needs a restore or that the host refuses, a
     /// native signer, or a job without a lane is unknown.
-    /// `signed_op` jobs keep the host's random nonces: unknown.
+    /// A `signed_op` (or no kind): [`Self::signed_op_consumed`].
     async fn op_consumed(&self, job: &Job) -> Result<Option<bool>> {
+        if matches!(job.kind.as_deref(), None | Some("signed_op")) {
+            return match job.op.as_ref() {
+                Some(op) => self.signed_op_consumed(op).await,
+                None => Ok(None),
+            };
+        }
         if job.kind.as_deref() != Some("ua_metatx") {
             return Ok(None);
         }
@@ -6887,6 +6939,8 @@ mod tests {
         passphrase: &'static str,
         /// `getTransaction` asks (scaas-rpc T15b).
         tx_reads: u32,
+        /// The host's nonce entries that exist, each `(address, nonce)` (NET-SOR-12).
+        nonces: Vec<(ScAddress, i64)>,
     }
 
     impl Default for Net {
@@ -6901,6 +6955,7 @@ mod tests {
                 executable: Some(ContractExecutable::Wasm(Hash(MANDATE_WASM))),
                 passphrase: "x",
                 tx_reads: 0,
+                nonces: vec![],
             }
         }
     }
@@ -6943,6 +6998,18 @@ mod tests {
                                     entries.extend(e.map(|e| e.to_xdr_base64(Limits::none()).unwrap()));
                                 }
                                 (LedgerKey::ConfigSetting(_), l) => entries.extend(l.map(bandwidth)),
+                                (LedgerKey::ContractData(k), _) if matches!(k.key, ScVal::LedgerKeyNonce(_)) => {
+                                    let ScVal::LedgerKeyNonce(n) = &k.key else { unreachable!() };
+                                    if net.nonces.contains(&(k.contract.clone(), n.nonce)) {
+                                        entries.push(LedgerEntryData::ContractData(ContractDataEntry {
+                                            ext: stellar_xdr::ExtensionPoint::V0,
+                                            contract: k.contract.clone(),
+                                            key: k.key.clone(),
+                                            durability: ContractDataDurability::Temporary,
+                                            val: ScVal::Void,
+                                        }).to_xdr_base64(Limits::none()).unwrap());
+                                    }
+                                }
                                 (LedgerKey::ContractData(k), _) => entries.extend(net.executable.clone().map(|e| instance(&k.contract, e))),
                                 (LedgerKey::Account(k), _) => {
                                     let AccountId(PublicKey::PublicKeyTypeEd25519(Uint256(pk))) = k.account_id;
@@ -7251,6 +7318,73 @@ mod tests {
             None,
             "not the router"
         );
+    }
+
+    /// NET-SOR-12 for a `signed_op`: the host's nonce entry of `op.from` at the payload's nonce present ⇒ consumed, by anyone; a token
+    /// `pay` root also reads `ref_used(from, pay_ref)` on a registered token. So an auth entry already submitted by someone else makes the
+    /// refused job `consumed` (`revert_verdict`), not `dead`. A failed read is an `Err` (fail closed); a job that does not parse is unknown.
+    #[tokio::test]
+    async fn op_consumed_signed_op_reads_the_host_nonce() {
+        let used = Arc::new(Mutex::new(false));
+        let u2 = used.clone();
+        let answer: Answer = Arc::new(move |c| match c.function_name.0.as_slice() {
+            b"ref_used" => {
+                assert_eq!(
+                    (c.args[0].clone(), c.args[1].clone()),
+                    (addr(FROM), byt(&[3; 32]))
+                );
+                view_ok(ScVal::Bool(*u2.lock().unwrap()))
+            }
+            f => panic!("{}", String::from_utf8_lossy(f)),
+        });
+        let (a, calls, net) = spend_adapter(answer, Net::default(), false).await;
+        let job = |v: Value| -> Job { serde_json::from_value(v).unwrap() };
+        let pay = job(signed_on(7, CONTRACT, "pay"));
+        let on_dex = job(signed_on(8, DEX, "pay"));
+        assert_eq!(a.op_consumed(&pay).await.unwrap(), Some(false));
+        assert_eq!(a.op_consumed(&on_dex).await.unwrap(), Some(false));
+        let asked = |c: &Arc<Mutex<Vec<String>>>| {
+            c.lock()
+                .unwrap()
+                .iter()
+                .filter(|f| *f == "ref_used")
+                .count()
+        };
+        assert_eq!(asked(&calls), 1, "ref_used on the registered token only");
+        // someone else submitted the auth entry: the host wrote `from`'s nonce 42
+        net.lock().unwrap().nonces = vec![(sc(FROM), 42)];
+        for j in [&pay, &on_dex] {
+            assert_eq!(a.op_consumed(j).await.unwrap(), Some(true));
+            assert!(matches!(
+                a.revert_verdict(j, "HostError: Error(Auth, ExistingValue)".into())
+                    .await,
+                crate::guard::Verdict::Consumed(None)
+            ));
+        }
+        net.lock().unwrap().nonces = vec![(sc(FROM), 41), (sc(WALLET), 42)];
+        assert_eq!(
+            a.op_consumed(&pay).await.unwrap(),
+            Some(false),
+            "another nonce, another address"
+        );
+        // the same `from` paid the same ref under another signature
+        *used.lock().unwrap() = true;
+        assert_eq!(a.op_consumed(&pay).await.unwrap(), Some(true));
+        assert!(matches!(
+            a.revert_verdict(&pay, "x".into()).await,
+            crate::guard::Verdict::Consumed(None)
+        ));
+        assert_eq!(a.op_consumed(&on_dex).await.unwrap(), Some(false));
+        // a read with no answer: no conclusion
+        net.lock().unwrap().no_entries_result = true;
+        assert!(a.op_consumed(&pay).await.is_err());
+        assert!(matches!(
+            a.revert_verdict(&pay, "x".into()).await,
+            crate::guard::Verdict::Requeue(_)
+        ));
+        net.lock().unwrap().no_entries_result = false;
+        let bad = job(json!({"id": 9, "kind": "signed_op", "op": {}}));
+        assert_eq!(a.op_consumed(&bad).await.unwrap(), None);
     }
 
     /// CTR-ACC-07: a delegate job refused `StaleEpoch` (mandate error #13) names the current `epoch(token)`, re-read
