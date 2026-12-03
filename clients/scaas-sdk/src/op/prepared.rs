@@ -94,6 +94,9 @@ pub(crate) struct Typed {
     pub signed: Option<(Value, u16)>,
     /// an order row's closing fact: the contract, the event and the order hash (plan T17)
     pub fact: Option<([u8; 20], &'static str, [u8; 32])>,
+    /// an `OFFCHAIN` PQZ debit's verdict request (`PqzVerdictRequest` as JSON), asked by `submit` after the write ahead
+    /// (CTR-PQZ-81, CLI-SDK-10); `None` on every other operation
+    pub verdict: Option<Value>,
 }
 
 impl Typed {
@@ -377,39 +380,106 @@ impl Prepared {
     }
 }
 
+/// What `prepare` reads from the chain (CLI-SDK-10's order; core-l0 T5a): the lane's next nonce where the message names none,
+/// and the chain's time. A decrypting operation takes it before the facade's prove call ([`Op::reads`]) and builds offline after
+/// it ([`Op::build`]); every other operation does both in [`Op::prepare_signed`].
+pub(crate) struct Reads {
+    nonce: Option<U256>,
+    now: u64,
+}
+
+impl Reads {
+    /// The lane's next nonce read (`None`: no lane was asked).
+    pub(crate) fn nonce(&self) -> Option<U256> {
+        self.nonce
+    }
+}
+
+/// The lane a nonce is read on: the contract, the subject's id bytes, the batch and a governance target.
+pub(crate) type Lane<'a> = ([u8; 20], &'a [u8], U256, Option<[u8; 20]>);
+
 impl Op {
     /// [`Op::prepare_signed`] of an operation this SDK signs.
     pub(crate) async fn prepare(sdk: &Arc<Sdk>, d: Draft) -> Result<Arc<Prepared>, SdkError> {
         Op::prepare_signed(sdk, d, None).await
     }
 
-    /// Builds and keeps a [`Prepared`] (spec §13.1): the lane's nonce and the chain's time read, the typed data and its check
-    /// built by `scaas-ua`, every field listed for review. `WalletLocked`: the signer's seed is locked; `Argument`: a field the
-    /// struct refuses.
+    /// Builds and keeps a [`Prepared`] (spec §13.1): the lane's nonce and the chain's time read ([`Op::reads`]), then the typed
+    /// data and its check built by `scaas-ua` offline ([`Op::build`]). `WalletLocked`: the signer's seed is locked;
+    /// `Argument`: a field the struct refuses.
     pub(crate) async fn prepare_signed(
         sdk: &Arc<Sdk>,
         d: Draft,
         signed: Option<(Value, u16)>,
     ) -> Result<Arc<Prepared>, SdkError> {
-        let (chain_profile, chain_id, pool) = evm(sdk, &d.chain)?;
+        // an order (`UAWrapOrder`) has `from`, `batch` and `validUntil` but its nonce is an order lane's (`minNonce`, signed
+        // as given), not an envelope lane's: no lane is read or checked for it
+        let lane = match envelope(&d.message).filter(|_| d.name != "UAWrapOrder") {
+            Some(e) if e.get("nonce").is_none() => Some((
+                super::unhex(
+                    e.get("from")
+                        .and_then(Value::as_str)
+                        .ok_or(SdkError::Argument)?,
+                )?,
+                dec(e.get("batch").ok_or(SdkError::Argument)?)?,
+            )),
+            _ => None,
+        };
+        let target = super::gov_target(&d.message);
+        let lane = lane
+            .as_ref()
+            .map(|(from, batch)| (d.contract, from.as_slice(), *batch, target));
+        let r = Op::reads(sdk, &d.chain, d.kind, &d.signer, lane).await?;
+        Op::build(sdk, d, signed, r, None)
+    }
+
+    /// The read half of `prepare` (CLI-SDK-10's order): the chain profile's refusals of the kind and the signer, a locked seed,
+    /// then the lane's next nonce (when `lane` names one) and the chain's time. Nothing of it depends on a decryption.
+    pub(crate) async fn reads(
+        sdk: &Arc<Sdk>,
+        chain: &str,
+        kind: &str,
+        signer: &KeyRef,
+        lane: Option<Lane<'_>>,
+    ) -> Result<Reads, SdkError> {
+        let (chain_profile, _, pool) = evm(sdk, chain)?;
         // a kind the chain profile disables (owner 2026-11-22): a PQZ operation, a UA signer of that kind
-        if d.kind == "pqz" {
+        if kind == "pqz" {
             super::kind_enabled(&chain_profile, "pqz")?;
         }
-        if let KeyRef::Ua { kind, .. } = &d.signer {
+        if let KeyRef::Ua { kind, .. } = signer {
             super::ua_kind_enabled(&chain_profile, *kind)?;
         }
         // a locked seed refuses before any read (an `msig`'s slot keys are opened when it signs)
-        if !matches!(d.signer, KeyRef::Msig { .. } | KeyRef::Signed { .. }) {
-            drop(super::key_opened(sdk, &d.signer).await?);
+        if !matches!(signer, KeyRef::Msig { .. } | KeyRef::Signed { .. }) {
+            drop(super::key_opened(sdk, signer).await?);
         }
+        let nonce = match lane {
+            Some((contract, from, batch, target)) => {
+                Some(lane_nonce(&pool, Address::from(contract), kind, from, batch, target).await?)
+            }
+            None => None,
+        };
+        let (_, now) = super::head(&pool).await?;
+        Ok(Reads { nonce, now })
+    }
+
+    /// The offline half of `prepare` (spec §13.1): the typed data and its check built by `scaas-ua` from the draft and the read
+    /// half's values `r`, every field listed for review; no request. `verdict`: an `OFFCHAIN` PQZ debit's verdict request,
+    /// asked by `submit` (CTR-PQZ-81). `Argument`: a field the struct refuses.
+    pub(crate) fn build(
+        sdk: &Arc<Sdk>,
+        d: Draft,
+        signed: Option<(Value, u16)>,
+        r: Reads,
+        verdict: Option<Value>,
+    ) -> Result<Arc<Prepared>, SdkError> {
+        let (chain_profile, chain_id, _) = evm(sdk, &d.chain)?;
         let uid: [u8; 32] = super::unhex(&chain_profile.chain_uid)?
             .try_into()
             .map_err(|_| SdkError::Argument)?;
         let mut message = d.message;
         let mut lane = None;
-        // an order (`UAWrapOrder`) has `from`, `batch` and `validUntil` but its nonce is an order lane's (`minNonce`, signed
-        // as given), not an envelope lane's: no lane is read or checked for it
         if let Some(e) = envelope(&message).filter(|_| d.name != "UAWrapOrder") {
             let from = super::unhex(
                 e.get("from")
@@ -419,24 +489,14 @@ impl Op {
             let batch = dec(e.get("batch").ok_or(SdkError::Argument)?)?;
             let nonce = match e.get("nonce") {
                 Some(n) => dec(n)?,
-                None => {
-                    lane_nonce(
-                        &pool,
-                        Address::from(d.contract),
-                        d.kind,
-                        &from,
-                        batch,
-                        super::gov_target(&message),
-                    )
-                    .await?
-                }
+                None => r.nonce().ok_or(SdkError::Internal)?,
             };
             if let Some(e) = envelope_mut(&mut message) {
                 e.insert("nonce".into(), Value::String(nonce.to_string()));
             }
             lane = Some((from, batch, nonce));
         }
-        let (_, now) = super::head(&pool).await?;
+        let now = r.now;
         // the struct's primary type: the row's name, but for `UAPqzRollOver`, signed as the PQZ domain's `UARollOver` (scaas-ua
         // `scaas_typed_data`: the domain named picks the row)
         let primary = if d.name == "UAPqzRollOver" {
@@ -624,6 +684,7 @@ impl Op {
                 target: d.target,
                 signed,
                 fact,
+                verdict,
             },
         });
         let mut table = sdk.prepared.lock().unwrap_or_else(PoisonError::into_inner);

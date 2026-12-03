@@ -44,8 +44,8 @@ abstract class Confidential implements RustOpaqueInterface {
   /// Prepares `UAPqzTransferSingle` (spec §9.2): the holder's words and the recipient's (and the auditor's) current key read at
   /// the final block, the proof by the facade, `PqzAuth` signed by `submit` first. `WalletLocked`, `ChainUnknown`,
   /// `ChainProfileMismatch`, `TokenUncatalogued`, `PqzOpeningUnsupported`, `PqzSetMismatch`, `LegKeyMismatch`,
-  /// `ReceiverUnregistered`, `VerdictRefused` (an `OFFCHAIN` token), `Argument` (a word set the facade refuses, a balance
-  /// below the amount and fee), the pool's codes.
+  /// `ReceiverUnregistered`, `Argument` (a word set the facade refuses, a balance below the amount and fee), the pool's codes.
+  /// An `OFFCHAIN` token's verdict is `submit`'s (`VerdictRefused` there).
   Future<ArcPrepared> preparePqzTransfer({required PqzTransfer r});
 
   /// Prepares `UAPqzTransferSingleCompact`: as [`Self::prepare_pqz_transfer`], commit-reveal (`HASH`) on every token.

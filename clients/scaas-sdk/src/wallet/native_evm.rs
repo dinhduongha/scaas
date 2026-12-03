@@ -193,6 +193,7 @@ impl Wallet {
                     members: None,
                     ended_at: None,
                     fact: None,
+                    verdict: None,
                     basis: None,
                     message: serde_json::Value::Null,
                 };

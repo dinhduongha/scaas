@@ -5,14 +5,13 @@
 //! `namedCall` and must give the digest `scaas-ua`'s typed data gives (two builders, one digest, else `Internal`). The Zether UA
 //! (`KeyRef::Ua { kind: 0x0141, index: 0 }`) signs through `scaas-ua`'s `sign_scaas` (its check first) by [`ZetherSigner`],
 //! which signs only the digest `submit` approved. The plaintext amount and recipient are reviewed as `Request` fields: the
-//! signed struct holds them encrypted. UNAUDITED.
+//! signed struct holds them encrypted. The order (CLI-SDK-10, core-l0 T5a): every request of a proof's `prepare` (the words,
+//! the lane's nonce, the chain's time: [`Op::reads`]) precedes the facade's prove call; after it the operation is built
+//! offline ([`Op::build`]) and nothing is sent. UNAUDITED.
 use super::{at, call, handle, read, set, ZETHER_KIND};
-use crate::op::{
-    addr20, dec, evm, field, hex, lane_nonce, unhex, Draft, KeyRef, Op, Prepared, Source,
-};
+use crate::op::{addr20, dec, evm, field, hex, unhex, Draft, KeyRef, Op, Prepared, Source};
 use crate::wallet::Envelope;
 use crate::SdkError;
-use alloy::primitives::Address;
 use scaas_ua::facade::zether::ZetherKey;
 use scaas_ua::wallet::{SignRequest, Signer};
 use serde_json::{json, Map, Value};
@@ -769,7 +768,7 @@ impl super::Confidential {
             .spawn(async move {
                 let key = handle(&sdk, &p.seed, p.account)?;
                 let (y, ua) = (key.1.y(), key.1.ua());
-                let (chain_profile, chain_id, pool) = evm(&sdk, &p.chain)?;
+                let (chain_profile, chain_id, _) = evm(&sdk, &p.chain)?;
                 let t = addr20(&p.token.to_ascii_lowercase())?;
                 let mut others = p.others;
                 let mut amounts = vec![];
@@ -800,7 +799,16 @@ impl super::Confidential {
                 let r = read::zether(&sdk, &p.chain, &p.token, Some(&y), ua, &others).await?;
                 let e = &p.envelope;
                 let batch = dec(&json!(p.batch))?;
-                let nonce = lane_nonce(&pool, Address::from(t), "zether", &ua, batch, None).await?;
+                // the read half last (CLI-SDK-10's order, core-l0 T5a): the nonce and the chain's time, before the facade
+                // proves; after it the operation is built offline
+                let signer = KeyRef::Ua {
+                    seed: p.seed.clone(),
+                    kind: ZETHER_KIND,
+                    account: p.account,
+                    index: 0,
+                };
+                let reads = Op::reads(&sdk, &p.chain, "zether", &signer, Some((t, &ua, batch, None))).await?;
+                let nonce = reads.nonce().ok_or(SdkError::Internal)?;
                 // canonical (an unbound relayer / fee recipient is 0, `MetaTxLib.canon`): what the binding is taken over
                 let bound = |bit: u32, a: &Option<String>| {
                     if e.mode & bit != 0 {
@@ -861,12 +869,7 @@ impl super::Confidential {
                     contract: t,
                     message: at(&built, &["message"])?.clone(),
                     extra: json!({}),
-                    signer: KeyRef::Ua {
-                        seed: p.seed,
-                        kind: ZETHER_KIND,
-                        account: p.account,
-                        index: 0,
-                    },
+                    signer,
                     expect: None,
                     review: p.review,
                     touched: p.touched,
@@ -877,7 +880,7 @@ impl super::Confidential {
                     key_index: alloy::primitives::U256::ZERO,
                     target: None,
                 };
-                let prepared = Op::prepare(&sdk, d).await?;
+                let prepared = Op::build(&sdk, d, None, reads, None)?;
                 // the facade's typed digest and scaas-ua's are one
                 if prepared.id() != digest {
                     return Err(SdkError::Internal);

@@ -1038,7 +1038,7 @@ fn verifier_answers(body: &Value) -> (u16, Value) {
 }
 
 /// A fake holding B (index 1: 257 units at key version 0) and A (index 0, its current key version 1), a gateway, the PQZ
-/// token's domain, the debits' gas rows. `offchain`: the token verifies off chain (`pqzVerifyMode` 1, scope 0), each holder's
+/// token's domain, the debits' gas rows. `offchain`: the token verifies off chain (`pqzVerifyMode` 1, the token's scope), each holder's
 /// scoped record holding its key, the verifier of index 7 named and answering from what it is sent.
 async fn debit_setup(offchain: bool) -> (Arc<Sdk>, String, Fake, W, W, Arc<MemoryStore>) {
     let c = fake();
@@ -1087,13 +1087,17 @@ async fn debit_setup(offchain: bool) -> (Arc<Sdk>, String, Fake, W, W, Arc<Memor
             .insert(TOKEN.into(), ("SCaaS PqzToken".into(), uid()));
     }
     if offchain {
+        // `pqzVerifyMode` 1 and `pqzOwnKey` 1 (the token's own scope, CTR-PQZ-37; XPQZ2-2: a shared-scope token has the
+        // opening, which the SDK refuses)
         let mut slot0 = [0u8; 32];
         slot0[32 - 22 - 1] = 1;
+        slot0[32 - 24 - 1] = 1;
         put(&c, TOKEN, &root(), &slot0);
         for (ua, r) in [(&a, row("A v1")), (&b, row("B:"))] {
             let q = &r["request"];
             let v = q["keyVersion"].as_u64().unwrap();
-            let scope = [0u8; 32];
+            let mut scope = [0u8; 32];
+            scope[12..].copy_from_slice(&a20(TOKEN));
             put(
                 &c,
                 REGISTRY,
@@ -1488,7 +1492,7 @@ async fn pqz_unshield_pairs() {
 
 /// The verifier-mode token (round 3f): the facade's statement is the one the verifier sees and the holder's `pqzAuth` signs
 /// (its header words, `bodyHash` over its body, `proofHash` over the proof), the arguments are its parts, the envelope word the binding folded by the
-/// form, and the checked verdict is attached.
+/// form, and the checked verdict is attached (at `submit`: CTR-PQZ-81, core-l0 T5a).
 #[tokio::test(flavor = "multi_thread")]
 async fn pqz_auth_attached_by_the_facade() {
     use scaas_ua::facade::pqz::{
@@ -1500,6 +1504,8 @@ async fn pqz_auth_attached_by_the_facade() {
         .prepare_pqz_transfer(transfer(&seed, &a, "100"))
         .await
         .unwrap();
+    let (m, d) = auth_of(&p);
+    let (_, op) = relay(&s, &c, &store, p).await;
     let asked = c.lock().unwrap().verdict_bodies.clone();
     assert_eq!(
         asked.len(),
@@ -1508,7 +1514,6 @@ async fn pqz_auth_attached_by_the_facade() {
     );
     let body: Value = serde_json::from_str(&asked[0]).unwrap();
     let stmt = unhex(body["statement"].as_str().unwrap());
-    let (m, d) = auth_of(&p);
     assert_eq!(
         m["bodyHash"].as_str(),
         Some(hx(&keccak256(&stmt[640..])).as_str()),
@@ -1535,7 +1540,6 @@ async fn pqz_auth_attached_by_the_facade() {
             "{k}"
         );
     }
-    let (_, op) = relay(&s, &c, &store, p).await;
     pqz_auth_ok(&op, &d);
     // the arguments are the statement's parts: header ‖ pk_f ‖ pk_t ‖ T ‖ u ‖ v_t ‖ v_f
     let (pk, v) = (pqz_set().pk_len, V_BYTES);
@@ -1592,18 +1596,21 @@ async fn pqz_auth_attached_by_the_facade() {
     let pv = &op["args"]["pqz_verdict"];
     assert_eq!(pv["pqzVerifierEpoch"], serde_json::json!(EPOCH), "{op}");
     assert_eq!(body["proof"], op["args"]["proof"]);
-    // a verifier that signs another statement: refused, nothing sent
+    // a verifier that signs another statement: refused at `submit`, nothing sent
     let n = c.lock().unwrap().bodies.len();
     c.lock().unwrap().verdict_fn = None;
     c.lock().unwrap().verdict = Some((200, answer(&verdict_of(&hx(&stmt[32..64])), 7)));
-    assert_eq!(
-        code(
-            s.confidential()
-                .prepare_pqz_transfer(transfer(&seed, &a, "100"))
-                .await
-        ),
-        "VerdictRefused"
-    );
+    let p = s
+        .confidential()
+        .prepare_pqz_transfer(transfer(&seed, &a, "100"))
+        .await
+        .unwrap();
+    let q = s
+        .op()
+        .quote(p.clone(), scaas_sdk::op::SubmitPath::Gateway)
+        .await
+        .unwrap();
+    assert_eq!(code(s.op().submit(p, q).await), "VerdictRefused");
     let c = c.lock().unwrap();
     assert_eq!((c.sent.len(), c.bodies.len()), (0, n), "nothing more sent");
 }
@@ -2049,4 +2056,235 @@ fn with_tx(mut rows: scaas_sdk::GasRows) -> scaas_sdk::GasRows {
         regular: None,
     });
     rows
+}
+
+// --- X-PQZ-1, ZP-CZT-1 (core-l0 T5a; CLI-SDK-10's order, owner 2026-12-03): `prepare` makes every request before the facade
+// proves and none after it, so its requests are the same for every outcome of the decryption; an `OFFCHAIN` verdict is
+// `submit`'s ---
+
+/// The chain requests since the last clear: method and parameters (the ids dropped).
+fn trace(c: &Fake) -> Vec<Value> {
+    log(c)
+        .into_iter()
+        .map(|r| serde_json::json!([r["method"], r["params"]]))
+        .collect()
+}
+
+/// The outcome of `f` on a cleared fake: its code, the chain requests it made and how many verifier bodies.
+async fn traced<T>(
+    c: &Fake,
+    f: impl std::future::Future<Output = Result<T, SdkError>>,
+) -> (&'static str, Vec<Value>, usize) {
+    {
+        let mut cc = c.lock().unwrap();
+        cc.requests.clear();
+        cc.verdict_bodies.clear();
+    }
+    let r = code(f.await);
+    let v = c.lock().unwrap().verdict_bodies.len();
+    (r, trace(c), v)
+}
+
+/// The debit of op `op` (1 a single transfer, 7 an op 7, 2 an unshield) of `amount` by B (to A).
+async fn debit(
+    s: &Arc<Sdk>,
+    seed: &str,
+    to: &W,
+    op: u8,
+    amount: &str,
+) -> Result<Arc<scaas_sdk::op::Prepared>, SdkError> {
+    use scaas_sdk::confidential::{PqzLeg, PqzTransferMulti, PqzUnshield};
+    let cf = s.confidential();
+    match op {
+        1 => cf.prepare_pqz_transfer(transfer(seed, to, amount)).await,
+        7 => {
+            cf.prepare_pqz_transfer_multi(PqzTransferMulti {
+                signer: signer(seed, 1),
+                chain: "local".into(),
+                token: TOKEN.into(),
+                batch: "0".into(),
+                key_version: 0,
+                legs: vec![PqzLeg {
+                    to_ua: hx(to),
+                    amount: amount.into(),
+                }],
+                decoys: 0,
+                decoy_fee: "0".into(),
+                valid_until_block: 1000,
+                envelope: env(),
+            })
+            .await
+        }
+        _ => {
+            cf.prepare_pqz_unshield(PqzUnshield {
+                signer: signer(seed, 1),
+                chain: "local".into(),
+                token: TOKEN.into(),
+                batch: "0".into(),
+                key_version: 0,
+                recipient: hx(&[3u8; 32]),
+                amount: amount.into(),
+                valid_until_block: 1000,
+                envelope: env(),
+            })
+            .await
+        }
+    }
+}
+
+/// X-PQZ-1 (P1): op 1, op 7 and an unshield of an amount B holds (100 of 257) and one it does not (258) make the same requests;
+/// the second is the facade's refusal. On a `PRECOMPILE` and on an `OFFCHAIN` token, where no verifier is asked in `prepare`.
+#[tokio::test(flavor = "multi_thread")]
+async fn prepare_requests_equal_for_every_outcome() {
+    for offchain in [false, true] {
+        let (s, seed, c, a, _, _) = debit_setup(offchain).await;
+        // the pool's first contact (its chain pin) is a session's, not an operation's
+        let _ = debit(&s, &seed, &a, 2, "258").await;
+        for op in [1u8, 7, 2] {
+            let (ok, t_ok, v_ok) = traced(&c, debit(&s, &seed, &a, op, "100")).await;
+            let (no, t_no, v_no) = traced(&c, debit(&s, &seed, &a, op, "258")).await;
+            assert_eq!(
+                (ok, no),
+                ("Ok", "Argument"),
+                "op {op}, offchain {offchain}: covered, uncovered"
+            );
+            assert_eq!(
+                (v_ok, v_no),
+                (0, 0),
+                "op {op}, offchain {offchain}: no verifier request in prepare"
+            );
+            assert!(!t_ok.is_empty());
+            assert!(
+                t_ok == t_no,
+                "op {op}, offchain {offchain}: the requests of prepare are the same for both outcomes ({} and {})",
+                t_ok.len(),
+                t_no.len()
+            );
+        }
+    }
+}
+
+/// The rows of `store`'s operation state.
+async fn rows(store: &Arc<MemoryStore>) -> Vec<Value> {
+    use scaas_sdk::vault::SecureStore;
+    let item = store
+        .get("sdk.state".into(), "test".into())
+        .await
+        .unwrap()
+        .unwrap();
+    let st: Value = serde_json::from_slice(&item.bytes).unwrap();
+    st["ops"].as_array().unwrap().clone()
+}
+
+/// CLI-SDK-10 (T5a property 4): an `OFFCHAIN` debit is prepared without a verdict and reviews its commitment `at-send`;
+/// `submit` asks the verifier after the write ahead and attaches the checked verdict before the node gets the job. A refused
+/// verdict is `VerdictRefused`: nothing sent, the written-ahead row kept, the verdict asked again at `resume`.
+#[tokio::test(flavor = "multi_thread")]
+async fn offchain_verdict_asked_at_submit() {
+    let (s, seed, c, a, _, store) = debit_setup(true).await;
+    let p = debit(&s, &seed, &a, 1, "100").await.unwrap();
+    assert_eq!(c.lock().unwrap().verdict_bodies.len(), 0, "none in prepare");
+    assert!(
+        p.review()
+            .iter()
+            .any(|f| f.name == "commitment" && f.value == "at-send"),
+        "the commitment reviewed"
+    );
+    let (_, op) = relay(&s, &c, &store, p).await;
+    assert_eq!(
+        c.lock().unwrap().verdict_bodies.len(),
+        1,
+        "asked once, at submit"
+    );
+    assert_eq!(
+        op["args"]["pqz_verdict"]["pqzVerifierEpoch"],
+        serde_json::json!(EPOCH),
+        "{op}"
+    );
+    // a verifier answering for another statement: refused, nothing sent, the row kept
+    let p = debit(&s, &seed, &a, 1, "100").await.unwrap();
+    let psid = row("B:")["request"]["psid"].as_str().unwrap().to_string();
+    {
+        let mut cc = c.lock().unwrap();
+        cc.verdict_fn = None;
+        cc.verdict = Some((200, answer(&verdict_of(&psid), 7)));
+    }
+    let q = s
+        .op()
+        .quote(p.clone(), scaas_sdk::op::SubmitPath::Gateway)
+        .await
+        .unwrap();
+    let n = c.lock().unwrap().bodies.len();
+    assert_eq!(code(s.op().submit(p.clone(), q).await), "VerdictRefused");
+    assert_eq!(c.lock().unwrap().bodies.len(), n, "zero sends");
+    let kept = rows(&store).await;
+    let kept = kept
+        .iter()
+        .find(|r| r["digest"] == serde_json::json!(p.id()))
+        .expect("the written-ahead row kept");
+    assert_eq!(kept["state"], "signed");
+    // a user's `resend` of the row without its verdict sends nothing either
+    let q = s
+        .op()
+        .quote(
+            debit(&s, &seed, &a, 1, "100").await.unwrap(),
+            scaas_sdk::op::SubmitPath::Gateway,
+        )
+        .await
+        .unwrap();
+    let _ = s.op().resend(kept["op"].as_str().unwrap().into(), q).await;
+    tokio::time::sleep(std::time::Duration::from_millis(300)).await;
+    assert_eq!(
+        c.lock().unwrap().bodies.len(),
+        n,
+        "no send without a verdict"
+    );
+    // the verifier answers again: `resume` asks, attaches and sends
+    c.lock().unwrap().verdict_fn = Some(verifier_answers);
+    assert_eq!(s.op().resume().await.unwrap(), 1);
+    let mut body = None;
+    for _ in 0..100 {
+        if let Some(b) = c.lock().unwrap().bodies.get(n) {
+            body = Some(b.clone());
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+    }
+    let body: Value = serde_json::from_str(&body.expect("sent after resume")).unwrap();
+    assert_eq!(
+        body["op"]["args"]["pqz_verdict"]["pqzVerifierEpoch"],
+        serde_json::json!(EPOCH)
+    );
+}
+
+/// XPQZ2-2: an `OFFCHAIN` token of the shared scope (`pqzOwnKey` 0) or with the opening flag is the `pqz3k` handles'
+/// (`PqzOpeningUnsupported`), as the split id is; control: the token's own scope prepares.
+#[tokio::test(flavor = "multi_thread")]
+async fn offchain_shared_scope_or_opening_refused() {
+    let (s, seed, c, a, _, _) = debit_setup(true).await;
+    assert_eq!(code(debit(&s, &seed, &a, 1, "100").await), "Ok", "control");
+    for byte in [None, Some(25)] {
+        let mut slot0 = [0u8; 32];
+        slot0[32 - 22 - 1] = 1;
+        match byte {
+            // the shared scope
+            None => {}
+            // the opening, on the token's own scope
+            Some(b) => {
+                slot0[32 - 24 - 1] = 1;
+                slot0[32 - b - 1] = 1;
+            }
+        }
+        put(&c, TOKEN, &root(), &slot0);
+        assert_eq!(
+            code(debit(&s, &seed, &a, 1, "100").await),
+            "PqzOpeningUnsupported",
+            "{byte:?}"
+        );
+        assert_eq!(
+            code(s.confidential().pqz_balance(req(&seed, 1, 0)).await),
+            "PqzOpeningUnsupported",
+            "{byte:?}"
+        );
+    }
 }

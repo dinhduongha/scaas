@@ -888,6 +888,68 @@ async fn zether_transfer_single_pair() {
     );
 }
 
+/// ZP-CZT-1 (core-l0 T5a; CLI-SDK-10's order): `prepare` of a transfer and of an unshield of an amount the holder has (3 of 5)
+/// and of one it has not (6) makes the same chain requests, every one before the facade proves; the second is the facade's
+/// refusal.
+#[tokio::test(flavor = "multi_thread")]
+async fn zether_prepare_requests_equal_for_every_outcome() {
+    use scaas_sdk::confidential::{ZetherTransfer, ZetherUnshield};
+    let (s, seed, c, _, k2) = pairs_setup().await;
+    let cf = s.confidential();
+    // the pool's first contact (its chain pin) is a session's, not an operation's
+    let _ = cf.zether_balance(req(&seed)).await;
+    for unshield in [false, true] {
+        let mut seen = vec![];
+        for amount in ["3", "6"] {
+            c.lock().unwrap().requests.clear();
+            let r = if unshield {
+                cf.prepare_zether_unshield(ZetherUnshield {
+                    seed: seed.clone(),
+                    account: 0,
+                    chain: "local".into(),
+                    token: TOKEN.into(),
+                    batch: "0".into(),
+                    recipient: format!("0x{}{}", "00".repeat(12), "11".repeat(20)),
+                    amount: amount.into(),
+                    valid_until_block: 1000,
+                    envelope: env(),
+                    table_bits: Some(18),
+                    bound_bits: Some(18),
+                })
+                .await
+            } else {
+                cf.prepare_zether_transfer(ZetherTransfer {
+                    seed: seed.clone(),
+                    account: 0,
+                    chain: "local".into(),
+                    token: TOKEN.into(),
+                    batch: "0".into(),
+                    to_ua: k2.ua.clone(),
+                    amount: amount.into(),
+                    valid_until_block: 1000,
+                    envelope: env(),
+                    table_bits: Some(18),
+                    bound_bits: Some(18),
+                })
+                .await
+            };
+            seen.push((code(r), log(&c)));
+        }
+        assert_eq!(
+            (seen[0].0, seen[1].0),
+            ("Ok", "Argument"),
+            "unshield {unshield}"
+        );
+        assert!(!seen[0].1.is_empty());
+        assert!(
+            seen[0].1 == seen[1].1,
+            "unshield {unshield}: the requests of prepare are the same for both outcomes ({} and {} requests)",
+            seen[0].1.len(),
+            seen[1].1.len()
+        );
+    }
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn zether_unshield_pair() {
     use scaas_sdk::confidential::ZetherUnshield;
