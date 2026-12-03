@@ -1,7 +1,7 @@
 # Soroban (Stellar and Pi Network)
 
 Common rules for every family: [networks/README](README.md). Status: contracts, adapter and client verifier
-**BUILT**; the UA base (UA-Soroban, [section 10](#ua-base)) is **BUILT** on branch `ua-soroban` (merge pending the owner's go); items marked SPECIFIED are normative and not yet in code. **Soroban is not on the mesh**: jobs reach a
+**BUILT**; the UA base (UA-Soroban, [section 10](#ua-base)) is **BUILT** and merged; items marked SPECIFIED are normative and not yet in code. **Soroban is not on the mesh**: jobs reach a
 Soroban lane only through the job API (owner; [NODE-MESH-07](../node/mesh.md#NODE-MESH-07)).
 
 **Contents**
