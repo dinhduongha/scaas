@@ -82,7 +82,8 @@ export function deriveMasterSk(curve, seed) {
 }
 
 export function deriveChildSk(curve, parent, index) {
-  return hkdfModR(curve, lamportPk(parent, index));
+  // core-l0 CZT-10: the index by the same rule as every path (an index past 2^32 - 1 throws, never wraps)
+  return hkdfModR(curve, lamportPk(parent, pathIndex(index)));
 }
 
 export function encodePoint(curve, P) {
@@ -157,8 +158,16 @@ function challenge(curve, R, Y, msg) {
   );
 }
 
-/** `sig = R ‖ be32(z)`. `k` only for vectors; otherwise hedged `k = H(x ‖ msg ‖ CSPRNG) mod r`. */
-export function schnorrSign(curve, x, msg, k) {
+/** `sig = R ‖ be32(z)`, the nonce hedged inside: `k = H(x ‖ msg ‖ CSPRNG) mod r`. CTR-ZTH-25 (core-l0 ZP-CZT-5): the
+ *  export takes no caller nonce (a fourth argument throws); the fixed-nonce form is the vector tests' `schnorrSignVectorNonce`. */
+export function schnorrSign(curve, x, msg, ...rest) {
+  if (rest.length) throw new Error("schnorrSign takes no nonce (CTR-ZTH-25): schnorrSign(curve, x, msg)");
+  return schnorrSignVectorNonce(curve, x, msg, undefined);
+}
+
+/** The vector tests' form of `schnorrSign` (CTR-ZTH-25): `k` the fixed nonce of a known-answer row; never for a signature
+ *  anyone else sees (a chosen or repeated `k` gives the key away). Without `k`, the hedged nonce. */
+export function schnorrSignVectorNonce(curve, x, msg, k) {
   const { Point } = curveOf(curve);
   const r = Point.Fn.ORDER;
   const xs = toInt(x);
@@ -356,14 +365,21 @@ export function checkBalance(curve, x, acc, balance) {
   return m.equals(b === 0n ? Point.ZERO : Point.BASE.multiply(b));
 }
 
+// the marker of an exact `accSeq` in `sealBalanceCache`'s JSON (a NUL never occurs in the entries' hex and decimal strings)
+const U64 = "\u0000u64:";
+const U64_QUOTED = /"\\u0000u64:(\d+)"/g;
+
 function cacheKey(x) {
   return hkdf(sha256, typeof x === "bigint" ? word(x) : x, undefined, CACHE_INFO, 32);
 }
 
-/** Seal the cache entries (`{key: {ua, token, accSeq, balance}}`) under `x`. */
+/** Seal the cache entries (`{key: {ua, token, accSeq, balance}}`) under `x`: `balance` a decimal string, `accSeq` a JSON
+ *  integer written digit for digit (core-l0 CZT-11: exact past 2^53, the box's bytes as before). */
 export async function sealBalanceCache(curve, x, entries) {
   const k = cacheKey(x);
-  const json = JSON.stringify(entries, (_, v) => (typeof v === "bigint" ? v.toString() : v));
+  const json = JSON.stringify(entries, (key, v) =>
+    typeof v === "bigint" ? (key === "accSeq" ? `${U64}${v}` : v.toString()) : v,
+  ).replace(U64_QUOTED, "$1");
   try {
     return await seal(k, utf8ToBytes(json), `zether-cache:${curve}`);
   } finally {
@@ -376,8 +392,13 @@ export async function openBalanceCache(curve, x, box) {
   if (!box) return {};
   const k = cacheKey(x);
   try {
-    const entries = JSON.parse(new TextDecoder().decode(await open(k, box, `zether-cache:${curve}`)));
-    for (const e of Object.values(entries)) e.balance = BigInt(e.balance);
+    // `accSeq` read digit for digit (a JSON number past 2^53 would round)
+    const text = new TextDecoder().decode(await open(k, box, `zether-cache:${curve}`));
+    const entries = JSON.parse(text.replace(/"accSeq":(\d+)/g, '"accSeq":"$1"'));
+    for (const e of Object.values(entries)) {
+      e.balance = BigInt(e.balance);
+      e.accSeq = BigInt(e.accSeq);
+    }
     return entries;
   } catch {
     return {};
@@ -390,7 +411,8 @@ export async function openBalanceCache(curve, x, box) {
  *  never replace it — a backend knowing `Y` can build an `acc` for any balance within the device bound. */
 function staleSeq(entries, state) {
   const e = entries[keyOf(state)];
-  return !!e && Number(state.accSeq) < e.accSeq;
+  // core-l0 CZT-11: compared as integers, past 2^53 too
+  return !!e && BigInt(state.accSeq) < BigInt(e.accSeq);
 }
 
 /**
@@ -401,7 +423,7 @@ function staleSeq(entries, state) {
 export function setCachedBalance(curve, x, entries, state, balance) {
   const b = BigInt(balance);
   if (staleSeq(entries, state) || b < 0n || !checkBalance(curve, x, state.acc, b)) return false;
-  entries[keyOf(state)] = { ua: state.ua, token: state.token, accSeq: Number(state.accSeq), balance: b };
+  entries[keyOf(state)] = { ua: state.ua, token: state.token, accSeq: BigInt(state.accSeq), balance: b };
   return true;
 }
 

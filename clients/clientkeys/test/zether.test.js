@@ -10,6 +10,7 @@ import {
   deriveConfKey,
   confPublic,
   schnorrSign,
+  schnorrSignVectorNonce,
   schnorrVerify,
   zetherKind,
   zetherPop,
@@ -86,6 +87,10 @@ test("EIP-2333 published test cases (BLS12-381)", () => {
     assert.equal(deriveChildSk("bls12381", m, idx), child);
   }
   assert.throws(() => deriveMasterSk("bls12381", new Uint8Array(31)), /32 bytes/);
+  // core-l0 CZT-10: a child index past 2^32 - 1 throws (it wrapped to another key before)
+  const m = deriveMasterSk("bls12381", fromHex(cases[0][0]));
+  assert.throws(() => deriveChildSk("bls12381", m, 2 ** 32), /bad path index/);
+  assert.throws(() => deriveChildSk("bls12381", m, -1), /bad path index/);
 });
 
 test("bn254 is gone since UA-6 (kept in legacy/ua6/zether.js)", () => {
@@ -192,10 +197,21 @@ test("every UA-ledger write: Schnorr by x over uaMessage(0x0141, purpose, digest
     assert.throws(() => zetherSign("bls12381", fromHex(k.x), p, digest), /does not sign/, p);
 });
 
+// CTR-ZTH-25 (core-l0 ZP-CZT-5): the public export takes no caller nonce; its nonce is hedged inside (two signatures of one
+// message by one key never share `R`), and the vector tests' fixed nonce is `schnorrSignVectorNonce` only.
+test("schnorrSign takes no nonce; two signatures never share R", () => {
+  const v = vec("schnorr_bls12381.json");
+  const [x, msg] = [fromHex(v.x), fromHex(v.msg)];
+  assert.throws(() => schnorrSign("bls12381", x, msg, BigInt(v.k)), /takes no nonce/);
+  const [a, b] = [schnorrSign("bls12381", x, msg), schnorrSign("bls12381", x, msg)];
+  assert.notEqual(hex(a.subarray(0, 128)), hex(b.subarray(0, 128)));
+  for (const s of [a, b]) assert.ok(schnorrVerify("bls12381", fromHex(v.Y), msg, s));
+});
+
 test("Schnorr with S3 fixed nonce is byte-identical; tampering fails", () => {
   for (const curve of ["bls12381"]) {
     const v = vec(`schnorr_${curve}.json`);
-    const sig = schnorrSign(curve, fromHex(v.x), fromHex(v.msg), BigInt(v.k));
+    const sig = schnorrSignVectorNonce(curve, fromHex(v.x), fromHex(v.msg), BigInt(v.k));
     assert.equal(hex(sig), v.sig);
     assert.equal(confPublic(curve, fromHex(v.x)).Y, v.Y);
     assert.ok(schnorrVerify(curve, fromHex(v.Y), fromHex(v.msg), sig));
@@ -293,7 +309,7 @@ for (const curve of ["bls12381"]) {
   });
 
   test(`${curve}: cache box opens only with x, BigInt survives`, async () => {
-    const entries = { k: { ua, token, accSeq: 3, balance: (1n << 54n) - 1n } };
+    const entries = { k: { ua, token, accSeq: 3n, balance: (1n << 54n) - 1n } };
     const box = await sealBalanceCache(curve, x, entries);
     assert.deepEqual(await openBalanceCache(curve, x, box), entries);
     assert.deepEqual(await openBalanceCache(curve, x + 1n, box), {});
@@ -385,10 +401,24 @@ for (const curve of ["bls12381"]) {
     assert.equal(setCachedBalance(curve, x, entries, forged, b + 10n), false);
     await assert.rejects(readBalance(curve, x, entries, forged, device), /accSeq/);
     assert.equal(Object.values(entries)[0].balance, b);
-    assert.equal(Object.values(entries)[0].accSeq, 5);
+    assert.equal(Object.values(entries)[0].accSeq, 5n);
     // Same or higher seq is fine (debits do not bump accSeq; rollOvers do).
     const later = { ua, token, acc: hexCt(curve, enc(curve, Y, b + 10n, 8n)), accSeq: 6 };
     assert.deepEqual(await readBalance(curve, x, entries, later, device), { balance: b + 10n, source: "delta" });
+  });
+
+  // core-l0 CZT-11: `accSeq` compared as an integer past 2^53 (as a Number, 2^53 + 1 equals 2^53 and the older acc passes)
+  test(`${curve}: accSeq past 2^53 — an older acc is still refused`, () => {
+    const b = 7n;
+    const entries = {};
+    const seq = (1n << 53n) + 1n;
+    assert.equal(
+      setCachedBalance(curve, x, entries, { ua, token, acc: hexCt(curve, enc(curve, Y, b, 4n)), accSeq: seq }, b),
+      true,
+    );
+    const older = { ua, token, acc: hexCt(curve, enc(curve, Y, b + 1n, 8n)), accSeq: (1n << 53n).toString() };
+    assert.equal(setCachedBalance(curve, x, entries, older, b + 1n), false);
+    assert.equal(Object.values(entries)[0].balance, b);
   });
 
   // review N1 (not applied): the last try, BSGS on acc itself, still hits when a big anchor was spent down
@@ -490,7 +520,12 @@ test("zether.json: cache boxes open under the conf key, refusals do not", async 
     assert.equal(k.Y, r.Y, r.id);
     const entries = await openBalanceCache(Z.curve, k.x, r.box);
     assert.equal(
-      hex(utf8ToBytes(JSON.stringify(entries, (_, v) => (typeof v === "bigint" ? v.toString() : v)))),
+      // `accSeq` back to the plaintext's JSON integer (an `accSeq` opens as a BigInt since core-l0 CZT-11)
+      hex(
+        utf8ToBytes(
+          JSON.stringify(entries, (k, v) => (typeof v === "bigint" ? (k === "accSeq" ? Number(v) : v.toString()) : v)),
+        ),
+      ),
       r.plaintext,
       r.id,
     );
