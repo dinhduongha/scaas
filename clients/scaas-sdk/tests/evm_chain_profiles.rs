@@ -57,7 +57,7 @@ fn json(path: &str) -> Value {
         .unwrap()
 }
 
-/// The `genesisHash` (block 0) of `key`'s chain-uids.json row: what its fake node serves; the profile pins the derived
+/// The `genesisHash` (block 0) of `key`'s chain-uids.json row: what its fake node serves; the chain profile pins the derived
 /// `chainUid` (NET-ALL-22).
 fn genesis(key: &str) -> String {
     json(&format!("{EVM}/chain-uids.json"))["chains"]

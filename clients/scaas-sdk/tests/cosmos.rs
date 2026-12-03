@@ -28,7 +28,7 @@ use std::sync::{Arc, Mutex};
 /// The chain's first block hash, 0x11 × 32 (`FamilyParams::Cosmos`'s `genesis`, CometBFT's hex), at height `INITIAL`, and the
 /// word derived from it (`chain_uid`, NET-ALL-22: `deploybook.py chain-uid-family cosmos 11…11`; the word is over the hash, not
 /// the height). The fake serves that block at `INITIAL` only (REST `blocks/<INITIAL>`, base64), so a probe of another height
-/// leaves the identity unread (review T1-1: the SDK hands the profile's `initial_height`, never 1).
+/// leaves the identity unread (review T1-1: the SDK hands the chain profile's `initial_height`, never 1).
 const UID: &str = "0x95ce1d2398f5f7f04592059ef0145abe21db8c8f1250cca57e61064e1d6820b6";
 const GENESIS: &str = "1111111111111111111111111111111111111111111111111111111111111111";
 const CHAIN: &str = "scaas-local-1";
@@ -450,7 +450,7 @@ async fn cosmos_endpoint_of_another_chain_id_is_dropped() {
 }
 
 /// T7b (NET-ALL-22): the params' first block is the identity too: a gateway with the chain id and another block at the initial
-/// height is dropped, nothing read from it. Control: one serving the profile's first block behind it answers.
+/// height is dropped, nothing read from it. Control: one serving the chain profile's first block behind it answers.
 #[tokio::test(flavor = "multi_thread")]
 async fn cosmos_endpoint_of_another_first_block_is_dropped() {
     let (other, good) = (node(), node());

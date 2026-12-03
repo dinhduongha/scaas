@@ -1175,7 +1175,7 @@ async fn a_gateway_of_another_chain_takes_no_op() {
         t.w.soroban_quote(p.clone(), SorobanPath::Gateway)
             .await
             .unwrap();
-    // the raw network id (the old word) names no chain of the profile's, nor another chain's word
+    // the raw network id (the old word) names no chain of the chain profile's, nor another chain's word
     for other in [
         format!("0x{}", hex(&scaas_ua::sha256(PASSPHRASE.as_bytes()))),
         format!("0x{}", "61".repeat(32)),

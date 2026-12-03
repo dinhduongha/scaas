@@ -59,7 +59,7 @@ the first included, answers its first read, its identity is read and compared wi
 BUILT 2026-12-02) and compared with the pinned `chain_uid`, else with the first endpoint's; another family its network id where
 the RPC exposes it, else the chain profile constant (NET-ALL-22; BUILT 2026-12-03, plan chain-uid-derived T7b, UNAUDITED: two
 more identities are read where the endpoint serves them, when the consumer configures the identity (the SDK's chain profile;
-the node configures none in this round): Cosmos the block hash at the profile's `initial_height` on both lists, CometBFT
+the node configures none in this round): Cosmos the block hash at the chain profile's `initial_height` on both lists, CometBFT
 `block?height=` (hex) and REST `blocks/<initial_height>` (base64), as 32 decoded bytes (`Cosmos::with_genesis`; an endpoint whose answer
 states that the block is below its lowest height, `height <h> is not available, lowest height is <b>` with `b > h` in
 CometBFT's `error.data` or with the gateway's `code` 2, leaves the chain id; one whose head is below `initial_height`, CometBFT

@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! chain-uid-derived T7a, T7b (NET-ALL-22, the non-EVM rule; spec 2026-12-02-chain-uid-derived §7, §9): a Soroban, Solana,
 //! NEAR, Algorand, Sui, Cosmos, Aptos or GRAM chain profile names its identity in `FamilyParams`, and `Sdk::open` refuses a
-//! `chain_uid` that is not the word derived from it (`Argument`). Each profile is built from a row of `smartcontracts/vectors/chainuid/chain_uid.json`'s `family`
+//! `chain_uid` that is not the word derived from it (`Argument`). Each chain profile is built from a row of `smartcontracts/vectors/chainuid/chain_uid.json`'s `family`
 //! section (the native identity in, the row's `chainUid` as the pin), so a test cannot agree with a wrong input it shares with
 //! the code. The old shapes (the raw identity as the word, `family_params: None`), malformed identities and one word in two
-//! profiles are refused. The check needs no family feature.
+//! chain profiles are refused. The check needs no family feature.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 use base64::Engine as _;
@@ -58,7 +58,7 @@ fn hex(b: &[u8]) -> String {
     )
 }
 
-fn profile(
+fn chain_profile(
     key: &str,
     family: Family,
     chain_uid: &str,
@@ -98,7 +98,7 @@ fn profile(
 }
 
 fn ep() -> Vec<EndpointConfig> {
-    profile("x", Family::Evm, "", None).rpc
+    chain_profile("x", Family::Evm, "", None).rpc
 }
 
 fn cosmos(genesis: String, initial_height: u64) -> FamilyParams {
@@ -140,7 +140,7 @@ fn comet_hex(b: &[u8]) -> String {
     b.iter().map(|x| format!("{x:02X}")).collect()
 }
 
-/// T7b: the Sui, Cosmos, Aptos and GRAM profiles from the KAT's public-network rows (identities read 2026-12-03; Cosmos Hub's
+/// T7b: the Sui, Cosmos, Aptos and GRAM chain profiles from the KAT's public-network rows (identities read 2026-12-03; Cosmos Hub's
 /// first block at its `initial_height` 5 200 791).
 fn kat_profiles_t7b() -> Vec<ChainProfile> {
     let (_, s, s_uid) = row("sui-testnet");
@@ -148,19 +148,19 @@ fn kat_profiles_t7b() -> Vec<ChainProfile> {
     let (_, a, a_uid) = row("aptos-testnet");
     let (_, t, t_uid) = row("ton-testnet");
     vec![
-        profile("sui-testnet", Family::Sui, &s_uid, Some(sui(b58(&s)))),
-        profile(
+        chain_profile("sui-testnet", Family::Sui, &s_uid, Some(sui(b58(&s)))),
+        chain_profile(
             "cosmos-mainnet",
             Family::Cosmos,
             &c_uid,
             Some(cosmos(comet_hex(&c), 5_200_791)),
         ),
-        profile("aptos-testnet", Family::Aptos, &a_uid, Some(aptos(a[0]))),
-        profile("ton-testnet", Family::Ton, &t_uid, Some(ton(&t))),
+        chain_profile("aptos-testnet", Family::Aptos, &a_uid, Some(aptos(a[0]))),
+        chain_profile("ton-testnet", Family::Ton, &t_uid, Some(ton(&t))),
     ]
 }
 
-/// The four families' profiles from their KAT rows: (key, family, the row's word, the params naming the identity).
+/// The four families' chain profiles from their KAT rows: (key, family, the row's word, the params naming the identity).
 fn kat_profiles() -> Vec<ChainProfile> {
     let (_, sol, sol_uid) = row("solana-kat");
     let (_, near, near_uid) = row("near-kat");
@@ -168,7 +168,7 @@ fn kat_profiles() -> Vec<ChainProfile> {
     let (_, sor, sor_uid) = row("soroban-standalone");
     assert_eq!(sor, scaas_ua::sha256(PASSPHRASE.as_bytes()).to_vec());
     vec![
-        profile(
+        chain_profile(
             "solana-local",
             Family::Solana,
             &sol_uid,
@@ -177,7 +177,7 @@ fn kat_profiles() -> Vec<ChainProfile> {
                 genesis: b58(&sol),
             }),
         ),
-        profile(
+        chain_profile(
             "near-local",
             Family::Near,
             &near_uid,
@@ -185,13 +185,13 @@ fn kat_profiles() -> Vec<ChainProfile> {
                 genesis: b58(&near),
             }),
         ),
-        profile(
+        chain_profile(
             "algorand-local",
             Family::Algorand,
             &alg_uid,
             Some(FamilyParams::Algorand { genesis: b64(&alg) }),
         ),
-        profile(
+        chain_profile(
             "soroban-local",
             Family::Soroban,
             &sor_uid,
@@ -222,7 +222,7 @@ async fn open(chain_profiles: Vec<ChainProfile>) -> &'static str {
     }
 }
 
-/// Each family's KAT profile opens alone and all four together (four words, four chains).
+/// Each family's KAT chain profile opens alone and all four together (four words, four chains).
 #[tokio::test]
 async fn a_profile_from_its_kat_row_opens() {
     for p in kat_profiles() {
@@ -232,7 +232,7 @@ async fn a_profile_from_its_kat_row_opens() {
     assert_eq!(open(kat_profiles()).await, "Ok");
 }
 
-/// The old shapes are refused: the raw identity as the word (Soroban's: the network id, `sha256(passphrase)`), and a profile
+/// The old shapes are refused: the raw identity as the word (Soroban's: the network id, `sha256(passphrase)`), and a chain profile
 /// of these families without its params.
 #[tokio::test]
 async fn the_old_shapes_are_refused() {
@@ -260,7 +260,7 @@ async fn the_old_shapes_are_refused() {
 #[tokio::test]
 async fn another_familys_word_is_refused() {
     let (_, id, near_uid) = row("near-kat");
-    let p = profile(
+    let p = chain_profile(
         "solana-local",
         Family::Solana,
         &near_uid,
@@ -278,7 +278,7 @@ async fn another_familys_word_is_refused() {
 async fn malformed_identities_are_refused() {
     let (_, id, uid) = row("near-kat");
     let near = |g: String| {
-        profile(
+        chain_profile(
             "near-local",
             Family::Near,
             &uid,
@@ -299,7 +299,7 @@ async fn malformed_identities_are_refused() {
         b58(&[sid.as_slice(), &[0]].concat()),
         hex(&sid),
     ] {
-        let p = profile(
+        let p = chain_profile(
             "solana-local",
             Family::Solana,
             &suid,
@@ -317,7 +317,7 @@ async fn malformed_identities_are_refused() {
         b58(&aid),
         hex(&aid),
     ] {
-        let p = profile(
+        let p = chain_profile(
             "algorand-local",
             Family::Algorand,
             &auid,
@@ -327,7 +327,7 @@ async fn malformed_identities_are_refused() {
     }
 }
 
-/// One word in two profiles is refused, whatever the family (the control: each opens alone).
+/// One word in two chain profiles is refused, whatever the family (the control: each opens alone).
 #[tokio::test]
 async fn one_word_in_two_profiles_is_refused() {
     let p = kat_profiles().remove(1);
@@ -347,7 +347,7 @@ async fn an_oversized_identity_is_refused_before_it_is_decoded() {
     let (_, _, uid) = row("near-kat");
     for g in ["2".repeat(45), "2".repeat(1 << 22)] {
         let n = g.len();
-        let p = profile(
+        let p = chain_profile(
             "near-local",
             Family::Near,
             &uid,
@@ -358,7 +358,7 @@ async fn an_oversized_identity_is_refused_before_it_is_decoded() {
     let (_, _, auid) = row("algorand-vectors");
     for g in ["A".repeat(48), "A".repeat(1 << 20)] {
         let n = g.len();
-        let p = profile(
+        let p = chain_profile(
             "algorand-local",
             Family::Algorand,
             &auid,
@@ -370,7 +370,7 @@ async fn an_oversized_identity_is_refused_before_it_is_decoded() {
     let (_, _, suid) = row("sui-testnet");
     for g in ["2".repeat(45), "2".repeat(1 << 22)] {
         let n = g.len();
-        let p = profile("sui-testnet", Family::Sui, &suid, Some(sui(g)));
+        let p = chain_profile("sui-testnet", Family::Sui, &suid, Some(sui(g)));
         assert_eq!(open(vec![p]).await, "Argument", "sui, {n} characters");
     }
     let (_, t, tuid) = row("ton-testnet");
@@ -381,19 +381,19 @@ async fn an_oversized_identity_is_refused_before_it_is_decoded() {
                 zero_state_root: r,
                 zero_state_file: f,
             };
-            let p = profile("ton-testnet", Family::Ton, &tuid, Some(params));
+            let p = chain_profile("ton-testnet", Family::Ton, &tuid, Some(params));
             assert_eq!(open(vec![p]).await, "Argument", "ton, {n} characters");
         }
     }
     let (_, _, cuid) = row("cosmos-mainnet");
     for g in ["1".repeat(66), "1".repeat(1 << 20)] {
         let n = g.len();
-        let p = profile("c", Family::Cosmos, &cuid, Some(cosmos(g, 5_200_791)));
+        let p = chain_profile("c", Family::Cosmos, &cuid, Some(cosmos(g, 5_200_791)));
         assert_eq!(open(vec![p]).await, "Argument", "cosmos, {n} characters");
     }
 }
 
-/// T7b: each Sui, Cosmos, Aptos and GRAM profile from its KAT row opens, alone and with the T7a four (eight words, eight
+/// T7b: each Sui, Cosmos, Aptos and GRAM chain profile from its KAT row opens, alone and with the T7a four (eight words, eight
 /// chains); the hex of a Cosmos first block is read in either case.
 #[tokio::test]
 async fn a_t7b_profile_from_its_kat_row_opens() {
@@ -407,12 +407,12 @@ async fn a_t7b_profile_from_its_kat_row_opens() {
     );
     let (_, c, c_uid) = row("cosmos-mainnet");
     let lower = comet_hex(&c).to_ascii_lowercase();
-    let p = profile("c", Family::Cosmos, &c_uid, Some(cosmos(lower, 5_200_791)));
+    let p = chain_profile("c", Family::Cosmos, &c_uid, Some(cosmos(lower, 5_200_791)));
     assert_eq!(open(vec![p]).await, "Ok", "lower-case hex");
 }
 
 /// T7b: the old shapes are refused: the raw identity as the word (Sui's digest, Cosmos's first block: 32 bytes each), a
-/// profile without its params (every GRAM profile had none), another identity's word (GRAM's root and file swapped).
+/// chain profile without its params (every GRAM chain profile had none), another identity's word (GRAM's root and file swapped).
 #[tokio::test]
 async fn the_t7b_old_shapes_are_refused() {
     for (p, name) in kat_profiles_t7b().into_iter().zip([
@@ -437,7 +437,7 @@ async fn the_t7b_old_shapes_are_refused() {
     }
     let (_, t, t_uid) = row("ton-testnet");
     let swapped = [&t[32..], &t[..32]].concat();
-    let p = profile("ton-testnet", Family::Ton, &t_uid, Some(ton(&swapped)));
+    let p = chain_profile("ton-testnet", Family::Ton, &t_uid, Some(ton(&swapped)));
     assert_eq!(open(vec![p]).await, "Argument", "root and file swapped");
 }
 
@@ -461,10 +461,10 @@ async fn aptos_as_32_bytes_is_refused() {
         (Some("aptos"), Some("0x04"))
     );
     let wrong = neg["wrongChainUid"].as_str().unwrap();
-    let p = profile("aptos-local", Family::Aptos, wrong, Some(aptos(4)));
+    let p = chain_profile("aptos-local", Family::Aptos, wrong, Some(aptos(4)));
     assert_eq!(open(vec![p]).await, "Argument");
     let (_, _, uid) = row("aptos-kat");
-    let p = profile("aptos-local", Family::Aptos, &uid, Some(aptos(4)));
+    let p = chain_profile("aptos-local", Family::Aptos, &uid, Some(aptos(4)));
     assert_eq!(open(vec![p]).await, "Ok", "control");
 }
 
@@ -474,7 +474,7 @@ async fn aptos_as_32_bytes_is_refused() {
 async fn t7b_malformed_identities_are_refused() {
     let (_, s, uid) = row("sui-testnet");
     for g in [b58(&s[..31]), b58(&[s.as_slice(), &[0]].concat()), hex(&s)] {
-        let p = profile("sui-testnet", Family::Sui, &uid, Some(sui(g.clone())));
+        let p = chain_profile("sui-testnet", Family::Sui, &uid, Some(sui(g.clone())));
         assert_eq!(open(vec![p]).await, "Argument", "sui {g}");
     }
     let (_, c, uid) = row("cosmos-mainnet");
@@ -484,7 +484,7 @@ async fn t7b_malformed_identities_are_refused() {
         hex(&c),
         b64(&c),
     ] {
-        let p = profile(
+        let p = chain_profile(
             "c",
             Family::Cosmos,
             &uid,
@@ -504,7 +504,7 @@ async fn t7b_malformed_identities_are_refused() {
             zero_state_root: r.clone(),
             zero_state_file: f.clone(),
         };
-        let p = profile("ton-testnet", Family::Ton, &uid, Some(params));
+        let p = chain_profile("ton-testnet", Family::Ton, &uid, Some(params));
         assert_eq!(open(vec![p]).await, "Argument", "ton {r} {f}");
     }
 }
@@ -513,7 +513,7 @@ async fn t7b_malformed_identities_are_refused() {
 #[tokio::test]
 async fn a_cosmos_initial_height_of_0_is_refused() {
     let (_, c, uid) = row("cosmos-mainnet");
-    let at = |h| profile("c", Family::Cosmos, &uid, Some(cosmos(comet_hex(&c), h)));
+    let at = |h| chain_profile("c", Family::Cosmos, &uid, Some(cosmos(comet_hex(&c), h)));
     assert_eq!(open(vec![at(0)]).await, "Argument");
     assert_eq!(open(vec![at(1)]).await, "Ok", "control");
 }

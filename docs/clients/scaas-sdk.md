@@ -692,12 +692,12 @@ contracts, the reviewed tokens and DEX list and the PQZ verifiers. Every chain c
 profile names the family's identity in `family_params` (Soroban's passphrase; the genesis hash of Solana, NEAR and Algorand;
 Sui's genesis checkpoint digest; Cosmos's first block hash with its `initial_height`; Aptos's chain id; GRAM's zero state, root
 and file hash), and `Sdk::open` refuses (`Argument`) a `chain_uid` other than [NET-ALL-22](../networks/README.md#NET-ALL-22)'s
-word derived from it, a non-EVM profile without its params, and one word in two chain profiles (BUILT on branch
+word derived from it, a non-EVM chain profile without its params, and one word in two chain profiles (BUILT on branch
 `chain-uid-derived`: plan T7a, T7b, `tests/family_words.rs`; UNAUDITED). The Sui, Cosmos and GRAM clients compare the identity
 with what each endpoint serves ([CLI-RPC-03](scaas-rpc.md#CLI-RPC-03)). So one SDK holds one chain profile per `chain_uid`:
-two registry generations of one chain are one profile (the bound registry's line is walked, F2), and a caller that must
+two registry generations of one chain are one chain profile (the bound registry's line is walked, F2), and a caller that must
 bind an older generation as its registry, or a second deploy set of the chain, opens a second SDK. Each of these refusals
-is the bare `Argument`: it does not name which check failed, so a profile author derives the expected word with
+is the bare `Argument`: it does not name which check failed, so a chain profile author derives the expected word with
 `python3 -I script/deploybook.py chain-uid-family <label> <identity hex>` (`chain-uid <genesisHash> <chainId>` for EVM
 and Hedera) and compares. A gateway's or a
 contract's `chain_uid` that differs from the chain profile is `ChainProfileMismatch` and that source is not used

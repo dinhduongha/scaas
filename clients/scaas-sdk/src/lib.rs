@@ -461,7 +461,7 @@ impl Sdk {
             if !keys.insert(p.key.clone()) {
                 return Err(SdkError::Argument);
             }
-            // one word names one chain (NET-ALL-22): two profiles with one `chain_uid` are refused, whatever the family
+            // one word names one chain (NET-ALL-22): two chain profiles with one `chain_uid` are refused, whatever the family
             if !words.insert(p.chain_uid.to_ascii_lowercase()) {
                 return Err(SdkError::Argument);
             }
@@ -469,7 +469,7 @@ impl Sdk {
                 return Err(SdkError::Argument);
             }
             // NET-ALL-22, non-EVM (every family but EVM and Hedera): `chain_uid` is the word derived from the identity the
-            // params name; a profile without its params, or with another word (the raw identity), is refused
+            // params name; a chain profile without its params, or with another word (the raw identity), is refused
             if let Some(w) = config::family_word(p.family, p.family_params.as_ref())? {
                 if text::unhex(&p.chain_uid.to_ascii_lowercase())?.as_slice() != w.as_slice() {
                     return Err(SdkError::Argument);

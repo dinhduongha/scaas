@@ -2686,7 +2686,7 @@ fn review_and_quote_before_submit() {
     )
     .unwrap();
     let d = &v["ops"]["UACancelNonce"]["domains"]["token"]["domain"];
-    // free word (chain-uid-derived T6): the fake's block 0 is its default genesis, the profile and the domain name the word it
+    // free word (chain-uid-derived T6): the fake's block 0 is its default genesis, the chain profile and the domain name the word it
     // derives (NET-ALL-22); the vectors give the token's address only
     let (salt, token) = (
         fake_chain::uid(),
@@ -3142,7 +3142,7 @@ fn every_signing_command_asks_first() {
     )
     .unwrap();
     let d = &v["ops"]["UACancelNonce"]["domains"]["token"]["domain"];
-    // free word (chain-uid-derived T6): the fake's block 0 is its default genesis, the profile and the domain name the word it
+    // free word (chain-uid-derived T6): the fake's block 0 is its default genesis, the chain profile and the domain name the word it
     // derives (NET-ALL-22); the vectors give the token's address only
     let (salt, token) = (
         fake_chain::uid(),

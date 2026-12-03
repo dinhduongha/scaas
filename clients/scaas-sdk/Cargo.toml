@@ -125,7 +125,7 @@ zeroize = "1.9.2"
 uuid = { version = "1", default-features = false }
 getrandom = "0.2"
 # T24: the non-EVM families' encodings (the versions in the graph already: bs58 by scaas-ua, base64 by scaas-rpc); outside
-# every feature since chain-uid-derived T7a: `Sdk::open` decodes a non-EVM profile's identity whatever families are compiled
+# every feature since chain-uid-derived T7a: `Sdk::open` decodes a non-EVM chain profile's identity whatever families are compiled
 # in (NET-ALL-22)
 bs58 = { version = "0.5.1", default-features = false, features = ["alloc"] }
 base64 = "0.23"

@@ -388,7 +388,7 @@ mod tests {
         )
     }
     /// chain-uid-derived T7b: each identity is `00 … 1f` (GRAM's `00 … 3f`) in its family's form, the KAT's `<family>-kat` row,
-    /// whose word the profile carries (`*_UID`, NET-ALL-22).
+    /// whose word the chain profile carries (`*_UID`, NET-ALL-22).
     const COSMOS: &str = r#"{"cosmos":{"chain_id":"scaas-local-1","rest":[{"url":"http://127.0.0.1:1","label":"r"},{"url":"http://127.0.0.1:2","label":"s"}],"rest_policy":"strict_majority","denom":"uscaas","prefix":"wasm","genesis":"000102030405060708090A0B0C0D0E0F101112131415161718191A1B1C1D1E1F","initial_height":5200791}}"#;
     const COSMOS_UID: &str = "0x19d57737d80658eede8f2d81b8901d1ca799d069093771a3fcf28b645a693971";
     const APTOS_UID: &str = "0xa08463ef2a5c9ee99f3c2d23867b7be0e333c1e5174957a1770eb7542372b67c";
