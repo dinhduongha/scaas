@@ -28,7 +28,7 @@ specified in detail).
 
 The family taxonomy is an owner decision: EVM (Hedera is an EVM chain with its own page; tier 3), Cosmos (CosmWasm), Soroban
 (Stellar and Pi Network), Move (Sui and Aptos), GRAM (formerly TON), Solana, NEAR (owner 2026-10-17; built on branch `near-algorand`, [near.md](near.md)), Algorand (owner
-2026-10-17; built on the same branch, [algorand.md](algorand.md)). Planned: TRON as an EVM chain profile (Base is already a draft EVM chain profile). EVM chains come in three tiers, each chain classified once in
+2026-10-17; built on the same branch, [algorand.md](algorand.md)). Specified, no code yet: the Internet Computer (ICP; owner 2026-12-03: the UA base and the token family first, [icp.md](icp.md)). Planned: TRON as an EVM chain profile (Base is already a draft EVM chain profile). EVM chains come in three tiers, each chain classified once in
 [evm.md](evm.md#NET-EVM-20) ([NET-EVM-20](evm.md#NET-EVM-20)): **tier 1, supports Glamsterdam (the SCaaS testnet, Sepolia)**;
 tier 2, deployable once the chain raises its code size (Ethereum mainnet, Polygon PoS, BNB Smart Chain, Avalanche C-Chain, …);
 *tier 3, not yet eligible (Hedera among them)*.
@@ -50,6 +50,7 @@ Pay-meta ([CTR-MTX-26](../contracts/metatx.md#CTR-MTX-26)) and the relay fee ([C
 | EVM — TRON (planned) | TRON mainnet / Nile / Shasta | the EVM contracts on TRON's TVM (Solidity; TIP-712 typed data) | ECDSA secp256k1 | secp256k1 `m/44'/195'/0'/0/i` | — | PLANNED: energy / bandwidth fees, base58 addresses, TRC-20 |
 | NEAR | `near:<genesis hash, base58>` (near-sandbox built; testnet / mainnet not deployed) | contract-level `MetaOp` v1 in Borsh, verified by the NEP-141 token against SCaaS key records ([near.md](near.md)) | ed25519 (NEP-413 `signMessage`) / secp256k1 / WebAuthn P-256 (in wasm) / msig; never a NEAR access key; a mandate's delegate is a `Holder` | ed25519 `m/44'/397'/0'/0'/i'` (implicit account) | no (job API only) | BUILT (branch `near-algorand`) |
 | Algorand | `algorand:<genesis hash, base64>` (localnet built; testnet / mainnet not deployed) | app-level `MetaOp` v1 in ARC-4, ARC-200 token in boxes, one shared `account` app ([algorand.md](algorand.md)) | ed25519 (`"MX"` sign-bytes, current authority) / secp256k1 / WebAuthn P-256 / msig | ed25519 `m/44'/283'/0'/0'/i'` | no (job API only) | BUILT (branch `near-algorand`) |
+| ICP | `icp-mainnet`, `icp-local` (PocketIC); ICP has no public test network | contract-level `MetaTransfer` in a fixed layout, verified by the token canister through the `ua_registry` canister ([icp.md](icp.md)) | every derived UA kind, verified in wasm; a native principal only as the caller of a direct entry | ed25519 `m/44'/223'/0'/0'/i'` (a principal; it pays cycles credit, no coin) | no (job API only) | SPECIFIED; nothing built ([NET-ICP-01](icp.md#NET-ICP-01)) |
 
 What each chain supports today, one row per chain (contract, node relay and index, `ua-rs` signing, `scaas-rpc` read and write,
 SDK, Zether, PQ, PQZ), against the owner's done rule of 2026-11-21: [chain-support.md](chain-support.md).
@@ -200,6 +201,7 @@ entries that call the verifier; a contract adds a gasless function by adding one
 | CosmWasm | `scaas-metacall` crate: `verify(deps, env, info, payload, auth) -> Addr` | `MtxExecute{payload, auth}`, `payload.msg` = the inner allowlisted message, matched in the contract's own `execute` with the verified `from` (never a self-message, which would carry the contract as sender) | `MtxTransfer`, `MtxPay`, `MtxExecuteTransfer` |
 | GRAM | Tolk verifier functions (`MetaCallVerifier`; Tolk has no traits) | `MtxExecute{call, auth, body}`: `hash(body) == args_hash`, then the contract dispatches `body`'s opcode over its allowlist | `MtxTransfer`, `MtxPay`, `MtxExecuteTransfer` |
 | Solana | `scaas-metacall` crate (instruction-sysvar signature check, lane PDA) | one instruction `mtx_<name>` per gasless function with its fixed accounts ([NET-SOL-04](solana.md#NET-SOL-04)); the library checks `function` = its own discriminator | `mtx_transfer`, `mtx_pay`, `mtx_execute_transfer` |
+| ICP (SPECIFIED) | `smartcontracts/icp/common`: rebuilds the fixed layout, asks the registry's `authorize`, then checks expiry, relayer and lane nonce in the reply ([NET-ICP-07](icp.md#NET-ICP-07), [NET-ICP-09](icp.md#NET-ICP-09)) | one Candid entry `mtx_<name>` per function, named typed arguments | `mtx_transfer`, `mtx_pay` |
 
 A third-party contract (the owner's family-tree example) on Aptos: `mtx_add_person(lane, from, parent, data, lane_id,
 nonce, valid_until, relayer, auth)` calls `metacall::verify(…, b"family::add_person", sha3_256(bcs(parent, data)))` and
@@ -225,7 +227,9 @@ per operation a contract has its direct entry and at most one contract-verified 
 chain's host cannot authorize for a call someone else submits (on EVM native and derived ids, one `mtx<Op>` over `UASig`; on
 Soroban derived ids only, natives by host auth on the direct entry, [NET-SOR-20](soroban.md#NET-SOR-20)); on EVM a token also
 keeps the EIP-1776 alias `executeMetaTransaction` beside `mtxExecute` (owner 2026-11-01). NEAR and Algorand state their
-mechanism in their rounds.
+mechanism in their rounds. ICP (SPECIFIED, [NET-ICP-07](icp.md#NET-ICP-07), [NET-ICP-08](icp.md#NET-ICP-08)): derived ids only;
+`mtx_transfer` with `entry_ref == 0` and `mtx_pay` with `entry_ref == metaPayId(meta)` (the v3 form, `PayMeta` last) on any
+lane of the payer from the first build; no `mtx_execute_transfer` until the service pull.
 
 Entry points whose authority is the native transaction signer (owner-native calls, guardian recovery, admin) and chain
 standard interfaces (SEP-41, CW20 `Transfer`/`Send`) keep their names. Programs are immutable at deploy, so the renames
@@ -272,6 +276,7 @@ never pays for an operation that did not happen (on the asynchronous families an
 | Soroban | a native holder's auth tree rooted at `S.op(args)` with `token.pay(…, pay_ref = op digest, …)` as a sub-invocation; a UA holder `ua_pay(…, relayer = Some(S), auth)` | possible, atomic | SPECIFIED; built in a Soroban round |
 | NEAR | `mtx_execute_transfer(op, auth)` with `op.relayer = S`; the transfer a separate receipt, S refunds in its callback | possible, asynchronous | SPECIFIED; PLANNED with `ua-near` |
 | Algorand | an inner app call `mtx_execute_transfer` (never `mtx_pay`) with `relayer == Txn.sender`, S's app address | possible, atomic | SPECIFIED; PLANNED with `ua-algorand` |
+| ICP | `mtx_execute_transfer` with `relayer` = S's canister principal, the caller the IC authenticates; S refunds in its reply path | not offered in `ua-icp`; asynchronous when built | PLANNED, the step after `ua-icp` ([NET-ICP-19](icp.md#NET-ICP-19)) |
 | Solana | a CPI to `relay_pay` with S's PDA as the `lane` signer; not through the relay-fee router (inference) | possible by direct CPI | PLANNED |
 | TON | a `SignedOp` to the payer's jetton wallet with `relayer == sender`, S; the digest in `pay_ref` | possible, asynchronous; node paths blocked ([NET-TON-14](ton.md#NET-TON-14)) | PLANNED |
 | Cosmos | `ExecuteMsg::Relay{payload, auth}` op `pay`, `relayer == info.sender`, by submessage | possible, atomic | PLANNED |
@@ -387,6 +392,7 @@ chainId     = 0
 | Cosmos (`cosmos`) | genesis hash: the first block's block hash (not `sha256(chain_id)`); CometBFT serves no hash of the genesis document | 32 | CometBFT `block?height=<initial_height>` → `block_id.hash` (hex) and REST `blocks/<initial_height>` → `block_id.hash` (base64), the same 32 bytes; `initial_height` from the chain profile |
 | Aptos (`aptos`) | `chain_id`; Aptos exposes no genesis-level hash that a pruned node keeps serving | 1 | `GET /v1` → `chain_id` |
 | GRAM (`ton`) | masterchain zero-state hash: root hash, then file hash (not 32 zero bytes) | 64 | TON Center v2 `getMasterchainInfo` → `init` |
+| ICP (`icp`) | root public key, the raw BLS12-381 G2 key (SPECIFIED, [NET-ICP-04](icp.md#NET-ICP-04): not yet in the helper or the vectors) | 96 | `GET /api/v2/status` → `root_key` on a development instance; a chain profile constant on mainnet, proven by a certificate |
 
 The label is inside the hashed input, so two families never share a word, and a non-EVM word is never an EVM word: every non-EVM
 word is derived with chain id 0, which the node refuses for an EVM chain profile; elsewhere the separation rests on the hash (an EVM
@@ -631,6 +637,7 @@ every gap is listed, never implied away.** The subject-account "equivalents per 
 | Solana | key operations add/remove/policy | `start_recovery` / `finish_recovery` | — |
 | NEAR | key ops per token contract (a subject's key op fans out to every token it uses) | guardian-signed start and finish, `RECOVERY_DELAY` 2 days, recovery adds a key | — |
 | Algorand | key ops in the deployment's one `account` app | guardian-signed start and finish, `RECOVERY_DELAY` 2 days, recovery adds a key | — |
+| ICP (SPECIFIED) | **none** in `ua-icp`: a derived UA is one key (or an `msig`), a native holder's key is its principal | **none** | key and recovery operations, with the first `MetaCall` entries ([NET-ICP-19](icp.md#NET-ICP-19), PLANNED) |
 
 The **backup-key switch** ([CLI-SGN-12](../clients/signers-clientkeys.md#CLI-SGN-12)) applies per family as follows:
 
@@ -690,6 +697,7 @@ blocking, and every family passes the anti-lock test.**
 | Solana | lane key with its own durable nonce account | one durable-nonce value per landed transaction | write-locks of two ops of one subject on different contracts are disjoint ([NET-SOL-04](solana.md#NET-SOL-04)) |
 | NEAR | lane implicit account | access-key nonce per lane, one transaction in flight; `submit` waits until `INCLUDED` | receipts are asynchronous and the subject sends no transaction; its lanes live in each token ([NET-NEAR-24](near.md#NET-NEAR-24)) |
 | Algorand | lane account | no sequence: replay protection is the txid within `FirstValid..LastValid` | nothing orders two groups of one lane or one subject ([NET-ALG-19](algorand.md#NET-ALG-19)) |
+| ICP (SPECIFIED) | lane principal (an ed25519 key; it pays only its cycles credit) | no sequence: any number of update calls in flight; a nonce ahead of the subject lane's next nonce is retried until the earlier of `valid_until` and the job's lifetime | nothing orders two calls of one lane; the subject's lanes live in each token ([NET-ICP-14](icp.md#NET-ICP-14)) |
 
 ```mermaid
 sequenceDiagram
