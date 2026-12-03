@@ -319,8 +319,8 @@ pqz-core/ffi/vectors/run.sh <label> write`) and the pinned `negative_rows_reject
 if the coder-padding rows move; run `gen_set.py --all` **again** (it reads the new `selftest.json` hash and the probe
 hashes from the vectors into `PqzSet.sol`; before the vectors exist it writes zero pins and `--check` fails); only then,
 at `n2304-kmax4096`, the contracts' set, `PQZ_SOL_INSTALL=1 make.sh n2304-kmax4096 sol` (the contracts' `PqzSet.sol`);
-`gen_set.py --all --check`; and run the set's gate. (`make.sh <set> all` runs `vectors` before `sol` but has no second
-`specs` step yet: a script fix of the core batch, core L0 review M29.)
+`gen_set.py --all --check`; and run the set's gate. (`make.sh <set> all` runs `specs` again between `vectors` and `sol`,
+core L0 review M29.)
 Copies that are not generated: at `n2048-kmax1024` the PQZL id literal in `pqzh/stark-backup/src/rel.rs`
 (`PQZL_PROOF_SYSTEM_ID`; the STARK cross-check fails loudly otherwise) and the fuzz input
 `fuzz/regress/valid/fixture-disclose-receiver-rnd33` (re-prove it under the new id, as
@@ -403,9 +403,12 @@ D, gamma, λ, proof size; β ≥ 450), and `codegen.txt`'s sizes and sha256 pref
 reach the proven regime's floor (n ≥ 4k, t ≥ the exact minimum: 121 / 119 / 121 at the three PQZH sets).
 
 [`id-digests.json`](id-digests.json) maps each `proofSystemId` label to a sha256 of what it fixes (PQZL: the set
-constants, `pqz_delta`, `kmlwe_min`, the 16 headers; PQZH: the set constants and the preset). `gen_set.py` adds a row
-when a label first appears with consistent records and never rewrites one: when the parameters move under a label in
-the table, a write refuses and `--check` fails ("parameters changed under label X: bump the version").
+constants, `pqz_delta`, `kmlwe_min`, `max_input`, the 16 headers; PQZH: the set constants, the preset, `max_input` and
+`max_proof`; the accept limits since core-l0 F-PQP-3, 2026-12-03). `gen_set.py` adds a row when a label first appears
+with consistent records and never rewrites one: when the parameters move under a label in the table, a write refuses
+and `--check` fails ("parameters changed under label X: bump the version"). The one move of the 11 current labels' rows
+when the limits joined the digests (2026-12-03, no parameter changed) removed those rows and let `gen_set.py --all`
+write them again; the 15 retired labels' rows kept their values.
 
 Vectors: `smartcontracts/vectors/pqz/` for `n2048-kmax1024`,
 `smartcontracts/vectors/pqz/<set>/` for every other set (`pqz-ffi/vectors/run.sh`, `PQZ_SET=<set>`).

@@ -2,7 +2,9 @@
 # SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 # Negative controls of the gate's own scripts (review 3w u3-1, u5-1): each script must exit non-zero when one of its
 # checks fails, and 0 when all pass. ffi/run.sh and fuzz/run.sh run against stub tools (cargo, node, strings, clang,
-# the fuzz binary) in a temporary directory, so nothing is built; pqz_kat.py's file list runs on a temporary file.
+# the fuzz binary) in a temporary directory, so nothing is built; pqz_kat.py's file list runs on a temporary file;
+# params/sets/test_gen_set.py: the set generator's and make.sh's controls on temporary copies (core-l0 T1b; about a
+# minute; needs the vendor/ groups kat and research).
 #   sh pqz-core/gate-controls.sh          -> one line per control; exit 1 if any control gives the wrong status
 # CTL_FFI / CTL_FUZZ: another copy of ffi/run.sh / fuzz/run.sh in the same directory (the mutant run: the scripts
 # before the fix must give BAD lines)
@@ -80,5 +82,7 @@ sys.exit(1 if k.check_files(['$T/verdict.json'], print) else 0)"
 ctl 1 "pqz_kat.py, an unknown extra file" python3 -I -c "import importlib.util as u, sys
 s = u.spec_from_file_location('k', '$V/pqz_kat.py'); k = u.module_from_spec(s); s.loader.exec_module(k)
 sys.exit(1 if k.check_files(['$T/unknown.json'], print) else 0)"
+# the set generator, ks_check.py and make.sh (codegen with a docker stub): one line per control inside
+ctl 0 "params/sets/test_gen_set.py, every control sees its failure" python3 -I params/sets/test_gen_set.py
 echo "gate-controls: $([ $bad = 0 ] && echo ok || echo FAIL)"
 exit $bad
