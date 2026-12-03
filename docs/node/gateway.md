@@ -160,6 +160,8 @@ In words:
 8. Simulation (`SIMULATION_REVERT`).
 9. INSERT a `signed_op` job in `~gateway`, origin key = digest (G2 durable).
 
+`BAD_PAYLOAD` is `400` at steps 2 and 3 (`payload_refused`) and `422` at steps 6 to 8 (a build refusal that keeps its code).
+
 Soroban: accepted with its named `payload` ([job-api.md](job-api.md#soroban-signed-op)), never published on the mesh ([NODE-MESH-07](mesh.md#NODE-MESH-07)). GRAM: `attach_nanoton` is the
 node's. Limits: 64 KiB body (a body nested past serde_json's depth limit is refused at parse), the per-chain breaker
 (`BREAKER_OPEN`) and the gateway concurrency limit. Errors follow [NODE-GW-06](#NODE-GW-06) (`{error, code, detail}`).
