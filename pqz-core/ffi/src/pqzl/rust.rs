@@ -98,6 +98,12 @@ fn with_ctx<T: Send>(f: impl FnOnce(&mut Ctx) -> T + Send) -> Result<T, NodeFaul
     }
 }
 
+/// Every relation's specialised-verifier tables, built in the process's `Ctx` and kept there (core-l0 F-CPZ-2: the
+/// self-test). A relation whose setup refuses, or out of memory, is `Err(NodeFault)`: the self-test fails, never a verdict.
+pub fn sv_setup_all() -> Result<(), NodeFault> {
+    with_ctx(|c| c.sv_setup_all())?.map_err(|_| NodeFault)
+}
+
 /// The precompile path (plan R5): the specialised verifier. `stmt` / `proof` are passed through as given; the caller
 /// (`crate::verify`) has decoded them.
 pub fn verify_fast(op: u8, stmt: &[u8], proof: &[u8]) -> Result<bool, NodeFault> {
