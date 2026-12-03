@@ -1,7 +1,8 @@
 # `chain_uid` derived from the genesis hash and the chain id: design
 
-**Status:** BUILT on branch `chain-uid-derived` for EVM and Hedera (plan T1–T6) and for Soroban, Solana, NEAR and Algorand
-(T7a); SPECIFIED for Sui, Cosmos, Aptos and GRAM (T7b); the testnet reset (§11) PLANNED. The section tags below date from
+**Status:** BUILT on branch `chain-uid-derived` for EVM and Hedera (plan T1–T6), for Soroban, Solana, NEAR and Algorand
+(T7a) and for Sui, Cosmos, Aptos and GRAM (T7b, on recorded answers; the GRAM localnet end-to-end run later, owner 2026-12-03);
+the testnet reset (§11) PLANNED. The section tags below date from
 the design; the component docs carry the status per sentence. Owner rulings of 2026-12-02 (owner: yes), recorded as Changes of
 [NET-ALL-22](../../decisions.md#NET-ALL-22) and [CTR-GEN-05](../../decisions.md#CTR-GEN-05) in `decisions.md`; the normative
 text is [NET-ALL-22](../../networks/README.md#NET-ALL-22) and [CTR-GEN-05](../../contracts/README.md#CTR-GEN-05). Plan:

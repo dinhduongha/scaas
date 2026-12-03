@@ -57,10 +57,13 @@ T15–T22 (`the_failover_drops_another_network_and_skips_an_endpoint_behind` per
 the first included, answers its first read, its identity is read and compared with the configuration: EVM and Hedera
 `eth_chainId` and the block 0 hash, derived with the chain id into `chain_uid` ([NET-ALL-22](../networks/README.md#NET-ALL-22),
 BUILT 2026-12-02) and compared with the pinned `chain_uid`, else with the first endpoint's; another family its network id where
-the RPC exposes it, else the chain profile constant (NET-ALL-22; SPECIFIED 2026-12-02, two more identities are read where the
-endpoint serves them, when the consumer configures the identity (the SDK's chain profile; the node configures none in this round): Cosmos the block hash at the profile's `initial_height` on both lists, CometBFT `block?height=` (hex) and REST
-`blocks/<initial_height>` (base64), as 32 decoded bytes, GRAM the zero-state id of TON Center v2
-`getMasterchainInfo`'s `init`). Equal: kept for the process. Different: the endpoint is dropped from
+the RPC exposes it, else the chain profile constant (NET-ALL-22; BUILT 2026-12-03, plan chain-uid-derived T7b, UNAUDITED: two
+more identities are read where the endpoint serves them, when the consumer configures the identity (the SDK's chain profile;
+the node configures none in this round): Cosmos the block hash at the profile's `initial_height` on both lists, CometBFT
+`block?height=` (hex) and REST `blocks/<initial_height>` (base64), as 32 decoded bytes (`Cosmos::with_genesis`; the error answer
+a pruned node gives leaves the chain id), GRAM the zero-state id of TON Center v2 `getMasterchainInfo`'s `init`, every
+endpoint the first included (`Ton::with_zero_state`; no v2, a 404, leaves the rule before); tested on answers
+recorded from public networks, the GRAM localnet end-to-end run later, owner 2026-12-03). Equal: kept for the process. Different: the endpoint is dropped from
 every read, with one log line. Unreadable: that read fails over, the identity is asked again next time. An endpoint that serves
 no block 0 (a pruned node) is refused by name (`ChainIdentityUnreadable`), for the process, unless its list entry names a
 checkpoint (a block number and its hash) that it then matches; it is never trusted on the pinned `chain_uid` alone. On that

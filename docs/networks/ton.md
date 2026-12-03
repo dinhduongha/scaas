@@ -260,8 +260,10 @@ Endpoints (BUILT, scaas-rpc T22): `rpc_urls` are read through the crate's family
 20 s a request; `api_key_env` names the key's env var: a name, the first endpoint's key only, or a list of names, one per
 `rpc_urls` entry (`""` for none): a later endpoint gets no key unless one is configured for it, scaas-rpc T24.10). `build`'s getters fail over
 ([CLI-RPC-04](../clients/scaas-rpc.md#CLI-RPC-04)): TON Center names no network, so every listed endpoint is this network
-(the chain profile constant, [NET-ALL-22](README.md#NET-ALL-22); SPECIFIED 2026-12-02: the SDK's chain profile names the
-zero-state id and `scaas-rpc` compares it with TON Center v2 `getMasterchainInfo`'s `init` where the endpoint serves it) names endpoint 0's network, and a later endpoint is this network
+(the chain profile constant, [NET-ALL-22](README.md#NET-ALL-22); BUILT 2026-12-03 for the SDK, plan chain-uid-derived T7b,
+UNAUDITED: the SDK's chain profile names the zero-state id and `scaas-rpc` compares it with TON Center v2
+`getMasterchainInfo`'s `init` where the endpoint serves it, every endpoint the first included; the node sets none; the
+localnet end-to-end run later, owner 2026-12-03) names endpoint 0's network, and a later endpoint is this network
 when its masterchain block at the last seqno endpoint 0 showed has endpoint 0's root hash (unreadable or none seen yet: skipped
 and asked again; another hash: dropped; scaas-rpc T24.6, owner 2026-11-18); the next endpoint must show a masterchain seqno at or above the
 one the first endpoint last showed; a status other than 2xx from it decides nothing and a refusal read while it answered

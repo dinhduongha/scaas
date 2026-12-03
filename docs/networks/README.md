@@ -367,10 +367,10 @@ JSON-RPC relay reports it, fixed only once it is confirmed stable across mirror-
 ([hedera.md#payload](hedera.md#payload)), and chain ids 295–298. Where SCaaS names a non-EVM chain by one word (a chain profile,
 a signed-operation blob, a record naming a home chain), the word is `chain_uid` of the formula above with a family label and the
 family's strongest identity in the `genesisHash` input and chain id 0 (owner ruling 2026-12-02, through the controller; status:
-**BUILT** for Soroban, Solana, NEAR and Algorand on branch `chain-uid-derived`: `ua-rs` `chain_uid_family`, `deploybook.py
-chain-uid-family`, the `family` section of `vectors/chainuid/chain_uid.json`, and the SDK's chain profile check at `Sdk::open`
-with the identity in `FamilyParams` (plan T7a, UNAUDITED); **SPECIFIED** for Sui, Cosmos, Aptos and GRAM, whose chain profiles
-keep the family's raw identity until plan T7b):
+**BUILT** for every family on branch `chain-uid-derived`: `ua-rs` `chain_uid_family`, `deploybook.py chain-uid-family`, the
+`family` section of `vectors/chainuid/chain_uid.json`, and the SDK's chain profile check at `Sdk::open` with the identity in
+`FamilyParams` (plan T7a for Soroban, Solana, NEAR and Algorand; T7b for Sui, Cosmos, Aptos and GRAM, its reads confirmed on
+public networks' recorded answers, owner ruling 2026-12-03, the GRAM localnet end-to-end run later; UNAUDITED)):
 
 ```text
 genesisHash = sha256( label ‖ 0x00 ‖ identity )      label: the family id in lower-case ASCII; one zero byte; identity raw

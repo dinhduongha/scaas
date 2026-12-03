@@ -1,7 +1,8 @@
 # `chain_uid` derived from the genesis hash and the chain id — build plan
 
-**Status:** BUILT on branch `chain-uid-derived`: T1–T6, T7a, T9 (UNAUDITED); T7b stopped at its first step (SPECIFIED);
-T10, T11 and T12 (the owner's reset) open. Spec: [`2026-12-02-chain-uid-derived.md`](../specs/2026-12-02-chain-uid-derived.md) (revision 2). Rule:
+**Status:** BUILT on branch `chain-uid-derived`: T1–T6, T7a, T7b, T9 (UNAUDITED; T7b on branch `chain-uid-t7b` under the
+owner's ruling of 2026-12-03, option (b): its first step's reads confirmed on public networks' answers recorded as test
+fixtures, the GRAM localnet end-to-end run later); T10, T11 and T12 (the owner's reset) open. Spec: [`2026-12-02-chain-uid-derived.md`](../specs/2026-12-02-chain-uid-derived.md) (revision 2). Rule:
 [NET-ALL-22](../../networks/README.md#NET-ALL-22), [CTR-GEN-05](../../contracts/README.md#CTR-GEN-05),
 [NET-ALL-25](../../networks/README.md#NET-ALL-25); decision entries of 2026-12-02 (owner: yes). Branch `chain-uid-derived`, one
 worktree. Lands before the SCaaS mainnet (22777); every chain is test-only, no migration. UNAUDITED.
@@ -364,6 +365,11 @@ TON Center v2 `/api/v2/getMasterchainInfo` → `init.root_hash`, `init.file_hash
 today has no `init`). Each read has two outcomes: served as stated, the task goes on; not served, or in another shape, the
 task stops and reports (the identity is ruled; how the SDK reads it is not assumed). A localnet starts at height 1, so the
 `initial_height` ≠ 1 case is covered by a fake endpoint in the tests below, not by this step.
+
+Owner ruling 2026-12-03 (option (b)), replacing that step: the reads are confirmed once on public networks and the answers,
+trimmed, are the tests' fixtures (Cosmos Hub at its `initial_height` 5200791 on an archive node's CometBFT and REST lists; TON
+Center v2 `getMasterchainInfo` of mainnet and testnet; Sui GraphQL `chainIdentifier` and checkpoint 0; Aptos ledger info);
+the GRAM localnet end-to-end run (MyLocalTon or a v2 shim) comes later and is not part of T7b.
 
 - `chain_uid.json` gains the four families' rows (Sui a fixed test digest; Cosmos a fixed test block hash; Aptos chain id 4,
   one byte; GRAM a fixed 64-byte zero-state id) and a negative row `aptos-as-32-bytes` (the id zero-padded to 32 bytes).
