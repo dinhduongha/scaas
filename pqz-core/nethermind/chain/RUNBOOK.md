@@ -866,7 +866,9 @@ changed, 2026-11-26) with exactly three edits — `params.chainId` and `params.n
 re-created from the same genesis file would repeat its hash). The alloc (test keys, the CREATE2 deployer, the RescueVault
 of `smartcontracts/vectors/governance/rescue_vault_testnet_alloc.json`, now `chainId` 22779) and every other header field
 are reset 4's, but for one account: on 2026-11-29 (owner) the RescueVault of reset 4 (`0xd33d1799…B465`) was replaced by
-the vault rebuilt with OpenZeppelin 5.7.0 (`0xf687dc5A…0e73`, the alloc vector's account), the only vault in the alloc.
+the vault rebuilt with OpenZeppelin 5.7.0 (`0xf687dc5A…0e73`, the alloc vector's account until 2026-12-03), the only vault in the alloc.
+On 2026-12-03 (owner) the vault was rebuilt with a new first admin (`0xEA6267e8…D099`, the alloc vector's account now); this
+genesis keeps `0xf687dc5A…0e73` until the next reset, the owner's call.
 Genesis hash: **`0x9ae9048b…5b13` → `0x9693692c…5be86` (2026-11-26) →
 `0x4fae525491c41b2c772f48d7fea006d095a53434d6a70cd22521361a9c601ab2`** (2026-11-29), computed by `python3 -I
 genesis-hash.py scaas-testnet/genesis.json`; `genesis-hash.py --check` reproduces reset 4's `0x9ae9048b…5b13` (the hash
