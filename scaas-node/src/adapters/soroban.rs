@@ -1592,10 +1592,10 @@ pub fn pay_meta_job(
         );
     }
     if bytes_arg(&call.args[3]) != Some(&salt[..]) || bytes_arg(&call.args[4]) != Some(&meta[..]) {
-        bail!("op.salt / op.meta differ from the signed pay_meta arguments");
+        bail!("BAD_PAYLOAD: op.salt / op.meta differ from the signed pay_meta arguments (NODE-LANE-16)");
     }
     if !op["pay_ref"].is_null() && op_bytes(op, "pay_ref")? != meta_pay_id(&salt, &meta) {
-        bail!("pay_ref != metaPayId(salt, meta)");
+        bail!("BAD_PAYLOAD: pay_ref != metaPayId(salt, meta) (NODE-LANE-16)");
     }
     Ok((call, auth))
 }
@@ -1896,7 +1896,7 @@ pub fn relay_fee_job(
     )?;
     let rf = relay_ref(network, target, func, inner.as_slice(), &salt);
     if op_bytes(op, "ref")? != rf {
-        bail!("op.ref != relay_ref(target, func, args, salt)");
+        bail!("BAD_PAYLOAD: op.ref != relay_ref(target, func, args, salt) (NODE-LANE-16)");
     }
     // The signed tree must contain exactly the payment that commits to `ref`.
     let pays = auth[0]
@@ -6601,6 +6601,58 @@ mod tests {
         let transfer = json!({"payload": payload(inv(CONTRACT, "transfer", vec![addr(FROM), addr(WALLET), i128v(1)], vec![])),
             "from": FROM, "signature": sig(), "contract": CONTRACT, "valid_until": now + 600, "extra": {}});
         assert_eq!(vu(&transfer), Ok(now + 600));
+    }
+
+    /// NODE-LANE-16 (Fable re-check R-1): every refusal of a JSON copy that differs from the signed field starts `BAD_PAYLOAD`,
+    /// as `op.contract` (B-2) and `op.valid_until` do: `op.salt` / `op.meta` and `op.pay_ref` of a `pay_meta`, `op.ref` of a relay.
+    #[test]
+    fn json_copy_mismatch_is_bad_payload() {
+        let now = crate::submit::now();
+        let p = RelayFeePolicy {
+            mandates: vec![sc(WALLET)],
+            ..policy()
+        };
+        p.executor.set(executor()).unwrap();
+        let err = |op: &Value| {
+            job_tx(&NET7, Some("signed_op"), op, &lane(), &p)
+                .map(|_| ())
+                .unwrap_err()
+                .to_string()
+        };
+        // valid deadlines (signed argument `i` and `op.valid_until`), so only the copy is wrong
+        let at = |mut op: Value, i: usize| {
+            op["payload"]["invocation"]["args"][i] = relayed(&ScVal::U64(now + 600));
+            if let Some(pay) = op["payload"]["invocation"]["sub_invocations"].get_mut(0) {
+                pay["args"][4] = relayed(&ScVal::U64(now + 600));
+            }
+            op["valid_until"] = json!(now + 600);
+            op
+        };
+        let r = meta_row();
+        let (salt, meta) = (strip(&r["salt"]), strip(&r["meta"]));
+        let mut salt_differs = pay_meta_op(&salt, &meta, &[0x77; 32], &meta);
+        salt_differs["kind"] = json!("pay_meta");
+        let mut ref_differs = pay_meta_op(&salt, &meta, &salt, &meta);
+        ref_differs["kind"] = json!("pay_meta");
+        ref_differs["pay_ref"] = json!(format!("0x{}", "00".repeat(32)));
+        let rf = relay_ref(
+            &NET7,
+            &sc(WALLET),
+            &ScSymbol("revoke".try_into().unwrap()),
+            &[addr(CONTRACT), addr(OWNER)],
+            &SALT,
+        );
+        for (want, op) in [
+            ("op.salt / op.meta differ", at(salt_differs, 5)),
+            ("pay_ref != metaPayId", at(ref_differs, 5)),
+            ("op.ref != relay_ref", at(relay_job(&rf, &[0x55; 32]), 7)),
+        ] {
+            let e = err(&op);
+            assert!(
+                e.starts_with("BAD_PAYLOAD") && e.contains(want),
+                "{want}: {e}"
+            );
+        }
     }
 
     /// The node's job kinds (S15): `ua_metatx`, `call`, and `signed_op` / none for the native jobs; anything else is refused.
