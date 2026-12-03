@@ -23,7 +23,9 @@ use serde_json::{json, Value};
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
-const UID: &str = "0x2222222222222222222222222222222222222222222222222222222222222222";
+/// The word derived from chain id 4, one byte (`chain_uid`, NET-ALL-22: `deploybook.py chain-uid-family aptos 04`, the KAT's
+/// `aptos-kat` row).
+const UID: &str = "0xa08463ef2a5c9ee99f3c2d23867b7be0e333c1e5174957a1770eb7542372b67c";
 const CHAIN: u8 = 4;
 fn a(b: &str) -> String {
     format!("0x{}", b.repeat(32))

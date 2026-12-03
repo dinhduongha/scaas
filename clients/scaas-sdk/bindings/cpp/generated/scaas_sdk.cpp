@@ -18772,6 +18772,8 @@ FamilyParams FfiConverterFamilyParams::read(RustStream &stream) {
             .rest_policy = FfiConverterPolicy::read(stream),
             .denom = FfiConverterString::read(stream),
             .prefix = FfiConverterString::read(stream),
+            .genesis = FfiConverterString::read(stream),
+            .initial_height = FfiConverterUInt64::read(stream),
         };
         
     case 2:
@@ -18806,9 +18808,16 @@ FamilyParams FfiConverterFamilyParams::read(RustStream &stream) {
         return FamilyParams::kSui {
             .graphql = FfiConverterSequenceTypeEndpointConfig::read(stream),
             .graphql_policy = FfiConverterPolicy::read(stream),
+            .genesis_checkpoint = FfiConverterString::read(stream),
         };
         
     case 8:
+        return FamilyParams::kTon {
+            .zero_state_root = FfiConverterString::read(stream),
+            .zero_state_file = FfiConverterString::read(stream),
+        };
+        
+    case 9:
         return FamilyParams::kSubstrate {
             .rpc = FfiConverterSequenceTypeEndpointConfig::read(stream),
             .rpc_policy = FfiConverterPolicy::read(stream),
@@ -18834,6 +18843,8 @@ void FfiConverterFamilyParams::write(RustStream &stream, const FamilyParams &val
             FfiConverterPolicy::write(stream, arg.rest_policy);
             FfiConverterString::write(stream, arg.denom);
             FfiConverterString::write(stream, arg.prefix);
+            FfiConverterString::write(stream, arg.genesis);
+            FfiConverterUInt64::write(stream, arg.initial_height);
         }
         else if constexpr (std::is_same_v<T, FamilyParams::kAptos>) {
             FfiConverterUInt8::write(stream, arg.chain_id);
@@ -18856,6 +18867,11 @@ void FfiConverterFamilyParams::write(RustStream &stream, const FamilyParams &val
         else if constexpr (std::is_same_v<T, FamilyParams::kSui>) {
             FfiConverterSequenceTypeEndpointConfig::write(stream, arg.graphql);
             FfiConverterPolicy::write(stream, arg.graphql_policy);
+            FfiConverterString::write(stream, arg.genesis_checkpoint);
+        }
+        else if constexpr (std::is_same_v<T, FamilyParams::kTon>) {
+            FfiConverterString::write(stream, arg.zero_state_root);
+            FfiConverterString::write(stream, arg.zero_state_file);
         }
         else if constexpr (std::is_same_v<T, FamilyParams::kSubstrate>) {
             FfiConverterSequenceTypeEndpointConfig::write(stream, arg.rpc);
@@ -18881,6 +18897,8 @@ uint64_t FfiConverterFamilyParams::allocation_size(const FamilyParams &val) {
             size += FfiConverterPolicy::allocation_size(arg.rest_policy);
             size += FfiConverterString::allocation_size(arg.denom);
             size += FfiConverterString::allocation_size(arg.prefix);
+            size += FfiConverterString::allocation_size(arg.genesis);
+            size += FfiConverterUInt64::allocation_size(arg.initial_height);
             return size;
         }
         else if constexpr (std::is_same_v<T, FamilyParams::kAptos>) {
@@ -18915,6 +18933,13 @@ uint64_t FfiConverterFamilyParams::allocation_size(const FamilyParams &val) {
             uint64_t size = 0;
             size += FfiConverterSequenceTypeEndpointConfig::allocation_size(arg.graphql);
             size += FfiConverterPolicy::allocation_size(arg.graphql_policy);
+            size += FfiConverterString::allocation_size(arg.genesis_checkpoint);
+            return size;
+        }
+        else if constexpr (std::is_same_v<T, FamilyParams::kTon>) {
+            uint64_t size = 0;
+            size += FfiConverterString::allocation_size(arg.zero_state_root);
+            size += FfiConverterString::allocation_size(arg.zero_state_file);
             return size;
         }
         else if constexpr (std::is_same_v<T, FamilyParams::kSubstrate>) {

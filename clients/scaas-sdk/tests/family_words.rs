@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! chain-uid-derived T7a (NET-ALL-22, the non-EVM rule; spec 2026-12-02-chain-uid-derived §7, §9): a Soroban, Solana, NEAR or
-//! Algorand chain profile names its identity in `FamilyParams`, and `Sdk::open` refuses a `chain_uid` that is not the word
-//! derived from it (`Argument`). Each profile is built from a row of `smartcontracts/vectors/chainuid/chain_uid.json`'s `family`
+//! chain-uid-derived T7a, T7b (NET-ALL-22, the non-EVM rule; spec 2026-12-02-chain-uid-derived §7, §9): a Soroban, Solana,
+//! NEAR, Algorand, Sui, Cosmos, Aptos or GRAM chain profile names its identity in `FamilyParams`, and `Sdk::open` refuses a
+//! `chain_uid` that is not the word derived from it (`Argument`). Each profile is built from a row of `smartcontracts/vectors/chainuid/chain_uid.json`'s `family`
 //! section (the native identity in, the row's `chainUid` as the pin), so a test cannot agree with a wrong input it shares with
 //! the code. The old shapes (the raw identity as the word, `family_params: None`), malformed identities and one word in two
 //! profiles are refused. The check needs no family feature.
@@ -95,6 +95,69 @@ fn profile(
         disabled_kinds: vec![],
         family_params: params,
     }
+}
+
+fn ep() -> Vec<EndpointConfig> {
+    profile("x", Family::Evm, "", None).rpc
+}
+
+fn cosmos(genesis: String, initial_height: u64) -> FamilyParams {
+    FamilyParams::Cosmos {
+        chain_id: "cosmoshub-4".into(),
+        rest: ep(),
+        rest_policy: Policy::Failover,
+        denom: "uatom".into(),
+        prefix: "cosmos".into(),
+        genesis,
+        initial_height,
+    }
+}
+
+fn sui(genesis_checkpoint: String) -> FamilyParams {
+    FamilyParams::Sui {
+        graphql: ep(),
+        graphql_policy: Policy::Failover,
+        genesis_checkpoint,
+    }
+}
+
+fn ton(id: &[u8]) -> FamilyParams {
+    FamilyParams::Ton {
+        zero_state_root: b64(&id[..32]),
+        zero_state_file: b64(&id[32..]),
+    }
+}
+
+fn aptos(chain_id: u8) -> FamilyParams {
+    FamilyParams::Aptos {
+        chain_id,
+        package: format!("0x{}", "aa".repeat(32)),
+    }
+}
+
+/// CometBFT's hex form: upper case, no `0x`.
+fn comet_hex(b: &[u8]) -> String {
+    b.iter().map(|x| format!("{x:02X}")).collect()
+}
+
+/// T7b: the Sui, Cosmos, Aptos and GRAM profiles from the KAT's public-network rows (identities read 2026-12-03; Cosmos Hub's
+/// first block at its `initial_height` 5 200 791).
+fn kat_profiles_t7b() -> Vec<ChainProfile> {
+    let (_, s, s_uid) = row("sui-testnet");
+    let (_, c, c_uid) = row("cosmos-mainnet");
+    let (_, a, a_uid) = row("aptos-testnet");
+    let (_, t, t_uid) = row("ton-testnet");
+    vec![
+        profile("sui-testnet", Family::Sui, &s_uid, Some(sui(b58(&s)))),
+        profile(
+            "cosmos-mainnet",
+            Family::Cosmos,
+            &c_uid,
+            Some(cosmos(comet_hex(&c), 5_200_791)),
+        ),
+        profile("aptos-testnet", Family::Aptos, &a_uid, Some(aptos(a[0]))),
+        profile("ton-testnet", Family::Ton, &t_uid, Some(ton(&t))),
+    ]
 }
 
 /// The four families' profiles from their KAT rows: (key, family, the row's word, the params naming the identity).
@@ -302,4 +365,129 @@ async fn an_oversized_identity_is_refused_before_it_is_decoded() {
         );
         assert_eq!(open(vec![p]).await, "Argument", "algorand, {n} characters");
     }
+}
+
+/// T7b: each Sui, Cosmos, Aptos and GRAM profile from its KAT row opens, alone and with the T7a four (eight words, eight
+/// chains); the hex of a Cosmos first block is read in either case.
+#[tokio::test]
+async fn a_t7b_profile_from_its_kat_row_opens() {
+    for p in kat_profiles_t7b() {
+        let k = p.key.clone();
+        assert_eq!(open(vec![p]).await, "Ok", "{k}");
+    }
+    assert_eq!(
+        open([kat_profiles(), kat_profiles_t7b()].concat()).await,
+        "Ok"
+    );
+    let (_, c, c_uid) = row("cosmos-mainnet");
+    let lower = comet_hex(&c).to_ascii_lowercase();
+    let p = profile("c", Family::Cosmos, &c_uid, Some(cosmos(lower, 5_200_791)));
+    assert_eq!(open(vec![p]).await, "Ok", "lower-case hex");
+}
+
+/// T7b: the old shapes are refused: the raw identity as the word (Sui's digest, Cosmos's first block: 32 bytes each), a
+/// profile without its params (every GRAM profile had none), another identity's word (GRAM's root and file swapped).
+#[tokio::test]
+async fn the_t7b_old_shapes_are_refused() {
+    for (p, name) in kat_profiles_t7b().into_iter().zip([
+        "sui-testnet",
+        "cosmos-mainnet",
+        "aptos-testnet",
+        "ton-testnet",
+    ]) {
+        let id = row(name).1;
+        if id.len() == 32 {
+            let mut raw = p.clone();
+            raw.chain_uid = hex(&id);
+            assert_eq!(
+                open(vec![raw]).await,
+                "Argument",
+                "{name}: the raw identity"
+            );
+        }
+        let mut none = p.clone();
+        none.family_params = None;
+        assert_eq!(open(vec![none]).await, "Argument", "{name}: no params");
+    }
+    let (_, t, t_uid) = row("ton-testnet");
+    let swapped = [&t[32..], &t[..32]].concat();
+    let p = profile("ton-testnet", Family::Ton, &t_uid, Some(ton(&swapped)));
+    assert_eq!(open(vec![p]).await, "Argument", "root and file swapped");
+}
+
+/// The KAT's `aptos-as-32-bytes` row: the chain id zero-padded to 32 bytes gives another word, refused; the one-byte word
+/// opens (control).
+#[tokio::test]
+async fn aptos_as_32_bytes_is_refused() {
+    let p = format!(
+        "{}/../../smartcontracts/vectors/chainuid/chain_uid.json",
+        env!("CARGO_MANIFEST_DIR")
+    );
+    let kat: Value = serde_json::from_str(&std::fs::read_to_string(p).unwrap()).unwrap();
+    let neg = kat["family"]["negatives"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|r| r["mistake"] == "aptos-as-32-bytes")
+        .unwrap();
+    assert_eq!(
+        (neg["family"].as_str(), neg["identity"].as_str()),
+        (Some("aptos"), Some("0x04"))
+    );
+    let wrong = neg["wrongChainUid"].as_str().unwrap();
+    let p = profile("aptos-local", Family::Aptos, wrong, Some(aptos(4)));
+    assert_eq!(open(vec![p]).await, "Argument");
+    let (_, _, uid) = row("aptos-kat");
+    let p = profile("aptos-local", Family::Aptos, &uid, Some(aptos(4)));
+    assert_eq!(open(vec![p]).await, "Ok", "control");
+}
+
+/// T7b: malformed identities are refused: Sui's digest of 31 and 33 bytes and in hex; Cosmos's first block of 31 and 33
+/// bytes, with `0x`, in base64; GRAM's root or file of 31 and 33 bytes, in base58.
+#[tokio::test]
+async fn t7b_malformed_identities_are_refused() {
+    let (_, s, uid) = row("sui-testnet");
+    for g in [b58(&s[..31]), b58(&[s.as_slice(), &[0]].concat()), hex(&s)] {
+        let p = profile("sui-testnet", Family::Sui, &uid, Some(sui(g.clone())));
+        assert_eq!(open(vec![p]).await, "Argument", "sui {g}");
+    }
+    let (_, c, uid) = row("cosmos-mainnet");
+    for g in [
+        comet_hex(&c[..31]),
+        comet_hex(&[c.as_slice(), &[0]].concat()),
+        hex(&c),
+        b64(&c),
+    ] {
+        let p = profile(
+            "c",
+            Family::Cosmos,
+            &uid,
+            Some(cosmos(g.clone(), 5_200_791)),
+        );
+        assert_eq!(open(vec![p]).await, "Argument", "cosmos {g}");
+    }
+    let (_, t, uid) = row("ton-testnet");
+    let (root, file) = (&t[..32], &t[32..]);
+    for (r, f) in [
+        (b64(&root[..31]), b64(file)),
+        (b64(root), b64(&[file, &[0]].concat())),
+        (b58(root), b64(file)),
+        (b64(root), b58(file)),
+    ] {
+        let params = FamilyParams::Ton {
+            zero_state_root: r.clone(),
+            zero_state_file: f.clone(),
+        };
+        let p = profile("ton-testnet", Family::Ton, &uid, Some(params));
+        assert_eq!(open(vec![p]).await, "Argument", "ton {r} {f}");
+    }
+}
+
+/// T7b: a Cosmos `initial_height` of 0 is refused by `fits`; 1 opens (control: the identity and its word unchanged).
+#[tokio::test]
+async fn a_cosmos_initial_height_of_0_is_refused() {
+    let (_, c, uid) = row("cosmos-mainnet");
+    let at = |h| profile("c", Family::Cosmos, &uid, Some(cosmos(comet_hex(&c), h)));
+    assert_eq!(open(vec![at(0)]).await, "Argument");
+    assert_eq!(open(vec![at(1)]).await, "Ok", "control");
 }
