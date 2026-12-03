@@ -744,6 +744,11 @@ the first), while a function answering "which is *the* xDAI wrapper" would lie. 
 "which wrappers of xDAI exist, by whom" is `deployCountFor(underlying)` / `deployedFor(underlying, i)`. There is no
 uniqueness on the underlying alone, no name or symbol vetting. The ranking signal needs no new function:
 `IERC20(xDAI).balanceOf(wrapper)` is the real asset locked behind each wrapper, readable on chain for free.
+Change (SPECIFIED, nothing built; owner 2026-12-02 and 2026-12-04, [CTR-TOK-32](../decisions.md#CTR-TOK-32),
+[spec](../superpowers/specs/2026-12-04-public-wraps.md)): one more lookup, `publicWraps(underlying)`, answers "the
+wraps the public creator made" of an underlying (six addresses in a fixed order, created by anyone through
+`createPublicWraps`). It is provenance with the creator fixed to the factory's public creator id, not an "official"
+wrapper: everything above stands.
 
 <a id="CTR-TOK-17"></a>**CTR-TOK-17** — **Provenance instead of gatekeeping.** Every token answers, immutably,
 `factory()`, `creator()`, `underlying()`, `verifier()`, `implementation()`, `version()`, and the factory keeps

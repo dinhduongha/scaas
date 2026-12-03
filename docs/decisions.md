@@ -4240,6 +4240,37 @@ findings went to the writer without anyone checking whether they stood.
 **Source.** Owner 2026-12-03 (through the controller): after AC-1, a wording error reported by Codex, findings are
 challenged and confirmed before they are fixed.
 
+
+<a id="ARCH-POS-38"></a>
+### ARCH-POS-38 — The anonymity pool is on by default on an eligible plain confidential token; the pool field has three states
+- old: — · status: current · owner: yes · date: 2026-12-04 · normative: decisions.md#ARCH-POS-38 · superseded-by: —
+
+**Rule.** The pool field of `ConfidentialConfig` (`pqzPool`, `zetherPool`) carries `uint8 mode` in place of `bool
+enabled`: 0 `DEFAULT`, the all-zero config, the pool **on if the token is eligible**, with the pool spec's defaults; 1
+`CUSTOM`, on with the creator's own parameters; 2 `OFF`. `DEFAULT` turns the pool on for the plain kinds 2 / 3 (Zether)
+and 4 / 5 (PQZ) only; the regulated kinds 10–13 stay opt-in (`DEFAULT` resolves to off there, `CUSTOM` turns it on).
+**PQZ eligibility:** the PQZ precompile (`PRECOMPILE` mode, with the precompile's pool self-test passing), a set other
+than `n2816-kmax65536`, and a release that publishes the pool verifier set. **Zether eligibility:** the release
+publishes its pool verifier set, on a chain where Zether runs. On a token or chain that is not eligible `DEFAULT`
+resolves to off and never reverts; `CUSTOM` keeps the refusals the pool specs had for `enabled = true`
+(`PoolConfigInvalid`, `PoolUnsupportedSet`, `PoolUnsupportedOnThisChain`, `VerifierUnsupportedOnThisChain`). The
+resolution happens once, at `initialize`, and is immutable; a token created before the pool release never gets a pool.
+The exact checks are PQP-1 / PQP-2 of
+[the PQZ pool's contract layer](superpowers/specs/2026-11-30-pqz-anonymity-contract.md#PQP-1) and ZAP-1 / ZAP-2 of
+[the Zether pool's](superpowers/specs/2026-11-30-zether-anonymity-contract.md#ZAP-1), changed with this entry;
+[the public-wraps spec](superpowers/specs/2026-12-04-public-wraps.md) §3 lists the change by layer.
+**Status.** SPECIFIED; nothing built (the pools themselves are SPECIFIED, [ARCH-POS-31](#ARCH-POS-31)).
+**Why.** A pool nobody turns on hides nobody: the anonymity set of a token is the tokens' users, and a creator who
+leaves the field alone should get the protection, not lose it. One rule on every chain: the same all-zero config is
+valid everywhere and gives the pool wherever the chain can run it.
+**Cost if wrong.** A creator who did not want a pool gets one unless the config says `OFF`: more code paths live on the
+token, and on a token with an auditor the default pool runs without the auditor link. A `DEFAULT` that reverted where
+the chain cannot run the pool would make one config valid on some chains only.
+**Source.** Owner ruling 2026-12-04: the pool is on by default when the token is eligible, on kinds 2 / 3 and 4 / 5,
+the regulated kinds 10–13 opt-in; three states 0 default, 1 the creator's own parameters, 2 off; the two eligibility
+lists above; a token created before the pool release never gets a pool; on an ineligible chain state 0 resolves to off
+and never reverts; state 1 keeps the existing refusals.
+
 <a id="CTR-GOV-21"></a>
 ### CTR-GOV-21 — TAX: bit 23, the regulated kinds, any holder, granted with the issuer seat, not delay-relaxed
 - old: — · status: current · owner: yes · date: 2026-11-06 · normative: decisions.md#CTR-GOV-21 · superseded-by: —
@@ -5085,6 +5116,7 @@ construction; the creator still picks them only by picking the version. Status: 
 **Why.** Wrappers are looked up by `(creator, underlying)`, so two creators never collide and no global "official" wrapper exists. Three lookups answer three questions: getWrapper(creator, underlying) is A's xDAI wrapper; getWrapperCount / getWrapperAt list all of A's xDAI wrappers (one per curve or fee schedule); deployCountFor / deployedFor list every zDAI wrapper of every creator so the market can compare A with B. There is no uniqueness on `underlying` alone and no name or symbol review: `zDAI-A` and `zDAI-B` coexist normally.
 **Cost if wrong.** A global wrapper slot invites squatting.
 **Source.** `research/_USER-DECISIONS.md:1210`
+Change (owner 2026-12-02 and 2026-12-04, [CTR-TOK-32](#CTR-TOK-32); status: SPECIFIED): one more lookup, `publicWraps(underlying)`, answers "the wraps the public creator made" for an underlying, six addresses in a fixed order. It is a fact of provenance like `getWrapper(creator, underlying)` with the creator fixed to the factory's public creator id; it is not an "official" wrapper, there is still no uniqueness on the underlying alone, and any creator's own wraps of the same underlying coexist with it.
 
 ### CTR-TOK-17 — Provenance getters instead of gatekeeping
 - old: UD:§20.4 · status: current · owner: yes · date: 2026-08-30 · normative: contracts/token-wrappers.md#CTR-TOK-17 · superseded-by: —
@@ -5338,6 +5370,51 @@ Change (owner 2026-11-13, see Source; status: BUILT, build 3zb + 3zc, branch `bu
 - Bit 27 is refused on pure-wrap tokens like 25 and 26 (confirmed at the build's start). **Q17** (the shielded id of the confidential kinds is not always the public id): ruled (a) by the owner 2026-11-10, disclosed, no new rule. **R26 accepted** by the owner 2026-11-10 with its bounds: a window start 21 bits (a period ≤ `2^20 − 1` minutes, ≈ 728 days), a used count 19 bits (≤ 524,287 quanta per user per window).
 **Status.** BUILT on branch `ua-mtx-wraplimit` (group 3l, plan T97–T104); UNAUDITED; reviewed in design by Claude Fable (approve with fixes, applied).
 Change (owner 2026-11-13, [CTR-GOV-28](#CTR-GOV-28)'s Change; status: BUILT, build 3zb + 3zc, branch `burner-wrap-caps`; UNAUDITED): the holder's direct entry carries the chain word, checked after the caller and before any write: `setWrapLimits(WrapLegLimits[] legs, bool netUnwrap, bool wrapList, bool unwrapList, bytes32 chainUid_)` (admin, then the word; the word is not part of the pending's commitment) and `setWrapMember(bytes32 account, bool canWrap, bool canUnwrap, bytes32 chainUid_)`; `UASetWrapLimits` / `UASetWrapMember` sign `bytes32 chainUid` after their own fields (owner O5, O6). Both the wrap-limit windows and the supply caps of [CTR-GOV-30](#CTR-GOV-30) bind a wrap.
+
+<a id="CTR-TOK-32"></a>
+### CTR-TOK-32 — Public wraps: `createPublicWraps` makes the ownerless confidential wraps of an underlying, `publicWraps` reads them
+- old: — · status: current · owner: yes · date: 2026-12-04 · normative: decisions.md#CTR-TOK-32 · superseded-by: —
+
+**Rule.** `OpenFactory` carries one entry, `createPublicWraps(address underlying, PublicWrapKind kind) returns
+(address[3])`, with its own `enum PublicWrapKind { ZETHER, PQZ }` (`ZETHER = 0`, the default; not `TokenKind`, where 0
+is `NORMAL`), and one view, `publicWraps(address underlying) returns (address[6])`.
+- **The entry.** Anyone calls it. One call creates the wraps of the three decimals `d ∈ {0, 2, 6}` of that kind:
+  `ZETHER` → kind 3 `WRAPPED_ZETHER`, `PQZ` → kind 5 `WRAPPED_PQZ`. A wrap that exists is skipped, not reverted: the call
+  creates the missing ones and returns the three addresses. `PQZ` on a chain without the PQZ precompile reverts with a
+  named error; there is no `OFFCHAIN` public PQZ wrap. A PQ UA's signatures still work on the public side of the Zether
+  wrap; that wrap's confidential side is classical ([CTR-ZTH-51](contracts/zether.md#CTR-ZTH-51)).
+- **The config is the release's.** The entry never encodes `TokenConfig`: the token release builds its own public
+  default config (admin 0, no role, `features = lockedFeatures = 0x20001`, i.e. bit 0 `PAYABLE` and bit 17 `RESCUABLE`,
+  `rescueTo` 0 = the `RescueVault` of [CTR-GOV-25](#CTR-GOV-25), one leg `(underlying, 1, 10^(D − d))`, `decimals = d`,
+  `shieldScale = 1`, the pool at state 0 of [ARCH-POS-38](#ARCH-POS-38)), so the factory entry is unchanged by the pool
+  release and by any later one.
+- **Addresses.** CREATE3, one per `(underlying, kind, d)`, under the public creator id.
+- **The read.** `publicWraps` answers in the fixed order `[Zether d = 0, d = 2, d = 6, PQZ d = 0, d = 2, d = 6]`;
+  `address(0)` means not created, or not possible on this chain. It returns no predicted address (`predictAddress`
+  exists). It is [CTR-TOK-16](#ctr-tok-16--getwrapper-keyed-by-creator-and-underlying)'s provenance lookup, "the wrap the
+  public creator made". The two names state provenance only (the public creator, no admin): no text, interface or
+  client calls a public wrap "official" or "safe".
+- **Remainder.** A wrap pulls only the multiple of the leg's rate; the rest stays with the sender (`WrappedLib`, every
+  wrapped kind; built apart, plan task T2d on branch `core-l0-t2`).
+
+The public creator id, the release-side hook, the refusals, the gas and size figures and the layers are in
+[the public-wraps spec](superpowers/specs/2026-12-04-public-wraps.md) (rules PWR-1 … PWR-16).
+**Status.** SPECIFIED; nothing built. It waits for the pool releases (owner 2026-12-02).
+**Why.** Without it every wallet makes its own wrap of the same stablecoin and each anonymity set is one wallet's
+users; one address per `(underlying, kind, d)` that nobody administers lets every wallet meet in the same token. The
+config stays with the release because the factory is immutable and `TokenConfig` moves with releases (the pool adds
+fields).
+**Cost if wrong.** A public wrap is created once and can never be changed: a wrong default config is permanent for that
+`(underlying, kind, d)` on that factory. A name that sounded like an endorsement would turn a fact of provenance into
+SCaaS vouching for an underlying it never looked at.
+**Source.** Owner rulings. 2026-12-02 (on `research/2026-12-02-public-default-wrap.md`): placement (A), an `OpenFactory`
+entry, its size lever the owner's call with measured sizes; the remainder pulls only the multiple; no public PQZ wrap on
+a chain without the PQZ precompile; the CTR-TOK-16 lookup accepted as provenance, never "official"; `features =
+lockedFeatures = 0x20001`; the rate `10^(D − d)`, not 1:1; the public wrap waits for the pool. 2026-12-04: the entry
+and its enum as above (one call, three decimals, an existing wrap skipped, `PQZ` without the precompile a named revert,
+no `OFFCHAIN` public PQZ wrap, the entry never encodes `TokenConfig`, CREATE3 under the public creator id); the read as
+above (six addresses in the fixed order, `address(0)`, no predicted address); the names `createPublicWraps` and
+`publicWraps`, final, stating provenance only and never "safe" or "official".
 
 ### CTR-TOK-80 — No EOA approve lockdown
 - old: R4 · status: superseded · owner: no · date: 2026-10-03 · normative: — · superseded-by: CTR-TOK-01

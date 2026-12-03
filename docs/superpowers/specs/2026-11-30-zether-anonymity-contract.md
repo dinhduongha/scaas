@@ -28,8 +28,15 @@ a side service. L1 here is EIP-2537 on the chain (ruling 12), no file of its own
 
 <a id="ZAP-1"></a>**ZAP-1 — The property.** `ConfidentialConfig` gains one field, `ZetherPoolConfig zetherPool`, valid on kinds 2
 `NORMAL_ZETHER`, 3 `WRAPPED_ZETHER`, 10 `NORMAL_ZETHER_REGULATED` and 11 `WRAPPED_ZETHER_REGULATED`; a non-empty value on
-any other kind reverts `ConfigFieldForOtherKind`. It is read at `initialize`, stored, and immutable (nothing deployed is
-upgraded; a different pool is a different token). **Field order** (review X-4): the two anonymity designs' fields are
+any other kind reverts `ConfigFieldForOtherKind`. It is read at `initialize`, resolved once (below), stored, and
+immutable (nothing deployed is upgraded; a different pool is a different token). **The pool field has three states**
+(owner 2026-12-04, [ARCH-POS-38](../../decisions.md#ARCH-POS-38), one rule with the PQZ design's PQP-1; it was a `bool
+enabled`, off by default): `mode` 0 `DEFAULT`, the all-zero config, **on where the token is eligible** (ZAP-2) with
+this spec's defaults, off where it is not, never a revert; 1 `CUSTOM`, on with the creator's own fields, refused where
+it cannot run; 2 `OFF`, no pool. On the plain kinds 2 / 3 `DEFAULT` is on when eligible; on the regulated kinds 10 / 11
+the pool stays opt-in: `DEFAULT` resolves to off there and only `CUSTOM` turns it on. The resolved answer is the view
+`poolOn()` (ZAP-66), fixed for the token's life; a token created by a release that predates the pool release has no
+such field and never gets a pool. **Field order** (review X-4): the two anonymity designs' fields are
 appended after `pqzOpening`, the PQZ design's `pqzPool` (its PQP-1) then `zetherPool`, both present from the first
 release that carries either; the field of a design that release does not build must be empty
 (`ConfigFieldForOtherKind`). The node's `typed.rs` STRUCTS row, `ua-rs`'s create-token `initArgs` builder, the SDK's
@@ -37,7 +44,8 @@ create-token builder and the create-token vectors move once, with that release.
 
 ```solidity
 struct ZetherPoolConfig {
-    bool enabled;                 // false: no pool, every other field must be zero / empty
+    uint8 mode;                   // 0 DEFAULT (on if eligible, the defaults below; every other field zero / empty),
+                                  // 1 CUSTOM (on, the fields below), 2 OFF (no pool; every other field zero / empty)
     uint64[] denominations;       // public deposits (ZAP-17); empty = off, the default
     uint8 ragequitMode;           // 0 LINEAGE (default), 1 CREATOR (ZAP-32)
     bool auditorLink;             // false by default (ZAP-40)
@@ -48,18 +56,30 @@ struct ZetherPoolConfig {
 ```
 
 <a id="ZAP-2"></a>**ZAP-2 — Creation checks**, in order, each failure `PoolConfigInvalid(uint8 field)` with the field's 1-based position.
-**Disabled** (`enabled == false`; the all-zero config, the default on every kind): every other field zero or empty,
+**The mode first** (owner 2026-12-04, ARCH-POS-38): `mode > 2` is `PoolConfigInvalid(1)`.
+**`OFF`** (`mode == 2`): every other field zero or empty,
 else `PoolConfigInvalid` at the first non-zero one; that is the whole check, it succeeds, and the token has no pool, on
-kinds 10 / 11 too: the association, ASP, auditor and verifier rules below apply to an enabled pool only (Codex ALL-5;
-creation vectors: a disabled pool on kinds 2, 3, 10, 11 accepted, a disabled config with one non-zero field refused).
-**Enabled:** `denominations` longer than 8, not strictly increasing, a zero entry, or an entry above
+kinds 10 / 11 too: the association, ASP, auditor and verifier rules below apply to a `CUSTOM` pool only (Codex ALL-5).
+**`DEFAULT`** (`mode == 0`; the all-zero config): every other field zero or empty by the same rule; then the token is
+**eligible** iff its kind is 2 or 3 and the release publishes its pool verifier set (ZAP-9) and that set's
+`isSupportedOnThisChain()` answers true here (ZAP-37: EIP-2537 with the pairing precompile `0x0f`; the token itself
+exists only where Zether runs, CTR-ZTH-52). An eligible token gets the pool with the all-zero fields, which are this
+spec's defaults (no denominations, `ragequitMode` `LINEAGE`, no auditor link, `associationMode` `ALL`, no ASP,
+`depositProofSystem` `CP_PLONK_KZG`). A token that is not eligible (kinds 10 / 11, a release or chain with no pool
+verifier set published, a set that does not run here) gets no pool: `DEFAULT` resolves to off and **never reverts**, on
+every chain alike. An auditor on the token does not change the resolution (the link stays off, ZAP-40's default); a
+creator who wants the pool off or the link on says so with `OFF` or `CUSTOM`. Creation vectors: `DEFAULT` on kinds 2 /
+3 eligible (pool on) and without a published pool verifier set (accepted, `poolOn()` false); `DEFAULT` on kinds 10 / 11
+(accepted, off); `OFF` on kinds 2, 3, 10, 11 accepted; `DEFAULT` or `OFF` with one non-zero field refused; `mode = 3`
+refused.
+**`CUSTOM`** (`mode == 1`, the creator's own fields, with the refusals this rule had for `enabled = true`): `denominations` longer than 8, not strictly increasing, a zero entry, or an entry above
 the token's `maxDecryptableShielded`; `ragequitMode > 1`; `auditorLink` on a token whose `auditorMode` is `NONE`;
 `associationMode > 2`; `CHAIN_DERIVED` on kinds 2 / 3 (they have no freeze to exclude by); `CHAIN_DERIVED` with
 `ragequitMode = LINEAGE` (reported as field 3; owner 2026-12-01, one rule with the PQZ design's PQP-2: the label's
 depositor always has an exit; kinds 10 / 11 take any association mode, ruling 9 as changed 2026-12-01); `aspUA` set without `NAMED_ASP`, or `NAMED_ASP` with `aspUA` zero or not a
 registered UA; `depositProofSystem > 1`. On kinds 10 / 11 the pool requires neither bit 7 `PAUSE` nor bit 5 `FREEZE`
 in the administration word and changes neither bit's meaning (owner 2026-11-30, revised); what a pool token without
-them lacks is stated in ZAP-25. The pool needs the release's pool verifiers for every chosen option (ZAP-9);
+them lacks is stated in ZAP-25. A `CUSTOM` pool needs the release's pool verifiers for every chosen option (ZAP-9);
 the token's verifier-support check covers them, with the pool verifier set's own `isSupportedOnThisChain()` (ZAP-37:
 the pairing precompile `0x0f` too; `VerifierUnsupportedOnThisChain`).
 
@@ -135,8 +155,8 @@ LegoGroth16's phase 2 runs stays a cryptography-review item (ZAP-43). Keys from 
 never under `src/`. **How the entries reach their verifiers** (review B-5; build order (b), owner 2026-12-01): the pool
 body calls its verifiers through the implementation's verifier references, as the transfer and burn verifiers are
 (CTR-ZTH-20: the release's verifier set fixed at deployment); `POOL_KEY_DIGESTS` belong to that verifier set, not to the
-token; on a chain or release with no pool verifier set published, `enabled = true` reverts
-`VerifierUnsupportedOnThisChain`. `initialize` recomputes the `sha256` of the token's own keys, four (the public- and
+token; on a chain or release with no pool verifier set published, `mode = CUSTOM` reverts
+`VerifierUnsupportedOnThisChain` and `mode = DEFAULT` resolves to off (ZAP-2). `initialize` recomputes the `sha256` of the token's own keys, four (the public- and
 the hidden-amount withdraw of its options, the ragequit of its `ragequitMode`, the deposit of its
 `depositProofSystem`; R2-B-4), over the key words the library serves (a few thousand gas per key) and compares each
 with its digest, so the contract, not the library's report, is the check.
@@ -510,7 +530,7 @@ its root refused; the two mixed cases, an older list omitting the label with the
 witness*) and an older list including it with the newer unavailable (*spendable using an older root*); a list with a
 duplicate position and one over the bound refused.
 
-<a id="ZAP-66"></a>**ZAP-66 — Views** (spec review A-13; every one reads state, ZAP-57): `poolConfig()`, `poolSink()` (`H_pool`), `poolId()`, `poolLeaves(from, n)` (n ≤ 100), `poolNextIndex()`, `poolRoots()` (the ring and
+<a id="ZAP-66"></a>**ZAP-66 — Views** (spec review A-13; every one reads state, ZAP-57): `poolOn()` (the resolved state of ZAP-1, false on a token without a pool), `poolConfig()`, `poolSink()` (`H_pool`), `poolId()`, `poolLeaves(from, n)` (n ≤ 100), `poolNextIndex()`, `poolRoots()` (the ring and
 `rootCount`), `poolNullifier(nf)` (the record of ZAP-8 and `withdrawMemos[nf]`), `poolDeposit(label)`, `poolNonce(ua)`,
 `poolDeliveries(from, n)` (n ≤ 100), `poolAuditorLink(nf)`, `poolCredit(nf)` (`R_w`, `keyEpoch`, that epoch's auditor
 key; ZAP-13), and the ordered pages a recovering reader uses instead of the keyed ones (Codex ALL-1, ZAP-56):

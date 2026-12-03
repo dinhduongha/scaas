@@ -2046,7 +2046,7 @@ attachment per digest is withdrawn with the path-size levels it rested on. The c
 
 <a id="PQP-62"></a>**PQP-62 — The verifier's duties** (`scaas-pqz-verifier`; its own spec defines how,
 [ARCH-POS-35](../../decisions.md#ARCH-POS-35); this rule states what the design needs and cites the rules that exist,
-review X-6): serve a pool token only if its release is configured and `pqzPool.enabled`; rebuild the statement through
+review X-6): serve a pool token only if its release is configured and its pool is on (`poolOn()`, PQP-1); rebuild the statement through
 the token's view at the pinned block and require it equal, the header, the context word and the fee word inside that
 rebuild ([VS-18](2026-11-30-pqz-verifier-service.md#VS-18) step 6; for ops 8–14 the header is PQP-40's, the chain word
 `chainUid` at 128 and no registry word; the subject by class, PQP-63); check every key the statement names on its scoped
