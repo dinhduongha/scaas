@@ -36,9 +36,10 @@ fn failed(i: usize, e: FamilyError) -> ReadError {
     }
 }
 
-/// Base58 of exactly 32 bytes.
+/// Base58 of exactly 32 bytes, bounded by length before the decode (`config::base58_32`): the caller's id and a chain
+/// profile's token addresses reach it unchecked.
 fn key(s: &str) -> Option<[u8; 32]> {
-    bs58::decode(s).into_vec().ok()?.try_into().ok()
+    crate::config::base58_32(s)
 }
 
 /// A set: the native lamports and each mint's sum.

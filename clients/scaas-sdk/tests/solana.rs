@@ -540,3 +540,17 @@ async fn solana_strict_majority_agrees_on_the_set() {
     assert_eq!(code(majority(&[&ux, &uo, &ul]).await), "EndpointNoMajority");
     assert_eq!(code(majority(&[&ux, &uo, &uy]).await), "Ok", "control");
 }
+
+/// A token address or an id far longer than a key is refused before it is decoded (base58 costs the square of its
+/// input; 4 MiB of it is far past any test deadline when decoded): `Argument`, the same answer as a short wrong one.
+#[tokio::test(flavor = "multi_thread")]
+async fn solana_an_oversized_address_is_refused_before_it_is_decoded() {
+    let f = node();
+    let u = up(&f).await;
+    let huge = "2".repeat(1 << 22);
+    let mut p = chain_profile(&[&u], scaas_rpc::Policy::Failover);
+    p.tokens.push(token(&huge, "BIG", 0));
+    assert_eq!(code(read(p, &alice()).await), "Argument", "a token address");
+    assert_eq!(code(balances(&[&u], &huge).await), "Argument", "the id");
+    assert_eq!(code(balances(&[&u], &alice()).await), "Ok", "control");
+}
