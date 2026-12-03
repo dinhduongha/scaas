@@ -7,9 +7,11 @@
 //!
 //! The chain's identity (chain-uid-derived T7b, NET-ALL-22): set with [`Cosmos::with_genesis`] (the SDK's chain profile; the
 //! node sets none), each list also compares the hash of the block at the chain's `initial_height` (never an assumed 1), CometBFT
-//! `block?height=` in hex and REST `blocks/<height>` in base64, as 32 bytes. An endpoint that answers that read with its error
-//! answer (a pruned node: CometBFT's JSON-RPC error, the gateway's `{code, message}`) is this chain by its chain id, the chain
-//! profile constant (CLI-RPC-03); any other failure of the read leaves the identity unread (asked again).
+//! `block?height=` in hex and REST `blocks/<height>` in base64, as 32 bytes. An endpoint whose error answer states that the
+//! block is below its lowest height (`height <h> is not available, lowest height is <b>`, `b > h`: CometBFT's `error.data`, the
+//! gateway's `message` with `code` 2) is this chain by its chain id, the chain profile constant (CLI-RPC-03); one whose head is
+//! below `initial_height` (CometBFT `status`, the gateway's `code` 3 and its latest block) is another chain; any other answer or
+//! failure of the read leaves the identity unread (asked again).
 use crate::family::{Client, FamilyError, ANSWER_MAX};
 use crate::pool::{BlockChoice, Probe};
 use crate::{EndpointFailure, FailureKind};
@@ -192,8 +194,12 @@ impl Probe for Rest {
                     .and_then(|s| base64::engine::general_purpose::STANDARD.decode(s).ok());
                 first_block(i, got, &want)
             }
-            // no block at that height (a pruned gateway): the chain id, the chain profile constant (CLI-RPC-03)
-            Ok((_, v)) if v.get("code").is_some() => Ok(true),
+            // the block is below the gateway's lowest height (a pruned gateway): the chain id, the chain profile constant
+            Ok((_, v)) if v["code"] == 2 && pruned(&v["message"], h) => Ok(true),
+            // above the gateway's head, and its head below the first block: not this chain (CLI-RPC-03)
+            Ok((_, v)) if v["code"] == 3 && self.head(i, None).await.is_ok_and(|n| n < h) => {
+                Ok(false)
+            }
             Ok((s, _)) => Err(EndpointFailure::new(
                 i,
                 FailureKind::IdentityUnread,
@@ -269,12 +275,21 @@ impl Probe for Cosmos {
                 let got = b["block_id"]["hash"].as_str().and_then(unhex);
                 first_block(i, got, &want)
             }
-            // a JSON-RPC error answer (a pruned node: "height … is not available"): the chain id, the chain profile constant
-            Err(FamilyError::Rpc { error, .. }) if error.get("code").is_some() => Ok(true),
+            // the block is below the node's lowest height (a pruned node): the chain id, the chain profile constant
+            Err(FamilyError::Rpc { error, .. }) if pruned(&error["data"], h) => Ok(true),
+            // the node's head is below the first block: not this chain (CLI-RPC-03)
+            Err(FamilyError::Rpc { .. })
+                if s["sync_info"]["latest_block_height"]
+                    .as_str()
+                    .and_then(|n| n.parse::<u64>().ok())
+                    .is_some_and(|n| 0 < n && n < h) =>
+            {
+                Ok(false)
+            }
             Err(FamilyError::Rpc { method, .. }) => Err(EndpointFailure::new(
                 i,
                 FailureKind::IdentityUnread,
-                &format!("{method}: no block and no error"),
+                &format!("{method}: no block, and no statement that it is pruned"),
             )),
             Err(e) => Err(comet_unread(i, e)),
         }
@@ -329,6 +344,15 @@ fn first_block(i: usize, got: Option<Vec<u8>>, want: &[u8; 32]) -> Result<bool, 
             "a first block without a 32-byte hash",
         )),
     }
+}
+
+/// `text` is exactly the pruned statement for height `h`: `height {h} is not available, lowest height is {b}` with `b > h`
+/// (CometBFT's text, which the gateway passes through).
+fn pruned(text: &Value, h: u64) -> bool {
+    text.as_str()
+        .and_then(|t| t.strip_prefix(&format!("height {h} is not available, lowest height is ")))
+        .and_then(|b| b.parse::<u64>().ok())
+        .is_some_and(|b| b > h)
 }
 
 /// Hex (either case, no prefix) to bytes, else `None`.

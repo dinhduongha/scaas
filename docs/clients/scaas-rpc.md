@@ -60,8 +60,10 @@ BUILT 2026-12-02) and compared with the pinned `chain_uid`, else with the first 
 the RPC exposes it, else the chain profile constant (NET-ALL-22; BUILT 2026-12-03, plan chain-uid-derived T7b, UNAUDITED: two
 more identities are read where the endpoint serves them, when the consumer configures the identity (the SDK's chain profile;
 the node configures none in this round): Cosmos the block hash at the profile's `initial_height` on both lists, CometBFT
-`block?height=` (hex) and REST `blocks/<initial_height>` (base64), as 32 decoded bytes (`Cosmos::with_genesis`; the error answer
-a pruned node gives leaves the chain id), GRAM the zero-state id of TON Center v2 `getMasterchainInfo`'s `init`, every
+`block?height=` (hex) and REST `blocks/<initial_height>` (base64), as 32 decoded bytes (`Cosmos::with_genesis`; an endpoint whose answer
+states that the block is below its lowest height, `height <h> is not available, lowest height is <b>` with `b > h` in
+CometBFT's `error.data` or with the gateway's `code` 2, leaves the chain id; one whose head is below `initial_height`, CometBFT
+by `status`, the gateway by `code` 3 and its latest block, is dropped; any other error is unread; review T2-1, 2026-12-03), GRAM the zero-state id of TON Center v2 `getMasterchainInfo`'s `init`, every
 endpoint the first included (`Ton::with_zero_state`; no v2, a 404, leaves the rule before); tested on answers
 recorded from public networks, the GRAM localnet end-to-end run later, owner 2026-12-03). Equal: kept for the process. Different: the endpoint is dropped from
 every read, with one log line. Unreadable: that read fails over, the identity is asked again next time. An endpoint that serves
