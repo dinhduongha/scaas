@@ -204,7 +204,7 @@ pub fn host_call(op: &Value) -> Result<(InvokeContractArgs, Vec<SorobanAuthoriza
     auth.extend(auth_entries(&op["extra"]["auth"])?);
     if call.contract_address != contract {
         bail!(
-            "op targets {} but its call is to {}",
+            "BAD_PAYLOAD: op targets {} but its call is to {} (NODE-LANE-16)",
             op["contract"],
             call.contract_address
         );
@@ -7388,6 +7388,32 @@ mod tests {
         net.lock().unwrap().no_entries_result = false;
         let bad = job(json!({"id": 9, "kind": "signed_op", "op": {}}));
         assert_eq!(a.op_consumed(&bad).await.unwrap(), None);
+    }
+
+    /// NET-SOR-15 through the adapter's real `build` (Fable B-5): both halves of the rule, a JSON deadline past the signed one
+    /// and an `op.contract` other than the signed call's (B-2), are a `Revert` that starts `BAD_PAYLOAD`, the code `/v1/ops`
+    /// keeps; any later `.context()` on `job_tx` would turn it into `SIMULATION_REVERT`.
+    #[tokio::test]
+    async fn signed_op_mismatch_is_bad_payload_at_build() {
+        let answer: Answer = Arc::new(|_| json!({"error": "HostError: Error(Contract, #6)"}));
+        let (a, _) = stub_adapter(answer, false).await;
+        let now = crate::submit::now();
+        let op = |signed: u64, contract: &str| {
+            json!({"payload": payload(inv(CONTRACT, "pay", vec![addr(FROM), addr(WALLET), i128v(1), byt(&[3; 32]), ScVal::U64(signed)], vec![])),
+                "from": FROM, "signature": sig(), "contract": contract, "valid_until": now + 600, "extra": {}})
+        };
+        for (name, op) in [
+            ("deadline", op(now + 300, CONTRACT)),
+            ("contract", op(now + 600, WALLET)),
+        ] {
+            let job: Job =
+                serde_json::from_value(json!({"id": 7, "kind": "signed_op", "op": op})).unwrap();
+            let e = a.build(&job, 0).await.err().unwrap();
+            assert!(
+                matches!(&e, SimError::Revert(r) if r.starts_with("BAD_PAYLOAD")),
+                "{name}: {e:?}"
+            );
+        }
     }
 
     /// CTR-ACC-07: a delegate job refused `StaleEpoch` (mandate error #13) names the current `epoch(token)`, re-read
