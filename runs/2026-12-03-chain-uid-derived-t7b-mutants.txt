@@ -1,4 +1,4 @@
-# t7b mutants at commit 77fde6cbd (name | outcome | test)
+# t7b mutants at commit 9efd71278 (name | outcome | test)
 a GRAM profile without its params accepted | killed | ../../scripts/capped cargo test --locked -j2 --test family_words
 Aptos's chain id as 32 bytes | killed | ../../scripts/capped cargo test --locked -j2 --test family_words
 GRAM's file hash before its root hash | killed | ../../scripts/capped cargo test --locked -j2 --test family_words
@@ -12,4 +12,22 @@ the REST list's first-block comparison removed | killed | ../../scripts/capped c
 the CometBFT probe reads height 1 | killed | ../../scripts/capped cargo test --locked -j2 --features cosmos,ton --test cosmos --test ton
 the REST probe reads height 1 | killed | ../../scripts/capped cargo test --locked -j2 --features cosmos,ton --test cosmos --test ton
 the GRAM zero-state comparison removed | killed | ../../scripts/capped cargo test --locked -j2 --features cosmos,ton --test cosmos --test ton
-13 mutants, 13 killed, 0 survived (0 killed elsewhere), 0 not loaded
+T1-1: the SDK hands height 1 to the Cosmos probe | killed | ../../scripts/capped cargo test --locked -j2 --features sui,cosmos,ton --test sui --test cosmos --test ton
+T2-1: the pruned statement's `b > h` always true | killed | ../../scripts/capped cargo test --locked -j2 --features cosmos,ton --test cosmos --test ton
+T2-1: the CometBFT list's head-below arm (Ok(false)) removed | killed | ../../scripts/capped cargo test --locked -j2 --features cosmos,ton --test cosmos --test ton
+T2-1: the REST list's head-below arm (Ok(false)) removed | killed | ../../scripts/capped cargo test --locked -j2 --features cosmos,ton --test cosmos --test ton
+T2-1: the CometBFT list's unread arm taken for the chain id (Ok(true)) | killed | ../../scripts/capped cargo test --locked -j2 --features cosmos,ton --test cosmos --test ton
+T2-1 / T2-3: the REST list's unread arm (a non-2xx answer, with or without code) taken for the chain id (Ok(true)) | killed | ../../scripts/capped cargo test --locked -j2 --features cosmos,ton --test cosmos --test ton
+T2-1: the REST pruned arm without `code` 2 | killed | ../../scripts/capped cargo test --locked -j2 --features cosmos,ton --test cosmos --test ton
+T2-3: a Cosmos first-block hash not of 32 bytes taken for the chain id (Ok(true)) | killed | ../../scripts/capped cargo test --locked -j2 --features cosmos,ton --test cosmos --test ton
+T2-2: the GRAM comparison of the root hash only (file hash never compared) | killed | ../../scripts/capped cargo test --locked -j2 --features cosmos,ton --test cosmos --test ton
+T2-2: the GRAM comparison of the file hash only (root hash never compared) | killed | ../../scripts/capped cargo test --locked -j2 --features cosmos,ton --test cosmos --test ton
+T2-2: the GRAM comparison of either hash (`||`) | killed | ../../scripts/capped cargo test --locked -j2 --features cosmos,ton --test cosmos --test ton
+T2-3: a GRAM v2 status other than 404 taken for no v2 (Ok(None)) | killed | ../../scripts/capped cargo test --locked -j2 --features cosmos,ton --test cosmos --test ton
+T2-3: a GRAM v2 answer without `ok` or a 32-byte init taken for no v2 (Ok(None)) | killed | ../../scripts/capped cargo test --locked -j2 --features cosmos,ton --test cosmos --test ton
+26 mutants, 26 killed, 0 survived (0 killed elsewhere), 0 not loaded
+config.rs `fits`, Sui: `base58_32(genesis_checkpoint).is_some()` removed | equivalent: `family_word` decodes the same field with the same function at Sdk::open and refuses the same input with the same `Argument`, so no outcome changes; only `initial_height >= 1` and the family match are live in `fits` (killed above: `a Cosmos initial height of 0 accepted`; the family match by T7a's rows)
+config.rs `fits`, Cosmos: `hex_32(genesis).is_some()` removed | equivalent: `family_word` decodes the same field with the same function at Sdk::open and refuses the same input with the same `Argument`, so no outcome changes; only `initial_height >= 1` and the family match are live in `fits` (killed above: `a Cosmos initial height of 0 accepted`; the family match by T7a's rows)
+config.rs `fits`, GRAM: `base64_32(zero_state_root).is_some()` removed | equivalent: `family_word` decodes the same field with the same function at Sdk::open and refuses the same input with the same `Argument`, so no outcome changes; only `initial_height >= 1` and the family match are live in `fits` (killed above: `a Cosmos initial height of 0 accepted`; the family match by T7a's rows)
+config.rs `fits`, GRAM: `base64_32(zero_state_file).is_some()` removed | equivalent: `family_word` decodes the same field with the same function at Sdk::open and refuses the same input with the same `Argument`, so no outcome changes; only `initial_height >= 1` and the family match are live in `fits` (killed above: `a Cosmos initial height of 0 accepted`; the family match by T7a's rows)
+config.rs `fits`, T7a's decode arms (Solana and NEAR `base58_32(genesis)`, Algorand `base64_32(genesis)`) removed | equivalent: `family_word` decodes the same field with the same function at Sdk::open and refuses the same input with the same `Argument`, so no outcome changes; only `initial_height >= 1` and the family match are live in `fits` (killed above: `a Cosmos initial height of 0 accepted`; the family match by T7a's rows)
