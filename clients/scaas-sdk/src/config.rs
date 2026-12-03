@@ -220,14 +220,21 @@ pub(crate) fn is_base58_key(s: &str) -> bool {
             .all(|b| b"123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz".contains(&b))
 }
 
-/// Exactly 32 bytes in base58 (Bitcoin's alphabet), else `None`.
+/// Exactly 32 bytes in base58 (Bitcoin's alphabet), else `None`. Bounded by length before the decode (32 bytes are at most
+/// 44 characters; base58 decoding costs the square of its input).
 pub(crate) fn base58_32(s: &str) -> Option<[u8; 32]> {
+    if !is_base58_key(s) {
+        return None;
+    }
     bs58::decode(s).into_vec().ok()?.try_into().ok()
 }
 
-/// Exactly 32 bytes in base64 (the standard alphabet, padded), else `None`.
+/// Exactly 32 bytes in base64 (the standard alphabet, padded: 44 characters), else `None`.
 pub(crate) fn base64_32(s: &str) -> Option<[u8; 32]> {
     use base64::Engine as _;
+    if s.len() != 44 {
+        return None;
+    }
     base64::engine::general_purpose::STANDARD
         .decode(s)
         .ok()?

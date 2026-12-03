@@ -273,3 +273,33 @@ async fn one_word_in_two_profiles_is_refused() {
     assert_eq!(open(vec![q.clone()]).await, "Ok");
     assert_eq!(open(vec![p, q]).await, "Argument");
 }
+
+/// Review C-1: an identity is bounded by length before it is decoded. Base58 decoding costs the square of its input, so a
+/// megabyte in a genesis field must be refused by its length (at most 44 characters for 32 bytes), not after a decode that
+/// runs for minutes; Algorand's base64 of 32 bytes is exactly 44 characters. The result is `Argument` either way: what this
+/// test checks is that it returns (its mutant, the guard removed, is killed by the deadline).
+#[tokio::test]
+async fn an_oversized_identity_is_refused_before_it_is_decoded() {
+    let (_, _, uid) = row("near-kat");
+    for g in ["2".repeat(45), "2".repeat(1 << 20)] {
+        let n = g.len();
+        let p = profile(
+            "near-local",
+            Family::Near,
+            &uid,
+            Some(FamilyParams::Near { genesis: g }),
+        );
+        assert_eq!(open(vec![p]).await, "Argument", "near, {n} characters");
+    }
+    let (_, _, auid) = row("algorand-vectors");
+    for g in ["A".repeat(48), "A".repeat(1 << 20)] {
+        let n = g.len();
+        let p = profile(
+            "algorand-local",
+            Family::Algorand,
+            &auid,
+            Some(FamilyParams::Algorand { genesis: g }),
+        );
+        assert_eq!(open(vec![p]).await, "Argument", "algorand, {n} characters");
+    }
+}
