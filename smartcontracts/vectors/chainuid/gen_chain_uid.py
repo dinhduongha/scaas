@@ -197,9 +197,11 @@ NETWORKS = [
         b64("gj+B8wb/AmlPk1z1AhVI484rhrUpgSr2oSFIh56VoSg=") + b64("Z+IKwYS54DmmJmesw/nAD5DzWadnOCMzee+kdgSYDOg="),
     ),
     # Cosmos Hub (cosmoshub-4): the hash of its first block, height 5200791 (the genesis file's initial_height), from
-    # cosmoshub-rpc.stakely.io /block and block 5200792's last_block_id at cosmoshub-lcd.stakely.io: ONE provider, the
-    # other public endpoints tried are pruned above it. No row for the Hub's public testnet (chain id provider,
-    # initial_height 1): no public endpoint tried serves its first block, and nothing is guessed
+    # cosmoshub-rpc.stakely.io /block and block 5200792's last_block_id at cosmoshub-lcd.stakely.io; equal (plan T7b, read
+    # 2026-12-03) to block?height=5200791 at rpc.cosmoshub-4-archive.citizenweb3.com (hex) and blocks/5200791 at
+    # api.cosmoshub-4-archive.citizenweb3.com (base64): two providers, the other public endpoints tried are pruned above it.
+    # No row for the Hub's public testnet (chain id provider, initial_height 1): no public endpoint tried serves its first
+    # block, and nothing is guessed
     ("cosmos-mainnet", "cosmos", bytes.fromhex("1455a0c15ac49bb506992ec85a3cd4d32367e53a087689815e01a524231c3adf")),
 ]
 
@@ -235,10 +237,16 @@ def family_section():
         ("solana-kat/sha256-of-identity-only", "sha256-of-identity-only", "solana", k(TAG, h(i), z)),
         ("solana-kat/label-upper-case", "label-upper-case", "solana", k(TAG, h(b"SOLANA\0", i), z)),
     ]
+    # plan T7b: Aptos's one-byte chain id read as a 32-byte word (zero-padded on the left, as a uint256), over aptos-kat
+    aptos = b"\x04"
+    mistakes.append(("aptos-kat/aptos-as-32-bytes", "aptos-as-32-bytes", "aptos", k(TAG, h(b"aptos\0", u256(4)), z)))
     negs = []
     for name, mistake, f, wrong in mistakes:
-        assert wrong != chain_uid_family(f, i), mistake
-        negs.append({"name": name, "mistake": mistake, "family": f, "identity": "0x" + i.hex(), "wrongChainUid": wrong})
+        ident = aptos if f == "aptos" else i
+        assert wrong != chain_uid_family(f, ident), mistake
+        negs.append(
+            {"name": name, "mistake": mistake, "family": f, "identity": "0x" + ident.hex(), "wrongChainUid": wrong}
+        )
     return {
         "description": (
             "NET-ALL-22, non-EVM: chain_uid = chain_uid(sha256(label || 0x00 || identity), 0), label the family id "
