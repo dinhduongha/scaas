@@ -20,7 +20,7 @@ rpc_policy = "failover"
 chain_id = 22779
 chain_uid = "0x0000000000000000000000000000000000000000000000000000000000000000"
 registry = "0x0000000000000000000000000000000000000000"
-# the registry's generation (1 or 2): the version of its EIP-712 domain
+# the registry's generation (1 to 16, CTR-UA-70): the version of its EIP-712 domain
 registry_generation = 1
 
 # the verifier's own key (a native EOA verifier UA): an encrypted JSON keystore, never a lane key, never the node's
