@@ -9,6 +9,7 @@ Positive rows {name, genesisHash, chainId, chainUid} through deploybook.chain_ui
 {name, mistake, genesisHash, chainId, wrongChainUid}: the word a reader computes for one named mistake, over the inputs of a
 positive row. Every value is 0x + 64 hex digits (chainId the 32-byte big-endian word)."""
 
+import base64
 import hashlib
 import json
 import os
@@ -20,16 +21,6 @@ sys.path.insert(0, os.path.join(EVM, "script"))
 import deploybook  # noqa: E402
 from deploybook import CHAIN_UID_TAG as TAG, chain_uid, chain_uid_family, keccak256  # noqa: E402
 
-TABLE = (
-    "scaas-testnet",
-    "ethereum-mainnet",
-    "etc-mainnet",
-    "avalanche-mainnet",
-    "avalanche-testnet",
-    "hedera-testnet",
-    "celo-testnet",
-    "polkadot-hub-mainnet",
-)
 TEST_GENESIS = "0x" + "5c" * 32  # a fixed test word, no chain's
 WIDTH = (
     ("width-0", 0),
@@ -109,7 +100,7 @@ ROOT = os.path.join(HERE, "../..")
 def family_identities():
     """The `family` section's positive inputs (plan T7a): the two known answers; Soroban's network id from the standalone
     passphrase of families/soroban.json; NEAR's and Algorand's test genesis words from their family vector files; one
-    test identity for each of Sui, Cosmos, Aptos (1 byte) and GRAM (64 bytes)."""
+    test identity for each of Sui, Cosmos, Aptos (1 byte) and GRAM (64 bytes); then NETWORKS, the public networks."""
     sor = json.load(open(os.path.join(ROOT, "vectors/families/soroban.json")))
     pp = {v["passphrase"] for v in _walk(sor) if isinstance(v, dict) and "passphrase" in v}
     assert pp == {"Standalone Network ; February 2017"}, pp
@@ -136,7 +127,81 @@ def family_identities():
         ("cosmos-kat", "cosmos", FAMILY_KAT),
         ("aptos-kat", "aptos", b"\x04"),
         ("ton-kat", "ton", bytes(range(64))),
+        *NETWORKS,
     ]
+
+
+B58 = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz"
+
+
+def b58(s):  # a 32-byte word in base58 (Bitcoin alphabet)
+    n = 0
+    for c in s:
+        n = n * 58 + B58.index(c)
+    return n.to_bytes(32, "big")
+
+
+def b64(s):
+    out = base64.b64decode(s, validate=True)
+    assert len(out) == 32, s
+    return out
+
+
+def passphrase(s):  # Soroban's network id
+    return hashlib.sha256(s.encode()).digest()
+
+
+# The public networks' identities (owner 2026-12-03), each in the form its network publishes; read 2026-12-03 from the
+# sources named and stored here: the generator reads no network. Every value read from two sources was equal on both.
+SUI_MAINNET = b58("4btiuiMPvEENsttpZC7CZ53DruC3MAgfznDbASZ7DR6S")
+SUI_TESTNET = b58("69WiPg3DAQiwdxfncX6wYQ2siKwAe6L9BZthQea3JNMD")
+assert SUI_MAINNET[:4].hex() == "35834a8a" and SUI_TESTNET[:4].hex() == "4c78adac"  # the published chain identifiers
+NETWORKS = [
+    # Soroban: sha256(network passphrase). Stellar's passphrases are its published constants; Pi Network's are those of
+    # docs/networks/soroban.md, confirmed by the owner at deploy (not read from a Pi node here)
+    ("stellar-mainnet", "soroban", passphrase("Public Global Stellar Network ; September 2015")),
+    ("stellar-testnet", "soroban", passphrase("Test SDF Network ; September 2015")),
+    ("pi-mainnet", "soroban", passphrase("Pi Network")),
+    ("pi-testnet", "soroban", passphrase("Pi Testnet")),
+    # Solana: getGenesisHash of api.mainnet-beta.solana.com, api.devnet.solana.com, api.testnet.solana.com; equal to the
+    # published cluster genesis hashes
+    ("solana-mainnet", "solana", b58("5eykt4UsFv8P8NJdTREpY1vzqKqZKvdpKuc147dw2N9d")),
+    ("solana-devnet", "solana", b58("EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG")),
+    ("solana-testnet", "solana", b58("4uhcVJyU9pJkvQyS88uRDiswHXSCkY3zQawwpjk2NsNY")),
+    # NEAR: status -> genesis_hash of rpc.mainnet.near.org and free.rpc.fastnear.com (chain_id mainnet),
+    # rpc.testnet.near.org and test.rpc.fastnear.com (chain_id testnet)
+    ("near-mainnet", "near", b58("EPnLgE7iEq9s7yTkos96M3cWymH5avBAPm3qx3NXqR8H")),
+    ("near-testnet", "near", b58("FWJ9kR6KFWoyMoNjpLXXGHeuiy7tEY6GmoFeCA5yuc6b")),
+    # Algorand: GET /v2/transactions/params -> genesis-hash of mainnet-api.algonode.cloud and mainnet-api.4160.nodely.dev
+    # (genesis-id mainnet-v1.0), the testnet- hosts of both (testnet-v1.0); equal to the published hashes
+    ("algorand-mainnet", "algorand", b64("wGHE2Pwdvd7S12BL5FaOP20EGYesN73ktiC1qzkkit8=")),
+    ("algorand-testnet", "algorand", b64("SGO1GKSzyE7IEPItTxCByw9x8FmnrCDexi9/cOUJOiI=")),
+    # Sui: checkpoint 0's digest (GraphQL of graphql.mainnet.sui.io and graphql.testnet.sui.io, equal to chainIdentifier
+    # there; the public JSON-RPC is retired); its first four bytes are the published chain identifier
+    ("sui-mainnet", "sui", SUI_MAINNET),
+    ("sui-testnet", "sui", SUI_TESTNET),
+    # Aptos: the chain id byte (mainnet 1, testnet 2: constants, no read)
+    ("aptos-mainnet", "aptos", bytes([1])),
+    ("aptos-testnet", "aptos", bytes([2])),
+    # GRAM (TON): the zero state's root hash then its file hash, 64 bytes: validator.zero_state of ton.org's
+    # global.config.json and testnet-global.config.json, equal to getMasterchainInfo -> init of toncenter.com and
+    # testnet.toncenter.com (API v2)
+    (
+        "ton-mainnet",
+        "ton",
+        b64("F6OpKZKqvqeFp6CQmFomXNMfMj2EnaUSOXN+Mh+wVWk=") + b64("XplPz01CXAps5qeSWUtxcyBfdAo5zVb1N979KLSKD24="),
+    ),
+    (
+        "ton-testnet",
+        "ton",
+        b64("gj+B8wb/AmlPk1z1AhVI484rhrUpgSr2oSFIh56VoSg=") + b64("Z+IKwYS54DmmJmesw/nAD5DzWadnOCMzee+kdgSYDOg="),
+    ),
+    # Cosmos Hub (cosmoshub-4): the hash of its first block, height 5200791 (the genesis file's initial_height), from
+    # cosmoshub-rpc.stakely.io /block and block 5200792's last_block_id at cosmoshub-lcd.stakely.io: ONE provider, the
+    # other public endpoints tried are pruned above it. No row for the Hub's public testnet (chain id provider,
+    # initial_height 1): no public endpoint tried serves its first block, and nothing is guessed
+    ("cosmos-mainnet", "cosmos", bytes.fromhex("1455a0c15ac49bb506992ec85a3cd4d32367e53a087689815e01a524231c3adf")),
+]
 
 
 def _walk(v):
@@ -191,10 +256,11 @@ def family_section():
 def main():
     for (g, n), want in LITERALS.items():
         assert chain_uid(g, n) == want, (g, n)
-    by_key = {r["key"]: r for r in deploybook.rows()}
     rows = []
-    for key in TABLE:
-        r = by_key[key]
+    for (
+        r
+    ) in deploybook.rows():  # every chain of evm/chain-uids.json, in the table's order (its genesisHash and chainId)
+        key = r["key"]
         g = r["genesisHash"].lower()
         rows.append({"name": key, "genesisHash": g, "chainId": w(r["chainId"]), "chainUid": chain_uid(g, r["chainId"])})
     for name, n in WIDTH:

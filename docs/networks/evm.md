@@ -50,6 +50,7 @@ chain in *italics*.
 | 3 | *Polkadot Hub* (420420419), *Paseo* (420420417) | REVM's hard 24,576-B runtime cap with no plan to raise it; its gas is no Ethereum gas ([NET-EVM-17](#NET-EVM-17)) |
 | 3 | *Gnosis* (100), *Chiado* (10200) | block gas limit not measured |
 | 3 | *BNB Smart Chain testnet* (97), *Polygon Amoy* (80002), *Hoodi* | not measured (no `chain-profile.json`) |
+| 3 | *opBNB* (204), *opBNB testnet* (5611) | not measured (no `chain-profile.json`); an OP Stack L2 like *OP Mainnet* and *Base*: a kind its limits do not fit stays off there, as on those |
 | 3 | *TRON* | PLANNED; not measured |
 
 Anvil (31337) is a test tool, not a tier. A chain moves tier when its facts change (a fork, a new block gas limit, a measurement).

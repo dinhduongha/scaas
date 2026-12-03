@@ -310,7 +310,7 @@ def test_chain_uid_kat():
     for r in kat["negatives"]:
         assert d.chain_uid(r["genesisHash"], int(r["chainId"], 16)) != r["wrongChainUid"], r["mistake"]
         neg += 1
-    assert (pos, neg) == (kat["positive"], kat["negative"]) == (16, 13), (pos, neg)
+    assert (pos, neg) == (kat["positive"], kat["negative"]) == (40, 13), (pos, neg)
 
 
 def test_chain_uid_family():
@@ -327,7 +327,7 @@ def test_chain_uid_family():
     for r in kat["negatives"]:
         assert d.chain_uid_family(r["family"], bytes.fromhex(r["identity"][2:])) != r["wrongChainUid"], r["mistake"]
         neg += 1
-    assert (pos, neg) == (kat["positive"], kat["negative"]) == (9, 6), (pos, neg)
+    assert (pos, neg) == (kat["positive"], kat["negative"]) == (27, 6), (pos, neg)
     kat32 = bytes(range(32))
     assert d.chain_uid_family("solana", kat32) == "0x6e535a2187d121e2de7435660d0362247b9c298a748da5e113f3ead96029ca71"
     assert d.chain_uid_family("near", kat32) == "0xadd4cb9389d411f7b216da5cdf409931b38ab9be282398100e5ff95a00c2c6ae"

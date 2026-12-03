@@ -33,7 +33,7 @@ contract ChainUidKatTest is Test {
         }
         assertEq(pos, vm.parseJsonUint(j, ".positive"), "positive count");
         assertEq(neg, vm.parseJsonUint(j, ".negative"), "negative count");
-        assertEq(pos, 16, "positive literal");
+        assertEq(pos, 40, "positive literal");
         assertEq(neg, 13, "negative literal");
         // the `family` section (NET-ALL-22, non-EVM) is not this reader's: only its size, a literal (spec §9 "Rows")
         uint256 other;
@@ -41,7 +41,7 @@ contract ChainUidKatTest is Test {
         for (uint256 i; vm.keyExistsJson(j, _at("family.negatives", i)); ++i) {
             ++other;
         }
-        assertEq(other, 15, "family rows, not this reader's");
+        assertEq(other, 33, "family rows, not this reader's");
     }
 
     function _at(string memory list, uint256 i) internal pure returns (string memory) {

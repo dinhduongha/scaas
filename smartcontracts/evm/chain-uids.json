@@ -127,6 +127,38 @@
       ]
     },
     {
+      "key": "opbnb-mainnet",
+      "name": "opBNB",
+      "chainId": 204,
+      "network": "mainnet",
+      "testnet": false,
+      "private": false,
+      "genesisHash": "0x4dd61178c8b0f01670c231597e7bcb368e84545acd46d940a896d6a791dd6df4",
+      "chainUid": "0xbbedef06dafed8281830827dd8a5dc2279ef21b3c9c1f9a01199fddbb54f13d2",
+      "genesisTimestamp": 1691753723,
+      "sources": [
+        "https://opbnb-mainnet-rpc.bnbchain.org",
+        "https://opbnb-rpc.publicnode.com"
+      ],
+      "note": "OP Stack L2 on BNB Smart Chain. eth_chainId and eth_getBlockByNumber(0) read from both sources 2026-12-03, equal. No chain-profile.json: not measured, no deploy."
+    },
+    {
+      "key": "opbnb-testnet",
+      "name": "opBNB testnet",
+      "chainId": 5611,
+      "network": "testnet",
+      "testnet": true,
+      "private": false,
+      "genesisHash": "0x51fa57729dfb1c27542c21b06cb72a0459c57440ceb43a465dae1307cd04fe80",
+      "chainUid": "0x3c0680f2e8e5dca34f8d3c9d94e9afb34ca71d7fb54549e042a674e7947591a2",
+      "genesisTimestamp": 1686878506,
+      "sources": [
+        "https://opbnb-testnet-rpc.bnbchain.org",
+        "https://opbnb-testnet-rpc.publicnode.com"
+      ],
+      "note": "OP Stack L2 on BNB Smart Chain. eth_chainId and eth_getBlockByNumber(0) read from both sources 2026-12-03, equal. No chain-profile.json: not measured, no deploy."
+    },
+    {
       "key": "gnosis-mainnet",
       "name": "Gnosis",
       "chainId": 100,

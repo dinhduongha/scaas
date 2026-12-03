@@ -55,11 +55,11 @@ fn chain_uid_kat() {
     }
     assert_eq!(pos, kat["positive"].as_u64().unwrap());
     assert_eq!(neg, kat["negative"].as_u64().unwrap());
-    assert_eq!((pos, neg, wrapped), (16, 13, 25));
+    assert_eq!((pos, neg, wrapped), (40, 13, 49));
     // the `family` section (NET-ALL-22, non-EVM) is not this reader's: only its size, a literal (spec §9 "Rows")
     let f = &kat["family"];
     assert_eq!(
         f["rows"].as_array().unwrap().len() + f["negatives"].as_array().unwrap().len(),
-        15
+        33
     );
 }
