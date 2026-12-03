@@ -328,7 +328,9 @@ version = "0.1.0"
 name = "pqz-wallet-wasm"
 version = "0.1.0"
 dependencies = [
+ "hkdf",
  "pqz-ffi",
+ "sha2",
 ]
 
 [[package]]

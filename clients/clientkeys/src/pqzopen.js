@@ -339,10 +339,13 @@ const ACCEPTED = new WeakMap(); // acceptance object -> { handle, token, index, 
  *  for the PQZ arithmetic of steps 5-7 and `v_a` (pqz-ffi `check_recipient`); `{ accepted, value }` (`accepted = { token, index, entryHash }`, the token named:
  *  T21 L47) or `{ skip }`, one outcome.
  *  `verify` may be a wallet of `loadPqzWallet` (src/pqzopenWasm.js; TODO 3zf): the handle then hands its opening KEM seed and
- *  the credit read from the blob (`u`, `v` unpacked, `credit.pk` the holder's own PQZ key of this version) to the module's
- *  `check_recipient`, which runs K3-7 steps 3-9 again; `value` = `{ digits, amount }`. The seed goes to no other `verify`.
- *  A `verify` that throws (the wallet's check did not run, PQH-1) makes `check` throw: no outcome, never a skip.
- *  `credit = { token, index, slot, code, pk?, auditor?: { ua, pk, kemPk }, reads: { block, finalized, strictMajority } }`.
+ *  the credit read from the blob (`u`, `v` unpacked, the holder's PQZ key of this version) to the module's `check_recipient`,
+ *  which runs K3-7 steps 3-9 again; `value` = `{ digits, amount }`. The holder's key is the module's `publicKey` of this handle's
+ *  own PQZ seed, once per wallet (owner ruling 2026-12-03, core-l0 F-CPZ-1: never the caller's). The seeds go to no other
+ *  `verify`. A `verify` that throws (the wallet's check did not run, PQH-1) makes `check` throw: no outcome, never a skip.
+ *  On an audited leg the auditor's `kemPk` must be 1,601 bytes with scheme byte 1, else a read error (`Input`), never a skip
+ *  (core-l0 CPZ-2); a key of that shape that fails later is a skip.
+ *  `credit = { token, index, slot, code, auditor?: { ua, pk, kemPk }, reads: { block, finalized, strictMajority } }`.
  *  UNAUDITED. */
 export function pqzKeyHandle(seed, { account = 0, index = 0, chainUid, token, ua, version, layout }) {
   const kind = token === undefined ? "offchain-shared" : "offchain-token";
@@ -392,10 +395,17 @@ export function pqzKeyHandle(seed, { account = 0, index = 0, chainUid, token, ua
   const kem = { dk: k.dk, x25519Secret: k.x25519Secret };
   let loads = 0;
   let keygens = 0;
+  const pkOf = new WeakMap(); // wallet -> the holder's PQZ key of this handle (F-CPZ-1), derived in that wallet's module
   const tokenOk = (t) => kind === "offchain-shared" || eq(asBytes(t, 20, "token"), scope);
   const live = () => {
     if (pqzSeed === null) refuse("KeyRevoked: this handle was wiped");
     return pqzSeed;
+  };
+
+  // the holder's PQZ key of this handle in `wallet`'s module, from the handle's own seed (F-CPZ-1), once per wallet
+  const ownPk = (wallet) => {
+    if (!pkOf.has(wallet)) pkOf.set(wallet, wallet.publicKey(live()));
+    return pkOf.get(wallet);
   };
 
   function check(credit, verify) {
@@ -413,12 +423,24 @@ export function pqzKeyHandle(seed, { account = 0, index = 0, chainUid, token, ua
       refuse(`NotThisHandle: the credit is not this ${kind} handle's (token, recipient or key version)`);
     if (b.n === 2 && !credit.auditor)
       refuse("Input: an audited leg without the auditor's keys (a read error, not a skip)");
+    if (b.n === 2) {
+      // CPZ-2: a missing or malformed auditor kemPk is a read error, never a skip a single read could mark
+      let ak = null;
+      try {
+        ak = asBytes(credit.auditor.kemPk, 1601, "auditor.kemPk");
+      } catch {
+        ak = null;
+      }
+      if (ak === null || ak[0] !== 1)
+        refuse(
+          "Input: the auditor's kemPk of an audited leg is not 1,601 bytes of scheme 1 (a read error, not a skip)",
+        );
+    }
     const wallet = isPqzWallet(verify);
     const lanes = (p) => pqzUnpack(p, layout.vp / 2);
     if (wallet && lanes(b.pu).length !== verify.pkBytes)
       refuse("the wallet module is of another parameter set than the layout");
-    if (wallet && (!credit.pk || (b.n === 2 && !credit.auditor.pk)))
-      refuse("the PQZ keys of the leg (credit.pk, auditor.pk) are needed");
+    if (wallet && b.n === 2 && !credit.auditor.pk) refuse("the PQZ keys of the leg (auditor.pk) are needed");
     const aadT = pqzOpeningAad({ chainUid: cu, token: tok, ua: uaB, keyVersion: v, pu: b.pu, pv: b.pvt });
     const aadA =
       b.n === 2
@@ -445,7 +467,7 @@ export function pqzKeyHandle(seed, { account = 0, index = 0, chainUid, token, ua
           chainUid: cu,
           token: tok,
           u: lanes(b.pu),
-          to: { ua: uaB, keyVersion: v, pk: credit.pk, kemPk, v: lanes(b.pvt), opening: b.oT },
+          to: { ua: uaB, keyVersion: v, pk: ownPk(verify), kemPk, v: lanes(b.pvt), opening: b.oT },
           auditor:
             b.n === 2
               ? {

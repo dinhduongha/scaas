@@ -782,6 +782,31 @@ test("P2-1: an audited credit checked against the auditor's key of another versi
   );
 });
 
+test("CPZ-2: an audited leg's auditor kemPk absent, empty, short or of scheme 2 is Input, never a skip a mark could use", () => {
+  const h = pqzKeyHandle(SEED, at0);
+  const audUA = "0x" + "33".repeat(32);
+  const kp = openKemKey(openKemSeed(SEED, { ua: audUA, chainUid: CU[0], version: 0 })).kemPk;
+  const code = blob({ h, token: TOK[0], seedLeg: filled(32, 0x5e), aud: { ua: audUA, kemPk: kp, kv: 0 } });
+  const all = { block: 100, finalized: true, strictMajority: true };
+  const c = (kemPk) => ({
+    token: TOK[0],
+    index: 4,
+    slot: SLOT,
+    code,
+    auditor: { ua: audUA, pk: "0x", kemPk },
+    reads: all,
+  });
+  assert.equal(h.check(c(kp), () => 5n).value, 5n, "control: the full inputs accept");
+  for (const [kemPk, why] of [
+    [undefined, "absent"],
+    ["0x", "empty"],
+    [kp.subarray(0, 100), "100 bytes"],
+    [concatBytes(Uint8Array.of(2), kp.subarray(1)), "scheme 2"],
+  ]) {
+    assert.throws(() => h.check(c(kemPk), () => 5n), /Input: the auditor's kemPk/, why);
+  }
+});
+
 test("the review (Codex 2): an acceptance keeps a copy of its token bytes; the caller overwriting its buffer moves nothing", () => {
   const h = pqzKeyHandle(SEED, at0); // class 2: serves every token
   const seedLeg = filled(32, 0x5e);

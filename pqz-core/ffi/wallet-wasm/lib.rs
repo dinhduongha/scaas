@@ -2,9 +2,13 @@
 //! The browser wallet's K3-7 holder check (CLI-SGN-51; TODO 3zf): [`pqz_ffi::opening::check_recipient`] and
 //! [`pqz_ffi::opening::check_auditor`] behind wasm32 exports that a buggy caller cannot break. UNAUDITED.
 //!
-//! The module owns its buffers: one input of [`INPUT_CAP`] bytes (`input_ptr`, `input_cap`) and one 16-byte output
-//! (`out_ptr`). The caller writes a frame of `n` bytes into the input and calls `check_recipient(n)` or
-//! `check_auditor(n)`. No export takes a caller's pointer, and the crate has no `unsafe` code.
+//! The module owns its buffers: one input of [`INPUT_CAP`] bytes (`input_ptr`, `input_cap`) and one output of `PK_BYTES`
+//! bytes (`out_ptr`). The caller writes a frame of `n` bytes into the input and calls `check_recipient(n)`,
+//! `check_auditor(n)` or `public_key(n)`. No export takes a caller's pointer, and the crate has no `unsafe` code.
+//!
+//! `public_key(n)` (owner ruling 2026-12-03, core-l0 F-CPZ-1: the holder's `pk` comes from its own PQZ seed, never the
+//! caller): the frame `be4(32) ‖ seed32`; 1 and `keygen(seed32).pk` in the output, 0 for a malformed frame,
+//! [`NOT_CHECKED`] when keygen did not run. The input (the seed) is zeroed after, as for the checks.
 //!
 //! The frame: every field `be4(len) ‖ bytes`, in this order, nothing after it (depth 1: one optional party):
 //!
@@ -22,14 +26,14 @@
 //!
 //! Outcomes, one per failure as the Rust API: `check_recipient` 0 skip, 1 accepted; `check_auditor` 0 unreadable, 1 read,
 //! 2 recipient-unreadable; both [`NOT_CHECKED`] (3) when the check did not run (the Rust API's `Err(NodeFault)`: a fault of
-//! this module, no outcome; the loader throws, never a skip; early audit 2026-12-02, PQH-1). On 1 the output holds the 16
-//! digits, else zeros. Every call zeroes the output first and the
+//! this module, no outcome; the loader throws, never a skip; early audit 2026-12-02, PQH-1). On 1 the output's first 16
+//! bytes hold the digits, else the output is zeros. Every call zeroes the output first and the
 //! whole input after (it held the opening KEM seed). No error detail, no step number leaves (ARCH-POS-13). A panic traps
 //! (wasm32 aborts); the loader then drops the instance.
 use std::cell::RefCell;
 
 use pqz_ffi::opening::{self as op, AuditorOutcome, Credit, Party};
-use pqz_ffi::pqzl::PK_BYTES;
+use pqz_ffi::pqzl::{self, PK_BYTES};
 
 const SEED: usize = 96;
 const PARTY: usize = 6 * 4 + 32 + 8 + PK_BYTES + op::KEM_PK + 128 + op::OPENING;
@@ -40,7 +44,7 @@ pub const INPUT_CAP: usize = 5 * 4 + SEED + 32 + 20 + PK_BYTES + 1 + 2 * PARTY +
 
 thread_local! {
     static INPUT: RefCell<Vec<u8>> = RefCell::new(vec![0; INPUT_CAP]);
-    static OUT: RefCell<[u8; 16]> = const { RefCell::new([0; 16]) };
+    static OUT: RefCell<[u8; PK_BYTES]> = const { RefCell::new([0; PK_BYTES]) };
 }
 
 /// The frame's reader: each `take` checks the length word and the bytes left.
@@ -100,22 +104,27 @@ fn parse(b: &[u8]) -> Option<(&[u8; SEED], Credit<'_>)> {
     ))
 }
 
-/// Runs `check` on the frame of `n` bytes, `none` for a malformed frame; zeroes the output before and the input after.
-fn with_frame(n: u32, none: u32, check: impl FnOnce(&[u8; SEED], &Credit) -> u32) -> u32 {
-    OUT.with(|o| *o.borrow_mut() = [0; 16]);
+/// Runs `f` on the input's first `n` bytes (`None` past the cap); zeroes the output before and the whole input after.
+fn with_input(n: u32, f: impl FnOnce(Option<&[u8]>) -> u32) -> u32 {
+    OUT.with(|o| o.borrow_mut().fill(0));
     INPUT.with(|i| {
         let mut buf = i.borrow_mut();
-        let r = match buf.get(..n as usize).and_then(parse) {
-            Some((seed, c)) => check(seed, &c),
-            None => none,
-        };
+        let r = f(buf.get(..n as usize));
         buf.fill(0);
         r
     })
 }
 
+/// Runs `check` on the frame of `n` bytes, `none` for a malformed frame.
+fn with_frame(n: u32, none: u32, check: impl FnOnce(&[u8; SEED], &Credit) -> u32) -> u32 {
+    with_input(n, |b| match b.and_then(parse) {
+        Some((seed, c)) => check(seed, &c),
+        None => none,
+    })
+}
+
 fn put(d: [u8; 16]) {
-    OUT.with(|o| *o.borrow_mut() = d);
+    OUT.with(|o| o.borrow_mut()[..16].copy_from_slice(&d));
 }
 
 /// The input buffer the caller writes a frame into (owned by the module, [`INPUT_CAP`] bytes, never moved).
@@ -129,7 +138,7 @@ pub extern "C" fn input_cap() -> u32 {
     INPUT_CAP as u32
 }
 
-/// The 16 digits of the last accepted / read credit, zeros otherwise.
+/// The 16 digits of the last accepted / read credit, or the last `public_key`'s key; zeros otherwise.
 #[no_mangle]
 pub extern "C" fn out_ptr() -> *const u8 {
     OUT.with(|o| o.borrow().as_ptr())
@@ -168,5 +177,28 @@ pub extern "C" fn check_auditor(n: u32) -> u32 {
         Ok(AuditorOutcome::RecipientUnreadable) => 2,
         Ok(AuditorOutcome::Unreadable) => 0,
         Err(_) => NOT_CHECKED,
+    })
+}
+
+/// The holder's PQZ public key from its own seed (F-CPZ-1): 1 and `keygen(seed32).pk` in `out_ptr`, 0 for a malformed
+/// frame, [`NOT_CHECKED`] when keygen did not run.
+#[no_mangle]
+pub extern "C" fn public_key(n: u32) -> u32 {
+    with_input(n, |b| {
+        let seed = b.and_then(|b| {
+            let mut f = Frame(b);
+            let s = f.take::<32>()?;
+            f.0.is_empty().then_some(s)
+        });
+        let Some(seed) = seed else {
+            return 0;
+        };
+        match pqzl::keygen(seed) {
+            Some(k) => {
+                OUT.with(|o| o.borrow_mut().copy_from_slice(&k.pk[..]));
+                1
+            }
+            None => NOT_CHECKED,
+        }
     })
 }

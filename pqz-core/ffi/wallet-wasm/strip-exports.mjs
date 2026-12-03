@@ -12,6 +12,7 @@ export const WALLET_EXPORTS = [
   "pk_bytes",
   "check_recipient",
   "check_auditor",
+  "public_key", // core-l0 F-CPZ-1: the key handle's own PQZ key
 ];
 
 const leb = (b, p) => {

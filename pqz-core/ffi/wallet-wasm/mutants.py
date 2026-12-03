@@ -30,8 +30,8 @@ MUTANTS = [
     (
         "R1 the n <= cap check dropped",
         LIB,
-        "buf.get(..n as usize).and_then(parse)",
-        "Some(&buf[..n as usize]).and_then(parse)",
+        "f(buf.get(..n as usize))",
+        "f(Some(&buf[..n as usize]))",
     ),
     (
         "R2 auditor outcomes swapped",
@@ -39,9 +39,9 @@ MUTANTS = [
         "Ok(AuditorOutcome::RecipientUnreadable) => 2,\n        Ok(AuditorOutcome::Unreadable) => 0,",
         "Ok(AuditorOutcome::RecipientUnreadable) => 0,\n        Ok(AuditorOutcome::Unreadable) => 2,",
     ),
-    ("R3 bytes after the frame accepted", LIB, "f.0.is_empty().then_some(", "true.then_some("),
+    ("R3 bytes after the frame accepted", LIB, "f.0.is_empty().then_some((", "true.then_some(("),
     ("R4 a fixed field's length word not checked", LIB, "if u32::from_be_bytes(*len) as usize != L {", "if false {"),
-    ("R5 the output not zeroed first", LIB, "    OUT.with(|o| *o.borrow_mut() = [0; 16]);\n    INPUT", "    INPUT"),
+    ("R5 the output not zeroed first", LIB, "    OUT.with(|o| o.borrow_mut().fill(0));\n    INPUT", "    INPUT"),
     ("R6 the input not wiped after", LIB, "        buf.fill(0);\n", ""),
     (
         "R7 auditorOn other than 0 / 1 taken as on",
@@ -50,6 +50,14 @@ MUTANTS = [
         "        _ => Some(f.party()?),\n",
     ),
     ("R8 recipient skip reported accepted", LIB, "        Ok(None) => 0,\n", "        Ok(None) => 1,\n"),
+    # core-l0 F-CPZ-1: public_key
+    ("R9 public_key: bytes after the seed accepted", LIB, "f.0.is_empty().then_some(s)", "Some(s)"),
+    (
+        "R10 public_key: another key in the output",
+        LIB,
+        "o.borrow_mut().copy_from_slice(&k.pk[..])",
+        "{ o.borrow_mut().copy_from_slice(&k.pk[..]); o.borrow_mut()[7] ^= 1 }",
+    ),
     ("J1 the loader's export check dropped", LOADER, "if (names.join() !== EXPORTS.join() ||", "if (false &&"),
     (
         "J2 the loader's auditor outcomes swapped",
@@ -78,6 +86,14 @@ MUTANTS = [
         "  if (raw.reduce((n, x) => n + 4 + lenOf(x), 0) > cap) throw SKIP;\n  const parts = raw.map(bytesOf);",
         "  const parts = raw.map(bytesOf);\n  if (parts.reduce((n, x) => n + 4 + x.length, 0) > cap) throw SKIP;",
     ),
+    # core-l0 F-CPZ-1 / CPZ-2: the handle
+    (
+        "J10 the handle verifies under the caller's pk",
+        HANDLE,
+        "pk: ownPk(verify), kemPk",
+        "pk: credit.pk ?? ownPk(verify), kemPk",
+    ),
+    ("J11 the auditor kemPk check dropped (CPZ-2)", HANDLE, "if (ak === null || ak[0] !== 1)", "if (false)"),
     (
         "J5 the loader's digits not read on code 1",
         LOADER,

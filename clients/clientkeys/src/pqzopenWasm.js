@@ -7,7 +7,16 @@
 // memory) is no outcome: it throws, never a skip a wallet may mark (early audit 2026-12-02, PQH-1). `pqzKeyHandle(...).check(credit, wallet)` (src/pqzopen.js) hands the handle's opening KEM seed to a
 // wallet this loader made, and to nothing else. UNAUDITED.
 
-const EXPORTS = ["check_auditor", "check_recipient", "input_cap", "input_ptr", "memory", "out_ptr", "pk_bytes"];
+const EXPORTS = [
+  "check_auditor",
+  "check_recipient",
+  "input_cap",
+  "input_ptr",
+  "memory",
+  "out_ptr",
+  "pk_bytes",
+  "public_key",
+];
 const WALLETS = new WeakSet();
 const SKIP = Symbol("skip");
 const NOT_CHECKED = 3; // lib.rs NOT_CHECKED
@@ -68,10 +77,12 @@ function frameOf(openKemSeed, c, cap) {
 const amountOf = (d) => d.reduceRight((a, x) => a * 16n + BigInt(x), 0n);
 
 /** Loads the wallet module of one set from its bytes (`Uint8Array` / `ArrayBuffer`) or a `WebAssembly.Module`. Refuses (throws)
- *  a module whose exports or imports are not exactly the wallet's. `{ pkBytes, checkRecipient, checkAuditor }`:
+ *  a module whose exports or imports are not exactly the wallet's. `{ pkBytes, checkRecipient, checkAuditor, publicKey }`:
  *  - `checkRecipient(openKemSeed, credit)`: `{ digits, amount }` of an accepted credit, else `null`;
  *  - `checkAuditor(openKemSeed, credit)`: `{ outcome: 'read', digits, amount }`, `{ outcome: 'recipient-unreadable' }` or
  *    `{ outcome: 'unreadable' }`;
+ *  - `publicKey(seed32)`: the PQZ public key of a 32-byte PQZ seed (`PK_BYTES` bytes; F-CPZ-1: the key handle's own key); a
+ *    malformed seed or a module fault throws;
  *  `credit = { chainUid, token, u, to: { ua, keyVersion, pk, kemPk, v, opening }, auditor: { …the same } | null }`, bytes as
  *  `Uint8Array` or hex, `u`, `v` the be8 lanes (`pqzUnpack` of the stored form). A check that did not run (code 3 or a trap) throws and re-instantiates the module. */
 export async function loadPqzWallet(source) {
@@ -112,8 +123,31 @@ export async function loadPqzWallet(source) {
     }
   }
   const read = (digits) => ({ digits, amount: amountOf(digits) });
+  // F-CPZ-1: the module's keygen of a seed; the frame (the seed) is zeroed after, the module zeroes its input
+  function publicKey(seed32) {
+    let frame = null;
+    try {
+      const sd = bytesOf(seed32);
+      if (sd.length !== 32) throw SKIP;
+      frame = new Uint8Array(36);
+      frame.set(be4(32), 0);
+      frame.set(sd, 4);
+      const at = ex.input_ptr();
+      new Uint8Array(ex.memory.buffer, at, cap).set(frame);
+      const r = ex.public_key(frame.length);
+      if (r !== 1) throw r === NOT_CHECKED ? NOT_CHECKED : SKIP;
+      return new Uint8Array(ex.memory.buffer, ex.out_ptr(), pkBytes).slice();
+    } catch (e) {
+      if (e === SKIP) throw new Error("Refusing: the PQZ seed is not 32 bytes.");
+      fresh();
+      throw new Error("the PQZ key derivation did not run (a fault of the wallet module): retry");
+    } finally {
+      if (frame) frame.fill(0);
+    }
+  }
   const wallet = Object.freeze({
     pkBytes,
+    publicKey,
     checkRecipient(openKemSeed, credit) {
       const o = run("check_recipient", openKemSeed, credit);
       return o !== SKIP && o.r === 1 ? Object.freeze(read(o.digits)) : null;
