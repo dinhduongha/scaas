@@ -279,7 +279,8 @@ pub(crate) struct Chain {
     /// an Algorand chain profile's family client (plan T24), named by its params' genesis hash (base64)
     #[cfg(all(feature = "wallet", feature = "algorand"))]
     pub(crate) algorand: Option<Arc<scaas_rpc::algorand::Algorand>>,
-    /// a Cosmos chain profile's family client (plan T24), named by its params' chain id
+    /// a Cosmos chain profile's family client (plan T24), named by its params' chain id and first block (`genesis` at
+    /// `initial_height`, NET-ALL-22)
     #[cfg(all(feature = "wallet", feature = "cosmos"))]
     pub(crate) cosmos: Option<Arc<scaas_rpc::cosmos::Cosmos>>,
     /// an Aptos chain profile's family client (plan T24), named by its params' chain id
@@ -292,11 +293,12 @@ pub(crate) struct Chain {
     /// a Soroban chain profile's family client (plan T24.soroban), named by its params' passphrase, and the XLM SAC's contract id
     #[cfg(all(feature = "wallet", feature = "soroban"))]
     pub(crate) soroban: Option<(Arc<scaas_rpc::soroban::Soroban>, [u8; 32])>,
-    /// a Sui chain profile's GraphQL client (plan T24.sui), named by `chain_uid` (the genesis checkpoint's digest) in base58
+    /// a Sui chain profile's GraphQL client (plan T24.sui), named by its params' genesis checkpoint digest (base58)
     #[cfg(all(feature = "wallet", feature = "sui"))]
     pub(crate) sui: Option<Arc<scaas_rpc::sui::SuiGraphql>>,
-    /// a TON chain profile's family client (plan T24.ton): its TON Center endpoints (`rpc`); endpoint 0 is this network by the
-    /// chain profile constant, the later ones by its masterchain block's root hash (scaas-rpc T24.6)
+    /// a TON chain profile's family client (plan T24.ton): its TON Center endpoints (`rpc`), named by its params' zero state
+    /// where an endpoint serves v2 `getMasterchainInfo` (NET-ALL-22); else endpoint 0 is this network by the chain profile
+    /// constant, the later ones by its masterchain block's root hash (scaas-rpc T24.6)
     #[cfg(all(feature = "wallet", feature = "ton"))]
     pub(crate) ton: Option<Arc<scaas_rpc::ton::Ton>>,
     /// a chain profile's Substrate side (T32's read part: Polkadot Hub), named by its params' genesis, and its SS58 prefix
@@ -466,7 +468,7 @@ impl Sdk {
             if p.family_params.as_ref().is_some_and(|f| !f.fits(p.family)) {
                 return Err(SdkError::Argument);
             }
-            // NET-ALL-22, non-EVM (Soroban, Solana, NEAR, Algorand): `chain_uid` is the word derived from the identity the
+            // NET-ALL-22, non-EVM (every family but EVM and Hedera): `chain_uid` is the word derived from the identity the
             // params name; a profile without its params, or with another word (the raw identity), is refused
             if let Some(w) = config::family_word(p.family, p.family_params.as_ref())? {
                 if text::unhex(&p.chain_uid.to_ascii_lowercase())?.as_slice() != w.as_slice() {
@@ -546,19 +548,27 @@ impl Sdk {
                 _ => None,
             };
             // a Cosmos chain profile's family client (plan T24.cosmos): its CometBFT endpoints (`rpc`) and its REST gateways, named by
-            // the chain id of its params
+            // the chain id of its params and its first block, the hash at `initial_height` on both lists (T7b)
             #[cfg(all(feature = "wallet", feature = "cosmos"))]
             let cosmos = match &p.family_params {
                 Some(FamilyParams::Cosmos {
                     chain_id,
                     rest,
                     rest_policy,
+                    genesis,
+                    initial_height,
                     ..
-                }) => Some(Arc::new(scaas_rpc::cosmos::Cosmos::new(
-                    scaas_rpc::family::Client::new(list(&p.rpc, p.rpc_policy)?)?,
-                    scaas_rpc::family::Client::new(list(rest, *rest_policy)?)?,
-                    chain_id,
-                ))),
+                }) => Some(Arc::new(
+                    scaas_rpc::cosmos::Cosmos::new(
+                        scaas_rpc::family::Client::new(list(&p.rpc, p.rpc_policy)?)?,
+                        scaas_rpc::family::Client::new(list(rest, *rest_policy)?)?,
+                        chain_id,
+                    )
+                    .with_genesis(
+                        *initial_height,
+                        config::hex_32(genesis).ok_or(SdkError::Argument)?,
+                    ),
+                )),
                 _ => None,
             };
             // an Aptos chain profile's family client (plan T24.aptos): its REST endpoints (`rpc`), named by the chain id of its
@@ -612,28 +622,37 @@ impl Sdk {
                 }
                 _ => None,
             };
-            // a Sui chain profile's GraphQL client (plan T24.sui): its params' endpoints, pinned to `chain_uid` in base58
+            // a Sui chain profile's GraphQL client (plan T24.sui): its params' endpoints, pinned to the params' genesis checkpoint
+            // digest (base58; its word checked above)
             #[cfg(all(feature = "wallet", feature = "sui"))]
             let sui = match &p.family_params {
                 Some(FamilyParams::Sui {
                     graphql,
                     graphql_policy,
-                }) => {
-                    let uid =
-                        bs58::encode(text::unhex(&p.chain_uid.to_ascii_lowercase())?).into_string();
-                    Some(Arc::new(scaas_rpc::sui::SuiGraphql::pinned(
-                        scaas_rpc::family::Client::new(list(graphql, *graphql_policy)?)?,
-                        Some(&uid),
-                    )))
-                }
+                    genesis_checkpoint,
+                }) => Some(Arc::new(scaas_rpc::sui::SuiGraphql::pinned(
+                    scaas_rpc::family::Client::new(list(graphql, *graphql_policy)?)?,
+                    Some(genesis_checkpoint),
+                ))),
                 _ => None,
             };
-            // a TON chain profile's family client (plan T24.ton): its TON Center endpoints (`rpc`)
+            // a TON chain profile's family client (plan T24.ton): its TON Center endpoints (`rpc`), named by its params' zero
+            // state (T7b)
             #[cfg(all(feature = "wallet", feature = "ton"))]
-            let ton = match p.family {
-                Family::Ton => Some(Arc::new(scaas_rpc::ton::Ton::new(
-                    scaas_rpc::family::Client::new(list(&p.rpc, p.rpc_policy)?)?,
-                ))),
+            let ton = match &p.family_params {
+                Some(FamilyParams::Ton {
+                    zero_state_root,
+                    zero_state_file,
+                }) => {
+                    let id = |s: &str| config::base64_32(s).ok_or(SdkError::Argument);
+                    Some(Arc::new(
+                        scaas_rpc::ton::Ton::new(scaas_rpc::family::Client::new(list(
+                            &p.rpc,
+                            p.rpc_policy,
+                        )?)?)
+                        .with_zero_state(id(zero_state_root)?, id(zero_state_file)?),
+                    ))
+                }
                 _ => None,
             };
             // a chain profile's Substrate side (T32's read part): its params' endpoints, named by the params' genesis

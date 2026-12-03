@@ -15,8 +15,8 @@ public class ChainProfile {
     private java.lang.Long chainId;
     /**
      * `0x` + 64 hex (NET-ALL-24): every SCaaS EIP-712 domain's salt, pinned on every connection; NET-ALL-22's word, derived
-     * from the chain's identity: EVM and Hedera from block 0's hash and `chain_id` (the pool checks it); Soroban, Solana, NEAR
-     * and Algorand from the identity `family_params` names, checked at `Sdk::open`
+     * from the chain's identity: EVM and Hedera from block 0's hash and `chain_id` (the pool checks it); every other family from
+     * the identity `family_params` names, checked at `Sdk::open`
      */
     private java.lang.String chainUid;
     private java.util.List<EndpointConfig> rpc;
@@ -72,9 +72,9 @@ public class ChainProfile {
      */
     private java.util.List<java.lang.String> wrappers;
     /**
-     * the family data a non-EVM read needs beyond the fields above (spec §8.7 rule 2), release data as the rest; `None` on a
-     * family that needs none. Params of another family than `family`, or a field out of its form, are `Argument` at
-     * `Sdk::open`
+     * the family data a non-EVM read needs beyond the fields above (spec §8.7 rule 2), release data as the rest, with the
+     * chain's identity (NET-ALL-22); `None` on an EVM chain profile only. Params of another family than `family`, a field out of
+     * its form, or none on a non-EVM chain profile are `Argument` at `Sdk::open`
      */
     private FamilyParams familyParams;
     /**

@@ -125,6 +125,15 @@ enum Fam {
     Sui(SuiFam),
     Near(GenesisFam),
     Algorand(GenesisFam),
+    Ton(TonFam),
+}
+
+/// GRAM's zero state, root hash and file hash (base64): the identity `chain_uid` is derived from (NET-ALL-22).
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct TonFam {
+    zero_state_root: String,
+    zero_state_file: String,
 }
 
 /// NEAR's genesis hash (base58) or Algorand's (base64): the identity `chain_uid` is derived from (NET-ALL-22).
@@ -140,6 +149,7 @@ struct SuiFam {
     graphql: Vec<Ep>,
     #[serde(default)]
     graphql_policy: Pol,
+    genesis_checkpoint: String,
 }
 
 #[derive(Deserialize)]
@@ -165,6 +175,8 @@ struct CosmosFam {
     rest_policy: Pol,
     denom: String,
     prefix: String,
+    genesis: String,
+    initial_height: u64,
 }
 
 #[derive(Deserialize)]
@@ -182,6 +194,8 @@ fn fam(f: Fam) -> FamilyParams {
             rest_policy: pol(c.rest_policy),
             denom: c.denom,
             prefix: c.prefix,
+            genesis: c.genesis,
+            initial_height: c.initial_height,
         },
         Fam::Aptos(a) => FamilyParams::Aptos {
             chain_id: a.chain_id,
@@ -200,6 +214,11 @@ fn fam(f: Fam) -> FamilyParams {
         Fam::Sui(s) => FamilyParams::Sui {
             graphql: eps(s.graphql),
             graphql_policy: pol(s.graphql_policy),
+            genesis_checkpoint: s.genesis_checkpoint,
+        },
+        Fam::Ton(t) => FamilyParams::Ton {
+            zero_state_root: t.zero_state_root,
+            zero_state_file: t.zero_state_file,
         },
     }
 }
@@ -368,12 +387,19 @@ mod tests {
             r#"{{"chain_profiles":[{{"key":"f","family":"{family}","chain_uid":"0x0000000000000000000000000000000000000000000000000000000000000002","rpc":[{{"url":"http://127.0.0.1:1","label":"a"}}],"finality":"Finalized","family_params":{params}}}]}}"#
         )
     }
-    const COSMOS: &str = r#"{"cosmos":{"chain_id":"scaas-local-1","rest":[{"url":"http://127.0.0.1:1","label":"r"},{"url":"http://127.0.0.1:2","label":"s"}],"rest_policy":"strict_majority","denom":"uscaas","prefix":"wasm"}}"#;
+    /// chain-uid-derived T7b: each identity is `00 … 1f` (GRAM's `00 … 3f`) in its family's form, the KAT's `<family>-kat` row,
+    /// whose word the profile carries (`*_UID`, NET-ALL-22).
+    const COSMOS: &str = r#"{"cosmos":{"chain_id":"scaas-local-1","rest":[{"url":"http://127.0.0.1:1","label":"r"},{"url":"http://127.0.0.1:2","label":"s"}],"rest_policy":"strict_majority","denom":"uscaas","prefix":"wasm","genesis":"000102030405060708090A0B0C0D0E0F101112131415161718191A1B1C1D1E1F","initial_height":5200791}}"#;
+    const COSMOS_UID: &str = "0x19d57737d80658eede8f2d81b8901d1ca799d069093771a3fcf28b645a693971";
+    const APTOS_UID: &str = "0xa08463ef2a5c9ee99f3c2d23867b7be0e333c1e5174957a1770eb7542372b67c";
+    const SUI_UID: &str = "0xa343d0ecad330c7bf60a0f6d39064b2b07600b1a7e0cb1cc135ce657ba55ccce";
+    const TON: &str = r#"{"ton":{"zero_state_root":"AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=","zero_state_file":"ICEiIyQlJicoKSorLC0uLzAxMjM0NTY3ODk6Ozw9Pj8="}}"#;
+    const TON_UID: &str = "0xbdd8641102cc003e3550decbdaafac81e6bdb228934b519a50f3c9a13396e910";
     const APTOS: &str = r#"{"aptos":{"chain_id":4,"package":"0x00000000000000000000000000000000000000000000000000000000000000aa"}}"#;
     /// The genesis hash `00 … 1f` in base58, and its word: chain_uid.json's `solana-kat` row (NET-ALL-22).
     const SOLANA: &str = r#"{"solana":{"program":"7DYCAhqwQSKqqL1h8V1XmY1BTcMWxrASQYKNMy87jeg3","genesis":"1thX6LZfHDZZKUs92febYZhYRcXddmzfzF2NvTkPNE"}}"#;
     const SOLANA_UID: &str = "0x6e535a2187d121e2de7435660d0362247b9c298a748da5e113f3ead96029ca71";
-    const SUI: &str = r#"{"sui":{"graphql":[{"url":"http://127.0.0.1:1","label":"g"},{"url":"http://127.0.0.1:2","label":"h"}],"graphql_policy":"strict_majority"}}"#;
+    const SUI: &str = r#"{"sui":{"graphql":[{"url":"http://127.0.0.1:1","label":"g"},{"url":"http://127.0.0.1:2","label":"h"}],"graphql_policy":"strict_majority","genesis_checkpoint":"1thX6LZfHDZZKUs92febYZhYRcXddmzfzF2NvTkPNE"}}"#;
 
     /// A chain profile states its finality, the tag or a depth (owner 2026-11-22, ETC dropped, decisions CLI-SDK-32: no chain without
     /// one): none, or a depth without its number, is `ChainProfilesRefused` (fail closed). Control: the tag and a depth load.
@@ -405,11 +431,14 @@ mod tests {
                 rest_policy,
                 denom,
                 prefix,
+                genesis,
+                initial_height,
             }) => {
                 assert_eq!(
                     (chain_id.as_str(), denom.as_str(), prefix.as_str()),
                     ("scaas-local-1", "uscaas", "wasm")
                 );
+                assert_eq!((&genesis[..4], *initial_height), ("0001", 5_200_791));
                 assert_eq!((rest.len(), rest[1].label.as_deref()), (2, Some("s")));
                 assert!(matches!(rest_policy, Policy::StrictMajority));
             }
@@ -423,8 +452,14 @@ mod tests {
         let p = parse_chain_profiles(&fam(SUI, "Sui")).unwrap();
         assert!(matches!(
             &p[0].family_params,
-            Some(scaas_sdk::FamilyParams::Sui { graphql, graphql_policy: Policy::StrictMajority })
-                if graphql.len() == 2 && graphql[1].label.as_deref() == Some("h")
+            Some(scaas_sdk::FamilyParams::Sui { graphql, graphql_policy: Policy::StrictMajority, genesis_checkpoint })
+                if graphql.len() == 2 && graphql[1].label.as_deref() == Some("h") && genesis_checkpoint.starts_with("1thX")
+        ));
+        let p = parse_chain_profiles(&fam(TON, "Ton")).unwrap();
+        assert!(matches!(
+            &p[0].family_params,
+            Some(scaas_sdk::FamilyParams::Ton { zero_state_root, zero_state_file })
+                if zero_state_root.starts_with("AAEC") && zero_state_file.starts_with("ICEi")
         ));
         // chain-uid-derived T7a: the identities NET-ALL-22's word is derived from
         for (params, family, want) in [
@@ -467,19 +502,18 @@ mod tests {
     /// answers here) instead of `FeatureMissing`; params out of their form are `Argument` at `Sdk::open`.
     #[tokio::test(flavor = "multi_thread")]
     async fn family_profiles_open_and_read() {
-        for (params, family) in [
-            (COSMOS, "Cosmos"),
-            (APTOS, "Aptos"),
-            (SOLANA, "Solana"),
-            (SUI, "Sui"),
+        for (params, family, uid) in [
+            (COSMOS, "Cosmos", COSMOS_UID),
+            (APTOS, "Aptos", APTOS_UID),
+            (SOLANA, "Solana", SOLANA_UID),
+            (SUI, "Sui", SUI_UID),
+            (TON, "Ton", TON_UID),
         ] {
-            let mut doc = fam(params, family);
-            if family == "Solana" {
-                doc = doc.replace(&format!("0x{}2", "0".repeat(63)), SOLANA_UID);
-            }
+            let doc = fam(params, family).replace(&format!("0x{}2", "0".repeat(63)), uid);
             let sdk = open_with(&doc).await.unwrap();
             let id = match family {
                 "Solana" => "US517G5965aydkZ46HS38QLi7UQiSojurfbQfKCELFx",
+                "Ton" => "0:0000000000000000000000000000000000000000000000000000000000000000",
                 _ => "0x0000000000000000000000000000000000000000000000000000000000000003",
             }
             .to_string();
@@ -505,17 +539,16 @@ mod tests {
             )
             .await;
         assert_ne!(code(r.map_err(Fail::Sdk)), "FeatureMissing", "Soroban");
-        // TON: no family params (the chain profile's rpc are its TON Center endpoints)
-        let sdk = open_with(&fam("null", "Ton")).await.unwrap();
-        let r = sdk
-            .wallet()
-            .balances(format!("0:{}", "0".repeat(64)), "f".into())
-            .await;
-        assert_ne!(code(r.map_err(Fail::Sdk)), "FeatureMissing", "Ton");
+        // TON without family params (the old shape): refused (NET-ALL-22, T7b)
+        assert_eq!(code(open_with(&fam("null", "Ton")).await), "Argument");
         let zero = APTOS.replace("\"chain_id\":4", "\"chain_id\":0");
         assert_eq!(code(open_with(&fam(&zero, "Aptos")).await), "Argument");
         // the family named by the params is the chain profile's
         assert_eq!(code(open_with(&fam(APTOS, "Cosmos")).await), "Argument");
+        // a Cosmos initial height of 0 (T7b)
+        let h0 = COSMOS.replace("5200791", "0");
+        let doc = fam(&h0, "Cosmos").replace(&format!("0x{}2", "0".repeat(63)), COSMOS_UID);
+        assert_eq!(code(open_with(&doc).await), "Argument");
     }
 
     async fn open_with(text: &str) -> Result<Arc<Sdk>, Fail> {

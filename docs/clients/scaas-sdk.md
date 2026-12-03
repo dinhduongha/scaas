@@ -688,11 +688,13 @@ A chain profile names its chain key (`<chain>-mainnet`, `<chain>-testnet`, `scaa
 ([NET-ALL-24](../networks/README.md#NET-ALL-24)), the RPC node list and the gateways with a credential per endpoint where one is
 needed ([CLI-RPC-02](scaas-rpc.md#CLI-RPC-02); an end-user app uses none, and no credential is ever stored in the keystore or the SDK's
 state), the finality rule of its decisive and decryption reads, the chain's per-transaction gas cap where it has one, the SCaaS
-contracts, the reviewed tokens and DEX list and the PQZ verifiers. Every chain connection pins its `chain_uid`. A Soroban, Solana,
-NEAR or Algorand chain profile names the family's identity in `family_params` (Soroban's passphrase; the genesis hash of the
-others), and `Sdk::open` refuses (`Argument`) a `chain_uid` other than [NET-ALL-22](../networks/README.md#NET-ALL-22)'s word
-derived from it, a profile of these families without its params, and one word in two chain profiles (BUILT on branch
-`chain-uid-derived`: plan T7a, `tests/family_words.rs`; UNAUDITED). So one SDK holds one chain profile per `chain_uid`:
+contracts, the reviewed tokens and DEX list and the PQZ verifiers. Every chain connection pins its `chain_uid`. A non-EVM chain
+profile names the family's identity in `family_params` (Soroban's passphrase; the genesis hash of Solana, NEAR and Algorand;
+Sui's genesis checkpoint digest; Cosmos's first block hash with its `initial_height`; Aptos's chain id; GRAM's zero state, root
+and file hash), and `Sdk::open` refuses (`Argument`) a `chain_uid` other than [NET-ALL-22](../networks/README.md#NET-ALL-22)'s
+word derived from it, a non-EVM profile without its params, and one word in two chain profiles (BUILT on branch
+`chain-uid-derived`: plan T7a, T7b, `tests/family_words.rs`; UNAUDITED). The Sui, Cosmos and GRAM clients compare the identity
+with what each endpoint serves ([CLI-RPC-03](scaas-rpc.md#CLI-RPC-03)). So one SDK holds one chain profile per `chain_uid`:
 two registry generations of one chain are one profile (the bound registry's line is walked, F2), and a caller that must
 bind an older generation as its registry, or a second deploy set of the chain, opens a second SDK. Each of these refusals
 is the bare `Argument`: it does not name which check failed, so a profile author derives the expected word with

@@ -1,0 +1,15 @@
+# t7b mutants at commit 77fde6cbd (name | outcome | test)
+a GRAM profile without its params accepted | killed | ../../scripts/capped cargo test --locked -j2 --test family_words
+Aptos's chain id as 32 bytes | killed | ../../scripts/capped cargo test --locked -j2 --test family_words
+GRAM's file hash before its root hash | killed | ../../scripts/capped cargo test --locked -j2 --test family_words
+a Cosmos initial height of 0 accepted | killed | ../../scripts/capped cargo test --locked -j2 --test family_words
+the exact-32 hex check loosened (the first 64 digits of a longer text) | killed | ../../scripts/capped cargo test --locked -j2 --test family_words
+the Sui client pinned to chain_uid in base58 (the old shape) | killed | ../../scripts/capped cargo test --locked -j2 --features sui,cosmos,ton --test sui --test cosmos --test ton
+the Cosmos client named by no first block | killed | ../../scripts/capped cargo test --locked -j2 --features sui,cosmos,ton --test sui --test cosmos --test ton
+the GRAM client named by no zero state | killed | ../../scripts/capped cargo test --locked -j2 --features sui,cosmos,ton --test sui --test cosmos --test ton
+the CometBFT list's first-block comparison removed | killed | ../../scripts/capped cargo test --locked -j2 --features cosmos,ton --test cosmos --test ton
+the REST list's first-block comparison removed | killed | ../../scripts/capped cargo test --locked -j2 --features cosmos,ton --test cosmos --test ton
+the CometBFT probe reads height 1 | killed | ../../scripts/capped cargo test --locked -j2 --features cosmos,ton --test cosmos --test ton
+the REST probe reads height 1 | killed | ../../scripts/capped cargo test --locked -j2 --features cosmos,ton --test cosmos --test ton
+the GRAM zero-state comparison removed | killed | ../../scripts/capped cargo test --locked -j2 --features cosmos,ton --test cosmos --test ton
+13 mutants, 13 killed, 0 survived (0 killed elsewhere), 0 not loaded

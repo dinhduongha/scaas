@@ -340,7 +340,7 @@
   "family": {
     "description": "NET-ALL-22, non-EVM: chain_uid = chain_uid(sha256(label || 0x00 || identity), 0), label the family id (soroban, solana, near, algorand, sui, cosmos, aptos, ton), identity the family's raw bytes as 0x hex. Checked only through the family helper (scaas_ua::chain_uid_family, deploybook.chain_uid_family): a positive row's word is chainUid; a negative row's word for its family and identity is not wrongChainUid.",
     "positive": 27,
-    "negative": 6,
+    "negative": 7,
     "rows": [
       {
         "name": "solana-kat",
@@ -547,6 +547,13 @@
         "family": "solana",
         "identity": "0x000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
         "wrongChainUid": "0xee3ee7bf03cfc1fd25529c030c9ab087af980b05d5e36f75f94b55870ff8f726"
+      },
+      {
+        "name": "aptos-kat/aptos-as-32-bytes",
+        "mistake": "aptos-as-32-bytes",
+        "family": "aptos",
+        "identity": "0x04",
+        "wrongChainUid": "0xafff3602528a11ae4545b2682a2f7a22b94a8fff5d5a4aeb650cbeec21b2cb54"
       }
     ]
   }

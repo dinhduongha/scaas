@@ -8057,12 +8057,14 @@ class FamilyParams:
     @dataclass
     class COSMOS:
         """
-        Cosmos: the chain id the gateways' `node_info` must name (the identity a Cosmos node answers; `chain_uid` stays the
-        chain profile's 32-byte network id), the REST gateways with their policy (the chain profile's `rpc` are the CometBFT endpoints),
-        the native denom and the bech32 prefix of the chain's addresses
+        Cosmos: the chain id the endpoints' `node_info` must name, the REST gateways with their policy (the chain profile's `rpc`
+        are the CometBFT endpoints), the native denom, the bech32 prefix of the chain's addresses, and the chain's identity: the
+        hash of its first block (`genesis`, 64 hex digits as CometBFT writes it, either case, no `0x`) at `initial_height` (1 or
+        more; not 1 on a chain restarted from an exported genesis), from which `chain_uid` is derived (NET-ALL-22, checked at
+        `Sdk::open`) and which both lists' endpoints must serve at that height where they serve it
 """
         
-        def __init__(self, chain_id:str, rest:typing.List[EndpointConfig], rest_policy:Policy, denom:str, prefix:str):
+        def __init__(self, chain_id:str, rest:typing.List[EndpointConfig], rest_policy:Policy, denom:str, prefix:str, genesis:str, initial_height:int):
             self.chain_id = chain_id
             
             
@@ -8078,6 +8080,12 @@ class FamilyParams:
             self.prefix = prefix
             
             
+            self.genesis = genesis
+            
+            
+            self.initial_height = initial_height
+            
+            
             pass
 
     
@@ -8085,7 +8093,7 @@ class FamilyParams:
             
     
         def __str__(self):
-            return "FamilyParams.COSMOS(chain_id={}, rest={}, rest_policy={}, denom={}, prefix={})".format(self.chain_id, self.rest, self.rest_policy, self.denom, self.prefix)
+            return "FamilyParams.COSMOS(chain_id={}, rest={}, rest_policy={}, denom={}, prefix={}, genesis={}, initial_height={})".format(self.chain_id, self.rest, self.rest_policy, self.denom, self.prefix, self.genesis, self.initial_height)
         def __eq__(self, other):
             if not isinstance(other, FamilyParams):
                 return NotImplemented
@@ -8101,14 +8109,19 @@ class FamilyParams:
                 return False
             if self.prefix != other.prefix:
                 return False
+            if self.genesis != other.genesis:
+                return False
+            if self.initial_height != other.initial_height:
+                return False
             return True
 
     @dataclass
     class APTOS:
         """
-        Aptos: the chain id ledger info must name (`aptos_framework::chain_id`, 1 to 255; the identity an Aptos node answers)
-        and the `scaas` package's address, whose view `meta::account_of(owner)` gives the Account an owner's tokens are in
-        (NET-APT-05), as `0x` + 64 lowercase hex (AIP-40's long form)
+        Aptos: the chain id ledger info must name (`aptos_framework::chain_id`, 1 to 255; the identity an Aptos node answers,
+        its one byte the identity `chain_uid` is derived from, NET-ALL-22, checked at `Sdk::open`) and the `scaas` package's
+        address, whose view `meta::account_of(owner)` gives the Account an owner's tokens are in (NET-APT-05), as `0x` + 64
+        lowercase hex (AIP-40's long form)
 """
         
         def __init__(self, chain_id:int, package:str):
@@ -8265,15 +8278,19 @@ class FamilyParams:
     class SUI:
         """
         Sui: the GraphQL endpoints the reads go to, with their policy (public fullnodes refuse JSON-RPC, docs/networks/sui.md
-        §14; the chain profile's `rpc` are the JSON-RPC endpoints), each named by `chain_uid`, the genesis checkpoint's digest, whose
-        32 bytes in base58 `chainIdentifier` must answer
+        §14; the chain profile's `rpc` are the JSON-RPC endpoints), and the network's identity, its genesis checkpoint's digest
+        (`genesis_checkpoint`, base58 of 32 bytes), which each endpoint's `chainIdentifier` must answer and from which
+        `chain_uid` is derived (NET-ALL-22, checked at `Sdk::open`)
 """
         
-        def __init__(self, graphql:typing.List[EndpointConfig], graphql_policy:Policy):
+        def __init__(self, graphql:typing.List[EndpointConfig], graphql_policy:Policy, genesis_checkpoint:str):
             self.graphql = graphql
             
             
             self.graphql_policy = graphql_policy
+            
+            
+            self.genesis_checkpoint = genesis_checkpoint
             
             
             pass
@@ -8283,7 +8300,7 @@ class FamilyParams:
             
     
         def __str__(self):
-            return "FamilyParams.SUI(graphql={}, graphql_policy={})".format(self.graphql, self.graphql_policy)
+            return "FamilyParams.SUI(graphql={}, graphql_policy={}, genesis_checkpoint={})".format(self.graphql, self.graphql_policy, self.genesis_checkpoint)
         def __eq__(self, other):
             if not isinstance(other, FamilyParams):
                 return NotImplemented
@@ -8292,6 +8309,43 @@ class FamilyParams:
             if self.graphql != other.graphql:
                 return False
             if self.graphql_policy != other.graphql_policy:
+                return False
+            if self.genesis_checkpoint != other.genesis_checkpoint:
+                return False
+            return True
+
+    @dataclass
+    class TON:
+        """
+        GRAM (TON): the network's identity, its masterchain zero state's root hash and file hash (`zero_state_root`,
+        `zero_state_file`, base64 of 32 bytes each, as GRAM's configuration and TON Center v2 `getMasterchainInfo` → `init`
+        write them), from which `chain_uid` is derived (NET-ALL-22, checked at `Sdk::open`) and which an endpoint serving that
+        read must answer
+"""
+        
+        def __init__(self, zero_state_root:str, zero_state_file:str):
+            self.zero_state_root = zero_state_root
+            
+            
+            self.zero_state_file = zero_state_file
+            
+            
+            pass
+
+    
+            
+            
+    
+        def __str__(self):
+            return "FamilyParams.TON(zero_state_root={}, zero_state_file={})".format(self.zero_state_root, self.zero_state_file)
+        def __eq__(self, other):
+            if not isinstance(other, FamilyParams):
+                return NotImplemented
+            if not other.is_TON():
+                return False
+            if self.zero_state_root != other.zero_state_root:
+                return False
+            if self.zero_state_file != other.zero_state_file:
                 return False
             return True
 
@@ -8372,6 +8426,10 @@ class FamilyParams:
         return isinstance(self, FamilyParams.SUI)
     def is_sui(self) -> bool:
         return isinstance(self, FamilyParams.SUI)
+    def is_TON(self) -> bool:
+        return isinstance(self, FamilyParams.TON)
+    def is_ton(self) -> bool:
+        return isinstance(self, FamilyParams.TON)
     def is_SUBSTRATE(self) -> bool:
         return isinstance(self, FamilyParams.SUBSTRATE)
     def is_substrate(self) -> bool:
@@ -8388,6 +8446,7 @@ FamilyParams.SOROBAN = type("FamilyParams.SOROBAN", (FamilyParams.SOROBAN, Famil
 FamilyParams.NEAR = type("FamilyParams.NEAR", (FamilyParams.NEAR, FamilyParams,), {})  # type: ignore
 FamilyParams.ALGORAND = type("FamilyParams.ALGORAND", (FamilyParams.ALGORAND, FamilyParams,), {})  # type: ignore
 FamilyParams.SUI = type("FamilyParams.SUI", (FamilyParams.SUI, FamilyParams,), {})  # type: ignore
+FamilyParams.TON = type("FamilyParams.TON", (FamilyParams.TON, FamilyParams,), {})  # type: ignore
 FamilyParams.SUBSTRATE = type("FamilyParams.SUBSTRATE", (FamilyParams.SUBSTRATE, FamilyParams,), {})  # type: ignore
 
 
@@ -8404,6 +8463,8 @@ class _UniffiFfiConverterTypeFamilyParams(_UniffiConverterRustBuffer):
                 _UniffiFfiConverterTypePolicy.read(buf),
                 _UniffiFfiConverterString.read(buf),
                 _UniffiFfiConverterString.read(buf),
+                _UniffiFfiConverterString.read(buf),
+                _UniffiFfiConverterUInt64.read(buf),
             )
         if variant == 2:
             return FamilyParams.APTOS(
@@ -8432,8 +8493,14 @@ class _UniffiFfiConverterTypeFamilyParams(_UniffiConverterRustBuffer):
             return FamilyParams.SUI(
                 _UniffiFfiConverterSequenceTypeEndpointConfig.read(buf),
                 _UniffiFfiConverterTypePolicy.read(buf),
+                _UniffiFfiConverterString.read(buf),
             )
         if variant == 8:
+            return FamilyParams.TON(
+                _UniffiFfiConverterString.read(buf),
+                _UniffiFfiConverterString.read(buf),
+            )
+        if variant == 9:
             return FamilyParams.SUBSTRATE(
                 _UniffiFfiConverterSequenceTypeEndpointConfig.read(buf),
                 _UniffiFfiConverterTypePolicy.read(buf),
@@ -8450,6 +8517,8 @@ class _UniffiFfiConverterTypeFamilyParams(_UniffiConverterRustBuffer):
             _UniffiFfiConverterTypePolicy.check_lower(value.rest_policy)
             _UniffiFfiConverterString.check_lower(value.denom)
             _UniffiFfiConverterString.check_lower(value.prefix)
+            _UniffiFfiConverterString.check_lower(value.genesis)
+            _UniffiFfiConverterUInt64.check_lower(value.initial_height)
             return
         if value.is_APTOS():
             _UniffiFfiConverterUInt8.check_lower(value.chain_id)
@@ -8472,6 +8541,11 @@ class _UniffiFfiConverterTypeFamilyParams(_UniffiConverterRustBuffer):
         if value.is_SUI():
             _UniffiFfiConverterSequenceTypeEndpointConfig.check_lower(value.graphql)
             _UniffiFfiConverterTypePolicy.check_lower(value.graphql_policy)
+            _UniffiFfiConverterString.check_lower(value.genesis_checkpoint)
+            return
+        if value.is_TON():
+            _UniffiFfiConverterString.check_lower(value.zero_state_root)
+            _UniffiFfiConverterString.check_lower(value.zero_state_file)
             return
         if value.is_SUBSTRATE():
             _UniffiFfiConverterSequenceTypeEndpointConfig.check_lower(value.rpc)
@@ -8490,6 +8564,8 @@ class _UniffiFfiConverterTypeFamilyParams(_UniffiConverterRustBuffer):
             _UniffiFfiConverterTypePolicy.write(value.rest_policy, buf)
             _UniffiFfiConverterString.write(value.denom, buf)
             _UniffiFfiConverterString.write(value.prefix, buf)
+            _UniffiFfiConverterString.write(value.genesis, buf)
+            _UniffiFfiConverterUInt64.write(value.initial_height, buf)
         if value.is_APTOS():
             buf.write_i32(2)
             _UniffiFfiConverterUInt8.write(value.chain_id, buf)
@@ -8512,8 +8588,13 @@ class _UniffiFfiConverterTypeFamilyParams(_UniffiConverterRustBuffer):
             buf.write_i32(7)
             _UniffiFfiConverterSequenceTypeEndpointConfig.write(value.graphql, buf)
             _UniffiFfiConverterTypePolicy.write(value.graphql_policy, buf)
-        if value.is_SUBSTRATE():
+            _UniffiFfiConverterString.write(value.genesis_checkpoint, buf)
+        if value.is_TON():
             buf.write_i32(8)
+            _UniffiFfiConverterString.write(value.zero_state_root, buf)
+            _UniffiFfiConverterString.write(value.zero_state_file, buf)
+        if value.is_SUBSTRATE():
+            buf.write_i32(9)
             _UniffiFfiConverterSequenceTypeEndpointConfig.write(value.rpc, buf)
             _UniffiFfiConverterTypePolicy.write(value.rpc_policy, buf)
             _UniffiFfiConverterString.write(value.genesis, buf)
