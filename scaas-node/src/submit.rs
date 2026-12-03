@@ -9850,9 +9850,10 @@ address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes3
     /// Spec §11.1: an `OFFCHAIN` job without `pqz_verdict` is sent to the configured endpoints in order (`POST /v1/pqz-verdict`
     /// with named fields: the token, the chain, the job's named op, the statement and proof the node rebuilt, the epoch); the
     /// first answer decoded with the bounded `UASig` decoder is used. None answers (refused, too long, a `UASig` past the bound, a
-    /// non-2xx) ⇒ `PQZ_VERDICT_MISSING` back in the queue, zero sends; no endpoint at all ⇒ `dead` by name, nothing asked.
+    /// non-2xx) ⇒ `PQZ_VERDICT_MISSING` back in the queue, zero sends; no endpoint at all ⇒ `PQZ_VERDICT_MISSING` back in the
+    /// queue too, nothing asked: it waits to its deadline (NODE-JOB-22, owner 2026-12-03).
     #[tokio::test]
-    async fn offchain_job_without_pqz_verdict_fetches_or_refuses() {
+    async fn offchain_job_without_pqz_verdict_fetches_or_waits() {
         let until = now() + 600;
         let (url, ver) = fake_verifier(answer_json(2, until, 0x7f)).await;
         let (r, rpc) = outcomes(
@@ -9985,8 +9986,8 @@ address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes3
         assert!(rpc.lock().unwrap().sent.is_empty());
         let (r, rpc) = outcomes(offchain(), vec![pqz_job(7)], |_| {}).await;
         assert!(
-            r.len() == 1 && r[0].0 == "dead" && r[0].1.starts_with("PQZ_VERDICT_MISSING"),
-            "no endpoint: {r:?}"
+            r.len() == 1 && r[0].0 == "queued" && r[0].1.starts_with("PQZ_VERDICT_MISSING"),
+            "no endpoint: it waits, {r:?}"
         );
         assert!(
             rpc.lock().unwrap().sent.is_empty()
@@ -10419,6 +10420,54 @@ address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes3
             w.envelope_until.min(v2),
             "the deadline follows the renewed verdict"
         );
+    }
+
+    /// NODE-JOB-22 (owner 2026-12-03): on a node with no verdict source an `OFFCHAIN` debit without a usable verdict waits,
+    /// `queued` with zero sends, to its envelope's deadline; polled again and again, no attempt ends it. Past the deadline it is
+    /// `dead` "expired before submit", or `consumed` if it landed. A job whose own verdict ran out waits as `PQZ_VERDICT_EXPIRED`.
+    #[tokio::test]
+    async fn a_waiting_offchain_job_is_dead_only_past_its_deadline() {
+        let stale = with_verdict(pqz_job(7), verdict_json(2, now() - 1, 0x7e));
+        for (job, code) in [
+            (pqz_job(7), "PQZ_VERDICT_MISSING"),
+            (stale, "PQZ_VERDICT_EXPIRED"),
+        ] {
+            let (url, rpc) = fake_evm(offchain()).await;
+            let (external_pull, o) = fake_external_pull(Fake {
+                tokens: toks(),
+                ..Default::default()
+            })
+            .await;
+            let mut s = lane(&url, external_pull, 1, InflightSet::default()).await;
+            let last = || o.lock().unwrap().reports.last().cloned().unwrap();
+            let (mut w, _) = work_of_op(Some(7), &job["op"], None).unwrap();
+            for i in 0..6 {
+                s.submit(w.clone()).await;
+                let r = last();
+                assert_eq!(r["chain_state"], "queued", "{code}, poll {i}: {r}");
+                assert!(r["error"].as_str().unwrap().starts_with(code), "{r}");
+            }
+            (w.valid_until, w.envelope_until) = (now() - 1, now() - 1);
+            s.submit(w.clone()).await;
+            let r = last();
+            assert_eq!(
+                (r["chain_state"].as_str(), r["error"].as_str()),
+                (Some("dead"), Some("expired before submit")),
+                "{code}: {r}"
+            );
+            rpc.lock().unwrap().mtx_nonce = Some(u64::MAX);
+            s.submit(w).await;
+            assert_eq!(
+                last()["chain_state"],
+                "consumed",
+                "{code}: landed elsewhere"
+            );
+            let rpc = rpc.lock().unwrap();
+            assert!(
+                rpc.sent.is_empty() && !rpc.calls.iter().any(|m| m == "eth_estimateGas"),
+                "{code}: zero sends, no simulation"
+            );
+        }
     }
 
     /// Fable E N-3 (recheck): a job awaiting retry whose verdict, not its envelope, ran out is back in the queue
