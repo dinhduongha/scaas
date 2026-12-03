@@ -372,7 +372,9 @@ impl EvmPool {
         }
     }
 
-    fn failure_text(&self, l: &EndpointFailure) -> String {
+    /// An endpoint failure of this pool as the operator reads it: for an endpoint of another chain, what its block 0
+    /// derives, and that the pin is the raw block 0 hash when it is (NET-ALL-22). Public words only, no URL.
+    pub fn failure_text(&self, l: &EndpointFailure) -> String {
         match l.kind {
             FailureKind::WrongChain => {
                 let (i, id) = (l.endpoint, self.number);
@@ -500,6 +502,8 @@ impl EvmPool {
             })?;
         let (genesis, at) = (genesis.0.map(|b| b.header.hash), genesis.1);
         let u = match (self.pinned_uid, genesis) {
+            // not reached while every endpoint is identity-checked before its first read (T13 point 6: `same_chain` drops
+            // an endpoint whose block 0 does not derive the pin); kept as a guard
             (Some(p), Some(g)) if p != self.derive(g) => {
                 let (id, w) = (self.number, self.derive(g));
                 let raw = if p == g {
@@ -842,7 +846,10 @@ impl Probe for EvmPool {
             Ok(Some(b)) => Ok(b.header.hash == want),
             // T13 S16: no block 0: this chain only by the checkpoint its entry names, never by the pin alone
             Ok(None) => match self.list.endpoints()[i].checkpoint() {
-                Some(c) => Ok(self.header(i, c.number, deadline).await? == B256::from(c.hash)),
+                Some(c) => {
+                    misfit(None); // no block 0: a refusal here is the checkpoint's, never a derivation's
+                    Ok(self.header(i, c.number, deadline).await? == B256::from(c.hash))
+                }
                 None => Err(EndpointFailure::new(
                     i,
                     FailureKind::ChainIdentityUnreadable,

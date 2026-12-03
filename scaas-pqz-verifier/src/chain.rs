@@ -101,10 +101,11 @@ impl Rpc {
         for i in 0..urls.len() {
             let pool = &rpc.pool;
             timed(RPC_TIMEOUT, async {
+                // the pool's text: a pin that is the raw block 0 hash is named, with the derived word (review B-2)
                 pool.pool()
                     .admit(pool, i, None)
                     .await
-                    .map_err(|e| ChainError::Rpc(e.to_string()))
+                    .map_err(|e| ChainError::Rpc(pool.failure_text(&e)))
             })
             .await
             .map_err(|e| anyhow::anyhow!("rpc_urls[{i}]: chain identity: {e:?}"))?;

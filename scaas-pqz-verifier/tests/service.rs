@@ -1376,6 +1376,12 @@ async fn start_pins_block_0() {
         .err()
         .expect("a raw pin");
     assert!(e.to_string().contains("rpc_urls[0]: chain identity"), "{e}");
+    // review B-2: the operator is told why (the pin is the raw block 0 hash) and the word to pin
+    assert!(
+        e.to_string().contains("the pin is the raw block 0 hash")
+            && e.to_string().contains(&format!("{uid:#x}")),
+        "{e}"
+    );
     assert_eq!(
         Rpc::connect_pinned(
             &[ours.clone(), rpc_with_block_0(Some(g)).await],
@@ -1399,6 +1405,10 @@ async fn start_pins_block_0() {
     .err()
     .expect("another genesis");
     assert!(e.to_string().contains("rpc_urls[1]: chain identity"), "{e}");
+    assert!(
+        e.to_string().contains("derives") && !e.to_string().contains("raw block 0"),
+        "{e}"
+    );
     let e = Rpc::connect_pinned(
         &[rpc_with_block_0(Some(B256::repeat_byte(7))).await],
         CHAIN_ID,
