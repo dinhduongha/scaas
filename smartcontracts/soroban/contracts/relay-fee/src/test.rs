@@ -404,7 +404,17 @@ fn relay_attacker_cannot_pre_burn_the_ref() {
     let t = setup();
     let attacker = Address::generate(&t.env);
     let rf = t.rf(1);
-    t.token.pay(&attacker, &attacker, &0, &rf, &(NOW + 60));
+    // NET-SOR-09: a 0-unit pay is refused; a 1-unit one burns only the attacker's own (from, ref).
+    assert_eq!(
+        t.token
+            .try_pay(&attacker, &attacker, &0, &rf, &(NOW + 60))
+            .err()
+            .unwrap()
+            .unwrap(),
+        scaas_token::Error::NonPositiveAmount.into()
+    );
+    t.token.mint(&attacker, &1);
+    t.token.pay(&attacker, &attacker, &1, &rf, &(NOW + 60));
     t.relay(&t.router.address, 7).unwrap();
     assert_eq!(t.token.balance(&t.relayer), 7);
 }

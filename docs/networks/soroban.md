@@ -191,8 +191,9 @@ decision on the error name). The mandate path keys by the mandate's address auto
 the victim's ref and blocks the victim's signed payment; booking already sums settlements per `entry_ref` and
 receiver, so a stranger's payment with someone else's ref is only money in (same direction as Cosmos, which never
 locks `pay_ref`, and the EVM `MetaToken`). The `(from, pay_ref)` key is **BUILT** (`Key::PayRef(from, pay_ref)`, `ref_used(from,
-pay_ref)`); the positive-amount rule is SPECIFIED (as built `check_amount` refuses only a negative amount,
-`NegativeAmount`, and accepts 0). Tests: a third party `pay(self, x, 0, victim_ref)` ⇒ `NonPositiveAmount`;
+pay_ref)`); the positive-amount rule is **BUILT** (round `soroban-ua-gaps`: `settle_pay`, the body of `pay` and `pay_meta`,
+refuses `amount <= 0` with `NonPositiveAmount = 14` before the ref is touched; a token deployed before this round has no
+upgrade and keeps accepting 0). Tests: a third party `pay(self, x, 0, victim_ref)` ⇒ `NonPositiveAmount`;
 `pay(self, x, 1, victim_ref)` does not block the victim's `pay`; the same `from` paying the same `pay_ref` twice (two
 signatures) ⇒ `RefUsed`; `pay_under_mandate` cannot be burnt by a third party.
 

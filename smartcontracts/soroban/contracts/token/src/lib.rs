@@ -34,6 +34,8 @@ pub enum Error {
     UaPoolNotPayable = 11,
     BadNonce = 12,
     BadOrder = 13,
+    /// NET-SOR-09: `pay` / `pay_meta` with `amount <= 0` (owner decision on the name).
+    NonPositiveAmount = 14,
 }
 
 #[contracttype]
@@ -382,7 +384,7 @@ impl Token {
 }
 
 impl Token {
-    /// Thân chung của `pay` / `pay_meta`: hạn, `PayRef` một lần, chuyển tiền, `PaymentSettled`.
+    /// Thân chung của `pay` / `pay_meta`: số dương (NET-SOR-09), hạn, `PayRef` một lần, chuyển tiền, `PaymentSettled`.
     fn settle_pay(
         env: &Env,
         from: &Address,
@@ -391,6 +393,9 @@ impl Token {
         pay_ref: &BytesN<32>,
         valid_until: u64,
     ) {
+        if amount <= 0 {
+            panic_with_error!(env, Error::NonPositiveAmount);
+        }
         not_pool(env, to);
         Self::use_pay_ref(env, from, pay_ref, valid_until);
         move_funds(env, from, to, amount);

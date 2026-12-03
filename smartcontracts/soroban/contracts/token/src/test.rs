@@ -143,7 +143,7 @@ fn pay_moves_funds_once_per_ref_and_respects_expiry() {
             .err()
             .unwrap()
             .unwrap(),
-        Error::NegativeAmount.into()
+        Error::NonPositiveAmount.into()
     );
     // A failed pay leaves the ref unused.
     assert!(!t.ref_used(&a, &r2));
@@ -383,11 +383,27 @@ fn pay_ref_is_per_payer_nobody_can_pre_burn_it() {
         Address::generate(&env),
     );
     t.mint(&victim, &100);
+    t.mint(&attacker, &2);
     let (salt, meta, pay_id, _) = row(&env, &paymeta_rows()[0]);
-    // The attacker burns the victim's payId and a plain ref under the attacker's own name.
-    t.pay_meta(&attacker, &attacker, &0, &salt, &meta, &(NOW + 10));
     let plain = BytesN::from_array(&env, &[5; 32]);
-    t.pay(&attacker, &attacker, &0, &plain, &(NOW + 10));
+    // NET-SOR-09: a payment moves a positive amount, so a 0-unit pay with the victim's ref is refused outright.
+    assert_eq!(
+        t.try_pay(&attacker, &attacker, &0, &plain, &(NOW + 10))
+            .err()
+            .unwrap()
+            .unwrap(),
+        Error::NonPositiveAmount.into()
+    );
+    assert_eq!(
+        t.try_pay_meta(&attacker, &attacker, &0, &salt, &meta, &(NOW + 10))
+            .err()
+            .unwrap()
+            .unwrap(),
+        Error::NonPositiveAmount.into()
+    );
+    // The attacker burns the victim's payId and a plain ref under the attacker's own name, 1 unit each.
+    t.pay_meta(&attacker, &attacker, &1, &salt, &meta, &(NOW + 10));
+    t.pay(&attacker, &attacker, &1, &plain, &(NOW + 10));
     assert!(t.ref_used(&attacker, &pay_id) && !t.ref_used(&victim, &pay_id));
     t.pay_meta(&victim, &b, &10, &salt, &meta, &(NOW + 10));
     t.pay(&victim, &b, &10, &plain, &(NOW + 10));
