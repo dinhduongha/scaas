@@ -180,7 +180,37 @@ T5C = [
     ),
 ]
 
-TASKS = {"t5a": T5A, "t5b": T5B, "t5c": T5C}
+UH = "clients/ua-rs/src/pqz3k/handle.rs"
+UF = "clients/ua-rs/src/facade/pqz.rs"
+TU = "cd clients/ua-rs && ../../scripts/capped cargo test --locked --features vectors "
+T5D = [
+    (
+        "CPZ-2 the auditor's KEM key unchecked",
+        [
+            (
+                UH,
+                (
+                    "                if a.kem_pk.len() != crate::ua_portable::KEM_PK_LENGTH\n"
+                    "                    || a.kem_pk.first() != Some(&1)\n"
+                ),
+                "                if false\n",
+            )
+        ],
+        TU + "--test pqz3k handle::opening_rejects_through_the_handle",
+    ),
+    (
+        "CPZ-5 the handle proves R_REG under the PQZH id",
+        [(UH, "        if *id != pqz_ffi::PQZL_ID {\n", "        if false {\n")],
+        TU + "--test pqz3k handle::prove_reg_proves_the_handles_own_record",
+    ),
+    (
+        "CPZ-5 the facade takes the PQZH id for R_REG",
+        [(UF, "            .filter(|id| *id == PQZL_ID)\n", "            .filter(|_| true)\n")],
+        TU + "--test facade_pqz set_mismatch_refused",
+    ),
+]
+
+TASKS = {"t5a": T5A, "t5b": T5B, "t5c": T5C, "t5d": T5D}
 
 if __name__ == "__main__":
     task = sys.argv[1] if len(sys.argv) > 1 and sys.argv[1].startswith("t5") else None

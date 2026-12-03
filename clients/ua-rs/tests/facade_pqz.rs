@@ -325,6 +325,18 @@ fn set_mismatch_refused() {
             "{cmd}: call"
         );
     }
+    // CTR-UA-43 (core-l0 CPZ-5): an `R_REG` proof (the registry key's record, a key version's record) is made under the
+    // build's PQZL id only; the PQZH id, this build's too, is refused (the positive control above is PQZL)
+    if pqz_ffi::PQZH {
+        for (cmd, base) in &cmds[..2] {
+            let pqzh = merge(base.clone(), json!({"proofSystemId": hx(&PQZH_ID)}));
+            assert_eq!(
+                PqzCmd::from_json(cmd, pqzh.to_string().as_bytes()).err(),
+                Some(Error::PqzSetMismatch),
+                "{cmd}: the PQZH id"
+            );
+        }
+    }
     // a disclosure statement of another id (the raw forms; the words forms' `psid`: facade_pqz_state.rs)
     #[cfg(feature = "vectors")]
     {

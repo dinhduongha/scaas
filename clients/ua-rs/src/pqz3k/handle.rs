@@ -440,6 +440,13 @@ impl PqzKeyHandle {
         let v_t = lanes::<128>(blob.pvt, "P(v_t)")?;
         let auditor = match (blob.pva, blob.o_a, c.auditor) {
             (Some(pva), Some(o_a), Some(a)) => {
+                // core-l0 CPZ-2: the auditor's opening KEM key is checked for its shape before the check (1,601 bytes,
+                // scheme byte 1), else `Input`: a skip on a malformed local input could become a mark
+                if a.kem_pk.len() != crate::ua_portable::KEM_PK_LENGTH
+                    || a.kem_pk.first() != Some(&1)
+                {
+                    return Err(Refused::Input("the auditor's opening KEM key"));
+                }
                 let pk: Box<[u8; PK_BYTES]> =
                     a.pk.to_vec()
                         .into_boxed_slice()
@@ -663,8 +670,9 @@ impl PqzKeyHandle {
 
     /// The `R_REG` proof of this handle's own scoped key record (T21 O5 (b), owner decision (a)): `pqzKeyHash` of its `pk`, the
     /// message `uaMessage(0x0142, PURPOSE_PQZ_SCOPED_KEY, typed(UAPqzScopedKey(ua, class, chainUid, token, version,
-    /// pqzKeyHash)))` built from the handle's own fields, proved under `proof_system_id` (this build's PQZL or PQZH id, else
-    /// `Input`) with randomness from the OS RNG. Counted in [`Self::keygens`].
+    /// pqzKeyHash)))` built from the handle's own fields, proved under `proof_system_id`, the build's PQZL id only (CTR-UA-43,
+    /// core-l0 CPZ-5: another id, the PQZH one included, is `Input`), with randomness from the OS RNG. Counted in
+    /// [`Self::keygens`].
     pub fn prove_reg(&self, proof_system_id: &[u8; 32]) -> Result<Registration, Refused> {
         self.live()?;
         let rnd = crate::facade::pqz::os32()
@@ -674,6 +682,11 @@ impl PqzKeyHandle {
 
     fn reg(&self, id: &[u8; 32], rnd: &[u8; 32]) -> Result<Registration, Refused> {
         self.live()?;
+        if *id != pqz_ffi::PQZL_ID {
+            return Err(Refused::Input(
+                "R_REG is proved under the build's PQZL id only",
+            ));
+        }
         let pqz_key_hash = crate::key_hash_of(crate::PQZ_SCHEME, &self.pk[..])
             .ok()
             .flatten()
