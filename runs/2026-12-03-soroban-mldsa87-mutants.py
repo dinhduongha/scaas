@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 """The Soroban `mldsa87` (0x0134) round's mutants (owner 2026-12-03, ARCH-POS-18): the registry's -87 arm, kind gate, member
 kinds, PQ weight, KEM holder, keyHash group and key length, and the node's `chain_kind`. Chunks keep each foreground run short:
-python3 runs/2026-12-03-soroban-mldsa87-mutants.py check | run <a|b|c|d>  (each chunk writes its own -<chunk>-mutants.txt)"""
+python3 runs/2026-12-03-soroban-mldsa87-mutants.py check | run <a|b|c|d|e>  (each chunk writes its own -<chunk>-mutants.txt)"""
 
 import sys
 from pathlib import Path
@@ -71,6 +71,14 @@ CHUNKS = {
             "mldsa87",
         ),
     ],
+    "e": [
+        (
+            "pq_eligible: 0x0135 not PQ weight (review A-3)",
+            [(R, "if !(0x0130..=0x0135).contains(&kind) {", "if !(0x0130..=0x0134).contains(&kind) {")],
+            "cd smartcontracts/soroban && ../../scripts/capped cargo test -j 2 -p scaas-ua-registry -- pq_eligible_range_is_evm_range",
+            "pq_eligible_range_is_evm_range",
+        ),
+    ],
     "d": [
         (
             "node chain_kind: 0x0134 dropped",
@@ -89,5 +97,5 @@ if __name__ == "__main__":
         sys.exit(1 if bad else 0)
     if mode == "run" and len(sys.argv) == 3 and sys.argv[2] in CHUNKS:
         sys.exit(L.run(sys.argv[2], CHUNKS[sys.argv[2]], None, PREFIX))
-    print("modes: check | run <a|b|c|d>")
+    print("modes: check | run <a|b|c|d|e>")
     sys.exit(2)

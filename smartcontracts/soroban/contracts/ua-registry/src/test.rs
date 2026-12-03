@@ -890,6 +890,23 @@ fn msig_member_unknown_refused() {
     );
 }
 
+/// `pq_eligible`'s PQ range is EVM's `0x0130`–`0x0135` (CTR-PQZ-12, `UAStore.isPq`), both ends, on the key data alone: a
+/// `fndsa1024` (0x0135) member is not a member here yet, but its round inherits the bound (review A-3).
+#[test]
+fn pq_eligible_range_is_evm_range() {
+    let env = Env::default();
+    for (kind, pq) in [
+        (0x012f, false),
+        (0x0130, true),
+        (0x0134, true),
+        (0x0135, true),
+        (0x0136, false),
+    ] {
+        let d = msig(&env, 1, &[(kind, [0x77; 32], 1)]);
+        assert_eq!(crate::pq_eligible(&d.kd), pq, "{kind:#06x}");
+    }
+}
+
 /// A 2-of-3 `msig` of an in-test ed25519 key, an in-test P-256 key and `mldsa65#1`: classical-dominant, an empty `pop`.
 fn msig_2of3(env: &Env, c: &UaRegistryClient) -> (Msig, Sk, Sk) {
     let (e, p) = (ed(4), Sk::P256(p256k(5)));
