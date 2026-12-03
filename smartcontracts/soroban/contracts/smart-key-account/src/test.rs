@@ -426,6 +426,9 @@ fn passkey_refuses_cross_origin_and_top_origin() {
         (ORIGIN, r#","other":1,"crossOrigin":false}"#),
         (ORIGIN, r#", "crossOrigin":false}"#),
         ("https://shop.example.evil", r#"}"#),
+        // exact compare (Fable A-1): a prefix of the registered origin, and none
+        ("https://shop.exampl", r#"}"#),
+        ("", r#"}"#),
     ] {
         assert_eq!(
             check(&Assertion {
@@ -477,6 +480,21 @@ fn passkey_batch_merkle() {
     // proof for payload 1 cannot authorise payload 2's invocation.
     let inv3 = invocation(&t.env, &t.t1.address, "pay", t.pay_args(&t.t1, 5, 3));
     assert!(!t.pay(&t.t1, 5, 3, entry(&t.account, 13, 200, inv3, s1)));
+    // A batched assertion (non-empty proof) goes through the same grammar: a `topOrigin` tail is refused, the same root and
+    // proof with a clean tail pass (Fable A-1).
+    let inv4 = invocation(&t.env, &t.t1.address, "pay", t.pay_args(&t.t1, 5, 4));
+    let p4: [u8; 32] = Sha256::digest(preimage(&t.env, 14, 200, &inv4)).into();
+    let l4 = leaf(p4);
+    let (a, b) = if l4 < l2 { (l4, l2) } else { (l2, l4) };
+    let root: [u8; 32] = Sha256::digest([a, b].concat()).into();
+    let top = Assertion {
+        tail: r#","crossOrigin":false,"topOrigin":"https://evil.example"}"#,
+        ..GOOD
+    };
+    let bad = webauthn(&t, id, root, std::vec![l2], &top);
+    assert!(!t.pay(&t.t1, 5, 4, entry(&t.account, 14, 200, inv4.clone(), bad)));
+    let good = webauthn(&t, id, root, std::vec![l2], &GOOD);
+    assert!(t.pay(&t.t1, 5, 4, entry(&t.account, 14, 200, inv4, good)));
 }
 
 #[test]
