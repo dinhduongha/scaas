@@ -243,6 +243,27 @@
     },
     {
       "checked": {
+        "kem": 1,
+        "pop": 1,
+        "pqzKey": null,
+        "pqzPop": 0
+      },
+      "kemMaxAfter": [
+        3,
+        3,
+        3
+      ],
+      "kemOrder": [
+        3,
+        1,
+        2
+      ],
+      "kind": 308,
+      "name": "mldsa87",
+      "ua": "0x879137d7d47ce400f6479dd0b1a4bfe96c982520500ac5ac70211cac6485063b"
+    },
+    {
+      "checked": {
         "kem": 2,
         "pop": 2,
         "pqzKey": null,

@@ -1322,3 +1322,10 @@ prove_transfer	obsolete	the pq/api.rs functions of the never-built zether-prover
 prove_burn	obsolete	the pq/api.rs functions of the never-built zether-prover feature pq (the classical zether-prover functions of the same name are zether.rs): contracts/pq-zero-knowledge.md#CTR-PQZ-18
 (chainid, chain_uid)	obsolete	the pair rule ended 2026-12-02: chain_uid is derived from the genesis hash and the chain id, one word identifies a chain (networks/README.md#NET-ALL-22)
 (chain_key, chain_uid)	obsolete	the pair rule ended 2026-12-02: chain_uid is derived from the genesis hash and the chain id, one word identifies a chain; chain_key still names a chain profile (networks/README.md#NET-ALL-22)
+account/src/lib.rs:149-153	obsolete	the as-built line of the old SmartKeyAccount clientDataJSON check; NET-SOR-13 is BUILT (round soroban-ua-gaps): networks/soroban.md#NET-SOR-13
+mandate/src/lib.rs:131-140	obsolete	an as-built line of the TTL gap; the contract halves of NET-SOR-11 are BUILT (round soroban-ua-gaps): networks/soroban.md#NET-SOR-11
+account/src/lib.rs:75-78	obsolete	an as-built line of the TTL gap; the contract halves of NET-SOR-11 are BUILT (round soroban-ua-gaps): networks/soroban.md#NET-SOR-11
+:215-229	obsolete	an as-built line of the TTL gap; the contract halves of NET-SOR-11 are BUILT (round soroban-ua-gaps): networks/soroban.md#NET-SOR-11
+amount <= 0	superseded	the positive-amount pay rule, withdrawn by the owner 2026-12-03 (a 0-unit pay is valid): networks/soroban.md#NET-SOR-09
+Error::NonPositiveAmount	superseded	the positive-amount pay rule, withdrawn by the owner 2026-12-03 (a 0-unit pay is valid): networks/soroban.md#NET-SOR-09
+amount ≤ 0	superseded	the positive-amount pay rule, withdrawn by the owner 2026-12-03 (a 0-unit pay is valid): networks/soroban.md#NET-SOR-09

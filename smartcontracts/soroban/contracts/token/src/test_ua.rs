@@ -609,6 +609,34 @@ fn pay_to_ua_ref_once_per_payer() {
         .is_err());
 }
 
+/// Owner 2026-12-03: `pay_to_ua` with 0 settles and consumes the payer's ref, so the earlier signed `pay_to_ua` with
+/// that ref can no longer land; a negative amount is refused.
+#[test]
+fn pay_to_ua_zero_cancels_an_earlier_signed_pay() {
+    let s = setup();
+    let env = &s.env;
+    let u = s.ua(1);
+    let a = Address::generate(env);
+    s.mint(&a, 100);
+    let r = n(env, [0x23; 32]);
+    let call = |amount: i128| {
+        allow(
+            env,
+            &a,
+            &s.t.address,
+            "pay_to_ua",
+            (&a, &u.id, amount, &r, NOW + 10).into_val(env),
+        );
+        s.t.try_pay_to_ua(&a, &u.id, &amount, &r, &(NOW + 10))
+    };
+    assert_eq!(err(call(-1)), Error::NegativeAmount);
+    assert!(!s.t.ref_used(&a, &r));
+    call(0).unwrap().unwrap();
+    assert!(s.t.ref_used(&a, &r));
+    assert_eq!(err(call(30)), Error::RefUsed);
+    assert_eq!((s.t.balance(&a), s.t.ua_balance(&u.id)), (100, 0));
+}
+
 #[test]
 fn ua_pay_meta_emits_meta_first() {
     let s = setup();
