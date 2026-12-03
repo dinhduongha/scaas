@@ -6942,6 +6942,36 @@
    "input_sha3": "06751549b07f988301a598232780988fd42d9ed9f809838eaa9923f0889a8875",
    "expect": "0",
    "reason": "Kind"
+  },
+  {
+   "name": "M4-on-leg1-auditor: kind window 1 -> 2",
+   "form": "DISCLOSE-AUDITOR",
+   "case": "M4-on-leg1-auditor",
+   "id": "pqzl",
+   "edits": [
+    {
+     "stmt_set": [286, "02"]
+    }
+   ],
+   "input_bytes": 82340,
+   "input_sha3": "8cc1abfd659f117bc958df1b09e6ff3834eb61c6e08263c2fd4cc227db167312",
+   "expect": "0",
+   "reason": "verify"
+  },
+  {
+   "name": "M4-on-leg1-auditor: kind window 4",
+   "form": "DISCLOSE-AUDITOR",
+   "case": "M4-on-leg1-auditor",
+   "id": "pqzl",
+   "edits": [
+    {
+     "stmt_set": [286, "04"]
+    }
+   ],
+   "input_bytes": 82340,
+   "input_sha3": "930e43a88041a5338c6d3a44c007a303769dda919016298b1f61287525641d51",
+   "expect": "0",
+   "reason": "Kind"
   }
  ],
  "split_rows": [

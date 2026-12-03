@@ -136,7 +136,7 @@ for (const set of SETS) {
   test(`${set}: opening.json's rejects (review 3w-delta U2-2): wasm = the native outcomes the generator recorded`, async () => {
     const w = await loadPqzWallet(bytes);
     const x = C.rows.find((y) => y.auditorOn);
-    assert.ok(K.rejects.length >= 22);
+    assert.ok(K.rejects.length >= 24);
     for (const r of K.rejects) {
       const c = structuredClone(x.credit);
       if (r.field === "chainUid")

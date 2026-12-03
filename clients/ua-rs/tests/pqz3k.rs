@@ -1469,7 +1469,7 @@ mod handle {
             "control"
         );
         let rejects = o["rejects"].as_array().unwrap();
-        assert!(rejects.len() >= 22);
+        assert!(rejects.len() >= 24);
         let mut seen = std::collections::BTreeSet::new();
         for r in rejects {
             let (field, v, case) = (

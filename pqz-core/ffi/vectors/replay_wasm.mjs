@@ -3,7 +3,10 @@
 // from the same statement, witness and rnd32 must give the same bytes and be valid through pqz_ffi::precompile.
 // Op 7 rows (P6-ANON S4, statement_transfer_multi.json): the same. proof_pqzl_split.json (three-key spec K3-4,
 // PQZL_SPLIT_ID's op 1, statement and witness in the row): the same bytes, refused by the precompile (it never serves
-// the split id) and valid through pqz_ffi::verify_offchain (the off-chain verifier's entry). The C backend (opt-in) does not prove PQZL M above
+// the split id) and valid through pqz_ffi::verify_offchain (the off-chain verifier's entry); every other row is valid
+// through both (core-l0 PQP-3: the off-chain entry accepts what the precompile accepts). negative.json's split_rows
+// (the split forms and TRANSFER / TRANSFER0 edited, pqz_kat.py's apply_edits; their input_bytes / input_sha3 checked)
+// must give 0 through the off-chain entry, never 2 (a fault). The C backend (opt-in) does not prove PQZL M above
 // its per-set limit in wasm32 (pqzl::WASM_PQZL_MAX_LEGS = C_WASM_MAX_LEGS, 1 or 2; one 512 MiB arena): there the native
 // proof is verified through the wasm32 precompile and the prover must refuse (proof length 0). The Rust backend
 // (default) proves M = 8 too (port plan Task 12). The module's pqzl_max_legs() gives the limit (review 3w Codex u3-2).
@@ -14,6 +17,7 @@
 // A parameter set without PQZH (none of the sets with pqz-ffi since plan 5h Task 8c part 2): its directory has no
 // proof_pqzh.json, and only the PQZL id is replayed.
 import { existsSync, readFileSync } from "node:fs";
+import { createHash } from "node:crypto";
 
 const SET = process.env.PQZ_SET || "n2304-kmax4096";
 const [
@@ -132,7 +136,7 @@ for (const c of cases) {
   const pre = x.precompile_v(put(inp), inp.length);
   // the split transfer: the precompile refuses it, the off-chain entry accepts it
   const off = x.offchain_v(put(inp), inp.length);
-  const ok = c.split ? (pre === 0 && off === 1 ? 1 : 0) : pre;
+  const ok = c.split ? (pre === 0 && off === 1 ? 1 : 0) : pre === 1 && off === 1 ? 1 : 0;
   const equal = n > 0 && got === c.proof;
   // above the limit the prover must refuse before any core work
   const refused = c.verifyOnly
@@ -146,13 +150,55 @@ for (const c of cases) {
     wasm_equal_native: c.verifyOnly ? "native proof (verify only)" : equal,
     ...(c.verifyOnly && { wasm_prover_refused: refused }),
     wasm_precompile: pre,
-    ...(c.split && { wasm_offchain: off }),
+    wasm_offchain: off,
     ms: Math.round(performance.now() - t),
   });
 }
+// negative.json split_rows through the off-chain entry (PQP-3): each row's input from its edits, as pqz_kat.py builds it
+const NEG = existsSync(`${dir}/negative.json`) ? J("negative.json").split_rows || [] : [];
+const base = (r) => {
+  if (r.id === "pqzl_split") {
+    const s = SPLIT.find((x) => x.form === r.form);
+    return [s.op, hex(s.stmt), hex(s.proof)];
+  }
+  const pr = J("proof_pqzl.json").rows.find((x) => x.form === r.form && !x.case);
+  return [pr.op, withId(stmts[r.form], "pqzl"), hex(pr.proof)];
+};
+let negFails = 0;
+for (const r of NEG) {
+  let [op, s, p] = base(r);
+  s = Array.from(s);
+  p = Array.from(p);
+  for (const e of r.edits) {
+    const [[k, v]] = Object.entries(e);
+    if (k === "op") op = v;
+    else if (k === "stmt_set") s.splice(v[0], v[1].length / 2, ...hex(v[1]));
+    else if (k === "stmt_resize" || k === "proof_resize") {
+      const a = k === "stmt_resize" ? s : p;
+      a.length = Math.min(a.length, v);
+      while (a.length < v) a.push(0);
+    } else if (k === "stmt_flip") s[v[0]] ^= 1 << v[1];
+    else if (k === "proof_flip") p[v[0]] ^= 1 << v[1];
+    else throw new Error(`split row ${r.name}: edit ${k}`);
+  }
+  const inp = new Uint8Array(5 + s.length + p.length);
+  inp[0] = op;
+  new DataView(inp.buffer).setUint32(1, s.length);
+  inp.set(s, 5);
+  inp.set(p, 5 + s.length);
+  const sha = createHash("sha3-256").update(inp).digest("hex");
+  if (fresh) x = new WebAssembly.Instance(mod, {}).exports;
+  const off = x.offchain_v(put(inp), inp.length);
+  const bad = inp.length !== r.input_bytes || sha !== r.input_sha3 || off !== 0;
+  negFails += bad;
+  out({ split_row: r.name, input_equal: inp.length === r.input_bytes && sha === r.input_sha3, wasm_offchain: off });
+}
+fails += negFails;
 out({
   cases: cases.length,
   split: SPLIT.length,
+  split_rows: NEG.length,
+  split_row_fails: negFails,
   verify_only: verifyOnly,
   pqzl_max_legs: maxLegs,
   fails,

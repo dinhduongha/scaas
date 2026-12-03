@@ -1694,8 +1694,10 @@ def check_mdisc(j, d):
             parse(5, s)
             cmp(bad, f"{case} {n} stmt_keccak", r["stmt_keccak"][n], kec(s).hex())
         cmp(bad, f"{case} auth_digest absent", "auth_digest" in r, False)
-    if not any(r["objects"]["window"] for r in j.get("disclosures", [])):
-        bad.append("disclosures: no nonzero window")
+    # core-l0 F-PQP-7: the auditor rows cover every window w < S_AUD (a nonzero one alone left windows untested)
+    wins = sorted({r["objects"]["window"] for r in j.get("disclosures", []) if r["form"] == "DISCLOSE-AUDITOR"})
+    if wins != list(range(S_AUD)):
+        bad.append(f"disclosures: the auditor rows' windows {wins}, not every w < S_AUD = {S_AUD}")
     return bad
 
 

@@ -591,7 +591,7 @@ test("U2-2: opening.json rejects: a malformed opening opens to null, O_a under r
     hex(sealOpening({ seedLeg: fromHex(h0(r1.seed_leg)), role: 0, kemPk: T.kemPk, aad: h0(r1.aad_t) }).bytes),
     h0(r1.opening_t),
   );
-  assert.ok(K.rejects.length >= 22);
+  assert.ok(K.rejects.length >= 24);
   const seen = new Set();
   for (const x of K.rejects) {
     seen.add(x.field);
