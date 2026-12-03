@@ -1605,6 +1605,30 @@ impl Service {
 mod tests {
     use super::*;
 
+    /// CPZ-7: a build serves the set of its own `set-<set>` feature: a release of that set is accepted, of another
+    /// refused by name.
+    #[test]
+    fn config_serves_the_builds_set() {
+        let cfg = |set: &str| {
+            format!(
+                "bind = \"127.0.0.1:0\"\nrpc_urls = [\"http://127.0.0.1:1\"]\nchain_id = 22779\n\
+                 chain_uid = \"0x{}\"\nregistry = \"0x5CA5000000000000000000000000000000000001\"\n\
+                 registry_generation = 1\nkeystore = \"k.json\"\nkeystore_password_env = \"P\"\nvalid_minutes = 5\n\
+                 concurrency = 2\nqueue = 8\nrate_per_minute = 1\n\
+                 [releases]\n\"0x5CA5000000000000000000000000000000000002\" = \"{set}\"\n",
+                "24".repeat(32)
+            )
+        };
+        assert!(Config::parse(&cfg(stmt::SET)).is_ok(), "{}", stmt::SET);
+        let other = if stmt::SET == "n2304-kmax4096" {
+            "n2560-kmax16384"
+        } else {
+            "n2304-kmax4096"
+        };
+        let e = Config::parse(&cfg(other)).unwrap_err().to_string();
+        assert!(e.contains("this build verifies"), "{e}");
+    }
+
     /// Fable C-5: the ownership record is bounded; full, a new key is refused by name and a recorded one still passes.
     #[test]
     fn ownership_record_bounded() {

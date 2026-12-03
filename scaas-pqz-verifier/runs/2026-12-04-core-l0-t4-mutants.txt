@@ -1,0 +1,8 @@
+mutant | test | rc | outcome
+CPZ-3 kind 2 reads auditorUA() again | auditor_disclosure_names_the_entrys_auditor | 101 | killed
+CPZ-4 the opening flag ignored | disclosure_names_the_leg_owner_on_an_opening_token | 101 | killed
+CPZ-4 one opening subtracted instead of n | disclosure_names_the_leg_owner_on_an_opening_token | 101 | killed
+# CPZ-3 CPZ-4: killed 3/3
+CPZ-6 generation 1..=15 | registry_generation_is_1_to_16 | 101 | killed
+CPZ-6 generation 0..=16 | registry_generation_is_1_to_16 | 101 | killed
+# CPZ-6: killed 2/2

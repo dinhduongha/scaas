@@ -7,7 +7,7 @@ A token created in `OFFCHAIN` mode names a verifier UA; a proof-carrying operati
 signed `PqzVerdict` instead of the precompile's answer. This binary is one such verifier: it signs a verdict only when
 
 - the token is a proxy of a configured release (release address → parameter set; this build verifies the set of its
-  `pqz-ffi` features only, `n2304-kmax4096` by default) whose code names the configured registry and `chainUid`, names
+  `set-<set>` feature only, `n2304-kmax4096` by default) whose code names the configured registry and `chainUid`, names
   this verifier, is `OFFCHAIN`, and is at the request's `pqzVerifierEpoch`;
 - the statement has one of the set's lengths, and word 32 is the token's own `proofSystemId`: `PQZL_SPLIT_ID` on a token
   with the sealed opening (its split transfer, `u_f` appended), the set's PQZL id otherwise (three-key spec K3-4); the
@@ -94,7 +94,8 @@ place in the bounded queue (a slow body never holds one); bounded verification c
   number, not by hash (R-6): a reorg at that height between two reads of one request mixes two blocks; the token recomputes
   `statementHash`, so only the off-chain key checks could see it. `strict_majority` closes both (CLI-RPC-12).
 - The key ownership record (`pqzKeyHash` → `(ua, version)`) lives in memory: bounded at 2^18 keys (`KEY_RECORD_FULL`
-  when full), not persisted, lost on restart.
+  when full), not persisted, lost on restart. Single ownership of a key the chain does not index rests on `R_REG`'s
+  message, which names the UA; the service's record (`pqzKeyHash` → `(ua, version)`) is a second guard, per process.
 - No factory lookup of "is a factory instance": a token is an EIP-1167 proxy of a configured release whose code names the
   pinned registry and `chainUid`.
 - One registry, one generation, one chain per process: tokens naming the other generation's registry are refused
@@ -108,6 +109,9 @@ place in the bounded queue (a slow body never holds one); bounded verification c
 ../scripts/capped cargo test --offline --locked -j2
 ../scripts/capped cargo clippy --offline --locked --all-targets -- -D warnings
 ../scripts/capped cargo build --release --offline --locked -j2
+# one parameter set per build (default n2304-kmax4096): set-n2048-kmax1024, set-n2304-kmax4096, set-n2560-kmax16384,
+# set-n2816-kmax65536
+../scripts/capped cargo build --offline --locked -j2 --no-default-features --features set-<set>
 # opt-in, against a real OFFCHAIN token on a local anvil (needs anvil and forge in PATH, smartcontracts/evm/lib installed):
 # the repo's deploy script, the PQZ release on deps = [0], the service's verdict sent with a transfer and accepted on chain
 ../scripts/capped cargo test --offline --locked -j2 --test anvil -- --ignored --nocapture
