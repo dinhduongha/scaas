@@ -339,7 +339,8 @@ async fn one_word_in_two_profiles_is_refused() {
 
 /// Review C-1: an identity is bounded by length before it is decoded. Base58 decoding costs the square of its input, so a
 /// megabyte in a genesis field (here 4 MiB of base58, far past any test deadline when decoded) must be refused by its length (at most 44 characters for 32 bytes), not after a decode that
-/// runs for minutes; Algorand's base64 of 32 bytes is exactly 44 characters. The result is `Argument` either way: what this
+/// runs for minutes; Algorand's base64 of 32 bytes is exactly 44 characters. The T7b fields too (review T1-4): Sui's checkpoint
+/// digest (base58, at most 44), GRAM's root and file (base64, exactly 44 each), Cosmos's first block (hex, exactly 64). The result is `Argument` either way: what this
 /// test checks is that it returns (its mutant, the guard removed, is killed by the deadline).
 #[tokio::test]
 async fn an_oversized_identity_is_refused_before_it_is_decoded() {
@@ -364,6 +365,31 @@ async fn an_oversized_identity_is_refused_before_it_is_decoded() {
             Some(FamilyParams::Algorand { genesis: g }),
         );
         assert_eq!(open(vec![p]).await, "Argument", "algorand, {n} characters");
+    }
+    // review T1-4: the T7b fields, Sui's `genesis_checkpoint` (base58), GRAM's root and file (base64), Cosmos's `genesis` (hex)
+    let (_, _, suid) = row("sui-testnet");
+    for g in ["2".repeat(45), "2".repeat(1 << 22)] {
+        let n = g.len();
+        let p = profile("sui-testnet", Family::Sui, &suid, Some(sui(g)));
+        assert_eq!(open(vec![p]).await, "Argument", "sui, {n} characters");
+    }
+    let (_, t, tuid) = row("ton-testnet");
+    for big in ["A".repeat(48), "A".repeat(1 << 20)] {
+        let n = big.len();
+        for (r, f) in [(big.clone(), b64(&t[32..])), (b64(&t[..32]), big.clone())] {
+            let params = FamilyParams::Ton {
+                zero_state_root: r,
+                zero_state_file: f,
+            };
+            let p = profile("ton-testnet", Family::Ton, &tuid, Some(params));
+            assert_eq!(open(vec![p]).await, "Argument", "ton, {n} characters");
+        }
+    }
+    let (_, _, cuid) = row("cosmos-mainnet");
+    for g in ["1".repeat(66), "1".repeat(1 << 20)] {
+        let n = g.len();
+        let p = profile("c", Family::Cosmos, &cuid, Some(cosmos(g, 5_200_791)));
+        assert_eq!(open(vec![p]).await, "Argument", "cosmos, {n} characters");
     }
 }
 
