@@ -324,7 +324,11 @@ core L0 review M29.)
 Copies that are not generated: at `n2048-kmax1024` the PQZL id literal in `pqzh/stark-backup/src/rel.rs`
 (`PQZL_PROOF_SYSTEM_ID`; the STARK cross-check fails loudly otherwise) and the fuzz input
 `fuzz/regress/valid/fixture-disclose-receiver-rnd33` (re-prove it under the new id, as
-`fuzz/runs/2026-10-23-t8d1-regress-valid.txt`); in the docs the id tables of decisions CTR-PQZ-09, `pq-zero-knowledge.md`
+`fuzz/runs/2026-10-23-t8d1-regress-valid.txt`, `fuzz/runs/2026-12-03-core-l0-regress-valid.txt`); ua-rs's fuzz input
+`clients/ua-rs/fuzz/regress/pqz_cmd/cmd-over-depth-9.bin` (`python3 clients/ua-rs/fuzz/seeds.py --regress`, then
+`cargo test --features vectors --test fuzz_caps` in `clients/ua-rs`); `scripts/retired_ids_check.py` (CI's `pqz` job)
+fails on any tracked file outside its allow-list that still holds a retired id, as hex or raw bytes; in the docs the id
+tables of decisions CTR-PQZ-09, `pq-zero-knowledge.md`
 (versioning, serialization), `pqz-core/README.md` §4, this section, the set's `SET.md` / `PQZH.md` and the vectors
 READMEs.
 
