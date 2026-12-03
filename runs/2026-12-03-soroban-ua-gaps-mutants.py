@@ -56,6 +56,30 @@ CHUNKS = {
             T_SKA,
             "passkey_refuses_cross_origin_and_top_origin",
         ),
+        (
+            "SmartKeyAccount: a prefix of the registered origin accepted (Fable A-1)",
+            [
+                (
+                    SKA,
+                    "Some(o) if Bytes::from_slice(env, o) == pk.origin => {}",
+                    "Some(o) if o.len() as u32 <= pk.origin.len()\n                && Bytes::from_slice(env, o) == pk.origin.slice(0..o.len() as u32) => {}",
+                )
+            ],
+            T_SKA,
+            "passkey_refuses_cross_origin_and_top_origin",
+        ),
+        (
+            "SmartKeyAccount: an empty origin accepted (Fable A-1)",
+            [
+                (
+                    SKA,
+                    "Some(o) if Bytes::from_slice(env, o) == pk.origin => {}",
+                    "Some(o) if o.is_empty() || Bytes::from_slice(env, o) == pk.origin => {}",
+                )
+            ],
+            T_SKA,
+            "passkey_refuses_cross_origin_and_top_origin",
+        ),
     ],
     "amount": [
         (
@@ -182,6 +206,30 @@ CHUNKS = {
             "signed_op_valid_until_never_past_the_signed_arg",
         ),
         (
+            "signed_valid_until: pay's deadline read at the wrong argument (Fable A-2)",
+            [(N, 'b"pay" | b"pay_to_ua" => 4,', 'b"pay" | b"pay_to_ua" => 3,')],
+            NODE + "signed_op_valid_until_never_past_the_signed_arg",
+            "signed_op_valid_until_never_past_the_signed_arg",
+        ),
+        (
+            "signed_valid_until: pay_to_ua's deadline not read (Fable B-1)",
+            [(N, 'b"pay" | b"pay_to_ua" => 4,', 'b"pay" => 4,')],
+            NODE + "signed_op_valid_until_never_past_the_signed_arg",
+            "signed_op_valid_until_never_past_the_signed_arg",
+        ),
+        (
+            "host_call: a contract mismatch without BAD_PAYLOAD (Fable B-2)",
+            [
+                (
+                    N,
+                    '"BAD_PAYLOAD: op targets {} but its call is to {} (NODE-LANE-16)",',
+                    '"op targets {} but its call is to {} (NODE-LANE-16)",',
+                )
+            ],
+            NODE + "signed_op_mismatch_is_bad_payload_at_build",
+            "signed_op_mismatch_is_bad_payload_at_build",
+        ),
+        (
             "signed_valid_until: pay_meta's deadline read at the wrong argument",
             [(N, 'b"pay_meta" => 5,', 'b"pay_meta" => 4,')],
             NODE + "signed_op_valid_until_never_past_the_signed_arg",
@@ -239,7 +287,37 @@ CHUNKS = {
         ),
         (
             "signed_op_consumed: ref_used asked of any contract",
-            [(N, "            && self.relay_fee.token(&call.contract_address)\n", "")],
+            [
+                (
+                    N,
+                    "        if !self.relay_fee.token(&call.contract_address)\n            ||",
+                    "        if false\n            ||",
+                )
+            ],
+            NODE + "op_consumed_signed_op_reads_the_host_nonce",
+            "op_consumed_signed_op_reads_the_host_nonce",
+        ),
+        (
+            "signed_op_consumed: ref_used asked for a payer other than the signer (Fable B-4)",
+            [(N, "\n            || call.args[0] != ScVal::Address(c.address.clone())\n", "\n")],
+            NODE + "op_consumed_signed_op_reads_the_host_nonce",
+            "op_consumed_signed_op_reads_the_host_nonce",
+        ),
+        (
+            "signed_op_consumed: pay_to_ua's ref not read (Fable B-3)",
+            [(N, '(b"pay" | b"pay_to_ua", [_, _, _, r, _])', '(b"pay", [_, _, _, r, _])')],
+            NODE + "op_consumed_signed_op_reads_the_host_nonce",
+            "op_consumed_signed_op_reads_the_host_nonce",
+        ),
+        (
+            "signed_op_consumed: pay_meta's ref read as its salt (Fable B-3)",
+            [
+                (
+                    N,
+                    "ScVal::Bytes(meta_pay_id(salt, meta).to_vec().try_into()?)",
+                    "ScVal::Bytes(salt.to_vec().try_into()?)",
+                )
+            ],
             NODE + "op_consumed_signed_op_reads_the_host_nonce",
             "op_consumed_signed_op_reads_the_host_nonce",
         ),

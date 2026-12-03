@@ -1,7 +1,10 @@
-# consumed mutants at commit 9a901aa6b (name | outcome | test)
+# consumed mutants at commit 0ae120a6c (name | outcome | test)
 signed_op_consumed: the nonce entry ignored | killed | ../scripts/capped cargo test -j 2 --lib op_consumed_signed_op_reads_the_host_nonce
 signed_op_consumed: the nonce read as a persistent entry | killed | ../scripts/capped cargo test -j 2 --lib op_consumed_signed_op_reads_the_host_nonce
 signed_op_consumed: ref_used asked of any contract | killed | ../scripts/capped cargo test -j 2 --lib op_consumed_signed_op_reads_the_host_nonce
+signed_op_consumed: ref_used asked for a payer other than the signer (Fable B-4) | killed | ../scripts/capped cargo test -j 2 --lib op_consumed_signed_op_reads_the_host_nonce
+signed_op_consumed: pay_to_ua's ref not read (Fable B-3) | killed | ../scripts/capped cargo test -j 2 --lib op_consumed_signed_op_reads_the_host_nonce
+signed_op_consumed: pay_meta's ref read as its salt (Fable B-3) | killed | ../scripts/capped cargo test -j 2 --lib op_consumed_signed_op_reads_the_host_nonce
 signed_op_consumed: an answer without latestLedger read as no entry | killed | ../scripts/capped cargo test -j 2 --lib op_consumed_signed_op_reads_the_host_nonce
 op_consumed: a signed_op left unknown | killed | ../scripts/capped cargo test -j 2 --lib op_consumed_signed_op_reads_the_host_nonce
-5 mutants, 5 killed, 0 survived (0 killed elsewhere), 0 not loaded
+8 mutants, 8 killed, 0 survived (0 killed elsewhere), 0 not loaded
