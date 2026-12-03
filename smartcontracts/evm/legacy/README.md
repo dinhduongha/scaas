@@ -452,3 +452,6 @@ Hedera children, `OpenFactoryV2`) and the old `ZetherToken` with `ZetherMetaTx`,
 - `chains/etc-mainnet/`, `chains/etc-testnet/`: the Ethereum Classic and Mordor profiles of SDK plan T40 (`profile.json`, README)
   as committed in `bcf13dff7`, moved here when the owner dropped ETC on 2026-11-22 (decisions CLI-SDK-32: no `finalized` block).
   Not read by `forkcheck.py`, the SDK or any test.
+- `chain-uid-pair/`: the deploy gate of the chain pair (`_requireKindHere`, `kind_check`, the `deploy.sh` kind loop, their
+  tests) and the table read by `(chainId, raw genesis)`, retired by the derived `chain_uid` (NET-ALL-22; plan
+  2026-12-02-chain-uid-derived T3); not built.

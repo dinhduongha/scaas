@@ -300,15 +300,28 @@ Every signature also expires (`validUntil`, compared with chain time) and is bou
 nonce, so a signature from a test network or another chain is worthless elsewhere. Expiry is per chain
 (`max_valid_for_secs`) and bounded by the lane horizon, not a fixed global window.
 
-<a id="chain-identity"></a><a id="NET-ALL-22"></a>**NET-ALL-22** — **A chain is identified by `(chain_key,
-chain_uid)`, never by its chain id alone (the chain key resolves to the chain id, so `(chain_key, chain_uid)` and `(chainId, chain_uid)` name the same pair), and `chain_uid` is the `salt` of every SCaaS signing domain.** `chain_uid`
-(`bytes32`, `≠ 0`) is the chain's genesis block hash as its RPC reports it (EVM, Hedera). On EVM and Hedera every SCaaS
+<a id="chain-identity"></a><a id="NET-ALL-22"></a>**NET-ALL-22** — **A chain is identified by its `chain_uid`, never by its chain
+id alone, and `chain_uid` is the `salt` of every SCaaS signing domain.** `chain_uid` (`bytes32`, `≠ 0`) is derived from the
+chain's genesis block hash and its chain id (Change 2026-12-02, owner; status **BUILT** for EVM and Hedera by plan
+[`2026-12-02-chain-uid-derived.md`](../superpowers/plans/2026-12-02-chain-uid-derived.md) T1–T6; the non-EVM rows below as
+marked):
+
+```text
+chain_uid = keccak256( "scaas.chain-uid.v1" ‖ genesisHash ‖ uint256(chainId) )
+            18 ASCII bytes ‖ 32 raw bytes ‖ 32 bytes big-endian; Solidity abi.encodePacked("scaas.chain-uid.v1", genesisHash, chainId)
+```
+
+On EVM and Hedera `genesisHash` is block 0's hash as the RPC reports it and `chainId` the EIP-155 chain id; the SCaaS testnet's
+known answer (`genesisHash` `0x4fae5254…1ab2`, chain id 22779) is `0xe3faa0cd65abc095cd5b5908719593572b79c73ecfaf616b244157287a0d2e19`, and
+the vector file `smartcontracts/vectors/chainuid/chain_uid.json` (BUILT) pins the rows ([spec](../superpowers/specs/2026-12-02-chain-uid-derived.md) §3).
+Two chains that share a genesis and differ in chain id (Ethereum and ETC, Avalanche C-Chain and Fuji) have different words. On EVM and Hedera every SCaaS
 contract that checks a signature or binds a digest to a chain exposes it as `chainUid()`, from one of two sources, the same on
 every chain (Change 2026-11-07, owner; chain-neutral releases, [CTR-TOK-29](../contracts/token-wrappers.md#CTR-TOK-29)):
 
 - **Factory-made contracts and the factory** are chain-neutral bytecode at the same address on every chain. The factory's
   `chain_uid` is written once by its registrar after the deterministic deploy (`configureChain`) and must equal the genesis
-  hash whenever the EVM can still prove it (`BLOCKHASH(0)`, EIP-2935), in a transaction tied to this chain by a reference
+  hash whenever the EVM can still prove it (`BLOCKHASH(0)`, EIP-2935; from 2026-12-02, BUILT: equal to the word derived from
+  that hash and `block.chainid`), in a transaction tied to this chain by a reference
   block hash whenever the chain can answer for it; every token, DEX and generic instance carries the factory's value in its
   own code, appended by the factory when it is created, and the factory refuses an instance that reports another. An
   implementation carries none (`chainUid()` = 0) and cannot sign.
@@ -321,16 +334,20 @@ It is the `salt` of every SCaaS EIP-712 domain: `(name, version, chainId, verify
 It is also bound into the `metatx-cancel` digest (the registry's proof of possession is portable since UA-8 and carries no
 chain, [CTR-UA-07](../contracts/accounts.md#CTR-UA-07)) and into the confidential token's statement, envelope, rollover,
 mode, disclosure and `entryRef` digests beside `chainId`, since those are not EIP-712 domains. The EVM cannot read its
-own genesis hash after block 256, so a contract cannot *prove* `chain_uid`; the deploy script reads it from the RPC,
-and the deploy gate and the node require each contract's `chainUid()` = the RPC's genesis hash = the chain profile
-([NODE-GW-07](../node/gateway.md#NODE-GW-07), [NET-EVM-05](evm.md#NET-EVM-05)). `chain_uid` alone is not unique — Ethereum and ETC, Avalanche C-Chain and Fuji share a genesis — a chain is identified by `(chainId, chain_uid)` together; pruned RPCs (EIP-4444) may not serve block 0, so deploy scripts and the node read [`chain-uids.json`](../../smartcontracts/evm/chain-uids.json).
+own genesis hash after block 256, so a contract cannot always *prove* `chain_uid`; the deploy script derives it from the RPC's
+block 0 and chain id, and the deploy gate and the node require each contract's `chainUid()` = the word derived from the RPC's
+block 0 and the configured chain id, which the endpoint's `eth_chainId` must equal first, = the chain profile
+([NODE-GW-07](../node/gateway.md#NODE-GW-07), [NET-EVM-05](evm.md#NET-EVM-05)). A contract stores the word it was deployed with
+and never derives it again.
+Pruned RPCs (EIP-4444) may not serve block 0, so deploy scripts and the node read
+[`chain-uids.json`](../../smartcontracts/evm/chain-uids.json) (each row's `genesisHash` and its derived `chainUid`, BUILT).
 
 A wrong value makes correct signatures
 fail; it is unsafe only if it equals another chain's `chain_uid`, which that comparison excludes. The guarantee is that
 honest contracts on two chains sharing a chain id (22779 or any other) never accept each other's signatures, whichever
 wallet produced them. A replica deployed elsewhere from a copy of our chain profile is trusted by nothing of ours: tokens
-bind the registry address at `initialize`, and the node binds every contract's `chainUid()` and the RPC's genesis hash
-per chain profile and refuses a mismatch. On a chain id shared by several live chains the factory is configured on each
+bind the registry address at `initialize`, and the node binds every contract's `chainUid()` and the RPC's block 0 and chain id
+per chain profile and refuses a mismatch (BUILT 2026-12-02). On a chain id shared by several live chains the factory is configured on each
 of them before any other registrar transaction there, so a replayed configuration cannot bind one to the other's
 `chain_uid`; on the factory a wrong value is permanent for the canonical address on that chain, so the gate dry-runs it
 first. **Addresses.** Contracts are deployed through a CREATE2 deployer with a fixed salt ([NET-EVM-05](evm.md#NET-EVM-05)):
@@ -341,12 +358,47 @@ address on every chain; the address says nothing about the version, the code or 
 are read per chain.
 
 Safety does not rest on the address: the salt is in every
-digest. Limit: a genesis hash does not separate the two branches of a fork, which share genesis
-([NET-ALL-25](#NET-ALL-25)). Non-EVM families take the family's genesis or network identifier where the runtime
-exposes it (Soroban network id, Solana genesis hash), else a chain-profile constant, each fixed with vectors; it is the `network` field of `MetaCall`/`MetaTransfer`
-([NET-ALL-26](#NET-ALL-26)). Hedera:
-the relay's block-0 hash, fixed only once it is confirmed stable across mirror-node and relay restarts
-([hedera.md#payload](hedera.md#payload)). Why: chain ids are a registry convention, not unique — 9000 is also Evmos
+digest. Limit: `chain_uid` does not separate the two branches of a fork, which share genesis and chain id
+([NET-ALL-25](#NET-ALL-25)). Non-EVM families: the signed payload binds the family's own network identity, as its runtime or
+host checks it (Soroban network id, Solana and NEAR genesis hash, Algorand `global GenesisHash`, Aptos chain id, Cosmos
+chain id, GRAM global id, Sui `Root.network`), each fixed with vectors; it is the `network` field of `MetaCall`/`MetaTransfer`
+([NET-ALL-26](#NET-ALL-26)) and does not change. Hedera runs the EVM contracts and follows the EVM rule: block 0's hash as the
+JSON-RPC relay reports it, fixed only once it is confirmed stable across mirror-node and relay restarts
+([hedera.md#payload](hedera.md#payload)), and chain ids 295–298. Where SCaaS names a non-EVM chain by one word (a chain profile,
+a signed-operation blob, a record naming a home chain), the word is `chain_uid` of the formula above with a family label and the
+family's strongest identity in the `genesisHash` input and chain id 0 (owner ruling 2026-12-02, through the controller; status:
+**BUILT** for every family on branch `chain-uid-derived`: `ua-rs` `chain_uid_family`, `deploybook.py chain-uid-family`, the
+`family` section of `vectors/chainuid/chain_uid.json`, and the SDK's chain profile check at `Sdk::open` with the identity in
+`FamilyParams` (plan T7a for Soroban, Solana, NEAR and Algorand; T7b for Sui, Cosmos, Aptos and GRAM, its reads confirmed on
+public networks' recorded answers, owner ruling 2026-12-03, the GRAM localnet end-to-end run later; UNAUDITED)):
+
+```text
+genesisHash = sha256( label ‖ 0x00 ‖ identity )      label: the family id in lower-case ASCII; one zero byte; identity raw
+chainId     = 0
+```
+
+| Family (label) | `identity` | Bytes | Read from the RPC by |
+|---|---|---|---|
+| Soroban (`soroban`) | network id, `sha256(passphrase)`; Soroban RPC serves no genesis ledger, so no genesis-level hash is read | 32 | `getNetwork` → `passphrase` |
+| Solana (`solana`) | genesis hash | 32 | `getGenesisHash` |
+| NEAR (`near`) | genesis hash | 32 | `status` → `genesis_hash` |
+| Algorand (`algorand`) | genesis hash | 32 | `GET /v2/transactions/params` → `genesis-hash` |
+| Sui (`sui`) | genesis checkpoint digest (not `Root.network`) | 32 | checkpoint 0's `digest` |
+| Cosmos (`cosmos`) | genesis hash: the first block's block hash (not `sha256(chain_id)`); CometBFT serves no hash of the genesis document | 32 | CometBFT `block?height=<initial_height>` → `block_id.hash` (hex) and REST `blocks/<initial_height>` → `block_id.hash` (base64), the same 32 bytes; `initial_height` from the chain profile |
+| Aptos (`aptos`) | `chain_id`; Aptos exposes no genesis-level hash that a pruned node keeps serving | 1 | `GET /v1` → `chain_id` |
+| GRAM (`ton`) | masterchain zero-state hash: root hash, then file hash (not 32 zero bytes) | 64 | TON Center v2 `getMasterchainInfo` → `init` |
+
+The label is inside the hashed input, so two families never share a word, and a non-EVM word is never an EVM word: every non-EVM
+word is derived with chain id 0, which the node refuses for an EVM chain profile; elsewhere the separation rests on the hash (an EVM
+block hash would have to equal a SHA-256 output). Known answer: identity `00 01 … 1f` under `solana` gives
+`0x6e535a2187d121e2de7435660d0362247b9c298a748da5e113f3ead96029ca71`, under `near`
+`0xadd4cb9389d411f7b216da5cdf409931b38ab9be282398100e5ff95a00c2c6ae`. The node neither derives nor checks a non-EVM word
+(PLANNED with `GET /v1/gateway`, [gateway.md](../node/gateway.md#chain-binding)); the SDK checks its own chain profiles. The
+encoding, its limits (Aptos localnets share chain id 4; a Soroban test network reset under an unchanged passphrase keeps its
+word; a weaker payload identity on Sui, Cosmos and GRAM) and the vectors are in the
+[spec](../superpowers/specs/2026-12-02-chain-uid-derived.md) §9.
+
+Why: chain ids are a registry convention, not unique — 9000 is also Evmos
 Testnet, which is why the private chain moved to the SCaaS testnet ([NET-EVM-02](evm.md#NET-EVM-02)). Status: the two sources BUILT on branch `ua-mtx-merge` (T71–T74; the factory's
 `configureChain`, the env appended to each clone's code, CREATE3 on every creation path).
 
@@ -371,26 +423,28 @@ node's `[[chains.services]]` today, [NODE-JOB-25](../node/job-api.md#NODE-JOB-25
 warns for a service off the list.
 
 <a id="chain-forks"></a><a id="NET-ALL-25"></a>**NET-ALL-25** — **A chain we run that forks becomes a new chain, and
-no two chain profiles share the pair `(chainId, chain_uid)`.** Owner ruling 2026-10-08; the pair wording is a controller call
-of 2026-11-21 ([ARCH-POS-19](../decisions.md#ARCH-POS-19) Q8; the pair check BUILT on branch `chains-arweave` (plan T1): `script/deploybook.py`, `script/DeployBook.sol` and the node's start check `CHAIN_PAIR_TAKEN` / `CHAIN_UID_PRIVATE`, run again at lane start over the pair the RPC resolves, so a
+no two chain profiles share a `chain_uid`.** Owner ruling 2026-10-08; the one-word form is the owner's Change of 2026-12-02
+([NET-ALL-22](#NET-ALL-22); BUILT by the plan's T3 and T4: one word in `deploybook.py`, `DeployBook.sol` and the node), which
+ends the pair wording, a controller call of 2026-11-21 ([ARCH-POS-19](../decisions.md#ARCH-POS-19) Q8; the pair check BUILT on branch `chains-arweave` (plan T1): `script/deploybook.py`, `script/DeployBook.sol` and the node's start check `CHAIN_PAIR_TAKEN` / `CHAIN_UID_PRIVATE`, run again at lane start over the pair the RPC resolves, so a
 chain profile without `chain_uid` is checked too). Two branches of a fork share their
 genesis block, so `chain_uid` cannot tell them apart and a signature made on one replays on the other. For chains SCaaS runs,
 a fork is a new chain: a new chain id (EIP-155 practice) and a new `chain_key`, with its own chain profile; the deploy gate
 enforces it. A private chain re-created from the **same** genesis file would also repeat its genesis hash, so every
 private chain's genesis carries a unique `extraData` nonce, and the deploy gate and the node refuse a private chain whose
-genesis hash is already present in any chain profile. Public chains may share a genesis (Avalanche C-Chain and Fuji,
-Ethereum and ETC): their chain profiles are told apart by the chain id, and the deploy gate and the node refuse a chain profile whose
-pair is already present. A digest that binds the chain id beside `chain_uid` (an EIP-712 domain with `chainId`) is told
-apart on a shared genesis; a record that names its chain by `chain_uid` alone is not: PqChat's `PqChatSession` and `PqTopic`
-and PqVault's records name their home by `homeChain` (a `chain_uid`) and a contract address, and on a shared genesis with a
-deterministic factory both hold on both chains; the UA registry's `UAMsigUpdate` and scoped PQZ keys (`UAPqzScopedKey`,
-`UAPqzScopedKeyRecord`) bind `chain_uid` under the portable domain, with no chain id, and replay to the registry of the
-other chain. So the deploy gate refuses a kind that keeps or checks such records (`PqChat`, `OpenFactory`, `PqVault`,
-`UARegistry`, and any later kind with such a record) on a chain profile whose `chain_uid` another chain profile shares, until those
-records carry the chain id; clients refuse such a home as well. A portable record binds no chain by
-design. Which digests bind the chain id is listed, per digest, by [the audit of the spec's plan T1](../superpowers/specs/2026-11-21-avax-polkadot-arweave.md#t1-digest-audit). A chain is private
-(ours) when its `chain-uids.json` row says `"private": true`; every row carries the field, and the table's `homeChainKinds` is the deploy gate's list of kinds refused on a shared genesis (`HOME_CHAIN_SHARED_GENESIS`). (This paragraph's wording after the pair is a
-controller call of 2026-11-21, [ARCH-POS-20](../decisions.md#ARCH-POS-20) C18.) On public chains SCaaS relies on the fork's own chain-id change; a fork without one is a documented
+genesis hash is already present in any chain profile or table row, under any chain id (`CHAIN_UID_PRIVATE`, compared on the
+row's `genesisHash`; the node compares by chain id, not by key). Public chains may share a genesis (Avalanche C-Chain and Fuji,
+Ethereum and ETC); their chain ids differ, so their `chain_uid`s differ, and the deploy gate and the node refuse a chain profile
+whose `chain_uid` is already present. Among chains that each have their own deployment, every record that binds `chain_uid`,
+the `homeChain` records of PqChat (`PqChatSession`, `PqTopic`) and PqVault and the UA registry's `UAMsigUpdate` and scoped PQZ
+keys under the portable domain included, therefore names one chain; the deploy gate's kind lists (`homeChainKinds`,
+`HOME_CHAIN_SHARED_GENESIS`, 2026-11-21, ARCH-POS-20 C18) are retired (BUILT, plan T3). Residual: a contract stores the word it was
+deployed with, so on a public chain that forks into a new chain id and keeps its state, the inherited contracts of the new branch
+hold the parent's word; a domain with `chainId` stays separated by the live chain id, a record that binds `chain_uid` without
+the chain id replays between the two branches until the new one is redeployed (as with the raw genesis hash before). A chain id
+change, in place or by such a fork, makes a new chain: the word derived from block 0 and the new id is not the one the inherited
+contracts hold, the node refuses them, the factory at the canonical address cannot be configured again, and the chain is served
+only by a fresh deployment under a new `DEPLOY_SALT`, a new `chain_key` and a new chain profile. A portable record binds no chain by design. A chain is private (ours) when its `chain-uids.json` row says
+`"private": true`; every row carries the field. On public chains SCaaS relies on the fork's own chain-id change; a fork without one is a documented
 residual (signatures replay on both branches until the chain profile is withdrawn). Cost: a fork of our own chain needs fresh
 deployments and chain profiles.
 

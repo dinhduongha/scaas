@@ -25,7 +25,7 @@ abstract contract OnchainBase is DeployBook {
     string internal net;
     string internal group;
     string internal dj; // deployments/<key>.json of the Step 5 deploy (DEPLOY_JSON)
-    bytes32 internal bookUid; // this chain's genesis hash (its books)
+    bytes32 internal bookUid; // this chain's chain_uid, derived from block 0 and the chain id (NET-ALL-22; its books)
     string internal bookJson;
     uint256 internal k1;
     uint256 internal k2;

@@ -334,8 +334,8 @@ as `filled` on chain), `nonce`, `expiry_ts`, `flags`, `max_fee_ppm`, `signature_
 `blockchain.paying.wallet`, `relayer_expense_account_id` ([INT-ERP-12](integration.md#INT-ERP-12)).
 
 **Encoders and selectors (target, SPECIFIED).** The connector's `lib/eip712.py` and the portal encoders follow the
-renamed contracts: `blockchain.chain` gains `chain_uid` (the genesis hash, seeded with the chain and compared at
-activation with the RPC's block 0 and with `/v1/gateway`), and every domain the connector builds — token
+renamed contracts: `blockchain.chain` gains `chain_uid` ([NET-ALL-22](networks/README.md#NET-ALL-22): derived from the genesis hash and the
+chain id, seeded with the chain and compared at activation with the word derived from the RPC's block 0 and with `/v1/gateway`), and every domain the connector builds — token
 (`domain_name`, `domain_version`), mandate wallet, subject account — adds `salt = chain_uid`; the digest KATs are
 regenerated with it. Call-job calldata uses `mtxPayUnderMandate`, `mtxRevoke` and `mtxExecuteAsOwner`; the payment
 envelope becomes a `MetaTransfer` with `entryRef` (new typehash and KAT, `metatransfer_kat.json`) through `mtxPay` or

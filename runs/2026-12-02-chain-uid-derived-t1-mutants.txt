@@ -1,0 +1,29 @@
+# t1 mutants at commit d1ab134b7 (name | outcome | test)
+sol: tag dropped | killed | PATH=$HOME/.foundry/bin:$PATH ../../scripts/capped forge test --match-path test/common/ChainUidKat.t.sol
+sol: tag v2 | killed | PATH=$HOME/.foundry/bin:$PATH ../../scripts/capped forge test --match-path test/common/ChainUidKat.t.sol
+sol: genesis and chain id swapped | killed | PATH=$HOME/.foundry/bin:$PATH ../../scripts/capped forge test --match-path test/common/ChainUidKat.t.sol
+sol: chain id uint64 (8 bytes) | killed | PATH=$HOME/.foundry/bin:$PATH ../../scripts/capped forge test --match-path test/common/ChainUidKat.t.sol
+sol: chain id low 32 bits | killed | PATH=$HOME/.foundry/bin:$PATH ../../scripts/capped forge test --match-path test/common/ChainUidKat.t.sol
+sol: chain id low 64 bits | killed | PATH=$HOME/.foundry/bin:$PATH ../../scripts/capped forge test --match-path test/common/ChainUidKat.t.sol
+sol: abi.encode | killed | PATH=$HOME/.foundry/bin:$PATH ../../scripts/capped forge test --match-path test/common/ChainUidKat.t.sol
+sol: reader row filter | killed | PATH=$HOME/.foundry/bin:$PATH ../../scripts/capped forge test --match-path test/common/ChainUidKat.t.sol
+py: tag dropped | killed | python3 -I script/test_deploybook.py
+py: tag v2 | killed | python3 -I script/test_deploybook.py
+py: genesis and chain id swapped | killed | python3 -I script/test_deploybook.py
+py: chain id 8 bytes | killed | python3 -I script/test_deploybook.py
+py: chain id low 32 bits | killed | python3 -I script/test_deploybook.py
+py: chain id low 64 bits | killed | python3 -I script/test_deploybook.py
+py: sha3_256 for Keccak | killed | python3 -I script/test_deploybook.py
+py: reader row filter | killed | python3 -I script/test_deploybook.py
+rs: tag dropped | killed | ../../scripts/capped cargo test --test chain_uid
+rs: tag v2 | killed | ../../scripts/capped cargo test --test chain_uid
+rs: genesis and chain id swapped | killed | ../../scripts/capped cargo test --test chain_uid
+rs: raw: chain id 8 bytes | killed | ../../scripts/capped cargo test --test chain_uid
+rs: raw: chain id low 32 bits | killed | ../../scripts/capped cargo test --test chain_uid
+rs: raw: chain id low 64 bits | killed | ../../scripts/capped cargo test --test chain_uid
+rs: Sha3_256 for Keccak256 | killed | ../../scripts/capped cargo test --test chain_uid
+rs: wrapper little-endian | killed | ../../scripts/capped cargo test --test chain_uid
+rs: wrapper sign-extending | killed | ../../scripts/capped cargo test --test chain_uid
+rs: wrapper low 32 bits | killed | ../../scripts/capped cargo test --test chain_uid
+rs: reader row filter | killed | ../../scripts/capped cargo test --test chain_uid
+27 mutants, 27 killed, 0 survived (0 killed elsewhere), 0 not loaded

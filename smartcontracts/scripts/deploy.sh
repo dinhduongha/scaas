@@ -6,11 +6,11 @@
 #                            (default the RPC); TX_GAS_CAP is the book's owner-set value, used only where no cap is found, else
 #                            it must equal the probe's), UA_GEN_BOOK? (a later UARegistry generation over that book's
 #                            registry, script/DeployUAGen.s.sol, SMART_KEY_ACCOUNT_IMPL), REGISTRAR?, DEMO_SUPPLY?,
-#                            DEMO_HOLDER?, CHAIN_UID? (genesis hash from evm/chain-uids.json; defaults to blockhash(0),
-#                            which is 0 past block 256, so a long-running chain needs it), DEPLOY_SALT? (CREATE2 salt);
+#                            DEMO_HOLDER?, CHAIN_UID? (the derived word of evm/chain-uids.json, NET-ALL-22; it must equal
+#                            the word derived from the RPC's block 0 and chain id, which is its default), DEPLOY_SALT? (CREATE2 salt);
 #                            FOUNDRY_PROFILE=scaas-testnet|gnosis|celo|bsc|polygon|base (all osaka). Needs the deterministic
 #                            CREATE2 deployer on the chain (NET-EVM-05). Writes evm/deployments/<key>.json (NET-EVM-13:
-#                            the key from evm/chain-uids.json by (chain id, genesis hash); a chain not in it needs
+#                            the key from evm/chain-uids.json by the derived word of the RPC's chain id and block 0 hash; a chain not in it needs
 #                            DEPLOY_NAME=<name>-testnet | <name>-mainnet, else DEPLOY_NAME_REQUIRED before anything is
 #                            sent; the book's header first; the previous file is put back if the broadcast fails). Every chain gets the UA registry
 #                            (`ua_registry`; its EIP-2537 / bn254-G2 kinds by an eth_call precompile probe, the Zether
@@ -61,7 +61,11 @@
 #                            DEPLOY_SALT and RELEASES_JSON; an unknown label or one that is not the deploy's mode refused
 #                            by name before anything is sent (DEPLOY_SET_UNKNOWN, DEPLOY_SET_MISMATCH); the book then holds
 #                            every set of the chain under sets.<label>, its top level the default set mldsa-off
-#                            (deploybook.py set-merge); unset: one deploy, one book, as before.
+#                            (deploybook.py set-merge); unset: one deploy, one book, as before. The book already
+#                            under the chain's key (deploybook.py set-prev): this chain's, its sets are kept; this
+#                            chain's under the old word, the raw block 0 hash: BOOK_SET_CHAIN before anything is sent
+#                            (set it aside); another chain's (a reset or restarted chain has another block 0): not
+#                            merged, said in one line and left in <book>.prev until the next deploy.
 #                            Progress (owner 2026-11-15, runs never silent): short [deploy] lines on stdout: simulate
 #                            start / ok <N> txs, est gas; after each batch one line per transaction from its receipts (send
 #                            <i>/<N> <phase> <contract> gas <used> <address> tx <hash>; the phase from the plan: libraries,
@@ -142,18 +146,12 @@ case "$FAMILY" in
         # NET-EVM-13: the book by the chain's key (DEPLOY_NAME for a chain not in chain-uids.json), a named fail first
         G0="$(cast block 0 --field hash --rpc-url "$NET")"
         K="$(python3 -I script/deploybook.py key "$C" "$G0")"
+        UID0="$(python3 -I script/deploybook.py chain-uid "$G0" "$C")" # the chain's word (NET-ALL-22), the books' chainUid
         # NET-EVM-06 / NET-EVM-18: a chain profile whose fork is not amsterdam (src/chains/<key>/chain-profile.json evmFork) takes no
         # whole SCaaS set, refused by name before anything is sent; a single contract deploys there through
         # script/forkcheck.py deploy (the five checks); a key without the file is refused (FORKCHECK_PROFILE) but the reset
         # chain and a local anvil (local-…-testnet)
         python3 -I script/forkcheck.py set-gate "$K" || exit 1
-        # NET-ALL-25 (C18; review P3-1): the kinds this deploy creates, refused by name on a shared genesis before anything is
-        # sent (deploybook.py kind-check; the forge scripts repeat it where each kind is created)
-        KINDS="UARegistry"
-        [ -n "${UA_GEN_BOOK:-}" ] || KINDS="$KINDS OpenFactory"
-        case "${DEPLOY_PQCHAT:-}" in 1 | true) KINDS="$KINDS PqChat" ;; esac
-        case "${DEPLOY_PQVAULT:-}" in 1 | true) KINDS="$KINDS PqVault" ;; esac
-        for KIND in $KINDS; do python3 -I script/deploybook.py kind-check "$KIND" "$C" "$G0" >/dev/null || exit 1; done
         # deploy sets (owner 2026-11-16: option 2, one chain, two deploy sets): DEPLOY_SET names this deploy's set
         # (mldsa-off with MLDSA_PRECOMPILE=off, mldsa-on with on), refused by name before anything is sent; the book then
         # keeps every set of this chain (deploybook.py set-merge)
@@ -165,6 +163,16 @@ case "$FAMILY" in
             }
         # forge writes the JSON in the simulation, before the broadcast: keep the previous one until it succeeds
         J="deployments/$K.json"
+        # a set deploy beside this chain's book under the old word (the raw block 0 hash): BOOK_SET_CHAIN, nothing sent.
+        # The file checked is the one the set merge reads after the broadcast: the book (copied to .prev below), or
+        # with no book a .prev already there (a book set aside under that name, or left by a stopped run)
+        JP="$J"
+        [ -f "$J" ] || JP="$J.prev"
+        [ -z "$DS" ] || [ ! -f "$JP" ] || python3 -I script/deploybook.py set-prev "$JP" "$UID0" "$G0" >/dev/null ||
+            {
+                echo "[deploy] FAIL $JP refused, nothing sent"
+                exit 1
+            }
         [ -f "$J" ] && cp "$J" "$J.prev"
         # NET-EVM-11: Deploy.s.sol simulated on the RPC's fork, nothing sent (the JSON, the release list, the plan in
         # forge's dry-run file), then DeploySend.s.sol sends that plan, each transaction with an explicit gas limit
@@ -271,9 +279,13 @@ json.dump({"from": [x["from"] for x in t], "to": [x.get("to") or "0x" + "00" * 2
                 }
             say "batch $k/$NB ok: txs $((lo + 1))-$hi/$N, nonce +$(($(cast nonce --rpc-url "$NET" "$S") - N0)), $((SECONDS - tb))s"
         done
-        if [ -n "$DS" ]; then # this set beside the chain's other sets (a previous book of another chain is not kept)
-            PB=-
-            [ -f "$J.prev" ] && [ "$(python3 -I -c 'import json, sys; print(json.load(open(sys.argv[1])).get("chainUid", ""))' "$J.prev")" = "$(echo "$G0" | tr A-F a-f)" ] && PB="$J.prev"
+        if [ -n "$DS" ]; then # this set beside the chain's other sets (a previous book of another chain is not merged)
+            PB=- KEEP=
+            [ -f "$J.prev" ] && PB="$(python3 -I script/deploybook.py set-prev "$J.prev" "$UID0" "$G0")"
+            [ ! -f "$J.prev" ] || [ "$PB" != - ] || {
+                KEEP=1
+                say "the previous book is another chain's (not $UID0): its sets are not merged, the file stays in $J.prev"
+            }
             python3 -I script/deploybook.py set-merge "$J" "$PB" "$DS" "${RELEASES_JSON:-}" ||
                 {
                     say "FAIL set-merge: $J stays this deploy's book alone, the previous one in $J.prev"
@@ -285,7 +297,7 @@ json.dump({"from": [x["from"] for x in t], "to": [x.get("to") or "0x" + "00" * 2
         JW="$J"
         [ -z "${UA_GEN_BOOK:-}" ] || JW="$(ls -t "deployments/$K-ua-gen"*.json | head -n 1)"
         python3 -I script/deploybook.py add "$JW" "$TXR" && rm -f "$TXR"
-        rm -f "$J.prev"
+        [ -n "${KEEP:-}" ] || rm -f "$J.prev"
         say "ok $(python3 -I -c 'import json, sys; print(len(json.load(open(sys.argv[1]))["receipts"]))' "$AL" 2>/dev/null || echo 0) txs $((SECONDS - T0))s book $J"
         # NET-EVM-12: a remote deploy is source-verified on the chain's explorer, VERIFY_TARGET naming its config
         # (scaas-testnet, or VERIFY_EXPLORER / VERIFY_URL / VERIFY_API_KEY_ENV); chain 31337 or VERIFY_TARGET=local

@@ -16,13 +16,13 @@ release at the SCaaS testnet reset, and no release without `proofHash` is ever d
 other form. **Scope: EVM**, the only family with `OFFCHAIN` PQZ tokens; a family that gets one takes the same formats in its
 own round. Owner 2026-11-30: spec only; no build plan here. The review of 2026-11-30 (Fable, areas A, E and F) and its
 re-review (Fable R) are applied; their controller calls are C7 to C17. **The pool's dependencies** (pool spec
-[PQP-95](../superpowers/specs/2026-11-30-pqz-anonymity-pool.md#PQP-95), rows D-V1 … D-V14, and the node review's ALL-23) are applied
+[PQP-95](../superpowers/specs/2026-11-30-pqz-anonymity.md#PQP-95), rows D-V1 … D-V14, and the node review's ALL-23) are applied
 (2026-12-01); their controller calls are C18 to C25. **Scope: the service only**
 ([ARCH-POS-35](../decisions.md#ARCH-POS-35), owner 2026-12-01): the request and result formats, the checks and
 refusal codes, `202` and `retryable` as the service answers them, verdict signing, the two transports as the service
 sees them, `msig` members, security and the service's pins. Its API is the wire protocol every client calls (the SDK, a
 relayer, the node); how a client chooses, sends, sizes, assembles, retries or keeps is client side, in the pool spec
-([PQP-96](../superpowers/specs/2026-11-30-pqz-anonymity-pool.md#PQP-96) … PQP-105, OPEN); the node is specified separately in `docs/node/`.
+([PQP-96](../superpowers/specs/2026-11-30-pqz-anonymity-sdk.md#PQP-96) … PQP-105, OPEN); the node is specified separately in `docs/node/`.
 Rules moved out keep their id here as a one-line anchor.
 
 **Contents**
@@ -90,7 +90,7 @@ branch `pqz-anonymity` (the pool's PQZH relations are served by `OFFCHAIN` verif
 | C21 | A writer seals a result in the request's encoding, or in the other one when the request's would not fit VS-34's 64 KiB bucket; an outcome fitting neither finalises the record `refused` `RESULT_TOO_LARGE`, signing nothing; a later answer in an encoding that cannot carry a stored record is a delivery error, not the record (VS-34; R21-6, R22-3, R22-6) | fail closed by name; one record per request, whatever the encoding asked (D-V7) |
 | C22 | New refusals `KEY_SINK_MISMATCH` (a step-1 or step-2 statement whose sink key is not the one recomputed from the token's seed) and `POOL_DISABLED` (a pool class on a token whose pool is off) (VS-18) | PQP-62's duties, each refused by name before the proof |
 | C23 | `op.args` of a pool entry holds its statement view's arguments, named in JSON and as the typed tuple of `op.entry` in the binary form (VS-7); for ops 8–14 `op` carries `class`, `entry` and `args` only, step 1 also its `binding` (VS-1, VS-3) | one source for the view call (step 13), the context word (step 8) and the subject (step 10) |
-| C24 | The handoff check before a request signature (a wallet verifies a proof it did not make or record) is the SDK's for every class signed by `requestSig`, not only step 2 (client side since 2026-12-01: pool spec [PQP-104](../superpowers/specs/2026-11-30-pqz-anonymity-pool.md#PQP-104)) | one rule: a request signature spends the signer's quota, and a refusal never triggers re-proving (D-V10) |
+| C24 | The handoff check before a request signature (a wallet verifies a proof it did not make or record) is the SDK's for every class signed by `requestSig`, not only step 2 (client side since 2026-12-01: pool spec [PQP-104](../superpowers/specs/2026-11-30-pqz-anonymity-sdk.md#PQP-104)) | one rule: a request signature spends the signer's quota, and a refusal never triggers re-proving (D-V10) |
 | C25 | One record per request, its creation charging the subject's quota (VS-11, VS-24) | a `202` must stay fetchable (R2-4) without a per-id cap |
 
 ## 1. Model and flows
@@ -259,7 +259,7 @@ today's `valid_minutes` 1 to 60, and stated in its descriptor); else `VALID_UNTI
 60 (else `BAD_REQUEST`). `expiresAt` is at
 most `verdictValidUntil`, and `now < expiresAt ≤ now + request_max_secs` (default 600 s, stated in the descriptor), else
 `REQUEST_EXPIRED` or `REQUEST_TOO_LONG`. How a client chooses both values is client side (pool spec
-[PQP-96](../superpowers/specs/2026-11-30-pqz-anonymity-pool.md#PQP-96)).
+[PQP-96](../superpowers/specs/2026-11-30-pqz-anonymity-sdk.md#PQP-96)).
 
 <a id="VS-5"></a>**VS-5 — Bounds of a request.** With `S` the largest served statement, `P` the largest served `MAX_PROOF(id)`
 (98,304 B PQZL; 327,680 B PQZH) and `G` the largest signature object: a `UASig` as the bounded decoder admits it (two
@@ -280,7 +280,7 @@ holder: binary ≈ 2 · 83,072 + 327,680 + 3,309 + 4,096 = 501,229 B (the 512 Ki
 and only the binary form fits [estimate, the pool's statements not yet specified]. A `disclose` request arrives only
 sealed (VS-18 step 6); how a client chooses the encoding and when it refuses
 by name (`REQUEST_TOO_LARGE_FOR_SEAL`, owner Q10) is client side (pool spec
-[PQP-96](../superpowers/specs/2026-11-30-pqz-anonymity-pool.md#PQP-96)).
+[PQP-96](../superpowers/specs/2026-11-30-pqz-anonymity-sdk.md#PQP-96)).
 
 **Every registered disclosure subject fits a seal (owner Q10).** An `msig` registers only where its minimal authorizing set
 fits the registry's `verifyBudget` ([accounts.md](../contracts/accounts.md#CTR-UA-37) registration step 4: Σ of the `c`
@@ -401,7 +401,7 @@ the token's value `proofSystemId()` for every op outside the pool (step 1 includ
 (VS-3's map); a verdict built with the other id is refused by the token (`PqzVerdictMismatch(2)`). Nothing in a result
 is trusted for having come from a store or an endpoint; an unsigned refusal is a hint only. How a client checks a result
 before it uses it (its expected verdict, the signature, a WebAuthn signer's bound) is client side (pool spec
-[PQP-96](../superpowers/specs/2026-11-30-pqz-anonymity-pool.md#PQP-96)).
+[PQP-96](../superpowers/specs/2026-11-30-pqz-anonymity-sdk.md#PQP-96)).
 
 **The JSON form of a result is fixed** (D-V8, C20), so a client computes a framed result's size exactly (VS-34): keys in
 the order of VS-7's type strings, a field the outcome does not name omitted, separators `", "` and `": "` and no other
@@ -467,7 +467,7 @@ kept or published. **`404 UNKNOWN_REQUEST`** is one answer for an id
 never seen, and one past its retention (VS-21, VS-23; pending work a restart lost is
 the final `VERIFIER_FAULT`, R22-2): the error body with `code` `UNKNOWN_REQUEST` and no `retryable`; the same request sent
 again is a repeat (VS-22).
-What a client does with each answer is client side (pool spec [PQP-96](../superpowers/specs/2026-11-30-pqz-anonymity-pool.md#PQP-96)).
+What a client does with each answer is client side (pool spec [PQP-96](../superpowers/specs/2026-11-30-pqz-anonymity-sdk.md#PQP-96)).
 
 An error answered before a request object exists (VS-20: the error body alone, no `retryable`) takes its code's value above. A
 step-10 `eth_call` that the registry answers `UAVerifyGas` (a starved check, not a refused signature) is
@@ -537,7 +537,7 @@ of time. **Revocation** is a higher version: a leaked request key is replaced by
 `validFrom` now, and the verifier opens envelopes sealed to a superseded version only for `rotation_grace_secs` (default
 900, at least `request_max_secs` plus a poll), counted from the newer version's `validFrom`, or from its publication when
 that is later; then it skips them unread (VS-18 step 1). How a client stores and selects descriptors is client side
-(pool spec [PQP-96](../superpowers/specs/2026-11-30-pqz-anonymity-pool.md#PQP-96)).
+(pool spec [PQP-96](../superpowers/specs/2026-11-30-pqz-anonymity-sdk.md#PQP-96)).
 
 <a id="VS-17"></a>**VS-17 — The request key is the verifier's own.** A KEM key used for nothing else: never a CTR-UA-32 chat
 key, never an opening KEM key, never a holder's key, never the verdict signing key or derived from it. Either drawn fresh by
@@ -692,7 +692,7 @@ be `0` whatever the token's configured fee, else `FEE_WORD_MISMATCH` (R1-5, R2-3
 chain by whoever requests (pool PQP-61). A verifier whose fee is 0 serves the same.
 
 <a id="VS-26"></a>**VS-26 — Outside this spec.** Client side: pool spec
-[PQP-97](../superpowers/specs/2026-11-30-pqz-anonymity-pool.md#PQP-97) (moved 2026-12-01, ARCH-POS-35).
+[PQP-97](../superpowers/specs/2026-11-30-pqz-anonymity-sdk.md#PQP-97) (moved 2026-12-01, ARCH-POS-35).
 
 ## 7. Transport 2: an external store
 
@@ -714,7 +714,7 @@ secret in the file). **Where a writer answers:**
 
 A refusal before the authentication follows from fields anyone can set, so writing it would let a flooder buy permanent or
 paid rows with junk envelopes. Which stores a client puts into and reads from is client side (pool spec
-[PQP-96](../superpowers/specs/2026-11-30-pqz-anonymity-pool.md#PQP-96)). A verifier polls every
+[PQP-96](../superpowers/specs/2026-11-30-pqz-anonymity-sdk.md#PQP-96)). A verifier polls every
 store in its list. A store's answer is never mixed into another's: rows are bytes, checked by their reader.
 
 <a id="VS-32"></a>**VS-32 — The request row.** A clear header and a sealed body:
@@ -781,7 +781,7 @@ create-if-absent and idempotent (the same row again is answered as stored), and 
 every final record not yet published before it takes new work.
 
 How a client sizes a request and a result against a path before it counts a signer is client side: pool spec
-[PQP-98](../superpowers/specs/2026-11-30-pqz-anonymity-pool.md#PQP-98).
+[PQP-98](../superpowers/specs/2026-11-30-pqz-anonymity-sdk.md#PQP-98).
 
 <a id="VS-35"></a>**VS-35 — An envelope that does not open is dropped.** No refusal is written for it (there is no reply
 secret to write under) and nothing about it is signalled: ARCH-POS-13's Change on the KEM holds (the sender already knows
@@ -954,7 +954,7 @@ each member it is sent to receives the same request (one `verdictValidUntil`), w
 (VS-12), direct
 at the member's endpoints or as one sealed row addressed to that member (its descriptor's key, `memberIndex` = its
 slot, VS-15), and checks it on its own (VS-51). Which members a client asks is client side (pool spec
-[PQP-96](../superpowers/specs/2026-11-30-pqz-anonymity-pool.md#PQP-96); R12-9).
+[PQP-96](../superpowers/specs/2026-11-30-pqz-anonymity-sdk.md#PQP-96); R12-9).
 
 <a id="VS-51"></a>**VS-51 — A member's part.** A member runs every check of §5 on its own (its own RPC list and policy), then
 signs as the registry's `msig` arm verifies a member: over `md = memberDigest(verifier, uaMessage(MSIG, PURPOSE_PQZ_VERDICT,
@@ -964,10 +964,10 @@ result is `outcome: "part"` with `part: {index, members: [], sig}`. The member s
 part.
 
 <a id="VS-52"></a>**VS-52 — Outside this spec.** Client side: pool spec
-[PQP-99](../superpowers/specs/2026-11-30-pqz-anonymity-pool.md#PQP-99) (moved 2026-12-01, ARCH-POS-35).
+[PQP-99](../superpowers/specs/2026-11-30-pqz-anonymity-sdk.md#PQP-99) (moved 2026-12-01, ARCH-POS-35).
 
 <a id="VS-53"></a>**VS-53 — Outside this spec.** Client side: pool spec
-[PQP-100](../superpowers/specs/2026-11-30-pqz-anonymity-pool.md#PQP-100) (moved 2026-12-01, ARCH-POS-35).
+[PQP-100](../superpowers/specs/2026-11-30-pqz-anonymity-sdk.md#PQP-100) (moved 2026-12-01, ARCH-POS-35).
 
 <a id="VS-54"></a>**VS-54 — Member key rotation.** A member's KEM key rotates by a new descriptor version, with no chain write.
 A member's **signing** key does not rotate in place: a derived member's id comes from its key, so a new signing key is a new
@@ -1039,19 +1039,19 @@ refuse or delay (the trust model of spec 3f §2, unchanged).
 ## 10. Outside this spec
 
 <a id="VS-70"></a>**VS-70 — Outside this spec.** Client side: pool spec
-[PQP-101](../superpowers/specs/2026-11-30-pqz-anonymity-pool.md#PQP-101) (moved 2026-12-01, ARCH-POS-35).
+[PQP-101](../superpowers/specs/2026-11-30-pqz-anonymity-sdk.md#PQP-101) (moved 2026-12-01, ARCH-POS-35).
 
 <a id="VS-71"></a>**VS-71 — Outside this spec.** Client side: pool spec
-[PQP-102](../superpowers/specs/2026-11-30-pqz-anonymity-pool.md#PQP-102) (moved 2026-12-01, ARCH-POS-35).
+[PQP-102](../superpowers/specs/2026-11-30-pqz-anonymity-sdk.md#PQP-102) (moved 2026-12-01, ARCH-POS-35).
 
 <a id="VS-72"></a>**VS-72 — Outside this spec.** Client side: pool spec
-[PQP-103](../superpowers/specs/2026-11-30-pqz-anonymity-pool.md#PQP-103) (moved 2026-12-01, ARCH-POS-35).
+[PQP-103](../superpowers/specs/2026-11-30-pqz-anonymity-sdk.md#PQP-103) (moved 2026-12-01, ARCH-POS-35).
 
 <a id="VS-73"></a>**VS-73 — Outside this spec.** Client side: pool spec
-[PQP-104](../superpowers/specs/2026-11-30-pqz-anonymity-pool.md#PQP-104) (moved 2026-12-01, ARCH-POS-35).
+[PQP-104](../superpowers/specs/2026-11-30-pqz-anonymity-sdk.md#PQP-104) (moved 2026-12-01, ARCH-POS-35).
 
 <a id="VS-74"></a>**VS-74 — Outside this spec.** Client side: pool spec
-[PQP-105](../superpowers/specs/2026-11-30-pqz-anonymity-pool.md#PQP-105) (moved 2026-12-01, ARCH-POS-35).
+[PQP-105](../superpowers/specs/2026-11-30-pqz-anonymity-sdk.md#PQP-105) (moved 2026-12-01, ARCH-POS-35).
 
 ## 11. Vectors
 

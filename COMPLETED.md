@@ -351,6 +351,20 @@ chainId 9000 → **7622**; `PqzToken` implements `IERC20MetaTx` (PQZ rev 1.4 R28
   - traceability (with the Odoo MRP example);
   - off-chain ledger backends (§11, the owner's backend-service direction).
 
+### Done 2026-12-02 to 2026-12-03 (branch `chain-uid-derived`, plan `docs/superpowers/plans/2026-12-02-chain-uid-derived.md` T1–T9; all code UNAUDITED)
+
+- **NET-ALL-22, the EVM word:** `chain_uid = keccak256("scaas.chain-uid.v1" ‖ genesisHash ‖ uint256(chainId))` in
+  `ChainUid.sol`, `deploybook.py`, `ua-rs`, the KAT `smartcontracts/vectors/chainuid/chain_uid.json` (T1); the deploy scripts,
+  `configureChain` and the `chain-uids.json` table (T2, T3); `scaas-rpc`'s pool and the node's start checks with
+  `CHAIN_UID_RAW` and `CHAIN_PAIR_TAKEN` (T4); `zether-prover`'s reader (T5); every client fixture on the derived word, the
+  SDK's test-only checkpoint opener under `test-fixtures` (T6).
+- **NET-ALL-22, the non-EVM word (T7a):** `chain_uid_raw(sha256(label ‖ 0x00 ‖ identity), 0)` in `ua-rs`
+  (`chain_uid_family`), `deploybook.py chain-uid-family` and the KAT's `family` section; the SDK's `FamilyParams` names the
+  identity for Soroban, Solana, NEAR and Algorand and `Sdk::open` refuses another word, a profile without its params and one
+  word in two profiles; bindings regenerated.
+- **Not built:** T7b (Sui, Cosmos, Aptos, GRAM) stopped at its first step, no local TON Center v2 serves `init` (Cosmos's
+  first-block read confirmed); T8 confirmed no family contract or vector change.
+
 ## From HANDOFF.md
 
 ### Session 2026-10-19 (afternoon; PQZL v3 fix merged) — resume here

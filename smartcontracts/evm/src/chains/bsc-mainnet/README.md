@@ -1,7 +1,7 @@
 # BNB Smart Chain (`bsc-mainnet`)
 
-Public EVM mainnet. Row `bsc-mainnet` of [`chain-uids.json`](../../../chain-uids.json): chain id **56**, chain_uid
-`0x0d21840abff46b96c84b2ac9e10e4f5cdaeb5693cb665db62a2f3b02d2d57b5b`, network `mainnet`. A chain is (chainId, chain_uid) (NET-ALL-22).
+Public EVM mainnet. Row `bsc-mainnet` of [`chain-uids.json`](../../../chain-uids.json): chain id **56**, genesis hash
+`0x0d21840abff46b96c84b2ac9e10e4f5cdaeb5693cb665db62a2f3b02d2d57b5b`, chain_uid `0x1e2ccf656f19030c4ac753a31930a8213e5fd30ca926d3bc1cbdecbb566b1142` (derived, NET-ALL-22), network `mainnet`.
 
 **EVM tier** ([NET-EVM-20](../../../../../docs/networks/evm.md#NET-EVM-20), owner 2026-11-26): Tier 2: deployable once the chain raises its code size. Named by the owner; Mendel = Osaka, runtime 24,576 B, until its Glamsterdam fork.
 

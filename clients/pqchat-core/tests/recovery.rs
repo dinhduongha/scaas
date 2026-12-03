@@ -106,7 +106,7 @@ fn session_at(w: &World, contract: &str, e: &Epoch, home: &str, sig_hash: &str) 
         .iter()
         .map(|m| json!({"ua": m.ua, "keyId": m.key_id.to_string(), "via": m.via}))
         .collect();
-    let s = json!({"creator": e.author, "nonce": e.nonce.to_string(), "homeChain": hex(&[7; 32]),
+    let s = json!({"creator": e.author, "nonce": e.nonce.to_string(), "homeChain": common::sdk::uid(),
         "homeChatContract": home, "groupMode": "0", "pathRefreshBound": "0", "confirmTag": format!("0x{}", "00".repeat(32)), "admins": e.admins, "members": members, "wrapHashes": e.wrap_hashes,
         "sealedInfo": hex(&e.sealed_info)});
     w.net.answer(
@@ -407,8 +407,7 @@ async fn open_skips_an_unservable_chain_store() {
         .unwrap()
         .invited
         .insert(BOB.into());
-    let other =
-        json!({"kind": "chainstore", "chainId": "1", "chainUid": hex(&[7; 32]), "contract": STORE});
+    let other = json!({"kind": "chainstore", "chainId": "1", "chainUid": common::sdk::uid(), "contract": STORE});
     let s = found_one(&w, vec![room_entry(&room), other]).await;
     for c in 1..3 {
         server.post_as(

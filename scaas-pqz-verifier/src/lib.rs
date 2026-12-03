@@ -116,7 +116,8 @@ pub struct Config {
     pub rpc_urls: Vec<String>,
     /// the chain served; every RPC endpoint must answer it at start, every request must name it
     pub chain_id: u64,
-    /// the chain's `chainUid` (the salt of the token's and the registry's EIP-712 domains)
+    /// the chain's `chainUid`: the word derived from its block 0 hash and `chain_id` (NET-ALL-22), the salt of the token's and
+    /// the registry's EIP-712 domains
     pub chain_uid: B256,
     /// the UA registry every served token names in its code
     pub registry: Address,
@@ -433,8 +434,8 @@ impl Replay {
     }
 }
 
-/// The verifier's nodes as the crate's pool reads them: identity checked at start (`Rpc::connect_pinned`: `eth_chainId` and block
-/// 0 against the pinned `chain_uid`, T13 S11).
+/// The verifier's nodes as the crate's pool reads them: identity checked at start (`Rpc::connect_pinned`: `eth_chainId`, and the
+/// word block 0 derives against the pinned `chain_uid`, NET-ALL-22, T13 S11).
 struct Nodes<'a>(&'a dyn Chain);
 
 fn node_failure(i: usize, e: ChainError) -> scaas_rpc::EndpointFailure {

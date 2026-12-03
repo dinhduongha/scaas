@@ -94,6 +94,8 @@ fn exported_async() -> BTreeSet<(String, String)> {
         ("Vault", "import_key_locked"),
         // user-profiles plan W7: bound as the free `user_profiles_new` (its keychain and authenticator foreign)
         ("UserProfiles", "new"),
+        // chain-uid-derived T6: feature `test-fixtures`, the debug-build tests' checkpoint opener, never a binding call
+        ("Sdk", "open_with_checkpoints"),
     ];
     exported(true)
         .into_iter()

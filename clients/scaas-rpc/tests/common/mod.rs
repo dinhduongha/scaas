@@ -21,6 +21,12 @@ pub fn genesis() -> B256 {
     B256::repeat_byte(0x60)
 }
 
+/// The fake chain 296's `chain_uid`: the word derived from [`genesis`] and chain id 296 (NET-ALL-22), what a pool pins.
+#[allow(dead_code)] // not every test binary pins
+pub fn uid() -> B256 {
+    B256::from(scaas_ua::chain_uid(&genesis().0, 296))
+}
+
 /// The URL of an app on 127.0.0.1:0.
 pub async fn serve(app: axum::Router) -> String {
     let l = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();

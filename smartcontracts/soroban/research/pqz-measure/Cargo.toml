@@ -1,0 +1,61 @@
+# SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
+# Research harness (docs/research/2026-12-03-soroban-pqz-measure.md): the pqzl Rust verifier inside a Soroban contract at
+# Protocol 30, measured by the host's cost model. Its own workspace, never deployed outside a local network.
+[package]
+name = "pqz-measure"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.100.1"
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+doctest = false
+
+[dependencies]
+# NET-SOR-24: the contracts' SDK release; `alloc`: the SDK's bump allocator (pqzl is no_std + alloc)
+soroban-sdk = { version = "=30.0.0", features = ["alloc"] }
+# the production verifier's features (pqz-ffi verifies with verify_fast: feature sv); one set per build
+pqzl = { path = "../../../../pqz-core/pqzl/rust", default-features = false, features = ["sv"] }
+
+[dev-dependencies]
+soroban-sdk = { version = "=30.0.0", features = ["testutils"] }
+serde_json = "1"
+ml-dsa = { version = "=0.1.2", default-features = false, features = ["alloc"] }
+
+[features]
+default = ["set-n2304-kmax4096"]
+set-n2048-kmax1024 = ["pqzl/set-n2048-kmax1024"]
+set-n2304-kmax4096 = ["pqzl/set-n2304-kmax4096"]
+set-n2560-kmax16384 = ["pqzl/set-n2560-kmax16384"]
+set-n2816-kmax65536 = ["pqzl/set-n2816-kmax65536"]
+# the generic verifier (Ctx::verify) besides verify_fast: a second build, over the contract size limit
+generic = []
+
+[workspace]
+
+# = smartcontracts/soroban/Cargo.toml's release profile (the contracts' wasm)
+[profile.release]
+opt-level = "z"
+overflow-checks = true
+debug = 0
+strip = "symbols"
+debug-assertions = false
+panic = "abort"
+codegen-units = 1
+lto = true
+
+# the same with pqzl at opt-level 3 (speed against size)
+[profile.release-o3]
+inherits = "release"
+
+[profile.release-o3.package.pqzl]
+opt-level = 3
+
+# the native test host: optimised (wasmi runs hundreds of millions of instructions), no LTO (link time)
+[profile.measure]
+inherits = "release"
+panic = "unwind"
+lto = false
+codegen-units = 16
+debug-assertions = true

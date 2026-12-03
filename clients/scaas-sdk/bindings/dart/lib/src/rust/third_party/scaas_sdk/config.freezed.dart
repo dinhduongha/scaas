@@ -56,15 +56,18 @@ extension FamilyParamsPatterns on FamilyParams {
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeMap<TResult extends Object?>({TResult Function( FamilyParams_Cosmos value)?  cosmos,TResult Function( FamilyParams_Aptos value)?  aptos,TResult Function( FamilyParams_Solana value)?  solana,TResult Function( FamilyParams_Soroban value)?  soroban,TResult Function( FamilyParams_Sui value)?  sui,TResult Function( FamilyParams_Substrate value)?  substrate,required TResult orElse(),}){
+@optionalTypeArgs TResult maybeMap<TResult extends Object?>({TResult Function( FamilyParams_Cosmos value)?  cosmos,TResult Function( FamilyParams_Aptos value)?  aptos,TResult Function( FamilyParams_Solana value)?  solana,TResult Function( FamilyParams_Soroban value)?  soroban,TResult Function( FamilyParams_Near value)?  near,TResult Function( FamilyParams_Algorand value)?  algorand,TResult Function( FamilyParams_Sui value)?  sui,TResult Function( FamilyParams_Ton value)?  ton,TResult Function( FamilyParams_Substrate value)?  substrate,required TResult orElse(),}){
 final _that = this;
 switch (_that) {
 case FamilyParams_Cosmos() when cosmos != null:
 return cosmos(_that);case FamilyParams_Aptos() when aptos != null:
 return aptos(_that);case FamilyParams_Solana() when solana != null:
 return solana(_that);case FamilyParams_Soroban() when soroban != null:
-return soroban(_that);case FamilyParams_Sui() when sui != null:
-return sui(_that);case FamilyParams_Substrate() when substrate != null:
+return soroban(_that);case FamilyParams_Near() when near != null:
+return near(_that);case FamilyParams_Algorand() when algorand != null:
+return algorand(_that);case FamilyParams_Sui() when sui != null:
+return sui(_that);case FamilyParams_Ton() when ton != null:
+return ton(_that);case FamilyParams_Substrate() when substrate != null:
 return substrate(_that);case _:
   return orElse();
 
@@ -83,15 +86,18 @@ return substrate(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult map<TResult extends Object?>({required TResult Function( FamilyParams_Cosmos value)  cosmos,required TResult Function( FamilyParams_Aptos value)  aptos,required TResult Function( FamilyParams_Solana value)  solana,required TResult Function( FamilyParams_Soroban value)  soroban,required TResult Function( FamilyParams_Sui value)  sui,required TResult Function( FamilyParams_Substrate value)  substrate,}){
+@optionalTypeArgs TResult map<TResult extends Object?>({required TResult Function( FamilyParams_Cosmos value)  cosmos,required TResult Function( FamilyParams_Aptos value)  aptos,required TResult Function( FamilyParams_Solana value)  solana,required TResult Function( FamilyParams_Soroban value)  soroban,required TResult Function( FamilyParams_Near value)  near,required TResult Function( FamilyParams_Algorand value)  algorand,required TResult Function( FamilyParams_Sui value)  sui,required TResult Function( FamilyParams_Ton value)  ton,required TResult Function( FamilyParams_Substrate value)  substrate,}){
 final _that = this;
 switch (_that) {
 case FamilyParams_Cosmos():
 return cosmos(_that);case FamilyParams_Aptos():
 return aptos(_that);case FamilyParams_Solana():
 return solana(_that);case FamilyParams_Soroban():
-return soroban(_that);case FamilyParams_Sui():
-return sui(_that);case FamilyParams_Substrate():
+return soroban(_that);case FamilyParams_Near():
+return near(_that);case FamilyParams_Algorand():
+return algorand(_that);case FamilyParams_Sui():
+return sui(_that);case FamilyParams_Ton():
+return ton(_that);case FamilyParams_Substrate():
 return substrate(_that);}
 }
 /// A variant of `map` that fallback to returning `null`.
@@ -106,15 +112,18 @@ return substrate(_that);}
 /// }
 /// ```
 
-@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>({TResult? Function( FamilyParams_Cosmos value)?  cosmos,TResult? Function( FamilyParams_Aptos value)?  aptos,TResult? Function( FamilyParams_Solana value)?  solana,TResult? Function( FamilyParams_Soroban value)?  soroban,TResult? Function( FamilyParams_Sui value)?  sui,TResult? Function( FamilyParams_Substrate value)?  substrate,}){
+@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>({TResult? Function( FamilyParams_Cosmos value)?  cosmos,TResult? Function( FamilyParams_Aptos value)?  aptos,TResult? Function( FamilyParams_Solana value)?  solana,TResult? Function( FamilyParams_Soroban value)?  soroban,TResult? Function( FamilyParams_Near value)?  near,TResult? Function( FamilyParams_Algorand value)?  algorand,TResult? Function( FamilyParams_Sui value)?  sui,TResult? Function( FamilyParams_Ton value)?  ton,TResult? Function( FamilyParams_Substrate value)?  substrate,}){
 final _that = this;
 switch (_that) {
 case FamilyParams_Cosmos() when cosmos != null:
 return cosmos(_that);case FamilyParams_Aptos() when aptos != null:
 return aptos(_that);case FamilyParams_Solana() when solana != null:
 return solana(_that);case FamilyParams_Soroban() when soroban != null:
-return soroban(_that);case FamilyParams_Sui() when sui != null:
-return sui(_that);case FamilyParams_Substrate() when substrate != null:
+return soroban(_that);case FamilyParams_Near() when near != null:
+return near(_that);case FamilyParams_Algorand() when algorand != null:
+return algorand(_that);case FamilyParams_Sui() when sui != null:
+return sui(_that);case FamilyParams_Ton() when ton != null:
+return ton(_that);case FamilyParams_Substrate() when substrate != null:
 return substrate(_that);case _:
   return null;
 
@@ -132,14 +141,17 @@ return substrate(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function( String chainId,  List<EndpointConfig> rest,  Policy restPolicy,  String denom,  String prefix)?  cosmos,TResult Function( int chainId,  String package)?  aptos,TResult Function( String program)?  solana,TResult Function( String passphrase,  String xlmSac)?  soroban,TResult Function( List<EndpointConfig> graphql,  Policy graphqlPolicy)?  sui,TResult Function( List<EndpointConfig> rpc,  Policy rpcPolicy,  String genesis,  int ss58Prefix)?  substrate,required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function( String chainId,  List<EndpointConfig> rest,  Policy restPolicy,  String denom,  String prefix,  String genesis,  BigInt initialHeight)?  cosmos,TResult Function( int chainId,  String package)?  aptos,TResult Function( String program,  String genesis)?  solana,TResult Function( String passphrase,  String xlmSac)?  soroban,TResult Function( String genesis)?  near,TResult Function( String genesis)?  algorand,TResult Function( List<EndpointConfig> graphql,  Policy graphqlPolicy,  String genesisCheckpoint)?  sui,TResult Function( String zeroStateRoot,  String zeroStateFile)?  ton,TResult Function( List<EndpointConfig> rpc,  Policy rpcPolicy,  String genesis,  int ss58Prefix)?  substrate,required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case FamilyParams_Cosmos() when cosmos != null:
-return cosmos(_that.chainId,_that.rest,_that.restPolicy,_that.denom,_that.prefix);case FamilyParams_Aptos() when aptos != null:
+return cosmos(_that.chainId,_that.rest,_that.restPolicy,_that.denom,_that.prefix,_that.genesis,_that.initialHeight);case FamilyParams_Aptos() when aptos != null:
 return aptos(_that.chainId,_that.package);case FamilyParams_Solana() when solana != null:
-return solana(_that.program);case FamilyParams_Soroban() when soroban != null:
-return soroban(_that.passphrase,_that.xlmSac);case FamilyParams_Sui() when sui != null:
-return sui(_that.graphql,_that.graphqlPolicy);case FamilyParams_Substrate() when substrate != null:
+return solana(_that.program,_that.genesis);case FamilyParams_Soroban() when soroban != null:
+return soroban(_that.passphrase,_that.xlmSac);case FamilyParams_Near() when near != null:
+return near(_that.genesis);case FamilyParams_Algorand() when algorand != null:
+return algorand(_that.genesis);case FamilyParams_Sui() when sui != null:
+return sui(_that.graphql,_that.graphqlPolicy,_that.genesisCheckpoint);case FamilyParams_Ton() when ton != null:
+return ton(_that.zeroStateRoot,_that.zeroStateFile);case FamilyParams_Substrate() when substrate != null:
 return substrate(_that.rpc,_that.rpcPolicy,_that.genesis,_that.ss58Prefix);case _:
   return orElse();
 
@@ -158,14 +170,17 @@ return substrate(_that.rpc,_that.rpcPolicy,_that.genesis,_that.ss58Prefix);case 
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function( String chainId,  List<EndpointConfig> rest,  Policy restPolicy,  String denom,  String prefix)  cosmos,required TResult Function( int chainId,  String package)  aptos,required TResult Function( String program)  solana,required TResult Function( String passphrase,  String xlmSac)  soroban,required TResult Function( List<EndpointConfig> graphql,  Policy graphqlPolicy)  sui,required TResult Function( List<EndpointConfig> rpc,  Policy rpcPolicy,  String genesis,  int ss58Prefix)  substrate,}) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function( String chainId,  List<EndpointConfig> rest,  Policy restPolicy,  String denom,  String prefix,  String genesis,  BigInt initialHeight)  cosmos,required TResult Function( int chainId,  String package)  aptos,required TResult Function( String program,  String genesis)  solana,required TResult Function( String passphrase,  String xlmSac)  soroban,required TResult Function( String genesis)  near,required TResult Function( String genesis)  algorand,required TResult Function( List<EndpointConfig> graphql,  Policy graphqlPolicy,  String genesisCheckpoint)  sui,required TResult Function( String zeroStateRoot,  String zeroStateFile)  ton,required TResult Function( List<EndpointConfig> rpc,  Policy rpcPolicy,  String genesis,  int ss58Prefix)  substrate,}) {final _that = this;
 switch (_that) {
 case FamilyParams_Cosmos():
-return cosmos(_that.chainId,_that.rest,_that.restPolicy,_that.denom,_that.prefix);case FamilyParams_Aptos():
+return cosmos(_that.chainId,_that.rest,_that.restPolicy,_that.denom,_that.prefix,_that.genesis,_that.initialHeight);case FamilyParams_Aptos():
 return aptos(_that.chainId,_that.package);case FamilyParams_Solana():
-return solana(_that.program);case FamilyParams_Soroban():
-return soroban(_that.passphrase,_that.xlmSac);case FamilyParams_Sui():
-return sui(_that.graphql,_that.graphqlPolicy);case FamilyParams_Substrate():
+return solana(_that.program,_that.genesis);case FamilyParams_Soroban():
+return soroban(_that.passphrase,_that.xlmSac);case FamilyParams_Near():
+return near(_that.genesis);case FamilyParams_Algorand():
+return algorand(_that.genesis);case FamilyParams_Sui():
+return sui(_that.graphql,_that.graphqlPolicy,_that.genesisCheckpoint);case FamilyParams_Ton():
+return ton(_that.zeroStateRoot,_that.zeroStateFile);case FamilyParams_Substrate():
 return substrate(_that.rpc,_that.rpcPolicy,_that.genesis,_that.ss58Prefix);}
 }
 /// A variant of `when` that fallback to returning `null`
@@ -180,14 +195,17 @@ return substrate(_that.rpc,_that.rpcPolicy,_that.genesis,_that.ss58Prefix);}
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function( String chainId,  List<EndpointConfig> rest,  Policy restPolicy,  String denom,  String prefix)?  cosmos,TResult? Function( int chainId,  String package)?  aptos,TResult? Function( String program)?  solana,TResult? Function( String passphrase,  String xlmSac)?  soroban,TResult? Function( List<EndpointConfig> graphql,  Policy graphqlPolicy)?  sui,TResult? Function( List<EndpointConfig> rpc,  Policy rpcPolicy,  String genesis,  int ss58Prefix)?  substrate,}) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function( String chainId,  List<EndpointConfig> rest,  Policy restPolicy,  String denom,  String prefix,  String genesis,  BigInt initialHeight)?  cosmos,TResult? Function( int chainId,  String package)?  aptos,TResult? Function( String program,  String genesis)?  solana,TResult? Function( String passphrase,  String xlmSac)?  soroban,TResult? Function( String genesis)?  near,TResult? Function( String genesis)?  algorand,TResult? Function( List<EndpointConfig> graphql,  Policy graphqlPolicy,  String genesisCheckpoint)?  sui,TResult? Function( String zeroStateRoot,  String zeroStateFile)?  ton,TResult? Function( List<EndpointConfig> rpc,  Policy rpcPolicy,  String genesis,  int ss58Prefix)?  substrate,}) {final _that = this;
 switch (_that) {
 case FamilyParams_Cosmos() when cosmos != null:
-return cosmos(_that.chainId,_that.rest,_that.restPolicy,_that.denom,_that.prefix);case FamilyParams_Aptos() when aptos != null:
+return cosmos(_that.chainId,_that.rest,_that.restPolicy,_that.denom,_that.prefix,_that.genesis,_that.initialHeight);case FamilyParams_Aptos() when aptos != null:
 return aptos(_that.chainId,_that.package);case FamilyParams_Solana() when solana != null:
-return solana(_that.program);case FamilyParams_Soroban() when soroban != null:
-return soroban(_that.passphrase,_that.xlmSac);case FamilyParams_Sui() when sui != null:
-return sui(_that.graphql,_that.graphqlPolicy);case FamilyParams_Substrate() when substrate != null:
+return solana(_that.program,_that.genesis);case FamilyParams_Soroban() when soroban != null:
+return soroban(_that.passphrase,_that.xlmSac);case FamilyParams_Near() when near != null:
+return near(_that.genesis);case FamilyParams_Algorand() when algorand != null:
+return algorand(_that.genesis);case FamilyParams_Sui() when sui != null:
+return sui(_that.graphql,_that.graphqlPolicy,_that.genesisCheckpoint);case FamilyParams_Ton() when ton != null:
+return ton(_that.zeroStateRoot,_that.zeroStateFile);case FamilyParams_Substrate() when substrate != null:
 return substrate(_that.rpc,_that.rpcPolicy,_that.genesis,_that.ss58Prefix);case _:
   return null;
 
@@ -200,7 +218,7 @@ return substrate(_that.rpc,_that.rpcPolicy,_that.genesis,_that.ss58Prefix);case 
 
 
 class FamilyParams_Cosmos extends FamilyParams {
-  const FamilyParams_Cosmos({required this.chainId, required  List<EndpointConfig> rest, required this.restPolicy, required this.denom, required this.prefix}): _rest = rest,super._();
+  const FamilyParams_Cosmos({required this.chainId, required  List<EndpointConfig> rest, required this.restPolicy, required this.denom, required this.prefix, required this.genesis, required this.initialHeight}): _rest = rest,super._();
   
 
  final  String chainId;
@@ -214,6 +232,8 @@ class FamilyParams_Cosmos extends FamilyParams {
  final  Policy restPolicy;
  final  String denom;
  final  String prefix;
+ final  String genesis;
+ final  BigInt initialHeight;
 
 /// Create a copy of FamilyParams
 /// with the given fields replaced by the non-null parameter values.
@@ -225,18 +245,18 @@ $FamilyParams_CosmosCopyWith<FamilyParams_Cosmos> get copyWith => _$FamilyParams
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is FamilyParams_Cosmos&&(identical(other.chainId, chainId) || other.chainId == chainId)&&const DeepCollectionEquality().equals(other.rest, _rest)&&(identical(other.restPolicy, restPolicy) || other.restPolicy == restPolicy)&&(identical(other.denom, denom) || other.denom == denom)&&(identical(other.prefix, prefix) || other.prefix == prefix));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is FamilyParams_Cosmos&&(identical(other.chainId, chainId) || other.chainId == chainId)&&const DeepCollectionEquality().equals(other.rest, _rest)&&(identical(other.restPolicy, restPolicy) || other.restPolicy == restPolicy)&&(identical(other.denom, denom) || other.denom == denom)&&(identical(other.prefix, prefix) || other.prefix == prefix)&&(identical(other.genesis, genesis) || other.genesis == genesis)&&(identical(other.initialHeight, initialHeight) || other.initialHeight == initialHeight));
 }
 
 
 @override
 int get hashCode {
-    return Object.hash(runtimeType,chainId,const DeepCollectionEquality().hash(_rest),restPolicy,denom,prefix);
+    return Object.hash(runtimeType,chainId,const DeepCollectionEquality().hash(_rest),restPolicy,denom,prefix,genesis,initialHeight);
 }
 
 @override
 String toString() {
-    return 'FamilyParams.cosmos(chainId: $chainId, rest: $rest, restPolicy: $restPolicy, denom: $denom, prefix: $prefix)';
+    return 'FamilyParams.cosmos(chainId: $chainId, rest: $rest, restPolicy: $restPolicy, denom: $denom, prefix: $prefix, genesis: $genesis, initialHeight: $initialHeight)';
 }
 
 
@@ -247,7 +267,7 @@ abstract mixin class $FamilyParams_CosmosCopyWith<$Res> implements $FamilyParams
   factory $FamilyParams_CosmosCopyWith(FamilyParams_Cosmos value, $Res Function(FamilyParams_Cosmos) _then) = _$FamilyParams_CosmosCopyWithImpl;
 @useResult
 $Res call({
- String chainId, List<EndpointConfig> rest, Policy restPolicy, String denom, String prefix
+ String chainId, List<EndpointConfig> rest, Policy restPolicy, String denom, String prefix, String genesis, BigInt initialHeight
 });
 
 
@@ -264,14 +284,16 @@ class _$FamilyParams_CosmosCopyWithImpl<$Res>
 
 /// Create a copy of FamilyParams
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') $Res call({Object? chainId = null,Object? rest = null,Object? restPolicy = null,Object? denom = null,Object? prefix = null,}) {
+@pragma('vm:prefer-inline') $Res call({Object? chainId = null,Object? rest = null,Object? restPolicy = null,Object? denom = null,Object? prefix = null,Object? genesis = null,Object? initialHeight = null,}) {
   return _then(FamilyParams_Cosmos(
 chainId: null == chainId ? _self.chainId : chainId // ignore: cast_nullable_to_non_nullable
 as String,rest: null == rest ? _self._rest : rest // ignore: cast_nullable_to_non_nullable
 as List<EndpointConfig>,restPolicy: null == restPolicy ? _self.restPolicy : restPolicy // ignore: cast_nullable_to_non_nullable
 as Policy,denom: null == denom ? _self.denom : denom // ignore: cast_nullable_to_non_nullable
 as String,prefix: null == prefix ? _self.prefix : prefix // ignore: cast_nullable_to_non_nullable
-as String,
+as String,genesis: null == genesis ? _self.genesis : genesis // ignore: cast_nullable_to_non_nullable
+as String,initialHeight: null == initialHeight ? _self.initialHeight : initialHeight // ignore: cast_nullable_to_non_nullable
+as BigInt,
   ));
 }
 
@@ -352,10 +374,11 @@ as String,
 
 
 class FamilyParams_Solana extends FamilyParams {
-  const FamilyParams_Solana({required this.program}): super._();
+  const FamilyParams_Solana({required this.program, required this.genesis}): super._();
   
 
  final  String program;
+ final  String genesis;
 
 /// Create a copy of FamilyParams
 /// with the given fields replaced by the non-null parameter values.
@@ -367,18 +390,18 @@ $FamilyParams_SolanaCopyWith<FamilyParams_Solana> get copyWith => _$FamilyParams
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is FamilyParams_Solana&&(identical(other.program, program) || other.program == program));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is FamilyParams_Solana&&(identical(other.program, program) || other.program == program)&&(identical(other.genesis, genesis) || other.genesis == genesis));
 }
 
 
 @override
 int get hashCode {
-    return Object.hash(runtimeType,program);
+    return Object.hash(runtimeType,program,genesis);
 }
 
 @override
 String toString() {
-    return 'FamilyParams.solana(program: $program)';
+    return 'FamilyParams.solana(program: $program, genesis: $genesis)';
 }
 
 
@@ -389,7 +412,7 @@ abstract mixin class $FamilyParams_SolanaCopyWith<$Res> implements $FamilyParams
   factory $FamilyParams_SolanaCopyWith(FamilyParams_Solana value, $Res Function(FamilyParams_Solana) _then) = _$FamilyParams_SolanaCopyWithImpl;
 @useResult
 $Res call({
- String program
+ String program, String genesis
 });
 
 
@@ -406,9 +429,10 @@ class _$FamilyParams_SolanaCopyWithImpl<$Res>
 
 /// Create a copy of FamilyParams
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') $Res call({Object? program = null,}) {
+@pragma('vm:prefer-inline') $Res call({Object? program = null,Object? genesis = null,}) {
   return _then(FamilyParams_Solana(
 program: null == program ? _self.program : program // ignore: cast_nullable_to_non_nullable
+as String,genesis: null == genesis ? _self.genesis : genesis // ignore: cast_nullable_to_non_nullable
 as String,
   ));
 }
@@ -489,8 +513,144 @@ as String,
 /// @nodoc
 
 
+class FamilyParams_Near extends FamilyParams {
+  const FamilyParams_Near({required this.genesis}): super._();
+  
+
+ final  String genesis;
+
+/// Create a copy of FamilyParams
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$FamilyParams_NearCopyWith<FamilyParams_Near> get copyWith => _$FamilyParams_NearCopyWithImpl<FamilyParams_Near>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is FamilyParams_Near&&(identical(other.genesis, genesis) || other.genesis == genesis));
+}
+
+
+@override
+int get hashCode {
+    return Object.hash(runtimeType,genesis);
+}
+
+@override
+String toString() {
+    return 'FamilyParams.near(genesis: $genesis)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $FamilyParams_NearCopyWith<$Res> implements $FamilyParamsCopyWith<$Res> {
+  factory $FamilyParams_NearCopyWith(FamilyParams_Near value, $Res Function(FamilyParams_Near) _then) = _$FamilyParams_NearCopyWithImpl;
+@useResult
+$Res call({
+ String genesis
+});
+
+
+
+
+}
+/// @nodoc
+class _$FamilyParams_NearCopyWithImpl<$Res>
+    implements $FamilyParams_NearCopyWith<$Res> {
+  _$FamilyParams_NearCopyWithImpl(this._self, this._then);
+
+  final FamilyParams_Near _self;
+  final $Res Function(FamilyParams_Near) _then;
+
+/// Create a copy of FamilyParams
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? genesis = null,}) {
+  return _then(FamilyParams_Near(
+genesis: null == genesis ? _self.genesis : genesis // ignore: cast_nullable_to_non_nullable
+as String,
+  ));
+}
+
+
+}
+
+/// @nodoc
+
+
+class FamilyParams_Algorand extends FamilyParams {
+  const FamilyParams_Algorand({required this.genesis}): super._();
+  
+
+ final  String genesis;
+
+/// Create a copy of FamilyParams
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$FamilyParams_AlgorandCopyWith<FamilyParams_Algorand> get copyWith => _$FamilyParams_AlgorandCopyWithImpl<FamilyParams_Algorand>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is FamilyParams_Algorand&&(identical(other.genesis, genesis) || other.genesis == genesis));
+}
+
+
+@override
+int get hashCode {
+    return Object.hash(runtimeType,genesis);
+}
+
+@override
+String toString() {
+    return 'FamilyParams.algorand(genesis: $genesis)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $FamilyParams_AlgorandCopyWith<$Res> implements $FamilyParamsCopyWith<$Res> {
+  factory $FamilyParams_AlgorandCopyWith(FamilyParams_Algorand value, $Res Function(FamilyParams_Algorand) _then) = _$FamilyParams_AlgorandCopyWithImpl;
+@useResult
+$Res call({
+ String genesis
+});
+
+
+
+
+}
+/// @nodoc
+class _$FamilyParams_AlgorandCopyWithImpl<$Res>
+    implements $FamilyParams_AlgorandCopyWith<$Res> {
+  _$FamilyParams_AlgorandCopyWithImpl(this._self, this._then);
+
+  final FamilyParams_Algorand _self;
+  final $Res Function(FamilyParams_Algorand) _then;
+
+/// Create a copy of FamilyParams
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? genesis = null,}) {
+  return _then(FamilyParams_Algorand(
+genesis: null == genesis ? _self.genesis : genesis // ignore: cast_nullable_to_non_nullable
+as String,
+  ));
+}
+
+
+}
+
+/// @nodoc
+
+
 class FamilyParams_Sui extends FamilyParams {
-  const FamilyParams_Sui({required  List<EndpointConfig> graphql, required this.graphqlPolicy}): _graphql = graphql,super._();
+  const FamilyParams_Sui({required  List<EndpointConfig> graphql, required this.graphqlPolicy, required this.genesisCheckpoint}): _graphql = graphql,super._();
   
 
  final  List<EndpointConfig> _graphql;
@@ -501,6 +661,7 @@ class FamilyParams_Sui extends FamilyParams {
 }
 
  final  Policy graphqlPolicy;
+ final  String genesisCheckpoint;
 
 /// Create a copy of FamilyParams
 /// with the given fields replaced by the non-null parameter values.
@@ -512,18 +673,18 @@ $FamilyParams_SuiCopyWith<FamilyParams_Sui> get copyWith => _$FamilyParams_SuiCo
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is FamilyParams_Sui&&const DeepCollectionEquality().equals(other.graphql, _graphql)&&(identical(other.graphqlPolicy, graphqlPolicy) || other.graphqlPolicy == graphqlPolicy));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is FamilyParams_Sui&&const DeepCollectionEquality().equals(other.graphql, _graphql)&&(identical(other.graphqlPolicy, graphqlPolicy) || other.graphqlPolicy == graphqlPolicy)&&(identical(other.genesisCheckpoint, genesisCheckpoint) || other.genesisCheckpoint == genesisCheckpoint));
 }
 
 
 @override
 int get hashCode {
-    return Object.hash(runtimeType,const DeepCollectionEquality().hash(_graphql),graphqlPolicy);
+    return Object.hash(runtimeType,const DeepCollectionEquality().hash(_graphql),graphqlPolicy,genesisCheckpoint);
 }
 
 @override
 String toString() {
-    return 'FamilyParams.sui(graphql: $graphql, graphqlPolicy: $graphqlPolicy)';
+    return 'FamilyParams.sui(graphql: $graphql, graphqlPolicy: $graphqlPolicy, genesisCheckpoint: $genesisCheckpoint)';
 }
 
 
@@ -534,7 +695,7 @@ abstract mixin class $FamilyParams_SuiCopyWith<$Res> implements $FamilyParamsCop
   factory $FamilyParams_SuiCopyWith(FamilyParams_Sui value, $Res Function(FamilyParams_Sui) _then) = _$FamilyParams_SuiCopyWithImpl;
 @useResult
 $Res call({
- List<EndpointConfig> graphql, Policy graphqlPolicy
+ List<EndpointConfig> graphql, Policy graphqlPolicy, String genesisCheckpoint
 });
 
 
@@ -551,11 +712,82 @@ class _$FamilyParams_SuiCopyWithImpl<$Res>
 
 /// Create a copy of FamilyParams
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') $Res call({Object? graphql = null,Object? graphqlPolicy = null,}) {
+@pragma('vm:prefer-inline') $Res call({Object? graphql = null,Object? graphqlPolicy = null,Object? genesisCheckpoint = null,}) {
   return _then(FamilyParams_Sui(
 graphql: null == graphql ? _self._graphql : graphql // ignore: cast_nullable_to_non_nullable
 as List<EndpointConfig>,graphqlPolicy: null == graphqlPolicy ? _self.graphqlPolicy : graphqlPolicy // ignore: cast_nullable_to_non_nullable
-as Policy,
+as Policy,genesisCheckpoint: null == genesisCheckpoint ? _self.genesisCheckpoint : genesisCheckpoint // ignore: cast_nullable_to_non_nullable
+as String,
+  ));
+}
+
+
+}
+
+/// @nodoc
+
+
+class FamilyParams_Ton extends FamilyParams {
+  const FamilyParams_Ton({required this.zeroStateRoot, required this.zeroStateFile}): super._();
+  
+
+ final  String zeroStateRoot;
+ final  String zeroStateFile;
+
+/// Create a copy of FamilyParams
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$FamilyParams_TonCopyWith<FamilyParams_Ton> get copyWith => _$FamilyParams_TonCopyWithImpl<FamilyParams_Ton>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is FamilyParams_Ton&&(identical(other.zeroStateRoot, zeroStateRoot) || other.zeroStateRoot == zeroStateRoot)&&(identical(other.zeroStateFile, zeroStateFile) || other.zeroStateFile == zeroStateFile));
+}
+
+
+@override
+int get hashCode {
+    return Object.hash(runtimeType,zeroStateRoot,zeroStateFile);
+}
+
+@override
+String toString() {
+    return 'FamilyParams.ton(zeroStateRoot: $zeroStateRoot, zeroStateFile: $zeroStateFile)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $FamilyParams_TonCopyWith<$Res> implements $FamilyParamsCopyWith<$Res> {
+  factory $FamilyParams_TonCopyWith(FamilyParams_Ton value, $Res Function(FamilyParams_Ton) _then) = _$FamilyParams_TonCopyWithImpl;
+@useResult
+$Res call({
+ String zeroStateRoot, String zeroStateFile
+});
+
+
+
+
+}
+/// @nodoc
+class _$FamilyParams_TonCopyWithImpl<$Res>
+    implements $FamilyParams_TonCopyWith<$Res> {
+  _$FamilyParams_TonCopyWithImpl(this._self, this._then);
+
+  final FamilyParams_Ton _self;
+  final $Res Function(FamilyParams_Ton) _then;
+
+/// Create a copy of FamilyParams
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? zeroStateRoot = null,Object? zeroStateFile = null,}) {
+  return _then(FamilyParams_Ton(
+zeroStateRoot: null == zeroStateRoot ? _self.zeroStateRoot : zeroStateRoot // ignore: cast_nullable_to_non_nullable
+as String,zeroStateFile: null == zeroStateFile ? _self.zeroStateFile : zeroStateFile // ignore: cast_nullable_to_non_nullable
+as String,
   ));
 }
 

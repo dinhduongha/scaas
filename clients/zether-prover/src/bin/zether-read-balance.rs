@@ -2,7 +2,7 @@
 //! on a big account, zether-limits §4–§5). Native only. UNAUDITED.
 //!
 //!   zether-read-balance --curve bls12381 [--table-bits 24] [--bound-bits 54] [--table-file PATH] [--pending]
-//!                       [--rpc <url> [--rpc <url> … [--rpc-agree]] --chain-id <n> --chain-uid <genesis hash> --factory <address>
+//!                       [--rpc <url> [--rpc <url> … [--rpc-agree]] --chain-id <n> --chain-uid <chain_uid> --factory <address>
 //!                        --token <address> (--depth <n> | --finalized)]
 //!                       [--cache-box <file> --token <address>]
 //!                       (feature `hazmat` only: --ct <C hex>:<D hex>)
@@ -26,8 +26,8 @@
 //!   that answers the whole read, R2 to R6 and the R3 re-check; after any failure the next node from scratch, never a mix);
 //!   with **`--rpc-agree`** every node reads the whole at one block number (the smallest the answering nodes choose) and a
 //!   strict majority of the named nodes (⌊n/2⌋ + 1) must return the same complete read, compared whole, never word by word;
-//!   that majority's words are used and its nodes re-checked (R3) after every read; all failing, or no majority: refused. R2: `eth_chainId` and `eth_getBlockByNumber("0x0").hash` must equal
-//!   `--chain-id` and `--chain-uid` (the genesis hash, NET-ALL-22). R3: one block, the chain's `finalized` block
+//!   that majority's words are used and its nodes re-checked (R3) after every read; all failing, or no majority: refused. R2: `eth_chainId` and `eth_getBlockByNumber("0x0").hash` must give
+//!   `--chain-id` and `--chain-uid` (the word derived from block 0's hash and the chain id, NET-ALL-22). R3: one block, the chain's `finalized` block
 //!   (`--finalized`) or `head − depth` (`--depth`, the holder's confirmation depth on a chain without finality,
 //!   NET-EVM-04); every read names that block by hash (EIP-1898). R4: storage words only (`eth_getStorageAt`), no view.
 //!   R5: the token is catalogued by `--factory` (`OpenFactory._rec[token]`, the factory index's record at slot 8: `contractClass`
@@ -369,8 +369,17 @@ fn configured(a: &Args, url: &str) -> Result<(), String> {
         return Err("R2: eth_chainId is not the configured chain".into());
     }
     let genesis = rpc(url, "eth_getBlockByNumber", json!(["0x0", false]))?;
-    if unhex(genesis["hash"].as_str().ok_or("R2: no genesis hash")?)? != chain_uid {
-        return Err("R2: the genesis hash is not the configured chain_uid".into());
+    let g: [u8; 32] = unhex(genesis["hash"].as_str().ok_or("R2: no genesis hash")?)?
+        .try_into()
+        .map_err(|_| "R2: the block 0 hash is not 32 bytes")?;
+    // NET-ALL-22: the chain's word is derived from block 0 and the (already checked) chain id
+    let id = a.chain_id.ok_or("--chain-id")?;
+    let want = zether_prover::zether::chain_uid(&g, id);
+    if want[..] != chain_uid[..] {
+        return Err(format!(
+            "R2: the derived chain_uid of block 0 and chain id {id} ({}) is not the configured --chain-uid",
+            hx(&want)
+        ));
     }
     Ok(())
 }

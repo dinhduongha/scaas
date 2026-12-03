@@ -2686,8 +2686,10 @@ fn review_and_quote_before_submit() {
     )
     .unwrap();
     let d = &v["ops"]["UACancelNonce"]["domains"]["token"]["domain"];
+    // free word (chain-uid-derived T6): the fake's block 0 is its default genesis, the chain profile and the domain name the word it
+    // derives (NET-ALL-22); the vectors give the token's address only
     let (salt, token) = (
-        d["salt"].as_str().unwrap().to_string(),
+        fake_chain::uid(),
         d["verifyingContract"].as_str().unwrap().to_string(),
     );
     let now = std::time::SystemTime::now()
@@ -2704,7 +2706,6 @@ fn review_and_quote_before_submit() {
             let mut c = chain.lock().unwrap();
             c.domains.insert(token.clone(), ("SCaaS MetaToken".into(), salt.clone()));
             c.gw_info["chains"][0]["chain_uid"] = json!(salt);
-            c.genesis = salt.clone();
             c.timestamp = now;
         }
         let rpc = serve(chain.clone()).await;
@@ -3141,8 +3142,10 @@ fn every_signing_command_asks_first() {
     )
     .unwrap();
     let d = &v["ops"]["UACancelNonce"]["domains"]["token"]["domain"];
+    // free word (chain-uid-derived T6): the fake's block 0 is its default genesis, the chain profile and the domain name the word it
+    // derives (NET-ALL-22); the vectors give the token's address only
     let (salt, token) = (
-        d["salt"].as_str().unwrap().to_string(),
+        fake_chain::uid(),
         d["verifyingContract"].as_str().unwrap().to_string(),
     );
     let now = std::time::SystemTime::now()
@@ -3171,7 +3174,6 @@ fn every_signing_command_asks_first() {
             let mut c = chain.lock().unwrap();
             c.domains.insert(token.clone(), ("SCaaS MetaToken".into(), salt.clone()));
             c.gw_info["chains"][0]["chain_uid"] = json!(salt);
-            c.genesis = salt.clone();
             c.timestamp = now;
             // the DEX order's contracts (tests/dex.rs's fake): each kind's token, the DEX and its factory
             for (k, name) in [("token", "SCaaS MetaToken"), ("zether", "SCaaS ZetherToken"), ("pqz", "SCaaS PqzToken")] {

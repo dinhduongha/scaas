@@ -6,7 +6,7 @@ cryptographic is **UNAUDITED**. It specifies [CTR-PQZ-81](../../decisions.md#ctr
 [CTR-PQZ-29](../../contracts/pq-zero-knowledge.md#CTR-PQZ-29), [CTR-PQZ-30](../../contracts/pq-zero-knowledge.md#CTR-PQZ-30),
 [CTR-PQZ-36](../../contracts/pq-zero-knowledge.md#CTR-PQZ-36)). **Scope: EVM**, the only family with `OFFCHAIN` PQZ tokens;
 the service only ([ARCH-POS-35](../../decisions.md#ARCH-POS-35)): what a client chooses, sends, assembles, retries or keeps
-is client side, in the pool spec ([PQP-96](2026-11-30-pqz-anonymity-pool.md#PQP-96) … PQP-105). **No contract change.**
+is client side, in the anonymity spec ([PQP-96](2026-11-30-pqz-anonymity-sdk.md#PQP-96) … PQP-105). **No contract change.**
 It relies on `PqzAuth.proofHash` from round `gas-8037`'s release, the only release ever deployed (owner Q9).
 
 **The lean rewrite** (owner 2026-12-01; the first form, 22 review rounds, is
@@ -277,7 +277,7 @@ stores are configuration.
 | 4 | the subject is the entry's party (VS-3), read at the pinned block where it comes from state (D-V4), then authenticated (VS-3) | `SUBJECT_MISMATCH`, `SUBJECT_SIG_INVALID` |
 | 5 | a known `requestId`: answered from its record (VS-11); else the record is created `pending` (create-if-absent, one winner across the signer's endpoints), and only the creator calls the quota hook once (VS-24); a refusal by the hook finalises the record | the hook's code |
 | 6 | the statement rebuilt: the entry's statement view (VS-3) on `op` at the pinned block equals `statement` byte for byte (D-V1, D-V2; the fee word, the header, the context word all inside) | `STATEMENT_VIEW_REVERTED`, `STATEMENT_MISMATCH` |
-| 7 | every key the statement names passes CTR-PQZ-30 on its record at the token's scope (the pool's `pk_R`, `pk_D`, `pk_a` too; a disclosure's `AUDITOR` key at the entry's auditor epoch, `auditorUAOf(entryRef)`, as the token reads it). **Uniqueness** (no other UA and no other version holds the same `pqzKeyHash`), both checks for every key whatever its record: a nonzero `keyOwner(pqzKeyHash)` at the pinned block must name this UA (a proven record requires it to), and every key that passes is claimed in the signer's record store (VS-11) atomically, claim-or-compare on `(pqzKeyHash, UA, version)`, before step 9 signs, so two overlapping requests at adjacent blocks (one before, one after the key was proven for another UA) never both pass; a key stored `CHECKED_NONE` (another set's scoped key, or a chain without the `0x0142` verifier: CTR-PQZ-30's "not chain-readable" and its Change of 2026-11-15) has only that claim; the claims are the signer's own, which other signers do not see (VS-50); the pool's sink key (op 1's sink leg at step 1, op 8) is recomputed from the token's sink seed (pool PQP-5, PQP-62), never read from a record (D-V2) | today's `KEY_*`, `POP_*`, `KEY_RECORD_FULL`; `KEY_SINK_MISMATCH` |
+| 7 | every key the statement names passes CTR-PQZ-30 on its record at the token's scope (the pool's `pk_R`, `pk_D`, `pk_a` too; a disclosure's `AUDITOR` key at the entry's auditor epoch, `auditorUAOf(entryRef)`, as the token reads it). **Uniqueness** (no other UA and no other version holds the same `pqzKeyHash`), both checks for every key whatever its record: a nonzero `keyOwner(pqzKeyHash)` at the pinned block must name this UA (a proven record requires it to), and every key that passes is claimed in the signer's record store (VS-11) atomically, claim-or-compare on `(pqzKeyHash, UA, version)`, before step 9 signs, so two overlapping requests at adjacent blocks (one before, one after the key was proven for another UA) never both pass; a key stored `CHECKED_NONE` (another set's scoped key, or a chain without the `0x0142` verifier: CTR-PQZ-30's "not chain-readable" and its Change of 2026-11-15) has only that claim; the claims are the signer's own, which other signers do not see (VS-50); the pool's sink key (op 1's sink leg at step 1, op 8) is recomputed from the chain's sink seed (one key per chain and parameter set) (pool PQP-5, PQP-62), never read from a record (D-V2) | today's `KEY_*`, `POP_*`, `KEY_RECORD_FULL`; `KEY_SINK_MISMATCH` |
 | 8 | `pqz-offchain` over the token's framing `u8(op) ‖ be32(len) ‖ statement ‖ proof`, the op byte and `proofSystemId` by entry (VS-3), answers `…01` | `VERDICT_ZERO` |
 | 9 | sign (VS-10, VS-51), then measure the result in the record's encoding (VS-11): over 64 KiB (a long WebAuthn assertion is known only after signing), the record is finalised `RESULT_TOO_LARGE` and the signature discarded, never kept, returned or published | `RESULT_TOO_LARGE` |
 
@@ -339,7 +339,7 @@ not check freshness (VS-18), so a per-subject count can be spent by whoever repl
 request carries a fee or a payment. The fee word is checked only as part of the statement rebuild (step 6), as the token
 checks it (D-V3).
 
-<a id="VS-26"></a>**VS-26 — Outside this spec.** Client side: pool spec [PQP-97](2026-11-30-pqz-anonymity-pool.md#PQP-97).
+<a id="VS-26"></a>**VS-26 — Outside this spec.** Client side: anonymity spec [PQP-97](2026-11-30-pqz-anonymity-sdk.md#PQP-97).
 
 ## 7. Transport 2: a mailbox
 
@@ -436,9 +436,9 @@ its kind's message; a native member: `UAAuth(member, PURPOSE_MEMBER, md)` in the
 `PqzVerdict` digest in the token's domain; the result is `part: {index, members: [], sig}`. It signs nothing else. The client
 assembles k parts (client side: pool spec PQP-99).
 
-<a id="VS-52"></a>**VS-52 — Outside this spec.** Client side: pool spec [PQP-99](2026-11-30-pqz-anonymity-pool.md#PQP-99).
+<a id="VS-52"></a>**VS-52 — Outside this spec.** Client side: anonymity spec [PQP-99](2026-11-30-pqz-anonymity-sdk.md#PQP-99).
 
-<a id="VS-53"></a>**VS-53 — Outside this spec.** Client side: pool spec [PQP-100](2026-11-30-pqz-anonymity-pool.md#PQP-100).
+<a id="VS-53"></a>**VS-53 — Outside this spec.** Client side: anonymity spec [PQP-100](2026-11-30-pqz-anonymity-sdk.md#PQP-100).
 
 <a id="VS-54"></a>**VS-54 — Member keys.** A member's signing key does not rotate in place: a new key is a new member through
 `updateMsig` ([CTR-UA-44](../../contracts/accounts.md#CTR-UA-44)), which changes the token's frozen `pqzVerifierShape`, and
@@ -487,15 +487,15 @@ store or transport withholds or delays, never forges a verdict (CTR-PQZ-81).
 
 ## 10. Outside this spec
 
-<a id="VS-70"></a>**VS-70 — Outside this spec.** Client side: pool spec [PQP-101](2026-11-30-pqz-anonymity-pool.md#PQP-101).
+<a id="VS-70"></a>**VS-70 — Outside this spec.** Client side: anonymity spec [PQP-101](2026-11-30-pqz-anonymity-sdk.md#PQP-101).
 
-<a id="VS-71"></a>**VS-71 — Outside this spec.** Client side: pool spec [PQP-102](2026-11-30-pqz-anonymity-pool.md#PQP-102).
+<a id="VS-71"></a>**VS-71 — Outside this spec.** Client side: anonymity spec [PQP-102](2026-11-30-pqz-anonymity-sdk.md#PQP-102).
 
-<a id="VS-72"></a>**VS-72 — Outside this spec.** Client side: pool spec [PQP-103](2026-11-30-pqz-anonymity-pool.md#PQP-103).
+<a id="VS-72"></a>**VS-72 — Outside this spec.** Client side: anonymity spec [PQP-103](2026-11-30-pqz-anonymity-sdk.md#PQP-103).
 
-<a id="VS-73"></a>**VS-73 — Outside this spec.** Client side: pool spec [PQP-104](2026-11-30-pqz-anonymity-pool.md#PQP-104).
+<a id="VS-73"></a>**VS-73 — Outside this spec.** Client side: anonymity spec [PQP-104](2026-11-30-pqz-anonymity-sdk.md#PQP-104).
 
-<a id="VS-74"></a>**VS-74 — Outside this spec.** Client side: pool spec [PQP-105](2026-11-30-pqz-anonymity-pool.md#PQP-105).
+<a id="VS-74"></a>**VS-74 — Outside this spec.** Client side: anonymity spec [PQP-105](2026-11-30-pqz-anonymity-sdk.md#PQP-105).
 
 ## 11. Pins
 

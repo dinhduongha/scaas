@@ -10,7 +10,8 @@ import {DeployBase} from "./DeployBase.sol";
 /// env: PRIVATE_KEY (deployer; registrar mặc định), REGISTRAR (tuỳ chọn),
 ///      DEMO_SUPPLY (tuỳ chọn; 0 = không tạo token demo), DEMO_HOLDER (tuỳ chọn, nhận một nửa),
 ///      DEPLOY_SALT (tuỳ chọn; mặc định keccak256("scaas.deploy.v1"); chạy lại trên cùng chain cần salt mới),
-///      CHAIN_UID (genesis hash, chain-uids.json; tuỳ chọn; phải bằng hash block 0 của RPC, mặc định chính hash đó).
+///      CHAIN_UID (chainUid của chain-uids.json, NET-ALL-22; tuỳ chọn; phải bằng từ dẫn xuất từ hash block 0 của RPC và
+///      chain id, mặc định chính từ đó; hash block 0 thô bị từ chối).
 ///      DEPLOY_ZETHER (tuỳ chọn, true/false; mọi chain trừ Hedera; cần cờ forge trong deploy.sh, docs/networks/evm.md).
 ///      DEPLOY_WRAPPED (optional, true/false): the `WRAPPED` release too (GD-12). DEPLOY_REGULATED (optional, true/false):
 ///      the regulated releases (`_deployRegulated`: kinds 8 and 9, enabled; plan T28) and the canonical ComplianceRegistry

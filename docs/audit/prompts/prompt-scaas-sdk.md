@@ -179,7 +179,8 @@ b. **Digests and typed data equal the contracts' and `ua-rs`'s.** Every EIP-712 
    `admin.rs`, `dex.rs`, `app_core.rs`) from its named inputs to the `ua-rs` call. CLI-SDK-08, CLI-SDK-16.
 c. **Every refusal happens before signing.** `KindDisabled` / `RegistrationKindDisabled`, `FeatureMissing`, `FeeAboveCap`
    (including the OP-stack L1 data fee in the quote, `tests/l1_fee.rs`), `GasAboveTxCap` / `GasAboveBlockShare` /
-   `Limits::max_gas` (EIP-7825, EIP-8037), the chain profile checks, the chain pair `(chainId, chain_uid)` (NET-ALL-25), and
+   `Limits::max_gas` (EIP-7825, EIP-8037), the chain profile checks, the one word per chain (`chain_uid`, derived: NET-ALL-22; one word in two chain profiles
+   refused: NET-ALL-25), and
    simulate-before-submit on self-relay. A quote makes no signature. For each signing path, show that no signature, and no
    write-ahead row holding one, exists when a refusal is due (CLI-SDK-09, CLI-SDK-15, CLI-SDK-18).
 d. **No decryption oracle (ARCH-POS-13).** In `src/confidential/`, the PQZ and Zether reads, the app-core handles

@@ -160,7 +160,7 @@ async fn create_open_replies_home_here() {
     assert_eq!(t.0.as_ref().unwrap().len(), 66);
     let a = &only(&w.net, "IPqChat.createTopic")["t"];
     assert_eq!(a["openReplies"], true);
-    assert_eq!(a["homeChain"], uid(7));
+    assert_eq!(a["homeChain"], common::sdk::uid());
     assert_eq!(a["homeChatContract"], HOME);
     assert_eq!(a["admin"], w.alice.ua);
     assert_eq!(a["about"], hex(b"about"));
@@ -274,7 +274,7 @@ async fn seq_is_stored_plus_one() {
     );
     w.net.writes.lock().unwrap().clear();
 
-    topic_of(&w.net, HOME, &t, &uid(7), HOME, 2);
+    topic_of(&w.net, HOME, &t, &common::sdk::uid(), HOME, 2);
     called(
         &w.pq,
         w.pq.update_topic(&on, &t, &me(&w.alice), "n2", b"a2", false, &p)
@@ -564,7 +564,7 @@ async fn ref_refused_at_another_home() {
         pq.resolve_ref(&r).await,
         RefState::Unverified(RefFault::OtherHome)
     );
-    let (r, _) = referenced(&w, &uid(7), REPLICA);
+    let (r, _) = referenced(&w, &common::sdk::uid(), REPLICA);
     assert_eq!(
         pq.resolve_ref(&r).await,
         RefState::Unverified(RefFault::OtherHome)
@@ -721,7 +721,7 @@ async fn a_pinned_content_hash_is_checked() {
 /// The six topic writes for `me`, by `path`.
 async fn six(w: &World, path: &Path) -> Vec<pqchat_core::topics::TopicWrite> {
     let (on, t, e, m) = (here(), uid(0x71), uid(0xe1), me(&w.alice));
-    topic_of(&w.net, HOME, &t, &uid(7), HOME, 2);
+    topic_of(&w.net, HOME, &t, &common::sdk::uid(), HOME, 2);
     entry_of(&w.net, HOME, &e, &t, &none(), 1);
     w.net.answer(
         HOME,
