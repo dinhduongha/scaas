@@ -134,11 +134,15 @@ def family_identities():
 B58 = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz"
 
 
-def b58(s):  # a 32-byte word in base58 (Bitcoin alphabet)
+def b58(s, head):
+    """A 32-byte word in base58 (Bitcoin alphabet). `head` is its first four bytes in hex, written beside the text: a
+    constant that lost or gained a character decodes to another word (no error of its own) and is refused here."""
     n = 0
     for c in s:
         n = n * 58 + B58.index(c)
-    return n.to_bytes(32, "big")
+    out = n.to_bytes(32, "big")  # OverflowError above 32 bytes
+    assert out[:4].hex() == head, (s, out[:4].hex())
+    return out
 
 
 def b64(s):
@@ -153,31 +157,31 @@ def passphrase(s):  # Soroban's network id
 
 # The public networks' identities (owner 2026-12-03), each in the form its network publishes; read 2026-12-03 from the
 # sources named and stored here: the generator reads no network. Every value read from two sources was equal on both.
-SUI_MAINNET = b58("4btiuiMPvEENsttpZC7CZ53DruC3MAgfznDbASZ7DR6S")
-SUI_TESTNET = b58("69WiPg3DAQiwdxfncX6wYQ2siKwAe6L9BZthQea3JNMD")
-assert SUI_MAINNET[:4].hex() == "35834a8a" and SUI_TESTNET[:4].hex() == "4c78adac"  # the published chain identifiers
+SUI_MAINNET = b58("4btiuiMPvEENsttpZC7CZ53DruC3MAgfznDbASZ7DR6S", "35834a8a")
+SUI_TESTNET = b58("69WiPg3DAQiwdxfncX6wYQ2siKwAe6L9BZthQea3JNMD", "4c78adac")
 NETWORKS = [
     # Soroban: sha256(network passphrase). Stellar's passphrases are its published constants; Pi Network's are those of
-    # docs/networks/soroban.md, confirmed by the owner at deploy (not read from a Pi node here)
+    # docs/networks/soroban.md, confirmed by the owner at deploy, and the `network_passphrase` Pi's own Horizon roots
+    # serve (api.mainnet.minepi.com, api.testnet.minepi.com; read by the fix re-review 2026-12-03)
     ("stellar-mainnet", "soroban", passphrase("Public Global Stellar Network ; September 2015")),
     ("stellar-testnet", "soroban", passphrase("Test SDF Network ; September 2015")),
     ("pi-mainnet", "soroban", passphrase("Pi Network")),
     ("pi-testnet", "soroban", passphrase("Pi Testnet")),
     # Solana: getGenesisHash of api.mainnet-beta.solana.com, api.devnet.solana.com, api.testnet.solana.com; equal to the
     # published cluster genesis hashes
-    ("solana-mainnet", "solana", b58("5eykt4UsFv8P8NJdTREpY1vzqKqZKvdpKuc147dw2N9d")),
-    ("solana-devnet", "solana", b58("EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG")),
-    ("solana-testnet", "solana", b58("4uhcVJyU9pJkvQyS88uRDiswHXSCkY3zQawwpjk2NsNY")),
+    ("solana-mainnet", "solana", b58("5eykt4UsFv8P8NJdTREpY1vzqKqZKvdpKuc147dw2N9d", "45296998")),
+    ("solana-devnet", "solana", b58("EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG", "ce59db50")),
+    ("solana-testnet", "solana", b58("4uhcVJyU9pJkvQyS88uRDiswHXSCkY3zQawwpjk2NsNY", "3a132ece")),
     # NEAR: status -> genesis_hash of rpc.mainnet.near.org and free.rpc.fastnear.com (chain_id mainnet),
     # rpc.testnet.near.org and test.rpc.fastnear.com (chain_id testnet)
-    ("near-mainnet", "near", b58("EPnLgE7iEq9s7yTkos96M3cWymH5avBAPm3qx3NXqR8H")),
-    ("near-testnet", "near", b58("FWJ9kR6KFWoyMoNjpLXXGHeuiy7tEY6GmoFeCA5yuc6b")),
+    ("near-mainnet", "near", b58("EPnLgE7iEq9s7yTkos96M3cWymH5avBAPm3qx3NXqR8H", "c6fdf91c")),
+    ("near-testnet", "near", b58("FWJ9kR6KFWoyMoNjpLXXGHeuiy7tEY6GmoFeCA5yuc6b", "d784da5a")),
     # Algorand: GET /v2/transactions/params -> genesis-hash of mainnet-api.algonode.cloud and mainnet-api.4160.nodely.dev
     # (genesis-id mainnet-v1.0), the testnet- hosts of both (testnet-v1.0); equal to the published hashes
     ("algorand-mainnet", "algorand", b64("wGHE2Pwdvd7S12BL5FaOP20EGYesN73ktiC1qzkkit8=")),
     ("algorand-testnet", "algorand", b64("SGO1GKSzyE7IEPItTxCByw9x8FmnrCDexi9/cOUJOiI=")),
     # Sui: checkpoint 0's digest (GraphQL of graphql.mainnet.sui.io and graphql.testnet.sui.io, equal to chainIdentifier
-    # there; the public JSON-RPC is retired); its first four bytes are the published chain identifier
+    # there; the public JSON-RPC is retired); its head is the published chain identifier
     ("sui-mainnet", "sui", SUI_MAINNET),
     ("sui-testnet", "sui", SUI_TESTNET),
     # Aptos: the chain id byte (mainnet 1, testnet 2: constants, no read)
@@ -196,9 +200,10 @@ NETWORKS = [
         "ton",
         b64("gj+B8wb/AmlPk1z1AhVI484rhrUpgSr2oSFIh56VoSg=") + b64("Z+IKwYS54DmmJmesw/nAD5DzWadnOCMzee+kdgSYDOg="),
     ),
-    # Cosmos Hub (cosmoshub-4): the hash of its first block, height 5200791 (the genesis file's initial_height), from
-    # cosmoshub-rpc.stakely.io /block and block 5200792's last_block_id at cosmoshub-lcd.stakely.io: ONE provider, the
-    # other public endpoints tried are pruned above it. No row for the Hub's public testnet (chain id provider,
+    # Cosmos Hub (cosmoshub-4): the hash of its first block, height 5200791 (the genesis file's initial_height): /block
+    # of cosmoshub-rpc.stakely.io, equal to block 5200792's last_block_id at cosmoshub-lcd.stakely.io and at a second
+    # provider's archive (rpc.cosmoshub-4-archive.citizenweb3.com, read by the fix re-review 2026-12-03); the other
+    # public endpoints tried are pruned above it. No row for the Hub's public testnet (chain id provider,
     # initial_height 1): no public endpoint tried serves its first block, and nothing is guessed
     ("cosmos-mainnet", "cosmos", bytes.fromhex("1455a0c15ac49bb506992ec85a3cd4d32367e53a087689815e01a524231c3adf")),
 ]
