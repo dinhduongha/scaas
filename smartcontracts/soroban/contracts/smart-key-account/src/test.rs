@@ -220,6 +220,37 @@ fn expired_signature_ledger_is_refused() {
     assert!(!t.pay(&t.t1, 10, 1, e));
 }
 
+/// NET-SOR-11: `__check_auth` extends the account instance, so an account in daily use is not archived ~60 days after
+/// its last key change.
+#[test]
+fn check_auth_extends_the_instance_ttl() {
+    use soroban_sdk::testutils::storage::Instance as _;
+    let t = setup();
+    let ttl = || {
+        t.env
+            .as_contract(&t.account, || t.env.storage().instance().get_ttl())
+    };
+    assert_eq!(ttl(), 60 * DAY);
+    t.env.ledger().with_mut(|l| l.sequence_number += 40 * DAY);
+    assert_eq!(ttl(), 20 * DAY);
+    let payload = [0x3C; 32];
+    let sig: Val = Signature::Ed25519(
+        0,
+        BytesN::from_array(&t.env, &t.ed.sign(&payload).to_bytes()),
+    )
+    .into_val(&t.env);
+    assert_eq!(
+        t.env.try_invoke_contract_check_auth::<Error>(
+            &t.account,
+            &BytesN::from_array(&t.env, &payload),
+            sig,
+            &soroban_sdk::Vec::new(&t.env),
+        ),
+        Ok(())
+    );
+    assert_eq!(ttl(), 60 * DAY);
+}
+
 // ---------------------------------------------------------------- passkey
 
 fn p256_key() -> P256Key {

@@ -202,11 +202,11 @@ footprint is restored by the lane and retried.** `pay_under_mandate` extends `Ke
 `SmartKeyAccount.__check_auth` extends the account instance; when simulation returns a `restorePreamble`, the lane
 submits `RestoreFootprintOp` with the preamble's footprint and fee, then rebuilds the job; the restore rent is a
 lane-paid deposit bounded by `chain.max_deposit_per_job` and charged to the `from` subject
-([NODE-LANE-18](../node/submit-lanes.md#NODE-LANE-18)). The node's restore half is **BUILT** (UA-Soroban, [NET-SOR-23](#NET-SOR-23): a simulation that restores archived entries is accepted within `params.max_deposit_per_job`; TTL extension on the UA entries and the mandate and DEX instances, [NET-SOR-22](#NET-SOR-22)); the rest is SPECIFIED (as first written a `restorePreamble` ⇒ `Revert` ⇒ job `dead`, `sim_data`;
-only `set_payee` extends the payee, `mandate/src/lib.rs:131-140`, `:167` only `has`; the account
-extends only on `save`, `smart-key-account/src/lib.rs:75-78`, `__check_auth` `:215-229` does not — so an account in daily use is
-archived ~60 days after its last key change, a payee 60 days after it was allowed). Tests: TTL after
-`pay_under_mandate` / `__check_auth` is raised; end to end: archive ⇒ restore ⇒ `mined`. System relayers may also call
+([NODE-LANE-18](../node/submit-lanes.md#NODE-LANE-18)). The node's restore half is **BUILT** (UA-Soroban, [NET-SOR-23](#NET-SOR-23): a simulation that restores archived entries is accepted within `params.max_deposit_per_job`; TTL extension on the UA entries and the mandate and DEX instances, [NET-SOR-22](#NET-SOR-22)). The contract halves are **BUILT**: `mtx_mandate_pay` (was
+`pay_under_mandate`) extends `Key::Payee` through the read that checks it (`mandate_pay_extends_the_payee_ttl`), and
+`__check_auth` extends the account instance after a good signature (round `soroban-ua-gaps`,
+`check_auth_extends_the_instance_ttl`; an account deployed before it extends only on a key change, so in daily use it is
+archived ~60 days after its last one). SPECIFIED: the end-to-end test archive ⇒ restore ⇒ `mined`. System relayers may also call
 `extend_ttl` for long-lived state.
 
 ## <a id="dex"></a>5. DEX

@@ -194,6 +194,8 @@ impl CustomAccountInterface for SmartKeyAccount {
                 _ => return Err(Error::WrongKeyKind),
             },
         }
+        // NET-SOR-11: an account in daily use stays live, not only one whose keys changed (`save`).
+        env.storage().instance().extend_ttl(30 * DAY, 60 * DAY);
         Ok(())
     }
 }

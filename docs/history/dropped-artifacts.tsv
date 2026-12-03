@@ -1296,3 +1296,6 @@ ton/contracts/common.tact:252-272	renamed	Tact source moved to legacy by the Tol
 (chainid, chain_uid)	obsolete	the pair rule ended 2026-12-02: chain_uid is derived from the genesis hash and the chain id, one word identifies a chain (networks/README.md#NET-ALL-22)
 (chain_key, chain_uid)	obsolete	the pair rule ended 2026-12-02: chain_uid is derived from the genesis hash and the chain id, one word identifies a chain; chain_key still names a chain profile (networks/README.md#NET-ALL-22)
 account/src/lib.rs:149-153	obsolete	the as-built line of the old SmartKeyAccount clientDataJSON check; NET-SOR-13 is BUILT (round soroban-ua-gaps): networks/soroban.md#NET-SOR-13
+mandate/src/lib.rs:131-140	obsolete	an as-built line of the TTL gap; the contract halves of NET-SOR-11 are BUILT (round soroban-ua-gaps): networks/soroban.md#NET-SOR-11
+account/src/lib.rs:75-78	obsolete	an as-built line of the TTL gap; the contract halves of NET-SOR-11 are BUILT (round soroban-ua-gaps): networks/soroban.md#NET-SOR-11
+:215-229	obsolete	an as-built line of the TTL gap; the contract halves of NET-SOR-11 are BUILT (round soroban-ua-gaps): networks/soroban.md#NET-SOR-11
