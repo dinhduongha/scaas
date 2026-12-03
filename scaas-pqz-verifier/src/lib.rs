@@ -61,6 +61,9 @@ const PQZ_MLWE: u16 = 0x0142;
 const OFFCHAIN: u8 = 1;
 const HEADER: usize = stmt::HEADER_BYTES;
 const PK: usize = stmt::PK_BYTES;
+/// One sealed opening in an op blob, `mlkemCt(1568) ‖ x25519Eph(32) ‖ sealedSeed(48)` (`PqzCore.OPEN`; pqz-ffi's
+/// `opening::OPENING`, which is built with its `prove` feature only).
+const OPENING: usize = 1568 + 32 + 48;
 /// The verified-key cache's bound; full, it starts over (the ownership record is kept).
 const CACHE_MAX: usize = 1 << 16;
 /// The ownership record's bound (`pqzKeyHash` → `(ua, version)`, about 100 B an entry); full, a new key is refused.
@@ -756,12 +759,20 @@ fn chain_refusal(what: &str, e: ChainError) -> Refusal {
 
 /// The owner of leg `leg` of an op blob `R ‖ P(v_f) ‖ ownTag ‖ kv(8·n) ‖ u8(n)` (group 3h; `PqzCore.rOf`, `_legOf`,
 /// `_bundleShape`; packed at `PACK_BITS` = q's bit length): `R = salt ‖ u_0 … u_{G−1} ‖ (v_j ‖ [v_{a,j}] ‖ UA_j)_{j<M}`.
-fn leg_owner(blob: &[u8], leg: U256) -> Option<B256> {
+/// On a token with the sealed opening (`opening`, CTR-PQZ-40) a transfer's blob is `R ‖ P(u_f) ‖ P(v_f) ‖ O_t ‖ [O_a] ‖
+/// tail`: `R` is cut as `rOf` cuts it, the `n` openings and `P(u_f)` removed (`_vfOf`; a burn, `n = 0`, has no `P(u_f)`).
+fn leg_owner(blob: &[u8], leg: U256, opening: bool) -> Option<B256> {
     let group = (u64::BITS - stmt::Q.leading_zeros()) as usize / 2;
     let (pkp, vp) = (PK / 32 * group, stmt::V_BYTES / 32 * group);
     // the tail `ownTag(32) ‖ kv(8·n) ‖ u8(n)` (`_tailLen`), then `P(v_f)`
-    let tail = 33 + 8 * usize::from(*blob.last()?);
-    let r = &blob[..blob.len().checked_sub(tail + vp)?];
+    let n = usize::from(*blob.last()?);
+    let tail = 33 + 8 * n;
+    let open = if opening {
+        n * OPENING + if n != 0 { pkp } else { 0 }
+    } else {
+        0
+    };
+    let r = &blob[..blob.len().checked_sub(tail + vp + open)?];
 
     if r.len() < 16 + pkp {
         return None;
@@ -1139,7 +1150,10 @@ impl Service {
         {
             return Err(refuse("VERDICT_ZERO", "pqz-ffi does not accept the proof"));
         }
-        for (ua, version, off) in self.named_keys(at, plan, st, &t, scope).await? {
+        for (ua, version, off) in self
+            .named_keys(at, plan, st, &t, scope, cfg.pqzOpening)
+            .await?
+        {
             self.check_key(at, ua, scope, version, &st[off..off + PK])
                 .await?;
         }
@@ -1219,7 +1233,8 @@ impl Service {
 
     /// The keys the statement names, `(ua, version, offset)`: the sender at the args' `keyVersion`, the receiver or every
     /// leg and the auditor at their current version (`PqzCore._receiver`, `_legs`); a disclosure's key owner at its
-    /// `keyVersion` (`PqzCore.disclosureBuffer`).
+    /// `keyVersion` (`PqzCore.disclosureBuffer`): the leg's owner, read from the entry's blob as the token's key class cuts it
+    /// (`opening`), or for kind 2 the auditor of the entry's epoch (`auditorUAOf`, CTR-PQZ-43), as `_legOf` names it.
     async fn named_keys(
         &self,
         at: At<'_>,
@@ -1227,6 +1242,7 @@ impl Service {
         st: &[u8],
         t: &Token,
         scope: Option<Scope>,
+        opening: bool,
     ) -> Result<Vec<(B256, u64, usize)>, Refusal> {
         let mut k = match plan {
             Plan::Burn(b, ..) | Plan::Unwrap(b, _) => {
@@ -1234,7 +1250,14 @@ impl Service {
             }
             Plan::Disclose(d) => {
                 let owner = if d.kind == 2 {
-                    self.read(at, t.at, IPqzToken::auditorUACall {}).await?
+                    self.read(
+                        at,
+                        t.at,
+                        IPqzToken::auditorUAOfCall {
+                            entryRef: d.entry_ref,
+                        },
+                    )
+                    .await?
                 } else {
                     let blob = self
                         .read(
@@ -1245,7 +1268,7 @@ impl Service {
                             },
                         )
                         .await?;
-                    leg_owner(&blob, d.leg)
+                    leg_owner(&blob, d.leg, opening)
                         .ok_or_else(|| refuse("UNKNOWN_ENTRY", "no such leg in the entry"))?
                 };
                 return Ok(vec![(owner, d.key_version, stmt::DISC_WORDS * 32)]);

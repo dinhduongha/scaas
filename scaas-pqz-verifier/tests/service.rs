@@ -165,6 +165,8 @@ struct World {
     message: HashMap<(B256, B256), B256>,
     /// what `pqzEntryBlob` answers
     blob: Vec<u8>,
+    /// what `auditorUAOf(entryRef)` answers (CTR-PQZ-43: the auditor of the entry's epoch); absent: `auditor`
+    auditor_of: HashMap<B256, B256>,
     /// the token's key class (CTR-PQZ-37): `pqzOwnKey`, `pqzOpening`; its `proofSystemId()` (zero: `PQZL_ID`)
     own: bool,
     opening: bool,
@@ -304,6 +306,7 @@ impl Chain for Fake {
                 T::disclosureStatementCall => |_| st(),
                 T::proofSystemIdCall => |_| if w.psid.is_zero() { B256::from(stmt::PQZL_ID) } else { w.psid },
                 T::auditorUACall => |_| w.auditor,
+                T::auditorUAOfCall => |c| w.auditor_of.get(&c.entryRef).copied().unwrap_or(w.auditor),
                 T::pqzEntryBlobCall => |_| Bytes::from(w.blob.clone()),
                 T::pqzVerifyConfigCall => |_| PqzVerifyConfig { pqzVerifyMode: w.mode, verifier: w.verifier, fixed_: false,
                     pqzVerifierEpoch: w.epoch, pending: B256::ZERO, eta: 0, noticePeriod: 0, verifierFee: 0, verifierFeeMax: 0,
@@ -1004,6 +1007,88 @@ async fn disclosure_names_the_leg_owner() {
     let mut bad = request(op(1, 1), &st, &proof);
     bad["op"]["binding"] = json!(B256::repeat_byte(1));
     assert_refused(&verdict(&s, &bad).await, "BAD_REQUEST");
+}
+
+/// CPZ-3 (CTR-PQZ-43): a kind-2 disclosure names the auditor of the entry's epoch, `auditorUAOf(entryRef)` as `_legOf`
+/// reads it, not the current `auditorUA()`: A audited the entry at epoch 0, B replaced A, A's key discloses the entry.
+/// Control: an entry of B's epoch with B's key. Each its own service (one key, one owner).
+#[tokio::test]
+async fn auditor_disclosure_names_the_entrys_auditor() {
+    let (st, proof) = vector("DISCLOSE-RECEIVER", None);
+    let disclosed = key(
+        &st[stmt::DISC_WORDS * 32..stmt::DISC_WORDS * 32 + PK],
+        &[7; 8],
+    );
+    let (old, new) = (B256::repeat_byte(0xe0), B256::repeat_byte(0xe1));
+    let op = |entry: B256| {
+        json!({"entry": "verifyTransferAmount",
+        "args": {"entryRef": entry, "leg": "0", "amount": "5", "kind": 2, "keyVersion": 0}})
+    };
+    let at = |entry: B256, auditor: B256| {
+        let mut w = world(&st, &[]);
+        w.auditor = B;
+        w.auditor_of.insert(entry, auditor);
+        w.keys.insert((auditor, 0), disclosed.clone());
+        service(w, real_op())
+    };
+    assert_signed(
+        &verdict(&at(old, A), &request(op(old), &st, &proof)).await,
+        keccak256(&st),
+        keccak256(&proof),
+    );
+    assert_signed(
+        &verdict(&at(new, B), &request(op(new), &st, &proof)).await,
+        keccak256(&st),
+        keccak256(&proof),
+    );
+}
+
+/// CPZ-4 (CTR-PQZ-40): on an opening token the entry's op blob is `R ‖ P(u_f) ‖ P(v_f) ‖ O_t ‖ [O_a] ‖ tail`
+/// (`PqzCore._transferBlob`); the leg owner is read from `R` as `rOf` cuts it, with one reader and with two. Kind 0
+/// (`SENDER_S`, the one kind an opening token serves). The non-opening blob: `disclosure_names_the_leg_owner`.
+#[tokio::test]
+async fn disclosure_names_the_leg_owner_on_an_opening_token() {
+    // one opening `mlkemCt(1568) ‖ x25519Eph(32) ‖ sealedSeed(48)` (`PqzCore.OPEN`)
+    const OPEN: usize = 1568 + 32 + 48;
+    let group = (u64::BITS - stmt::Q.leading_zeros()) as usize / 2;
+    let (pkp, vp) = (PK / 32 * group, stmt::V_BYTES / 32 * group);
+    let (mut st, proof) = vector("DISCLOSE-RECEIVER", None);
+    st[32..64].copy_from_slice(&stmt::PQZL_SPLIT_ID);
+    for auditor_on in [false, true] {
+        let n = 1 + usize::from(auditor_on);
+        let blob = [
+            &[0u8; 16][..],
+            &vec![0; pkp],
+            &vec![0; vp * n],
+            C.as_slice(),
+            &vec![0; pkp],
+            &vec![0; vp],
+            &vec![0; n * OPEN],
+            TAG.as_slice(),
+            &vec![0; 8 * n],
+            &[n as u8],
+        ]
+        .concat();
+        let mut w = world(&st, &[]);
+        (w.blob, w.opening, w.own) = (blob, true, true);
+        w.psid = B256::from(stmt::PQZL_SPLIT_ID);
+        w.keys.insert(
+            (C, 0),
+            key(
+                &st[stmt::DISC_WORDS * 32..stmt::DISC_WORDS * 32 + PK],
+                &[7; 8],
+            ),
+        );
+        let s = service(w, all_valid());
+        let op = json!({"entry": "verifyTransferAmount",
+            "args": {"entryRef": B256::repeat_byte(0xee), "leg": "0", "amount": "5", "kind": 0, "keyVersion": 0}});
+        assert_signed_as(
+            &verdict(&s, &request(op, &st, &proof)).await,
+            keccak256(&st),
+            keccak256(&proof),
+            stmt::PQZL_SPLIT_ID.into(),
+        );
+    }
 }
 
 #[tokio::test]
