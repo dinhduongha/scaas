@@ -115,6 +115,11 @@ Uint8List nativeId(int kind, Object? raw) {
   if (!k.lengths.contains(r.length)) throw UAError('UAKeyData', 'length');
   final id = Uint8List(32);
   id.setRange(32 - r.length, 32, r);
+  if (kind == 0x0019) {
+    // icp-principal (NET-ICP-05): u8 n ‖ 0x00 × (31 − n) ‖ principal; the anonymous principal refused
+    if (r.length == 1 && r[0] == 0x04) throw UAError('UAKeyData', 'anonymous principal');
+    id[0] = r.length;
+  }
   return id;
 }
 

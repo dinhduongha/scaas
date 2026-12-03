@@ -560,6 +560,9 @@ const nativeInvalid = [
   [0x0010, new Uint8Array(31), "UAKeyData"],
   [0x0017, new Uint8Array(31), "UAKeyData"],
   [0x0018, new Uint8Array(33), "UAKeyData"],
+  [0x0019, new Uint8Array(0), "UAKeyData"], // the empty principal (the management canister; its id would be zero)
+  [0x0019, Uint8Array.of(0x04), "UAKeyData"], // the anonymous principal
+  [0x0019, new Uint8Array(30), "UAKeyData"], // above 29 bytes
   [0x0101, new Uint8Array(32), "UAKindNotNative"],
   [0x0109, new Uint8Array(32), "UAKindUnknown"],
 ].map(([kind, raw, error]) => {

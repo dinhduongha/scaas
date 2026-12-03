@@ -46,6 +46,7 @@ public static partial class UA
         new(0x0016, "ton-wallet", true, [32], null),
         new(0x0017, "near-account", true, [32], null),
         new(0x0018, "algorand-address", true, [32], null),
+        new(0x0019, "icp-principal", true, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29], null), // NET-ICP-05: 1 to 29 bytes
         new(0x0100, "webauthn-p256", false, [96], "p256"),
         new(0x0101, "p256", false, [64], "p256"),
         new(0x0102, "ed25519", false, [32], "ed25519"),
@@ -194,6 +195,11 @@ public static partial class UA
         if (Array.IndexOf(k.Lengths, raw.Length) < 0) throw new UAException("UAKeyData", "length");
         var id = new byte[32];
         raw.CopyTo(id, 32 - raw.Length);
+        if (kind == 0x0019) // icp-principal (NET-ICP-05): u8 n ‖ 0x00 × (31 − n) ‖ principal
+        {
+            if (raw.Length == 1 && raw[0] == 0x04) throw new UAException("UAKeyData", "anonymous principal");
+            id[0] = (byte)raw.Length;
+        }
         return id;
     }
 
