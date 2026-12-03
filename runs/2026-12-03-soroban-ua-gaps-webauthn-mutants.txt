@@ -1,0 +1,6 @@
+# webauthn mutants at commit ed8fa9c38 (name | outcome | test)
+grammar: a topOrigin member accepted | killed | ../../scripts/capped cargo test -j 2 -p scaas-smart-key-account -- passkey
+grammar: crossOrigin true accepted, false refused | killed | ../../scripts/capped cargo test -j 2 -p scaas-smart-key-account -- passkey
+grammar: a topOrigin member accepted, seen by the registry | killed | ../../scripts/capped cargo test -j 2 -p scaas-ua-registry -- webauthn
+SmartKeyAccount: the registered origin not compared | killed | ../../scripts/capped cargo test -j 2 -p scaas-smart-key-account -- passkey
+4 mutants, 4 killed, 0 survived (0 killed elsewhere), 0 not loaded

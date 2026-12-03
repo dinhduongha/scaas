@@ -1,0 +1,7 @@
+# deadline mutants at commit 9a901aa6b (name | outcome | test)
+job_tx: an op.valid_until past the signed one accepted | killed | ../scripts/capped cargo test -j 2 --lib signed_op_valid_until_never_past_the_signed_arg
+signed_valid_until: pay_meta's deadline read at the wrong argument | killed | ../scripts/capped cargo test -j 2 --lib signed_op_valid_until_never_past_the_signed_arg
+signed_valid_until: relay's deadline read at the wrong argument | killed | ../scripts/capped cargo test -j 2 --lib signed_op_valid_until_never_past_the_signed_arg
+signed_valid_until: a mandate entry's deadline not read | killed | ../scripts/capped cargo test -j 2 --lib signed_op_valid_until_never_past_the_signed_arg
+gateway: a BAD_PAYLOAD build refusal reported SIMULATION_REVERT | killed | ../scripts/capped cargo test -j 2 --lib the_build_refusal_is_named_and_a_transport_failure_is_503
+5 mutants, 5 killed, 0 survived (0 killed elsewhere), 0 not loaded

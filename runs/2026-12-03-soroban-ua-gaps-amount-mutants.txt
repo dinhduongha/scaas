@@ -1,0 +1,4 @@
+# amount mutants at commit ed8fa9c38 (name | outcome | test)
+settle_pay: 0 accepted | killed | ../../scripts/capped cargo test -j 2 -p scaas-token -- pay_ref_is_per_payer_nobody_can_pre_burn_it
+settle_pay: the check removed (a negative pay is check_amount's NegativeAmount) | killed | ../../scripts/capped cargo test -j 2 -p scaas-token -- pay_moves_funds_once_per_ref_and_respects_expiry
+2 mutants, 2 killed, 0 survived (0 killed elsewhere), 0 not loaded
