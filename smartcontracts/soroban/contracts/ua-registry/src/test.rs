@@ -1423,6 +1423,68 @@ fn require_authorized_each_kind_and_purpose() {
     }
 }
 
+/// `register` and `require_authorized` of one key of each ML-DSA kind, from `pq_signatures.json`, with the host budget's
+/// instructions and memory of that one call (deterministic, no timing; review A-1). Returns `(name, register, authorize)`.
+fn mldsa_costs(env: &Env, c: &UaRegistryClient) -> StdVec<(&'static str, (u64, u64), (u64, u64))> {
+    let bud = || {
+        let b = env.cost_estimate().budget();
+        (b.cpu_instruction_cost(), b.memory_bytes_cost())
+    };
+    ["mldsa44", "mldsa65", "mldsa87"]
+        .into_iter()
+        .map(|name| {
+            let row = derived(PQ_SIGNATURES, "kinds", name);
+            let (kind, kd) = (kind_of(&row["kind"]), b(env, &hx(&row["keyData"])));
+            let pop = b(env, &hx(&row["pop"]["sig"]));
+            let ua = c.register(&kind, &kd, &no_attrs(env), &pop, &Bytes::new(env), &None);
+            let reg = bud();
+            let s = &row["sigs"][0];
+            let sig = UaSig::single(env, b(env, &hx(&s["sig"])));
+            c.require_authorized(
+                &ua,
+                &n32(env, &s["purposeTag"]),
+                &n32(env, &s["digest"]),
+                &sig,
+            );
+            (name, reg, bud())
+        })
+        .collect()
+}
+
+/// The ML-DSA rows on the native unit host (the contract's Rust, host functions metered; NET-SOR-24).
+#[test]
+fn mldsa_register_and_authorize_cost() {
+    let (env, c) = setup();
+    let rows = mldsa_costs(&env, &c);
+    for (name, reg, auth) in &rows {
+        std::println!("native {name}: register (cpu, mem) {reg:?}, require_authorized {auth:?}");
+    }
+    // ML-DSA-87 costs more than -65 on both calls, and every call is far under the 400 M instruction limit
+    assert!(rows[2].1 .0 > rows[1].1 .0 && rows[2].2 .0 > rows[1].2 .0);
+    assert!(rows
+        .iter()
+        .all(|r| r.1 .0 < 40_000_000 && r.2 .0 < 40_000_000));
+}
+
+/// The same rows on the built Wasm (`smartcontracts/scripts/build.sh soroban` first), metered as on a network: run by hand,
+/// `cargo test -p scaas-ua-registry mldsa_register_and_authorize_cost_wasm -- --ignored --nocapture`.
+#[test]
+#[ignore = "needs the release Wasm from build.sh soroban"]
+fn mldsa_register_and_authorize_cost_wasm() {
+    let path = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../target/wasm32v1-none/release/scaas_ua_registry.wasm"
+    );
+    let wasm = std::fs::read(path).expect("build.sh soroban first");
+    let env = new_env();
+    let id = env.register(wasm.as_slice(), (SVec::<Address>::new(&env),));
+    let c = UaRegistryClient::new(&env, &id);
+    std::println!("wasm {} B", wasm.len());
+    for (name, reg, auth) in mldsa_costs(&env, &c) {
+        std::println!("wasm {name}: register (cpu, mem) {reg:?}, require_authorized {auth:?}");
+    }
+}
+
 fn hex(v: &[u8]) -> std::string::String {
     v.iter().map(|x| format!("{x:02x}")).collect()
 }
