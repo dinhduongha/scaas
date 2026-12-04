@@ -7,7 +7,8 @@
 # run in the task (ua-c with its C smoke and its AddressSanitizer smoke, ua-py with its wallet, ua-go, ua-cs, ua-cxx, ua-qt,
 # ua-dart, ua-dart-frb; ua-cs ends with `dotnet build-server shutdown`), and (review round 1, C-5 / V-4 / X-7 / A-2 / A-3)
 # ua-rs with feature vectors, clientkeys, zether-prover, the EVM Python checks (the deploybook tests, set_ctx, genesis-hash
-# and chain_uid.json against their generators), the size gate, the docs checks and `format.sh --check`, as CI runs them.
+# and chain_uid.json against their generators), the size gate, the docs checks and `format.sh --check`, as CI runs them,
+# and kinds.json's other readers: NEAR common and Algorand's vectors against their generator.
 # From the worktree root:
 #   runs/2026-12-03-icp-t1-gates.sh --list
 #   runs/2026-12-03-icp-t1-gates.sh [--force] <step>...
@@ -50,6 +51,8 @@ STEPS=(
     "size|smartcontracts/evm|T=\$(mktemp -d); $cap forge build src --sizes --json >\"\$T\"/sizes.json && python3 ../../scripts/size_gate.py \"\$T\"/sizes.json size-baseline.json; r=\$?; rm -rf \"\$T\"; exit \$r"
     "docs|.|python3 scripts/test_docs_check.py && python3 scripts/docs_check.py check && python3 scripts/docs_check.py paths"
     "format|.|$cap scripts/format.sh --check; r=\$?; dotnet build-server shutdown >/dev/null 2>&1; ((r == 0)) && echo 'format check ok'; exit \$r"
+    "near-common|smartcontracts/near/common|$cap cargo test $C"
+    "algorand-vectors|.|python3 -I smartcontracts/algorand/scripts/gen_vectors.py --check"
     "ua-dart|clients/ua-dart|dart pub get --enforce-lockfile && $cap dart test"
     "ua-dart-frb|clients/ua-dart-frb|dart pub get --enforce-lockfile && $cap cargo build $C --manifest-path rust/Cargo.toml && $cap cargo test $C --manifest-path rust/Cargo.toml && $cap dart test"
 )
@@ -88,7 +91,7 @@ counts() { # the test counts of a log, by runner (the pqchat-core plan's runner'
        /^Ran [0-9]+ test suites?/ { for (i = 1; i <= NF; i++) { if ($(i+1) == "tests" && $(i+2) == "passed,") fp += $i; if ($(i+1) == "failed,") ff += $i }; fn++ }
        /^(# |ℹ )pass / { np += $3; nn++ } /^(# |ℹ )fail / { nf += $3 }
        /size gate: / || /^check: / || /mutants, .* killed/ || /^ok [0-9]+\/[0-9]+$/ || /^Ran [0-9]+ tests? in/ || /^(OK|FAILED)( |$)/ ||
-       /^(ok|FAIL) *\t/ || /(Passed|Failed)!  - / || /tests passed, [0-9]+ tests? failed out of/ || /All tests passed!|Some tests failed/ || /^(C smoke|asan smoke|format check) ok$/ || /^paths: / {
+       /^(ok|FAIL) *\t/ || /(Passed|Failed)!  - / || /tests passed, [0-9]+ tests? failed out of/ || /All tests passed!|Some tests failed/ || /^(C smoke|asan smoke|format check) ok$/ || /^paths: / || /^ok smartcontracts\// {
            l = $0; gsub(/\t/, " ", l); r = r (r ? "; " : "") l }
        END { o = "";
              if (n) o = sprintf("%d passed, %d failed, %d ignored (%d binaries)", p, f, g, n);
