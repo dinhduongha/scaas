@@ -9173,8 +9173,8 @@ address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes3
     /// CTR-MTX-27 for a derived payer: the call-table row `RelayFeeRouter.relay` takes the router's shape on ids (payee never
     /// the executor's id); the lane's cost is known only after the simulation (a UA verify costs what its kind costs,
     /// millions of gas for a PQ kind), so on a token whose fee-file table sets `convert = true` (NODE-JOB-37) the fee must be
-    /// worth, at its `rate`, at least the quote = the gas limit × the max fee per gas the lane signs with. No table: no
-    /// conversion, any payer.
+    /// worth, at its `rate`, at least the quote = the gas limit × the max fee per gas the lane signs with. A token that
+    /// does not convert: a native payer is relayed, a derived payer refused (NODE-JOB-37 (8)).
     #[tokio::test]
     async fn ua_relay_fee_converts_through_the_fee_table() {
         let sig = |s: &str| -> [u8; 4] { alloy::primitives::keccak256(s)[..4].try_into().unwrap() };
@@ -9208,9 +9208,9 @@ address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes3
         }
         .abi_encode();
         assert!(check(&other).unwrap_err().starts_with("TOKEN_NOT_SERVED"));
-        // on the lane: a derived payer whose token resolves to no rate is refused before any signature (owner 2026-12-04,
-        // NODE-JOB-37: with no fee file, and with a `default` without a rate); then exactly the quote passes, one wei less
-        // does not
+        // on the lane: a derived payer whose token does not convert (no fee file, a `default` without a rate, a rate with
+        // convert = false) is refused before any signature (owner 2026-12-04, NODE-JOB-37 (8)); then exactly the quote
+        // passes, one wei less does not
         let price = |p: u128| vec![rate_table(&p.to_string())];
         let go = |data: Vec<u8>, more: Vec<(String, toml::Value)>| async move {
             outcomes(Evm::default(), vec![call_job(9, ROUTER, data)], move |c| {
@@ -9218,20 +9218,52 @@ address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes3
             })
             .await
         };
-        let no_rate_default: toml::Table = toml::from_str("charge = true\nmin_amount = 1").unwrap();
-        for more in [
-            vec![],
-            vec![("default".to_string(), toml::Value::Table(no_rate_default))],
+        let table = |t: &str| toml::Value::Table(toml::from_str(t).unwrap());
+        // review N-2 / V-2 (owner 2026-12-04): a rate with convert = false is refused as well
+        let unconverted = (
+            format!("{TOKEN:#x}"),
+            table("charge = true\nrate = \"1000000\""),
+        );
+        for (more, why) in [
+            (vec![], "no rate"),
+            (
+                vec![(
+                    "default".to_string(),
+                    table("charge = true\nmin_amount = 1"),
+                )],
+                "no rate",
+            ),
+            (vec![unconverted.clone()], "convert = false"),
+            (
+                vec![("default".to_string(), unconverted.1.clone())],
+                "convert = false",
+            ),
         ] {
             let (r, rpc) = go(ua_relay_data(open, 1_000), more).await;
             assert!(
-                r[0].0 == "dead"
-                    && r[0].1.starts_with("RELAY_FEE_REFUSED")
-                    && r[0].1.contains("no rate"),
-                "a derived payer on a token with no rate: {r:?}"
+                r[0].0 == "dead" && r[0].1.starts_with("RELAY_FEE_REFUSED") && r[0].1.contains(why),
+                "a derived payer, {why}: {r:?}"
             );
             assert!(rpc.lock().unwrap().sent.is_empty());
         }
+        // review V-3: Hedera runs this guard, converts, and keeps the derived-payer rule
+        let hedera = |more: &[(String, toml::Value)]| {
+            let mut c = test_cfg("http://127.0.0.1:9");
+            c.family = "hedera".into();
+            relay_params(&mut c, more);
+            guard::RelayFee::from_cfg(&c).map(Option::unwrap)
+        };
+        let rf = hedera(&[rate_table("7")]).expect("hedera converts");
+        let price_of =
+            |rf: &guard::RelayFee| guard::relay_price(rf, lane1(), &ua_relay_data(open, 1_000));
+        assert_eq!(
+            price_of(&rf).ok().flatten().map(|(_, r)| r),
+            Some(crate::config::Rate { units: 7, per: 1 })
+        );
+        let rf = hedera(&[unconverted]).unwrap();
+        assert!(
+            matches!(price_of(&rf), Err(guard::Refusal::Policy(m)) if m.contains("convert = false"))
+        );
         let (r, rpc) = go(ua_relay_data(open, 1_000), price(u128::MAX / 1_000)).await;
         assert_eq!(states_of(&r), ["signed", "broadcast"], "{r:?}");
         let (gas, fee, sel) = {

@@ -698,7 +698,9 @@ impl Config {
 
     /// NODE-JOB-37: no fee token in this file (`FEE_KEY_IN_NODE_TOML`), then the fee file's tables into each chain's
     /// `params.relay_fee`: a named file that cannot be read is `FEE_FILE_MISSING`, a chain key this file does not define
-    /// `FEE_FILE_UNKNOWN_CHAIN`, anything but `relay_fee` token tables `FEE_FILE_CONFIG`.
+    /// `FEE_FILE_UNKNOWN_CHAIN`, anything but `relay_fee` tables of `default` or of a token id `FEE_FILE_CONFIG` (review
+    /// N-1: never a node.toml key such as `targets`; review V-4: on a family with a static token list, only a token the
+    /// chain serves). A file that is no TOML is reported by its path and the error kind, never a line of it (review N-9).
     pub fn load_fee_file(&mut self, dir: &Path) -> Result<()> {
         for c in &self.chains {
             let key = c.chain_key();
@@ -713,8 +715,13 @@ impl Config {
         let path = dir.join(f);
         let raw = std::fs::read_to_string(&path)
             .with_context(|| format!("FEE_FILE_MISSING: fee_file {}", path.display()))?;
-        let file: toml::Table = toml::from_str(&raw)
-            .with_context(|| format!("FEE_FILE_CONFIG: parse {}", path.display()))?;
+        let file: toml::Table = toml::from_str(&raw).map_err(|e| {
+            anyhow::anyhow!(
+                "FEE_FILE_CONFIG: {} is not a TOML fee file: {}",
+                path.display(),
+                e.message()
+            )
+        })?;
         for (key, v) in file {
             let c = self
                 .chains
@@ -730,20 +737,53 @@ impl Config {
                 Some((1, Some(toml::Value::Table(t)))) => t.clone(),
                 _ => bail!("FEE_FILE_CONFIG: {key} holds only relay_fee.\"<token>\" tables"),
             };
+            // EVM and Hedera register tokens at run time (the client's list): no static list to check against
+            let served: Option<Vec<String>> = (!matches!(c.family.as_str(), "evm" | "hedera"))
+                .then(|| {
+                    c.tokens
+                        .iter()
+                        .filter_map(|t| c.canonical(&t.address).ok())
+                        .collect()
+                });
+            // node.toml's relay_fee holds only these keys here (the check above refused the rest)
+            for (tok, t) in &fees {
+                let why = if matches!(
+                    tok.as_str(),
+                    "router" | "relay_bound_payee" | "executor" | "targets"
+                ) {
+                    Some("is a node.toml key (router, relay_bound_payee, executor, targets stay there)".to_string())
+                } else if !t.is_table() {
+                    Some("is not a table".to_string())
+                } else if tok == "default" {
+                    None
+                } else {
+                    match (c.canonical(tok), &served) {
+                        (Err(_), _) => Some(format!(
+                            "is no token id of the {} family nor default",
+                            c.family
+                        )),
+                        (Ok(id), Some(s)) if !s.contains(&id) => {
+                            Some("is no token this chain serves (its tokens)".to_string())
+                        }
+                        _ => None,
+                    }
+                };
+                if let Some(why) = why {
+                    bail!(
+                        "FEE_FILE_CONFIG: {key}.relay_fee.{tok} in {} {why}",
+                        path.display()
+                    );
+                }
+            }
             let rf = c
                 .params
                 .entry("relay_fee")
                 .or_insert_with(|| toml::Value::Table(Default::default()));
-            let rf = rf
-                .as_table_mut()
-                .context("params.relay_fee must be a table")?;
-            for (tok, t) in fees {
-                if !t.is_table() {
-                    bail!("FEE_FILE_CONFIG: {key}.relay_fee.{tok} is not a token's table (router, executor and the app ids \
-                        stay in node.toml)");
-                }
-                rf.insert(tok, t);
-            }
+            rf.as_table_mut()
+                .context("params.relay_fee must be a table")?
+                .extend(fees);
+            c.relay_params()
+                .with_context(|| format!("fee file {}: chain {key}", path.display()))?;
         }
         Ok(())
     }
@@ -1266,7 +1306,8 @@ impl RelayParams {
     ) -> Result<std::collections::HashMap<K, TokenFee>> {
         let mut out = std::collections::HashMap::new();
         for (k, f) in &self.tokens {
-            let t = key(k).with_context(|| format!("params.relay_fee.\"{k}\""))?;
+            let t = key(k)
+                .with_context(|| format!("RELAY_FEE_CONFIG: relay_fee.\"{k}\" of the fee file"))?;
             if out.insert(t, f.clone()).is_some() {
                 bail!("RELAY_FEE_CONFIG: params.relay_fee names token {k} twice");
             }
@@ -1313,9 +1354,9 @@ const OLD_RELAY_FEE_KEYS: [&str; 6] = [
     "min_microalgo_value",
 ];
 
-/// The families that compute a gas quote for `convert = true` (NODE-JOB-37); elsewhere `convert = true` is refused
-/// `RELAY_FEE_CONVERT_UNSUPPORTED`.
-const CONVERT_FAMILIES: [&str; 5] = ["evm", "ton", "solana", "near", "algorand"];
+/// The families that compute a gas quote for `convert = true` (NODE-JOB-37; Hedera runs the EVM guard, review V-3);
+/// elsewhere `convert = true` is refused `RELAY_FEE_CONVERT_UNSUPPORTED`.
+const CONVERT_FAMILIES: [&str; 6] = ["evm", "hedera", "ton", "solana", "near", "algorand"];
 
 /// A non-negative integer or decimal string as a `u128`.
 fn dec_u128(v: &toml::Value) -> Option<u128> {
@@ -1457,13 +1498,17 @@ impl ChainCfg {
                 self.canonical(k).ok()
             };
             if OLD_RELAY_FEE_KEYS.contains(&k.as_str()) {
-                bail!("RELAY_FEE_OLD_KEY: params.relay_fee.{k} is the shape before NODE-JOB-37 (owner 2026-12-04); set each \
-                    fee token's own table: params.relay_fee.\"<token>\" = {{ enabled, convert, rate, min_amount }}");
+                bail!("RELAY_FEE_OLD_KEY: params.relay_fee.{k} is the shape before NODE-JOB-37 (owner 2026-12-04); give each \
+                    fee token its own table in the fee file (fee_file in node.toml, see node.fee.example.toml): \
+                    [\"<chain key>\".relay_fee.\"<token>\"] = {{ enabled, charge, convert, rate, min_amount, amount, \
+                    functions }}; only the conversion (rate, convert = true) is enforced today, min_amount and amount are \
+                    PLANNED");
             }
             // T17 fix 1: a misspelt key (`min_ammount`) is an error, never ignored
             let (Some(table), true) = (v.as_table(), k == "default" || canon.is_some()) else {
-                bail!("params.relay_fee.{k} is not a key of the {} family ({named_list}) nor a token's table \
-                    (\"<token>\" or default = {{ enabled, charge, convert, rate, min_amount, amount, functions }})", self.family);
+                bail!("RELAY_FEE_CONFIG: params.relay_fee.{k} is not a key of the {} family ({named_list}) nor a token's \
+                    table (\"<token>\" or default = {{ enabled, charge, convert, rate, min_amount, amount, functions }}, \
+                    in the fee file)", self.family);
             };
             if let Some(other) = canon.and_then(|c| seen.insert(c, k.clone())) {
                 bail!("RELAY_FEE_CONFIG: params.relay_fee names one token twice ({other}, {k})");
@@ -2204,6 +2249,12 @@ finality = { mode = "depth", depth = 1, quorum = 1 }
                         e.starts_with("RELAY_FEE_OLD_KEY") && e.contains(k),
                         "{fam} {k}: {e}"
                     );
+                    // review N-4: the new place is the fee file, never node.toml
+                    assert!(
+                        e.contains("fee_file")
+                            && e.contains("[\"<chain key>\".relay_fee.\"<token>\"]"),
+                        "{fam} {k}: {e}"
+                    );
                 }
             }
         }
@@ -2256,7 +2307,11 @@ finality = { mode = "depth", depth = 1, quorum = 1 }
         }
         let fn_no_rate = format!("\"{FEE_TOKEN}\" = {{ functions = {{ \"{}\" = {{ charge = true, convert = true }} }} }}", inv());
         assert!(err("evm", &fn_no_rate).contains("RELAY_FEE_NO_RATE"));
-        assert!(err("evm", "\"0xnope\" = {}").contains("nor a token's table"));
+        let e = err("evm", "\"0xnope\" = {}");
+        assert!(
+            e.starts_with("RELAY_FEE_CONFIG") && e.contains("nor a token's table"),
+            "review N-5: {e}"
+        );
         let twice = format!(
             "\"{FEE_TOKEN}\" = {{}}\n\"{}\" = {{}}",
             FEE_TOKEN.to_uppercase().replace("0X", "0x")
@@ -2276,11 +2331,25 @@ finality = { mode = "depth", depth = 1, quorum = 1 }
                 "{fam}"
             );
         }
-        assert!(fee_chain(
-            "near",
-            "default = { charge = true, convert = true, rate = 1 }"
-        )
-        .is_ok());
+        for fam in ["near", "hedera"] {
+            assert!(
+                fee_chain(fam, "default = { charge = true, convert = true, rate = 1 }").is_ok(),
+                "{fam} computes a quote (review V-3: hedera runs the EVM guard)"
+            );
+        }
+        // review N-6: a function entry inherits its token's rule; `charge = false` alone under a converting token is
+        // the convert-without-charge refusal, so a free function writes `convert = false` too
+        let t = |f: &str| {
+            format!("\"token.test.near\" = {{ charge = true, convert = true, rate = 5, functions = {{ m = {{ {f} }} }} }}")
+        };
+        let p = fee_chain("near", &t("min_amount = 1")).unwrap();
+        let m = p.tokens["token.test.near"].functions["m"];
+        assert!(
+            m.charge && m.convert && m.rate == Some(Rate { units: 5, per: 1 }) && m.min_amount == 1,
+            "{m:?}"
+        );
+        assert!(err("near", &t("charge = false")).starts_with("RELAY_FEE_CONFIG"));
+        assert!(fee_chain("near", &t("charge = false, convert = false")).is_ok());
     }
 
     /// The canonical signature of `mtxInvalidateNonces` (a UA entry of every token) as the node's ABI writes it.
@@ -2454,6 +2523,104 @@ finality = { mode = "depth", depth = 1, quorum = 1 }
             RelayParams::default(),
             "no fee file: no table"
         );
+        // review N-1: a key that is no token id or default is FEE_FILE_CONFIG, also as a table
+        for k in ["router", "targets", "executor", "relay_bound_payee", "nope"] {
+            let e = load(
+                &node(""),
+                Some(&format!("[\"evm:22779\".relay_fee.{k}]\nx = 1\n")),
+            )
+            .unwrap_err();
+            assert!(
+                e.starts_with("FEE_FILE_CONFIG") && e.contains(k),
+                "{k}: {e}"
+            );
+        }
+        // review N-8: a value that is no table, and a key beside relay_fee
+        for (fee, what) in [
+            (format!("[\"evm:22779\".relay_fee]\n\"{FEE_TOKEN}\" = 5\n"), "not a table"),
+            (format!("[\"evm:22779\"]\nl1_fee = \"op-stack\"\n[\"evm:22779\".relay_fee.\"{FEE_TOKEN}\"]\n"), "holds only"),
+        ] {
+            let e = load(&node(""), Some(&fee)).unwrap_err();
+            assert!(e.starts_with("FEE_FILE_CONFIG") && e.contains(what), "{what}: {e}");
+        }
+        // review N-5: an error in a merged table names the fee file
+        let e = load(
+            &node(""),
+            Some(&format!(
+                "[\"evm:22779\".relay_fee.\"{FEE_TOKEN}\"]\nfee = 1\n"
+            )),
+        )
+        .unwrap_err();
+        assert!(
+            e.contains("fee file") && e.contains("RELAY_FEE_CONFIG"),
+            "{e}"
+        );
+        // review N-9: a file that is no TOML: the path and the error kind, never a line of it
+        let e = load(&node(""), Some("secret-line-xyz = = =\n")).unwrap_err();
+        assert!(
+            e.starts_with("FEE_FILE_CONFIG") && !e.contains("secret-line-xyz"),
+            "{e}"
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Review N-1 and V-4 on a NEAR chain: the fee file cannot set `targets` (or any node.toml key) and names only tokens
+    /// the chain serves (`tokens`), or `default`. EVM has no static list (refreshed from the client): not checked there.
+    #[test]
+    fn fee_file_keys_are_served_tokens_or_default() {
+        let dir = std::env::temp_dir().join(format!(
+            "scaas-fee-keys-{}-{:016x}",
+            std::process::id(),
+            rand::random::<u64>()
+        ));
+        std::fs::create_dir_all(&dir).unwrap();
+        let load = |fee: &str| {
+            let mut cfg: Config = toml::from_str(OK).unwrap();
+            cfg.chains.push(ChainCfg {
+                family: "near".into(),
+                network: Some("n1".into()),
+                // `executor` served as a token too: a reserved word is refused even then (review V-6)
+                tokens: ["token.test.near", "executor"]
+                    .map(|a| TokenCfg {
+                        address: a.into(),
+                        decimals: 6,
+                    })
+                    .to_vec(),
+                params: toml::from_str("[relay_fee]\nrouter = \"r.test.near\"\ntargets = { \"app.test.near\" = [\"go\"] }").unwrap(),
+                ..Default::default()
+            });
+            cfg.fee_file = Some("f.toml".into());
+            std::fs::write(dir.join("f.toml"), fee).unwrap();
+            cfg.load_fee_file(&dir)
+                .map(|_| cfg)
+                .map_err(|e| format!("{e:#}"))
+        };
+        let c = load("[\"near:n1\".relay_fee.\"token.test.near\"]\ncharge = true\n[\"near:n1\".relay_fee.default]\n").unwrap();
+        let p = c.chains[1].relay_params().unwrap();
+        assert!(p.tokens.contains_key("token.test.near") && p.default.is_some());
+        for (fee, what) in [
+            (
+                "[\"near:n1\".relay_fee.targets]\n\"evil.near\" = [\"drain\"]\n",
+                "targets",
+            ),
+            ("[\"near:n1\".relay_fee.router]\ncharge = true\n", "router"),
+            (
+                "[\"near:n1\".relay_fee.executor]\ncharge = true\n",
+                "executor",
+            ),
+            (
+                "[\"near:n1\".relay_fee.\"other.test.near\"]\ncharge = true\n",
+                "other.test.near",
+            ),
+        ] {
+            let e = load(fee).unwrap_err();
+            assert!(
+                e.starts_with("FEE_FILE_CONFIG") && e.contains(what),
+                "{what}: {e}"
+            );
+        }
+        let unserved = "[\"evm:22779\".relay_fee.\"0x00000000000000000000000000000000000000bb\"]\ncharge = true\n";
+        assert!(load(unserved).is_ok(), "EVM: no static token list");
         let _ = std::fs::remove_dir_all(&dir);
     }
 

@@ -902,7 +902,7 @@ impl RelayFee {
 }
 
 /// A relay-fee call (`relay`, CTR-MTX-27) with its payer and payee as ids.
-struct RelayCall {
+pub(crate) struct RelayCall {
     target: Address,
     call: Bytes,
     token: Address,
@@ -989,8 +989,8 @@ pub fn relay_call_ok(
 
 /// The fee covers the lane's known cost (owner rule: the relayer never loses): a relay fee that reaches this lane, on a
 /// token whose fee-file table sets `convert = true`, must be worth, at its `rate`, at least [`relay_quote`] of the
-/// simulated call (NODE-JOB-37). No conversion: no check, except that a derived payer on a token that resolves to no
-/// `rate` is refused ([`relay_price`]). A sponsored fee (bound
+/// simulated call (NODE-JOB-37). No conversion: no check for a native payer; a derived payer is refused unless its token
+/// has a `rate` and `convert = true` ([`relay_price`]). A sponsored fee (bound
 /// elsewhere, `relay_bound_payee`) is not priced. Any other call passes.
 pub fn relay_fee_covers(
     rf: &RelayFee,
@@ -1014,9 +1014,10 @@ pub fn relay_fee_covers(
 }
 
 /// The relay-fee call and its token's rate when the job is priced (the fee reaches this lane and its token converts).
-/// A derived payer whose token resolves to no `rate` (token table, else `default`, else none) is refused: its verify gas
-/// depends on its kind (owner 2026-12-04, NODE-JOB-37, until per-job fee enforcement is built).
-fn relay_price(
+/// A derived payer is relayed only on a token whose rule (token table, else `default`) has a `rate` and `convert = true`,
+/// else refused, naming which is missing: its verify gas depends on its kind (owner 2026-12-04, NODE-JOB-37 (8), EVM and
+/// Hedera, until per-job fee enforcement is built).
+pub(crate) fn relay_price(
     rf: &RelayFee,
     lane: Address,
     data: &[u8],
@@ -1028,18 +1029,23 @@ fn relay_price(
         return Ok(None);
     }
     let default = rf.params.default.as_ref();
-    if c.derived
-        && crate::config::fee_rule(&rf.fees, default, &c.token, None)
+    let rate = crate::config::conversion(&rf.fees, default, &c.token);
+    if c.derived && rate.is_none() {
+        let why = if crate::config::fee_rule(&rf.fees, default, &c.token, None)
             .rate
             .is_none()
-    {
+        {
+            "has no rate in the fee file"
+        } else {
+            "does not convert (convert = false)"
+        };
         return Err(Refusal::Policy(format!(
-            "RELAY_FEE_REFUSED: token {:#x} has no rate in the fee file (a derived payer's verify gas depends on \
-            its kind)",
+            "RELAY_FEE_REFUSED: token {:#x} {why}: a derived payer is relayed only on a token with a rate and \
+            convert = true (its verify gas depends on its kind)",
             c.token
         )));
     }
-    Ok(crate::config::conversion(&rf.fees, default, &c.token).map(|rate| (c, rate)))
+    Ok(rate.map(|rate| (c, rate)))
 }
 
 /// Fix 1 (review I1): a priced relay-fee job's fee ceiling is `FEE_HEADROOM` x the max fee per gas of its first send.
@@ -1911,8 +1917,8 @@ impl Guard {
             .is_some_and(|rf| w.meta.is_none() && w.to == rf.router)
     }
 
-    /// `w` is a priced relay-fee job (its token converts: its fee must cover the quote); a derived payer on a token with
-    /// no rate is refused.
+    /// `w` is a priced relay-fee job (its token converts: its fee must cover the quote); a derived payer on a token that
+    /// does not convert is refused.
     pub fn relay_priced(&self, lane: Address, w: &Work) -> Result<bool, Refusal> {
         match &self.relay_fee {
             Some(rf) if self.is_relay(w) => Ok(relay_price(rf, lane, &w.data)?.is_some()),

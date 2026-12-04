@@ -179,9 +179,10 @@ Payload by kind:
   waits, and an expired job's nonce is gap-filled at the operator's cap (the gap-fill runs no job). After a restart a tracked
   priced job is re-checked at its tracked transaction's max fee (now its ceiling) before it is ever re-signed; uncovered,
   unknown, or on an OP-stack chain ⇒ gap-fill only. No conversion (no table, `default` without it, or `convert = false`)
-  ⇒ no check for a native payer. A derived payer (a UA, PQ kinds included) whose token resolves to no `rate` (token table,
-  else `default`, with no fee file too) is refused `RELAY_FEE_REFUSED`, terminal: its verify gas depends on its kind (owner
-  2026-12-04, kept until per-job fee enforcement is built). A sponsored fee (bound elsewhere)
+  ⇒ no check for a native payer. A derived payer (a UA, PQ kinds included) is accepted only when its token resolves (token
+  table, else `default`) to a `rate` and `convert = true`; otherwise (no fee file, no `rate`, or `convert = false`) it is
+  refused `RELAY_FEE_REFUSED`, terminal, the message naming which is missing: its verify gas depends on its kind (owner
+  2026-12-04, EVM and Hedera, kept until per-job fee enforcement is built). A sponsored fee (bound elsewhere)
   is not priced. The generic lane runner
   (Hedera) refuses a priced job on an OP-stack chain (it signs once and does not price the L1 fee).
 - *EVM, the payer is held* (review I2). While a relay-fee job of payer S (its id) is in
@@ -222,7 +223,8 @@ Payload by kind:
   resend term; a refused group costs nothing. There is no refund, so `op_consumed` answers for every job kind.
 - *Job errors:* `CALL_TARGET_REFUSED` (not the configured router), `TOKEN_NOT_SERVED`, `RELAY_FEE_SHAPE` (the payee is the executor;
   the `RelayFee` struct signs everything else), `RELAY_FEE_REFUSED` (bound elsewhere; EVM: below the quote at the token's
-  `rate` (retried), a derived payer on a token that resolves to no `rate`, or an OP-stack chain whose oracle does not answer),
+  `rate` (retried), a derived payer on a token without a `rate` and `convert = true`, or an OP-stack chain whose oracle does
+  not answer),
   `SUBJECT_HELD` (EVM: retried), `PAYEE_REFUSED` (EVM: a `UAMetaTransfer` to the
   relay-fee router or its executor), `PAY_META_SHAPE`, `PAY_META_MISMATCH`, `PAY_META_TOO_LONG` (EVM, above),
   `FEATURE_UNSUPPORTED` (EVM: a derived side while the token's UA ledger is off), `BAD_PAYLOAD`; TON also
@@ -250,7 +252,9 @@ per-function entries **PLANNED**. **UNAUDITED.**
   (`chain_key`: `evm:22779`, `near:<genesis hash>`, …), `relay_fee` tables only: `["<chain key>".relay_fee."<token>"]`,
   `["<chain key>".relay_fee.default]` and their `functions."<function>"` tables. Everything else stays in `node.toml`:
   `relay_fee.router`, `relay_bound_payee`, NEAR `executor`, `targets`, the Algorand app ids, `l1_fee`. No fee file:
-  every token has the built-in rule.
+  every token has the built-in rule. A token table names a token the chain serves (its `tokens`) on every family with
+  that static list; EVM and Hedera have none (the registered list is the client's, refreshed at run time), so there a
+  table for an unregistered token loads and matches no job.
 - *Shape, one on every family.* A token's table is keyed by the token's id on its family (an EVM address, a NEAR account,
   an Algorand app id, a Soroban contract, a TON master, a Solana mint, a Move or Cosmos address); `default` is the table of
   every token without its own. Each table, and each `functions."<function>"` entry under it, takes:
@@ -260,7 +264,10 @@ per-function entries **PLANNED**. **UNAUDITED.**
   `floor(fee × units / 10^k) >= quote`, so round a rate down), `min_amount` (the smallest fee, in base units) and
   `amount` (the fixed fee of a call, a minimum like `min_amount`). An entry is in one of three states: no fee
   (`charge = false`), a fixed minimum (`charge = true`, `convert = false`, `min_amount` / `amount`), or converted
-  (`charge = true`, `convert = true`, `rate`). A rate is the operator's own, never read from a market.
+  (`charge = true`, `convert = true`, `rate`). A rate is the operator's own, never read from a market. The defaults above
+  are a token's or `default`'s; an unset field of a `functions` entry takes its token's (or `default`'s) value, so under a
+  converting token a free function writes `charge = false, convert = false` (`charge = false` alone keeps the inherited
+  `convert = true` and is `RELAY_FEE_CONFIG`).
 - *Function key.* EVM: the canonical ABI signature (`name(type,…)`, tuples expanded) of a function of the node's ABI (the
   call table); checked at load. Algorand: the ARC-4 signature `name(args)ret`. The other families: the method name of the
   family's interface (Move `module::function` too), whose existence is not checked at load. A job is priced by its inner
@@ -268,23 +275,29 @@ per-function entries **PLANNED**. **UNAUDITED.**
 - *Resolution.* The function's entry under the token, then the token's table, then the function's entry under `default`,
   then `default`, then the built-in rule (`charge = false`, `convert = false`): a token with a table never falls back to
   `default`. A `rate` in `default` applies to every undeclared token's base unit, whatever its decimals: leave
-  `convert = false` in `default` unless every such token has the same unit. `default` is reserved: on NEAR an account
-  literally named `default` (a top-level account a localnet may create) cannot have a table of its own; no other family's
-  id grammar admits the word.
+  `convert = false` in `default` unless every such token has the same unit. Reserved keys: `default`, `router`,
+  `relay_bound_payee`, `executor`, `targets` and the six old key names (`min_amount`, `min_wei_value`, `min_ton_value`,
+  `min_lamports_value`, `min_yocto_value`, `min_microalgo_value`). On NEAR an account literally named one of them (a
+  top-level account a localnet may create) cannot have a table of its own; no other family's id grammar admits them.
 - *Enforced today.* Only the conversion: after the family's quote, a relay fee that reaches this lane on a token whose rule
-  (token table, else `default`) sets `convert = true` must cover the quote at its `rate` (EVM, NEAR, TON, Solana first-use
-  rent, Algorand); no conversion ⇒ no check, except on EVM: a derived payer whose token resolves to no `rate` is refused
-  `RELAY_FEE_REFUSED` (owner 2026-12-04, until per-job fee enforcement is built). A function entry's `convert` is PLANNED
+  (token table, else `default`) sets `convert = true` must cover the quote at its `rate` (EVM, Hedera, NEAR, TON, Solana
+  first-use rent, Algorand); no conversion ⇒ no check, except on EVM and Hedera: a derived payer is refused
+  `RELAY_FEE_REFUSED` unless its token has a `rate` and `convert = true` (owner 2026-12-04, until per-job fee enforcement
+  is built). A function entry's `convert` is PLANNED
   like the rest of the function rules.
 - *Refusals at load, by name.* `RELAY_FEE_OLD_KEY` (`relay_fee.min_amount`, `min_wei_value`, `min_ton_value`,
   `min_lamports_value`, `min_yocto_value`, `min_microalgo_value`: the shape before this rule), `FEE_KEY_IN_NODE_TOML` (a
   token or `default` table in `node.toml`), `FEE_FILE_MISSING` (the named file cannot be read), `FEE_FILE_UNKNOWN_CHAIN` (a
-  chain key `node.toml` does not define), `FEE_FILE_CONFIG` (anything but token, `default` and function tables in the file),
+  chain key `node.toml` does not define), `FEE_FILE_CONFIG` (anything but token, `default` and function tables in the file:
+  a key that is no token id of the family, a `node.toml` key such as `targets`, a token the chain does not serve where
+  the family has a static list, a file that is no TOML, reported by path and error kind only),
   `RELAY_FEE_NO_RATE` (`convert = true` without a `rate`), `RELAY_FEE_CONFIG` (an unknown field, a malformed value,
   `convert = true` with `charge = false`, one token under two spellings, tables without `router` on EVM),
-  `RELAY_FEE_CONVERT_UNSUPPORTED` (`convert = true` on a family that computes no quote: Soroban, Cosmos, Sui, Aptos),
+  `RELAY_FEE_CONVERT_UNSUPPORTED` (`convert = true` on a family that computes no quote: Soroban, Cosmos, Sui, Aptos). An
+  error inside a merged table names the fee file's path,
   `FEE_FUNCTION_NOT_SIGNATURE` (a bare name or a malformed signature) and `FEE_FUNCTION_UNKNOWN` (an EVM signature no
   function of the node's ABI has, its selector named). Tests: `config::tests::relay_fee_*`, `fee_file_load_and_refusals`,
+  `fee_file_keys_are_served_tokens_or_default`,
   `submit::tests::ua_relay_fee_converts_through_the_fee_table`, `rate_is_parsed_from_the_fee_table_or_refused`.
 
 ### 5.2 Meta-transaction data

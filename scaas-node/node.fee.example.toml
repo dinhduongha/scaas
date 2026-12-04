@@ -12,14 +12,18 @@
 #   ["<chain key>".relay_fee.default]                          every token without a table of its own
 #   ["<chain key>".relay_fee."<token>".functions."<function>"] one function with that token (also under default)
 # Only these tables: router, relay_bound_payee, NEAR executor / targets, the Algorand app ids and l1_fee stay in
-# node.toml (anything else here is FEE_FILE_CONFIG; fee tables in node.toml are FEE_KEY_IN_NODE_TOML).
+# node.toml (anything else here is FEE_FILE_CONFIG; fee tables in node.toml are FEE_KEY_IN_NODE_TOML). A token key names
+# a token the chain serves (its tokens in node.toml), else FEE_FILE_CONFIG; EVM and Hedera have no static list (the
+# client's registered list, refreshed at run time): there a table for an unregistered token loads and matches no job.
 #
-# Fields of a token, default or function table (all optional):
+# Fields of a token, default or function table (all optional; the defaults are a token's or default's, and an unset
+# field of a function entry takes its token's value: under a converting token a free function writes both
+# charge = false and convert = false):
 #   enabled     true (default) | false: false = the token (or the function with it) is no fee token.      PLANNED
 #   charge      false (default) = no fee is required, any fee is accepted, 0 included;
 #               true = the fee must meet min_amount / amount, or the conversion.                            PLANNED
 #   convert     false (default) = no conversion, no gas check; true = fee x rate must reach the family's
-#               gas quote (EVM, NEAR, TON, Solana first-use rent, Algorand). Needs rate (RELAY_FEE_NO_RATE)
+#               gas quote (EVM, Hedera, NEAR, TON, Solana first-use rent, Algorand). Needs rate (RELAY_FEE_NO_RATE)
 #               and charge = true. Refused on Soroban, Cosmos, Sui, Aptos (RELAY_FEE_CONVERT_UNSUPPORTED).      BUILT
 #   rate        native base units (wei, yoctoNEAR, nanoton, lamports, µALGO) per token base unit: an integer,
 #               a decimal string, or "<units>/<10^k>" per 10^k base units. The check is
@@ -37,15 +41,16 @@
 # Resolution: the function's entry under the token, the token's table, the function's entry under default, default,
 # then the built-in rule (charge = false, convert = false). A token with a table never falls back to default.
 # A rate in default applies to every undeclared token's base unit whatever its decimals: leave convert = false in
-# default unless every such token has the same unit. "default" is reserved: on NEAR an account literally named
-# "default" cannot have a table of its own.
+# default unless every such token has the same unit. Reserved keys: default, router, relay_bound_payee, executor,
+# targets and the six old key names below; on NEAR an account literally named one of them cannot have a table of its own.
 #
 # Old keys (relay_fee.min_amount, min_wei_value, min_ton_value, min_lamports_value, min_yocto_value,
 # min_microalgo_value) are refused at load (RELAY_FEE_OLD_KEY).
 
-# EVM (the chain needs params.relay_fee.router in node.toml; fee tables without it are a startup error). A derived
-# payer (a UA, PQ kinds included) on a token that resolves to no rate (its table, else default; no fee file too) is
-# refused RELAY_FEE_REFUSED: its verify gas depends on its kind. Give such tokens a rate.
+# EVM and Hedera (the chain needs params.relay_fee.router in node.toml; fee tables without it are a startup error). A
+# derived payer (a UA, PQ kinds included) is refused RELAY_FEE_REFUSED unless its token resolves (its table, else
+# default) to a rate with convert = true: its verify gas depends on its kind. Give such tokens a rate with
+# convert = true.
 # ["evm:22779".relay_fee."0x<token>"]
 # enabled = true
 # charge = true
@@ -70,7 +75,8 @@ rate = "1000000000000000000"
 charge = false
 convert = false
 
-# Algorand (node.example.toml's algorand row): token app 1001 converts at 1000 µALGO per base unit; one method free.
+# Algorand (node.example.toml's algorand row): token app 1001 converts at 1000 µALGO per base unit; one method free
+# (PLANNED: function entries are not applied yet, the token's rule decides).
 ["algorand:wBo2DSfDgHI2d1UP8i7p10+RpE1mC5fQyZDvnlh+KgY=".relay_fee."1001"]
 charge = true
 convert = true
