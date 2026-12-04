@@ -480,6 +480,11 @@ pub struct Row {
 }
 
 impl Row {
+    /// The entry's canonical ABI signature (`name(type,…)`, tuples expanded): what [`Row::selector`] hashes.
+    pub fn signature(&self) -> String {
+        signature(self.entry, &self.plan, &self.fields)
+    }
+
     /// A merged entry (CTR-MTX-30): a `UA*` struct, its subject a `bytes32` id, `UASig`; a `ua_metatx` job (R43). The address
     /// entries left (the wraps, `SmartKeyAccount`'s, the DEX's, the Zether owner statements) are `metatx` jobs.
     pub fn ua(&self) -> bool {
@@ -618,9 +623,13 @@ fn tok_abi(t: &Tok, fields: &[(String, String)]) -> String {
     }
 }
 
-fn selector(entry: &str, plan: &[Tok], fields: &[(String, String)]) -> [u8; 4] {
+fn signature(entry: &str, plan: &[Tok], fields: &[(String, String)]) -> String {
     let args: Vec<String> = plan.iter().map(|t| tok_abi(t, fields)).collect();
-    keccak256(format!("{entry}({})", args.join(",")))[..4]
+    format!("{entry}({})", args.join(","))
+}
+
+fn selector(entry: &str, plan: &[Tok], fields: &[(String, String)]) -> [u8; 4] {
+    keccak256(signature(entry, plan, fields))[..4]
         .try_into()
         .expect("4 bytes")
 }

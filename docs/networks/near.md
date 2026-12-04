@@ -262,8 +262,8 @@ on `[[chains]].tokens` (start-checked: keyless, network, lanes registered). Mine
 job is mined when `on_settle` returns `true`; else the router's `pending(ref)` decides: gone → reverted ("refunded");
 present → pending, and past the deadline the relaying lane sends `relay_timeout(ref)` (also while the relay is still in
 flight, `INCLUDED_FINAL` with status `Started`; `wait_until = INCLUDED`; retried every 120 s); 3,600 s past the
-deadline the job is reported reverted to free the lane. Price key `params.relay_fee.min_yocto_value = { "<token>" =
-"<yocto per base unit>" }`; router targets: configured tokens, `params.dex`, and `params.relay_fee.targets = { "<id>" =
+deadline the job is reported reverted to free the lane. The fee file's `rate` is yoctoNEAR per base unit
+([NODE-JOB-37](../node/job-api.md#NODE-JOB-37)); router targets: configured tokens, `params.dex`, and `params.relay_fee.targets = { "<id>" =
 ["method", …] }` (strict, per method). What a job attaches, as its check reports it (`relay_check` + `relay_hold_check`,
 an entry's `*_check`), is capped by `params.max_deposit_per_job` (yoctoNEAR, a decimal string, default 1 NEAR): above it
 `Transport`, no verdict, whichever endpoint answered (CLI-RPC-05, scaas-rpc T24.4, owner 2026-11-18). The adapter logs a
@@ -322,7 +322,7 @@ paid from that gas or cost the lane nothing, so they are not counted again. The 
 balance decrease per job kind (§13). BUILT.
 
 Config shape: the `near` row of `scaas-node/node.example.toml` (`tokens`, `params.dex`, `params.relay_fee.{router,
-executor, min_amount, min_yocto_value, targets}`).
+executor, targets}`; the fee tables in `node.fee.example.toml`).
 
 Endpoints (BUILT, scaas-rpc T17): `rpc_urls` are read through the crate's family client (16 MiB, depth 64, no redirect,
 20 s a request). `build`'s views (the entry's `*_check`, `relay_check`, `relay_hold_check`, the subject, the target's

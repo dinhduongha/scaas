@@ -429,4 +429,7 @@ Hedera runs the same EVM contracts, so the pay entries with `PayMeta` (`mtxPay`,
 (`requireSignature`): a 64-byte signature from an address with no code goes to the HIP-632 `HederaLib.requireValid`
 (a library the pipeline library links); otherwise the ERC-1271 / ECDSA rule. The Hedera mandate wallet and
 `SmartKeyAccount` keep their own composition (they do not link the library). No Hedera-specific figure was measured; the
-EVM figures stand as an upper bound for the token paths. Gas is priced by the node's simulation as for any call.
+EVM figures stand as an upper bound for the token paths. Gas is priced by the node's simulation as for any call. The node's
+relay-fee rules are the EVM ones ([NODE-JOB-37](../node/job-api.md#NODE-JOB-37)): the Hedera lane runs the EVM guard, so a
+token's `convert = true` converts at its `rate` against the quote, and a derived payer is refused unless its token has a
+`rate` and `convert = true` (owner 2026-12-04).

@@ -2829,6 +2829,66 @@ Change (2026-11-30, controller call; Codex re-review R of branch `node-pool-deps
 Change (2026-12-01, controller call; Codex re-review R4 of branch `node-pool-deps`, row R4-3; status: SPECIFIED): a journaled step 2 takes its returns to `POOL_REQUEST_AUTH` only in the transaction that settles its nonce; until then an attachment is `NOT_WAITING` ([job-api.md](node/job-api.md#NODE-JOB-36)).
 Change (2026-12-01, controller call; Codex re-review R5 of branch `node-pool-deps`, rows R5-4, R5-6; status: SPECIFIED): a journaled step 2 takes its returns only at its nonce's settlement and is answered meanwhile by NODE-JOB-30's table, replacing the R4 "`NOT_WAITING` until settlement" sentence, which also caught an identical replay ([job-api.md](node/job-api.md#NODE-JOB-36)).
 
+### NODE-JOB-37 — Relay-fee settings per token in a fee file: an operator rate, never a market price
+- old: — · status: current · owner: yes · date: 2026-12-04 · normative: node/job-api.md#NODE-JOB-37 · superseded-by: —
+
+**Rule.** (1) A relay fee is never tied to a market price of a token: the node keeps an operator-set rate per token
+(`rate`: native base units per token base unit; one name on every family). (2) The old shape
+`params.relay_fee.min_amount` / `min_wei_value[token]` / `min_ton_value` / `min_lamports_value` / `min_yocto_value` /
+`min_microalgo_value` is refused at load by name (`RELAY_FEE_OLD_KEY`): every chain is test-only, there is no
+compatibility. (3) The fee settings live in a separate fee file that `node.toml` names once (`fee_file`, relative to
+`node.toml`'s directory): per chain key, `relay_fee."<token>"` tables keyed by the token's id on its family, a
+`relay_fee.default` table for every token without its own, and `functions."<function>"` entries under either. Non-fee
+settings stay in `node.toml` (`router`, `relay_bound_payee`, NEAR `executor`, `targets`, Algorand app ids, `l1_fee`).
+Refused by name: fee tables in `node.toml` (`FEE_KEY_IN_NODE_TOML`), a missing named file (`FEE_FILE_MISSING`), a chain
+key `node.toml` does not define (`FEE_FILE_UNKNOWN_CHAIN`), anything else in the file (`FEE_FILE_CONFIG`): a key that is
+neither `default` nor a token id of the family, a `node.toml` key (`router`, `relay_bound_payee`, `executor`, `targets`, or
+any key `node.toml` sets), and on a family with a static token list (all but EVM and Hedera, whose list is the client's,
+refreshed at run time) a token the chain does not serve (review 2026-12-04 N-1, V-4). A fee file that is no TOML is
+reported by its path and the error kind, never a line of it. (4) Each
+table or function entry takes `enabled` (on/off as a fee token), `charge` (false = no fee required, any fee 0 included),
+`convert` (on = fee × `rate` must reach the gas quote; off = no conversion and no gas check), `rate`, `min_amount` and
+`amount` (the fixed fee of a call, a minimum like `min_amount`): three states, no fee, a fixed minimum, converted.
+`convert = true` without `rate` is `RELAY_FEE_NO_RATE`; `convert = true` with `charge = false` and an unknown field or
+malformed value are `RELAY_FEE_CONFIG`. A missing entry (no fee file, no table, no function entry) means
+`charge = false`, `convert = false`: accepted with any fee. An unset field of a function entry takes its token's (or
+`default`'s) value: under a converting token a free function writes `charge = false, convert = false`. (5) Function keys: EVM the canonical ABI signature of a
+function of the node's ABI, checked at load (`FEE_FUNCTION_NOT_SIGNATURE` for a bare name or malformed signature,
+`FEE_FUNCTION_UNKNOWN` for a signature no function has, naming its selector); Algorand an ARC-4 signature; the other
+families a method name, not checked at load. A job is priced by its inner call's function. (6) Resolution: the
+function's entry under the token, the token's table, the function's entry under `default`, `default`, the built-in
+rule. A `rate` in `default` applies to every undeclared token's base unit; operators normally leave `convert = false`
+there. `default`, `router`, `relay_bound_payee`, `executor`, `targets` and the six old key names are reserved; on NEAR an
+account literally named one of them cannot have its own table (NEAR's id grammar admits these words; no other family's
+does). (7) Framework only: the file, the shape, parsing and every refusal at load
+are built; the only enforcement is today's conversion check, reading the token's rule (table, else `default`) where it
+sets `convert = true` (EVM, Hedera, NEAR, TON, Solana first-use rent, Algorand; `convert = true` on Soroban, Cosmos, Sui, Aptos
+is `RELAY_FEE_CONVERT_UNSUPPORTED`: they compute no quote). Enforcing `enabled`, `charge`, `min_amount`, `amount` and the
+per-function entries is PLANNED; until then no relay-fee floor is applied (the old global `min_amount` is gone with the
+old keys). (8) Owner rulings 2026-12-04, kept until per-job fee enforcement is built: on EVM and Hedera a relay-fee job
+whose payer is derived (a UA, PQ kinds included) is accepted only when its token resolves (token table, else `default`)
+to a `rate` and `convert = true`; otherwise (no fee file, no `rate`, or `convert = false`) it is refused
+`RELAY_FEE_REFUSED`, the message naming which is missing. A native payer, and every other family, accept a token that
+does not convert.
+
+**Status.** BUILT (relay-fee-per-token: `scaas-node/src/config.rs` `RelayParams`, `FeeRule`, `TokenFee`, `fee_rule`,
+`conversion`, `Config::load_fee_file`; the families' conversion reads `fees`; `node.fee.example.toml`); per-job enforcement
+other than the conversion: PLANNED. **UNAUDITED.**
+
+**Why.** Owner 2026-12-04: a per-family global price table keyed inside one key was not reasonable; one table per token
+with all its settings, on/off, in one shape on every family, kept apart from `node.toml` so the fee policy can change
+without touching node settings, and a fee is never tied to a market price.
+
+**Cost if wrong.** A misread table could relay jobs below the lane's cost (the relayer loses gas), or a silently ignored
+old key could leave an operator believing a floor holds that does not: hence the named refusals at load and the PLANNED
+marks.
+
+**Source.** Owner rulings 2026-12-04 (per-token tables and on/off; the conversion switch; per-function entries; the fee
+file; `charge` and the defaults; framework only; the `default` section; the key name `rate`, one name on every family,
+replacing `min_wei_value`, `min_yocto_value`, `min_microalgo_value` and the TON and Solana price keys, confirmed by the owner);
+supersedes the price keys of
+[CTR-MTX-27](contracts/metatx.md#CTR-MTX-27).
+
 ### NODE-JOB-80 — Node talks to ERP only over json/2
 - old: R6 · status: superseded · owner: no · date: 2026-10-03 · normative: — · superseded-by: ARCH-POS-05, NODE-JOB-06, INT-ERP-16, INT-ERP-18
 
@@ -4860,6 +4920,7 @@ Change (2026-11-02, typed-signing CD; controller calls, owner may override, TS-D
 Change (2026-11-09, owner 2026-11-09; status: current; commit: ua-mtx-merge T82): **renamed `MtxRelayFee` → `RelayFeeRouter` and `MtxRelayExecutor` → `RelayFeeExecutor`** (`src/metatx/MtxRelayFee.sol` → `src/metatx/RelayFeeRouter.sol`). Why: the old name named the payment, not the role, and read like the token's entry `mtxRelayFee`; the docs already called it the router and its executor holds it as `ROUTER`. A pure rename: the ABI is unchanged (`relay`, `relayRef`, `EXECUTOR`, `exec`, `ROUTER`), and so are the token entry `mtxRelayFee`, `UARelayFee`, `RelayFeePaid`, `relayRef`'s tag `scaas.relayfee`, the errors `RelayFeeShape`, `RelayTargetNoCode`, `NotRouter`, the node config `params.relay_fee.router` and the other families' module names (`relay-fee`, `relayfee`, `ScaasRelayFee`). What follows the name: `DeployBase._deployRelayFeeRouter` and its deploy JSON keys `relay_fee_router` / `relay_fee_executor` (were `mtx_relay_fee` / `mtx_relay_executor`; a reader of `deployments/<id>.json` takes the new keys), the node's `abi::IRelayFeeRouter` (was `IMtxRelayFee`), the test file `test/metatx/RelayFeeRouter.t.sol`. The metadata hash moves the CREATE2 addresses (deterministic deployer, default `DEPLOY_SALT`): the router `0x8B56809BBf5f6595351F648a499E194292B6100C` → `0x6e5ADaD0b26E45d76250564dC569D2C05a082762`, its executor (the router's CREATE at nonce 1) `0x5ecDB11E3C7679637EdD6E4f0A47D48Fd9d7c01E` → `0x5E65D1Aa4f88e54D59f8974148B08BeDF04408Df`; a `UARelayFee` signed for the router binds the new address. Routers already deployed on the SCaaS testnet keep their addresses and the name they were verified under.
 Change (2026-11-10, ua-mtx-merge T19; pay-meta-tax spec §10; status: BUILT on branch `ua-mtx-merge`, UNAUDITED): pay-meta-tax PT-3 (owner O4, O14; T38 `e273978e`): `UARelayFee` carries `batch` and `nonce` (a new typehash), the payment runs on the payer's lane `(from, batch)` at `nonce`; a relay fee is not pay-once, a signature is (paying twice for one call needs two signatures and a target that runs twice); router open mode unchanged on every kind, the regulated ones included (O14). Tests `test/metatx/RelayFeeRouter.t.sol` (`test_relayFee_staleNonce`, `test_relayFee_oldTypehashRefused`, `test_relayFee_dedicatedLane`, `test_relayFee_twoSignaturesReplayableTargetPaysTwice`, `test_relayFee_guardedTargetSecondReverts`).
 Change (2026-11-30, controller call on the wave-2 joint review T-1 / T-3 / T-7, owner may override; status: BUILT on branch `ton-pins-fixes`, UNAUDITED): TON only, router and node. (1) **A relayed call has at most 64 distinct cells** (`MAX_CALL_CELLS`, `relayfee.tolk`; an honest call with a W5R1 StateInit has 29): the router refuses a larger one before any escrow (`E_RELAY_SHAPE`, 741), and the node refuses the job before any getter (`relay_fee_job`, NET-TON pre-check "call size"). Why: the router and the executor walk the call several times, so their gas grows with it (about 175 and 125 gas a cell); a call padded with unused cells (a revoke's or a `set_key` clear's `params`) ran the router out of `ROUTER_CALL_GAS` at about 300 cells, the payment bounced at the payer's wallet and the relayer paid (−8.2 M to −10.8 M nanoton a try, review T-1), the class the final review's I1 closed for failing calls. (2) Gas constants re-measured with the bound in the suite (`vectors/ton-gas-probe.jsonl`, the ×2 rule of the ton-tolk round): RelayCall's largest use 44,261 → 49,979 (a 64-cell call), `ROUTER_CALL_GAS` 89,000 → 100,000; the executor's start 11,687 → 16,062, `EXEC_GAS` 24,000 → 33,000; the other constants unchanged; the release case of `relayfee.spec.ts` holds each step under its constant. (3) The figures of the T16 fix 1 entry above, under Tolk 1.5.0 (@ton/sandbox 0.45.0) on this tree: `get_relay_value` 167,085,766 (Tact) → 160,271,099 (ton-tolk round) → 161,604,432 nanoton; release 16 transactions, 24,900,308 → 18,734,532 → 18,790,333 nanoton fees; refund 15 → 16 transactions, 23,524,374 → 17,637,664 → 17,693,465; the relayer's cost of a bounced unchecked call (final review I1) about 0.025 → 0.018 GRAM. Cost if wrong: a 64-cell bound refuses an honest call only if a served entry's call grows past it (a W5R1 StateInit plus a passkey record is far below).
+Change (2026-12-04, **owner rulings 2026-12-04**, [NODE-JOB-37](node/job-api.md#NODE-JOB-37); status: current; commit: relay-fee-per-token): supersedes the node's price keys of this rule and of its Changes above: `relay_fee.min_amount` and the per-family price tables `min_wei_value` (Change 2026-10-30 (1)), `min_ton_value`, `min_lamports_value`, `min_yocto_value`, `min_microalgo_value` are gone and refused by name at load (`RELAY_FEE_OLD_KEY`). Each fee token has its own table in a separate fee file, with the operator's `rate` (native base units per token base unit, the same name on every family) beside `enabled`, `charge`, `convert`, `min_amount`, `amount` and per-function entries; the conversion check (fee × rate ≥ the family's quote) stays, now only where the token's rule sets `convert = true`; on EVM and Hedera a derived payer is refused unless its token resolves to a `rate` and `convert = true` (owner 2026-12-04). The `min_amount` floor is no longer enforced until the fee-rule enforcement lands (PLANNED).
 
 
 ### CTR-MTX-28 — A named entry per operation: the signed struct is `from` + the operation's explicit parameters + the envelope

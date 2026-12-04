@@ -1179,21 +1179,21 @@ pub fn relay_refund_body(from: &Addr, r: &[u8; 32]) -> Result<Arc<Cell>> {
 }
 
 /// What the node accepts as a relay-fee job (controller call 2026-10-27/28, owner may override): the configured router,
-/// a registered token (jetton master), a fee of at least `min_amount`, and a fee worth at least the TON the relay
-/// puts at risk (`min_ton_value`: the node's floor price of one base unit of the token, in nanoton; spec §9).
+/// a registered token (jetton master), and, when the token's rule in the fee file sets `convert = true` (NODE-JOB-37), a
+/// fee worth at its `rate` (nanoton per base unit) at least the TON the relay puts at risk (spec §9).
 #[derive(Debug, Clone, Default)]
 pub struct RelayFeePolicy {
     pub router: Option<Addr>,
     pub tokens: Vec<Addr>,
     pub params: crate::config::RelayParams,
-    pub min_ton_value: HashMap<Addr, u128>,
+    /// The fee file's token tables (NODE-JOB-37), `rate` in nanoton per base unit.
+    pub fees: HashMap<Addr, crate::config::TokenFee>,
 }
 
 impl RelayFeePolicy {
-    /// `params.relay_fee = { router = "<router address>", min_amount = N, min_ton_value = { "<master>" = nanoton } }`
-    /// (`min_amount` default 1; a master without a `min_ton_value` gets no relay-fee job) and the chain's `tokens` (jetton
-    /// masters). A `router`, a token or a `min_ton_value` key that is not a TON address, or an amount that is not a
-    /// non-negative integer, is a startup error, never a silently disabled router.
+    /// `params.relay_fee = { router = "<router address>", relay_bound_payee }`, the fee file's tables (NODE-JOB-37) and
+    /// the chain's `tokens` (jetton masters). A `router`, a token or a fee table key that is not a TON address is a
+    /// startup error, never a silently disabled router.
     pub fn from_cfg(cfg: &ChainCfg) -> Result<Self> {
         let t = cfg.params.get("relay_fee");
         let router = match t.and_then(|t| t.get("router")) {
@@ -1214,29 +1214,12 @@ impl RelayFeePolicy {
                     .with_context(|| format!("tokens: {} is not a TON address", t.address))
             })
             .collect::<Result<_>>()?;
-        let mut min_ton_value = HashMap::new();
-        if let Some(v) = t.and_then(|t| t.get("min_ton_value")) {
-            let table = v.as_table().ok_or_else(|| {
-                anyhow!("params.relay_fee.min_ton_value must be a table of master = nanoton")
-            })?;
-            for (k, n) in table {
-                let master = Addr::parse(k).with_context(|| {
-                    format!("params.relay_fee.min_ton_value: {k} is not a TON address")
-                })?;
-                let n = n
-                    .as_integer()
-                    .and_then(|n| u128::try_from(n).ok())
-                    .ok_or_else(|| {
-                        anyhow!("params.relay_fee.min_ton_value.{k} must be a non-negative integer")
-                    })?;
-                min_ton_value.insert(master, n);
-            }
-        }
+        let fees = params.fee_tokens(|k| Addr::parse(k).context("not a TON address"))?;
         Ok(Self {
             router,
             tokens,
             params,
-            min_ton_value,
+            fees,
         })
     }
 }
@@ -1244,7 +1227,7 @@ impl RelayFeePolicy {
 /// A relay-fee job, checked before any getter (fail closed). `op.contract` = the router, `op.payload` = the payer's
 /// router-bound `OP_PAY` MetaOp, `op.extra` = `{ target, target_code, target_data (the target's StateInit, BOC hex),
 /// call (BOC hex), salt (32 bytes hex), master }`, optional `op.ref`: the policy (router, registered master with a
-/// `min_ton_value`, minimum fee), the StateInit derives the target, the call is a served entry's `SignedOp` (the router
+/// the fee file's rule), the StateInit derives the target, the call is a served entry's `SignedOp` (the router
 /// also checks the code set and the executor), and the payment commits to exactly this call: `pay_ref == relay_ref(global
 /// id, target, call, salt)`, `lane == payLane(ref)`, `nonce == 0`, `relayer == to == router`.
 pub fn relay_fee_job(
@@ -1272,17 +1255,11 @@ pub fn relay_fee_job(
     if !policy.tokens.contains(&master) {
         bail!("token {} is not registered on this chain", master.raw());
     }
-    if !policy.min_ton_value.contains_key(&master) {
-        bail!(
-            "params.relay_fee.min_ton_value has no price for token {}",
-            master.raw()
-        );
-    }
     if m.op != 1 {
         bail!("the relay-fee payment is not a pay op");
     }
     // always open mode on TON (`to == router`, checked below: the escrow releases to the relaying lane)
-    crate::adapter::relay_fee_ours(true, false, m.amount, &policy.params)?;
+    crate::adapter::relay_fee_ours(true, false, &policy.params)?;
     let target = addr("target")?;
     let boc = |k: &str| {
         hex_field(&x[k], &format!("extra.{k}"))
@@ -2376,14 +2353,16 @@ impl TonAdapter {
             .map_err(transport)?
             .ok_or_else(|| SimError::Transport("get_relay_value: empty".into()))?;
         let value = self.attach.max(value);
-        let price = self
-            .relay_fee
-            .min_ton_value
-            .get(&rc.master)
-            .copied()
-            .unwrap_or(0);
-        if m.amount.saturating_mul(price) < value {
-            return Err(SimError::Revert(format!("fee {} × min_ton_value {price} is below the {value} nanoton the relay puts at risk", m.amount)));
+        let rate = crate::config::conversion(
+            &self.relay_fee.fees,
+            self.relay_fee.params.default.as_ref(),
+            &rc.master,
+        );
+        if let Some(rate) = rate.filter(|r| !r.covers(m.amount, value)) {
+            return Err(SimError::Revert(format!(
+                "fee {} × rate {}/{} is below the {value} nanoton the relay puts at risk",
+                m.amount, rate.units, rate.per
+            )));
         }
         // The lane tx expires before the RelayCall's deadline would (the router refuses a past deadline).
         Ok(Built {
@@ -4525,11 +4504,11 @@ mod tests {
         RelayFeePolicy {
             router: Some(ROUTER),
             tokens: vec![MASTER],
-            params: crate::config::RelayParams {
-                min_amount: 5,
-                ..Default::default()
-            },
-            min_ton_value: HashMap::from([(MASTER, 100_000_000)]),
+            params: Default::default(),
+            fees: HashMap::from([(
+                MASTER,
+                crate::config::TokenFee::of(crate::config::FeeRule::at(100_000_000)),
+            )]),
         }
     }
 
@@ -4537,13 +4516,13 @@ mod tests {
         let mut p = toml::Table::new();
         let mut t = toml::Table::new();
         t.insert("router".into(), ROUTER_RAW.into());
-        t.insert("min_amount".into(), 5.into());
         t.insert(
-            "min_ton_value".into(),
-            toml::Value::Table(toml::Table::from_iter([(
-                MASTER.raw(),
-                toml::Value::Integer(price as i64),
-            )])),
+            MASTER.raw(),
+            toml::Value::Table(toml::Table::from_iter([
+                ("charge".to_string(), true.into()),
+                ("convert".to_string(), true.into()),
+                ("rate".to_string(), toml::Value::Integer(price as i64)),
+            ])),
         );
         p.insert("relay_fee".into(), toml::Value::Table(t));
         p
@@ -4986,23 +4965,14 @@ mod tests {
             ),
             format!("token {} is not registered on this chain", MASTER.raw())
         );
-        assert_eq!(
-            err(
-                &o,
-                &RelayFeePolicy {
-                    min_ton_value: HashMap::new(),
-                    ..policy()
-                }
-            ),
-            format!(
-                "params.relay_fee.min_ton_value has no price for token {}",
-                MASTER.raw()
-            )
-        );
-        assert_eq!(
-            err(&relay_job(4, |_| {}).0, &policy()),
-            "fee 4 is below relay_fee.min_amount 5"
-        );
+        // NODE-JOB-37: no fee table = no conversion, accepted; `min_amount` is not enforced (PLANNED)
+        let no_table = RelayFeePolicy {
+            fees: HashMap::new(),
+            ..policy()
+        };
+        assert!(relay_fee_job(&no_table, -239, &cell0, &o).is_ok());
+        let (low, _, low_cell, _) = relay_job(4, |_| {});
+        assert!(relay_fee_job(&policy(), -239, &low_cell, &low).is_ok());
         const BOUND: &str = "the payment is not bound to this call (ref, payLane(ref), nonce 0, relayer = to = router)";
         assert_eq!(
             err(&relay_job(25, |m| m.lane = [1; 32]).0, &policy()),
@@ -5141,9 +5111,6 @@ mod tests {
                 }
             }
         };
-        assert!(refused(relay_job(4, |_| {}).0)
-            .await
-            .contains("below relay_fee.min_amount"));
         assert!(refused(relay_job(25, |m| m.lane = [1; 32]).0)
             .await
             .contains("not bound"));
@@ -5178,8 +5145,8 @@ mod tests {
         }
     }
 
-    /// Rule 8: a configured but unparsable `params.relay_fee.router` / `min_amount` / `min_ton_value` / token fails at
-    /// startup.
+    /// Rule 8: a configured but unparsable `params.relay_fee.router` / fee table / token fails at startup; the old keys
+    /// are refused by name.
     #[test]
     fn ton_relay_fee_policy_config() {
         let cfg = |t: toml::Table, tokens: Vec<&str>| {
@@ -5211,27 +5178,22 @@ mod tests {
         )
         .unwrap();
         assert_eq!(
-            (
-                ok.relay_fee.router,
-                ok.relay_fee.params.min_amount,
-                ok.relay_fee.tokens.clone()
-            ),
-            (Some(ROUTER), 5, vec![MASTER])
+            (ok.relay_fee.router, ok.relay_fee.tokens.clone()),
+            (Some(ROUTER), vec![MASTER])
         );
-        assert_eq!(ok.relay_fee.min_ton_value.get(&MASTER), Some(&7));
+        assert_eq!(
+            ok.relay_fee.fees.get(&MASTER).map(|f| f.rule),
+            Some(crate::config::FeeRule::at(7))
+        );
         for (t, what) in [
             (toml::toml! { router = "0:zz" }, "router"),
             (toml::toml! { router = 7 }, "router"),
-            (toml::toml! { min_amount = "9" }, "min_amount"),
-            (toml::toml! { min_amount = -1 }, "min_amount"),
+            (toml::toml! { min_amount = 9 }, "min_amount"),
             (toml::toml! { min_ton_value = 5 }, "min_ton_value"),
+            (toml::toml! { nope = { convert = false } }, "nope"),
             (
-                toml::toml! { min_ton_value = { nope = 5 } },
-                "min_ton_value",
-            ),
-            (
-                toml::toml! { min_ton_value = { "0:5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e" = -5 } },
-                "min_ton_value",
+                toml::toml! { "0:5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e" = { charge = true, convert = true, rate = -5 } },
+                "\"0:5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e\".rate",
             ),
         ] {
             let e = cfg(t, vec![])
