@@ -16,6 +16,7 @@ import {UARegistryRegLib} from "./UARegistryRegLib.sol";
 import {MldsaVerifier} from "./MlDsa.sol";
 import {PqUA} from "./PqUA.sol";
 import {BlsMultiKeyData} from "./BlsMultiKeyData.sol";
+import {PqzSet} from "../pqz/PqzSet.sol";
 
 /// @title UA registry, UA-2a/2c/3, P6c and UA-6 scope (accounts.md §1.8): the single-key kinds 0x0100–0x0108, the
 ///        group kinds 0x0110–0x0113 (MuSig2/FROST, stored), the structure `msig`, the Zether kind 0x0141
@@ -1129,8 +1130,12 @@ contract UARegistry is IUARegistry, SaltedEIP712 {
     /// flagged (never `bls12381-multi`, F16), a verifier whose probe found a precompile (`PRECOMPILE() ≠ 0`) and whose
     /// `KEY_FORM()` is the word's, key form 1 only where the **home's** verifier has none (an ML-DSA cache can exist there).
     /// (`msig` is never in `kinds_`: its slot is outside the table.)
+    /// CTR-UA-43 (core-l0 CPZ-5): the `0x0142` verifier answers `PROOF_SYSTEM_ID()` with the build's PQZL id, 32 bytes.
     function _kindRule(address pred, KindConfig memory c) private view returns (bool) {
-        if (c.kind == UAKinds.PQZ_MLWE) return !c.verifyOnly && c.keyForm == 0;
+        if (c.kind == UAKinds.PQZ_MLWE) {
+            (bool ok, uint256 id) = _getter(c.verifier, bytes4(keccak256("PROOF_SYSTEM_ID()")));
+            return ok && bytes32(id) == PqzSet.PQZL_ID && !c.verifyOnly && c.keyForm == 0;
+        }
         address home = pred == address(0) ? address(0) : IUARegistry(pred).kindHome(c.kind);
         if (c.verifyOnly != (home != address(0))) return false;
         if (!c.verifyOnly) return c.keyForm == 0 && (pred == address(0) || !_groupInPredecessor(pred, c.kind));

@@ -4992,6 +4992,7 @@ Change (2026-11-07, chain-neutral releases, CTR-TOK-29): the constructor takes t
 **Why.** Rates as `(num, den)` with rounding in favour of the contract keep reserves solvent under every rounding path.
 **Cost if wrong.** Rounding in favour of users leaks value per operation and can drain reserves.
 **Source.** `history/specs/2026-10-06-token-wrappers-v2.md:84`
+Change (owner 2026-12-04; owner: yes): **a wrap pulls only the multiple.** Every wrap through `WrappedLib` (every wrapped kind, the signature wrap included) pulls `used = ⌈⌊amount·num/den⌋·den/num⌉`, the `used` of `previewWrap`, and leaves the rest with the sender; `used = 0` is `WrapTooSmall` before any transfer; a native leg requires `msg.value = used`; a signature wrap fills its order for `used`. A fee-on-transfer underlying can still leave less than one wrap unit in the reserve, locked as before. **Why:** a wrap of a non-multiple minted `⌊received·num/den⌋` and added all of `received` to the reserve, which no unwrap or `rescue` could reach (research `2026-12-02-public-default-wrap.md` §3.5, option (b)); pulling only the multiple lets a relayed "wrap my whole balance" work for any balance with no client arithmetic. Status: BUILT on branch `core-l0-t2`, UNAUDITED.
 
 ### CTR-TOK-05 — Internal reserve accounting and solvency invariant
 - old: R134 · status: current · owner: no · date: 2026-10-06 · normative: contracts/token-wrappers.md#CTR-TOK-05 · superseded-by: —
