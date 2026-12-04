@@ -6,6 +6,13 @@ Bản tiếng Việt của [2026-12-02-public-default-wrap.md](2026-12-02-public
 Viết ngày 2026-12-02 theo ý tưởng của owner cùng ngày. **Đây là nghiên cứu, không phải spec, không phải quy tắc; chưa có gì
 được quyết** ngoài các điều chỉnh của owner ngày 2026-12-02, ghi "owner".
 
+**Trạng thái (2026-12-04): đã có spec.** Các câu trả lời của owner ở cuối và các quyết định ngày 2026-12-04 được viết
+thành [superpowers/specs/2026-12-04-public-wraps.md](../superpowers/specs/2026-12-04-public-wraps.md) (decisions
+[CTR-TOK-32](../decisions.md#CTR-TOK-32) và [ARCH-POS-38](../decisions.md#ARCH-POS-38)). Chỗ nào ghi chú này khác spec
+thì theo spec: entry là `createPublicWraps(underlying, kind)` trong `OpenFactory` (một lần gọi, ba số decimal), hàm đọc
+là `publicWraps(underlying)`, config do release của token dựng, trường pool có ba trạng thái và mặc định bật, và factory
+còn 574 B chứ không phải 312 B (§6 đo trước lever ngày 2026-12-02).
+
 **Ý tưởng.** Bất kỳ ai cũng có thể tạo, cho một ERC-20 bên ngoài `U`, một **wrap công khai mặc định**: một token wrap bảo
 mật kind 5 `WRAPPED_PQZ` hoặc kind 3 `WRAPPED_ZETHER`, có anonymity pool, không có quản trị nào (admin 0, không role, không
 gì thay đổi được), ba biến thể theo số decimal `d` ∈ {0, 2, 6}; tức sáu bản cho mỗi underlying. Mọi người gọi qua một

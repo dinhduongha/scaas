@@ -38,10 +38,10 @@ fn rows() -> Value {
 fn uid(passphrase: &str) -> String {
     format!(
         "0x{}",
-        hex(&scaas_ua::chain_uid_family(
-            "soroban",
-            &scaas_ua::sha256(passphrase.as_bytes())
-        ))
+        hex(
+            &scaas_ua::chain_uid_family("soroban", &scaas_ua::sha256(passphrase.as_bytes()))
+                .unwrap()
+        )
     )
 }
 fn hex(b: &[u8]) -> String {

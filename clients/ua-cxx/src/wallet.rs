@@ -17,8 +17,9 @@ use ua::facade::{pqz as fpqz, zether as fzether};
 use ua::wallet as uw;
 use zeroize::Zeroize;
 
-/// The surface generation of this bridge, in step with the C ABI's `SCAAS_UA_ABI_VERSION` (6, ua-rs-sign T12; 7, T26 A2-1).
-pub const ABI_VERSION: u32 = 7;
+/// The surface generation of this bridge, in step with the C ABI's `SCAAS_UA_ABI_VERSION` (6, ua-rs-sign T12; 7, T26 A2-1; 8,
+/// ICP T1).
+pub const ABI_VERSION: u32 = 8;
 /// The PQZ facade's largest output (`SCAAS_UA_PQZ_OUT_MAX`): a proof is sized by this bound, never by a size query.
 pub const PQZ_OUT_MAX: usize = 1_052_672;
 const _: () = assert!(PQZ_OUT_MAX >= fpqz::OUT_MAX);

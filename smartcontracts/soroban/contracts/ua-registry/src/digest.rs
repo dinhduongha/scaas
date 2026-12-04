@@ -86,6 +86,7 @@ pub fn kind_name(env: &Env, kind: u32) -> String {
         0x0016 => "ton-wallet",
         0x0017 => "near-account",
         0x0018 => "algorand-address",
+        0x0019 => "icp-principal",
         0x0100 => "webauthn-p256",
         0x0101 => "p256",
         0x0102 => "ed25519",

@@ -540,7 +540,7 @@ underlying at creation; an unsupported underlying can lock or socialise a loss.
 |---|---|---|
 | Fee on transfer, charged from the amount | wrap credits what arrived; unwrap recipient gets `out − fee` | supported; UI discloses |
 | Fee charged to the sender on top (incl. HTS fractional fee with `netOfTransfers`) | unwrap reverts `UnderlyingTransferMismatch` ⇒ that reserve is stuck | **unsupported**; UI refuses; Hedera init refuses ([NET-HED-14](../networks/hedera.md#NET-HED-14)) |
-| Positive rebase / donation | `balance > reserve` | excess locked; harmless |
+| Positive rebase / donation | `balance > reserve` | excess locked; harmless. On a token with bit 17 `RESCUABLE` it is not locked: `rescue` pays it to `rescueTo` (on a public wrap anyone calls it and it goes to the `RescueVault`, so a rebasing underlying's yield leaves the holders; [PWR-10](../superpowers/specs/2026-12-04-public-wraps.md#PWR-10)) |
 | Negative rebase, confiscation, blacklist burn | `balance < reserve` | wrap and `addReserve` refuse (`ReserveShortfall`); unwrap stays first-come until the balance runs out |
 | Underlying blacklists the wrapper | unwrap of that leg reverts in the underlying | multi: holders exit through other legs; single: stuck until lifted — disclosure |
 | Upgradeable underlying (USDC, USDT) | behaviour can change after creation | disclosure; node alert on an implementation `EXTCODEHASH` change |
@@ -757,6 +757,11 @@ the first), while a function answering "which is *the* xDAI wrapper" would lie. 
 "which wrappers of xDAI exist, by whom" is `deployCountFor(underlying)` / `deployedFor(underlying, i)`. There is no
 uniqueness on the underlying alone, no name or symbol vetting. The ranking signal needs no new function:
 `IERC20(xDAI).balanceOf(wrapper)` is the real asset locked behind each wrapper, readable on chain for free.
+Change (SPECIFIED, nothing built; owner 2026-12-02 and 2026-12-04, [CTR-TOK-32](../decisions.md#CTR-TOK-32),
+[spec](../superpowers/specs/2026-12-04-public-wraps.md)): one more lookup, `publicWraps(underlying)`, answers "the
+wraps the public creator made" of an underlying (six addresses in a fixed order, created by anyone through
+`createPublicWraps`). It is provenance with the creator fixed to the factory's public creator id, not an "official"
+wrapper: everything above stands.
 
 <a id="CTR-TOK-17"></a>**CTR-TOK-17** — **Provenance instead of gatekeeping.** Every token answers, immutably,
 `factory()`, `creator()`, `underlying()`, `verifier()`, `implementation()`, `version()`, and the factory keeps

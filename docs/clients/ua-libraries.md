@@ -197,8 +197,10 @@ Claude), no external audit.
 | `fam-<row>` | one per row of chain-support, only that chain's transaction format (decisions CLI-SDK-33 (31), (37); plan T42): `fam-evm` (RLP, `EvmTx`, `evm`, `hedera_ecdsa`), `fam-hedera` (`hedera_ed25519`), `fam-near`, `fam-algorand`, `fam-cosmos`, `fam-aptos`, `fam-solana`, `fam-soroban` (`stellar`), `fam-sui`, `fam-ton`, `fam-dot` (sr25519, SS58, `polkadot`), `fam-btc` (the two Bitcoin networks), `fam-arweave`; a network whose row is off is `FeatureMissing`; the core (`wallet`) keeps every UA kind and the seed standards | yes (all) |
 | `xcheck-<family>` | a chain's own crate as a third cross-check of its vector rows; tests and CI only ([CLI-UAL-25](#CLI-UAL-25)'s rule for test features) | no |
 
-**C ABI 7** (`clients/ua-c`, `include/scaas_ua.h` by cbindgen; the v5 header is kept at `legacy/ua-rs-sign/scaas_ua.v5.h`, the
-v6 header at `legacy/t26-a2-1/scaas_ua.v6.h`). 6 → 7 (T26 A2-1, [CTR-UA-44](../contracts/accounts.md#CTR-UA-44)): the
+**C ABI 8** (`clients/ua-c`, `include/scaas_ua.h` by cbindgen; the v5 header is kept at `legacy/ua-rs-sign/scaas_ua.v5.h`, the
+v6 header at `legacy/t26-a2-1/scaas_ua.v6.h`, the v7 header at `legacy/icp-t1/scaas_ua.v7.h`). 7 → 8 (ICP T1,
+[NET-ICP-05](../networks/icp.md#NET-ICP-05)): `ScaasUaKind.lengths` holds `SCAAS_UA_KIND_LENGTHS_MAX` (29) lengths, not two, for
+`icp-principal`'s 1 to 29 bytes; every binding's ABI check moves to 8. 6 → 7 (T26 A2-1, [CTR-UA-44](../contracts/accounts.md#CTR-UA-44)): the
 container openers (`scaas_ua_wallet_restore_backup`, `_restore_backup_rollback`, `scaas_ua_wallet_from_link`,
 `scaas_ua_open_container`, `scaas_ua_pqz_share_reseal`, `scaas_ua_wallet_pqz_reconstruct`) take `current_json`
 (`{"<msig id>": {msig, enabled}}`, the current structures of updated `msig`s; NULL = none) after `accepted_json`, and the bindings

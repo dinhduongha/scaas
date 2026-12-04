@@ -216,9 +216,9 @@ struct ZetherKey;
 struct PqzKey;
 } // namespace ffi
 
-// The surface generation this header was written for (the C ABI's SCAAS_UA_ABI_VERSION, 7) and the build features it needs
+// The surface generation this header was written for (the C ABI's SCAAS_UA_ABI_VERSION, 8) and the build features it needs
 // (the bits of scaas_ua_features()).
-constexpr uint32_t kAbiVersion = 7;
+constexpr uint32_t kAbiVersion = 8;
 namespace feature {
 constexpr uint64_t kWallet = 1u << 0, kPq = 1u << 1, kFalcon = 1u << 2, kZether = 1u << 3, kPqz = 1u << 4,
                    kPqzSetN2048Kmax1024 = 1u << 5, kPqzSetN2304Kmax4096 = 1u << 6, kPqzSetN2560Kmax16384 = 1u << 7,

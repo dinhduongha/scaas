@@ -38,7 +38,7 @@ class Kind(C.Structure):
         ("kind", C.c_uint16),
         ("native", C.c_bool),
         ("lengths_len", C.c_uint8),
-        ("lengths", C.c_uint32 * 2),
+        ("lengths", C.c_uint32 * 29),  # SCAAS_UA_KIND_LENGTHS_MAX
         ("name", C.c_char_p),
         ("group", C.c_char_p),
     ]
@@ -324,7 +324,7 @@ def record_sig(r):
 
 class Vectors(unittest.TestCase):
     def test_table_groups_purposes_constants(self):
-        self.assertEqual(L.abi_version(), 7)  # T12: 5 -> 6; T26 A2-1: 6 -> 7
+        self.assertEqual(L.abi_version(), 8)  # T12: 5 -> 6; T26 A2-1: 6 -> 7; ICP T1: 7 -> 8
         self.assertEqual(L.kind_count(), len(K["kinds"]))
         for i, r in enumerate(K["kinds"]):
             with self.subTest(r["name"]):
@@ -1661,8 +1661,8 @@ class WalletCase(unittest.TestCase):
 
 
 class WalletAbi(WalletCase):
-    def test_abi_version_is_7(self):
-        self.assertEqual(L.abi_version(), 7)
+    def test_abi_version_is_8(self):
+        self.assertEqual(L.abi_version(), 8)
 
     def test_features_bits(self):
         f = L.features()

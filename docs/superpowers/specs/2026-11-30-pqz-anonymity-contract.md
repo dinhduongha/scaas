@@ -30,7 +30,21 @@ a side service.
 
 <a id="PQP-1"></a>**PQP-1 — The property.** `ConfidentialConfig` gains one field `PqzPoolConfig pqzPool`, valid on kinds
 4 `NORMAL_PQZ`, 5 `WRAPPED_PQZ`, 12 `NORMAL_PQZ_REGULATED`, 13 `WRAPPED_PQZ_REGULATED`; a non-empty value on any other
-kind reverts `ConfigFieldForOtherKind`. Read at `initialize`, stored, immutable: a different pool is a different token.
+kind reverts `ConfigFieldForOtherKind`. Read at `initialize`, resolved once (below), stored, immutable: a different pool
+is a different token. **The pool field has three states** (owner 2026-12-04,
+[ARCH-POS-38](../../decisions.md#ARCH-POS-38); it was a `bool enabled`, off by default): `mode` 0 `DEFAULT`, the
+all-zero config, **on where the token is eligible** (PQP-2) with this spec's defaults, off where it is not, with no
+revert for what the chain cannot verify; 1 `CUSTOM`, on with the creator's own fields, refused where it cannot run; 2 `OFF`, no pool. On the plain kinds
+4 / 5 `DEFAULT` is on when eligible; on the regulated kinds 12 / 13 the pool stays opt-in: `DEFAULT` resolves to off
+there and only `CUSTOM` turns it on. The resolved answer is the view `poolOn()` (PQP-42), fixed for the token's life; a
+token created by a release that predates the pool release has no such field and never gets a pool. **Each design
+reads its own field only** (public-wraps review round 1): on a PQZ kind the all-zero `zetherPool` is "empty", the other
+design's field, and the all-zero `pqzPool` is `DEFAULT`; "off" is written as `pqzPool.mode = 2`, and a `mode = 2` in
+`zetherPool` on a PQZ kind is a non-empty field of the other kind, `ConfigFieldForOtherKind`. **`OFF` is accepted
+wherever the kind's own field exists** (public-wraps review round 2): on a release that carries `pqzPool` without
+building the PQZ pool, `DEFAULT` and `OFF` are both accepted and resolve to off, and only `CUSTOM` is refused
+(`ConfigFieldForOtherKind`; public-wraps review round 3); "must be
+empty" below is about the other design's kinds.
 **Field order** (review X-4): the two anonymity designs' fields are appended after `pqzOpening`, `pqzPool` then
 `zetherPool` (the Zether design's ZAP-1), both present from the first release that carries either; the field of a design
 that release does not build must be empty (`ConfigFieldForOtherKind`). The struct's rows move once, with that release:
@@ -39,7 +53,8 @@ create-token vectors.
 
 ```solidity
 struct PqzPoolConfig {
-    bool enabled;             // false: no pool; every other field zero / empty
+    uint8 mode;               // 0 DEFAULT (on if eligible, the defaults below; every other field zero / empty),
+                              // 1 CUSTOM (on, the fields below), 2 OFF (no pool; every other field zero / empty)
     uint8 hashMatrix;         // 0 CAUCHY_MDS (default, R_F = 10), 1 POSEIDON2 (R_F = 14) (PQP-10)
     uint8 hashKind;           // 0 ALGEBRAIC (the only value accepted today); 1 SIS reserved (PQP-12)
     uint8 ragequitMode;       // 0 LINEAGE (default), 1 CREATOR (PQP-32)
@@ -52,16 +67,64 @@ struct PqzPoolConfig {
 ```
 
 <a id="PQP-2"></a>**PQP-2 — Creation checks**, in order; each failure `PoolConfigInvalid(uint8 field)` with the field's
-1-based position: disabled with any non-zero field; `hashMatrix > 1`; `hashKind ≠ 0`; `ragequitMode > 1`;
+1-based position. **The mode first** (owner 2026-12-04, ARCH-POS-38): `mode > 2` is `PoolConfigInvalid(1)`.
+**`OFF` (2):** every other field zero or empty, else `PoolConfigInvalid` at the first non-zero one; that is the whole
+check, and the token has no pool. **`DEFAULT` (0):** every other field zero or empty by the same rule; then the token
+is **eligible** iff all of: its kind is 4 or 5; its `pqzVerifyMode` is `PRECOMPILE`; its set has a pool
+(`PqzSet.HAS_POOL`, PQP-51: false at `n2816-kmax65536` only; the flag is read, never the set's name); the release
+publishes the pool verifier set (the set's pool ids of PQP-51 in its `PqzSet`, which every release from the pool
+release on carries); and the precompile's pool self-test (op 13, PQP-51) answers `PqzSet.POOL_SELFTEST` on this chain.
+An eligible token gets the pool with the all-zero fields, which are this spec's defaults (`hashMatrix` 0 Cauchy,
+`hashKind` 0, `ragequitMode` `LINEAGE`, `associationMode` `ALL`, no ASP, no auditor link, no denominations, `maxFee`
+0), and the form of PQP-3 those give; it builds that pool as `CUSTOM` would, so PQP-5's `PoolSinkKeyMismatch()` still
+reverts on an env whose sink pointer is missing or wrong (a broken environment fails closed). A token that is not
+eligible gets no pool: `DEFAULT` resolves to off and **adds no revert of its own**, on every chain alike. The
+ineligible cases: an `OFFCHAIN` token; kinds 12 / 13; a set without a pool; a release without the pool ids; and a chain
+whose precompile passes op 6 and answers op 13 with another word, e.g. `…00` because the schedule in force has no pool
+rows yet. (A `PRECOMPILE` token on a chain without the precompile is not among them: it reverts `SelfTestFailed`
+whatever the pool field says.) Where `HAS_POOL` is false or the token is `OFFCHAIN`, no op 13 call is made. **The last
+case is silent:** every `DEFAULT` token created between the pool release's publication and the pool schedule's
+activation has no pool for ever, with no error; the pool release is therefore published on a chain only after that
+chain's pool schedule is in force, and its approval is created only then
+([public-wraps spec](2026-12-04-public-wraps.md#PWR-16); PQP-120 states the order).
+**The probe's answer is the chain's, never the sender's gas** (public-wraps review round 1,
+[PWR-2](2026-12-04-public-wraps.md#PWR-2)). Before this rule a failed self-test reverted the creation; under `DEFAULT`
+it would be a creation with the pool off for the token's life, chosen by whoever sets the gas limit (the relayer of a
+signed `mtxCreateToken`, a gas estimator converging on the cheaper pool-off path). So the op 13 call decides only by a
+32-byte answer, **in `DEFAULT` and in `CUSTOM` alike** (review round 2): `POOL_SELFTEST` is on; any other word is off
+under `DEFAULT` and `PoolUnsupportedOnThisChain()` under `CUSTOM`. A call that fails, or returns anything but one
+word, is out of gas and reverts `ProbeGasLow(uint256 gasLeft)` (the factory's error, one selector) in both modes, never
+"off" and never "unsupported" (the price is the chain's schedule, so the token names no figure). This rests on the
+precompile: ours answers an input it has no row for with 32 zero bytes and fails only when out of gas; a release for
+another precompile keeps that form ([PWR-19](2026-12-04-public-wraps.md#PWR-19)). The tests run on a stand-in etched
+at the precompile's address that burns the schedule's price (a `vm.mockCall` cannot run out of gas). Test: over every gas limit, a `DEFAULT` creation on an eligible chain reverts or gives `poolOn() = true`,
+directly and relayed; mutant: a failed call read as "off". **Cost** (the same review): every `PRECOMPILE` kind 4 / 5
+creation that leaves the field alone pays one op 13 call, `poolSelftestGas` where the schedule has the pool rows and
+the smallest row's price where it has not; the kind 4 / 5 creation gas pins move with the pool release, old → new.
+**An auditor on the token does not change the
+resolution** (owner 2026-12-04): with `auditorMode ≠ NONE`, `DEFAULT` still turns the pool on, with the auditor link
+off (PQP-36's default). The auditor then has a blind spot: it cannot link a pool deposit to the withdrawal that spends
+it, so value that passes through the pool leaves its view. A creator who wants no blind spot chooses `CUSTOM` and sets
+`auditorLink`, or `OFF`; a wallet that creates a token with an auditor shows this before the creator signs
+([public-wraps spec](2026-12-04-public-wraps.md) §3). **`CUSTOM` (1), the creator's own
+fields**, with the refusals this rule had for `enabled = true`: `hashMatrix > 1`; `hashKind ≠ 0`; `ragequitMode > 1`;
 `associationMode > 2`; `CHAIN_DERIVED` on kinds 4 / 5 (no freeze to admit or exclude by); `CHAIN_DERIVED` with
 `ragequitMode = LINEAGE` (reported as field 4; owner 2026-12-01, review A-2: the label's depositor always has an exit;
 kinds 12 / 13 take any association mode, ruling 9 as changed 2026-12-01); `aspUA` set without `NAMED_ASP`, or `NAMED_ASP` with `aspUA` zero or not a registered
 CTR-PQZ-12 holder; `auditorLink` on a token whose `auditorMode` is `NONE`; `denominations` longer than 8, not strictly
 increasing, a zero entry, or an entry above `maxShielded`; `maxFee` zero on kinds 12 / 13 (review A-8). Then the set: a token at `n2816-kmax65536` (no PQZH, `x^3` no
 permutation of its field) reverts `PoolUnsupportedSet()`. Then the chain (PQP-51, PQP-60): a `PRECOMPILE` token whose
-precompile's pool self-test (op 13, PQP-51) fails or is absent reverts `PoolUnsupportedOnThisChain()`; a
+precompile's pool self-test (op 13, PQP-51) answers another word than `POOL_SELFTEST` reverts
+`PoolUnsupportedOnThisChain()`, and one whose call fails or returns no word reverts `ProbeGasLow` (above); a
 `CHAIN_DERIVED` token with `hashMatrix = 0` where `poolAssocStep()` is 2 (PQP-3) reverts `PoolConfigInvalid(2)` (owner
-2026-11-30: such a token takes the Poseidon2-matrix variant).
+2026-11-30: such a token takes the Poseidon2-matrix variant). An `OFFCHAIN` token takes the pool under `CUSTOM` only
+(PQP-60). Creation vectors: `DEFAULT` on kinds 4 / 5 eligible (pool on, the default form) and on each ineligible case
+above (accepted, `poolOn()` false), among them "op 6 passes, op 13 answers `…00`"; `DEFAULT` on a chain without the
+precompile (`SelfTestFailed`, the token's own refusal); `DEFAULT` with a wrong sink pointer (`PoolSinkKeyMismatch`);
+`DEFAULT` and `CUSTOM` with the op 13 call starved (`ProbeGasLow`); `DEFAULT` on kinds 12 / 13 (accepted, off); `OFF`
+on the four kinds; `OFF` on a release that does not build the PQZ pool (accepted, off); `OFF` written in `zetherPool` on a PQZ kind (`ConfigFieldForOtherKind`); `DEFAULT` or `OFF` with one non-zero
+field refused; `mode = 3` refused; every `CUSTOM` refusal above. Mutants: the set condition dropped, the `OFFCHAIN`
+condition dropped, op 13's answer not compared with `POOL_SELFTEST`.
 
 <a id="PQP-3"></a>**PQP-3 — Fixed at `initialize`:** the pool constant `π` (PQP-6), the sink key's shared pointer, checked against the expansion (PQP-5), the
 pool's proof-system id `poolPsid` (the set's id for `hashMatrix`, PQP-51), the empty-tree root pushed into the root
@@ -723,7 +786,7 @@ on a group UA another member may have published a later version, and that member
 the original leaf and its scanned pages and keeps it in its vault, outside seed-only recovery (a stated limit;
 PQP-92); under `CREATOR` the payer may instead ragequit and deposit again.
 
-<a id="PQP-42"></a>**PQP-42 — Views and events** (review A-15). Views: `poolConfig()`, `poolConstant()` (`π`),
+<a id="PQP-42"></a>**PQP-42 — Views and events** (review A-15). Views: `poolOn()` (the resolved state of PQP-1, false on a token without a pool), `poolConfig()`, `poolConstant()` (`π`),
 `poolSink()` (`POOL_SINK`, the shared `pk_pool` pointer and its seed), `poolPsid()`, `poolWithdrawForm()`,
 `poolAssocStep()` (review X-9), `poolRoots()`,
 `poolLeaves(from, count)` (`count ≤ 100`), `poolNextIndex()`, `poolReservedLeaves()`, `poolNullifier(nf)`, `poolStepA(nf)`,

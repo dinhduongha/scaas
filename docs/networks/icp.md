@@ -1,6 +1,6 @@
 # Internet Computer (ICP; Rust canisters)
 
-Common rules for every family: [networks/README](README.md). Status: **SPECIFIED**; nothing is built, nothing is deployed.
+Common rules for every family: [networks/README](README.md). Status: **SPECIFIED**; BUILT: the `icp` rows of `chain_uid.json` and the native kind `icp-principal` (§3, §4, §10); nothing is deployed.
 This page is the frame of the UA family round `ua-icp` (owner 2026-12-03: the UA base and the token family first; classical
 Zether and PQZ on ICP are later rounds, as on Soroban). Design, with the options weighed, the tasks, the tests and the open
 questions for the owner: [2026-12-03-ua-icp-design.md](../superpowers/specs/2026-12-03-ua-icp-design.md). Rulings:
@@ -135,7 +135,8 @@ call is PLANNED with the round that brings token creation by users to ICP.
 
 ## 3. Network identity
 
-Status: SPECIFIED.
+Status: SPECIFIED; BUILT: the label `icp` with its 96-byte width in the family helper and the known answers below as rows of
+`chain_uid.json`.
 
 <a id="NET-ICP-04"></a>**NET-ICP-04** — **The identity of an ICP network is its root public key; the canister derives the
 `chain_uid` word itself and binds it in every signed payload.** In the non-EVM formula of
@@ -153,8 +154,8 @@ the chain profile name the chain by the same value (other non-EVM families bind 
 chain). Not the subnet id: a subnet is a shard, and a subject's signature must not change meaning with the subnet a
 canister runs on. Read from the RPC: `GET /api/v2/status` → `root_key` on a development instance; on mainnet the key is a
 chain profile constant and the client proves the endpoint by verifying a certificate against it
-([NET-ICP-15](#NET-ICP-15)). Known answers (SPECIFIED, to be pinned as rows of the `family` section of
-`smartcontracts/vectors/chainuid/chain_uid.json`): identity `00 01 … 5f` (96 bytes) gives `genesisHash`
+([NET-ICP-15](#NET-ICP-15)). Known answers (BUILT: the rows `icp-kat` and `icp-mainnet` of the `family` section of
+`smartcontracts/vectors/chainuid/chain_uid.json`, and its negative row `icp-mainnet/der-prefix-kept`): identity `00 01 … 5f` (96 bytes) gives `genesisHash`
 `0x12e8297657f3cb6e07762c144fa6caecf3ca7140cfb4986f24a891e55f825eab` and `chain_uid`
 `0x43e80763a206b8099f4aed2013daba0e6345d3c5fabc463144198701e56c459f`; the mainnet root key (`0x814c0e6e…0baaae`, as the
 `ic-agent` source carries it, read 2026-12-03) gives `chain_uid`
@@ -166,7 +167,8 @@ verify under the new one: that is a new chain with a new chain profile and new c
 
 ## 4. Holders, kinds and verifiers
 
-Status: SPECIFIED.
+Status: SPECIFIED; BUILT: the native kind `icp-principal` (`0x0019`) in `kinds.json`, `clientkeys`, `ua-rs` and the other
+`ua-*` tables, EVM's `UAKinds` and Soroban's `kind_name`, its id and its refusal rows.
 
 <a id="NET-ICP-05"></a>**NET-ICP-05** — **A holder is a native ICRC-1 account or a UA id; a UA's balance is the ICRC-1
 account `(token canister, subaccount = UA id)`.** A native holder is `(principal, subaccount)`; the IC authenticates it as
@@ -178,13 +180,21 @@ and no key can sign as a canister principal, so only an `mtx_` entry debits it. 
 credits the UA (nothing is burnt, [NET-ALL-12](README.md#NET-ALL-12)) after the registry confirms the UA can spend here
 ([NET-ALL-84](README.md#NET-ALL-84) row 9); the token's default account (no subaccount) is refused as a payee. Clients
 display a UA only as `urn:scaas:ua:v1:<kind>:<hex32>` ([NET-ALL-21](README.md#NET-ALL-21)), never as an ICRC-1 text
-account. Native kind `icp-principal` (number assigned from `kinds.json` at the build, `0x0019` free today): id =
+account. Native kind `icp-principal` (`0x0019`, assigned in `kinds.json`): id =
 `u8 n ‖ 0x00 × (31 − n) ‖ principal bytes` (`1 ≤ n ≤ 29`, injective); accepted signature: the member is the caller of the
 entry, which the token passes to the registry. The empty principal (`n = 0`, the management canister; its id would be the
 zero word) and the anonymous principal (`0x04`) are refused as a holder, as a member, in the id and in `H(to)`, each with
 a vector row. Limit: ICP or another ledger's tokens sent to the principal of a `token` or `ua_registry` canister cannot be
 moved, since the canister has no controller and no sweep entry; none is offered because a sweep needs an authority, and
 these canisters have none.
+
+Decoding a `0x0019` id (SPECIFIED, task T2). T1 builds the id from a principal (`native_id(raw)`), which holds the three
+refusals above; nothing yet reads a 32-byte `0x0019` id back. The task that first decodes one (T2: the registry, the token,
+`H(to)`, an msig member) brings the canonical-id check in every implementation: `1 ≤ id[0] ≤ 29`, the `31 − n` pad bytes
+zero, and the principal not the anonymous `0x04`. Its refused-id vector rows: the zero word, the anonymous id, `n = 0`
+with non-zero bytes, `n` = 30, 31 and 255, a non-zero pad byte, and an id of the EVM space. The msig member exception for
+`0x0019` (a native member, checked as the caller of the entry) requires that check: without it, two words name one
+principal.
 
 <a id="NET-ICP-06"></a>**NET-ICP-06** — **Every verifier runs in wasm, from the one Rust implementation, and every kind is
 enabled.** ICP offers a canister no signature-verification host function, so by
@@ -535,7 +545,8 @@ list of endpoints.
 
 ## 10. Clients and vectors
 
-Status: SPECIFIED for `ua-rs`, `clientkeys`, the SDK chain profile and the vectors; PLANNED where marked.
+Status: SPECIFIED for `ua-rs`, `clientkeys`, the SDK chain profile and the vectors; PLANNED where marked; BUILT: the `icp`
+rows of `chain_uid.json` and the `icp-principal` rows of `kinds.json`, read by every reader of those files.
 
 <a id="NET-ICP-17"></a>**NET-ICP-17** — **Clients sign the fixed layout with the shared vectors; `ua-rs` takes no ICP
 library.** `clientkeys` (the byte reference) and `ua-rs` feature `fam-icp` build the `MetaTransfer` layout and the digest of [NET-ICP-07](#NET-ICP-07), the principal text form and the `icp-principal` id, and sign `ua_msg` with the

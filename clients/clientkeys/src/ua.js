@@ -82,6 +82,7 @@ const NATIVE = [
   [0x0016, "ton-wallet", [32]],
   [0x0017, "near-account", [32]],
   [0x0018, "algorand-address", [32]],
+  [0x0019, "icp-principal", Array.from({ length: 29 }, (_, i) => i + 1)], // NET-ICP-05: a principal of 1 to 29 bytes
 ];
 export const KINDS = Object.freeze([
   ...NATIVE.map(([kind, name, lengths]) => Object.freeze({ kind, name, native: true, lengths, group: null })),
@@ -310,13 +311,19 @@ export function deriveUA(kind, keyData, { hederaNative = false } = {}) {
   return ua;
 }
 
-/** A native id, left-padded to 32 bytes. */
+/** A native id, left-padded to 32 bytes; `icp-principal` (NET-ICP-05) `u8 n ‖ 0x00 × (31 − n) ‖ principal`, the empty
+ *  principal (by its length) and the anonymous one (`0x04`) refused. */
 export function nativeId(kind, raw) {
   const k = kindInfo(kind);
   if (!k.native) fail("UAKindNotNative", k.name);
   const b = bytes(raw);
   need(k.lengths.includes(b.length), "length");
-  return concatBytes(new Uint8Array(32 - b.length), b);
+  const id = concatBytes(new Uint8Array(32 - b.length), b);
+  if (kind === 0x0019) {
+    need(!(b.length === 1 && b[0] === 0x04), "anonymous principal");
+    id[0] = b.length;
+  }
+  return id;
 }
 
 /** `keccak256(GROUP(g) ‖ canonical pubkey)`, null for structures. Call on validated key data. */

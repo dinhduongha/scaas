@@ -2046,7 +2046,7 @@ attachment per digest is withdrawn with the path-size levels it rested on. The c
 
 <a id="PQP-62"></a>**PQP-62 — The verifier's duties** (`scaas-pqz-verifier`; its own spec defines how,
 [ARCH-POS-35](../../decisions.md#ARCH-POS-35); this rule states what the design needs and cites the rules that exist,
-review X-6): serve a pool token only if its release is configured and `pqzPool.enabled`; rebuild the statement through
+review X-6): serve a pool token only if its release is configured and its pool is on (`poolOn()`, PQP-1); rebuild the statement through
 the token's view at the pinned block and require it equal, the header, the context word and the fee word inside that
 rebuild ([VS-18](2026-11-30-pqz-verifier-service.md#VS-18) step 6; for ops 8–14 the header is PQP-40's, the chain word
 `chainUid` at 128 and no registry word; the subject by class, PQP-63); check every key the statement names on its scoped
@@ -2380,7 +2380,11 @@ Codex review unless marked) it came from.
   release before the pre-freeze tag with the next testnet reset (a new router address; owner 2026-12-01), with its
   size-gate row, before or with the contract layer.
 - **Chains:** the precompile's ops 8–14 and their chainspec price rows (PQP-50, PQP-53) in a Nethermind plugin release
-  whose start-up id check knows the pool ids (PQP-51); a token is created only where op 13's self-test passes (PQP-2).
+  whose start-up id check knows the pool ids (PQP-51); a pool is on only where op 13's self-test passes: `CUSTOM` is
+  refused elsewhere, `DEFAULT` resolves to off (PQP-2). **Publish order** (public-wraps spec, PWR-16): the pool release
+  of kinds 4 / 5 is approved and published on a chain only after that chain's pool schedule is active at the head
+  block (op 13 answers `POOL_SELFTEST` in a mined block) and the sink pointer of PQP-5 is stored; anyone with a live
+  approval publishes, so the order is bound to the approval, and the deploy script repeats both checks.
   The design follows PQZ's status per EVM chain ([chain-support](../../networks/chain-support.md) §3): where the owner
   disabled PQZ, the property is not offered.
 - **Verifier service:** a release whose configuration serves the pool token, `pqz-offchain` with ops 8–14 (PQP-62).

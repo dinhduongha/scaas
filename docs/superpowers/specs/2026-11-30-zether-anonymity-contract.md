@@ -28,8 +28,21 @@ a side service. L1 here is EIP-2537 on the chain (ruling 12), no file of its own
 
 <a id="ZAP-1"></a>**ZAP-1 — The property.** `ConfidentialConfig` gains one field, `ZetherPoolConfig zetherPool`, valid on kinds 2
 `NORMAL_ZETHER`, 3 `WRAPPED_ZETHER`, 10 `NORMAL_ZETHER_REGULATED` and 11 `WRAPPED_ZETHER_REGULATED`; a non-empty value on
-any other kind reverts `ConfigFieldForOtherKind`. It is read at `initialize`, stored, and immutable (nothing deployed is
-upgraded; a different pool is a different token). **Field order** (review X-4): the two anonymity designs' fields are
+any other kind reverts `ConfigFieldForOtherKind`. It is read at `initialize`, resolved once (below), stored, and
+immutable (nothing deployed is upgraded; a different pool is a different token). **The pool field has three states**
+(owner 2026-12-04, [ARCH-POS-38](../../decisions.md#ARCH-POS-38), one rule with the PQZ design's PQP-1; it was a `bool
+enabled`, off by default): `mode` 0 `DEFAULT`, the all-zero config, **on where the token is eligible** (ZAP-2) with
+this spec's defaults, off where it is not, with no revert for what the chain cannot verify; 1 `CUSTOM`, on with the creator's own fields, refused where
+it cannot run; 2 `OFF`, no pool. On the plain kinds 2 / 3 `DEFAULT` is on when eligible; on the regulated kinds 10 / 11
+the pool stays opt-in: `DEFAULT` resolves to off there and only `CUSTOM` turns it on. The resolved answer is the view
+`poolOn()` (ZAP-66), fixed for the token's life; a token created by a release that predates the pool release has no
+such field and never gets a pool. **Each design reads its own field only** (public-wraps review round 1): on a
+Zether kind the all-zero `pqzPool` is "empty", the other design's field, and the all-zero `zetherPool` is `DEFAULT`;
+"off" is written as `zetherPool.mode = 2`, and a `mode = 2` in `pqzPool` on a Zether kind is a non-empty field of the
+other kind, `ConfigFieldForOtherKind`. **`OFF` is accepted wherever the kind's own field exists** (public-wraps
+review round 2): on a release that carries `zetherPool` without building the Zether pool, `DEFAULT` and `OFF` are both
+accepted and resolve to off, and only `CUSTOM` is refused (`ConfigFieldForOtherKind`; public-wraps review round 3);
+"must be empty" below is about the other design's kinds. **Field order** (review X-4): the two anonymity designs' fields are
 appended after `pqzOpening`, the PQZ design's `pqzPool` (its PQP-1) then `zetherPool`, both present from the first
 release that carries either; the field of a design that release does not build must be empty
 (`ConfigFieldForOtherKind`). The node's `typed.rs` STRUCTS row, `ua-rs`'s create-token `initArgs` builder, the SDK's
@@ -37,7 +50,8 @@ create-token builder and the create-token vectors move once, with that release.
 
 ```solidity
 struct ZetherPoolConfig {
-    bool enabled;                 // false: no pool, every other field must be zero / empty
+    uint8 mode;                   // 0 DEFAULT (on if eligible, the defaults below; every other field zero / empty),
+                                  // 1 CUSTOM (on, the fields below), 2 OFF (no pool; every other field zero / empty)
     uint64[] denominations;       // public deposits (ZAP-17); empty = off, the default
     uint8 ragequitMode;           // 0 LINEAGE (default), 1 CREATOR (ZAP-32)
     bool auditorLink;             // false by default (ZAP-40)
@@ -48,18 +62,64 @@ struct ZetherPoolConfig {
 ```
 
 <a id="ZAP-2"></a>**ZAP-2 — Creation checks**, in order, each failure `PoolConfigInvalid(uint8 field)` with the field's 1-based position.
-**Disabled** (`enabled == false`; the all-zero config, the default on every kind): every other field zero or empty,
+**The mode first** (owner 2026-12-04, ARCH-POS-38): `mode > 2` is `PoolConfigInvalid(1)`.
+**`OFF`** (`mode == 2`): every other field zero or empty,
 else `PoolConfigInvalid` at the first non-zero one; that is the whole check, it succeeds, and the token has no pool, on
-kinds 10 / 11 too: the association, ASP, auditor and verifier rules below apply to an enabled pool only (Codex ALL-5;
-creation vectors: a disabled pool on kinds 2, 3, 10, 11 accepted, a disabled config with one non-zero field refused).
-**Enabled:** `denominations` longer than 8, not strictly increasing, a zero entry, or an entry above
+kinds 10 / 11 too: the association, ASP, auditor and verifier rules below apply to a `CUSTOM` pool only (Codex ALL-5).
+**`DEFAULT`** (`mode == 0`; the all-zero config): every other field zero or empty by the same rule; then the token is
+**eligible** iff its kind is 2 or 3 and the release publishes its pool verifier set (ZAP-9) and that set's
+`isSupportedOnThisChain()` answers true here (ZAP-37: EIP-2537 with the pairing precompile `0x0f`; the token itself
+exists only where Zether runs, CTR-ZTH-52). An eligible token gets the pool with the all-zero fields, which are this
+spec's defaults (no denominations, `ragequitMode` `LINEAGE`, no auditor link, `associationMode` `ALL`, no ASP,
+`depositProofSystem` `CP_PLONK_KZG`); it builds that pool as `CUSTOM` would, so the key digests of ZAP-9 still revert
+on a release whose keys do not match (a broken release fails closed). A token that is not eligible (kinds 10 / 11, a
+release or chain with no pool verifier set published, a set that does not run here) gets no pool: `DEFAULT` resolves to
+off and **adds no revert of its own**, on every chain alike.
+**The probe's answer is the chain's, never the sender's gas** (public-wraps review round 1,
+[PWR-2](2026-12-04-public-wraps.md#PWR-2)). Before this rule a `false` from the support probe reverted the creation;
+under `DEFAULT` it would be a creation with the pool off for the token's life, chosen by whoever sets the gas limit
+(the relayer of a signed `mtxCreateToken`, a gas estimator converging on the cheaper pool-off path). Today's
+`ZetherVerifier.isSupportedOnThisChain()` answers `false` on low gas (`gasleft() < 3 · PROBE_GAS`, and a
+fixed-stipend probe that got less than its stipend). So: the pool verifier set's `isSupportedOnThisChain()` never
+answers `false` because of gas, it reverts `ProbeGasLow(uint256 gasLeft)` (the factory's error, one selector) where it
+has less than the gas of its whole probe; and the token calls it only when at least that gas is present, else `ProbeGasLow`, forwarding all its gas (a
+presence check, never a stipend; public-wraps review round 5). **The figure
+has a source** (review round 2): the verifier set declares it as a constant view, `probeGas()`, the least gas with
+which the probe answers `true` on a supporting chain, found by bisection, plus 10 %, pinned by a test that re-derives it
+on a test twin of the set whose floor is 0; the token reads it there by an ordinary call, whose failure reverts and is
+never taken as "no pool verifier set". In `DEFAULT` and in `CUSTOM` alike a probe call that fails, or answers anything
+but one word, is `ProbeGasLow`, never "off" and never `VerifierUnsupportedOnThisChain` (today's `ZetherLib` folds a
+failed call into "unsupported"). With the whole gas present, `false` is the chain's answer. **Accepted assumption: the
+chain's precompiles answer correctly; a faulty precompile is outside the threat model** (owner 2026-12-04,
+[ARCH-POS-38](../../decisions.md#ARCH-POS-38)): the floor does not give each refusal call (ZAP-37) its own stipend,
+since on a compliant chain a starved refusal call fails exactly as a real refusal does. **A must-succeed call of the
+probe that fails reverts `ProbeGasLow`** (public-wraps review round 4), as op 13 does in the PQZ design: a compliant
+chain that prices EIP-2537 above the bisection's chain would otherwise starve it into `false`. A missing precompile
+still answers `false` (the call succeeds with no data). The must-succeed calls (G1ADD, the two valid G1MSM, the two
+pairing answers) forward all their gas, so more gas cures a `ProbeGasLow` there; a chain where one fails for a reason
+other than gas reverts every `DEFAULT` creation with `ProbeGasLow` at any gas, and a creator there writes `OFF`. Test: over every gas limit, a `DEFAULT` creation on an
+eligible chain reverts or gives `poolOn() = true`, directly and relayed; mutants: the floor removed; a failed must-succeed call read as `false`; today's low-gas `return false` kept; `probeGas()` forwarded as a stipend. The must-succeed mutant is killed on a test
+twin of the verifier set whose precompile addresses are constructor immutables, one must-succeed call priced above `probeGas()` (public-wraps spec, test 21).
+**An auditor on the token does not change the
+resolution** (owner 2026-12-04): with `auditorMode ≠ NONE`, `DEFAULT` still turns the pool on, with the auditor link
+off (ZAP-40's default). The auditor then has a blind spot: it cannot link a pool deposit to the withdrawal that spends
+it, so value that passes through the pool leaves its view. A creator who wants no blind spot chooses `CUSTOM` and sets
+`auditorLink`, or `OFF`; a wallet that creates a token with an auditor shows this before the creator signs
+([public-wraps spec](2026-12-04-public-wraps.md) §3). Creation vectors: `DEFAULT` on kinds 2 /
+3 eligible (pool on) and without a published pool verifier set (accepted, `poolOn()` false); `DEFAULT` with the
+support probe starved (`ProbeGasLow`); `DEFAULT` on kinds 10 / 11 (accepted, off); `OFF` on kinds 2, 3, 10, 11
+accepted; `OFF` on a release that does not build the Zether pool (accepted, off); `DEFAULT` with a failed probe call
+(`ProbeGasLow`); `CUSTOM` with the support probe starved (`ProbeGasLow`); `CUSTOM` on a release that does not build the
+Zether pool (`ConfigFieldForOtherKind`); `OFF` written in `pqzPool` on a Zether kind (`ConfigFieldForOtherKind`); `DEFAULT` or `OFF` with one non-zero
+field refused; `mode = 3` refused.
+**`CUSTOM`** (`mode == 1`, the creator's own fields, with the refusals this rule had for `enabled = true`): `denominations` longer than 8, not strictly increasing, a zero entry, or an entry above
 the token's `maxDecryptableShielded`; `ragequitMode > 1`; `auditorLink` on a token whose `auditorMode` is `NONE`;
 `associationMode > 2`; `CHAIN_DERIVED` on kinds 2 / 3 (they have no freeze to exclude by); `CHAIN_DERIVED` with
 `ragequitMode = LINEAGE` (reported as field 3; owner 2026-12-01, one rule with the PQZ design's PQP-2: the label's
 depositor always has an exit; kinds 10 / 11 take any association mode, ruling 9 as changed 2026-12-01); `aspUA` set without `NAMED_ASP`, or `NAMED_ASP` with `aspUA` zero or not a
 registered UA; `depositProofSystem > 1`. On kinds 10 / 11 the pool requires neither bit 7 `PAUSE` nor bit 5 `FREEZE`
 in the administration word and changes neither bit's meaning (owner 2026-11-30, revised); what a pool token without
-them lacks is stated in ZAP-25. The pool needs the release's pool verifiers for every chosen option (ZAP-9);
+them lacks is stated in ZAP-25. A `CUSTOM` pool needs the release's pool verifiers for every chosen option (ZAP-9);
 the token's verifier-support check covers them, with the pool verifier set's own `isSupportedOnThisChain()` (ZAP-37:
 the pairing precompile `0x0f` too; `VerifierUnsupportedOnThisChain`).
 
@@ -135,8 +195,9 @@ LegoGroth16's phase 2 runs stays a cryptography-review item (ZAP-43). Keys from 
 never under `src/`. **How the entries reach their verifiers** (review B-5; build order (b), owner 2026-12-01): the pool
 body calls its verifiers through the implementation's verifier references, as the transfer and burn verifiers are
 (CTR-ZTH-20: the release's verifier set fixed at deployment); `POOL_KEY_DIGESTS` belong to that verifier set, not to the
-token; on a chain or release with no pool verifier set published, `enabled = true` reverts
-`VerifierUnsupportedOnThisChain`. `initialize` recomputes the `sha256` of the token's own keys, four (the public- and
+token; on a chain where the published pool verifier set's probe answers `false`, `mode = CUSTOM` reverts
+`VerifierUnsupportedOnThisChain`; on a release with no pool verifier set it reverts `ConfigFieldForOtherKind` (ZAP-1);
+`mode = DEFAULT` resolves to off in both (ZAP-2). `initialize` recomputes the `sha256` of the token's own keys, four (the public- and
 the hidden-amount withdraw of its options, the ragequit of its `ragequitMode`, the deposit of its
 `depositProofSystem`; R2-B-4), over the key words the library serves (a few thousand gas per key) and compares each
 with its digest, so the contract, not the library's report, is the check.
@@ -510,7 +571,7 @@ its root refused; the two mixed cases, an older list omitting the label with the
 witness*) and an older list including it with the newer unavailable (*spendable using an older root*); a list with a
 duplicate position and one over the bound refused.
 
-<a id="ZAP-66"></a>**ZAP-66 — Views** (spec review A-13; every one reads state, ZAP-57): `poolConfig()`, `poolSink()` (`H_pool`), `poolId()`, `poolLeaves(from, n)` (n ≤ 100), `poolNextIndex()`, `poolRoots()` (the ring and
+<a id="ZAP-66"></a>**ZAP-66 — Views** (spec review A-13; every one reads state, ZAP-57): `poolOn()` (the resolved state of ZAP-1, false on a token without a pool), `poolConfig()`, `poolSink()` (`H_pool`), `poolId()`, `poolLeaves(from, n)` (n ≤ 100), `poolNextIndex()`, `poolRoots()` (the ring and
 `rootCount`), `poolNullifier(nf)` (the record of ZAP-8 and `withdrawMemos[nf]`), `poolDeposit(label)`, `poolNonce(ua)`,
 `poolDeliveries(from, n)` (n ≤ 100), `poolAuditorLink(nf)`, `poolCredit(nf)` (`R_w`, `keyEpoch`, that epoch's auditor
 key; ZAP-13), and the ordered pages a recovering reader uses instead of the keyed ones (Codex ALL-1, ZAP-56):

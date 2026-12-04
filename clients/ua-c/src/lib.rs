@@ -21,8 +21,9 @@ use std::{ptr, slice};
 use ua::wallet as uw;
 
 /// Bumped on any breaking signature or layout change; compare with `scaas_ua_abi_version()`. 5 -> 6: ua-rs-sign T12. 6 -> 7:
-/// T26 A2-1, `current_json` after `accepted_json` in the container openers.
-pub const SCAAS_UA_ABI_VERSION: u32 = 7;
+/// T26 A2-1, `current_json` after `accepted_json` in the container openers. 7 -> 8: ICP T1, `ScaasUaKind.lengths` holds
+/// `SCAAS_UA_KIND_LENGTHS_MAX` lengths (`icp-principal`, NET-ICP-05: 1 to 29 bytes), not two.
+pub const SCAAS_UA_ABI_VERSION: u32 = 8;
 
 // The shared library never holds the test-only entry points (feature `vectors` of scaas-ua: secrets through hooks, F-01).
 const _: () = assert!(
@@ -128,6 +129,22 @@ pub const SCAAS_UA_ERR_KEY_IN_USE: ScaasUaStatus = 42;
 /// appended, ABI 6 kept).
 pub const SCAAS_UA_ERR_WEBAUTHN_TOO_LONG: ScaasUaStatus = 43;
 
+/// The most key-data lengths a kind accepts (`icp-principal`: 1 to 29 bytes), the size of `ScaasUaKind.lengths`.
+pub const SCAAS_UA_KIND_LENGTHS_MAX: usize = 29;
+
+// Every kind of `ua::KINDS` fits `ScaasUaKind.lengths`, checked when the crate compiles (review C-4): a kind with more lengths
+// fails the build here, not `scaas_ua_kind_info` at run time.
+const _: () = {
+    let mut rest: &[ua::Kind] = ua::KINDS;
+    while let [kind, tail @ ..] = rest {
+        assert!(
+            kind.lengths.len() <= SCAAS_UA_KIND_LENGTHS_MAX,
+            "a kind of ua::KINDS holds more lengths than ScaasUaKind.lengths (SCAAS_UA_KIND_LENGTHS_MAX)"
+        );
+        rest = tail;
+    }
+};
+
 /// One row of the kind table. `name` and `group` are static NUL-terminated strings (never freed); `group` is NULL when
 /// the kind has no group. `lengths[0..lengths_len]` are the accepted key-data lengths; `lengths_len == 0` means variable
 /// length.
@@ -136,7 +153,7 @@ pub struct ScaasUaKind {
     pub kind: u16,
     pub native: bool,
     pub lengths_len: u8,
-    pub lengths: [u32; 2],
+    pub lengths: [u32; SCAAS_UA_KIND_LENGTHS_MAX],
     pub name: *const c_char,
     pub group: *const c_char,
 }
@@ -325,10 +342,10 @@ fn kind_row(i: usize) -> R<ScaasUaKind> {
         .get(i)
         .zip(strings.get(i))
         .ok_or_else(|| argument("index"))?;
-    if k.lengths.len() > 2 {
-        return Err(fail(SCAAS_UA_ERR_INTERNAL)); // ScaasUaKind holds two lengths
+    if k.lengths.len() > SCAAS_UA_KIND_LENGTHS_MAX {
+        return Err(fail(SCAAS_UA_ERR_INTERNAL)); // ScaasUaKind holds SCAAS_UA_KIND_LENGTHS_MAX lengths
     }
-    let mut lengths = [0u32; 2];
+    let mut lengths = [0u32; SCAAS_UA_KIND_LENGTHS_MAX];
     lengths
         .iter_mut()
         .zip(k.lengths)
@@ -4056,8 +4073,8 @@ mod tests {
     use super::*;
 
     #[test]
-    fn abi_version_is_7() {
-        assert_eq!(scaas_ua_abi_version(), 7);
+    fn abi_version_is_8() {
+        assert_eq!(scaas_ua_abi_version(), 8);
     }
 
     /// Each bit against the build: ua-c's own forwarded features, and the Falcon bit against whether a Falcon key derives.
