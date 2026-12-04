@@ -14,4 +14,45 @@
     <Reference Include="Nethermind.Logging" HintPath="$(RefDir)Nethermind.Logging.dll" Private="false" />
     <Reference Include="Nethermind.Specs" HintPath="$(RefDir)Nethermind.Specs.dll" Private="false" />
   </ItemGroup>
+
+  <!-- core-l0 CPZ-1: the start-up R_REG probe (SelfTest.Probe) compiled in from the set's vectors, read in place (plan D9:
+       no copy): statement_register.json row 0's statement and the REGISTER row of proof_<sys>.json per proof system, as
+       hex resources. PQZH only where the set has it (proof_pqzh.json present). -->
+  <PropertyGroup>
+    <PqzVectorDir>$(MSBuildThisFileDirectory)../../../smartcontracts/vectors/pqz/</PqzVectorDir>
+    <PqzVectorDir Condition="'$(PqzSet)' != 'n2048-kmax1024'">$(PqzVectorDir)$(PqzSet)/</PqzVectorDir>
+    <!-- one directory per set: obj/ is shared by the per-set builds, and a set's older vectors must not pass for fresh -->
+    <PqzProbeDir>$(BaseIntermediateOutputPath)probe-$(PqzSet)/</PqzProbeDir>
+  </PropertyGroup>
+  <UsingTask TaskName="PqzVectorHex" TaskFactory="RoslynCodeTaskFactory" AssemblyFile="$(MSBuildToolsPath)/Microsoft.Build.Tasks.Core.dll">
+    <ParameterGroup>
+      <Json ParameterType="System.String" Required="true" />
+      <Row ParameterType="System.String" Required="true" />
+      <Key ParameterType="System.String" Required="true" />
+      <Out ParameterType="System.String" Required="true" />
+    </ParameterGroup>
+    <Task>
+      <Code Type="Fragment" Language="cs"><![CDATA[
+        // the first "<Key>": "<hex>" after the first "<Row>" (ffi/build.rs reads the REGISTER row the same way)
+        string j = System.IO.File.ReadAllText(Json), k = "\"" + Key + "\": \"";
+        int r = j.IndexOf(Row, System.StringComparison.Ordinal);
+        int s = r < 0 ? -1 : j.IndexOf(k, r, System.StringComparison.Ordinal);
+        if (s < 0) { Log.LogError(Json + ": no " + Key + " after " + Row); return false; }
+        s += k.Length;
+        System.IO.File.WriteAllText(Out, j.Substring(s, j.IndexOf('"', s) - s));
+      ]]></Code>
+    </Task>
+  </UsingTask>
+  <Target Name="PqzProbeResources" BeforeTargets="PrepareForBuild"
+          Inputs="$(PqzVectorDir)statement_register.json;$(PqzVectorDir)proof_pqzl.json;$(PqzVectorDir)proof_pqzh.json"
+          Outputs="$(PqzProbeDir)probe_stmt.hex;$(PqzProbeDir)probe_pqzl.hex;$(PqzProbeDir)probe_pqzh.hex">
+    <MakeDir Directories="$(PqzProbeDir)" />
+    <PqzVectorHex Json="$(PqzVectorDir)statement_register.json" Row="&quot;form&quot;: &quot;REGISTER&quot;" Key="stmt" Out="$(PqzProbeDir)probe_stmt.hex" />
+    <PqzVectorHex Json="$(PqzVectorDir)proof_pqzl.json" Row="&quot;form&quot;: &quot;REGISTER&quot;" Key="proof" Out="$(PqzProbeDir)probe_pqzl.hex" />
+    <PqzVectorHex Condition="Exists('$(PqzVectorDir)proof_pqzh.json')" Json="$(PqzVectorDir)proof_pqzh.json" Row="&quot;form&quot;: &quot;REGISTER&quot;" Key="proof" Out="$(PqzProbeDir)probe_pqzh.hex" />
+    <WriteLinesToFile Condition="!Exists('$(PqzVectorDir)proof_pqzh.json')" File="$(PqzProbeDir)probe_pqzh.hex" Lines="" Overwrite="true" />
+  </Target>
+  <ItemGroup>
+    <EmbeddedResource Include="$(PqzProbeDir)probe_stmt.hex;$(PqzProbeDir)probe_pqzl.hex;$(PqzProbeDir)probe_pqzh.hex" LogicalName="%(Filename)%(Extension)" Visible="false" />
+  </ItemGroup>
 </Project>

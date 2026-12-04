@@ -36,12 +36,80 @@ public static class SelfTest
     // runs/2026-10-26-r01b-ffi-<set>.txt) and one value for n2304-kmax4096 only (image 2.2.0-pqz4, 54c7c88e).
     public static ReadOnlySpan<byte> Input => [6, 0, 0, 0, 0];
 
-    public static string Run()
+    /// <summary>One call into the library (<see cref="PqzNative.Call"/>; a test passes a stub).</summary>
+    public delegate int Precompile(ReadOnlySpan<byte> input, Span<byte> output);
+
+    public static string Run() => Run(PqzNative.Call);
+
+    public static string Run(Precompile call)
     {
         byte[] o = new byte[32];
-        int st = PqzNative.Call(Input, o);
+        int st = call(Input, o);
         if (st != PqzNative.Ok) throw new InvalidOperationException($"OP_SELFTEST status {st}");
         return Convert.ToHexStringLower(o);
+    }
+
+    /// <summary>The start-up checks of the loaded library (<see cref="PqzStartupCheck"/>): its SHA-256 is the reviewed
+    /// <paramref name="expectedSha256"/>, <c>OP_SELFTEST</c> is <see cref="ExpectedHash"/>, and <see cref="Probe(Precompile)"/>
+    /// binds it to <see cref="PqzSetIds"/>. Returns (sha256, self-test); any failure throws.</summary>
+    public static (string Sha256, string SelfTest) CheckLibrary(Precompile call, string expectedSha256 = ExpectedLibrarySha256)
+    {
+        string sha = CheckedLibrarySha256(expectedSha256);
+        string st = Run(call);
+        if (st != ExpectedHash) throw new InvalidOperationException($"OP_SELFTEST {st} != {ExpectedHash}");
+        Probe(call);
+        return (sha, st);
+    }
+
+    /// <summary>core-l0 CPZ-1: <c>OP_SELFTEST</c> runs the library's R_REG vectors under the library's own ids, so it
+    /// passes for a library of any id. The probe runs the set's R_REG vector (statement_register.json row 0, the
+    /// REGISTER row of proof_&lt;sys&gt;.json: <c>PqzKeyVerifier</c>'s <c>PROBE_PQZL</c> / <c>PROBE_PQZH</c> input,
+    /// compiled in by the csproj) as op 3 under <see cref="PqzSetIds"/>' ids, and requires <c>…01</c> for it and
+    /// <c>…00</c> with the proof's middle byte flipped; the plugin's ids are then the library's.</summary>
+    public static void Probe(Precompile call) => Probe(call, ProbeStatement);
+
+    /// <param name="statement">the R_REG statement; its id word (bytes 32..63) is replaced by each id probed</param>
+    public static void Probe(Precompile call, byte[] statement)
+    {
+        foreach ((string name, string id, byte[] proof) in PqzSetIds.PqzhId == ""
+                     ? new[] { ("PQZL", PqzSetIds.PqzlId, ProbePqzl) }
+                     : new[] { ("PQZL", PqzSetIds.PqzlId, ProbePqzl), ("PQZH", PqzSetIds.PqzhId, ProbePqzh) })
+        {
+            string valid = Verdict(call, ProbeInput(statement, id, proof, false)), flipped = Verdict(call, ProbeInput(statement, id, proof, true));
+            if (valid != Accept || flipped != Reject)
+                throw new InvalidOperationException($"R_REG probe under the plugin's {name} id {id}: {valid} for the set's vector, {flipped} with its proof flipped (want …01, …00)");
+        }
+    }
+
+    private const string Accept = "0000000000000000000000000000000000000000000000000000000000000001", Reject = "0000000000000000000000000000000000000000000000000000000000000000";
+
+    /// <summary><c>u8(3) ‖ be32(len(stmt)) ‖ stmt ‖ proof</c> (pqz_ffi.h), the statement under <paramref name="id"/>.</summary>
+    public static byte[] ProbeInput(byte[] statement, string id, byte[] proof, bool flip)
+    {
+        byte[] b = new byte[5 + statement.Length + proof.Length];
+        b[0] = 3;
+        System.Buffers.Binary.BinaryPrimitives.WriteInt32BigEndian(b.AsSpan(1), statement.Length);
+        statement.CopyTo(b, 5);
+        Convert.FromHexString(id).CopyTo(b, 5 + 32);
+        proof.CopyTo(b, 5 + statement.Length);
+        if (flip) b[5 + statement.Length + proof.Length / 2] ^= 1;
+        return b;
+    }
+
+    private static string Verdict(Precompile call, byte[] input)
+    {
+        byte[] o = new byte[32];
+        int st = call(input, o);
+        return st == PqzNative.Ok ? Convert.ToHexStringLower(o) : $"status {st}";
+    }
+
+    public static readonly byte[] ProbeStatement = Resource("probe_stmt.hex"), ProbePqzl = Resource("probe_pqzl.hex"), ProbePqzh = Resource("probe_pqzh.hex");
+
+    private static byte[] Resource(string name)
+    {
+        using Stream s = typeof(SelfTest).Assembly.GetManifestResourceStream(name) ?? throw new InvalidOperationException($"resource {name} missing");
+        using StreamReader r = new(s);
+        return Convert.FromHexString(r.ReadToEnd().Trim());
     }
 
     /// <summary>The SHA-256 of the bytes the plugin loads (<see cref="PqzNative.Image"/>, review F-10).</summary>

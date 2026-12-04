@@ -80,6 +80,9 @@ WORKDIR /src/pqz-core/nethermind
 COPY --from=base /nethermind ref
 COPY pqz-core/nethermind/Directory.Build.props pqz-core/nethermind/Directory.Build.targets ./
 COPY pqz-core/nethermind/Nethermind.Pqz Nethermind.Pqz
+# the start-up R_REG probe (core-l0 CPZ-1): the csproj reads the set's statement_register.json and the REGISTER rows of
+# its proof_<sys>.json in place (the context's allowlist, Dockerfile.dockerignore)
+COPY smartcontracts/vectors/pqz /src/smartcontracts/vectors/pqz
 RUN dotnet build Nethermind.Pqz/Nethermind.Pqz.csproj -c Release -m:2 -p:PqzSet=${PQZ_SET} -o /out \
  && ls -la /out
 

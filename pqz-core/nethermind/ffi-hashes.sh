@@ -9,7 +9,8 @@
 #   OUT=<dir> ...                                          keep each set's library in <dir>/<set>/ (default: removed)
 # The rustc and toolchain-digest columns come from the rust stage's build log: a run served from the build cache says so
 # instead (NC=1 rebuilds it).
-# Docker bypasses scripts/capped: BuildKit is capped at 4 GiB and the cargo build at 2 jobs (the Dockerfile).
+# Docker bypasses scripts/capped: BuildKit is capped at 3 GiB (scripts/capped's cap) and the cargo build at 2 jobs (the
+# Dockerfile).
 set -eu
 cd "$(dirname "$0")"
 ROOT=$(cd ../.. && pwd)
@@ -26,7 +27,7 @@ bad=0
 for s in $SETS; do
     exp=$(sed -n 's/.*Set = "'"$s"'",.*ExpectedLibrarySha256 = "\([0-9a-f]\{64\}\)";.*/\1/p' "$SELF")
     o=${OUT:-$T/out}/$s
-    if DOCKER_BUILDKIT=1 docker build -f "$T/pqz-core/nethermind/Dockerfile" --progress plain --resource memory=4g \
+    if DOCKER_BUILDKIT=1 docker build -f "$T/pqz-core/nethermind/Dockerfile" --progress plain --resource memory=3g \
         --build-arg PQZ_SET="$s" ${NC:+--no-cache-filter rust,ffi} --target ffi-export -o "$o" "$T" >"$T/build-$s.log" 2>&1; then
         got=$(sha256sum "$o/libpqz_ffi.so" | cut -d' ' -f1)
         rustc=$(sed -n 's/.*\(rustc 1\.[0-9.]* ([0-9a-f]* [0-9-]*)\).*/\1/p' "$T/build-$s.log" | head -n 1)
