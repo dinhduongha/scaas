@@ -80,7 +80,7 @@ void main() {
   test('load_refuses_wrong_abi_or_features', () async {
     load(); // positive control
     expect(features() & kRequiredFeatures, kRequiredFeatures);
-    UaLoadHook.reportedAbiVersion = () => 6; // an older library
+    UaLoadHook.reportedAbiVersion = () => kAbiVersion - 1; // an older library: ABI - 1, so a check loosened to >= fails
     expect(() => load(), throwsA(isA<UAError>().having((e) => e.code, 'code', 'UAAbiMismatch')));
     final words = secs(mn['pq_kat']!['words'] as String);
     expect(await code(() => walletFromMnemonic(words: words, bip39Passphrase: none())), 'UAAbiMismatch');
@@ -90,7 +90,7 @@ void main() {
       await code(() => seal(kemPk: Uint8List(1601)..[0] = 1, purpose: 'scaas/backup/v1', aad: [], pt: none())),
       'UAAbiMismatch',
     );
-    UaLoadHook.reportedAbiVersion = () => 9;
+    UaLoadHook.reportedAbiVersion = () => kAbiVersion + 1;
     expect(await code(() async => load()), 'UAAbiMismatch');
     UaLoadHook.reset();
     UaLoadHook.reportedFeatures = () => kRequiredFeatures & ~BigInt.from(UaFeature.pqz);

@@ -195,7 +195,7 @@ func TestLoadRefusesWrongAbiOrFeatures(t *testing.T) {
 	if err := Load(); err != nil {
 		t.Fatal(err)
 	}
-	abiVersionHook = func(uint32) uint32 { return 6 }
+	abiVersionHook = func(uint32) uint32 { return ABIVersion - 1 } // an older library
 	loadMu.Lock()
 	loaded = false
 	loadMu.Unlock()
@@ -204,7 +204,7 @@ func TestLoadRefusesWrongAbiOrFeatures(t *testing.T) {
 	_, merr := FromMnemonic([]byte("abandon"), nil)
 	abiVersionHook = func(v uint32) uint32 { return v }
 	if !errors.Is(err, ErrLibraryMismatch) || !errors.Is(gerr, ErrLibraryMismatch) || !errors.Is(merr, ErrLibraryMismatch) {
-		t.Fatalf("ABI 6 accepted: %v / %v / %v", err, gerr, merr)
+		t.Fatalf("an older ABI accepted: %v / %v / %v", err, gerr, merr)
 	}
 	if err := Load(); err != nil {
 		t.Fatal(err)
@@ -217,7 +217,7 @@ func TestLoadRefusesWrongAbiOrFeatures(t *testing.T) {
 	for label, c := range map[string]struct {
 		abi uint32
 		f   uint64
-	}{"abi 6": {6, good}, "a newer ABI": {ABIVersion + 1, good}, "no wallet": {ABIVersion, good &^ FeatureWallet}, "no pq": {ABIVersion, good &^ FeaturePq},
+	}{"an older ABI": {ABIVersion - 1, good}, "a newer ABI": {ABIVersion + 1, good}, "no wallet": {ABIVersion, good &^ FeatureWallet}, "no pq": {ABIVersion, good &^ FeaturePq},
 		"an unknown bit": {ABIVersion, good | 1<<13}, "no native-networks": {ABIVersion, good &^ FeatureNativeNetworks}, "a vectors build (C1)": {ABIVersion, good | FeatureVectors}, "two sets": {ABIVersion, good | FeaturePqzSetN2048Kmax1024},
 		"pqz without a set": {ABIVersion, FeatureWallet | FeaturePq | FeaturePqz}, "a set without pqz": {ABIVersion, FeatureWallet | FeaturePq | FeaturePqzSetN2304Kmax4096}} {
 		if !errors.Is(CheckBuild(c.abi, c.f), ErrLibraryMismatch) {

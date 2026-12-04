@@ -137,7 +137,7 @@ class Load(unittest.TestCase):
     def test_load_refuses_wrong_abi_or_features(self):
         lib = W.load()
         try:
-            W._abi_hook = lambda v: 6
+            W._abi_hook = lambda v: W.ABI_VERSION - 1  # an older library
             with self.assertRaises(W.LibraryMismatch):
                 W.load(W._default_path())
         finally:
@@ -149,7 +149,7 @@ class Load(unittest.TestCase):
         W.check_build(W.ABI_VERSION, good)
         W.check_build(W.ABI_VERSION, f["wallet"] | f["pq"] | f["native-networks"])
         for label, abi, feats in [
-            ("abi 6", 6, good),  # T26 A2-1: 6 -> 7
+            ("an older ABI", W.ABI_VERSION - 1, good),  # review C-2: ABI - 1, so a check loosened to >= fails
             ("a newer ABI", W.ABI_VERSION + 1, good),
             ("no wallet", W.ABI_VERSION, good & ~f["wallet"]),
             ("no pq", W.ABI_VERSION, good & ~f["pq"]),
