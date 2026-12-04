@@ -127,11 +127,11 @@ public class WalletTests : IDisposable
         UaLib.Load();
         // ua-rs-native (spec §10.2): a good build carries FeatureNativeNetworks; a library without it is refused
         const ulong good = UaLib.FeatureWallet | UaLib.FeaturePq | UaLib.FeaturePqz | UaLib.FeaturePqzSetN2304Kmax4096 | UaLib.FeatureNativeNetworks;
-        UaLib.CheckBuild(7, good);
-        UaLib.CheckBuild(7, UaLib.FeatureWallet | UaLib.FeaturePq | UaLib.FeatureNativeNetworks);
-        foreach (var (abi, f) in new (uint, ulong)[] { (6, good), (8, good), (7, good & ~UaLib.FeatureWallet), (7, good & ~UaLib.FeaturePq), (7, good | 1UL << 13), (7, good & ~UaLib.FeatureNativeNetworks), (7, good | UaLib.FeatureVectors),
-                     (7, good | UaLib.FeaturePqzSetN2048Kmax1024), (7, UaLib.FeatureWallet | UaLib.FeaturePq | UaLib.FeaturePqz),
-                     (7, UaLib.FeatureWallet | UaLib.FeaturePq | UaLib.FeaturePqzSetN2304Kmax4096) })
+        UaLib.CheckBuild(UaLib.AbiVersionRequired, good);
+        UaLib.CheckBuild(UaLib.AbiVersionRequired, UaLib.FeatureWallet | UaLib.FeaturePq | UaLib.FeatureNativeNetworks);
+        foreach (var (abi, f) in new (uint, ulong)[] { (6, good), (UaLib.AbiVersionRequired + 1, good), (UaLib.AbiVersionRequired, good & ~UaLib.FeatureWallet), (UaLib.AbiVersionRequired, good & ~UaLib.FeaturePq), (UaLib.AbiVersionRequired, good | 1UL << 13), (UaLib.AbiVersionRequired, good & ~UaLib.FeatureNativeNetworks), (UaLib.AbiVersionRequired, good | UaLib.FeatureVectors),
+                     (UaLib.AbiVersionRequired, good | UaLib.FeaturePqzSetN2048Kmax1024), (UaLib.AbiVersionRequired, UaLib.FeatureWallet | UaLib.FeaturePq | UaLib.FeaturePqz),
+                     (UaLib.AbiVersionRequired, UaLib.FeatureWallet | UaLib.FeaturePq | UaLib.FeaturePqzSetN2304Kmax4096) })
             Assert.Throws<LibraryMismatchException>(() => UaLib.CheckBuild(abi, f));
     }
 

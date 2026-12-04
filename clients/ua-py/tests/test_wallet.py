@@ -146,19 +146,19 @@ class Load(unittest.TestCase):
         f = W.FEATURE
         # ua-rs-native (spec §10.2): a good build carries bit native-networks; a library without it is refused
         good = f["wallet"] | f["pq"] | f["pqz"] | f["pqz-set-n2304-kmax4096"] | f["native-networks"]
-        W.check_build(7, good)
-        W.check_build(7, f["wallet"] | f["pq"] | f["native-networks"])
+        W.check_build(W.ABI_VERSION, good)
+        W.check_build(W.ABI_VERSION, f["wallet"] | f["pq"] | f["native-networks"])
         for label, abi, feats in [
             ("abi 6", 6, good),  # T26 A2-1: 6 -> 7
-            ("abi 8", 8, good),
-            ("no wallet", 7, good & ~f["wallet"]),
-            ("no pq", 7, good & ~f["pq"]),
-            ("an unknown bit", 7, good | 1 << 13),
-            ("a library without native-networks", 7, good & ~f["native-networks"]),
-            ("a vectors build (C1)", 7, good | f["vectors"]),
-            ("two sets", 7, good | f["pqz-set-n2048-kmax1024"]),
-            ("pqz without a set", 7, f["wallet"] | f["pq"] | f["pqz"]),
-            ("a set without pqz", 7, f["wallet"] | f["pq"] | f["pqz-set-n2304-kmax4096"]),
+            ("a newer ABI", W.ABI_VERSION + 1, good),
+            ("no wallet", W.ABI_VERSION, good & ~f["wallet"]),
+            ("no pq", W.ABI_VERSION, good & ~f["pq"]),
+            ("an unknown bit", W.ABI_VERSION, good | 1 << 13),
+            ("a library without native-networks", W.ABI_VERSION, good & ~f["native-networks"]),
+            ("a vectors build (C1)", W.ABI_VERSION, good | f["vectors"]),
+            ("two sets", W.ABI_VERSION, good | f["pqz-set-n2048-kmax1024"]),
+            ("pqz without a set", W.ABI_VERSION, f["wallet"] | f["pq"] | f["pqz"]),
+            ("a set without pqz", W.ABI_VERSION, f["wallet"] | f["pq"] | f["pqz-set-n2304-kmax4096"]),
         ]:
             with self.subTest(label), self.assertRaises(W.LibraryMismatch):
                 W.check_build(abi, feats)
