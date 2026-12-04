@@ -4252,7 +4252,12 @@ and 4 / 5 (PQZ) only; the regulated kinds 10–13 stay opt-in (`DEFAULT` resolve
 **PQZ eligibility:** the PQZ precompile (`PRECOMPILE` mode, with the precompile's pool self-test passing), a set other
 than `n2816-kmax65536`, and a release that publishes the pool verifier set. **Zether eligibility:** the release
 publishes its pool verifier set, on a chain where Zether runs. On a token or chain that is not eligible `DEFAULT`
-resolves to off and never reverts. **An auditor does not change the resolution:** on a token with `auditorMode ≠ NONE`
+resolves to off and never reverts for what the chain cannot verify. **A probe's answer is the chain's, never the
+sender's gas** (the public-wraps spec review of 2026-12-04): an eligibility probe that lacks the gas of its
+whole price reverts `ProbeGasLow`, and is never read as "not eligible"; otherwise whoever sets the gas limit of a
+creation (a relayer of a signed `mtxCreateToken`) would choose "pool off" for the token's life. An eligible token
+builds its pool as `CUSTOM` would, so a broken environment still reverts (`PoolSinkKeyMismatch`). The set condition is
+read from the set's own flag (`PqzSet.HAS_POOL`). **An auditor does not change the resolution:** on a token with `auditorMode ≠ NONE`
 `DEFAULT` turns the pool on with the auditor link off, so the auditor is blind across pool withdrawals (it cannot link
 a deposit to the withdrawal that spends it); a creator who wants no blind spot chooses `CUSTOM` and sets `auditorLink`.
 `CUSTOM` keeps the refusals the pool specs had for `enabled = true`
@@ -4268,7 +4273,17 @@ leaves the field alone should get the protection, not lose it. One rule on every
 valid everywhere and gives the pool wherever the chain can run it.
 **Cost if wrong.** A creator who did not want a pool gets one unless the config says `OFF`: more code paths live on the
 token, and on a token with an auditor the default pool runs without the auditor link. A `DEFAULT` that reverted where
-the chain cannot run the pool would make one config valid on some chains only.
+the chain cannot run the pool would make one config valid on some chains only. **What default-on adds, stated** (spec review
+2026-12-04): every plain kind 2 / 3 / 4 / 5 token of a pool release then rests its whole shielded total on the pool proof
+system, holders who never use the pool included, with no way to turn it off after creation: a forged pool withdrawal
+draws on the token's one shielded total (PQP-60's bound). For PQZ that is the pool's new PQZH relations; for Zether it
+adds a structured reference string (ZAP-41) to a token whose transfer proofs needed none. The first pool release of
+each kind is UNAUDITED until an audit round covers it. **Gas:** every `PRECOMPILE` kind 4 / 5 `createToken` that leaves
+the field alone pays one more precompile call, the pool self-test op 13 (`poolSelftestGas`, not priced yet; the
+smallest row's price, 2,012,000 on the SCaaS testnet schedule, where the schedule has no pool rows and the token then
+gets no pool); the creation gas pins move with the pool release. **The silent case:** a chain whose precompile passes
+op 6 while its schedule has no pool rows yet creates `DEFAULT` tokens without a pool, for ever and with no error; the
+pool release is published on a chain only after its pool schedule is in force.
 **Source.** Owner ruling 2026-12-04: the pool is on by default when the token is eligible, on kinds 2 / 3 and 4 / 5,
 the regulated kinds 10–13 opt-in; three states 0 default, 1 the creator's own parameters, 2 off; the two eligibility
 lists above; a token created before the pool release never gets a pool; on an ineligible chain state 0 resolves to off
@@ -5383,9 +5398,20 @@ Change (owner 2026-11-13, [CTR-GOV-28](#CTR-GOV-28)'s Change; status: BUILT, bui
 **Rule.** `OpenFactory` carries one entry, `createPublicWraps(address underlying, PublicWrapKind kind) returns
 (address[3])`, with its own `enum PublicWrapKind { ZETHER, PQZ }` (`ZETHER = 0`, the default; not `TokenKind`, where 0
 is `NORMAL`), and one view, `publicWraps(address underlying) returns (address[6])`.
-- **The entry.** Anyone calls it. One call creates the wraps of the three decimals `d ∈ {0, 2, 6}` of that kind:
-  `ZETHER` → kind 3 `WRAPPED_ZETHER`, `PQZ` → kind 5 `WRAPPED_PQZ`. A wrap that exists is skipped, not reverted: the call
-  creates the missing ones and returns the three addresses. `PQZ` on a chain without the PQZ precompile reverts with a
+- **The entry.** Anyone calls it. A call creates the missing wraps of the three decimals `d ∈ {0, 2, 6}` of that
+  kind, in that order, as many as its gas allows: `ZETHER` → kind 3 `WRAPPED_ZETHER`, `PQZ` → kind 5 `WRAPPED_PQZ`. A
+  wrap that exists is skipped, not reverted, and the call returns the three addresses, zero for a wrap it did not
+  create.
+- **As many as the gas allows** (it replaces "one call makes the three"). Before each creation the entry compares
+  `gasleft()` with a fixed reserve of the kind, a named constant; if the gas is short it stops and returns, and it
+  never reverts for lack of gas between two creations. A call that creates none while some are missing reverts with a
+  named error (`PublicWrapGasLow`). Zether and PQZ follow the same rule; for Zether one call normally creates the
+  three. **The reserve is the release's:** the constant `PUBLIC_WRAP_GAS` of each kind 3 / 5 release, served by its
+  view `publicWrapGas()` and read by the factory in the call, so the pool release and every later one change it with
+  no factory change. It is the worst gas of one public creation of that release (the op 6 and op 13 self-tests and the
+  sink check of PQP-5 for PQZ, the verifier set's probes for Zether, the pool's first writes), with a margin of 10 %,
+  pinned by a test of the release at the chain's schedule prices. The SDK, a wallet and the node lane repeat the call
+  until a simulated call returns what `publicWraps` already answers (PWR-5, PWR-13). `PQZ` on a chain without the PQZ precompile reverts with a
   named error; there is no `OFFCHAIN` public PQZ wrap. A PQ UA's signatures still work on the public side of the Zether
   wrap; that wrap's confidential side is classical ([CTR-ZTH-51](contracts/zether.md#CTR-ZTH-51)).
 - **The config is the release's.** The entry never encodes `TokenConfig`: the token release builds its own public
@@ -5407,7 +5433,9 @@ is `NORMAL`), and one view, `publicWraps(address underlying) returns (address[6]
   registry generation lists the PQZ key kind only if deployed with it (CTR-UA-05), so such a chain's first PQZ release
   comes with a registry generation that does (PWR-19).
 - **A public wrap has a pool.** A public creation whose pool would resolve to off reverts `PublicWrapNeedsPool`, and a
-  release that predates the pool is refused by the entry: the one address is not spent on a wrap without a pool.
+  release that predates the pool is refused by the entry: the one address is not spent on a wrap without a pool. Nor
+  on a PQZ wrap nobody can key: a public PQZ creation whose env registry has no home for the PQZ key kind `0x0142`
+  reverts `PublicWrapNeedsKeyKind` (spec review 2026-12-04).
 - **Size.** The entry does not fit `OpenFactory`'s size line (measured: 36,799 B against 35,286 B). The lever is two
   moves of factory code into its linked library `OpenFactoryLib`, both taken: (a) the creation engine (`_instance`,
   `_index`, the rest of `_create`), working on the factory's index through a struct storage pointer, never a
@@ -5426,14 +5454,25 @@ is `NORMAL`), and one view, `publicWraps(address underlying) returns (address[6]
 
 The public creator id, the release-side hook, the refusals, the gas and size figures and the layers are in
 [the public-wraps spec](superpowers/specs/2026-12-04-public-wraps.md) (rules PWR-1 … PWR-19).
-**Status.** SPECIFIED; nothing built. It waits for the pool releases (owner 2026-12-02).
+**Status.** SPECIFIED; nothing built. It waits for the pool releases (owner 2026-12-02). The spec review of 2026-12-04 (four Fable
+agents) is applied; UNAUDITED.
 **Why.** Without it every wallet makes its own wrap of the same stablecoin and each anonymity set is one wallet's
 users; one address per `(underlying, kind, d)` that nobody administers lets every wallet meet in the same token. The
 config stays with the release because the factory is immutable and `TokenConfig` moves with releases (the pool adds
 fields).
 **Cost if wrong.** A public wrap is created once and can never be changed: a wrong default config is permanent for that
 `(underlying, kind, d)` on that factory. A name that sounded like an endorsement would turn a fact of provenance into
-SCaaS vouching for an underlying it never looked at.
+SCaaS vouching for an underlying it never looked at. **What the config adds up to** (spec review 2026-12-04): the whole reserve
+of a public wrap rests on its kind's proof systems, the pool's included (for Zether the pool's reference string too),
+with no admin, no cap under the kind's maximum and no switch; a wrap made by a release that is later deprecated keeps
+its address, and only a new factory generation makes another. A surplus on a public wrap is not locked: bit 17 is
+locked on, so anyone sweeps it to the `RescueVault`, and a rebasing underlying loses its yield there. The first caller
+picks when the underlying's `decimals()` and `symbol()` are read. **Gas:** measured before the pool, one creation is
+about 0.5–0.75 M regular and 3.3 M state gas; on a chain each PQZ creation also pays the op 6 self-test (2,012,000,
+2,567,000 or 3,337,000 by schedule) and, with the pool, op 13 (not priced yet: the pool release pins it), so three PQZ
+creations are not shown to fit EIP-7825's 2^24 in one transaction (7.4–11.3 M with op 6 alone; 13.4 / 16.7 / 21.4 M if
+op 13 costs the same). A reserve set too low for a chain makes a call revert and create nothing; it never leaves a
+wrap half-made.
 **Source.** Owner rulings. 2026-12-02 (on `research/2026-12-02-public-default-wrap.md`): placement (A), an `OpenFactory`
 entry, its size lever the owner's call with measured sizes; the remainder pulls only the multiple; no public PQZ wrap on
 a chain without the PQZ precompile; the CTR-TOK-16 lookup accepted as provenance, never "official"; `features =
@@ -5445,7 +5484,15 @@ above (six addresses in the fixed order, `address(0)`, no predicted address); th
 the size lever approved, as a move into `OpenFactoryLib`, and after the two candidate moves were measured, both taken,
 (a) the creation engine with a struct storage pointer and (b) the three view-only checks, with the build's obligations
 above; the case of a chain that gains the PQZ precompile later, as in the rule; the latest release only, with the notice rule above (first release at once, a newer one 7 days after publication, for
-`createPublicWraps` only); the refusal of a public wrap without a pool approved.
+`createPublicWraps` only); the refusal of a public wrap without a pool approved. 2026-12-04, on the one question of
+that day's spec review (three PQZ creations may not fit 2^24 once op 13 is priced): `createPublicWraps` creates as many of
+the missing wraps as the remaining gas allows, in the order `d` = 0, 2, 6; before each creation it checks `gasleft()`
+against a fixed per-kind reserve, a named constant, and if short it stops and returns the three addresses with zero for
+the uncreated ones; it never reverts for lack of gas between creations; Zether and PQZ follow the same rule, and for
+Zether one call normally does all three; a call that creates zero wraps while some are missing reverts with a named
+error; the SDK, the wallet and the node lane repeat the call until `publicWraps` equals the simulated final state. The
+reserve read from the release is the spec's choice among the ways to set it (the one that survives the pool release
+with no factory change).
 
 ### CTR-TOK-80 — No EOA approve lockdown
 - old: R4 · status: superseded · owner: no · date: 2026-10-03 · normative: — · superseded-by: CTR-TOK-01
