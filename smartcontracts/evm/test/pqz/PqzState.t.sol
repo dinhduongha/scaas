@@ -650,7 +650,9 @@ contract PqzStateTest is PqzSlots {
         }
         assertEq(r.length, vm.parseJsonUint(j, ".rows[0].bundle_bytes"), "bundle_bytes");
         assertEq(
-            keccak256(r), vm.parseBytes32(string.concat("0x", vm.parseJsonString(j, ".rows[0].bundle_keccak"))), "keccak"
+            keccak256(r),
+            vm.parseBytes32(string.concat("0x", vm.parseJsonString(j, ".rows[0].bundle_keccak"))),
+            "keccak"
         );
     }
 
