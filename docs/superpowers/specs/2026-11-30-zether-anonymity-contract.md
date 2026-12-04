@@ -82,7 +82,8 @@ under `DEFAULT` it would be a creation with the pool off for the token's life, c
 `ZetherVerifier.isSupportedOnThisChain()` answers `false` on low gas (`gasleft() < 3 · PROBE_GAS`, and a
 fixed-stipend probe that got less than its stipend). So: the pool verifier set's `isSupportedOnThisChain()` never
 answers `false` because of gas, it reverts `ProbeGasLow(uint256 gasLeft)` (the factory's error, one selector) where it
-has less than the gas of its whole probe; and the token calls it only with that gas, else `ProbeGasLow`. **The figure
+has less than the gas of its whole probe; and the token calls it only when at least that gas is present, else `ProbeGasLow`, forwarding all its gas (a
+presence check, never a stipend; public-wraps review round 5). **The figure
 has a source** (review round 2): the verifier set declares it as a constant view, `probeGas()`, the least gas with
 which the probe answers `true` on a supporting chain, found by bisection, plus 10 %, pinned by a test that re-derives it
 on a test twin of the set whose floor is 0; the token reads it there by an ordinary call, whose failure reverts and is
@@ -94,8 +95,12 @@ chain's precompiles answer correctly; a faulty precompile is outside the threat 
 since on a compliant chain a starved refusal call fails exactly as a real refusal does. **A must-succeed call of the
 probe that fails reverts `ProbeGasLow`** (public-wraps review round 4), as op 13 does in the PQZ design: a compliant
 chain that prices EIP-2537 above the bisection's chain would otherwise starve it into `false`. A missing precompile
-still answers `false` (the call succeeds with no data). Test: over every gas limit, a `DEFAULT` creation on an
-eligible chain reverts or gives `poolOn() = true`, directly and relayed; mutants: the floor removed; a failed must-succeed call read as `false`; today's low-gas `return false` kept.
+still answers `false` (the call succeeds with no data). The must-succeed calls (G1ADD, the two valid G1MSM, the two
+pairing answers) forward all their gas, so more gas cures a `ProbeGasLow` there; a chain where one fails for a reason
+other than gas reverts every `DEFAULT` creation with `ProbeGasLow` at any gas, and a creator there writes `OFF`. Test: over every gas limit, a `DEFAULT` creation on an
+eligible chain reverts or gives `poolOn() = true`, directly and relayed; mutants: the floor removed; a failed must-succeed call read as `false`; today's low-gas `return false` kept; `probeGas()` forwarded as a stipend. The must-succeed mutant is killed on a test
+twin of the verifier set whose precompile addresses are constructor immutables, one must-succeed call priced at twice
+revm's figure (public-wraps spec, test 21).
 **An auditor on the token does not change the
 resolution** (owner 2026-12-04): with `auditorMode ≠ NONE`, `DEFAULT` still turns the pool on, with the auditor link
 off (ZAP-40's default). The auditor then has a blind spot: it cannot link a pool deposit to the withdrawal that spends
