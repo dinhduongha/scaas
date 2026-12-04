@@ -168,9 +168,10 @@ issuer makes them adjustable: `rateDelay = 7 days`, `maxRateStepBps = 100`. Role
 wrap(uint256 amount) returns (uint256 minted)                  // sender = _msgSender() (the signer under mtxExecute)
     require leg.wrapEnabled                                    // always true for one leg
     require leg.adjustable ⇒ no pending rate change            // WrapPausedForRateChange (leg slot a)
+    used = ⌈⌊amount·num/den⌋·den/num⌉; require used > 0       // WrapTooSmall; only the multiple (CTR-TOK-04 Change)
     before = U.balanceOf(this)
     require before ≥ reserve                                   // ReserveShortfall (one balanceOf serves both)
-    U.safeTransferFrom(sender, this, amount); received = U.balanceOf(this) − before
+    U.safeTransferFrom(sender, this, used); received = U.balanceOf(this) − before
     minted = mulDiv(received, num, den)                        // floor
     require minted > 0                                         // WrapTooSmall
     reserve += received; _mint(sender, minted); emit Wrapped(sender, U, received, minted)
@@ -376,6 +377,18 @@ Zero output reverts (`WrapTooSmall`, `UnwrapTooSmall`). Wrap dust (the part of `
 unit, i.e. less than `⌈den/num⌉` raw underlying) stays in the reserve; `previewWrap` returns `(minted, used =
 ⌈minted·den/num⌉)` and clients round `in` down to `used`. Dust is lost to the reserve instead of to the holder, never
 to a third party.
+
+**Change (owner 2026-12-04; BUILT on branch `core-l0-t2`, UNAUDITED):** a wrap pulls only the multiple. Every wrap
+through `WrappedLib` (`wrap`, `wrapToUA`, `mtxWrap`, the wrap-shield entries of `WRAPPED_ZETHER` and `WRAPPED_PQZ`, and
+the signature wrap of [CTR-TOK-20](#CTR-TOK-20)) computes `used = ⌈⌊amount·num/den⌋·den/num⌉` (the `used` of
+`previewWrap`, a multiple of `den/gcd(num, den)`; with `num = 1`, `den = 10^(D − d)`: `amount − amount mod 10^(D − d)`)
+before any transfer and pulls `used`, never `amount`; the rest stays with the sender. `used = 0` reverts `WrapTooSmall`
+before any transfer. On the native leg `msg.value` must equal `used` (`NativeValueMismatch(value, used)`): a native wrap
+of a non-multiple is refused, nothing is kept. The signature wrap fills the order for `used` (the order stays open for
+the rest, which is below one wrap unit; a fill-or-kill order of a non-multiple is refused by the underlying,
+`BelowMinFill`). Minted is unchanged, `⌊received·num/den⌋` of the measured delta. A fee-on-transfer underlying can still
+leave less than one wrap unit in the reserve (the measured delta need not be a multiple): that remainder stays locked,
+as before. Replaces "wrap dust stays in the reserve" above for every underlying that delivers what it is asked.
 
 `q = num/den` = wrapped raw units per underlying raw unit. Raising `q` means each wrapped unit redeems for **less**
 underlying; lowering `q` means each wrapped unit redeems for **more**.
