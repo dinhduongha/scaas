@@ -132,6 +132,19 @@ pub const SCAAS_UA_ERR_WEBAUTHN_TOO_LONG: ScaasUaStatus = 43;
 /// The most key-data lengths a kind accepts (`icp-principal`: 1 to 29 bytes), the size of `ScaasUaKind.lengths`.
 pub const SCAAS_UA_KIND_LENGTHS_MAX: usize = 29;
 
+// Every kind of `ua::KINDS` fits `ScaasUaKind.lengths`, checked when the crate compiles (review C-4): a kind with more lengths
+// fails the build here, not `scaas_ua_kind_info` at run time.
+const _: () = {
+    let mut i = 0;
+    while i < ua::KINDS.len() {
+        assert!(
+            ua::KINDS[i].lengths.len() <= SCAAS_UA_KIND_LENGTHS_MAX,
+            "a kind of ua::KINDS holds more lengths than ScaasUaKind.lengths (SCAAS_UA_KIND_LENGTHS_MAX)"
+        );
+        i += 1;
+    }
+};
+
 /// One row of the kind table. `name` and `group` are static NUL-terminated strings (never freed); `group` is NULL when
 /// the kind has no group. `lengths[0..lengths_len]` are the accepted key-data lengths; `lengths_len == 0` means variable
 /// length.
