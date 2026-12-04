@@ -935,7 +935,8 @@ a native one holds no gas coin and needs the wrap to exist before its first rela
     with per-function entries keyed by ABI signature; some job kinds carry no fee and never read it), being built
     on branch `relay-fee-per-token`. This spec refers to that file and defines no pricing. The read takes the
     fields of the job the node needs, unsigned and named (the target function, the payer, the fee token, the
-    `gas_limit`), and answers the fee, or the named refusal that job would get. The quote binds nothing: the lane
+    `gas_limit`), and answers the fee and the `payee` the client must bind (the lane's fee recipient on that chain; controller
+    call 2026-12-04, owner may override), or the named refusal that job would get. The quote binds nothing: the lane
     checks the signed fee when the job arrives, and `RELAY_FEE_REFUSED` stays as today.
   - **Why the relay form is sound.** `relay` runs the call, then the fee, and any failure reverts it all (CTR-MTX-27).
     A `createPublicWraps` that creates nothing reverts (PWR-5), so a fee is taken only by a transaction that created
@@ -1033,7 +1034,8 @@ node).
   node's fee quote for the job (PWR-14) and computes no fee itself. **The caller decides the fee** (review round 6;
   the SDK never fills a fee the user did not choose): the quote goes back to the caller or wallet to confirm before
   each signature, or the caller passes a ceiling as the named field `max_fee`, and a quote above it is
-  `FEE_ABOVE_CEILING`, nothing signed. The SDK then signs with `payee` bound to the lane, simulates the signed `relay`
+  `FEE_ABOVE_CEILING`, nothing signed. The SDK then signs with `payee` set to exactly the value the quote returned (a quote with no `payee` is
+  `QUOTE_WITHOUT_PAYEE`, nothing signed), simulates the signed `relay`
   at exactly the limit, and only if that succeeds hands the job over with that `gas_limit`. After the send lands it
   signs again for what is still missing. On `RELAY_FEE_REFUSED` it asks the quote again and, once confirmed, signs
   the new fee; on `GAS_LIMIT_CALL_REVERTED`, or a relay send that reverted, it reads again and starts over.
@@ -1305,7 +1307,7 @@ decimals with two); a direct send goes out at the cap, a balance that covers les
 simulation lowers the limit by one reserve, at most 3 tries, a named revert returned without a step) is never applied
 to a relay; with a relay fee the limit is PWR-13's (`missing × R + F`), for a fee leg in `[u, R)` and for `F ≥ R`,
 and above the cap the result is `not_now(relay_limit)` with nothing signed; the SDK computes no fee, returns the
-quote for confirmation, signs nothing on a quote above `max_fee` (`FEE_ABOVE_CEILING`), binds `payee` to the lane,
+quote for confirmation, signs nothing on a quote above `max_fee` (`FEE_ABOVE_CEILING`), binds `payee` to exactly the quote's value and signs nothing on a quote without one (`QUOTE_WITHOUT_PAYEE`),
 simulates `relay` with the signature at exactly the limit, does not hand the job over when that fails, names the same
 limit in `gas_limit`, asks the quote again on `RELAY_FEE_REFUSED`, and reads again after a reverted relay send; `no_key_kind` is not reported from a starved read; `SelfTestFailed(address(0))`
 is `no_precompile` with no confirmation and `PqzhValueUnsupported` is `not_pqzl`; the default kind is `zether` on
@@ -1324,7 +1326,7 @@ decimals; `ua-rs` and `clientkeys` reproduce the address vectors with both kind 
 `mode` as `create_config.json` has it; a string check refuses "official" and "safe"
 beside "public wrap" in SDK and client text, with a planted string as its positive control.
 
-**Mutants** (through `scripts/mutant_guard.py`, one change each; every one must be killed). 45 rows:
+**Mutants** (through `scripts/mutant_guard.py`, one change each; every one must be killed). 46 rows:
 
 | # | Mutant | Killed by |
 |---|---|---|
@@ -1364,6 +1366,7 @@ beside "public wrap" in SDK and client text, with a planted string as its positi
 | M34 | `PUBLIC_WRAP_GAS` set under `measured × 1.25`; the selection's last arm another literal than `type(uint256).max`; or measured with the reservoir filled (regular gas only); a set's literal answering another set's | 13; 10f under 2^24 |
 | M35 | node: the unsigned gate ignored on the direct path; the relay-fee form refused; a job's `gas_limit` ignored, padded, or sent without the `eth_call` at it; `done` decided by "the three are set" alone; a fourth send; a failed send resent; a send that lost a race ends the job with an error | node tests |
 | M36 | SDK: the cross-check against `public_wrap_address` dropped; the decoder's six places permuted; a send when the simulation reverts `PublicWrapsComplete`; one relay-fee signature reused for a second send; a relay fee computed by the SDK instead of read from the node; the job handed over without the simulation at its limit, or with another `gas_limit` than the one simulated; the step-down dropped, unbounded, applied to a named revert or to a relay; the relay limit taken as one reserve plus the fee leg; a quote above the caller's ceiling signed, or signed unconfirmed; an open-mode payee | SDK tests |
+| M46 | SDK: a quote with no `payee` signed (open mode), or another `payee` than the quote's bound | SDK tests |
 | M37 | SDK: the label taken from the name; `RELEASE_DEPRECATED` or `RATE_MISMATCH` never raised; `AUDITOR_BLIND_TO_POOL` decided by a chain read; `no_precompile` reported without the re-confirmation | SDK tests |
 | M38 | step 4's acceptance relaxed: the offset word not checked, or trailing bytes accepted | 7 |
 | M39 | the reserve read, or the release's state, per `d` instead of once per call | 10h |

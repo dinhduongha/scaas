@@ -5572,7 +5572,8 @@ token `{ enabled, charge, convert, rate, min_amount }`, per-function entries key
 carry no fee and never read it), built on branch `relay-fee-per-token`; this entry refers to it and defines no
 pricing; the quote read takes the signed-job fields the node needs. Controller calls on the sixth spec review
 (owner may override): the relay limit is `missing × PUBLIC_WRAP_GAS + fee leg + overhead` bounded by the cap, and
-the step-down is for a client's own direct transaction only; the relay's `payee` is bound to the lane; the caller
+the step-down is for a client's own direct transaction only; the relay's `payee` is bound to the lane, to exactly the value the quote read returns (the lane's fee recipient on
+that chain; a quote with no payee is refused by the SDK with a named error); the caller
 confirms the quoted fee or passes a ceiling; the cap is defined once (the lowest of 2^24, the block gas limit, the
 lane cap, and the sender's balance and choice); the last arm of the per-set literal is `type(uint256).max`.
 
