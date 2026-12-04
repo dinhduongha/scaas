@@ -321,6 +321,16 @@ hashes from the vectors into `PqzSet.sol`; before the vectors exist it writes ze
 at `n2304-kmax4096`, the contracts' set, `PQZ_SOL_INSTALL=1 make.sh n2304-kmax4096 sol` (the contracts' `PqzSet.sol`);
 `gen_set.py --all --check`; and run the set's gate. (`make.sh <set> all` runs `specs` again between `vectors` and `sol`,
 core L0 review M29.)
+Then the Nethermind plugin (core-l0 CPZ-1): the library's bytes move with the label, so on the final core tree
+`pqz-core/nethermind/ffi-hashes.sh <commit> <set>` (in Docker, one set at a time, `OUT=pqz-core/nethermind/bin/pins`)
+gives each set's new hash; move the set's `ExpectedLibrarySha256` in `pqz-core/nethermind/Nethermind.Pqz/SelfTest.cs`
+old → new in the commit, with a `pqz-core/nethermind/runs/<date>-pins-<round>.txt` record (as
+`runs/2026-12-04-pins-core-l0.txt`), and run `run-tests.sh` at each set against `bin/pins/<set>` with
+`PQZ_EXPECT_PINNED=1` (the start-up probe runs the set's R_REG vector under the new `PqzSetIds`, and
+`Every_corpus_input_gives_its_expected_output` replays the corpus). `build-image.sh` reads that line and passes it to the
+Dockerfile as the build argument `FFI_SHA256` (the image's library is checked against it), with `SELFTEST` = the set's
+`ExpectedHash` (moves only when `selftest.json`'s hash does). The chain's `engine.Pqz` schedule rows move to the new id
+(`chain/engine-pqz*.json`) before a node runs the new library: the plugin refuses a schedule row of another id.
 Copies that are not generated: at `n2048-kmax1024` the PQZL id literal in `pqzh/stark-backup/src/rel.rs`
 (`PQZL_PROOF_SYSTEM_ID`; the STARK cross-check fails loudly otherwise) and the fuzz input
 `fuzz/regress/valid/fixture-disclose-receiver-rnd33` (re-prove it under the new id, as
