@@ -4,7 +4,7 @@
 //! for its inputs is not the word of the named mistake. The `family` section through `chain_uid_family` (NET-ALL-22,
 //! non-EVM): a positive row's word for its label and identity is its `chainUid`, a negative row's is not its
 //! `wrongChainUid`. Outside every feature: run with and without default features.
-use scaas_ua::{chain_uid, chain_uid_family, chain_uid_raw};
+use scaas_ua::{chain_uid, chain_uid_family, chain_uid_raw, UAError};
 use serde_json::Value;
 
 fn b32(v: &Value) -> [u8; 32] {
@@ -73,7 +73,7 @@ fn chain_uid_family_kat() {
     for r in f["rows"].as_array().unwrap() {
         let label = r["family"].as_str().unwrap();
         assert_eq!(
-            chain_uid_family(label, &id(r)),
+            chain_uid_family(label, &id(r)).unwrap(),
             b32(&r["chainUid"]),
             "{}",
             r["name"]
@@ -83,7 +83,7 @@ fn chain_uid_family_kat() {
     for r in f["negatives"].as_array().unwrap() {
         let label = r["family"].as_str().unwrap();
         assert_ne!(
-            chain_uid_family(label, &id(r)),
+            chain_uid_family(label, &id(r)).unwrap(),
             b32(&r["wrongChainUid"]),
             "{}",
             r["mistake"]
@@ -95,7 +95,52 @@ fn chain_uid_family_kat() {
     assert_eq!((pos, neg), (29, 8));
     // NET-ICP-04's known answer, outside the file: the 96-byte root key 00 01 … 5f under `icp`
     assert_eq!(
-        hex::encode(chain_uid_family("icp", &(0u8..96).collect::<Vec<_>>())),
+        hex::encode(chain_uid_family("icp", &(0u8..96).collect::<Vec<_>>()).unwrap()),
         "43e80763a206b8099f4aed2013daba0e6345d3c5fabc463144198701e56c459f"
+    );
+}
+
+/// NET-ICP-04, "the prefix is compared, not skipped": the root key in its 133-byte DER form (the 37-byte BLS12-381 G2
+/// SubjectPublicKeyInfo prefix kept) is refused by width, and the row `icp-mainnet/der-prefix-kept` is the word that form
+/// would give. A label outside the table is refused too.
+#[test]
+fn chain_uid_family_refuses_widths_and_labels() {
+    use sha2::Digest as _;
+    let p = format!(
+        "{}/../../smartcontracts/vectors/chainuid/chain_uid.json",
+        env!("CARGO_MANIFEST_DIR")
+    );
+    let kat: Value = serde_json::from_str(&std::fs::read_to_string(p).unwrap()).unwrap();
+    let row = kat["family"]["negatives"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|r| r["mistake"] == "der-prefix-kept")
+        .unwrap();
+    let raw = hex::decode(&row["identity"].as_str().unwrap()[2..]).unwrap();
+    let der = [
+        hex::decode("308182301d060d2b0601040182dc7c0503010201060c2b0601040182dc7c05030201036100")
+            .unwrap(),
+        raw.clone(),
+    ]
+    .concat();
+    assert_eq!(der.len(), 133);
+    let width = Err(UAError::KeyData("chain_uid identity width"));
+    assert_eq!(chain_uid_family("icp", &der), width);
+    assert_eq!(chain_uid_family("icp", &raw[..32]), width);
+    assert_eq!(chain_uid_family("aptos", &[0u8; 32]), width);
+    let g: [u8; 32] = sha2::Sha256::new()
+        .chain_update(b"icp\0")
+        .chain_update(&der)
+        .finalize()
+        .into();
+    assert_eq!(
+        chain_uid_raw(&g, &[0u8; 32]),
+        b32(&row["wrongChainUid"]),
+        "the row is the DER form's word"
+    );
+    assert_eq!(
+        chain_uid_family("ICP", &raw),
+        Err(UAError::KeyData("chain_uid family"))
     );
 }

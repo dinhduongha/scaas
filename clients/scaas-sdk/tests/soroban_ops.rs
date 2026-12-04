@@ -347,10 +347,10 @@ async fn setup_class(
     // the gateway announces the ruled word (NET-ALL-22), never the network id
     let uid = format!(
         "0x{}",
-        hex(&scaas_ua::chain_uid_family(
-            "soroban",
-            &scaas_ua::sha256(PASSPHRASE.as_bytes())
-        ))
+        hex(
+            &scaas_ua::chain_uid_family("soroban", &scaas_ua::sha256(PASSPHRASE.as_bytes()))
+                .unwrap()
+        )
     );
     let gw_uid = Arc::new(Mutex::new(uid));
     let u2 = gw_uid.clone();
@@ -373,10 +373,10 @@ async fn setup_class(
         chain_id: None,
         chain_uid: format!(
             "0x{}",
-            hex(&scaas_ua::chain_uid_family(
-                "soroban",
-                &scaas_ua::sha256(PASSPHRASE.as_bytes())
-            ))
+            hex(
+                &scaas_ua::chain_uid_family("soroban", &scaas_ua::sha256(PASSPHRASE.as_bytes()))
+                    .unwrap()
+            )
         ),
         rpc,
         rpc_policy: policy,

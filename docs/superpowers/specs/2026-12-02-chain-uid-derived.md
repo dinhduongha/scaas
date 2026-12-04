@@ -524,8 +524,9 @@ What the rule gives, and its limits:
   constant, checked only for the profile's own consistency: CLI-RPC-03's existing rule for a family identity the RPC does not
   expose.
 
-**Helper and vectors.** Rust: `scaas_ua::chain_uid_family(label: &str, identity: &[u8]) -> [u8; 32]`, over `chain_uid_raw`
-(§3), outside every feature; Python: `chain_uid_family(label, identity)` beside `chain_uid` in `deploybook.py`, for the
+**Helper and vectors.** Rust: `scaas_ua::chain_uid_family(label: &str, identity: &[u8]) -> Result<[u8; 32]>`, over
+`chain_uid_raw` (§3), outside every feature, refusing what `deploybook.py` refuses (`UAKeyData` "chain_uid family" and
+"chain_uid identity width"; ICP T1, review V-3); Python: `chain_uid_family(label, identity)` beside `chain_uid` in `deploybook.py`, for the
 generator. No Solidity helper: no contract derives a non-EVM word. A kept command beside `chain-uid` prints a non-EVM word for a profile author:
 `python3 -I script/deploybook.py chain-uid-family <label> <identity hex>`. It refuses, by name, a label outside the eight
 (`CHAIN_UID_FAMILY_UNKNOWN`: `gram`, `stellar`, `SOLANA`) and an identity of another width than the family's (32; Aptos 1; GRAM

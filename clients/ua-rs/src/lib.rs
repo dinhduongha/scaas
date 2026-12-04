@@ -315,18 +315,37 @@ pub fn chain_uid(genesis: &[u8; 32], chain_id: u64) -> [u8; 32] {
 /// NET-ALL-22, the non-EVM rule: a non-EVM chain's word, [`chain_uid_raw`] of `sha256(label ‖ 0x00 ‖ identity)` and chain id 0;
 /// `label` the family id as the node's configuration spells it (`soroban`, `solana`, `near`, `algorand`, `sui`, `cosmos`,
 /// `aptos`, `ton`, `icp`), `identity` the family's identity as raw bytes (32; Aptos 1; GRAM 64, root hash then file hash; ICP
-/// 96, the root key without its DER prefix, NET-ICP-04). Total:
-/// the label and the width are the caller's (the SDK's profile check, `deploybook.py chain-uid-family`). KAT: the `family`
-/// section of `smartcontracts/vectors/chainuid/chain_uid.json`.
-pub fn chain_uid_family(label: &str, identity: &[u8]) -> [u8; 32] {
+/// 96, the root key without its DER prefix, NET-ICP-04). A label outside that list: `UAKeyData` "chain_uid family"; an
+/// identity of another width than its family's (the 133-byte DER form of an ICP root key among them): `UAKeyData`
+/// "chain_uid identity width", as `deploybook.py chain-uid-family` refuses them. KAT: the `family` section of
+/// `smartcontracts/vectors/chainuid/chain_uid.json`.
+pub fn chain_uid_family(label: &str, identity: &[u8]) -> Result<[u8; 32]> {
     use sha2::Digest as _;
+    const WIDTH: [(&str, usize); 9] = [
+        ("soroban", 32),
+        ("solana", 32),
+        ("near", 32),
+        ("algorand", 32),
+        ("sui", 32),
+        ("cosmos", 32),
+        ("aptos", 1),
+        ("ton", 64),
+        ("icp", 96),
+    ];
+    let (_, width) = WIDTH
+        .iter()
+        .find(|(l, _)| *l == label)
+        .ok_or(UAError::KeyData("chain_uid family"))?;
+    if identity.len() != *width {
+        return Err(UAError::KeyData("chain_uid identity width"));
+    }
     let g: [u8; 32] = sha2::Sha256::new()
         .chain_update(label.as_bytes())
         .chain_update([0u8])
         .chain_update(identity)
         .finalize()
         .into();
-    chain_uid_raw(&g, &[0u8; 32])
+    Ok(chain_uid_raw(&g, &[0u8; 32]))
 }
 
 /// SHA-256 of `data` (FIPS 180-4): for a byte format a client fixes outside a signature, such as the scaas-sdk keystore anchor
