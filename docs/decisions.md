@@ -5399,10 +5399,23 @@ is `NORMAL`), and one view, `publicWraps(address underlying) returns (address[6]
   at once; a newer release 7 days after its publication (the block timestamp of its deployment, read as `usableFrom −
   noticePeriod`), and never later than its `usableFrom`. One catalogue field is added for it, the kind's first version.
   `createToken`'s `usableFrom` is unchanged.
+- **A chain that gains the PQZ precompile later.** The factory stores no per-chain capability: the `PQZ` call is
+  decided each time by the kind 5 release's own `initialize` (its env's verifier and the precompile's live self-test),
+  and a refused call reverts, so no address is spent. Once the chain has the precompile and a kind 5 release whose env
+  names its verifier is published, the same entry creates the PQZ wraps with no factory change; a precompile that
+  differs from ours takes only a new kind 5 release with its verifier or adapter. The registry's rule is untouched: a
+  registry generation lists the PQZ key kind only if deployed with it (CTR-UA-05), so such a chain's first PQZ release
+  comes with a registry generation that does (PWR-19).
 - **A public wrap has a pool.** A public creation whose pool would resolve to off reverts `PublicWrapNeedsPool`, and a
   release that predates the pool is refused by the entry: the one address is not spent on a wrap without a pool.
-- **Size.** The entry does not fit `OpenFactory`'s size line; the lever is a move of factory code into its linked
-  library `OpenFactoryLib` (owner 2026-12-02: the factory may move code into, or split, that library when needed).
+- **Size.** The entry does not fit `OpenFactory`'s size line (measured: 36,799 B against 35,286 B). The lever is two
+  moves of factory code into its linked library `OpenFactoryLib`, both taken: (a) the creation engine (`_instance`,
+  `_index`, the rest of `_create`), working on the factory's index through a struct storage pointer, never a
+  hard-coded slot; (b) the three view-only checks (`_checkImplementation`, `_checkModules`, `_checkRelease`). Measured
+  on a sketch: 33,213 B, about 2,073 B under the line, the library 9,344 B, about +7,900 regular gas per `createToken`.
+  The build keeps the factory suites, the CREATE3 known answers and the state vectors passing unchanged, corrects the
+  library's header (it no longer is "no storage, view only"), and moves `size-baseline.json` and the gas pins old →
+  new (PWR-18).
 - **The read.** `publicWraps` answers in the fixed order `[Zether d = 0, d = 2, d = 6, PQZ d = 0, d = 2, d = 6]`;
   `address(0)` means not created, or not possible on this chain. It returns no predicted address (`predictAddress`
   exists). It is [CTR-TOK-16](#ctr-tok-16--getwrapper-keyed-by-creator-and-underlying)'s provenance lookup, "the wrap the
@@ -5412,7 +5425,7 @@ is `NORMAL`), and one view, `publicWraps(address underlying) returns (address[6]
   wrapped kind; built apart, plan task T2d on branch `core-l0-t2`).
 
 The public creator id, the release-side hook, the refusals, the gas and size figures and the layers are in
-[the public-wraps spec](superpowers/specs/2026-12-04-public-wraps.md) (rules PWR-1 … PWR-17).
+[the public-wraps spec](superpowers/specs/2026-12-04-public-wraps.md) (rules PWR-1 … PWR-19).
 **Status.** SPECIFIED; nothing built. It waits for the pool releases (owner 2026-12-02).
 **Why.** Without it every wallet makes its own wrap of the same stablecoin and each anonymity set is one wallet's
 users; one address per `(underlying, kind, d)` that nobody administers lets every wallet meet in the same token. The
@@ -5429,8 +5442,9 @@ and its enum as above (one call, three decimals, an existing wrap skipped, `PQZ`
 no `OFFCHAIN` public PQZ wrap, the entry never encodes `TokenConfig`, CREATE3 under the public creator id); the read as
 above (six addresses in the fixed order, `address(0)`, no predicted address); the names `createPublicWraps` and
 `publicWraps`, final, stating provenance only and never "safe" or "official". 2026-12-04, on the spec's open questions:
-the size lever approved, as a move into `OpenFactoryLib`, the two candidate moves to be measured before the pick; the
-latest release only, with the notice rule above (first release at once, a newer one 7 days after publication, for
+the size lever approved, as a move into `OpenFactoryLib`, and after the two candidate moves were measured, both taken,
+(a) the creation engine with a struct storage pointer and (b) the three view-only checks, with the build's obligations
+above; the case of a chain that gains the PQZ precompile later, as in the rule; the latest release only, with the notice rule above (first release at once, a newer one 7 days after publication, for
 `createPublicWraps` only); the refusal of a public wrap without a pool approved.
 
 ### CTR-TOK-80 — No EOA approve lockdown
