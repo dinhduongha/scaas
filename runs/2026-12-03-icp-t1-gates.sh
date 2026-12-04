@@ -4,8 +4,11 @@
 # forge directory at the default set (one directory per capped call; test/research has its own runner), the top-level
 # tests, `test/modules` with its pre-split side, the UA gas pins (--isolate), the other three sets (`at-set.sh <set>
 # sensitive`, then `<set> modules`, one set after another), the Soroban workspace, and the ua-* readers of kinds.json not
-# run in the task (ua-c, ua-py with its wallet, ua-go, ua-cs, ua-cxx, ua-qt, ua-dart, ua-dart-frb; ua-cs ends with
-# `dotnet build-server shutdown`). From the worktree root:
+# run in the task (ua-c with its C smoke and its AddressSanitizer smoke, ua-py with its wallet, ua-go, ua-cs, ua-cxx, ua-qt,
+# ua-dart, ua-dart-frb; ua-cs ends with `dotnet build-server shutdown`), and (review round 1, C-5 / V-4 / X-7 / A-2 / A-3)
+# ua-rs with feature vectors, clientkeys, zether-prover, the EVM Python checks (the deploybook tests, set_ctx, genesis-hash
+# and chain_uid.json against their generators), the size gate, the docs checks and `format.sh --check`, as CI runs them.
+# From the worktree root:
 #   runs/2026-12-03-icp-t1-gates.sh --list
 #   runs/2026-12-03-icp-t1-gates.sh [--force] <step>...
 # Each step writes runs/2026-12-03-icp-t1-gates-<step>.log (git-ignored; first line `# <step> at commit <sha>`, last
@@ -34,12 +37,19 @@ STEPS=(
     "sets-sensitive|smartcontracts/evm|r=0; for x in n2048-kmax1024 n2560-kmax16384 n2816-kmax65536; do sh script/pqz/at-set.sh \$x sensitive || r=1; done; exit \$r"
     "sets-modules|smartcontracts/evm|r=0; for x in n2048-kmax1024 n2560-kmax16384 n2816-kmax65536; do sh script/pqz/at-set.sh \$x modules || r=1; done; exit \$r"
     "soroban|smartcontracts/soroban|$cap cargo test $C"
-    "ua-c|clients/ua-c|$cap cargo build $C --release && $cap cargo test $C && SCAAS_UA_C_LIB=target/release/libscaas_ua_c.so python3 -m unittest tests.test_vectors"
+    "ua-c|clients/ua-c|$cap cargo build $C --release && $cap cargo build $C && $cap cargo test $C && cc -std=c99 -Wall -Wextra -Werror -Iinclude tests/smoke.c target/debug/libscaas_ua_c.a -lpthread -ldl -lm -o target/smoke && target/smoke && c++ -fsyntax-only -x c++ include/scaas_ua.h && echo 'C smoke ok' && SCAAS_UA_C_LIB=target/release/libscaas_ua_c.so python3 -m unittest tests.test_vectors && $cap tests/asan-smoke.sh && echo 'asan smoke ok'"
     "ua-py|clients/ua-py|$UAC && python3 -m unittest tests.test_vectors tests.test_wallet"
     "ua-go|clients/ua-go|$UAC && go vet ./... && LD_LIBRARY_PATH=$W/clients/ua-c/target/release $cap go test -count=1 ./..."
     "ua-cs|clients/ua-cs|$UAC && $cap dotnet test Scaas.Ua.Tests; r=\$?; dotnet build-server shutdown; exit \$r"
     "ua-cxx|clients/ua-cxx|$cap sh -c 'cmake -S . -B build -G Ninja && cmake --build build -j 2 && ctest --test-dir build --output-on-failure'"
     "ua-qt|clients/ua-qt|QMAKE=$QT/bin/qmake6 QT_QPA_PLATFORM=offscreen $cap sh -c 'cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH=$QT && cmake --build build -j 2 && ctest --test-dir build --output-on-failure'"
+    "ua-rs|clients/ua-rs|$cap cargo test $C --features vectors"
+    "clientkeys|clients/clientkeys|$cap npm test"
+    "zether-prover|clients/zether-prover|$cap cargo test $C"
+    "deploybook|smartcontracts/evm|for t in script/test_*.py; do echo \"## \$t\"; python3 \"\$t\" || exit 1; done && python3 -I script/pqz/test_set_ctx.py && python3 -I ../../pqz-core/nethermind/chain/genesis-hash.py --check && python3 -I ../vectors/chainuid/gen_chain_uid.py --check"
+    "size|smartcontracts/evm|T=\$(mktemp -d); $cap forge build src --sizes --json >\"\$T\"/sizes.json && python3 ../../scripts/size_gate.py \"\$T\"/sizes.json size-baseline.json; r=\$?; rm -rf \"\$T\"; exit \$r"
+    "docs|.|python3 scripts/test_docs_check.py && python3 scripts/docs_check.py check && python3 scripts/docs_check.py paths"
+    "format|.|$cap scripts/format.sh --check; r=\$?; dotnet build-server shutdown >/dev/null 2>&1; ((r == 0)) && echo 'format check ok'; exit \$r"
     "ua-dart|clients/ua-dart|dart pub get --enforce-lockfile && $cap dart test"
     "ua-dart-frb|clients/ua-dart-frb|dart pub get --enforce-lockfile && $cap cargo build $C --manifest-path rust/Cargo.toml && $cap cargo test $C --manifest-path rust/Cargo.toml && $cap dart test"
 )
@@ -75,10 +85,10 @@ clean() { git diff --quiet HEAD -- . "$X" && git diff --quiet --cached HEAD -- .
 
 counts() { # the test counts of a log, by runner (the pqchat-core plan's runner's)
     awk '/^test result:/ { for (i = 1; i <= NF; i++) { if ($(i+1) ~ /^passed/) p += $i; if ($(i+1) ~ /^failed/) f += $i; if ($(i+1) ~ /^ignored/) g += $i }; n++ }
-       /^Ran [0-9]+ test suites/ { for (i = 1; i <= NF; i++) { if ($(i+1) == "tests" && $(i+2) == "passed,") fp += $i; if ($(i+1) == "failed,") ff += $i }; fn++ }
+       /^Ran [0-9]+ test suites?/ { for (i = 1; i <= NF; i++) { if ($(i+1) == "tests" && $(i+2) == "passed,") fp += $i; if ($(i+1) == "failed,") ff += $i }; fn++ }
        /^(# |ℹ )pass / { np += $3; nn++ } /^(# |ℹ )fail / { nf += $3 }
        /size gate: / || /^check: / || /mutants, .* killed/ || /^ok [0-9]+\/[0-9]+$/ || /^Ran [0-9]+ tests? in/ || /^(OK|FAILED)( |$)/ ||
-       /^(ok|FAIL) *\t/ || /(Passed|Failed)!  - / || /tests passed, [0-9]+ tests? failed out of/ || /All tests passed!|Some tests failed/ {
+       /^(ok|FAIL) *\t/ || /(Passed|Failed)!  - / || /tests passed, [0-9]+ tests? failed out of/ || /All tests passed!|Some tests failed/ || /^(C smoke|asan smoke|format check) ok$/ || /^paths: / {
            l = $0; gsub(/\t/, " ", l); r = r (r ? "; " : "") l }
        END { o = "";
              if (n) o = sprintf("%d passed, %d failed, %d ignored (%d binaries)", p, f, g, n);
@@ -106,10 +116,13 @@ for s in "$@"; do
     t0=$SECONDS
     (while sleep 30; do echo "[G] $name running $((SECONDS - t0)) s"; done) &
     hb=$!
+    trap 'kill "$hb" 2>/dev/null' EXIT # the heartbeat dies with the runner (review C-6), on an interrupt too
+    trap 'exit 130' INT TERM
     (cd "$dir" && bash -c "$cmd") >>"$log" 2>&1
     rc=$?
     kill "$hb" 2>/dev/null
     wait "$hb" 2>/dev/null
+    trap - EXIT INT TERM
     echo "rc=$rc" >>"$log"
     n=$(counts "$log")
     if [[ $state == clean ]]; then
