@@ -1,0 +1,10 @@
+# relay-fee-per-token (NODE-JOB-37, owner rulings 2026-12-04): the fee file, per-token / default / function tables, refusals
+# at load, the conversion read through the new table. scripts/capped (CAPPED_MEM 3G), -j 2. Full output in git-ignored .log files.
+step | commit | rc | counts
+node cargo test (whole suite, lib + every test binary; e2e ignored) | a7389d88e | 0 | 19 binaries, 941 passed, 0 failed, 75 ignored
+node cargo clippy --all-targets -- -D warnings | a7389d88e | 0 | clean
+mutants runs/2026-12-04-relay-fee-per-token-mutants.py run | a7389d88e | 0 | 15 mutants, 15 killed, 0 survived, 0 not loaded (-node-mutants.txt)
+error-text fix (field list of the unknown-key refusal), config::tests | a7389d88e+fix | 0 | 31 passed; clippy clean
+docs_check.py check / paths / test_docs_check.py | a7389d88e+fix | 0 | 0 errors (8 budget warnings, as before); 0 machine paths; ok
+format.sh --check rust toml sh | a7389d88e+fix | 0 | every part ok
+not run: e2e (--ignored: anvil, family localnets) | - | - | the round-end matrix

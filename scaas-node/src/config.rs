@@ -1463,7 +1463,7 @@ impl ChainCfg {
             // T17 fix 1: a misspelt key (`min_ammount`) is an error, never ignored
             let (Some(table), true) = (v.as_table(), k == "default" || canon.is_some()) else {
                 bail!("params.relay_fee.{k} is not a key of the {} family ({named_list}) nor a token's table \
-                    (\"<token>\" = {{ enabled, convert, rate, min_amount, functions }})", self.family);
+                    (\"<token>\" or default = {{ enabled, charge, convert, rate, min_amount, amount, functions }})", self.family);
             };
             if let Some(other) = canon.and_then(|c| seen.insert(c, k.clone())) {
                 bail!("RELAY_FEE_CONFIG: params.relay_fee names one token twice ({other}, {k})");
