@@ -945,7 +945,7 @@ Spec `docs/superpowers/specs/2026-10-27-metatx-split-design.md` §6.2 / §7.2; r
   program as target (`RelayFeeShape`), any target account flagged signer (the router must lend no authority), and a
   non-executable target (`RelayTargetNoCode`).
 - **Open.** A passkey × passkey wrapper transaction against the 4,096-byte v1 limit is untested (it fails closed). The first
-  use of a lane costs rent: the node requires `min_lamports_value` to cover it (T17d `399e9e77`). `gen_vectors.py --check`
+  use of a lane costs rent: on a token whose rule converts, the fee at its `rate` must cover it (T17d `399e9e77`; [NODE-JOB-37](../node/job-api.md#NODE-JOB-37)). `gen_vectors.py --check`
   must still be run in the checkout that holds the Solana vector generator (the relay lines of `vectors.rs` were added by hand).
 - Commits: T11 `b2986c5b`, fixes `ed506b30`, `13251fc7`, `97bd66ec`.
 

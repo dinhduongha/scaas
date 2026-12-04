@@ -380,7 +380,7 @@ Spec `docs/superpowers/specs/2026-10-27-metatx-split-design.md` §6.2 / §7.2; r
   `--no-admin`; a client checks `ContractInfo.admin == None` of the router before signing `relayer = router`.
 - Event `relay_fee_paid` (`ref, target, token, payer, payee, amount`) is the router's own and exists only on success.
 - **Owed.** Gas of `Relay` and of the executor on a wasmd localnet (cw-multi-test has no gas): measure in the e2e run
-  (TODO.md). Node config `params.relay_fee = { router, min_amount }`.
+  (TODO.md). Node config `params.relay_fee = { router }`; the fee settings in the fee file ([NODE-JOB-37](../node/job-api.md#NODE-JOB-37); no conversion on Cosmos).
 - Commits: T12 `9dfcc559`, fix 1 `47c926d6`.
 
 <a id="bls12381-multi"></a>**`bls12381-multi` (`0x0121`) — PLANNED** in the `ua-cosmos` round: the family must support it

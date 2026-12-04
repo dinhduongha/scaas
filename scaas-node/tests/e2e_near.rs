@@ -628,8 +628,8 @@ impl World {
 [relay_fee]
 router = "{}"
 executor = "{}"
-min_amount = 1
-min_yocto_value = {{ "{}" = "{PRICE}", "{}" = "{PRICE}" }}
+"{}" = {{ charge = true, convert = true, rate = "{PRICE}" }}
+"{}" = {{ charge = true, convert = true, rate = "{PRICE}" }}
 "#,
             self.router, self.exec, self.tka, self.tkb
         );

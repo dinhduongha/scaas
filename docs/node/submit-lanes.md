@@ -777,19 +777,19 @@ batches them.** For gasless unwrap ops ([CTR-MTX-12](../contracts/metatx.md#CTR-
   control. The outer gas limit comes from the simulation plus the usual margin; `max_gas_per_tx` applies unchanged.
 
 <a id="relay-fee-lane"></a>**Relay-fee and pay-meta on the lane (CTR-MTX-26 / -27; BUILT, metatx-split T17).** A `RelayFeeRouter.relay`
-job is simulated whole (the call and the payment) and sent only when the payment reaches this lane (open mode, or bound to it) and
-is at least the operator's `params.relay_fee.min_amount`: there is no token price feed and no gas price or limit is assumed, so
-the fee-covers-gas rule is the operator's floor (TON: `min_ton_value` prices the TON the escrow ties up; Solana: `min_lamports_value`
-covers a first-use lane PDA's rent). The router, the registered token, the shape of the payment (`entryRef == relayRef(...)`,
+job is simulated whole (the call and the payment) and sent only when the payment reaches this lane (open mode, or bound to it).
+There is no token price feed and no gas price or limit is assumed: the fee-covers-gas rule is the operator's own rate per token, in
+the fee file ([NODE-JOB-37](job-api.md#NODE-JOB-37)), applied only where the token's rule sets `convert = true` (TON: the rate
+prices the TON the escrow ties up; Solana: it covers a first-use lane PDA's rent); the per-token floors are PLANNED. The router, the registered token, the shape of the payment (`entryRef == relayRef(...)`,
 the payer's own lane `(from, batch)` at its signed nonce since pay-meta-tax O4 (EVM; each non-EVM family keeps its
 own once-per-`ref` rule until its round), relayer = router, fee mode NONE) and the inner target's chain are checked
 before the simulation; a refusal is terminal. The gas floor
 of a contract signer's job is per job: `guard::erc1271_floor(len)` = 21,000 + 64 per calldata byte + 446,912 (forge's least relayer
 CALL gas of a `SmartKeyAccount`-signed `mtxExecute`, two frames below the token after the split) + 10 %, 512,603 at zero calldata (446,904 / 512,594 before the ERC-7739 signature, B P3-2);
 an anvil run sends exactly that gas and it settles. EVM payers are ids since the `ua*` / `mtx*` merge (node-ua-jobs 2026-10-30; one `relay` on ids): it takes the same
-checks, and after the simulation the fee × `params.relay_fee.min_wei_value[token]` must reach the quote (the gas limit
-× the job's fee ceiling, 2 × its first max fee per gas, + 2 × the OP-stack L1 data fee; required for a derived payer, whose verify
-gas depends on its kind; for a native payer only when the token has a price; below it the job is requeued). A priced job's
+checks, and after the simulation, on a token whose rule converts, the fee × its `rate` must reach the quote (the gas limit
+× the job's fee ceiling, 2 × its first max fee per gas, + 2 × the OP-stack L1 data fee; the same for a native and a derived
+payer; below it the job is requeued). A priced job's
 replacements never sign above its ceiling (fix 1, review I1), a restart re-checks it at its tracked max fee, and while a
 relay-fee job of a payer is in flight no other job of that payer on that token is signed, nor the reverse (`SUBJECT_HELD`,
 review I2); `ua_metatx` jobs run as `metatx` jobs on the UA ledger (`mtxNonce(bytes32 from, batch)`, the UA digests). A TON relay-fee job tracks the escrow (pending, funded, released or refunded)

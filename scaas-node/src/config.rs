@@ -39,6 +39,10 @@ pub struct Config {
     /// for every chain (copied into each [`ChainCfg::pqz_verifier`] at load). No secret: endpoint URLs only.
     #[serde(default)]
     pub pqz_verifier: PqzVerifierCfg,
+    /// NODE-JOB-37: the fee file (`node.fee.example.toml`), a path relative to this file's directory; it holds every
+    /// chain's fee tokens (`["<chain key>".relay_fee."<token>"]`). Unset: every token has [`FeeRule::NONE`].
+    #[serde(default)]
+    pub fee_file: Option<String>,
     pub chains: Vec<ChainCfg>,
 }
 
@@ -687,8 +691,61 @@ impl Config {
         for c in &mut cfg.chains {
             c.pqz_verifier = cfg.pqz_verifier.clone();
         }
+        cfg.load_fee_file(path.parent().unwrap_or(Path::new(".")))?;
         cfg.validate()?;
         Ok(cfg)
+    }
+
+    /// NODE-JOB-37: no fee token in this file (`FEE_KEY_IN_NODE_TOML`), then the fee file's tables into each chain's
+    /// `params.relay_fee`: a named file that cannot be read is `FEE_FILE_MISSING`, a chain key this file does not define
+    /// `FEE_FILE_UNKNOWN_CHAIN`, anything but `relay_fee` token tables `FEE_FILE_CONFIG`.
+    pub fn load_fee_file(&mut self, dir: &Path) -> Result<()> {
+        for c in &self.chains {
+            let key = c.chain_key();
+            let p = c.relay_params().with_context(|| format!("chain {key}"))?;
+            if !p.tokens.is_empty() || p.default.is_some() {
+                bail!("FEE_KEY_IN_NODE_TOML: chain {key}: fee token tables live in the fee file (fee_file), not in node.toml");
+            }
+        }
+        let Some(f) = &self.fee_file else {
+            return Ok(());
+        };
+        let path = dir.join(f);
+        let raw = std::fs::read_to_string(&path)
+            .with_context(|| format!("FEE_FILE_MISSING: fee_file {}", path.display()))?;
+        let file: toml::Table = toml::from_str(&raw)
+            .with_context(|| format!("FEE_FILE_CONFIG: parse {}", path.display()))?;
+        for (key, v) in file {
+            let c = self
+                .chains
+                .iter_mut()
+                .find(|c| c.chain_key() == key)
+                .with_context(|| {
+                    format!(
+                        "FEE_FILE_UNKNOWN_CHAIN: {key} in {} is no chain of node.toml",
+                        path.display()
+                    )
+                })?;
+            let fees = match v.as_table().map(|t| (t.len(), t.get("relay_fee"))) {
+                Some((1, Some(toml::Value::Table(t)))) => t.clone(),
+                _ => bail!("FEE_FILE_CONFIG: {key} holds only relay_fee.\"<token>\" tables"),
+            };
+            let rf = c
+                .params
+                .entry("relay_fee")
+                .or_insert_with(|| toml::Value::Table(Default::default()));
+            let rf = rf
+                .as_table_mut()
+                .context("params.relay_fee must be a table")?;
+            for (tok, t) in fees {
+                if !t.is_table() {
+                    bail!("FEE_FILE_CONFIG: {key}.relay_fee.{tok} is not a token's table (router, executor and the app ids \
+                        stay in node.toml)");
+                }
+                rf.insert(tok, t);
+            }
+        }
+        Ok(())
     }
 
     pub fn validate(&self) -> Result<()> {
@@ -1095,20 +1152,25 @@ fn same_port(a: &str, b: &str) -> bool {
     }
 }
 
-/// CTR-MTX-26 / -27 node keys, one set for every family (T17, controller ruling 2026-10-28, owner may override):
-/// `params.relay_fee = { router, min_amount, relay_bound_payee, … }` and `params.max_pay_meta_bytes`. A key that is set
-/// but invalid is a startup error (`Config::validate`), never a silent default. Each family parses `router` in its own
-/// address form (unparsable = startup error there) and its own extra price keys (`min_ton_value`,
-/// `min_lamports_value`).
+/// CTR-MTX-26 / -27 node keys, one shape on every family (NODE-JOB-37, owner ruling 2026-12-04): `params.relay_fee = {
+/// router, relay_bound_payee, <family keys>, "<token>" | default = { enabled, charge, convert, rate, min_amount, amount,
+/// functions } }` (the token tables from the fee file, [`Config::load_fee_file`]) and
+/// `params.max_pay_meta_bytes`. A key that is set but invalid is a startup error (`Config::validate`), never a silent
+/// default; the old global keys (`min_amount`, `min_wei_value`, `min_yocto_value`, …) are refused `RELAY_FEE_OLD_KEY`.
+/// Each family parses `router` and the token keys in its own address form (unparsable = startup error there).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RelayParams {
     /// `relay_fee.router` as written; `None` = no relay-fee jobs on this chain.
     pub router: Option<String>,
-    /// `relay_fee.min_amount` (default 1): the smallest fee, in the token's base units, that reaches this node's lane.
-    pub min_amount: u128,
     /// `relay_fee.relay_bound_payee` (default false): relay a job whose fee goes to a bound payee other than the lane,
-    /// as a sponsored job (no `min_amount`).
+    /// as a sponsored job (no `min_amount`, no conversion).
     pub relay_bound_payee: bool,
+    /// `relay_fee."<token>"` (from the fee file): the fee tokens, keyed as written (a family keys them by its own token
+    /// type with [`RelayParams::fee_tokens`]). A token without one has [`FeeRule::NONE`].
+    pub tokens: std::collections::BTreeMap<String, TokenFee>,
+    /// `relay_fee.default` (from the fee file): the rule of every token without a table of its own; unset =
+    /// [`FeeRule::NONE`]. On NEAR an account literally named `default` cannot have a table of its own.
+    pub default: Option<TokenFee>,
     /// `max_pay_meta_bytes` (default 2,048, spec §9): the cap on a pay-meta `meta`.
     pub max_pay_meta_bytes: usize,
     /// `max_service_op_bytes` (default 2,048; proposed NODE-JOB-25): the cap on one `bytes` / `string` field of a service
@@ -1116,19 +1178,238 @@ pub struct RelayParams {
     pub max_service_op_bytes: usize,
 }
 
+/// The operator's rate of a fee token (NODE-JOB-37): `units` native base units (wei, yoctoNEAR, nanoton, lamports,
+/// µALGO) per `per` token base units, `per` a power of ten. Never a market price.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Rate {
+    pub units: u128,
+    pub per: u128,
+}
+
+impl Rate {
+    /// `floor(amount × units / per) >= quote`, exact (`amount × units >= quote × per` in 256 bits).
+    pub fn covers(&self, amount: u128, quote: u128) -> bool {
+        use alloy::primitives::U256;
+        U256::from(amount) * U256::from(self.units) >= U256::from(quote) * U256::from(self.per)
+    }
+}
+
+/// The fee settings of a token or of one function with it (NODE-JOB-37). A missing entry (no fee file, no token table,
+/// no function entry) is [`FeeRule::NONE`]: no fee, no conversion. Only the conversion is enforced today
+/// ([`conversion`]); `enabled`, `charge`, `min_amount`, `amount` and the per-function rules are parsed and
+/// validated, their enforcement PLANNED.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct FeeRule {
+    /// `enabled` (default true): false = the token (or the function with it) is no fee token (PLANNED).
+    pub enabled: bool,
+    /// `charge` (default false): true = a fee is required (PLANNED); false = any fee, 0 too.
+    pub charge: bool,
+    /// `convert` (default false): true = the fee × `rate` must reach the family's gas quote (BUILT on the token's rule);
+    /// needs `rate` and `charge = true`.
+    pub convert: bool,
+    /// `rate`: native base units per token base unit.
+    pub rate: Option<Rate>,
+    /// `min_amount` (default 0): the smallest fee in the token's base units (PLANNED).
+    pub min_amount: u128,
+    /// `amount`: the fixed fee of a call, a minimum like `min_amount` (PLANNED).
+    pub amount: Option<u128>,
+}
+
+impl FeeRule {
+    /// No fee, no conversion: the rule of a missing entry.
+    pub const NONE: Self = Self {
+        enabled: true,
+        charge: false,
+        convert: false,
+        rate: None,
+        min_amount: 0,
+        amount: None,
+    };
+
+    /// A charging rule with conversion at `units` per base unit.
+    pub const fn at(units: u128) -> Self {
+        Self {
+            charge: true,
+            convert: true,
+            rate: Some(Rate { units, per: 1 }),
+            ..Self::NONE
+        }
+    }
+}
+
+/// One fee token: its own rule and the per-function rules over it (`functions."<function>"`, each the token's rule with
+/// the function's own fields set over it).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TokenFee {
+    pub rule: FeeRule,
+    /// Keyed as written: an EVM canonical signature (`name(type,…)`), a method name elsewhere (Algorand: its ARC-4
+    /// signature `name(args)ret`).
+    pub functions: std::collections::BTreeMap<String, FeeRule>,
+}
+
+impl TokenFee {
+    /// A token with `rule` and no function of its own.
+    pub fn of(rule: FeeRule) -> Self {
+        Self {
+            rule,
+            functions: Default::default(),
+        }
+    }
+}
+
+impl RelayParams {
+    /// The fee tokens keyed by the family's own token type (`key` parses one; an error or two spellings of one token is
+    /// a startup error).
+    pub fn fee_tokens<K: std::hash::Hash + Eq>(
+        &self,
+        key: impl Fn(&str) -> Result<K>,
+    ) -> Result<std::collections::HashMap<K, TokenFee>> {
+        let mut out = std::collections::HashMap::new();
+        for (k, f) in &self.tokens {
+            let t = key(k).with_context(|| format!("params.relay_fee.\"{k}\""))?;
+            if out.insert(t, f.clone()).is_some() {
+                bail!("RELAY_FEE_CONFIG: params.relay_fee names token {k} twice");
+            }
+        }
+        Ok(out)
+    }
+}
+
+/// The rule of a job on `token` calling `function` (NODE-JOB-37): the function's entry under the token, the token's table,
+/// the function's entry under `default`, `default`, then [`FeeRule::NONE`]. A token with a table never falls back to
+/// `default`.
+pub fn fee_rule<K: std::hash::Hash + Eq>(
+    fees: &std::collections::HashMap<K, TokenFee>,
+    default: Option<&TokenFee>,
+    token: &K,
+    function: Option<&str>,
+) -> FeeRule {
+    fees.get(token).or(default).map_or(FeeRule::NONE, |t| {
+        function
+            .and_then(|f| t.functions.get(f))
+            .copied()
+            .unwrap_or(t.rule)
+    })
+}
+
+/// The rate a relay fee on `token` must reach the gas quote at (NODE-JOB-37, the one rule enforced today): `Some` only
+/// when the token's rule ([`fee_rule`], no function) sets `convert = true`.
+pub fn conversion<K: std::hash::Hash + Eq>(
+    fees: &std::collections::HashMap<K, TokenFee>,
+    default: Option<&TokenFee>,
+    token: &K,
+) -> Option<Rate> {
+    let r = fee_rule(fees, default, token, None);
+    r.rate.filter(|_| r.convert)
+}
+
+/// The old global keys of `params.relay_fee` (before NODE-JOB-37), refused `RELAY_FEE_OLD_KEY`.
+const OLD_RELAY_FEE_KEYS: [&str; 6] = [
+    "min_amount",
+    "min_wei_value",
+    "min_ton_value",
+    "min_lamports_value",
+    "min_yocto_value",
+    "min_microalgo_value",
+];
+
+/// The families that compute a gas quote for `convert = true` (NODE-JOB-37); elsewhere `convert = true` is refused
+/// `RELAY_FEE_CONVERT_UNSUPPORTED`.
+const CONVERT_FAMILIES: [&str; 5] = ["evm", "ton", "solana", "near", "algorand"];
+
+/// A non-negative integer or decimal string as a `u128`.
+fn dec_u128(v: &toml::Value) -> Option<u128> {
+    match v {
+        toml::Value::Integer(i) => u128::try_from(*i).ok(),
+        toml::Value::String(s) if !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit()) => {
+            s.parse().ok()
+        }
+        _ => None,
+    }
+}
+
+/// `rate`: an integer or decimal string (native base units per token base unit), or `"<units>/<10^k>"` (per 10^k base
+/// units).
+fn parse_rate(n: &toml::Value) -> Option<Rate> {
+    match n {
+        toml::Value::String(s) if s.contains('/') => {
+            let (u, p) = s.split_once('/')?;
+            let (units, per) = (dec_u128(&u.into())?, dec_u128(&p.into())?);
+            let t = per.to_string();
+            (t.starts_with('1') && t[1..].bytes().all(|b| b == b'0')).then_some(Rate { units, per })
+        }
+        _ => Some(Rate {
+            units: dec_u128(n)?,
+            per: 1,
+        }),
+    }
+}
+
 pub const DEFAULT_MAX_PAY_META_BYTES: usize = 2048;
 
 impl Default for RelayParams {
-    /// The defaults of an unset key set: no router, `min_amount` 1, no bound-payee relays, 2,048 B of meta.
+    /// The defaults of an unset key set: no router, no fee table, no bound-payee relays, 2,048 B of meta.
     fn default() -> Self {
         Self {
             router: None,
-            min_amount: 1,
             relay_bound_payee: false,
+            tokens: Default::default(),
+            default: None,
             max_pay_meta_bytes: DEFAULT_MAX_PAY_META_BYTES,
             max_service_op_bytes: crate::service::DEFAULT_MAX_OP_BYTES,
         }
     }
+}
+
+/// The fields of a token's or a function's table over `base` (a function's base is its token's rule; a token's
+/// [`FeeRule::NONE`]).
+fn fee_rule_of(t: &toml::Table, base: &FeeRule, at: &str, functions_ok: bool) -> Result<FeeRule> {
+    for k in t.keys() {
+        if !matches!(
+            k.as_str(),
+            "enabled" | "charge" | "convert" | "rate" | "min_amount" | "amount"
+        ) && !(functions_ok && k == "functions")
+        {
+            bail!("RELAY_FEE_CONFIG: {at}.{k} is not a fee setting (enabled, charge, convert, rate, min_amount, amount{})",
+                if functions_ok { ", functions" } else { "" });
+        }
+    }
+    let flag = |k: &str, d: bool| -> Result<bool> {
+        t.get(k).map_or(Ok(d), |v| {
+            v.as_bool().with_context(|| {
+                format!("RELAY_FEE_CONFIG: {at}.{k} must be true or false, not {v}")
+            })
+        })
+    };
+    let amount = |k: &str| -> Result<Option<u128>> {
+        t.get(k)
+            .map(|v| {
+                dec_u128(v).with_context(|| {
+                    format!("RELAY_FEE_CONFIG: {at}.{k} must be a non-negative integer or decimal string, not {v}")
+                })
+            })
+            .transpose()
+    };
+    let rate = match t.get("rate") {
+        None => base.rate,
+        Some(v) => Some(parse_rate(v).with_context(|| format!("RELAY_FEE_CONFIG: {at}.rate must be a non-negative integer \
+            or decimal string (native base units per token base unit) or \"<units>/<10^k>\", not {v}"))?),
+    };
+    let r = FeeRule {
+        enabled: flag("enabled", base.enabled)?,
+        charge: flag("charge", base.charge)?,
+        convert: flag("convert", base.convert)?,
+        rate,
+        min_amount: amount("min_amount")?.unwrap_or(base.min_amount),
+        amount: amount("amount")?.or(base.amount),
+    };
+    if r.convert && r.rate.is_none() {
+        bail!("RELAY_FEE_NO_RATE: {at} has convert = true without a rate");
+    }
+    if r.convert && !r.charge {
+        bail!("RELAY_FEE_CONFIG: {at} has convert = true with charge = false (a conversion checks a charged fee)");
+    }
+    Ok(r)
 }
 
 impl ChainCfg {
@@ -1152,28 +1433,71 @@ impl ChainCfg {
             Some(toml::Value::Table(t)) => Some(t),
             Some(v) => bail!("params.relay_fee must be a table, not {v}"),
         };
-        // T17 fix 1: a misspelt key (`min_ammount`) or another family's price key is an error, never ignored
-        for k in t.into_iter().flat_map(|t| t.keys()) {
-            let ok = match k.as_str() {
-                "router" | "min_amount" | "relay_bound_payee" => true,
-                "min_wei_value" => self.family == "evm",
-                "min_ton_value" => self.family == "ton",
-                "min_lamports_value" => self.family == "solana",
-                "executor" | "min_yocto_value" => self.family == "near",
-                "targets" => self.family == "near" || self.family == "algorand",
-                "min_microalgo_value" => self.family == "algorand",
-                _ => false,
+        let named = |k: &str| match k {
+            "router" | "relay_bound_payee" => true,
+            "executor" => self.family == "near",
+            "targets" => self.family == "near" || self.family == "algorand",
+            _ => false,
+        };
+        let named_list = match self.family.as_str() {
+            "near" => "router, relay_bound_payee, executor, targets",
+            "algorand" => "router, relay_bound_payee, targets",
+            _ => "router, relay_bound_payee",
+        };
+        let mut tokens = std::collections::BTreeMap::new();
+        let mut default = None;
+        let mut seen = std::collections::BTreeMap::new();
+        for (k, v) in t.into_iter().flatten() {
+            if named(k) {
+                continue;
+            }
+            let canon = if k == "default" {
+                None
+            } else {
+                self.canonical(k).ok()
             };
-            if !ok {
-                bail!("params.relay_fee.{k} is not a key of the {} family (router, min_amount, relay_bound_payee{})", self.family,
-                    match self.family.as_str() {
-                        "ton" => ", min_ton_value",
-                        "solana" => ", min_lamports_value",
-                        "near" => ", executor, min_yocto_value, targets",
-                        "algorand" => ", min_microalgo_value, targets",
-                        "evm" => ", min_wei_value",
-                        _ => "",
-                    });
+            if OLD_RELAY_FEE_KEYS.contains(&k.as_str()) {
+                bail!("RELAY_FEE_OLD_KEY: params.relay_fee.{k} is the shape before NODE-JOB-37 (owner 2026-12-04); set each \
+                    fee token's own table: params.relay_fee.\"<token>\" = {{ enabled, convert, rate, min_amount }}");
+            }
+            // T17 fix 1: a misspelt key (`min_ammount`) is an error, never ignored
+            let (Some(table), true) = (v.as_table(), k == "default" || canon.is_some()) else {
+                bail!("params.relay_fee.{k} is not a key of the {} family ({named_list}) nor a token's table \
+                    (\"<token>\" = {{ enabled, convert, rate, min_amount, functions }})", self.family);
+            };
+            if let Some(other) = canon.and_then(|c| seen.insert(c, k.clone())) {
+                bail!("RELAY_FEE_CONFIG: params.relay_fee names one token twice ({other}, {k})");
+            }
+            let at = format!("params.relay_fee.\"{k}\"");
+            let rule = fee_rule_of(table, &FeeRule::NONE, &at, true)?;
+            let mut functions = std::collections::BTreeMap::new();
+            if let Some(f) = table.get("functions") {
+                let f = f.as_table().with_context(|| {
+                    format!(
+                        "RELAY_FEE_CONFIG: {at}.functions must be a table of function = {{ … }}"
+                    )
+                })?;
+                for (name, ft) in f {
+                    self.fee_function_ok(name)
+                        .with_context(|| format!("{at}.functions.\"{name}\""))?;
+                    let ft = ft.as_table().with_context(|| {
+                        format!("RELAY_FEE_CONFIG: {at}.functions.\"{name}\" must be a table")
+                    })?;
+                    let r = fee_rule_of(ft, &rule, &format!("{at}.functions.\"{name}\""), false)?;
+                    functions.insert(name.clone(), r);
+                }
+            }
+            for r in std::iter::once(&rule).chain(functions.values()) {
+                if r.convert && !CONVERT_FAMILIES.contains(&self.family.as_str()) {
+                    bail!("RELAY_FEE_CONVERT_UNSUPPORTED: {at}: the {} lane computes no gas quote; set convert = false",
+                        self.family);
+                }
+            }
+            let fee = TokenFee { rule, functions };
+            if k == "default" {
+                default = Some(fee);
+            } else {
+                tokens.insert(k.clone(), fee);
             }
         }
         let get = |k: &str| t.and_then(|t| t.get(k));
@@ -1185,10 +1509,6 @@ impl ChainCfg {
                     .to_string(),
             ),
         };
-        let min_amount = match get("min_amount") {
-            None => 1,
-            Some(v) => u128::from(uint(v, "relay_fee.min_amount")?),
-        };
         let relay_bound_payee = match get("relay_bound_payee") {
             None => false,
             Some(v) => v.as_bool().with_context(|| {
@@ -1197,11 +1517,51 @@ impl ChainCfg {
         };
         Ok(RelayParams {
             router,
-            min_amount,
             relay_bound_payee,
+            tokens,
+            default,
             max_pay_meta_bytes,
             max_service_op_bytes,
         })
+    }
+
+    /// A `functions` key (NODE-JOB-37): on EVM the canonical signature of a function of the node's ABI (`typed::rows`:
+    /// a bare name is `FEE_FUNCTION_NOT_SIGNATURE`, a well-formed signature that is no entry's `FEE_FUNCTION_UNKNOWN`,
+    /// naming its selector); on Algorand an ARC-4 signature `name(args)ret`; elsewhere a method name. Only EVM knows the
+    /// ABI at load: on the other families a name that is no function is not detected (it would match no job).
+    fn fee_function_ok(&self, f: &str) -> Result<()> {
+        let ident = |s: &str| {
+            !s.is_empty()
+                && !s.starts_with(|c: char| c.is_ascii_digit())
+                && s.bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'$')
+        };
+        let sig = |f: &str| {
+            f.split_once('(')
+                .is_some_and(|(n, rest)| ident(n) && rest.contains(')') && !rest.contains(' '))
+        };
+        match self.family.as_str() {
+            "evm" | "hedera" => {
+                if !(sig(f) && f.ends_with(')')) {
+                    bail!("FEE_FUNCTION_NOT_SIGNATURE: {f:?} is not a canonical signature name(type,…)");
+                }
+                if !crate::typed::rows()
+                    .iter()
+                    .any(|r| !r.entry.is_empty() && r.signature() == f)
+                {
+                    let sel = &alloy::primitives::keccak256(f.as_bytes())[..4];
+                    bail!("FEE_FUNCTION_UNKNOWN: {f} (selector 0x{}) is no function of the node's ABI (typed::rows)",
+                        alloy::hex::encode(sel));
+                }
+            }
+            "algorand" if !sig(f) => {
+                bail!("FEE_FUNCTION_NOT_SIGNATURE: {f:?} is not an ARC-4 signature name(args)ret")
+            }
+            "algorand" => {}
+            _ if f.split("::").all(ident) => {}
+            _ => bail!("FEE_FUNCTION_NOT_SIGNATURE: {f:?} is not a method name"),
+        }
+        Ok(())
     }
 
     /// Dạng chuẩn của một địa chỉ trên chain này (`addresses::canonical`, như ExternalPull `canonical_for_chain`).
@@ -1783,16 +2143,7 @@ finality = { mode = "depth", depth = 1, quorum = 1 }
     #[test]
     fn relay_params_default_and_refuse_invalid_values() {
         let c: Config = toml::from_str(OK).unwrap();
-        assert_eq!(
-            c.chains[0].relay_params().unwrap(),
-            RelayParams {
-                router: None,
-                min_amount: 1,
-                relay_bound_payee: false,
-                max_pay_meta_bytes: 2048,
-                max_service_op_bytes: 2048
-            }
-        );
+        assert_eq!(c.chains[0].relay_params().unwrap(), RelayParams::default());
         let with = |p: &str| -> Result<RelayParams> {
             let c: Config = toml::from_str(&OK.replace(
                 "signer_key_env = \"K\"",
@@ -1801,15 +2152,15 @@ finality = { mode = "depth", depth = 1, quorum = 1 }
             c.validate()?;
             c.chains[0].relay_params()
         };
-        let p = with(r#"max_pay_meta_bytes = 4096, max_service_op_bytes = 512, relay_fee = { router = "0x7f", min_amount = 0, relay_bound_payee = true }"#).unwrap();
+        let p = with(r#"max_pay_meta_bytes = 4096, max_service_op_bytes = 512, relay_fee = { router = "0x7f", relay_bound_payee = true }"#).unwrap();
         assert_eq!(
             p,
             RelayParams {
                 router: Some("0x7f".into()),
-                min_amount: 0,
                 relay_bound_payee: true,
                 max_pay_meta_bytes: 4096,
-                max_service_op_bytes: 512
+                max_service_op_bytes: 512,
+                ..Default::default()
             }
         );
         for bad in [
@@ -1819,34 +2170,291 @@ finality = { mode = "depth", depth = 1, quorum = 1 }
             r#"max_pay_meta_bytes = "2048""#,
             "relay_fee = 7",
             "relay_fee = { router = 7 }",
-            "relay_fee = { min_amount = -1 }",
-            r#"relay_fee = { min_amount = "9" }"#,
-            "relay_fee = { min_amount = 1.5 }",
             r#"relay_fee = { relay_bound_payee = "yes" }"#,
             "relay_fee = { min_ammount = 5 }",
-            "relay_fee = { min_ton_value = {} }",
-            "relay_fee = { min_lamports_value = {} }",
+            "relay_fee = { executor = \"x.near\" }",
         ] {
             assert!(with(bad).is_err(), "{bad}");
         }
         let e = format!("{:#}", with("relay_fee = { min_ammount = 5 }").unwrap_err());
         assert!(e.contains("params.relay_fee.min_ammount"), "{e}");
-        let fam = |family: &str, k: &str| {
-            ChainCfg {
-                family: family.into(),
-                params: toml::from_str(&format!("relay_fee = {{ {k} = {{}} }}")).unwrap(),
-                ..Default::default()
+    }
+
+    const FEE_TOKEN: &str = "0x00000000000000000000000000000000000000aa";
+
+    fn fee_chain(family: &str, relay_fee: &str) -> Result<RelayParams> {
+        ChainCfg {
+            family: family.into(),
+            params: toml::from_str(&format!("[relay_fee]\n{relay_fee}"))?,
+            ..Default::default()
+        }
+        .relay_params()
+    }
+
+    /// NODE-JOB-37: every old global key is refused by name, on every family, so an operator learns the change.
+    #[test]
+    fn relay_fee_old_keys_are_refused_by_name() {
+        for fam in [
+            "evm", "ton", "solana", "near", "algorand", "soroban", "cosmos", "sui", "aptos",
+        ] {
+            for k in OLD_RELAY_FEE_KEYS {
+                for v in ["1", "{}"] {
+                    let e = format!("{:#}", fee_chain(fam, &format!("{k} = {v}")).unwrap_err());
+                    assert!(
+                        e.starts_with("RELAY_FEE_OLD_KEY") && e.contains(k),
+                        "{fam} {k}: {e}"
+                    );
+                }
             }
-            .relay_params()
+        }
+    }
+
+    /// NODE-JOB-37: a token table, its fields, the built-in values of unset fields, and each refusal by name.
+    #[test]
+    fn relay_fee_token_tables_parse_or_refuse() {
+        let p = fee_chain(
+            "evm",
+            &format!("[relay_fee.\"{FEE_TOKEN}\"]\ncharge = true\nconvert = true\nrate = \"3/1000\"\nmin_amount = \"1000\"\namount = 7"),
+        )
+        .unwrap();
+        assert_eq!(
+            p.tokens[FEE_TOKEN].rule,
+            FeeRule {
+                enabled: true,
+                charge: true,
+                convert: true,
+                rate: Some(Rate {
+                    units: 3,
+                    per: 1000
+                }),
+                min_amount: 1000,
+                amount: Some(7)
+            }
+        );
+        let empty = fee_chain("evm", &format!("\"{FEE_TOKEN}\" = {{}}")).unwrap();
+        assert_eq!(
+            empty.tokens[FEE_TOKEN].rule,
+            FeeRule::NONE,
+            "unset fields: no fee, no conversion"
+        );
+        let err = |fam: &str, t: &str| format!("{:#}", fee_chain(fam, t).unwrap_err());
+        let tok = |body: &str| format!("\"{FEE_TOKEN}\" = {{ {body} }}");
+        for (body, name) in [
+            ("charge = true, convert = true", "RELAY_FEE_NO_RATE"),
+            ("convert = true, rate = 5", "RELAY_FEE_CONFIG"),
+            (
+                "charge = true, convert = true, rate = \"5/3\"",
+                "RELAY_FEE_CONFIG",
+            ),
+            ("rate = -1", "RELAY_FEE_CONFIG"),
+            ("min_amount = 1.5", "RELAY_FEE_CONFIG"),
+            ("enabled = \"yes\"", "RELAY_FEE_CONFIG"),
+            ("fee = 1", "RELAY_FEE_CONFIG"),
+        ] {
+            let e = err("evm", &tok(body));
+            assert!(e.contains(name), "{body}: {e}");
+        }
+        let fn_no_rate = format!("\"{FEE_TOKEN}\" = {{ functions = {{ \"{}\" = {{ charge = true, convert = true }} }} }}", inv());
+        assert!(err("evm", &fn_no_rate).contains("RELAY_FEE_NO_RATE"));
+        assert!(err("evm", "\"0xnope\" = {}").contains("nor a token's table"));
+        let twice = format!(
+            "\"{FEE_TOKEN}\" = {{}}\n\"{}\" = {{}}",
+            FEE_TOKEN.to_uppercase().replace("0X", "0x")
+        );
+        assert!(
+            err("evm", &twice).contains("twice"),
+            "one token under two spellings"
+        );
+        for fam in ["soroban", "cosmos", "sui", "aptos"] {
+            let t = "default = { charge = true, convert = true, rate = 1 }";
+            assert!(
+                err(fam, t).starts_with("RELAY_FEE_CONVERT_UNSUPPORTED"),
+                "{fam}"
+            );
+            assert!(
+                fee_chain(fam, "default = { charge = true, min_amount = 1 }").is_ok(),
+                "{fam}"
+            );
+        }
+        assert!(fee_chain(
+            "near",
+            "default = { charge = true, convert = true, rate = 1 }"
+        )
+        .is_ok());
+    }
+
+    /// The canonical signature of `mtxInvalidateNonces` (a UA entry of every token) as the node's ABI writes it.
+    fn inv() -> String {
+        crate::typed::rows()
+            .iter()
+            .find(|r| r.entry == "mtxInvalidateNonces" && r.name == "UAInvalidateNonces")
+            .unwrap()
+            .signature()
+    }
+
+    /// NODE-JOB-37: an EVM function key is a canonical signature of the node's ABI, checked at load; elsewhere a method
+    /// name (Algorand an ARC-4 signature).
+    #[test]
+    fn relay_fee_function_keys_are_checked() {
+        let f = |fam: &str, tok: &str, name: &str| {
+            fee_chain(
+                fam,
+                &format!("\"{tok}\" = {{ functions = {{ \"{name}\" = {{ min_amount = 0 }} }} }}"),
+            )
         };
-        assert!(
-            fam("ton", "min_ton_value").is_ok() && fam("solana", "min_lamports_value").is_ok(),
-            "each on its own family"
+        assert_eq!(
+            inv(),
+            "mtxInvalidateNonces(bytes32,uint256,uint256,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]))",
+            "node.fee.example.toml names it"
+        );
+        let p = f("evm", FEE_TOKEN, &inv()).unwrap();
+        assert_eq!(p.tokens[FEE_TOKEN].functions[&inv()], FeeRule::NONE);
+        let e = format!(
+            "{:#}",
+            f("evm", FEE_TOKEN, "mtxInvalidateNonces").unwrap_err()
+        );
+        assert!(e.contains("FEE_FUNCTION_NOT_SIGNATURE"), "a bare name: {e}");
+        let e = format!(
+            "{:#}",
+            f(
+                "evm",
+                FEE_TOKEN,
+                "mtxInvalidateNonces(bytes32,uint256,uint256)"
+            )
+            .unwrap_err()
         );
         assert!(
-            fam("solana", "min_ton_value").is_err() && fam("ton", "min_lamports_value").is_err(),
-            "never on another"
+            e.contains("FEE_FUNCTION_UNKNOWN") && e.contains("selector 0x"),
+            "{e}"
         );
+        assert!(f("near", "token.test.near", "mtx_add_key").is_ok());
+        assert!(f("near", "token.test.near", "mtx add key").is_err());
+        assert!(f("algorand", "1001", "relay(uint64,byte[])void").is_ok());
+        assert!(
+            f("algorand", "1001", "relay").is_err(),
+            "an ARC-4 signature"
+        );
+        assert!(f("sui", "0x5", "meta::manage").is_ok());
+    }
+
+    /// NODE-JOB-37 resolution: the function's entry under the token, the token's table, the function's entry under
+    /// `default`, `default`, then the built-in values (no fee, no conversion).
+    #[test]
+    fn relay_fee_rule_resolution_order() {
+        let other = "0x00000000000000000000000000000000000000bb";
+        let p = fee_chain(
+            "evm",
+            &format!(
+                "default = {{ charge = true, min_amount = 5, functions = {{ \"{i}\" = {{ min_amount = 6 }} }} }}\n\
+                 \"{FEE_TOKEN}\" = {{ charge = true, min_amount = 1, functions = {{ \"{i}\" = {{ min_amount = 2 }} }} }}",
+                i = inv()
+            ),
+        )
+        .unwrap();
+        let fees = p.fee_tokens(|k| Ok(k.to_string())).unwrap();
+        let d = p.default.as_ref();
+        let min = |t: &str, f: Option<&str>| fee_rule(&fees, d, &t.to_string(), f).min_amount;
+        let i = inv();
+        assert_eq!(min(FEE_TOKEN, Some(&i)), 2, "the token's function entry");
+        assert_eq!(min(FEE_TOKEN, None), 1, "the token's table");
+        assert_eq!(
+            min(FEE_TOKEN, Some("x()")),
+            1,
+            "a declared token never falls back to default"
+        );
+        assert_eq!(min(other, Some(&i)), 6, "default's function entry");
+        assert_eq!(min(other, None), 5, "default");
+        assert_eq!(
+            fee_rule(&fees, None, &other.to_string(), Some(&i)),
+            FeeRule::NONE,
+            "no default: built-in"
+        );
+        let no_default = fee_chain("evm", "").unwrap();
+        assert_eq!(no_default.default, None);
+        assert_eq!(
+            conversion(&fees, None, &other.to_string()),
+            None,
+            "no default: no conversion"
+        );
+        let conv = fee_chain(
+            "evm",
+            "default = { charge = true, convert = true, rate = 9 }",
+        )
+        .unwrap();
+        assert_eq!(
+            conversion(&fees, conv.default.as_ref(), &other.to_string()),
+            Some(Rate { units: 9, per: 1 }),
+            "an undeclared token converts at default's rate"
+        );
+        assert_eq!(
+            conversion(&fees, conv.default.as_ref(), &FEE_TOKEN.to_string()),
+            None,
+            "a declared token overrides default"
+        );
+    }
+
+    /// NODE-JOB-37 load path: fee tables in node.toml are refused, the named file is read relative to node.toml's directory
+    /// and merged, a missing file and an unknown chain key are refused by name; no fee file = no table.
+    #[test]
+    fn fee_file_load_and_refusals() {
+        let dir = std::env::temp_dir().join(format!(
+            "scaas-fee-file-{}-{:016x}",
+            std::process::id(),
+            rand::random::<u64>()
+        ));
+        std::fs::create_dir_all(&dir).unwrap();
+        let node = |extra: &str| format!("fee_file = \"fees/node.fee.toml\"\n{OK}{extra}");
+        let load = |node_toml: &str, fee: Option<&str>| {
+            std::fs::write(dir.join("node.toml"), node_toml).unwrap();
+            let fp = dir.join("fees/node.fee.toml");
+            let _ = std::fs::remove_file(&fp);
+            if let Some(f) = fee {
+                std::fs::create_dir_all(fp.parent().unwrap()).unwrap();
+                std::fs::write(&fp, f).unwrap();
+            }
+            Config::load(&dir.join("node.toml")).map_err(|e| format!("{e:#}"))
+        };
+        let fee = format!(
+            "[\"evm:22779\".relay_fee.\"{FEE_TOKEN}\"]\ncharge = true\nconvert = true\nrate = 4\n"
+        );
+        let c = load(&node(""), Some(&fee)).unwrap();
+        let p = c.chains[0].relay_params().unwrap();
+        assert_eq!(
+            p.tokens[FEE_TOKEN].rule.rate,
+            Some(Rate { units: 4, per: 1 }),
+            "merged from the fee file"
+        );
+        let e = load(&node(""), None).unwrap_err();
+        assert!(e.starts_with("FEE_FILE_MISSING"), "{e}");
+        let e = load(&node(""), Some(&fee.replace("evm:22779", "evm:1"))).unwrap_err();
+        assert!(e.starts_with("FEE_FILE_UNKNOWN_CHAIN"), "{e}");
+        let e = load(
+            &node(""),
+            Some("[\"evm:22779\".relay_fee]\nrouter = \"0x7f\"\n"),
+        )
+        .unwrap_err();
+        assert!(
+            e.starts_with("FEE_FILE_CONFIG"),
+            "router stays in node.toml: {e}"
+        );
+        let in_node =
+            format!("params = {{ relay_fee = {{ \"{FEE_TOKEN}\" = {{ charge = true }} }} }}\n");
+        let e = load(
+            &OK.replace(
+                "signer_key_env = \"K\"\n",
+                &format!("signer_key_env = \"K\"\n{in_node}"),
+            ),
+            None,
+        )
+        .unwrap_err();
+        assert!(e.contains("FEE_KEY_IN_NODE_TOML"), "{e}");
+        let c = load(OK, None).unwrap();
+        assert_eq!(
+            c.chains[0].relay_params().unwrap(),
+            RelayParams::default(),
+            "no fee file: no table"
+        );
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

@@ -988,11 +988,13 @@ async fn outbox_payment_reaches_chain_and_comes_back_final() {
         d.salt,
     );
     let mut rcfg = cfg.clone();
-    rcfg.params = toml::toml! { relay_fee = { min_amount = 10 } };
-    rcfg.params["relay_fee"]
-        .as_table_mut()
-        .unwrap()
-        .insert("router".into(), format!("{router:#x}").into());
+    rcfg.params = toml::toml! { relay_fee = {} };
+    let rf = rcfg.params["relay_fee"].as_table_mut().unwrap();
+    rf.insert("router".into(), format!("{router:#x}").into());
+    rf.insert(
+        format!("{token:#x}"),
+        toml::toml! { min_amount = 10 }.into(),
+    );
     let before = balance(&rpc, token, relayer.address()).await;
     let mut s3 = Submitter::start(
         Chain::with_signer(&rcfg, relayer.clone()).unwrap(),
@@ -2690,7 +2692,7 @@ fn quote_covers(sent: &[(u64, u128)], spent: U256, what: &str) -> u128 {
 /// `ua_metatx` (job-api.md) on the real token: a derived secp256k1 UA, registered and funded on the UA ledger, pays
 /// (1) a pay-meta job (`mtxPayMeta` on ids), and (2) a relay fee for a fee-less call through `RelayFeeRouter.relay` (`UARelayFee`,
 /// open mode: the fee reaches the lane); the node's quote covers the lane's real ETH cost of each, a fee worth less than
-/// the quote at `min_wei_value` is refused before any signature, and the indexer gives the UA payments (ids) their meta
+/// the quote at the token's `rate` (`convert = true`, NODE-JOB-37) is refused before any signature, and the indexer gives the UA payments (ids) their meta
 /// and relay fee.
 #[tokio::test]
 #[ignore]
@@ -2733,17 +2735,15 @@ async fn ua_pay_meta_and_relay_fee_jobs_on_anvil() {
     }));
     let external_pull = external_pull_at(start_fake(state.clone()).await);
     let mut cfg = chain_cfg(chain_id, &rpc, None);
-    cfg.params = toml::toml! { relay_fee = { min_amount = 1 } };
+    cfg.params = toml::toml! { relay_fee = {} };
     let rf = cfg.params["relay_fee"].as_table_mut().unwrap();
     rf.insert("router".into(), format!("{router:#x}").into());
-    rf.insert(
-        "min_wei_value".into(),
-        toml::Value::Table(
-            [(format!("{token:#x}"), toml::Value::from(price.to_string()))]
-                .into_iter()
-                .collect(),
-        ),
-    );
+    let fee = toml::Table::from_iter([
+        ("charge".to_string(), true.into()),
+        ("convert".to_string(), true.into()),
+        ("rate".to_string(), price.to_string().into()),
+    ]);
+    rf.insert(format!("{token:#x}"), fee.into());
     let mut s = Submitter::start(
         Chain::with_signer(&cfg, relayer.clone()).unwrap(),
         external_pull.clone(),
@@ -2888,7 +2888,7 @@ async fn ua_pay_meta_and_relay_fee_jobs_on_anvil() {
     );
     assert!(
         1_000 * price >= quote,
-        "the fee at min_wei_value covers the quote"
+        "the fee at the token's rate covers the quote"
     );
     assert_eq!(
         balance(&rpc, token, relayer.address()).await,

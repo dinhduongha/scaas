@@ -8611,14 +8611,20 @@ pub(crate) mod tests {
     const ROUTER: Address = Address::repeat_byte(0x7f);
     const TARGET: Address = Address::repeat_byte(0x7a);
 
-    fn relay_params(c: &mut ChainCfg, more: &[(&str, toml::Value)]) {
+    fn relay_params(c: &mut ChainCfg, more: &[(String, toml::Value)]) {
         let mut t = toml::Table::new();
         t.insert("router".into(), format!("{ROUTER:#x}").into());
-        t.insert("min_amount".into(), 100.into());
         for (k, v) in more {
-            t.insert((*k).into(), v.clone());
+            t.insert(k.clone(), v.clone());
         }
         c.params.insert("relay_fee".into(), toml::Value::Table(t));
+    }
+
+    /// `TOKEN`'s fee table (NODE-JOB-37) converting at `rate` wei per base unit.
+    fn rate_table(rate: &str) -> (String, toml::Value) {
+        let t: toml::Table =
+            toml::from_str(&format!("charge = true\nconvert = true\nrate = \"{rate}\"")).unwrap();
+        (format!("{TOKEN:#x}"), toml::Value::Table(t))
     }
 
     /// A relay of `TARGET`'s call paying `value` to `to`, as the router's calldata.
@@ -8827,23 +8833,19 @@ address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes3
     }
 
     /// CTR-MTX-27 on the lane: the whole `relay` is simulated and sent only when the fee reaches this lane (open mode,
-    /// or bound to it) and is at least `min_amount` (the operator's price of the gas: no token price feed, no gas
-    /// price or block limit assumed); a fee bound elsewhere only with `relay_bound_payee` (sponsored); the inner
-    /// target must be bound to this chain.
+    /// or bound to it; no token price feed, no gas price or block limit assumed); a fee bound elsewhere only with
+    /// `relay_bound_payee` (sponsored); the inner target must be bound to this chain. No fee table: no floor
+    /// (`min_amount` enforcement is PLANNED, NODE-JOB-37).
     #[tokio::test]
     async fn relay_fee_submits_only_when_fee_covers_gas() {
-        let go = |data: Vec<u8>, more: Vec<(&'static str, toml::Value)>, e: Evm| async move {
+        let go = |data: Vec<u8>, more: Vec<(String, toml::Value)>, e: Evm| async move {
             outcomes(e, vec![call_job(9, ROUTER, data)], move |c| {
                 relay_params(c, &more)
             })
             .await
         };
         let (r, rpc) = go(relay_data(ROUTER, 100), vec![], Evm::default()).await;
-        assert_eq!(
-            states_of(&r),
-            ["signed", "broadcast"],
-            "open mode at min_amount: {r:?}"
-        );
+        assert_eq!(states_of(&r), ["signed", "broadcast"], "open mode: {r:?}");
         let sent = rpc.lock().unwrap().sent[0].clone();
         assert_eq!(
             (sent.1, &sent.2[..4]),
@@ -8857,12 +8859,12 @@ address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes3
             0x30000 * 6 / 5,
             "the simulated relay +20 %"
         );
-        let (r, rpc) = go(relay_data(ROUTER, 99), vec![], Evm::default()).await;
-        assert!(
-            r[0].0 == "dead" && r[0].1.contains("below relay_fee.min_amount 100"),
-            "{r:?}"
+        let (r, _) = go(relay_data(ROUTER, 0), vec![], Evm::default()).await;
+        assert_eq!(
+            states_of(&r),
+            ["signed", "broadcast"],
+            "no fee table: any fee, 0 too: {r:?}"
         );
-        assert!(rpc.lock().unwrap().sent.is_empty());
         let (r, _) = go(relay_data(lane1(), 100), vec![], Evm::default()).await;
         assert_eq!(
             states_of(&r),
@@ -8877,15 +8879,11 @@ address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes3
         );
         let (r, _) = go(
             relay_data(elsewhere, 1),
-            vec![("relay_bound_payee", true.into())],
+            vec![("relay_bound_payee".into(), true.into())],
             Evm::default(),
         )
         .await;
-        assert_eq!(
-            states_of(&r),
-            ["signed", "broadcast"],
-            "sponsored: no min_amount: {r:?}"
-        );
+        assert_eq!(states_of(&r), ["signed", "broadcast"], "sponsored: {r:?}");
         let (r, _) = go(
             relay_data(ROUTER, 100),
             vec![],
@@ -9173,12 +9171,12 @@ address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes3
     }
 
     /// CTR-MTX-27 for a derived payer: the call-table row `RelayFeeRouter.relay` takes the router's shape on ids (payee never
-    /// the executor's id) and `min_amount`; the lane's cost is known only after the simulation (a UA verify costs what its
-    /// kind costs, millions of gas for a PQ kind), so the fee must also be worth, at the token's `relay_fee.min_wei_value`, at
-    /// least the quote = the gas limit × the max fee per gas the lane signs with. A token without a price is refused for a
-    /// derived payer; a native payer (an EOA padded) is priced only when its token has one.
+    /// the executor's id); the lane's cost is known only after the simulation (a UA verify costs what its kind costs,
+    /// millions of gas for a PQ kind), so on a token whose fee-file table sets `convert = true` (NODE-JOB-37) the fee must be
+    /// worth, at its `rate`, at least the quote = the gas limit × the max fee per gas the lane signs with. No table: no
+    /// conversion, any payer.
     #[tokio::test]
-    async fn ua_relay_fee_needs_a_price_and_covers_the_quote() {
+    async fn ua_relay_fee_converts_through_the_fee_table() {
         let sig = |s: &str| -> [u8; 4] { alloy::primitives::keccak256(s)[..4].try_into().unwrap() };
         assert_eq!(crate::abi::IRelayFeeRouter::relayCall::SELECTOR,
             sig("relay(address,bytes,address,bytes32,bytes32,uint256,uint256,uint256,uint256,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]))"));
@@ -9194,9 +9192,6 @@ address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes3
                 .starts_with("RELAY_FEE_SHAPE"),
             "never the executor"
         );
-        assert!(check(&ua_relay_data(open, 99))
-            .unwrap_err()
-            .contains("below relay_fee.min_amount 100"));
         assert_eq!(
             check(&ua_relay_data(lane1().into_word(), 100)),
             Ok(TARGET),
@@ -9213,26 +9208,20 @@ address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes3
         }
         .abi_encode();
         assert!(check(&other).unwrap_err().starts_with("TOKEN_NOT_SERVED"));
-        // on the lane: no price ⇒ refused before any signature; then exactly the quote passes, one wei less does not
-        let price = |p: u128| -> Vec<(&'static str, toml::Value)> {
-            let mut t = toml::Table::new();
-            t.insert(format!("{TOKEN:#x}"), p.to_string().into());
-            vec![("min_wei_value", toml::Value::Table(t))]
-        };
-        let go = |data: Vec<u8>, more: Vec<(&'static str, toml::Value)>| async move {
+        // on the lane: no table ⇒ no conversion; then exactly the quote passes, one wei less does not
+        let price = |p: u128| vec![rate_table(&p.to_string())];
+        let go = |data: Vec<u8>, more: Vec<(String, toml::Value)>| async move {
             outcomes(Evm::default(), vec![call_job(9, ROUTER, data)], move |c| {
                 relay_params(c, &more)
             })
             .await
         };
-        let (r, rpc) = go(ua_relay_data(open, 1_000), vec![]).await;
-        assert!(
-            r[0].0 == "dead"
-                && r[0].1.starts_with("RELAY_FEE_REFUSED")
-                && r[0].1.contains("min_wei_value"),
-            "{r:?}"
+        let (r, _) = go(ua_relay_data(open, 1_000), vec![]).await;
+        assert_eq!(
+            states_of(&r),
+            ["signed", "broadcast"],
+            "no table, no conversion: {r:?}"
         );
-        assert!(rpc.lock().unwrap().sent.is_empty());
         let (r, rpc) = go(ua_relay_data(open, 1_000), price(u128::MAX / 1_000)).await;
         assert_eq!(states_of(&r), ["signed", "broadcast"], "{r:?}");
         let (gas, fee, sel) = {
@@ -9261,7 +9250,7 @@ address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes3
             rpc.lock().unwrap().sent.is_empty(),
             "nothing sent below the quote"
         );
-        // a native payer: priced only when its token has a price (T17's min_amount rule otherwise)
+        // a native payer: the same rule
         let (r, _) = go(relay_data(ROUTER, 1_000), vec![]).await;
         assert_eq!(states_of(&r), ["signed", "broadcast"], "{r:?}");
         let (r, _) = go(relay_data(ROUTER, 1_000), price((quote - 1) / 1_000)).await;
@@ -9271,102 +9260,75 @@ address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes3
         );
     }
 
-    /// `relay_fee.min_wei_value = { "<token>" = wei per base unit }` (EVM only): an integer or a decimal string per token
-    /// address; anything else is a startup error.
+    /// NODE-JOB-37 on EVM: a token's `rate` is an integer or decimal string (wei per base unit) or `"<wei>/<10^k>"`; the
+    /// conversion is exact; tables without a router, one token under two spellings or a key that is no address are startup
+    /// errors.
     #[test]
-    fn min_wei_value_is_parsed_or_refused() {
-        let with = |v: toml::Value| {
+    fn rate_is_parsed_from_the_fee_table_or_refused() {
+        let with = |v: &str| {
             let mut c = test_cfg("http://127.0.0.1:9");
-            let mut t = toml::Table::new();
-            t.insert(format!("{TOKEN:#x}"), v);
-            relay_params(&mut c, &[("min_wei_value", toml::Value::Table(t))]);
+            relay_params(&mut c, &[rate_table(v)]);
             guard::RelayFee::from_cfg(&c)
         };
-        let p = |wei: u128, per: u128| guard::Price { wei, per };
+        let p = |units: u128, per: u128| crate::config::Rate { units, per };
+        let conv = |rf: guard::RelayFee| {
+            crate::config::conversion(&rf.fees, rf.params.default.as_ref(), &TOKEN)
+        };
+        assert_eq!(conv(with("7").unwrap().unwrap()), Some(p(7, 1)));
         assert_eq!(
-            with(7.into()).unwrap().unwrap().min_wei_value.get(&TOKEN),
-            Some(&p(7, 1))
-        );
-        let big = (1u128 << 127).to_string();
-        assert_eq!(
-            with(big.clone().into()).unwrap().unwrap().min_wei_value[&TOKEN],
-            p(1 << 127, 1)
+            conv(with(&(1u128 << 127).to_string()).unwrap().unwrap()),
+            Some(p(1 << 127, 1))
         );
         // fix 1 (minor 1): wei per 10^k base units, so an 18-decimal token below 1 wei per unit is priced exactly
         assert_eq!(
-            with("3/1000000000000000000".into())
-                .unwrap()
-                .unwrap()
-                .min_wei_value[&TOKEN],
-            p(3, 1_000_000_000_000_000_000)
+            conv(with("3/1000000000000000000").unwrap().unwrap()),
+            Some(p(3, 1_000_000_000_000_000_000))
         );
-        for bad in [
-            toml::Value::from(-1),
-            toml::Value::from("1e3"),
-            toml::Value::from(1.5),
-            toml::Value::from("3/7"),
-            toml::Value::from("3/0"),
-            toml::Value::from("/10"),
-            toml::Value::from("3/10/10"),
-        ] {
-            assert!(with(bad.clone()).is_err(), "{bad}");
+        for bad in ["-1", "1e3", "1.5", "3/7", "3/0", "/10", "3/10/10"] {
+            assert!(with(bad).is_err(), "{bad}");
         }
         assert!(
-            guard::price_covers(&p(3, 1_000), 1_000, 3),
+            p(3, 1_000).covers(1_000, 3),
             "1,000 units x 3 wei / 1,000 = 3 wei"
         );
         assert!(
-            !guard::price_covers(&p(3, 1_000), 999, 3),
+            !p(3, 1_000).covers(999, 3),
             "floor(999 x 3 / 1,000) = 2 wei"
         );
         assert!(
-            guard::price_covers(&p(u128::MAX, 1), u128::MAX, u128::MAX),
+            p(u128::MAX, 1).covers(u128::MAX, u128::MAX),
             "exact, no overflow"
         );
         // fix 1 (minor 2): set-but-unusable is a startup error: no router, or one token twice (case only)
         let mut c = test_cfg("http://127.0.0.1:9");
-        let mut t = toml::Table::new();
-        t.insert(format!("{TOKEN:#x}"), 1.into());
+        let (k, v) = rate_table("1");
         c.params.insert(
             "relay_fee".into(),
-            toml::Value::Table(
-                [("min_wei_value".to_string(), toml::Value::Table(t.clone()))]
-                    .into_iter()
-                    .collect(),
-            ),
+            toml::Value::Table([(k.clone(), v.clone())].into_iter().collect()),
         );
+        let e = format!("{:#}", guard::RelayFee::from_cfg(&c).unwrap_err());
         assert!(
-            guard::RelayFee::from_cfg(&c).is_err(),
-            "min_wei_value without a router"
+            e.starts_with("RELAY_FEE_CONFIG"),
+            "fee tables without a router: {e}"
         );
-        t.insert(format!("{TOKEN:#x}").replace("cd", "CD"), 2.into());
         let mut c = test_cfg("http://127.0.0.1:9");
-        relay_params(&mut c, &[("min_wei_value", toml::Value::Table(t))]);
+        relay_params(
+            &mut c,
+            &[(k.clone(), v.clone()), (k.replace("cd", "CD"), v.clone())],
+        );
         assert!(
             guard::RelayFee::from_cfg(&c).is_err(),
             "one token under two spellings"
         );
         let mut c = test_cfg("http://127.0.0.1:9");
-        let mut t = toml::Table::new();
-        t.insert("not-an-address".into(), 1.into());
-        relay_params(&mut c, &[("min_wei_value", toml::Value::Table(t))]);
+        relay_params(&mut c, &[("not-an-address".into(), v)]);
         assert!(guard::RelayFee::from_cfg(&c).is_err());
-        let near = ChainCfg {
-            family: "near".into(),
-            params: toml::from_str("relay_fee = { min_wei_value = {} }").unwrap(),
-            ..Default::default()
-        };
-        assert!(near.relay_params().is_err(), "an EVM key only");
     }
 
     // ------------------------------------------------------------------ fix 1 (review C1 / I1 / I2 / I3)
 
     fn priced(price: u128) -> impl FnOnce(&mut ChainCfg) {
-        move |c| {
-            let mut t = toml::Table::new();
-            t.insert(format!("{TOKEN:#x}"), price.to_string().into());
-            relay_params(c, &[("min_wei_value", toml::Value::Table(t))]);
-        }
+        move |c| relay_params(c, &[rate_table(&price.to_string())])
     }
 
     /// I1: a priced relay-fee job is quoted at its fee ceiling (`FEE_HEADROOM` x the first max fee) and every
