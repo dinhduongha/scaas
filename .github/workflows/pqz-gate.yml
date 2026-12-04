@@ -70,14 +70,16 @@ jobs:
           df -h .
       # clang 18 as `clang` (Ubuntu 24.04's default clang, the C core's compiler of record; 26.04's image carries clang 20 to
       # 22, so LLVM 18's bin goes first on PATH: cc stays gcc), clang-18 of ub_test.sh / fuzz/build.sh, libFuzzer,
-      # wasm-ld-18 (the C core's wasm32 build, fnv/cwasm), valgrind (ct.sh), /usr/bin/time (ffi/run.sh)
-      - name: valgrind, clang 18, lld 18, libFuzzer
+      # wasm-ld-18 (the C core's wasm32 build, fnv/cwasm), llvm-nm-18 (check_symbols.sh reads the wasm32 objects; GNU nm
+      # cannot, and 26.04's image has no LLVM 18 of its own), valgrind (ct.sh), /usr/bin/time (ffi/run.sh)
+      - name: valgrind, clang 18, lld 18, llvm 18, libFuzzer
         run: |
-          sudo apt-get update && sudo apt-get install -y --no-install-recommends valgrind clang-18 lld-18 libclang-rt-18-dev time
+          sudo apt-get update && sudo apt-get install -y --no-install-recommends valgrind clang-18 lld-18 llvm-18 libclang-rt-18-dev time
           echo /usr/lib/llvm-18/bin >> "$GITHUB_PATH"
           export PATH=/usr/lib/llvm-18/bin:$PATH
           clang --version | grep 'clang version 18\.'
           clang-18 --version | head -1
+          llvm-nm-18 --version | head -1
           valgrind --version
       - uses: dtolnay/rust-toolchain@master
         with:
