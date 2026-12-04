@@ -56,3 +56,11 @@ n2816-kmax65536 | 80 | 77 | 3 | 0 | fee0/1 4, flip/0 16, honest/1 24, negative/0
 #    14 PQZL rows under PqzSetIds' /v7 id 0x9c2af7b3… (the retired /v6 0x41852bdc… before), the 12 PQZH /v4 rows,
 #    every gas price and every other field (selftestGas 2,012,000, mldsa44Gas 49,000, mldsa65Gas 68,000) equal. No
 #    calibration, no timing run.
+#
+# 7. The same script on the pins commit 053b3d712 (SelfTest.cs with the new values), one set at a time:
+# ffi-hashes commit 053b3d7128c740d9a1628a2a801806ca40db3143, 2026-12-04T04:54:28Z .. 04:55:19Z
+set | built sha256 | SelfTest.cs at the commit | equal
+n2048-kmax1024 | 491c25af0912c09c3a1e9b600dcf9b23b1c8f011df155ff2b671765ed25944b7 | 491c25af0912c09c3a1e9b600dcf9b23b1c8f011df155ff2b671765ed25944b7 | yes
+n2304-kmax4096 | 85951a2b202772c54c97a73e04f6f71e04dee33b56ad7a62192026117f921148 | 85951a2b202772c54c97a73e04f6f71e04dee33b56ad7a62192026117f921148 | yes
+n2560-kmax16384 | 3c1c821f9177260fad4473d32ed81bb4560b5eca8bf42af0b30eca2c0e292018 | 3c1c821f9177260fad4473d32ed81bb4560b5eca8bf42af0b30eca2c0e292018 | yes
+n2816-kmax65536 | d7161253e9b9fc8f722ee93ec4f8ae9e56f8f4c0d94101fcc20aa70e1f7d19f7 | d7161253e9b9fc8f722ee93ec4f8ae9e56f8f4c0d94101fcc20aa70e1f7d19f7 | yes
