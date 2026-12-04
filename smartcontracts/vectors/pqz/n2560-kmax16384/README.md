@@ -11,6 +11,9 @@ Differences:
   ok true) and results 1, 0, 1, 0. Limits: `MAX_PROOF_PQZH` 327,680 (this set only, owner 2026-10-23), `MAX_INPUT`
   524,288 (pqz-stmt at this set; the node reads it from the library, `pqz_max_input()`, since 8d part 1), so the `negative.json` "MAX_PROOF(id)" and "MAX_INPUT"
   rows sit at those values.
+- **Retired ids (PQP-8, core-l0 2026-12-03).** An id this file names as current below is retired in the tree: the
+  set's current ids are those of its `set.toml` (`…/v7`, `…/split-v2`, PQZH `…/v4`); PQZL `/v6` and `split-v1` are retired since
+  2026-12-02 (decisions CTR-PQZ-09).
 - **The set's own proofSystemIds** (`set.json`; decisions CTR-PQZ-09), since the R0 review fix (2026-10-25): PQZL
   `keccak256("scaas/pqz/lnp22/mlwe-d64k40-q50l4/v5")` = `0xeacf34a3…276882`, PQZH
   `keccak256("scaas/pqz/pqzh/ligero-fq50-n32756k817t122-keccak256-zk-proven/v3")` = `0xc93f3bdd…3f3662`; the retired

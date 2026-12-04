@@ -15,6 +15,9 @@ files **in place**; no copies (the copies to `smartcontracts/evm/test/vectors/pq
   from the seeds; a `*.json` here without a checker fails (by design).
 - **Frozen.** Proof bytes for a fixed `rnd32` are part of the vectors: a change that alters them is a
   `proofSystemId` bump (plan D4). `pqz-vectors --check` regenerates everything and compares byte for byte.
+- **Retired ids (PQP-8, core-l0 2026-12-03).** An id this file names as current is retired in the tree: the
+  set's current ids are those of its `set.toml` (`…/v7`, `…/split-v2`, PQZH `…/v4`); PQZL `/v6` and `split-v1` are retired since
+  2026-12-02 (decisions CTR-PQZ-09).
 - **PQZL v3** (plan [2026-10-19-pqzl-fs3](../../../docs/superpowers/plans/2026-10-19-pqzl-fs3.md) Task 5,
   `pqz-core/ffi/vectors/runs/fs5-*`). The PQZL rows are under the v3 id `0x8079d65b…16baef`
   (`keccak256("scaas/pqz/lnp22/mlwe-d64k32-q42l4/v3")`, the Fiat–Shamir fix of

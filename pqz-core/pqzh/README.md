@@ -34,6 +34,8 @@ the parent [pqz-core/README.md](../README.md) first; the design and every measur
   from the proof. The crate's public `verify` functions take `&Params` from their caller: a consumer of a fixed id passes
   `Params::proven()` (the adapter `pqz-ffi` `pqzh::verify` does, through `verify_unwinding`, so a panic and out of memory
   are not folded into `false`); another preset under the same id would accept other proofs.
+  The preset (`n`, `k`, `t`, `ell`, `pow_bits`) enters the transcript only through the id word. A
+  consumer other than `pqz-ffi` must verify with `Params::proven()`; weaker `Params` under the same id accept forgeries.
 - **Statements** are decoded by the shared codec `pqz-stmt`, so the same canonical rules apply as everywhere else.
 - **Parameter sets** (owner 2026-10-21, plan 5h Task 8c): one set per build, as PQZL — feature `set-<set>`
   (`set-n2048-kmax1024`, `set-n2304-kmax4096`, `set-n2560-kmax16384`), at most one; none = n2048-kmax1024;

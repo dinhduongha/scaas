@@ -3001,7 +3001,8 @@ build** (owner 2026-11-13; spec K3-4, K3-4b). BUILT (`pqz-core`: `pqzl/rust/src/
   99,456 / 111,744 / 124,032 / 136,320 B with the auditor, 82,944 / 93,184 / 103,424 / 113,664 B without (`n2048-kmax1024` /
   `n2304-kmax4096` / `n2560-kmax16384` / `n2816-kmax65536`).
 - **Ids.** A new id per set, `PqzSet.PQZL_SPLIT_ID = keccak256(set.toml pqzl_split_id)`, label
-  `scaas/pqz/lnp22/mlwe-d64k<k>-q<log2q>l4/split-v1` (controller naming, owner may override). Under it `pqz-stmt` accepts
+  `scaas/pqz/lnp22/mlwe-d64k<k>-q<log2q>l4/split-v1` (controller naming, owner may override; `split-v2` since 2026-12-02,
+  `split-v1` retired, §8.1). Under it `pqz-stmt` accepts
   `R_TXS`, `R_BURN` / refresh and `R_DS`, and refuses `R_TX`, `R_TXM`, `R_REG` and `R_DR`; `PQZL_ID` refuses `R_TXS`. The proof
   must fit `MAX_PROOF` (98,304 B) and statement + proof `MAX_INPUT` (524,288 B), measured at the four sets. **The existing ids move
   too** (owner 2026-11-13): T-36 (the disclosure `kind` low byte tied to the form) is in the shared statement codec (the decoder,
