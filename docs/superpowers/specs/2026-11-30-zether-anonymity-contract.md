@@ -99,8 +99,7 @@ still answers `false` (the call succeeds with no data). The must-succeed calls (
 pairing answers) forward all their gas, so more gas cures a `ProbeGasLow` there; a chain where one fails for a reason
 other than gas reverts every `DEFAULT` creation with `ProbeGasLow` at any gas, and a creator there writes `OFF`. Test: over every gas limit, a `DEFAULT` creation on an
 eligible chain reverts or gives `poolOn() = true`, directly and relayed; mutants: the floor removed; a failed must-succeed call read as `false`; today's low-gas `return false` kept; `probeGas()` forwarded as a stipend. The must-succeed mutant is killed on a test
-twin of the verifier set whose precompile addresses are constructor immutables, one must-succeed call priced at twice
-revm's figure (public-wraps spec, test 21).
+twin of the verifier set whose precompile addresses are constructor immutables, one must-succeed call priced above `probeGas()` (public-wraps spec, test 21).
 **An auditor on the token does not change the
 resolution** (owner 2026-12-04): with `auditorMode ≠ NONE`, `DEFAULT` still turns the pool on, with the auditor link
 off (ZAP-40's default). The auditor then has a blind spot: it cannot link a pool deposit to the withdrawal that spends

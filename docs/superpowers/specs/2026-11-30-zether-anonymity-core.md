@@ -334,10 +334,10 @@ malformed point refused by the node's simulation, zero sends (spec review E-8; e
 **Support check** (review Z-1): the design adds the pairing precompile `0x0f` to the precompiles classical Zether uses
 (`0x0b`, `0x0c`, `0x10`). The pool verifier set answers its own `isSupportedOnThisChain()`, and a pool is on only
 where it answers true: `0x0f` returns 32 bytes, `…01` for a true product and `…00` for a false one, and refuses an
-off-subgroup G1 and an off-subgroup G2 input; the G1MSM probe's calls stay as `ZetherVerifier.isSupportedOnThisChain` has them, without its low-gas `return false`
-(ZAP-2), and a must-succeed call that fails reverts `ProbeGasLow`. The must-succeed calls forward all their gas; each
-refusal call is capped, G1MSM at `PROBE_GAS` as built and each `0x0f` refusal call at a cap of the same form, a named
-constant of the set pinned with `probeGas()`.
+off-subgroup G1 and an off-subgroup G2 input; the G1MSM **refusal** calls stay as `ZetherVerifier.isSupportedOnThisChain` has them, capped at `PROBE_GAS`; the two
+valid G1MSM lose their cap; the probe has no low-gas `return false` (ZAP-2), and a must-succeed call that fails
+reverts `ProbeGasLow`. The must-succeed calls forward all their gas; each `0x0f` refusal call has a cap of the same
+form as the G1MSM one, a named constant of the set pinned with `probeGas()`.
 On a chain that fails it a `CUSTOM` pool is refused (`VerifierUnsupportedOnThisChain`) and a `DEFAULT` one resolves to
 off (ZAP-2, owner 2026-12-04); a probe without the gas of its declared floor reverts `ProbeGasLow` and is never read
 as a failed check. The refusal calls are a check that the address holds the precompile, not a defence against one
