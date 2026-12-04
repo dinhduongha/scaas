@@ -10,8 +10,8 @@ pools this spec builds on are SPECIFIED and **UNAUDITED**
 throughout. Every chain is test-only, so there is no migration: the entry is part of a new factory build (a new factory
 address, with a testnet reset), and the pool field changes before any pool release exists.
 
-Spec review rounds 1 to 6 (2026-12-04: fresh Fable agents each round, one per area: contract, adversarial,
-cryptography, and in every round but 3 cross-layer; no P0, rounds 2 to 6 no P1) are applied in this text, with the
+Spec review rounds 1 to 7 (2026-12-04: fresh Fable agents each round, one per area: contract, adversarial,
+cryptography, and in every round but 3 cross-layer; no P0, rounds 2 to 7 no P1) are applied in this text, with the
 owner's answers (§1 items 7 to 10; after round 3 the owner kept "as many as the gas allows" and declined a switch to
 one creation per call). The design stays **UNAUDITED**.
 
@@ -75,7 +75,7 @@ zeros (owner 2026-12-02: the public wrap waits for the pool).
    cover a missing precompile or a lack of gas stay (PWR-2, PWR-13, ARCH-POS-38).
 10. **The client computes the gas** (owner 2026-12-04, after review round 5; item 7's "as many as the gas allows"
     stays). Neither the contract nor the node searches for a gas limit; the reserve is a measured figure with a
-    margin, pinned by one forge test; a direct send goes out at the cap; in the relay form the client names its
+    margin, pinned by one forge test; a direct send goes out at a fixed limit; in the relay form the client names its
     `gas_limit`. **The fee's value is the node's** (owner 2026-12-04): the SDK computes only the gas limit. **No
     market price** (owner 2026-12-04): a relay fee is never tied to a market price of a token; the node prices from
     its operator-set per-token fee file. The rules are PWR-13 (the reserve, the cap, the senders), PWR-14 (the node)
@@ -815,37 +815,47 @@ caller repeats (§2).
 - **The pin is one forge test per release, kind and set:** it measures one creation (the reference underlying with
   one possible place, `D = 0`) and asserts the bound. **Op 13 is not priced yet:** the pool release pins
   `poolSelftestGas` (PQP-53) before the reserve.
-- **The ceiling.** The check passes only if the reserve is under the cap: under 2^24 = 16,777,216 less the entry's
-  cost before the check, about 16.7 M. So a measured creation of at most about 13.35 M under 25 % (15.2 M under
+- **The ceiling.** `gasleft()` is regular gas and never exceeds 2^24 = 16,777,216 where EIP-7825 is in force, so the
+  check passes only if the reserve is under that, less the entry's cost before the check: about 16.7 M. So a measured creation of at most about 13.35 M under 25 % (15.2 M under
   10 %). At the recorded prices with op 13 priced as op 6, one kind 5 creation is about 12.4 M at the 3,337,000
-  schedule, its reserve about 15.5 M: about 1.2 M under the cap [computed, not measured]; at the 2,012,000 schedule
-  about 9.8 M and 12.2 M. An op 13 above about 4.3 M there makes the reserve exceed the cap, and then no public PQZ
-  wrap can be created, by the check alone. The pool release measures op 13; **if the reserve exceeds the cap, the
-  numbers go to the owner before the release is published** (nothing changes now).
+  schedule, its reserve about 15.5 M: about 1.2 M under that bound [computed, not measured]; at the 2,012,000 schedule
+  about 9.8 M and 12.2 M. An op 13 above about 4.3 M there makes the reserve exceed it, and then no public PQZ
+  wrap can be created, by the check alone. The pool release measures op 13; **if the reserve exceeds the bound, the numbers go to the owner before the release is published** (nothing changes now).
 - **A reserve that is wrong for a chain.** Too small (a dearer schedule, an underlying dearer than the margin): a
   creation can run out of gas, which reverts the whole call with the creations it had made; nothing is half-made, no
   address is spent, and that chain takes a release version with a larger constant. Too large: fewer per call.
-- **The cap,** defined here once: the lowest of 2^24 where EIP-7825 is in force; the chain's block gas limit (15 M
-  on Hedera); the lane's `max_gas_per_tx`, for a send through a lane; and, for a sender's own transaction, what its
-  balance covers at its fee and what the caller chooses (it may name less). A cap under one reserve shows in the
+- **The cap,** defined here once, bounds a transaction's whole gas limit: the lowest of the chain's block gas limit
+  (15 M on Hedera); the lane's `max_gas_per_tx`, for a send through a lane; and, for a sender's own transaction, what
+  its balance covers at its fee and what the caller chooses (it may name less). **2^24 (EIP-7825) is not part of it
+  under EIP-8037** (review round 7): there it bounds the regular gas only, a limit above it is normal (the part above
+  is the state-gas reservoir), and the simulation at exactly the limit decides whether the regular part fits. On a
+  chain without EIP-8037, 2^24 bounds the whole limit and joins the list. A cap under one reserve shows in the
   simulation as `PublicWrapGasLow`: nothing is sent.
 - **The senders' rules,** defined here once. The sender chooses the gas; the contract and the node search for none.
-  No `eth_estimateGas` (it ends at the lowest limit that does not revert, which is one creation), and no gas figure
-  in SDK or node code.
-  1. **Direct send** (the SDK or a wallet with a native account; the node's unsigned row): simulate at the cap, send
-     at the cap, read `publicWraps`, repeat while some are missing. Unused gas is not charged, but the underlying's
+  No `eth_estimateGas` (it ends at the lowest limit that does not revert, which is one creation), no fallback limit,
+  and no gas figure in SDK or node code.
+  1. **Direct send** (the SDK or a wallet with a native account; the node's unsigned row): simulate and send at
+     2^24, or at the cap where that is lower (a caller may name more, up to the cap: the part above 2^24 is a
+     reservoir); read `publicWraps`; repeat while some are missing. Unused gas is not charged, but the underlying's
      code runs at this limit, so a hostile one can consume all of it: a wallet shows the limit before it sends for
      an underlying it has no record of.
   2. **Step-down, for a client's own direct transaction only** (controller call, owner may override). If the
      simulation runs out of gas (no named error: a creation started at the reserve and could not finish), the client
      lowers the limit by one `PUBLIC_WRAP_GAS` and simulates again, at most 3 tries, and sends at the first limit
-     that succeeds. A named revert is the answer, not a step. The node's direct row has no step-down: it sends at the
-     cap and its one `eth_call` decides. The relay form has none either.
-  3. **Relay limit:** `missing × PUBLIC_WRAP_GAS + fee leg + overhead of relay`, the client's own figures, bounded
-     by the cap. The entry does not know a fee leg follows, so only a limit that lets it finish every missing wrap
-     is sure to leave the fee leg its gas. **If that exceeds the cap, this payer cannot relay the first wraps of the
-     underlying:** it uses a direct send, or waits until others have made enough of them. So for kind 3 a payer with
-     a fee leg near 6 M and three missing (about 18 M), and for kind 5 any dear fee leg.
+     that succeeds. A named revert is the answer, not a step. The node's direct row has no step-down: its one
+     `eth_call` decides. The relay form has none either.
+  3. **Relay limit:** the least `L` with `L × (63/64)² ≥ missing × PUBLIC_WRAP_GAS + fee leg + fixed overhead`.
+     `missing` is the number of places the simulation of the direct call would create (an impossible place is not
+     counted). The fee leg is the client's own figure. The fixed overhead is a measured figure of the release data:
+     the intrinsic gas and calldata, and the code of `RelayFeeRouter` and its executor around the two calls; the
+     `(63/64)²` is the 1/64 kept back at each of those two calls. The entry does not know a fee leg follows, so only
+     a limit that lets it finish every missing wrap is sure to leave the fee leg its gas. The client simulates the
+     signed `relay` at exactly `L`. **If `L` exceeds the cap, or that simulation runs out of gas** (the regular part
+     does not fit 2^24), the answer is `not_now(relay_limit)`: this payer sends directly, or waits until others have
+     made some of the wraps. Nothing else is tried. [computed] Kind 3 with three missing and a fee leg near 6 M is a
+     limit of about 22 M, of which about 13 M is regular: it fits. Kind 5 at the 2,012,000 schedule with two or three
+     missing is 24 M to 37 M plus the fee leg: within a lane cap of 64 M, and the entry stops by itself where the
+     regular gas left falls under the reserve.
 
 <a id="PWR-18"></a>**PWR-18 — The size lever: the creation engine and the three view-only checks move into
 `OpenFactoryLib`** (owner 2026-12-04; size lever 1, a linked external library, ARCH-POS-29's first choice). The entry,
@@ -931,21 +941,16 @@ a native one holds no gas coin and needs the wrap to exist before its first rela
     max_gas_per_tx` refusal. A job without `gas_limit` keeps today's form.
   - **Generic rule 2, the fee quote read** (PLANNED; written into `job-api.md` with the build; for any relay-fee
     job). **The fee is the node's, and it is not a market price** (owner 2026-12-04): the node prices from its
-    operator-set per-token fee file (`node.fee.toml`: per token `{ enabled, charge, convert, rate, min_amount }`,
-    with per-function entries keyed by ABI signature; some job kinds carry no fee and never read it), being built
-    on branch `relay-fee-per-token`. This spec refers to that file and defines no pricing. The read takes the
+    operator-set per-token fee file, by the node's own fee rule (built on branch `relay-fee-per-token`; its per-job
+    enforcement PLANNED). This spec refers to that rule and defines no pricing and no field. The read takes the
     fields of the job the node needs, unsigned and named (the target function, the payer, the fee token, the
-    `gas_limit`), and answers the fee and the `payee` the client must bind (the lane's fee recipient on that chain; controller
-    call 2026-12-04, owner may override), or the named refusal that job would get. The quote binds nothing: the lane
-    checks the signed fee when the job arrives, and `RELAY_FEE_REFUSED` stays as today.
-  - **Why the relay form is sound.** `relay` runs the call, then the fee, and any failure reverts it all (CTR-MTX-27).
-    A `createPublicWraps` that creates nothing reverts (PWR-5), so a fee is taken only by a transaction that created
-    at least one wrap: a replay after completion (`PublicWrapsComplete`) and a relay with too little gas
-    (`PublicWrapGasLow`) take none. One signature pays once (the payer's nonce). `relay` returns nothing: the places
-    created are read from the receipt's `TokenCreated` logs, or from a re-read of `publicWraps`.
-  - **The residue, stated** (owner 2026-12-04). The relayer chooses the gas limit, so one paid signature buys one,
-    two or three creations, whichever its gas reaches; a relayer can refuse or delay, and here it can also choose the
-    smaller result. Our lane sends at the limit the job names.
+    `gas_limit`), and answers the fee and the `payee` the client must bind, or the named refusal that job would
+    get. **`payee` is the address of the lane that will send,** picked by the node (review round 7; not the chain's
+    `fee_recipient`). The quote binds nothing: the lane checks the signed fee when the job arrives, and
+    `RELAY_FEE_REFUSED` stays as today.
+  - **Generic rule 3, routing by payee** (PLANNED; written into `submit-lanes.md` with the build): a relay-fee job
+    whose fee is bound to the address of one of the node's lanes on that chain is sent by that lane.
+  - Soundness and the residue are §1 item 8; `relay` returns nothing, so the places come from the receipt (step 4).
   - `createPublicWraps` is not an `mtx*` entry; whoever has no relay sends the transaction itself, from any native
     account.
 
@@ -966,7 +971,7 @@ a native one holds no gas coin and needs the wrap to exist before its first rela
      `done` with an address the node did not compute, and it stays `queued` as on a transport error, since it is one
      RPC node's wrong answer and another node of the list may answer rightly. The check proves the address, not the existence: that a wrap
      exists rests on the node list.
-  2. Simulate the call at the cap (PWR-13), as an `eth_call` at that explicit limit with the return decoded: the
+  2. Simulate the call at the direct-send limit of PWR-13, as an `eth_call` at that explicit limit with the return decoded: the
      limit it then sends at, with no step-down.
      This is an exception to [NODE-LANE-23](../../node/submit-lanes.md#NODE-LANE-23)'s form (an `eth_estimateGas`
      with no gas field, no return data), the third beside `mtxSettle` and the cache
@@ -996,9 +1001,12 @@ relay fee's inner call, at the fee its fee file sets for that function. This inn
 runs the code of an underlying the client names, at the lane's gas, for millions of gas. A send can end at its limit
 with no fee in three cases: a hostile underlying answers cheaply in the `eth_call` and burns its gas at inclusion; a
 creation by another sender lands, or the payer's balance moves, between the lane's call and inclusion; an open-mode
-relay is copied from the mempool (the SDK binds `payee` to the lane; a lane may refuse open mode for this function).
+relay is copied from the mempool (the SDK never signs one; a client that is not the SDK can, and the lane's loss is
+then bounded by that job's gas limit, which the fee file prices).
 The bounds are the namespace's grant, the gas breaker, and the payer's grief score once built. **The lane's gas
-cap:** `max_gas_per_tx` must be a little over one `publicWrapGas()` of the kind's latest release; the default
+cap:** for the direct row `max_gas_per_tx` must be a little over one `publicWrapGas()` of the kind's latest release;
+a lane that serves relays of this entry needs at least `3 × PUBLIC_WRAP_GAS + the largest fee leg it serves + the
+fixed overhead`, over `(63/64)²`, else the relay is refused `gas … above max_gas_per_tx`; the default
 3,000,000 is below every creation (about 4 M before the pool, §2), and under one reserve the simulation reverts
 `PublicWrapGasLow` and the job is refused. A cap between one and three creations makes more sends per job. The pool field's `mode` (§3) does change the `mtxCreateToken` job's `config` shape, with the pool release: `mode`
 is a named field, and a job without it is refused `BAD_PAYLOAD: … mode: missing` (NODE-JOB-26; no default in the
@@ -1030,15 +1038,16 @@ node).
   and the caller's word; or a relay-fee job. The gas rules are PWR-13's and are not repeated here: the cap, the
   direct send with its step-down, the relay limit. **With a relay fee:** the SDK takes the limit of PWR-13's relay
   rule (its payer's fee leg from the per-chain gas rows of the release data, `publicWrapGas()` from the release); if
-  it exceeds the cap it returns `not_now(relay_limit)` with the advice of that rule and signs nothing. It asks the
+  it exceeds the cap, the simulation at it runs out of gas, or the node refuses it as above the lane's
+  `max_gas_per_tx`, it returns `not_now(relay_limit)` with the advice of that rule. It asks the
   node's fee quote for the job (PWR-14) and computes no fee itself. **The caller decides the fee** (review round 6;
   the SDK never fills a fee the user did not choose): the quote goes back to the caller or wallet to confirm before
-  each signature, or the caller passes a ceiling as the named field `max_fee`, and a quote above it is
-  `FEE_ABOVE_CEILING`, nothing signed. The SDK then signs with `payee` set to exactly the value the quote returned (a quote with no `payee` is
-  `QUOTE_WITHOUT_PAYEE`, nothing signed), simulates the signed `relay`
+  each signature, or the caller passes a ceiling as the named field `max_fee`, in base units of the fee token **per signature**, and
+  a quote above it is `FEE_ABOVE_CEILING`, nothing signed. The SDK then signs with `payee` set to exactly the value the quote returned (a quote whose `payee` is absent, zero or the open-mode value `pad(router)` is `QUOTE_WITHOUT_PAYEE`, nothing
+  signed), simulates the signed `relay`
   at exactly the limit, and only if that succeeds hands the job over with that `gas_limit`. After the send lands it
-  signs again for what is still missing. On `RELAY_FEE_REFUSED` it asks the quote again and, once confirmed, signs
-  the new fee; on `GAS_LIMIT_CALL_REVERTED`, or a relay send that reverted, it reads again and starts over.
+  signs again for what is still missing. On `RELAY_FEE_REFUSED` it asks the quote again, once per send, and once confirmed signs
+  the new fee; a second refusal ends the send with that error; on `GAS_LIMIT_CALL_REVERTED`, or a relay send that reverted, it reads again and starts over.
   The relayer chooses the gas, so a
   signature may buy more than one creation, never less than one: a transaction that creates none reverts and takes no
   fee. The places come from the receipt's `TokenCreated` logs and the read after it. It returns one named result per
@@ -1279,7 +1288,9 @@ fee creates the wraps and pays the fee once; the same signed relay replayed, and
 completion, revert as a whole (`PublicWrapsComplete` inside) and move no fee; a relay given gas under the reserve
 reverts (`PublicWrapGasLow` inside) and moves no fee; with a stub reserve `R`, a creation cost `u` and a gas-burning fee leg `F`: `F < u` at `R + F` creates one and
 pays; `F` in `[u, R)` at `R + F` starts a second creation and reverts it all, and at `missing × R + F` completes
-and pays; `F ≥ R` succeeds only at a limit that completes every missing wrap; the same signed open-mode relay sent
+and pays; `F ≥ R` succeeds only at a limit that completes every missing wrap; one missing and a small fee leg: the limit of
+PWR-13's rule creates it, and the same sum without the `(63/64)²` reverts `PublicWrapGasLow`; on the local PQZ
+Nethermind copy, a relay at a limit above 2^24 whose regular part fits succeeds; the same signed open-mode relay sent
 by a third party pays that party, and a relay bound to a payee does not; a fee of 0 is accepted by the contract (the
 wraps are created, nothing moves).
 
@@ -1290,12 +1301,13 @@ as the inner call of `RelayFeeRouter.relay` it runs with the flag off; **the gen
 relay-fee job:** a job that names `gas_limit` gets one `eth_call` at exactly that limit and is sent at exactly that
 limit (the transaction's gas equals the field); a call that reverts there is `GAS_LIMIT_CALL_REVERTED`, nothing
 sent; a job without the field keeps today's form; a `gas_limit` of PWR-13's relay rule with three missing creates the three and the fee is paid; a `gas_limit` that
-falls where a creation starts and the fee leg cannot follow is refused, not sent; the fee quote read answers from
-the fee file's entry for the function and the refusal the job would get; the places
+falls where a creation starts and the fee leg cannot follow is refused, not sent; the fee quote read answers by the node's fee rule, with the refusal the job would get, and its `payee` is the
+address of the lane that will send; on a chain with two lanes, quote, sign, submit: the job is sent by the lane the
+quote named, priced, not `dead` and not sponsored; the places
 reported are the receipt's `TokenCreated`; the lane refuses a `publicWraps` answer
 that is not PWR-4's address (`PUBLIC_WRAP_ADDRESS_MISMATCH`, nothing sent); a job for an underlying of 2 decimals
 whose two wraps exist is `done` with nothing sent (the simulation reverts `PublicWrapsComplete`); **with an ample cap and a stub reserve `R` the direct job makes the three
-in one send, at the cap** (a limit taken from `eth_estimateGas` makes one per send: the test that can
+in one send, at the direct-send limit** (a limit taken from `eth_estimateGas` makes one per send: the test that can
 fail); a mismatch answer leaves the job `queued`; a job on a lane whose cap holds one creation sends three times and is `done` with the three; a lane cap under
 one reserve is refused with the simulated `PublicWrapGasLow`, nothing sent; a wrap created by another sender between the simulation and the send
 ends `done` although that send reverted; a send that reverted for another reason is not resent; one send in flight under concurrency; an `mtxCreateToken` job whose
@@ -1303,11 +1315,15 @@ ends `done` although that send reverted; a send that reverted for another reason
 
 **SDK and clients:** the SDK refuses an RPC answer that is not PWR-4's address; `public_wraps` returns the named
 places; `create_public_wraps` sends nothing when the simulation reverts `PublicWrapsComplete` (the three exist; 2
-decimals with two); a direct send goes out at the cap, a balance that covers less lowers it, and its step-down (an out-of-gas
+decimals with two); a direct send goes out at the direct-send limit of PWR-13, a balance that covers less lowers it, and its step-down (an out-of-gas
 simulation lowers the limit by one reserve, at most 3 tries, a named revert returned without a step) is never applied
 to a relay; with a relay fee the limit is PWR-13's (`missing × R + F`), for a fee leg in `[u, R)` and for `F ≥ R`,
-and above the cap the result is `not_now(relay_limit)` with nothing signed; the SDK computes no fee, returns the
-quote for confirmation, signs nothing on a quote above `max_fee` (`FEE_ABOVE_CEILING`), binds `payee` to exactly the quote's value and signs nothing on a quote without one (`QUOTE_WITHOUT_PAYEE`),
+with `missing` counting only creatable places; above the cap, on an out-of-gas simulation at the limit, and on the
+lane's `gas … above max_gas_per_tx`, the result is `not_now(relay_limit)` and no other limit is tried; a limit above
+2^24 under the cap is not refused by the SDK; the SDK computes no fee, returns the
+quote for confirmation, signs nothing on a quote above `max_fee` (`FEE_ABOVE_CEILING`), binds `payee` to exactly the quote's value and signs nothing on a quote whose `payee` is absent, zero or the
+open-mode value (`QUOTE_WITHOUT_PAYEE`); `max_fee` is applied per signature; after `RELAY_FEE_REFUSED` it re-quotes
+once and then stops;
 simulates `relay` with the signature at exactly the limit, does not hand the job over when that fails, names the same
 limit in `gas_limit`, asks the quote again on `RELAY_FEE_REFUSED`, and reads again after a reverted relay send; `no_key_kind` is not reported from a starved read; `SelfTestFailed(address(0))`
 is `no_precompile` with no confirmation and `PqzhValueUnsupported` is `not_pqzl`; the default kind is `zether` on
@@ -1326,7 +1342,7 @@ decimals; `ua-rs` and `clientkeys` reproduce the address vectors with both kind 
 `mode` as `create_config.json` has it; a string check refuses "official" and "safe"
 beside "public wrap" in SDK and client text, with a planted string as its positive control.
 
-**Mutants** (through `scripts/mutant_guard.py`, one change each; every one must be killed). 46 rows:
+**Mutants** (through `scripts/mutant_guard.py`, one change each; every one must be killed). 47 rows:
 
 | # | Mutant | Killed by |
 |---|---|---|
@@ -1366,7 +1382,8 @@ beside "public wrap" in SDK and client text, with a planted string as its positi
 | M34 | `PUBLIC_WRAP_GAS` set under `measured × 1.25`; the selection's last arm another literal than `type(uint256).max`; or measured with the reservoir filled (regular gas only); a set's literal answering another set's | 13; 10f under 2^24 |
 | M35 | node: the unsigned gate ignored on the direct path; the relay-fee form refused; a job's `gas_limit` ignored, padded, or sent without the `eth_call` at it; `done` decided by "the three are set" alone; a fourth send; a failed send resent; a send that lost a race ends the job with an error | node tests |
 | M36 | SDK: the cross-check against `public_wrap_address` dropped; the decoder's six places permuted; a send when the simulation reverts `PublicWrapsComplete`; one relay-fee signature reused for a second send; a relay fee computed by the SDK instead of read from the node; the job handed over without the simulation at its limit, or with another `gas_limit` than the one simulated; the step-down dropped, unbounded, applied to a named revert or to a relay; the relay limit taken as one reserve plus the fee leg; a quote above the caller's ceiling signed, or signed unconfirmed; an open-mode payee | SDK tests |
-| M46 | SDK: a quote with no `payee` signed (open mode), or another `payee` than the quote's bound | SDK tests |
+| M46 | SDK: a quote whose `payee` is absent, zero or the open-mode value signed, or another `payee` than the quote's bound; 2^24 taken as a bound on the whole limit under EIP-8037; `missing` counting an impossible place; the `(63/64)²` dropped; a second limit tried after `relay_limit`; a second re-quote | SDK tests |
+| M47 | node: a relay-fee job bound to one lane's address sent by another lane, or the quote's `payee` not the sending lane | node tests |
 | M37 | SDK: the label taken from the name; `RELEASE_DEPRECATED` or `RATE_MISMATCH` never raised; `AUDITOR_BLIND_TO_POOL` decided by a chain read; `no_precompile` reported without the re-confirmation | SDK tests |
 | M38 | step 4's acceptance relaxed: the offset word not checked, or trailing bytes accepted | 7 |
 | M39 | the reserve read, or the release's state, per `d` instead of once per call | 10h |
@@ -1437,6 +1454,11 @@ the owner.
     relay's `payee` is bound to the lane; the caller confirms the quoted fee or names a ceiling; the fee comes from
     the node's per-token fee file, never a market price (owner 2026-12-04); the quote read takes the job's fields
     (PWR-14, PWR-15).
+19. **Review round 7:** under EIP-8037 the cap does not hold 2^24, which bounds regular gas only; the relay limit
+    counts creatable places and the `(63/64)²` of `relay`'s two calls, and has no fallback; the quote's `payee` is the
+    address of the lane that will send, with routing by payee a generic node rule (PLANNED); the spec lists no field
+    of the fee file (PWR-13, PWR-14, PWR-15).
+
 
 
 

@@ -5430,18 +5430,21 @@ is `NORMAL`), and one view, `publicWraps(address underlying) returns (address[6]
   reservoir). The constant is a literal of the release's source, per set by `PqzSet.NAME`, never a set parameter: an
   ordinary gas pin, old → new, held by one forge test that measures one creation and asserts `PUBLIC_WRAP_GAS ≥
   measured × 1.25`. **The sender chooses the gas; neither the contract nor the node searches for a limit.** A direct
-  send goes out at the cap (the lowest of 2^24, the chain's block gas limit, the lane's `max_gas_per_tx`, and what
-  the sender's balance and choice allow), with no `eth_estimateGas`; a client's own direct transaction steps down by
+  send goes out at 2^24, or at the cap where that is lower (the cap: the lowest of the chain's block gas limit, the
+  lane's `max_gas_per_tx`, and what the sender's balance and choice allow; under EIP-8037 2^24 bounds regular gas
+  only and is not part of it), with no `eth_estimateGas`; a client's own direct transaction steps down by
   one reserve on an out-of-gas simulation, at most 3 tries (a controller call). A reserve above 2^24 means no
   public wrap of the kind on that chain and goes to the owner with the numbers. The SDK, a wallet and the node lane
   repeat the call until a simulated call reverts `PublicWrapsComplete` or the kind's three places are set (PWR-5,
   PWR-13). **Relay:** the
   entry may be the inner call of `RelayFeeRouter.relay`, beside the node's direct unsigned row (an operator flag,
   default off). `relay` reverts as a whole on an inner failure, so a replay after completion, or a relay with too
-  little gas, takes no fee. In that form the client's gas limit is `missing × PUBLIC_WRAP_GAS + fee leg + overhead`,
-  bounded by the cap (above the cap that payer cannot relay the first wraps and sends directly or waits); it simulates
+  little gas, takes no fee. In that form the client's gas limit `L` satisfies `L × (63/64)² ≥ missing × PUBLIC_WRAP_GAS + fee leg + fixed
+  overhead` (`missing`: the places a direct call would create); above the cap, or where the simulation at exactly
+  `L` runs out of gas, that payer sends directly or waits, and no other limit is tried; it simulates
   the signed `relay` at exactly that limit and hands the job over with `gas_limit` as a named field and `payee` bound
-  to the lane. The fee's value is the node's and is never tied to a market price of a token: the node prices from its
+  to the address of the lane that will send, which the quote read returns (a relay-fee job bound to one of the
+  node's lane addresses is sent by that lane, a generic node rule, PLANNED). The fee's value is the node's and is never tied to a market price of a token: the node prices from its
   operator-set per-token fee file and tells the client through one generic fee quote read that takes the job's
   fields (PLANNED, written into the node's job API with the build); the caller confirms the quoted fee or names a
   ceiling, and the SDK computes only the gas limit. The node has one generic
@@ -5560,11 +5563,14 @@ names a `gas_limit` is an `eth_call` at exactly that limit, then a send at exact
 `PublicWrapsComplete`, the residue and the generic fee-0 policy are unchanged. Two controller calls of 2026-12-04 on
 that ruling (not owner rulings; owner may override): the margin is 25 %, not 10 % (the measured figure is gas used,
 and the 63/64 kept back over five or six call levels adds about 5 to 10 %; a larger reserve costs at most one
-creation fewer per call and never a revert), the forge pin asserting `≥ measured × 1.25`; and the client's
-step-down before every send (an out-of-gas simulation lowers the limit by one `PUBLIC_WRAP_GAS`, at most 3 tries),
+creation fewer per call; "and never a revert" as first written does not hold next to 2^24 for kind 5, see the
+ceiling in PWR-13), the forge pin asserting `≥ measured × 1.25`; and the client's
+step-down before every send (an out-of-gas simulation lowers the limit by one `PUBLIC_WRAP_GAS`, at most 3 tries;
+narrowed by the sixth review, below, to a client's own direct transaction),
 which changes neither the contract nor the node. 2026-12-04, owner: pricing the relay fee is the node's operation,
 not the SDK's; the SDK computes only the gas limit (it picks the limit, simulates and steps down); the node prices a
-job at the given `gas_limit` by its own policy (gas price, token, margin) and tells the client, which signs that fee;
+job at the given `gas_limit` by its own policy (as first ruled: gas price, token, margin; replaced by the next
+ruling, the fee file and no market price) and tells the client, which signs that fee;
 where the node has no generic way to tell a client the fee of a relay job, one generic read is specified, a fee quote
 for any relay-fee job at a given `gas_limit`, not specific to public wraps. 2026-12-04, owner: a relay fee is never
 tied to a market price of a token; the node prices from an operator-set per-token fee file (`node.fee.toml`: per
@@ -5572,10 +5578,17 @@ token `{ enabled, charge, convert, rate, min_amount }`, per-function entries key
 carry no fee and never read it), built on branch `relay-fee-per-token`; this entry refers to it and defines no
 pricing; the quote read takes the signed-job fields the node needs. Controller calls on the sixth spec review
 (owner may override): the relay limit is `missing × PUBLIC_WRAP_GAS + fee leg + overhead` bounded by the cap, and
-the step-down is for a client's own direct transaction only; the relay's `payee` is bound to the lane, to exactly the value the quote read returns (the lane's fee recipient on
-that chain; a quote with no payee is refused by the SDK with a named error); the caller
+the step-down is for a client's own direct transaction only; the relay's `payee` is bound to the lane, to exactly the value the quote read returns (as first written, the lane's fee recipient on
+that chain; corrected by the seventh review to the address of the lane that will send; a quote with no payee is refused by the SDK with a named error); the caller
 confirms the quoted fee or passes a ceiling; the cap is defined once (the lowest of 2^24, the block gas limit, the
-lane cap, and the sender's balance and choice); the last arm of the per-set literal is `type(uint256).max`.
+lane cap, and the sender's balance and choice); the last arm of the per-set literal is `type(uint256).max`. 2026-12-04, owner: the fee file's conversion key is
+`rate`, one name on every family; the spec lists none of the file's fields and refers to the node's fee rule only.
+Controller calls on the seventh spec review (owner may override): 2^24 bounds the whole gas limit only on a chain
+without EIP-8037, elsewhere regular gas, and the simulation at exactly the limit decides; the relay limit counts
+creatable places and the 1/64 kept back at `relay`'s two calls, with no fallback limit and no search; the quote's
+`payee` is the address of the lane that will send and a job bound to a lane's address is sent by that lane; the SDK
+refuses a quote whose `payee` is zero or the open-mode value; `max_fee` is per signature and a refused fee is
+re-quoted once per send.
 
 ### CTR-TOK-80 — No EOA approve lockdown
 - old: R4 · status: superseded · owner: no · date: 2026-10-03 · normative: — · superseded-by: CTR-TOK-01
