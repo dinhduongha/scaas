@@ -135,13 +135,13 @@ pub const SCAAS_UA_KIND_LENGTHS_MAX: usize = 29;
 // Every kind of `ua::KINDS` fits `ScaasUaKind.lengths`, checked when the crate compiles (review C-4): a kind with more lengths
 // fails the build here, not `scaas_ua_kind_info` at run time.
 const _: () = {
-    let mut i = 0;
-    while i < ua::KINDS.len() {
+    let mut rest: &[ua::Kind] = ua::KINDS;
+    while let [kind, tail @ ..] = rest {
         assert!(
-            ua::KINDS[i].lengths.len() <= SCAAS_UA_KIND_LENGTHS_MAX,
+            kind.lengths.len() <= SCAAS_UA_KIND_LENGTHS_MAX,
             "a kind of ua::KINDS holds more lengths than ScaasUaKind.lengths (SCAAS_UA_KIND_LENGTHS_MAX)"
         );
-        i += 1;
+        rest = tail;
     }
 };
 
