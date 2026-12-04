@@ -1,4 +1,4 @@
-# node mutants at commit a7389d88e (name | outcome | test)
+# node mutants at commit d5204228e (name | outcome | test)
 old_key_accepted | killed | ../scripts/capped cargo test -j 2 --lib -- config::tests::relay_fee_old_keys_are_refused_by_name
 convert_without_rate | killed | ../scripts/capped cargo test -j 2 --lib -- config::tests::relay_fee_token_tables_parse_or_refuse
 convert_without_charge | killed | ../scripts/capped cargo test -j 2 --lib -- config::tests::relay_fee_token_tables_parse_or_refuse
@@ -13,5 +13,6 @@ missing_fee_file_ignored | killed | ../scripts/capped cargo test -j 2 --lib -- c
 unknown_chain_merged | killed | ../scripts/capped cargo test -j 2 --lib -- config::tests::fee_file_load_and_refusals
 fee_file_not_merged | killed | ../scripts/capped cargo test -j 2 --lib -- config::tests::fee_file_load_and_refusals
 conversion_off | killed | ../scripts/capped cargo test -j 2 --lib -- submit::tests::ua_relay_fee_converts_through_the_fee_table submit::tests::rate_is_parsed_from_the_fee_table_or_refused
+derived_no_rate_accepted | killed | ../scripts/capped cargo test -j 2 --lib -- submit::tests::ua_relay_fee_converts_through_the_fee_table submit::tests::rate_is_parsed_from_the_fee_table_or_refused
 rate_strict | killed | ../scripts/capped cargo test -j 2 --lib -- submit::tests::ua_relay_fee_converts_through_the_fee_table submit::tests::rate_is_parsed_from_the_fee_table_or_refused
-15 mutants, 15 killed, 0 survived (0 killed elsewhere), 0 not loaded
+16 mutants, 16 killed, 0 survived (0 killed elsewhere), 0 not loaded
