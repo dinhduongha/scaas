@@ -1,6 +1,6 @@
 # Internet Computer (ICP; Rust canisters)
 
-Common rules for every family: [networks/README](README.md). Status: **SPECIFIED**; nothing is built, nothing is deployed.
+Common rules for every family: [networks/README](README.md). Status: **SPECIFIED**; BUILT: the `icp` rows of `chain_uid.json` and the native kind `icp-principal` (§3, §4, §10); nothing is deployed.
 This page is the frame of the UA family round `ua-icp` (owner 2026-12-03: the UA base and the token family first; classical
 Zether and PQZ on ICP are later rounds, as on Soroban). Design, with the options weighed, the tasks, the tests and the open
 questions for the owner: [2026-12-03-ua-icp-design.md](../superpowers/specs/2026-12-03-ua-icp-design.md). Rulings:
