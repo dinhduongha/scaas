@@ -539,7 +539,10 @@ def cmd_e2e(a):
             + abi_bytes(valid)
             + abi_bytes(bytes(bad))
         )
-        rc = receipt(s.send(None, "0x" + vcode + args, 16_000_000))
+        # the deploy's gas is measured, never a fixed figure: under EIP-8037 the code's storage gas alone exceeds a
+        # 16,000,000 limit (gate 8 of core L0, 2026-12-04: gasUsed == limit, no code); + 10 % against a state move
+        est = int(rpc("eth_estimateGas", [{"from": s.addr, "data": "0x" + vcode + args}, "latest"]), 16)
+        rc = receipt(s.send(None, "0x" + vcode + args, est + est // 10))
         v = rc["contractAddress"]
         got = rpc("eth_call", [{"to": v, "data": "0x" + selector("PRECOMPILE()")}, "latest"])
         check(
