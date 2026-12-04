@@ -222,8 +222,11 @@ except `CONTRACT_REVERT_EXECUTED` requeues — `hedera.rs:96-98` `requeues`, `:1
 | `BUSY`, `PLATFORM_TRANSACTION_NOT_CREATED`, `THROTTLED_AT_CONSENSUS`, `DUPLICATE_TRANSACTION`, `TRANSACTION_EXPIRED`, `INVALID_TRANSACTION_START`, every relay precheck error (`submit_outcome`) | no | requeue (free), still bounded by `chain.max_attempts` |
 | `INSUFFICIENT_PAYER_BALANCE`, `INSUFFICIENT_ACCOUNT_BALANCE`, `INSUFFICIENT_TX_FEE`, `PAYER_ACCOUNT_NOT_FOUND`, `MAX_GAS_LIMIT_EXCEEDED`, `INVALID_ETHEREUM_TRANSACTION` | lane-side fault | requeue + lane balance breaker ([NET-HED-12](#NET-HED-12)); not counted in the subject's grief score |
 
-Every "yes" row feeds the breaker ([NODE-LANE-13](../node/submit-lanes.md#NODE-LANE-13)) and the `from` subject's grief
-score ([NODE-LANE-15](../node/submit-lanes.md#NODE-LANE-15)). Why: a wallet contract as `from` whose
+Every "yes" row feeds the breaker ([NODE-LANE-13](../node/submit-lanes.md#NODE-LANE-13)). A "yes" row whose
+consumption read shows the subject nonce not moved
+feeds the `from` subject's grief score ([NODE-LANE-15](../node/submit-lanes.md#NODE-LANE-15)); one reported
+`consumed` (the nonce moved: the op landed through
+another relayer, or the subject spent it) counts nothing there, the lane bears it. Why: a wallet contract as `from` whose
 `isValidSignature` burns ≈ 0 gas under `eth_estimateGas` but the full 50 k ERC-1271 cap (`MetaTokenBase._erc1271Gas`,
 `SigCheck.ERC1271_GAS`) at consensus makes an out-of-gas, which as built requeues until `validUntil`, each round costing the lane ≥ 80 % × (estimate × 1.2).
 Tests: receipt `INSUFFICIENT_GAS` ⇒ `reverted`, no requeue; `WRONG_NONCE` twice ⇒ second `reverted`; a job beyond

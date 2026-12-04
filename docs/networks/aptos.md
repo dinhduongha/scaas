@@ -455,8 +455,10 @@ committed transaction is metered.** Class table ([NODE-LANE-14](../node/submit-l
 | committed `OUT_OF_GAS` at the cap, or the second time, or on the unopened path (already at the cap) | committed, billed | `reverted` "out of gas at cap"; counts for grief |
 | other committed failure (`EXECUTION_LIMIT_REACHED`, …) | committed, billed | `reverted` |
 
-Every billed row feeds `tx_cost` to the breaker ([NODE-LANE-13](../node/submit-lanes.md#NODE-LANE-13)) and the `from`
-grief score ([NODE-LANE-15](../node/submit-lanes.md#NODE-LANE-15)). **Dispatchable assets** (metadata with
+Every billed row feeds `tx_cost` to the breaker ([NODE-LANE-13](../node/submit-lanes.md#NODE-LANE-13)); a billed row
+whose consumption check shows the subject nonce not moved feeds the `from` grief score
+([NODE-LANE-15](../node/submit-lanes.md#NODE-LANE-15)), and one the consumption check reports `consumed` counts nothing
+there. **Dispatchable assets** (metadata with
 `0x1::fungible_asset::DispatchFunctionStore`): the node refuses the job unless the token enables `features.dispatchable`
 (an admin setting in the node store). Why: a committed out-of-gas is billed the full `max_gas_amount × gas_unit_price`,
 and a dispatchable FA hook can read `transaction_context::max_gas_amount()` (framework rev `4f0d278`,

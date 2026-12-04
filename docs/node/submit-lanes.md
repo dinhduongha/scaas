@@ -467,11 +467,11 @@ manual reset `POST /v1/admin/chains/{key}/breaker/reset` (operator, [admin-auth.
 
 <a id="selector-breaker"></a><a id="NODE-LANE-25"></a>**NODE-LANE-25** — **A breaker per `(from, selector)` for
 self-calls.** Status: **SPECIFIED**. A meta-transaction self-call ([NODE-JOB-20](job-api.md#NODE-JOB-20)) that passed
-simulation and reverted on chain counts against the pair `(from, selector)`; ≥ 2 such reverts in 24 h ⇒ intake refuses
+simulation and reverted on chain (a revert reported `consumed` because the subject nonce moved does not
+count, [NODE-LANE-15](#NODE-LANE-15)) counts against the pair `(from, selector)`; ≥ 2 such reverts in 24 h ⇒ intake refuses
 that pair (`429 SUBJECT_THROTTLED {retry_after}`) until 24 h after the last one, on every door, in addition to the
 subject's grief score ([NODE-LANE-15](#NODE-LANE-15)). The usual causes are outside the relayer's control and specific
-to one function: a rate change paused wraps, a reserve fell short, a confidential send counter moved, or the signer
-front-ran its own intent. Why: a self-call can fail after simulation in ways a plain transfer cannot, and a per-subject
+to one function: a rate change paused wraps, a reserve fell short, or a confidential send counter moved. Why: a self-call can fail after simulation in ways a plain transfer cannot, and a per-subject
 counter alone would also stop that subject's unrelated payments. Cost: a store row per pair with a recent revert.
 
 <a id="NODE-LANE-01"></a>**NODE-LANE-01** (open; PLANNED where a seam exists) — Gas velocity limits denominated in a
@@ -511,18 +511,27 @@ Solana, Cosmos, Soroban, Sui, GRAM). A genuinely transient billed failure costs 
 Store table `subject_grief (chain_key, subject, day, billed_failures, cost)` = `subject_grief(chain_key, subject, day,
 billed_failures, cost)` (the `origin_grief_score` that earlier
 designs assumed), `subject` = the payload's
-family-normalised `from` (the UA id once UA tokens are used), written in the transaction that records the outcome. It
-counts every billed failure of an included tx of ours ([NODE-LANE-14](#NODE-LANE-14)), and a `consumed` outcome of a
-job never published on the bus (only the subject or someone it gave the payload to can have landed it), minus the
-exemptions of unwrap jobs ([unwrap jobs](#unwrap-jobs)) and of regulated-token compliance refusals
-([contracts/asset-suite.md](../contracts/asset-suite.md)). ≥ 3 in 24 h ⇒ the subject gets one live job per chain and
+family-normalised `from` (the UA id once UA tokens are used), written in the transaction that records the outcome. It counts every billed failure of an included tx of ours ([NODE-LANE-14](#NODE-LANE-14)) whose subject nonce did
+not move, minus the exemptions of unwrap jobs ([unwrap jobs](#unwrap-jobs)) and of regulated-token compliance
+refusals ([contracts/asset-suite.md](../contracts/asset-suite.md)). **An outcome in which the subject nonce moved
+past the intent's nonce counts nothing** (owner 2026-12-03; moved, by [NODE-LANE-09](#NODE-LANE-09)'s consumption
+read of the family, which reports it `consumed`), whether we sent no transaction or our included transaction failed
+and was billed: a sender may give one signed operation, with its verdict, to several nodes; nodes compete, the first
+to land wins and earns the fee, a late node loses its gas; speed and reliability are each operator's business. This
+rule adds no coordination between nodes; the mesh's `exclusive` assignment is an opt-in coordination among the nodes
+that choose it ([mesh.md](mesh.md)). The node cannot tell a lost race from a subject that spends its own nonce with
+another operation, and bears both. Its loss has no default bound: it is bounded only by the operator's own settings
+and nothing else: `[chains.breaker] gas_budget_per_hour` ([NODE-LANE-13](#NODE-LANE-13)) and `min_relayer_balance`
+([NODE-LANE-05](#NODE-LANE-05)), which no
+family is made to set by this rule; unset means no bound, and that is the operator's choice. A race does not open
+`revert_streak`. ≥ 3 in 24 h ⇒ the subject gets one live job per chain and
 a re-simulation right before signing; ≥ 10 in 24 h, or `cost ≥ chain.grief_cost_cap` ⇒ intake refuses `429
 SUBJECT_THROTTLED` until 24 h after the last count.
 
 A namespace aggregate feeds a `scaas_grief_*` metric and alert; the
 chain-level breaker stays `revert_streak`. Fresh lanes per request (Cosmos, Sui, Solana, Aptos) make per-lane counting
 useless, and a new signature costs the subject nothing: only a counter keyed by subject bounds post-simulation flips
-(balance moved, nonce burnt, key changed). Fresh subjects are cheap on some families; the namespace aggregate and
+(balance moved, key changed; a burnt nonce is not counted on the subject, above). Fresh subjects are cheap on some families; the namespace aggregate and
 [NODE-LANE-13](#NODE-LANE-13) cover that residual.
 
 <a id="payload-fields"></a><a id="NODE-LANE-16"></a>**NODE-LANE-16** — **Fields the signed payload carries are read
@@ -745,8 +754,8 @@ the batch's `outer_tx` row, journals every item with the same `lane_label`, `out
 `lane.journal_max` once; each item keeps its own digest (G2), state and `job_event`.
 
 A failing batch is re-simulated
-and resubmitted without the failing item (`dead` with its decoded reason; the item counts toward
-[NODE-LANE-15](#NODE-LANE-15)). Measured cost is split evenly over the items (remainder to the lowest `uid`), so
+and resubmitted without the failing item (`dead` with its decoded reason, or `consumed` when its subject nonce moved;
+a `dead` item counts toward [NODE-LANE-15](#NODE-LANE-15), a `consumed` one counts nothing). Measured cost is split evenly over the items (remainder to the lowest `uid`), so
 `usage_day` sums to the fee paid. **Never batched**: unwrap ops, `payee_fee` jobs, `call` jobs, sponsored jobs
 (their cap is per tx, [NODE-SPN-02](sponsorship.md#NODE-SPN-02)), PQZ envelopes. Flush: 50 items or 3 s. One journal
 transaction per outer tx keeps journal-before-broadcast and `plan()` unchanged; batched jobs wait ≤ 3 s.
@@ -771,7 +780,7 @@ batches them.** For gasless unwrap ops ([CTR-MTX-12](../contracts/metatx.md#CTR-
   from the subject's grief score ([NODE-LANE-15](#NODE-LANE-15)) **only** when it does not depend on the recipient:
   `InsufficientReserve`, `ReserveShortfall`, `UnwrapBelowMin` after a rate change, or an underlying revert that the
   node reproduces with the recipient replaced by its own lane address (paused underlying, wrapper blacklisted). Every
-  other post-simulation revert counts, as for transfers. For underlyings known to call recipient hooks (ERC-777,
+  other post-simulation revert counts as it does for transfers ([NODE-LANE-15](#NODE-LANE-15)). For underlyings known to call recipient hooks (ERC-777,
   ERC-1363) the node may refuse gasless unwraps to recipients that have code.
 - Unwrap items are **never batched** (`mtxBatch`): their failure modes are outside the signer's and the relayer's
   control. The outer gas limit comes from the simulation plus the usual margin; `max_gas_per_tx` applies unchanged.

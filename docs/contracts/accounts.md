@@ -1468,6 +1468,17 @@ registry generation; nothing deployed is upgraded), UNAUDITED; other families ta
   and the wallet read `pqzScopedKeyOf(auditorUA, token)` first, and the node refuses the job by name (`AUDITOR_KEY_MISSING`,
   [NODE-JOB-28](../node/job-api.md#NODE-JOB-28)). `AuditorAsParty` unchanged.
 
+Change (2026-12-03, owner: yes; core-l0 audit CPZ-5; status: BUILT on EVM by core-l0 T2a and T5d, UNAUDITED; other
+families take it with their first `OFFCHAIN` PQZ token): **PQZL only, enforced by the registry.** A registry whose
+configuration names a verifier for `0x0142` is constructed only if that verifier answers `PROOF_SYSTEM_ID()` with the
+build's PQZL id; a call that fails, or answers another length or another id, is `UAConfig(0x0142)`. A registry
+without a `0x0142` verifier is unchanged (keys are stored unproven there, ARCH-POS-18). The check covers every proof
+the `0x0142` verifier takes, the registry key's and a scoped record's. The deploy scripts keep their own pre-check. A
+wallet proves `R_REG` for a `0x0142` record, the registry key's and a scoped record's, under the build's PQZL id
+only; another id is refused locally (`Input`). The registry then reads the set's id, so its init code, its gas pins
+and its size are per set (accepted by the owner, 2026-12-03). **Why.** The off-chain service accepts `R_REG` under
+PQZL only, so a scoped record proven under PQZH spends a version on a proof nobody accepts.
+
 <a id="ua-ledger"></a>
 <a id="CTR-UA-18"></a>**CTR-UA-18** — **EVM balances of derived UAs live in a separate `bytes32` ledger in the token base**
 (owner; `_uaBalance[ua]`), never in an address projection; native ids in UA-ledger functions read and write the ERC-20

@@ -76,7 +76,7 @@ Telemetry targets W3B-01 … W3B-06:
 | Id | Indicator | Definition | Target | On breach | Status |
 |---|---|---|---|---|---|
 | W3B-01 | Meta-tx success rate | intents finalized (incl. `landed_elsewhere`) ÷ intents broadcast, 30 d | ≥ 99.5 % | fail over RPC, check lane balances, page operator | metric inputs **BUILT** (`scaas_relay_jobs{state}`); SLO **SPECIFIED** |
-| W3B-02 | Simulation zero-revert | broadcast transactions that reverted for a reason simulation would have caught ÷ broadcast; lost races (`consumed`) excluded | **0.00 %** (any occurrence is an incident); guard: revert rate ≤ 0.5 % per 7 d including races | stop the chain's new work (breaker), investigate contract/simulation drift | gate **BUILT**; metric **SPECIFIED** |
+| W3B-02 | Simulation zero-revert | broadcast transactions that reverted for a reason simulation would have caught ÷ broadcast; lost races (`consumed`) excluded | **0.00 %** (any occurrence is an incident); guard: revert rate ≤ 0.5 % per 7 d including races (an alert figure, the operator's to set: lost races are normal where senders use several nodes and open no breaker, [NODE-OPS-06](#NODE-OPS-06)) | stop the chain's new work (breaker), investigate contract/simulation drift | gate **BUILT**; metric **SPECIFIED** |
 | W3B-03 | Gas budget adherence | gas spent ÷ approved budget per lane and window | ≤ 100 % (warn 90 %) | breaker `gas_budget` stops new work; notify finance owner | **BUILT** |
 | W3B-04 | Finality latency | broadcast → final range delivered, p95 | ≤ chain hard finality + 60 s (Gnosis ≤ 240 s + 60 s; SCaaS testnet ≤ 15 s) | alert; check RPC quorum and indexer lag | lag gauge **BUILT** (`scaas_indexer_lag_blocks`); histogram **SPECIFIED** |
 | W3B-05 | Zether proof latency | client proof time + on-chain verification | to be set after measurement on target devices | optimize prover/verifier | **SPECIFIED** as a release benchmark |
@@ -847,7 +847,12 @@ refuse_shield_when_unserved = false                # opt-in
 # timeout_ms = 5000            # one endpoint's whole request; one that does not answer (or a 5xx) rests max(10 s, 4 x timeout_ms); set it above the verifier's normal verdict time with a margin: a slow answer rests nothing and costs that long per job (submit-lanes.md)
 # max_response_bytes = 262144  # read in chunks, a longer answer is no answer
 # valid_margin_secs = 30       # a verdict expiring sooner is re-fetched
+# stores = []   # SPECIFIED, not built: asked after `endpoints`, in order: [{ adapter = "http", url = "https://…" }]; names and URLs only, no secret
 ```
+
+  A node without `endpoints` and `stores` sends no `OFFCHAIN` debit that came without a verdict and keeps its job
+  `queued` to its deadline ([NODE-JOB-22](job-api.md#NODE-JOB-22)); its gateway door refuses such an operation at
+  once. On the legacy pull path such rows can hide the chain's other jobs: name a verdict source.
 
   - **Request** `POST <endpoint>/v1/pqz-verdict`, JSON, named fields only: `{token, chainId (a number), op: {entry, args, binding,
     amount?, recipient?, unwrap?}, statement, proof, pqzVerifierEpoch}`; `op.args` the entry's argument struct (uints up to 64 bits
