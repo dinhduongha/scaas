@@ -6,6 +6,13 @@ Written 2026-12-02 on the owner's idea of the same day. **This is research, not 
 decided** except the owner's corrections of 2026-12-02, marked "owner". A Vietnamese copy sits beside it
 ([2026-12-02-public-default-wrap.vi.md](2026-12-02-public-default-wrap.vi.md)); this English file is the reference.
 
+**Status (2026-12-04): specified.** The owner's answers below and the rulings of 2026-12-04 are written up as
+[superpowers/specs/2026-12-04-public-wraps.md](../superpowers/specs/2026-12-04-public-wraps.md) (decisions
+[CTR-TOK-32](../decisions.md#CTR-TOK-32) and [ARCH-POS-38](../decisions.md#ARCH-POS-38)). Where this note and the spec
+differ, the spec stands: the entry is `createPublicWraps(underlying, kind)` in `OpenFactory` (one call, the three
+decimals), the read `publicWraps(underlying)`, the config is built by the token release, the pool field has three
+states and is on by default, and the factory has 574 B left, not 312 B (§6 was measured before the lever of 2026-12-02).
+
 **The idea.** Anyone may create, for an outside ERC-20 `U`, a **public default wrap**: a confidential wrapped token of
 kind 5 `WRAPPED_PQZ` or kind 3 `WRAPPED_ZETHER`, with the anonymity pool, with no administration at all (admin 0, no
 role, nothing changeable), in three variants by decimals `d ∈ {0, 2, 6}`; so six per underlying. Every caller goes
