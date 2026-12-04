@@ -37,6 +37,14 @@ zeros (owner 2026-12-02: the public wrap waits for the pool).
    the wrap and it has no admin. No interface, error, event, document or client string calls a public wrap "official"
    or "safe".
 
+6. **Answers to this spec's first questions** (2026-12-04). The size lever is approved and the library option is
+   measured for the owner's pick (§2, §12 Q1; standing word of 2026-12-02: `OpenFactory` may move code into, or split,
+   `OpenFactoryLib` when needed). The entry uses the kind's **latest release only**, with its own notice rule: the
+   kind's first release at once, a newer one 7 days after its publication (PWR-17); `createToken`'s `usableFrom` is
+   unchanged. A public wrap whose pool would be off is refused (`PublicWrapNeedsPool`, PWR-11). The default pool on a
+   token with an auditor stays as specified: `DEFAULT` turns the pool on with the auditor link off, so the auditor is
+   blind across pool withdrawals; a creator who wants no blind spot chooses `CUSTOM` and sets `auditorLink` (PWR-2).
+
 **Not in scope:** the pools themselves (their specs); families other than EVM (PLANNED, §9); any wrap of a kind other
 than 3 and 5; an `OFFCHAIN` public PQZ wrap (ruled out).
 
@@ -79,12 +87,78 @@ underlying or the public creator) is therefore **≈ 2.02 M regular + 9.00 M sta
 | today (`size-baseline.json` pins the same figure) | 34,712 | 574 B left |
 | + `_create` taking the creator id and `initArgs` from memory (PWR-5 needs it) | 34,897 | 389 B left |
 | + `createPublicWraps` | 36,227 | 941 B over |
-| + `publicWraps` | **36,493** | **1,207 B over** |
+| + `publicWraps` | 36,493 | 1,207 B over |
+| + the public notice (PWR-17) | **36,799** | **1,513 B over** |
 
-The last three rows are a compiled sketch of §4 (the research note's 312 B was measured before the lever of
-2026-12-02). The entry and the view cost **1,781 B**; they do not fit. The init code (36,721 B) and the 131,072 B
-ceiling are not the limit; the T-1 line is. §12 Q1 lists the levers with numbers; the choice is the owner's and none is
-applied here.
+The last four rows are a compiled sketch of §4 (the research note's 312 B was measured before the lever of
+2026-12-02). The entry, the view and the notice cost **2,087 B**; they do not fit. The init code (37,027 B) and the
+131,072 B ceiling are not the limit; the T-1 line is.
+
+**The library option** (owner 2026-12-04: lever approved, measure before the pick). Two moves of factory code into
+`OpenFactoryLib` (1,610 B today; the library line is 35,694 B), each compiled as a sketch on top of the last row above
+and reverted; nothing is applied to `src/`:
+
+- **(a) the creation engine:** `_instance` and `_index` (the CREATE3 clone with its env, the record and the two index
+  pushes) for the three creation entries, and the rest of `_create` (`initialize`, the `chainUid()` post-check, the
+  underlying index, `TokenCreated`). The library works on the factory's storage through storage pointers.
+- **(b) the three view-only checks:** `_checkImplementation`, `_checkModules` and the generic `_checkRelease` (with
+  `_validateEnv`, `_supports` and the release's `factoryInfo()` read), called when a release is deployed or an
+  unregistered implementation is used. `view`, as the library's two functions of today.
+
+| Sketch (entry + view + notice in all) | `OpenFactory` runtime | Against 35,286 B | `OpenFactoryLib` |
+|---|---:|---:|---:|
+| no lever | 36,799 | 1,513 B over | 1,610 |
+| (a) | 35,342 | **56 B over** | 5,817 |
+| (b) | 35,224 | 62 B left | 5,485 |
+| (a) + (b) | **33,213** | **2,073 B left** (and under the T-2 notice line, 33,516 B) | 9,344 |
+
+(a) frees 1,457 B and (b) 1,575 B alone; together 3,586 B, more than their sum, because the `ChainEnv` builder and its
+encoder leave the factory only when no factory code uses them.
+
+Gas, regular (state gas is the same in every row; the same harness as above, the hook answered by a stand-in, so the
+`createPublicWraps` rows compare the options and are not the entry's final figure):
+
+| Transaction | today | no lever | (a) | (b) | (a) + (b) |
+|---|---:|---:|---:|---:|---:|
+| `createToken` kind 3 | 751,790 | 752,221 | 759,700 | 752,221 | 759,832 |
+| `createToken` kind 5 | 517,784 | 518,210 | 525,689 | 518,210 | 525,821 |
+| `createPublicWraps` kind 3, three created | — | 2,008,206 | 2,024,254 | 2,008,206 | 2,024,650 |
+| `createPublicWraps` kind 5, three created | — | 1,312,363 | 1,328,551 | 1,312,363 | 1,328,947 |
+| `createPublicWraps`, the three exist | — | 39,365 | 39,293 | 39,365 | 39,293 |
+
+So (a) costs a `createToken` about **+7,900 gas** over today (+1.1 % on kind 3, +1.5 % on kind 5; +430 of it is the
+entry's own refactor, present without any lever) and a `createPublicWraps` about **+16,100 to +16,600** (+0.8 %, +1.3 %);
+(b) costs the creation paths nothing: it adds one DELEGATECALL to a release's deployment and to
+`createTokenUnregistered` (not measured, a few thousand gas [estimate]).
+
+**What (a) changes besides size**, checked on the sketch:
+- **Storage.** The library declares no state and writes the factory's five index maps (`_rec`, `_wrappers`,
+  `_byUnderlying`, `_all`, `_byCreator`: slots 8–12, consecutive) and reads the release's `Env` through a storage
+  pointer. The sketch names slot 8 in the library; the build should instead declare the five maps as one struct in the
+  factory at the same position (the same slots, since a mapping's slot is its position) and pass the pointer, with a
+  test that keeps `_rec` at slot 8, which the Zether state vectors read. No slot moves either way.
+- **`this`.** Under DELEGATECALL `address(this)` is the factory: the CREATE3 proxy is created by the factory, so every
+  address is unchanged, and the tokens see the factory as the caller of `initialize`. In the sketch's run the tokens
+  initialized and the second `createPublicWraps` found the three records at the addresses the factory computes, so the
+  library wrote the slots the factory reads. A direct call to the library cannot create anything: solc's call
+  protection refuses a state-changing library function that is not delegate-called.
+- **`msg.sender`.** Unchanged under DELEGATECALL, and not read by the library: the creator id is still computed in the
+  factory (`_creatorId`, the router's `subject()`), and passed in.
+- **Events and errors.** `TokenCreated` is emitted from the factory's address with the same signature; the library's
+  reverts are the factory's own errors and pass back verbatim. The record is still written before any token code runs
+  (CTR-GOV-33 G-1), inside the library.
+- **`LinkClosure` pins.** None moves: `test_libraryOpcodes` pins the libraries of the releases' link closures, and
+  `OpenFactoryLib` is the factory's library, in no release's closure. What does change is the library's own stated
+  property (today: no storage, no state change, `view` only): with (a) it holds CREATE2, SSTORE and LOG, still no
+  SELFDESTRUCT, CALLCODE or DELEGATECALL of its own. Its header and any opcode pin written for it say so.
+- **(b)** is `view`: `address(this)` is the factory there too (the `factory()` and `factoryInfo()` comparisons), and
+  the ERC-165 probe's `ProbeGasLow` guard is evaluated inside the library, where the probe is made.
+- **Not run on the sketches:** the factory suites, the CREATE3 known answers and the state vectors; only the size
+  build and the gas harness. They are the build's first gate.
+
+**Recommendation: (a) + (b) together.** Neither fits alone with a margin ((a) is 56 B over, (b) 62 B under, and the
+levers note treats under 1 KB as none), together they leave 2,073 B, for about 1 % of a creation's regular gas and a
+9.3 KB library. The choice is the owner's (§12 Q1).
 
 ## 3. The pool on by default (SPECIFIED)
 
@@ -111,13 +185,20 @@ applied here.
 The answer is stored and served by the view `poolOn()` of each pool design (beside `poolConfig()`, PQP-42 and ZAP-66);
 nothing changes it later. One rule on every chain: the same config is accepted everywhere, and what differs by chain is
 only what the chain can verify. A token of a release older than the pool release has no pool field and no pool, for
-ever (nothing deployed is upgraded). `DEFAULT` ignores the token's auditor: the pool is on and the auditor link off,
-the pool specs' default (§12 Q3 asks the owner to confirm this for tokens with an auditor).
+ever (nothing deployed is upgraded). **`DEFAULT` on a token with an auditor** (owner 2026-12-04): `auditorMode ≠ NONE` does not change the resolution. The
+pool is on and the auditor link is off, the pool specs' default, so **the auditor has a blind spot**: it reads the
+token's transfers as before, but cannot link a pool deposit to the withdrawal that spends it, and value that passes
+through the pool leaves its view. A creator who wants no blind spot chooses `CUSTOM` and sets `auditorLink` (PQP-36,
+ZAP-40), or `OFF`.
 
 **What moves, by layer.** Contract: the two structs and the checks above, in the pool releases (L2 of each pool
 design). `ua-rs` (L3) and the SDK (L4): the create-token `initArgs` builder writes `mode`; the SDK's create-token
 request names it `pool: "default" | "custom" | "off"` with the custom fields required only for `custom`, and a token's
-pool is read from `poolOn()`, never inferred from the config. Node: the `typed.rs` STRUCTS row of `TokenConfig` (the
+pool is read from `poolOn()`, never inferred from the config. **A create-token request with an auditor and `pool:
+"default"`** on a kind and chain where the pool would be on carries a named warning in the SDK's preview
+(`AUDITOR_BLIND_TO_POOL`), and a wallet shows it before the creator signs: "the default pool leaves the auditor blind
+to pool flows; choose custom with the auditor link, or off". It is a notice, not a refusal: the contract accepts the
+config. Node: the `typed.rs` STRUCTS row of `TokenConfig` (the
 `mtxCreateToken` job's `config`), `mode` a named number; the node's pool services read `poolOn()`. Vectors: the
 create-token vectors of the pool specs (PQP-2 and ZAP-2 list the rows). App cores and clients: a token list shows
 "pool" from `poolOn()`. No other layer file of the two pool designs names the old `enabled` field; the PQZ overview's one
@@ -172,9 +253,10 @@ chains the wrap has too. A wallet that wants the address before creation compute
 `ZETHER`, 5 for `PQZ`. Then for `d` = 0, 2, 6:
 
 1. The address of PWR-4. If the factory has a record there, it is the answer for this `d`; nothing else runs for it.
-2. Otherwise, once per call, the release: `version = latestVersion(tokenKind)`, with `createToken`'s three checks and
-   errors (`VersionUnknown(tokenKind, version)`, so `VersionUnknown(tokenKind, 0)` on a chain with no release of the
-   kind; `VersionDeprecated`; `VersionNotYetUsable`). The caller chooses no version (§12 Q2).
+2. Otherwise, once per call, the release: `version = latestVersion(tokenKind)`, the latest only (owner 2026-12-04; the
+   caller chooses no version and there is no fallback to an older one): `VersionUnknown(tokenKind, version)`, so
+   `VersionUnknown(tokenKind, 0)` on a chain with no release of the kind; `VersionDeprecated`; then the public notice
+   of PWR-17 (`VersionNotYetUsable`), which replaces `createToken`'s `usableFrom` test for this entry.
 3. The config: a `staticcall` of the release implementation's `publicWrapConfig(underlying, d)` (PWR-8). A call that
    fails with no return data, or answers anything but one ABI `bytes`, is `PublicWrapUnsupported(tokenKind, version)`:
    the release has no hook (no pool release yet), and the entry refuses it (PWR-11). A revert with data is bubbled
@@ -192,6 +274,40 @@ returns them, whatever the release's state (step 2 runs only when something is m
 succeed. No new event: `TokenCreated` carries `creatorId = PUBLIC_CREATOR`. The entry holds no value, takes none
 (`msg.value` refused, not `payable`), and has no reentrancy surface beyond `createToken`'s: step 3 is a `staticcall`,
 and step 4 writes the record before the token's code runs (CTR-GOV-33 G-1).
+
+<a id="PWR-17"></a>**PWR-17 — The public notice** (owner 2026-12-04; `createPublicWraps` only). When the entry may use
+the kind's latest release:
+
+- **The kind's first release: at once.** If the latest release is the first release ever deployed for that kind on
+  this factory, there is no wait, whatever its `usableFrom`.
+- **A newer release: 7 days after its publication**, and never later than its `usableFrom`.
+
+Read on chain, with no clock but `block.timestamp`:
+
+| Word | What it reads |
+|---|---|
+| publication of a release | the block timestamp of its `deployTokenImplementation` transaction. The catalogue already holds it: `releaseOf(kind, version).usableFrom − noticePeriod()`, exact because the release is written with `usableFrom = block.timestamp + noticePeriod` and `noticePeriod` is written once, by `configureChain`. **No publication field is added.** |
+| 7 days | the constant `PUBLIC_NOTICE = 7 days` = 604,800 seconds |
+| the kind's first release | **one new catalogue field**, `mapping(TokenKind => uint64) _firstVersion`, appended after the last sequential state variable: `deployTokenImplementation` writes the version there when the kind has no release yet (`latestVersion(kind) == 0`), once per kind, never again. The catalogue cannot answer "is this the only release" otherwise: releases are keyed by version and not counted. |
+
+```
+version    = latestVersion(kind)
+publicFrom = version == _firstVersion[kind]
+                 ? 0
+                 : min(usableFrom, usableFrom − noticePeriod + PUBLIC_NOTICE)      // publication + min(noticePeriod, 7 days)
+block.timestamp < publicFrom  →  VersionNotYetUsable(kind, version, publicFrom)
+```
+
+The error is `createToken`'s, its third word the public time. Consequences, stated: with a `noticePeriod` of 7 days or
+less the two entries open together (but for a first release); with a longer one the public entry opens first, so a
+public wrap can be made from a release `createToken` still refuses; from a newer release's publication until its
+`publicFrom`, at most 7 days, no new public wrap of that kind is created (latest only), and existing ones are
+untouched; versions deployed out of numeric order follow the same two lines (the latest is "first" only if it was the
+first deployed). `createToken`, `createTokenUnregistered`, `createDex` and `createInstance` keep `usableFrom` unchanged.
+No view is added: a client learns the answer by simulating the call, or computes it from `releaseOf` and
+`noticePeriod()` once it has seen any earlier `ImplementationDeployed` of the kind. Measured on the sketch: **+306 B**
+of factory runtime (36,493 → 36,799), one more storage write at a kind's first release, two more reads in a creating
+call.
 
 <a id="PWR-6"></a>**PWR-6 — What the factory does not know.** The factory reads no decimals, no symbol, no feature
 bit and no pool field, and decodes nothing of `initArgs`. It knows three things: which two kinds are public, the three
@@ -280,7 +396,7 @@ rate and displayed decimals disagree; it harms the wraps of that underlying only
 <a id="PWR-11"></a>**PWR-11 — A public wrap has a pool, or is not created.** In `initialize` of kinds 3 and 5, after
 the pool's resolution (PWR-2): if `creatorId` is `pad(factory())` and the pool resolved to off, revert
 `PublicWrapNeedsPool()`. With PWR-5 step 3 this is the whole refusal of "a release without a pool": a release before
-the pool has no hook, a pool release on a chain that cannot run the pool creates no public wrap. **Why refuse:** the
+the pool has no hook, a pool release on a chain that cannot run the pool creates no public wrap. **Approved by the owner 2026-12-04.** Why: the
 address of `(underlying, kind, d)` is used once and its config never changes; a wrap created without a pool would hold
 that address for ever, and the owner ruled that the public wrap waits for the pool. A refusal costs nothing lasting:
 the address stays free for the release or chain upgrade that makes the pool possible, and any creator's own wrap of
@@ -314,8 +430,9 @@ estimate of regular + state, × 1.05, within the block gas limit
 release's `initialize` took three creations over 2^24 − 1 M, that is a finding for the owner with the numbers, not a
 reason to change the entry in place.
 
-**Size.** The entry and the view add 1,781 B to a factory with 574 B left (§2). The factory build that carries them
-needs a size lever chosen by the owner (§12 Q1); `size-baseline.json` moves only with that build and its reason.
+**Size.** The entry, the view and the public notice add 2,087 B to a factory with 574 B left (§2). The lever is
+approved (owner 2026-12-04) as a move into `OpenFactoryLib`; which move is §12 Q1. `size-baseline.json` moves only with
+that build, with old → new figures and its reason.
 
 ## 7. The node (SPECIFIED)
 
@@ -405,7 +522,13 @@ positive control beside it.
 7. Refusals, each with its named error and no state change: no release (`VersionUnknown(kind, 0)`), deprecated,
    not yet usable, kind disabled, a release without the hook (`PublicWrapUnsupported`), a hook answering malformed
    bytes, a hook reverting with data (bubbled verbatim), `msg.value ≠ 0`, an unconfigured factory.
-8. Atomicity: `initialize` reverting at `d = 6` leaves no token of `d` = 0 or 2.
+8. The public notice (PWR-17), each with `createToken` on the same release as the control: a kind's first release
+   makes public wraps in the block after its deployment while `createToken` reverts `VersionNotYetUsable`; a second
+   release with `noticePeriod` 30 days reverts `VersionNotYetUsable(kind, version, publication + 7 days)` one second
+   before that time and creates at it, while `createToken` still reverts; with `noticePeriod` 3 days the public time
+   is `usableFrom`; with `noticePeriod` 0 both open at once; a first release numbered above a later one stays "first";
+   `_firstVersion` is written once per kind (a third release leaves it).
+8b. Atomicity: `initialize` reverting at `d = 6` leaves no token of `d` = 0 or 2.
 9. Gas (PWR-13): three creations on a fresh underlying, regular under 2^24 − 1 M, both figures pinned, per kind.
 10. Size gate and the storage layout pin unchanged in slots (the entry adds no state).
 
@@ -425,7 +548,8 @@ positive control beside it.
     same bytes through `createToken` succeed with `poolOn() = false`; kind 5 with no precompile reverts
     `SelfTestFailed`.
 17. Pool `mode` (PWR-1, PWR-2): the rows PQP-2 and ZAP-2 list, including "`DEFAULT` never reverts" on every ineligible
-    case and each `CUSTOM` refusal unchanged.
+    case, each `CUSTOM` refusal unchanged, and `DEFAULT` with an auditor: pool on, `auditorLink` off. SDK: the preview
+    of that request carries `AUDITOR_BLIND_TO_POOL`, and not with `custom` + link, `off`, or no auditor.
 
 **Node, SDK, clients:** the plain row builds the vector's calldata from named fields and refuses hex; the audit and
 `guard.rs` agree in both directions; the lane sends nothing when the three exist and once under concurrency; the
@@ -453,19 +577,22 @@ refuses "official" and "safe" beside "public wrap" in SDK and client text.
 | M15 | `DEFAULT` on kinds 10–13 resolves on; `DEFAULT` on an ineligible chain reverts; `OFF` resolves on | 17 |
 | M16 | `UnderlyingConfidential` dropped for one kind | 15 |
 | M17 | node: the pre-read skipped; the row accepted on another contract kind | node tests |
+| M18 | the public notice applied to `createToken`; `usableFrom` applied to the public entry | 8 |
+| M19 | 7 days counted from `usableFrom` instead of the publication; `max` for `min`; `_firstVersion` overwritten by a later release, or never written | 8 |
 
 ## 11. Decisions made where the rulings left room
 
-Controller calls of this spec (owner: no); each is overturned by one word from the owner.
+Controller calls of this spec (owner: no) unless marked approved; each of the others is overturned by one word from
+the owner.
 
 1. **The hook is a view, `publicWrapConfig(underlying, decimals) → initArgs`,** not a second initializer and not a
    config published in the env: it reuses `initialize` and `_create` unchanged, keeps `initArgs` opaque, and lets
    anyone read the config (PWR-8).
 2. **Public creator id = `pad(factory)`** (PWR-4), salt `keccak256(abi.encode(underlying, uint8(d)))`.
-3. **The release is the kind's latest version**, with `createToken`'s checks; no fallback to an older one (PWR-5; §12
-   Q2).
+3. **The release is the kind's latest version**, no fallback to an older one (PWR-5): **approved by the owner
+   2026-12-04**, with the notice rule of PWR-17 in place of `createToken`'s.
 4. **Refuse a public wrap without a pool** (PWR-11): the entry refuses a release without the hook, the release refuses
-   a public creation whose pool resolves off.
+   a public creation whose pool resolves off: **approved by the owner 2026-12-04**.
 5. **Per-`d` impossibility is a skip (`address(0)`), a chain- or underlying-level impossibility a revert** (PWR-5,
    PWR-10).
 6. **`PQZ` without the precompile reverts with the existing `SelfTestFailed`** (or `VersionUnknown` with no release),
@@ -478,31 +605,10 @@ Controller calls of this spec (owner: no); each is overturned by one word from t
 
 ## 12. Open questions for the owner
 
-1. **The size lever for `OpenFactory`.** Needed: 1,207 B to reach the T-1 line, and the levers note treats a margin
-   under about 1 KB as no margin, so about 2.2 KB for a real one. Measured on the sketch (§2) and by deletion:
+Answered 2026-12-04 and written in above: the size lever (approved; the pick is Q1), the release and its notice
+(PWR-5, PWR-17), the refusal of a public wrap without a pool (PWR-11), and `DEFAULT` on a token with an auditor (kept
+as specified, with the blind spot stated: PWR-2).
 
-   | Lever (`research/evm-size-levers.md`) | Frees in `OpenFactory` | Note |
-   |---|---:|---|
-   | 1, on the new code: the config fetch and the address arithmetic in `OpenFactoryLib` | −45 B (it grows) | measured; the DELEGATECALL stubs cost more than the bodies |
-   | 1, existing view-only checks into `OpenFactoryLib`: the generic release checks (`_checkRelease`, `_factoryInfo`, `_supports`) | ≤ 807 B | by deletion, before a stub of about 100–200 B |
-   | 1, the same for `_checkModules` | ≤ 757 B | by deletion, before its stub |
-   | 1, the same for `_checkImplementation` | ≤ 354 B | by deletion, before its stub |
-   | 1, the three together | ≤ 1,918 B, about 1.3–1.6 KB after stubs | fits by 0.1–0.4 KB: no margin |
-   | 1, the creation engine (`_create`, `_instance`, `_index`) in a library with storage pointers | not measured | the largest single block; DELEGATECALL storage, the event's emitter and the `LinkClosure` pins to check |
-   | 2, shared guard body | 0 | the factory has no repeated guard of size |
-   | 3, views behind `fallback` | — | refused by ARCH-POS-29 |
-   | 4, `optimizer_runs` 50 | about 1 KB on a token (−974 B measured there) | moves every gas pin of the repository |
-   | 5, `via_ir` | not measured for the factory | the build does not fit the memory cap |
-
-   The owner's standing word of 2026-12-02 lets `OpenFactory` move code into `OpenFactoryLib` when needed. Which rows,
-   and whether a margin of 0.1–0.4 KB is acceptable or the creation engine moves too, is asked here.
-2. **During a notice period.** The entry uses the kind's latest release, so from a new release's deployment until its
-   `usableFrom` (up to 30 days) no new public wrap of that kind can be created; existing ones are untouched. Accept
-   (as specified), or let the entry fall back to the newest usable release (one stored version per kind, about 150 B
-   more and one more rule)?
-3. **`DEFAULT` on a token with an auditor.** As ruled, state 0 turns the pool on for kinds 2–5 whenever eligible; on a
-   token created with an auditor the default pool then runs without the auditor link. Confirm, or should `DEFAULT`
-   resolve to off when `auditorMode ≠ NONE` (the creator then opts in with `CUSTOM` and chooses the link)?
-4. **A public wrap where the pool cannot run** (PWR-11): refused here, so that the one address is not spent on a wrap
-   without a pool. The alternative is to create it without a pool (`n2816-kmax65536` chains and Zether chains without
-   the pool verifier set would then have public wraps, for ever pool-less). Confirm the refusal.
+1. **Which library move.** §2 has the numbers: (a) the creation engine, 35,342 B, 56 B over the line; (b) the three
+   view-only checks, 35,224 B, 62 B under; (a) + (b), 33,213 B, 2,073 B under, `OpenFactoryLib` 9,344 B, `createToken`
+   +7,900 gas, `createPublicWraps` +16,100 to +16,600. Recommended: **(a) + (b)**.

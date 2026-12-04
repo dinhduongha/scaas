@@ -4252,7 +4252,10 @@ and 4 / 5 (PQZ) only; the regulated kinds 10–13 stay opt-in (`DEFAULT` resolve
 **PQZ eligibility:** the PQZ precompile (`PRECOMPILE` mode, with the precompile's pool self-test passing), a set other
 than `n2816-kmax65536`, and a release that publishes the pool verifier set. **Zether eligibility:** the release
 publishes its pool verifier set, on a chain where Zether runs. On a token or chain that is not eligible `DEFAULT`
-resolves to off and never reverts; `CUSTOM` keeps the refusals the pool specs had for `enabled = true`
+resolves to off and never reverts. **An auditor does not change the resolution:** on a token with `auditorMode ≠ NONE`
+`DEFAULT` turns the pool on with the auditor link off, so the auditor is blind across pool withdrawals (it cannot link
+a deposit to the withdrawal that spends it); a creator who wants no blind spot chooses `CUSTOM` and sets `auditorLink`.
+`CUSTOM` keeps the refusals the pool specs had for `enabled = true`
 (`PoolConfigInvalid`, `PoolUnsupportedSet`, `PoolUnsupportedOnThisChain`, `VerifierUnsupportedOnThisChain`). The
 resolution happens once, at `initialize`, and is immutable; a token created before the pool release never gets a pool.
 The exact checks are PQP-1 / PQP-2 of
@@ -4269,7 +4272,9 @@ the chain cannot run the pool would make one config valid on some chains only.
 **Source.** Owner ruling 2026-12-04: the pool is on by default when the token is eligible, on kinds 2 / 3 and 4 / 5,
 the regulated kinds 10–13 opt-in; three states 0 default, 1 the creator's own parameters, 2 off; the two eligibility
 lists above; a token created before the pool release never gets a pool; on an ineligible chain state 0 resolves to off
-and never reverts; state 1 keeps the existing refusals.
+and never reverts; state 1 keeps the existing refusals. 2026-12-04, on the spec's question: state 0 on a token with an
+auditor stays as specified, the pool on and the auditor link off; the blind spot is stated in the pool specs and shown
+by a wallet that creates such a token.
 
 <a id="CTR-GOV-21"></a>
 ### CTR-GOV-21 — TAX: bit 23, the regulated kinds, any holder, granted with the issuer seat, not delay-relaxed
@@ -5389,6 +5394,15 @@ is `NORMAL`), and one view, `publicWraps(address underlying) returns (address[6]
   `shieldScale = 1`, the pool at state 0 of [ARCH-POS-38](#ARCH-POS-38)), so the factory entry is unchanged by the pool
   release and by any later one.
 - **Addresses.** CREATE3, one per `(underlying, kind, d)`, under the public creator id.
+- **Which release, and when.** The kind's latest release only; the caller chooses none and there is no fallback to an
+  older one. The entry has its own notice, in place of `createToken`'s `usableFrom`: the kind's first release is usable
+  at once; a newer release 7 days after its publication (the block timestamp of its deployment, read as `usableFrom −
+  noticePeriod`), and never later than its `usableFrom`. One catalogue field is added for it, the kind's first version.
+  `createToken`'s `usableFrom` is unchanged.
+- **A public wrap has a pool.** A public creation whose pool would resolve to off reverts `PublicWrapNeedsPool`, and a
+  release that predates the pool is refused by the entry: the one address is not spent on a wrap without a pool.
+- **Size.** The entry does not fit `OpenFactory`'s size line; the lever is a move of factory code into its linked
+  library `OpenFactoryLib` (owner 2026-12-02: the factory may move code into, or split, that library when needed).
 - **The read.** `publicWraps` answers in the fixed order `[Zether d = 0, d = 2, d = 6, PQZ d = 0, d = 2, d = 6]`;
   `address(0)` means not created, or not possible on this chain. It returns no predicted address (`predictAddress`
   exists). It is [CTR-TOK-16](#ctr-tok-16--getwrapper-keyed-by-creator-and-underlying)'s provenance lookup, "the wrap the
@@ -5398,7 +5412,7 @@ is `NORMAL`), and one view, `publicWraps(address underlying) returns (address[6]
   wrapped kind; built apart, plan task T2d on branch `core-l0-t2`).
 
 The public creator id, the release-side hook, the refusals, the gas and size figures and the layers are in
-[the public-wraps spec](superpowers/specs/2026-12-04-public-wraps.md) (rules PWR-1 … PWR-16).
+[the public-wraps spec](superpowers/specs/2026-12-04-public-wraps.md) (rules PWR-1 … PWR-17).
 **Status.** SPECIFIED; nothing built. It waits for the pool releases (owner 2026-12-02).
 **Why.** Without it every wallet makes its own wrap of the same stablecoin and each anonymity set is one wallet's
 users; one address per `(underlying, kind, d)` that nobody administers lets every wallet meet in the same token. The
@@ -5414,7 +5428,10 @@ lockedFeatures = 0x20001`; the rate `10^(D − d)`, not 1:1; the public wrap wai
 and its enum as above (one call, three decimals, an existing wrap skipped, `PQZ` without the precompile a named revert,
 no `OFFCHAIN` public PQZ wrap, the entry never encodes `TokenConfig`, CREATE3 under the public creator id); the read as
 above (six addresses in the fixed order, `address(0)`, no predicted address); the names `createPublicWraps` and
-`publicWraps`, final, stating provenance only and never "safe" or "official".
+`publicWraps`, final, stating provenance only and never "safe" or "official". 2026-12-04, on the spec's open questions:
+the size lever approved, as a move into `OpenFactoryLib`, the two candidate moves to be measured before the pick; the
+latest release only, with the notice rule above (first release at once, a newer one 7 days after publication, for
+`createPublicWraps` only); the refusal of a public wrap without a pool approved.
 
 ### CTR-TOK-80 — No EOA approve lockdown
 - old: R4 · status: superseded · owner: no · date: 2026-10-03 · normative: — · superseded-by: CTR-TOK-01

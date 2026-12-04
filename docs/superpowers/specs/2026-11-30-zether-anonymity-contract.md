@@ -67,8 +67,12 @@ exists only where Zether runs, CTR-ZTH-52). An eligible token gets the pool with
 spec's defaults (no denominations, `ragequitMode` `LINEAGE`, no auditor link, `associationMode` `ALL`, no ASP,
 `depositProofSystem` `CP_PLONK_KZG`). A token that is not eligible (kinds 10 / 11, a release or chain with no pool
 verifier set published, a set that does not run here) gets no pool: `DEFAULT` resolves to off and **never reverts**, on
-every chain alike. An auditor on the token does not change the resolution (the link stays off, ZAP-40's default); a
-creator who wants the pool off or the link on says so with `OFF` or `CUSTOM`. Creation vectors: `DEFAULT` on kinds 2 /
+every chain alike. **An auditor on the token does not change the
+resolution** (owner 2026-12-04): with `auditorMode ≠ NONE`, `DEFAULT` still turns the pool on, with the auditor link
+off (ZAP-40's default). The auditor then has a blind spot: it cannot link a pool deposit to the withdrawal that spends
+it, so value that passes through the pool leaves its view. A creator who wants no blind spot chooses `CUSTOM` and sets
+`auditorLink`, or `OFF`; a wallet that creates a token with an auditor shows this before the creator signs
+([public-wraps spec](2026-12-04-public-wraps.md) §3). Creation vectors: `DEFAULT` on kinds 2 /
 3 eligible (pool on) and without a published pool verifier set (accepted, `poolOn()` false); `DEFAULT` on kinds 10 / 11
 (accepted, off); `OFF` on kinds 2, 3, 10, 11 accepted; `DEFAULT` or `OFF` with one non-zero field refused; `mode = 3`
 refused.

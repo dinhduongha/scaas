@@ -70,8 +70,12 @@ gets the pool with the all-zero fields, which are this spec's defaults (`hashMat
 `ragequitMode` `LINEAGE`, `associationMode` `ALL`, no ASP, no auditor link, no denominations, `maxFee` 0), and the form
 of PQP-3 those give. A token that is not eligible (an `OFFCHAIN` token, kinds 12 / 13, `n2816-kmax65536`, a chain
 without the PQZ precompile or whose self-test fails) gets no pool: `DEFAULT` resolves to off and **never reverts**, on
-every chain alike. An auditor on the token does not change the resolution (the link stays off, PQP-36's default); a
-creator who wants the pool off or the link on says so with `OFF` or `CUSTOM`. **`CUSTOM` (1), the creator's own
+every chain alike. **An auditor on the token does not change the
+resolution** (owner 2026-12-04): with `auditorMode ≠ NONE`, `DEFAULT` still turns the pool on, with the auditor link
+off (PQP-36's default). The auditor then has a blind spot: it cannot link a pool deposit to the withdrawal that spends
+it, so value that passes through the pool leaves its view. A creator who wants no blind spot chooses `CUSTOM` and sets
+`auditorLink`, or `OFF`; a wallet that creates a token with an auditor shows this before the creator signs
+([public-wraps spec](2026-12-04-public-wraps.md) §3). **`CUSTOM` (1), the creator's own
 fields**, with the refusals this rule had for `enabled = true`: `hashMatrix > 1`; `hashKind ≠ 0`; `ragequitMode > 1`;
 `associationMode > 2`; `CHAIN_DERIVED` on kinds 4 / 5 (no freeze to admit or exclude by); `CHAIN_DERIVED` with
 `ragequitMode = LINEAGE` (reported as field 4; owner 2026-12-01, review A-2: the label's depositor always has an exit;
