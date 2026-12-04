@@ -4261,7 +4261,9 @@ chain's precompiles answer correctly; a faulty precompile is outside the threat 
 whose precompile answers wrongly breaks everything else as well, so no rule guards against one, and on a compliant
 chain a starved refusal call of a support probe fails exactly as a real refusal does. The Zether probe floor
 `probeGas()` is therefore the least gas at which the probe completes on a supporting chain, found by bisection; the
-guards that stay cover a missing precompile and gas. `OFF` is accepted wherever
+guards that stay cover a missing precompile and gas; inside the Zether probe a must-succeed call that fails reverts
+`ProbeGasLow`, as op 13 does, so a chain that prices those calls above the bisection's does not read as "not
+eligible". `OFF` is accepted wherever
 the kind's own field exists, also on a release that does not build that kind's pool. An eligible token
 builds its pool as `CUSTOM` would, so a broken environment still reverts (`PoolSinkKeyMismatch`). The set condition is
 read from the set's own flag (`PqzSet.HAS_POOL`). **An auditor does not change the resolution:** on a token with `auditorMode ≠ NONE`
@@ -4297,7 +4299,9 @@ the regulated kinds 10–13 opt-in; three states 0 default, 1 the creator's own 
 lists above; a token created before the pool release never gets a pool; on an ineligible chain state 0 resolves to off
 and never reverts; state 1 keeps the existing refusals. 2026-12-04, on the spec's question: state 0 on a token with an
 auditor stays as specified, the pool on and the auditor link off; the blind spot is stated in the pool specs and shown
-by a wallet that creates such a token.
+by a wallet that creates such a token. 2026-12-04, on the probe-floor row of the third spec review: the chain's
+precompiles are assumed to answer correctly, a faulty precompile is outside the threat model, and no per-call floor
+is added to the Zether probe.
 
 <a id="CTR-GOV-21"></a>
 ### CTR-GOV-21 — TAX: bit 23, the regulated kinds, any holder, granted with the issuer seat, not delay-relaxed
@@ -5425,19 +5429,18 @@ is `NORMAL`), and one view, `publicWraps(address underlying) returns (address[6]
   gas limit at or under 2^24 and on a chain without EIP-8037, and the check cannot see a reservoir); a test of the
   release re-derives it by a named procedure (a test-only release with reserve 0, an underlying with one possible
   place, the offset from the call to the check measured), with a lower bound only, at the costliest recorded schedule
-  of the release's set. A reserve above 2^24 means no
+  of the release's set. The constant is a literal of the release's source, per set by `PqzSet.NAME`, never a set
+  parameter: an ordinary gas pin. A reserve above 2^24 means no
   public wrap of the kind on that chain and goes to the owner with the numbers. The SDK, a wallet and the node lane
   repeat the call until a simulated call reverts `PublicWrapsComplete` or the kind's three places are set (PWR-5,
   PWR-13). **Relay:** the
   entry may be the inner call of `RelayFeeRouter.relay`, beside the node's direct unsigned row (an operator flag,
   default off). `relay` reverts as a whole on an inner failure, so a replay after completion, or a relay with too
-  little gas, takes no fee. On the node that form is always priced (the fee covers the quote at the limit sent); a fee
-  of 0 runs only as a sponsored job, behind a lane flag that is off by default. The entry cannot know that a fee leg
-  follows it, so the lane, holding the signature, simulates `relay` for `k` = the number missing down to 1 creations
-  and sends the largest `k` that succeeds; if none does it refuses by name (`PUBLIC_WRAP_RELAY_LIMIT`). The order is:
-  the client signs, the node simulates, the node sends. What remains: the relayer chooses the gas, so one paid
-  signature may buy one to three creations; the SDK signs by default the quote for one creation and signs again per
-  send with a fresh nonce. "Done"
+  little gas, takes no fee. On the node that form follows the generic relay-fee flow, with no rule of its own: the lane
+  estimates the signed `relay` (one creation plus the fee leg), quotes the fee at that limit and sends once, and the
+  client signs again for the next creation; a fee of 0 follows the node's generic fee-0 policy; sponsoring is the
+  direct unsigned row. The client signs, then simulates, then hands over. What remains: the relayer chooses the gas, so one paid
+  signature may buy one to three creations; the SDK signs the node's quote and signs again per send. "Done"
   for the SDK and the node: the simulated call reverts `PublicWrapsComplete`, or `publicWraps` is complete. `PQZ` on a chain without the PQZ precompile reverts with a
   named error; there is no `OFFCHAIN` public PQZ wrap. A public PQZ wrap is PQZL: a public creation whose proof system
   is not the release's `PqzSet.PQZL_ID` reverts `PublicWrapNeedsPqzl()`. A PQ UA's signatures still work on the public side of the Zether
@@ -5532,7 +5535,10 @@ reserve holds regular plus state gas, measured with no reservoir; the relay form
 only as a sponsored job behind a lane flag (default off), its limit found by the lane's simulation of `relay` for `k`
 = missing … 1, in the order sign, simulate, send; a public PQZ creation requires the release's PQZL id. 2026-12-04:
 a faulty precompile is outside the threat model, so the Zether probe floor stays the bisected one and no per-call
-floor is added.
+floor is added. 2026-12-04, controller call on the fourth spec review, under the owner's rule of 2026-12-01 (a
+mechanism that does not converge in review is removed): the relay form of `createPublicWraps` has no rule of its own
+on the node; the `k` search, its named refusal, the always-priced rule and the sponsored-fee flag of the third review
+are removed; the owner's residue (one to three creations per paid signature) stands.
 
 ### CTR-TOK-80 — No EOA approve lockdown
 - old: R4 · status: superseded · owner: no · date: 2026-10-03 · normative: — · superseded-by: CTR-TOK-01

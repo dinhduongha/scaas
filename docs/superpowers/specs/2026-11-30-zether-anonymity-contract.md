@@ -84,15 +84,18 @@ fixed-stipend probe that got less than its stipend). So: the pool verifier set's
 answers `false` because of gas, it reverts `ProbeGasLow(uint256 gasLeft)` (the factory's error, one selector) where it
 has less than the gas of its whole probe; and the token calls it only with that gas, else `ProbeGasLow`. **The figure
 has a source** (review round 2): the verifier set declares it as a constant view, `probeGas()`, the least gas with
-which the probe completes on a supporting chain, found by bisection, plus 10 %, pinned by a test that re-derives it
+which the probe answers `true` on a supporting chain, found by bisection, plus 10 %, pinned by a test that re-derives it
 on a test twin of the set whose floor is 0; the token reads it there by an ordinary call, whose failure reverts and is
 never taken as "no pool verifier set". In `DEFAULT` and in `CUSTOM` alike a probe call that fails, or answers anything
 but one word, is `ProbeGasLow`, never "off" and never `VerifierUnsupportedOnThisChain` (today's `ZetherLib` folds a
 failed call into "unsupported"). With the whole gas present, `false` is the chain's answer. **Accepted assumption: the
 chain's precompiles answer correctly; a faulty precompile is outside the threat model** (owner 2026-12-04,
 [ARCH-POS-38](../../decisions.md#ARCH-POS-38)): the floor does not give each refusal call (ZAP-37) its own stipend,
-since on a compliant chain a starved refusal call fails exactly as a real refusal does. Test: over every gas limit, a `DEFAULT` creation on an
-eligible chain reverts or gives `poolOn() = true`, directly and relayed; mutant: the floor removed.
+since on a compliant chain a starved refusal call fails exactly as a real refusal does. **A must-succeed call of the
+probe that fails reverts `ProbeGasLow`** (public-wraps review round 4), as op 13 does in the PQZ design: a compliant
+chain that prices EIP-2537 above the bisection's chain would otherwise starve it into `false`. A missing precompile
+still answers `false` (the call succeeds with no data). Test: over every gas limit, a `DEFAULT` creation on an
+eligible chain reverts or gives `poolOn() = true`, directly and relayed; mutants: the floor removed; a failed must-succeed call read as `false`; today's low-gas `return false` kept.
 **An auditor on the token does not change the
 resolution** (owner 2026-12-04): with `auditorMode ≠ NONE`, `DEFAULT` still turns the pool on, with the auditor link
 off (ZAP-40's default). The auditor then has a blind spot: it cannot link a pool deposit to the withdrawal that spends
@@ -188,8 +191,9 @@ LegoGroth16's phase 2 runs stays a cryptography-review item (ZAP-43). Keys from 
 never under `src/`. **How the entries reach their verifiers** (review B-5; build order (b), owner 2026-12-01): the pool
 body calls its verifiers through the implementation's verifier references, as the transfer and burn verifiers are
 (CTR-ZTH-20: the release's verifier set fixed at deployment); `POOL_KEY_DIGESTS` belong to that verifier set, not to the
-token; on a chain or release with no pool verifier set published, `mode = CUSTOM` reverts
-`VerifierUnsupportedOnThisChain` and `mode = DEFAULT` resolves to off (ZAP-2). `initialize` recomputes the `sha256` of the token's own keys, four (the public- and
+token; on a chain where the published pool verifier set's probe answers `false`, `mode = CUSTOM` reverts
+`VerifierUnsupportedOnThisChain`; on a release with no pool verifier set it reverts `ConfigFieldForOtherKind` (ZAP-1);
+`mode = DEFAULT` resolves to off in both (ZAP-2). `initialize` recomputes the `sha256` of the token's own keys, four (the public- and
 the hidden-amount withdraw of its options, the ragequit of its `ragequitMode`, the deposit of its
 `depositProofSystem`; R2-B-4), over the key words the library serves (a few thousand gas per key) and compares each
 with its digest, so the contract, not the library's report, is the check.
