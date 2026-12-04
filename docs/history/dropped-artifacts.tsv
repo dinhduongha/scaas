@@ -1329,3 +1329,5 @@ account/src/lib.rs:75-78	obsolete	an as-built line of the TTL gap; the contract 
 amount <= 0	superseded	the positive-amount pay rule, withdrawn by the owner 2026-12-03 (a 0-unit pay is valid): networks/soroban.md#NET-SOR-09
 Error::NonPositiveAmount	superseded	the positive-amount pay rule, withdrawn by the owner 2026-12-03 (a 0-unit pay is valid): networks/soroban.md#NET-SOR-09
 amount ≤ 0	superseded	the positive-amount pay rule, withdrawn by the owner 2026-12-03 (a 0-unit pay is valid): networks/soroban.md#NET-SOR-09
+verified": false	superseded	zether-read-balance output field, replaced by "source" (rpc / cache / cache+rpc) when the reader stopped decrypting a ciphertext it did not rebuild (ARCH-POS-13, no-decryption-oracle spec §4.2, core L0 2026-12-02): contracts/zether.md (zether-read-balance paragraph)
+verified": null	superseded	the pasted-ciphertext result of zether-read-balance; a pasted --ct exists only under the hazmat test feature, "source": "pasted" (ARCH-POS-13, no-decryption-oracle spec §4.2, core L0 2026-12-02): contracts/zether.md (zether-read-balance paragraph)
