@@ -5407,8 +5407,10 @@ is `NORMAL`), and one view, `publicWraps(address underlying) returns (address[6]
   zero only where no wrap of that `d` is possible for the underlying, or where the call stopped for gas before it.
 - **As many as the gas allows** (it replaces "one call makes the three"). Before each creation the entry compares
   `gasleft()` with a fixed reserve of the kind, a named constant; if the gas is short it stops and returns, and it
-  never reverts for lack of gas between two creations. A call that creates none while some are missing reverts with a
-  named error (`PublicWrapGasLow`). Zether and PQZ follow the same rule; for Zether one call normally creates the
+  never reverts for lack of gas between two creations. **A call that creates nothing reverts, whatever the reason:**
+  `PublicWrapGasLow(reserve)` when wraps are missing and the gas stopped it, `PublicWrapsComplete()` when nothing can
+  be created (every wrap exists, or the remaining ones are impossible for the underlying: `D < d`, `D − d > 28`).
+  Skipping a `d` inside a call that creates at least one stays. Zether and PQZ follow the same rule; for Zether one call normally creates the
   three. **The reserve is the release's:** the constant `PUBLIC_WRAP_GAS` of each kind 3 / 5 release, served by its
   view `publicWrapGas()` and read by the factory in the call, so the pool release and every later one change it with
   no factory change. It is the least gas, at the entry's check, with which one public creation of that release
@@ -5417,10 +5419,12 @@ is `NORMAL`), and one view, `publicWraps(address underlying) returns (address[6]
   only, the state gas being the sender's reservoir; a test of the release re-derives it. A reserve above 2^24 means no
   public wrap of the kind on that chain and goes to the owner with the numbers. The SDK, a wallet and the node lane
   repeat the call until a simulated call returns what `publicWraps` already answers (PWR-5, PWR-13). **Relay:** the
-  node relays it only as the direct unsigned call behind an operator flag, default off; it is not accepted as a relay
-  fee's inner call, which does not converge under this rule (one fee is one transaction, and the relayer's gas limit
-  would decide how many wraps a fee buys). The entry is not an `mtx*`, so the rule that every `mtx*` is relayable does
-  not reach it; anyone sends it as its own transaction. `PQZ` on a chain without the PQZ precompile reverts with a
+  entry may be the inner call of `RelayFeeRouter.relay`, with any fee including 0, beside the node's direct unsigned
+  row (an operator flag, default off). `relay` reverts as a whole on an inner failure, so a replay after completion,
+  or a relay with too little gas, takes no fee. What remains: the relayer chooses the gas, so one paid signature may
+  buy one to three creations; the SDK signs a fee sized for one creation's reserve per signature (0 where the lane
+  sponsors), signs again per send with a fresh nonce, and simulates at the relayer's quoted gas before signing. "Done"
+  for the SDK and the node: the simulated call reverts `PublicWrapsComplete`, or `publicWraps` is complete. `PQZ` on a chain without the PQZ precompile reverts with a
   named error; there is no `OFFCHAIN` public PQZ wrap. A PQ UA's signatures still work on the public side of the Zether
   wrap; that wrap's confidential side is classical ([CTR-ZTH-51](contracts/zether.md#CTR-ZTH-51)).
 - **The config is the release's.** The entry never encodes `TokenConfig`: the token release builds its own public
@@ -5501,7 +5505,12 @@ the uncreated ones; it never reverts for lack of gas between creations; Zether a
 Zether one call normally does all three; a call that creates zero wraps while some are missing reverts with a named
 error; the SDK, the wallet and the node lane repeat the call until `publicWraps` equals the simulated final state. The
 reserve read from the release is the spec's choice among the ways to set it (the one that survives the pool release
-with no factory change).
+with no factory change). 2026-12-04, on the relay row of the second spec review (which had removed the relay-fee
+path): the relay path stays open, `createPublicWraps` may be the inner call of `RelayFeeRouter.relay` with any fee
+including 0, beside the direct unsigned row; a call that creates nothing reverts whatever the reason, with
+`PublicWrapGasLow(reserve)` when wraps are missing and the gas stopped it and a new named error when nothing is
+creatable, so a replay after completion takes no fee; per-`d` skipping inside a call that creates at least one stays;
+the relayer choosing the gas is the stated residue, with the SDK's three duties above.
 
 ### CTR-TOK-80 — No EOA approve lockdown
 - old: R4 · status: superseded · owner: no · date: 2026-10-03 · normative: — · superseded-by: CTR-TOK-01
