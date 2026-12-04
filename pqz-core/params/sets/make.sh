@@ -66,7 +66,7 @@ tool() {
 }
 # the pinned commit of each tool (the records name these: LE_COMMIT / LK_COMMIT of e_s1, codegen.txt's LaZer line)
 pin() { case $1 in lk) echo 0a9caf8bf0f80097724e0c6147194c52c6b90f86 ;; le) echo 53da5982597709ba0fdf94ea37a84d822310fd84 ;;
-    lz) echo 3330e487228f633eceb322807b13a596b516770f ;; esac; }
+lz) echo 3330e487228f633eceb322807b13a596b516770f ;; esac }
 # a PQZ_TOOLS checkout (core-l0 PQP-5): at its pin and clean, else refused, so a record never names a pin its run did not
 # use; the step's output names the override (path-free: the tool and its commit)
 tools() {
