@@ -53,6 +53,8 @@ MUTANTS = [
      "fee_file_load_and_refusals"),
     ("conversion_off", [(C, "    r.rate.filter(|_| r.convert)", "    r.rate.filter(|_| false)")], CONV,
      "ua_relay_fee_converts_through_the_fee_table"),
+    ("derived_no_rate_accepted", [("scaas-node/src/guard.rs", "    if c.derived\n", "    if false\n")], CONV,
+     "a derived payer on a token with no rate"),
     ("rate_strict", [(C, "U256::from(amount) * U256::from(self.units) >= U256::from(quote) * U256::from(self.per)",
                       "U256::from(amount) * U256::from(self.units) > U256::from(quote) * U256::from(self.per)")], CONV,
      "panicked"),

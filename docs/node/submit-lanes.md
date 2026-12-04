@@ -788,8 +788,8 @@ of a contract signer's job is per job: `guard::erc1271_floor(len)` = 21,000 + 64
 CALL gas of a `SmartKeyAccount`-signed `mtxExecute`, two frames below the token after the split) + 10 %, 512,603 at zero calldata (446,904 / 512,594 before the ERC-7739 signature, B P3-2);
 an anvil run sends exactly that gas and it settles. EVM payers are ids since the `ua*` / `mtx*` merge (node-ua-jobs 2026-10-30; one `relay` on ids): it takes the same
 checks, and after the simulation, on a token whose rule converts, the fee × its `rate` must reach the quote (the gas limit
-× the job's fee ceiling, 2 × its first max fee per gas, + 2 × the OP-stack L1 data fee; the same for a native and a derived
-payer; below it the job is requeued). A priced job's
+× the job's fee ceiling, 2 × its first max fee per gas, + 2 × the OP-stack L1 data fee; below it the job is requeued; a derived
+payer on a token that resolves to no rate is refused, as before NODE-JOB-37). A priced job's
 replacements never sign above its ceiling (fix 1, review I1), a restart re-checks it at its tracked max fee, and while a
 relay-fee job of a payer is in flight no other job of that payer on that token is signed, nor the reverse (`SUBJECT_HELD`,
 review I2); `ua_metatx` jobs run as `metatx` jobs on the UA ledger (`mtxNonce(bytes32 from, batch)`, the UA digests). A TON relay-fee job tracks the escrow (pending, funded, released or refunded)

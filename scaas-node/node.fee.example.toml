@@ -43,7 +43,9 @@
 # Old keys (relay_fee.min_amount, min_wei_value, min_ton_value, min_lamports_value, min_yocto_value,
 # min_microalgo_value) are refused at load (RELAY_FEE_OLD_KEY).
 
-# EVM (the chain needs params.relay_fee.router in node.toml; fee tables without it are a startup error):
+# EVM (the chain needs params.relay_fee.router in node.toml; fee tables without it are a startup error). A derived
+# payer (a UA, PQ kinds included) on a token that resolves to no rate (its table, else default; no fee file too) is
+# refused RELAY_FEE_REFUSED: its verify gas depends on its kind. Give such tokens a rate.
 # ["evm:22779".relay_fee."0x<token>"]
 # enabled = true
 # charge = true

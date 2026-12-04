@@ -9208,7 +9208,9 @@ address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes3
         }
         .abi_encode();
         assert!(check(&other).unwrap_err().starts_with("TOKEN_NOT_SERVED"));
-        // on the lane: no table ⇒ no conversion; then exactly the quote passes, one wei less does not
+        // on the lane: a derived payer whose token resolves to no rate is refused before any signature (owner 2026-12-04,
+        // NODE-JOB-37: with no fee file, and with a `default` without a rate); then exactly the quote passes, one wei less
+        // does not
         let price = |p: u128| vec![rate_table(&p.to_string())];
         let go = |data: Vec<u8>, more: Vec<(String, toml::Value)>| async move {
             outcomes(Evm::default(), vec![call_job(9, ROUTER, data)], move |c| {
@@ -9216,12 +9218,20 @@ address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes3
             })
             .await
         };
-        let (r, _) = go(ua_relay_data(open, 1_000), vec![]).await;
-        assert_eq!(
-            states_of(&r),
-            ["signed", "broadcast"],
-            "no table, no conversion: {r:?}"
-        );
+        let no_rate_default: toml::Table = toml::from_str("charge = true\nmin_amount = 1").unwrap();
+        for more in [
+            vec![],
+            vec![("default".to_string(), toml::Value::Table(no_rate_default))],
+        ] {
+            let (r, rpc) = go(ua_relay_data(open, 1_000), more).await;
+            assert!(
+                r[0].0 == "dead"
+                    && r[0].1.starts_with("RELAY_FEE_REFUSED")
+                    && r[0].1.contains("no rate"),
+                "a derived payer on a token with no rate: {r:?}"
+            );
+            assert!(rpc.lock().unwrap().sent.is_empty());
+        }
         let (r, rpc) = go(ua_relay_data(open, 1_000), price(u128::MAX / 1_000)).await;
         assert_eq!(states_of(&r), ["signed", "broadcast"], "{r:?}");
         let (gas, fee, sel) = {
@@ -9250,7 +9260,7 @@ address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes3
             rpc.lock().unwrap().sent.is_empty(),
             "nothing sent below the quote"
         );
-        // a native payer: the same rule
+        // a native payer: no rate ⇒ no conversion, relayed; a rate ⇒ the same quote
         let (r, _) = go(relay_data(ROUTER, 1_000), vec![]).await;
         assert_eq!(states_of(&r), ["signed", "broadcast"], "{r:?}");
         let (r, _) = go(relay_data(ROUTER, 1_000), price((quote - 1) / 1_000)).await;

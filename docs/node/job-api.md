@@ -178,9 +178,10 @@ Payload by kind:
   of the moment: a retry, never a kill). Every replacement of a stuck send stays at or under the ceiling; at it the lane
   waits, and an expired job's nonce is gap-filled at the operator's cap (the gap-fill runs no job). After a restart a tracked
   priced job is re-checked at its tracked transaction's max fee (now its ceiling) before it is ever re-signed; uncovered,
-  unknown, or on an OP-stack chain ⇒ gap-fill only. The same rule for a native and a derived payer: no conversion (no
-  table, `default` without it, or `convert = false`) ⇒ no check, also for a derived payer whose verify gas depends on its
-  kind (owner 2026-12-04; before, a derived payer on a token without a price was refused). A sponsored fee (bound elsewhere)
+  unknown, or on an OP-stack chain ⇒ gap-fill only. No conversion (no table, `default` without it, or `convert = false`)
+  ⇒ no check for a native payer. A derived payer (a UA, PQ kinds included) whose token resolves to no `rate` (token table,
+  else `default`, with no fee file too) is refused `RELAY_FEE_REFUSED`, terminal: its verify gas depends on its kind (owner
+  2026-12-04, kept until per-job fee enforcement is built). A sponsored fee (bound elsewhere)
   is not priced. The generic lane runner
   (Hedera) refuses a priced job on an OP-stack chain (it signs once and does not price the L1 fee).
 - *EVM, the payer is held* (review I2). While a relay-fee job of payer S (its id) is in
@@ -221,7 +222,7 @@ Payload by kind:
   resend term; a refused group costs nothing. There is no refund, so `op_consumed` answers for every job kind.
 - *Job errors:* `CALL_TARGET_REFUSED` (not the configured router), `TOKEN_NOT_SERVED`, `RELAY_FEE_SHAPE` (the payee is the executor;
   the `RelayFee` struct signs everything else), `RELAY_FEE_REFUSED` (bound elsewhere; EVM: below the quote at the token's
-  `rate` (retried), or an OP-stack chain whose oracle does not answer),
+  `rate` (retried), a derived payer on a token that resolves to no `rate`, or an OP-stack chain whose oracle does not answer),
   `SUBJECT_HELD` (EVM: retried), `PAYEE_REFUSED` (EVM: a `UAMetaTransfer` to the
   relay-fee router or its executor), `PAY_META_SHAPE`, `PAY_META_MISMATCH`, `PAY_META_TOO_LONG` (EVM, above),
   `FEATURE_UNSUPPORTED` (EVM: a derived side while the token's UA ledger is off), `BAD_PAYLOAD`; TON also
@@ -272,7 +273,9 @@ per-function entries **PLANNED**. **UNAUDITED.**
   id grammar admits the word.
 - *Enforced today.* Only the conversion: after the family's quote, a relay fee that reaches this lane on a token whose rule
   (token table, else `default`) sets `convert = true` must cover the quote at its `rate` (EVM, NEAR, TON, Solana first-use
-  rent, Algorand); no conversion ⇒ no check. A function entry's `convert` is PLANNED like the rest of the function rules.
+  rent, Algorand); no conversion ⇒ no check, except on EVM: a derived payer whose token resolves to no `rate` is refused
+  `RELAY_FEE_REFUSED` (owner 2026-12-04, until per-job fee enforcement is built). A function entry's `convert` is PLANNED
+  like the rest of the function rules.
 - *Refusals at load, by name.* `RELAY_FEE_OLD_KEY` (`relay_fee.min_amount`, `min_wei_value`, `min_ton_value`,
   `min_lamports_value`, `min_yocto_value`, `min_microalgo_value`: the shape before this rule), `FEE_KEY_IN_NODE_TOML` (a
   token or `default` table in `node.toml`), `FEE_FILE_MISSING` (the named file cannot be read), `FEE_FILE_UNKNOWN_CHAIN` (a
