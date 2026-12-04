@@ -1344,8 +1344,8 @@ class Native(unittest.TestCase):
         self.assertEqual(list(W.NETWORKS), NATIVE["networks"])
         f = W.FEATURE
         with self.assertRaises(W.LibraryMismatch):
-            W.check_build(7, f["wallet"] | f["pq"])  # a library without the native-networks bit
-        W.check_build(7, f["wallet"] | f["pq"] | f["native-networks"])
+            W.check_build(W.ABI_VERSION, f["wallet"] | f["pq"])  # a library without the native-networks bit
+        W.check_build(W.ABI_VERSION, f["wallet"] | f["pq"] | f["native-networks"])
 
     def test_addresses_witness_programs_ss58(self):
         n = 0
