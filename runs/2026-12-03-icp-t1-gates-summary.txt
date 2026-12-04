@@ -1,0 +1,44 @@
+algorand-vectors | 79bd812bf | 0 | ok smartcontracts/algorand/vectors/algorand-vectors.json
+deploybook | 79bd812bf | 0 | ok 19/19; ok 19/19; ok 7/7
+docs | 79bd812bf | 0 | check: 0 error(s), 8 warning(s), 16 note(s); paths: 0 machine path(s) in tracked files
+forge-account | 4612d6507 | 0 | forge: 103 passed, 0 failed
+forge-as | 4612d6507 | 0 | forge: 569 passed, 0 failed
+forge-common | 8eaa58a71 | 0 | -
+forge-confidential | 4612d6507 | 0 | -
+forge-factory | 4612d6507 | 0 | -
+forge-fork | 4612d6507 | 0 | -
+forge-gas8037 | 4612d6507 | 0 | forge: 261 passed, 0 failed
+forge-gas | 8ee2c3025 | 0 | forge: 407 passed, 0 failed
+forge-governance | 8eaa58a71 | 0 | forge: 1012 passed, 0 failed
+forge-hedera | 4612d6507 | 0 | forge: 20 passed, 0 failed
+forge-liquidity | 4612d6507 | 0 | forge: 99 passed, 0 failed
+forge-merge | 4612d6507 | 0 | forge: 357 passed, 0 failed
+forge-metatx | 4612d6507 | 0 | forge: 556 passed, 0 failed
+forge-modules | 4612d6507 | 0 | forge: 254 passed, 0 failed
+forge-p6f | 4612d6507 | 0 | -
+forge-pqchat | 8eaa58a71 | 0 | forge: 352 passed, 0 failed
+forge-pqvault | 4612d6507 | 0 | forge: 105 passed, 0 failed
+forge-pqz | 0838ec725 | 0 | forge: 696 passed, 0 failed
+forge-pqzh | 4612d6507 | 0 | forge: 42 passed, 0 failed
+forge-top | 4612d6507 | 0 | forge: 36 passed, 0 failed
+forge-ua | 0838ec725 | 0 | forge: 1052 passed, 0 failed
+forge-v2 | 4612d6507 | 0 | forge: 760 passed, 0 failed
+forge-wallet | 4612d6507 | 0 | forge: 185 passed, 0 failed
+forge-wrap | 4612d6507 | 0 | forge: 325 passed, 0 failed
+forge-zether | 4612d6507 | 0 | forge: 478 passed, 0 failed
+format | 79bd812bf | 0 | format check ok
+# gas-8037-table.json (clients/scaas-sdk/gas): not regenerated. Its generator reads sdk_gas.json and reference.json (both moved in ICP T1) and the 2026-11-30 gas-8037 round's git-ignored forge logs, which no longer exist: regenerating would drop its pqz, tree and proof-hash rows. It was already a dated snapshot: at e6cd8f0e2 its sdk and reference rows differed from what their inputs give (40 rows, 25 missing). No gate or test reads it.
+mutants | 0838ec725 | 0 | 20 mutants, 20 killed, 0 survived (0 killed elsewhere), 0 not loaded (runs/2026-12-03-icp-t1-mutants.txt; their target files unchanged to c13bed858)
+sets-modules | 0838ec725 | 0 | forge: 105 passed, 0 failed
+sets-sensitive | 0838ec725 | 0 | forge: 4962 passed, 0 failed
+soroban | 0838ec725 | 0 | 275 passed, 0 failed, 1 ignored (8 binaries)
+ua-c | c13bed858 | 0 | 9 passed, 0 failed, 0 ignored (2 binaries); Ran 106 tests in 19.069s; OK
+ua-cs | c13bed858 | 0 | Passed!  - Failed:     0, Passed:    66, Skipped:     0, Total:    66, Duration: 1 m 51 s - Scaas.Ua.Tests.dll (net10.0)
+ua-cxx | c13bed858 | 0 | 100% tests passed, 0 tests failed out of 46
+ua-dart | c13bed858 | 0 | 00:11 +34: All tests passed!
+ua-dart-frb | c13bed858 | 0 | 3 passed, 0 failed, 0 ignored (1 binaries); 00:12 +49: All tests passed!
+uagas | 4612d6507 | 0 | forge: 29 passed, 0 failed
+ua-go | c13bed858 | 0 | ok   github.com/dinhduongha/scaas/clients/ua-go 0.319s; ok   github.com/dinhduongha/scaas/clients/ua-go/wallet 13.361s
+ua-py | c13bed858 | 0 | Ran 106 tests in 30.441s; OK
+ua-qt | c13bed858 | 0 | 100% tests passed, 0 tests failed out of 1
+# local rerun after the review fixes stopped by the owner 2026-12-04 after these four steps; the full matrix runs on CI (ci-full) on this branch

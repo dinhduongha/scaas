@@ -338,9 +338,9 @@
     }
   ],
   "family": {
-    "description": "NET-ALL-22, non-EVM: chain_uid = chain_uid(sha256(label || 0x00 || identity), 0), label the family id (soroban, solana, near, algorand, sui, cosmos, aptos, ton), identity the family's raw bytes as 0x hex. Checked only through the family helper (scaas_ua::chain_uid_family, deploybook.chain_uid_family): a positive row's word is chainUid; a negative row's word for its family and identity is not wrongChainUid.",
-    "positive": 27,
-    "negative": 7,
+    "description": "NET-ALL-22, non-EVM: chain_uid = chain_uid(sha256(label || 0x00 || identity), 0), label the family id (soroban, solana, near, algorand, sui, cosmos, aptos, ton, icp), identity the family's raw bytes as 0x hex. Checked only through the family helper (scaas_ua::chain_uid_family, deploybook.chain_uid_family): a positive row's word is chainUid; a negative row's word for its family and identity is not wrongChainUid.",
+    "positive": 29,
+    "negative": 8,
     "rows": [
       {
         "name": "solana-kat",
@@ -395,6 +395,12 @@
         "family": "ton",
         "identity": "0x000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f",
         "chainUid": "0xbdd8641102cc003e3550decbdaafac81e6bdb228934b519a50f3c9a13396e910"
+      },
+      {
+        "name": "icp-kat",
+        "family": "icp",
+        "identity": "0x000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f",
+        "chainUid": "0x43e80763a206b8099f4aed2013daba0e6345d3c5fabc463144198701e56c459f"
       },
       {
         "name": "stellar-mainnet",
@@ -503,6 +509,12 @@
         "family": "cosmos",
         "identity": "0x1455a0c15ac49bb506992ec85a3cd4d32367e53a087689815e01a524231c3adf",
         "chainUid": "0x8aceba49a7cd3a841a7350675f14a5d39d7ab05ef8429d226d5d712de4ef6e4d"
+      },
+      {
+        "name": "icp-mainnet",
+        "family": "icp",
+        "identity": "0x814c0e6ec71fab583b08bd81373c255c3c371b2e84863c98a4f1e08b74235d14fb5d9c0cd546d9685f913a0c0b2cc5341583bf4b4392e467db96d65b9bb4cb717112f8472e0d5a4d14505ffd7484b01291091c5f87b98883463f98091a0baaae",
+        "chainUid": "0xf91d7be57eda22e9e8f729808222c6e76b637f5fec586b29a8d28979157b0a00"
       }
     ],
     "negatives": [
@@ -554,6 +566,13 @@
         "family": "aptos",
         "identity": "0x04",
         "wrongChainUid": "0xafff3602528a11ae4545b2682a2f7a22b94a8fff5d5a4aeb650cbeec21b2cb54"
+      },
+      {
+        "name": "icp-mainnet/der-prefix-kept",
+        "mistake": "der-prefix-kept",
+        "family": "icp",
+        "identity": "0x814c0e6ec71fab583b08bd81373c255c3c371b2e84863c98a4f1e08b74235d14fb5d9c0cd546d9685f913a0c0b2cc5341583bf4b4392e467db96d65b9bb4cb717112f8472e0d5a4d14505ffd7484b01291091c5f87b98883463f98091a0baaae",
+        "wrongChainUid": "0x075d56b0d304f61ab0a7b73510406ec52f5cf25c7ce7c68abc426755da7c757b"
       }
     ]
   }

@@ -140,8 +140,8 @@ static void load_refuses_wrong_abi_or_features() {
     CHECK((features() & kRequiredFeatures) == kRequiredFeatures, "required features");
     auto abi = detail::reportedAbiVersion;
     auto feat = detail::reportedFeatures;
-    detail::reportedAbiVersion = [] { return 6u; }; // an older core
-    CHECK(code_of([] { load(); }) == "UAAbiMismatch", "abi 6");
+    detail::reportedAbiVersion = [] { return kAbiVersion - 1; }; // an older core: ABI - 1
+    CHECK(code_of([] { load(); }) == "UAAbiMismatch", "abi - 1");
     CHECK(code_of([] {
               Secret w(MN.at("pq_kat")["words"].get<std::string>()), p;
               Wallet::fromMnemonic(w, p);
@@ -150,8 +150,8 @@ static void load_refuses_wrong_abi_or_features() {
     CHECK(code_of([] { KemKey::ephemeral(); }) == "UAAbiMismatch", "kem ephemeral");
     CHECK(code_of([] { LinkSession::create(); }) == "UAAbiMismatch", "link session");
     CHECK(code_of([] { seal(Bytes(1601, 1), "scaas/backup/v1", {}, {}); }) == "UAAbiMismatch", "seal");
-    detail::reportedAbiVersion = [] { return 8u; };
-    CHECK(code_of([] { load(); }) == "UAAbiMismatch", "abi 8");
+    detail::reportedAbiVersion = [] { return kAbiVersion + 1; };
+    CHECK(code_of([] { load(); }) == "UAAbiMismatch", "abi + 1");
     detail::reportedAbiVersion = abi;
     detail::reportedFeatures = [] { return kRequiredFeatures & ~feature::kPqz; };
     CHECK(code_of([] { load(); }) == "UAAbiMismatch", "features without pqz");

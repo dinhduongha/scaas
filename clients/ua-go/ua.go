@@ -49,6 +49,8 @@ var Kinds = []Kind{
 	{0x0016, "ton-wallet", true, []int{32}, ""},
 	{0x0017, "near-account", true, []int{32}, ""},
 	{0x0018, "algorand-address", true, []int{32}, ""},
+	// NET-ICP-05: a principal of 1 to 29 bytes
+	{0x0019, "icp-principal", true, []int{1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29}, ""},
 	{0x0100, "webauthn-p256", false, []int{96}, "p256"},
 	{0x0101, "p256", false, []int{64}, "p256"},
 	{0x0102, "ed25519", false, []int{32}, "ed25519"},
@@ -303,6 +305,12 @@ func NativeID(kind uint16, raw []byte) (id [32]byte, err error) {
 	for _, n := range k.Lengths {
 		if n == len(raw) {
 			copy(id[32-n:], raw)
+			if kind == 0x0019 { // icp-principal (NET-ICP-05): u8 n ‖ 0x00 × (31 − n) ‖ principal
+				if n == 1 && raw[0] == 0x04 {
+					return [32]byte{}, keyDataErr("anonymous principal")
+				}
+				id[0] = byte(n)
+			}
 			return id, nil
 		}
 	}

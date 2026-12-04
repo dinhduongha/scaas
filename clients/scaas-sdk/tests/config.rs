@@ -28,7 +28,7 @@ fn endpoint(url: &str) -> EndpointConfig {
 fn chain_profile(key: &str) -> ChainProfile {
     let evm = cfg!(feature = "evm");
     let id = scaas_ua::sha256(key.as_bytes());
-    let uid = scaas_ua::chain_uid_family("near", &id);
+    let uid = scaas_ua::chain_uid_family("near", &id).unwrap();
     ChainProfile {
         key: key.into(),
         family: if evm { Family::Evm } else { Family::Near },

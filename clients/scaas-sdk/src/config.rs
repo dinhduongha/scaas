@@ -329,7 +329,9 @@ pub(crate) fn family_word(
         (Family::Evm, _) => return Ok(None),
         _ => return Err(crate::SdkError::Argument),
     };
-    Ok(Some(scaas_ua::chain_uid_family(label, &identity)))
+    scaas_ua::chain_uid_family(label, &identity)
+        .map(Some)
+        .map_err(|_| crate::SdkError::Argument)
 }
 
 /// An Aptos address in AIP-40's long form: `0x` + 64 lowercase hex.

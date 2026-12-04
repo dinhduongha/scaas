@@ -1,0 +1,22 @@
+# t1 mutants at commit 0838ec725 (name | outcome | test)
+sol: native range ends at 0x0018 | killed | PATH=$HOME/.foundry/bin:$PATH ../../scripts/capped forge test --match-path test/ua/UAKinds.t.sol --match-test test_icpPrincipalNative
+sol: native range ends at 0x001a | killed | PATH=$HOME/.foundry/bin:$PATH ../../scripts/capped forge test --match-path test/ua/UAKinds.t.sol --match-test test_icpPrincipalNative
+rs: anonymous principal accepted | killed | ../../scripts/capped cargo test --locked --features vectors --test vectors natives
+rs: empty principal accepted | killed | ../../scripts/capped cargo test --locked --features vectors --test vectors natives
+js: anonymous principal accepted | killed | ../../scripts/capped node --test test/ua.test.js
+js: empty principal accepted | killed | ../../scripts/capped node --test test/ua.test.js
+py: anonymous principal accepted | killed | PYTHONDONTWRITEBYTECODE=1 python3 -m unittest tests.test_vectors.Vectors.test_natives_native_space_canonical_ids
+py: empty principal accepted | killed | PYTHONDONTWRITEBYTECODE=1 python3 -m unittest tests.test_vectors.Vectors.test_natives_native_space_canonical_ids
+go: anonymous principal accepted | killed | ../../scripts/capped go test -count=1 -run TestNativesNativeSpaceCanonicalIDs .
+go: empty principal accepted | killed | ../../scripts/capped go test -count=1 -run TestNativesNativeSpaceCanonicalIDs .
+rs: a 30-byte principal accepted | killed | ../../scripts/capped cargo test --locked --features vectors --test vectors natives
+js: a 30-byte principal accepted | killed | ../../scripts/capped node --test test/ua.test.js
+py: a 30-byte principal accepted | killed | PYTHONDONTWRITEBYTECODE=1 python3 -m unittest tests.test_vectors.Vectors.test_natives_native_space_canonical_ids
+go: a 30-byte principal accepted | killed | ../../scripts/capped go test -count=1 -run TestNativesNativeSpaceCanonicalIDs .
+cs: a 30-byte principal accepted | killed | ../../scripts/capped dotnet test Scaas.Ua.Tests --filter FullyQualifiedName~NativesNativeSpaceCanonicalIds; r=$?; dotnet build-server shutdown >/dev/null 2>&1; exit $r
+cs: anonymous principal accepted | killed | ../../scripts/capped dotnet test Scaas.Ua.Tests --filter FullyQualifiedName~NativesNativeSpaceCanonicalIds; r=$?; dotnet build-server shutdown >/dev/null 2>&1; exit $r
+cs: empty principal accepted | killed | ../../scripts/capped dotnet test Scaas.Ua.Tests --filter FullyQualifiedName~NativesNativeSpaceCanonicalIds; r=$?; dotnet build-server shutdown >/dev/null 2>&1; exit $r
+dart: a 30-byte principal accepted | killed | ../../scripts/capped dart test test/vectors_test.dart --plain-name 'natives, nativeInvalid, nativeSpace, canonicalIds'
+dart: anonymous principal accepted | killed | ../../scripts/capped dart test test/vectors_test.dart --plain-name 'natives, nativeInvalid, nativeSpace, canonicalIds'
+dart: empty principal accepted | killed | ../../scripts/capped dart test test/vectors_test.dart --plain-name 'natives, nativeInvalid, nativeSpace, canonicalIds'
+20 mutants, 20 killed, 0 survived (0 killed elsewhere), 0 not loaded

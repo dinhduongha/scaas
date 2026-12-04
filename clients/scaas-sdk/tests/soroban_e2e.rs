@@ -218,10 +218,10 @@ async fn a_hand_off_a_self_relay_and_a_native_send_land_on_the_local_network() {
         chain_id: None,
         chain_uid: format!(
             "0x{}",
-            hex(&scaas_ua::chain_uid_family(
-                "soroban",
-                &scaas_ua::sha256(passphrase().as_bytes())
-            ))
+            hex(
+                &scaas_ua::chain_uid_family("soroban", &scaas_ua::sha256(passphrase().as_bytes()))
+                    .unwrap()
+            )
         ),
         rpc: vec![rpc],
         rpc_policy: scaas_rpc::Policy::Failover,

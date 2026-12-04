@@ -327,13 +327,18 @@ def test_chain_uid_family():
     for r in kat["negatives"]:
         assert d.chain_uid_family(r["family"], bytes.fromhex(r["identity"][2:])) != r["wrongChainUid"], r["mistake"]
         neg += 1
-    assert (pos, neg) == (kat["positive"], kat["negative"]) == (27, 7), (pos, neg)
+    assert (pos, neg) == (kat["positive"], kat["negative"]) == (29, 8), (pos, neg)
     kat32 = bytes(range(32))
     assert d.chain_uid_family("solana", kat32) == "0x6e535a2187d121e2de7435660d0362247b9c298a748da5e113f3ead96029ca71"
     assert d.chain_uid_family("near", kat32) == "0xadd4cb9389d411f7b216da5cdf409931b38ab9be282398100e5ff95a00c2c6ae"
+    # NET-ICP-04: the 96-byte root key 00 01 … 5f (the DER form's 133 bytes refused below)
+    assert (
+        d.chain_uid_family("icp", bytes(range(96)))
+        == "0x43e80763a206b8099f4aed2013daba0e6345d3c5fabc463144198701e56c459f"
+    )
     for label in ("gram", "stellar", "SOLANA"):
         fails("CHAIN_UID_FAMILY_UNKNOWN", d.chain_uid_family, label, kat32)
-    for label, n in (("solana", 31), ("near", 33), ("aptos", 32), ("ton", 32)):
+    for label, n in (("solana", 31), ("near", 33), ("aptos", 32), ("ton", 32), ("icp", 133), ("icp", 32)):
         fails("CHAIN_UID_IDENTITY_WIDTH", d.chain_uid_family, label, bytes(n))
     cli = [sys.executable, "-I", os.path.join(EVM0, "script/deploybook.py"), "chain-uid-family"]
     out = subprocess.run(cli + ["near", "0x" + kat32.hex()], capture_output=True, text=True)
