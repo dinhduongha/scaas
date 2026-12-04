@@ -3684,7 +3684,8 @@ contract UARegistryUaPortableTest is UARegistryBase {
         if (h == keccak256("register fndsa512")) return (2756408, 6384690);
         if (h == keccak256("register slhdsa128s")) return (1138973, 13246740);
         // CTR-UA-74 (owner 2026-11-25): 202,275 -> 202,778 (+503: the version tag's check on the step-6 path, the moved dispatch)
-        // ICP T1 (the native kind 0x0019 in UAKinds.isNative / name): register msig-classical 202,778 -> 202,807; register
+        // ICP T1 (one more comparison (0x0019) in UAKinds.name()'s if chain before the derived kinds, run by every derived
+        // tag(), +29 a tag; each later native kind adds 29 again): register msig-classical 202,778 -> 202,807; register
         // msig-pq-native 363,185 -> 363,272; setKemKey fndsa512/v2 2,524,889 -> 2,524,918 at each of the four sets
         if (h == keccak256("register msig-classical")) return (202807, 1115370);
         if (h == keccak256("register msig-pq/n2048-kmax1024")) return (3367832, 70713540);

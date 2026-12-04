@@ -210,8 +210,9 @@ contract ProofPathInvariantsTest is PqzFixture {
     /// reached sooner) 139,522 / 139,535 -> 139,436 / 139,449; set-auditor A2 (CTR-ZTH-95: three entries more in each Zether
     /// face's dispatch) mtxTransfer normal 83,781 -> 83,759, transferToUA normal 69,240 -> 69,239, transfer wrapped 46,484 ->
     /// 46,506, uaExecuteTransfer wrapped 139,449 -> 139,471; multi-gen-verify (the registry's kind word flags, the holderOf walk on
-    /// the signer path) transferToUA 69,273 / 69,273 -> 69,321 / 69,321, uaExecuteTransfer 139,486 / 139,521 -> 139,838 / 139,873; icp T1 (the native kind 0x0019 in
-    /// `UAKinds`: the registry's code layout, +29 a registry call) uaExecuteTransfer 139,838 / 139,873 -> 139,867 / 139,902.
+    /// the signer path) transferToUA 69,273 / 69,273 -> 69,321 / 69,321, uaExecuteTransfer 139,486 / 139,521 -> 139,838 / 139,873; icp T1 (one more comparison,
+    /// 0x0019, in `UAKinds.name()`'s if chain before the derived kinds, run by every derived `tag()`: +29 a registry call;
+    /// each later native kind adds 29 again) uaExecuteTransfer 139,838 / 139,873 -> 139,867 / 139,902.
     /// The test keeps P7's claim as: these rows are the pins.
     function test_P7_zetherPinsUnchanged() public view {
         string memory j = vm.readFile(string.concat(vm.projectRoot(), "/test/vectors/plus_zero_gas.json"));
