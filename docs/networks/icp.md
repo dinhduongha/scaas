@@ -188,6 +188,14 @@ a vector row. Limit: ICP or another ledger's tokens sent to the principal of a `
 moved, since the canister has no controller and no sweep entry; none is offered because a sweep needs an authority, and
 these canisters have none.
 
+Decoding a `0x0019` id (SPECIFIED, task T2). T1 builds the id from a principal (`native_id(raw)`), which holds the three
+refusals above; nothing yet reads a 32-byte `0x0019` id back. The task that first decodes one (T2: the registry, the token,
+`H(to)`, an msig member) brings the canonical-id check in every implementation: `1 ≤ id[0] ≤ 29`, the `31 − n` pad bytes
+zero, and the principal not the anonymous `0x04`. Its refused-id vector rows: the zero word, the anonymous id, `n = 0`
+with non-zero bytes, `n` = 30, 31 and 255, a non-zero pad byte, and an id of the EVM space. The msig member exception for
+`0x0019` (a native member, checked as the caller of the entry) requires that check: without it, two words name one
+principal.
+
 <a id="NET-ICP-06"></a>**NET-ICP-06** — **Every verifier runs in wasm, from the one Rust implementation, and every kind is
 enabled.** ICP offers a canister no signature-verification host function, so by
 [ARCH-POS-18](../decisions.md#ARCH-POS-18) each kind is checked in software with the same checks and caps. The registry
