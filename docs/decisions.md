@@ -5439,7 +5439,10 @@ is `NORMAL`), and one view, `publicWraps(address underlying) returns (address[6]
   entry may be the inner call of `RelayFeeRouter.relay`, beside the node's direct unsigned row (an operator flag,
   default off). `relay` reverts as a whole on an inner failure, so a replay after completion, or a relay with too
   little gas, takes no fee. In that form the client chooses the gas limit (one creation plus its own fee leg, or more), simulates the signed
-  `relay` at exactly that limit and hands the job over with `gas_limit` as a named field; the node has one generic
+  `relay` at exactly that limit and hands the job over with `gas_limit` as a named field. The fee's value is the node's: the node prices a
+  relay-fee job at a given `gas_limit` by its own policy and tells the client through one generic fee quote read
+  (PLANNED, written into the node's job API with the build), and the client signs it; the SDK computes only the gas
+  limit. The node has one generic
   rule for every relay-fee job that names a `gas_limit`: one `eth_call` at exactly that limit, then a send at exactly
   that limit, or a named refusal. A fee of 0 follows the node's generic fee-0 policy; sponsoring is the direct
   unsigned row. What remains: the relayer chooses the gas, so one paid
@@ -5557,7 +5560,11 @@ that ruling (not owner rulings; owner may override): the margin is 25 %, not 10 
 and the 63/64 kept back over five or six call levels adds about 5 to 10 %; a larger reserve costs at most one
 creation fewer per call and never a revert), the forge pin asserting `≥ measured × 1.25`; and the client's
 step-down before every send (an out-of-gas simulation lowers the limit by one `PUBLIC_WRAP_GAS`, at most 3 tries),
-which changes neither the contract nor the node.
+which changes neither the contract nor the node. 2026-12-04, owner: pricing the relay fee is the node's operation,
+not the SDK's; the SDK computes only the gas limit (it picks the limit, simulates and steps down); the node prices a
+job at the given `gas_limit` by its own policy (gas price, token, margin) and tells the client, which signs that fee;
+where the node has no generic way to tell a client the fee of a relay job, one generic read is specified, a fee quote
+for any relay-fee job at a given `gas_limit`, not specific to public wraps.
 
 ### CTR-TOK-80 — No EOA approve lockdown
 - old: R4 · status: superseded · owner: no · date: 2026-10-03 · normative: — · superseded-by: CTR-TOK-01
