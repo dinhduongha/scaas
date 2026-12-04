@@ -10,9 +10,9 @@ pools this spec builds on are SPECIFIED and **UNAUDITED**
 throughout. Every chain is test-only, so there is no migration: the entry is part of a new factory build (a new factory
 address, with a testnet reset), and the pool field changes before any pool release exists.
 
-Spec review round 1 (2026-12-04: four Fable agents, one each for the contract, adversarial, cryptography and cross-layer
-areas; no P0) is applied in this text, with the owner's answer to its one question (§1 item 7). The design stays
-**UNAUDITED**.
+Spec review rounds 1 and 2 (2026-12-04: four fresh Fable agents each, one per area: contract, adversarial,
+cryptography, cross-layer; no P0, round 2 no P1) are applied in this text, with the owner's answer to round 1's one
+question (§1 item 7). The design stays **UNAUDITED**.
 
 **Build when:** the pool field (§3) with the pool releases, whenever they are built; the factory entry and view (§4)
 with the next factory build, which may come before the pool; the release hook (§5) in the first pool release of kinds 3
@@ -209,8 +209,10 @@ creation's regular gas and a 9.3 KB library.
 `bool enabled`: 0 `DEFAULT`, 1 `CUSTOM`, 2 `OFF`. The all-zero config, which a creator who ignores the field sends, is
 `DEFAULT`. Each design reads its own field only: on a Zether kind the all-zero `pqzPool` is "empty" (the other
 design's field, which must stay empty) and the all-zero `zetherPool` is `DEFAULT`, and the reverse on a PQZ kind; "off"
-is written in the kind's own field, and `mode = 2` in the other design's field is `ConfigFieldForOtherKind`. The rules
-are [PQP-1 and PQP-2](2026-11-30-pqz-anonymity-contract.md#PQP-1) and
+is written in the kind's own field, and `mode = 2` in the other design's field is `ConfigFieldForOtherKind`. `OFF` is
+accepted wherever the kind's own field exists: on a release that carries the field without building that kind's pool
+(the two designs' fields arrive together, their pools need not), `DEFAULT` and `OFF` both resolve to off and only
+`CUSTOM` is refused. The rules are [PQP-1 and PQP-2](2026-11-30-pqz-anonymity-contract.md#PQP-1) and
 [ZAP-1 and ZAP-2](2026-11-30-zether-anonymity-contract.md#ZAP-1), edited with this spec; in short:
 
 | `mode` | Other fields | Kinds 2 / 3, 4 / 5 | Kinds 10–13 |
@@ -234,13 +236,25 @@ are [PQP-1 and PQP-2](2026-11-30-pqz-anonymity-contract.md#PQP-1) and
 reverted the creation, so starving it changed nothing. Under `DEFAULT` a failed probe would be a successful creation
 with the pool off for the token's life, chosen by whoever sets the gas limit: the relayer of a signed
 `mtxCreateToken`, or a wallet whose gas estimator converges on the cheaper pool-off path. So, in the words of PWR-9's
-symbol probe: each eligibility probe runs only with the gas for its whole price, and reverts `ProbeGasLow()` otherwise.
-For PQZ, the op 13 call decides only by a 32-byte answer (`POOL_SELFTEST` on, any other word off, e.g. `…00` from a
-schedule without the pool rows); a call that fails or returns no word is out of gas and reverts `ProbeGasLow()`, never
-"off" (the price is the chain's schedule, so the token names no figure). For Zether, the token requires the gas of the
-verifier set's whole probe before it calls `isSupportedOnThisChain()`, and the pool verifier set's probe has no
-low-gas `return false` (today's `ZetherVerifier` has one, `gasleft() < 3 · PROBE_GAS`: in the pool verifier set that
-case reverts `ProbeGasLow()`). The rule is written in PQP-2 and ZAP-2.
+symbol probe: each eligibility probe runs only with the gas for its whole price, and reverts `ProbeGasLow` otherwise.
+The error is the factory's `ProbeGasLow(uint256 gasLeft)`, one signature and one selector on the factory and on the
+tokens (PWR-11 declares the token side).
+- **PQZ.** The op 13 call decides only by a 32-byte answer, in `DEFAULT` and in `CUSTOM` alike: `POOL_SELFTEST` is on;
+  any other word (e.g. `…00` from a schedule without the pool rows) is off under `DEFAULT` and
+  `PoolUnsupportedOnThisChain` under `CUSTOM`. A call that fails, or returns anything but one word, reverts
+  `ProbeGasLow` in both modes, never "off" and never "unsupported" (the price is the chain's schedule, so the token
+  names no figure). **This rests on the precompile:** ours answers an input it has no row for with 32 zero bytes and
+  fails only when out of gas. A release for another precompile (PWR-19) must keep that: its adapter answers op 13's
+  place with one word and never fails for a reason other than gas, or every `DEFAULT` creation there reverts
+  `ProbeGasLow` at any gas.
+- **Zether.** The pool verifier set declares its probe floor as a constant view, `probeGas()`: the least gas with
+  which `isSupportedOnThisChain()` completes on a chain that supports it, found by the bisection of PWR-13, plus 10 %.
+  The token reads it and calls the probe only with that gas, else `ProbeGasLow`. Under `DEFAULT` a probe call that
+  fails, or answers anything but one word, is `ProbeGasLow` too, never "off" (today's `ZetherLib` folds a failed call
+  into "unsupported"), and the pool verifier set's probe has no low-gas `return false` (today's `ZetherVerifier` has
+  one, `gasleft() < 3 · PROBE_GAS`): with the floor present, `false` is the chain's answer.
+
+The rule is written in PQP-2 and ZAP-2.
 
 **What "never a revert" means.** `DEFAULT` adds no revert of its own for what the chain cannot verify: the same
 all-zero config is accepted on every chain. It still reverts for a non-zero field (`PoolConfigInvalid`), for a starved
@@ -270,10 +284,15 @@ pool proof system, holders who never use the pool included (PQP-60's loss bound;
 string of ZAP-41 to a token whose transfer proofs needed none).
 
 **What moves, by layer.** Contract: the two structs and the checks above, in the pool releases (L2 of each pool
-design). `ua-rs` (L3) and the SDK (L4): the create-token `initArgs` builder writes `mode`; the SDK's create-token
+design). `ua-rs` (L3), `clientkeys` (`factory.js`: the `CONFIG` table and `creationInitArgs`, with the known answer
+`smartcontracts/vectors/factory/create_config.json`) and the SDK (L4): the create-token `initArgs` builder writes
+`mode`; the SDK's create-token
 request names it `pool: "default" | "custom" | "off"` with the custom fields required only for `custom`, and a token's
-pool is read from `poolOn()`, never inferred from the config. **An omitted `pool` (SDK request) or `mode` (the node
-job's `config`) is `DEFAULT`, in both layers alike**; neither layer refuses a request for the missing field. **A
+pool is read from `poolOn()`, never inferred from the config. **The default lives in one place, the SDK request:** an
+omitted `pool` there is written as `mode = 0` in the config the SDK builds and signs. **The node job requires `mode`**
+([NODE-JOB-26](../../node/job-api.md#NODE-JOB-26): every field of `config` named, no default): a `config` without it is
+refused by name at accept, `BAD_PAYLOAD: … mode: missing`, as the last fields added were; a default in the node would
+rebuild other bytes than an old-shape client signed and hide the shape change behind a bad signature. **A
 create-token request with an auditor and the default pool** carries the named warning `AUDITOR_BLIND_TO_POOL`, decided
 **on the request alone**: `auditorMode ≠ NONE`, `pool` `"default"` or omitted, kind 2, 3, 4 or 5. No chain read
 decides it (`poolOn()` exists only after creation, and re-deriving PQP-2 / ZAP-2 off chain would be a second copy of a
@@ -313,6 +332,7 @@ error PublicWrapUnsupported(TokenKind kind, uint64 version);
 error PublicWrapConfigFailed(TokenKind kind, uint64 version, uint8 decimals);
 /// Something is missing and the gas left is under the release's reserve before the first creation: nothing created.
 error PublicWrapGasLow(uint256 reserve);
+// Existing, reused by the reserve read of PWR-5 step 2: error ProbeGasLow(uint256 gasLeft);
 ```
 
 Two named, typed parameters; no `TokenConfig`, no `bytes`, no version, no salt. `underlying = address(0)` is the native
@@ -351,7 +371,7 @@ another contract.
    latestVersion(tokenKind)`, the latest only (owner 2026-12-04; the caller chooses no version and there is no fallback
    to an older one): `VersionUnknown(tokenKind, 0)` on a chain with no release of the kind. Then the reserve of PWR-13:
    a `staticcall` of the release implementation's `publicWrapGas()` with a fixed 30,000 gas, made only when the gas for
-   that whole stipend is present (`ProbeGasLow()`, the factory's `_supports` rule: the answer never depends on the
+   that whole stipend is present (`ProbeGasLow`, the factory's `_supports` rule: the answer never depends on the
    sender's gas). A call that fails, or returns anything but exactly one 32-byte word, is
    `PublicWrapUnsupported(tokenKind, version)`: the release predates the hook (no pool release yet), and the entry
    refuses it (PWR-11).
@@ -568,8 +588,24 @@ keys from its env's registry, kind `0x0142`; nothing checked that the registry h
 registry with code, `initialize` reads no key when there is no auditor). A release published with the verifier in its
 env and a registry deployed before the precompile would give three public wraps nobody can ever key, at addresses spent
 for ever. So in `initialize` of kind 5, when `creatorId` is `pad(factory())`, after the self-test and before the pool's
-check: `IUARegistry(registry).kindHome(0x0142) == address(0)` reverts `PublicWrapNeedsKeyKind(0x0142)`. Only the public
-creator is refused: any other creator's token on such a registry is its own choice, as today.
+check: `home = IUARegistry(registry).kindHome(0x0142)`; `home == address(0)` reverts
+`PublicWrapNeedsKeyKind(0x0142)`. **And the keys must be of the release's set** (review round 2): a home alone does not
+show that; a holder's key is usable only if it is of the token's set. So the same check requires that the home's
+`verifierOf(0x0142)` answers `PROOF_SYSTEM_ID()` with the release's `PqzSet.PQZL_ID`, one 32-byte word, else the same
+error. It is the registry's own construction rule (the `0x0142` verifier answers the registry build's PQZL id:
+CTR-UA-43's check, built on branch `core-l0-t2`, plan task T2a), read here against the release's set, which no publish
+check compares. Only the public creator is refused: any other creator's token on such a registry is its own choice, as
+today.
+
+**The token-side errors**, declared in the kind's interface (`IZetherToken`, `IPqzToken`) with the pool release, as
+PWR-3 declares the factory's:
+
+```solidity
+error PublicWrapNeedsPool();                    // kinds 3 and 5: a public creation whose pool resolved to off
+error PublicWrapNeedsKeyKind(uint16 kind);      // kind 5: the env registry cannot key holders of the release's set
+error UnderlyingConfidential(address underlying); // the hook, PWR-10
+error ProbeGasLow(uint256 gasLeft);             // PWR-2: the factory's signature, the same selector
+```
 
 **`PQZ` without the precompile.** The public config is `PRECOMPILE`, so on a chain without the PQZ precompile
 `initialize` reverts with today's named error `PqzSafety.SelfTestFailed(address)`, before the pool is looked at:
@@ -589,15 +625,23 @@ of a Zether token is a classical BLS12-381 key by nature, and the wallet says so
 |---|---|
 | no kind 5 release in the catalogue | `VersionUnknown(WRAPPED_PQZ, 0)` |
 | the latest kind 5 release predates the hook | `PublicWrapUnsupported(WRAPPED_PQZ, version)` |
+| the hook does not answer (PWR-5 step 4) | `PublicWrapConfigFailed`, or the hook's own revert bubbled |
+| the latest release is deprecated | `VersionDeprecated` |
+| a newer release inside its public notice (PWR-17) | `VersionNotYetUsable(kind, version, publicFrom)` |
+| kind 5 is not enabled on the factory (`_enabled` starts with kinds 0 and 1 only) | `KindDisabled(WRAPPED_PQZ)` |
 | the release's env names no `PqzKeyVerifier` (catalogued while the chain had no precompile) | `SelfTestFailed(address(0))` |
-| a verifier is named; no precompile at `0x…5caa0f01`, or op 6 does not answer the release's `PqzSet.SELFTEST` | `SelfTestFailed(PQZ)` |
+| the verifier's `PRECOMPILE()` is not `0x…5caa0f01`, or its proof-system id is not one of the release's set | `NotPqz(pqz, psid)` |
+| a verifier is named; no precompile at `0x…5caa0f01`, or op 6 does not answer the release's `PqzSet.SELFTEST`; also an op 6 call starved of gas (`PqzSafety` unchanged, PWR-15 re-confirms) | `SelfTestFailed(PQZ)` |
 | op 6 passes; the release's verifier carries the set's PQZH id at a set without `PQZH_VALUE` | `PqzhValueUnsupported()` |
-| op 6 passes; the env's registry has no home for key kind `0x0142` | `PublicWrapNeedsKeyKind(0x0142)` |
+| op 6 passes; the env's registry has no home for key kind `0x0142`, or its `0x0142` verifier is not of the release's set | `PublicWrapNeedsKeyKind(0x0142)` |
 | op 6 passes; the release's set has no pool (`PqzSet.HAS_POOL` false: `n2816-kmax65536`) | `PublicWrapNeedsPool()`; no op 13 call |
 | op 6 passes; op 13 answers another word than `POOL_SELFTEST`, e.g. `…00`: the schedule in force does not price every pool row (ops 8–14 and `poolSelftestGas`, PQP-51) | `PublicWrapNeedsPool()` |
-| the op 13 call fails or returns no word (gas) | `ProbeGasLow()` |
+| the op 13 call fails or returns no word (gas) | `ProbeGasLow(gasLeft)` |
 | the pool builds; the env's sink pointer has no code or other bytes | `PoolSinkKeyMismatch()` (PQP-5) |
 | all present | the wrap is created, pool on |
+
+The order of the rows is the order of the checks; with two faults at once the earlier row's error is the one returned
+(no key kind and a set without a pool: `PublicWrapNeedsKeyKind`). For `ZETHER` the first six rows hold with kind 3.
 
 With these:
 - **Op 6 is one word for the whole set**: it covers the set's PQZL and PQZH known answers together. A precompile that
@@ -642,7 +686,8 @@ does not run today). Checked against the code at `dev` `d067a93aa`:
   (a new `proofSystemId` and vectors if the transcript or relation differs, UNAUDITED until its round), and it gets
   public wraps only if that precompile also verifies the pool's statements, else PWR-11 refuses them. Op 6 is one
   word for the whole set, so a precompile that covers only part of a set (PQZL without PQZH) needs a release built for
-  a `PqzSet` whose `SELFTEST` it answers.
+  a `PqzSet` whose `SELFTEST` it answers. An adapter keeps the self-tests' form: one word for op 6's and op 13's place,
+  and no failure but out of gas (PWR-2's rule rests on it).
 - **The contrast with `UARegistry`, and one thing the entry does not remove.** The registry fixes its kind table at
   construction, so a chain change there takes a new registry generation
   ([CTR-UA-05](../../contracts/accounts.md#CTR-UA-05)); the public-wrap entry needs no new factory, because the
@@ -675,40 +720,48 @@ rule; for Zether one call normally creates the three, for PQZ a caller repeats (
   places a reserve could live (a factory constant, a factory setting, the release), only the release survives the pool
   release and every later one with no factory change; it is the reason the config is the release's too (PWR-6). A
   price that moves (op 13 once priced, a chain's schedule) moves the constant with a new release version.
-- **Derivation.** The largest fall of `gasleft()` in the factory across one iteration of PWR-5, from the check of step
-  3 to the end of step 6, for that release in its worst case:
-  - the hook: the underlying's `decimals()` and the 30,000-gas `symbol()` probe, cold;
-  - the creation: the CREATE3 clone with its env, the record and the index writes for an underlying and a creator with
-    nothing indexed, `TokenCreated`;
-  - `initialize` with every check it runs. Kind 5: the op 6 self-test and the pool self-test op 13 at the schedule's
-    prices, the sink check of PQP-5, the pool's first writes. Kind 3: the pool verifier set's
-    `isSupportedOnThisChain()` probes, the key digests of ZAP-9, the pool's first writes;
-  - measured twice, with the state gas drawn from the transaction's EIP-8037 reservoir and with no reservoir (a gas
-    limit that leaves none, a chain without EIP-8037), the larger taken: a sender's gas limit must never turn a
-    creation into an out-of-gas;
-  - plus the entry's fixed cost outside the iteration (the reserve read, the remaining record reads, the return:
-    50,000), plus a margin of 10 %, rounded up to 10,000.
-- **The pin, per release and kind,** is a test of the release. It measures that fall at the schedule prices of every
-  chain the release is published for: the prices are added to the forge figure, or the run is on the local PQZ
-  Nethermind copy, which also enforces EIP-7825; the fixtures' free stand-in alone cannot fail. It requires `measured ×
-  1.10 ≤ PUBLIC_WRAP_GAS ≤ measured × 1.25`. The constant and the measured figure move only old → new in the commit.
-  **Op 13 is not priced yet:** the pool release pins `poolSelftestGas` (PQP-53) before it pins the reserve, and no
-  kind 5 pool release is published without both.
+- **Derivation: the least gas that completes one creation, by bisection, plus 10 %** (review round 2). Not the gas a
+  creation uses: each call level keeps back 1/64 of what it has, the self-tests sit five or six levels under the
+  check (factory → `OpenFactoryLib` → clone → implementation → body module or library → precompile), and the probes
+  with a floor need gas present, not gas used. The fall of `gasleft()` measured with ample gas misses both, by 5 to
+  10 % for kind 5. So the reserve is defined by what it must guarantee:
+  - `least` = the smallest `gasleft()` at the check of PWR-5 step 3 with which one iteration (steps 4 to 6) completes,
+    found by bisection over the gas given to the call, for that release in its worst case: the hook with a cold
+    `decimals()` and the 30,000-gas `symbol()` probe; the CREATE3 clone, the record and the index writes for an
+    underlying and a creator with nothing indexed; `initialize` with every check it runs (kind 5: op 6, op 13, the sink
+    check of PQP-5, the pool's first writes; kind 3: the pool verifier set's probe with its floor, the key digests of
+    ZAP-9, the pool's first writes);
+  - on a **priced stand-in**: code etched at the precompile's address that behaves as a precompile does at the
+    schedule's price `P` of each op (with less than `P` it fails and consumes all it was given, else it burns `P` and
+    answers the word; the `RowBurner` pattern of `test/pqz/PqzStateGas.t.sol`), or the local PQZ Nethermind copy. A
+    `vm.mockCall` costs nothing and cannot run out of gas, so it cannot find `least`;
+  - **regular gas only.** The state gas of a creation is drawn from the transaction's EIP-8037 reservoir, or counted
+    against the chain's limit where EIP-8037 is not in force; the reserve does not hold it, and the bisection runs
+    with the reservoir filled;
+  - `PUBLIC_WRAP_GAS = ⌈least × 1.10⌉`, rounded up to 10,000.
+- **The ceiling.** `gasleft()` at the check is under 2^24 = 16,777,216 wherever EIP-7825 is in force. A reserve above
+  that (less the entry's own cost before the check) means no public wrap of the kind can be created there, by the
+  check: a finding for the owner before the release is published, with both figures, the reserve and `least`.
+- **The pin, per release and kind,** is a test of the release that re-derives `least` by the same bisection, at the
+  schedule prices of every chain the release is published for, and requires `least × 1.10 ≤ PUBLIC_WRAP_GAS ≤ least ×
+  1.25`. The constant and `least` move only old → new in the commit. **Op 13 is not priced yet:** the pool release pins
+  `poolSelftestGas` (PQP-53) before it pins the reserve, and no kind 5 pool release is published without both.
 - **A reserve that is wrong for a chain.** Too small (a chain whose schedule charges more than the release assumed): a
-  creation can run out of gas, which reverts the whole call and creates nothing; no wrap is half-made, no address is
-  spent, and that chain takes a release version with a larger constant. Too large: fewer creations per call. A reserve
-  above what one transaction can hold (2^24 regular gas where EIP-7825 is in force) means no public wrap of the kind
-  can be created there: a finding for the owner with the numbers, before the release is published.
+  creation can run out of gas, which reverts the whole call, the creations it had made included; no wrap is half-made,
+  no address is spent, and that chain takes a release version with a larger constant. Too large: fewer creations per
+  call. The same revert meets a sender that leaves no reservoir for the state gas: PWR-13 guards the regular gas, the
+  sender's rule below provides the state gas.
 - **A call that creates nothing for lack of gas reverts** `PublicWrapGasLow(reserve)`: the caller learns the figure and
   sends more. A call that stops after at least one creation succeeds, with zero in the places it did not reach.
 - **Senders** (the node lane, the SDK, a wallet) do not take the gas limit from `eth_estimateGas`: its search ends at
-  the lowest limit that does not revert, which here is one creation. They read `publicWrapGas()` and ask for `(n + 1)
-  · PUBLIC_WRAP_GAS` for the `n` wraps the simulation shows missing, lowered to what the chain and the lane allow per
-  transaction (the block gas limit, EIP-7825, the lane's `max_gas_per_tx`: the gas step of
-  [the submit loop](../../node/submit-lanes.md#simulation)). A lower limit is not an error: it creates fewer, and the
-  caller repeats (PWR-5). Only a limit under which the simulation reverts `PublicWrapGasLow` is refused,
-  `TX_EXCEEDS_CHAIN_LIMIT` ([job API](../../node/job-api.md)), with nothing sent. No gas figure sits in SDK or node
-  code: the reserve is read from the release.
+  the lowest limit that does not revert, which here is one creation. They read `publicWrapGas()` and ask for regular
+  gas of `(n + 1) · PUBLIC_WRAP_GAS` for the `n` wraps the simulation shows missing, at most 2^24, **plus a reservoir
+  for the state gas of those `n` creations** (the per-chain gas rows of the release data), the whole lowered to what
+  the chain and the lane allow per transaction. A lower limit is not an error: it creates fewer, and the caller
+  repeats (PWR-5). Two refusals, kept apart, nothing sent in either: the chain cannot include even the lowest limit at
+  which the simulation does not revert `PublicWrapGasLow` (the block gas limit, 2^24): `TX_EXCEEDS_CHAIN_LIMIT`
+  ([job API](../../node/job-api.md)); the lane's own cap is under that limit: the lane's `gas … above max_gas_per_tx`
+  refusal, which another lane or a direct send can cure. No gas figure sits in SDK or node code.
 - **EIP-8037:** one creation is included wherever its regular + state gas fits the block gas limit (§2); no block
   limit of ours is assumed.
 
@@ -776,39 +829,56 @@ a native one holds no gas coin and needs the wrap to exist before its first rela
   chain; unset, or another address, is `CALL_TARGET_REFUSED`. The kind `factory` stays the `SmartKeyAccountFactory`.
   `selector_audit.json`: `OpenFactory.createPublicWraps` is class `PERMISSIONLESS(unsigned …)`, the allow-list equal to
   the audit in both directions ([NODE-JOB-19](../../node/job-api.md#NODE-JOB-19)). `publicWraps` is a view, no row.
-- **The pay gate is the one the node has built.** The job is an unsigned write the lane pays for, with a free
-  `underlying`. It runs on the direct path only under the chain's `params.relay_unsigned_public_wraps = true` (default
-  `false`: `UNSIGNED_WRITE_NOT_PAID`, nothing read or sent), or as a relay fee's inner call (`RelayFeeRouter.relay`, an
-  `mtxRelayFee` job with `call`, so a payer pays the lane in a token): the gate of the unsigned `PqChat` and `PqVault`
-  writes ([call table](../../node/job-api.md#call-table)). It is a namespace job with the grant, as every factory job;
-  door A (`POST /v1/op`) takes no factory job, and this spec adds none. Sponsorship
+- **The pay gate: one flag, no relay-fee form.** The job is an unsigned write the lane pays for, with a free
+  `underlying`. It runs only as the direct call, under the chain's `params.relay_unsigned_public_wraps = true`
+  (default `false`: `UNSIGNED_WRITE_NOT_PAID`, nothing read or sent): the gate form of the unsigned `PqChat` and
+  `PqVault` writes ([call table](../../node/job-api.md#call-table)). **It is not accepted as a relay fee's inner call**
+  (`RelayFeeRouter.relay`; review round 2). Under the gas rule that path does not converge: one fee signature is one
+  transaction, so the repeat cannot run; the relayer's gas limit would decide whether a paid fee buys one, two or
+  three wraps; and a replay after completion takes a fee for a no-op. A mechanism that does not converge is removed
+  (owner 2026-12-01), so the node refuses `createPublicWraps` as the inner target of `relay` (`CALL_NOT_ALLOWED`).
+  `createPublicWraps` is not an `mtx*` entry, so the rule that every state-changing `mtx*` is relayable does not reach
+  it; whoever has no relay sends the transaction itself, from any native account. It is a namespace job with the
+  grant, as every factory job; door A (`POST /v1/op`) takes no factory job, and this spec adds none. Sponsorship
   ([NODE-SPN-01](../../node/sponsorship.md#NODE-SPN-01)) is SPECIFIED, not built: once built, its rules apply to this
-  row as the booking of who paid, and a policy for it names its underlyings; it is not this row's gate. What the flag
-  opens is the operator's choice, stated: any client of a granted namespace can make the lane pay one creation per
-  missing wrap of any contract that answers `decimals()`, bounded by the lane's own limits (the gas breaker, the
-  per-subject grief score), not by this row. A refusal costs a client nothing but a relay: any native account sends
-  the same call directly.
+  row as the booking of who paid, and a policy for it names its underlyings; it is not this row's gate. **What the
+  flag costs the operator, stated:** up to one transaction at PWR-13's gas limit per send, for any contract address a
+  client of a granted namespace names. A hostile underlying can answer `decimals()` cheaply in the simulation and burn
+  its forwarded gas at inclusion, so the send reverts at the limit, not at one creation's cost; that job ends, and
+  another underlying is another job. The per-subject grief score ([NODE-LANE-15](../../node/submit-lanes.md#NODE-LANE-15))
+  has no subject on an unsigned job, so it bounds nothing here; the bounds that apply are the namespace's grant and
+  the lane's gas breaker.
 - **The lane's steps for one job**, the node's own guarantee, whoever the consumer is:
   1. Read `publicWraps(underlying)` through the chain's node list
      ([ARCH-POS-15](../../decisions.md#ARCH-POS-15)), and compute PWR-4's three addresses of the kind itself. A
      non-zero answer that differs is refused `PUBLIC_WRAP_ADDRESS_MISMATCH`: nothing is sent and the job is never
-     `done` with an address the node did not compute.
-  2. Simulate the call ([NODE-LANE-23](../../node/submit-lanes.md#NODE-LANE-23)) at the gas limit of PWR-13. A
-     simulated revert is the job's refusal, with the decoded error. If the simulated return equals the kind's three
-     places of step 1, the job is **`done`** with them and nothing is sent: also for an underlying one of whose places
-     stays zero for ever (2 decimals: `[a0, a2, 0]`), which "the three are set" would never satisfy.
-  3. Otherwise send, wait for the receipt, and start again at step 1. Three sends per job at most (three places). A
-     send that reverted, or whose receipt created no wrap, ends the job with that error: no automatic resend, and never
-     `dead` while a transaction may still land. One job in flight per `(chain, underlying, wrapKind)`.
+     `done` with an address the node did not compute. The check proves the address, not the existence: that a wrap
+     exists rests on the node list.
+  2. Simulate the call at the gas limit of PWR-13, as an `eth_call` at that explicit limit with the return decoded.
+     This is an exception to [NODE-LANE-23](../../node/submit-lanes.md#NODE-LANE-23)'s form (an `eth_estimateGas`
+     with no gas field, the limit the estimate + 20 %, no return data), the third beside `mtxSettle` and the cache
+     parts, written into `submit-lanes.md` with the build. A simulated revert is the job's refusal, with the decoded
+     error. If the simulated return equals the kind's three places of step 1, the job is **`done`** with them and
+     nothing is sent: also for an underlying one of whose places stays zero for ever (2 decimals: `[a0, a2, 0]`),
+     which "the three are set" would never satisfy.
+  3. Otherwise send, wait for the receipt, and start again at step 1, after any successful receipt. A receipt that
+     created nothing is no failure by itself: another sender may have made the wraps between the simulation and the
+     inclusion, and step 2 then finds the equality and the job is `done`. The job ends with an error only when a send
+     reverted (no automatic resend), or when three sends have been made and step 2 still finds something to create;
+     never `dead` while a transaction may still land. One job in flight per `(chain, underlying, wrapKind)`.
 - The indexer needs nothing new: a public wrap is a `TokenCreated` with `creatorId = PUBLIC_CREATOR`.
 
 **Operators' note.** New: a plain row, the contract kind `open_factory` (it needs `token_factory` configured), an audit
 class row, and the parameter `relay_unsigned_public_wraps` (default off). No job shape of an existing entry changes.
-**The lane's gas cap:** the row needs `max_gas_per_tx` of at least one `publicWrapGas()` of the kind's latest release
-(the figure is read from the release; a creation is about 4 M regular + state before the pool, §2, so the default
-3,000,000 is below every one). Under that the job ends with `TX_EXCEEDS_CHAIN_LIMIT` naming the cap and nothing is
-sent; a cap between one and three reserves is not a failure, it makes more sends per job. The pool field's `mode` (§3)
-does change the `mtxCreateToken` job's `config` shape, with the pool release; an omitted `mode` is `DEFAULT`.
+**The lane's gas cap:** the row needs a `max_gas_per_tx` of at least the lowest limit at which the simulation does not
+revert `PublicWrapGasLow`: a little over one `publicWrapGas()` of the kind's latest release (the check reads
+`gasleft()` inside the factory, after the intrinsic gas and the reserve read), plus the state gas of one creation. A
+creation is about 4 M regular + state before the pool (§2), so the default 3,000,000 is below every one. Under that
+floor the job is refused by the lane's own `gas … above max_gas_per_tx`, nothing sent; `TX_EXCEEDS_CHAIN_LIMIT` is kept
+for a chain that cannot include it. A cap between one and three creations is not a failure, it makes more sends per
+job. The pool field's `mode` (§3) does change the `mtxCreateToken` job's `config` shape, with the pool release: `mode`
+is a named field, and a job without it is refused `BAD_PAYLOAD: … mode: missing` (NODE-JOB-26; no default in the
+node).
 
 ## 8. `ua-rs`, the SDK and the clients (SPECIFIED)
 
@@ -818,14 +888,18 @@ does change the `mtxCreateToken` job's `config` shape, with the pool release; an
   places (each word an address or 0, any other shape refused); and `public_wrap_address(factory, underlying,
   wrap_kind, d)`, PWR-4's arithmetic. `wrap_kind` is `zether` / `pqz` (0 / 1 at the ABI only); the `token_kind` 3 / 5
   exists only inside the address formula. The bindings over `ua-rs` (`ua-c`, `ua-cxx`, `ua-qt`, `ua-dart-frb`) carry
-  the three. **The other ports are PLANNED** (`ua-py`, `ua-go`, `ua-cs`, `ua-dart`, `clientkeys`): they are
-  identity-layer ports with no factory surface (no call encoder, and but for `clientkeys` no CREATE3), and nothing in
-  them would read a public wrap; the vectors of PWR-16 are there for the day one of them gains a factory surface.
+  the three. **`clientkeys`, the JS reference, gets them too** (review round 2): `factory.js` already holds CREATE3
+  (`create3Salt`, `create3Address`) and the creation config encoder, so it takes the `mode` change (§3) and
+  `publicWrapAddress`, the calldata and the decoder, read against `public_wraps.json`. **The four identity-layer ports
+  are PLANNED** (`ua-py`, `ua-go`, `ua-cs`, `ua-dart`): they have no factory surface (no CREATE3, no call encoder) and
+  nothing in them would read a public wrap; the vectors of PWR-16 are there for the day one of them gains it.
 - **SDK (L4), the read:** `public_wraps(chain, underlying) -> PublicWraps { zether: { d0, d2, d6 }, pqz: { d0, d2, d6
   } }`, each an optional address: named fields, never a positional array. It reads the view through the chain's node
   list ([ARCH-POS-15](../../decisions.md#ARCH-POS-15): failover by default, the majority option on request) and checks
   every non-zero answer against `public_wrap_address`: an RPC node that answers another address is refused, since the
-  address is a pure function of public inputs.
+  address is a pure function of public inputs. The check proves the address, not the existence: a node can answer the
+  right address for a wrap never created, so existence rests on the node list, and a wallet that moves value on it
+  uses the majority option.
 - **SDK, the action:** `create_public_wraps(chain, underlying, wrap_kind)` is PWR-5's loop: read; simulate; if the
   simulated return equals the read, return; else send the plain job to the node (PWR-14) or, with a native account and
   the caller's word, the transaction itself at PWR-13's gas limit; read again; three sends at most. It returns one
@@ -833,16 +907,24 @@ does change the `mtxCreateToken` job's `config` shape, with the pool release; an
 
   | Result | When |
   |---|---|
-  | `exists(address)` | the record was there before the call |
+  | `exists(address)` | the record was there before the call, or is there after it without this call's `TokenCreated` (another sender made it meanwhile) |
   | `created(address)` | made by this call: the receipt's `TokenCreated` and the read after it agree |
   | `not_possible(reason)` | no public wrap at this place: `decimals` (an empty config, PWR-10), `no_release` (`VersionUnknown(kind, 0)`), `no_hook` (`PublicWrapUnsupported`), `no_precompile` (`SelfTestFailed`), `no_pool` (`PublicWrapNeedsPool`), `no_key_kind` (`PublicWrapNeedsKeyKind`), `underlying_refused` (a bubbled refusal of PWR-10, its error named) |
-  | `not_now(reason)` | `not_yet(public_from)` from `VersionNotYetUsable(kind, version, publicFrom)`; `deprecated` from `VersionDeprecated` |
+  | `not_now(reason)` | `not_yet(public_from)` from `VersionNotYetUsable(kind, version, publicFrom)`; `deprecated` from `VersionDeprecated`; `kind_disabled` from `KindDisabled` |
   | an error | everything else, verbatim: `PublicWrapConfigFailed`, `ProbeGasLow`, `PublicWrapGasLow` at the chain's limit, a transport failure |
 
   so a wallet tells "never on this chain" from "after `public_from`" without a mapping of its own.
+  **`no_precompile` is confirmed, not inferred:** `SelfTestFailed(PQZ)` is also what an op 6 call starved of gas gives
+  (`PqzSafety` forwards `gas()` and reads a failed call as a failed test), and low-gas calls are ordinary under the
+  gas rule. The SDK reports `no_precompile` only after its own `staticcall` of op 6 at ample gas does not answer the
+  set's word; otherwise the error is a gas error, returned verbatim. `NotPqz` is `not_possible(no_precompile)` too
+  (a verifier for another address or set).
 - **SDK, the default `d`:** six public wraps per underlying split its users into six anonymity sets, so the SDK names
   one: `d = 6`, the usual precision of the underlyings wrapped, or for an underlying of fewer decimals the largest of
   0, 2, 6 not above them. A wallet offers that one first and the others on request.
+- **SDK, the default `wrap_kind`:** the two kinds split the set once more, so the SDK names one per chain and
+  underlying: `pqz` where `publicWraps` holds a PQZ wrap of the underlying or the chain can make one (a simulated
+  `createPublicWraps(underlying, PQZ)` does not end in `not_possible`), else `zether`; the other on request.
 - **The facts a wallet shows before it moves value into a wrap,** read from the token and the factory: the
   underlying's address (never only its symbol); `infoOf(wrap).creatorId = PUBLIC_CREATOR` on the factory the client
   trusts; `admin = 0`; `features = 0x20001`; the rate `10^(D − d)`; `rescueTo()`, with "a surplus on this wrap is swept
@@ -864,8 +946,8 @@ does change the `mtxCreateToken` job's `config` shape, with the pool release; an
 ## 9. Vectors, deploy, catalogue, other families (SPECIFIED; other families PLANNED)
 
 <a id="PWR-16"></a>**PWR-16 — Vectors and the catalogue.**
-- **Vectors** (`smartcontracts/vectors/factory/`, generated by a forge test, read by `ua-rs` and the SDK, and by any
-  port that later gains the helpers): `public_wraps.json` with rows `(factory, underlying, wrap_kind, token_kind, d) →
+- **Vectors** (`smartcontracts/vectors/factory/`, generated by a forge test, read by `ua-rs`, `clientkeys` and the
+  SDK, and by any port that later gains the helpers): `public_wraps.json` with rows `(factory, underlying, wrap_kind, token_kind, d) →
   salt, address` for the two kinds (both numbers in every row, under their two names), the three `d`, an ERC-20 and the
   native coin (the CREATE3 KAT's form); and `public_wrap_config.json` with, per pool release and kind, `publicWrapGas()`
   and the `publicWrapConfig` bytes for underlyings of `D` = 18, 6, 2 and 0 decimals and for each row of PWR-9's symbol
@@ -875,10 +957,16 @@ does change the `mtxCreateToken` job's `config` shape, with the pool release; an
 - **Deploy:** the entry ships with a factory build: a new factory address on every chain, so a testnet reset with its
   usual steps (every contract verified, the books in `deployments/<key>.json`). No script creates a public wrap: SCaaS
   deploys the factory, the community creates the wraps ([CTR-TOK-15](../../contracts/token-wrappers.md#CTR-TOK-15)). A
-  deploy script's self-check may call `publicWraps` and expect six zeros. **Publish order for the pool release of kinds
-  4 / 5:** on a chain only after that chain's pool schedule is in force (every pool row and `poolSelftestGas`, PQP-51)
-  and its sink pointer is stored (PQP-5); before that every `DEFAULT` token would be created without a pool, silently
-  and for ever (PWR-2). The deploy script checks op 13's answer and refuses to publish otherwise.
+  deploy script's self-check may call `publicWraps` and expect six zeros. Kinds 3 and 5 start disabled on a fresh
+  factory (`_enabled` holds kinds 0 and 1): the deploy enables them (`setTokenKindEnabled`), else the entry reverts
+  `KindDisabled`. **Publish order for the pool release of kinds 4 / 5:** on a chain only after that chain's pool
+  schedule is in force, meaning active at the head block and not merely present in the chainspec (every pool row and
+  `poolSelftestGas`, PQP-51), and its sink pointer is stored (PQP-5); before that every `DEFAULT` token would be created
+  without a pool, silently and for ever (PWR-2). **The order is bound to the approval, not to a script:** anyone with a
+  live approval publishes (PWR-17), so the approval of a kind 4 / 5 pool release is created on a chain only after op 13
+  has answered `POOL_SELFTEST` there in a mined block and the sink pointer's data equals PQP-5's expansion. The deploy
+  script makes the same two checks, op 13's answer and the sink pointer, as the second guard, and refuses to publish
+  otherwise.
 - **Catalogue:** nothing new is published. Which release makes the next public wrap is the catalogue's own state
   (`latestVersion` of kinds 3 and 5); a release's hook and reserve are its code, pinned by the release's approval hash
   like the rest of it. Deprecating the latest release of a kind stops new public wraps of the kind until a newer one is
@@ -896,6 +984,13 @@ does change the `mtxCreateToken` job's `config` shape, with the pool release; an
 
 Red first: each property is written against the code before the change and must fail there, and each negative has a
 positive control beside it.
+
+**The stand-in for the PQZ precompile** (review round 2). Every test below that depends on gas (10, 13, 19's starved
+rows, 21's sweep, and the mutants they kill) runs for kind 5 on a **priced stand-in**, never on `vm.mockCall`, which
+costs nothing and cannot run out of gas: code etched at `0x…5caa0f01` that, per op, fails and consumes all its gas when
+given less than the schedule's price `P`, else burns `P` and answers the op's word (the `RowBurner` pattern of
+`test/pqz/PqzStateGas.t.sol`, used by `test/research/PqzProofStoreGas.t.sol`), with ops 6 and 13 at the schedule
+prices; or the local PQZ Nethermind copy. The Zether half needs none: revm runs EIP-2537.
 
 **Factory (`test/v2/`):**
 1. With ample gas, one `createPublicWraps(U, ZETHER)` on a fresh `U` of 18 decimals creates three kind-3 tokens at
@@ -943,10 +1038,13 @@ positive control beside it.
     d. something missing and less than `R` left before the first creation: `PublicWrapGasLow(R)`, no state change;
     e. a stop at `d = 2` with `d = 6` already there returns `[a0, 0, a6]`: an existing record is answered after a
        stop, and nothing is created after it;
-    f. a sweep of the gas limit from under `R` to ample: every limit gives `ProbeGasLow`, `PublicWrapGasLow`, or
-       `k ∈ {1, 2, 3}` creations in order with `k` non-decreasing in the gas; never an out-of-gas revert, never a `d`
-       created after one that was skipped for gas;
-    g. two stub releases with different reserves: the call uses the latest's, read in that call.
+    f. a sweep of the gas limit, from the least gas that reaches step 2's stipend guard (under it the entry simply
+       runs out of gas, which the sweep does not cover) to ample: every limit gives `ProbeGasLow`, `PublicWrapGasLow`,
+       or `k ∈ {1, 2, 3}` creations in order with `k` non-decreasing in the gas; never an out-of-gas revert, never a
+       `d` created after one that was skipped for gas. On a real kind 5 release it runs on the priced stand-in;
+    g. two stub releases with different reserves: the call uses the latest's, read in that call;
+    h. the gas of a call that creates three is pinned: one reserve read and one release-state check per call, not
+       per `d`.
 11. Reentry: a stub release whose `initialize` calls back `createPublicWraps(U, kind)`. The outer call ends with three
     records, no `SaltAlreadyUsed`, one index entry each.
 12. Size gate; the storage layout (a new pin, PWR-18): `_rec` at slot 8 and the four maps after it, `_firstVersion`
@@ -958,8 +1056,10 @@ positive control beside it.
 test stated per set):**
 13. `publicWrapConfig` equals the vector for each `(D, d)`; a `createToken` with those bytes and a `createPublicWraps`
     give tokens equal in every view but the creator. `publicWrapGas()` equals the release's `PUBLIC_WRAP_GAS`, and
-    PWR-13's pin holds: the fall of `gasleft()` across one worst-case creation, at the schedule's self-test prices and
-    in both state-gas cases, times 1.10 is at most the constant, times 1.25 at least it.
+    PWR-13's pin holds: `least`, re-derived by bisection on the priced stand-in at the schedule's prices (regular gas,
+    the reservoir filled), times 1.10 is at most the constant and times 1.25 at least it; one gas unit under `least`
+    the creation does not complete (the bisection's own control). The Zether verifier set's `probeGas()` is pinned the
+    same way.
 14. The created token: `admin() = 0`, every role 0, `features = lockedFeatures = 0x20001`, no entry of any admin, role
     or feature path succeeds for any caller (the kind's governance negatives run against it), `rescue` pays only
     `balance − reserve` of the leg and never the token's own units, `rescueTo` the vault; a positive rebase of the
@@ -977,10 +1077,14 @@ test stated per set):**
     while the same bytes through `createToken` succeed with `poolOn() = false`. The key kind: on an env registry
     without a home for `0x0142` a public PQZ creation reverts `PublicWrapNeedsKeyKind(0x0142)`, while the same bytes
     through `createToken` succeed.
-19. PWR-11's table, one test per row, with the row's exact error: no release; no hook; env without a verifier
-    (`SelfTestFailed(address(0))`); op 6 failing (`SelfTestFailed(PQZ)`); a PQZH verifier at a set without
-    `PQZH_VALUE` (`PqzhValueUnsupported`); no key kind; a set without a pool; op 13 answering `…00`
-    (`PublicWrapNeedsPool`); op 13 starved (`ProbeGasLow`); a wrong sink pointer (`PoolSinkKeyMismatch`); all present.
+19. PWR-11's table, one test per row, with the row's exact error: no release; no hook; a hook that does not answer;
+    deprecated; inside the notice; kind disabled (`KindDisabled`); env without a verifier
+    (`SelfTestFailed(address(0))`); a verifier of another precompile address or another set (`NotPqz`); op 6 failing,
+    and op 6 starved on the priced stand-in (`SelfTestFailed(PQZ)` both); a PQZH verifier at a set without `PQZH_VALUE`
+    (`PqzhValueUnsupported`); no key kind, and a `0x0142` verifier of another set (`PublicWrapNeedsKeyKind`); a set
+    without a pool; op 13 answering `…00` (`PublicWrapNeedsPool`); op 13 starved on the priced stand-in
+    (`ProbeGasLow`); a wrong sink pointer (`PoolSinkKeyMismatch`); all present. The order: one state with two faults
+    (no key kind and a set without a pool) gives `PublicWrapNeedsKeyKind`.
     **Per set:** at `n2048-kmax1024`, `n2304-kmax4096` and `n2560-kmax16384` tests 1, 13, 14, 15 and 20 create kind-5
     public wraps; at `n2816-kmax65536` every public PQZ creation reverts `PublicWrapNeedsPool` with the precompile
     healthy, `publicWraps` keeps zero in places 3–5, and those tests assert exactly that.
@@ -991,31 +1095,43 @@ test stated per set):**
     with the same bytes still reverts `SelfTestFailed(address(0))`.
 21. Pool `mode` (PWR-1, PWR-2): the rows PQP-2 and ZAP-2 list: `DEFAULT` accepted with the pool off on every
     ineligible case, each `CUSTOM` refusal unchanged, `DEFAULT` with an auditor (pool on, `auditorLink` off), "off"
-    written in the other design's field refused (`ConfigFieldForOtherKind`), no op 13 call where `HAS_POOL` is false
-    or the token is `OFFCHAIN`. **The gas sweep, both designs:** `createToken` with `DEFAULT` on an eligible chain,
+    written in the other design's field refused (`ConfigFieldForOtherKind`), `OFF` in the kind's own field accepted on
+    a release that does not build that kind's pool, a starved op 13 under `CUSTOM` (`ProbeGasLow`, not
+    `PoolUnsupportedOnThisChain`), no op 13 call where `HAS_POOL` is false or the token is `OFFCHAIN`. **The gas sweep, both designs:** `createToken` with `DEFAULT` on an eligible chain,
     over every gas limit from too little to ample, directly and through a relayed `mtxCreateToken`: each limit gives a
-    revert or a token with `poolOn() = true`; none gives success with `poolOn() = false`.
+    revert or a token with `poolOn() = true`; none gives success with `poolOn() = false`. The PQZ half runs on the
+    priced stand-in, with M33's **positive control**: with the mutant applied and op 13's price above 64 × the measured
+    cost of what follows the probe, one limit of the sweep gives a created token with `poolOn() = false`; without the
+    mutant none does.
 
 **Node:** the plain row builds the vector's calldata from named fields and refuses hex; the audit and `guard.rs` agree
 in both directions; the kind `open_factory` accepts only the configured `token_factory` (`CALL_TARGET_REFUSED`
-otherwise, and when unset); the row is refused `UNSIGNED_WRITE_NOT_PAID` with the parameter off and runs with it on or
-as a relay fee's inner call; the lane refuses a `publicWraps` answer that is not PWR-4's address
-(`PUBLIC_WRAP_ADDRESS_MISMATCH`, nothing sent); a job for an underlying of 2 decimals whose two wraps exist is `done`
-with nothing sent; a job on a lane whose cap holds one creation sends three times and is `done` with the three; a lane
-cap under one reserve ends `TX_EXCEEDS_CHAIN_LIMIT` with nothing sent; a reverted send is not resent; one send in
-flight under concurrency.
+otherwise, and when unset); the row is refused `UNSIGNED_WRITE_NOT_PAID` with the parameter off and runs with it on;
+as the inner call of `RelayFeeRouter.relay` it is refused, flag on or off; the lane refuses a `publicWraps` answer
+that is not PWR-4's address (`PUBLIC_WRAP_ADDRESS_MISMATCH`, nothing sent); a job for an underlying of 2 decimals
+whose two wraps exist is `done` with nothing sent; **with an ample cap and a stub reserve `R` the job makes the three
+in one send, at the limit of PWR-13** (a limit taken from `eth_estimateGas` makes one per send: the test that can
+fail); a job on a lane whose cap holds one creation sends three times and is `done` with the three; a lane cap under
+the floor is refused by the lane's `gas … above max_gas_per_tx` and a chain limit under it by
+`TX_EXCEEDS_CHAIN_LIMIT`, nothing sent in either; a wrap created by another sender between the simulation and the send
+ends `done`; a reverted send is not resent; one send in flight under concurrency; an `mtxCreateToken` job whose
+`config` has no `mode` is refused `BAD_PAYLOAD` by name.
 
 **SDK and clients:** the SDK refuses an RPC answer that is not PWR-4's address; `public_wraps` returns the named
 places; `create_public_wraps` sends nothing when the simulation equals the read (the three exist; 2 decimals with two),
-repeats to completion under a limited gas, and maps each named refusal to PWR-15's result; `RELEASE_DEPRECATED` on a
+makes the three in one send under an ample limit, repeats to completion under a limited gas, reports a place another
+sender made meanwhile as `exists`, and maps each named refusal to PWR-15's result; `SelfTestFailed(PQZ)` from a starved
+call is not reported `no_precompile` (the re-confirmation at ample gas answers the word); the default `wrap_kind` is
+`pqz` where a PQZ wrap exists or can be made, else `zether`; `RELEASE_DEPRECATED` on a
 wrap of a deprecated release; `RATE_MISMATCH` on the uninitialized-proxy wrap; `AUDITOR_BLIND_TO_POOL` on a request
 with an auditor and the default or omitted pool on kinds 2–5, and not with `custom` + link, `off`, no auditor, or
 another kind, with no chain read made; an omitted `pool` builds `mode = 0`; a look-alike made by `createToken` with a
 public wrap's name is not labelled "public wrap"; the default `d` is 6, and 2 or 0 for an underlying of fewer
-decimals; `ua-rs` reproduces the address vectors with both kind numbers; a string check refuses "official" and "safe"
+decimals; `ua-rs` and `clientkeys` reproduce the address vectors with both kind numbers, and `clientkeys` encodes
+`mode` as `create_config.json` has it; a string check refuses "official" and "safe"
 beside "public wrap" in SDK and client text, with a planted string as its positive control.
 
-**Mutants** (through `scripts/mutant_guard.py`, one change each; every one must be killed). 37 rows:
+**Mutants** (through `scripts/mutant_guard.py`, one change each; every one must be killed). 40 rows:
 
 | # | Mutant | Killed by |
 |---|---|---|
@@ -1049,13 +1165,16 @@ beside "public wrap" in SDK and client text, with a planted string as its positi
 | M28 | a hook revert with data swallowed (a skip, or another error) | 7 |
 | M29 | the existence check hoisted before the loop | 11 |
 | M30 | the bound `D − d > 28` moved to 27 or 29 | 4 |
-| M31 | `PublicWrapNeedsKeyKind` dropped, or applied to every creator | 18 |
+| M31 | `PublicWrapNeedsKeyKind` dropped, or applied to every creator; the `0x0142` verifier's set not compared | 18, 19 |
 | M32 | pool eligibility: the set condition dropped (`DEFAULT` resolves on where `HAS_POOL` is false); the `OFFCHAIN` condition dropped; op 13's answer not compared with `POOL_SELFTEST` | 19, 21 |
-| M33 | a failed op 13 call, or a starved `isSupportedOnThisChain()`, resolves to off instead of `ProbeGasLow` | 21 (the sweep) |
-| M34 | `PUBLIC_WRAP_GAS` set under the measured fall; the pin measured on the free stand-in only | 13 |
-| M35 | node: the unsigned gate ignored; `done` decided by "the three are set"; a fourth send; a reverted send resent | node tests |
+| M33 | a failed op 13 call, or a starved or failed `isSupportedOnThisChain()`, resolves to off instead of `ProbeGasLow` | 21 (the sweep, with its positive control) |
+| M34 | `PUBLIC_WRAP_GAS` set under `least × 1.10` | 13 |
+| M35 | node: the unsigned gate ignored; the row accepted as a relay fee's inner call; `done` decided by "the three are set"; a fourth send; a reverted send resent; a receipt without a creation ends the job | node tests |
 | M36 | SDK: the cross-check against `public_wrap_address` dropped; the decoder's six places permuted; a send when the simulation equals the read | SDK tests |
-| M37 | SDK: the label taken from the name; `RELEASE_DEPRECATED` or `RATE_MISMATCH` never raised; `AUDITOR_BLIND_TO_POOL` decided by a chain read | SDK tests |
+| M37 | SDK: the label taken from the name; `RELEASE_DEPRECATED` or `RATE_MISMATCH` never raised; `AUDITOR_BLIND_TO_POOL` decided by a chain read; `no_precompile` reported without the re-confirmation | SDK tests |
+| M38 | step 4's acceptance relaxed: the offset word not checked, or trailing bytes accepted | 7 |
+| M39 | the reserve read, or the release's state, per `d` instead of once per call | 10h |
+| M40 | node and SDK: the gas limit taken from `eth_estimateGas`; node: `mode` defaulted when missing | node and SDK tests (three in one send; `BAD_PAYLOAD`) |
 
 ## 11. Decisions made where the rulings left room
 
@@ -1077,8 +1196,8 @@ the owner.
 7. **The research note's proposals adopted as written:** names and symbols, `maxShielded` at the kind's maximum, fees
    0, `BUNDLE`, no auditor, `proofStore = NONE`, confidential underlyings refused; plus the symbol probe's stipend
    guard, which the note did not have.
-8. **Relayable as a plain permissionless row**, off by default behind the node's built gate for unsigned writes
-   (PWR-14; review round 1).
+8. **Relayable as a plain permissionless row**, off by default behind the node's built gate for unsigned writes, as
+   the direct call only: no relay-fee form (PWR-14; review rounds 1 and 2).
 9. **No new event; one new catalogue field** (`_firstVersion`, PWR-17), no other factory state (PWR-5, PWR-7).
 10. **The reserve is read from the release** (`publicWrapGas()`, PWR-13): of a factory constant, a factory setting and
     the release, the one that survives the pool release with no factory change. The same read tells the factory that
@@ -1090,7 +1209,12 @@ the owner.
     `PublicWrapNeedsKeyKind` (PWR-11), `ProbeGasLow` on the pool's eligibility probes (PWR-2), the pool release's
     publish order (PWR-16). **Its client additions:** the SDK's named places and results, the default `d = 6`, the
     warnings `RELEASE_DEPRECATED` and `RATE_MISMATCH`, the label rule, `AUDITOR_BLIND_TO_POOL` decided on the request
-    alone, the helpers in `ua-rs` and the SDK only (PWR-15).
+    alone, the helpers in `ua-rs`, `clientkeys` and the SDK (PWR-15).
+14. **Review round 2:** the reserve is the least gas that completes one creation, by bisection on a priced stand-in,
+    plus 10 %, regular gas only (PWR-13); the relay-fee path is removed (PWR-14); the node job requires `mode`
+    (PWR-2); the key-kind check also compares the registry's `0x0142` verifier with the release's set (PWR-11);
+    `CUSTOM` takes the `ProbeGasLow` rule too (PWR-2); the publish order is bound to the approval (PWR-16); the SDK's
+    default `wrap_kind` and its confirmed `no_precompile` (PWR-15).
 
 ## 12. Open questions for the owner
 

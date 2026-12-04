@@ -40,7 +40,10 @@ there and only `CUSTOM` turns it on. The resolved answer is the view `poolOn()` 
 token created by a release that predates the pool release has no such field and never gets a pool. **Each design
 reads its own field only** (public-wraps review round 1): on a PQZ kind the all-zero `zetherPool` is "empty", the other
 design's field, and the all-zero `pqzPool` is `DEFAULT`; "off" is written as `pqzPool.mode = 2`, and a `mode = 2` in
-`zetherPool` on a PQZ kind is a non-empty field of the other kind, `ConfigFieldForOtherKind`.
+`zetherPool` on a PQZ kind is a non-empty field of the other kind, `ConfigFieldForOtherKind`. **`OFF` is accepted
+wherever the kind's own field exists** (public-wraps review round 2): on a release that carries `pqzPool` without
+building the PQZ pool, `DEFAULT` and `OFF` are both accepted and resolve to off, and only `CUSTOM` is refused; "must be
+empty" below is about the other design's kinds.
 **Field order** (review X-4): the two anonymity designs' fields are appended after `pqzOpening`, `pqzPool` then
 `zetherPool` (the Zether design's ZAP-1), both present from the first release that carries either; the field of a design
 that release does not build must be empty (`ConfigFieldForOtherKind`). The struct's rows move once, with that release:
@@ -81,14 +84,19 @@ rows yet. (A `PRECOMPILE` token on a chain without the precompile is not among t
 whatever the pool field says.) Where `HAS_POOL` is false or the token is `OFFCHAIN`, no op 13 call is made. **The last
 case is silent:** every `DEFAULT` token created between the pool release's publication and the pool schedule's
 activation has no pool for ever, with no error; the pool release is therefore published on a chain only after that
-chain's pool schedule is in force ([public-wraps spec](2026-12-04-public-wraps.md#PWR-16), PQP-120).
+chain's pool schedule is in force, and its approval is created only then
+([public-wraps spec](2026-12-04-public-wraps.md#PWR-16); PQP-120 states the order).
 **The probe's answer is the chain's, never the sender's gas** (public-wraps review round 1,
 [PWR-2](2026-12-04-public-wraps.md#PWR-2)). Before this rule a failed self-test reverted the creation; under `DEFAULT`
 it would be a creation with the pool off for the token's life, chosen by whoever sets the gas limit (the relayer of a
 signed `mtxCreateToken`, a gas estimator converging on the cheaper pool-off path). So the op 13 call decides only by a
-32-byte answer: `POOL_SELFTEST` is on, any other word is off. A call that fails or returns no word is out of gas and
-reverts `ProbeGasLow()`, in `DEFAULT` and never "off" (the price is the chain's schedule, so the token names no
-figure). Test: over every gas limit, a `DEFAULT` creation on an eligible chain reverts or gives `poolOn() = true`,
+32-byte answer, **in `DEFAULT` and in `CUSTOM` alike** (review round 2): `POOL_SELFTEST` is on; any other word is off
+under `DEFAULT` and `PoolUnsupportedOnThisChain()` under `CUSTOM`. A call that fails, or returns anything but one
+word, is out of gas and reverts `ProbeGasLow(uint256 gasLeft)` (the factory's error, one selector) in both modes, never
+"off" and never "unsupported" (the price is the chain's schedule, so the token names no figure). This rests on the
+precompile: ours answers an input it has no row for with 32 zero bytes and fails only when out of gas; a release for
+another precompile keeps that form ([PWR-19](2026-12-04-public-wraps.md#PWR-19)). The tests run on a stand-in etched
+at the precompile's address that burns the schedule's price (a `vm.mockCall` cannot run out of gas). Test: over every gas limit, a `DEFAULT` creation on an eligible chain reverts or gives `poolOn() = true`,
 directly and relayed; mutant: a failed call read as "off". **Cost** (the same review): every `PRECOMPILE` kind 4 / 5
 creation that leaves the field alone pays one op 13 call, `poolSelftestGas` where the schedule has the pool rows and
 the smallest row's price where it has not; the kind 4 / 5 creation gas pins move with the pool release, old → new.
@@ -105,14 +113,15 @@ kinds 12 / 13 take any association mode, ruling 9 as changed 2026-12-01); `aspUA
 CTR-PQZ-12 holder; `auditorLink` on a token whose `auditorMode` is `NONE`; `denominations` longer than 8, not strictly
 increasing, a zero entry, or an entry above `maxShielded`; `maxFee` zero on kinds 12 / 13 (review A-8). Then the set: a token at `n2816-kmax65536` (no PQZH, `x^3` no
 permutation of its field) reverts `PoolUnsupportedSet()`. Then the chain (PQP-51, PQP-60): a `PRECOMPILE` token whose
-precompile's pool self-test (op 13, PQP-51) fails or is absent reverts `PoolUnsupportedOnThisChain()`; a
+precompile's pool self-test (op 13, PQP-51) answers another word than `POOL_SELFTEST` reverts
+`PoolUnsupportedOnThisChain()`, and one whose call fails or returns no word reverts `ProbeGasLow` (above); a
 `CHAIN_DERIVED` token with `hashMatrix = 0` where `poolAssocStep()` is 2 (PQP-3) reverts `PoolConfigInvalid(2)` (owner
 2026-11-30: such a token takes the Poseidon2-matrix variant). An `OFFCHAIN` token takes the pool under `CUSTOM` only
 (PQP-60). Creation vectors: `DEFAULT` on kinds 4 / 5 eligible (pool on, the default form) and on each ineligible case
 above (accepted, `poolOn()` false), among them "op 6 passes, op 13 answers `…00`"; `DEFAULT` on a chain without the
 precompile (`SelfTestFailed`, the token's own refusal); `DEFAULT` with a wrong sink pointer (`PoolSinkKeyMismatch`);
-`DEFAULT` with the op 13 call starved (`ProbeGasLow`); `DEFAULT` on kinds 12 / 13 (accepted, off); `OFF` on the four
-kinds; `OFF` written in `zetherPool` on a PQZ kind (`ConfigFieldForOtherKind`); `DEFAULT` or `OFF` with one non-zero
+`DEFAULT` and `CUSTOM` with the op 13 call starved (`ProbeGasLow`); `DEFAULT` on kinds 12 / 13 (accepted, off); `OFF`
+on the four kinds; `OFF` on a release that does not build the PQZ pool (accepted, off); `OFF` written in `zetherPool` on a PQZ kind (`ConfigFieldForOtherKind`); `DEFAULT` or `OFF` with one non-zero
 field refused; `mode = 3` refused; every `CUSTOM` refusal above. Mutants: the set condition dropped, the `OFFCHAIN`
 condition dropped, op 13's answer not compared with `POOL_SELFTEST`.
 

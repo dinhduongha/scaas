@@ -4255,7 +4255,9 @@ publishes its pool verifier set, on a chain where Zether runs. On a token or cha
 resolves to off and never reverts for what the chain cannot verify. **A probe's answer is the chain's, never the
 sender's gas** (the public-wraps spec review of 2026-12-04): an eligibility probe that lacks the gas of its
 whole price reverts `ProbeGasLow`, and is never read as "not eligible"; otherwise whoever sets the gas limit of a
-creation (a relayer of a signed `mtxCreateToken`) would choose "pool off" for the token's life. An eligible token
+creation (a relayer of a signed `mtxCreateToken`) would choose "pool off" for the token's life. `CUSTOM` takes the
+same rule: a probe that failed for gas is `ProbeGasLow`, not "unsupported on this chain". `OFF` is accepted wherever
+the kind's own field exists, also on a release that does not build that kind's pool. An eligible token
 builds its pool as `CUSTOM` would, so a broken environment still reverts (`PoolSinkKeyMismatch`). The set condition is
 read from the set's own flag (`PqzSet.HAS_POOL`). **An auditor does not change the resolution:** on a token with `auditorMode ≠ NONE`
 `DEFAULT` turns the pool on with the auditor link off, so the auditor is blind across pool withdrawals (it cannot link
@@ -4283,7 +4285,8 @@ the field alone pays one more precompile call, the pool self-test op 13 (`poolSe
 smallest row's price, 2,012,000 on the SCaaS testnet schedule, where the schedule has no pool rows and the token then
 gets no pool); the creation gas pins move with the pool release. **The silent case:** a chain whose precompile passes
 op 6 while its schedule has no pool rows yet creates `DEFAULT` tokens without a pool, for ever and with no error; the
-pool release is published on a chain only after its pool schedule is in force.
+pool release is approved and published on a chain only after its pool schedule is active at the head block; anyone
+with a live approval publishes, so the order is bound to the approval.
 **Source.** Owner ruling 2026-12-04: the pool is on by default when the token is eligible, on kinds 2 / 3 and 4 / 5,
 the regulated kinds 10–13 opt-in; three states 0 default, 1 the creator's own parameters, 2 off; the two eligibility
 lists above; a token created before the pool release never gets a pool; on an ineligible chain state 0 resolves to off
@@ -5400,18 +5403,24 @@ Change (owner 2026-11-13, [CTR-GOV-28](#CTR-GOV-28)'s Change; status: BUILT, bui
 is `NORMAL`), and one view, `publicWraps(address underlying) returns (address[6])`.
 - **The entry.** Anyone calls it. A call creates the missing wraps of the three decimals `d ∈ {0, 2, 6}` of that
   kind, in that order, as many as its gas allows: `ZETHER` → kind 3 `WRAPPED_ZETHER`, `PQZ` → kind 5 `WRAPPED_PQZ`. A
-  wrap that exists is skipped, not reverted, and the call returns the three addresses, zero for a wrap it did not
-  create.
+  wrap that exists is skipped, not reverted: its address is returned. The call returns the three addresses, with
+  zero only where no wrap of that `d` is possible for the underlying, or where the call stopped for gas before it.
 - **As many as the gas allows** (it replaces "one call makes the three"). Before each creation the entry compares
   `gasleft()` with a fixed reserve of the kind, a named constant; if the gas is short it stops and returns, and it
   never reverts for lack of gas between two creations. A call that creates none while some are missing reverts with a
   named error (`PublicWrapGasLow`). Zether and PQZ follow the same rule; for Zether one call normally creates the
   three. **The reserve is the release's:** the constant `PUBLIC_WRAP_GAS` of each kind 3 / 5 release, served by its
   view `publicWrapGas()` and read by the factory in the call, so the pool release and every later one change it with
-  no factory change. It is the worst gas of one public creation of that release (the op 6 and op 13 self-tests and the
-  sink check of PQP-5 for PQZ, the verifier set's probes for Zether, the pool's first writes), with a margin of 10 %,
-  pinned by a test of the release at the chain's schedule prices. The SDK, a wallet and the node lane repeat the call
-  until a simulated call returns what `publicWraps` already answers (PWR-5, PWR-13). `PQZ` on a chain without the PQZ precompile reverts with a
+  no factory change. It is the least gas, at the entry's check, with which one public creation of that release
+  completes (the op 6 and op 13 self-tests and the sink check of PQP-5 for PQZ, the verifier set's probes for Zether,
+  the pool's first writes), found by bisection on a stand-in that burns the schedule's prices, plus 10 %; regular gas
+  only, the state gas being the sender's reservoir; a test of the release re-derives it. A reserve above 2^24 means no
+  public wrap of the kind on that chain and goes to the owner with the numbers. The SDK, a wallet and the node lane
+  repeat the call until a simulated call returns what `publicWraps` already answers (PWR-5, PWR-13). **Relay:** the
+  node relays it only as the direct unsigned call behind an operator flag, default off; it is not accepted as a relay
+  fee's inner call, which does not converge under this rule (one fee is one transaction, and the relayer's gas limit
+  would decide how many wraps a fee buys). The entry is not an `mtx*`, so the rule that every `mtx*` is relayable does
+  not reach it; anyone sends it as its own transaction. `PQZ` on a chain without the PQZ precompile reverts with a
   named error; there is no `OFFCHAIN` public PQZ wrap. A PQ UA's signatures still work on the public side of the Zether
   wrap; that wrap's confidential side is classical ([CTR-ZTH-51](contracts/zether.md#CTR-ZTH-51)).
 - **The config is the release's.** The entry never encodes `TokenConfig`: the token release builds its own public
@@ -5434,8 +5443,8 @@ is `NORMAL`), and one view, `publicWraps(address underlying) returns (address[6]
   comes with a registry generation that does (PWR-19).
 - **A public wrap has a pool.** A public creation whose pool would resolve to off reverts `PublicWrapNeedsPool`, and a
   release that predates the pool is refused by the entry: the one address is not spent on a wrap without a pool. Nor
-  on a PQZ wrap nobody can key: a public PQZ creation whose env registry has no home for the PQZ key kind `0x0142`
-  reverts `PublicWrapNeedsKeyKind` (spec review 2026-12-04).
+  on a PQZ wrap nobody can key: a public PQZ creation whose env registry has no home for the PQZ key kind `0x0142`,
+  or whose `0x0142` verifier is not of the release's set, reverts `PublicWrapNeedsKeyKind` (spec review 2026-12-04).
 - **Size.** The entry does not fit `OpenFactory`'s size line (measured: 36,799 B against 35,286 B). The lever is two
   moves of factory code into its linked library `OpenFactoryLib`, both taken: (a) the creation engine (`_instance`,
   `_index`, the rest of `_create`), working on the factory's index through a struct storage pointer, never a

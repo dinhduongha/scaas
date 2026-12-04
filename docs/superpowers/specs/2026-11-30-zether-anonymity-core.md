@@ -332,10 +332,12 @@ stale root) revert by name (`BadProof`, `BadAuditorLink`, `BadCreditSigma`, `Unk
 before them (≈ 4 M of transfer verify on a deposit). A submitter that does not simulate risks its gas limit. One test: a
 malformed point refused by the node's simulation, zero sends (spec review E-8; every pool entry is a direct call).
 **Support check** (review Z-1): the design adds the pairing precompile `0x0f` to the precompiles classical Zether uses
-(`0x0b`, `0x0c`, `0x10`). The pool verifier set answers its own `isSupportedOnThisChain()`, and a token's creation with
-the property requires it: `0x0f` returns 32 bytes, `…01` for a true product and `…00` for a false one, and refuses an
+(`0x0b`, `0x0c`, `0x10`). The pool verifier set answers its own `isSupportedOnThisChain()`, and a pool is on only
+where it answers true: `0x0f` returns 32 bytes, `…01` for a true product and `…00` for a false one, and refuses an
 off-subgroup G1 and an off-subgroup G2 input; the G1MSM probe stays as `ZetherVerifier.isSupportedOnThisChain` has it.
-A chain that fails it refuses the property (`VerifierUnsupportedOnThisChain`).
+On a chain that fails it a `CUSTOM` pool is refused (`VerifierUnsupportedOnThisChain`) and a `DEFAULT` one resolves to
+off (ZAP-2, owner 2026-12-04); a probe without the gas of its declared floor reverts `ProbeGasLow` and is never read
+as a failed check.
 
 ## 7. The Σ links and the commit-and-prove commitment (SPECIFIED)
 
