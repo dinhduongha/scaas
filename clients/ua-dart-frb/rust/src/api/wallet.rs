@@ -17,8 +17,9 @@ use std::sync::{Arc, Mutex};
 
 type R<T> = Result<T, UAError>;
 
-/// The surface generation of this binding, in step with the C ABI's `SCAAS_UA_ABI_VERSION` (6, ua-rs-sign T12; 7, T26 A2-1).
-const ABI_VERSION: u32 = 7;
+/// The surface generation of this binding, in step with the C ABI's `SCAAS_UA_ABI_VERSION` (6, ua-rs-sign T12; 7, T26 A2-1; 8,
+/// ICP T1).
+const ABI_VERSION: u32 = 8;
 const _: () = assert!(
     !scaas_ua::build::VECTORS,
     "ua-dart-frb must not build scaas-ua with feature `vectors`"

@@ -150,8 +150,8 @@ static void load_refuses_wrong_abi_or_features() {
     CHECK(code_of([] { KemKey::ephemeral(); }) == "UAAbiMismatch", "kem ephemeral");
     CHECK(code_of([] { LinkSession::create(); }) == "UAAbiMismatch", "link session");
     CHECK(code_of([] { seal(Bytes(1601, 1), "scaas/backup/v1", {}, {}); }) == "UAAbiMismatch", "seal");
-    detail::reportedAbiVersion = [] { return 8u; };
-    CHECK(code_of([] { load(); }) == "UAAbiMismatch", "abi 8");
+    detail::reportedAbiVersion = [] { return 9u; };
+    CHECK(code_of([] { load(); }) == "UAAbiMismatch", "abi 9");
     detail::reportedAbiVersion = abi;
     detail::reportedFeatures = [] { return kRequiredFeatures & ~feature::kPqz; };
     CHECK(code_of([] { load(); }) == "UAAbiMismatch", "features without pqz");

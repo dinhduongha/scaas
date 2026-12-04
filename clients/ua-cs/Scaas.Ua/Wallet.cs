@@ -2,7 +2,7 @@
 // The ua-rs wallet through libscaas_ua_c (clients/ua-c, C ABI v6) by P/Invoke (spec 2026-11-05-ua-rs-sign §9.2, plan T13f). The
 // identity port (Ua.cs) stays this assembly's own code and the independent cross-check; signing, KEM, seal, vault, backup, link
 // and the Zether and PQZ facades are the library's.
-// Load: every entry point checks once that scaas_ua_abi_version() is 7 and scaas_ua_features() a build this binding knows
+// Load: every entry point checks once that scaas_ua_abi_version() is 8 and scaas_ua_features() a build this binding knows
 // (LibraryMismatchException otherwise). Secrets: secret inputs are byte[] (a string cannot be wiped); the NUL-terminated copy this
 // binding makes of one is a pinned array zeroed by CryptographicOperations.ZeroMemory after the call; secret outputs are pinned
 // byte[] the caller wipes with UaLib.Wipe. Handles: SafeHandle (freed exactly once; a call in flight holds a reference, so
@@ -282,7 +282,7 @@ internal sealed unsafe class Args : IDisposable
 /// <summary>The library's module-level calls, constants, the load check and the secret helpers.</summary>
 public static unsafe class UaLib
 {
-    public const uint AbiVersionRequired = 7;
+    public const uint AbiVersionRequired = 8;
     public const ulong FeatureWallet = 1 << 0, FeaturePq = 1 << 1, FeatureFalcon = 1 << 2, FeatureZether = 1 << 3, FeaturePqz = 1 << 4,
         FeaturePqzSetN2048Kmax1024 = 1 << 5, FeaturePqzSetN2304Kmax4096 = 1 << 6, FeaturePqzSetN2560Kmax16384 = 1 << 7,
         FeaturePqzSetN2816Kmax65536 = 1 << 8, FeatureExternal = 1 << 9, FeatureMlock = 1 << 10;

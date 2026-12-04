@@ -2,7 +2,7 @@
 """The ua-rs wallet through libscaas_ua_c (clients/ua-c, C ABI v7) by ctypes (spec 2026-11-05-ua-rs-sign §9.2, plan T13d).
 
 The identity port (``scaas_ua``) stays this package's own code and the independent cross-check; signing, KEM, seal, vault,
-backup, link and the Zether and PQZ facades are the library's. At load the library's ``scaas_ua_abi_version()`` must be 7 and
+backup, link and the Zether and PQZ facades are the library's. At load the library's ``scaas_ua_abi_version()`` must be 8 and
 ``scaas_ua_features()`` a build this binding knows (``LibraryMismatch`` otherwise).
 
 Secrets: every buffer this module hands the library for a secret (mnemonic, passphrases, PRF secret, imported key, AEAD key,
@@ -21,7 +21,7 @@ from collections import namedtuple
 
 from . import UAError
 
-ABI_VERSION = 7
+ABI_VERSION = 8
 FEATURES = (
     "wallet",
     "pq",

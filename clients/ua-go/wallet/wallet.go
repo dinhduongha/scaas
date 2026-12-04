@@ -4,7 +4,7 @@
 // plan T13e). The identity port (the parent package ua) stays this module's own code and the independent cross-check; signing,
 // KEM, seal, vault, backup, link and the Zether and PQZ facades are the library's.
 //
-// Load: every constructor checks once that scaas_ua_abi_version() is 7 and scaas_ua_features() a build this package knows
+// Load: every constructor checks once that scaas_ua_abi_version() is 8 and scaas_ua_features() a build this package knows
 // (ErrLibraryMismatch otherwise). Secrets: secret inputs are []byte (a string cannot be wiped); a NUL-terminated copy this
 // package makes of one is wiped after the call; secret outputs are []byte the caller wipes with Wipe. Handles: each type owns
 // one library handle, freed once by Close or by its finalizer; Close waits for calls in flight on it. The library is linked from
@@ -29,7 +29,7 @@ import (
 )
 
 // ABIVersion is the C ABI this package speaks.
-const ABIVersion = 7
+const ABIVersion = 8
 
 // The scaas_ua_features() bits.
 const (

@@ -90,7 +90,7 @@ void main() {
       await code(() => seal(kemPk: Uint8List(1601)..[0] = 1, purpose: 'scaas/backup/v1', aad: [], pt: none())),
       'UAAbiMismatch',
     );
-    UaLoadHook.reportedAbiVersion = () => 8;
+    UaLoadHook.reportedAbiVersion = () => 9;
     expect(await code(() async => load()), 'UAAbiMismatch');
     UaLoadHook.reset();
     UaLoadHook.reportedFeatures = () => kRequiredFeatures & ~BigInt.from(UaFeature.pqz);
