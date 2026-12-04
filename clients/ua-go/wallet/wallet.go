@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 
-// Package wallet is the ua-rs wallet through libscaas_ua_c (clients/ua-c, C ABI v6) by cgo (spec 2026-11-05-ua-rs-sign §9.2,
+// Package wallet is the ua-rs wallet through libscaas_ua_c (clients/ua-c, the C ABI of ABIVersion) by cgo (spec 2026-11-05-ua-rs-sign §9.2,
 // plan T13e). The identity port (the parent package ua) stays this module's own code and the independent cross-check; signing,
 // KEM, seal, vault, backup, link and the Zether and PQZ facades are the library's.
 //
@@ -75,7 +75,7 @@ const (
 )
 
 var (
-	// ErrLibraryMismatch: the library is not ABI 7, or its feature bits are not a build this package knows.
+	// ErrLibraryMismatch: the library's ABI is not ABIVersion, or its feature bits are not a build this package knows.
 	ErrLibraryMismatch = errors.New("scaas_ua: libscaas_ua_c is not a build this binding knows")
 	// ErrClosed: a call on a handle after its Close (it never reaches the library).
 	ErrClosed = errors.New("scaas_ua: handle closed")

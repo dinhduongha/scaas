@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-"""scaas_ua.wallet (libscaas_ua_c, C ABI v6, ctypes) against smartcontracts/vectors/ua/{keys,sign,kem,seal,vault,zether}.json,
+"""scaas_ua.wallet (libscaas_ua_c at ABI_VERSION, ctypes) against smartcontracts/vectors/ua/{keys,sign,kem,seal,vault,zether}.json,
 clients/zether-prover/vectors/ and the PQZ facade; the load check, handle freeing and secret wiping of the binding itself.
 Needs the library: cargo build --release in clients/ua-c (or SCAAS_UA_C_LIB). From clients/ua-py:
 python3 -m unittest tests.test_wallet"""

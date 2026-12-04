@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-// The ua-rs wallet through libscaas_ua_c (clients/ua-c, C ABI v6) by P/Invoke (spec 2026-11-05-ua-rs-sign §9.2, plan T13f). The
+// The ua-rs wallet through libscaas_ua_c (clients/ua-c, the C ABI of AbiVersionRequired) by P/Invoke (spec 2026-11-05-ua-rs-sign §9.2, plan T13f). The
 // identity port (Ua.cs) stays this assembly's own code and the independent cross-check; signing, KEM, seal, vault, backup, link
 // and the Zether and PQZ facades are the library's.
 // Load: every entry point checks once that scaas_ua_abi_version() is 8 and scaas_ua_features() a build this binding knows
@@ -18,7 +18,7 @@ using System.Text;
 
 namespace Scaas.Ua;
 
-/// <summary>The library is not ABI 6, or its feature bits are not a build this binding knows.</summary>
+/// <summary>The library's ABI is not AbiVersionRequired, or its feature bits are not a build this binding knows.</summary>
 public sealed class LibraryMismatchException(string message) : Exception(message);
 
 /// <summary>A status of the library: <see cref="Code"/> is its name ("UASealOpen" ...), <see cref="Detail"/> its detail (never an input).</summary>

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-"""The ua-rs wallet through libscaas_ua_c (clients/ua-c, C ABI v7) by ctypes (spec 2026-11-05-ua-rs-sign §9.2, plan T13d).
+"""The ua-rs wallet through libscaas_ua_c (clients/ua-c, the C ABI of ABI_VERSION) by ctypes (spec 2026-11-05-ua-rs-sign §9.2, plan T13d).
 
 The identity port (``scaas_ua``) stays this package's own code and the independent cross-check; signing, KEM, seal, vault,
 backup, link and the Zether and PQZ facades are the library's. At load the library's ``scaas_ua_abi_version()`` must be 8 and
@@ -64,7 +64,7 @@ OK, ERR_KEY_DATA, ERR_ARGUMENT, ERR_BUFFER = 0, 1, 8, 9
 
 
 class LibraryMismatch(RuntimeError):
-    """The library is not ABI 7 or its feature bits are not a build this binding knows."""
+    """The library's ABI is not ABI_VERSION or its feature bits are not a build this binding knows."""
 
 
 class WalletError(UAError):
