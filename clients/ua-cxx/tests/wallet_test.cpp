@@ -140,7 +140,7 @@ static void load_refuses_wrong_abi_or_features() {
     CHECK((features() & kRequiredFeatures) == kRequiredFeatures, "required features");
     auto abi = detail::reportedAbiVersion;
     auto feat = detail::reportedFeatures;
-    detail::reportedAbiVersion = [] { return kAbiVersion - 1; }; // an older core: ABI - 1, so a check loosened to >= fails
+    detail::reportedAbiVersion = [] { return kAbiVersion - 1; }; // an older core: ABI - 1
     CHECK(code_of([] { load(); }) == "UAAbiMismatch", "abi - 1");
     CHECK(code_of([] {
               Secret w(MN.at("pq_kat")["words"].get<std::string>()), p;
