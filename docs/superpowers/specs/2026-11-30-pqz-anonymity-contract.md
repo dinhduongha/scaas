@@ -42,7 +42,8 @@ reads its own field only** (public-wraps review round 1): on a PQZ kind the all-
 design's field, and the all-zero `pqzPool` is `DEFAULT`; "off" is written as `pqzPool.mode = 2`, and a `mode = 2` in
 `zetherPool` on a PQZ kind is a non-empty field of the other kind, `ConfigFieldForOtherKind`. **`OFF` is accepted
 wherever the kind's own field exists** (public-wraps review round 2): on a release that carries `pqzPool` without
-building the PQZ pool, `DEFAULT` and `OFF` are both accepted and resolve to off, and only `CUSTOM` is refused; "must be
+building the PQZ pool, `DEFAULT` and `OFF` are both accepted and resolve to off, and only `CUSTOM` is refused
+(`ConfigFieldForOtherKind`; public-wraps review round 3); "must be
 empty" below is about the other design's kinds.
 **Field order** (review X-4): the two anonymity designs' fields are appended after `pqzOpening`, `pqzPool` then
 `zetherPool` (the Zether design's ZAP-1), both present from the first release that carries either; the field of a design

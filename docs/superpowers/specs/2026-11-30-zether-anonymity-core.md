@@ -337,7 +337,9 @@ where it answers true: `0x0f` returns 32 bytes, `…01` for a true product and `
 off-subgroup G1 and an off-subgroup G2 input; the G1MSM probe stays as `ZetherVerifier.isSupportedOnThisChain` has it.
 On a chain that fails it a `CUSTOM` pool is refused (`VerifierUnsupportedOnThisChain`) and a `DEFAULT` one resolves to
 off (ZAP-2, owner 2026-12-04); a probe without the gas of its declared floor reverts `ProbeGasLow` and is never read
-as a failed check.
+as a failed check. The refusal calls are a check that the address holds the precompile, not a defence against one
+that answers wrongly: a faulty precompile is outside the threat model (owner 2026-12-04,
+[ARCH-POS-38](../../decisions.md#ARCH-POS-38)), and a starved refusal call counts as a refusal.
 
 ## 7. The Σ links and the commit-and-prove commitment (SPECIFIED)
 

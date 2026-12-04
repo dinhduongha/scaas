@@ -41,7 +41,8 @@ Zether kind the all-zero `pqzPool` is "empty", the other design's field, and the
 "off" is written as `zetherPool.mode = 2`, and a `mode = 2` in `pqzPool` on a Zether kind is a non-empty field of the
 other kind, `ConfigFieldForOtherKind`. **`OFF` is accepted wherever the kind's own field exists** (public-wraps
 review round 2): on a release that carries `zetherPool` without building the Zether pool, `DEFAULT` and `OFF` are both
-accepted and resolve to off, and only `CUSTOM` is refused. **Field order** (review X-4): the two anonymity designs' fields are
+accepted and resolve to off, and only `CUSTOM` is refused (`ConfigFieldForOtherKind`; public-wraps review round 3);
+"must be empty" below is about the other design's kinds. **Field order** (review X-4): the two anonymity designs' fields are
 appended after `pqzOpening`, the PQZ design's `pqzPool` (its PQP-1) then `zetherPool`, both present from the first
 release that carries either; the field of a design that release does not build must be empty
 (`ConfigFieldForOtherKind`). The node's `typed.rs` STRUCTS row, `ua-rs`'s create-token `initArgs` builder, the SDK's
@@ -83,10 +84,14 @@ fixed-stipend probe that got less than its stipend). So: the pool verifier set's
 answers `false` because of gas, it reverts `ProbeGasLow(uint256 gasLeft)` (the factory's error, one selector) where it
 has less than the gas of its whole probe; and the token calls it only with that gas, else `ProbeGasLow`. **The figure
 has a source** (review round 2): the verifier set declares it as a constant view, `probeGas()`, the least gas with
-which the probe completes on a supporting chain, found by bisection, plus 10 %, pinned by a test that re-derives it;
-the token reads it there. Under `DEFAULT` a probe call that fails, or answers anything but one word, is `ProbeGasLow`
-too, never "off" (today's `ZetherLib` folds a failed call into "unsupported"). With the whole gas present, `false` is
-the chain's answer. Test: over every gas limit, a `DEFAULT` creation on an
+which the probe completes on a supporting chain, found by bisection, plus 10 %, pinned by a test that re-derives it
+on a test twin of the set whose floor is 0; the token reads it there by an ordinary call, whose failure reverts and is
+never taken as "no pool verifier set". In `DEFAULT` and in `CUSTOM` alike a probe call that fails, or answers anything
+but one word, is `ProbeGasLow`, never "off" and never `VerifierUnsupportedOnThisChain` (today's `ZetherLib` folds a
+failed call into "unsupported"). With the whole gas present, `false` is the chain's answer. **Accepted assumption: the
+chain's precompiles answer correctly; a faulty precompile is outside the threat model** (owner 2026-12-04,
+[ARCH-POS-38](../../decisions.md#ARCH-POS-38)): the floor does not give each refusal call (ZAP-37) its own stipend,
+since on a compliant chain a starved refusal call fails exactly as a real refusal does. Test: over every gas limit, a `DEFAULT` creation on an
 eligible chain reverts or gives `poolOn() = true`, directly and relayed; mutant: the floor removed.
 **An auditor on the token does not change the
 resolution** (owner 2026-12-04): with `auditorMode ≠ NONE`, `DEFAULT` still turns the pool on, with the auditor link
@@ -97,7 +102,8 @@ it, so value that passes through the pool leaves its view. A creator who wants n
 3 eligible (pool on) and without a published pool verifier set (accepted, `poolOn()` false); `DEFAULT` with the
 support probe starved (`ProbeGasLow`); `DEFAULT` on kinds 10 / 11 (accepted, off); `OFF` on kinds 2, 3, 10, 11
 accepted; `OFF` on a release that does not build the Zether pool (accepted, off); `DEFAULT` with a failed probe call
-(`ProbeGasLow`); `OFF` written in `pqzPool` on a Zether kind (`ConfigFieldForOtherKind`); `DEFAULT` or `OFF` with one non-zero
+(`ProbeGasLow`); `CUSTOM` with the support probe starved (`ProbeGasLow`); `CUSTOM` on a release that does not build the
+Zether pool (`ConfigFieldForOtherKind`); `OFF` written in `pqzPool` on a Zether kind (`ConfigFieldForOtherKind`); `DEFAULT` or `OFF` with one non-zero
 field refused; `mode = 3` refused.
 **`CUSTOM`** (`mode == 1`, the creator's own fields, with the refusals this rule had for `enabled = true`): `denominations` longer than 8, not strictly increasing, a zero entry, or an entry above
 the token's `maxDecryptableShielded`; `ragequitMode > 1`; `auditorLink` on a token whose `auditorMode` is `NONE`;
