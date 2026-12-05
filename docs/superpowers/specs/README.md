@@ -3,11 +3,13 @@
 Dated design specs. A spec records the design of one round. The rules it settles live in `docs/decisions.md` and the
 component docs, and those win over a spec (AGENTS.md "Which source wins").
 
-This page has two parts:
+This page has three parts:
 
 1. **[The layer table](#the-layer-table)**: the confidential stack, layer by layer. It covers the core (PQZ tokens and
    Zether tokens as built today, with their verifiers, contracts, signers, SDK and apps) and the two anonymity pools.
-2. **[Every other spec, by subject](#every-other-spec-by-subject)**: specs that fit no layer of that stack, such as
+2. **[Specs still to write, L1 to L4](#specs-still-to-write-l1-to-l4)**: proposed specs the lower layers lack, the other
+   gaps and a suggested order.
+3. **[Every other spec, by subject](#every-other-spec-by-subject)**: specs that fit no layer of that stack, such as
    governance, the DEX and the chain families.
 
 ## How to read the state words
@@ -114,6 +116,58 @@ spikes are done: [pqz-anonymity-spike](../plans/2026-11-30-pqz-anonymity-spike.m
 
 **What is missing, in short.** The core L0 index is not on `dev` yet. The pools have no plan above L1 (PQZ) or L0
 (Zether); their L2 plans are unfinished. The pools' L5 to L7 are frames, not reviewed. No pool layer is merged.
+
+## Specs still to write, L1 to L4
+
+A proposal from the core L0 audit (2026-12-05), not yet ruled: specs that L1 to L4 still lack. Most of that audit's
+P2 findings sat where no spec said what the code must do. None of these specs is written yet.
+
+| # | Proposed spec | Layer | What it settles | Why |
+|---|---|---|---|---|
+| S1 | Confidential operation lifecycle with a verdict | L4 | A state machine for one operation: prepare, quote, confirm, sign, verdict request, attach, send, resume, resend, hand-off, path change, crash recovery. For each step: what leaves the device, the commitment point, an expired verdict, which payer nonce | About ten P2 findings of the audit came from this gap |
+| S2 | What may leave the device before confirmation | L4 | Widens [CLI-SDK-10](../../clients/scaas-sdk.md#CLI-SDK-10) to the review quote: no request that depends on a decryption result before the holder confirms ([ARCH-POS-13](../../decisions.md#ARCH-POS-13)). A `decisions.md` entry, the owner's ruling | The review quote of a successful preview told an RPC the outcome |
+| S3 | One verdict wire format for the SDK, the node and the verifier service | L1 / L4 | One fixture file generated from the service; the SDK and the node read it | The SDK and the reference verifier disagreed on both halves of the exchange |
+| S4 | Refusal parity of the signers | L3 | Every "must refuse" vector row records its expected outcome (for example `Input`), and every signer (`ua-rs`, `clientkeys`, the other `ua-*`) asserts it | The JS and Rust signers diverged three times in one audit |
+| S5 | Core L1 index | L1 | As the core L0 index: the PQZ and ML-DSA precompiles, gas schedules, start-up id checks, the `OFFCHAIN` mode and the verifier service, each with its rule id, status, code, pins and reviews | The L1 rules are spread over several docs and specs |
+| S6 | Core L2 index | L2 | The same for the PQZ and Zether token contracts. First correct the stale status tags (for example [pq-zero-knowledge](../../contracts/pq-zero-knowledge.md) §9.6) | Reviews and audits of L2 need one entry point |
+
+### Other gaps, by layer
+
+Supplementary notes beside the specs above; plans and scope questions rather than new specs.
+
+- **L1 verification.**
+  - The lean [pqz-verifier-service](2026-11-30-pqz-verifier-service.md) has no plan and is not built. Today's
+    `scaas-pqz-verifier` has no authenticated route (VS-1, `pqzAuth`). The audit also found VS-30 and VS-36 in conflict
+    on who may list rows on a public store.
+  - Zether on a chain without the EIP-2537 precompiles: the software path that
+    [ARCH-POS-18](../../decisions.md#ARCH-POS-18) requires is not stated in one place.
+  - PQZ pool L1: the plan exists; its exit gate is the owner's price calibration run (PQP-53).
+- **L2 contracts.**
+  - The pools' L2 plans are unfinished. Before them, one Codex pass on the per-layer L2 specs: Codex has read only
+    the earlier single-file pool specs.
+  - Chain families: the pools' contract specs are EVM only. Each other family needs its own spec, or PLANNED with
+    a reason ("one rule on every chain", maximal support). The scope is the owner's question.
+  - Nested `msig` beyond EVM needs a plan.
+- **L3 signers.**
+  - The pools' L3 specs cover `ua-rs` only. State whether the other `ua-*` sign pool operations or go through
+    `ua-rs`, and which of them read the pool vectors.
+  - No L3 plan for the pools.
+- **L4 SDK.**
+  - No L4 plan for the pools.
+  - [qr-payloads](2026-11-28-qr-payloads.md) is a frame with no plan.
+- **Node.** The pools have no node spec ([ARCH-POS-35](../../decisions.md#ARCH-POS-35)); the pools' SDK relays through
+  the node, so that spec comes before the pools' L4 build.
+
+### Suggested order
+
+| # | Work | Why |
+|---|---|---|
+| 1 | S1 and S2 | The source of most of the audit's P2 findings |
+| 2 | S3 and S4 | One defect class, found several times |
+| 3 | S5 and S6, with the status-tag fixes | An entry point for the next L1 and L2 reviews and audits |
+| 4 | Codex pass on the pools' L2 specs, then the pools' L2 plans | The next step once `core-l0-spec` is on `dev` |
+| 5 | A plan for the lean verifier service | The pools' `OFFCHAIN` L1 needs it |
+| 6 | Pools on the other families, the other `ua-*`, the pools' node spec | Scope for the owner to rule |
 
 ## Every other spec, by subject
 
