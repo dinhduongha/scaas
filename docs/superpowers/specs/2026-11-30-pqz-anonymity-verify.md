@@ -39,7 +39,11 @@ core), the pool transcript label `"SCAAS-PQZH-POOL-LIGERO-V1"`, the generated IV
 equal-width fields or one IV word under the same label refuses), and the `PQZH_ID`
 label string whose Fiat–Shamir chain the pool transcript uses (review R2-X-2: a PQZH bump moves the row); a change
 under an existing label refuses ("bump the version"), and the hash generator's `--check` runs before `gen_set.py
---check`. **A relation change the row cannot see** (Codex L0 C-1; the owner 2026-12-02 removed the per-opTag constraint
+--check`. **The accept limits** (clarification 2026-12-06, the [L0/L1 plan](../plans/2026-12-02-pqz-anonymity-l0-l1.md)'s controller call 25): the row also covers the
+verifier's accept limits, as the PQZL and PQZH rows do since core-l0 F-PQP-3, one rule for every id: `MAX_INPUT` and
+the pool proof's maximum, `MAX_PROOF_PQZH` (the outer tier of PQP-50); a limit changed under an unchanged pool label
+refuses as any other parameter. The inner tier, `max_proof_len` per relation, follows from the relation's row count
+and stays under the next sentence's process. **A relation change the row cannot see** (Codex L0 C-1; the owner 2026-12-02 removed the per-opTag constraint
 fingerprint of controller calls 109, 120–122): the ordered layout and the hash outputs do not move when only a private
 wire of a relation does, so the row does not detect it. That case is closed by process: any change to a relation takes a new label and so a new pool id
 (the `proofSystemId`), new vectors in every client and the full gate (AGENTS.md "Cryptography"), and the per-opTag
@@ -59,7 +63,10 @@ for its life; output `keccak256(pool_kat ‖ PQZH_POOL_ID_MDS ‖ PQZH_POOL_ID_P
 four results the verify path on the `RAGEQUIT-PUB` `C0` row of the vectors under each pool id (MDS first), valid, and
 under the statement with its last byte (the low byte of `amount`) flipped, which keeps it canonical and fails the
 binding. It is compared with `PqzSet.POOL_SELFTEST` by a pool token's `initialize` (PQP-2) and by the plugin at
-start-up beside `SelfTest.ExpectedHash`; its price is the schedule's fixed `poolSelftestGas`. **The schedule check**
+start-up beside `SelfTest.ExpectedHash`; its price is the schedule's fixed `poolSelftestGas`. **Without the pool
+rows** (clarification 2026-12-06, the [L0/L1 plan](../plans/2026-12-02-pqz-anonymity-l0-l1.md)'s controller call 27): under a schedule that does not hold the complete pool row set, which has
+no `poolSelftestGas`, op 13 answers `…00` at the smallest row's price, the precompile's price of any input without a
+row, and never fails for another reason than out of gas, as the contract layer's PQP-2 reads it. **The schedule check**
 (reviews X-1, P-3): the plugin answers op 13 only when the schedule in force holds a price row for every `(op, id,
 stmtLen)` of `pqz-stmt`'s pool length table (PQP-52, exported by `pqz-ffi`), else `…00`; and at start-up it refuses
 (`PQZ-REFUSE`) a schedule, current or later, that holds any pool row or `poolSelftestGas` without the complete row set, a complete set being every exported `(op, id, stmtLen)` row **and** a valid `poolSelftestGas`
