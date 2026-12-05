@@ -30,7 +30,7 @@ use stellar_xdr::{
     Int256Parts, InvokeContractArgs, InvokeHostFunctionOp, LedgerEntry, LedgerEntryData, LedgerKey,
     LedgerKeyAccount, LedgerKeyConfigSetting, LedgerKeyContractData, Limits, Memo, MuxedAccount,
     Operation, OperationBody, Preconditions, PublicKey, ReadXdr, ScAddress, ScMap, ScMapEntry,
-    ScString, ScSymbol, ScVal, ScVec, SequenceNumber, Signature, SignatureHint,
+    ScNonceKey, ScString, ScSymbol, ScVal, ScVec, SequenceNumber, Signature, SignatureHint,
     SorobanAddressCredentials, SorobanAuthorizationEntry, SorobanAuthorizedFunction,
     SorobanAuthorizedInvocation, SorobanCredentials, SorobanTransactionData,
     SorobanTransactionDataExt, TimeBounds, TimePoint, Transaction, TransactionEnvelope,
@@ -204,7 +204,7 @@ pub fn host_call(op: &Value) -> Result<(InvokeContractArgs, Vec<SorobanAuthoriza
     auth.extend(auth_entries(&op["extra"]["auth"])?);
     if call.contract_address != contract {
         bail!(
-            "op targets {} but its call is to {}",
+            "BAD_PAYLOAD: op targets {} but its call is to {} (NODE-LANE-16)",
             op["contract"],
             call.contract_address
         );
@@ -647,6 +647,72 @@ impl SorobanAdapter {
     ) -> Result<Option<ScVal>> {
         let (value, restore) = self.sim_view(contract, f, args, true).await?;
         Ok(value.filter(|_| !restore))
+    }
+
+    /// NET-SOR-12 for a `signed_op`: the host writes the nonce entry of `op.from` (`ContractData{contract: from, key:
+    /// LedgerKeyNonce{nonce}, Temporary}`) when anyone submits the auth entry, so present ⇒ consumed; a token `pay`, `pay_to_ua` or
+    /// `pay_meta` root (its ref `meta_pay_id(salt, meta)`) whose payer is the entry's signer also reads `ref_used(from, pay_ref)` on a
+    /// token of the chain (the same payer paid or cancelled that ref under another signature); a `relay` root on the configured router
+    /// reads `ref_used(signer, relay_ref(target, func, args, salt))` on its signed `token`, the ref its inner `pay` consumes. The first endpoint's
+    /// answer only; one with no `latestLedger` is an `Err` (no conclusion). A job that does not parse is unknown.
+    async fn signed_op_consumed(&self, op: &Value) -> Result<Option<bool>> {
+        let Ok((entry, call)) = auth_entry(op) else {
+            return Ok(None);
+        };
+        let SorobanCredentials::Address(c) = &entry.credentials else {
+            return Ok(None);
+        };
+        let k = LedgerKey::ContractData(LedgerKeyContractData {
+            contract: c.address.clone(),
+            key: ScVal::LedgerKeyNonce(ScNonceKey { nonce: c.nonce }),
+            durability: ContractDataDurability::Temporary,
+        })
+        .to_xdr_base64(Limits::none())?;
+        let r = self.rpc("getLedgerEntries", json!({"keys": [k]})).await?;
+        if r.get("latestLedger").is_none() {
+            bail!("getLedgerEntries without latestLedger: {r}");
+        }
+        if r["entries"].get(0).is_some() {
+            return Ok(Some(true));
+        }
+        let signer = ScVal::Address(c.address.clone());
+        let b32 = |b: [u8; 32]| -> Result<ScVal> { Ok(ScVal::Bytes(b.to_vec().try_into()?)) };
+        // (the token that keys the ref, the payer, the ref); the payer must be the entry's signer: another payer's ref says
+        // nothing about this entry
+        let (token, payer, pay_ref) = match (call.function_name.0.as_slice(), call.args.as_slice())
+        {
+            (b"pay" | b"pay_to_ua", [p, _, _, r, _]) => (&call.contract_address, p, r.clone()),
+            (b"pay_meta", [p, _, _, salt, meta, _]) => {
+                let (Some(salt), Some(meta)) = (bytes_arg(salt), bytes_arg(meta)) else {
+                    return Ok(Some(false));
+                };
+                (&call.contract_address, p, b32(meta_pay_id(salt, meta))?)
+            }
+            // the router's `relay` pays through `token.pay(signer, …, call_ref, …)`: its payer is the signer
+            (
+                b"relay",
+                [ScVal::Address(target), ScVal::Symbol(func), ScVal::Vec(Some(inner)), salt, ScVal::Address(token), _, _, _],
+            ) if self.relay_fee.router.as_ref() == Some(&call.contract_address) => {
+                let Some(salt) = bytes_arg(salt).and_then(|b| <[u8; 32]>::try_from(b).ok()) else {
+                    return Ok(Some(false));
+                };
+                let r = relay_ref(&self.network_id, target, func, inner.as_slice(), &salt);
+                (token, &signer, b32(r)?)
+            }
+            _ => return Ok(Some(false)),
+        };
+        if !self.relay_fee.token(token) || *payer != signer {
+            return Ok(Some(false));
+        }
+        Ok(
+            match self
+                .view_or_unknown(token, "ref_used", vec![payer.clone(), pay_ref])
+                .await?
+            {
+                Some(ScVal::Bool(b)) => Some(b),
+                _ => None,
+            },
+        )
     }
 
     /// `view` for `op_consumed`: a view the host refuses says nothing about the op, so the answer is unknown. As a failed read the job
@@ -1273,8 +1339,14 @@ impl ChainAdapter for SorobanAdapter {
     /// mandate's `paid(pay_ref)`), or the UA's lane past the job's nonce (`ua_nonce(ua, lane) > nonce`; a mandate owner
     /// entry reads `owner()` first), or a slot accepted (`member_accepted`). A view that needs a restore or that the host refuses, a
     /// native signer, or a job without a lane is unknown.
-    /// `signed_op` jobs keep the host's random nonces: unknown.
+    /// A `signed_op` (or no kind): [`Self::signed_op_consumed`].
     async fn op_consumed(&self, job: &Job) -> Result<Option<bool>> {
+        if matches!(job.kind.as_deref(), None | Some("signed_op")) {
+            return match job.op.as_ref() {
+                Some(op) => self.signed_op_consumed(op).await,
+                None => Ok(None),
+            };
+        }
         if job.kind.as_deref() != Some("ua_metatx") {
             return Ok(None);
         }
@@ -1530,10 +1602,10 @@ pub fn pay_meta_job(
         );
     }
     if bytes_arg(&call.args[3]) != Some(&salt[..]) || bytes_arg(&call.args[4]) != Some(&meta[..]) {
-        bail!("op.salt / op.meta differ from the signed pay_meta arguments");
+        bail!("BAD_PAYLOAD: op.salt / op.meta differ from the signed pay_meta arguments (NODE-LANE-16)");
     }
     if !op["pay_ref"].is_null() && op_bytes(op, "pay_ref")? != meta_pay_id(&salt, &meta) {
-        bail!("pay_ref != metaPayId(salt, meta)");
+        bail!("BAD_PAYLOAD: pay_ref != metaPayId(salt, meta) (NODE-LANE-16)");
     }
     Ok((call, auth))
 }
@@ -1814,7 +1886,8 @@ pub fn relay_fee_job(
     if !policy.token(token) {
         bail!("token is not registered on this chain");
     }
-    let amount = scval_i128(&call.args[7])
+    // the amount's shape only: its floor is the fee file's `min_amount` (NODE-JOB-37, PLANNED)
+    let _: u128 = scval_i128(&call.args[7])
         .and_then(|a| u128::try_from(a).ok())
         .ok_or_else(|| anyhow!("amount argument malformed or negative"))?;
     // open mode: `to` is the router (it forwards to the relayer, this lane); a bound payee is `to` itself
@@ -1829,12 +1902,11 @@ pub fn relay_fee_job(
     crate::adapter::relay_fee_ours(
         *to == ScVal::Address(call.contract_address.clone()),
         *to == ScVal::Address(lane.clone()),
-        amount,
         &policy.params,
     )?;
     let rf = relay_ref(network, target, func, inner.as_slice(), &salt);
     if op_bytes(op, "ref")? != rf {
-        bail!("op.ref != relay_ref(target, func, args, salt)");
+        bail!("BAD_PAYLOAD: op.ref != relay_ref(target, func, args, salt) (NODE-LANE-16)");
     }
     // The signed tree must contain exactly the payment that commits to `ref`.
     let pays = auth[0]
@@ -1904,6 +1976,11 @@ pub fn job_tx(
             let valid_until = bounded_deadline(op)?;
             let (call, auth) = job_call(network, op, lane, policy)?;
             runs_as_read(op, &call, policy)?;
+            if let Some(signed) = signed_valid_until(&host_call(op)?.0) {
+                if valid_until > signed {
+                    bail!("BAD_PAYLOAD: op.valid_until {valid_until} is later than the signed valid_until {signed} (NODE-LANE-16)");
+                }
+            }
             (call, auth, valid_until)
         }
         Some("call") => {
@@ -1933,6 +2010,27 @@ fn bounded_deadline(op: &Value) -> Result<u64> {
         bail!("op.valid_until {valid_until} is not within {max} s after now ({now})");
     }
     Ok(valid_until)
+}
+
+/// The `valid_until` argument a `signed_op`'s root signs, where it has one (NET-SOR-15): the token's `pay` and `pay_to_ua` (4) and
+/// `pay_meta` (5), the router's `relay` (7), a mandate entry by `UA_FNS`. `None`: the root signs no deadline (`transfer`, `settle`,
+/// `cancel`), or the argument is no `u64`, which the host refuses.
+fn signed_valid_until(root: &InvokeContractArgs) -> Option<u64> {
+    let i = match root.function_name.0.as_slice() {
+        b"pay" | b"pay_to_ua" => 4,
+        b"pay_meta" => 5,
+        b"relay" => 7,
+        f => {
+            UA_FNS
+                .iter()
+                .find(|u| u.name.as_bytes() == f)?
+                .valid_until?
+        }
+    };
+    match root.args.get(i) {
+        Some(ScVal::U64(v)) => Some(*v),
+        _ => None,
+    }
 }
 
 fn max_valid_for() -> u64 {
@@ -2442,13 +2540,13 @@ fn ua_relay_policy(
     if policy.executor.get().is_some_and(|x| *to == holder_addr(x)) {
         bail!("the fee is bound to the router's executor (BadPayee)");
     }
-    let amount = scval_i128(&a[7])
+    // the amount's shape only: its floor is the fee file's `min_amount` (NODE-JOB-37, PLANNED)
+    let _: u128 = scval_i128(&a[7])
         .and_then(|v| u128::try_from(v).ok())
         .ok_or_else(|| anyhow!("amount argument malformed or negative"))?;
     crate::adapter::relay_fee_ours(
         *to == holder_addr(&call.contract_address),
         *to == holder_addr(lane),
-        amount,
         &policy.params,
     )
 }
@@ -2650,11 +2748,12 @@ fn sim_data(
 /// The `msig` kind.
 const MSIG: u16 = 0x0120;
 
-/// U8S-D8's `Chain` kinds. Every other kind goes through `check_*`, so a kind this table does not know fails closed.
+/// U8S-D8's `Chain` kinds (`mldsa87` 0x0134 since owner 2026-12-03). Every other kind goes through `check_*`, so a kind this
+/// table does not know fails closed.
 fn chain_kind(kind: u16) -> bool {
     matches!(
         kind,
-        0x0100 | 0x0101 | 0x0102 | 0x0108 | MSIG | 0x0130 | 0x0131
+        0x0100 | 0x0101 | 0x0102 | 0x0108 | MSIG | 0x0130 | 0x0131 | 0x0134
     )
 }
 
@@ -3772,14 +3871,13 @@ mod tests {
     }
 
     /// U8S-D8's `Chain` kinds are the Soroban registry's own register gate (`ua-registry` `register_record`), both directions;
-    /// `mldsa87` (0x0134, CTR-UA-39 Q5) stays out until its Soroban round, so its records fail closed through `check_*`.
+    /// `mldsa87` (0x0134, CTR-UA-39) is one since its Soroban round (owner 2026-12-03, ARCH-POS-18: `verify_sig_ml_dsa_87`).
     #[test]
-    fn chain_kind_is_the_registry_gate_without_mldsa87() {
-        let registry = [0x0100, 0x0101, 0x0102, 0x0108, MSIG, 0x0130, 0x0131];
+    fn chain_kind_is_the_registry_gate() {
+        let registry = [0x0100, 0x0101, 0x0102, 0x0108, MSIG, 0x0130, 0x0131, 0x0134];
         for kind in 0x0001..=0x0150u16 {
             assert_eq!(chain_kind(kind), registry.contains(&kind), "{kind:#06x}");
         }
-        assert!(!chain_kind(0x0134));
     }
 
     /// `fndsa1024` (0x0135, CTR-UA-40) stays out of the Soroban gate too until its Soroban round (EVM first): a record of it fails
@@ -4239,20 +4337,13 @@ mod tests {
         RelayFeePolicy {
             router: Some(ScAddress::from_str(WALLET2).unwrap()),
             tokens: vec![ScAddress::from_str(CONTRACT).unwrap()].into(),
-            params: rp(5),
+            params: Default::default(),
             dex: Some(ScAddress::from_str(DEX).unwrap()),
             executor: OnceLock::new(),
             ua_registry: None,
             relayers: OnceLock::new(),
             mandates: vec![],
             mandate_wasms: vec![],
-        }
-    }
-
-    fn rp(min_amount: u128) -> crate::config::RelayParams {
-        crate::config::RelayParams {
-            min_amount,
-            ..Default::default()
         }
     }
 
@@ -4263,7 +4354,7 @@ mod tests {
     fn soroban_kind_router_and_payee_rules() {
         let lane = ScAddress::from_str(LANE).unwrap();
         let pay = |to: &str| {
-            json!({"payload": payload(inv(CONTRACT, "pay", vec![addr(FROM), addr(to), i128v(1), byt(&[3; 32]), ScVal::U64(1)], vec![])),
+            json!({"payload": payload(inv(CONTRACT, "pay", vec![addr(FROM), addr(to), i128v(1), byt(&[3; 32]), ScVal::U64(u64::MAX)], vec![])),
             "from": FROM, "signature": sig(), "contract": CONTRACT, "valid_until": 1_800_000_300u64, "extra": {}})
         };
         assert!(job_call(&NET7, &pay(WALLET), &lane, &policy()).is_ok());
@@ -4326,24 +4417,22 @@ mod tests {
         let sponsored = RelayFeePolicy {
             params: crate::config::RelayParams {
                 relay_bound_payee: true,
-                min_amount: 1_000,
                 ..Default::default()
             },
             ..policy()
         };
         assert!(
             relay_fee_job(&NET7, &to(WALLET), &lane, &sponsored).is_ok(),
-            "sponsored: no min_amount"
-        );
-        assert!(
-            relay_fee_job(&NET7, &to(LANE), &lane, &sponsored).is_err(),
-            "ours: min_amount"
+            "sponsored"
         );
         // config
         let cfg = |router: toml::Value| {
             let mut t = toml::Table::new();
             t.insert("router".into(), router);
-            let mut c = ChainCfg::default();
+            let mut c = ChainCfg {
+                family: "soroban".into(),
+                ..Default::default()
+            };
             c.params.insert("relay_fee".into(), toml::Value::Table(t));
             c
         };
@@ -4361,14 +4450,29 @@ mod tests {
                 "{bad}"
             );
         }
-        let mut c = cfg(WALLET2.into());
-        c.params["relay_fee"]
-            .as_table_mut()
-            .unwrap()
-            .insert("min_amount".into(), (-1).into());
+        let with = |k: &str, v: toml::Value| {
+            let mut c = cfg(WALLET2.into());
+            c.params["relay_fee"]
+                .as_table_mut()
+                .unwrap()
+                .insert(k.into(), v);
+            RelayFeePolicy::from_cfg(&c)
+                .map(|_| ())
+                .map_err(|e| format!("{e:#}"))
+        };
+        let fee = |s: &str| toml::Value::Table(toml::from_str(s).unwrap());
+        assert!(with(WALLET2, fee("min_amount = 1")).is_ok());
         assert!(
-            RelayFeePolicy::from_cfg(&c).is_err(),
+            with(WALLET2, fee("min_amount = -1")).is_err(),
             "a negative min_amount is an error, never the default"
+        );
+        assert!(with("min_amount", 1.into())
+            .unwrap_err()
+            .contains("RELAY_FEE_OLD_KEY"));
+        assert!(
+            with(WALLET2, fee("charge = true\nconvert = true\nrate = 1"))
+                .unwrap_err()
+                .contains("RELAY_FEE_CONVERT_UNSUPPORTED")
         );
         let mut c = cfg(WALLET2.into());
         c.tokens = vec![crate::config::TokenCfg {
@@ -4475,21 +4579,8 @@ mod tests {
             ..policy()
         };
         assert!(relay_fee_job(&NET7, &ok, &lane, &no_token).is_err());
-        let dear = RelayFeePolicy {
-            params: rp(8),
-            ..policy()
-        };
-        assert!(relay_fee_job(&NET7, &ok, &lane, &dear).is_err());
-        assert!(relay_fee_job(
-            &NET7,
-            &ok,
-            &lane,
-            &RelayFeePolicy {
-                params: rp(7),
-                ..policy()
-            }
-        )
-        .is_ok());
+        // NODE-JOB-37: no `min_amount` floor today (PLANNED)
+        assert!(relay_fee_job(&NET7, &ok, &lane, &policy()).is_ok());
     }
 
     /// A symbol over 32 bytes: refused, no panic.
@@ -4822,7 +4913,7 @@ mod tests {
         let policy = RelayFeePolicy {
             router: Some(at("router")),
             tokens: vec![at("token")].into(),
-            params: rp(5),
+            params: Default::default(),
             dex: Some(at("dex")),
             executor: OnceLock::new(),
             ua_registry: None,
@@ -5152,7 +5243,7 @@ mod tests {
         refused(job(&o), "a relayed call's args").await;
 
         // signed_op: a plain pay, and the relay fee
-        let pay = json!({"payload": payload(inv(CONTRACT, "pay", vec![addr(FROM), addr(WALLET), i128v(1), byt(&[3; 32]), ScVal::U64(1)], vec![])),
+        let pay = json!({"payload": payload(inv(CONTRACT, "pay", vec![addr(FROM), addr(WALLET), i128v(1), byt(&[3; 32]), ScVal::U64(u64::MAX)], vec![])),
                          "from": FROM, "signature": sig(), "contract": CONTRACT, "valid_until": crate::submit::now() + 60, "extra": {}});
         let signed = |op: &Value| json!({"id": 7, "kind": "signed_op", "op": op});
         assert_eq!(
@@ -5560,7 +5651,7 @@ mod tests {
 
     /// A plain `signed_op`, `function` on `contract`, its deadline `VU`.
     fn signed_on(id: i64, contract: &str, function: &str) -> Value {
-        json!({"id": id, "kind": "signed_op", "op": {"payload": payload(inv(contract, function, vec![addr(FROM), addr(WALLET), i128v(1), byt(&[3; 32]), ScVal::U64(1)], vec![])),
+        json!({"id": id, "kind": "signed_op", "op": {"payload": payload(inv(contract, function, vec![addr(FROM), addr(WALLET), i128v(1), byt(&[3; 32]), ScVal::U64(u64::MAX)], vec![])),
             "from": FROM, "signature": sig(), "contract": contract, "valid_until": crate::submit::now() + 600, "extra": {}}})
     }
 
@@ -6372,7 +6463,7 @@ mod tests {
         p.executor.set(executor()).unwrap();
         let ex = executor().to_string();
         let pay = |to: &str| {
-            json!({"payload": payload(inv(CONTRACT, "pay", vec![addr(FROM), addr(to), i128v(1), byt(&[3; 32]), ScVal::U64(1)], vec![])),
+            json!({"payload": payload(inv(CONTRACT, "pay", vec![addr(FROM), addr(to), i128v(1), byt(&[3; 32]), ScVal::U64(u64::MAX)], vec![])),
             "from": FROM, "signature": sig(), "contract": CONTRACT, "valid_until": crate::submit::now() + 600, "extra": {}})
         };
         assert!(job_call(&NET7, &pay(WALLET), &lane(), &p).is_ok());
@@ -6409,7 +6500,7 @@ mod tests {
         let sponsored = RelayFeePolicy {
             params: crate::config::RelayParams {
                 relay_bound_payee: true,
-                ..rp(5)
+                ..Default::default()
             },
             ..policy()
         };
@@ -6432,11 +6523,146 @@ mod tests {
         assert!(e.contains("executor"), "{e}");
     }
 
+    /// NET-SOR-15 / NODE-LANE-16: a `signed_op`'s deadline is `op.valid_until`, required, after now and at most 3,600 s later; where
+    /// its root signs a `valid_until` argument (`pay` 4, `pay_meta` 5, the router's `relay` 7, a mandate entry by `UA_FNS`), the JSON
+    /// copy may narrow it, never pass it (`BAD_PAYLOAD`). A root with no such argument (`transfer`) has `op.valid_until` alone.
+    #[test]
+    fn signed_op_valid_until_never_past_the_signed_arg() {
+        let now = crate::submit::now();
+        let p = RelayFeePolicy {
+            mandates: vec![sc(WALLET)],
+            ..policy()
+        };
+        p.executor.set(executor()).unwrap();
+        let vu = |op: &Value| {
+            job_tx(&NET7, Some("signed_op"), op, &lane(), &p)
+                .map(|t| t.2)
+                .map_err(|e| e.to_string())
+        };
+        // the signed argument `i` of `op`'s root set to `signed` (and the relay's token `pay` with it), and `op.valid_until` to `json`
+        let at = |mut op: Value, i: usize, signed: u64, json: Value| {
+            op["payload"]["invocation"]["args"][i] = relayed(&ScVal::U64(signed));
+            if let Some(pay) = op["payload"]["invocation"]["sub_invocations"].get_mut(0) {
+                pay["args"][4] = relayed(&ScVal::U64(signed));
+            }
+            op["valid_until"] = json;
+            op
+        };
+        let pay = json!({"payload": payload(inv(CONTRACT, "pay", vec![addr(FROM), addr(WALLET), i128v(1), byt(&[3; 32]), ScVal::U64(0)], vec![])),
+            "from": FROM, "signature": sig(), "contract": CONTRACT, "extra": {}});
+        let r = meta_row();
+        let (salt, meta) = (strip(&r["salt"]), strip(&r["meta"]));
+        let mut pay_meta = pay_meta_op(&salt, &meta, &salt, &meta);
+        pay_meta["kind"] = json!("pay_meta");
+        let rf = relay_ref(
+            &NET7,
+            &sc(WALLET),
+            &ScSymbol("revoke".try_into().unwrap()),
+            &[addr(CONTRACT), addr(OWNER)],
+            &SALT,
+        );
+        let relay = relay_job(&rf, &rf);
+        let (_, _, margs) = ua_ops(ScVal::Void)
+            .into_iter()
+            .find(|o| o.1 == "mtx_mandate_pay")
+            .unwrap();
+        let mandate = json!({"payload": payload(inv(WALLET, "mtx_mandate_pay", margs, vec![])),
+            "from": FROM, "signature": sig(), "contract": WALLET, "extra": {}});
+        let pay_to_ua = json!({"payload": payload(inv(CONTRACT, "pay_to_ua", vec![addr(FROM), byt(&[9; 32]), i128v(1), byt(&[3; 32]), ScVal::U64(0)], vec![])),
+            "from": FROM, "signature": sig(), "contract": CONTRACT, "extra": {}});
+        for (name, op, i) in [
+            ("pay", pay.clone(), 4),
+            ("pay_to_ua", pay_to_ua, 4),
+            ("pay_meta", pay_meta, 5),
+            ("relay", relay, 7),
+            ("mtx_mandate_pay", mandate, 5),
+        ] {
+            assert_eq!(
+                vu(&at(op.clone(), i, now + 600, json!(now + 600))),
+                Ok(now + 600),
+                "{name}: equal"
+            );
+            assert_eq!(
+                vu(&at(op.clone(), i, now + 600, json!(now + 300))),
+                Ok(now + 300),
+                "{name}: narrows"
+            );
+            let e = vu(&at(op, i, now + 300, json!(now + 600))).unwrap_err();
+            assert!(
+                e.starts_with("BAD_PAYLOAD") && e.contains("valid_until"),
+                "{name}: {e}"
+            );
+        }
+        // required, after now, at most 3,600 s later, whatever the signed argument
+        for bad in [Value::Null, json!(0), json!(now), json!(now + 3_601)] {
+            assert!(
+                vu(&at(pay.clone(), 4, u64::MAX, bad.clone())).is_err(),
+                "{bad}"
+            );
+        }
+        // `transfer` signs no deadline: `op.valid_until` alone
+        let transfer = json!({"payload": payload(inv(CONTRACT, "transfer", vec![addr(FROM), addr(WALLET), i128v(1)], vec![])),
+            "from": FROM, "signature": sig(), "contract": CONTRACT, "valid_until": now + 600, "extra": {}});
+        assert_eq!(vu(&transfer), Ok(now + 600));
+    }
+
+    /// NODE-LANE-16 (Fable re-check R-1): every refusal of a JSON copy that differs from the signed field starts `BAD_PAYLOAD`,
+    /// as `op.contract` (B-2) and `op.valid_until` do: `op.salt` / `op.meta` and `op.pay_ref` of a `pay_meta`, `op.ref` of a relay.
+    #[test]
+    fn json_copy_mismatch_is_bad_payload() {
+        let now = crate::submit::now();
+        let p = RelayFeePolicy {
+            mandates: vec![sc(WALLET)],
+            ..policy()
+        };
+        p.executor.set(executor()).unwrap();
+        let err = |op: &Value| {
+            job_tx(&NET7, Some("signed_op"), op, &lane(), &p)
+                .map(|_| ())
+                .unwrap_err()
+                .to_string()
+        };
+        // valid deadlines (signed argument `i` and `op.valid_until`), so only the copy is wrong
+        let at = |mut op: Value, i: usize| {
+            op["payload"]["invocation"]["args"][i] = relayed(&ScVal::U64(now + 600));
+            if let Some(pay) = op["payload"]["invocation"]["sub_invocations"].get_mut(0) {
+                pay["args"][4] = relayed(&ScVal::U64(now + 600));
+            }
+            op["valid_until"] = json!(now + 600);
+            op
+        };
+        let r = meta_row();
+        let (salt, meta) = (strip(&r["salt"]), strip(&r["meta"]));
+        let mut salt_differs = pay_meta_op(&salt, &meta, &[0x77; 32], &meta);
+        salt_differs["kind"] = json!("pay_meta");
+        let mut ref_differs = pay_meta_op(&salt, &meta, &salt, &meta);
+        ref_differs["kind"] = json!("pay_meta");
+        ref_differs["pay_ref"] = json!(format!("0x{}", "00".repeat(32)));
+        let rf = relay_ref(
+            &NET7,
+            &sc(WALLET),
+            &ScSymbol("revoke".try_into().unwrap()),
+            &[addr(CONTRACT), addr(OWNER)],
+            &SALT,
+        );
+        for (want, op) in [
+            ("op.salt / op.meta differ", at(salt_differs, 5)),
+            ("pay_ref != metaPayId", at(ref_differs, 5)),
+            ("op.ref != relay_ref", at(relay_job(&rf, &[0x55; 32]), 7)),
+        ] {
+            let e = err(&op);
+            assert!(
+                e.starts_with("BAD_PAYLOAD") && e.contains(want),
+                "{want}: {e}"
+            );
+        }
+    }
+
     /// The node's job kinds (S15): `ua_metatx`, `call`, and `signed_op` / none for the native jobs; anything else is refused.
     #[test]
     fn soroban_unknown_job_kind_refused() {
         let p = policy();
-        let pay = json!({"payload": payload(inv(CONTRACT, "pay", vec![addr(FROM), addr(WALLET), i128v(1), byt(&[3; 32]), ScVal::U64(1)], vec![])),
+        let pay = json!({"payload": payload(inv(CONTRACT, "pay", vec![addr(FROM), addr(WALLET), i128v(1), byt(&[3; 32]), ScVal::U64(u64::MAX)], vec![])),
             "from": FROM, "signature": sig(), "contract": CONTRACT, "valid_until": crate::submit::now() + 600, "extra": {}});
         for k in [None, Some("signed_op")] {
             assert_eq!(
@@ -6781,6 +7007,8 @@ mod tests {
         passphrase: &'static str,
         /// `getTransaction` asks (scaas-rpc T15b).
         tx_reads: u32,
+        /// The host's nonce entries that exist, each `(address, nonce)` (NET-SOR-12).
+        nonces: Vec<(ScAddress, i64)>,
     }
 
     impl Default for Net {
@@ -6795,6 +7023,7 @@ mod tests {
                 executable: Some(ContractExecutable::Wasm(Hash(MANDATE_WASM))),
                 passphrase: "x",
                 tx_reads: 0,
+                nonces: vec![],
             }
         }
     }
@@ -6837,6 +7066,18 @@ mod tests {
                                     entries.extend(e.map(|e| e.to_xdr_base64(Limits::none()).unwrap()));
                                 }
                                 (LedgerKey::ConfigSetting(_), l) => entries.extend(l.map(bandwidth)),
+                                (LedgerKey::ContractData(k), _) if matches!(k.key, ScVal::LedgerKeyNonce(_)) && k.durability == ContractDataDurability::Temporary => {
+                                    let ScVal::LedgerKeyNonce(n) = &k.key else { unreachable!() };
+                                    if net.nonces.contains(&(k.contract.clone(), n.nonce)) {
+                                        entries.push(LedgerEntryData::ContractData(ContractDataEntry {
+                                            ext: stellar_xdr::ExtensionPoint::V0,
+                                            contract: k.contract.clone(),
+                                            key: k.key.clone(),
+                                            durability: ContractDataDurability::Temporary,
+                                            val: ScVal::Void,
+                                        }).to_xdr_base64(Limits::none()).unwrap());
+                                    }
+                                }
                                 (LedgerKey::ContractData(k), _) => entries.extend(net.executable.clone().map(|e| instance(&k.contract, e))),
                                 (LedgerKey::Account(k), _) => {
                                     let AccountId(PublicKey::PublicKeyTypeEd25519(Uint256(pk))) = k.account_id;
@@ -7145,6 +7386,158 @@ mod tests {
             None,
             "not the router"
         );
+    }
+
+    /// NET-SOR-12 for a `signed_op`: the host's nonce entry of `op.from` at the payload's nonce present ⇒ consumed, by anyone; a token
+    /// `pay` root also reads `ref_used(from, pay_ref)` on a registered token. So an auth entry already submitted by someone else makes the
+    /// refused job `consumed` (`revert_verdict`), not `dead`. A failed read is an `Err` (fail closed); a job that does not parse is unknown.
+    #[tokio::test]
+    async fn op_consumed_signed_op_reads_the_host_nonce() {
+        let used = Arc::new(Mutex::new(false));
+        let u2 = used.clone();
+        let refs = Arc::new(Mutex::new(Vec::new()));
+        let r2 = refs.clone();
+        let answer: Answer = Arc::new(move |c| match c.function_name.0.as_slice() {
+            b"ref_used" => {
+                r2.lock()
+                    .unwrap()
+                    .push((c.args[0].clone(), c.args[1].clone()));
+                view_ok(ScVal::Bool(*u2.lock().unwrap()))
+            }
+            f => panic!("{}", String::from_utf8_lossy(f)),
+        });
+        let (a, calls, net) = spend_adapter_with(answer, Net::default(), false, true).await;
+        let job = |v: Value| -> Job { serde_json::from_value(v).unwrap() };
+        let pay = job(signed_on(7, CONTRACT, "pay"));
+        let on_dex = job(signed_on(8, DEX, "pay"));
+        assert_eq!(a.op_consumed(&pay).await.unwrap(), Some(false));
+        assert_eq!(a.op_consumed(&on_dex).await.unwrap(), Some(false));
+        let asked = |c: &Arc<Mutex<Vec<String>>>| {
+            c.lock()
+                .unwrap()
+                .iter()
+                .filter(|f| *f == "ref_used")
+                .count()
+        };
+        assert_eq!(asked(&calls), 1, "ref_used on the registered token only");
+        // someone else submitted the auth entry: the host wrote `from`'s nonce 42
+        net.lock().unwrap().nonces = vec![(sc(FROM), 42)];
+        for j in [&pay, &on_dex] {
+            assert_eq!(a.op_consumed(j).await.unwrap(), Some(true));
+            assert!(matches!(
+                a.revert_verdict(j, "HostError: Error(Auth, ExistingValue)".into())
+                    .await,
+                crate::guard::Verdict::Consumed(None)
+            ));
+        }
+        net.lock().unwrap().nonces = vec![(sc(FROM), 41), (sc(WALLET), 42)];
+        assert_eq!(
+            a.op_consumed(&pay).await.unwrap(),
+            Some(false),
+            "another nonce, another address"
+        );
+        // the same `from` paid the same ref under another signature
+        *used.lock().unwrap() = true;
+        assert_eq!(a.op_consumed(&pay).await.unwrap(), Some(true));
+        assert!(matches!(
+            a.revert_verdict(&pay, "x".into()).await,
+            crate::guard::Verdict::Consumed(None)
+        ));
+        assert_eq!(a.op_consumed(&on_dex).await.unwrap(), Some(false));
+        // a read with no answer: no conclusion
+        net.lock().unwrap().no_entries_result = true;
+        assert!(a.op_consumed(&pay).await.is_err());
+        assert!(matches!(
+            a.revert_verdict(&pay, "x".into()).await,
+            crate::guard::Verdict::Requeue(_)
+        ));
+        net.lock().unwrap().no_entries_result = false;
+        assert!(refs
+            .lock()
+            .unwrap()
+            .iter()
+            .all(|r| *r == (addr(FROM), byt(&[3; 32]))));
+        // Fable B-3: `pay_to_ua` (same args) and `pay_meta` (its ref is `meta_pay_id(salt, meta)`) read `ref_used` too, so a
+        // job cancelled by a 0-unit pay ends `consumed` like a `pay`
+        net.lock().unwrap().nonces = vec![];
+        let to_ua = job(signed_on(10, CONTRACT, "pay_to_ua"));
+        assert_eq!(a.op_consumed(&to_ua).await.unwrap(), Some(true));
+        let (salt, meta) = ([4u8; 32], b"m".to_vec());
+        let pay_meta = job(
+            json!({"id": 11, "kind": "signed_op", "op": {"payload": payload(inv(CONTRACT, "pay_meta",
+            vec![addr(FROM), addr(WALLET), i128v(1), byt(&salt), byt(&meta), ScVal::U64(u64::MAX)], vec![])),
+            "from": FROM, "signature": sig(), "contract": CONTRACT, "valid_until": crate::submit::now() + 600, "extra": {}}}),
+        );
+        assert_eq!(a.op_consumed(&pay_meta).await.unwrap(), Some(true));
+        assert_eq!(
+            refs.lock().unwrap().last(),
+            Some(&(addr(FROM), byt(&meta_pay_id(&salt, &meta))))
+        );
+        // Fable B-4: the view is asked for the entry's signer only; a root whose payer is someone else is not consumed by that
+        // payer's ref
+        let n = refs.lock().unwrap().len();
+        let other = job(
+            json!({"id": 12, "kind": "signed_op", "op": {"payload": payload(inv(CONTRACT, "pay",
+            vec![addr(WALLET), addr(WALLET2), i128v(1), byt(&[3; 32]), ScVal::U64(u64::MAX)], vec![])),
+            "from": FROM, "signature": sig(), "contract": CONTRACT, "valid_until": crate::submit::now() + 600, "extra": {}}}),
+        );
+        assert_eq!(a.op_consumed(&other).await.unwrap(), Some(false));
+        assert_eq!(
+            refs.lock().unwrap().len(),
+            n,
+            "no ref_used for another payer"
+        );
+        // Fable re-check R-2: a router `relay` root pays through `token.pay(payer, …, call_ref, …)`, so a `call_ref` cancelled by
+        // a 0-unit pay makes the job `consumed`: `ref_used(signer, relay_ref(target, func, args, salt))` on the signed `token`
+        let rf = relay_ref(
+            &a.network_id,
+            &sc(WALLET),
+            &ScSymbol("revoke".try_into().unwrap()),
+            &[addr(CONTRACT), addr(OWNER)],
+            &SALT,
+        );
+        let relay = job(json!({"id": 13, "kind": "signed_op", "op": relay_job(&rf, &rf)}));
+        assert_eq!(a.op_consumed(&relay).await.unwrap(), Some(true));
+        assert_eq!(refs.lock().unwrap().last(), Some(&(addr(OWNER), byt(&rf))));
+        *used.lock().unwrap() = false;
+        assert_eq!(a.op_consumed(&relay).await.unwrap(), Some(false));
+        *used.lock().unwrap() = true;
+        // a `relay` on a contract that is not the configured router asks nothing
+        let n = refs.lock().unwrap().len();
+        let mut elsewhere = relay_job(&rf, &rf);
+        elsewhere["payload"]["invocation"]["contract"] = json!(DEX);
+        elsewhere["contract"] = json!(DEX);
+        let elsewhere = job(json!({"id": 14, "kind": "signed_op", "op": elsewhere}));
+        assert_eq!(a.op_consumed(&elsewhere).await.unwrap(), Some(false));
+        assert_eq!(refs.lock().unwrap().len(), n, "no ref_used off the router");
+        let bad = job(json!({"id": 9, "kind": "signed_op", "op": {}}));
+        assert_eq!(a.op_consumed(&bad).await.unwrap(), None);
+    }
+
+    /// NET-SOR-15 through the adapter's real `build` (Fable B-5): both halves of the rule, a JSON deadline past the signed one
+    /// and an `op.contract` other than the signed call's (B-2), are a `Revert` that starts `BAD_PAYLOAD`, the code `/v1/ops`
+    /// keeps; any later `.context()` on `job_tx` would turn it into `SIMULATION_REVERT`.
+    #[tokio::test]
+    async fn signed_op_mismatch_is_bad_payload_at_build() {
+        let answer: Answer = Arc::new(|_| json!({"error": "HostError: Error(Contract, #6)"}));
+        let (a, _) = stub_adapter(answer, false).await;
+        let now = crate::submit::now();
+        let op = |signed: u64, contract: &str| {
+            json!({"payload": payload(inv(CONTRACT, "pay", vec![addr(FROM), addr(WALLET), i128v(1), byt(&[3; 32]), ScVal::U64(signed)], vec![])),
+                "from": FROM, "signature": sig(), "contract": contract, "valid_until": now + 600, "extra": {}})
+        };
+        for (name, op) in [
+            ("deadline", op(now + 300, CONTRACT)),
+            ("contract", op(now + 600, WALLET)),
+        ] {
+            let job: Job =
+                serde_json::from_value(json!({"id": 7, "kind": "signed_op", "op": op})).unwrap();
+            let e = a.build(&job, 0).await.err().unwrap();
+            assert!(
+                matches!(&e, SimError::Revert(r) if r.starts_with("BAD_PAYLOAD")),
+                "{name}: {e:?}"
+            );
+        }
     }
 
     /// CTR-ACC-07: a delegate job refused `StaleEpoch` (mandate error #13) names the current `epoch(token)`, re-read
@@ -8616,7 +9009,7 @@ mod tests {
         a.start_check().await.unwrap();
         assert_eq!(logged(&calls), ["relayers"], "logged, the lane starts");
 
-        let pay = json!({"payload": payload(inv(CONTRACT, "pay", vec![addr(FROM), addr(WALLET), i128v(1), byt(&[3; 32]), ScVal::U64(1)], vec![])),
+        let pay = json!({"payload": payload(inv(CONTRACT, "pay", vec![addr(FROM), addr(WALLET), i128v(1), byt(&[3; 32]), ScVal::U64(u64::MAX)], vec![])),
             "from": FROM, "signature": sig(), "contract": CONTRACT, "valid_until": crate::submit::now() + 600, "extra": {}});
         run_kind(&a, "signed_op", &pay).await.unwrap();
         assert_eq!(logged(&calls), ["pay", "SEND"]);
@@ -9233,6 +9626,20 @@ mod tests {
         Arc<Mutex<Vec<String>>>,
         Arc<Mutex<Net>>,
     ) {
+        spend_adapter_with(answer, net, fee_bump, false).await
+    }
+
+    /// `spend_adapter` with the relay-fee router (`WALLET2`) when `router`.
+    async fn spend_adapter_with(
+        answer: Answer,
+        net: Net,
+        fee_bump: bool,
+        router: bool,
+    ) -> (
+        Arc<SorobanAdapter>,
+        Arc<Mutex<Vec<String>>>,
+        Arc<Mutex<Net>>,
+    ) {
         let (calls, net) = (Arc::new(Mutex::new(Vec::new())), Arc::new(Mutex::new(net)));
         let url = rpc_stub_net(
             answer,
@@ -9263,6 +9670,11 @@ mod tests {
         c.params.insert("dex".into(), DEX.into());
         c.params
             .insert("mandates".into(), toml::Value::Array(vec![WALLET.into()]));
+        if router {
+            let mut rf = toml::Table::new();
+            rf.insert("router".into(), WALLET2.into());
+            c.params.insert("relay_fee".into(), toml::Value::Table(rf));
+        }
         if fee_bump {
             c.params.insert("fee_bump_lane".into(), 0.into());
         }
@@ -9832,7 +10244,7 @@ mod tests {
         }))
         .await;
         a.start_check().await.unwrap();
-        let pay = json!({"payload": payload(inv(CONTRACT, "pay", vec![addr(FROM), addr(WALLET), i128v(1), byt(&[3; 32]), ScVal::U64(1)], vec![])),
+        let pay = json!({"payload": payload(inv(CONTRACT, "pay", vec![addr(FROM), addr(WALLET), i128v(1), byt(&[3; 32]), ScVal::U64(u64::MAX)], vec![])),
             "from": FROM, "signature": sig(), "contract": CONTRACT, "valid_until": crate::submit::now() + 600, "extra": {}});
         let (external_pull, o) = fake_external_pull(Fake {
             jobs: vec![json!({"id": 7, "kind": "signed_op", "op": pay})],

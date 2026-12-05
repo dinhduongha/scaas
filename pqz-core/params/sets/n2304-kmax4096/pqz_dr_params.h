@@ -2,7 +2,7 @@
 // 
 // protocol is statistically complete with correctness error >= 1 - 2^(-3)
 // protocol is simulatable under MLWE(36,33,[-1,1])
-// protocol is knowledge-sound with knowledge error <= 2^(-127.0) under MSIS(21,148,2^(35.654087))
+// protocol is knowledge-sound with knowledge error <= 2^(-127.0) under MSIS(21,150,2^(35.654638))
 // 
 // Ring
 // degree d = 64
@@ -46,7 +46,7 @@
 // 
 // Security
 // MSIS dimension: 21
-// MSIS root hermite factor: 1.003585
+// MSIS root hermite factor: 1.0035851
 // MLWE dimension: 36
 // MLWE root hermite factor: 1.0035462
 // 

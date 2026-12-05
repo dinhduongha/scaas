@@ -281,15 +281,16 @@ pub fn opening_aad(
     .concat()
 }
 
-/// CTR-PQZ-34 / K3-2 (with the opening: over `u_f`): `ownTag = HMAC-SHA256(K, chainUid ‖ token ‖ fromUA ‖ be32(sendCounter) ‖
-/// keccak256(P(u) ‖ P(v_f)))`, `K = HKDF-SHA256(ikm = seed32, salt = ∅, info = "PQZ/owntag/v1")`.
+/// CTR-PQZ-34 / K3-2 (with the opening: over `u_f`): `ownTag = HMAC-SHA256(K, chainUid ‖ token ‖ fromUA ‖ sendCounter ‖
+/// keccak256(P(u) ‖ P(v_f)))`, `K = HKDF-SHA256(ikm = seed32, salt = ∅, info = "PQZ/owntag/v1")`, `sendCounter` the 32-byte
+/// statement word (owner 2026-12-02: no width conversion, no bound).
 #[cfg(feature = "pqz")]
 fn own_tag(
     seed32: &[u8; 32],
     chain_uid: &[u8; 32],
     token: &[u8; 20],
     from_ua: &[u8; 32],
-    send_counter: u32,
+    send_counter: u64,
     pu: &[u8],
     pvf: &[u8],
 ) -> [u8; 32] {
@@ -298,7 +299,7 @@ fn own_tag(
         &chain_uid[..],
         token,
         from_ua,
-        &send_counter.to_be_bytes(),
+        &[[0u8; 24].as_slice(), &send_counter.to_be_bytes()].concat(),
         &keccak(&[pu, pvf]),
     ]
     .concat();

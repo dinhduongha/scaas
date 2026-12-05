@@ -4,7 +4,10 @@
 //! testnet TON Center on 2026-11-21 (`clients/scaas-rpc/tests/fixtures/ton-v2/`, seqno 99410094): v3's `masterchainInfo` and
 //! `blocks` (the head and a block's root hash), v2's `getAddressInformation` and `runGetMethod` with `seqno`. The recorded
 //! jetton master, its owner and that owner's wallet are the first token's; their getters answer with the recorded stacks. Every
-//! refusal beside its control.
+//! refusal beside its control. The network's identity (chain-uid-derived T7b, NET-ALL-22): v2 `getMasterchainInfo`'s `init`, the
+//! zero state, answers as recorded from `testnet.toncenter.com` and `toncenter.com` on 2026-12-03
+//! (`clients/scaas-rpc/tests/fixtures/ton-v2/masterchain_info_*.json`); the chain profile names the testnet's and carries
+//! the word derived from it (the KAT's `ton-testnet` row).
 #![cfg(feature = "ton")]
 #![allow(
     clippy::unwrap_used,
@@ -22,14 +25,18 @@ use scaas_rpc::boc;
 use scaas_sdk::vault::MemoryStore;
 use scaas_sdk::wallet::Balances;
 use scaas_sdk::{
-    ChainProfile, EndpointConfig, Family, Finality, Limits, ListedToken, RuntimeChoice, Sdk,
-    SdkConfig, SdkError,
+    ChainProfile, EndpointConfig, Family, FamilyParams, Finality, Limits, ListedToken,
+    RuntimeChoice, Sdk, SdkConfig, SdkError,
 };
 use serde_json::{json, Value};
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
 const H: u64 = 99_410_094;
+/// The testnet's zero state (recorded, base64) and the word derived from it (`deploybook.py chain-uid-family ton <root ‖ file>`)
+const ZERO_ROOT: &str = "gj+B8wb/AmlPk1z1AhVI484rhrUpgSr2oSFIh56VoSg=";
+const ZERO_FILE: &str = "Z+IKwYS54DmmJmesw/nAD5DzWadnOCMzee+kdgSYDOg=";
+const UID: &str = "0xad9d054ae29a6038aab4fe66eb345f56d148890d8582f684866c7d50da6c9534";
 /// the recorded testnet jetton master, an owner and that owner's wallet (`get_wallet_address`), active, holding 0x65
 const MASTER: &str = "0:4408958692A3C22D3BA0A881503CAFECE8D53E9DFCE42C6D26C5D8AEDA1742C7";
 const OWNER: &str = "0:07CB92CC48939C2B257052341FDA2574085F952DAE424BC8C9E1BACFEC182B3B";
@@ -95,6 +102,8 @@ struct Node {
     raw: Option<Vec<u8>>,
     /// every v2 read: (path's method, the asked seqno)
     reads: Vec<(String, u64)>,
+    /// v2 `getMasterchainInfo`: the recorded answer of `testnet` or `mainnet`; `None`: not served (404)
+    zero_state: Option<&'static str>,
 }
 
 type Fake = Arc<Mutex<Node>>;
@@ -114,6 +123,7 @@ fn node() -> Fake {
         info: None,
         raw: None,
         reads: vec![],
+        zero_state: Some("testnet"),
     };
     let active = |b: &str| (b.to_string(), "active".to_string());
     n.accounts.insert(key(OWNER), active("2500000000"));
@@ -145,6 +155,18 @@ fn ok(v: Value) -> (u16, Vec<u8>) {
 }
 
 fn answer(n: &mut Node, path: &str, body: &[u8]) -> (u16, Vec<u8>) {
+    if path == "/api/v2/getMasterchainInfo" {
+        let b = match n.zero_state {
+            Some("mainnet") => {
+                include_str!("../../scaas-rpc/tests/fixtures/ton-v2/masterchain_info_mainnet.json")
+            }
+            Some(_) => {
+                include_str!("../../scaas-rpc/tests/fixtures/ton-v2/masterchain_info_testnet.json")
+            }
+            None => return (404, b"not found".to_vec()),
+        };
+        return (200, b.as_bytes().to_vec());
+    }
     if path.starts_with("/api/v3/masterchainInfo") {
         let v = n.info.clone().unwrap_or_else(
             || json!({"last": {"seqno": n.head, "root_hash": format!("{}{}", n.fork, n.head)}}),
@@ -257,7 +279,7 @@ fn chain_profile(rpc: &[&str], policy: scaas_rpc::Policy) -> ChainProfile {
         key: "ton-testnet".into(),
         family: Family::Ton,
         chain_id: None,
-        chain_uid: format!("0x{}", hex32("03")),
+        chain_uid: UID.into(),
         rpc: rpc.iter().map(|u| endpoint(u)).collect(),
         rpc_policy: policy,
         gateways: vec![],
@@ -277,7 +299,10 @@ fn chain_profile(rpc: &[&str], policy: scaas_rpc::Policy) -> ChainProfile {
         l1_fee: None,
         pinned_reads: true,
         disabled_kinds: vec![],
-        family_params: None,
+        family_params: Some(FamilyParams::Ton {
+            zero_state_root: ZERO_ROOT.into(),
+            zero_state_file: ZERO_FILE.into(),
+        }),
     }
 }
 
@@ -611,6 +636,36 @@ async fn ton_endpoint_of_another_network_is_dropped() {
     assert!(
         other.lock().unwrap().reads.is_empty(),
         "nothing read from another network"
+    );
+}
+
+/// T7b: a TON Center of another zero state (mainnet's recorded answer; its blocks otherwise those of this network) is another
+/// network: endpoint 0 answers nothing, a later one is dropped, nothing read from it. Controls: the testnet one behind it
+/// answers; one serving no v2 `getMasterchainInfo` is this network by the chain profile constant (endpoint 0, CLI-RPC-03).
+#[tokio::test(flavor = "multi_thread")]
+async fn ton_endpoint_of_another_zero_state_is_dropped() {
+    let (first, other, good, none) = (node(), node(), node(), node());
+    first.lock().unwrap().block = Some(H - 1);
+    other.lock().unwrap().zero_state = Some("mainnet");
+    none.lock().unwrap().zero_state = None;
+    let (uf, uo, ug, un) = (
+        up(&first).await,
+        up(&other).await,
+        up(&good).await,
+        up(&none).await,
+    );
+    assert_eq!(code(balances(&[&uo], OWNER).await), "EndpointAllFailed");
+    let r = balances(&[&uf, &uo, &ug], OWNER).await.unwrap();
+    assert_eq!(r.native.as_deref(), Some("2500000000"));
+    assert!(
+        other.lock().unwrap().reads.is_empty(),
+        "nothing read from another network"
+    );
+    let r = balances(&[&un], OWNER).await.unwrap();
+    assert_eq!(
+        r.native.as_deref(),
+        Some("2500000000"),
+        "no v2 identity read"
     );
 }
 

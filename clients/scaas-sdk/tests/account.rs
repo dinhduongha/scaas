@@ -43,7 +43,11 @@ fn chain_profile(urls: &[String]) -> ChainProfile {
         key: "local-testnet".into(),
         family: Family::Evm,
         chain_id: Some(CHAIN_ID),
-        chain_uid: format!("0x{}", "60".repeat(32)),
+        // the word the fake's block 0 (0x60...) derives (NET-ALL-22)
+        chain_uid: format!(
+            "0x{}",
+            alloy::hex::encode(scaas_ua::chain_uid(&[0x60; 32], CHAIN_ID))
+        ),
         rpc: urls
             .iter()
             .map(|u| EndpointConfig {

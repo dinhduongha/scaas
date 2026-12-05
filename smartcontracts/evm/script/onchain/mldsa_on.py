@@ -768,7 +768,7 @@ def main():
         raise Stop(f"GROUP_UNKNOWN: {', '.join(bad)} (groups: {', '.join(GROUPS)})")
     E.RPC = a.rpc
     chain = int(E.rpc("eth_chainId"), 16)
-    E.CTX[:] = [chain, E.hb(E.rpc("eth_getBlockByNumber", ["0x0", False])["hash"])]
+    E.set_ctx(chain, E.rpc("eth_getBlockByNumber", ["0x0", False])["hash"])
     DEP = load_book(a.set, a.book)
     E.REG[0] = DEP["ua_registry"]
     keys = []

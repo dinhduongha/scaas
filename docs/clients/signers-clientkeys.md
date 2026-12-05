@@ -1072,8 +1072,10 @@ tours (Sui and Solana with fake Wallet Standard wallets end to end to a queued `
 
 <a id="CLI-SGN-10"></a>**CLI-SGN-10** — **Zether confidential keys come from the same seed on their own paths.** Owner
 decision ("seed words generate a separate Zether key on another path"). `auth_custody` and `conf_custody` are separate: a
-leaked signing key reveals no balances; a leaked `x` authorises no transfer — so `x` has its **own path** and never equals
-any signing scalar. BIP-32/SLIP-10 have no bn254 or BLS12-381, so derivation is **hardened-only EIP-2333-style** (HKDF-SHA256,
+leaked signing key reveals no balances. `x` is not a viewing-only key: in Zether, transfer, unshield and burn authenticate by
+the proof alone (knowledge of `x`), and `x` signs the account's UA-ledger writes (`uaSig` in `clients/zether-prover/src/api.rs`),
+so a leaked `x` loses the funds and the privacy together (accepted, CTR-UA-30; [ZTH "The key is the
+authority"](../contracts/zether.md#registry)). `x` has its **own path** and never equals any signing scalar. BIP-32/SLIP-10 have no bn254 or BLS12-381, so derivation is **hardened-only EIP-2333-style** (HKDF-SHA256,
 `r` = the group order, domain-separated):
 
 - **BLS12-381:** exactly EIP-2333 (`derive_master_SK`, `derive_child_SK`, salt `"BLS-SIG-KEYGEN-SALT-"`), EIP-2334-style
@@ -1211,7 +1213,8 @@ signer) and every binding through it; no opening-token "decrypt credit" entry ex
 5. `(r, e1, e2_t, e2_a) = Enc-expand(seed_leg)` with the pinned sampler; the relation's norm bounds must hold, else skip.
 6. `P(Aᵀr + e1)` byte-equal to the stored `u`, else skip.
 7. `w = v_t − pkᵀr − e2_t (mod q)` on the 16 plaintext coefficients with the holder's own `pk` (the token's scope) of that
-   version; every `w_i = Δ·d_i` exactly with `d_i ∈ [0, 16)`, else skip. The amount is `Σ d_i·16^i`.
+   version, derived from the handle's seed; in `clientkeys` through the wallet module's key export, never a caller input;
+   every `w_i = Δ·d_i` exactly with `d_i ∈ [0, 16)`, else skip. The amount is `Σ d_i·16^i`.
 8. Recompute `O_t` from `seed_leg` and compare with the stored bytes, else skip.
 9. With the auditor on: `v_a = pk_aᵀr + e2_a + Δ·d` byte-equal with the auditor's key from the registry, and `O_a` recomputed from
    `seed_leg` and the auditor's opening KEM key of its key version (the blob's `kv` tail) byte-equal to the stored bytes, else
@@ -1250,8 +1253,8 @@ signer) and every binding through it; no opening-token "decrypt credit" entry ex
     | none, window: [{ token, index, slot, code, accepted }], shieldIn }`, refused in this order: revoked (`KeyRevoked`, first
     for every entry); another token than the handle's (`NotThisHandle`); `lastDebit > 0` without the own part (`OwnRequired`: a
     window of zero entries never skips it); an own part at `lastDebit = 0` (`Input`); no own part, no window entry and `shieldIn =
-    0` (`EmptyDebit`; a first debit of `Trivial(shieldIn)` alone passes); the own part's counter `lastDebit − 1` at or above 2^32
-    or its parts not of the set's lengths (`Input`); more than `K_MAX − 2` window entries, an entry of another token, indexes not
+    0` (`EmptyDebit`; a first debit of `Trivial(shieldIn)` alone passes); the own part's parts not of the set's lengths (`Input`;
+    the counter `lastDebit − 1` has no bound: it enters `ownTag` as the 32-byte word, owner 2026-12-02); more than `K_MAX − 2` window entries, an entry of another token, indexes not
     strictly ascending, or an entry neither skip-marked, TRIVIAL nor accepted by this handle for that token, index and bytes
     (`Window`); the own part's `ownTag` at counter `lastDebit − 1` not verifying under the handle's key, compared in constant time
     (`OwnTag`). `ua-rs` `open_debit` then builds `T` from exactly those parts and decrypts it inside the handle (`{ t, balance }`),
@@ -1264,26 +1267,31 @@ signer) and every binding through it; no opening-token "decrypt credit" entry ex
   browser wallet holds an opening token through the wallet module: `pqz-core/ffi/wallet-wasm` (pqz-ffi
   `opening::check_recipient` / `check_auditor` in wasm32, one module per parameter set, built by its `build.sh`; no built `.wasm`
   is committed) and its loader `clientkeys` `src/pqzopenWasm.js`. It is not the test harness `pqz-core/ffi/wasm` (review P-E).
-  - **Exports**: only `memory`, `input_ptr`, `input_cap`, `out_ptr`, `pk_bytes`, `check_recipient(n)`, `check_auditor(n)`
-    (`strip-exports.mjs` drops pqz-ffi's C ABI from the module). The module owns its buffers: the caller writes a frame of `n`
+  - **Exports**: only `memory`, `input_ptr`, `input_cap`, `out_ptr`, `pk_bytes`, `check_recipient(n)`, `check_auditor(n)`,
+    `public_key(n)` (the key handle's own PQZ key, core-l0 F-CPZ-1) (`strip-exports.mjs` drops pqz-ffi's C ABI from the
+    module). The build line of each set's module names its size and `sha256` (cx A-10): the digest an application pins. The module owns its buffers: the caller writes a frame of `n`
     bytes into the module's input; no export takes a caller's pointer; the crate has no `unsafe` code. The frame (named
     fields, each with its length; `lib.rs` states it) is checked field by field (every fixed field its exact length, the
     frame's end, the cap, depth 1), and a malformed one is the outcome of a failed check. Every call zeroes the output first
     and the input (the opening KEM seed) after.
   - **One outcome per failure, as the Rust API**: the recipient's `null` (skip) or `{ digits, amount }`; the auditor's `read`,
     `recipient-unreadable`, `unreadable`. A malformed input to the loader (a wrong length, type or key version) is that
-    outcome, never a throw with detail; a trap re-instantiates the module. No error detail or step number leaves
+    outcome, never a throw with detail. A check that did not run (the module's code 3, the Rust API's `Err(NodeFault)`, or a
+    trap: a fault of the wallet, never of the credit) is no outcome: the loader re-instantiates the module and throws, never a
+    skip; `ua-rs` `PqzKeyHandle::check` refuses it (`Input`) (early audit 2026-12-02, PQH-1). The loader tests the cap on the
+    fields' lengths before it decodes or copies one (PQH-6). No error detail or step number leaves
     ([ARCH-POS-13](../decisions.md#ARCH-POS-13)).
   - **Loader**: `loadPqzWallet(bytes | WebAssembly.Module)` takes what the caller gives and fetches nothing; it refuses a module
-    whose exports or imports are not the wallet's. `pqzUnpack(P, packBits)` gives the lanes of a stored form.
+    whose exports or imports are not the wallet's. `pqzUnpack(P, packBits)` gives the lanes of a stored form. The module is
+    caller-custody code: an application pins the bytes it loads ([CLI-SGN-51](#CLI-SGN-51), Change of 2026-12-03).
   - **Handle**: `pqzKeyHandle(...).check(credit, wallet)` with a wallet of `loadPqzWallet` runs steps 2–4, 8 and the auditor's
     opening of step 9 as before, then hands its opening KEM seed and the credit read from the blob (`u`, `v` unpacked,
-    `credit.pk` the holder's own PQZ key of that version, the auditor's `pk`) to the module, which runs steps 3–9; the seed goes
-    to no other `verify`. A module of another set than the handle's layout, or a missing `pk`, is an error before the check.
+    the auditor's `pk`) to the module, which runs steps 3–9; the seed goes
+    to no other `verify`. A module of another set than the handle's layout is an error before the check.
   - **Tests** (`pqz-core/ffi/wallet-wasm/run.sh`, `mutants.py`; summary `pqz-core/ffi/runs/2026-11-15-wallet-wasm.txt`): at the
     four sets, `opening.json`'s rows rebuilt natively and checked field by field, every case (the rows and their one-change
-    variants) wasm = native, the raw ABI's and the loader's malformed inputs, a trapped instance replaced, the handle with a
-    planted `u*`; 14 mutants of the wrapper, loader and handle, each red. `pqz-core/ffi/run.sh` runs it as its part
+    variants) wasm = native, the raw ABI's and the loader's malformed inputs, a trapped instance replaced, code 3 and a trap
+    thrown, the cap before the decoding, the handle with a planted `u*`; 17 mutants of the wrapper, loader and handle, each red. `pqz-core/ffi/run.sh` runs it as its part
     `ffi/wallet` at the run's set, so every gate covers it; the set lines of its `Cargo.toml` are `gen_set.py`'s. `clientkeys` `test/pqz-wallet-wasm.test.js` is skipped without the built modules
     (`PQZ_WALLET_DIR`).
 - **A skip is no reason to mark on one read** (Fable P2-1): a mark is irreversible, and the auditor's key and opening KEM key that
@@ -1291,7 +1299,15 @@ signer) and every binding through it; no opening-token "decrypt credit" entry ex
   reads taken at a finalized block from the node list in strict-majority mode
   ([ARCH-POS-15](../decisions.md#ARCH-POS-15)) (`pqzMarks` / `PqzKeyHandle::marks` refuse every other skip). Inputs missing or
   malformed locally (no auditor keys for an audited leg, a blob of another length) are an error before the check, never a
-  skip. `h(i)` is hashed by the wallet from the bytes it checked (`pqzEntryHash` / `pqz3k::entry_hash`), never taken from a
+  skip. An auditor `kemPk` of an audited leg, and the recipient's own `kemPk`, that are absent or not of the registered
+  shape (1,601 bytes with scheme byte 1), and a recipient `pk` that is not the set's `PK` bytes where a client still
+  takes it as an input, are such an error (`Input`), in every client and every binding that forwards the handle; a key
+  of the right shape that fails later in the check stays a skip. **The auditor's `pk` and `kemPk` of an audited leg are
+  read as a mark's reads are: at a finalized block, from the node list in strict-majority mode
+  ([ARCH-POS-15](../decisions.md#ARCH-POS-15)).** `check` does not confirm that today: it accepts an audited leg on the
+  auditor keys it is given, so a caller that passes keys from one unconfirmed read can accept a credit the real auditor
+  cannot read (no holder secret is applied to those keys; core-l0 audit XPQZ2-1). Whether `check` refuses an audited
+  leg without such reads, as `marks` does, is the owner's decision for the next round. `h(i)` is hashed by the wallet from the bytes it checked (`pqzEntryHash` / `pqz3k::entry_hash`), never taken from a
   node's code-hash answer.
 - **Shared rows** (Fable P2-2): `smartcontracts/vectors/ua/pqz3k_kat.json` (`clientkeys/scripts/pqz3k-vectors.mjs`): the handle's
   seed commitments, `ownTag` over `u_f`, `h(i)` and `entriesHash`, the `UAPqzScopedKey` / `UAPqzScopedKeyRecord` digests and

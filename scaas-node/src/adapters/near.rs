@@ -641,16 +641,16 @@ fn parse_wrapper_call(call: &[u8]) -> Result<(String, Vec<u8>)> {
 
 // ------------------------------------------------------------------ policy, entries
 
-/// What the node accepts as a relay-fee job (T17 uniform keys): `params.relay_fee = { router, executor, min_amount,
-/// relay_bound_payee, min_yocto_value }`, `params.max_pay_meta_bytes`, the chain's `tokens`.
+/// What the node accepts as a relay-fee job (T17 uniform keys): `params.relay_fee = { router, executor,
+/// relay_bound_payee, targets }`, the fee file's tables (NODE-JOB-37), `params.max_pay_meta_bytes`, the chain's `tokens`.
 #[derive(Debug, Clone, Default)]
 pub struct RelayFeePolicy {
     pub router: Option<String>,
     pub executor: Option<String>,
     pub tokens: Vec<String>,
     pub params: crate::config::RelayParams,
-    /// `min_yocto_value = { "<token>" = "<yoctoNEAR per base unit>" }`: the node's floor price of a fee token.
-    pub min_yocto_value: HashMap<String, u128>,
+    /// The fee file's token tables (NODE-JOB-37), `rate` in yoctoNEAR per base unit.
+    pub fees: HashMap<String, crate::config::TokenFee>,
     /// `params.dex`: the escrow DEX (a router target, its `matched` joins trade legs).
     pub dex: Option<String>,
     /// `params.relay_fee.targets`: third-party router targets beside the configured tokens and the DEX, each with the
@@ -740,30 +740,19 @@ impl RelayFeePolicy {
                 targets.insert(id, methods);
             }
         }
-        let mut min_yocto_value = HashMap::new();
-        if let Some(v) = t.and_then(|t| t.get("min_yocto_value")) {
-            let table = v.as_table().ok_or_else(|| {
-                anyhow!("params.relay_fee.min_yocto_value must be a table of token = yoctoNEAR")
-            })?;
-            for (k, n) in table {
-                if !tokens.contains(k) {
-                    bail!("params.relay_fee.min_yocto_value.{k}: not a configured token");
-                }
-                let price = match n {
-                    toml::Value::Integer(i) => u128::try_from(*i).ok(),
-                    toml::Value::String(s) => dec_u128(&json!(s), "").ok(),
-                    _ => None,
-                };
-                let price = price.ok_or_else(|| anyhow!("params.relay_fee.min_yocto_value.{k} must be a non-negative integer, not {n}"))?;
-                min_yocto_value.insert(k.clone(), price);
+        let fees = params.fee_tokens(|k| {
+            let id = near_id(k)?;
+            if !tokens.contains(&id) {
+                bail!("not a configured token");
             }
-        }
+            Ok(id)
+        })?;
         Ok(Self {
             router,
             executor,
             tokens,
             params,
-            min_yocto_value,
+            fees,
             dex,
             targets,
         })
@@ -1034,23 +1023,22 @@ pub fn relay_payee(policy: &RelayFeePolicy, op: &MetaOp, entry: &Entry, lane: &s
     crate::adapter::relay_fee_ours(
         pays(op, Some(m)),
         op.to == Holder::Near(lane.into()),
-        op.amount,
         &policy.params,
     )
 }
 
-/// Spec §5 / T17 fee-covers-cost: a fee that is the node's must be worth, at `min_yocto_value`, at least `quote` = the
-/// job's prepaid gas × the node's gas price + every deposit the job attaches.
+/// Spec §5 / T17 fee-covers-cost (NODE-JOB-37): a fee that is the node's, on a token whose rule sets `convert = true`,
+/// must be worth, at its `rate`, at least `quote` = the job's prepaid gas × the node's gas price + every deposit the job
+/// attaches. No conversion: no check.
 fn fee_covers(policy: &RelayFeePolicy, op: &MetaOp, quote: u128) -> Result<()> {
-    let price = policy.min_yocto_value.get(&op.contract).ok_or_else(|| {
-        anyhow!(
-            "params.relay_fee.min_yocto_value has no price for token {}",
-            op.contract
-        )
-    })?;
-    let value = op.amount.saturating_mul(*price);
-    if value < quote {
-        bail!("fee {} × min_yocto_value {price} = {value} yoctoNEAR is below the {quote} yoctoNEAR the job costs (gas at the node's price + deposits)", op.amount);
+    let Some(rate) =
+        crate::config::conversion(&policy.fees, policy.params.default.as_ref(), &op.contract)
+    else {
+        return Ok(());
+    };
+    if !rate.covers(op.amount, quote) {
+        bail!("fee {} × rate {}/{} yoctoNEAR is below the {quote} yoctoNEAR the job costs (gas at the node's price + deposits)",
+            op.amount, rate.units, rate.per);
     }
     Ok(())
 }
@@ -3419,11 +3407,11 @@ mod tests {
             router: Some(ROUTER.into()),
             executor: Some(EXECUTOR.into()),
             tokens: vec![TOKEN.into()],
-            params: crate::config::RelayParams {
-                min_amount: 1,
-                ..Default::default()
-            },
-            min_yocto_value: HashMap::from([(TOKEN.to_string(), 1_000)]),
+            params: Default::default(),
+            fees: HashMap::from([(
+                TOKEN.to_string(),
+                crate::config::TokenFee::of(crate::config::FeeRule::at(1_000)),
+            )]),
             dex: Some(DEX.into()),
             targets: BTreeMap::new(),
         }
@@ -3693,7 +3681,7 @@ mod tests {
     }
 
     fn fee_cfg(price: &str) -> String {
-        format!(", relay_fee = {{ router = \"{ROUTER}\", executor = \"{EXECUTOR}\", min_amount = 1, min_yocto_value = {{ \"{TOKEN}\" = \"{price}\" }} }}")
+        format!(", relay_fee = {{ router = \"{ROUTER}\", executor = \"{EXECUTOR}\", \"{TOKEN}\" = {{ charge = true, convert = true, rate = \"{price}\" }} }}")
     }
 
     /// A healthy chain: genesis = the vectors' network, every contract deployed and keyless, lane 0 registered.
@@ -4384,7 +4372,13 @@ mod tests {
             &k,
         )
         .unwrap();
-        assert_eq!(ok.relay_fee.min_yocto_value[TOKEN], (1u128 << 127) + 1);
+        assert_eq!(
+            ok.relay_fee.fees[TOKEN].rule.rate,
+            Some(crate::config::Rate {
+                units: (1u128 << 127) + 1,
+                per: 1
+            })
+        );
         assert_eq!(
             (
                 ok.relay_fee.router.as_deref(),
@@ -4401,9 +4395,10 @@ mod tests {
             (format!(", relay_fee = {{ executor = \"{EXECUTOR}\" }}"), "router"),
             (format!(", relay_fee = {{ router = \"{ROUTER}\", executor = \"{ROUTER}\" }}"), "executor"),
             (format!(", relay_fee = {{ router = \"{TOKEN}\", executor = \"{EXECUTOR}\" }}"), "token"),
-            (fee_cfg("-1"), "min_yocto_value"),
-            (fee_cfg("1e3"), "min_yocto_value"),
-            (format!(", relay_fee = {{ router = \"{ROUTER}\", executor = \"{EXECUTOR}\", min_yocto_value = {{ \"other.near\" = \"1\" }} }}"), "min_yocto_value"),
+            (fee_cfg("-1"), "rate"),
+            (fee_cfg("1e3"), "rate"),
+            (format!(", relay_fee = {{ router = \"{ROUTER}\", executor = \"{EXECUTOR}\", \"other.near\" = {{ charge = true, convert = true, rate = \"1\" }} }}"), "not a configured token"),
+            (format!(", relay_fee = {{ router = \"{ROUTER}\", executor = \"{EXECUTOR}\", min_yocto_value = {{ \"{TOKEN}\" = \"1\" }} }}"), "RELAY_FEE_OLD_KEY"),
             (format!(", relay_fee = {{ router = \"{ROUTER}\", executor = \"{EXECUTOR}\", min_ton_value = 1 }}"), "min_ton_value"),
         ] {
             let e = NearAdapter::new(&cfg("http://r", &t), &k).err().unwrap();

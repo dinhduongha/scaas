@@ -142,7 +142,7 @@ fn relayed_and_disclosure<C: ZCurve>() {
     let from = ZetherKey::<C>::conf(&[3u8; 64], 60, 0).unwrap();
     let to = ZetherKey::<C>::conf(&[3u8; 64], 60, 1).unwrap();
     let aud = ZetherKey::<C>::conf(&[4u8; 64], 60, 0).unwrap();
-    let acc = encrypt(&from.y, 5000, &Fr::<C>::from(77u64));
+    let acc = encrypt(&from.y, 5000, &Fr::<C>::from(77u64)).unwrap();
     let mut m = mtx();
     m.data.clear();
     let binding = envelope_binding(31337, &UID, &TOK, &m);
@@ -353,7 +353,7 @@ fn burn_recipient_address_or_ua() {
     use zether_prover::zether::BurnStatement;
     type C = Bls12381;
     let from = ZetherKey::<C>::conf(&[3u8; 64], 60, 0).unwrap();
-    let acc = encrypt(&from.y, 5000, &Fr::<C>::from(77u64));
+    let acc = encrypt(&from.y, 5000, &Fr::<C>::from(77u64)).unwrap();
     let hx = |b: &[u8]| format!("0x{}", hex::encode(b));
     let ua = [0x5au8; 32];
     let mut padded = [0u8; 32];

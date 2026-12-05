@@ -1,0 +1,241 @@
+# Specs
+
+Dated design specs. A spec records the design of one round. The rules it settles live in `docs/decisions.md` and the
+component docs, and those win over a spec (AGENTS.md "Which source wins").
+
+This page has three parts:
+
+1. **[The layer table](#the-layer-table)**: the confidential stack, layer by layer. It covers the core (PQZ tokens and
+   Zether tokens as built today, with their verifiers, contracts, signers, SDK and apps) and the two anonymity pools.
+2. **[Specs still to write, L1 to L4](#specs-still-to-write-l1-to-l4)**: proposed specs the lower layers lack, the other
+   gaps and a suggested order.
+3. **[Every other spec, by subject](#every-other-spec-by-subject)**: specs that fit no layer of that stack, such as
+   governance, the DEX and the chain families.
+
+## How to read the state words
+
+| Column | Words | Meaning |
+|---|---|---|
+| Spec | a link | the spec, on `dev` |
+| | rules only | no spec here; the rules live in the component doc named |
+| | **no spec** | nothing written yet |
+| Plan | a link | the implementation plan, on `dev` |
+| | in *x* plan | the work was a task group of plan *x* |
+| | **no plan yet** | no plan written |
+| Review | Fable, Codex (date) | who reviewed the spec, and when |
+| | clean | the last round left no P0, P1 or P2 open |
+| | Owner (date) | the owner ruled on the spec; no AI review is recorded in it |
+| | **not reviewed** | no review yet |
+| | see *doc* | the spec does not say; the component doc is the record |
+| Build | Built (dev) | code and tests are on `dev` |
+| | Partly built (dev) | some sections are on `dev`; the component doc says which |
+| | Built (branch `x`) | built on branch `x`, **not merged** |
+| | **Not built** | nothing built |
+| | Frame | a spec above the SDK, written ahead of the code (allowed by [architecture §3.1](../../architecture.md#layers)) |
+
+Words in **bold** mark what is missing.
+
+## The layer table
+
+The layers are those of [architecture §3.1](../../architecture.md#layers). Each layer is specified, reviewed and built
+bottom-up: a layer is built once the layer below is merged and reviewed clean
+([ARCH-POS-22](../../review.md#ARCH-POS-22)).
+
+**Side services and the cross-layer rows.** The node and the verifier service are separate services that run outside
+the layered stack, so they sit in their own rows after L7, not in a layer ([ARCH-POS-39](../../decisions.md#ARCH-POS-39)).
+The last rows hold what spans every layer: vectors and `clientkeys`, deploy and the catalogue, gas rows.
+
+**Zether ≠ PQZ.** Each row names one of them. "PQZ tokens" and "Zether tokens" are the core; "PQZ pool" and "Zether
+pool" are the anonymity pools.
+
+**The pools.** Each pool has an overview spec (rulings, build order, diagram):
+[pqz-anonymity](2026-11-30-pqz-anonymity.md) and [zether-anonymity](2026-11-30-zether-anonymity.md). Their research
+spikes are done: [pqz-anonymity-spike](../plans/2026-11-30-pqz-anonymity-spike.md),
+[zether-anonymity-spike](../plans/2026-11-30-zether-anonymity-spike.md). Every pool build waits until branch
+`core-l0-spec` is merged into `dev` (owner 2026-12-02).
+
+| Layer | Item | Spec | Plan | Review | Build |
+|---|---|---|---|---|---|
+| **L0 core math** | PQZ tokens: `pqz-core` | index [core-l0](2026-12-02-core-l0.md). Rules: [pq-zero-knowledge](../../contracts/pq-zero-knowledge.md) | [p6e-relations](../plans/2026-10-14-p6e-relations.md), [pqzl-rust-port](../plans/2026-10-17-pqzl-rust-port.md), [pqzl-fs3](../plans/2026-10-19-pqzl-fs3.md) | Fable, Codex on its sources (2026-12-02). AI audit of the L0 units, a fix round, then the fixes audited by Fable, Codex (2026-12-05) | Built (dev) |
+| | Zether tokens: `zether-prover` | the same index ([its §6](2026-12-02-core-l0.md#6-the-base-zether-zether-prover)). Rules: [zether](../../contracts/zether.md) | in [p3-zether-kinds](../plans/2026-10-11-p3-zether-kinds.md) plan | with the index above | Built (dev) |
+| | PQZ pool: core | [pqz-anonymity-core](2026-11-30-pqz-anonymity-core.md) | [pqz-anonymity-l0-l1](../plans/2026-12-02-pqz-anonymity-l0-l1.md) | Fable rounds 1–4, clean 2026-12-01. O4 revision: Fable to clean, Codex R1–R13; closed 2026-12-03 (`af3dc0a9a`, PR #51) | Built (branch `pqz-anonymity-build`): tasks 1–5, before O4 |
+| | Zether pool: core | [zether-anonymity-core](2026-11-30-zether-anonymity-core.md) | [zether-anonymity-l0](../plans/2026-12-02-zether-anonymity-l0.md) | as the PQZ pool's core | Built (branch `zether-anonymity-build`): tasks 1–9; the withdraw tasks stopped for O4 |
+| **L1 verification** | PQZ tokens: the precompile (`pqz-core/nethermind`) | index [core-l1](2026-12-05-core-l1.md). Rules: [pq-zero-knowledge](../../contracts/pq-zero-knowledge.md) | [p6f-precompiles](../plans/2026-10-14-p6f-precompiles.md) | see pq-zero-knowledge | Built (dev) |
+| | UA kinds: ML-DSA precompile or expanded-key cache | [mldsa-precompile-cache](2026-11-15-mldsa-precompile-cache.md); the same index ([its §2](2026-12-05-core-l1.md#2-ml-dsa-the-precompiles-or-the-expanded-key-cache)) | **no plan** (built from the spec) | Fable (2026-11-15) | Built (dev) |
+| | PQZ pool: verify | [pqz-anonymity-verify](2026-11-30-pqz-anonymity-verify.md) | [pqz-anonymity-l0-l1](../plans/2026-12-02-pqz-anonymity-l0-l1.md) (L1 part) | Fable with L0, clean 2026-12-01 | **Not built** |
+| | Zether tokens and Zether pool | none needed: the chain's EIP-2537 precompiles; the Solidity verifiers are L2; what they require of the chain: the same index ([its §3](2026-12-05-core-l1.md#3-zether-on-the-chains-eip-2537-precompiles)) | — | — | — |
+| **L2 contracts** | PQZ tokens: the `*_PQZ` kinds | index [core-l2](2026-12-05-core-l2.md). Rules: [pq-zero-knowledge](../../contracts/pq-zero-knowledge.md) | [p6g-contracts](../plans/2026-10-16-p6g-contracts.md) | see pq-zero-knowledge | Built (dev) |
+| | PQZ tokens: state and credit cap | [pqz-state-redesign](2026-10-20-pqz-state-redesign.md) | [pqz-state-redesign](../plans/2026-10-20-pqz-state-redesign.md) | see pq-zero-knowledge | Part A built (dev); part B replaced by the set `n2304-kmax4096` |
+| | PQZ tokens: key versions (3g) | [pqz-key-versions](2026-11-06-pqz-key-versions.md) | in ua-mtx-merge plan (3g) | Codex, Fable (2026-11-06) | Built (dev) |
+| | PQZ tokens: proof path (3h) | [pqz-proof-path](2026-11-06-pqz-proof-path.md) | in ua-mtx-merge plan (3h) | Codex, Fable (2026-11-07) | Built (dev) |
+| | PQZ tokens: verifier fee (3t) | [verifier-fee](2026-11-11-verifier-fee.md) | **no plan** | Fable (2026-11-11) | Built (dev) |
+| | PQZ tokens: the three-key model | [pqz-three-keys](2026-11-13-pqz-three-keys.md) | **no plan** | Fable, Codex (2026-11-13) | Built (dev) |
+| | PQZ tokens and Zether tokens: `setAuditor` | [set-auditor](2026-11-17-set-auditor.md) | [set-auditor](../plans/2026-11-17-set-auditor.md) | Fable (2026-11-17); the closing review is pending | Built (dev) |
+| | Zether tokens: the `*_ZETHER` kinds and verifiers | the same index ([its §2](2026-12-05-core-l2.md#2-the-zether-kinds)). Rules: [zether](../../contracts/zether.md) | [p3-zether-kinds](../plans/2026-10-11-p3-zether-kinds.md), [p3b-zether-modes](../plans/2026-10-11-p3b-zether-modes.md) | see zether | Built (dev) |
+| | UA registry, generation 1, and its first kinds | rules only: [accounts](../../contracts/accounts.md) | [ua-roadmap](../plans/2026-10-12-ua-roadmap.md), [p6c-pq-kinds](../plans/2026-10-13-p6c-pq-kinds.md) | see accounts | Built (dev) |
+| | UA kinds: encryption keys as attributes (UA-6) | [ua6-encryption-key-attributes](2026-10-20-ua6-encryption-key-attributes.md) | [ua6-encryption-key-attributes](../plans/2026-10-20-ua6-encryption-key-attributes.md) | Owner (2026-10-20) | Built (dev) |
+| | UA kinds: portable registrations (UA-8) | [ua8-portable-registrations](2026-10-25-ua8-portable-registrations.md) | [ua8-portable-registrations](../plans/2026-10-30-ua8-portable-registrations.md), [ua8-soroban](../plans/2026-10-31-ua8-soroban.md) | Owner (2026-10-25) | Partly built (dev): EVM and Soroban; see accounts |
+| | UA kinds: nested `msig` | [msig-nested](2026-11-02-msig-nested.md) | **no plan** | see the spec's §12 | Partly built (dev): EVM; Soroban, NEAR, Algorand **not built** |
+| | UA kinds: `fndsa1024` | [fndsa1024](2026-11-04-fndsa1024.md) | [fndsa1024](../plans/2026-11-04-fndsa1024.md) | Owner (2026-11-04) | Built (dev) |
+| | UA kinds: `mldsa87` | [mldsa87](2026-11-04-mldsa87.md) | [mldsa87](../plans/2026-11-04-mldsa87.md) | Owner (2026-11-04) | Built (dev) |
+| | UA kinds: `bls12381-multi` | [bls12381-multi](2026-11-19-bls12381-multi.md) | [bls12381-multi](../plans/2026-11-19-bls12381-multi.md) | Fable (2026-11-19) | Built (dev) |
+| | UA registry, generation 2 (verify-only kinds) | [registry-verify-only-kinds](2026-11-19-registry-verify-only-kinds.md) | [registry-verify-only-kinds](../plans/2026-11-19-registry-verify-only-kinds.md) | Fable (2026-11-19) | Built (dev) |
+| | Public wraps (edit both pool contracts) | [public-wraps](2026-12-04-public-wraps.md) | on branch `public-wraps-plan`, **not merged** | Fable rounds 1–8 (2026-12-04); no P0, no P1 after round 1 | **Not built**: paused until the pool release (PWR-11) |
+| | PQZ pool: contract (PQP) | [pqz-anonymity-contract](2026-11-30-pqz-anonymity-contract.md) | **started, unfinished**, on no branch yet | Fable rounds 1–3, clean 2026-12-02. Codex reviewed only the earlier single-file spec (2026-11-30) | **Not built** |
+| | Zether pool: contract (ZAP) | [zether-anonymity-contract](2026-11-30-zether-anonymity-contract.md) | **started, unfinished**, on no branch yet | as the PQZ pool's contract | **Not built** |
+| **L3 signers** | `ua-rs` as the one signer | [ua-rs-sign](2026-11-05-ua-rs-sign.md) | [ua-rs-sign](../plans/2026-11-05-ua-rs-sign.md) | Fable, Codex (2026-11-05) | Built (dev) |
+| | No decryption oracle in the client libraries | [no-decryption-oracle](2026-11-06-no-decryption-oracle.md) | in ua-rs-sign plan (T15b–T15m) | Fable, Codex (2026-11-06) | Built (dev); the reading layer outside this repository is SPECIFIED |
+| | PQZ tokens: the three-key handle in the wallet store | [pqz3k-handle-store](2026-11-16-pqz3k-handle-store.md) | **no plan** | Fable, Codex (2026-11-16) | Built (dev) |
+| | Native keys: Bitcoin, NEAR, Polkadot | [ua-rs-native](2026-11-17-ua-rs-native.md) | [ua-rs-native](../plans/2026-11-17-ua-rs-native.md) | Fable (2026-11-17) | Built (dev) |
+| | The `ua-*` kind libraries (UA-1) | rules only: [ua-libraries](../../clients/ua-libraries.md) | [ua-roadmap](../plans/2026-10-12-ua-roadmap.md) | see ua-libraries | Built (dev) |
+| | PQZ pool: `ua-rs` | [pqz-anonymity-ua-rs](2026-11-30-pqz-anonymity-ua-rs.md) | **no plan yet** | Fable, clean 2026-12-02 | **Not built** |
+| | Zether pool: `ua-rs` | [zether-anonymity-ua-rs](2026-11-30-zether-anonymity-ua-rs.md) | **no plan yet** | Fable, clean 2026-12-02 | **Not built** |
+| **L4 SDK** | `scaas-sdk` | [scaas-sdk](2026-11-17-scaas-sdk.md) | [scaas-sdk](../plans/2026-11-17-scaas-sdk.md) | Fable, two rounds (2026-11-17) | Partly built (dev); see [scaas-sdk](../../clients/scaas-sdk.md) |
+| | `scaas-rpc` | [scaas-rpc](2026-11-17-scaas-rpc.md) | [scaas-rpc](../plans/2026-11-17-scaas-rpc.md) | Fable (2026-11-17) | Built (dev) |
+| | User profiles (`scaas-profile`) | [user-profiles](2026-11-27-user-profiles.md) | [user-profiles](../plans/2026-11-27-user-profiles.md) | Fable (2026-11-27, 2026-11-28) | Built (dev) |
+| | QR payloads | [qr-payloads](2026-11-28-qr-payloads.md) | **no plan yet** | Fable (2026-11-28) | **Not built** (a frame) |
+| | PQZ pool: SDK | [pqz-anonymity-sdk](2026-11-30-pqz-anonymity-sdk.md) | **no plan yet** | Fable, clean 2026-12-02 (round 3) | **Not built** |
+| | Zether pool: SDK | [zether-anonymity-sdk](2026-11-30-zether-anonymity-sdk.md) | **no plan yet** | Fable, clean 2026-12-02 (round 4, with the cross check) | **Not built** |
+| **L5 app cores** | PqVault: contract and `pqvault-core` | [pqvault](2026-11-17-pqvault.md) | [pqvault](../plans/2026-11-17-pqvault.md) | Fable (2026-11-17) | Built (dev) |
+| | PqChat: sessions (UA-7), contract and clients | [ua7-pq-e2e-sessions](2026-10-25-ua7-pq-e2e-sessions.md) | [ua7-pqchat](../plans/2026-11-04-ua7-pqchat.md) | Owner (2026-11-04); Fable (2026-11-10) | Partly built (dev): the contract; see [pqchat](../../contracts/pqchat.md) |
+| | PqChat: public topics | [pqchat-public-topics](2026-11-07-pqchat-public-topics.md) | in ua-mtx-merge plan (3c) | Fable (2026-11-10) | Built (dev) |
+| | `pqchat-core` | [pqchat-core](2026-11-17-pqchat-core.md) | [pqchat-core](../plans/2026-11-17-pqchat-core.md) | Fable (2026-11-17) | Built (dev) |
+| | PqChat: TreeKEM mode 1 | [pqchat-treekem](2026-11-23-pqchat-treekem.md) | [pqchat-treekem](../plans/2026-11-23-pqchat-treekem.md), [pqchat-signatures](../plans/2026-11-23-pqchat-signatures.md) | Fable (2026-11-24) | Partly built (dev); see pqchat |
+| | PqChat: TreeKEM path-less Adds (delta) | [treekem-pathless-add](2026-11-25-treekem-pathless-add.md) | **no plan** | Fable, Claude (2026-11-25) | see pqchat ([CTR-CHAT-26](../../contracts/pqchat.md#CTR-CHAT-26)) |
+| | `scaas-matrix` | [scaas-matrix](2026-11-27-scaas-matrix.md) | [scaas-matrix](../plans/2026-11-27-scaas-matrix.md) | Fable (2026-11-27) | Built (dev), except wasm32 |
+| | PQZ pool: app | [pqz-anonymity-app](2026-11-30-pqz-anonymity-app.md) | **no plan yet** | **not reviewed** | Frame |
+| | Zether pool: app | [zether-anonymity-app](2026-11-30-zether-anonymity-app.md) | **no plan yet** | **not reviewed** | Frame |
+| **L6 CLI and bindings** | The CLI `scaas` | [scaas-cli](2026-11-27-scaas-cli.md) | in scaas-sdk plan (T22) | **not reviewed** (none recorded) | Partly built (dev); see [scaas-cli](../../clients/scaas-cli.md) |
+| | The SDK's bindings | in the scaas-sdk spec | in scaas-sdk plan (T20–T20h) | with scaas-sdk | Partly built (dev); see scaas-sdk |
+| | PQZ pool: CLI and bindings | [pqz-anonymity-cli-bindings](2026-11-30-pqz-anonymity-cli-bindings.md) | **no plan yet** | **not reviewed** | Frame |
+| | Zether pool: CLI and bindings | [zether-anonymity-cli-bindings](2026-11-30-zether-anonymity-cli-bindings.md) | **no plan yet** | **not reviewed** | Frame |
+| **L7 clients** | `scaas-tui` | [scaas-tui](2026-11-17-scaas-tui.md) | [scaas-tui](../plans/2026-11-17-scaas-tui.md) | Fable (2026-11-17) | Built (branch `scaas-tui`) |
+| | PQZ pool: clients | [pqz-anonymity-clients](2026-11-30-pqz-anonymity-clients.md) | **no plan yet** | **not reviewed** | Frame |
+| | Zether pool: clients | [zether-anonymity-clients](2026-11-30-zether-anonymity-clients.md) | **no plan yet** | **not reviewed** | Frame |
+| **Node** (side service) | Core | rules only: [node](../../node/README.md); each spec above has its node part | — | — | see node |
+| | PQZ pool and Zether pool | **no spec**: its own round ([ARCH-POS-35](../../decisions.md#ARCH-POS-35)) | **no plan yet** | — | **Not built** |
+| **Verifier service** (side service) | PQZ tokens: the `OFFCHAIN` mode, today's `scaas-pqz-verifier` | [attested-verify](2026-11-06-attested-verify.md) | in [ua-mtx-merge](../plans/2026-11-04-ua-mtx-merge.md) plan (group 3f) | Fable, Codex (2026-11-06) | Built (dev) |
+| | PQZ tokens and PQZ pool: the lean verifier service | [pqz-verifier-service](2026-11-30-pqz-verifier-service.md) | **no plan yet** | Fable (2026-11-30); Fable, Codex R1–R24 (2026-12-01); the lean spec is merged | **Not built** (today's `scaas-pqz-verifier` only) |
+| **Across every layer** | Vectors and `clientkeys`: the one source of bytes for every language | rules only: [vectors README](../../../smartcontracts/vectors/README.md), [signers-clientkeys](../../clients/signers-clientkeys.md); each spec lists its own vectors | — | — | Built (dev) |
+| | Deploy and the factory catalogue: the same addresses on every chain | [chain-neutral-releases](2026-11-07-chain-neutral-releases.md) | in [ua-mtx-merge](../plans/2026-11-04-ua-mtx-merge.md) plan | see the spec | see the spec |
+| | Gas rows: measured per chain, read by the SDK | **no spec**: the rules sit in each component doc | [gas-8037](../plans/2026-11-30-gas-8037.md) (done) | — | Built (dev) |
+| | One index of the cross-layer rules | **no spec**: proposal S7 below | — | — | — |
+
+**What is missing, in short.** The pools have no plan above L1 (PQZ) or L0 (Zether); their L2 plans are
+unfinished. The pools' L5 to L7 are frames, not reviewed. No pool layer is merged.
+
+## Specs still to write, L1 to L4
+
+A proposal from the core L0 audit (2026-12-05), not yet ruled: specs that L1 to L4 still lack, listed in layer order
+(L1, L2, L4, then across every layer); the order to write them is under "Suggested order". Most of that audit's P2
+findings sat where no spec said what the code must do. Written so far: S2, [core-l2](2026-12-05-core-l2.md) (2026-12-05, not yet reviewed).
+
+| # | Proposed spec | Layer | What it settles | Why |
+|---|---|---|---|---|
+| S1 | Core L1 index | L1 | As the core L0 index: the PQZ and ML-DSA precompiles, gas schedules, start-up id checks, each with its rule id, status, code, pins and reviews | The L1 rules are spread over several docs and specs |
+| S2 | Core L2 index | L2 | The same for the PQZ and Zether token contracts. First correct the stale status tags (for example [pq-zero-knowledge](../../contracts/pq-zero-knowledge.md) §9.6) | Reviews and audits of L2 need one entry point |
+| S3 | Confidential operation lifecycle with a verdict | L4 | A state machine for one operation: prepare, quote, confirm, sign, verdict request, attach, send, resume, resend, hand-off, path change, crash recovery. For each step: what leaves the device, the commitment point, an expired verdict, which payer nonce | About ten P2 findings of the audit came from this gap |
+| S4 | What may leave the device before confirmation | L4 | Widens [CLI-SDK-10](../../clients/scaas-sdk.md#CLI-SDK-10) to the review quote: no request that depends on a decryption result before the holder confirms ([ARCH-POS-13](../../decisions.md#ARCH-POS-13)). A `decisions.md` entry, the owner's ruling | The review quote of a successful preview told an RPC the outcome |
+| S5 | One verdict wire format for the SDK, the node and the verifier service | Across every layer (verifier service, node, L4) | One fixture file generated from the service; the SDK and the node read it | The SDK and the reference verifier disagreed on both halves of the exchange |
+| S6 | Refusal parity of the signers | Across every layer (vectors, L3) | Every "must refuse" vector row records its expected outcome (for example `Input`), and every signer (`ua-rs`, `clientkeys`, the other `ua-*`) asserts it | The JS and Rust signers diverged three times in one audit |
+| S7 | Cross-layer index | Across every layer | One page for what spans the layers: the vectors (generator, the readers in every language, the expected outcome of each row), `clientkeys`, deploy and the factory catalogue, gas rows; S5 and S6 become sections of it | Today these rules sit in a README, a component doc and each spec |
+
+### Other gaps, by layer
+
+Supplementary notes beside the specs above; plans and scope questions rather than new specs.
+
+- **L1 verification.**
+  - Zether on a chain without the EIP-2537 precompiles: the software path that
+    [ARCH-POS-18](../../decisions.md#ARCH-POS-18) requires is not stated in one place.
+  - PQZ pool L1: the plan exists; its exit gate is the owner's price calibration run (PQP-53).
+- **L2 contracts.**
+  - The pools' L2 plans are unfinished. Before them, one Codex pass on the per-layer L2 specs: Codex has read only
+    the earlier single-file pool specs.
+  - Chain families: the pools' contract specs are EVM only; every other family is PLANNED and not surveyed yet. Each
+    family aims at Zether, the PQ kinds, PQZ and both pools ([ARCH-POS-40](../../decisions.md#ARCH-POS-40), owner
+    2026-12-05); a survey per family round decides what fits.
+  - Nested `msig` beyond EVM needs a plan.
+- **L3 signers.**
+  - The other `ua-*`: settled by PQP-125 and ZAP-86 (owner kept them on 2026-12-05): every signer wrapper adds the pool
+    builders, digests and signing calls and reads the pool vectors; an app reaches them through the SDK's bindings.
+  - No L3 plan for the pools.
+- **L4 SDK.**
+  - No L4 plan for the pools.
+  - [qr-payloads](2026-11-28-qr-payloads.md) is a frame with no plan.
+- **Verifier service** (a side service, like the node). The lean
+  [pqz-verifier-service](2026-11-30-pqz-verifier-service.md) has no plan and is not built. Today's `scaas-pqz-verifier`
+  has no authenticated route (VS-1, `pqzAuth`). The audit also found VS-30 and VS-36 in conflict on who may list rows on
+  a public store.
+- **Node.** The pools have no node spec ([ARCH-POS-35](../../decisions.md#ARCH-POS-35)); the pools' SDK relays through
+  the node, so that spec comes before the pools' L4 build.
+
+### Suggested order
+
+The specs follow the layers bottom-up, as everything else does: a layer's specs are written and reviewed clean before
+the layer above ([ARCH-POS-22](../../review.md#ARCH-POS-22)). The audit's findings that led to them are already being
+fixed in code; these specs record the rules for the next change.
+
+| # | Spec | Note |
+|---|---|---|
+| 1 | S1, core L1 index | |
+| 2 | S2, core L2 index | Written: [core-l2](2026-12-05-core-l2.md); the stale status tags corrected first (`5bea8e78a`) |
+| 3 | S6, refusal parity of the signers | The L3 part of the vectors |
+| 4 | S5 verdict wire format, S3 operation lifecycle, S4 what leaves the device before confirmation | All three are L4; S5 is an input of S3 |
+| 5 | S7, cross-layer index | Gathers S5 and S6 last |
+
+Work that is not a spec, kept apart from that order:
+
+- a Codex pass on the pools' per-layer L2 specs, then the pools' L2 plans, once `core-l0-spec` is on `dev`;
+- a plan for the lean verifier service (the pools' `OFFCHAIN` verification needs it);
+- scope for the owner to rule: the pools on the other chain families, pool operations in the other `ua-*`, the pools'
+  node spec.
+
+## Every other spec, by subject
+
+One row per spec, oldest first. The plan column links the plan built from it. Status (BUILT, SPECIFIED) lives in the
+component docs and `docs/decisions.md`.
+
+Older plans with no spec in this directory (P0 to P6, UA-1 to UA-5, typed signing, code format) are in
+[../plans/](../plans/); two roadmaps index them: [p6-roadmap](../plans/2026-10-12-p6-roadmap.md) and
+[ua-roadmap](../plans/2026-10-12-ua-roadmap.md).
+
+### Tokens, meta-transactions and the factory
+
+| Spec | Subject | Plan |
+|---|---|---|
+| [metatx-split-design](2026-10-27-metatx-split-design.md) | Metatx split (variant A), with `mtxPayMeta` / `uaPayMeta` and `MtxRelayFee` | [metatx-split](../plans/2026-10-27-metatx-split.md) |
+| [ua-mtx-merge](2026-11-04-ua-mtx-merge.md) | `ua*` / `mtx*` merge: one signed entry per operation, and the base token size for public chains | [ua-mtx-merge](../plans/2026-11-04-ua-mtx-merge.md) |
+| [pay-meta-tax](2026-11-05-pay-meta-tax.md) | Payment metadata, free pay lanes and tax on the regulated kinds (group 3e) | in ua-mtx-merge plan |
+| [regulated-kinds](2026-11-05-regulated-kinds.md) | Regulated token kinds 8–13: one regulated implementation per kind | in ua-mtx-merge plan |
+| [factory-contract-index](2026-11-07-factory-contract-index.md) | `OpenFactory`: an on-chain index of every contract it creates | in ua-mtx-merge plan |
+| [service-pull](2026-11-09-service-pull.md) | Service pull: the signed, contract-bound pull that replaces `approve` | in ua-mtx-merge plan |
+| [t66b-library-organisation](2026-11-09-t66b-library-organisation.md) | T66b: the library organisation and the 60 M fit (registry pair, body modules) | in ua-mtx-merge plan |
+| [admin-not-owner](2026-11-10-admin-not-owner.md) | Admin, not owner: the factory's record, UA admins, one name on every contract (round 3r) | — |
+| [token-lists](2026-11-10-token-lists.md) | KYC, allow list, deny list (round 3s) | — |
+| [wrap-limits](2026-11-10-wrap-limits.md) | Wrap and unwrap limits on the wrapped kinds | — |
+| [rescue-vault](2026-11-12-rescue-vault.md) | RescueVault: the dev rescue destination becomes a two-role contract wallet | — |
+| [burner-wrap-caps](2026-11-13-burner-wrap-caps.md) | Role `BURNER` (3zb) and wrapped supply caps (3zc) | — |
+
+### DEX
+
+| Spec | Subject | Plan |
+|---|---|---|
+| [dex-round-design](2026-10-30-dex-round-design.md) | DEX round (EVM): no minimum-fill floor, four matching modes, `mtxHybrid`, `mtxExchangeBatch` | [dex-round](../plans/2026-10-30-dex-round.md) |
+| [dex-liquidity](2026-11-10-dex-liquidity.md) | DEX liquidity: signed `LiquidityOrder`s against AMM pools through `SCaaSDex` | — |
+
+### Governance
+
+| Spec | Subject | Plan |
+|---|---|---|
+| [governance](2026-11-02-governance.md) | `GovernanceBase`, the grant record, the router, the enum, hybrid underlying, the receiver check | [governance](../plans/2026-11-03-governance.md) |
+| [governance-ua-identity](2026-11-04-governance-ua-identity.md) | Governance: identity by UA | in governance plan |
+
+### Chain families and chain identity
+
+| Spec | Subject | Plan |
+|---|---|---|
+| [near-algorand-design](2026-10-28-near-algorand-design.md) | NEAR and Algorand family bring-up | [near-algorand](../plans/2026-10-28-near-algorand.md) |
+| [ua-soroban-design](2026-10-30-ua-soroban-design.md) | Soroban UA base (UA-Soroban) and the Soroban registry of UA-8 step 2 | [ua-soroban](../plans/2026-10-30-ua-soroban.md) |
+| [avax-polkadot-arweave](2026-11-21-avax-polkadot-arweave.md) | Avalanche and Polkadot EVMs, an Avalanche message store, Arweave for encrypted files | [avax-polkadot-arweave](../plans/2026-11-21-avax-polkadot-arweave.md) |
+| [chain-uid-derived](2026-12-02-chain-uid-derived.md) | `chain_uid` derived from the genesis hash and the chain id | [chain-uid-derived](../plans/2026-12-02-chain-uid-derived.md) |
+| [ua-icp-design](2026-12-03-ua-icp-design.md) | Internet Computer (ICP): the UA base and the token family (`ua-icp`) | — |

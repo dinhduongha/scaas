@@ -62,6 +62,8 @@ abstract class Dex implements RustOpaqueInterface {
 
   /// Prepares a wrap order (`UAWrapOrder`, an operation of spec §13): signed in the underlying's domain under
   /// `Expect::WrapOrder`, sent to the wrapper's `mtxWrapOrder`; `DexNotListed` for a wrapper off the chain profile's list.
+  /// Its `amount` (and a `minFill` equal to it) is the wrapper's `previewWrap` `used`, the asked amount rounded down to a
+  /// multiple of the wrap unit (core-l0 C-1); `Argument` below one unit.
   Future<ArcPrepared> prepareWrapOrder({required WrapOrder req});
 
   /// Signs a prepared order under its check (the user confirmed its review): its hash, the order and the signature. The

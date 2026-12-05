@@ -12,7 +12,7 @@
 # round's final matrix and every pre-merge gate use it. forge runs through scripts/capped (directly inside one).
 # Scopes (AGENTS.md "Size the per-set run to the change"; default: test/pqz/*) run one forge per test directory, each
 # its own compile set, out/t-<dir>, cache/t-<dir>; plain forge args run once, as given, in out/ and cache/:
-#   sensitive  test/pqz/*, test/pqzh/* and every other *.t.sol that reads the set (PqzSet., a kmax<N> set name,
+#   sensitive  test/pqz/*, test/pqzh/* and every other *.t.sol that reads the set (PqzSet., PqzSafety., a kmax<N> set name,
 #              PQZ_SET) or imports a helper that does. For a non-PQZ contract change.
 #   list       print that list and exit (no lane, no forge).
 #   modules    test/modules/* at the set, its pre-split side built at that set first (runs/2026-11-11-stacked-gate/
@@ -42,10 +42,12 @@ LANES=${LANES_DIR:-$ROOT/scratchpad/lanes}
 REL=${LANES#"$ROOT"/}
 setname() { sed -n 's/.*string internal constant NAME = "\(.*\)";/\1/p' "$1"; }
 dur() { printf '%dm%02ds' $(($1 / 60)) $(($1 % 60)); }
-# The set-sensitive test files, computed (not hand-listed, so a new set-reading test is never missed).
+# The set-sensitive test files, computed (not hand-listed, so a new set-reading test is never missed). `PqzSafety.` too: the
+# src library re-exports the set's ids and self-test hash (cx C-9: UARegistryBase.sol's `0x0142` stand-in answers
+# `PqzSafety.PQZL_ID`, so UARegistryPq.t.sol reads the set).
 sensitive() (
     cd "$EVM"
-    pat='PqzSet\.|kmax[0-9]|PQZ_SET'
+    pat='PqzSet\.|PqzSafety\.|kmax[0-9]|PQZ_SET'
     helpers=$(grep -rlE "$pat" test --include='*.sol' | grep -v -E '\.t\.sol$|/legacy/' | sed 's|.*/||; s|\.sol$||' | sort -u)
     {
         grep -rlE "$pat" test --include='*.t.sol' | grep -v /legacy/

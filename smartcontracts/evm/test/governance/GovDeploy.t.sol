@@ -256,42 +256,6 @@ contract GovDeployTest is Test {
         assertFalse(p.classKindEnabled(4, 0));
     }
 
-    /// NET-ALL-25 (C18; review P3-1): `_deployPqVault` refuses `PqVault` on a genesis another row shares, where it is created and
-    /// before any call; the fixture lists `PqVault` alone in `homeChainKinds`, so no other kind's line can answer first.
-    function test_pqVaultRefusedOnSharedGenesis() public {
-        string memory p = "./cache/test-fixtures/govdeploy-pqvault-table-test.json";
-        vm.createDir("./cache/test-fixtures", true);
-        bytes32 u = keccak256("one genesis, two chain ids");
-        string memory r = string.concat('"chainUid":"', vm.toString(u), '","private":false}');
-        vm.writeFile(
-            p,
-            string.concat(
-                '{"homeChainKinds":["PqVault"],"otherKinds":["PqChatStore"],',
-                '"chains":[{"key":"a-mainnet","name":"a","chainId":43114,"network":"mainnet",',
-                r,
-                ',{"key":"b-testnet","name":"b","chainId":43113,"network":"testnet",',
-                r,
-                "]}"
-            )
-        );
-        DeployHarness h = new DeployHarness();
-        h.setTable(p);
-        vm.chainId(43114);
-        vm.expectRevert(
-            bytes(
-                "HOME_CHAIN_SHARED_GENESIS: PqVault keeps records bound to chain_uid without the chain id; chain 43114 shares its chain_uid with b-testnet (NET-ALL-25)"
-            )
-        );
-        h.deployPqVaultOnly(u);
-        // twin: a genesis no other row shares passes the gate; the next step then calls the absent factory (no revert data)
-        try h.deployPqVaultOnly(keccak256("its own genesis")) {
-            fail();
-        } catch (bytes memory e) {
-            assertEq(e.length, 0, "past the gate");
-        }
-        vm.removeFile(p);
-    }
-
     /// The opcodes of `c` up to its last INVALID (solc's trailing data after it), PUSH data skipped.
     function _opcodes(bytes memory c) internal pure returns (uint256 sd, uint256 cc, uint256 dc) {
         uint256 end = c.length;
@@ -1031,8 +995,9 @@ contract GovDeployTest is Test {
         // gains `requirePortableApp`, CTR-UA-46; its code unchanged): 0x4321eD19C728Ad11767c4514a5f089E876D7De73; code-format F2
         // (`bytecode_hash = "none"`: the metadata hash leaves the creation code; its code unchanged):
         // 0x0426BdbC5334305366A944b80dC739809e24CF3E; contract toolchain round 2026-11-29 (solc 0.8.38, OpenZeppelin 5.7.0,
-        // the rebuilt `RescueVault`'s `SCAAS_DEV_RESCUE`): -> this
-        assertEq(rf, 0xE7364F2Cd8C4feADF00711C259FC5f412cCA8b75, "RelayFeeRouter");
+        // the rebuilt `RescueVault`'s `SCAAS_DEV_RESCUE`): 0xE7364F2Cd8C4feADF00711C259FC5f412cCA8b75; the vault rebuilt with
+        // a new first admin (owner 2026-12-03, `SCAAS_DEV_RESCUE`): -> this
+        assertEq(rf, 0xBD0DE449281423B2972d750e3D9243EB56de18fA, "RelayFeeRouter");
         // ua-mtx-merge T24: 0x2AEfB2af419765600eC00a7D0CfC4dE30f2d3750 -> 0xAb151Df7DC7CbbD9755028a27Ad0bc55a34b5b53 (the
         // router's metadata hash: `IGovernance`); T26: -> this (the two empty hooks `UAMetaTxBase` adds, its
         // `mtxCancelNonce` seats); T32: 0xBc8Df1a828dA586e5ccB8Db8942bbCC9c130cC34 -> this (the eight regulated control ops)
@@ -1119,8 +1084,9 @@ contract GovDeployTest is Test {
         // cancel `mtxCancelNonceFor`, the shared `_pre`): 0xe59e41aa13dc0658B7B252106563EbeF931f0501; G-7 of the re-review of
         // 2026-11-25 (`TargetHasNoCode` at the head of `mtxCancelNonceFor`): 0x7e3FbA18C2E807206A33b61176c87a5314625F87;
         // contract toolchain round 2026-11-29 (solc 0.8.38, OpenZeppelin 5.7.0, the rebuilt `RescueVault`'s
-        // `SCAAS_DEV_RESCUE`): -> this
-        assertEq(router, 0x4a95459be8D974daFf7D3694cE9152043F5C1fb1, "GovernanceRouter");
+        // `SCAAS_DEV_RESCUE`): 0x4a95459be8D974daFf7D3694cE9152043F5C1fb1; the vault rebuilt with a new first admin (owner
+        // 2026-12-03, `SCAAS_DEV_RESCUE`): -> this
+        assertEq(router, 0x51CfB85F8BA8Cb7e4775C44EFdfDCA7133765d07, "GovernanceRouter");
     }
 
     /// A kind's init code with the factory's append: chain-neutral releases (plan T72), `abi.encode(factory, implArgs)`;

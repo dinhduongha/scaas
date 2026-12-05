@@ -29,6 +29,7 @@
  * R_DR (RECEIVER_X, AUDITOR): pk = A s + e (R_q rows), (u^T s)_i + (e'_i + 2^26) - 2^26 + Delta d_i - v_i = 0
  *   (evaleqs), d public; s1 = 0..35 s | 36..71 e | 72..78 bits (m1 = 79 + Z = 2), e'_i + 2^26: 27i+b.
  */
+#define PQZ_HAZMAT 1 /* the raw decryption (pqz.h, CLI-UAL-42) */
 #include "lazer.h"
 #include "lnp-tbox.h"
 #include "memory.h"

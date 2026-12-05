@@ -118,8 +118,9 @@ out.pqzSeeds = [0, 1, 2].map((version) => ({
   seed32: hex(pqzKeySeed(seed, 0, 0, version)),
 }));
 // group 3h (pqz-proof-path spec §3.1, C4; the shared KAT of both specs): `ownTag` of (account 0, index 0) at versions 0 and 1,
-// label `PQZ/owntag/v1` (HKDF-SHA256 info, empty salt), then HMAC-SHA256 over chainUid ‖ token ‖ fromUA ‖ be32(sendCounter) ‖
-// ctHash, `ctHash = keccak256(P(u) ‖ P(v_f))` of the debit (given: the packed parts are a set's size, not a KAT's)
+// label `PQZ/owntag/v1` (HKDF-SHA256 info, empty salt), then HMAC-SHA256 over chainUid ‖ token ‖ fromUA ‖ sendCounter ‖
+// ctHash, `sendCounter` the 32-byte statement word (owner 2026-12-02; the fourth row's counter is above 2^32), `ctHash =
+// keccak256(P(u) ‖ P(v_f))` of the debit (given: the packed parts are a set's size, not a KAT's)
 const kat = (h) => keccak_256(utf8ToBytes(`scaas 3h owntag kat ${h}`));
 const TAG_IN = {
   chainUid: hex(kat("chainUid")),
@@ -130,6 +131,7 @@ out.ownTag = [
   [0, 0],
   [0, 7],
   [1, 8],
+  [1, 2 ** 32 + 9],
 ].map(([version, sendCounter]) => {
   const seed32 = hex(pqzKeySeed(seed, 0, 0, version));
   const ctHash = hex(kat(`ct ${version} ${sendCounter}`));

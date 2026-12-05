@@ -199,6 +199,15 @@ pub const KINDS: &[Kind] = &[
     native(0x0016, "ton-wallet", &[32]),
     native(0x0017, "near-account", &[32]),
     native(0x0018, "algorand-address", &[32]),
+    // NET-ICP-05: a principal of 1 to 29 bytes
+    native(
+        0x0019,
+        "icp-principal",
+        &[
+            1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24,
+            25, 26, 27, 28, 29,
+        ],
+    ),
     derived(0x0100, "webauthn-p256", &[96], Some("p256")),
     derived(0x0101, "p256", &[64], Some("p256")),
     derived(0x0102, "ed25519", &[32], Some("ed25519")),
@@ -288,6 +297,55 @@ pub const REGISTRY_NAME: &str = "SCaaS UARegistry";
 
 pub fn keccak256(data: &[u8]) -> [u8; 32] {
     keccak(&[data])
+}
+
+/// NET-ALL-22: the chain's one word, `keccak256("scaas.chain-uid.v1" ‖ genesis ‖ chain_id_be)`, the chain id as its
+/// 32-byte unsigned big-endian word. Total (a zero genesis included). KAT: `smartcontracts/vectors/chainuid/chain_uid.json`.
+pub fn chain_uid_raw(genesis: &[u8; 32], chain_id_be: &[u8; 32]) -> [u8; 32] {
+    keccak(&[b"scaas.chain-uid.v1", genesis, chain_id_be])
+}
+
+/// [`chain_uid_raw`] with the chain id zero-extended from `u64` (an EVM chain id as `eth_chainId` gives it).
+pub fn chain_uid(genesis: &[u8; 32], chain_id: u64) -> [u8; 32] {
+    let mut id = [0u8; 32];
+    id[24..].copy_from_slice(&chain_id.to_be_bytes());
+    chain_uid_raw(genesis, &id)
+}
+
+/// NET-ALL-22, the non-EVM rule: a non-EVM chain's word, [`chain_uid_raw`] of `sha256(label ‖ 0x00 ‖ identity)` and chain id 0;
+/// `label` the family id as the node's configuration spells it (`soroban`, `solana`, `near`, `algorand`, `sui`, `cosmos`,
+/// `aptos`, `ton`, `icp`), `identity` the family's identity as raw bytes (32; Aptos 1; GRAM 64, root hash then file hash; ICP
+/// 96, the root key without its DER prefix, NET-ICP-04). A label outside that list: `UAKeyData` "chain_uid family"; an
+/// identity of another width than its family's (the 133-byte DER form of an ICP root key among them): `UAKeyData`
+/// "chain_uid identity width", as `deploybook.py chain-uid-family` refuses them. KAT: the `family` section of
+/// `smartcontracts/vectors/chainuid/chain_uid.json`.
+pub fn chain_uid_family(label: &str, identity: &[u8]) -> Result<[u8; 32]> {
+    use sha2::Digest as _;
+    const WIDTH: [(&str, usize); 9] = [
+        ("soroban", 32),
+        ("solana", 32),
+        ("near", 32),
+        ("algorand", 32),
+        ("sui", 32),
+        ("cosmos", 32),
+        ("aptos", 1),
+        ("ton", 64),
+        ("icp", 96),
+    ];
+    let (_, width) = WIDTH
+        .iter()
+        .find(|(l, _)| *l == label)
+        .ok_or(UAError::KeyData("chain_uid family"))?;
+    if identity.len() != *width {
+        return Err(UAError::KeyData("chain_uid identity width"));
+    }
+    let g: [u8; 32] = sha2::Sha256::new()
+        .chain_update(label.as_bytes())
+        .chain_update([0u8])
+        .chain_update(identity)
+        .finalize()
+        .into();
+    Ok(chain_uid_raw(&g, &[0u8; 32]))
 }
 
 /// SHA-256 of `data` (FIPS 180-4): for a byte format a client fixes outside a signature, such as the scaas-sdk keystore anchor
@@ -549,7 +607,8 @@ pub fn derive_ua(kind: u16, key_data: &[u8], hedera_native: bool) -> Result<[u8;
     }
     Ok(ua)
 }
-/// A native id left-padded to 32 bytes.
+/// A native id left-padded to 32 bytes; `icp-principal` (NET-ICP-05) `u8 n ‖ 0x00 × (31 − n) ‖ principal`, the empty
+/// principal (by its length) and the anonymous one (`0x04`) refused.
 pub fn native_id(kind: u16, raw: &[u8]) -> Result<[u8; 32]> {
     let k = kind_info(kind)?;
     if !k.native {
@@ -560,6 +619,12 @@ pub fn native_id(kind: u16, raw: &[u8]) -> Result<[u8; 32]> {
     }
     let mut id = [0u8; 32];
     id[32 - raw.len()..].copy_from_slice(raw);
+    if kind == 0x0019 {
+        if raw == [0x04] {
+            return Err(UAError::KeyData("anonymous principal"));
+        }
+        id[0] = raw.len() as u8;
+    }
     Ok(id)
 }
 /// `keccak256(GROUP(g) ‖ canonical pubkey)`, `None` for structures. Call on validated key data.

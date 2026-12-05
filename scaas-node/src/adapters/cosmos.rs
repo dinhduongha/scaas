@@ -409,12 +409,13 @@ fn relay_fee_msg(
     if p["op"] != "pay" {
         bail!("the relay-fee payment is not a pay op");
     }
-    let amount: u128 = p["amount"]
+    // the amount's shape only: its floor is the fee file's `min_amount` (NODE-JOB-37, PLANNED)
+    let _: u128 = p["amount"]
         .as_str()
         .and_then(|a| a.parse().ok())
         .ok_or_else(|| anyhow!("payload.amount"))?;
     // open mode (`to` = the router) pays the submitter, this lane; a bound payee is `to` itself
-    crate::adapter::relay_fee_ours(p["to"] == router, p["to"] == lane, amount, &policy.params)?;
+    crate::adapter::relay_fee_ours(p["to"] == router, p["to"] == lane, &policy.params)?;
     let target = op["extra"]["target"]
         .as_str()
         .ok_or_else(|| anyhow!("op.extra.target"))?;
@@ -1541,14 +1542,7 @@ mod tests {
         RelayFeePolicy {
             router: Some(router()),
             tokens: vec![token()],
-            params: rp(5),
-        }
-    }
-
-    fn rp(min_amount: u128) -> crate::config::RelayParams {
-        crate::config::RelayParams {
-            min_amount,
-            ..Default::default()
+            params: Default::default(),
         }
     }
 
@@ -1762,16 +1756,6 @@ mod tests {
             ),
             format!("token {} is not registered on this chain", token())
         );
-        assert_eq!(
-            err(
-                &o,
-                &RelayFeePolicy {
-                    params: rp(6),
-                    ..policy()
-                }
-            ),
-            "fee 5 is below relay_fee.min_amount 6"
-        );
         // T17: the fee reaches this lane (open, or bound to it), else only with relay_bound_payee (sponsored)
         let to = |payee: &str| {
             mk(
@@ -1786,15 +1770,11 @@ mod tests {
         let sponsored = RelayFeePolicy {
             params: crate::config::RelayParams {
                 relay_bound_payee: true,
-                min_amount: 1_000,
                 ..Default::default()
             },
             ..policy()
         };
-        assert!(
-            jm(&to(&elsewhere), &sponsored).is_ok(),
-            "sponsored: no min_amount"
-        );
+        assert!(jm(&to(&elsewhere), &sponsored).is_ok(), "sponsored");
         const BOUND: &str =
             "the payment is not bound to this call (ref, payLane(ref), nonce 0, relayer = router)";
         assert_eq!(
@@ -2041,14 +2021,18 @@ mod tests {
             .is_none());
         let ok = CosmosAdapter::new(
             &cfg(&format!(
-                ", relay_fee = {{ router = \"{}\", min_amount = 7 }}",
-                router()
+                ", relay_fee = {{ router = \"{}\", \"{}\" = {{ min_amount = 7 }} }}",
+                router(),
+                token()
             )),
             k(),
         )
         .unwrap();
         assert_eq!(
-            (ok.relay_fee.router.clone(), ok.relay_fee.params.min_amount),
+            (
+                ok.relay_fee.router.clone(),
+                ok.relay_fee.params.tokens[&token()].rule.min_amount
+            ),
             (Some(router()), 7)
         );
         for bad in [
@@ -2063,11 +2047,12 @@ mod tests {
                 .unwrap_or_default();
             assert!(e.contains("params.relay_fee.router"), "{bad}: {e}");
         }
-        for bad in ["\"5\"", "1.5", "-1"] {
+        for bad in ["\"5x\"", "1.5", "-1"] {
             let e = CosmosAdapter::new(
                 &cfg(&format!(
-                    ", relay_fee = {{ router = \"{}\", min_amount = {bad} }}",
-                    router()
+                    ", relay_fee = {{ router = \"{}\", \"{}\" = {{ min_amount = {bad} }} }}",
+                    router(),
+                    token()
                 )),
                 k(),
             )
@@ -2075,9 +2060,31 @@ mod tests {
             .map(|e| format!("{e:#}"))
             .unwrap_or_default();
             assert!(
-                e.contains("params.relay_fee.min_amount must be a non-negative integer"),
+                e.contains(".min_amount must be a non-negative integer"),
                 "{bad}: {e}"
             );
+        }
+        for (rf, what) in [
+            ("min_amount = 7".to_string(), "RELAY_FEE_OLD_KEY"),
+            (
+                format!(
+                    "\"{}\" = {{ charge = true, convert = true, rate = 1 }}",
+                    token()
+                ),
+                "RELAY_FEE_CONVERT_UNSUPPORTED",
+            ),
+        ] {
+            let e = CosmosAdapter::new(
+                &cfg(&format!(
+                    ", relay_fee = {{ router = \"{}\", {rf} }}",
+                    router()
+                )),
+                k(),
+            )
+            .err()
+            .map(|e| format!("{e:#}"))
+            .unwrap_or_default();
+            assert!(e.contains(what), "{rf}: {e}");
         }
     }
 

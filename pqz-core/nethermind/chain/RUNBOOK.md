@@ -484,8 +484,10 @@ sh pqz-core/nethermind/runs/2026-10-22-testnet-reset-200m.sh check   # head, blo
 `0xbebc200`. Success: `PQZ-START` (library `16dd99ce…`), block 0 hash `0xa17faef497fa29ec90603969dad0176ea18fd1cc2eaf0f9f4fa2dacc9c952ac2`
 (predicted by the throwaway run with the live genesis) and `gasLimit` 200,000,000 from block 0, probe and e2e all checks
 passed, `codesize` deploys 65,536 B at once (no ramp). After it: record block 1's hash and the image id in this section
-and in `../README.md`; the genesis hash is the new `chainUid` of chain 7622 (`smartcontracts/evm/chain-uids.json`
-`scaas-testnet`, the chain profile's `genesis_hash`, every contract that pins `chainUid`); everything deployed on the old
+and in `../README.md`; the genesis hash is the new `genesisHash` of the chain's row (`smartcontracts/evm/chain-uids.json`
+`scaas-testnet`, the chain profile's `genesis_hash`), and its `chainUid` the word derived from it and the chain id
+(`python3 -I smartcontracts/evm/script/deploybook.py chain-uid <genesis hash> <chain id>`, NET-ALL-22; every contract that
+pins `chainUid` takes that word); everything deployed on the old
 chain is gone and is redeployed by its own scripts (`smartcontracts/evm/script/pqz/e2e.py` for the PQZ stack). The test
 vectors that use `0x24e43dcb…c464` as a fixed `chainUid` keep it (a test constant, not the live chain's).
 
@@ -568,7 +570,7 @@ option (b), the CREATE2 deployer in the genesis alloc, Blockscout on with caps, 
 5. `docker compose up -d blockchain-node` by hand (restart policy `no`). `PQZ-START sha256=dd0e7668… selftest=d6c01fbc…
    id_check_head=0 (genesis, empty database) set=n2304-kmax4096`, 26 rows at the new prices; **genesis hash
    `0xf1f491abec46eb7c1784b7fc75a0174171b41831530e510c46b7178c02d63164`** (the alloc changes the state root; new
-   `chainUid`, `smartcontracts/evm/chain-uids.json`); `cast code 0x4e59…956C` = the proxy code.
+   `chainUid`, `smartcontracts/evm/chain-uids.json`; then the raw genesis hash, since NET-ALL-22 the derived word); `cast code 0x4e59…956C` = the proxy code.
 6. Probe 420 ok / 0 FAIL; node e2e (`--key 0x…04 --no-ua`) 84 ok / 0 FAIL.
 7. EIP-7702 off: `cast send --auth … --gas-limit 200000` → `-32000 InvalidTxType: Transaction type in Custom is not
    supported`; a distinct raw type-4 transaction (`0x04f8…`) through `cast publish` → the same; an EIP-1559 transfer
@@ -753,7 +755,7 @@ self-check `--check`): `params.maxCodeSize` `0x20000` (131,072 B), `maxCodeSizeT
 `eip7954TransitionTimestamp` removed; the other ten Amsterdam keys of the 2026-10-21 section (EIP-2780, 7708, 7778, 7928,
 7976, 7981, 8024, 8037, 8038, 8246) stay at 1, and the script refuses any other change of `params` ("unexpected diff").
 `genesis.gasLimit` is already `0xbebc200`; `engine.Pqz` is the run's engine file. No header field moves, so the genesis hash,
-and with it `chainUid`, is expected to stay `0xf1f491ab…3164` [inference: params are not in the header; confirm on a
+and with it `chainUid` (then the raw hash; since NET-ALL-22 the word derived from it), is expected to stay `0xf1f491ab…3164` [inference: params are not in the header; confirm on a
 throwaway copy first, as on 2026-10-22]. It is a reset all the same: the chain starts again from its genesis with a
 fresh data dir on both nodes of the [node split](#node-split-sealer--rpc-owner-2026-10-31), and everything deployed is gone.
 The 2026-10-21 section's EIP list stays as the record of that run.
@@ -768,11 +770,13 @@ alike (`../runs/2026-11-03-code-size-probe.txt`, arms C and D; the live director
 | With EIP-7954 active (today) | 65,536 B whatever `maxCodeSize` says; init 131,073 B refused |
 | 200 M block | the deploy gate needs `runtime x 1,530 + 2^24`: 119,753 B is the largest runtime it admits at 200 M, below `maxCodeSize`; 131,072 B needs about 200.8 M of gas (arm D, a 300 M block) |
 
-**Deploy after the reset:** `CHAIN_CODE_LIMIT=131072 DEPLOY_ZETHER=1 DEPLOY_WRAPPED=1 CHAIN_UID=<genesis hash> NOTICE_PERIOD=600
+**Deploy after the reset:** `CHAIN_CODE_LIMIT=131072 DEPLOY_ZETHER=1 DEPLOY_WRAPPED=1 CHAIN_UID=<derived word> NOTICE_PERIOD=600
 PRIVATE_KEY=<registrar> scripts/capped smartcontracts/scripts/deploy.sh evm <rpc>`, then the PQZ kinds by
 `smartcontracts/evm/script/pqz/e2e.py`. Every release fits a 200 M block (`smartcontracts/evm/runs/2026-11-03-governance-deploy-gas.txt`,
 `test/governance/GovDeploy.t.sol`). Without `CHAIN_CODE_LIMIT` the deploy refuses a release above 65,536 B by name before
-anything is sent (GD-4).
+anything is sent (GD-4). `CHAIN_UID` is the chain's `chainUid`, derived from the genesis hash and the chain id
+(`python3 -I smartcontracts/evm/script/deploybook.py chain-uid <genesis hash> <chain id>`, or `genesis-hash.py`'s `chainUid`
+line; NET-ALL-22); the raw genesis hash is refused.
 
 **Checks** (as the 2026-10-22 section, plus): `e2e.py codesize --rpc <rpc> --key <test key 0x…04> --sizes 65537:ok,119800:ok
 --gas 199900000` (arm C's rows: 65,537 B deploys once EIP-7954 is out); `eth_getCode` of every release of the deploy JSON
@@ -866,28 +870,32 @@ changed, 2026-11-26) with exactly three edits — `params.chainId` and `params.n
 re-created from the same genesis file would repeat its hash). The alloc (test keys, the CREATE2 deployer, the RescueVault
 of `smartcontracts/vectors/governance/rescue_vault_testnet_alloc.json`, now `chainId` 22779) and every other header field
 are reset 4's, but for one account: on 2026-11-29 (owner) the RescueVault of reset 4 (`0xd33d1799…B465`) was replaced by
-the vault rebuilt with OpenZeppelin 5.7.0 (`0xf687dc5A…0e73`, the alloc vector's account), the only vault in the alloc.
+the vault rebuilt with OpenZeppelin 5.7.0 (`0xf687dc5A…0e73`, the alloc vector's account until 2026-12-03), the only vault in the alloc.
+On 2026-12-03 (owner) the vault was rebuilt with a new first admin (`0xEA6267e8…D099`, the alloc vector's account now); this
+genesis keeps `0xf687dc5A…0e73` until the next reset, the owner's call.
 Genesis hash: **`0x9ae9048b…5b13` → `0x9693692c…5be86` (2026-11-26) →
 `0x4fae525491c41b2c772f48d7fea006d095a53434d6a70cd22521361a9c601ab2`** (2026-11-29), computed by `python3 -I
 genesis-hash.py scaas-testnet/genesis.json`; `genesis-hash.py --check` reproduces reset 4's `0x9ae9048b…5b13` (the hash
 the RPC reported) from the same file with the nonce zeroed and reset 4's vault account
 (`scaas-testnet/reset4-rescue-vault.json`) put back. The chain id is no header field, so
-the nonce alone moved the hash on 2026-11-26. `smartcontracts/evm/chain-uids.json` and `scaas-node/node.example.toml` carry the new
-hash.
+the nonce alone moved the hash on 2026-11-26. `smartcontracts/evm/chain-uids.json` carries the new hash as `genesisHash` and
+its derived word (`0xe3faa0cd…2e19` at chain id 22779, NET-ALL-22) as `chainUid`; `scaas-node/node.example.toml` the
+derived word.
 
 **At the reset** (the reset-5 procedure, with these differences):
 
 ```sh
 cp scaas-testnet/genesis.json <stack>/genesis.json                      # the new chainspec (chain id 22779, new nonce)
 python3 -I patch-chainspec.py <stack>/genesis.json <engine-pqz.json> 0 <out> --testnet-reset   # TESTNET = 22779
-python3 -I genesis-hash.py <out>                                         # must print 0x4fae5254…1ab2 (header unchanged)
+python3 -I genesis-hash.py <out>                                         # must print genesisHash 0x4fae5254…1ab2 (header unchanged), chainUid 0xe3faa0cd…2e19
 # compose: CHAIN_ID / NEXT_PUBLIC_NETWORK_ID "22779" (scaas-testnet/docker-compose.yml); Blockscout DB reset (new chain)
 # scripts: RPC_SCAAS_TESTNET=<rpc> (replaces RPC_7622); forge broadcasts land under broadcast/*/22779/
 ```
 
 After it: `eth_chainId` = `0x58fb`, block 0's hash = `0x4fae5254…1ab2` on every configured RPC (stop if not), then the
-deploy sets, `chain-uids.json`'s `sources` from the RPC and the node's `chain_uid`. A genesis whose hash differs (the
-RescueVault code or an alloc changed before the reset) is recomputed with `genesis-hash.py` and the pins move with it.
+deploy sets (`CHAIN_UID=0xe3faa0cd…2e19`, the derived word), `chain-uids.json`'s `sources` from the RPC and the node's
+`chain_uid` (the derived word). A genesis whose hash differs (the RescueVault code or an alloc changed before the reset) is
+recomputed with `genesis-hash.py`, which prints both values, and the pins move with it.
 
 ## SCaaS testnet node layout and access (owner 2026-10-31)
 

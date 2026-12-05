@@ -62,7 +62,8 @@ async fn setup() -> (Arc<Sdk>, Fake) {
 async fn setup_with(factory: Option<String>) -> (Arc<Sdk>, Fake) {
     let chain = fake();
     let url = serve(chain.clone()).await;
-    let genesis = chain.lock().unwrap().genesis.clone();
+    // the chain's word, derived from the fake's block 0 (NET-ALL-22)
+    let genesis = fake_chain::uid_of(&chain.lock().unwrap().genesis);
     let chain_profile = ChainProfile {
         key: "local".into(),
         family: Family::Evm,

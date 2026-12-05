@@ -105,7 +105,7 @@ async fn e2e_pay_on_anvil() {
         &[("DEMO_SUPPLY", "1000000000000"), ("DEMO_HOLDER", &holder)],
     );
     let token = dep["demo_token"].as_str().unwrap().to_ascii_lowercase();
-    let uid = cast(&["block", "0", "--field", "hash", "--rpc-url", rpc]);
+    let uid = chain_uid_at(rpc);
     let chain_profile = ChainProfile {
         key: "anvil".into(),
         family: Family::Evm,
@@ -311,7 +311,7 @@ async fn e2e_zether_shield_transfer_balance_on_anvil() {
         .unwrap()
         .to_ascii_lowercase();
     let token = zether_token(rpc, &factory, &holder);
-    let uid = cast(&["block", "0", "--field", "hash", "--rpc-url", rpc]);
+    let uid = chain_uid_at(rpc);
     let (sdk, seed) = sdk_on(ChainProfile {
         key: "anvil".into(),
         family: Family::Evm,
@@ -436,6 +436,7 @@ async fn e2e_zether_shield_transfer_balance_on_anvil() {
             envelope: env(),
             table_bits: None,
             bound_bits: None,
+            auditor: None,
         })
         .await
         .unwrap();
@@ -493,7 +494,7 @@ fn registry_profile(rpc: &str, registry: &str, cap: Option<u64>) -> ChainProfile
         key: "anvil".into(),
         family: Family::Evm,
         chain_id: Some(31337),
-        chain_uid: cast(&["block", "0", "--field", "hash", "--rpc-url", rpc]),
+        chain_uid: chain_uid_at(rpc),
         rpc: vec![endpoint(rpc)],
         rpc_policy: scaas_rpc::Policy::Failover,
         gateways: vec![],
@@ -608,7 +609,7 @@ async fn e2e_sponsored_registration_then_pay_on_anvil() {
     );
     let token = dep["demo_token"].as_str().unwrap().to_ascii_lowercase();
     let registry = dep["ua_registry"].as_str().unwrap().to_ascii_lowercase();
-    let uid = cast(&["block", "0", "--field", "hash", "--rpc-url", rpc]);
+    let uid = chain_uid_at(rpc);
     let chain_profile = ChainProfile {
         key: "anvil".into(),
         family: Family::Evm,
@@ -761,7 +762,7 @@ fn account_profile(rpc: &str) -> ChainProfile {
         key: "anvil".into(),
         family: Family::Evm,
         chain_id: Some(31337),
-        chain_uid: cast(&["block", "0", "--field", "hash", "--rpc-url", rpc]),
+        chain_uid: chain_uid_at(rpc),
         rpc: vec![endpoint(rpc)],
         rpc_policy: scaas_rpc::Policy::Failover,
         gateways: vec![],
@@ -1614,7 +1615,7 @@ async fn e2e_dex_cancel_order_on_anvil() {
         &[("DEMO_SUPPLY", "1000000000000"), ("DEMO_HOLDER", &holder)],
     );
     let token = dep["demo_token"].as_str().unwrap().to_ascii_lowercase();
-    let uid = cast(&["block", "0", "--field", "hash", "--rpc-url", rpc]);
+    let uid = chain_uid_at(rpc);
     let row = |entry: &str, fresh: bool| GasBase {
         per_item_also: None,
         entry: entry.into(),
@@ -1761,7 +1762,7 @@ async fn deployed() -> (Anvil, String, serde_json::Value, String, String) {
         &name,
         &[("DEMO_SUPPLY", "1000000000000"), ("DEMO_HOLDER", &holder)],
     );
-    let uid = cast(&["block", "0", "--field", "hash", "--rpc-url", &rpc]);
+    let uid = chain_uid_at(&rpc);
     (a, rpc, dep, uid, holder)
 }
 
@@ -2044,7 +2045,7 @@ async fn e2e_bls_multi_group_limit_on_a_node() {
         .parse()
         .unwrap();
     let registry = dep["ua_registry"].as_str().unwrap().to_ascii_lowercase();
-    let uid = cast(&["block", "0", "--field", "hash", "--rpc-url", &rpc]);
+    let uid = chain_uid_at(&rpc);
     let chain_profile = ChainProfile {
         key: "copy".into(),
         family: Family::Evm,
@@ -2264,7 +2265,7 @@ async fn e2e_pqz_debit_on_a_node() {
         }
     };
     // the registrations on the capped chain profile (owner ruling 2026-11-20): quoted from the gas table's rows, one transaction
-    // when it fits (whole <= 50 % of the block gas limit, regular <= the cap), else `register` then `storePqzPop`
+    // when it fits (whole <= 66 % of the block gas limit, regular <= the cap), else `register` then `storePqzPop`
     let (sdk, seed) = open(Some(1 << 24)).await;
     let payer = KeyRef::Native {
         seed: seed.clone(),
@@ -2695,7 +2696,7 @@ async fn e2e_hand_off_on_anvil() {
         &[("DEMO_SUPPLY", "1000000000000"), ("DEMO_HOLDER", &holder)],
     );
     let token = dep["demo_token"].as_str().unwrap().to_ascii_lowercase();
-    let uid = cast(&["block", "0", "--field", "hash", "--rpc-url", rpc]);
+    let uid = chain_uid_at(rpc);
     let row = |fresh| GasBase {
         per_item_also: None,
         entry: "mtxPay".into(),

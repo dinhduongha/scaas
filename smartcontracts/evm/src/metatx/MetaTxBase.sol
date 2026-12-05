@@ -45,7 +45,7 @@ abstract contract MetaTxBaseCore is Context, SaltedEIP712Core {
     // an `address` key as the padded word, so the slots of native ids are those of the earlier `address`-keyed map.
 
     /// @param domainName "SCaaS <Contract>" (CTR-MTX-02); the domain version is always "1".
-    /// @param chainUid_  the chain's genesis block hash (CTR-GEN-05)
+    /// @param chainUid_  the chain's `chain_uid` (CTR-GEN-05, NET-ALL-22)
     constructor(string memory domainName, bytes32 chainUid_) SaltedEIP712Core(domainName, "1", chainUid_) {}
 
     /// @notice One contract-wide guard; the one self-call of step 5 may enter once and consumes the ticket.

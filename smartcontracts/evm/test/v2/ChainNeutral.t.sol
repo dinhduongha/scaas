@@ -17,6 +17,7 @@ import {IMetaTokenV2} from "../../src/metatx/IMetaTokenV2.sol";
 import {IERC20MetaTx} from "../../src/metatx/IERC20MetaTx.sol";
 import {ISCaaSDex} from "../../src/dex/ISCaaSDex.sol";
 import {MetaTxLib} from "../../src/common/MetaTxLib.sol";
+import {ChainUid} from "../../src/common/ChainUid.sol";
 import {IUARegistry} from "../../src/ua/IUARegistry.sol";
 import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 
@@ -169,6 +170,16 @@ contract ChainNeutralTest is Test {
         assertEq(IERC20(a.token).balanceOf(address(0xCAFE)), 1);
     }
 
+    /// chain-uid-derived T2 (NET-ALL-22): the full deploy (`DeployBase`) on a chain that proves its genesis, by
+    /// `BLOCKHASH(0)` and by EIP-2935: `configureChain` on the derived comparison takes `ChainUid.derive(genesis, chain id)`.
+    function test_fullDeploy_provableGenesis_derivedWord() public {
+        vm.chainId(A_ID);
+        (OpenFactory f, string memory json) = h.deployOnGenesis(UID_A, false, address(0));
+        assertEq(f.chainUid(), ChainUid.derive(UID_A, A_ID), "the derived word");
+        assertEq(vm.parseJsonBytes32(json, ".chain_uid"), f.chainUid(), "the book's chain_uid");
+        assertEq(IUARegistry(vm.parseJsonAddress(json, ".ua_registry")).chainUid(), f.chainUid(), "the registry's");
+    }
+
     /// Fable P3-6: the registrar's `configureChain` for A replayed raw on C (the same chain id, the same registrar nonce).
     /// With a reference block it reverts `RefBlockMismatch`; without one, on a chain whose genesis the EVM cannot prove
     /// (past 256 blocks, no EIP-2935 answer), it binds C to A's `chain_uid`, and a signature for A's instance is accepted
@@ -181,12 +192,13 @@ contract ChainNeutralTest is Test {
         // chain A: block 999's hash is A's own
         vm.chainId(A_ID);
         vm.setBlockhash(999, keccak256("A 999"));
-        vm.store(HISTORY, bytes32(0), UID_A);
+        vm.store(HISTORY, bytes32(0), UID_A); // A proves its genesis UID_A: its word is the derived one (NET-ALL-22)
+        bytes32 wordA = ChainUid.derive(UID_A, A_ID);
         OpenFactory f = new OpenFactory{salt: salt_}(nid(registrar));
         bytes memory withRef =
-            abi.encodeCall(OpenFactory.configureChain, (UID_A, 0, address(0), bytes32(0), 999, keccak256("A 999")));
+            abi.encodeCall(OpenFactory.configureChain, (wordA, 0, address(0), bytes32(0), 999, keccak256("A 999")));
         bytes memory noRef =
-            abi.encodeCall(OpenFactory.configureChain, (UID_A, 0, address(0), bytes32(0), 0, bytes32(0)));
+            abi.encodeCall(OpenFactory.configureChain, (wordA, 0, address(0), bytes32(0), 0, bytes32(0)));
         vm.prank(registrar);
         (bool ok,) = address(f).call(withRef);
         assertTrue(ok, "A configured");
@@ -202,12 +214,12 @@ contract ChainNeutralTest is Test {
         vm.expectRevert(
             abi.encodeWithSelector(IOpenFactory.RefBlockMismatch.selector, 999, keccak256("A 999"), keccak256("C 999"))
         );
-        f.configureChain(UID_A, 0, address(0), bytes32(0), 999, keccak256("A 999"));
+        f.configureChain(wordA, 0, address(0), bytes32(0), 999, keccak256("A 999"));
         // without the reference the replay binds C to A's chain_uid, and A's signature runs on C's twin
         vm.prank(registrar);
         (ok,) = address(f).call(noRef);
         assertTrue(ok, "the replay without a reference binds C");
-        assertEq(f.chainUid(), UID_A);
+        assertEq(f.chainUid(), wordA);
         address tokC = _plainToken(f, registrar);
         assertEq(tokC, tokA, "the twin");
         assertTrue(_relay(tokC, onA), "full replay: A's signature accepted on C");
@@ -220,7 +232,7 @@ contract ChainNeutralTest is Test {
         f.configureChain(UID_C, 0, address(0), bytes32(0), 0, bytes32(0));
         vm.prank(registrar);
         vm.expectRevert(IOpenFactory.ChainAlreadyConfigured.selector);
-        f.configureChain(UID_A, 0, address(0), bytes32(0), 0, bytes32(0));
+        f.configureChain(wordA, 0, address(0), bytes32(0), 0, bytes32(0));
         tokC = _plainToken(f, registrar);
         assertFalse(_relay(tokC, onA), "C on its own chain_uid refuses A's signature");
     }

@@ -541,7 +541,7 @@ impl Chain {
             16,
             len - VP,
             p,
-            st::word_u64(&hd[st::H_PLAIN_USED]).unwrap(),
+            st::word_u64(&hd[st::H_SHIELD_IN]).unwrap(),
         );
         self.credit(&to, ptr, 16, 16 + PKP);
         let er = entry_ref(&from, ctr);
@@ -605,7 +605,7 @@ impl Chain {
             16,
             len - VP,
             p,
-            st::word_u64(&hd[st::H_PLAIN_USED]).unwrap(),
+            st::word_u64(&hd[st::H_SHIELD_IN]).unwrap(),
         );
         let (us, ls) = (16 + PKP * g, 32 + VP * (1 + aud as usize));
         for (j, ua) in uas.iter().enumerate() {
@@ -645,7 +645,7 @@ impl Chain {
             0,
             PKP,
             p,
-            st::word_u64(&hd[st::H_PLAIN_USED]).unwrap(),
+            st::word_u64(&hd[st::H_SHIELD_IN]).unwrap(),
         );
     }
 }

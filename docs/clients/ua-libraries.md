@@ -197,8 +197,10 @@ Claude), no external audit.
 | `fam-<row>` | one per row of chain-support, only that chain's transaction format (decisions CLI-SDK-33 (31), (37); plan T42): `fam-evm` (RLP, `EvmTx`, `evm`, `hedera_ecdsa`), `fam-hedera` (`hedera_ed25519`), `fam-near`, `fam-algorand`, `fam-cosmos`, `fam-aptos`, `fam-solana`, `fam-soroban` (`stellar`), `fam-sui`, `fam-ton`, `fam-dot` (sr25519, SS58, `polkadot`), `fam-btc` (the two Bitcoin networks), `fam-arweave`; a network whose row is off is `FeatureMissing`; the core (`wallet`) keeps every UA kind and the seed standards | yes (all) |
 | `xcheck-<family>` | a chain's own crate as a third cross-check of its vector rows; tests and CI only ([CLI-UAL-25](#CLI-UAL-25)'s rule for test features) | no |
 
-**C ABI 7** (`clients/ua-c`, `include/scaas_ua.h` by cbindgen; the v5 header is kept at `legacy/ua-rs-sign/scaas_ua.v5.h`, the
-v6 header at `legacy/t26-a2-1/scaas_ua.v6.h`). 6 → 7 (T26 A2-1, [CTR-UA-44](../contracts/accounts.md#CTR-UA-44)): the
+**C ABI 8** (`clients/ua-c`, `include/scaas_ua.h` by cbindgen; the v5 header is kept at `legacy/ua-rs-sign/scaas_ua.v5.h`, the
+v6 header at `legacy/t26-a2-1/scaas_ua.v6.h`, the v7 header at `legacy/icp-t1/scaas_ua.v7.h`). 7 → 8 (ICP T1,
+[NET-ICP-05](../networks/icp.md#NET-ICP-05)): `ScaasUaKind.lengths` holds `SCAAS_UA_KIND_LENGTHS_MAX` (29) lengths, not two, for
+`icp-principal`'s 1 to 29 bytes; every binding's ABI check moves to 8. 6 → 7 (T26 A2-1, [CTR-UA-44](../contracts/accounts.md#CTR-UA-44)): the
 container openers (`scaas_ua_wallet_restore_backup`, `_restore_backup_rollback`, `scaas_ua_wallet_from_link`,
 `scaas_ua_open_container`, `scaas_ua_pqz_share_reseal`, `scaas_ua_wallet_pqz_reconstruct`) take `current_json`
 (`{"<msig id>": {msig, enabled}}`, the current structures of updated `msig`s; NULL = none) after `accepted_json`, and the bindings
@@ -373,8 +375,12 @@ iterations with a masked swap, and wipes `ρ`, `k'` and the swap state. Covered:
 scaas Schnorr nonce point, the BLS signature, the MuSig2-bn254 nonces, FROST-BN254 through an element newtype, and in zether-prover
 every `x` times a supplied point and the proofs' nonces over `x` on supplied points. `mul_bigint` and friends are refused by
 `clippy.toml`; a structural test under `vectors` shows, per path, one point, two integers, each `≥ r` and `≡ k`, 384 iterations.
-Residual: arkworks field arithmetic, point-addition cases, the scalar arithmetic of a signature, Zether's fixed-base `[x]G`, `[k]G` and
-per-transfer secrets (a leak of those reveals that transfer's amounts, never `x`). Blinding narrows; it does not make them constant time. BUILT.
+Residual: arkworks field arithmetic, point-addition cases, the scalar arithmetic of a signature, and Zether's fixed-base
+multiplications: `[x]G`, the nonces over `x` on the fixed base (`[k_x]G`: `A_y = g * k_x` in `zether.rs`, `A1 = G * k` of the
+disclosure opening in `schnorr.rs`) and the per-transfer secrets. A timing leak of a per-transfer secret reveals that transfer's
+amounts; a timing leak of a nonce over `x` can reveal `x` itself, since `z_x = k_x + c·x` is public (partial leaks over many
+proofs form a hidden-number problem). The risk stays accepted with this wording (owner 2026-12-02). Blinding narrows; it does not
+make them constant time. BUILT.
 
 <a id="CLI-UAL-09"></a>**CLI-UAL-09** — **One secret store per wallet; `lock()` revokes every handle for good.** The store is a
 read-write lock over `{generation, arena}`, shared by `Arc`. Every handle (`UaKey`, `NativeKey`, a derived `KemKeyPair`, a group
@@ -685,7 +691,7 @@ requirements; the library's word checks stop a careless caller, never a forger. 
 | # (rule id) | Requirement | Checkable assertion |
 |---|---|---|
 | 1 (<a id="CLI-UAL-31"></a>CLI-UAL-31) | **Trusted sources, one or several** (owner 2026-11-06; Change owner 2026-11-08, ARCH-POS-15): every source is an RPC endpoint the holder **named** (their own node or one they configured), a **default** in the release's own reviewed list (from public RPC information, trusted like a named one), a **discovered** endpoint (found at run time), or a verifying light client in the reading layer. A layer may take several (a wallet layer and the app may; the reference readers do, named only: `--rpc` repeated, `--rpc-agree`): by default **failover** in the order given, every word of a request from the one source that answered the whole read and the next source from scratch after a failure, never a mix; with the **agreement option** a **strict majority** of the sources (⌊n/2⌋ + 1) must return the same complete read at one block, counted per source over the whole read, else the read is refused. A discovered endpoint serves a read that feeds a decryption only under the agreement option with at least three sources | the request's words are one source's (failover) or the identical read of a strict majority (agreement); a discovered source alone, or under agreement with fewer than three sources, is refused |
-| 2 (<a id="CLI-UAL-32"></a>CLI-UAL-32) | **Known chain**: `(chainId, chain_uid)` from the holder's configuration (genesis hashes as pinned in `smartcontracts/evm/chain-uids.json`, [NET-ALL-22](../networks/README.md#NET-ALL-22)) | `eth_chainId` and `eth_getBlockByNumber("0x0").hash` equal the configured pair |
+| 2 (<a id="CLI-UAL-32"></a>CLI-UAL-32) | **Known chain**: `(chainId, chain_uid)` from the holder's configuration (as pinned in `smartcontracts/evm/chain-uids.json`, [NET-ALL-22](../networks/README.md#NET-ALL-22)) | `eth_chainId` equals the configured chain id and the word derived from it and `eth_getBlockByNumber("0x0").hash` equals the configured `chain_uid` (BUILT 2026-12-02; a block 0 hash that is not 32 bytes is refused) |
 | 3 (<a id="CLI-UAL-33"></a>CLI-UAL-33) | **One final block**: all words from one block final by the chain's rule, or at the holder's confirmation depth where the chain has no finality ([NET-EVM-04](../networks/evm.md#NET-EVM-04)) | every read names the same block number and hash; `head − block ≥ depth`, or the block is at or below the `finalized` tag |
 | 4 (<a id="CLI-UAL-34"></a>CLI-UAL-34) | **Real storage, not views**: storage words by `eth_getStorageAt` / `eth_getProof` at that block; blob and key code by `eth_getCode`, whose `keccak256` equals the account's `codeHash`; `eth_call` views only from requirement 1's own or configured node, never as the sole source of a word a light client verifies (where a record is held on the registry line, an address and no word, scaas-sdk reads `holderOf` / `kindHome` by `eth_call` at that block: [off-chain readers](../contracts/accounts.md#off-chain-readers)) | `keccak256(code) == codeHash` for each pointer; the method and block recorded per word |
 | 5 (<a id="CLI-UAL-35"></a>CLI-UAL-35) | **Catalogued token**: catalogued by that chain's `OpenFactory` (its configured address) with a PQZ kind for the PQZ facade, a Zether kind for the Zether facade | the factory index's `_rec[token]` read as storage (slot and packing from ua-mtx-merge's pin `test/zether/ZetherStateVectors.t.sol`): `contractClass` TOKEN, `kind` among the facade's kinds; the token's code a clone of a chain-neutral release, its `ChainEnv` read at the fixed offsets (owner 2026-11-08) |
@@ -788,11 +794,13 @@ that to gas-level cost only (an observer keeps its UAs active), and it shrinks t
   Zether steps are two reads at two read blocks, both bounded by the same sync point; the order of the legs is the caller's
   only when it omits `recipient` (it must then shuffle itself). UNAUDITED.
 
-<a id="CLI-UAL-42"></a>**CLI-UAL-42** — **pqz-core `hazmat`, defence in depth: PLANNED** (owner 2026-11-06, plan task T15h). A feature over `pqzl`
-`decrypt_raw`, pqz-ffi's `dec` and `dec_win` and the C `pqz_dec` family, which then only pqz-ffi's self-test, its vectors and `ua-rs`'s private
-decrypt path enable. It lands with the next pqz-core change; the four-set full gate is waived for this `cfg`-only change and replaced by a
-build at all four sets plus `kat`. Not built: pqz-core is unchanged in this round. Since `ua-rs` enables it, it is in every `ua-rs` + `pqz` binary; the
-command set is the boundary.
+<a id="CLI-UAL-42"></a>**CLI-UAL-42** — **pqz-core `hazmat`, defence in depth: BUILT** (owner 2026-11-06, plan task T15h; built on branch `core-l0-spec`, core
+L0 review M7, UNAUDITED). A feature over `pqzl` `decrypt_raw`, `decrypt_raw_win`, `dec`, `dec_win`, pqz-ffi's `dec` and `dec_win` (`pub`
+only under `hazmat`, `pub(crate)` otherwise) and the C `pqz_dec` family (`pqz.h` declares `pqz_decrypt_raw*` and `pqz_dec*` only after
+`#define PQZ_HAZMAT`), which then only pqz-ffi's self-test (pqz-ffi enables `pqzl/hazmat` for its own backend), its vectors and tests, and
+`ua-rs`'s private decrypt path enable; `scripts/check_test_features.py` names that one production enabler. `compile_fail` doctests show
+the entries unnameable without it. The four-set full gate is waived for this `cfg`-only change and replaced by a build at all four sets plus
+`kat`. Since `ua-rs` enables it, it is in every `ua-rs` + `pqz` binary; the command set is the boundary.
 
 **PQZ verifier mode and key versions** (groups 3f, 3g). A PQZ verifier is a UA like any other: `ua-rs` signs `PqzVerdict` under
 the `pqz-verdict` purpose, and the libraries carry the versioned PQZ key records (`UAPqzKeyVersionRecord`, `pqzKeyAt`,

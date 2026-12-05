@@ -1,0 +1,4 @@
+# relayer mutants at commit ed8fa9c38 (name | outcome | test)
+settle: two relayers accepted | killed | ../../scripts/capped cargo test -j 2 -p scaas-dex -- dex_native_orders_bind_relayer
+settle: the maker's relayer not required | killed | ../../scripts/capped cargo test -j 2 -p scaas-dex -- dex_native_orders_bind_relayer
+2 mutants, 2 killed, 0 survived (0 killed elsewhere), 0 not loaded

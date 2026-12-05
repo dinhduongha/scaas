@@ -1174,7 +1174,7 @@ commitment computationally unlinkable (2^256 preimage space); the on-chain value
 | `TOKEN_NOT_SERVED` | `dead` with that error | Permanent: the job names a token the node does not register on that chain. Do not retry; ask the operator to register it, or send from the subject's wallet |
 | `VALUE_OUT_TOO_HIGH` | `422` per item | Permanent for this payload: the signed forward/value floor exceeds `chain.max_value_out` (GRAM); have the payer re-sign with a floor ≤ the cap |
 | `DEPOSIT_NOT_ALLOWED` | `422` per item | The lane would fund a deposit a third party can reclaim (Solana: destination ATA missing for an unconfigured receiver); the receiver creates its ATA, or the operator configures the receiving wallet |
-| `SUBJECT_THROTTLED` | `429 {retry_after}` | Retry after `retry_after`; the subject's intents keep failing after simulation (balance moved, nonce burnt, key changed) — investigate before re-pushing |
+| `SUBJECT_THROTTLED` | `429 {retry_after}` | Retry after `retry_after`; the subject's intents keep failing after simulation (balance moved, key changed; a spent nonce is never counted, NODE-LANE-15) — investigate before re-pushing |
 | `ATTEMPTS_EXHAUSTED` | Snapshot `dead`, `error = ATTEMPTS_EXHAUSTED` | Request stays open; re-sign if still wanted (new job); several in a row ⇒ check the chain's health with the operator |
 | `IDEMPOTENCY_MISMATCH` | 409 with `uid` | The business payload changed under the same key (e.g. module upgrade); fetch the node job, compare, decide manually; never mark dead |
 | Range gap | `from_block > indexed + 1` | Halt event sync, needs attention; check the node's event-node routing and restore events from 0 |

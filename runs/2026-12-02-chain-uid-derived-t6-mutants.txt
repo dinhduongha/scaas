@@ -1,0 +1,5 @@
+# t6 mutants at commit b5eb73767 (name | outcome | test)
+list_at drops the checkpoint | killed | ../../scripts/capped cargo test --locked --features vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,dex,admin,classical-roots,app-core,pqchat-records,near,algorand,cosmos,aptos,solana,soroban,sui,ton --test dex
+open_with_checkpoints passes no checkpoint | killed | ../../scripts/capped cargo test --locked --features vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,dex,admin,classical-roots,app-core,pqchat-records,near,algorand,cosmos,aptos,solana,soroban,sui,ton --test dex
+test-fixtures is no test feature | killed | python3 scripts/check_test_features.py
+3 mutants, 3 killed, 0 survived (0 killed elsewhere), 0 not loaded

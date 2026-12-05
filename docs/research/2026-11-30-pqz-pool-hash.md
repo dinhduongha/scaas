@@ -160,8 +160,13 @@ that no `M_I^i` has an invariant subspace (§5), which the generator checks.
 | one block (sponge ≤ 8 words, a tree node, a tagged compression) | preimage | `2^c` | `2^(c/2)` (Grover) | 336 / 168 | 366.4 / 183.2 | 400 / 200 |
 | two or more sponge blocks | preimage (meet in the middle on the inner state) | `2^(c/2)` | `2^(c/3)` | 168 / 112 | 183.2 / 122.1 | 200 / 133.3 |
 
+Superseded in part (2026-12-02, the key chain of PQP-11 in the core spec): the address is `a = C_3(o, d_k)` with `o =
+C_14(ak, nk)` and `ak = H_13(ask)`, no longer `H_3(nk)`. As PQP-11 uses them, tags 13, 14 and 3 need preimage
+resistance (the one-block row above), and tags 14 and 3 collision resistance as well, the collision level, so that an
+address has one `(ak, nk, d_k)`.
+
 Per use, the property the pool needs and the input it takes (the "restricted application inputs"): the address
-`H_3(nk)` (one block) hides `nk` by preimage resistance; `p = C_7(a, ρ)`, the `LINEAGE` nullifier `C_10(ρ, nk)`, the
+`H_3(nk)` (one block; superseded, above) hides `nk` by preimage resistance; `p = C_7(a, ρ)`, the `LINEAGE` nullifier `C_10(ρ, nk)`, the
 `CREATOR` nullifier `H_2(ρ)`, the chain `H_8(ρ)`, the pad `C_9(ρ′, nf)`, the commitment `c = C_11(p, (β, 0^7))` and the
 link commitment `C_12(ρ_l, (n, 0^7))` hide
 secret 8-word inputs by preimage resistance and pseudorandomness, one block each: the one-block level, 183.2 bits

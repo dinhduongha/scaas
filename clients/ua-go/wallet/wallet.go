@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 
-// Package wallet is the ua-rs wallet through libscaas_ua_c (clients/ua-c, C ABI v6) by cgo (spec 2026-11-05-ua-rs-sign §9.2,
+// Package wallet is the ua-rs wallet through libscaas_ua_c (clients/ua-c, the C ABI of ABIVersion) by cgo (spec 2026-11-05-ua-rs-sign §9.2,
 // plan T13e). The identity port (the parent package ua) stays this module's own code and the independent cross-check; signing,
 // KEM, seal, vault, backup, link and the Zether and PQZ facades are the library's.
 //
-// Load: every constructor checks once that scaas_ua_abi_version() is 7 and scaas_ua_features() a build this package knows
+// Load: every constructor checks once that scaas_ua_abi_version() is 8 and scaas_ua_features() a build this package knows
 // (ErrLibraryMismatch otherwise). Secrets: secret inputs are []byte (a string cannot be wiped); a NUL-terminated copy this
 // package makes of one is wiped after the call; secret outputs are []byte the caller wipes with Wipe. Handles: each type owns
 // one library handle, freed once by Close or by its finalizer; Close waits for calls in flight on it. The library is linked from
@@ -29,7 +29,7 @@ import (
 )
 
 // ABIVersion is the C ABI this package speaks.
-const ABIVersion = 7
+const ABIVersion = 8
 
 // The scaas_ua_features() bits.
 const (
@@ -75,7 +75,7 @@ const (
 )
 
 var (
-	// ErrLibraryMismatch: the library is not ABI 7, or its feature bits are not a build this package knows.
+	// ErrLibraryMismatch: the library's ABI is not ABIVersion, or its feature bits are not a build this package knows.
 	ErrLibraryMismatch = errors.New("scaas_ua: libscaas_ua_c is not a build this binding knows")
 	// ErrClosed: a call on a handle after its Close (it never reaches the library).
 	ErrClosed = errors.New("scaas_ua: handle closed")

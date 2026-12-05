@@ -21,7 +21,8 @@ namespace Nethermind.Pqz;
 /// P6f D1: <c>Nethermind.Pqz</c> — enabled iff the chainspec has <c>engine.Pqz</c>; registers the PQZ spec and
 /// precompile providers; at start-up (R3) checks that both registrations won, that .NET's ML-DSA is supported and
 /// gives the compiled-in known answers (review R4-C4, <see cref="MlDsaKat"/>), that the library's SHA-256 equals the
-/// reviewed one (review W-G), that <c>OP_SELFTEST</c> equals the compiled-in hash and that the schedule in force and
+/// reviewed one (review W-G), that <c>OP_SELFTEST</c> equals the compiled-in hash, that the library accepts the set's
+/// <c>R_REG</c> vector under <see cref="PqzSetIds"/>' ids and refuses it flipped (core-l0 CPZ-1, <see cref="SelfTest.Probe(SelfTest.Precompile)"/>) and that the schedule in force and
 /// every later one (from the block tree head on) carry only the library's proofSystemIds (review R4-C3, <see cref="PqzSetIds"/>), then logs
 /// <c>PQZ-START</c> (library SHA-256, self-test, input limit <c>max_input</c>, the head timestamp the id check read, OpenSSL version, ML-DSA KAT, schedules,
 /// addresses, and whether the schedule in force at that head carries <c>mldsa87Gas</c>, i.e. whether <c>MLDSA87</c> is
@@ -68,9 +69,8 @@ public class PqzStartupCheck(ChainSpec chainSpec, ISpecProvider sp, IPrecompileP
             // timestamp; on an empty database (no head yet: this step runs before LoadGenesisBlock) the genesis one
             (ulong head, string headFrom) = IdCheckHead(blockTree.Head?.Timestamp, blockTree.Head?.Number, chainSpec.Genesis?.Timestamp);
             p.CheckIds(head, PqzSetIds.PqzhId == "" ? [PqzSetIds.PqzlId] : [PqzSetIds.PqzlId, PqzSetIds.PqzhId]);
-            string sha = SelfTest.CheckedLibrarySha256();
-            string st = SelfTest.Run();
-            if (st != SelfTest.ExpectedHash) throw new InvalidOperationException($"OP_SELFTEST {st} != {SelfTest.ExpectedHash}");
+            // the reviewed library, its OP_SELFTEST, and the R_REG probe under PqzSetIds' ids (core-l0 CPZ-1)
+            (string sha, string st) = SelfTest.CheckLibrary(PqzNative.Call);
             // the library's input limit (pqz_max_input) read here, not first on the consensus path: a missing symbol or
             // an overflow is PQZ-REFUSE at start-up (review 8d1 M1)
             int maxInput = PqzNative.MaxInput;

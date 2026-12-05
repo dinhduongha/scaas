@@ -54,6 +54,7 @@ KINDS = (
     (0x0016, "ton-wallet", True, (32,), None),
     (0x0017, "near-account", True, (32,), None),
     (0x0018, "algorand-address", True, (32,), None),
+    (0x0019, "icp-principal", True, tuple(range(1, 30)), None),  # NET-ICP-05: a principal of 1 to 29 bytes
     (0x0100, "webauthn-p256", False, (96,), "p256"),
     (0x0101, "p256", False, (64,), "p256"),
     (0x0102, "ed25519", False, (32,), "ed25519"),
@@ -317,6 +318,10 @@ def native_id(kind, raw):
         raise UAError("UAKindNotNative", k[1])
     raw = _bytes(raw)
     _need(len(raw) in k[3], "length")
+    # icp-principal (NET-ICP-05): u8 n ‖ 0x00 × (31 − n) ‖ principal; the anonymous principal refused
+    if kind == 0x0019:
+        _need(raw != b"\x04", "anonymous principal")
+        return bytes([len(raw)]) + bytes(31 - len(raw)) + raw
     return bytes(32 - len(raw)) + raw
 
 

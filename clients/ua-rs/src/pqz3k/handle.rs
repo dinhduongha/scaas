@@ -60,8 +60,8 @@ pub enum Refused {
     /// A credit, debit or blob of another token (class 3), recipient or key version than the handle's.
     NotThisHandle,
     /// The inputs are missing or malformed locally (a blob of another length, a slot whose offsets are not an op 1 credit's, a
-    /// TRIVIAL entry, no auditor keys for an audited leg, an own part on an account that never debited, a counter at 2^32, a
-    /// proof system of another build): an error before the check, never a skip (Fable P2-1).
+    /// TRIVIAL entry, no auditor keys for an audited leg, an own part on an account that never debited, a proof
+    /// system of another build): an error before the check, never a skip (Fable P2-1).
     Input(&'static str),
     /// A window entry of another token, out of strictly ascending order, more entries than `K_MAX − 2`, or not accepted by this
     /// handle for that token, index and bytes and neither TRIVIAL nor skip-marked (spec §6, §14.18).
@@ -78,6 +78,9 @@ pub enum Refused {
     /// The wallet was locked (or freed) after the handle was made (spec §8.2); every entry answers it first.
     KeyRevoked,
 }
+
+/// [`Refused::Input`]'s text when the holder check did not run (a fault of this process, not of the credit; retry).
+pub const NOT_CHECKED: &str = "the check did not run (a local fault): retry";
 
 /// How the wallet read the state a check used (ARCH-POS-15).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -413,7 +416,8 @@ impl PqzKeyHandle {
     /// the acceptance vouches for exactly the bytes checked) or incomplete inputs, then runs pqz-ffi
     /// `opening::check_recipient` with its opening KEM seed on the blob's own bytes, its own `pk` and `kemPk` and the auditor's
     /// keys as given. Every failure of the check is one outcome, skip; an acceptance is bound to the handle, the token, the index
-    /// and `h(i)`.
+    /// and `h(i)`. A check that did not run (a fault of this process, pqz-ffi's `NodeFault`) is `Refused::Input` with
+    /// [`NOT_CHECKED`], never a skip (early audit 2026-12-02, PQH-1).
     pub fn check(&self, c: &Credit) -> Result<Checked, Refused> {
         self.live()?;
         if slot_trivial(&c.slot) {
@@ -436,6 +440,13 @@ impl PqzKeyHandle {
         let v_t = lanes::<128>(blob.pvt, "P(v_t)")?;
         let auditor = match (blob.pva, blob.o_a, c.auditor) {
             (Some(pva), Some(o_a), Some(a)) => {
+                // core-l0 CPZ-2: the auditor's opening KEM key is checked for its shape before the check (1,601 bytes,
+                // scheme byte 1), else `Input`: a skip on a malformed local input could become a mark
+                if a.kem_pk.len() != crate::ua_portable::KEM_PK_LENGTH
+                    || a.kem_pk.first() != Some(&1)
+                {
+                    return Err(Refused::Input("the auditor's opening KEM key"));
+                }
                 let pk: Box<[u8; PK_BYTES]> =
                     a.pk.to_vec()
                         .into_boxed_slice()
@@ -467,7 +478,8 @@ impl PqzKeyHandle {
                 v: v_a,
                 opening: o_a,
             });
-            Ok(op::check_recipient(
+            // a check that did not run (pqz-ffi `NodeFault`) is a refusal, never a skip (early audit 2026-12-02, PQH-1)
+            op::check_recipient(
                 ok,
                 &op::Credit {
                     chain_uid: &self.chain_uid,
@@ -476,7 +488,8 @@ impl PqzKeyHandle {
                     to,
                     auditor: aud,
                 },
-            ))
+            )
+            .map_err(|_| Refused::Input(NOT_CHECKED))
         })?;
         Ok(match digits {
             Some(d) => Checked::Accepted(
@@ -514,11 +527,11 @@ impl PqzKeyHandle {
     /// The debit's gates on its public inputs (spec §6, §14.18, T21 L43; the review's F1, F2), in this order: revoked
     /// (`KeyRevoked`); another token than the handle's (`NotThisHandle`); `lastDebit > 0` without the own part (`OwnRequired`);
     /// an own part at `lastDebit = 0` (`Input`); no own part, no window entry and `shield_in = 0` (`EmptyDebit`); the own
-    /// part's counter `lastDebit − 1` at or above 2^32, or its parts not of this set's lengths (`Input`: decided with the own
-    /// part, before any entry); more than `K_MAX − 2` window entries (the own and the `shieldIn` units beside them), an entry of
+    /// part's parts not of this set's lengths (`Input`: decided with the own part, before any entry; the counter has no bound,
+    /// owner 2026-12-02); more than `K_MAX − 2` window entries (the own and the `shieldIn` units beside them), an entry of
     /// another token, indexes not strictly ascending, or an entry neither skip-marked, TRIVIAL nor accepted by this handle with
     /// the same token, index and bytes (`Window`). The `ownTag` is checked after these, with the seed. Returns the own counter.
-    fn gate(&self, d: &Debit) -> Result<Option<u32>, Refused> {
+    fn gate(&self, d: &Debit) -> Result<Option<u64>, Refused> {
         self.live()?;
         if !self.token_ok(&d.token) {
             return Err(Refused::NotThisHandle);
@@ -538,10 +551,7 @@ impl PqzKeyHandle {
                 if o.pu.len() != LAYOUT.pkp || o.pvf.len() != LAYOUT.vp {
                     return Err(Refused::Input("the own part's P(u), P(v_f) lengths"));
                 }
-                Some(
-                    u32::try_from(n - 1)
-                        .map_err(|_| Refused::Input("lastDebit − 1 at or above 2^32"))?,
-                )
+                Some(n - 1)
             }
         };
         if d.window.len() + 2 > K_MAX {
@@ -660,8 +670,9 @@ impl PqzKeyHandle {
 
     /// The `R_REG` proof of this handle's own scoped key record (T21 O5 (b), owner decision (a)): `pqzKeyHash` of its `pk`, the
     /// message `uaMessage(0x0142, PURPOSE_PQZ_SCOPED_KEY, typed(UAPqzScopedKey(ua, class, chainUid, token, version,
-    /// pqzKeyHash)))` built from the handle's own fields, proved under `proof_system_id` (this build's PQZL or PQZH id, else
-    /// `Input`) with randomness from the OS RNG. Counted in [`Self::keygens`].
+    /// pqzKeyHash)))` built from the handle's own fields, proved under `proof_system_id`, the build's PQZL id only (CTR-UA-43,
+    /// core-l0 CPZ-5: another id, the PQZH one included, is `Input`), with randomness from the OS RNG. Counted in
+    /// [`Self::keygens`].
     pub fn prove_reg(&self, proof_system_id: &[u8; 32]) -> Result<Registration, Refused> {
         self.live()?;
         let rnd = crate::facade::pqz::os32()
@@ -671,6 +682,11 @@ impl PqzKeyHandle {
 
     fn reg(&self, id: &[u8; 32], rnd: &[u8; 32]) -> Result<Registration, Refused> {
         self.live()?;
+        if *id != pqz_ffi::PQZL_ID {
+            return Err(Refused::Input(
+                "R_REG is proved under the build's PQZL id only",
+            ));
+        }
         let pqz_key_hash = crate::key_hash_of(crate::PQZ_SCHEME, &self.pk[..])
             .ok()
             .flatten()

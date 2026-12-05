@@ -70,14 +70,20 @@ fn code<T>(r: Result<T, PqChatError>) -> &'static str {
 }
 
 fn chain(contract: &str) -> Value {
-    json!({"kind": "chain", "chainId": "31337", "chainUid": hex(&[7; 32]), "contract": contract})
+    json!({"kind": "chain", "chainId": "31337", "chainUid": uid(), "contract": contract})
 }
 
 /// `type(IPqChatStore).interfaceId`: its four selectors XORed (PqChatStore.t.sol `test_erc165`).
 const STORE_ID: &str = "0xf33ad180";
 
+/// A chain store on chain id `chain_id`: the fake's (31337) or the test chain profile's (43113), each with its word.
 fn chainstore_on(chain_id: &str, contract: &str) -> Value {
-    json!({"kind": "chainstore", "chainId": chain_id, "chainUid": hex(&[7; 32]), "contract": contract})
+    let u = if chain_id == "43113" {
+        common::sdk::testnet_uid()
+    } else {
+        uid()
+    };
+    json!({"kind": "chainstore", "chainId": chain_id, "chainUid": u, "contract": contract})
 }
 
 fn chainstore(contract: &str) -> Value {
@@ -230,7 +236,7 @@ async fn signed_epoch(
                 k.clone(),
                 PqSessionNew {
                     nonce,
-                    home_chain: hex(&[7; 32]),
+                    home_chain: uid(),
                     home_chat_contract: HOME.into(),
                     admins: admins.clone(),
                     members: keys,
@@ -896,7 +902,7 @@ async fn test_chain_store_warned() {
     let mut c = conf();
     c.chains.push(ChainConf {
         chain: TESTNET.into(),
-        chain_uid: hex(&[7; 32]),
+        chain_uid: common::sdk::testnet_uid(),
         chainstore_code_hash: None,
         chainstore_address: None,
         registry: REGISTRY.into(),
@@ -909,8 +915,7 @@ async fn test_chain_store_warned() {
         Arc::new(MemoryStore::new()),
         c,
     );
-    let test =
-        json!({"kind": "chain", "chainId": "43113", "chainUid": hex(&[7; 32]), "contract": HOME});
+    let test = json!({"kind": "chain", "chainId": "43113", "chainUid": common::sdk::testnet_uid(), "contract": HOME});
     let info: pqchat_core::session::Info =
         serde_json::from_value(json!({"stores": [chain(HOME), test], "name": "", "topic": ""}))
             .unwrap();
@@ -1369,11 +1374,12 @@ async fn chainstore_code_hash_pinned() {
 }
 
 /// The crate over the world's port serving the test chain profile (`fuji-testnet`, chain id 43113) first and then `local` (31337),
-/// both of one `chain_uid` with the store pinned (C-Chain and Fuji share `chain_uid`).
+/// one block 0 under two chain ids with the store pinned: two words (NET-ALL-22: the chain id is in the word).
 fn two_ids(w: &World) -> Arc<PqChat> {
     let mut c = conf();
     let mut t = c.chains[0].clone();
     t.chain = TESTNET.into();
+    t.chain_uid = common::sdk::testnet_uid();
     c.chains.insert(0, t);
     PqChat::with_net(
         w.app.clone(),
@@ -1384,7 +1390,7 @@ fn two_ids(w: &World) -> Arc<PqChat> {
 }
 
 /// Reviews A-4, A-5, D-1, A-9 (a), (b): a `chain` or `chainstore` entry resolves by its `(chainId, chainUid)` pair, the chain id
-/// the SDK chain profile's (no second copy): two served chains of one `chain_uid`, the first of another id, still serve the 31337
+/// the SDK chain profile's (no second copy): two served chains of one block 0, the first of another id, still serve the 31337
 /// entry; a `chain` entry naming a chain id no served chain has is not written (its `chain_uid` alone no longer serves it); a
 /// served chain without a chain profile, or whose `chain_uid` is not its chain profile's (R-8: neither an entry naming that
 /// copy nor one naming the chain profile's own pair), serves no entry; and only the entry of the test chain's id is warned as a test store.
@@ -1395,7 +1401,7 @@ async fn store_entries_resolve_by_the_chain_pair() {
     store_at(&w, STORE, true);
     let pq = two_ids(&w);
     let fuji_home =
-        json!({"kind": "chain", "chainId": "43114", "chainUid": hex(&[7; 32]), "contract": HOME});
+        json!({"kind": "chain", "chainId": "43114", "chainUid": uid(), "contract": HOME});
     let (_, s) = alice_sends_on(&w, &pq, vec![chainstore(STORE), chain(HOME), fuji_home]).await;
     let rep = pq
         .send_content(&s, &me(&w.alice), &txt("x"), None, &opts(&w))
@@ -1403,7 +1409,7 @@ async fn store_entries_resolve_by_the_chain_pair() {
         .unwrap();
     assert!(sent(&rep.stores[0].1) && sent(&rep.stores[1].1), "{rep:?}");
     assert_eq!(rep.stores[2].1, Delivery::Failed("InstanceUnlisted"));
-    // only the entry of the test chain's id is a test store, though both chains share its `chain_uid`
+    // only the entry of the test chain's id is a test store
     let info: pqchat_core::session::Info = serde_json::from_value(
         json!({"stores": [chainstore(STORE), chainstore_on("43113", STORE)], "name": "", "topic": ""}),
     )
@@ -1454,8 +1460,8 @@ async fn store_entries_resolve_by_the_chain_pair() {
     assert_eq!(rep.stores[0].1, Delivery::Failed("InstanceUnlisted"));
 }
 
-/// Reviews A-3, D-2, E-5: the kept read position names the chain: the store at one address on two chains of one `chain_uid`
-/// (C-Chain and Fuji) is read from its own start on each.
+/// Reviews A-3, D-2, E-5: the kept read position names the chain: the store at one address on two chains of one block 0
+/// (each with its own word, NET-ALL-22) is read from its own start on each.
 #[tokio::test(flavor = "multi_thread")]
 async fn read_position_per_chain() {
     let _one = ONE.lock().await;
@@ -1919,8 +1925,9 @@ async fn chain_entries_by_identity() {
     let _one = ONE.lock().await;
     let w = ready().await;
     store_at(&w, STORE, true);
-    let upper = json!({"kind": "chainstore", "chainId": "31337", "chainUid": hex(&[7; 32]).to_ascii_uppercase().replace("0X", "0x"), "contract": STORE.to_ascii_uppercase().replace("0X", "0x")});
-    let number = json!({"kind": "chainstore", "chainId": 31337, "chainUid": hex(&[7; 32]), "contract": STORE});
+    let upper = json!({"kind": "chainstore", "chainId": "31337", "chainUid": uid().to_ascii_uppercase().replace("0X", "0x"), "contract": STORE.to_ascii_uppercase().replace("0X", "0x")});
+    let number =
+        json!({"kind": "chainstore", "chainId": 31337, "chainUid": uid(), "contract": STORE});
     for twin in [upper, number.clone()] {
         let i: pqchat_core::session::Info = serde_json::from_value(
             json!({"stores": [chainstore(STORE), twin], "name": "", "topic": ""}),

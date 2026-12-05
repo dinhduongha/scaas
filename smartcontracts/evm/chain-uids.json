@@ -1,26 +1,8 @@
 {
-  "description": "chain_uid (genesis block hash, NET-ALL-22) of live EVM chains, queried from public RPCs; each value matched on two sources unless noted. chain_uid alone is NOT unique (ETH/ETC, Avalanche/Fuji share genesis): a chain is (chainId, chain_uid).",
+  "description": "Live EVM chains (and Hedera) queried from public RPCs; each value matched on two sources unless noted. Per row: genesisHash is block 0's hash as the chain's EVM RPC reports it (eth_getBlockByNumber 0x0), and chainUid is the chain's chain_uid, keccak256(\"scaas.chain-uid.v1\" || genesisHash || uint256(chainId)) (NET-ALL-22), written by `python3 -I script/deploybook.py chain-uid <genesisHash> <chainId>`, never by hand (CHAIN_UID_DERIVATION). One chainUid identifies one chain: ETH/ETC and Avalanche/Fuji share a genesisHash and get two words.",
   "verified": "2026-10-08",
-  "method": "eth_chainId + eth_getBlockByNumber(\"0x0\").hash",
-  "privateNote": "NET-ALL-25: every row's `private` is true for a chain SCaaS runs (its genesis carries a unique extraData nonce and is in no other row; a chain repeating it under another chain id is refused), false for a public chain (public chains may share a genesis, told apart by chainId; no two rows share the pair (chainId, chainUid)).",
-  "homeChainKinds": [
-    "PqChat",
-    "OpenFactory",
-    "PqVault",
-    "UARegistry"
-  ],
-  "otherKinds": [
-    "PqChatStore",
-    "RescueVault",
-    "RelayFeeRouter",
-    "GovernanceRouter",
-    "ComplianceRegistry",
-    "SmartKeyAccountFactory",
-    "MandateWallet",
-    "ZetherStatements"
-  ],
-  "otherKindsNote": "The kinds the deploy gate passes on a shared genesis: each digest they check binds the chain id, or none binds a chain (RescueVault, by design); spec 2026-11-21-avax-polkadot-arweave section 8.1. A kind name on neither list is KIND_UNKNOWN (review P3-1).",
-  "homeChainKindsNote": "NET-ALL-25 (C18): the kinds that keep or check records bound to chain_uid without the chain id (homeChain records; UARegistry's UAMsigUpdate and UAPqzScopedKey / UAPqzScopedKeyRecord under the portable domain, review P1-2; the audit: spec 2026-11-21-avax-polkadot-arweave section 8.1); the deploy gate refuses them on a chain whose chainUid another row shares (script/deploybook.py kind_check, script/DeployBook.sol _requireKindHere). A later kind with such a record joins this list.",
+  "method": "eth_chainId + eth_getBlockByNumber(\"0x0\").hash = genesisHash (a row's note names another source); chainUid derived from both (deploybook.py chain-uid)",
+  "privateNote": "NET-ALL-25: every row's `private` is true for a chain SCaaS runs (its genesis carries a unique extraData nonce, and its genesisHash is in no other row, whatever that row's chain id: CHAIN_UID_PRIVATE), false for a public chain (public chains may share a genesisHash; their chain ids give them two chainUid words). No two rows share a chainUid (CHAIN_PAIR_TAKEN).",
   "chains": [
     {
       "key": "scaas-testnet",
@@ -29,12 +11,13 @@
       "network": "testnet",
       "testnet": true,
       "private": true,
-      "chainUid": "0x4fae525491c41b2c772f48d7fea006d095a53434d6a70cd22521361a9c601ab2",
+      "genesisHash": "0x4fae525491c41b2c772f48d7fea006d095a53434d6a70cd22521361a9c601ab2",
+      "chainUid": "0xe3faa0cd65abc095cd5b5908719593572b79c73ecfaf616b244157287a0d2e19",
       "genesisTimestamp": null,
       "sources": [
         "pqz-core/nethermind/chain/genesis-hash.py of pqz-core/nethermind/chain/scaas-testnet/genesis.json (2026-11-26, before the reset; confirm with eth_getBlockByNumber 0x0 after it)"
       ],
-      "note": "Chain id 22779 from the reset before the pre-freeze tag (owner 2026-11-26, NET-EVM-02 Change): the reset-4 genesis with chainId 0x58fb and the extraData nonce keccak256('scaas-testnet:22779:2026-11-26') (NET-ALL-25), so the hash moves from reset 4's 0x9ae9048b…5b13. Reset 4 2026-11-15 (TODO 3zd: image 2.2.0-pqz9, the RescueVault in the genesis alloc, NET-EVM-14, so the state root and the hash move; smartcontracts/evm/runs/2026-11-15-reset4.txt); before it 0xf1f491ab…3164 (2026-10-31 reset: image 2.2.0-pqz6, the CREATE2 deployer 0x4e59b448… in the genesis alloc, EIP-7702 off), 0xa17faef4…2ac2 (2026-10-22 reset, genesis gasLimit 200 M). Client test vectors keep the earlier 0x24e43dcb…c464 as a fixed constant (owner 2026-10-22)"
+      "note": "Chain id 22779 from the reset before the pre-freeze tag (owner 2026-11-26, NET-EVM-02 Change): the reset-4 genesis with chainId 0x58fb and the extraData nonce keccak256('scaas-testnet:22779:2026-11-26') (NET-ALL-25), so the hash moves from reset 4's 0x9ae9048b\u20265b13. Reset 4 2026-11-15 (TODO 3zd: image 2.2.0-pqz9, the RescueVault in the genesis alloc, NET-EVM-14, so the state root and the hash move; smartcontracts/evm/runs/2026-11-15-reset4.txt); before it 0xf1f491ab\u20263164 (2026-10-31 reset: image 2.2.0-pqz6, the CREATE2 deployer 0x4e59b448\u2026 in the genesis alloc, EIP-7702 off), 0xa17faef4\u20262ac2 (2026-10-22 reset, genesis gasLimit 200 M). Client test vectors keep the earlier 0x24e43dcb\u2026c464 as a fixed constant (owner 2026-10-22)"
     },
     {
       "key": "ethereum-mainnet",
@@ -43,7 +26,8 @@
       "network": "mainnet",
       "testnet": false,
       "private": false,
-      "chainUid": "0xd4e56740f876aef8c010b86a40d5f56745a118d0906a34e69aec8c0db1cb8fa3",
+      "genesisHash": "0xd4e56740f876aef8c010b86a40d5f56745a118d0906a34e69aec8c0db1cb8fa3",
+      "chainUid": "0x30ef9194d58ca45f21ebd08da34a1da098dc84ed0c04848941baece35585c053",
       "genesisTimestamp": 0,
       "sources": [
         "https://eth.drpc.org",
@@ -58,7 +42,8 @@
       "network": "testnet",
       "testnet": true,
       "private": false,
-      "chainUid": "0x25a5cc106eea7138acab33231d7160d69cb777ee0c2c553fcddf5138993e6dd9",
+      "genesisHash": "0x25a5cc106eea7138acab33231d7160d69cb777ee0c2c553fcddf5138993e6dd9",
+      "chainUid": "0x5bf8e4692b2facb0e46d8be6e0cd44d0de091de5402a0dc25df5891286bd1198",
       "genesisTimestamp": 1633267481,
       "sources": [
         "https://ethereum-sepolia-rpc.publicnode.com",
@@ -72,7 +57,8 @@
       "network": "testnet",
       "testnet": true,
       "private": false,
-      "chainUid": "0xbbe312868b376a3001692a646dd2d7d1e4406380dfd86b98aa8a34d1557c971b",
+      "genesisHash": "0xbbe312868b376a3001692a646dd2d7d1e4406380dfd86b98aa8a34d1557c971b",
+      "chainUid": "0x66be7cea77edc35f11a2d398b586079fb8768f2c14dd0ba4638a930e55dd7379",
       "genesisTimestamp": 1742212800,
       "sources": [
         "https://ethereum-hoodi-rpc.publicnode.com",
@@ -86,7 +72,8 @@
       "network": "mainnet",
       "testnet": false,
       "private": false,
-      "chainUid": "0xd4e56740f876aef8c010b86a40d5f56745a118d0906a34e69aec8c0db1cb8fa3",
+      "genesisHash": "0xd4e56740f876aef8c010b86a40d5f56745a118d0906a34e69aec8c0db1cb8fa3",
+      "chainUid": "0x155ce1e58fff29a95f2e524ccc5d58e14005c5a5df827e55d68aab8041f90f13",
       "genesisTimestamp": 0,
       "sources": [
         "https://0xrpc.io/etc",
@@ -101,7 +88,8 @@
       "network": "testnet",
       "testnet": true,
       "private": false,
-      "chainUid": "0xa68ebde7932eccb177d38d55dcc6461a019dd795a681e59b5a3e4f3a7259a3f1",
+      "genesisHash": "0xa68ebde7932eccb177d38d55dcc6461a019dd795a681e59b5a3e4f3a7259a3f1",
+      "chainUid": "0xe7a3dffa25de777fe49ebf00d179d8c9e82975c64e67077abb7889d7d85cc0e0",
       "genesisTimestamp": 1570141915,
       "sources": [
         "https://rpc.mordor.etccooperative.org",
@@ -115,7 +103,8 @@
       "network": "mainnet",
       "testnet": false,
       "private": false,
-      "chainUid": "0x0d21840abff46b96c84b2ac9e10e4f5cdaeb5693cb665db62a2f3b02d2d57b5b",
+      "genesisHash": "0x0d21840abff46b96c84b2ac9e10e4f5cdaeb5693cb665db62a2f3b02d2d57b5b",
+      "chainUid": "0x1e2ccf656f19030c4ac753a31930a8213e5fd30ca926d3bc1cbdecbb566b1142",
       "genesisTimestamp": 1587390414,
       "sources": [
         "https://bsc-rpc.publicnode.com",
@@ -129,12 +118,45 @@
       "network": "testnet",
       "testnet": true,
       "private": false,
-      "chainUid": "0x6d3c66c5357ec91d5c43af47e234a939b22557cbb552dc45bebbceeed90fbe34",
+      "genesisHash": "0x6d3c66c5357ec91d5c43af47e234a939b22557cbb552dc45bebbceeed90fbe34",
+      "chainUid": "0x7409872130b1504b545b446c7ffd215135525706d34fd389fd166a3ea86bfb5a",
       "genesisTimestamp": 1587390414,
       "sources": [
         "https://bsc-testnet-rpc.publicnode.com",
         "https://bsc-testnet.drpc.org"
       ]
+    },
+    {
+      "key": "opbnb-mainnet",
+      "name": "opBNB",
+      "chainId": 204,
+      "network": "mainnet",
+      "testnet": false,
+      "private": false,
+      "genesisHash": "0x4dd61178c8b0f01670c231597e7bcb368e84545acd46d940a896d6a791dd6df4",
+      "chainUid": "0xbbedef06dafed8281830827dd8a5dc2279ef21b3c9c1f9a01199fddbb54f13d2",
+      "genesisTimestamp": 1691753723,
+      "sources": [
+        "https://opbnb-mainnet-rpc.bnbchain.org",
+        "https://opbnb-rpc.publicnode.com"
+      ],
+      "note": "OP Stack L2 on BNB Smart Chain. eth_chainId and eth_getBlockByNumber(0) read from both sources 2026-12-03, equal. No chain-profile.json: not measured, no deploy."
+    },
+    {
+      "key": "opbnb-testnet",
+      "name": "opBNB testnet",
+      "chainId": 5611,
+      "network": "testnet",
+      "testnet": true,
+      "private": false,
+      "genesisHash": "0x51fa57729dfb1c27542c21b06cb72a0459c57440ceb43a465dae1307cd04fe80",
+      "chainUid": "0x3c0680f2e8e5dca34f8d3c9d94e9afb34ca71d7fb54549e042a674e7947591a2",
+      "genesisTimestamp": 1686878506,
+      "sources": [
+        "https://opbnb-testnet-rpc.bnbchain.org",
+        "https://opbnb-testnet-rpc.publicnode.com"
+      ],
+      "note": "OP Stack L2 on BNB Smart Chain. eth_chainId and eth_getBlockByNumber(0) read from both sources 2026-12-03, equal. No chain-profile.json: not measured, no deploy."
     },
     {
       "key": "gnosis-mainnet",
@@ -143,7 +165,8 @@
       "network": "mainnet",
       "testnet": false,
       "private": false,
-      "chainUid": "0x4f1dd23188aab3a76b463e4af801b52b1248ef073c648cbdc4c9333d3da79756",
+      "genesisHash": "0x4f1dd23188aab3a76b463e4af801b52b1248ef073c648cbdc4c9333d3da79756",
+      "chainUid": "0xab9f412a875983fabb567fa244c02eafc47aba46775c97c33e724bbd42763fc1",
       "genesisTimestamp": 0,
       "sources": [
         "https://gnosis-rpc.publicnode.com",
@@ -157,7 +180,8 @@
       "network": "testnet",
       "testnet": true,
       "private": false,
-      "chainUid": "0xada44fd8d2ecab8b08f256af07ad3e777f17fb434f8f8e678b312f576212ba9a",
+      "genesisHash": "0xada44fd8d2ecab8b08f256af07ad3e777f17fb434f8f8e678b312f576212ba9a",
+      "chainUid": "0xff5c945db3fd0231e2e2d83ffc3cc85ad7a09ce0e255c3e200877dad1f43a910",
       "genesisTimestamp": 0,
       "sources": [
         "https://gnosis-chiado-rpc.publicnode.com",
@@ -171,7 +195,8 @@
       "network": "mainnet",
       "testnet": false,
       "private": false,
-      "chainUid": "0xa9c28ce2141b56c474f1dc504bee9b01eb1bd7d1a507580d5519d4437a97de1b",
+      "genesisHash": "0xa9c28ce2141b56c474f1dc504bee9b01eb1bd7d1a507580d5519d4437a97de1b",
+      "chainUid": "0x391f67980a6c3468ecc4a695366f7ac636e429c9a4735977b9d317e399b7d263",
       "genesisTimestamp": 1590824836,
       "sources": [
         "https://polygon-bor-rpc.publicnode.com",
@@ -185,7 +210,8 @@
       "network": "testnet",
       "testnet": true,
       "private": false,
-      "chainUid": "0x7202b2b53c5a0836e773e319d18922cc756dd67432f9a1f65352b61f4406c697",
+      "genesisHash": "0x7202b2b53c5a0836e773e319d18922cc756dd67432f9a1f65352b61f4406c697",
+      "chainUid": "0xfdefe42e0add0060ef3a9c9b0e5e2e59a6482341a097688c3a4416f0c241a54a",
       "genesisTimestamp": 1700225065,
       "sources": [
         "https://polygon-amoy-bor-rpc.publicnode.com",
@@ -199,7 +225,8 @@
       "network": "mainnet",
       "testnet": false,
       "private": false,
-      "chainUid": "0xf712aa9241cc24369b143cf6dce85f0902a9731e70d66818a3a5845b296c73dd",
+      "genesisHash": "0xf712aa9241cc24369b143cf6dce85f0902a9731e70d66818a3a5845b296c73dd",
+      "chainUid": "0x25f0ef2f000779b06e24de7aa210bd9527874a948140371426630bee194c7849",
       "genesisTimestamp": 1686789347,
       "sources": [
         "https://base-rpc.publicnode.com",
@@ -213,7 +240,8 @@
       "network": "testnet",
       "testnet": true,
       "private": false,
-      "chainUid": "0x0dcc9e089e30b90ddfc55be9a37dd15bc551aeee999d2e2b51414c54eaf934e4",
+      "genesisHash": "0x0dcc9e089e30b90ddfc55be9a37dd15bc551aeee999d2e2b51414c54eaf934e4",
+      "chainUid": "0x415ef799b2f0309fe752bbd697a1debde492994586384d5c4aca3e50dbba4a6a",
       "genesisTimestamp": 1695768288,
       "sources": [
         "https://base-sepolia.gateway.tenderly.co",
@@ -228,7 +256,8 @@
       "network": "mainnet",
       "testnet": false,
       "private": false,
-      "chainUid": "0x19ea3339d3c8cda97235bc8293240d5b9dadcdfbb5d4b0b90ee731cac1bd11c3",
+      "genesisHash": "0x19ea3339d3c8cda97235bc8293240d5b9dadcdfbb5d4b0b90ee731cac1bd11c3",
+      "chainUid": "0xbe51a2d063afc427ff11b9e5bc74f8cda2430c18d17aabc4c6f263e46db33ff9",
       "genesisTimestamp": 1587571200,
       "sources": [
         "https://forno.celo.org",
@@ -244,7 +273,8 @@
       "network": "testnet",
       "testnet": true,
       "private": false,
-      "chainUid": "0xabcc77fb92a7ea1e7d330042d81200585d251355b33408ed1c27fb54175b1fe2",
+      "genesisHash": "0xabcc77fb92a7ea1e7d330042d81200585d251355b33408ed1c27fb54175b1fe2",
+      "chainUid": "0x227b44d32b0f946e5a3e92ed8e9df952224ab934be2a2213ec8fdb5460a23dad",
       "genesisTimestamp": 1753283988,
       "sources": [
         "https://celo-sepolia.drpc.org",
@@ -259,7 +289,8 @@
       "network": "mainnet",
       "testnet": false,
       "private": false,
-      "chainUid": "0x7ca38a1916c42007829c55e69d3e9a73265554b586a499015373241b8a3fa48b",
+      "genesisHash": "0x7ca38a1916c42007829c55e69d3e9a73265554b586a499015373241b8a3fa48b",
+      "chainUid": "0x81a6052b620c454739d1b56e9e4fe9c429c5e76a2cc89d672bb62a6e39d90720",
       "genesisTimestamp": 0,
       "sources": [
         "https://optimism-rpc.publicnode.com",
@@ -273,7 +304,8 @@
       "network": "testnet",
       "testnet": true,
       "private": false,
-      "chainUid": "0x102de6ffb001480cc9b8b548fd05c34cd4f46ae4aa91759393db90ea0409887d",
+      "genesisHash": "0x102de6ffb001480cc9b8b548fd05c34cd4f46ae4aa91759393db90ea0409887d",
+      "chainUid": "0x07d002d53ea41a1f9bfd3267bdbd45df3b27b72fc547681296a27900eb7ae9a8",
       "genesisTimestamp": 1691802540,
       "sources": [
         "https://optimism-sepolia-rpc.publicnode.com",
@@ -287,7 +319,8 @@
       "network": "mainnet",
       "testnet": false,
       "private": false,
-      "chainUid": "0x7ee576b35482195fc49205cec9af72ce14f003b9ae69f6ba0faef4514be8b442",
+      "genesisHash": "0x7ee576b35482195fc49205cec9af72ce14f003b9ae69f6ba0faef4514be8b442",
+      "chainUid": "0xa58e74ad64fd8a60f6f4e4cb4bb5dd6217e4426f06f2174f2ed6dd4504fdf2aa",
       "genesisTimestamp": 0,
       "sources": [
         "https://arbitrum-one-rpc.publicnode.com",
@@ -301,7 +334,8 @@
       "network": "testnet",
       "testnet": true,
       "private": false,
-      "chainUid": "0x77194da4010e549a7028a9c3c51c3e277823be6ac7d138d0bb8a70197b5c004c",
+      "genesisHash": "0x77194da4010e549a7028a9c3c51c3e277823be6ac7d138d0bb8a70197b5c004c",
+      "chainUid": "0xcbd6bf738500ae96a9d80d3103ce60799049ea66ceed469350d28e27e6e2d48f",
       "genesisTimestamp": 0,
       "sources": [
         "https://arbitrum-sepolia-rpc.publicnode.com",
@@ -315,7 +349,8 @@
       "network": "mainnet",
       "testnet": false,
       "private": false,
-      "chainUid": "0x31ced5b9beb7f8782b014660da0cb18cc409f121f408186886e1ca3e8eeca96b",
+      "genesisHash": "0x31ced5b9beb7f8782b014660da0cb18cc409f121f408186886e1ca3e8eeca96b",
+      "chainUid": "0x9261329375dd8ecbc3a912b310e89532206416d059d2e37b92075175107cb3d6",
       "genesisTimestamp": 0,
       "sources": [
         "https://avalanche-c-chain-rpc.publicnode.com",
@@ -330,7 +365,8 @@
       "network": "testnet",
       "testnet": true,
       "private": false,
-      "chainUid": "0x31ced5b9beb7f8782b014660da0cb18cc409f121f408186886e1ca3e8eeca96b",
+      "genesisHash": "0x31ced5b9beb7f8782b014660da0cb18cc409f121f408186886e1ca3e8eeca96b",
+      "chainUid": "0x05b515df27b633c6beb724dc853eb6e8e8fcc92a0651acd384035ad3573056d5",
       "genesisTimestamp": 0,
       "sources": [
         "https://avalanche-fuji-c-chain-rpc.publicnode.com",
@@ -345,7 +381,8 @@
       "network": "mainnet",
       "testnet": false,
       "private": false,
-      "chainUid": "0x68d56f15f85d3136970ec16946040bc1752654e906147f7e43e9d539d7c3de2f",
+      "genesisHash": "0x68d56f15f85d3136970ec16946040bc1752654e906147f7e43e9d539d7c3de2f",
+      "chainUid": "0xca7cf6455163868baabbdded649e1fe4879dca083b40b148a184ef0729782c89",
       "genesisTimestamp": null,
       "sources": [
         "https://polkadot-asset-hub-rpc.polkadot.io",
@@ -360,7 +397,8 @@
       "network": "testnet",
       "testnet": true,
       "private": false,
-      "chainUid": "0xd6eec26135305a8ad257a20d003357284c8aa03d0bdb2b357ab0a22371e11ef2",
+      "genesisHash": "0xd6eec26135305a8ad257a20d003357284c8aa03d0bdb2b357ab0a22371e11ef2",
+      "chainUid": "0x9fa2ac1e0a67c5e8bc7f1cc79515737f3927248084d3670de1aa8b7146b901b8",
       "genesisTimestamp": null,
       "sources": [
         "https://asset-hub-paseo-rpc.n.dwellir.com",
@@ -375,13 +413,14 @@
       "network": "mainnet",
       "testnet": false,
       "private": false,
-      "chainUid": "0x7e6b3bbed86828a558271c9c9f62354b1d8b5aa15ff85fd6f1e7cbe9af9dde7e",
+      "genesisHash": "0x7e6b3bbed86828a558271c9c9f62354b1d8b5aa15ff85fd6f1e7cbe9af9dde7e",
+      "chainUid": "0x635df6bde0f57e5a1e54ee3a43722d815028f32c27b5ac53049727e2b16d3647",
       "genesisTimestamp": 0,
       "sources": [
         "http://rpc.api.moonbeam.network",
         "https://moonbeam.api.onfinality.io/public"
       ],
-      "note": "read 2026-11-22 on both sources, equal (Frontier's Ethereum block 0, not the Substrate genesis 0xfe58ea77…b76d); rpc.api.moonbeam.network refused this client's TLS handshake that day, so it was read over plain HTTP, the second source over TLS; an independent second source is to be found before any deploy (owner 2026-11-22)"
+      "note": "read 2026-11-22 on both sources, equal (Frontier's Ethereum block 0, not the Substrate genesis 0xfe58ea77\u2026b76d); rpc.api.moonbeam.network refused this client's TLS handshake that day, so it was read over plain HTTP, the second source over TLS; an independent second source is to be found before any deploy (owner 2026-11-22)"
     },
     {
       "key": "moonbeam-testnet",
@@ -390,7 +429,8 @@
       "network": "testnet",
       "testnet": true,
       "private": false,
-      "chainUid": "0x33638dde636f9264b6472b9d976d58e757fe88badac53f204f3f530ecc5aacfa",
+      "genesisHash": "0x33638dde636f9264b6472b9d976d58e757fe88badac53f204f3f530ecc5aacfa",
+      "chainUid": "0x6485cbadf122b1e07d0f338ed0d764edaac7f1ae861b44413a9d7f6f1e6a524a",
       "genesisTimestamp": 0,
       "sources": [
         "https://moonbeam-alpha.api.onfinality.io/public",
@@ -405,7 +445,8 @@
       "network": "mainnet",
       "testnet": false,
       "private": false,
-      "chainUid": "0xb6762a65689107b2326364aefc18f94cda413209fab35c00d4af51eaa20ffbc6",
+      "genesisHash": "0xb6762a65689107b2326364aefc18f94cda413209fab35c00d4af51eaa20ffbc6",
+      "chainUid": "0xfddbd90e55b1506df8a00bdb10da4083f9e42cceffcbcbd64e0682764e83fe89",
       "genesisTimestamp": 1670496243,
       "sources": [
         "https://linea-rpc.publicnode.com",
@@ -419,7 +460,8 @@
       "network": "testnet",
       "testnet": true,
       "private": false,
-      "chainUid": "0x65a64c825d7c13ce1bf077801d0b6b2a89853e19e4a89a5433d7d85d2102a20b",
+      "genesisHash": "0x65a64c825d7c13ce1bf077801d0b6b2a89853e19e4a89a5433d7d85d2102a20b",
+      "chainUid": "0x638977949f9d2ed4f0cfb1ea7ec168fd7b25662a4d7e27155c15a000765f5c9c",
       "genesisTimestamp": 1670496243,
       "sources": [
         "https://linea-sepolia-rpc.publicnode.com",
@@ -433,12 +475,13 @@
       "network": "mainnet",
       "testnet": false,
       "private": false,
-      "chainUid": "0x420fffe68fcd2a1eadcce589fdf9565bcf5a269d02232fe07cdc565b3b6f76ce",
+      "genesisHash": "0x420fffe68fcd2a1eadcce589fdf9565bcf5a269d02232fe07cdc565b3b6f76ce",
+      "chainUid": "0x53a5477043fd74c7dc5f1d8d710c7a96bc24da4944e8ee130941141d5dfce486",
       "genesisTimestamp": null,
       "sources": [
         "https://mainnet-public.mirrornode.hedera.com/api/v1/blocks/0"
       ],
-      "note": "DERIVED: first 32 bytes of the 48-byte mirror-node block-0 hash (relay convention); hashio relay errored on block 0 — confirm against the relay before use"
+      "note": "genesisHash DERIVED: first 32 bytes of the 48-byte mirror-node block-0 hash (relay convention); hashio relay errored on block 0 \u2014 confirm against the relay before use"
     },
     {
       "key": "hedera-testnet",
@@ -447,12 +490,13 @@
       "network": "testnet",
       "testnet": true,
       "private": false,
-      "chainUid": "0x5699954170cc8177692691d15368cad54f1e7a90c9e16b782f989de1b8d19358",
+      "genesisHash": "0x5699954170cc8177692691d15368cad54f1e7a90c9e16b782f989de1b8d19358",
+      "chainUid": "0x4296f8ea0ed13f59b167d3edbae6be041ea3e27b8d0cf25a4da216ee36afcbdb",
       "genesisTimestamp": null,
       "sources": [
         "https://testnet.mirrornode.hedera.com/api/v1/blocks/0"
       ],
-      "note": "DERIVED as mainnet; Hedera testnet is reset periodically (this genesis: 2024-02-01) — a reset is a new chain_uid"
+      "note": "genesisHash DERIVED as mainnet's; Hedera testnet is reset periodically (this genesis: 2024-02-01) \u2014 a reset is a new chain_uid"
     }
   ],
   "unreachable": [

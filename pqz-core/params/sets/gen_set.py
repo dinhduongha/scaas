@@ -145,6 +145,13 @@ RETIRED |= {
         "scaas/pqz/pqzh/ligero-fq50-n32756k817t122-keccak256-zk-proven/v3",
     )
 }
+# the three-key ids (PQZL v6, PQZL_SPLIT_ID split-v1), retired with the 16 headers regenerated after the early audit's
+# Codex PQL-1 / PQL-2 (owner 2026-12-02: comment lines only, an id-digest change; by chain reset only); PQZH v4 stays
+RETIRED |= {
+    lab: keccak256(lab.encode()).hex()
+    for k in ("d64k32-q42l4", "d64k36-q46l4", "d64k40-q50l4", "d64k44-q54l4")
+    for lab in (f"scaas/pqz/lnp22/mlwe-{k}/v6", f"scaas/pqz/lnp22/mlwe-{k}/split-v1")
+}
 
 
 def ids(name):
@@ -308,18 +315,108 @@ def sets():
     return sorted(d for d in os.listdir(HERE) if os.path.exists(os.path.join(HERE, d, "set.toml")))
 
 
+# the keys a set.toml may hold (core-l0 F-I-4: an unknown key, a typo of a known one, is refused, never ignored)
+KEYS = {
+    "description",
+    "n",
+    "k_max",
+    "q",
+    "pqz_delta",
+    "s_aud",
+    "kmlwe_min",
+    "pqzh",
+    "pqzh_value",
+    "max_input",
+    "roll_max",
+    "debit_min_gas",
+    "pqzl_id",
+    "pqzl_split_id",
+    "pqzh_id",
+    "core_only",
+    "frozen",
+    "pqzh_preset",
+    "pqzl_c",
+    "approval",
+}
+SUBKEYS = {
+    "pqzh_preset": {"description", "radices", "n", "k", "t", "max_proof"},
+    "pqzl_c": {"prove_arena_mib", "wasm_max_legs"},
+    "approval": {"date", "what"},
+}
+
+
 def load(name):
     with open(os.path.join(HERE, name, "set.toml"), "rb") as f:
         t = tomllib.load(f)
+    bad = sorted(set(t) - KEYS) + [f"{k}.{x}" for k, ks in SUBKEYS.items() for x in sorted(set(t.get(k, {})) - ks)]
+    assert not bad, f"set {name}: unknown set.toml keys {bad}"
     n, K = t["n"], t["k_max"]
+    assert n % 64 == 0, f"set {name}: n = {n} is not a multiple of the ring degree 64"
     want = f"n{n}-kmax{K}"
     assert name == want, f"set directory {name}: set.toml says {want}"
     return t
 
 
+# the hint study, all four sets at their own q (CTR-PQZ-03's record of the encryption instance with hints)
+HINTS = os.path.join(CORE, "pqzl", "params", "anon", "hints-s.txt")
+# CTR-PQZ-03's owner-accepted exception (2026-10-15, restated 2026-10-25): n2048-kmax1024's groups (s_aud 2 with the
+# auditor, 4 without) are above the study's largest passing s (1 / 3); the set is documented as not recommended
+HINT_EXCEPTIONS = {"n2048-kmax1024": 2}
+
+
+def hint_record(name, q, text=None):
+    """the hint study's record of the set: from its "<name>: 0." section to the next set's, and only if it states the
+    set's q (core-l0 PQP-6 / F-I-3: never another set's section, never another modulus)"""
+    text = open(HINTS, encoding="utf-8").read() if text is None else text
+    heads = list(re.finditer(r"^(n\d+-kmax\d+): 0\. ", text, re.M))
+    for i, h in enumerate(heads):
+        if h[1] == name:
+            rec = text[h.start() : heads[i + 1].start() if i + 1 < len(heads) else len(text)]
+            return rec if re.search(rf"^set {re.escape(name)}: n = \d+, q = {q} ", rec, re.M) else None
+    return None
+
+
+def s_aud_ok(name, q, s_aud, text=None):
+    """s_aud in 1..4 (one pk_a^T r_g of 64 coefficients holds at most 4 windows of 16) and, by the hint study's record of
+    the set at its q (M16, core L0 review 2026-12-02; core-l0 PQP-6), at most its largest passing s with the auditor, and
+    the groups of 4 without it at most the largest without; an owner-accepted exception only as HINT_EXCEPTIONS names it"""
+    rec = hint_record(name, q, text)
+    m = rec and re.search(r"^largest s in \(1\.\.4\) with .*?: auditor on (\d), auditor off (\d)", rec, re.M)
+    if not m or not 1 <= s_aud <= 4:
+        return False
+    return (s_aud <= int(m[1]) and 4 <= int(m[2])) or HINT_EXCEPTIONS.get(name) == s_aud
+
+
+def is_prime(n):
+    """Miller-Rabin with the 12 bases 2 .. 37: exact for n < 3.3 * 10^24 (every q here is below 2^56; core-l0 F-PQP-2)"""
+    assert n < 3 * 10**24
+    bases = (2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37)
+    if n < 2:
+        return False
+    for p in bases:
+        if n % p == 0:
+            return n == p
+    d, r = n - 1, 0
+    while d % 2 == 0:
+        d, r = d // 2, r + 1
+    for a in bases:
+        x = pow(a, d, n)
+        if x in (1, n - 1):
+            continue
+        for _ in range(r - 1):
+            x = x * x % n
+            if x == n - 1:
+                break
+        else:
+            return False
+    return True
+
+
 def consts(name):
     t = load(name)
     n, K, q = t["n"], t["k_max"], t["q"]
+    # before the zeta search: for a composite q it does not end (core-l0 F-PQP-2)
+    assert is_prime(q), f"{name}: q = {q} is not prime"
     b = budget(n, K, q)
     assert b["ok"] and q % 16 == 9, f"{name}: the §4.3 budget fails or q != 9 mod 16"
     L = (q - 1).bit_length()  # the ring's log2q (LaZer codegen: ceil(log2(q - 1)))
@@ -328,7 +425,9 @@ def consts(name):
     # need 256 q < 2^63, i.e. L <= 55 (review R2-C1 / R1-C12; pqz_sv.c and sv.rs assert the same)
     assert L <= 55, f"{name}: log2 q = {L} > 55 (the SV's JL fold / modq_i64 bound)"
     s_aud = t["s_aud"]
-    assert 1 <= s_aud <= 4, f"{name}: s_aud {s_aud} (one pk_a^T r_g of 64 coefficients holds at most 4 windows of 16)"
+    assert s_aud_ok(name, q, s_aud), (
+        f"{name}: s_aud {s_aud} (1..4, and within {os.path.relpath(HINTS, REPO)}'s largest s of this set at q = {q})"
+    )
     # g: the smallest quadratic non-residue >= 3, so zeta = g^((q - 1) / 8) has order 8 (g^((q - 1) / 2) = -1); 3 for
     # n2048-kmax1024, n2304-kmax4096 and n2560-kmax16384, 5 for n2816-kmax65536 (q = 2^54 - 327: 3 is a residue). Any
     # primitive 8th root gives the same ring arithmetic: the NTT is internal to the cores (2026-10-22, 8b item 6)
@@ -418,12 +517,12 @@ def pqzh_preset(name):
     )
     # the proven regime's floor (review 3w u5-6), exactly: per query max(1 - e / n, (e + 2k - 2) / n), e = (n - 2k + 1) / 2
     # the unique-decoding radius of RS[n, 2k - 1] (ligero_params.py factor_proven); t queries + 16 grinding bits >= 128
+    # n >= 4 k first: for k near n the factor is 1 and the t search below does not end (core-l0 PQP-7)
+    assert n >= 4 * k, f"{name}: [pqzh_preset] n {n}, k {k}: needs n >= 4 k (proven regime)"
     e = (n - 2 * k + 1) // 2
     fq = max(Fraction(n - e, n), Fraction(e + 2 * k - 2, n))
     tmin = next(x for x in itertools.count(1) if fq.numerator**x << 112 <= fq.denominator**x)
-    assert n >= 4 * k and tq >= tmin, (
-        f"{name}: [pqzh_preset] n {n}, k {k}, t {tq}: needs n >= 4 k and t >= {tmin} (proven regime)"
-    )
+    assert tq >= tmin, f"{name}: [pqzh_preset] n {n}, k {k}, t {tq}: needs t >= {tmin} (proven regime)"
     return f, gen, nr, rad, n, k, tq, p["description"]
 
 
@@ -722,9 +821,11 @@ def specs(name):
 
 
 # ---------------------------------------------------------------- set.json and PqzSet.sol
-def lengths(k):
-    """the statement / object byte lengths of pqz-stmt for k polys per vector (n2048-kmax1024: k = 32)"""
+def lengths(k, pack):
+    """the statement / object byte lengths of pqz-stmt for k polys per vector (n2048-kmax1024: k = 32); the bundle `R` in
+    the stored form, every part's be8 lanes as `pack` = PACK_BITS bits (CTR-PQZ-23; early audit 2026-12-02 PQH-2)"""
     pk, v, h = 512 * k, 128, 640
+    pkp, vp = pk // 8 * pack // 8, v // 8 * pack // 8
     return {
         "pk": pk,
         "v": v,
@@ -743,8 +844,8 @@ def lengths(k):
             "TRANSFER-SPLIT": h + 6 * pk + 4 * v,
             "TRANSFER-SPLIT0": h + 5 * pk + 3 * v,
         },
-        "bundle": 16 + pk + 2 * v + 32,
-        "bundle0": 16 + pk + v + 32,
+        "bundle": 16 + pkp + 2 * vp + 32,
+        "bundle0": 16 + pkp + vp + 32,
     }
 
 
@@ -767,7 +868,7 @@ def json_text(name):
             "e": 2 ** (c["ebits"] - 1),
             "b_fresh": 2 * c["beta_e"] * c["beta_s"] + c["beta_2"],
             "pack_bits": pack_bits(t["q"]),
-            "lengths": lengths(c["k"]),
+            "lengths": lengths(c["k"], pack_bits(t["q"])),
         }
     )
     if not t.get("core_only"):
@@ -794,6 +895,14 @@ def sol_vectors(name):
     proof system, PqzKeyVerifier's pinned probe. Zero words where the set has no vectors (yet) or no PQZH."""
     d, z = vec_dir(name), bytes(32)
     if not os.path.exists(os.path.join(d, "selftest.json")):
+        # a set with vectors (not core_only) whose vectors are absent: zero pins, and --check fails (core-l0 PQP-2)
+        if not load(name).get("core_only") and name not in STALE:
+            STALE.append(name)
+            print(
+                f"gen_set.py: WARNING {name}: no vectors at {os.path.relpath(d, REPO)}, PqzSet.sol SELFTEST / PROBE_* = 0 "
+                f"until `make.sh {name} vectors`",
+                file=sys.stderr,
+            )
         return z, z, z
     rd = lambda f: json.load(open(os.path.join(d, f), encoding="utf-8"))  # noqa: E731
     st = bytes.fromhex(rd("statement_register.json")["rows"][0]["stmt"])
@@ -841,7 +950,7 @@ def acc_words(name):
     t = load(name)
     pack = pack_bits(t["q"])
     assert pack % 2 == 0, f"{name}: PACK_BITS {pack} is odd (a packed word would not be whole bytes)"
-    return -(-lengths(t["n"] // 64)["ct"] // 32 * pack // 2 // 32)
+    return -(-lengths(t["n"] // 64, pack)["ct"] // 32 * pack // 2 // 32)
 
 
 def roll_max(name):
@@ -867,9 +976,9 @@ def debit_min_gas(name):
 def sol_text(name):
     t, b, cs = consts(name)
     c = {k: v for k, v, s, d in cs if s is None}
-    ln = lengths(c["K"])
-    u = lambda x: f"{x:_}"  # noqa: E731
     pack = pack_bits(t["q"])
+    ln = lengths(c["K"], pack)
+    u = lambda x: f"{x:_}"  # noqa: E731
     rows = [
         ("N", c["N"], "ring dimension n = k d"),
         ("K", c["K"], "polys per key / ciphertext vector u"),
@@ -907,8 +1016,8 @@ def sol_text(name):
         ("STMT_BURN", ln["stmt"]["BURN"], "op 2 statement (burn / refresh)"),
         ("STMT_REGISTER", ln["stmt"]["REGISTER"], "op 3 statement"),
         ("STMT_DISCLOSE", ln["stmt"]["DISCLOSE-SENDER"], "op 4 / 5 statement"),
-        ("BUNDLE", ln["bundle"], "disclosure bundle, auditor on"),
-        ("BUNDLE0", ln["bundle0"], "disclosure bundle, auditor off"),
+        ("BUNDLE", ln["bundle"], "the bundle R (stored form, CTR-PQZ-23), auditor on"),
+        ("BUNDLE0", ln["bundle0"], "the bundle R (stored form), auditor off"),
     ]
     out = [
         "// SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0",
@@ -1291,6 +1400,13 @@ def bind(name):
         )
         if got != want or min(map(int, beta)) < 450:
             out.append(f"e-s1.txt {r}: {got}, betas {beta} vs set.toml / header {want}, betas >= 450")
+    # e-s0.txt (core-l0 F-PQP-2): its set line states this set's n, K_MAX, q, and its gate line is MET
+    e0 = rd("e-s0.txt")
+    m = re.search(rf"^0\. Set {re.escape(name)}: n = (\d+), K_MAX = ([\d,]+), q = (\d+) ", e0, re.M)
+    if not m or (int(m[1]), int(m[2].replace(",", "")), int(m[3])) != (t["n"], t["k_max"], t["q"]):
+        out.append(f"e-s0.txt: no set line of n {t['n']}, K_MAX {t['k_max']}, q {t['q']}")
+    if not re.search(rf"^GATE \({re.escape(name)}: .*\): MET$", e0, re.M):
+        out.append(f"e-s0.txt: no line GATE ({name}: ...): MET")
     cg = rd("codegen.txt")
     rows = {r: (int(b), x) for r, b, x in re.findall(r"^== (\w+): (\d+) B, sha256 ([0-9a-f]{16})$", cg, re.M)}
     if not cg.startswith("LaZer ") or not cg.splitlines()[0].endswith(f"; set {name}") or sorted(rows) != sorted(RELS):
@@ -1313,8 +1429,13 @@ def digests(name):
     16 codegen headers; PQZH the set constants and the [pqzh_preset] (radices, n, k, t, generator, non-square)"""
     t, _, cs = consts(name)
     c = {k: v for k, v, s, _ in cs if s is None}
+    # core-l0 F-PQP-3: the verifier's accept limits too (MAX_INPUT of every id, MAX_PROOF_PQZH of PQZH's): a change of
+    # either under an unchanged label is "parameters changed", as any other constant
+    mp, mi = limits(name) if not t.get("core_only") else (0, 0)
     h = hashlib.sha256(
-        json.dumps(c | {"pqz_delta": t["pqz_delta"], "kmlwe_min": t.get("kmlwe_min")}, sort_keys=True).encode()
+        json.dumps(
+            c | {"pqz_delta": t["pqz_delta"], "kmlwe_min": t.get("kmlwe_min"), "max_input": mi}, sort_keys=True
+        ).encode()
     )
     for r in RELS:
         p = os.path.join(HERE, name, f"pqz_{r}_params.h")
@@ -1323,7 +1444,7 @@ def digests(name):
     out = {i["pqzl"][0]: h.hexdigest(), i["pqzl_split"][0]: h.hexdigest()}  # one PQZL library: the same parameters
     if "pqzh" in i:
         _, gen, nr, rad, n, k, tq, _ = pqzh_preset(name)
-        ph = c | {"radices": rad, "n": n, "k": k, "t": tq, "gen": gen, "nr": nr}
+        ph = c | {"radices": rad, "n": n, "k": k, "t": tq, "gen": gen, "nr": nr, "max_input": mi, "max_proof": mp}
         out[i["pqzh"][0]] = hashlib.sha256(json.dumps(ph, sort_keys=True).encode()).hexdigest()
     for m, (lab, _) in pool_ids(name).items():
         out[lab] = pool_digest(pool_digest_input(name, m))
@@ -1350,6 +1471,10 @@ def digest_table(names):
 
 
 def main(argv):
+    flags = [a for a in argv if a.startswith("-")]
+    if set(flags) - {"--check", "--all"}:
+        print(f"gen_set.py: unknown flags {sorted(set(flags) - {'--check', '--all'})}: --check, --all", file=sys.stderr)
+        return 2
     check = "--check" in argv
     names = [a for a in argv if not a.startswith("--")]
     names = sets() if "--all" in argv or not names else names
@@ -1383,7 +1508,7 @@ def main(argv):
         if not os.path.exists(SOL_EVM) or open(SOL_EVM, encoding="utf-8").read() != sol_text(CONTRACTS):
             diff.append(os.path.relpath(SOL_EVM, REPO))
         diff += [os.path.relpath(p, REPO) for s in names for p in stray(s)]
-        diff += [f"{s} (vectors under another id: zero SELFTEST / PROBE_*)" for s in STALE]
+        diff += [f"{s} (no vectors, or vectors under another id: zero SELFTEST / PROBE_*)" for s in STALE]
         diff += moved + [x for s in names for x in bind(s)]
         # T-26: every committed PqzSet.sol carries its own constant block's SET_DIGEST
         for p in [os.path.join(HERE, s, "PqzSet.sol") for s in names] + [SOL_EVM]:
@@ -1397,6 +1522,19 @@ def main(argv):
 
 
 def selfcheck():
+    # M16 (core L0 review 2026-12-02, Fable A-3): s_aud within the hint study's largest passing s (auditor on; groups of
+    # 4 auditor off); n2048-kmax1024's owner-accepted exception (CTR-PQZ-03) is the one set above it
+    # the q each set's hint record states (not set.toml's: the self-check tests the matching, not today's set.toml)
+    qs = {m[1]: int(m[2]) for m in re.finditer(r"^set (n\d+-kmax\d+): n = \d+, q = (\d+) ", open(HINTS).read(), re.M)}
+    assert s_aud_ok("n2304-kmax4096", qs["n2304-kmax4096"], 3) and s_aud_ok(N2048, qs[N2048], 2)
+    assert s_aud_ok("n2560-kmax16384", qs["n2560-kmax16384"], 4)
+    assert not s_aud_ok("n2304-kmax4096", qs["n2304-kmax4096"], 4), (
+        "M16: s_aud 4 at n2304-kmax4096 (128 hints, dual 443.21) accepted"
+    )
+    assert not s_aud_ok(N2048, qs[N2048], 3) and not s_aud_ok("n9999-kmax1", 1, 1)
+    assert not s_aud_ok("n2304-kmax4096", qs["n2304-kmax4096"] + 2, 3), "PQP-6: a hint record of another q"
+    assert is_prime(2**61 - 1) and is_prime(4398046510889) and not is_prime(61275424977241)  # n2048's q; n2304's q - 16
+    assert not is_prime(3215031751) and not is_prime(3825123056546413051), "strong pseudoprimes to the first bases"
     # Keccak-256, not SHA3-256: the retired PQZL v1..v3 / PQZH v1 ids (pqz_kat.py's keccak256, decisions CTR-PQZ-09)
     for lab, h in RETIRED.items():
         assert h is None or keccak256(lab.encode()).hex() == h, lab
@@ -1413,8 +1551,12 @@ def selfcheck():
         25,
     )
     assert (c["BETA_S"], c["BETA_E"], c["ZETA"], c["INVZ3"]) == (36, 164, 3367489746414, 1030556764475)
-    assert lengths(32)["stmt"]["TRANSFER"] == 83_072 and lengths(32)["bundle"] == 16_688
-    assert lengths(32)["stmt"]["TRANSFER-SPLIT"] == 99_456 and lengths(32)["stmt"]["TRANSFER-SPLIT0"] == 82_944  # K3-4
+    assert lengths(32, 42)["stmt"]["TRANSFER"] == 83_072 and lengths(32, 42)["bundle"] == 10_968
+    assert (
+        lengths(32, 42)["stmt"]["TRANSFER-SPLIT"] == 99_456 and lengths(32, 42)["stmt"]["TRANSFER-SPLIT0"] == 82_944
+    )  # K3-4
+    # CTR-PQZ-23 (early audit 2026-12-02 PQH-2): R in the stored form, 13,480 / 13,388 B at n2304-kmax4096
+    assert (lengths(36, 46)["bundle"], lengths(36, 46)["bundle0"]) == (13_480, 13_388)
     # T-26: SET_DIGEST covers every constant; one edited constant (value, name or type), or a dropped one, fails; the
     # digest line itself and the comments do not count
     sol = sol_text(N2048)

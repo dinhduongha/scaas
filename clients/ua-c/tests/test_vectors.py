@@ -38,7 +38,7 @@ class Kind(C.Structure):
         ("kind", C.c_uint16),
         ("native", C.c_bool),
         ("lengths_len", C.c_uint8),
-        ("lengths", C.c_uint32 * 2),
+        ("lengths", C.c_uint32 * 29),  # SCAAS_UA_KIND_LENGTHS_MAX
         ("name", C.c_char_p),
         ("group", C.c_char_p),
     ]
@@ -324,7 +324,7 @@ def record_sig(r):
 
 class Vectors(unittest.TestCase):
     def test_table_groups_purposes_constants(self):
-        self.assertEqual(L.abi_version(), 7)  # T12: 5 -> 6; T26 A2-1: 6 -> 7
+        self.assertEqual(L.abi_version(), 8)  # T12: 5 -> 6; T26 A2-1: 6 -> 7; ICP T1: 7 -> 8
         self.assertEqual(L.kind_count(), len(K["kinds"]))
         for i, r in enumerate(K["kinds"]):
             with self.subTest(r["name"]):
@@ -1661,8 +1661,8 @@ class WalletCase(unittest.TestCase):
 
 
 class WalletAbi(WalletCase):
-    def test_abi_version_is_7(self):
-        self.assertEqual(L.abi_version(), 7)
+    def test_abi_version_is_8(self):
+        self.assertEqual(L.abi_version(), 8)
 
     def test_features_bits(self):
         f = L.features()
@@ -2859,10 +2859,10 @@ class WalletZether(WalletCase):
 
 
 PQZL_ID = {
-    "n2048-kmax1024": "a626d57bc790f063db680c5a8263922da2ad9922b8798edce10b4879afd222ee",
-    "n2304-kmax4096": "41852bdcad5a49d19e7a054f1a658373a97126e7db09bd8f51aaab8d19a504fc",
-    "n2560-kmax16384": "53aa68704b996ebee81c257c513ea3c114ed04137b5e8b1ba94cfc95e3d83841",
-    "n2816-kmax65536": "7a3e76790c331d1ff5b7b8e9897e876dc11773afed874fcd65c145aeba1da28f",
+    "n2048-kmax1024": "ef784a3afe1facd2ade10fd9ca7ee529eda93185cc8f42f6cc642711f5d7a68e",
+    "n2304-kmax4096": "9c2af7b34ebe5caa56fdfc4b1e520a53aa2d23bcea20e94119c8ab15b0f1e0e2",
+    "n2560-kmax16384": "38f22619d8ece38f4ab290e7f4cab4c5e3f421e3b41e3792ae42ad51ed632931",
+    "n2816-kmax65536": "5950f4e3f09adb8fa7fcec43632c8c834d34f58aec35c245520a20b1d9a23526",
 }
 
 

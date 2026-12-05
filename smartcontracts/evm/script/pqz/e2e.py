@@ -1648,8 +1648,7 @@ def run(kd, kr, ke):
     t0 = time.time()
     chain = int(rpc("eth_chainId"), 16)
     g = rpc("eth_getBlockByNumber", ["0x0", False])
-    uid = bytes.fromhex(g["hash"][2:])
-    CTX[:] = [chain, uid]
+    uid = set_ctx(chain, g and g["hash"])
     head = rpc("eth_getBlockByNumber", ["latest", False])
     log(
         f"# P6g e2e on chain {chain}, {time.strftime('%Y-%m-%d %H:%M:%S %z')}; genesis {g['hash']}; head "
@@ -3061,7 +3060,7 @@ def header_of(tok, ua, k, r, txh, form, aud, m):
         sendCounter=k,
         p=r["p"],
         validUntilBlock=u_(x[1]),
-        plainUsed=r["shieldIn"],
+        shieldIn=r["shieldIn"],
         chainUid=CTX[1],
         envelopeBinding=binding,
     )
@@ -3402,7 +3401,18 @@ def rotate(pq, s, reg, C, u, sk, label):
 
 
 REG = [None]
-CTX = [None, None]  # chainId, chainUid of this run
+CTX = [None, None]  # chainId, chainUid of this run (set by set_ctx only)
+
+
+def set_ctx(chain, block0):
+    """This run's chain: CTX = [chain id, chain_uid], the word derived from the RPC's block 0 hash and the chain id
+    (NET-ALL-22, deploybook.chain_uid); a missing or zero block 0 refused. Every tool sets CTX here only. Returns the word."""
+    if not block0 or int(block0, 16) == 0:
+        raise SystemExit(f"BLOCK0_MISSING: the RPC gave no block 0 hash for chain {chain} ({block0!r})")
+    CTX[:] = [chain, bytes.fromhex(deploybook.chain_uid(block0, chain)[2:])]
+    return CTX[1]
+
+
 VERIFIER = [None]  # the `Sender` whose EOA is the OFFCHAIN tokens' verifier UA (--zero-dep): the deployer
 
 if __name__ == "__main__":

@@ -5,7 +5,10 @@
 # 3 Bz4) and skips that rejection test, so the proof is consistent with its commitments and passes the final hash.
 # Only the norm check after the hash can reject it. Mutation testing never reaches these checks (a mutated proof fails
 # the hash first). Run from export.sh (under scripts/capped); prints the C core's verdicts (both verifiers reject)
-# and writes build/z34poc/out/<case>.{stmt,proof}, case = honest (control), z3_over, z4_over.
+# and writes build/z34poc/out/<case>.{stmt,proof}, case = honest (control), z3_over, z4_over. Since the early audit
+# 2026-12-02 (Fable PQL-2) also the removed-check controls: libraries with the z3 check (noz3) or the z4 check (noz4)
+# removed from both verifiers (_lnp_tbox_check_z34 in lazer/lnp-tbox.c, pqz_sv.c's verify_body) must accept z3_over /
+# z4_over, so their production REJECT is that check's (check_tbox_fixes.sh P6-Z34 requires every verdict).
 set -eu
 F=$(cd "$(dirname "$0")" && pwd)
 cd "$F/../../../.."                       # pqz-core/pqzl
@@ -38,3 +41,29 @@ echo "== cheating prover (patched lnp-tbox.c, $n lines)"
 $B/z34poc_prove prove $B/out
 echo "== production verifiers ($PB/native/libpqz.a)"
 $B/z34poc_verify verify $B/out
+# the controls: one check removed from both verifiers, each patch one line
+mkdir -p $B/noz3 $B/noz4
+sed 's|^      if (int_gt (l2sqr, params->Bz3sqr))$|      if (0) /* z34poc control */|' lazer/lnp-tbox.c >$B/noz3/lnp-tbox.c
+sed 's|^  if (!l2_le (z3c, JLR, S->Bz3sqr))$|  if (0) /* z34poc control */|' src/pqz_sv.c >$B/noz3/pqz_sv.c
+sed 's|^      if (int_gt (linf, params->Bz4))$|      if (0) /* z34poc control */|' lazer/lnp-tbox.c >$B/noz4/lnp-tbox.c
+sed 's|^    if (uabs64 (z4c\[j\]) > S->Bz4)$|    if (0) /* z34poc control */|' src/pqz_sv.c >$B/noz4/pqz_sv.c
+for v in noz3 noz4; do
+    for f in lnp-tbox.c pqz_sv.c; do
+        src=lazer/$f
+        [ $f = pqz_sv.c ] && src=src/$f
+        [ "$(diff $src $B/$v/$f | grep -c '^>' || true)" = 1 ] || {
+            echo "z34poc: control $v: patch of $f did not apply"
+            exit 1
+        }
+    done
+    rm -f $B/$v/*.o $B/$v/libpqz.a
+    $CC -I$B/$v $FL -DPQZ_SV -c src/pqz_lazer.c -o $B/$v/pqz_lazer.o
+    for f in pqz_ntt pqz_arena pqz_rel pqz_keys; do $CC $FL -DPQZ_SV -c src/$f.c -o $B/$v/$f.o; done
+    $CC $FL -DPQZ_SV -c $B/$v/pqz_sv.c -o $B/$v/pqz_sv.o
+    ar rcs $B/$v/libpqz.a $B/$v/*.o
+    $CC -std=gnu11 -O2 -w -I$PB/include -Isrc -o $B/z34poc_verify_$v "$F/z34poc.c" $B/$v/libpqz.a
+done
+echo "== control: z3 check removed from both verifiers"
+$B/z34poc_verify_noz3 verify $B/out
+echo "== control: z4 check removed from both verifiers"
+$B/z34poc_verify_noz4 verify $B/out

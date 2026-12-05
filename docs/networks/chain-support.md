@@ -67,7 +67,7 @@ Status: SPECIFIED.
 | # | Chain (testnet in the same row) | Contract | Relay | Index | Signing | rpc read | rpc write | SDK | Zether | PQ | PQZ | Self-relay | Native |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | 1 | **scaas-testnet** (22779; tier 1) | B | B | B | B | B | B | B | B | B | B | B T41.evm | B |
-| 2 | Ethereum L1: Ethereum mainnet (1; tier 2); **Sepolia** (tier 1); *Hoodi* (tier 3, not measured); Holesky unreachable | B‡ | B | B | B | B | B | B | B‡ | B‡ | B‡ | B T41.evm | B |
+| 2 | Ethereum L1: Ethereum mainnet (1; tier 2); **Sepolia** (tier 1); Hoodi (tier 2 (Glamsterdam upgrade 2026-12-15, owner 2026-12-05)); Holesky unreachable | B‡ | B | B | B | B | B | B | B‡ | B‡ | B‡ | B T41.evm | B |
 | 3 | BNB Smart Chain (56; tier 2); *testnet 97* (tier 3, not measured) | B‡ | B | B | B | B | B | B | B‡ | B‡ | B‡ | B T41.evm | B |
 | 4 | Polygon PoS (137; tier 2); *Amoy 80002* (tier 3, not measured) | B‡ | B | B | B | B | B | B | B‡ | B‡ | B‡ | B T41.evm | B |
 | 5 | *Base* (8453; tier 3); Base Sepolia (84532; tier 2) | B‡ | B | B | B | B | B | B | B‡ | B‡ (`mldsa44`, `mldsa65`, `mldsa87` disabled on Base mainnet) | B‡ (disabled on Base mainnet) | B T41.evm | B |
@@ -90,12 +90,13 @@ Status: SPECIFIED.
 | 23 | TON (GRAM) | B | B | B | after the freeze (owner 2026-11-22) | B | after the freeze (owner 2026-11-22) | after the freeze (owner 2026-11-22) | M family round | M family round | M family round | after the freeze (owner 2026-11-22) | after the freeze (owner 2026-11-22) (read B) |
 | 24 | native BTC (no SCaaS contract) | n/a | n/a | n/a | n/a | n/a | n/a | n/a | n/a | n/a | n/a | n/a | after the freeze (owner 2026-11-22): T35 (sign), T36 (send; its reads B), T37 (SDK) |
 | 25 | Arweave (store) | n/a | n/a | n/a | B | B | B | B | n/a | n/a | n/a | n/a | B |
+| 26 | Internet Computer (ICP; no public test network) | P `ua-icp` | P `ua-icp` | P `ua-icp` | P `ua-icp` | P `ua-icp` | M family SDK slice | P `ua-icp` (chain profile, balance reads; writes: M family SDK slice) | M family round | P `ua-icp` | M family round | M family SDK slice | M family SDK slice |
 
 
 Row 8 (Ethereum Classic, 61; Mordor 63) is removed: the owner dropped ETC on 2026-11-22 (decisions CLI-SDK-32: ETC has no
 finalized block); its chain profiles are in `smartcontracts/evm/legacy/chains/`. The other rows keep their numbers.
 
-Counts (24 rows): Contract B 22 (13 B‡), n/a 2. Relay B 21, P 1, n/a 2. Index B 22, n/a 2. Signing B 18, after the freeze 5, n/a 1. rpc read B 23, n/a 1. rpc write B 16, after the freeze 7, n/a 1. SDK B 16, after the freeze 7, n/a 1. Zether B 11 (10 B‡), P 1, M 10, n/a 2. PQ B 12 (11 B‡; on 5 of them kinds disabled), P 3, M 7, n/a 2. PQZ B 9 (8 B‡; on 2 of them disabled on one network), P 1, M 9, disabled 3, n/a 2. Self-relay B 14, P 1, after the freeze 7, n/a 2. Native B 15, after the freeze 9 (8 of them with the read built).
+Counts (25 rows; row 26, ICP, added 2026-12-03 as SPECIFIED, nothing built): Contract B 22 (13 B‡), P 1, n/a 2. Relay B 21, P 2, n/a 2. Index B 22, P 1, n/a 2. Signing B 18, P 1, after the freeze 5, n/a 1. rpc read B 23, P 1, n/a 1. rpc write B 16, M 1, after the freeze 7, n/a 1. SDK B 16, P 1, after the freeze 7, n/a 1. Zether B 11 (10 B‡), P 1, M 11, n/a 2. PQ B 12 (11 B‡; on 5 of them kinds disabled), P 4, M 7, n/a 2. PQZ B 9 (8 B‡; on 2 of them disabled on one network), P 1, M 10, disabled 3, n/a 2. Self-relay B 14, P 1, M 1, after the freeze 7, n/a 2. Native B 15, M 1, after the freeze 9 (8 of them with the read built).
 
 **SDK plan T39's re-read (2026-11-22, at `origin/ua-rs-sign` fe435934b).** This round's T41 is `evm`, `soroban` and `arweave` only
 (owner 2026-11-22: this round's T41 is only the current slices, the rest after the freeze; decisions CLI-SDK-32); the other families' cells read "after the freeze", counted as neither BUILT nor failed.
@@ -190,6 +191,7 @@ Status: SPECIFIED.
   (decisions CLI-SDK-33 (49)); BUILT on every EVM row whose chain profile and SDK are. On Soroban the self-relay, the hand-off and the native XLM send are BUILT (T41.soroban); on the other seven families the SDK has
   the native balance read (T24) and no native transaction and no self-relay path: after the freeze (owner 2026-11-22;
   T41.<family>, which also builds the Native column's send on the same builder). Design: SDK spec §27.5.
+- **ICP (row 26).** SPECIFIED, nothing built ([icp.md](icp.md)): the `ua-icp` round covers the canisters, the node's relay and index, `ua-rs` signing, `scaas-rpc` reads, the SDK's chain profile and balance reads, and every PQ kind (verified in wasm); `scaas-rpc` writes, the SDK's writes, Self-relay and the native ICP coin belong to the family's SDK slice; Zether and PQZ to `zether-icp` and `pqz-icp` (owner 2026-12-03: later rounds). On ICP the canister pays for execution, so Self-relay there means a user's own principal with cycles credit ([NET-ICP-10](icp.md#NET-ICP-10)).
 - **Arweave (row 25).** A store: no SCaaS contract, and a client posts its signed item to a bundler and reads from gateways itself,
   so the node has nothing to relay or index; Self-relay is n/a (no SCaaS operation; the client pays for its own item); Native is
   the user's Arweave key signing and posting its own items (chains-arweave CA-T17, CA-T19, CA-T20).

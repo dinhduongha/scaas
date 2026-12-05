@@ -17,15 +17,16 @@ use fake_http::{serve, Seen, DOWN};
 use scaas_sdk::vault::MemoryStore;
 use scaas_sdk::wallet::Balances;
 use scaas_sdk::{
-    ChainProfile, EndpointConfig, Family, Finality, Limits, ListedToken, RuntimeChoice, Sdk,
-    SdkConfig, SdkError,
+    ChainProfile, EndpointConfig, Family, FamilyParams, Finality, Limits, ListedToken,
+    RuntimeChoice, Sdk, SdkConfig, SdkError,
 };
 use serde_json::{json, Value};
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
-/// The network's 32 bytes (`chain_uid`) and their base58 form, the `genesis_hash` NEAR's `status` names.
-const UID: &str = "0x1111111111111111111111111111111111111111111111111111111111111111";
+/// The network's genesis hash, 0x11 × 32, in base58 (`FamilyParams::Near`, the `genesis_hash` NEAR's `status` names), and the
+/// word derived from it (`chain_uid`, NET-ALL-22: `deploybook.py chain-uid-family near 11…11`).
+const UID: &str = "0xbd0bd6373761e30fb7877496b50b66a0056c9f2281a78e8e0de9c4ec3a72c2ec";
 const GENESIS: &str = "29d2S7vB453rNYFdR5Ycwt7y9haRT5fwVwL9zTmBhfV2";
 const OTHER: &str = "3JF3sEqM796hk5WFqA6EtmEwJQ9quALszsfJyvXNQKy3";
 const USDC: &str = "usdc.scaas.testnet";
@@ -202,7 +203,9 @@ fn chain_profile(rpc: &[&str], policy: scaas_rpc::Policy) -> ChainProfile {
         l1_fee: None,
         pinned_reads: true,
         disabled_kinds: vec![],
-        family_params: None,
+        family_params: Some(FamilyParams::Near {
+            genesis: GENESIS.into(),
+        }),
     }
 }
 

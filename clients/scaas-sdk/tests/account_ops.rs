@@ -69,7 +69,7 @@ async fn setup_with(registry: Option<&str>) -> T {
         key: "local".into(),
         family: Family::Evm,
         chain_id: Some(CHAIN_ID),
-        chain_uid: chain.lock().unwrap().genesis.clone(),
+        chain_uid: fake_chain::uid_of(&chain.lock().unwrap().genesis), // the derived word (NET-ALL-22)
         rpc: vec![EndpointConfig {
             url,
             class: scaas_rpc::Class::Named,

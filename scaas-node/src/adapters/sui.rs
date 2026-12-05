@@ -988,12 +988,7 @@ pub fn entry(package: &Addr, policy: &RelayFeePolicy, op: &MetaOp, o: &Value) ->
 /// marker, which pays the submitting lane) or bound to the lane, and then must be at least `min_amount`; a fee bound
 /// to anyone else only with `relay_bound_payee` (sponsored). Checked per lane in `build`.
 pub fn relay_payee(policy: &RelayFeePolicy, op: &MetaOp, lane: &Addr) -> Result<()> {
-    crate::adapter::relay_fee_ours(
-        policy.router == Some(op.to),
-        op.to == *lane,
-        op.amount,
-        &policy.params,
-    )
+    crate::adapter::relay_fee_ours(policy.router == Some(op.to), op.to == *lane, &policy.params)
 }
 
 /// Digest giao dịch Sui (id hiển thị dạng base58).
@@ -2530,10 +2525,7 @@ mod tests {
         RelayFeePolicy {
             router: Some(a32("relay_fee_marker")),
             tokens: vec![parse_addr(REG_SUI).unwrap()],
-            params: crate::config::RelayParams {
-                min_amount: 5,
-                ..Default::default()
-            },
+            params: Default::default(),
         }
     }
 
@@ -2646,17 +2638,9 @@ mod tests {
             }
         )
         .contains("registered"));
-        // the payee rule (T17), per lane: open mode at min_amount, a fee bound to the lane, elsewhere only sponsored
+        // the payee rule (T17), per lane: open mode, a fee bound to the lane, elsewhere only sponsored
         let lane = [0x1e; 32];
         relay_payee(&pol, &op, &lane).unwrap();
-        let dear = RelayFeePolicy {
-            params: crate::config::RelayParams {
-                min_amount: 11,
-                ..Default::default()
-            },
-            ..pol.clone()
-        };
-        assert!(format!("{:#}", relay_payee(&dear, &op, &lane).unwrap_err()).contains("min_amount"));
         relay_payee(
             &pol,
             &MetaOp {
@@ -2677,7 +2661,6 @@ mod tests {
         let sponsored = RelayFeePolicy {
             params: crate::config::RelayParams {
                 relay_bound_payee: true,
-                min_amount: 1 << 100,
                 ..Default::default()
             },
             ..pol.clone()
@@ -2985,7 +2968,8 @@ mod tests {
         assert!(out[0]["relay_payee"].is_null());
     }
 
-    /// A configured but unparsable `params.relay_fee.router` / `min_amount` fails at startup.
+    /// A configured but unparsable `params.relay_fee.router`, an old fee key or a conversion (no quote on Sui) fails at
+    /// startup.
     #[test]
     fn relay_fee_config_must_parse() {
         let cfg = |t: &str| -> ChainCfg {
@@ -2994,28 +2978,31 @@ mod tests {
             .unwrap()
         };
         let k = [LocalSigner::new(crate::signer::Curve::Ed25519, &[1; 32]).unwrap()];
+        let convert = format!(", relay_fee = {{ router = \"0x5\", \"{REG_SUI}\" = {{ charge = true, convert = true, rate = 1 }} }}");
         for (t, what) in [
             (", relay_fee = { router = \"0xzz\" }", "router"),
             (", relay_fee = { router = 7 }", "router"),
             (
-                ", relay_fee = { router = \"0x5\", min_amount = \"9\" }",
-                "min_amount",
+                ", relay_fee = { router = \"0x5\", min_amount = 9 }",
+                "RELAY_FEE_OLD_KEY",
             ),
-            (
-                ", relay_fee = { router = \"0x5\", min_amount = -1 }",
-                "min_amount",
-            ),
+            (convert.as_str(), "RELAY_FEE_CONVERT_UNSUPPORTED"),
         ] {
             let e = SuiAdapter::new(&cfg(t), &k).err().unwrap();
             assert!(format!("{e:#}").contains(what), "{t}: {e:#}");
         }
         let a = SuiAdapter::new(
-            &cfg(", relay_fee = { router = \"0x5\", min_amount = 9 }"),
+            &cfg(&format!(
+                ", relay_fee = {{ router = \"0x5\", \"{REG_SUI}\" = {{ min_amount = 9 }} }}"
+            )),
             &k,
         )
         .unwrap();
         assert_eq!(
-            (a.relay_fee.router, a.relay_fee.params.min_amount),
+            (
+                a.relay_fee.router,
+                a.relay_fee.params.tokens[REG_SUI].rule.min_amount
+            ),
             (Some(parse_addr("0x5").unwrap()), 9)
         );
         assert_eq!(
@@ -3074,7 +3061,7 @@ mod tests {
             let kinds = ["pay_meta", "relay_fee", "other"];
             let job = json!({"kind": kinds[kind], "salt": hexb, "meta": s, "ref": hexb,
                              "extra": {"registry": s, "call": hexb, "coin_type": s}});
-            let pol = RelayFeePolicy { router: Some(op.relayer), tokens: vec![op.contract], params: crate::config::RelayParams { min_amount: 0, ..Default::default() } };
+            let pol = RelayFeePolicy { router: Some(op.relayer), tokens: vec![op.contract], params: Default::default() };
             let _ = entry(&op.contract, &pol, &op, &job);
             let mut c = vec![];
             vec(&mut c, b"dex::cancel");

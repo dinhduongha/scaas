@@ -8,16 +8,16 @@ namespace Nethermind.Pqz;
 public static class PqzSetIds
 {
 #if PQZ_SET_N2048_KMAX1024
-    public const string PqzlId = "a626d57bc790f063db680c5a8263922da2ad9922b8798edce10b4879afd222ee", PqzhId = "3cf01f8334f4a200471100233fa0d85944e60830d1dc8873577a31d4dff58439";
+    public const string PqzlId = "ef784a3afe1facd2ade10fd9ca7ee529eda93185cc8f42f6cc642711f5d7a68e", PqzhId = "3cf01f8334f4a200471100233fa0d85944e60830d1dc8873577a31d4dff58439";
     public const string PoolIdMds = "0c9f5cf33d6b320eddc384146762cea810712e982fd49898466ec306142c5c21", PoolIdP2 = "3d3bed2645a78752b356404d6f6431eadec5b4e491b4605e52c04669fc08859d";
 #elif PQZ_SET_N2304_KMAX4096
-    public const string PqzlId = "41852bdcad5a49d19e7a054f1a658373a97126e7db09bd8f51aaab8d19a504fc", PqzhId = "13c3adfc75c8afc38883b91793de43f4c22bcdd9c12da1af04b64c893fed70d6";
+    public const string PqzlId = "9c2af7b34ebe5caa56fdfc4b1e520a53aa2d23bcea20e94119c8ab15b0f1e0e2", PqzhId = "13c3adfc75c8afc38883b91793de43f4c22bcdd9c12da1af04b64c893fed70d6";
     public const string PoolIdMds = "1ac4d8e7ad72df937e3bf584614f7dcefb44dbeaf05e02e9b0c3cafd46f17749", PoolIdP2 = "0217a9905acdbee98184f6e54a2ba373668acbb013507730b40a33cacb7756fa";
 #elif PQZ_SET_N2560_KMAX16384
-    public const string PqzlId = "53aa68704b996ebee81c257c513ea3c114ed04137b5e8b1ba94cfc95e3d83841", PqzhId = "4b2d2ff295d42a34f415c1c99a0df73b68a59496ff97168335c380b90a9a9ba7";
+    public const string PqzlId = "38f22619d8ece38f4ab290e7f4cab4c5e3f421e3b41e3792ae42ad51ed632931", PqzhId = "4b2d2ff295d42a34f415c1c99a0df73b68a59496ff97168335c380b90a9a9ba7";
     public const string PoolIdMds = "cbd4c9a71aa64c5975ceefd9bd923463dd66b14639e30bb9e11c280190e7f520", PoolIdP2 = "9c9a267e32189c7febdfc0664334fc0cf5197a50268aa869945ca4a6952e718d";
 #elif PQZ_SET_N2816_KMAX65536
-    public const string PqzlId = "7a3e76790c331d1ff5b7b8e9897e876dc11773afed874fcd65c145aeba1da28f", PqzhId = "";
+    public const string PqzlId = "5950f4e3f09adb8fa7fcec43632c8c834d34f58aec35c245520a20b1d9a23526", PqzhId = "";
     public const string PoolIdMds = "", PoolIdP2 = "";
 #else
 #error "unknown PqzSet (MSBuild -p:PqzSet=<set>, a directory of pqz-core/params/sets)"

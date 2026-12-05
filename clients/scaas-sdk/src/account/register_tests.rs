@@ -70,7 +70,7 @@ async fn pq_registration_split() {
         key: "local".into(),
         family: Family::Evm,
         chain_id: Some(CHAIN_ID),
-        chain_uid: chain.lock().unwrap().genesis.clone(),
+        chain_uid: fake_chain::uid_of(&chain.lock().unwrap().genesis),
         rpc: vec![EndpointConfig {
             url,
             class: scaas_rpc::Class::Named,
@@ -301,7 +301,7 @@ struct Reg {
 }
 
 /// The portable row `name` unregistered on a fake chain of block gas limit `block`, whose chain rows are `rows`, under
-/// `tx_gas_cap` 2^24 and the default `Limits` (ARCH-POS-33: the whole held to half the block, the regular to the cap).
+/// `tx_gas_cap` 2^24 and the default `Limits` (ARCH-POS-33: the whole held to 66 % of the block, the regular to the cap).
 async fn reg_setup(name: &str, block: u64, rows: Vec<crate::GasBase>) -> Reg {
     reg_setup_with(name, block, rows, Limits::default()).await
 }
@@ -344,7 +344,7 @@ async fn reg_setup_with(name: &str, block: u64, rows: Vec<crate::GasBase>, limit
         key: "local".into(),
         family: Family::Evm,
         chain_id: Some(CHAIN_ID),
-        chain_uid: chain.lock().unwrap().genesis.clone(),
+        chain_uid: fake_chain::uid_of(&chain.lock().unwrap().genesis),
         rpc: vec![EndpointConfig {
             url,
             class: scaas_rpc::Class::Named,
@@ -445,7 +445,7 @@ async fn pq_registration_held_to_the_app_limits() {
 }
 
 /// (a) An ML-DSA-65 registration with its PQZ key whose whole gas (the table's 91 M, over the node's 90 M) is above 2^24 and
-/// whose regular gas (the table's) fits it, within half the block (200 M): one transaction, quoted at the table's whole and
+/// whose regular gas (the table's) fits it, within 66 % of the block (200 M: 132 M): one transaction, quoted at the table's whole and
 /// regular, not refused, and sent (the fake chain enforces EIP-7825 on the regular gas at the send).
 #[tokio::test(flavor = "multi_thread")]
 async fn pq_registration_one_transaction_above_2_24() {
@@ -497,11 +497,11 @@ async fn pq_registration_one_transaction_above_2_24() {
             .code(),
         "GasAboveTxCap"
     );
-    // reviews R2-B-3, R2-B-4, R2-E-2: its gas raised above the block (200 M), or above half of it (a registration step),
+    // reviews R2-B-3, R2-B-4, R2-E-2: its gas raised above the block (200 M), or above 66 % of it (132 M, a registration step),
     // and its regular gas left 0 (read as the gas, 91 M, above 2^24): each refused at the submit
     for (gas_limit, regular_gas, why) in [
         (200_000_001, q.regular_gas, "GasAboveTxCap"),
-        (100_000_001, q.regular_gas, "GasAboveBlockShare"),
+        (132_000_001, q.regular_gas, "GasAboveBlockShare"),
         (q.gas_limit, 0, "GasAboveTxCap"),
     ] {
         let raised = crate::op::SubmitQuote {
@@ -580,12 +580,12 @@ async fn registry_write_estimate_above_the_rows_raises_the_regular_bound() {
     );
 }
 
-/// (b) The same registration on a block of 150 M: its whole 91 M is above half: two steps, `register` without the proof
+/// (b) The same registration on a block of 120 M: its whole 91 M is above 66 % of it (79.2 M): two steps, `register` without the proof
 /// (the table's 41 M over the estimate's 40 M) then `storePqzPop` (the table's alone: it is not estimated before the first landed),
 /// each quoted, the plan stating both and the total.
 #[tokio::test(flavor = "multi_thread")]
-async fn pq_registration_two_steps_above_half_the_block() {
-    let t = reg_setup(PQ, 150_000_000, reg_rows(300_000, 2_000_000)).await;
+async fn pq_registration_two_steps_above_the_block_share() {
+    let t = reg_setup(PQ, 120_000_000, reg_rows(300_000, 2_000_000)).await;
     let ws = writes(&t.sdk, "local", &t.payer, t.ua, &t.args, None)
         .await
         .unwrap();
@@ -620,8 +620,8 @@ async fn pq_registration_two_steps_above_half_the_block() {
         (q.gas_limit, q.regular_gas),
         (fig(41_000_000, l1), fig(1_310_000, l1))
     );
-    // at its quote a step is held to half the block again: the chain's limit lowered to 70 M (41 M > 35 M)
-    t.chain.lock().unwrap().block_gas_limit = 70_000_000;
+    // at its quote a step is held to 66 % of the block again: the chain's limit lowered to 60 M (41 M > 39.6 M)
+    t.chain.lock().unwrap().block_gas_limit = 60_000_000;
     assert_eq!(
         t.sdk
             .account()
@@ -633,11 +633,11 @@ async fn pq_registration_two_steps_above_half_the_block() {
     );
 }
 
-/// (c) A step that alone does not fit: the first above half the block (70 M: 41 M > 35 M) is `GasAboveBlockShare`; the
+/// (c) A step that alone does not fit: the first above 66 % of the block (60 M: 41 M > 39.6 M) is `GasAboveBlockShare`; the
 /// second's regular gas above 2^24 is `GasAboveTxCap`; nothing kept, nothing sent. The control: the same within both.
 #[tokio::test(flavor = "multi_thread")]
 async fn pq_registration_step_that_does_not_fit_refused() {
-    let t = reg_setup(PQ, 70_000_000, reg_rows(300_000, 2_000_000)).await;
+    let t = reg_setup(PQ, 60_000_000, reg_rows(300_000, 2_000_000)).await;
     assert_eq!(
         writes(&t.sdk, "local", &t.payer, t.ua, &t.args, None)
             .await
@@ -646,7 +646,7 @@ async fn pq_registration_step_that_does_not_fit_refused() {
         "GasAboveBlockShare"
     );
     // a row of 15 M: with the calldata above 2^24, no margin needed (owner 2026-11-20; it was 12 M under the margin)
-    let t = reg_setup(PQ, 150_000_000, reg_rows(300_000, 15_000_000)).await;
+    let t = reg_setup(PQ, 120_000_000, reg_rows(300_000, 15_000_000)).await;
     assert_eq!(
         writes(&t.sdk, "local", &t.payer, t.ua, &t.args, None)
             .await
@@ -659,7 +659,7 @@ async fn pq_registration_step_that_does_not_fit_refused() {
         "nothing kept"
     );
     assert!(t.chain.lock().unwrap().sent.is_empty(), "nothing sent");
-    let t = reg_setup(PQ, 150_000_000, reg_rows(300_000, 2_000_000)).await;
+    let t = reg_setup(PQ, 120_000_000, reg_rows(300_000, 2_000_000)).await;
     assert_eq!(
         writes(&t.sdk, "local", &t.payer, t.ua, &t.args, None)
             .await
@@ -668,6 +668,26 @@ async fn pq_registration_step_that_does_not_fit_refused() {
         2,
         "the control"
     );
+}
+
+/// The block share's boundary (owner 2026-12-02: 66 % of the block gas limit, was 50 %): the one-transaction form of
+/// whole `w` stays one transaction on the smallest block `b` whose 66 % (rounded down) reaches `w`, and splits on `b - 1`.
+#[tokio::test(flavor = "multi_thread")]
+async fn pq_registration_split_at_66_percent_of_the_block() {
+    let t = reg_setup(PQ, 200_000_000, reg_rows(300_000, 2_000_000)).await;
+    let w = fig(
+        91_000_000,
+        registry_call("register", &t.args).unwrap().len(),
+    );
+    let b = (w * 100).div_ceil(66);
+    assert!(b * 66 / 100 == w && (b - 1) * 66 / 100 < w);
+    for (block, n) in [(b, 1), (b - 1, 2)] {
+        t.chain.lock().unwrap().block_gas_limit = block;
+        let ws = writes(&t.sdk, "local", &t.payer, t.ua, &t.args, None)
+            .await
+            .unwrap();
+        assert_eq!(ws.len(), n, "block {block}, whole {w}");
+    }
 }
 
 /// Review A2-9: a registry write whose every handle the caller dropped is pruned at the next preparation; the writes still
@@ -971,7 +991,7 @@ async fn write_targets_follow_the_line() {
         key: "local".into(),
         family: Family::Evm,
         chain_id: Some(CHAIN_ID),
-        chain_uid: chain.lock().unwrap().genesis.clone(),
+        chain_uid: fake_chain::uid_of(&chain.lock().unwrap().genesis),
         rpc: vec![EndpointConfig {
             url,
             class: scaas_rpc::Class::Named,

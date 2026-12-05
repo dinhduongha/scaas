@@ -91,6 +91,7 @@ pub(crate) async fn native_quote(
             "0".into(),
             false,
             pinned,
+            None,
         )
         .await?;
         let quoted = quote.tx_type;
@@ -193,6 +194,7 @@ impl Wallet {
                     members: None,
                     ended_at: None,
                     fact: None,
+                    verdict: None,
                     basis: None,
                     message: serde_json::Value::Null,
                 };

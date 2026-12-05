@@ -344,7 +344,14 @@ async fn setup_class(
     }
     let bodies: Bodies = Arc::default();
     let b2 = bodies.clone();
-    let uid = format!("0x{}", hex(&scaas_ua::sha256(PASSPHRASE.as_bytes())));
+    // the gateway announces the ruled word (NET-ALL-22), never the network id
+    let uid = format!(
+        "0x{}",
+        hex(
+            &scaas_ua::chain_uid_family("soroban", &scaas_ua::sha256(PASSPHRASE.as_bytes()))
+                .unwrap()
+        )
+    );
     let gw_uid = Arc::new(Mutex::new(uid));
     let u2 = gw_uid.clone();
     let (gw, _) = serve(Arc::new(move |_m: &str, p: &str, body: &[u8]| {
@@ -364,7 +371,13 @@ async fn setup_class(
         key: CHAIN.into(),
         family: Family::Soroban,
         chain_id: None,
-        chain_uid: format!("0x{}", hex(&scaas_ua::sha256(PASSPHRASE.as_bytes()))),
+        chain_uid: format!(
+            "0x{}",
+            hex(
+                &scaas_ua::chain_uid_family("soroban", &scaas_ua::sha256(PASSPHRASE.as_bytes()))
+                    .unwrap()
+            )
+        ),
         rpc,
         rpc_policy: policy,
         gateways: vec![endpoint(&gw)],
@@ -1162,11 +1175,18 @@ async fn a_gateway_of_another_chain_takes_no_op() {
         t.w.soroban_quote(p.clone(), SorobanPath::Gateway)
             .await
             .unwrap();
-    *t.gw_uid.lock().unwrap() = format!("0x{}", "61".repeat(32));
-    assert_eq!(
-        code(t.w.soroban_quote(p.clone(), SorobanPath::Gateway).await),
-        "ChainProfileMismatch"
-    );
+    // the raw network id (the old word) names no chain of the chain profile's, nor another chain's word
+    for other in [
+        format!("0x{}", hex(&scaas_ua::sha256(PASSPHRASE.as_bytes()))),
+        format!("0x{}", "61".repeat(32)),
+    ] {
+        *t.gw_uid.lock().unwrap() = other.clone();
+        assert_eq!(
+            code(t.w.soroban_quote(p.clone(), SorobanPath::Gateway).await),
+            "ChainProfileMismatch",
+            "{other}"
+        );
+    }
     assert_eq!(code(t.w.soroban_submit(p, q).await), "ChainProfileMismatch");
     assert!(t.gateway.lock().unwrap().is_empty(), "nothing posted");
 }

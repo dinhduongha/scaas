@@ -27,8 +27,10 @@ use serde_json::{json, Value};
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
-/// Sui testnet: its genesis checkpoint digest (`chain_uid`) and the same 32 bytes as `chainIdentifier` names them (recorded).
-const UID: &str = "0x4c78adacf2a2f5ad80f27ed7d54aa69d3a78f1ca67fdef9ecf5754f5b8bb77b0";
+/// Sui testnet: the word derived from its genesis checkpoint digest (`chain_uid`, NET-ALL-22: the KAT's `sui-testnet` row, the
+/// digest 0x4c78adac…77b0), and that digest in base58 (`FamilyParams::Sui`'s `genesis_checkpoint`), as `chainIdentifier` and
+/// `checkpoint(sequenceNumber: 0) { digest }` name it on `graphql.testnet.sui.io` (recorded 2026-11-21, again 2026-12-03).
+const UID: &str = "0x3c0895a8d9fcd67b924843600cd67baa924849a533db21629df4092bbddaa6e8";
 const TESTNET: &str = "69WiPg3DAQiwdxfncX6wYQ2siKwAe6L9BZthQea3JNMD";
 const MAINNET: &str = "4btiuiMPvEENsttpZC7CZ53DruC3MAgfznDbASZ7DR6S";
 const H: u64 = 409_048_473;
@@ -211,6 +213,7 @@ fn chain_profile(graphql: &[&str], policy: scaas_rpc::Policy) -> ChainProfile {
         family_params: Some(FamilyParams::Sui {
             graphql: graphql.iter().map(|u| endpoint(u)).collect(),
             graphql_policy: policy,
+            genesis_checkpoint: TESTNET.into(),
         }),
     }
 }
@@ -464,7 +467,7 @@ async fn sui_two_endpoints_one_down() {
     assert_eq!(r.native.as_deref(), Some("2500000000"), "endpoint 0 first");
 }
 
-/// `chain_uid` is the identity (its 32 bytes in base58 against `chainIdentifier`): a mainnet service is dropped, endpoint 0
+/// The params' genesis checkpoint is the identity (against `chainIdentifier`): a mainnet service is dropped, endpoint 0
 /// included. Control: the testnet one behind it answers.
 #[tokio::test(flavor = "multi_thread")]
 async fn sui_endpoint_of_another_network_is_dropped() {

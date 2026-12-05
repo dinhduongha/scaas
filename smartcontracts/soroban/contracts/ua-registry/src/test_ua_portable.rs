@@ -30,7 +30,9 @@ use scaas_ua_common::*;
 
 const KINDS: &str = include_str!("../../../../vectors/ua/kinds.json");
 const DAY: u32 = 17_280;
-const CHAIN: [u32; 7] = [0x0100, 0x0101, 0x0102, 0x0108, 0x0120, 0x0130, 0x0131];
+const CHAIN: [u32; 8] = [
+    0x0100, 0x0101, 0x0102, 0x0108, 0x0120, 0x0130, 0x0131, 0x0134,
+];
 /// U8S-D8: every other derived kind the off-chain verifier checks.
 const RELAYER: [u32; 12] = [
     0x0103, 0x0104, 0x0105, 0x0106, 0x0107, 0x0110, 0x0111, 0x0112, 0x0113, 0x0132, 0x0133, 0x0141,
@@ -176,7 +178,7 @@ fn ua_portable_register_attrs_rows() {
             "{name}: an `msig` has no KEM key (CTR-UA-32)"
         );
     }
-    assert_eq!((all, pqz, kem, ms), (16, 8, 4, 5));
+    assert_eq!((all, pqz, kem, ms), (17, 8, 5, 5)); // + mldsa87 (a KEM key, no PQZ key), owner 2026-12-03
 }
 
 /// EVM's hash commit (`kemCommit`, the same `pop`): the scheme and hash stay in the record, version 0 stays empty until
@@ -1018,7 +1020,7 @@ fn ua_portable_kind_name_table() {
         );
         known.push(kind);
     }
-    assert_eq!(known.len(), 35); // + mldsa87 (CTR-UA-39), fndsa1024 (CTR-UA-40), bls12381-multi (0x0121), named though not enabled
+    assert_eq!(known.len(), 36); // + mldsa87 (CTR-UA-39), fndsa1024 (CTR-UA-40), bls12381-multi (0x0121), icp-principal (0x0019), named though not enabled
     for kind in (0..0x0200)
         .chain([0x1_0120, u32::MAX])
         .filter(|k| !known.contains(k))
@@ -1238,30 +1240,30 @@ fn ua_portable_kem_any_order_write_once() {
 fn ua_portable_kem_from_vectors() {
     let rows = json(PORTABLE)["kemRecords"].as_array().unwrap().clone();
     let mut seen = 0;
-    let (env, c, r) = registered(&format!("mldsa65/{SET}"));
-    let before = c.registration_of(&r.ua);
-    for row in rows.iter().filter(|x| n32(&env, &x["ua"]) == r.ua) {
-        let k = kem_row(&env, row);
-        k.set(&c);
-        assert_eq!(
-            c.kem_key_at(&r.ua, &k.version),
-            Some(k.view()),
-            "{}",
-            row["id"]
-        );
-        assert_eq!(c.kem_key_of(&r.ua).unwrap().0, k.version, "{}", row["id"]);
-        seen += 1;
+    // mldsa87 (0x0134) since its Soroban round (owner 2026-12-03): its rows set by its own signature, checked by the chain
+    for name in [format!("mldsa65/{SET}"), "mldsa87".into()] {
+        let (env, c, r) = registered(&name);
+        let before = c.registration_of(&r.ua);
+        for row in rows.iter().filter(|x| n32(&env, &x["ua"]) == r.ua) {
+            let k = kem_row(&env, row);
+            k.set(&c);
+            assert_eq!(
+                c.kem_key_at(&r.ua, &k.version),
+                Some(k.view()),
+                "{}",
+                row["id"]
+            );
+            assert_eq!(c.kem_key_of(&r.ua).unwrap().0, k.version, "{}", row["id"]);
+            seen += 1;
+        }
+        assert_eq!(c.registration_of(&r.ua), before);
     }
-    assert_eq!(c.registration_of(&r.ua), before);
-    assert_eq!(seen, 3);
-    // the rest: fndsa512's (relayer-checked) and mldsa87's / fndsa1024's, whose UAs never register here (`KindDisabled`:
-    // register_disabled_kind_refused, on their portable.json rows)
+    assert_eq!(seen, 6);
+    // the rest: fndsa512's (relayer-checked) and fndsa1024's, whose UA never registers here (`KindDisabled`:
+    // register_disabled_kind_refused, on its portable.json row)
     let other = |k: u32| rows.iter().filter(|x| kind_of(&x["kind"]) == k).count();
     assert_eq!((other(0x0134), other(0x0135), other(0x0120)), (3, 3, 0));
-    assert_eq!(
-        other(0x0132) + other(0x0134) + other(0x0135) + seen,
-        rows.len()
-    );
+    assert_eq!(other(0x0132) + other(0x0135) + seen, rows.len());
 }
 
 /// `set_kem_key(ua, 0, …)` fills the `register` commit once: no signature (the `pop` signed it), open to anyone, the key
@@ -1531,9 +1533,18 @@ fn ua_portable_portable_sig_fields() {
 fn ua_portable_set_pqz_key_from_vectors() {
     let rows = json(PORTABLE)["pqzKeyRecords"].as_array().unwrap().clone();
     let mut seen = 0;
-    for row in rows.iter().filter(|x| kind_of(&x["kind"]) == 0x0120) {
+    // mldsa87 (0x0134) since its Soroban round (owner 2026-12-03): signed by the holder's own key, checked by the chain
+    for row in rows
+        .iter()
+        .filter(|x| [0x0120, 0x0134].contains(&kind_of(&x["kind"])))
+    {
         let name = row["name"].as_str().unwrap();
-        let (env, c, r) = registered("msig-pq-native");
+        let holder = if kind_of(&row["kind"]) == 0x0134 {
+            "mldsa87"
+        } else {
+            "msig-pq-native"
+        };
+        let (env, c, r) = registered(holder);
         let p = pqz_row(&env, row);
         assert_eq!(p.ua, r.ua, "{name}");
         let (args, rec) = (c.registration_of(&r.ua), c.record_of(&r.ua));
@@ -1552,14 +1563,11 @@ fn ua_portable_set_pqz_key_from_vectors() {
         assert_eq!(c.ua_count(&0x0142), 0, "{name}");
         seen += 1;
     }
-    assert_eq!(seen, 4);
-    // the rest: fndsa512's and mldsa87's / fndsa1024's (never registered here, as in ua_portable_kem_from_vectors)
+    assert_eq!(seen, 8);
+    // the rest: fndsa512's and fndsa1024's (never registered here, as in ua_portable_kem_from_vectors)
     let other = |k: u32| rows.iter().filter(|x| kind_of(&x["kind"]) == k).count();
     assert_eq!((other(0x0134), other(0x0135)), (4, 4));
-    assert_eq!(
-        other(0x0132) + other(0x0134) + other(0x0135) + seen,
-        rows.len()
-    );
+    assert_eq!(other(0x0132) + other(0x0135) + seen, rows.len());
 }
 
 /// U8S-D6: without a verifier nothing is ever replaced, a key of another set neither; a `register` key counts.
@@ -1941,31 +1949,70 @@ fn ua_portable_register_slot_fields_pop() {
     );
 }
 
-/// `set_pqz_key` by an n-of-n `msig` of in-test `mldsa65` keys, weight 1 each: every slot signs, so `PqzK` holds `n` of
-/// them. The contract and the key are real; only the size matters here, so the key is not a set's key material.
-fn pqz_key_by_n_of_n(len: usize, count: u8) {
-    let (env, c) = setup();
-    let keys: StdVec<test::Sk> = (0..count).map(|i| test::ml(0x40 + i)).collect();
+/// An n-of-n `msig` of in-test ML-DSA keys of `kind` (0x0131 or 0x0134), weight 1 each, its members registered: every slot
+/// signs, so a stored signature holds `n` of them. Returns the `msig` and its member keys.
+fn ml_n_of_n(
+    env: &Env,
+    c: &UaRegistryClient,
+    kind: u16,
+    count: u8,
+) -> (test::Msig, StdVec<test::Sk>) {
+    let keys: StdVec<test::Sk> = (0..count)
+        .map(|i| {
+            if kind == 0x0134 {
+                test::ml87(0x40 + i)
+            } else {
+                test::ml(0x40 + i)
+            }
+        })
+        .collect();
     keys.iter().for_each(|k| {
-        k.register(&env, &c);
+        k.register(env, c);
     });
     let list: StdVec<_> = keys
         .iter()
-        .map(|k| (0x0131u16, k.ua(&env).to_array(), 1u16))
+        .map(|k| (kind, k.ua(env).to_array(), 1u16))
         .collect();
-    let m = msig(&env, count as u16, &list);
-    let slots = |purpose: [u8; 32], d: &BytesN<32>| {
-        let mut v: StdVec<Slot> = keys.iter().map(|k| m.slot(&env, k, purpose, d)).collect();
-        v.sort_by_key(|s| s.0);
-        v
-    };
+    (msig(env, count as u16, &list), keys)
+}
+
+fn n_of_n_slots(
+    env: &Env,
+    m: &test::Msig,
+    keys: &[test::Sk],
+    purpose: [u8; 32],
+    d: &BytesN<32>,
+) -> StdVec<Slot> {
+    let mut v: StdVec<Slot> = keys.iter().map(|k| m.slot(env, k, purpose, d)).collect();
+    v.sort_by_key(|s| s.0);
+    v
+}
+
+/// `register_msig` of an n-of-n `msig` of `kind`: its `pop` holds `n` slots in `Ua(ua)`. Returns the `pop` length.
+fn register_n_of_n(kind: u16, count: u8) -> usize {
+    let (env, c) = setup();
+    let (m, keys) = ml_n_of_n(&env, &c, kind, count);
+    let rd = test::reg_digest(&env, &m.ua, 0x0120);
     m.register(
         &env,
         &c,
-        &test::member_sigs(
-            &env,
-            &slots(PURPOSE_POP_V2, &test::reg_digest(&env, &m.ua, 0x0120)),
-        ),
+        &test::member_sigs(&env, &n_of_n_slots(&env, &m, &keys, PURPOSE_POP_V2, &rd)),
+    );
+    let pop = c.pop_of(&m.ua).len() as usize;
+    std::println!("register_msig {count}-of-{count} of {kind:#06x}: pop {pop} B");
+    pop
+}
+
+/// `set_pqz_key` by an n-of-n `msig` of `kind`: `PqzK` holds `n` slots. The contract and the key are real; only the size
+/// matters here, so the key is not a set's key material.
+fn pqz_key_by_n_of_n(kind: u16, len: usize, count: u8) {
+    let (env, c) = setup();
+    let (m, keys) = ml_n_of_n(&env, &c, kind, count);
+    let rd = test::reg_digest(&env, &m.ua, 0x0120);
+    m.register(
+        &env,
+        &c,
+        &test::member_sigs(&env, &n_of_n_slots(&env, &m, &keys, PURPOSE_POP_V2, &rd)),
     );
     let (key, ph) = (b(&env, &std::vec![7; len]), n(&env, [9; 32]));
     let d = pqz_key_record_digest(&env, &m.ua, &pqz_key_hash(&env, &key), &ph).to_bytes();
@@ -1973,14 +2020,14 @@ fn pqz_key_by_n_of_n(len: usize, count: u8) {
         &m.ua,
         &key,
         &ph,
-        &test::msig_auth(&env, &slots(PURPOSE_PQZ_KEY, &d)),
+        &test::msig_auth(&env, &n_of_n_slots(&env, &m, &keys, PURPOSE_PQZ_KEY, &d)),
         &None,
     );
     assert_eq!(c.pqz_key_of(&m.ua).unwrap().0, key);
     let size: usize = entry::<PqzEntry>(&env, &c, &Key::PqzK(m.ua.clone()))
         .map(|e| (e.0.len() + e.1.len()) as usize)
         .unwrap();
-    std::println!("set_pqz_key {count}-of-{count}, key {len} B: key + sig {size} B");
+    std::println!("set_pqz_key {count}-of-{count} of {kind:#06x}, key {len} B: key + sig {size} B");
 }
 
 /// B0's published maximum under U8S-D3 (`PqzK` = key + `sig`, one 65,536 B entry): the largest number of signing ML-DSA-65
@@ -1989,20 +2036,66 @@ fn pqz_key_by_n_of_n(len: usize, count: u8) {
 #[test]
 fn ua_portable_set_pqz_key_msig_largest_fits() {
     for (len, count) in [(16_384, 13), (18_432, 13), (20_480, 12), (22_528, 12)] {
-        pqz_key_by_n_of_n(len, count);
+        pqz_key_by_n_of_n(0x0131, len, count);
     }
 }
 
 #[test]
 #[should_panic(expected = "contract data entry")]
 fn ua_portable_set_pqz_key_msig_over_limit_n2816() {
-    pqz_key_by_n_of_n(22_528, 13);
+    pqz_key_by_n_of_n(0x0131, 22_528, 13);
 }
 
 #[test]
 #[should_panic(expected = "contract data entry")]
 fn ua_portable_set_pqz_key_msig_over_limit_n2048() {
-    pqz_key_by_n_of_n(16_384, 14);
+    pqz_key_by_n_of_n(0x0131, 16_384, 14);
+}
+
+/// The ML-DSA-87 edges (review D-1, owner 2026-12-03; ARCH-POS-18: the numbers, no cap moved). A slot is 4,832 B (3,520 B for
+/// ML-DSA-65). `register_msig`: 13 slots fit (`pop` 62,880 B), 14 are refused (`Ua(ua)` 68,908 B > 65,536 B). `set_pqz_key`:
+/// 10 / 9 / 9 / 8 slots at n2048-kmax1024 / n2304-kmax4096 / n2560-kmax16384 / n2816-kmax65536, one more refused (`PqzK`
+/// 69,816 / 67,032 / 69,080 / 66,296 B). The SDK's metering enforces the entry limit here, as for ML-DSA-65 above.
+#[test]
+fn ua_portable_register_msig_mldsa87_largest_fits() {
+    assert_eq!(register_n_of_n(0x0134, 13), 62_880);
+}
+
+#[test]
+#[should_panic(expected = "contract data entry")]
+fn ua_portable_register_msig_mldsa87_over_limit() {
+    register_n_of_n(0x0134, 14);
+}
+
+#[test]
+fn ua_portable_set_pqz_key_msig_mldsa87_largest_fits() {
+    for (len, count) in [(16_384, 10), (18_432, 9), (20_480, 9), (22_528, 8)] {
+        pqz_key_by_n_of_n(0x0134, len, count);
+    }
+}
+
+#[test]
+#[should_panic(expected = "contract data entry")]
+fn ua_portable_set_pqz_key_msig_mldsa87_over_limit_n2048() {
+    pqz_key_by_n_of_n(0x0134, 16_384, 11);
+}
+
+#[test]
+#[should_panic(expected = "contract data entry")]
+fn ua_portable_set_pqz_key_msig_mldsa87_over_limit_n2304() {
+    pqz_key_by_n_of_n(0x0134, 18_432, 10);
+}
+
+#[test]
+#[should_panic(expected = "contract data entry")]
+fn ua_portable_set_pqz_key_msig_mldsa87_over_limit_n2560() {
+    pqz_key_by_n_of_n(0x0134, 20_480, 10);
+}
+
+#[test]
+#[should_panic(expected = "contract data entry")]
+fn ua_portable_set_pqz_key_msig_mldsa87_over_limit_n2816() {
+    pqz_key_by_n_of_n(0x0134, 22_528, 9);
 }
 
 // ---------- B4: the relayer-checked mode (U8S-D8, UA8-D18–D20, spec §6, P11) ----------
@@ -3579,13 +3672,13 @@ fn ua_portable_record_bytes_round_trip() {
     let row = derived(PORTABLE, "registrations", "fndsa512");
     portable_row(&env, &row).on_by(&c, &by);
     rows.push(round_trip(&env, &c, &row, &[3, 1], &by));
-    assert_eq!(rows.len(), 17);
-    // `mldsa65/<set>` and `fndsa512`: an `msig` has no KEM record (CTR-UA-32)
+    assert_eq!(rows.len(), 18);
+    // `mldsa65/<set>`, `mldsa87` and `fndsa512`: an `msig` has no KEM record (CTR-UA-32)
     assert_eq!(
         rows.iter()
             .filter(|r| !r["kemOrder"].as_array().unwrap().is_empty())
             .count(),
-        5
+        6
     );
 
     let got = serde_json::json!({

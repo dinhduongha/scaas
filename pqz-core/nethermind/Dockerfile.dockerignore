@@ -22,6 +22,8 @@
 !smartcontracts/vectors/pqz/proof_pqzh.json
 !smartcontracts/vectors/pqz/*/proof_pqzl.json
 !smartcontracts/vectors/pqz/*/proof_pqzh.json
+!smartcontracts/vectors/pqz/statement_register.json
+!smartcontracts/vectors/pqz/*/statement_register.json
 !smartcontracts/vectors/ua/pq_external.json
 **/target
 **/bin/Release

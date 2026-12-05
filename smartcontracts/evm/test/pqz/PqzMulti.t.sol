@@ -345,12 +345,14 @@ contract PqzMultiTest is PqzFixture {
     /// The vectors' op 7 disclosures as the oracle (`disclosures` of the set's `statement_transfer_multi.json`, the head
     /// words extracted to `test/vectors/pqz-disclosures/<set>.json`: the 3.5 MB file exceeds forge's memory gas): the
     /// token's statement of the same leg and kind has the vectors' opTag, amount and kind word (`OpeningKind + 256·w`,
-    /// byte-identical to pqz-stmt's R_DR / R_DA statement).
+    /// byte-identical to pqz-stmt's R_DR / R_DA statement) and the vectors' id word (core-l0 PQP-1: a copy under a retired
+    /// id is red). Every row of the generated copy is read.
     function test_multi_disclosureKindWord_vectors() public {
         _fund(tok, alice, 1000);
         string memory j =
             vm.readFile(string.concat(vm.projectRoot(), "/test/vectors/pqz-disclosures/", PqzSet.NAME, ".json"));
-        for (uint256 i; i < 4; ++i) {
+        uint256 i;
+        for (; vm.keyExistsJson(j, string.concat(".rows[", vm.toString(i), "]")); ++i) {
             string memory r = string.concat(".rows[", vm.toString(i), "]");
             uint256 m = vm.parseJsonUint(j, string.concat(r, ".legs"));
             uint256 leg = vm.parseJsonUint(j, string.concat(r, ".leg"));
@@ -360,9 +362,11 @@ contract PqzMultiTest is PqzFixture {
             bytes memory st =
                 tok.disclosureStatement(ref, leg, uint256(bytes32(_cut(head, 224, 32))), uint8(word & 0xff), 0);
             assertEq(_cut(st, 0, 32), _cut(head, 0, 32), "opTag");
+            assertEq(_cut(st, 32, 32), _cut(head, 32, 32), "proofSystemId word");
             assertEq(_cut(st, 224, 64), _cut(head, 224, 64), "amount and kind words as the vector");
             if (word & 0xff == 2) assertEq(word >> 8, leg % PqzSet.S_AUD, "AUDITOR: w = leg mod S_AUD");
         }
+        assertGt(i, 0, "rows read");
     }
 
     /// `_bundleShape`: the length of `R` fixes (G, M, auditorOn) for every M ≤ 8 (owner rule R0-1: G = ⌈M / S_AUD⌉ with

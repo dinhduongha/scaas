@@ -4,7 +4,8 @@
 #                  once, in the n2304-kmax4096 cell (the committed set, so its at-set run is the default-set `forge test`):
 #                  python3 -I ../../pqz-core/params/sets/gen_set.py --all --check (PqzSet.sol and every generated file equal set.toml's);
 #                  forge test --isolate --match-path 'test/ua/{UAGas,UARegistryGroups}.t.sol' (cold gas); FOUNDRY_PROFILE=scaas-testnet forge build;
-#                  python3 script/test_*.py; forge build src/pqchat/PqChatStore.sol test/forkcheck --extra-output evm.legacyAssembly --out "$T"/out;
+#                  python3 script/test_*.py; python3 -I script/pqz/test_set_ctx.py; python3 -I ../../pqz-core/nethermind/chain/genesis-hash.py --check;
+#                  python3 -I ../vectors/chainuid/gen_chain_uid.py --check; forge build src/pqchat/PqChatStore.sol test/forkcheck --extra-output evm.legacyAssembly --out "$T"/out;
 #                  script/forkcheck.py exec cancun test/forkcheck/cases.json, forkcheck.py control cancun, deploy_pqchatstore.py local (--out "$T"/out);
 #                  T=$(mktemp -d); forge build src --sizes --json > "$T"/sizes.json; python3 ../../scripts/size_gate.py "$T"/sizes.json size-baseline.json
 #   contract-<family>: smartcontracts/scripts/test.sh <family> (unit and in-process tests; localnet e2e stays local), toolchains as local:
@@ -31,16 +32,20 @@
 #                  (cd smartcontracts/ton && npm ci --ignore-scripts && npm run build); cargo test --test e2e_ton -- --ignored
 #   scaas-pqz-verifier: first cargo deny --locked check -D index-failure and cargo audit (its deny.toml, .cargo/audit.toml);
 #                  cargo tree --locked -e normal -i alloy-signer-local prints nothing (alloy's PrivateKeySigner dev-only);
-#                  cargo clippy --locked --all-targets -- -D warnings; cargo test --locked (tests/anvil.rs, opt-in, stays local)
+#                  cargo clippy --locked --all-targets -- -D warnings; cargo test --locked (tests/anvil.rs, opt-in, stays local);
+#                  cargo test --locked --no-default-features --features set-<set> --bins --lib --test service for each of the
+#                  four sets (cx B-7: the service suite at every set, not only its build)
 #   clients/scaas-rpc: first cargo deny --locked check -D index-failure and cargo audit (its deny.toml, .cargo/audit.toml); cargo test --locked --all-features; cargo clippy --locked --all-targets --all-features -- -D warnings;
 #                  cargo test --locked --features evm --test anvil -- --ignored (three anvils, foundry's);
 #                  cargo check --locked --target wasm32-unknown-unknown --no-default-features --features evm,node-client,arweave (compiles for
 #                  wasm32, not run); ! git grep -n 'tokio::time' -- src (no tokio timer in the crate, F18)
 #   pqz:           in pqz-core: params/sets/gen_set.py --all --check, pqzl/params/to_rust.py --check (generated files in sync);
-#                  sh gate-controls.sh (the gate scripts' negative controls, stubs only);
+#                  params/sets/ks_check.py --all (the headers' knowledge-soundness side conditions, per set);
+#                  scripts/test_retired_ids_check.py, scripts/retired_ids_check.py (no tracked copy of a retired proofSystemId);
+#                  sh gate-controls.sh (the gate scripts' and the set generator's negative controls, stubs only);
 #                  python3 -I nethermind/chain/check-provisional-ids.py (each provisional schedule's ids = PqzSetIds.cs);
 #                  at PQZ_SET n2304-kmax4096: pqzl/build.sh native, kat/check.py (KAT); pqzl/check_tbox_fixes.sh, sv/check_sv_fixes.sh;
-#                  ffi pqz-vectors --check, smartcontracts/vectors/pqz/pqz_kat.py --check, ffi/vectors/tamper.py; cargo test --release (stmt, pqzh/ligero, ffi);
+#                  ffi pqz-vectors --check, smartcontracts/vectors/pqz/pqz_kat.py --check, ffi/vectors/tamper.py; cargo test --release (stmt, pqzh/ligero, ffi); cargo test --release --doc (ffi, pqzl/rust: CLI-UAL-42, without hazmat);
 #                  fuzz smoke (fuzz/run.sh precompile, mutate, codec: 60 s each on the committed corpora)
 #   pqz-gate.yml:  a workflow of its own, not a job here (decisions ARCH-POS-26): pqz-core/gate.sh, every step, at the four sets,
 #                  on demand only (a push to pqz-gate/<name> or a manual run), a post-check no job needs and no merge waits for
@@ -397,6 +402,11 @@ jobs:
         if: matrix.set == 'n2304-kmax4096'
         run: |
           for t in script/test_*.py; do echo "## $t"; python3 "$t" || exit 1; done
+          # NET-ALL-22's other copies of the derivation, by name (the glob above is one level deep and stays so):
+          # e2e.set_ctx, genesis-hash.py's own formula against its pinned words, chain_uid.json against its generator
+          python3 -I script/pqz/test_set_ctx.py
+          python3 -I ../../pqz-core/nethermind/chain/genesis-hash.py --check
+          python3 -I ../vectors/chainuid/gen_chain_uid.py --check
           T="$RUNNER_TEMP"/forkcheck
           forge build src/pqchat/PqChatStore.sol test/forkcheck --extra-output evm.legacyAssembly --out "$T"/out --cache-path "$T"/cache
           python3 -I script/forkcheck.py exec cancun test/forkcheck/cases.json --out "$T"/out
@@ -675,6 +685,13 @@ jobs:
         run: cargo clippy --locked --all-targets -- -D warnings
       - name: cargo test
         run: cargo test --locked
+      # one build per parameter set (core-l0 CPZ-7): the service picks the set, pqz-ffi and pqz-offchain without their defaults;
+      # cx B-7: the binary, the unit tests and the service suite at each set
+      - name: cargo test at every set
+        run: |
+          for set in n2048-kmax1024 n2304-kmax4096 n2560-kmax16384 n2816-kmax65536; do
+            cargo test --locked --no-default-features --features "set-$set" --bins --lib --test service
+          done
 
   node:
     needs: changes
@@ -954,8 +971,12 @@ jobs:
         run: |
           scripts/vendor.sh install kat research
           scripts/vendor.sh check kat research
-      - name: generated files in sync (gen_set.py --all --check, to_rust.py --check)
-        run: python3 -I params/sets/gen_set.py --all --check && python3 -I pqzl/params/to_rust.py --check
+      - name: generated files in sync (gen_set.py --all --check, to_rust.py --check), ks_check.py --all
+        run: |
+          python3 -I params/sets/gen_set.py --all --check && python3 -I pqzl/params/to_rust.py --check
+          python3 -I params/sets/ks_check.py --all
+      - name: no tracked file holds a retired proofSystemId (retired_ids_check.py)
+        run: python3 -I ../scripts/test_retired_ids_check.py && python3 -I ../scripts/retired_ids_check.py
       - name: gate scripts fail on a failing check (gate-controls.sh)
         run: sh gate-controls.sh
       - name: provisional engine schedules carry their set's compiled-in ids (check-provisional-ids.py)
@@ -969,7 +990,7 @@ jobs:
         run: (cd pqzl && ./check_tbox_fixes.sh && sv/check_sv_fixes.sh)
       - name: pqz-vectors --check, pqz_kat.py --check, tamper
         run: |
-          (cd ffi && cargo build --release --features prove --bin pqz-vectors && target/release/pqz-vectors --check)
+          (cd ffi && cargo build --release --features prove,hazmat --bin pqz-vectors && target/release/pqz-vectors --check)
           python3 -I ../smartcontracts/vectors/pqz/pqz_kat.py --check
           (cd ffi && python3 -I vectors/tamper.py)
       - name: cargo test (pqz-stmt, Ligero, pqz-ffi)
@@ -977,6 +998,9 @@ jobs:
           (cd stmt && cargo test --release --features "set-$PQZ_SET")
           (cd pqzh/ligero && cargo test --release --features "set-$PQZ_SET")
           (cd ffi && cargo test --release --features prove,test-hooks -- --test-threads 2)
+          # CLI-UAL-42: the raw decryption is not nameable without hazmat (compile_fail doctests)
+          (cd ffi && cargo test --release --doc)
+          (cd pqzl/rust && cargo test --release --doc)
       - name: fuzz smoke (60 s per target, committed corpora)
         run: |
           sed -i 's/--offline //' fuzz/build.sh

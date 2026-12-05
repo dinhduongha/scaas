@@ -428,6 +428,37 @@ fn named_call_refuses_a_corrupted_leg_count() {
     }
 }
 
+/// core-l0 CZT-9: a multi payload of 0 or `MAX_RECIPIENTS + 1` legs, its length consistent with `M`, is refused by name
+/// (`1 ≤ M ≤ MAX_RECIPIENTS`, zether.rs); control: the vector's own count.
+#[test]
+fn named_call_refuses_a_leg_count_out_of_range() {
+    const P: usize = 128;
+    let v = vector();
+    for op in ["UAZetherTransfer", "UAZetherTransferCompact"] {
+        let good = named_req(&v, op, Value::Null);
+        assert!(
+            call("namedCall", &good.to_string()).is_ok(),
+            "{op} positive control"
+        );
+        let p = h(&good["payload"]);
+        let legs = usize::try_from(u64::from_be_bytes(p[136..144].try_into().unwrap())).unwrap();
+        let (head, end) = (176 + 3 * P, 176 + 3 * P + legs * 4 * P);
+        for m in [0, zether_prover::zether::MAX_RECIPIENTS + 1] {
+            let mut q = p[..head].to_vec();
+            for j in 0..m {
+                let l = head + (j % legs) * 4 * P;
+                q.extend_from_slice(&p[l..l + 4 * P]);
+            }
+            q.extend_from_slice(&p[end..]);
+            q[136..144].copy_from_slice(&(m as u64).to_be_bytes());
+            let mut r = good.clone();
+            r["payload"] = json!(format!("0x{}", hex::encode(&q)));
+            let e = call("namedCall", &r.to_string()).err().unwrap_or_default();
+            assert!(e.contains("not a multi transfer's"), "{op} M = {m}: {e:?}");
+        }
+    }
+}
+
 /// A derived subject (R35): `from` any `bytes32` id, signed by its own record's key through `requireAuthorized`; the digest is
 /// `typedDigest`'s over the same message, and differs from the native row's. `from` as a 20-byte address is refused.
 #[test]

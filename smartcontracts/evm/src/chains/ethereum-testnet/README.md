@@ -1,7 +1,7 @@
 # Ethereum Sepolia (`ethereum-testnet`)
 
-Public EVM testnet. Row `ethereum-testnet` of [`chain-uids.json`](../../../chain-uids.json): chain id **11155111**, chain_uid
-`0x25a5cc106eea7138acab33231d7160d69cb777ee0c2c553fcddf5138993e6dd9`, network `testnet`. A chain is (chainId, chain_uid) (NET-ALL-22).
+Public EVM testnet. Row `ethereum-testnet` of [`chain-uids.json`](../../../chain-uids.json): chain id **11155111**, genesis hash
+`0x25a5cc106eea7138acab33231d7160d69cb777ee0c2c553fcddf5138993e6dd9`, chain_uid `0x5bf8e4692b2facb0e46d8be6e0cd44d0de091de5402a0dc25df5891286bd1198` (derived, NET-ALL-22), network `testnet`.
 
 **EVM tier** ([NET-EVM-20](../../../../../docs/networks/evm.md#NET-EVM-20), owner 2026-11-26): **Tier 1: supports Glamsterdam.** Amsterdam since its fork: runtime 65,536 B and init 131,072 B measured, block 199.8 M; the contract set deploys today.
 

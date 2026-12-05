@@ -70,13 +70,15 @@ clones of one implementation share the name; replay safety comes from `verifying
 chain-bound non-EIP-712 digest** (owner). Every domain is `(name, version, chainId, verifyingContract, salt =
 chain_uid)` and `eip712Domain()` returns fields `0x1f`; one helper, `SaltedEIP712` (OpenZeppelin `EIP712` has no salt),
 serves every contract and rebuilds the separator whenever `address(this)` differs from the cached one (clones share
-the implementation's immutables). `chain_uid` is the chain's genesis block hash as its RPC reports it
-([NET-ALL-22](../networks/README.md#NET-ALL-22)). Where it comes from:
+the implementation's immutables). `chain_uid` is the chain's word of [NET-ALL-22](../networks/README.md#NET-ALL-22),
+`keccak256("scaas.chain-uid.v1" ‖ genesisHash ‖ uint256(chainId))` (Change 2026-12-02, owner; **BUILT** by plan `2026-12-02-chain-uid-derived` T1–T4; Solidity helper `ChainUid.derive` in
+`src/common/ChainUid.sol`). Digest
+formulas do not change, only the word's value. Where it comes from:
 
 | Contract | Source of `chain_uid` |
 |---|---|
 | every factory-made contract (token kinds, `SCaaSDex`, generic classes such as `PqChat`) | the **clone's own code**: the factory appends the instance's `ChainEnv` to it and the code reads it by `EXTCODECOPY` on every use, no cache, never an immutable; the implementation reads an all-zero env and signs nothing (`ChainUidZero`) ([CTR-TOK-29](token-wrappers.md#CTR-TOK-29); BUILT, T71–T72) |
-| `OpenFactory` | set once by `configureChain`, equal to the genesis hash whenever the EVM can prove it; every creation checks the clone's `chainUid()` after `initialize` ([CTR-TOK-03](token-wrappers.md#CTR-TOK-03)) |
+| `OpenFactory` | set once by `configureChain`, equal to `ChainUid.derive(genesis hash, block.chainid)` whenever the EVM can prove the genesis hash (`BLOCKHASH(0)`, EIP-2935; BUILT 2026-12-02); every creation checks the clone's `chainUid()` after `initialize` ([CTR-TOK-03](token-wrappers.md#CTR-TOK-03)) |
 | `SmartKeyAccount` | the factory's constructor argument, passed to `new SmartKeyAccount(chainUid)` |
 | `MandateWallet`, `HederaMandateWallet` | constructor argument from the chain profile; the node checks it before relaying for that wallet |
 | `SCaaSDexV1` (legacy) | none (its domain is unsalted; constructor `(admin)`) |
@@ -84,8 +86,8 @@ the implementation's immutables). `chain_uid` is the chain's genesis block hash 
 | `UARegistry` | constructor immutable ([CTR-UA-07](accounts.md#CTR-UA-07)) |
 | any later contract with a signature (tender, asset suite) | the same helper, constructor argument |
 
-The deploy script reads the genesis hash from the RPC; the deploy gate and the node, at chain activation and every
-start, require each contract's `chainUid()` = the RPC's genesis hash = the chain profile, and refuse a mismatch (the node
+The deploy script derives the word from the RPC's block 0 and chain id; the deploy gate and the node, at chain activation and every
+start, require each contract's `chainUid()` = that derived word = the chain profile (BUILT 2026-12-02), and refuse a mismatch (the node
 also refuses to relay for a wallet or account whose `chainUid()` differs). A contract cannot read its own genesis hash
 after block 256, so this is checked off chain. A wrong value makes correct signatures fail; it is unsafe only if it
 equals **another** chain's `chain_uid`, which the per-contract check against the RPC excludes. Signing clients fill
@@ -94,13 +96,15 @@ MetaMask sign the domain they are given and check only `chainId`, and clientkeys
 profile.
 
 What protects is the contract: on chain B the digest uses B's `chain_uid`, so a signature for chain A reverts
-there, whichever wallet produced it. **Limit:** a genesis hash separates chains with different genesis blocks that
-share a chain id (another network on the SCaaS testnet, a private chain re-created with a new genesis). It does not separate two
-branches of a fork (they share genesis) nor a PoA chain re-created from the **same** genesis file. The second is closed
+there, whichever wallet produced it. **Limit:** `chain_uid` separates chains that differ in genesis block or in chain id (another network on the SCaaS
+testnet, a private chain re-created with a new genesis, Ethereum and ETC). It does not separate two
+branches of a fork (they share genesis and chain id) nor a PoA chain re-created from the **same** genesis file under the same
+chain id; and a contract keeps the word it was deployed with, so a fork that changes its chain id and keeps its state is a
+residual of its own ([NET-ALL-25](../networks/README.md#NET-ALL-25)). The second is closed
 by the deploy gate: every private chain's genesis carries a unique `extraData` nonce, and a genesis hash already
 present in any chain profile is refused. The first is ruled by the owner: a fork of a chain we run is a **new chain** —
 new chain id and `chain_key` — enforced by the deploy gate; on public chains, where a fork without a chain-id change
-replays on both branches, it is a documented residual. On Hedera `chain_uid` is the relay's block-0 hash, fixed only
+replays on both branches, it is a documented residual. On Hedera the genesis input is the relay's block-0 hash, fixed only
 after the Hedera profile confirms it is stable across mirror-node and relay restarts. **Transitional (BUILT):** only
 the UA registry design carries the salt; built token, wallet, account and DEX domains have none.
 
@@ -236,8 +240,10 @@ owner/admin is a Safe from the first block, and deployer keys come from a hardwa
 (BUILT, P1e):** every contract is deployed by `new X{salt: DEPLOY_SALT}` through forge's deterministic deployer (default
 salt `keccak256("scaas.deploy.v1")`; a re-run on the same chain collides, so a new version needs a new salt), the script
 stops without the deployer and checks `chainUid()` of the token factory, of the `NORMAL` implementation and of the `SCaaSDex` implementation against `chain_uid` (the v1 contracts have no
-`chainUid()`; controller ruling, pending the owner). `CHAIN_UID`, when set, must equal the RPC's block 0 hash (read at any head
-by rolling to block 1), else the script stops; unset it defaults to that hash.
+`chainUid()`; controller ruling, pending the owner). The script reads the RPC's block 0 hash (at any head by
+rolling to block 1), refuses a zero block 0 before deriving, and derives the word from that hash and the chain id; `CHAIN_UID`,
+when set, must equal the derived word, else the script stops; unset it defaults to that word (BUILT 2026-12-02,
+[CTR-GEN-05](#CTR-GEN-05)).
 
 The script creates `deployments/` itself. It deploys `OpenFactory` with `NormalToken` as version 1 of `NORMAL` (`WrappedToken` is over
 EIP-170 and waits for the size work) and, for the node until P5, the v1 line: `OpenFactoryV1` with `MetaToken` (version 1

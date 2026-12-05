@@ -1,6 +1,6 @@
 {
  "file": "cbd.json",
- "description": "CBD_eta samples of the C core's KeyGen / Enc streams (pq-zether.md 4.2): stream = the SHAKE256 input (tag || seed || be4(ctr)); bits LSB-first; a sample = (sum of eta bits) - (sum of the next eta bits) from bit_offset. KeyGen: s (CBD_1, 2560) then e (CBD_20, 2560); Enc (3 recipients): r, e1, then e2_j (16 each).",
+ "description": "CBD_eta samples of the C core's KeyGen / Enc streams (pq-zero-knowledge.md 4.2): stream = the SHAKE256 input (tag || seed || be4(ctr)); bits LSB-first; a sample = (sum of eta bits) - (sum of the next eta bits) from bit_offset. KeyGen: s (CBD_1, 2560) then e (CBD_20, 2560); Enc (3 recipients): r, e1, then e2_j (16 each).",
  "generator": "pqz-core/ffi src/bin/pqz-vectors.rs, P6e Task 11",
  "rows": [
   {

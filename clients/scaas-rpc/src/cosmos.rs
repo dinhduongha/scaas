@@ -4,6 +4,14 @@
 //! give each answer's status and JSON for the caller's classes (a smart query's error, a refused simulate, a broadcast's code).
 //! The failover of `build`'s reads runs over the REST gateways: their identity is `node_info`'s network (the chain id), their
 //! head the latest block's height. Protobuf, events and the transaction classes are the caller's to read.
+//!
+//! The chain's identity (chain-uid-derived T7b, NET-ALL-22): set with [`Cosmos::with_genesis`] (the SDK's chain profile; the
+//! node sets none), each list also compares the hash of the block at the chain's `initial_height` (never an assumed 1), CometBFT
+//! `block?height=` in hex and REST `blocks/<height>` in base64, as 32 bytes. An endpoint whose error answer states that the
+//! block is below its lowest height (`height <h> is not available, lowest height is <b>`, `b > h`: CometBFT's `error.data`, the
+//! gateway's `message` with `code` 2) is this chain by its chain id, the chain profile constant (CLI-RPC-03); one whose head is
+//! below `initial_height` (CometBFT `status`, the gateway's `code` 3 and its latest block) is another chain; any other answer or
+//! failure of the read leaves the identity unread (asked again).
 use crate::family::{Client, FamilyError, ANSWER_MAX};
 use crate::pool::{BlockChoice, Probe};
 use crate::{EndpointFailure, FailureKind};
@@ -20,6 +28,8 @@ pub struct Cosmos {
 pub struct Rest {
     pub client: Client,
     chain_id: String,
+    /// the chain's first block: its height (`initial_height`) and its hash, when configured
+    genesis: Option<(u64, [u8; 32])>,
 }
 
 impl Cosmos {
@@ -29,8 +39,15 @@ impl Cosmos {
             rest: Rest {
                 client: rest,
                 chain_id: chain_id.into(),
+                genesis: None,
             },
         }
+    }
+
+    /// The chain's identity on both lists: the hash of its first block, at `initial_height` (chain-uid-derived T7b).
+    pub fn with_genesis(mut self, initial_height: u64, hash: [u8; 32]) -> Self {
+        self.rest.genesis = Some((initial_height, hash));
+        self
     }
 
     /// CometBFT RPC `path` (with its query) on endpoint `i`: its `result`; a status other than 200 or an `error` member is
@@ -155,12 +172,40 @@ impl Probe for Rest {
     async fn same_chain(&self, i: usize, _: Option<Instant>) -> Result<bool, EndpointFailure> {
         let v = self.ok(i, NODE_INFO, FailureKind::IdentityUnread).await?;
         match v["default_node_info"]["network"].as_str() {
-            Some(n) => Ok(n == self.chain_id),
-            None => Err(EndpointFailure::new(
+            Some(n) if n != self.chain_id => return Ok(false),
+            Some(_) => {}
+            None => {
+                return Err(EndpointFailure::new(
+                    i,
+                    FailureKind::IdentityUnread,
+                    "node_info without default_node_info.network",
+                ))
+            }
+        }
+        let Some((h, want)) = self.genesis else {
+            return Ok(true);
+        };
+        let path = format!("/cosmos/base/tendermint/v1beta1/blocks/{h}");
+        match json_at(&self.client, i, reqwest::Method::GET, &path, None, None).await {
+            Ok((200..=299, v)) => {
+                use base64::Engine as _;
+                let got = v["block_id"]["hash"]
+                    .as_str()
+                    .and_then(|s| base64::engine::general_purpose::STANDARD.decode(s).ok());
+                first_block(i, got, &want)
+            }
+            // the block is below the gateway's lowest height (a pruned gateway): the chain id, the chain profile constant
+            Ok((_, v)) if v["code"] == 2 && pruned(&v["message"], h) => Ok(true),
+            // above the gateway's head, and its head below the first block: not this chain (CLI-RPC-03)
+            Ok((_, v)) if v["code"] == 3 && self.head(i, None).await.is_ok_and(|n| n < h) => {
+                Ok(false)
+            }
+            Ok((s, _)) => Err(EndpointFailure::new(
                 i,
                 FailureKind::IdentityUnread,
-                "node_info without default_node_info.network",
+                &format!("{path}: HTTP {s}"),
             )),
+            Err(e) => Err(comet_unread(i, e)),
         }
     }
     /// The latest block's height.
@@ -212,12 +257,41 @@ impl Probe for Cosmos {
             .await
             .map_err(|e| comet_unread(i, e))?;
         match s["node_info"]["network"].as_str() {
-            Some(n) => Ok(n == self.rest.chain_id),
-            None => Err(EndpointFailure::new(
+            Some(n) if n != self.rest.chain_id => return Ok(false),
+            Some(_) => {}
+            None => {
+                return Err(EndpointFailure::new(
+                    i,
+                    FailureKind::IdentityUnread,
+                    "status without node_info.network",
+                ))
+            }
+        }
+        let Some((h, want)) = self.rest.genesis else {
+            return Ok(true);
+        };
+        match self.comet(i, &format!("block?height={h}")).await {
+            Ok(b) => {
+                let got = b["block_id"]["hash"].as_str().and_then(unhex);
+                first_block(i, got, &want)
+            }
+            // the block is below the node's lowest height (a pruned node): the chain id, the chain profile constant
+            Err(FamilyError::Rpc { error, .. }) if pruned(&error["data"], h) => Ok(true),
+            // the node's head is below the first block: not this chain (CLI-RPC-03)
+            Err(FamilyError::Rpc { .. })
+                if s["sync_info"]["latest_block_height"]
+                    .as_str()
+                    .and_then(|n| n.parse::<u64>().ok())
+                    .is_some_and(|n| 0 < n && n < h) =>
+            {
+                Ok(false)
+            }
+            Err(FamilyError::Rpc { method, .. }) => Err(EndpointFailure::new(
                 i,
                 FailureKind::IdentityUnread,
-                "status without node_info.network",
+                &format!("{method}: no block, and no statement that it is pruned"),
             )),
+            Err(e) => Err(comet_unread(i, e)),
         }
     }
     async fn head(&self, i: usize, _: Option<Instant>) -> Result<u64, EndpointFailure> {
@@ -257,6 +331,39 @@ impl Probe for Cosmos {
                 EndpointFailure::new(i, FailureKind::AnswerMalformed, "a block without hash")
             })
     }
+}
+
+/// The first block's hash an endpoint served (`None`: absent or not decoded) against the configured one: exactly 32 bytes,
+/// else the endpoint's malformed answer.
+fn first_block(i: usize, got: Option<Vec<u8>>, want: &[u8; 32]) -> Result<bool, EndpointFailure> {
+    match got {
+        Some(g) if g.len() == 32 => Ok(g == want),
+        _ => Err(EndpointFailure::new(
+            i,
+            FailureKind::AnswerMalformed,
+            "a first block without a 32-byte hash",
+        )),
+    }
+}
+
+/// `text` is exactly the pruned statement for height `h`: `height {h} is not available, lowest height is {b}` with `b > h`
+/// (CometBFT's text, which the gateway passes through).
+fn pruned(text: &Value, h: u64) -> bool {
+    text.as_str()
+        .and_then(|t| t.strip_prefix(&format!("height {h} is not available, lowest height is ")))
+        .and_then(|b| b.parse::<u64>().ok())
+        .is_some_and(|b| b > h)
+}
+
+/// Hex (either case, no prefix) to bytes, else `None`.
+fn unhex(s: &str) -> Option<Vec<u8>> {
+    if !s.len().is_multiple_of(2) {
+        return None;
+    }
+    (0..s.len())
+        .step_by(2)
+        .map(|j| u8::from_str_radix(s.get(j..j + 2)?, 16).ok())
+        .collect()
 }
 
 /// A CometBFT error as the pool's endpoint failure.

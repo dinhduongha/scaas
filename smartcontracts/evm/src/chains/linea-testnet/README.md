@@ -1,7 +1,7 @@
 # Linea Sepolia (`linea-testnet`)
 
-Public EVM testnet. Row `linea-testnet` of [`chain-uids.json`](../../../chain-uids.json): chain id **59141**, chain_uid
-`0x65a64c825d7c13ce1bf077801d0b6b2a89853e19e4a89a5433d7d85d2102a20b`, network `testnet`. A chain is (chainId, chain_uid) (NET-ALL-22).
+Public EVM testnet. Row `linea-testnet` of [`chain-uids.json`](../../../chain-uids.json): chain id **59141**, genesis hash
+`0x65a64c825d7c13ce1bf077801d0b6b2a89853e19e4a89a5433d7d85d2102a20b`, chain_uid `0x638977949f9d2ed4f0cfb1ea7ec168fd7b25662a4d7e27155c15a000765f5c9c` (derived, NET-ALL-22), network `testnet`.
 
 **EVM tier** ([NET-EVM-20](../../../../../docs/networks/evm.md#NET-EVM-20), owner 2026-11-26): Tier 2: deployable once the chain raises its code size. Block 2,000 M, every kind fits; `osaka`, runtime 24,576 B (controller classification, owner may move it).
 

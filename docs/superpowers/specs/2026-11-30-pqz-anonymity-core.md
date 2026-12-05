@@ -52,7 +52,9 @@ one-block level, ≈ 183 bits). Tags and uses (`π` = PQP-6; every field word `<
 
 | Tag | Mode | Name | Input (words) | `dom` | Permutations |
 |---|---|---|---|---|---|
-| 3 | sponge | address `a = H_3(nk)` | `nk` (8) | 0: one static address serves every pool | 1 |
+| 13 | sponge | spend image `ak = H_13(ask)` (`ask` the spend secret) | `ask` (8) | 0 | 1 |
+| 14 | tagged compression | incoming view value `o = C_14(ak, nk)` | 8 + 8 | 0 | 1 |
+| 3 | tagged compression | address `a_k = C_3(o, d_k)` (`d_k` the address's diversifier) | 8 + 8 | 0: one static address serves every pool | 1 |
 | 7 | tagged compression | precommitment `p = C_7(a, ρ)` | 8 + 8 | `π` | 1 |
 | 1 | sponge | leaf `cm = H_1(v_lo, v_hi, β, label, p)` | 19 | `π` | 3 |
 | 10 | tagged compression | nullifier, `LINEAGE`: `nf = C_10(ρ, nk)` (the shift on `nk`) | 8 + 8 | `π` with the leaf index added to word 0 | 1 |
@@ -60,13 +62,166 @@ one-block level, ≈ 183 bits). Tags and uses (`π` = PQP-6; every field word `<
 | 6 | sponge | label `H_6(depositNo)` | 1 (`< 2^32`) | `π` | 1 |
 | 5 | sponge | association leaf `H_5(label)` | 8 | `π` | 1 |
 | 4 | sponge | amount commitment `c_w = H_4(w_lo, w_hi, ρ_w)` (step A) | 10 | `π` | 2 |
-| 8 | sponge | `CREATOR` secret chain `ρ_next = H_8(ρ)` | 8 | `π` | 1 |
+| 8 | sponge | `CREATOR` secret chain `ρ_next = H_8(ρ)` | 8 | `π`; on a first pass `π` with the salt's two words added to words 0, 1 (PQP-33, Codex C-1) | 1 |
 | 9 | tagged compression | `CREATOR` value pad `C_9(ρ′, nf)`, first two words | 8 + 8 | `π` with the salt's two words added to words 0, 1 | 1 |
 | 11 | tagged compression | step-1 commitment `c = C_11(p, (β, 0^7))` | 8 + 8 | `π` | 1 |
 | 12 | tagged compression | the auditor link's commitment `cl = C_12(ρ_l, (n, 0^7))` (PQP-36) | 8 + 8 | `π` | 1 |
 
+**The key chain** (owner 2026-12-02, ARCH-POS-31 Change: watch-only option O4 of
+[2026-12-02-pool-watch-only.md](../../research/2026-12-02-pool-watch-only.md)): `ask` (the spend secret) → `ak =
+H_13(ask)` → `o = C_14(ak, nk)` → `a_k = C_3(o, d_k)`, with one `nk` per UA and controlling seed (an `msig` or a
+group-key UA has one per member or participant seed that builds its deposits and versions; Codex T-2) and one
+diversifier `d_k` per address (PQP-90 derives them); three tiers, each a scoped handle of PQP-126.
+
+**What each tier holds** (Codex L0 R-4 … R-7, controller call 118, its material rule kept; its consequence table
+withdrawn by the owner 2026-12-02, option a). The material, by scope: **incoming**: `o` per hash instance, the address
+seed (`ivkSeed`: `d_0` and every `ivkSeed_v`, `d_k` and `a_k` of the versions made from it; or `ivkSeed_v` for one
+version: that version's `d_k` and `a_k` only) and the family-2 payment KEM seeds of its scope (the root, or one
+version's seed); **full**: adds `ak` and `nk` per hash instance and `fvkSeed`'s other derivations (own deposits' `ρ`,
+change `ρ′`, `seed_out`, the pads, the creator memo key; PQP-90); **spend** (the complete spend handle): the BIP-39 seed
+for the UA, so `poolSeed` (its own branch: `ask`, `ρ_w`, `ρ_l`, the link seed; below it `fvkSeed`, below that
+`ivkSeed` and every `ivkSeed_v`) and the payment KEM root, a sibling of `poolSeed` derived from the BIP-39 seed (ZAP-54's
+path), never below it (Codex S-5, Fable F8-7); on an `msig` or a group-key UA (MuSig2, FROST, `bls12381-multi`) every
+tier is the exporting member's or participant's seed's, and what it covers follows the role of that seed (Codex U-5,
+controller call 148): a deposit's reconstruction (its `ρ`, creator memo and outgoing record) the seed that built it, a
+delivery's opening the seed whose payment KEM version it was sealed to, a line's traversal the seed that holds
+its nullifier secret: under `LINEAGE` the note owner's `nk`, under `CREATOR` the current note's `ρ` (its builder and
+each holder of its delivery or opening), continuing to a successor only when that successor's `ρ′` can be derived (a
+chained `H_8(ρ)`) or its opening is held (a free `ρ′` comes from the spender's `fvkSeed`; Codex V-3, controller call
+157); so a deposit member B builds on a request member A issued is B's outgoing deposit and A's received note,
+which A's keys open and follow (PQP-90; Codex T-2).
+**Any inference from the tier's material plus public chain data and the deliveries and openings it can decrypt is
+possible; the spec claims nothing further.** The owner-ruled limits stand as the overview's ruling 17 states them:
+under `CREATOR` an incoming key sees the received lines (review F-1), a per-version key covers only the pools of its
+version (review Z-1), and a pool dedicated late only from the dedication point. A `C1` ragequit proves no key, only
+the note's opening `(v, β, a, ρ)` (its execution: G6 below). **The API refuses** (handle restrictions, which bind this API and not an exported key's bytes): every view
+handle refuses proving and signing (`AnonTierRefused`), an incoming handle returns no nullifier and no `ρ`, and no
+handle exports above its tier (PQP-126). **The witness's sources** (Codex S-5): `ask` from `poolSeed`; `nk` from
+`fvkSeed`; `d_0` (an own deposit's address) from the unversioned `ivkSeed`; `d_k` (`k ≥ 1`) from `ivkSeed_v` of the
+version the address was issued under. The opening, field by field (Codex T-1): an own deposit's `ρ` from `fvkSeed`'s
+deposit row; a free change's `ρ′` (`LINEAGE`, and a `CREATOR` change kept from a `β = 0` note) from `fvkSeed`'s change
+row over the spent `nf ‖ salt`; a chained `ρ′ = H_8(ρ)` (a `CREATOR` note with `β = 1`, or a change passed, its first
+pass under the build's salt, PQP-33) from the spent note's `ρ`, whatever that `ρ`'s source; a change's address the
+spent note's own, with its actual diversifier (a kept successor of a received note keeps the receiving `d_k`), a passed
+change's `a′` from the payee's request when the payer builds it and from its creator memo when recovered (Codex U-6,
+controller call 149); a received note's opening from its authenticated delivery (opened with its
+version's payment KEM seed, below the KEM root; PQP-81) or an imported opening (PQP-92), its `ρ` chosen by its sender;
+an own hidden deposit's original `v` from the step-1 transfer recovery (PQP-91, by `seed_enc`), a public deposit's from
+its denomination, a change value from its spend (`v − w − fee − feeB − feeL`, PQP-91).
+
+**Guarantees** (owner 2026-12-02, recorded with call 118's withdrawn tables): what a tier **cannot compute** from
+its material, each naming the secret it rests on; computability only, never a claim about what a holder learns from
+public data. **Assumptions**, stated once for G1–G6 (controller call 142; Codex U-10): (A1) the BIP-39 seed has full
+entropy (a seed of less entropy lowers every bound, the overview's §12); (A2) every derivation branch from the BIP-39
+seed is a labelled derivation whose outputs are one-way and mutually separated: `poolSeed` and the spend values on its
+own branch (`ask`, `ρ_w`, `ρ_l`, the link seed), `fvkSeed`, `ivkSeed`, each `ivkSeed_v`, the payment KEM root and each
+version's seed (labelled HKDF-SHA256, PQP-90, ZAP-54's path), and the UA's signing keys (their own derivation paths):
+any set of outputs gives no output not derived below it (no parent, no sibling, no signing key); (A3) the
+permutation is a PRF in a secret input and one-way in each tag the key chain and the pending commitments use (`ak = H_13(ask)`
+gives no `ask`, `o = C_14(ak, nk)` neither `ak` nor `nk`; `H_4` and `C_12` no opening of `cw` or `linkCommit` without
+`ρ_w` / `ρ_l`; hash note §3.3; Fable F11-3); (A4) the hybrid KEM and its AEAD are IND-CCA (PQP-81); (A5)
+the relations are knowledge-sound (PQZH, the overview's §12): from any prover that produces a fresh accepted proof (one made with no honest proof as input) a
+witness meeting every constraint can be extracted, so producing one requires knowing that witness; and the stored leaf
+and the pending `cw` and `linkCommit` are binding (hash note §3.3): no second opening of one honestly generated value
+is computable (Codex V-1, controller call 155); and the tree node `C` (PQP-11) is collision resistant (hash note
+§3.3), so an accepted root binds the leaf at each path index: a leaf and path extracted under a statement's root are
+the stored leaf of that index (Codex AB-3, controller call 240); and tags 3 and 14 are collision resistant (hash note §3.3; review
+F-2), so an address has one computable `(ak, nk, d_k)`: a witness extracted for an honest note's `a` carries its `ak`
+(Fable FP-2, controller call 258); and the honest proofs are honest-verifier zero-knowledge (PQZH's
+Ligero with fresh randomness, PQP-52): an honest proof's transcript reveals nothing of its witness beyond its statement
+(Codex W-17, controller call 189); (A6, **UNAUDITED**, an assumption the next AI audit round must examine,
+[ARCH-POS-14](../../decisions.md#ARCH-POS-14)) PQZH's Ligero under the pool transcript, the proof system of every
+pool relation of PQP-41's table (no pool op uses PQZL), is simulation-extractable in the classical random-oracle model
+with `op`, the length and the whole statement absorbed in its transcript (PQP-52). The scope is by rule, not by a
+list: every pool op whose entry verifies a pool proof (PQP-41's table); the proof is the witness holder's
+authorization of that attempt, alone (ops 8–11 and 14; op 8's unsigned completion binds its `validUntilBlock` only
+through `ctx`, PQP-21) or beside the depositor's `poolAuth` (op 12, PQP-30) (Codex AC-2, Fable F14-1). Each statement
+carries `ctx`, the typed digest of that entry's own PQP-109 struct: `ctx` binds that struct's fields, which differ per
+entry, and the statement binds the state-supplied inputs and its other public words (Codex AC-5). From a prover that has seen honest proofs, a witness is extracted for any accepted (statement, proof)
+pair not among them. So observing proofs gives a party that holds no witness for a different statement (a relayer, a
+front-runner, a view-key holder) no way to authorize that statement. Two cases are outside it: resubmitting an
+observed pair unchanged is no new pair (the nullifier and the entry's own checks decide it), and a party that holds a
+witness of its own (the owner; under `C1` a holder of the note's opening, for a ragequit under any `ctx`) proves its
+own statements, which is its authority, not malleability: G6's depositor authorization governs that case (Codex
+AC-1). **The model:** classical, as PQZH's 128-bit figure in the random-oracle model (the PQZH threat model's T10,
+`docs/contracts/pq-zero-knowledge.md`); T10 assumes quantum-ROM soundness, which does not by itself give simulation
+extractability, so against a quantum observer G1's observer clause and the relayer rule need simulation
+extractability in the quantum random-oracle model as well, UNAUDITED and part of the same audit item; nothing here
+claims more than T10 (Codex AC-3). No published result is cited for either: both are to be established by the audit.
+Under A6, G1 holds also for an observer of earlier honest proofs, and the overview's relayer rule (refuse or delay,
+never redirect) rests on A6 (Fable F13-1, controller calls 266, 267, 275–277, 279). Each
+guarantee's tests are what exercises it: each can fail on the defect it names; none proves the guarantee.
+
+- **G1** No view key computes a withdraw proof, a step B, a link proof or a `C0` ragequit proof against the honestly
+  generated note or pending commitment it targets, and none signs, from its key material and public state (A1–A5)
+  and, having observed honest proofs, under A6 (it holds no witness for the statement it targets). The secret per proof: the withdraws and the `C0`
+  ragequit, `ask` (A5 binds the key chain, A3 keeps `ask` behind `ak`, A2 keeps it out of every view tier's material); a step B, an opening `(w, ρ_w)` of the pending `cw = H_4(w, ρ_w)`; a
+  link, an opening `(n, ρ_l)` of the pending `linkCommit = C_12(ρ_l, (n, 0^7))` (op 14 accepts any encryption
+  randomness within op 1's bounds, so its secret is that opening, not the link seed; Codex U-11): finding either
+  opening without `ρ_w` or `ρ_l` is hard (A3), and both are `poolSeed`'s outputs (A2); signing, the signing keys (A2).
+  Exercised by: the wrong-`ask` witnesses (a complete witness with a wrong `ask` and the correct `ak`, refused by the
+  intact circuit) and their single-edge mutants at every variant that proves the chain: `cheat_ak` (the L0/L1 plan's
+  Task 10), `cheat_c1_ak` (Task 11, mutant `c-drop-ak`; Codex T-15, Fable F9-1), `cheat_h_ak` (Task 13),
+  `cheat_rq_ak` (Task 14); the rest of the chain by its `ivk` and address bindings (`cheat_ivk`, `cheat_addr` and
+  their mutants `w-drop-ivk`, `w-drop-addr`, `c-drop-ivk`, `c-drop-addr`, `h-drop-ivk`, `h-drop-addr`, `rq-drop-ivk`,
+  `rq-drop-addr`); the openings where the commitments are made (`cheat_cw`, `cheat_link_commit`, Task 10, mutants
+  `w-drop-cw`, `w-drop-link-commit`) and where they are opened (`cheat_noteout_cw`, Task 13, `no-drop-cw`; op 14's
+  `cheat_link_commit`, Task 14, `ln-drop-commit`; Codex U-11, Fable F9-2); the spend branch's and the signing keys'
+  absence by G2's field test.
+- **G2** No tier computes a higher tier's key: an incoming key no `nk`, `ak` or `ask`, a full key no `ask`. The secret:
+  `nk` and `fvkSeed` (outputs beside and above the incoming material, A2), `ak` behind `o` (A3), `ask` (`poolSeed`'s
+  output, a sibling of `fvkSeed`, A2; behind `ak`, A3). Exercised by (new): `view_key_fields_by_tier` (Codex T-11,
+  Fable F9-3): the exact serialized fields of PQP-126's three exportable forms, shared incoming (scope 0), per-version
+  incoming (scope 1: `ivkSeed_v` and that version's KEM seed, never `ivkSeed` or the KEM root) and full, each field
+  equal to its value computed independently from the derivation rows and none a value of a higher tier or scope, the
+  spend branch or a signing key; the spend handle, which has no wire form, issues each form and is the positive control
+  (§15 of the overview; PQP-115's L3 tests of the view keys).
+- **G3** A per-version incoming key computes neither the root `ivkSeed`, the KEM root nor another version's
+  `ivkSeed_v` or KEM seed. The secret: those parent and sibling outputs (A2; review Z-1, Codex T-12). Exercised by:
+  the address derivation and the KEM opening checked independently, each with a same-version control: the derivation
+  and cross-version address rows (one `k` under two versions gives two addresses; a version-`v` handle rebuilds its own
+  `a_k` and no other version's), and the delivery rows (a per-version key opens its own version's delivery and nothing
+  delivered under another; the shared key opens both); G2's field test at scope 1; §15's scope test.
+- **G4** Under `LINEAGE` an observer lacking the note owner's `nk`, an incoming key's holder among them, cannot
+  predict the nullifier `C_10(ρ, nk)` of a note, even holding its `ρ`. The secret: `nk` (A3, the PRF in `nk`; G2: not
+  computable from the incoming material); a wallet follows a `LINEAGE` line only with its owner's `nk` (PQP-91).
+  Public data may still show a spend (the overview's §12 list). Exercised by: §15's `LINEAGE` expected-nullifier rows
+  with only `nk` varied (pool, index and `ρ` fixed), each beside the row recomputed with the original `nk` as the
+  equality control (Codex U-9), so an implementation that ignores `nk` fails the varied row; `cheat_nf_nk` (Task 10),
+  `cheat_h_nf_nk` (Task 13), `cheat_rq_nf_nk` (Task 14) and their mutants (the nullifier takes the chain's `nk`).
+- **G5** An observer holding no key of the UA, one capability at a time (Codex U-8): it cannot link two bare address
+  values of one UA (the secret: `o` and the address seeds, A3, A2; a payment request names its recipient UA by design,
+  PQP-92, so requests, off-chain or published, PQP-80, link the addresses they carry); it cannot read a delivery it did not build (the
+  secret: the payment KEM seed of its version, A4, A2); and under `CREATOR` an observer lacking a note's `ρ` and every
+  material from which it follows (the line creator's `fvkSeed`; a delivery or opening of that note or of an earlier
+  note of its `H_8` chain; a key that opens such a delivery) cannot predict the note's nullifier `H_2(ρ)` (the secret:
+  `ρ`, A3); one handed `ρ` alone computes it. `LINEAGE` nullifiers are G4's. Exercised by: the derivation rows' two
+  addresses `k = 1, 2` of one UA from distinct `d_k`, beside the control that one `d_k` gives one address; the delivery
+  rows' malformed forms and a delivery opened under another version's seed, each dropped, the honest delivery opened
+  (PQP-119); §15's `CREATOR` expected-nullifier rows with only `ρ` varied (pool and index fixed), each beside the row
+  recomputed with the original `ρ` as the equality control (Codex U-9); the PRF assumption itself has no test that
+  could fail and rests on the hash review (PQP-10).
+- **G6** No ragequit executes without the depositor's authorization: PQP-30 checks `poolAuth` by the deposit
+  record's depositor (`AuthRejected()`). The secret: satisfying the recorded depositor UA's authorization policy, its
+  required quorum included (the accepted signers' weight reaches the recorded threshold, CTR-UA-36; A2, and each
+  signature scheme's unforgeability; Codex W-3, controller call 175), with that contract check (Codex V-2, controller call 156). Exercised by: §15's ragequit authorization tests, the cooperative `C0`
+  exit and a `C1` ragequit proof from an incoming opening, each refused without the depositor's `poolAuth` and
+  accepted with it, and the mutant dropping the check, killed by them.
+
+**Known disclosures (examples, not exhaustive):** the overview's list (§12).
+
+Tag 3's sponge `H_3(nk)` is retired; tag 3 is now a tagged
+compression only, so no tag is both. Each use needs preimage resistance (`ak` reveals no `ask`, `o` no `nk`) and the
+pseudorandomness of the permutation with a secret input (two address values of one UA unlinkable without `o`; hash note §3.3;
+the values alone: two published payment requests of one UA name it, so they link their addresses, the accepted
+disclosure of the owner's ruling on published requests, PQP-80; Codex L0 C-6, controller call 114),
+and the binding of `nk` to `a`, the collision resistance of tags 14 and 3: under `LINEAGE` one note has one nullifier
+only while no owner finds two chains with different `nk` and one `a` (at the tree's level; review F-2).
+The chain is in the relations before the first release: the pool ids (PQP-51), vectors and full gate are the first
+ones, and no statement word or length moves (the new values are witnesses).
+
 A note is `(v, β, label, a, ρ)`: `v < 2^64` as two 32-bit limbs, `β ∈ {0, 1}` the passed flag (always 0 in `LINEAGE`),
-`label` its deposit's, `a = H_3(nk)` its owner, `ρ` a per-note secret. **The precommitment `p` is new against the
+`label` its deposit's, `a = C_3(o, d_k)` its owner, `ρ` a per-note secret. **The precommitment `p` is new against the
 spike** (whose leaf hashed `a` and `ρ` directly): a public deposit's leaf is hashed by the contract (ruling 13), which
 must not see `a` or `ρ` (a public `ρ` gives away the `CREATOR` nullifier; a public `a` publishes a stealth recipient's
 address), so the depositor gives `p` and the contract hashes `H_1(v, β, label, p)`. With the tagged compression the
@@ -78,7 +233,9 @@ the capacity, and so the domain, to `y`, so whoever chooses `y` chooses which do
 value lands in; `y` is chosen only by a party that knows every input of the hash, or fixed by the relation. Tag 7
 shifts `ρ` (the payer knows `a`), tag 9 shifts `nf` with the withdrawer's salt (the withdrawer knows `ρ′`), tag 10
 shifts the owner's `nk` (the payer chooses only `ρ`, the unshifted block), tags 11 and 12 shift `(β, 0^7)` and `(n,
-0^7)`, chosen by the one party that knows every input. With the old
+0^7)`, tag 14 shifts the owner's `nk` (the owner chooses both inputs), tag 3 shifts `d_k`, chosen by a holder of `o` (the owner
+or an incoming key), which knows both inputs, so it can land an address in another tag's domain, and no relation reads
+an address in another role (review F-3); each `y` chosen by a party that knows every input. With the old
 `C_10(nk, ρ)` a payer's `ρ = κ_3 − κ_10` made `nf = a + nk` and gave the payee's `nk` away at its first spend, and a
 `ρ` shifted by the index difference gave two notes one nullifier (R-2). Tags alone do not keep uses apart. The property
 each use needs and its level are in hash note §3.3. The SIS hash is not a mode here.
@@ -165,31 +322,38 @@ pseudorandomness with the secret `p` (hash note §3.3). Layout L3 for `r`, `e1`.
 | `amount`, `fee` | `be8`, `be8` | `w` |
 | `linkCommit`, `feeL` | 8, `be8` (`L1`) | `w` (PQP-36; the ciphertext is the link transaction's, §7.8) |
 
-Statement: there are `nk`, `ρ`, `v`, `β`, `label`, a leaf index `idx < 2^32` (32 committed path bits) and a path such
-that, with `a = H_3(nk)`, `p = C_7(a, ρ; π)`, `cm = H_1(v_lo, v_hi, β, label, p)`: `cm` is leaf `idx` under `root`;
-`nf = C_10(ρ, nk)` (`C0`) or `H_2(ρ)` (`C1`) in the domain `π` with `idx` added to word 0 (the index from the path
+Statement: there are `ask`, `nk`, `d_k`, `ρ`, `v`, `β`, `label`, a leaf index `idx < 2^32` (32 committed path bits) and a path such
+that, with `a = C_3(C_14(H_13(ask), nk), d_k)` (PQP-11's key chain: 3 permutations, 2 more than the former `H_3(nk)`; in
+every variant, `C1` included, since `a` is the withdraw authority), `p = C_7(a, ρ; π)`, `cm = H_1(v_lo, v_hi, β, label, p)`: `cm` is leaf `idx` under `root`;
+`nf = C_10(ρ, nk)` (`C0`, the same `nk` wire as the chain's) or `H_2(ρ)` (`C1`) in the domain `π` with `idx` added to word 0 (the index from the path
 bits); `A1`: `H_5(label)` is a leaf under `aspRoot` (a depth-32 path of `C(l, r)` nodes, PQP-11, with 32 committed index bits
 and the empty subtrees `z_h` of PQP-7; its path bits boolean, as the note path's; review F-10, P-7);
 `amount + fee + v′ = v` (`L1`: `amount + fee + feeL + v′ = v`) limb-wise, every limb in `[0, 2^32)`, with one carry
-`k ∈ [0, m)` for `m` addends on the left (Codex ALL-19: the low sum of `m` limbs is below `m · 2^32`; `m` = 3 merged,
-4 public and step A, 5 step A with the link, so `k` takes three bits there), and the high limbs `Σ hi + k = v_hi` exact
+`k ∈ [0, m)`, the range exact (`k = m … 2^bits − 1` refused; the bit width is only its encoding; Fable FP-6), for `m` addends on the left (Codex ALL-19: the low sum of `m` limbs is below `m · 2^32`; `m` = 3 public
+(`amount`, `fee`, `v′`), 4 public with the link, 4 step A (`w`, `fee`, `feeB`, `v′`), 5 step A with the link, 3 merged,
+so `k` takes three bits at 5; Codex W-16, controller call 188), and the high limbs `Σ hi + k = v_hi` exact
 in `F_q` (at most `5 · 2^32 + 4 < q` at every set); the change `changeLeaf = H_1(v′_lo, v′_hi, β′, label, C_7(a′, ρ′;
 π))` (no zero-leaf alternative: the terminal spend is dropped, owner 2026-12-01, PQP-7), with `owner2 = a′ = a` and `β′ = 0` under `C0`
-(PQP-32) and PQP-33's rule under `C1`; `C1`: PQP-33's memo `vMemo_j = v′_j + pad_j` for `j = 0, 1`, the pad's domain from `salt`; `L1`:
+(PQP-32) and PQP-33's rule under `C1`; `C1`: PQP-33's memo `vMemo_j = v′_j + pad_j` for `j = 0, 1`, the pad's domain from `salt`, and on a first pass `ρ′`'s
+`H_8` domain from `salt` too (PQP-33; a negative: a first-pass `ρ′` computed under bare `π`); `L1`:
 `label = H_6(π; n)` with `n < 2^32` and
 `linkCommit = C_12(ρ_l, (n, 0^7); π)` (PQP-36). `ctx` binds recipient, amount, relayer, fee, fee recipient, salt,
 delivery, `linkCommit`, `feeL`, chain, token and pool.
 
 **Step A** (op 9, `WITHDRAW-COMMIT`): the same, `amount` replaced by `cw` (8 words, from `w.cw`) with `cw = H_4(w_lo,
-w_hi, ρ_w)`, plus `feeB` (`be8`) in the conservation `w + fee + feeB + v′ = v` (`L1`: `w + fee + feeB + feeL + v′ = v`).
+w_hi, ρ_w)`, plus `feeB` (`be8`) placed right after `fee` (the body's suffix is `cw, fee, feeB` without `L1`, `cw, fee,
+feeB, linkCommit, feeL` with it; Codex C-5; the linked layout vector gives `feeB`, `feeL` and the commitment lanes
+distinct values) in the conservation `w + fee + feeB + v′ = v` (`L1`: `w + fee + feeB + feeL + v′ = v`).
 
 ### 7.4 Merged hidden withdraw (op 10, `WITHDRAW-HIDDEN`, flags `C U`)
 
 The body of §7.3 without `amount`, `aspRoot` and the link (the merged form has neither, PQP-3), plus `pk_R` (`N`, the
 recipient's key at `recipientKeyVersion`, current, and the token's scope, from the registry), `pk_a` (`N`, `U1`,
-state), `u` (`N`), `v_R` (16), `v_a` (16, `U1`) from `out`. Statement: §7.3 with `w` hidden: digits `d_i < 16` forming
-`w`'s limbs in the conservation, and `u = Aᵀr + e1`, `v_R = pk_Rᵀ r + e2_R + Δ·d`, `v_a = pk_aᵀ r + e2_a + Δ·d` with one
-short `(r, e1)` at op 1's bounds (CTR-PQZ-04's shared randomness, two legs as op 1). Layout L3.
+state), `u` (`N`), `v_R` (16), `v_a` (16, `U1`) from `out`. Statement: §7.3 with `w` hidden: the payout digits `δ = (δ_0, …, δ_15)`,
+`δ_i < 16`, forming `w`'s limbs in the conservation, and `u = Aᵀr + e1`, `v_R = pk_Rᵀ r + e2_R + Δ·δ`, `v_a = pk_aᵀ r +
+e2_a + Δ·δ` with one short `(r, e1)` at op 1's bounds (CTR-PQZ-04's shared randomness, two legs as op 1). Layout L3.
+The payout digits are `δ`, the address diversifier `d_k` (Codex L0 C-9, controller call 117); §7.5 and the hidden
+ragequit (§7.6) take the same names.
 
 ### 7.5 `R_NOTE_OUT` (op 11, `NOTE-OUT`, flags `U`): step B
 
@@ -209,9 +373,10 @@ e2)` at op 1's bounds with `cw = H_4(w_lo, w_hi, ρ_w)` and the encryption of §
 | `nf` | 8 | `r.nullifier` |
 | payout | `amount` (`be8`), or `pk_D`, `[pk_a]`, `u`, `v_D`, `[v_a]` | `r`; the depositor's key at `keyVersion` (registry), the auditor key (state), `out` |
 
-Statement: there is an opening `(v, β, a, ρ)` and, under `C0`, `nk` with `a = H_3(nk)`, such that `cm = H_1(v_lo, v_hi,
-β, label, C_7(a, ρ; π))` and `nf` is the note's nullifier at `idx` (`C0`: `C_10(ρ, nk)`, `C1`: `H_2(ρ)`); the payout is
-`v` in public, or `v`'s digits encrypted as §7.4 at op 1's bounds. The depositor is bound by the statement and by
+Statement: there is an opening `(v, β, a, ρ)` and, under `C0`, `ask`, `nk`, `d_k` with `a = C_3(C_14(H_13(ask), nk), d_k)`
+(PQP-11's key chain, 2 permutations more than the former `H_3(nk)`; the `C1` ragequit proves no key), such that `cm = H_1(v_lo, v_hi,
+β, label, C_7(a, ρ; π))` and `nf` is the note's nullifier at `idx` (`C0`: `C_10(ρ, nk)`, the chain's `nk`, `C1`: `H_2(ρ)`); the payout is
+`v` in public, or `v`'s payout digits `δ` encrypted as §7.4 at op 1's bounds. The depositor is bound by the statement and by
 `poolAuth`.
 
 ### 7.7 Statement lengths
@@ -220,8 +385,9 @@ With `N` = 2,048 / 2,304 / 2,560 (the set's ring dimension) and `+64` for `A1`, 
 salt), `+72` for `L1` (`linkCommit`, `feeL`; the link's own statement, §7.8, is `432 + 16N`): `R_NOTE_IN` `560 + 16N`; withdraw `448`;
 step A `512`; merged hidden `568 + 16N` (`U0`) / `696 + 24N` (`U1`); `R_NOTE_OUT` `432 + 16N` / `560 + 24N`; ragequit
 public `480`, hidden `600 + 16N` / `728 + 24N` (bytes, from the tables above). At `n2304-kmax4096` the largest input
-(merged, `U1 C1`) is 56,024 B of statement and ≈ 227 KB of proof, under `MAX_INPUT` 524,288 and `MAX_PROOF_PQZH`
-327,680. The generated lengths are pinned in the vectors (§15).
+(merged, `U1 C1`) is 56,024 B of statement and ≈ 227 KB of proof before the key chain of PQP-11, ≈ 1.0–1.6 KB more
+with its two permutations [estimate: ≈ 0.7 Ligero rows and 0.5–0.8 KB each, watch-only note §6], under `MAX_INPUT`
+524,288 and `MAX_PROOF_PQZH` 327,680. The lengths above do not move. The generated lengths are pinned in the vectors (§15).
 
 ### 7.8 The link (op 14, `LINK`, no flags)
 
@@ -281,6 +447,6 @@ have a pool, once, on the final core tree (AGENTS.md). The steps it adds beside 
 generator's `--check`; the pool rows of the `vectors` step (statements, proofs, `max_proof_len`, the self-test digest)
 and of `pqz_kat.py --check`; one fuzz target per op 8–14 in `fuzz`; the Nethermind plugin's start-up id check
 (`PqzSetIds`); `ffi/offchain` runs the pool rows of the vectors (positives and every negative) as its own test, and the
-pool rows run in the gate's wasm32 replay and in its native = wasm32 digest step (reviews X-4, X-13). The gate scripts' relation counts gain the seven ops in the same edit, before the run. Code compiled only
+pool rows run in the gate's wasm32 replay and in its native = wasm32 digest step (reviews X-4, X-13). What moves in the gate scripts, in the same edit and before the run: the `vectors` step's pool checks and the fuzz target list; the `fnv` step's 16 relations are the PQZL bench relations and do not move; the plugin's id check runs in the plugin's own CI job, not in `pqz-gate.yml` (Fable FP-5). Code compiled only
 under `test-hooks` (the fixed prover seed) runs its affected steps only. The release then takes an AI audit round
 ([ARCH-POS-14](../../decisions.md#ARCH-POS-14)), PQP-52.

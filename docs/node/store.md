@@ -99,9 +99,10 @@ flowchart TD
 | nonces, heights, seq, uid, timestamps (ms) | `INTEGER` | `BIGINT` | `BIGINT` |
 | uint256 amounts | decimal `TEXT`, never ordered or aggregated | same | same |
 | `seq`/`uid` | `seq_counter` row incremented in the same transaction (no `AUTOINCREMENT`/`SERIAL`/`AUTO_INCREMENT`), so cursor semantics are identical everywhere | same | same |
-| `job_live_digest` | partial UNIQUE index | partial UNIQUE index | generated column `live_digest BINARY(32) AS (IF(state IN ('queued','leased','signed','broadcast'), digest, NULL)) STORED` + `UNIQUE (chain_key, live_digest)` |
+| `job_live_digest` | partial UNIQUE index | partial UNIQUE index | generated column `live_digest BINARY(32) AS (IF(state IN ('leased','signed','broadcast') OR (state = 'queued' AND digest_at_lease = 0), digest, NULL)) STORED` + `UNIQUE (chain_key, live_digest)` |
+| `job_live_pqz_digest` | partial UNIQUE index | partial UNIQUE index | generated column `live_pqz_digest BINARY(32) AS (IF(digest_at_lease = 1 AND state IN ('queued','leased','signed','broadcast'), digest, NULL)) STORED` + `UNIQUE (namespace, chain_key, live_pqz_digest)` |
 | `CHECK` | enforced | enforced | enforced (8.0.16+); minimum version 8.0.16 |
-| unique-violation classification | the column list of `UNIQUE constraint failed: job.chain_key, job.digest` (SQLite reports columns, never the constraint or index name), mapped back to the DDL name by the backend; a classifier test pins the mapping, since a future unique index ending in the same columns would be misread | `constraint_name` of the error | index name in error 1062 |
+| unique-violation classification | the column list of `UNIQUE constraint failed: job.chain_key, job.digest` (SQLite reports columns, never the constraint or index name), mapped back to the DDL name by the backend; a classifier test pins the mapping, since a future unique index ending in the same columns would be misread. SQLite: the column list `job.namespace, job.chain_key, job.digest` maps to `job_live_pqz_digest`, matched whole, never by its ending (it ends in `job_live_digest`'s list); classifier test | `constraint_name` of the error | index name in error 1062 |
 
 Every query compares bytes; the contract suite asserts `'0xAB' != '0xab'` and base58 case on every backend.
 Migrations: `sqlx::migrate!` with `migrations/{sqlite,postgres,mysql}/`; a DDL-equivalence test introspects the three
@@ -174,8 +175,11 @@ CREATE TABLE chain (
   max_valid_for_secs INTEGER NOT NULL DEFAULT 3600,               -- job accept step 5, /v1/gateway, mesh accept
   max_inflight INTEGER NOT NULL DEFAULT 16,                       -- per-lane in-flight depth (NODE-LANE-24, PLANNED)
   ua_registry TEXT, ua_registry_gen INTEGER,                      -- NULL = no UA routes
-  chain_uid TEXT,          -- '0x' + 64 hex, ≠ 0; EVM/Hedera genesis block hash, else the family's network id or a
-                           -- profile constant; required when ua_registry is set, and (SPECIFIED) on every EVM/Hedera
+  chain_uid TEXT,          -- '0x' + 64 hex, ≠ 0; NET-ALL-22's word. EVM/Hedera: derived from block 0 and the chain id and
+                           -- checked against the RPC (BUILT 2026-12-02). Other families:
+                           -- NET-ALL-22's non-EVM word when the profile sets one; the node neither derives nor checks it
+                           -- (its adapter compares `network`; the derivation is PLANNED with GET /v1/gateway).
+                           -- Required when ua_registry is set, and (SPECIFIED) on every EVM/Hedera
                            -- chain: the salt of every SCaaS EIP-712 domain (NODE-GW-07, NET-ALL-24)
   max_attempts INTEGER NOT NULL DEFAULT 5,                        -- NODE-LANE-14: attempt_count > it ⇒ dead ATTEMPTS_EXHAUSTED
   max_value_out TEXT NOT NULL DEFAULT '0',                        -- NODE-LANE-17, smallest native unit; GRAM profile 50000000
@@ -212,6 +216,7 @@ CREATE TABLE job (
   kind            TEXT NOT NULL CHECK (kind IN ('metatx', 'call', 'signed_op', 'tombstone', 'ua_metatx',
                                                 'pqz_call')),
   digest          BLOB,                                           -- node-computed; NULL for call/pqz_call/tombstone
+  digest_at_lease SMALLINT NOT NULL DEFAULT 0,                    -- NODE-JOB-22: 1 for a signed proof-carrying PQZ entry's job: it holds job_live_digest from its lease, not while queued
   payload         BLOB,                                           -- NULL only for kind = 'tombstone'
   payload_hash    BLOB,                                           -- JCS SHA-256; NULL only for tombstone
   -- CHECK ((digest IS NULL) = (kind IN ('call', 'pqz_call', 'tombstone'))): job_live_digest skips NULL, so a
@@ -239,13 +244,16 @@ CREATE TABLE job (
   gas_used        BIGINT, gas_price TEXT,                         -- effective price, smallest native unit per gas
   cost_native     TEXT,                                           -- every job at mined/reverted, smallest native unit
   created_at      BIGINT NOT NULL, updated_at BIGINT NOT NULL,
+  -- updated_at: unix ms, set at insert and at every state transition of the row, by nothing else; the lease order's key among the copies of one digest (NODE-JOB-22)
   CONSTRAINT job_origin UNIQUE (namespace, origin_scope, origin_producer, origin_key, generation));
 CREATE INDEX job_sched   ON job (chain_key, state, uid);
 CREATE INDEX job_journal ON job (chain_key, lane_label, outer_nonce);
 CREATE UNIQUE INDEX job_live_digest ON job (chain_key, digest)
-  WHERE digest IS NOT NULL AND state IN ('queued', 'leased', 'signed', 'broadcast');   -- durable G2 (MySQL: emulation)
+  WHERE digest IS NOT NULL AND (state IN ('leased', 'signed', 'broadcast') OR (state = 'queued' AND digest_at_lease = 0));   -- durable G2 (MySQL: emulation)
 CREATE UNIQUE INDEX job_live_call ON job (namespace, chain_key, call_hash)              -- per namespace (NODE-JOB-13)
   WHERE call_hash IS NOT NULL AND state IN ('queued', 'leased', 'signed', 'broadcast');   -- ⇒ 409 DUPLICATE_CALL {uid}
+CREATE UNIQUE INDEX job_live_pqz_digest ON job (namespace, chain_key, digest)             -- one live copy per namespace
+  WHERE digest_at_lease = 1 AND state IN ('queued', 'leased', 'signed', 'broadcast');     -- ⇒ 409 DUPLICATE_DIGEST {uid}
 
 CREATE TABLE job_event (                                          -- the jobs feed (NODE-IDX-04)
   seq BIGINT PRIMARY KEY, job_uid BIGINT NOT NULL, namespace TEXT NOT NULL,
@@ -373,7 +381,7 @@ Per-backend notes: new address/name/bucket columns are byte-exact keys (MySQL le
 256); `call_hash`, `document_hash` = `BLOB`/`bytea`/`BINARY(32)`; amounts are decimal text, never ordered or
 aggregated in SQL; MySQL emulates `job_live_call` as `job_live_digest` (generated `live_call_hash` + `UNIQUE
 (namespace, chain_key, live_call_hash)`); SQLite's column list `job.namespace, job.chain_key, job.call_hash` maps to
-`DUPLICATE_CALL` (classifier test). Upserts of `usage_day`/`sponsor_usage` lock their rows (`INSERT … ON CONFLICT DO
+`DUPLICATE_CALL` (classifier test). SQLite's column list `job.namespace, job.chain_key, job.digest` maps to `job_live_pqz_digest`, matched whole, never by its ending (it ends in `job_live_digest`'s list); classifier test. Upserts of `usage_day`/`sponsor_usage` lock their rows (`INSERT … ON CONFLICT DO
 NOTHING`, `SELECT … FOR UPDATE`; SQLite: the single writer); restart recomputes `sponsor_usage.cost_reserved` from
 live jobs; `tx_count` is transactional and is not recomputed.
 
@@ -676,8 +684,10 @@ Also refused: an upgradeable program on a chain being activated ([NODE-STO-07](#
 two families ([NODE-LANE-20](submit-lanes.md#NODE-LANE-20)); `gateway_cors_origins` with gateway auth `bearer` or
 `hmac` ([NODE-GW-04](gateway.md#NODE-GW-04)); a private profile with `gossip = 1` or a policy `pool_visibility =
 open`; `submit` on `contract = "*"`; a mesh peer of class `private` without chains; `ua_registry` without `chain_uid`;
-(SPECIFIED) an EVM or Hedera chain without `chain_uid`, a `chain_uid` already used by another chain row, and a
-`chain_contract` row of kind `dex` whose `chainUid()` differs ([NODE-GW-07](gateway.md#NODE-GW-07)).
+a `chain_uid` already used by another EVM or Hedera chain row (`CHAIN_PAIR_TAKEN`, [NET-ALL-25](../networks/README.md#NET-ALL-25);
+BUILT 2026-12-02); (SPECIFIED, the store-backed target: until the store is built an unset one is derived from the RPC,
+[NODE-GW-07](gateway.md#NODE-GW-07) "Built") an EVM or Hedera chain without `chain_uid`, and a `chain_contract` row of kind `dex` whose
+`chainUid()` differs ([NODE-GW-07](gateway.md#NODE-GW-07)).
 
 ## 8. Immutable programs
 

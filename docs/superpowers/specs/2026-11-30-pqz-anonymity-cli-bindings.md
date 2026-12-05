@@ -14,8 +14,9 @@ L6 CLI and bindings → L7 clients; the node a side service.
 
 <a id="PQP-122"></a>**PQP-122 — The CLI.** One command per SDK call of PQP-116, named after it, its options the call's
 named inputs, its `--json` the SDK's API ([CLI-CMD-02](../../clients/scaas-cli.md#CLI-CMD-02)), every refusal a named
-code and a fixed exit code ([CLI-CMD-01](../../clients/scaas-cli.md#CLI-CMD-01)); no secret on the command line; a
-call the CLI does not offer is listed in its excluded list, as for every SDK call
+code and a fixed exit code ([CLI-CMD-01](../../clients/scaas-cli.md#CLI-CMD-01)); no secret on the command line; the
+view-key export writes its bytes to a file the user names, created owner-only, never to stdout or `--json`, and the
+import reads a file or stdin (PQP-126's custody; review X-6); a call the CLI does not offer is listed in its excluded list, as for every SDK call
 ([CLI-SDK-17](../../clients/scaas-cli.md#CLI-SDK-17)).
 
 <a id="PQP-125"></a>**PQP-125 — Bindings** (split from PQP-123, 2026-12-01). Every call of PQP-116 is bound by the SDK's generated bindings

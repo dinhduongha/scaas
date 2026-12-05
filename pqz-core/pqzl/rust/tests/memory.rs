@@ -175,6 +175,37 @@ fn peak_per_op() {
     assert!(tx > 0 && tx <= 2 * C_TX_PROVE_PEAK);
 }
 
+/// core-l0 F-CPZ-2: `sv_setup_all` (pqz-ffi's self-test) builds every relation's specialised-verifier tables and keeps
+/// them in the `Ctx`: the bytes it keeps and its peak (informational), a second call allocates nothing, and each row's
+/// `verify_fast` after it builds no table (its allocations no more than the warm call's)
+#[test]
+fn sv_setup_all_kept() {
+    let mut c = Ctx::new();
+    let base = LIVE.with(Cell::get);
+    let (r, peak, n, _) = measure(None, 0, || c.sv_setup_all());
+    r.expect("sv_setup_all");
+    let kept = LIVE.with(Cell::get) - base;
+    println!(
+        "sv_setup_all: every relation, kept {kept} B ({} MiB), peak {peak} B, {n} allocations",
+        kept as usize / MIB
+    );
+    let (r, _, n2, _) = measure(None, 0, || c.sv_setup_all());
+    r.expect("sv_setup_all again");
+    assert_eq!(n2, 0, "the second call builds nothing");
+    for r in rows() {
+        let mut w = Ctx::new();
+        assert!(w.verify_fast(r.op, &r.stmt, &r.proof), "{}", r.name);
+        let (_, _, warm, _) = measure(None, 0, || w.verify_fast(r.op, &r.stmt, &r.proof));
+        let (ok, _, after, _) = measure(None, 0, || c.verify_fast(r.op, &r.stmt, &r.proof));
+        assert!(ok, "{}", r.name);
+        assert!(
+            after <= warm,
+            "{}: verify_fast after sv_setup_all builds no table ({after} > {warm} allocations)",
+            r.name
+        );
+    }
+}
+
 /// the operation: Some(output = the honest one), None = out of memory (`Error::Memory`; the verifiers through
 /// `try_verify` / `try_verify_fast`, where out of memory must never come back as the verdict false)
 fn run(c: &mut Ctx, r: &Row, which: u8) -> Option<bool> {

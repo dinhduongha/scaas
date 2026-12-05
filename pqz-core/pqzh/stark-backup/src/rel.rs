@@ -37,10 +37,11 @@ pub const MAX_PROOF: usize = 160 * 1024;
 pub const PQZH_PROOF_SYSTEM_ID: [u8; 32] =
     hex32("aa1f92ddc5763201c2582c8387bd6513842e52779310d6bcf39a7fec99284304");
 /// PQZL's id as pqz-core writes it at the set n2048-kmax1024 (its pqz_set.h PQZ_PROOF_SYSTEM_ID =
-/// keccak256("scaas/pqz/lnp22/mlwe-d64k32-q42l4/v6"), three-key step 2a; v5 (the R0 review fix 2026-10-25), v4, v3 and
+/// keccak256("scaas/pqz/lnp22/mlwe-d64k32-q42l4/v7"), the header regeneration of 2026-12-02; v6 (three-key step 2a), v5 (the
+/// R0 review fix 2026-10-25), v4, v3 and
 /// v2 retired), used only for the byte cross-check against pqz_bench.c (pqzh/xcheck/run.sh, n2048-kmax1024 only).
 pub const PQZL_PROOF_SYSTEM_ID: [u8; 32] =
-    hex32("a626d57bc790f063db680c5a8263922da2ad9922b8798edce10b4879afd222ee");
+    hex32("ef784a3afe1facd2ade10fd9ca7ee529eda93185cc8f42f6cc642711f5d7a68e");
 
 const fn nib(c: u8) -> u8 {
     if c <= b'9' {
