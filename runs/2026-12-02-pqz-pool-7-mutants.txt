@@ -1,0 +1,4 @@
+# 7 mutants at commit 4741ef51d (name | outcome | test)
+lig-seed-op | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G scripts/capped cargo test --manifest-path pqz-core/pqzh/ligero/Cargo.toml --release --offline -j2 --features set-n2304-kmax4096,test-hooks --test circuit_generic
+lig-len-check-late | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G scripts/capped cargo test --manifest-path pqz-core/pqzh/ligero/Cargo.toml --release --offline -j2 --features set-n2304-kmax4096,test-hooks --test circuit_generic
+2 mutants, 2 killed, 0 survived (0 killed elsewhere), 0 not loaded
