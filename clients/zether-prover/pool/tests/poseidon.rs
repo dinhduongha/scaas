@@ -35,13 +35,15 @@ fn hash2_tags_distinct() {
         tag::RHO,
         tag::ASSOC,
         tag::WMEMO,
+        tag::AK,
+        tag::IVK,
     ];
-    assert_eq!(tags, [1, 2, 3, 4, 5, 6, 7, 8, 9]);
+    assert_eq!(tags, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
     let (x, y) = (Fr::from(7u64), Fr::from(11u64));
     let mut out: Vec<Fr> = tags.iter().map(|&t| hash2(t, x, y)).collect();
     out.sort();
     out.dedup();
-    assert_eq!(out.len(), 9);
+    assert_eq!(out.len(), 11);
 }
 
 /// Every input word is `< r`: the decoding entry refuses `r` itself and accepts `r - 1`.

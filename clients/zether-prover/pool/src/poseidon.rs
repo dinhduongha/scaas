@@ -23,6 +23,8 @@ pub mod tag {
     pub const RHO: u64 = 7;
     pub const ASSOC: u64 = 8;
     pub const WMEMO: u64 = 9;
+    pub const AK: u64 = 10;
+    pub const IVK: u64 = 11;
 }
 
 pub(crate) struct Params {

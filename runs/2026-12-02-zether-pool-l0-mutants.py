@@ -62,6 +62,12 @@ TASKS = {
             f"{R_POOL} --test poseidon kat_reference",
             "kat_reference",
         ),
+        (
+            "pos-tag-ivk-eq-ak",
+            [(POS, "    pub const IVK: u64 = 11;\n", "    pub const IVK: u64 = 10;\n")],
+            f"{R_POOL} --test poseidon hash2_tags_distinct",
+            "hash2_tags_distinct",
+        ),
     ],
     "3": [
         (
