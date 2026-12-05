@@ -4385,6 +4385,13 @@ verifier service specified separately) is unchanged.
 **Status.** Current: `architecture.md` §3.1, `review.md`'s layer-coverage table, the review and audit skills, the PQZ
 pool overview and its L1 spec name it so.
 
+Change (owner 2026-12-05; owner: yes; status: current): L1 is the check on the chain, meaning the precompiles SCaaS
+ships (the `PQZ` and ML-DSA precompiles) plus the standard chain precompiles SCaaS requires the chain to have. The
+contracts that call them are L2: the UA registry verifiers, `SmartKeyAccount` and the tokens. The BLS UA kinds
+(`bls12381`, `bls12381-multi`) and P-256 are L2, with their precompiles listed in L1 (the core L1 index,
+`superpowers/specs/2026-12-05-core-l1.md` §4); they are not L0, because they add no math of SCaaS's own.
+`architecture.md` §3.1's L1 row says so.
+
 <a id="ARCH-POS-40"></a>
 ### ARCH-POS-40 — Every chain family aims at the full confidential set: Zether, the PQ kinds, PQZ and the anonymity pools
 - old: — · status: current · owner: yes · date: 2026-12-05 · normative: decisions.md#ARCH-POS-40 · superseded-by: —
