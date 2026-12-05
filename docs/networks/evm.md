@@ -41,6 +41,7 @@ chain in *italics*.
 | 2 | Base Sepolia (84532) | block 120 M, every kind fits; `osaka`, runtime 24,576 B |
 | 2 | Linea (59144), Linea Sepolia (59141) | block 2,000 M, every kind fits; `osaka`, runtime 24,576 B |
 | 2 | Moonbeam (1284), Moonbase Alpha (1287) | block 60 M, a transaction at most 52 M, every kind fits; `osaka`, runtime 24,576 B (its pinned reads are not trusted, [NET-EVM-17](#NET-EVM-17): a probe matter, not the tier's) |
+| 2 | Hoodi | its Glamsterdam upgrade on 2026-12-15 (owner 2026-12-05; tier 3 before, not measured, no `chain-profile.json`) |
 | 3 | *Hedera* (295, 296) | a transaction at most 15 M gas (below 2^24), at least 80 % of the gas limit charged (HIP-185), runtime 24,576 B on the public testnet; Zether and PQZ refuse it ([hedera.md](hedera.md)); owner-named |
 | 3 | *Celo* (42220), *Celo Sepolia* (11142220) | block 30 M: `mldsa44`, `mldsa65`, `mldsa87` and PQZ disabled (decisions CLI-SDK-32) |
 | 3 | *Base* (8453) | block 40 M: `mldsa44`, `mldsa65`, `mldsa87` and PQZ disabled |
@@ -49,9 +50,11 @@ chain in *italics*.
 | 3 | *Avalanche Fuji* (43113) | block 32 M: `mldsa44`, `mldsa65`, `mldsa87` and PQZ disabled |
 | 3 | *Polkadot Hub* (420420419), *Paseo* (420420417) | REVM's hard 24,576-B runtime cap with no plan to raise it; its gas is no Ethereum gas ([NET-EVM-17](#NET-EVM-17)) |
 | 3 | *Gnosis* (100), *Chiado* (10200) | block gas limit not measured |
-| 3 | *BNB Smart Chain testnet* (97), *Polygon Amoy* (80002), *Hoodi* | not measured (no `chain-profile.json`) |
+| 3 | *BNB Smart Chain testnet* (97), *Polygon Amoy* (80002) | not measured (no `chain-profile.json`) |
 | 3 | *opBNB* (204), *opBNB testnet* (5611) | not measured (no `chain-profile.json`); an OP Stack L2 like *OP Mainnet* and *Base*: a kind its limits do not fit stays off there, as on those |
-| 3 | *TRON* | PLANNED; not measured |
+
+**Change (owner 2026-12-05; SPECIFIED):** TRON moves out of the EVM tiers into its own non-EVM family TRON (TVM)
+([networks/README.md §1.2](README.md#families-non-evm)).
 
 Anvil (31337) is a test tool, not a tier. A chain moves tier when its facts change (a fork, a new block gas limit, a measurement).
 
