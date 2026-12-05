@@ -44,7 +44,7 @@ fn example() -> (WithdrawPublic, WithdrawWit) {
         Fr::from(8u64),
     );
     let (w, fee, pool_id) = (600u64, 15u64, Fr::from(0x9001u64));
-    let a = owner(nk);
+    let a = owner(nk, Fr::zero());
     let mut t = Tree::new();
     for i in 0..5u64 {
         t.insert(if i == 2 {
@@ -157,7 +157,7 @@ fn public_input_order() {
 #[test]
 fn cheat_owner() {
     let (mut pub_, mut wit) = example();
-    let victim = owner(wit.nk);
+    let victim = owner(wit.nk, Fr::zero());
     wit.nk = Fr::from(0xa77ac4u64);
     pub_.nf = nf_lineage(wit.nk, 2, pub_.pool_id);
     pub_.change_leaf = leaf_f(
@@ -192,14 +192,14 @@ fn cheat_path_bit_two() {
     let l2 = leaf_f(
         Fr::from(wit.v),
         wit.label,
-        pair_right(false, owner(wit.nk), wit.rho),
+        pair_right(false, owner(wit.nk, Fr::zero()), wit.rho),
     );
     let l3 = wit.path[0];
     wit.v = 1_000_000;
     let fake = leaf_f(
         Fr::from(wit.v),
         wit.label,
-        pair_right(false, owner(wit.nk), wit.rho),
+        pair_right(false, owner(wit.nk, Fr::zero()), wit.rho),
     );
     let sib = l2 + l3 - fake;
     let b = (l2 - fake) / (sib - fake);
@@ -212,7 +212,7 @@ fn cheat_path_bit_two() {
     pub_.change_leaf = leaf_f(
         Fr::from(1_000_000u64 - 615),
         wit.label,
-        pair_right(false, owner(wit.nk), wit.rho2),
+        pair_right(false, owner(wit.nk, Fr::zero()), wit.rho2),
     );
     assert!(refused(
         C0,
@@ -259,7 +259,7 @@ fn cheat_change_range() {
     pub_.change_leaf = leaf_f(
         -Fr::one(),
         wit.label,
-        pair_right(false, owner(wit.nk), wit.rho2),
+        pair_right(false, owner(wit.nk, Fr::zero()), wit.rho2),
     );
     assert!(refused(C0, &pub_, wit, Cheat::default()));
 }
@@ -271,7 +271,7 @@ fn cheat_fee_not_in_change() {
     pub_.change_leaf = leaf_f(
         Fr::from(400u64),
         wit.label,
-        pair_right(false, owner(wit.nk), wit.rho2),
+        pair_right(false, owner(wit.nk, Fr::zero()), wit.rho2),
     );
     assert!(refused(C0, &pub_, wit, Cheat::default()));
 }
@@ -280,7 +280,7 @@ fn cheat_fee_not_in_change() {
 #[test]
 fn cheat_change_owner() {
     let (mut pub_, wit) = example();
-    let other = owner(Fr::from(0xbeefu64));
+    let other = owner(Fr::from(0xbeefu64), Fr::zero());
     pub_.change_leaf = leaf_f(
         Fr::from(385u64),
         wit.label,

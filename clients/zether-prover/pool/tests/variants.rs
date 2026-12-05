@@ -6,7 +6,7 @@
 #![cfg(feature = "test-hooks")]
 
 use ark_bls12_381::{Bls12_381, Fr};
-use ark_ff::One;
+use ark_ff::{One, Zero};
 use jf_plonk::proof_system::{PlonkKzgSnark, UniversalSNARK};
 use jf_relation::{Arithmetization, Circuit};
 use rand_chacha::rand_core::SeedableRng;
@@ -42,7 +42,7 @@ fn example(v: Variant) -> (WithdrawPublic, WithdrawWit) {
         Fr::from(8u64),
     );
     let pool_id = Fr::from(0x9001u64);
-    let a = owner(nk);
+    let a = owner(nk, Fr::zero());
     let mut t = Tree::new();
     for i in 0..5u64 {
         t.insert(if i == 2 {
@@ -241,7 +241,7 @@ fn cheat_w_range() {
     let v = var(8);
     let (mut pub_, wit) = example(v);
     let w = -Fr::one();
-    let (label, a, rho2) = (wit.label, owner(wit.nk), wit.rho2);
+    let (label, a, rho2) = (wit.label, owner(wit.nk, Fr::zero()), wit.rho2);
     pub_.change_leaf = leaf(V + 1 - FEE, label, pair_right(false, a, rho2));
     pub_.wmemo = w + (wmemo(0, wit.nk, pub_.change_leaf));
     let cheat = Cheat {

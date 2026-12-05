@@ -4,6 +4,7 @@
 
 use ark_bls12_381::{Bls12_381, Fr, G1Affine};
 use ark_ec::AffineRepr;
+use ark_ff::Zero;
 use jf_plonk::proof_system::{PlonkKzgSnark, UniversalSNARK};
 use jf_relation::{Arithmetization, Circuit, PlonkCircuit};
 use rand_chacha::rand_core::SeedableRng;
@@ -18,7 +19,7 @@ fn example() -> (DepositPublic, DepositWit) {
     let (v, label) = (1_000u64, Fr::from(0x1abe1u64));
     let p = pair_right(
         false,
-        owner(Fr::from(0x5eed_0001u64)),
+        owner(Fr::from(0x5eed_0001u64), Fr::zero()),
         Fr::from(0x5eed_0002u64),
     );
     let pub_ = DepositPublic {

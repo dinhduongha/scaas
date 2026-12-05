@@ -6,9 +6,19 @@ use crate::poseidon::{hash2, tag};
 use ark_bls12_381::Fr;
 use ark_ff::{PrimeField, Zero};
 
-/// `a = hash2(OWNER, nk, 0)`.
-pub fn owner(nk: Fr) -> Fr {
-    hash2(tag::OWNER, nk, Fr::zero())
+/// ZAP-28's key chain: the spend authority `ak = hash2(AK, ask, 0)`.
+pub fn ak(ask: Fr) -> Fr {
+    hash2(tag::AK, ask, Fr::zero())
+}
+
+/// The incoming key `o = hash2(IVK, ak, nk)`.
+pub fn ivk(ak: Fr, nk: Fr) -> Fr {
+    hash2(tag::IVK, ak, nk)
+}
+
+/// The address `a = hash2(OWNER, o, d)` of the incoming key `o` under the diversifier `d`.
+pub fn owner(o: Fr, d: Fr) -> Fr {
+    hash2(tag::OWNER, o, d)
 }
 
 /// The right pair `p = hash2(T, a, ρ)`, `T = PASSED` for a passed-on note (ZAP-33), else `PAIR`.

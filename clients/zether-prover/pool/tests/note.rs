@@ -4,7 +4,8 @@
 use ark_bls12_381::Fr;
 use ark_ff::Zero;
 use zether_pool::note::{
-    assoc_leaf, leaf, nf_creator, nf_lineage, owner, pair_right, rho_next, wmemo, wmemo_recover,
+    ak, assoc_leaf, ivk, leaf, nf_creator, nf_lineage, owner, pair_right, rho_next, wmemo,
+    wmemo_recover,
 };
 use zether_pool::poseidon::{hash2, tag};
 use zether_pool::tree::{zeros, Tree, DEPTH};
@@ -17,7 +18,7 @@ fn f(x: u64) -> Fr {
 #[test]
 fn two_leaves_two_nullifiers() {
     let (nk, rho, label, pool) = (f(11), f(12), f(13), f(14));
-    let p = pair_right(false, owner(nk), rho);
+    let p = pair_right(false, owner(nk, Fr::zero()), rho);
     let mut t = Tree::new();
     let i0 = t.insert(leaf(100, label, p)).unwrap();
     let i1 = t.insert(leaf(100, label, p)).unwrap();
@@ -50,7 +51,7 @@ fn right_pair_position() {
     let (v1, label1) = (77u64, f(31));
     let left1 = hash2(tag::PAIR, f(v1), label1);
     assert_eq!(pair_right(false, f(v1), label1), left1); // the owner word of such a right pair is v′
-    let right1 = pair_right(false, owner(f(32)), f(33));
+    let right1 = pair_right(false, owner(f(32), Fr::zero()), f(33));
     let cm = leaf(v1, label1, right1);
     assert_eq!(cm, hash2(tag::LEAF, left1, right1));
     assert_ne!(cm, hash2(tag::LEAF, right1, left1));
@@ -59,7 +60,27 @@ fn right_pair_position() {
     assert_eq!(pair_right(true, f(1), f(2)), hash2(tag::PASSED, f(1), f(2)));
     assert_eq!(rho_next(f(9)), hash2(tag::RHO, f(9), Fr::zero()));
     assert_eq!(assoc_leaf(f(9)), hash2(tag::ASSOC, f(9), Fr::zero()));
-    assert_eq!(owner(f(9)), hash2(tag::OWNER, f(9), Fr::zero()));
+    assert_eq!(owner(f(9), f(4)), hash2(tag::OWNER, f(9), f(4)));
+}
+
+/// ZAP-28: one key set `(ask, nk)` and two diversifiers give two addresses, each
+/// `hash2(OWNER, hash2(IVK, hash2(AK, ask, 0), nk), d)` (computed here from `hash2` alone); one `d` twice gives one
+/// address (the control).
+#[test]
+fn key_chain_two_addresses() {
+    let (ask, nk, d1, d2) = (f(61), f(62), f(63), f(64));
+    let expect = |d: Fr| {
+        hash2(
+            tag::OWNER,
+            hash2(tag::IVK, hash2(tag::AK, ask, Fr::zero()), nk),
+            d,
+        )
+    };
+    let a = |d: Fr| owner(ivk(ak(ask), nk), d);
+    assert_eq!(a(d1), expect(d1));
+    assert_eq!(a(d2), expect(d2));
+    assert_ne!(a(d1), a(d2));
+    assert_eq!(a(d1), a(d1));
 }
 
 #[test]
@@ -80,9 +101,17 @@ fn wmemo_equal_change_differs_by_fee() {
     let (v, fee1, fee2) = (1_000u64, 10u64, 25u64);
     let change = 400u64;
     let (w1, w2) = (v - change - fee1, v - change - fee2);
-    let cl = leaf(change, f(52), pair_right(false, owner(nsec), f(53)));
+    let cl = leaf(
+        change,
+        f(52),
+        pair_right(false, owner(nsec, Fr::zero()), f(53)),
+    );
     assert_eq!(wmemo(w1, nsec, cl) - wmemo(w2, nsec, cl), f(fee2 - fee1));
-    let cl2 = leaf(change - 1, f(52), pair_right(false, owner(nsec), f(53)));
+    let cl2 = leaf(
+        change - 1,
+        f(52),
+        pair_right(false, owner(nsec, Fr::zero()), f(53)),
+    );
     let w3 = v - (change - 1) - fee1;
     assert_ne!(wmemo(w3, nsec, cl2) - wmemo(w1, nsec, cl), f(w3 - w1));
 }

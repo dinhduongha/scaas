@@ -71,6 +71,12 @@ TASKS = {
     ],
     "3": [
         (
+            "note-owner-no-d",
+            [(NOTE, "    hash2(tag::OWNER, o, d)\n", "    hash2(tag::OWNER, o, Fr::zero())\n")],
+            f"{R_POOL} --test note key_chain_two_addresses",
+            "key_chain_two_addresses",
+        ),
+        (
             "note-nf-no-poolid",
             [(NOTE, "    Fr::from(index) + pool_id * Fr::from(1u64 << 32)\n", "    Fr::from(index)\n")],
             f"{R_POOL} --test note pool_id_separates",

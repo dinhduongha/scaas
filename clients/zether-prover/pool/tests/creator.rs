@@ -6,7 +6,7 @@
 #![cfg(feature = "test-hooks")]
 
 use ark_bls12_381::{Bls12_381, Fr};
-use ark_ff::One;
+use ark_ff::{One, Zero};
 use jf_plonk::proof_system::{PlonkKzgSnark, UniversalSNARK};
 use jf_relation::{Arithmetization, Circuit, PlonkCircuit};
 use rand_chacha::rand_core::SeedableRng;
@@ -67,7 +67,7 @@ fn secrets() -> Secrets {
     Secrets {
         nk: Fr::from(0x5eedu64),
         rho: Fr::from(7u64),
-        o2: owner(Fr::from(0x9a7eeu64)),
+        o2: owner(Fr::from(0x9a7eeu64), Fr::zero()),
         rho2_free: Fr::from(8u64),
         label: Fr::from(0x1abe1u64),
     }
@@ -79,7 +79,7 @@ fn secrets() -> Secrets {
 fn case(passed: Fr, x: Fr, leaf_passed: Fr) -> (WithdrawPublic, WithdrawWit, Cheat) {
     let s = secrets();
     let (v, w, fee, pool_id) = (1_000u64, 600u64, 15u64, Fr::from(0x9001u64));
-    let a = owner(s.nk);
+    let a = owner(s.nk, Fr::zero());
     let mut t = Tree::new();
     for i in 0..5u64 {
         t.insert(if i == 2 {
@@ -198,7 +198,7 @@ fn cheat_rho_next() {
     pub_.change_leaf = leaf_f(
         Fr::from(385u64),
         s.label,
-        pair_t(f(1), owner(s.nk), s.rho2_free),
+        pair_t(f(1), owner(s.nk, Fr::zero()), s.rho2_free),
     );
     assert!(refused(C4, (pub_, wit, cheat)));
 }
