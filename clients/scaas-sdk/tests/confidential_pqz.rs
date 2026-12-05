@@ -2289,6 +2289,86 @@ async fn offchain_shared_scope_or_opening_refused() {
     }
 }
 
+/// core-l0 F-2 (CZT-8's PQZ twin): with the auditor copies on, an op 7 never draws the token's auditor as a decoy
+/// (`PqzCore._noAuditorParty`: `AuditorAsParty`; the facade's `KeyReused` first). The line's `0x0142` list holds the auditor
+/// and one other holder (a key of its own); one decoy, twenty runs, no refusal (about half refused before).
+#[tokio::test(flavor = "multi_thread")]
+async fn pqz_auditor_never_a_decoy() {
+    use scaas_sdk::confidential::{PqzLeg, PqzTransferMulti};
+    let (s, seed, c, a, _, _) = debit_setup(false).await;
+    let mut slot0 = [0u8; 32];
+    slot0[32 - 21 - 1] = 1;
+    put(&c, TOKEN, &root(), &slot0);
+    // the auditor (row "A v0"'s key) and another holder: A v0's key with one lane's low bit cleared (still below q)
+    let (aud, oth) = (ua_of(&s, &seed, 2).await, ua_of(&s, &seed, 3).await);
+    let r0 = row("A v0");
+    pqz_state(&c, &aud, &r0);
+    let rec = w(&r0["request"]["keyRecord"]);
+    let ptr = |r: &W| format!("0x{}", hex_tail(r));
+    let key = unhex(&c.lock().unwrap().code[&ptr(&rec)]);
+    let mut other = key.clone();
+    let i = (0..(other.len() - 1) / 8)
+        .map(|j| 1 + 8 * j + 7)
+        .find(|&b| other[b] & 1 == 1)
+        .unwrap();
+    other[i] &= 0xfe;
+    let mut orec = rec;
+    orec[12..].copy_from_slice(&[0x0b; 20]);
+    c.lock().unwrap().code.insert(ptr(&orec), hx(&other));
+    for v in 0..4 {
+        put(&c, REGISTRY, &map(&be(v), &map(&aud, &be(2))), &rec);
+        put(&c, REGISTRY, &map(&be(v), &map(&oth, &be(2))), &orec);
+    }
+    put(&c, TOKEN, &add(&root(), 7), &aud);
+    // the line: one generation whose `0x0142` list is [auditor, other]
+    let sel = |sig: &str| fake_chain::keccak_hex(sig.as_bytes())[..10].to_string();
+    let n = |v: u64| format!("{v:064x}");
+    let word = |u: &W| hx(u)[2..].to_string();
+    {
+        let mut cc = c.lock().unwrap();
+        for (f, v) in [
+            ("predecessor()", n(0)),
+            ("kindEnabled(uint16)", n(1)),
+            ("uaCount(uint16)", n(2)),
+        ] {
+            cc.answers.push((REGISTRY.into(), sel(f), format!("0x{v}")));
+        }
+        cc.answers.push((
+            REGISTRY.into(),
+            sel("uaPage(uint16,uint256,uint256)"),
+            format!("0x{}{}{}{}", n(32), n(2), word(&aud), word(&oth)),
+        ));
+        for (u, r) in [(&aud, &rec), (&oth, &orec)] {
+            cc.answers.push((
+                REGISTRY.into(),
+                format!("{}{}", sel("pqzKeyOf(bytes32)"), word(u)),
+                format!("0x{}{}{}{}", n(1), word(r), n(0), n(1)),
+            ));
+        }
+    }
+    let cf = s.confidential();
+    for i in 0..20 {
+        let r = cf
+            .prepare_pqz_transfer_multi(PqzTransferMulti {
+                signer: signer(&seed, 1),
+                chain: "local".into(),
+                token: TOKEN.into(),
+                batch: "0".into(),
+                key_version: 0,
+                legs: vec![PqzLeg {
+                    to_ua: hx(&a),
+                    amount: "10".into(),
+                }],
+                decoys: 1,
+                decoy_fee: "0".into(),
+                valid_until_block: 1000,
+                envelope: env(),
+            })
+            .await;
+        assert_eq!(code(r), "Ok", "run {i}");
+    }
+}
+
 /// core-l0 T5b (CZT-7's PQZ twin, `pkA` on ops 1 and 7 only): an audited token (`auditorMode` 1, `auditorUA` a third
 /// registered UA) on every debit form. The transfers (single and multi, each in both forms) read the auditor's key and carry its
 /// part (`vAuditor` non-empty on the single); the burns (`proveBurn`, plain and unwrapping) take no `pkA` and prepare.

@@ -361,7 +361,7 @@ impl super::Confidential {
                 crate::op::kind_enabled(&evm(&sdk, &d.chain)?.0, "pqz")?;
                 let (ua, key) = holder(&sdk, &d.signer, d.key_version)?;
                 if let Form::Multi { legs, decoys, .. } = &mut d.form {
-                    *legs = drawn(&sdk, &d.signer, d.key_version, &d.chain, &ua, legs, *decoys).await?;
+                    *legs = drawn(&sdk, &d.signer, d.key_version, &d.chain, &d.token, &ua, legs, *decoys).await?;
                 }
                 let pk = key.1.pk();
                 let (chain_profile, chain_id, _) = evm(&sdk, &d.chain)?;
@@ -621,13 +621,16 @@ impl super::Confidential {
 }
 
 /// The legs of an op 7 (CTR-UA-29, T26 B2-2, as `zether::proved`): `decoys` drawn uniformly from the registry line's `0x0142`
-/// lists ([`crate::line::decoy_candidates`]), never the holder `ua` or a real recipient, of amount 0, then every leg's position
-/// shuffled; both draws by the facade's `pickDecoys` (its CSPRNG), on public data only.
+/// lists ([`crate::line::decoy_candidates`]), never the holder `ua`, a real recipient or (core-l0 F-2) the token's auditor
+/// when the transfer carries its copies, of amount 0, then every leg's position shuffled; both draws by the facade's
+/// `pickDecoys` (its CSPRNG), on public data only. The whole list is the candidates, so the exclusion needs no larger sample.
+#[allow(clippy::too_many_arguments)]
 async fn drawn(
     sdk: &Sdk,
     signer: &KeyRef,
     version: u64,
     chain: &str,
+    token: &str,
     ua: &W,
     legs: &[(W, u64)],
     decoys: u32,
@@ -638,6 +641,11 @@ async fn drawn(
         let cands = crate::line::decoy_candidates(&pool, registry).await?;
         let mut exclude = vec![hex(ua)];
         exclude.extend(all.iter().cloned());
+        exclude.extend(
+            super::pqz::auditor_party(sdk, chain, token)
+                .await?
+                .map(|a| hex(&a)),
+        );
         let cands: Vec<String> = cands.iter().map(|u| hex(u)).collect();
         let req = json!({"candidates": cands, "exclude": exclude, "count": decoys});
         let d = call(sdk, holder(sdk, signer, version)?.1, "pickDecoys", &req).await?;
