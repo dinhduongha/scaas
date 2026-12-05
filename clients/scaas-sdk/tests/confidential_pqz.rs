@@ -1063,9 +1063,33 @@ fn verifier_answers(body: &Value) -> (u16, Value) {
 /// token's domain, the debits' gas rows. `offchain`: the token verifies off chain (`pqzVerifyMode` 1, the token's scope), each holder's
 /// scoped record holding its key, the verifier of index 7 named and answering from what it is sent.
 async fn debit_setup(offchain: bool) -> (Arc<Sdk>, String, Fake, W, W, Arc<MemoryStore>) {
+    debit_setup_l1(offchain, None).await
+}
+
+/// [`debit_setup`] on a chain profile of L1 fee model `l1` (core-l0 G-1), its oracle answering 1 wei (`OpStack`) or 1 gas
+/// (`InEstimate`) to every read.
+async fn debit_setup_l1(
+    offchain: bool,
+    l1: Option<scaas_sdk::L1Fee>,
+) -> (Arc<Sdk>, String, Fake, W, W, Arc<MemoryStore>) {
     let c = fake();
+    {
+        let mut cc = c.lock().unwrap();
+        let w = |n: u8| format!("{:064x}", n);
+        cc.answers.push((
+            "0x420000000000000000000000000000000000000f".into(),
+            "0x49948e0e".into(),
+            format!("0x{}", w(1)),
+        ));
+        cc.answers.push((
+            "0x00000000000000000000000000000000000000c8".into(),
+            "0x77d488a2".into(),
+            format!("0x{}{}{}", w(1), w(0), w(0)),
+        ));
+    }
     let url = serve(c.clone()).await;
     let mut pr = chain_profile(vec![endpoint(&url)]);
+    pr.l1_fee = l1;
     pr.gateways = vec![endpoint(&url)];
     if offchain {
         pr.verifiers = vec![endpoint(&url)];
@@ -2229,12 +2253,19 @@ async fn prepare_requests_equal_for_every_outcome() {
 /// core-l0 G-1 (cx G-1 / cx D-1; ARCH-POS-13): a covered debit's `prepare` and its review quotes on the gateway and the
 /// self-relay path, the holder leaving without confirming, make the same requests (chain, gateway, verifier) as an uncovered
 /// one's refused `prepare`: the quote of a decrypting operation reads nothing; `submit` checks after the holder confirms.
-/// Op 1, op 7, an unshield and an unshield-unwrap, on a `PRECOMPILE` and an `OFFCHAIN` token.
+/// Op 1, op 7, an unshield and an unshield-unwrap, on a `PRECOMPILE` and an `OFFCHAIN` token, and on `OpStack` and
+/// `InEstimate` chain profiles (the L1 figure computed locally from the probes `prepare` read).
 #[tokio::test(flavor = "multi_thread")]
 async fn review_quote_requests_equal_for_every_outcome() {
     use scaas_sdk::op::SubmitPath;
-    for offchain in [false, true] {
-        let (s, seed, c, a, _, _) = debit_setup(offchain).await;
+    use scaas_sdk::L1Fee::{InEstimate, OpStack};
+    for (offchain, l1) in [
+        (false, None),
+        (true, None),
+        (false, Some(OpStack)),
+        (false, Some(InEstimate)),
+    ] {
+        let (s, seed, c, a, _, _) = debit_setup_l1(offchain, l1).await;
         // the pool's first contact (its chain pin) is a session's, not an operation's
         let _ = debit(&s, &seed, &a, 2, "258").await;
         for op in [1u8, 7, 2, 3] {
