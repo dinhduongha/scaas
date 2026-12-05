@@ -279,7 +279,7 @@ flowchart BT
 | Layer | What it is | Where | Builds on |
 |---|---|---|---|
 | L0 core math | relations and circuits, statement builders, transcripts, hash constants, parameter sets; prove and verify | `pqz-core` (`pqzl`, `pqzh`, `stmt`, `ffi`, `params/sets`), `clients/zether-prover` | — |
-| L1 verification | where a proof or signature is checked on the chain: the precompiles SCaaS ships (`PQZ` in `PRECOMPILE` mode, ML-DSA) and the standard chain precompiles SCaaS requires (EIP-2537 for Zether and the BLS UA kinds, P256VERIFY); the contracts that call them are L2 ([ARCH-POS-39](decisions.md#ARCH-POS-39)) | `pqz-core/nethermind`; the chain's own precompiles | L0's verify |
+| L1 verification | where a proof or signature is checked on the chain: the precompiles SCaaS ships (`PQZ` in `PRECOMPILE` mode, ML-DSA) and the standard chain precompiles SCaaS requires (`0x01`–`0x08`; EIP-2537 for Zether and the BLS UA kinds) or uses where the chain has it (P256VERIFY, optional); the contracts that call them are L2 ([ARCH-POS-39](decisions.md#ARCH-POS-39)) | `pqz-core/nethermind`; the chain's own precompiles | L0's verify |
 | L2 contracts | the tokens, registry, governance, DEX — the authority for every rule they enforce | `smartcontracts/evm/`, `smartcontracts/{soroban,solana,near,algorand,move,ton,cosmos}/` | L1 |
 | L3 signers | keys, seeds, typed signing of every entry; `ua-rs` is the one signer from the SDK down | `clients/ua-rs`, `clients/ua-{c,cxx,qt,cs,py,go,dart,dart-frb}` | L2's typed structs |
 | L4 SDK | one call per operation, quotes and gas rows, records, reads over RPC lists | `clients/scaas-sdk`, `clients/scaas-rpc`, `clients/scaas-profile` | L3 |

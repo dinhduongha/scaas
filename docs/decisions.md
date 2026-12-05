@@ -4387,8 +4387,8 @@ pool overview and its L1 spec name it so.
 
 Change (owner 2026-12-05; owner: yes; status: current): L1 is the check on the chain, meaning the precompiles SCaaS
 ships (the `PQZ` and ML-DSA precompiles) plus the standard chain precompiles SCaaS requires the chain to have. The
-contracts that call them are L2: the UA registry verifiers, `SmartKeyAccount` and the tokens. The BLS UA kinds
-(`bls12381`, `bls12381-multi`) and P-256 are L2, with their precompiles listed in L1 (the core L1 index,
+contracts that call them are L2: the UA registry verifiers, `SmartKeyAccount` and the tokens. The UA kinds on EIP-2537
+(`schnorr-bls12381`, `bls12381-minsig`, `bls12381-multi`, `zether-bls12381`) and P-256 are L2, with their precompiles listed in L1 (the core L1 index,
 `superpowers/specs/2026-12-05-core-l1.md` §4); they are not L0, because they add no math of SCaaS's own.
 `architecture.md` §3.1's L1 row says so.
 
