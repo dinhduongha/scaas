@@ -237,7 +237,7 @@ base64, chain key `algorand:<b64>`; `params.account_app` (required), `token` app
 `dex_app`, `relayfee_app` (no `relay_fee.router`: refused with a pointer), `algod_token_env` (the env var of the API token: a name,
 endpoint 0's token only, or a list of names, one per `rpc_urls` entry, `""` for none; a later endpoint gets no token unless one
 is configured for it: scaas-rpc T24.10, owner 2026-11-18), `max_min_fee` and `max_fee_per_byte` (µALGO, defaults 10,000 and 100: algod's `min-fee` or `fee` above its cap is
-`Transport`, no verdict, whichever endpoint quoted it; CLI-RPC-05, scaas-rpc T24.4, owner 2026-11-18); price key `relay_fee.min_microalgo_value = { "<token app id>" = µALGO per base unit }`; listed targets
+`Transport`, no verdict, whichever endpoint quoted it; CLI-RPC-05, scaas-rpc T24.4, owner 2026-11-18); the fee file's `rate` is µALGO per base unit ([NODE-JOB-37](../node/job-api.md#NODE-JOB-37)); listed targets
 `relay_fee.targets = { "<app id>" = ["method(args)ret", …] }`, matched by ARC-4 selector (an app of the deployment, an
 empty list or `add_key_native` is a startup error). Job `payload` = hex of label ‖ ARC-4 `MetaOp`, `signature` = hex of
 the entry's `auth`, `contract` = the token app id; a relay fee adds `op.extra.call` and the target's `accounts`,
@@ -267,7 +267,7 @@ no `add_key_native`, the allowlist (the tokens' 6 entries, the account app's 9 k
 listed targets per method, exact argument count); target ops with relayer zero (the mandate funding op names the
 mandate), valid ≥ 120 s; payees never an app or the executor; mandate expiry ≥ 120 s; settle orders open or bound to
 this lane, both tokens configured, expiries and legs ≥ 120 s; passkey origins parsed as `account.py`; a fee that is the
-node's × `min_microalgo_value` ≥ fee + MBR. DEX pair checks, same-token balance and unopened-subject origins are not
+node's, on a token whose rule converts, × its `rate` ≥ fee + MBR ([NODE-JOB-37](../node/job-api.md#NODE-JOB-37)). DEX pair checks, same-token balance and unopened-subject origins are not
 replicated: the exact simulate runs the target before the router's pay in one state. BUILT.
 
 ```toml
@@ -277,7 +277,8 @@ rpc_urls = ["http://127.0.0.1:4001"]                     # algod REST, simulate 
 lanes = [0, 1]
 tokens = [{ address = "1001", decimals = 6 }]            # token app ids
 params = { account_app = 1004, mandate_app = 1005, dex_app = 1006, relayfee_app = 1002, algod_token_env = "SCAAS_ALGOD_TOKEN",
-           relay_fee = { min_amount = 1, min_microalgo_value = { "1001" = 1000 }, targets = { "2001" = ["ping(uint64)void"] } } }
+           relay_fee = { targets = { "2001" = ["ping(uint64)void"] } } }
+# the fee file (fee_file = "node.fee.toml"): ["algorand:<genesis hash>".relay_fee."1001"] charge = true, convert = true, rate = 1000
 ```
 
 Endpoints (BUILT, scaas-rpc T18): `rpc_urls` are read through the crate's family client (16 MiB, no redirect, 20 s a

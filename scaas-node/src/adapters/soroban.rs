@@ -1886,7 +1886,8 @@ pub fn relay_fee_job(
     if !policy.token(token) {
         bail!("token is not registered on this chain");
     }
-    let amount = scval_i128(&call.args[7])
+    // the amount's shape only: its floor is the fee file's `min_amount` (NODE-JOB-37, PLANNED)
+    let _: u128 = scval_i128(&call.args[7])
         .and_then(|a| u128::try_from(a).ok())
         .ok_or_else(|| anyhow!("amount argument malformed or negative"))?;
     // open mode: `to` is the router (it forwards to the relayer, this lane); a bound payee is `to` itself
@@ -1901,7 +1902,6 @@ pub fn relay_fee_job(
     crate::adapter::relay_fee_ours(
         *to == ScVal::Address(call.contract_address.clone()),
         *to == ScVal::Address(lane.clone()),
-        amount,
         &policy.params,
     )?;
     let rf = relay_ref(network, target, func, inner.as_slice(), &salt);
@@ -2540,13 +2540,13 @@ fn ua_relay_policy(
     if policy.executor.get().is_some_and(|x| *to == holder_addr(x)) {
         bail!("the fee is bound to the router's executor (BadPayee)");
     }
-    let amount = scval_i128(&a[7])
+    // the amount's shape only: its floor is the fee file's `min_amount` (NODE-JOB-37, PLANNED)
+    let _: u128 = scval_i128(&a[7])
         .and_then(|v| u128::try_from(v).ok())
         .ok_or_else(|| anyhow!("amount argument malformed or negative"))?;
     crate::adapter::relay_fee_ours(
         *to == holder_addr(&call.contract_address),
         *to == holder_addr(lane),
-        amount,
         &policy.params,
     )
 }
@@ -4337,20 +4337,13 @@ mod tests {
         RelayFeePolicy {
             router: Some(ScAddress::from_str(WALLET2).unwrap()),
             tokens: vec![ScAddress::from_str(CONTRACT).unwrap()].into(),
-            params: rp(5),
+            params: Default::default(),
             dex: Some(ScAddress::from_str(DEX).unwrap()),
             executor: OnceLock::new(),
             ua_registry: None,
             relayers: OnceLock::new(),
             mandates: vec![],
             mandate_wasms: vec![],
-        }
-    }
-
-    fn rp(min_amount: u128) -> crate::config::RelayParams {
-        crate::config::RelayParams {
-            min_amount,
-            ..Default::default()
         }
     }
 
@@ -4424,24 +4417,22 @@ mod tests {
         let sponsored = RelayFeePolicy {
             params: crate::config::RelayParams {
                 relay_bound_payee: true,
-                min_amount: 1_000,
                 ..Default::default()
             },
             ..policy()
         };
         assert!(
             relay_fee_job(&NET7, &to(WALLET), &lane, &sponsored).is_ok(),
-            "sponsored: no min_amount"
-        );
-        assert!(
-            relay_fee_job(&NET7, &to(LANE), &lane, &sponsored).is_err(),
-            "ours: min_amount"
+            "sponsored"
         );
         // config
         let cfg = |router: toml::Value| {
             let mut t = toml::Table::new();
             t.insert("router".into(), router);
-            let mut c = ChainCfg::default();
+            let mut c = ChainCfg {
+                family: "soroban".into(),
+                ..Default::default()
+            };
             c.params.insert("relay_fee".into(), toml::Value::Table(t));
             c
         };
@@ -4459,14 +4450,29 @@ mod tests {
                 "{bad}"
             );
         }
-        let mut c = cfg(WALLET2.into());
-        c.params["relay_fee"]
-            .as_table_mut()
-            .unwrap()
-            .insert("min_amount".into(), (-1).into());
+        let with = |k: &str, v: toml::Value| {
+            let mut c = cfg(WALLET2.into());
+            c.params["relay_fee"]
+                .as_table_mut()
+                .unwrap()
+                .insert(k.into(), v);
+            RelayFeePolicy::from_cfg(&c)
+                .map(|_| ())
+                .map_err(|e| format!("{e:#}"))
+        };
+        let fee = |s: &str| toml::Value::Table(toml::from_str(s).unwrap());
+        assert!(with(WALLET2, fee("min_amount = 1")).is_ok());
         assert!(
-            RelayFeePolicy::from_cfg(&c).is_err(),
+            with(WALLET2, fee("min_amount = -1")).is_err(),
             "a negative min_amount is an error, never the default"
+        );
+        assert!(with("min_amount", 1.into())
+            .unwrap_err()
+            .contains("RELAY_FEE_OLD_KEY"));
+        assert!(
+            with(WALLET2, fee("charge = true\nconvert = true\nrate = 1"))
+                .unwrap_err()
+                .contains("RELAY_FEE_CONVERT_UNSUPPORTED")
         );
         let mut c = cfg(WALLET2.into());
         c.tokens = vec![crate::config::TokenCfg {
@@ -4573,21 +4579,8 @@ mod tests {
             ..policy()
         };
         assert!(relay_fee_job(&NET7, &ok, &lane, &no_token).is_err());
-        let dear = RelayFeePolicy {
-            params: rp(8),
-            ..policy()
-        };
-        assert!(relay_fee_job(&NET7, &ok, &lane, &dear).is_err());
-        assert!(relay_fee_job(
-            &NET7,
-            &ok,
-            &lane,
-            &RelayFeePolicy {
-                params: rp(7),
-                ..policy()
-            }
-        )
-        .is_ok());
+        // NODE-JOB-37: no `min_amount` floor today (PLANNED)
+        assert!(relay_fee_job(&NET7, &ok, &lane, &policy()).is_ok());
     }
 
     /// A symbol over 32 bytes: refused, no panic.
@@ -4920,7 +4913,7 @@ mod tests {
         let policy = RelayFeePolicy {
             router: Some(at("router")),
             tokens: vec![at("token")].into(),
-            params: rp(5),
+            params: Default::default(),
             dex: Some(at("dex")),
             executor: OnceLock::new(),
             ua_registry: None,
@@ -6507,7 +6500,7 @@ mod tests {
         let sponsored = RelayFeePolicy {
             params: crate::config::RelayParams {
                 relay_bound_payee: true,
-                ..rp(5)
+                ..Default::default()
             },
             ..policy()
         };

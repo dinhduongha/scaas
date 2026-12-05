@@ -431,7 +431,7 @@ Spec `docs/superpowers/specs/2026-10-27-metatx-split-design.md` §6.2 / §7.2; r
   deploys the executor, then the router. `ua_relay` is the UA payer form (UA-Soroban spec §5.4). Event `RelayFeePaid`
   topics `ref, target, token`, data `payer, payee, amount` (`payer` / `payee` as `Holder`).
 - **Relayer rule.** `relayer.require_auth()` is not satisfied by the transaction source: the node adds an explicit
-  `SourceAccount` auth entry rooted at the `relay` call. Node config `params.relay_fee = { router, min_amount }`; the node
+  `SourceAccount` auth entry rooted at the `relay` call. Node config `params.relay_fee = { router }` (fee settings in the fee file, [NODE-JOB-37](../node/job-api.md#NODE-JOB-37); no conversion on Soroban); the node
   reads `router.executor()` once and refuses a plain pay, a pay-meta or a relay fee to the router or its executor, an
   `approve` to either as spender (an amount 0 withdraws: allowed), a `transfer_from` with either as spender or `to`, and
   a `relay` / `ua_relay` whose relayed target call does any of these (whatever the executor holds or is approved, any

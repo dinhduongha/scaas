@@ -173,17 +173,20 @@ Payload by kind:
   `BAD_PAYLOAD: a PQZ debit (<entry>) is no relay fee's call` at parse, zero sends: the node rebuilds its verdict after the payer
   hashed the call (`callDataHash`), so the combination is not supported; the debit is its own job (Fable review of ua-mtx-merge
   E N-4; BUILT, `typed::tests::relay_fee_call_object`).
-- *EVM, the fee covers the quote.* After the simulation, a relay fee that reaches this lane (open mode or bound to it) must be
-  worth, at `params.relay_fee.min_wei_value[token]`, at least the quote: the gas limit × the job's **fee ceiling**
+- *EVM, the fee covers the quote.* After the simulation, a relay fee that reaches this lane (open mode or bound to it), on a
+  token whose fee rule sets `convert = true` ([NODE-JOB-37](#NODE-JOB-37)), must be worth, at its `rate`, at least the quote: the gas limit × the job's **fee ceiling**
   (`FEE_HEADROOM` = 2 × the max fee per gas of its first send) + 2 × the L1 data fee on an OP-stack chain
   (`params.l1_fee = "op-stack"`: `GasPriceOracle.getL1Fee` of the signed transaction at `0x420…0F`; an oracle that does not
   answer refuses the job). Below the quote ⇒ `RELAY_FEE_REFUSED`, nothing sent, the job `queued` (the quote follows the fees
   of the moment: a retry, never a kill). Every replacement of a stuck send stays at or under the ceiling; at it the lane
   waits, and an expired job's nonce is gap-filled at the operator's cap (the gap-fill runs no job). After a restart a tracked
   priced job is re-checked at its tracked transaction's max fee (now its ceiling) before it is ever re-signed; uncovered,
-  unknown, or on an OP-stack chain ⇒ gap-fill only. Required for a derived payer (its verify gas depends on its kind,
-  millions for a Solidity PQ verify; no price ⇒ refused, terminal); for a native payer only when the token has a price
-  (else T17's `min_amount`, owner ruling 2026-10-28 item 7). A sponsored fee (bound elsewhere) is not priced. The generic lane runner
+  unknown, or on an OP-stack chain ⇒ gap-fill only. No conversion (no table, `default` without it, or `convert = false`)
+  ⇒ no check for a native payer. A derived payer (a UA, PQ kinds included) is accepted only when its token resolves (token
+  table, else `default`) to a `rate` and `convert = true`; otherwise (no fee file, no `rate`, or `convert = false`) it is
+  refused `RELAY_FEE_REFUSED`, terminal, the message naming which is missing: its verify gas depends on its kind (owner
+  2026-12-04, EVM and Hedera, kept until per-job fee enforcement is built). A sponsored fee (bound elsewhere)
+  is not priced. The generic lane runner
   (Hedera) refuses a priced job on an OP-stack chain (it signs once and does not price the L1 fee).
 - *EVM, the payer is held* (review I2). While a relay-fee job of payer S (its id) is in
   flight on a token, no lane signs another job of S on that token (`ua_metatx`, `metatx`, another relay-fee job of S), and
@@ -192,18 +195,15 @@ Payload by kind:
 - *Other families.* The same `signed_op` job; `op.kind` is absent (a plain pay), `"pay_meta"` (`op.salt`, `op.meta` hex) or
   `"relay_fee"` (per-family fields, `op.extra`). Any other `op.kind`, including a non-string, is refused; a plain pay that carries
   `salt` / `meta` is refused; a plain pay or pay-meta whose recipient is the router, marker or executor is refused.
-- *Config* (`[chains.params]`): `relay_fee = { router, min_amount (default 1), relay_bound_payee (default false) }` (EVM adds
-  `min_wei_value = { "<token address>" = price }`, the price an integer or decimal string of wei per base unit, or
-  `"<wei>/<10^k>"` for wei per 10^k base units (an 18-decimal token below 1 wei per unit); the fee covers the quote when
-  `floor(fee × wei / 10^k) >= quote`, so round a price down; 0 refuses every priced job; set without `router`, or one
-  token under two spellings, is a startup error; and `l1_fee = "op-stack"`, any other value a startup error),
-  `max_pay_meta_bytes`; TON adds `relay_fee.min_ton_value = { "<master>" = nanoton }`, Solana `min_lamports_value` (first-use lane
-  rent). An unparsable `router`, `min_amount` or key is a startup error. A bound-payee fee (not the node's lane) is refused unless
+- *Config* (`[chains.params]` in `node.toml`): `relay_fee = { router, relay_bound_payee (default false) }` (NEAR adds
+  `executor` and `targets`, Algorand `targets`; EVM `l1_fee = "op-stack"`, any other value a startup error),
+  `max_pay_meta_bytes`. The fee settings of each token live in the fee file ([NODE-JOB-37](#NODE-JOB-37)), never in
+  `node.toml`. An unparsable `router` or key is a startup error. A bound-payee fee (not the node's lane) is refused unless
   `relay_bound_payee = true`, then relayed as a sponsored job.
 - *NEAR* ([near.md](../networks/near.md#relayer)). `network` = the genesis hash in base58; `payload` = hex of label ‖ Borsh
   `MetaOp`, `signature` = hex Borsh(`Auth`); a relay fee adds `op.extra.call`, `op.extra.route` (`wrapper` | `router`); the
-  node sets `target_gas` / `target_deposit` from the target's view. Keys `relay_fee.min_yocto_value = { "<token>" = "<yocto
-  per base unit>" }`, `relay_fee.targets = { "<account>" = ["method", …] }` (strict, per method) and `params.dex`. Every
+  node sets `target_gas` / `target_deposit` from the target's view. Keys `relay_fee.targets = { "<account>" = ["method", …] }`
+  (strict, per method) and `params.dex`; a fee file `rate` is yoctoNEAR per base unit. Every
   payment, wrapped op, target op, DEX order and leg and mandate expiry must be valid ≥ 120 s ([NET-NEAR-26](../networks/near.md#NET-NEAR-26)).
   A router job is followed while in flight: past the entry's deadline the relaying lane sends `relay_timeout` (`wait_until
   = INCLUDED`, retried every 120 s) and the job is reported `reverted` ("refunded", the payer not charged) 3,600 s past the
@@ -219,15 +219,15 @@ Payload by kind:
 - *Algorand* ([algorand.md](../networks/algorand.md#relayer)). `network` = the genesis hash in base64; `payload` = hex of
   label ‖ ARC-4 `MetaOp`, `signature` = hex of the entry's `auth`; a relay fee adds `op.extra.call` and the target's
   `accounts`, `apps`, `boxes`, `carries` (other keys refused). Keys `params.account_app` (required), `mandate_app`,
-  `dex_app`, `relayfee_app` (`relay_fee.router` is refused with a pointer to it), `algod_token_env`,
-  `relay_fee.min_microalgo_value = { "<token app id>" = µALGO }` and `relay_fee.targets = { "<app id>" = ["method(args)ret",
-  …] }` (ARC-4 selectors). The check is algod `simulate`: a discovery run with the extra opcode budget the group can still
+  `dex_app`, `relayfee_app` (`relay_fee.router` is refused with a pointer to it), `algod_token_env` and
+  `relay_fee.targets = { "<app id>" = ["method(args)ret", …] }` (ARC-4 selectors); a fee file `rate` is µALGO per base unit. The check is algod `simulate`: a discovery run with the extra opcode budget the group can still
   gain, then the exact group on its own budget, one bare budget call appended per "dynamic cost budget exceeded" up to 16
   transactions ([NET-ALG-17](../networks/algorand.md#NET-ALG-17)). Quote = the group's fee + its exact MBR payments, no
   resend term; a refused group costs nothing. There is no refund, so `op_consumed` answers for every job kind.
 - *Job errors:* `CALL_TARGET_REFUSED` (not the configured router), `TOKEN_NOT_SERVED`, `RELAY_FEE_SHAPE` (the payee is the executor;
-  the `RelayFee` struct signs everything else), `RELAY_FEE_REFUSED` (fee below `min_amount` or bound elsewhere; EVM: below the quote at
-  `min_wei_value` (retried), or a derived payer on a token without one, or an OP-stack chain whose oracle does not answer),
+  the `RelayFee` struct signs everything else), `RELAY_FEE_REFUSED` (bound elsewhere; EVM: below the quote at the token's
+  `rate` (retried), a derived payer on a token without a `rate` and `convert = true`, or an OP-stack chain whose oracle does
+  not answer),
   `SUBJECT_HELD` (EVM: retried), `PAYEE_REFUSED` (EVM: a `UAMetaTransfer` to the
   relay-fee router or its executor), `PAY_META_SHAPE`, `PAY_META_MISMATCH`, `PAY_META_TOO_LONG` (EVM, above),
   `FEATURE_UNSUPPORTED` (EVM: a derived side while the token's UA ledger is off), `BAD_PAYLOAD`; TON also
@@ -244,6 +244,64 @@ Payload by kind:
   addresses only on EVM (fix 1, review C1). Joins compare the ids (`*_ua` when present), never `UA_POOL`.
 
 `payload` is exactly what every adapter `build` consumes. A W3C `traceparent` header applies to every item of the batch ([NODE-OPS-09](ops.md#NODE-OPS-09)).
+
+<a id="NODE-JOB-37"></a>**NODE-JOB-37** — **Relay-fee settings per token, in a fee file: an operator rate, never a market price**
+(owner rulings 2026-12-04). Status: the file, its shape and every refusal at load **BUILT**; the conversion check **BUILT**
+on the families that compute a quote; the enforcement of `enabled`, `charge`, `min_amount`, `amount` and of the
+per-function entries **PLANNED**. **UNAUDITED.**
+
+- *Where.* `node.toml` names the file once, `fee_file = "node.fee.toml"` (a relative path resolves from `node.toml`'s
+  directory; example [`node.fee.example.toml`](../../scaas-node/node.fee.example.toml)). The file holds, per chain key
+  (`chain_key`: `evm:22779`, `near:<genesis hash>`, …), `relay_fee` tables only: `["<chain key>".relay_fee."<token>"]`,
+  `["<chain key>".relay_fee.default]` and their `functions."<function>"` tables. Everything else stays in `node.toml`:
+  `relay_fee.router`, `relay_bound_payee`, NEAR `executor`, `targets`, the Algorand app ids, `l1_fee`. No fee file:
+  every token has the built-in rule. A token table names a token the chain serves (its `tokens`) on every family with
+  that static list; EVM and Hedera have none (the registered list is the client's, refreshed at run time), so there a
+  table for an unregistered token loads and matches no job.
+- *Shape, one on every family.* A token's table is keyed by the token's id on its family (an EVM address, a NEAR account,
+  an Algorand app id, a Soroban contract, a TON master, a Solana mint, a Move or Cosmos address); `default` is the table of
+  every token without its own. Each table, and each `functions."<function>"` entry under it, takes:
+  `enabled` (default true; false = the token, or the function with it, is no fee token), `charge` (default false: no fee
+  is required, any fee is accepted, 0 too), `convert` (default false), `rate` (native base units per token base unit:
+  an integer, a decimal string, or `"<units>/<10^k>"` per 10^k base units; the conversion holds when
+  `floor(fee × units / 10^k) >= quote`, so round a rate down), `min_amount` (the smallest fee, in base units) and
+  `amount` (the fixed fee of a call, a minimum like `min_amount`). An entry is in one of three states: no fee
+  (`charge = false`), a fixed minimum (`charge = true`, `convert = false`, `min_amount` / `amount`), or converted
+  (`charge = true`, `convert = true`, `rate`). A rate is the operator's own, never read from a market. The defaults above
+  are a token's or `default`'s; an unset field of a `functions` entry takes its token's (or `default`'s) value, so under a
+  converting token a free function writes `charge = false, convert = false` (`charge = false` alone keeps the inherited
+  `convert = true` and is `RELAY_FEE_CONFIG`).
+- *Function key.* EVM: the canonical ABI signature (`name(type,…)`, tuples expanded) of a function of the node's ABI (the
+  call table); checked at load. Algorand: the ARC-4 signature `name(args)ret`. The other families: the method name of the
+  family's interface (Move `module::function` too), whose existence is not checked at load. A job is priced by its inner
+  call's function, the function the relay-fee job pays for (PLANNED).
+- *Resolution.* The function's entry under the token, then the token's table, then the function's entry under `default`,
+  then `default`, then the built-in rule (`charge = false`, `convert = false`): a token with a table never falls back to
+  `default`. A `rate` in `default` applies to every undeclared token's base unit, whatever its decimals: leave
+  `convert = false` in `default` unless every such token has the same unit. Reserved keys: `default`, `router`,
+  `relay_bound_payee`, `executor`, `targets` and the six old key names (`min_amount`, `min_wei_value`, `min_ton_value`,
+  `min_lamports_value`, `min_yocto_value`, `min_microalgo_value`). On NEAR an account literally named one of them (a
+  top-level account a localnet may create) cannot have a table of its own; no other family's id grammar admits them.
+- *Enforced today.* Only the conversion: after the family's quote, a relay fee that reaches this lane on a token whose rule
+  (token table, else `default`) sets `convert = true` must cover the quote at its `rate` (EVM, Hedera, NEAR, TON, Solana
+  first-use rent, Algorand); no conversion ⇒ no check, except on EVM and Hedera: a derived payer is refused
+  `RELAY_FEE_REFUSED` unless its token has a `rate` and `convert = true` (owner 2026-12-04, until per-job fee enforcement
+  is built). A function entry's `convert` is PLANNED
+  like the rest of the function rules.
+- *Refusals at load, by name.* `RELAY_FEE_OLD_KEY` (`relay_fee.min_amount`, `min_wei_value`, `min_ton_value`,
+  `min_lamports_value`, `min_yocto_value`, `min_microalgo_value`: the shape before this rule), `FEE_KEY_IN_NODE_TOML` (a
+  token or `default` table in `node.toml`), `FEE_FILE_MISSING` (the named file cannot be read), `FEE_FILE_UNKNOWN_CHAIN` (a
+  chain key `node.toml` does not define), `FEE_FILE_CONFIG` (anything but token, `default` and function tables in the file:
+  a key that is no token id of the family, a `node.toml` key such as `targets`, a token the chain does not serve where
+  the family has a static list, a file that is no TOML, reported by path and error kind only),
+  `RELAY_FEE_NO_RATE` (`convert = true` without a `rate`), `RELAY_FEE_CONFIG` (an unknown field, a malformed value,
+  `convert = true` with `charge = false`, one token under two spellings, tables without `router` on EVM),
+  `RELAY_FEE_CONVERT_UNSUPPORTED` (`convert = true` on a family that computes no quote: Soroban, Cosmos, Sui, Aptos). An
+  error inside a merged table names the fee file's path,
+  `FEE_FUNCTION_NOT_SIGNATURE` (a bare name or a malformed signature) and `FEE_FUNCTION_UNKNOWN` (an EVM signature no
+  function of the node's ABI has, its selector named). Tests: `config::tests::relay_fee_*`, `fee_file_load_and_refusals`,
+  `fee_file_keys_are_served_tokens_or_default`,
+  `submit::tests::ua_relay_fee_converts_through_the_fee_table`, `rate_is_parsed_from_the_fee_table_or_refused`.
 
 ### 5.2 Meta-transaction data
 

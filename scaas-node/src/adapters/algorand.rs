@@ -415,8 +415,8 @@ pub fn parse_router_call(call: &[u8]) -> Result<(u64, Vec<Vec<u8>>)> {
 
 /// What the node accepts (T17 uniform keys): `params = { account_app, mandate_app, dex_app, relayfee_app }` (app ids,
 /// TOML integers; `account_app` required, the others optional: no router = no relay-fee jobs), `params.relay_fee = {
-/// min_amount, relay_bound_payee, min_microalgo_value, targets }`, `params.max_pay_meta_bytes`, the chain's `tokens` (app
-/// ids).
+/// relay_bound_payee, targets }`, the fee file's tables (NODE-JOB-37), `params.max_pay_meta_bytes`, the chain's `tokens`
+/// (app ids).
 #[derive(Debug, Clone, Default)]
 pub struct RelayFeePolicy {
     pub tokens: Vec<u64>,
@@ -425,8 +425,8 @@ pub struct RelayFeePolicy {
     pub dex_app: Option<u64>,
     pub router: Option<u64>,
     pub params: crate::config::RelayParams,
-    /// `min_microalgo_value = { "<token app id>" = <µALGO per base unit> }`: the node's floor price of a fee token.
-    pub min_microalgo_value: HashMap<u64, u128>,
+    /// The fee file's token tables (NODE-JOB-37), `rate` in µALGO per base unit.
+    pub fees: HashMap<u64, crate::config::TokenFee>,
     /// `targets = { "<app id>" = ["method(sig)ret", …] }`: third-party router targets the operator vouches for, per method.
     pub targets: BTreeMap<u64, Vec<[u8; 4]>>,
 }
@@ -441,8 +441,8 @@ fn app_id_str(s: &str) -> Result<u64> {
 
 impl RelayFeePolicy {
     /// A set but malformed or inconsistent value is a startup error: an app id that is not a positive TOML integer, one
-    /// app in two roles, `relay_fee.router` (the router is `relayfee_app`), a price that names no configured token or is
-    /// not a non-negative integer, a target that is an app of the deployment, an empty method list, a method that is not
+    /// app in two roles, `relay_fee.router` (the router is `relayfee_app`), a fee table that names no configured token, a
+    /// target that is an app of the deployment, an empty method list, a method that is not
     /// an ARC-4 signature or is `add_key_native`.
     pub fn from_cfg(cfg: &ChainCfg) -> Result<Self> {
         let params = cfg.relay_params()?;
@@ -484,33 +484,12 @@ impl RelayFeePolicy {
             bail!("algorand: an app id appears twice among tokens, account_app, mandate_app, dex_app and relayfee_app");
         }
         let t = cfg.params.get("relay_fee").and_then(|v| v.as_table());
-        let mut min_microalgo_value = HashMap::new();
-        if let Some(v) = t.and_then(|t| t.get("min_microalgo_value")) {
-            let table = v.as_table().ok_or_else(|| {
-                anyhow!(
-                    "params.relay_fee.min_microalgo_value must be a table of token app id = µALGO"
-                )
-            })?;
-            for (k, n) in table {
-                let id = app_id_str(k)
-                    .ok()
-                    .filter(|id| tokens.contains(id))
-                    .ok_or_else(|| {
-                        anyhow!("params.relay_fee.min_microalgo_value.{k}: not a configured token")
-                    })?;
-                let price = match n {
-                    toml::Value::Integer(i) => u128::try_from(*i).ok(),
-                    toml::Value::String(s)
-                        if !s.is_empty() && s.bytes().all(|c| c.is_ascii_digit()) =>
-                    {
-                        s.parse().ok()
-                    }
-                    _ => None,
-                };
-                let price = price.ok_or_else(|| anyhow!("params.relay_fee.min_microalgo_value.{k} must be a non-negative integer, not {n}"))?;
-                min_microalgo_value.insert(id, price);
-            }
-        }
+        let fees = params.fee_tokens(|k| {
+            app_id_str(k)
+                .ok()
+                .filter(|id| tokens.contains(id))
+                .ok_or_else(|| anyhow!("not a configured token"))
+        })?;
         let mut targets = BTreeMap::new();
         if let Some(v) = t.and_then(|t| t.get("targets")) {
             let table = v.as_table().ok_or_else(|| {
@@ -537,7 +516,7 @@ impl RelayFeePolicy {
             dex_app,
             router,
             params,
-            min_microalgo_value,
+            fees,
             targets,
         })
     }
@@ -3083,7 +3062,7 @@ impl AlgorandAdapter {
                     .ok_or_else(|| SimError::Revert("no router".into()))?;
                 let open = w.op.to == Holder::addr(app_address(router));
                 let to_lane = w.op.to == Holder::addr(lane_pk);
-                crate::adapter::relay_fee_ours(open, to_lane, w.op.amount, &self.policy.params)
+                crate::adapter::relay_fee_ours(open, to_lane, &self.policy.params)
                     .map_err(revert)?;
                 fee_ours = open || to_lane;
                 if self.app(*target_app).await.map_err(transport)?.is_none() {
@@ -3287,22 +3266,20 @@ impl AlgorandAdapter {
                 }
             })
             .sum();
-        if fee_ours {
-            let price = self
-                .policy
-                .min_microalgo_value
-                .get(&w.token)
-                .ok_or_else(|| {
-                    SimError::Revert(format!(
-                        "params.relay_fee.min_microalgo_value has no price for token {}",
-                        w.token
-                    ))
-                })?;
+        // NODE-JOB-37: converted only when the token's rule sets `convert = true`
+        let rate = crate::config::conversion(
+            &self.policy.fees,
+            self.policy.params.default.as_ref(),
+            &w.token,
+        );
+        if let Some(rate) = rate.filter(|_| fee_ours) {
             let quote = u128::from(g.fee) + u128::from(g.mbr);
-            let value = w.op.amount.saturating_mul(*price);
-            if value < quote {
-                return Err(SimError::Revert(format!("fee {} × min_microalgo_value {price} = {value} µALGO is below the {quote} µALGO the group costs \
-                                                     (fee {} + MBR {})", w.op.amount, g.fee, g.mbr)));
+            if !rate.covers(w.op.amount, quote) {
+                return Err(SimError::Revert(format!(
+                    "fee {} × rate {}/{} µALGO is below the {quote} µALGO the group costs \
+                                                     (fee {} + MBR {})",
+                    w.op.amount, rate.units, rate.per, g.fee, g.mbr
+                )));
             }
         }
         let meta = serde_json::to_value(&g).map_err(|e| SimError::Revert(e.to_string()))?;
@@ -3790,11 +3767,11 @@ mod tests {
             mandate_app: Some(MANDATE),
             dex_app: Some(DEX),
             router: Some(ROUTER),
-            params: crate::config::RelayParams {
-                min_amount: 1,
-                ..Default::default()
-            },
-            min_microalgo_value: HashMap::from([(TOKEN, 1_000)]),
+            params: Default::default(),
+            fees: HashMap::from([(
+                TOKEN,
+                crate::config::TokenFee::of(crate::config::FeeRule::at(1_000)),
+            )]),
             targets: BTreeMap::from([(
                 TARGET,
                 vec![selector(&format!(
@@ -4101,7 +4078,7 @@ tokens = [{{ address = "{TOKEN}", decimals = 6 }}, {{ address = "{TOKEN_B}", dec
 params = {{ account_app = {ACCOUNT}, mandate_app = {MANDATE}, dex_app = {DEX}, relayfee_app = {ROUTER}{relay_fee} }}
 "#)).unwrap()
     }
-    const FEE_CFG: &str = ", relay_fee = { min_amount = 1, min_microalgo_value = { \"1001\" = 1000 }, targets = { \"1003\" = [\"ping(uint64)void\"] } }";
+    const FEE_CFG: &str = ", relay_fee = { \"1001\" = { charge = true, convert = true, rate = 1000 }, targets = { \"1003\" = [\"ping(uint64)void\"] } }";
 
     async fn adapter(w: World) -> (AlgorandAdapter, Arc<M<World>>) {
         let w = Arc::new(M::new(w));
@@ -5242,8 +5219,9 @@ params = {{ account_app = {ACCOUNT}, mandate_app = {MANDATE}, dex_app = {DEX}, r
         RelayFeePolicy::from_cfg(&c(FEE_CFG)).unwrap();
         for bad in [
             ", relay_fee = { router = \"1002\" }",
-            ", relay_fee = { min_microalgo_value = { \"9\" = 1 } }",
-            ", relay_fee = { min_microalgo_value = { \"1001\" = -1 } }",
+            ", relay_fee = { \"9\" = { charge = true, convert = true, rate = 1 } }",
+            ", relay_fee = { \"1001\" = { charge = true, convert = true, rate = -1 } }",
+            ", relay_fee = { min_microalgo_value = { \"1001\" = 1000 } }",
             ", relay_fee = { targets = { \"1003\" = [] } }",
             ", relay_fee = { targets = { \"1003\" = [\"add_key_native((uint16,byte[]),byte[])void\"] } }",
             ", relay_fee = { targets = { \"1001\" = [\"ping(uint64)void\"] } }",
@@ -5281,7 +5259,7 @@ params = {{ account_app = {ACCOUNT}, mandate_app = {MANDATE}, dex_app = {DEX}, r
     }
 
     /// T17 fee-covers-cost: a fee that is the node's (open mode or bound to the lane) must be worth, at
-    /// `min_microalgo_value`, the group's fee + every MBR payment (no resend: a group lands once or costs nothing).
+    /// its token's `rate` (`convert = true`, NODE-JOB-37), the group's fee + every MBR payment (no resend: a group lands once or costs nothing).
     #[tokio::test]
     async fn quote_covers_fees_and_mbr() {
         let t = target_op(
@@ -6049,7 +6027,7 @@ params = {{ account_app = {ACCOUNT}, mandate_app = {MANDATE}, dex_app = {DEX}, r
     /// not priced (amount 1 would not cover the group).
     #[tokio::test]
     async fn sponsored_bound_payee_is_built_unpriced() {
-        let sponsored = ", relay_fee = { min_amount = 1, relay_bound_payee = true, min_microalgo_value = { \"1001\" = 1000 } }";
+        let sponsored = ", relay_fee = { relay_bound_payee = true, \"1001\" = { charge = true, convert = true, rate = 1000 } }";
         let w = Arc::new(M::new(world()));
         let url = serve(w.clone()).await;
         let a = AlgorandAdapter::new(&cfg(&url, sponsored), &[lane0()]).unwrap();

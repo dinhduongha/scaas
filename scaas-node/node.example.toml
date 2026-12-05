@@ -4,6 +4,11 @@
 # scaas-node store restored --config node.toml # MANDATORY after restoring the store from a backup (node stopped)
 # Secrets are NEVER in this file: only where to read them (env var, 0600 file, or encrypted keystore).
 
+# Relay-fee settings per token (NODE-JOB-37) live in a separate fee file, never in this one: see node.fee.example.toml.
+# The path is relative to this file's directory; a named file that cannot be read stops the node (FEE_FILE_MISSING).
+# Unset: no fee table, every relay fee is accepted with no conversion (the built-in rule).
+fee_file = "node.fee.toml"
+
 # Node store (R88/R111): jobs, journal, configuration, audit. One process owns it (lock file <db>.lock); a second
 # scaas-node on the same store refuses to start. The store is the configuration authority (R95): at start the
 # entries below that are absent from the store are imported; present ones are NOT overwritten (a warning says
@@ -133,13 +138,11 @@ chain_uid = "0xe3faa0cd65abc095cd5b5908719593572b79c73ecfaf616b244157287a0d2e19"
 # fee_recipient = "0x..."                        # cold wallet for fees of gateway meta-txs that leave feeRecipient
 # unbound (R84); never a lane key. Unset: the fee goes to the sending lane.
 # tokens = [{ address = "0x...", decimals = 6 }] # registered tokens, imported into the store (R95, MESH R86)
-# params = { relay_fee = { router = "0x...", min_amount = 1, min_wei_value = { "0x<token>" = "100000000000" } } }
+# params = { relay_fee = { router = "0x...", relay_bound_payee = false } }
 #                                                # RelayFeeRouter ("relay_fee_router" in deployments/<key>.json; one CREATE2
-#                                                # address on every chain, new with the ua*/mtx* merge); min_wei_value:
-#                                                # wei per token base unit (or "<wei>/<10^k>" per 10^k units), the floor
-#                                                # price a relay fee must reach the quote at (gas limit x 2 x first max fee
-#                                                # per gas); required for a UA payer (relay). Rollups: l1_fee = "op-stack"
-#                                                # adds GasPriceOracle.getL1Fee (Base, Celo)
+#                                                # address on every chain, new with the ua*/mtx* merge). Each fee token's
+#                                                # rate (wei per base unit) and switches: the fee file. Rollups:
+#                                                # l1_fee = "op-stack" adds GasPriceOracle.getL1Fee to the quote (Base, Celo)
 #                                                # relay_unsigned_pqchat = true in the same params: relay PqChat's
 #                                                # unsigned storeMessage / addWraps at the lane's own gas (the operator's
 #                                                # lane policy); default false: only as a relay fee's call, else
@@ -259,7 +262,7 @@ finality = { mode = "instant", quorum = 1 }        # SCP: a closed ledger is fin
 # max_resource_fee_per_job (stroops; required above 0 on a chain whose lanes run): the most resource fee, margin included, any job
 # may declare, a restore too; over it RESOURCE_FEE_OVER_CAP, dead, nothing sent. The largest success measured needs about 11.45 XLM.
 # dex = "C…": the SCaaS DEX whose settle / ua_cancel ua_metatx jobs this node serves (absent = none).
-# relay_fee = { router = "C…", min_amount = N }: the relay-fee router (deploy.sh soroban <net> relay_fee); its
+# relay_fee = { router = "C…" }: the relay-fee router (deploy.sh soroban <net> relay_fee); its
 # executor is read once from router.executor() and refused as a payee like the router.
 # mandates = ["C…", …]: the mandates a signed_op may call. A signed_op runs only on these, tokens, dex and the router, never on
 # ua_registry (CALL_TARGET_REFUSED).
@@ -342,16 +345,16 @@ lanes = [0, 1]                                           # implicit accounts (64
 finality = { mode = "instant", quorum = 1 }              # the adapter reads `final` blocks only
 # tokens: the SCaaS token accounts; at start each must exist with code and no access key (else the chain is halted),
 # carry this network, and have every lane registered (`storage_deposit`). dex: the escrow DEX (its `matched` joins
-# trade legs). relay_fee: the escrow router and its executor (both keyless; `router.executor()` must match),
-# min_yocto_value = yoctoNEAR per base unit of each fee token (decimal string): a fee must cover gas × the node's
-# gas price + the transaction's action fees + the deposits the job attaches (+ one relay_timeout for a router job).
+# trade legs). relay_fee: the escrow router and its executor (both keyless; `router.executor()` must match). A token
+# whose fee-file rule converts (rate = yoctoNEAR per base unit): a fee must cover gas × the node's gas price + the
+# transaction's action fees + the deposits the job attaches (+ one relay_timeout for a router job).
 # Router targets: the tokens and the DEX (their call is checked first), plus `targets = { "<account>" = ["method", …] }`
 # the operator vouches for (only those methods). Every job's payment, a target / wrapped op, a mandate's expiry and DEX
 # orders must stay valid >= 120 s. target_gas / target_deposit of a token or DEX target are set by the node.
 # A view stopped by the RPC's max_gas_burnt_view is retried, never fatal. max_deposit_per_job (yoctoNEAR, a decimal string,
 # default 1 NEAR) caps what one job attaches, whichever endpoint's check reported it (CLI-RPC-05): above it a job waits.
 tokens = [{ address = "token.test.near", decimals = 6 }]
-params = { max_deposit_per_job = "1000000000000000000000000", dex = "dex.test.near", relay_fee = { router = "relayfee.test.near", executor = "relayexec.test.near", min_amount = 1, min_yocto_value = { "token.test.near" = "1000000000000000000" } } }
+params = { max_deposit_per_job = "1000000000000000000000000", dex = "dex.test.near", relay_fee = { router = "relayfee.test.near", executor = "relayexec.test.near" } }
 
 [[chains]] # Algorand (the repo's localnet; no public network yet)
 family = "algorand"
@@ -365,12 +368,12 @@ finality = { mode = "instant", quorum = 1 } # one-round finality: a block is fin
 # (else the chain is halted), each token's and the mandate's account_app and the DEX's router_app must match, the
 # router's executor (rebuilt from its salt) must equal executor() and be off-curve, and every lane must hold its
 # minimum balance. Each job is one atomic group checked by algod simulate (the exact group); the node sets every MBR
-# payment and the pooled fee itself and adds bare budget calls for the resources simulate reports. relay_fee:
-# min_microalgo_value = µALGO per base unit of each fee token: a fee that is the node's must cover the group's fee + its
-# MBR payments. Router targets: the tokens', account app's, mandate's and DEX's relayable entries, plus `targets =
+# payment and the pooled fee itself and adds bare budget calls for the resources simulate reports. A token whose
+# fee-file rule converts (rate = µALGO per base unit): a fee that is the node's must cover the group's fee + its MBR
+# payments. Router targets: the tokens', account app's, mandate's and DEX's relayable entries, plus `targets =
 # { "<app id>" = ["method(args)ret", …] }` the operator vouches for (only those methods). Every job's payment, a target
 # op, a mandate's expiry and DEX orders must stay valid >= 120 s. A pay-meta `meta` is at most 507 B (the log limit).
 # max_min_fee (µALGO, default 10000) and max_fee_per_byte (µALGO, default 100) cap algod's min-fee and fee, whichever
 # endpoint quoted them (CLI-RPC-05): above either a job waits.
 tokens = [{ address = "1001", decimals = 6 }]
-params = { max_min_fee = 10000, max_fee_per_byte = 100, account_app = 1004, mandate_app = 1005, dex_app = 1006, relayfee_app = 1002, relay_fee = { min_amount = 1, min_microalgo_value = { "1001" = 1000 } } }
+params = { max_min_fee = 10000, max_fee_per_byte = 100, account_app = 1004, mandate_app = 1005, dex_app = 1006, relayfee_app = 1002 }

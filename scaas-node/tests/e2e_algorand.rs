@@ -954,7 +954,7 @@ impl World {
     fn cfg_with(&self, k: u32, tokens: &[u64]) -> ChainCfg {
         let prices: Vec<String> = tokens
             .iter()
-            .map(|t| format!("\"{t}\" = {PRICE}"))
+            .map(|t| format!("\"{t}\" = {{ charge = true, convert = true, rate = {PRICE} }}"))
             .collect();
         let t = format!(
             r#"account_app = {}
@@ -963,16 +963,15 @@ dex_app = {}
 relayfee_app = {}
 algod_token_env = "{TOKEN_ENV}"
 [relay_fee]
-min_amount = 1
-min_microalgo_value = {{ {} }}
 targets = {{ "{}" = ["ping(uint64)void", "fail()void"] }}
+{}
 "#,
             self.account,
             self.mandate,
             self.dex,
             self.router,
-            prices.join(", "),
-            self.target
+            self.target,
+            prices.join("\n"),
         );
         ChainCfg {
             family: "algorand".into(),
