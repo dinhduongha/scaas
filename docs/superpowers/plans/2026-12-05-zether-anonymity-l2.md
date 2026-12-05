@@ -59,13 +59,16 @@ Nothing in this plan starts before the first two hold.
    | Part S task (PQZ plan) | What it lands | Read here by |
    |---|---|---|
    | Task 3 | `IFactoryToken.ZetherPoolConfig` and `PqzPoolConfig` (both declared in `IFactoryToken.sol` and nowhere else), `ConfidentialConfig.pqzPool` / `.zetherPool` in every layer, ZAP-1's rules for the Zether kinds on a release that builds no pool, the node's row with `mode` required, `test/v2/PoolConfigField.t.sol` | Tasks 13, 14 |
-   | Task 2 | the router release with `mtxZetherPoolExclude`, its typehash, the constant of the forwarded Zether selector, the `typed_ops.json` rows, both `gov_router` node rows, the op's gas pin and rows | Tasks 24, 25 |
+   | Task 2 | the router release with `mtxZetherPoolExclude`, its typehash, the constant of the forwarded Zether selector, the `typed_ops.json` rows, both `gov_router` node rows, the op's gas pin and rows measured over a stub target ("router and stub target") | Tasks 24, 25; Task 32 measures the op on the real token and replaces those rows, old → new (review R2-2) |
    | Task 25 | the payment KEM record for both families (`setPaymentKemKey`, `setPaymentRequest`, `paymentKems` at registration, the fourth registry library) | Tasks 28–30 (a check), 32 (the family-1 gas row is read, not measured again) |
 
    Tasks 1–12 read nothing of Part S and may start before it; Tasks 13, 14 and everything after wait for its merge.
-4. **The release keys exist** (L0 Task 17 Step 3, after the two operators' contribution): `POOL_TRANSCRIPT_SHA256`,
-   the key rows with `"srs": "release"`, `POOL_KEY_DIGESTS[0..18]` and the 19 release proof rows. Only Task 9 Step 7
-   (the key libraries under `src/`) and Tasks 31–34 wait for it; every other task runs on the test-SRS harness under
+4. **The release keys exist** (L0 Task 17 Step 3): keys generated from the published EIP-4844 transcript, pinned by
+   `POOL_TRANSCRIPT_SHA256` (owner 2026-12-06, [ARCH-POS-31](../../decisions.md#ARCH-POS-31)'s Change, no
+   contribution of ours). No ceremony, operator step or contribution is waited for: the controller pins the 2^15
+   sub-transcript as published and runs the key generator. What that step leaves: the key rows with `"srs":
+   "release"`, `POOL_KEY_DIGESTS[0..18]` and the 19 release proof rows. Only Task 9 Step 7 (the key libraries under
+   `src/`) and Tasks 31–34 read them; every other task runs on the test-SRS harness under
    `test/`, as ZAP-9 allows.
 5. **The owner's answer to L0 Task 16** (LegoGroth16, circuit 19). Task 12 waits for it; until then a release has 19
    keys and `depositProofSystem = 1` is refused `PoolConfigInvalid(7)` (answer 3; Task 14).
@@ -503,7 +506,8 @@ script the task adds under `test/zether/pool/harness/gen_test_keys.py`, with `--
 
 **Interfaces:**
 - Consumes (L0 Task 14): `keys()`, `preimage_plonk`, the key rows and digests; (L0 Task 17 Step 3, Step 7 only) the
-  release rows and `POOL_TRANSCRIPT_SHA256`.
+  release rows, generated from the published EIP-4844 transcript and pinned by `POOL_TRANSCRIPT_SHA256` (Prerequisite
+  4; no contribution of ours).
 - Produces: controller call 2's `keyBytes`, `POOL_KEY_DIGESTS`, `POOL_TRANSCRIPT_SHA256`; per key library
   `keyDigest(uint8 circuitId)` (its own report); in `ZetherPoolLib`, `_checkKeys(uint8[4] memory ids)` reverting
   `PoolKeyDigest(uint8 circuitId)`; `circuitId` by ZAP-9's formula as `_withdrawId(bool hidden)`, `_ragequitId()`,
@@ -522,8 +526,9 @@ script the task adds under `test/zether/pool/harness/gen_test_keys.py`, with `--
   `keyDigest`, no `sha256`) killed by `test_oneTestLibraryInReleaseDigestSetRefused`; `key-id-no-assoc-bit` killed by
   `test_circuitIdFormula`; `key-check-three` (the deposit key skipped) killed by a `_checkKeys` row per key.
 - [ ] **Step 6: Commit** `zether-pool L2 T9: key library writer, digests, the token's own key check`.
-- [ ] **Step 7 (after Prerequisite 4):** generate the libraries under `src/` from the release rows, run
-  `zether-pool-setup keys --check` against the pinned transcript, verify the 19 release proof rows through
+- [ ] **Step 7 (after Prerequisite 4: the controller's key generation from the published transcript, no operator
+  step):** generate the libraries under `src/` from the release rows, run `zether-pool-setup keys --check` against
+  the published EIP-4844 transcript whose hash is `POOL_TRANSCRIPT_SHA256`, verify the 19 release proof rows through
   `ZetherPoolVerifier` (`test_releaseProofRows`, counted, a missing id fails), G-size, and commit `zether-pool L2 T9:
   release key libraries` with the `size-baseline.json` rows (new).
 
@@ -979,14 +984,20 @@ forwarded Zether selector, the `typed_ops.json` rows of the op. Consumes Task 24
 - [ ] **Step 1: tests:** `test_selectorPinAgainstToken` (`IZetherPool.poolExclude.selector`, of
   `poolExclude(bytes32,bytes32,bytes32[32],bytes32)`, equals the router's constant, and the forwarded call decodes on
   the real token); `test_relayedAuthoritySet` (Task 24's authority set through the router, each negative beside its
-  control, nothing written and no grant debited on a refusal); `test_relayedVectorOnRealToken` (the op of
-  `typed_ops.json` with 32 distinct siblings excludes the label); `test_relayedAtFeeZero`;
+  control, nothing written and no grant debited on a refusal); `test_relayedVectorDigestAndDecode` (the `typed_ops.json` row of
+  the op, made in Part S for a stub target with its own label and siblings: its digest is reproduced by the merged
+  router, and its forwarded calldata decodes on the real token's ABI to the row's `label`, `ref`, 32 `siblings` and
+  chain word; the row is never sent to land, since its target, label and path are not this token's);
+  `test_relayedFreshOpLandsOnRealToken` (an op signed in the test by the bit-5 holder for the real token's state:
+  its address as `target`, a deposited label, the association tree's current 32 siblings; relayed through the
+  router it excludes the label: the record says `excluded`, the leaf is 0, `assocEpoch + 1`) (review R2-7); `test_relayedAtFeeZero`;
   `test_relayedStalePath` (`AssociationPathStale` bubbles, the use count unchanged).
 - [ ] **Step 2: Run** the file. Tests only, so the red is shown per test by its mutant in Step 5, each run once
   before the commit.
 - [ ] **Step 4: Run** `test/governance/**`, G-zpool.
 - [ ] **Step 5: Mutants** (`ZPL2_TASK=25`, on the token only): `ex-params-swapped` (`label` and `ref` swapped in the
-  token's entry) killed by `test_selectorPinAgainstToken`'s decode and `test_relayedVectorOnRealToken`;
+  token's entry) killed by `test_relayedVectorDigestAndDecode` (the decoded `label` is the row's `ref`) and
+  `test_relayedFreshOpLandsOnRealToken`;
   `ex-holder-check-only` (Task 24's) killed again by `test_relayedAuthoritySet`.
 - [ ] **Step 6: Commit** `zether-pool L2 T25: poolExclude pinned against the router release`.
 
@@ -1076,7 +1087,8 @@ rule and the auto-split are L3 and L4 (Appendix).
 `script/verify-blockscout.sh`, `test/helpers/Catalogue.sol`, `test/v2/LinkClosure.t.sol`; Test
 `test/zether/ZetherDeploy.t.sol`, `script/test_deploybook.py`
 
-**Interfaces:** Consumes (L0 Task 17 Step 3): the release key rows and digests (Prerequisite 4). Produces: the
+**Interfaces:** Consumes (L0 Task 17 Step 3): the release key rows and digests (Prerequisite 4: generated from the published EIP-4844
+transcript, no contribution of ours). Produces: the
 release of kinds 2, 3, 10 and 11 with `PoseidonBls`, `ZetherPoolLib`, the key libraries and the pool verifier set as
 the fifth env dependency; the new transfer verifier and `ZetherLib` release.
 
@@ -1096,15 +1108,22 @@ the fifth env dependency; the new transfer verifier and `ZetherLib` release.
 
 ### Task 32: Gas rows (ZAP-48, ZAP-80's table)
 
-**Files:** Create `test/gas/SdkGasConfZetherPool.t.sol`; Modify `clients/scaas-sdk/gas/inputs.json`, regenerate
+**Files:** Create `test/gas/SdkGasConfZetherPool.t.sol`; Modify `test/gas/SdkGasRouter.t.sol` (the `mtxZetherPoolExclude` row re-measured on the real
+token); Modify `clients/scaas-sdk/gas/inputs.json`, regenerate
 `clients/scaas-sdk/gas/reference.json` and `test/vectors/sdk_gas.json`; Create
 `runs/2026-12-05-zether-pool-l2-gas.txt`
 
 - [ ] **Step 1:** one measured row, regular and state apart, per entry and per variant of ZAP-80's table, and the
   rows ZAP-48 names: the integrated maximum (a first credit, deliveries, the auditor link, BUNDLE), the token's first
   hidden deposit with a delivery, a hidden credit to a `pendC`-only and to a fully populated `pending`, a worst-case
-  root scan, the token's creation with the property, `poolExclude` direct. The relayed `mtxZetherPoolExclude` row and the family-1 payment KEM record's row are Part
-  S's (PQZ plan Tasks 2 and 25): read from the gas files, not measured again.
+  root scan, the token's creation with the property, `poolExclude` direct, and **the relayed `mtxZetherPoolExclude` on the real token** (review R2-2): Part S
+  measured that op where no Zether token existed, over a stub target (its row is "router and stub target"), so
+  this step measures it through the merged router into this layer's `poolExclude` on a `CHAIN_DERIVED` token with a
+  populated association tree, per holder key class, and **replaces the stub row**: the forge gas pin and the
+  `reference.json` / `sdk_gas.json` rows of the op, old (the stub figure) → new, in the commit body. Test
+  `test_gas_relayedZetherPoolExclude_realToken` asserts that the measured call ran the exclusion (the label's record
+  says `excluded`, `assocEpoch + 1`) and that the pinned figure is above the direct `poolExclude` row. The family-1
+  payment KEM record's row is Part S's (PQZ plan Task 25): read from the gas files, not measured again.
 - [ ] **Step 2:** each chain profile's verdict (regular ≤ 2^24 where EIP-7825 applies, regular + state ≤ the block
   limit); the pool's minimum block limit from the integrated maximum.
 - [ ] **Step 3: stop rule** (ZAP-48): a measured entry within ≈ 1 M of 2^24 stops the build and goes to the owner
@@ -1112,7 +1131,10 @@ the fifth env dependency; the new transfer verifier and `ZetherLib` release.
   root mapping beside the ring); the plan applies none on its own.
 - [ ] **Step 4:** regenerate the two gas files (`generate.py`, its test), pin each row with old → new (old = §10's
   estimate, tagged so) in the commit body; correct §10's two cautions (B-15) with the measured split.
-- [ ] **Step 5:** commit `zether-pool L2 T32: measured pool gas rows`. No wall-clock figure; the prover figures of
+- [ ] **Step 5: Mutant** (`ZPL2_TASK=32`): `gas-relayed-exclude-stub-target` (the measurement's `target` left at
+  Part S's stub) killed by `test_gas_relayedZetherPoolExclude_realToken` (no record is `excluded`; the figure is
+  below the direct row).
+- [ ] **Step 6:** commit `zether-pool L2 T32: measured pool gas rows`. No wall-clock figure; the prover figures of
   ZAP-48 are the owner's.
 
 **Closes:** ZAP-48, ZAP-80's gas rows.
@@ -1282,5 +1304,5 @@ Also written with these answers, one rule with the PQZ design: every `ConfigFiel
 | ZAP-85 | 16 | |
 | Core rows this layer verifies (ZAP-27, ZAP-35 … ZAP-40, ZAP-64, ZAP-65, ZAP-67, ZAP-70) | 3, 7, 8, 10 | the Solidity side only; the Rust side is L0 |
 | ZAP-79 (this layer's rows) | 14, 15, 16, 18–22 | `typed`, `create`, `entries`, `delivery`; the router op's and the registry's rows: Part S; the derivation and wallet rows: L3, L4 |
-| ZAP-80 | 31, 32 | the setup publication: L0 Task 17 (operators) |
+| ZAP-80 | 31, 32 | the setup: keys generated from the published EIP-4844 transcript, pinned by `POOL_TRANSCRIPT_SHA256` (owner 2026-12-06, ARCH-POS-31's Change, no contribution of ours); the generation is L0 Task 17 Step 3, the controller's |
 | Overview §2 shared code | 2 | |
