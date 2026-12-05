@@ -369,14 +369,17 @@ const IDS: &[(&str, Word)] = if pqz_ffi::PQZH {
 /// another set's PQZL id, keccak256 of n2304-kmax4096's current label: the foreign id of the "other id" rows at a set
 /// without PQZH (review 8d1b M2: its zero PQZH word would repeat the "unknown proofSystemId (zero word)" rows byte for
 /// byte; R0 fix round m7: a live id, the retired ones have their own rows). Read from that set's set.toml at build
-/// time (core-l0 F-I-2: a copied label outlives an id rotation)
-fn foreign_label() -> &'static str {
-    include_str!("../../../params/sets/n2304-kmax4096/set.toml")
-        .lines()
-        .find_map(|l| l.strip_prefix("pqzl_id = \""))
-        .and_then(|r| r.split('"').next())
-        .expect("n2304-kmax4096 set.toml: pqzl_id")
+/// time (core-l0 F-I-2: a copied label outlives an id rotation), by TOML's syntax (cx A-9: the same reader as the tests)
+fn foreign_label() -> String {
+    toml_label::top_level_string(
+        include_str!("../../../params/sets/n2304-kmax4096/set.toml"),
+        "pqzl_id",
+    )
+    .expect("n2304-kmax4096 set.toml: pqzl_id")
 }
+
+#[path = "../../tests/common/toml_label.rs"]
+mod toml_label;
 
 /// the "other id" of a negative row (its name and word): the other proof system's id, and at a set without PQZH (PQZL
 /// rows only) another set's PQZL id; both are unknown ids to this set's decoder or verifier
@@ -4341,7 +4344,17 @@ fn main() {
                 v.join(st::SET)
             }
         });
-    std::fs::create_dir_all(&dir).unwrap();
+    // cx A-8: --check compares and never creates; a missing directory is refused by name
+    if check && !dir.is_dir() {
+        eprintln!(
+            "pqz-vectors: {}: no such directory (--check never creates it)",
+            dir.display()
+        );
+        std::process::exit(1);
+    }
+    if !check {
+        std::fs::create_dir_all(&dir).unwrap();
+    }
     // the forge copy of the disclosures (F-PQP-6), with the set's own vectors only (no directory argument)
     let evm_path = args.iter().all(|a| a.starts_with("--")).then(|| {
         PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(format!(

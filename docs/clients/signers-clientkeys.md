@@ -1267,8 +1267,9 @@ signer) and every binding through it; no opening-token "decrypt credit" entry ex
   browser wallet holds an opening token through the wallet module: `pqz-core/ffi/wallet-wasm` (pqz-ffi
   `opening::check_recipient` / `check_auditor` in wasm32, one module per parameter set, built by its `build.sh`; no built `.wasm`
   is committed) and its loader `clientkeys` `src/pqzopenWasm.js`. It is not the test harness `pqz-core/ffi/wasm` (review P-E).
-  - **Exports**: only `memory`, `input_ptr`, `input_cap`, `out_ptr`, `pk_bytes`, `check_recipient(n)`, `check_auditor(n)`
-    (`strip-exports.mjs` drops pqz-ffi's C ABI from the module). The module owns its buffers: the caller writes a frame of `n`
+  - **Exports**: only `memory`, `input_ptr`, `input_cap`, `out_ptr`, `pk_bytes`, `check_recipient(n)`, `check_auditor(n)`,
+    `public_key(n)` (the key handle's own PQZ key, core-l0 F-CPZ-1) (`strip-exports.mjs` drops pqz-ffi's C ABI from the
+    module). The build line of each set's module names its size and `sha256` (cx A-10): the digest an application pins. The module owns its buffers: the caller writes a frame of `n`
     bytes into the module's input; no export takes a caller's pointer; the crate has no `unsafe` code. The frame (named
     fields, each with its length; `lib.rs` states it) is checked field by field (every fixed field its exact length, the
     frame's end, the cap, depth 1), and a malformed one is the outcome of a failed check. Every call zeroes the output first

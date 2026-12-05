@@ -2216,7 +2216,11 @@ flipped. The value is per set: the set's `PqzSet.SELFTEST`, equal to the `hash` 
 `smartcontracts/vectors/pqz/selftest.json` (`n2048-kmax1024`) or `smartcontracts/vectors/pqz/<set>/selftest.json` (the other
 sets) (the contracts read the generated constant; the node probes against
 it). At `n2816-kmax65536`, which has no PQZH, `fft` is empty, `fft_ok` 0 and both PQZH results 0 (results 1, 0, 0, 0);
-at the three other sets the results are 1, 0, 1, 0. Computed once per process, cached. (The value
+at the three other sets the results are 1, 0, 1, 0. Computed once per process, cached. Before the KAT the Rust backend
+builds every relation's specialised-verifier tables, and a refusal there is a node fault (no self-test word, core-l0
+F-CPZ-2). The C backend (`pqz-ffi` feature `pqzl-c`, the oracle, never production) has no such step: it builds a relation's
+tables at that relation's first verification, so a relation whose setup refuses passes its self-test and shows only as a
+reject of its first proof. A stated limit of the oracle (cx A-4), not a rule of the node. (The value
 `0xed910a2c…d205` once given here predates the R0 review fix and the id moves.)
 
 **Changes against earlier text of this file** (code and vectors win): §5's labelled SHAKE256 transcript → the v2

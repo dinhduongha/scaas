@@ -29,6 +29,8 @@ def main():
             "b/input.bin": b"\x07" + h + b"\x00",
             "pqz-core/stmt/src/sets.rs": h.hex().encode(),  # allow-listed
             "c/runs/2026-01-01.txt": h.hex().encode(),  # allow-listed (run record)
+            "runs/2026-01-01-gate-summary.txt": h.hex().encode(),  # allow-listed (a root-level run record, cx F-9)
+            "e/runsx/fixture.bin": h,  # not a run record: found
             "d/live.bin": live,
         }
         for f, b in files.items():
@@ -37,7 +39,9 @@ def main():
         git(d, "add", "--", *files)
         open(os.path.join(d, "untracked.bin"), "wb").write(h)
         got = sorted(r.scan(d, ids))
-        assert got == [("a/copy.json", lab, "hex"), ("b/input.bin", lab, "raw")], got
+        assert got == [("a/copy.json", lab, "hex"), ("b/input.bin", lab, "raw"), ("e/runsx/fixture.bin", lab, "raw")], (
+            got
+        )
         # one allow-list row removed: its file is found (the list is what keeps it quiet)
         less = [x for x in r.ALLOW if x[0] != "pqz-core/stmt/src/sets.rs"]
         assert ("pqz-core/stmt/src/sets.rs", lab, "hex") in r.scan(d, ids, less)

@@ -542,7 +542,12 @@ def cmd_e2e(a):
         # the deploy's gas is measured, never a fixed figure: under EIP-8037 the code's storage gas alone exceeds a
         # 16,000,000 limit (gate 8 of core L0, 2026-12-04: gasUsed == limit, no code); + 10 % against a state move
         est = int(rpc("eth_estimateGas", [{"from": s.addr, "data": "0x" + vcode + args}, "latest"]), 16)
-        rc = receipt(s.send(None, "0x" + vcode + args, est + est // 10))
+        limit = int(rpc("eth_getBlockByNumber", ["latest", False])["gasLimit"], 16)
+        gas = deploy_gas(est, limit)
+        if gas is None:
+            check(False, f"MldsaVerifier({kind:#06x}): estimate {est:,} above the block gas limit {limit:,}: not sent")
+            continue
+        rc = receipt(s.send(None, "0x" + vcode + args, gas))
         v = rc["contractAddress"]
         got = rpc("eth_call", [{"to": v, "data": "0x" + selector("PRECOMPILE()")}, "latest"])
         check(
@@ -635,8 +640,14 @@ def gas_fits(limit, gas):
     return limit >= gas
 
 
+def deploy_gas(est, limit):
+    """tx.gas of a deploy from its estimate: + 10 % against a state move, capped at the block gas limit (cx B-5: the margin
+    never turns a fitting estimate into a transaction no block includes); None when the estimate itself is above it."""
+    return None if est > limit else min(est + est // 10, limit)
+
+
 def cmd_selftest(_a):
-    """No chain: the rows of codesize's wait condition."""
+    """No chain: the rows of codesize's wait condition and of the deploy's tx.gas."""
     for limit, gas, want in (
         (200_000_000, 199_900_000, True),
         (200_000_000, 200_000_000, True),
@@ -644,6 +655,14 @@ def cmd_selftest(_a):
         (110_000_000, 110_000_000, True),
     ):
         check(gas_fits(limit, gas) == want, f"gas_fits(gasLimit {limit:,}, tx.gas {gas:,}) = {want}")
+    for est, limit, want in (
+        (10_000_000, 20_000_000, 11_000_000),
+        (19_000_000, 20_000_000, 20_000_000),
+        (19_999_999, 20_000_000, 20_000_000),
+        (20_000_000, 20_000_000, 20_000_000),
+        (20_000_001, 20_000_000, None),
+    ):
+        check(deploy_gas(est, limit) == want, f"deploy_gas(estimate {est:,}, gasLimit {limit:,}) = {want}")
 
 
 def cmd_codesize(a):

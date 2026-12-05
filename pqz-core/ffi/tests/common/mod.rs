@@ -1,6 +1,7 @@
 //! Shared by the integration tests: the honest inputs (proved here, or loaded from a child process's file), the
 //! decoder-rejection corpus, the abort-freedom generator, the C ABI call.
 #![allow(dead_code)]
+pub mod toml_label;
 use pqz_ffi::fixture;
 use pqz_ffi::stmt::{
     self, Form, Reject, HEADER_BYTES, H_AUDITOR_ON, H_FEE, H_SALT, H_TO, MAX_PROOF_PQZH,
@@ -77,11 +78,12 @@ pub fn other_id(pqzl: bool) -> Word {
         (false, _) => PQZL_ID,
         (true, true) => PQZH_ID,
         (true, false) => {
-            let label = include_str!("../../../params/sets/n2304-kmax4096/set.toml")
-                .lines()
-                .find_map(|l| l.strip_prefix("pqzl_id = \""))
-                .and_then(|r| r.split('"').next())
-                .expect("n2304-kmax4096 set.toml: pqzl_id");
+            // cx A-9: by TOML's syntax, the reader pqz-vectors uses
+            let label = toml_label::top_level_string(
+                include_str!("../../../params/sets/n2304-kmax4096/set.toml"),
+                "pqzl_id",
+            )
+            .expect("n2304-kmax4096 set.toml: pqzl_id");
             let w = selftest::keccak(&[label.as_bytes()]);
             assert_ne!(w, PQZL_ID, "the foreign id is this set's");
             w
