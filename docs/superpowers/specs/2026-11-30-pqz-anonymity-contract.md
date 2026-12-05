@@ -935,7 +935,7 @@ slot, SSTORE2 ≈ 1,530 per byte [measured, `pqz-pack.md`].
 | a withdraw's named struct beyond its 548 B (offsets, salt, every named field) | ≈ 1,500 | ≈ +0.10 M |
 | a ragequit's struct, `out` and `poolAuth` against `RQ_FIELDS` (its signature already counted) | ≈ +1,330 | ≈ +0.09 M |
 | step 2's struct (`PqzPoolNoteIn`, ≈ 260 B with selector and proof offsets) against `NOTE_IN_FIELDS` (no signature) | ≈ −3,310 | ≈ −0.21 M |
-| a delivery (`kemCt` 1,600, `sealed` 133, `creatorMemo` 81, ABI) | ≈ 1,930 | ≈ +0.12 M |
+| a delivery (`kemCt` 1,600, `sealedNote` 133, `creatorMemo` 81, ABI) | ≈ 1,930 | ≈ +0.12 M |
 | openings `O_t ‖ O_a` (opening token, CTR-PQZ-40) | 3,296 | +0.21 M |
 | a filled verdict with an `mldsa65` verifier signature (`OFFCHAIN`) | ≈ +3,300 | ≈ +0.21 M |
 | an association path (`A1`) | 15,696 of proof [measured, (b) − (a)] | +1.00 M |
@@ -1087,8 +1087,11 @@ wallet's default (both families on, the user may switch one off; a group UA none
 for both families.
 
 <a id="PQP-81"></a>**PQP-81 — The delivery record** (the PQZ anonymity spec's own plaintext and layout, ZAP-54's KDF).
-`struct PqzPoolDelivery { uint8 kemScheme; bytes kemCt; bytes sealed; bytes creatorMemo; }`: all empty, or `kemScheme ==
-1`, `|kemCt| = 1,600`, `|sealed| = 133`, `|creatorMemo| = 81` (`DeliveryMalformed()`). The payer encapsulates to the
+(**the third member is `sealedNote`**, renamed 2026-12-06 from `sealed`, a reserved word of Solidity that solc 0.8.38
+refuses as an identifier; one name in every layer: the type string `D` of PQP-109, the Solidity member, the ABI
+component, the node's JSON field and the vectors; controller call, the owner may override)
+`struct PqzPoolDelivery { uint8 kemScheme; bytes kemCt; bytes sealedNote; bytes creatorMemo; }`: all empty, or `kemScheme ==
+1`, `|kemCt| = 1,600`, `|sealedNote| = 133`, `|creatorMemo| = 81` (`DeliveryMalformed()`). The payer encapsulates to the
 recipient's family-2 key (`kemSecret`), takes `deliveryKey(2, kemSecret, chainUid, token, leaf)` with **the pqz-pool
 leaf encoding = the record's anchor** (8 × `be8`, 64 B), and ZAP-54's AAD (`u8(2) ‖ chainUid ‖ token ‖ anchor`), and
 seals
@@ -1143,7 +1146,7 @@ budget of the trees and records, and the family's gas or fee rows; a limit it ca
 <a id="PQP-109"></a>**PQP-109 — The type strings.** Each struct of §6 is hashed by EIP-712 in the token's domain (§6):
 its type string lists the struct's fields in declaration order, followed by every referenced type sorted by name; the
 token pins each typehash (`*TypehashIsPinned`), and every client takes these strings from here and the vectors
-(PQP-119), never its own. `D` = `PqzPoolDelivery(uint8 kemScheme,bytes kemCt,bytes sealed,bytes creatorMemo)`, `G` =
+(PQP-119), never its own. `D` = `PqzPoolDelivery(uint8 kemScheme,bytes kemCt,bytes sealedNote,bytes creatorMemo)`, `G` =
 `PqzPoolDigest(uint256 w0,uint256 w1)`, appended in that order where referenced:
 
 | Struct | Role | Type string |

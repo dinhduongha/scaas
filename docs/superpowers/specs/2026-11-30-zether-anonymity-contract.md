@@ -237,7 +237,7 @@ three slots; `ref` is the
 of a public one. A label already present reverts `LabelTaken`.
 
 <a id="ZAP-11"></a>**ZAP-11 — Delivery records**, in state by SSTORE2: `deliveryCount`, `deliveries[i] = (leafIndex, pointer)`; the data is
-`kemScheme ‖ kemCt ‖ sealed ‖ creatorMemo` (ZAP-55; `creatorMemo` empty under `LINEAGE`). No field names the recipient.
+`kemScheme ‖ kemCt ‖ sealedNote ‖ creatorMemo` (ZAP-55; `creatorMemo` empty under `LINEAGE`). No field names the recipient.
 
 <a id="ZAP-12"></a>**ZAP-12 — Deposit list and association state.** In every mode the labels in deposit order, `depositLabels[i]` (one
 slot per deposit; the record's `depositIndex` points back; Codex ALL-1, was `assocLabels` under `CHAIN_DERIVED` only),
@@ -1172,14 +1172,17 @@ token (ZAP-53), so the payer's wallet shows both and refuses, before building, a
 the one it pays (Codex ALL-8: a note paid on another token or chain fails the payee's leaf check and is lost to the
 payee); vector: one recipient and KEM version, a request for token A refused for token B and for another chain word.
 The payer checks the request's key against its hash, encapsulates (`kemCt`, 1,600 B), takes `deliveryKey(1, kemSecret, chainUid, token,
-leaf)` (the Zether anchor is the leaf) and ZAP-54's AAD, and seals `u64be(v) ‖ Fr32be(label) ‖ Fr32be(ρ) ‖ u8(passed) ‖ u32be(k)` (77 B): `sealed` 93
+leaf)` (the Zether anchor is the leaf) and ZAP-54's AAD, and seals `u64be(v) ‖ Fr32be(label) ‖ Fr32be(ρ) ‖ u8(passed) ‖ u32be(k)` (77 B): `sealedNote` 93
 B. Under `CREATOR`, a record for a leaf owned by another (a deposit with `passed = 1`, an in-pool transfer) also carries
 `creatorMemo`: `Fr32be(a) ‖ u8(passed)` (33 B) sealed with AES-256-GCM-SIV under the creator memo key of ZAP-53 (zero
 nonce, single-use key, AAD `chainUid ‖ token(20) ‖ Fr32be(leaf)`), 49 B, so the label's depositor reopens its line after
-a reinstall (spec review A-7). `ZetherPoolDelivery {uint8 kemScheme; bytes kemCt; bytes sealed; bytes creatorMemo;}`.
+a reinstall (spec review A-7). `ZetherPoolDelivery {uint8 kemScheme; bytes kemCt; bytes sealedNote; bytes creatorMemo;}` (the third
+member renamed 2026-12-06 from `sealed`, a reserved word of Solidity; one name with the PQZ design's PQP-81, in the
+struct, the ABI, the node's JSON and the vectors; no Zether typehash names it, and `deliveryHash` is over
+`abi.encode`, which carries no member name).
 **One empty form and one hash** (Codex ALL-14), for every entry that carries a delivery (ZAP-15, ZAP-17, ZAP-19,
-ZAP-61): empty is `kemScheme = 0` with `kemCt`, `sealed` and `creatorMemo` all empty, and its `deliveryHash` is
-`bytes32(0)`; a populated record has `kemScheme == 1`, `|kemCt| = 1,600`, `|sealed| = 93`, and `|creatorMemo|` 49 under
+ZAP-61): empty is `kemScheme = 0` with `kemCt`, `sealedNote` and `creatorMemo` all empty, and its `deliveryHash` is
+`bytes32(0)`; a populated record has `kemScheme == 1`, `|kemCt| = 1,600`, `|sealedNote| = 93`, and `|creatorMemo|` 49 under
 `CREATOR`, 0 under `LINEAGE`, and `deliveryHash = keccak256(abi.encode(delivery))`; anything else (`kemScheme` 0 with a
 non-empty field included) is `DeliveryMalformed`. Vectors pin the empty and a populated digest for the hidden deposit,
 the public deposit and both withdraws. The contract checks lengths only; the record never names the recipient. No view
