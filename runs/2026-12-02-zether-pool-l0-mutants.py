@@ -98,6 +98,18 @@ TASKS = {
     ],
     "4": [
         (
+            "zp-label-source-swapped",
+            [
+                (
+                    f"{ZP}/src/pool.rs",
+                    "    src[31] = source as u8;\n",
+                    "    src[31] = if source == DepositSource::Hidden { 2 } else { source as u8 };\n",
+                )
+            ],
+            f"{R_ZP} label_rows_pinned",
+            "label_rows_pinned",
+        ),
+        (
             "zp-shift-32",
             [(f"{ZP}/src/pool.rs", "    shr(&h, 34)\n", "    shr(&h, 32)\n")],
             f"{R_ZP} pool_id_222_bits",

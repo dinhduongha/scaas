@@ -44,24 +44,34 @@ pub fn pool_id(chain_uid: &[u8; 32], token: &[u8; 20]) -> [u8; 32] {
     shr(&h, 34)
 }
 
+/// ZAP-10's `DepositSource`: how a deposit entered the pool, ABI-encoded as its `uint8` word (Codex V-6, controller
+/// call 160).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DepositSource {
+    Hidden = 1,
+    Public = 2,
+}
+
 /// `label = uint256(keccak256(abi.encode(keccak256("SCAAS-ZETHER-POOL-LABEL-V1"), chainUid, token, depositor, source,
-/// nonce))) mod r`.
+/// nonce))) mod r` (ZAP-24), `source` the `uint8` word of [`DepositSource`].
 pub fn label(
     chain_uid: &[u8; 32],
     token: &[u8; 20],
     depositor: &[u8; 32],
-    source: &[u8; 32],
+    source: DepositSource,
     nonce: u64,
 ) -> [u8; 32] {
     let mut n = [0u8; 32];
     n[24..].copy_from_slice(&nonce.to_be_bytes());
+    let mut src = [0u8; 32];
+    src[31] = source as u8;
     let h = keccak256(
         &[
             keccak256(b"SCAAS-ZETHER-POOL-LABEL-V1"),
             *chain_uid,
             addr_word(token),
             *depositor,
-            *source,
+            src,
             n,
         ]
         .concat(),
@@ -149,26 +159,63 @@ mod tests {
     #[test]
     fn label_below_r() {
         let (uid, token) = cases()[0];
-        let (dep, src) = ([0xd1u8; 32], [0x5cu8; 32]);
-        let mut reduced = 0;
-        for nonce in 0u64..16 {
-            let l = label(&uid, &token, &dep, &src, nonce);
-            assert!(decode_scalar::<Bls12381>(&l).is_ok(), "nonce {nonce}");
-            let mut pre = keccak256(b"SCAAS-ZETHER-POOL-LABEL-V1").to_vec();
-            pre.extend_from_slice(&uid);
-            pre.extend_from_slice(&[0u8; 12]);
-            pre.extend_from_slice(&token);
-            pre.extend_from_slice(&dep);
-            pre.extend_from_slice(&src);
-            pre.extend_from_slice(&[0u8; 24]);
-            pre.extend_from_slice(&nonce.to_be_bytes());
-            let raw = keccak256(&pre);
-            if raw != l {
-                reduced += 1;
+        let dep = [0xd1u8; 32];
+        for (src, word) in [(DepositSource::Hidden, 1u8), (DepositSource::Public, 2)] {
+            let mut reduced = 0;
+            for nonce in 0u64..16 {
+                let l = label(&uid, &token, &dep, src, nonce);
+                assert!(decode_scalar::<Bls12381>(&l).is_ok(), "nonce {nonce}");
+                let mut pre = keccak256(b"SCAAS-ZETHER-POOL-LABEL-V1").to_vec();
+                pre.extend_from_slice(&uid);
+                pre.extend_from_slice(&[0u8; 12]);
+                pre.extend_from_slice(&token);
+                pre.extend_from_slice(&dep);
+                pre.extend_from_slice(&[0u8; 31]);
+                pre.push(word);
+                pre.extend_from_slice(&[0u8; 24]);
+                pre.extend_from_slice(&nonce.to_be_bytes());
+                if keccak256(&pre) != l {
+                    reduced += 1;
+                }
+                assert_ne!(l, label(&uid, &token, &dep, src, nonce + 1));
             }
-            assert_ne!(l, label(&uid, &token, &dep, &src, nonce + 1));
+            assert!(reduced > 0, "no nonce in 0..16 needed the reduction");
         }
-        assert!(reduced > 0, "no nonce in 0..16 needed the reduction");
+    }
+
+    /// ZAP-24's `abi.encode` preimage, built here word by word, `source` as its `uint8` word (ZAP-10).
+    fn label_expected(
+        uid: &[u8; 32],
+        token: &[u8; 20],
+        dep: &[u8; 32],
+        source: u8,
+        nonce: u64,
+    ) -> [u8; 32] {
+        let mut pre = keccak256(b"SCAAS-ZETHER-POOL-LABEL-V1").to_vec();
+        pre.extend_from_slice(uid);
+        pre.extend_from_slice(&[0u8; 12]);
+        pre.extend_from_slice(token);
+        pre.extend_from_slice(dep);
+        pre.extend_from_slice(&[0u8; 31]);
+        pre.push(source);
+        pre.extend_from_slice(&[0u8; 24]);
+        pre.extend_from_slice(&nonce.to_be_bytes());
+        crate::curve::encode_scalar::<Bls12381>(&Fr::<Bls12381>::from_be_bytes_mod_order(
+            &keccak256(&pre),
+        ))
+    }
+
+    /// ZAP-24 with ZAP-10's `DepositSource`: one hidden (word 1) and one public (word 2) label, each equal to the value
+    /// computed here from the `abi.encode` preimage (the rows the Solidity label reproduces at L2); the two differ.
+    #[test]
+    fn label_rows_pinned() {
+        let (uid, token) = cases()[0];
+        let dep = [0xd1u8; 32];
+        let hidden = label(&uid, &token, &dep, DepositSource::Hidden, 7);
+        let public = label(&uid, &token, &dep, DepositSource::Public, 7);
+        assert_eq!(hidden, label_expected(&uid, &token, &dep, 1, 7));
+        assert_eq!(public, label_expected(&uid, &token, &dep, 2, 7));
+        assert_ne!(hidden, public);
     }
 
     /// The pool rows add files; every existing transfer row regenerates byte for byte.
