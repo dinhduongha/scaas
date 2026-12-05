@@ -314,6 +314,38 @@ GROUPS["tooling"] = [
     ),
 ]
 
+WL = "clients/clientkeys/src/pqzopenWasm.js"
+WT = (
+    "cd clients/clientkeys && PQZ_WALLET_DIR=../../pqz-core/ffi/wallet-wasm/target/out PQZ_WALLET_SETS=n2304-kmax4096 "
+    "node --test --test-name-pattern 'cx F-6' test/pqz-wallet-wasm.test.js"
+)
+GROUPS["remainder"] = [
+    (
+        "cx F-6: frameOf leaves the decoded fields (the openKemSeed)",
+        [(WL, "    wipeDecoded(parts, raw); // cx F-6", "    // cx F-6")],
+        WT,
+        "decoded arrays left unwiped",
+    ),
+    (
+        "cx F-6: publicKey leaves the decoded seed",
+        [(WL, "      if (sd) wipeDecoded([sd], [seed32]); // cx F-6", "      // cx F-6")],
+        WT,
+        "decoded arrays left unwiped",
+    ),
+    (
+        "cx F-6: the caller's own array wiped",
+        [(WL, "parts.forEach((b, i) => b !== raw[i] && b.fill(0));", "parts.forEach((b) => b.fill(0));")],
+        WT,
+        "a caller's Uint8Array is not wiped",
+    ),
+    (
+        "cx B-8: the service asks the token for a fixed kind (receiver)",
+        [(VLIB, "                kind: d.kind,\n                keyVersion: d.key_version,", "                kind: 1,\n                keyVersion: d.key_version,")],
+        VER + "disclosure",
+        "left: 422",
+    ),
+]
+
 PREFIX = "2026-12-05-core-l0"
 OUT = Path(__file__).with_name(f"{PREFIX}-afix2-mutants.txt")
 

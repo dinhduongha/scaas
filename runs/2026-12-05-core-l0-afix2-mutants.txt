@@ -66,3 +66,11 @@ cx A-10: the build line without the digest | killed | sh pqz-core/gate-controls.
 cx B-5: the deploy margin uncapped (the old code) | killed | python3 -I pqz-core/nethermind/chain/e2e.py selftest
 cx F-9: root-level runs/ not exempt (the old list) | killed | python3 -I scripts/test_retired_ids_check.py
 11 mutants, 11 killed, 0 survived (0 killed elsewhere), 0 not loaded
+
+## remainder
+# afix2-remainder mutants at commit e8cddfe53 (name | outcome | test)
+cx F-6: frameOf leaves the decoded fields (the openKemSeed) | killed | PQZ_WALLET_DIR=../../pqz-core/ffi/wallet-wasm/target/out PQZ_WALLET_SETS=n2304-kmax4096 node --test --test-name-pattern 'cx F-6' test/pqz-wallet-wasm.test.js
+cx F-6: publicKey leaves the decoded seed | killed | PQZ_WALLET_DIR=../../pqz-core/ffi/wallet-wasm/target/out PQZ_WALLET_SETS=n2304-kmax4096 node --test --test-name-pattern 'cx F-6' test/pqz-wallet-wasm.test.js
+cx F-6: the caller's own array wiped | killed | PQZ_WALLET_DIR=../../pqz-core/ffi/wallet-wasm/target/out PQZ_WALLET_SETS=n2304-kmax4096 node --test --test-name-pattern 'cx F-6' test/pqz-wallet-wasm.test.js
+cx B-8: the service asks the token for a fixed kind (receiver) | killed | CARGO_INCREMENTAL=0 ../scripts/capped cargo test --locked --test service -- disclosure
+4 mutants, 4 killed, 0 survived (0 killed elsewhere), 0 not loaded
