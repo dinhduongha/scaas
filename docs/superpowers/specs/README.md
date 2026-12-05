@@ -64,14 +64,14 @@ spikes are done: [pqz-anonymity-spike](../plans/2026-11-30-pqz-anonymity-spike.m
 | | UA kinds: ML-DSA precompile or expanded-key cache | [mldsa-precompile-cache](2026-11-15-mldsa-precompile-cache.md) | **no plan** (built from the spec) | Fable (2026-11-15) | Built (dev) |
 | | PQZ pool: verify | [pqz-anonymity-verify](2026-11-30-pqz-anonymity-verify.md) | [pqz-anonymity-l0-l1](../plans/2026-12-02-pqz-anonymity-l0-l1.md) (L1 part) | Fable with L0, clean 2026-12-01 | **Not built** |
 | | Zether tokens and Zether pool | none needed: the chain's EIP-2537 precompiles; the Solidity verifiers are L2 | — | — | — |
-| **L2 contracts** | PQZ tokens: the `*_PQZ` kinds | rules only: [pq-zero-knowledge](../../contracts/pq-zero-knowledge.md) | [p6g-contracts](../plans/2026-10-16-p6g-contracts.md) | see pq-zero-knowledge | Built (dev) |
+| **L2 contracts** | PQZ tokens: the `*_PQZ` kinds | index [core-l2](2026-12-05-core-l2.md). Rules: [pq-zero-knowledge](../../contracts/pq-zero-knowledge.md) | [p6g-contracts](../plans/2026-10-16-p6g-contracts.md) | see pq-zero-knowledge | Built (dev) |
 | | PQZ tokens: state and credit cap | [pqz-state-redesign](2026-10-20-pqz-state-redesign.md) | [pqz-state-redesign](../plans/2026-10-20-pqz-state-redesign.md) | see pq-zero-knowledge | Part A built (dev); part B replaced by the set `n2304-kmax4096` |
 | | PQZ tokens: key versions (3g) | [pqz-key-versions](2026-11-06-pqz-key-versions.md) | in ua-mtx-merge plan (3g) | Codex, Fable (2026-11-06) | Built (dev) |
 | | PQZ tokens: proof path (3h) | [pqz-proof-path](2026-11-06-pqz-proof-path.md) | in ua-mtx-merge plan (3h) | Codex, Fable (2026-11-07) | Built (dev) |
 | | PQZ tokens: verifier fee (3t) | [verifier-fee](2026-11-11-verifier-fee.md) | **no plan** | Fable (2026-11-11) | Built (dev) |
-| | PQZ tokens: the three-key model | [pqz-three-keys](2026-11-13-pqz-three-keys.md) | **no plan** | Fable, Codex (2026-11-13) | Built (dev); pq-zero-knowledge §9.6 still says SPECIFIED |
+| | PQZ tokens: the three-key model | [pqz-three-keys](2026-11-13-pqz-three-keys.md) | **no plan** | Fable, Codex (2026-11-13) | Built (dev) |
 | | PQZ tokens and Zether tokens: `setAuditor` | [set-auditor](2026-11-17-set-auditor.md) | [set-auditor](../plans/2026-11-17-set-auditor.md) | Fable (2026-11-17); the closing review is pending | Built (dev) |
-| | Zether tokens: the `*_ZETHER` kinds and verifiers | rules only: [zether](../../contracts/zether.md) | [p3-zether-kinds](../plans/2026-10-11-p3-zether-kinds.md), [p3b-zether-modes](../plans/2026-10-11-p3b-zether-modes.md) | see zether | Built (dev) |
+| | Zether tokens: the `*_ZETHER` kinds and verifiers | the same index ([its §2](2026-12-05-core-l2.md#2-the-zether-kinds)). Rules: [zether](../../contracts/zether.md) | [p3-zether-kinds](../plans/2026-10-11-p3-zether-kinds.md), [p3b-zether-modes](../plans/2026-10-11-p3b-zether-modes.md) | see zether | Built (dev) |
 | | UA registry, generation 1, and its first kinds | rules only: [accounts](../../contracts/accounts.md) | [ua-roadmap](../plans/2026-10-12-ua-roadmap.md), [p6c-pq-kinds](../plans/2026-10-13-p6c-pq-kinds.md) | see accounts | Built (dev) |
 | | UA kinds: encryption keys as attributes (UA-6) | [ua6-encryption-key-attributes](2026-10-20-ua6-encryption-key-attributes.md) | [ua6-encryption-key-attributes](../plans/2026-10-20-ua6-encryption-key-attributes.md) | Owner (2026-10-20) | Built (dev) |
 | | UA kinds: portable registrations (UA-8) | [ua8-portable-registrations](2026-10-25-ua8-portable-registrations.md) | [ua8-portable-registrations](../plans/2026-10-30-ua8-portable-registrations.md), [ua8-soroban](../plans/2026-10-31-ua8-soroban.md) | Owner (2026-10-25) | Partly built (dev): EVM and Soroban; see accounts |
@@ -128,7 +128,7 @@ unfinished. The pools' L5 to L7 are frames, not reviewed. No pool layer is merge
 
 A proposal from the core L0 audit (2026-12-05), not yet ruled: specs that L1 to L4 still lack, listed in layer order
 (L1, L2, L4, then across every layer); the order to write them is under "Suggested order". Most of that audit's P2
-findings sat where no spec said what the code must do. None of these specs is written yet.
+findings sat where no spec said what the code must do. Written so far: S2, [core-l2](2026-12-05-core-l2.md) (2026-12-05, not yet reviewed).
 
 | # | Proposed spec | Layer | What it settles | Why |
 |---|---|---|---|---|
@@ -177,7 +177,7 @@ fixed in code; these specs record the rules for the next change.
 | # | Spec | Note |
 |---|---|---|
 | 1 | S1, core L1 index | |
-| 2 | S2, core L2 index | First correct the stale status tags |
+| 2 | S2, core L2 index | Written: [core-l2](2026-12-05-core-l2.md); the stale status tags corrected first (`5bea8e78a`) |
 | 3 | S6, refusal parity of the signers | The L3 part of the vectors |
 | 4 | S5 verdict wire format, S3 operation lifecycle, S4 what leaves the device before confirmation | All three are L4; S5 is an input of S3 |
 | 5 | S7, cross-layer index | Gathers S5 and S6 last |
