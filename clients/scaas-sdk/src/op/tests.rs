@@ -442,6 +442,34 @@ async fn review_lists_every_named_field_with_its_source() {
     // ponytail: the PQZ half (the plaintext amount and recipient as `Request`) comes with the PQZ entries, plan T16
 }
 
+/// T5a property 2 (CLI-SDK-10's order; core-l0 X-PQZ-1): the read half then the offline build is `prepare`: for the same
+/// chain time and lane nonce it gives the same `Prepared` (id, review, check, lane, expiry), and the build makes no request.
+#[tokio::test(flavor = "multi_thread")]
+async fn read_half_then_build_is_prepare() {
+    let t = setup(1, |_, _| {}).await;
+    let p = prepare(&t, cancel(&t, "token", TOKEN, "5", "0")).await;
+    let d = cancel(&t, "token", TOKEN, "5", "0");
+    let from = super::unhex(d.message["from"].as_str().unwrap()).unwrap();
+    let lane = (
+        d.contract,
+        from.as_slice(),
+        alloy::primitives::U256::from(7),
+        None,
+    );
+    let r = Op::reads(&t.sdk, "local", "token", &d.signer, Some(lane))
+        .await
+        .unwrap();
+    let before = t.chain.lock().unwrap().requests.len();
+    let q = Op::build(&t.sdk, d, None, r, None).unwrap();
+    assert_eq!(t.chain.lock().unwrap().requests.len(), before, "no request");
+    assert_eq!(q.id(), p.id());
+    assert_eq!(q.review(), p.review());
+    assert_eq!(q.t.expect, p.t.expect);
+    assert_eq!(q.t.lane, p.t.lane);
+    assert_eq!(q.expires_at(), p.expires_at());
+    assert!(q.t.verdict.is_none());
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn prepared_is_opaque() {
     let a = setup(1, |_, _| {}).await;

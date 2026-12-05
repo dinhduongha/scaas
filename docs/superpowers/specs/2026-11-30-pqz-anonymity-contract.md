@@ -1058,17 +1058,18 @@ change notes need none.
 <a id="PQP-108"></a>**PQP-108 — One rule on every chain, each family in its own round.** The property, its entries and
 its rules are the same on every family; none is split by chain or family. Only EVM has PQZ tokens today
 ([chain-support](../../networks/chain-support.md) §3, the PQZ column), so on every other family the design is PLANNED
-with that family's PQZ round, which brings the PQZ kinds first:
+with that family's PQZ round, which brings the PQZ kinds first; every family aims at the PQZ kinds and this pool
+([ARCH-POS-40](../../decisions.md#ARCH-POS-40)):
 
 | Family | Status | Reason |
 |---|---|---|
-| Soroban | PLANNED | no PQZ kind (chain-support row 21: PQZ `M family round`; the `zether-soroban` part of the Soroban plan keeps PQZ out) |
-| Solana | PLANNED | no PQZ kind (row 20) |
-| NEAR | PLANNED | no PQZ kind (row 16) |
-| Algorand | PLANNED | no PQZ kind (row 17) |
-| Move (Aptos, Sui) | PLANNED | no PQZ kind (rows 19, 22) |
-| TON | PLANNED | no PQZ kind (row 23) |
-| Cosmos | PLANNED | no PQZ kind (row 18) |
+| Soroban | PLANNED | no PQZ kind yet, the family not surveyed; target per [ARCH-POS-40](../../decisions.md#ARCH-POS-40) (chain-support row 21: PQZ `M family round`; the `zether-soroban` part of the Soroban plan keeps PQZ out) |
+| Solana | PLANNED | no PQZ kind yet, the family not surveyed; target per [ARCH-POS-40](../../decisions.md#ARCH-POS-40) (row 20) |
+| NEAR | PLANNED | no PQZ kind yet, the family not surveyed; target per [ARCH-POS-40](../../decisions.md#ARCH-POS-40) (row 16) |
+| Algorand | PLANNED | no PQZ kind yet, the family not surveyed; target per [ARCH-POS-40](../../decisions.md#ARCH-POS-40) (row 17) |
+| Move (Aptos, Sui) | PLANNED | no PQZ kind yet, the family not surveyed; target per [ARCH-POS-40](../../decisions.md#ARCH-POS-40) (rows 19, 22) |
+| TON | PLANNED | no PQZ kind yet, the family not surveyed; target per [ARCH-POS-40](../../decisions.md#ARCH-POS-40) (row 23) |
+| Cosmos | PLANNED | no PQZ kind yet, the family not surveyed; target per [ARCH-POS-40](../../decisions.md#ARCH-POS-40) (row 18) |
 
 Such a round states for its family how PQP-60's two verification paths are carried (a host verifier, or the
 `OFFCHAIN` verdict; a missing host function runs in software, [ARCH-POS-18](../../decisions.md#ARCH-POS-18)), the state

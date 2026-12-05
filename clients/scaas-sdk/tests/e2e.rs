@@ -436,6 +436,7 @@ async fn e2e_zether_shield_transfer_balance_on_anvil() {
             envelope: env(),
             table_bits: None,
             bound_bits: None,
+            auditor: None,
         })
         .await
         .unwrap();

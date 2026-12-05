@@ -234,6 +234,10 @@ pub async fn fee_check(
     Err(Refusal::Transport(fee_mismatch(p, e, tx, vf, md)))
 }
 
+/// The end of a fill's refusal on a node with no verdict source (NODE-JOB-22): back in the queue on the lane until the deadline,
+/// a 400 at the gateway's door (the fill's rule class, as before the wait).
+pub const NO_SOURCE: &str = "no [pqz_verifier] endpoints on this node";
+
 /// The `PQZ_FEE_MISMATCH` reason (spec §10): what was proved, the token's word and its three terms.
 pub fn fee_mismatch(p: u64, e: U256, tx: U256, vf: u64, md: U256) -> String {
     format!("PQZ_FEE_MISMATCH: proved {p}, the token's fee word is {e} (txFee {tx}, verifierFee {vf}, M·d {md}); rebuild the \
@@ -335,10 +339,15 @@ impl Verifier {
                 ),
                 None => "the job names no pqz_verdict".into(),
             };
+            // NODE-JOB-22 (owner 2026-12-03): no source, the job waits, zero sends, to its envelope's deadline (`dead` only past
+            // it, the lane's check before the fill); a job whose own verdict ran out waits as `PQZ_VERDICT_EXPIRED`. The gateway
+            // answers it 400 as before ([`NO_SOURCE`])
             if self.cfg.endpoints.is_empty() {
-                return Err(Refusal::Policy(format!(
-                    "PQZ_VERDICT_MISSING: {why}; no [pqz_verifier] endpoints on this node"
-                )));
+                let code = match &v {
+                    Some(x) if x.epoch == c.pqzVerifierEpoch => "PQZ_VERDICT_EXPIRED",
+                    _ => "PQZ_VERDICT_MISSING",
+                };
+                return Err(Refusal::Transport(format!("{code}: {why}; {NO_SOURCE}")));
             }
             if fetches == 0 {
                 return Err(Refusal::Transport(format!(
@@ -649,7 +658,7 @@ mod tests {
             let sig = alloy::hex::decode(&r["signature"].as_str().unwrap()[2..]).unwrap();
             assert!(crate::typed::recovers(ua, &sig, verifier), "{}", r["form"]);
         }
-        assert_eq!(rows.len(), 22);
+        assert_eq!(rows.len(), 23); // T1c (0ccb2770c): + DISCLOSE-AUDITOR, M4-on leg 1 (F-PQP-7)
     }
 
     /// A verifier endpoint: `mode` 0 answers a verdict, 1 answers after a second (past the test's timeout), 2 answers 422; counting

@@ -41,8 +41,8 @@ use std::panic::{catch_unwind, AssertUnwindSafe};
 
 pub use pqz_stmt::{self as stmt, Input, Reject, Word, MAX_INPUT, PQZH_ID, PQZL_ID};
 
-// the parameter set (owner 2026-10-21: one per build): feature `set-<set>`, forwarded to pqz-stmt (which refuses to
-// build without exactly one) and pqzl; `stmt::SET` names it
+// the parameter set (owner 2026-10-21: one per build): feature `set-<set>`, forwarded to pqz-stmt (at most one: two
+// refuse to build; none builds n2048-kmax1024, core L0 review C-4) and pqzl; `stmt::SET` names it
 /// whether PQZH (Ligero) is compiled in: every set whose set.json says pqzh (plan 5h Task 8c part 2: three of the four
 /// sets with pqz-ffi; not n2816-kmax65536). A set without PQZH knows no PQZH id (pqz-stmt `HAS_PQZH`): its zero-word
 /// `PQZH_ID` is refused by the decoder, so the verdict is `…00`, and its prover refuses
@@ -54,6 +54,20 @@ const _: () = assert!(
     "feature pqzh at a set without PQZH (set.toml pqzh = false)"
 );
 
+/// CLI-UAL-42 (owner 2026-11-06; core L0 review M7, ARCH-POS-13): a raw decryption entry of the backend (`pqzl::dec`,
+/// `pqzl::dec_win`: digits and noise) is `pub` only under feature `hazmat`, `pub(crate)` otherwise (the self-test keeps it)
+macro_rules! hazmat_pub {
+    ($(#[$m:meta])* fn $($t:tt)*) => {
+        #[cfg(feature = "hazmat")]
+        $(#[$m])*
+        pub fn $($t)*
+        #[cfg(not(feature = "hazmat"))]
+        #[allow(dead_code)]
+        $(#[$m])*
+        pub(crate) fn $($t)*
+    };
+}
+
 #[cfg(feature = "prove")]
 pub mod fixture;
 #[cfg(feature = "prove")]
@@ -62,6 +76,23 @@ pub mod memo;
 pub mod opening;
 #[cfg_attr(not(feature = "pqzh"), path = "pqzh_none.rs")]
 pub mod pqzh;
+#[cfg_attr(
+    not(feature = "hazmat"),
+    doc = "Without `hazmat` neither raw decryption entry is nameable (CLI-UAL-42):",
+    doc = "```compile_fail,E0603",
+    doc = "let _ = pqz_ffi::pqzl::dec;",
+    doc = "```",
+    doc = "```compile_fail,E0603",
+    doc = "let _ = pqz_ffi::pqzl::dec_win;",
+    doc = "```"
+)]
+#[cfg_attr(
+    feature = "hazmat",
+    doc = "With `hazmat` both are `pub` (the positive control of the `compile_fail` tests without it):",
+    doc = "```no_run",
+    doc = "let _ = (pqz_ffi::pqzl::dec, pqz_ffi::pqzl::dec_win);",
+    doc = "```"
+)]
 pub mod pqzl;
 pub mod selftest;
 

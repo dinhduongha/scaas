@@ -63,7 +63,7 @@ RESET_GAS_LIMIT = "0xbebc200"  # 200,000,000 = config.json Blocks.TargetBlockGas
 # The Amsterdam keys of the SCaaS testnet (runs/2026-10-21-testnet-reset-2.2.0.sh); the self-check's chainspec carries them
 AMSTERDAM = [2780, 7708, 7778, 7928, 7954, 7976, 7981, 8024, 8037, 8038, 8246]
 MAINNET = 22777  # scaas-mainnet, the owner's only: never a RescueVault alloc (NET-EVM-14)
-RESCUE_VAULT = "f687dc5a3cda3ac47032ad9dd07730aaecea0e73"  # RescueLib.SCAAS_DEV_RESCUE
+RESCUE_VAULT = "ea6267e8e26fee29babcd5da1aeedaa02168d099"  # RescueLib.SCAAS_DEV_RESCUE
 RESCUE_ALLOC = os.path.join(
     os.path.dirname(os.path.abspath(__file__)),
     "../../../smartcontracts/vectors/governance/rescue_vault_testnet_alloc.json",

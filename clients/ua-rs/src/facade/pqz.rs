@@ -23,12 +23,12 @@
 //!   `openMemo`; the raw `dec` and `raw*` commands only under feature `vectors`): named-field JSON (bounded reader, 4 MiB, depth 8), each field on its
 //!   command's allow-list (so no `key`, `seed32`, `s`, `e` or witness field passes, at any depth: the only nested objects are
 //!   the legs `{pk, ua, amount}`), parsed into typed values. `enc` (`pqzl::enc`), `dec` (`dec` / `dec_win`), the proofs
-//!   `proveRegister` / `proveKeyRecord` (op 3 `R_REG` over `pqz_reg_message` / the `setPqzKey` message of the named key
+//!   `proveRegister` / `proveKeyRecord` (op 3 `R_REG`, under the build's PQZL id only (CTR-UA-43), over `pqz_reg_message` / the `setPqzKey` message of the named key
 //!   `version`: `UAPqzKey` at 0, `UAPqzKeyVersion` from 1, group 3g), `proveTransfer`
 //!   (op 1, `R_TX` / `R_TX0`) and `proveTransferMulti` (op 7), each with an explicit `mode` (owner 2026-11-06; T15b, T15k): `HASH`
 //!   with the sender memo `memo::seal` under `seed32` (op 1: op 7's encoding with M = 1, `PqzCore.SEALED` = 42, T36a),
 //!   `BUNDLE` without; `proveBurn`, `proveRefresh` (op 2). Every debit carries release 3h's `ownTag` (proof-path spec PP-3, C4:
-//!   `HMAC-SHA256(HKDF-SHA256(seed32, "", "PQZ/owntag/v1", 32), chainUid ‖ token ‖ fromUA ‖ be32(sendCounter) ‖
+//!   `HMAC-SHA256(HKDF-SHA256(seed32, "", "PQZ/owntag/v1", 32), chainUid ‖ token ‖ fromUA ‖ sendCounter ‖
 //!   keccak256(P(u) ‖ P(v_f)))`, `u` its `u_0` / `u′`, `P` the stored form, `seed32` the debited version's) in its answer and
 //!   `memoHash = keccak256(memo ‖ ownTag)` in its statement (C3; the memo `salt ‖ sealedMemo` on `HASH`, empty on `BUNDLE`,
 //!   a burn and a refresh), as the 3h `PqzCore` statements; the pre-3h words are in `legacy/ua-rs-sign/`, never built
@@ -37,8 +37,10 @@
 //!   auditor), `openMemo`; path (B) `provenOpen`, `provenAdd`, `provenCancel`, `balanceProven` (submodule `proven`). Statements are `pqz-stmt`'s builders, witnesses pqz-ffi's layouts (`fixture::wit_*`), proofs
 //!   `pqz_ffi::prove` with `rnd32` from the OS RNG (hedged, CTR-PQZ-19). The debit's balance is `Dec(T)` with the handle's key.
 //! - **Encryption randomness** (CTR-PQZ-19): a transfer (op 1, op 7) draws a fresh 16-byte `salt` and encrypts from
-//!   `seed_enc = HKDF-SHA256(seed32, "SCAAS-PQZ-ENC-V2", chainUid ‖ token(20) ‖ fromUA ‖ be32(sendCounter) ‖ salt)`, so the
-//!   sender re-derives it for `SENDER_S`; burn and refresh encrypt from a fresh OS-RNG seed.
+//!   `seed_enc = HKDF-SHA256(seed32, "SCAAS-PQZ-ENC-V2", chainUid ‖ token(20) ‖ fromUA ‖ sendCounter ‖ salt)`, so the
+//!   sender re-derives it for `SENDER_S`; burn and refresh encrypt from a fresh OS-RNG seed. `sendCounter` enters `seed_enc`,
+//!   `ownTag` and the memo key as the 32-byte statement word `H_SEND_COUNTER` (owner 2026-12-02: no width conversion, no
+//!   bound).
 //! - **Balance cache** (as §10.1's box): AES-256-GCM under `HKDF-SHA256(seed32, no salt, "scaas-pqz-balance-cache-v1", 32)`,
 //!   AAD `pqz-cache:<set>`, the box `{iv, ct}` in unpadded base64url.
 //!
@@ -67,8 +69,8 @@ use pqz_ffi::selftest::digits;
 use pqz_ffi::stmt::{
     built_legs, check_pk, coeffs_ok, legs_per_group, u64_word, Debit, Disclose, Form, Multi,
     Register, Stmt, Word, DELTA, DISC_WORDS, DW_AMOUNT, H_AMOUNT, H_BENEFICIARY, H_CHAIN_ID,
-    H_CHAIN_UID, H_ENVELOPE, H_FEE, H_FROM, H_MEMO_HASH, H_P, H_PLAIN_USED, H_RECIPIENT,
-    H_RECIPIENTS_HASH, H_REGISTRY, H_SALT, H_SEND_COUNTER, H_TO, H_TOKEN, H_VALID_UNTIL, PQZH_ID,
+    H_CHAIN_UID, H_ENVELOPE, H_FEE, H_FROM, H_MEMO_HASH, H_P, H_RECIPIENT, H_RECIPIENTS_HASH,
+    H_REGISTRY, H_SALT, H_SEND_COUNTER, H_SHIELD_IN, H_TO, H_TOKEN, H_VALID_UNTIL, PQZH_ID,
     PQZL_ID, Q,
 };
 use rand_core::{OsRng, RngCore};
@@ -442,7 +444,7 @@ const HEADER: &[&str] = &[
     "sendCounter",
     "p",
     "validUntilBlock",
-    "plainUsed",
+    "shieldIn",
     "chainUid",
     "envelopeBinding",
 ];
@@ -613,13 +615,20 @@ impl<'a> Fields<'a> {
             send_counter: self.u64("sendCounter")?,
             p: self.u64("p")?,
             valid_until_block: self.u64("validUntilBlock")?,
-            plain_used: self.u64("plainUsed")?,
+            shield_in: self.u64("shieldIn")?,
             chain_uid: self.word("chainUid")?,
             envelope_binding: self.word("envelopeBinding")?,
         })
     }
     fn id(&self) -> Result<Word> {
         system(&self.word("proofSystemId")?)
+    }
+    /// An `R_REG` proof's `proofSystemId`: the build's PQZL id only (CTR-UA-43, core-l0 CPZ-5); another, the PQZH id
+    /// included, is `PqzSetMismatch`.
+    fn reg_id(&self) -> Result<Word> {
+        Some(self.id()?)
+            .filter(|id| *id == PQZL_ID)
+            .ok_or(Error::PqzSetMismatch)
     }
     /// The op 7 legs `{pk, ua, amount}`.
     fn legs(&self) -> Result<Vec<(Vec<u8>, Word, u64)>> {
@@ -676,7 +685,7 @@ struct Header {
     send_counter: u64,
     p: u64,
     valid_until_block: u64,
-    plain_used: u64,
+    shield_in: u64,
     chain_uid: Word,
     envelope_binding: Word,
 }
@@ -700,7 +709,7 @@ impl Header {
             (H_SEND_COUNTER, u64_word(self.send_counter)),
             (H_P, u64_word(self.p)),
             (H_VALID_UNTIL, u64_word(self.valid_until_block)),
-            (H_PLAIN_USED, u64_word(self.plain_used)),
+            (H_SHIELD_IN, u64_word(self.shield_in)),
             (H_CHAIN_UID, self.chain_uid),
             (H_ENVELOPE, self.envelope_binding),
         ] {
@@ -1441,7 +1450,7 @@ fn own_header(f: &Fields<'_>, o: &Own) -> Result<Header> {
         send_counter: o.send_counter,
         p: o.p,
         valid_until_block: f.u64("validUntilBlock")?,
-        plain_used: f.u64("shieldIn")?,
+        shield_in: f.u64("shieldIn")?,
         chain_uid: f.word("chainUid")?,
         envelope_binding: f.word("envelopeBinding")?,
     })
@@ -1520,7 +1529,7 @@ fn req(cmd: &str, f: &Fields<'_>) -> Result<(Req, Option<Vec<u8>>)> {
         }
         "proveRegister" => (
             Req::Register {
-                id: f.id()?,
+                id: f.reg_id()?,
                 kind: u16::try_from(f.u64("kind")?).map_err(|_| Error::Argument)?,
                 ua: f.word("ua")?,
                 kem_pk: f.has("kemPk").then(|| f.bytes("kemPk")).transpose()?,
@@ -1529,7 +1538,7 @@ fn req(cmd: &str, f: &Fields<'_>) -> Result<(Req, Option<Vec<u8>>)> {
         ),
         "proveKeyRecord" => (
             Req::KeyRecord {
-                id: f.id()?,
+                id: f.reg_id()?,
                 ua: f.word("ua")?,
                 version: f.u64("version")?,
             },
@@ -2116,7 +2125,7 @@ fn proved(stmt: &[u8], proof: &[u8]) -> Value {
     json!({"stmt": to_hex(stmt), "proof": to_hex(proof)})
 }
 
-/// CTR-PQZ-19: a transfer's `seed_enc` from `seed32` and the build's public words.
+/// CTR-PQZ-19: a transfer's `seed_enc` from `seed32` and the build's public words, `sendCounter` as its 32-byte statement word.
 fn seed_enc(
     seed32: &[u8],
     chain_uid: &Word,
@@ -2125,8 +2134,14 @@ fn seed_enc(
     send_counter: u64,
     salt: &[u8; 16],
 ) -> Result<[u8; 32]> {
-    let ctr = u32::try_from(send_counter).map_err(|_| Error::Argument)?;
-    let info = [&chain_uid[..], token, from_ua, &ctr.to_be_bytes(), salt].concat();
+    let info = [
+        &chain_uid[..],
+        token,
+        from_ua,
+        &u64_word(send_counter),
+        salt,
+    ]
+    .concat();
     let mut out = [0u8; 32];
     Hkdf::<Sha256>::new(Some(ENC_SALT), seed32)
         .expand(&info, &mut out)
@@ -2135,13 +2150,11 @@ fn seed_enc(
 }
 
 /// `ownTag` (proof-path spec §3.1 PP-3, C4; no-oracle spec §4.14.5): `K = HKDF-SHA256(seed32, "", "PQZ/owntag/v1", 32)` of the
-/// debited version's seed, `ownTag = HMAC-SHA256(K, chainUid ‖ token ‖ fromUA ‖ be32(sendCounter) ‖ keccak256(P(u) ‖ P(v_f)))`, the
-/// location from the debit's header `hd`, `u` its `u_0` / `u′` and `v_f` in 64-bit lanes, `P` the stored form. A counter at or
-/// above 2^32 is `Argument` (as `seed_enc`).
+/// debited version's seed, `ownTag = HMAC-SHA256(K, chainUid ‖ token ‖ fromUA ‖ sendCounter ‖ keccak256(P(u) ‖ P(v_f)))`, the
+/// location from the debit's header `hd` (`sendCounter` its 32-byte word as it stands), `u` its `u_0` / `u′` and `v_f` in 64-bit
+/// lanes, `P` the stored form.
 fn own_tag(seed32: &[u8], hd: &[Word; 20], u: &[u8], v_f: &[u8]) -> Result<Word> {
     let w = |i: usize| hd.get(i).ok_or(Error::Argument);
-    let ctr = u32::try_from(pqz_ffi::stmt::word_u64(w(H_SEND_COUNTER)?).ok_or(Error::Argument)?)
-        .map_err(|_| Error::Argument)?;
     let parts = [
         super::pqz_pack::pack(u).ok_or(Error::Argument)?,
         super::pqz_pack::pack(v_f).ok_or(Error::Argument)?,
@@ -2152,7 +2165,7 @@ fn own_tag(seed32: &[u8], hd: &[Word; 20], u: &[u8], v_f: &[u8]) -> Result<Word>
         &w(H_CHAIN_UID)?[..],
         token,
         &w(H_FROM)?[..],
-        &ctr.to_be_bytes(),
+        &w(H_SEND_COUNTER)?[..],
         &crate::keccak256(&parts),
     ]
     .concat();

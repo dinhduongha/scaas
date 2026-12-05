@@ -1,0 +1,174 @@
+// SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
+//! Fable F-3 / cx D-12 (ZP-CZT-4, zether spec §8 invariant 7): no heap block that held a secret is freed unwiped. A spy
+//! allocator scans every block freed while it is armed (a `Vec` that grows frees its old block through `dealloc`) for the
+//! secret's 32 bytes: the key scalar `x` of a Schnorr signature, an auditor PoP, a burn and a transfer proof (the witness
+//! bytes, the salt's input), and the EIP-2333 seed of a key derivation. One test, so no other test frees blocks meanwhile.
+//! UNAUDITED.
+use std::alloc::{GlobalAlloc, Layout, System};
+use std::sync::atomic::{AtomicBool, AtomicU8, AtomicUsize, Ordering::SeqCst};
+
+use ark_ff::Zero;
+use rand_chacha::rand_core::SeedableRng;
+use rand_chacha::ChaCha20Rng;
+use zether_prover::bulletproofs::Gens;
+use zether_prover::curve::{encode_scalar, Bls12381, Fr, G};
+use zether_prover::elgamal::Ciphertext;
+use zether_prover::keys::ZetherKey;
+use zether_prover::zether::{prove_burn, prove_transfer, Binding, Header};
+
+type C = Bls12381;
+
+struct Spy;
+static ARMED: AtomicBool = AtomicBool::new(false);
+static HITS: AtomicUsize = AtomicUsize::new(0);
+static PAT: [AtomicU8; 32] = [const { AtomicU8::new(0) }; 32];
+
+unsafe impl GlobalAlloc for Spy {
+    unsafe fn alloc(&self, l: Layout) -> *mut u8 {
+        System.alloc(l)
+    }
+    unsafe fn dealloc(&self, p: *mut u8, l: Layout) {
+        if ARMED.load(SeqCst) && l.size() >= 32 {
+            let b = std::slice::from_raw_parts(p, l.size());
+            let first = PAT[0].load(SeqCst);
+            if (0..=b.len() - 32)
+                .any(|i| b[i] == first && (1..32).all(|j| b[i + j] == PAT[j].load(SeqCst)))
+            {
+                HITS.fetch_add(1, SeqCst);
+            }
+        }
+        System.dealloc(p, l)
+    }
+}
+
+#[global_allocator]
+static A: Spy = Spy;
+
+/// The freed blocks of `f` that held `secret`.
+fn freed_holding(secret: [u8; 32], f: impl FnOnce()) -> usize {
+    for (p, s) in PAT.iter().zip(secret) {
+        p.store(s, SeqCst);
+    }
+    HITS.store(0, SeqCst);
+    ARMED.store(true, SeqCst);
+    f();
+    ARMED.store(false, SeqCst);
+    HITS.load(SeqCst)
+}
+
+fn header() -> Header {
+    Header {
+        chain_id: 31337,
+        chain_uid: [0x24; 32],
+        token: [0x11; 20],
+        binding: Binding::Direct,
+        send_counter: 3,
+        acc_seq: 5,
+        fee: 0,
+        beneficiary: [0; 32],
+        amount: 0,
+        recipient: [0; 32],
+        salt: [0; 16],
+        memo_hash: [0; 32],
+        valid_until_block: 1_000,
+    }
+}
+
+#[test]
+fn no_secret_is_freed_unwiped() {
+    let seed: [u8; 64] = core::array::from_fn(|i| (i as u8).wrapping_mul(37).wrapping_add(11));
+    let k = ZetherKey::<C>::conf(&seed, 60, 0).unwrap();
+    let x = encode_scalar::<C>(&k.x);
+    let mut rng = ChaCha20Rng::seed_from_u64(7);
+    let mut hits = vec![];
+    hits.push((
+        "schnorr::sign",
+        freed_holding(x, || {
+            zether_prover::schnorr::sign(&k, &[0x5a; 32], &mut rng).unwrap();
+        }),
+    ));
+    hits.push((
+        "schnorr::auditor_pop",
+        freed_holding(x, || {
+            zether_prover::schnorr::auditor_pop(&k, &[0x5b; 32], &mut rng).unwrap();
+        }),
+    ));
+    let ikm: [u8; 32] = seed[..32].try_into().unwrap();
+    hits.push((
+        "keys::hkdf_mod_r",
+        freed_holding(ikm, || {
+            zether_prover::keys::hkdf_mod_r::<C>(&seed, b"");
+        }),
+    ));
+    let gens = Gens::<C>::new();
+    let bal = 1_000u64;
+    let acc = zether_prover::elgamal::encrypt(&k.y, bal, &Fr::<C>::from(987_654_321u64)).unwrap();
+    let acc: Ciphertext<C> = acc;
+    let to = ZetherKey::<C>::conf(&seed, 60, 1).unwrap();
+    hits.push((
+        "prove_burn",
+        freed_holding(x, || {
+            let mut h = header();
+            (h.amount, h.recipient) = (10, [0x33; 32]);
+            prove_burn(&gens, &k, h, acc, bal, &mut rng).unwrap();
+        }),
+    ));
+    let mut sent = None;
+    hits.push((
+        "prove_transfer",
+        freed_holding(x, || {
+            sent = Some(
+                prove_transfer(
+                    &gens,
+                    &k,
+                    header(),
+                    to.y,
+                    G::<C>::zero(),
+                    acc,
+                    bal,
+                    5,
+                    &mut rng,
+                )
+                .unwrap(),
+            );
+        }),
+    ));
+    #[cfg(feature = "hazmat")]
+    {
+        use zether_prover::schnorr::{
+            entry_ref, open_chaum_pedersen, open_sender_cp, Entry, OpeningKind,
+        };
+        let (st, _, w) = sent.as_ref().unwrap();
+        let h = header();
+        let e = Entry {
+            chain_id: h.chain_id,
+            chain_uid: h.chain_uid,
+            token: h.token,
+            entry_ref: entry_ref(h.chain_id, &h.chain_uid, &h.token, &k.ua(), h.send_counter),
+            index: 0,
+            y_t: st.y_t,
+            c_out: st.c_out,
+            d_out: st.d_out,
+            y_a: st.y_a,
+            c_aud: st.c_aud,
+            d_aud: st.d_out,
+        };
+        hits.push((
+            "open_chaum_pedersen",
+            freed_holding(encode_scalar::<C>(&to.x), || {
+                open_chaum_pedersen(&e, 5, OpeningKind::ReceiverX, &to, &mut rng).unwrap();
+            }),
+        ));
+        hits.push((
+            "open_sender_cp",
+            freed_holding(encode_scalar::<C>(&w.s), || {
+                open_sender_cp(&e, 5, &w.s, &mut rng).unwrap();
+            }),
+        ));
+    }
+    drop(sent);
+    assert!(
+        hits.iter().all(|(_, n)| *n == 0),
+        "freed blocks holding the secret: {hits:?}"
+    );
+}

@@ -124,10 +124,11 @@ interface IWrappedToken {
     error RateChangeUndercollateralized(uint256 collateral, uint256 supply);
     error RateDecreaseWithDisabledLeg();
     error WrapPausedForRateChange(address u);
-    /// @notice `msg.value` must equal `amount` on the native leg and be 0 on any other leg (CTR-TOK-26).
+    /// @notice `msg.value` must equal `used` (`previewWrap(amount)`, CTR-TOK-04 Change) on the native leg and be 0 on any
+    ///         other leg (CTR-TOK-26).
     error NativeValueMismatch(uint256 value, uint256 expected);
     /// @notice `mtxWrapOrder` (CTR-TOK-20): a signature cannot carry coin; the order must buy this token; the underlying
-    ///         must deliver exactly `o.amount`.
+    ///         must deliver exactly `used` (`previewWrap(o.amount)`, CTR-TOK-04 Change).
     error NativeNotGasless();
     error WrapOrderInvalid(address receiveToken);
     error WrapReceivedMismatch(uint256 expected, uint256 received);

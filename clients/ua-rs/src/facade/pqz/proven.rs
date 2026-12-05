@@ -1017,7 +1017,7 @@ fn known(
         (H_FROM, *from),
         (H_SEND_COUNTER, u64_word(k)),
         (H_P, u64_word(rec.p)),
-        (H_PLAIN_USED, u64_word(rec.shield_in)),
+        (H_SHIELD_IN, u64_word(rec.shield_in)),
         (H_CHAIN_UID, o.chain_uid),
     ] {
         if hd.get(i) != Some(&w) {
@@ -1119,7 +1119,7 @@ fn header_of(
         send_counter: k,
         p: rec.p,
         valid_until_block,
-        plain_used: rec.shield_in,
+        shield_in: rec.shield_in,
         chain_uid: o.chain_uid,
         envelope_binding: env,
     }
@@ -1236,7 +1236,7 @@ impl PqzKey {
                 send_counter: o.send_counter,
                 p: o.p,
                 valid_until_block: a.valid_until_block,
-                plain_used: a.shield_in,
+                shield_in: a.shield_in,
                 chain_uid: o.chain_uid,
                 envelope_binding: a.envelope_binding,
             };

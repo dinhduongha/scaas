@@ -341,11 +341,11 @@ with the same store ⇒ no equivocation; transactions carry an epoch expiration.
 <a id="NET-SUI-13"></a>**NET-SUI-13** — **Grief after dry-run uses the node rules, no Sui-specific mechanism.**
 `relay_pay` is permissionless when `relayer == @0x0`; the subject (or anyone holding the payload) can submit another op
 that drains the account, or the same op, before the lane's transaction, which then aborts (`EInsufficient` /
-`EBadNonce`) and still pays computation + storage; each new op adds one `lanes` dynamic field paid by the lane. The
-failed fee and lane storage feed the breaker ([NODE-LANE-13](../node/submit-lanes.md#NODE-LANE-13)), the score is per
-`from` ([NODE-LANE-15](../node/submit-lanes.md#NODE-LANE-15)), lane storage is refunded through `prune`
-([NET-SUI-12](#NET-SUI-12)). SPECIFIED (as built the breaker sees only mined fees, `adapter.rs:270-276`). Test: a lane
-transaction aborts `EBadNonce` after dry-run ⇒ counted in `subject_grief` and the breaker.
+`EBadNonce`) and still pays computation + storage; each new op adds one `lanes` dynamic field paid by the lane. The failed fee and lane storage feed the breaker ([NODE-LANE-13](../node/submit-lanes.md#NODE-LANE-13)), the score
+is per `from` ([NODE-LANE-15](../node/submit-lanes.md#NODE-LANE-15); an abort
+`EInsufficient` counts, an abort `EBadNonce` after dry-run is a `consumed` outcome and counts nothing), lane
+storage is refunded through `prune` ([NET-SUI-12](#NET-SUI-12)). SPECIFIED (as built the breaker sees only mined fees, `adapter.rs:270-276`). Test: a lane transaction aborts `EBadNonce` after dry-run ⇒ `consumed`, 0 in `subject_grief`, its fee in the
+breaker; one that aborts `EInsufficient` ⇒ counted in `subject_grief` and the breaker.
 
 <a id="NET-SUI-14"></a>**NET-SUI-14** — **The mesh checks a `sui_op` signature before any dry-run**
 ([NODE-MESH-16](../node/mesh.md#NODE-MESH-16)): the `Account`'s keys are read once (cached, `sui_getObject` as in

@@ -410,7 +410,11 @@ contract UADeployTest is Test {
     function _gen1Pq(bool pqz, bool ml87) internal returns (IUARegistry) {
         UARegistry.KindConfig[] memory k = new UARegistry.KindConfig[](2);
         uint256 n;
-        if (pqz) k[n++] = UARegistry.KindConfig(UAKinds.PQZ_MLWE, address(this), 4_500_000, false, 0);
+        if (pqz) {
+            // CTR-UA-43 (core-l0 CPZ-5): the 0x0142 verifier answers the build's PQZL id
+            vm.mockCall(address(this), abi.encodeWithSignature("PROOF_SYSTEM_ID()"), abi.encode(PqzSafety.PQZL_ID));
+            k[n++] = UARegistry.KindConfig(UAKinds.PQZ_MLWE, address(this), 4_500_000, false, 0);
+        }
         if (ml87) k[n++] = UARegistry.KindConfig(UAKinds.MLDSA87, address(this), 250_000, false, 0);
         assembly ("memory-safe") {
             mstore(k, n)

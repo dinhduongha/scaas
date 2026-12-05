@@ -57,7 +57,7 @@ r cargo test $C --test memory peak_per_op -- --exact --nocapture >"$D/rust-memor
 (cd ../../ffi && r cargo run $C --no-default-features --features prove,test-hooks,pqzl-c --example ffi_bench 200) >"$D/c-ffi-bench.jsonl" 2>&1
 (cd ../../ffi && r cargo run $C --features prove,test-hooks --example ffi_bench 200) >"$D/rust-ffi-bench.jsonl" 2>&1
 # Task 12, wasm32 op 7 M = 8: both sides with WASM_MAX_LEGS = 8, so the M = 8 rows carry a proof digest on both
-r cargo test $C --features wasm-m8 --test vectors wasm_replay_inputs >"$D/rust-m8-native.txt" 2>&1
+r cargo test $C --features wasm-m8,hazmat --test vectors wasm_replay_inputs >"$D/rust-m8-native.txt" 2>&1
 cp target/wasm-replay/native.jsonl "$D/rust-m8-native-vectors.jsonl"
 r env PQZL_WASM_MAX_LEGS=8 node wasm/run_vectors.mjs >"$D/rust-m8-wasm-vectors.jsonl" 2>"$D/rust-m8-wasm-vectors-stderr.txt"
 python3 -I ../../artifact/results.py d6 "$D" >"$D/summary.txt"

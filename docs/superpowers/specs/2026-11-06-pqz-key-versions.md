@@ -338,6 +338,14 @@ key → balance = Σ over versions.
 
 ### 3.6 Disclosure and recovery (KV-11)
 
+**Change (2026-12-02, core L0 review M20; this section is the 3g design).** Two statements below are superseded: since 3h
+no pending slot is deleted (consumed credits keep their slots) and every own debit carries `ownTag` and the key-version tail
+([CTR-PQZ-33](../../contracts/pq-zero-knowledge.md#CTR-PQZ-33), [CTR-PQZ-34](../../contracts/pq-zero-knowledge.md#CTR-PQZ-34)),
+so a restore reads those records first and the trial search below is the fallback for what they do not name; on an opening
+token (three-key model) the holder checks a credit by re-encryption from the opening KEM seed and public data
+([CLI-SGN-51](../../clients/signers-clientkeys.md#CLI-SGN-51)), never by trial decryption. The current rule is
+[CTR-PQZ-31](../../contracts/pq-zero-knowledge.md#CTR-PQZ-31).
+
 **KV-11. Disclosure names the key it checks; recovery matches each leg on its own.**
 
 - **Disclosure.** A leg's version is not stored (C6). The PQZ disclosure views take it after `kind`:

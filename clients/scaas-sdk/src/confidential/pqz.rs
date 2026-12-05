@@ -355,6 +355,13 @@ fn check(
         return Err(scaas_ua::wallet::Error::PqzSetMismatch.into());
     }
     let x = r.rest.ok_or(SdkError::Internal)?;
+    // XPQZ2-2 (core-l0): an `OFFCHAIN` token of the shared scope, or one with the opening, is the handles' too, whatever its
+    // id says (CTR-PQZ-37: the shared key goes with the opening)
+    if (field(&x.slot0, "pqzVerifyMode") == 1 && field(&x.slot0, "pqzOwnKey") == 0)
+        || field(&x.slot0, "pqzOpening") == 1
+    {
+        return Err(SdkError::PqzOpeningUnsupported);
+    }
     // R5 (T16-b): a release of 3h or later stores `proofStore` NONE or LOG
     if field(&x.slot0, "proofStore") > 1 {
         return Err(SdkError::TokenUncatalogued);
@@ -439,6 +446,30 @@ pub(crate) async fn read(
         op7,
         others.len(),
     )
+}
+
+/// The token's auditor UA when its `auditorMode` is not `NONE` (the transfer then carries the auditor's copies), public
+/// words at the chain profile's final block. core-l0 F-2 (CZT-8's PQZ twin): an op 7 never draws it as a decoy
+/// (`PqzCore._noAuditorParty`: `AuditorAsParty`; the facade's `KeyReused` first).
+pub(crate) async fn auditor_party(
+    sdk: &Sdk,
+    chain: &str,
+    token: &str,
+) -> Result<Option<W>, SdkError> {
+    let (chain_profile, _, pool) = evm(sdk, chain)?;
+    let t = Address::from(addr20(&token.to_ascii_lowercase())?);
+    let pool = &pool;
+    let a = pool
+        .read_at_block(final_block(&chain_profile), PURPOSE, |at| async move {
+            let slot0 = word(pool, &at, t, &ns("disclosureMode")).await?;
+            Ok(if field(&slot0, "auditorMode") != 0 {
+                Some(word(pool, &at, t, &ns("auditorUA")).await?)
+            } else {
+                None
+            })
+        })
+        .await?;
+    Ok(a.value)
 }
 
 /// The chain profile's final block, pool, `chain_uid` and the token of a read, and its plan.

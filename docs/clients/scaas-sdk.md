@@ -313,10 +313,57 @@ hashes, never views; the token catalogued by the factory, read as storage with `
 equal to the handle's. The read fetches a fixed set of words chosen by the operation, the token and the handle, and returns before any
 secret-dependent parsing; decryption and word checks run after it, so a failure never triggers a read of another source, and the
 result goes to the holder only. A watched confidential token is read on a fixed schedule. A proof is built against the same final
-block's words; a state change after it makes the contract refuse the proof and the operation stays in flight. A PQZ token in verifier
-mode gets its inline verdict ([CTR-PQZ-29](../contracts/pq-zero-knowledge.md#CTR-PQZ-29)) from a verifier its chain profile lists,
-through `scaas-rpc`'s verifier client, checked before it is attached; refused or unreachable is `VerdictRefused` and nothing is sent. A
-PQZ token of another parameter set than the build's is `PqzSetMismatch`. The SDK builds no operation that drops a ciphertext from
+block's words; a state change after it makes the contract refuse the proof and the operation stays in flight.
+**Order of a decrypting operation (owner 2026-12-03 for the order and the verdict at submit; the review field
+`commitment` and the rule that no other operation is prepared on a committed nonce are controller calls, the owner
+may override; BUILT by core-l0 T5a with `tests/confidential_pqz.rs` and `tests/confidential.rs` for the order,
+the verdict at submit and `commitment` `at-send`, the rest SPECIFIED; UNAUDITED).** `prepare` makes every pool request
+first: the fixed word set at the final block, the lane nonce, the head for `now`. Then it calls the facade, which decrypts and proves. Then it builds the
+operation offline. **After the facade's prove call `prepare` sends nothing**: no pool request and no verifier request,
+on success or on refusal, so the requests of a `prepare` are the same for every outcome of the decryption
+([CLI-UAL-37](ua-libraries.md#CLI-UAL-37); checked by comparing the request traces of a covered and an uncovered
+debit: PQZ op 1, op 7 and unshield on a `PRECOMPILE` and an `OFFCHAIN` token, Zether transfer and unshield; the
+Zether multi-transfer (`proveTransferMulti`) has no such paired comparison yet, core-l0 audit cx E-15, open). A call of `PqzKeyHandle::check`, `open_debit` or a prove entry of the
+handle counts as a facade call under this rule: an opening token's debit goes through the handle's gates only, its
+slot words, blobs and own part are `FeedsDecryption` reads made before those calls, and the handle proves inside (no
+seed leaves it); the layer that P-T16-7 adds over the handle is bound by the same order.
+**The review quote sends nothing either** (owner 2026-12-05, [decisions](../decisions.md#cli-sdk-10--the-sdk-is-a-reading-layer-under-the-seven-requirements-a-decryption-failure-never-reaches-a-source-a-verdict-comes-before-a-send) Change of that
+day; BUILT on `core-l0-spec`, UNAUDITED). The quote of a decrypting operation, shown to the holder before confirmation,
+makes no request: `prepare` reads its public inputs (gas limit, fee model, fees, the signer's cache line, and on an
+`OpStack` or `InEstimate` chain profile the L1 figure of two public probes) before the facade decrypts, the L1 figure of the
+calldata is computed locally, and `submit` checks freshness, the gateways and the payer again after confirmation.
+**The verdict of an `OFFCHAIN` token belongs to `submit`** ([CTR-PQZ-81](../decisions.md#CTR-PQZ-81), Change of
+2026-12-03). After the holder confirmed, and the operation is signed and written ahead, `submit` reads the token's
+verifier state (`pqzVerifyConfig`, the epoch, the shape, the verifier's record), asks a verifier the chain profile
+lists through `scaas-rpc`'s verifier client, checks the answer (the signer and shape, the epoch, `statementHash` and
+`proofHash` equal to its own statement and proof, `validUntil`), attaches it as `pqz_verdict`, and sends. These reads
+and the request are outward actions of the send's own standing: they happen only for an operation the holder
+confirmed, and tell a source no more than the send that follows, that an operation exists. They are not reads that
+feed a decryption. Refused or unreachable is `VerdictRefused`: nothing is sent to a node and the written-ahead
+operation stays. The SDK runs no loop of its own: the verdict is asked again at the next `submit` or resume of that
+written-ahead operation while it is unexpired, and an expired or stale verdict is fetched again there with no new
+holder signature.
+**What has left the client.** Built today: the request body of `POST /v1/pqz-verdict` (`{token, chainId, op,
+statement, proof, pqzVerifierEpoch}`), which carries no `pqzAuth`; its receiver cannot land the operation.
+SPECIFIED, not built: the authenticated request (the verifier service's VS-1, carrying the operation's own
+`pqzAuth`), sent direct or put on a store of the chain profile, the result read from that store, and handing the
+signed operation to a transport and leaving. **An operation is a public commitment once what can land it has left**
+(CTR-PQZ-81): a direct form, once a request carrying its `pqzAuth` has left, whatever the answer; a signed form, once
+its envelope signature has left too (a store row with `signedForm`, a node). From then on `VerdictRefused` does not
+mean it cannot land: the written-ahead row stays in flight until the operation expired or its nonce is spent, and
+(controller call,
+the owner may override) the SDK prepares no other operation on that nonce before that. Before then (the built
+request, after which nothing that
+lands has left) a written-ahead row that was never sent ends as any unsent row does; this text adds no rule for it.
+**The review field `commitment`** (controller call, the owner may override) is present on every `OFFCHAIN` debit and
+has two values, decided in `prepare` from
+configuration alone, the chain profile's verifier transport for the token, with no request: `at-send` (the built
+request: nothing that lands leaves before the send to a node) and `at-request` (the authenticated request or a store:
+the operation is public from the verdict request on, whatever the answer). It is shown before the holder confirms.
+**A disclosure** (owner 2026-12-03, CTR-PQZ-81; SPECIFIED on its own, not built by T5a: the SDK has no disclosure
+call in this round): `verifyTransferAmount` is never put on a store by the SDK, its amount is a cleartext field; a
+verdict for the view form on an `OFFCHAIN` token is asked from a verifier's direct endpoint only.
+A PQZ token of another parameter set than the build's is `PqzSetMismatch`. The SDK builds no operation that drops a ciphertext from
 contract state.
 The Zether reading layer and part of the Zether operations are BUILT (plan T15; `clients/scaas-sdk/src/confidential/`,
 `tests/confidential.rs`; UNAUDITED): one read at the chain profile's final block through `Purpose::FeedsDecryption` fetches a fixed set of
@@ -331,6 +378,18 @@ registry record, P2). The Zether UA's verify gas of a multi-recipient proof is t
 request's `ua_signer_gas` (P1). The
 watch loop reads a watched Zether UA's words on its fixed schedule, nothing decrypted. The anvil e2e (shield → roll-over →
 transfer → balances, the token made through the factory, the Zether UAs registered first) is BUILT (gate `sdk-e2e`).
+**The auditor choice of a Zether transfer** (core-l0 audit CZT-7, ZP-CZT-2, CZT-8; controller call for the field's
+name and default, the owner may override; BUILT by core-l0 T5b, UNAUDITED). `ZetherTransfer` and `ZetherTransferMulti`
+each take one optional named field, `auditor: Option<ZetherAuditorChoice>`, `ZetherAuditorChoice` an enum of two
+values, `Include` and `Omit` (in JSON `"auditor": "include"` or `"omit"`, or the field absent), the sender's choice
+under [CTR-ZTH-42](../contracts/zether.md#CTR-ZTH-42). **Absent, the token's mode decides:** FULL includes, NONE
+omits, OPTIONAL includes, which are today's bytes on every token, so a caller that names nothing needs no knowledge
+of the mode. **Given:** on an OPTIONAL token it is followed, the statement's `Y_a` and every `C_aud` built for it
+(`Omit`: `Y_a = O`, every `C_aud = O`); `Omit` on a FULL token and `Include` on a NONE token are `Argument`, before
+any proof. The resolved choice is the review field `auditor` (`include` or `omit`), present on every transfer and
+shown before the holder signs. A burn (`unshield`, `unshield-unwrap`) never carries the auditor key. When auditor
+copies are carried, the auditor's UA is excluded from the decoy sample. Every binding and `scaas-cli` pass this one
+field by this name; none adds a spelling of its own.
 The PQZ reading layer, the balance, the verdicts and the PQZ rows without a proof are BUILT (plan T16 parts 1 and 2;
 `clients/scaas-sdk/src/confidential/{pqz.rs,verdict.rs}`, `tests/confidential_pqz.rs`; UNAUDITED): the factory record, the clone's
 code and `psid` first, a token of another set `PqzSetMismatch` with no account word read; then the account's slots, `sendCounter`,

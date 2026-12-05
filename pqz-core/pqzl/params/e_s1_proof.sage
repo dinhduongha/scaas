@@ -37,8 +37,9 @@ def codegen(params_file, delta=None, kmlwe_min=None):
 
 
 def sis_params(c):
-    return SISParameters(n=c["kmsis"] * 64, q=c["q"], length_bound=c["B"], m=(c["m1"] + c["m2"]) * 64, norm=2,
-                         tag=f"MSIS({c['kmsis']},{c['m1'] + c['m2']},2^{float(log(c['B'], 2)):.2f})")
+    # PQL-2 (early audit 2026-12-02): the width is the compiled commitment's, m1 + Z slack columns + m2
+    return SISParameters(n=c["kmsis"] * 64, q=c["q"], length_bound=c["B"], m=(c["m1"] + c["Z"] + c["m2"]) * 64, norm=2,
+                         tag=f"MSIS({c['kmsis']},{c['m1'] + c['Z'] + c['m2']},2^{float(log(c['B'], 2)):.2f})")
 
 
 def mlwe_params(c):

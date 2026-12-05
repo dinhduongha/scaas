@@ -277,12 +277,13 @@ pub(crate) async fn self_relay(
     fee_to_relayer: String,
     relayed: bool,
     pinned: Option<super::gas::Figure>,
+    offline: Option<&QuoteInputs>,
 ) -> Result<SubmitQuote, SdkError> {
     let (chain_profile, _, pool) = evm(sdk, chain)?;
     let from = payer_address(sdk, payer)?;
     // a delegated direct caller of a relayed entry reverts `CallerDelegated` after spending the gas; a native send from a
-    // delegated EOA is the EOA's own transaction
-    if relayed && delegated(&pool.code(from).await.map_err(sim)?) {
+    // delegated EOA is the EOA's own transaction (a decrypting operation's: `submit`'s, after the holder confirms)
+    if relayed && offline.is_none() && delegated(&pool.code(from).await.map_err(sim)?) {
         return Err(SdkError::PayerDelegated);
     }
     let Figure {
@@ -302,20 +303,29 @@ pub(crate) async fn self_relay(
             .map_err(sim)?;
         Figure::whole(g, GasSources::both(GasFrom::Estimate))
     };
-    let block = pool.block_gas().await.map_err(sim)?;
-    above_caps(&sdk.limits, &chain_profile, regular, gas, block.limit)?;
-    let fees = pool.fees(Purpose::Plain).await?;
-    let cost = check_caps(sdk, gas, fees.max_fee_per_gas)?;
-    // the endpoints' nonce (under `strict_majority` the agreed committed one), never below what this session signed since
-    // (closing review P3; rpc F14): two self-relays from one payer before the first lands take two nonces
-    let floor = sdk
-        .sent_nonces
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner)
-        .get(&(chain.to_string(), format!("{from:#x}")))
-        .copied()
-        .unwrap_or(0);
-    let tx_nonce = pool.pending_nonce(from, Purpose::Plain).await?.max(floor);
+    let (limit, base_fee, (max_fee, priority)) = match offline {
+        Some(o) => (o.block_limit, o.base_fee, o.fees),
+        None => {
+            let block = pool.block_gas().await.map_err(sim)?;
+            let f = pool.fees(Purpose::Plain).await?;
+            (
+                block.limit,
+                block.base_fee.is_some(),
+                (f.max_fee_per_gas, f.max_priority_fee_per_gas),
+            )
+        }
+    };
+    above_caps(&sdk.limits, &chain_profile, regular, gas, limit)?;
+    let cost = check_caps(sdk, gas, max_fee)?;
+    // a decrypting operation's review quote shows this session's floor; `submit` reads the payer's nonce after the holder
+    // confirms ([`payer_nonce`])
+    let tx_nonce = match offline {
+        Some(_) => floor(sdk, chain, from),
+        None => pool
+            .pending_nonce(from, Purpose::Plain)
+            .await?
+            .max(floor(sdk, chain, from)),
+    };
     let mut q = SubmitQuote {
         path: SubmitPath::SelfRelay {
             payer: payer.clone(),
@@ -325,17 +335,171 @@ pub(crate) async fn self_relay(
         regular_gas: regular,
         gas: Some(gas),
         gas_from: Some(gas_from),
-        max_fee_per_gas: fees.max_fee_per_gas.to_string(),
-        max_priority_fee_per_gas: fees.max_priority_fee_per_gas.to_string(),
+        max_fee_per_gas: max_fee.to_string(),
+        max_priority_fee_per_gas: priority.to_string(),
         max_cost: cost.to_string(),
         fee_to_relayer,
         gateways: vec![],
         tx_nonce,
-        tx_type: if block.base_fee.is_some() { 2 } else { 0 },
+        tx_type: if base_fee { 2 } else { 0 },
     };
     // plan T38: the chain's L1 data fee over the unsigned transaction (none without the chain profile's field)
-    with_l1(sdk, chain, &mut q, to, value, &data).await?;
+    match offline {
+        Some(o) => with_l1_local(sdk, chain, &mut q, to, value, &data, o)?,
+        None => with_l1(sdk, chain, &mut q, to, value, &data).await?,
+    }
     Ok(q)
+}
+
+/// The endpoints' nonce for `from` (under `strict_majority` the agreed committed one) is never below what this session signed
+/// since (closing review P3; rpc F14): two self-relays from one payer before the first lands take two nonces.
+fn floor(sdk: &Sdk, chain: &str, from: Address) -> u64 {
+    sdk.sent_nonces
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .get(&(chain.to_string(), format!("{from:#x}")))
+        .copied()
+        .unwrap_or(0)
+}
+
+/// A relayed self-relay payer `from`, checked now: `PayerDelegated` for a delegated account, else its nonce (the endpoints'
+/// pending one, never below [`floor`]). `submit` asks it for a decrypting operation after the holder confirms (core-l0 G-1).
+pub(crate) async fn payer_nonce(sdk: &Sdk, chain: &str, from: Address) -> Result<u64, SdkError> {
+    let (_, _, pool) = evm(sdk, chain)?;
+    if delegated(&pool.code(from).await.map_err(sim)?) {
+        return Err(SdkError::PayerDelegated);
+    }
+    Ok(pool
+        .pending_nonce(from, Purpose::Plain)
+        .await?
+        .max(floor(sdk, chain, from)))
+}
+
+/// The public inputs of a decrypting operation's review quote (core-l0 G-1, cx G-1 / cx D-1; ARCH-POS-13): read by `prepare`
+/// before the facade decrypts, so they are the same requests whatever the decryption gives; the quote of such an operation
+/// makes no request. They are the block's gas limit and fee model, the fees, the signer's ML-DSA cache line, and on an
+/// `OpStack` or `InEstimate` chain profile the L1 figure of two public probes ([`QuoteInputs::l1_of`]). `submit`, after the
+/// holder confirms, checks freshness, the gateways, the payer's code and nonce, and prices the signed calldata again (a
+/// `Linea` chain profile's fees raised for the calldata are that price's only).
+#[derive(Clone, Debug)]
+pub(crate) struct QuoteInputs {
+    block_limit: u64,
+    base_fee: bool,
+    fees: (u128, u128),
+    cached: bool,
+    /// `getL1Fee` (`OpStack`) or `gasEstimateL1Component` (`InEstimate`) of [`probe`]s of `PROBE` and `2 × PROBE` bytes
+    l1: Option<(U256, U256)>,
+}
+
+/// The size of [`QuoteInputs`]'s first L1 probe.
+const PROBE: usize = 1024;
+
+#[cfg(any(feature = "pqz", feature = "zether"))]
+/// `n` bytes of a public keccak stream: incompressible, so its L1 figure bounds that of any calldata of its size.
+fn probe(n: usize) -> Vec<u8> {
+    let mut out = Vec::with_capacity(n.saturating_add(32));
+    let mut w = alloy::primitives::B256::ZERO;
+    while out.len() < n {
+        w = alloy::primitives::keccak256(w);
+        out.extend_from_slice(w.as_slice());
+    }
+    out.truncate(n);
+    out
+}
+
+#[cfg(any(feature = "pqz", feature = "zether"))]
+/// [`QuoteInputs`] of an operation signed by a key of kind `signer` and sent to `to` on `chain`.
+pub(crate) async fn quote_inputs(
+    sdk: &Sdk,
+    chain: &str,
+    signer: u16,
+    to: Address,
+) -> Result<QuoteInputs, SdkError> {
+    let (chain_profile, _, pool) = evm(sdk, chain)?;
+    let block = pool.block_gas().await.map_err(sim)?;
+    let fees = pool.fees(Purpose::Plain).await?;
+    let null = serde_json::Value::Null;
+    let cached = super::gas::cached_for(sdk, &chain_profile, signer, &null, &null).await?;
+    let (a, b) = (probe(PROBE), probe(PROBE.saturating_mul(2)));
+    let l1 = match chain_profile.l1_fee {
+        Some(crate::L1Fee::OpStack) => Some((
+            l1_fee(&chain_profile, &pool, &a).await?,
+            l1_fee(&chain_profile, &pool, &b).await?,
+        )),
+        Some(crate::L1Fee::InEstimate) => Some((
+            U256::from(l1_gas(&pool, to, &a).await?),
+            U256::from(l1_gas(&pool, to, &b).await?),
+        )),
+        _ => None,
+    };
+    Ok(QuoteInputs {
+        block_limit: block.limit,
+        base_fee: block.base_fee.is_some(),
+        fees: (fees.max_fee_per_gas, fees.max_priority_fee_per_gas),
+        cached,
+        l1,
+    })
+}
+
+impl QuoteInputs {
+    /// The L1 figure of `n` bytes, computed locally: the first probe's up to its size, then the probes' slope per byte
+    /// (rounded up) above it; 0 without probes.
+    fn l1_of(&self, n: usize) -> U256 {
+        let Some((a, b)) = self.l1 else {
+            return U256::ZERO;
+        };
+        let over = U256::from(n.saturating_sub(PROBE));
+        a.saturating_add(
+            b.saturating_sub(a)
+                .saturating_mul(over)
+                .div_ceil(U256::from(PROBE)),
+        )
+    }
+}
+
+/// [`with_l1`] from a decrypting operation's [`QuoteInputs`], with no request (core-l0 G-1).
+fn with_l1_local(
+    sdk: &Sdk,
+    chain: &str,
+    q: &mut SubmitQuote,
+    to: Address,
+    value: U256,
+    data: &[u8],
+    o: &QuoteInputs,
+) -> Result<(), SdkError> {
+    let (chain_profile, chain_id, _) = evm(sdk, chain)?;
+    let estimated = q
+        .gas_from
+        .as_ref()
+        .is_some_and(|f| f.base == GasFrom::Estimate);
+    let l1 = match chain_profile.l1_fee {
+        Some(crate::L1Fee::InEstimate) if !estimated => {
+            let own = q.gas.unwrap_or(q.gas_limit).min(q.gas_limit);
+            let l1 = u64::try_from(o.l1_of(data.len())).unwrap_or(u64::MAX);
+            q.gas_limit = own.saturating_add(super::gas::with_margin(l1));
+            above_caps(
+                &sdk.limits,
+                &chain_profile,
+                q.regular_gas,
+                q.gas_limit,
+                o.block_limit,
+            )?;
+            U256::ZERO
+        }
+        Some(crate::L1Fee::OpStack) => {
+            let unsigned =
+                super::submit::evm_tx(chain_id, q, to.into_array(), value, data.to_vec())?
+                    .unsigned()?;
+            o.l1_of(unsigned.len())
+        }
+        _ => U256::ZERO,
+    };
+    let fee = q
+        .max_fee_per_gas
+        .parse::<u128>()
+        .map_err(|_| SdkError::Argument)?;
+    q.max_cost = check_cost(sdk, q.gas_limit, fee, l1)?.to_string();
+    Ok(())
 }
 
 /// EIP-8037 under EIP-7825 (ARCH-POS-33): a transaction's regular gas `regular` above the regular cap ([`regular_cap`]), or its
@@ -376,19 +540,23 @@ pub(crate) fn regular_cap(
 
 /// The signer kind of `p`'s quote: a UA key's kind, else the native EVM key (the reference signer).
 pub(crate) async fn signer_kind(sdk: &Sdk, p: &Prepared) -> Result<u16, SdkError> {
-    Ok(match p.signer() {
+    key_kind(sdk, &p.signer(), p.t.signed.as_ref().map(|(_, k)| *k)).await
+}
+
+/// The kind of `signer`'s key; `signed`: an imported operation's signer kind, as its blob names it.
+pub(crate) async fn key_kind(
+    sdk: &Sdk,
+    signer: &KeyRef,
+    signed: Option<u16>,
+) -> Result<u16, SdkError> {
+    Ok(match signer.clone() {
         KeyRef::Ua { kind, .. } => kind,
         KeyRef::BlsMulti { .. } => scaas_ua::bls_multi::KIND,
         KeyRef::Native { .. } | KeyRef::Imported { .. } => super::gas::NATIVE_EVM,
         KeyRef::Msig { .. } => MSIG,
         // an imported operation's signer, as its blob names it (spec §27.5 (c))
-        KeyRef::Signed { .. } => {
-            p.t.signed
-                .as_ref()
-                .map(|(_, k)| *k)
-                .ok_or(SdkError::Internal)?
-        }
-        KeyRef::Key { .. } => match super::key_opened(sdk, &p.signer()).await? {
+        KeyRef::Signed { .. } => signed.ok_or(SdkError::Internal)?,
+        KeyRef::Key { .. } => match super::key_opened(sdk, signer).await? {
             super::Key::External(row, _) => row.kind,
             _ => return Err(SdkError::Internal),
         },
@@ -548,7 +716,10 @@ impl Op {
     /// The quote of `prepared` on `path` (spec §13.3). `PreparedUnknown`, `PreparedStale` (expired or its lane nonce moved),
     /// `SubmitPathNone`, `PayerDelegated`, `GasUnquoted` (a self-relay with no gas figure for the operation's key; a gateway
     /// quote reports `gas: None` instead), `GasCountUnknown` (a row of the operation's key grows with a count the SDK cannot
-    /// read from it, on every path; owner 2026-11-19, I1), `GasAboveTxCap`, `FeeAboveCap`.
+    /// read from it, on every path; owner 2026-11-19, I1), `GasAboveTxCap`, `FeeAboveCap`. A decrypting operation's quote
+    /// (a confidential debit, core-l0 G-1, ARCH-POS-13) makes no request: its inputs were read by `prepare` before the
+    /// decryption, its gateways are the chain profile's, its payer's nonce this session's floor; `submit` checks its
+    /// freshness, the gateways and the payer (`PayerDelegated`, the nonce) after the holder confirms.
     pub async fn quote(
         &self,
         prepared: Arc<Prepared>,
@@ -584,7 +755,12 @@ impl Op {
         self.sdk
             .spawn(async move {
                 Op::known(&sdk, &prepared)?;
-                super::submit::fresh(&sdk, &prepared).await?;
+                // core-l0 G-1: a decrypting operation's quote makes no request (its inputs were read before the decryption;
+                // `submit` checks its freshness after the holder confirms)
+                let offline = prepared.t.quote.as_ref();
+                if offline.is_none() {
+                    super::submit::fresh(&sdk, &prepared).await?;
+                }
                 // the amount the relayer takes (a PERCENT envelope's computed fee, never its rate: P2-4)
                 let fee = fee_of(prepared.t.name, &prepared.t.message)?;
                 let chain = sdk.chain(&prepared.chain())?;
@@ -602,14 +778,19 @@ impl Op {
                 // a group signer's n (plan Task 17): `members`, read from its key data
                 let members = super::bls_multi::members(&prepared.signer());
                 // review X-1: the chain's verify path of the signer's (and an attached signature's) ML-DSA kind
-                let cached = super::gas::cached_for(
-                    &sdk,
-                    &chain.chain_profile,
-                    signer,
-                    &prepared.t.extra,
-                    &prepared.t.message,
-                )
-                .await?;
+                let cached = match offline {
+                    Some(o) => o.cached,
+                    None => {
+                        super::gas::cached_for(
+                            &sdk,
+                            &chain.chain_profile,
+                            signer,
+                            &prepared.t.extra,
+                            &prepared.t.message,
+                        )
+                        .await?
+                    }
+                };
                 let figure = figure(
                     &sdk,
                     &chain.chain_profile,
@@ -641,7 +822,12 @@ impl Op {
                     SubmitPath::Gateway | SubmitPath::Auto { .. }
                         if gateways > 0 && door_a(&prepared) =>
                     {
-                        let kept = check_gateways(&sdk, &prepared.chain()).await?;
+                        // a decrypting operation's: every gateway of the chain profile, `submit` keeps those that
+                        // announce the chain after the holder confirms
+                        let kept = match offline {
+                            Some(_) => (0..gateways as u32).collect(),
+                            None => check_gateways(&sdk, &prepared.chain()).await?,
+                        };
                         return Ok(SubmitQuote {
                             gateways: kept,
                             ..gateway()
@@ -661,9 +847,49 @@ impl Op {
                     fee,
                     true,
                     figure,
+                    offline,
                 )
                 .await
             })
             .await
+    }
+}
+
+#[cfg(test)]
+mod quote_inputs_tests {
+    use super::{QuoteInputs, PROBE, U256};
+
+    /// core-l0 G-1: a decrypting operation's L1 figure, computed locally from the two probes.
+    #[test]
+    fn l1_of_bounds_by_the_probes() {
+        let o = |l1| QuoteInputs {
+            block_limit: 0,
+            base_fee: true,
+            fees: (0, 0),
+            cached: false,
+            l1,
+        };
+        assert_eq!(o(None).l1_of(5000), U256::ZERO);
+        let q = o(Some((U256::from(100), U256::from(300))));
+        assert_eq!(
+            q.l1_of(10),
+            U256::from(100),
+            "the first probe's up to its size"
+        );
+        assert_eq!(q.l1_of(PROBE), U256::from(100));
+        assert_eq!(q.l1_of(PROBE + 1), U256::from(101), "the slope rounded up");
+        assert_eq!(q.l1_of(3 * PROBE), U256::from(500));
+    }
+
+    #[cfg(any(feature = "pqz", feature = "zether"))]
+    #[test]
+    fn probe_incompressible() {
+        let p = super::probe(PROBE);
+        assert_eq!(p.len(), PROBE);
+        let words: Vec<&[u8]> = p.chunks(32).collect();
+        assert!(
+            words.windows(2).all(|w| w.first() != w.get(1)),
+            "no repeated word"
+        );
     }
 }

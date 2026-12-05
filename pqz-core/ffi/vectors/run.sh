@@ -48,7 +48,7 @@ step() {
         fail=1
     }
 }
-B="cargo build --release --offline $BF --features prove --bin pqz-vectors"
+B="cargo build --release --offline $BF --features prove,hazmat --bin pqz-vectors"
 # write: the first build may precede the set's first vectors (ffi/build.rs then compiles an empty self-test proof only
 # with PQZ_VECTORS_BOOTSTRAP=1); the rebuild after pqz-vectors has them
 if [ "${2:-}" = write ]; then step build sh -c "PQZ_VECTORS_BOOTSTRAP=1 $B >> $R-build.txt 2>&1"; else step build sh -c "$B >> $R-build.txt 2>&1"; fi

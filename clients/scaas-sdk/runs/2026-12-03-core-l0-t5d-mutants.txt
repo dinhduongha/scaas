@@ -1,0 +1,5 @@
+# t5d mutants (name | outcome | commit | test | first failure line)
+CPZ-2 the auditor's KEM key unchecked | killed | 1c28cb841 | ../../scripts/capped cargo test --locked --features vectors --test pqz3k handle::opening_rejects_through_the_handle | panicked at tests/pqz3k.rs:1663:13:
+CPZ-5 the handle proves R_REG under the PQZH id | killed | 1c28cb841 | ../../scripts/capped cargo test --locked --features vectors --test pqz3k handle::prove_reg_proves_the_handles_own_record | panicked at tests/pqz3k.rs:1105:13:
+CPZ-5 the facade takes the PQZH id for R_REG | killed | 1c28cb841 | ../../scripts/capped cargo test --locked --features vectors --test facade_pqz set_mismatch_refused | panicked at tests/facade_pqz.rs:333:13:
+3 mutants, 3 killed, 0 survived, 0 not loaded, 0 other failure

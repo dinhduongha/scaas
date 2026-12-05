@@ -134,6 +134,12 @@ async fn setup_with(gateways: usize, dead: usize, edit: impl FnOnce(&mut ChainPr
             sel("versionOf(address)"),
             format!("0x{}{}", word("0"), word("0")),
         ));
+        // the wrapper's `previewWrap(underlying, amount)`: (minted, used) = (1000, 1000), the vectors' wrap order (a multiple)
+        c.answers.push((
+            WRAPPER.into(),
+            sel("previewWrap(address,uint256)"),
+            format!("0x{}{}", word("3e8"), word("3e8")),
+        ));
         c.gw_info["chains"][0]["chain_uid"] = json!(salt);
         // vector-pinned (chain-uid-derived T6): chain_uid is the vectors' salt, which no genesis derives: no block 0, the
         // endpoint names its checkpoint (Sdk::open_with_checkpoints)
@@ -488,6 +494,69 @@ async fn cancel_all_posts_the_lane_floor_plus_one() {
     );
     assert_eq!(b["from"], t.v["key"]["ua"]);
     assert!(b["auth"].is_object() && h.len() == 66);
+}
+
+/// core-l0 C-1: the wrapper fills `previewWrap`'s `used` (a multiple of its unit), and the signers require `minFill == amount`,
+/// so `prepare_wrap_order` rounds `amount` (and a `minFill` equal to it) down to `used` before signing: 1,500 asked, 1,000 used,
+/// the vectors' order of 1,000 signed (its digest); an amount below one unit (`used` 0) is refused.
+#[tokio::test(flavor = "multi_thread")]
+async fn wrap_order_amount_rounded_down_to_used() {
+    let t = setup(1, 0).await;
+    let v = &t.v["ops"]["UAWrapOrder"];
+    let token = v["domains"]["token"]["domain"]["verifyingContract"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    let m = &v["message"];
+    let s = |x: &Value| x.as_str().unwrap().to_string();
+    {
+        let mut c = t.chain.lock().unwrap();
+        for (amount, used) in [("5dc", "3e8"), ("7", "0")] {
+            c.answers.insert(
+                0,
+                (
+                    WRAPPER.into(),
+                    format!(
+                        "{}{}{}",
+                        sel("previewWrap(address,uint256)"),
+                        word(&token),
+                        word(amount)
+                    ),
+                    format!("0x{}{}", word("2a"), word(used)),
+                ),
+            );
+        }
+    }
+    let req = |amount: &str| WrapOrder {
+        signer: t.signer.clone(),
+        chain: "local".into(),
+        token: token.clone(),
+        wrapped_token: s(&m["wrappedToken"]),
+        amount: amount.into(),
+        min_minted: s(&m["minMinted"]),
+        min_fill: amount.into(),
+        fee: s(&m["fee"]),
+        relayer: s(&m["relayer"]),
+        destination: None,
+        flags: 0,
+        batch: s(&m["batch"]),
+        nonce: Some(s(&m["nonce"])),
+        valid_until: s(&m["validUntil"]).parse().unwrap(),
+    };
+    let p = t.sdk.dex().prepare_wrap_order(req("1500")).await.unwrap();
+    assert_eq!(
+        p.id(),
+        s(&v["domains"]["token"]["digest"]),
+        "1,500 asked: the order of 1,000 (amount = minFill = used) is signed"
+    );
+    // control: a multiple prepares as asked
+    let p = t.sdk.dex().prepare_wrap_order(req("1000")).await.unwrap();
+    assert_eq!(p.id(), s(&v["domains"]["token"]["digest"]), "control");
+    assert_eq!(
+        code(t.sdk.dex().prepare_wrap_order(req("7")).await),
+        "Argument",
+        "below one unit"
+    );
 }
 
 /// Each row's struct prepared from its named fields: the operation's id is the row's digest, on every domain kind.

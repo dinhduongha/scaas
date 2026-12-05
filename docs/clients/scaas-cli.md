@@ -69,7 +69,8 @@ their reason. One table in `src/calls.rs` produces the dispatch, that list and t
   and `set-settings` still repair settings the `Sdk` cannot apply. The key lock: `vault import-key-locked`, `unlock-key`,
   `lock-key`, `lock-key-separately`; `op follow-imported` follows an imported operation, and `op resend-imported --contract
   <address>` resends a followed one by a payer's self-relay, its confirm naming the contract and the calldata's origin
-  (`imported`; review B-2). The group's confirm flags (review E-13): `set-passphrase --keep-settings true | false` keeps or
+  (`imported`; review B-2); `op drop-unsent --op <id>` drops a written-ahead `OFFCHAIN` debit whose verdict was never
+  attached, and nothing is sent then or later (`Op::drop_unsent`, core-l0 audit G-1). The group's confirm flags (review E-13): `set-passphrase --keep-settings true | false` keeps or
   drops the stored settings (§5); `set-passphrase --migrated <n>` confirms the `n` migrated seeds it seals (`migrated-seeds`
   lists them, §5); `delete-locked --unreadable true` is the word that the locked profile's data cannot be opened and is lost
   (without it `ConfirmationMissing`); `delete --unbacked true` also deletes seeds without a backup (`delete-preview` counts

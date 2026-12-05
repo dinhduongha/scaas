@@ -99,9 +99,10 @@ flowchart TD
 | nonces, heights, seq, uid, timestamps (ms) | `INTEGER` | `BIGINT` | `BIGINT` |
 | uint256 amounts | decimal `TEXT`, never ordered or aggregated | same | same |
 | `seq`/`uid` | `seq_counter` row incremented in the same transaction (no `AUTOINCREMENT`/`SERIAL`/`AUTO_INCREMENT`), so cursor semantics are identical everywhere | same | same |
-| `job_live_digest` | partial UNIQUE index | partial UNIQUE index | generated column `live_digest BINARY(32) AS (IF(state IN ('queued','leased','signed','broadcast'), digest, NULL)) STORED` + `UNIQUE (chain_key, live_digest)` |
+| `job_live_digest` | partial UNIQUE index | partial UNIQUE index | generated column `live_digest BINARY(32) AS (IF(state IN ('leased','signed','broadcast') OR (state = 'queued' AND digest_at_lease = 0), digest, NULL)) STORED` + `UNIQUE (chain_key, live_digest)` |
+| `job_live_pqz_digest` | partial UNIQUE index | partial UNIQUE index | generated column `live_pqz_digest BINARY(32) AS (IF(digest_at_lease = 1 AND state IN ('queued','leased','signed','broadcast'), digest, NULL)) STORED` + `UNIQUE (namespace, chain_key, live_pqz_digest)` |
 | `CHECK` | enforced | enforced | enforced (8.0.16+); minimum version 8.0.16 |
-| unique-violation classification | the column list of `UNIQUE constraint failed: job.chain_key, job.digest` (SQLite reports columns, never the constraint or index name), mapped back to the DDL name by the backend; a classifier test pins the mapping, since a future unique index ending in the same columns would be misread | `constraint_name` of the error | index name in error 1062 |
+| unique-violation classification | the column list of `UNIQUE constraint failed: job.chain_key, job.digest` (SQLite reports columns, never the constraint or index name), mapped back to the DDL name by the backend; a classifier test pins the mapping, since a future unique index ending in the same columns would be misread. SQLite: the column list `job.namespace, job.chain_key, job.digest` maps to `job_live_pqz_digest`, matched whole, never by its ending (it ends in `job_live_digest`'s list); classifier test | `constraint_name` of the error | index name in error 1062 |
 
 Every query compares bytes; the contract suite asserts `'0xAB' != '0xab'` and base58 case on every backend.
 Migrations: `sqlx::migrate!` with `migrations/{sqlite,postgres,mysql}/`; a DDL-equivalence test introspects the three
@@ -215,6 +216,7 @@ CREATE TABLE job (
   kind            TEXT NOT NULL CHECK (kind IN ('metatx', 'call', 'signed_op', 'tombstone', 'ua_metatx',
                                                 'pqz_call')),
   digest          BLOB,                                           -- node-computed; NULL for call/pqz_call/tombstone
+  digest_at_lease SMALLINT NOT NULL DEFAULT 0,                    -- NODE-JOB-22: 1 for a signed proof-carrying PQZ entry's job: it holds job_live_digest from its lease, not while queued
   payload         BLOB,                                           -- NULL only for kind = 'tombstone'
   payload_hash    BLOB,                                           -- JCS SHA-256; NULL only for tombstone
   -- CHECK ((digest IS NULL) = (kind IN ('call', 'pqz_call', 'tombstone'))): job_live_digest skips NULL, so a
@@ -242,13 +244,16 @@ CREATE TABLE job (
   gas_used        BIGINT, gas_price TEXT,                         -- effective price, smallest native unit per gas
   cost_native     TEXT,                                           -- every job at mined/reverted, smallest native unit
   created_at      BIGINT NOT NULL, updated_at BIGINT NOT NULL,
+  -- updated_at: unix ms, set at insert and at every state transition of the row, by nothing else; the lease order's key among the copies of one digest (NODE-JOB-22)
   CONSTRAINT job_origin UNIQUE (namespace, origin_scope, origin_producer, origin_key, generation));
 CREATE INDEX job_sched   ON job (chain_key, state, uid);
 CREATE INDEX job_journal ON job (chain_key, lane_label, outer_nonce);
 CREATE UNIQUE INDEX job_live_digest ON job (chain_key, digest)
-  WHERE digest IS NOT NULL AND state IN ('queued', 'leased', 'signed', 'broadcast');   -- durable G2 (MySQL: emulation)
+  WHERE digest IS NOT NULL AND (state IN ('leased', 'signed', 'broadcast') OR (state = 'queued' AND digest_at_lease = 0));   -- durable G2 (MySQL: emulation)
 CREATE UNIQUE INDEX job_live_call ON job (namespace, chain_key, call_hash)              -- per namespace (NODE-JOB-13)
   WHERE call_hash IS NOT NULL AND state IN ('queued', 'leased', 'signed', 'broadcast');   -- ⇒ 409 DUPLICATE_CALL {uid}
+CREATE UNIQUE INDEX job_live_pqz_digest ON job (namespace, chain_key, digest)             -- one live copy per namespace
+  WHERE digest_at_lease = 1 AND state IN ('queued', 'leased', 'signed', 'broadcast');     -- ⇒ 409 DUPLICATE_DIGEST {uid}
 
 CREATE TABLE job_event (                                          -- the jobs feed (NODE-IDX-04)
   seq BIGINT PRIMARY KEY, job_uid BIGINT NOT NULL, namespace TEXT NOT NULL,
@@ -376,7 +381,7 @@ Per-backend notes: new address/name/bucket columns are byte-exact keys (MySQL le
 256); `call_hash`, `document_hash` = `BLOB`/`bytea`/`BINARY(32)`; amounts are decimal text, never ordered or
 aggregated in SQL; MySQL emulates `job_live_call` as `job_live_digest` (generated `live_call_hash` + `UNIQUE
 (namespace, chain_key, live_call_hash)`); SQLite's column list `job.namespace, job.chain_key, job.call_hash` maps to
-`DUPLICATE_CALL` (classifier test). Upserts of `usage_day`/`sponsor_usage` lock their rows (`INSERT … ON CONFLICT DO
+`DUPLICATE_CALL` (classifier test). SQLite's column list `job.namespace, job.chain_key, job.digest` maps to `job_live_pqz_digest`, matched whole, never by its ending (it ends in `job_live_digest`'s list); classifier test. Upserts of `usage_day`/`sponsor_usage` lock their rows (`INSERT … ON CONFLICT DO
 NOTHING`, `SELECT … FOR UPDATE`; SQLite: the single writer); restart recomputes `sponsor_usage.cost_reserved` from
 live jobs; `tx_count` is transactional and is not recomputed.
 
