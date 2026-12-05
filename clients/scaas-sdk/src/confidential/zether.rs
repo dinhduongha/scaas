@@ -819,40 +819,55 @@ impl super::Confidential {
                 let (y, ua) = (key.1.y(), key.1.ua());
                 let (chain_profile, chain_id, _) = evm(&sdk, &p.chain)?;
                 let t = addr20(&p.token.to_ascii_lowercase())?;
-                let mut others = p.others;
-                let mut amounts = vec![];
-                if let Some((legs, decoys)) = &p.multi {
-                    // CTR-UA-29: the decoys drawn uniformly from the `0x0141` list (never the holder or a real recipient), then
-                    // every leg's position shuffled; both draws by the facade's CSPRNG (`pickDecoys`), on public data only
-                    let mut exclude = vec![hex(&ua)];
-                    exclude.extend(legs.iter().map(|l| hex(&l.0)));
-                    // one more for the auditor's UA (CZT-8), whatever the token's mode: the sample's size stays the request's
-                    let want = u64::from(*decoys).saturating_add(exclude.len() as u64 + 1);
-                    let s = read::candidates(&sdk, &p.chain, &p.token, want).await?;
-                    // CZT-8: a transfer carrying the auditor's copies never takes the auditor as a decoy (the prover's
-                    // `AuditorKeyAsParty`)
-                    if auditor_on(s.auditor_mode, s.y_aud.as_deref(), p.auditor)? {
-                        let y = s.y_aud.as_deref().ok_or(SdkError::Internal)?;
-                        exclude.push(hex(&scaas_ua::derive_ua(ZETHER_KIND, y, false).map_err(|_| SdkError::Argument)?));
+                // core-l0 cx F-3: the decoys are drawn against the auditor `read::candidates` saw; when `read::zether`'s words
+                // (a later final block) show another auditor, the draw is taken again against it, once; a second change is
+                // `PreparedStale`
+                let mut tries = 0;
+                let (amounts, r) = loop {
+                    let mut others = p.others.clone();
+                    let mut amounts = vec![];
+                    let mut drawn_aud = None;
+                    if let Some((legs, decoys)) = &p.multi {
+                        // CTR-UA-29: the decoys drawn uniformly from the `0x0141` list (never the holder or a real recipient), then
+                        // every leg's position shuffled; both draws by the facade's CSPRNG (`pickDecoys`), on public data only
+                        let mut exclude = vec![hex(&ua)];
+                        exclude.extend(legs.iter().map(|l| hex(&l.0)));
+                        // one more for the auditor's UA (CZT-8), whatever the token's mode: the sample's size stays the request's
+                        let want = u64::from(*decoys).saturating_add(exclude.len() as u64 + 1);
+                        let s = read::candidates(&sdk, &p.chain, &p.token, want).await?;
+                        // CZT-8: a transfer carrying the auditor's copies never takes the auditor as a decoy (the prover's
+                        // `AuditorKeyAsParty`)
+                        if auditor_on(s.auditor_mode, s.y_aud.as_deref(), p.auditor)? {
+                            let y = s.y_aud.as_deref().ok_or(SdkError::Internal)?;
+                            exclude.push(hex(&scaas_ua::derive_ua(ZETHER_KIND, y, false).map_err(|_| SdkError::Argument)?));
+                        }
+                        let hx = |v: &[[u8; 32]]| v.iter().map(|u| hex(u)).collect::<Vec<_>>();
+                        let req = json!({"candidates": hx(&s.list), "exclude": exclude, "count": decoys});
+                        let d = call(&sdk, handle(&sdk, &p.seed, p.account)?, "pickDecoys", req).await?;
+                        let mut all: Vec<String> = legs.iter().map(|l| hex(&l.0)).collect();
+                        for x in at(&d, &["decoys"])?.as_array().ok_or(SdkError::Internal)? {
+                            all.push(x.as_str().ok_or(SdkError::Internal)?.to_string());
+                        }
+                        let n = all.len();
+                        let req = json!({"candidates": all, "exclude": [], "count": n});
+                        let order = call(&sdk, handle(&sdk, &p.seed, p.account)?, "pickDecoys", req).await?;
+                        for x in at(&order, &["decoys"])?.as_array().ok_or(SdkError::Internal)? {
+                            let u = w32(x.as_str().ok_or(SdkError::Internal)?)?;
+                            amounts.push(legs.iter().find(|l| l.0 == u).map_or("0".to_string(), |l| l.1.clone()));
+                            others.push(u);
+                        }
+                        drawn_aud = Some((s.auditor_mode, s.y_aud.clone()));
                     }
-                    let hx = |v: &[[u8; 32]]| v.iter().map(|u| hex(u)).collect::<Vec<_>>();
-                    let req = json!({"candidates": hx(&s.list), "exclude": exclude, "count": decoys});
-                    let d = call(&sdk, handle(&sdk, &p.seed, p.account)?, "pickDecoys", req).await?;
-                    let mut all: Vec<String> = legs.iter().map(|l| hex(&l.0)).collect();
-                    for x in at(&d, &["decoys"])?.as_array().ok_or(SdkError::Internal)? {
-                        all.push(x.as_str().ok_or(SdkError::Internal)?.to_string());
+                    // the words first (§9.4); every check of them runs before anything else is read
+                    let r = read::zether(&sdk, &p.chain, &p.token, Some(&y), ua, &others).await?;
+                    if drawn_aud.is_none_or(|a| a == (r.auditor_mode, r.y_aud.clone())) {
+                        break (amounts, r);
                     }
-                    let n = all.len();
-                    let req = json!({"candidates": all, "exclude": [], "count": n});
-                    let order = call(&sdk, handle(&sdk, &p.seed, p.account)?, "pickDecoys", req).await?;
-                    for x in at(&order, &["decoys"])?.as_array().ok_or(SdkError::Internal)? {
-                        let u = w32(x.as_str().ok_or(SdkError::Internal)?)?;
-                        amounts.push(legs.iter().find(|l| l.0 == u).map_or("0".to_string(), |l| l.1.clone()));
-                        others.push(u);
+                    tries += 1;
+                    if tries > 1 {
+                        return Err(SdkError::PreparedStale);
                     }
-                }
-                // the words first (§9.4); every check of them runs before anything else is read
-                let r = read::zether(&sdk, &p.chain, &p.token, Some(&y), ua, &others).await?;
+                };
                 // ZP-CZT-6: a COMPACT token's single transfer reverts (`TransferEntryDisabled`, CTR-ZTH-48); refused here
                 if p.cmd == "proveTransfer" && r.disclosure_mode == 1 {
                     return Err(SdkError::Argument);

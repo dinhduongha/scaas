@@ -1908,6 +1908,58 @@ async fn zether_leg_count_refused_before_any_request() {
     assert!(!log(&c).is_empty(), "16 legs reach the reads");
 }
 
+/// core-l0 cx F-3 (= D-8): the decoys are drawn against the auditor `read::candidates` saw; an auditor rotated before
+/// `read::zether`'s read (a new final block between the two) would be a decoy the prover refuses (`AuditorKeyAsParty`).
+/// The holder, the recipient, the old auditor and the new one on the list, one decoy: the draw is taken again against the
+/// auditor the words show, the old auditor drawn.
+#[tokio::test(flavor = "multi_thread")]
+async fn zether_auditor_rotated_between_the_reads() {
+    use scaas_sdk::confidential::{ZetherLeg, ZetherTransferMulti};
+    let (s, seed, c, k, k2) = pairs_setup().await;
+    let k3 = s.confidential().zether_key(seed.clone(), 2).await.unwrap();
+    let ka = s.confidential().zether_key(seed.clone(), 3).await.unwrap();
+    register(&c, &k3, KEYPTR3);
+    register(&c, &ka, KEYPTR4);
+    list(&c, &[&k, &k2, &ka, &k3]);
+    modes(&c, 0, 1, Some(&ka));
+    // after its first read, each word of the auditor's key reads as k3's
+    let d = keccak256(&add(&ROOT, 5));
+    for (i, chunk) in unhex(&k3.y).chunks(32).enumerate() {
+        c.lock().unwrap().storage_after.push((
+            (TOKEN.to_ascii_lowercase(), hx(&add(&d, i as u64))),
+            1,
+            hx(chunk),
+        ));
+    }
+    let r = s
+        .confidential()
+        .prepare_zether_transfer_multi(ZetherTransferMulti {
+            seed: seed.clone(),
+            account: 0,
+            chain: "local".into(),
+            token: TOKEN.into(),
+            batch: "0".into(),
+            recipients: vec![ZetherLeg {
+                to_ua: k2.ua.clone(),
+                amount: "1".into(),
+            }],
+            decoys: 1,
+            decoy_fee: "0".into(),
+            ua_signer_gas: 0,
+            valid_until_block: 1000,
+            envelope: env(),
+            table_bits: Some(18),
+            bound_bits: Some(18),
+            auditor: None,
+        })
+        .await;
+    assert_eq!(
+        code(r),
+        "Ok",
+        "the draw taken again against the rotated auditor"
+    );
+}
+
 /// CZT-8 (core-l0 T5b): with the auditor on, its UA is never a decoy (the prover's `AuditorKeyAsParty`): the list holds the
 /// holder, the recipient, the auditor and one other; one decoy, twenty runs, no refusal (about half refused before).
 #[tokio::test(flavor = "multi_thread")]

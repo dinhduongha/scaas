@@ -120,6 +120,11 @@ pub struct Chain {
     pub verdict_fn: Option<VerdictFn>,
     /// a stalled endpoint (user-profiles review C-7, C-8): each JSON-RPC request recorded in `requests`, never answered
     pub stall: bool,
+    /// a word that changes between two reads (core-l0 cx F-3): `((contract, slot), n, word)`, the first `n` reads of the word
+    /// answer `storage`'s, every later one `word` (lower case, as `storage`)
+    pub storage_after: Vec<((String, String), usize, String)>,
+    /// how many times each `(contract, slot)` was read by `eth_getStorageAt`
+    pub storage_reads: HashMap<(String, String), usize>,
 }
 
 impl Default for Chain {
@@ -173,6 +178,8 @@ impl Default for Chain {
             verdict_bodies: vec![],
             verdict_fn: None,
             stall: false,
+            storage_after: vec![],
+            storage_reads: HashMap::new(),
         }
     }
 }
@@ -523,11 +530,20 @@ fn rpc(c: &mut Chain, r: &Value) -> Value {
                     .trim_start_matches("0x")
                     .to_ascii_lowercase()
             );
-            ok(json!(c
+            let key = (who, slot);
+            let n = c.storage_reads.entry(key.clone()).or_default();
+            *n += 1;
+            let n = *n;
+            let after = c
+                .storage_after
+                .iter()
+                .find(|(k, m, _)| *k == key && n > *m)
+                .map(|(_, _, w)| w.clone());
+            ok(json!(after.unwrap_or_else(|| c
                 .storage
-                .get(&(who, slot))
+                .get(&key)
                 .cloned()
-                .unwrap_or_else(|| format!("0x{}", "00".repeat(32)))))
+                .unwrap_or_else(|| format!("0x{}", "00".repeat(32))))))
         }
         "eth_getTransactionCount" => ok(json!("0x0")),
         "eth_getBalance" => {
