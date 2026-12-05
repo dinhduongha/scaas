@@ -6,8 +6,8 @@
 //! commit-and-prove column (`cp.rs`, ours). UNAUDITED.
 
 use super::cp::{self, Committed, CpOpening};
-use super::transcript::Transcript;
-use super::{CpCheat, Evals, Proof, ProvingKey, VerifyingKey, NUM_WIRE_TYPES};
+use super::transcript::{plus_r, Transcript};
+use super::{fr_bytes, Alias, CpCheat, Evals, Proof, ProvingKey, VerifyingKey, NUM_WIRE_TYPES};
 use ark_bls12_381::{Bls12_381, Fr, G1Affine};
 use ark_ff::{FftField, Field, One, UniformRand, Zero};
 use ark_poly::univariate::DensePolynomial;
@@ -153,8 +153,16 @@ pub(crate) fn prove<R: CryptoRng + RngCore>(
         }
         _ => None,
     };
+    let alias = match cheat {
+        Some(CpCheat::Alias(a)) => Some(a),
+        _ => None,
+    };
+    let mut words: Vec<[u8; 32]> = public.iter().map(fr_bytes).collect();
+    if let Some(Alias::Public(k)) = alias {
+        words[k] = plus_r(&public[k]);
+    }
     let mut t = Transcript::new();
-    t.vk_and_pub(&pk.vk, &public);
+    t.vk_and_pub(&pk.vk, &words);
     let prover = Prover::new(n)?;
     let ck = &pk.commit_key;
 
@@ -238,8 +246,16 @@ pub(crate) fn prove<R: CryptoRng + RngCore>(
         .iter()
         .chain(&evals.sigmas)
         .for_each(|e| t.fr(e));
-    t.fr(&evals.perm_next);
-    evals.cp.iter().for_each(|e| t.fr(e));
+    match alias {
+        Some(Alias::PermNext) => t.msg(&plus_r(&evals.perm_next)),
+        _ => t.fr(&evals.perm_next),
+    }
+    for (k, e) in evals.cp.iter().enumerate() {
+        match alias {
+            Some(Alias::CpEval(j)) if j == k => t.msg(&plus_r(e)),
+            _ => t.fr(e),
+        }
+    }
     let lin_poly = quotient_component_for_lin_poly(n, ch.zeta, &split)?
         + prover.non_quotient_component_for_lin_poly(pk, &ch, &oracles, &evals);
 

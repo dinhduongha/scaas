@@ -104,6 +104,19 @@ pub enum CpCheat {
     /// polynomial take that input shifted by `−delta`: an out-of-span `cCp` the PLONK verifier accepts alone
     /// (`forgedCpOnPublicRow`, ZAP-38 conditions 2 and 4).
     OnPublicRow { input: usize, delta: Fr },
+    /// The transcript absorbs one scalar as its value plus `r` (ZAP-36's alias fixtures, `forged.rs`).
+    Alias(Alias),
+}
+
+/// The scalar an alias fixture writes as its value plus `r`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Alias {
+    /// Public input `k` (`aliasNullifier` on `nf`).
+    Public(usize),
+    /// The evaluation `permNext` (`aliasPermNext`).
+    PermNext,
+    /// The commit-and-prove evaluation `π_k(ζ)` (`aliasCpEval`).
+    CpEval(usize),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -319,7 +332,24 @@ pub fn prove_cheat(
 /// The reference verifier: `true` iff the proof verifies for these public inputs and commitments `cCp_k` (ZAP-64's
 /// order).
 pub fn verify(vk: &VerifyingKey, public: &[Fr], ccp: &[G1Affine], proof: &Proof) -> bool {
-    verifier::verify(vk, public, ccp, proof, true)
+    verifier::verify(vk, &verifier::Words::of(public, proof), ccp, proof, true)
+}
+
+/// The reference verifier over the words received: the transcript hashes `public` and `evals` (the proof's ten
+/// evaluations, then `π_k(ζ)`) as given, the arithmetic reduces them mod `r` (`proof`'s evaluations are those words
+/// reduced). The strict entry checks `< r` first (ZAP-36; `strict.rs`).
+pub(crate) fn verify_words(
+    vk: &VerifyingKey,
+    public: &[[u8; 32]],
+    ccp: &[G1Affine],
+    proof: &Proof,
+    evals: &[[u8; 32]],
+) -> bool {
+    let words = verifier::Words {
+        public: public.to_vec(),
+        evals: evals.to_vec(),
+    };
+    verifier::verify(vk, &words, ccp, proof, true)
 }
 
 /// Test only: the reference verifier without the `v^10`, `v^11` batch terms (condition 1's fixture shown live).
@@ -330,7 +360,7 @@ pub fn verify_without_cp_batch(
     ccp: &[G1Affine],
     proof: &Proof,
 ) -> bool {
-    verifier::verify(vk, public, ccp, proof, false)
+    verifier::verify(vk, &verifier::Words::of(public, proof), ccp, proof, false)
 }
 
 /// Test only: the verifier's challenges `[β, γ, α, ζ, v, u]`.
@@ -341,7 +371,7 @@ pub fn verifier_challenges(
     ccp: &[G1Affine],
     proof: &Proof,
 ) -> Vec<Fr> {
-    verifier::challenges_for_test(vk, public, ccp, proof)
+    verifier::challenges_for_test(vk, &verifier::Words::of(public, proof), ccp, proof)
 }
 
 /// Test only: the prover's quotient split and masking, on its own.

@@ -8,11 +8,11 @@
 //! batched into the opening at `ζ` under `v^10`, `v^11`. UNAUDITED.
 
 use super::transcript::Transcript;
-use super::{Proof, VerifyingKey, NUM_WIRE_TYPES};
+use super::{fr_bytes, Proof, VerifyingKey, NUM_WIRE_TYPES};
 use ark_bls12_381::{Bls12_381, Fr, G1Affine, G1Projective};
 use ark_ec::pairing::Pairing;
 use ark_ec::{CurveGroup, VariableBaseMSM};
-use ark_ff::{Field, One, Zero};
+use ark_ff::{Field, One, PrimeField, Zero};
 use ark_poly::{EvaluationDomain, Radix2EvaluationDomain};
 use jf_relation::constants::GATE_WIDTH;
 
@@ -25,9 +25,33 @@ struct Challenges {
     u: Fr,
 }
 
-fn challenges(vk: &VerifyingKey, public: &[Fr], ccp: &[G1Affine], p: &Proof) -> Challenges {
+/// The words the transcript hashes: the public inputs, then the evaluations (wires, sigmas, `permNext`, `π_k(ζ)`).
+pub(crate) struct Words {
+    pub(crate) public: Vec<[u8; 32]>,
+    pub(crate) evals: Vec<[u8; 32]>,
+}
+
+impl Words {
+    /// The canonical words of field elements.
+    pub(crate) fn of(public: &[Fr], p: &Proof) -> Words {
+        let e = &p.evals;
+        Words {
+            public: public.iter().map(fr_bytes).collect(),
+            evals: e
+                .wires
+                .iter()
+                .chain(&e.sigmas)
+                .chain([&e.perm_next])
+                .chain(&e.cp)
+                .map(fr_bytes)
+                .collect(),
+        }
+    }
+}
+
+fn challenges(vk: &VerifyingKey, words: &Words, ccp: &[G1Affine], p: &Proof) -> Challenges {
     let mut t = Transcript::new();
-    t.vk_and_pub(vk, public);
+    t.vk_and_pub(vk, &words.public);
     p.wires.iter().for_each(|w| t.g1(w));
     ccp.iter().for_each(|c| t.g1(c));
     let beta = t.challenge();
@@ -36,13 +60,7 @@ fn challenges(vk: &VerifyingKey, public: &[Fr], ccp: &[G1Affine], p: &Proof) -> 
     let alpha = t.challenge();
     p.quot.iter().for_each(|q| t.g1(q));
     let zeta = t.challenge();
-    p.evals
-        .wires
-        .iter()
-        .chain(&p.evals.sigmas)
-        .for_each(|e| t.fr(e));
-    t.fr(&p.evals.perm_next);
-    p.evals.cp.iter().for_each(|e| t.fr(e));
+    words.evals.iter().for_each(|e| t.msg(e));
     let v = t.challenge();
     t.g1(&p.open);
     t.g1(&p.shifted_open);
@@ -76,11 +94,11 @@ fn lagrange(domain: &Radix2EvaluationDomain<Fr>, len: usize, zeta: Fr) -> Vec<Fr
 #[cfg(feature = "test-hooks")]
 pub(crate) fn challenges_for_test(
     vk: &VerifyingKey,
-    public: &[Fr],
+    words: &Words,
     ccp: &[G1Affine],
     p: &Proof,
 ) -> Vec<Fr> {
-    let c = challenges(vk, public, ccp, p);
+    let c = challenges(vk, words, ccp, p);
     vec![c.beta, c.gamma, c.alpha, c.zeta, c.v, c.u]
 }
 
@@ -88,15 +106,25 @@ pub(crate) fn challenges_for_test(
 /// (`batch_cp = false` only for the test reference that shows condition 1's forged fixture live).
 pub(crate) fn verify(
     vk: &VerifyingKey,
-    public: &[Fr],
+    words: &Words,
     ccp: &[G1Affine],
     p: &Proof,
     batch_cp: bool,
 ) -> bool {
     let k = NUM_WIRE_TYPES;
-    if ccp.len() != vk.cp_rows.len() || p.evals.cp.len() != ccp.len() {
+    if ccp.len() != vk.cp_rows.len()
+        || p.evals.cp.len() != ccp.len()
+        || words.evals.len() != 2 * k + ccp.len()
+    {
         return false;
     }
+    // the arithmetic reduces the words mod r; the transcript hashed them as given
+    let public: Vec<Fr> = words
+        .public
+        .iter()
+        .map(|w| Fr::from_be_bytes_mod_order(w))
+        .collect();
+    let public = &public[..];
     if public.len() != vk.num_inputs
         || p.wires.len() != k
         || p.quot.len() != k
@@ -110,7 +138,7 @@ pub(crate) fn verify(
     let Some(domain) = Radix2EvaluationDomain::<Fr>::new(vk.domain_size) else {
         return false;
     };
-    let ch = challenges(vk, public, ccp, p);
+    let ch = challenges(vk, words, ccp, p);
     let vanish = domain.evaluate_vanishing_polynomial(ch.zeta);
     if vanish.is_zero() {
         return false;

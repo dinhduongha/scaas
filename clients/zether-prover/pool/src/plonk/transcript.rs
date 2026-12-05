@@ -30,6 +30,14 @@ pub fn header(field_bits: u32, domain: u64, inputs: u64) -> [u8; 32] {
     h
 }
 
+/// `x + r` as 32 bytes big-endian: a second encoding of `x`'s residue (`r < 2^255`, so it fits; ZAP-36's alias
+/// fixtures).
+pub fn plus_r(x: &Fr) -> [u8; 32] {
+    let mut b = x.into_bigint();
+    b.add_with_carry(&Fr::MODULUS);
+    b.to_bytes_be().try_into().expect("32 bytes")
+}
+
 pub(crate) struct Transcript {
     state: [u8; 32],
     buf: Vec<u8>,
@@ -68,8 +76,9 @@ impl Transcript {
         Fr::from_be_bytes_mod_order(&h)
     }
 
-    /// Upstream's `append_vk_and_pub_input` with the pinned header.
-    pub(crate) fn vk_and_pub(&mut self, vk: &VerifyingKey, public: &[Fr]) {
+    /// Upstream's `append_vk_and_pub_input` with the pinned header; the public inputs as the 32-byte words given (a
+    /// verifier hashes the words it received, ZAP-36).
+    pub(crate) fn vk_and_pub(&mut self, vk: &VerifyingKey, public: &[[u8; 32]]) {
         self.msg(&header(
             Fr::MODULUS_BIT_SIZE,
             vk.domain_size as u64,
@@ -83,6 +92,6 @@ impl Transcript {
         vk.k.iter().for_each(|k| self.fr(k));
         vk.selector_comms.iter().for_each(|c| self.g1(c));
         vk.sigma_comms.iter().for_each(|c| self.g1(c));
-        public.iter().for_each(|p| self.fr(p));
+        public.iter().for_each(|p| self.msg(p));
     }
 }

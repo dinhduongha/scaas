@@ -2,11 +2,14 @@
 //! The Zether pool prover, L0 (docs/superpowers/specs/2026-11-30-zether-anonymity-core.md). UNAUDITED.
 
 pub mod circuit;
+#[cfg(feature = "test-hooks")]
+pub mod forged;
 pub mod note;
 pub mod plonk;
 pub mod poseidon;
 mod poseidon_consts;
 pub mod sigma;
+pub mod strict;
 pub mod tree;
 
 /// The crate version, as built.
