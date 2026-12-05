@@ -1,0 +1,6 @@
+# R0 mutants at commit 4ecb951f9 (name | outcome | test)
+gs-skip-pool-check-on-check | killed | python3 -I pqz-core/params/sets/test_gen_set.py 'pool:'
+gs-skip-pool-check-on-write | killed | python3 -I pqz-core/params/sets/test_gen_set.py 'pool:'
+gs-pool-check-every-write | killed | python3 -I pqz-core/params/sets/test_gen_set.py 'pool:'
+gs-pool-check-all-sets | killed | python3 -I pqz-core/params/sets/test_gen_set.py 'pool:'
+4 mutants, 4 killed, 0 survived (0 killed elsewhere), 0 not loaded
