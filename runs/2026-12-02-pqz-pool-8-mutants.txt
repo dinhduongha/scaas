@@ -1,0 +1,5 @@
+# 8 mutants at commit 7a904dead (name | outcome | test)
+cs-sbox-square | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G scripts/capped cargo test --manifest-path pqz-core/pqzh/ligero/Cargo.toml --release --offline -j2 --features set-n2304-kmax4096,test-hooks --test pool_cs
+cs-range-bits-minus-one | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G scripts/capped cargo test --manifest-path pqz-core/pqzh/ligero/Cargo.toml --release --offline -j2 --features set-n2304-kmax4096,test-hooks --test pool_cs
+cs-pool-weight-exp-0 | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G scripts/capped cargo test --manifest-path pqz-core/pqzh/ligero/Cargo.toml --release --offline -j2 --features set-n2304-kmax4096,test-hooks --test pool_cs
+3 mutants, 3 killed, 0 survived (0 killed elsewhere), 0 not loaded
