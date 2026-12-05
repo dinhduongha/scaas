@@ -1160,12 +1160,15 @@ contract UARegistry is IUARegistry, SaltedEIP712 {
         }
     }
 
-    /// A one-word getter `sel` of `v`: false unless it answers exactly 32 bytes.
+    /// A one-word getter `sel` of `v`: false unless it answers exactly 32 bytes. One word is read, never the whole answer
+    /// copied (cx C-8, as `UAStore.noPrecompile`): a huge reply is `false`, not the caller's out-of-gas.
     function _getter(address v, bytes4 sel) private view returns (bool ok, uint256 w) {
-        bytes memory r;
-        (ok, r) = v.staticcall(abi.encodeWithSelector(sel));
-        ok = ok && r.length == 32;
-        if (ok) w = uint256(bytes32(r));
+        assembly ("memory-safe") {
+            mstore(0, sel)
+            ok := staticcall(gas(), v, 0, 4, 0, 32)
+            ok := and(ok, eq(returndatasize(), 32))
+            w := mul(mload(0), ok)
+        }
     }
 
     /// §11.1 (owner R10, R11): the generation this registry is over the line ending in `p`, the walk of `p`'s predecessors down to
