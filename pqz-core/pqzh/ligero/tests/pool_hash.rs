@@ -192,7 +192,7 @@ fn key_chain_tags_have_rows() {
         let sp: Vec<_> = k
             .get("sponge")
             .arr()
-            .into_iter()
+            .iter()
             .filter(|r| r.get("tag").u64() == TAG_SPEND)
             .collect();
         assert_eq!(sp.len(), 1, "one sponge row of TAG_SPEND");
@@ -206,7 +206,7 @@ fn key_chain_tags_have_rows() {
             let tc: Vec<_> = k
                 .get("tcompress")
                 .arr()
-                .into_iter()
+                .iter()
                 .filter(|r| r.get("tag").u64() == tag)
                 .collect();
             assert_eq!(tc.len(), 1, "one tagged compression row of tag {tag}");

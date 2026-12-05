@@ -1,4 +1,7 @@
-# 4 mutants at commit 09cae87b0 (name | outcome | test)
+# 4 mutants at commit d72082676 (name | outcome | test)
 gen-digest-skip-hash | killed | python3 -I pqz-core/params/sets/gen_set.py --all --check
 gen-label-matrix | killed | python3 -I pqz-core/params/sets/gen_set.py --all --check
-2 mutants, 2 killed, 0 survived (0 killed elsewhere), 0 not loaded
+gen-digest-skip-layout | killed | python3 -I pqz-core/params/sets/gen_set.py --all --check
+gen-digest-skip-iv | killed | python3 -I pqz-core/params/sets/gen_set.py --all --check
+gen-digest-skip-limits | killed | python3 -I pqz-core/params/sets/gen_set.py --all --check
+5 mutants, 5 killed, 0 survived (0 killed elsewhere), 0 not loaded
