@@ -356,6 +356,10 @@ makes every `unwrap` revert (the wrapper holds no HBAR), locking the reserve. v2
 Forge tests (`HederaV2.t.sol`, mock `0x167`): any custom fee ⇒ creation reverts; every HTS leg is associated; a
 failed or undecodable query ⇒ `HtsQueryFailed`.
 
+**Hedera is not a deployment target while HSCS lacks EIP-2537** (owner 2026-12-05, [NET-EVM-06](evm.md#NET-EVM-06)'s Change
+of that day): it is treated as every other EVM chain without the BLS12-381 precompiles. The per-kind refusals below stay
+in the code as built; they follow from that rule and are not a separate disablement.
+
 Classical Zether never runs on Hedera: HSCS has the bn254 precompiles (`0x06`–`0x08`) but not BLS12-381 (EIP-2537),
 and classical Zether is BLS12-381 only ([CTR-ZTH-32](../contracts/zether.md#CTR-ZTH-32); the bn254 line is legacy,
 `smartcontracts/evm/legacy/ua6/`). `ZetherLayer` refuses a Hedera env, `DEPLOY_ZETHER` a Hedera deploy, and the Hedera

@@ -4385,6 +4385,19 @@ verifier service specified separately) is unchanged.
 **Status.** Current: `architecture.md` §3.1, `review.md`'s layer-coverage table, the review and audit skills, the PQZ
 pool overview and its L1 spec name it so.
 
+<a id="ARCH-POS-40"></a>
+### ARCH-POS-40 — Every chain family aims at the full confidential set: Zether, the PQ kinds, PQZ and the anonymity pools
+- old: — · status: current · owner: yes · date: 2026-12-05 · normative: decisions.md#ARCH-POS-40 · superseded-by: —
+
+**Rule.** Each chain family (Soroban, Solana, NEAR, Algorand, Move, TON, Cosmos, and any later family) aims at the
+most it can carry: classical Zether, the PQ UA kinds, the PQZ kinds and both anonymity pools (Zether's and PQZ's). A
+family where a kind or a pool is not built is PLANNED with its family round and **not yet surveyed**, never "no such
+kind" as a settled outcome. A survey of the family's host functions, budgets and fees decides what fits; anything that
+cannot fit goes to the owner with numbers, and disabling a kind on a family needs the owner's explicit confirmation
+([ARCH-POS-18](#ARCH-POS-18)). **Supersedes** the reason "no classical Zether kind" of the Zether pool's family table
+(ZAP-72) and the reason "no PQZ kind" of the PQZ pool's (PQP-108) as settled outcomes: both now read "not surveyed".
+**Status.** Current; the family surveys are PLANNED, one per family round.
+
 <a id="CTR-GOV-21"></a>
 ### CTR-GOV-21 — TAX: bit 23, the regulated kinds, any holder, granted with the issuer seat, not delay-relaxed
 - old: — · status: current · owner: yes · date: 2026-11-06 · normative: decisions.md#CTR-GOV-21 · superseded-by: —
@@ -10141,6 +10154,11 @@ Glamsterdam and for a contract deployed under NET-EVM-18 too; a chain without it
 software path for BLS12-381 is built (ARCH-POS-18 is met by the requirement). Glamsterdam includes it (Prague). The
 deploy-time probe is PLANNED. Normative: [networks/evm.md](networks/evm.md#NET-EVM-06).
 
+**Change (owner 2026-12-05; SPECIFIED).** Hedera has no exception to the rule above: HSCS has no EIP-2537, so Hedera is not a
+deployment target, like every other EVM chain without it, until it gains the precompiles. The Hedera-specific per-kind
+refusals (classical Zether, PQZ, `bls12381-multi`) stay in the code as built and are no longer a separate disablement:
+they follow from this rule. Normative: [networks/hedera.md](networks/hedera.md) and [networks/evm.md](networks/evm.md#NET-EVM-06).
+
 ### NET-EVM-07 — EIP-7702 is off on the SCaaS testnet and mainnet
 - old: — · status: current · owner: yes · date: 2026-10-30 · normative: networks/evm.md#NET-EVM-07 · superseded-by: —
 
@@ -14946,6 +14964,7 @@ Change (owner 2026-11-17, on the `scaas-tui` spec review's ask D9 (a); owner: ye
 **Cost if wrong.** A node chooses the ciphertext a holder decrypts and learns from the answer, and recovers the key.
 **Source.** ARCH-POS-13, ARCH-POS-15, CLI-UAL-30, CTR-PQZ-29; [spec](superpowers/specs/2026-11-17-scaas-sdk.md) §9.
 Change (2026-12-03, owner: yes for the order and the verdict at submit ([CTR-PQZ-81](#CTR-PQZ-81)'s Change of 2026-12-03; core-l0 audit X-PQZ-1, ZP-CZT-1, X-PQZ-2); the Zether auditor field is a controller call under the owner's ruling to fix CZT-7, as are the review field `commitment` and "no other operation prepared on a committed nonce" (the owner may override); status: SPECIFIED; BUILT by core-l0 T5a and T5b for the order, the verdict at submit, the review field `commitment` with its value `at-send` and the Zether field `auditor`, UNAUDITED): in `prepare` every pool request precedes the facade's prove call and nothing is sent after it, the calls of `PqzKeyHandle` counted as facade calls; the verdict of an `OFFCHAIN` token is read, asked, checked and attached in `submit`, after the holder's confirmation; an operation is a public commitment, whatever the verifier answers, once what can land it has left (a direct form: its `pqzAuth`; a signed form: its envelope signature too); a disclosure request goes on no store; both Zether transfer requests take the optional field `auditor` (`include`, `omit`; absent: the token's mode decides). Normative: [scaas-sdk.md](clients/scaas-sdk.md#CLI-SDK-10).
+Change (2026-12-05, owner: yes; core-l0 audit G-1 = cx D-1, adjudicated under ARCH-POS-13): "nothing is sent before the holder confirms" covers the review quote. A decrypting operation's quote (the fee figure shown for review) makes no request: its public inputs (the block's gas limit and fee model, the fees, the signer's cache line and, on an `OpStack` or `InEstimate` profile, the L1 figure of two public probes) are read in `prepare` with its other reads, before the facade decrypts; the L1 figure of the real calldata is computed locally; freshness, the gateways and the payer are checked again after confirmation, in `submit`. A refused preview and a successful preview cancelled at confirm give the same request trace. BUILT on `core-l0-spec` (`aaa2fe4fd`, trace tests `2dcb882af`); UNAUDITED.
 
 ### CLI-SDK-11 — The SDK is async on tokio and reports by subscription
 - old: — · status: current · owner: no · date: 2026-11-17 · normative: clients/scaas-sdk.md#CLI-SDK-11 · superseded-by: —
