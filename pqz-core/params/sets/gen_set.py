@@ -300,6 +300,9 @@ def pool_digest_input(name, m):
         "layout": pool_layouts(c["N"]),
         "transcript": POOL_TRANSCRIPT,
         "pqzh_label": ids(name)["pqzh"][0],
+        # the verifier's accept limits (PQP-51's clarification of 2026-12-06, core-l0 F-PQP-3's rule)
+        "max_input": limits(name)[1],
+        "max_proof": limits(name)[0],
     }
 
 
@@ -1504,6 +1507,9 @@ def main(argv):
         return 1
     table, moved, pool_rows = digest_table(names)
     if not check and pool_rows and not pool_check():
+        if moved:  # a refused write names every reason (pqz pool R2: a set.toml edit both stales the hash rows' input
+            # and moves the pool rows, which carry the accept limits)
+            print("gen_set.py: nothing written: " + "; ".join(moved), file=sys.stderr)
         return 1
     if moved and not check:
         print("gen_set.py: nothing written: " + "; ".join(moved), file=sys.stderr)
@@ -1687,9 +1693,12 @@ def pool_selfcheck():
                 lambda x: x["hash"]["RC_FULL"][0].__setitem__(0, x["hash"]["RC_FULL"][0][0] ^ 1),
                 "pool_digest_row_moves",
             )
-            moved(
-                lambda x: x["hash"]["IV"].__setitem__(5, x["hash"]["IV"][5] ^ 1), "pool_digest_row_moves (one IV word)"
-            )
+            moved(lambda x: x["hash"]["IV"].__setitem__(5, x["hash"]["IV"][5] ^ 1), "pool_digest_row_iv_word")
+            # PQP-51's clarification of 2026-12-06 (controller call 25): the verifier's accept limits, as PQZL's and PQZH's
+            mp, mi = limits(s)
+            assert (d.get("max_input"), d.get("max_proof")) == (mi, mp), f"pool_digest_row_limits: {s} {m}"
+            moved(lambda x: x.__setitem__("max_input", x["max_input"] + 1), "pool_digest_row_limits (max_input)")
+            moved(lambda x: x.__setitem__("max_proof", x["max_proof"] + 4096), "pool_digest_row_limits (max_proof)")
             moved(lambda x: x.__setitem__("pqzh_label", x["pqzh_label"] + "-bumped"), "pqzh_bump_moves_pool_row")
             moved(
                 lambda x: x.__setitem__("transcript", "SCAAS-PQZH-POOL-LIGERO-V2"), "pool_digest_row_moves (transcript)"
@@ -1701,7 +1710,7 @@ def pool_selfcheck():
                 assert f[i][1] == f[j][1]
                 f[i][0], f[j][0] = f[j][0], f[i][0]
 
-            moved(swap, "pool_digest_row_moves (two equal-width fields swapped)")
+            moved(swap, "pool_digest_row_layout_swap")
 
 
 if __name__ == "__main__":

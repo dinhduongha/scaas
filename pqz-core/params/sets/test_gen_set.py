@@ -349,6 +349,14 @@ def main():
         1,
         "bump the version",
     )
+    # pqz pool R2 (PQP-51's clarification, controller call 25): the pool rows carry the accept limits too
+    case(
+        "F-PQP-3 (pool): max_proof changed under the same pool label: the write refused",
+        lambda t: edit(t, toml(S), f"max_proof = {p['max_proof']}", f"max_proof = {p['max_proof'] + 4096}"),
+        lambda t: gen(t, S),
+        1,
+        r"label scaas/pqz/pqzh-pool/[^ ]+ \(n2304-kmax4096\): bump the version",
+    )
     # F-I-4: an unknown set.toml key is refused
     case(
         "F-I-4: an unknown set.toml key",
