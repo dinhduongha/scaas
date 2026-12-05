@@ -1519,6 +1519,15 @@ mod handle {
                 r["case"].as_str().unwrap(),
             );
             seen.insert(field);
+            if field == "auditor.pk" {
+                // core-l0 F-1: a handle row only (pqz-ffi takes the PK by its length, `&[u8; PK_BYTES]`)
+                assert!(
+                    r.get("recipient").is_none() && r.get("auditor").is_none(),
+                    "{case}"
+                );
+                assert_eq!(r["handle"], "Input", "{case}");
+                continue;
+            }
             let chain: [u8; 32];
             let e = match field {
                 "to.opening" => op::Credit {
@@ -1572,6 +1581,7 @@ mod handle {
             [
                 "auditor.kemPk",
                 "auditor.opening",
+                "auditor.pk",
                 "chainUid",
                 "to.kemPk",
                 "to.keyVersion",
@@ -1665,6 +1675,16 @@ mod handle {
                 "the auditor's KEM key {case}"
             );
         }
+        // core-l0 A-3 / F-1: the auditor kemPk and pk rows carry the handle's outcome
+        assert!(
+            o["rejects"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .filter(|r| r.get("handle").is_some())
+                .count()
+                >= 6
+        );
         let mut ran = 0;
         for r in o["rejects"].as_array().unwrap() {
             let (field, v, case) = (
@@ -1694,6 +1714,15 @@ mod handle {
                 "auditor.kemPk" => {
                     check(&h, &x.leg, 0, aud(Box::leak(v.clone().into_boxed_slice())))
                 }
+                "auditor.pk" => check(
+                    &h,
+                    &x.leg,
+                    0,
+                    AuditorKeys {
+                        pk: Box::leak(v.clone().into_boxed_slice()),
+                        ..aud(kem_a)
+                    },
+                ),
                 "chainUid" => check(
                     &handle(v.clone().try_into().unwrap(), 0),
                     &x.leg,
@@ -1707,8 +1736,14 @@ mod handle {
                 _ => continue,
             };
             ran += 1;
+            // core-l0 A-3: a row that names the handle's outcome (a malformed auditor key of the audited leg) is Input
+            let input = r.get("handle").is_some_and(|h| {
+                assert_eq!(h, "Input", "{case}");
+                true
+            });
             match got {
-                Ok(Checked::Skip(_)) => assert_eq!(r["recipient"], "skip", "{case}"),
+                Ok(Checked::Skip(_)) if !input => assert_eq!(r["recipient"], "skip", "{case}"),
+                Err(Refused::Input(_)) if input => {}
                 Err(Refused::Input(_)) => assert_ne!(
                     v.len(),
                     pqz3k::OPENING,

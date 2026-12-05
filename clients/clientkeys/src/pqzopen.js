@@ -423,6 +423,7 @@ export function pqzKeyHandle(seed, { account = 0, index = 0, chainUid, token, ua
       refuse(`NotThisHandle: the credit is not this ${kind} handle's (token, recipient or key version)`);
     if (b.n === 2 && !credit.auditor)
       refuse("Input: an audited leg without the auditor's keys (a read error, not a skip)");
+    const lanes = (p) => pqzUnpack(p, layout.vp / 2);
     if (b.n === 2) {
       // CPZ-2: a missing or malformed auditor kemPk is a read error, never a skip a single read could mark
       let ak = null;
@@ -435,12 +436,22 @@ export function pqzKeyHandle(seed, { account = 0, index = 0, chainUid, token, ua
         refuse(
           "Input: the auditor's kemPk of an audited leg is not 1,601 bytes of scheme 1 (a read error, not a skip)",
         );
+      // core-l0 F-1: the auditor's pk is the set's PK bytes (P(u) unpacked; ua-rs "the auditor's PQZ key length"), else
+      // Input before any opening: an absent, `0x`, short or long key is a read error, never a skip pqzMarks could mark
+      let ap = null;
+      try {
+        ap = asBytes(credit.auditor.pk, lanes(b.pu).length, "auditor.pk");
+      } catch {
+        ap = null;
+      }
+      if (ap === null)
+        refuse(
+          "Input: the PQZ keys of the leg (auditor.pk) are needed, of the set's PK length (a read error, not a skip)",
+        );
     }
     const wallet = isPqzWallet(verify);
-    const lanes = (p) => pqzUnpack(p, layout.vp / 2);
     if (wallet && lanes(b.pu).length !== verify.pkBytes)
       refuse("the wallet module is of another parameter set than the layout");
-    if (wallet && b.n === 2 && !credit.auditor.pk) refuse("the PQZ keys of the leg (auditor.pk) are needed");
     const aadT = pqzOpeningAad({ chainUid: cu, token: tok, ua: uaB, keyVersion: v, pu: b.pu, pv: b.pvt });
     const aadA =
       b.n === 2

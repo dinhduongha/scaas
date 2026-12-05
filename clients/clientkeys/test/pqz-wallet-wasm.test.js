@@ -138,6 +138,11 @@ for (const set of SETS) {
     const x = C.rows.find((y) => y.auditorOn);
     assert.ok(K.rejects.length >= 24);
     for (const r of K.rejects) {
+      if (r.field === "auditor.pk") {
+        // a handle row only (F-1): the module takes the PK as a frame field of its length (the raw ABI test)
+        assert.equal(r.recipient, undefined, r.case);
+        continue;
+      }
       const c = structuredClone(x.credit);
       if (r.field === "chainUid")
         c.chainUid = h0(r.value); // T21 L66b: an aad of another chain or key version
@@ -523,6 +528,31 @@ for (const set of SETS) {
         /Input: the auditor's kemPk/,
         why,
       );
+    }
+    // F-1 (core-l0 audit): the auditor's pk "0x", empty, one byte short or long on an audited leg: Input before any
+    // opening, never a skip that pqzMarks could mark (ua-rs: "the auditor's PQZ key length")
+    const ap = fromHex(c.auditor.pk);
+    for (const [pk, why] of [
+      ["0x", "0x"],
+      [new Uint8Array(0), "empty"],
+      [ap.subarray(1), "one byte short"],
+      [concatBytes(ap, Uint8Array.of(0)), "one byte long"],
+    ]) {
+      assert.throws(
+        () => h.check(credit(blob(), { auditor: { ua: c.auditor.ua, pk, kemPk: c.auditor.kemPk } }), w),
+        /Refusing: Input: the PQZ keys of the leg \(auditor\.pk\)/,
+        why,
+      );
+    }
+    // core-l0 A-3: every shared reject row that names the handle's outcome, its auditor key on this audited credit
+    const hr = K.rejects.filter((r) => r.handle !== undefined);
+    assert.ok(hr.length >= 6, "the auditor kemPk and pk rows carry the handle's outcome");
+    for (const r of hr) {
+      assert.equal(r.handle, "Input", r.case);
+      const f = { "auditor.kemPk": "kemPk", "auditor.pk": "pk" }[r.field];
+      assert.ok(f, `${r.case}: ${r.field}`);
+      const auditor = { ua: c.auditor.ua, pk: c.auditor.pk, kemPk: c.auditor.kemPk, [f]: h0(r.value) };
+      assert.throws(() => h.check(credit(blob(), { auditor }), w), /Refusing: Input/, r.case);
     }
     // a module of another set: refused
     const other = SETS.find((s) => s !== set);
