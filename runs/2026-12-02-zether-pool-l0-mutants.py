@@ -145,6 +145,28 @@ TASKS = {
     ],
     "6": [
         (
+            # cp::commit and CpOpening public again in a build without test-hooks (ZAP-38 condition 5, P1, P3)
+            "cp-commit-public",
+            [
+                (
+                    f"{PLONK}/cp.rs",
+                    "#[cfg(not(feature = \"test-hooks\"))]\npub(crate) use opening::{commit, CpOpening};\n",
+                    "#[cfg(not(feature = \"test-hooks\"))]\npub use opening::{commit, CpOpening};\n",
+                )
+            ],
+            f"cd {POOL} && CARGO_INCREMENTAL=0 CAPPED_MEM=3G ../../../scripts/capped cargo test --locked --offline --release"
+            " -j2 --doc",
+            "marked `compile_fail`",
+        ),
+        (
+            # P4: the plain prover's own refusal of a key with a CP column dropped (the inner row check still refuses,
+            # under another reason: the test asserts the named one)
+            "plonk-plain-accepts-cp",
+            [(f"{PLONK}/mod.rs", "    if !pk.vk.cp_rows.is_empty() {\n", "    if false && !pk.vk.cp_rows.is_empty() {\n")],
+            f"{R_POOL} --test deposit committed_circuit_refused",
+            "committed_circuit_refused",
+        ),
+        (
             # π_k(ζ) still in PI(ζ), its v^10 / v^11 batch term dropped
             "cp-no-batch-term",
             # (prover and verifier both: honest proofs still verify, the forged fixture must be what fails)

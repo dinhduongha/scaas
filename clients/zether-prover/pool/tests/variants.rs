@@ -19,7 +19,7 @@ use zether_pool::circuit::withdraw::{self, Cheat, Variant, WithdrawPublic, Withd
 use zether_pool::note::{
     ak, assoc_leaf, ivk, nf_creator, nf_lineage, owner, rho_next, wmemo, wmemo_recover,
 };
-use zether_pool::plonk::{preprocess, prove, verify, ProvingKey, Srs, VerifyingKey};
+use zether_pool::plonk::{preprocess, prove_committed, verify, ProvingKey, Srs, VerifyingKey};
 use zether_pool::poseidon::{hash2, perm, tag};
 use zether_pool::tree::Tree;
 
@@ -298,7 +298,7 @@ fn proves(c: &Case) -> Option<usize> {
     let (pk, vk) = keys(id);
     let (circ, cm) = withdraw::build_cheat(c.v, &c.pub_, c.wit, c.cheat).unwrap();
     assert_eq!(circ.public_input().unwrap(), c.pub_.inputs(c.v));
-    let (p, o) = prove(pk, &circ, &cm).ok()?;
+    let (p, o) = prove_committed(pk, &circ, &cm).ok()?;
     let ccp: Vec<_> = o.iter().map(|k| k.ccp).collect();
     verify(vk, &c.pub_.inputs(c.v), &ccp, &p).then(|| p.to_bytes().len())
 }

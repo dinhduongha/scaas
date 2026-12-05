@@ -7,6 +7,18 @@
 //! verifier adds `Σ_k π_k(ζ)` to `PI(ζ)`. Row `j` holds a committing gate: its output wire equals the column there
 //! (`q_o = 1`, every other selector 0), the wire copy-constrained to the circuit's value; `j` is never a public-input
 //! row (condition 2). UNAUDITED.
+//!
+//! The opening (`CpOpening`, the blinders) and `commit` are the crate's own: no public item of a build without
+//! `test-hooks` takes or returns `r_0`, `r_1` or an opening (ZAP-38 condition 5, P1, P3). `cp_opening_not_public`:
+//! without `test-hooks` these lines do not compile; with it they do (the control: the paths are right, so the first
+//! fails for visibility alone).
+//!
+#![cfg_attr(not(feature = "test-hooks"), doc = "```compile_fail")]
+#![cfg_attr(feature = "test-hooks", doc = "```")]
+#![doc = "use zether_pool::plonk::cp::{commit, CpOpening};"]
+#![doc = "let _ = commit;"]
+#![doc = "let _: Option<CpOpening> = None;"]
+#![doc = "```"]
 
 use super::Srs;
 use ark_bls12_381::{Fr, G1Affine, G1Projective};
@@ -26,13 +38,29 @@ pub struct Committed {
     pub role: u8,
 }
 
-/// The commitment and its blinders, which the Σ link and the opening PoK of the same call take (ZAP-39, ZAP-67).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct CpOpening {
-    pub ccp: G1Affine,
-    pub r0: Fr,
-    pub r1: Fr,
+mod opening {
+    use super::Bases;
+    use ark_bls12_381::{Fr, G1Affine};
+    use ark_ec::CurveGroup;
+
+    /// The commitment and its blinders, which the Σ link and the opening PoK of the same call take (ZAP-39, ZAP-67).
+    #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+    pub struct CpOpening {
+        pub ccp: G1Affine,
+        pub r0: Fr,
+        pub r1: Fr,
+    }
+
+    /// `cCp = v·B_1 + r_0·B_2 + r_1·B_3`.
+    pub fn commit(value: Fr, r0: Fr, r1: Fr, b: &Bases) -> G1Affine {
+        (b.0 * value + b.1 * r0 + b.2 * r1).into_affine()
+    }
 }
+
+#[cfg(not(feature = "test-hooks"))]
+pub(crate) use opening::{commit, CpOpening};
+#[cfg(feature = "test-hooks")]
+pub use opening::{commit, CpOpening};
 
 /// `(B_1, B_2, B_3)` of one row.
 pub type Bases = (G1Affine, G1Affine, G1Affine);
@@ -54,11 +82,6 @@ pub fn bases(srs: &Srs, n: usize, j: u32) -> Bases {
     let b2 = G1Projective::from(g[n]) - g[0];
     let b3 = G1Projective::from(g[n + 1]) - g[1];
     (b1.into_affine(), b2.into_affine(), b3.into_affine())
-}
-
-/// `cCp = v·B_1 + r_0·B_2 + r_1·B_3`.
-pub fn commit(value: Fr, r0: Fr, r1: Fr, b: &Bases) -> G1Affine {
-    (b.0 * value + b.1 * r0 + b.2 * r1).into_affine()
 }
 
 /// `π(X) = v·L_j(X) + (r_0 + r_1·X)·(X^n − 1)`.

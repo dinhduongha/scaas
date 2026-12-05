@@ -175,10 +175,7 @@ mod proving {
     fn two_fresh_proofs_differ() {
         let (c, pi) = circuit(5);
         let (pk, vk) = preprocess(&srs(&c), &c, &[]).unwrap();
-        let (a, b) = (
-            prove(&pk, &c, &[]).unwrap().0,
-            prove(&pk, &c, &[]).unwrap().0,
-        );
+        let (a, b) = (prove(&pk, &c).unwrap(), prove(&pk, &c).unwrap());
         assert!(verify(&vk, &pi, &[], &a) && verify(&vk, &pi, &[], &b));
         let pts = |p: &plonk::Proof| {
             let mut v = p.wires.clone();
@@ -206,6 +203,6 @@ mod proving {
     fn proof_length_1984() {
         let (c, _) = circuit(9);
         let (pk, _) = preprocess(&srs(&c), &c, &[]).unwrap();
-        assert_eq!(prove(&pk, &c, &[]).unwrap().0.to_bytes().len(), 1_984);
+        assert_eq!(prove(&pk, &c).unwrap().to_bytes().len(), 1_984);
     }
 }

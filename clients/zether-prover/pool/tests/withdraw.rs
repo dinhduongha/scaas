@@ -125,7 +125,7 @@ fn prove_verify(v: Variant) {
     let (pk, vk) = preprocess(&srs, &c0, &[]).unwrap();
     let (c, _) = withdraw::build(v, &pub_, Some(wit)).unwrap();
     assert!(sat(v, &pub_, &c));
-    let (p, _) = prove(&pk, &c, &[]).unwrap();
+    let p = prove(&pk, &c).unwrap();
     assert!(verify(&vk, &pub_.inputs(v), &[], &p));
     let mut bad = pub_;
     bad.w += Fr::one();

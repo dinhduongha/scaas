@@ -13,7 +13,7 @@ use zether_pool::circuit::deposit::{self, Cheat, DepositPublic, DepositWit};
 use zether_pool::circuit::CircuitId;
 use zether_pool::note::{leaf, owner, pair_right};
 use zether_pool::plonk::cp::Committed;
-use zether_pool::plonk::{preprocess, prove, verify, ProvingKey, VerifyingKey};
+use zether_pool::plonk::{preprocess, prove, prove_committed, verify, ProvingKey, VerifyingKey};
 
 fn example() -> (DepositPublic, DepositWit) {
     let (v, label) = (1_000u64, Fr::from(0x1abe1u64));
@@ -44,7 +44,7 @@ fn keys() -> (ProvingKey, VerifyingKey) {
 
 /// `true` iff the circuit proves under the honest key and the proof verifies.
 fn proves(c: &PlonkCircuit<Fr>, cm: Committed, pk: &ProvingKey, vk: &VerifyingKey) -> bool {
-    match prove(pk, c, &[cm]) {
+    match prove_committed(pk, c, &[cm]) {
         Ok((p, o)) => verify(vk, &c.public_input().unwrap(), &[o[0].ccp], &p),
         Err(_) => false,
     }
@@ -63,7 +63,7 @@ fn deposit_roundtrip() {
             role: 1
         }
     );
-    let (p, o) = prove(&pk, &c, &[cm]).unwrap();
+    let (p, o) = prove_committed(&pk, &c, &[cm]).unwrap();
     assert!(verify(&vk, &c.public_input().unwrap(), &[o[0].ccp], &p));
     assert_eq!(p.to_bytes().len(), 2_016);
 }
@@ -97,6 +97,32 @@ fn cheat_committed_v_wire() {
         deposit::build_cheat(&pub_, wit, Cheat::CommittedValue(Fr::from(1u64 << 40))).unwrap();
     assert_eq!(cm.value, Fr::from(1u64 << 40));
     assert!(!proves(&c, cm, &pk, &vk));
+}
+
+/// P4 (Codex X-3, R9): the plain prover refuses a key with a commit-and-prove column (the deposit's), with its own
+/// named reason; a circuit without a committed value proves through it and verifies (the control).
+#[test]
+fn committed_circuit_refused() {
+    let (pk, _) = keys();
+    let (pub_, wit) = example();
+    let (c, _) = deposit::build(&pub_, Some(wit)).unwrap();
+    let e = format!("{:?}", prove(&pk, &c).unwrap_err());
+    assert!(e.contains("commit-and-prove column"), "{e}");
+    let mut c = PlonkCircuit::<Fr>::new_turbo_plonk();
+    let a = c.create_public_variable(Fr::from(3u64)).unwrap();
+    let b = c.create_variable(Fr::from(4u64)).unwrap();
+    let ab = c.mul(a, b).unwrap();
+    let out = c.create_public_variable(Fr::from(12u64)).unwrap();
+    c.enforce_equal(ab, out).unwrap();
+    c.finalize_for_arithmetization().unwrap();
+    let srs = PlonkKzgSnark::<Bls12_381>::universal_setup_for_testing(
+        c.srs_size().unwrap(),
+        &mut ChaCha20Rng::seed_from_u64(2),
+    )
+    .unwrap();
+    let (pk, vk) = preprocess(&srs, &c, &[]).unwrap();
+    let p = prove(&pk, &c).unwrap();
+    assert!(verify(&vk, &[Fr::from(3u64), Fr::from(12u64)], &[], &p));
 }
 
 /// A-12: one gate on zero wires keeps every selector commitment live.

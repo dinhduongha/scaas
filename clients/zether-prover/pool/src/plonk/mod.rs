@@ -164,9 +164,24 @@ pub fn preprocess(
     prover::preprocess(srs, c, cp_rows)
 }
 
-/// A proof and the commit-and-prove commitments with their blinders (for the Σ link and the opening PoK); every
-/// blinder from 32 fresh bytes of the operating system's generator (ZAP-68: no API takes one).
-pub fn prove(
+/// P4's plain prover: a circuit without a committed value (the ragequits, the unlinked public-amount withdraws). A
+/// key with a commit-and-prove column is refused: a committed value is proved by P1's consuming entry, which keeps
+/// its opening (ZAP-38 condition 5, P1, P3). Every blinder from 32 fresh bytes of the operating system's generator
+/// (ZAP-68: no API takes one).
+pub fn prove(pk: &ProvingKey, c: &PlonkCircuit<Fr>) -> Result<Proof, PlonkError> {
+    if !pk.vk.cp_rows.is_empty() {
+        return Err(PlonkError::InvalidParameters(
+            "the key has a commit-and-prove column: its value is proved by the consuming entry"
+                .into(),
+        ));
+    }
+    Ok(prove_committed_os(pk, c, &[])?.0)
+}
+
+/// The committing prover: a proof and the commit-and-prove commitments with their blinders, which stay inside the
+/// crate (Task 12's consuming entries hand them to the Σ link and the opening PoK; ZAP-68); every blinder from 32
+/// fresh bytes of the operating system's generator.
+pub(crate) fn prove_committed_os(
     pk: &ProvingKey,
     c: &PlonkCircuit<Fr>,
     committed: &[Committed],
@@ -174,6 +189,16 @@ pub fn prove(
     let mut seed = [0u8; 32];
     getrandom::getrandom(&mut seed).map_err(|e| PlonkError::InvalidParameters(e.to_string()))?;
     prover::prove(&mut ChaCha20Rng::from_seed(seed), pk, c, committed, None)
+}
+
+/// Test only: the committing prover, its openings returned (never in a product build: P1, P3).
+#[cfg(feature = "test-hooks")]
+pub fn prove_committed(
+    pk: &ProvingKey,
+    c: &PlonkCircuit<Fr>,
+    committed: &[Committed],
+) -> Result<(Proof, Vec<CpOpening>), PlonkError> {
+    prove_committed_os(pk, c, committed)
 }
 
 /// Test only: a proof from a fixed seed (not zero knowledge across two proofs).

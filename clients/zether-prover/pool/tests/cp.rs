@@ -13,7 +13,9 @@ use rand_chacha::rand_core::SeedableRng;
 use rand_chacha::ChaCha20Rng;
 use sha3::{Digest, Keccak256};
 use zether_pool::plonk::cp::{self, committing_gate, Committed};
-use zether_pool::plonk::{self, preprocess, prove, transcript::header, verify, CpCheat, Srs};
+use zether_pool::plonk::{
+    self, preprocess, prove_committed as prove, transcript::header, verify, CpCheat, Srs,
+};
 
 /// Public inputs `a, b, a·b + a`, some work, then one committing gate per value (the builder places them last).
 fn circuit(x: u64, values: &[u64]) -> (PlonkCircuit<Fr>, Vec<Fr>, Vec<Committed>) {
