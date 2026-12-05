@@ -52,7 +52,9 @@ chain in *italics*.
 | 3 | *Gnosis* (100), *Chiado* (10200) | block gas limit not measured |
 | 3 | *BNB Smart Chain testnet* (97), *Polygon Amoy* (80002) | not measured (no `chain-profile.json`) |
 | 3 | *opBNB* (204), *opBNB testnet* (5611) | not measured (no `chain-profile.json`); an OP Stack L2 like *OP Mainnet* and *Base*: a kind its limits do not fit stays off there, as on those |
-| 3 | *TRON* | PLANNED; not measured |
+
+**Change (owner 2026-12-05; SPECIFIED):** TRON moves out of the EVM tiers into its own non-EVM family TRON (TVM)
+([networks/README.md §1.2](README.md#families-non-evm)).
 
 Anvil (31337) is a test tool, not a tier. A chain moves tier when its facts change (a fork, a new block gas limit, a measurement).
 
