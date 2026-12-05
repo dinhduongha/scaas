@@ -1,0 +1,92 @@
+// SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
+//! `zether-pool-setup` (ZAP-41, ZAP-42, ZAP-9; plan 2026-12-02-zether-anonymity-l0, Task 14):
+//! - `contribute <in> <out>`: a contribution to a string in our file form (`setup::powers_json`), its secret from the
+//!   operating system's generator and dropped; writes the update with `[s]_2`. Kept for a later release that adds one:
+//!   the release uses the EIP-4844 string as published (ARCH-POS-31's Change).
+//! - `verify-update <prev> <next>`: ZAP-41's update checks.
+//! - `keys <transcript> <sha256>`: the file's sha256 must be the one given; its 2^15 sub-transcript (an EIP-4844
+//!   `transcript.json`) or the string of our form; writes the key rows (`keys::rows_json`, `"srs": "release"`) to
+//!   stdout.
+//! - `keys --check <transcript> <sha256> <keys.json>`: regenerates them and compares with the committed rows.
+//!
+//! UNAUDITED.
+
+use ark_bls12_381::Fr;
+use ark_ff::UniformRand;
+use rand_chacha::rand_core::SeedableRng;
+use rand_chacha::ChaCha20Rng;
+use sha2::{Digest, Sha256};
+use zether_pool::keys::{keys, rows_json};
+use zether_pool::setup::{
+    contribute, eip4844_powers, powers_from_json, powers_json, verify_update, Powers,
+};
+
+fn fail(msg: impl std::fmt::Display) -> ! {
+    eprintln!("[zether-pool-setup] FAIL {msg}");
+    std::process::exit(1)
+}
+
+fn read(path: &str) -> Vec<u8> {
+    std::fs::read(path).unwrap_or_else(|e| fail(format!("{path}: {e}")))
+}
+
+/// The string of `path`, its sha256 checked against `sha`: an EIP-4844 transcript's 2^15 sub-transcript, else our form.
+fn string_of(path: &str, sha: &str) -> Powers {
+    let b = read(path);
+    let got = hex::encode(Sha256::digest(&b));
+    if got != sha.trim_start_matches("0x") {
+        fail(format!("{path}: sha256 {got}, expected {sha}"));
+    }
+    eprintln!("[zether-pool-setup] {path}: sha256 ok, reading the powers");
+    let p = if b.windows(13).any(|w| w == b"\"transcripts\"") {
+        eip4844_powers(&b, 1 << 15, "release")
+    } else {
+        powers_from_json(&b, "release").map(|(p, _)| p)
+    };
+    p.unwrap_or_else(|e| fail(format!("{path}: {e:?}")))
+}
+
+fn main() {
+    let a: Vec<String> = std::env::args().skip(1).collect();
+    let a: Vec<&str> = a.iter().map(String::as_str).collect();
+    match a[..] {
+        ["contribute", inp, out] => {
+            let (t, _) = powers_from_json(&read(inp), "contribution")
+                .unwrap_or_else(|e| fail(format!("{e:?}")));
+            let mut seed = [0u8; 32];
+            getrandom::getrandom(&mut seed).unwrap_or_else(|e| fail(e));
+            let u = contribute(&t, Fr::rand(&mut ChaCha20Rng::from_seed(seed)))
+                .unwrap_or_else(|e| fail(format!("{e:?}")));
+            std::fs::write(out, powers_json(&u.powers, Some(&u.s2))).unwrap_or_else(|e| fail(e));
+            eprintln!("[zether-pool-setup] contribution written to {out}; the secret is dropped");
+        }
+        ["verify-update", prev, next] => {
+            let (p, _) =
+                powers_from_json(&read(prev), "prev").unwrap_or_else(|e| fail(format!("{e:?}")));
+            let (n, s2) =
+                powers_from_json(&read(next), "next").unwrap_or_else(|e| fail(format!("{e:?}")));
+            let s2 = s2.unwrap_or_else(|| fail("the update carries no s2"));
+            verify_update(&p, &n, &s2).unwrap_or_else(|e| fail(format!("{e:?}")));
+            println!("update ok");
+        }
+        ["keys", "--check", path, sha, committed] => {
+            let t = string_of(path, sha);
+            let rows = keys(&t).unwrap_or_else(|e| fail(format!("{e:?}")));
+            if rows_json(&rows, &t) + "\n" != String::from_utf8_lossy(&read(committed)) {
+                fail(format!(
+                    "{committed}: the key rows differ from the generator's"
+                ));
+            }
+            println!("keys current ({} circuits)", rows.len());
+        }
+        ["keys", path, sha] => {
+            let t = string_of(path, sha);
+            let rows = keys(&t).unwrap_or_else(|e| fail(format!("{e:?}")));
+            println!("{}", rows_json(&rows, &t));
+        }
+        _ => {
+            eprintln!("usage: zether-pool-setup contribute <in> <out> | verify-update <prev> <next> | keys [--check] <transcript> <sha256> [keys.json]");
+            std::process::exit(2);
+        }
+    }
+}

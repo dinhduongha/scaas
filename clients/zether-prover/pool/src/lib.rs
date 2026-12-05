@@ -4,10 +4,12 @@
 pub mod circuit;
 #[cfg(feature = "test-hooks")]
 pub mod forged;
+pub mod keys;
 pub mod note;
 pub mod plonk;
 pub mod poseidon;
 mod poseidon_consts;
+pub mod setup;
 pub mod sigma;
 pub mod strict;
 pub mod tree;

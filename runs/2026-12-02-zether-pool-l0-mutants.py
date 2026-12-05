@@ -804,6 +804,13 @@ TASKS["13"] = [
         "strict_refuses_fixtures", "---- strict_refuses_fixtures stdout ----"),
 ]
 
+TASKS["14"] = [
+    ("setup-skip-rlc", [(f"{POOL}/src/setup.rs", "    chains_ok(next)\n}\n", "    let _ = chains_ok;\n    Ok(())\n}\n")],
+     f"{R_POOL} --test setup update_checks", "a skipped G1 power"),
+    ("keys-preimage-no-role", [(f"{POOL}/src/keys.rs", "        b.push(c.role);\n", "")],
+     f"{R_POOL} --test setup digest_moves_with_role", "role w"),
+]
+
 # Equivalent mutants: not run, not counted as killed; stated in the task's record (Codex V-10, W-13)
 EQUIVALENT = {
     "9": [

@@ -1,0 +1,275 @@
+// SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
+//! ZAP-41, ZAP-42 (2): the powers of `τ` (G1 and G2), a contribution and its update checks, as `kzg-ceremony-specs`:
+//! a contribution multiplies power `i` by `s^i` in G1 and in G2 and publishes `[s]_2`; the checks are the first power's
+//! pairing `e([τ′]_1, [1]_2) = e([τ]_1, [s]_2)` and a random linear combination of consecutive powers in G1 and in G2;
+//! `s = 0` and identity points refused. The release uses the EIP-4844 2^15 sub-transcript as published, with no
+//! contribution of ours (ARCH-POS-31's Change, owner 2026-12-06); `contribute` is kept for a later release that adds
+//! one. Transcript files: the EIP-4844 `transcript.json` layout (`numG1Powers`, `numG2Powers`, `powersOfTau.G1Powers`,
+//! `G2Powers`, compressed points as `0x` hex), and ours for a contribution (one such object, with `"s2"`). UNAUDITED.
+
+use crate::plonk::Srs;
+use ark_bls12_381::{Bls12_381, Fr, G1Affine, G1Projective, G2Affine, G2Projective};
+use ark_ec::pairing::Pairing;
+use ark_ec::{AffineRepr, CurveGroup, VariableBaseMSM};
+use ark_ff::{One, UniformRand, Zero};
+use ark_serialize::{CanonicalDeserialize, CanonicalSerialize};
+use rand_chacha::rand_core::SeedableRng;
+use rand_chacha::ChaCha20Rng;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SetupError {
+    /// A contribution's secret is 0.
+    ZeroSecret,
+    /// An identity point in the update or as `[s]_2`.
+    Identity,
+    /// The update's power counts differ from the previous string's, or fewer than two powers.
+    Shape,
+    /// The generators moved, or `e([τ′]_1, [1]_2) ≠ e([τ]_1, [s]_2)`.
+    FirstPower,
+    /// The G1 powers are not consecutive.
+    G1Chain,
+    /// The G2 powers are not consecutive.
+    G2Chain,
+    /// A key row differs from the key the generator makes for its `circuitId` from this string.
+    KeyMismatch(u8),
+    /// A circuit or the key generator refused.
+    Circuit,
+    /// A transcript file could not be read (named).
+    Transcript(&'static str),
+}
+
+/// The powers `[τ^i]_1`, `[τ^j]_2` and where they come from (`test-insecure`, `release`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Powers {
+    pub g1: Vec<G1Affine>,
+    pub g2: Vec<G2Affine>,
+    pub label: String,
+}
+
+/// A contribution: the updated powers and `[s]_2`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Update {
+    pub powers: Powers,
+    pub s2: G2Affine,
+}
+
+/// `[x^i]_1` for `i < n` (the test string).
+#[cfg(feature = "test-hooks")]
+fn powers_g1(x: Fr, n: usize) -> Vec<G1Affine> {
+    let mut xi = Fr::one();
+    let v: Vec<G1Projective> = (0..n)
+        .map(|_| {
+            let p = G1Affine::generator() * xi;
+            xi *= x;
+            p
+        })
+        .collect();
+    G1Projective::normalize_batch(&v)
+}
+
+#[cfg(feature = "test-hooks")]
+fn powers_g2(x: Fr, n: usize) -> Vec<G2Affine> {
+    let mut xi = Fr::one();
+    let v: Vec<G2Projective> = (0..n)
+        .map(|_| {
+            let p = G2Affine::generator() * xi;
+            xi *= x;
+            p
+        })
+        .collect();
+    G2Projective::normalize_batch(&v)
+}
+
+impl Powers {
+    /// The reference string the PLONK keys take (Jellyfish's: the G1 powers, `[1]_2`, `[τ]_2`).
+    pub fn srs(&self) -> Srs {
+        Srs {
+            powers_of_g: self.g1.clone(),
+            h: self.g2[0],
+            beta_h: self.g2[1],
+            powers_of_h: self.g2[..2].to_vec(),
+        }
+    }
+
+    /// Test only: an INSECURE string from a seeded `τ` (`n1` G1 and `n2` G2 powers), labelled `test-insecure`.
+    #[cfg(feature = "test-hooks")]
+    pub fn test_insecure(n1: usize, n2: usize, seed: u64) -> Powers {
+        let tau = Fr::rand(&mut ChaCha20Rng::seed_from_u64(seed));
+        Powers {
+            g1: powers_g1(tau, n1),
+            g2: powers_g2(tau, n2),
+            label: "test-insecure".into(),
+        }
+    }
+}
+
+/// A contribution with the secret `s` (drawn by the caller on its offline machine; `s = 0` refused).
+pub fn contribute(t: &Powers, s: Fr) -> Result<Update, SetupError> {
+    if s.is_zero() {
+        return Err(SetupError::ZeroSecret);
+    }
+    let g1 = t.g1.len();
+    let g2 = t.g2.len();
+    let mut si = Fr::one();
+    let scale: Vec<Fr> = (0..g1.max(g2))
+        .map(|_| {
+            let x = si;
+            si *= s;
+            x
+        })
+        .collect();
+    let p1: Vec<G1Projective> = t.g1.iter().zip(&scale).map(|(p, x)| *p * x).collect();
+    let p2: Vec<G2Projective> = t.g2.iter().zip(&scale).map(|(p, x)| *p * x).collect();
+    Ok(Update {
+        powers: Powers {
+            g1: G1Projective::normalize_batch(&p1),
+            g2: G2Projective::normalize_batch(&p2),
+            label: t.label.clone(),
+        },
+        s2: (G2Affine::generator() * s).into_affine(),
+    })
+}
+
+/// The random linear combinations of consecutive powers: `Σ ρ_i·[τ^(i+1)]_1` against `Σ ρ_i·[τ^i]_1` under `[τ]_2`,
+/// and likewise in G2 under `[τ]_1`.
+fn chains_ok(next: &Powers) -> Result<(), SetupError> {
+    let mut seed = [0u8; 32];
+    getrandom::getrandom(&mut seed)
+        .map_err(|_| SetupError::Transcript("the operating system's generator"))?;
+    let rng = &mut ChaCha20Rng::from_seed(seed);
+    let (n1, n2) = (next.g1.len() - 1, next.g2.len() - 1);
+    let rho: Vec<Fr> = (0..n1.max(n2)).map(|_| Fr::rand(rng)).collect();
+    let l1 = G1Projective::msm(&next.g1[..n1], &rho[..n1]).expect("lengths");
+    let r1 = G1Projective::msm(&next.g1[1..], &rho[..n1]).expect("lengths");
+    if Bls12_381::pairing(r1, next.g2[0]) != Bls12_381::pairing(l1, next.g2[1]) {
+        return Err(SetupError::G1Chain);
+    }
+    let l2 = G2Projective::msm(&next.g2[..n2], &rho[..n2]).expect("lengths");
+    let r2 = G2Projective::msm(&next.g2[1..], &rho[..n2]).expect("lengths");
+    if Bls12_381::pairing(next.g1[0], r2) != Bls12_381::pairing(next.g1[1], l2) {
+        return Err(SetupError::G2Chain);
+    }
+    Ok(())
+}
+
+/// ZAP-41's update checks of `next` over `prev` with the contribution's `[s]_2`.
+pub fn verify_update(prev: &Powers, next: &Powers, s2: &G2Affine) -> Result<(), SetupError> {
+    if next.g1.len() != prev.g1.len()
+        || next.g2.len() != prev.g2.len()
+        || next.g1.len() < 2
+        || next.g2.len() < 2
+    {
+        return Err(SetupError::Shape);
+    }
+    if s2.is_zero() || next.g1.iter().any(|p| p.is_zero()) || next.g2.iter().any(|p| p.is_zero()) {
+        return Err(SetupError::Identity);
+    }
+    if next.g1[0] != prev.g1[0]
+        || next.g2[0] != prev.g2[0]
+        || Bls12_381::pairing(next.g1[1], next.g2[0]) != Bls12_381::pairing(prev.g1[1], *s2)
+    {
+        return Err(SetupError::FirstPower);
+    }
+    chains_ok(next)
+}
+
+fn hex_of<T: CanonicalSerialize>(p: &T) -> String {
+    let mut b = Vec::new();
+    p.serialize_compressed(&mut b).expect("serialises");
+    format!("0x{}", hex::encode(b))
+}
+
+fn point_of<T: CanonicalDeserialize>(v: &serde_json::Value) -> Result<T, SetupError> {
+    let h = v
+        .as_str()
+        .and_then(|s| s.strip_prefix("0x"))
+        .ok_or(SetupError::Transcript("a point's 0x hex"))?;
+    let b = hex::decode(h).map_err(|_| SetupError::Transcript("a point's hex"))?;
+    // compressed, ZCash flags (EIP-4844's encoding), on the curve and in the subgroup
+    T::deserialize_compressed(&b[..])
+        .map_err(|_| SetupError::Transcript("a point off the curve or the subgroup"))
+}
+
+fn powers_of_json(o: &serde_json::Value, label: &str) -> Result<Powers, SetupError> {
+    let pot = &o["powersOfTau"];
+    let list = |k: &str| {
+        pot[k]
+            .as_array()
+            .ok_or(SetupError::Transcript("powersOfTau lists"))
+    };
+    Ok(Powers {
+        g1: list("G1Powers")?
+            .iter()
+            .map(point_of)
+            .collect::<Result<_, _>>()?,
+        g2: list("G2Powers")?
+            .iter()
+            .map(point_of)
+            .collect::<Result<_, _>>()?,
+        label: label.into(),
+    })
+}
+
+/// The sub-transcript with `n1` G1 powers of an EIP-4844 `transcript.json` (its `transcripts` list; every other field,
+/// the contributions' witnesses included, skipped unread).
+pub fn eip4844_powers(json: &[u8], n1: usize, label: &str) -> Result<Powers, SetupError> {
+    #[derive(serde::Deserialize)]
+    struct File {
+        transcripts: Vec<Sub>,
+    }
+    #[derive(serde::Deserialize)]
+    struct Sub {
+        #[serde(rename = "numG1Powers")]
+        n: usize,
+        #[serde(rename = "powersOfTau")]
+        pot: Pot,
+    }
+    #[derive(serde::Deserialize)]
+    struct Pot {
+        #[serde(rename = "G1Powers")]
+        g1: Vec<serde_json::Value>,
+        #[serde(rename = "G2Powers")]
+        g2: Vec<serde_json::Value>,
+    }
+    let f: File = serde_json::from_slice(json).map_err(|_| SetupError::Transcript("JSON"))?;
+    let sub = f
+        .transcripts
+        .into_iter()
+        .find(|t| t.n == n1)
+        .ok_or(SetupError::Transcript("no sub-transcript of that size"))?;
+    Ok(Powers {
+        g1: sub.pot.g1.iter().map(point_of).collect::<Result<_, _>>()?,
+        g2: sub.pot.g2.iter().map(point_of).collect::<Result<_, _>>()?,
+        label: label.into(),
+    })
+}
+
+/// One string or update as an EIP-4844 sub-transcript object (with `"s2"` for an update).
+pub fn powers_json(t: &Powers, s2: Option<&G2Affine>) -> String {
+    let mut o = serde_json::json!({
+        "numG1Powers": t.g1.len(),
+        "numG2Powers": t.g2.len(),
+        "powersOfTau": {
+            "G1Powers": t.g1.iter().map(hex_of).collect::<Vec<_>>(),
+            "G2Powers": t.g2.iter().map(hex_of).collect::<Vec<_>>(),
+        },
+    });
+    if let Some(s) = s2 {
+        o["s2"] = hex_of(s).into();
+    }
+    serde_json::to_string_pretty(&o).expect("JSON")
+}
+
+/// The string and, for an update, `[s]_2` of [`powers_json`]'s output.
+pub fn powers_from_json(
+    json: &[u8],
+    label: &str,
+) -> Result<(Powers, Option<G2Affine>), SetupError> {
+    let v: serde_json::Value =
+        serde_json::from_slice(json).map_err(|_| SetupError::Transcript("JSON"))?;
+    let s2 = match v.get("s2") {
+        Some(s) => Some(point_of(s)?),
+        None => None,
+    };
+    Ok((powers_of_json(&v, label)?, s2))
+}

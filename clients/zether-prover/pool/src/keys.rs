@@ -1,0 +1,170 @@
+// SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
+//! ZAP-9, ZAP-42 (3): the deterministic key generator. From one string, per built `circuitId` 0–18 (19, LegoGroth16,
+//! is not built: ZAP-43), the witness-free circuit's verifying key, its commitment bases and ZAP-9's digest preimage:
+//! `"SCAAS-ZETHER-POOL-KEY-PLONK-V1" ‖ u8(circuitId) ‖ u64be(domain size) ‖ u64be(public input count) ‖` the sigma
+//! commitments, the selector commitments and the coset constants `k` (each list `u32be(len)` first, `jf-plonk` 0.8.0's
+//! `VerifyingKey` order) `‖ G1(g) ‖ G2(h) ‖ G2(β·h) ‖ u32be(n) ‖ (u8(role) ‖ u32be(j) ‖ G1(B_1))* ‖ G1(B_2) ‖
+//! G1(B_3)` (the last two absent when nothing is committed); `digest = sha256(preimage)`. Every point in its EVM form
+//! (G1 128 B, G2 256 B, EIP-2537), every scalar `Fr32be`. UNAUDITED.
+
+use crate::circuit::deposit::{self, DepositPublic};
+use crate::circuit::ragequit::{self, RagequitPublic};
+use crate::circuit::withdraw::{self, Variant, WithdrawPublic};
+use crate::plonk::cp::Committed;
+use crate::plonk::{fr_bytes, g1_bytes, preprocess, Srs, VerifyingKey};
+use crate::setup::{Powers, SetupError};
+use ark_bls12_381::{Fr, G2Affine};
+use ark_ec::AffineRepr;
+use ark_ff::{BigInteger, PrimeField};
+use jf_relation::PlonkCircuit;
+use sha2::{Digest, Sha256};
+
+pub const KEY_TAG_PLONK: &[u8] = b"SCAAS-ZETHER-POOL-KEY-PLONK-V1";
+
+/// The circuits the generator builds: the 16 withdraws, the two ragequits, the CP-PLONK deposit.
+pub const BUILT: core::ops::RangeInclusive<u8> = 0..=18;
+
+/// One key: its bytes (`u64be(domain) ‖ u64be(inputs) ‖` the three lists `‖ G1(g) ‖ G2(h) ‖ G2(β·h)`), its
+/// commitment list (`u32be(n) ‖ …`, the bases), ZAP-9's preimage and its sha256.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct KeyRow {
+    pub circuit_id: u8,
+    pub vk_bytes: Vec<u8>,
+    pub bases: Vec<u8>,
+    pub preimage: Vec<u8>,
+    pub digest: [u8; 32],
+}
+
+/// EIP-2537's G2: `x = x0 ‖ x1`, `y = y0 ‖ y1`, each part 64 bytes (16 zero bytes, then 48 big-endian); `O` zeros.
+pub fn g2_bytes(p: &G2Affine) -> [u8; 256] {
+    let mut out = [0u8; 256];
+    if let Some((x, y)) = p.xy() {
+        for (i, c) in [x.c0, x.c1, y.c0, y.c1].iter().enumerate() {
+            out[64 * i + 16..64 * (i + 1)].copy_from_slice(&c.into_bigint().to_bytes_be());
+        }
+    }
+    out
+}
+
+fn list(out: &mut Vec<u8>, items: Vec<Vec<u8>>) {
+    out.extend((items.len() as u32).to_be_bytes());
+    items.into_iter().for_each(|i| out.extend(i));
+}
+
+fn vk_bytes(vk: &VerifyingKey) -> Vec<u8> {
+    let mut b = Vec::new();
+    b.extend((vk.domain_size as u64).to_be_bytes());
+    b.extend((vk.num_inputs as u64).to_be_bytes());
+    list(
+        &mut b,
+        vk.sigma_comms
+            .iter()
+            .map(|p| g1_bytes(p).to_vec())
+            .collect(),
+    );
+    list(
+        &mut b,
+        vk.selector_comms
+            .iter()
+            .map(|p| g1_bytes(p).to_vec())
+            .collect(),
+    );
+    list(&mut b, vk.k.iter().map(|k| fr_bytes(k).to_vec()).collect());
+    b.extend(g1_bytes(&vk.open_key.g));
+    b.extend(g2_bytes(&vk.open_key.h));
+    b.extend(g2_bytes(&vk.open_key.beta_h));
+    b
+}
+
+fn bases_bytes(vk: &VerifyingKey, committed: &[Committed]) -> Vec<u8> {
+    let mut b = Vec::new();
+    b.extend((committed.len() as u32).to_be_bytes());
+    for (c, base) in committed.iter().zip(&vk.cp_bases) {
+        b.push(c.role);
+        b.extend(c.row.to_be_bytes());
+        b.extend(g1_bytes(&base.0));
+    }
+    if let Some(base) = vk.cp_bases.first() {
+        b.extend(g1_bytes(&base.1));
+        b.extend(g1_bytes(&base.2));
+    }
+    b
+}
+
+/// ZAP-9's PLONK preimage of `circuitId` `id`'s key with its committed values (role and row, ZAP-64's order).
+pub fn preimage_plonk(id: u8, vk: &VerifyingKey, committed: &[Committed]) -> Vec<u8> {
+    let mut p = KEY_TAG_PLONK.to_vec();
+    p.push(id);
+    p.extend(vk_bytes(vk));
+    p.extend(bases_bytes(vk, committed));
+    p
+}
+
+/// The witness-free circuit of `id` (the key generator's) and its committed values.
+fn circuit(id: u8) -> Result<(PlonkCircuit<Fr>, Vec<Committed>), SetupError> {
+    let r = match id {
+        0..=15 => {
+            let v = Variant {
+                hidden: id & 8 != 0,
+                creator: id & 4 != 0,
+                association: id & 2 != 0,
+                link: id & 1 != 0,
+            };
+            withdraw::build(v, &WithdrawPublic::default(), None)
+        }
+        16 | 17 => ragequit::build(id == 17, &RagequitPublic::default(), None).map(|c| (c, vec![])),
+        18 => deposit::build(&DepositPublic::default(), None).map(|(c, k)| (c, vec![k])),
+        _ => return Err(SetupError::Circuit),
+    };
+    r.map_err(|_| SetupError::Circuit)
+}
+
+fn key_row(srs: &Srs, id: u8) -> Result<KeyRow, SetupError> {
+    let (c, cm) = circuit(id)?;
+    let rows: Vec<u32> = cm.iter().map(|k| k.row).collect();
+    let (_, vk) = preprocess(srs, &c, &rows).map_err(|_| SetupError::Circuit)?;
+    let preimage = preimage_plonk(id, &vk, &cm);
+    Ok(KeyRow {
+        circuit_id: id,
+        vk_bytes: vk_bytes(&vk),
+        bases: bases_bytes(&vk, &cm),
+        digest: Sha256::digest(&preimage).into(),
+        preimage,
+    })
+}
+
+/// The key rows of every built circuit from the string `t`.
+pub fn keys(t: &Powers) -> Result<Vec<KeyRow>, SetupError> {
+    let srs = t.srs();
+    BUILT.map(|id| key_row(&srs, id)).collect()
+}
+
+/// A key row against the key the generator makes for its `circuitId` from `t` (`KeyMismatch`).
+pub fn check_row(t: &Powers, row: &KeyRow) -> Result<(), SetupError> {
+    if key_row(&t.srs(), row.circuit_id)? != *row {
+        return Err(SetupError::KeyMismatch(row.circuit_id));
+    }
+    Ok(())
+}
+
+fn hx(b: &[u8]) -> String {
+    format!("0x{}", hex::encode(b))
+}
+
+/// The key vectors, one row per circuit, each marked with its string's label (`"srs"`).
+pub fn rows_json(rows: &[KeyRow], t: &Powers) -> String {
+    let v: Vec<_> = rows
+        .iter()
+        .map(|r| {
+            serde_json::json!({
+                "circuitId": r.circuit_id,
+                "srs": t.label,
+                "vk": hx(&r.vk_bytes),
+                "bases": hx(&r.bases),
+                "preimage": hx(&r.preimage),
+                "digest": hx(&r.digest),
+            })
+        })
+        .collect();
+    serde_json::to_string_pretty(&v).expect("JSON")
+}

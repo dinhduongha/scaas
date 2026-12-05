@@ -39,6 +39,12 @@ rand_chacha = "0.3"
 getrandom = "0.2"
 # the PLONK transcript's keccak256 (src/plonk/transcript.rs)
 sha3 = "0.12"
+# ZAP-9's key digests (src/keys.rs), the transcript file's check (src/bin/zether-pool-setup.rs)
+sha2 = "0.11"
+# the setup's transcript files and the key rows (src/setup.rs, src/keys.rs)
+serde_json = "1"
+# the EIP-4844 transcript read field by field, the witnesses skipped (src/setup.rs)
+serde = { version = "1", features = ["derive"] }
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 # the wasm32 smoke's binding (wasm-smoke.sh); exact: the wasm-bindgen CLI of CI (0.2.130) must equal it
@@ -46,6 +52,9 @@ wasm-bindgen = "=0.2.130"
 # ARCH-POS-30 exception (the rand_core 0.6 generation, as zether-prover): getrandom 0.2's `js` backend on
 # wasm32-unknown-unknown (spike STATUS A-1); ark-std 0.5 draws through it
 getrandom = { version = "0.2", features = ["js"] }
+
+[[bin]]
+name = "zether-pool-setup"
 
 [features]
 # Test only (controller call 3), never in a product build: the seeded insecure SRS (`test-srs`), and in later tasks the
