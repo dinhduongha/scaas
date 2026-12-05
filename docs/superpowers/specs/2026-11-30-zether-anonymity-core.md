@@ -529,7 +529,7 @@ and the opening PoK, 1,024 B; the credit 5 G1, 640 B [estimate].
 
 <a id="ZAP-41"></a>**ZAP-41 — The withdraw and CP-PLONK reference string** (ruling 4). Start: the 2^15 sub-transcript of the EIP-4844 KZG
 ceremony (`ethereum/kzg-ceremony` `transcript.json`, 32,768 G1 and 65 G2 powers, 141,416 contributions, 2023-01-13 to
-2023-08-08 [cited, research note §11.4]). Our contribution: a secret `s` from a CSPRNG on an offline machine; every G1
+2023-08-08 [cited, research note §11.4]). **Used as published, with no contribution of ours** (owner 2026-12-06, [ARCH-POS-31](../../decisions.md#ARCH-POS-31)'s Change of that day): soundness rests on the 141,416 contributions, one honest participant sufficing; the release pins that transcript's sha256 and generates its keys from it. The contribution procedure below is kept for a later release that chooses to add one (a later contribution gives new keys and a new release version, never a change to a token). A contribution: a secret `s` from a CSPRNG on an offline machine; every G1
 power `i` times `s^i`, every G2 power `j` times `s^j`; published with `[s]_2` and the ceremony's update checks
 (`e([τ′]_1, [1]_2) = e([τ]_1, [s]_2)` for the first power and the random-linear-combination check of consecutive powers
 in G1 and G2, as `kzg-ceremony-specs`); `s = 0` and identity points refused; `s` destroyed. Further contributors append
@@ -550,7 +550,8 @@ LegoGroth16's key from its phase 1 and phase 2, ZAP-43) and the circuits, every 
 constants, and compares each key's digest with `POOL_KEY_DIGESTS` (Codex ALL-2); the generator's output is a vector
 (§14) and CI checks it as the spike's `gen_params --check`. Security: the published proofs
 of updatable setups without a final random beacon are in the algebraic group model with a random oracle; the last
-contributor can bias the string but not break it; sound if one participant, us included, was honest.
+contributor can bias the string but not break it; sound if one participant was honest (with no contribution of ours, one
+of the EIP-4844 ceremony's).
 
 <a id="ZAP-43"></a>**ZAP-43 — LegoGroth16** (the deposit option): a phase 1 with Groth16's terms (`τ^i` in G1 and G2, `ατ^i`, `βτ^i`) of at
 least the deposit circuit's size, extended by our contribution as ZAP-41: the Zcash Powers of Tau (BLS12-381, 2^21, 87
