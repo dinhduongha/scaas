@@ -1,10 +1,20 @@
-# 9 mutants at commit 0a21a4fc5 (name | outcome | test)
-cr-drop-x-passed | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ../../../scripts/capped cargo test --locked --offline --release -j2 --features test-hooks --test creator cheat_x_times_passed
+# 9 mutants at commit f9f7e7dfd (name | outcome | test)
+cr-drop-ak | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ../../../scripts/capped cargo test --locked --offline --release -j2 --features test-hooks --test creator cheat_c_ak
+cr-drop-ivk | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ../../../scripts/capped cargo test --locked --offline --release -j2 --features test-hooks --test creator cheat_c_ivk
+cr-drop-owner | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ../../../scripts/capped cargo test --locked --offline --release -j2 --features test-hooks --test creator cheat_c_owner
+cr-tag-detached | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ../../../scripts/capped cargo test --locked --offline --release -j2 --features test-hooks --test creator cheat_tag_flag_detached
+cr-drop-x-passed+bool-passed2 | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ../../../scripts/capped cargo test --locked --offline --release -j2 --features test-hooks --test creator cheat_x_times_passed
+cr-drop-bool-passed+bool-passed2 | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ../../../scripts/capped cargo test --locked --offline --release -j2 --features test-hooks --test creator cheat_passed_two
+cr-drop-bool-x+bool-passed2 | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ../../../scripts/capped cargo test --locked --offline --release -j2 --features test-hooks --test creator cheat_x_two
+cr-drop-x-passed+bool-x | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ../../../scripts/capped cargo test --locked --offline --release -j2 --features test-hooks --test creator cheat_x_times_passed
 cr-drop-rho-next | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ../../../scripts/capped cargo test --locked --offline --release -j2 --features test-hooks --test creator cheat_rho_next
 cr-drop-owner2 | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ../../../scripts/capped cargo test --locked --offline --release -j2 --features test-hooks --test creator cheat_owner2_at_x0
 cr-tag-arith | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ../../../scripts/capped cargo test --locked --offline --release -j2 --features test-hooks --test creator cheat_tag_select
 cr-nf-nk | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ../../../scripts/capped cargo test --locked --offline --release -j2 --features test-hooks --test creator cheat_nf_from_nk
-cr-drop-bool-passed | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ../../../scripts/capped cargo test --locked --offline --release -j2 --features test-hooks --test creator cheat_passed_two
-cr-drop-bool-x | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ../../../scripts/capped cargo test --locked --offline --release -j2 --features test-hooks --test creator cheat_x_two
-cr-drop-bool-passed2 | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ../../../scripts/capped cargo test --locked --offline --release -j2 --features test-hooks --test creator cheat_passed2_two
-8 mutants, 8 killed, 0 survived (0 killed elsewhere), 0 not loaded
+12 mutants, 12 killed, 0 survived (0 killed elsewhere), 0 not loaded
+equivalent, not run, not counted as killed:
+  cr-drop-x-passed (x·passed = 0 alone): implied by passed, x, passed2 boolean with passed2 = passed + x
+  cr-drop-bool-passed (passed boolean alone): implied by x, passed2 boolean and x·passed = 0
+  cr-drop-bool-x (x boolean alone): implied by passed, passed2 boolean and x·passed = 0
+  cr-drop-bool-passed2 (passed2 boolean alone): implied by passed, x boolean and x·passed = 0
+  the tag as PAIR + 4·passed2 on the constrained boolean wire: equal to the select at both legal values
