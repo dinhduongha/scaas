@@ -93,8 +93,10 @@ pattern); the service's own build is its own round.
   script's publish-order check for kinds 4 / 5 (PWR-16, Task 27). It builds no hook: `publicWrapConfig`,
   `publicWrapGas`, `PublicWrapNeedsPool` and `PublicWrapNeedsKeyKind` (PWR-8 … PWR-11) are that plan's Tasks B3 and
   B4. **Its Task B2 waits for Task 3's commit** (the struct's final shape, the node's row with `mode` required); B2
-  keeps the SDK's request naming (`pool: "default" | "custom" | "off"`) and the `AUDITOR_BLIND_TO_POOL` warning, and
-  nothing of the node. Its B1 takes Task 7's commit, its B4 Task 27's; its B6 reuses Task 27's publish-order check
+  keeps the SDK's request naming (`pool: "default" | "custom" | "off"`), the `AUDITOR_BLIND_TO_POOL` warning **and
+  the SDK's read of `poolOn()`** (tested against a token of this design's B1 commit, Task 7; until then against a
+  stub), and nothing of the node. Its B1 takes Task 7's commit, its B4 Task 27's; its B6 reuses Task 27's publish-order
+  check
   and adds no second one for kind 5.
 
 ## L0 / L1 artefacts this plan consumes
@@ -110,7 +112,7 @@ pattern); the service's own build is its own round.
 | `…/typed.json` (T19) | every typehash of PQP-109, each `ctx`, the folded `memoHash` | Tasks 8, 10 |
 | `…/stmts.json`, `max-proof-len.json`, `step1.json` (T20) | the statement layouts per op, set and variant (header offsets, lengths, opTags); step 1's op-1 statements | Task 9 (headers, opTags, lengths), 10 |
 | `pqz-pool-vectors` (T18, a `test-hooks`-only binary), `pqz-stmt`'s builder (T6), `pqz-ffi`'s prove (T16) | what the stage `entries` is built on; `entries.json`: per scripted call its named arguments, statement and proof, built from the forge fixture | Task 9 (writes the stage, the schema and the fixture, runs the stage); Tasks 10 … 19, 24 read the rows |
-| `…/proofs/*.bin.json`, `cheat.json`, `forced.json`, `negatives.json` (T20) | L0's own positives, cheat-witness and forced-circuit proofs, named byte mutations | Task 28 (sent to the precompile directly: the chain's verifier accepts and refuses each as L0's does) |
+| `…/proofs/*.bin.json`, `cheat.json`, `forced.json`, `negatives.json` (T20) | L0's own positives, cheat-witness and forced-circuit proofs, named byte mutations | Task 28 (sent to the precompile directly, in the wire form `u8(op) ‖ be4(len(statement)) ‖ statement ‖ proof`: the chain's verifier accepts and refuses each as L0's does) |
 | `…/selftest.json` (T21) | the op-13 digest and its preimage | Tasks 6, 28 |
 | the precompile's ops 8–12, 14 and their input rules (T22; PQP-50) | `…01` valid, `…00` otherwise, never a revert on a cryptographic failure | Tasks 9 … 19 (stand-in), Task 28 (real) |
 | op 13 `OP_POOL_SELFTEST` and the schedule check (T21, T27; PQP-51) | one word, `POOL_SELFTEST` or another | Tasks 6, 28 |
@@ -195,7 +197,7 @@ moved by the task that moves it**, old → new in that task's commit, at each of
   scaas-node && ../scripts/capped cargo test -j 2 --lib -- guard::tests typed::tests`. **G-node** (Part S, Tasks 22,
   27): `cd scaas-node && ../scripts/capped cargo test && ../scripts/capped cargo clippy --all-targets -- -D warnings`
   (the node suite alone on the machine, AGENTS.md "Machine").
-- **G-signers** (Tasks 3, 25): the `ua-rs`, every `ua-*` and the SDK job's commands as the header of
+- **G-signers** (Tasks 2, 3, 25): the `ua-rs`, every `ua-*` and the SDK job's commands as the header of
   `.github/workflows/ci.yml` lists them, each through `scripts/capped` (`dotnet build-server shutdown` after the
   `dotnet` one).
 - **G-round:** Task 28; Part S has its own (Task S-end).
@@ -267,7 +269,10 @@ checks over the whole.
    the release's set has no pool. `PqzStateLib.validateEnv` accepts one or two deps (answer 8, PQP-5's clarification).
 4. **The forge verifier is a stand-in** (`T/PqzPoolPrecompile.sol`, etched at the precompile's address; a
    `vm.mockCall` cannot run out of gas, PQP-2): op 13 answers the word the test sets and burns the price the test
-   sets; ops 8–12 and 14 answer `…01` only for an input whose `keccak256` is in its accept set, which the fixture
+   sets (for a pool row the charge is `RowBurner`'s formula, CTR-PQZ-11: the row's price `+ 3 · ⌈len(input) / 32⌉`,
+   less the call's own base as `PqzStateGas.t.sol`'s `RowBurner` subtracts it, as the precompile charges
+   `RowGas(input) + 3 · ⌈len / 32⌉`); ops 8–12 and 14 answer `…01` only for an input whose `keccak256` is in its
+   accept set, which the fixture
    fills from `entries.json`, and `…00` otherwise. So a token whose statement differs from the row by one byte is
    refused in forge. Real verification is Task 28's e2e. The public-wraps plan's priced stand-in is this file:
    whichever branch lands first writes it, the other reuses it.
@@ -285,7 +290,11 @@ checks over the whole.
    the token's entries and first assert their own token address and digests equal the row's. No L0 row is replaced;
    L0's `stmts.json` and `proofs/` stay L0's own KATs. Proof-carrying rows: every variant at `n2304-kmax4096` under
    `mds`; one variant per op at the two other pool sets and under `p2` (the selection of the L0 / L1 plan's
-   controller call 12). **The fixture's fields are a schema**,
+   controller call 12), **less the ops the fixture token's `poolWithdrawForm()` refuses**: no token takes an op-10
+   row under `p2` or at a set whose `POOL_MERGED_WITHDRAW` is false (nor an op-9 `WITHDRAW-COMMIT` / op-11 row where
+   the form is 1), so for those the script's row is the named refusal (`PoolWithdrawForm(uint8)`, no statement and
+   no proof), and L0's own positives of such an op stay L0's and go to the precompile in Task 28. **The fixture's
+   fields are a schema**,
    `smartcontracts/vectors/pqz-pool/entries-fixture.schema.json`
    (one row per field: name, type, the token or registry view it is read from): top level `set`, `chainId`,
    `chainUid`, `registry`, `tokens[]`, `uas[]`; per token `variant`, `kind`, `address`, `create3Salt`,
@@ -369,6 +378,9 @@ Both ops, in one router release (controller calls 8, 14).
 - Modify: `scaas-node/src/typed.rs` (two `gov_router` rows of `TYPED`, built from named fields),
   `scaas-node/src/guard.rs`
   (their rules: `path` empty or 32 digests, `siblings` exactly 32 words, every decode bounded by length and depth)
+- Modify: `clients/ua-rs` (the two `gov_router` typed rows and calldata builders; `tests/entries.rs`'s
+  `vector_pairs("gov_router")` count 63 → 65), `clients/scaas-sdk/tests/completeness.rs` (a `PLANNED` row for each
+  of the two pairs: their SDK entry points are L4's)
 - Modify: `smartcontracts/evm/test/gas/SdkGasRouter.t.sol`, `test/vectors/sdk_gas.json`,
   `clients/scaas-sdk/gas/reference.json` (by `generate.py`)
 - Test: `smartcontracts/evm/test/governance/GovRouterPoolExclude.t.sol`, `GovRouterTypehash.t.sol`,
@@ -404,7 +416,9 @@ Both ops, in one router release (controller calls 8, 14).
   test names two `SIGNED` entries with no `TYPED` row.
 - [ ] **Step 3: Implement** by `mtxSetAllowed`'s shape (`_uaCall`: the signed words and the call built apart).
 - [ ] **Step 4: Run** the same; PASS. G-default, G-size (the router's row old → new; **over 35,286 B: stop**), G-ck,
-  G-node, G-fmt; `reference.json` and `sdk_gas.json` regenerated with a row per op, chain profile and holder key
+  G-node, G-signers (`ua-rs`'s `table_both_ways("gov_router")` and the SDK's completeness test go red on the two new
+  pairs until their rows are there), G-fmt; `reference.json` and `sdk_gas.json` regenerated with a row per op, chain
+  profile and holder key
   class, each row labelled `router and stub target` in its `source`: a floor of the relayed call, never a quote for
   it. The relayed exclusion on a real token is measured where the token exists and replaces the row old (stub) →
   new: the PQZ op in Task 26 here, the Zether op in the Zether L2 plan's gas task.
@@ -441,8 +455,8 @@ PQZ kinds and for the Zether kinds.
 **Interfaces:**
 - Produces: `IFactoryToken.PqzPoolConfig`, `IFactoryToken.ZetherPoolConfig`, `ConfidentialConfig.pqzPool`,
   `.zetherPool`; errors `PoolConfigInvalid(uint8)`; on this tree `poolOn()` does not exist yet. **This commit is the
-  "struct's final shape" the public-wraps plan's Task B2 waits for**; B2 keeps the SDK's request naming and the
-  `AUDITOR_BLIND_TO_POOL` warning only (Prerequisites).
+  "struct's final shape" the public-wraps plan's Task B2 waits for**; B2 keeps the SDK's request naming, the
+  `AUDITOR_BLIND_TO_POOL` warning and the SDK's read of `poolOn()` (Prerequisites).
 
 - [ ] **Step 1: Write the failing tests** (kinds 0–5, 8–13): `test_fieldOrder` (the ABI encoding of a config with
   each field set equals the regenerated `create_config.json` rows); `test_allZeroPoolFields_accepted_everyKind`;
@@ -498,13 +512,15 @@ spec change; the room is found by rearranging.
 is moved); Modify `UARegistry.sol`, `UARegistryAuxLib.sol`, `UARegistryCoreLib.sol`, `UARegistryRegLib.sol`,
 `UAStore.sol`, `test/helpers/Catalogue.sol` and `test/v2/LinkClosure.t.sol` (the registry's closure gains the
 library), `size-baseline.json` (`_forms`: `UARegistryPayLib` `library`), the deploy scripts' registry link step
-(`script/DeployBase.sol`, `script/pqz/e2e.py`'s linked deploy and `test_e2e_linked.py`); Test
+(`script/DeployBase.sol`, `script/pqz/e2e.py`'s linked deploy and `test_e2e_linked.py`),
+`smartcontracts/evm/foundry.toml` (`fs_permissions`: one `read-write` row for `../vectors/ua`); Test
 `smartcontracts/evm/test/ua/UARegistryRoom.t.sol`.
 
 - [ ] **Step 1: Write the failing tests:** `test_registrationOf_bytesEqualPreSplit` (for a fixture of every
   registration form: single key, `msig`, `bls12381-multi`, with and without a PQZ key, the raw return data of
   `registrationOf` equals the bytes recorded from the tree before this task, `runs/` holds no copy: the test reads
-  `smartcontracts/vectors/ua/registration_of.json`, written once from the untouched branch by `REG_OF=1`);
+  `smartcontracts/vectors/ua/registration_of.json`, written once from the untouched branch by `REG_OF=1`, a plain
+  `forge test` at the default set in the work tree, not in a lane, so the file is not wiped by a lane's sync);
   `test_everySelector_unchanged` (the registry's ABI artifact against `selector_audit.json` and the six registration
   selectors, each still its old value at 25-0); `test_layoutUnchanged`; a gas pin per moved entry, old → new;
   `test_payLib_missingCode_refused` (the constructor's `UAConfig(0)` rule covers the fourth library).
@@ -545,7 +561,8 @@ library), `size-baseline.json` (`_forms`: `UARegistryPayLib` `library`), the dep
 **Files:** Modify `smartcontracts/evm/src/ua/IUARegistry.sol`, `UARegistry.sol` (declared forwarders only) and
 `UARegistryPayLib.sol` (the bodies),
 `test/v2/layout/` (the pointer list's row), `test/vectors/selector_audit.json`, `scaas-node/src/{typed,guard,abi}.rs`
-(the rows the equality tests read); Test `smartcontracts/evm/test/ua/PaymentKem.t.sol`.
+(the rows the equality tests read), `smartcontracts/evm/test/gas/SdkGasRegistry.t.sol`, `test/vectors/sdk_gas.json`,
+`clients/scaas-sdk/gas/reference.json` (by `generate.py`); Test `smartcontracts/evm/test/ua/PaymentKem.t.sol`.
 
 **Interfaces:** Produces `enum PaymentKemFamily { NONE, ZETHER_POOL, PQZ_POOL }`, `UAPaymentKemRecord` and its
 typehash, `PURPOSE_PAYMENT_KEM = keccak256("scaas.ua.purpose.payment-kem.v1")`, `setPaymentKemKey(bytes32 ua, uint8
@@ -559,20 +576,29 @@ family, uint64 version, IUARegistry.KemKey kem, IUARegistry.UASig sig)`, `paymen
   `test_zetherUA_andNonPqKind_publish` with `test_setKemKey_stillRefusesThem` (the `KemHolder` lift is for this
   record only); `test_versions_outOfOrder_sparse_writeOnce`; `test_msigSignature_40KB_storedAndReadWhole`;
   `test_latest_isLastPublished_notHighest`; `test_families_bitMask`; `test_chatKemSpace_untouched`;
-  `test_perFamilyVersions_independent`.
+  `test_perFamilyVersions_independent`. **Gas** (review X-13: the Zether L2 plan reads the family-1 row from the gas
+  files and the SDK derives the registration split from these rows; no other task measures them):
+  `test_gas_setPaymentKemKey_family1`, `test_gas_setPaymentKemKey_family2` in `SdkGasRegistry.t.sol`, regular and
+  state gas apart (ARCH-POS-33), per holder key class, the first version of a `(ua, family)` and a later one; their
+  rows in `sdk_gas.json` and `reference.json`, named `setPaymentKemKey/family1` and `/family2`.
 - [ ] **Steps 2–4:** red (`setPaymentKemKey` is not a member); implement ZAP-54 as written; G-default, G-size,
-  G-node-eq.
+  G-node-eq; `generate.py` and the SDK's gas tests through `scripts/capped` (the two rows present by name).
 - [ ] **Step 5: Mutants** (`POOL_TASK=25`): `pk-version-reusable` killed by
   `test_versions_outOfOrder_sparse_writeOnce`; `pk-family-zero-ok` and `pk-family-unlisted-ok` killed by
   `test_family0_and_unlisted_refused`; `pk-sig-not-stored` killed by `test_msigSignature_40KB_storedAndReadWhole`;
   `pk-latest-is-highest` killed by `test_latest_isLastPublished_notHighest`; `pk-purpose-chat` (signed under the chat
   purpose) killed by `test_writeChecks_inOrder`; `pk-families-share-versions` killed by
-  `test_perFamilyVersions_independent`.
+  `test_perFamilyVersions_independent`; `gas-row-family1-missing` (the family-1 row dropped from `sdk_gas.json`)
+  killed by `test_gas_setPaymentKemKey_family1`'s compare with the table.
 - [ ] **Step 6: Commit** `pool-shared T25a: registry payment KEM record, families 1 and 2`, the size rows old → new.
 
 **25b — `setPaymentRequest` and its views.**
 
-**Files:** as 25a; Test `smartcontracts/evm/test/ua/PaymentRequest.t.sol`.
+**Files:** as 25a (the gas files among them); `clients/clientkeys/src/payment-request.js` and
+`clients/clientkeys/scripts/ua-payment-vectors.mjs` (the typed rows' generator, with its `node --test` file),
+`smartcontracts/vectors/ua/payment_request.json` (generated: `UAPaymentRequestRecord`'s type string and typehash, and
+per family 1 and 2 a record with every optional field non-zero, its `hashStruct`, its digest under the registry's
+portable domain and a signature by a fixed test key); Test `smartcontracts/evm/test/ua/PaymentRequest.t.sol`.
 
 **Interfaces:** Produces `UAPaymentRequestRecord` and its typehash, `setPaymentRequest(…)` (selector `0x55904983`,
 pinned), `paymentRequestCount`, `paymentRequests` (`n ≤ 100`), `paymentRequestLatest`; event `UAPaymentRequestSet`;
@@ -581,10 +607,18 @@ the `UAPaymentRequest*` errors; the pinned layout a payer reads as storage words
 - [ ] **Step 1: Write the failing tests:** `test_setPaymentRequestSelectorIsPinned`,
   `test_UAPaymentRequestRecordTypehashIsPinned`; `test_requestChecks_inOrder` (a stale `seq` among them);
   `test_aK_32BytesFamily1_64BytesFamily2` (each other length refused); `test_latest_atCountZero` (`(0, 0, "", "")`);
-  `test_signature_65534B_refused_oneMemberFewer_accepted` (`SSTORE2WriteFailed`); `test_layoutRows`.
-- [ ] **Steps 2–4:** red (the selector is absent); implement; G-default, G-size, G-node-eq.
+  `test_signature_65534B_refused_oneMemberFewer_accepted` (`SSTORE2WriteFailed`); `test_layoutRows`;
+  **`test_requestDigest_rows`** (review A-25: Part S reads no L0 row, so without it the request digest has one
+  implementation; for each row of `payment_request.json`, both families, forge reproduces the typehash, the
+  `hashStruct` and the digest from the named fields, and `setPaymentRequest` accepts the row's signature and stores
+  the record; a row with one field changed and the old signature is `UAUnauthorized`); the `clientkeys` test of the
+  same rows; `test_gas_setPaymentRequest_family1`, `test_gas_setPaymentRequest_family2` (regular and state apart,
+  per holder key class) with their `sdk_gas.json` / `reference.json` rows.
+- [ ] **Steps 2–4:** red (`test_requestDigest_rows` first: the selector is absent, a compile error); implement;
+  G-default, G-size, G-node-eq, G-ck, `generate.py` and the SDK's gas tests.
 - [ ] **Step 5: Mutants:** `pr-seq-unchecked` and `pr-chain-unchecked` killed by `test_requestChecks_inOrder`;
-  `pr-length-any` killed by `test_aK_32BytesFamily1_64BytesFamily2`.
+  `pr-length-any` killed by `test_aK_32BytesFamily1_64BytesFamily2`; `pr-digest-field-swapped` (two fields of the
+  record hashed in the other order) and `pr-digest-omits-family` killed by `test_requestDigest_rows`.
 - [ ] **Step 6: Commit** `pool-shared T25b: registry published payment requests`.
 
 **25c — `paymentKems` at registration (six selectors and one topic move).**
@@ -604,7 +638,14 @@ commit: `scaas-node/src/{typed,guard,abi,indexer}.rs`, `test/vectors/selector_au
   `test_badEntry_revertsWholeRegistration` (a bad entry signature `UAUnauthorized`, a second entry for one family, an
   entry on a registry that lists no family `PaymentKemFamily`: nothing stored); `test_msig_classicalDominant_refused`
   with `test_msig_pqEligible_accepted`; `test_bls12381Multi_withEntry`; `test_frontRunWithoutEntries_repaired`;
-  `test_entriesOutsidePop`; `test_registrationOf_returnsEntriesEmpty`; the node's `PLAIN` (`REG`) rows and
+  `test_entriesOutsidePop`; `test_registrationOf_returnsEntriesEmpty`; **25-0's
+  `test_registrationOf_bytesEqualPreSplit` is replaced here** (the new dynamic member moves `registrationOf`'s head
+  and offsets, so the raw bytes cannot stay equal) by `test_registrationOf_oldFieldsEqualPreSplit` (every field of
+  the old shape, decoded from the new return data, equals the field decoded from the recorded row of
+  `registration_of.json`) and `test_registrationOf_newShape_pinned` (the raw return data of each fixture form in the
+  new shape, `paymentKems` empty, equals a new row `registration_of_v2.json` written once by `REG_OF=2` and read by
+  AuxLib's predecessor decode test); `aux-decode-drops-field`'s killer is `test_registrationOf_oldFieldsEqualPreSplit`
+  from this commit on; the node's `PLAIN` (`REG`) rows and
   `guard.rs` registry rule equal to the contract both ways; `registrationDigest` and `popMessage` of every existing
   vector row unchanged (`registration_blobs.json` does not move).
 - [ ] **Steps 2–4:** red (the selector pins hold the old values); implement; G-default, `forge test --isolate
@@ -626,13 +667,17 @@ the auto-split are L3 and L4.
   `src/pqz/pool/PqzPoolTypes.sol` and Task 3 edits `PqzStateLib.init`, so every forge directory runs at the four
   sets; `others test` contains the sensitive list; every creation pin moved at the four sets is in its task's
   commit), G-size, G-fmt, G-docs.
-- [ ] **Step 2:** the secret scan, then the push, as two steps, on the owner's word; then `gh workflow run ci.yml
-  --ref pool-shared -f full=ci-full` (ARCH-POS-32). Locally only what CI lacks: the anvil deploy of the node e2e
-  (`cd scaas-node && ../scripts/capped cargo test --test e2e -- --ignored`).
+- [ ] **Step 2:** locally only what CI lacks: the anvil deploy of the node e2e (`cd scaas-node && ../scripts/capped
+  cargo test --test e2e -- --ignored`).
 - [ ] **Step 3:** a `scaas-review` round (areas: contract, node, clients and vectors, cross-layer, cryptography,
-  adversarial), looped until no P0 – P2 is open; **UNAUDITED**.
-- [ ] **Step 4:** report to the owner; the pull request into `dev` and its merge are the owner's word. The merge
-  commit's SHA is written into Task 0's run file and is the Zether L2 plan's prerequisite.
+  adversarial), looped until no P0 – P2 is open, each fix a commit; **UNAUDITED**.
+- [ ] **Step 4: The matrix on CI, last** (the same order as Task 28, review A-32): after the last commit of Step 3,
+  the secret scan, then the push, as two steps, on the owner's word; then `gh workflow run ci.yml --ref pool-shared
+  -f full=ci-full` (ARCH-POS-32). Any commit after the dispatch restarts this step, and Step 1 where it touched a
+  contract.
+- [ ] **Step 5:** report to the owner only if `gh run view <run id> --json headSha,conclusion` shows `success` on
+  the branch's head; the pull request into `dev` and its merge are the owner's word. The merge commit's SHA is
+  written into Task 0's run file and is the Zether L2 plan's prerequisite.
 
 ---
 
@@ -666,6 +711,9 @@ plan. It measures before any pool logic exists, and it is where the group of eac
 
 **Files:** a throwaway branch `pqz-pool-l2-sketch` (never merged): the declarations of `P/IPqzPool.sol` and
 `P/PqzPoolTypes.sol` (every entry of §6, the twin, `poolExclude`, PQP-42's views, PQP-61's eight statement views);
+**on which kinds:** every entry and view on the four kinds, except `poolExclude`, declared on the regulated kinds 12
+and 13 only (PQP-37 is `CHAIN_DERIVED`, which PQP-2 refuses on kinds 4 / 5, and a plain kind has no bit 5 for its
+`BIT(5)` audit row); the sketch's `entries.json` rows follow that table;
 `P/PqzPoolLayer.sol` with one internal body per entry that calls a library function touching one storage word; the
 `entries.json` rows of the four kinds, regenerated by `gen_faces.py` once per candidate grouping. Create
 `runs/2026-12-05-pqz-pool-l2-size-sketch.txt` on the plan's branch.
@@ -904,7 +952,9 @@ Closes: PQP-109; §6's common checks and context word.
 **Files:** Create `P/PqzPoolStmtLib.sol` (the 192-byte header of PQP-40 and the dispatch),
 `T/PqzPoolEntriesFixture.t.sol`, `smartcontracts/vectors/pqz-pool/entries-fixture.schema.json`,
 `smartcontracts/vectors/pqz-pool/<set>/entries-fixture.json` and `entries.json` (written by the two steps of
-controller call 5); Modify `pqz-core/ffi/src/bin/pqz-pool-vectors.rs` (the stage `entries`: `test-hooks`-only code, and
+controller call 5); Modify `smartcontracts/evm/foundry.toml` (`fs_permissions`: one `read-write` row for
+`../vectors/pqz-pool`, as the rows of `../vectors/pqz` and `../vectors/factory`); Modify
+`pqz-core/ffi/src/bin/pqz-pool-vectors.rs` (the stage `entries`: `test-hooks`-only code, and
 the only file under `pqz-core/` this plan edits; **no file a gate step reads is edited**: not
 `smartcontracts/vectors/pqz/pqz_kat.py`, not a gate script, harness, `negative.json` or an L0 vector row; review
 R3-1); Modify `P/PqzPoolLayer.sol`,
@@ -923,12 +973,20 @@ check takes the id to compare), `Catalogue.closureLibs` (`PqzPoolStmtLib`); Test
   (`vm.expectCall`); `test_precompile_zeroWord_reverts` (`ProofRejected()`); `test_precompile_nonWordAnswer_reverts`;
   `test_offchain_neverCallsPrecompile`; `test_offchain_verdictWithPqzlId_reverts` and
   `test_op1Verdict_withPoolId_reverts` (`PqzVerdictMismatch(2)` both ways); `test_offchain_statementHashBound`,
-  `test_offchain_proofHashBound`; `test_precompileToken_nonEmptyVerdict_refusedAsOp1Does`.
+  `test_offchain_proofHashBound`; **`test_precompileToken_nonEmptyVerdict_ignoredAsOp1Does`** (a `PRECOMPILE` token
+  never reads
+  `pqzVerdict`, CTR-PQZ-29, as op 1's `test_precompile_ignoresPqzVerdict`: the valid row lands with an empty verdict
+  and with a populated one, to the same state; a rejected proof is `ProofRejected()` with a populated verdict too,
+  and no `requireAuthorized` call is made for the verdict, `vm.expectCall` count 0).
 - [ ] **Step 2: Run**; expected red: `_poolVerify` and the opTag constants do not exist (compile error).
 - [ ] **Step 3: Implement.**
 - [ ] **Step 3b: The entry-bound rows** (controller call 5). `FIXTURE=1 scripts/capped forge test --match-path
   'test/pqz/pool/PqzPoolEntriesFixture.t.sol'` in each lane writes that set's `entries-fixture.json` (the fixture
-  tokens exist from Task 7; the file holds no secret: test seeds and public words only); then `PQZ_SET=<set>
+  tokens exist from Task 7; the file holds no secret: test seeds and public words only). **The lane's file is
+  copied out before the next lane run** (`lanes.sh` syncs the work tree's vectors into the lane with `--delete`, so
+  a file written only in the lane is wiped, and the stage reads the work tree): `cp
+  scratchpad/lanes/<set>/smartcontracts/vectors/pqz-pool/<set>/entries-fixture.json
+  smartcontracts/vectors/pqz-pool/<set>/` from the repo root, for each of the three pool sets; then `PQZ_SET=<set>
   scripts/capped cargo run --manifest-path pqz-core/ffi/Cargo.toml --release --offline -j2 --no-default-features
   --features pqzl-rust,set-<set>,prove,test-hooks --bin pqz-pool-vectors -- entries`, then the same with `--check`
   (byte-identical regeneration; `STALE_INPUT` if the fixture moved). `test_fixtureFile_equalsTokens` re-derives every
@@ -952,14 +1010,18 @@ check takes the id to compare), `Catalogue.closureLibs` (`PqzPoolStmtLib`); Test
   token word) killed by the stage's test `entries_two_tokens_two_statements` (the same scripted call on two fixture
   tokens gives two statements that differ in the header's `token` word and in `ctx`, and each equals the builder's
   for its own token) and by the forge `test_fixtureRow_headerIsTokens` (in `PqzPoolEntriesFixture.t.sol`: the
-  header words `proofSystemId`, `chainId`, `token`, `chainUid` of the first row of each fixture token equal that
-  live token's `poolPsid()`, chain id, address and `chainUid`, built by this task's `header`);
+  header words `proofSystemId`, `chainId`, `token`, `chainUid` of the first **pool-op** row (ops 8–12, 14) of each
+  fixture token equal that live token's `poolPsid()`, chain id, address and `chainUid`, built by this task's
+  `header`; a step-1 row is an op-1 statement and is checked against the token's own id, its PQZL or PQZH value id,
+  PQP-61, never `poolPsid()`);
   `entries-schema-unchecked` killed by `entries_refuses_schema_violation`.
 - [ ] **Step 4: Run** G-pool, G-kinds (op 1's verdict path and its pins unchanged, or old → new), G-size.
 - [ ] **Step 5: Mutants** (`POOL_TASK=9`): `verify-answer-nonzero-accepted` killed by
   `test_precompile_nonWordAnswer_reverts`; `verdict-id-is-pqzl` killed by `test_offchain_verdictWithPqzlId_reverts`;
   `verdict-skips-proof-hash` killed by `test_offchain_proofHashBound`; `offchain-also-calls-precompile` killed by
-  `test_offchain_neverCallsPrecompile`; `optag-ignores-U` killed by `test_opTags_rows`.
+  `test_offchain_neverCallsPrecompile`; `optag-ignores-U` killed by `test_opTags_rows`; `precompile-token-reads-verdict`
+  (a populated verdict
+  checked, or refused, on a `PRECOMPILE` token) killed by `test_precompileToken_nonEmptyVerdict_ignoredAsOp1Does`.
 - [ ] **Step 6: Commit** `pqz-pool L2 T9: pool proofs by the precompile or the verdict (PQP-60, PQP-61)`.
 
 Closes: PQP-60; PQP-61 (the verdict's id and hashes; no verifier fee on pool entries but step 1).
@@ -973,7 +1035,11 @@ group, faces and modules regenerated), `nonReentrant`, checks before effects, re
 internal function of `PqzPoolLayer` calling a library. Each statement view is tested **byte for byte** against its
 `entries.json` rows per variant (`test_<view>_rows`); each proof-carrying positive replays the row through the
 stand-in, and its first negative, **`test_changedInput_proofRejected`**, is the same call with one statement input
-changed (`ProofRejected()`). `PAUSE` behaviour per §6 is one test per entry. Each task also moves what "Gate recipes"
+changed (`ProofRejected()`). **On a signed entry** (step 1's `pqzAuth`, the ragequit's `poolAuth` over `proofHash`)
+the signature is checked before the proof, so the changed input, or a mutated proof, is **signed again by the
+fixture holder** and then answers `ProofRejected()`; the replay under the old signature is its own row
+(`test_changedInput_oldSignature_authRejected`, `AuthRejected()`). `PAUSE` behaviour per §6 is one test per entry. Each
+task also moves what "Gate recipes"
 lists: the `selector_audit.json` row of each entry it adds, with the node rows the equality tests read, and
 `closureLibs` for a library it links first. After each: G-pool, G-kinds, G-node-eq, G-size; **a face, module or
 library over its line stops the task.** "Red" in a Step 2 below is always the named compile error: the task's entry
@@ -981,7 +1047,9 @@ is not a member of `IPqzPool`.
 
 ### Task 10: Hidden deposit, step 1 (PQP-20)
 
-**Files:** Create `P/PqzPoolDepositLib.sol`; Modify `P/PqzPoolLayer.sol`, `Catalogue.closureLibs`,
+**Files:** Create `P/PqzPoolDepositLib.sol`; Modify `P/PqzPoolLayer.sol`, `Catalogue.closureLibs`, the kinds'
+`_mtxSelectorsBody()` and `_uaAllowed` (the row of step 1's direct overload, as op 1's: the twin's inner self-call
+is refused without it, `UAMetaTxBase`'s `_uaAllowed(f.sel)`),
 `smartcontracts/vectors/typed/typed_ops.json` (the `UAPqzPoolDepositHidden` row, by `clientkeys`),
 `P/PqzPoolStmtLib.sol`, `src/pqz/PqzLayer.sol`,
 `PqzCore.sol`, `PqzTransferLib.sol` (the sink as op 1's receiver; the folded `memoHash`; the absent `O_t`; the
@@ -994,7 +1062,11 @@ reserved-id refusals on op 1, op 7, `mtxShield`); Test `T/PqzPoolDepositHidden.t
   proof, UASig pqzAuth, bytes accHint, PqzSignedVerdict pqzVerdict)` and its `UAEnvelope` twin;
   `poolDepositHiddenStatement(t, commitment, delivery, binding) → bytes`; `sinkCredit[n]`; the deposit record; event
   `PoolDepositPending(n, depositor, entryRef)`; errors `PoolSinkRequired()`, `PoolSinkReserved()`,
-  `PoolDepositsFull()`, `DeliveryMalformed()`, `PoolNotAdmitted(bytes32)`.
+  `PoolDepositsFull()`, `DeliveryMalformed()`, `PoolNotAdmitted(bytes32)`. `PqzPoolDelivery`'s third member is
+  **`sealedNote`**
+  (`struct PqzPoolDelivery { uint8 kemScheme; bytes kemCt; bytes sealedNote; bytes creatorMemo; }`, PQP-81 as renamed
+  2026-12-06: `sealed` is a reserved word of Solidity), one name in the type string `D`, the ABI, the node's JSON and
+  the vectors.
 
 - [ ] **Step 1: Write the failing tests:** `test_statement_rows_perClass` (`R_TX`, `R_TX0`, `R_TXS`, PQZH op 1);
   `test_foldedMemoHash_rows` (empty and populated delivery); `test_toNotSink_reverts`; `test_lands_recordsAndEvent`
@@ -1038,8 +1110,12 @@ Closes: PQP-20; PQP-5 (sink records, reserved ids on op 1, op 7, `mtxShield`); P
   `poolNoteInStatement(PqzPoolNoteIn) → bytes`; the completion log; event `PoolDeposited(depositNo, leafIndex,
   leaf)`; errors `PoolCreditUnknown(uint64)`, `PoolCreditConsumed(uint64)`.
 
-- [ ] **Step 1: Write the failing tests:** `test_statement_rows`; `test_statement_fromState_onlyLeafFromCalldata`
-  (a record field changed by `vm.store` moves the statement; no calldata field but `leaf` does);
+- [ ] **Step 1: Write the failing tests:** `test_statement_rows`; `test_statementBody_fromState_onlyLeafFromCalldata`
+  (the statement **body**, past the 192-byte header: a record field changed by `vm.store` moves it, and of the
+  calldata only `leaf` does; the header's `ctx` word is the `hashStruct` of the whole `PqzPoolNoteIn`, so `depositNo`
+  and `validUntilBlock` move the statement at offset 160); **`test_ctx_bindsValidUntilBlock`** (the same call with
+  only `validUntilBlock` changed: another `ctx` word in `poolNoteInStatement`, and the old proof is
+  `ProofRejected()`; the unchanged call lands as its control) and `test_ctx_bindsDepositNo` (likewise);
   `test_lands_insertsLeaf_setsStatus2_logsCompletion`; `test_reservedReleased`; `test_unknownCredit`,
   `test_publicDepositNo_refused` (`source = 2`), `test_consumedTwice`; `test_anyoneMaySend`;
   `test_openUnderPauseAndFreeze`; `test_expiredAttempt_freshProofLands`; `test_completionLog_packsEightPerSlot`;
@@ -1047,7 +1123,9 @@ Closes: PQP-20; PQP-5 (sink records, reserved ids on op 1, op 7, `mtxShield`); P
 - [ ] **Steps 2–4:** red (`mtxPoolDepositComplete` is not a member); implement; G-pool, G-kinds, G-node-eq, G-size.
 - [ ] **Step 5: Mutants** (`POOL_TASK=11`): `step2-leaf-unbound-to-proof` killed by
   `test_changedInput_proofRejected`; `step2-commitment-from-calldata` killed by
-  `test_statement_fromState_onlyLeafFromCalldata`; `step2-consumed-not-set` killed by `test_consumedTwice`;
+  `test_statementBody_fromState_onlyLeafFromCalldata`; `step2-ctx-omits-deadline` (`validUntilBlock` left out of the
+  hashed struct) killed by `test_ctx_bindsValidUntilBlock`; `step2-ctx-omits-depositNo` killed by
+  `test_ctx_bindsDepositNo`; `step2-consumed-not-set` killed by `test_consumedTwice`;
   `step2-reserved-not-released` killed by `test_reservedReleased`; `step2-accepts-source-2` killed by
   `test_publicDepositNo_refused`; `step2-completion-not-logged` killed by
   `test_lands_insertsLeaf_setsStatus2_logsCompletion`.
@@ -1284,7 +1362,9 @@ Closes: PQP-30; PQP-32 and PQP-33 (the ragequit's part).
 - Consumes: op 9's `A1` rows; `hash-*.json`; Task 2's router and its constants; `GovernanceUse.use`,
   `_holderOnChain` (as `freeze`); CTR-GOV-34's relayed vectors in `typed_ops.json`.
 - Produces: `PqzPoolTree.assocInsertFrontier`, `assocWriteNode` / `nodeAt(uint8 h, uint32 i)`, `assocExclude`;
-  `poolExclude(uint64 depositNo, bytes32 ref, PqzPoolDigest[] path, bytes32 chainUid_)`; `assocEpoch`, the
+  `poolExclude(uint64 depositNo, bytes32 ref, PqzPoolDigest[] path, bytes32 chainUid_)`, **declared on kinds 12 and
+  13 only** (its `entries.json` rows for `NormalPqzRegulatedToken` and `WrappedPqzRegulatedToken`; none for kinds 4
+  / 5, where `CHAIN_DERIVED` cannot be created and bit 5 does not exist); `assocEpoch`, the
   association ring; event `PoolExcluded(depositNo, ref)`; errors `PoolAlreadyExcluded()`, `PoolPathMismatch()`.
 
 - [ ] **Step 1: Write the failing tests.** Tree: `test_step1Inserts_whereAssocStep1` (the frontier, in `depositNo`
@@ -1299,7 +1379,9 @@ Closes: PQP-30; PQP-32 and PQP-33 (the ragequit's part).
   `test_effects_leafInTree` (leaf `0^8`, root recomputed, `assocEpoch + 1`, the window restarted, every earlier
   root void); **`test_status1Record_flagOnly`** (root and epoch unchanged; its step 2 inserts no association leaf);
   **`test_exclusionThenInserts_againstFullRecompute`**; `test_noReadmissionEntry`;
-  `test_checksNeitherPauseNorFreezeState`; `test_tokenWithoutFreeze_hasNoExclusion`. Router:
+  `test_checksNeitherPauseNorFreezeState`; `test_tokenWithoutFreeze_hasNoExclusion`;
+  `test_plainFaces_haveNoPoolExclude` (the selector is absent from the ABI artifacts of kinds 4 and 5 and present
+  on kinds 12 and 13). Router:
   `test_selectorEqualsRoutersConstant`,
   `test_digestTypehashEqualsRouters`; **`test_relayedVectorDigestAndDecode`** (the `mtxPqzPoolExclude` row of
   `typed_ops.json`, made in Part S for a stub target with its own `depositNo`, `ref` and path: the merged router
@@ -1430,14 +1512,17 @@ Closes: PQP-42; PQP-39 (no entry, no selector).
 The rows themselves landed with each entry (Tasks 10 … 19, controller call 10); this task holds the whole table's
 checks, both ways, and what no single entry owns.
 
-**Files:** Modify the kinds' `_mtxSelectorsBody()` and `_uaAllowed` (step 1's direct overload only), the batch
-refusal; `smartcontracts/evm/test/vectors/selector_audit.json` and `scaas-node/src/{typed,guard}.rs` (whatever the
+**Files:** Modify the batch refusal (step 1's direct overload joined `_mtxSelectorsBody()` and `_uaAllowed` in
+Task 10; this task only tests that it is the one pool selector there);
+`smartcontracts/evm/test/vectors/selector_audit.json` and `scaas-node/src/{typed,guard}.rs` (whatever the
 both-ways tests still find); Test `T/PqzPoolRelay.t.sol`, `test/governance/SelectorAudit.t.sol`, the node's
 `guard::tests::allow_lists_equal_the_selector_audit_both_directions` and its PQZ-kind test.
 
 - [ ] **Step 1: Write the failing tests:** `test_table_matchesSelectorAudit_bothWays` (PQP-124's table against the
   JSON in its classes `SIGNED`, `PERMISSIONLESS(reason)`, `BIT(5)`; a selector on a face and not in the table
   fails, and the reverse); `test_onlyStep1DirectOverload_onMtxSelectors`; `test_poolExclude_onNoList`;
+  `test_everyEntryDeclaredOnItsKinds` (a per-kind table: every pool entry and view on the four kinds, `poolExclude`
+  on kinds 12 and 13 only; each ABI artifact against it, both ways);
   `test_noPoolSelector_batchable` (`mtxBatch` and `uaBatch`, every pool selector, `MtxNotBatchable`);
   `test_unsignedEntries_notReachableByGenericSelfCall`; `test_step1Twin_feeZeroRelays`;
   `test_boundRelayer_isMsgSender`. Node: a `guard.rs` test `pool_entries_equal_pqp124_table` (per PQZ kind, every
@@ -1451,7 +1536,8 @@ both-ways tests still find); Test `T/PqzPoolRelay.t.sol`, `test/governance/Selec
   `audit-row-missing` (a JSON row deleted) killed by `test_table_matchesSelectorAudit_bothWays`;
   `node-pool-row-missing` (a `guard.rs` rule deleted) killed by
   `allow_lists_equal_the_selector_audit_both_directions`; `node-pool-row-wrong-class` killed by
-  `pool_entries_equal_pqp124_table`.
+  `pool_entries_equal_pqp124_table`; `exclude-declared-on-plain-kind` (an `entries.json` row for kind 4) killed by
+  `test_everyEntryDeclaredOnItsKinds`.
 - [ ] **Step 6: Commit** `pqz-pool L2 T22: pool relay paths and allow-lists (PQP-124)`.
 
 Closes: PQP-124 (the contract's columns, `selector_audit.json` and the node rows its equality tests read; the job
@@ -1483,10 +1569,15 @@ Closes: PQP-9's accounting paragraph.
 
 **Files:** Test `T/PqzPoolOffchain.t.sol`, `T/PqzPoolOpening.t.sol` (on `test/pqz/helpers/PqzOffchainBase.sol`).
 
-- [ ] **Step 1: Write the failing tests:** every proof-carrying entry on an `OFFCHAIN` `CUSTOM` token with a signed
+- [ ] **Step 1: Write the failing tests:** every **pool-op** entry (ops 8–12 and 14: step 2, the public withdraw,
+  step A, step B, the link, the ragequit; **not step 1 and not the merged form**) on an `OFFCHAIN` `CUSTOM` token
+  with a signed
   verdict (an EOA verifier and an `mldsa65` one): lands, and is refused without a verdict
   (`test_<entry>_withoutVerdict_refused`), with a verdict over
-  another statement, over another proof, under the token's PQZL id; `test_ragequit_needsVerdict` (PQP-60: no verdict,
+  another statement, over another proof, under the token's PQZL id; **step 1** apart
+  (`test_step1_offchain_ownId`: it lands under the token's own id and is refused under `poolPsid`,
+  `PqzVerdictMismatch(2)`, PQP-61); **the merged entry** apart (`test_offchain_mergedEntry_refusedByForm`:
+  `PoolWithdrawForm(2)`, whatever the verdict); `test_ragequit_needsVerdict` (PQP-60: no verdict,
   nothing leaves); `test_offchainForm_isTwoStep`; `test_stepB_quorumRaisedAfterStepA_waits` (the record kept; lands
   when a fitting quorum is set again); opening token: step 1's absent `O_t`, the payouts' `openingTo` /
   `openingAuditor` and `openingsHash` on the merged form, step B (`test_stepB_openingsHash_openingToken`) and the hidden
@@ -1512,8 +1603,12 @@ delivery's lengths only (PQP-81) and reads no registry record.
 
 ### Task 26: Gas pins and gas rows (§10, PQP-120)
 
-No timing. Forge gas under `isolate = true` is deterministic and is what a pin holds; the stand-in burns the
-calibrated price of each `(op, id, stmtLen)` row (Task 0's schedule), so a pin includes the precompile.
+No timing. Forge gas under `isolate = true` is deterministic and is what a pin holds; the stand-in charges each
+`(op, id, stmtLen)` row by `RowBurner`'s formula (controller call 4: the calibrated row of Task 0's schedule `+ 3 ·
+⌈len(input) / 32⌉`), so a pin includes the precompile as the chain charges it. The stand-in's own lookup (hashing
+the input, reading the accept set) is not the chain's cost: it is measured once (`test_standIn_lookupOverhead`, the
+same call against a bare `RowBurner`) and stated beside the pins in the run file, and each pin is taken with the
+bare `RowBurner` etched for the measured call.
 
 **Files:** Create `T/PqzPoolGas.t.sol`; Modify `smartcontracts/evm/test/gas/SdkGasConfPqz.t.sol`,
 `test/vectors/sdk_gas.json`, `clients/scaas-sdk/gas/reference.json` (by `generate.py`), `script/pqz/gas-inputs.py`
@@ -1556,7 +1651,10 @@ Closes: §10's pins; PQP-120's gas rows; PQP-3's headroom condition, measured.
   `test_deployBook_holdsSinkPointer_perChainAndSet`; `test_deployHelper_refusesWrongPointer` (a pointer whose data's
   hash differs from the expansion is not written); `test_publishOrder_refusedBeforeSchedule` (the script checks
   that op 13 answers `POOL_SELFTEST` at the head block and that the pointer is stored, before the approval: PQP-120,
-  PWR-16; the one guard, controller call 15).
+  PWR-16; the one guard, controller call 15). **The release these scripts make of kind 5 is a local test release**
+  (anvil, the local Nethermind copy): the public-wraps spec puts the hook in the first pool release of kinds 3 and
+  5, so its publication on a shared chain waits for the public-wraps plan's B4 (the spec's "Build when"); no step
+  of this plan publishes a pool release of kind 5 to a shared chain.
 - [ ] **Step 2–3:** red; implement: deploy and link the libraries; store the sink key once per chain and set by
   SSTORE2; check each kind's creation (regular + state) against the block (**does not fit: stop**); Blockscout
   verification of every deployed contract, the libraries included.
@@ -1577,38 +1675,53 @@ Closes: §10's pins; PQP-120's gas rows; PQP-3's headroom condition, measured.
 Closes: PQP-4 (the `LinkClosure` pins); PQP-120 (the contract's parts: the catalogue release, the deploy scripts,
 the size-gate rows, the publish order).
 
-### Task 28: The round end: the matrix on CI, the deploy e2e, the gas rows
+### Task 28: The round end: the deploy e2e, the gas rows, the review, then the matrix on CI
 
-- [ ] **Step 1: The local final matrix:** `smartcontracts/evm/script/pqz/at-set.sh --clean n2304-kmax4096 test`,
-  then `smartcontracts/evm/script/pqz/at-set.sh --clean others test` (a PQZ change: every forge directory at the
-  four sets), G-size, G-fmt, G-docs, `python3 scripts/test_docs_check.py`.
-- [ ] **Step 2: The secret scan, then the push, as two steps** (AGENTS.md "Security"), on the owner's word; then
-  the round's matrix on CI ([ARCH-POS-32](../../decisions.md#ARCH-POS-32)): `gh workflow run ci.yml --ref
-  pqz-pool-l2 -f full=ci-full` at the final commit. A red caused by the runner is rerun; any other red is fixed and
-  the matrix dispatched again on the new final commit.
-- [ ] **Step 3: The deploy e2e on the local Nethermind copy** (`pqz-core/nethermind/chain/copy.sh`, the plugin with
+The order matters (review A-32): everything that makes a commit comes first; the CI matrix runs last, on the head
+the report names.
+
+- [ ] **Step 1: What CI does not hold, locally** (ARCH-POS-32; the forge directories at the four sets, the size
+  gate, the format and docs checks are `ci-full`'s and are not run twice): `smartcontracts/evm/script/pqz/at-set.sh
+  --clean others modules` (CI's non-default cells run `test --no-match-path 'test/modules/*'`: the `modules` scope,
+  with its pre-split side built at each set, is local, as at S-end); the opt-in anvil tests; the deploy e2e of
+  Step 2.
+- [ ] **Step 2: The deploy e2e on the local Nethermind copy** (`pqz-core/nethermind/chain/copy.sh`, the plugin with
   ops 8–14 and the calibrated schedule; Docker with `--memory`): deploy by the scripts of Task 27, then with **real
-  proofs** from `pqz_prove` over the statements the token's views return, on a `PRECOMPILE` token of the design set:
-  creation with `DEFAULT` (`poolOn()` true),
-  step 1 and step 2, a public deposit, a public withdraw, the merged hidden withdraw, a ragequit of each payout;
-  on a `CUSTOM` kind 13 token: `CHAIN_DERIVED` with the link, step A, the link, step B, an exclusion direct and
-  through the router, the excluded depositor's ragequit; on an `OFFCHAIN` token with a test verifier UA: one
-  deposit, withdraw and ragequit. **Negatives on the real verifier**, each beside its positive. Through the token: one
-  named byte mutation of the entry's own proof and one of a statement input, per op (`ProofRejected()`). Sent to the
-  precompile directly (an `eth_call` with `op ‖ statement ‖ proof`; L0's rows are bound to L0's statements, which no
-  token builds): one row of `cheat.json` per op and `forced.json`'s row answer `…00`, and the `proofs/` positive of
-  the same op answers `…01`. A chain
-  without the pool rows: `DEFAULT` accepted with `poolOn()` false, `CUSTOM` refused. Progress lines per step
-  (`ok N/M`, `FAIL`), addresses and transaction hashes only, full output in a git-ignored log.
-- [ ] **Step 4: The gas rows from the receipts:** regular and state gas per entry of step 3 beside Task 26's pin
+  proofs** from `pqz_prove` over the statements the token's views return.
+  - **A `PRECOMPILE` kind 4 token created with `DEFAULT`, design set:** `poolOn()` true; step 1 and step 2; the
+    merged hidden withdraw; a ragequit of each payout; **a public deposit is the named refusal**
+    `PoolDenomination(d)` (the defaults have no denominations, PQP-2, PQP-24).
+  - **A `PRECOMPILE` kind 4 token created with `CUSTOM` and one denomination** (every other field the default): a
+    public deposit, then a public withdraw of its note (review A-28).
+  - **A `CUSTOM` kind 13 token, `CHAIN_DERIVED` with the link:** step 1 and step 2, step A, the link, step B, an
+    exclusion direct and through the router, the excluded depositor's ragequit.
+  - **An `OFFCHAIN` token with a test verifier UA:** one deposit, withdraw and ragequit.
+  - **Negatives on the real verifier; a negative counts only after its positive answered.** Through the token, per
+    op: one named byte mutation of the entry's own proof and one of a statement input, each `ProofRejected()`. On a
+    signed entry (step 1, the ragequit) the mutated call is **signed again by the fixture holder** first; the same
+    mutation under the old signature is its own row and answers `AuthRejected()` (review A-30). Sent to the
+    precompile directly, an `eth_call` whose input is the wire form `u8(op) ‖ be4(len(statement)) ‖ statement ‖
+    proof` (CTR-PQZ's frame, `pq-zero-knowledge.md` §9.1; review A-29): first the `proofs/` positive of the op, which
+    must answer `…01`; only then one row of `cheat.json` per op and `forced.json`'s row, each `…00` (L0's rows are
+    bound to L0's statements, which no token builds).
+  - **A chain without the pool rows:** `DEFAULT` accepted with `poolOn()` false, `CUSTOM` refused.
+  Progress lines per step (`ok N/M`, `FAIL`), addresses and transaction hashes only, full output in a git-ignored
+  log.
+- [ ] **Step 3: The gas rows from the receipts:** regular and state gas per entry of Step 2 beside Task 26's pin
   (the Nethermind figure is the chain's; forge skips EIP-7825, Nethermind enforces it); a receipt over its pin's
   quote is a finding. Commit `runs/2026-12-05-pqz-pool-l2-e2e-summary.txt` (`step | commit | rc | counts`) and the
   measured rows into the release data.
-- [ ] **Step 5: Review:** a `scaas-review` round over the branch (one area per layer touched: the contract and the node
-  rows; a cross-layer, a cryptography and an adversarial area, ARCH-POS-22), looped until no P0 – P2
-  is open. The code stays **UNAUDITED** until an AI audit round covers it at its commit (ARCH-POS-14).
-- [ ] **Step 6:** report the branch, its final SHA, the CI run and the e2e summary to the owner. No merge and no
-  pull request without the owner's word.
+- [ ] **Step 4: Review:** a `scaas-review` round over the branch (one area per layer touched: the contract and the
+  node rows; a cross-layer, a cryptography and an adversarial area, ARCH-POS-22), looped until no P0 – P2 is open;
+  each fix is a commit. The code stays **UNAUDITED** until an AI audit round covers it at its commit (ARCH-POS-14).
+- [ ] **Step 5: The matrix on CI, last, on the final tree** ([ARCH-POS-32](../../decisions.md#ARCH-POS-32)): after
+  the last commit of Steps 2–4, the secret scan, then the push, as two steps (AGENTS.md "Security"), on the owner's
+  word; then `gh workflow run ci.yml --ref pqz-pool-l2 -f full=ci-full`. A red caused by the runner is rerun; any
+  other red is fixed, and **any commit after the dispatch restarts this step** (and Step 1's `modules` run where the
+  fix touched a contract).
+- [ ] **Step 6: Report** the branch, its head SHA, the CI run and the e2e summary to the owner, **only if** `gh run
+  view <run id> --json headSha,conclusion` shows `conclusion = success` and `headSha` equal to `git rev-parse HEAD`
+  of the branch; otherwise back to Step 5. No merge and no pull request without the owner's word.
 
 Closes: PQP-120 (the measured rows, the e2e); PQP-119 (the forge and chain readers of every pool row); the
 round-end matrix.
@@ -1643,7 +1756,7 @@ round-end matrix.
 | PQP-91 … PQP-93, PQP-96 … PQP-105, PQP-116 … PQP-118 | the SDK's create-token and registration builders' byte moves (Tasks 3, 25) | L4, the SDK |
 | PQP-121 … PQP-123, PQP-125 | nothing | L5 – L7 |
 | PQP-108 | nothing | other families: PLANNED, each in its own PQZ round |
-| PWR-1, PWR-2 | the PQZ half, as PQP-1 and PQP-2 (Tasks 3, 6, 7); the node's `mode: missing` refusal (Task 3) | the SDK's request naming and `AUDITOR_BLIND_TO_POOL`: public-wraps B2 |
+| PWR-1, PWR-2 | the PQZ half, as PQP-1 and PQP-2 (Tasks 3, 6, 7); the node's `mode: missing` refusal (Task 3) | the SDK's request naming, `AUDITOR_BLIND_TO_POOL` and the SDK's read of `poolOn()`: public-wraps B2 |
 | PWR-16 | the deploy script's publish-order check for kinds 4 / 5 (Task 27) | its vectors (`public_wraps.json`, `public_wrap_config.json`) and the kind 3 side: the public-wraps plan |
 | PWR-3 … PWR-15, PWR-17 … PWR-19 | nothing | the public-wraps plan; it waits for this release (PWR-11) |
 | ZAP-1 | the field `zetherPool`, its struct and its rules on a release that builds no Zether pool, on every kind (Task 3) | the Zether pool's resolution and `poolOn()`: the Zether L2 plan |
@@ -1758,7 +1871,7 @@ task follows the spec as it now reads.
 | # | Kind | Answer | Where | Tasks |
 |---|---|---|---|---|
 | 1 | (c) | Ruled (owner 2026-12-06): Task 1's sketch and stop is accepted as the measurement the overview's §2 asks for before a plan | [ARCH-POS-31](../../decisions.md#ARCH-POS-31) Change of 2026-12-06 (owner); overview §2 | 1 |
-| 2 | (c) | This plan moves both pool fields of `ConfidentialConfig` in every layer, in Task 3's one commit (owner 2026-12-05: the shared pieces are built by the PQZ contract layer first). The public-wraps plan's B1 is left with its tests on the built release and B2 with the SDK's request naming and warning only (the node's `mode: missing` refusal lands in Task 3; review X-7); B2 waits for Task 3's commit; that plan is edited on its own branch | [ARCH-POS-31](../../decisions.md#ARCH-POS-31) Change of 2026-12-05; [PQP-1](../specs/2026-11-30-pqz-anonymity-contract.md#PQP-1) | 3 |
+| 2 | (c) | This plan moves both pool fields of `ConfidentialConfig` in every layer, in Task 3's one commit (owner 2026-12-05: the shared pieces are built by the PQZ contract layer first). The public-wraps plan's B1 is left with its tests on the built release and B2 with the SDK's request naming, the warning and the SDK's read of `poolOn()` (the node's `mode: missing` refusal lands in Task 3; review X-7); B2 waits for Task 3's commit; that plan is edited on its own branch | [ARCH-POS-31](../../decisions.md#ARCH-POS-31) Change of 2026-12-05; [PQP-1](../specs/2026-11-30-pqz-anonymity-contract.md#PQP-1) | 3 |
 | 3 | (c) | This plan builds all three: both pool fields (Task 3), the router release with both exclusion ops (Task 2) and the payment KEM record (Task 25). The Zether L2 plan consumes them. "If it is not in `dev` at Task 0" no longer decides who builds. They are Part S: their own branch, gate and merge ahead of Task 0, and that merge is the Zether plan's prerequisite (review X-1) | the same Change | 2, 3, 25 |
 | 4 | (a) | One read of `HAS_POOL`; the ids are not compared. "A release without the pool ids" is the release that carries the field without building the pool | [PQP-2](../specs/2026-11-30-pqz-anonymity-contract.md#PQP-2) | 6 |
 | 5 | (a) | `ConfigFieldForOtherKind(4)` in every case: the number is `TokenConfig`'s group, and 4 is `conf` | [PQP-1](../specs/2026-11-30-pqz-anonymity-contract.md#PQP-1) | 3, 6 |
