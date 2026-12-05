@@ -67,6 +67,18 @@ TASKS = {
             TR0,
             "BAD  pool: a write that touches no pool row runs no hash check",
         ),
+        (
+            "gs-pool-check-all-sets",
+            [
+                (
+                    GS,
+                    '        if all(gen_pool_hash.main(["--check", "--set", s]) == 0 for s in names):',
+                    '        if gen_pool_hash.main(["--check"]) == 0:',
+                )
+            ],
+            TR0,
+            "BAD  pool: a single-set --check covers no set it was not asked for",
+        ),
     ],
     "1": [
         (

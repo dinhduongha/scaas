@@ -428,6 +428,14 @@ def main():
         "gen_pool_hash.py --check failed",
     )
     case("pool: a write that touches no pool row runs no hash check", nothing, no_hash_check_on_plain_write, 0)
+    # controller call 29: a single-set run checks that set's hash outputs only (S's output edited, S2 checked)
+    case(
+        "pool: a single-set --check covers no set it was not asked for",
+        pool_edit,
+        lambda t: gen(t, S2, "--check"),
+        0,
+        rf"gen_pool_hash.py --check: {S2}: every output",
+    )
     print(f"test_gen_set: {'FAIL ' + str(len(BAD)) if BAD else 'ok'}")
     return 1 if BAD else 0
 

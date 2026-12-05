@@ -1490,11 +1490,12 @@ def main(argv):
     check_ids()
     # the pool ids' digest rows read the hash generator's outputs: its --check first (PQP-51), under --check and on a
     # write of pool rows (a pool label's row added or changed, computed from the committed outputs); no other write
-    # runs it (controller call 28). A refused check writes nothing.
+    # runs it (controller call 28). Only the sets processed are checked, --all all four (controller call 29). A refused
+    # check writes nothing.
     import gen_pool_hash
 
     def pool_check():
-        if gen_pool_hash.main(["--check"]) == 0:
+        if all(gen_pool_hash.main(["--check", "--set", s]) == 0 for s in names):
             return True
         print("gen_set.py: gen_pool_hash.py --check failed: the pool hash outputs are not the generator's")
         return False

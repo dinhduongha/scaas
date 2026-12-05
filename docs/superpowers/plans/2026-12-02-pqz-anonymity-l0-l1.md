@@ -377,6 +377,13 @@ in `dev` (it is: PR #66), and is done before Task 6. It is written as tasks in [
     `id-digests.json` or would change one (the rows are computed from the committed hash outputs, which costs no
     regeneration, and compared with the table first). The 60 s hang bound of `test_gen_set.py` is not raised. Task R0
     holds a control for each of the two cases.
+29. **(Task R0; 2026-12-06, after R0's first runs)** `gen_set.py` checks the pool hash outputs only of the sets it
+    processes (`gen_pool_hash.py --check --set <s>` for each); `--all` still checks all four. Why: one hash check over
+    the four sets took 38 s, so a one-set `--check` in a control copy took 55 s, at the 60 s bound under host load
+    (observed, not a calibration). The bound stays 60 s, every control stays; one more control (a one-set `--check`
+    with another set's hash output edited passes and names only its own set) and its mutant `gs-pool-check-all-sets`.
+30. **(Task 4a; 2026-12-06)** The `set.toml` key of `PqzSet.POOL_MERGED_WITHDRAW` is `pool_merged_withdraw` (the spec
+    names no key).
 
 ---
 
