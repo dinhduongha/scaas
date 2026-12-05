@@ -156,8 +156,8 @@ Supplementary notes beside the specs above; plans and scope questions rather tha
     2026-12-05); a survey per family round decides what fits.
   - Nested `msig` beyond EVM needs a plan.
 - **L3 signers.**
-  - The pools' L3 specs cover `ua-rs` only. State whether the other `ua-*` sign pool operations or go through
-    `ua-rs`, and which of them read the pool vectors.
+  - The other `ua-*`: settled by PQP-125 and ZAP-86 (owner kept them on 2026-12-05): every signer wrapper adds the pool
+    builders, digests and signing calls and reads the pool vectors; an app reaches them through the SDK's bindings.
   - No L3 plan for the pools.
 - **L4 SDK.**
   - No L4 plan for the pools.
