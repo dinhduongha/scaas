@@ -56,6 +56,11 @@ getrandom = { version = "0.2", features = ["js"] }
 [[bin]]
 name = "zether-pool-setup"
 
+# ZAP-79's rows of this layer (smartcontracts/vectors/zether-pool/): seeded calls, so test-hooks only
+[[bin]]
+name = "zether-pool-vectors"
+required-features = ["test-hooks"]
+
 [features]
 # Test only (controller call 3), never in a product build: the seeded insecure SRS (`test-srs`), and in later tasks the
 # fixed prover seed, the nonce log, the cheat witnesses and the forged-fixture builders. Proofs made with it are not

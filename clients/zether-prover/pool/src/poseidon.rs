@@ -55,6 +55,18 @@ pub fn fr_from_be32(b: &[u8; 32]) -> Option<Fr> {
     (f.into_bigint().to_bytes_be().as_slice() == b).then_some(f)
 }
 
+/// `sha256(RC[0..195] ‖ MDS row-major)`, each word 32 bytes big-endian: the digest `poseidon-reference.json` records
+/// for the reference constants (ZAP-27; `gen_poseidon.py`'s `digest`).
+pub fn constants_digest() -> [u8; 32] {
+    use sha2::{Digest, Sha256};
+    let p = params();
+    let mut h = Sha256::new();
+    for x in p.rc.iter().chain(p.mds.iter().flatten()) {
+        h.update(x.into_bigint().to_bytes_be());
+    }
+    h.finalize().into()
+}
+
 /// Round `r` is a full round (the first and last `R_F / 2`), else partial.
 pub fn is_full(r: usize) -> bool {
     !(R_F / 2..R_F / 2 + R_P).contains(&r)

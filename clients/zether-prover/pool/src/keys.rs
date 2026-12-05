@@ -11,7 +11,7 @@ use crate::circuit::deposit::{self, DepositPublic};
 use crate::circuit::ragequit::{self, RagequitPublic};
 use crate::circuit::withdraw::{self, Variant, WithdrawPublic};
 use crate::plonk::cp::Committed;
-use crate::plonk::{fr_bytes, g1_bytes, preprocess, Srs, VerifyingKey};
+use crate::plonk::{fr_bytes, g1_bytes, preprocess, ProvingKey, Srs, VerifyingKey};
 use crate::setup::{Powers, SetupError};
 use ark_bls12_381::{Fr, G2Affine};
 use ark_ec::AffineRepr;
@@ -119,10 +119,35 @@ fn circuit(id: u8) -> Result<(PlonkCircuit<Fr>, Vec<Committed>), SetupError> {
     r.map_err(|_| SetupError::Circuit)
 }
 
-fn key_row(srs: &Srs, id: u8) -> Result<KeyRow, SetupError> {
+/// The proving and verifying keys of `circuitId` `id` from its witness-free circuit, with its committed values.
+pub fn preprocess_id(
+    srs: &Srs,
+    id: u8,
+) -> Result<(ProvingKey, VerifyingKey, Vec<Committed>), SetupError> {
     let (c, cm) = circuit(id)?;
     let rows: Vec<u32> = cm.iter().map(|k| k.row).collect();
-    let (_, vk) = preprocess(srs, &c, &rows).map_err(|_| SetupError::Circuit)?;
+    let (pk, vk) = preprocess(srs, &c, &rows).map_err(|_| SetupError::Circuit)?;
+    Ok((pk, vk, cm))
+}
+
+/// The gate count of `circuitId` `id` before padding (ZAP-34).
+pub fn num_gates(id: u8) -> Result<usize, SetupError> {
+    match id {
+        0..=15 => withdraw::num_gates(Variant {
+            hidden: id & 8 != 0,
+            creator: id & 4 != 0,
+            association: id & 2 != 0,
+            link: id & 1 != 0,
+        })
+        .map_err(|_| SetupError::Circuit),
+        16 | 17 => Ok(ragequit::num_gates(id == 17)),
+        18 => Ok(deposit::num_gates()),
+        _ => Err(SetupError::Circuit),
+    }
+}
+
+fn key_row(srs: &Srs, id: u8) -> Result<KeyRow, SetupError> {
+    let (_, vk, cm) = preprocess_id(srs, id)?;
     let preimage = preimage_plonk(id, &vk, &cm);
     Ok(KeyRow {
         circuit_id: id,

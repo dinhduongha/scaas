@@ -90,6 +90,21 @@ fn lagrange(domain: &Radix2EvaluationDomain<Fr>, len: usize, zeta: Fr) -> Vec<Fr
         .collect()
 }
 
+/// Test only: the zero state and the bytes absorbed before `β`.
+#[cfg(feature = "test-hooks")]
+pub(crate) fn beta_preimage(
+    words: &Words,
+    vk: &VerifyingKey,
+    ccp: &[G1Affine],
+    p: &Proof,
+) -> Vec<u8> {
+    let mut t = Transcript::new();
+    t.vk_and_pub(vk, &words.public);
+    p.wires.iter().for_each(|w| t.g1(w));
+    ccp.iter().for_each(|c| t.g1(c));
+    t.pending()
+}
+
 /// Test only: the transcript's challenges `[β, γ, α, ζ, v, u]`.
 #[cfg(feature = "test-hooks")]
 pub(crate) fn challenges_for_test(

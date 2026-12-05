@@ -374,6 +374,13 @@ pub fn verifier_challenges(
     verifier::challenges_for_test(vk, &verifier::Words::of(public, proof), ccp, proof)
 }
 
+/// Test only: the bytes `β` is the keccak256 of: the zero state, then everything absorbed before it (ZAP-70's `β`
+/// preimage).
+#[cfg(feature = "test-hooks")]
+pub fn beta_preimage(vk: &VerifyingKey, public: &[Fr], ccp: &[G1Affine], proof: &Proof) -> Vec<u8> {
+    verifier::beta_preimage(&verifier::Words::of(public, proof), vk, ccp, proof)
+}
+
 /// Test only: the prover's quotient split and masking, on its own.
 #[cfg(feature = "test-hooks")]
 pub fn split_quotient_for_test<R: ark_std::rand::CryptoRng + ark_std::rand::RngCore>(

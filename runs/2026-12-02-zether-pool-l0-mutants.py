@@ -203,7 +203,7 @@ TASKS = {
         ),
         (
             "cp-one-blinder",
-            [(f"{PLONK}/prover.rs", "        let r1 = Fr::rand(rng);\n", "        let r1 = Fr::zero();\n")],
+            [(f"{PLONK}/prover.rs", "            None => (Fr::rand(rng), Fr::rand(rng)),\n", "            None => (Fr::rand(rng), Fr::zero()),\n")],
             f"{R_POOL} --test cp b3_coefficient_fresh_nonzero",
             "b3_coefficient_fresh_nonzero",
         ),
@@ -810,6 +810,16 @@ TASKS["14"] = [
     ("keys-preimage-no-role", [(f"{POOL}/src/keys.rs", "        b.push(c.role);\n", "")],
      f"{R_POOL} --test setup digest_moves_with_role", "role w"),
 ]
+
+TASKS["15"] = [
+    # the input hashes not checked: a changed poseidon.json is only found by the regeneration (MISMATCH), not named
+    ("vec-no-input-hash",
+     [(f"{POOL}/src/bin/zether-pool-vectors.rs", "            if h.as_str() != Some(&sha(&cur)) {\n", "            if false {\n")],
+     f"{R_POOL} --test vectors check_refuses_stale_input", "STALE_INPUT poseidon.json"),
+]
+
+# Task 15 Step 5: every task's whole list once more, at the final commit
+TASKS["all"] = [m for t in sorted((k for k in TASKS if k != "all"), key=int) for m in TASKS[t]]
 
 # Equivalent mutants: not run, not counted as killed; stated in the task's record (Codex V-10, W-13)
 EQUIVALENT = {

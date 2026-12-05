@@ -1,0 +1,55 @@
+// SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
+//! ZAP-79: the committed `smartcontracts/vectors/zether-pool/` rows of this layer are current (`zether-pool-vectors
+//! --check` regenerates every file byte for byte, each call by its fixed seed, P6) and a changed input is refused before
+//! anything is regenerated (`STALE_INPUT`). Over an INSECURE seeded test SRS (feature `test-hooks`). UNAUDITED.
+#![cfg(feature = "test-hooks")]
+
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+fn dir() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../smartcontracts/vectors/zether-pool")
+}
+
+fn check(d: &Path) -> (bool, String) {
+    let o = Command::new(env!("CARGO_BIN_EXE_zether-pool-vectors"))
+        .arg("--check")
+        .arg(d)
+        .output()
+        .expect("the generator runs");
+    (
+        o.status.success(),
+        String::from_utf8_lossy(&o.stdout).into_owned() + &String::from_utf8_lossy(&o.stderr),
+    )
+}
+
+/// `--check` on the committed files: every row byte-identical.
+#[test]
+fn check_regenerates() {
+    let (ok, out) = check(&dir());
+    assert!(ok, "--check failed: {out}");
+    assert!(out.contains("files current"), "{out}");
+}
+
+/// A temp copy whose `poseidon.json` has one changed row: `--check` refuses it as a stale input of the files that read
+/// it, before regenerating.
+#[test]
+fn check_refuses_stale_input() {
+    let t = Path::new(env!("CARGO_TARGET_TMPDIR")).join("vectors-stale");
+    let _ = std::fs::remove_dir_all(&t);
+    std::fs::create_dir_all(&t).unwrap();
+    for e in std::fs::read_dir(dir()).unwrap() {
+        let p = e.unwrap().path();
+        std::fs::copy(&p, t.join(p.file_name().unwrap())).unwrap();
+    }
+    let p = t.join("poseidon.json");
+    let s = std::fs::read_to_string(&p).unwrap();
+    let k = s.find("\"out\"").expect("a perm row");
+    let at = s[k..].find("0x").unwrap() + k + 2;
+    let flipped = if &s[at..at + 1] == "0" { "1" } else { "0" };
+    std::fs::write(&p, format!("{}{}{}", &s[..at], flipped, &s[at + 1..])).unwrap();
+    let (ok, out) = check(&t);
+    assert!(!ok, "a stale input accepted");
+    assert!(out.contains("STALE_INPUT poseidon.json"), "{out}");
+    std::fs::remove_dir_all(&t).unwrap();
+}

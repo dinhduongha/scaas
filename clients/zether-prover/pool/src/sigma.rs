@@ -785,7 +785,7 @@ fn root_of(mut cur: Fr, path: &[Fr; DEPTH], index: u32) -> Fr {
 }
 
 /// The public values the relation computes from the witness (ZAP-30, ZAP-33, ZAP-64); `ctx` left 0.
-fn publics(
+pub fn publics(
     var: Variant,
     st: &WithdrawStmt,
     wit: &WithdrawWit,

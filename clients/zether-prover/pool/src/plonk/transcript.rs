@@ -65,6 +65,12 @@ impl Transcript {
         self.msg(&f.into_bigint().to_bytes_be());
     }
 
+    /// Test only: the state and the bytes absorbed since the last challenge (the next challenge's preimage).
+    #[cfg(feature = "test-hooks")]
+    pub(crate) fn pending(&self) -> Vec<u8> {
+        [&self.state[..], &self.buf].concat()
+    }
+
     pub(crate) fn challenge(&mut self) -> Fr {
         let h: [u8; 32] = Keccak256::new()
             .chain_update(self.state)
