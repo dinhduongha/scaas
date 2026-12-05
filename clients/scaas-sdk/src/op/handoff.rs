@@ -37,9 +37,27 @@ fn payee_of(m: &Value) -> Option<&str> {
         .and_then(Value::as_str)
 }
 
+/// The token entry row an imported blob of `name`, `kind`, `entry` (`ids`: the ids form) is (spec §27.5 (g) 9): a token's own
+/// rows, never a confidential one; `None`: the import refuses it (`ImportKindRefused`), so a hand-off of it is refused too.
+fn token_row(
+    name: &str,
+    kind: &str,
+    entry: &str,
+    ids: bool,
+) -> Option<scaas_ua::wallet::entries::EntryRow> {
+    let by_ids = ids && name == "UAMetaTransfer" && entry == "mtxExecuteTransfer";
+    scaas_ua::wallet::entries::entry_rows()
+        .into_iter()
+        .find(|r| {
+            r.name == name && r.kinds.contains(&"token") && (by_ids || (!ids && r.entry == entry))
+        })
+        .filter(|_| kind == "token")
+}
+
 impl Op {
     /// The signer's side (spec §27.5 (c)): signs `prepared` once under its check, writes its row ahead (state `handed_off`,
     /// path `handoff`, its id `prepared.id()` for `Op::state`), sends nothing, and returns the blob for its payee. `PreparedUnknown`, `PreparedStale`; `Argument` for an
+    /// operation the payee's import refuses by its kind (a confidential one: core-l0 cx D-10), an
     /// operation with a fee (a hand-off is fee 0, (b)), a relay fee's paid call, an order's other contract or a
     /// `bls12381-multi` group (its aggregate is `submit_bls_multi`'s). The row ends on chain facts only.
     pub async fn hand_off(&self, prepared: Arc<Prepared>) -> Result<SignedOpBlob, SdkError> {
@@ -52,6 +70,8 @@ impl Op {
                     || p.t.relay_call.is_some()
                     || p.t.target.is_some()
                     || matches!(p.signer(), KeyRef::BlsMulti { .. } | KeyRef::Signed { .. })
+                    // core-l0 cx D-10: only what the payee's import takes (a token's own rows), never a confidential kind
+                    || token_row(p.t.name, p.t.kind, &p.entry(), p.t.ids).is_none()
                 {
                     return Err(SdkError::Argument);
                 }
@@ -181,16 +201,7 @@ impl Op {
                     return Err(SdkError::ChainProfileMismatch);
                 }
                 // 3. the kind: a token's own rows, never a confidential one (spec §27.5 (g) 9)
-                let ids =
-                    blob.ids && blob.name == "UAMetaTransfer" && blob.entry == "mtxExecuteTransfer";
-                let row = scaas_ua::wallet::entries::entry_rows()
-                    .into_iter()
-                    .find(|r| {
-                        r.name == blob.name
-                            && r.kinds.contains(&"token")
-                            && (ids || (!blob.ids && r.entry == blob.entry))
-                    })
-                    .filter(|_| blob.kind == "token")
+                let row = token_row(&blob.name, &blob.kind, &blob.entry, blob.ids)
                     .ok_or(SdkError::ImportKindRefused)?;
                 // 4. a payee's operation pays one of the importer's ids
                 if let Some(to) = payee_of(&blob.message) {

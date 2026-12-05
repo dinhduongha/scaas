@@ -2169,14 +2169,12 @@ async fn prepare_requests_equal_for_every_outcome() {
     }
 }
 
-/// The rows of `store`'s operation state.
+/// The rows of `store`'s operation state (none when no state was written).
 async fn rows(store: &Arc<MemoryStore>) -> Vec<Value> {
     use scaas_sdk::vault::SecureStore;
-    let item = store
-        .get("sdk.state".into(), "test".into())
-        .await
-        .unwrap()
-        .unwrap();
+    let Some(item) = store.get("sdk.state".into(), "test".into()).await.unwrap() else {
+        return vec![];
+    };
     let st: Value = serde_json::from_slice(&item.bytes).unwrap();
     st["ops"].as_array().unwrap().clone()
 }
@@ -2651,6 +2649,22 @@ async fn path_change_persists_the_quote() {
         "the self-relay quote beside the verdict request: {}",
         r["verdict"]["quote"]
     );
+}
+
+/// core-l0 cx D-10 (Fable D-7): a hand-off of a confidential kind is refused before anything is signed or written (the
+/// payee's import refuses it, `ImportKindRefused`): `Argument`, no row; an `OFFCHAIN` debit and a `PRECOMPILE` one alike.
+#[tokio::test(flavor = "multi_thread")]
+async fn hand_off_of_a_confidential_debit_refused() {
+    for offchain in [true, false] {
+        let (s, seed, _c, a, _, store) = debit_setup(offchain).await;
+        let p = debit(&s, &seed, &a, 1, "100").await.unwrap();
+        assert_eq!(
+            code(s.op().hand_off(p).await),
+            "Argument",
+            "offchain {offchain}"
+        );
+        assert!(rows(&store).await.is_empty(), "no row: offchain {offchain}");
+    }
 }
 
 /// XPQZ2-2: an `OFFCHAIN` token of the shared scope (`pqzOwnKey` 0) or with the opening flag is the `pqz3k` handles'
