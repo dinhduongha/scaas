@@ -31,7 +31,7 @@ profile; Hedera is an EVM chain with its own page. **Non-EVM** ([§1.2](#familie
 and Pi Network), Move (Sui and Aptos), GRAM (formerly TON), Solana, NEAR (owner 2026-10-17; built on branch `near-algorand`,
 [near.md](near.md)), Algorand (owner 2026-10-17; built on the same branch, [algorand.md](algorand.md)). Specified, no code yet:
 the Internet Computer (ICP; owner 2026-12-03: the UA base and the token family first, [icp.md](icp.md)). Planned: TRON (TVM) as its own
-non-EVM family (owner 2026-12-05): it runs Solidity on the TVM, which is not the EVM. New, owner 2026-12-05, not surveyed: Monad and Sei (EVM). Every family aims at Zether, the PQ kinds, PQZ and both anonymity pools; a survey per family decides what
+non-EVM family (owner 2026-12-05): it runs Solidity on the TVM, which is not the EVM. New, owner 2026-12-05, not surveyed: Monad and Sei (EVM). Every family aims at Zether, the PQ kinds, PQZ and both anonymity pools ([ARCH-POS-40](../decisions.md#ARCH-POS-40)); a survey per family decides what
 fits (owner 2026-12-05).
 
 Pay-meta ([CTR-MTX-26](../contracts/metatx.md#CTR-MTX-26)) and the relay fee ([CTR-MTX-27](../contracts/metatx.md#CTR-MTX-27)) are built on the EVM, Hedera, Soroban, Solana, Cosmos, Sui, Aptos and GRAM families (see each family's "Pay-meta and relay fee" section). NEAR carries the same two rules from its first build (wrappers and an escrow router, [near.md](near.md#paymeta-relayfee)); so does Algorand (one atomic group with an executor LogicSig, [algorand.md](algorand.md#paymeta-relayfee)). Work item owner 2026-10-27, spec approved 2026-10-28, branch `near-algorand`.
