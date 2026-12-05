@@ -10154,6 +10154,11 @@ Glamsterdam and for a contract deployed under NET-EVM-18 too; a chain without it
 software path for BLS12-381 is built (ARCH-POS-18 is met by the requirement). Glamsterdam includes it (Prague). The
 deploy-time probe is PLANNED. Normative: [networks/evm.md](networks/evm.md#NET-EVM-06).
 
+**Change (owner 2026-12-05; SPECIFIED).** Hedera has no exception to the rule above: HSCS has no EIP-2537, so Hedera is not a
+deployment target, like every other EVM chain without it, until it gains the precompiles. The Hedera-specific per-kind
+refusals (classical Zether, PQZ, `bls12381-multi`) stay in the code as built and are no longer a separate disablement:
+they follow from this rule. Normative: [networks/hedera.md](networks/hedera.md) and [networks/evm.md](networks/evm.md#NET-EVM-06).
+
 ### NET-EVM-07 — EIP-7702 is off on the SCaaS testnet and mainnet
 - old: — · status: current · owner: yes · date: 2026-10-30 · normative: networks/evm.md#NET-EVM-07 · superseded-by: —
 
