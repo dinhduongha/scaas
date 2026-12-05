@@ -498,6 +498,24 @@ pub fn prove_circuit(
     prove_rows(c, seed, op, stmt, rows, rnd, p, check)
 }
 
+/// Test hook (feature `test-hooks`, with the cheats of `bench`): [`prove_circuit`] with one [`Cheat`] deviation, no
+/// prover check (the pool's PQH-4 class, plan Task 8)
+#[cfg(all(feature = "test-hooks", any(test, feature = "bench")))]
+#[allow(clippy::too_many_arguments)]
+pub fn prove_circuit_cheat(
+    c: &Circuit,
+    seed: Seed,
+    op: u8,
+    stmt: &[u8],
+    rows: &[Vec<Fq>],
+    rnd: [u8; 32],
+    p: &Params,
+    cheat: Cheat,
+) -> Result<Vec<u8>, &'static str> {
+    let mut rng = Rng::new(rnd, op, stmt, &[]);
+    prove_core(c, seed, op, stmt, rows, p, false, &mut rng, Some(cheat))
+}
+
 /// The protocol over a circuit (commitment, proximity, linear and quadratic tests, grinding, openings); the transcript
 /// seeded by `seed` (PQP-52)
 #[allow(clippy::too_many_arguments)]

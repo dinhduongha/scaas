@@ -35,6 +35,8 @@ set-n2560-kmax16384 = ["pqz-stmt/set-n2560-kmax16384"]
 bench = []
 # fault-injection hook (ligero::TEST_PANIC): pqz-ffi's test-hooks forwards it; tests only, never in a production build
 test-hooks = []
+# measurement only (controller call 8): the pool builder's layouts L0-L2 beside L3; never forwarded by pqz-ffi
+pool-layouts = []
 # bench only (P6-ANON plan, global constraints): op 7 also at M = 8, 16 (pqz-stmt's `oversize`), proofs above
 # MAX_PROOF_PQZH; never in a production build (pqz-ffi refuses pqz-stmt's `oversize`)
 oversize = ["pqz-stmt/oversize"]

@@ -81,13 +81,18 @@ pub const DEPTH: usize = 32;
 /// the longest sponge input (the leaf, 19 words)
 pub const MAX_SPONGE: usize = 19;
 
-struct K {
-    rf: usize,
-    rc_full: &'static [[u64; 16]],
-    rc_part: &'static [u64],
-    me: &'static [[u64; 16]; 16],
-    mu: &'static [u64; 16],
+pub(crate) struct K {
+    pub(crate) rf: usize,
+    pub(crate) rc_full: &'static [[u64; 16]],
+    pub(crate) rc_part: &'static [u64],
+    pub(crate) me: &'static [[u64; 16]; 16],
+    pub(crate) mu: &'static [u64; 16],
     iv: &'static [u64; 6],
+}
+
+/// the generated constants of matrix `m` (the circuit builder's permutation, `pool::cs`)
+pub(crate) fn consts(m: PoolMatrix) -> K {
+    k(m)
 }
 
 fn k(m: PoolMatrix) -> K {

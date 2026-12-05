@@ -34,6 +34,9 @@ T5 = (
     " --release --offline -j2 --features set-n2304-kmax4096 pool::"
 )
 
+# Task 8: the pool constraint builder
+CSF = "pqz-core/pqzh/ligero/src/pool/cs.rs"
+T8 = LIG + " --test pool_cs"
 # Task 7: Ligero generic over the circuit
 LIGF = "pqz-core/pqzh/ligero/src/ligero.rs"
 TRF = "pqz-core/pqzh/ligero/src/transcript.rs"
@@ -99,6 +102,16 @@ TASKS = {
             T4,
             "pool_merged_withdraw_contract_only",
         ),
+    ],
+    "8": [
+        ("cs-sbox-square", [(CSF, "        let z = x.v * x.v * x.v;", "        let z = x.v * x.v;")], T8, "perm_gadget_matches_reference"),
+        (
+            "cs-range-bits-minus-one",
+            [(CSF, "        self.range_off(x, bits as usize, 0);", "        self.range_off(x, bits as usize - 1, 0);")],
+            T8,
+            "range_refuses_2_pow_32",
+        ),
+        ("cs-pool-weight-exp-0", [(CSF, "        let mut w = rho;", "        let mut w = F4::ONE;")], T8, "pool_compensated_blind_refused"),
     ],
     "7": [
         (
