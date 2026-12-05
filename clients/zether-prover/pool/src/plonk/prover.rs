@@ -113,9 +113,15 @@ pub(crate) fn prove<R: CryptoRng + RngCore>(
     pk: &ProvingKey,
     c: &PlonkCircuit<Fr>,
     committed: &[Committed],
+    blinders: Option<&[(Fr, Fr)]>,
     cheat: Option<CpCheat>,
 ) -> Result<(Proof, Vec<CpOpening>), PlonkError> {
     let n = c.eval_domain_size()?;
+    if blinders.is_some_and(|b| b.len() != committed.len()) {
+        return Err(
+            SnarkError::ParameterError("one blinder pair per committed value".into()).into(),
+        );
+    }
     if n != pk.vk.domain_size
         || c.num_inputs() != pk.vk.num_inputs
         || c.num_wire_types() != NUM_WIRE_TYPES
@@ -129,8 +135,26 @@ pub(crate) fn prove<R: CryptoRng + RngCore>(
             SnarkError::ParameterError("committed rows differ from the key's".into()).into(),
         );
     }
+    // `forgedCpOnPublicRow` (test only): the public input `input` shifted by `−δ`, the first column carrying `δ` on its
+    // row, so `PI + π` is the honest polynomial (conditions 2 and 4)
+    let mut public = c.public_input()?;
+    let mut pub_inp_poly = c.compute_pub_input_polynomial()?;
+    let shift = match cheat {
+        Some(CpCheat::OnPublicRow { input, delta })
+            if input < public.len() && !committed.is_empty() =>
+        {
+            public[input] -= delta;
+            let l = mul_poly(&cp::lagrange_poly(n, input as u32), &delta);
+            pub_inp_poly = &pub_inp_poly - &l;
+            Some(l)
+        }
+        Some(CpCheat::OnPublicRow { .. }) => {
+            return Err(SnarkError::ParameterError("no such public input or column".into()).into())
+        }
+        _ => None,
+    };
     let mut t = Transcript::new();
-    t.vk_and_pub(&pk.vk, &c.public_input()?);
+    t.vk_and_pub(&pk.vk, &public);
     let prover = Prover::new(n)?;
     let ck = &pk.commit_key;
 
@@ -149,10 +173,15 @@ pub(crate) fn prove<R: CryptoRng + RngCore>(
     // The commit-and-prove columns (ZAP-38): two fresh blinders each; `cCp_k` absorbed after the wires, before β (C-6).
     let mut cp_polys = Vec::with_capacity(committed.len());
     let mut openings = Vec::with_capacity(committed.len());
-    for x in committed {
-        let r0 = Fr::rand(rng);
-        let r1 = Fr::rand(rng);
-        let poly = cp::column_poly(n, x.row, x.value, r0, r1);
+    for (k, x) in committed.iter().enumerate() {
+        let (r0, r1) = match blinders {
+            Some(b) => b[k],
+            None => (Fr::rand(rng), Fr::rand(rng)),
+        };
+        let mut poly = cp::column_poly(n, x.row, x.value, r0, r1);
+        if let (0, Some(l)) = (k, &shift) {
+            poly = &poly + l;
+        }
         let ccp = match cheat {
             Some(CpCheat::NotOpened(other)) => cp::commit(
                 other,
@@ -160,7 +189,7 @@ pub(crate) fn prove<R: CryptoRng + RngCore>(
                 Fr::rand(rng),
                 &pk.vk.cp_bases[openings.len()],
             ),
-            None => Kzg::commit(ck, &poly)?.0,
+            _ => Kzg::commit(ck, &poly)?.0,
         };
         cp_polys.push(poly);
         openings.push(CpOpening { ccp, r0, r1 });
@@ -187,7 +216,7 @@ pub(crate) fn prove<R: CryptoRng + RngCore>(
     };
     let oracles = Oracles {
         wire_polys,
-        pub_inp_poly: c.compute_pub_input_polynomial()?,
+        pub_inp_poly,
         prod_perm_poly,
         cp_polys,
     };
@@ -217,7 +246,7 @@ pub(crate) fn prove<R: CryptoRng + RngCore>(
     // Round 5: the opening proofs at zeta and zeta·g.
     ch.v = t.challenge();
     // a forgery whose cCp is not its column's commitment leaves the column out of the batch (condition 1's fixture)
-    let batch_cp = cheat.is_none();
+    let batch_cp = !matches!(cheat, Some(CpCheat::NotOpened(_)));
     let (open, shifted_open) = prover.opening_proofs(pk, &ch, &oracles, &lin_poly, batch_cp)?;
     let proof = Proof {
         wires,

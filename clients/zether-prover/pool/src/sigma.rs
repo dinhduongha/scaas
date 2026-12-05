@@ -1,0 +1,1425 @@
+// SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
+//! ZAP-39, ZAP-40, ZAP-65, ZAP-67, ZAP-68, ZAP-70: the Σ links, the opening proofs of knowledge, their transcripts and
+//! P1's consuming entries (plan 2026-12-02-zether-anonymity-l0, Task 12), with the reference verifiers.
+//!
+//! **P1.** [`prove_deposit`] and [`prove_withdraw`] (a hidden-amount withdraw, or one with the auditor link) take every
+//! input the statement needs and cannot derive, each once, and draw every other secret themselves (the CP blinders, the
+//! credit's `s` and `t_w`, the link's `t`, every Σ and PoK nonce, the PLONK blinding; ZAP-68): the public points
+//! first, then a withdraw's digest over them (ZAP-19 or ZAP-61; P2), then the PLONK proof with `ctx = digest mod r`,
+//! then each Σ link and PoK; no opening leaves the call (ZAP-38 condition 5). A withdraw's `root`, `nf`, `changeLeaf`,
+//! `wMemo` and `aspRoot` are derived from the witness. The deposit's digest `D` is an input (it holds no point the call
+//! draws). The ragequits and the unlinked public-amount withdraws are P4's plain prover's (`plonk::prove`).
+//!
+//! **Transcripts** (ZAP-70): zether.md §5's `absorb(label, data)` (`st = keccak(st ‖ 0x00 ‖ u8(len label) ‖ label ‖
+//! u32be(len data) ‖ data)`) and `challenge("e")` (`st = keccak(st ‖ 0x01 ‖ 0x01 ‖ "e")`, `e = (keccak(st ‖ 0x02)·2^256
+//! + keccak(st ‖ 0x03)) mod r`, refused at 0) from `st = keccak(<init string>)`; every transcript first absorbs
+//! `chainUid`, `chainid`, the token and the statement digest's unreduced 32 bytes. Points as ZAP-36's 128-byte G1.
+//!
+//! Under the test-only feature `test-hooks`: one seed per call (P6), the nonce log by role and coordinate
+//! ([`Trace`]), the transcripts' records, the forgeries of the per-equation and condition-4 fixtures ([`Forge`]) and
+//! a reference verifier with named checks dropped ([`Skip`]). UNAUDITED.
+
+use crate::circuit::deposit::{self, DepositPublic, DepositWit};
+use crate::circuit::withdraw::{self, Variant, WithdrawPublic, WithdrawWit};
+use crate::note;
+use crate::plonk::cp::{self, Bases, Committed};
+use crate::plonk::{self, fr_bytes, g1_bytes, g1_from_bytes, Proof, ProvingKey, VerifyingKey};
+use crate::poseidon::{fr_from_be32, hash2, tag};
+use crate::tree::DEPTH;
+use ark_bls12_381::{Fr, G1Affine, G1Projective};
+use ark_ec::{AffineRepr, CurveGroup, VariableBaseMSM};
+use ark_ff::{PrimeField, UniformRand, Zero};
+use rand_chacha::rand_core::{RngCore, SeedableRng};
+use rand_chacha::ChaCha20Rng;
+use sha3::{Digest, Keccak256};
+
+pub const INIT_SIGMA: &str = "SCAAS-ZETHER-POOL-SIGMA-V1";
+pub const INIT_AUDIT: &str = "SCAAS-ZETHER-POOL-AUDIT-V1";
+pub const INIT_CREDIT: &str = "SCAAS-ZETHER-POOL-CREDIT-V1";
+pub const INIT_OPENING: &str = "SCAAS-ZETHER-POOL-OPENING-V1";
+
+/// The Zether token's EIP-712 domain name and version (`SaltedEIP712`, CTR-MTX-02; zether-prover `envelope.rs`).
+const TOKEN_NAME: &[u8] = b"SCaaS ZetherToken";
+const TOKEN_VERSION: &[u8] = b"1";
+
+/// ZAP-85's type strings.
+const WITHDRAW_TYPE: &[u8] = b"ZetherPoolWithdraw(bytes32 chainUid,bytes32 root,bytes32 aspRoot,bytes32 nullifier,bytes32 changeLeaf,uint8 leg,bytes32 recipient,uint64 amount,bytes32 relayer,uint64 fee,uint64 validUntilBlock)";
+const WITHDRAW_CTX_TYPE: &[u8] = b"ZetherPoolWithdrawCtx(ZetherPoolWithdraw w,bytes32 deliveryHash,bytes32 auditorLinkHash)ZetherPoolWithdraw(bytes32 chainUid,bytes32 root,bytes32 aspRoot,bytes32 nullifier,bytes32 changeLeaf,uint8 leg,bytes32 recipient,uint64 amount,bytes32 relayer,uint64 fee,uint64 validUntilBlock)";
+const HIDDEN_TYPE: &[u8] = b"ZetherPoolWithdrawHidden(bytes32 chainUid,bytes32 root,bytes32 aspRoot,bytes32 nullifier,bytes32 changeLeaf,bytes32 recipient,bytes32 wMemo,bytes32 relayer,uint64 fee,uint64 validUntilBlock)";
+const HIDDEN_CTX_TYPE: &[u8] = b"ZetherPoolWithdrawHiddenCtx(ZetherPoolWithdrawHidden w,bytes32 creditHash,bytes32 deliveryHash,bytes32 auditorLinkHash)ZetherPoolWithdrawHidden(bytes32 chainUid,bytes32 root,bytes32 aspRoot,bytes32 nullifier,bytes32 changeLeaf,bytes32 recipient,bytes32 wMemo,bytes32 relayer,uint64 fee,uint64 validUntilBlock)";
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SigmaError {
+    /// The call's inputs (named).
+    Input(&'static str),
+    /// The PLONK prover or the circuit refused.
+    Prover,
+    /// A derived challenge of 0 (a retry is a new call).
+    ZeroChallenge,
+    BadProof,
+    /// The deposit's Σ link (ZAP-39).
+    BadSigma,
+    /// The hidden credit's Σ link (ZAP-65).
+    BadCreditSigma,
+    /// The auditor link (ZAP-40).
+    BadAuditorLink,
+    /// An opening PoK (ZAP-67).
+    BadOpeningPok,
+    /// `dW` or `cCpW` is `O` (ZAP-62 (7)).
+    BadCredit,
+}
+
+fn keccak(b: &[u8]) -> [u8; 32] {
+    Keccak256::digest(b).into()
+}
+
+fn u256(x: u64) -> [u8; 32] {
+    let mut w = [0u8; 32];
+    w[24..].copy_from_slice(&x.to_be_bytes());
+    w
+}
+
+fn gen() -> G1Affine {
+    G1Affine::generator()
+}
+
+fn lc(p: &[G1Affine], s: &[Fr]) -> G1Projective {
+    G1Projective::msm(p, s).expect("equal lengths")
+}
+
+fn lca(p: &[G1Affine], s: &[Fr]) -> G1Affine {
+    lc(p, s).into_affine()
+}
+
+/// `a + e·x`, the right side of every Σ equation.
+fn rhs(a: G1Affine, e: Fr, x: G1Affine) -> G1Projective {
+    a.into_group() + x * e
+}
+
+/// The equations hold, but for the one a test-only [`Skip`] names (1-based).
+fn holds(eqs: &[bool], skip: Option<u8>) -> bool {
+    eqs.iter()
+        .enumerate()
+        .all(|(i, ok)| *ok || skip == Some(i as u8 + 1))
+}
+
+fn pt(p: &G1Affine) -> Vec<u8> {
+    g1_bytes(p).to_vec()
+}
+
+/// The chain words every transcript absorbs first and the token's EIP-712 domain (`SaltedEIP712`'s five fields).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Domain {
+    pub chain_uid: [u8; 32],
+    pub chain_id: u64,
+    pub token: [u8; 20],
+}
+
+impl Domain {
+    pub fn separator(&self) -> [u8; 32] {
+        let mut token = [0u8; 32];
+        token[12..].copy_from_slice(&self.token);
+        keccak(
+            &[
+                keccak(b"EIP712Domain(string name,string version,uint256 chainId,address verifyingContract,bytes32 salt)"),
+                keccak(TOKEN_NAME),
+                keccak(TOKEN_VERSION),
+                u256(self.chain_id),
+                token,
+                self.chain_uid,
+            ]
+            .concat(),
+        )
+    }
+
+    fn typed(&self, struct_hash: [u8; 32]) -> [u8; 32] {
+        keccak(&[&[0x19u8, 0x01][..], &self.separator(), &struct_hash].concat())
+    }
+}
+
+mod hooks {
+    //! Test-only views and switches (public under `test-hooks`; the crate's own otherwise).
+    #![cfg_attr(not(feature = "test-hooks"), allow(dead_code))]
+    use ark_bls12_381::Fr;
+
+    /// One transcript: its init string, its absorbs and its state after each absorb and after the challenge.
+    #[derive(Clone, Debug, PartialEq, Eq)]
+    pub struct Record {
+        pub init: &'static str,
+        pub absorbs: Vec<(&'static str, Vec<u8>)>,
+        pub states: Vec<[u8; 32]>,
+    }
+
+    /// One logged secret: which link or PoK used it, the commitment's role, its coordinate (ZAP-68's names), its value.
+    #[derive(Clone, Copy, Debug)]
+    pub struct Draw {
+        pub link: &'static str,
+        pub role: u8,
+        pub coord: &'static str,
+        pub value: Fr,
+    }
+
+    /// A call's nonce log (ZAP-68) and transcripts.
+    #[derive(Clone, Debug, Default)]
+    pub struct Trace {
+        pub draws: Vec<Draw>,
+        pub transcripts: Vec<Record>,
+    }
+
+    impl Trace {
+        pub(crate) fn log(
+            &mut self,
+            link: &'static str,
+            role: u8,
+            coords: &[&'static str],
+            values: &[Fr],
+        ) {
+            for (coord, value) in coords.iter().zip(values) {
+                self.draws.push(Draw {
+                    link,
+                    role,
+                    coord,
+                    value: *value,
+                });
+            }
+        }
+    }
+
+    /// The fixtures' forgeries: each replaces one value the call would use.
+    #[derive(Clone, Copy, Debug, Default)]
+    pub struct Forge {
+        /// Condition 4: the linked value (the deposit's `C_out` side, the credit's `cW` / `cWa`, the link's `cA`) and
+        /// its Σ, while the circuit, `cCp` and the PoK keep the witness's.
+        pub sigma_value: Option<Fr>,
+        /// `cW = w′·G + s·Y_rcpt`.
+        pub c_w: Option<Fr>,
+        /// `dW = s′·G`.
+        pub d_w: Option<Fr>,
+        /// `cWa = w′·G + t_w·Y_a`.
+        pub c_wa: Option<Fr>,
+        /// `dWa = t_w′·G`.
+        pub d_wa: Option<Fr>,
+        /// `cA = label′·G + t·Y_a`.
+        pub c_a: Option<Fr>,
+        /// `dA = t′·G`.
+        pub d_a: Option<Fr>,
+        /// `forgedCpOnPublicRow`: the first column also carries `δ` on `nf`'s row, the public `nf` shifted by `−δ`.
+        pub cp_on_nf: Option<Fr>,
+    }
+
+    /// A link's equations, numbered as the verifier checks them.
+    #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+    pub enum Link {
+        /// 1 `C_out`, 2 `cCp`.
+        Deposit,
+        /// 1 `cW`, 2 `dW`, 3 `cWa`, 4 `dWa`, 5 `cCpW`.
+        Credit,
+        /// 1 `cA`, 2 `dA`, 3 `cCp`.
+        Auditor,
+    }
+
+    /// The reference verifier without the Σ links, the PoKs, or one equation.
+    #[derive(Clone, Copy, Debug, Default)]
+    pub struct Skip {
+        pub sigma: bool,
+        pub pok: bool,
+        pub eq: Option<(Link, u8)>,
+    }
+
+    impl Skip {
+        pub(crate) fn eq_of(&self, l: Link) -> Option<u8> {
+            self.eq.filter(|(x, _)| *x == l).map(|(_, n)| n)
+        }
+    }
+}
+
+#[cfg(feature = "test-hooks")]
+pub use hooks::{Draw, Forge, Link, Record, Skip, Trace};
+#[cfg(not(feature = "test-hooks"))]
+use hooks::{Forge, Link, Record, Skip, Trace};
+
+struct Transcript {
+    st: [u8; 32],
+    rec: Record,
+}
+
+impl Transcript {
+    fn new(init: &'static str) -> Transcript {
+        Transcript {
+            st: keccak(init.as_bytes()),
+            rec: Record {
+                init,
+                absorbs: vec![],
+                states: vec![],
+            },
+        }
+    }
+
+    fn step(&mut self, kind: u8, label: &str, data: Option<&[u8]>) {
+        let mut b = self.st.to_vec();
+        b.push(kind);
+        b.push(label.len() as u8);
+        b.extend(label.as_bytes());
+        if let Some(d) = data {
+            b.extend((d.len() as u32).to_be_bytes());
+            b.extend(d);
+        }
+        self.st = keccak(&b);
+        self.rec.states.push(self.st);
+    }
+
+    fn absorb(&mut self, label: &'static str, data: Vec<u8>) {
+        self.step(0x00, label, Some(&data));
+        self.rec.absorbs.push((label, data));
+    }
+
+    fn challenge(&mut self) -> Result<Fr, SigmaError> {
+        self.step(0x01, "e", None);
+        let wide = [
+            keccak(&[&self.st[..], &[2]].concat()),
+            keccak(&[&self.st[..], &[3]].concat()),
+        ]
+        .concat();
+        nonzero(Fr::from_be_bytes_mod_order(&wide))
+    }
+}
+
+/// The shared challenge check: `e ≠ 0` (ZAP-36).
+fn nonzero(e: Fr) -> Result<Fr, SigmaError> {
+    if e.is_zero() {
+        return Err(SigmaError::ZeroChallenge);
+    }
+    Ok(e)
+}
+
+/// Test only: the shared challenge check on its own (the transcript KATs stay on the production derivation).
+#[cfg(feature = "test-hooks")]
+pub fn challenge_nonzero(e: Fr) -> Result<Fr, SigmaError> {
+    nonzero(e)
+}
+
+type Items = Vec<(&'static str, Vec<u8>)>;
+
+/// A transcript over `init`: the chain words, the statement digest's unreduced 32 bytes, `items`, then `e`.
+fn run(
+    init: &'static str,
+    d: &Domain,
+    stmt: &[u8; 32],
+    items: Items,
+) -> (Result<Fr, SigmaError>, Record) {
+    let mut t = Transcript::new(init);
+    t.absorb("chainUid", d.chain_uid.to_vec());
+    t.absorb("chainid", u256(d.chain_id).to_vec());
+    t.absorb("token", d.token.to_vec());
+    t.absorb("stmt", stmt.to_vec());
+    for (label, data) in items {
+        t.absorb(label, data);
+    }
+    let e = t.challenge();
+    (e, t.rec)
+}
+
+/// The state after the four header absorbs, per init string (`SIGMA`, `AUDIT`, `CREDIT`, `OPENING`): the transcript
+/// KAT the wasm32 smoke runs.
+pub fn header_states(d: &Domain, stmt: &[u8; 32]) -> [[u8; 32]; 4] {
+    [INIT_SIGMA, INIT_AUDIT, INIT_CREDIT, INIT_OPENING]
+        .map(|init| run(init, d, stmt, vec![]).1.states[3])
+}
+
+/// Fresh seed bytes from the operating system's generator.
+fn os_seed() -> Result<[u8; 32], SigmaError> {
+    let mut s = [0u8; 32];
+    getrandom::getrandom(&mut s)
+        .map_err(|_| SigmaError::Input("the operating system's generator"))?;
+    Ok(s)
+}
+
+/// One seed per call (P6): the PLONK blinding's generator, and from its first 32 bytes the generator of every other
+/// draw.
+fn rngs(seed: [u8; 32]) -> Result<(ChaCha20Rng, ChaCha20Rng), SigmaError> {
+    let mut plonk_rng = ChaCha20Rng::from_seed(seed);
+    let mut s = [0u8; 32];
+    plonk_rng.fill_bytes(&mut s);
+    let draws = ChaCha20Rng::from_seed(s);
+    Ok((plonk_rng, draws))
+}
+
+/// The committing proof with the call's blinders; the prover's commitments must be the call's.
+fn prove_cp(
+    rng: &mut ChaCha20Rng,
+    pk: &ProvingKey,
+    c: &jf_relation::PlonkCircuit<Fr>,
+    cm: &[Committed],
+    blinders: &[(Fr, Fr)],
+    ccps: &[G1Affine],
+    cheat: Option<plonk::CpCheat>,
+) -> Result<Proof, SigmaError> {
+    let (proof, op) =
+        plonk::prove_blinded(rng, pk, c, cm, blinders, cheat).map_err(|_| SigmaError::Prover)?;
+    if op.iter().map(|o| o.ccp).ne(ccps.iter().copied()) {
+        return Err(SigmaError::Prover);
+    }
+    Ok(proof)
+}
+
+// ---- the opening PoK (ZAP-67) ----
+
+/// `ZetherPoolOpeningPok {G1 a; uint256 zV; uint256 zR0; uint256 zR1;}`, 224 bytes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct OpeningPok {
+    pub a: G1Affine,
+    pub z_v: Fr,
+    pub z_r0: Fr,
+    pub z_r1: Fr,
+}
+
+impl OpeningPok {
+    pub fn to_bytes(&self) -> [u8; 224] {
+        let mut b = [0u8; 224];
+        b[..128].copy_from_slice(&g1_bytes(&self.a));
+        for (i, z) in [self.z_v, self.z_r0, self.z_r1].iter().enumerate() {
+            b[128 + 32 * i..160 + 32 * i].copy_from_slice(&fr_bytes(z));
+        }
+        b
+    }
+
+    /// ZAP-36: the point's encoding, curve, subgroup and not `O`; every scalar `< r`.
+    pub fn from_bytes(b: &[u8; 224]) -> Result<OpeningPok, SigmaError> {
+        let a = g1_from_bytes(b[..128].try_into().expect("128"))
+            .map_err(|_| SigmaError::BadOpeningPok)?;
+        let z = |i: usize| {
+            fr_from_be32(b[128 + 32 * i..160 + 32 * i].try_into().expect("32"))
+                .ok_or(SigmaError::BadOpeningPok)
+        };
+        Ok(OpeningPok {
+            a,
+            z_v: z(0)?,
+            z_r0: z(1)?,
+            z_r1: z(2)?,
+        })
+    }
+}
+
+fn pok_items(role: u8, proof: &[u8], b: &Bases, ccp: &G1Affine, a: &G1Affine) -> Items {
+    vec![
+        ("role", vec![role]),
+        ("proof", keccak(proof).to_vec()),
+        ("B1", pt(&b.0)),
+        ("B2", pt(&b.1)),
+        ("B3", pt(&b.2)),
+        ("cCp", pt(ccp)),
+        ("a", pt(a)),
+    ]
+}
+
+/// The PoK of `(u, r_0, r_1)` under the nonces `k = (k_u, k_0, k_1)`, which the caller draws fresh (never the link's).
+#[allow(clippy::too_many_arguments)]
+fn pok_prove(
+    d: &Domain,
+    stmt: &[u8; 32],
+    role: u8,
+    proof: &[u8],
+    b: &Bases,
+    ccp: &G1Affine,
+    (u, r0, r1): (Fr, Fr, Fr),
+    k: [Fr; 3],
+    tr: &mut Trace,
+) -> Result<OpeningPok, SigmaError> {
+    tr.log("PoK", role, &["k_u", "k_0", "k_1"], &k);
+    let a = lca(&[b.0, b.1, b.2], &k);
+    let (e, rec) = run(INIT_OPENING, d, stmt, pok_items(role, proof, b, ccp, &a));
+    tr.transcripts.push(rec);
+    let e = e?;
+    Ok(OpeningPok {
+        a,
+        z_v: k[0] + e * u,
+        z_r0: k[1] + e * r0,
+        z_r1: k[2] + e * r1,
+    })
+}
+
+/// The reference PoK verifier: `zV·B_1 + zR0·B_2 + zR1·B_3 == a + e·cCp`, `e ≠ 0`, `cCp ≠ O` (ZAP-67).
+pub fn verify_pok(
+    d: &Domain,
+    stmt: &[u8; 32],
+    role: u8,
+    proof: &[u8],
+    b: &Bases,
+    ccp: G1Affine,
+    pok: &OpeningPok,
+) -> Result<(), SigmaError> {
+    if ccp.is_zero() {
+        return Err(SigmaError::BadOpeningPok);
+    }
+    let (e, _) = run(
+        INIT_OPENING,
+        d,
+        stmt,
+        pok_items(role, proof, b, &ccp, &pok.a),
+    );
+    let e = e.map_err(|_| SigmaError::BadOpeningPok)?;
+    (lc(&[b.0, b.1, b.2], &[pok.z_v, pok.z_r0, pok.z_r1]) == rhs(pok.a, e, ccp))
+        .then_some(())
+        .ok_or(SigmaError::BadOpeningPok)
+}
+
+// ---- the deposit (ZAP-29, ZAP-39) ----
+
+/// The deposit's statement: its digest `D` (ZAP-15, the typed `ZetherPoolDepositHiddenStatement`; P2), the sink key,
+/// the transfer's `C_out = v·G + s·H_pool` and `D_out`, the label, the depositor UA and `entryRef`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct DepositStmt {
+    pub domain: Domain,
+    pub digest: [u8; 32],
+    pub h_pool: G1Affine,
+    pub c_out: G1Affine,
+    pub d_out: G1Affine,
+    pub label: Fr,
+    pub depositor: [u8; 32],
+    pub entry_ref: [u8; 32],
+}
+
+/// ZAP-39's Σ with the opening PoK of `cCp`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct DepositSigma {
+    pub a1: G1Affine,
+    pub a2: G1Affine,
+    pub z_v: Fr,
+    pub z_s: Fr,
+    pub z_r0: Fr,
+    pub z_r1: Fr,
+    pub pok: OpeningPok,
+}
+
+/// The deposit call's output: the leaf, the proof (2,016 B), `cCp` and the Σ.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DepositProof {
+    pub leaf: Fr,
+    pub proof: Proof,
+    pub ccp: G1Affine,
+    pub sigma: DepositSigma,
+}
+
+fn deposit_items(
+    st: &DepositStmt,
+    b: &Bases,
+    ccp: &G1Affine,
+    leaf: Fr,
+    a1: &G1Affine,
+    a2: &G1Affine,
+) -> Items {
+    vec![
+        ("G", pt(&gen())),
+        ("H_pool", pt(&st.h_pool)),
+        ("B1", pt(&b.0)),
+        ("B2", pt(&b.1)),
+        ("B3", pt(&b.2)),
+        ("C_out", pt(&st.c_out)),
+        ("D_out", pt(&st.d_out)),
+        ("cCp", pt(ccp)),
+        ("leaf", fr_bytes(&leaf).to_vec()),
+        ("label", fr_bytes(&st.label).to_vec()),
+        ("depositor", st.depositor.to_vec()),
+        ("entryRef", st.entry_ref.to_vec()),
+        ("a1", pt(a1)),
+        ("a2", pt(a2)),
+    ]
+}
+
+fn deposit_call(
+    pk: &ProvingKey,
+    st: &DepositStmt,
+    wit: DepositWit,
+    s: Fr,
+    seed: [u8; 32],
+    forge: Forge,
+) -> Result<(DepositProof, Trace), SigmaError> {
+    let (mut plonk_rng, mut rng) = rngs(seed)?;
+    let mut tr = Trace::default();
+    let b = match pk.vk.cp_bases[..] {
+        [b] => b,
+        _ => return Err(SigmaError::Input("a deposit key commits one value")),
+    };
+    let v = Fr::from(wit.v);
+    let leaf = note::leaf(wit.v, st.label, wit.p);
+    let (r0, r1) = (Fr::rand(&mut rng), Fr::rand(&mut rng));
+    tr.log("CP", 1, &["r_0", "r_1"], &[r0, r1]);
+    let ccp = cp::commit(v, r0, r1, &b);
+    let public = DepositPublic {
+        leaf,
+        label: st.label,
+        ctx: Fr::from_be_bytes_mod_order(&st.digest),
+    };
+    let (c, cm) = deposit::build(&public, Some(wit)).map_err(|_| SigmaError::Prover)?;
+    let proof = prove_cp(&mut plonk_rng, pk, &c, &[cm], &[(r0, r1)], &[ccp], None)?;
+    // ZAP-39 over the linked value (the witness's, but in a condition-4 fixture)
+    let vl = forge.sigma_value.unwrap_or(v);
+    let (kv, ks, k0, k1) = (
+        Fr::rand(&mut rng),
+        Fr::rand(&mut rng),
+        Fr::rand(&mut rng),
+        Fr::rand(&mut rng),
+    );
+    tr.log(
+        "deposit Σ",
+        1,
+        &["k_v", "k_s", "k_0", "k_1"],
+        &[kv, ks, k0, k1],
+    );
+    let a1 = lca(&[gen(), st.h_pool], &[kv, ks]);
+    let a2 = lca(&[b.0, b.1, b.2], &[kv, k0, k1]);
+    let (e, rec) = run(
+        INIT_SIGMA,
+        &st.domain,
+        &st.digest,
+        deposit_items(st, &b, &ccp, leaf, &a1, &a2),
+    );
+    tr.transcripts.push(rec);
+    let e = e?;
+    // ZAP-67, its own nonces
+    let ku = Fr::rand(&mut rng);
+    let (q0, q1) = (Fr::rand(&mut rng), Fr::rand(&mut rng));
+    let pok = pok_prove(
+        &st.domain,
+        &st.digest,
+        1,
+        &proof.to_bytes(),
+        &b,
+        &ccp,
+        (v, r0, r1),
+        [ku, q0, q1],
+        &mut tr,
+    )?;
+    let sigma = DepositSigma {
+        a1,
+        a2,
+        z_v: kv + e * vl,
+        z_s: ks + e * s,
+        z_r0: k0 + e * r0,
+        z_r1: k1 + e * r1,
+        pok,
+    };
+    Ok((
+        DepositProof {
+            leaf,
+            proof,
+            ccp,
+            sigma,
+        },
+        tr,
+    ))
+}
+
+/// P1's deposit entry (circuit 18): `wit` the note's `v` and `p`, `s` the transfer's own opening of `C_out` (its
+/// blinding under `H_pool`), `D` in the statement.
+pub fn prove_deposit(
+    pk: &ProvingKey,
+    st: &DepositStmt,
+    wit: DepositWit,
+    s: Fr,
+) -> Result<DepositProof, SigmaError> {
+    Ok(deposit_call(pk, st, wit, s, os_seed()?, Forge::default())?.0)
+}
+
+/// Test only: the deposit entry with its trace, from `seed` (P6) or fresh, with a forgery.
+#[cfg(feature = "test-hooks")]
+pub fn prove_deposit_traced(
+    pk: &ProvingKey,
+    st: &DepositStmt,
+    wit: DepositWit,
+    s: Fr,
+    seed: Option<[u8; 32]>,
+    forge: Forge,
+) -> Result<(DepositProof, Trace), SigmaError> {
+    deposit_call(pk, st, wit, s, seed.map_or_else(os_seed, Ok)?, forge)
+}
+
+fn deposit_verify(
+    vk: &VerifyingKey,
+    st: &DepositStmt,
+    out: &DepositProof,
+    skip: Skip,
+) -> Result<(), SigmaError> {
+    let b = match vk.cp_bases[..] {
+        [b] => b,
+        _ => return Err(SigmaError::BadProof),
+    };
+    let ctx = Fr::from_be_bytes_mod_order(&st.digest);
+    if !plonk::verify(vk, &[out.leaf, st.label, ctx], &[out.ccp], &out.proof) {
+        return Err(SigmaError::BadProof);
+    }
+    if !skip.sigma {
+        let s = &out.sigma;
+        if out.ccp.is_zero() {
+            return Err(SigmaError::BadSigma);
+        }
+        let (e, _) = run(
+            INIT_SIGMA,
+            &st.domain,
+            &st.digest,
+            deposit_items(st, &b, &out.ccp, out.leaf, &s.a1, &s.a2),
+        );
+        let e = e.map_err(|_| SigmaError::BadSigma)?;
+        let eqs = [
+            lc(&[gen(), st.h_pool], &[s.z_v, s.z_s]) == rhs(s.a1, e, st.c_out),
+            lc(&[b.0, b.1, b.2], &[s.z_v, s.z_r0, s.z_r1]) == rhs(s.a2, e, out.ccp),
+        ];
+        if !holds(&eqs, skip.eq_of(Link::Deposit)) {
+            return Err(SigmaError::BadSigma);
+        }
+    }
+    if !skip.pok {
+        verify_pok(
+            &st.domain,
+            &st.digest,
+            1,
+            &out.proof.to_bytes(),
+            &b,
+            out.ccp,
+            &out.sigma.pok,
+        )?;
+    }
+    Ok(())
+}
+
+/// The reference deposit verifier: the proof with `ctx = D mod r` (`BadProof`), the Σ link (`BadSigma`), the opening
+/// PoK (`BadOpeningPok`).
+pub fn verify_deposit(
+    vk: &VerifyingKey,
+    st: &DepositStmt,
+    out: &DepositProof,
+) -> Result<(), SigmaError> {
+    deposit_verify(vk, st, out, Skip::default())
+}
+
+/// Test only: the reference deposit verifier with the checks `skip` names dropped.
+#[cfg(feature = "test-hooks")]
+pub fn verify_deposit_skipping(
+    vk: &VerifyingKey,
+    st: &DepositStmt,
+    out: &DepositProof,
+    skip: Skip,
+) -> Result<(), SigmaError> {
+    deposit_verify(vk, st, out, skip)
+}
+
+// ---- the committing withdraws (ZAP-30, ZAP-64, ZAP-40, ZAP-65) ----
+
+/// A committing withdraw's statement: the fields of `ZetherPoolWithdraw` / `ZetherPoolWithdrawHidden` the witness does
+/// not give (`leg` read on the public-amount variants), `poolId`, the delivery record's hash, the recipient's key
+/// `Y_rcpt` (hidden), the auditor key `Y_a` and its epoch, and whether the credit carries the auditor copy.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct WithdrawStmt {
+    pub domain: Domain,
+    pub pool_id: Fr,
+    pub leg: u8,
+    pub recipient: [u8; 32],
+    pub relayer: [u8; 32],
+    pub fee: u64,
+    pub valid_until: u64,
+    pub delivery_hash: [u8; 32],
+    pub y_rcpt: G1Affine,
+    pub y_a: Option<G1Affine>,
+    pub key_epoch: u64,
+    pub credit_copy: bool,
+}
+
+/// `ZetherPoolCredit {cW, dW, cWa, dWa, cCpW}` (ZAP-65).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Credit {
+    pub c_w: G1Affine,
+    pub d_w: G1Affine,
+    pub c_wa: G1Affine,
+    pub d_wa: G1Affine,
+    pub ccp_w: G1Affine,
+}
+
+/// `ZetherPoolCreditSigma` (ZAP-65): `a1 … a5`, the responses, the opening PoK of `cCpW`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct CreditSigma {
+    pub a: [G1Affine; 5],
+    pub z_w: Fr,
+    pub z_s: Fr,
+    pub z_t: Fr,
+    pub z_r0: Fr,
+    pub z_r1: Fr,
+    pub pok: OpeningPok,
+}
+
+/// `ZetherPoolAuditorLink` (ZAP-40).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct AuditorLink {
+    pub c_a: G1Affine,
+    pub d_a: G1Affine,
+    pub ccp: G1Affine,
+    pub a1: G1Affine,
+    pub a2: G1Affine,
+    pub a3: G1Affine,
+    pub z_l: Fr,
+    pub z_t: Fr,
+    pub z_r0: Fr,
+    pub z_r1: Fr,
+    pub pok: OpeningPok,
+}
+
+/// The withdraw call's output: the public values (`ctx = digest mod r` in place), the digest, the proof, the credit
+/// with its Σ (hidden) and the auditor link (linked).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct WithdrawProof {
+    pub public: WithdrawPublic,
+    pub digest: [u8; 32],
+    pub proof: Proof,
+    pub credit: Option<(Credit, CreditSigma)>,
+    pub link: Option<AuditorLink>,
+}
+
+fn root_of(mut cur: Fr, path: &[Fr; DEPTH], index: u32) -> Fr {
+    for (h, s) in path.iter().enumerate() {
+        cur = if (index >> h) & 1 == 1 {
+            hash2(tag::NODE, *s, cur)
+        } else {
+            hash2(tag::NODE, cur, *s)
+        };
+    }
+    cur
+}
+
+/// The public values the relation computes from the witness (ZAP-30, ZAP-33, ZAP-64); `ctx` left 0.
+fn publics(
+    var: Variant,
+    st: &WithdrawStmt,
+    wit: &WithdrawWit,
+) -> Result<WithdrawPublic, SigmaError> {
+    let a = note::owner(note::ivk(note::ak(wit.ask), wit.nk), wit.d);
+    let note_leaf = note::leaf(
+        wit.v,
+        wit.label,
+        note::pair_right(var.creator && wit.passed, a, wit.rho),
+    );
+    let change = wit
+        .v
+        .checked_sub(wit.w)
+        .and_then(|x| x.checked_sub(st.fee))
+        .ok_or(SigmaError::Input("v < w + fee"))?;
+    let (nf, p2, nsec) = if var.creator {
+        let owner2 = if wit.x { wit.a2 } else { a };
+        let rho2 = if wit.passed {
+            note::rho_next(wit.rho)
+        } else {
+            wit.rho2_free
+        };
+        (
+            note::nf_creator(wit.rho, wit.index, st.pool_id),
+            note::pair_right(wit.passed || wit.x, owner2, rho2),
+            wit.rho,
+        )
+    } else {
+        (
+            note::nf_lineage(wit.nk, wit.index, st.pool_id),
+            note::pair_right(false, a, wit.rho2),
+            wit.nk,
+        )
+    };
+    let change_leaf = note::leaf(change, wit.label, p2);
+    Ok(WithdrawPublic {
+        root: root_of(note_leaf, &wit.path, wit.index),
+        nf,
+        change_leaf,
+        w: if var.hidden {
+            Fr::zero()
+        } else {
+            Fr::from(wit.w)
+        },
+        wmemo: if var.hidden {
+            note::wmemo(wit.w, nsec, change_leaf)
+        } else {
+            Fr::zero()
+        },
+        fee: Fr::from(st.fee),
+        ctx: Fr::zero(),
+        pool_id: st.pool_id,
+        asp_root: if var.association {
+            root_of(note::assoc_leaf(wit.label), &wit.asp_path, wit.asp_index)
+        } else {
+            Fr::zero()
+        },
+    })
+}
+
+/// ZAP-19's `ZetherPoolWithdrawCtx` or ZAP-61's `ZetherPoolWithdrawHiddenCtx` under the token's domain.
+fn digest_parts(
+    var: Variant,
+    st: &WithdrawStmt,
+    p: &WithdrawPublic,
+    credit: Option<&Credit>,
+    link: Option<[&G1Affine; 3]>,
+) -> [u8; 32] {
+    let asp = if var.association {
+        fr_bytes(&p.asp_root)
+    } else {
+        [0; 32]
+    };
+    // auditorLinkHash = keccak256(abi.encode(cA, dA, cCp)), zero when off
+    let link_hash = link.map_or([0; 32], |l| {
+        keccak(&l.iter().flat_map(|x| g1_bytes(x)).collect::<Vec<_>>())
+    });
+    let ctx = if var.hidden {
+        let credit_hash = credit.map_or([0; 32], |c| {
+            keccak(
+                &[c.c_w, c.d_w, c.c_wa, c.d_wa, c.ccp_w]
+                    .iter()
+                    .flat_map(g1_bytes)
+                    .collect::<Vec<_>>(),
+            )
+        });
+        let w = keccak(
+            &[
+                keccak(HIDDEN_TYPE),
+                st.domain.chain_uid,
+                fr_bytes(&p.root),
+                asp,
+                fr_bytes(&p.nf),
+                fr_bytes(&p.change_leaf),
+                st.recipient,
+                fr_bytes(&p.wmemo),
+                st.relayer,
+                u256(st.fee),
+                u256(st.valid_until),
+            ]
+            .concat(),
+        );
+        keccak(
+            &[
+                keccak(HIDDEN_CTX_TYPE),
+                w,
+                credit_hash,
+                st.delivery_hash,
+                link_hash,
+            ]
+            .concat(),
+        )
+    } else {
+        let amount = p.w.into_bigint().0[0];
+        let w = keccak(
+            &[
+                keccak(WITHDRAW_TYPE),
+                st.domain.chain_uid,
+                fr_bytes(&p.root),
+                asp,
+                fr_bytes(&p.nf),
+                fr_bytes(&p.change_leaf),
+                u256(st.leg as u64),
+                st.recipient,
+                u256(amount),
+                st.relayer,
+                u256(st.fee),
+                u256(st.valid_until),
+            ]
+            .concat(),
+        );
+        keccak(&[keccak(WITHDRAW_CTX_TYPE), w, st.delivery_hash, link_hash].concat())
+    };
+    st.domain.typed(ctx)
+}
+
+/// The withdraw's statement digest over `out`'s public values and points (ZAP-19, ZAP-61).
+pub fn withdraw_digest(var: Variant, st: &WithdrawStmt, out: &WithdrawProof) -> [u8; 32] {
+    digest_parts(
+        var,
+        st,
+        &out.public,
+        out.credit.as_ref().map(|c| &c.0),
+        out.link.as_ref().map(|l| [&l.c_a, &l.d_a, &l.ccp]),
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+fn audit_items(
+    st: &WithdrawStmt,
+    ya: &G1Affine,
+    b: &Bases,
+    c_a: &G1Affine,
+    d_a: &G1Affine,
+    ccp: &G1Affine,
+    a: [&G1Affine; 3],
+) -> Items {
+    vec![
+        ("G", pt(&gen())),
+        ("Y_a", pt(ya)),
+        ("keyEpoch", st.key_epoch.to_be_bytes().to_vec()),
+        ("B1", pt(&b.0)),
+        ("B2", pt(&b.1)),
+        ("B3", pt(&b.2)),
+        ("cA", pt(c_a)),
+        ("dA", pt(d_a)),
+        ("cCp", pt(ccp)),
+        ("a1", pt(a[0])),
+        ("a2", pt(a[1])),
+        ("a3", pt(a[2])),
+    ]
+}
+
+/// `Y_a` is absorbed when the credit carries the auditor copy, else `O`.
+fn credit_items(
+    st: &WithdrawStmt,
+    ya: &G1Affine,
+    b: &Bases,
+    c: &Credit,
+    a: &[G1Affine; 5],
+) -> Items {
+    vec![
+        ("G", pt(&gen())),
+        ("Y_rcpt", pt(&st.y_rcpt)),
+        ("recipient", st.recipient.to_vec()),
+        ("Y_a", pt(ya)),
+        ("keyEpoch", st.key_epoch.to_be_bytes().to_vec()),
+        ("B1", pt(&b.0)),
+        ("B2", pt(&b.1)),
+        ("B3", pt(&b.2)),
+        ("cW", pt(&c.c_w)),
+        ("dW", pt(&c.d_w)),
+        ("cWa", pt(&c.c_wa)),
+        ("dWa", pt(&c.d_wa)),
+        ("cCpW", pt(&c.ccp_w)),
+        ("a1", pt(&a[0])),
+        ("a2", pt(&a[1])),
+        ("a3", pt(&a[2])),
+        ("a4", pt(&a[3])),
+        ("a5", pt(&a[4])),
+    ]
+}
+
+fn withdraw_call(
+    pk: &ProvingKey,
+    var: Variant,
+    st: &WithdrawStmt,
+    wit: WithdrawWit,
+    seed: [u8; 32],
+    forge: Forge,
+) -> Result<(WithdrawProof, Trace), SigmaError> {
+    if !(var.hidden || var.link) {
+        return Err(SigmaError::Input("no committed value: P4's plain prover"));
+    }
+    let (mut plonk_rng, mut rng) = rngs(seed)?;
+    let mut tr = Trace::default();
+    let nb = var.hidden as usize + var.link as usize;
+    if pk.vk.cp_bases.len() != nb {
+        return Err(SigmaError::Input(
+            "the key's committed values differ from the variant's",
+        ));
+    }
+    let copy = var.hidden && st.credit_copy;
+    let ya = match st.y_a {
+        Some(y) => y,
+        None if var.link || copy => return Err(SigmaError::Input("no auditor key")),
+        None => G1Affine::zero(),
+    };
+    let honest = publics(var, st, &wit)?;
+    let (g, w, o) = (gen(), Fr::from(wit.w), G1Affine::zero());
+
+    // the commitments' blinders, the credit's s, t_w and the link's t (ZAP-68): drawn before the digest
+    let mut blinders = vec![];
+    let mut ccps = vec![];
+    let mut secrets = (Fr::zero(), Fr::zero(), Fr::zero());
+    if var.hidden {
+        let (r0w, r1w) = (Fr::rand(&mut rng), Fr::rand(&mut rng));
+        tr.log("CP", 2, &["r_0", "r_1"], &[r0w, r1w]);
+        blinders.push((r0w, r1w));
+        ccps.push(cp::commit(w, r0w, r1w, &pk.vk.cp_bases[0]));
+        secrets.0 = Fr::rand(&mut rng);
+        tr.log("credit", 2, &["s"], &[secrets.0]);
+        if copy {
+            secrets.1 = Fr::rand(&mut rng);
+            tr.log("credit", 2, &["t_w"], &[secrets.1]);
+        }
+    }
+    if var.link {
+        let (r0l, r1l) = (Fr::rand(&mut rng), Fr::rand(&mut rng));
+        tr.log("CP", 3, &["r_0", "r_1"], &[r0l, r1l]);
+        blinders.push((r0l, r1l));
+        ccps.push(cp::commit(wit.label, r0l, r1l, &pk.vk.cp_bases[nb - 1]));
+        secrets.2 = Fr::rand(&mut rng);
+        tr.log("auditor", 3, &["t"], &[secrets.2]);
+    }
+    let (s, t_w, t) = secrets;
+    let mut public = honest;
+    #[cfg(feature = "test-hooks")]
+    let cheat = match forge.cp_on_nf {
+        Some(delta) => {
+            public.nf -= delta;
+            let extra = plonk::lagrange_commit(pk, 1, delta).map_err(|_| SigmaError::Prover)?;
+            ccps[0] = (ccps[0] + extra).into_affine();
+            Some(plonk::CpCheat::OnPublicRow { input: 1, delta })
+        }
+        None => None,
+    };
+    #[cfg(not(feature = "test-hooks"))]
+    let cheat = None;
+    let wl = forge.sigma_value.unwrap_or(w);
+    let credit = var.hidden.then(|| Credit {
+        c_w: lca(&[g, st.y_rcpt], &[forge.c_w.unwrap_or(wl), s]),
+        d_w: lca(&[g], &[forge.d_w.unwrap_or(s)]),
+        c_wa: if copy {
+            lca(&[g, ya], &[forge.c_wa.unwrap_or(wl), t_w])
+        } else {
+            o
+        },
+        d_wa: if copy {
+            lca(&[g], &[forge.d_wa.unwrap_or(t_w)])
+        } else {
+            o
+        },
+        ccp_w: ccps[0],
+    });
+    let ll = forge.sigma_value.unwrap_or(wit.label);
+    let link_pts = var.link.then(|| {
+        (
+            lca(&[g, ya], &[forge.c_a.unwrap_or(ll), t]),
+            lca(&[g], &[forge.d_a.unwrap_or(t)]),
+            ccps[nb - 1],
+        )
+    });
+
+    // the digest over the final fields and points (P2), then the proof with ctx = digest mod r
+    let digest = digest_parts(
+        var,
+        st,
+        &public,
+        credit.as_ref(),
+        link_pts.as_ref().map(|l| [&l.0, &l.1, &l.2]),
+    );
+    let ctx = Fr::from_be_bytes_mod_order(&digest);
+    public.ctx = ctx;
+    let (c, cm) = withdraw::build(var, &WithdrawPublic { ctx, ..honest }, Some(wit))
+        .map_err(|_| SigmaError::Prover)?;
+    let proof = prove_cp(&mut plonk_rng, pk, &c, &cm, &blinders, &ccps, cheat)?;
+    let pb = proof.to_bytes();
+
+    // the credit's Σ (ZAP-65) and the PoK of cCpW (role 2)
+    let credit = match credit {
+        Some(cr) => {
+            let b = pk.vk.cp_bases[0];
+            let (r0, r1) = blinders[0];
+            let (kw, ks, k0, k1) = (
+                Fr::rand(&mut rng),
+                Fr::rand(&mut rng),
+                Fr::rand(&mut rng),
+                Fr::rand(&mut rng),
+            );
+            tr.log(
+                "credit Σ",
+                2,
+                &["k_w", "k_s", "k_0", "k_1"],
+                &[kw, ks, k0, k1],
+            );
+            let kt = if copy { Fr::rand(&mut rng) } else { Fr::zero() };
+            if copy {
+                tr.log("credit Σ", 2, &["k_t"], &[kt]);
+            }
+            let a = [
+                lca(&[g], &[ks]),
+                lca(&[g, st.y_rcpt], &[kw, ks]),
+                if copy { lca(&[g], &[kt]) } else { o },
+                if copy { lca(&[g, ya], &[kw, kt]) } else { o },
+                lca(&[b.0, b.1, b.2], &[kw, k0, k1]),
+            ];
+            let y = if copy { ya } else { o };
+            let (e, rec) = run(
+                INIT_CREDIT,
+                &st.domain,
+                &digest,
+                credit_items(st, &y, &b, &cr, &a),
+            );
+            tr.transcripts.push(rec);
+            let e = e?;
+            let ku_w = Fr::rand(&mut rng);
+            let (q0, q1) = (Fr::rand(&mut rng), Fr::rand(&mut rng));
+            let pok = pok_prove(
+                &st.domain,
+                &digest,
+                2,
+                &pb,
+                &b,
+                &cr.ccp_w,
+                (w, r0, r1),
+                [ku_w, q0, q1],
+                &mut tr,
+            )?;
+            let sigma = CreditSigma {
+                a,
+                z_w: kw + e * wl,
+                z_s: ks + e * s,
+                z_t: if copy { kt + e * t_w } else { Fr::zero() },
+                z_r0: k0 + e * r0,
+                z_r1: k1 + e * r1,
+                pok,
+            };
+            Some((cr, sigma))
+        }
+        None => None,
+    };
+
+    // the auditor link's Σ (ZAP-40) and the PoK of its cCp (role 3)
+    let link = match link_pts {
+        Some((c_a, d_a, ccp)) => {
+            let b = pk.vk.cp_bases[nb - 1];
+            let (r0, r1) = blinders[nb - 1];
+            let (kl, kt, k0, k1) = (
+                Fr::rand(&mut rng),
+                Fr::rand(&mut rng),
+                Fr::rand(&mut rng),
+                Fr::rand(&mut rng),
+            );
+            tr.log(
+                "auditor Σ",
+                3,
+                &["k_l", "k_t", "k_0", "k_1"],
+                &[kl, kt, k0, k1],
+            );
+            let (a1, a2, a3) = (
+                lca(&[g], &[kt]),
+                lca(&[g, ya], &[kl, kt]),
+                lca(&[b.0, b.1, b.2], &[kl, k0, k1]),
+            );
+            let (e, rec) = run(
+                INIT_AUDIT,
+                &st.domain,
+                &digest,
+                audit_items(st, &ya, &b, &c_a, &d_a, &ccp, [&a1, &a2, &a3]),
+            );
+            tr.transcripts.push(rec);
+            let e = e?;
+            let ku_l = Fr::rand(&mut rng);
+            let (q0, q1) = (Fr::rand(&mut rng), Fr::rand(&mut rng));
+            let pok = pok_prove(
+                &st.domain,
+                &digest,
+                3,
+                &pb,
+                &b,
+                &ccp,
+                (wit.label, r0, r1),
+                [ku_l, q0, q1],
+                &mut tr,
+            )?;
+            Some(AuditorLink {
+                c_a,
+                d_a,
+                ccp,
+                a1,
+                a2,
+                a3,
+                z_l: kl + e * ll,
+                z_t: kt + e * t,
+                z_r0: k0 + e * r0,
+                z_r1: k1 + e * r1,
+                pok,
+            })
+        }
+        None => None,
+    };
+    let out = WithdrawProof {
+        public,
+        digest,
+        proof,
+        credit,
+        link,
+    };
+    Ok((out, tr))
+}
+
+/// P1's committing withdraw entry: a hidden-amount withdraw (circuits 8–15) or a public-amount one with the auditor
+/// link (the odd circuits 1–7). A variant without a committed value is refused (P4's plain prover proves it).
+pub fn prove_withdraw(
+    pk: &ProvingKey,
+    var: Variant,
+    st: &WithdrawStmt,
+    wit: WithdrawWit,
+) -> Result<WithdrawProof, SigmaError> {
+    Ok(withdraw_call(pk, var, st, wit, os_seed()?, Forge::default())?.0)
+}
+
+/// Test only: the withdraw entry with its trace, from `seed` (P6) or fresh, with a forgery.
+#[cfg(feature = "test-hooks")]
+pub fn prove_withdraw_traced(
+    pk: &ProvingKey,
+    var: Variant,
+    st: &WithdrawStmt,
+    wit: WithdrawWit,
+    seed: Option<[u8; 32]>,
+    forge: Forge,
+) -> Result<(WithdrawProof, Trace), SigmaError> {
+    withdraw_call(pk, var, st, wit, seed.map_or_else(os_seed, Ok)?, forge)
+}
+
+fn audit_ok(
+    st: &WithdrawStmt,
+    b: &Bases,
+    digest: &[u8; 32],
+    l: &AuditorLink,
+    skip: Option<u8>,
+) -> Result<(), SigmaError> {
+    let ya = st.y_a.ok_or(SigmaError::BadAuditorLink)?;
+    if l.d_a.is_zero() || l.ccp.is_zero() {
+        return Err(SigmaError::BadAuditorLink);
+    }
+    let items = audit_items(st, &ya, b, &l.c_a, &l.d_a, &l.ccp, [&l.a1, &l.a2, &l.a3]);
+    let (e, _) = run(INIT_AUDIT, &st.domain, digest, items);
+    let e = e.map_err(|_| SigmaError::BadAuditorLink)?;
+    let g = gen();
+    let eqs = [
+        lc(&[g, ya], &[l.z_l, l.z_t]) == rhs(l.a2, e, l.c_a),
+        lc(&[g], &[l.z_t]) == rhs(l.a1, e, l.d_a),
+        lc(&[b.0, b.1, b.2], &[l.z_l, l.z_r0, l.z_r1]) == rhs(l.a3, e, l.ccp),
+    ];
+    holds(&eqs, skip)
+        .then_some(())
+        .ok_or(SigmaError::BadAuditorLink)
+}
+
+fn credit_ok(
+    st: &WithdrawStmt,
+    b: &Bases,
+    digest: &[u8; 32],
+    (c, s): &(Credit, CreditSigma),
+    skip: Option<u8>,
+) -> Result<(), SigmaError> {
+    let o = G1Affine::zero();
+    let copy = !c.c_wa.is_zero() || !c.d_wa.is_zero();
+    let ya = if copy {
+        st.y_a.ok_or(SigmaError::BadCreditSigma)?
+    } else {
+        o
+    };
+    // without the copy: a3 = a4 = O, zT = 0 (ZAP-65); with it, both points
+    let shape = if copy {
+        !c.c_wa.is_zero() && !c.d_wa.is_zero()
+    } else {
+        s.a[2].is_zero() && s.a[3].is_zero() && s.z_t.is_zero()
+    };
+    if !shape {
+        return Err(SigmaError::BadCreditSigma);
+    }
+    let (e, _) = run(
+        INIT_CREDIT,
+        &st.domain,
+        digest,
+        credit_items(st, &ya, b, c, &s.a),
+    );
+    let e = e.map_err(|_| SigmaError::BadCreditSigma)?;
+    let g = gen();
+    let eqs = [
+        lc(&[g, st.y_rcpt], &[s.z_w, s.z_s]) == rhs(s.a[1], e, c.c_w),
+        lc(&[g], &[s.z_s]) == rhs(s.a[0], e, c.d_w),
+        !copy || lc(&[g, ya], &[s.z_w, s.z_t]) == rhs(s.a[3], e, c.c_wa),
+        !copy || lc(&[g], &[s.z_t]) == rhs(s.a[2], e, c.d_wa),
+        lc(&[b.0, b.1, b.2], &[s.z_w, s.z_r0, s.z_r1]) == rhs(s.a[4], e, c.ccp_w),
+    ];
+    holds(&eqs, skip)
+        .then_some(())
+        .ok_or(SigmaError::BadCreditSigma)
+}
+
+fn withdraw_verify(
+    vk: &VerifyingKey,
+    var: Variant,
+    st: &WithdrawStmt,
+    out: &WithdrawProof,
+    skip: Skip,
+) -> Result<(), SigmaError> {
+    let nb = var.hidden as usize + var.link as usize;
+    if nb == 0
+        || vk.cp_bases.len() != nb
+        || out.credit.is_some() != var.hidden
+        || out.link.is_some() != var.link
+    {
+        return Err(SigmaError::BadProof);
+    }
+    // the contract's public inputs: its fields, `fee` and `poolId` from the statement, `ctx` from the digest
+    let digest = withdraw_digest(var, st, out);
+    let public = WithdrawPublic {
+        fee: Fr::from(st.fee),
+        pool_id: st.pool_id,
+        ctx: Fr::from_be_bytes_mod_order(&digest),
+        ..out.public
+    };
+    let ccp: Vec<G1Affine> = out
+        .credit
+        .iter()
+        .map(|c| c.0.ccp_w)
+        .chain(out.link.iter().map(|l| l.ccp))
+        .collect();
+    if !plonk::verify(vk, &public.inputs(var), &ccp, &out.proof) {
+        return Err(SigmaError::BadProof);
+    }
+    if let Some((c, _)) = &out.credit {
+        if c.d_w.is_zero() || c.ccp_w.is_zero() {
+            return Err(SigmaError::BadCredit);
+        }
+    }
+    let (do_sigma, do_pok) = (!skip.sigma, !skip.pok);
+    if do_sigma {
+        if let Some(l) = &out.link {
+            audit_ok(
+                st,
+                &vk.cp_bases[nb - 1],
+                &digest,
+                l,
+                skip.eq_of(Link::Auditor),
+            )?;
+        }
+        if let Some(c) = &out.credit {
+            credit_ok(st, &vk.cp_bases[0], &digest, c, skip.eq_of(Link::Credit))?;
+        }
+    }
+    if do_pok {
+        let pb = out.proof.to_bytes();
+        if let Some((c, s)) = &out.credit {
+            verify_pok(
+                &st.domain,
+                &digest,
+                2,
+                &pb,
+                &vk.cp_bases[0],
+                c.ccp_w,
+                &s.pok,
+            )?;
+        }
+        if let Some(l) = &out.link {
+            verify_pok(
+                &st.domain,
+                &digest,
+                3,
+                &pb,
+                &vk.cp_bases[nb - 1],
+                l.ccp,
+                &l.pok,
+            )?;
+        }
+    }
+    Ok(())
+}
+
+/// The reference committing-withdraw verifier, in ZAP-62 (9)'s order: the proof under the digest's `ctx` and the
+/// commitments `cCpW`, then `link.cCp` (`BadProof`); the auditor link (`BadAuditorLink`); the credit (`BadCredit`,
+/// `BadCreditSigma`); the opening PoKs (`BadOpeningPok`).
+pub fn verify_withdraw(
+    vk: &VerifyingKey,
+    var: Variant,
+    st: &WithdrawStmt,
+    out: &WithdrawProof,
+) -> Result<(), SigmaError> {
+    withdraw_verify(vk, var, st, out, Skip::default())
+}
+
+/// Test only: the reference withdraw verifier with the checks `skip` names dropped.
+#[cfg(feature = "test-hooks")]
+pub fn verify_withdraw_skipping(
+    vk: &VerifyingKey,
+    var: Variant,
+    st: &WithdrawStmt,
+    out: &WithdrawProof,
+    skip: Skip,
+) -> Result<(), SigmaError> {
+    withdraw_verify(vk, var, st, out, skip)
+}

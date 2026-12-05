@@ -1,0 +1,1040 @@
+// SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
+//! ZAP-39, ZAP-40, ZAP-65, ZAP-67, ZAP-68, ZAP-70, ZAP-38 conditions 4 and 5: the Σ links, the opening PoKs, their
+//! transcripts and P1's consuming entries (the deposit, the committing withdraws). Every digest a test compares is
+//! encoded here from the contract spec's type strings (ZAP-85) and the domain of §5, never through the crate's encoder
+//! (decision 6). Proofs over an INSECURE seeded test SRS (feature `test-hooks`). UNAUDITED.
+#![cfg(feature = "test-hooks")]
+
+use ark_bls12_381::{Bls12_381, Fr, G1Affine, G1Projective};
+use ark_ec::{AffineRepr, CurveGroup};
+use ark_ff::{BigInteger, One, PrimeField, UniformRand, Zero};
+use jf_plonk::proof_system::{PlonkKzgSnark, UniversalSNARK};
+use rand_chacha::rand_core::SeedableRng;
+use rand_chacha::ChaCha20Rng;
+use sha3::{Digest, Keccak256};
+use std::collections::HashMap;
+use std::sync::OnceLock;
+use zether_pool::circuit::deposit::{self, DepositPublic, DepositWit};
+use zether_pool::circuit::ragequit::{self, RagequitPublic, RagequitWit};
+use zether_pool::circuit::withdraw::{self, Variant, WithdrawPublic, WithdrawWit};
+use zether_pool::note::{ak, ivk, leaf, nf_lineage, owner, pair_right};
+use zether_pool::plonk::{self, fr_bytes, g1_bytes, preprocess, ProvingKey, Srs, VerifyingKey};
+use zether_pool::sigma::{
+    self, challenge_nonzero, prove_deposit, prove_deposit_traced, prove_withdraw,
+    prove_withdraw_traced, verify_deposit, verify_deposit_skipping, verify_pok, verify_withdraw,
+    verify_withdraw_skipping, DepositProof, DepositStmt, Domain, Forge, Link, OpeningPok,
+    SigmaError, Skip, Trace, WithdrawProof, WithdrawStmt,
+};
+use zether_pool::tree::Tree;
+
+const V: u64 = 1_000;
+const W: u64 = 600;
+const FEE: u64 = 15;
+const POOL_ID: u64 = 0x9001;
+
+fn f(x: u64) -> Fr {
+    Fr::from(x)
+}
+
+fn g() -> G1Affine {
+    G1Affine::generator()
+}
+
+fn mul(p: G1Affine, x: Fr) -> G1Affine {
+    (p * x).into_affine()
+}
+
+fn keccak(b: &[u8]) -> [u8; 32] {
+    Keccak256::digest(b).into()
+}
+
+fn u256(x: u64) -> [u8; 32] {
+    let mut w = [0u8; 32];
+    w[24..].copy_from_slice(&x.to_be_bytes());
+    w
+}
+
+/// `x ≥ r` as a 32-byte big-endian word.
+fn ge_r(x: &[u8; 32]) -> bool {
+    fr_bytes(&Fr::from_be_bytes_mod_order(x)) != *x
+}
+
+fn reduce(x: &[u8; 32]) -> Fr {
+    Fr::from_be_bytes_mod_order(x)
+}
+
+fn var(id: u8) -> Variant {
+    Variant {
+        hidden: id & 8 != 0,
+        creator: id & 4 != 0,
+        association: id & 2 != 0,
+        link: id & 1 != 0,
+    }
+}
+
+fn domain() -> Domain {
+    Domain {
+        chain_uid: [0x24; 32],
+        chain_id: 22_779,
+        token: [0x5f; 20],
+    }
+}
+
+fn h_pool() -> G1Affine {
+    mul(g(), f(0x4a11))
+}
+
+fn y_rcpt() -> G1Affine {
+    mul(g(), f(0x7ecf))
+}
+
+fn y_a() -> G1Affine {
+    mul(g(), f(0xa0d1))
+}
+
+// ---- the test's own encoders (ZAP-70, ZAP-85, §5's domain; decision 6) ----
+
+fn domain_separator(d: &Domain) -> [u8; 32] {
+    let mut token = [0u8; 32];
+    token[12..].copy_from_slice(&d.token);
+    keccak(
+        &[
+            keccak(b"EIP712Domain(string name,string version,uint256 chainId,address verifyingContract,bytes32 salt)"),
+            keccak(b"SCaaS ZetherToken"),
+            keccak(b"1"),
+            u256(d.chain_id),
+            token,
+            d.chain_uid,
+        ]
+        .concat(),
+    )
+}
+
+fn typed(d: &Domain, struct_hash: [u8; 32]) -> [u8; 32] {
+    keccak(&[&[0x19u8, 0x01][..], &domain_separator(d), &struct_hash].concat())
+}
+
+/// `keccak256(abi.encode(cA, dA, cCp))`, zero when the link is off.
+fn link_hash(out: &WithdrawProof) -> [u8; 32] {
+    out.link.as_ref().map_or([0; 32], |l| {
+        keccak(&[g1_bytes(&l.c_a), g1_bytes(&l.d_a), g1_bytes(&l.ccp)].concat())
+    })
+}
+
+/// ZAP-19 (public amount) or ZAP-61 (hidden) over the statement's fields and the call's final points.
+fn digest_of(v: Variant, s: &WithdrawStmt, out: &WithdrawProof) -> [u8; 32] {
+    let p = &out.public;
+    let (root, asp, nf, cl) = (
+        fr_bytes(&p.root),
+        fr_bytes(&if v.association {
+            p.asp_root
+        } else {
+            Fr::zero()
+        }),
+        fr_bytes(&p.nf),
+        fr_bytes(&p.change_leaf),
+    );
+    if v.hidden {
+        let tw = keccak(b"ZetherPoolWithdrawHidden(bytes32 chainUid,bytes32 root,bytes32 aspRoot,bytes32 nullifier,bytes32 changeLeaf,bytes32 recipient,bytes32 wMemo,bytes32 relayer,uint64 fee,uint64 validUntilBlock)");
+        let th = keccak(
+            &[
+                tw,
+                s.domain.chain_uid,
+                root,
+                asp,
+                nf,
+                cl,
+                s.recipient,
+                fr_bytes(&p.wmemo),
+                s.relayer,
+                u256(s.fee),
+                u256(s.valid_until),
+            ]
+            .concat(),
+        );
+        let c = out.credit.as_ref().expect("a hidden withdraw's credit");
+        let credit_hash = keccak(
+            &[c.0.c_w, c.0.d_w, c.0.c_wa, c.0.d_wa, c.0.ccp_w]
+                .iter()
+                .flat_map(g1_bytes)
+                .collect::<Vec<_>>(),
+        );
+        let tc = keccak(b"ZetherPoolWithdrawHiddenCtx(ZetherPoolWithdrawHidden w,bytes32 creditHash,bytes32 deliveryHash,bytes32 auditorLinkHash)ZetherPoolWithdrawHidden(bytes32 chainUid,bytes32 root,bytes32 aspRoot,bytes32 nullifier,bytes32 changeLeaf,bytes32 recipient,bytes32 wMemo,bytes32 relayer,uint64 fee,uint64 validUntilBlock)");
+        typed(
+            &s.domain,
+            keccak(&[tc, th, credit_hash, s.delivery_hash, link_hash(out)].concat()),
+        )
+    } else {
+        let tw = keccak(b"ZetherPoolWithdraw(bytes32 chainUid,bytes32 root,bytes32 aspRoot,bytes32 nullifier,bytes32 changeLeaf,uint8 leg,bytes32 recipient,uint64 amount,bytes32 relayer,uint64 fee,uint64 validUntilBlock)");
+        let amount = p.w.into_bigint().0[0];
+        let th = keccak(
+            &[
+                tw,
+                s.domain.chain_uid,
+                root,
+                asp,
+                nf,
+                cl,
+                u256(s.leg as u64),
+                s.recipient,
+                u256(amount),
+                s.relayer,
+                u256(s.fee),
+                u256(s.valid_until),
+            ]
+            .concat(),
+        );
+        let tc = keccak(b"ZetherPoolWithdrawCtx(ZetherPoolWithdraw w,bytes32 deliveryHash,bytes32 auditorLinkHash)ZetherPoolWithdraw(bytes32 chainUid,bytes32 root,bytes32 aspRoot,bytes32 nullifier,bytes32 changeLeaf,uint8 leg,bytes32 recipient,uint64 amount,bytes32 relayer,uint64 fee,uint64 validUntilBlock)");
+        typed(
+            &s.domain,
+            keccak(&[tc, th, s.delivery_hash, link_hash(out)].concat()),
+        )
+    }
+}
+
+// ---- keys, notes, statements ----
+
+fn srs() -> &'static Srs {
+    static S: OnceLock<Srs> = OnceLock::new();
+    S.get_or_init(|| {
+        PlonkKzgSnark::<Bls12_381>::universal_setup_for_testing(
+            16_384 + 3,
+            &mut ChaCha20Rng::seed_from_u64(1),
+        )
+        .unwrap()
+    })
+}
+
+/// The keys of `circuitId` `id` (withdraw 0–15, ragequit 16, deposit 18) from its witness-free circuit, made once.
+fn keys(id: u8) -> &'static (ProvingKey, VerifyingKey) {
+    static K: [OnceLock<(ProvingKey, VerifyingKey)>; 19] = [const { OnceLock::new() }; 19];
+    K[id as usize].get_or_init(|| match id {
+        18 => {
+            let (c, cm) = deposit::build(&DepositPublic::default(), None).unwrap();
+            preprocess(srs(), &c, &[cm.row]).unwrap()
+        }
+        16 => {
+            let c = ragequit::build(false, &RagequitPublic::default(), None).unwrap();
+            preprocess(srs(), &c, &[]).unwrap()
+        }
+        _ => {
+            let (c, cm) = withdraw::build(var(id), &WithdrawPublic::default(), None).unwrap();
+            let rows: Vec<u32> = cm.iter().map(|k| k.row).collect();
+            preprocess(srs(), &c, &rows).unwrap()
+        }
+    })
+}
+
+/// A `LINEAGE` note of 1,000 with `label`, at index 2 of a 5-leaf tree; withdraw `w` (field `w` of the witness).
+fn note(label: Fr, w: u64) -> WithdrawWit {
+    let (ask, d, nk, rho, rho2) = (f(0xa5c), f(0xd1), f(0x5eed), f(7), f(8));
+    let a = owner(ivk(ak(ask), nk), d);
+    let mut t = Tree::new();
+    for i in 0..5u64 {
+        t.insert(if i == 2 {
+            leaf(V, label, pair_right(false, a, rho))
+        } else {
+            f(100 + i)
+        })
+        .unwrap();
+    }
+    WithdrawWit {
+        v: V,
+        w,
+        label,
+        ask,
+        d,
+        nk,
+        rho,
+        rho2,
+        path: t.path(2).0,
+        index: 2,
+        ..WithdrawWit::default()
+    }
+}
+
+fn label0() -> Fr {
+    f(0x1abe1)
+}
+
+fn wstmt(valid_until: u64) -> WithdrawStmt {
+    WithdrawStmt {
+        domain: domain(),
+        pool_id: f(POOL_ID),
+        leg: 2,
+        recipient: [0x11; 32],
+        relayer: [0x22; 32],
+        fee: FEE,
+        valid_until,
+        delivery_hash: [0; 32],
+        y_rcpt: y_rcpt(),
+        y_a: Some(y_a()),
+        key_epoch: 3,
+        credit_copy: true,
+    }
+}
+
+fn withdraw_seeded(
+    id: u8,
+    s: &WithdrawStmt,
+    wit: WithdrawWit,
+    seed: u8,
+    forge: Forge,
+) -> (WithdrawProof, Trace) {
+    prove_withdraw_traced(&keys(id).0, var(id), s, wit, Some([seed; 32]), forge).unwrap()
+}
+
+/// A seeded withdraw call whose digest is `≥ r` (the first seed from 0 that gives one).
+fn withdraw_digest_ge_r(id: u8) -> (WithdrawStmt, WithdrawProof, Trace) {
+    let s = wstmt(1_000_000);
+    (0u8..)
+        .map(|seed| withdraw_seeded(id, &s, note(label0(), W), seed, Forge::default()))
+        .find(|(o, _)| ge_r(&o.digest))
+        .map(|(o, t)| (s, o, t))
+        .unwrap()
+}
+
+const X_S: u64 = 0x5_0005;
+
+fn dstmt(digest: [u8; 32], v: u64) -> DepositStmt {
+    let s = f(X_S);
+    DepositStmt {
+        domain: domain(),
+        digest,
+        h_pool: h_pool(),
+        c_out: (g() * f(v) + h_pool() * s).into_affine(),
+        d_out: mul(g(), s),
+        label: label0(),
+        depositor: [0x33; 32],
+        entry_ref: [0x44; 32],
+    }
+}
+
+fn dwit(v: u64) -> DepositWit {
+    DepositWit { v, p: f(0x9a1) }
+}
+
+fn deposit_seeded(st: &DepositStmt, v: u64, seed: u8, forge: Forge) -> (DepositProof, Trace) {
+    prove_deposit_traced(&keys(18).0, st, dwit(v), f(X_S), Some([seed; 32]), forge).unwrap()
+}
+
+/// The deposit digest `D ≥ r` of the tests (a fixed test word at L0, decision 6).
+const D: [u8; 32] = [0xd5; 32];
+
+// ---- transcripts ----
+
+/// zether.md §5's transcript, written here: `init = keccak(<init string>)`, `absorb` = `keccak(st ‖ 0x00 ‖
+/// u8(len label) ‖ label ‖ u32be(len data) ‖ data)`, `challenge("e")` = `keccak(st ‖ 0x01 ‖ 0x01 ‖ "e")`.
+fn replay(init: &str, absorbs: &[(&'static str, Vec<u8>)]) -> Vec<[u8; 32]> {
+    let mut st = keccak(init.as_bytes());
+    let mut out = vec![];
+    for (label, data) in absorbs {
+        let mut b = st.to_vec();
+        b.push(0);
+        b.push(label.len() as u8);
+        b.extend(label.as_bytes());
+        b.extend((data.len() as u32).to_be_bytes());
+        b.extend(data);
+        st = keccak(&b);
+        out.push(st);
+    }
+    st = keccak(&[&st[..], &[1, 1], b"e"].concat());
+    out.push(st);
+    out
+}
+
+/// ZAP-70's absorb order per transcript.
+const ORDER: [(&str, &[&str]); 4] = [
+    (
+        "SCAAS-ZETHER-POOL-SIGMA-V1",
+        &[
+            "chainUid",
+            "chainid",
+            "token",
+            "stmt",
+            "G",
+            "H_pool",
+            "B1",
+            "B2",
+            "B3",
+            "C_out",
+            "D_out",
+            "cCp",
+            "leaf",
+            "label",
+            "depositor",
+            "entryRef",
+            "a1",
+            "a2",
+        ],
+    ),
+    (
+        "SCAAS-ZETHER-POOL-AUDIT-V1",
+        &[
+            "chainUid", "chainid", "token", "stmt", "G", "Y_a", "keyEpoch", "B1", "B2", "B3", "cA",
+            "dA", "cCp", "a1", "a2", "a3",
+        ],
+    ),
+    (
+        "SCAAS-ZETHER-POOL-CREDIT-V1",
+        &[
+            "chainUid",
+            "chainid",
+            "token",
+            "stmt",
+            "G",
+            "Y_rcpt",
+            "recipient",
+            "Y_a",
+            "keyEpoch",
+            "B1",
+            "B2",
+            "B3",
+            "cW",
+            "dW",
+            "cWa",
+            "dWa",
+            "cCpW",
+            "a1",
+            "a2",
+            "a3",
+            "a4",
+            "a5",
+        ],
+    ),
+    (
+        "SCAAS-ZETHER-POOL-OPENING-V1",
+        &[
+            "chainUid", "chainid", "token", "stmt", "role", "proof", "B1", "B2", "B3", "cCp", "a",
+        ],
+    ),
+];
+
+/// The pinned state after the four header absorbs (`chainUid`, `chainid`, `token`, `stmt = D`) per init string
+/// (a KAT: the init strings and the header encodings).
+const HEADER_STATES: [&str; 4] = [
+    "cc2595b582859e7b04c25bef5f3cbb66bf78a4c743117a30b4c0868e0a8ba383",
+    "ce645468e1def5edd171d637b2e5b38c189c234429233b5a12a39b08cb9140b8",
+    "6753e124d673841cedc267790e4b34dc0197e59290027548b94c237e9e0c941f",
+    "4a66e7087ed960174462c53d768a050e1df863963d15eb7635b48b8e07a8de53",
+];
+
+fn absorbed<'a>(t: &'a Trace, init: &str, label: &str) -> Vec<&'a [u8]> {
+    t.transcripts
+        .iter()
+        .filter(|r| r.init == init)
+        .map(|r| {
+            r.absorbs
+                .iter()
+                .find(|(l, _)| *l == label)
+                .unwrap()
+                .1
+                .as_slice()
+        })
+        .collect()
+}
+
+/// Every state of every transcript, replayed by this file's own implementation; the labels in ZAP-70's order; the
+/// header state pinned.
+#[test]
+fn st_after_every_absorb() {
+    let (dp, dt) = deposit_seeded(&dstmt(D, V), V, 1, Forge::default());
+    let (_, _, wt) = withdraw_digest_ge_r(9);
+    let mut seen = HashMap::new();
+    for r in dt.transcripts.iter().chain(&wt.transcripts) {
+        assert_eq!(replay(r.init, &r.absorbs), r.states, "{} states", r.init);
+        let (_, order) = ORDER.iter().find(|(i, _)| *i == r.init).unwrap();
+        let labels: Vec<&str> = r.absorbs.iter().map(|(l, _)| *l).collect();
+        assert_eq!(&labels, order, "{} order", r.init);
+        *seen.entry(r.init).or_insert(0) += 1;
+    }
+    assert_eq!(seen.len(), 4, "every transcript: {seen:?}");
+    // the header encodings: bytes32, u256be, addr20, the digest's 32 bytes
+    let d = domain();
+    let r = &dt.transcripts[0];
+    assert_eq!(r.absorbs[0].1, d.chain_uid);
+    assert_eq!(r.absorbs[1].1, u256(d.chain_id));
+    assert_eq!(r.absorbs[2].1, d.token);
+    assert_eq!(r.absorbs[3].1, D);
+    let pok = dt
+        .transcripts
+        .iter()
+        .find(|r| r.init == ORDER[3].0)
+        .unwrap();
+    assert_eq!(pok.absorbs[4].1, [1u8], "role byte");
+    assert_eq!(
+        pok.absorbs[5].1,
+        keccak(&dp.proof.to_bytes()),
+        "proof digest"
+    );
+    assert_eq!(
+        sigma::header_states(&d, &D).map(hex::encode),
+        HEADER_STATES,
+        "the crate's header states"
+    );
+    let header: Vec<_> = r.absorbs[..4].to_vec();
+    for ((init, _), pin) in ORDER.iter().zip(HEADER_STATES) {
+        assert_eq!(
+            hex::encode(replay(init, &header)[3]),
+            pin,
+            "{init} header state"
+        );
+    }
+}
+
+// ---- per-equation negatives (Fable FZ-5) and condition 4 (Codex AA-1, AB-1) ----
+
+fn skip_eq(link: Link, n: u8) -> Skip {
+    Skip {
+        eq: Some((link, n)),
+        ..Skip::default()
+    }
+}
+
+fn skip_sigma() -> Skip {
+    Skip {
+        sigma: true,
+        ..Skip::default()
+    }
+}
+
+/// Deposit equation 1 (`C_out`): `C_out` of `v′`, the circuit and `cCp` on `v`.
+#[test]
+fn deposit_wrong_v() {
+    let st = dstmt(D, V + 1);
+    let (o, _) = deposit_seeded(&st, V, 2, Forge::default());
+    let vk = &keys(18).1;
+    assert_eq!(verify_deposit(vk, &st, &o), Err(SigmaError::BadSigma));
+    assert_eq!(
+        verify_deposit_skipping(vk, &st, &o, skip_eq(Link::Deposit, 1)),
+        Ok(())
+    );
+}
+
+fn wneg(id: u8, forge: Forge, link: Link, n: u8, err: SigmaError) {
+    let s = wstmt(77);
+    let (o, _) = withdraw_seeded(id, &s, note(label0(), W), 3, forge);
+    assert_eq!(
+        digest_of(var(id), &s, &o),
+        o.digest,
+        "the digest of the final points"
+    );
+    let vk = &keys(id).1;
+    assert_eq!(verify_withdraw(vk, var(id), &s, &o), Err(err));
+    assert_eq!(
+        verify_withdraw_skipping(vk, var(id), &s, &o, skip_eq(link, n)),
+        Ok(())
+    );
+}
+
+/// Credit equation 1 (`cW`): `cW` of `w′`.
+#[test]
+fn credit_wrong_w() {
+    let forge = Forge {
+        c_w: Some(f(W + 1)),
+        ..Forge::default()
+    };
+    wneg(8, forge, Link::Credit, 1, SigmaError::BadCreditSigma);
+}
+
+/// Credit equation 2 (`dW`): `dW = s′·G`.
+#[test]
+fn credit_wrong_s() {
+    let forge = Forge {
+        d_w: Some(f(5)),
+        ..Forge::default()
+    };
+    wneg(8, forge, Link::Credit, 2, SigmaError::BadCreditSigma);
+}
+
+/// Credit equation 3 (`cWa`): the auditor copy of `w′`.
+#[test]
+fn credit_copy_wrong_w() {
+    let forge = Forge {
+        c_wa: Some(f(W + 1)),
+        ..Forge::default()
+    };
+    wneg(8, forge, Link::Credit, 3, SigmaError::BadCreditSigma);
+}
+
+/// Credit equation 4 (`dWa`): `dWa = t_w′·G`.
+#[test]
+fn credit_copy_wrong_t() {
+    let forge = Forge {
+        d_wa: Some(f(5)),
+        ..Forge::default()
+    };
+    wneg(8, forge, Link::Credit, 4, SigmaError::BadCreditSigma);
+}
+
+/// Auditor equation 1 (`cA`): the ciphertext of `label′`.
+#[test]
+fn audit_wrong_label() {
+    let forge = Forge {
+        c_a: Some(f(0xbad)),
+        ..Forge::default()
+    };
+    wneg(1, forge, Link::Auditor, 1, SigmaError::BadAuditorLink);
+}
+
+/// Auditor equation 2 (`dA`): `dA = t′·G`.
+#[test]
+fn audit_wrong_t() {
+    let forge = Forge {
+        d_a: Some(f(5)),
+        ..Forge::default()
+    };
+    wneg(1, forge, Link::Auditor, 2, SigmaError::BadAuditorLink);
+}
+
+/// Condition 4, the deposit: the circuit, `cCp` and its PoK on `v′`, `C_out` and the Σ on `v`.
+#[test]
+fn cp_value_mismatch_deposit() {
+    let st = dstmt(D, V);
+    let forge = Forge {
+        sigma_value: Some(f(V)),
+        ..Forge::default()
+    };
+    let (o, _) = deposit_seeded(&st, V + 7, 4, forge);
+    let vk = &keys(18).1;
+    assert_eq!(verify_deposit(vk, &st, &o), Err(SigmaError::BadSigma));
+    assert_eq!(
+        verify_deposit_skipping(vk, &st, &o, skip_eq(Link::Deposit, 2)),
+        Ok(())
+    );
+    assert_eq!(verify_deposit_skipping(vk, &st, &o, skip_sigma()), Ok(()));
+}
+
+/// Condition 4, the credit (circuit 8): the circuit, `cCpW` and its PoK on `w′`, the credit and its Σ on `w`; the
+/// digest recomputed here from the final row before the verdicts.
+#[test]
+fn cp_value_mismatch_credit() {
+    let s = wstmt(78);
+    let forge = Forge {
+        sigma_value: Some(f(W)),
+        ..Forge::default()
+    };
+    let (o, _) = withdraw_seeded(8, &s, note(label0(), W - 9), 5, forge);
+    assert_eq!(
+        digest_of(var(8), &s, &o),
+        o.digest,
+        "the digest of the final row"
+    );
+    let vk = &keys(8).1;
+    assert_eq!(
+        verify_withdraw(vk, var(8), &s, &o),
+        Err(SigmaError::BadCreditSigma)
+    );
+    assert_eq!(
+        verify_withdraw_skipping(vk, var(8), &s, &o, skip_eq(Link::Credit, 5)),
+        Ok(())
+    );
+    assert_eq!(
+        verify_withdraw_skipping(vk, var(8), &s, &o, skip_sigma()),
+        Ok(())
+    );
+}
+
+/// Condition 4, the auditor link (circuit 1): the note, `cCp` and its PoK on `label′`, `cA` and the Σ on `label`.
+#[test]
+fn cp_value_mismatch_auditor() {
+    let s = wstmt(79);
+    let forge = Forge {
+        sigma_value: Some(label0()),
+        ..Forge::default()
+    };
+    let (o, _) = withdraw_seeded(1, &s, note(f(0x1abe2), W), 6, forge);
+    assert_eq!(
+        digest_of(var(1), &s, &o),
+        o.digest,
+        "the digest of the final row"
+    );
+    let vk = &keys(1).1;
+    assert_eq!(
+        verify_withdraw(vk, var(1), &s, &o),
+        Err(SigmaError::BadAuditorLink)
+    );
+    assert_eq!(
+        verify_withdraw_skipping(vk, var(1), &s, &o, skip_eq(Link::Auditor, 3)),
+        Ok(())
+    );
+    assert_eq!(
+        verify_withdraw_skipping(vk, var(1), &s, &o, skip_sigma()),
+        Ok(())
+    );
+}
+
+/// Conditions 2 and 4, the span restriction (circuit 1, `forgedCpOnPublicRow`): the committed column also carries `δ`
+/// on `nf`'s public row and the public `nf` is shifted by `−δ`: the PLONK reference alone accepts, the full reference
+/// with the PoK and the Σ both dropped accepts, the full reference refuses. Its `ctx` is the digest of its own final
+/// row (the shifted `nf`, the link points), recomputed here before the verdicts.
+#[test]
+fn cp_out_of_span() {
+    let s = wstmt(80);
+    let delta = f(0xde17a);
+    let forge = Forge {
+        cp_on_nf: Some(delta),
+        ..Forge::default()
+    };
+    let (o, _) = withdraw_seeded(1, &s, note(label0(), W), 7, forge);
+    let honest = nf_lineage(f(0x5eed), 2, f(POOL_ID));
+    assert_eq!(o.public.nf, honest - delta, "the public nf shifted");
+    assert_eq!(
+        digest_of(var(1), &s, &o),
+        o.digest,
+        "the digest of the final row"
+    );
+    let vk = &keys(1).1;
+    let link = o.link.as_ref().unwrap();
+    let mut public = o.public;
+    public.ctx = reduce(&o.digest);
+    assert!(
+        plonk::verify(vk, &public.inputs(var(1)), &[link.ccp], &o.proof),
+        "PLONK alone"
+    );
+    let both = Skip {
+        sigma: true,
+        pok: true,
+        ..Skip::default()
+    };
+    assert_eq!(
+        verify_withdraw_skipping(vk, var(1), &s, &o, both),
+        Ok(()),
+        "PoK and Σ dropped"
+    );
+    assert!(
+        verify_withdraw(vk, var(1), &s, &o).is_err(),
+        "forgedCpOnPublicRow accepted"
+    );
+}
+
+// ---- the opening PoK (ZAP-67) ----
+
+/// A PoK for another `cCp`, role byte, proof's bytes or entry's digest, a scalar `≥ r` and a garbage PoK: refused;
+/// the honest one accepted.
+#[test]
+fn pok_negatives() {
+    let st = dstmt(D, V);
+    let (o, _) = deposit_seeded(&st, V, 8, Forge::default());
+    let (o2, _) = deposit_seeded(&st, V, 9, Forge::default());
+    let b = &keys(18).1.cp_bases[0];
+    let pb = o.proof.to_bytes();
+    let pok = &o.sigma.pok;
+    let ok = |dg: &[u8; 32], role: u8, proof: &[u8], ccp: G1Affine, p: &OpeningPok| {
+        verify_pok(&st.domain, dg, role, proof, b, ccp, p).is_ok()
+    };
+    assert!(ok(&D, 1, &pb, o.ccp, pok), "the honest PoK");
+    assert!(!ok(&D, 1, &pb, o2.ccp, pok), "another cCp accepted");
+    assert!(!ok(&D, 2, &pb, o.ccp, pok), "another role accepted");
+    assert!(
+        !ok(&D, 1, &o2.proof.to_bytes(), o.ccp, pok),
+        "another proof accepted"
+    );
+    assert!(
+        !ok(&[0xd6; 32], 1, &pb, o.ccp, pok),
+        "another entry's digest accepted"
+    );
+    // a scalar ≥ r: zV + r, a 32-byte word
+    let mut bytes = pok.to_bytes();
+    let mut z = pok.z_v.into_bigint();
+    z.add_with_carry(&Fr::MODULUS);
+    bytes[128..160].copy_from_slice(&z.to_bytes_be());
+    assert_eq!(
+        OpeningPok::from_bytes(&bytes),
+        Err(SigmaError::BadOpeningPok),
+        "a scalar ≥ r"
+    );
+    assert_eq!(OpeningPok::from_bytes(&pok.to_bytes()).as_ref(), Ok(pok));
+    let mut rng = ChaCha20Rng::seed_from_u64(3);
+    let garbage = OpeningPok {
+        a: mul(g(), Fr::rand(&mut rng)),
+        z_v: Fr::rand(&mut rng),
+        z_r0: Fr::rand(&mut rng),
+        z_r1: Fr::rand(&mut rng),
+    };
+    assert!(!ok(&D, 1, &pb, o.ccp, &garbage), "a garbage PoK accepted");
+}
+
+// ---- P1's entries ----
+
+/// ZAP-68 by role and coordinate: two fresh calls per entry with the same inputs (a withdraw's own digest from its
+/// own points), the draws of both: no value twice; each PoK's `a` ≠ its link's commitment-side point.
+#[test]
+fn nonce_log_no_repeat() {
+    let st = dstmt(D, V);
+    let s = wstmt(81);
+    let mut draws = vec![];
+    for _ in 0..2 {
+        let (o, t) =
+            prove_deposit_traced(&keys(18).0, &st, dwit(V), f(X_S), None, Forge::default())
+                .unwrap();
+        assert_ne!(o.sigma.pok.a, o.sigma.a2, "deposit pok.a = a2");
+        draws.extend(t.draws);
+        let (o, t) = prove_withdraw_traced(
+            &keys(9).0,
+            var(9),
+            &s,
+            note(label0(), W),
+            None,
+            Forge::default(),
+        )
+        .unwrap();
+        let (c, l) = (o.credit.as_ref().unwrap(), o.link.as_ref().unwrap());
+        assert_ne!(c.1.pok.a, c.1.a[4], "credit pok.a = a5");
+        assert_ne!(l.pok.a, l.a3, "auditor pok.a = a3");
+        draws.extend(t.draws);
+    }
+    let coords = [
+        "k_v", "k_u", "k_s", "k_t", "k_w", "k_l", "k_0", "k_1", "r_0", "r_1", "s", "t_w", "t",
+    ];
+    let mut by_value: HashMap<[u8; 32], Vec<String>> = HashMap::new();
+    for d in &draws {
+        assert!(
+            coords.contains(&d.coord),
+            "an unnamed coordinate {}",
+            d.coord
+        );
+        by_value
+            .entry(fr_bytes(&d.value))
+            .or_default()
+            .push(format!("{} role {} {}", d.link, d.role, d.coord));
+    }
+    let repeats: Vec<_> = by_value.values().filter(|v| v.len() > 1).collect();
+    assert!(repeats.is_empty(), "a nonce repeated: {repeats:?}");
+    for c in coords {
+        assert!(draws.iter().any(|d| d.coord == c), "no draw of {c}");
+    }
+}
+
+fn check_stmt_absorbs(t: &Trace, digest: &[u8; 32], inits: &[&str]) {
+    for init in inits {
+        let a = absorbed(t, init, "stmt");
+        assert!(!a.is_empty(), "{init}: no transcript");
+        for x in a {
+            assert_eq!(x, digest, "{init}: the digest not absorbed unreduced");
+        }
+    }
+}
+
+/// P1's entry on a hidden withdraw with the auditor link (circuit 9), its digest `≥ r`: the ZAP-61 digest from the
+/// returned points equals the call's; both Σ transcripts and each opening PoK absorbed those 32 bytes; the PLONK
+/// public input `ctx` is `digest mod r`; the full reference accepts.
+#[test]
+fn hidden_withdraw_linked() {
+    let (s, o, t) = withdraw_digest_ge_r(9);
+    assert!(ge_r(&o.digest));
+    assert_eq!(digest_of(var(9), &s, &o), o.digest, "ZAP-61 digest");
+    check_stmt_absorbs(&t, &o.digest, &[ORDER[1].0, ORDER[2].0, ORDER[3].0]);
+    assert_eq!(absorbed(&t, ORDER[3].0, "role"), [&[2u8][..], &[3u8][..]]);
+    assert_eq!(o.public.ctx, reduce(&o.digest), "ctx = digest mod r");
+    assert_eq!(o.public.inputs(var(9))[5], o.public.ctx);
+    assert_eq!(verify_withdraw(&keys(9).1, var(9), &s, &o), Ok(()));
+}
+
+/// The same on circuit 1 (a public-amount withdraw with the link), its digest ZAP-19's.
+#[test]
+fn public_withdraw_linked() {
+    let (s, o, t) = withdraw_digest_ge_r(1);
+    assert_eq!(digest_of(var(1), &s, &o), o.digest, "ZAP-19 digest");
+    assert!(o.credit.is_none());
+    check_stmt_absorbs(&t, &o.digest, &[ORDER[1].0, ORDER[3].0]);
+    assert_eq!(o.public.ctx, reduce(&o.digest));
+    assert_eq!(o.public.w, f(W));
+    assert_eq!(verify_withdraw(&keys(1).1, var(1), &s, &o), Ok(()));
+}
+
+/// P1's deposit entry with the transfer's own `C_out` opening and `D ≥ r`: the Σ verifies against that `C_out`; the
+/// Σ and the PoK absorbed `D`'s 32 bytes; the PLONK public input `ctx` is `D mod r`.
+#[test]
+fn deposit_linked() {
+    assert!(ge_r(&D));
+    let st = dstmt(D, V);
+    let (o, t) = deposit_seeded(&st, V, 10, Forge::default());
+    check_stmt_absorbs(&t, &D, &[ORDER[0].0, ORDER[3].0]);
+    assert_eq!(o.leaf, leaf(V, label0(), f(0x9a1)));
+    let vk = &keys(18).1;
+    assert!(plonk::verify(
+        vk,
+        &[o.leaf, label0(), reduce(&D)],
+        &[o.ccp],
+        &o.proof
+    ));
+    assert!(!plonk::verify(
+        vk,
+        &[o.leaf, label0(), reduce(&[0xd6; 32])],
+        &[o.ccp],
+        &o.proof
+    ));
+    assert_eq!(verify_deposit(vk, &st, &o), Ok(()));
+}
+
+/// Two production calls with one input: every CP point differs by role (the deposit's `cCp`, `cCpW`, the label's
+/// `cCp`), and so do the credit's and the link's points.
+#[test]
+fn calls_fresh_per_role() {
+    let st = dstmt(D, V);
+    let d: Vec<DepositProof> = (0..2)
+        .map(|_| prove_deposit(&keys(18).0, &st, dwit(V), f(X_S)).unwrap())
+        .collect();
+    assert_ne!(d[0].ccp, d[1].ccp, "role 1 (v): cCp repeated");
+    let s = wstmt(82);
+    let w: Vec<WithdrawProof> = (0..2)
+        .map(|_| prove_withdraw(&keys(9).0, var(9), &s, note(label0(), W)).unwrap())
+        .collect();
+    let (c0, c1) = (
+        &w[0].credit.as_ref().unwrap().0,
+        &w[1].credit.as_ref().unwrap().0,
+    );
+    let (l0, l1) = (w[0].link.as_ref().unwrap(), w[1].link.as_ref().unwrap());
+    assert_ne!(c0.ccp_w, c1.ccp_w, "role 2 (w): cCpW repeated");
+    assert_ne!(l0.ccp, l1.ccp, "role 3 (label): cCp repeated");
+    for (a, b, name) in [
+        (c0.c_w, c1.c_w, "cW"),
+        (c0.d_w, c1.d_w, "dW"),
+        (c0.c_wa, c1.c_wa, "cWa"),
+        (c0.d_wa, c1.d_wa, "dWa"),
+        (l0.c_a, l1.c_a, "cA"),
+        (l0.d_a, l1.d_a, "dA"),
+    ] {
+        assert_ne!(a, b, "{name} repeated");
+    }
+}
+
+/// A6's exercise: an honest proof of each spend kind accepted under its own statement and refused under that
+/// statement with one field changed (a withdraw's recipient, fee, relayer, the digest encoded here; the ragequit's
+/// `ctx`; the deposit's `D`).
+#[test]
+fn retarget_refused() {
+    for id in [1u8, 8] {
+        let s = wstmt(83);
+        let o = prove_withdraw(&keys(id).0, var(id), &s, note(label0(), W)).unwrap();
+        assert_eq!(
+            digest_of(var(id), &s, &o),
+            o.digest,
+            "circuit {id}: the call's digest"
+        );
+        let vk = &keys(id).1;
+        assert_eq!(
+            verify_withdraw(vk, var(id), &s, &o),
+            Ok(()),
+            "circuit {id}: honest"
+        );
+        let changed = [
+            WithdrawStmt {
+                recipient: [0x12; 32],
+                ..s
+            },
+            WithdrawStmt { fee: FEE + 1, ..s },
+            WithdrawStmt {
+                relayer: [0x23; 32],
+                ..s
+            },
+        ];
+        for (k, s2) in changed.iter().enumerate() {
+            assert_ne!(digest_of(var(id), s2, &o), o.digest);
+            assert!(
+                verify_withdraw(vk, var(id), s2, &o).is_err(),
+                "circuit {id}: field {k} retargeted"
+            );
+        }
+    }
+    // the ragequit (P4's plain prover), its ctx a test word
+    let (ask, nk, d, rho) = (f(0xa5c), f(0x5eed), f(0xd1), f(7));
+    let a = owner(ivk(ak(ask), nk), d);
+    let rq = RagequitPublic {
+        leaf: leaf(V, label0(), pair_right(false, a, rho)),
+        index: f(2),
+        label: label0(),
+        v: f(V),
+        nf: nf_lineage(nk, 2, f(POOL_ID)),
+        pool_id: f(POOL_ID),
+        ctx: f(0xc0_7e47),
+    };
+    let c = ragequit::build(
+        false,
+        &rq,
+        Some(RagequitWit {
+            ask,
+            nk,
+            d,
+            rho,
+            ..RagequitWit::default()
+        }),
+    )
+    .unwrap();
+    let (pk, vk) = keys(16);
+    let p = plonk::prove(pk, &c).unwrap();
+    assert!(plonk::verify(vk, &rq.inputs(), &[], &p), "ragequit honest");
+    let rq2 = RagequitPublic {
+        ctx: f(0xc0_7e48),
+        ..rq
+    };
+    assert!(
+        !plonk::verify(vk, &rq2.inputs(), &[], &p),
+        "ragequit ctx retargeted"
+    );
+    // the deposit, D a test word
+    let st = dstmt(D, V);
+    let o = prove_deposit(&keys(18).0, &st, dwit(V), f(X_S)).unwrap();
+    assert_eq!(verify_deposit(&keys(18).1, &st, &o), Ok(()));
+    let st2 = DepositStmt {
+        digest: [0xd6; 32],
+        ..st
+    };
+    assert!(
+        verify_deposit(&keys(18).1, &st2, &o).is_err(),
+        "deposit D retargeted"
+    );
+}
+
+fn bytes_of(o: &WithdrawProof) -> Vec<u8> {
+    let (c, l) = (o.credit.as_ref().unwrap(), o.link.as_ref().unwrap());
+    let mut b = o.proof.to_bytes();
+    b.extend(o.digest);
+    for p in [
+        c.0.c_w, c.0.d_w, c.0.c_wa, c.0.d_wa, c.0.ccp_w, l.c_a, l.d_a, l.ccp, l.a1, l.a2, l.a3,
+        l.pok.a,
+    ]
+    .iter()
+    .chain(&c.1.a)
+    .chain([&c.1.pok.a])
+    {
+        b.extend(g1_bytes(p));
+    }
+    for z in [
+        c.1.z_w, c.1.z_s, c.1.z_t, c.1.z_r0, c.1.z_r1, l.z_l, l.z_t, l.z_r0, l.z_r1,
+    ] {
+        b.extend(fr_bytes(&z));
+    }
+    b.extend(c.1.pok.to_bytes());
+    b.extend(l.pok.to_bytes());
+    b
+}
+
+/// P6: two calls with one seed give byte-identical complete outputs; another seed differs.
+#[test]
+fn seeded_call_reproducible() {
+    let s = wstmt(84);
+    let a = withdraw_seeded(9, &s, note(label0(), W), 11, Forge::default()).0;
+    let b = withdraw_seeded(9, &s, note(label0(), W), 11, Forge::default()).0;
+    let c = withdraw_seeded(9, &s, note(label0(), W), 12, Forge::default()).0;
+    assert_eq!(bytes_of(&a), bytes_of(&b), "one seed, two outputs");
+    assert_ne!(bytes_of(&a), bytes_of(&c), "two seeds, one output");
+    let d = || deposit_seeded(&dstmt(D, V), V, 11, Forge::default()).0;
+    let (x, y) = (d(), d());
+    assert_eq!(
+        (x.ccp, x.sigma.pok.to_bytes(), x.proof.to_bytes()),
+        (y.ccp, y.sigma.pok.to_bytes(), y.proof.to_bytes())
+    );
+}
+
+/// The shared challenge check refuses a derived scalar of 0; a nonzero control passes.
+#[test]
+fn zero_challenge_refused() {
+    assert_eq!(
+        challenge_nonzero(Fr::zero()),
+        Err(SigmaError::ZeroChallenge)
+    );
+    assert_eq!(challenge_nonzero(Fr::one()), Ok(Fr::one()));
+    let _ = (sigma::INIT_SIGMA, G1Projective::zero());
+}

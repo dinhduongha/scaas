@@ -6,6 +6,7 @@ pub mod note;
 pub mod plonk;
 pub mod poseidon;
 mod poseidon_consts;
+pub mod sigma;
 pub mod tree;
 
 /// The crate version, as built.
@@ -27,6 +28,32 @@ mod wasm {
     #[wasm_bindgen(js_name = plonkHeader)]
     pub fn plonk_header_js(field_bits: u32, domain: u64, inputs: u64) -> String {
         hex::encode(crate::plonk::transcript::header(field_bits, domain, inputs))
+    }
+
+    /// ZAP-70's Σ / PoK transcripts on wasm32: the state after the four header absorbs per init string (`SIGMA`,
+    /// `AUDIT`, `CREDIT`, `OPENING`; tests/sigma.rs `st_after_every_absorb`), over hex words.
+    #[wasm_bindgen(js_name = sigmaHeaderStates)]
+    pub fn sigma_header_states_js(
+        chain_uid: &str,
+        chain_id: u64,
+        token: &str,
+        stmt: &str,
+    ) -> Result<Vec<String>, String> {
+        fn arr<const N: usize>(h: &str) -> Result<[u8; N], String> {
+            hex::decode(h)
+                .ok()
+                .and_then(|v| v.try_into().ok())
+                .ok_or_else(|| format!("{N}-byte hex"))
+        }
+        let d = crate::sigma::Domain {
+            chain_uid: arr(chain_uid)?,
+            chain_id,
+            token: arr(token)?,
+        };
+        Ok(crate::sigma::header_states(&d, &arr(stmt)?)
+            .iter()
+            .map(hex::encode)
+            .collect())
     }
 
     /// `hash2(tag, x, y)` over 32-byte big-endian hex words (the wasm32 Poseidon KAT); a word `>= r` is refused.

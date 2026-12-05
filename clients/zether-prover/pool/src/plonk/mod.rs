@@ -100,6 +100,10 @@ pub enum CpCheat {
     /// The gate identity and `π_k(ζ)` carry the circuit's value; the transcript and the returned `cCp_k` commit to
     /// this other value; the column is left out of the opening batch (condition 1's `forgedCpNotOpened`).
     NotOpened(Fr),
+    /// The first column also carries `delta` on public input `input`'s row and the transcript and the public-input
+    /// polynomial take that input shifted by `−delta`: an out-of-span `cCp` the PLONK verifier accepts alone
+    /// (`forgedCpOnPublicRow`, ZAP-38 conditions 2 and 4).
+    OnPublicRow { input: usize, delta: Fr },
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -120,6 +124,45 @@ pub fn g1_bytes(p: &G1Affine) -> [u8; 128] {
         out[80..128].copy_from_slice(&y.into_bigint().to_bytes_be());
     }
     out
+}
+
+/// The byte check of ZAP-36's G1 encoding that refused a point.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PointCheck {
+    /// Non-zero padding, or a coordinate `≥ p`.
+    Encoding,
+    /// Not on the curve.
+    Curve,
+    /// On the curve, off the prime-order subgroup.
+    Subgroup,
+    /// The identity `O` (128 zero bytes), refused where the spec names no `O`.
+    Identity,
+}
+
+/// ZAP-36's G1 decoding: the padding zero, `x, y < p`, on the curve, in the subgroup, not `O`; the first failed check
+/// named.
+pub fn g1_from_bytes(b: &[u8; 128]) -> Result<G1Affine, PointCheck> {
+    use ark_bls12_381::Fq;
+    if b.iter().all(|x| *x == 0) {
+        return Err(PointCheck::Identity);
+    }
+    let coord = |w: &[u8]| -> Result<Fq, PointCheck> {
+        if w[..16].iter().any(|x| *x != 0) {
+            return Err(PointCheck::Encoding);
+        }
+        let f = Fq::from_be_bytes_mod_order(&w[16..]);
+        (f.into_bigint().to_bytes_be() == w[16..])
+            .then_some(f)
+            .ok_or(PointCheck::Encoding)
+    };
+    let p = G1Affine::new_unchecked(coord(&b[..64])?, coord(&b[64..])?);
+    if !p.is_on_curve() {
+        return Err(PointCheck::Curve);
+    }
+    if !p.is_in_correct_subgroup_assuming_on_curve() {
+        return Err(PointCheck::Subgroup);
+    }
+    Ok(p)
 }
 
 /// `Fr32be`.
@@ -188,7 +231,14 @@ pub(crate) fn prove_committed_os(
 ) -> Result<(Proof, Vec<CpOpening>), PlonkError> {
     let mut seed = [0u8; 32];
     getrandom::getrandom(&mut seed).map_err(|e| PlonkError::InvalidParameters(e.to_string()))?;
-    prover::prove(&mut ChaCha20Rng::from_seed(seed), pk, c, committed, None)
+    prover::prove(
+        &mut ChaCha20Rng::from_seed(seed),
+        pk,
+        c,
+        committed,
+        None,
+        None,
+    )
 }
 
 /// Test only: the committing prover, its openings returned (never in a product build: P1, P3).
@@ -209,7 +259,42 @@ pub fn prove_seeded(
     committed: &[Committed],
     seed: [u8; 32],
 ) -> Result<(Proof, Vec<CpOpening>), PlonkError> {
-    prover::prove(&mut ChaCha20Rng::from_seed(seed), pk, c, committed, None)
+    prover::prove(
+        &mut ChaCha20Rng::from_seed(seed),
+        pk,
+        c,
+        committed,
+        None,
+        None,
+    )
+}
+
+/// The committing prover for P1's entries (Task 12): the blinders `(r_0, r_1)` of each committed value drawn by the
+/// entry before the proof (a withdraw's digest hashes `cCp`, and `ctx` is a public input), the PLONK blinding from
+/// `rng`; a forged column only under `test-hooks`.
+pub(crate) fn prove_blinded<R: ark_std::rand::CryptoRng + ark_std::rand::RngCore>(
+    rng: &mut R,
+    pk: &ProvingKey,
+    c: &PlonkCircuit<Fr>,
+    committed: &[Committed],
+    blinders: &[(Fr, Fr)],
+    cheat: Option<CpCheat>,
+) -> Result<(Proof, Vec<CpOpening>), PlonkError> {
+    prover::prove(rng, pk, c, committed, Some(blinders), cheat)
+}
+
+/// `[δ·L_j(τ)]_1` from the commit key: the forged column's extra term (`forgedCpOnPublicRow`).
+#[cfg(feature = "test-hooks")]
+pub(crate) fn lagrange_commit(pk: &ProvingKey, j: u32, delta: Fr) -> Result<G1Affine, PlonkError> {
+    let l = cp::lagrange_poly(pk.vk.domain_size, j);
+    let p = <DensePolynomial<Fr> as ark_poly::DenseUVPolynomial<Fr>>::from_coefficients_vec(
+        l.coeffs.iter().map(|x| *x * delta).collect(),
+    );
+    Ok(<jf_pcs::prelude::UnivariateKzgPCS<Bls12_381> as jf_pcs::PolynomialCommitmentScheme>::commit(
+        &pk.commit_key,
+        &p,
+    )?
+    .0)
 }
 
 /// Test only: a forged proof ([`CpCheat`]).
@@ -226,6 +311,7 @@ pub fn prove_cheat(
         pk,
         c,
         committed,
+        None,
         Some(cheat),
     )
 }
