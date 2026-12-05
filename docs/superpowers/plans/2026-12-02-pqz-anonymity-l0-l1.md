@@ -94,6 +94,22 @@ the owner may override, and the specs carry the three clarifications):
   (call 28):** `gen_set.py` runs the hash check under `--check` and on any write of pool rows, not on other writes;
   the bound is not raised. Task R0 makes that change, with a control for each of the two cases.
 
+**Amendments 2026-12-06, from the L2 plan's review** (recorded in the L2 plan's prerequisites on branch
+`pqz-pool-l2-plan`, [2026-12-05-pqz-anonymity-l2.md](2026-12-05-pqz-anonymity-l2.md); spec commit `3119c1d26`). Both
+are gate-read core edits and land before the final core tree:
+
+- **Task 4a (amends Task 4): `PqzSet.POOL_MERGED_WITHDRAW`** (PQP-3's clarification of 2026-12-06, review A-7): a
+  `bool` written by `gen_set.py` from a `set.toml` key into `PqzSet.sol` only (true at `n2304-kmax4096` and
+  `n2048-kmax1024`, false at the other two). Contract-only: inside `SET_DIGEST` (which hashes every constant of
+  `PqzSet.sol`), outside the id-digest rows (`digests()`) and outside the Rust and C# outputs, so a later flip by the
+  owner needs `gen_set.py --all --check` and the forge matrix, no version bump and no pqz gate. `selfcheck()` gains one
+  row: flipping the flag moves `SET_DIGEST` and no row of `id-digests.json`. Built after R2, before R3 (Part R).
+- **Task 20 carries the stage `entries` of `pqz-pool-vectors`** (the L2 plan's controller call 5, review X-6; PQP-119's
+  two-step entry-bound rows): it reads `smartcontracts/vectors/pqz-pool/<set>/entries-fixture.json` (written by a forge
+  test of L2) and writes `entries.json`; with no fixture file the stage is skipped by `--check`. Its code lands with
+  L0, so the core tree is final before the pqz gate; L2's Task 9 writes the fixture and runs the stage (a run, no
+  edit of the core).
+
 **Goal:** build the bottom two layers of the PQZ anonymity design: L0, the pool hash, the seven pool relations as
 Ligero circuits in `pqzh`, their statements in `pqz-stmt`, prove / verify in `pqz-ffi` and the vectors of PQP-119; then
 L1, the precompile's ops 8–14, `pqz-offchain`'s pool verify, the self-test op 13, the schedule check and the start-up
@@ -242,7 +258,7 @@ in `dev` (it is: PR #66), and is done before Task 6. It is written as tasks in [
 | `smartcontracts/evm/src/pqz/pool/PqzPoolPerm{Mds,P2}.sol` | generated, the committed default set's copy (as `src/pqz/PqzSet.sol`) | 1, 3 |
 | `smartcontracts/evm/script/pqz/lanes.sh` | installs the pool hash files with `PqzSet.sol` in each lane | 3 |
 | `smartcontracts/evm/test/pqz/pool/PqzPoolHash.t.sol` | the Solidity outputs against the hash rows | 3 |
-| `pqz-core/params/sets/gen_set.py`, `id-digests.json` | pool ids, digest rows, `HAS_POOL`, `POOL_SELFTEST`, C# constants | 4, R2, 21 |
+| `pqz-core/params/sets/gen_set.py`, `id-digests.json` | pool ids, digest rows, `HAS_POOL`, `POOL_SELFTEST`, `POOL_MERGED_WITHDRAW` (a `set.toml` key, `PqzSet.sol` only), C# constants | 4, R2, 4a, 21 |
 | `pqz-core/params/sets/test_gen_set.py` | the set generator's negative controls (`dev`'s), on a copy that holds the pool hash outputs; the two cases in which `gen_set.py` runs the hash check | R0 |
 | `pqz-core/pqzh/ligero/src/bin/ct.rs`, `pqz-core/pqzh/ligero/runs/ct.sh` | the pool relations in the `cth` step's mask | 26a |
 | `pqz-core/stmt/src/pool.rs` | ops, opTags, the length table, the builder, the canonical decoder | 5, 6 |
@@ -515,6 +531,34 @@ commits, mutants after the task's commit (Global Constraints).
 - [ ] **Step 5: Mutants** (`POOL_TASK=4`, the whole list): `gen-digest-skip-hash`, `gen-label-matrix`, `gen-digest-skip-layout`, `gen-digest-skip-iv`, and `gen-digest-skip-limits` (the two limits left out of the preimage) killed by `pool_digest_row_limits`; each by its named test. Gate: R-gen, `sh pqz-core/gate-controls.sh`, `scripts/format.sh --check py`.
 - [ ] **Step 6: Commit** `pqz-pool L0 R2: the pool digest row's named negatives and its accept limits (six v1 rows old -> new)`.
 
+### Task 4a: `PqzSet.POOL_MERGED_WITHDRAW`, a contract-only constant (amends Task 4)
+
+**Files:**
+- Modify: `pqz-core/params/sets/gen_set.py` (the `set.toml` key, the `PqzSet.sol` constant, `selfcheck()`), the four
+  `set.toml`; regenerated: the four `PqzSet.sol` and `smartcontracts/evm/src/pqz/PqzSet.sol`
+- Modify: `runs/2026-12-02-pqz-pool-l0-l1-mutants.py` (list `4a`)
+
+**Interfaces:**
+- Consumes: PQP-3's clarification of 2026-12-06 (contract spec, "How the form's set list is read"; review A-7 of the L2
+  plan).
+- Produces: `bool internal constant POOL_MERGED_WITHDRAW` in each `PqzSet.sol` (true at `n2304-kmax4096` and
+  `n2048-kmax1024`, false at `n2560-kmax16384` and `n2816-kmax65536`), from the `set.toml` key `pool_merged_withdraw`;
+  absent from `rust/set.rs`, `PqzSetIds.cs` and every id-digest preimage. `SET_DIGEST` moves at every set (old → new in
+  the commit); no row of `id-digests.json` moves.
+
+- [ ] **Step 1: Write the failing check**: `selfcheck()` `pool_merged_withdraw_contract_only` (the flag flipped in a
+  set's loaded table: `SET_DIGEST` moves, `digests(<set>)` is unchanged; and the generated `PqzSet.sol` holds the
+  constant with the `set.toml` value).
+- [ ] **Step 2: Run** `python3 -I pqz-core/params/sets/gen_set.py --all --check`. Expected red: the selfcheck's
+  assertion (no constant).
+- [ ] **Step 3: Implement** the key, the constant and the four `set.toml` values; regenerate with `gen_set.py --all`.
+- [ ] **Step 4: Run** R-gen, `python3 -I pqz-core/params/sets/test_gen_set.py`, the per-set forge runs of Global
+  Constraints for a changed `PqzSet.sol` (controller call 24: `at-set.sh <set> sensitive` at the four sets, one lane at
+  a time) and the size gate, the plugin's id check at the design set. A moved pin old → new.
+- [ ] **Step 5: Mutants** (`POOL_TASK=4a`): `gen-merged-in-digest` (the flag in `digests()`'s preimage) and
+  `gen-merged-not-written` (the constant not written) each killed by `pool_merged_withdraw_contract_only`.
+- [ ] **Step 6: Commit** `pqz-pool L0 T4a: PqzSet.POOL_MERGED_WITHDRAW, contract-only (PQP-3 clarification)`.
+
 ### Task R3: The built tasks' gates on the merged, reworked tree at every set
 
 **Files:** Create `runs/2026-12-02-pqz-pool-R3-gate-summary.txt` (`step | commit | rc | counts`). No source change.
@@ -751,6 +795,13 @@ commits, mutants after the task's commit (Global Constraints).
 - Produces: statements (built by `pqz-stmt` from the named fields, `ctx` from `typed.json`) per op, set and variant; proofs per controller call 12 (fixed seed under `test-hooks`, rows marked `"zeroKnowledge": false`), every other positive row with `keccak256` of its fixed-seed proof; `max_proof_len` per relation, set and matrix; the self-test pairs (the `RAGEQUIT-PUB` `C0` row under each pool id, MDS first, valid, and with the statement's last byte flipped; its proof bytes stored at every set with a pool and under both matrices, item 12's exception) and `selftest.json`'s digest (computed in Task 21); `cheat.json` at `n2304-kmax4096`: one stored proof per binding and per new constraint of §15 (Tasks 9–14's `Cheat` variants of production relations; Task 9's isolated `cheat_carry_m` is not one); `forced.json` (`WITHDRAW A1` circuit over `WITHDRAW-COMMIT A0`); `negatives.json`: named byte mutations per positive (PQP-119 kind (a)); `step1.json`: op 1 statements per class (`R_TX`, `R_TX0`, `R_TXS`, PQZH op 1) with the folded `memoHash` word, `to = POOL_SINK`, `pk_t = pk_pool`.
 
 - [ ] **Step 1: Write the failing tests**: `ffi/tests/pool_vectors.rs` `proofs_check` (`--check` regenerates every hash-only row and every stored proof byte-identical); `shared_length_pairs_both_positive` (both rows of each pair of PQP-53 present and verifying); `cheats_refused` (every `cheat.json` row: `pool::verify` false); `proof_rows_follow_selection` (item 12's rule checked per op, set and matrix against the circuits' actual row counts); and `python3 -I smartcontracts/vectors/pqz/pqz_kat.py --check --pool <set>` (recomputes statements byte for byte, the hash words with `gen_pool_hash.py`'s permutation imported, and `step1.json`'s fold).
+- [ ] **Step 1a (amendment 2026-12-06, the L2 plan's controller call 5): the stage `entries`**: `entries_stage`
+  (with a fixture file `entries-fixture.json` the stage writes `entries.json`, an ordered script of calls per token with
+  each call's named arguments, statement, fixed-seed proof, leaf and root, and `--check` regenerates it byte-identical;
+  a fixture whose sha256 differs from `entries.json`'s `"inputs"` is `STALE_INPUT`; with no fixture file `--check`
+  skips the stage). The fixture's fields are PQP-119's list (the chain word, each token's address, domain separator and
+  pool config, `π`, `poolPsid`, the sink pointer's hash, the registry key bytes and versions of the test UAs, the
+  auditor epochs, the depositors' op-1 counters); the test uses a fixture written by the test itself.
 - [ ] **Step 2: Run** R-ffi `--test pool_vectors`. Expected red: `unknown subcommand proofs`.
 - [ ] **Step 3: Implement** the stage and `pqz_kat.py --pool`.
 - [ ] **Step 4: Run** the binary `proofs` then `--check` at the three sets (as Task 18's command), `pqz_kat.py --check --pool <set>` at three sets, R-ffi `--test pool_vectors`. Expected: rc 0, PASS.
