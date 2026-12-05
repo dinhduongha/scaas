@@ -221,7 +221,7 @@ fn ct_only_with_hazmat_and_rpc_only_as_a_reading_layer() {
         0,
     )
     .unwrap();
-    let ct = zether_prover::elgamal::encrypt(&y.y, 77, &Fr::<Bls12381>::from(5u64));
+    let ct = zether_prover::elgamal::encrypt(&y.y, 77, &Fr::<Bls12381>::from(5u64)).unwrap();
     let pasted = format!(
         "{}:{}",
         hx(&encode_point::<Bls12381>(&ct.c)),
@@ -734,7 +734,8 @@ fn rpc_reading_layer_against_anvil() {
     let account = |i: usize, b: u64| {
         let k = &keys[i];
         let base = keccak256(&[k.ua(), add(&root, 8)].concat());
-        let ct = zether_prover::elgamal::encrypt(&k.y, b, &Fr::<Bls12381>::from(11u64 + i as u64));
+        let ct = zether_prover::elgamal::encrypt(&k.y, b, &Fr::<Bls12381>::from(11u64 + i as u64))
+            .unwrap();
         for (f, p) in [ct.c, ct.d].iter().enumerate() {
             let s = add(&base, f as u64);
             set(token, &s, &be(2 * 128 + 1));

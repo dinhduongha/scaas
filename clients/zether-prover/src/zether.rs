@@ -530,7 +530,11 @@ impl<C: ZCurve> TransferProof<C> {
 }
 
 fn witness_bytes<C: ZCurve>(ss: &[&Fr<C>], statement: &[u8]) -> zeroize::Zeroizing<Vec<u8>> {
-    let mut b = zeroize::Zeroizing::new(cat_s::<C>(ss));
+    // Fable F-3 / cx D-12: the final size first (`cat_s`'s collect grows), each scalar's bytes wiped
+    let mut b = zeroize::Zeroizing::new(Vec::with_capacity(32 * ss.len() + statement.len()));
+    for s in ss {
+        b.extend_from_slice(&zeroize::Zeroizing::new(encode_scalar::<C>(s))[..]);
+    }
     b.extend_from_slice(statement);
     b
 }
@@ -766,8 +770,8 @@ fn draw_salt<C: ZCurve, R: RngCore>(
     rng: &mut R,
 ) -> Result<([u8; 16], Fr<C>, Vec<Fr<C>>), ZError> {
     use sha2::{Digest, Sha512};
-    let mut secret = Zeroizing::new(encode_scalar::<C>(x).to_vec());
-    secret.extend_from_slice(ctx);
+    let xs = Zeroizing::new(encode_scalar::<C>(x));
+    let secret = crate::secret_cat(&[&xs[..], ctx]);
     for i in 0u64.. {
         let mut r = Zeroizing::new([0u8; 16]);
         rng.try_fill_bytes(&mut r[..]).map_err(|_| ZError::Rng)?;

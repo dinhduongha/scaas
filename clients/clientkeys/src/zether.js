@@ -159,19 +159,14 @@ function challenge(curve, R, Y, msg) {
 }
 
 /** `sig = R ‖ be32(z)`, the nonce hedged inside: `k = H(x ‖ msg ‖ CSPRNG) mod r`. CTR-ZTH-25 (core-l0 ZP-CZT-5): the
- *  export takes no caller nonce (a fourth argument throws); the fixed-nonce form is the vector tests' `schnorrSignVectorNonce`. */
+ *  export takes no caller nonce (a fourth argument throws); the vectors' fixed-nonce form lives outside the shipped module,
+ *  in `scripts/zether-vector-nonce.mjs` (Fable F-6). */
 export function schnorrSign(curve, x, msg, ...rest) {
   if (rest.length) throw new Error("schnorrSign takes no nonce (CTR-ZTH-25): schnorrSign(curve, x, msg)");
-  return schnorrSignVectorNonce(curve, x, msg, undefined);
-}
-
-/** The vector tests' form of `schnorrSign` (CTR-ZTH-25): `k` the fixed nonce of a known-answer row; never for a signature
- *  anyone else sees (a chosen or repeated `k` gives the key away). Without `k`, the hedged nonce. */
-export function schnorrSignVectorNonce(curve, x, msg, k) {
   const { Point } = curveOf(curve);
   const r = Point.Fn.ORDER;
   const xs = toInt(x);
-  let nonce = k;
+  let nonce = 0n;
   while (!nonce) {
     const wide = sha512(concatBytes(word(xs), msg, crypto.getRandomValues(new Uint8Array(32))));
     nonce = toInt(wide) % r;
@@ -365,9 +360,23 @@ export function checkBalance(curve, x, acc, balance) {
   return m.equals(b === 0n ? Point.ZERO : Point.BASE.multiply(b));
 }
 
-// the marker of an exact `accSeq` in `sealBalanceCache`'s JSON (a NUL never occurs in the entries' hex and decimal strings)
+// the marker of an exact `accSeq` in `sealBalanceCache`'s JSON, rewritten as the value of an `accSeq` key only (cx D-11)
 const U64 = "\u0000u64:";
-const U64_QUOTED = /"\\u0000u64:(\d+)"/g;
+const U64_QUOTED = /"accSeq":"\\u0000u64:(\d+)"/g;
+
+/** cx F-7 / D-11: `accSeq` as a uint64 `bigint`: a `bigint` or a decimal string over the whole range, a Number only while
+ *  it is a safe integer (past 2^53 `JSON.parse` has already rounded it); anything else `null`, refused by the callers. */
+function seqOf(v) {
+  const n =
+    typeof v === "bigint"
+      ? v
+      : typeof v === "string" && /^\d{1,20}$/.test(v)
+        ? BigInt(v)
+        : typeof v === "number" && Number.isSafeInteger(v)
+          ? BigInt(v)
+          : -1n;
+  return n >= 0n && n < 1n << 64n ? n : null;
+}
 
 function cacheKey(x) {
   return hkdf(sha256, typeof x === "bigint" ? word(x) : x, undefined, CACHE_INFO, 32);
@@ -379,7 +388,7 @@ export async function sealBalanceCache(curve, x, entries) {
   const k = cacheKey(x);
   const json = JSON.stringify(entries, (key, v) =>
     typeof v === "bigint" ? (key === "accSeq" ? `${U64}${v}` : v.toString()) : v,
-  ).replace(U64_QUOTED, "$1");
+  ).replace(U64_QUOTED, '"accSeq":$1');
   try {
     return await seal(k, utf8ToBytes(json), `zether-cache:${curve}`);
   } finally {
@@ -411,8 +420,9 @@ export async function openBalanceCache(curve, x, box) {
  *  never replace it — a backend knowing `Y` can build an `acc` for any balance within the device bound. */
 function staleSeq(entries, state) {
   const e = entries[keyOf(state)];
-  // core-l0 CZT-11: compared as integers, past 2^53 too
-  return !!e && BigInt(state.accSeq) < BigInt(e.accSeq);
+  const seq = seqOf(state.accSeq);
+  // core-l0 CZT-11: compared as integers, past 2^53 too; an unreadable or rounded `accSeq` counts as stale (cx F-7)
+  return seq === null || (!!e && seq < BigInt(e.accSeq));
 }
 
 /**
@@ -423,7 +433,7 @@ function staleSeq(entries, state) {
 export function setCachedBalance(curve, x, entries, state, balance) {
   const b = BigInt(balance);
   if (staleSeq(entries, state) || b < 0n || !checkBalance(curve, x, state.acc, b)) return false;
-  entries[keyOf(state)] = { ua: state.ua, token: state.token, accSeq: BigInt(state.accSeq), balance: b };
+  entries[keyOf(state)] = { ua: state.ua, token: state.token, accSeq: seqOf(state.accSeq), balance: b };
   return true;
 }
 
@@ -455,6 +465,7 @@ export function cacheAfterRollOver(curve, x, entries, state, pending) {
  */
 export async function readBalance(curve, x, entries, state, decrypt) {
   const e = entries[keyOf(state)];
+  if (seqOf(state.accSeq) === null) throw new Error(`accSeq ${state.accSeq} is not an exact uint64 (cx F-7)`);
   if (staleSeq(entries, state)) throw new Error(`acc with accSeq ${state.accSeq} is older than the cached ${e.accSeq}`);
   if (e && checkBalance(curve, x, state.acc, e.balance)) return { balance: e.balance, source: "cache" };
   const tries = [];

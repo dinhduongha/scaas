@@ -153,12 +153,17 @@ impl<C: ZCurve> Ciphertext<C> {
     }
 }
 
-pub fn encrypt<C: ZCurve>(y: &G<C>, b: u64, r: &Fr<C>) -> Ciphertext<C> {
+/// `(C, D) = ([b]G + [r]Y, [r]G)` to the key `Y`. cx F-4 (zether.md §3, `Y ≠ O` for every key): the identity is refused, as
+/// the JSON commands' `key_point` refuses it (its `C` would be `[b]G`: the amount readable); account state keeps decoding `O`.
+pub fn encrypt<C: ZCurve>(y: &G<C>, b: u64, r: &Fr<C>) -> Result<Ciphertext<C>, ZError> {
+    if y.is_zero() {
+        return Err(ZError::BadPoint("the identity key: no key to encrypt to"));
+    }
     let g = generator::<C>();
-    Ciphertext {
+    Ok(Ciphertext {
         c: g * Fr::<C>::from(b) + *y * r,
         d: g * r,
-    }
+    })
 }
 
 hazmat_pub! {
@@ -399,8 +404,8 @@ mod tests {
         assert!(Arc::ptr_eq(&t, &cached_table::<C>(18).unwrap()));
         assert_eq!(cached_table_bits::<C>(), Some(18));
         assert_eq!(std::mem::size_of_val(&t.baby[..]) as u64, table_bytes(18));
-        let a = encrypt(&y, 1_000_000, &Fr::<C>::rand(&mut rng));
-        let b = encrypt(&y, 234_567, &Fr::<C>::rand(&mut rng));
+        let a = encrypt(&y, 1_000_000, &Fr::<C>::rand(&mut rng)).unwrap();
+        let b = encrypt(&y, 234_567, &Fr::<C>::rand(&mut rng)).unwrap();
         assert_eq!(t.decrypt(&a, &x, 24).unwrap(), 1_000_000);
         assert_eq!(t.decrypt(&a.add(&b), &x, 24).unwrap(), 1_234_567);
         assert_eq!(t.decrypt(&a.sub(&b), &x, 24).unwrap(), 765_433);
@@ -414,28 +419,31 @@ mod tests {
         // Bound edges, giant steps crossing a 4096 batch: 2^26 − 1 and 2^26 decrypt, 2^26 + 1 does not (L0 M22).
         let r = Fr::<C>::rand(&mut rng);
         assert_eq!(
-            t.decrypt(&encrypt(&y, (1 << 26) - 1, &r), &x, 26).unwrap(),
+            t.decrypt(&encrypt(&y, (1 << 26) - 1, &r).unwrap(), &x, 26)
+                .unwrap(),
             (1 << 26) - 1
         );
         assert_eq!(
-            t.decrypt(&encrypt(&y, 1 << 26, &r), &x, 26).unwrap(),
+            t.decrypt(&encrypt(&y, 1 << 26, &r).unwrap(), &x, 26)
+                .unwrap(),
             1 << 26
         );
         assert_eq!(
-            t.decrypt(&encrypt(&y, (1 << 26) + 1, &r), &x, 26),
+            t.decrypt(&encrypt(&y, (1 << 26) + 1, &r).unwrap(), &x, 26),
             Err(ZError::DecryptBound)
         );
         // bound < table: values the table would find but the bound excludes are refused.
         assert_eq!(
-            t.decrypt(&encrypt(&y, (1 << 12) + 1, &r), &x, 12),
+            t.decrypt(&encrypt(&y, (1 << 12) + 1, &r).unwrap(), &x, 12),
             Err(ZError::DecryptBound)
         );
         assert_eq!(
-            t.decrypt(&encrypt(&y, (1 << 12) - 1, &r), &x, 12).unwrap(),
+            t.decrypt(&encrypt(&y, (1 << 12) - 1, &r).unwrap(), &x, 12)
+                .unwrap(),
             (1 << 12) - 1
         );
         // check_balance: one comparison, any size.
-        let big = encrypt(&y, (1 << 54) - 3, &r);
+        let big = encrypt(&y, (1 << 54) - 3, &r).unwrap();
         assert!(check_balance(&big, &x, (1 << 54) - 3).unwrap());
         assert!(!check_balance(&big, &x, (1 << 54) - 2).unwrap());
         assert!(!check_balance(&big, &x2, (1 << 54) - 3).unwrap());

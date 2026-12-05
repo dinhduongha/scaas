@@ -4,13 +4,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { schnorrSignVectorNonce } from "../scripts/zether-vector-nonce.mjs";
 import {
   deriveMasterSk,
   deriveChildSk,
   deriveConfKey,
   confPublic,
   schnorrSign,
-  schnorrSignVectorNonce,
   schnorrVerify,
   zetherKind,
   zetherPop,
@@ -199,7 +199,13 @@ test("every UA-ledger write: Schnorr by x over uaMessage(0x0141, purpose, digest
 
 // CTR-ZTH-25 (core-l0 ZP-CZT-5): the public export takes no caller nonce; its nonce is hedged inside (two signatures of one
 // message by one key never share `R`), and the vector tests' fixed nonce is `schnorrSignVectorNonce` only.
-test("schnorrSign takes no nonce; two signatures never share R", () => {
+test("schnorrSign takes no nonce; two signatures never share R", async () => {
+  // Fable F-6: the fixed-nonce form is no export of the shipped module (scripts/zether-vector-nonce.mjs only)
+  const shipped = await import("../src/zether.js");
+  assert.deepEqual(
+    Object.keys(shipped).filter((n) => /nonce/i.test(n)),
+    [],
+  );
   const v = vec("schnorr_bls12381.json");
   const [x, msg] = [fromHex(v.x), fromHex(v.msg)];
   assert.throws(() => schnorrSign("bls12381", x, msg, BigInt(v.k)), /takes no nonce/);
@@ -419,6 +425,33 @@ for (const curve of ["bls12381"]) {
     const older = { ua, token, acc: hexCt(curve, enc(curve, Y, b + 1n, 8n)), accSeq: (1n << 53n).toString() };
     assert.equal(setCachedBalance(curve, x, entries, older, b + 1n), false);
     assert.equal(Object.values(entries)[0].balance, b);
+  });
+
+  // cx F-7 / D-11: a Number past 2^53 is already rounded (JSON.parse gives 2^53 for 2^53 + 1): refused, never stored as the
+  // anchor nor compared; an exact decimal string or bigint is taken over the whole uint64 range, and nothing above it
+  test(`${curve}: accSeq a rounded Number is refused; uint64 strings and bigints exact`, async () => {
+    const b = 7n;
+    const at = (accSeq) => ({ ua, token, acc: hexCt(curve, enc(curve, Y, b, 4n)), accSeq });
+    const rounded = JSON.parse('{"accSeq":9007199254740993}').accSeq;
+    for (const bad of [rounded, -1, 1.5, "0x10", "1e3", " 5", (1n << 64n).toString(), 1n << 64n, -1n]) {
+      const entries = {};
+      assert.equal(setCachedBalance(curve, x, entries, at(bad), b), false, String(bad));
+      assert.deepEqual(entries, {}, String(bad));
+    }
+    const entries = {};
+    assert.equal(setCachedBalance(curve, x, entries, at(Number.MAX_SAFE_INTEGER), b), true);
+    assert.equal(setCachedBalance(curve, x, entries, at(((1n << 64n) - 1n).toString()), b), true);
+    assert.equal(Object.values(entries)[0].accSeq, (1n << 64n) - 1n);
+    await assert.rejects(readBalance(curve, x, entries, at(rounded), device), /accSeq/);
+  });
+
+  // cx D-11: the exact-integer marker of `sealBalanceCache` rewrites `accSeq` only; a `ua` or `token` string shaped like it
+  // round-trips as the same string
+  test(`${curve}: the cache's accSeq marker touches accSeq only`, async () => {
+    const marker = "\u0000u64:42";
+    const entries = { k: { ua: marker, token: marker, accSeq: (1n << 53n) + 1n, balance: 7n } };
+    const back = await openBalanceCache(curve, x, await sealBalanceCache(curve, x, entries));
+    assert.deepEqual(back, entries);
   });
 
   // review N1 (not applied): the last try, BSGS on acc itself, still hits when a big anchor was spent down

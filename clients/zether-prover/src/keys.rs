@@ -23,20 +23,19 @@ const K: usize = 255; // EIP-2333 lamport chunks
 /// EIP-2333 `HKDF_mod_r` with the curve's salt and `r`.
 pub fn hkdf_mod_r<C: ZCurve>(ikm: &[u8], key_info: &[u8]) -> Fr<C> {
     let mut salt = C::KEYGEN_SALT.to_vec();
-    let mut ikm0 = ikm.to_vec();
-    ikm0.push(0);
+    // Fable F-3 / cx D-12: the seed copy at its final size, wiped on drop (a pushed `Vec` may free its old block unwiped)
+    let ikm0 = crate::secret_cat(&[ikm, &[0]]);
     let mut info = key_info.to_vec();
     info.extend_from_slice(&(L as u16).to_be_bytes());
     loop {
         salt = Sha256::digest(&salt).to_vec();
         let mut okm = [0u8; L];
-        Hkdf::<Sha256>::new(Some(&salt), &ikm0)
+        Hkdf::<Sha256>::new(Some(&salt), &ikm0[..])
             .expand(&info, &mut okm)
             .expect("L <= 255*32");
         let sk = Fr::<C>::from_be_bytes_mod_order(&okm);
         okm.zeroize();
         if !sk.is_zero() {
-            ikm0.zeroize();
             return sk;
         }
     }
