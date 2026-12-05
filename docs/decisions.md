@@ -4385,6 +4385,19 @@ verifier service specified separately) is unchanged.
 **Status.** Current: `architecture.md` §3.1, `review.md`'s layer-coverage table, the review and audit skills, the PQZ
 pool overview and its L1 spec name it so.
 
+<a id="ARCH-POS-40"></a>
+### ARCH-POS-40 — Every chain family aims at the full confidential set: Zether, the PQ kinds, PQZ and the anonymity pools
+- old: — · status: current · owner: yes · date: 2026-12-05 · normative: decisions.md#ARCH-POS-40 · superseded-by: —
+
+**Rule.** Each chain family (Soroban, Solana, NEAR, Algorand, Move, TON, Cosmos, and any later family) aims at the
+most it can carry: classical Zether, the PQ UA kinds, the PQZ kinds and both anonymity pools (Zether's and PQZ's). A
+family where a kind or a pool is not built is PLANNED with its family round and **not yet surveyed**, never "no such
+kind" as a settled outcome. A survey of the family's host functions, budgets and fees decides what fits; anything that
+cannot fit goes to the owner with numbers, and disabling a kind on a family needs the owner's explicit confirmation
+([ARCH-POS-18](#ARCH-POS-18)). **Supersedes** the reason "no classical Zether kind" of the Zether pool's family table
+(ZAP-72) and the reason "no PQZ kind" of the PQZ pool's (PQP-108) as settled outcomes: both now read "not surveyed".
+**Status.** Current; the family surveys are PLANNED, one per family round.
+
 <a id="CTR-GOV-21"></a>
 ### CTR-GOV-21 — TAX: bit 23, the regulated kinds, any holder, granted with the issuer seat, not delay-relaxed
 - old: — · status: current · owner: yes · date: 2026-11-06 · normative: decisions.md#CTR-GOV-21 · superseded-by: —
