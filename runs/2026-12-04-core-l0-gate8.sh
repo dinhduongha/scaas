@@ -103,16 +103,16 @@ case $STEP in
         # (they pin it); 31990 for deploy.sh, a local test id chain-uids.json does not list (deploy.sh refuses 22779 under
         # another genesis: NET-ALL-22), as the M20 run
         start() {
-        [ -z "$(docker ps -aq --filter name=pqzcopy-)" ] || IMAGE=x GENESIS=x "${DC[@]}" down --timeout 60 >>"$LOG" 2>&1
-        [ ! -d "$COPY/data-signer" ] || docker run --rm --memory 256m -v "$COPY:/c" alpine:3 sh -c 'rm -rf /c/*' >>"$LOG" 2>&1
-        sh "$CH/copy.sh" init >>"$LOG" 2>&1 && sh "$CH/copy.sh" genesis0 "$ENGINE" >>"$LOG" 2>&1 &&
-            { [ "$2" = 0 ] || python3 -I smartcontracts/evm/script/onchain/copygen.py "$COPY" >>"$LOG" 2>&1; } || {
-            say "FAIL copy init / genesis0 / copygen"
-            exit 1
-        }
-        # the block gas limit held at 200 M (the SCaaS testnet's); the signer alone behind an unthrottled proxy (the copy's
-        # 10 r/s limit loses sends of a deploy batch: runs of 2026-11-20 M20)
-        python3 -I - "$COPY/config.signer.json" "$COPY/genesis.pqz0.json" "$1" <<'PY' >>"$LOG" 2>&1
+            [ -z "$(docker ps -aq --filter name=pqzcopy-)" ] || IMAGE=x GENESIS=x "${DC[@]}" down --timeout 60 >>"$LOG" 2>&1
+            [ ! -d "$COPY/data-signer" ] || docker run --rm --memory 256m -v "$COPY:/c" alpine:3 sh -c 'rm -rf /c/*' >>"$LOG" 2>&1
+            sh "$CH/copy.sh" init >>"$LOG" 2>&1 && sh "$CH/copy.sh" genesis0 "$ENGINE" >>"$LOG" 2>&1 &&
+                { [ "$2" = 0 ] || python3 -I smartcontracts/evm/script/onchain/copygen.py "$COPY" >>"$LOG" 2>&1; } || {
+                say "FAIL copy init / genesis0 / copygen"
+                exit 1
+            }
+            # the block gas limit held at 200 M (the SCaaS testnet's); the signer alone behind an unthrottled proxy (the copy's
+            # 10 r/s limit loses sends of a deploy batch: runs of 2026-11-20 M20)
+            python3 -I - "$COPY/config.signer.json" "$COPY/genesis.pqz0.json" "$1" <<'PY' >>"$LOG" 2>&1
 import json, sys
 c = json.load(open(sys.argv[1]))
 c.setdefault("Blocks", {})["TargetBlockGasLimit"] = 200_000_000
@@ -121,7 +121,7 @@ g = json.load(open(sys.argv[2]))
 g["params"]["chainId"] = g["params"]["networkID"] = hex(int(sys.argv[3]))
 json.dump(g, open(sys.argv[2], "w"), indent=1)
 PY
-        cat >"$COPY/nginx.conf" <<'EOF'
+            cat >"$COPY/nginx.conf" <<'EOF'
 server {
     listen 8545;
     client_max_body_size 2m;
@@ -132,7 +132,7 @@ server {
     }
 }
 EOF
-        cat >"$COPY/caps.yml" <<EOF
+            cat >"$COPY/caps.yml" <<EOF
 services:
   signer:
     mem_limit: 2500m
@@ -141,41 +141,44 @@ services:
     volumes: !override
       - $COPY/nginx.conf:/etc/nginx/conf.d/default.conf:ro
 EOF
-        say "starting the copy: chain $1, copygen $2 (signer + proxy, engine-pqz.json from block 0)"
-        IMAGE=$IMAGE GENESIS=genesis.pqz0.json "${DC[@]}" up -d signer rpc >>"$LOG" 2>&1
-        up=
-        for _ in $(seq 60); do
-            if n=$(cast block-number --rpc-url "$RPC" 2>/dev/null) && [ "$n" -ge 2 ]; then
-                up=1
-                break
-            fi
-            sleep 5
-        done
-        st=$(docker logs pqzcopy-signer 2>&1 | grep -E 'PQZ-START|PQZ-REFUSE' | head -3)
-        echo "$st" >>"$LOG"
-        [ -n "$up" ] || {
-            say "FAIL the copy never answered; $st"
-            exit 1
-        }
-        say "copy up: chain $(cast chain-id --rpc-url "$RPC"), block $(cast block-number --rpc-url "$RPC"); $(echo "$st" | head -1 | cut -c1-160)"
-        PK=$(python3 -I -c 'import json,sys; d=json.load(open(sys.argv[1])); print((d["data"] if "data" in d else d)[0]["private_key"])' "$COPY/signer.json")
+            say "starting the copy: chain $1, copygen $2 (signer + proxy, engine-pqz.json from block 0)"
+            IMAGE=$IMAGE GENESIS=genesis.pqz0.json "${DC[@]}" up -d signer rpc >>"$LOG" 2>&1
+            up=
+            for _ in $(seq 60); do
+                if n=$(cast block-number --rpc-url "$RPC" 2>/dev/null) && [ "$n" -ge 2 ]; then
+                    up=1
+                    break
+                fi
+                sleep 5
+            done
+            st=$(docker logs pqzcopy-signer 2>&1 | grep -E 'PQZ-START|PQZ-REFUSE' | head -3)
+            echo "$st" >>"$LOG"
+            [ -n "$up" ] || {
+                say "FAIL the copy never answered; $st"
+                exit 1
+            }
+            say "copy up: chain $(cast chain-id --rpc-url "$RPC"), block $(cast block-number --rpc-url "$RPC"); $(echo "$st" | head -1 | cut -c1-160)"
+            PK=$(python3 -I -c 'import json,sys; d=json.load(open(sys.argv[1])); print((d["data"] if "data" in d else d)[0]["private_key"])' "$COPY/signer.json")
         }
         bad=0
         PARTS=${GATE8_PARTS:-e2e,deploy}
         if [[ ,$PARTS, == *,e2e,* ]]; then
-        start 22779 1
-        P=$W/runs/2026-12-04-core-l0-gate8-copy-probe.log E2=$W/runs/2026-12-04-core-l0-gate8-copy-e2e.log
-        sh "$CH/probe.sh" "$ENGINE" "$RPC" >"$P" 2>&1
-        rc=$?
-        say "probe (OP_SELFTEST, every vector, gas formula): rc $rc, $(grep -c '^ok' "$P") ok, $(grep -c '^FAIL' "$P") FAIL; $(head -1 "$P" | cut -c1-80)"
-        [ $rc = 0 ] || bad=1
-        python3 -I "$CH/e2e.py" e2e --engine "$ENGINE" --rpc "$RPC" --key "$PK" >"$E2" 2>&1
-        rc=$?
-        say "e2e.py e2e (probe contract, check() per row, > 128 KiB inputs, MldsaVerifier both levels): rc $rc, $(grep -c '^ok' "$E2") ok, $(grep -c '^FAIL' "$E2") FAIL; $(head -1 "$E2" | cut -c1-80)"
-        grep '^FAIL' "$E2" | cut -c1-200 | sed 's/^/[gate8 copy]   /'
-        [ $rc = 0 ] || bad=1
+            start 22779 1
+            P=$W/runs/2026-12-04-core-l0-gate8-copy-probe.log E2=$W/runs/2026-12-04-core-l0-gate8-copy-e2e.log
+            sh "$CH/probe.sh" "$ENGINE" "$RPC" >"$P" 2>&1
+            rc=$?
+            say "probe (OP_SELFTEST, every vector, gas formula): rc $rc, $(grep -c '^ok' "$P") ok, $(grep -c '^FAIL' "$P") FAIL; $(head -1 "$P" | cut -c1-80)"
+            [ $rc = 0 ] || bad=1
+            python3 -I "$CH/e2e.py" e2e --engine "$ENGINE" --rpc "$RPC" --key "$PK" >"$E2" 2>&1
+            rc=$?
+            say "e2e.py e2e (probe contract, check() per row, > 128 KiB inputs, MldsaVerifier both levels): rc $rc, $(grep -c '^ok' "$E2") ok, $(grep -c '^FAIL' "$E2") FAIL; $(head -1 "$E2" | cut -c1-80)"
+            grep '^FAIL' "$E2" | cut -c1-200 | sed 's/^/[gate8 copy]   /'
+            [ $rc = 0 ] || bad=1
         fi
-        [[ ,$PARTS, == *,deploy,* ]] || { say "done: $([ $bad = 0 ] && echo ok || echo FAIL)"; exit $bad; }
+        [[ ,$PARTS, == *,deploy,* ]] || {
+            say "done: $([ $bad = 0 ] && echo ok || echo FAIL)"
+            exit $bad
+        }
         start 31990 1
         say "deploy.sh evm with DEPLOY_PQZ=1 (minutes)"
         (cd smartcontracts && PRIVATE_KEY=$PK TX_GAS_CAP=16777216 FOUNDRY_PROFILE=scaas-testnet DEPLOY_NAME=$K CHAIN_CODE_LIMIT=131072 DEPLOY_PQZ=1 \

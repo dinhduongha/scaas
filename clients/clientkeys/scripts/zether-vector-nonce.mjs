@@ -25,7 +25,8 @@ export function schnorrSignVectorNonce(curve, x, msg, k) {
     ),
   );
   const e =
-    toInt(concatBytes(keccak_256(concatBytes(seed, Uint8Array.of(2))), keccak_256(concatBytes(seed, Uint8Array.of(3))))) %
-    r;
+    toInt(
+      concatBytes(keccak_256(concatBytes(seed, Uint8Array.of(2))), keccak_256(concatBytes(seed, Uint8Array.of(3)))),
+    ) % r;
   return concatBytes(encodePoint(curve, R), word((k + e * xs) % r));
 }
