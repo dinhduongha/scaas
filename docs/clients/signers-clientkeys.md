@@ -1283,7 +1283,7 @@ signer) and every binding through it; no opening-token "decrypt credit" entry ex
     ([ARCH-POS-13](../decisions.md#ARCH-POS-13)).
   - **Loader**: `loadPqzWallet(bytes | WebAssembly.Module)` takes what the caller gives and fetches nothing; it refuses a module
     whose exports or imports are not the wallet's. `pqzUnpack(P, packBits)` gives the lanes of a stored form. The module is
-    caller-custody code: an application pins the bytes it loads ([CLI-SGN-51](../decisions.md), Change of 2026-12-03).
+    caller-custody code: an application pins the bytes it loads ([CLI-SGN-51](#CLI-SGN-51), Change of 2026-12-03).
   - **Handle**: `pqzKeyHandle(...).check(credit, wallet)` with a wallet of `loadPqzWallet` runs steps 2–4, 8 and the auditor's
     opening of step 9 as before, then hands its opening KEM seed and the credit read from the blob (`u`, `v` unpacked,
     the auditor's `pk`) to the module, which runs steps 3–9; the seed goes

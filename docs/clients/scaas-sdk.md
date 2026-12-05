@@ -322,7 +322,8 @@ first: the fixed word set at the final block, the lane nonce, the head for `now`
 operation offline. **After the facade's prove call `prepare` sends nothing**: no pool request and no verifier request,
 on success or on refusal, so the requests of a `prepare` are the same for every outcome of the decryption
 ([CLI-UAL-37](ua-libraries.md#CLI-UAL-37); checked by comparing the request traces of a covered and an uncovered
-debit, per facade command, Zether and PQZ). A call of `PqzKeyHandle::check`, `open_debit` or a prove entry of the
+debit: PQZ op 1, op 7 and unshield on a `PRECOMPILE` and an `OFFCHAIN` token, Zether transfer and unshield; the
+Zether multi-transfer (`proveTransferMulti`) has no such paired comparison yet, core-l0 audit cx E-15, open). A call of `PqzKeyHandle::check`, `open_debit` or a prove entry of the
 handle counts as a facade call under this rule: an opening token's debit goes through the handle's gates only, its
 slot words, blobs and own part are `FeedsDecryption` reads made before those calls, and the handle proves inside (no
 seed leaves it); the layer that P-T16-7 adds over the handle is bound by the same order.

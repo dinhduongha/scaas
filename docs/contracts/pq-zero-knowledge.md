@@ -2446,7 +2446,9 @@ combination at that set, asserted by `test_pqzhN2048FitsBothPaths`), on both rel
 on `uaExecute`, so any envelope growth must re-check it; (4) the register row's `R_REG` verification (the precompile row
 + the verifier's 0.11–0.69 M) is 3.62–5.03 M, above the 3,000,000 PQZ verify cap the e2e (`script/pqz/e2e.py`) used
 before 2026-10-26 (now 4,500,000, which covers PQZL only) and the 3,500,000 of the forge fixture at the provisional rows: a registry deployment needs a `PQZ_MLWE` cap above the
-set's register row (≈ 3.7 M PQZL, ≈ 5.1 M PQZH) plus margin.
+set's PQZL register row (≈ 3.7 M) plus margin; the PQZH ≈ 5.1 M and the PQZH register row above are from before
+[CTR-UA-43](accounts.md#CTR-UA-43)'s Change of 2026-12-03, which refuses a PQZH `R_REG` (`PqzStateGas` no longer measures
+that row).
 
 **op 7 rows** (P6-ANON S8, plan D19): an op 7 row adds `(M, auditorOn)`, read from header words 320 / 448 without
 validation (a word ≥ 256 or an unbuilt shape is a miss), because the length alone does not fix the shape. Calibrated
@@ -2973,6 +2975,10 @@ on `pqzOpening`** (owner 2026-11-13; spec K3-1, K3-1b). BUILT (`PqzThreeKeys.t.s
 - **Interim and roll-out.** No interim factory refusal (owner 2026-11-13). No migration: every chain is test-only; existing
   `OFFCHAIN` test tokens on the registry key are abandoned at the next chain reset, and finding T-01 stays open on them until
   then.
+- **Open question (XPQZ2-5, core-l0 X-PQZ-2, recorded 2026-12-05; not settled).** An `msig` operator's held PQZ seed of an
+  opening `offchain-token` record: is it drawn and released only by the ua-rs facade path (`facade/pqz.rs` `install` /
+  `held`), with no holder check, or can `wallet::reconstruct_pqz_seed` serve it? Settled by naming where that seed is
+  drawn and which path may release it, then a test that the other path refuses it.
 
 <a id="CTR-PQZ-38"></a>**CTR-PQZ-38** — **Split randomness and `PQZL_SPLIT_ID` on opening tokens; the existing ids move in the same
 build** (owner 2026-11-13; spec K3-4, K3-4b). BUILT (`pqz-core`: `pqzl/rust/src/rel.rs`, `pqzl/src/pqz_rel.c`, `pqz-stmt`

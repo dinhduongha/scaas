@@ -561,7 +561,8 @@ verifier, a relayer, a
 third party): (1) reads the request row and recomputes the request's id itself; (2) reads a result for that id under
 the token's current verifier and trusts it only after checking the verdict's signature and shape, its epoch,
 `statementHash` and `proofHash` against the row's statement and proof, and `validUntil`; (3) **a signed form:**
-builds the node job from named fields only (the request's `op.entry`, `op.args`, `proof` and `pqzAuth`, `pqz_fee`
+builds the node job from named fields only (the request's `op.entry`, `op.args`, and for `mtxUnshield` its
+`op.amount` and `op.recipient`, for `mtxUnshieldUnwrap` its `op.unwrap`, which the SDK puts beside `args`; `proof` and `pqzAuth`, `pqz_fee`
 from the statement's fee word, `pqz_verdict` from the result, the row's `signedForm.envelope` and `auth`, `accHint`
 empty: it is signed so) and posts it through a node's ordinary job API
 ([NODE-JOB-22](../../node/job-api.md#NODE-JOB-22)), then follows its own job; a `409 DUPLICATE_DIGEST` names the

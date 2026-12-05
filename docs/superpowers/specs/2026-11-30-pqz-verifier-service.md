@@ -349,7 +349,9 @@ checks it (D-V3).
 <a id="VS-30"></a>**VS-30 — The mailbox is an option.** A store keeps request rows and result rows until they expire and
 lists request rows by verifier: no ledger, no ordering, no authority. Deployments and clients each choose stores, or none.
 Core code names no backend; Cloudflare, Supabase, Arweave or any other is an adapter of VS-36.
-**A store may be public** (owner 2026-12-03; SPECIFIED): any party may read and list request rows and result rows.
+**A store may be public** (owner 2026-12-03; SPECIFIED): any party may read and list request rows (`listRequests`,
+`getRequest`) and read result rows (`getResult(writer, requestId)`: a carrier knows the writer, the token's verifier,
+and recomputes the id from the row); credentials on a public store restrict writes and deletes only (VS-36).
 Nothing in a row is secret; a request row holds an operation's authentication, and what that exposes is stated once,
 in [CTR-PQZ-81](../../decisions.md#CTR-PQZ-81)'s Change of 2026-12-03. The service's duties do not change with a
 store's visibility: it verifies and signs exactly as for a direct request (VS-18), and trusts nothing a store says.
@@ -408,8 +410,8 @@ bound before parsing it (a request row within VS-5's row bound, a result row 64 
 row past its `expiresAt`, and a request row whose `expiresAt` is further ahead than `request_max_secs` (the store's
 configured window, at or above the deployment's), never listing one; it never returns a row past its `expiresAt` and deletes it
 after, where the backend can delete (a backend that cannot is permanent, and says so in its configuration); where it has
-credentials, only a signer of the verifier lists and deletes its request rows and only the writer puts and deletes its result
-rows (create-if-absent); a backend that cannot authenticate writers keeps every row put under a key and `getResult` returns
+credentials, only a signer of the verifier deletes its request rows (and lists them, unless the store is public, VS-30:
+then anyone lists and reads) and only the writer puts and deletes its result rows (create-if-absent); a backend that cannot authenticate writers keeps every row put under a key and `getResult` returns
 them as a collection reply (below), so junk rows under a key can hide the writer's row until it expires, as a withholding
 store can; the direct fetch is unaffected. It may withhold, delay or drop. Every reader bounds what it fetches by the same sizes and VS-5, and trusts only what
 verifies. **A collection reply** (`listRequests`, a multi-row `getResult`) is read incrementally, one element at a time
@@ -492,7 +494,9 @@ verifier, its RPC nodes, a store holding a request row (never a disclosure's) an
 `op.args`, the authentication) and its timing before inclusion; whoever fetches a result by `requestId` sees the outcome:
 the verdict's fields (the statement and proof by their hashes) and signature, or a refusal's code, which never reaches the
 chain. **Whoever holds a request with
-`pqzAuth` can land the op** once it has a verdict (a member or anyone else by sending it to the other members and assembling k
+`pqzAuth` and the form's authentication can land the op** once it has a verdict (a direct form: the request itself; a
+signed form: the request's `signedForm` envelope and signature too, VS-32, which a request may omit: without them a
+holder of the request and a verdict cannot submit it) (a member or anyone else by sending it to the other members and assembling k
 parts; C16): the effect is the op the holder signed (T27), so this is information. **ARCH-POS-13 holds:** the verifier holds
 no PQZ or Zether key and decrypts nothing.
 

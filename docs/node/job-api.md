@@ -2150,7 +2150,9 @@ cancels 2 rps (burst 10).
 | 503 | `NOT_READY`, `STORE_FULL`, `NOT_OWNER` | store not open; `max_rows`; fencing lost |
 
 `PQZ_VERDICT_MISSING` at the gateway's door A is the fill's rule refusal with no source configured, 400 as built; with a
-source that gives none it is the transport refusal, 503 as built ([NODE-JOB-22](#NODE-JOB-22)).
+source that gives none it is the transport refusal, 503 as built ([NODE-JOB-22](#NODE-JOB-22)). With no source
+configured, an operation whose own `pqz_verdict` at the token's epoch has expired (or is inside the margin) is refused
+400 `PQZ_VERDICT_EXPIRED` at door A (BUILT, `scaas-node/src/pqz.rs`), not `MISSING`: ask a verifier again, post again.
 
 Terminal reasons that are not HTTP codes: job `dead` with `error = ATTEMPTS_EXHAUSTED` (`attempt_count >
 chain.max_attempts`); job `queued` (never `dead` while the op may land) with `PQZ_VERDICT_REFUSED: <error>`, `PQZ_VERDICT_EXPIRED`, `PQZ_VERDICT_MISSING` (`dead` for a `~gateway` job, NODE-JOB-22), `PQZ_FEE_MISMATCH`, `PQZ_FEE_LOG_UNREAD`, `PQZ_VERIFIER_PROBE_UNREAD`, `PQZ_KEY_ROTATED`,
