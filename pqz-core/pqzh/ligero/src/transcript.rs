@@ -14,19 +14,65 @@ pub struct Tr {
     buf: Vec<u64>,
 }
 
+/// The transcript's seed (PQP-52): `keccak256(label || u8(op) || be32(len) || stmt)`, the label PQZH's own or the
+/// pool's; after the seed the Fiat-Shamir chain is the same (`PQZH_ID`'s, review X-11)
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Seed {
+    /// `SCAAS-PQZH-LIGERO-V1`: ops 1-7
+    Pqzh,
+    /// `SCAAS-PQZH-POOL-LIGERO-V1`: the pool's ops 8-14
+    Pool,
+}
+
+impl Seed {
+    pub fn label(self) -> &'static [u8] {
+        match self {
+            Seed::Pqzh => b"SCAAS-PQZH-LIGERO-V1",
+            Seed::Pool => b"SCAAS-PQZH-POOL-LIGERO-V1",
+        }
+    }
+
+    /// `label || u8(op) || be32(len) || stmt`
+    pub fn preimage(self, op: u8, stmt: &[u8]) -> Vec<u8> {
+        let mut v = Vec::with_capacity(self.label().len() + 5 + stmt.len());
+        v.extend_from_slice(self.label());
+        v.push(op);
+        v.extend_from_slice(&(stmt.len() as u32).to_be_bytes());
+        v.extend_from_slice(stmt);
+        v
+    }
+}
+
+#[cfg(feature = "test-hooks")]
+std::thread_local! {
+    static SEEDS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+/// Test hook: the transcripts seeded on this thread (the verifier's first hash; plan Task 7, Codex V-12)
+#[cfg(feature = "test-hooks")]
+pub fn seeds_hashed() -> usize {
+    SEEDS.with(|c| c.get())
+}
+
 impl Tr {
+    /// PQZH's transcript (`Seed::Pqzh`)
     pub fn new(op: u8, stmt: &[u8]) -> Tr {
-        let st = keccak(&[
-            b"SCAAS-PQZH-LIGERO-V1",
-            &[op],
-            &(stmt.len() as u32).to_be_bytes(),
-            stmt,
-        ]);
+        Tr::seeded(Seed::Pqzh, op, stmt)
+    }
+
+    pub fn seeded(seed: Seed, op: u8, stmt: &[u8]) -> Tr {
+        #[cfg(feature = "test-hooks")]
+        SEEDS.with(|c| c.set(c.get() + 1));
         Tr {
-            st,
+            st: keccak(&[&seed.preimage(op, stmt)]),
             ctr: 0,
             buf: Vec::new(),
         }
+    }
+
+    /// the chained state (the seed before the first absorb)
+    pub fn state(&self) -> H {
+        self.st
     }
     pub fn absorb(&mut self, data: &[u8]) {
         self.st = keccak(&[&[TAG_ABSORB], &self.st, data]);

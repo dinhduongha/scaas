@@ -14,7 +14,7 @@ use crate::cs::{self, Comb, Layout, Rel};
 use crate::fft::{smooth, Domain, GEN};
 use crate::fq::{batch_inv, Acc4, Fq, EB, F4};
 use crate::merkle::{depth, leaf, root_from, Tree, H};
-use crate::transcript::Tr;
+use crate::transcript::{Seed, Tr};
 use crate::{ct, try_vec, Oom, Wiped};
 #[cfg(feature = "bench")]
 use pqz_stmt::{OP_DISCLOSE_RECEIVER, OP_DISCLOSE_SENDER, OP_REGISTER};
@@ -180,7 +180,11 @@ impl Params {
     /// first n in a depth-d tree. With a_l distinct nodes on level l (a_0 = t, a_d = 1), level l sends 2 a_(l+1) - a_l
     /// siblings, so the total is sum_(0 < l < d) a_l + 2 - t, maximal at a_l = min(t, ceil(n / 2^l)).
     pub fn max_len_exact(&self, rel: impl Into<Rel>) -> usize {
-        let m = Layout::new(rel, self.ell).m;
+        self.max_len_rows(Layout::new(rel, self.ell).m)
+    }
+
+    /// [`Params::max_len_exact`] of a circuit of `m` rows (the pool relations' bound, PQP-52)
+    pub fn max_len_rows(&self, m: usize) -> usize {
         let d = depth(self.n);
         let mid: usize = (1..d).map(|l| self.t.min(self.n.div_ceil(1 << l))).sum();
         32 + self.poly_bytes() + 8 + self.t * (32 + (m + BLIND) * EB) + (mid + 2 - self.t) * 32
@@ -299,6 +303,15 @@ fn draw(tr: &mut Tr, m: usize, ntri: usize) -> Result<Draw, Oom> {
     let (cl, cq, rho) = (tr.f4(), tr.f4(), tr.f4());
     let r = f4s(tr, ntri)?;
     Ok((a, b, cl, cq, rho, r))
+}
+
+/// A circuit (plan Task 7): `m` rows of `l` slots, the row-wise product triples (x, y, z: row x times row y equals row z
+/// in every slot) and the linear constraints' combination for a challenge `rho`. PQZH's relations build theirs from
+/// `cs::Layout` and `cs::comb`; the pool relations from the statement alone (PQP-52).
+pub struct Circuit<'a> {
+    pub m: usize,
+    pub triples: &'a [(usize, usize, usize)],
+    pub comb: Box<dyn Fn(F4) -> Result<Comb, Oom> + 'a>,
 }
 
 /// Proves `stmt` with the witness. ARCH-POS-13 (no decryption oracle): for a debit and for R_DR the statement carries a
@@ -432,7 +445,76 @@ fn prove_once(
     if cheat == Some(Cheat::Quadratic) {
         cheat_bit(&lay, &mut rows);
     }
-    let (n, k, ell, m) = (p.n, p.k, p.ell, lay.m);
+    let c = Circuit {
+        m: lay.m,
+        triples: &lay.triples,
+        comb: Box::new(|rho| cs::comb(&lay, &st, rho)),
+    };
+    prove_core(&c, Seed::Pqzh, op, stmt, &rows, p, check, rng, cheat)
+}
+
+/// A generic proof of `rows` (the `m x l` witness matrix) for the circuit `c` (Q1; plan Task 7): the crate's pool
+/// provers call it; `pub` only under `test-hooks` ([`prove_circuit`]). `rnd` and the rows hedge the randomness as
+/// [`prove`]'s do.
+#[cfg_attr(not(feature = "test-hooks"), allow(dead_code))]
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn prove_rows(
+    c: &Circuit,
+    seed: Seed,
+    op: u8,
+    stmt: &[u8],
+    rows: &[Vec<Fq>],
+    rnd: [u8; 32],
+    p: &Params,
+    check: bool,
+) -> Result<Vec<u8>, &'static str> {
+    let mut wit = Wiped(Vec::with_capacity(rows.len() * p.ell * 8));
+    for r in rows {
+        for x in r {
+            wit.extend_from_slice(&x.0.to_be_bytes());
+        }
+    }
+    let mut rng = Rng::new(rnd, op, stmt, &wit);
+    let pf = prove_core(c, seed, op, stmt, rows, p, check, &mut rng, None)?;
+    if pf.len() > p.max_len_rows(c.m) {
+        return Err("proof length");
+    }
+    Ok(pf)
+}
+
+/// Test hook (feature `test-hooks`): [`prove_rows`]
+#[cfg(feature = "test-hooks")]
+#[allow(clippy::too_many_arguments)]
+pub fn prove_circuit(
+    c: &Circuit,
+    seed: Seed,
+    op: u8,
+    stmt: &[u8],
+    rows: &[Vec<Fq>],
+    rnd: [u8; 32],
+    p: &Params,
+    check: bool,
+) -> Result<Vec<u8>, &'static str> {
+    prove_rows(c, seed, op, stmt, rows, rnd, p, check)
+}
+
+/// The protocol over a circuit (commitment, proximity, linear and quadratic tests, grinding, openings); the transcript
+/// seeded by `seed` (PQP-52)
+#[allow(clippy::too_many_arguments)]
+fn prove_core(
+    c: &Circuit,
+    seed: Seed,
+    op: u8,
+    stmt: &[u8],
+    rows: &[Vec<Fq>],
+    p: &Params,
+    check: bool,
+    rng: &mut Rng,
+    cheat: Option<Cheat>,
+) -> Result<Vec<u8>, &'static str> {
+    #[cfg(not(any(test, feature = "bench")))]
+    let _ = cheat;
+    let (n, k, ell, m) = (p.n, p.k, p.ell, c.m);
     let (hk, hn, h2) = (Domain::new(k), Domain::new(n), Domain::new(p.n2()));
 
     // witness rows: message on the first l points of H_k, uniform on the other k - l
@@ -494,9 +576,9 @@ fn prove_once(
     let root = tree.root();
     ct::public(&root); // the commitment (b1)
 
-    let mut tr = Tr::new(op, stmt);
+    let mut tr = Tr::seeded(seed, op, stmt);
     tr.absorb(&root);
-    let (ca, cb, cl, cq, rho, rq) = draw(&mut tr, m, lay.triples.len()).map_err(|_| "memory")?;
+    let (ca, cb, cl, cq, rho, rq) = draw(&mut tr, m, c.triples.len()).map_err(|_| "memory")?;
 
     // proximity: w = sum_i (a_i + b_i X^(k-1)) p_i + c_lin u_lin + c_quad u_quad + u_0
     let mut wp: Vec<F4> = (0..d2)
@@ -511,7 +593,7 @@ fn prove_once(
     ct::public(&wp[..]); // a proof field (b2)
 
     // linear: q = sum_i R_i p_i + u_lin, products on H_N2 (N2 >= 2k - 1)
-    let comb = cs::comb(&lay, &st, rho).map_err(|_| "memory")?;
+    let comb = (c.comb)(rho).map_err(|_| "memory")?;
     let n2 = h2.n;
     let pe = Wiped(pc.iter().map(|c| h2.fft(c)).collect::<Vec<_>>());
     let mut qe = Wiped(vec![Acc4::default(); n2]);
@@ -560,7 +642,7 @@ fn prove_once(
 
     // quadratic: (sum_t r_t (p_x p_y - p_z) + u_quad) / Z_zeta = h' + h_0
     let mut pq = Wiped(vec![Acc4::default(); n2]);
-    for (t, &(x, y, zr)) in lay.triples.iter().enumerate() {
+    for (t, &(x, y, zr)) in c.triples.iter().enumerate() {
         for i in 0..n2 {
             pq[i].add(&rq[t], pe[x][i] * pe[y][i] - pe[zr][i]);
         }
@@ -737,7 +819,28 @@ fn verify_inner(op: u8, stmt: &[u8], proof: &[u8], p: &Params) -> Result<Option<
     }
     let st = ok!(cs::parse(op, stmt));
     let lay = Layout::new(rel, p.ell);
-    let (n, k, ell, m) = (p.n, p.k, p.ell, lay.m);
+    let c = Circuit {
+        m: lay.m,
+        triples: &lay.triples,
+        comb: Box::new(|rho| cs::comb(&lay, &st, rho)),
+    };
+    verify_circuit(&c, Seed::Pqzh, op, stmt, proof, p)
+}
+
+/// The generic verifier (plan Task 7): `Ok(None)` = valid, `Ok(Some(check))` = rejected by that check. Its first
+/// check is the length, `1 <= len <= max_len_rows(m)`, before any hash (Q4, Codex V-12).
+pub fn verify_circuit(
+    c: &Circuit,
+    seed: Seed,
+    op: u8,
+    stmt: &[u8],
+    proof: &[u8],
+    p: &Params,
+) -> Result<Option<Why>, Oom> {
+    if !(1..=p.max_len_rows(c.m)).contains(&proof.len()) {
+        return Ok(Some(Why::Malformed));
+    }
+    let (n, k, ell, m) = (p.n, p.k, p.ell, c.m);
     let d2 = 2 * k - 1;
     let mut rd = Rd(proof);
     let root: H = ok!(ok!(rd.take(32)).try_into().ok());
@@ -747,9 +850,9 @@ fn verify_inner(op: u8, stmt: &[u8], proof: &[u8], p: &Params) -> Result<Option<
     let hp = ok!(rd.f4s(d2 - ell)?);
     let nonce = ok!(rd.take(8));
 
-    let mut tr = Tr::new(op, stmt);
+    let mut tr = Tr::seeded(seed, op, stmt);
     tr.absorb(&root);
-    let (ca, cb, cl, cq, rho, rq) = draw(&mut tr, m, lay.triples.len())?;
+    let (ca, cb, cl, cq, rho, rq) = draw(&mut tr, m, c.triples.len())?;
     tr.absorb(polys);
     if !tr.pow_ok(u64::from_be_bytes(ok!(nonce.try_into().ok())), p.pow_bits) {
         return Ok(Some(Why::Pow));
@@ -782,7 +885,7 @@ fn verify_inner(op: u8, stmt: &[u8], proof: &[u8], p: &Params) -> Result<Option<
     }
 
     // linear test: sum over H_k of q = k (q_0 + q_k) = r^T b
-    let comb: Comb = cs::comb(&lay, &st, rho)?;
+    let comb: Comb = (c.comb)(rho)?;
     if (qp[0] + qp[k]) * Fq(k as u64) != comb.rhs {
         return Ok(Some(Why::LinearSum));
     }
@@ -860,7 +963,7 @@ fn verify_inner(op: u8, stmt: &[u8], proof: &[u8], p: &Params) -> Result<Option<
 
         // quadratic
         let mut qa = Acc4::default();
-        for (t, &(x, y, z)) in lay.triples.iter().enumerate() {
+        for (t, &(x, y, z)) in c.triples.iter().enumerate() {
             qa.add(&rq[t], u[x] * u[y] - u[z]);
         }
         if he * zeta != qa.get() + bq {
