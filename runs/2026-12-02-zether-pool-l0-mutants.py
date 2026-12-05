@@ -815,7 +815,7 @@ TASKS["15"] = [
     # the input hashes not checked: a changed poseidon.json is only found by the regeneration (MISMATCH), not named
     ("vec-no-input-hash",
      [(f"{POOL}/src/bin/zether-pool-vectors.rs", "            if h.as_str() != Some(&sha(&cur)) {\n", "            if false {\n")],
-     f"{R_POOL} --test vectors check_refuses_stale_input", "STALE_INPUT poseidon.json"),
+     f"{R_POOL} --test vectors check_refuses_stale_input", "not refused as a stale input"),
 ]
 
 # Task 15 Step 5: every task's whole list once more, at the final commit

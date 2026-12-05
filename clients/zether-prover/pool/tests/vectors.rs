@@ -50,6 +50,9 @@ fn check_refuses_stale_input() {
     std::fs::write(&p, format!("{}{}{}", &s[..at], flipped, &s[at + 1..])).unwrap();
     let (ok, out) = check(&t);
     assert!(!ok, "a stale input accepted");
-    assert!(out.contains("STALE_INPUT poseidon.json"), "{out}");
+    assert!(
+        out.contains("STALE_INPUT poseidon.json"),
+        "not refused as a stale input: {out}"
+    );
     std::fs::remove_dir_all(&t).unwrap();
 }
