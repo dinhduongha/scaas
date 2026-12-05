@@ -153,7 +153,7 @@ commits (the global order rule) with the task's gate and mutants, before Task 6:
 | `smartcontracts/evm/src/pqz/pool/PqzPoolPerm{Mds,P2}.sol` | generated, the committed default set's copy (as `src/pqz/PqzSet.sol`) | 1, 3 |
 | `smartcontracts/evm/script/pqz/lanes.sh` | installs the pool hash files with `PqzSet.sol` in each lane | 3 |
 | `smartcontracts/evm/test/pqz/pool/PqzPoolHash.t.sol` | the Solidity outputs against the hash rows | 3 |
-| `pqz-core/params/sets/gen_set.py`, `id-digests.json` | pool ids, digest rows, `HAS_POOL`, `POOL_SELFTEST`, C# constants | 4, 21 |
+| `pqz-core/params/sets/gen_set.py`, `id-digests.json` | pool ids, digest rows, `HAS_POOL`, `POOL_SELFTEST`, `POOL_MERGED_WITHDRAW` (PQP-3's clarification of 2026-12-06: a `set.toml` flag, true at `n2304-kmax4096` and `n2048-kmax1024`), C# constants | 4, 21 |
 | `pqz-core/stmt/src/pool.rs` | ops, opTags, the length table, the builder, the canonical decoder | 5, 6 |
 | `pqz-core/pqzh/ligero/src/ligero.rs` | Ligero generic over the circuit; pool transcript seed | 7 |
 | `pqz-core/pqzh/ligero/src/pool/{mod,hash,cs,gadgets,rel,hooks}.rs` | the pool hash, constraint builder, gadgets, relations, `max_proof_len`, test-hooks provers | 2, 8–15 |

@@ -1064,9 +1064,13 @@ tested so (R2-X-7).
 - **Registry release:** the payment KEM record space (ZAP-54, one release for both designs). **GovernanceRouter
   release:** `mtxZetherPoolExclude` ([CTR-GOV-34](../../decisions.md#CTR-GOV-34)), in the contract release before
   the pre-freeze tag with the next testnet reset (a new router address; owner 2026-12-01), with its size-gate row.
-- **Chains:** EIP-2537 on every EVM target (ruling 12). On a chain without it the pool property is refused at
-  creation (`VerifierUnsupportedOnThisChain`), whatever path the plain Zether token takes there (chain-support §3's
-  ARCH-POS-18 entries concern the plain token; review B-16).
+- **Chains:** EIP-2537 on every EVM target (ruling 12); a chain without it is not a deployment target
+  ([NET-EVM-06](../../networks/evm.md#NET-EVM-06), Changes of 2026-11-30 and 2026-12-05), so no per-chain
+  confirmation under ARCH-POS-18 is asked for the pool. Where the pool verifier set's probe answers `false`, `CUSTOM`
+  reverts `VerifierUnsupportedOnThisChain` and `DEFAULT` resolves to off with no revert (ZAP-2 as changed by
+  [ARCH-POS-38](../../decisions.md#ARCH-POS-38)), whatever path the plain Zether token takes there (chain-support §3's
+  ARCH-POS-18 entries concern the plain token; review B-16). (Corrected 2026-12-06, from the L2 plan: the sentence
+  said "refused at creation" and predated ARCH-POS-38.)
 - **Node:** the rows of ZAP-57, in the node's own round.
 - **Deploy scripts** deploy and link the libraries, refuse a key library whose digest is not the release's (ZAP-9),
   check that the token's creation and the largest entry fit the chain's block (ZAP-48), and Blockscout-verify every
