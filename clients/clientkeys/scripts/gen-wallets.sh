@@ -5,7 +5,10 @@
 #                           UAs (zether, mldsa44/65/87, fndsa512/1024, slhdsa128s) and the native wallets (EVM, BTC,
 #                           Cosmos, XLM, Pi Network, Solana, NEAR, Aptos, Sui, TON, Hedera, Polkadot; account 0).
 # gen-wallets.sh --recover  enter the ROOT once, then loop: each passphrase (once) gives its SECONDARY and wallets;
-#                           an empty passphrase quits.
+#                           an empty passphrase quits; an empty ROOT is refused.
+# Secrets reach node on fd 3 (NUL-terminated: passphrase, then ROOT in --recover), never in its environment or argv (Fable
+# D-6); passphrases are read exactly, outer spaces kept (cx D-13). The 24-word lines go to /dev/tty only; stdout holds the
+# public listing (cx G-9).
 # Store ROOT, remember the passphrase: SECONDARY and every wallet are rebuilt from those two. Optionally stores a
 # SECONDARY's ETH key in Foundry's keystore. Needs clientkeys deps (npm ci in clients/clientkeys).
 # UNAUDITED tool; run it on an offline, trusted machine.
@@ -27,13 +30,17 @@ offer_import() {
 }
 
 if [ "${1:-}" = "--recover" ]; then
-    read -rs -p "ROOT 24 words (hidden): " ROOT
+    IFS= read -rs -p "ROOT 24 words (hidden): " ROOT
     echo
+    [ -n "$ROOT" ] || {
+        echo "empty ROOT" >&2
+        exit 1
+    }
     while :; do
-        read -rs -p "Passphrase (empty = quit): " P1
+        IFS= read -rs -p "Passphrase (empty = quit): " P1
         echo
         [ -n "$P1" ] || break
-        SCAAS_PP="$P1" SCAAS_ROOT="$ROOT" SCAAS_OUT="$T/secondary" node "$D/gen-wallets.mjs" || true
+        SCAAS_OUT="$T/secondary" node "$D/gen-wallets.mjs" --recover 3< <(printf '%s\0%s\0' "$P1" "$ROOT") || true
         offer_import
         echo
     done
@@ -41,14 +48,14 @@ if [ "${1:-}" = "--recover" ]; then
     exit 0
 fi
 
-read -rs -p "Passphrase: " P1
+IFS= read -rs -p "Passphrase: " P1
 echo
-read -rs -p "Passphrase again: " P2
+IFS= read -rs -p "Passphrase again: " P2
 echo
 [ -n "$P1" ] && [ "$P1" = "$P2" ] || {
     echo "passphrases empty or different" >&2
     exit 1
 }
-SCAAS_PP="$P1" SCAAS_OUT="$T/secondary" node "$D/gen-wallets.mjs"
+SCAAS_OUT="$T/secondary" node "$D/gen-wallets.mjs" 3< <(printf '%s\0' "$P1")
 unset P1 P2
 offer_import

@@ -28,6 +28,13 @@ const [
 const J = (n) => JSON.parse(readFileSync(`${dir}/${n}`, "utf8"));
 const hex = (s) => Uint8Array.from(s.match(/../g).map((b) => parseInt(b, 16)));
 const out = (o) => console.log(JSON.stringify(o));
+// cx A-7: negative.json's split_rows are required and non-empty (a copied directory without them would pass unchecked);
+// refused by name before any replay
+const NEG = existsSync(`${dir}/negative.json`) ? J("negative.json").split_rows : undefined;
+if (!Array.isArray(NEG) || NEG.length === 0) {
+  console.error(`${dir}: no split_rows in negative.json (cx A-7: the off-chain split negatives must run)`);
+  process.exit(1);
+}
 const IDS = ["pqzl", "pqzh"].filter((id) => existsSync(`${dir}/proof_${id}.json`));
 const ID = Object.fromEntries(IDS.map((id) => [id, J(`proof_${id}.json`).proof_system_id]));
 const withId = (s, id) => hex(s.slice(0, 64) + ID[id] + s.slice(128));
@@ -155,7 +162,6 @@ for (const c of cases) {
   });
 }
 // negative.json split_rows through the off-chain entry (PQP-3): each row's input from its edits, as pqz_kat.py builds it
-const NEG = existsSync(`${dir}/negative.json`) ? J("negative.json").split_rows || [] : [];
 const base = (r) => {
   if (r.id === "pqzl_split") {
     const s = SPLIT.find((x) => x.form === r.form);

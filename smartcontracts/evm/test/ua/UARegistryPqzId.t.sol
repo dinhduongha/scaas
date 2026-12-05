@@ -5,6 +5,7 @@ import {UARegistry} from "../../src/ua/UARegistry.sol";
 import {UAKinds} from "../../src/ua/UAKinds.sol";
 import {PqzSet} from "../../src/pqz/PqzSet.sol";
 import {PqzRegistryBase, PQZ_UID} from "../pqz/helpers/PqzRegistryBase.sol";
+import {Math} from "@openzeppelin/contracts/utils/math/Math.sol";
 
 /// `PROOF_SYSTEM_ID()` answers `raw` exactly (any length), or reverts when `raw` is empty.
 contract PsidStandIn {
@@ -19,6 +20,17 @@ contract PsidStandIn {
         if (r.length == 0) revert();
         assembly ("memory-safe") {
             return(add(r, 0x20), mload(r))
+        }
+    }
+}
+
+/// cx C-8: `PROOF_SYSTEM_ID()` answers a buffer as large as its gas allows; a caller that copies the whole answer runs out
+/// of gas with the 1/64 it kept.
+contract HugeReplyStandIn {
+    function PROOF_SYSTEM_ID() external view returns (bytes32) {
+        uint256 words = Math.sqrt(512 * (gasleft() - 100_000)) * 9 / 10;
+        assembly {
+            return(0, mul(words, 32))
         }
     }
 }
@@ -66,5 +78,11 @@ contract UARegistryPqzIdTest is PqzRegistryBase {
         _refused(address(new PsidStandIn(abi.encode(l, l))));
         _refused(address(new PsidStandIn(abi.encode(l, uint256(0)))));
         _refused(address(this)); // no getter: the call fails
+    }
+
+    /// cx C-8: a reply as large as the verifier's gas allows is refused by name (`UAConfig(0x0142)`): the registry reads one
+    /// word of the answer, never copies the whole buffer (as `UAStore.noPrecompile`).
+    function test_hugeReply_refusedByName() public {
+        _refused(address(new HugeReplyStandIn()));
     }
 }

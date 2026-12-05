@@ -49,7 +49,7 @@ pub struct Config {
 /// `[pqz_verifier]` (group 3f, NODE-JOB-22 draft): where the node asks for a `PqzVerdict` signature an `OFFCHAIN` PQZ job does not
 /// carry (`POST {endpoint}/v1/pqz-verdict`, in order), the bounds of that answer, and the opt-in refusal of shields into a token
 /// nobody serves. The node holds no verifier key and signs nothing.
-#[derive(Debug, Clone, Deserialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Deserialize, PartialEq)]
 pub struct PqzVerifierCfg {
     /// Base URLs of PQZ verifiers (off-chain), asked in order; empty: a job without `pqz_verdict` waits, `queued`
     /// `PQZ_VERDICT_MISSING` with zero sends, to its deadline (NODE-JOB-22).
@@ -68,6 +68,9 @@ pub struct PqzVerifierCfg {
     /// A verdict whose `validUntil` is within this many seconds of now is not sent (the expected inclusion plus the margin).
     #[serde(default = "default_pqz_margin")]
     pub valid_margin_secs: u64,
+    /// `stores` (NODE-JOB-22, SPECIFIED, not built): read only to refuse it at load (Fable B-3), never ignored.
+    #[serde(default)]
+    pub stores: Option<toml::Value>,
 }
 
 impl Default for PqzVerifierCfg {
@@ -78,6 +81,7 @@ impl Default for PqzVerifierCfg {
             timeout_ms: default_pqz_timeout_ms(),
             max_response_bytes: default_pqz_max_response(),
             valid_margin_secs: default_pqz_margin(),
+            stores: None,
         }
     }
 }
@@ -912,6 +916,9 @@ impl Config {
         }
         if v.timeout_ms == 0 || v.max_response_bytes == 0 {
             bail!("pqz_verifier: timeout_ms and max_response_bytes above 0");
+        }
+        if v.stores.is_some() {
+            bail!("pqz_verifier.stores: SPECIFIED, not built: this node asks `endpoints` only; remove the key");
         }
         check_chain_pairs(&self.chains, CHAIN_UIDS)?;
         self.validate_store_sections(&seen)
@@ -2111,6 +2118,17 @@ finality = { mode = "depth", depth = 1, quorum = 1 }
             assert!(
                 load(bad).unwrap_err().to_string().contains("pqz_verifier"),
                 "{bad}"
+            );
+        }
+        // Fable B-3: `stores` is SPECIFIED, not built: the key is refused by name at load, never ignored
+        for stores in [
+            "[pqz_verifier]\nstores = [{ adapter = \"http\", url = \"https://s.example\" }]\n",
+            "[pqz_verifier]\nstores = []\n",
+        ] {
+            let e = load(stores).unwrap_err().to_string();
+            assert!(
+                e.contains("pqz_verifier.stores") && e.contains("SPECIFIED, not built"),
+                "{stores}: {e}"
             );
         }
     }

@@ -26,9 +26,9 @@
 #           vectors (`specs` again first)                                                      (not for core_only)
 #   gate    PQZ_SET=<set> pqz-core/gate.sh (run alone; label = the set, an interrupted gate resumes)
 # Environment: PQZ_TOOLS = a directory with the pinned checkouts lk (leaky-LWE-Estimator 0a9caf8), le
-# (lattice-estimator 53da598), lz (LaZer 3330e48) (e_s1, codegen), each a clean checkout at that commit or refused (the
-# records name the pins; the step prints the override); unset: the vendor/ packages of the same commits
-# (ARCH-POS-24: scripts/vendor.sh install kat research); PQZ_WORK = a work directory for the KAT build
+# (lattice-estimator 53da598), lz (LaZer 3330e48) (e_s1, codegen); unset: the vendor/ packages of the same commits
+# (ARCH-POS-24: scripts/vendor.sh install kat research). Either way each must be a clean checkout at its pin or the step is
+# refused (the records name the pins; the step prints which checkout it used); PQZ_WORK = a work directory for the KAT build
 # (LaZer / HEXL clones, the static lazer_dump; never committed). Heavy steps run under scripts/capped (never wrap
 # this script in timeout); docker containers carry their own --memory / --cpus. No timing is measured here.
 set -u
@@ -67,20 +67,25 @@ tool() {
 # the pinned commit of each tool (the records name these: LE_COMMIT / LK_COMMIT of e_s1, codegen.txt's LaZer line)
 pin() { case $1 in lk) echo 0a9caf8bf0f80097724e0c6147194c52c6b90f86 ;; le) echo 53da5982597709ba0fdf94ea37a84d822310fd84 ;;
 lz) echo 3330e487228f633eceb322807b13a596b516770f ;; esac }
-# a PQZ_TOOLS checkout (core-l0 PQP-5): at its pin and clean, else refused, so a record never names a pin its run did not
-# use; the step's output names the override (path-free: the tool and its commit)
+# the tool's checkout, PQZ_TOOLS or vendor/ (core-l0 PQP-5; Fable A-4, cx A-5: the vendor/ packages too, which carry their
+# one-commit .git): at its pin and clean, else refused, and so is a checkout git cannot read, so a record never names a pin
+# its run did not use; the step's output names the checkout (path-free: its source, the tool and its commit)
 tools() {
+    src=${PQZ_TOOLS:+PQZ_TOOLS}
+    src=${src:-vendor}
     [ -d "$(tool "$1")" ] || {
         echo "no $1 checkout at $(tool "$1") (see the header)" >&2
         return 1
     }
-    [ -n "${PQZ_TOOLS:-}" ] || return 0
-    c=$(git -C "$(tool "$1")" rev-parse HEAD 2>/dev/null)
-    if [ "$c" != "$(pin "$1")" ] || [ -n "$(git -C "$(tool "$1")" status --porcelain 2>/dev/null)" ]; then
-        echo "PQZ_TOOLS $1: commit ${c:-none} (or local changes), not the pin $(pin "$1"): refused" >&2
+    if ! c=$(git -C "$(tool "$1")" rev-parse HEAD 2>/dev/null) || ! st=$(git -C "$(tool "$1")" status --porcelain 2>/dev/null); then
+        echo "$src $1: git cannot read the checkout: refused" >&2
         return 1
     fi
-    echo "PQZ_TOOLS $1: $(echo "$c" | cut -c1-7), clean (the pin)"
+    if [ "$c" != "$(pin "$1")" ] || [ -n "$st" ]; then
+        echo "$src $1: commit ${c:-none} (or local changes), not the pin $(pin "$1"): refused" >&2
+        return 1
+    fi
+    echo "$src $1: $(echo "$c" | cut -c1-7), clean (the pin)"
 }
 
 step_specs() { python3 -I "$HERE/gen_set.py" "$S"; }
@@ -153,14 +158,35 @@ step_codegen() {
             cat "$O/ks_check.txt" >&2
             echo "codegen: ks_check fails on the new headers: the committed headers are unchanged; outputs in $O" >&2
             rc=1
-        elif ! { mv "$O"/pqz_*_params.h "$O/codegen.txt" "$D/" && rm -rf "$O"; }; then
-            echo "codegen: moving the new headers into $D failed" >&2
+        elif ! install_codegen; then
             rc=1
         fi
     else
         echo "codegen failed: the committed headers are unchanged; outputs in $O (codegen.txt)" >&2
     fi
     return $rc
+}
+
+# the new headers and codegen.txt into the set as one unit (cx A-6): the committed ones copied aside first; a move that
+# fails part way puts every one of them back, so the set never mixes two runs
+install_codegen() {
+    PREV=$D/.codegen-prev
+    rm -rf "$PREV" && mkdir "$PREV" && cp -p "$D"/pqz_*_params.h "$D/codegen.txt" "$PREV/" || {
+        echo "codegen: setting the committed headers aside failed: nothing installed; outputs in $O" >&2
+        rm -rf "$PREV"
+        return 1
+    }
+    if mv "$O"/pqz_*_params.h "$O/codegen.txt" "$D/"; then
+        rm -rf "$PREV" "$O"
+        return 0
+    fi
+    if cp -p "$PREV"/* "$D/"; then
+        rm -rf "$PREV"
+        echo "codegen: moving the new headers into $D failed: the committed headers and codegen.txt restored" >&2
+    else
+        echo "codegen: moving the new headers into $D failed and the restore failed: the committed set is in $PREV" >&2
+    fi
+    return 1
 }
 
 step_rust() { python3 -I "$CORE/pqzl/params/to_rust.py" "$S"; }

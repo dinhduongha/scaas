@@ -953,11 +953,9 @@ fn by_curve<C: ZCurve, Rn: RngCore + CryptoRng>(
             rng.try_fill_bytes(&mut b[..])
                 .map_err(|_| e(crate::ZError::Rng))?;
             let r = Fr::<C>::from_be_bytes_mod_order(&b[..]);
-            Ok(ct_json::<C>(&encrypt(
-                &key_point::<C>(v)?,
-                num(v, "amount")?,
-                &r,
-            )))
+            Ok(ct_json::<C>(
+                &encrypt(&key_point::<C>(v)?, num(v, "amount")?, &r).map_err(e)?,
+            ))
         }
         // BSGS on `ct` (zether-limits §4): `tableBits`/`boundBits` default to the target's
         // (wasm 22/44, native 24–26/54 by RAM). `decryptPending` defaults to 22/44 everywhere.

@@ -26,6 +26,7 @@ ALLOW = [
     ("docs/*", "prose: decision records and notes name retired ids as retired (wording is read, not scanned)"),
     ("pqz-core/README.md", "its id table names the retired ids as retired"),
     ("*/runs/*", "dated run records"),
+    ("runs/*", "dated run records at the repository root (cx F-9: `*/runs/*` needs a directory above)"),
     ("pqz-core/params/sets/gen_set.py", "RETIRED: the table itself"),
     ("pqz-core/params/sets/id-digests.json", "label -> digest of every label ever used"),
     ("pqz-core/stmt/src/sets.rs", "RETIRED_IDS: pqz-stmt's tests refuse each"),

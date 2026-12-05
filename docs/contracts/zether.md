@@ -1527,9 +1527,12 @@ two chains with the same token address do not make each other `staleSeq`. The cl
 [CLI-SGN-10](../clients/signers-clientkeys.md#CLI-SGN-10).
 
 <a id="schnorr-export"></a>
-<a id="CTR-ZTH-25"></a>**CTR-ZTH-25** — **The public `schnorrSign` export takes no caller-chosen nonce `k`** (the built
-`schnorrSign(curve, x, msg, k)` exports `k`); the fixed-`k` path remains only in a test export (vectors). Test: the
-public export does not accept `k`.
+<a id="CTR-ZTH-25"></a>**CTR-ZTH-25** — **The public `schnorrSign` export takes no caller-chosen nonce `k`**: it is
+`schnorrSign(curve, x, msg)` and throws on a fourth argument (BUILT, `clients/clientkeys/src/zether.js`; before
+2026-12-05 it was `schnorrSign(curve, x, msg, k)`). The fixed-`k` path is `schnorrSignVectorNonce(curve, x, msg, k)` in
+the vector tooling only (`clients/clientkeys/scripts/zether-vector-nonce.mjs`, read by the vector test and generator; not
+in `src/` and not in the shipped keys bundle; core-l0 audit cx F-6, F-10, D-17). Test: the public export does not
+accept `k`.
 
 <a id="limits"></a>
 

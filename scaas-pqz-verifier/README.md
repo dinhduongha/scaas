@@ -70,7 +70,8 @@ block of a request is pinned by number (R-6); under `strict_majority` by hash.
 - `POST /v1/pqz-verdict/probe` `{token, chainId, proposal?}`: a verdict over the fixed probe statement
   `SCAAS-PQZ-VERIFIER-PROBE-V1` and an empty proof, for an `OFFCHAIN` token of the pinned chain, registry and `chainUid`
   that names this verifier (else `NOT_OFFCHAIN`, `NOT_THIS_VERIFIER`; what the node's `refuse_shield_when_unserved`
-  asks). With `proposal: true` (spec §4.2's typo guard, asked of the proposed `next` before `pqzSetVerifier`) the token
+  asks), whose `proofSystemId` is its class's PQZL id of this build's set, as a verdict requires (else `PROOF_SYSTEM`: a
+  release of another set labelled with this one is never probed as served). With `proposal: true` (spec §4.2's typo guard, asked of the proposed `next` before `pqzSetVerifier`) the token
   may name another verifier or none; every other refusal stays. Only the probe statement is signed on this route, and
   no token builds it: 27 bytes, while every statement a token hashes is at least 640 bytes, so a real debit's
   `_check` refuses a probe verdict `PqzVerdictMismatch(3)` (`tests/anvil.rs`).
@@ -80,7 +81,9 @@ request comes from one node at one block number (its head when the request start
 10 s (`RPC_TIMEOUT`), or answers with an error that is not a revert (`header not found`, a rate limit), sends the whole
 request to the next one; a revert (revert data, or `execution reverted`) or a refusal is an answer. At start every
 endpoint must answer the pinned `chain_id`, and the pinned registry its `registry_generation` (1 to 16, [CTR-UA-70](../docs/contracts/accounts.md#CTR-UA-70)) and `chain_uid`, or the
-service does not start. With `rpc_policy = "strict_majority"` the reads of a request are agreed first (the operator rule above;
+service does not start. Before those reads the service runs `OP_SELFTEST` (every relation's specialised-verifier setup,
+the KAT, the `R_REG` proofs) and starts only if it gives the hash of its set's `selftest.json` (the Nethermind plugin's
+`ExpectedHash`): a broken build refuses to start instead of answering every proof of a relation "invalid". With `rpc_policy = "strict_majority"` the reads of a request are agreed first (the operator rule above;
 no majority is `RPC_NO_MAJORITY`, 503, nothing signed). Both policies read an error answer by `scaas-rpc`'s classifier: revert
 data, a "revert", or an execution error that is not a node's own limit is a revert (a refusal by name).
 

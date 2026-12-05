@@ -127,21 +127,61 @@ def make_env(t, hdr):
     return {**os.environ, "PATH": b + os.pathsep + os.environ["PATH"]}
 
 
-def codegen(hdr_edit=None, mv_fails=False):
-    """make.sh <S> codegen with the docker stub; the stub's headers are the committed ones, `hdr_edit` changes one;
-    `mv_fails`: an mv stub that fails (the move of the new headers, the step's only mv)"""
+def codegen(hdr_edit=None, mv_fails=False, git_status_fails=False, mv_fails_late=False, installed=False):
+    """make.sh <S> codegen with the docker stub; the stub's headers are the committed ones, `hdr_edit` changes them;
+    `mv_fails`: an mv stub that fails (the move of the new headers); `mv_fails_late`: an mv stub that moves its first
+    source, then fails (cx A-6), and the set must then hold the committed headers and codegen.txt byte for byte;
+    `installed`: every header and codegen.txt must then be the new run's; `git_status_fails`: a git stub whose `status`
+    fails (cx A-5)"""
 
     def cmd(t):
         hdr = os.path.join(t, "hdr")
-        shutil.copytree(os.path.join(t, "pqz-core/params/sets", S), hdr)
+        sd = os.path.join(t, "pqz-core/params/sets", S)
+        shutil.copytree(sd, hdr)
         if hdr_edit:
             hdr_edit(hdr)
         env = make_env(t, hdr)
         if mv_fails:
             stub(os.path.join(t, "bin", "mv"), "exit 1\n")
-        return run(t, "sh", "pqz-core/params/sets/make.sh", S, "codegen", env=env)
+        if mv_fails_late:
+            stub(os.path.join(t, "bin", "mv"), 'for last; do :; done\n/bin/mv "$1" "$last"\nexit 1\n')
+        if git_status_fails:
+            git = shutil.which("git")
+            stub(os.path.join(t, "bin", "git"), f'for a; do [ "$a" = status ] && exit 128; done\nexec {git} "$@"\n')
+        before = {
+            f: open(os.path.join(sd, f), "rb").read()
+            for f in os.listdir(sd)
+            if f.startswith("pqz_") or f == "codegen.txt"
+        }
+        rc, out = run(t, "sh", "pqz-core/params/sets/make.sh", S, "codegen", env=env)
+        after = {f: open(os.path.join(sd, f), "rb").read() for f in before}
+        if mv_fails_late:
+            moved = [f for f in before if after[f] != before[f]]
+            out += f"\nchanged after the failure: {moved}" if moved else ""
+            rc = rc if not moved else 0  # a mixed set is never a pass of the control
+        if installed:
+            old = [f for f in before if f.endswith("_params.h") and after[f] == before[f]]
+            out += f"\nnot installed: {old}" if old else ""
+            rc = rc if not old else 1
+        return rc, out
 
     return cmd
+
+
+def new_run(hdr):
+    """every header of the stub's run gets a trailing comment line: another run's bytes, still valid headers"""
+    for p in glob.glob(os.path.join(hdr, "pqz_*_params.h")):
+        with open(p, "a") as f:
+            f.write("// another codegen run\n")
+
+
+def vendor_dirty(t):
+    """vendor/lazer-3330e48 a copy at its pin with a local change (PQZ_TOOLS unset)"""
+    v = os.path.join(t, "vendor", "lazer-3330e48")
+    os.remove(v)
+    shutil.copytree(os.path.join(REPO, "vendor", "lazer-3330e48"), v, symlinks=True)
+    with open(os.path.join(v, "README.md"), "a") as f:
+        f.write("a local change\n")
 
 
 def break_bz3(hdr):
@@ -309,6 +349,26 @@ def main():
         1,
         "PQZ_TOOLS lz",
     )
+    # Fable A-4 / cx A-5: the vendor/ checkouts too are checked at their pins and clean (PQZ_TOOLS unset), and a failing
+    # git read refuses the step
+    case(
+        "A-4: vendor/ tools at their pins (control): the step names the checkout",
+        nothing,
+        codegen(),
+        0,
+        "vendor lz: 3330e48",
+    )
+    case("A-4: vendor/ lz with a local change: refused", vendor_dirty, codegen(), 1, "vendor lz.*refused")
+    case("A-5: git status fails on the tool tree: refused", nothing, codegen(git_status_fails=True), 1, "lz.*refused")
+    # cx A-6: a move that fails after the first header was replaced leaves the committed headers and record, all of them
+    case(
+        "A-6: the move fails after one replacement: the committed set is restored",
+        nothing,
+        codegen(new_run, mv_fails_late=True),
+        1,
+        "restored",
+    )
+    case("A-6: (control) a new run is installed whole", nothing, codegen(new_run, installed=True), 0)
     print(f"test_gen_set: {'FAIL ' + str(len(BAD)) if BAD else 'ok'}")
     return 1 if BAD else 0
 

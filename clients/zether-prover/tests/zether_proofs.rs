@@ -51,7 +51,7 @@ const BAL: u64 = 1_000_000;
 
 fn fx<C: ZCurve>() -> Fx<C> {
     let from = key::<C>(0);
-    let acc = encrypt(&from.y, BAL, &Fr::<C>::from(987654321u64));
+    let acc = encrypt(&from.y, BAL, &Fr::<C>::from(987654321u64)).unwrap();
     Fx {
         gens: Gens::new(),
         from,
@@ -452,7 +452,7 @@ fn large_values<C: ZCurve>() {
     };
     let from = key::<C>(0);
     let bal: u64 = (1 << 44) + 12_345;
-    let acc = encrypt(&from.y, bal, &Fr::<C>::from(55u64));
+    let acc = encrypt(&from.y, bal, &Fr::<C>::from(55u64)).unwrap();
     let gens = Gens::<C>::new();
     let to = key::<C>(1);
     let v: u64 = (1 << 33) + 7;
@@ -502,7 +502,7 @@ fn large_values<C: ZCurve>() {
     let mut h = header(0);
     h.fee = u64::MAX;
     h.beneficiary = [0x22; 32];
-    let big = encrypt(&from.y, u64::MAX, &Fr::<C>::from(9u64));
+    let big = encrypt(&from.y, u64::MAX, &Fr::<C>::from(9u64)).unwrap();
     assert!(prove_transfer(
         &gens,
         &from,
@@ -1644,4 +1644,16 @@ fn salt_hedged_against_a_stuck_rng() {
         b.unwrap(),
         "CZT-2: one salt for two amounts (multi)"
     );
+}
+
+/// cx F-4 (zether.md §3, `Y ≠ O` for every key): the native `elgamal::encrypt` refuses the identity key (its `C` would be
+/// `[amount]G`, the amount readable); the valid-key twin encrypts.
+#[test]
+fn encrypt_refuses_the_identity_key() {
+    let r = Fr::<Bls12381>::from(9u64);
+    assert_eq!(
+        encrypt(&G::<Bls12381>::zero(), 5, &r).err(),
+        Some(ZError::BadPoint("the identity key: no key to encrypt to"))
+    );
+    assert!(encrypt(&key::<Bls12381>(0).y, 5, &r).is_ok());
 }

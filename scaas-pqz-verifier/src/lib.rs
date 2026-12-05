@@ -191,6 +191,48 @@ impl Config {
 /// `registry_generation` and `chain_uid` (Fable R-4). A wrong value would fail closed anyway (every verdict refused on
 /// chain); this says so at start. The digest signed never reads them from the chain.
 pub async fn check_pins(chain: &dyn Chain, cfg: &Config) -> anyhow::Result<()> {
+    check_pins_with(chain, cfg, &selftest_hash()).await
+}
+
+/// The compiled set's `selftest.json` (the vectors pqz-ffi's build reads its `R_REG` proofs beside): its `hash` is the
+/// `OP_SELFTEST` output an honest build of this set gives (the Nethermind plugin's `ExpectedHash`).
+#[cfg(feature = "set-n2048-kmax1024")]
+const SELFTEST_JSON: &str = include_str!("../../smartcontracts/vectors/pqz/selftest.json");
+#[cfg(feature = "set-n2304-kmax4096")]
+const SELFTEST_JSON: &str =
+    include_str!("../../smartcontracts/vectors/pqz/n2304-kmax4096/selftest.json");
+#[cfg(feature = "set-n2560-kmax16384")]
+const SELFTEST_JSON: &str =
+    include_str!("../../smartcontracts/vectors/pqz/n2560-kmax16384/selftest.json");
+#[cfg(feature = "set-n2816-kmax65536")]
+const SELFTEST_JSON: &str =
+    include_str!("../../smartcontracts/vectors/pqz/n2816-kmax65536/selftest.json");
+
+/// The `OP_SELFTEST` hash this build must give at start: the compiled set's `selftest.json` `hash` (hex, no `0x`).
+pub fn selftest_hash() -> String {
+    serde_json::from_str::<serde_json::Value>(SELFTEST_JSON)
+        .ok()
+        .and_then(|v| v["hash"].as_str().map(str::to_owned))
+        .unwrap_or_default()
+}
+
+/// [`check_pins`] against the self-test hash `selftest`. Fable F-4 (F-CPZ-2's class): first `OP_SELFTEST`, which builds
+/// every relation's specialised-verifier tables (`sv_setup_all`), runs the KAT and the `R_REG` proofs; a fault or another
+/// hash refuses to start, never a service that answers every proof of a broken relation "invalid".
+pub async fn check_pins_with(
+    chain: &dyn Chain,
+    cfg: &Config,
+    selftest: &str,
+) -> anyhow::Result<()> {
+    let got = pqz_ffi::selftest::selftest().map_err(|_| {
+        anyhow::anyhow!("PQZ self-test: a node fault (a relation's setup, the KAT or an R_REG check failed); not started")
+    })?;
+    anyhow::ensure!(
+        hex::encode(got) == selftest,
+        "PQZ self-test: {} at set {}, the set's selftest.json is {selftest}; not started",
+        hex::encode(got),
+        stmt::SET
+    );
     async fn read<C: SolCall>(
         chain: &dyn Chain,
         node: usize,
@@ -1096,13 +1138,8 @@ impl Service {
             ));
         }
         // the token's id (K3-4: PQZL_SPLIT_ID with the opening, PQZL_ID without), the statement's word 32 the same
-        let psid = self.read(at, t.at, IPqzToken::proofSystemIdCall {}).await?;
-        let want = if cfg.pqzOpening {
-            stmt::PQZL_SPLIT_ID
-        } else {
-            stmt::PQZL_ID
-        };
-        if psid != B256::from(want) || st[32..64] != want {
+        let (psid, want) = self.proof_system(at, &t, &cfg).await?;
+        if st[32..64] != want {
             return Err(refuse(
                 "PROOF_SYSTEM",
                 "the token's proofSystemId and the statement's are not its class's PQZL id",
@@ -1200,7 +1237,8 @@ impl Service {
                 ),
             ));
         }
-        let psid = self.read(at, t.at, IPqzToken::proofSystemIdCall {}).await?;
+        // cx B-4: the token's id checked as a verdict checks it: a release of another set (or the other class) is refused
+        let (psid, _) = self.proof_system(at, &t, &cfg).await?;
         self.sign_at(
             at,
             &t,
@@ -1210,6 +1248,29 @@ impl Service {
             cfg.pqzVerifierEpoch,
         )
         .await
+    }
+
+    /// The token's `proofSystemId`, required to be its class's PQZL id of this build's set (K3-4: `PQZL_SPLIT_ID` with the
+    /// opening, `PQZL_ID` without), and that id; else `PROOF_SYSTEM`. The verdict and both probes (cx B-4).
+    async fn proof_system(
+        &self,
+        at: At<'_>,
+        t: &Token,
+        cfg: &abi::PqzVerifyConfig,
+    ) -> Result<(B256, Word), Refusal> {
+        let psid = self.read(at, t.at, IPqzToken::proofSystemIdCall {}).await?;
+        let want = if cfg.pqzOpening {
+            stmt::PQZL_SPLIT_ID
+        } else {
+            stmt::PQZL_ID
+        };
+        if psid != B256::from(want) {
+            return Err(refuse(
+                "PROOF_SYSTEM",
+                "the token's proofSystemId and the statement's are not its class's PQZL id",
+            ));
+        }
+        Ok((psid, want))
     }
 
     /// The current version of `ua`'s key: on an `OFFCHAIN` token its scoped record of the token's scope (CTR-UA-43), else its

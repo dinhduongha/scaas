@@ -481,7 +481,7 @@ transactions do; scope every family, owner 2026-10-29; details are controller ca
   `setKemKey(ua, version, kem, sig)`, relayable by anyone, no fee.
 - **Hash commit, only when the transaction does not fit** (owner 2026-10-31). When the full call is over one transaction's calldata
   (`REGISTER_CALLDATA_LIMIT` = 261,909 B, the largest calldata whose EIP-7976 floor of 15,000 + 64 per byte fits the EIP-7825 cap of
-  2^24; today one case, an `mldsa65` UA with a PQZ key, its `R_REG` proof and a KEM key at `n2560-kmax16384`, the set with the largest PQZH proof: 262,116 B), the client sends `register` with
+  2^24; before [CTR-UA-43](#CTR-UA-43)'s Change of 2026-12-03 one case, an `mldsa65` UA with a PQZ key, its PQZH `R_REG` proof and a KEM key at `n2560-kmax16384`, the set with the largest PQZH proof: 262,116 B; since then a `0x0142` registry takes only a PQZL `R_REG` (32,549 B at that set), far below the limit; the split itself is unchanged), the client sends `register` with
   `attrs.kem` carrying only `scheme` and `attrs.kemPkHash = keccak256(kemPk)` (260,548 B). The PoP signs the same `UAKemRecord{ua, 0, scheme,
   kemPkHash}`. The key follows in a second call, `setKemKey(ua, 0, kem, UASig())` (2,020 B): open to anyone, no signature (`sig` must be
   empty, the PoP signed the record, as `storePqzPop`), stored after `keccak256(kemPk) == kemPkHash` (`UAKemKeyHash`). Until then
@@ -885,7 +885,7 @@ Derived kinds (registered; `d` = key data):
 
 | No. | Name (tag `scaas.ua.pqz-mlwe.v1`) | Key (bytes) | keyHash group | Proof | Verifier (EVM) | Chains |
 |---|---|---|---|---|---|---|
-| `0x0142` | `pqz-mlwe` | `pk` (`PqzCt.PK`, per set: 16,384 / 18,432 / 20,480 / 22,528 B at `n2048-kmax1024` / `n2304-kmax4096` / `n2560-kmax16384` / `n2816-kmax65536`) | `pqz-mlwe` | `R_REG` lattice proof over `uaMessage(0x0142, PURPOSE_POP_V2, portableRecordDigest(ua, kind, pqzKeyHash, kemRecordHash))` ([CTR-UA-07](#CTR-UA-07); `PURPOSE_PQZ_KEY` for a key added by `setPqzKey`), optional in `register`, `storePqzPop` later | `PqzKeyVerifier` → PQZ precompile `0x…0F01` op 3 (the cap is per chain and set: it must cover the precompile's register row + 3 per input word + the verifier; PQZL 3.62–3.67 M at the four sets, PQZH ≥ 5.1 M; 4,500,000 in `e2e.py`, and 3,000,000 refused every PQZ key registration) | SCaaS testnet only ([CTR-PQZ-01](pq-zero-knowledge.md#CTR-PQZ-01)); stored as SSTORE2 beside the record, never as a `keyPtr` |
+| `0x0142` | `pqz-mlwe` | `pk` (`PqzCt.PK`, per set: 16,384 / 18,432 / 20,480 / 22,528 B at `n2048-kmax1024` / `n2304-kmax4096` / `n2560-kmax16384` / `n2816-kmax65536`) | `pqz-mlwe` | `R_REG` lattice proof over `uaMessage(0x0142, PURPOSE_POP_V2, portableRecordDigest(ua, kind, pqzKeyHash, kemRecordHash))` ([CTR-UA-07](#CTR-UA-07); `PURPOSE_PQZ_KEY` for a key added by `setPqzKey`), optional in `register`, `storePqzPop` later | `PqzKeyVerifier` → PQZ precompile `0x…0F01` op 3 (the cap is per chain and set: it must cover the precompile's register row + 3 per input word + the verifier; PQZL 3.62–3.67 M at the four sets, which is all a registry needs: a PQZH `R_REG` is refused since [CTR-UA-43](#CTR-UA-43)'s Change of 2026-12-03 (before it, PQZH ≥ 5.1 M); 4,500,000 in `e2e.py`, and 3,000,000 refused every PQZ key registration) | SCaaS testnet only ([CTR-PQZ-01](pq-zero-knowledge.md#CTR-PQZ-01)); stored as SSTORE2 beside the record, never as a `keyPtr` |
 
 <a id="CTR-UA-41"></a>**CTR-UA-41** — **A UA verifier contract is named for its scheme, without a `UA` prefix** (owner 2026-11-10;
 [decisions.md](../decisions.md#ctr-ua-41--a-ua-verifier-contract-is-named-for-its-scheme-without-a-ua-prefix); **BUILT** on branch
@@ -1476,7 +1476,9 @@ build's PQZL id; a call that fails, or answers another length or another id, is 
 without a `0x0142` verifier is unchanged (keys are stored unproven there, ARCH-POS-18). The check covers every proof
 the `0x0142` verifier takes, the registry key's and a scoped record's. The deploy scripts keep their own pre-check. A
 wallet proves `R_REG` for a `0x0142` record, the registry key's and a scoped record's, under the build's PQZL id
-only; another id is refused locally (`Input`). The registry then reads the set's id, so its init code, its gas pins
+only. In ua-rs another id is refused locally: `Input` from the key handle, `PqzSetMismatch` from the facade's
+`proveRegister` (core-l0 audit E-2). `clientkeys` hands the PQZ seed to the caller's prover (`withSecretKeygen`), which
+must use the build's PQZL id: JS refuses no id there, the registry's verifier refuses another one on chain (E-3). The registry then reads the set's id, so its init code, its gas pins
 and its size are per set (accepted by the owner, 2026-12-03). **Why.** The off-chain service accepts `R_REG` under
 PQZL only, so a scoped record proven under PQZH spends a version on a proof nobody accepts.
 

@@ -498,7 +498,13 @@ node's, for every consumer. **UNAUDITED.**
   (Fable review of ua-mtx-merge E N-3, rechecks R-1, R-2, S-1..S-3; tests
   `a_stuck_pqz_debit_with_an_expired_verdict_is_renewed_never_dead`, `a_refused_re_fill_requeues_never_dead`,
   `a_retry_past_its_verdict_only_requeues`, `a_job_past_its_envelope_is_dead_before_the_fill`,
-  `a_re_fill_that_renews_nothing_gap_fills`).
+  `a_re_fill_that_renews_nothing_gap_fills`). Every deadline is inclusive, as the contracts' (`block.timestamp > validUntil`
+  refuses): a job is live at `T`, `dead` from `T + 1` (core-l0 audit cx B-2, test `the_envelope_deadline_is_inclusive`). A
+  debit tracked after a restart without a verdict to re-sign with is only gap-filled; when the gap-fill wins its lane nonce
+  the subject's nonce is unused, so the job is back in the queue under its verdict's reason, never `dead` (cx B-1, test
+  `a_tracked_pqz_job_without_a_verdict_is_requeued_at_the_gap_fill`). The generic lane runner (Hedera) reads the subject
+  nonce on a `PQZ_VERDICT_MISSING` / `PQZ_VERDICT_EXPIRED` wait before it reports: spent ⇒ `consumed`, unused ⇒ `queued`
+  under the verdict's name, never `rpc:` (cx B-3, test `hedera_checks_the_nonce_on_a_verdict_wait`).
 - **Pre-checks**, before any simulation: `pqzVerifyConfig()` (mode, verifier, epoch; verifier 0 = revoked), the epoch equal, the
   `validUntil` at least `valid_margin_secs` ahead; then the simulation of the whole entry (signature, shape, hashes). A verdict
   at another epoch, or expiring, is re-fetched once.
@@ -531,7 +537,7 @@ node's, for every consumer. **UNAUDITED.**
   on local anvil `pqz_offchain_transfer_on_anvil`, `pqz_revoked_verifier_on_anvil`.
 - **Verdict before any send; verdict sources** (owner 2026-12-03 for "no send without a verdict" and for stores as
   sources; the order and how a store is read are controller calls, the owner may override; SPECIFIED: `endpoints`
-  BUILT, `stores` not built). An `OFFCHAIN` debit is never sent without a verdict that passed the pre-checks and the
+  BUILT, `stores` not built: a node refuses a `[pqz_verifier] stores` key at start until it is, BUILT). An `OFFCHAIN` debit is never sent without a verdict that passed the pre-checks and the
   simulation below: a send without it only burns gas. A verdict comes with the job (`pqz_verdict`, from whoever
   submitted it) or from the node's own sources. **Sources**, in this order (the built `endpoints` list keeps its
   shape, and a direct endpoint answers at once where a store answers only after a verifier read it):
@@ -2202,7 +2208,9 @@ cancels 2 rps (burst 10).
 | 503 | `NOT_READY`, `STORE_FULL`, `NOT_OWNER` | store not open; `max_rows`; fencing lost |
 
 `PQZ_VERDICT_MISSING` at the gateway's door A is the fill's rule refusal with no source configured, 400 as built; with a
-source that gives none it is the transport refusal, 503 as built ([NODE-JOB-22](#NODE-JOB-22)).
+source that gives none it is the transport refusal, 503 as built ([NODE-JOB-22](#NODE-JOB-22)). With no source
+configured, an operation whose own `pqz_verdict` at the token's epoch has expired (or is inside the margin) is refused
+400 `PQZ_VERDICT_EXPIRED` at door A (BUILT, `scaas-node/src/pqz.rs`), not `MISSING`: ask a verifier again, post again.
 
 Terminal reasons that are not HTTP codes: job `dead` with `error = ATTEMPTS_EXHAUSTED` (`attempt_count >
 chain.max_attempts`); job `queued` (never `dead` while the op may land) with `PQZ_VERDICT_REFUSED: <error>`, `PQZ_VERDICT_EXPIRED`, `PQZ_VERDICT_MISSING` (`dead` for a `~gateway` job, NODE-JOB-22), `PQZ_FEE_MISMATCH`, `PQZ_FEE_LOG_UNREAD`, `PQZ_VERIFIER_PROBE_UNREAD`, `PQZ_KEY_ROTATED`,

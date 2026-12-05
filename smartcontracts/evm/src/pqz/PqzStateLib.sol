@@ -121,8 +121,9 @@ library PqzStateLib {
             s.pqz = v.PRECOMPILE();
             s.psid = v.PROOF_SYSTEM_ID();
             PqzSafety.requirePqz(s.pqz, s.psid); // the token's verdicts come from `s.pqz`, never from the verifier (W-B)
-            // C2-1 (owner 2026-10-27, C0-2): a PQZH value token only where its debits fit one transaction; registration
-            // and disclosure through `PqzKeyVerifier` stay at every set that has PQZH
+            // C2-1 (owner 2026-10-27, C0-2): a PQZH value token only where its debits fit one transaction; disclosure
+            // through `PqzKeyVerifier` stays at every set that has PQZH (registration is PQZL only since CTR-UA-43's
+            // Change of 2026-12-03)
             if (s.psid == PqzSet.PQZH_ID && !PqzSet.PQZH_VALUE) revert IPqzToken.PqzhValueUnsupported();
         }
         s.verifier = verifier;

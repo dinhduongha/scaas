@@ -33,7 +33,8 @@
 #   scaas-pqz-verifier: first cargo deny --locked check -D index-failure and cargo audit (its deny.toml, .cargo/audit.toml);
 #                  cargo tree --locked -e normal -i alloy-signer-local prints nothing (alloy's PrivateKeySigner dev-only);
 #                  cargo clippy --locked --all-targets -- -D warnings; cargo test --locked (tests/anvil.rs, opt-in, stays local);
-#                  cargo build --locked --no-default-features --features set-<set> for each of the four sets
+#                  cargo test --locked --no-default-features --features set-<set> --bins --lib --test service for each of the
+#                  four sets (cx B-7: the service suite at every set, not only its build)
 #   clients/scaas-rpc: first cargo deny --locked check -D index-failure and cargo audit (its deny.toml, .cargo/audit.toml); cargo test --locked --all-features; cargo clippy --locked --all-targets --all-features -- -D warnings;
 #                  cargo test --locked --features evm --test anvil -- --ignored (three anvils, foundry's);
 #                  cargo check --locked --target wasm32-unknown-unknown --no-default-features --features evm,node-client,arweave (compiles for
@@ -684,13 +685,13 @@ jobs:
         run: cargo clippy --locked --all-targets -- -D warnings
       - name: cargo test
         run: cargo test --locked
-      # one build per parameter set (core-l0 CPZ-7): the service picks the set, pqz-ffi and pqz-offchain without their defaults
-      - name: cargo build at every set
+      # one build per parameter set (core-l0 CPZ-7): the service picks the set, pqz-ffi and pqz-offchain without their defaults;
+      # cx B-7: the binary, the unit tests and the service suite at each set
+      - name: cargo test at every set
         run: |
-          cargo build --locked --no-default-features --features set-n2048-kmax1024
-          cargo build --locked --no-default-features --features set-n2304-kmax4096
-          cargo build --locked --no-default-features --features set-n2560-kmax16384
-          cargo build --locked --no-default-features --features set-n2816-kmax65536
+          for set in n2048-kmax1024 n2304-kmax4096 n2560-kmax16384 n2816-kmax65536; do
+            cargo test --locked --no-default-features --features "set-$set" --bins --lib --test service
+          done
 
   node:
     needs: changes

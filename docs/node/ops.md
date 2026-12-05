@@ -847,7 +847,7 @@ refuse_shield_when_unserved = false                # opt-in
 # timeout_ms = 5000            # one endpoint's whole request; one that does not answer (or a 5xx) rests max(10 s, 4 x timeout_ms); set it above the verifier's normal verdict time with a margin: a slow answer rests nothing and costs that long per job (submit-lanes.md)
 # max_response_bytes = 262144  # read in chunks, a longer answer is no answer
 # valid_margin_secs = 30       # a verdict expiring sooner is re-fetched
-# stores = []   # SPECIFIED, not built: asked after `endpoints`, in order: [{ adapter = "http", url = "https://…" }]; names and URLs only, no secret
+# stores = []   # SPECIFIED, not built (the node refuses the key at start until it is): asked after `endpoints`, in order: [{ adapter = "http", url = "https://…" }]; names and URLs only, no secret
 ```
 
   A node without `endpoints` and `stores` sends no `OFFCHAIN` debit that came without a verdict and keeps its job
