@@ -239,6 +239,81 @@ GROUPS["contracts"] = [
     ),
 ]
 
+MK = "pqz-core/params/sets/make.sh"
+TGS = "python3 -I pqz-core/params/sets/test_gen_set.py "
+GC = "sh pqz-core/gate-controls.sh"
+PV = "pqz-core/ffi/src/bin/pqz-vectors.rs"
+TL = "pqz-core/ffi/tests/common/toml_label.rs"
+FFI = "cd pqz-core/ffi && CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --release --features prove,hazmat "
+GROUPS["tooling"] = [
+    (
+        "Fable A-4: the vendor/ tools unchecked (the old early return)",
+        [(MK, "    src=${src:-vendor}\n", '    src=${src:-vendor}\n    [ -n "${PQZ_TOOLS:-}" ] || return 0\n')],
+        TGS + "A-4",
+        "BAD  A-4",
+    ),
+    (
+        "cx A-5: a failing git status passes",
+        [(MK, '! st=$(git -C "$(tool "$1")" status --porcelain 2>/dev/null); then', '! st=$(git -C "$(tool "$1")" status --porcelain 2>/dev/null || true); then')],
+        TGS + "A-5",
+        "BAD  A-5",
+    ),
+    (
+        "cx A-6: no restore after a partial move",
+        [(MK, 'if cp -p "$PREV"/* "$D/"; then', "if true; then")],
+        TGS + "A-6",
+        "BAD  A-6",
+    ),
+    (
+        "cx A-7: an empty split_rows passes",
+        [("pqz-core/ffi/vectors/replay_wasm.mjs", "if (!Array.isArray(NEG) || NEG.length === 0) {", "if (!Array.isArray(NEG)) {")],
+        GC,
+        "BAD  replay_wasm.mjs, split negatives: empty",
+    ),
+    (
+        "cx A-7: no negative.json passes",
+        [("pqz-core/ffi/vectors/replay_wasm.mjs", "if (!Array.isArray(NEG) || NEG.length === 0) {", "if (NEG && NEG.length === 0) {")],
+        GC,
+        "BAD  replay_wasm.mjs, split negatives: none",
+    ),
+    (
+        "cx A-8: --check goes on without the directory",
+        [(PV, "if check && !dir.is_dir() {", "if false {")],
+        FFI + "--test vectors_cli",
+        "check_never_creates_the_directory",
+    ),
+    (
+        "cx A-9: `=` read by its spelling",
+        [(TL, ".and_then(|r| r.strip_prefix('='))", '.and_then(|r| r.strip_prefix("= "))')],
+        FFI + "--bin pqz-vectors toml_label",
+        "toml_label_is_read_by_syntax",
+    ),
+    (
+        "cx A-9: a table's key taken",
+        [(TL, "if l.starts_with('[') {\n            break;", "if false {\n            break;")],
+        FFI + "--bin pqz-vectors toml_label",
+        "toml_label_is_read_by_syntax",
+    ),
+    (
+        "cx A-10: the build line without the digest",
+        [("pqz-core/ffi/wallet-wasm/strip-exports.mjs", '.update(w).digest("hex")', '.update("").digest("hex")')],
+        GC,
+        "BAD  strip-exports.mjs",
+    ),
+    (
+        "cx B-5: the deploy margin uncapped (the old code)",
+        [("pqz-core/nethermind/chain/e2e.py", "return None if est > limit else min(est + est // 10, limit)", "return est + est // 10")],
+        "python3 -I pqz-core/nethermind/chain/e2e.py selftest",
+        "FAIL  deploy_gas",
+    ),
+    (
+        "cx F-9: root-level runs/ not exempt (the old list)",
+        [("scripts/retired_ids_check.py", '    ("runs/*", "dated run records at the repository root', '    ("never/*", "dated run records at the repository root')],
+        "python3 -I scripts/test_retired_ids_check.py",
+        "runs/2026-01-01-gate-summary.txt",
+    ),
+]
+
 PREFIX = "2026-12-05-core-l0"
 OUT = Path(__file__).with_name(f"{PREFIX}-afix2-mutants.txt")
 

@@ -51,3 +51,18 @@ cx F-7: above uint64 taken | killed | ../../scripts/capped node --test --test-re
 cx D-11: the marker rewritten anywhere (the old code) | killed | ../../scripts/capped node --test --test-reporter=tap test/zether.test.js
 Fable F-6: the fixed-nonce form exported again | killed | ../../scripts/capped node --test --test-reporter=tap test/zether.test.js
 13 mutants, 13 killed, 0 survived (0 killed elsewhere), 0 not loaded
+
+## tooling
+# afix2-tooling mutants at commit 1b1f78f65 (name | outcome | test)
+Fable A-4: the vendor/ tools unchecked (the old early return) | killed | python3 -I pqz-core/params/sets/test_gen_set.py A-4
+cx A-5: a failing git status passes | killed | python3 -I pqz-core/params/sets/test_gen_set.py A-5
+cx A-6: no restore after a partial move | killed | python3 -I pqz-core/params/sets/test_gen_set.py A-6
+cx A-7: an empty split_rows passes | killed | sh pqz-core/gate-controls.sh
+cx A-7: no negative.json passes | killed | sh pqz-core/gate-controls.sh
+cx A-8: --check goes on without the directory | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --release --features prove,hazmat --test vectors_cli
+cx A-9: `=` read by its spelling | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --release --features prove,hazmat --bin pqz-vectors toml_label
+cx A-9: a table's key taken | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --release --features prove,hazmat --bin pqz-vectors toml_label
+cx A-10: the build line without the digest | killed | sh pqz-core/gate-controls.sh
+cx B-5: the deploy margin uncapped (the old code) | killed | python3 -I pqz-core/nethermind/chain/e2e.py selftest
+cx F-9: root-level runs/ not exempt (the old list) | killed | python3 -I scripts/test_retired_ids_check.py
+11 mutants, 11 killed, 0 survived (0 killed elsewhere), 0 not loaded
