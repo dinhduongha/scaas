@@ -1005,7 +1005,7 @@ async fn zether_prepare_requests_equal_for_every_outcome() {
 
 /// core-l0 G-1 (cx G-1 / cx D-1; ARCH-POS-13): the Zether twin of `review_quote_requests_equal_for_every_outcome`: `prepare`
 /// of an amount the holder has (3 of 5) and its review quotes, the holder leaving without confirming, make the same chain and
-/// gateway requests as `prepare` of one it has not (6). A transfer and an unshield on both paths (the profile's gas rows),
+/// gateway requests as `prepare` of one it has not (6). A transfer and an unshield on both paths (the chain profile's gas rows),
 /// an unshield-unwrap and a multi-transfer with a decoy on the gateway path; the multi-transfer's requests as a multiset.
 #[tokio::test(flavor = "multi_thread")]
 async fn zether_review_quote_requests_equal_for_every_outcome() {

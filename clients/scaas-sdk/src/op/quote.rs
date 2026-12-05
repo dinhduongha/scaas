@@ -380,7 +380,7 @@ pub(crate) async fn payer_nonce(sdk: &Sdk, chain: &str, from: Address) -> Result
 /// makes no request. They are the block's gas limit and fee model, the fees, the signer's ML-DSA cache line, and on an
 /// `OpStack` or `InEstimate` chain profile the L1 figure of two public probes ([`QuoteInputs::l1_of`]). `submit`, after the
 /// holder confirms, checks freshness, the gateways, the payer's code and nonce, and prices the signed calldata again (a
-/// `Linea` profile's fees raised for the calldata are that price's only).
+/// `Linea` chain profile's fees raised for the calldata are that price's only).
 #[derive(Clone, Debug)]
 pub(crate) struct QuoteInputs {
     block_limit: u64,

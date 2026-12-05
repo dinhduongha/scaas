@@ -330,7 +330,7 @@ seed leaves it); the layer that P-T16-7 adds over the handle is bound by the sam
 **The review quote sends nothing either** (owner 2026-12-05, [decisions](../decisions.md#cli-sdk-10--the-sdk-is-a-reading-layer-under-the-seven-requirements-a-decryption-failure-never-reaches-a-source-a-verdict-comes-before-a-send) Change of that
 day; BUILT on `core-l0-spec`, UNAUDITED). The quote of a decrypting operation, shown to the holder before confirmation,
 makes no request: `prepare` reads its public inputs (gas limit, fee model, fees, the signer's cache line, and on an
-`OpStack` or `InEstimate` profile the L1 figure of two public probes) before the facade decrypts, the L1 figure of the
+`OpStack` or `InEstimate` chain profile the L1 figure of two public probes) before the facade decrypts, the L1 figure of the
 calldata is computed locally, and `submit` checks freshness, the gateways and the payer again after confirmation.
 **The verdict of an `OFFCHAIN` token belongs to `submit`** ([CTR-PQZ-81](../decisions.md#CTR-PQZ-81), Change of
 2026-12-03). After the holder confirmed, and the operation is signed and written ahead, `submit` reads the token's
