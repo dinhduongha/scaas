@@ -1003,6 +1003,143 @@ async fn zether_prepare_requests_equal_for_every_outcome() {
     }
 }
 
+/// core-l0 G-1 (cx G-1 / cx D-1; ARCH-POS-13): the Zether twin of `review_quote_requests_equal_for_every_outcome`: `prepare`
+/// of an amount the holder has (3 of 5) and its review quotes, the holder leaving without confirming, make the same chain and
+/// gateway requests as `prepare` of one it has not (6). A transfer and an unshield on both paths (the profile's gas rows),
+/// an unshield-unwrap and a multi-transfer with a decoy on the gateway path; the multi-transfer's requests as a multiset.
+#[tokio::test(flavor = "multi_thread")]
+async fn zether_review_quote_requests_equal_for_every_outcome() {
+    use scaas_sdk::confidential::{
+        ZetherLeg, ZetherTransfer, ZetherTransferMulti, ZetherUnshield, ZetherUnshieldUnwrap,
+    };
+    use scaas_sdk::op::SubmitPath;
+    let (s, seed, c, k, k2) = pairs_setup().await;
+    let k3 = s.confidential().zether_key(seed.clone(), 2).await.unwrap();
+    register(&c, &k3, KEYPTR3);
+    list(&c, &[&k, &k2, &k3]);
+    let cf = s.confidential();
+    let _ = cf.zether_balance(req(&seed)).await;
+    let recipient = format!("0x{}{}", "00".repeat(12), "11".repeat(20));
+    let payer = scaas_sdk::op::KeyRef::Native {
+        seed: seed.clone(),
+        network: "evm".into(),
+        index: 0,
+    };
+    for form in ["transfer", "unshield", "unwrap", "multi"] {
+        let mut seen = vec![];
+        for amount in ["3", "6"] {
+            {
+                let mut cc = c.lock().unwrap();
+                cc.requests.clear();
+                cc.gateway_gets = 0;
+            }
+            let p = match form {
+                "unshield" => {
+                    cf.prepare_zether_unshield(ZetherUnshield {
+                        seed: seed.clone(),
+                        account: 0,
+                        chain: "local".into(),
+                        token: TOKEN.into(),
+                        batch: "0".into(),
+                        recipient: recipient.clone(),
+                        amount: amount.into(),
+                        valid_until_block: 1000,
+                        envelope: env(),
+                        table_bits: Some(18),
+                        bound_bits: Some(18),
+                    })
+                    .await
+                }
+                "unwrap" => {
+                    cf.prepare_zether_unshield_unwrap(ZetherUnshieldUnwrap {
+                        seed: seed.clone(),
+                        account: 0,
+                        chain: "local".into(),
+                        token: TOKEN.into(),
+                        batch: "0".into(),
+                        underlying: UNDERLYING.into(),
+                        recipient: recipient.clone(),
+                        amount: amount.into(),
+                        min_out: "1".into(),
+                        valid_until_block: 1000,
+                        envelope: env(),
+                        table_bits: Some(18),
+                        bound_bits: Some(18),
+                    })
+                    .await
+                }
+                "multi" => {
+                    cf.prepare_zether_transfer_multi(ZetherTransferMulti {
+                        seed: seed.clone(),
+                        account: 0,
+                        chain: "local".into(),
+                        token: TOKEN.into(),
+                        batch: "0".into(),
+                        recipients: vec![ZetherLeg {
+                            to_ua: k2.ua.clone(),
+                            amount: amount.into(),
+                        }],
+                        decoys: 1,
+                        decoy_fee: "0".into(),
+                        ua_signer_gas: 0,
+                        valid_until_block: 1000,
+                        envelope: env(),
+                        table_bits: Some(18),
+                        bound_bits: Some(18),
+                        auditor: None,
+                    })
+                    .await
+                }
+                _ => {
+                    cf.prepare_zether_transfer(ZetherTransfer {
+                        seed: seed.clone(),
+                        account: 0,
+                        chain: "local".into(),
+                        token: TOKEN.into(),
+                        batch: "0".into(),
+                        to_ua: k2.ua.clone(),
+                        amount: amount.into(),
+                        valid_until_block: 1000,
+                        envelope: env(),
+                        table_bits: Some(18),
+                        bound_bits: Some(18),
+                        auditor: None,
+                    })
+                    .await
+                }
+            };
+            let r = match p {
+                Ok(p) => {
+                    let g = s.op().quote(p.clone(), SubmitPath::Gateway).await;
+                    if form == "transfer" || form == "unshield" {
+                        let q = SubmitPath::SelfRelay {
+                            payer: payer.clone(),
+                        };
+                        g.and(s.op().quote(p, q).await)
+                    } else {
+                        g
+                    }
+                }
+                Err(e) => Err(e),
+            };
+            let mut t: Vec<String> = log(&c).iter().map(|r| r.to_string()).collect();
+            if form == "multi" {
+                t.sort();
+            }
+            let gets = c.lock().unwrap().gateway_gets;
+            seen.push((code(r), t, gets));
+        }
+        assert_eq!((seen[0].0, seen[1].0), ("Ok", "Argument"), "{form}");
+        assert_eq!(seen[0].2, seen[1].2, "{form}: the gateways' requests");
+        assert!(
+            seen[0].1 == seen[1].1,
+            "{form}: prepare and its quotes, prepare refused: the same chain requests ({} and {})",
+            seen[0].1.len(),
+            seen[1].1.len()
+        );
+    }
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn zether_unshield_pair() {
     use scaas_sdk::confidential::ZetherUnshield;

@@ -380,7 +380,9 @@ impl super::Confidential {
                 let e = &d.envelope;
                 let batch = dec(&json!(d.batch))?;
                 // the read half last (the chain's time with the nonce), before the facade proves: nothing is read after it
-                let reads = Op::reads(&sdk, &d.chain, "pqz", &d.signer, Some((t, &ua, batch, None))).await?;
+                let reads = Op::reads(&sdk, &d.chain, "pqz", &d.signer, Some((t, &ua, batch, None))).await?
+                    .with_quote(&sdk, &d.chain, &d.signer, t)
+                    .await?;
                 let nonce = reads.nonce().ok_or(SdkError::Internal)?;
                 let word = |x: U256| x.to_be_bytes::<32>();
                 let binding = envelope_binding(

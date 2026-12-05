@@ -895,7 +895,9 @@ impl super::Confidential {
                     account: p.account,
                     index: 0,
                 };
-                let reads = Op::reads(&sdk, &p.chain, "zether", &signer, Some((t, &ua, batch, None))).await?;
+                let reads = Op::reads(&sdk, &p.chain, "zether", &signer, Some((t, &ua, batch, None))).await?
+                    .with_quote(&sdk, &p.chain, &signer, t)
+                    .await?;
                 let nonce = reads.nonce().ok_or(SdkError::Internal)?;
                 // canonical (an unbound relayer / fee recipient is 0, `MetaTxLib.canon`): what the binding is taken over
                 let bound = |bit: u32, a: &Option<String>| {

@@ -91,6 +91,7 @@ pub(crate) async fn native_quote(
             "0".into(),
             false,
             pinned,
+            None,
         )
         .await?;
         let quoted = quote.tx_type;

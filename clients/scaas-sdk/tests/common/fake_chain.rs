@@ -125,6 +125,10 @@ pub struct Chain {
     pub storage_after: Vec<((String, String), usize, String)>,
     /// how many times each `(contract, slot)` was read by `eth_getStorageAt`
     pub storage_reads: HashMap<(String, String), usize>,
+    /// how many `GET /v1/gateway` were answered (core-l0 G-1: a gateway's requests in a trace)
+    pub gateway_gets: usize,
+    /// what `eth_getTransactionCount` answers for every account (0 by default)
+    pub tx_count: u64,
 }
 
 impl Default for Chain {
@@ -180,6 +184,8 @@ impl Default for Chain {
             stall: false,
             storage_after: vec![],
             storage_reads: HashMap::new(),
+            gateway_gets: 0,
+            tx_count: 0,
         }
     }
 }
@@ -545,7 +551,7 @@ fn rpc(c: &mut Chain, r: &Value) -> Value {
                 .cloned()
                 .unwrap_or_else(|| format!("0x{}", "00".repeat(32))))))
         }
-        "eth_getTransactionCount" => ok(json!("0x0")),
+        "eth_getTransactionCount" => ok(json!(format!("{:#x}", c.tx_count))),
         "eth_getBalance" => {
             let at = match &p[1] {
                 Value::Object(o) => o
@@ -697,6 +703,7 @@ pub async fn serve(c: Fake) -> String {
                     let (status, out) = {
                         let mut c = c.lock().unwrap();
                         if path.ends_with("/v1/gateway") {
+                            c.gateway_gets += 1;
                             (200, c.gw_info.clone())
                         } else if path.ends_with("/v1/pqz-verdict") {
                             c.verdict_bodies

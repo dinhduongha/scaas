@@ -15,8 +15,8 @@
 //! signed at each attach over the new calldata, its payer nonce taken fresh. A row waiting for its verdict keeps its path.
 use super::prepared::{envelope, Prepared};
 use super::quote::{
-    check_caps, check_gateways, door_a, fee_of, figure, kept_gateways, payer_address, signed_quote,
-    signer_kind, SubmitPath, SubmitQuote,
+    check_caps, check_gateways, door_a, fee_of, figure, kept_gateways, payer_address, payer_nonce,
+    signed_quote, signer_kind, SubmitPath, SubmitQuote,
 };
 use super::state::{self, Row};
 use super::{dec, evm, hex, key, lane_nonce, unhex, InFlight, Op, OpState};
@@ -479,6 +479,26 @@ impl Op {
                         .await
                         {
                             Ok(q) => q,
+                            Err(e) => {
+                                put_back(&sdk, &prepared);
+                                return Err(e);
+                            }
+                        }
+                    }
+                    _ => quote,
+                };
+                // core-l0 G-1: a decrypting operation's quote read nothing of the payer; its code and nonce now, after the
+                // holder confirmed
+                let quote = match &quote.path {
+                    SubmitPath::SelfRelay { payer }
+                        if pending.is_none() && prepared.t.quote.is_some() =>
+                    {
+                        let n = match payer_address(&sdk, payer) {
+                            Ok(from) => payer_nonce(&sdk, &prepared.chain(), from).await,
+                            Err(e) => Err(e),
+                        };
+                        match n {
+                            Ok(tx_nonce) => SubmitQuote { tx_nonce, ..quote },
                             Err(e) => {
                                 put_back(&sdk, &prepared);
                                 return Err(e);
@@ -987,17 +1007,8 @@ async fn sign_self(sdk: &Sdk, row: &mut Row) -> Result<(), SdkError> {
         return Err(SdkError::PreparedStale);
     }
     let from = payer_address(sdk, payer)?;
-    let floor = sdk
-        .sent_nonces
-        .lock()
-        .unwrap_or_else(PoisonError::into_inner)
-        .get(&(row.chain.clone(), format!("{from:#x}")))
-        .copied()
-        .unwrap_or(0);
-    q.tx_nonce = pool
-        .pending_nonce(from, scaas_rpc::Purpose::Plain)
-        .await?
-        .max(floor);
+    // the payer's code too (core-l0 G-1: the review quote read nothing of it)
+    q.tx_nonce = payer_nonce(sdk, &row.chain, from).await?;
     let (raw, id) = sign_tx(sdk, chain_id, &q, to, U256::ZERO, calldata)?;
     row.raw = Some(hex(&raw));
     row.tx_id = Some(id);

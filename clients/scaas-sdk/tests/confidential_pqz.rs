@@ -2226,6 +2226,88 @@ async fn prepare_requests_equal_for_every_outcome() {
     }
 }
 
+/// core-l0 G-1 (cx G-1 / cx D-1; ARCH-POS-13): a covered debit's `prepare` and its review quotes on the gateway and the
+/// self-relay path, the holder leaving without confirming, make the same requests (chain, gateway, verifier) as an uncovered
+/// one's refused `prepare`: the quote of a decrypting operation reads nothing; `submit` checks after the holder confirms.
+/// Op 1, op 7, an unshield and an unshield-unwrap, on a `PRECOMPILE` and an `OFFCHAIN` token.
+#[tokio::test(flavor = "multi_thread")]
+async fn review_quote_requests_equal_for_every_outcome() {
+    use scaas_sdk::op::SubmitPath;
+    for offchain in [false, true] {
+        let (s, seed, c, a, _, _) = debit_setup(offchain).await;
+        // the pool's first contact (its chain pin) is a session's, not an operation's
+        let _ = debit(&s, &seed, &a, 2, "258").await;
+        for op in [1u8, 7, 2, 3] {
+            let reviewed = async {
+                let p = debit(&s, &seed, &a, op, "100").await?;
+                let g = s.op().quote(p.clone(), SubmitPath::Gateway).await?;
+                let r = s
+                    .op()
+                    .quote(
+                        p,
+                        SubmitPath::SelfRelay {
+                            payer: payer_of(&seed),
+                        },
+                    )
+                    .await?;
+                Ok::<_, SdkError>((g, r))
+            };
+            c.lock().unwrap().gateway_gets = 0;
+            let (ok, t_ok, v_ok) = traced(&c, reviewed).await;
+            let g_ok = std::mem::take(&mut c.lock().unwrap().gateway_gets);
+            let (no, t_no, v_no) = traced(&c, debit(&s, &seed, &a, op, "258")).await;
+            let g_no = std::mem::take(&mut c.lock().unwrap().gateway_gets);
+            assert_eq!(
+                (ok, no),
+                ("Ok", "Argument"),
+                "op {op}, offchain {offchain}: covered and quoted, uncovered"
+            );
+            assert_eq!(
+                (v_ok, g_ok),
+                (v_no, g_no),
+                "op {op}, offchain {offchain}: the verifier's and the gateways' requests"
+            );
+            assert!(
+                t_ok == t_no,
+                "op {op}, offchain {offchain}: prepare and its quotes, prepare refused: the same chain requests ({} and {})",
+                t_ok.len(),
+                t_no.len()
+            );
+        }
+    }
+}
+
+/// core-l0 G-1: the review quote of a decrypting operation reads nothing of the self-relay payer, so `submit`, after the
+/// holder confirms, checks its code (a delegated payer `PayerDelegated`, nothing sent) and signs at its nonce read then.
+#[tokio::test(flavor = "multi_thread")]
+async fn decrypting_self_relay_payer_checked_at_submit() {
+    use scaas_sdk::op::SubmitPath;
+    let (s, seed, c, a, _, _) = debit_setup(false).await;
+    let path = SubmitPath::SelfRelay {
+        payer: payer_of(&seed),
+    };
+    let p = debit(&s, &seed, &a, 1, "100").await.unwrap();
+    let q = s.op().quote(p.clone(), path.clone()).await.unwrap();
+    let from = q.payer.clone().unwrap().to_ascii_lowercase();
+    c.lock()
+        .unwrap()
+        .code
+        .insert(from.clone(), format!("0xef0100{}", "11".repeat(20)));
+    assert_eq!(code(s.op().submit(p, q).await), "PayerDelegated");
+    assert!(c.lock().unwrap().sent.is_empty(), "nothing sent");
+    {
+        let mut cc = c.lock().unwrap();
+        cc.code.remove(&from);
+        cc.tx_count = 7;
+    }
+    let p = debit(&s, &seed, &a, 1, "100").await.unwrap();
+    let q = s.op().quote(p.clone(), path).await.unwrap();
+    assert_eq!(q.tx_nonce, 0, "the review quote read no nonce");
+    s.op().submit(p, q).await.unwrap();
+    assert!(until(&c, |c| !c.sent.is_empty()).await, "sent");
+    assert_eq!(tx_nonces(&c), vec![7], "the payer's nonce read at submit");
+}
+
 /// The rows of `store`'s operation state (none when no state was written).
 async fn rows(store: &Arc<MemoryStore>) -> Vec<Value> {
     use scaas_sdk::vault::SecureStore;
