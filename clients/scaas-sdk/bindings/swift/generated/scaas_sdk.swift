@@ -29859,6 +29859,12 @@ public enum InFlight: Equatable, Hashable {
      * until the user's word, `Op::follow_imported`
      */
     case imported
+    /**
+     * an `OFFCHAIN` PQZ debit signed and written ahead whose verdict is not attached (refused or unreachable, or the payer's
+     * transaction refused at the attach: `Op::refusal` names why; core-l0 G-1): nothing has left the SDK; `resume` or
+     * `resend` asks again, `Op::drop_unsent` ends it
+     */
+    case verdictPending
 
 
 
@@ -29899,6 +29905,8 @@ public struct FfiConverterTypeInFlight: FfiConverterRustBuffer {
         case 9: return .simRefused
         
         case 10: return .imported
+        
+        case 11: return .verdictPending
         
         default: throw UniffiInternalError.unexpectedEnumCase
         }
@@ -29946,6 +29954,10 @@ public struct FfiConverterTypeInFlight: FfiConverterRustBuffer {
         
         case .imported:
             writeInt(&buf, Int32(10))
+        
+        
+        case .verdictPending:
+            writeInt(&buf, Int32(11))
         
         }
     }

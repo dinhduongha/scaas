@@ -1596,7 +1596,8 @@ async fn pqz_auth_attached_by_the_facade() {
     let pv = &op["args"]["pqz_verdict"];
     assert_eq!(pv["pqzVerifierEpoch"], serde_json::json!(EPOCH), "{op}");
     assert_eq!(body["proof"], op["args"]["proof"]);
-    // a verifier that signs another statement: refused at `submit`, nothing sent
+    // a verifier that signs another statement: refused at `submit` (core-l0 G-1: the row's id answered, its state
+    // `VerdictPending`, `refusal` the code), nothing sent
     let n = c.lock().unwrap().bodies.len();
     c.lock().unwrap().verdict_fn = None;
     c.lock().unwrap().verdict = Some((200, answer(&verdict_of(&hx(&stmt[32..64])), 7)));
@@ -1610,7 +1611,11 @@ async fn pqz_auth_attached_by_the_facade() {
         .quote(p.clone(), scaas_sdk::op::SubmitPath::Gateway)
         .await
         .unwrap();
-    assert_eq!(code(s.op().submit(p, q).await), "VerdictRefused");
+    let op = s.op().submit(p, q).await.unwrap();
+    assert_eq!(
+        s.op().refusal(op).await.unwrap().as_deref(),
+        Some("VerdictRefused")
+    );
     let c = c.lock().unwrap();
     assert_eq!((c.sent.len(), c.bodies.len()), (0, n), "nothing more sent");
 }
@@ -2201,7 +2206,8 @@ async fn offchain_verdict_asked_at_submit() {
         serde_json::json!(EPOCH),
         "{op}"
     );
-    // a verifier answering for another statement: refused, nothing sent, the row kept
+    // a verifier answering for another statement: refused (core-l0 G-1: the row's id answered, `refusal` the code), nothing
+    // sent, the row kept
     let p = debit(&s, &seed, &a, 1, "100").await.unwrap();
     let psid = row("B:")["request"]["psid"].as_str().unwrap().to_string();
     {
@@ -2215,7 +2221,11 @@ async fn offchain_verdict_asked_at_submit() {
         .await
         .unwrap();
     let n = c.lock().unwrap().bodies.len();
-    assert_eq!(code(s.op().submit(p.clone(), q).await), "VerdictRefused");
+    let op = s.op().submit(p.clone(), q).await.unwrap();
+    assert_eq!(
+        s.op().refusal(op).await.unwrap().as_deref(),
+        Some("VerdictRefused")
+    );
     assert_eq!(c.lock().unwrap().bodies.len(), n, "zero sends");
     let kept = rows(&store).await;
     let kept = kept
@@ -2254,6 +2264,392 @@ async fn offchain_verdict_asked_at_submit() {
     assert_eq!(
         body["op"]["args"]["pqz_verdict"]["pqzVerifierEpoch"],
         serde_json::json!(EPOCH)
+    );
+}
+
+// --- core-l0 D-1, E-1, G-1, G-4, G-5, cx G-2 / D-4: an `OFFCHAIN` debit written ahead, its verdict later ---
+
+/// The verifier of index 7 answering for one second only (`validUntil` = now + 1): a verdict that expires before a retry.
+fn short_answers(body: &Value) -> (u16, Value) {
+    let (st, pr) = (
+        unhex(body["statement"].as_str().unwrap()),
+        unhex(body["proof"].as_str().unwrap()),
+    );
+    let m = serde_json::json!({"token": TOKEN, "chainId": CHAIN_ID, "proofSystemId": hx(&st[32..64]),
+        "statementHash": hx(&keccak256(&st)), "proofHash": hx(&keccak256(&pr)), "pqzVerifierEpoch": EPOCH,
+        "validUntil": now() + 1});
+    (200, answer(&m, 7))
+}
+
+/// The verifier of index 7 at the token's next epoch (`EPOCH + 1`).
+fn next_epoch_answers(body: &Value) -> (u16, Value) {
+    let (st, pr) = (
+        unhex(body["statement"].as_str().unwrap()),
+        unhex(body["proof"].as_str().unwrap()),
+    );
+    let m = serde_json::json!({"token": TOKEN, "chainId": CHAIN_ID, "proofSystemId": hx(&st[32..64]),
+        "statementHash": hx(&keccak256(&st)), "proofHash": hx(&keccak256(&pr)), "pqzVerifierEpoch": EPOCH + 1,
+        "validUntil": now() + 600});
+    (200, answer(&m, 7))
+}
+
+fn payer_of(seed: &str) -> KeyRef {
+    KeyRef::Native {
+        seed: seed.into(),
+        network: "evm".into(),
+        index: 0,
+    }
+}
+
+/// Waits (5 s at most) until `f` holds on the fake.
+async fn until(c: &Fake, f: impl Fn(&fake_chain::Chain) -> bool) -> bool {
+    for _ in 0..100 {
+        if f(&c.lock().unwrap()) {
+            return true;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+    }
+    f(&c.lock().unwrap())
+}
+
+/// The payer nonce of each self-relay transaction the fake received, in order.
+fn tx_nonces(c: &Fake) -> Vec<u64> {
+    c.lock()
+        .unwrap()
+        .sent
+        .iter()
+        .map(|r| {
+            let raw = unhex(r);
+            assert_eq!(raw[0], 2, "an EIP-1559 transaction");
+            fake_chain::rlp_uint_at(&raw[1..], 1)
+        })
+        .collect()
+}
+
+/// The row of `op` in `store`.
+async fn row_of(store: &Arc<MemoryStore>, op: &str) -> Option<Value> {
+    rows(store)
+        .await
+        .into_iter()
+        .find(|r| r["op"] == serde_json::json!(op))
+}
+
+fn verdict_pending() -> scaas_sdk::op::OpState {
+    scaas_sdk::op::OpState::InFlight {
+        detail: scaas_sdk::op::InFlight::VerdictPending,
+    }
+}
+
+/// G-1 (+ codex D-4): a refused verdict at `submit` answers the written-ahead row's id, its state `VerdictPending`, nothing
+/// sent; an explicit `resend` while the verifier still refuses is `VerdictRefused` by name (never `Ok` with zero sends);
+/// `Op::drop_unsent` ends the never-sent row, and a later `resume` sends nothing; a sent row is not dropped (`Argument`).
+#[tokio::test(flavor = "multi_thread")]
+async fn refused_verdict_answers_the_row_and_drops() {
+    let (s, seed, c, a, _, store) = debit_setup(true).await;
+    {
+        let mut cc = c.lock().unwrap();
+        cc.verdict_fn = None;
+        cc.verdict = None;
+    }
+    let p = debit(&s, &seed, &a, 1, "100").await.unwrap();
+    let q = s
+        .op()
+        .quote(p.clone(), scaas_sdk::op::SubmitPath::Gateway)
+        .await
+        .unwrap();
+    let n = c.lock().unwrap().bodies.len();
+    let op = s
+        .op()
+        .submit(p, q.clone())
+        .await
+        .expect("the written-ahead row's id with the refusal");
+    assert_eq!(s.op().state(op.clone()).await.unwrap(), verdict_pending());
+    assert_eq!(
+        s.op().refusal(op.clone()).await.unwrap().as_deref(),
+        Some("VerdictRefused")
+    );
+    assert_eq!(
+        code(s.op().resend(op.clone(), q.clone()).await),
+        "VerdictRefused"
+    );
+    tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+    assert_eq!(c.lock().unwrap().bodies.len(), n, "zero sends");
+    s.op().drop_unsent(op.clone()).await.unwrap();
+    assert!(row_of(&store, &op).await.is_none(), "the row ended");
+    c.lock().unwrap().verdict_fn = Some(verifier_answers);
+    assert_eq!(s.op().resume().await.unwrap(), 0, "nothing left to send");
+    assert_eq!(c.lock().unwrap().bodies.len(), n);
+    // control: a row whose bytes left (sent to the gateway) is not dropped
+    let p = debit(&s, &seed, &a, 1, "100").await.unwrap();
+    let (sent, _) = relay(&s, &c, &store, p).await;
+    assert_eq!(code(s.op().drop_unsent(sent).await), "Argument");
+}
+
+/// codex G-2 (+ D-4): a path change of a row still waiting for its verdict is refused before anything reads its signed
+/// calldata: gateway to self-relay is `Argument`, no request of the trace carries the calldata, no transaction is sent.
+#[tokio::test(flavor = "multi_thread")]
+async fn pending_verdict_path_change_refused() {
+    let (s, seed, c, a, _, store) = debit_setup(true).await;
+    {
+        let mut cc = c.lock().unwrap();
+        cc.verdict_fn = None;
+        cc.verdict = None;
+    }
+    let p = debit(&s, &seed, &a, 1, "100").await.unwrap();
+    let q = s
+        .op()
+        .quote(p.clone(), scaas_sdk::op::SubmitPath::Gateway)
+        .await
+        .unwrap();
+    let op = s.op().submit(p, q).await.unwrap();
+    let calldata = row_of(&store, &op).await.unwrap()["calldata"]
+        .as_str()
+        .unwrap()
+        .trim_start_matches("0x")
+        .to_string();
+    assert!(calldata.len() > 64);
+    let self_q = s
+        .op()
+        .quote(
+            debit(&s, &seed, &a, 1, "100").await.unwrap(),
+            scaas_sdk::op::SubmitPath::SelfRelay {
+                payer: payer_of(&seed),
+            },
+        )
+        .await
+        .unwrap();
+    c.lock().unwrap().requests.clear();
+    assert_eq!(code(s.op().resend(op.clone(), self_q).await), "Argument");
+    let cc = c.lock().unwrap();
+    assert!(
+        !cc.requests.iter().any(|r| r.contains(&calldata)),
+        "the signed calldata reached no RPC"
+    );
+    assert!(cc.sent.is_empty(), "no transaction");
+}
+
+/// D-1 + G-5: payer P self-relays debit A, whose verdict is refused; P then self-relays debit B (signed and broadcast at the
+/// nonce A's quote named); A's verdict arrives at `resume`: A's transaction takes the next nonce, never B's.
+#[tokio::test(flavor = "multi_thread")]
+async fn deferred_self_relay_takes_a_fresh_payer_nonce() {
+    let (s, seed, c, a, _, store) = debit_setup(true).await;
+    let path = || scaas_sdk::op::SubmitPath::SelfRelay {
+        payer: payer_of(&seed),
+    };
+    {
+        let mut cc = c.lock().unwrap();
+        cc.verdict_fn = None;
+        cc.verdict = None;
+    }
+    let pa = debit(&s, &seed, &a, 1, "100").await.unwrap();
+    let qa = s.op().quote(pa.clone(), path()).await.unwrap();
+    let op_a = s.op().submit(pa, qa).await.unwrap();
+    assert_eq!(s.op().state(op_a.clone()).await.unwrap(), verdict_pending());
+    c.lock().unwrap().verdict_fn = Some(verifier_answers);
+    let pb = debit(&s, &seed, &a, 1, "100").await.unwrap();
+    let qb = s.op().quote(pb.clone(), path()).await.unwrap();
+    let op_b = s.op().submit(pb, qb).await.unwrap();
+    assert!(until(&c, |c| c.sent.len() == 1).await, "B broadcast");
+    let mut b_sent = false;
+    for _ in 0..100 {
+        if row_of(&store, &op_b).await.unwrap()["state"] == "sent" {
+            b_sent = true;
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+    }
+    assert!(b_sent, "B's row sent");
+    assert_eq!(s.op().resume().await.unwrap(), 1, "A attached and sent");
+    assert!(until(&c, |c| c.sent.len() == 2).await, "A broadcast");
+    let n = tx_nonces(&c);
+    assert_ne!(n[0], n[1], "two payer nonces: {n:?}");
+    assert_eq!(n, vec![n[0], n[0] + 1]);
+}
+
+/// E-1 + G-4 (gateway path): a verdict attached at `submit` whose send nothing accepted (every gateway unreachable) expires
+/// before the retry; `resume` asks the verifier again and sends the new verdict, with no new holder signature.
+#[tokio::test(flavor = "multi_thread")]
+async fn expired_verdict_fetched_again_gateway() {
+    let (s, seed, c, a, _, store) = debit_setup(true).await;
+    {
+        let mut cc = c.lock().unwrap();
+        cc.verdict_fn = Some(short_answers);
+        cc.gw = fake_chain::Gw::Down;
+    }
+    let p = debit(&s, &seed, &a, 1, "100").await.unwrap();
+    let q = s
+        .op()
+        .quote(p.clone(), scaas_sdk::op::SubmitPath::Gateway)
+        .await
+        .unwrap();
+    let op = s.op().submit(p, q).await.unwrap();
+    assert!(
+        until(&c, |c| c.bodies.len() == 1).await,
+        "the first send tried"
+    );
+    let first: Value = serde_json::from_str(&c.lock().unwrap().bodies[0]).unwrap();
+    let v1 = first["op"]["args"]["pqz_verdict"]["validUntil"].clone();
+    let sig = row_of(&store, &op).await.unwrap()["verdict"]["sig"].clone();
+    // its bytes may have reached a gateway (a 503): not a never-sent row
+    assert_eq!(row_of(&store, &op).await.unwrap()["state"], "signed");
+    assert_eq!(code(s.op().drop_unsent(op.clone()).await), "Argument");
+    tokio::time::sleep(std::time::Duration::from_millis(2100)).await;
+    {
+        let mut cc = c.lock().unwrap();
+        cc.verdict_fn = Some(verifier_answers);
+        cc.gw = fake_chain::Gw::Queue;
+    }
+    assert_eq!(s.op().resume().await.unwrap(), 1);
+    assert!(
+        until(&c, |c| c.bodies.len() == 2).await,
+        "sent after resume"
+    );
+    let (asked, body) = {
+        let c2 = c.lock().unwrap();
+        (c2.verdict_bodies.len(), c2.bodies[1].clone())
+    };
+    assert_eq!(asked, 2, "the verdict asked again");
+    let body: Value = serde_json::from_str(&body).unwrap();
+    assert_ne!(
+        body["op"]["args"]["pqz_verdict"]["validUntil"], v1,
+        "the new verdict"
+    );
+    assert_eq!(
+        row_of(&store, &op).await.unwrap()["verdict"]["sig"],
+        sig,
+        "the holder's signatures kept, none new"
+    );
+}
+
+/// E-1 + G-4 (gateway path, the verifier's epoch moved): an attached verdict of epoch 3 never accepted is fetched again at
+/// `resume` once the token's epoch is 4.
+#[tokio::test(flavor = "multi_thread")]
+async fn stale_epoch_verdict_fetched_again() {
+    let (s, seed, c, a, _, _) = debit_setup(true).await;
+    c.lock().unwrap().gw = fake_chain::Gw::Down;
+    let p = debit(&s, &seed, &a, 1, "100").await.unwrap();
+    let q = s
+        .op()
+        .quote(p.clone(), scaas_sdk::op::SubmitPath::Gateway)
+        .await
+        .unwrap();
+    s.op().submit(p, q).await.unwrap();
+    assert!(
+        until(&c, |c| c.bodies.len() == 1).await,
+        "the first send tried"
+    );
+    put(&c, TOKEN, &add(&root(), 15), &be(EPOCH + 1));
+    {
+        let mut cc = c.lock().unwrap();
+        cc.verdict_fn = Some(next_epoch_answers);
+        cc.gw = fake_chain::Gw::Queue;
+    }
+    assert_eq!(s.op().resume().await.unwrap(), 1);
+    assert!(
+        until(&c, |c| c.bodies.len() == 2).await,
+        "sent after resume"
+    );
+    let body: Value = serde_json::from_str(&c.lock().unwrap().bodies[1]).unwrap();
+    assert_eq!(
+        body["op"]["args"]["pqz_verdict"]["pqzVerifierEpoch"],
+        serde_json::json!(EPOCH + 1)
+    );
+}
+
+/// E-1 + G-4 (self-relay path): the verdict attached at `submit`; the payer's transaction simulates to more gas than its
+/// signed limit (`SimRefused`, never broadcast) and the verdict expires; the user's `resend` asks the verifier again, rebuilds
+/// the calldata and signs a new transaction at a fresh payer nonce (the old bytes would carry the expired verdict).
+#[tokio::test(flavor = "multi_thread")]
+async fn expired_verdict_fetched_again_self_relay() {
+    let (s, seed, c, a, _, store) = debit_setup(true).await;
+    c.lock().unwrap().verdict_fn = Some(short_answers);
+    let path = || scaas_sdk::op::SubmitPath::SelfRelay {
+        payer: payer_of(&seed),
+    };
+    let p = debit(&s, &seed, &a, 1, "100").await.unwrap();
+    let q = s.op().quote(p.clone(), path()).await.unwrap();
+    let gas = c.lock().unwrap().gas;
+    c.lock().unwrap().gas = 1 << 40;
+    let op = s.op().submit(p, q).await.unwrap();
+    let refused = scaas_sdk::op::OpState::InFlight {
+        detail: scaas_sdk::op::InFlight::SimRefused,
+    };
+    let mut st = s.op().state(op.clone()).await.unwrap();
+    for _ in 0..100 {
+        if st == refused {
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+        st = s.op().state(op.clone()).await.unwrap();
+    }
+    assert_eq!(st, refused, "the first send's simulation refused it");
+    tokio::time::sleep(std::time::Duration::from_millis(2100)).await;
+    let before = row_of(&store, &op).await.unwrap();
+    {
+        let mut cc = c.lock().unwrap();
+        cc.verdict_fn = Some(verifier_answers);
+        cc.gas = gas;
+    }
+    let q2 = s
+        .op()
+        .quote(debit(&s, &seed, &a, 1, "100").await.unwrap(), path())
+        .await
+        .unwrap();
+    s.op().resend(op.clone(), q2).await.unwrap();
+    assert!(
+        until(&c, |c| c.sent.len() == 1).await,
+        "broadcast after resend"
+    );
+    assert_eq!(
+        c.lock().unwrap().verdict_bodies.len(),
+        2,
+        "the verdict asked again"
+    );
+    let after = row_of(&store, &op).await.unwrap();
+    assert_ne!(
+        after["calldata"], before["calldata"],
+        "the new verdict's calldata"
+    );
+    assert_ne!(after["raw"], before["raw"], "a new transaction");
+    assert_eq!(c.lock().unwrap().sent[0], after["raw"].as_str().unwrap());
+}
+
+/// G-1 (a path change persists its path and quote together): a gateway row whose attached verdict no gateway accepted, resent
+/// by a payer, keeps the self-relay quote beside its verdict request (a later re-attach signs on that path, never with the
+/// gateway quote).
+#[tokio::test(flavor = "multi_thread")]
+async fn path_change_persists_the_quote() {
+    let (s, seed, c, a, _, store) = debit_setup(true).await;
+    c.lock().unwrap().gw = fake_chain::Gw::Down;
+    let p = debit(&s, &seed, &a, 1, "100").await.unwrap();
+    let q = s
+        .op()
+        .quote(p.clone(), scaas_sdk::op::SubmitPath::Gateway)
+        .await
+        .unwrap();
+    let op = s.op().submit(p, q).await.unwrap();
+    assert!(
+        until(&c, |c| c.bodies.len() == 1).await,
+        "the first send tried"
+    );
+    let self_q = s
+        .op()
+        .quote(
+            debit(&s, &seed, &a, 1, "100").await.unwrap(),
+            scaas_sdk::op::SubmitPath::SelfRelay {
+                payer: payer_of(&seed),
+            },
+        )
+        .await
+        .unwrap();
+    s.op().resend(op.clone(), self_q).await.unwrap();
+    assert!(until(&c, |c| c.sent.len() == 1).await, "self-relayed");
+    let r = row_of(&store, &op).await.unwrap();
+    assert_eq!(r["path"], "self");
+    assert!(
+        r["verdict"]["quote"]["path"].get("SelfRelay").is_some(),
+        "the self-relay quote beside the verdict request: {}",
+        r["verdict"]["quote"]
     );
 }
 

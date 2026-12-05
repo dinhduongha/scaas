@@ -183,6 +183,25 @@ pub(crate) async fn request(sdk: &Sdk, r: &PqzVerdictRequest) -> Result<Value, S
     .ok_or(SdkError::VerdictRefused)
 }
 
+/// The token's `pqzVerifierEpoch` at the chain profile's final block (core-l0 E-1 / G-4: an attached verdict of another epoch
+/// is asked again before a send).
+pub(crate) async fn epoch(sdk: &Sdk, chain: &str, token: &str) -> Result<u64, SdkError> {
+    let (chain_profile, _, pool) = evm(sdk, chain)?;
+    let t = Address::from(addr20(&token.to_ascii_lowercase())?);
+    let (slot, eb, ew) = slot_of("pqzVerifierEpoch");
+    let (pool, slot) = (&pool, &slot);
+    let a = pool
+        .read_at_block(final_block(&chain_profile), PURPOSE, |at| async move {
+            word(pool, &at, t, slot).await
+        })
+        .await?;
+    Ok(a.value
+        .get(32 - eb - ew..32 - eb)
+        .unwrap_or_default()
+        .iter()
+        .fold(0u64, |a, b| (a << 8) | u64::from(*b)))
+}
+
 /// The answer's `PqzVerdict` and its signer checked against the token's state `x` (module doc); `None` on any mismatch.
 #[allow(clippy::too_many_arguments)]
 fn checked(

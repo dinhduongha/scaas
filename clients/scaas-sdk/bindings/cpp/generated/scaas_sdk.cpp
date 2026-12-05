@@ -19356,6 +19356,9 @@ InFlight FfiConverterInFlight::read(RustStream &stream) {
     case 10:
         return InFlight::kImported;
         
+    case 11:
+        return InFlight::kVerdictPending;
+        
     default:
         throw std::runtime_error("No matching InFlight variant");
     }
@@ -19402,6 +19405,10 @@ void FfiConverterInFlight::write(RustStream &stream, const InFlight &val) {
         
     case InFlight::kImported:
         stream << static_cast<int32_t>(10);
+        break;
+        
+    case InFlight::kVerdictPending:
+        stream << static_cast<int32_t>(11);
         break;
         
     default:

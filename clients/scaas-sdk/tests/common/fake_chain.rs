@@ -252,7 +252,7 @@ fn block(c: &Chain, n: u64) -> Value {
 }
 
 /// The `n`-th item of an RLP list's payload (`raw` after the type byte), as an unsigned integer.
-fn rlp_uint_at(raw: &[u8], n: usize) -> u64 {
+pub fn rlp_uint_at(raw: &[u8], n: usize) -> u64 {
     let len = |b: &[u8], i: usize| -> (usize, usize) {
         let p = b[i];
         match p {

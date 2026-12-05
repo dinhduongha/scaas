@@ -45,6 +45,12 @@ abstract class Op implements RustOpaqueInterface {
     required BlsMultiPart part_,
   });
 
+  /// Ends a row whose signed bytes never left the SDK (core-l0 G-1; CLI-SDK-10: an at-send row never sent ends as any unsent
+  /// row does): an `OFFCHAIN` PQZ debit written ahead whose verdict was never attached (`InFlight { VerdictPending }`); the
+  /// row is removed, nothing is sent then or later. `Argument` for any other row (its bytes may be public: a chain fact ends
+  /// it).
+  Future<void> dropUnsent({required String op});
+
   /// The user's word to follow an operation imported with a profile (user-profiles spec §10.1, §14; CLI-UPR-18; owner
   /// 2026-11-28): its row, marked `imported` at the import, becomes `sent`, so [`Op::state`] reads its chain facts and
   /// [`Op::resend`] may send it again at the user's request (a self-relay of it only by [`Op::resend_imported`]: the row
@@ -115,8 +121,10 @@ abstract class Op implements RustOpaqueInterface {
   /// Why a self-relay's simulation refused the operation (`InFlight { SimRefused }`; the wave-2 fix round's EXTRA (i)): the
   /// endpoint's revert text, the contract's error as the node decodes it (`MissingRole(1, …)`) else its data, or the gas it
   /// needed above the signed limit; at most 512 characters, an endpoint's words (shown, never parsed), cut and stripped of
-  /// control and format characters on read too, whatever the row holds (reviews R2-E-1, R2-F-1, R3-E-1). `None` for an operation never refused
-  /// so (an import's reason is dropped at the import). `Argument`: no such operation.
+  /// control and format characters on read too, whatever the row holds (reviews R2-E-1, R2-F-1, R3-E-1). For an `OFFCHAIN`
+  /// PQZ debit waiting for its verdict (`InFlight { VerdictPending }`, core-l0 G-1): the code of why none is attached
+  /// (`VerdictRefused`, `PreparedStale`, ...). `None` for an operation never refused so (an import's reason is dropped at
+  /// the import). `Argument`: no such operation.
   Future<String?> refusal({required String op});
 
   /// `registerBlsMulti` of the group `key_data` (`0x` hex) on `chain` by the self-relay `quote`
@@ -144,6 +152,11 @@ abstract class Op implements RustOpaqueInterface {
   /// A followed imported gateway operation self-relayed is `ConfirmationMissing` (review B-2: the payer would sign the
   /// export author's `contract` and `calldata`): [`Op::resend_imported`]. A self-relay refused at its simulation whose
   /// nonce, given back, a later write of its payer took in this session: `PreparedStale` (review R2-B-1).
+  /// An `OFFCHAIN` PQZ debit (module doc): its verdict attached first, asked again when none is attached or the attached one
+  /// expired or is of a past epoch, its self-relay transaction signed then at a fresh payer nonce (`VerdictRefused`:
+  /// still none, nothing sent; `PreparedStale`: the quote's fee cap below the chain's base fee); a path change keeps the
+  /// new path's quote beside the verdict request; a row still waiting for its verdict keeps its path (`Argument`, codex
+  /// G-2: its signed calldata goes to no endpoint before the verdict).
   Future<void> resend({required String op, required SubmitQuote quote});
 
   /// [`Op::resend`] of a followed imported gateway operation self-relayed by a payer (review B-2): `confirm` names the
@@ -165,8 +178,11 @@ abstract class Op implements RustOpaqueInterface {
   Future<OpState> state({required String op});
 
   /// Signs `prepared` under its check, writes the operation's row (state `signed`) and returns its id (spec §13.4, R17;
-  /// owner 2026-11-19, ruling A); the simulation of a self-relay and the send run on and report as `Event::OpState`. An `Err`
-  /// means nothing was written or sent (a signature made before a failed write never leaves the SDK): `PreparedUnknown`,
+  /// owner 2026-11-19, ruling A); the simulation of a self-relay and the send run on and report as `Event::OpState`. An
+  /// `OFFCHAIN` PQZ debit's verdict is asked after the write: refused, unreachable, or its payer transaction refused at the
+  /// attach, the row's id is answered all the same, its state `InFlight { VerdictPending }` and `Op::refusal` the code,
+  /// nothing sent (module doc; core-l0 G-1). An `Err` means nothing was written or sent (a signature made before a failed
+  /// write never leaves the SDK): `PreparedUnknown`,
   /// `PreparedStale`, `PolicyRefused`, `FeeAboveCap`, `SubmitPathNone`, `ChainProfileMismatch`, a store failure; a self-relay's
   /// gas recomputed from the signed calldata (owner 2026-11-19, G3: never below the quote's, its transaction sent with it)
   /// above `Limits::max_gas` `SignedGasAboveCap`, above the chain's per-transaction cap `GasAboveTxCap`. An earlier operation

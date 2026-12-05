@@ -24,6 +24,8 @@ pub use pqz::*;
 #[cfg(feature = "pqz")]
 pub use pqz_debit::*;
 #[cfg(feature = "pqz")]
+pub(crate) use verdict::epoch as verdict_epoch;
+#[cfg(feature = "pqz")]
 pub(crate) use verdict::request as verdict_of;
 #[cfg(feature = "pqz")]
 pub use verdict::PqzVerdictRequest;
