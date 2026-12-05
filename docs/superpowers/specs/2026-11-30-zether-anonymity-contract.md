@@ -222,7 +222,7 @@ them and serves, by declared views, each circuit's digest preimage bytes (the wo
 `POOL_KEY_DIGESTS[circuitId]`. The token holds no key code. The views' names and signatures are the build's, pinned
 by its ABI test. A release without the LegoGroth16 option has 19 keys, not 20: circuit 19 has no key and a zero
 digest (ZAP-2 refuses the option there).
-**The slot** (owner 2026-12-06, [CTR-TOK-29](../../decisions.md#CTR-TOK-29)'s Change of that day). "The
+**The slot** (owner 2026-12-06, [CTR-TOK-29](../../contracts/token-wrappers.md#CTR-TOK-29)'s Change of that day). "The
 implementation's verifier references" are the env's dependencies, and the Zether kinds use all four of the old cap.
 The cap `ChainEnvCode.MAX_DEPS` moves from 4 to 5, and the pool verifier set is `deps[ENV_ZETHER_POOL]`, index 4,
 after `ENV_ZETHER_DISCLOSURE` (index 3). The Zether kinds' `validateEnv` accepts four dependencies (a release that

@@ -2041,7 +2041,7 @@ PQZ pool's L2 plan (a sketch of the faces and libraries, then a stop with its nu
 measurement the PQZ overview's §2 asks for before a plan. (2) The `UARegistry` size against the payment KEM record
 (ZAP-54, PQP-80): a sketch is run first for real numbers (branch `registry-size-sketch`); the owner chooses the
 lever on those numbers, and no lever is chosen before. The cap on env dependencies is
-[CTR-TOK-29](#CTR-TOK-29)'s Change of the same day.
+[CTR-TOK-29](contracts/token-wrappers.md#CTR-TOK-29)'s Change of the same day.
 
 <a id="ARCH-POS-32"></a>
 ### ARCH-POS-32 — A round's end-of-round full matrix runs on CI by manual dispatch; the machine runs only what CI lacks
