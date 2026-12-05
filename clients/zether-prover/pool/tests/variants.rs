@@ -748,12 +748,14 @@ fn cheat_tag_flag_detached() {
     });
 }
 
-/// Under `CREATOR` the nullifier is from `ρ`.
+/// Under `CREATOR` the nullifier is from `ρ`: one from `nk` is refused (at the hidden ones `wMemo` keyed by the same
+/// `nk`, the nullifier's secret being one wire).
 #[test]
 fn cheat_nf_from_nk() {
     sat_refused("cheat_nf_from_nk", CREATOR, |id| {
         let mut c = case(id);
         c.pub_.nf = nf_lineage(c.wit.nk, 2, c.pub_.pool_id);
+        c.pub_.wmemo = wmemo(W, c.wit.nk, c.pub_.change_leaf);
         c
     });
 }
