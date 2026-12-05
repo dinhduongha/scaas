@@ -1408,7 +1408,7 @@ KV-1 … KV-5, KV-14). Status: **BUILT on EVM** (`UARegistry` gen 1 and gen 2, p
   `(ua, version)` ([pq-zero-knowledge.md](pq-zero-knowledge.md)). Measured at T51 (history, before the T66b split): deploy gas
   `UARegistryLib` 60.83 M → 63.08 M, `UARegistry` 50.62 M → 53.51 M.
 
-**Change of [CTR-UA-42](#CTR-UA-42) (owner 2026-11-13, three-key model; SPECIFIED):** the records above are the `registry` key
+**Change of [CTR-UA-42](#CTR-UA-42) (owner 2026-11-13, three-key model; BUILT: `UARegistryAuxLib.sol`, `test/ua/PqzScopedKeys.t.sol` `test_class1Key_asClass2_refused`, `test_class2Key_asClass1_refused`):** the records above are the `registry` key
 class ([CTR-PQZ-37](pq-zero-knowledge.md#CTR-PQZ-37)); the per-UA marker `pqzKeyUsed` and `keyOwner` now span the scoped
 records of [CTR-UA-43](#CTR-UA-43) too, so key bytes stored in one class are refused in every other (`UAKeyInUse`).
 
