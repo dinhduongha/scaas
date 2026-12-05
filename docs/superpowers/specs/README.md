@@ -151,8 +151,9 @@ Supplementary notes beside the specs above; plans and scope questions rather tha
 - **L2 contracts.**
   - The pools' L2 plans are unfinished. Before them, one Codex pass on the per-layer L2 specs: Codex has read only
     the earlier single-file pool specs.
-  - Chain families: the pools' contract specs are EVM only. Each other family needs its own spec, or PLANNED with
-    a reason ("one rule on every chain", maximal support). The scope is the owner's question.
+  - Chain families: the pools' contract specs are EVM only; every other family is PLANNED and not surveyed yet. Each
+    family aims at Zether, the PQ kinds, PQZ and both pools ([ARCH-POS-40](../../decisions.md#ARCH-POS-40), owner
+    2026-12-05); a survey per family round decides what fits.
   - Nested `msig` beyond EVM needs a plan.
 - **L3 signers.**
   - The pools' L3 specs cover `ua-rs` only. State whether the other `ua-*` sign pool operations or go through
