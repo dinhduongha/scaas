@@ -1,132 +1,170 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="960" height="650" viewBox="0 0 960 650" role="img" aria-labelledby="t d">
-  <title id="t">Chain families</title>
-  <desc id="d">Six chain families built, two planned (NEAR, Algorand) and TRON planned as an EVM profile; GRAM is the former TON. EVM, in three tiers (networks/evm.md, NET-EVM-20): the SCaaS testnet 22779 is tier 1, it supports Glamsterdam (built, first target); anvil 31337 is a test tool (built, dev only); Hedera 295 to 298 is tier 3, not yet eligible (its code is built behind IS_HEDERA, nothing deployed, own page); BNB Smart Chain 56 and Polygon PoS 137 are tier 2, waiting for a code-size fork; Gnosis 100 (block gas not measured), Celo 42220 and Base 8453 (kinds disabled for block gas) are tier 3; all seeded as draft profiles until the operator gate passes. Cosmos (CosmWasm chains), Soroban (Stellar and Pi Network, not on the mesh), Move (Sui and Aptos), GRAM (blocked for every path except the ERP pull path until the forward-TON cap lands) and Solana are built.</desc>
-  <defs>
-    <style>
-      text { font-family: system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; fill: #1f2328; }
-      .h { font-size: 22px; font-weight: 700; }
-      .sub { font-size: 13px; fill: #57606a; }
-      .tier { font-size: 15px; font-weight: 700; }
-      .tiers { font-size: 12px; fill: #57606a; }
-      .b { font-size: 13.5px; font-weight: 700; }
-      .s { font-size: 11.5px; fill: #424a53; }
-      .grp { font-size: 11px; font-weight: 700; fill: #57606a; letter-spacing: .5px; }
-      .card { fill: #ffffff; }
-      .chip { font-size: 11px; font-weight: 700; }
-    </style>
-  </defs>
-
-  <rect x="0.5" y="0.5" width="959" height="649" rx="16" fill="#f8fafc" stroke="#d0d7de"/>
-  <text class="h" x="24" y="40">Chain families</text>
-  <text class="sub" x="24" y="61">One common model on six built families (NEAR and Algorand planned); each family page states only what differs</text>
-
-  <!-- EVM -->
-  <rect x="16" y="78" width="928" height="232" rx="12" fill="#dbeafe" stroke="#3b82f6"/>
-  <text class="tier" x="30" y="103">EVM</text>
-  <text class="tiers" x="72" y="103">contract-level EIP-712 (ERC20MetaTx) · BUILT on the SCaaS testnet and anvil</text>
-
-  <text class="grp" x="30" y="128">PRIVATE AND TEST</text>
-  <rect class="card" x="30" y="136" width="200" height="72" rx="8" stroke="#3b82f6"/>
-  <text class="b" x="44" y="157">SCaaS testnet 22779</text>
-  <text class="s" x="44" y="175">tier 1: Glamsterdam; free gas</text>
-  <rect x="44" y="183" width="50" height="18" rx="9" fill="#dafbe1"/><text class="chip" x="69" y="196" text-anchor="middle" fill="#1a7f37">BUILT</text>
-  <text class="s" x="102" y="196">first target</text>
-
-  <rect class="card" x="240" y="136" width="200" height="72" rx="8" stroke="#3b82f6"/>
-  <text class="b" x="254" y="157">Anvil 31337</text>
-  <text class="s" x="254" y="175">tests</text>
-  <rect x="254" y="183" width="50" height="18" rx="9" fill="#dafbe1"/><text class="chip" x="279" y="196" text-anchor="middle" fill="#1a7f37">BUILT</text>
-  <text class="s" x="312" y="196">dev only</text>
-
-  <text class="grp" x="464" y="128">EVM CHAIN WITH ITS OWN PAGE</text>
-  <rect class="card" x="464" y="136" width="466" height="72" rx="8" stroke="#3b82f6"/>
-  <text class="b" x="478" y="157">Hedera 295–298: tier 3, not yet eligible</text>
-  <text class="s" x="478" y="175">small gas limit; code behind IS_HEDERA (HIP-632, HTS); nothing deployed</text>
-  <rect x="478" y="183" width="50" height="18" rx="9" fill="#dafbe1"/><text class="chip" x="503" y="196" text-anchor="middle" fill="#1a7f37">BUILT</text>
-
-  <text class="grp" x="30" y="230">PUBLIC: SEEDED DRAFT UNTIL THE OPERATOR GATE PASSES (MEASURED FINALITY, RPC QUORUM, PASSING DEPLOYMENT)</text>
-  <g>
-    <rect class="card" x="30" y="238" width="172" height="60" rx="8" stroke="#3b82f6"/>
-    <text class="b" x="44" y="259">Gnosis 100</text>
-    <text class="s" x="44" y="277">tier 3: not measured</text>
-    <rect x="148" y="266" width="44" height="18" rx="9" fill="#eaeef2"/><text class="chip" x="170" y="279" text-anchor="middle" fill="#57606a">draft</text>
-    <rect class="card" x="210" y="238" width="172" height="60" rx="8" stroke="#3b82f6"/>
-    <text class="b" x="224" y="259">Celo 42220</text>
-    <text class="s" x="224" y="277">tier 3: block 30 M</text>
-    <rect x="328" y="266" width="44" height="18" rx="9" fill="#eaeef2"/><text class="chip" x="350" y="279" text-anchor="middle" fill="#57606a">draft</text>
-    <rect class="card" x="390" y="238" width="172" height="60" rx="8" stroke="#3b82f6"/>
-    <text class="b" x="404" y="259">BNB Smart Chain 56</text>
-    <text class="s" x="404" y="277">tier 2: code size</text>
-    <rect x="508" y="266" width="44" height="18" rx="9" fill="#eaeef2"/><text class="chip" x="530" y="279" text-anchor="middle" fill="#57606a">draft</text>
-    <rect class="card" x="570" y="238" width="172" height="60" rx="8" stroke="#3b82f6"/>
-    <text class="b" x="584" y="259">Polygon PoS 137</text>
-    <text class="s" x="584" y="277">tier 2: code size</text>
-    <rect x="688" y="266" width="44" height="18" rx="9" fill="#eaeef2"/><text class="chip" x="710" y="279" text-anchor="middle" fill="#57606a">draft</text>
-    <rect class="card" x="750" y="238" width="180" height="60" rx="8" stroke="#3b82f6"/>
-    <text class="b" x="764" y="259">Base 8453</text>
-    <text class="s" x="764" y="277">tier 3: block 40 M</text>
-    <rect x="876" y="266" width="44" height="18" rx="9" fill="#eaeef2"/><text class="chip" x="898" y="279" text-anchor="middle" fill="#57606a">draft</text>
-  </g>
-
-  <!-- other families -->
-  <g>
-    <rect x="16" y="326" width="176" height="150" rx="12" fill="#ede9fe" stroke="#7c3aed"/>
-    <text class="tier" x="30" y="352">Cosmos</text>
-    <text class="s" x="30" y="374">CosmWasm chains</text>
-    <text class="s" x="30" y="392">contract-level</text>
-    <text class="s" x="30" y="408">Relay{payload, auth}</text>
-    <rect x="30" y="446" width="50" height="18" rx="9" fill="#dafbe1"/><text class="chip" x="55" y="459" text-anchor="middle" fill="#1a7f37">BUILT</text>
-
-    <rect x="204" y="326" width="176" height="150" rx="12" fill="#ede9fe" stroke="#7c3aed"/>
-    <text class="tier" x="218" y="352">Soroban</text>
-    <text class="s" x="218" y="374">Stellar, Pi Network</text>
-    <text class="s" x="218" y="392">native Soroban</text>
-    <text class="s" x="218" y="408">authorization</text>
-    <rect x="218" y="420" width="88" height="18" rx="9" fill="#eaeef2"/><text class="chip" x="262" y="433" text-anchor="middle" fill="#57606a">not on mesh</text>
-    <rect x="218" y="446" width="50" height="18" rx="9" fill="#dafbe1"/><text class="chip" x="243" y="459" text-anchor="middle" fill="#1a7f37">BUILT</text>
-
-    <rect x="392" y="326" width="176" height="150" rx="12" fill="#ede9fe" stroke="#7c3aed"/>
-    <text class="tier" x="406" y="352">Move</text>
-    <text class="s" x="406" y="374">Sui: shared Account&lt;T&gt;</text>
-    <text class="s" x="406" y="390">per subject</text>
-    <text class="s" x="406" y="408">Aptos: one Account</text>
-    <text class="s" x="406" y="424">object per owner</text>
-    <rect x="406" y="446" width="50" height="18" rx="9" fill="#dafbe1"/><text class="chip" x="431" y="459" text-anchor="middle" fill="#1a7f37">BUILT</text>
-
-    <rect x="580" y="326" width="176" height="150" rx="12" fill="#ede9fe" stroke="#7c3aed"/>
-    <text class="tier" x="594" y="352">GRAM</text><text class="s" x="644" y="352">(formerly TON)</text>
-    <text class="s" x="594" y="374">-239 / -3</text>
-    <text class="s" x="594" y="392">custom jetton wallet</text>
-    <text class="s" x="594" y="408">verifies SignedOp</text>
-    <rect x="594" y="420" width="64" height="18" rx="9" fill="#fff1e5"/><text class="chip" x="626" y="433" text-anchor="middle" fill="#bc4c00">blocked</text>
-    <rect x="594" y="446" width="50" height="18" rx="9" fill="#dafbe1"/><text class="chip" x="619" y="459" text-anchor="middle" fill="#1a7f37">BUILT</text>
-
-    <rect x="768" y="326" width="176" height="150" rx="12" fill="#ede9fe" stroke="#7c3aed"/>
-    <text class="tier" x="782" y="352">Solana</text>
-    <text class="s" x="782" y="374">solana:&lt;genesis hash&gt;</text>
-    <text class="s" x="782" y="392">SmartKeyAccount PDA</text>
-    <text class="s" x="782" y="408">+ LanePda</text>
-    <rect x="782" y="446" width="50" height="18" rx="9" fill="#dafbe1"/><text class="chip" x="807" y="459" text-anchor="middle" fill="#1a7f37">BUILT</text>
-  </g>
-
-  <!-- planned (owner 2026-10-17) -->
-  <rect x="16" y="490" width="928" height="96" rx="12" fill="#ffffff" stroke="#8c959f" stroke-dasharray="6 4"/>
-  <text class="grp" x="30" y="512">PLANNED (OWNER 2026-10-17): NO CODE YET</text>
-  <text class="b" x="30" y="538">TRON (EVM profile)</text>
-  <text class="s" x="30" y="556">the Solidity contracts on TVM; energy /</text>
-  <text class="s" x="30" y="572">bandwidth fees, base58 addresses, TRC-20</text>
-  <text class="b" x="340" y="538">NEAR</text>
-  <text class="s" x="340" y="556">Rust (near-sdk, WASM); NEP-141 token;</text>
-  <text class="s" x="340" y="572">ed25519 / secp256k1 access keys</text>
-  <text class="b" x="650" y="538">Algorand</text>
-  <text class="s" x="650" y="556">Algorand Python / TEAL (AVM); ASA or</text>
-  <text class="s" x="650" y="572">ARC-200 token; ed25519, logic signatures</text>
-
-  <!-- legend -->
-  <rect x="24" y="604" width="50" height="18" rx="9" fill="#dafbe1"/><text class="chip" x="49" y="617" text-anchor="middle" fill="#1a7f37">BUILT</text>
-  <text class="s" x="82" y="617">in code, tested</text>
-  <rect x="184" y="604" width="44" height="18" rx="9" fill="#eaeef2"/><text class="chip" x="206" y="617" text-anchor="middle" fill="#57606a">draft</text>
-  <text class="s" x="236" y="617">seeded chain profile, not yet enabled</text>
-  <rect x="472" y="604" width="64" height="18" rx="9" fill="#fff1e5"/><text class="chip" x="504" y="617" text-anchor="middle" fill="#bc4c00">blocked</text>
-  <text class="s" x="544" y="617">every GRAM path but the ERP pull path, until the forward-TON cap lands</text>
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="1082" viewBox="0 0 960 1082" role="img" aria-labelledby="t d">
+<title id="t">Chain families</title>
+<desc id="d">Chain families in two groups, as in networks/README.md section 1. EVM, by tier (NET-EVM-20; public chain profiles seeded draft). Tier 1, supports Glamsterdam: the SCaaS testnet 22779 (built, first target) and Sepolia 11155111. Tier 2, deploys once the chain raises its code size: Ethereum 1, BNB Smart Chain 56, Polygon PoS 137, Avalanche C-Chain 43114, Linea 59144 and Linea Sepolia 59141, Moonbeam 1284 and Moonbase Alpha 1287, Base Sepolia 84532. Tier 3, not yet eligible: Hoodi, Fuji 43113, Amoy 80002, BSC testnet 97, Polkadot Hub's EVM side 420420419 and Paseo 420420417, Base 8453, Celo 42220 and Celo Sepolia, OP Mainnet 10 and OP Sepolia, Arbitrum One 42161 and Arbitrum Sepolia, Gnosis 100 and Chiado, opBNB 204 and its testnet; and Hedera 295 to 298, drawn apart: not a deployment target while HSCS lacks EIP-2537 (owner 2026-12-05), code built behind IS_HEDERA, nothing deployed. Anvil 31337: built, dev only, no tier. Not yet in a tier: Monad and Sei, planned and not surveyed; Sei's CosmWasm side is linked to the Cosmos family. Non-EVM, one card per family: Soroban (Stellar, Pi Network; not on the mesh), Move (Aptos, Sui), Solana and Cosmos (CosmWasm) built; GRAM (former TON) built but blocked except the ERP pull path; NEAR and Algorand built on branch near-algorand; ICP specified; TRON (TVM), Polkadot's Substrate side (DOT balance read only) and Celestia (not surveyed) planned. A legend gives the status marks and the three tiers.</desc>
+<defs><style>
+text { font-family: system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; fill: #1f2328; }
+.h { font-size: 22px; font-weight: 700; }
+.sub { font-size: 13px; fill: #57606a; }
+.sec { font-size: 17px; font-weight: 700; }
+.tier { font-size: 14px; font-weight: 700; }
+.s { font-size: 12px; fill: #424a53; }
+.grp { font-size: 11px; font-weight: 700; fill: #57606a; letter-spacing: .5px; }
+.b1 { font-size: 12px; font-weight: 700; }
+.b2 { font-size: 12px; }
+.b3 { font-size: 12px; font-style: italic; }
+.n { font-size: 14px; font-weight: 700; }
+.chip { font-size: 11px; font-weight: 700; }
+</style></defs>
+<rect x="0.5" y="0.5" width="959" height="1081" rx="16" fill="#f8fafc" stroke="#d0d7de"/>
+<text class="h" x="24" y="40">Chain families</text>
+<text class="sub" x="24" y="61">Two groups, as in networks/README.md §1: EVM chains by tier (NET-EVM-20), and the non-EVM families</text>
+<rect x="16" y="76" width="928" height="498" rx="12" fill="#eef4ff" stroke="#3b82f6" stroke-width="1.5"/>
+<text class="sec" x="30" y="102">EVM</text>
+<text class="s" x="72" y="102">one contract set: contract-level EIP-712 (ERC20MetaTx), ECDSA / ERC-1271, secp256k1 lanes; public chain profiles seeded draft</text>
+<rect x="30" y="116" width="900" height="70" rx="10" fill="#dbeafe" stroke="#1d4ed8" stroke-width="2"/>
+<text class="tier" x="44" y="140">Tier 1</text>
+<text class="s" x="44" y="158">supports Glamsterdam:</text>
+<text class="s" x="44" y="173">deploys today</text>
+<rect x="200" y="128" width="213" height="26" rx="13" fill="#ffffff" stroke="#1d4ed8"/>
+<text class="b1" x="210" y="145">SCaaS testnet 22779</text>
+<rect x="357" y="132" width="48" height="18" rx="9" fill="#dafbe1"/><text class="chip" x="381" y="145" text-anchor="middle" fill="#1a7f37">BUILT</text>
+<rect x="421" y="128" width="137" height="26" rx="13" fill="#ffffff" stroke="#1d4ed8"/>
+<text class="b1" x="431" y="145">Sepolia 11155111</text>
+<rect x="30" y="196" width="900" height="84" rx="10" fill="#eff6ff" stroke="#60a5fa" stroke-width="1.2"/>
+<text class="tier" x="44" y="220">Tier 2</text>
+<text class="s" x="44" y="238">deploys once the chain</text>
+<text class="s" x="44" y="253">raises its code size</text>
+<rect x="200" y="208" width="87" height="26" rx="13" fill="#ffffff" stroke="#60a5fa"/>
+<text class="b2" x="210" y="225">Ethereum 1</text>
+<rect x="295" y="208" width="141" height="26" rx="13" fill="#ffffff" stroke="#60a5fa"/>
+<text class="b2" x="305" y="225">BNB Smart Chain 56</text>
+<rect x="444" y="208" width="121" height="26" rx="13" fill="#ffffff" stroke="#60a5fa"/>
+<text class="b2" x="454" y="225">Polygon PoS 137</text>
+<rect x="573" y="208" width="175" height="26" rx="13" fill="#ffffff" stroke="#60a5fa"/>
+<text class="b2" x="583" y="225">Avalanche C-Chain 43114</text>
+<rect x="200" y="242" width="242" height="26" rx="13" fill="#ffffff" stroke="#60a5fa"/>
+<text class="b2" x="210" y="259">Linea 59144 · Linea Sepolia 59141</text>
+<rect x="450" y="242" width="255" height="26" rx="13" fill="#ffffff" stroke="#60a5fa"/>
+<text class="b2" x="460" y="259">Moonbeam 1284 · Moonbase Alpha 1287</text>
+<rect x="713" y="242" width="141" height="26" rx="13" fill="#ffffff" stroke="#60a5fa"/>
+<text class="b2" x="723" y="259">Base Sepolia 84532</text>
+<rect x="30" y="290" width="900" height="214" rx="10" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.2" stroke-dasharray="6 4"/>
+<text class="tier" x="44" y="314">Tier 3</text>
+<text class="s" x="44" y="332">not yet eligible</text>
+<rect x="200" y="302" width="54" height="26" rx="13" fill="#ffffff" stroke="#94a3b8" stroke-dasharray="6 4"/>
+<text class="b3" x="210" y="319">Hoodi</text>
+<rect x="262" y="302" width="87" height="26" rx="13" fill="#ffffff" stroke="#94a3b8" stroke-dasharray="6 4"/>
+<text class="b3" x="272" y="319">Fuji 43113</text>
+<rect x="357" y="302" width="87" height="26" rx="13" fill="#ffffff" stroke="#94a3b8" stroke-dasharray="6 4"/>
+<text class="b3" x="367" y="319">Amoy 80002</text>
+<rect x="452" y="302" width="114" height="26" rx="13" fill="#ffffff" stroke="#94a3b8" stroke-dasharray="6 4"/>
+<text class="b3" x="462" y="319">BSC testnet 97</text>
+<rect x="200" y="336" width="363" height="26" rx="13" fill="#ffffff" stroke="#94a3b8" stroke-dasharray="6 4"/>
+<text class="b3" x="210" y="353">Polkadot Hub (EVM side) 420420419 · Paseo 420420417</text>
+<rect x="571" y="336" width="80" height="26" rx="13" fill="#ffffff" stroke="#94a3b8" stroke-dasharray="6 4"/>
+<text class="b3" x="581" y="353">Base 8453</text>
+<rect x="659" y="336" width="248" height="26" rx="13" fill="#ffffff" stroke="#94a3b8" stroke-dasharray="6 4"/>
+<text class="b3" x="669" y="353">Celo 42220 · Celo Sepolia 11142220</text>
+<rect x="200" y="370" width="255" height="26" rx="13" fill="#ffffff" stroke="#94a3b8" stroke-dasharray="6 4"/>
+<text class="b3" x="210" y="387">OP Mainnet 10 · OP Sepolia 11155420</text>
+<rect x="463" y="370" width="316" height="26" rx="13" fill="#ffffff" stroke="#94a3b8" stroke-dasharray="6 4"/>
+<text class="b3" x="473" y="387">Arbitrum One 42161 · Arbitrum Sepolia 421614</text>
+<rect x="200" y="404" width="188" height="26" rx="13" fill="#ffffff" stroke="#94a3b8" stroke-dasharray="6 4"/>
+<text class="b3" x="210" y="421">Gnosis 100 · Chiado 10200</text>
+<rect x="396" y="404" width="222" height="26" rx="13" fill="#ffffff" stroke="#94a3b8" stroke-dasharray="6 4"/>
+<text class="b3" x="406" y="421">opBNB 204 · opBNB testnet 5611</text>
+<rect x="200" y="442" width="718" height="52" rx="8" fill="#fff5f5" stroke="#cf222e" stroke-dasharray="5 3"/>
+<text class="b3" x="214" y="462" font-weight="700">Hedera 295–298</text>
+<rect x="326" y="449" width="168" height="18" rx="9" fill="#ffebe9" stroke="#cf222e"/><text class="chip" x="411" y="462" text-anchor="middle" fill="#cf222e">not a deployment target</text>
+<text class="s" x="501" y="462">while HSCS lacks EIP-2537 (owner 2026-12-05); own page</text>
+<text class="s" x="214" y="482">code BUILT behind IS_HEDERA (HIP-632, HTS); nothing deployed on any Hedera network</text>
+<text class="grp" x="30" y="528">DEV ONLY</text>
+<text class="grp" x="460" y="528">NOT YET IN A TIER (owner 2026-12-05) · SEI ALSO RUNS A COSMWASM SIDE</text>
+<rect x="30" y="536" width="147" height="26" rx="13" fill="#ffffff" stroke="#8c959f"/>
+<text class="b2" x="40" y="553">Anvil 31337</text>
+<rect x="122" y="540" width="48" height="18" rx="9" fill="#dafbe1"/><text class="chip" x="146" y="553" text-anchor="middle" fill="#1a7f37">BUILT</text>
+<text class="s" x="187" y="553">tests, not a tier</text>
+<rect x="460" y="536" width="230" height="26" rx="13" fill="#ffffff" stroke="#d4a72c" stroke-dasharray="4 3"/>
+<text class="b2" x="470" y="553" font-weight="700">Monad · PLANNED</text>
+<rect x="588" y="540" width="95" height="18" rx="9" fill="#fff8c5" stroke="#d4a72c"/><text class="chip" x="635" y="553" text-anchor="middle" fill="#9a6700">not surveyed</text>
+<rect x="700" y="536" width="216" height="26" rx="13" fill="#ffffff" stroke="#d4a72c" stroke-dasharray="4 3"/>
+<text class="b2" x="710" y="553" font-weight="700">Sei · PLANNED</text>
+<rect x="813" y="540" width="95" height="18" rx="9" fill="#fff8c5" stroke="#d4a72c"/><text class="chip" x="861" y="553" text-anchor="middle" fill="#9a6700">not surveyed</text>
+<rect x="16" y="588" width="928" height="368" rx="12" fill="#f6f0ff" stroke="#8250df" stroke-width="1.5"/>
+<text class="sec" x="30" y="614">Non-EVM</text>
+<text class="s" x="112" y="614">one family per card; each family page states only what differs; the status as in §1.2</text>
+<rect x="30" y="630" width="216" height="96" rx="8" fill="#ffffff" stroke="#8250df"/>
+<text class="n" x="42" y="652">Soroban</text>
+<text class="s" x="42" y="670">Stellar, Pi Network</text>
+<text class="s" x="42" y="685">not on the mesh</text>
+<rect x="42" y="700" width="48" height="18" rx="9" fill="#dafbe1"/><text class="chip" x="66" y="713" text-anchor="middle" fill="#1a7f37">BUILT</text>
+<rect x="258" y="630" width="216" height="96" rx="8" fill="#ffffff" stroke="#8250df"/>
+<text class="n" x="270" y="652">Move</text>
+<text class="s" x="270" y="670">Aptos, Sui</text>
+<rect x="270" y="700" width="48" height="18" rx="9" fill="#dafbe1"/><text class="chip" x="294" y="713" text-anchor="middle" fill="#1a7f37">BUILT</text>
+<rect x="486" y="630" width="216" height="96" rx="8" fill="#ffffff" stroke="#8250df"/>
+<text class="n" x="498" y="652">Solana</text>
+<text class="s" x="498" y="670">solana:&lt;genesis hash&gt;</text>
+<rect x="498" y="700" width="48" height="18" rx="9" fill="#dafbe1"/><text class="chip" x="522" y="713" text-anchor="middle" fill="#1a7f37">BUILT</text>
+<rect x="714" y="630" width="216" height="96" rx="8" fill="#ffffff" stroke="#8250df"/>
+<text class="n" x="726" y="652">Cosmos (CosmWasm)</text>
+<text class="s" x="726" y="670">CosmWasm chains;</text>
+<text class="s" x="726" y="685">Sei’s CosmWasm side (linked)</text>
+<rect x="726" y="700" width="48" height="18" rx="9" fill="#dafbe1"/><text class="chip" x="750" y="713" text-anchor="middle" fill="#1a7f37">BUILT</text>
+<rect x="30" y="738" width="216" height="96" rx="8" fill="#ffffff" stroke="#8250df"/>
+<text class="n" x="42" y="760">GRAM (former TON)</text>
+<text class="s" x="42" y="778">blocked except the ERP pull path</text>
+<text class="s" x="42" y="793">until the forward-TON cap lands</text>
+<rect x="42" y="808" width="48" height="18" rx="9" fill="#dafbe1"/><text class="chip" x="66" y="821" text-anchor="middle" fill="#1a7f37">BUILT</text>
+<rect x="96" y="808" width="61" height="18" rx="9" fill="#ffebe9"/><text class="chip" x="126" y="821" text-anchor="middle" fill="#cf222e">blocked</text>
+<rect x="258" y="738" width="216" height="96" rx="8" fill="#ffffff" stroke="#8250df"/>
+<text class="n" x="270" y="760">NEAR</text>
+<text class="s" x="270" y="778">branch near-algorand</text>
+<rect x="270" y="808" width="115" height="18" rx="9" fill="#ffffff" stroke="#1a7f37"/><text class="chip" x="327" y="821" text-anchor="middle" fill="#1a7f37">BUILT on branch</text>
+<rect x="486" y="738" width="216" height="96" rx="8" fill="#ffffff" stroke="#8250df"/>
+<text class="n" x="498" y="760">Algorand</text>
+<text class="s" x="498" y="778">branch near-algorand</text>
+<rect x="498" y="808" width="115" height="18" rx="9" fill="#ffffff" stroke="#1a7f37"/><text class="chip" x="555" y="821" text-anchor="middle" fill="#1a7f37">BUILT on branch</text>
+<rect x="714" y="738" width="216" height="96" rx="8" fill="#ffffff" stroke="#8250df"/>
+<text class="n" x="726" y="760">ICP</text>
+<text class="s" x="726" y="778">nothing built yet</text>
+<rect x="726" y="808" width="74" height="18" rx="9" fill="#ddf4ff"/><text class="chip" x="763" y="821" text-anchor="middle" fill="#0969da">SPECIFIED</text>
+<rect x="30" y="846" width="216" height="96" rx="8" fill="#ffffff" stroke="#8250df" stroke-dasharray="5 3"/>
+<text class="n" x="42" y="868">TRON (TVM)</text>
+<text class="s" x="42" y="886">mainnet, Nile, Shasta; the EVM</text>
+<text class="s" x="42" y="901">Solidity with TVM differences</text>
+<rect x="42" y="916" width="61" height="18" rx="9" fill="#eaeef2"/><text class="chip" x="72" y="929" text-anchor="middle" fill="#57606a">PLANNED</text>
+<rect x="258" y="846" width="216" height="96" rx="8" fill="#ffffff" stroke="#8250df" stroke-dasharray="5 3"/>
+<text class="n" x="270" y="868">Polkadot (Substrate side)</text>
+<text class="s" x="270" y="886">native account only, sr25519;</text>
+<text class="s" x="270" y="901">DOT balance read built</text>
+<rect x="270" y="916" width="61" height="18" rx="9" fill="#eaeef2"/><text class="chip" x="300" y="929" text-anchor="middle" fill="#57606a">PLANNED</text>
+<rect x="486" y="846" width="216" height="96" rx="8" fill="#ffffff" stroke="#8250df" stroke-dasharray="5 3"/>
+<text class="n" x="498" y="868">Celestia</text>
+<text class="s" x="498" y="886">data availability; what SCaaS</text>
+<text class="s" x="498" y="901">runs there is for the survey</text>
+<rect x="498" y="916" width="61" height="18" rx="9" fill="#eaeef2"/><text class="chip" x="528" y="929" text-anchor="middle" fill="#57606a">PLANNED</text>
+<rect x="565" y="916" width="95" height="18" rx="9" fill="#fff8c5" stroke="#d4a72c"/><text class="chip" x="612" y="929" text-anchor="middle" fill="#9a6700">not surveyed</text>
+<text class="grp" x="714" y="858">CARD BORDER</text>
+<rect x="714" y="868" width="28" height="16" rx="4" fill="#ffffff" stroke="#8250df"/><text class="s" x="750" y="880">built or specified</text>
+<rect x="714" y="892" width="28" height="16" rx="4" fill="#ffffff" stroke="#8250df" stroke-dasharray="5 3"/><text class="s" x="750" y="904">planned</text>
+<path d="M808 562 V572 H822 V630" fill="none" stroke="#9a6700" stroke-width="1.5" stroke-dasharray="4 3"/>
+<circle cx="822" cy="630" r="3" fill="#9a6700"/>
+<rect x="16" y="970" width="928" height="96" rx="12" fill="#ffffff" stroke="#d0d7de"/>
+<text class="grp" x="30" y="992">STATUS</text>
+<rect x="110" y="979" width="48" height="18" rx="9" fill="#dafbe1"/><text class="chip" x="134" y="992" text-anchor="middle" fill="#1a7f37">BUILT</text>
+<rect x="168" y="979" width="115" height="18" rx="9" fill="#ffffff" stroke="#1a7f37"/><text class="chip" x="225" y="992" text-anchor="middle" fill="#1a7f37">BUILT on branch</text>
+<rect x="292" y="979" width="74" height="18" rx="9" fill="#ddf4ff"/><text class="chip" x="329" y="992" text-anchor="middle" fill="#0969da">SPECIFIED</text>
+<rect x="377" y="979" width="61" height="18" rx="9" fill="#eaeef2"/><text class="chip" x="407" y="992" text-anchor="middle" fill="#57606a">PLANNED</text>
+<rect x="448" y="979" width="95" height="18" rx="9" fill="#fff8c5" stroke="#d4a72c"/><text class="chip" x="495" y="992" text-anchor="middle" fill="#9a6700">not surveyed</text>
+<rect x="552" y="979" width="168" height="18" rx="9" fill="#ffebe9" stroke="#cf222e"/><text class="chip" x="636" y="992" text-anchor="middle" fill="#cf222e">not a deployment target</text>
+<text class="grp" x="30" y="1026">EVM TIER</text>
+<text class="s" x="30" y="1050">NET-EVM-20: tier 1 in bold, tier 2 plain, tier 3 in italics</text>
+<rect x="110" y="1010" width="232" height="24" rx="12" fill="#dbeafe" stroke="#1d4ed8" stroke-width="2"/>
+<text class="b1" x="120" y="1026">Tier 1 · supports Glamsterdam</text>
+<rect x="352.28" y="1010" width="208" height="24" rx="12" fill="#eff6ff" stroke="#60a5fa" stroke-width="1.2"/>
+<text class="b2" x="362.28" y="1026">Tier 2 · waits for code size</text>
+<rect x="570.44" y="1010" width="188" height="24" rx="12" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.2" stroke-dasharray="6 4"/>
+<text class="b3" x="580.44" y="1026">Tier 3 · not yet eligible</text>
+<text class="s" x="768.44" y="1026">Anvil: dev only, no tier</text>
 </svg>
