@@ -7,7 +7,7 @@ use common::{pool_vectors, J};
 use pqzh_ligero::fq::Fq;
 use pqzh_ligero::pool::{
     capacity, compress, nf_dom, nf_lineage, permute, pool_dom, root_of, sponge, tcompress, zeros,
-    PoolMatrix, Tree, TreeFull, D8, HAS_POOL, TAG_ADDR, TAG_NF_LINEAGE,
+    PoolMatrix, Tree, TreeFull, D8, HAS_POOL, TAG_ADDR, TAG_IVK, TAG_NF_LINEAGE, TAG_SPEND,
 };
 
 fn matrix(m: PoolMatrix) -> &'static str {
@@ -159,22 +159,16 @@ fn tree_full_at_2_pow_32() {
     }
 }
 
-/// Fable re-review R-1: the payer chooses rho; with rho = kappa_3 - kappa_10 the nullifier minus the address is not
-/// the owner's nk (the capacity shifts nk, never rho)
+/// Fable re-review R-1, restated by the overview's §15 (O4): `C_10(ρ, nk)` shifts the owner's `nk` by the capacity,
+/// never the payer's `ρ`: it equals `C(ρ, nk + κ_10)` and differs from the old order `C(nk, ρ + κ_10)`
 #[test]
 fn nf_lineage_shift() {
     for m in [PoolMatrix::Mds, PoolMatrix::P2] {
         let ln = pool_vectors(matrix(m));
         let pool: [Fq; 6] = ln.get("pool").get("dom").fq();
         let ln = ln.get("lineage");
-        let nk: D8 = ln.get("nk").fq();
-        let a = sponge(m, TAG_ADDR, &[Fq::ZERO; 6], &nk);
-        let (ka, k10) = (
-            capacity(m, TAG_ADDR, 8, &[Fq::ZERO; 6]),
-            capacity(m, TAG_NF_LINEAGE, 16, &nf_dom(&pool, 5)),
-        );
-        let rho: D8 = std::array::from_fn(|i| ka[i] - k10[i]);
-        assert_eq!(rho, ln.get("rho").fq::<8>());
+        let (nk, rho): (D8, D8) = (ln.get("nk").fq(), ln.get("rho").fq());
+        let k10 = capacity(m, TAG_NF_LINEAGE, 16, &nf_dom(&pool, 5));
         let nf = nf_lineage(m, &pool, 5, &nk, &rho);
         let shifted: D8 = std::array::from_fn(|i| nk[i] + k10[i]);
         assert_eq!(
@@ -183,8 +177,52 @@ fn nf_lineage_shift() {
             "C_10(rho, nk) = C(rho, nk + kappa)"
         );
         assert_eq!(nf, ln.get("nf").fq::<8>());
-        let diff: D8 = std::array::from_fn(|i| nf[i] - a[i]);
-        assert_ne!(diff, nk, "nf - a = nk would give nk away");
+        let old = compress(m, &nk, &std::array::from_fn(|i| rho[i] + k10[i]));
+        assert_eq!(old, ln.get("nfOldOrder").fq::<8>(), "the row's old order");
+        assert_ne!(nf, old, "the shift on the payer's rho");
+    }
+}
+
+/// PQP-11's key chain (O4): `ak = H_13(ask)` a sponge, `o = C_14(ak, nk)` and `a_k = C_3(o, d_k)` tagged
+/// compressions; the rows found by the constants exist in their mode's section and reproduce
+#[test]
+fn key_chain_tags_have_rows() {
+    for m in [PoolMatrix::Mds, PoolMatrix::P2] {
+        let k = pool_vectors(matrix(m));
+        let sp: Vec<_> = k
+            .get("sponge")
+            .arr()
+            .into_iter()
+            .filter(|r| r.get("tag").u64() == TAG_SPEND)
+            .collect();
+        assert_eq!(sp.len(), 1, "one sponge row of TAG_SPEND");
+        let r = &sp[0];
+        assert_eq!(
+            sponge(m, TAG_SPEND, &r.get("dom").fq(), &r.get("input").fqs()),
+            r.get("output").fq::<8>(),
+            "H_13"
+        );
+        for tag in [TAG_IVK, TAG_ADDR] {
+            let tc: Vec<_> = k
+                .get("tcompress")
+                .arr()
+                .into_iter()
+                .filter(|r| r.get("tag").u64() == tag)
+                .collect();
+            assert_eq!(tc.len(), 1, "one tagged compression row of tag {tag}");
+            let r = &tc[0];
+            assert_eq!(
+                tcompress(
+                    m,
+                    tag,
+                    &r.get("dom").fq(),
+                    &r.get("x").fq(),
+                    &r.get("y").fq()
+                ),
+                r.get("output").fq::<8>(),
+                "C_{tag}"
+            );
+        }
     }
 }
 

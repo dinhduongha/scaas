@@ -3,6 +3,7 @@
 """Tests of the pool hash generator gen_pool_hash.py (PQP-10, PQP-119 row 1; pqz-pool L0 Task 1). UNAUDITED.
 python3 -I pqz-core/params/sets/test_gen_pool_hash.py"""
 
+import functools
 import hashlib
 import importlib.util
 import json
@@ -39,6 +40,12 @@ def read(*p):
 
 def consts(set_name, variant):
     return G.parse_rust(read(HERE, set_name, "rust", f"pool_hash_{variant}.rs"))
+
+
+@functools.lru_cache(maxsize=None)
+def rendered(s):
+    """the generator's outputs of a set, derived afresh (once per run)"""
+    return G.render(s)
 
 
 def digest(c):
@@ -112,7 +119,7 @@ class GenPoolHash(unittest.TestCase):
 
     def test_rows_cross_checked(self):
         for s in POOL_SETS:
-            out = G.render(s)
+            out = rendered(s)
             for v in ("mds", "p2"):
                 kat = json.loads(read(REPO, "smartcontracts", "vectors", "pqz-pool", s, f"hash-{v}.json"))
                 toml = f"pqz-core/params/sets/{s}/set.toml"
@@ -124,8 +131,40 @@ class GenPoolHash(unittest.TestCase):
                 modes = [(r["tag"], "sponge") for r in kat["sponge"]] + [
                     (r["tag"], "tcompress") for r in kat["tcompress"]
                 ]
-                self.assertEqual(sorted(t for t, _ in modes), list(range(1, 13)), f"{s} {v}: tags 1-12, each once")
-                self.assertEqual({t for t, m in modes if m == "tcompress"}, {7, 9, 10, 11, 12})
+                self.assertEqual(sorted(t for t, _ in modes), list(range(1, 15)), f"{s} {v}: tags 1-14, each once")
+                self.assertEqual({t for t, m in modes if m == "tcompress"}, {3, 7, 9, 10, 11, 12, 14})
+                self.assertEqual(
+                    sorted((r["tag"], r["len"]) for r in kat["sponge"]),
+                    [(1, 19), (2, 8), (4, 10), (5, 8), (6, 1), (8, 8), (13, 8)],
+                    f"{s} {v}: the sponge tags and lengths",
+                )
+
+    def rows(self):
+        """the hash rows the generator writes (rendered afresh, so a generator change is seen before --check)"""
+        for s in POOL_SETS:
+            for v in ("mds", "p2"):
+                yield s, v, json.loads(rendered(s)[f"smartcontracts/vectors/pqz-pool/{s}/hash-{v}.json"])
+
+    def test_key_chain_rows_dom_zero(self):
+        """PQP-11's key chain (O4): the rows of tags 13, 14 and 3 have dom six zeros; tag 7's row (control) the pool's pi"""
+        for s, v, kat in self.rows():
+            by = {r["tag"]: r for r in kat["sponge"] + kat["tcompress"]}
+            for tag in (13, 14, 3):
+                self.assertEqual(by[tag]["dom"], [0] * 6, f"{s} {v}: tag {tag}")
+            self.assertEqual(by[7]["dom"], kat["pool"]["dom"], f"{s} {v}: tag 7")
+            self.assertNotEqual(kat["pool"]["dom"], [0] * 6)
+
+    def test_lineage_rows_restated(self):
+        """the overview's §15 restates R-1: no a, no capacityA; nf = C_10(rho, nk) and the old order C_10(nk, rho)
+        recomputed by the generator's Python permutation, and they differ"""
+        for s, v, kat in self.rows():
+            h = G.parse_rust(read(HERE, s, "rust", f"pool_hash_{v}.rs"))
+            ln = kat["lineage"]
+            self.assertNotIn("a", ln)
+            self.assertNotIn("capacityA", ln)
+            self.assertEqual(ln["nf"], G.tcompress(10, ln["dom"], ln["rho"], ln["nk"], h), f"{s} {v}: nf")
+            self.assertEqual(ln["nfOldOrder"], G.tcompress(10, ln["dom"], ln["nk"], ln["rho"], h), f"{s} {v}")
+            self.assertNotEqual(ln["nf"], ln["nfOldOrder"])
 
 
 if __name__ == "__main__":

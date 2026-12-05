@@ -25,6 +25,8 @@ SOL = "smartcontracts/evm/src/pqz/pool/PqzPoolPermMds.sol"
 LANES = "smartcontracts/evm/script/pqz/lanes.sh"
 GS = "pqz-core/params/sets/gen_set.py"
 T4 = "python3 -I pqz-core/params/sets/gen_set.py --all --check"
+# the pool digest row's hash line (Task 4's mutants of it, one at a time)
+LINE = "    return hashlib.sha256(json.dumps(d, sort_keys=True).encode()).hexdigest()"
 POOL = "pqz-core/stmt/src/pool.rs"
 # R-stmt at the design set
 T5 = (
@@ -32,6 +34,10 @@ T5 = (
     " --release --offline -j2 --features set-n2304-kmax4096 pool::"
 )
 
+# Task 7: Ligero generic over the circuit
+LIGF = "pqz-core/pqzh/ligero/src/ligero.rs"
+TRF = "pqz-core/pqzh/ligero/src/transcript.rs"
+T7 = LIG + " --test circuit_generic"
 # Task 6: the canonical decoder (R-stmt at the design set)
 T6 = (
     "CARGO_INCREMENTAL=0 CAPPED_MEM=3G scripts/capped cargo test --manifest-path pqz-core/stmt/Cargo.toml"
@@ -41,6 +47,58 @@ T6 = (
 TR0 = "python3 -I pqz-core/params/sets/test_gen_set.py 'pool:'"
 
 TASKS = {
+    "R1": [
+        (
+            "gen-tag3-sponge",
+            [(GEN, "SPONGE_CASES = [(1, 19), (2, 8), (4, 10),", "SPONGE_CASES = [(1, 19), (2, 8), (3, 8), (4, 10),")],
+            T1,
+            "test_rows_cross_checked",
+        ),
+        (
+            "gen-keychain-dom-pi",
+            [
+                (
+                    GEN,
+                    """        14: ("incoming viewing key o = C_14(ak, nk), no domain (PQP-11's key chain)", [0] * 6, None),""",
+                    """        14: ("incoming viewing key o = C_14(ak, nk), no domain (PQP-11's key chain)", pool, None),""",
+                )
+            ],
+            T1,
+            "test_key_chain_rows_dom_zero",
+        ),
+        (
+            "gen-lineage-old-order",
+            [(GEN, '        "nf": tcompress(10, nf, rho, nk, h),', '        "nf": tcompress(10, nf, nk, rho, h),')],
+            T1,
+            "test_lineage_rows_restated",
+        ),
+        ("hash-tag-ivk-13", [(HASH, "pub const TAG_IVK: u64 = 14;", "pub const TAG_IVK: u64 = 13;")], T2, "key_chain_tags_have_rows"),
+    ],
+    "7": [
+        (
+            "lig-seed-op",
+            [(TRF, "        v.push(op);\n", "        if self == Seed::Pqzh {\n            v.push(op);\n        }\n")],
+            T7,
+            "pool_seed_pinned",
+        ),
+        (
+            "lig-len-check-late",
+            [
+                (
+                    LIGF,
+                    "    if !(1..=p.max_len_rows(c.m)).contains(&proof.len()) {\n        return Ok(Some(Why::Malformed));\n    }\n    let (n, k, ell, m) = (p.n, p.k, p.ell, c.m);",
+                    "    let (n, k, ell, m) = (p.n, p.k, p.ell, c.m);",
+                ),
+                (
+                    LIGF,
+                    "    // linear test: sum over H_k of q = k (q_0 + q_k) = r^T b\n",
+                    "    if !(1..=p.max_len_rows(c.m)).contains(&proof.len()) {\n        return Ok(Some(Why::Malformed));\n    }\n    // linear test: sum over H_k of q = k (q_0 + q_k) = r^T b\n",
+                ),
+            ],
+            T7,
+            "max_len_is_first_check",
+        ),
+    ],
     "6": [
         ("dec-word-le-q", [(POOL, "            if *o >= crate::Q {", "            if *o > crate::Q {")], T6, "refuses_field_word_q"),
         ("dec-skip-token-pad", [(POOL, "    if tw[..12] != [0; 12] {", "    if false {")], T6, "refuses_token_leading_byte"),
@@ -205,6 +263,24 @@ TASKS = {
             ],
             T4,
             "pool_ids_are_labels_keccak",
+        ),
+        (
+            "gen-digest-skip-layout",
+            [(GS, LINE, '    return hashlib.sha256(json.dumps({k: v for k, v in d.items() if k != "layout"}, sort_keys=True).encode()).hexdigest()')],
+            T4,
+            "pool_digest_row_layout_swap",
+        ),
+        (
+            "gen-digest-skip-iv",
+            [(GS, LINE, '    return hashlib.sha256(json.dumps(d | {"hash": {k: v for k, v in d["hash"].items() if k != "IV"}}, sort_keys=True).encode()).hexdigest()')],
+            T4,
+            "pool_digest_row_iv_word",
+        ),
+        (
+            "gen-digest-skip-limits",
+            [(GS, LINE, '    return hashlib.sha256(json.dumps({k: v for k, v in d.items() if k not in ("max_input", "max_proof")}, sort_keys=True).encode()).hexdigest()')],
+            T4,
+            "pool_digest_row_limits",
         ),
     ],
     "5": [

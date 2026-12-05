@@ -54,6 +54,7 @@ pub type St = [Fq; 16];
 pub const TAG_LEAF: u64 = 1;
 /// the `CREATOR` nullifier `H_2(ρ)`
 pub const TAG_NF: u64 = 2;
+/// the address `a_k = C_3(o, d_k)`, a tagged compression, no domain (PQP-11's key chain, O4)
 pub const TAG_ADDR: u64 = 3;
 /// step A's amount commitment `c_w = H_4(w_lo, w_hi, ρ_w)`
 pub const TAG_CW: u64 = 4;
@@ -72,6 +73,10 @@ pub const TAG_NF_LINEAGE: u64 = 10;
 pub const TAG_COMMIT: u64 = 11;
 /// the auditor link's commitment `cl = C_12(ρ_l, (n, 0^7))` (PQP-36)
 pub const TAG_LINK: u64 = 12;
+/// the spend image `ak = H_13(ask)`, a sponge of 8 words, no domain (PQP-11's key chain)
+pub const TAG_SPEND: u64 = 13;
+/// the incoming viewing key `o = C_14(ak, nk)`, a tagged compression, no domain (PQP-11's key chain)
+pub const TAG_IVK: u64 = 14;
 pub const DEPTH: usize = 32;
 /// the longest sponge input (the leaf, 19 words)
 pub const MAX_SPONGE: usize = 19;

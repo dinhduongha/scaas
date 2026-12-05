@@ -54,9 +54,9 @@ LIB = {"mds": "PqzPoolPermMds", "p2": "PqzPoolPermP2"}
 M4 = [[5, 7, 1, 3], [4, 6, 1, 1], [1, 3, 5, 7], [1, 1, 4, 6]]
 # the full rounds ePrint 2026/306 skips through Poseidon2's external layer at t = 16 (about t / 4)
 P2_SKIP = 4
-# PQP-11's tags: sponge 1-6, 8 with their input lengths; tagged compressions 7, 9-12
-SPONGE_CASES = [(1, 19), (2, 8), (3, 8), (4, 10), (5, 8), (6, 1), (8, 8)]
-TCOMPRESS_TAGS = [7, 9, 10, 11, 12]
+# PQP-11's tags (the O4 key chain): sponges 1, 2, 4-6, 8, 13 with their input lengths; tagged compressions 3, 7, 9-12, 14
+SPONGE_CASES = [(1, 19), (2, 8), (4, 10), (5, 8), (6, 1), (8, 8), (13, 8)]
+TCOMPRESS_TAGS = [3, 7, 9, 10, 11, 12, 14]
 TREE_LEAVES = 5
 DEPTH = 32
 # the derivation's field: set by derive() for the functions below it (stream, the matrix checks)
@@ -463,11 +463,11 @@ def rows(h, inputs, matrix):
     uses = {
         1: ("leaf H_1(v_lo, v_hi, beta, label, p)", pool),
         2: ("CREATOR nullifier H_2(rho), leaf index 5 in the domain", nf),
-        3: ("address H_3(nk), no domain", [0] * 6),
         4: ("amount commitment H_4(w_lo, w_hi, rho_w)", pool),
         5: ("association leaf H_5(label)", pool),
         6: ("label H_6(depositNo)", pool),
         8: ("CREATOR chain H_8(rho)", pool),
+        13: ("spend image ak = H_13(ask), no domain (PQP-11's key chain)", [0] * 6),
     }
     sp = []
     for tag, n in SPONGE_CASES:
@@ -487,6 +487,7 @@ def rows(h, inputs, matrix):
         )
     salt = e(b"pool-kat-salt", 2)
     tcs = {
+        3: ("address a_k = C_3(o, d_k), no domain (PQP-11's key chain)", [0] * 6, None),
         7: ("precommitment p = C_7(a, rho)", pool, None),
         9: (
             "CREATOR value pad C_9(rho', nf), the salt in the domain",
@@ -496,6 +497,7 @@ def rows(h, inputs, matrix):
         10: ("LINEAGE nullifier C_10(rho, nk): x = rho, y = nk (the shifted block), leaf index 5", nf, None),
         11: ("step-1 commitment c = C_11(p, (beta = 1, 0^7))", pool, [1] + [0] * 7),
         12: ("the auditor link's commitment cl = C_12(rho_l, (n = 5, 0^7))", pool, [5] + [0] * 7),
+        14: ("incoming viewing key o = C_14(ak, nk), no domain (PQP-11's key chain)", [0] * 6, None),
     }
     tc = []
     for tag in TCOMPRESS_TAGS:
@@ -513,22 +515,21 @@ def rows(h, inputs, matrix):
                 "output": tcompress(tag, dom, v[:8], y, h),
             }
         )
-    # Fable re-review R-1, R-2: the payer's crafted rho = kappa_3 - kappa_10 (nf - a must not be nk), and rho shifted by
-    # the index difference at leaf 6 (must not share the nullifier)
-    nk = e(b"pool-kat-lineage-nk", 8)
+    # Fable re-review R-1, R-2 as the overview's section 15 restates them (O4): nk and rho fixed test words; nf =
+    # C_10(rho, nk) at leaf 5 shifts the owner's nk, the old order C_10(nk, rho) the payer's rho and differs; rho shifted
+    # by the index difference at leaf 6 must not share the nullifier
+    nk, rho = e(b"pool-kat-lineage-nk", 8), e(b"pool-kat-lineage-rho", 8)
     dom2 = add_words(pool, 0, 6, h)
-    cap_a, cap, cap2 = capacity(3, 8, [0] * 6, h), capacity(10, 16, nf, h), capacity(10, 16, dom2, h)
-    rho = [(cap_a[i] - cap[i]) % h["Q"] for i in range(8)]
+    cap, cap2 = capacity(10, 16, nf, h), capacity(10, 16, dom2, h)
     rho2 = add_words(rho, 2, -1, h)
     lineage = {
-        "use": "R-1: nf - a != nk for the crafted rho; R-2: nf != nf2",
+        "use": "R-1: C_10(rho, nk) shifts nk, never rho: nf != nfOldOrder; R-2: nf != nf2",
         "nk": nk,
-        "a": sponge(3, [0] * 6, nk, h),
-        "capacityA": cap_a,
         "rho": rho,
         "dom": nf,
         "capacity": cap,
         "nf": tcompress(10, nf, rho, nk, h),
+        "nfOldOrder": tcompress(10, nf, nk, rho, h),
         "rho2": rho2,
         "dom2": dom2,
         "capacity2": cap2,
@@ -600,16 +601,15 @@ def check_rows(h, kat):
     if [r["tag"] for r in kat["tcompress"]] != TCOMPRESS_TAGS:
         bad.append(f"tagged compression tags, want {TCOMPRESS_TAGS}")
     ln = kat["lineage"]
-    a = sponge(3, [0] * 6, ln["nk"], h)
     if (
-        ln["capacityA"] != capacity(3, 8, [0] * 6, h)
+        "a" in ln
+        or "capacityA" in ln
         or [ln["capacity"], ln["capacity2"]] != [capacity(10, 16, ln["dom"], h), capacity(10, 16, ln["dom2"], h)]
-        or ln["a"] != a
-        or ln["rho"] != [(ln["capacityA"][i] - ln["capacity"][i]) % q for i in range(8)]
         or ln["rho2"] != add_words(ln["rho"], 2, -1, h)
         or ln["nf"] != tcompress(10, ln["dom"], ln["rho"], ln["nk"], h)
+        or ln["nfOldOrder"] != tcompress(10, ln["dom"], ln["nk"], ln["rho"], h)
         or ln["nf2"] != tcompress(10, ln["dom2"], ln["rho2"], ln["nk"], h)
-        or [(ln["nf"][i] - a[i]) % q for i in range(8)] == ln["nk"]
+        or ln["nf"] == ln["nfOldOrder"]
         or ln["nf"] == ln["nf2"]
     ):
         bad.append("lineage row")
