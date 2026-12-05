@@ -249,7 +249,7 @@ each layer clean before the one above it; the rule is [ARCH-POS-22](review.md#AR
 ```mermaid
 flowchart BT
   L0["L0 core math<br/>pqz-core · zether-prover"]
-  L1["L1 verification<br/>precompile (pqz-core/nethermind) · verifier service"]
+  L1["L1 verification<br/>precompile (pqz-core/nethermind) · EIP-2537 for Zether"]
   L2["L2 contracts<br/>EVM and each family"]
   L3["L3 signers<br/>ua-rs and the other ua-*"]
   L4["L4 SDK<br/>scaas-sdk"]
@@ -257,6 +257,7 @@ flowchart BT
   L6["L6 CLI and bindings<br/>scaas-cli · UniFFI · FRB"]
   L7["L7 clients<br/>scaas-app · scaas-tui"]
   N["node (side service)<br/>scaas-node"]
+  V["verifier service (side service)<br/>scaas-pqz-verifier"]
   X["across every layer<br/>vectors + clientkeys · deploy, catalogue, gas rows"]
   L1 --> L0
   L2 --> L1
@@ -267,6 +268,9 @@ flowchart BT
   L7 --> L6
   N -. relays and indexes .-> L2
   L4 -. calls .-> N
+  V -. runs L0 verify .-> L0
+  L2 -. checks its signed verdicts .-> V
+  L4 -. asks for verdicts .-> V
   X -.- L0
   X -.- L2
   X -.- L4
@@ -275,7 +279,7 @@ flowchart BT
 | Layer | What it is | Where | Builds on |
 |---|---|---|---|
 | L0 core math | relations and circuits, statement builders, transcripts, hash constants, parameter sets; prove and verify | `pqz-core` (`pqzl`, `pqzh`, `stmt`, `ffi`, `params/sets`), `clients/zether-prover` | — |
-| L1 verification | where a proof is checked: the chain-side precompile (`PRECOMPILE` mode), the off-chain verifier service (`OFFCHAIN` mode); Zether uses the chain's EIP-2537 precompiles | `pqz-core/nethermind`, `scaas-pqz-verifier` | L0's verify |
+| L1 verification | where a proof is checked on the chain: the precompile (`PRECOMPILE` mode); Zether uses the chain's EIP-2537 precompiles | `pqz-core/nethermind` | L0's verify |
 | L2 contracts | the tokens, registry, governance, DEX — the authority for every rule they enforce | `smartcontracts/evm/`, `smartcontracts/{soroban,solana,near,algorand,move,ton,cosmos}/` | L1 |
 | L3 signers | keys, seeds, typed signing of every entry; `ua-rs` is the one signer from the SDK down | `clients/ua-rs`, `clients/ua-{c,cxx,qt,cs,py,go,dart,dart-frb}` | L2's typed structs |
 | L4 SDK | one call per operation, quotes and gas rows, records, reads over RPC lists | `clients/scaas-sdk`, `clients/scaas-rpc`, `clients/scaas-profile` | L3 |
@@ -283,6 +287,7 @@ flowchart BT
 | L6 CLI and bindings | one CLI command per SDK call; the SDK in every language | `clients/scaas-cli`, the SDK's bindings | L4, L5 |
 | L7 clients | end-user programs | scaas-app, scaas-tui | L6 |
 | node | the open relayer and indexer in front of the contracts | `scaas-node` | L2 (a side service) |
+| verifier service | checks a proof off the chain and signs a verdict the contracts check (`OFFCHAIN` mode); a separate service run outside the stack, like the node ([ARCH-POS-39](decisions.md#ARCH-POS-39)) | `scaas-pqz-verifier` | L0's verify; its verdicts are checked by L2 (a side service) |
 | across every layer | the one source of bytes; how a release ships | `smartcontracts/vectors/` with `clients/clientkeys`; deploy scripts, the factory catalogue, the gas tables | — |
 
 <details>

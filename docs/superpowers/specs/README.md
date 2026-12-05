@@ -41,8 +41,9 @@ The layers are those of [architecture §3.1](../../architecture.md#layers). Each
 bottom-up: a layer is built once the layer below is merged and reviewed clean
 ([ARCH-POS-22](../../review.md#ARCH-POS-22)).
 
-**Side services.** The node and the verifier service are separate services that run outside the layered stack, so
-they sit in their own rows after L7, not in a layer.
+**Side services and the cross-layer rows.** The node and the verifier service are separate services that run outside
+the layered stack, so they sit in their own rows after L7, not in a layer ([ARCH-POS-39](../../decisions.md#ARCH-POS-39)).
+The last rows hold what spans every layer: vectors and `clientkeys`, deploy and the catalogue, gas rows.
 
 **Zether ≠ PQZ.** Each row names one of them. "PQZ tokens" and "Zether tokens" are the core; "PQZ pool" and "Zether
 pool" are the anonymity pools.
@@ -115,7 +116,10 @@ spikes are done: [pqz-anonymity-spike](../plans/2026-11-30-pqz-anonymity-spike.m
 | | PQZ pool and Zether pool | **no spec**: its own round ([ARCH-POS-35](../../decisions.md#ARCH-POS-35)) | **no plan yet** | — | **Not built** |
 | **Verifier service** (side service) | PQZ tokens: the `OFFCHAIN` mode, today's `scaas-pqz-verifier` | [attested-verify](2026-11-06-attested-verify.md) | in [ua-mtx-merge](../plans/2026-11-04-ua-mtx-merge.md) plan (group 3f) | Fable, Codex (2026-11-06) | Built (dev) |
 | | PQZ tokens and PQZ pool: the lean verifier service | [pqz-verifier-service](2026-11-30-pqz-verifier-service.md) | **no plan yet** | Fable (2026-11-30); Fable, Codex R1–R24 (2026-12-01); the lean spec is merged | **Not built** (today's `scaas-pqz-verifier` only) |
-| **Across every layer** | Vectors, `clientkeys`, deploy, catalogue, gas rows | in each spec; the pools' vectors in their overviews | gas rows: [gas-8037](../plans/2026-11-30-gas-8037.md) (done) | — | see [signers-clientkeys](../../clients/signers-clientkeys.md) |
+| **Across every layer** | Vectors and `clientkeys`: the one source of bytes for every language | rules only: [vectors README](../../../smartcontracts/vectors/README.md), [signers-clientkeys](../../clients/signers-clientkeys.md); each spec lists its own vectors | — | — | Built (dev) |
+| | Deploy and the factory catalogue: the same addresses on every chain | [chain-neutral-releases](2026-11-07-chain-neutral-releases.md) | in [ua-mtx-merge](../plans/2026-11-04-ua-mtx-merge.md) plan | see the spec | see the spec |
+| | Gas rows: measured per chain, read by the SDK | **no spec**: the rules sit in each component doc | [gas-8037](../plans/2026-11-30-gas-8037.md) (done) | — | Built (dev) |
+| | One index of the cross-layer rules | **no spec**: proposal S7 below | — | — | — |
 
 **What is missing, in short.** The core L0 index is not on `dev` yet. The pools have no plan above L1 (PQZ) or L0
 (Zether); their L2 plans are unfinished. The pools' L5 to L7 are frames, not reviewed. No pool layer is merged.
@@ -129,10 +133,11 @@ P2 findings sat where no spec said what the code must do. None of these specs is
 |---|---|---|---|---|
 | S1 | Confidential operation lifecycle with a verdict | L4 | A state machine for one operation: prepare, quote, confirm, sign, verdict request, attach, send, resume, resend, hand-off, path change, crash recovery. For each step: what leaves the device, the commitment point, an expired verdict, which payer nonce | About ten P2 findings of the audit came from this gap |
 | S2 | What may leave the device before confirmation | L4 | Widens [CLI-SDK-10](../../clients/scaas-sdk.md#CLI-SDK-10) to the review quote: no request that depends on a decryption result before the holder confirms ([ARCH-POS-13](../../decisions.md#ARCH-POS-13)). A `decisions.md` entry, the owner's ruling | The review quote of a successful preview told an RPC the outcome |
-| S3 | One verdict wire format for the SDK, the node and the verifier service | Verifier service / L4 | One fixture file generated from the service; the SDK and the node read it | The SDK and the reference verifier disagreed on both halves of the exchange |
-| S4 | Refusal parity of the signers | L3 | Every "must refuse" vector row records its expected outcome (for example `Input`), and every signer (`ua-rs`, `clientkeys`, the other `ua-*`) asserts it | The JS and Rust signers diverged three times in one audit |
+| S3 | One verdict wire format for the SDK, the node and the verifier service | Across every layer (verifier service, node, L4) | One fixture file generated from the service; the SDK and the node read it | The SDK and the reference verifier disagreed on both halves of the exchange |
+| S4 | Refusal parity of the signers | Across every layer (vectors, L3) | Every "must refuse" vector row records its expected outcome (for example `Input`), and every signer (`ua-rs`, `clientkeys`, the other `ua-*`) asserts it | The JS and Rust signers diverged three times in one audit |
 | S5 | Core L1 index | L1 | As the core L0 index: the PQZ and ML-DSA precompiles, gas schedules, start-up id checks, each with its rule id, status, code, pins and reviews | The L1 rules are spread over several docs and specs |
 | S6 | Core L2 index | L2 | The same for the PQZ and Zether token contracts. First correct the stale status tags (for example [pq-zero-knowledge](../../contracts/pq-zero-knowledge.md) §9.6) | Reviews and audits of L2 need one entry point |
+| S7 | Cross-layer index | Across every layer | One page for what spans the layers: the vectors (generator, the readers in every language, the expected outcome of each row), `clientkeys`, deploy and the factory catalogue, gas rows; S3 and S4 become sections of it | Today these rules sit in a README, a component doc and each spec |
 
 ### Other gaps, by layer
 
@@ -168,7 +173,7 @@ Supplementary notes beside the specs above; plans and scope questions rather tha
 |---|---|---|
 | 1 | S1 and S2 | The source of most of the audit's P2 findings |
 | 2 | S3 and S4 | One defect class, found several times |
-| 3 | S5 and S6, with the status-tag fixes | An entry point for the next L1 and L2 reviews and audits |
+| 3 | S5, S6 and S7, with the status-tag fixes | An entry point for the next L1 and L2 reviews and audits |
 | 4 | Codex pass on the pools' L2 specs, then the pools' L2 plans | The next step once `core-l0-spec` is on `dev` |
 | 5 | A plan for the lean verifier service | The pools' `OFFCHAIN` L1 needs it |
 | 6 | Pools on the other families, the other `ua-*`, the pools' node spec | Scope for the owner to rule |
@@ -190,7 +195,6 @@ Older plans with no spec in this directory (P0 to P6, UA-1 to UA-5, typed signin
 | [ua-mtx-merge](2026-11-04-ua-mtx-merge.md) | `ua*` / `mtx*` merge: one signed entry per operation, and the base token size for public chains | [ua-mtx-merge](../plans/2026-11-04-ua-mtx-merge.md) |
 | [pay-meta-tax](2026-11-05-pay-meta-tax.md) | Payment metadata, free pay lanes and tax on the regulated kinds (group 3e) | in ua-mtx-merge plan |
 | [regulated-kinds](2026-11-05-regulated-kinds.md) | Regulated token kinds 8–13: one regulated implementation per kind | in ua-mtx-merge plan |
-| [chain-neutral-releases](2026-11-07-chain-neutral-releases.md) | The same factory, release and instance addresses on every chain | in ua-mtx-merge plan |
 | [factory-contract-index](2026-11-07-factory-contract-index.md) | `OpenFactory`: an on-chain index of every contract it creates | in ua-mtx-merge plan |
 | [service-pull](2026-11-09-service-pull.md) | Service pull: the signed, contract-bound pull that replaces `approve` | in ua-mtx-merge plan |
 | [t66b-library-organisation](2026-11-09-t66b-library-organisation.md) | T66b: the library organisation and the 60 M fit (registry pair, body modules) | in ua-mtx-merge plan |
