@@ -33,7 +33,7 @@ def codegen(params_file):
 
 
 def sis(Bv):
-    p = SISParameters(n=int(kmsis) * 64, q=int(q), length_bound=float(Bv), m=int(m1 + m2) * 64, norm=2)
+    p = SISParameters(n=int(kmsis) * 64, q=int(q), length_bound=float(Bv), m=int(m1 + Z + m2) * 64, norm=2)  # PQL-2: the slack columns Z too
     lat = le.SIS.lattice(p, red_cost_model=le.RC.ADPS16)
     return int(lat["beta"]), float(log(lat["rop"], 2)), float(get_delta_msis(Bv, kmsis, d, q))
 

@@ -64,7 +64,7 @@ HEADER = [
     "p",
     "validUntilBlock",
     "auditorOn",
-    "plainUsed",
+    "shieldIn",
     "chainUid",
     "envelopeBinding",
     "salt",
@@ -161,16 +161,18 @@ RETIRED_IDS = {
     "PQZH v1": "0a47a7689250ba178a52ad5972cdd9153358c022cb694c08d2389e82de2fead4",
 }  # .../ligero-fq-r431-.../v1
 # this set's ids of plan 5h Task 8d (PQZL v4, PQZH v2), retired by the R0 review fix (2026-10-25), and of the R0 fix
-# (PQZL v5, PQZH v3), retired by the three-key round (2026-11-13, K3-4b: T-35 / T-36): its labels with /v6 -> /v4, /v5,
-# /v4 -> /v2, /v3
-assert _S["pqzl_label"].endswith("/v6") and (not HAS_PQZH or _S["pqzh_label"].endswith("/v4"))
-assert _S["pqzl_split_label"] == _S["pqzl_label"][:-3] + "/split-v1"
-for _v in ("4", "5"):
+# (PQZL v5, PQZH v3), retired by the three-key round (2026-11-13, K3-4b: T-35 / T-36), and of the three-key round (PQZL
+# v6, split-v1), retired by the header regeneration (owner 2026-12-02): its labels with /v7 -> /v4, /v5, /v6, /split-v1,
+# /v4 -> /v2, /v3 (pqz-vectors retired_ids)
+assert _S["pqzl_label"].endswith("/v7") and (not HAS_PQZH or _S["pqzh_label"].endswith("/v4"))
+assert _S["pqzl_split_label"] == _S["pqzl_label"][:-3] + "/split-v2"
+for _v in ("4", "5", "6"):
     RETIRED_IDS["PQZL v" + _v] = keccak256(_S["pqzl_label"][:-3].encode() + b"/v" + _v.encode()).hex()
-    if HAS_PQZH:
+    if HAS_PQZH and _v != "6":
         RETIRED_IDS["PQZH v" + str(int(_v) - 2)] = keccak256(
             _S["pqzh_label"][:-3].encode() + b"/v" + str(int(_v) - 2).encode()
         ).hex()
+RETIRED_IDS["PQZL split-v1"] = keccak256(_S["pqzl_label"][:-3].encode() + b"/split-v1").hex()
 OP_NAMES = [
     "TRANSFER",
     "BURN",
@@ -779,14 +781,11 @@ def hkdf_expand(prk, info, n):
 
 def memo_stream(key_seed, hw, salt, n):
     """the op 7 memo keystream (P6-ANON §5.4, CTR-PQZ-23): key = HKDF-SHA256(IKM key_seed, no salt, info "PQZ/memo/v1"
-    || chainUid || token (20 bytes) || fromUA || be4(sendCounter) || salt) (32 B); ks = HKDF-Expand-SHA256(key,
-    "PQZ/memo/ks/v1", n). hw: header words by MULTI_HEADER name. None if sendCounter >= 2^32."""
-    ctr = int.from_bytes(hw["sendCounter"], "big")
-    if ctr >= 2**32:
-        return None
+    || chainUid || token (20 bytes) || fromUA || sendCounter || salt) (32 B), sendCounter the 32-byte header word as it
+    stands (owner 2026-12-02); ks = HKDF-Expand-SHA256(key, "PQZ/memo/ks/v1", n). hw: header words by MULTI_HEADER name."""
     prk = hmac.new(bytes(32), key_seed, hashlib.sha256).digest()
     key = hkdf_expand(
-        prk, b"PQZ/memo/v1" + hw["chainUid"] + hw["token"][12:] + hw["fromUA"] + ctr.to_bytes(4, "big") + salt, 32
+        prk, b"PQZ/memo/v1" + hw["chainUid"] + hw["token"][12:] + hw["fromUA"] + hw["sendCounter"] + salt, 32
     )
     return hkdf_expand(key, b"PQZ/memo/ks/v1", n)
 
@@ -805,8 +804,6 @@ def memo_open(key_seed, hw, memo):
     if len(memo) < 58 or (len(memo) - 18) % 40:
         return None
     ks = memo_stream(key_seed, hw, memo[:16], len(memo) - 16)
-    if ks is None:
-        return None
     plain = bytes(x ^ y for x, y in zip(memo[16:], ks))
     if plain[0] > 1 or 18 + 40 * plain[1] != len(memo):
         return None
@@ -816,13 +813,21 @@ def memo_open(key_seed, hw, memo):
 
 
 def bundle(salt16, u, v_t, v_a, to_ua):
-    """R = salt(16) || u || v_t || v_a || toUA(32): 16,688 B, 16,560 B without v_a (CTR-PQZ-23)."""
+    """R = salt(16) || P(u) || P(v_t) || [P(v_a)] || toUA(32), every part in the stored form (CTR-PQZ-23; P46: 13,480 B,
+    13,388 B without v_a at n2304-kmax4096): the preimage of transferCiphertextHash (early audit 2026-12-02 PQH-2)."""
+    assert len(salt16) == 16
+    return salt16 + pack_stored(u) + pack_stored(v_t) + (pack_stored(v_a) if v_a else b"") + word(to_ua)
+
+
+def legacy_bundle(salt16, u, v_t, v_a, to_ua):
+    """The legacy unpacked bundle salt(16) || u || v_t || v_a || toUA(32) (pqz-stmt legacy_parse_bundle): only the base
+    of the legacy opening codec rows of negative.json."""
     assert len(salt16) == 16
     return salt16 + u + v_t + (v_a or b"") + word(to_ua)
 
 
-def opening(bundle_bytes, proof):
-    """abi.encode(bytes bundle, bytes proof)."""
+def legacy_opening(bundle_bytes, proof):
+    """abi.encode(bytes bundle, bytes proof): the legacy opening (CTR-PQZ-14: the opening is the proof alone)."""
 
     def tail(b):
         return word(len(b)) + b + bytes(-len(b) % 32)
@@ -859,7 +864,7 @@ def selftest(log):
     else:
         ok("pqzh_id" not in _S and _S["max_proof_pqzh"] == 0, "no PQZH id at this set (set.json)")
     ok(
-        PQZL_SPLIT_ID.hex() == _S["pqzl_split_id"] and _S["pqzl_split_label"].endswith("/split-v1"),
+        PQZL_SPLIT_ID.hex() == _S["pqzl_split_id"] and _S["pqzl_split_label"].endswith("/split-v2"),
         f"PQZL_SPLIT_ID {_S['pqzl_split_label']} = {PQZL_SPLIT_ID.hex()[:8]}... (set.json)",
     )
     ok(
@@ -867,7 +872,10 @@ def selftest(log):
         and len({PQZL_ID, PQZH_ID, PQZL_SPLIT_ID}) == 3,
         "ids not retired, distinct",
     )
-    ok(len(RETIRED_IDS) == 5 + 2 * HAS_PQZH, f"{len(RETIRED_IDS)} retired ids (PQZL v2 to v5, PQZH v1 to v3)")
+    ok(
+        len(RETIRED_IDS) == 7 + 2 * HAS_PQZH,
+        f"{len(RETIRED_IDS)} retired ids (PQZL v2 to v6 and split-v1, PQZH v1 to v3)",
+    )
     plan = {
         "TRANSFER": "ef22f3d1",
         "BURN": "7383374d",
@@ -1148,12 +1156,14 @@ def selftest(log):
         except ValueError as x:
             ok("counter 64" in str(x), f"{what}: counter 64 error")
     # bundle / opening sizes, entryRef / ctHash / authDigest shapes
+    # the expected lengths from the set's constants (CTR-PQZ-23: 16 + PKP + 2 VP + 32), not from bundle() itself
     bl = (len(bundle(bytes(16), u, vs[0], vs[2], 1)), len(bundle(bytes(16), u, vs[0], None, 1)))
     ok(
-        bl == (_S["lengths"]["bundle"], _S["lengths"]["bundle0"]) and (SET != V3 or bl == (16688, 16560)),
+        bl == (16 + PKP + 2 * VP + 32, 16 + PKP + VP + 32) == (_S["lengths"]["bundle"], _S["lengths"]["bundle0"])
+        and (SET != "n2304-kmax4096" or bl == (13480, 13388)),
         f"bundle {bl[0]:,} / {bl[1]:,} B",
     )
-    o = opening(b"\1" * 33, b"\2" * 5)
+    o = legacy_opening(b"\1" * 33, b"\2" * 5)
     ok(len(o) == 64 + 32 + 64 + 32 + 32 and o[:64] == word(64) + word(160), "opening = abi.encode(bytes, bytes)")
     log(f"     entryRef(22779, 1, token, 2, 0) = {entry_ref(22779, 1, bytes(range(20)), 2, 0).hex()}")
     # u5-2: check_proofs refuses a file whose id is not one of the set's (before any row is read); positive control:
@@ -1620,7 +1630,8 @@ def check_statement(j, d):
             )
             f = parse(1, st)
             b = bundle(h["salt"], f["u"], f["v_t"], f.get("v_a"), h["toUA"])
-            cmp(bad, f"{form} bundle", (r["bundle_bytes"], r["bundle_keccak"]), (len(b), kec(b).hex()))
+            n = 16 + PKP + VP * (2 if f.get("v_a") else 1) + 32
+            cmp(bad, f"{form} bundle", (r["bundle_bytes"], r["bundle_keccak"]), (n, kec(b).hex()))
     return bad
 
 
@@ -1683,8 +1694,10 @@ def check_mdisc(j, d):
             parse(5, s)
             cmp(bad, f"{case} {n} stmt_keccak", r["stmt_keccak"][n], kec(s).hex())
         cmp(bad, f"{case} auth_digest absent", "auth_digest" in r, False)
-    if not any(r["objects"]["window"] for r in j.get("disclosures", [])):
-        bad.append("disclosures: no nonzero window")
+    # core-l0 F-PQP-7: the auditor rows cover every window w < S_AUD (a nonzero one alone left windows untested)
+    wins = sorted({r["objects"]["window"] for r in j.get("disclosures", []) if r["form"] == "DISCLOSE-AUDITOR"})
+    if wins != list(range(S_AUD)):
+        bad.append(f"disclosures: the auditor rows' windows {wins}, not every w < S_AUD = {S_AUD}")
     return bad
 
 
@@ -1694,7 +1707,7 @@ def multi_ids(m):
 
 def multi_build(r):
     """(stmt (PQZL id), witness, memo, header words, enc) of a statement_transfer_multi.json row from its seeds: keys,
-    T, the multi-group Enc, recipientsHash of objects.uas, the memo under memo.key_seed and its memoHash."""
+    T, the multi-group Enc, recipientsHash of objects.uas, the memo under memo.key_seed and its memoHash (with memo.own_tag)."""
 
     def f():
         ob, out = r["objects"], r["objects"]["out"]
@@ -1716,7 +1729,8 @@ def multi_build(r):
         h["recipientsHash"] = recipients_hash(uas)
         hw = {k: word(h.get(k, 0)) for k in MULTI_HEADER}
         mm = memo_seal(bytes.fromhex(r["memo"]["key_seed"]), hw, pk_a is not None, list(zip(amounts, uas)))
-        h["memoHash"] = keccak256(mm)
+        # the contract's _memoHash: keccak256(memo || ownTag) (CTR-PQZ-34; early audit 2026-12-02, Codex PQH-4)
+        h["memoHash"] = keccak256(mm + bytes.fromhex(r["memo"]["own_tag"]))
         st = build_multi(
             h, pk_f, pks, T, e["us"], e["vs"], e["v_f"], pk_a=pk_a, v_as=e["v_as"] if pk_a is not None else None
         )
@@ -1943,11 +1957,6 @@ def check_proofs(j, d):
     cmp(bad, "file name", j["file"], f"proof_{idn}.json")
     if idn == "pqzl":
         cmp(bad, "params", j["params"], {"max_proof": MAX_PROOF[PQZL_ID]})
-    srows = statement_rows(d)
-    tx = bytes.fromhex(srows["TRANSFER"]["stmt"])
-    f = parse(1, tx)
-    h = srows["TRANSFER"]["header"]
-    bnd = bundle(bytes.fromhex(h["salt"]), f["u"], f["v_t"], f["v_a"], bytes.fromhex(h["toUA"]))
     seen, seen_m = [], []
     for r in j["rows"]:
         form = r["form"]
@@ -2007,9 +2016,8 @@ def check_proofs(j, d):
         except Rejected as x:
             bad.append(f"{form}: the honest input is rejected: {x}")
         bad += proof_framing(idn, form, proof, j["params"], r.get("max_proof_len"))
-        if form.startswith("DISCLOSE") and "case" not in r:
-            o = opening(bnd, proof)
-            cmp(bad, f"{form} opening", (r["opening_bytes"], r["opening_keccak"]), (len(o), kec(o).hex()))
+        if "opening_bytes" in r or "opening_keccak" in r:
+            bad.append(f"{form}: an opening row (CTR-PQZ-14: the opening is the proof alone; early audit PQH-2)")
         cmp(bad, f"{form} expect", r["expect"], True)
         if "case" not in r:
             seen.append(form)
@@ -2076,8 +2084,8 @@ def apply_edits(r, stmts, proofs, base=None):
     return b
 
 
-def parse_opening(b):
-    """pqz-stmt parse_opening: the one canonical abi.encode(bytes, bytes) -> (bundle, proof), else Rejected(Opening)."""
+def legacy_parse_opening(b):
+    """pqz-stmt legacy_parse_opening: the one canonical abi.encode(bytes, bytes) -> (bundle, proof), else Rejected(Opening)."""
 
     def w(i):
         if i + 32 > len(b) or int.from_bytes(b[i : i + 32], "big") >= 2**64:
@@ -2196,11 +2204,13 @@ def check_negative(j, d):
             have = {r["name"] for r in j["rows"] if r["id"] == n and r["form"] == "TRANSFER-MULTI" and r["case"] == c}
             if set(want) - have:
                 bad.append(f"{c} {n}: missing rows {sorted(set(want) - have)}")
-    # the disclosure opening codec (pqz-stmt parse_opening)
+    # the legacy disclosure opening codec (pqz-stmt legacy_parse_opening)
     tx = statement_rows(d)["TRANSFER"]
     f = parse(1, bytes.fromhex(tx["stmt"]))
-    bnd = bundle(bytes.fromhex(tx["header"]["salt"]), f["u"], f["v_t"], f["v_a"], bytes.fromhex(tx["header"]["toUA"]))
-    base = opening(bnd, proofs["DISCLOSE-SENDER", "pqzl"])
+    bnd = legacy_bundle(
+        bytes.fromhex(tx["header"]["salt"]), f["u"], f["v_t"], f["v_a"], bytes.fromhex(tx["header"]["toUA"])
+    )
+    base = legacy_opening(bnd, proofs["DISCLOSE-SENDER", "pqzl"])
     for r in j["openings"]:
         b = bytearray(base)
         for e in r["edits"]:
@@ -2212,7 +2222,7 @@ def check_negative(j, d):
                 del b[v:]
                 b += bytes(v - len(b))
         try:
-            got = "ok" if parse_opening(bytes(b)) == (bnd, proofs["DISCLOSE-SENDER", "pqzl"]) else "different"
+            got = "ok" if legacy_parse_opening(bytes(b)) == (bnd, proofs["DISCLOSE-SENDER", "pqzl"]) else "different"
         except Rejected as x:
             got = x.args[0]
         cmp(bad, "opening " + r["name"], r["reason"], got)
@@ -2467,7 +2477,7 @@ def check_bound(bad, j, b):
         proofs_ok(bad, f"bound sender {x['credit']}", x, 1, st)
     nc = j["credits_n"]
     T = ct_add(
-        b"".join(x.to_bytes(8, "big") for x in [(nc * c) % Q for c in dec_coeffs(ct)]), trivial(digits(b["plain_used"]))
+        b"".join(x.to_bytes(8, "big") for x in [(nc * c) % Q for c in dec_coeffs(ct)]), trivial(digits(b["shield_in"]))
     )
     M, tn, val = dec(s, T)
     mx = max(map(abs, tn))
@@ -2522,7 +2532,7 @@ def check_illustrative(bad, j, b):
         keccak256(b"".join(bytes.fromhex(h) for h in b["credits_ct_keccak"])).hex(),
     )
     uT = [(nc * x + y) % Q for x, y in zip(ur, se1)]
-    vT = [(nc * x + DELTA * m) % Q for x, m in zip(v1, digits(b["plain_used"]))]
+    vT = [(nc * x + DELTA * m) % Q for x, m in zip(v1, digits(b["shield_in"]))]
     T = enc_vec(polys(uT)) + enc_poly(vT, 16)
     M, noise, val = dec(s, T)
     mx = max(map(abs, noise))

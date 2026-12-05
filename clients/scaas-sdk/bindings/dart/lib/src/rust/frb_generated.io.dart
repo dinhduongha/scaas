@@ -1316,6 +1316,9 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   WrapToUa dco_decode_box_autoadd_wrap_to_ua(dynamic raw);
 
   @protected
+  ZetherAuditorChoice dco_decode_box_autoadd_zether_auditor_choice(dynamic raw);
+
+  @protected
   ZetherBalanceRequest dco_decode_box_autoadd_zether_balance_request(
     dynamic raw,
   );
@@ -1864,6 +1867,11 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   WebAuthnArgs? dco_decode_opt_box_autoadd_web_authn_args(dynamic raw);
 
   @protected
+  ZetherAuditorChoice? dco_decode_opt_box_autoadd_zether_auditor_choice(
+    dynamic raw,
+  );
+
+  @protected
   Uint8List? dco_decode_opt_list_prim_u_8_strict(dynamic raw);
 
   @protected
@@ -2324,6 +2332,9 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
 
   @protected
   WrapToUa dco_decode_wrap_to_ua(dynamic raw);
+
+  @protected
+  ZetherAuditorChoice dco_decode_zether_auditor_choice(dynamic raw);
 
   @protected
   ZetherBalance dco_decode_zether_balance(dynamic raw);
@@ -3632,6 +3643,11 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   WrapToUa sse_decode_box_autoadd_wrap_to_ua(SseDeserializer deserializer);
 
   @protected
+  ZetherAuditorChoice sse_decode_box_autoadd_zether_auditor_choice(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   ZetherBalanceRequest sse_decode_box_autoadd_zether_balance_request(
     SseDeserializer deserializer,
   );
@@ -4266,6 +4282,11 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   );
 
   @protected
+  ZetherAuditorChoice? sse_decode_opt_box_autoadd_zether_auditor_choice(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   Uint8List? sse_decode_opt_list_prim_u_8_strict(SseDeserializer deserializer);
 
   @protected
@@ -4762,6 +4783,11 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
 
   @protected
   WrapToUa sse_decode_wrap_to_ua(SseDeserializer deserializer);
+
+  @protected
+  ZetherAuditorChoice sse_decode_zether_auditor_choice(
+    SseDeserializer deserializer,
+  );
 
   @protected
   ZetherBalance sse_decode_zether_balance(SseDeserializer deserializer);
@@ -6500,6 +6526,12 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   );
 
   @protected
+  void sse_encode_box_autoadd_zether_auditor_choice(
+    ZetherAuditorChoice self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_box_autoadd_zether_balance_request(
     ZetherBalanceRequest self,
     SseSerializer serializer,
@@ -7288,6 +7320,12 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   );
 
   @protected
+  void sse_encode_opt_box_autoadd_zether_auditor_choice(
+    ZetherAuditorChoice? self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_opt_list_prim_u_8_strict(
     Uint8List? self,
     SseSerializer serializer,
@@ -7913,6 +7951,12 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
 
   @protected
   void sse_encode_wrap_to_ua(WrapToUa self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_zether_auditor_choice(
+    ZetherAuditorChoice self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_zether_balance(ZetherBalance self, SseSerializer serializer);

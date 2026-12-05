@@ -109,9 +109,10 @@ class 1 is byte for byte today's rule. `HKDF-SHA256(ikm = BIP-39 seed, salt = "s
   Only the class-1 key stays chain-independent.
 - An `msig` operator draws each class and version fresh (CLI-SGN-49's rule).
 - Derived only in the key worker; vault leaf `vault:pqz:<class>:<account>:<index>[:<chainUid>[:<token>]]:<v>` (class 2 the chain, class 3 the chain and token).
-- **`ownTag` on an opening token's op 1 covers `u_f`** (review C-1): `HMAC(K, chainUid ‖ token ‖ fromUA ‖ be32(sendCounter) ‖
+- **`ownTag` on an opening token's op 1 covers `u_f`** (review C-1): `HMAC(K, chainUid ‖ token ‖ fromUA ‖ sendCounter(32) ‖
   keccak256(P(u_f) ‖ P(v_f)))`, the ciphertext the holder later decrypts, not the leg's `u`. Burn, refresh and unwrap
-  keep `u′`; with the opening off CTR-PQZ-34 stays as it is. KAT row in `pq_kat.json`.
+  keep `u′`; with the opening off CTR-PQZ-34 stays as it is. KAT row in `pq_kat.json`. (`sendCounter(32)`: the full 32-byte statement word, owner
+  2026-12-02, final, [CTR-PQZ-34's Change](../../decisions.md#ctr-pqz-34--owntag-and-the-key-version-tail-on-every-own-debit-bound-by-memohash); was `be32`.)
 - `seed_enc` (CTR-PQZ-19), the memo key (CTR-PQZ-23) and `ownTag`'s key `K` (CTR-PQZ-34) keep their formulas with
   `pqzKeySeed` = the seed of the token's class and version. They already bind `chainUid` and `token`.
 - A wallet never loads a class-1 or class-2 secret into a code path that handles a class-3 token's ciphertexts (the

@@ -2,13 +2,16 @@
 # SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 # Negative controls of the gate's own scripts (review 3w u3-1, u5-1): each script must exit non-zero when one of its
 # checks fails, and 0 when all pass. ffi/run.sh and fuzz/run.sh run against stub tools (cargo, node, strings, clang,
-# the fuzz binary) in a temporary directory, so nothing is built; pqz_kat.py's file list runs on a temporary file.
+# the fuzz binary) in a temporary directory, so nothing is built; pqz_kat.py's file list runs on a temporary file;
+# params/sets/test_gen_set.py: the set generator's and make.sh's controls on temporary copies (core-l0 T1b; about a
+# minute; needs the vendor/ groups kat and research).
 #   sh pqz-core/gate-controls.sh          -> one line per control; exit 1 if any control gives the wrong status
 # CTL_FFI / CTL_FUZZ: another copy of ffi/run.sh / fuzz/run.sh in the same directory (the mutant run: the scripts
 # before the fix must give BAD lines)
 # Seconds, no build: no scripts/capped needed.
 set -u
 cd "$(dirname "$0")"
+NODE=$(command -v node) # the real one (the controls' PATH has a stub node first)
 T=$(mktemp -d)
 trap 'rm -rf "$T" ffi/target/ctl ffi/target/ctl-wasm build/fuzz-ctl; rm -f ffi/runs/ctl-* fuzz/runs/ctl-*' EXIT
 mkdir -p "$T/bin"
@@ -80,5 +83,27 @@ sys.exit(1 if k.check_files(['$T/verdict.json'], print) else 0)"
 ctl 1 "pqz_kat.py, an unknown extra file" python3 -I -c "import importlib.util as u, sys
 s = u.spec_from_file_location('k', '$V/pqz_kat.py'); k = u.module_from_spec(s); s.loader.exec_module(k)
 sys.exit(1 if k.check_files(['$T/unknown.json'], print) else 0)"
+# replay_wasm.mjs (cx A-7): a vector directory without negative.json, or with no / empty split_rows, is refused by name
+# before any replay (the module path is never read)
+for v in none nofield empty; do
+    mkdir -p "$T/vec-$v"
+    case $v in nofield) echo '{"rows": []}' >"$T/vec-$v/negative.json" ;; empty) echo '{"split_rows": []}' >"$T/vec-$v/negative.json" ;; esac
+    ctl 1 "replay_wasm.mjs, split negatives: $v" sh -c "'$NODE' ffi/vectors/replay_wasm.mjs '$T/no.wasm' '$T/vec-$v' 2>&1 | grep 'no split_rows' >&2 && exit 1; exit 0"
+done
+# wallet-wasm/strip-exports.mjs (cx A-10): the build line names the stripped module's sha256, the digest an application
+# pins; a hand-built module with the wallet's exports and one more (stripped)
+"$NODE" -e '
+const fs = require("node:fs");
+const names = ["input_ptr", "input_cap", "out_ptr", "pk_bytes", "check_recipient", "check_auditor", "public_key", "pqz_precompile"];
+const s = (id, b) => [id, b.length, ...b];
+const str = (x) => [x.length, ...Buffer.from(x)];
+const ex = [names.length + 1, ...str("memory"), 2, 0, ...names.flatMap((n, i) => [...str(n), 0, i])];
+const code = [names.length, ...names.flatMap(() => [2, 0, 0x0b])];
+fs.writeFileSync(process.argv[1], Buffer.from([0, 0x61, 0x73, 0x6d, 1, 0, 0, 0, ...s(1, [1, 0x60, 0, 0]),
+  ...s(3, [names.length, ...names.map(() => 0)]), ...s(5, [1, 0, 1]), ...s(7, ex), ...s(10, code)]));
+' "$T/wallet-in.wasm"
+ctl 0 "strip-exports.mjs, the build line names the module's sha256" sh -c "'$NODE' ffi/wallet-wasm/strip-exports.mjs '$T/wallet-in.wasm' '$T/wallet.wasm' > '$T/strip.out' && cat '$T/strip.out' && grep -qF \"sha256 \$(sha256sum < '$T/wallet.wasm' | cut -c1-64)\" '$T/strip.out'"
+# the set generator, ks_check.py and make.sh (codegen with a docker stub): one line per control inside
+ctl 0 "params/sets/test_gen_set.py, every control sees its failure" python3 -I params/sets/test_gen_set.py
 echo "gate-controls: $([ $bad = 0 ] && echo ok || echo FAIL)"
 exit $bad

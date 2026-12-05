@@ -91,6 +91,9 @@ pub fn a_bytes() -> Option<Vec<u8>> {
 }
 
 pub fn report() -> Option<Report> {
+    // core-l0 F-CPZ-2: every relation's specialised-verifier tables first; a relation whose setup refuses would make
+    // every proof of it the verdict false (`verify_fast`), so it fails the self-test instead
+    crate::pqzl::sv_setup_all().ok()?;
     let a_digest = keccak(&[&a_bytes()?]);
     let key = pqzl::keygen(&SEED_KEY)?;
     let c = pqzl::enc(&[&key.pk], &[digits(MSG_VALUE)], &SEED_ENC)?;

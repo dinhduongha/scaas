@@ -175,6 +175,17 @@ async fn fetch(
     })
 }
 
+/// The token's auditor key from `auditorKey`'s length word and its four data words (`None`: empty); `Argument`: another length.
+fn auditor_key(words: &[W]) -> Result<Option<Vec<u8>>, SdkError> {
+    match words.split_first() {
+        Some((len, _)) if *len == [0; 32] => Ok(None),
+        Some((len, d)) if *len == be(POINT_LEN_WORD) && d.len() == POINT_WORDS as usize => {
+            Ok(Some(d.concat()))
+        }
+        _ => Err(SdkError::Argument),
+    }
+}
+
 /// R6: `rec` is a record of kind `0x0141` whose key pointer holds `0x00 ‖ Y` with `UA(Y) == ua`; its `Y`.
 fn registered(ua: &W, rec: &W, code: &[u8]) -> Result<Vec<u8>, SdkError> {
     let kind = u16::from_be_bytes([rec[30], rec[31]]);
@@ -224,11 +235,7 @@ fn check(
         return Err(SdkError::LegKeyMismatch);
     }
     ys.remove(0);
-    let y_aud = match r.auditor.split_first() {
-        Some((len, _)) if *len == [0; 32] => None,
-        Some((len, d)) if *len == be(POINT_LEN_WORD) => Some(d.concat()),
-        _ => return Err(SdkError::Argument),
-    };
+    let y_aud = auditor_key(&r.auditor)?;
     // the account words; a point's data words only when its length word is set (an empty point has none)
     let mut data = Vec::new();
     for (i, lw) in r.account.iter().take(4).enumerate() {
@@ -334,14 +341,16 @@ fn sample(n: u64, want: u64, r: &[u64]) -> Option<Vec<u64>> {
 /// uniform sample of `want` entries of the registry's `0x0141` list as the token's `ChainEnv` names it (the whole list when
 /// it holds at most `2 * want`), at the chain profile's final block, through the same sources as every read here (R1 to R3). A
 /// fixed set too: the list's length, then the words at [`sample`]'s indexes, chosen by that public length and draws made
-/// before the read, never by a decryption; `want` words read, whatever the list's length (F19). `TokenUncatalogued`: the
-/// token's code is not a clone. Each picked decoy's record and key are then checked by [`zether`] (R6).
+/// before the read, never by a decryption; `want` words read, whatever the list's length (F19). With them, at the same block,
+/// the token's `auditorMode` and auditor key (public words, core-l0 CZT-8: the auditor's UA is kept out of the decoys when the
+/// transfer carries its copies). `TokenUncatalogued`: the token's code is not a clone. Each picked decoy's record and key are
+/// then checked by [`zether`] (R6).
 pub(crate) async fn candidates(
     sdk: &Sdk,
     chain: &str,
     token: &str,
     want: u64,
-) -> Result<Vec<W>, SdkError> {
+) -> Result<Sample, SdkError> {
     let (chain_profile, _, pool) = evm(sdk, chain)?;
     let t = Address::from(addr20(&token.to_ascii_lowercase())?);
     let kind = be(u64::from(ZETHER_UA_KIND));
@@ -356,13 +365,20 @@ pub(crate) async fn candidates(
         .map(|c| u64::from_be_bytes(*c))
         .collect();
     let pool = &pool;
-    let (count, list, r) = (&count, &list, &r);
+    let (modes, aud) = (ns("disclosureMode")?, ns("auditorKey")?);
+    let (count, list, r, modes, aud) = (&count, &list, &r, &modes, &aud);
     let a = pool
         .read_at_block(final_block(&chain_profile), PURPOSE, |at| async move {
             let code = pool.code_at(&at, t).await?;
             let Some((_, env)) = scaas_ua::factory::clone_env(&code) else {
                 return Ok(None);
             };
+            let m = word(pool, &at, t, modes).await?;
+            let mut auditor = vec![word(pool, &at, t, aud).await?];
+            let d = scaas_ua::keccak256(aud);
+            for k in 0..POINT_WORDS {
+                auditor.push(word(pool, &at, t, &add(&d, k)).await?);
+            }
             // the kind's list lives in its home generation (CTR-UA-29; review F2)
             let reg = kind_home(pool, &at, Address::from(env.registry), ZETHER_UA_KIND).await?;
             let n = U256::from_be_bytes(word(pool, &at, reg, count).await?);
@@ -374,18 +390,30 @@ pub(crate) async fn candidates(
             for i in idx {
                 out.push(word(pool, &at, reg, &map_slot(&be(i), list)).await?);
             }
-            Ok(Some(Ok(out)))
+            Ok(Some(Ok((out, m, auditor))))
         })
         .await?;
     match a.value {
         None => Err(SdkError::TokenUncatalogued),
         Some(Err(_)) => Err(SdkError::Internal),
-        Some(Ok(mut l)) => {
+        Some(Ok((mut l, m, auditor))) => {
             let mut seen = std::collections::HashSet::new();
             l.retain(|u| seen.insert(*u));
-            Ok(l)
+            Ok(Sample {
+                list: l,
+                auditor_mode: u8::try_from(field(&m, "auditorMode")?)
+                    .map_err(|_| SdkError::Internal)?,
+                y_aud: auditor_key(&auditor)?,
+            })
         }
     }
+}
+
+/// [`candidates`]' answer: the sampled `0x0141` entries, and the token's `auditorMode` and auditor key at the same block.
+pub(crate) struct Sample {
+    pub list: Vec<W>,
+    pub auditor_mode: u8,
+    pub y_aud: Option<Vec<u8>>,
 }
 
 #[cfg(test)]

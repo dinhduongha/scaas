@@ -3,6 +3,7 @@
 // exports every `#[no_mangle]` function of the crate graph, so pqz-ffi's C ABI (`pqz_precompile`, `pqz_max_input`: raw
 // caller pointers, review P-E) would be exports of the wallet module too; the loader refuses a module with any other export.
 import { readFileSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
 
 export const WALLET_EXPORTS = [
   "memory",
@@ -12,6 +13,7 @@ export const WALLET_EXPORTS = [
   "pk_bytes",
   "check_recipient",
   "check_auditor",
+  "public_key", // core-l0 F-CPZ-1: the key handle's own PQZ key
 ];
 
 const leb = (b, p) => {
@@ -72,5 +74,8 @@ if (process.argv[1] && import.meta.url.endsWith(process.argv[1].split("/").pop()
     .sort();
   if (names.join() !== [...WALLET_EXPORTS].sort().join()) throw new Error(`exports after the strip: ${names}`);
   writeFileSync(dst, w);
-  console.log(`${dst}: ${w.length} bytes, exports ${names.join(" ")}`);
+  // cx A-10: the digest an application pins (docs/clients/signers-clientkeys.md#pqz-wallet-wasm), per set's module
+  console.log(
+    `${dst}: ${w.length} bytes, sha256 ${createHash("sha256").update(w).digest("hex")}, exports ${names.join(" ")}`,
+  );
 }

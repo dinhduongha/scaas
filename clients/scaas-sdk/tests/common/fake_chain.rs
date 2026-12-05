@@ -120,6 +120,15 @@ pub struct Chain {
     pub verdict_fn: Option<VerdictFn>,
     /// a stalled endpoint (user-profiles review C-7, C-8): each JSON-RPC request recorded in `requests`, never answered
     pub stall: bool,
+    /// a word that changes between two reads (core-l0 cx F-3): `((contract, slot), n, word)`, the first `n` reads of the word
+    /// answer `storage`'s, every later one `word` (lower case, as `storage`)
+    pub storage_after: Vec<((String, String), usize, String)>,
+    /// how many times each `(contract, slot)` was read by `eth_getStorageAt`
+    pub storage_reads: HashMap<(String, String), usize>,
+    /// how many `GET /v1/gateway` were answered (core-l0 G-1: a gateway's requests in a trace)
+    pub gateway_gets: usize,
+    /// what `eth_getTransactionCount` answers for every account (0 by default)
+    pub tx_count: u64,
 }
 
 impl Default for Chain {
@@ -173,6 +182,10 @@ impl Default for Chain {
             verdict_bodies: vec![],
             verdict_fn: None,
             stall: false,
+            storage_after: vec![],
+            storage_reads: HashMap::new(),
+            gateway_gets: 0,
+            tx_count: 0,
         }
     }
 }
@@ -252,7 +265,7 @@ fn block(c: &Chain, n: u64) -> Value {
 }
 
 /// The `n`-th item of an RLP list's payload (`raw` after the type byte), as an unsigned integer.
-fn rlp_uint_at(raw: &[u8], n: usize) -> u64 {
+pub fn rlp_uint_at(raw: &[u8], n: usize) -> u64 {
     let len = |b: &[u8], i: usize| -> (usize, usize) {
         let p = b[i];
         match p {
@@ -523,13 +536,22 @@ fn rpc(c: &mut Chain, r: &Value) -> Value {
                     .trim_start_matches("0x")
                     .to_ascii_lowercase()
             );
-            ok(json!(c
+            let key = (who, slot);
+            let n = c.storage_reads.entry(key.clone()).or_default();
+            *n += 1;
+            let n = *n;
+            let after = c
+                .storage_after
+                .iter()
+                .find(|(k, m, _)| *k == key && n > *m)
+                .map(|(_, _, w)| w.clone());
+            ok(json!(after.unwrap_or_else(|| c
                 .storage
-                .get(&(who, slot))
+                .get(&key)
                 .cloned()
-                .unwrap_or_else(|| format!("0x{}", "00".repeat(32)))))
+                .unwrap_or_else(|| format!("0x{}", "00".repeat(32))))))
         }
-        "eth_getTransactionCount" => ok(json!("0x0")),
+        "eth_getTransactionCount" => ok(json!(format!("{:#x}", c.tx_count))),
         "eth_getBalance" => {
             let at = match &p[1] {
                 Value::Object(o) => o
@@ -681,6 +703,7 @@ pub async fn serve(c: Fake) -> String {
                     let (status, out) = {
                         let mut c = c.lock().unwrap();
                         if path.ends_with("/v1/gateway") {
+                            c.gateway_gets += 1;
                             (200, c.gw_info.clone())
                         } else if path.ends_with("/v1/pqz-verdict") {
                             c.verdict_bodies

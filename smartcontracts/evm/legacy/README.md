@@ -455,3 +455,8 @@ Hedera children, `OpenFactoryV2`) and the old `ZetherToken` with `ZetherMetaTx`,
 - `chain-uid-pair/`: the deploy gate of the chain pair (`_requireKindHere`, `kind_check`, the `deploy.sh` kind loop, their
   tests) and the table read by `(chainId, raw genesis)`, retired by the derived `chain_uid` (NET-ALL-22; plan
   2026-12-02-chain-uid-derived T3); not built.
+- `rescue-vault-admin/`: `rescue-vault-init.f687.hex`, the committed RescueVault init code of 2026-11-29 (creation code built
+  with solc 0.8.38 and OpenZeppelin 5.7.0, admin the native UA of `0xAb92b0E9bD2E18F7003c30dAFE93Ef9bc3e1248C`, rescuer the
+  dev EOA; keccak `0xb1b6e85f…3fc663c6`, CREATE2 address `0xf687dc5A3CdA3ac47032AD9DD07730aAeCEa0e73`), before the owner's
+  rebuild of 2026-12-03 with the first admin `0xc2c7d325ab26063a7e6b0385a829b97f92902788` (CTR-GOV-25's Change of
+  2026-12-03; owner: backup, not delete). The SCaaS testnet genesis still carries this vault until its next reset. Not built.

@@ -30899,6 +30899,11 @@ data class ZetherTransfer (
     var `tableBits`: kotlin.UInt?
     , 
     var `boundBits`: kotlin.UInt?
+    , 
+    /**
+     * the auditor choice ([`ZetherAuditorChoice`]; `None`: the token's mode decides)
+     */
+    var `auditor`: ZetherAuditorChoice? = null 
     
 ){
     
@@ -30926,6 +30931,7 @@ public object FfiConverterTypeZetherTransfer: FfiConverterRustBuffer<ZetherTrans
             FfiConverterTypeEnvelope.read(buf),
             FfiConverterOptionalUInt.read(buf),
             FfiConverterOptionalUInt.read(buf),
+            FfiConverterOptionalTypeZetherAuditorChoice.read(buf),
         )
     }
 
@@ -30940,7 +30946,8 @@ public object FfiConverterTypeZetherTransfer: FfiConverterRustBuffer<ZetherTrans
             FfiConverterULong.allocationSize(value.`validUntilBlock`) +
             FfiConverterTypeEnvelope.allocationSize(value.`envelope`) +
             FfiConverterOptionalUInt.allocationSize(value.`tableBits`) +
-            FfiConverterOptionalUInt.allocationSize(value.`boundBits`)
+            FfiConverterOptionalUInt.allocationSize(value.`boundBits`) +
+            FfiConverterOptionalTypeZetherAuditorChoice.allocationSize(value.`auditor`)
     )
 
     override fun write(value: ZetherTransfer, buf: ByteBuffer) {
@@ -30955,6 +30962,7 @@ public object FfiConverterTypeZetherTransfer: FfiConverterRustBuffer<ZetherTrans
             FfiConverterTypeEnvelope.write(value.`envelope`, buf)
             FfiConverterOptionalUInt.write(value.`tableBits`, buf)
             FfiConverterOptionalUInt.write(value.`boundBits`, buf)
+            FfiConverterOptionalTypeZetherAuditorChoice.write(value.`auditor`, buf)
     }
 }
 
@@ -30993,6 +31001,11 @@ data class ZetherTransferMulti (
     var `tableBits`: kotlin.UInt?
     , 
     var `boundBits`: kotlin.UInt?
+    , 
+    /**
+     * the auditor choice ([`ZetherAuditorChoice`]; `None`: the token's mode decides)
+     */
+    var `auditor`: ZetherAuditorChoice? = null 
     
 ){
     
@@ -31022,6 +31035,7 @@ public object FfiConverterTypeZetherTransferMulti: FfiConverterRustBuffer<Zether
             FfiConverterTypeEnvelope.read(buf),
             FfiConverterOptionalUInt.read(buf),
             FfiConverterOptionalUInt.read(buf),
+            FfiConverterOptionalTypeZetherAuditorChoice.read(buf),
         )
     }
 
@@ -31038,7 +31052,8 @@ public object FfiConverterTypeZetherTransferMulti: FfiConverterRustBuffer<Zether
             FfiConverterULong.allocationSize(value.`validUntilBlock`) +
             FfiConverterTypeEnvelope.allocationSize(value.`envelope`) +
             FfiConverterOptionalUInt.allocationSize(value.`tableBits`) +
-            FfiConverterOptionalUInt.allocationSize(value.`boundBits`)
+            FfiConverterOptionalUInt.allocationSize(value.`boundBits`) +
+            FfiConverterOptionalTypeZetherAuditorChoice.allocationSize(value.`auditor`)
     )
 
     override fun write(value: ZetherTransferMulti, buf: ByteBuffer) {
@@ -31055,6 +31070,7 @@ public object FfiConverterTypeZetherTransferMulti: FfiConverterRustBuffer<Zether
             FfiConverterTypeEnvelope.write(value.`envelope`, buf)
             FfiConverterOptionalUInt.write(value.`tableBits`, buf)
             FfiConverterOptionalUInt.write(value.`boundBits`, buf)
+            FfiConverterOptionalTypeZetherAuditorChoice.write(value.`auditor`, buf)
     }
 }
 
@@ -33458,7 +33474,13 @@ enum class InFlight {
      * imported with a profile (user-profiles spec §10.1, CLI-UPR-18): its stored state only, never read on the chain or sent
      * until the user's word, `Op::follow_imported`
      */
-    IMPORTED;
+    IMPORTED,
+    /**
+     * an `OFFCHAIN` PQZ debit signed and written ahead whose verdict is not attached (refused or unreachable, or the payer's
+     * transaction refused at the attach: `Op::refusal` names why; core-l0 G-1): nothing has left the SDK; `resume` or
+     * `resend` asks again, `Op::drop_unsent` ends it
+     */
+    VERDICT_PENDING;
 
     
 
@@ -36657,6 +36679,46 @@ public object FfiConverterTypeUnlock : FfiConverterRustBuffer<Unlock>{
 
 
 
+/**
+ * The sender's auditor choice on a Zether transfer (CTR-ZTH-42's SDK surface; core-l0 CZT-7, ZP-CZT-2): in JSON `"include"`
+ * or `"omit"`. Absent, the token's mode decides: FULL and OPTIONAL include, NONE omits (the bytes of every token before the
+ * field). Given, OPTIONAL follows it (`Omit`: the statement's `Y_a = O`, every `C_aud = O`); `Omit` on FULL and `Include` on
+ * NONE are `Argument` before any proof. The resolved choice is the review field `auditor`.
+ */
+
+enum class ZetherAuditorChoice {
+    
+    INCLUDE,
+    OMIT;
+
+    
+
+
+    companion object
+}
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeZetherAuditorChoice: FfiConverterRustBuffer<ZetherAuditorChoice> {
+    override fun read(buf: ByteBuffer) = try {
+        ZetherAuditorChoice.values()[buf.getInt() - 1]
+    } catch (e: IndexOutOfBoundsException) {
+        throw RuntimeException("invalid enum value, something is very wrong!!", e)
+    }
+
+    override fun allocationSize(value: ZetherAuditorChoice) = 4UL
+
+    override fun write(value: ZetherAuditorChoice, buf: ByteBuffer) {
+        buf.putInt(value.ordinal + 1)
+    }
+}
+
+
+
+
+
 
 /**
  * @suppress
@@ -37643,6 +37705,38 @@ public object FfiConverterOptionalTypeProfileUnlock: FfiConverterRustBuffer<Prof
         } else {
             buf.put(1)
             FfiConverterTypeProfileUnlock.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterOptionalTypeZetherAuditorChoice: FfiConverterRustBuffer<ZetherAuditorChoice?> {
+    override fun read(buf: ByteBuffer): ZetherAuditorChoice? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterTypeZetherAuditorChoice.read(buf)
+    }
+
+    override fun allocationSize(value: ZetherAuditorChoice?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterTypeZetherAuditorChoice.allocationSize(value)
+        }
+    }
+
+    override fun write(value: ZetherAuditorChoice?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterTypeZetherAuditorChoice.write(value, buf)
         }
     }
 }

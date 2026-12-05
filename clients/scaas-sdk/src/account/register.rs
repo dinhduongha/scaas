@@ -1190,6 +1190,7 @@ impl Account {
                     "0".into(),
                     false,
                     Some(fig),
+                    None,
                 )
                 .await
             })
@@ -1299,6 +1300,7 @@ impl Account {
                     unsigned_len: None,
                     ended_at: None,
                     fact: None,
+                    verdict: None,
                     basis: None,
                     message: Value::Null,
                     extra: Value::Null,

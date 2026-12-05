@@ -149,6 +149,8 @@ alloy::sol! {
             external view returns (bytes);
         function proofSystemId() external view returns (bytes32);
         function auditorUA() external view returns (bytes32);
+        // CTR-PQZ-43: the auditor of the entry's epoch (a kind-2 disclosure's key owner, `PqzCore._legOf`)
+        function auditorUAOf(bytes32 entryRef) external view returns (bytes32);
         function pqzVerifyConfig() external view returns (PqzVerifyConfig);
         function pqzEntryBlob(bytes32 entryRef) external view returns (bytes);
     }

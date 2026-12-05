@@ -5090,6 +5090,10 @@ uint64_t Wallet::_uniffi_internal_clone_handle() const {
 
 
 
+
+
+
+
 namespace uniffi {
 
 
@@ -17155,7 +17159,8 @@ ZetherTransfer FfiConverterTypeZetherTransfer::read(RustStream &stream) {
         FfiConverterUInt64::read(stream),
         FfiConverterTypeEnvelope::read(stream),
         FfiConverterOptionalUInt32::read(stream),
-        FfiConverterOptionalUInt32::read(stream)
+        FfiConverterOptionalUInt32::read(stream),
+        FfiConverterOptionalZetherAuditorChoice::read(stream)
     };
 }
 
@@ -17171,6 +17176,7 @@ void FfiConverterTypeZetherTransfer::write(RustStream &stream, const ZetherTrans
     FfiConverterTypeEnvelope::write(stream, val.envelope);
     FfiConverterOptionalUInt32::write(stream, val.table_bits);
     FfiConverterOptionalUInt32::write(stream, val.bound_bits);
+    FfiConverterOptionalZetherAuditorChoice::write(stream, val.auditor);
 }
 
 uint64_t FfiConverterTypeZetherTransfer::allocation_size(const ZetherTransfer &val) {
@@ -17186,7 +17192,8 @@ uint64_t FfiConverterTypeZetherTransfer::allocation_size(const ZetherTransfer &v
         FfiConverterUInt64::allocation_size(val.valid_until_block) +
         FfiConverterTypeEnvelope::allocation_size(val.envelope) +
         FfiConverterOptionalUInt32::allocation_size(val.table_bits) +
-        FfiConverterOptionalUInt32::allocation_size(val.bound_bits);
+        FfiConverterOptionalUInt32::allocation_size(val.bound_bits) +
+        FfiConverterOptionalZetherAuditorChoice::allocation_size(val.auditor);
     
 }
 
@@ -17223,7 +17230,8 @@ ZetherTransferMulti FfiConverterTypeZetherTransferMulti::read(RustStream &stream
         FfiConverterUInt64::read(stream),
         FfiConverterTypeEnvelope::read(stream),
         FfiConverterOptionalUInt32::read(stream),
-        FfiConverterOptionalUInt32::read(stream)
+        FfiConverterOptionalUInt32::read(stream),
+        FfiConverterOptionalZetherAuditorChoice::read(stream)
     };
 }
 
@@ -17241,6 +17249,7 @@ void FfiConverterTypeZetherTransferMulti::write(RustStream &stream, const Zether
     FfiConverterTypeEnvelope::write(stream, val.envelope);
     FfiConverterOptionalUInt32::write(stream, val.table_bits);
     FfiConverterOptionalUInt32::write(stream, val.bound_bits);
+    FfiConverterOptionalZetherAuditorChoice::write(stream, val.auditor);
 }
 
 uint64_t FfiConverterTypeZetherTransferMulti::allocation_size(const ZetherTransferMulti &val) {
@@ -17258,7 +17267,8 @@ uint64_t FfiConverterTypeZetherTransferMulti::allocation_size(const ZetherTransf
         FfiConverterUInt64::allocation_size(val.valid_until_block) +
         FfiConverterTypeEnvelope::allocation_size(val.envelope) +
         FfiConverterOptionalUInt32::allocation_size(val.table_bits) +
-        FfiConverterOptionalUInt32::allocation_size(val.bound_bits);
+        FfiConverterOptionalUInt32::allocation_size(val.bound_bits) +
+        FfiConverterOptionalZetherAuditorChoice::allocation_size(val.auditor);
     
 }
 
@@ -19346,6 +19356,9 @@ InFlight FfiConverterInFlight::read(RustStream &stream) {
     case 10:
         return InFlight::kImported;
         
+    case 11:
+        return InFlight::kVerdictPending;
+        
     default:
         throw std::runtime_error("No matching InFlight variant");
     }
@@ -19392,6 +19405,10 @@ void FfiConverterInFlight::write(RustStream &stream, const InFlight &val) {
         
     case InFlight::kImported:
         stream << static_cast<int32_t>(10);
+        break;
+        
+    case InFlight::kVerdictPending:
+        stream << static_cast<int32_t>(11);
         break;
         
     default:
@@ -21623,6 +21640,62 @@ uint64_t FfiConverterUnlock::allocation_size(const Unlock &val) {
     return size;
 }
 
+
+ZetherAuditorChoice FfiConverterZetherAuditorChoice::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = FfiConverterZetherAuditorChoice::read(stream);
+
+    rustbuffer_free(buf);
+
+    return std::move(ret);
+}
+
+RustBuffer FfiConverterZetherAuditorChoice::lower(const ZetherAuditorChoice &val) {
+    auto buf = rustbuffer_alloc(FfiConverterZetherAuditorChoice::allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    FfiConverterZetherAuditorChoice::write(stream, val);
+
+    return std::move(buf);
+}
+
+ZetherAuditorChoice FfiConverterZetherAuditorChoice::read(RustStream &stream) {
+    int32_t variant;
+    stream >> variant;
+
+    switch (variant) {
+        
+    case 1:
+        return ZetherAuditorChoice::kInclude;
+        
+    case 2:
+        return ZetherAuditorChoice::kOmit;
+        
+    default:
+        throw std::runtime_error("No matching ZetherAuditorChoice variant");
+    }
+}
+
+void FfiConverterZetherAuditorChoice::write(RustStream &stream, const ZetherAuditorChoice &val) {
+    switch (val) {
+        
+    case ZetherAuditorChoice::kInclude:
+        stream << static_cast<int32_t>(1);
+        break;
+        
+    case ZetherAuditorChoice::kOmit:
+        stream << static_cast<int32_t>(2);
+        break;
+        
+    default:
+        throw std::runtime_error("No matching ZetherAuditorChoice variant");
+    }
+}
+
+uint64_t FfiConverterZetherAuditorChoice::allocation_size(const ZetherAuditorChoice &) {
+    return static_cast<uint64_t>(sizeof(int32_t));
+}
+
 std::optional<uint8_t> FfiConverterOptionalUInt8::lift(RustBuffer buf) {
     auto stream = RustStream(&buf);
     auto ret = FfiConverterOptionalUInt8::read(stream);
@@ -23122,6 +23195,53 @@ uint64_t FfiConverterOptionalProfileUnlock::allocation_size(const std::optional<
 
     if (val) {
         ret += FfiConverterProfileUnlock::allocation_size(val.value());
+    }
+
+    return ret;
+}
+
+std::optional<ZetherAuditorChoice> FfiConverterOptionalZetherAuditorChoice::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = FfiConverterOptionalZetherAuditorChoice::read(stream);
+
+    rustbuffer_free(buf);
+
+    return ret;
+}
+
+RustBuffer FfiConverterOptionalZetherAuditorChoice::lower(const std::optional<ZetherAuditorChoice>& val) {
+    auto buf = rustbuffer_alloc(FfiConverterOptionalZetherAuditorChoice::allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    FfiConverterOptionalZetherAuditorChoice::write(stream, val);
+
+    return buf;
+}
+
+std::optional<ZetherAuditorChoice> FfiConverterOptionalZetherAuditorChoice::read(RustStream &stream) {
+    char has_value;
+
+    stream.get(has_value);
+    if (has_value) {
+        return std::make_optional(FfiConverterZetherAuditorChoice::read(stream));
+    } else {
+        return std::nullopt;
+    }
+}
+
+void FfiConverterOptionalZetherAuditorChoice::write(RustStream &stream, const std::optional<ZetherAuditorChoice>& value) {
+    stream.put(static_cast<uint8_t>(!!value));
+
+    if (value) {
+        FfiConverterZetherAuditorChoice::write(stream, value.value());
+    }
+}
+
+uint64_t FfiConverterOptionalZetherAuditorChoice::allocation_size(const std::optional<ZetherAuditorChoice> &val) {
+    uint64_t ret = 1;
+
+    if (val) {
+        ret += FfiConverterZetherAuditorChoice::allocation_size(val.value());
     }
 
     return ret;

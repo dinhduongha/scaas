@@ -2417,7 +2417,8 @@ export function checkOp(
 
 /** Group 3h (pqz-proof-path spec §3.1, PP-3, C4): a holder's tag of its own debit. `K = HKDF-SHA256(ikm = seed32, salt = "", info =
  *  "PQZ/owntag/v1", 32)`, `seed32` the PQZ key seed of the version debited (`pqzKeySeed`); `ownTag = HMAC-SHA256(K, chainUid(32) ‖
- *  token(20) ‖ fromUA(32) ‖ be32(sendCounter) ‖ keccak256(P(u) ‖ P(v_f)))`, `P` the stored packed form and `u` the debit's `u_0`
+ *  token(20) ‖ fromUA(32) ‖ sendCounter(32) ‖ keccak256(P(u) ‖ P(v_f)))`, `sendCounter` the 32-byte statement word as it stands (owner
+ *  2026-12-02: no width conversion, no bound below the word), `P` the stored packed form and `u` the debit's `u_0`
  *  (op 1, op 7) or `u'` (burn, refresh, unwrap), and on a token with the sealed opening op 1's `u_f` (spec K3-2: the ciphertext the
  *  holder later decrypts; `pqzKeyHandle` in src/pqzopen.js checks it before the secret is used); `ctHash` may be given for
  *  `keccak256(P(u) ‖ P(v_f))`. Authorship, not inclusion:
@@ -2425,14 +2426,10 @@ export function checkOp(
  *  and `ownTag` hex; `key` a fresh `Uint8Array`, SECRET (it recognises every own-tag of this seed version, so whoever holds it
  *  links the holder's debits): never log or store it, wipe it (`key.fill(0)`) when done; only the vector generator reads it. */
 export function pqzOwnTag({ seed32, chainUid, token, fromUA, sendCounter, pu, pvf, ctHash }) {
-  const n = BigInt(sendCounter);
-  if (n < 0n || n >= 1n << 32n) refuse("sendCounter: be32, below 2^32");
   const ct = ctHash !== undefined ? asBytes(ctHash) : keccak_256(concatBytes(asBytes(pu), asBytes(pvf)));
   if (fromHex(token).length !== 20 || ct.length !== 32) refuse("token is 20 bytes, the ciphertext hash 32");
   const key = hkdf(sha256, asBytes(seed32), new Uint8Array(0), utf8ToBytes("PQZ/owntag/v1"), 32);
-  const be32 = new Uint8Array(4);
-  new DataView(be32.buffer).setUint32(0, Number(n));
-  const message = concatBytes(bytes32(chainUid), fromHex(token), bytes32(fromUA), be32, ct);
+  const message = concatBytes(bytes32(chainUid), fromHex(token), bytes32(fromUA), word(sendCounter), ct);
   return { key, message: hex(message), ownTag: hex(hmac(sha256, key, message)) };
 }
 

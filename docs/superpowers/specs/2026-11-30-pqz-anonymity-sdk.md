@@ -156,7 +156,7 @@ over the admissible lists (the two maxima may come from different lists) and che
   counts in a step-2 quorum only at `n2048-kmax1024`; at the larger sets a quorum must reach its threshold without it.
   **Transport fit** (Codex R5-5, R6-3; realigned to the lean service, review P-1): before counting a signer (an `msig`
   member, or a single-key verifier), the SDK checks that its configuration names a path to it (an endpoint, or a store
-  it puts requests into, for that chain and verifier or member UA: PQP-97) and that the **outcome that signer returns**
+  it puts requests into (never a disclosure's request, VS-30), for that chain and verifier or member UA: PQP-97) and that the **outcome that signer returns**
   fits VS-34's 64 KiB in an encoding the client can ask in (VS-7: JSON or ABI; every signer takes both). The result
   sized is VS-7's `PqzVerifyResultWire`, unpadded, with no length prefix: for a single-key verifier `outcome =
   "verdict"`, the `pqzVerdict` and its full `UASig` (`pqzVerdictSig`: `keyData`, `signature`, `members`); for an `msig`
@@ -550,6 +550,29 @@ configuration and the signers' keys come from the chain (PQP-97). The node's own
 | R6-2, R7-2, R8-1, R8-2, R9-2, R9-3 | request sizes per path level (256 KiB, 512 KiB) and the per-digest fit before an attachment | withdrawn: no path levels exist (VS-33 dropped; a request within VS-5's `sig_max` is within `body_limit`) |
 | R10-1, R10-2, R10-3 (open) | a carrier's fit refusal repeated by a reused deadline; no signing-list fallback after it; the fresh-digest candidate | closed: the carrier's per-path fit refusal they patched no longer exists |
 
+**Putting an operation on a store for carriers, and carrying one** (owner 2026-12-03 for the flow; SPECIFIED). **The
+client** that puts a debit's request for others to land: for a direct-form operation the request row is enough; for a
+signed-form operation it adds `signedForm` (the envelope and its signature) and signs that envelope over the empty
+`accHint`. A signed-form row without `signedForm` serves only a carrier that already holds the envelope and its
+signature. **A client never puts a disclosure request on a store**; it asks a verifier directly, and only when it
+wants the token's view form on an `OFFCHAIN` token (CTR-PQZ-81); a signer with no direct endpoint in the client's
+configuration gives no disclosure verdict, and the offline check is unaffected. **A carrier** (the holder, a
+verifier, a relayer, a
+third party): (1) reads the request row and recomputes the request's id itself; (2) reads a result for that id under
+the token's current verifier and trusts it only after checking the verdict's signature and shape, its epoch,
+`statementHash` and `proofHash` against the row's statement and proof, and `validUntil`; (3) **a signed form:**
+builds the node job from named fields only (the request's `op.entry`, `op.args`, and for `mtxUnshield` its
+`op.amount` and `op.recipient`, for `mtxUnshieldUnwrap` its `op.unwrap`, which the SDK puts beside `args`; `proof` and `pqzAuth`, `pqz_fee`
+from the statement's fee word, `pqz_verdict` from the result, the row's `signedForm.envelope` and `auth`, `accHint`
+empty: it is signed so) and posts it through a node's ordinary job API
+([NODE-JOB-22](../../node/job-api.md#NODE-JOB-22)), then follows its own job; a `409 DUPLICATE_DIGEST` names the
+`uid` of its own namespace's live job of this operation, which it follows; (4) **a direct form:** no node takes it
+as a job today; the carrier sends the transaction itself, with `accHint` empty or materialised from chain state (no
+signature binds it). The node and the token check everything again, so a wrong row costs the carrier a refusal and
+nothing else; a carrier may post to another node at any time (the nonce lands once, and a job that ends `consumed`
+counts against nobody; nodes compete, and a node whose transaction lands late bears its own gas, NODE-JOB-22).
+The holder need not be online.
+
 <a id="PQP-97"></a>**PQP-97 (was VS-26) — Where a client finds a signer; the reads that choose it.** **Keys come from
 the chain:** the token's `pqzVerifyConfig().verifier` and, for an `msig` verifier, its structure, version and accepted
 slots (`msigOf`, `memberAccepted`), read at one block on the client's RPC list under
@@ -557,7 +580,7 @@ slots (`msigOf`, `memberAccepted`), read at one block on the client's RPC list u
 the client sets it), as §10's admission reads; a read that cannot be made sends nothing (`RECIPIENT_UNVERIFIED`).
 **Paths come from configuration:** per chain and verifier or member UA, the client's configuration names the signer's
 endpoints (the chain profile's verifier list, [CLI-SDK-10](../../clients/scaas-sdk.md#CLI-SDK-10)), asked in order
-with failover, and the stores (VS-36 adapters) it puts requests into; nothing names a path on chain. The verdict needs
+with failover, and the stores (VS-36 adapters) it puts requests into (never a disclosure's request, VS-30); nothing names a path on chain. The verdict needs
 no majority: it is self-authenticating (`requireAuthorized`). The token refuses a verdict of a verifier it no longer
 names, of another epoch or of a changed shape (CTR-PQZ-28, VS-54), so neither the client nor the service pre-checks
 those (VS-18). **A pool wallet never calls a pool statement view** with its own note values: it builds the statement

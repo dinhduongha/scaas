@@ -468,7 +468,8 @@ abstract contract WrappedTokenCore is MetaTokenBase {
         return WrappedLib.$().maxSupply;
     }
 
-    /// @notice `(⌊amount·q⌋, ⌈minted/q⌉)`: clients round `amount` down to `used` so no dust stays in the reserve.
+    /// @notice `(⌊amount·q⌋, ⌈minted/q⌉)`: a wrap pulls `used`, the rest stays with the sender (CTR-TOK-04 Change); when
+    ///         `num` does not divide `minted·den`, less than one raw unit per wrap stays in the reserve.
     ///         Ignores fee-on-transfer (assumes `received == amount`).
     function _previewWrapBody(address u, uint256 amount) internal view returns (uint256 minted, uint256 used) {
         return WrappedLib.previewWrap(u, amount);

@@ -24,6 +24,7 @@ fn detail_of(s: &str) -> InFlight {
         "TxFinalFailed" => InFlight::TxFinalFailed,
         "TxReplaced" => InFlight::TxReplaced,
         "SimRefused" => InFlight::SimRefused,
+        "VerdictPending" => InFlight::VerdictPending,
         _ => InFlight::Signed,
     }
 }
@@ -92,8 +93,10 @@ impl Op {
     /// Why a self-relay's simulation refused the operation (`InFlight { SimRefused }`; the wave-2 fix round's EXTRA (i)): the
     /// endpoint's revert text, the contract's error as the node decodes it (`MissingRole(1, …)`) else its data, or the gas it
     /// needed above the signed limit; at most 512 characters, an endpoint's words (shown, never parsed), cut and stripped of
-    /// control and format characters on read too, whatever the row holds (reviews R2-E-1, R2-F-1, R3-E-1). `None` for an operation never refused
-    /// so (an import's reason is dropped at the import). `Argument`: no such operation.
+    /// control and format characters on read too, whatever the row holds (reviews R2-E-1, R2-F-1, R3-E-1). For an `OFFCHAIN`
+    /// PQZ debit waiting for its verdict (`InFlight { VerdictPending }`, core-l0 G-1): the code of why none is attached
+    /// (`VerdictRefused`, `PreparedStale`, ...). `None` for an operation never refused so (an import's reason is dropped at
+    /// the import). `Argument`: no such operation.
     pub async fn refusal(&self, op: String) -> Result<Option<String>, SdkError> {
         let sdk = self.sdk.clone();
         self.sdk

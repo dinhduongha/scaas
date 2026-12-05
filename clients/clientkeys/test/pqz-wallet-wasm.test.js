@@ -136,8 +136,13 @@ for (const set of SETS) {
   test(`${set}: opening.json's rejects (review 3w-delta U2-2): wasm = the native outcomes the generator recorded`, async () => {
     const w = await loadPqzWallet(bytes);
     const x = C.rows.find((y) => y.auditorOn);
-    assert.ok(K.rejects.length >= 22);
+    assert.ok(K.rejects.length >= 24);
     for (const r of K.rejects) {
+      if (r.field === "auditor.pk") {
+        // a handle row only (F-1): the module takes the PK as a frame field of its length (the raw ABI test)
+        assert.equal(r.recipient, undefined, r.case);
+        continue;
+      }
       const c = structuredClone(x.credit);
       if (r.field === "chainUid")
         c.chainUid = h0(r.value); // T21 L66b: an aad of another chain or key version
@@ -209,7 +214,67 @@ for (const set of SETS) {
     const pf = fields(pc.openKemSeed, pc.credit);
     assert.equal(call("check_recipient", frame(pf)), 1);
     bad(frame(pf.map((g, j) => (j === pf.length - 1 ? Uint8Array.of(1) : g))), "plain: auditorOn = 1, no auditor");
+    // public_key (F-CPZ-1): keygen(seed32).pk in the whole output, the seed wiped; a malformed frame 0 with the output zeros
+    const pkOut = () => hex(view(e.out_ptr(), e.pk_bytes()));
+    const PKZERO = hex(new Uint8Array(e.pk_bytes()));
+    const s54 = new Uint8Array(32).fill(0x54); // cases.rs: pk_t = keygen([0x54; 32]).pk
+    assert.equal(call("public_key", frame([s54])), 1);
+    assert.equal(pkOut(), rc.credit.to.pk, "public_key = the rows' pk_t");
+    assert.ok(zeroIn(), "public_key: the seed is zeroed after the call");
+    for (const [f, why] of [
+      [new Uint8Array(0), "n = 0"],
+      [frame([s54.subarray(0, 31)]), "31-byte seed"],
+      [frame([concatBytes(s54, Uint8Array.of(0))]), "33-byte seed"],
+      [concatBytes(frame([s54]), Uint8Array.of(0)), "a byte after the frame"],
+      [frame([s54, s54]), "two seeds"],
+    ]) {
+      call("public_key", frame([s54]));
+      assert.equal(call("public_key", f), 0, `public_key: ${why}`);
+      assert.equal(pkOut(), PKZERO, `public_key: output cleared: ${why}`);
+      assert.ok(zeroIn(), `public_key: input cleared: ${why}`);
+      n++;
+    }
+    call("public_key", frame([s54]));
+    assert.equal(call("check_recipient", new Uint8Array(0)), 0);
+    assert.equal(pkOut(), PKZERO, "a check after public_key clears the whole output");
     console.log(`# ${set}: ${n} raw malformed frames, one outcome each`);
+  });
+
+  test(`${set}: core-l0 cx F-6: a seed given as hex is decoded into loader-owned bytes, wiped after`, async () => {
+    const w = await loadPqzWallet(bytes);
+    const c0 = C.cases[0];
+    const seed = "0x" + "a5".repeat(32);
+    const okSeed = fromHex(c0.openKemSeed);
+    assert.equal(okSeed.length, 96);
+    // every Uint8Array the loader makes during the calls (a subclass as the global, put back after)
+    const O = globalThis.Uint8Array;
+    const made = [];
+    class Seen extends O {
+      constructor(...a) {
+        super(...a);
+        made.push(this);
+      }
+    }
+    let pk, r;
+    globalThis.Uint8Array = Seen;
+    try {
+      pk = w.publicKey(seed);
+      r = w.checkRecipient(c0.openKemSeed, c0.credit);
+    } finally {
+      globalThis.Uint8Array = O;
+    }
+    assert.equal(pk.length, w.pkBytes, "the key derived");
+    assert.ok(r === null || r.digits, "the check ran");
+    const same = (a, b) => a.length === b.length && a.every((x, i) => x === b[i]);
+    const seed32 = new O(32).fill(0xa5);
+    // positive control: the probe sees the loader's decoded copies (each of the seed's length)
+    assert.ok(made.some((a) => a.length === 32) && made.some((a) => a.length === 96), "the decoded copies seen");
+    assert.equal(made.filter((a) => same(a, seed32)).length, 0, "the decoded PQZ seed is wiped");
+    assert.equal(made.filter((a) => same(a, okSeed)).length, 0, "the decoded opening KEM seed is wiped");
+    // a caller's own bytes stay the caller's: not wiped
+    const own = new O(32).fill(0xa5);
+    w.publicKey(own);
+    assert.ok(same(own, seed32), "a Uint8Array seed is the caller's");
   });
 
   test(`${set}: the loader: malformed inputs give the one outcome, never a throw`, async () => {
@@ -271,7 +336,7 @@ for (const set of SETS) {
     console.log(`# ${set}: ${n} loader negatives, one outcome each`);
   });
 
-  test(`${set}: a trap drops the instance: the next call runs on a fresh one and gives the right outcome`, async () => {
+  test(`${set}: a trap drops the instance and throws (no outcome, PQH-1): the next call runs on a fresh one`, async () => {
     // a correct module cannot be made to trap from outside, so the test wraps the loader's first instance: once armed, its
     // checks throw WebAssembly.RuntimeError and keep throwing (a trapped instance's state is not trusted again)
     const Real = WebAssembly.Instance;
@@ -305,7 +370,11 @@ for (const set of SETS) {
       assert.equal(outcomeR(w.checkRecipient(rc.openKemSeed, rc.credit)), rc.native, "control on the first instance");
       assert.equal(made, 1);
       armed = true;
-      assert.equal(w.checkRecipient(rc.openKemSeed, rc.credit), null, "a trap is the one outcome, no throw");
+      assert.throws(
+        () => w.checkRecipient(rc.openKemSeed, rc.credit),
+        /did not run/,
+        "a trap is no outcome: a throw, never a skip (PQH-1)",
+      );
       assert.ok(trapped);
       armed = false;
       assert.equal(made, 2, "the trapped instance was replaced");
@@ -323,10 +392,99 @@ for (const set of SETS) {
     }
   });
 
-  test(`${set}: pqzKeyHandle.check(credit, wallet): accepted with the module's digits; a planted u* is a skip`, async () => {
+  test(`${set}: code 3 (the check did not run) throws, never a skip or unreadable (PQH-1)`, async () => {
+    const Real = WebAssembly.Instance;
+    let armed = false;
+    WebAssembly.Instance = function (m, imports) {
+      const i = new Real(m, imports);
+      const not =
+        (f) =>
+        (...a) => {
+          const r = f(...a);
+          return armed ? 3 : r;
+        };
+      return {
+        exports: {
+          ...i.exports,
+          check_recipient: not(i.exports.check_recipient),
+          check_auditor: not(i.exports.check_auditor),
+        },
+      };
+    };
+    try {
+      const w = await loadPqzWallet(bytes);
+      const rc = C.cases.find((c) => c.name === "aud recipient control");
+      const ac = C.cases.find((c) => c.name === "aud auditor control");
+      armed = true;
+      assert.throws(() => w.checkRecipient(rc.openKemSeed, rc.credit), /did not run/, "recipient: code 3");
+      assert.throws(() => w.checkAuditor(ac.openKemSeed, ac.credit), /did not run/, "auditor: code 3");
+      armed = false;
+      assert.equal(outcomeR(w.checkRecipient(rc.openKemSeed, rc.credit)), rc.native, "control afterwards");
+      assert.equal(outcomeA(w.checkAuditor(ac.openKemSeed, ac.credit)), ac.native);
+    } finally {
+      WebAssembly.Instance = Real;
+    }
+  });
+
+  test(`${set}: the loader tests the cap on the lengths, before it decodes or copies a field (PQH-6)`, async () => {
+    const w = await loadPqzWallet(bytes);
+    const rc = C.cases.find((c) => c.name === "aud recipient control");
+    const big = 1 << 20; // above every set's input cap
+    const from = Uint8Array.from;
+    let decoded = 0;
+    Uint8Array.from = function (x, ...a) {
+      decoded = Math.max(decoded, x?.length ?? 0);
+      return from.call(this, x, ...a);
+    };
+    try {
+      for (const opening of [`0x${"00".repeat(big)}`, new Uint8Array(big)]) {
+        const x = { ...rc.credit, to: { ...rc.credit.to, opening } };
+        assert.equal(w.checkRecipient(rc.openKemSeed, x), null);
+        assert.deepEqual(w.checkAuditor(rc.openKemSeed, x), { outcome: "unreadable" });
+      }
+    } finally {
+      Uint8Array.from = from;
+    }
+    assert.ok(decoded < big, `a field of ${decoded} bytes was decoded before the cap test`);
+    assert.equal(outcomeR(w.checkRecipient(rc.openKemSeed, rc.credit)), rc.native, "control afterwards");
+  });
+
+  test(`${set}: the loader wipes what it decoded from hex, a seed above all (cx F-6); a caller's bytes stay the caller's`, async () => {
+    const w = await loadPqzWallet(bytes);
+    const rc = C.cases.find((c) => c.name === "aud recipient control");
+    const seed = `0x${"5a".repeat(32)}`;
+    const kemSeed = typeof rc.openKemSeed === "string" ? h0(rc.openKemSeed) : hex(rc.openKemSeed);
+    const want = w.publicKey(fromHex(seed));
+    const from = Uint8Array.from;
+    const made = [];
+    Uint8Array.from = function (...a) {
+      const r = from.apply(this, a);
+      made.push(r);
+      return r;
+    };
+    let pk, o;
+    try {
+      pk = w.publicKey(seed);
+      o = w.checkRecipient(kemSeed, rc.credit);
+    } finally {
+      Uint8Array.from = from;
+    }
+    assert.deepEqual(pk, want, "control: the hex seed gives the key of its bytes");
+    assert.equal(outcomeR(o), rc.native, "control: the hex openKemSeed gives the native outcome");
+    assert.ok(made.length >= 2, `control: the loader decoded through Uint8Array.from (${made.length})`);
+    const left = made.filter((b) => b.some((x) => x !== 0)).map((b) => `${b.length} B`);
+    assert.deepEqual(left, [], "decoded arrays left unwiped");
+    const own = fromHex(seed);
+    w.publicKey(own);
+    assert.equal(hex(own), seed, "a caller's Uint8Array is not wiped by the loader");
+  });
+
+  test(`${set}: pqzKeyHandle.check(credit, wallet): accepted with the module's digits; a planted u* or a neighbour key is a skip`, async () => {
     const w = await loadPqzWallet(bytes);
     const BIP39 = fromHex(h0(K.bip39_seed));
-    const x = C.rows.find((r) => r.auditorOn);
+    // cases.rs `handle`: an audited credit to the BIP-39 seed's own offchain-shared key (owner ruling 2026-12-03, F-CPZ-1)
+    const x = C.handle.find((r) => r.name === "handle");
+    const nb = C.handle.find((r) => r.name === "neighbour");
     const c = x.credit;
     const packBits = fromHex(x.pvt).length / 2;
     const layout = pqzLayout((fromHex(x.pu).length * 8) / packBits, packBits);
@@ -339,13 +497,19 @@ for (const set of SETS) {
         .toString(16)
         .padStart(64, "0");
     const filled = (k, v) => new Uint8Array(k).fill(v);
-    const blob = ({ pu = fromHex(x.pu), oT = fromHex(c.to.opening), oA = fromHex(c.auditor.opening) } = {}) =>
+    const blob = ({
+      pu = fromHex(x.pu),
+      pvt = fromHex(x.pvt),
+      pva = fromHex(x.pva),
+      oT = fromHex(c.to.opening),
+      oA = fromHex(c.auditor.opening),
+    } = {}) =>
       concatBytes(
         Uint8Array.of(0),
         filled(16, 3),
         pu,
-        fromHex(x.pvt),
-        fromHex(x.pva),
+        pvt,
+        pva,
         fromHex(c.to.ua),
         filled(layout.pkp, 4),
         filled(layout.vp, 5),
@@ -361,15 +525,21 @@ for (const set of SETS) {
       index: 5,
       slot: SLOT,
       code,
-      pk: c.to.pk,
       reads: { block: 1, finalized: true, strictMajority: true },
       auditor: { ua: c.auditor.ua, pk: c.auditor.pk, kemPk: c.auditor.kemPk },
       ...more,
     });
-    const want = C.cases.find((y) => y.name === "aud recipient control").native;
+    const want = x.native;
     const ok = h.check(credit(blob()), w);
     assert.ok(ok.accepted, "positive control");
     assert.equal(`accepted:${hex(ok.value.digits)}`, want);
+    // core-l0 cx G-8 (Fable D-3, F-5): the holder's key derived in the module from the PQZ seed is a counted keygen, once
+    // per wallet
+    assert.equal(h.keygens, 1, "the first wallet check: one keygen");
+    assert.ok(h.check(credit(blob()), w).accepted);
+    assert.equal(h.keygens, 1, "the same wallet: the key cached, no keygen");
+    assert.ok(h.check(credit(blob()), await loadPqzWallet(bytes)).accepted);
+    assert.equal(h.keygens, 2, "a second module: its own keygen");
     // a planted u*: the sender seals O_t and O_a over a crafted u; steps 3-4, 8 and 9's opening pass in clientkeys, the
     // module's Enc-expand (step 6) refuses it
     const pu = fromHex(x.pu).slice();
@@ -398,10 +568,66 @@ for (const set of SETS) {
     );
     assert.equal(ran, 1);
     assert.ok(h.check(credit(blob({ pu, oT, oA })), w).skip, "the module skips the planted u*");
-    // the holder's own pk decides step 7: the auditor's pk in its place is a skip
-    assert.ok(h.check(credit(blob(), { pk: c.auditor.pk }), w).skip, "another pk");
+    // F-CPZ-1: the holder's own pk decides step 7, never the caller's: the same leg under the neighbour key
+    // pk' (one lane's low bit) is consistent under pk' (the module given pk' accepts it), and the handle skips it, a pk'
+    // in the credit too
+    const nc = nb.credit;
+    assert.match(nb.native, /^accepted:/, "control: pqz-ffi given pk' accepts the neighbour credit");
+    assert.equal(outcomeR(w.checkRecipient(C.rows[0].openKemSeedT, nc)), nb.native, "the module given pk' accepts it");
+    const nBlob = blob({
+      pu: fromHex(nb.pu),
+      pvt: fromHex(nb.pvt),
+      pva: fromHex(nb.pva),
+      oT: fromHex(nc.to.opening),
+      oA: fromHex(nc.auditor.opening),
+    });
+    assert.ok(h.check(credit(nBlob, { pk: nc.to.pk }), w).skip, "the neighbour key's credit, pk' given");
+    assert.ok(h.check(credit(nBlob), w).skip, "the neighbour key's credit");
+    assert.ok(h.check(credit(blob(), { pk: nc.to.pk }), w).accepted, "a pk in the credit is not read");
     // inputs missing locally are an error before the check, never a skip
-    assert.throws(() => h.check(credit(blob(), { pk: undefined }), w), /PQZ keys of the leg/);
+    assert.throws(
+      () => h.check(credit(blob(), { auditor: { ua: c.auditor.ua, kemPk: c.auditor.kemPk } }), w),
+      /PQZ keys of the leg/,
+    );
+    // CPZ-2: the auditor's kemPk missing, empty, short or of scheme 2 on an audited leg: Input, never a (markable) skip
+    const ak = fromHex(c.auditor.kemPk);
+    for (const [kemPk, why] of [
+      [undefined, "absent"],
+      ["0x", "empty"],
+      [ak.subarray(0, 100), "100 bytes"],
+      [concatBytes(Uint8Array.of(2), ak.subarray(1)), "scheme 2"],
+    ]) {
+      assert.throws(
+        () => h.check(credit(blob(), { auditor: { ua: c.auditor.ua, pk: c.auditor.pk, kemPk } }), w),
+        /Input: the auditor's kemPk/,
+        why,
+      );
+    }
+    // F-1 (core-l0 audit): the auditor's pk "0x", empty, one byte short or long on an audited leg: Input before any
+    // opening, never a skip that pqzMarks could mark (ua-rs: "the auditor's PQZ key length")
+    const ap = fromHex(c.auditor.pk);
+    for (const [pk, why] of [
+      ["0x", "0x"],
+      [new Uint8Array(0), "empty"],
+      [ap.subarray(1), "one byte short"],
+      [concatBytes(ap, Uint8Array.of(0)), "one byte long"],
+    ]) {
+      assert.throws(
+        () => h.check(credit(blob(), { auditor: { ua: c.auditor.ua, pk, kemPk: c.auditor.kemPk } }), w),
+        /Refusing: Input: the PQZ keys of the leg \(auditor\.pk\)/,
+        why,
+      );
+    }
+    // core-l0 A-3: every shared reject row that names the handle's outcome, its auditor key on this audited credit
+    const hr = K.rejects.filter((r) => r.handle !== undefined);
+    assert.ok(hr.length >= 6, "the auditor kemPk and pk rows carry the handle's outcome");
+    for (const r of hr) {
+      assert.equal(r.handle, "Input", r.case);
+      const f = { "auditor.kemPk": "kemPk", "auditor.pk": "pk" }[r.field];
+      assert.ok(f, `${r.case}: ${r.field}`);
+      const auditor = { ua: c.auditor.ua, pk: c.auditor.pk, kemPk: c.auditor.kemPk, [f]: h0(r.value) };
+      assert.throws(() => h.check(credit(blob(), { auditor }), w), /Refusing: Input/, r.case);
+    }
     // a module of another set: refused
     const other = SETS.find((s) => s !== set);
     if (other) {
@@ -413,6 +639,9 @@ for (const set of SETS) {
       pkBytes: w.pkBytes,
       checkRecipient: () => {
         throw new Error("the fake got the seed");
+      },
+      publicKey: () => {
+        throw new Error("the fake got the PQZ seed"); // F-CPZ-1: the key derivation goes to a loaded wallet only
       },
     });
     assert.throws(() => h.check(credit(blob()), fake), TypeError);

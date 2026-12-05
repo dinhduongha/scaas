@@ -84,6 +84,67 @@ public class PqzPrecompileTests
         Assert.That(File.ReadAllText(Repo.Path_("pqz-core", "nethermind", "build-image.sh")), Does.Contain(@"ExpectedLibrarySha256 = ""\([0-9a-f]\{64\}\)"";"));
     }
 
+    private static bool IsReg(ReadOnlySpan<byte> input, string id) =>
+        input.Length > 69 && input[0] == 3 && Convert.ToHexStringLower(input.Slice(37, 32)) == id;
+
+    private static int Answer(Span<byte> output, byte last)
+    {
+        output[..32].Clear();
+        output[31] = last;
+        return PqzNative.Ok;
+    }
+
+    /// <summary>core-l0 CPZ-1: the start-up checks of the library (<see cref="SelfTest.CheckLibrary"/>, the hash check
+    /// bypassed: the expected SHA-256 is the loaded library's own) against stub libraries, the library under test with
+    /// op 3 answered by the stub under the plugin's ids. Only the library itself starts.</summary>
+    [TestCase("library")]
+    [TestCase("pqzl rejects")]
+    [TestCase("pqzl accepts flipped")]
+    [TestCase("pqzl status 4")]
+    [TestCase("pqzh rejects")]
+    public void Startup_binds_the_library_to_the_plugin_ids(string stub)
+    {
+        if (stub.StartsWith("pqzh") && PqzSetIds.PqzhId == "") Assert.Ignore("no PQZH at " + SelfTest.Set);
+        SelfTest.Precompile call = stub switch
+        {
+            "library" => PqzNative.Call,
+            "pqzl rejects" => (i, o) => IsReg(i, PqzSetIds.PqzlId) ? Answer(o, 0) : PqzNative.Call(i, o),
+            "pqzl accepts flipped" => (i, o) => IsReg(i, PqzSetIds.PqzlId) ? Answer(o, 1) : PqzNative.Call(i, o),
+            "pqzl status 4" => (i, o) => IsReg(i, PqzSetIds.PqzlId) ? PqzNative.NodeFault : PqzNative.Call(i, o),
+            "pqzh rejects" => (i, o) => IsReg(i, PqzSetIds.PqzhId) ? Answer(o, 0) : PqzNative.Call(i, o),
+            _ => throw new ArgumentException(stub),
+        };
+        string own = SelfTest.LibrarySha256();
+        if (stub == "library")
+        {
+            Assert.That(SelfTest.CheckLibrary(call, own), Is.EqualTo((own, SelfTest.ExpectedHash)));
+            return;
+        }
+        Exception? e = Assert.Throws<InvalidOperationException>(() => SelfTest.CheckLibrary(call, own), $"stub '{stub}' started");
+        Assert.That(e!.Message, Does.StartWith($"R_REG probe under the plugin's {stub[..4].ToUpperInvariant()} id"));
+    }
+
+    /// <summary>core-l0 CPZ-1: the probe's statement carries the plugin's id, never the one it was given: a library of
+    /// another id (a stub: it accepts the set's vector relabelled to its own id and rejects the plugin's) is refused
+    /// even when the statement handed to the probe carries that other id.</summary>
+    [Test]
+    public void Probe_uses_the_plugin_id_not_the_statement_id()
+    {
+        string other = new('a', 64);
+        byte[] relabelled = (byte[])SelfTest.ProbeStatement.Clone();
+        Convert.FromHexString(other).CopyTo(relabelled, 32);
+        SelfTest.Precompile call = (i, o) =>
+        {
+            if (IsReg(i, PqzSetIds.PqzlId)) return Answer(o, 0);
+            if (!IsReg(i, other)) return PqzNative.Call(i, o);
+            byte[] back = i.ToArray();
+            Convert.FromHexString(PqzSetIds.PqzlId).CopyTo(back, 37);
+            return PqzNative.Call(back, o);
+        };
+        Exception? e = Assert.Throws<InvalidOperationException>(() => SelfTest.Probe(call, relabelled));
+        Assert.That(e!.Message, Does.StartWith("R_REG probe under the plugin's PQZL id " + PqzSetIds.PqzlId));
+    }
+
     [Test]
     public void The_library_loaded_is_the_bytes_hashed_not_the_file_read_again()
     {

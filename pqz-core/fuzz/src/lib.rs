@@ -506,8 +506,8 @@ fn pqzl_honest(i: usize) -> &'static Honest {
 /// 0 % 5 = codec, the honest input `(byte 0 / 5) << 4 | byte 1 & 15` (mod their number; codec 4: mod the PQZL ones),
 /// an op override (byte 1 bit 4: op = bits 5..7, 0..7), then the edit script over the codec's bytes:
 /// 0 `pqz_stmt::parse(op, stmt)` ⇒ `encode` = the bytes, the form's op and length; 1 `decode_input(input)` ⇒
-/// `input(op, stmt, proof)` = the bytes and `parse` agrees; 2 `parse_bundle(bundle)` ⇒ `encode` = the bytes; 3
-/// `parse_opening(abi.encode(bundle, proof))` ⇒ `opening` = the bytes; 4 the PQZL proof decoder (`pqz_decproof`, via
+/// `input(op, stmt, proof)` = the bytes and `parse` agrees; 2 `legacy_parse_bundle(bundle)` ⇒ `encode` = the bytes; 3
+/// `legacy_parse_opening(abi.encode(bundle, proof))` ⇒ `opening` = the bytes; 4 the PQZL proof decoder (`pqz_decproof`, via
 /// `pqz_test_mutate` with no change) ⇒ the re-encoded proof (`encproof`) = the bytes. Each decoder twice: equal results.
 ///
 /// # Safety
@@ -529,7 +529,7 @@ pub unsafe extern "C" fn pqz_fuzz_codec(data: *const u8, len: usize) {
         let Ok(stmt::Stmt::Debit(t)) = stmt::parse(tr.op, &tr.stmt) else {
             die("honest transfer")
         };
-        let b = stmt::Bundle {
+        let b = stmt::LegacyBundle {
             salt: [0xA5; 16],
             u: t.u,
             v_t: t.v_t.unwrap(),
@@ -542,7 +542,7 @@ pub unsafe extern "C" fn pqz_fuzz_codec(data: *const u8, len: usize) {
         0 => h.stmt.clone(),
         1 => h.input.clone(),
         2 => bundle(),
-        3 => stmt::opening(&bundle(), &h.proof),
+        3 => stmt::legacy_opening(&bundle(), &h.proof),
         _ => hl.proof.clone(),
     };
     let all = 0..b.len();
@@ -586,9 +586,9 @@ pub unsafe extern "C" fn pqz_fuzz_codec(data: *const u8, len: usize) {
             .is_ok()
         }
         2 => {
-            let (r, r2) = (stmt::parse_bundle(&b), stmt::parse_bundle(&b));
+            let (r, r2) = (stmt::legacy_parse_bundle(&b), stmt::legacy_parse_bundle(&b));
             if r != r2 {
-                die("parse_bundle not deterministic");
+                die("legacy_parse_bundle not deterministic");
             }
             r.map(|x| {
                 if x.encode().as_deref() != Ok(&b[..]) {
@@ -598,12 +598,15 @@ pub unsafe extern "C" fn pqz_fuzz_codec(data: *const u8, len: usize) {
             .is_ok()
         }
         3 => {
-            let (r, r2) = (stmt::parse_opening(&b), stmt::parse_opening(&b));
+            let (r, r2) = (
+                stmt::legacy_parse_opening(&b),
+                stmt::legacy_parse_opening(&b),
+            );
             if r != r2 {
-                die("parse_opening not deterministic");
+                die("legacy_parse_opening not deterministic");
             }
             r.map(|(x, p)| {
-                if stmt::opening(x, p) != b {
+                if stmt::legacy_opening(x, p) != b {
                     die("opening round trip");
                 }
             })

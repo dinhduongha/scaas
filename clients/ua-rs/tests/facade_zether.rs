@@ -451,6 +451,31 @@ fn numbers_other_than_u64_are_refused() {
         .is_ok(),
         "positive control"
     );
+    // core-l0 CZT-6: the identity as `Y` is refused through the facade too (an encryption to `O` is the amount in the clear)
+    let w = wallet();
+    let k = w.zether_key(60, 0, 7).unwrap();
+    assert!(
+        k.call(
+            "encrypt",
+            json!({"curve": "bls12381", "Y": y, "amount": 5})
+                .to_string()
+                .as_bytes()
+        )
+        .is_ok(),
+        "the facade's encrypt, control"
+    );
+    let o = json!(format!("0x{}", "00".repeat(128)));
+    assert_eq!(
+        k.call(
+            "encrypt",
+            json!({"curve": "bls12381", "Y": o, "amount": 5})
+                .to_string()
+                .as_bytes()
+        )
+        .err(),
+        Some(Error::Argument),
+        "Y = O"
+    );
     for bad in ["1.5", "-1", "1e22", "17592189870442189000000"] {
         let r = format!("{{\"Y\":{y},\"amount\":{bad}}}");
         assert_eq!(

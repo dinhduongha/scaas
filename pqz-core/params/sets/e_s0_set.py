@@ -181,7 +181,12 @@ check(
     all(x % 2 == 0 for x in lams) and LAM * log2(q) >= 128,
 )
 rounds = [
-    ("R1 JL projection R <- Bin^{256 x N} (LNP22 JL lemma, < 2^-128)", 128.0, f"unit-vector case 2^{jl_unit:.2f}"),
+    # R1 is the LNP22 JL lemma's bound, a constant printed as such, not a check (core L0 review A-9)
+    (
+        "R1 JL projection R <- Bin^{256 x N} (LNP22 JL lemma, < 2^-128: a constant)",
+        128.0,
+        f"unit-vector case 2^{jl_unit:.2f}",
+    ),
     (f"R2 Z_q amortization, lambda = {LAM} repetitions (q^-lambda, the headers')", LAM * log2(q), ""),
     (f"R3 R_q aggregation of quadratic relations (q^-(d/l) = q^-{d // l})", (d // l) * log2(q), ""),
 ]
@@ -193,7 +198,7 @@ for name, m1, alpha, nbin, st3, om, eta, ke, lam in RELS:
     good = r4 >= 128 and ke <= -127
     ok &= good
     print(
-        f"R4 {name:7s} c in [-{om},{om}], eta {eta}: 2/|C| = 2^-{r4:.2f}; header knowledge error 2^{ke}: "
+        f"R4 {name:7s} c in [-{om},{om}], eta {eta}: 2/|C| = 2^-{r4:.2f}; header knowledge error 2^{ke} (the sum): "
         f"{'OK' if good else 'MISS'}"
     )
 print(f"\nGATE ({SET}: set checks, exactness and FS rounds of {len(RELS)} relations): {'MET' if ok else 'MISSED'}")
