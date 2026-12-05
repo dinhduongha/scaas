@@ -1,0 +1,13 @@
+# core-l0 audit fixes (branch core-l0-afix): mutants through scripts/mutant_guard.py (refuse_dirty, limit, run, restore),
+# one site each, the target clean at the finding's commit (name | outcome | test)
+# F-1 (+A-3, D-4) at 51ffd1755; clientkeys tests with PQZ_WALLET_DIR = the four wallet-wasm modules of that tree
+F-1 pk length dropped (presence only) | killed | clientkeys: node --test test/pqz-three-keys.test.js test/pqz-wallet-wasm.test.js ("Missing expected exception: 0x", every set)
+F-1 guard on the wallet path only | killed | clientkeys: node --test test/pqz-three-keys.test.js test/pqz-wallet-wasm.test.js (F-1 test: "absent")
+F-1 pk guard removed | killed | clientkeys: node --test test/pqz-three-keys.test.js test/pqz-wallet-wasm.test.js ("Missing expected exception.", every set)
+F-1 ua-rs auditor pk length not refused (zero key) | killed | ua-rs: cargo test --features vectors --test pqz3k opening_rejects_through_the_handle (its short-key assert, tests/pqz3k.rs:1658)
+# F-2 at bb8eb06c1 (the draw is the facade's CSPRNG: 20 runs, one decoy of two candidates, a surviving mutant passes with odds 2^-20)
+F-2 auditor not excluded | killed | scaas-sdk: cargo test --features pqz,pqz-set-n2304-kmax4096 --test confidential_pqz pqz_auditor_never_a_decoy ("run 3")
+# C-1 at a32d4c175
+C-1 signs the asked amount | killed | scaas-sdk: cargo test --features dex --test dex wrap_order_amount_rounded_down_to_used
+C-1 minFill kept as asked | killed | scaas-sdk: cargo test --features dex --test dex wrap_order_amount_rounded_down_to_used
+C-1 used of 0 accepted | killed | scaas-sdk: cargo test --features dex --test dex wrap_order_amount_rounded_down_to_used ("below one unit")
