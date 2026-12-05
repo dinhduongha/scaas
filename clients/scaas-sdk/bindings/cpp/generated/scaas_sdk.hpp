@@ -5925,6 +5925,7 @@ struct Op {
      * Whether `part` is a valid PoP part of the group `key_data` (`0x` hex).
      */
     bool bls_multi_pop_part_ok(const std::string &key_data, const BlsMultiPart &part);
+    void drop_unsent_blocking(const std::string &op, std::shared_ptr<CancelToken> cancel);
     void follow_imported_blocking(const std::string &op, std::shared_ptr<CancelToken> cancel);
     SignedOpBlob hand_off_blocking(const std::shared_ptr<Prepared> &prepared, std::shared_ptr<CancelToken> cancel);
     std::shared_ptr<Prepared> import_signed_blocking(const SignedOpBlob &blob, const ImportExpect &expect, std::shared_ptr<CancelToken> cancel);

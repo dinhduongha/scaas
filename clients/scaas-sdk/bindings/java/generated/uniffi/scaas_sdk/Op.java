@@ -234,6 +234,30 @@ public class Op implements AutoCloseable, OpInterface {
 
   
     @Override
+    public java.util.concurrent.CompletableFuture<java.lang.Void> dropUnsent(java.lang.String op){
+        return dropUnsent(op, java.util.concurrent.ForkJoinPool.commonPool());
+    }public java.util.concurrent.CompletableFuture<java.lang.Void> dropUnsent(java.lang.String op, java.util.concurrent.Executor uniffiExecutor
+    ){
+        return UniffiAsyncHelpers.uniffiRustCallAsync(
+        uniffiExecutor,
+        callWithHandle(uniffiHandle -> {
+            return UniffiLib.uniffi_scaas_sdk_fn_method_op_drop_unsent(
+                uniffiHandle,
+                FfiConverterString.INSTANCE.lower(op)
+            );
+        }),
+        (future, callback, continuationHandle) -> UniffiLib.ffi_scaas_sdk_rust_future_poll_void(future, callback, continuationHandle),
+        (_allocator, future, continuation) -> UniffiLib.ffi_scaas_sdk_rust_future_complete_void(future, continuation),
+        (future) -> UniffiLib.ffi_scaas_sdk_rust_future_free_void(future),
+        // lift function
+        () -> {},
+        // Error FFI converter
+        new SdkExceptionErrorHandler()
+    );
+    }
+
+  
+    @Override
     public java.util.concurrent.CompletableFuture<java.lang.Void> followImported(java.lang.String op){
         return followImported(op, java.util.concurrent.ForkJoinPool.commonPool());
     }public java.util.concurrent.CompletableFuture<java.lang.Void> followImported(java.lang.String op, java.util.concurrent.Executor uniffiExecutor

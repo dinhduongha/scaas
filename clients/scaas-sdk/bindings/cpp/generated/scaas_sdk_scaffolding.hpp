@@ -218,6 +218,7 @@ RustBuffer uniffi_scaas_sdk_fn_method_op_bls_multi_part_blocking(uint64_t ptr, u
 int8_t uniffi_scaas_sdk_fn_method_op_bls_multi_part_ok(uint64_t ptr, uint64_t prepared, RustBuffer part, RustCallStatus *out_status);
 RustBuffer uniffi_scaas_sdk_fn_method_op_bls_multi_pop_part(uint64_t ptr, RustBuffer member, RustCallStatus *out_status);
 int8_t uniffi_scaas_sdk_fn_method_op_bls_multi_pop_part_ok(uint64_t ptr, RustBuffer key_data, RustBuffer part, RustCallStatus *out_status);
+void uniffi_scaas_sdk_fn_method_op_drop_unsent_blocking(uint64_t ptr, RustBuffer op, RustBuffer cancel, RustCallStatus *out_status);
 void uniffi_scaas_sdk_fn_method_op_follow_imported_blocking(uint64_t ptr, RustBuffer op, RustBuffer cancel, RustCallStatus *out_status);
 RustBuffer uniffi_scaas_sdk_fn_method_op_hand_off_blocking(uint64_t ptr, uint64_t prepared, RustBuffer cancel, RustCallStatus *out_status);
 uint64_t uniffi_scaas_sdk_fn_method_op_import_signed_blocking(uint64_t ptr, RustBuffer blob, RustBuffer expect, RustBuffer cancel, RustCallStatus *out_status);
@@ -612,6 +613,7 @@ uint16_t uniffi_scaas_sdk_checksum_method_op_bls_multi_part_blocking();
 uint16_t uniffi_scaas_sdk_checksum_method_op_bls_multi_part_ok();
 uint16_t uniffi_scaas_sdk_checksum_method_op_bls_multi_pop_part();
 uint16_t uniffi_scaas_sdk_checksum_method_op_bls_multi_pop_part_ok();
+uint16_t uniffi_scaas_sdk_checksum_method_op_drop_unsent_blocking();
 uint16_t uniffi_scaas_sdk_checksum_method_op_follow_imported_blocking();
 uint16_t uniffi_scaas_sdk_checksum_method_op_hand_off_blocking();
 uint16_t uniffi_scaas_sdk_checksum_method_op_import_signed_blocking();
