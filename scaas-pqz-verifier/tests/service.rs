@@ -311,7 +311,15 @@ impl Chain for Fake {
                 T::transferSingleStatementCall => |_| st(),
                 T::burnStatementCall => |_| st(),
                 T::unshieldUnwrapStatementCall => |_| st(),
-                T::disclosureStatementCall => |_| st(),
+                // cx B-8: as the token, the statement of the requested kind (the kind word's low byte, T-36); a test whose
+                // statement is of another kind than its request then fails its positive control
+                T::disclosureStatementCall => |c| {
+                    let mut s = w.statement.clone();
+                    if s.len() >= stmt::DISC_WORDS * 32 {
+                        s[9 * 32 - 1] = c.kind;
+                    }
+                    Bytes::from(s)
+                },
                 T::proofSystemIdCall => |_| if w.psid.is_zero() { B256::from(stmt::PQZL_ID) } else { w.psid },
                 T::auditorUACall => |_| w.auditor,
                 T::auditorUAOfCall => |c| w.auditor_of.get(&c.entryRef).copied().unwrap_or(w.auditor),
@@ -1007,18 +1015,29 @@ async fn disclosure_names_the_leg_owner() {
         "UNKNOWN_ENTRY",
     );
     let mut w = world(&st, &[]);
-    (w.blob, w.keys) = (blob, keys);
+    (w.blob, w.keys) = (blob.clone(), keys);
     w.keys.remove(&(D, 0));
     let s2 = service(w, real_op());
     assert_refused(
         &verdict(&s2, &request(op(0, 1), &st, &proof)).await,
         "KEY_MISMATCH",
     );
-    s2.world().keys.insert((AUD, 0), disclosed);
+    // kind 2 with the auditor's own vector (cx B-8: a statement of the requested kind), the auditor's key
+    let (sta, proofa) = vector("DISCLOSE-AUDITOR", None);
+    let mut w = world(&sta, &[]);
+    w.blob = blob;
+    w.keys.insert(
+        (AUD, 0),
+        key(
+            &sta[stmt::DISC_WORDS * 32..stmt::DISC_WORDS * 32 + PK],
+            &[7; 8],
+        ),
+    );
+    let s3 = service(w, real_op());
     assert_signed(
-        &verdict(&s2, &request(op(1, 2), &st, &proof)).await,
-        keccak256(&st),
-        keccak256(&proof),
+        &verdict(&s3, &request(op(1, 2), &sta, &proofa)).await,
+        keccak256(&sta),
+        keccak256(&proofa),
     );
     // a disclosure is direct: a binding is not its field
     let mut bad = request(op(1, 1), &st, &proof);
@@ -1031,7 +1050,7 @@ async fn disclosure_names_the_leg_owner() {
 /// Control: an entry of B's epoch with B's key. Each its own service (one key, one owner).
 #[tokio::test]
 async fn auditor_disclosure_names_the_entrys_auditor() {
-    let (st, proof) = vector("DISCLOSE-RECEIVER", None);
+    let (st, proof) = vector("DISCLOSE-AUDITOR", None);
     let disclosed = key(
         &st[stmt::DISC_WORDS * 32..stmt::DISC_WORDS * 32 + PK],
         &[7; 8],
@@ -1069,7 +1088,9 @@ async fn disclosure_names_the_leg_owner_on_an_opening_token() {
     const OPEN: usize = 1568 + 32 + 48;
     let group = (u64::BITS - stmt::Q.leading_zeros()) as usize / 2;
     let (pkp, vp) = (PK / 32 * group, stmt::V_BYTES / 32 * group);
-    let (mut st, proof) = vector("DISCLOSE-RECEIVER", None);
+    // kind 0 with a sender statement (cx B-8), relabelled with the split id: the tree has no split `R_DS` vector, so the
+    // proof check is `all_valid` here; the statement's kind is the request's
+    let (mut st, proof) = vector("DISCLOSE-SENDER", None);
     st[32..64].copy_from_slice(&stmt::PQZL_SPLIT_ID);
     for auditor_on in [false, true] {
         let n = 1 + usize::from(auditor_on);

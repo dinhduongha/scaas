@@ -407,6 +407,36 @@ for (const set of SETS) {
     assert.equal(outcomeR(w.checkRecipient(rc.openKemSeed, rc.credit)), rc.native, "control afterwards");
   });
 
+  test(`${set}: the loader wipes what it decoded from hex, a seed above all (cx F-6); a caller's bytes stay the caller's`, async () => {
+    const w = await loadPqzWallet(bytes);
+    const rc = C.cases.find((c) => c.name === "aud recipient control");
+    const seed = `0x${"5a".repeat(32)}`;
+    const kemSeed = typeof rc.openKemSeed === "string" ? h0(rc.openKemSeed) : hex(rc.openKemSeed);
+    const want = w.publicKey(fromHex(seed));
+    const from = Uint8Array.from;
+    const made = [];
+    Uint8Array.from = function (...a) {
+      const r = from.apply(this, a);
+      made.push(r);
+      return r;
+    };
+    let pk, o;
+    try {
+      pk = w.publicKey(seed);
+      o = w.checkRecipient(kemSeed, rc.credit);
+    } finally {
+      Uint8Array.from = from;
+    }
+    assert.deepEqual(pk, want, "control: the hex seed gives the key of its bytes");
+    assert.equal(outcomeR(o), rc.native, "control: the hex openKemSeed gives the native outcome");
+    assert.ok(made.length >= 2, `control: the loader decoded through Uint8Array.from (${made.length})`);
+    const left = made.filter((b) => b.some((x) => x !== 0)).map((b) => `${b.length} B`);
+    assert.deepEqual(left, [], "decoded arrays left unwiped");
+    const own = fromHex(seed);
+    w.publicKey(own);
+    assert.equal(hex(own), seed, "a caller's Uint8Array is not wiped by the loader");
+  });
+
   test(`${set}: pqzKeyHandle.check(credit, wallet): accepted with the module's digits; a planted u* or a neighbour key is a skip`, async () => {
     const w = await loadPqzWallet(bytes);
     const BIP39 = fromHex(h0(K.bip39_seed));
