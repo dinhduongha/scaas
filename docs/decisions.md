@@ -4364,6 +4364,22 @@ by a wallet that creates such a token. 2026-12-04, on the probe-floor row of the
 precompiles are assumed to answer correctly, a faulty precompile is outside the threat model, and no per-call floor
 is added to the Zether probe.
 
+<a id="ARCH-POS-39"></a>
+### ARCH-POS-39 — The verifier service is a side service beside the node, not part of layer L1
+- old: — · status: current · owner: yes · date: 2026-12-05 · normative: decisions.md#ARCH-POS-39 · superseded-by: —
+
+**Rule.** The PQZ verifier service (`scaas-pqz-verifier`, `OFFCHAIN` mode; spec
+`superpowers/specs/2026-11-30-pqz-verifier-service.md`) is a separate service that runs outside the layered stack, like
+the node. It is listed beside the node as a side service, not inside L1. L1 verification is the check on the chain: the
+PQZ precompile (`PRECOMPILE` mode) and, for Zether, the chain's EIP-2537 precompiles. The service runs L0's verify off
+the chain; the contracts (L2) check the verdicts it signs; the SDK (L4) and the node ask it for verdicts. A review or
+audit lists the verifier service as its own row of layer coverage ([ARCH-POS-22](review.md#ARCH-POS-22)).
+**Supersedes** the placement of the verifier service inside L1 in the layer table of 2026-12-01 ([architecture
+§3.1](architecture.md#layers)) and in the pool overview's layer list of the same day. ARCH-POS-35 (the node and the
+verifier service specified separately) is unchanged.
+**Status.** Current: `architecture.md` §3.1, `review.md`'s layer-coverage table, the review and audit skills, the PQZ
+pool overview and its L1 spec name it so.
+
 <a id="CTR-GOV-21"></a>
 ### CTR-GOV-21 — TAX: bit 23, the regulated kinds, any holder, granted with the issuer seat, not delay-relaxed
 - old: — · status: current · owner: yes · date: 2026-11-06 · normative: decisions.md#CTR-GOV-21 · superseded-by: —
