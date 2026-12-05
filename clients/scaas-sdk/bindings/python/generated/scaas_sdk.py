@@ -861,6 +861,8 @@ def _uniffi_check_api_checksums(lib):
         raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     if lib.uniffi_scaas_sdk_checksum_method_op_bls_multi_pop_part_ok() != 1443:
         raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    if lib.uniffi_scaas_sdk_checksum_method_op_drop_unsent() != 14593:
+        raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     if lib.uniffi_scaas_sdk_checksum_method_op_follow_imported() != 19103:
         raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     if lib.uniffi_scaas_sdk_checksum_method_op_hand_off() != 2688:
@@ -2717,6 +2719,11 @@ _UniffiLib.uniffi_scaas_sdk_fn_method_op_bls_multi_pop_part_ok.argtypes = (
     ctypes.POINTER(_UniffiRustCallStatus),
 )
 _UniffiLib.uniffi_scaas_sdk_fn_method_op_bls_multi_pop_part_ok.restype = ctypes.c_int8
+_UniffiLib.uniffi_scaas_sdk_fn_method_op_drop_unsent.argtypes = (
+    ctypes.c_uint64,
+    _UniffiRustBuffer,
+)
+_UniffiLib.uniffi_scaas_sdk_fn_method_op_drop_unsent.restype = ctypes.c_uint64
 _UniffiLib.uniffi_scaas_sdk_fn_method_op_follow_imported.argtypes = (
     ctypes.c_uint64,
     _UniffiRustBuffer,
@@ -4029,6 +4036,9 @@ _UniffiLib.uniffi_scaas_sdk_checksum_method_op_bls_multi_pop_part.restype = ctyp
 _UniffiLib.uniffi_scaas_sdk_checksum_method_op_bls_multi_pop_part_ok.argtypes = (
 )
 _UniffiLib.uniffi_scaas_sdk_checksum_method_op_bls_multi_pop_part_ok.restype = ctypes.c_uint16
+_UniffiLib.uniffi_scaas_sdk_checksum_method_op_drop_unsent.argtypes = (
+)
+_UniffiLib.uniffi_scaas_sdk_checksum_method_op_drop_unsent.restype = ctypes.c_uint16
 _UniffiLib.uniffi_scaas_sdk_checksum_method_op_follow_imported.argtypes = (
 )
 _UniffiLib.uniffi_scaas_sdk_checksum_method_op_follow_imported.restype = ctypes.c_uint16
@@ -34088,6 +34098,8 @@ class OpProtocol(typing.Protocol):
         Whether `part` is a valid PoP part of the group `key_data` (`0x` hex).
 """
         raise NotImplementedError
+    async def drop_unsent(self, op: str) -> None:
+        raise NotImplementedError
     async def follow_imported(self, op: str) -> None:
         raise NotImplementedError
     async def hand_off(self, prepared: Prepared) -> SignedOpBlob:
@@ -34226,6 +34238,23 @@ class Op(OpProtocol):
             *_uniffi_lowered_args,
         )
         return _uniffi_lift_return(_uniffi_ffi_result)
+    async def drop_unsent(self, op: str) -> None:
+        
+        _UniffiFfiConverterString.check_lower(op)
+        _uniffi_lowered_args = (
+            self._uniffi_clone_handle(),
+            _UniffiFfiConverterString.lower(op),
+        )
+        _uniffi_lift_return = lambda val: None
+        _uniffi_error_converter = _UniffiFfiConverterTypeSdkError
+        return await _uniffi_rust_call_async(
+            _UniffiLib.uniffi_scaas_sdk_fn_method_op_drop_unsent(*_uniffi_lowered_args),
+            _UniffiLib.ffi_scaas_sdk_rust_future_poll_void,
+            _UniffiLib.ffi_scaas_sdk_rust_future_complete_void,
+            _UniffiLib.ffi_scaas_sdk_rust_future_free_void,
+            _uniffi_lift_return,
+            _uniffi_error_converter,
+        )
     async def follow_imported(self, op: str) -> None:
         
         _UniffiFfiConverterString.check_lower(op)
