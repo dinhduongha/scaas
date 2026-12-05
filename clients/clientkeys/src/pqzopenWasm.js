@@ -63,15 +63,22 @@ function frameOf(openKemSeed, c, cap) {
   const raw = [openKemSeed, c.chainUid, c.token, c.u, ...party(c.to), Uint8Array.of(c.auditor == null ? 0 : 1)];
   if (c.auditor != null) raw.push(...party(c.auditor));
   if (raw.reduce((n, x) => n + 4 + lenOf(x), 0) > cap) throw SKIP;
-  const parts = raw.map(bytesOf);
-  const out = new Uint8Array(parts.reduce((n, b) => n + 4 + b.length, 0));
-  let o = 0;
-  for (const b of parts) {
-    out.set(be4(b.length), o);
-    out.set(b, o + 4);
-    o += 4 + b.length;
+  // core-l0 cx F-6: the bytes this loader decodes from hex (the opening KEM seed among them) are wiped once copied, or on a
+  // refusal; a caller's own Uint8Array stays the caller's
+  const parts = [];
+  try {
+    for (const x of raw) parts.push(bytesOf(x));
+    const out = new Uint8Array(parts.reduce((n, b) => n + 4 + b.length, 0));
+    let o = 0;
+    for (const b of parts) {
+      out.set(be4(b.length), o);
+      out.set(b, o + 4);
+      o += 4 + b.length;
+    }
+    return out;
+  } finally {
+    parts.forEach((b, i) => b !== raw[i] && b.fill(0));
   }
-  return out;
 }
 
 const amountOf = (d) => d.reduceRight((a, x) => a * 16n + BigInt(x), 0n);
@@ -126,8 +133,9 @@ export async function loadPqzWallet(source) {
   // F-CPZ-1: the module's keygen of a seed; the frame (the seed) is zeroed after, the module zeroes its input
   function publicKey(seed32) {
     let frame = null;
+    let sd = null;
     try {
-      const sd = bytesOf(seed32);
+      sd = bytesOf(seed32);
       if (sd.length !== 32) throw SKIP;
       frame = new Uint8Array(36);
       frame.set(be4(32), 0);
@@ -143,6 +151,8 @@ export async function loadPqzWallet(source) {
       throw new Error("the PQZ key derivation did not run (a fault of the wallet module): retry");
     } finally {
       if (frame) frame.fill(0);
+      // core-l0 cx F-6: a seed this loader decoded from hex is wiped; a caller's own Uint8Array stays the caller's
+      if (sd && sd !== seed32) sd.fill(0);
     }
   }
   const wallet = Object.freeze({

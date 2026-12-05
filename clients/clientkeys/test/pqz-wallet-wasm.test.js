@@ -240,6 +240,43 @@ for (const set of SETS) {
     console.log(`# ${set}: ${n} raw malformed frames, one outcome each`);
   });
 
+  test(`${set}: core-l0 cx F-6: a seed given as hex is decoded into loader-owned bytes, wiped after`, async () => {
+    const w = await loadPqzWallet(bytes);
+    const c0 = C.cases[0];
+    const seed = "0x" + "a5".repeat(32);
+    const okSeed = fromHex(c0.openKemSeed);
+    assert.equal(okSeed.length, 96);
+    // every Uint8Array the loader makes during the calls (a subclass as the global, put back after)
+    const O = globalThis.Uint8Array;
+    const made = [];
+    class Seen extends O {
+      constructor(...a) {
+        super(...a);
+        made.push(this);
+      }
+    }
+    let pk, r;
+    globalThis.Uint8Array = Seen;
+    try {
+      pk = w.publicKey(seed);
+      r = w.checkRecipient(c0.openKemSeed, c0.credit);
+    } finally {
+      globalThis.Uint8Array = O;
+    }
+    assert.equal(pk.length, w.pkBytes, "the key derived");
+    assert.ok(r === null || r.digits, "the check ran");
+    const same = (a, b) => a.length === b.length && a.every((x, i) => x === b[i]);
+    const seed32 = new O(32).fill(0xa5);
+    // positive control: the probe sees the loader's decoded copies (each of the seed's length)
+    assert.ok(made.some((a) => a.length === 32) && made.some((a) => a.length === 96), "the decoded copies seen");
+    assert.equal(made.filter((a) => same(a, seed32)).length, 0, "the decoded PQZ seed is wiped");
+    assert.equal(made.filter((a) => same(a, okSeed)).length, 0, "the decoded opening KEM seed is wiped");
+    // a caller's own bytes stay the caller's: not wiped
+    const own = new O(32).fill(0xa5);
+    w.publicKey(own);
+    assert.ok(same(own, seed32), "a Uint8Array seed is the caller's");
+  });
+
   test(`${set}: the loader: malformed inputs give the one outcome, never a throw`, async () => {
     const w = await loadPqzWallet(new WebAssembly.Module(bytes));
     const rc = C.cases.find((c) => c.name === "aud recipient control");
