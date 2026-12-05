@@ -10,7 +10,7 @@ use jf_relation::{Arithmetization, Circuit, PlonkCircuit};
 use rand_chacha::rand_core::SeedableRng;
 use rand_chacha::ChaCha20Rng;
 use zether_pool::circuit::withdraw::{self, Cheat, Variant, WithdrawPublic, WithdrawWit};
-use zether_pool::note::{assoc_leaf, nf_lineage, owner, pair_right};
+use zether_pool::note::{ak, assoc_leaf, ivk, nf_lineage, owner, pair_right};
 use zether_pool::plonk::{preprocess, prove, verify};
 use zether_pool::poseidon::{hash2, tag};
 use zether_pool::tree::Tree;
@@ -33,8 +33,21 @@ fn leaf_f(v: Fr, label: Fr, p: Fr) -> Fr {
     hash2(tag::LEAF, hash2(tag::PAIR, v, label), p)
 }
 
-/// A note of 1,000 at index 2 of a 5-leaf tree; withdraw 600, fee 15 (change 385); its label's association leaf at
-/// index 1 of the association tree.
+/// ZAP-28's address `hash2(OWNER, hash2(IVK, hash2(AK, ask, 0), nk), d)`.
+fn addr(ask: Fr, nk: Fr, d: Fr) -> Fr {
+    owner(ivk(ak(ask), nk), d)
+}
+
+const ASK: u64 = 0xa5c;
+const D: u64 = 0xd1;
+
+/// The example's address (`ASK`, `nk = 0x5eed`, `D`).
+fn a0() -> Fr {
+    addr(Fr::from(ASK), Fr::from(0x5eedu64), Fr::from(D))
+}
+
+/// A note of 1,000 at index 2 of a 5-leaf tree, owned through the key chain `(ask, nk, d)`; withdraw 600, fee 15
+/// (change 385); its label's association leaf at index 1 of the association tree.
 fn example() -> (WithdrawPublic, WithdrawWit) {
     let (v, label, nk, rho, rho2) = (
         1_000u64,
@@ -44,7 +57,7 @@ fn example() -> (WithdrawPublic, WithdrawWit) {
         Fr::from(8u64),
     );
     let (w, fee, pool_id) = (600u64, 15u64, Fr::from(0x9001u64));
-    let a = owner(nk, Fr::zero());
+    let a = a0();
     let mut t = Tree::new();
     for i in 0..5u64 {
         t.insert(if i == 2 {
@@ -66,6 +79,8 @@ fn example() -> (WithdrawPublic, WithdrawWit) {
     let wit = WithdrawWit {
         v,
         label,
+        ask: Fr::from(ASK),
+        d: Fr::from(D),
         nk,
         rho,
         rho2,
@@ -153,24 +168,78 @@ fn public_input_order() {
     );
 }
 
-/// The payer knows the note's opening, not its `nk`: with `a` free he would spend the payee's note with his own `nk`.
+/// Refused at circuits 0 and 2 (the cheat meets every other constraint at both).
+fn refused_both(pub_: &WithdrawPublic, wit: WithdrawWit, cheat: Cheat) -> bool {
+    refused(C0, pub_, wit, cheat) && refused(C2, pub_, wit, cheat)
+}
+
+/// The payer knows the note's opening, not its keys: with `a` free (`a ≠ hash2(OWNER, o, d)`) he would spend the
+/// payee's note with his own `ask`, `nk` and `d`, under a nullifier of his own.
 #[test]
 fn cheat_owner() {
     let (mut pub_, mut wit) = example();
-    let victim = owner(wit.nk, Fr::zero());
-    wit.nk = Fr::from(0xa77ac4u64);
+    let victim = a0();
+    wit.ask = Fr::from(0xa77ac4u64);
+    wit.nk = Fr::from(0xa77ac5u64);
+    wit.d = Fr::from(0xa77ac6u64);
     pub_.nf = nf_lineage(wit.nk, 2, pub_.pool_id);
-    pub_.change_leaf = leaf_f(
-        Fr::from(385u64),
-        wit.label,
-        pair_right(false, victim, wit.rho2),
-    );
-    assert!(refused(
-        C0,
+    assert!(refused_both(
         &pub_,
         wit,
         Cheat {
             owner: Some(victim),
+            ..Cheat::default()
+        }
+    ));
+}
+
+/// ZAP-28 G1, Codex L0 C-7: a complete witness with a wrong `ask` and the correct `ak` supplied on its own. The intact
+/// circuit computes `ak` from `ask` and refuses; the single-edge mutant (`ak` a witness) accepts.
+#[test]
+fn cheat_ak() {
+    let (pub_, mut wit) = example();
+    let real = ak(wit.ask);
+    wit.ask = Fr::from(0xbadu64);
+    assert!(refused_both(
+        &pub_,
+        wit,
+        Cheat {
+            ak: Some(real),
+            ..Cheat::default()
+        }
+    ));
+}
+
+/// `o` a witness, not `hash2(IVK, ak, nk)`: a holder of the incoming key `o` (a watch-only key) would spend the note
+/// with his own `ask` and `nk`, under a fresh nullifier.
+#[test]
+fn cheat_ivk() {
+    let (mut pub_, mut wit) = example();
+    let victim_o = ivk(ak(wit.ask), wit.nk);
+    wit.ask = Fr::from(0x1c0u64);
+    wit.nk = Fr::from(0x1c1u64);
+    pub_.nf = nf_lineage(wit.nk, 2, pub_.pool_id);
+    assert!(refused_both(
+        &pub_,
+        wit,
+        Cheat {
+            ivk: Some(victim_o),
+            ..Cheat::default()
+        }
+    ));
+}
+
+/// The nullifier's `nk` another than the chain's: one note would have a fresh nullifier per chosen `nk`.
+#[test]
+fn cheat_nf_nk() {
+    let (mut pub_, wit) = example();
+    let other = Fr::from(0x0f0u64);
+    pub_.nf = nf_lineage(other, 2, pub_.pool_id);
+    assert!(refused_both(
+        &pub_,
+        wit,
+        Cheat {
+            nf_nk: Some(other),
             ..Cheat::default()
         }
     ));
@@ -189,18 +258,10 @@ fn cheat_root() {
 #[test]
 fn cheat_path_bit_two() {
     let (mut pub_, mut wit) = example();
-    let l2 = leaf_f(
-        Fr::from(wit.v),
-        wit.label,
-        pair_right(false, owner(wit.nk, Fr::zero()), wit.rho),
-    );
+    let l2 = leaf_f(Fr::from(wit.v), wit.label, pair_right(false, a0(), wit.rho));
     let l3 = wit.path[0];
     wit.v = 1_000_000;
-    let fake = leaf_f(
-        Fr::from(wit.v),
-        wit.label,
-        pair_right(false, owner(wit.nk, Fr::zero()), wit.rho),
-    );
+    let fake = leaf_f(Fr::from(wit.v), wit.label, pair_right(false, a0(), wit.rho));
     let sib = l2 + l3 - fake;
     let b = (l2 - fake) / (sib - fake);
     wit.path[0] = sib;
@@ -212,7 +273,7 @@ fn cheat_path_bit_two() {
     pub_.change_leaf = leaf_f(
         Fr::from(1_000_000u64 - 615),
         wit.label,
-        pair_right(false, owner(wit.nk, Fr::zero()), wit.rho2),
+        pair_right(false, a0(), wit.rho2),
     );
     assert!(refused(
         C0,
@@ -256,11 +317,7 @@ fn cheat_change_range() {
     let (mut pub_, wit) = example();
     pub_.w = Fr::from(wit.v + 1);
     pub_.fee = Fr::zero();
-    pub_.change_leaf = leaf_f(
-        -Fr::one(),
-        wit.label,
-        pair_right(false, owner(wit.nk, Fr::zero()), wit.rho2),
-    );
+    pub_.change_leaf = leaf_f(-Fr::one(), wit.label, pair_right(false, a0(), wit.rho2));
     assert!(refused(C0, &pub_, wit, Cheat::default()));
 }
 
@@ -271,7 +328,7 @@ fn cheat_fee_not_in_change() {
     pub_.change_leaf = leaf_f(
         Fr::from(400u64),
         wit.label,
-        pair_right(false, owner(wit.nk, Fr::zero()), wit.rho2),
+        pair_right(false, a0(), wit.rho2),
     );
     assert!(refused(C0, &pub_, wit, Cheat::default()));
 }
@@ -318,12 +375,85 @@ fn cheat_assoc_label() {
     ));
 }
 
-/// ZAP-34 / ZAP-9: the base variant's gate count, pinned (the spike's 8,185 with `poolId`), domain 2^13.
+/// The association path reaches another root than the public `aspRoot`.
+#[test]
+fn cheat_assoc_root() {
+    let (mut pub_, wit) = example();
+    pub_.asp_root += Fr::one();
+    assert!(refused(C2, &pub_, wit, Cheat::default()));
+}
+
+/// The change leaf's value a free wire, not the range-checked `change = v − w − fee`: a change worth 1,000 more.
+#[test]
+fn cheat_change_value() {
+    let (mut pub_, wit) = example();
+    let more = Fr::from(1_385u64);
+    pub_.change_leaf = leaf_f(more, wit.label, pair_right(false, a0(), wit.rho2));
+    assert!(refused_both(
+        &pub_,
+        wit,
+        Cheat {
+            change_value: Some(more),
+            ..Cheat::default()
+        }
+    ));
+}
+
+/// The change leaf's `label` another than the note's: the change would leave the note's association set.
+#[test]
+fn cheat_change_label() {
+    let (mut pub_, wit) = example();
+    let other = wit.label + Fr::one();
+    pub_.change_leaf = leaf_f(Fr::from(385u64), other, pair_right(false, a0(), wit.rho2));
+    assert!(refused_both(
+        &pub_,
+        wit,
+        Cheat {
+            change_label: Some(other),
+            ..Cheat::default()
+        }
+    ));
+}
+
+/// The equation's `v` another than the leaf's: a note of 1,000 spent as one of 2,000 (change 1,385).
+#[test]
+fn cheat_note_v() {
+    let (mut pub_, wit) = example();
+    pub_.change_leaf = leaf_f(
+        Fr::from(1_385u64),
+        wit.label,
+        pair_right(false, a0(), wit.rho2),
+    );
+    assert!(refused_both(
+        &pub_,
+        wit,
+        Cheat {
+            note_v: Some(Fr::from(2_000u64)),
+            ..Cheat::default()
+        }
+    ));
+}
+
+/// `fee = −5` (a field element outside `[0, 2^64)`), `change = 405` in range: the change grows by a negative fee.
+#[test]
+fn cheat_fee_range() {
+    let (mut pub_, wit) = example();
+    pub_.fee = -Fr::from(5u64);
+    pub_.change_leaf = leaf_f(
+        Fr::from(405u64),
+        wit.label,
+        pair_right(false, a0(), wit.rho2),
+    );
+    assert!(refused_both(&pub_, wit, Cheat::default()));
+}
+
+/// ZAP-34 / ZAP-9: the base variant's gate count, pinned (the spike's 8,185 with `poolId`, 8,186, plus ZAP-28's key
+/// chain, two more `hash2`: +392); it crosses 2^13, so its domain is 2^14 (a recorded cost, not a stop).
 #[test]
 fn gate_count_c0() {
-    assert_eq!(withdraw::num_gates(C0).unwrap(), 8_186);
-    // with association (≈ 14.6 k [estimate]): 14,720 measured, domain 2^14 (ZAP-34 stops above it)
-    assert_eq!(withdraw::num_gates(C2).unwrap(), 14_720);
+    assert_eq!(withdraw::num_gates(C0).unwrap(), 8_578);
+    // with association (≈ 15.1 k [estimate]): 15,112 measured, domain 2^14 (ZAP-34 stops above it)
+    assert_eq!(withdraw::num_gates(C2).unwrap(), 15_112);
     let (pub_, _) = example();
     assert_eq!(
         withdraw::build(C0, &pub_, None)
@@ -331,6 +461,6 @@ fn gate_count_c0() {
             .0
             .eval_domain_size()
             .unwrap(),
-        8_192
+        16_384
     );
 }

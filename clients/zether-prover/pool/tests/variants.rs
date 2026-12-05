@@ -6,7 +6,7 @@
 #![cfg(feature = "test-hooks")]
 
 use ark_bls12_381::{Bls12_381, Fr};
-use ark_ff::{One, Zero};
+use ark_ff::One;
 use jf_plonk::proof_system::{PlonkKzgSnark, UniversalSNARK};
 use jf_relation::{Arithmetization, Circuit};
 use rand_chacha::rand_core::SeedableRng;
@@ -14,7 +14,7 @@ use rand_chacha::ChaCha20Rng;
 use std::sync::OnceLock;
 use zether_pool::circuit::withdraw::{self, Cheat, Variant, WithdrawPublic, WithdrawWit};
 use zether_pool::note::{
-    assoc_leaf, leaf, nf_creator, nf_lineage, owner, pair_right, wmemo, wmemo_recover,
+    ak, assoc_leaf, ivk, leaf, nf_creator, nf_lineage, owner, pair_right, wmemo, wmemo_recover,
 };
 use zether_pool::plonk::{preprocess, prove, verify, ProvingKey, Srs, VerifyingKey};
 use zether_pool::tree::Tree;
@@ -32,6 +32,14 @@ fn var(id: u8) -> Variant {
     }
 }
 
+const ASK: u64 = 0xa5c;
+const D: u64 = 0xd1;
+
+/// ZAP-28's address of the example's keys (`ASK`, `nk`, `D`).
+fn addr(nk: Fr) -> Fr {
+    owner(ivk(ak(Fr::from(ASK)), nk), Fr::from(D))
+}
+
 /// A note of 1,000 at index 2 of a 5-leaf tree, withdraw 600, fee 15 (change 385), its label's association leaf at
 /// index 1; `CREATOR` notes not passed on, kept (`passed = x = 0`). `wMemo` keyed by the nullifier's secret.
 fn example(v: Variant) -> (WithdrawPublic, WithdrawWit) {
@@ -42,7 +50,7 @@ fn example(v: Variant) -> (WithdrawPublic, WithdrawWit) {
         Fr::from(8u64),
     );
     let pool_id = Fr::from(0x9001u64);
-    let a = owner(nk, Fr::zero());
+    let a = addr(nk);
     let mut t = Tree::new();
     for i in 0..5u64 {
         t.insert(if i == 2 {
@@ -66,6 +74,8 @@ fn example(v: Variant) -> (WithdrawPublic, WithdrawWit) {
     let wit = WithdrawWit {
         v: V,
         label,
+        ask: Fr::from(ASK),
+        d: Fr::from(D),
         nk,
         rho,
         rho2,
@@ -241,7 +251,7 @@ fn cheat_w_range() {
     let v = var(8);
     let (mut pub_, wit) = example(v);
     let w = -Fr::one();
-    let (label, a, rho2) = (wit.label, owner(wit.nk, Fr::zero()), wit.rho2);
+    let (label, a, rho2) = (wit.label, addr(wit.nk), wit.rho2);
     pub_.change_leaf = leaf(V + 1 - FEE, label, pair_right(false, a, rho2));
     pub_.wmemo = w + (wmemo(0, wit.nk, pub_.change_leaf));
     let cheat = Cheat {
@@ -252,15 +262,16 @@ fn cheat_w_range() {
 }
 
 /// ZAP-34: the 16 withdraw counts and domains, pinned; a domain over 2^14 stops the build for the owner. Measured: the
-/// auditor link's committing gate +1; association +6,534 (a second depth-32 path); `CREATOR` +206 (a `hash2` and the
-/// flags); hidden +199 (the mask's `hash2`, the sum and the committing gate). Largest (15) 15,126 (estimate ≈ 15.1 k),
-/// 1,258 under 2^14; circuits 0 and 1 on 2^13, the rest on 2^14.
+/// base (0) 8,578 with ZAP-28's key chain (+392 over the 8,186 before it); the auditor link's committing gate +1;
+/// association +6,534 (a second depth-32 path); `CREATOR` +206 (a `hash2` and the flags); hidden +199 (the mask's
+/// `hash2`, the sum and the committing gate). Largest (15) 15,518 (estimate ≈ 15.5 k), 866 under 2^14; every circuit
+/// on 2^14.
 #[test]
 fn gate_counts_pinned() {
     #[rustfmt::skip]
     const COUNTS: [usize; 16] = [
-        8_186, 8_187, 14_720, 14_721, 8_392, 8_393, 14_926, 14_927,
-        8_385, 8_386, 14_919, 14_920, 8_591, 8_592, 15_125, 15_126,
+        8_578, 8_579, 15_112, 15_113, 8_784, 8_785, 15_318, 15_319,
+        8_777, 8_778, 15_311, 15_312, 8_983, 8_984, 15_517, 15_518,
     ];
     let mut got = [(0usize, 0usize); 16];
     for id in 0..16u8 {

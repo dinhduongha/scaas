@@ -4,8 +4,9 @@
 //! and the auditor link's committed `label` (ZAP-40).
 //!
 //! Public, in this order: `root, nf, changeLeaf, w, fee, ctx, poolId`, then `aspRoot` with association. Witness: `v,
-//! label, nk, ρ, ρ′`, the path and its bits, with association the association path. Constraints: `a = hash2(OWNER, nk,
-//! 0)`; `cm = leaf(v, label, hash2(PAIR, a, ρ))` reaches `root` through the path, each bit boolean by its own gate;
+//! label, ask, nk, d, ρ, ρ′`, the path and its bits, with association the association path. Constraints: ZAP-28's key
+//! chain `ak = hash2(AK, ask, 0)`, `o = hash2(IVK, ak, nk)`, `a = hash2(OWNER, o, d)` (`d` a free field word,
+//! controller call 22); `cm = leaf(v, label, hash2(PAIR, a, ρ))` reaches `root` through the path, each bit boolean by its own gate;
 //! `index` packed from the bits; `nf = hash2(NF, nk, index + 2^32·poolId)`; `change = v − w − fee` with `w`, `fee`,
 //! `change ∈ [0, 2^64)`; `changeLeaf = leaf(change, label, hash2(PAIR, a, ρ′))` (the change note keeps the spender's
 //! `a`); with association `hash2(ASSOC, label, 0)` reaches `aspRoot`; one gate on zero wires keeps every selector live.
@@ -94,6 +95,10 @@ pub struct WithdrawWit {
     /// Hidden variants: the amount `w` (committed, role 2).
     pub w: u64,
     pub label: Fr,
+    /// The spend key `ask` (ZAP-28: `ak = hash2(AK, ask, 0)`).
+    pub ask: Fr,
+    /// The diversifier `d` of the note's address.
+    pub d: Fr,
     pub nk: Fr,
     pub rho: Fr,
     /// `LINEAGE`: the change note's `ρ′`.
@@ -118,8 +123,20 @@ pub struct WithdrawWit {
 /// the value reads it. Test only (through [`build_cheat`], feature `test-hooks`).
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Cheat {
-    /// The note's owner `a` (the relation: `hash2(OWNER, nk, 0)`).
+    /// The note's owner `a` (the relation: `hash2(OWNER, o, d)`).
     pub owner: Option<Fr>,
+    /// The spend authority `ak` (the relation: `hash2(AK, ask, 0)`).
+    pub ak: Option<Fr>,
+    /// The incoming key `o` (the relation: `hash2(IVK, ak, nk)`).
+    pub ivk: Option<Fr>,
+    /// `LINEAGE`: the `nk` the nullifier is computed from (the relation: the chain's `nk`).
+    pub nf_nk: Option<Fr>,
+    /// The change leaf's value (the relation: the range-checked `change = v − w − fee`).
+    pub change_value: Option<Fr>,
+    /// The change leaf's `label` (the relation: the note's).
+    pub change_label: Option<Fr>,
+    /// The `v` of the equation `change = v − w − fee` (the relation: the leaf's `v`).
+    pub note_v: Option<Fr>,
     /// The level-0 path bit's value (the relation: boolean).
     pub bit0: Option<Fr>,
     /// The index the nullifier is computed from (the relation: the path bits).
@@ -169,7 +186,9 @@ fn constrain(
 
     let v = c.create_variable(Fr::from(wit.v))?;
     let label = c.create_variable(wit.label)?;
+    let ask = c.create_variable(wit.ask)?;
     let nk = c.create_variable(wit.nk)?;
+    let d = c.create_variable(wit.d)?;
     let rho = c.create_variable(wit.rho)?;
     let w_value = cheat.w.unwrap_or(Fr::from(wit.w));
     let w = if var.hidden {
@@ -180,7 +199,10 @@ fn constrain(
     let mut h = Poseidon::default();
     let zero = c.zero();
 
-    let a = h.hash2(&mut c, tag::OWNER, nk, zero)?;
+    // ZAP-28's key chain: `ak`, `o`, the address `a`
+    let ak = h.hash2(&mut c, tag::AK, ask, zero)?;
+    let o = h.hash2(&mut c, tag::IVK, ak, nk)?;
+    let a = h.hash2(&mut c, tag::OWNER, o, d)?;
     // CREATOR's flags: `passed`, `x`, `passed2 = passed + x`, each boolean by its own gate; `x·passed = 0`
     let flags = if var.creator {
         let passed = gadgets::bit(&mut c, cheat.passed.unwrap_or(Fr::from(wit.passed)))?;

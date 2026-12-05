@@ -74,7 +74,7 @@ pub fn selector_exercise(c: &mut PlonkCircuit<Fr>) -> Result<(), CircuitError> {
 /// The Poseidon gadget: one constant variable `tag + rc[0]` per domain tag the circuit uses, made on first use.
 #[derive(Default)]
 pub struct Poseidon {
-    tags: [Option<Variable>; 10],
+    tags: [Option<Variable>; 12],
 }
 
 impl Poseidon {

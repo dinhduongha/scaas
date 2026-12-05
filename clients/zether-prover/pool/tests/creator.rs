@@ -12,7 +12,7 @@ use jf_relation::{Arithmetization, Circuit, PlonkCircuit};
 use rand_chacha::rand_core::SeedableRng;
 use rand_chacha::ChaCha20Rng;
 use zether_pool::circuit::withdraw::{self, Cheat, Variant, WithdrawPublic, WithdrawWit};
-use zether_pool::note::{assoc_leaf, nf_creator, nf_lineage, owner, rho_next};
+use zether_pool::note::{ak, assoc_leaf, ivk, nf_creator, nf_lineage, owner, rho_next};
 use zether_pool::plonk::{preprocess, prove, verify};
 use zether_pool::poseidon::{hash2, perm, tag};
 use zether_pool::tree::Tree;
@@ -56,6 +56,8 @@ fn leaf_f(v: Fr, label: Fr, p: Fr) -> Fr {
 /// The secrets of the example: a note of 1,000 at index 2 of a 5-leaf tree, withdraw 600, fee 15 (change 385); the
 /// payee's owner `o2` and the change's free `ρ′`.
 struct Secrets {
+    ask: Fr,
+    d: Fr,
     nk: Fr,
     rho: Fr,
     o2: Fr,
@@ -63,8 +65,17 @@ struct Secrets {
     label: Fr,
 }
 
+impl Secrets {
+    /// ZAP-28's address `hash2(OWNER, hash2(IVK, hash2(AK, ask, 0), nk), d)`.
+    fn a(&self) -> Fr {
+        owner(ivk(ak(self.ask), self.nk), self.d)
+    }
+}
+
 fn secrets() -> Secrets {
     Secrets {
+        ask: Fr::from(0xa5cu64),
+        d: Fr::from(0xd1u64),
         nk: Fr::from(0x5eedu64),
         rho: Fr::from(7u64),
         o2: owner(Fr::from(0x9a7eeu64), Fr::zero()),
@@ -79,7 +90,7 @@ fn secrets() -> Secrets {
 fn case(passed: Fr, x: Fr, leaf_passed: Fr) -> (WithdrawPublic, WithdrawWit, Cheat) {
     let s = secrets();
     let (v, w, fee, pool_id) = (1_000u64, 600u64, 15u64, Fr::from(0x9001u64));
-    let a = owner(s.nk, Fr::zero());
+    let a = s.a();
     let mut t = Tree::new();
     for i in 0..5u64 {
         t.insert(if i == 2 {
@@ -103,6 +114,8 @@ fn case(passed: Fr, x: Fr, leaf_passed: Fr) -> (WithdrawPublic, WithdrawWit, Che
     let wit = WithdrawWit {
         v,
         label: s.label,
+        ask: s.ask,
+        d: s.d,
         nk: s.nk,
         rho: s.rho,
         path: t.path(2).0,
@@ -195,11 +208,7 @@ fn cheat_x_times_passed() {
 fn cheat_rho_next() {
     let (mut pub_, wit, cheat) = case(f(1), f(0), f(1));
     let s = secrets();
-    pub_.change_leaf = leaf_f(
-        Fr::from(385u64),
-        s.label,
-        pair_t(f(1), owner(s.nk, Fr::zero()), s.rho2_free),
-    );
+    pub_.change_leaf = leaf_f(Fr::from(385u64), s.label, pair_t(f(1), s.a(), s.rho2_free));
     assert!(refused(C4, (pub_, wit, cheat)));
 }
 
@@ -246,12 +255,12 @@ fn cheat_passed2_two() {
     assert!(refused(C4, case(f(1), f(1), f(1))));
 }
 
-/// ZAP-34: the `CREATOR` counts, pinned (estimates ≈ 8.4 k and ≈ 14.9 k); both on the 2^14 domain (circuit 4 crosses
-/// 2^13 by 200 gates: a recorded cost, not a stop).
+/// ZAP-34: the `CREATOR` counts with ZAP-28's key chain, pinned (estimates ≈ 8.8 k and ≈ 15.3 k); both on the 2^14
+/// domain (circuit 4 crosses 2^13: a recorded cost, not a stop).
 #[test]
 fn gate_count_creator() {
-    assert_eq!(withdraw::num_gates(C4).unwrap(), 8_392);
-    assert_eq!(withdraw::num_gates(C6).unwrap(), 14_926);
+    assert_eq!(withdraw::num_gates(C4).unwrap(), 8_784);
+    assert_eq!(withdraw::num_gates(C6).unwrap(), 15_318);
     let (pub_, _, _) = case(f(0), f(0), f(0));
     for v in [C4, C6] {
         assert_eq!(
