@@ -600,7 +600,8 @@ impl Op {
                         // attached one expired or is of a past epoch (core-l0 E-1, G-4); refused, the row stays unsent
                         let mut row = row;
                         if row.verdict.is_some() {
-                            if row.valid_until <= sdk.now() {
+                            // core-l0 cx D-5: unexpired by the chain's head, as `fresh` judges it, never the device's clock
+                            if !live(&sdk, &row).await.unwrap_or(false) {
                                 continue;
                             }
                             if let Err(e) = ensure(&sdk, &mut row, false).await {
@@ -804,6 +805,23 @@ async fn requoted(sdk: &Sdk, row: &Row, quote: &SubmitQuote) -> Result<SubmitQuo
         own,
     )
     .await
+}
+
+/// Whether `row` may still land by the chain's head (core-l0 cx D-5, as [`fresh`]): its time before the envelope's
+/// `validUntil`, its number before the arguments' `validUntilBlock` when they carry one.
+async fn live(sdk: &Sdk, row: &Row) -> Result<bool, SdkError> {
+    let (_, _, pool) = evm(sdk, &row.chain)?;
+    let (number, time) = super::head(&pool).await?;
+    let vub = match row
+        .message
+        .get("args")
+        .and_then(|a| a.get("validUntilBlock"))
+    {
+        Some(Value::Number(n)) => n.as_u64(),
+        Some(Value::String(s)) => s.parse().ok(),
+        _ => None,
+    };
+    Ok(time < row.valid_until && vub.is_none_or(|b| number < b))
 }
 
 /// Whether `row` waits for its verdict: an `OFFCHAIN` debit written ahead with no verdict attached (core-l0 G-1, codex G-2):

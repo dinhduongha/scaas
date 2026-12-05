@@ -2746,6 +2746,63 @@ async fn verdict_wire_as_the_verifier_reads_it() {
     assert_eq!(v["pqzVerdict"]["chainId"], serde_json::json!(CHAIN_ID));
 }
 
+/// core-l0 cx D-5 (CLI-SDK-10 "while it is unexpired"): `resume` judges a row waiting for its verdict by the chain's head
+/// (its time against `validUntil`, its number against `validUntilBlock`), as `fresh` does, never the device's clock: a
+/// device clock past `validUntil` while the chain is not still attaches and sends; a head past `validUntilBlock` does not.
+#[tokio::test(flavor = "multi_thread")]
+async fn pending_verdict_expiry_by_the_chain_head() {
+    let (s, seed, c, a, _, store) = debit_setup(true).await;
+    {
+        let mut cc = c.lock().unwrap();
+        cc.timestamp = now() - 1000;
+        cc.verdict_fn = None;
+        cc.verdict = None;
+    }
+    let submit = |vub: u64| {
+        let (s, seed) = (s.clone(), seed.clone());
+        async move {
+            let mut t = transfer(&seed, &a, "100");
+            t.envelope.valid_until = now() + 3;
+            t.valid_until_block = vub;
+            let p = s.confidential().prepare_pqz_transfer(t).await.unwrap();
+            let q = s
+                .op()
+                .quote(p.clone(), scaas_sdk::op::SubmitPath::Gateway)
+                .await
+                .unwrap();
+            s.op().submit(p, q).await.unwrap()
+        }
+    };
+    let op = submit(1000).await;
+    assert_eq!(s.op().state(op.clone()).await.unwrap(), verdict_pending());
+    tokio::time::sleep(std::time::Duration::from_millis(4100)).await;
+    // the device's clock is past `validUntil`; the chain's time is not
+    c.lock().unwrap().verdict_fn = Some(verifier_answers);
+    assert_eq!(
+        s.op().resume().await.unwrap(),
+        1,
+        "live on the chain: attached and sent"
+    );
+    assert!(until(&c, |c| c.bodies.len() == 1).await, "sent");
+    // a head past the row's `validUntilBlock`: never sent
+    c.lock().unwrap().verdict_fn = None;
+    let op2 = submit(0x30).await;
+    c.lock().unwrap().verdict_fn = Some(verifier_answers);
+    {
+        let mut cc = c.lock().unwrap();
+        cc.head = 0x30;
+        cc.finalized = 0x30;
+    }
+    assert_eq!(
+        s.op().resume().await.unwrap(),
+        0,
+        "past its validUntilBlock"
+    );
+    tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+    assert_eq!(c.lock().unwrap().bodies.len(), 1);
+    assert_eq!(row_of(&store, &op2).await.unwrap()["state"], "signed");
+}
+
 /// XPQZ2-2: an `OFFCHAIN` token of the shared scope (`pqzOwnKey` 0) or with the opening flag is the `pqz3k` handles'
 /// (`PqzOpeningUnsupported`), as the split id is; control: the token's own scope prepares.
 #[tokio::test(flavor = "multi_thread")]
