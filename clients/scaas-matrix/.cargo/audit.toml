@@ -4,4 +4,5 @@
 ignore = [
   "RUSTSEC-2026-0620", # curve25519-dalek 5.0.0: the AVX-512 backend needs --cfg curve25519_dalek_backend or target_feature avx512ifma/avx512vl, set nowhere here; move to 5.1.0 once 14 days old (2026-12-13), then remove (deny.toml)
   "RUSTSEC-2026-0543", # chrono unmaintained (deny.toml)
+  "RUSTSEC-2026-0387", # crypto-bigint 0.5.5 only via the dev-dependency scaas-sdk; not in the normal graph (deny.toml)
 ]

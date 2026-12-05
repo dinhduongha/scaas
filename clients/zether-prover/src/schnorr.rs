@@ -22,13 +22,15 @@ fn challenge<C: ZCurve>(r: &G<C>, y: &G<C>, msg: &[u8; 32]) -> Fr<C> {
     hash_to_scalar::<C>(&keccak256(&b))
 }
 
+hazmat_pub! {
 /// Schnorr with an explicit nonce; returns `(R, e, z)`. Only for vectors and [`sign`].
 #[doc(hidden)]
-pub fn sign_with_k<C: ZCurve>(x: &Fr<C>, msg: &[u8; 32], k: &Fr<C>) -> (G<C>, Fr<C>, Fr<C>) {
+fn sign_with_k<C: ZCurve>(x: &Fr<C>, msg: &[u8; 32], k: &Fr<C>) -> (G<C>, Fr<C>, Fr<C>) {
     let g = generator::<C>();
     let r = g * k;
     let e = challenge::<C>(&r, &(g * x), msg);
     (r, e, *k + e * x)
+}
 }
 
 /// `sig = R ‖ be32(z)`, hedged nonce (`k = H(x ‖ msg ‖ CSPRNG)`).
@@ -36,14 +38,14 @@ pub fn sign<C: ZCurve, R: RngCore + CryptoRng>(
     key: &ZetherKey<C>,
     msg: &[u8; 32],
     rng: &mut R,
-) -> Vec<u8> {
-    let mut secret = zeroize::Zeroizing::new(encode_scalar::<C>(&key.x).to_vec());
-    secret.extend_from_slice(msg);
-    let k = Nonces::new(&secret, rng).next::<C>();
-    let (r, _, z) = sign_with_k(&key.x, msg, &k);
+) -> Result<Vec<u8>, ZError> {
+    let x = zeroize::Zeroizing::new(encode_scalar::<C>(&key.x));
+    let secret = crate::secret_cat(&[&x[..], msg]);
+    let k = zeroize::Zeroizing::new(Nonces::new(&secret, rng)?.next::<C>());
+    let (r, _, z) = sign_with_k::<C>(&key.x, msg, &k);
     let mut sig = encode_point::<C>(&r);
     sig.extend(encode_scalar::<C>(&z));
-    sig
+    Ok(sig)
 }
 
 pub fn verify<C: ZCurve>(y: &G<C>, msg: &[u8; 32], sig: &[u8]) -> Result<(), ZError> {
@@ -206,7 +208,10 @@ pub fn zether_registration_digest<C: ZCurve>(ua: &[u8; 32]) -> [u8; 32] {
 
 /// The `pop` of `register(0x0141, Y, …)` (UA-8 P1, portable: no chain, chainUid or registry): Schnorr by `x` under the
 /// Zether tag over `ua_message(POP_V2, zether_registration_digest(UA(Y)))`.
-pub fn zether_pop<C: ZCurve, R: RngCore + CryptoRng>(key: &ZetherKey<C>, rng: &mut R) -> Vec<u8> {
+pub fn zether_pop<C: ZCurve, R: RngCore + CryptoRng>(
+    key: &ZetherKey<C>,
+    rng: &mut R,
+) -> Result<Vec<u8>, ZError> {
     sign(
         key,
         &ua_message::<C>(&pop_tag(), &zether_registration_digest::<C>(&key.ua())),
@@ -254,7 +259,7 @@ pub fn zether_pop_v1<C: ZCurve, R: RngCore + CryptoRng>(
     chain_uid: &[u8; 32],
     registry: &[u8; 20],
     rng: &mut R,
-) -> Vec<u8> {
+) -> Result<Vec<u8>, ZError> {
     let d = pop_digest_v1(chain_id, chain_uid, registry, &key.ua(), &[0u8; 32]);
     sign(key, &ua_message::<C>(&purpose_tag("pop"), &d), rng)
 }
@@ -276,7 +281,7 @@ pub fn owner_auth<C: ZCurve, R: RngCore + CryptoRng>(
     key: &ZetherKey<C>,
     digest: &[u8; 32],
     rng: &mut R,
-) -> Vec<u8> {
+) -> Result<Vec<u8>, ZError> {
     sign(
         key,
         &ua_message::<C>(&purpose_tag("zether-owner"), digest),
@@ -299,9 +304,11 @@ pub fn auditor_pop_challenge<C: ZCurve>(d: &[u8; 32], y: &G<C>, r: &G<C>) -> Fr<
     hash_to_scalar::<C>(&keccak256(&b))
 }
 
-/// The proof with an explicit nonce: `R = [k]G`, `z = k + c·x`, `pop = R ‖ be32(z)`. Only for vectors and [`auditor_pop`].
+hazmat_pub! {
+/// The proof with an explicit nonce: `R = [k]G`, `z = k + c·x`, `pop = R ‖ be32(z)`. Only for vectors and [`auditor_pop`]
+/// (early audit CZT-1: two digests under one `k` give `x`; `hazmat` only, as [`sign_with_k`]).
 #[doc(hidden)]
-pub fn auditor_pop_with_k<C: ZCurve>(x: &Fr<C>, d: &[u8; 32], k: &Fr<C>) -> Vec<u8> {
+fn auditor_pop_with_k<C: ZCurve>(x: &Fr<C>, d: &[u8; 32], k: &Fr<C>) -> Vec<u8> {
     let g = generator::<C>();
     let r = g * k;
     let c = auditor_pop_challenge::<C>(d, &(g * x), &r);
@@ -309,17 +316,18 @@ pub fn auditor_pop_with_k<C: ZCurve>(x: &Fr<C>, d: &[u8; 32], k: &Fr<C>) -> Vec<
     pop.extend(encode_scalar::<C>(&(*k + c * x)));
     pop
 }
+}
 
 /// `setAuditorKey`'s `pop` by the new auditor's key over `d`, hedged nonce (`k = H(x ‖ d ‖ CSPRNG)`, as every opening's).
 pub fn auditor_pop<C: ZCurve, R: RngCore + CryptoRng>(
     key: &ZetherKey<C>,
     d: &[u8; 32],
     rng: &mut R,
-) -> Vec<u8> {
-    let mut secret = zeroize::Zeroizing::new(encode_scalar::<C>(&key.x).to_vec());
-    secret.extend_from_slice(d);
-    let k = Nonces::new(&secret, rng).next::<C>();
-    auditor_pop_with_k::<C>(&key.x, d, &k)
+) -> Result<Vec<u8>, ZError> {
+    let x = zeroize::Zeroizing::new(encode_scalar::<C>(&key.x));
+    let secret = crate::secret_cat(&[&x[..], d]);
+    let k = zeroize::Zeroizing::new(Nonces::new(&secret, rng)?.next::<C>());
+    Ok(auditor_pop_with_k::<C>(&key.x, d, &k))
 }
 
 /// `ZetherLib.popHolds`: the exact length, `R` a valid point, `z < r`, `c ≠ 0`, `[z]G − R − [c]Y_a == O`; `Y_a ≠ O`.
@@ -401,7 +409,8 @@ fn open_sender<C: ZCurve>(s: &Fr<C>) -> Vec<u8> {
 }
 }
 
-/// Challenge preimage up to the statement points; also the opening nonce's public input.
+/// The statement: the challenge preimage up to `A1`, `pre ‖ G ‖ K ‖ B ‖ M` (review C0-4: the points in the contract's
+/// G1 encoding); also the opening nonce's public input (L0 M11), so the nonce covers everything the challenge covers.
 fn cp_prefix<C: ZCurve>(e: &Entry<C>, amount: u64, kind: OpeningKind) -> Vec<u8> {
     let mut b = b"SCAAS-ZETHER-DISCLOSE-V2".to_vec();
     b.extend(abi::u256(e.chain_id));
@@ -411,11 +420,15 @@ fn cp_prefix<C: ZCurve>(e: &Entry<C>, amount: u64, kind: OpeningKind) -> Vec<u8>
     b.extend(abi::u256(e.index));
     b.extend(abi::u256(amount));
     b.push(kind as u8);
+    let (k, m, bb) = kmb(e, kind);
+    for p in [generator::<C>(), k, bb, m] {
+        b.extend(encode_point::<C>(&p));
+    }
     b
 }
 
-/// `e = hashToScalar(keccak256(pre ‖ G ‖ K ‖ B ‖ M ‖ A1 ‖ A2))` (review C0-4): the statement points are absorbed, in
-/// the contract's G1 encoding, so `e` cannot be known before `s` is chosen.
+/// `e = hashToScalar(keccak256(pre ‖ G ‖ K ‖ B ‖ M ‖ A1 ‖ A2))` (review C0-4): the statement points are absorbed, so `e`
+/// cannot be known before `s` is chosen.
 fn cp_challenge<C: ZCurve>(
     e: &Entry<C>,
     amount: u64,
@@ -423,11 +436,7 @@ fn cp_challenge<C: ZCurve>(
     a1: &[u8],
     a2: &[u8],
 ) -> Fr<C> {
-    let (k, m, bb) = kmb(e, kind);
     let mut b = cp_prefix(e, amount, kind);
-    for p in [generator::<C>(), k, bb, m] {
-        b.extend(encode_point::<C>(&p));
-    }
     b.extend_from_slice(a1);
     b.extend_from_slice(a2);
     hash_to_scalar::<C>(&keccak256(&b))
@@ -442,7 +451,8 @@ fn kmb<C: ZCurve>(e: &Entry<C>, kind: OpeningKind) -> (G<C>, G<C>, G<C>) {
     }
 }
 
-/// Hedged nonce over the secret and everything the challenge covers, then `abi.encode(A1, A2, z)`.
+/// Hedged nonce `H(secret ‖ statement ‖ rng)` (the statement = [`cp_prefix`], everything the challenge covers before
+/// `A1`), then `abi.encode(A1, A2, z)`.
 fn cp_open<C: ZCurve, R: RngCore + CryptoRng>(
     e: &Entry<C>,
     amount: u64,
@@ -451,14 +461,14 @@ fn cp_open<C: ZCurve, R: RngCore + CryptoRng>(
     rng: &mut R,
 ) -> Result<Vec<u8>, ZError> {
     // With a dead RNG, two kinds (receiver == auditor), two legs or two amounts must not share `k`.
-    let mut secret = zeroize::Zeroizing::new(encode_scalar::<C>(x).to_vec());
-    secret.extend_from_slice(&cp_prefix(e, amount, kind));
-    let k = Nonces::new(&secret, rng).next::<C>();
+    let xs = zeroize::Zeroizing::new(encode_scalar::<C>(x));
+    let secret = crate::secret_cat(&[&xs[..], &cp_prefix(e, amount, kind)]);
+    let k = zeroize::Zeroizing::new(Nonces::new(&secret, rng)?.next::<C>());
     let (_, _, b) = kmb(e, kind);
-    let a1 = encode_point::<C>(&(generator::<C>() * k));
+    let a1 = encode_point::<C>(&(generator::<C>() * *k));
     let a2 = encode_point::<C>(&secret_mul(&b, &k)?);
     let c = cp_challenge(e, amount, kind, &a1, &a2);
-    let z = k + c * x;
+    let z = *k + c * x;
     Ok(abi::encode(&[
         Tok::Bytes(a1),
         Tok::Bytes(a2),
@@ -557,21 +567,36 @@ pub fn verify_opening<C: ZCurve>(
                 decode_point::<C>(a2b)?,
                 decode_scalar::<C>(&opening[64..96])?,
             );
-            let (k_pt, m, b) = kmb(e, kind);
+            let (k_pt, _, _) = kmb(e, kind);
             // AUDITOR is false when the token has no auditor or the sender left it out (C_aud = O, Z12).
             if k_pt.is_zero() || (kind == OpeningKind::Auditor && e.c_aud.is_zero()) {
                 return Err(bad);
             }
             let c = cp_challenge(e, amount, kind, a1b, a2b);
-            if g * z - a1 - k_pt * c == G::<C>::zero()
-                && b * z - a2 - (m - va) * c == G::<C>::zero()
-            {
+            if cp_holds(e, amount, kind, c, a1, a2, z) {
                 Ok(())
             } else {
                 Err(bad)
             }
         }
     }
+}
+
+/// `c ≠ 0`, `[z]G − A1 − [c]K == O` and `[z]B − A2 − [c](M − [amount]G) == O` (CTR-ZTH-36; `c = 0` holds for
+/// `A1 = [z]G`, `A2 = [z]B` and any statement, as `ZetherDisclosure` refuses it).
+fn cp_holds<C: ZCurve>(
+    e: &Entry<C>,
+    amount: u64,
+    kind: OpeningKind,
+    c: Fr<C>,
+    a1: G<C>,
+    a2: G<C>,
+    z: Fr<C>,
+) -> bool {
+    let (g, (k_pt, m, b)) = (generator::<C>(), kmb(e, kind));
+    !c.is_zero()
+        && g * z - a1 - k_pt * c == G::<C>::zero()
+        && b * z - a2 - (m - g * Fr::<C>::from(amount)) * c == G::<C>::zero()
 }
 
 #[cfg(test)]
@@ -588,7 +613,7 @@ mod tests {
         let k1 = ZetherKey::<C>::conf(&[1u8; 64], 60, 0).unwrap();
         let k2 = ZetherKey::<C>::conf(&[1u8; 64], 60, 1).unwrap();
         let msg = keccak256(b"m");
-        let sig = sign(&k1, &msg, &mut rng);
+        let sig = sign(&k1, &msg, &mut rng).unwrap();
         verify(&k1.y, &msg, &sig).unwrap();
         assert!(verify(&k2.y, &msg, &sig).is_err());
         assert!(verify(&k1.y, &keccak256(b"n"), &sig).is_err());
@@ -597,12 +622,12 @@ mod tests {
         assert!(verify(&k1.y, &msg, &bad).is_err());
 
         // The portable PoP is bound to the key alone (UA-8 P1): no chain, chainUid or registry.
-        let pop = zether_pop(&k1, &mut rng);
+        let pop = zether_pop(&k1, &mut rng).unwrap();
         verify_pop(&k1.y, &pop).unwrap();
         assert!(verify_pop(&k2.y, &pop).is_err());
         // legacy chain-bound PoP (pop.v1): bound to chain, chainUid, registry and key; not a v2 PoP
         let (uid, reg) = ([0x24; 32], [0xaa; 20]);
-        let pop1 = zether_pop_v1(&k1, 31337, &uid, &reg, &mut rng);
+        let pop1 = zether_pop_v1(&k1, 31337, &uid, &reg, &mut rng).unwrap();
         verify_pop_v1(&k1.y, 31337, &uid, &reg, &pop1).unwrap();
         assert!(verify_pop_v1(&k1.y, 1337, &uid, &reg, &pop1).is_err());
         assert!(verify_pop_v1(&k1.y, 31337, &[0x25; 32], &reg, &pop1).is_err());
@@ -611,7 +636,7 @@ mod tests {
         assert!(verify_pop(&k1.y, &pop1).is_err());
         // the owner op signs zether-owner: not a PoP, not the raw digest
         let d = keccak256(b"rollover");
-        let sig = owner_auth(&k1, &d, &mut rng);
+        let sig = owner_auth(&k1, &d, &mut rng).unwrap();
         assert_eq!(
             sig.len(),
             point_len::<C>() + 32,
@@ -632,8 +657,8 @@ mod tests {
         use ark_ff::Field;
         assert_eq!((z1 - z2) * (e1 - e2).inverse().unwrap(), k1.x);
         // Hedged signing of two messages never repeats R.
-        let s1 = sign(&k1, &keccak256(b"a"), &mut rng);
-        let s2 = sign(&k1, &keccak256(b"b"), &mut rng);
+        let s1 = sign(&k1, &keccak256(b"a"), &mut rng).unwrap();
+        let s2 = sign(&k1, &keccak256(b"b"), &mut rng).unwrap();
         assert_ne!(s1[..point_len::<C>()], s2[..point_len::<C>()]);
     }
 
@@ -733,6 +758,106 @@ mod tests {
                 seen.push(c);
             }
         }
+    }
+
+    fn entry<C: ZCurve>(pts: [G<C>; 6]) -> Entry<C> {
+        Entry {
+            chain_id: 1,
+            chain_uid: [2; 32],
+            token: [3; 20],
+            entry_ref: [4; 32],
+            index: 0,
+            y_t: pts[0],
+            c_out: pts[1],
+            d_out: pts[2],
+            y_a: pts[3],
+            c_aud: pts[4],
+            d_aud: pts[5],
+        }
+    }
+
+    /// L0 M11 (ZTH §14: `k = H(secret ‖ statement ‖ rng)`): with a repeated RNG, two entries that differ only in a
+    /// statement point get two nonces (one `k` under two challenges gives `x = (z − z′)/(c − c′)`).
+    #[test]
+    fn cp_nonce_covers_statement_points() {
+        type C = Bls12381;
+        struct Fixed;
+        impl RngCore for Fixed {
+            fn next_u32(&mut self) -> u32 {
+                7
+            }
+            fn next_u64(&mut self) -> u64 {
+                7
+            }
+            fn fill_bytes(&mut self, d: &mut [u8]) {
+                d.fill(7)
+            }
+            fn try_fill_bytes(&mut self, d: &mut [u8]) -> Result<(), rand_core::Error> {
+                d.fill(7);
+                Ok(())
+            }
+        }
+        impl CryptoRng for Fixed {}
+        let p = |n: u64| generator::<C>() * Fr::<C>::from(n);
+        let x = Fr::<C>::from(3u64);
+        let pl = point_len::<C>();
+        let a1 = |e: &Entry<C>, kind| {
+            cp_open(e, 1, kind, &x, &mut Fixed).unwrap()[128..128 + pl].to_vec()
+        };
+        let e0 = entry([p(5), p(6), p(7), p(8), p(9), p(10)]);
+        assert_eq!(
+            a1(&e0, OpeningKind::ReceiverX),
+            a1(&e0, OpeningKind::ReceiverX),
+            "the control: one RNG, one k"
+        );
+        for n in 0..6 {
+            let mut pts = [p(5), p(6), p(7), p(8), p(9), p(10)];
+            pts[n] = p(99);
+            let e1 = entry(pts);
+            for kind in [
+                OpeningKind::ReceiverX,
+                OpeningKind::Auditor,
+                OpeningKind::SenderCp,
+            ] {
+                let (k, m, b) = kmb(&e0, kind);
+                if [k, m, b].contains(&p(5 + n as u64)) {
+                    assert_ne!(
+                        a1(&e0, kind),
+                        a1(&e1, kind),
+                        "{kind:?}: statement point {n} not in the nonce"
+                    );
+                }
+            }
+        }
+    }
+
+    /// L0 D-8 (ZTH §14 "`e ≠ 0`"): under `c = 0` both equations hold for `A1 = [z]G`, `A2 = [z]B` and any statement.
+    #[test]
+    fn cp_zero_challenge_refused() {
+        type C = Bls12381;
+        let g = generator::<C>();
+        let p = |n: u64| g * Fr::<C>::from(n);
+        // a true statement: x = 3, amount 1, K = [3]G, B = [7]G, M = [1]G + [3]B
+        let e = entry([p(3), p(1) + p(21), p(7), p(8), p(9), p(10)]);
+        let (k, z) = (Fr::<C>::from(11u64), Fr::<C>::from(11u64 + 5 * 3));
+        let kind = OpeningKind::ReceiverX;
+        assert!(
+            cp_holds(&e, 1, kind, Fr::<C>::from(5u64), g * k, p(7) * k, z),
+            "the control"
+        );
+        assert!(!cp_holds(
+            &e,
+            1,
+            kind,
+            Fr::<C>::from(5u64),
+            g * k,
+            p(7) * k,
+            z + Fr::<C>::from(1u64)
+        ));
+        assert!(
+            !cp_holds(&e, 2, kind, Fr::<C>::zero(), g * z, p(7) * z, z),
+            "c = 0 opens any amount"
+        );
     }
 
     #[cfg(feature = "bn254")]

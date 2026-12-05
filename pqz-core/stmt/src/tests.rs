@@ -129,7 +129,7 @@ fn lengths_and_constants() {
         (9 * N + 96, 9 * N + 128)
     );
     assert_eq!(
-        (BUNDLE_BYTES, BUNDLE0_BYTES),
+        (LEGACY_BUNDLE_BYTES, LEGACY_BUNDLE0_BYTES),
         (16 + pk + 2 * v + 32, 16 + pk + v + 32)
     );
     if SET == "n2048-kmax1024" {
@@ -141,10 +141,13 @@ fn lengths_and_constants() {
         }
         assert_eq!(Form::Transfer0.wit_len(), 12_384);
         assert_eq!(Form::Transfer.wit_len(), 12_416);
-        assert_eq!((BUNDLE_BYTES, BUNDLE0_BYTES), (16_688, 16_560));
+        assert_eq!(
+            (LEGACY_BUNDLE_BYTES, LEGACY_BUNDLE0_BYTES),
+            (16_688, 16_560)
+        );
         assert_eq!(5 + Form::Transfer.stmt_len() + MAX_PROOF_PQZH, 410_757);
     }
-    assert!(345_221 <= MAX_INPUT);
+    const { assert!(345_221 <= MAX_INPUT) };
     assert_eq!(max_proof(&PQZL_ID), Some(98_304));
     // PQZH at every set but n2816-kmax65536 (none of the current Ligero radices divides its q - 1; owner ruling: no PQZH):
     // there PQZH_ID is the zero word, refused
@@ -164,8 +167,9 @@ fn lengths_and_constants() {
     }
     assert_eq!(MAX_INPUT, 524_288); // every set since the R0 review fix (owner 2026-10-25; n2048-kmax1024 was 393,216)
     assert_eq!(max_proof(&[0; 32]), None);
-    // PQZL v2, v3, the four v4, the four v5; PQZH v1, the three v2, the three v3; the STARK backup's
-    assert_eq!(RETIRED_IDS.len(), 18);
+    // PQZL v2, v3, the four v4, the four v5, the four v6, the four split-v1 (owner 2026-12-02); PQZH v1, the three v2,
+    // the three v3; the STARK backup's
+    assert_eq!(RETIRED_IDS.len(), 26);
     for id in retired() {
         assert_eq!(max_proof(&id), None);
     }
@@ -290,7 +294,7 @@ fn split_id_serves_its_forms_only() {
     assert_eq!(max_proof(&PQZL_SPLIT_ID), Some(MAX_PROOF_PQZL));
     assert!(built_legs(&PQZL_SPLIT_ID).is_empty());
     assert!(PQZL_SPLIT_ID != PQZL_ID && PQZL_SPLIT_ID != PQZH_ID);
-    assert!(PQZL_SPLIT_LABEL.ends_with("/split-v1") && PQZL_LABEL.ends_with("/v6"));
+    assert!(PQZL_SPLIT_LABEL.ends_with("/split-v2") && PQZL_LABEL.ends_with("/v7"));
     let refused = [
         (Form::Transfer, Reject::Length), // an R_TX-length op 1 is no split length
         (Form::Transfer0, Reject::Length),
@@ -771,7 +775,7 @@ fn every_d15_r6_rule_rejects() {
 fn bundle_and_opening() {
     let o = objs();
     for v_a in [Some(&o.v3[..]), None] {
-        let b = Bundle {
+        let b = LegacyBundle {
             salt: [3; 16],
             u: &o.u,
             v_t: &o.v1,
@@ -782,41 +786,41 @@ fn bundle_and_opening() {
         assert_eq!(
             e.len(),
             if v_a.is_some() {
-                BUNDLE_BYTES
+                LEGACY_BUNDLE_BYTES
             } else {
-                BUNDLE0_BYTES
+                LEGACY_BUNDLE0_BYTES
             }
         );
-        assert_eq!(parse_bundle(&e).unwrap(), b);
-        assert_eq!(parse_bundle(&e[1..]).err(), Some(Reject::Length));
+        assert_eq!(legacy_parse_bundle(&e).unwrap(), b);
+        assert_eq!(legacy_parse_bundle(&e[1..]).err(), Some(Reject::Length));
         assert_eq!(
-            parse_bundle(&with(&e, 16, &Q.to_be_bytes())).err(),
+            legacy_parse_bundle(&with(&e, 16, &Q.to_be_bytes())).err(),
             Some(Reject::Coefficient)
         );
         for plen in [0usize, 1, 31, 32, 33, 42_741] {
             let proof: Vec<u8> = (0..plen).map(|i| i as u8).collect();
-            let op = opening(&e, &proof);
+            let op = legacy_opening(&e, &proof);
             assert_eq!(op.len() % 32, 0);
-            assert_eq!(parse_opening(&op), Ok((&e[..], &proof[..])));
+            assert_eq!(legacy_parse_opening(&op), Ok((&e[..], &proof[..])));
             assert_eq!(
-                parse_opening(&[&op[..], &[0; 32]].concat()).err(),
+                legacy_parse_opening(&[&op[..], &[0; 32]].concat()).err(),
                 Some(Reject::Opening),
                 "trailing"
             );
             assert_eq!(
-                parse_opening(&op[..op.len() - 1]).err(),
+                legacy_parse_opening(&op[..op.len() - 1]).err(),
                 Some(Reject::Opening),
                 "short"
             );
             assert_eq!(
-                parse_opening(&with(&op, 31, &[96])).err(),
+                legacy_parse_opening(&with(&op, 31, &[96])).err(),
                 Some(Reject::Opening),
                 "head offset"
             );
             if plen % 32 != 0 {
                 let last = op.len() - 1;
                 assert_eq!(
-                    parse_opening(&with(&op, last, &[1])).err(),
+                    legacy_parse_opening(&with(&op, last, &[1])).err(),
                     Some(Reject::Opening),
                     "padding"
                 );
@@ -831,30 +835,30 @@ fn bundle_and_opening() {
         (usize::MAX - 40) as u64,
         1 << 40,
     ] {
-        let mut op = opening(&[1; 33], &[2; 5]);
+        let mut op = legacy_opening(&[1; 33], &[2; 5]);
         op[64..96].copy_from_slice(&u64_word(n));
         assert_eq!(
-            parse_opening(&op).err(),
+            legacy_parse_opening(&op).err(),
             Some(Reject::Opening),
             "bundle length {n}"
         );
-        let mut op = opening(&[1; 33], &[2; 5]);
+        let mut op = legacy_opening(&[1; 33], &[2; 5]);
         op[160..192].copy_from_slice(&u64_word(n));
         assert_eq!(
-            parse_opening(&op).err(),
+            legacy_parse_opening(&op).err(),
             Some(Reject::Opening),
             "proof length {n}"
         );
-        let mut op = opening(&[1; 33], &[2; 5]);
+        let mut op = legacy_opening(&[1; 33], &[2; 5]);
         op[32..64].copy_from_slice(&u64_word(n));
         assert_eq!(
-            parse_opening(&op).err(),
+            legacy_parse_opening(&op).err(),
             Some(Reject::Opening),
             "second offset {n}"
         );
     }
     // the opening layout of pqz_kat.py's self-test: bundle 33 B, proof 5 B
-    let op = opening(&[1; 33], &[2; 5]);
+    let op = legacy_opening(&[1; 33], &[2; 5]);
     assert_eq!(op.len(), 64 + 32 + 64 + 32 + 32);
     assert_eq!(&op[..64], &[u64_word(64), u64_word(160)].concat()[..]);
 }

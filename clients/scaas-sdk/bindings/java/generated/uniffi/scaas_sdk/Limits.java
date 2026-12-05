@@ -11,7 +11,7 @@ public class Limits {
     private java.lang.String maxFeePerGas;
     /**
      * the total cap of a transaction's gas limit, regular + EIP-8037 state gas (ARCH-POS-33): `None` the chain's block gas
-     * limit (half of it where a rule names half the block: a registry write's step, a group registration); a value lowers it
+     * limit (66 % of it where a rule names the block share: a registry write's step, a group registration); a value lowers it
      */
     private java.lang.Long maxGas;
     /**

@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
+# Instruction counting for the research note: rewrites a wasm module (no imports) so each defined function adds its
+# executed operators to an exported i64 global `c<function index>`; count.mjs runs it in node and sums them.
+[package]
+name = "pqz-measure-count"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.100.1"
+publish = false
+
+[dependencies]
+rustc-demangle = "0.1.28"
+wasmparser = "=0.245.1"
+wasm-encoder = { version = "=0.245.1", features = ["wasmparser"] }
+
+[workspace]

@@ -31,7 +31,8 @@ rule keeps a one-line anchor.
 ARCH-POS-13 (no decryption oracle); ARCH-POS-15 (RPC lists, failover, strict majority); ARCH-POS-33 on branch `gas-8037`
 (`PqzAuth.proofHash`); ARCH-POS-35 (service only); the registry's `msig` rule
 ([CTR-UA-37](../../contracts/accounts.md#CTR-UA-37), [CTR-UA-38](../../contracts/accounts.md#CTR-UA-38),
-[CTR-UA-74](../../contracts/accounts.md#CTR-UA-74)); the owner's answers in §12.
+[CTR-UA-74](../../contracts/accounts.md#CTR-UA-74)); CTR-PQZ-81's Change of 2026-12-03 (the verdict at submit; a store may be
+public; a disclosure never goes on a store); the owner's answers in §12.
 
 **Controller calls kept** (the owner may override; numbers as in the first form, the others withdrawn by the rewrite):
 
@@ -157,7 +158,7 @@ multiple of 60, else `REQUEST_EXPIRED`; `now < verdictValidUntil ≤ now + valid
 <a id="VS-5"></a>**VS-5 — Bounds of a request.** Every body (a direct request, a mailbox row) is read within a byte limit
 before any parsing: `body_limit`, set at start from the served sets' largest statement `S`, the served proof systems'
 largest `MAX_PROOF` `P` and the largest signature object `G = 4,064 + 256 · (128 + pad32(sig_max))`, `2·S + P + G + 4 KiB` in ABI and
-twice that plus 8 KiB in JSON (`BODY_TOO_LARGE`, today's bound widened by `G`); a mailbox row adds 1 KiB. JSON depth is
+twice that plus 8 KiB in JSON (`BODY_TOO_LARGE`, today's bound widened by `G`); a mailbox row adds 1 KiB and, for `signedForm`, 256 B + `G` in ABI and twice that in JSON (one `UAEnvelope` and one `UASig` at VS-5's maxima). JSON depth is
 checked on the raw bytes before materialising (at most 5 below the request object, 6 in a mailbox row; `JSON_TOO_DEEP`).
 Decoding is strict and bounded before any allocation: a `UASig` at two levels, at most 16 slots each, no `members` on an
 inner slot, `keyData` at most 256 B (the registry's largest, a `bls12381-minsig` key), a version tag at most 8 B
@@ -183,7 +184,9 @@ Unwrap(address underlying,bytes32 recipient,uint256 amount,uint256 minOut)
 PqzVerifyResultWire(uint8 v,bytes32 requestId,bytes32 writer,uint8 outcome,PqzVerdict pqzVerdict,UASig pqzVerdictSig,MemberSig part,Refusal refusal)
 PqzVerdict(address token,uint256 chainId,bytes32 proofSystemId,bytes32 statementHash,bytes32 proofHash,uint32 pqzVerifierEpoch,uint64 validUntil)
 Refusal(string error,string code,string detail)
-RequestRowWire(uint8 v,bytes32 verifier,uint64 expiresAt,PqzVerifyRequestWire request)
+RequestRowWire(uint8 v,bytes32 verifier,uint64 expiresAt,PqzVerifyRequestWire request,SignedForm signedForm)
+SignedForm(UAEnvelope envelope,UASig auth)
+UAEnvelope(bytes32 from,uint256 batch,uint256 nonce,uint256 validUntil,uint32 mode,address relayer,uint256 fee,address feeRecipient)
 ResultRowWire(uint8 v,bytes32 requestId,bytes32 writer,uint64 expiresAt,PqzVerifyResultWire result)
 ```
 
@@ -346,6 +349,16 @@ checks it (D-V3).
 <a id="VS-30"></a>**VS-30 — The mailbox is an option.** A store keeps request rows and result rows until they expire and
 lists request rows by verifier: no ledger, no ordering, no authority. Deployments and clients each choose stores, or none.
 Core code names no backend; Cloudflare, Supabase, Arweave or any other is an adapter of VS-36.
+**A store may be public** (owner 2026-12-03; SPECIFIED): any party may read and list request rows (`listRequests`,
+`getRequest`) and read result rows (`getResult(writer, requestId)`: a carrier knows the writer, the token's verifier,
+and recomputes the id from the row); credentials on a public store restrict writes and deletes only (VS-36).
+Nothing in a row is secret; a request row holds an operation's authentication, and what that exposes is stated once,
+in [CTR-PQZ-81](../../decisions.md#CTR-PQZ-81)'s Change of 2026-12-03. The service's duties do not change with a
+store's visibility: it verifies and signs exactly as for a direct request (VS-18), and trusts nothing a store says.
+**No disclosure in a mailbox** (owner 2026-12-03): a signer skips a request row whose `op.entry` is
+`verifyTransferAmount`, as a row it cannot decode: no record, no work, no result row; a single verifier may delete
+it (VS-36). A disclosure is served on the direct transport only, and its record's only destination is the direct
+answer (VS-31).
 
 <a id="VS-31"></a>**VS-31 — Where a writer publishes.** Each admitted copy of a request (the first, or a repeat) names one
 destination: the direct answer, or the store it was read from. The destination is added to the
@@ -356,6 +369,16 @@ record durably when the copy is admitted; once the record is final, a result row
 request (VS-1) nested by its named fields, its `verifier` and `expiresAt` copied so a store can list and expire it. Its id is
 `rowId = keccak256` of the row's bytes as put. One row serves every member of an `msig` verifier. Its `v` is 1; a reader skips a row of
 another outer version, as a row it cannot decode.
+**`signedForm`, optional** (controller call, the owner may override; SPECIFIED): a request row whose entry
+authenticates by `pqzAuth` and whose request is of the signed form may carry `signedForm: {envelope, auth}`, the
+`UAEnvelope` and its `UASig` (`MetaTxLib.UAEnvelope`'s eight fields by name; in JSON the four `uint256` fields decimal
+strings, `mode` a number). It is absent in JSON and all zero in ABI on every other row; a row that is not canonical in
+this is one a reader cannot decode, and is skipped. It is outside `request`, so outside `requestId` (VS-2), and inside
+`rowId`. **The service uses nothing of it**: it decodes it within the row's bounds (VS-5) as part of the typed row,
+checks nothing in it and binds no result to it. **The envelope of a signed form put on a store signs the empty
+`accHint`**: the envelope's signature covers the hint's hash, so the hint is a signed field, and the row carries none
+because there is none to carry. The rest of the signed operation is in `request` (`op.entry`, `op.args` with its
+`ownTag` and `keyVersion`, `proof`, `pqzAuth`).
 
 <a id="VS-33"></a>**VS-33** — dropped in the lean rewrite (2026-12-01), see history (padding buckets).
 
@@ -383,12 +406,12 @@ deleteResult(writer, requestId)
 ```
 
 **What an adapter guarantees:** it keeps the bytes it was given with their content type; it reads a row within a byte
-bound before parsing it (a request row `body_limit` + 1 KiB, a result row 64 KiB + 1 KiB, JSON depth at most 6) and refuses a
+bound before parsing it (a request row within VS-5's row bound, a result row 64 KiB + 1 KiB, JSON depth at most 6) and refuses a
 row past its `expiresAt`, and a request row whose `expiresAt` is further ahead than `request_max_secs` (the store's
 configured window, at or above the deployment's), never listing one; it never returns a row past its `expiresAt` and deletes it
 after, where the backend can delete (a backend that cannot is permanent, and says so in its configuration); where it has
-credentials, only a signer of the verifier lists and deletes its request rows and only the writer puts and deletes its result
-rows (create-if-absent); a backend that cannot authenticate writers keeps every row put under a key and `getResult` returns
+credentials, only a signer of the verifier deletes its request rows (and lists them, unless the store is public, VS-30:
+then anyone lists and reads) and only the writer puts and deletes its result rows (create-if-absent); a backend that cannot authenticate writers keeps every row put under a key and `getResult` returns
 them as a collection reply (below), so junk rows under a key can hide the writer's row until it expires, as a withholding
 store can; the direct fetch is unaffected. It may withhold, delay or drop. Every reader bounds what it fetches by the same sizes and VS-5, and trusts only what
 verifies. **A collection reply** (`listRequests`, a multi-row `getResult`) is read incrementally, one element at a time
@@ -420,7 +443,8 @@ skipped or refused.
 ## 8. `msig` verifiers
 
 <a id="VS-50"></a>**VS-50 — Each member is a single verifier.** For an `msig` verifier (one level, CTR-PQZ-28) each member
-asked gets the same request, direct at its endpoints or through one mailbox row naming the `msig` verifier (VS-32), and runs
+asked gets the same request, direct at its endpoints or through one mailbox row naming the `msig` verifier (VS-32) (a mailbox row
+never for a disclosure, VS-30), and runs
 §5 on its own: its own RPC list, record store and records. **Threshold rule** (R25-1): the uniqueness of a key the chain
 does not index rests on each member's own claims (VS-18 step 7), so an `msig` verifier serving such keys uses a threshold
 above half the total weight of its enabled, accepted members: any two quorums then share a member, whose claim refuses the
@@ -462,13 +486,17 @@ one per distinct content: bounded by the expiry windows, the per-address rate, t
 is reused by `(proofSystemId, op byte, statementHash, proofHash)`, so such records cost chain reads, not proof checks. A store flood
 costs the store's rate limit; a verifier whose store is flooded is still reached direct.
 
-<a id="VS-62"></a>**9.3 Privacy.** Requests and results are plain (owner 2026-12-01): everything a request carries goes on
-chain anyway (a debit's or a pool op's call data, a disclosure's `verifyTransferAmount(entryRef, j, amount, …)` call). The
-verifier, its RPC nodes, a store holding a request row and a TLS terminator see the whole request (statement, proof,
+<a id="VS-62"></a>**9.3 Privacy.** Requests and results are plain (owner 2026-12-01). Everything a debit's or a pool op's request carries goes on chain
+with its call data. A disclosure's does not: `verifyTransferAmount` is a view, nothing of it is recorded, and its
+`amount` is a cleartext field of the request, of the statement and of the call. So a disclosure request goes on no
+store (owner 2026-12-03, VS-30) and is seen by the verifier asked, its RPC nodes and a TLS terminator only. The
+verifier, its RPC nodes, a store holding a request row (never a disclosure's) and a TLS terminator see the whole request (statement, proof,
 `op.args`, the authentication) and its timing before inclusion; whoever fetches a result by `requestId` sees the outcome:
 the verdict's fields (the statement and proof by their hashes) and signature, or a refusal's code, which never reaches the
 chain. **Whoever holds a request with
-`pqzAuth` can land the op** once it has a verdict (a member or anyone else by sending it to the other members and assembling k
+`pqzAuth` and the form's authentication can land the op** once it has a verdict (a direct form: the request itself; a
+signed form: the request's `signedForm` envelope and signature too, VS-32, which a request may omit: without them a
+holder of the request and a verdict cannot submit it) (a member or anyone else by sending it to the other members and assembling k
 parts; C16): the effect is the op the holder signed (T27), so this is information. **ARCH-POS-13 holds:** the verifier holds
 no PQZ or Zether key and decrypts nothing.
 
@@ -641,7 +669,7 @@ store or transport withholds or delays, never forges a verdict (CTR-PQZ-81).
 | Q3 | The request key off chain or on chain? | owner 2026-11-30: a signed off-chain descriptor; **replaced** (owner 2026-12-01): no request key, requests are plain |
 | Q4 | Which store adapter first? | owner 2026-11-30: Cloudflare; **superseded** (owner 2026-12-01): adapters are not specified per backend (VS-36) |
 | Q5 | `msig` member rotation freezes the token | owner 2026-11-30: keep (VS-54) |
-| Q6 | A request in a permanent store? | owner 2026-11-30: allowed as an option; its exception for disclosure requests is **moot** (owner 2026-12-01: requests are plain and go on chain anyway) |
+| Q6 | A request in a permanent store? | owner 2026-11-30: allowed as an option. Its exception for disclosure requests was called moot on 2026-12-01 ("requests are plain and go on chain anyway"); that is false for a disclosure, a view that records nothing. **Owner 2026-12-03:** a disclosure request goes on no store, permanent or not (VS-30) |
 | Q7 | The encodings of a request and a result? | owner 2026-11-30: both encodings, JSON and ABI (VS-7) |
 | Q8 | Results on Arweave? | owner 2026-11-30: yes, as a store adapter (VS-31: a record goes where its request was read) |
 | Q9 | Releases without `PqzAuth.proofHash`? | owner 2026-11-30: never deployed (VS-6) |

@@ -12,10 +12,10 @@
 //! unless the crate is built with feature `hazmat` (off by default and in every wasm build; tests, the vector tools and
 //! ua-rs's `vectors` turn it on) until they take proven state (ua-rs-sign T14b).
 
-use ark_ff::{UniformRand, Zero};
+use ark_ff::{PrimeField, Zero};
 use rand_core::{CryptoRng, OsRng, RngCore};
 use serde_json::{json, Value};
-use zeroize::Zeroizing;
+use zeroize::{Zeroize, Zeroizing};
 
 use crate::abi::{self, Tok};
 use crate::bulletproofs::Gens;
@@ -60,6 +60,15 @@ type R<T> = Result<T, String>;
     doc = "```",
     doc = "```compile_fail,E0603",
     doc = "let _ = zether_prover::schnorr::open_sender::<zether_prover::curve::Bls12381>;",
+    doc = "```",
+    doc = "```compile_fail,E0603",
+    doc = "let _ = zether_prover::zether::open_memo::<zether_prover::curve::Bls12381>;",
+    doc = "```",
+    doc = "```compile_fail,E0603",
+    doc = "let _ = zether_prover::schnorr::sign_with_k::<zether_prover::curve::Bls12381>;",
+    doc = "```",
+    doc = "```compile_fail,E0603",
+    doc = "let _ = zether_prover::schnorr::auditor_pop_with_k::<zether_prover::curve::Bls12381>;",
     doc = "```"
 )]
 #[cfg_attr(
@@ -78,6 +87,15 @@ type R<T> = Result<T, String>;
     doc = "```",
     doc = "```no_run",
     doc = "let _ = zether_prover::schnorr::open_sender::<zether_prover::curve::Bls12381>;",
+    doc = "```",
+    doc = "```no_run",
+    doc = "let _ = zether_prover::zether::open_memo::<zether_prover::curve::Bls12381>;",
+    doc = "```",
+    doc = "```no_run",
+    doc = "let _ = zether_prover::schnorr::sign_with_k::<zether_prover::curve::Bls12381>;",
+    doc = "```",
+    doc = "```no_run",
+    doc = "let _ = zether_prover::schnorr::auditor_pop_with_k::<zether_prover::curve::Bls12381>;",
     doc = "```"
 )]
 pub const HAZMAT: [&str; 9] = [
@@ -167,6 +185,16 @@ fn opt_num(v: &Value, k: &str) -> R<u64> {
 
 fn point<C: ZCurve>(v: &Value, k: &str) -> R<G<C>> {
     decode_point::<C>(&bytes(v, k)?).map_err(|x| format!("`{k}`: {x}"))
+}
+
+/// A public key `Y` to encrypt or shield to (core-l0 CZT-6): the identity `O` is refused (no one holds its secret, and an
+/// encryption to it is `C = [b]G` in the clear); [`decode_point`] keeps `O`, which account state needs.
+fn key_point<C: ZCurve>(v: &Value) -> R<G<C>> {
+    let y = point::<C>(v, "Y")?;
+    if y.is_zero() {
+        return Err("`Y` is the identity point: no key to encrypt to".into());
+    }
+    Ok(y)
 }
 
 /// The `key` field of a request (see the module doc).
@@ -654,7 +682,9 @@ pub(crate) fn recover_transfer_with<C: ZCurve, Rn: RngCore + CryptoRng>(
     } = recovery_source::<C>(v)?;
     let h = recovery_header(v, send_counter)?;
     let salt: [u8; 16] = rec[..16].try_into().unwrap();
-    let s = zether::derive_s::<C>(&k.x, &h, &k.ua(), &salt);
+    // early audit CZT-3: the transfer's `s` is wiped on every exit
+    let s = Zeroizing::new(zether::derive_s::<C>(&k.x, &h, &k.ua(), &salt));
+    let s = &*s;
     let g = generator::<C>();
     let d_out = g * s;
     let stride = if single { 4 * p } else { 5 * p };
@@ -692,7 +722,7 @@ pub(crate) fn recover_transfer_with<C: ZCurve, Rn: RngCore + CryptoRng>(
                 }
                 let a = cached_table::<C>(bp.table_bits).map_err(e)?.decrypt(
                     &Ciphertext { c: c_out, d: y },
-                    &s,
+                    s,
                     bp.bound_bits,
                 );
                 legs.push((y, a.map_err(e)?));
@@ -710,7 +740,7 @@ pub(crate) fn recover_transfer_with<C: ZCurve, Rn: RngCore + CryptoRng>(
     // under its own `t_j` on a multi-recipient leg (review C0-1); `O` when the auditor is off.
     let aud_ct = |j: usize, a: u64| {
         let t = if single {
-            s
+            *s
         } else {
             zether::derive_t::<C>(&k.x, &h, &k.ua(), &salt, j)
         };
@@ -748,16 +778,16 @@ pub(crate) fn recover_transfer_with<C: ZCurve, Rn: RngCore + CryptoRng>(
             c_aud,
             d_aud,
         };
-        cps.push(hx(&schnorr::open_sender_cp(&entry, *a, &s, rng).map_err(e)?));
+        cps.push(hx(&schnorr::open_sender_cp(&entry, *a, s, rng).map_err(e)?));
     }
     let legs: Vec<Value> = legs
         .iter()
         .map(|(y, a)| json!({"toUA": hx(&ua_of::<C>(y)), "yTo": hx(&encode_point::<C>(y)), "amount": a.to_string()}))
         .collect();
     Ok(json!({
-        "s": sc::<C>(&s), "salt": hx(&salt), "sendCounter": send_counter, "entryRef": hx(&entry_ref), "legs": legs,
+        "s": sc::<C>(s), "salt": hx(&salt), "sendCounter": send_counter, "entryRef": hx(&entry_ref), "legs": legs,
         "auditorIncluded": !y_a.is_zero(), "bundles": hx(&bundles), "commitment": hx(&keccak256(&bundles)),
-        "senderS": hx(&schnorr::open_sender::<C>(&s)), "senderCp": cps,
+        "senderS": hx(&schnorr::open_sender::<C>(s)), "senderCp": cps,
     }))
 }
 
@@ -774,13 +804,15 @@ fn payload_record<C: ZCurve>(b: &[u8]) -> R<(Vec<u8>, Option<Vec<u8>>)> {
         }
         return Ok((r, None));
     }
-    let m = abi::word_u64(b, 112).ok_or("payload: M")? as usize;
+    // bounded as a u64 before the cast and any use (L0 M23: wasm32 read 2^32 + M as M; 4·P·M overflowed)
+    let m = abi::word_u64(b, 112).ok_or("payload: M")?;
+    if m == 0 || m > zether::MAX_RECIPIENTS as u64 {
+        return Err("payload: neither format".into());
+    }
+    let m = m as usize;
     // … ‖ be32(M) ‖ be32(decoyFee) ‖ Y_f ‖ D_out ‖ C_deb ‖ (Y_tj ‖ C_out_j ‖ C_aud_j ‖ D_aud_j)_j
     let end = 176 + 3 * p + 4 * p * m;
-    if m == 0
-        || m > zether::MAX_RECIPIENTS
-        || (b.len() != end && b.len() != end + zether::memo_len(m))
-    {
+    if b.len() != end && b.len() != end + zether::memo_len(m) {
         return Err("payload: neither format".into());
     }
     for j in 0..m {
@@ -916,12 +948,14 @@ fn by_curve<C: ZCurve, Rn: RngCore + CryptoRng>(
             Ok(out)
         }
         "encrypt" => {
-            let r = Fr::<C>::rand(rng);
-            Ok(ct_json::<C>(&encrypt(
-                &point::<C>(v, "Y")?,
-                num(v, "amount")?,
-                &r,
-            )))
+            // early audit CZT-5: a failed RNG is `ZError::Rng`, never `Fr::rand`'s panic
+            let mut b = Zeroizing::new([0u8; 64]);
+            rng.try_fill_bytes(&mut b[..])
+                .map_err(|_| e(crate::ZError::Rng))?;
+            let r = Fr::<C>::from_be_bytes_mod_order(&b[..]);
+            Ok(ct_json::<C>(
+                &encrypt(&key_point::<C>(v)?, num(v, "amount")?, &r).map_err(e)?,
+            ))
         }
         // BSGS on `ct` (zether-limits §4): `tableBits`/`boundBits` default to the target's
         // (wasm 22/44, native 24–26/54 by RAM). `decryptPending` defaults to 22/44 everywhere.
@@ -968,7 +1002,7 @@ fn by_curve<C: ZCurve, Rn: RngCore + CryptoRng>(
                 "kind": zether_kind::<C>(), "Y": hx(&k.encoded_y()), "UA": hx(&k.ua()),
                 "popDigest": hx(&schnorr::zether_record_digest::<C>(&k.ua())), "registrationDigest": hx(&rd),
                 "uaMsg": hx(&schnorr::ua_message::<C>(&schnorr::pop_tag(), &rd)),
-                "pop": hx(&schnorr::zether_pop(&k, rng)),
+                "pop": hx(&schnorr::zether_pop(&k, rng).map_err(e)?),
             }))
         }
         // Set-auditor (CTR-ZTH-95, spec §5.2): the new auditor's proof of possession for `setAuditorKey`, over the token's typed
@@ -983,7 +1017,7 @@ fn by_curve<C: ZCurve, Rn: RngCore + CryptoRng>(
             let t = crate::typed::typed_digest("AuditorConsent", chain_id, &chain_uid, &token, &m)?;
             let d = fixed::<32>(&t, "digest")?;
             Ok(
-                json!({"digest": hx(&d), "auditor": hx(&k.ua()), "pop": hx(&schnorr::auditor_pop(&k, &d, rng))}),
+                json!({"digest": hx(&d), "auditor": hx(&k.ua()), "pop": hx(&schnorr::auditor_pop(&k, &d, rng).map_err(e)?)}),
             )
         }
         // A self account's owner op (roll-over, mode): `sig` is the raw R‖z of `UASig{signature: sig}` for `mtxRollOverSigned` / `mtxSetRollOverMode`.
@@ -992,7 +1026,7 @@ fn by_curve<C: ZCurve, Rn: RngCore + CryptoRng>(
             let d = fixed::<32>(v, "digest")?;
             Ok(json!({
                 "uaMsg": hx(&schnorr::ua_message::<C>(&schnorr::purpose_tag("zether-owner"), &d)),
-                "sig": hx(&schnorr::owner_auth(&k, &d, rng)),
+                "sig": hx(&schnorr::owner_auth(&k, &d, rng).map_err(e)?),
             }))
         }
         // The Zether UA signs every UA-ledger write (UA-6): `sig` = Schnorr by x over `ua_message(purpose, digest)`.
@@ -1021,13 +1055,13 @@ fn by_curve<C: ZCurve, Rn: RngCore + CryptoRng>(
                 ));
             }
             let m = schnorr::ua_message::<C>(&schnorr::purpose_tag(purpose), &d);
-            Ok(json!({"uaMsg": hx(&m), "sig": hx(&schnorr::sign(&k, &m, rng))}))
+            Ok(json!({"uaMsg": hx(&m), "sig": hx(&schnorr::sign(&k, &m, rng).map_err(e)?)}))
         }
         "shieldCalldata" => {
             // `mtxShield(bytes32 toUA, uint256 amount)`: the Zether key is the UA (CTR-UA-30)
             let mut d = envelope::selector("mtxShield(bytes32,uint256)").to_vec();
             d.extend(abi::encode(&[
-                Tok::Word(ua_of::<C>(&point::<C>(v, "Y")?)),
+                Tok::Word(ua_of::<C>(&key_point::<C>(v)?)),
                 Tok::Word(abi::u256(num(v, "amount")?)),
             ]));
             Ok(json!({"calldata": hx(&d)}))
@@ -1036,19 +1070,37 @@ fn by_curve<C: ZCurve, Rn: RngCore + CryptoRng>(
     }
 }
 
-/// Dispatch one command. `input` is a JSON object; curve-specific commands need `"curve"`.
+/// Dispatch one command. `input` is a JSON object; curve-specific commands need `"curve"`. Early audit CZT-3: every string
+/// of the parsed request (a `key`'s `x`, `seed`, `mnemonic`, `passphrase`) and of the answer is wiped before return;
+/// `input` itself is the caller's to wipe.
 pub fn call(cmd: &str, input: &str) -> R<String> {
-    let v: Value = serde_json::from_str(input).map_err(e)?;
+    let mut v: Value = serde_json::from_str(input).map_err(e)?;
     let out = match cmd {
-        "envelope" | "uaEnvelope" | "typedDigest" | "namedCall" => keyless(cmd, &v)?,
-        _ => match get(&v, "curve")?.as_str() {
+        "envelope" | "uaEnvelope" | "typedDigest" | "namedCall" => keyless(cmd, &v),
+        _ => match get(&v, "curve").map(Value::as_str) {
             #[cfg(feature = "bn254")]
-            Some("bn254") => by_curve::<Bn254, _>(cmd, &v, None, &mut OsRng)?,
-            Some("bls12381") => by_curve::<Bls12381, _>(cmd, &v, None, &mut OsRng)?,
-            _ => return Err("curve must be \"bls12381\" (bn254 is a legacy build feature)".into()),
+            Ok(Some("bn254")) => by_curve::<Bn254, _>(cmd, &v, None, &mut OsRng),
+            Ok(Some("bls12381")) => by_curve::<Bls12381, _>(cmd, &v, None, &mut OsRng),
+            Ok(_) => Err("curve must be \"bls12381\" (bn254 is a legacy build feature)".into()),
+            Err(x) => Err(x),
         },
     };
-    Ok(out.to_string())
+    wipe(&mut v);
+    out.map(|mut o| {
+        let s = o.to_string();
+        wipe(&mut o);
+        s
+    })
+}
+
+/// Zeroize every string of a JSON value (numbers and keys stay: no secret is a number or a field name here).
+fn wipe(v: &mut Value) {
+    match v {
+        Value::String(s) => s.zeroize(),
+        Value::Array(a) => a.iter_mut().for_each(wipe),
+        Value::Object(o) => o.values_mut().for_each(wipe),
+        _ => {}
+    }
 }
 
 /// One command of [`call`] on a parsed request with the key handed over by a custodian that holds it (ua-rs's Zether
@@ -1116,4 +1168,21 @@ fn keyless(cmd: &str, v: &Value) -> R<Value> {
         "namedCall" => typed::named_call(v)?,
         _ => return Err(format!("unknown command `{cmd}`")),
     })
+}
+
+#[cfg(test)]
+mod tests {
+    /// L0 M23: the payload's `M` is bounded as a `u64` before any use (wasm32 read `2^32 + 1` as 1; a 64-bit build
+    /// overflowed `4·P·M`).
+    #[test]
+    fn payload_m_bounded_before_use() {
+        for m in [1u64 << 62, (1 << 32) + 1, 17, 0] {
+            let mut b = vec![0u8; 176];
+            b[112 + 24..112 + 32].copy_from_slice(&m.to_be_bytes());
+            assert!(
+                super::payload_record::<crate::curve::Bls12381>(&b).is_err(),
+                "M = {m}"
+            );
+        }
+    }
 }

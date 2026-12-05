@@ -39,8 +39,8 @@ intent is a booked fact. Every kind below shares these properties:
   request has its own lane and is payable once ([CTR-MTX-03](metatx.md#CTR-MTX-03), [CTR-MTX-04](metatx.md#CTR-MTX-04)).
   Trade orders have a separate order lane (`minNonce`), not the meta-transaction lane of the same name.
 - **Salted domains, `chain_uid`.** Every EIP-712 domain is `(name, version, chainId, verifyingContract, salt =
-  chain_uid)` ([CTR-GEN-05](README.md#CTR-GEN-05), [CTR-MTX-02](metatx.md#CTR-MTX-02)); `chain_uid` is the chain's genesis
-  hash ([NET-ALL-22](../networks/README.md#NET-ALL-22)). There is no cross-token and no cross-chain replay.
+  chain_uid)` ([CTR-GEN-05](README.md#CTR-GEN-05), [CTR-MTX-02](metatx.md#CTR-MTX-02)); `chain_uid` is the chain's word of
+  [NET-ALL-22](../networks/README.md#NET-ALL-22) (derived from the genesis hash and the chain id, BUILT 2026-12-02). There is no cross-token and no cross-chain replay.
 - **No allowance for a SCaaS token.** A token grants no allowance to an EOA ([CTR-TOK-01](token-wrappers.md#CTR-TOK-01));
   a trade or a wrap is verified by the token itself, which moves funds only into the contract the signer named.
 

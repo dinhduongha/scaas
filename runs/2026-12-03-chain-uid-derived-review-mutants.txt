@@ -1,0 +1,18 @@
+# review mutants at commit 24b96416c (name | outcome | test)
+E-1: start_with without check_resolved_pair | killed | ../scripts/capped cargo test --locked -j 2 --lib -- submit::tests::an_unpinned_evm_lane_is_checked_at_start
+D-1: set_ctx stores block 0 | killed | python3 -I script/pqz/test_set_ctx.py
+F-1: genesis-hash.py's own formula takes the chain id little-endian | killed | python3 -I ../../pqz-core/nethermind/chain/genesis-hash.py --check
+A-4: chain_uid.json differs from its generator (a row's name) | killed | python3 -I ../vectors/chainuid/gen_chain_uid.py --check
+A-1: set_prev never raises | killed | python3 script/test_deploybook.py
+R1-1: deploy.sh without the previous-book check before the broadcast | killed | ../../scripts/capped bash runs/2026-12-03-chain-uid-derived-sets-anvil.sh
+R1-1: the check reads the book only, not the .prev the merge reads | killed | ../../scripts/capped bash runs/2026-12-03-chain-uid-derived-sets-anvil.sh
+R1-2: contract-evm starts on genesis-hash.py only | killed | python3 -I .github/ci_changes.py
+A-2: the raw-pin text dropped from the CHAIN_UID refusal | killed | ../../scripts/capped forge test --match-path test/governance/DeployBook.t.sol
+A-5: the CHAIN_UID comparison dropped | killed | ../../scripts/capped forge test --match-path test/governance/DeployBook.t.sol
+A-5: checkChain always reads blockhash(0) | killed | ../../scripts/capped forge test --match-path test/v2/ChainNeutralFactory.t.sol
+B-2: connect_pinned prints the bare endpoint failure | killed | ../scripts/capped cargo test --locked -j 2 --test service start_pins_block_0
+C-1: base58_32 without its length guard | killed (timeout 600 s) | ../../scripts/capped cargo test --locked -j2 --test family_words
+R2-4: the Solana key decode without its length guard | killed (timeout 600 s) | ../../scripts/capped cargo test --locked -j2 --features solana --test solana an_oversized
+C-3: pqz-read's R2 compares the raw block 0 | killed | ../../scripts/capped cargo test -j2 --test pqz_read r2_derives
+C-3: zether-read-balance's R2 compares the raw block 0 | killed | ../../scripts/capped cargo test -j2 --test read_balance r2_derives
+16 mutants, 16 killed, 0 survived (0 killed elsewhere), 0 not loaded

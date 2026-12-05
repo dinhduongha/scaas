@@ -1,7 +1,7 @@
 # Base (`base-mainnet`)
 
-Public EVM mainnet. Row `base-mainnet` of [`chain-uids.json`](../../../chain-uids.json): chain id **8453**, chain_uid
-`0xf712aa9241cc24369b143cf6dce85f0902a9731e70d66818a3a5845b296c73dd`, network `mainnet`. A chain is (chainId, chain_uid) (NET-ALL-22).
+Public EVM mainnet. Row `base-mainnet` of [`chain-uids.json`](../../../chain-uids.json): chain id **8453**, genesis hash
+`0xf712aa9241cc24369b143cf6dce85f0902a9731e70d66818a3a5845b296c73dd`, chain_uid `0x25f0ef2f000779b06e24de7aa210bd9527874a948140371426630bee194c7849` (derived, NET-ALL-22), network `mainnet`.
 
 **EVM tier** ([NET-EVM-20](../../../../../docs/networks/evm.md#NET-EVM-20), owner 2026-11-26): *Tier 3: not yet eligible.* Block 40 M: `mldsa44`, `mldsa65`, `mldsa87` and PQZ disabled.
 

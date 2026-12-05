@@ -185,12 +185,7 @@ contract PqzStatePinGasTest is PqzSlots {
         k[1] = UARegistry.KindConfig(UAKinds.PQZ_MLWE, address(pqv), 12_000_000, false, 0);
         regL = new UARegistry(PQZ_UID, address(0), false, 12_000_000, 1 << 24, address(0), true, k);
         verL = pqv;
-        if (PqzSet.HAS_PQZH) {
-            verH = _newPqzVerifier(PqzSet.PQZH_ID);
-            k[1] = UARegistry.KindConfig(UAKinds.PQZ_MLWE, address(verH), 12_000_000, false, 0);
-            regH = new UARegistry(PQZ_UID, address(0), false, 12_000_000, 1 << 24, address(0), true, k);
-            vm.mockCall(PQZ, abi.encodePacked(uint8(3)), abi.encode(uint256(1)));
-        }
+        if (PqzSet.HAS_PQZH) vm.mockCall(PQZ, abi.encodePacked(uint8(3)), abi.encode(uint256(1)));
     }
 
     /// `STOP ‖ salt(16) ‖ P(u ‖ v_t) ‖ toUA ‖ P(v_f)` (P46), every coefficient `q − 1` (the lane-overflow worst case).
@@ -731,10 +726,8 @@ contract PqzStatePinGasTest is PqzSlots {
     bytes32 internal discRef7; // _tableSetUp's op 7 M = 8 (gus, auditor): the op 7 disclosure rows
     bytes32 internal gus;
     bytes32[8] internal ys;
-    UARegistry internal regL; // the register rows: PQZ verify cap 12 M, the PQZL / PQZH verifier
-    UARegistry internal regH;
+    UARegistry internal regL; // the register rows: PQZ verify cap 12 M, the PQZL verifier
     PqzKeyVerifier internal verL;
-    PqzKeyVerifier internal verH;
     string internal gj; // test/vectors/pqz-gas/<set>.json (script/pqz/gas-inputs.py)
 
     /// One row per relation and form at the build's set and proof system, each its own transaction after `setUp` under
@@ -1187,13 +1180,15 @@ contract PqzStatePinGasTest is PqzSlots {
         _row(sys, key, string.concat("disclosure ", kn, ", ", entry, " (verifyTransferAmount)"), address(tok), d, false);
     }
 
+    /// PQZH has no register row: the registry's `0x0142` verifier is the build's PQZL one only (CTR-UA-43, core-l0 CPZ-5).
     function _registerRows(string memory sys, bool h) internal {
+        if (h) return;
         bytes memory proof = _pf(sys, "REGISTER");
-        UARegistry r = h ? regH : regL;
+        UARegistry r = regL;
         IUARegistry.UAAttrs memory a = UACall.attrs(_pk(60), keccak256(proof), "");
         bytes memory d = abi.encodeCall(r.register, (UAKinds.MLDSA65, _mlPk(60), a, new bytes(ML65_SIG), proof));
         _row(sys, "REGISTER", "register (UARegistry.register: mldsa65 UA with a PQZ key)", address(r), d, false);
-        PqzKeyVerifier v = h ? verH : verL;
+        PqzKeyVerifier v = verL;
         d = abi.encodeCall(v.verifyPop, (_pk(60), bytes32(uint256(1)), proof));
         _row(
             sys,

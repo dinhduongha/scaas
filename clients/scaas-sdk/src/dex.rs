@@ -790,6 +790,8 @@ impl Dex {
 
     /// Prepares a wrap order (`UAWrapOrder`, an operation of spec §13): signed in the underlying's domain under
     /// `Expect::WrapOrder`, sent to the wrapper's `mtxWrapOrder`; `DexNotListed` for a wrapper off the chain profile's list.
+    /// Its `amount` (and a `minFill` equal to it) is the wrapper's `previewWrap` `used`, the asked amount rounded down to a
+    /// multiple of the wrap unit (core-l0 C-1); `Argument` below one unit.
     pub async fn prepare_wrap_order(&self, req: WrapOrder) -> Result<Arc<Prepared>, SdkError> {
         let sdk = self.sdk.clone();
         self.sdk
@@ -808,13 +810,30 @@ impl Dex {
                     Some(n) => n.clone(),
                     None => floor(&pool, token, &from_b, &req.batch).await?.to_string(),
                 };
+                // core-l0 C-1 (CTR-TOK-04, T2d): the wrapper fills `previewWrap`'s `used` (a multiple of its unit), never
+                // more, and the signers require `minFill == amount`: the order is signed for `used` (a `minFill` equal to the
+                // asked amount with it), so a non-multiple never reverts `BelowMinFill`; below one unit (`used` 0) `Argument`
+                let amount =
+                    U256::from_str_radix(&req.amount, 10).map_err(|_| SdkError::Argument)?;
+                let mut data = selector("previewWrap(address,uint256)");
+                data.extend_from_slice(&padded(&token));
+                data.extend_from_slice(&amount.to_be_bytes::<32>());
+                let used = U256::from_be_slice(word(&call(&pool, wrapper, data).await?, 1)?);
+                if used.is_zero() || used > amount {
+                    return Err(SdkError::Argument);
+                }
+                let min_fill = if U256::from_str_radix(&req.min_fill, 10).ok() == Some(amount) {
+                    used.to_string()
+                } else {
+                    req.min_fill.clone()
+                };
                 let mut m = Map::new();
                 for (k, v) in [
                     ("from", json!(from)),
                     ("wrappedToken", json!(hex(&wrapper))),
-                    ("amount", json!(req.amount)),
+                    ("amount", json!(used.to_string())),
                     ("minMinted", json!(req.min_minted)),
-                    ("minFill", json!(req.min_fill)),
+                    ("minFill", json!(min_fill)),
                     ("fee", json!(req.fee)),
                     ("relayer", json!(req.relayer.to_ascii_lowercase())),
                     (

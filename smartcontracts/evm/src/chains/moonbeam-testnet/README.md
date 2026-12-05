@@ -1,7 +1,7 @@
 # Moonbase Alpha (`moonbeam-testnet`)
 
-Public EVM testnet. Row `moonbeam-testnet` of [`chain-uids.json`](../../../chain-uids.json): chain id **1287**, chain_uid
-`0x33638dde636f9264b6472b9d976d58e757fe88badac53f204f3f530ecc5aacfa`, network `testnet`. A chain is (chainId, chain_uid) (NET-ALL-22). Frontier on a Polkadot parachain; Ethereum gas; the second Polkadot EVM after Polkadot Hub (NET-EVM-17).
+Public EVM testnet. Row `moonbeam-testnet` of [`chain-uids.json`](../../../chain-uids.json): chain id **1287**, genesis hash
+`0x33638dde636f9264b6472b9d976d58e757fe88badac53f204f3f530ecc5aacfa`, chain_uid `0x6485cbadf122b1e07d0f338ed0d764edaac7f1ae861b44413a9d7f6f1e6a524a` (derived, NET-ALL-22), network `testnet`. Frontier on a Polkadot parachain; Ethereum gas; the second Polkadot EVM after Polkadot Hub (NET-EVM-17).
 
 **EVM tier** ([NET-EVM-20](../../../../../docs/networks/evm.md#NET-EVM-20), owner 2026-11-26): Tier 2: deployable once the chain raises its code size. Block 60 M, a transaction at most 52 M, every kind fits; runtime 24,576 B (controller classification, owner may move it).
 

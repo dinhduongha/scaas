@@ -195,7 +195,7 @@ func TestLoadRefusesWrongAbiOrFeatures(t *testing.T) {
 	if err := Load(); err != nil {
 		t.Fatal(err)
 	}
-	abiVersionHook = func(uint32) uint32 { return 6 }
+	abiVersionHook = func(uint32) uint32 { return ABIVersion - 1 } // an older library
 	loadMu.Lock()
 	loaded = false
 	loadMu.Unlock()
@@ -204,30 +204,30 @@ func TestLoadRefusesWrongAbiOrFeatures(t *testing.T) {
 	_, merr := FromMnemonic([]byte("abandon"), nil)
 	abiVersionHook = func(v uint32) uint32 { return v }
 	if !errors.Is(err, ErrLibraryMismatch) || !errors.Is(gerr, ErrLibraryMismatch) || !errors.Is(merr, ErrLibraryMismatch) {
-		t.Fatalf("ABI 6 accepted: %v / %v / %v", err, gerr, merr)
+		t.Fatalf("an older ABI accepted: %v / %v / %v", err, gerr, merr)
 	}
 	if err := Load(); err != nil {
 		t.Fatal(err)
 	}
 	// ua-rs-native (spec §10.2): a good build carries FeatureNativeNetworks; a library without it is refused
 	good := FeatureWallet | FeaturePq | FeaturePqz | FeaturePqzSetN2304Kmax4096 | FeatureNativeNetworks
-	if CheckBuild(7, good) != nil || CheckBuild(7, FeatureWallet|FeaturePq|FeatureNativeNetworks) != nil {
+	if CheckBuild(ABIVersion, good) != nil || CheckBuild(ABIVersion, FeatureWallet|FeaturePq|FeatureNativeNetworks) != nil {
 		t.Fatal("a good build refused")
 	}
 	for label, c := range map[string]struct {
 		abi uint32
 		f   uint64
-	}{"abi 6": {6, good}, "abi 8": {8, good}, "no wallet": {7, good &^ FeatureWallet}, "no pq": {7, good &^ FeaturePq},
-		"an unknown bit": {7, good | 1<<13}, "no native-networks": {7, good &^ FeatureNativeNetworks}, "a vectors build (C1)": {7, good | FeatureVectors}, "two sets": {7, good | FeaturePqzSetN2048Kmax1024},
-		"pqz without a set": {7, FeatureWallet | FeaturePq | FeaturePqz}, "a set without pqz": {7, FeatureWallet | FeaturePq | FeaturePqzSetN2304Kmax4096}} {
+	}{"an older ABI": {ABIVersion - 1, good}, "a newer ABI": {ABIVersion + 1, good}, "no wallet": {ABIVersion, good &^ FeatureWallet}, "no pq": {ABIVersion, good &^ FeaturePq},
+		"an unknown bit": {ABIVersion, good | 1<<13}, "no native-networks": {ABIVersion, good &^ FeatureNativeNetworks}, "a vectors build (C1)": {ABIVersion, good | FeatureVectors}, "two sets": {ABIVersion, good | FeaturePqzSetN2048Kmax1024},
+		"pqz without a set": {ABIVersion, FeatureWallet | FeaturePq | FeaturePqz}, "a set without pqz": {ABIVersion, FeatureWallet | FeaturePq | FeaturePqzSetN2304Kmax4096}} {
 		if !errors.Is(CheckBuild(c.abi, c.f), ErrLibraryMismatch) {
 			t.Error(label)
 		}
 	}
 }
 
-func TestAbiVersionIs7AndFeatures(t *testing.T) {
-	if ABI() != 7 {
+func TestAbiVersionIs8AndFeatures(t *testing.T) {
+	if ABI() != 8 {
 		t.Fatal(ABI())
 	}
 	f := Features()
@@ -1474,8 +1474,8 @@ func TestPqzWordsOnTheForgeRows(t *testing.T) {
 
 // --- the PQZ facade ---
 
-const pqzl2304 = "0x41852bdcad5a49d19e7a054f1a658373a97126e7db09bd8f51aaab8d19a504fc"
-const pqzl2048 = "0xa626d57bc790f063db680c5a8263922da2ad9922b8798edce10b4879afd222ee"
+const pqzl2304 = "0x9c2af7b34ebe5caa56fdfc4b1e520a53aa2d23bcea20e94119c8ab15b0f1e0e2"
+const pqzl2048 = "0xef784a3afe1facd2ade10fd9ca7ee529eda93185cc8f42f6cc642711f5d7a68e"
 
 func TestPqz(t *testing.T) {
 	f := newFix(t)

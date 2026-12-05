@@ -48,7 +48,13 @@ public enum InFlight {
      * imported with a profile (user-profiles spec §10.1, CLI-UPR-18): its stored state only, never read on the chain or sent
      * until the user's word, `Op::follow_imported`
      */
-  IMPORTED;
+  IMPORTED,
+    /**
+     * an `OFFCHAIN` PQZ debit signed and written ahead whose verdict is not attached (refused or unreachable, or the payer's
+     * transaction refused at the attach: `Op::refusal` names why; core-l0 G-1): nothing has left the SDK; `resume` or
+     * `resend` asks again, `Op::drop_unsent` ends it
+     */
+  VERDICT_PENDING;
 
   
   

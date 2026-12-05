@@ -161,6 +161,8 @@ fn bad(msg: impl ToString) -> Reply {
 /// such a job queued (a decrease may restore the word); another rule 400, the chain 503.
 fn fill_reply(e: crate::guard::Refusal) -> Reply {
     match e {
+        // NODE-JOB-22: no verdict source, the lane's job waits; the door holds nothing and refuses it, 400 as before the wait
+        crate::guard::Refusal::Transport(r) if r.ends_with(crate::pqz::NO_SOURCE) => bad(r),
         crate::guard::Refusal::Transport(r) if r.starts_with("PQZ_FEE_MISMATCH") => (
             StatusCode::UNPROCESSABLE_ENTITY,
             Json(json!({"error": crate::chain::redact_urls(&r)})),
@@ -517,10 +519,15 @@ async fn post_ops(State(s): State<AppState>, Json(r): Json<OpsReq>) -> Reply {
             return refuse(StatusCode::SERVICE_UNAVAILABLE, "RPC_UNAVAILABLE", e)
         }
         Err(SimError::Revert(e)) => {
-            let code = ["BAD_SIGNATURE", "RELAYER_NOT_OURS", "TOKEN_NOT_SERVED"]
-                .into_iter()
-                .find(|k| e.starts_with(k))
-                .unwrap_or("SIMULATION_REVERT");
+            let code = [
+                "BAD_SIGNATURE",
+                "RELAYER_NOT_OURS",
+                "TOKEN_NOT_SERVED",
+                "BAD_PAYLOAD",
+            ]
+            .into_iter()
+            .find(|k| e.starts_with(k))
+            .unwrap_or("SIMULATION_REVERT");
             return refuse(StatusCode::UNPROCESSABLE_ENTITY, code, e);
         }
     }
@@ -825,6 +832,22 @@ mod tests {
             fill_reply(Refusal::Policy("BAD_PAYLOAD: no pqz_fee".into())).0,
             StatusCode::BAD_REQUEST
         );
+        // NODE-JOB-22: no source configured, 400 (the lane's job waits); a configured source that gives none, 503
+        let none = format!(
+            "PQZ_VERDICT_MISSING: the job names no pqz_verdict; {}",
+            crate::pqz::NO_SOURCE
+        );
+        assert_eq!(
+            fill_reply(Refusal::Transport(none)).0,
+            StatusCode::BAD_REQUEST
+        );
+        assert_eq!(
+            fill_reply(Refusal::Transport(
+                "PQZ_VERDICT_MISSING: no endpoint answered (endpoint 1: refused)".into()
+            ))
+            .0,
+            StatusCode::SERVICE_UNAVAILABLE
+        );
     }
     use crate::metatx::{Domain, UaMtx, MODE_RESTRICT_FEE_RECIPIENT, MODE_RESTRICT_RELAYER};
     use alloy::primitives::B256;
@@ -952,7 +975,7 @@ mod tests {
             Json(match r["method"].as_str().unwrap() {
                 // scaas-rpc T13 point 6 (fixture correction): endpoint 0 is identity-checked now: chain 7's `eth_chainId`
                 "eth_chainId" => json!({"jsonrpc": "2.0", "id": r["id"], "result": "0x7"}),
-                // scaas-rpc T13 S16: block 0 is the pinned chain_uid's (a fixture correction: a node that serves no block 0 is
+                // scaas-rpc T13 S16: block 0 derives the pinned chain_uid (a fixture correction: a node that serves no block 0 is
                 // refused now, never trusted on the pin alone)
                 "eth_getBlockByNumber" if r["params"][0] == "0x0" => json!({"jsonrpc": "2.0", "id": r["id"], "result":
                     block0(B256::repeat_byte(0x24))}),
@@ -967,7 +990,7 @@ mod tests {
         let cfg = crate::config::ChainCfg {
             evm_chain_number: 7,
             rpc_urls: vec![url],
-            chain_uid: Some(B256::repeat_byte(0x24)),
+            chain_uid: Some(B256::from(scaas_ua::chain_uid(&[0x24; 32], 7))), // the fake's block 0 (NET-ALL-22)
             ..Default::default()
         };
         let token = Address::repeat_byte(0xcd);
@@ -1032,7 +1055,7 @@ mod tests {
         let cfg = crate::config::ChainCfg {
             evm_chain_number: 7,
             rpc_urls: vec!["http://127.0.0.1:9".into(), url],
-            chain_uid: Some(B256::repeat_byte(0x24)),
+            chain_uid: Some(B256::from(scaas_ua::chain_uid(&[0x24; 32], 7))), // the fake's block 0 (NET-ALL-22)
             ..Default::default()
         };
         let token = Address::repeat_byte(0xcd);
@@ -1218,10 +1241,10 @@ mod tests {
                 l2.lock().unwrap().push(m.clone());
                 let input = r["params"][0]["input"].as_str().or(r["params"][0]["data"].as_str()).unwrap_or("0x").to_string();
                 Json(match m.as_str() {
-                    // scaas-rpc T13 S16: block 0 is the pinned chain_uid's (a fixture correction, as above)
-                    "eth_getBlockByNumber" if r["params"][0] == "0x0" => json!({"jsonrpc": "2.0", "id": r["id"], "result":
-                        block0(uid.as_str().unwrap().parse().unwrap())}),
-                    "eth_getBlockByNumber" => json!({"jsonrpc": "2.0", "id": r["id"], "result": null}),
+                    // plan 2026-12-02-chain-uid-derived T4 (vector-pinned): the pin is the vector's salt, which no block 0
+                    // derives: no block 0, the checkpoint block the endpoint names
+                    "eth_getBlockByNumber" => json!({"jsonrpc": "2.0", "id": r["id"], "result":
+                        crate::chain::tests::checkpoint_answer(&r).unwrap_or(Value::Null)}),
                     "eth_call" if input.starts_with(&reg) => json!({"jsonrpc": "2.0", "id": r["id"], "result": format!("{:#x}", B256::ZERO)}),
                     "eth_call" if crate::typed::testkit::domain_answer(&input, r["params"][0]["to"].as_str().unwrap_or_default().parse().unwrap_or_default()).is_some() =>
                         json!({"jsonrpc": "2.0", "id": r["id"], "result": crate::typed::testkit::domain_answer(&input,
@@ -1251,8 +1274,11 @@ mod tests {
         let (tx, rx) = mpsc::channel(4);
         let gw = GwChain {
             chain: Arc::new(
-                Chain::with_signer(&cfg, alloy::signers::local::PrivateKeySigner::random())
-                    .unwrap(),
+                crate::chain::tests::pinned_chain(
+                    &cfg,
+                    alloy::signers::local::PrivateKeySigner::random(),
+                )
+                .unwrap(),
             ),
             tx,
             tokens: tokens.clone(),
@@ -1506,9 +1532,13 @@ mod tests {
         let door = |cfg: &crate::config::ChainCfg| {
             let (tx, rx) = mpsc::channel(16);
             let gw = GwChain {
+                // vector-pinned fixture (`guard::tests::factory_rpc`): the chain by its checkpoint (NET-ALL-22)
                 chain: Arc::new(
-                    Chain::with_signer(cfg, alloy::signers::local::PrivateKeySigner::random())
-                        .unwrap(),
+                    crate::chain::tests::pinned_chain(
+                        cfg,
+                        alloy::signers::local::PrivateKeySigner::random(),
+                    )
+                    .unwrap(),
                 ),
                 tx,
                 tokens: Default::default(),
@@ -2084,6 +2114,12 @@ mod ops_tests {
             (
                 SimError::Revert("RELAYER_NOT_OURS: wasm1x".into()),
                 "RELAYER_NOT_OURS",
+            ),
+            (
+                SimError::Revert(
+                    "BAD_PAYLOAD: op.valid_until 9 is later than the signed valid_until 8".into(),
+                ),
+                "BAD_PAYLOAD",
             ),
             (SimError::Revert("out of gas".into()), "SIMULATION_REVERT"),
             (SimError::Transport("timeout".into()), "RPC_UNAVAILABLE"),

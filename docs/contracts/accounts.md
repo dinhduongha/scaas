@@ -53,7 +53,9 @@ UA parity — every native-address operation for a derived UA ([CTR-UA-27](#CTR-
 2026-10-13) — is **SPECIFIED**, in three phases UA-5a / 5b / 5c (`TODO.md`); UA-5a (the receivers, the one-step wrap,
 `burn` and `unwrapToUA` on the UA allowlist, `uaPayReceiverFee`) is **BUILT** (plan
 `docs/superpowers/plans/2026-10-13-ua5a-receivers-wrap.md`); UA-5b (`UATradeOrder` on tokens, `uaWrap`, `SCaaSDex`
-tagged legs) is **BUILT** on EVM (plan `docs/superpowers/plans/2026-10-13-ua5b-trade-dex.md`).
+tagged legs) is **BUILT** on EVM (plan `docs/superpowers/plans/2026-10-13-ua5b-trade-dex.md`); of UA-5c the Zether public
+side and the confidential ops under the UA envelope are **BUILT** (`test/zether/ZetherUA5c.t.sol`), the mandate wallets'
+payee side is **SPECIFIED**.
 
 ### 1.1 Scope
 
@@ -162,11 +164,11 @@ the same key is a native account** (owner; the last clause owner 2026-10-17: kin
 chain never refuses a kind because its own accounts use that key type). A native key that registers gets the derived id
 `keccak256(TAG(kind) ‖ key_data)`, which differs from its native id and is the same on every chain: a Phantom ed25519
 key registers `ed25519` (0x0102) on Solana as on EVM, a MetaMask secp256k1 key registers `secp256k1` (0x0108) on EVM as on
-Solana; the native id keeps working without a record (the native kinds 0x0001–0x0018 have no record and are not in the
+Solana; the native id keeps working without a record (the native kinds 0x0001–0x0019 have no record and are not in the
 per-kind list, CTR-UA-29), and the two ids are separate accounts. Native = an EVM EOA and any EVM contract account (ERC-1271), Hedera native accounts,
 Solana ed25519, Stellar/Pi `G…`, Soroban `C…` contract accounts, Aptos native accounts (any native auth key incl.
 MultiKey), Sui native addresses (incl. native multisig, passkey flag 6, zkLogin), Cosmos native accounts, NEAR accounts (named
-and implicit), Algorand addresses. **GRAM is the
+and implicit), Algorand addresses, ICP principals. **GRAM is the
 exception:** a GRAM wallet is a contract, so the native GRAM account is the wallet contract address (registration-free
 like ERC-1271). Every derived kind registers on each chain where it is used. Registration is where PoP and
 one-key-one-purpose are enforced; receiving to an unregistered derived id is refused, so a typo reverts instead of
@@ -481,7 +483,7 @@ transactions do; scope every family, owner 2026-10-29; details are controller ca
   `setKemKey(ua, version, kem, sig)`, relayable by anyone, no fee.
 - **Hash commit, only when the transaction does not fit** (owner 2026-10-31). When the full call is over one transaction's calldata
   (`REGISTER_CALLDATA_LIMIT` = 261,909 B, the largest calldata whose EIP-7976 floor of 15,000 + 64 per byte fits the EIP-7825 cap of
-  2^24; today one case, an `mldsa65` UA with a PQZ key, its `R_REG` proof and a KEM key at `n2560-kmax16384`, the set with the largest PQZH proof: 262,116 B), the client sends `register` with
+  2^24; before [CTR-UA-43](#CTR-UA-43)'s Change of 2026-12-03 one case, an `mldsa65` UA with a PQZ key, its PQZH `R_REG` proof and a KEM key at `n2560-kmax16384`, the set with the largest PQZH proof: 262,116 B; since then a `0x0142` registry takes only a PQZL `R_REG` (32,549 B at that set), far below the limit; the split itself is unchanged), the client sends `register` with
   `attrs.kem` carrying only `scheme` and `attrs.kemPkHash = keccak256(kemPk)` (260,548 B). The PoP signs the same `UAKemRecord{ua, 0, scheme,
   kemPkHash}`. The key follows in a second call, `setKemKey(ua, 0, kem, UASig())` (2,020 B): open to anyone, no signature (`sig` must be
   empty, the PoP signed the record, as `storePqzPop`), stored after `keccak256(kemPk) == kemPkHash` (`UAKemKeyHash`). Until then
@@ -510,6 +512,19 @@ transactions do; scope every family, owner 2026-10-29; details are controller ca
   not committed (`UAKemVersion`) → the key: scheme (`UAKemScheme`), length (`UAKemKeyLength`) → signature (`UAUnauthorized`; version 0: a non-empty
   `sig`) / version 0 the committed hash (`UAKemKeyHash`). `setKemKey` decodes the whole registration blob (the key data and `pop` of a single
   PQ key), a few per cent of its gas ([§1.15](#gas)).
+
+**Payment KEM records (SPECIFIED; the anonymity designs, not built).** The pool payment KEM record space,
+`setPaymentKemKey`, published payment requests and, since the owner's ruling of 2026-12-02 (owner: yes), the optional
+registration attribute `attrs.paymentKems` (a `UAPaymentKemAttr` per pool family, checked and stored as
+`setPaymentKemKey` after step 8 of [the register steps](#registry), outside the PoP, so no typehash of
+[CTR-UA-07](#CTR-UA-07) moves; `UAAttrs` gains the field, so the six registration entries, `registerBlsMulti`
+included, take new selectors and `UARegistered` a new topic 0; [CTR-UA-31](#CTR-UA-31)'s `registrationOf` returns
+`attrs.paymentKems` empty in every case, as a PQZ key added by `setPqzKey` is not in `attrs`, and the registration
+blob does not move: the entries are read through `paymentKemAt`; the SDK's split moves the entries into following
+`setPaymentKemKey` calls) are one rule, stated once in the Zether anonymity
+design's [ZAP-54](../superpowers/specs/2026-11-30-zether-anonymity-contract.md#ZAP-54) (the PQZ design's PQP-80 takes
+it with family 2). It moves here when built, beside this rule and never in its record space: the chat KEM key is
+never a payment key.
 
 <a id="CTR-UA-34"></a>**CTR-UA-34** — **Relayer-checked mode: where a chain cannot verify a part, a listed relayer checks it off chain, the record says so, and nothing it marks ever authorises** (owner rulings P10 and P11 of 2026-10-29, UA-8 spec P11 rules 1 to 6; the Soroban form is controller calls, owner may override; [decisions.md](../decisions.md)). Soroban is the first family to run it ([NET-SOR-27](../networks/soroban.md#NET-SOR-27)); **EVM does not**, every part it stores is verified on chain, so `checked` there is derived ([CTR-UA-31](#CTR-UA-31)). Status: **BUILT** on Soroban (ua-portable-soroban B4, B6, B7b), not yet on a network (B10); every other family: SPECIFIED, in its own UA round.
 
@@ -831,6 +846,7 @@ Native kinds (no registration, no tag-derived id; listed so that structures and 
 | `0x0016` | `ton-wallet` | 32-byte account id (workchain from chain config) | GRAM | wallet contract (W5R1/V4R2/V3R2), TON Connect |
 | `0x0017` | `near-account` | 32 bytes: an implicit account (64 lower-case hex) is its raw 32 bytes, any other account id (named, ETH-implicit) `sha256(account_id bytes)`; told apart by the account-id string, which travels with the member | NEAR | the member is the call's predecessor (access keys are not readable on chain) |
 | `0x0018` | `algorand-address` | 32-byte address public key | Algorand | `ed25519verify_bare` by the current authority (`AcctAuthAddr` if set, else the address); rekeyed to a LogicSig or multisig: through an account record |
+| `0x0019` | `icp-principal` | `u8 n ‖ 0x00 × (31 − n) ‖ principal` for a principal of `n` = 1 to 29 bytes; the empty and the anonymous (`0x04`) principal refused ([NET-ICP-05](../networks/icp.md#NET-ICP-05)) | ICP | the member is the caller of the entry |
 
 `near-account` forms cannot collide: a 64-lower-case-hex account id is always an implicit account (raw bytes), so a
 named or ETH-implicit id meets one only through a sha256 preimage; upper-case ids are not NEAR account ids and are
@@ -860,7 +876,7 @@ Derived kinds (registered; `d` = key data):
 | `0x0131` | `mldsa65` | `pk` (1952) | `mldsa65` | as 0x0130 | as 0x0130; SCaaS testnet: its `MLDSA65` precompile `0x000000000000000000000000000000005caa0013` (32-bit form, plan 5h Task 8d; live since image `2.2.0-pqz4`, 2026-10-25; the earlier images served `0x5caa500000000000000000000000000000000013`) in the EIP-8355 layout ([CTR-PQZ-10](pq-zero-knowledge.md#CTR-PQZ-10); P6f; registry in P6g) | as 0x0130 |
 | `0x0132` | `fndsa512` | `pk` (897: `0x09 ‖ h`) | `fndsa512` | Falcon-512 (specification v1.2, NIST third-round; EIP-8052 SHAKE256 hash-to-point) over `ua_msg`, padded sig 666 B | `FndsaVerifier` (BUILT, P6a), pure Solidity (EIP-8052 has no addresses); `pk` from `keyPtr` | every EVM chain; deployed as 0x0130 |
 | `0x0133` | `slhdsa128s` | `pk` (32) | `slhdsa128s` | SLH-DSA-SHA2-128s (FIPS 205) sign(`pq_msg`, empty ctx), sig 7,856 B | `SlhdsaVerifier` (BUILT, P6a), pure Solidity on SHA-256 `0x02` (no EIP proposes an SLH-DSA precompile); `pk` from `keyPtr` | EVM; the P6 gas gate passed ([CTR-UA-23](#CTR-UA-23)); deployed as 0x0130 |
-| `0x0134` | `mldsa87` | `pk` (2592) | `mldsa87` | ML-DSA-87 sign(`pq_msg`, empty ctx) ([CTR-UA-23](#CTR-UA-23)), sig 4,627 B | `MldsaVerifier(0x0134, …)` (BUILT, branch `mldsa87`; the cache BUILT on `3zh-mldsa`): an EIP-8355 precompile where probed (`0x14`, the SCaaS testnet's `MLDSA87` `0x000000000000000000000000000000005caa0014`), else pure Solidity on the registry's three-part expanded-key cache ([CTR-UA-39](#CTR-UA-39), owner 2026-11-15); `pk` from `keyPtr` | every EVM chain where the cap fits the 75 % rule (12 M: yes; Hedera's 10.5 M: only with a precompile) → other families in their rounds |
+| `0x0134` | `mldsa87` | `pk` (2592) | `mldsa87` | ML-DSA-87 sign(`pq_msg`, empty ctx) ([CTR-UA-23](#CTR-UA-23)), sig 4,627 B | `MldsaVerifier(0x0134, …)` (BUILT, branch `mldsa87`; the cache BUILT on `3zh-mldsa`): an EIP-8355 precompile where probed (`0x14`, the SCaaS testnet's `MLDSA87` `0x000000000000000000000000000000005caa0014`), else pure Solidity on the registry's three-part expanded-key cache ([CTR-UA-39](#CTR-UA-39), owner 2026-11-15); `pk` from `keyPtr` | every EVM chain where the cap fits the 75 % rule (12 M: yes; Hedera's 10.5 M: only with a precompile); Soroban by its host function ([NET-SOR-18](../networks/soroban.md#NET-SOR-18)) → other families in their rounds |
 | `0x0135` | `fndsa1024` | `pk` (1793: `0x0A ‖ h`) | `fndsa1024` | Falcon-1024 (round-3 specification v1.2; SHAKE256 hash-to-point) over `ua_msg`, padded sig 1,280 B ([CTR-UA-40](#CTR-UA-40)) | `FndsaVerifier(0x0135)` (BUILT, branch `mldsa87`), pure Solidity (measured 4.73 M; no EIP defines a Falcon-1024 precompile); `pk` from `keyPtr`; no cache | every EVM chain → other families in their rounds |
 | `0x0140` | *reserved* (was `zether-bn254`; legacy since UA-6, in `smartcontracts/evm/legacy/ua6/`, [CTR-ZTH-32](zether.md#CTR-ZTH-32)) | — | — | — | — | — |
 | `0x0141` | `zether-bls12381` | `Y` (128) | `bls12381-g1` | scaas Schnorr by `x` under the **Zether** Schnorr tag (`SCAAS-ZETHER-SCHNORR-V1`) on `ua_msg` | `ZetherSchnorrBls12381Verifier` (EIP-2537) | EVM (EIP-2537 chains) |
@@ -871,7 +887,7 @@ Derived kinds (registered; `d` = key data):
 
 | No. | Name (tag `scaas.ua.pqz-mlwe.v1`) | Key (bytes) | keyHash group | Proof | Verifier (EVM) | Chains |
 |---|---|---|---|---|---|---|
-| `0x0142` | `pqz-mlwe` | `pk` (`PqzCt.PK`, per set: 16,384 / 18,432 / 20,480 / 22,528 B at `n2048-kmax1024` / `n2304-kmax4096` / `n2560-kmax16384` / `n2816-kmax65536`) | `pqz-mlwe` | `R_REG` lattice proof over `uaMessage(0x0142, PURPOSE_POP_V2, portableRecordDigest(ua, kind, pqzKeyHash, kemRecordHash))` ([CTR-UA-07](#CTR-UA-07); `PURPOSE_PQZ_KEY` for a key added by `setPqzKey`), optional in `register`, `storePqzPop` later | `PqzKeyVerifier` → PQZ precompile `0x…0F01` op 3 (the cap is per chain and set: it must cover the precompile's register row + 3 per input word + the verifier; PQZL 3.62–3.67 M at the four sets, PQZH ≥ 5.1 M; 4,500,000 in `e2e.py`, and 3,000,000 refused every PQZ key registration) | SCaaS testnet only ([CTR-PQZ-01](pq-zero-knowledge.md#CTR-PQZ-01)); stored as SSTORE2 beside the record, never as a `keyPtr` |
+| `0x0142` | `pqz-mlwe` | `pk` (`PqzCt.PK`, per set: 16,384 / 18,432 / 20,480 / 22,528 B at `n2048-kmax1024` / `n2304-kmax4096` / `n2560-kmax16384` / `n2816-kmax65536`) | `pqz-mlwe` | `R_REG` lattice proof over `uaMessage(0x0142, PURPOSE_POP_V2, portableRecordDigest(ua, kind, pqzKeyHash, kemRecordHash))` ([CTR-UA-07](#CTR-UA-07); `PURPOSE_PQZ_KEY` for a key added by `setPqzKey`), optional in `register`, `storePqzPop` later | `PqzKeyVerifier` → PQZ precompile `0x…0F01` op 3 (the cap is per chain and set: it must cover the precompile's register row + 3 per input word + the verifier; PQZL 3.62–3.67 M at the four sets, which is all a registry needs: a PQZH `R_REG` is refused since [CTR-UA-43](#CTR-UA-43)'s Change of 2026-12-03 (before it, PQZH ≥ 5.1 M); 4,500,000 in `e2e.py`, and 3,000,000 refused every PQZ key registration) | SCaaS testnet only ([CTR-PQZ-01](pq-zero-knowledge.md#CTR-PQZ-01)); stored as SSTORE2 beside the record, never as a `keyPtr` |
 
 <a id="CTR-UA-41"></a>**CTR-UA-41** — **A UA verifier contract is named for its scheme, without a `UA` prefix** (owner 2026-11-10;
 [decisions.md](../decisions.md#ctr-ua-41--a-ua-verifier-contract-is-named-for-its-scheme-without-a-ua-prefix); **BUILT** on branch
@@ -976,7 +992,7 @@ Which kind for whom (guidance for apps and client systems):
 
 <a id="pq-kinds"></a>
 <a id="CTR-UA-23"></a>**CTR-UA-23** — **PQ signing kinds (`mldsa44`, `mldsa65`, `fndsa512`) and `ed25519` are enabled on
-every EVM chain** (owner). **Message (owner 2026-10-11, SPECIFIED (P6)):** ML-DSA and SLH-DSA kinds sign the 32-byte `pq_msg = keccak256(TAG(kind) ‖ ua_msg)` with the **empty** FIPS 204 / FIPS 205 context (pure signing, not the pre-hash variants): EIP-8051 takes exactly a 32-byte message and EIP-8355 takes the raw message with an always-empty context, so a 32-byte digest whose preimage starts with the kind tag is the one form both verify unchanged (`kind_tag ‖ ua_msg` would not fit 8051); key data, `TAG(kind)` and UA ids do not change. Verifiers BUILT (P6a, `smartcontracts/evm/src/ua/`; vectors `smartcontracts/vectors/ua/pq_kat.json`, `pq_external.json`); the registry BUILT (P6c: stored keys, the ML-DSA expanded-key cache, the caps below; vectors `pq_signatures.json`). Verification uses a native precompile where one is probed (the SCaaS testnet: `MLDSA44` at
+every EVM chain** (owner). **Message (owner 2026-10-11, BUILT: `src/ua/PqUA.sol` `pqMessage` / `emptyContext`, `test/ua/UARegistryPq.t.sol`):** ML-DSA and SLH-DSA kinds sign the 32-byte `pq_msg = keccak256(TAG(kind) ‖ ua_msg)` with the **empty** FIPS 204 / FIPS 205 context (pure signing, not the pre-hash variants): EIP-8051 takes exactly a 32-byte message and EIP-8355 takes the raw message with an always-empty context, so a 32-byte digest whose preimage starts with the kind tag is the one form both verify unchanged (`kind_tag ‖ ua_msg` would not fit 8051); key data, `TAG(kind)` and UA ids do not change. Verifiers BUILT (P6a, `smartcontracts/evm/src/ua/`; vectors `smartcontracts/vectors/ua/pq_kat.json`, `pq_external.json`); the registry BUILT (P6c: stored keys, the ML-DSA expanded-key cache, the caps below; vectors `pq_signatures.json`). Verification uses a native precompile where one is probed (the SCaaS testnet: `MLDSA44` at
 `0x000000000000000000000000000000005caa0012` and `MLDSA65` at `0x000000000000000000000000000000005caa0013` (32-bit form, plan 5h Task 8d; live on the SCaaS testnet since image `2.2.0-pqz4`, 2026-10-25; the earlier images served P6f D3's `0x5caa50…0012` / `…0013`), EIP-8355
 layout and empty context, gas 59,000 (calibrated 2026-11-15; was 49,000) / 100,000 (calibrated 2026-11-15, TODO 3zg; was 68,000) + 6 per message word (P6f, [CTR-PQZ-10](pq-zero-knowledge.md#CTR-PQZ-10),
 [CTR-PQZ-11](pq-zero-knowledge.md#CTR-PQZ-11)); on the P6f copy `MldsaVerifier(0x0130 / 0x0131, …)` picked the precompile
@@ -991,7 +1007,7 @@ measured Solidity worst case elsewhere. Measured (P6a, `test/ua/PqGas.t.sol`): M
 FN-DSA-512 2.3 M, SLH-DSA 0.79 M (worst case 1.32 M); ed25519 0.17 M (measured, UA-2b: worst 171 k, cap 210 k). Gen-1 caps without a precompile (P6c, `DeployBase`): `mldsa44` 4,250,000 / `mldsa65` 5,950,000 on the cached expanded key (measured `verifyCached` 4.11 / 5.80 M), `fndsa512` 2,500,000, `slhdsa128s` 1,400,000 — each ≤ 50 % of 12 M; `fndsa1024` 5,250,000 (43.75 % of 12 M, 50 % of Hedera's 10.5 M; **provisional** until T-GAS, [CTR-UA-40](#CTR-UA-40)). An enabled PQ kind's measured cap must stay ≤ 75 % of the
 budget (owner 2026-11-15; 66 % by the ruling of 2026-10-31, ~50 % on public chains before; see the Change below), so a later gas repricing cannot push it over after funds are held. **If a measured verifier exceeds that bound
 on a chain, the kind is disabled there (verifier address 0: not registrable), never "registrable but unusable"**: a
-registrable but unusable kind can *receive* and then never spend, locking funds. **`slhdsa128s`** (0x0133, SLH-DSA-SHA2-128s, FIPS 205; owner 2026-10-11, SPECIFIED (P6)) is the hash-based backup if lattice assumptions fall, in line with the Ethereum Foundation's hash-based direction: no EIP proposes an SLH-DSA precompile, so it verifies in pure Solidity on the SHA-256 precompile `0x02` (it probes nothing), and it is **enabled on public chains only after P6 measures its verification gas against the chain's per-transaction cap and `UA_VERIFY_BUDGET`** — measured in P6a: 1.32 M at the worst case any input can force (510 WOTS+ steps on each of the 7 layers), 0.79 M for a valid signature, ≤ 13 % of every chain's budget, so the gate passes and enabling it is a registry deploy parameter. The PQ verifiers are home-written and unaudited and carry the label **UNAUDITED**; an audit is not a deploy gate (owner ruling 2026-10-31): a PQ kind is enabled wherever the budget rule above passes; without an EIP-8355 precompile or a stored expanded key ML-DSA is over budget there, so `slhdsa128s` and `fndsa512` are the practical kinds.
+registrable but unusable kind can *receive* and then never spend, locking funds. **`slhdsa128s`** (0x0133, SLH-DSA-SHA2-128s, FIPS 205; owner 2026-10-11, BUILT: `src/ua/SlhDsa.sol`, `PqUA.sol`; `test/ua/SlhDsa.t.sol`, `UARegistryPq.t.sol`) is the hash-based backup if lattice assumptions fall, in line with the Ethereum Foundation's hash-based direction: no EIP proposes an SLH-DSA precompile, so it verifies in pure Solidity on the SHA-256 precompile `0x02` (it probes nothing), and it is **enabled on public chains only after P6 measures its verification gas against the chain's per-transaction cap and `UA_VERIFY_BUDGET`** — measured in P6a: 1.32 M at the worst case any input can force (510 WOTS+ steps on each of the 7 layers), 0.79 M for a valid signature, ≤ 13 % of every chain's budget, so the gate passes and enabling it is a registry deploy parameter. The PQ verifiers are home-written and unaudited and carry the label **UNAUDITED**; an audit is not a deploy gate (owner ruling 2026-10-31): a PQ kind is enabled wherever the budget rule above passes; without an EIP-8355 precompile or a stored expanded key ML-DSA is over budget there, so `slhdsa128s` and `fndsa512` are the practical kinds.
 
 **Change (owner 2026-11-15, TODO 3zh; spec `superpowers/specs/2026-11-15-mldsa-precompile-cache.md`, MD-1 … MD-15; BUILT on
 branch `3zh-mldsa`, EVM; UNAUDITED).** Found in reset 4b: the pure-Solidity ML-DSA-65 verify on the FIPS 204 key costs 19.30 M
@@ -1048,8 +1064,8 @@ regular gas, over EIP-7825's 2^24 = 16,777,216, which Nethermind applies to `eth
   its `chunks` is an internal verifier interface (packed pointers the registry wrote).
 
 <a id="CTR-UA-39"></a>**CTR-UA-39** — **`mldsa87` (0x0134), ML-DSA-87 (FIPS 204, NIST level V): a precompile where one verifies it, else the
-registry's three-part expanded-key cache** (owner 2026-11-04; Change 2026-11-15 below; [decisions.md](../decisions.md)). BUILT on the EVM (branch `mldsa87`); other families
-PLANNED. Key data the FIPS 204 `pk` (2,592 B), signature
+registry's three-part expanded-key cache** (owner 2026-11-04; Change 2026-11-15 below; [decisions.md](../decisions.md)). BUILT on the EVM (branch `mldsa87`) and on
+Soroban (owner 2026-12-03, Protocol 30's `verify_sig_ml_dsa_87`, [NET-SOR-18](../networks/soroban.md#NET-SOR-18)); other families PLANNED. Key data the FIPS 204 `pk` (2,592 B), signature
 4,627 B over `pq_msg` with the empty context, as every ML-DSA kind above. Until 2026-11-15 (the Change below supersedes this
 paragraph's Q1): its pure-Solidity verify did not pass the then 66 % rule (cap ≈ 8.8 M on a cached expanded key, 31.9 M on the FIPS
 204 key), so the kind was disabled wherever no ML-DSA-87 precompile answered the EIP-8355 probe (`0x14`; the SCaaS testnet's
@@ -1263,8 +1279,9 @@ the UA ledger ([CTR-UA-28](#CTR-UA-28)). Rules for every UA form:
 
 Phases (`TODO.md`, stream UA-5): **UA-5a** receivers, one-step wrap and payee fee ([CTR-UA-28](#CTR-UA-28),
 [CTR-MTX-05](metatx.md#CTR-MTX-05)); **UA-5b** trade and DEX; **UA-5c** Zether public side and mandates. Status: UA-5a
-and UA-5b **BUILT** (UA-5b on EVM; the node's UA order intake, `bytes32` book and PQ order gossip after UA F5), UA-5c
-**SPECIFIED**; relayed `ua*` use needs the node's UA jobs (UA F5; the address-allowlist rows of
+and UA-5b **BUILT** (UA-5b on EVM; the node's UA order intake, `bytes32` book and PQ order gossip after UA F5), UA-5c:
+the Zether public side and the confidential ops under the UA envelope **BUILT** (`test/zether/ZetherUA5c.t.sol`), the
+mandate wallets' payee side **SPECIFIED**; relayed `ua*` use needs the node's UA jobs (UA F5; the address-allowlist rows of
 `wrapToUA` and `unwrapToUA` relay as `call` jobs today, the gateway reads `mtxSelectors()` on chain). Design record:
 `docs/history/specs/2026-10-13-ua-parity-design.md`.
 
@@ -1300,7 +1317,7 @@ EVM Zether (the `*_ZETHER` tokens, BLS12-381 only):
 | `mtxRollOver(bytes32 ua, uint256 n)`, `mtxRollOverBatch(uas)` | `ua` | Z | none (public) |
 | `wrap`, `unwrap` | sender | N | — |
 | `mtxExecute(m, sig)` (self-call of `mtxConfidentialTransfer`/`mtxUnshield`/`mtxShield`/`wrap`/`unwrap`, outer fee) | `m.from` (outer-fee payer) | N | the base's `_requireValidSignature` |
-| `uaExecute(m, auth)` (the same self-calls under the UA envelope binding, outer fee from the UA ledger; `mtxShield` BUILT (UA-6 Task 4), the other Zether self-calls SPECIFIED, UA-5c) | `m.from` (outer-fee payer) | U | `requireAuthorized` (derived) / the native check ([CTR-ZTH-51](zether.md#CTR-ZTH-51)) |
+| `uaExecute(m, auth)` (the same self-calls under the UA envelope binding, outer fee from the UA ledger; `mtxShield` BUILT (UA-6 Task 4), the other Zether self-calls BUILT, UA-5c: `test/zether/ZetherUA5c.t.sol`) | `m.from` (outer-fee payer) | U | `requireAuthorized` (derived) / the native check ([CTR-ZTH-51](zether.md#CTR-ZTH-51)) |
 | views `registered`, `accountState`, `sendCounter` | `ua` | Z | — |
 
 The proof-covered entry points carry no `authSig`: the proof of knowledge of `x` is the authorization. The roll-over and
@@ -1394,14 +1411,14 @@ KV-1 … KV-5, KV-14). Status: **BUILT on EVM** (`UARegistry` gen 1 and gen 2, p
   `(ua, version)` ([pq-zero-knowledge.md](pq-zero-knowledge.md)). Measured at T51 (history, before the T66b split): deploy gas
   `UARegistryLib` 60.83 M → 63.08 M, `UARegistry` 50.62 M → 53.51 M.
 
-**Change of [CTR-UA-42](#CTR-UA-42) (owner 2026-11-13, three-key model; SPECIFIED):** the records above are the `registry` key
+**Change of [CTR-UA-42](#CTR-UA-42) (owner 2026-11-13, three-key model; BUILT: `UARegistryAuxLib.sol`, `test/ua/PqzScopedKeys.t.sol` `test_class1Key_asClass2_refused`, `test_class2Key_asClass1_refused`):** the records above are the `registry` key
 class ([CTR-PQZ-37](pq-zero-knowledge.md#CTR-PQZ-37)); the per-UA marker `pqzKeyUsed` and `keyOwner` now span the scoped
 records of [CTR-UA-43](#CTR-UA-43) too, so key bytes stored in one class are refused in every other (`UAKeyInUse`).
 
 <a id="CTR-UA-43"></a>**CTR-UA-43** — **Scoped PQZ key records: a record space per `(ua, scope, version)` for the
 `offchain-shared` (scope `address(0)`) and `offchain-token` (scope the token) key classes, each with its own `R_REG` proof and,
 on an opening scope, its own opening KEM key** (owner 2026-11-13; spec
-[`2026-11-13-pqz-three-keys.md`](../superpowers/specs/2026-11-13-pqz-three-keys.md) K3-3). Status: **SPECIFIED** on EVM (a new
+[`2026-11-13-pqz-three-keys.md`](../superpowers/specs/2026-11-13-pqz-three-keys.md) K3-3). Status: **BUILT** on EVM (`UARegistry.setPqzScopedKey`, `UARegistryAuxLib`; `test/ua/PqzScopedKeys.t.sol`; a new
 registry generation; nothing deployed is upgraded), UNAUDITED; other families take it with their first `OFFCHAIN` PQZ token.
 
 - **Write.** `setPqzScopedKey(bytes32 ua, address scope, uint64 version, bytes pqzKey, bytes32 pqzPopHash, KemKey openKem,
@@ -1455,6 +1472,19 @@ registry generation; nothing deployed is upgraded), UNAUDITED; other families ta
   and the wallet read `pqzScopedKeyOf(auditorUA, token)` first, and the node refuses the job by name (`AUDITOR_KEY_MISSING`,
   [NODE-JOB-28](../node/job-api.md#NODE-JOB-28)). `AuditorAsParty` unchanged.
 
+Change (2026-12-03, owner: yes; core-l0 audit CPZ-5; status: BUILT on EVM by core-l0 T2a and T5d, UNAUDITED; other
+families take it with their first `OFFCHAIN` PQZ token): **PQZL only, enforced by the registry.** A registry whose
+configuration names a verifier for `0x0142` is constructed only if that verifier answers `PROOF_SYSTEM_ID()` with the
+build's PQZL id; a call that fails, or answers another length or another id, is `UAConfig(0x0142)`. A registry
+without a `0x0142` verifier is unchanged (keys are stored unproven there, ARCH-POS-18). The check covers every proof
+the `0x0142` verifier takes, the registry key's and a scoped record's. The deploy scripts keep their own pre-check. A
+wallet proves `R_REG` for a `0x0142` record, the registry key's and a scoped record's, under the build's PQZL id
+only. In ua-rs another id is refused locally: `Input` from the key handle, `PqzSetMismatch` from the facade's
+`proveRegister` (core-l0 audit E-2). `clientkeys` hands the PQZ seed to the caller's prover (`withSecretKeygen`), which
+must use the build's PQZL id: JS refuses no id there, the registry's verifier refuses another one on chain (E-3). The registry then reads the set's id, so its init code, its gas pins
+and its size are per set (accepted by the owner, 2026-12-03). **Why.** The off-chain service accepts `R_REG` under
+PQZL only, so a scoped record proven under PQZH spends a version on a proof nobody accepts.
+
 <a id="ua-ledger"></a>
 <a id="CTR-UA-18"></a>**CTR-UA-18** — **EVM balances of derived UAs live in a separate `bytes32` ledger in the token base**
 (owner; `_uaBalance[ua]`), never in an address projection; native ids in UA-ledger functions read and write the ERC-20
@@ -1498,7 +1528,7 @@ both paths; native ids are zero-padded).
 
 <a id="CTR-UA-26"></a>**CTR-UA-26** — **The UA path splits like the address path** (owner): a generic
 `UAMetaTransaction` (an allowlisted call of this token under a UA — BUILT: the two `unwrap`s with `minOut` (UA-4),
-`unwrapToUA` on the wrapper kinds and `burn` on `NORMAL` / `NORMAL_ZETHER` (UA-5a); SPECIFIED: `mtxShield` and the
+`unwrapToUA` on the wrapper kinds and `burn` on `NORMAL` / `NORMAL_ZETHER` (UA-5a); BUILT too (`test/zether/ZetherUA5c.t.sol`, `test/pqz/PqzTyped.t.sol` `test_pqzNamed*UA`): `mtxShield` and the
 confidential ops under the UA envelope binding on
 the Zether kinds (UA-5c, [CTR-ZTH-51](zether.md#CTR-ZTH-51)); `PqzToken`'s four PQZ selectors,
 [CTR-PQZ-21](pq-zero-knowledge.md#CTR-PQZ-21)) and a typed `UAMetaTransfer` (transfer with `entryRef = 0`, or
@@ -1901,7 +1931,7 @@ interface IUARegistry is IERC5267 {
     function kindEnabled(uint16 kind) external view returns (bool);          // kindEnabled(0x0142): this generation accepts PQZ keys
     function verifyCap(uint16 kind) external view returns (uint64);          // measured per chain; verifyCap(0x0142) = the R_REG cap
     function verifyBudget() external view returns (uint64);                  // UA_VERIFY_BUDGET of this chain
-    function chainUid() external view returns (bytes32);                     // genesis hash, constructor immutable
+    function chainUid() external view returns (bytes32);                     // chain_uid (NET-ALL-22), constructor immutable
     function chainKeyHash() external view returns (bytes32);                 // keccak256("evm:" ‖ decimal(chainid)), at deploy
     function hederaNative() external view returns (bool);                    // Hedera profile: 0x0003 ∈ MEMBER
     function uaOf(uint16 kind, bytes calldata keyData) external pure returns (bytes32);
@@ -2700,16 +2730,17 @@ lets a 7702 account disable its base key, ECDSA acceptance for it must follow th
 Chain level: EIP-7702 is off on the SCaaS testnet from the fs3 Task 13 reset and on the SCaaS mainnet from its launch
 ([NET-EVM-07](../networks/evm.md#NET-EVM-07)); customer chains keep 7702, so the contract rule above stays on every chain.
 
-A chain is identified by `(chain_key, chain_uid)` (`chain_key` is the mesh form `evm:<chainid>`, `chainKeyHash = keccak256(chain_key)`, computed from `block.chainid` in the constructor, never a constructor string), never by its chain id alone ([NET-ALL-22](../networks/README.md#NET-ALL-22)):
-`chain_uid` (`bytes32`, `≠ 0`) is the genesis block hash as the RPC reports it (EVM, Hedera), a **constructor
+A chain is identified by its `chain_uid` (`chain_key` is the mesh form `evm:<chainid>`, `chainKeyHash = keccak256(chain_key)`, computed from `block.chainid` in the constructor, never a constructor string), never by its chain id alone ([NET-ALL-22](../networks/README.md#NET-ALL-22)):
+`chain_uid` (`bytes32`, `≠ 0`) is the word derived from the genesis block hash and the chain id (EVM, Hedera; NET-ALL-22,
+2026-12-02, BUILT), a **constructor
 immutable** of the registry exposed as `chainUid()` and published in the chain profile. It is bound into
 the registry's EIP-712 domain `salt` (`UAAuth`), the v3 `UAMetaTransaction` domain `salt` and the `metatx-cancel` digest,
 and, as a constructor argument, it also makes the CREATE2 address differ per chain. The EVM cannot read its own genesis
 hash after block 256, so the registry cannot *prove* `chain_uid`; what the rule guarantees is that two honest registries
 on chains sharing a chain id (22779, or any other) never accept each other's `UAAuth` or v3 signatures (the registration PoP is the exception: it is portable by design, [CTR-UA-07](#CTR-UA-07), and registers the same UA on both). A replica
 deployed elsewhere with a copy of our profile's arguments is trusted by nothing of ours: tokens bind the registry
-address at `initialize`, and the node binds the registry address, its `chainUid()` and the RPC's genesis hash per chain
-profile and refuses a mismatch. A chain reset (new genesis) needs a new registry; dev chains redeploy anyway.
+address at `initialize`, and the node binds the registry address, its `chainUid()` and the word derived from the RPC's block 0
+and chain id per chain profile (BUILT 2026-12-02) and refuses a mismatch. A chain reset (new genesis) needs a new registry; dev chains redeploy anyway.
 
 ### 1.11 Credentials (optional)
 
@@ -3019,7 +3050,7 @@ live in the separate `ComplianceRegistry`. This interface was replaced by `IUARe
 | S23 | Raw-hash signing by EOAs (`eth_sign` drain) | native signers behind the registry sign EIP-712 `UAAuth` only, except an `msig` native member of a portable record (`pop` v2, `kem`, `pqz-key`), which signs the record's chain-free EIP-712 typed data ([CTR-UA-07](#CTR-UA-07)), never a raw hash; `uaCancelNonce` derived-only | the `secp256k1` kind (0x0108): its verifier checks ECDSA over the raw digest, so an EOA-held key signs it only through `eth_sign` (on-chain review W-J; owner 2026-10-19: recorded residual risk; an EIP-191 `personal_sign` variant after P6, with new vectors and the six clients). The same class, both directions, for a wallet's imported key that registers its own derived kind (owner 2026-11-08, [CLI-SGN-29](../clients/signers-clientkeys.md#CLI-SGN-29)'s Change): (a) the key's native raw-digest call (CLI-SGN-40's opt-in, kept: its native use is unchanged) or another wallet holding the key (`eth_sign`; an ed25519 wallet's sign-message of given bytes) signs any 32 bytes, a `ua_msg` of its `0x0108` / `0x0102` UA included; (b) every `0x0108` / `0x0102` signature is a raw signature of the key over the 32-byte `ua_msg` (`Secp256k1Verifier` recovers the EOA by design), dangerous only to a verifier that takes an arbitrary hash from the key, which [CTR-UA-12](#CTR-UA-12) forbids in SCaaS; the guard of (a) is [CLI-SGN-22](../clients/signers-clientkeys.md#CLI-SGN-22) (the family's own envelope, never a server digest); signatures over operations that hash their own preimage (EIP-712, transactions, the key proof) do not cross (vectors `ua/sign.json` `imported.separation`) |
 | S24 | Native send to a derived id on non-EVM (keyless address) | derived ids shown only as URN, never in the chain's address format | a user who converts the URN by hand |
 | S25 | Membership shown as consent | app rules (members confirm off chain); the MuSig2 PoP proves participation | `msig`/FROST groups found on chain without member confirmations |
-| S26 | Chain-id collision (22779 or any id shared by two networks): `UAAuth` or v3 signature replayed to a same-address registry/token there (a registration PoP is portable, so its replay is not an attack: it registers the same UA, S31) | `chain_uid` (genesis hash) in both EIP-712 domain salts, the cancel digest and the CREATE2 init code; the node binds registry, `chainUid()` and genesis hash per profile | a replica built from a copy of our profile on a colliding chain can copy our records; nothing of ours trusts it |
+| S26 | Chain-id collision (22779 or any id shared by two networks): `UAAuth` or v3 signature replayed to a same-address registry/token there (a registration PoP is portable, so its replay is not an attack: it registers the same UA, S31) | `chain_uid` ([NET-ALL-22](../networks/README.md#NET-ALL-22): derived from the genesis hash and the chain id, BUILT 2026-12-02) in both EIP-712 domain salts, the cancel digest and the CREATE2 init code; the node binds registry, `chainUid()` and the RPC's block 0 and chain id per profile | a replica built from a copy of our profile on a colliding chain can copy our records; nothing of ours trusts it |
 | S27 | EIP-7702 delegated EOA: a sweeper delegate (after a phishing authorization) signs or acts for the account | the delegate never authorises: a designator signs by ECDSA with its own key only, never ERC-1271, on every path; a delegated direct caller is refused (`CallerDelegated`) wherever the caller is authority; no relay target or native unwrap recipient is a designator ([CTR-UA-24](#CTR-UA-24), owner rulings D1–D5 2026-10-30); 7702 off on the SCaaS testnet and mainnet | a 7702 wallet's own policy (session keys, passkeys) signs for nothing of ours; a delegated account cannot call SCaaS directly until it clears its delegation (relayed `mtx*` signed by its key still work); the delegate still controls assets outside SCaaS |
 | S28 | Foreign-family native member (`hedera-native` on a non-Hedera EVM chain) | MEMBER per chain profile; `0x0003` only where `hederaNative()` | — |
 | S29 | Forwarded/brokered BBS presentation as legal evidence | bbs never accepted where the evidence trail applies; KB-JWT bound to the account and `intent_id` | — |

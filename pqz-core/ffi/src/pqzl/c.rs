@@ -24,6 +24,8 @@ use std::sync::Mutex;
 use super::{on_worker, Enc, Key, NodeFault, Worker, CT_BYTES, N, PK_BYTES};
 
 const PQZ_ERR_ARENA: i32 = 2; // pqz_rt.h
+const PQZ_ERR_INPUT: i32 = 3;
+const PQZ_ERR_REJECT: i32 = 4;
 
 /// Test hooks (feature `test-hooks`, never in a production build): a fixed arena size for every (re)initialisation,
 /// and a byte pattern written over the arena before `pqz_init` (`0x100 | byte`; 0 = none).
@@ -209,6 +211,13 @@ pub fn arena_bytes() -> usize {
         .map_or(0, |c| c.arena.capacity() * 16)
 }
 
+/// The Rust backend builds every relation's specialised-verifier tables here (core-l0 F-CPZ-2). The C core differs: it
+/// builds a relation's tables at that relation's first `pqz_verify_fast` and has no entry that reports a refusal (its
+/// `pqz_sv_setup` refusing is the verdict 0, as a reject). The C core is the oracle, not production: nothing here.
+pub fn sv_setup_all() -> Result<(), NodeFault> {
+    Ok(())
+}
+
 /// The precompile path (plan R5): the specialised verifier. `stmt` / `proof` are passed through as given; the caller
 /// (`crate::verify`) has decoded them.
 pub fn verify_fast(op: u8, stmt: &[u8], proof: &[u8]) -> Result<bool, NodeFault> {
@@ -301,16 +310,29 @@ pub fn enc(pks: &[&[u8; PK_BYTES]], msgs: &[[u8; 16]], seed_enc: &[u8; 32]) -> O
     enc_win(pks, None, msgs, seed_enc)
 }
 
-/// `pqz_enc_seed_win`: recipient j's v at window `win[j]` < 4 (None: every window 0; R0-1)
+/// `pqz_enc_seed_win`: recipient j's v at window `win[j]` < 4 (None: every window 0; R0-1). `None` on any failure;
+/// [`try_enc_win`] keeps a local fault apart.
 pub fn enc_win(
     pks: &[&[u8; PK_BYTES]],
     win: Option<&[u8]>,
     msgs: &[[u8; 16]],
     seed_enc: &[u8; 32],
 ) -> Option<Enc> {
+    try_enc_win(pks, win, msgs, seed_enc).ok().flatten()
+}
+
+/// [`enc_win`] with the outcome kept apart (early audit 2026-12-02, PQH-1): `Ok(None)` is the core's verdict on the
+/// inputs (`PQZ_ERR_INPUT`, `PQZ_ERR_REJECT`: the same for every node), `Err(NodeFault)` a fault of this process (the
+/// core or the worker unavailable, the arena exhausted: `with_core`; `PQZ_ERR_INTERNAL` or any other code).
+pub fn try_enc_win(
+    pks: &[&[u8; PK_BYTES]],
+    win: Option<&[u8]>,
+    msgs: &[[u8; 16]],
+    seed_enc: &[u8; 32],
+) -> Result<Option<Enc>, NodeFault> {
     let n = pks.len();
     if n == 0 || msgs.len() != n || win.is_some_and(|w| w.len() != n) {
-        return None;
+        return Ok(None);
     }
     let mut c = Enc {
         u: Box::new([0; PK_BYTES]),
@@ -335,9 +357,12 @@ pub fn enc_win(
             c.e2.as_mut_ptr(),
             &mut c.ctr,
         )
-    })
-    .ok()?;
-    (rc == 0).then_some(c)
+    })?;
+    match rc {
+        0 => Ok(Some(c)),
+        PQZ_ERR_INPUT | PQZ_ERR_REJECT => Ok(None),
+        _ => Err(NodeFault),
+    }
 }
 
 /// `seed_enc_g` of `R_TXM` group `g` (P6-ANON D13, `pqz_enc_group_seed`): `seed_enc` for g = 0, else
@@ -364,13 +389,16 @@ pub fn enc_leg_seed(seed_enc: &[u8; 32], to_ua: &[u8; 32], pkt_hash: &[u8; 32]) 
     out
 }
 
+hazmat_pub! {
 /// Dec of `ct = u ‖ v` (16,512 B) with `s`: the 16 digits `M` and their noise (§4.2, `pqz_dec`).
-pub fn dec(s: &[i8; N], ct: &[u8; CT_BYTES]) -> Option<([i64; 16], [i64; 16])> {
+fn dec(s: &[i8; N], ct: &[u8; CT_BYTES]) -> Option<([i64; 16], [i64; 16])> {
     dec_win(s, ct, 0)
 }
+}
 
+hazmat_pub! {
 /// Dec of a v at window `win` < 4 (`pqz_dec_win`; the auditor's copy of an R_TXM leg j: win = j mod S_AUD, R0-1).
-pub fn dec_win(s: &[i8; N], ct: &[u8; CT_BYTES], win: usize) -> Option<([i64; 16], [i64; 16])> {
+fn dec_win(s: &[i8; N], ct: &[u8; CT_BYTES], win: usize) -> Option<([i64; 16], [i64; 16])> {
     let (mut m, mut noise) = ([0i64; 16], [0i64; 16]);
     let w = u32::try_from(win).ok()?;
     let rc = with_core(ARENA_SMALL, || unsafe {
@@ -384,6 +412,7 @@ pub fn dec_win(s: &[i8; N], ct: &[u8; CT_BYTES], win: usize) -> Option<([i64; 16
     })
     .ok()?;
     (rc == 0).then_some((m, noise))
+}
 }
 
 /// `pqz_prove`: the proof, or the core's error code (-1: a node fault, `with_core`).

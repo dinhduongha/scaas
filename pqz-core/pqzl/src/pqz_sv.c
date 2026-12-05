@@ -1003,6 +1003,10 @@ pqz_sv_setup (uint8_t op, const lnp_tbox_params_struct *P, polymat_t A, polymat_
           M = PQZ_REL_TXM_LEGS (op), A = PQZ_REL_TXM_AUD (op), S->txm = 1;
         const unsigned lpg = PQZ_TXM_LPG (A); /* legs per group (pqz.h; R0-1) */
         G = S->burn ? 1 : S->split ? 2 : PQZ_TXM_GROUPS (M, A), E = 2 * NPK + 2 * NPK * G, e2f = E + M;
+        /* early audit 2026-12-02 (Fable PQL-3): the shape is checked before the first write into rb[] / pr[] (as
+           sv.rs); rb[] holds 1 + SVG rows, pr[] SVPR products, of which this shape writes M + 1 + A M + 1 */
+        if (!(M <= SVL && G <= SVG && M + 1 + A * M < SVPR))
+          goto fail;
         S->debit = 1, S->legs = M, S->groups = G, S->aud = A;
         S->nvec = NVEC + (M > 0 ? M - 1 : 0) + (G - 1);
         S->N = NPK * (1 + G), S->M = 16 * (M + 1 + A * M + 2);

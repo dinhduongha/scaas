@@ -382,7 +382,8 @@ impl Token {
 }
 
 impl Token {
-    /// Thân chung của `pay` / `pay_meta`: hạn, `PayRef` một lần, chuyển tiền, `PaymentSettled`.
+    /// Thân chung của `pay` / `pay_meta`: hạn, `PayRef` một lần, chuyển tiền, `PaymentSettled`. A 0-unit pay settles and
+    /// consumes the payer's ref (owner 2026-12-03: cancels an earlier signed pay); `move_funds` refuses a negative amount.
     fn settle_pay(
         env: &Env,
         from: &Address,

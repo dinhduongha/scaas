@@ -241,7 +241,8 @@ contract WrappedTest is V2Fixture {
         uint256 rate = uint256(vm.load(address(t), bytes32(uint256(leg0) + 1)));
         assertEq(rate & type(uint96).max, 3);
         assertEq(rate >> 96, 7);
-        assertEq(uint256(vm.load(address(t), bytes32(uint256(leg0) + 2))), 1_000);
+        // the reserve holds `used` = ceil(floor(1000*3/7)*7/3) = 999 (CTR-TOK-04 Change, owner 2026-12-04)
+        assertEq(uint256(vm.load(address(t), bytes32(uint256(leg0) + 2))), 999);
         // nothing below slot 6 except the ERC-20 state: no `_legCount` in the linear layout
         for (uint256 s = 3; s < 8; ++s) {
             assertEq(vm.load(address(t), bytes32(s)), bytes32(0));

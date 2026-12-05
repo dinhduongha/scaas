@@ -13,7 +13,7 @@
 #[path = "../../scaas-sdk/tests/common/fake_chain.rs"]
 mod fake_chain;
 
-use fake_chain::{fake, keccak_hex, serve, Fake};
+use fake_chain::{fake, keccak_hex, serve, uid_of, Fake};
 use pqchat_core::{matrix, order, DropReason, PqChatError};
 use scaas_sdk::app_core::{AppCore, AppKeyUsage, AppUaSig};
 use scaas_sdk::op::KeyRef;
@@ -78,7 +78,7 @@ async fn app() -> (Arc<AppCore>, String, Fake) {
         key: "local".into(),
         family: Family::Evm,
         chain_id: Some(31337),
-        chain_uid: genesis,
+        chain_uid: uid_of(&genesis), // the word block 0 derives (NET-ALL-22)
         rpc: vec![EndpointConfig {
             url,
             class: scaas_rpc::Class::Named,

@@ -831,9 +831,18 @@ fn int_u64(a: &Int) -> Option<u64> {
     (a.l[1..a.n].iter().all(|&x| x == 0) && a.neg == 0 && a.l[0] < 1 << 63).then_some(a.l[0])
 }
 
+/// Test hook (feature `test-hooks`, never in a production build; core-l0 F-CPZ-2): the relation code whose `setup`
+/// refuses (`Error::Internal`, as a failed shape check); 0 = none (no relation has code 0).
+#[cfg(feature = "test-hooks")]
+pub static TEST_SETUP_REFUSE: core::sync::atomic::AtomicU8 = core::sync::atomic::AtomicU8::new(0);
+
 /// `pqz_sv_setup` for relation r: the statement's layout (pqz_rel.c build_reg / build_debit / build_ds / build_dr), the
 /// checks that the generated parameters are the ones this file is written for, the constants, A1, A2', B' in this form
 fn setup(ar: &Ar, r: &Rel, keys: &[PolyMat; 3]) -> Result<SvRel, Error> {
+    #[cfg(feature = "test-hooks")]
+    if TEST_SETUP_REFUSE.load(core::sync::atomic::Ordering::Relaxed) == r.code {
+        return Err(Error::Internal);
+    }
     let p = r.p;
     let (tb, qm) = (p.tbox, p.quad_eval.quad_many);
     let dc = qm.dcompress;
@@ -1961,6 +1970,25 @@ fn verify_body(
 }
 
 impl Ctx {
+    /// Relation `ri`'s keys, the shared `Ar` and its specialised-verifier tables, each built at its first use and kept.
+    /// A refusal of `setup` (its shape checks) is `Err(Error::Internal)`.
+    pub(crate) fn sv_ready(&mut self, ri: usize) -> Result<(), Error> {
+        self.rel_state(ri)?;
+        let (Some(keys), Some(a)) = (&self.keys[ri], &self.a) else {
+            return Err(Error::Internal);
+        };
+        if self.sv.is_none() {
+            self.sv = Some(Ar::new(a)?);
+        }
+        let Some(ar) = &self.sv else {
+            return Err(Error::Internal);
+        };
+        if self.svrel[ri].is_none() {
+            self.svrel[ri] = Some(setup(ar, &RELS[ri], keys)?);
+        }
+        Ok(())
+    }
+
     /// `pqz_verify_fast`: Ok(true) = 1, Ok(false) = 0; an allocation failure is `Err(Error::Memory)` (folded into
     /// false by `Ctx::verify_fast`, kept by `Ctx::try_verify_fast`). The relation's keys and A (shared with `verify`)
     /// and its tables here are built at first use.
@@ -1973,20 +2001,8 @@ impl Ctx {
             return Ok(false);
         }
         let r = &RELS[ri];
-        self.rel_state(ri)?;
-        let (Some(keys), Some(a)) = (&self.keys[ri], &self.a) else {
-            return Err(Error::Internal);
-        };
-        if self.sv.is_none() {
-            self.sv = Some(Ar::new(a)?);
-        }
-        let Some(ar) = &self.sv else {
-            return Err(Error::Internal);
-        };
-        if self.svrel[ri].is_none() {
-            self.svrel[ri] = Some(setup(ar, r, keys)?);
-        }
-        let Some(s) = &self.svrel[ri] else {
+        self.sv_ready(ri)?;
+        let (Some(ar), Some(s)) = (&self.sv, &self.svrel[ri]) else {
             return Err(Error::Internal);
         };
         let h = rel::stmt_hash(op, stmt)?;

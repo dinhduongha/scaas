@@ -19,14 +19,15 @@ tests `smartcontracts/evm/test/governance/RescueVault.t.sol`, deploy `smartcontr
 4. Two roles: the address that receives the assets is separate from a UA that is a separate admin (nothing is withdrawn to the
    UA; the UA can set the rescue address to a new one); `withdraw(token, amount, to)` is still called by the rescuer; the admin
    only administers who the rescuer is.
-5. The first admin: `0xAb92b0E9bD2E18F7003c30dAFE93Ef9bc3e1248C` (EIP-55 checksum verified; it replaces an address given
-   earlier the same day), as a native UA. The first
+5. The first admin: `0xc2c7d325ab26063a7e6b0385a829b97f92902788` (owner 2026-12-03, the vault rebuilt; EIP-55 checksum
+   verified, all lower-case; before it `0xAb92b0E9bD2E18F7003c30dAFE93Ef9bc3e1248C`, which replaced an address given earlier on
+   2026-11-12), as a native UA. The first
    rescuer stays the dev EOA `0x0389f77E846ff687d44db57bcC9DCB55dd6f4131`.
 6. Controller calls on these rulings: one admin, not k-of-n; the admin is a native UA only (§2.2, a known limit); one shared `seq`
    for both admin operations.
 
 So `RescueLib.SCAAS_DEV_RESCUE` stops being the EOA `0x0389f77E846ff687d44db57bcC9DCB55dd6f4131` and becomes the address of a
-`RescueVault` with that EOA as first rescuer and `0xAb92b0E9bD2E18F7003c30dAFE93Ef9bc3e1248C` as first admin, deployed through
+`RescueVault` with that EOA as first rescuer and `0xc2c7d325ab26063a7e6b0385a829b97f92902788` as first admin, deployed through
 the public deterministic deployer: one address on every EVM chain, and both the receiving address and the key that administers it
 can change without touching the constant compiled into every SCaaS contract.
 
@@ -109,9 +110,11 @@ they hold.
 
 ### 2.3 Deterministic address
 
-Init code = `type(RescueVault).creationCode ‖ abi.encode(bytes32(uint256(uint160(0xAb92b0E9bD2E18F7003c30dAFE93Ef9bc3e1248C))),
+Init code = `type(RescueVault).creationCode ‖ abi.encode(bytes32(uint256(uint160(0xc2c7d325ab26063a7e6b0385a829b97f92902788))),
 0x0389f77E846ff687d44db57bcC9DCB55dd6f4131)`, salt `keccak256("scaas.rescue-vault.v1")`, deployer
-`0x4e59b44847b379578588920ca78fbf26c0b4956c` (NET-EVM-05): `0xf687dc5A3CdA3ac47032AD9DD07730aAeCEa0e73` (owner 2026-11-29, a one-time exception: the vault rebuilt with solc 0.8.38 and OpenZeppelin 5.7.0, whose code it changes, 3,469 -> 3,400 B without the metadata; same salt, admin and rescuer; was `0xd33d17991f57BefB4CcBb3E57c477c10BdE5B465`, and before it `0xE20dddfC…dF34` with ERC-5267 fields `0x0d`, a wrong field
+`0x4e59b44847b379578588920ca78fbf26c0b4956c` (NET-EVM-05): `0xEA6267e8E26fee29babCD5dA1AEEdaA02168D099` (owner 2026-12-03: the
+first admin `0xAb92b0E9bD2E18F7003c30dAFE93Ef9bc3e1248C` -> `0xc2c7d325ab26063a7e6b0385a829b97f92902788`, same creation code, salt
+and rescuer; was `0xf687dc5A3CdA3ac47032AD9DD07730aAeCEa0e73`, owner 2026-11-29, a one-time exception: the vault rebuilt with solc 0.8.38 and OpenZeppelin 5.7.0, whose code it changes, 3,469 -> 3,400 B without the metadata; same salt, admin and rescuer; before it `0xd33d17991f57BefB4CcBb3E57c477c10BdE5B465`, and before that `0xE20dddfC…dF34` with ERC-5267 fields `0x0d`, a wrong field
 set: chainId instead of version; never deployed, Fable fix2 V-1). The init code holds no
 chain id, chain uid, block value or other per-chain value, so the address is one on every EVM chain. Funds may be sent to it before
 the vault exists there (EIP-7610 refuses a CREATE2 only onto code, a nonce or storage, never onto a balance); deploying is open to
@@ -123,7 +126,8 @@ settings (solc 0.8.38 and OpenZeppelin 5.7.0 since 2026-11-29, solc 0.8.37 and `
 moves it; the designator and native-space checks are copies of `SigCheck.isDesignator` and `UAKinds.inNativeSpace` for that reason.
 
 **The init code is committed** as `smartcontracts/evm/rescue-vault-init.hex` (one line, `0x`, the creation code followed by the
-two constructor arguments; keccak `0xb1b6e85f…3fc663c6`; before 2026-11-29 `0xd42ad5b7…d1dcd4fd`), and the deploy script sends those bytes, never a fresh compile: a later
+two constructor arguments; keccak `0x98109de3…c37bc9c0`; before 2026-12-03 `0xb1b6e85f…3fc663c6`, before 2026-11-29 `0xd42ad5b7…d1dcd4fd`; the
+2026-11-29 init code is kept as `smartcontracts/evm/legacy/rescue-vault-admin/rescue-vault-init.f687.hex`), and the deploy script sends those bytes, never a fresh compile: a later
 compiler, OpenZeppelin commit or setting cannot move the address. The committed artifact is the deployed vault; it was built
 with the Solidity metadata hash. The repository's `bytecode_hash = "none"` (code-format F2, 2026-11-18) applies to today's
 compile only (owner 2026-11-19, [CTR-GOV-25](../../decisions.md#CTR-GOV-25)'s Change, option (a)): `test_addressIsTheConstant`

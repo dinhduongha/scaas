@@ -8,9 +8,11 @@
   q >  Barp^2 + Barp sqrt(Z d)          (the Z upsilon terms of the one accumulated equation)
   q >  3 B_i^2 + Barp^2                 (every exact l2 proof i < Z)
 
-Reads q, Bz3sqr, nbin, Z, nex and l2Bsq_i of every pqz_<rel>_params.h of every set; prints each relation's smallest
-margin q / rhs and the overall smallest. Exit 1 if any condition fails. Stdlib only:
-  python3 -B -I pqz-core/params/sets/ks_check.py [set ...]
+Reads q, Bz3sqr, nbin, Z, nex and l2Bsq_i of every pqz_<rel>_params.h of each set named (`--all`: every set); prints
+each relation's smallest margin q / rhs and the overall smallest. Exit 1 if any condition fails or a set has no header
+(counted per set, core-l0 PQP-10). A directory path instead of a set: its headers (make.sh codegen checks its new
+headers before they replace the committed ones, core-l0 F-PQP-1). Stdlib only:
+  python3 -B -I pqz-core/params/sets/ks_check.py --all | <set> ... | <directory>
 """
 
 import glob
@@ -46,10 +48,21 @@ def margins(path):
 
 
 def main(argv):
-    sets = argv or sorted(os.path.basename(os.path.dirname(p)) for p in glob.glob(os.path.join(HERE, "*", "set.toml")))
+    every = sorted(os.path.basename(os.path.dirname(p)) for p in glob.glob(os.path.join(HERE, "*", "set.toml")))
+    if not argv or any(a.startswith("-") and a != "--all" for a in argv):
+        print("usage: ks_check.py --all | <set> ... | <directory>", file=sys.stderr)
+        return 2
+    sets = every if argv == ["--all"] else argv
+    unknown = [s for s in sets if s not in every and not os.path.isdir(s)]
+    if unknown:
+        print(f"ks_check: no set or directory {unknown}; sets: {every}", file=sys.stderr)
+        return 2
     worst, n, bad = (math.inf, ""), 0, []
     for s in sets:
-        for p in sorted(glob.glob(os.path.join(HERE, s, "pqz_*_params.h"))):
+        hs = sorted(glob.glob(os.path.join(s if s not in every else os.path.join(HERE, s), "pqz_*_params.h")))
+        if not hs:
+            bad.append(f"{s}: no pqz_<rel>_params.h")
+        for p in hs:
             m = margins(p)
             n += 1
             k = min(m, key=m.get)
@@ -61,7 +74,7 @@ def main(argv):
     print(f"ks_check: {n} headers, smallest margin {worst[0]:.2f}x at {worst[1]}" + ("" if not bad else ": FAIL"))
     for b in bad:
         print("FAIL", b)
-    return 1 if bad or not n else 0
+    return 1 if bad else 0
 
 
 if __name__ == "__main__":

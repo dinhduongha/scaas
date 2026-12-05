@@ -98,6 +98,12 @@ fn with_ctx<T: Send>(f: impl FnOnce(&mut Ctx) -> T + Send) -> Result<T, NodeFaul
     }
 }
 
+/// Every relation's specialised-verifier tables, built in the process's `Ctx` and kept there (core-l0 F-CPZ-2: the
+/// self-test). A relation whose setup refuses, or out of memory, is `Err(NodeFault)`: the self-test fails, never a verdict.
+pub fn sv_setup_all() -> Result<(), NodeFault> {
+    with_ctx(|c| c.sv_setup_all())?.map_err(|_| NodeFault)
+}
+
 /// The precompile path (plan R5): the specialised verifier. `stmt` / `proof` are passed through as given; the caller
 /// (`crate::verify`) has decoded them.
 pub fn verify_fast(op: u8, stmt: &[u8], proof: &[u8]) -> Result<bool, NodeFault> {
@@ -164,30 +170,45 @@ pub fn enc(pks: &[&[u8; PK_BYTES]], msgs: &[[u8; 16]], seed_enc: &[u8; 32]) -> O
     enc_win(pks, None, msgs, seed_enc)
 }
 
-/// `pqz_enc_seed_win`: recipient j's v at window `win[j]` < 4 (None: every window 0; R0-1)
+/// `pqz_enc_seed_win`: recipient j's v at window `win[j]` < 4 (None: every window 0; R0-1). `None` on any failure;
+/// [`try_enc_win`] keeps a local fault apart.
 pub fn enc_win(
     pks: &[&[u8; PK_BYTES]],
     win: Option<&[u8]>,
     msgs: &[[u8; 16]],
     seed_enc: &[u8; 32],
 ) -> Option<Enc> {
+    try_enc_win(pks, win, msgs, seed_enc).ok().flatten()
+}
+
+/// [`enc_win`] with the outcome kept apart (early audit 2026-12-02, PQH-1): `Ok(None)` is the core's verdict on the
+/// inputs (`Input`, `Reject`: the same for every node), `Err(NodeFault)` a fault of this process (the worker or the
+/// `Ctx` unavailable, `Memory`, `Internal`), which says nothing about the inputs.
+pub fn try_enc_win(
+    pks: &[&[u8; PK_BYTES]],
+    win: Option<&[u8]>,
+    msgs: &[[u8; 16]],
+    seed_enc: &[u8; 32],
+) -> Result<Option<Enc>, NodeFault> {
     if pks.is_empty() {
-        return None; // as the C backend (the core takes a count; the lengths it checks)
+        return Ok(None); // as the C backend (the core takes a count; the lengths it checks)
     }
     let c = match win {
         None => with_ctx(|c| c.enc_seed(pks, msgs, seed_enc)),
         Some(w) => with_ctx(|c| c.enc_seed_win(pks, w, msgs, seed_enc)),
+    }?;
+    match c {
+        Ok(c) => Ok(Some(Enc {
+            u: c.u,
+            vs: c.vs,
+            r: c.r,
+            e1: c.e1,
+            e2: c.e2,
+            ctr: c.ctr,
+        })),
+        Err(::pqzl::Error::Input | ::pqzl::Error::Reject) => Ok(None),
+        Err(::pqzl::Error::Memory | ::pqzl::Error::Internal) => Err(NodeFault),
     }
-    .ok()?
-    .ok()?;
-    Some(Enc {
-        u: c.u,
-        vs: c.vs,
-        r: c.r,
-        e1: c.e1,
-        e2: c.e2,
-        ctr: c.ctr,
-    })
 }
 
 /// `seed_enc_g` of `R_TXM` group `g` (P6-ANON D13, `pqz_enc_group_seed`): `seed_enc` for g = 0, else
@@ -201,14 +222,18 @@ pub fn enc_leg_seed(seed_enc: &[u8; 32], to_ua: &[u8; 32], pkt_hash: &[u8; 32]) 
     ::pqzl::enc_leg_seed(seed_enc, to_ua, pkt_hash)
 }
 
+hazmat_pub! {
 /// Dec of `ct = u ‖ v` (16,512 B) with `s`: the 16 digits `M` and their noise (§4.2, `pqz_dec`).
-pub fn dec(s: &[i8; N], ct: &[u8; CT_BYTES]) -> Option<([i64; 16], [i64; 16])> {
+fn dec(s: &[i8; N], ct: &[u8; CT_BYTES]) -> Option<([i64; 16], [i64; 16])> {
     dec_win(s, ct, 0)
 }
+}
 
+hazmat_pub! {
 /// Dec of a v at window `win` < 4 (`pqz_dec_win`; the auditor's copy of an R_TXM leg j: win = j mod S_AUD, R0-1).
-pub fn dec_win(s: &[i8; N], ct: &[u8; CT_BYTES], win: usize) -> Option<([i64; 16], [i64; 16])> {
+fn dec_win(s: &[i8; N], ct: &[u8; CT_BYTES], win: usize) -> Option<([i64; 16], [i64; 16])> {
     with_ctx(|_| ::pqzl::dec_win(s, ct, win)).ok()?.ok()
+}
 }
 
 /// `pqz_prove`: the proof, or the core's error code (pqz_rt.h: 1 internal, 2 memory, 3 input, 4 rejection cap; -1 a

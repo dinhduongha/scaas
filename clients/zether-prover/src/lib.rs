@@ -39,6 +39,14 @@ pub mod vectors;
 pub mod wasm;
 pub mod zether;
 
+/// Fable F-3 / cx D-12 (ZP-CZT-4): `parts` concatenated into one buffer allocated at its final size before the first byte
+/// is copied, wiped on drop: a secret never sits in a block that grows (a grown `Vec` frees its old block unwiped).
+pub(crate) fn secret_cat(parts: &[&[u8]]) -> zeroize::Zeroizing<Vec<u8>> {
+    let mut v = zeroize::Zeroizing::new(Vec::with_capacity(parts.iter().map(|p| p.len()).sum()));
+    parts.iter().for_each(|p| v.extend_from_slice(p));
+    v
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum ZError {
     #[error("bad point: {0}")]
@@ -47,7 +55,7 @@ pub enum ZError {
     BadScalar,
     #[error("bad seed: {0}")]
     BadSeed(&'static str),
-    #[error("plaintext outside [0, 2^bound_bits): negative, or larger than this device's BSGS bound (use zether-read-balance)")]
+    #[error("plaintext outside [0, 2^bound_bits]: negative, or larger than this device's BSGS bound (use zether-read-balance)")]
     DecryptBound,
     #[error("bsgs: {0}")]
     Bsgs(&'static str),

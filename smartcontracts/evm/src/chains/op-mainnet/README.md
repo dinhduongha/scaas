@@ -1,7 +1,7 @@
 # OP Mainnet (`op-mainnet`)
 
-Public EVM mainnet. Row `op-mainnet` of [`chain-uids.json`](../../../chain-uids.json): chain id **10**, chain_uid
-`0x7ca38a1916c42007829c55e69d3e9a73265554b586a499015373241b8a3fa48b`, network `mainnet`. A chain is (chainId, chain_uid) (NET-ALL-22).
+Public EVM mainnet. Row `op-mainnet` of [`chain-uids.json`](../../../chain-uids.json): chain id **10**, genesis hash
+`0x7ca38a1916c42007829c55e69d3e9a73265554b586a499015373241b8a3fa48b`, chain_uid `0x81a6052b620c454739d1b56e9e4fe9c429c5e76a2cc89d672bb62a6e39d90720` (derived, NET-ALL-22), network `mainnet`.
 
 **EVM tier** ([NET-EVM-20](../../../../../docs/networks/evm.md#NET-EVM-20), owner 2026-11-26): *Tier 3: not yet eligible.* Block 40 M: `mldsa44`, `mldsa65`, `mldsa87` and PQZ disabled.
 

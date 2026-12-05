@@ -1,0 +1,579 @@
+{
+  "description": "NET-ALL-22: chain_uid = keccak256(\"scaas.chain-uid.v1\" || genesisHash || uint256(chainId)). Written by gen_chain_uid.py; every value 0x + 64 hex digits, chainId the 32-byte big-endian word. A reader checks every row: a positive row's word is chainUid; a negative row's word for its inputs is not wrongChainUid (the word of the named mistake).",
+  "positive": 40,
+  "negative": 13,
+  "rows": [
+    {
+      "name": "scaas-testnet",
+      "genesisHash": "0x4fae525491c41b2c772f48d7fea006d095a53434d6a70cd22521361a9c601ab2",
+      "chainId": "0x00000000000000000000000000000000000000000000000000000000000058fb",
+      "chainUid": "0xe3faa0cd65abc095cd5b5908719593572b79c73ecfaf616b244157287a0d2e19"
+    },
+    {
+      "name": "ethereum-mainnet",
+      "genesisHash": "0xd4e56740f876aef8c010b86a40d5f56745a118d0906a34e69aec8c0db1cb8fa3",
+      "chainId": "0x0000000000000000000000000000000000000000000000000000000000000001",
+      "chainUid": "0x30ef9194d58ca45f21ebd08da34a1da098dc84ed0c04848941baece35585c053"
+    },
+    {
+      "name": "ethereum-testnet",
+      "genesisHash": "0x25a5cc106eea7138acab33231d7160d69cb777ee0c2c553fcddf5138993e6dd9",
+      "chainId": "0x0000000000000000000000000000000000000000000000000000000000aa36a7",
+      "chainUid": "0x5bf8e4692b2facb0e46d8be6e0cd44d0de091de5402a0dc25df5891286bd1198"
+    },
+    {
+      "name": "ethereum-hoodi",
+      "genesisHash": "0xbbe312868b376a3001692a646dd2d7d1e4406380dfd86b98aa8a34d1557c971b",
+      "chainId": "0x0000000000000000000000000000000000000000000000000000000000088bb0",
+      "chainUid": "0x66be7cea77edc35f11a2d398b586079fb8768f2c14dd0ba4638a930e55dd7379"
+    },
+    {
+      "name": "etc-mainnet",
+      "genesisHash": "0xd4e56740f876aef8c010b86a40d5f56745a118d0906a34e69aec8c0db1cb8fa3",
+      "chainId": "0x000000000000000000000000000000000000000000000000000000000000003d",
+      "chainUid": "0x155ce1e58fff29a95f2e524ccc5d58e14005c5a5df827e55d68aab8041f90f13"
+    },
+    {
+      "name": "etc-testnet",
+      "genesisHash": "0xa68ebde7932eccb177d38d55dcc6461a019dd795a681e59b5a3e4f3a7259a3f1",
+      "chainId": "0x000000000000000000000000000000000000000000000000000000000000003f",
+      "chainUid": "0xe7a3dffa25de777fe49ebf00d179d8c9e82975c64e67077abb7889d7d85cc0e0"
+    },
+    {
+      "name": "bsc-mainnet",
+      "genesisHash": "0x0d21840abff46b96c84b2ac9e10e4f5cdaeb5693cb665db62a2f3b02d2d57b5b",
+      "chainId": "0x0000000000000000000000000000000000000000000000000000000000000038",
+      "chainUid": "0x1e2ccf656f19030c4ac753a31930a8213e5fd30ca926d3bc1cbdecbb566b1142"
+    },
+    {
+      "name": "bsc-testnet",
+      "genesisHash": "0x6d3c66c5357ec91d5c43af47e234a939b22557cbb552dc45bebbceeed90fbe34",
+      "chainId": "0x0000000000000000000000000000000000000000000000000000000000000061",
+      "chainUid": "0x7409872130b1504b545b446c7ffd215135525706d34fd389fd166a3ea86bfb5a"
+    },
+    {
+      "name": "opbnb-mainnet",
+      "genesisHash": "0x4dd61178c8b0f01670c231597e7bcb368e84545acd46d940a896d6a791dd6df4",
+      "chainId": "0x00000000000000000000000000000000000000000000000000000000000000cc",
+      "chainUid": "0xbbedef06dafed8281830827dd8a5dc2279ef21b3c9c1f9a01199fddbb54f13d2"
+    },
+    {
+      "name": "opbnb-testnet",
+      "genesisHash": "0x51fa57729dfb1c27542c21b06cb72a0459c57440ceb43a465dae1307cd04fe80",
+      "chainId": "0x00000000000000000000000000000000000000000000000000000000000015eb",
+      "chainUid": "0x3c0680f2e8e5dca34f8d3c9d94e9afb34ca71d7fb54549e042a674e7947591a2"
+    },
+    {
+      "name": "gnosis-mainnet",
+      "genesisHash": "0x4f1dd23188aab3a76b463e4af801b52b1248ef073c648cbdc4c9333d3da79756",
+      "chainId": "0x0000000000000000000000000000000000000000000000000000000000000064",
+      "chainUid": "0xab9f412a875983fabb567fa244c02eafc47aba46775c97c33e724bbd42763fc1"
+    },
+    {
+      "name": "gnosis-testnet",
+      "genesisHash": "0xada44fd8d2ecab8b08f256af07ad3e777f17fb434f8f8e678b312f576212ba9a",
+      "chainId": "0x00000000000000000000000000000000000000000000000000000000000027d8",
+      "chainUid": "0xff5c945db3fd0231e2e2d83ffc3cc85ad7a09ce0e255c3e200877dad1f43a910"
+    },
+    {
+      "name": "polygon-mainnet",
+      "genesisHash": "0xa9c28ce2141b56c474f1dc504bee9b01eb1bd7d1a507580d5519d4437a97de1b",
+      "chainId": "0x0000000000000000000000000000000000000000000000000000000000000089",
+      "chainUid": "0x391f67980a6c3468ecc4a695366f7ac636e429c9a4735977b9d317e399b7d263"
+    },
+    {
+      "name": "polygon-testnet",
+      "genesisHash": "0x7202b2b53c5a0836e773e319d18922cc756dd67432f9a1f65352b61f4406c697",
+      "chainId": "0x0000000000000000000000000000000000000000000000000000000000013882",
+      "chainUid": "0xfdefe42e0add0060ef3a9c9b0e5e2e59a6482341a097688c3a4416f0c241a54a"
+    },
+    {
+      "name": "base-mainnet",
+      "genesisHash": "0xf712aa9241cc24369b143cf6dce85f0902a9731e70d66818a3a5845b296c73dd",
+      "chainId": "0x0000000000000000000000000000000000000000000000000000000000002105",
+      "chainUid": "0x25f0ef2f000779b06e24de7aa210bd9527874a948140371426630bee194c7849"
+    },
+    {
+      "name": "base-testnet",
+      "genesisHash": "0x0dcc9e089e30b90ddfc55be9a37dd15bc551aeee999d2e2b51414c54eaf934e4",
+      "chainId": "0x0000000000000000000000000000000000000000000000000000000000014a34",
+      "chainUid": "0x415ef799b2f0309fe752bbd697a1debde492994586384d5c4aca3e50dbba4a6a"
+    },
+    {
+      "name": "celo-mainnet",
+      "genesisHash": "0x19ea3339d3c8cda97235bc8293240d5b9dadcdfbb5d4b0b90ee731cac1bd11c3",
+      "chainId": "0x000000000000000000000000000000000000000000000000000000000000a4ec",
+      "chainUid": "0xbe51a2d063afc427ff11b9e5bc74f8cda2430c18d17aabc4c6f263e46db33ff9"
+    },
+    {
+      "name": "celo-testnet",
+      "genesisHash": "0xabcc77fb92a7ea1e7d330042d81200585d251355b33408ed1c27fb54175b1fe2",
+      "chainId": "0x0000000000000000000000000000000000000000000000000000000000aa044c",
+      "chainUid": "0x227b44d32b0f946e5a3e92ed8e9df952224ab934be2a2213ec8fdb5460a23dad"
+    },
+    {
+      "name": "op-mainnet",
+      "genesisHash": "0x7ca38a1916c42007829c55e69d3e9a73265554b586a499015373241b8a3fa48b",
+      "chainId": "0x000000000000000000000000000000000000000000000000000000000000000a",
+      "chainUid": "0x81a6052b620c454739d1b56e9e4fe9c429c5e76a2cc89d672bb62a6e39d90720"
+    },
+    {
+      "name": "op-testnet",
+      "genesisHash": "0x102de6ffb001480cc9b8b548fd05c34cd4f46ae4aa91759393db90ea0409887d",
+      "chainId": "0x0000000000000000000000000000000000000000000000000000000000aa37dc",
+      "chainUid": "0x07d002d53ea41a1f9bfd3267bdbd45df3b27b72fc547681296a27900eb7ae9a8"
+    },
+    {
+      "name": "arbitrum-mainnet",
+      "genesisHash": "0x7ee576b35482195fc49205cec9af72ce14f003b9ae69f6ba0faef4514be8b442",
+      "chainId": "0x000000000000000000000000000000000000000000000000000000000000a4b1",
+      "chainUid": "0xa58e74ad64fd8a60f6f4e4cb4bb5dd6217e4426f06f2174f2ed6dd4504fdf2aa"
+    },
+    {
+      "name": "arbitrum-testnet",
+      "genesisHash": "0x77194da4010e549a7028a9c3c51c3e277823be6ac7d138d0bb8a70197b5c004c",
+      "chainId": "0x0000000000000000000000000000000000000000000000000000000000066eee",
+      "chainUid": "0xcbd6bf738500ae96a9d80d3103ce60799049ea66ceed469350d28e27e6e2d48f"
+    },
+    {
+      "name": "avalanche-mainnet",
+      "genesisHash": "0x31ced5b9beb7f8782b014660da0cb18cc409f121f408186886e1ca3e8eeca96b",
+      "chainId": "0x000000000000000000000000000000000000000000000000000000000000a86a",
+      "chainUid": "0x9261329375dd8ecbc3a912b310e89532206416d059d2e37b92075175107cb3d6"
+    },
+    {
+      "name": "avalanche-testnet",
+      "genesisHash": "0x31ced5b9beb7f8782b014660da0cb18cc409f121f408186886e1ca3e8eeca96b",
+      "chainId": "0x000000000000000000000000000000000000000000000000000000000000a869",
+      "chainUid": "0x05b515df27b633c6beb724dc853eb6e8e8fcc92a0651acd384035ad3573056d5"
+    },
+    {
+      "name": "polkadot-hub-mainnet",
+      "genesisHash": "0x68d56f15f85d3136970ec16946040bc1752654e906147f7e43e9d539d7c3de2f",
+      "chainId": "0x00000000000000000000000000000000000000000000000000000000190f1b43",
+      "chainUid": "0xca7cf6455163868baabbdded649e1fe4879dca083b40b148a184ef0729782c89"
+    },
+    {
+      "name": "polkadot-hub-testnet",
+      "genesisHash": "0xd6eec26135305a8ad257a20d003357284c8aa03d0bdb2b357ab0a22371e11ef2",
+      "chainId": "0x00000000000000000000000000000000000000000000000000000000190f1b41",
+      "chainUid": "0x9fa2ac1e0a67c5e8bc7f1cc79515737f3927248084d3670de1aa8b7146b901b8"
+    },
+    {
+      "name": "moonbeam-mainnet",
+      "genesisHash": "0x7e6b3bbed86828a558271c9c9f62354b1d8b5aa15ff85fd6f1e7cbe9af9dde7e",
+      "chainId": "0x0000000000000000000000000000000000000000000000000000000000000504",
+      "chainUid": "0x635df6bde0f57e5a1e54ee3a43722d815028f32c27b5ac53049727e2b16d3647"
+    },
+    {
+      "name": "moonbeam-testnet",
+      "genesisHash": "0x33638dde636f9264b6472b9d976d58e757fe88badac53f204f3f530ecc5aacfa",
+      "chainId": "0x0000000000000000000000000000000000000000000000000000000000000507",
+      "chainUid": "0x6485cbadf122b1e07d0f338ed0d764edaac7f1ae861b44413a9d7f6f1e6a524a"
+    },
+    {
+      "name": "linea-mainnet",
+      "genesisHash": "0xb6762a65689107b2326364aefc18f94cda413209fab35c00d4af51eaa20ffbc6",
+      "chainId": "0x000000000000000000000000000000000000000000000000000000000000e708",
+      "chainUid": "0xfddbd90e55b1506df8a00bdb10da4083f9e42cceffcbcbd64e0682764e83fe89"
+    },
+    {
+      "name": "linea-testnet",
+      "genesisHash": "0x65a64c825d7c13ce1bf077801d0b6b2a89853e19e4a89a5433d7d85d2102a20b",
+      "chainId": "0x000000000000000000000000000000000000000000000000000000000000e705",
+      "chainUid": "0x638977949f9d2ed4f0cfb1ea7ec168fd7b25662a4d7e27155c15a000765f5c9c"
+    },
+    {
+      "name": "hedera-mainnet",
+      "genesisHash": "0x420fffe68fcd2a1eadcce589fdf9565bcf5a269d02232fe07cdc565b3b6f76ce",
+      "chainId": "0x0000000000000000000000000000000000000000000000000000000000000127",
+      "chainUid": "0x53a5477043fd74c7dc5f1d8d710c7a96bc24da4944e8ee130941141d5dfce486"
+    },
+    {
+      "name": "hedera-testnet",
+      "genesisHash": "0x5699954170cc8177692691d15368cad54f1e7a90c9e16b782f989de1b8d19358",
+      "chainId": "0x0000000000000000000000000000000000000000000000000000000000000128",
+      "chainUid": "0x4296f8ea0ed13f59b167d3edbae6be041ea3e27b8d0cf25a4da216ee36afcbdb"
+    },
+    {
+      "name": "width-0",
+      "genesisHash": "0x5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c",
+      "chainId": "0x0000000000000000000000000000000000000000000000000000000000000000",
+      "chainUid": "0x4ba27b3381ddc9438ac39aa2f5977486d634fb307aa1ff13846445671f7358df"
+    },
+    {
+      "name": "width-2^32+1",
+      "genesisHash": "0x5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c",
+      "chainId": "0x0000000000000000000000000000000000000000000000000000000100000001",
+      "chainUid": "0x0642ca222e924738bfa7c3aa84bac2d5404b33bf2f6124c70f5d754203abd9de"
+    },
+    {
+      "name": "width-2^53+1",
+      "genesisHash": "0x5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c",
+      "chainId": "0x0000000000000000000000000000000000000000000000000020000000000001",
+      "chainUid": "0x1e783883505470fba8ab0b0c0edc7eda722b4b2e9b5b11be1c5f128cd3f2ce97"
+    },
+    {
+      "name": "width-2^64-1",
+      "genesisHash": "0x5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c",
+      "chainId": "0x000000000000000000000000000000000000000000000000ffffffffffffffff",
+      "chainUid": "0x03fdecabed75bd3a24cb05705d68147a9678606e0a919f971286f4b4b9da00a2"
+    },
+    {
+      "name": "width-2^64",
+      "genesisHash": "0x5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c",
+      "chainId": "0x0000000000000000000000000000000000000000000000010000000000000000",
+      "chainUid": "0x3bf0f1f5ce94c0cc40563fd22748bdd159de6ae1072aac73793b6994b77e3cfe"
+    },
+    {
+      "name": "width-2^255",
+      "genesisHash": "0x5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c",
+      "chainId": "0x8000000000000000000000000000000000000000000000000000000000000000",
+      "chainUid": "0xc48250fa9a4f972c2c34073f172bb57f0b82082f2304e5fc863aaa61172ef0d1"
+    },
+    {
+      "name": "width-2^256-1",
+      "genesisHash": "0x5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c",
+      "chainId": "0xffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "chainUid": "0xff3963b10463154f5e44b14b1744cdc6805aa047a7af6fc000934cdba187f92c"
+    },
+    {
+      "name": "zero-genesis",
+      "genesisHash": "0x0000000000000000000000000000000000000000000000000000000000000000",
+      "chainId": "0x00000000000000000000000000000000000000000000000000000000000058fb",
+      "chainUid": "0x6fd54c74cd41f41136281f99a3b0d01db09b03931b977291619390a6c5d016fc"
+    }
+  ],
+  "negatives": [
+    {
+      "name": "scaas-testnet/raw-genesis",
+      "mistake": "raw-genesis",
+      "genesisHash": "0x4fae525491c41b2c772f48d7fea006d095a53434d6a70cd22521361a9c601ab2",
+      "chainId": "0x00000000000000000000000000000000000000000000000000000000000058fb",
+      "wrongChainUid": "0x4fae525491c41b2c772f48d7fea006d095a53434d6a70cd22521361a9c601ab2"
+    },
+    {
+      "name": "scaas-testnet/sha3-256",
+      "mistake": "sha3-256",
+      "genesisHash": "0x4fae525491c41b2c772f48d7fea006d095a53434d6a70cd22521361a9c601ab2",
+      "chainId": "0x00000000000000000000000000000000000000000000000000000000000058fb",
+      "wrongChainUid": "0xcc287d96ccc83efd0b647fc450a3bc0d6f972f13e8feccab621e786ff80e3330"
+    },
+    {
+      "name": "scaas-testnet/no-tag",
+      "mistake": "no-tag",
+      "genesisHash": "0x4fae525491c41b2c772f48d7fea006d095a53434d6a70cd22521361a9c601ab2",
+      "chainId": "0x00000000000000000000000000000000000000000000000000000000000058fb",
+      "wrongChainUid": "0xd9f80edf19b743041ea51c1394b058db71e248c8bcafe623ef746c1981cc1722"
+    },
+    {
+      "name": "scaas-testnet/tag-without-v1",
+      "mistake": "tag-without-v1",
+      "genesisHash": "0x4fae525491c41b2c772f48d7fea006d095a53434d6a70cd22521361a9c601ab2",
+      "chainId": "0x00000000000000000000000000000000000000000000000000000000000058fb",
+      "wrongChainUid": "0xb7ca17021cbba0535b6c3acd5808166a4fef6fbe98a15cbeb48d0fc09b4b033f"
+    },
+    {
+      "name": "scaas-testnet/tag-nul-terminated",
+      "mistake": "tag-nul-terminated",
+      "genesisHash": "0x4fae525491c41b2c772f48d7fea006d095a53434d6a70cd22521361a9c601ab2",
+      "chainId": "0x00000000000000000000000000000000000000000000000000000000000058fb",
+      "wrongChainUid": "0xefb3f47f1172c196b89899916f1bab52df5539b3218f36dfc0805c230bb73d65"
+    },
+    {
+      "name": "scaas-testnet/tag-length-prefixed",
+      "mistake": "tag-length-prefixed",
+      "genesisHash": "0x4fae525491c41b2c772f48d7fea006d095a53434d6a70cd22521361a9c601ab2",
+      "chainId": "0x00000000000000000000000000000000000000000000000000000000000058fb",
+      "wrongChainUid": "0x8eeff97b703bc264be5d67bd5a4f2d1b882bd2f0dacfcbdf278d3752afc6f3a4"
+    },
+    {
+      "name": "scaas-testnet/abi-encode",
+      "mistake": "abi-encode",
+      "genesisHash": "0x4fae525491c41b2c772f48d7fea006d095a53434d6a70cd22521361a9c601ab2",
+      "chainId": "0x00000000000000000000000000000000000000000000000000000000000058fb",
+      "wrongChainUid": "0x962f201bfc015b692e62b3a776e2607c2a41dcea10088c10530ef41786b7ce72"
+    },
+    {
+      "name": "scaas-testnet/fields-swapped",
+      "mistake": "fields-swapped",
+      "genesisHash": "0x4fae525491c41b2c772f48d7fea006d095a53434d6a70cd22521361a9c601ab2",
+      "chainId": "0x00000000000000000000000000000000000000000000000000000000000058fb",
+      "wrongChainUid": "0xc8252d2f961426312d5d36fdb1600b287f6c427f74b24e19f322de6228ec11dd"
+    },
+    {
+      "name": "scaas-testnet/chain-id-little-endian",
+      "mistake": "chain-id-little-endian",
+      "genesisHash": "0x4fae525491c41b2c772f48d7fea006d095a53434d6a70cd22521361a9c601ab2",
+      "chainId": "0x00000000000000000000000000000000000000000000000000000000000058fb",
+      "wrongChainUid": "0x153f3fd766a27909a1c9aa726a606be68d0d17c956b8196fad5b35efe9164b3e"
+    },
+    {
+      "name": "scaas-testnet/chain-id-8-bytes",
+      "mistake": "chain-id-8-bytes",
+      "genesisHash": "0x4fae525491c41b2c772f48d7fea006d095a53434d6a70cd22521361a9c601ab2",
+      "chainId": "0x00000000000000000000000000000000000000000000000000000000000058fb",
+      "wrongChainUid": "0xd33937ed07d4f542741e4ddbb5c8fc056f1c62f5edc46f63526813d46e19d33b"
+    },
+    {
+      "name": "width-2^32+1/chain-id-low-32-bits",
+      "mistake": "chain-id-low-32-bits",
+      "genesisHash": "0x5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c",
+      "chainId": "0x0000000000000000000000000000000000000000000000000000000100000001",
+      "wrongChainUid": "0x31df7335c0d00379c99e73b5e4c8bbfcc03a12693029c10a258d53f1f062de93"
+    },
+    {
+      "name": "width-2^53+1/chain-id-through-f64",
+      "mistake": "chain-id-through-f64",
+      "genesisHash": "0x5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c",
+      "chainId": "0x0000000000000000000000000000000000000000000000000020000000000001",
+      "wrongChainUid": "0xf386d8049105f01df0fb5b2246090c7fae07fa73fcce77251da4db1682854b38"
+    },
+    {
+      "name": "width-2^64/chain-id-low-64-bits",
+      "mistake": "chain-id-low-64-bits",
+      "genesisHash": "0x5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c5c",
+      "chainId": "0x0000000000000000000000000000000000000000000000010000000000000000",
+      "wrongChainUid": "0x4ba27b3381ddc9438ac39aa2f5977486d634fb307aa1ff13846445671f7358df"
+    }
+  ],
+  "family": {
+    "description": "NET-ALL-22, non-EVM: chain_uid = chain_uid(sha256(label || 0x00 || identity), 0), label the family id (soroban, solana, near, algorand, sui, cosmos, aptos, ton, icp), identity the family's raw bytes as 0x hex. Checked only through the family helper (scaas_ua::chain_uid_family, deploybook.chain_uid_family): a positive row's word is chainUid; a negative row's word for its family and identity is not wrongChainUid.",
+    "positive": 29,
+    "negative": 8,
+    "rows": [
+      {
+        "name": "solana-kat",
+        "family": "solana",
+        "identity": "0x000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+        "chainUid": "0x6e535a2187d121e2de7435660d0362247b9c298a748da5e113f3ead96029ca71"
+      },
+      {
+        "name": "near-kat",
+        "family": "near",
+        "identity": "0x000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+        "chainUid": "0xadd4cb9389d411f7b216da5cdf409931b38ab9be282398100e5ff95a00c2c6ae"
+      },
+      {
+        "name": "soroban-standalone",
+        "family": "soroban",
+        "identity": "0xbaefd734b8d3e48472cff83912375fedbc7573701912fe308af730180f97d74a",
+        "chainUid": "0xbe6d1957abfa7943f24a4b1835602b9a3616e783e11995f0ab9d7d5d9791fc9b"
+      },
+      {
+        "name": "near-vectors",
+        "family": "near",
+        "identity": "0x4c37f035e2b9c74e85a48e18e073babbcf3a9a44cc998262a11db1ef40096bfd",
+        "chainUid": "0x6c8c9deab2e0793de82d42fc57d633f0cf813e4424a8646f16269b08bcd035d1"
+      },
+      {
+        "name": "algorand-vectors",
+        "family": "algorand",
+        "identity": "0xc01a360d27c380723677550ff22ee9d74f91a44d660b97d0c990ef9e587e2a06",
+        "chainUid": "0x8028b0497397289e77a89e057a7fbbea4c325c2b638e1ab7259c99f07a3c3703"
+      },
+      {
+        "name": "sui-kat",
+        "family": "sui",
+        "identity": "0x000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+        "chainUid": "0xa343d0ecad330c7bf60a0f6d39064b2b07600b1a7e0cb1cc135ce657ba55ccce"
+      },
+      {
+        "name": "cosmos-kat",
+        "family": "cosmos",
+        "identity": "0x000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+        "chainUid": "0x19d57737d80658eede8f2d81b8901d1ca799d069093771a3fcf28b645a693971"
+      },
+      {
+        "name": "aptos-kat",
+        "family": "aptos",
+        "identity": "0x04",
+        "chainUid": "0xa08463ef2a5c9ee99f3c2d23867b7be0e333c1e5174957a1770eb7542372b67c"
+      },
+      {
+        "name": "ton-kat",
+        "family": "ton",
+        "identity": "0x000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f",
+        "chainUid": "0xbdd8641102cc003e3550decbdaafac81e6bdb228934b519a50f3c9a13396e910"
+      },
+      {
+        "name": "icp-kat",
+        "family": "icp",
+        "identity": "0x000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f",
+        "chainUid": "0x43e80763a206b8099f4aed2013daba0e6345d3c5fabc463144198701e56c459f"
+      },
+      {
+        "name": "stellar-mainnet",
+        "family": "soroban",
+        "identity": "0x7ac33997544e3175d266bd022439b22cdb16508c01163f26e5cb2a3e1045a979",
+        "chainUid": "0x592e46acfa1d3ca56144ed470734d9e347c6bfddd8ff3e74bb43459eb4ff1637"
+      },
+      {
+        "name": "stellar-testnet",
+        "family": "soroban",
+        "identity": "0xcee0302d59844d32bdca915c8203dd44b33fbb7edc19051ea37abedf28ecd472",
+        "chainUid": "0xf758e1d0c0ea3ec043ab9b7172a5f7c150cff77b435059fe55d718b3d96b201c"
+      },
+      {
+        "name": "pi-mainnet",
+        "family": "soroban",
+        "identity": "0xadd10ed9108840bc4c8ee9db7eda08bf871e6b1f3383153f2f6b765ae83ee4cd",
+        "chainUid": "0xbe46e1bc0018c2517033f20579f8dfc11617fd46a63bac02eea5216d973f9a02"
+      },
+      {
+        "name": "pi-testnet",
+        "family": "soroban",
+        "identity": "0x6462c787997bb30c05b283b8a65bc15347c88bf80f0683a18670e80d9ca11daf",
+        "chainUid": "0xc10b895b52f7a76aa3834b6a8780651251612f0dd2bd58542d88a43a5ac5f28e"
+      },
+      {
+        "name": "solana-mainnet",
+        "family": "solana",
+        "identity": "0x45296998a6f8e2a784db5d9f95e18fc23f70441a1039446801089879b08c7ef0",
+        "chainUid": "0x6f3d23748e0854bed6e85472909388fef594586413ae4756cf2bddcd93ed0b15"
+      },
+      {
+        "name": "solana-devnet",
+        "family": "solana",
+        "identity": "0xce59db5080fc2c6d3bcf7ca90712d3c2e5e6c28f27f0dfbb9953bdb0894c03ab",
+        "chainUid": "0xc6c0702b256e2941753e0cc141328abe52aeb475870a829ea00de4ff1236b8b1"
+      },
+      {
+        "name": "solana-testnet",
+        "family": "solana",
+        "identity": "0x3a132ece10305ec1830725502fa2b7e7eb8157e9123d4c1f654a71787161dc21",
+        "chainUid": "0x59a6614423c45e4063a984c677e8c6b710a9ec7aae9847f733d87160a63189e4"
+      },
+      {
+        "name": "near-mainnet",
+        "family": "near",
+        "identity": "0xc6fdf91c8e82f8f917cc1975e9de1c64be11899e321dfdf5febcfbb7313f1486",
+        "chainUid": "0x5a4bb751084f7910cf4f5b438454f5feb514cf2932037bb7a16dea7c981133f8"
+      },
+      {
+        "name": "near-testnet",
+        "family": "near",
+        "identity": "0xd784da5a9e5e66668516c19a8095448fc54a22a28971dc330f0099df94379410",
+        "chainUid": "0x60a88556989c70cef1aadd29b23755a7b9512d421ffb4d658cefcbef9da17b6e"
+      },
+      {
+        "name": "algorand-mainnet",
+        "family": "algorand",
+        "identity": "0xc061c4d8fc1dbdded2d7604be4568e3f6d041987ac37bde4b620b5ab39248adf",
+        "chainUid": "0x4090ad03a0364f403a80eaf472efcde68a9acf7db23973f51d28eb840b09da71"
+      },
+      {
+        "name": "algorand-testnet",
+        "family": "algorand",
+        "identity": "0x4863b518a4b3c84ec810f22d4f1081cb0f71f059a7ac20dec62f7f70e5093a22",
+        "chainUid": "0xfdb8151325558fbdb4a3c34f68d7349cb5e8900e76ff7d8d78892f24e631b33d"
+      },
+      {
+        "name": "sui-mainnet",
+        "family": "sui",
+        "identity": "0x35834a8ac17ca48fb14ac8f99c17c98747e95dd07294ae41a46b382246a4499b",
+        "chainUid": "0x60c628ed2e6b8bac7a8bacb47151863465ad0dee97266cd8e4e33e9ba55e27a7"
+      },
+      {
+        "name": "sui-testnet",
+        "family": "sui",
+        "identity": "0x4c78adacf2a2f5ad80f27ed7d54aa69d3a78f1ca67fdef9ecf5754f5b8bb77b0",
+        "chainUid": "0x3c0895a8d9fcd67b924843600cd67baa924849a533db21629df4092bbddaa6e8"
+      },
+      {
+        "name": "aptos-mainnet",
+        "family": "aptos",
+        "identity": "0x01",
+        "chainUid": "0x5d3632f83cd92bc6acf49dbf37a7e59051dcb592dc60b74ee7f9a3ad47a866bd"
+      },
+      {
+        "name": "aptos-testnet",
+        "family": "aptos",
+        "identity": "0x02",
+        "chainUid": "0xb3702839342c621f54bd6a138e931937334832f4b7dd6a01272846bcb255c455"
+      },
+      {
+        "name": "ton-mainnet",
+        "family": "ton",
+        "identity": "0x17a3a92992aabea785a7a090985a265cd31f323d849da51239737e321fb055695e994fcf4d425c0a6ce6a792594b7173205f740a39cd56f537defd28b48a0f6e",
+        "chainUid": "0x998f7378b14c6d6dd02955a5be50ab4d4ac1c0a905d832a69f886552374ea748"
+      },
+      {
+        "name": "ton-testnet",
+        "family": "ton",
+        "identity": "0x823f81f306ff02694f935cf5021548e3ce2b86b529812af6a12148879e95a12867e20ac184b9e039a62667acc3f9c00f90f359a76738233379efa47604980ce8",
+        "chainUid": "0xad9d054ae29a6038aab4fe66eb345f56d148890d8582f684866c7d50da6c9534"
+      },
+      {
+        "name": "cosmos-mainnet",
+        "family": "cosmos",
+        "identity": "0x1455a0c15ac49bb506992ec85a3cd4d32367e53a087689815e01a524231c3adf",
+        "chainUid": "0x8aceba49a7cd3a841a7350675f14a5d39d7ab05ef8429d226d5d712de4ef6e4d"
+      },
+      {
+        "name": "icp-mainnet",
+        "family": "icp",
+        "identity": "0x814c0e6ec71fab583b08bd81373c255c3c371b2e84863c98a4f1e08b74235d14fb5d9c0cd546d9685f913a0c0b2cc5341583bf4b4392e467db96d65b9bb4cb717112f8472e0d5a4d14505ffd7484b01291091c5f87b98883463f98091a0baaae",
+        "chainUid": "0xf91d7be57eda22e9e8f729808222c6e76b637f5fec586b29a8d28979157b0a00"
+      }
+    ],
+    "negatives": [
+      {
+        "name": "solana-kat/other-family",
+        "mistake": "other-family",
+        "family": "solana",
+        "identity": "0x000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+        "wrongChainUid": "0xadd4cb9389d411f7b216da5cdf409931b38ab9be282398100e5ff95a00c2c6ae"
+      },
+      {
+        "name": "near-kat/other-family",
+        "mistake": "other-family",
+        "family": "near",
+        "identity": "0x000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+        "wrongChainUid": "0x6e535a2187d121e2de7435660d0362247b9c298a748da5e113f3ead96029ca71"
+      },
+      {
+        "name": "solana-kat/no-label",
+        "mistake": "no-label",
+        "family": "solana",
+        "identity": "0x000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+        "wrongChainUid": "0x5fb3c148ad068353504763d004d9bb9ecf31d9d110b00f902250c0e5ffe154f4"
+      },
+      {
+        "name": "solana-kat/label-without-separator",
+        "mistake": "label-without-separator",
+        "family": "solana",
+        "identity": "0x000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+        "wrongChainUid": "0xad1fdc7e311ce92403d012b1b79235f252e5ffc72f7059ee8ff3fd33f6948a7b"
+      },
+      {
+        "name": "solana-kat/sha256-of-identity-only",
+        "mistake": "sha256-of-identity-only",
+        "family": "solana",
+        "identity": "0x000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+        "wrongChainUid": "0x17ec1e5f603aad550dd2ed7fd81663f06f62bb445f04629aa2ab4d0acbffc5c6"
+      },
+      {
+        "name": "solana-kat/label-upper-case",
+        "mistake": "label-upper-case",
+        "family": "solana",
+        "identity": "0x000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+        "wrongChainUid": "0xee3ee7bf03cfc1fd25529c030c9ab087af980b05d5e36f75f94b55870ff8f726"
+      },
+      {
+        "name": "aptos-kat/aptos-as-32-bytes",
+        "mistake": "aptos-as-32-bytes",
+        "family": "aptos",
+        "identity": "0x04",
+        "wrongChainUid": "0xafff3602528a11ae4545b2682a2f7a22b94a8fff5d5a4aeb650cbeec21b2cb54"
+      },
+      {
+        "name": "icp-mainnet/der-prefix-kept",
+        "mistake": "der-prefix-kept",
+        "family": "icp",
+        "identity": "0x814c0e6ec71fab583b08bd81373c255c3c371b2e84863c98a4f1e08b74235d14fb5d9c0cd546d9685f913a0c0b2cc5341583bf4b4392e467db96d65b9bb4cb717112f8472e0d5a4d14505ffd7484b01291091c5f87b98883463f98091a0baaae",
+        "wrongChainUid": "0x075d56b0d304f61ab0a7b73510406ec52f5cf25c7ce7c68abc426755da7c757b"
+      }
+    ]
+  }
+}

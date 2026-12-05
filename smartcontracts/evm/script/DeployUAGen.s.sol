@@ -9,7 +9,7 @@ import {DeployBase} from "./DeployBase.sol";
 ///         `DeployBase._deployUARegistryGen`). env: PRIVATE_KEY, TX_GAS_CAP (`script/tx_gas_cap.py`'s value; it must equal the
 ///         book's), UA_GEN_BOOK (the predecessor's book: the chain's `deployments/<key>.json` for generation 1, else the
 ///         `-ua-gen<n>` companion), SMART_KEY_ACCOUNT_IMPL (the line's `SmartKeyAccount` implementation, CTR-UA-67 P4), DEPLOY_SALT,
-///         CHAIN_UID, DEPLOY_NAME as `Deploy.s.sol`. The book's `gen_verify_only` entries name the verify-only verifiers
+///         CHAIN_UID (the derived word, NET-ALL-22), DEPLOY_NAME as `Deploy.s.sol`. The book's `gen_verify_only` entries name the verify-only verifiers
 ///         `script/pq_verifiers.py` built on the chain. Writes `deployments/<key>-ua-gen<g>.json`: the new generation's fields and
 ///         `ua_registry_line`, the generations below it (`gen1`, `gen2`, …), so the next generation's walk check reads one book.
 ///         **UNAUDITED.**

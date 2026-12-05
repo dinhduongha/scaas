@@ -54,6 +54,17 @@ def draft_allowed(row, book):
     return True
 
 
+def chain_draft(chain, block0):
+    """draft_allowed for the chain's chain-uids.json row, found as resolve finds it (deploybook.row: the chain id and the
+    word derived from block 0, NET-ALL-22), and its book."""
+    sys.path.insert(0, HERE)
+    import deploybook
+
+    row = deploybook.row(chain, block0)
+    bp = os.path.join(deploybook.EVM, "deployments", f"{row['key']}.json") if row else None
+    return draft_allowed(row, json.load(open(bp)) if bp and os.path.exists(bp) else None)
+
+
 def edge_rows(k, name):
     """The fuller probe's extra rows (CTR-UA-69): each pq_kat.json mutation of level `name` as its EIP-8355 input
     `pk ‖ sig ‖ pq_msg` (pq_msg = keccak256(TAG(kind) ‖ ua_msg), PqUA.pqMessage), each to be answered with the word 0."""
@@ -108,7 +119,8 @@ def gate(D, name, args, src=None):
 def main(rpc):
     E.RPC = rpc
     chain = int(E.rpc("eth_chainId"), 16)
-    E.CTX[:] = [chain, bytes.fromhex(E.rpc("eth_getBlockByNumber", ["0x0", False])["hash"][2:])]
+    block0 = E.rpc("eth_getBlockByNumber", ["0x0", False])["hash"]
+    E.set_ctx(chain, block0)
     sd = E.Sender(int(os.environ["PRIVATE_KEY"], 16))
     D = E.Deployer(sd)
     out = {}
@@ -171,13 +183,7 @@ def main(rpc):
     if mode not in ("on", "off"):
         raise SystemExit("[deploy] pq-verifiers FAIL MLDSA_PRECOMPILE: on or off")
     kat = json.load(open(os.path.join(E.EVM, "../vectors/ua/pq_kat.json")))["kinds"]
-    sys.path.insert(0, HERE)
-    import deploybook
-
-    uid = "0x" + E.CTX[1].hex()
-    row = next((r for r in deploybook.rows() if r["chainId"] == chain and r["chainUid"].lower() == uid), None)
-    bp = os.path.join(deploybook.EVM, "deployments", f"{row['key']}.json") if row else None
-    draft = draft_allowed(row, json.load(open(bp)) if bp and os.path.exists(bp) else None)
+    draft = chain_draft(chain, block0)
     for i, (kind, name, cap) in enumerate(MLDSA):
         if mode == "off":
             say(f"skip MldsaVerifier({kind:#06x}): MLDSA_PRECOMPILE=off (the registry's expanded-key cache)")
@@ -355,14 +361,9 @@ def verify_only(urls, kind, form, call_gas, cap, home, parts):
     name = MLDSA[i][1]
     E.RPC = urls[0]
     chain = int(E.rpc("eth_chainId"), 16)
-    E.CTX[:] = [chain, bytes.fromhex(E.rpc("eth_getBlockByNumber", ["0x0", False])["hash"][2:])]
-    sys.path.insert(0, HERE)
-    import deploybook
-
-    uid = "0x" + E.CTX[1].hex()
-    row = next((r for r in deploybook.rows() if r["chainId"] == chain and r["chainUid"].lower() == uid), None)
-    bp = os.path.join(deploybook.EVM, "deployments", f"{row['key']}.json") if row else None
-    draft = draft_allowed(row, json.load(open(bp)) if bp and os.path.exists(bp) else None)
+    block0 = E.rpc("eth_getBlockByNumber", ["0x0", False])["hash"]
+    E.set_ctx(chain, block0)
+    draft = chain_draft(chain, block0)
     k = json.load(open(os.path.join(E.EVM, "../vectors/ua/pq_kat.json")))["kinds"][name]
     args, rows = vo_args(k, name, i, form, call_gas, draft)
     D = E.Deployer(E.Sender(int(os.environ["PRIVATE_KEY"], 16)))

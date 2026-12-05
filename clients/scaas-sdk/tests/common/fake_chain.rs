@@ -82,8 +82,11 @@ pub struct Chain {
     pub domains: HashMap<String, (String, String)>,
     /// the gateway route of each body in `bodies`
     pub gw_paths: Vec<String>,
-    /// block 0's hash (the chain's `chain_uid`), `hash_of(0)` by default
+    /// block 0's hash, `hash_of(0)` by default; the chain's `chain_uid` is the word it derives ([`uid_of`], NET-ALL-22)
     pub genesis: String,
+    /// a vector-pinned fixture (chain-uid-derived T6): the fake serves no block 0, and the chain is known by the checkpoint its
+    /// endpoint names ([`checkpoints`]); `chain_uid` is then a frozen vector word that no genesis derives
+    pub no_block_0: bool,
     /// `eth_call` and `eth_estimateGas` that send a value revert (a non-payable target)
     pub value_reverts: bool,
     /// `kindHome(uint16)` by registry (lower-case `0x` hex): the home it answers for every kind; a registry not listed answers
@@ -117,6 +120,15 @@ pub struct Chain {
     pub verdict_fn: Option<VerdictFn>,
     /// a stalled endpoint (user-profiles review C-7, C-8): each JSON-RPC request recorded in `requests`, never answered
     pub stall: bool,
+    /// a word that changes between two reads (core-l0 cx F-3): `((contract, slot), n, word)`, the first `n` reads of the word
+    /// answer `storage`'s, every later one `word` (lower case, as `storage`)
+    pub storage_after: Vec<((String, String), usize, String)>,
+    /// how many times each `(contract, slot)` was read by `eth_getStorageAt`
+    pub storage_reads: HashMap<(String, String), usize>,
+    /// how many `GET /v1/gateway` were answered (core-l0 G-1: a gateway's requests in a trace)
+    pub gateway_gets: usize,
+    /// what `eth_getTransactionCount` answers for every account (0 by default)
+    pub tx_count: u64,
 }
 
 impl Default for Chain {
@@ -140,7 +152,7 @@ impl Default for Chain {
             gw: Gw::Queue,
             bodies: vec![],
             on_body: None,
-            gw_info: json!({"api": 1, "chains": [{"chain": CHAIN_ID, "chain_key": "evm:31337", "chain_uid": hash_of(0),
+            gw_info: json!({"api": 1, "chains": [{"chain": CHAIN_ID, "chain_key": "evm:31337", "chain_uid": uid(),
                 "family": "evm", "routes": ["ops"]}]}),
             tokens: HashMap::new(),
             balances: HashMap::new(),
@@ -153,6 +165,7 @@ impl Default for Chain {
             domains: HashMap::new(),
             gw_paths: vec![],
             genesis: hash_of(0),
+            no_block_0: false,
             value_reverts: false,
             kind_home: HashMap::new(),
             storage: HashMap::new(),
@@ -169,11 +182,47 @@ impl Default for Chain {
             verdict_bodies: vec![],
             verdict_fn: None,
             stall: false,
+            storage_after: vec![],
+            storage_reads: HashMap::new(),
+            gateway_gets: 0,
+            tx_count: 0,
         }
     }
 }
 
 pub type Fake = Arc<Mutex<Chain>>;
+
+/// The word block 0 hash `genesis` derives on chain [`CHAIN_ID`] (NET-ALL-22): a free-word fixture's `chain_uid`.
+pub fn uid_of(genesis: &str) -> String {
+    let g: [u8; 32] = alloy::hex::decode(genesis.trim_start_matches("0x"))
+        .unwrap()
+        .try_into()
+        .unwrap();
+    format!(
+        "0x{}",
+        alloy::hex::encode(scaas_ua::chain_uid(&g, CHAIN_ID))
+    )
+}
+
+/// The default fake chain's `chain_uid`: the word of [`hash_of`]`(0)`.
+pub fn uid() -> String {
+    uid_of(&hash_of(0))
+}
+
+/// The block a vector-pinned fixture's endpoints name as their checkpoint (the fake's block 1, at its own number).
+pub const CHECKPOINT: u64 = 1;
+
+/// Each URL with the checkpoint [`CHECKPOINT`] and its hash, for `Sdk::open_with_checkpoints` (feature `test-fixtures`).
+#[allow(dead_code)] // the vector-pinned suites only
+pub fn checkpoints(urls: &[&str]) -> std::collections::HashMap<String, (u64, [u8; 32])> {
+    let h: [u8; 32] = alloy::hex::decode(hash_of(CHECKPOINT).trim_start_matches("0x"))
+        .unwrap()
+        .try_into()
+        .unwrap();
+    urls.iter()
+        .map(|u| (u.to_string(), (CHECKPOINT, h)))
+        .collect()
+}
 
 pub fn hash_of(n: u64) -> String {
     if n == 0 {
@@ -216,7 +265,7 @@ fn block(c: &Chain, n: u64) -> Value {
 }
 
 /// The `n`-th item of an RLP list's payload (`raw` after the type byte), as an unsigned integer.
-fn rlp_uint_at(raw: &[u8], n: usize) -> u64 {
+pub fn rlp_uint_at(raw: &[u8], n: usize) -> u64 {
     let len = |b: &[u8], i: usize| -> (usize, usize) {
         let p = b[i];
         match p {
@@ -345,7 +394,7 @@ fn rpc(c: &mut Chain, r: &Value) -> Value {
         "eth_blockNumber" => ok(json!(format!("{:#x}", c.head))),
         "eth_getBlockByNumber" => {
             let n = named(c, &p[0]);
-            ok(if n <= c.head {
+            ok(if n <= c.head && !(n == 0 && c.no_block_0) {
                 block(c, n)
             } else {
                 Value::Null
@@ -487,13 +536,22 @@ fn rpc(c: &mut Chain, r: &Value) -> Value {
                     .trim_start_matches("0x")
                     .to_ascii_lowercase()
             );
-            ok(json!(c
+            let key = (who, slot);
+            let n = c.storage_reads.entry(key.clone()).or_default();
+            *n += 1;
+            let n = *n;
+            let after = c
+                .storage_after
+                .iter()
+                .find(|(k, m, _)| *k == key && n > *m)
+                .map(|(_, _, w)| w.clone());
+            ok(json!(after.unwrap_or_else(|| c
                 .storage
-                .get(&(who, slot))
+                .get(&key)
                 .cloned()
-                .unwrap_or_else(|| format!("0x{}", "00".repeat(32)))))
+                .unwrap_or_else(|| format!("0x{}", "00".repeat(32))))))
         }
-        "eth_getTransactionCount" => ok(json!("0x0")),
+        "eth_getTransactionCount" => ok(json!(format!("{:#x}", c.tx_count))),
         "eth_getBalance" => {
             let at = match &p[1] {
                 Value::Object(o) => o
@@ -645,6 +703,7 @@ pub async fn serve(c: Fake) -> String {
                     let (status, out) = {
                         let mut c = c.lock().unwrap();
                         if path.ends_with("/v1/gateway") {
+                            c.gateway_gets += 1;
                             (200, c.gw_info.clone())
                         } else if path.ends_with("/v1/pqz-verdict") {
                             c.verdict_bodies

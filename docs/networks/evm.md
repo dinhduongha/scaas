@@ -41,6 +41,7 @@ chain in *italics*.
 | 2 | Base Sepolia (84532) | block 120 M, every kind fits; `osaka`, runtime 24,576 B |
 | 2 | Linea (59144), Linea Sepolia (59141) | block 2,000 M, every kind fits; `osaka`, runtime 24,576 B |
 | 2 | Moonbeam (1284), Moonbase Alpha (1287) | block 60 M, a transaction at most 52 M, every kind fits; `osaka`, runtime 24,576 B (its pinned reads are not trusted, [NET-EVM-17](#NET-EVM-17): a probe matter, not the tier's) |
+| 2 | Hoodi | its Glamsterdam upgrade on 2026-12-15 (owner 2026-12-05; tier 3 before, not measured, no `chain-profile.json`) |
 | 3 | *Hedera* (295, 296) | a transaction at most 15 M gas (below 2^24), at least 80 % of the gas limit charged (HIP-185), runtime 24,576 B on the public testnet; Zether and PQZ refuse it ([hedera.md](hedera.md)); owner-named |
 | 3 | *Celo* (42220), *Celo Sepolia* (11142220) | block 30 M: `mldsa44`, `mldsa65`, `mldsa87` and PQZ disabled (decisions CLI-SDK-32) |
 | 3 | *Base* (8453) | block 40 M: `mldsa44`, `mldsa65`, `mldsa87` and PQZ disabled |
@@ -49,8 +50,11 @@ chain in *italics*.
 | 3 | *Avalanche Fuji* (43113) | block 32 M: `mldsa44`, `mldsa65`, `mldsa87` and PQZ disabled |
 | 3 | *Polkadot Hub* (420420419), *Paseo* (420420417) | REVM's hard 24,576-B runtime cap with no plan to raise it; its gas is no Ethereum gas ([NET-EVM-17](#NET-EVM-17)) |
 | 3 | *Gnosis* (100), *Chiado* (10200) | block gas limit not measured |
-| 3 | *BNB Smart Chain testnet* (97), *Polygon Amoy* (80002), *Hoodi* | not measured (no `chain-profile.json`) |
-| 3 | *TRON* | PLANNED; not measured |
+| 3 | *BNB Smart Chain testnet* (97), *Polygon Amoy* (80002) | not measured (no `chain-profile.json`) |
+| 3 | *opBNB* (204), *opBNB testnet* (5611) | not measured (no `chain-profile.json`); an OP Stack L2 like *OP Mainnet* and *Base*: a kind its limits do not fit stays off there, as on those |
+
+**Change (owner 2026-12-05; SPECIFIED):** TRON moves out of the EVM tiers into its own non-EVM family TRON (TVM)
+([networks/README.md §1.2](README.md#families-non-evm)).
 
 Anvil (31337) is a test tool, not a tier. A chain moves tier when its facts change (a fork, a new block gas limit, a measurement).
 
@@ -165,7 +169,8 @@ is always the hard value. Gas is never assumed: Zether-sized transactions do not
 (chain id 22779, genesis hash `0x4fae525491c41b2c772f48d7fea006d095a53434d6a70cd22521361a9c601ab2`, the genesis of
 `pqz-core/nethermind/chain/scaas-testnet/genesis.json` as `pqz-core/nethermind/chain/genesis-hash.py` computes it; the
 client test vectors keep the earlier `0x24e43dcbfc9624b23bf89409acd104d6e5671e2c41d8c192373d65519321c464` as a fixed
-constant), profile `scaas-testnet`.** Owner ruling 2026-10-07 (a private chain id of our own); the ids are owner ruling
+constant), from which its one word `chain_uid` `0xe3faa0cd65abc095cd5b5908719593572b79c73ecfaf616b244157287a0d2e19` is
+derived ([NET-ALL-22](README.md#NET-ALL-22)), profile `scaas-testnet`.** Owner ruling 2026-10-07 (a private chain id of our own); the ids are owner ruling
 2026-11-26 ([NET-EVM-21](../decisions.md#NET-EVM-21)): the SCaaS testnet is 22779 and the future SCaaS mainnet 22777
 (`0x58f9`, `scaas-mainnet`); the name `scaas-testnet` is owner ruling 2026-10-31. Status: the repository is SPECIFIED for
 22779 (chainspec, tools, chain profiles, vectors); the chain moves at the reset before the pre-freeze tag, a new genesis
@@ -173,8 +178,8 @@ constant), profile `scaas-testnet`.** Owner ruling 2026-10-07 (a private chain i
 7622 (`0x1dc6`) with genesis `0x9ae9048b…5b13` (reset 4, 2026-11-15: the RescueVault in the genesis alloc,
 [NET-EVM-14](#NET-EVM-14); `0xf1f491ab…3164` from the 2026-10-31 reset, fs3 Task 13: the CREATE2 deployer in the genesis
 alloc, EIP-7702 off; `0xa17faef4…2ac2` from 2026-10-22, genesis gas limit 200 M); before 7622 it was 9000, which is also
-Evmos Testnet. Replay protection is only as good as the chain id, so every signer and node also binds the genesis hash
-([NET-ALL-22](README.md#NET-ALL-22)); the new genesis carries the unique `extraData` nonce
+Evmos Testnet. Replay protection is only as good as the chain id, so every signer and node also binds `chain_uid`, the word
+derived from the genesis hash and the chain id ([NET-ALL-22](README.md#NET-ALL-22)); the new genesis carries the unique `extraData` nonce
 `keccak256("scaas-testnet:22779:2026-11-26")` ([NET-ALL-25](README.md#NET-ALL-25)), so its hash is not reset 4's.
 Genesis hashes of the live EVM chains, two sources each (the SCaaS testnet: one, its own local RPC, after the reset; until
 then the computed value), are in [`chain-uids.json`](../../smartcontracts/evm/chain-uids.json). Nodes bind the chain profile to
@@ -290,7 +295,8 @@ so a transaction priced at 1 wei is never mined; clients price at least `baseFee
 <a id="NET-EVM-05"></a>**NET-EVM-05** — **SCaaS contracts are deployed through a deterministic CREATE2 deployer with
 a fixed salt, with `chain_uid` read from the RPC, and the deploy gate checks every `chainUid()`.** Owner ruling
 2026-10-07; status **SPECIFIED**. The deploy script reads the chain's genesis block hash from the RPC (from ≥ the
-chain profile's RPC quorum) and passes it as the `chain_uid` constructor argument of every contract that takes one
+chain profile's RPC quorum), derives `chain_uid` from it and the chain id ([NET-ALL-22](README.md#NET-ALL-22), Change
+2026-12-02, BUILT) and passes that word as the `chain_uid` constructor argument of every contract that takes one
 ([NET-ALL-22](README.md#NET-ALL-22)): the token implementations, the factory, `SmartKeyAccountFactory`, `SCaaSDex`,
 the Universal Account registry, and any later contract that checks a signature. Every deployment — implementations,
 factories, registry, DEX — goes through one deterministic CREATE2 deployer with a fixed per-contract salt, so an
@@ -298,8 +304,9 @@ address depends only on the init code: a contract whose constructor takes `chain
 different address on each chain, one without a chain-specific argument the same address on every chain.
 
 Before the
-run passes, the deploy gate requires, for each deployed contract, `chainUid()` = the RPC's genesis hash = the chain
-profile's `chain_uid`; refuses a genesis hash already present in another chain profile
+run passes, the deploy gate requires, for each deployed contract, `chainUid()` = the word derived from the RPC's genesis hash and chain id
+= the chain profile's `chain_uid`; refuses a `chain_uid` already present in another chain profile, and a private chain's genesis hash
+under another chain id
 ([NET-ALL-25](README.md#NET-ALL-25)); and requires the factory to have registered only implementations whose
 `chainUid()` equals its own. The run writes `chain_uid` and the DEX list into `deployments/<key>.json` ([NET-EVM-13](#NET-EVM-13)), which seeds
 the chain profiles of the node and the clients ([NET-ALL-24](README.md#NET-ALL-24)). Why: a CREATE address depends on
@@ -327,7 +334,7 @@ siblings are configured. Status: **BUILT** on branch `ua-mtx-merge` (T71–T74, 
 (`scaas-mainnet`) and every `*-mainnet` chain never do.** Owner ruling 2026-11-14; status **BUILT** (vector, patch tool and
 their tests; the SCaaS testnet's reset 4 is the first chain made with it). On the SCaaS testnet the genesis carries the
 `RescueVault` ([CTR-GOV-25](../decisions.md#CTR-GOV-25)) at `RescueLib.SCAAS_DEV_RESCUE`
-`0xf687dc5A3CdA3ac47032AD9DD07730aAeCEa0e73` (owner 2026-11-29: rebuilt with OpenZeppelin 5.7.0; was `0xd33d17991f57BefB4CcBb3E57c477c10BdE5B465`): its runtime code exactly as the CREATE2 deploy of the committed
+`0xEA6267e8E26fee29babCD5dA1AEEdaA02168D099` (owner 2026-12-03: a new first admin, same code; was `0xf687dc5A3CdA3ac47032AD9DD07730aAeCEa0e73`, owner 2026-11-29: rebuilt with OpenZeppelin 5.7.0; before it `0xd33d17991f57BefB4CcBb3E57c477c10BdE5B465`; the committed `pqz-core/nethermind/chain/scaas-testnet/genesis.json` still carries `0xf687…0e73` until the next reset, the owner's call): its runtime code exactly as the CREATE2 deploy of the committed
 `rescue-vault-init.hex` leaves it (nonce 1), and the storage its constructor would write for admin = the native UA of test key
 `0x…01` (slot 0) and rescuer = test key `0x…02` (slot 1, `seq` 0 in its upper bytes). The account is the vector
 `smartcontracts/vectors/governance/rescue_vault_testnet_alloc.json` (`test_testnetGenesisAlloc` makes and checks it);
@@ -370,6 +377,15 @@ precompiles `0x0b`–`0x11`), on top of the Glamsterdam rule above and for a con
 too; a chain without it is not a deployment target, so no EVM software path for BLS12-381 is built (classical Zether, its
 pool, BLS multi-signatures). Glamsterdam includes it (EIP-2537 shipped in Prague). The deploy check that probes the
 precompiles before a release is PLANNED (with `forkcheck.py`'s checks).
+**Change (owner 2026-12-05; SPECIFIED):** Hedera has no exception: HSCS has no EIP-2537, so Hedera is not a deployment
+target, like every other EVM chain without it ([networks/hedera.md](hedera.md)).
+
+**Change (owner 2026-12-05; SPECIFIED):** every EVM chain that runs these contracts has the standard precompiles `0x01`–`0x08` (`ecrecover`,
+SHA-256, RIPEMD-160, identity, MODEXP, bn254 add, mul and pairing), which the required Glamsterdam fork carries, as
+well as EIP-2537; a chain without them is not a deployment target, and no software path is built for them
+([ARCH-POS-18](../decisions.md#ARCH-POS-18) is met by the requirement, as for EIP-2537). P256VERIFY (`0x100`) stays optional: a
+software verifier exists. The deploy probes (`bn254G2` and the BLS12-381 probe of `script/UAPrecompileProbe.sol`) stay
+as safety checks.
 
 <a id="NET-EVM-18"></a>**NET-EVM-18** — **On a chain without the Amsterdam fork a contract deploys only when its `amsterdam`
 build fits that chain** (owner 2026-11-21, ARCH-POS-19 Q1, per contract; the five conditions a controller call of
@@ -474,8 +490,9 @@ pinned chain profiles in the same release; the node re-checks every `chainUid()`
 Transitional (BUILT, P1e): `smartcontracts/scripts/deploy.sh evm <rpc>` runs the forge script `script/Deploy.s.sol` (reads
 `PRIVATE_KEY`, `REGISTRAR`, `DEPLOY_SALT`, `CHAIN_UID`, `NOTICE_PERIOD`) through the deterministic deployer at
 `0x4e59b44847b379578588920ca78fbf26c0b4956c` (`new X{salt: DEPLOY_SALT}`; default salt `keccak256("scaas.deploy.v1")`) and
-the gate of `DeployBase.sol`: `chainUid()` of the factory and of each implementation equals `chain_uid` (`CHAIN_UID` or
-block 0's hash; past block 256 `CHAIN_UID` is required). The script stops when the deployer has no code: on such a
+the gate of `DeployBase.sol`: `chainUid()` of the factory and of each implementation equals `chain_uid` (BUILT 2026-12-02,
+[NET-ALL-22](README.md#NET-ALL-22): the word derived from block 0's hash and the chain id, which `CHAIN_UID`, when set, must
+equal). The script stops when the deployer has no code: on such a
 chain, deploy it first (the keyless presigned deployment transaction of that proxy, funded by a transfer to its signer)
 and re-run. `forge script … --broadcast` needs `--sender <deployer address>`, which `deploy.sh` and the e2e pass; forge
 places every library the script links, through the deterministic deployer by CREATE2 (checked 2026-11-28 on a local
@@ -646,7 +663,7 @@ BUILT on branch `ua-mtx-merge`, UNAUDITED).
   book and a companion is `<key>-<what>.json` (`scaas-testnet.json`, `scaas-testnet-t66b-releases.json`,
   `scaas-testnet-zether-e2e.json`, `scaas-testnet-pqz.json`); a Hedera chain's book is its `<key>.json` too
   (`hedera-testnet.json`), written by `DeployHedera.s.sol`, its only deploy ([NET-HED-04](hedera.md#NET-HED-04);
-  `Deploy.s.sol` refuses chain ids 295–298). The key resolved from `chain-uids.json` by (chainId, chain_uid) ([NET-ALL-22](README.md#NET-ALL-22)); a chain not in the table
+  `Deploy.s.sol` refuses chain ids 295–298). The key resolved from `chain-uids.json` by `chain_uid` ([NET-ALL-22](README.md#NET-ALL-22), the word derived from block 0 and the chain id; BUILT 2026-12-02); a chain not in the table
   (a listed chain id with another genesis too) needs `DEPLOY_NAME` = `<name>-mainnet` | `<name>-testnet` (`[a-z0-9-]`),
   else `DEPLOY_NAME_REQUIRED`, never a chain-id fallback; `DEPLOY_NAME_INVALID`, `DEPLOY_NAME_TAKEN` (another chain's key)
   and `DEPLOY_NAME_MISMATCH` (a listed chain under another name) are named fails too. A deploy resolves the key before it
@@ -889,7 +906,8 @@ sequenceDiagram
   `MetaTxGasV2` rows (+8.9 k `unwrap`; cancel 0), data-size bound 7.9-9.1 k small and 8.9-11.5 k largest envelope
   (`runs/2026-10-27-metatx-split-overhead.txt`). Node: `guard::erc1271_floor(len)` for a contract signer.
 - **UA payers in the node** (BUILT, node-ua-jobs 2026-10-30): the `ua_metatx` job kind relays `uaExecute`,
-  `uaExecuteTransfer` and `uaPayMeta`; `RelayFeeRouter.uaRelay` is a `call` job with its own call-table row, priced at
-  `params.relay_fee.min_wei_value` against the quote (gas limit × 2 × the first max fee per gas, + the L1 data fee on an
-  OP-stack chain with `params.l1_fee = "op-stack"`, e.g. Base and Celo); the indexer reads `UAPaymentSettled` as a
+  `uaExecuteTransfer` and `uaPayMeta`; `RelayFeeRouter.uaRelay` is a `call` job with its own call-table row, priced, when
+  its token's rule in the fee file converts ([NODE-JOB-37](../node/job-api.md#NODE-JOB-37)), at its `rate` against the quote (gas limit × 2 × the first max fee per gas, + the L1 data fee on an
+  OP-stack chain with `params.l1_fee = "op-stack"`, e.g. Base and Celo), and refused when its token has no `rate` with
+  `convert = true` (owner 2026-12-04); the indexer reads `UAPaymentSettled` as a
   `PaymentSettled` row, a derived UA as `UA_POOL` + `from_ua` / `to_ua` ([job-api.md](../node/job-api.md#paymeta-relayfee-jobs)).

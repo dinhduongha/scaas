@@ -16,6 +16,7 @@ import {UARegistryRegLib} from "./UARegistryRegLib.sol";
 import {MldsaVerifier} from "./MlDsa.sol";
 import {PqUA} from "./PqUA.sol";
 import {BlsMultiKeyData} from "./BlsMultiKeyData.sol";
+import {PqzSet} from "../pqz/PqzSet.sol";
 
 /// @title UA registry, UA-2a/2c/3, P6c and UA-6 scope (accounts.md §1.8): the single-key kinds 0x0100–0x0108, the
 ///        group kinds 0x0110–0x0113 (MuSig2/FROST, stored), the structure `msig`, the Zether kind 0x0141
@@ -176,7 +177,7 @@ contract UARegistry is IUARegistry, SaltedEIP712 {
 
     UAStore.Layout private _s; // slot 0: the mappings, their slots and their comments in `UAStore.Layout`
 
-    /// @param chainUid_ the chain's genesis hash (≠ 0, `SaltedEIP712.ChainUidZero`).
+    /// @param chainUid_ the chain's `chain_uid` (NET-ALL-22; ≠ 0, `SaltedEIP712.ChainUidZero`).
     /// @param predecessor_ 0 for generation 1, else the chain's latest generation n (this one is n + 1, at most `MAX_GENERATION`).
     /// @param txGasCap_ the chain's per-transaction gas cap from the deploy book (owner X1), at least `verifyBudget_`.
     /// @param smartKeyAccountImpl_ the chain's `SmartKeyAccount` implementation (0 = none): its EIP-1167 clones get the
@@ -1129,8 +1130,12 @@ contract UARegistry is IUARegistry, SaltedEIP712 {
     /// flagged (never `bls12381-multi`, F16), a verifier whose probe found a precompile (`PRECOMPILE() ≠ 0`) and whose
     /// `KEY_FORM()` is the word's, key form 1 only where the **home's** verifier has none (an ML-DSA cache can exist there).
     /// (`msig` is never in `kinds_`: its slot is outside the table.)
+    /// CTR-UA-43 (core-l0 CPZ-5): the `0x0142` verifier answers `PROOF_SYSTEM_ID()` with the build's PQZL id, 32 bytes.
     function _kindRule(address pred, KindConfig memory c) private view returns (bool) {
-        if (c.kind == UAKinds.PQZ_MLWE) return !c.verifyOnly && c.keyForm == 0;
+        if (c.kind == UAKinds.PQZ_MLWE) {
+            (bool ok, uint256 id) = _getter(c.verifier, bytes4(keccak256("PROOF_SYSTEM_ID()")));
+            return ok && bytes32(id) == PqzSet.PQZL_ID && !c.verifyOnly && c.keyForm == 0;
+        }
         address home = pred == address(0) ? address(0) : IUARegistry(pred).kindHome(c.kind);
         if (c.verifyOnly != (home != address(0))) return false;
         if (!c.verifyOnly) return c.keyForm == 0 && (pred == address(0) || !_groupInPredecessor(pred, c.kind));
@@ -1155,12 +1160,15 @@ contract UARegistry is IUARegistry, SaltedEIP712 {
         }
     }
 
-    /// A one-word getter `sel` of `v`: false unless it answers exactly 32 bytes.
+    /// A one-word getter `sel` of `v`: false unless it answers exactly 32 bytes. One word is read, never the whole answer
+    /// copied (cx C-8, as `UAStore.noPrecompile`): a huge reply is `false`, not the caller's out-of-gas.
     function _getter(address v, bytes4 sel) private view returns (bool ok, uint256 w) {
-        bytes memory r;
-        (ok, r) = v.staticcall(abi.encodeWithSelector(sel));
-        ok = ok && r.length == 32;
-        if (ok) w = uint256(bytes32(r));
+        assembly ("memory-safe") {
+            mstore(0, sel)
+            ok := staticcall(gas(), v, 0, 4, 0, 32)
+            ok := and(ok, eq(returndatasize(), 32))
+            w := mul(mload(0), ok)
+        }
     }
 
     /// §11.1 (owner R10, R11): the generation this registry is over the line ending in `p`, the walk of `p`'s predecessors down to

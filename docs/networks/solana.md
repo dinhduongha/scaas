@@ -400,8 +400,11 @@ an admin.** The runtime exposes no genesis hash (no syscall, no sysvar), so the 
 `deploy.sh` reads `solana genesis-hash --url <cluster>` and builds the program with `SCAAS_NETWORK` = that hash next to
 `SCAAS_PROGRAM_ID`; `initialize` loses its `network` argument and stores the constant; `deploy.sh` records `(program id,
 genesis hash)` in the deployments file and refuses to deploy a program id already recorded for another genesis. The
-chain profile's `chain_uid` ([NET-ALL-22](README.md#NET-ALL-22)) for Solana **is** the genesis hash as the RPC reports
-it, and the node keeps [NET-SOL-10](#NET-SOL-10) (RPC genesis == `chain_uid` == `Config.network`).
+program's network for Solana **is** the genesis hash as the RPC reports it, and the node keeps [NET-SOL-10](#NET-SOL-10)
+(RPC genesis == the chain profile's network == `Config.network`); the chain profile's `chain_uid` is
+[NET-ALL-22](README.md#NET-ALL-22)'s non-EVM word over that genesis hash, label `solana` (2026-12-02; BUILT in the SDK's
+chain profile, the genesis hash in `FamilyParams::Solana`, plan T7a; the program's `SCAAS_NETWORK` stays the genesis hash
+itself).
 
 Why: today
 `initialize(network, admin)` stores any 32 bytes (`account.rs:28-34`), so a Config initialised with another cluster's
@@ -942,7 +945,7 @@ Spec `docs/superpowers/specs/2026-10-27-metatx-split-design.md` §6.2 / §7.2; r
   program as target (`RelayFeeShape`), any target account flagged signer (the router must lend no authority), and a
   non-executable target (`RelayTargetNoCode`).
 - **Open.** A passkey × passkey wrapper transaction against the 4,096-byte v1 limit is untested (it fails closed). The first
-  use of a lane costs rent: the node requires `min_lamports_value` to cover it (T17d `399e9e77`). `gen_vectors.py --check`
+  use of a lane costs rent: on a token whose rule converts, the fee at its `rate` must cover it (T17d `399e9e77`; [NODE-JOB-37](../node/job-api.md#NODE-JOB-37)). `gen_vectors.py --check`
   must still be run in the checkout that holds the Solana vector generator (the relay lines of `vectors.rs` were added by hand).
 - Commits: T11 `b2986c5b`, fixes `ed506b30`, `13251fc7`, `97bd66ec`.
 

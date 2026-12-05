@@ -221,7 +221,7 @@ fn ct_only_with_hazmat_and_rpc_only_as_a_reading_layer() {
         0,
     )
     .unwrap();
-    let ct = zether_prover::elgamal::encrypt(&y.y, 77, &Fr::<Bls12381>::from(5u64));
+    let ct = zether_prover::elgamal::encrypt(&y.y, 77, &Fr::<Bls12381>::from(5u64)).unwrap();
     let pasted = format!(
         "{}:{}",
         hx(&encode_point::<Bls12381>(&ct.c)),
@@ -315,6 +315,91 @@ fn ct_only_with_hazmat_and_rpc_only_as_a_reading_layer() {
             .contains("--rpc needs"),
         "one of --depth / --finalized"
     );
+}
+
+/// A fake JSON-RPC node for R2 alone (no anvil): `eth_chainId` is 31337, block 0 is `{"hash": hash}`, any other method is an
+/// error, so a read that passes R2 fails at its next request.
+fn r2_node(hash: String) -> String {
+    use std::io::{BufRead, BufReader, Read};
+    let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let url = format!("http://{}", l.local_addr().unwrap());
+    std::thread::spawn(move || {
+        for c in l.incoming() {
+            let Ok(mut c) = c else { continue };
+            let mut r = BufReader::new(c.try_clone().unwrap());
+            let mut len = 0usize;
+            loop {
+                let mut line = String::new();
+                if r.read_line(&mut line).unwrap_or(0) == 0 || line == "\r\n" {
+                    break;
+                }
+                if let Some(v) = line.to_ascii_lowercase().strip_prefix("content-length:") {
+                    len = v.trim().parse().unwrap();
+                }
+            }
+            let mut body = vec![0u8; len];
+            if r.read_exact(&mut body).is_err() {
+                continue;
+            }
+            let req: Value = serde_json::from_slice(&body).unwrap();
+            let out = if req["method"] == "eth_chainId" {
+                json!({"jsonrpc": "2.0", "id": 1, "result": "0x7a69"})
+            } else if req["method"] == "eth_getBlockByNumber" && req["params"][0] == "0x0" {
+                json!({"jsonrpc": "2.0", "id": 1, "result": {"number": "0x0", "hash": hash}})
+            } else {
+                json!({"jsonrpc": "2.0", "id": 1, "error": {"code": -32601, "message": "not served by this fake"}})
+            }
+            .to_string();
+            let _ = write!(c, "HTTP/1.1 200 OK\r\ncontent-type: application/json\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{out}", out.len());
+        }
+    });
+    url
+}
+
+/// Review C-3 (CLI-UAL-32 R2, NET-ALL-22), on every `cargo test` (no anvil): the raw block 0 hash as `--chain-uid` is refused
+/// and the refusal prints the derived word; the derived word passes R2 (the read then fails at the fake's next answer, not
+/// at R2); a block 0 hash of 31 bytes is refused by name.
+#[test]
+fn r2_derives_the_word_from_block_zero() {
+    let k0 = json!({"mnemonic": MNEMONIC, "coin": 60, "account": 0});
+    let g = [0x5c; 32];
+    let word = hx(&zether_prover::zether::chain_uid(&g, 31337));
+    let tok = "0x5fbdb2315678afecb367f032d93f642f64180aa3";
+    let read = |url: &str, uid: &str| {
+        read_balance(
+            &[
+                "--curve",
+                "bls12381",
+                "--table-bits",
+                "20",
+                "--rpc",
+                url,
+                "--chain-id",
+                "31337",
+                "--chain-uid",
+                uid,
+                "--factory",
+                tok,
+                "--token",
+                tok,
+                "--depth",
+                "1",
+            ],
+            &k0,
+        )
+        .unwrap_err()
+    };
+    let url = r2_node(hx(&g));
+    let e = read(&url, &hx(&g));
+    assert!(
+        e.contains("R2: the derived chain_uid") && e.contains(&word),
+        "the raw block 0 hash as --chain-uid: {e}"
+    );
+    let e = read(&url, &word);
+    assert!(!e.contains("R2"), "the derived word passes R2: {e}");
+    assert!(e.contains("not served by this fake"), "{e}");
+    let e = read(&r2_node(format!("0x{}", "5c".repeat(31))), &word);
+    assert!(e.contains("R2: the block 0 hash is not 32 bytes"), "{e}");
 }
 
 fn b64url(b: &[u8]) -> String {
@@ -577,10 +662,13 @@ fn rpc_reading_layer_against_anvil() {
         16,
     )
     .unwrap();
-    let genesis = rpc(&url, "eth_getBlockByNumber", json!(["0x0", false]))["hash"]
+    let block0 = rpc(&url, "eth_getBlockByNumber", json!(["0x0", false]))["hash"]
         .as_str()
         .unwrap()
         .to_string();
+    // the chain's word: derived from block 0 and the chain id (NET-ALL-22), not block 0 itself
+    let b0: [u8; 32] = hex::decode(&block0[2..]).unwrap().try_into().unwrap();
+    let genesis = hx(&zether_prover::zether::chain_uid(&b0, chain_id));
     let set = |addr: &str, slot: &[u8; 32], w: &[u8; 32]| {
         assert_eq!(
             rpc(&url, "anvil_setStorageAt", json!([addr, hx(slot), hx(w)])),
@@ -646,7 +734,8 @@ fn rpc_reading_layer_against_anvil() {
     let account = |i: usize, b: u64| {
         let k = &keys[i];
         let base = keccak256(&[k.ua(), add(&root, 8)].concat());
-        let ct = zether_prover::elgamal::encrypt(&k.y, b, &Fr::<Bls12381>::from(11u64 + i as u64));
+        let ct = zether_prover::elgamal::encrypt(&k.y, b, &Fr::<Bls12381>::from(11u64 + i as u64))
+            .unwrap();
         for (f, p) in [ct.c, ct.d].iter().enumerate() {
             let s = add(&base, f as u64);
             set(token, &s, &be(2 * 128 + 1));
@@ -717,8 +806,14 @@ fn rpc_reading_layer_against_anvil() {
     assert!(
         run(args(&cid, &hx(&[0x24; 32]), token, "2"))
             .unwrap_err()
-            .contains("R2"),
+            .contains("R2: the derived chain_uid"),
         "another chain_uid"
+    );
+    assert!(
+        run(args(&cid, &block0, token, "2"))
+            .unwrap_err()
+            .contains("R2: the derived chain_uid"),
+        "the raw block 0 hash as --chain-uid (NET-ALL-22)"
     );
     assert!(
         run(args(&cid, &genesis, token, "100"))
@@ -1155,10 +1250,13 @@ fn decoys_against_anvil() {
         16,
     )
     .unwrap();
-    let genesis = rpc(&url, "eth_getBlockByNumber", json!(["0x0", false]))["hash"]
+    let block0 = rpc(&url, "eth_getBlockByNumber", json!(["0x0", false]))["hash"]
         .as_str()
         .unwrap()
         .to_string();
+    // the chain's word: derived from block 0 and the chain id (NET-ALL-22), not block 0 itself
+    let b0: [u8; 32] = hex::decode(&block0[2..]).unwrap().try_into().unwrap();
+    let genesis = hx(&zether_prover::zether::chain_uid(&b0, chain_id));
     let set = |addr: &str, slot: &[u8; 32], w: &[u8; 32]| {
         assert_eq!(
             rpc(&url, "anvil_setStorageAt", json!([addr, hx(slot), hx(w)])),

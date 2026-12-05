@@ -7,9 +7,10 @@ publish = false
 license-file = "../LICENSE"
 description = "The reference PQZ verifier (off-chain): verifies public PQZ proofs and signs PqzVerdict (UNAUDITED)"
 
-# Its own crate and binary (3f spec §11.2, C7): never linked into scaas-node, never depending on it. pqz-ffi with its
-# default features: the Rust PQZL backend at n2304-kmax4096; `pqz_ffi::precompile` is byte for byte the precompile's verdict;
-# pqz-offchain adds the split id of opening tokens (K3-4) over the same verifiers (`offchain`).
+# Its own crate and binary (3f spec §11.2, C7): never linked into scaas-node, never depending on it. pqz-ffi and pqz-offchain
+# without their defaults (core-l0 CPZ-7): the Rust PQZL backend at the set of this crate's `set-<set>` feature (below);
+# `pqz_ffi::precompile` is byte for byte the precompile's verdict; pqz-offchain adds the split id of opening tokens (K3-4) over
+# the same verifiers (`offchain`).
 [dependencies]
 alloy = { version = "~2.6", default-features = false, features = [
   "std",
@@ -29,16 +30,25 @@ k256 = { version = "=0.14.0", default-features = false, features = ["ecdsa", "ar
 zeroize = "1"
 async-trait = "0.1"
 axum = "0.8"
-pqz-ffi = { path = "../pqz-core/ffi" }
+pqz-ffi = { path = "../pqz-core/ffi", default-features = false, features = ["pqzl-rust"] }
 # the network crate (CLI-RPC-12): the endpoint list and the bounded transport; per-index providers (node-internal, F10)
 scaas-rpc = { path = "../clients/scaas-rpc", default-features = false, features = ["evm", "node-internal"] }
-pqz-offchain = { path = "../pqz-core/ffi/offchain" }
+pqz-offchain = { path = "../pqz-core/ffi/offchain", default-features = false }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 tokio = { version = "1", features = ["full"] }
 toml = "1.2.3"
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+
+# One parameter set per build (core-l0 CPZ-7): the default n2304-kmax4096; another with
+# `--no-default-features --features set-<set>` (pqz-ffi's build refuses none or two)
+[features]
+default = ["set-n2304-kmax4096"]
+set-n2048-kmax1024 = ["pqz-ffi/set-n2048-kmax1024"]
+set-n2304-kmax4096 = ["pqz-ffi/set-n2304-kmax4096"]
+set-n2560-kmax16384 = ["pqz-ffi/set-n2560-kmax16384"]
+set-n2816-kmax65536 = ["pqz-ffi/set-n2816-kmax65536"]
 
 [dev-dependencies]
 # the alloy signer as the reference the verdict key is checked against (tests/verdict_key.rs) and the anvil tests' wallets;

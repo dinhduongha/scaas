@@ -305,7 +305,7 @@ library WrappedLib {
         if (L.adjustable && _isPending(s)) revert IWrappedToken.WrapPausedForRateChange(u);
         uint8 ctl = L.ctl;
         if (ctl & CTL_WLIST != 0) _listed(MetaTxLib.pad(from), 1);
-        received = _pull(L, amount, from, value);
+        received = _pull(L, _used(L, amount), from, value);
         minted = Math.mulDiv(received, L.num, L.den);
         if (minted == 0) revert IWrappedToken.WrapTooSmall();
         if (L.capped) _cap(supply, minted);
@@ -343,6 +343,17 @@ library WrappedLib {
         s.totalWrapped = t > burned ? t - burned : 0;
     }
 
+    /// @dev The wrap remainder (owner 2026-12-04, CTR-TOK-04 Change): a wrap pulls only `previewWrap`'s `used`, the least
+    ///      amount that mints `⌊amount·num/den⌋` (a multiple of `den` when `num = 1`); the rest stays with the sender.
+    ///      `used == 0`: `WrapTooSmall`, before any transfer. An `amount` whose nominal mint does not fit 256 bits is
+    ///      refused here, before any transfer (`mulDiv`), even where a fee-on-transfer leg would deliver less (cx C-7).
+    function _used(Leg storage L, uint256 amount) private view returns (uint256) {
+        (uint256 num, uint256 den) = (L.num, L.den);
+        uint256 m = Math.mulDiv(amount, num, den);
+        if (m == 0) revert IWrappedToken.WrapTooSmall();
+        return Math.mulDiv(m, den, num, Math.Rounding.Ceil);
+    }
+
     /// @notice Anyone; no mint. Refused on a leg whose wrap is disabled.
     function addReserve(uint256 i, uint256 amount, address from, uint256 value) public returns (uint256 received) {
         Leg storage L = $().legs[i];
@@ -373,11 +384,12 @@ library WrappedLib {
     /// @notice `mtxWrapOrder` (CTR-TOK-20, UA-5b, R39): the leg must accept a wrap (enabled, no pending change, no
     ///         shortfall); the underlying's `mtxTrade` takes the holder's `UAWrapOrder` as the `UATradeOrder` with
     ///         `dex == receiveToken == wrappedToken`: it checks the holder, that this token is the puller, the price
-    ///         (`minMinted <= minted`), the relayer (`submitter`) and the fee bound, and moves `o.amount` here. A ledger
+    ///         (`minMinted <= minted`), the relayer (`submitter`) and the fee bound, and moves `used` here (the least
+    ///         amount that mints `⌊o.amount·num/den⌋`, at most `o.amount`; CTR-TOK-04 Change). A ledger
     ///         is asked of the underlying (`IUALedger` by ERC-165, as `payOutToUA`) only for a derived holder (C). A leg
     ///         with no `mtxTrade` (an outside ERC-20) fails closed by name: a leg call that reverts without data is
     ///         `UALegNotLedger` (ua-mtx-merge T6; a native holder asks no registry), any other revert is the leg's own.
-    /// @return received the measured delta (must be `o.amount`)
+    /// @return received the measured delta (must be `used`, owner 2026-12-04)
     /// @return minted `⌊o.amount·num/den⌋`
     /// @return fee `⌈minted·o.fee/10⁶⌉`, the submitter's part of `minted`
     function wrapBySigUA(
@@ -393,17 +405,20 @@ library WrappedLib {
         }
         if (L.ctl & CTL_WLIST != 0) _listed(o.from, 1); // group 3l: the order's signer is the payer (R14)
         (minted, fee) = _sigQuote(L, o.amount, o.fee, supply);
-        // group 3l (spec §4): the limits on `o.from` and the net credit to the destination at `o.amount` (= received)
-        if (L.ctl & CTL_TRACK != 0) _wrapCount(i, u, o.from, o.destination, o.amount);
+        // the wrap remainder (owner 2026-12-04): the order is filled for `used`, the multiple; `received` carries it
+        received = Math.mulDiv(minted, L.den, L.num, Math.Rounding.Ceil);
+        // group 3l (spec §4): the limits on `o.from` and the net credit to the destination at `used` (= received)
+        if (L.ctl & CTL_TRACK != 0) _wrapCount(i, u, o.from, o.destination, received);
+        ITradeToken.TradeFill memory fill = ITradeToken.TradeFill(received, minted, fee, submitter);
         received = _sigBefore(L); // the balance before, in the return slot (stack)
-        try ITradeToken(u).mtxTrade(_order(o), auth, ITradeToken.TradeFill(o.amount, minted, fee, submitter)) {}
+        try ITradeToken(u).mtxTrade(_order(o), auth, fill) {}
         catch (bytes memory r) {
             // ponytail: an empty revert is read as "no `mtxTrade`"; a leg that ran out of gas inside gets the same name
             // (the submitter's simulation shows it); probe the leg's code if a finer verdict is ever needed
             if (r.length == 0) revert IUALedger.UALegNotLedger(u);
             assembly ("memory-safe") { revert(add(r, 0x20), mload(r)) }
         }
-        received = _sigReceived(L, received, o.amount);
+        received = _sigReceived(L, received, fill.sellFill);
         $().totalWrapped += minted; // CTR-GOV-30: checked in `_sigQuote`, written after the leg's call (spec §3.4)
     }
 

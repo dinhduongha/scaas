@@ -1,7 +1,7 @@
 # BNB Smart Chain testnet (`bsc-testnet`)
 
-Public EVM testnet. Row `bsc-testnet` of [`chain-uids.json`](../../../chain-uids.json): chain id **97**, chain_uid
-`0x6d3c66c5357ec91d5c43af47e234a939b22557cbb552dc45bebbceeed90fbe34`, network `testnet`. A chain is (chainId, chain_uid) (NET-ALL-22).
+Public EVM testnet. Row `bsc-testnet` of [`chain-uids.json`](../../../chain-uids.json): chain id **97**, genesis hash
+`0x6d3c66c5357ec91d5c43af47e234a939b22557cbb552dc45bebbceeed90fbe34`, chain_uid `0x7409872130b1504b545b446c7ffd215135525706d34fd389fd166a3ea86bfb5a` (derived, NET-ALL-22), network `testnet`.
 
 **EVM tier** ([NET-EVM-20](../../../../../docs/networks/evm.md#NET-EVM-20), owner 2026-11-26): *Tier 3: not yet eligible.* Not measured: no `chain-profile.json` (controller classification, owner may move it).
 

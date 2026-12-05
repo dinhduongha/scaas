@@ -57,6 +57,20 @@ fn json(path: &str) -> Value {
         .unwrap()
 }
 
+/// The `genesisHash` (block 0) of `key`'s chain-uids.json row: what its fake node serves; the chain profile pins the derived
+/// `chainUid` (NET-ALL-22).
+fn genesis(key: &str) -> String {
+    json(&format!("{EVM}/chain-uids.json"))["chains"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|r| r["key"] == key)
+        .unwrap()["genesisHash"]
+        .as_str()
+        .unwrap()
+        .into()
+}
+
 /// The chain profile of `key` on endpoint `rpc`, with the finality its chain-profile.json states (`None` when it states none), its
 /// transaction type and its chain id.
 fn chain_profile(key: &str, rpc: &str) -> (ChainProfile, Finality, u8) {
@@ -174,7 +188,7 @@ async fn each_profile_loads() {
         {
             let mut f = c.lock().unwrap();
             f.chain_id = p.chain_id.unwrap();
-            f.genesis = p.chain_uid.clone();
+            f.genesis = genesis(key);
             f.native_balance = 10u64.pow(18);
             // GasPriceOracle.getL1Fee on an OP Stack chain profile (plan T38)
             f.answers
@@ -220,7 +234,7 @@ async fn a_native_send_type_follows_the_base_fee() {
             {
                 let mut f = c.lock().unwrap();
                 f.chain_id = p.chain_id.unwrap();
-                f.genesis = p.chain_uid.clone();
+                f.genesis = genesis(key);
                 f.native_balance = 10u64.pow(18);
                 f.answers
                     .push((ORACLE.into(), "0x49948e0e".into(), format!("0x{:064x}", 7)));
@@ -274,7 +288,7 @@ async fn pinned_reads_follow_the_profile() {
             {
                 let mut f = c.lock().unwrap();
                 f.chain_id = p.chain_id.unwrap();
-                f.genesis = p.chain_uid.clone();
+                f.genesis = genesis(key);
                 f.native_balance = 10u64.pow(18);
                 f.answers
                     .push((ORACLE.into(), "0x49948e0e".into(), format!("0x{:064x}", 7)));
@@ -392,7 +406,7 @@ async fn a_disabled_kind_is_refused_before_signing() {
         {
             let mut f = c.lock().unwrap();
             f.chain_id = p.chain_id.unwrap();
-            f.genesis = p.chain_uid.clone();
+            f.genesis = genesis(key);
         }
         let url = serve(c.clone()).await;
         let (s, seed) = open(chain_profile(key, &url).0).await;

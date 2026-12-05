@@ -5090,6 +5090,10 @@ uint64_t Wallet::_uniffi_internal_clone_handle() const {
 
 
 
+
+
+
+
 namespace uniffi {
 
 
@@ -17155,7 +17159,8 @@ ZetherTransfer FfiConverterTypeZetherTransfer::read(RustStream &stream) {
         FfiConverterUInt64::read(stream),
         FfiConverterTypeEnvelope::read(stream),
         FfiConverterOptionalUInt32::read(stream),
-        FfiConverterOptionalUInt32::read(stream)
+        FfiConverterOptionalUInt32::read(stream),
+        FfiConverterOptionalZetherAuditorChoice::read(stream)
     };
 }
 
@@ -17171,6 +17176,7 @@ void FfiConverterTypeZetherTransfer::write(RustStream &stream, const ZetherTrans
     FfiConverterTypeEnvelope::write(stream, val.envelope);
     FfiConverterOptionalUInt32::write(stream, val.table_bits);
     FfiConverterOptionalUInt32::write(stream, val.bound_bits);
+    FfiConverterOptionalZetherAuditorChoice::write(stream, val.auditor);
 }
 
 uint64_t FfiConverterTypeZetherTransfer::allocation_size(const ZetherTransfer &val) {
@@ -17186,7 +17192,8 @@ uint64_t FfiConverterTypeZetherTransfer::allocation_size(const ZetherTransfer &v
         FfiConverterUInt64::allocation_size(val.valid_until_block) +
         FfiConverterTypeEnvelope::allocation_size(val.envelope) +
         FfiConverterOptionalUInt32::allocation_size(val.table_bits) +
-        FfiConverterOptionalUInt32::allocation_size(val.bound_bits);
+        FfiConverterOptionalUInt32::allocation_size(val.bound_bits) +
+        FfiConverterOptionalZetherAuditorChoice::allocation_size(val.auditor);
     
 }
 
@@ -17223,7 +17230,8 @@ ZetherTransferMulti FfiConverterTypeZetherTransferMulti::read(RustStream &stream
         FfiConverterUInt64::read(stream),
         FfiConverterTypeEnvelope::read(stream),
         FfiConverterOptionalUInt32::read(stream),
-        FfiConverterOptionalUInt32::read(stream)
+        FfiConverterOptionalUInt32::read(stream),
+        FfiConverterOptionalZetherAuditorChoice::read(stream)
     };
 }
 
@@ -17241,6 +17249,7 @@ void FfiConverterTypeZetherTransferMulti::write(RustStream &stream, const Zether
     FfiConverterTypeEnvelope::write(stream, val.envelope);
     FfiConverterOptionalUInt32::write(stream, val.table_bits);
     FfiConverterOptionalUInt32::write(stream, val.bound_bits);
+    FfiConverterOptionalZetherAuditorChoice::write(stream, val.auditor);
 }
 
 uint64_t FfiConverterTypeZetherTransferMulti::allocation_size(const ZetherTransferMulti &val) {
@@ -17258,7 +17267,8 @@ uint64_t FfiConverterTypeZetherTransferMulti::allocation_size(const ZetherTransf
         FfiConverterUInt64::allocation_size(val.valid_until_block) +
         FfiConverterTypeEnvelope::allocation_size(val.envelope) +
         FfiConverterOptionalUInt32::allocation_size(val.table_bits) +
-        FfiConverterOptionalUInt32::allocation_size(val.bound_bits);
+        FfiConverterOptionalUInt32::allocation_size(val.bound_bits) +
+        FfiConverterOptionalZetherAuditorChoice::allocation_size(val.auditor);
     
 }
 
@@ -18772,6 +18782,8 @@ FamilyParams FfiConverterFamilyParams::read(RustStream &stream) {
             .rest_policy = FfiConverterPolicy::read(stream),
             .denom = FfiConverterString::read(stream),
             .prefix = FfiConverterString::read(stream),
+            .genesis = FfiConverterString::read(stream),
+            .initial_height = FfiConverterUInt64::read(stream),
         };
         
     case 2:
@@ -18783,6 +18795,7 @@ FamilyParams FfiConverterFamilyParams::read(RustStream &stream) {
     case 3:
         return FamilyParams::kSolana {
             .program = FfiConverterString::read(stream),
+            .genesis = FfiConverterString::read(stream),
         };
         
     case 4:
@@ -18792,12 +18805,29 @@ FamilyParams FfiConverterFamilyParams::read(RustStream &stream) {
         };
         
     case 5:
-        return FamilyParams::kSui {
-            .graphql = FfiConverterSequenceTypeEndpointConfig::read(stream),
-            .graphql_policy = FfiConverterPolicy::read(stream),
+        return FamilyParams::kNear {
+            .genesis = FfiConverterString::read(stream),
         };
         
     case 6:
+        return FamilyParams::kAlgorand {
+            .genesis = FfiConverterString::read(stream),
+        };
+        
+    case 7:
+        return FamilyParams::kSui {
+            .graphql = FfiConverterSequenceTypeEndpointConfig::read(stream),
+            .graphql_policy = FfiConverterPolicy::read(stream),
+            .genesis_checkpoint = FfiConverterString::read(stream),
+        };
+        
+    case 8:
+        return FamilyParams::kTon {
+            .zero_state_root = FfiConverterString::read(stream),
+            .zero_state_file = FfiConverterString::read(stream),
+        };
+        
+    case 9:
         return FamilyParams::kSubstrate {
             .rpc = FfiConverterSequenceTypeEndpointConfig::read(stream),
             .rpc_policy = FfiConverterPolicy::read(stream),
@@ -18823,6 +18853,8 @@ void FfiConverterFamilyParams::write(RustStream &stream, const FamilyParams &val
             FfiConverterPolicy::write(stream, arg.rest_policy);
             FfiConverterString::write(stream, arg.denom);
             FfiConverterString::write(stream, arg.prefix);
+            FfiConverterString::write(stream, arg.genesis);
+            FfiConverterUInt64::write(stream, arg.initial_height);
         }
         else if constexpr (std::is_same_v<T, FamilyParams::kAptos>) {
             FfiConverterUInt8::write(stream, arg.chain_id);
@@ -18830,14 +18862,26 @@ void FfiConverterFamilyParams::write(RustStream &stream, const FamilyParams &val
         }
         else if constexpr (std::is_same_v<T, FamilyParams::kSolana>) {
             FfiConverterString::write(stream, arg.program);
+            FfiConverterString::write(stream, arg.genesis);
         }
         else if constexpr (std::is_same_v<T, FamilyParams::kSoroban>) {
             FfiConverterString::write(stream, arg.passphrase);
             FfiConverterString::write(stream, arg.xlm_sac);
         }
+        else if constexpr (std::is_same_v<T, FamilyParams::kNear>) {
+            FfiConverterString::write(stream, arg.genesis);
+        }
+        else if constexpr (std::is_same_v<T, FamilyParams::kAlgorand>) {
+            FfiConverterString::write(stream, arg.genesis);
+        }
         else if constexpr (std::is_same_v<T, FamilyParams::kSui>) {
             FfiConverterSequenceTypeEndpointConfig::write(stream, arg.graphql);
             FfiConverterPolicy::write(stream, arg.graphql_policy);
+            FfiConverterString::write(stream, arg.genesis_checkpoint);
+        }
+        else if constexpr (std::is_same_v<T, FamilyParams::kTon>) {
+            FfiConverterString::write(stream, arg.zero_state_root);
+            FfiConverterString::write(stream, arg.zero_state_file);
         }
         else if constexpr (std::is_same_v<T, FamilyParams::kSubstrate>) {
             FfiConverterSequenceTypeEndpointConfig::write(stream, arg.rpc);
@@ -18863,6 +18907,8 @@ uint64_t FfiConverterFamilyParams::allocation_size(const FamilyParams &val) {
             size += FfiConverterPolicy::allocation_size(arg.rest_policy);
             size += FfiConverterString::allocation_size(arg.denom);
             size += FfiConverterString::allocation_size(arg.prefix);
+            size += FfiConverterString::allocation_size(arg.genesis);
+            size += FfiConverterUInt64::allocation_size(arg.initial_height);
             return size;
         }
         else if constexpr (std::is_same_v<T, FamilyParams::kAptos>) {
@@ -18874,6 +18920,7 @@ uint64_t FfiConverterFamilyParams::allocation_size(const FamilyParams &val) {
         else if constexpr (std::is_same_v<T, FamilyParams::kSolana>) {
             uint64_t size = 0;
             size += FfiConverterString::allocation_size(arg.program);
+            size += FfiConverterString::allocation_size(arg.genesis);
             return size;
         }
         else if constexpr (std::is_same_v<T, FamilyParams::kSoroban>) {
@@ -18882,10 +18929,27 @@ uint64_t FfiConverterFamilyParams::allocation_size(const FamilyParams &val) {
             size += FfiConverterString::allocation_size(arg.xlm_sac);
             return size;
         }
+        else if constexpr (std::is_same_v<T, FamilyParams::kNear>) {
+            uint64_t size = 0;
+            size += FfiConverterString::allocation_size(arg.genesis);
+            return size;
+        }
+        else if constexpr (std::is_same_v<T, FamilyParams::kAlgorand>) {
+            uint64_t size = 0;
+            size += FfiConverterString::allocation_size(arg.genesis);
+            return size;
+        }
         else if constexpr (std::is_same_v<T, FamilyParams::kSui>) {
             uint64_t size = 0;
             size += FfiConverterSequenceTypeEndpointConfig::allocation_size(arg.graphql);
             size += FfiConverterPolicy::allocation_size(arg.graphql_policy);
+            size += FfiConverterString::allocation_size(arg.genesis_checkpoint);
+            return size;
+        }
+        else if constexpr (std::is_same_v<T, FamilyParams::kTon>) {
+            uint64_t size = 0;
+            size += FfiConverterString::allocation_size(arg.zero_state_root);
+            size += FfiConverterString::allocation_size(arg.zero_state_file);
             return size;
         }
         else if constexpr (std::is_same_v<T, FamilyParams::kSubstrate>) {
@@ -19292,6 +19356,9 @@ InFlight FfiConverterInFlight::read(RustStream &stream) {
     case 10:
         return InFlight::kImported;
         
+    case 11:
+        return InFlight::kVerdictPending;
+        
     default:
         throw std::runtime_error("No matching InFlight variant");
     }
@@ -19338,6 +19405,10 @@ void FfiConverterInFlight::write(RustStream &stream, const InFlight &val) {
         
     case InFlight::kImported:
         stream << static_cast<int32_t>(10);
+        break;
+        
+    case InFlight::kVerdictPending:
+        stream << static_cast<int32_t>(11);
         break;
         
     default:
@@ -21569,6 +21640,62 @@ uint64_t FfiConverterUnlock::allocation_size(const Unlock &val) {
     return size;
 }
 
+
+ZetherAuditorChoice FfiConverterZetherAuditorChoice::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = FfiConverterZetherAuditorChoice::read(stream);
+
+    rustbuffer_free(buf);
+
+    return std::move(ret);
+}
+
+RustBuffer FfiConverterZetherAuditorChoice::lower(const ZetherAuditorChoice &val) {
+    auto buf = rustbuffer_alloc(FfiConverterZetherAuditorChoice::allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    FfiConverterZetherAuditorChoice::write(stream, val);
+
+    return std::move(buf);
+}
+
+ZetherAuditorChoice FfiConverterZetherAuditorChoice::read(RustStream &stream) {
+    int32_t variant;
+    stream >> variant;
+
+    switch (variant) {
+        
+    case 1:
+        return ZetherAuditorChoice::kInclude;
+        
+    case 2:
+        return ZetherAuditorChoice::kOmit;
+        
+    default:
+        throw std::runtime_error("No matching ZetherAuditorChoice variant");
+    }
+}
+
+void FfiConverterZetherAuditorChoice::write(RustStream &stream, const ZetherAuditorChoice &val) {
+    switch (val) {
+        
+    case ZetherAuditorChoice::kInclude:
+        stream << static_cast<int32_t>(1);
+        break;
+        
+    case ZetherAuditorChoice::kOmit:
+        stream << static_cast<int32_t>(2);
+        break;
+        
+    default:
+        throw std::runtime_error("No matching ZetherAuditorChoice variant");
+    }
+}
+
+uint64_t FfiConverterZetherAuditorChoice::allocation_size(const ZetherAuditorChoice &) {
+    return static_cast<uint64_t>(sizeof(int32_t));
+}
+
 std::optional<uint8_t> FfiConverterOptionalUInt8::lift(RustBuffer buf) {
     auto stream = RustStream(&buf);
     auto ret = FfiConverterOptionalUInt8::read(stream);
@@ -23068,6 +23195,53 @@ uint64_t FfiConverterOptionalProfileUnlock::allocation_size(const std::optional<
 
     if (val) {
         ret += FfiConverterProfileUnlock::allocation_size(val.value());
+    }
+
+    return ret;
+}
+
+std::optional<ZetherAuditorChoice> FfiConverterOptionalZetherAuditorChoice::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = FfiConverterOptionalZetherAuditorChoice::read(stream);
+
+    rustbuffer_free(buf);
+
+    return ret;
+}
+
+RustBuffer FfiConverterOptionalZetherAuditorChoice::lower(const std::optional<ZetherAuditorChoice>& val) {
+    auto buf = rustbuffer_alloc(FfiConverterOptionalZetherAuditorChoice::allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    FfiConverterOptionalZetherAuditorChoice::write(stream, val);
+
+    return buf;
+}
+
+std::optional<ZetherAuditorChoice> FfiConverterOptionalZetherAuditorChoice::read(RustStream &stream) {
+    char has_value;
+
+    stream.get(has_value);
+    if (has_value) {
+        return std::make_optional(FfiConverterZetherAuditorChoice::read(stream));
+    } else {
+        return std::nullopt;
+    }
+}
+
+void FfiConverterOptionalZetherAuditorChoice::write(RustStream &stream, const std::optional<ZetherAuditorChoice>& value) {
+    stream.put(static_cast<uint8_t>(!!value));
+
+    if (value) {
+        FfiConverterZetherAuditorChoice::write(stream, value.value());
+    }
+}
+
+uint64_t FfiConverterOptionalZetherAuditorChoice::allocation_size(const std::optional<ZetherAuditorChoice> &val) {
+    uint64_t ret = 1;
+
+    if (val) {
+        ret += FfiConverterZetherAuditorChoice::allocation_size(val.value());
     }
 
     return ret;

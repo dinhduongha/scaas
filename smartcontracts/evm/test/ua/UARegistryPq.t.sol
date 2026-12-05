@@ -346,6 +346,7 @@ contract UARegistryPqTest is UARegistryBase {
         address rreg = makeAddr("rreg");
         vm.etch(rreg, hex"00");
         vm.mockCall(rreg, abi.encodeWithSelector(IUAPopVerifier.verifyPop.selector), abi.encode(uint256(1)));
+        _pqzIdOf(rreg);
         c = new UARegistry.KindConfig[](b.length + 1);
         for (uint256 i; i < b.length; ++i) {
             c[i] = b[i];
@@ -815,7 +816,7 @@ contract UARegistryPqTest is UARegistryBase {
 
     /// Three `mldsa65` UAs on mock verifiers with cap `cap` at `where`, and the treasury {×3, w1} t=2 over them.
     function _burnMembers(address where, address burner, uint64 cap) internal returns (UARegistry r, bytes memory d) {
-        r = _deploy(where, chainUidA, address(0), false, BUDGET, address(0), true, _mockPq(burner, cap));
+        r = _deploy(where, chainUidA, address(0), false, BUDGET, address(0), true, _mockPq(_pqzIdOf(burner), cap));
         Member[] memory m = new Member[](3);
         for (uint256 i; i < 3; ++i) {
             m[i] = Member(0x0131, _register(r, 0x0131, _pk(0x0131, i)), 1);

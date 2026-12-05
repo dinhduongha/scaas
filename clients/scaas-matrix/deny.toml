@@ -18,6 +18,10 @@ ignore = [
   { id = "RUSTSEC-2026-0620", reason = "curve25519-dalek 5.0.0: the AVX-512 backend needs --cfg curve25519_dalek_backend or target_feature avx512ifma/avx512vl, set nowhere here; move to 5.1.0 once 14 days old (2026-12-13), then remove" },
   # unmaintained, no vulnerability: a hard dependency of matrix-sdk 0.20.0 (chrono through oauth2 5.0.0)
   { id = "RUSTSEC-2026-0543", reason = "chrono unmaintained, no vulnerability; via oauth2 5.0.0 of matrix-sdk 0.20.0" },
+  # crypto-bigint 0.5.5 (k256 0.13.4) reaches this lock only through the dev-dependency scaas-sdk (user-profiles W8's
+  # matrix_per_profile_against_synapse); tests/deps.rs keeps the SDK out of the normal graph, and scaas-sdk's own deny.toml
+  # judges its keys. Remove with scaas-sdk's entry (alloy and frost-secp256k1 on k256 >= 0.14).
+  { id = "RUSTSEC-2026-0387", reason = "only via the dev-dependency scaas-sdk (crypto-bigint 0.5.5 through k256 0.13.4); not in the normal graph (tests/deps.rs); remove with scaas-sdk's entry; review by 2027-02-28" },
 ]
 
 [licenses]

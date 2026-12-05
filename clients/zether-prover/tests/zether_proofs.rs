@@ -51,7 +51,7 @@ const BAL: u64 = 1_000_000;
 
 fn fx<C: ZCurve>() -> Fx<C> {
     let from = key::<C>(0);
-    let acc = encrypt(&from.y, BAL, &Fr::<C>::from(987654321u64));
+    let acc = encrypt(&from.y, BAL, &Fr::<C>::from(987654321u64)).unwrap();
     Fx {
         gens: Gens::new(),
         from,
@@ -452,7 +452,7 @@ fn large_values<C: ZCurve>() {
     };
     let from = key::<C>(0);
     let bal: u64 = (1 << 44) + 12_345;
-    let acc = encrypt(&from.y, bal, &Fr::<C>::from(55u64));
+    let acc = encrypt(&from.y, bal, &Fr::<C>::from(55u64)).unwrap();
     let gens = Gens::<C>::new();
     let to = key::<C>(1);
     let v: u64 = (1 << 33) + 7;
@@ -502,7 +502,7 @@ fn large_values<C: ZCurve>() {
     let mut h = header(0);
     h.fee = u64::MAX;
     h.beneficiary = [0x22; 32];
-    let big = encrypt(&from.y, u64::MAX, &Fr::<C>::from(9u64));
+    let big = encrypt(&from.y, u64::MAX, &Fr::<C>::from(9u64)).unwrap();
     assert!(prove_transfer(
         &gens,
         &from,
@@ -762,7 +762,7 @@ fn multi_decoy_fee_bls12_381() {
         )
     };
     assert_eq!(
-        build_gas::<C>(TransferMode::Bundle, false, false, 8, true, 0),
+        build_gas::<C>(TransferMode::Bundle, false, false, 8, true, 0).unwrap(),
         transfer_gas::<C>(TransferMode::Bundle, false, false, 8) + 8 * DECOY_LEG_GAS
     );
     let rs8: Vec<(G<C>, u64)> = (0..8).map(|i| (key::<C>(10 + i).y, 1)).collect();
@@ -1092,6 +1092,7 @@ fn s_inputs() {
 }
 
 /// CTR-ZTH-50: the memo opens under the sender's key and header to the flag and the legs, and under nothing else.
+#[cfg(feature = "hazmat")] // `open_memo` is `pub` only there (ARCH-POS-13, L0 M10)
 #[test]
 fn memo_roundtrip() {
     let (x, ua, salt) = (Fr::<Bls12381>::from(7u64), [0x77u8; 32], [0x5a; 16]);
@@ -1474,12 +1475,18 @@ fn ua_execute_adds_the_signer_kinds_verify_cap() {
         .map(|_| ())
     };
     assert!(go(0).is_ok(), "mtxExecute relay");
+    // early audit CZT-4: a caller's `uaSignerGas` near 2^64 is refused, never wrapped below the cap
+    let r = go(u64::MAX);
+    assert!(
+        matches!(r, Err(ZError::BadStatement(_))),
+        "CZT-4: uaSignerGas 2^64 - 1 not refused: {r:?}"
+    );
     match go(2_500_000) {
         Err(ZError::GasCap { m, gas, .. }) => assert_eq!(
             (m, gas),
             (
                 7,
-                build_gas::<C>(TransferMode::Hash, true, true, 7, false, 2_500_000)
+                build_gas::<C>(TransferMode::Hash, true, true, 7, false, 2_500_000).unwrap()
             )
         ),
         other => panic!("not refused: {other:?}"),
@@ -1503,4 +1510,150 @@ fn ua_execute_adds_the_signer_kinds_verify_cap() {
         &mut rng()
     )
     .is_ok());
+}
+
+/// An RNG whose source failed, like `OsRng` when `getrandom` fails: `try_fill_bytes` errs, the infallible calls panic.
+struct FailRng;
+impl rand_chacha::rand_core::RngCore for FailRng {
+    fn next_u32(&mut self) -> u32 {
+        panic!("next_u32 on a failed RNG")
+    }
+    fn next_u64(&mut self) -> u64 {
+        panic!("next_u64 on a failed RNG")
+    }
+    fn fill_bytes(&mut self, _: &mut [u8]) {
+        panic!("fill_bytes on a failed RNG")
+    }
+    fn try_fill_bytes(&mut self, _: &mut [u8]) -> Result<(), rand_chacha::rand_core::Error> {
+        Err(
+            core::num::NonZeroU32::new(rand_chacha::rand_core::Error::CUSTOM_START)
+                .unwrap()
+                .into(),
+        )
+    }
+}
+impl rand_chacha::rand_core::CryptoRng for FailRng {}
+
+/// Early audit CZT-5: a failed RNG is the named error `ZError::Rng` at every draw (nonces, the salt, `encrypt`'s `r`), never
+/// a panic (a trap in wasm, an unwind towards a C host).
+#[test]
+fn rng_failure_is_an_error() {
+    type C = Bls12381;
+    let f = fx::<C>();
+    let r = prove_transfer(
+        &f.gens,
+        &f.from,
+        header(0),
+        f.to.y,
+        f.aud.y,
+        f.acc,
+        BAL,
+        5,
+        &mut FailRng,
+    );
+    assert!(matches!(r, Err(ZError::Rng)), "the salt: {:?}", r.err());
+    let w = |b: u8| format!("0x{}", hex::encode([b; 32]));
+    let y = format!(
+        "0x{}",
+        hex::encode(zether_prover::curve::encode_point::<C>(&f.to.y))
+    );
+    for (cmd, req) in [
+        (
+            "uaSig",
+            serde_json::json!({"purpose": "metatx", "digest": w(0x78)}),
+        ),
+        ("ownerAuth", serde_json::json!({"digest": w(0x77)})),
+        ("pop", serde_json::json!({})),
+        (
+            "auditorPop",
+            serde_json::json!({"chainId": 31337, "chainUid": w(0x24), "token": format!("0x{}", hex::encode([0x11; 20])), "epoch": 1}),
+        ),
+        ("encrypt", serde_json::json!({"Y": y, "amount": 5})),
+    ] {
+        let e = zether_prover::api::call_with_key(cmd, &req, &f.from, &mut FailRng).unwrap_err();
+        assert_eq!(e, ZError::Rng.to_string(), "{cmd}");
+    }
+}
+
+/// An RNG stuck on one output (a cloned VM, a forked entropy source).
+struct Stuck;
+impl rand_chacha::rand_core::RngCore for Stuck {
+    fn next_u32(&mut self) -> u32 {
+        7
+    }
+    fn next_u64(&mut self) -> u64 {
+        7
+    }
+    fn fill_bytes(&mut self, d: &mut [u8]) {
+        d.fill(7)
+    }
+    fn try_fill_bytes(&mut self, d: &mut [u8]) -> Result<(), rand_chacha::rand_core::Error> {
+        d.fill(7);
+        Ok(())
+    }
+}
+impl rand_chacha::rand_core::CryptoRng for Stuck {}
+
+/// Early audit CZT-2: the salt is hedged like the proof nonces (`H(x ‖ the build ‖ rng)`): under a stuck RNG two builds at
+/// one `sendCounter` with other amounts never share the salt, so never `s`, a `t_j` or the memo keystream.
+#[test]
+fn salt_hedged_against_a_stuck_rng() {
+    type C = Bls12381;
+    let f = fx::<C>();
+    let single = |v| {
+        prove_transfer(
+            &f.gens,
+            &f.from,
+            header(0),
+            f.to.y,
+            f.aud.y,
+            f.acc,
+            BAL,
+            v,
+            &mut Stuck,
+        )
+        .unwrap()
+        .0
+        .header
+        .salt
+    };
+    assert_ne!(
+        single(5),
+        single(6),
+        "CZT-2: one salt for two amounts (single)"
+    );
+    let multi = |v| {
+        prove_transfer_multi(
+            &f.gens,
+            &f.from,
+            header(0),
+            0,
+            TransferMode::Hash,
+            &[(f.to.y, v), (key::<C>(3).y, 1)],
+            f.aud.y,
+            f.acc,
+            BAL,
+            &mut Stuck,
+        )
+        .map(|r| r.0.header.salt)
+    };
+    let (a, b) = (multi(5), multi(6));
+    assert!(a.is_ok(), "{:?}", a.err());
+    assert_ne!(
+        a.unwrap(),
+        b.unwrap(),
+        "CZT-2: one salt for two amounts (multi)"
+    );
+}
+
+/// cx F-4 (zether.md §3, `Y ≠ O` for every key): the native `elgamal::encrypt` refuses the identity key (its `C` would be
+/// `[amount]G`, the amount readable); the valid-key twin encrypts.
+#[test]
+fn encrypt_refuses_the_identity_key() {
+    let r = Fr::<Bls12381>::from(9u64);
+    assert_eq!(
+        encrypt(&G::<Bls12381>::zero(), 5, &r).err(),
+        Some(ZError::BadPoint("the identity key: no key to encrypt to"))
+    );
+    assert!(encrypt(&key::<Bls12381>(0).y, 5, &r).is_ok());
 }

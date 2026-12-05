@@ -1,7 +1,7 @@
 # OP Sepolia (`op-testnet`)
 
-Public EVM testnet. Row `op-testnet` of [`chain-uids.json`](../../../chain-uids.json): chain id **11155420**, chain_uid
-`0x102de6ffb001480cc9b8b548fd05c34cd4f46ae4aa91759393db90ea0409887d`, network `testnet`. A chain is (chainId, chain_uid) (NET-ALL-22).
+Public EVM testnet. Row `op-testnet` of [`chain-uids.json`](../../../chain-uids.json): chain id **11155420**, genesis hash
+`0x102de6ffb001480cc9b8b548fd05c34cd4f46ae4aa91759393db90ea0409887d`, chain_uid `0x07d002d53ea41a1f9bfd3267bdbd45df3b27b72fc547681296a27900eb7ae9a8` (derived, NET-ALL-22), network `testnet`.
 
 **EVM tier** ([NET-EVM-20](../../../../../docs/networks/evm.md#NET-EVM-20), owner 2026-11-26): *Tier 3: not yet eligible.* Block 40 M: `mldsa44`, `mldsa65`, `mldsa87` and PQZ disabled.
 

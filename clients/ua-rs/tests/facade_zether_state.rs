@@ -563,7 +563,8 @@ fn residual_control_consistent_fabricated_words_are_decrypted() {
     let alice = handle(&w, "alice");
     let y = decode_point::<Bls12381>(&alice.y()).unwrap();
     let ct =
-        zether_prover::elgamal::encrypt(&y, 5, &zether_prover::curve::Fr::<Bls12381>::from(9u64));
+        zether_prover::elgamal::encrypt(&y, 5, &zether_prover::curve::Fr::<Bls12381>::from(9u64))
+            .unwrap();
     let kk = zether_prover::curve::keccak256;
     let add = |a: &[u8; 32], i: u8| {
         let mut o = *a;

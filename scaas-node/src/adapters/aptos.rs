@@ -618,12 +618,7 @@ pub fn entry(package: &Addr, policy: &RelayFeePolicy, op: &MetaOp, o: &Value) ->
 /// marker, which pays the submitting lane) or bound to the lane, and then must be at least `min_amount`; a fee bound
 /// to anyone else only with `relay_bound_payee` (sponsored). Checked per lane in `build`.
 pub fn relay_payee(policy: &RelayFeePolicy, op: &MetaOp, lane: &Addr) -> Result<()> {
-    crate::adapter::relay_fee_ours(
-        policy.router == Some(op.to),
-        op.to == *lane,
-        op.amount,
-        &policy.params,
-    )
+    crate::adapter::relay_fee_ours(policy.router == Some(op.to), op.to == *lane, &policy.params)
 }
 
 /// `RawTransaction` BCS.
@@ -2288,10 +2283,7 @@ mod tests {
         RelayFeePolicy {
             router: Some(mva("relay_fee_marker")),
             tokens: vec![mva("eur")],
-            params: crate::config::RelayParams {
-                min_amount: 5,
-                ..Default::default()
-            },
+            params: Default::default(),
         }
     }
 
@@ -2400,17 +2392,9 @@ mod tests {
             }
         )
         .contains("registered"));
-        // the payee rule (T17), per lane: open mode at min_amount, a fee bound to the lane, elsewhere only sponsored
+        // the payee rule (T17), per lane: open mode, a fee bound to the lane, elsewhere only sponsored
         let lane = [0x1e; 32];
         relay_payee(&pol, &op, &lane).unwrap();
-        let dear = RelayFeePolicy {
-            params: crate::config::RelayParams {
-                min_amount: 11,
-                ..Default::default()
-            },
-            ..pol.clone()
-        };
-        assert!(format!("{:#}", relay_payee(&dear, &op, &lane).unwrap_err()).contains("min_amount"));
         relay_payee(
             &pol,
             &MetaOp {
@@ -2431,7 +2415,6 @@ mod tests {
         let sponsored = RelayFeePolicy {
             params: crate::config::RelayParams {
                 relay_bound_payee: true,
-                min_amount: 1 << 100,
                 ..Default::default()
             },
             ..pol.clone()
@@ -2585,16 +2568,14 @@ mod tests {
         .unwrap()
     }
 
-    /// A configured but unparsable or foreign `params.relay_fee.router`, a bad `min_amount` or a malformed token fails
-    /// at startup.
+    /// A configured but unparsable or foreign `params.relay_fee.router`, an old fee key, a conversion (no quote on Aptos)
+    /// or a malformed token fails at startup.
     #[test]
     fn relay_fee_config_must_parse() {
         let k = [LocalSigner::new(crate::signer::Curve::Ed25519, &[1; 32]).unwrap()];
         let marker = addr_hex(&relay_marker(&pkg()));
-        let eur = format!(
-            "{{ address = \"{}\", decimals = 6 }}",
-            addr_hex(&mva("eur"))
-        );
+        let eur_id = addr_hex(&mva("eur"));
+        let eur = format!("{{ address = \"{eur_id}\", decimals = 6 }}");
         for (t, tokens, what) in [
             (
                 ", relay_fee = { router = \"0xzz\" }".to_string(),
@@ -2612,14 +2593,14 @@ mod tests {
                 "marker",
             ),
             (
-                format!(", relay_fee = {{ router = \"{marker}\", min_amount = \"9\" }}"),
+                format!(", relay_fee = {{ router = \"{marker}\", min_amount = 9 }}"),
                 eur.clone(),
-                "min_amount",
+                "RELAY_FEE_OLD_KEY",
             ),
             (
-                format!(", relay_fee = {{ router = \"{marker}\", min_amount = -1 }}"),
+                format!(", relay_fee = {{ router = \"{marker}\", \"{eur_id}\" = {{ charge = true, convert = true, rate = 1 }} }}"),
                 eur.clone(),
-                "min_amount",
+                "RELAY_FEE_CONVERT_UNSUPPORTED",
             ),
             (
                 String::new(),
@@ -2634,7 +2615,7 @@ mod tests {
         }
         let a = AptosAdapter::new(
             &relay_cfg(
-                &format!(", relay_fee = {{ router = \"{marker}\", min_amount = 9 }}"),
+                &format!(", relay_fee = {{ router = \"{marker}\", \"{eur_id}\" = {{ min_amount = 9 }} }}"),
                 &eur,
             ),
             &k,
@@ -2643,7 +2624,7 @@ mod tests {
         assert_eq!(
             (
                 a.relay_fee.router,
-                a.relay_fee.params.min_amount,
+                a.relay_fee.params.tokens[&eur_id].rule.min_amount,
                 a.relay_fee.tokens.clone()
             ),
             (Some(relay_marker(&pkg())), 9, vec![mva("eur")])
@@ -2681,7 +2662,7 @@ mod tests {
             let job = json!({"kind": kind_s, "salt": hexb, "meta": s, "ref": hexb,
                              "extra": {"call": if kind == 1 { alloy::hex::encode(&c) } else { s.clone() }}});
             let op = MetaOp { relayer, ..vector_op() };
-            let pol = RelayFeePolicy { router: Some(relayer), tokens: vec![op.asset], params: crate::config::RelayParams { min_amount: 0, ..Default::default() } };
+            let pol = RelayFeePolicy { router: Some(relayer), tokens: vec![op.asset], params: Default::default() };
             let _ = entry(&pkg(), &pol, &op, &job);
         }
 

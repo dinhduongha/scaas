@@ -330,11 +330,12 @@ impl Op {
                     "0".into(),
                     true,
                     Some(figure),
+                    None,
                 )
                 .await?;
                 let (chain_profile, _, pool) = evm(&sdk, &chain)?;
                 let block = pool.block_gas().await.map_err(sim)?;
-                half_block(&chain_profile, q.gas_limit, block.limit)?;
+                held_to_block_share(&chain_profile, q.gas_limit, block.limit)?;
                 Ok(q)
             })
             .await
@@ -392,7 +393,7 @@ impl Op {
                 let (chain_profile, _, _) = evm(&sdk, &chain)?;
                 let block = pool.block_gas().await.map_err(sim)?;
                 super::quote::above_caps(&sdk.limits, &chain_profile, regular, gas, block.limit)?;
-                half_block(&chain_profile, gas, block.limit)?;
+                held_to_block_share(&chain_profile, gas, block.limit)?;
                 let cost = super::quote::check_caps(&sdk, gas, fee)?;
                 let mut quote = SubmitQuote {
                     gas_limit: gas,
@@ -419,11 +420,15 @@ impl Op {
     }
 }
 
-/// A registration on a chain without a per-transaction cap is held to half its block gas limit (T26 B2-3,
-/// docs/clients/scaas-sdk.md, the group limit's paragraph): above it `GasAboveBlockShare`, before anything is signed, as a
-/// registry write's step (`account::register`'s `Caps`).
-fn half_block(chain_profile: &crate::ChainProfile, gas: u64, block: u64) -> Result<(), SdkError> {
-    if chain_profile.tx_gas_cap.is_none() && gas > block / 2 {
+/// A registration on a chain without a per-transaction cap is held to 66 % of its block gas limit (T26 B2-3, owner
+/// 2026-12-02, was half; docs/clients/scaas-sdk.md, the group limit's paragraph): above it `GasAboveBlockShare`, before
+/// anything is signed, as a registry write's step (`account::register`'s `Caps`).
+fn held_to_block_share(
+    chain_profile: &crate::ChainProfile,
+    gas: u64,
+    block: u64,
+) -> Result<(), SdkError> {
+    if chain_profile.tx_gas_cap.is_none() && gas > crate::op::quote::block_share(block) {
         return Err(SdkError::GasAboveBlockShare);
     }
     Ok(())

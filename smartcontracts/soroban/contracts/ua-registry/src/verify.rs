@@ -1,7 +1,7 @@
 //! The S3 per-kind checks (spec §3) of `sig` over `ua_msg`, with the signature bytes the EVM vectors carry. Every check
 //! panics on failure: `KeyData` for the key, the caller's `e` (`Pop` in `register`, `Unauthorized` in the other entries,
 //! as EVM) for the signature where the contract checks itself, a host error where the host verifies (ed25519
-//! `verify_strict`, P-256, ML-DSA; plan finding F1).
+//! `verify_strict`, P-256, ML-DSA: `verify_sig_ml_dsa_44` / `_65` / `_87`; plan finding F1).
 use scaas_ua_common::h32;
 use soroban_sdk::{crypto::Hash, panic_with_error, Bytes, BytesN, Env};
 
@@ -58,6 +58,19 @@ pub fn check(env: &Env, kind: u32, key_data: &Bytes, msg: &Hash<32>, sig: &Bytes
                 .unwrap_or_else(|_| panic_with_error!(env, e));
             env.crypto()
                 .ml_dsa_65_verify(&pk, &pq_message(env, kind, msg), &s, &Bytes::new(env));
+        }
+        // CTR-UA-39 on Soroban (owner 2026-12-03, ARCH-POS-18): Protocol 30's `verify_sig_ml_dsa_87`, ≈ 4.53 M instructions
+        MLDSA87 => {
+            let pk: BytesN<2592> = key_data
+                .clone()
+                .try_into()
+                .unwrap_or_else(|_| panic_with_error!(env, Error::KeyData));
+            let s: BytesN<4627> = sig
+                .clone()
+                .try_into()
+                .unwrap_or_else(|_| panic_with_error!(env, e));
+            env.crypto()
+                .ml_dsa_87_verify(&pk, &pq_message(env, kind, msg), &s, &Bytes::new(env));
         }
         _ => panic_with_error!(env, Error::KindDisabled),
     }

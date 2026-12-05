@@ -298,8 +298,10 @@ o. **Door A takes the six signed `PqChat` topic records** (NODE-GW-09, CLI-PQC-1
   `has_pqz_precompile`, NODE-GW-07's chain binding, job kind `pqz_call`, the rollover keeper, `/v1/gateway`, `/v1/ua/register`,
   the UA record cache, the payer). Report it when code already claims it, or when its absence breaks a section-5 rule on a
   built path.
-- The flat `params.relay_fee.min_amount` until before mainnet (owner ruling 2026-10-31: option (c), the per-token price, is
-  built with P6i; option (d), a floor in the router contracts, is ruled out).
+- No relay-fee floor is enforced: the per-token fee file's `enabled`, `charge`, `min_amount`, `amount` and function entries
+  are PLANNED, and only the conversion (`rate` with `convert = true`) and the EVM / Hedera derived-payer refusal run
+  ([NODE-JOB-37](../../node/job-api.md#NODE-JOB-37), owner 2026-12-04; option (d) of 2026-10-31, a floor in the router
+  contracts, stays ruled out).
 - Open in TODO and known: the restart fee basis churn, the forgotten transaction after a restart (gap-filled, no subject hold;
   a small I2 window), relay-fee starvation of one subject, the Soroban per-job resource-fee cap (an operator policy). Report
   only a consequence worse than TODO states, or a new path.

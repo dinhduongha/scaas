@@ -11,7 +11,6 @@ use scaas_sdk::{
 use std::collections::BTreeSet;
 use std::path::Path;
 
-const UID: &str = "0x6e7f0a3c7c1f4a4e9c2d1b0a99887766554433221100ffeeddccbbaa00112233";
 const MARK: &str = "s3cr3t-marker-7f1e";
 
 fn endpoint(url: &str) -> EndpointConfig {
@@ -24,14 +23,20 @@ fn endpoint(url: &str) -> EndpointConfig {
 }
 
 /// An EVM chain profile; a NEAR one in a build without `evm`, which refuses every EVM chain profile (`tests/evm_feature.rs`): these checks
-/// are the family's own in neither.
+/// are the family's own in neither. One chain per key: the NEAR genesis is `sha256(key)`, and `chain_uid` the word derived from it
+/// (NET-ALL-22, the non-EVM rule), so two keys never share a word.
 fn chain_profile(key: &str) -> ChainProfile {
     let evm = cfg!(feature = "evm");
+    let id = scaas_ua::sha256(key.as_bytes());
+    let uid = scaas_ua::chain_uid_family("near", &id).unwrap();
     ChainProfile {
         key: key.into(),
         family: if evm { Family::Evm } else { Family::Near },
         chain_id: evm.then_some(22779),
-        chain_uid: UID.into(),
+        chain_uid: format!(
+            "0x{}",
+            uid.iter().map(|b| format!("{b:02x}")).collect::<String>()
+        ),
         rpc: vec![
             endpoint("http://127.0.0.1:1/"),
             endpoint("http://127.0.0.1:2/"),
@@ -54,7 +59,9 @@ fn chain_profile(key: &str) -> ChainProfile {
         l1_fee: None,
         pinned_reads: true,
         disabled_kinds: vec![],
-        family_params: None,
+        family_params: (!evm).then(|| scaas_sdk::FamilyParams::Near {
+            genesis: bs58::encode(id).into_string(),
+        }),
     }
 }
 
@@ -287,7 +294,8 @@ async fn open_checks_gas_tables_and_opt_ins() {
 #[tokio::test]
 async fn open_refuses_a_profile_without_chain_uid() {
     assert_eq!(code(open(vec![chain_profile("a")]).await), "Ok");
-    for bad in ["", "0x", &UID[..65], &format!("{}g", &UID[..65]), &UID[2..]] {
+    let uid = chain_profile("a").chain_uid;
+    for bad in ["", "0x", &uid[..65], &format!("{}g", &uid[..65]), &uid[2..]] {
         let mut p = chain_profile("a");
         p.chain_uid = bad.to_string();
         assert_eq!(code(open(vec![p]).await), "Argument", "{bad:?}");

@@ -872,85 +872,37 @@ pub struct RelayFee {
     /// `RelayFeeExecutor`: the router's first `CREATE` (constructor, nonce 1), so derived, never configured.
     pub executor: Address,
     pub params: crate::config::RelayParams,
-    /// `relay_fee.min_wei_value = { "<token>" = wei per base unit }`: the node's floor price of a fee token.
-    pub min_wei_value: HashMap<Address, Price>,
+    /// `relay_fee."<token>"` (NODE-JOB-37, the fee file): the fee tokens, a rate in wei per base unit.
+    pub fees: HashMap<Address, crate::config::TokenFee>,
 }
 
 impl RelayFee {
     /// `None` without `params.relay_fee.router`; a router that is not an address is a startup error.
     pub fn from_cfg(cfg: &ChainCfg) -> anyhow::Result<Option<Self>> {
         let params = cfg.relay_params()?;
-        let prices = cfg
-            .params
-            .get("relay_fee")
-            .and_then(|t| t.get("min_wei_value"));
         let Some(r) = params.router.as_deref() else {
             // fix 1 (review minor 2): set but unusable is a startup error
-            if prices.is_some() {
+            if !params.tokens.is_empty() || params.default.is_some() {
                 anyhow::bail!(
-                    "params.relay_fee.min_wei_value is set without params.relay_fee.router"
+                    "RELAY_FEE_CONFIG: fee tokens are set without params.relay_fee.router"
                 );
             }
             return Ok(None);
         };
         let router = crate::metatx::addr(r)
             .map_err(|e| anyhow::anyhow!("params.relay_fee.router: {e:#}"))?;
-        let mut min_wei_value = HashMap::new();
-        if let Some(v) = prices {
-            let table = v.as_table().ok_or_else(|| {
-                anyhow::anyhow!("params.relay_fee.min_wei_value must be a table of token = wei")
-            })?;
-            for (k, n) in table {
-                let token = crate::metatx::addr(k)
-                    .map_err(|e| anyhow::anyhow!("params.relay_fee.min_wei_value.{k}: {e:#}"))?;
-                let price = parse_price(n).ok_or_else(|| anyhow::anyhow!(
-                    "params.relay_fee.min_wei_value.{k} must be a non-negative integer (wei per base unit) or \"<wei>/<10^k>\" \
-                     (wei per 10^k base units), not {n}"))?;
-                if min_wei_value.insert(token, price).is_some() {
-                    anyhow::bail!("params.relay_fee.min_wei_value names token {token:#x} twice");
-                }
-            }
-        }
+        let fees = params.fee_tokens(crate::metatx::addr)?;
         Ok(Some(Self {
             router,
             executor: router.create(1),
             params,
-            min_wei_value,
+            fees,
         }))
     }
 }
 
-/// `min_wei_value`'s value: an integer or decimal string (wei per base unit), or `"<wei>/<per>"` with `per` a power of
-/// ten (wei per `per` base units).
-fn parse_price(n: &toml::Value) -> Option<Price> {
-    let dec = |s: &str| {
-        (!s.is_empty() && s.bytes().all(|b| b.is_ascii_digit()))
-            .then(|| s.parse::<u128>().ok())
-            .flatten()
-    };
-    match n {
-        toml::Value::Integer(i) => Some(Price {
-            wei: u128::try_from(*i).ok()?,
-            per: 1,
-        }),
-        toml::Value::String(s) => match s.split_once('/') {
-            None => Some(Price {
-                wei: dec(s)?,
-                per: 1,
-            }),
-            Some((w, p)) => {
-                let per = dec(p)?;
-                let t = per.to_string();
-                (t.starts_with('1') && t[1..].bytes().all(|b| b == b'0'))
-                    .then_some(Price { wei: dec(w)?, per })
-            }
-        },
-        _ => None,
-    }
-}
-
 /// A relay-fee call (`relay`, CTR-MTX-27) with its payer and payee as ids.
-struct RelayCall {
+pub(crate) struct RelayCall {
     target: Address,
     call: Bytes,
     token: Address,
@@ -1001,7 +953,7 @@ pub fn relay_inner_ok(routers: &[Address], data: &[u8]) -> Result<(), String> {
 /// NODE-LANE (CTR-MTX-27) intake of a `relay` call before any simulation: the target is the router; the fee
 /// token is registered; the payee is never the executor (the router's own `_shape`, refused here before gas is spent; the
 /// token's `RelayFee` struct binds the rest: from, target, callDataHash, payee, value, validUntil, relayer = the router); the
-/// fee reaches this lane (open mode or bound to it) and is at least `min_amount`, else the job is refused unless
+/// fee reaches this lane (open mode or bound to it), else the job is refused unless
 /// `relay_bound_payee` (a sponsored job). Returns the inner target, which must be bound to this chain. The gas side
 /// is [`relay_fee_covers`], after the simulation.
 pub fn relay_call_ok(
@@ -1026,23 +978,20 @@ pub fn relay_call_ok(
     if c.payee == rf.executor.into_word() {
         return Err("RELAY_FEE_SHAPE: the payee is the router's executor".into());
     }
-    let amount = u128::try_from(c.value).unwrap_or(u128::MAX);
     crate::adapter::relay_fee_ours(
         c.payee == rf.router.into_word(),
         c.payee == lane.into_word(),
-        amount,
         &rf.params,
     )
     .map_err(|e| format!("RELAY_FEE_REFUSED: {e}"))?;
     Ok(c.target)
 }
 
-/// The fee covers the lane's known cost (owner rule: the relayer never loses): a relay fee that reaches this lane must
-/// be worth, at the token's `relay_fee.min_wei_value`, at least [`relay_quote`] of the simulated call. A derived payer's
-/// verify costs what its kind costs (a P-256 passkey cap 0.4 M gas, a Solidity PQ verify 1.4–6 M), so its relay fee on a
-/// token with no price is refused; a native payer (an EOA, padded) keeps T17's `min_amount` rule (owner ruling 2026-10-28,
-/// item 7) unless its token has a price. A sponsored fee (bound elsewhere, `relay_bound_payee`) is not priced. Any other
-/// call passes.
+/// The fee covers the lane's known cost (owner rule: the relayer never loses): a relay fee that reaches this lane, on a
+/// token whose fee-file table sets `convert = true`, must be worth, at its `rate`, at least [`relay_quote`] of the
+/// simulated call (NODE-JOB-37). No conversion: no check for a native payer; a derived payer is refused unless its token
+/// has a `rate` and `convert = true` ([`relay_price`]). A sponsored fee (bound
+/// elsewhere, `relay_bound_payee`) is not priced. Any other call passes.
 pub fn relay_fee_covers(
     rf: &RelayFee,
     lane: Address,
@@ -1056,37 +1005,47 @@ pub fn relay_fee_covers(
     };
     let quote = relay_quote(gas, ceiling, l1_fee);
     let amount = u128::try_from(c.value).unwrap_or(u128::MAX);
-    if !price_covers(&price, amount, quote) {
+    if !price.covers(amount, quote) {
         // the quote follows the fees of the moment (review minor 3): a retry, never a kill
-        return Err(Refusal::Transport(format!("RELAY_FEE_REFUSED: fee {amount} x min_wei_value {}/{} wei is below the quote \
-            {quote} wei (gas limit {gas} x fee ceiling {ceiling} + {FEE_HEADROOM} x L1 fee {l1_fee})", price.wei, price.per)));
+        return Err(Refusal::Transport(format!("RELAY_FEE_REFUSED: fee {amount} x rate {}/{} wei is below the quote \
+            {quote} wei (gas limit {gas} x fee ceiling {ceiling} + {FEE_HEADROOM} x L1 fee {l1_fee})", price.units, price.per)));
     }
     Ok(())
 }
 
-/// The relay-fee call and its token's price when the job is priced (the fee reaches this lane); `None` when it is not
-/// (not a relay-fee call, a sponsored fee, a native payer on an unpriced token); a derived payer on an unpriced token is
-/// refused.
-fn relay_price(
+/// The relay-fee call and its token's rate when the job is priced (the fee reaches this lane and its token converts).
+/// A derived payer is relayed only on a token whose rule (token table, else `default`) has a `rate` and `convert = true`,
+/// else refused, naming which is missing: its verify gas depends on its kind (owner 2026-12-04, NODE-JOB-37 (8), EVM and
+/// Hedera, until per-job fee enforcement is built).
+pub(crate) fn relay_price(
     rf: &RelayFee,
     lane: Address,
     data: &[u8],
-) -> Result<Option<(RelayCall, Price)>, Refusal> {
+) -> Result<Option<(RelayCall, crate::config::Rate)>, Refusal> {
     let Some(c) = relay_call(data) else {
         return Ok(None);
     };
     if c.payee != rf.router.into_word() && c.payee != lane.into_word() {
         return Ok(None);
     }
-    match rf.min_wei_value.get(&c.token).copied() {
-        Some(p) => Ok(Some((c, p))),
-        None if c.derived => Err(Refusal::Policy(format!(
-            "RELAY_FEE_REFUSED: params.relay_fee.min_wei_value has no price for token \
-            {:#x} (a derived payer's verify gas depends on its kind)",
+    let default = rf.params.default.as_ref();
+    let rate = crate::config::conversion(&rf.fees, default, &c.token);
+    if c.derived && rate.is_none() {
+        let why = if crate::config::fee_rule(&rf.fees, default, &c.token, None)
+            .rate
+            .is_none()
+        {
+            "has no rate in the fee file"
+        } else {
+            "does not convert (convert = false)"
+        };
+        return Err(Refusal::Policy(format!(
+            "RELAY_FEE_REFUSED: token {:#x} {why}: a derived payer is relayed only on a token with a rate and \
+            convert = true (its verify gas depends on its kind)",
             c.token
-        ))),
-        None => Ok(None),
+        )));
     }
+    Ok(rate.map(|rate| (c, rate)))
 }
 
 /// Fix 1 (review I1): a priced relay-fee job's fee ceiling is `FEE_HEADROOM` x the max fee per gas of its first send.
@@ -1106,19 +1065,6 @@ pub fn relay_quote(gas: u64, ceiling: u128, l1_fee: u128) -> u128 {
     u128::from(gas)
         .saturating_mul(ceiling)
         .saturating_add(l1_fee.saturating_mul(FEE_HEADROOM))
-}
-
-/// `relay_fee.min_wei_value`: `wei` per `per` base units (`per` a power of ten).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Price {
-    pub wei: u128,
-    pub per: u128,
-}
-
-/// `floor(amount × wei / per) >= quote`, exact (`amount × wei >= quote × per` in 256 bits).
-pub fn price_covers(p: &Price, amount: u128, quote: u128) -> bool {
-    use alloy::primitives::U256;
-    U256::from(amount) * U256::from(p.wei) >= U256::from(quote) * U256::from(p.per)
 }
 
 /// The in-flight hold key of subject `id` on `token` (review I2).
@@ -1971,7 +1917,8 @@ impl Guard {
             .is_some_and(|rf| w.meta.is_none() && w.to == rf.router)
     }
 
-    /// `w` is a priced relay-fee job (its fee must cover the quote); a UA payer without a price is refused.
+    /// `w` is a priced relay-fee job (its token converts: its fee must cover the quote); a derived payer on a token that
+    /// does not convert is refused.
     pub fn relay_priced(&self, lane: Address, w: &Work) -> Result<bool, Refusal> {
         match &self.relay_fee {
             Some(rf) if self.is_relay(w) => Ok(relay_price(rf, lane, &w.data)?.is_some()),
@@ -2750,27 +2697,19 @@ pub(crate) mod tests {
         (cfg, seen)
     }
 
-    /// [`bound`], and the release `classReleaseOf` answers: `(implementation, deprecated)`, a live one at first; `None`: a revert.
-    /// Fable recheck 4 R4-4: only for the vector's `UACreateInstance` release `(contractClass, kind, version)` asked of its
-    /// scaas-rpc T13 S16: block 0 with the pinned `uid` as its hash, for `eth_getBlockByNumber("0x0")` (a fixture correction:
-    /// a node that serves no block 0 is refused now, never trusted on the pin alone).
-    /// scaas-rpc T13 point 6 (fixture correction): and `chain` for `eth_chainId` (endpoint 0 is identity-checked now).
-    fn block0_of(r: &serde_json::Value, uid: B256, chain: u64) -> Option<serde_json::Value> {
+    /// Plan 2026-12-02-chain-uid-derived T4 (vector-pinned fixture): the pinned `uid` is a vector word, which no block 0
+    /// derives, so the fake serves no block 0 and the chain's endpoints name a checkpoint
+    /// ([`crate::chain::tests::checkpoint_answer`], [`crate::chain::tests::pinned_chain`]); `chain` for `eth_chainId`
+    /// (scaas-rpc T13 point 6: endpoint 0 is identity-checked).
+    fn block0_of(r: &serde_json::Value, chain: u64) -> Option<serde_json::Value> {
         if r["method"] == "eth_chainId" {
             return Some(serde_json::json!(format!("{chain:#x}")));
         }
-        if r["method"] != "eth_getBlockByNumber" || r["params"][0] != "0x0" {
-            return None;
-        }
-        let mut b = serde_json::from_str::<serde_json::Value>(include_str!(
-            "../tests/vectors/hedera_testnet.json"
-        ))
-        .unwrap()["block"]
-            .clone();
-        b["hash"] = serde_json::json!(format!("{uid:#x}"));
-        Some(b)
+        crate::chain::tests::checkpoint_answer(r)
     }
 
+    /// [`bound`], and the release `classReleaseOf` answers: `(implementation, deprecated)`, a live one at first; `None`: a revert.
+    /// Fable recheck 4 R4-4: only for the vector's `UACreateInstance` release `(contractClass, kind, version)` asked of its
     /// `target`; any other id or address answers the zero struct (no release).
     async fn bound_release(
         uid: B256,
@@ -2801,7 +2740,7 @@ pub(crate) mod tests {
             axum::routing::post(move |axum::Json(r): axum::Json<serde_json::Value>| {
                 let (s2, now) = (s2.clone(), *r2.lock().unwrap());
                 async move {
-                    if let Some(b) = block0_of(&r, uid, 31337) {
+                    if let Some(b) = block0_of(&r, 31337) {
                         return axum::Json(
                             serde_json::json!({"jsonrpc": "2.0", "id": r["id"], "result": b}),
                         );
@@ -2901,7 +2840,7 @@ pub(crate) mod tests {
             .parse()
             .unwrap();
         let (cfg, _, release) = bound_release(uid).await;
-        let chain = Chain::with_signer(&cfg, signer()).unwrap();
+        let chain = crate::chain::tests::pinned_chain(&cfg, signer()).unwrap();
         let (w, _) = crate::submit::work_of_op(
             Some(1),
             &op_of("UACreateInstance", "gov_router", &v).unwrap(),
@@ -2950,7 +2889,7 @@ pub(crate) mod tests {
             .parse()
             .unwrap();
         let (cfg, _) = bound(uid).await;
-        let chain = Chain::with_signer(&cfg, signer()).unwrap();
+        let chain = crate::chain::tests::pinned_chain(&cfg, signer()).unwrap();
         let (mut sent, mut relayed, mut refused) = (0, 0, 0);
         for (name, o) in v["ops"].as_object().unwrap() {
             for (kind, d) in o["domains"].as_object().unwrap() {
@@ -3178,7 +3117,7 @@ pub(crate) mod tests {
         let d = &v["ops"]["UAPayeeFee"]["domains"]["token"];
         let uid: B256 = d["domain"]["salt"].as_str().unwrap().parse().unwrap();
         let (cfg, _) = bound(uid).await;
-        let chain = Chain::with_signer(&cfg, signer()).unwrap();
+        let chain = crate::chain::tests::pinned_chain(&cfg, signer()).unwrap();
         let (mut w, _) =
             crate::submit::work_of_op(Some(1), &op_of("UAPayeeFee", "token", &v).unwrap(), None)
                 .unwrap();
@@ -3208,7 +3147,7 @@ pub(crate) mod tests {
     async fn a_signature_that_is_not_65_bytes_is_the_contracts() {
         let uid = B256::repeat_byte(0x24);
         let (cfg, seen) = bound(uid).await;
-        let chain = Chain::with_signer(&cfg, signer()).unwrap();
+        let chain = crate::chain::tests::pinned_chain(&cfg, signer()).unwrap();
         let token = Address::repeat_byte(0x31);
         let g = Guard::new(&cfg, Arc::new(RwLock::new(vec![token]))).unwrap();
         let from = Address::repeat_byte(1);
@@ -3269,7 +3208,7 @@ pub(crate) mod tests {
             rpc_urls: vec!["http://127.0.0.1:9".into()],
             ..Default::default()
         };
-        let chain = Chain::with_signer(&cfg, signer()).unwrap();
+        let chain = crate::chain::tests::pinned_chain(&cfg, signer()).unwrap();
         let g = Guard::new(&cfg, Default::default()).unwrap();
         let w = |data: Vec<u8>, entry: bool| Work {
             job_id: Some(1),
@@ -3324,7 +3263,7 @@ pub(crate) mod tests {
             axum::routing::post(move |axum::Json(q): axum::Json<serde_json::Value>| {
                 let (entries, sdom, tdom) = (entries.clone(), sdom.clone(), tdom.clone());
                 async move {
-                    if let Some(b) = block0_of(&q, uid, 22779) {
+                    if let Some(b) = block0_of(&q, 22779) {
                         return axum::Json(
                             serde_json::json!({"jsonrpc": "2.0", "id": q["id"], "result": b}),
                         );
@@ -3443,7 +3382,7 @@ pub(crate) mod tests {
         let tok: Address = r["token"]["address"].as_str().unwrap().parse().unwrap();
         let svc: Address = r["service"]["address"].as_str().unwrap().parse().unwrap();
         let cfg = service_rpc(r, None).await;
-        let chain = Chain::with_signer(&cfg, signer()).unwrap();
+        let chain = crate::chain::tests::pinned_chain(&cfg, signer()).unwrap();
         let g = Guard::new(&cfg, Arc::new(RwLock::new(vec![tok]))).unwrap();
         g.load_services(&chain).await.unwrap();
         let mut w = g.work(&sp_job(r["job"].clone()), None).unwrap();
@@ -3572,7 +3511,7 @@ pub(crate) mod tests {
         let cfg1 = service_rpc(r, Some(one)).await;
         let g1 = Guard::new(&cfg1, Arc::new(RwLock::new(vec![tok]))).unwrap();
         let e = g1
-            .load_services(&Chain::with_signer(&cfg1, signer()).unwrap())
+            .load_services(&crate::chain::tests::pinned_chain(&cfg1, signer()).unwrap())
             .await
             .unwrap_err()
             .to_string();
@@ -4991,7 +4930,7 @@ address),uint8,uint256,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes32,
             "/",
             axum::routing::post(
                 move |axum::Json(r): axum::Json<serde_json::Value>| async move {
-                    if let Some(b) = block0_of(&r, uid, 31337) {
+                    if let Some(b) = block0_of(&r, 31337) {
                         return axum::Json(
                             serde_json::json!({"jsonrpc": "2.0", "id": r["id"], "result": b}),
                         );
@@ -5046,7 +4985,7 @@ address),uint8,uint256,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes32,
             .parse()
             .unwrap();
         let cfg = bound_with_registry(uid, Address::ZERO).await;
-        let chain = Chain::with_signer(&cfg, signer()).unwrap();
+        let chain = crate::chain::tests::pinned_chain(&cfg, signer()).unwrap();
         (
             chain,
             Guard::new(&cfg, Arc::new(RwLock::new(vec![]))).unwrap(),
@@ -5137,7 +5076,7 @@ address),uint8,uint256,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes32,
                 r => panic!("{kind}: {r:?}"),
             }
         }
-        let down = Chain::with_signer(
+        let down = crate::chain::tests::pinned_chain(
             &ChainCfg {
                 evm_chain_number: 31337,
                 rpc_urls: vec!["http://127.0.0.1:9".into()],
@@ -5230,7 +5169,7 @@ address),uint8,uint256,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes32,
             .parse()
             .unwrap();
         let (cfg, seen) = bound(uid).await;
-        let chain = Chain::with_signer(&cfg, signer()).unwrap();
+        let chain = crate::chain::tests::pinned_chain(&cfg, signer()).unwrap();
         for (name, kind, merged) in [
             ("UAUnwrap", "token", true),
             ("UASetPayee", "wallet", true),
@@ -5332,7 +5271,7 @@ address),uint8,uint256,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes32,
         let v = vectors();
         let uid = B256::repeat_byte(0x31);
         let (cfg, _) = bound(uid).await;
-        let chain = Chain::with_signer(&cfg, signer()).unwrap();
+        let chain = crate::chain::tests::pinned_chain(&cfg, signer()).unwrap();
         let (rf, token, router) = (
             Address::repeat_byte(0xf4),
             Address::repeat_byte(0x11),
@@ -5439,7 +5378,7 @@ address),uint8,uint256,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes32,
             .parse()
             .unwrap();
         let (cfg, _) = bound(uid).await;
-        let chain = Chain::with_signer(&cfg, signer()).unwrap();
+        let chain = crate::chain::tests::pinned_chain(&cfg, signer()).unwrap();
         let (w, _) = crate::submit::work_of_op(
             Some(1),
             &op_of("UAGrantRole", "gov_router", &v).unwrap(),
@@ -5472,7 +5411,7 @@ address),uint8,uint256,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes32,
             );
         }
         let (other_uid, _) = bound(B256::repeat_byte(0x77)).await;
-        let unbound = Chain::with_signer(
+        let unbound = crate::chain::tests::pinned_chain(
             &ChainCfg {
                 chain_uid: Some(uid),
                 ..other_uid
@@ -5706,7 +5645,7 @@ address),uint8,uint256,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes32,
                 let (answer, g) = (answer.clone(), g.clone());
                 async move {
                     // scaas-rpc T13 point 6 (fixture correction): chain 7's identity, not counted
-                    if let Some(b) = block0_of(&r, B256::ZERO, 7) {
+                    if let Some(b) = block0_of(&r, 7) {
                         return axum::Json(
                             serde_json::json!({"jsonrpc": "2.0", "id": r["id"], "result": b}),
                         );
@@ -5740,9 +5679,15 @@ address),uint8,uint256,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes32,
             let cfg = ChainCfg {
                 evm_chain_number: 7,
                 rpc_urls: vec![url.into()],
+                // vector-pinned fixture: no block 0, the chain by its checkpoint and this pin (NET-ALL-22)
+                chain_uid: Some(B256::repeat_byte(7)),
                 ..Default::default()
             };
-            Chain::with_signer(&cfg, alloy::signers::local::PrivateKeySigner::random()).unwrap()
+            crate::chain::tests::pinned_chain(
+                &cfg,
+                alloy::signers::local::PrivateKeySigner::random(),
+            )
+            .unwrap()
         };
         let (to, data) = (
             Address::repeat_byte(0xd0),
@@ -6021,7 +5966,7 @@ address),uint8,uint256,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes32,
         );
         let (cfg, reads) =
             factory_rpc(uid, factory, vec![(vault, 4, 1), (chat, 3, 1), (v0, 4, 0)]).await;
-        let chain = Chain::with_signer(&cfg, signer()).unwrap();
+        let chain = crate::chain::tests::pinned_chain(&cfg, signer()).unwrap();
         let work = |entry: &str, to: Address| {
             crate::submit::work_of_op(Some(1), &typed::testkit::pqvault_op(entry, to), None)
                 .unwrap()
@@ -6283,7 +6228,7 @@ address),uint8,uint256,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes32,
             axum::routing::post(move |axum::Json(q): axum::Json<serde_json::Value>| {
                 let (instances, r2) = (instances.clone(), r2.clone());
                 async move {
-                    if let Some(b) = block0_of(&q, uid, 31337) {
+                    if let Some(b) = block0_of(&q, 31337) {
                         return axum::Json(
                             serde_json::json!({"jsonrpc": "2.0", "id": q["id"], "result": b}),
                         );
@@ -6399,7 +6344,7 @@ address),uint8,uint256,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes32,
         );
         let (cfg, reads) =
             factory_rpc(uid, factory, vec![(chat, 3, 1), (v0, 3, 0), (c4, 4, 1)]).await;
-        let chain = Chain::with_signer(&cfg, signer()).unwrap();
+        let chain = crate::chain::tests::pinned_chain(&cfg, signer()).unwrap();
         let open = |c: &ChainCfg| {
             Guard::new(
                 &with_param(c, "relay_unsigned_pqchat", toml::Value::Boolean(true)),
@@ -6552,7 +6497,7 @@ address),uint8,uint256,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes32,
             Address::repeat_byte(0xb0),
         );
         let (cfg, reads) = factory_rpc(uid, factory, vec![(chat, 3, 1)]).await;
-        let chain = Chain::with_signer(&cfg, signer()).unwrap();
+        let chain = crate::chain::tests::pinned_chain(&cfg, signer()).unwrap();
         let work = |entry: &str| {
             crate::submit::work_of_op(Some(1), &typed::testkit::pqchat_op(entry, chat), None)
                 .unwrap()
@@ -6734,7 +6679,7 @@ address),uint8,uint256,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes32,
             axum::routing::post(move |axum::Json(r): axum::Json<serde_json::Value>| {
                 let f = f.clone();
                 async move {
-                    if let Some(b) = block0_of(&r, uid, 31337) {
+                    if let Some(b) = block0_of(&r, 31337) {
                         return axum::Json(
                             serde_json::json!({"jsonrpc": "2.0", "id": r["id"], "result": b}),
                         );
@@ -6834,7 +6779,7 @@ address),uint8,uint256,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes32,
         };
         (
             Guard::new(&cfg, Default::default()).unwrap(),
-            Chain::with_signer(&cfg, signer()).unwrap(),
+            crate::chain::tests::pinned_chain(&cfg, signer()).unwrap(),
         )
     }
 
@@ -7170,7 +7115,7 @@ address),uint8,uint256,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes32,
             axum::routing::post(move |axum::Json(q): axum::Json<serde_json::Value>| {
                 let st = st.clone();
                 async move {
-                    if let Some(b) = block0_of(&q, uid, 31337) {
+                    if let Some(b) = block0_of(&q, 31337) {
                         return axum::Json(
                             serde_json::json!({"jsonrpc": "2.0", "id": q["id"], "result": b}),
                         );
@@ -7288,7 +7233,7 @@ address),uint8,uint256,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes32,
             chain_uid: Some(uid),
             ..Default::default()
         };
-        let chain = Chain::with_signer(&cfg, signer()).unwrap();
+        let chain = crate::chain::tests::pinned_chain(&cfg, signer()).unwrap();
         let with_code = |c: &ChainCfg, at: Address| {
             let mut g = Guard::new(c, Default::default()).unwrap();
             g.chatstore_code_hash = alloy::primitives::keccak256(&code);
@@ -7410,7 +7355,7 @@ address),uint8,uint256,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes32,
             "relay_unsigned_pqchat",
             toml::Value::Boolean(true),
         );
-        let chain = Chain::with_signer(&cfg, signer()).unwrap();
+        let chain = crate::chain::tests::pinned_chain(&cfg, signer()).unwrap();
         let mut g = Guard::new(&cfg, Default::default()).unwrap();
         g.chatstore_code_hash = alloy::primitives::keccak256(&code);
         g.chatstore_address = store;
@@ -7490,7 +7435,7 @@ address),uint8,uint256,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes32,
             "relay_fee",
             toml::Value::Table(router),
         );
-        let chain = Chain::with_signer(&cfg, signer()).unwrap();
+        let chain = crate::chain::tests::pinned_chain(&cfg, signer()).unwrap();
         let mut g = Guard::new(&cfg, Arc::new(RwLock::new(vec![token]))).unwrap();
         g.chatstore_code_hash = alloy::primitives::keccak256(&code);
         g.chatstore_address = store;

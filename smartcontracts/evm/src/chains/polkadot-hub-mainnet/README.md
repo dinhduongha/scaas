@@ -1,7 +1,7 @@
 # Polkadot Hub (`polkadot-hub-mainnet`)
 
-Public EVM mainnet. Row `polkadot-hub-mainnet` of [`chain-uids.json`](../../../chain-uids.json): chain id **420420419**, chain_uid
-`0x68d56f15f85d3136970ec16946040bc1752654e906147f7e43e9d539d7c3de2f`, network `mainnet`. A chain is (chainId, chain_uid) (NET-ALL-22). The EVM side (pallet-revive on REVM, `eth-rpc`, accounts as mapped H160) carries SCaaS; the Substrate side (sr25519, `System.Account`) is the chain-support Native column, read by the SDK (T41.dot). NET-EVM-17.
+Public EVM mainnet. Row `polkadot-hub-mainnet` of [`chain-uids.json`](../../../chain-uids.json): chain id **420420419**, genesis hash
+`0x68d56f15f85d3136970ec16946040bc1752654e906147f7e43e9d539d7c3de2f`, chain_uid `0xca7cf6455163868baabbdded649e1fe4879dca083b40b148a184ef0729782c89` (derived, NET-ALL-22), network `mainnet`. The EVM side (pallet-revive on REVM, `eth-rpc`, accounts as mapped H160) carries SCaaS; the Substrate side (sr25519, `System.Account`) is the chain-support Native column, read by the SDK (T41.dot). NET-EVM-17.
 
 **EVM tier** ([NET-EVM-20](../../../../../docs/networks/evm.md#NET-EVM-20), owner 2026-11-26): *Tier 3: not yet eligible.* REVM's hard 24,576-B runtime cap with no plan to raise it; its gas is no Ethereum gas.
 

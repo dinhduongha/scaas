@@ -169,11 +169,11 @@ impl Fx {
     }
 
     fn recipient(&self) -> Option<[u8; 16]> {
-        check_recipient(&self.seed_t, &self.credit())
+        check_recipient(&self.seed_t, &self.credit()).expect("the check ran")
     }
 
     fn auditor(&self) -> Ao {
-        check_auditor(&self.seed_a, &self.credit())
+        check_auditor(&self.seed_a, &self.credit()).expect("the check ran")
     }
 }
 
@@ -301,7 +301,7 @@ fn holder_check_cases(f: Fx) {
 
 fn run_cases(cases: Vec<(&str, Fx, Option<[u8; 96]>)>) {
     for (name, g, key) in cases {
-        let got = check_recipient(&key.unwrap_or(g.seed_t), &g.credit());
+        let got = check_recipient(&key.unwrap_or(g.seed_t), &g.credit()).expect("the check ran");
         assert_eq!(got, None, "{name} (auditor {})", g.aud);
     }
 }
@@ -655,11 +655,11 @@ fn open_kem_seeds_and_restore() {
             &open_kem_seed(&MNEMONIC_SEED, &TO, &CHAIN, None, 0),
             &f.credit()
         ),
-        Some(f.d)
+        Ok(Some(f.d))
     );
-    assert_eq!(check_recipient(&k1, &g.credit()), Some(g.d));
-    assert_eq!(check_recipient(&k1, &f.credit()), None);
-    assert_eq!(check_recipient(&f.seed_t, &g.credit()), None);
+    assert_eq!(check_recipient(&k1, &g.credit()), Ok(Some(g.d)));
+    assert_eq!(check_recipient(&k1, &f.credit()), Ok(None));
+    assert_eq!(check_recipient(&f.seed_t, &g.credit()), Ok(None));
 }
 
 /// Coins: one-way in seed_leg, distinct per role and key.

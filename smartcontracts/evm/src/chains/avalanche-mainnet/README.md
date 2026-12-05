@@ -1,7 +1,7 @@
 # Avalanche C-Chain (`avalanche-mainnet`)
 
-Public EVM mainnet. Row `avalanche-mainnet` of [`chain-uids.json`](../../../chain-uids.json): chain id **43114**, chain_uid
-`0x31ced5b9beb7f8782b014660da0cb18cc409f121f408186886e1ca3e8eeca96b`, network `mainnet`. A chain is (chainId, chain_uid) (NET-ALL-22). **It shares block 0 with Fuji (43113)**: the chain id separates them (NET-ALL-25); NET-EVM-16.
+Public EVM mainnet. Row `avalanche-mainnet` of [`chain-uids.json`](../../../chain-uids.json): chain id **43114**, genesis hash
+`0x31ced5b9beb7f8782b014660da0cb18cc409f121f408186886e1ca3e8eeca96b`, chain_uid `0x9261329375dd8ecbc3a912b310e89532206416d059d2e37b92075175107cb3d6` (derived, NET-ALL-22), network `mainnet`. **It shares block 0 with Fuji (43113)**: their chain ids give them two chain_uid words (NET-ALL-22); NET-EVM-16.
 
 **EVM tier** ([NET-EVM-20](../../../../../docs/networks/evm.md#NET-EVM-20), owner 2026-11-26): Tier 2: deployable once the chain raises its code size. Block 80 M, every kind fits; Cancun, runtime 24,576 B, until its Amsterdam fork.
 

@@ -204,7 +204,7 @@ is imported into the store):
 | <a id="NODE-GEN-08"></a>**NODE-GEN-08** | Nothing is booked before finality. | The indexer delivers only final, quorum-agreed, contiguous ranges ([indexer-feeds.md](indexer-feeds.md)) | **BUILT** |
 | <a id="NODE-GEN-09"></a>**NODE-GEN-09** | Circuit breakers never block indexing, tracking of signed txs, rescues or gap-fillers. | Breakers gate new work only ([NODE-LANE-05](submit-lanes.md#NODE-LANE-05)) | **BUILT** |
 | <a id="NODE-GEN-10"></a>**NODE-GEN-10** | One owner process per store. | Backend lock + fencing epoch checked in every journal transaction ([store.md#backends](store.md#backends)) | **SPECIFIED** |
-| <a id="NODE-GEN-11"></a>**NODE-GEN-11** | Every outer tx the lane pays for is metered, and a subject cannot make the node pay repeatedly. | Breaker meters `fee + value_out + deposits` of every included tx (failures too); one requeue after a billed failure; `max_attempts`; per-subject grief score ([NODE-LANE-13](submit-lanes.md#NODE-LANE-13)–[NODE-LANE-15](submit-lanes.md#NODE-LANE-15)) | EVM metering **BUILT**; rest **SPECIFIED** |
+| <a id="NODE-GEN-11"></a>**NODE-GEN-11** | Every outer tx the lane pays for is metered, and a subject cannot make the node pay repeatedly without a count, except by a spent nonce (its own, or a lost race), which the node bears; only the operator's gas budget, where one is set, bounds that ([NODE-LANE-15](submit-lanes.md#NODE-LANE-15)). | Breaker meters `fee + value_out + deposits` of every included tx (failures too); one requeue after a billed failure; `max_attempts`; per-subject grief score ([NODE-LANE-13](submit-lanes.md#NODE-LANE-13)–[NODE-LANE-15](submit-lanes.md#NODE-LANE-15)) | EVM metering **BUILT**; rest **SPECIFIED** |
 | <a id="NODE-GEN-12"></a>**NODE-GEN-12** | Fields the signed payload carries are read from it, never from job JSON. | `contract`, `valid_until`, `from`, lane, nonce, relayer binding, value/forward floors from the decoded payload; a differing JSON copy ⇒ `422 BAD_PAYLOAD`; unsigned fields may only narrow ([NODE-LANE-16](submit-lanes.md#NODE-LANE-16)) | mesh decoders **BUILT**; job paths **SPECIFIED** |
 | <a id="NODE-GEN-13"></a>**NODE-GEN-13** | No lane sends native value or funds deposits it cannot get back, beyond caps. | `chain.max_value_out` ([NODE-LANE-17](submit-lanes.md#NODE-LANE-17)), deposit rule ([NODE-LANE-18](submit-lanes.md#NODE-LANE-18)) | **SPECIFIED** |
 | <a id="NODE-GEN-14"></a>**NODE-GEN-14** | Mesh and gateway intents are signature-checked before any chain call. | Per-family local verify, `BAD_SIGNATURE` counts against the peer ([NODE-MESH-16](mesh.md#NODE-MESH-16)) | EVM `eoa` **BUILT**; rest **SPECIFIED** |
@@ -364,7 +364,8 @@ Additions for the store-backed rulings (each lands with the change it covers):
   `max_tx_per_payer_hour × max_cost_per_tx`, `SPONSOR_TOO_SHORT`, `sponsor_fallback` booking, `POLICY_INVALID` without
   `fallback_to_namespace`, the `~gateway` UA-registration policy accepted and any other `~gateway` `call` policy
   refused, `DUPLICATE_CALL {uid}`.
-- Chain binding (T-CHAIN at the node, [gateway.md#chain-binding](gateway.md#chain-binding)): genesis hash, registry
+- Chain binding (T-CHAIN at the node, [gateway.md#chain-binding](gateway.md#chain-binding)): genesis hash (BUILT 2026-12-02:
+  the `chain_uid` derived from it and the chain id, [NET-ALL-22](../networks/README.md#NET-ALL-22)), registry
   code or `chainUid()` mismatch holds the chain; two `evm:22779` profiles with different `chain_uid`. A 7702-delegated
   payer's ECDSA signature passes the local check; a delegate (ERC-1271) signature is refused (venue key-only, contract
   `MetaTxBadSignature` in simulation), and a designator payer gets no ERC-1271 gas floor (`guard::gas`, CTR-UA-24).

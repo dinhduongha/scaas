@@ -430,7 +430,9 @@ def book_entry_under_the_chain_key():
         ch = Chain(rel["address"], a["deployedBytecode"]["object"])
         e = run(ch, o)
         b = json.load(open(os.path.join(t, "deployments/local-testnet.json")))
-        assert [b[k] for k in ("key", "chainId", "chainUid", "network")] == ["local-testnet", 31337, UID, "testnet"]
+        # the header's chainUid is the derived word of the chain's block 0 and chain id (NET-ALL-22), not block 0
+        want = ["local-testnet", 31337, d.deploybook.chain_uid(UID, 31337), "testnet"]
+        assert [b[k] for k in ("key", "chainId", "chainUid", "network")] == want, b
         assert b["PqChatStore"] == e and e["address"] == rel["address"].lower() and e["salt"] == "0x" + "00" * 32
         assert e["runtimeCodeHash"] == rel["runtimeCodeHash"] and e["initCodeHash"] == rel["initCodeHash"]
         b["other"] = 1  # a second run keeps the book's other fields

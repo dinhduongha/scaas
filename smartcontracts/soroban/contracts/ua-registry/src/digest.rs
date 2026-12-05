@@ -22,6 +22,7 @@ pub const FROST_BN254: u32 = 0x0113;
 pub const MSIG: u32 = 0x0120;
 pub const MLDSA44: u32 = 0x0130;
 pub const MLDSA65: u32 = 0x0131;
+pub const MLDSA87: u32 = 0x0134;
 pub const FNDSA512: u32 = 0x0132;
 pub const SLHDSA128S: u32 = 0x0133;
 pub const ZETHER_BLS12381: u32 = 0x0141;
@@ -53,6 +54,7 @@ fn tag(env: &Env, kind: u32) -> [u8; 32] {
         MSIG => h32("0c74d89236d93351f72ba09e86363f0ce977ca1f492ea24ebf6314231157fdd4"),
         MLDSA44 => h32("e16239d49e9fe951af81c8b23998f020775e322bc4ff6de72e681bb29a02eee0"),
         MLDSA65 => h32("226b3748e9e7f43e6976391a3082716487793bbfa41cbc55b27ecf55ac4a2f27"),
+        MLDSA87 => h32("d809fad6ccf2a3cab3ff8992f7b29f401bc86751b25681a9129604ffdd43f04d"),
         BIP340 => h32("a9489d15dc0a9a471df06d0603e27ab451e040929292380f241b1ec94e4816b6"),
         SCHNORR_BN254 => h32("aa4cca7b3ce7738561d916c1a4d9f0620a02b80e6b336f5bdd7f219f134290c7"),
         SCHNORR_BLS12381 => h32("3cbeaa356151795c08b46a2c07121f484e14b8da9f8c778a7e116de5e93cd38d"),
@@ -84,6 +86,7 @@ pub fn kind_name(env: &Env, kind: u32) -> String {
         0x0016 => "ton-wallet",
         0x0017 => "near-account",
         0x0018 => "algorand-address",
+        0x0019 => "icp-principal",
         0x0100 => "webauthn-p256",
         0x0101 => "p256",
         0x0102 => "ed25519",
@@ -103,8 +106,8 @@ pub fn kind_name(env: &Env, kind: u32) -> String {
         0x0131 => "mldsa65",
         0x0132 => "fndsa512",
         0x0133 => "slhdsa128s",
-        0x0134 => "mldsa87", // CTR-UA-39: named here, refused by `register` until the Soroban round
-        0x0135 => "fndsa1024", // CTR-UA-40: the same
+        0x0134 => "mldsa87",
+        0x0135 => "fndsa1024", // CTR-UA-40: named here, refused by `register` until the Soroban round
         0x0141 => "zether-bls12381",
         0x0142 => "pqz-mlwe",
         _ => panic_with_error!(env, Error::KindUnknown),

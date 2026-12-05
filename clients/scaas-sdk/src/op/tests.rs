@@ -32,7 +32,10 @@ const REPO: &str = "bench hurt jump file august wise shallow faculty impulse spr
 const TOKEN: &str = "0x5ca00000000000000000000000000000000000a1";
 const OTHER: &str = "0x5ca00000000000000000000000000000000000b2";
 const ZERO: &str = "0x0000000000000000000000000000000000000000";
-const UID: &str = "0x6060606060606060606060606060606060606060606060606060606060606060";
+/// The fake chain's `chain_uid`: the word its block 0 and chain id derive (NET-ALL-22), what its gateway announces.
+fn uid() -> String {
+    fake_chain::uid()
+}
 
 fn code<T>(r: Result<T, SdkError>) -> &'static str {
     r.map_or_else(|e| e.code(), |_| "Ok")
@@ -143,7 +146,7 @@ async fn setup_with(
         key: "local".into(),
         family: Family::Evm,
         chain_id: Some(CHAIN_ID),
-        chain_uid: UID.into(),
+        chain_uid: uid(),
         rpc: vec![endpoint(&url)],
         rpc_policy: scaas_rpc::Policy::Failover,
         gateways: gws,
@@ -437,6 +440,34 @@ async fn review_lists_every_named_field_with_its_source() {
         "the id is the typed digest"
     );
     // ponytail: the PQZ half (the plaintext amount and recipient as `Request`) comes with the PQZ entries, plan T16
+}
+
+/// T5a property 2 (CLI-SDK-10's order; core-l0 X-PQZ-1): the read half then the offline build is `prepare`: for the same
+/// chain time and lane nonce it gives the same `Prepared` (id, review, check, lane, expiry), and the build makes no request.
+#[tokio::test(flavor = "multi_thread")]
+async fn read_half_then_build_is_prepare() {
+    let t = setup(1, |_, _| {}).await;
+    let p = prepare(&t, cancel(&t, "token", TOKEN, "5", "0")).await;
+    let d = cancel(&t, "token", TOKEN, "5", "0");
+    let from = super::unhex(d.message["from"].as_str().unwrap()).unwrap();
+    let lane = (
+        d.contract,
+        from.as_slice(),
+        alloy::primitives::U256::from(7),
+        None,
+    );
+    let r = Op::reads(&t.sdk, "local", "token", &d.signer, Some(lane))
+        .await
+        .unwrap();
+    let before = t.chain.lock().unwrap().requests.len();
+    let q = Op::build(&t.sdk, d, None, r, None).unwrap();
+    assert_eq!(t.chain.lock().unwrap().requests.len(), before, "no request");
+    assert_eq!(q.id(), p.id());
+    assert_eq!(q.review(), p.review());
+    assert_eq!(q.t.expect, p.t.expect);
+    assert_eq!(q.t.lane, p.t.lane);
+    assert_eq!(q.expires_at(), p.expires_at());
+    assert!(q.t.verdict.is_none());
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -2261,7 +2292,7 @@ async fn hand_built_gateway_quote_is_checked() {
     );
     assert_eq!(signs(&t), 0);
     assert!(t.chain.lock().unwrap().bodies.is_empty(), "nothing posted");
-    t.chain.lock().unwrap().gw_info["chains"][0]["chain_uid"] = json!(UID);
+    t.chain.lock().unwrap().gw_info["chains"][0]["chain_uid"] = json!(uid());
     assert_eq!(
         code(t.sdk.op().submit(p, by_hand(1)).await),
         "Ok",
@@ -3059,8 +3090,8 @@ async fn operator_transfer_quote_counts_a_derived_holder() {
         m.insert("account".into(), json!(account));
         m.insert("to".into(), json!(native));
         m.insert("amount".into(), json!("5"));
-        m.insert("ref".into(), json!(UID));
-        m.insert("chainUid".into(), json!(UID));
+        m.insert("ref".into(), json!(uid()));
+        m.insert("chainUid".into(), json!(uid()));
         let p = prepare(&t, d).await;
         let q = t
             .sdk
@@ -3187,7 +3218,7 @@ async fn signed_gas_is_held_to_the_block_limit() {
 #[tokio::test(flavor = "multi_thread")]
 async fn resend_as_self_relay_takes_the_rows_own_figure() {
     let more = gas::with_margin(64 * 128);
-    let g1 = json!({"x0": UID, "x1": UID, "y0": UID, "y1": UID});
+    let g1 = json!({"x0": uid(), "x1": uid(), "y0": uid(), "y1": uid()});
     for higher in [false, true] {
         let t = setup(1, |p, _| {
             // the lane state is part of the key: the fresh lane's row (the transfer's) above the used lane's
@@ -3684,8 +3715,9 @@ async fn bls_multi_register_quote_by_n() {
         .await
         .unwrap();
     sent_txs(&big, 1).await;
-    // T26 B2-3: a chain without a per-transaction cap holds the registration to half its block gas limit, at the quote and at
-    // `register_bls_multi`, before anything is signed; the control above (200 M, a cap of 2^24) sent it
+    // T26 B2-3: a chain without a per-transaction cap holds the registration to 66 % of its block gas limit (owner 2026-12-02,
+    // was half), at the quote and at `register_bls_multi`, before anything is signed; the control above (200 M, a cap of
+    // 2^24) sent it
     let uncapped = setup(0, |p, l| {
         p.registry = Some(REGISTRY.into());
         p.gas_opt_in = vec![gas::REFERENCE.into()];
@@ -3700,8 +3732,16 @@ async fn bls_multi_register_quote_by_n() {
         .quote_register_bls_multi("local".into(), d64.clone(), payer(&uncapped))
         .await
         .unwrap();
-    let half = q.gas_limit * 2 - 2;
-    uncapped.chain.lock().unwrap().block_gas_limit = half;
+    // the smallest block whose 66 % (rounded down) reaches the gas limit quotes it (the control); one below is refused
+    let fits = (q.gas_limit * 100).div_ceil(66);
+    uncapped.chain.lock().unwrap().block_gas_limit = fits;
+    uncapped
+        .sdk
+        .op()
+        .quote_register_bls_multi("local".into(), d64.clone(), payer(&uncapped))
+        .await
+        .unwrap();
+    uncapped.chain.lock().unwrap().block_gas_limit = fits - 1;
     assert_eq!(
         code(
             uncapped

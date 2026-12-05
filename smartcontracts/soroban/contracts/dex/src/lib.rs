@@ -45,6 +45,8 @@ pub enum Error {
     /// An order's `destination` is the DEX itself: it has no withdraw, the proceeds would be stuck (EVM
     /// `ConservationBroken`).
     BadDestination = 11,
+    /// NET-SOR-10: `maker.relayer != taker.relayer`.
+    RelayerMismatch = 12,
 }
 
 #[contracttype]
@@ -278,11 +280,11 @@ impl Dex {
         {
             panic_with_error!(&env, Error::TokenMismatch);
         }
-        // NET-SOR-10: each order's relayer submits it (once when both name the same one).
-        maker.relayer.require_auth();
+        // NET-SOR-10: both orders name the one relayer that submits them.
         if taker.relayer != maker.relayer {
-            taker.relayer.require_auth();
+            panic_with_error!(&env, Error::RelayerMismatch);
         }
+        maker.relayer.require_auth();
         authorize(&env, &maker, &maker_auth);
         authorize(&env, &taker, &taker_auth);
         let now = env.ledger().timestamp();

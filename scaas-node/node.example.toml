@@ -4,6 +4,11 @@
 # scaas-node store restored --config node.toml # MANDATORY after restoring the store from a backup (node stopped)
 # Secrets are NEVER in this file: only where to read them (env var, 0600 file, or encrypted keystore).
 
+# Relay-fee settings per token (NODE-JOB-37) live in a separate fee file, never in this one: see node.fee.example.toml.
+# The path is relative to this file's directory; a named file that cannot be read stops the node (FEE_FILE_MISSING).
+# Unset: no fee table, every relay fee is accepted with no conversion (the built-in rule).
+fee_file = "node.fee.toml"
+
 # Node store (R88/R111): jobs, journal, configuration, audit. One process owns it (lock file <db>.lock); a second
 # scaas-node on the same store refuses to start. The store is the configuration authority (R95): at start the
 # entries below that are absent from the store are imported; present ones are NOT overwritten (a warning says
@@ -83,7 +88,8 @@ mnemonic = { keystore = "/etc/scaas/mnemonic.json", passphrase_env = "SCAAS_KEYS
 
 # PQZ verifier mode (group 3f, NODE-JOB-22 draft). An OFFCHAIN PQZ token accepts a proof when its verifier UA signs a
 # PqzVerdict; the node holds no verifier key and signs nothing. It relays the job's `pqz_verdict`, or asks these endpoints in
-# order (POST <endpoint>/v1/pqz-verdict) when a job carries none. A PQZ verifier (off-chain) is a separately operated trust role
+# order (POST <endpoint>/v1/pqz-verdict) when a job carries none; with none configured such a job waits, queued, to its
+# deadline. A PQZ verifier (off-chain) is a separately operated trust role
 # (e.g. scaas-pqz-verifier), never this node. URLs only, no secret.
 [pqz_verifier]
 endpoints = []                      # e.g. ["https://pqz-verifier.example.org"]
@@ -91,6 +97,7 @@ refuse_shield_when_unserved = false # true: refuse shields into an OFFCHAIN toke
 # timeout_ms = 5000                              # one endpoint's whole request
 # max_response_bytes = 262144                    # a longer answer is no answer
 # valid_margin_secs = 30                         # a verdict expiring sooner than this is not sent
+# stores = []   # SPECIFIED, not built (the node refuses the key at start until it is): asked after `endpoints`, in order: [{ adapter = "http", url = "https://…" }]; names and URLs only, no secret
 
 [[chains]]
 family = "evm"
@@ -100,8 +107,8 @@ lanes = [0, 1, 2, 3]                  # 4 relayer accounts: hold gas only, never
 # private_key = { env = "SCAAS_RELAYER_KEY_SCAAS_TESTNET" }   # alternative: one raw key = one lane
 finality = { mode = "depth", depth = 1, quorum = 1 }
 # dex = "0x..."                                  # SCaaSDex ("scaas_dex" in smartcontracts/evm/deployments/scaas-testnet.json)
-chain_uid = "0x4fae525491c41b2c772f48d7fea006d095a53434d6a70cd22521361a9c601ab2" # block 0 (evm/chain-uids.json):
-# a lane whose RPC block 0 differs never starts (NODE-GW-07)
+chain_uid = "0xe3faa0cd65abc095cd5b5908719593572b79c73ecfaf616b244157287a0d2e19" # derived (evm/chain-uids.json
+# chainUid, NET-ALL-22): a lane whose RPC block 0 does not derive it never starts (NODE-GW-07)
 # account_factory = "0x..."                      # SmartKeyAccountFactory: the only `deploy` call target (unset: refused)
 # token_factory = "0x..."                        # the token factory (OpenFactory): never a call target; its infoOf
 # lists the PqChat instances (class 3, version != 0) that pqchat jobs
@@ -131,13 +138,11 @@ chain_uid = "0x4fae525491c41b2c772f48d7fea006d095a53434d6a70cd22521361a9c601ab2"
 # fee_recipient = "0x..."                        # cold wallet for fees of gateway meta-txs that leave feeRecipient
 # unbound (R84); never a lane key. Unset: the fee goes to the sending lane.
 # tokens = [{ address = "0x...", decimals = 6 }] # registered tokens, imported into the store (R95, MESH R86)
-# params = { relay_fee = { router = "0x...", min_amount = 1, min_wei_value = { "0x<token>" = "100000000000" } } }
+# params = { relay_fee = { router = "0x...", relay_bound_payee = false } }
 #                                                # RelayFeeRouter ("relay_fee_router" in deployments/<key>.json; one CREATE2
-#                                                # address on every chain, new with the ua*/mtx* merge); min_wei_value:
-#                                                # wei per token base unit (or "<wei>/<10^k>" per 10^k units), the floor
-#                                                # price a relay fee must reach the quote at (gas limit x 2 x first max fee
-#                                                # per gas); required for a UA payer (relay). Rollups: l1_fee = "op-stack"
-#                                                # adds GasPriceOracle.getL1Fee (Base, Celo)
+#                                                # address on every chain, new with the ua*/mtx* merge). Each fee token's
+#                                                # rate (wei per base unit) and switches: the fee file. Rollups:
+#                                                # l1_fee = "op-stack" adds GasPriceOracle.getL1Fee to the quote (Base, Celo)
 #                                                # relay_unsigned_pqchat = true in the same params: relay PqChat's
 #                                                # unsigned storeMessage / addWraps at the lane's own gas (the operator's
 #                                                # lane policy); default false: only as a relay fee's call, else
@@ -182,40 +187,40 @@ breaker = { spike_ratio = 3.0, gas_budget_per_hour = "50000000000000000", min_re
 # providers (two independent ones at least, NET-EVM-19); finality is each chain profile's: `tag` (the `finalized` block) where the chain serves it.
 # Ethereum Classic is dropped (owner 2026-11-22, decisions CLI-SDK-32: no finalized block): no rows. On OP, Arbitrum, Base mainnet and Celo the owner
 # disabled mldsa44, mldsa65, mldsa87 and PQZ (their largest transactions are above the chain's limit; each chain profile's README).
-# [[chains]] # ethereum-mainnet: family = "evm", evm_chain_number = 1, chain_uid = "0xd4e56740f876aef8c010b86a40d5f56745a118d0906a34e69aec8c0db1cb8fa3",
+# [[chains]] # ethereum-mainnet: family = "evm", evm_chain_number = 1, chain_uid = "0x30ef9194d58ca45f21ebd08da34a1da098dc84ed0c04848941baece35585c053",
 #   finality = { mode = "tag", quorum = 2 }
-# [[chains]] # ethereum-testnet: family = "evm", evm_chain_number = 11155111, chain_uid = "0x25a5cc106eea7138acab33231d7160d69cb777ee0c2c553fcddf5138993e6dd9",
+# [[chains]] # ethereum-testnet: family = "evm", evm_chain_number = 11155111, chain_uid = "0x5bf8e4692b2facb0e46d8be6e0cd44d0de091de5402a0dc25df5891286bd1198",
 #   finality = { mode = "tag", quorum = 2 }
-# [[chains]] # op-mainnet: family = "evm", evm_chain_number = 10, chain_uid = "0x7ca38a1916c42007829c55e69d3e9a73265554b586a499015373241b8a3fa48b",
+# [[chains]] # op-mainnet: family = "evm", evm_chain_number = 10, chain_uid = "0x81a6052b620c454739d1b56e9e4fe9c429c5e76a2cc89d672bb62a6e39d90720",
 #   finality = { mode = "tag", quorum = 2 }, params = { l1_fee = "op-stack" }
-# [[chains]] # op-testnet: family = "evm", evm_chain_number = 11155420, chain_uid = "0x102de6ffb001480cc9b8b548fd05c34cd4f46ae4aa91759393db90ea0409887d",
+# [[chains]] # op-testnet: family = "evm", evm_chain_number = 11155420, chain_uid = "0x07d002d53ea41a1f9bfd3267bdbd45df3b27b72fc547681296a27900eb7ae9a8",
 #   finality = { mode = "tag", quorum = 2 }, params = { l1_fee = "op-stack" }
-# [[chains]] # arbitrum-mainnet: family = "evm", evm_chain_number = 42161, chain_uid = "0x7ee576b35482195fc49205cec9af72ce14f003b9ae69f6ba0faef4514be8b442",
+# [[chains]] # arbitrum-mainnet: family = "evm", evm_chain_number = 42161, chain_uid = "0xa58e74ad64fd8a60f6f4e4cb4bb5dd6217e4426f06f2174f2ed6dd4504fdf2aa",
 #   finality = { mode = "tag", quorum = 2 }
-# [[chains]] # arbitrum-testnet: family = "evm", evm_chain_number = 421614, chain_uid = "0x77194da4010e549a7028a9c3c51c3e277823be6ac7d138d0bb8a70197b5c004c",
+# [[chains]] # arbitrum-testnet: family = "evm", evm_chain_number = 421614, chain_uid = "0xcbd6bf738500ae96a9d80d3103ce60799049ea66ceed469350d28e27e6e2d48f",
 #   finality = { mode = "tag", quorum = 2 }
-# [[chains]] # linea-mainnet: family = "evm", evm_chain_number = 59144, chain_uid = "0xb6762a65689107b2326364aefc18f94cda413209fab35c00d4af51eaa20ffbc6",
+# [[chains]] # linea-mainnet: family = "evm", evm_chain_number = 59144, chain_uid = "0xfddbd90e55b1506df8a00bdb10da4083f9e42cceffcbcbd64e0682764e83fe89",
 #   finality = { mode = "tag", quorum = 2 }
-# [[chains]] # linea-testnet: family = "evm", evm_chain_number = 59141, chain_uid = "0x65a64c825d7c13ce1bf077801d0b6b2a89853e19e4a89a5433d7d85d2102a20b",
+# [[chains]] # linea-testnet: family = "evm", evm_chain_number = 59141, chain_uid = "0x638977949f9d2ed4f0cfb1ea7ec168fd7b25662a4d7e27155c15a000765f5c9c",
 #   finality = { mode = "tag", quorum = 2 }
 
 # ---- chains-arweave plan T2 and T11 chain profiles, `draft` (smartcontracts/evm/src/chains/<key>/): no SCaaS set deploys there
 # before NET-EVM-06 holds (Avalanche is Cancun; Hub and Moonbeam cap runtime code at 24,576 B). Avalanche shares one block 0
-# between C-Chain and Fuji (the chain id separates them, NET-ALL-25). Hub's eth-rpc serves no block 0: each rpc endpoint needs a
+# between C-Chain and Fuji (the chain id gives each its own chain_uid, NET-ALL-22). Hub's eth-rpc serves no block 0: each rpc endpoint needs a
 # checkpoint (CLI-RPC-03), and Hub gas is no Ethereum gas (max_gas_per_tx waits for the Paseo measurement, chains-arweave T13).
 # Westend Hub is dropped (owner 2026-11-22, decisions ARCH-POS-20). Fuji disables mldsa44, mldsa65, mldsa87 and PQZ (its 32 M
 # block); Moonbeam's pinned reads are not trusted (chain-profile.json pinnedReads false).
-# [[chains]] # avalanche-mainnet: family = "evm", evm_chain_number = 43114, chain_uid = "0x31ced5b9beb7f8782b014660da0cb18cc409f121f408186886e1ca3e8eeca96b",
+# [[chains]] # avalanche-mainnet: family = "evm", evm_chain_number = 43114, chain_uid = "0x9261329375dd8ecbc3a912b310e89532206416d059d2e37b92075175107cb3d6",
 #   finality = { mode = "tag", quorum = 2 }
-# [[chains]] # avalanche-testnet: family = "evm", evm_chain_number = 43113, chain_uid = "0x31ced5b9beb7f8782b014660da0cb18cc409f121f408186886e1ca3e8eeca96b",
+# [[chains]] # avalanche-testnet: family = "evm", evm_chain_number = 43113, chain_uid = "0x05b515df27b633c6beb724dc853eb6e8e8fcc92a0651acd384035ad3573056d5",
 #   finality = { mode = "tag", quorum = 2 }
-# [[chains]] # polkadot-hub-mainnet: family = "evm", evm_chain_number = 420420419, chain_uid = "0x68d56f15f85d3136970ec16946040bc1752654e906147f7e43e9d539d7c3de2f",
+# [[chains]] # polkadot-hub-mainnet: family = "evm", evm_chain_number = 420420419, chain_uid = "0xca7cf6455163868baabbdded649e1fe4879dca083b40b148a184ef0729782c89",
 #   finality = { mode = "tag", quorum = 2 }
-# [[chains]] # polkadot-hub-testnet: family = "evm", evm_chain_number = 420420417, chain_uid = "0xd6eec26135305a8ad257a20d003357284c8aa03d0bdb2b357ab0a22371e11ef2",
+# [[chains]] # polkadot-hub-testnet: family = "evm", evm_chain_number = 420420417, chain_uid = "0x9fa2ac1e0a67c5e8bc7f1cc79515737f3927248084d3670de1aa8b7146b901b8",
 #   finality = { mode = "tag", quorum = 2 }
-# [[chains]] # moonbeam-mainnet: family = "evm", evm_chain_number = 1284, chain_uid = "0x7e6b3bbed86828a558271c9c9f62354b1d8b5aa15ff85fd6f1e7cbe9af9dde7e",
+# [[chains]] # moonbeam-mainnet: family = "evm", evm_chain_number = 1284, chain_uid = "0x635df6bde0f57e5a1e54ee3a43722d815028f32c27b5ac53049727e2b16d3647",
 #   finality = { mode = "tag", quorum = 2 }
-# [[chains]] # moonbeam-testnet: family = "evm", evm_chain_number = 1287, chain_uid = "0x33638dde636f9264b6472b9d976d58e757fe88badac53f204f3f530ecc5aacfa",
+# [[chains]] # moonbeam-testnet: family = "evm", evm_chain_number = 1287, chain_uid = "0x6485cbadf122b1e07d0f338ed0d764edaac7f1ae861b44413a9d7f6f1e6a524a",
 #   finality = { mode = "tag", quorum = 2 }
 
 # ---- Other network families (R58): one [[chains]] each; delete the ones you do not run. ----
@@ -231,7 +236,7 @@ lanes = [0, 1]                               # ECDSA accounts (HIP-583 alias): f
 finality = { mode = "instant", quorum = 1 }  # aBFT: a record file is final
 max_gas_per_tx = 3000000
 max_fee_cap_gwei = 2000                      # fixed fee schedule: testnet eth_gasPrice ~870 gwei-equivalent
-# chain_uid = "0x5699954170cc8177692691d15368cad54f1e7a90c9e16b782f989de1b8d19358"  # DERIVED (chain-uids.json):
+# chain_uid = "0x4296f8ea0ed13f59b167d3edbae6be041ea3e27b8d0cf25a4da216ee36afcbdb"  # chainUid (chain-uids.json, NET-ALL-22):
 # confirm on the relay first; an RPC error on block 0 keeps the lane stopped
 
 [[chains]] # Cosmos SDK + CosmWasm
@@ -257,7 +262,7 @@ finality = { mode = "instant", quorum = 1 }        # SCP: a closed ledger is fin
 # max_resource_fee_per_job (stroops; required above 0 on a chain whose lanes run): the most resource fee, margin included, any job
 # may declare, a restore too; over it RESOURCE_FEE_OVER_CAP, dead, nothing sent. The largest success measured needs about 11.45 XLM.
 # dex = "C…": the SCaaS DEX whose settle / ua_cancel ua_metatx jobs this node serves (absent = none).
-# relay_fee = { router = "C…", min_amount = N }: the relay-fee router (deploy.sh soroban <net> relay_fee); its
+# relay_fee = { router = "C…" }: the relay-fee router (deploy.sh soroban <net> relay_fee); its
 # executor is read once from router.executor() and refused as a payee like the router.
 # mandates = ["C…", …]: the mandates a signed_op may call. A signed_op runs only on these, tokens, dex and the router, never on
 # ua_registry (CALL_TARGET_REFUSED).
@@ -340,16 +345,16 @@ lanes = [0, 1]                                           # implicit accounts (64
 finality = { mode = "instant", quorum = 1 }              # the adapter reads `final` blocks only
 # tokens: the SCaaS token accounts; at start each must exist with code and no access key (else the chain is halted),
 # carry this network, and have every lane registered (`storage_deposit`). dex: the escrow DEX (its `matched` joins
-# trade legs). relay_fee: the escrow router and its executor (both keyless; `router.executor()` must match),
-# min_yocto_value = yoctoNEAR per base unit of each fee token (decimal string): a fee must cover gas × the node's
-# gas price + the transaction's action fees + the deposits the job attaches (+ one relay_timeout for a router job).
+# trade legs). relay_fee: the escrow router and its executor (both keyless; `router.executor()` must match). A token
+# whose fee-file rule converts (rate = yoctoNEAR per base unit): a fee must cover gas × the node's gas price + the
+# transaction's action fees + the deposits the job attaches (+ one relay_timeout for a router job).
 # Router targets: the tokens and the DEX (their call is checked first), plus `targets = { "<account>" = ["method", …] }`
 # the operator vouches for (only those methods). Every job's payment, a target / wrapped op, a mandate's expiry and DEX
 # orders must stay valid >= 120 s. target_gas / target_deposit of a token or DEX target are set by the node.
 # A view stopped by the RPC's max_gas_burnt_view is retried, never fatal. max_deposit_per_job (yoctoNEAR, a decimal string,
 # default 1 NEAR) caps what one job attaches, whichever endpoint's check reported it (CLI-RPC-05): above it a job waits.
 tokens = [{ address = "token.test.near", decimals = 6 }]
-params = { max_deposit_per_job = "1000000000000000000000000", dex = "dex.test.near", relay_fee = { router = "relayfee.test.near", executor = "relayexec.test.near", min_amount = 1, min_yocto_value = { "token.test.near" = "1000000000000000000" } } }
+params = { max_deposit_per_job = "1000000000000000000000000", dex = "dex.test.near", relay_fee = { router = "relayfee.test.near", executor = "relayexec.test.near" } }
 
 [[chains]] # Algorand (the repo's localnet; no public network yet)
 family = "algorand"
@@ -363,12 +368,12 @@ finality = { mode = "instant", quorum = 1 } # one-round finality: a block is fin
 # (else the chain is halted), each token's and the mandate's account_app and the DEX's router_app must match, the
 # router's executor (rebuilt from its salt) must equal executor() and be off-curve, and every lane must hold its
 # minimum balance. Each job is one atomic group checked by algod simulate (the exact group); the node sets every MBR
-# payment and the pooled fee itself and adds bare budget calls for the resources simulate reports. relay_fee:
-# min_microalgo_value = µALGO per base unit of each fee token: a fee that is the node's must cover the group's fee + its
-# MBR payments. Router targets: the tokens', account app's, mandate's and DEX's relayable entries, plus `targets =
+# payment and the pooled fee itself and adds bare budget calls for the resources simulate reports. A token whose
+# fee-file rule converts (rate = µALGO per base unit): a fee that is the node's must cover the group's fee + its MBR
+# payments. Router targets: the tokens', account app's, mandate's and DEX's relayable entries, plus `targets =
 # { "<app id>" = ["method(args)ret", …] }` the operator vouches for (only those methods). Every job's payment, a target
 # op, a mandate's expiry and DEX orders must stay valid >= 120 s. A pay-meta `meta` is at most 507 B (the log limit).
 # max_min_fee (µALGO, default 10000) and max_fee_per_byte (µALGO, default 100) cap algod's min-fee and fee, whichever
 # endpoint quoted them (CLI-RPC-05): above either a job waits.
 tokens = [{ address = "1001", decimals = 6 }]
-params = { max_min_fee = 10000, max_fee_per_byte = 100, account_app = 1004, mandate_app = 1005, dex_app = 1006, relayfee_app = 1002, relay_fee = { min_amount = 1, min_microalgo_value = { "1001" = 1000 } } }
+params = { max_min_fee = 10000, max_fee_per_byte = 100, account_app = 1004, mandate_app = 1005, dex_app = 1006, relayfee_app = 1002 }

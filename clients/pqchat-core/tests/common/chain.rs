@@ -70,6 +70,17 @@ pub fn cast(args: &[&str]) -> String {
     String::from_utf8(out.stdout).unwrap().trim().to_string()
 }
 
+/// The chain's `chain_uid` at `rpc` (NET-ALL-22): the word its block 0 hash and chain id derive.
+pub fn chain_uid_at(rpc: &str) -> String {
+    let g = cast(&["block", "0", "--field", "hash", "--rpc-url", rpc]);
+    let id: u64 = cast(&["chain-id", "--rpc-url", rpc]).parse().unwrap();
+    let g: [u8; 32] = alloy::hex::decode(g.trim_start_matches("0x"))
+        .unwrap()
+        .try_into()
+        .unwrap();
+    format!("0x{}", alloy::hex::encode(scaas_ua::chain_uid(&g, id)))
+}
+
 /// The genesis timestamp of both anvils (one genesis, one chain uid).
 const GENESIS: &str = "1767225600";
 
@@ -419,7 +430,7 @@ pub async fn local_with_extra(
         addr("token_factory"),
         addr("pqchat_instance"),
     );
-    let uid = cast(&["block", "0", "--field", "hash", "--rpc-url", &rpc]);
+    let uid = chain_uid_at(&rpc); // the derived word (NET-ALL-22)
     let holder = scaas_ua::wallet::Wallet::from_mnemonic(REPO, "")
         .unwrap()
         .native_key(scaas_ua::wallet::Network::Evm, 0, None)
@@ -460,7 +471,7 @@ pub async fn local_with_extra(
     let (anvil, rpc) = start(port, &["--enable-tx-gas-limit", "--load-state", &st]).await;
     let _ = std::fs::remove_dir_all(&dir);
     assert_eq!(
-        cast(&["block", "0", "--field", "hash", "--rpc-url", &rpc]),
+        chain_uid_at(&rpc),
         uid,
         "the reloaded chain has another genesis"
     );
@@ -702,7 +713,7 @@ async fn on_node(
         addr("token_factory"),
         addr("pqchat_instance"),
     );
-    let uid = cast(&["block", "0", "--field", "hash", "--rpc-url", &rpc]);
+    let uid = chain_uid_at(&rpc); // the derived word (NET-ALL-22)
     let funder =
         std::env::var("PQCHAT_CHAIN_FUNDER").expect("PQCHAT_CHAIN_FUNDER with PQCHAT_CHAIN_RPC");
     let holder = scaas_ua::wallet::Wallet::from_mnemonic(REPO, "")

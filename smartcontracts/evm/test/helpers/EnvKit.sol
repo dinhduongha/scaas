@@ -108,9 +108,11 @@ library EnvKit {
     /// @dev EIP-2935's history contract (forge runs it at Amsterdam): its ring buffer keeps block `n` at slot `n % 8191`.
     address internal constant HISTORY = 0x0000F90827F1C53a10cb7A02335B175320002935;
 
-    /// @dev This chain's genesis hash `uid`, as `BLOCKHASH(0)` answers it (within 256 blocks) and as EIP-2935 does.
-    function genesis(bytes32 uid) internal {
-        if (block.number >= 1 && block.number <= 256) vm.setBlockhash(0, uid);
-        if (HISTORY.code.length != 0) vm.store(HISTORY, bytes32(0), uid);
+    /// @dev The chain of the fixed word `uid` (a test word with no genesis preimage, NET-ALL-22): neither `BLOCKHASH(0)`
+    ///      nor EIP-2935 answers for block 0, so `configureChain` has nothing to compare and takes `uid` (chain-uid-derived
+    ///      spec §4). The provable path: `test/v2/ChainNeutralFactory.t.sol`, `DeployHarness.deployOnGenesis`.
+    function genesis(bytes32) internal {
+        if (block.number >= 1 && block.number <= 256) vm.setBlockhash(0, bytes32(0));
+        if (HISTORY.code.length != 0) vm.store(HISTORY, bytes32(0), bytes32(0));
     }
 }

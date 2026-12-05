@@ -469,7 +469,6 @@ impl Node {
             .collect();
         let mut rf = toml::Table::new();
         rf.insert("router".into(), st.router.clone().into());
-        rf.insert("min_amount".into(), 1.into());
         cfg.params.insert("relay_fee".into(), rf.into());
         cfg.params.insert("dex".into(), st.dex.clone().into());
         cfg.params

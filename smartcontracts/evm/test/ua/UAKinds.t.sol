@@ -58,7 +58,7 @@ contract UAKindsTest is Test {
     function test_kindTable() public view {
         string memory j = _k();
         uint256 n = _count(j, "kinds");
-        assertEq(n, 34); // + mldsa87 (CTR-UA-39), fndsa1024 (CTR-UA-40), bls12381-multi (0x0121, spec 2026-11-19)
+        assertEq(n, 35); // + mldsa87 (CTR-UA-39), fndsa1024 (CTR-UA-40), bls12381-multi (0x0121, spec 2026-11-19), icp-principal (0x0019)
         for (uint256 i; i < n; ++i) {
             uint16 kind = uint16(vm.parseJsonUint(j, _at("kinds", i, "kind")));
             bool native = vm.parseJsonBool(j, _at("kinds", i, "native"));
@@ -79,11 +79,10 @@ contract UAKindsTest is Test {
         }
     }
 
-    /// near-algorand T2 (spec §3.3, §4.3, §8): the two native kinds, 32-byte ids, no member kind; 0x0019 unknown.
+    /// near-algorand T2 (spec §3.3, §4.3, §8): the two native kinds, 32-byte ids, no member kind.
     function test_nearAlgorandNatives() public {
         assertTrue(UAKinds.isNative(0x0017));
         assertTrue(UAKinds.isNative(0x0018));
-        assertFalse(UAKinds.isNative(0x0019));
         assertEq(UAKinds.name(0x0017), "near-account");
         assertEq(UAKinds.name(0x0018), "algorand-address");
         assertFalse(UAKinds.isMember(0x0017, true));
@@ -93,8 +92,28 @@ contract UAKindsTest is Test {
         h.validate(0x0017, new bytes(32), false);
         vm.expectRevert(abi.encodeWithSelector(UAKinds.UAKindNotDerived.selector, uint16(0x0018)));
         h.validate(0x0018, new bytes(32), false);
-        vm.expectRevert(abi.encodeWithSelector(UAKinds.UAKindUnknown.selector, uint16(0x0019)));
+    }
+
+    /// ICP T1 (NET-ICP-05, NET-ICP-20, Q7): the native kind `icp-principal` 0x0019, the last of the native range; no member kind on
+    /// EVM (the caller of an ICP entry is not an EVM account); 0x001a unknown.
+    function test_icpPrincipalNative() public {
+        assertTrue(UAKinds.isNative(0x0019));
+        assertFalse(UAKinds.isNative(0x001a));
+        assertFalse(UAKinds.isNative(0x000f));
+        assertEq(UAKinds.name(0x0019), "icp-principal");
+        assertFalse(UAKinds.isMember(0x0019, false));
+        assertFalse(UAKinds.isMember(0x0019, true));
+        assertFalse(UAKinds.isDerived(0x0019));
+        vm.expectRevert(abi.encodeWithSelector(UAKinds.UAKindNotDerived.selector, uint16(0x0019)));
         h.validate(0x0019, new bytes(32), false);
+        vm.expectRevert(abi.encodeWithSelector(UAKinds.UAKindUnknown.selector, uint16(0x001a)));
+        h.validate(0x001a, new bytes(32), false);
+        vm.expectRevert(abi.encodeWithSelector(UAKinds.UAKindUnknown.selector, uint16(0x001a)));
+        this.nameOf(0x001a);
+    }
+
+    function nameOf(uint16 kind) external pure returns (string memory) {
+        return UAKinds.name(kind);
     }
 
     function test_groupsPurposesConstants() public view {

@@ -555,7 +555,17 @@ fn ours(m: &MetaRef, to: Address, relayer: Address, lane: Address) -> bool {
     relayer == lane || (m.token != to && relayer == to)
 }
 
+#[cfg(test)]
+thread_local! {
+    /// A test's pinned clock for [`now`] (a deadline boundary, cx B-2); `None`: the system clock.
+    pub(crate) static CLOCK: std::cell::Cell<Option<u64>> = const { std::cell::Cell::new(None) };
+}
+
 pub fn now() -> u64 {
+    #[cfg(test)]
+    if let Some(t) = CLOCK.with(|c| c.get()) {
+        return t;
+    }
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map(|d| d.as_secs())
@@ -587,6 +597,9 @@ pub struct Submitter {
     /// A-2 of the TreeKEM T4-T9 review: tree commit jobs tracked after a restart, never re-signed from their payload (their
     /// transaction may be a part of the set): their receipt or gap-fill puts them back in the queue, never a verdict.
     tree_orphans: std::collections::HashSet<i64>,
+    /// cx B-1 (NODE-JOB-22): PQZ debits tracked after a restart without a verdict to re-sign with, and the verdict's reason:
+    /// the gap-fill winning their lane nonce leaves the subject's nonce unused, so they go back in the queue, never `dead`.
+    pqz_orphans: HashMap<i64, String>,
 }
 
 impl Submitter {
@@ -618,8 +631,10 @@ impl Submitter {
                 Some(node_id.clone()),
             )
             .await?;
-        // NODE-GW-07: a lane of a chain whose block 0 is not the configured chain_uid never starts.
+        // NODE-GW-07: a lane of a chain whose block 0 does not derive the configured chain_uid (NET-ALL-22) never starts.
         let uid = chain.uid().await?;
+        // NET-ALL-25 over the resolved word: an `evm` lane starts here, never through an adapter's `start_check` (review E-1)
+        crate::config::check_resolved_pair(&cfg.chain_key(), cfg.evm_chain_number, uid)?;
         let pending = chain.pending_nonce().await?;
         let jobs: Vec<Inflight> = nc
             .inflight
@@ -667,6 +682,7 @@ impl Submitter {
             journal,
             cap_waits: HashMap::new(),
             tree_orphans: Default::default(),
+            pqz_orphans: HashMap::new(),
         };
         for n in &p.gap_fill {
             me.gap_fill(*n).await?;
@@ -719,6 +735,9 @@ impl Submitter {
                         Err(r) if moved(&me) => anyhow::bail!("{}", crate::adapters::evm::failover_answer(&format!("tracked job {}: {r:?}; the lane does not start: the node exits, its supervisor restarts it", j.job_id))),
                         Err(r) => {
                             warn!(job = j.job_id, nonce = n, "tracked PQZ job without a verdict ({r:?}); its nonce is only gap-filled");
+                            if let Refusal::Transport(why) = r {
+                                me.pqz_orphans.insert(j.job_id, why);
+                            }
                             None
                         }
                     },
@@ -997,8 +1016,9 @@ impl Submitter {
         }
         let mut w = w;
         // Fable recheck S-2: past the op's own deadline nothing can land: `dead` before the fill, whose refusals would requeue
-        // without end (after the guard, so a pulled liquidity order stays `consumed`); a landed op is `consumed`, never `dead`
-        if w.envelope_until <= now() {
+        // without end (after the guard, so a pulled liquidity order stays `consumed`); a landed op is `consumed`, never `dead`.
+        // cx B-2: every deadline is inclusive, as the contracts' (`block.timestamp > validUntil` refuses): live at `T`
+        if w.envelope_until < now() {
             return match self.consumed(&w).await {
                 Ok(true) => self.report_consumed(&w).await,
                 Ok(false) => self.fail(&w, "expired before submit".into()).await,
@@ -1476,9 +1496,9 @@ impl Submitter {
 
     /// `guard` theo `w` vào `Sent` khi tx được gửi; mọi lối ra khác thả nó (nhả digest).
     async fn send(&mut self, w: Work, guard: Option<InflightGuard>) {
-        if w.valid_until <= now() {
+        if w.valid_until < now() {
             // E N-3: past a PQZ verdict's life only, the envelope may still land with a fresh verdict: back in the queue
-            if w.envelope_until > now() {
+            if w.envelope_until >= now() {
                 return self.requeue(&w, "PQZ_VERDICT_EXPIRED: the verdict ran out before the send; the envelope is live".into()).await;
             }
             if let Some(id) = w.job_id {
@@ -2200,7 +2220,7 @@ impl Submitter {
             };
             // review I1: a live priced relay-fee job never signs above its fee ceiling (at it, it waits and expires; the
             // gap-fill that then takes the nonce is the operator's cap, it runs no job)
-            let live_now = s.work.as_ref().is_some_and(|w| w.valid_until > now());
+            let live_now = s.work.as_ref().is_some_and(|w| w.valid_until >= now());
             let cap = u128::from(self.cfg.max_fee_cap_gwei) * 1_000_000_000;
             let cap = match s.ceiling.filter(|_| live_now) {
                 Some(c) => cap.min(c),
@@ -2222,7 +2242,7 @@ impl Submitter {
                 .work
                 .as_ref()
                 .filter(|w| {
-                    w.valid_until > now() || (crate::pqz::is_debit(w) && w.envelope_until > now())
+                    w.valid_until >= now() || (crate::pqz::is_debit(w) && w.envelope_until >= now())
                 })
                 .cloned();
             let expired_job = match (&s.work, &live) {
@@ -2242,7 +2262,7 @@ impl Submitter {
                 let filled = match self.guard.pqz_fill(&self.chain, w).await {
                     // Fable recheck S-3: a fill that renewed nothing (the view refused the op) leaves an expired verdict: never
                     // re-sent as it is
-                    Ok(()) if w.valid_until <= now() => Err(Refusal::Transport(
+                    Ok(()) if w.valid_until < now() => Err(Refusal::Transport(
                         "PQZ_VERDICT_EXPIRED: the re-fill renewed no \
                         verdict"
                             .into(),
@@ -2383,7 +2403,13 @@ impl Submitter {
                 _ = self.report(id, "queued", None, None, Some(why)).await;
                 return;
             }
+            let wait = orphan.and_then(|(id, _)| self.pqz_orphans.remove(&id));
             match orphan {
+                // cx B-1: the gap-fill took the lane nonce of a debit waiting for its verdict: the subject's nonce is unused, so
+                // the job is back in the queue (its next pass checks consumption and the deadline)
+                Some((id, false)) if wait.is_some() => {
+                    _ = self.report(id, "queued", None, None, wait).await;
+                }
                 Some((id, true)) if rc.status() => {
                     _ = self.report(id, "mined", Some(h), None, None).await
                 }
@@ -2613,9 +2639,10 @@ pub(crate) mod tests {
         code_only: Option<Address>,
         /// This address's code is an EIP-7702 designator `0xef0100 ‖ 0x55…55` (an EOA, not a contract signer).
         designator: Option<Address>,
-        /// Block 0 is the recorded Hedera testnet block, not the pinned `UID` (default: block 0 hashed `UID`; scaas-rpc T13 S16).
+        /// Block 0 is the recorded Hedera testnet block, whose derived word is not the pinned `UID` (default: no block 0, the
+        /// checkpoint block; plan 2026-12-02-chain-uid-derived T4).
         genesis: bool,
-        /// Fable recheck 4 R4-1: a failover endpoint of the chain: `eth_chainId` 31337 and block 0 hashed `UID`.
+        /// Fable recheck 4 R4-1: a failover endpoint of the chain: `eth_chainId` 31337, no block 0, the checkpoint block.
         failover: bool,
         /// The fake's `eth_chainId` when not 31337 (Hedera's 296); every fake answers it (scaas-rpc T13 point 6).
         failover_id: Option<u64>,
@@ -2974,20 +3001,13 @@ pub(crate) mod tests {
                 }
                 // scaas-rpc T13 point 6 (fixture correction): endpoint 0 is identity-checked now: every fake answers its `eth_chainId`
                 "eth_chainId" => Ok(json!(format!("{:#x}", e.failover_id.unwrap_or(31337)))),
-                "eth_getBlockByNumber" if e.failover && p[0] == "0x0" => {
-                    let mut b = serde_json::from_str::<Value>(include_str!("../tests/vectors/hedera_testnet.json")).unwrap()["block"].clone();
-                    b["hash"] = json!(format!("{:#x}", B256::from(U256::from(UID))));
-                    Ok(b)
+                // plan 2026-12-02-chain-uid-derived T4 (vector-pinned): the pinned `UID` is a fixed word, which no block 0
+                // derives: no block 0, the checkpoint block the endpoints name (`pinned_chain`)
+                "eth_getBlockByNumber" if (e.failover || !e.genesis) && crate::chain::tests::checkpoint_answer(&r).is_some() => {
+                    Ok(crate::chain::tests::checkpoint_answer(&r).unwrap())
                 }
                 "eth_getBlockByNumber" if e.genesis => {
                     Ok(serde_json::from_str::<Value>(include_str!("../tests/vectors/hedera_testnet.json")).unwrap()["block"].clone())
-                }
-                // scaas-rpc T13 S16: block 0 is the pinned chain_uid's (a fixture correction: a node that serves no block 0 is
-                // refused now, never trusted on the pin alone)
-                "eth_getBlockByNumber" if p[0] == "0x0" => {
-                    let mut b = serde_json::from_str::<Value>(include_str!("../tests/vectors/hedera_testnet.json")).unwrap()["block"].clone();
-                    b["hash"] = json!(format!("{:#x}", B256::from(U256::from(UID))));
-                    Ok(b)
                 }
                 // plan T8: the tree test's reads at the final block name it, then read its header (one block, `latest` = final)
                 "eth_getBlockByNumber" if e.tree.is_some() => {
@@ -3325,6 +3345,53 @@ pub(crate) mod tests {
         }
     }
 
+    /// Review E-1 (NET-ALL-25, NODE-GW-07): an `evm` lane resolves its word in `Submitter::start_with`, never through an
+    /// adapter's `start_check`, so the pair check runs there too. A profile without `chain_uid` on the SCaaS testnet's genesis
+    /// under another chain id is `CHAIN_UID_PRIVATE` and the lane does not start; the same genesis under 22779 starts.
+    #[tokio::test]
+    async fn an_unpinned_evm_lane_is_checked_at_start() {
+        let scaas: B256 = "0x4fae525491c41b2c772f48d7fea006d095a53434d6a70cd22521361a9c601ab2"
+            .parse()
+            .unwrap();
+        for (id, ok) in [(7623, false), (22779, true)] {
+            let (url, _) = crate::chain::tests::fake_rpc_on(
+                |r| match r["method"].as_str() {
+                    Some("eth_getTransactionCount") => json!({"result": "0x0"}),
+                    _ => json!({"error": {"code": -32000, "message": "busy"}}),
+                },
+                id,
+                scaas,
+            )
+            .await;
+            let (external_pull, _) = fake_external_pull(Fake {
+                tokens: toks(),
+                ..Default::default()
+            })
+            .await;
+            let cfg = ChainCfg {
+                evm_chain_number: id,
+                chain_uid: None,
+                ..test_cfg(&url)
+            };
+            let r = Submitter::start(
+                Chain::with_signer(&cfg, PrivateKeySigner::random()).unwrap(),
+                external_pull,
+                cfg,
+                "t#1".into(),
+                InflightSet::default(),
+            )
+            .await;
+            match (ok, r) {
+                (true, r) => drop(r.unwrap()),
+                (false, Ok(_)) => panic!("chain {id}: the lane started"),
+                (false, Err(e)) => assert!(
+                    e.to_string().contains(crate::config::CHAIN_UID_PRIVATE),
+                    "{e}"
+                ),
+            }
+        }
+    }
+
     async fn lane_cfg(
         rpc: &str,
         external_pull: crate::external_pull::ExternalPull,
@@ -3336,7 +3403,7 @@ pub(crate) mod tests {
         tweak(&mut cfg);
         let signer = PrivateKeySigner::from_bytes(&B256::repeat_byte(key)).unwrap();
         Submitter::start(
-            Chain::with_signer(&cfg, signer).unwrap(),
+            crate::chain::tests::pinned_chain(&cfg, signer).unwrap(),
             external_pull,
             cfg,
             format!("t#{key}"),
@@ -3985,7 +4052,7 @@ pub(crate) mod tests {
             let signer = PrivateKeySigner::from_bytes(&B256::repeat_byte(1)).unwrap();
             let a = crate::adapters::hedera::HederaAdapter::new(
                 &cfg,
-                vec![Chain::with_signer(&cfg, signer).unwrap()],
+                vec![crate::chain::tests::pinned_chain(&cfg, signer).unwrap()],
             )
             .unwrap();
             let nc: crate::external_pull::NodeConfig = serde_json::from_value(json!({"finality_mode": "instant", "finality_depth": 0,
@@ -4049,7 +4116,7 @@ pub(crate) mod tests {
             }
             let a = crate::adapters::evm::EvmAdapter::new(
                 &cfg,
-                vec![Chain::with_signer(&cfg, PrivateKeySigner::random()).unwrap()],
+                vec![crate::chain::tests::pinned_chain(&cfg, PrivateKeySigner::random()).unwrap()],
                 Default::default(),
             )
             .unwrap();
@@ -4144,7 +4211,8 @@ pub(crate) mod tests {
             ..Default::default()
         })
         .await;
-        let chain = Chain::with_signer(&test_cfg(&url), PrivateKeySigner::random()).unwrap();
+        let chain =
+            crate::chain::tests::pinned_chain(&test_cfg(&url), PrivateKeySigner::random()).unwrap();
         let v = vectors();
         let (u, b) = (U256::from(5), B256::repeat_byte(0xb1));
         for (name, kind, err, want) in [
@@ -4377,7 +4445,8 @@ pub(crate) mod tests {
             ..Default::default()
         })
         .await;
-        let chain = Chain::with_signer(&test_cfg(&url), PrivateKeySigner::random()).unwrap();
+        let chain =
+            crate::chain::tests::pinned_chain(&test_cfg(&url), PrivateKeySigner::random()).unwrap();
         let v = vectors();
         for name in ["UASetAuditorKey", "UASetAuditorUA"] {
             let w = work_of_op(Some(1), &op_of(name, "gov_router", &v).unwrap(), None)
@@ -4536,7 +4605,7 @@ pub(crate) mod tests {
                     let mut cfg = test_cfg(&url);
                     cfg.governance_routers = vec![router];
                     let mut s = Submitter::start_with(
-                        Chain::with_signer(&cfg, signer).unwrap(),
+                        crate::chain::tests::pinned_chain(&cfg, signer).unwrap(),
                         external_pull,
                         cfg,
                         "t#1".into(),
@@ -4657,7 +4726,7 @@ pub(crate) mod tests {
             let mut cfg = test_cfg(&url);
             cfg.governance_routers = vec![router];
             let s = Submitter::start_with(
-                Chain::with_signer(&cfg, signer.clone()).unwrap(),
+                crate::chain::tests::pinned_chain(&cfg, signer.clone()).unwrap(),
                 external_pull,
                 cfg,
                 "t#1".into(),
@@ -5408,7 +5477,7 @@ pub(crate) mod tests {
         })
         .await;
         let cfg = test_cfg(&url);
-        let chain = Chain::with_signer(
+        let chain = crate::chain::tests::pinned_chain(
             &cfg,
             PrivateKeySigner::from_bytes(&B256::repeat_byte(1)).unwrap(),
         )
@@ -5497,7 +5566,7 @@ pub(crate) mod tests {
         );
         let job0: Job = serde_json::from_value(resign(op_job(7))).unwrap();
         let mut w = work_from_job(&job0, None).unwrap();
-        let chain = Chain::with_signer(
+        let chain = crate::chain::tests::pinned_chain(
             &test_cfg(&url),
             PrivateKeySigner::from_bytes(&B256::repeat_byte(2)).unwrap(),
         )
@@ -6148,7 +6217,7 @@ pub(crate) mod tests {
         assert!(rpc.lock().unwrap().sent.is_empty());
     }
 
-    /// NODE-GW-07: a lane whose RPC block 0 is not the pinned chain_uid never starts (review T4 I3).
+    /// NODE-GW-07: a lane whose RPC block 0 does not derive the pinned chain_uid never starts (review T4 I3).
     #[tokio::test]
     async fn a_lane_never_starts_on_a_chain_whose_block_zero_is_not_the_pin() {
         let (url, _) = fake_evm(Evm {
@@ -6178,7 +6247,7 @@ pub(crate) mod tests {
         })
         .await;
         let cfg = test_cfg(&url);
-        let chain = Chain::with_signer(
+        let chain = crate::chain::tests::pinned_chain(
             &cfg,
             PrivateKeySigner::from_bytes(&B256::repeat_byte(1)).unwrap(),
         )
@@ -6427,7 +6496,9 @@ pub(crate) mod tests {
             rpc_urls: vec!["http://127.0.0.1:9".into(), other],
             ..test_cfg(&first)
         };
-        let chain = |c: &ChainCfg| Chain::with_signer(c, PrivateKeySigner::random()).unwrap();
+        let chain = |c: &ChainCfg| {
+            crate::chain::tests::pinned_chain(c, PrivateKeySigner::random()).unwrap()
+        };
         assert!(!guard::consumed(&chain(&one), &w).await.unwrap(), "control");
         assert!(guard::consumed(&chain(&two), &w)
             .await
@@ -7480,7 +7551,7 @@ pub(crate) mod tests {
                 })
                 .await;
                 Submitter::start_with(
-                    Chain::with_signer(&cfg, signer).unwrap(),
+                    crate::chain::tests::pinned_chain(&cfg, signer).unwrap(),
                     external_pull,
                     cfg,
                     "t#1".into(),
@@ -7694,7 +7765,7 @@ pub(crate) mod tests {
                 })
                 .await;
                 Submitter::start_with(
-                    Chain::with_signer(&cfg, signer).unwrap(),
+                    crate::chain::tests::pinned_chain(&cfg, signer).unwrap(),
                     external_pull,
                     cfg,
                     "t#1".into(),
@@ -8564,14 +8635,20 @@ pub(crate) mod tests {
     const ROUTER: Address = Address::repeat_byte(0x7f);
     const TARGET: Address = Address::repeat_byte(0x7a);
 
-    fn relay_params(c: &mut ChainCfg, more: &[(&str, toml::Value)]) {
+    fn relay_params(c: &mut ChainCfg, more: &[(String, toml::Value)]) {
         let mut t = toml::Table::new();
         t.insert("router".into(), format!("{ROUTER:#x}").into());
-        t.insert("min_amount".into(), 100.into());
         for (k, v) in more {
-            t.insert((*k).into(), v.clone());
+            t.insert(k.clone(), v.clone());
         }
         c.params.insert("relay_fee".into(), toml::Value::Table(t));
+    }
+
+    /// `TOKEN`'s fee table (NODE-JOB-37) converting at `rate` wei per base unit.
+    fn rate_table(rate: &str) -> (String, toml::Value) {
+        let t: toml::Table =
+            toml::from_str(&format!("charge = true\nconvert = true\nrate = \"{rate}\"")).unwrap();
+        (format!("{TOKEN:#x}"), toml::Value::Table(t))
     }
 
     /// A relay of `TARGET`'s call paying `value` to `to`, as the router's calldata.
@@ -8780,23 +8857,19 @@ address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes3
     }
 
     /// CTR-MTX-27 on the lane: the whole `relay` is simulated and sent only when the fee reaches this lane (open mode,
-    /// or bound to it) and is at least `min_amount` (the operator's price of the gas: no token price feed, no gas
-    /// price or block limit assumed); a fee bound elsewhere only with `relay_bound_payee` (sponsored); the inner
-    /// target must be bound to this chain.
+    /// or bound to it; no token price feed, no gas price or block limit assumed); a fee bound elsewhere only with
+    /// `relay_bound_payee` (sponsored); the inner target must be bound to this chain. No fee table: no floor
+    /// (`min_amount` enforcement is PLANNED, NODE-JOB-37).
     #[tokio::test]
     async fn relay_fee_submits_only_when_fee_covers_gas() {
-        let go = |data: Vec<u8>, more: Vec<(&'static str, toml::Value)>, e: Evm| async move {
+        let go = |data: Vec<u8>, more: Vec<(String, toml::Value)>, e: Evm| async move {
             outcomes(e, vec![call_job(9, ROUTER, data)], move |c| {
                 relay_params(c, &more)
             })
             .await
         };
         let (r, rpc) = go(relay_data(ROUTER, 100), vec![], Evm::default()).await;
-        assert_eq!(
-            states_of(&r),
-            ["signed", "broadcast"],
-            "open mode at min_amount: {r:?}"
-        );
+        assert_eq!(states_of(&r), ["signed", "broadcast"], "open mode: {r:?}");
         let sent = rpc.lock().unwrap().sent[0].clone();
         assert_eq!(
             (sent.1, &sent.2[..4]),
@@ -8810,12 +8883,12 @@ address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes3
             0x30000 * 6 / 5,
             "the simulated relay +20 %"
         );
-        let (r, rpc) = go(relay_data(ROUTER, 99), vec![], Evm::default()).await;
-        assert!(
-            r[0].0 == "dead" && r[0].1.contains("below relay_fee.min_amount 100"),
-            "{r:?}"
+        let (r, _) = go(relay_data(ROUTER, 0), vec![], Evm::default()).await;
+        assert_eq!(
+            states_of(&r),
+            ["signed", "broadcast"],
+            "no fee table: any fee, 0 too: {r:?}"
         );
-        assert!(rpc.lock().unwrap().sent.is_empty());
         let (r, _) = go(relay_data(lane1(), 100), vec![], Evm::default()).await;
         assert_eq!(
             states_of(&r),
@@ -8830,15 +8903,11 @@ address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes3
         );
         let (r, _) = go(
             relay_data(elsewhere, 1),
-            vec![("relay_bound_payee", true.into())],
+            vec![("relay_bound_payee".into(), true.into())],
             Evm::default(),
         )
         .await;
-        assert_eq!(
-            states_of(&r),
-            ["signed", "broadcast"],
-            "sponsored: no min_amount: {r:?}"
-        );
+        assert_eq!(states_of(&r), ["signed", "broadcast"], "sponsored: {r:?}");
         let (r, _) = go(
             relay_data(ROUTER, 100),
             vec![],
@@ -9126,12 +9195,12 @@ address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes3
     }
 
     /// CTR-MTX-27 for a derived payer: the call-table row `RelayFeeRouter.relay` takes the router's shape on ids (payee never
-    /// the executor's id) and `min_amount`; the lane's cost is known only after the simulation (a UA verify costs what its
-    /// kind costs, millions of gas for a PQ kind), so the fee must also be worth, at the token's `relay_fee.min_wei_value`, at
-    /// least the quote = the gas limit × the max fee per gas the lane signs with. A token without a price is refused for a
-    /// derived payer; a native payer (an EOA padded) is priced only when its token has one.
+    /// the executor's id); the lane's cost is known only after the simulation (a UA verify costs what its kind costs,
+    /// millions of gas for a PQ kind), so on a token whose fee-file table sets `convert = true` (NODE-JOB-37) the fee must be
+    /// worth, at its `rate`, at least the quote = the gas limit × the max fee per gas the lane signs with. A token that
+    /// does not convert: a native payer is relayed, a derived payer refused (NODE-JOB-37 (8)).
     #[tokio::test]
-    async fn ua_relay_fee_needs_a_price_and_covers_the_quote() {
+    async fn ua_relay_fee_converts_through_the_fee_table() {
         let sig = |s: &str| -> [u8; 4] { alloy::primitives::keccak256(s)[..4].try_into().unwrap() };
         assert_eq!(crate::abi::IRelayFeeRouter::relayCall::SELECTOR,
             sig("relay(address,bytes,address,bytes32,bytes32,uint256,uint256,uint256,uint256,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]))"));
@@ -9147,9 +9216,6 @@ address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes3
                 .starts_with("RELAY_FEE_SHAPE"),
             "never the executor"
         );
-        assert!(check(&ua_relay_data(open, 99))
-            .unwrap_err()
-            .contains("below relay_fee.min_amount 100"));
         assert_eq!(
             check(&ua_relay_data(lane1().into_word(), 100)),
             Ok(TARGET),
@@ -9166,26 +9232,62 @@ address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes3
         }
         .abi_encode();
         assert!(check(&other).unwrap_err().starts_with("TOKEN_NOT_SERVED"));
-        // on the lane: no price ⇒ refused before any signature; then exactly the quote passes, one wei less does not
-        let price = |p: u128| -> Vec<(&'static str, toml::Value)> {
-            let mut t = toml::Table::new();
-            t.insert(format!("{TOKEN:#x}"), p.to_string().into());
-            vec![("min_wei_value", toml::Value::Table(t))]
-        };
-        let go = |data: Vec<u8>, more: Vec<(&'static str, toml::Value)>| async move {
+        // on the lane: a derived payer whose token does not convert (no fee file, a `default` without a rate, a rate with
+        // convert = false) is refused before any signature (owner 2026-12-04, NODE-JOB-37 (8)); then exactly the quote
+        // passes, one wei less does not
+        let price = |p: u128| vec![rate_table(&p.to_string())];
+        let go = |data: Vec<u8>, more: Vec<(String, toml::Value)>| async move {
             outcomes(Evm::default(), vec![call_job(9, ROUTER, data)], move |c| {
                 relay_params(c, &more)
             })
             .await
         };
-        let (r, rpc) = go(ua_relay_data(open, 1_000), vec![]).await;
-        assert!(
-            r[0].0 == "dead"
-                && r[0].1.starts_with("RELAY_FEE_REFUSED")
-                && r[0].1.contains("min_wei_value"),
-            "{r:?}"
+        let table = |t: &str| toml::Value::Table(toml::from_str(t).unwrap());
+        // review N-2 / V-2 (owner 2026-12-04): a rate with convert = false is refused as well
+        let unconverted = (
+            format!("{TOKEN:#x}"),
+            table("charge = true\nrate = \"1000000\""),
         );
-        assert!(rpc.lock().unwrap().sent.is_empty());
+        for (more, why) in [
+            (vec![], "no rate"),
+            (
+                vec![(
+                    "default".to_string(),
+                    table("charge = true\nmin_amount = 1"),
+                )],
+                "no rate",
+            ),
+            (vec![unconverted.clone()], "convert = false"),
+            (
+                vec![("default".to_string(), unconverted.1.clone())],
+                "convert = false",
+            ),
+        ] {
+            let (r, rpc) = go(ua_relay_data(open, 1_000), more).await;
+            assert!(
+                r[0].0 == "dead" && r[0].1.starts_with("RELAY_FEE_REFUSED") && r[0].1.contains(why),
+                "a derived payer, {why}: {r:?}"
+            );
+            assert!(rpc.lock().unwrap().sent.is_empty());
+        }
+        // review V-3: Hedera runs this guard, converts, and keeps the derived-payer rule
+        let hedera = |more: &[(String, toml::Value)]| {
+            let mut c = test_cfg("http://127.0.0.1:9");
+            c.family = "hedera".into();
+            relay_params(&mut c, more);
+            guard::RelayFee::from_cfg(&c).map(Option::unwrap)
+        };
+        let rf = hedera(&[rate_table("7")]).expect("hedera converts");
+        let price_of =
+            |rf: &guard::RelayFee| guard::relay_price(rf, lane1(), &ua_relay_data(open, 1_000));
+        assert_eq!(
+            price_of(&rf).ok().flatten().map(|(_, r)| r),
+            Some(crate::config::Rate { units: 7, per: 1 })
+        );
+        let rf = hedera(&[unconverted]).unwrap();
+        assert!(
+            matches!(price_of(&rf), Err(guard::Refusal::Policy(m)) if m.contains("convert = false"))
+        );
         let (r, rpc) = go(ua_relay_data(open, 1_000), price(u128::MAX / 1_000)).await;
         assert_eq!(states_of(&r), ["signed", "broadcast"], "{r:?}");
         let (gas, fee, sel) = {
@@ -9214,7 +9316,7 @@ address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes3
             rpc.lock().unwrap().sent.is_empty(),
             "nothing sent below the quote"
         );
-        // a native payer: priced only when its token has a price (T17's min_amount rule otherwise)
+        // a native payer: no rate ⇒ no conversion, relayed; a rate ⇒ the same quote
         let (r, _) = go(relay_data(ROUTER, 1_000), vec![]).await;
         assert_eq!(states_of(&r), ["signed", "broadcast"], "{r:?}");
         let (r, _) = go(relay_data(ROUTER, 1_000), price((quote - 1) / 1_000)).await;
@@ -9224,102 +9326,75 @@ address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes3
         );
     }
 
-    /// `relay_fee.min_wei_value = { "<token>" = wei per base unit }` (EVM only): an integer or a decimal string per token
-    /// address; anything else is a startup error.
+    /// NODE-JOB-37 on EVM: a token's `rate` is an integer or decimal string (wei per base unit) or `"<wei>/<10^k>"`; the
+    /// conversion is exact; tables without a router, one token under two spellings or a key that is no address are startup
+    /// errors.
     #[test]
-    fn min_wei_value_is_parsed_or_refused() {
-        let with = |v: toml::Value| {
+    fn rate_is_parsed_from_the_fee_table_or_refused() {
+        let with = |v: &str| {
             let mut c = test_cfg("http://127.0.0.1:9");
-            let mut t = toml::Table::new();
-            t.insert(format!("{TOKEN:#x}"), v);
-            relay_params(&mut c, &[("min_wei_value", toml::Value::Table(t))]);
+            relay_params(&mut c, &[rate_table(v)]);
             guard::RelayFee::from_cfg(&c)
         };
-        let p = |wei: u128, per: u128| guard::Price { wei, per };
+        let p = |units: u128, per: u128| crate::config::Rate { units, per };
+        let conv = |rf: guard::RelayFee| {
+            crate::config::conversion(&rf.fees, rf.params.default.as_ref(), &TOKEN)
+        };
+        assert_eq!(conv(with("7").unwrap().unwrap()), Some(p(7, 1)));
         assert_eq!(
-            with(7.into()).unwrap().unwrap().min_wei_value.get(&TOKEN),
-            Some(&p(7, 1))
-        );
-        let big = (1u128 << 127).to_string();
-        assert_eq!(
-            with(big.clone().into()).unwrap().unwrap().min_wei_value[&TOKEN],
-            p(1 << 127, 1)
+            conv(with(&(1u128 << 127).to_string()).unwrap().unwrap()),
+            Some(p(1 << 127, 1))
         );
         // fix 1 (minor 1): wei per 10^k base units, so an 18-decimal token below 1 wei per unit is priced exactly
         assert_eq!(
-            with("3/1000000000000000000".into())
-                .unwrap()
-                .unwrap()
-                .min_wei_value[&TOKEN],
-            p(3, 1_000_000_000_000_000_000)
+            conv(with("3/1000000000000000000").unwrap().unwrap()),
+            Some(p(3, 1_000_000_000_000_000_000))
         );
-        for bad in [
-            toml::Value::from(-1),
-            toml::Value::from("1e3"),
-            toml::Value::from(1.5),
-            toml::Value::from("3/7"),
-            toml::Value::from("3/0"),
-            toml::Value::from("/10"),
-            toml::Value::from("3/10/10"),
-        ] {
-            assert!(with(bad.clone()).is_err(), "{bad}");
+        for bad in ["-1", "1e3", "1.5", "3/7", "3/0", "/10", "3/10/10"] {
+            assert!(with(bad).is_err(), "{bad}");
         }
         assert!(
-            guard::price_covers(&p(3, 1_000), 1_000, 3),
+            p(3, 1_000).covers(1_000, 3),
             "1,000 units x 3 wei / 1,000 = 3 wei"
         );
         assert!(
-            !guard::price_covers(&p(3, 1_000), 999, 3),
+            !p(3, 1_000).covers(999, 3),
             "floor(999 x 3 / 1,000) = 2 wei"
         );
         assert!(
-            guard::price_covers(&p(u128::MAX, 1), u128::MAX, u128::MAX),
+            p(u128::MAX, 1).covers(u128::MAX, u128::MAX),
             "exact, no overflow"
         );
         // fix 1 (minor 2): set-but-unusable is a startup error: no router, or one token twice (case only)
         let mut c = test_cfg("http://127.0.0.1:9");
-        let mut t = toml::Table::new();
-        t.insert(format!("{TOKEN:#x}"), 1.into());
+        let (k, v) = rate_table("1");
         c.params.insert(
             "relay_fee".into(),
-            toml::Value::Table(
-                [("min_wei_value".to_string(), toml::Value::Table(t.clone()))]
-                    .into_iter()
-                    .collect(),
-            ),
+            toml::Value::Table([(k.clone(), v.clone())].into_iter().collect()),
         );
+        let e = format!("{:#}", guard::RelayFee::from_cfg(&c).unwrap_err());
         assert!(
-            guard::RelayFee::from_cfg(&c).is_err(),
-            "min_wei_value without a router"
+            e.starts_with("RELAY_FEE_CONFIG"),
+            "fee tables without a router: {e}"
         );
-        t.insert(format!("{TOKEN:#x}").replace("cd", "CD"), 2.into());
         let mut c = test_cfg("http://127.0.0.1:9");
-        relay_params(&mut c, &[("min_wei_value", toml::Value::Table(t))]);
+        relay_params(
+            &mut c,
+            &[(k.clone(), v.clone()), (k.replace("cd", "CD"), v.clone())],
+        );
         assert!(
             guard::RelayFee::from_cfg(&c).is_err(),
             "one token under two spellings"
         );
         let mut c = test_cfg("http://127.0.0.1:9");
-        let mut t = toml::Table::new();
-        t.insert("not-an-address".into(), 1.into());
-        relay_params(&mut c, &[("min_wei_value", toml::Value::Table(t))]);
+        relay_params(&mut c, &[("not-an-address".into(), v)]);
         assert!(guard::RelayFee::from_cfg(&c).is_err());
-        let near = ChainCfg {
-            family: "near".into(),
-            params: toml::from_str("relay_fee = { min_wei_value = {} }").unwrap(),
-            ..Default::default()
-        };
-        assert!(near.relay_params().is_err(), "an EVM key only");
     }
 
     // ------------------------------------------------------------------ fix 1 (review C1 / I1 / I2 / I3)
 
     fn priced(price: u128) -> impl FnOnce(&mut ChainCfg) {
-        move |c| {
-            let mut t = toml::Table::new();
-            t.insert(format!("{TOKEN:#x}"), price.to_string().into());
-            relay_params(c, &[("min_wei_value", toml::Value::Table(t))]);
-        }
+        move |c| relay_params(c, &[rate_table(&price.to_string())])
     }
 
     /// I1: a priced relay-fee job is quoted at its fee ceiling (`FEE_HEADROOM` x the first max fee) and every
@@ -9803,9 +9878,10 @@ address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes3
     /// Spec §11.1: an `OFFCHAIN` job without `pqz_verdict` is sent to the configured endpoints in order (`POST /v1/pqz-verdict`
     /// with named fields: the token, the chain, the job's named op, the statement and proof the node rebuilt, the epoch); the
     /// first answer decoded with the bounded `UASig` decoder is used. None answers (refused, too long, a `UASig` past the bound, a
-    /// non-2xx) ⇒ `PQZ_VERDICT_MISSING` back in the queue, zero sends; no endpoint at all ⇒ `dead` by name, nothing asked.
+    /// non-2xx) ⇒ `PQZ_VERDICT_MISSING` back in the queue, zero sends; no endpoint at all ⇒ `PQZ_VERDICT_MISSING` back in the
+    /// queue too, nothing asked: it waits to its deadline (NODE-JOB-22, owner 2026-12-03).
     #[tokio::test]
-    async fn offchain_job_without_pqz_verdict_fetches_or_refuses() {
+    async fn offchain_job_without_pqz_verdict_fetches_or_waits() {
         let until = now() + 600;
         let (url, ver) = fake_verifier(answer_json(2, until, 0x7f)).await;
         let (r, rpc) = outcomes(
@@ -9938,8 +10014,8 @@ address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes3
         assert!(rpc.lock().unwrap().sent.is_empty());
         let (r, rpc) = outcomes(offchain(), vec![pqz_job(7)], |_| {}).await;
         assert!(
-            r.len() == 1 && r[0].0 == "dead" && r[0].1.starts_with("PQZ_VERDICT_MISSING"),
-            "no endpoint: {r:?}"
+            r.len() == 1 && r[0].0 == "queued" && r[0].1.starts_with("PQZ_VERDICT_MISSING"),
+            "no endpoint: it waits, {r:?}"
         );
         assert!(
             rpc.lock().unwrap().sent.is_empty()
@@ -10374,6 +10450,54 @@ address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes3
         );
     }
 
+    /// NODE-JOB-22 (owner 2026-12-03): on a node with no verdict source an `OFFCHAIN` debit without a usable verdict waits,
+    /// `queued` with zero sends, to its envelope's deadline; polled again and again, no attempt ends it. Past the deadline it is
+    /// `dead` "expired before submit", or `consumed` if it landed. A job whose own verdict ran out waits as `PQZ_VERDICT_EXPIRED`.
+    #[tokio::test]
+    async fn a_waiting_offchain_job_is_dead_only_past_its_deadline() {
+        let stale = with_verdict(pqz_job(7), verdict_json(2, now() - 1, 0x7e));
+        for (job, code) in [
+            (pqz_job(7), "PQZ_VERDICT_MISSING"),
+            (stale, "PQZ_VERDICT_EXPIRED"),
+        ] {
+            let (url, rpc) = fake_evm(offchain()).await;
+            let (external_pull, o) = fake_external_pull(Fake {
+                tokens: toks(),
+                ..Default::default()
+            })
+            .await;
+            let mut s = lane(&url, external_pull, 1, InflightSet::default()).await;
+            let last = || o.lock().unwrap().reports.last().cloned().unwrap();
+            let (mut w, _) = work_of_op(Some(7), &job["op"], None).unwrap();
+            for i in 0..6 {
+                s.submit(w.clone()).await;
+                let r = last();
+                assert_eq!(r["chain_state"], "queued", "{code}, poll {i}: {r}");
+                assert!(r["error"].as_str().unwrap().starts_with(code), "{r}");
+            }
+            (w.valid_until, w.envelope_until) = (now() - 1, now() - 1);
+            s.submit(w.clone()).await;
+            let r = last();
+            assert_eq!(
+                (r["chain_state"].as_str(), r["error"].as_str()),
+                (Some("dead"), Some("expired before submit")),
+                "{code}: {r}"
+            );
+            rpc.lock().unwrap().mtx_nonce = Some(u64::MAX);
+            s.submit(w).await;
+            assert_eq!(
+                last()["chain_state"],
+                "consumed",
+                "{code}: landed elsewhere"
+            );
+            let rpc = rpc.lock().unwrap();
+            assert!(
+                rpc.sent.is_empty() && !rpc.calls.iter().any(|m| m == "eth_estimateGas"),
+                "{code}: zero sends, no simulation"
+            );
+        }
+    }
+
     /// Fable E N-3 (recheck): a job awaiting retry whose verdict, not its envelope, ran out is back in the queue
     /// (`PQZ_VERDICT_EXPIRED`), never `dead`, nothing sent; the control: the envelope expired too, `dead`.
     #[tokio::test]
@@ -10491,6 +10615,170 @@ address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes3
                 "PQZ_FEE_MISMATCH"
             };
             assert!(last["error"].as_str().unwrap().starts_with(want), "{last}");
+            assert!(rpc.lock().unwrap().sent.is_empty());
+        }
+    }
+
+    /// cx B-2 (NODE-JOB-22): the envelope's deadline is inclusive, as the contract's (`block.timestamp > validUntil` refuses,
+    /// `MtxPipelineLib`): at `T`, nonce unused, a PQZ job reaches its fill (here `PQZ_FEE_MISMATCH`, queued) and a plain job is
+    /// sent; at `T + 1` both are `dead` "expired before submit", nothing sent.
+    #[tokio::test]
+    async fn the_envelope_deadline_is_inclusive() {
+        let t = now() + 600;
+        for (clock, pqz_state, plain_state) in [(t, "queued", "broadcast"), (t + 1, "dead", "dead")]
+        {
+            let (url, rpc) = fake_evm(Evm {
+                stmt_fee: Some(5),
+                ..offchain()
+            })
+            .await;
+            let (external_pull, o) = fake_external_pull(Fake {
+                tokens: toks(),
+                ..Default::default()
+            })
+            .await;
+            let mut s = lane(&url, external_pull, 1, InflightSet::default()).await;
+            let last = || o.lock().unwrap().reports.last().cloned().unwrap();
+            let (mut w, _) = work_of_op(
+                Some(7),
+                &with_verdict(pqz_job(7), verdict_json(2, t + 600, 0x7e))["op"],
+                None,
+            )
+            .unwrap();
+            w.envelope_until = t;
+            CLOCK.with(|c| c.set(Some(clock)));
+            s.submit(w).await;
+            CLOCK.with(|c| c.set(None));
+            let r = last();
+            assert_eq!(r["chain_state"], pqz_state, "PQZ at {}: {r}", clock - t);
+            if clock == t {
+                assert!(
+                    r["error"].as_str().unwrap().starts_with("PQZ_FEE_MISMATCH"),
+                    "{r}"
+                );
+            }
+            assert!(rpc.lock().unwrap().sent.is_empty());
+            let (url, rpc) = fake_evm(Evm {
+                mtx_nonce: Some(0),
+                ..Default::default()
+            })
+            .await;
+            let (external_pull, o) = fake_external_pull(Fake {
+                tokens: toks(),
+                ..Default::default()
+            })
+            .await;
+            let mut s = lane(&url, external_pull, 1, InflightSet::default()).await;
+            let mut w = work_from_job(
+                &serde_json::from_value::<Job>(resign(job(7))).unwrap(),
+                None,
+            )
+            .unwrap();
+            (w.valid_until, w.envelope_until) = (t, t);
+            CLOCK.with(|c| c.set(Some(clock)));
+            s.submit(w).await;
+            CLOCK.with(|c| c.set(None));
+            let r = o.lock().unwrap().reports.last().cloned().unwrap();
+            assert_eq!(r["chain_state"], plain_state, "plain at {}: {r}", clock - t);
+            assert_eq!(rpc.lock().unwrap().sent.len(), usize::from(clock == t));
+        }
+    }
+
+    /// cx B-1 (NODE-JOB-22, owner Q1): a PQZ debit tracked after a restart whose verdict cannot be had (no source) is only
+    /// gap-filled; the gap-fill winning its lane nonce leaves the subject's nonce unused, so the job is back in the queue with
+    /// its verdict reason (the next pass checks consumption and the deadline), never `dead`. Control: its own transaction lands,
+    /// `mined`.
+    #[tokio::test]
+    async fn a_tracked_pqz_job_without_a_verdict_is_requeued_at_the_gap_fill() {
+        let tracked = json!([{"job_id": 7, "nonce": 0, "state": "broadcast",
+            "tx_hash": format!("{:#x}", B256::repeat_byte(0x77)), "payload": pqz_job(7)}]);
+        for original in [true, false] {
+            let (url, rpc) = fake_evm(Evm {
+                count: 1,
+                ..offchain()
+            })
+            .await;
+            let (external_pull, o) = fake_external_pull(Fake {
+                tokens: toks(),
+                inflight: tracked.clone(),
+                ..Default::default()
+            })
+            .await;
+            let mut s = lane(&url, external_pull, 1, InflightSet::default()).await;
+            assert!(
+                s.inflight.get(&0).expect("tracked").work.is_none(),
+                "no verdict: only gap-filled"
+            );
+            if original {
+                rpc.lock()
+                    .unwrap()
+                    .receipts
+                    .insert(B256::repeat_byte(0x77), true);
+            } else {
+                rpc.lock().unwrap().count = 0;
+                s.track().await;
+                let fill = rpc.lock().unwrap().sent.last().cloned().expect("gap-fill");
+                assert_eq!((fill.1, fill.2.len()), (s.address(), 0));
+                rpc.lock().unwrap().receipts.insert(fill.0, true);
+            }
+            s.track().await;
+            assert_eq!(s.inflight_count(), 0);
+            let last = o.lock().unwrap().reports.last().cloned().unwrap();
+            if original {
+                assert_eq!(last["chain_state"], "mined", "{last}");
+            } else {
+                assert!(
+                    last["chain_state"] == "queued"
+                        && last["error"]
+                            .as_str()
+                            .unwrap()
+                            .starts_with("PQZ_VERDICT_MISSING"),
+                    "{last}"
+                );
+            }
+        }
+    }
+
+    /// cx B-3 (NODE-JOB-22, NODE-LANE-09): the generic runner (Hedera) checks the subject's nonce on a verdict wait before it
+    /// reports: spent ⇒ `consumed`; unused ⇒ `queued` under the verdict's own name, never `rpc:`; nothing sent.
+    #[tokio::test]
+    async fn hedera_checks_the_nonce_on_a_verdict_wait() {
+        for (nonce, state, prefix) in [
+            (u64::MAX, "consumed", "unknown"),
+            (0, "queued", "PQZ_VERDICT_MISSING"),
+        ] {
+            let (url, rpc) = fake_evm(Evm {
+                mtx_nonce: Some(nonce),
+                failover_id: Some(296),
+                ..offchain()
+            })
+            .await;
+            let mut cfg = test_cfg(&url);
+            (cfg.family, cfg.evm_chain_number) = ("hedera".into(), 296);
+            let signer = PrivateKeySigner::from_bytes(&B256::repeat_byte(1)).unwrap();
+            let a = crate::adapters::hedera::HederaAdapter::new(
+                &cfg,
+                vec![crate::chain::tests::pinned_chain(&cfg, signer).unwrap()],
+            )
+            .unwrap();
+            let nc: crate::external_pull::NodeConfig = serde_json::from_value(json!({"finality_mode": "instant", "finality_depth": 0,
+                "finality_quorum": 1, "indexed_block": 0, "tokens": toks(), "journal_max_nonce": null})).unwrap();
+            crate::adapter::ChainAdapter::refresh_tokens(&a, &nc);
+            let (external_pull, o) = fake_external_pull(Fake {
+                jobs: vec![pqz_job(7)],
+                tokens: toks(),
+                ..Default::default()
+            })
+            .await;
+            crate::adapter::step_once(&a, &external_pull, 0, "n#0", None, &InflightSet::default())
+                .await
+                .unwrap();
+            let last = o.lock().unwrap().reports.last().cloned().unwrap();
+            assert_eq!(last["chain_state"], state, "{nonce}: {last}");
+            assert!(
+                last["error"].as_str().unwrap().starts_with(prefix),
+                "{nonce}: {last}"
+            );
             assert!(rpc.lock().unwrap().sent.is_empty());
         }
     }

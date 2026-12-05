@@ -176,8 +176,8 @@ pub trait ChainAdapter: Send + Sync {
     fn in_call_share(&self, job: &Job) -> bool {
         call_share_by_kind(job)
     }
-    /// NODE-GW-07 at lane start: an EVM chain whose RPC's block 0 is not the configured `chain_uid` never runs a
-    /// lane (review T4 I2). Default: nothing to check.
+    /// NODE-GW-07 at lane start: an EVM chain whose RPC's block 0 does not derive the configured `chain_uid` (NET-ALL-22) never
+    /// runs a lane (review T4 I2). Default: nothing to check.
     async fn start_check(&self) -> Result<()> {
         Ok(())
     }
@@ -260,28 +260,18 @@ pub fn op_kind<'a>(op: &'a Value, known: &[&str]) -> anyhow::Result<Option<&'a s
 }
 
 /// Whose fee a relay-fee job is, one rule for every family (T17, controller ruling 2026-10-28): the node relays a job
-/// whose fee reaches its own lane (open mode, or a bound payee that is the lane) only when `amount >= min_amount`; a
-/// fee bound to anyone else only with `params.relay_fee.relay_bound_payee = true`, and then as a sponsored job (no
-/// `min_amount`: the fee is not the node's).
+/// whose fee reaches its own lane (open mode, or a bound payee that is the lane); a fee bound to anyone else only with
+/// `params.relay_fee.relay_bound_payee = true`, and then as a sponsored job. The fee's amount meets the fee file's
+/// rules (NODE-JOB-37): only the conversion is enforced today, after the family's quote.
 pub fn relay_fee_ours(
     open: bool,
     payee_is_lane: bool,
-    amount: u128,
     p: &crate::config::RelayParams,
 ) -> anyhow::Result<()> {
-    if open || payee_is_lane {
-        if amount < p.min_amount {
-            anyhow::bail!(
-                "fee {amount} is below relay_fee.min_amount {}",
-                p.min_amount
-            );
-        }
+    if open || payee_is_lane || p.relay_bound_payee {
         return Ok(());
     }
-    if !p.relay_bound_payee {
-        anyhow::bail!("the fee is bound to another payee, not this lane (params.relay_fee.relay_bound_payee is false)");
-    }
-    Ok(())
+    anyhow::bail!("the fee is bound to another payee, not this lane (params.relay_fee.relay_bound_payee is false)")
 }
 
 const STATUS_POLL: Duration = Duration::from_millis(500);
@@ -894,6 +884,30 @@ pub(crate) async fn step_once(
             .await;
             return Ok(Step::Done);
         }
+        // cx B-3 (NODE-JOB-22): a PQZ debit waiting for its verdict is checked against its subject's nonce first, as the
+        // `Submitter` does: spent ⇒ `consumed`; unused ⇒ back in the queue under the verdict's name, never `rpc:`
+        Err(SimError::Transport(r))
+            if r.starts_with("PQZ_VERDICT_MISSING") || r.starts_with("PQZ_VERDICT_EXPIRED") =>
+        {
+            let (state, error) = match adapter.op_consumed(&job).await {
+                Ok(Some(true)) => ("consumed", "unknown".to_string()),
+                Ok(_) => ("queued", r),
+                Err(e) => ("queued", format!("op_consumed: {e:#}")),
+            };
+            report(
+                external_pull,
+                Report {
+                    error: Some(error.clone()),
+                    ..rep(job.id, state)
+                },
+            )
+            .await;
+            return Ok(if state == "consumed" {
+                Step::Done
+            } else {
+                Step::Retry(error)
+            });
+        }
         Err(SimError::Transport(r)) => {
             report(
                 external_pull,
@@ -1053,23 +1067,10 @@ pub(crate) mod tests {
             Some("wrap"),
             "a family's own kind"
         );
-        let p = crate::config::RelayParams {
-            router: None,
-            min_amount: 10,
-            relay_bound_payee: false,
-            max_pay_meta_bytes: 2048,
-            max_service_op_bytes: 2048,
-        };
-        assert!(relay_fee_ours(true, false, 10, &p).is_ok());
-        assert!(relay_fee_ours(true, false, 9, &p)
-            .unwrap_err()
-            .to_string()
-            .contains("min_amount"));
-        assert!(
-            relay_fee_ours(false, true, 10, &p).is_ok(),
-            "bound to the lane"
-        );
-        assert!(relay_fee_ours(false, false, 1_000, &p)
+        let p = crate::config::RelayParams::default();
+        assert!(relay_fee_ours(true, false, &p).is_ok(), "open");
+        assert!(relay_fee_ours(false, true, &p).is_ok(), "bound to the lane");
+        assert!(relay_fee_ours(false, false, &p)
             .unwrap_err()
             .to_string()
             .contains("relay_bound_payee"));
@@ -1078,8 +1079,8 @@ pub(crate) mod tests {
             ..p
         };
         assert!(
-            relay_fee_ours(false, false, 0, &sponsored).is_ok(),
-            "sponsored: no minimum"
+            relay_fee_ours(false, false, &sponsored).is_ok(),
+            "sponsored"
         );
     }
 

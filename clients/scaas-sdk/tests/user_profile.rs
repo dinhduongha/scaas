@@ -383,7 +383,7 @@ async fn events_are_the_sdks() {
 /// The fake chain at `url` as the EVM chain profile "local".
 #[cfg(feature = "evm")]
 fn local(url: String) -> ChainProfile {
-    use fake_chain::{hash_of, CHAIN_ID};
+    use fake_chain::CHAIN_ID;
     let endpoint = scaas_sdk::EndpointConfig {
         url,
         class: scaas_rpc::Class::Named,
@@ -394,7 +394,7 @@ fn local(url: String) -> ChainProfile {
         key: "local".into(),
         family: scaas_sdk::Family::Evm,
         chain_id: Some(CHAIN_ID),
-        chain_uid: hash_of(0),
+        chain_uid: fake_chain::uid(), // the derived word (NET-ALL-22)
         rpc: vec![endpoint],
         rpc_policy: scaas_rpc::Policy::Failover,
         gateways: vec![],
