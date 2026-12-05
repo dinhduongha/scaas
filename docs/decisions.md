@@ -4385,6 +4385,13 @@ verifier service specified separately) is unchanged.
 **Status.** Current: `architecture.md` §3.1, `review.md`'s layer-coverage table, the review and audit skills, the PQZ
 pool overview and its L1 spec name it so.
 
+Change (owner 2026-12-05; owner: yes; status: current): L1 is the check on the chain, meaning the precompiles SCaaS
+ships (the `PQZ` and ML-DSA precompiles) plus the standard chain precompiles SCaaS requires the chain to have. The
+contracts that call them are L2: the UA registry verifiers, `SmartKeyAccount` and the tokens. The UA kinds on EIP-2537
+(`schnorr-bls12381`, `bls12381-minsig`, `bls12381-multi`, `zether-bls12381`) and P-256 are L2, with their precompiles listed in L1 (the core L1 index,
+`superpowers/specs/2026-12-05-core-l1.md` §4); they are not L0, because they add no math of SCaaS's own.
+`architecture.md` §3.1's L1 row says so.
+
 <a id="ARCH-POS-40"></a>
 ### ARCH-POS-40 — Every chain family aims at the full confidential set: Zether, the PQ kinds, PQZ and the anonymity pools
 - old: — · status: current · owner: yes · date: 2026-12-05 · normative: decisions.md#ARCH-POS-40 · superseded-by: —
@@ -10158,6 +10165,13 @@ deploy-time probe is PLANNED. Normative: [networks/evm.md](networks/evm.md#NET-E
 deployment target, like every other EVM chain without it, until it gains the precompiles. The Hedera-specific per-kind
 refusals (classical Zether, PQZ, `bls12381-multi`) stay in the code as built and are no longer a separate disablement:
 they follow from this rule. Normative: [networks/hedera.md](networks/hedera.md) and [networks/evm.md](networks/evm.md#NET-EVM-06).
+
+**Change (owner 2026-12-05; SPECIFIED).** Every EVM chain that runs these contracts has the standard precompiles `0x01`–`0x08` (`ecrecover`,
+SHA-256, RIPEMD-160, identity, MODEXP, bn254 add, mul and pairing), which the required Glamsterdam fork carries, as
+well as EIP-2537; a chain without them is not a deployment target, and no software path is built for them
+([ARCH-POS-18](#ARCH-POS-18) is met by the requirement, as for EIP-2537). P256VERIFY (`0x100`) stays optional: a
+software verifier exists. The deploy probes (`bn254G2` and the BLS12-381 probe of `script/UAPrecompileProbe.sol`) stay
+as safety checks. Normative: [networks/evm.md](networks/evm.md#NET-EVM-06).
 
 ### NET-EVM-07 — EIP-7702 is off on the SCaaS testnet and mainnet
 - old: — · status: current · owner: yes · date: 2026-10-30 · normative: networks/evm.md#NET-EVM-07 · superseded-by: —
