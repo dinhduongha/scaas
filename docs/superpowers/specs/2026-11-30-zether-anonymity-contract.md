@@ -684,6 +684,15 @@ batchable. The node's rows (ZAP-57) mirror this table, both directions.
 | `mtxPoolSetAspRoot` | anyone, with the ASP's signature | no | `SIGNED` | none (fee 0) |
 | `poolExclude` | a native holder of bit 5; else the router's `mtxZetherPoolExclude` (CTR-GOV-34) | no | `BIT(5)` | — |
 
+**Which round moves the node's rows** (clarification 2026-12-06, one rule with the PQZ design's
+[PQP-124](2026-11-30-pqz-anonymity-contract.md#PQP-124); review of the two L2 plans, X-5). The node's allow-lists equal
+`selector_audit.json` in both directions (AGENTS.md "Node"; the node's `guard.rs` and `typed.rs` tests read the file
+and `typed_ops.json`). So the commit that moves either file adds the node rows those tests read: the `typed.rs`
+`TYPED` / `PLAIN` row and its `guard.rs` rule. For the router's `mtxZetherPoolExclude` that commit is the router
+release, which carries both designs' `gov_router` rows ([CTR-GOV-34](../../decisions.md#CTR-GOV-34)'s Change of
+2026-12-06). "The node's rows (ZAP-57)" above keeps the rest for the node's round: the job kinds, the relayer's
+checks and its reads.
+
 The class column uses `selector_audit.json`'s own vocabulary (`SIGNED`, `PERMISSIONLESS(reason)`, `BIT(n)`; its test
 fails an unclassified row; R2-B-3). **`relayer`** (the withdraws' field; R2-X-6) is the fee's payee id only and does
 not bind `msg.sender`: anyone sends the call. This differs from the PQZ design, whose `relayer` is the one address

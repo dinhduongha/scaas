@@ -650,12 +650,19 @@ byte rows it generates, `pqz-core`'s generator for statements and proofs:
 Every signer wrapper (`ua-c`, `ua-cxx`, `ua-qt`, `ua-cs`, `ua-py`, `ua-go`, `ua-dart`, `ua-dart-frb`) reads the typed,
 derivation and delivery rows in its own test, as it reads the PQZ rows today. A changed row moves every reader in one
 commit.
-**The fixture token** (clarification 2026-12-06, from the L2 plan). The statement and proof rows of one set and variant are built for
-one token state, which `notes.json` names: `chainUid`, the token's address, its pool config and the ordered leaves of
-its tree. L0 is not required to make that state reachable through the token's entries. A forge test puts the token at
-that address and `chainUid`; it fills the tree by the token's own entries where the fixture carries that entry's
-rows, else through a test harness over the same internal insert, and says which. Each entry's own transition
-(deposit, leaf, root) has a test that goes through the entry and compares with the root rows.
+**The fixture token** (clarification 2026-12-06, from the L2 plan; restated the same day after its review, X-6). L0's
+statement and proof rows (`stmts.json`, `proofs/`) are built for L0's own fixture state and stay L0's KATs: of the
+layouts, the lengths, the verifier. L0 is not required to make that state reachable through the token's entries, and
+the contract tests do not read those rows as entry inputs. A statement reads more than a tree (registry keys and
+versions, the auditor epoch, deposit records, the depositor's op-1 account), so **the entry-bound rows are made in two
+steps from the token's own state**: a forge test creates the fixture tokens and writes
+`smartcontracts/vectors/pqz-pool/<set>/entries-fixture.json` (the chain word, each token's address, domain separator
+and pool config, `π`, `poolPsid`, the sink pointer's hash, the registry key bytes and versions of the test UAs, the
+auditor epochs, the depositors' op-1 counters); `pqz-core`'s generator reads it in a stage `entries` and writes
+`entries.json` (an ordered script of calls per token with each call's named arguments, statement, fixed-seed proof,
+leaf and root). The forge entry tests replay the script through the token's entries, after asserting that their own
+token address and digests equal the row's. The stage's code is L0's (it lands before the pqz gate); running it is no
+edit of the core. No L0 row is replaced, and `entries.json` is owned by that stage alone.
 
 **Generation order** (owner 2026-12-01, reviews X-3, X-7, X-7-reopen; fixed before any vector is generated): each
 row is made by the generator the table names, from the rows it reads, and no generator recomputes a row another one

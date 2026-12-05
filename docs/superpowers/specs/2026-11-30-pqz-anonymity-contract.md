@@ -168,13 +168,21 @@ set), that set leaves the merged form's list before the first build (ARCH-POS-31
 POOL_MERGED_WITHDRAW`, written by `gen_set.py` from the set's `set.toml` beside the pool constants of PQP-51 (true at
 `n2304-kmax4096` and `n2048-kmax1024`, false at the other sets). The token reads the flag, never the set's name, as
 for `HAS_POOL` (PQP-2). It is added in L0's `gen_set.py` change, which moves `SET_DIGEST` already (PQP-51), so it
-needs no gate of its own. A set the calibration removes from the list is that set's `set.toml` value, the owner's
-change with the calibration (PQP-53), made before the first build of this layer.
+needs no gate of its own. **It is a contract-only constant** (review of the L2 plan, A-7): written into `PqzSet.sol`
+alone, so inside `SET_DIGEST` (which hashes every constant of that file), and **outside the id-digest rows** of
+PQP-51 (`id-digests.json`'s preimages) and outside the Rust and C# outputs: it is a policy bit of the contract, no
+parameter of a proof system. A set the calibration removes from the list is that set's `set.toml` value, the owner's
+change with the calibration (PQP-53), made before the first build of this layer; that flip, coming after L0 and L1
+are gated, needs `gen_set.py --all --check` and the forge matrix, and neither a version bump of an id nor the pqz
+gate.
 **The read behind `poolAssocStep()`** (clarification 2026-12-06, from the L2 plan): `registry.verifierOf(mldsa65)` (kind `0x0131`, the
-default holder kind of CTR-PQZ-12), then that verifier's `PRECOMPILE()`, which is the registry's own test
-(`UAStore.noPrecompile`, CTR-UA-23). The answer is 1 iff the kind has a verifier and it reports a non-zero precompile;
-it is 2 otherwise, a kind without a verifier included (the form that always fits). One precompile serves every ML-DSA
-kind of a chain, so one kind is read. On a token that is not `CHAIN_DERIVED` nothing is read and `poolAssocStep()`
+default holder kind of CTR-PQZ-12), then that verifier's `PRECOMPILE()` (the getter CTR-UA-23's verifiers carry). **The
+answer is 1 iff `verifierOf` returns a non-zero address and the `PRECOMPILE()` call to it succeeds and returns exactly
+one word that is non-zero; every other outcome is 2** (the form that always fits): no verifier, a verifier without the
+getter, a failed call, an answer of another length, the zero word. The registry's own helper `UAStore.noPrecompile`
+is not this read and is not reused for it: it is true only for a successful zero word, so it reads every non-answer
+as "precompile present" (corrected 2026-12-06, review of the L2 plan, A-6). One precompile serves every ML-DSA kind of
+a chain, so one kind is read. On a token that is not `CHAIN_DERIVED` nothing is read and `poolAssocStep()`
 answers 0: it has no association insert.
 
 ## 4. State (SPECIFIED)
