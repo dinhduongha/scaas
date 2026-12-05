@@ -1178,7 +1178,13 @@ round-end matrix.
 | §10 | gas | 26, 28 |
 | PQP-119, PQP-120 (overview) | vectors' forge reader; release, deploy, gas rows | 4 … 24 (readers); 26, 27, 28 |
 
-## Open questions for the owner (not resolved here)
+## Open questions, each with its answer (2026-12-06)
+
+Every question below is answered in the table under the list, by its number. Kinds: **(a)** a clarification written
+into the spec at the rule named, marked "clarification 2026-12-06, from the L2 plan" (those that move a rule's text
+are listed in [ARCH-POS-31](../../decisions.md#ARCH-POS-31)'s Change of 2026-12-06; controller, the owner may override);
+**(b)** the owner's, still open, the spec unchanged; **(c)** answered by a ruling made after this plan was written. A
+task follows the spec as it now reads.
 
 1. **Sizes before the plan.** The overview's §2 says the libraries' and faces' bytecode "are measured before a plan
    is written". Nothing is measured. Is Task 1 (a sketch, then a stop) accepted as that measurement, or is the
@@ -1226,3 +1232,28 @@ round-end matrix.
     both matrices' libraries only if a single implementation serves both `hashMatrix` values. The plan links both
     into each kind's release (the matrix is a creation option, PQP-1). Confirm, since it doubles the hash code in
     every kind's link closure.
+
+### Answers
+
+| # | Kind | Answer | Where | Tasks |
+|---|---|---|---|---|
+| 1 | (b) | Open, the owner's: is Task 1's sketch and stop accepted as the measurement the overview's §2 asks for before a plan. Recommended: yes; nothing can be measured before the faces and libraries exist, and Task 1 stops with numbers before any pool logic | overview §2, [PQP-120](../specs/2026-11-30-pqz-anonymity.md#PQP-120), unchanged | 1 |
+| 2 | (c) | This plan moves both pool fields of `ConfidentialConfig` in every layer, in Task 3's one commit (owner 2026-12-05: the shared pieces are built by the PQZ contract layer first). The public-wraps plan's B1 is left with its tests on the built release and B2 with the SDK's request naming and warning; that plan is edited on its own branch | [ARCH-POS-31](../../decisions.md#ARCH-POS-31) Change of 2026-12-05; [PQP-1](../specs/2026-11-30-pqz-anonymity-contract.md#PQP-1) | 3 |
+| 3 | (c) | This plan builds all three: both pool fields (Task 3), the router release with both exclusion ops (Task 2) and the payment KEM record (Task 25). The Zether L2 plan consumes them. "If it is not in `dev` at Task 0" no longer decides who builds | the same Change | 2, 3, 25 |
+| 4 | (a) | One read of `HAS_POOL`; the ids are not compared. "A release without the pool ids" is the release that carries the field without building the pool | [PQP-2](../specs/2026-11-30-pqz-anonymity-contract.md#PQP-2) | 6 |
+| 5 | (a) | `ConfigFieldForOtherKind(4)` in every case: the number is `TokenConfig`'s group, and 4 is `conf` | [PQP-1](../specs/2026-11-30-pqz-anonymity-contract.md#PQP-1) | 3, 6 |
+| 6 | (a) | The field's 1-based position, as assumed: 5 for `CHAIN_DERIVED` on kinds 4 / 5, 6 for each `aspUA` case, 7 for `auditorLink`, 8 `denominations`, 9 `maxFee`; the two stated exceptions stay; the list's order is the checks' order | [PQP-2](../specs/2026-11-30-pqz-anonymity-contract.md#PQP-2) | 6 |
+| 7 | (a) | A generated flag `PqzSet.POOL_MERGED_WITHDRAW` from `set.toml`, added in L0's `gen_set.py` change (the L0 / L1 plan's file table names it); no comparison of names in the contract | [PQP-3](../specs/2026-11-30-pqz-anonymity-contract.md#PQP-3) | 0, 7 |
+| 8 | (a) | `deps[ENV_PQZ_POOL_SINK]`, index 1, as controller call 3; `validateEnv` accepts one or two dependencies; `MAX_DEPS` does not move | [PQP-5](../specs/2026-11-30-pqz-anonymity-contract.md#PQP-5) | 5, 7 |
+| 9 | (a) | `registry.verifierOf(mldsa65)`, then that verifier's `PRECOMPILE()`: 1 iff a verifier with a non-zero precompile, else 2; 0 on a token that is not `CHAIN_DERIVED` | [PQP-3](../specs/2026-11-30-pqz-anonymity-contract.md#PQP-3) | 7, 18 |
+| 10 | (a) | Not required of L0. The fixture names its token and ordered leaves; forge fills the tree by the token's entries where the fixture has that entry's rows, else through a harness over the same insert, and says which; each entry's own transition is tested through the entry. Controller call 5 stands in that form | [PQP-119](../specs/2026-11-30-pqz-anonymity.md#PQP-119) | 5, 10–17 |
+| 11 | (a) | The commit that moves `selector_audit.json` or `typed_ops.json` adds the node rows the node's equality tests read (`typed.rs` row, `guard.rs` rule); the node's round keeps the job kinds and NODE-JOB-30. So Tasks 2 and 22 edit those node rows | [PQP-124](../specs/2026-11-30-pqz-anonymity-contract.md#PQP-124) | 2, 22 |
+| 12 | (a) | No other marker: a deposit's delivery reads its leaf from the deposit record (`status`, `leafIndex`); only a change's delivery (`depositNo = 2^64 − 1`) carries its own leaf index, `2^32 − 1` included | [PQP-9](../specs/2026-11-30-pqz-anonymity-contract.md#PQP-9) | 10–13, 21 |
+| 13 | (a) | Changed: the delivery check runs before the statement and the proof, as in PQP-20 and PQP-24 | [PQP-26](../specs/2026-11-30-pqz-anonymity-contract.md#PQP-26), ARCH-POS-31's Change of 2026-12-06 | 13 |
+| 14 | (a) | Confirmed: both hash libraries of the set in each kind's link closure, deployed once per set and shared by the four kinds | [PQP-4](../specs/2026-11-30-pqz-anonymity-contract.md#PQP-4) | 4, 27 |
+
+**Still the owner's**, besides question 1: the `UARegistry` size at Task 25 (237 B to its line and 542 B in
+`UARegistryAuxLib`, against ZAP-54's estimate of about 1.5–3 KB for the payment KEM record), in "Size and gas" above.
+Task 25 stops with its numbers; no lever is chosen here. One more rule moved with these answers, from the Zether
+plan's question on paging: a paged view with `count > 100` reverts `PageTooLarge(uint256 n)`
+([PQP-42](../specs/2026-11-30-pqz-anonymity-contract.md#PQP-42); Task 21).
