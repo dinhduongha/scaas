@@ -14,7 +14,7 @@
 //!
 //! `CREATOR` (ZAP-33), as above but: the flags `passed` and `x` and `passed2 = passed + x` each boolean by its own gate,
 //! `x·passed = 0`; the note's right pair `hash2(T(passed), a, ρ)`, `T(·)` the select of `PAIR` and `PASSED` on the wire;
-//! `nf = hash2(NF, ρ, index + 2^32·poolId)`; `owner2 = x ? o2 : a`, `ρ′ = passed ? hash2(RHO, ρ, 0) : ρ′_free`,
+//! `nf = hash2(NF, ρ, index + 2^32·poolId)`; `owner2 = x ? a2 : a`, `ρ′ = passed ? hash2(RHO, ρ, 0) : ρ′_free`,
 //! `changeLeaf = leaf(change, label, hash2(T(passed2), owner2, ρ′))`. Of the four flag constraints any three imply the
 //! fourth (`passed2 = passed + x`: two bits with `x·passed = 0` sum to a bit; a bit sum of two bits has a zero product;
 //! with `x·passed = 0` and `passed2` a bit, `x = 1` forces `passed = 0` and `x = 0` gives `passed = passed2`, and
@@ -110,10 +110,11 @@ pub struct WithdrawWit {
     pub asp_index: u32,
     /// `CREATOR`: the note was passed on to its owner (its right pair tagged `PASSED`).
     pub passed: bool,
-    /// `CREATOR`: an in-pool transfer (the change note is `o2`'s).
+    /// `CREATOR`: an in-pool transfer (the change note is `a2`'s).
     pub x: bool,
-    /// `CREATOR`: the payee's owner `o2` (read at `x = 1`).
-    pub o2: Fr,
+    /// `CREATOR`: the payee's address `a2` (ZAP-33: an address `a_k`, never an incoming key `o`; Fable FZ-10),
+    /// read at `x = 1`.
+    pub a2: Fr,
     /// `CREATOR`: the change secret `ρ′_free` of a note not passed on (ZAP-53 derives it; L3).
     pub rho2_free: Fr,
 }
@@ -151,6 +152,8 @@ pub struct Cheat {
     pub x: Option<Fr>,
     /// `CREATOR`: the flag the note's tag is computed from (the relation: the `passed` wire).
     pub tag_passed: Option<Fr>,
+    /// `CREATOR`: the flag the change leaf's tag is computed from (the relation: the `passed2` wire).
+    pub tag_passed2: Option<Fr>,
     /// Hidden: the `w` wire's value (the relation: `< 2^64`).
     pub w: Option<Fr>,
     /// Hidden: the secret `wMemo`'s mask is keyed by (the relation: the nullifier's secret).
@@ -242,8 +245,8 @@ fn constrain(
     gadgets::range64(&mut c, change)?;
     let p2 = match flags {
         Some((passed, x, passed2)) => {
-            let o2 = c.create_variable(wit.o2)?;
-            let owner2 = gadgets::select(&mut c, x, a, o2)?;
+            let a2 = c.create_variable(wit.a2)?;
+            let owner2 = gadgets::select(&mut c, x, a, a2)?;
             let rho2_free = c.create_variable(wit.rho2_free)?;
             let rho_nx = h.hash2(&mut c, tag::RHO, rho, zero)?;
             let rho2 = gadgets::select(&mut c, passed, rho2_free, rho_nx)?;

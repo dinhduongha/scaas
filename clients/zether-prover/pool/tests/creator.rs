@@ -6,7 +6,7 @@
 #![cfg(feature = "test-hooks")]
 
 use ark_bls12_381::{Bls12_381, Fr};
-use ark_ff::{One, Zero};
+use ark_ff::One;
 use jf_plonk::proof_system::{PlonkKzgSnark, UniversalSNARK};
 use jf_relation::{Arithmetization, Circuit, PlonkCircuit};
 use rand_chacha::rand_core::SeedableRng;
@@ -54,13 +54,13 @@ fn leaf_f(v: Fr, label: Fr, p: Fr) -> Fr {
 }
 
 /// The secrets of the example: a note of 1,000 at index 2 of a 5-leaf tree, withdraw 600, fee 15 (change 385); the
-/// payee's owner `o2` and the change's free `ρ′`.
+/// payee's address `a2` and the change's free `ρ′`.
 struct Secrets {
     ask: Fr,
     d: Fr,
     nk: Fr,
     rho: Fr,
-    o2: Fr,
+    a2: Fr,
     rho2_free: Fr,
     label: Fr,
 }
@@ -78,14 +78,17 @@ fn secrets() -> Secrets {
         d: Fr::from(0xd1u64),
         nk: Fr::from(0x5eedu64),
         rho: Fr::from(7u64),
-        o2: owner(Fr::from(0x9a7eeu64), Fr::zero()),
+        a2: owner(
+            ivk(ak(Fr::from(0x9a7eeu64)), Fr::from(0x9a7efu64)),
+            Fr::from(0xd2u64),
+        ),
         rho2_free: Fr::from(8u64),
         label: Fr::from(0x1abe1u64),
     }
 }
 
 /// The case of flags `passed`, `x` (field words: a cheat sets a non-bit) whose note's leaf carries the tag of
-/// `leaf_passed`, every public value as ZAP-33 computes it: `owner2 = x ? o2 : a`, `passed2 = passed + x`, `ρ′ = passed ?
+/// `leaf_passed`, every public value as ZAP-33 computes it: `owner2 = x ? a2 : a`, `passed2 = passed + x`, `ρ′ = passed ?
 /// hash2(RHO, ρ, 0) : ρ′_free`, `changeLeaf = leaf(change, label, hash2(T(passed2), owner2, ρ′))`.
 fn case(passed: Fr, x: Fr, leaf_passed: Fr) -> (WithdrawPublic, WithdrawWit, Cheat) {
     let s = secrets();
@@ -109,7 +112,7 @@ fn case(passed: Fr, x: Fr, leaf_passed: Fr) -> (WithdrawPublic, WithdrawWit, Che
         })
         .unwrap();
     }
-    let owner2 = sel(x, a, s.o2);
+    let owner2 = sel(x, a, s.a2);
     let rho2 = sel(passed, s.rho2_free, rho_next(s.rho));
     let wit = WithdrawWit {
         v,
@@ -124,7 +127,7 @@ fn case(passed: Fr, x: Fr, leaf_passed: Fr) -> (WithdrawPublic, WithdrawWit, Che
         asp_index: 1,
         passed: passed == Fr::one(),
         x: x == Fr::one(),
-        o2: s.o2,
+        a2: s.a2,
         rho2_free: s.rho2_free,
         ..WithdrawWit::default()
     };
@@ -199,8 +202,8 @@ fn positive_c6_association() {
 /// `passed2 = 0`, a bit).
 #[test]
 fn cheat_x_times_passed() {
-    assert!(refused(C4, case(f(1), f(1), f(1))));
-    assert!(refused(C4, case(f(1), f(-1), f(1))));
+    assert!(refused(C4, case(f(1), f(1), f(1))), "x = passed = 1");
+    assert!(refused(C4, case(f(1), f(-1), f(1))), "passed = 1, x = -1");
 }
 
 /// A passed-on note's change with a free `ρ′`: its depositor could no longer derive it (ruling 11).
@@ -212,12 +215,12 @@ fn cheat_rho_next() {
     assert!(refused(C4, (pub_, wit, cheat)));
 }
 
-/// At `x = 0` the change keeps the spender's `a`: a change note for `o2` is refused.
+/// At `x = 0` the change keeps the spender's `a`: a change note for `a2` is refused.
 #[test]
 fn cheat_owner2_at_x0() {
     let (mut pub_, wit, cheat) = case(f(0), f(0), f(0));
     let s = secrets();
-    pub_.change_leaf = leaf_f(Fr::from(385u64), s.label, pair_t(f(0), s.o2, s.rho2_free));
+    pub_.change_leaf = leaf_f(Fr::from(385u64), s.label, pair_t(f(0), s.a2, s.rho2_free));
     assert!(refused(C4, (pub_, wit, cheat)));
 }
 
@@ -235,6 +238,53 @@ fn cheat_nf_from_nk() {
     let (mut pub_, wit, cheat) = case(f(0), f(0), f(0));
     pub_.nf = nf_lineage(wit.nk, 2, pub_.pool_id);
     assert!(refused(C4, (pub_, wit, cheat)));
+}
+
+/// Refused at circuits 4 and 6.
+fn refused_both(case: (WithdrawPublic, WithdrawWit, Cheat)) -> bool {
+    refused(C4, case) && refused(C6, case)
+}
+
+/// ZAP-33 with ZAP-28: the spend authority `a` comes through the key chain under `CREATOR` too. A complete witness
+/// with a wrong `ask` and the correct `ak` supplied on its own: refused (the single-edge mutant accepts).
+#[test]
+fn cheat_c_ak() {
+    let (pub_, mut wit, mut cheat) = case(f(0), f(0), f(0));
+    cheat.ak = Some(ak(wit.ask));
+    wit.ask = Fr::from(0xbadu64);
+    assert!(refused_both((pub_, wit, cheat)));
+}
+
+/// An `a` from a witness `o` (a holder of the incoming key, not of `ask` and `nk`): refused.
+#[test]
+fn cheat_c_ivk() {
+    let (pub_, mut wit, mut cheat) = case(f(0), f(0), f(0));
+    cheat.ivk = Some(ivk(ak(wit.ask), wit.nk));
+    wit.ask = Fr::from(0x1c0u64);
+    wit.nk = Fr::from(0x1c1u64);
+    assert!(refused_both((pub_, wit, cheat)));
+}
+
+/// `a ≠ hash2(OWNER, o, d)`: the victim's address over the payer's own `ask`, `nk`, `d`: refused.
+#[test]
+fn cheat_c_owner() {
+    let (pub_, mut wit, mut cheat) = case(f(0), f(0), f(0));
+    cheat.owner = Some(secrets().a());
+    wit.ask = Fr::from(0xa77ac4u64);
+    wit.nk = Fr::from(0xa77ac5u64);
+    wit.d = Fr::from(0xa77ac6u64);
+    assert!(refused_both((pub_, wit, cheat)));
+}
+
+/// Codex W-13: the change leaf's tag is the select on the `passed2` wire. A passed change (`x = 1`, `passed2 = 1`)
+/// whose leaf carries `PAIR` would hand the payee a note it could spend as never passed: refused.
+#[test]
+fn cheat_tag_flag_detached() {
+    let (mut pub_, wit, mut cheat) = case(f(0), f(1), f(0));
+    let s = secrets();
+    pub_.change_leaf = leaf_f(Fr::from(385u64), s.label, pair_t(f(0), s.a2, s.rho2_free));
+    cheat.tag_passed2 = Some(f(0));
+    assert!(refused_both((pub_, wit, cheat)));
 }
 
 /// F-4: `passed = 2` (`x = 0`, `passed2 = 2`).
