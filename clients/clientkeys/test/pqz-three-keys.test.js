@@ -279,6 +279,24 @@ function blob({ h, token, seedLeg, junk = false, wrongSeed = null, aud = null, f
   );
 }
 
+test("core-l0 cx F-2 / G-7: openKem is a copy; clearing it never turns the next honest credit into a skip", () => {
+  const h = pqzKeyHandle(SEED, { ...at0, token: TOK[0] });
+  const seedLeg = filled(32, 0x5e);
+  const good = blob({ h, token: TOK[0], seedLeg });
+  const kem = hex(h.openKem);
+  h.openKem.fill(0);
+  assert.equal(hex(h.openKem), kem, "the handle's key unchanged");
+  const credit = {
+    token: TOK[0],
+    index: 0,
+    slot: SLOT,
+    code: good,
+    reads: { block: 1, finalized: true, strictMajority: true },
+  };
+  const ok = h.check(credit, () => 42n);
+  assert.equal(ok.value, 42n, "the honest credit still accepted");
+});
+
 test("pqzKeyHandle: the planted probe never loads the secret; a mark lets the window prove; acceptance bound to handle and bytes", () => {
   for (const token of [undefined, TOK[0]]) {
     const h = pqzKeyHandle(SEED, { ...at0, token });

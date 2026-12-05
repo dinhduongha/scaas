@@ -404,7 +404,12 @@ export function pqzKeyHandle(seed, { account = 0, index = 0, chainUid, token, ua
 
   // the holder's PQZ key of this handle in `wallet`'s module, from the handle's own seed (F-CPZ-1), once per wallet
   const ownPk = (wallet) => {
-    if (!pkOf.has(wallet)) pkOf.set(wallet, wallet.publicKey(live()));
+    // core-l0 cx G-8 (Fable D-3, F-5): a derivation from the PQZ seed, counted as `withSecretKeygen` counts it
+    if (!pkOf.has(wallet)) {
+      const s = live();
+      keygens += 1;
+      pkOf.set(wallet, wallet.publicKey(s));
+    }
     return pkOf.get(wallet);
   };
 
@@ -506,7 +511,10 @@ export function pqzKeyHandle(seed, { account = 0, index = 0, chainUid, token, ua
     kind,
     scope: hexOf(scope),
     version: v,
-    openKem: kemPk,
+    /** The opening KEM key, a copy each read (core-l0 cx F-2 / G-7: `check` seals and opens to this handle's own bytes). */
+    get openKem() {
+      return kemPk.slice();
+    },
     check,
     /** How many times the PQZ seed reached `withSecretDebit`; `withSecretKeygen` apart. */
     get secretLoads() {

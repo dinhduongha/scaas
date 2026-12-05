@@ -466,6 +466,13 @@ for (const set of SETS) {
     const ok = h.check(credit(blob()), w);
     assert.ok(ok.accepted, "positive control");
     assert.equal(`accepted:${hex(ok.value.digits)}`, want);
+    // core-l0 cx G-8 (Fable D-3, F-5): the holder's key derived in the module from the PQZ seed is a counted keygen, once
+    // per wallet
+    assert.equal(h.keygens, 1, "the first wallet check: one keygen");
+    assert.ok(h.check(credit(blob()), w).accepted);
+    assert.equal(h.keygens, 1, "the same wallet: the key cached, no keygen");
+    assert.ok(h.check(credit(blob()), await loadPqzWallet(bytes)).accepted);
+    assert.equal(h.keygens, 2, "a second module: its own keygen");
     // a planted u*: the sender seals O_t and O_a over a crafted u; steps 3-4, 8 and 9's opening pass in clientkeys, the
     // module's Enc-expand (step 6) refuses it
     const pu = fromHex(x.pu).slice();
