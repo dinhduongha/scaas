@@ -6,7 +6,7 @@
 use std::collections::HashMap;
 use std::net::SocketAddr;
 use std::sync::atomic::{AtomicUsize, Ordering::SeqCst};
-use std::sync::{Arc, Mutex, OnceLock};
+use std::sync::{Arc, LazyLock, Mutex, OnceLock};
 
 use alloy::primitives::hex;
 use alloy::primitives::{address, b256, keccak256, Address, Bytes, Signature, B256, U256};
@@ -27,9 +27,9 @@ use scaas_pqz_verifier::abi::{
 use scaas_pqz_verifier::chain::{Block, Chain, ChainError, Rpc};
 use scaas_pqz_verifier::VerdictKey;
 use scaas_pqz_verifier::{
-    body_limit, check_pins, http, pqz_key_hash, purpose_pqz_verdict, registry_domain,
-    statement_lengths, verdict_auth_digest, verdict_digest, Config, Pqz, ProbeRequest, Service,
-    PROBE_STATEMENT, VALID,
+    body_limit, check_pins, check_pins_with, http, pqz_key_hash, purpose_pqz_verdict,
+    registry_domain, statement_lengths, verdict_auth_digest, verdict_digest, Config, Pqz,
+    ProbeRequest, Service, PROBE_STATEMENT, VALID,
 };
 
 alloy::sol! {
@@ -61,7 +61,9 @@ const AUD: B256 = B256::repeat_byte(0xad);
 const EPOCH: u32 = 3;
 /// A debit's `ownTag` (group 3h): a named field of every debit's args.
 const TAG: B256 = B256::repeat_byte(0x7a);
-const CONFIG: &str = r#"
+/// cx B-7: the service config at the compiled set (its release labelled with `stmt::SET`), every case at every set.
+static CONFIG: LazyLock<String> = LazyLock::new(|| CONFIG_AT.replace("n2304-kmax4096", stmt::SET));
+const CONFIG_AT: &str = r#"
 bind = "127.0.0.1:0"
 rpc_urls = ["http://127.0.0.1:1"]
 chain_id = 22779
@@ -84,6 +86,15 @@ fn json_file(path: &str) -> Value {
     serde_json::from_slice(&std::fs::read(format!("{DIR}{path}")).unwrap()).unwrap()
 }
 
+/// `file` in the compiled set's vectors directory (`pqz/` for n2048-kmax1024, `pqz/<set>/` for every other set).
+fn set_file(file: &str) -> Value {
+    if stmt::SET == "n2048-kmax1024" {
+        json_file(file)
+    } else {
+        json_file(&format!("{}/{file}", stmt::SET))
+    }
+}
+
 fn bytes(v: &Value) -> Vec<u8> {
     hex::decode(v.as_str().unwrap()).unwrap()
 }
@@ -100,17 +111,14 @@ fn uint(v: &Value) -> u64 {
 /// `(statement, proof)` of `proof_pqzl.json`'s row `form` (op 7: `case`), the statement from its file under the PQZL id.
 fn vector(form: &str, case: Option<&str>) -> (Vec<u8>, Vec<u8>) {
     static PROOFS: OnceLock<Value> = OnceLock::new();
-    let p = PROOFS.get_or_init(|| json_file("n2304-kmax4096/proof_pqzl.json"));
+    let p = PROOFS.get_or_init(|| set_file("proof_pqzl.json"));
     let row = p["rows"]
         .as_array()
         .unwrap()
         .iter()
         .find(|r| r["form"] == form && case.is_none_or(|c| r["statement"]["case"] == c))
         .unwrap();
-    let f = json_file(&format!(
-        "n2304-kmax4096/{}",
-        row["statement"]["file"].as_str().unwrap()
-    ));
+    let f = set_file(row["statement"]["file"].as_str().unwrap());
     let s = f["rows"]
         .as_array()
         .unwrap()
@@ -415,7 +423,7 @@ impl Svc {
 
 fn service(w: World, pqz: Pqz) -> Svc {
     let fake = Arc::new(Fake(Mutex::new(w)));
-    let cfg = Config::parse(CONFIG).unwrap();
+    let cfg = Config::parse(&CONFIG).unwrap();
     let svc = Arc::new(Service::new(fake.clone(), pqz, signer(), &cfg));
     Svc {
         app: http::router(svc, &cfg),
@@ -750,11 +758,20 @@ async fn refuses_wrong_set_length() {
     let (st, proof) = vector("TRANSFER", None);
     let s = service(world(&st, &[A, B, AUD]), all_valid());
     // the view builds the same bytes each time: only the set's lengths refuse. A word more; R_REG's length (no token
-    // builds it); op 1's length at n2048-kmax1024
+    // builds it); op 1's length at another set (n2048-kmax1024's, or n2304-kmax4096's at n2048-kmax1024)
+    let other = if stmt::SET == "n2048-kmax1024" {
+        93_312
+    } else {
+        83_072
+    };
     for bad in [
         [&st[..], &[0; 32]].concat(),
         st[..stmt::Form::Register.stmt_len()].to_vec(),
-        st[..83_072].to_vec(),
+        {
+            let mut b = st.clone();
+            b.resize(other, 0);
+            b
+        },
     ] {
         s.world().statement = bad.clone();
         assert_refused(
@@ -812,7 +829,7 @@ async fn refuses_token_config_mismatch() {
 #[tokio::test]
 async fn rreg_message_scoped_real_vector() {
     // the register row's key, message and real proof; the burn's own proof faked (no burn by this key in the vectors)
-    let reg = &json_file("n2304-kmax4096/statement_register.json")["rows"][0];
+    let reg = &set_file("statement_register.json")["rows"][0];
     let rst = bytes(&reg["stmt"]);
     let (message, pk) = (B256::from_slice(&rst[64..96]), rst[96..].to_vec());
     let (_, rproof) = vector("REGISTER", None);
@@ -904,7 +921,7 @@ async fn split_id_follows_the_opening() {
 /// `…00` on the same input (why the service runs pqz-offchain); one flipped proof byte → `VERDICT_ZERO`.
 #[tokio::test]
 async fn signs_real_split_proof() {
-    let f = json_file("n2304-kmax4096/proof_pqzl_split.json");
+    let f = set_file("proof_pqzl_split.json");
     let row = f["rows"]
         .as_array()
         .unwrap()
@@ -1144,6 +1161,36 @@ async fn probe_refuses_token_not_served() {
     );
 }
 
+/// cx B-4: the probe checks the token's `proofSystemId` as a verdict does (its class's PQZL id: `PQZL_SPLIT_ID` with the
+/// opening, `PQZL_ID` without), on both probes: an allowed release whose token holds another set's id, or the other class's,
+/// is refused `PROOF_SYSTEM`, never signed. Controls: the plain id on a plain token, the split id on an opening token.
+#[tokio::test]
+async fn probe_checks_the_proof_system_id() {
+    let req = json!({"token": TOKEN, "chainId": CHAIN_ID}).to_string();
+    let proposal = json!({"token": TOKEN, "chainId": CHAIN_ID, "proposal": true}).to_string();
+    let foreign = B256::repeat_byte(0x5e);
+    for (opening, psid, ok) in [
+        (false, B256::from(stmt::PQZL_ID), true),
+        (true, B256::from(stmt::PQZL_SPLIT_ID), true),
+        (false, foreign, false),
+        (true, foreign, false),
+        (false, B256::from(stmt::PQZL_SPLIT_ID), false),
+        (true, B256::from(stmt::PQZL_ID), false),
+    ] {
+        let mut w = world(&[], &[]);
+        (w.opening, w.psid) = (opening, psid);
+        let s = service(w, all_valid());
+        for body in [&req, &proposal] {
+            let r = post(&s, "/v1/pqz-verdict/probe", body.clone()).await;
+            if ok {
+                assert_signed_as(&r, keccak256(PROBE_STATEMENT), keccak256(b""), psid);
+            } else {
+                assert_refused(&r, "PROOF_SYSTEM");
+            }
+        }
+    }
+}
+
 /// The probe's `statementHash` is no real op statement's: its 27 bytes are shorter than every statement length of the
 /// set, each at least 640 bytes, and its keccak is none of the
 /// vector rows' (every form). A real debit's `_check` refuses a probe verdict on chain: `tests/anvil.rs`.
@@ -1153,7 +1200,7 @@ fn probe_statement_is_no_op_statement() {
     assert!(statement_lengths()
         .iter()
         .all(|&n| n >= stmt::HEADER_BYTES && n != PROBE_STATEMENT.len()));
-    let rows = json_file("n2304-kmax4096/proof_pqzl.json");
+    let rows = set_file("proof_pqzl.json");
     let ours = hex::encode(keccak256(PROBE_STATEMENT));
     let rows = rows["rows"].as_array().unwrap();
     assert!(
@@ -1271,7 +1318,7 @@ async fn slow_body_holds_no_queue_place() {
         .into_make_service_with_connect_info::<SocketAddr>();
     tokio::spawn(async move { axum::serve(l, app).await.unwrap() });
     let mut slow = Vec::new();
-    for _ in 0..Config::parse(CONFIG).unwrap().queue {
+    for _ in 0..Config::parse(&CONFIG).unwrap().queue {
         let mut c = tokio::net::TcpStream::connect(at).await.unwrap();
         c.write_all(b"POST /v1/pqz-verdict/probe HTTP/1.1\r\nhost: v\r\ncontent-type: application/json\r\ncontent-length: 64\r\n\r\n{")
             .await.unwrap();
@@ -1366,7 +1413,7 @@ async fn silent_node_times_out_and_fails_over() {
         Arc::new(rpc),
         all_valid(),
         signer(),
-        &Config::parse(CONFIG).unwrap(),
+        &Config::parse(&CONFIG).unwrap(),
     );
     let r = tokio::time::timeout(
         bound,
@@ -1415,7 +1462,7 @@ async fn only_a_revert_is_a_revert() {
 #[tokio::test]
 async fn start_pins_generation_and_chain_uid() {
     let s = service(world(&[], &[]), all_valid());
-    let cfg = Config::parse(CONFIG).unwrap();
+    let cfg = Config::parse(&CONFIG).unwrap();
     check_pins(&*s.fake, &cfg).await.unwrap();
     s.world().pins.0 = 2;
     let e = check_pins(&*s.fake, &cfg).await.unwrap_err().to_string();
@@ -1451,6 +1498,31 @@ async fn registry_generation_is_1_to_16() {
     check_pins(&*s.fake, &Config::parse(&with(3)).unwrap())
         .await
         .unwrap();
+}
+
+/// Fable F-4 (F-CPZ-2's class): the start-up checks run `OP_SELFTEST` (every relation's specialised-verifier setup, the KAT,
+/// the `R_REG` proofs) and refuse to start unless it gives the set's `selftest.json` hash; the control: that hash starts.
+#[tokio::test]
+async fn start_runs_the_self_test() {
+    let s = service(world(&[], &[]), all_valid());
+    let cfg = Config::parse(&CONFIG).unwrap();
+    let want = set_file("selftest.json")["hash"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    check_pins_with(&*s.fake, &cfg, &want).await.unwrap();
+    let mut other = want.into_bytes();
+    other[0] = if other[0] == b'0' { b'1' } else { b'0' };
+    let e = check_pins_with(&*s.fake, &cfg, std::str::from_utf8(&other).unwrap())
+        .await
+        .unwrap_err()
+        .to_string();
+    assert!(e.contains("PQZ self-test"), "{e}");
+    assert_eq!(
+        scaas_pqz_verifier::selftest_hash(),
+        set_file("selftest.json")["hash"].as_str().unwrap(),
+        "the compiled-in expectation is the set's vector"
+    );
 }
 
 /// A node of chain `CHAIN_ID` whose block 0 has hash `zero` (`None`: a node without block 0).
@@ -1595,6 +1667,16 @@ fn verdict_vectors() {
     } else {
         format!("{}/", stmt::SET)
     };
+    // the contracts' writer has committed the default set's file only; every other set without one says so (cx B-7)
+    if !std::path::Path::new(&format!("{DIR}{dir}verdict.json")).exists() {
+        assert_ne!(
+            stmt::SET,
+            "n2304-kmax4096",
+            "the default set's verdict.json"
+        );
+        eprintln!("verdict_vectors: no verdict.json at {}", stmt::SET);
+        return;
+    }
     let v = json_file(&format!("{dir}verdict.json"));
     assert_eq!(v["set"], stmt::SET);
     assert_eq!(
@@ -1816,7 +1898,7 @@ async fn the_refusal_is_the_same_under_both_policies() {
 async fn failover_is_the_default() {
     let (st, proof) = vector("TRANSFER", None);
     assert_eq!(
-        Config::parse(CONFIG).unwrap().rpc_policy,
+        Config::parse(&CONFIG).unwrap().rpc_policy,
         scaas_pqz_verifier::RpcPolicy::Failover
     );
     let s = service(

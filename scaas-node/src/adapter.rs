@@ -894,6 +894,30 @@ pub(crate) async fn step_once(
             .await;
             return Ok(Step::Done);
         }
+        // cx B-3 (NODE-JOB-22): a PQZ debit waiting for its verdict is checked against its subject's nonce first, as the
+        // `Submitter` does: spent ⇒ `consumed`; unused ⇒ back in the queue under the verdict's name, never `rpc:`
+        Err(SimError::Transport(r))
+            if r.starts_with("PQZ_VERDICT_MISSING") || r.starts_with("PQZ_VERDICT_EXPIRED") =>
+        {
+            let (state, error) = match adapter.op_consumed(&job).await {
+                Ok(Some(true)) => ("consumed", "unknown".to_string()),
+                Ok(_) => ("queued", r),
+                Err(e) => ("queued", format!("op_consumed: {e:#}")),
+            };
+            report(
+                external_pull,
+                Report {
+                    error: Some(error.clone()),
+                    ..rep(job.id, state)
+                },
+            )
+            .await;
+            return Ok(if state == "consumed" {
+                Step::Done
+            } else {
+                Step::Retry(error)
+            });
+        }
         Err(SimError::Transport(r)) => {
             report(
                 external_pull,

@@ -555,7 +555,17 @@ fn ours(m: &MetaRef, to: Address, relayer: Address, lane: Address) -> bool {
     relayer == lane || (m.token != to && relayer == to)
 }
 
+#[cfg(test)]
+thread_local! {
+    /// A test's pinned clock for [`now`] (a deadline boundary, cx B-2); `None`: the system clock.
+    pub(crate) static CLOCK: std::cell::Cell<Option<u64>> = const { std::cell::Cell::new(None) };
+}
+
 pub fn now() -> u64 {
+    #[cfg(test)]
+    if let Some(t) = CLOCK.with(|c| c.get()) {
+        return t;
+    }
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map(|d| d.as_secs())
@@ -587,6 +597,9 @@ pub struct Submitter {
     /// A-2 of the TreeKEM T4-T9 review: tree commit jobs tracked after a restart, never re-signed from their payload (their
     /// transaction may be a part of the set): their receipt or gap-fill puts them back in the queue, never a verdict.
     tree_orphans: std::collections::HashSet<i64>,
+    /// cx B-1 (NODE-JOB-22): PQZ debits tracked after a restart without a verdict to re-sign with, and the verdict's reason:
+    /// the gap-fill winning their lane nonce leaves the subject's nonce unused, so they go back in the queue, never `dead`.
+    pqz_orphans: HashMap<i64, String>,
 }
 
 impl Submitter {
@@ -669,6 +682,7 @@ impl Submitter {
             journal,
             cap_waits: HashMap::new(),
             tree_orphans: Default::default(),
+            pqz_orphans: HashMap::new(),
         };
         for n in &p.gap_fill {
             me.gap_fill(*n).await?;
@@ -721,6 +735,9 @@ impl Submitter {
                         Err(r) if moved(&me) => anyhow::bail!("{}", crate::adapters::evm::failover_answer(&format!("tracked job {}: {r:?}; the lane does not start: the node exits, its supervisor restarts it", j.job_id))),
                         Err(r) => {
                             warn!(job = j.job_id, nonce = n, "tracked PQZ job without a verdict ({r:?}); its nonce is only gap-filled");
+                            if let Refusal::Transport(why) = r {
+                                me.pqz_orphans.insert(j.job_id, why);
+                            }
                             None
                         }
                     },
@@ -999,8 +1016,9 @@ impl Submitter {
         }
         let mut w = w;
         // Fable recheck S-2: past the op's own deadline nothing can land: `dead` before the fill, whose refusals would requeue
-        // without end (after the guard, so a pulled liquidity order stays `consumed`); a landed op is `consumed`, never `dead`
-        if w.envelope_until <= now() {
+        // without end (after the guard, so a pulled liquidity order stays `consumed`); a landed op is `consumed`, never `dead`.
+        // cx B-2: every deadline is inclusive, as the contracts' (`block.timestamp > validUntil` refuses): live at `T`
+        if w.envelope_until < now() {
             return match self.consumed(&w).await {
                 Ok(true) => self.report_consumed(&w).await,
                 Ok(false) => self.fail(&w, "expired before submit".into()).await,
@@ -1478,9 +1496,9 @@ impl Submitter {
 
     /// `guard` theo `w` vào `Sent` khi tx được gửi; mọi lối ra khác thả nó (nhả digest).
     async fn send(&mut self, w: Work, guard: Option<InflightGuard>) {
-        if w.valid_until <= now() {
+        if w.valid_until < now() {
             // E N-3: past a PQZ verdict's life only, the envelope may still land with a fresh verdict: back in the queue
-            if w.envelope_until > now() {
+            if w.envelope_until >= now() {
                 return self.requeue(&w, "PQZ_VERDICT_EXPIRED: the verdict ran out before the send; the envelope is live".into()).await;
             }
             if let Some(id) = w.job_id {
@@ -2202,7 +2220,7 @@ impl Submitter {
             };
             // review I1: a live priced relay-fee job never signs above its fee ceiling (at it, it waits and expires; the
             // gap-fill that then takes the nonce is the operator's cap, it runs no job)
-            let live_now = s.work.as_ref().is_some_and(|w| w.valid_until > now());
+            let live_now = s.work.as_ref().is_some_and(|w| w.valid_until >= now());
             let cap = u128::from(self.cfg.max_fee_cap_gwei) * 1_000_000_000;
             let cap = match s.ceiling.filter(|_| live_now) {
                 Some(c) => cap.min(c),
@@ -2224,7 +2242,7 @@ impl Submitter {
                 .work
                 .as_ref()
                 .filter(|w| {
-                    w.valid_until > now() || (crate::pqz::is_debit(w) && w.envelope_until > now())
+                    w.valid_until >= now() || (crate::pqz::is_debit(w) && w.envelope_until >= now())
                 })
                 .cloned();
             let expired_job = match (&s.work, &live) {
@@ -2244,7 +2262,7 @@ impl Submitter {
                 let filled = match self.guard.pqz_fill(&self.chain, w).await {
                     // Fable recheck S-3: a fill that renewed nothing (the view refused the op) leaves an expired verdict: never
                     // re-sent as it is
-                    Ok(()) if w.valid_until <= now() => Err(Refusal::Transport(
+                    Ok(()) if w.valid_until < now() => Err(Refusal::Transport(
                         "PQZ_VERDICT_EXPIRED: the re-fill renewed no \
                         verdict"
                             .into(),
@@ -2385,7 +2403,13 @@ impl Submitter {
                 _ = self.report(id, "queued", None, None, Some(why)).await;
                 return;
             }
+            let wait = orphan.and_then(|(id, _)| self.pqz_orphans.remove(&id));
             match orphan {
+                // cx B-1: the gap-fill took the lane nonce of a debit waiting for its verdict: the subject's nonce is unused, so
+                // the job is back in the queue (its next pass checks consumption and the deadline)
+                Some((id, false)) if wait.is_some() => {
+                    _ = self.report(id, "queued", None, None, wait).await;
+                }
                 Some((id, true)) if rc.status() => {
                     _ = self.report(id, "mined", Some(h), None, None).await
                 }
@@ -10587,6 +10611,170 @@ address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes3
                 "PQZ_FEE_MISMATCH"
             };
             assert!(last["error"].as_str().unwrap().starts_with(want), "{last}");
+            assert!(rpc.lock().unwrap().sent.is_empty());
+        }
+    }
+
+    /// cx B-2 (NODE-JOB-22): the envelope's deadline is inclusive, as the contract's (`block.timestamp > validUntil` refuses,
+    /// `MtxPipelineLib`): at `T`, nonce unused, a PQZ job reaches its fill (here `PQZ_FEE_MISMATCH`, queued) and a plain job is
+    /// sent; at `T + 1` both are `dead` "expired before submit", nothing sent.
+    #[tokio::test]
+    async fn the_envelope_deadline_is_inclusive() {
+        let t = now() + 600;
+        for (clock, pqz_state, plain_state) in [(t, "queued", "broadcast"), (t + 1, "dead", "dead")]
+        {
+            let (url, rpc) = fake_evm(Evm {
+                stmt_fee: Some(5),
+                ..offchain()
+            })
+            .await;
+            let (external_pull, o) = fake_external_pull(Fake {
+                tokens: toks(),
+                ..Default::default()
+            })
+            .await;
+            let mut s = lane(&url, external_pull, 1, InflightSet::default()).await;
+            let last = || o.lock().unwrap().reports.last().cloned().unwrap();
+            let (mut w, _) = work_of_op(
+                Some(7),
+                &with_verdict(pqz_job(7), verdict_json(2, t + 600, 0x7e))["op"],
+                None,
+            )
+            .unwrap();
+            w.envelope_until = t;
+            CLOCK.with(|c| c.set(Some(clock)));
+            s.submit(w).await;
+            CLOCK.with(|c| c.set(None));
+            let r = last();
+            assert_eq!(r["chain_state"], pqz_state, "PQZ at {}: {r}", clock - t);
+            if clock == t {
+                assert!(
+                    r["error"].as_str().unwrap().starts_with("PQZ_FEE_MISMATCH"),
+                    "{r}"
+                );
+            }
+            assert!(rpc.lock().unwrap().sent.is_empty());
+            let (url, rpc) = fake_evm(Evm {
+                mtx_nonce: Some(0),
+                ..Default::default()
+            })
+            .await;
+            let (external_pull, o) = fake_external_pull(Fake {
+                tokens: toks(),
+                ..Default::default()
+            })
+            .await;
+            let mut s = lane(&url, external_pull, 1, InflightSet::default()).await;
+            let mut w = work_from_job(
+                &serde_json::from_value::<Job>(resign(job(7))).unwrap(),
+                None,
+            )
+            .unwrap();
+            (w.valid_until, w.envelope_until) = (t, t);
+            CLOCK.with(|c| c.set(Some(clock)));
+            s.submit(w).await;
+            CLOCK.with(|c| c.set(None));
+            let r = o.lock().unwrap().reports.last().cloned().unwrap();
+            assert_eq!(r["chain_state"], plain_state, "plain at {}: {r}", clock - t);
+            assert_eq!(rpc.lock().unwrap().sent.len(), usize::from(clock == t));
+        }
+    }
+
+    /// cx B-1 (NODE-JOB-22, owner Q1): a PQZ debit tracked after a restart whose verdict cannot be had (no source) is only
+    /// gap-filled; the gap-fill winning its lane nonce leaves the subject's nonce unused, so the job is back in the queue with
+    /// its verdict reason (the next pass checks consumption and the deadline), never `dead`. Control: its own transaction lands,
+    /// `mined`.
+    #[tokio::test]
+    async fn a_tracked_pqz_job_without_a_verdict_is_requeued_at_the_gap_fill() {
+        let tracked = json!([{"job_id": 7, "nonce": 0, "state": "broadcast",
+            "tx_hash": format!("{:#x}", B256::repeat_byte(0x77)), "payload": pqz_job(7)}]);
+        for original in [true, false] {
+            let (url, rpc) = fake_evm(Evm {
+                count: 1,
+                ..offchain()
+            })
+            .await;
+            let (external_pull, o) = fake_external_pull(Fake {
+                tokens: toks(),
+                inflight: tracked.clone(),
+                ..Default::default()
+            })
+            .await;
+            let mut s = lane(&url, external_pull, 1, InflightSet::default()).await;
+            assert!(
+                s.inflight.get(&0).expect("tracked").work.is_none(),
+                "no verdict: only gap-filled"
+            );
+            if original {
+                rpc.lock()
+                    .unwrap()
+                    .receipts
+                    .insert(B256::repeat_byte(0x77), true);
+            } else {
+                rpc.lock().unwrap().count = 0;
+                s.track().await;
+                let fill = rpc.lock().unwrap().sent.last().cloned().expect("gap-fill");
+                assert_eq!((fill.1, fill.2.len()), (s.address(), 0));
+                rpc.lock().unwrap().receipts.insert(fill.0, true);
+            }
+            s.track().await;
+            assert_eq!(s.inflight_count(), 0);
+            let last = o.lock().unwrap().reports.last().cloned().unwrap();
+            if original {
+                assert_eq!(last["chain_state"], "mined", "{last}");
+            } else {
+                assert!(
+                    last["chain_state"] == "queued"
+                        && last["error"]
+                            .as_str()
+                            .unwrap()
+                            .starts_with("PQZ_VERDICT_MISSING"),
+                    "{last}"
+                );
+            }
+        }
+    }
+
+    /// cx B-3 (NODE-JOB-22, NODE-LANE-09): the generic runner (Hedera) checks the subject's nonce on a verdict wait before it
+    /// reports: spent ⇒ `consumed`; unused ⇒ `queued` under the verdict's own name, never `rpc:`; nothing sent.
+    #[tokio::test]
+    async fn hedera_checks_the_nonce_on_a_verdict_wait() {
+        for (nonce, state, prefix) in [
+            (u64::MAX, "consumed", "unknown"),
+            (0, "queued", "PQZ_VERDICT_MISSING"),
+        ] {
+            let (url, rpc) = fake_evm(Evm {
+                mtx_nonce: Some(nonce),
+                failover_id: Some(296),
+                ..offchain()
+            })
+            .await;
+            let mut cfg = test_cfg(&url);
+            (cfg.family, cfg.evm_chain_number) = ("hedera".into(), 296);
+            let signer = PrivateKeySigner::from_bytes(&B256::repeat_byte(1)).unwrap();
+            let a = crate::adapters::hedera::HederaAdapter::new(
+                &cfg,
+                vec![crate::chain::tests::pinned_chain(&cfg, signer).unwrap()],
+            )
+            .unwrap();
+            let nc: crate::external_pull::NodeConfig = serde_json::from_value(json!({"finality_mode": "instant", "finality_depth": 0,
+                "finality_quorum": 1, "indexed_block": 0, "tokens": toks(), "journal_max_nonce": null})).unwrap();
+            crate::adapter::ChainAdapter::refresh_tokens(&a, &nc);
+            let (external_pull, o) = fake_external_pull(Fake {
+                jobs: vec![pqz_job(7)],
+                tokens: toks(),
+                ..Default::default()
+            })
+            .await;
+            crate::adapter::step_once(&a, &external_pull, 0, "n#0", None, &InflightSet::default())
+                .await
+                .unwrap();
+            let last = o.lock().unwrap().reports.last().cloned().unwrap();
+            assert_eq!(last["chain_state"], state, "{nonce}: {last}");
+            assert!(
+                last["error"].as_str().unwrap().starts_with(prefix),
+                "{nonce}: {last}"
+            );
             assert!(rpc.lock().unwrap().sent.is_empty());
         }
     }
