@@ -74,6 +74,32 @@ TASKS = {
         ),
         ("hash-tag-ivk-13", [(HASH, "pub const TAG_IVK: u64 = 14;", "pub const TAG_IVK: u64 = 13;")], T2, "key_chain_tags_have_rows"),
     ],
+    "4a": [
+        (
+            "gen-merged-in-digest",
+            [
+                (
+                    GS,
+                    '"kmlwe_min": t.get("kmlwe_min"), "max_input": mi}',
+                    '"kmlwe_min": t.get("kmlwe_min"), "max_input": mi, "mw": t.get("pool_merged_withdraw")}',
+                )
+            ],
+            T4,
+            "pool_merged_withdraw_contract_only",
+        ),
+        (
+            "gen-merged-not-written",
+            [
+                (
+                    GS,
+                    '        f"    bool internal constant POOL_MERGED_WITHDRAW = {\'true\' if mw else \'false\'};"',
+                    '        f"    // POOL_MERGED_WITHDRAW not written ({mw})"',
+                )
+            ],
+            T4,
+            "pool_merged_withdraw_contract_only",
+        ),
+    ],
     "7": [
         (
             "lig-seed-op",

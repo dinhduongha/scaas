@@ -69,6 +69,9 @@ library PqzSet {
     /// the anonymity pool at this set (PQZH and x^3 a permutation of F_q; PQP-51): without it the pool ids are
     /// the zero word
     bool internal constant HAS_POOL = false;
+    /// the merged hidden withdraw at this set (set.toml pool_merged_withdraw; PQP-3's clarification of 2026-12-06):
+    /// contract-only, in SET_DIGEST and outside the id-digest rows (review A-7)
+    bool internal constant POOL_MERGED_WITHDRAW = false;
     /// the pool id of hashMatrix mds: none at this set
     bytes32 internal constant PQZH_POOL_ID_MDS = 0x0000000000000000000000000000000000000000000000000000000000000000;
     /// the pool id of hashMatrix p2: none at this set
@@ -86,7 +89,7 @@ library PqzSet {
     /// the build's set identity (T-26, review 3w u5-4; owner 2026-11-13): keccak256 of the generated constant block,
     /// gen_set.py set_digest: every `<type> [internal ]constant <NAME> = <value>;` of this file but SET_DIGEST, in
     /// file order, as `<type> <NAME> = <value>` joined by one newline (PQZ_ACC_WORDS included)
-    bytes32 internal constant SET_DIGEST = 0x6e856d46359b77bb759b4a113b166fd3dbeb78d2da12d6078a69a64a0dcbde46;
+    bytes32 internal constant SET_DIGEST = 0x945d22f5c3dd82ac2a894cf6ccc9d87fcdfbdce2df79925018de7421c4b46681;
 
     /// op 7 statement bytes: header || pk_f || pk_0..pk_{M-1} || [pk_a] || T || u_0..u_{G-1} || v_0..v_{M-1} || v_f
     /// || [v_{a,0}..v_{a,M-1}], G = ceil(M / S_AUD) with the auditor, ceil(M / 4) without (pqz-stmt multi_len)

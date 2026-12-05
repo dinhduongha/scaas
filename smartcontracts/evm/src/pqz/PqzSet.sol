@@ -69,6 +69,9 @@ library PqzSet {
     /// the anonymity pool at this set (PQZH and x^3 a permutation of F_q; PQP-51): without it the pool ids are
     /// the zero word
     bool internal constant HAS_POOL = true;
+    /// the merged hidden withdraw at this set (set.toml pool_merged_withdraw; PQP-3's clarification of 2026-12-06):
+    /// contract-only, in SET_DIGEST and outside the id-digest rows (review A-7)
+    bool internal constant POOL_MERGED_WITHDRAW = true;
     /// the pool id of hashMatrix mds: keccak256("scaas/pqz/pqzh-pool/ligero-fq46-n45752k952t120-mds-keccak256-zk-proven/v1")
     bytes32 internal constant PQZH_POOL_ID_MDS = 0x1ac4d8e7ad72df937e3bf584614f7dcefb44dbeaf05e02e9b0c3cafd46f17749;
     /// the pool id of hashMatrix p2: keccak256("scaas/pqz/pqzh-pool/ligero-fq46-n45752k952t120-p2-keccak256-zk-proven/v1")
@@ -86,7 +89,7 @@ library PqzSet {
     /// the build's set identity (T-26, review 3w u5-4; owner 2026-11-13): keccak256 of the generated constant block,
     /// gen_set.py set_digest: every `<type> [internal ]constant <NAME> = <value>;` of this file but SET_DIGEST, in
     /// file order, as `<type> <NAME> = <value>` joined by one newline (PQZ_ACC_WORDS included)
-    bytes32 internal constant SET_DIGEST = 0x988bc44890c0de9f8146bdcce3447c6d0c25441f987d439d69f1cfab23773881;
+    bytes32 internal constant SET_DIGEST = 0x9e3a7b8acd14a37f68667131fc6659d7391df0749f332c6e3c6126ee7baf73b0;
 
     /// op 7 statement bytes: header || pk_f || pk_0..pk_{M-1} || [pk_a] || T || u_0..u_{G-1} || v_0..v_{M-1} || v_f
     /// || [v_{a,0}..v_{a,M-1}], G = ceil(M / S_AUD) with the auditor, ceil(M / 4) without (pqz-stmt multi_len)

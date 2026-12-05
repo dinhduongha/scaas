@@ -340,6 +340,7 @@ KEYS = {
     "pqzh_preset",
     "pqzl_c",
     "approval",
+    "pool_merged_withdraw",
 }
 SUBKEYS = {
     "pqzh_preset": {"description", "radices", "n", "k", "t", "max_proof"},
@@ -1074,6 +1075,12 @@ def sol_text(name):
         "    /// the anonymity pool at this set (PQZH and x^3 a permutation of F_q; PQP-51): without it the pool ids are\n"
         f"    /// the zero word\n    bool internal constant HAS_POOL = {'true' if pi else 'false'};"
     )
+    mw = bool(t.get("pool_merged_withdraw", False))
+    out.append(
+        "    /// the merged hidden withdraw at this set (set.toml pool_merged_withdraw; PQP-3's clarification of 2026-12-06):\n"
+        "    /// contract-only, in SET_DIGEST and outside the id-digest rows (review A-7)\n"
+        f"    bool internal constant POOL_MERGED_WITHDRAW = {'true' if mw else 'false'};"
+    )
     for m in POOL_MATRICES:
         lab, h = pi.get(m, ("none at this set", bytes(32)))
         out.append(
@@ -1542,7 +1549,28 @@ def main(argv):
     return 1 if diff else 0
 
 
+def merged_contract_only():
+    """Task 4a (PQP-3's clarification, review A-7): POOL_MERGED_WITHDRAW is written with set.toml's value, and the flag
+    flipped in a set's loaded table moves SET_DIGEST and no id-digest row"""
+    global load
+    real = load
+    for s in sets():
+        t = real(s)
+        mw = bool(t.get("pool_merged_withdraw", False))
+        sol, dg = sol_text(s), digests(s)
+        want = f"bool internal constant POOL_MERGED_WITHDRAW = {'true' if mw else 'false'};"
+        assert want in sol, f"pool_merged_withdraw_contract_only: {s}: the constant is not set.toml's"
+        load = lambda n, _s=s, _t=t: {**_t, "pool_merged_withdraw": not mw} if n == _s else real(n)  # noqa: E731
+        try:
+            sol2, dg2 = sol_text(s), digests(s)
+        finally:
+            load = real
+        assert set_digest(sol2) != set_digest(sol), f"pool_merged_withdraw_contract_only: {s}: SET_DIGEST unmoved"
+        assert dg2 == dg, f"pool_merged_withdraw_contract_only: {s}: an id-digest row moved"
+
+
 def selfcheck():
+    merged_contract_only()
     # M16 (core L0 review 2026-12-02, Fable A-3): s_aud within the hint study's largest passing s (auditor on; groups of
     # 4 auditor off); n2048-kmax1024's owner-accepted exception (CTR-PQZ-03) is the one set above it
     # the q each set's hint record states (not set.toml's: the self-check tests the matching, not today's set.toml)
