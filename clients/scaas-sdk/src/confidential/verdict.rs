@@ -11,8 +11,9 @@
 //! A native-id verifier (an EOA, `UAKinds.inNativeSpace`) signs the registry's `uaAuthDigest(verifier, pqz-verdict, digest)`
 //! (`UARegistry._native`): its code read at the same block must be empty (an account with code answers ERC-1271 by a call, not
 //! checked here) and the low-s ECDSA signature must recover the verifier's address under the token's registry's domain
-//! (P-T16-3). The registry's generation is an immutable of its code, not a storage word: the signature is accepted under the
-//! domain of any generation 1 to 16 of that registry (the line's `MAX_GENERATION`); the token's own check decides on chain. An `msig` verifier stays
+//! (P-T16-3). The registry's generation is an immutable of its code, not a storage word: it is read by `generation()` at the
+//! same block (a public view), and the signature is accepted under that generation's domain only, the one the token binds
+//! (core-l0 cx E-8, CTR-UA-70; a registry that does not answer it: `VerdictRefused`). An `msig` verifier stays
 //! `VerdictRefused` (fail closed). UNAUDITED.
 use super::words::{add, be, class_kind, held_at, map_slot, rec_slot, word, CLASS_TOKEN, W};
 use crate::op::{addr20, evm, final_block, hex, unhex};
@@ -43,6 +44,8 @@ struct Raw {
     /// the token's registry; a native-id verifier's own code
     registry: [u8; 20],
     native_code: Vec<u8>,
+    /// the token's registry's `generation()` for a native-id verifier (cx E-8); `None`: not answered as one word
+    generation: Option<u32>,
 }
 
 /// `STATE_LAYOUT`'s namespace slot and `(byte, width)` of `label` under the `scaas.pqz` root.
@@ -66,8 +69,8 @@ async fn fetch(
     let psid = word(pool, at, token, &slot_of("psid").0).await?;
     let verifier = word(pool, at, token, &slot_of("pqzVerifierUA").0).await?;
     let epoch = word(pool, at, token, &slot_of("pqzVerifierEpoch").0).await?;
-    let (mut record, mut key_code, mut registry, mut native_code) =
-        ([0; 32], vec![], [0; 20], vec![]);
+    let (mut record, mut key_code, mut registry, mut native_code, mut generation) =
+        ([0; 32], vec![], [0; 20], vec![], None);
     if native(&verifier) {
         native_code = pool
             .code_at(at, Address::from_slice(&verifier[12..]))
@@ -76,6 +79,9 @@ async fn fetch(
     }
     if let Some((_, env)) = scaas_ua::factory::clone_env(&code) {
         registry = env.registry;
+        if native(&verifier) {
+            generation = generation_of(pool, at, Address::from(env.registry)).await?;
+        }
         // CTR-UA-70 (review F2): the verifier's record where it is held on the bound registry's line
         let (held, _) = held_at(pool, at, Address::from(env.registry), &verifier).await?;
         record = word(pool, at, held, &map_slot(&verifier, &be(REG_RECORDS_SLOT))).await?;
@@ -94,7 +100,30 @@ async fn fetch(
         key_code,
         registry,
         native_code,
+        generation,
     })
+}
+
+/// `registry.generation()` at the read's block (cx E-8): `None` for a revert or an answer that is not one word below 2^32.
+async fn generation_of(
+    pool: &EvmPool,
+    at: &ReadAt<B256>,
+    registry: Address,
+) -> Result<Option<u32>, ReadError> {
+    let sel = scaas_ua::keccak256(b"generation()");
+    let data: Vec<u8> = sel.iter().take(4).copied().collect();
+    match pool.call_at(at, registry, data.into()).await {
+        Ok(r) => Ok(<[u8; 32]>::try_from(r.as_ref())
+            .ok()
+            .filter(|w| w.iter().take(28).all(|b| *b == 0))
+            .map(|w| {
+                w.iter()
+                    .skip(28)
+                    .fold(0u32, |a, b| (a << 8) | u32::from(*b))
+            })),
+        Err(ReadError::Revert { .. }) => Ok(None),
+        Err(e) => Err(e),
+    }
 }
 
 /// A native id: the top 96 bits zero (`UAKinds.inNativeSpace`).
@@ -266,9 +295,8 @@ fn checked(
         let addr: [u8; 20] = x.verifier.get(12..)?.try_into().ok()?;
         let refused = !key_data.is_empty()
             || !x.native_code.is_empty()
-            // the bound registry's generation is an immutable of its code: any of the line's 1..=16 (MAX_GENERATION; the
-            // round's merge review A2), the token's own check deciding on chain
-            || !(1..=16u32).any(|g| {
+            // core-l0 cx E-8: the bound registry's own generation, read at the same block, and no other
+            || !x.generation.is_some_and(|g| {
                 let d = scaas_ua::Domain {
                     generation: g,
                     chain_id,

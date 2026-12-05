@@ -1820,26 +1820,44 @@ async fn verdict_native_verifier() {
     id[12..].copy_from_slice(&addr);
     put(&c, TOKEN, &add(&root(), 13), &id);
     let m = verdict_of(&psid);
-    // every generation of the line, 1 to 16 (the round's merge review A2: was 1 and 2 only)
-    for g in [1, 2, 3, 16] {
+    // core-l0 cx E-8 (CTR-UA-70): the domain of the bound registry's own `generation()`, read at the same block, and no
+    // other (was any of the line's 1 to 16, merge review A2): the fake's registry answers 1
+    c.lock().unwrap().verdict = Some((200, native_answer(&m, 3, 1)));
+    let v = s.confidential().request_verdict(vreq()).await.unwrap();
+    assert_eq!(
+        (
+            v["sig"]["keyData"].as_str(),
+            v["sig"]["members"].as_array().map(Vec::len)
+        ),
+        (Some("0x"), Some(0)),
+        "gen 1"
+    );
+    for g in [2, 3, 16, 17] {
         c.lock().unwrap().verdict = Some((200, native_answer(&m, 3, g)));
-        let v = s.confidential().request_verdict(vreq()).await.unwrap();
         assert_eq!(
-            (
-                v["sig"]["keyData"].as_str(),
-                v["sig"]["members"].as_array().map(Vec::len)
-            ),
-            (Some("0x"), Some(0)),
-            "gen {g}"
+            code(s.confidential().request_verdict(vreq()).await),
+            "VerdictRefused",
+            "gen {g} at a registry of generation 1"
         );
     }
-    // above the line's depth (generation 17): refused
-    c.lock().unwrap().verdict = Some((200, native_answer(&m, 3, 17)));
+    // a registry of generation 3: its domain only
+    c.lock().unwrap().answers.push((
+        REGISTRY.into(),
+        hx(&keccak256(b"generation()")[..4]),
+        hx(&be(3)),
+    ));
+    c.lock().unwrap().verdict = Some((200, native_answer(&m, 3, 3)));
+    assert!(
+        s.confidential().request_verdict(vreq()).await.is_ok(),
+        "gen 3 at 3"
+    );
+    c.lock().unwrap().verdict = Some((200, native_answer(&m, 3, 1)));
     assert_eq!(
         code(s.confidential().request_verdict(vreq()).await),
         "VerdictRefused",
-        "gen 17"
+        "gen 1 at a registry of generation 3"
     );
+    c.lock().unwrap().answers.pop();
     // another EOA's signature; key data beside it; the address holding code (ERC-1271, not checked off chain): refused
     c.lock().unwrap().verdict = Some((200, native_answer(&m, 4, 1)));
     assert_eq!(
