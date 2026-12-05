@@ -397,7 +397,7 @@ export async function openBalanceCache(curve, x, box) {
     const entries = JSON.parse(text.replace(/"accSeq":(\d+)/g, '"accSeq":"$1"'));
     for (const e of Object.values(entries)) {
       e.balance = BigInt(e.balance);
-      e.accSeq = BigInt(e.accSeq);
+      e.accSeq = seqOf(e.accSeq);
     }
     return entries;
   } catch {
@@ -407,12 +407,27 @@ export async function openBalanceCache(curve, x, box) {
   }
 }
 
+/** core-l0 cx F-7: `accSeq` as one checked uint64: a bigint or an exact decimal string over the whole range, a Number only
+ *  while it is a safe integer (a larger one was already rounded, by a JSON parse for one); anything else is a RangeError. */
+function seqOf(v) {
+  const n =
+    typeof v === "bigint"
+      ? v
+      : typeof v === "number" && Number.isSafeInteger(v)
+        ? BigInt(v)
+        : typeof v === "string" && /^\d{1,20}$/.test(v)
+          ? BigInt(v)
+          : -1n;
+  if (n < 0n || n >= 1n << 64n) throw new RangeError("accSeq is not a uint64");
+  return n;
+}
+
 /** `accSeq` only grows on-chain: an `acc` older than the anchor's is stale or forged (review N2) and may
  *  never replace it — a backend knowing `Y` can build an `acc` for any balance within the device bound. */
 function staleSeq(entries, state) {
   const e = entries[keyOf(state)];
   // core-l0 CZT-11: compared as integers, past 2^53 too
-  return !!e && BigInt(state.accSeq) < BigInt(e.accSeq);
+  return !!e && seqOf(state.accSeq) < seqOf(e.accSeq);
 }
 
 /**
@@ -422,8 +437,9 @@ function staleSeq(entries, state) {
  */
 export function setCachedBalance(curve, x, entries, state, balance) {
   const b = BigInt(balance);
+  const accSeq = seqOf(state.accSeq);
   if (staleSeq(entries, state) || b < 0n || !checkBalance(curve, x, state.acc, b)) return false;
-  entries[keyOf(state)] = { ua: state.ua, token: state.token, accSeq: BigInt(state.accSeq), balance: b };
+  entries[keyOf(state)] = { ua: state.ua, token: state.token, accSeq, balance: b };
   return true;
 }
 

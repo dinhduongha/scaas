@@ -421,6 +421,31 @@ for (const curve of ["bls12381"]) {
     assert.equal(Object.values(entries)[0].balance, b);
   });
 
+  // core-l0 cx F-7: `accSeq` is one checked uint64: a bigint or an exact decimal string over the whole range, a Number only
+  // while it is a safe integer; an unsafe Number (already rounded by a JSON parse) and anything out of range is refused
+  test(`${curve}: accSeq an unsafe Number or out of uint64 — refused`, () => {
+    const b = 7n;
+    const at = (accSeq) => ({ ua, token, acc: hexCt(curve, enc(curve, Y, b, 4n)), accSeq });
+    for (const ok of [5, (1n << 64n) - 1n, "18446744073709551615", Number.MAX_SAFE_INTEGER]) {
+      assert.equal(setCachedBalance(curve, x, {}, at(ok), b), true, `accepted: ${ok}`);
+    }
+    for (const bad of [
+      2 ** 53,
+      9007199254740993,
+      -1,
+      1.5,
+      1n << 64n,
+      -1n,
+      "18446744073709551616",
+      "0x10",
+      "",
+      " 1",
+      "1e3",
+    ]) {
+      assert.throws(() => setCachedBalance(curve, x, {}, at(bad), b), RangeError, `refused: ${bad}`);
+    }
+  });
+
   // review N1 (not applied): the last try, BSGS on acc itself, still hits when a big anchor was spent down
   // elsewhere (same seed on another device, or the CLI) — the difference is then beyond the bound both ways.
   test(`${curve}: big anchor, balance spent down elsewhere — full device BSGS still recovers it`, async () => {
