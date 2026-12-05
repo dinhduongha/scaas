@@ -2058,6 +2058,16 @@ CTR-TOK-24**); the owner chooses the
 lever on those numbers, and no lever is chosen before. The cap on env dependencies is
 [CTR-TOK-29](contracts/token-wrappers.md#CTR-TOK-29)'s Change of the same day.
 
+Change (owner 2026-12-06; owner: yes; status: SPECIFIED): the Zether pool's PLONK / KZG reference string is the EIP-4844 KZG ceremony's 2^15 sub-transcript **as published, with no contribution of ours** (ZAP-41): soundness rests on its 141,416 contributions, one honest participant sufficing; the release pins that transcript's sha256 and generates its keys from it, so no offline operators are needed for this string. A later release may add a contribution, which gives new keys and a new release version, never a change to a token. The LegoGroth16 option (ZAP-43) is unchanged and waits for the L0 plan's Task 16 finding.
+
+Change (owner 2026-12-06; owner: yes; status: current): **the group of the PQZ pool's `entries.json` rows (kept in
+the face, or a body module of the kind) is the controller's choice by the measured numbers.** Task 1 of the PQZ pool's
+L2 plan measures every face, every body module and every pool library under each candidate grouping and stops with the
+table; the controller then picks the best option by those numbers (the plan's controller call 9) and records it with
+them. Its limits: no new body module and no contract over its size-gate line; if no grouping meets both, the numbers
+go to the owner and nothing is chosen. [CTR-TOK-30](contracts/token-wrappers.md#CTR-TOK-30) is unchanged: the pool's
+bodies are in linked libraries (PQP-4), so a row's own code is a thin body in either place.
+
 <a id="ARCH-POS-32"></a>
 ### ARCH-POS-32 — A round's end-of-round full matrix runs on CI by manual dispatch; the machine runs only what CI lacks
 - old: — · status: current · owner: yes · date: 2026-11-29 · normative: decisions.md#ARCH-POS-32 · superseded-by: —
@@ -4687,6 +4697,16 @@ the router against the real token, which must decode and land the forwarded call
 relayed vectors against a test stub implementing exactly the two signatures. A mismatch is a red test; after the freeze
 no new router is taken.
 
+Change (controller, 2026-12-06, the review of the two pool L2 plans, X-5; owner: no, the owner may override; status:
+SPECIFIED): **both `gov_router` node rows land with the router release**, the Zether one included (old, the Change of
+2026-12-01: "the Zether row comes with the node's round"). The release's commit adds both ops' rows to
+`typed_ops.json` and both router entries to `selector_audit.json`, and the node's equality tests read those files
+(`guard.rs`, `typed.rs`), so the same commit adds the two `typed.rs` `TYPED` rows and their `guard.rs` rules. One rule
+for both designs: [PQP-124](superpowers/specs/2026-11-30-pqz-anonymity-contract.md#PQP-124) and
+[ZAP-84](superpowers/specs/2026-11-30-zether-anonymity-contract.md#ZAP-84). The release is built once, by the PQZ
+pool's L2 plan (its Task 2, [ARCH-POS-31](#ARCH-POS-31)'s Change of 2026-12-05); the node's round keeps the job kinds
+and the relayer's checks.
+
 
 ## 17. Contracts — Meta-transactions
 Change (2026-11-25, G-7 of the Fable re-review of the review-fix round; controller call; owner: no; status: BUILT on branch `review-fix2-contract`, UNAUDITED): `mtxCancelNonceFor` refuses a target with no code (`TargetHasNoCode`) before anything moves, as an op does in `_call`; old, a keyed cancel for a predicted address ran in the router's own map and its calldata ran again in the keyed map once the factory created the target there, bumping that lane once more. The controller call of 2026-11-24 ("an address with no code" among the targets on the router's own map) is narrowed accordingly. Cost: one code-size read; the keyed cancel 94,086 -> 94,326 gas, on the own map 92,199 -> 92,439, by a native signer 72,445 -> 75,585 (its target's account read cold); the SDK's measured row now names the router itself as its target.
@@ -5577,16 +5597,6 @@ Change (owner 2026-11-13, see Source; status: BUILT, build 3zb + 3zc, branch `bu
 - Bit 27 is refused on pure-wrap tokens like 25 and 26 (confirmed at the build's start). **Q17** (the shielded id of the confidential kinds is not always the public id): ruled (a) by the owner 2026-11-10, disclosed, no new rule. **R26 accepted** by the owner 2026-11-10 with its bounds: a window start 21 bits (a period ≤ `2^20 − 1` minutes, ≈ 728 days), a used count 19 bits (≤ 524,287 quanta per user per window).
 **Status.** BUILT on branch `ua-mtx-wraplimit` (group 3l, plan T97–T104); UNAUDITED; reviewed in design by Claude Fable (approve with fixes, applied).
 Change (owner 2026-11-13, [CTR-GOV-28](#CTR-GOV-28)'s Change; status: BUILT, build 3zb + 3zc, branch `burner-wrap-caps`; UNAUDITED): the holder's direct entry carries the chain word, checked after the caller and before any write: `setWrapLimits(WrapLegLimits[] legs, bool netUnwrap, bool wrapList, bool unwrapList, bytes32 chainUid_)` (admin, then the word; the word is not part of the pending's commitment) and `setWrapMember(bytes32 account, bool canWrap, bool canUnwrap, bytes32 chainUid_)`; `UASetWrapLimits` / `UASetWrapMember` sign `bytes32 chainUid` after their own fields (owner O5, O6). Both the wrap-limit windows and the supply caps of [CTR-GOV-30](#CTR-GOV-30) bind a wrap.
-
-Change (controller, 2026-12-06, the review of the two pool L2 plans, X-5; owner: no, the owner may override; status:
-SPECIFIED): **both `gov_router` node rows land with the router release**, the Zether one included (old, the Change of
-2026-12-01: "the Zether row comes with the node's round"). The release's commit adds both ops' rows to
-`typed_ops.json` and both router entries to `selector_audit.json`, and the node's equality tests read those files
-(`guard.rs`, `typed.rs`), so the same commit adds the two `typed.rs` `TYPED` rows and their `guard.rs` rules. One rule
-for both designs: [PQP-124](superpowers/specs/2026-11-30-pqz-anonymity-contract.md#PQP-124) and
-[ZAP-84](superpowers/specs/2026-11-30-zether-anonymity-contract.md#ZAP-84). The release is built once, by the PQZ
-pool's L2 plan (its Task 2, [ARCH-POS-31](#ARCH-POS-31)'s Change of 2026-12-05); the node's round keeps the job kinds
-and the relayer's checks.
 
 <a id="CTR-TOK-32"></a>
 ### CTR-TOK-32 — Public wraps: `createPublicWraps` makes the ownerless confidential wraps of an underlying, `publicWraps` reads them

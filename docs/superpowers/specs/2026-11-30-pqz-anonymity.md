@@ -661,8 +661,10 @@ and pool config, `π`, `poolPsid`, the sink pointer's hash, the registry key byt
 auditor epochs, the depositors' op-1 counters); `pqz-core`'s generator reads it in a stage `entries` and writes
 `entries.json` (an ordered script of calls per token with each call's named arguments, statement, fixed-seed proof,
 leaf and root). The forge entry tests replay the script through the token's entries, after asserting that their own
-token address and digests equal the row's. The stage's code is L0's (it lands before the pqz gate); running it is no
-edit of the core. No L0 row is replaced, and `entries.json` is owned by that stage alone.
+token address and digests equal the row's. The stage is code of `pqz-pool-vectors`, a binary compiled only under `test-hooks`; the contract layer's plan
+writes it under the test-hooks rule (its affected steps and `--check`, no full gate), and it edits no file compiled
+without that feature. The fixture's fields are a schema file beside the rows
+(`smartcontracts/vectors/pqz-pool/entries-fixture.schema.json`), which the forge writer and the stage both check. No L0 row is replaced, and `entries.json` is owned by that stage alone.
 
 **Generation order** (owner 2026-12-01, reviews X-3, X-7, X-7-reopen; fixed before any vector is generated): each
 row is made by the generator the table names, from the rows it reads, and no generator recomputes a row another one
