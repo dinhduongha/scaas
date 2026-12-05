@@ -1090,10 +1090,17 @@ next commit.
 - **Other chain families (what the spec states).** ZAP-72: one rule on every chain, each family in its own round;
   every non-EVM family is PLANNED. Soroban comes with classical Zether's `zether-soroban` round, which then states
   this design's verifiers on Soroban's BLS12-381 host functions; Solana, NEAR, Algorand, Move, TON and Cosmos have no
-  classical Zether kind. On a non-EVM family a missing host function runs in software where the family can
+  classical Zether kind yet and are not surveyed ([ARCH-POS-40](../../decisions.md#ARCH-POS-40)). On a non-EVM family a missing host function runs in software where the family can
   (ARCH-POS-18); a limit a family cannot fit goes to the owner with numbers. **This plan holds no non-EVM work.**
 
 ## Questions (spec rows found ambiguous, silent or contradictory)
+
+**Each question is answered (2026-12-06)** in the table under the list, by its number. Kinds: **(a)** a clarification
+written into the spec at the rule named, marked "clarification 2026-12-06, from the L2 plan" (those that move a rule's
+text are listed in [ARCH-POS-31](../../decisions.md#ARCH-POS-31)'s Change of 2026-12-06; controller, the owner may
+override); **(b)** the owner's, still open, the spec unchanged; **(c)** answered by a ruling made after this plan was
+written. The spec commit is on this branch as `17ab3d405`, a cherry-pick of `137e8cff1` of branch `pqz-pool-l2-plan`
+(the same change, so the two branches merge without a conflict). A task follows the spec as it now reads.
 
 1. **ZAP-9 against `ChainEnvCode.MAX_DEPS = 4`.** The pool verifiers are reached "through the implementation's
    verifier references", but the Zether kinds already use all four env dependencies. Controller call 3 raises the cap
@@ -1126,6 +1133,24 @@ next commit.
    is the check order.
 10. **Ruling 12 and ARCH-POS-18 on EVM chains without EIP-2537.** Ruling 12 (no software Zether verify on EVM) is read
     as the owner's standing answer for the pool property on such a chain; the plan asks for no per-chain confirmation.
+
+### Answers
+
+| # | Kind | Answer | Where | Tasks |
+|---|---|---|---|---|
+| 1 | (b) | Open, the owner's: how the Zether kinds reach the pool verifier set with all four env dependencies used. Options: (1) `MAX_DEPS` 4 → 5 and `ENV_ZETHER_POOL = 4` (controller call 3); (2) free a slot: drop `ENV_ZETHER_INNER_PRODUCT`, which both verifiers already fix inside (`innerProduct()`), and put the pool set there; (3) reach the pool set through a getter of the transfer verifier. Recommended: (1), one constant in `ChainEnvCode` and the factory's check, in a release that resets the factory anyway (CTR-GOV-34's Change); (2) and (3) change built Zether code or tie two releases | [ZAP-9](../specs/2026-11-30-zether-anonymity-contract.md#ZAP-9), unchanged | 13 |
+| 2 | (c) | ZAP-2 stands: `CUSTOM` reverts `VerifierUnsupportedOnThisChain`, `DEFAULT` resolves to off. ZAP-80's sentence is corrected; a chain without EIP-2537 is not a deployment target | [ARCH-POS-38](../../decisions.md#ARCH-POS-38); [NET-EVM-06](../../networks/evm.md#NET-EVM-06) Changes of 2026-11-30 and 2026-12-05; [ZAP-80](../specs/2026-11-30-zether-anonymity.md#ZAP-80) | 11, 14 |
+| 3 | (a) | `PoolConfigInvalid(7)` for `depositProofSystem = 1` on a release whose pool verifier set has no key for circuit 19 (its digest is zero), read from the release, never from the chain; such a release has 19 keys. Whether LegoGroth16 is built stays the owner's answer to L0 Task 16 (prerequisite 4) | [ZAP-2](../specs/2026-11-30-zether-anonymity-contract.md#ZAP-2), [ZAP-9](../specs/2026-11-30-zether-anonymity-contract.md#ZAP-9) | 9, 12, 14 |
+| 4 | (a) | Controller call 2 stands: the key libraries are linked into the pool verifier set, which serves each circuit's digest preimage bytes and `POOL_KEY_DIGESTS` by declared views; the names and signatures are the build's, pinned by its ABI test | [ZAP-9](../specs/2026-11-30-zether-anonymity-contract.md#ZAP-9) | 9, 14 |
+| 5 | (c) | The PQZ pool's contract layer builds all three first: both pool fields of `ConfidentialConfig`, the router release with both exclusion ops, and the payment KEM record. This plan consumes them: Task 13 is the Zether checks only, Task 25 tests `mtxZetherPoolExclude` of the merged router against this layer's token, Tasks 28–30 are a check that the registry release is in `dev`. The PQZ layer's three pieces merge before this layer's tasks that read them | [ARCH-POS-31](../../decisions.md#ARCH-POS-31) Change of 2026-12-05 | 13, 25, 28–30 |
+| 6 | (b) | Open, the owner's: the `UARegistry` size (237 B to its line, 542 B in `UARegistryAuxLib`, against about 1.5–3 KB). It now stops the PQZ L2 plan's Task 25, which builds ZAP-54 (answer 5); Task 1's figure here is no longer this plan's stop | [ZAP-54](../specs/2026-11-30-zether-anonymity-contract.md#ZAP-54), unchanged | 1, 28 |
+| 7 | (a) | `n > 100` reverts `PageTooLarge(uint256 n)`, the factory's error; no clamp; a `from` at or past the end answers an empty page | [ZAP-66](../specs/2026-11-30-zether-anonymity-contract.md#ZAP-66) | 26 |
+| 8 | (a) | As Task 18 places them: directly before (6), after (5); a stale counter whose label is taken answers `LabelTaken` | [ZAP-15](../specs/2026-11-30-zether-anonymity-contract.md#ZAP-15) | 18 |
+| 9 | (a) | Confirmed: the list's order is the checks' order; the numbers are the fields' positions (1 `mode` … 7 `depositProofSystem`), `CHAIN_DERIVED` with `LINEAGE` stays 3 | [ZAP-2](../specs/2026-11-30-zether-anonymity-contract.md#ZAP-2) | 14 |
+| 10 | (c) | Confirmed: an EVM chain without EIP-2537 is not a deployment target, and ARCH-POS-18 is met by the requirement, so no per-chain confirmation is asked | [NET-EVM-06](../../networks/evm.md#NET-EVM-06) Changes of 2026-11-30 and 2026-12-05 | 11 |
+
+Also written with these answers, one rule with the PQZ design: every `ConfigFieldForOtherKind` of ZAP-1 carries 4, the
+`conf` group ([ZAP-1](../specs/2026-11-30-zether-anonymity-contract.md#ZAP-1); Tasks 13, 14).
 
 ## Appendix — ZAP row → task
 
