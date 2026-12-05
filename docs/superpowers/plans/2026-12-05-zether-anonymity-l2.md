@@ -132,8 +132,12 @@ new in that task's commit, at each set where it moves (review B-4).
   'test/zether/pool/**'`.
 - **G-kinds** (every task that edits a file a Zether kind inherits or links, or regenerates a face or module: Tasks
   2, 14–24, 26, 27, 31): at the default set the directories that hold Zether-kind pins, one run each,
-  `../../scripts/capped forge test --match-path 'test/<dir>/**'` for `zether`, `as`, `gas`, `v2`, `governance`,
-  `modules`; then `script/pqz/at-set.sh others sensitive` and `script/pqz/at-set.sh others modules` (no outer
+  `../../scripts/capped forge test --match-path 'test/<dir>/**'` for every directory with a test that deploys a
+  Zether kind: today `as`, `gas`, `governance`, `merge`, `metatx`, `modules`, `pqz`, `v2`, `wrap`, `zether`. The list
+  is computed, not kept by hand, at the start of each task (`grep -rlE
+  'NormalZether|WrappedZether|ZetherFixture|ZetherRegFixture|zetherEnv' test --include='*.sol' | cut -d/ -f2 | sort
+  -u`, from `smartcontracts/evm`, less `helpers`, `legacy` and `research`), so a new directory is never missed (review
+  R2-5; the PQZ plan's G-kinds is computed the same way); then `script/pqz/at-set.sh others sensitive` and `script/pqz/at-set.sh others modules` (no outer
   `capped`; gas pins move with bytecode, and a missed per-set pin once hid a red). With it: `python3
   script/modules/gen_faces.py --check`.
 - **G-default** (Tasks 2 and 13, which edit code every Zether token or the factory reaches): every forge directory at
@@ -687,8 +691,8 @@ gain `ZetherPoolLib` and `PoseidonBls`; the shared Zether env stays at four depe
 - [ ] **Step 2: Run** G-zpool. Expected red: a compile error, `poolOn` is not a member of `IZetherToken`.
 - [ ] **Step 3: Implement.** The token reads `probeGas()` by an ordinary call and calls the probe only with that gas
   present, forwarding all (PWR-2).
-- [ ] **Step 4: Run** G-zpool, G-kinds (the four kinds' bytecode moves: their pins in `zether`, `as`, `gas`, `v2`,
-  `governance`, `modules` and the set-sensitive list old → new in this commit; no existing creation turns a pool on,
+- [ ] **Step 4: Run** G-zpool, G-kinds (the four kinds' bytecode moves: their pins in every directory G-kinds
+  computes and in the set-sensitive list old → new in this commit; no existing creation turns a pool on,
   controller call 12), G-size, `test/v2/LinkClosure.t.sol` green with the two libraries.
 - [ ] **Step 5: Mutants** (`ZPL2_TASK=14`): `init-default-on-regulated` killed by `test_default_kinds10_11_off`;
   `init-probe-false-on-failed-call` (the public-wraps spec's M33 class) killed by
