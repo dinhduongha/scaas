@@ -197,8 +197,8 @@ set's own name, e.g. `n2304-kmax4096`; never `SET_DIGEST`, which moves with gas 
 bits and accepted below `q` (the spike's `expand`, PQP-6's method), and stored once per chain and set by SSTORE2 by the release's deploy
 script (PQP-120), its pointer in the release's environment, read by every pool token of that set. **The slot** (clarification 2026-12-06, from the L2 plan): the pointer is the env dependency `deps[ENV_PQZ_POOL_SINK]`, index 1, after
 `ENV_PQZ_VERIFIER` (index 0). The PQZ kinds' `validateEnv` accepts one dependency (a release that builds no pool, or
-whose set has none) or two; the token's own check below is what refuses a missing or wrong pointer. Two of
-`ChainEnvCode.MAX_DEPS` = 4 are used, so the cap does not move. **The token checks
+whose set has none) or two; the token's own check below is what refuses a missing or wrong pointer. The PQZ
+kinds use two dependencies, under the cap; the cap's move to 5 is the Zether pool's (ZAP-9, owner 2026-12-06). **The token checks
 the pointer** (review R2-A-1, controller call 57): `initialize` expands the key from the seed with its own `chainUid`
 and `PqzSet.NAME` and compares `keccak256` of the expansion with `keccak256` of the pointer's data (the SSTORE2 code
 past its leading zero byte); a pointer with no code or with other bytes reverts `PoolSinkKeyMismatch()`, so no pool
