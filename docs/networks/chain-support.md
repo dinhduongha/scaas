@@ -67,7 +67,7 @@ Status: SPECIFIED.
 | # | Chain (testnet in the same row) | Contract | Relay | Index | Signing | rpc read | rpc write | SDK | Zether | PQ | PQZ | Self-relay | Native |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | 1 | **scaas-testnet** (22779; tier 1) | B | B | B | B | B | B | B | B | B | B | B T41.evm | B |
-| 2 | Ethereum L1: Ethereum mainnet (1; tier 2); **Sepolia** (tier 1); *Hoodi* (tier 3, not measured); Holesky unreachable | B‡ | B | B | B | B | B | B | B‡ | B‡ | B‡ | B T41.evm | B |
+| 2 | Ethereum L1: Ethereum mainnet (1; tier 2); **Sepolia** (tier 1); Hoodi (tier 2 (Glamsterdam upgrade 2026-12-15, owner 2026-12-05)); Holesky unreachable | B‡ | B | B | B | B | B | B | B‡ | B‡ | B‡ | B T41.evm | B |
 | 3 | BNB Smart Chain (56; tier 2); *testnet 97* (tier 3, not measured) | B‡ | B | B | B | B | B | B | B‡ | B‡ | B‡ | B T41.evm | B |
 | 4 | Polygon PoS (137; tier 2); *Amoy 80002* (tier 3, not measured) | B‡ | B | B | B | B | B | B | B‡ | B‡ | B‡ | B T41.evm | B |
 | 5 | *Base* (8453; tier 3); Base Sepolia (84532; tier 2) | B‡ | B | B | B | B | B | B | B‡ | B‡ (`mldsa44`, `mldsa65`, `mldsa87` disabled on Base mainnet) | B‡ (disabled on Base mainnet) | B T41.evm | B |

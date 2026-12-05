@@ -311,6 +311,33 @@ public class SpecTests
         }
     }
 
+    /// <summary>core-l0 owner ruling (4): <c>chain/engine-pqz.json</c> is the reset-5 schedule 0
+    /// (<c>runs/2026-11-16-testnet-reset5-engine-pqz.json</c>) with its 14 PQZL rows relabelled to <see cref="PqzSetIds"/>'
+    /// <c>/v7</c> id: every row and every other field the same, prices included (no calibration).</summary>
+    [Test]
+    public void Engine_pqz_json_is_reset5_relabelled_to_the_set_ids_at_the_same_prices()
+    {
+        if (Repo.Set != "n2304-kmax4096") Assert.Ignore("engine-pqz.json is the default set's");
+        JsonObject now = JsonNode.Parse(File.ReadAllText(Repo.Path_("pqz-core", "nethermind", "chain", "engine-pqz.json")))!["schedules"]![0]!.AsObject();
+        JsonObject old = JsonNode.Parse(File.ReadAllText(Repo.Path_("pqz-core", "nethermind", "runs", "2026-11-16-testnet-reset5-engine-pqz.json")))!["schedules"]![0]!.AsObject();
+        JsonArray rn = now["pqz"]!.AsArray(), ro = old["pqz"]!.AsArray();
+        string pqzl = "0x" + PqzSetIds.PqzlId, pqzh = "0x" + PqzSetIds.PqzhId;
+        string retired = ro.Select(r => (string)r!["id"]!).Distinct().Single(i => i != pqzh);
+        Assert.That(retired, Is.Not.EqualTo(pqzl));
+        Assert.That(rn.Count(r => (string)r!["id"]! == pqzl), Is.EqualTo(14));
+        Assert.That(rn.Select(r => (string)r!["id"]!).Distinct(), Is.EquivalentTo(new[] { pqzl, pqzh }));
+        Assert.That(ro.Count, Is.EqualTo(rn.Count));
+        for (int i = 0; i < ro.Count; i++)
+        {
+            JsonObject want = ro[i]!.DeepClone().AsObject();
+            if ((string)want["id"]! == retired) want["id"] = pqzl;
+            Assert.That(JsonNode.DeepEquals(rn[i], want), $"row {i}: {rn[i]!.ToJsonString()} != {want.ToJsonString()}");
+        }
+        now.Remove("pqz");
+        old.Remove("pqz");
+        Assert.That(JsonNode.DeepEquals(now, old), "the schedule's other fields");
+    }
+
     /// <summary>Plan 5h Task 8d part 2b: the head timestamp the id check reads (and <c>PQZ-START</c> logs) is the block
     /// tree head's when there is one, else the genesis timestamp (empty database), else 0.</summary>
     [Test]

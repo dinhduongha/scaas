@@ -131,6 +131,48 @@ impl Xs {
     }
 }
 
+// Fable PQL-1 (b) (early audit 2026-12-02; test hook, `Bench::over`): the exact-l2 block (the shape's `blk` index:
+// s_f, e_f, then (r_g, e1_g) per group, then e2 of the legs, of v_f and of the auditor copies) built just above its
+// l2 bound in R_TX and every R_TXM shape
+#[cfg(feature = "test-hooks")]
+std::thread_local! {
+    static OVER: core::cell::Cell<Option<usize>> = const { core::cell::Cell::new(None) };
+}
+fn over_is(z: usize) -> bool {
+    #[cfg(feature = "test-hooks")]
+    return OVER.with(|c| c.get()) == Some(z);
+    #[cfg(not(feature = "test-hooks"))]
+    {
+        let _ = z;
+        false
+    }
+}
+/// block `z` of the instance (if `Bench::over` names it): one unit at a time away from zero, coefficient after
+/// coefficient, until ||x||^2 is above `bound`^2 (the least overshoot)
+fn bump8(z: usize, x: &mut [i8], bound: i64) {
+    let mut j = 0;
+    while over_is(z) && x.iter().map(|&v| v as i64 * v as i64).sum::<i64>() <= bound * bound {
+        x[j] += if x[j] >= 0 { 1 } else { -1 };
+        j = (j + 1) % x.len();
+    }
+}
+fn bump16(z: usize, x: &mut [i16], bound: i64) {
+    let mut j = 0;
+    while over_is(z) && x.iter().map(|&v| v as i64 * v as i64).sum::<i64>() <= bound * bound {
+        x[j] += if x[j] >= 0 { 1 } else { -1 };
+        j = (j + 1) % x.len();
+    }
+}
+/// the key with block 0 (s) or 1 (e) above its bound, if `Bench::over` names it
+fn bump_key(k: &mut Key) -> Result<(), Error> {
+    if over_is(0) || over_is(1) {
+        bump8(0, &mut k.s[..], crate::keys::BS);
+        bump16(1, &mut k.e[..], crate::keys::BE);
+        k.pk = keypair_from_secret(&k.s, &k.e)?;
+    }
+    Ok(())
+}
+
 fn digits(x: u64) -> [u8; 16] {
     core::array::from_fn(|i| ((x >> (4 * i)) & 15) as u8)
 }
@@ -201,13 +243,14 @@ impl Bench {
     /// `step_init`: `setup` and `setup_txm`
     pub fn new() -> Result<Bench, Error> {
         let mut xs = Xs(0x243F6A8885A308D3);
-        let (kf, kt, ka, _kx) = (
+        let (mut kf, kt, ka, _kx) = (
             keygen(&mut xs)?,
             keygen(&mut xs)?,
             keygen(&mut xs)?,
             keygen(&mut xs)?,
         );
 
+        bump_key(&mut kf)?;
         // R_REG: prefix || message || pk
         let mut reg = vec![0xA5u8; PREFIX_BYTES];
         reg[32..].copy_from_slice(&PROOF_SYSTEM_ID);
@@ -222,8 +265,13 @@ impl Bench {
         let (r0, e10, e20) = (xs.r8(), xs.e16(), xs.e2());
         let t = encrypt(&[&kf.pk], &[digits(b)], &r0, &e10, &[e20])?;
         let (ut, vt) = (t.u, t.vs[0]);
-        let (r, e1) = (xs.r8(), xs.e16());
-        let e2 = [xs.e2(), xs.e2(), xs.e2()];
+        let (mut r, mut e1) = (xs.r8(), xs.e16());
+        let mut e2 = [xs.e2(), xs.e2(), xs.e2()];
+        bump8(2, &mut r[..], crate::keys::BS);
+        bump16(3, &mut e1[..], crate::keys::BE);
+        for (k, x) in e2.iter_mut().enumerate() {
+            bump16(4 + k, x, crate::params::set::BETA_2 as i64);
+        }
         let m = [digits(v), digits(bp), digits(v)];
         let c = encrypt(&[&kt.pk, &kf.pk, &ka.pk], &m, &r, &e1, &e2)?;
         let mut tx = vec![0x5Au8; HEADER_BYTES];
@@ -406,6 +454,17 @@ impl Bench {
         })
     }
 
+    /// Fable PQL-1 (b) (test hook): relation `rel`'s (op, statement, witness) with exact-l2 block `z` just above its
+    /// bound and the statement built from that witness (every other block, and the rest of the setup, as `new`'s)
+    #[cfg(feature = "test-hooks")]
+    pub fn over(rel: usize, z: usize) -> Result<(u8, Vec<u8>, Vec<u8>), Error> {
+        OVER.with(|c| c.set(Some(z)));
+        let b = Bench::new();
+        OVER.with(|c| c.set(None));
+        let b = b?;
+        Ok((b.ops[rel], b.stmt[rel].clone(), b.wit[rel].clone()))
+    }
+
     /// `step_prove`: rnd32[i] = seed * SEEDMUL[rel] + i; the proof is kept (none after a failure)
     pub fn prove(&mut self, rel: usize, seed: u32) -> Result<(), Error> {
         let rnd32: [u8; 32] = core::array::from_fn(|i| {
@@ -554,10 +613,19 @@ fn txm_build(
     let xs0 = xs.0;
     xs.0 = 0x7E57AB1E00000000 ^ (tag as u64).wrapping_mul(0x9E3779B97F4A7C15);
     let (rt, e1t, e2t) = (xs.r8(), xs.e16(), xs.e2());
+    let mut ko = Key {
+        s: kts.s.clone(),
+        e: kts.e.clone(),
+        pk: kts.pk.clone(),
+    };
+    bump_key(&mut ko)?;
+    let kts = &ko;
     let t = encrypt(&[&kts.pk], &[digits(balance)], &rt, &e1t, &[e2t])?;
     let (mut r, mut e1, mut u) = (Vec::new(), Vec::new(), Vec::new());
-    for _ in 0..g {
-        let (rg, e1g) = (xs.r8(), xs.e16());
+    for k in 0..g {
+        let (mut rg, mut e1g) = (xs.r8(), xs.e16());
+        bump8(2 + 2 * k, &mut rg[..], crate::keys::BS);
+        bump16(3 + 2 * k, &mut e1g[..], crate::keys::BE);
         u.push(encrypt(&[&kts.pk], &[[0; 16]], &rg, &e1g, &[[0; 16]])?.u);
         r.push(rg);
         e1.push(e1g);
@@ -567,8 +635,16 @@ fn txm_build(
         e2l.push(xs.e2());
         e2a.push(xs.e2());
     }
-    let e2f = xs.e2();
+    let mut e2f = xs.e2();
     xs.0 = xs0;
+    let b2 = 2 + 2 * g;
+    for (j, x) in e2l.iter_mut().enumerate() {
+        bump16(b2 + j, x, crate::params::set::BETA_2 as i64);
+    }
+    bump16(b2 + m, &mut e2f, crate::params::set::BETA_2 as i64);
+    for (j, x) in e2a.iter_mut().enumerate().take(a * m) {
+        bump16(b2 + m + 1 + j, x, crate::params::set::BETA_2 as i64);
+    }
     let (mut v, mut va) = (Vec::new(), Vec::new());
     for j in 0..m {
         v.push(

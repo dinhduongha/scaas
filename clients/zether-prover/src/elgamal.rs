@@ -153,12 +153,17 @@ impl<C: ZCurve> Ciphertext<C> {
     }
 }
 
-pub fn encrypt<C: ZCurve>(y: &G<C>, b: u64, r: &Fr<C>) -> Ciphertext<C> {
+/// `(C, D) = ([b]G + [r]Y, [r]G)` to the key `Y`. cx F-4 (zether.md §3, `Y ≠ O` for every key): the identity is refused, as
+/// the JSON commands' `key_point` refuses it (its `C` would be `[b]G`: the amount readable); account state keeps decoding `O`.
+pub fn encrypt<C: ZCurve>(y: &G<C>, b: u64, r: &Fr<C>) -> Result<Ciphertext<C>, ZError> {
+    if y.is_zero() {
+        return Err(ZError::BadPoint("the identity key: no key to encrypt to"));
+    }
     let g = generator::<C>();
-    Ciphertext {
+    Ok(Ciphertext {
         c: g * Fr::<C>::from(b) + *y * r,
         d: g * r,
-    }
+    })
 }
 
 hazmat_pub! {
@@ -265,7 +270,8 @@ impl<C: ZCurve> BsgsTable<C> {
         self.bits
     }
 
-    /// Discrete log of `target` base g in `[0, 2^bound_bits)`, or `ZError::DecryptBound`. Giant
+    /// Discrete log of `target` base g in `[0, 2^bound_bits]` (the endpoint by one comparison after the search: a balance
+    /// may equal `MAX_TOTAL_SHIELDED = 2^54`, CTR-ZTH-26, L0 M22), or `ZError::DecryptBound`. Giant
     /// steps go in batches of 4096 sharing one inversion. A table entry only proposes `v`; the
     /// answer is `v` only when `[v]G == target`, so a bad table can miss but never lie.
     pub fn dlog(&self, target: &G<C>, bound_bits: u32) -> Result<u64, ZError> {
@@ -296,6 +302,9 @@ impl<C: ZCurve> BsgsTable<C> {
             }
             i += pts.len() as u64;
         }
+        if g * Fr::<C>::from(bound) == *target {
+            return Ok(bound);
+        }
         Err(ZError::DecryptBound)
     }
 
@@ -323,6 +332,11 @@ impl<C: ZCurve> BsgsTable<C> {
     /// and 64 random entries recomputed (`key == key([j]G)`). With `dlog`'s final equality check
     /// a table that slips through can only make a search miss, never return a wrong balance.
     pub fn from_bytes(b: &[u8]) -> Result<Self, ZError> {
+        Self::from_bytes_rng(b, &mut rand_core::OsRng)
+    }
+
+    /// [`Self::from_bytes`] with the sampling RNG given (the tests' failing one).
+    fn from_bytes_rng<R: rand_core::RngCore>(b: &[u8], rng: &mut R) -> Result<Self, ZError> {
         let bad = |w| Err(ZError::Bsgs(w));
         let name = C::NAME.as_bytes();
         let head = MAGIC.len() + 1 + name.len() + 1;
@@ -358,7 +372,7 @@ impl<C: ZCurve> BsgsTable<C> {
         }
         let g = generator::<C>();
         let mut rnd = [0u8; 8 * 64];
-        rand_core::RngCore::fill_bytes(&mut rand_core::OsRng, &mut rnd);
+        rng.try_fill_bytes(&mut rnd).map_err(|_| ZError::Rng)?;
         for c in rnd.as_chunks::<8>().0 {
             let (k, j) = baby[(u64::from_le_bytes(*c) as usize) % n];
             if key::<C>(&(g * Fr::<C>::from(j as u64)).into_affine()) != k {
@@ -390,8 +404,8 @@ mod tests {
         assert!(Arc::ptr_eq(&t, &cached_table::<C>(18).unwrap()));
         assert_eq!(cached_table_bits::<C>(), Some(18));
         assert_eq!(std::mem::size_of_val(&t.baby[..]) as u64, table_bytes(18));
-        let a = encrypt(&y, 1_000_000, &Fr::<C>::rand(&mut rng));
-        let b = encrypt(&y, 234_567, &Fr::<C>::rand(&mut rng));
+        let a = encrypt(&y, 1_000_000, &Fr::<C>::rand(&mut rng)).unwrap();
+        let b = encrypt(&y, 234_567, &Fr::<C>::rand(&mut rng)).unwrap();
         assert_eq!(t.decrypt(&a, &x, 24).unwrap(), 1_000_000);
         assert_eq!(t.decrypt(&a.add(&b), &x, 24).unwrap(), 1_234_567);
         assert_eq!(t.decrypt(&a.sub(&b), &x, 24).unwrap(), 765_433);
@@ -402,27 +416,34 @@ mod tests {
         // Wrong key does not decrypt to the value.
         let (x2, _) = keypair::<C>(&mut rng);
         assert_ne!(t.decrypt(&a, &x2, 24).ok(), Some(1_000_000));
-        // Bound edges, giant steps crossing a 4096 batch: 2^26 − 1 decrypts, 2^26 does not.
+        // Bound edges, giant steps crossing a 4096 batch: 2^26 − 1 and 2^26 decrypt, 2^26 + 1 does not (L0 M22).
         let r = Fr::<C>::rand(&mut rng);
         assert_eq!(
-            t.decrypt(&encrypt(&y, (1 << 26) - 1, &r), &x, 26).unwrap(),
+            t.decrypt(&encrypt(&y, (1 << 26) - 1, &r).unwrap(), &x, 26)
+                .unwrap(),
             (1 << 26) - 1
         );
         assert_eq!(
-            t.decrypt(&encrypt(&y, 1 << 26, &r), &x, 26),
+            t.decrypt(&encrypt(&y, 1 << 26, &r).unwrap(), &x, 26)
+                .unwrap(),
+            1 << 26
+        );
+        assert_eq!(
+            t.decrypt(&encrypt(&y, (1 << 26) + 1, &r).unwrap(), &x, 26),
             Err(ZError::DecryptBound)
         );
         // bound < table: values the table would find but the bound excludes are refused.
         assert_eq!(
-            t.decrypt(&encrypt(&y, 1 << 12, &r), &x, 12),
+            t.decrypt(&encrypt(&y, (1 << 12) + 1, &r).unwrap(), &x, 12),
             Err(ZError::DecryptBound)
         );
         assert_eq!(
-            t.decrypt(&encrypt(&y, (1 << 12) - 1, &r), &x, 12).unwrap(),
+            t.decrypt(&encrypt(&y, (1 << 12) - 1, &r).unwrap(), &x, 12)
+                .unwrap(),
             (1 << 12) - 1
         );
         // check_balance: one comparison, any size.
-        let big = encrypt(&y, (1 << 54) - 3, &r);
+        let big = encrypt(&y, (1 << 54) - 3, &r).unwrap();
         assert!(check_balance(&big, &x, (1 << 54) - 3).unwrap());
         assert!(!check_balance(&big, &x, (1 << 54) - 2).unwrap());
         assert!(!check_balance(&big, &x2, (1 << 54) - 3).unwrap());
@@ -438,6 +459,20 @@ mod tests {
     #[test]
     fn elgamal_bls12_381() {
         homomorphic::<Bls12381>();
+    }
+
+    /// L0 M22 (CTR-ZTH-26: every balance is `≤ 2^54` and decryptable up to 2^54): the endpoint `2^bound_bits` is a value,
+    /// one above it is not.
+    #[test]
+    fn dlog_endpoint() {
+        type C = Bls12381;
+        let (t, g) = (cached_table::<C>(18).unwrap(), generator::<C>());
+        assert_eq!(t.dlog(&(g * Fr::<C>::from(1023u64)), 10), Ok(1023));
+        assert_eq!(t.dlog(&(g * Fr::<C>::from(1024u64)), 10), Ok(1024));
+        assert_eq!(
+            t.dlog(&(g * Fr::<C>::from(1025u64)), 10),
+            Err(ZError::DecryptBound)
+        );
     }
 
     #[test]
@@ -499,5 +534,27 @@ mod tests {
             e[8..].copy_from_slice(&(i as u32).to_le_bytes());
         }
         assert!(BsgsTable::<Bls12381>::from_bytes(&fake).is_err());
+        // early audit CZT-5: a failed RNG while sampling is `ZError::Rng`, never a panic
+        struct FailRng;
+        impl rand_core::RngCore for FailRng {
+            fn next_u32(&mut self) -> u32 {
+                panic!("next_u32 on a failed RNG")
+            }
+            fn next_u64(&mut self) -> u64 {
+                panic!("next_u64 on a failed RNG")
+            }
+            fn fill_bytes(&mut self, _: &mut [u8]) {
+                panic!("fill_bytes on a failed RNG")
+            }
+            fn try_fill_bytes(&mut self, _: &mut [u8]) -> Result<(), rand_core::Error> {
+                Err(core::num::NonZeroU32::new(rand_core::Error::CUSTOM_START)
+                    .unwrap()
+                    .into())
+            }
+        }
+        assert!(matches!(
+            BsgsTable::<Bls12381>::from_bytes_rng(&bytes, &mut FailRng),
+            Err(ZError::Rng)
+        ));
     }
 }

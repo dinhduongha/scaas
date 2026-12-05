@@ -5,7 +5,8 @@
 //!
 //! Proof bytes: root (32) | w: 2k-1 F_q^4 coefficients | q: 2k-1 | h: 2k-1-l | nonce (be64) | per distinct opened
 //! column in increasing index order: salt (32) and m + 12 F_q values | pruned multiproof digests. F_q^4 = 4 F_q
-//! elements, F_q = 6 bytes big-endian, canonical. Every length follows from the parameters and the transcript.
+//! elements, F_q = `fq::EB` bytes big-endian (ceil(log2 q / 8): 6, 7 at n2560-kmax16384 and up), canonical. Every
+//! length follows from the parameters and the transcript.
 
 use shake::{ExtendableOutput, Update, XofReader};
 
@@ -353,6 +354,11 @@ pub enum Cheat {
     LinearColumn,
     /// u_lin with sum over H_k nonzero (honest witness): the linear sum check
     LinearBlind,
+    /// review PQH-4 (early audit 2026-12-02): the caller proves a statement whose first linear constraint is off by
+    /// +1 (R_REG: coefficient 0 of `pk_0` + 1) with the honest witness, and u_lin sums to 1 (F_q^4's 1) over H_k to
+    /// compensate: accepted only if that constraint's weight were the constant 1 (a weight exponent 0, `cs.rs`
+    /// `next`); with every exponent >= 1 the linear sum check
+    CompensatedBlind,
     /// one bit slot holding 2 and the next 0 (the bit decomposition still sums to the value), h from the division:
     /// the quadratic check
     Quadratic,
@@ -445,12 +451,17 @@ fn prove_once(
     let z = zeta_poly(&hk, ell);
     let take = |mut v: Wiped<Vec<Fq>>| std::mem::take(&mut *v);
     let u0: Wiped<P4> = Wiped(std::array::from_fn(|_| take(rng.vec(d2))));
-    let ul: Wiped<P4> = Wiped(std::array::from_fn(|_| {
+    let ul: Wiped<P4> = Wiped(std::array::from_fn(|_s| {
         let mut v = rng.vec(d2);
         v[0] = -v[k];
         #[cfg(any(test, feature = "bench"))]
         if cheat == Some(Cheat::LinearBlind) {
             v[0] += Fq::ONE;
+        }
+        // sum over H_k = k (c_0 + c_k) = 1 in F_q^4's first coordinate
+        #[cfg(any(test, feature = "bench"))]
+        if cheat == Some(Cheat::CompensatedBlind) && _s == 0 {
+            v[0] += Fq(k as u64).inv();
         }
         take(v)
     }));

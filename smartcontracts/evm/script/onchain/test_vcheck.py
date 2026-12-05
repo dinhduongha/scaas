@@ -48,7 +48,7 @@ assert (
     == "unverified"
 )
 rv = v.ours_at_genesis(22779)
-assert list(rv) == ["0xf687dc5a3cda3ac47032ad9dd07730aaecea0e73"] and v.ours_at_genesis(
+assert list(rv) == ["0xea6267e8e26fee29babcd5da1aeedaa02168d099"] and v.ours_at_genesis(
     22777
 ) == {} == v.ours_at_genesis(31337)
 assert v.classify("0x", {})[0] == "no code"

@@ -281,3 +281,71 @@ fn cross_id_transcript_binding() {
     }
     eprintln!("cross_id_transcript_binding ({}): {n} forms both ways{}, 4 op 1 forms re-labelled (decoder Length)", st::SET, if pqzh { " + PQZH" } else { "" });
 }
+
+/// core-l0 F-PQP-4: negative.json's split_rows through `verify_offchain`: each row's input rebuilt from its base (the
+/// split form of proof_pqzl_split.json, or TRANSFER / TRANSFER0 under PQZL_ID) and its edits as pqz_kat.py's
+/// apply_edits, the row's input_bytes and input_sha3 checked, then `Ok(false)` (the row's offchain "0"), never a fault,
+/// and the precompile's `…00` (the row's expect "0").
+#[test]
+fn split_rows_refused_offchain() {
+    use sha3::{Digest, Sha3_256};
+    let t = std::fs::read_to_string(format!("{}negative.json", dir())).unwrap();
+    let j: serde_json::Value = serde_json::from_str(&t).unwrap();
+    let rows = j["split_rows"].as_array().expect("split_rows");
+    assert!(!rows.is_empty());
+    for r in rows {
+        let (name, form) = (r["name"].as_str().unwrap(), r["form"].as_str().unwrap());
+        let (mut op, mut s, mut p) = if r["id"] == "pqzl_split" {
+            let b = row("proof_pqzl_split.json", form);
+            (
+                b["op"].as_u64().unwrap() as u8,
+                hx(&b["stmt"]),
+                hx(&b["proof"]),
+            )
+        } else {
+            assert_eq!(r["id"], "pqzl", "{name}");
+            let sf = row("statement_transfer.json", form);
+            let pr = row("proof_pqzl.json", form);
+            (
+                pr["op"].as_u64().unwrap() as u8,
+                with_id(&hx(&sf["stmt"]), &PQZL_ID),
+                hx(&pr["proof"]),
+            )
+        };
+        for e in r["edits"].as_array().unwrap() {
+            let (k, v) = e.as_object().unwrap().iter().next().unwrap();
+            let at = |i: usize| v[i].as_u64().unwrap() as usize;
+            match k.as_str() {
+                "op" => op = v.as_u64().unwrap() as u8,
+                "stmt_set" => {
+                    let b = hx(&v[1]);
+                    let o = at(0);
+                    drop(s.splice(o..(o + b.len()).min(s.len()), b));
+                }
+                "stmt_resize" => s.resize(v.as_u64().unwrap() as usize, 0),
+                "proof_resize" => p.resize(v.as_u64().unwrap() as usize, 0),
+                "stmt_flip" => s[at(0)] ^= 1 << at(1),
+                "proof_flip" => p[at(0)] ^= 1 << at(1),
+                _ => panic!("{name}: edit {k}"),
+            }
+        }
+        let inp = st::input(op, &s, &p);
+        assert_eq!(
+            inp.len() as u64,
+            r["input_bytes"].as_u64().unwrap(),
+            "{name}: input_bytes"
+        );
+        let h: String = Sha3_256::digest(&inp)
+            .iter()
+            .map(|x| format!("{x:02x}"))
+            .collect();
+        assert_eq!(h, r["input_sha3"].as_str().unwrap(), "{name}: input_sha3");
+        assert_eq!(
+            (&r["offchain"], &r["expect"]),
+            (&"0".into(), &"0".into()),
+            "{name}"
+        );
+        assert_eq!(verify_offchain(&inp), Ok(false), "{name}");
+        assert_eq!(precompile(&inp), Ok(INVALID), "{name}");
+    }
+}

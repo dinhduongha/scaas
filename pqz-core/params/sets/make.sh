@@ -10,7 +10,8 @@
 #           it); every spec's pqz_delta / kmlwe_min must be set.toml's: if not (or missing), stop and print the values to
 #           put into set.toml                                                                      (heavy, capped)
 #   codegen LaZer 3330e48 codegen of the 16 specs into <set>/.codegen/, moved to <set>/pqz_<rel>_params.h and
-#           <set>/codegen.txt only when all 16 succeed (a failure leaves the committed headers untouched); a set with
+#           <set>/codegen.txt only when all 16 succeed and ks_check.py passes on the new headers (a failure leaves the
+#           committed headers untouched); a set with
 #           `frozen = true` (none since 2026-10-25; was n2048-kmax1024) is compared byte for byte instead -> <set>/codegen-check.txt (capped)
 #   rust    pqzl/params/to_rust.py <set>: the headers' Rust form <set>/rust/<rel>.rs and the crate's params/mod.rs
 #   e_s0    e_s0_set.py: the set's budget checks, exactness of the norm proofs per relation, FS rounds -> <set>/e-s0.txt
@@ -26,7 +27,8 @@
 #   gate    PQZ_SET=<set> pqz-core/gate.sh (run alone; label = the set, an interrupted gate resumes)
 # Environment: PQZ_TOOLS = a directory with the pinned checkouts lk (leaky-LWE-Estimator 0a9caf8), le
 # (lattice-estimator 53da598), lz (LaZer 3330e48) (e_s1, codegen); unset: the vendor/ packages of the same commits
-# (ARCH-POS-24: scripts/vendor.sh install kat research); PQZ_WORK = a work directory for the KAT build
+# (ARCH-POS-24: scripts/vendor.sh install kat research). Either way each must be a clean checkout at its pin or the step is
+# refused (the records name the pins; the step prints which checkout it used); PQZ_WORK = a work directory for the KAT build
 # (LaZer / HEXL clones, the static lazer_dump; never committed). Heavy steps run under scripts/capped (never wrap
 # this script in timeout); docker containers carry their own --memory / --cpus. No timing is measured here.
 set -u
@@ -36,7 +38,7 @@ REPO=$(cd "$CORE/.." && pwd)
 CAP="$REPO/scripts/capped"
 IMG=sagemath/sagemath@sha256:4f5589eb6c565949a006f8665de2876b8414410daf5ac554f4434a15d4f3d528 # tag 10.7
 [ $# -ge 2 ] || {
-    sed -n '2,26p' "$0"
+    sed -n '2,27p' "$0"
     exit 2
 }
 S=$1
@@ -62,10 +64,29 @@ tool() {
         lz) echo "$REPO/vendor/lazer-3330e48" ;;
     esac
 }
-tools() { [ -d "$(tool "$1")" ] || {
-    echo "no $1 checkout at $(tool "$1") (see the header)" >&2
-    return 1
-}; }
+# the pinned commit of each tool (the records name these: LE_COMMIT / LK_COMMIT of e_s1, codegen.txt's LaZer line)
+pin() { case $1 in lk) echo 0a9caf8bf0f80097724e0c6147194c52c6b90f86 ;; le) echo 53da5982597709ba0fdf94ea37a84d822310fd84 ;;
+lz) echo 3330e487228f633eceb322807b13a596b516770f ;; esac }
+# the tool's checkout, PQZ_TOOLS or vendor/ (core-l0 PQP-5; Fable A-4, cx A-5: the vendor/ packages too, which carry their
+# one-commit .git): at its pin and clean, else refused, and so is a checkout git cannot read, so a record never names a pin
+# its run did not use; the step's output names the checkout (path-free: its source, the tool and its commit)
+tools() {
+    src=${PQZ_TOOLS:+PQZ_TOOLS}
+    src=${src:-vendor}
+    [ -d "$(tool "$1")" ] || {
+        echo "no $1 checkout at $(tool "$1") (see the header)" >&2
+        return 1
+    }
+    if ! c=$(git -C "$(tool "$1")" rev-parse HEAD 2>/dev/null) || ! st=$(git -C "$(tool "$1")" status --porcelain 2>/dev/null); then
+        echo "$src $1: git cannot read the checkout: refused" >&2
+        return 1
+    fi
+    if [ "$c" != "$(pin "$1")" ] || [ -n "$st" ]; then
+        echo "$src $1: commit ${c:-none} (or local changes), not the pin $(pin "$1"): refused" >&2
+        return 1
+    fi
+    echo "$src $1: $(echo "$c" | cut -c1-7), clean (the pin)"
+}
 
 step_specs() { python3 -I "$HERE/gen_set.py" "$S"; }
 
@@ -116,7 +137,7 @@ step_codegen() {
                 >"$O/pqz_${r}_params.h" 2>"$O/$r.err" || rc=1
             echo "== $r: $(wc -c <"$O/pqz_${r}_params.h") B, sha256 $(sha256sum <"$O/pqz_${r}_params.h" | cut -c1-16)"
             sed -n -e '3,5p' -e '/^\/\/ Proof size/{n;p}' "$O/pqz_${r}_params.h" | sed 's/^/   /'
-            grep -v 'rop: ' "$O/$r.err" | sed 's/^/   stderr: /' | head -20
+            grep -v -e 'rop: ' -e '^\[capped\]' "$O/$r.err" | sed 's/^/   stderr: /' | head -20 # (capped's slot line is not the tool's)
             rm -f "$O/$r.err"
             if [ "$FROZEN" = True ]; then
                 if cmp -s "$O/pqz_${r}_params.h" "$D/pqz_${r}_params.h"; then echo "   identical to the frozen header"; else
@@ -131,11 +152,41 @@ step_codegen() {
         cp "$O/codegen.txt" "$D/codegen-check.txt"
         rm -rf "$O"
     elif [ $rc = 0 ]; then
-        mv "$O"/pqz_*_params.h "$O/codegen.txt" "$D/" && rm -rf "$O"
+        # the new headers' knowledge-soundness side conditions before they replace the committed ones (core-l0 F-PQP-1);
+        # a failing move fails the step (core-l0 PQP-9)
+        if ! python3 -I "$HERE/ks_check.py" "$O" >"$O/ks_check.txt" 2>&1; then
+            cat "$O/ks_check.txt" >&2
+            echo "codegen: ks_check fails on the new headers: the committed headers are unchanged; outputs in $O" >&2
+            rc=1
+        elif ! install_codegen; then
+            rc=1
+        fi
     else
         echo "codegen failed: the committed headers are unchanged; outputs in $O (codegen.txt)" >&2
     fi
     return $rc
+}
+
+# the new headers and codegen.txt into the set as one unit (cx A-6): the committed ones copied aside first; a move that
+# fails part way puts every one of them back, so the set never mixes two runs
+install_codegen() {
+    PREV=$D/.codegen-prev
+    rm -rf "$PREV" && mkdir "$PREV" && cp -p "$D"/pqz_*_params.h "$D/codegen.txt" "$PREV/" || {
+        echo "codegen: setting the committed headers aside failed: nothing installed; outputs in $O" >&2
+        rm -rf "$PREV"
+        return 1
+    }
+    if mv "$O"/pqz_*_params.h "$O/codegen.txt" "$D/"; then
+        rm -rf "$PREV" "$O"
+        return 0
+    fi
+    if cp -p "$PREV"/* "$D/"; then
+        rm -rf "$PREV"
+        echo "codegen: moving the new headers into $D failed: the committed headers and codegen.txt restored" >&2
+    else
+        echo "codegen: moving the new headers into $D failed and the restore failed: the committed set is in $PREV" >&2
+    fi
+    return 1
 }
 
 step_rust() { python3 -I "$CORE/pqzl/params/to_rust.py" "$S"; }
@@ -191,7 +242,8 @@ step_sol() {
 
 step_gate() { PQZ_SET=$S "$CAP" "$CORE/gate.sh"; }
 
-[ "$1" = all ] && set -- specs e_s1 codegen rust e_s0 kat fixtures vectors sol gate
+# specs again after vectors: PqzSet.sol takes the self-test / probe hashes of the new vectors (M29)
+[ "$1" = all ] && set -- specs e_s1 codegen rust e_s0 kat fixtures vectors specs sol gate
 for st in "$@"; do
     case $st in specs | e_s1 | codegen | rust | e_s0 | kat | fixtures | vectors | sol | gate) ;; *)
         echo "make.sh: unknown step $st" >&2

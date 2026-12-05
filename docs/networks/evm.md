@@ -41,6 +41,7 @@ chain in *italics*.
 | 2 | Base Sepolia (84532) | block 120 M, every kind fits; `osaka`, runtime 24,576 B |
 | 2 | Linea (59144), Linea Sepolia (59141) | block 2,000 M, every kind fits; `osaka`, runtime 24,576 B |
 | 2 | Moonbeam (1284), Moonbase Alpha (1287) | block 60 M, a transaction at most 52 M, every kind fits; `osaka`, runtime 24,576 B (its pinned reads are not trusted, [NET-EVM-17](#NET-EVM-17): a probe matter, not the tier's) |
+| 2 | Hoodi | its Glamsterdam upgrade on 2026-12-15 (owner 2026-12-05; tier 3 before, not measured, no `chain-profile.json`) |
 | 3 | *Hedera* (295, 296) | a transaction at most 15 M gas (below 2^24), at least 80 % of the gas limit charged (HIP-185), runtime 24,576 B on the public testnet; Zether and PQZ refuse it ([hedera.md](hedera.md)); owner-named |
 | 3 | *Celo* (42220), *Celo Sepolia* (11142220) | block 30 M: `mldsa44`, `mldsa65`, `mldsa87` and PQZ disabled (decisions CLI-SDK-32) |
 | 3 | *Base* (8453) | block 40 M: `mldsa44`, `mldsa65`, `mldsa87` and PQZ disabled |
@@ -49,9 +50,11 @@ chain in *italics*.
 | 3 | *Avalanche Fuji* (43113) | block 32 M: `mldsa44`, `mldsa65`, `mldsa87` and PQZ disabled |
 | 3 | *Polkadot Hub* (420420419), *Paseo* (420420417) | REVM's hard 24,576-B runtime cap with no plan to raise it; its gas is no Ethereum gas ([NET-EVM-17](#NET-EVM-17)) |
 | 3 | *Gnosis* (100), *Chiado* (10200) | block gas limit not measured |
-| 3 | *BNB Smart Chain testnet* (97), *Polygon Amoy* (80002), *Hoodi* | not measured (no `chain-profile.json`) |
+| 3 | *BNB Smart Chain testnet* (97), *Polygon Amoy* (80002) | not measured (no `chain-profile.json`) |
 | 3 | *opBNB* (204), *opBNB testnet* (5611) | not measured (no `chain-profile.json`); an OP Stack L2 like *OP Mainnet* and *Base*: a kind its limits do not fit stays off there, as on those |
-| 3 | *TRON* | PLANNED; not measured |
+
+**Change (owner 2026-12-05; SPECIFIED):** TRON moves out of the EVM tiers into its own non-EVM family TRON (TVM)
+([networks/README.md §1.2](README.md#families-non-evm)).
 
 Anvil (31337) is a test tool, not a tier. A chain moves tier when its facts change (a fork, a new block gas limit, a measurement).
 
@@ -331,7 +334,7 @@ siblings are configured. Status: **BUILT** on branch `ua-mtx-merge` (T71–T74, 
 (`scaas-mainnet`) and every `*-mainnet` chain never do.** Owner ruling 2026-11-14; status **BUILT** (vector, patch tool and
 their tests; the SCaaS testnet's reset 4 is the first chain made with it). On the SCaaS testnet the genesis carries the
 `RescueVault` ([CTR-GOV-25](../decisions.md#CTR-GOV-25)) at `RescueLib.SCAAS_DEV_RESCUE`
-`0xf687dc5A3CdA3ac47032AD9DD07730aAeCEa0e73` (owner 2026-11-29: rebuilt with OpenZeppelin 5.7.0; was `0xd33d17991f57BefB4CcBb3E57c477c10BdE5B465`): its runtime code exactly as the CREATE2 deploy of the committed
+`0xEA6267e8E26fee29babCD5dA1AEEdaA02168D099` (owner 2026-12-03: a new first admin, same code; was `0xf687dc5A3CdA3ac47032AD9DD07730aAeCEa0e73`, owner 2026-11-29: rebuilt with OpenZeppelin 5.7.0; before it `0xd33d17991f57BefB4CcBb3E57c477c10BdE5B465`; the committed `pqz-core/nethermind/chain/scaas-testnet/genesis.json` still carries `0xf687…0e73` until the next reset, the owner's call): its runtime code exactly as the CREATE2 deploy of the committed
 `rescue-vault-init.hex` leaves it (nonce 1), and the storage its constructor would write for admin = the native UA of test key
 `0x…01` (slot 0) and rescuer = test key `0x…02` (slot 1, `seq` 0 in its upper bytes). The account is the vector
 `smartcontracts/vectors/governance/rescue_vault_testnet_alloc.json` (`test_testnetGenesisAlloc` makes and checks it);
@@ -374,6 +377,15 @@ precompiles `0x0b`–`0x11`), on top of the Glamsterdam rule above and for a con
 too; a chain without it is not a deployment target, so no EVM software path for BLS12-381 is built (classical Zether, its
 pool, BLS multi-signatures). Glamsterdam includes it (EIP-2537 shipped in Prague). The deploy check that probes the
 precompiles before a release is PLANNED (with `forkcheck.py`'s checks).
+**Change (owner 2026-12-05; SPECIFIED):** Hedera has no exception: HSCS has no EIP-2537, so Hedera is not a deployment
+target, like every other EVM chain without it ([networks/hedera.md](hedera.md)).
+
+**Change (owner 2026-12-05; SPECIFIED):** every EVM chain that runs these contracts has the standard precompiles `0x01`–`0x08` (`ecrecover`,
+SHA-256, RIPEMD-160, identity, MODEXP, bn254 add, mul and pairing), which the required Glamsterdam fork carries, as
+well as EIP-2537; a chain without them is not a deployment target, and no software path is built for them
+([ARCH-POS-18](../decisions.md#ARCH-POS-18) is met by the requirement, as for EIP-2537). P256VERIFY (`0x100`) stays optional: a
+software verifier exists. The deploy probes (`bn254G2` and the BLS12-381 probe of `script/UAPrecompileProbe.sol`) stay
+as safety checks.
 
 <a id="NET-EVM-18"></a>**NET-EVM-18** — **On a chain without the Amsterdam fork a contract deploys only when its `amsterdam`
 build fits that chain** (owner 2026-11-21, ARCH-POS-19 Q1, per contract; the five conditions a controller call of

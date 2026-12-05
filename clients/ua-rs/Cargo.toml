@@ -105,7 +105,12 @@ zether-prover = { path = "../zether-prover", default-features = false, optional 
 # ua-rs-sign T15: feature `pqz` (spec §10.2): the PQZ prover side of pqz-core (`pqz-ffi` feature `prove`, the Rust PQZL backend
 # `pqzl-rust`, no C core; PQZH (Ligero) at every set that has it). Every proof, statement, transcript and encryption stays there;
 # ua-rs adds key custody (the PQZ leaf `seed32` in the wallet's arena) and the ABI. The parameter set: `pqz-set-<set>` -> `set-<set>`.
-pqz-ffi = { path = "../../pqz-core/ffi", default-features = false, features = ["prove", "pqzl-rust"], optional = true }
+# `hazmat` (CLI-UAL-42): the private decrypt path (`pqzl::dec`, `dec_win`); scripts/check_test_features.py allows this one
+pqz-ffi = { path = "../../pqz-core/ffi", default-features = false, features = [
+  "prove",
+  "pqzl-rust",
+  "hazmat",
+], optional = true }
 # ua-rs-sign T15c2 (Fable P3-1): the facade's constant-time compares (`subtle::ConstantTimeEq`); in the lock already (k256,
 # scaas-ct), the pin of scaas-ct
 subtle = { version = "2.6.1", default-features = false, optional = true }

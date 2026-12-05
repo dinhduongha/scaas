@@ -1,0 +1,66 @@
+# The SelfTest library pins of the core-l0 round (FIXPLAN T6; CPZ-1, owner ruling 3: re-pin in Docker). Branch
+# core-l0-spec. The library is UNAUDITED. No image was built or pushed; no testnet container, port or genesis touched.
+#
+# 1. Tree. ffi-hashes.sh on commit 8f508d2d2 (tree bf05215c9c66494c65cb554ba50e25a2437a95df): the start-up probe commit,
+#    on f417d9943. Its pqz-core sources equal those of 8422d168f, where the full pqz gate PASSED at the four sets
+#    (runs/2026-12-04-pqz-gate-all-summary.txt at the repository root, CI run 47242183954), except n2304-kmax4096
+#    set.toml's debit_min_gas (an EVM gas pin the library does not read) and its generated PqzSet.sol.
+#
+# 2. ffi inputs at 8f508d2d2 (the Dockerfile's rust stage copies these; git tree ids):
+#    pqz-core/ffi                 a75d0e6fc6273a81bece5a30239590c10f6e81ba
+#    pqz-core/pqzl/rust           24963dd49b0ac88685ef0d6949961798bca9d267
+#    pqz-core/pqzl/src            10bd0af45c5df86e971ca705f709ac7c548510ef
+#    pqz-core/pqzl/lazer          f74c3f6c4ed06b4313d0d2439cdbe3502196d4c3
+#    pqz-core/pqzl/params         da99409765619b0f69c2d7d64f211792ec4d53de
+#    pqz-core/params/sets         3724c6a7a8708af2db7733fc2be82b810be7e292
+#    pqz-core/stmt                621d59f7fc1f59d16166772554effb06a1c75e76
+#    pqz-core/pqzh/ligero         0d288873c02bc32bc67bfde230d25d2c21aca350
+#    smartcontracts/vectors/pqz   372b1f812de7db90606993a1aab9697039d87275 (the context's allowlist: proof_<sys>.json,
+#                                 statement_register.json, Dockerfile.dockerignore)
+#    Dockerfile                   0f1f4ad367d739741e3c7655092055c87e80cfa2 (rust:1.100.0-trixie by digest, rustup 1.100.1,
+#                                 toolchain digest 11b2fb3f…, cargo -j 2, BuildKit --resource memory=3g)
+#
+# 3. The four hashes: NC=1 OUT=bin/pins ffi-hashes.sh 8f508d2d2 <set>, one set at a time (no build cache for the rust and
+#    ffi stages). The third column is the then-pinned value (the /v6 tree), moved old -> new in SelfTest.cs here.
+# ffi-hashes commit 8f508d2d20e8ccbc5acd25f7e696f5389fdf99a8, no build cache for rust,ffi, 2026-12-04T04:44:34Z .. 04:47:39Z
+set | built sha256 | SelfTest.cs at the commit (old) | equal | rustc | toolchain
+n2048-kmax1024 | 491c25af0912c09c3a1e9b600dcf9b23b1c8f011df155ff2b671765ed25944b7 | b1db2606fab17232a3e3fffe10b1f8caea678ae939847aed2553a2e0655a3cf5 | NO | rustc 1.100.1 (20ddd0171 2026-11-25) | 11b2fb3f92d42817b6ce78083548af0586d54c7e77e26260688379de6ee2d66a
+n2304-kmax4096 | 85951a2b202772c54c97a73e04f6f71e04dee33b56ad7a62192026117f921148 | 8383d69e855bb5bfe2ed7c3320dbfd2dc6027a743b09bd8d50ddd749aae15b4d | NO | rustc 1.100.1 (20ddd0171 2026-11-25) | 11b2fb3f92d42817b6ce78083548af0586d54c7e77e26260688379de6ee2d66a
+n2560-kmax16384 | 3c1c821f9177260fad4473d32ed81bb4560b5eca8bf42af0b30eca2c0e292018 | 820b52804011f134a4fa91b2f59a67fcab851a98dd99b0a2d2386b105102ae21 | NO | rustc 1.100.1 (20ddd0171 2026-11-25) | 11b2fb3f92d42817b6ce78083548af0586d54c7e77e26260688379de6ee2d66a
+n2816-kmax65536 | d7161253e9b9fc8f722ee93ec4f8ae9e56f8f4c0d94101fcc20aa70e1f7d19f7 | 89f17244104c3bb5f44d0702e79a102d583be156b3ac7f0bb6dfb4ef11a560b9 | NO | rustc 1.100.1 (20ddd0171 2026-11-25) | 11b2fb3f92d42817b6ce78083548af0586d54c7e77e26260688379de6ee2d66a
+#    Control: the same script on f417d9943 (before the probe commit and its allowlist line), n2304-kmax4096, gave
+#    85951a2b202772c54c97a73e04f6f71e04dee33b56ad7a62192026117f921148 too.
+#    SelfTest.ExpectedHash (OP_SELFTEST) does not move: selftest.json's hashes are unchanged by the /v7 label.
+#
+# 4. The plugin suite and the corpus replay against each pinned library: run-tests.sh (SDK image 10.0.404, Ubuntu
+#    26.04.1, OpenSSL 3.5.5, docker --memory 4g) with PQZ_EXPECT_PINNED=1, PQZ_SET=<set>, PQZ_FFI_DIR=bin/pins/<set>,
+#    PQZ_CORPUS=bin/corpus-<set>.jsonl (corpus.py at the set), PQZ_HOOKS_DIR = fault-hooks built at the set. Each run
+#    printed "sha256 loaded <the new pin> ... equal". Every_corpus_input_gives_its_expected_output passed at each set:
+set | total | passed | skipped | failed | corpus through PqzPrecompile.Run
+n2048-kmax1024 | 80 | 78 | 2 | 0 | fee0/1 8, flip/0 30, honest/1 45, negative/0 855, negative/revert 4, selftest/37c45f 1
+n2304-kmax4096 | 80 | 80 | 0 | 0 | fee0/1 8, flip/0 30, honest/1 45, negative/0 859, negative/revert 4, selftest/d6c01f 1
+n2560-kmax16384 | 80 | 78 | 2 | 0 | fee0/1 8, flip/0 30, honest/1 45, negative/0 855, negative/revert 4, selftest/fb1424 1
+n2816-kmax65536 | 80 | 77 | 3 | 0 | fee0/1 4, flip/0 16, honest/1 24, negative/0 462, negative/revert 2, selftest/1e69e3 1
+# skipped: the two engine-pqz.json tests at the three other sets (the default set's file); at n2816-kmax65536 also the
+# "pqzh rejects" row (no PQZH).
+#
+# 5. CPZ-1 (the start-up probe, commit 8f508d2d2): Startup_binds_the_library_to_the_plugin_ids passed in each run above
+#    (the library starts; stubs answering op 3 under the plugin's PQZL id with ...00, with ...01 for the flipped proof, or
+#    status 4, and ...00 under the PQZH id, are refused), and Probe_uses_the_plugin_id_not_the_statement_id. Red before
+#    the probe (n2304-kmax4096, the start-up without it): 4 of the 5 stub rows started. Mutants (filtered run, n2304):
+#    M1 drop the probe: killed (4 failed); M2 probe with the statement's own id: killed (2 failed); M3 the flipped proof
+#    not checked: killed (1 failed); 3/3.
+#
+# 6. Owner ruling (4): Engine_pqz_json_is_reset5_relabelled_to_the_set_ids_at_the_same_prices passed at n2304-kmax4096:
+#    chain/engine-pqz.json's one schedule is runs/2026-11-16-testnet-reset5-engine-pqz.json's schedule 0 row for row, the
+#    14 PQZL rows under PqzSetIds' /v7 id 0x9c2af7b3… (the retired /v6 0x41852bdc… before), the 12 PQZH /v4 rows,
+#    every gas price and every other field (selftestGas 2,012,000, mldsa44Gas 49,000, mldsa65Gas 68,000) equal. No
+#    calibration, no timing run.
+#
+# 7. The same script on the pins commit 053b3d712 (SelfTest.cs with the new values), one set at a time:
+# ffi-hashes commit 053b3d7128c740d9a1628a2a801806ca40db3143, 2026-12-04T04:54:28Z .. 04:55:19Z
+set | built sha256 | SelfTest.cs at the commit | equal
+n2048-kmax1024 | 491c25af0912c09c3a1e9b600dcf9b23b1c8f011df155ff2b671765ed25944b7 | 491c25af0912c09c3a1e9b600dcf9b23b1c8f011df155ff2b671765ed25944b7 | yes
+n2304-kmax4096 | 85951a2b202772c54c97a73e04f6f71e04dee33b56ad7a62192026117f921148 | 85951a2b202772c54c97a73e04f6f71e04dee33b56ad7a62192026117f921148 | yes
+n2560-kmax16384 | 3c1c821f9177260fad4473d32ed81bb4560b5eca8bf42af0b30eca2c0e292018 | 3c1c821f9177260fad4473d32ed81bb4560b5eca8bf42af0b30eca2c0e292018 | yes
+n2816-kmax65536 | d7161253e9b9fc8f722ee93ec4f8ae9e56f8f4c0d94101fcc20aa70e1f7d19f7 | d7161253e9b9fc8f722ee93ec4f8ae9e56f8f4c0d94101fcc20aa70e1f7d19f7 | yes

@@ -26,29 +26,42 @@ pub fn put_i16(out: &mut Vec<u8>, v: &[i16]) {
         .for_each(|x| out.extend_from_slice(&x.to_le_bytes()));
 }
 
+/// `s ‖ e` of `k` (3N bytes) appended to `w`
+fn put_key(w: &mut Vec<u8>, k: &Key) {
+    put_i8(w, &k.s[..]);
+    put_i16(w, &k.e[..]);
+}
+
 /// Witness of `R_REG` / `R_DR`: `s ‖ e` (6,144 B).
 pub fn wit_key(k: &Key) -> Vec<u8> {
     let mut w = Vec::with_capacity(3 * pqzl::N);
-    put_i8(&mut w, &k.s[..]);
-    put_i16(&mut w, &k.e[..]);
+    put_key(&mut w, k);
     w
 }
 
 /// Witness of a debit (`R_TX`, `R_TX0`, `R_BURN`): `s_f ‖ e_f ‖ r ‖ e1 ‖ e2_j… ‖ digits…` (`R_TX`: e2_t, e2_f, e2_a,
-/// d, d'; `R_TX0`: e2_t, e2_f, d, d'; `R_BURN`: e2_f, d').
+/// d, d'; `R_TX0`: e2_t, e2_f, d, d'; `R_BURN`: e2_f, d'). One buffer of the final length (early audit 2026-12-02,
+/// PQH-3): a growing one would free a copy of `s_f ‖ e_f` uncleared.
 pub fn wit_debit(kf: &Key, c: &pqzl::Enc, digit_vecs: &[[u8; 16]]) -> Vec<u8> {
-    let mut w = wit_key(kf);
+    let mut w = Vec::with_capacity(6 * pqzl::N + 32 * c.e2.len() + 16 * digit_vecs.len());
+    put_key(&mut w, kf);
     put_i8(&mut w, &c.r[..]);
     put_i16(&mut w, &c.e1[..]);
     c.e2.iter().for_each(|e| put_i16(&mut w, e));
     digit_vecs.iter().for_each(|d| w.extend_from_slice(d));
+    debug_assert_eq!(w.len(), w.capacity());
     w
 }
 
 /// Witness of `R_TXM` (pqz.h `PQZ_TXM_WIT_BYTES`): `s_f ‖ e_f ‖ (r_g ‖ e1_g)_{g<G} ‖ e2_j (j < M) ‖ e2_f ‖
-/// [e2_{a,j} (j < M)] ‖ d_j (j < M) ‖ d'`.
+/// [e2_{a,j} (j < M)] ‖ d_j (j < M) ‖ d'`. One buffer of the final length (PQH-3, as [`wit_debit`]).
 pub fn wit_multi(kf: &Key, c: &pqzl::EncMulti, d_legs: &[[u8; 16]], d_f: [u8; 16]) -> Vec<u8> {
-    let mut w = wit_key(kf);
+    let mut w = Vec::with_capacity(
+        3 * pqzl::N * (1 + c.groups.len())
+            + 32 * (c.e2.len() + 1 + c.e2_a.len())
+            + 16 * (d_legs.len() + 1),
+    );
+    put_key(&mut w, kf);
     for g in &c.groups {
         put_i8(&mut w, &g.r[..]);
         put_i16(&mut w, &g.e1[..]);
@@ -61,6 +74,7 @@ pub fn wit_multi(kf: &Key, c: &pqzl::EncMulti, d_legs: &[[u8; 16]], d_f: [u8; 16
         .iter()
         .chain([&d_f])
         .for_each(|d| w.extend_from_slice(d));
+    debug_assert_eq!(w.len(), w.capacity());
     w
 }
 
@@ -414,5 +428,41 @@ pub fn selftest_line() -> String {
             hex(&crate::precompile(&[6, 0, 0, 0, 0]).unwrap_or_default())
         ),
         None => "{\"selftest\": null}\n".into(),
+    }
+}
+
+/// Early audit 2026-12-02, PQH-3: each witness holding `s_f ‖ e_f` is built in one buffer of its final length, so no
+/// growth frees a copy of the key uncleared: `len == capacity ==` the layout's length, for every debit shape and every
+/// built `R_TXM` shape.
+#[cfg(test)]
+mod witness_tests {
+    use super::*;
+
+    #[test]
+    fn witnesses_are_built_in_place() {
+        let k = |s: u8| pqzl::keygen(&[s; 32]).expect("keygen");
+        let (kf, ka) = (k(1), k(2));
+        let legs: Vec<Key> = (3..3 + 8).map(k).collect();
+        let pks: Vec<&[u8; pqzl::PK_BYTES]> = legs.iter().map(|l| &*l.pk).collect();
+        // R_TX (e2_t, e2_f, e2_a; d, d'), R_TX0 (e2_t, e2_f; d, d'), R_BURN (e2_f; d')
+        for (n, digits) in [(3, 2), (2, 2), (1, 1)] {
+            let c = pqzl::enc(&pks[..n], &vec![[1u8; 16]; n], &[5; 32]).expect("enc");
+            let w = wit_debit(&kf, &c, &vec![[2u8; 16]; digits]);
+            assert_eq!(w.len(), 6 * pqzl::N + 32 * n + 16 * digits);
+            assert_eq!(w.capacity(), w.len(), "wit_debit, {n} e2: grown");
+        }
+        for (m, aud) in [(1, false), (1, true), (4, false), (4, true), (8, true)] {
+            let lg: Vec<(&[u8; pqzl::PK_BYTES], [u8; 16])> =
+                pks[..m].iter().map(|p| (*p, [3u8; 16])).collect();
+            let c = pqzl::enc_multi(&kf.pk, [4; 16], &lg, aud.then_some(&*ka.pk), &[6; 32])
+                .expect("enc_multi");
+            let w = wit_multi(&kf, &c, &vec![[3u8; 16]; m], [4; 16]);
+            assert_eq!(w.len(), multi_wit_len(m, aud), "M = {m}, auditor {aud}");
+            assert_eq!(
+                w.capacity(),
+                w.len(),
+                "wit_multi M = {m}, auditor {aud}: grown"
+            );
+        }
     }
 }

@@ -161,6 +161,8 @@ fn bad(msg: impl ToString) -> Reply {
 /// such a job queued (a decrease may restore the word); another rule 400, the chain 503.
 fn fill_reply(e: crate::guard::Refusal) -> Reply {
     match e {
+        // NODE-JOB-22: no verdict source, the lane's job waits; the door holds nothing and refuses it, 400 as before the wait
+        crate::guard::Refusal::Transport(r) if r.ends_with(crate::pqz::NO_SOURCE) => bad(r),
         crate::guard::Refusal::Transport(r) if r.starts_with("PQZ_FEE_MISMATCH") => (
             StatusCode::UNPROCESSABLE_ENTITY,
             Json(json!({"error": crate::chain::redact_urls(&r)})),
@@ -829,6 +831,22 @@ mod tests {
         assert_eq!(
             fill_reply(Refusal::Policy("BAD_PAYLOAD: no pqz_fee".into())).0,
             StatusCode::BAD_REQUEST
+        );
+        // NODE-JOB-22: no source configured, 400 (the lane's job waits); a configured source that gives none, 503
+        let none = format!(
+            "PQZ_VERDICT_MISSING: the job names no pqz_verdict; {}",
+            crate::pqz::NO_SOURCE
+        );
+        assert_eq!(
+            fill_reply(Refusal::Transport(none)).0,
+            StatusCode::BAD_REQUEST
+        );
+        assert_eq!(
+            fill_reply(Refusal::Transport(
+                "PQZ_VERDICT_MISSING: no endpoint answered (endpoint 1: refused)".into()
+            ))
+            .0,
+            StatusCode::SERVICE_UNAVAILABLE
         );
     }
     use crate::metatx::{Domain, UaMtx, MODE_RESTRICT_FEE_RECIPIENT, MODE_RESTRICT_RELAYER};

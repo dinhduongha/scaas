@@ -151,6 +151,23 @@ contract NativeLegTest is V2Fixture {
         vm.stopPrank();
     }
 
+    /// Fable C-4 (CTR-TOK-04 Change, T2d): the native leg takes `msg.value == used`, never `amount`. At 1e18 wei per unit a
+    /// wrap of 1.5e18 uses 1e18: `msg.value = amount` is `NativeValueMismatch(1.5e18, 1e18)`; `msg.value = used` mints 1,
+    /// the reserve 1e18, and the remainder never leaves the sender.
+    function test_native_valueIsTheUsedMultiple() public {
+        WrappedToken t = _single(address(0), 0, 1, 1 ether, _fixedRate());
+        vm.deal(alice, 3 ether);
+        vm.startPrank(alice);
+        vm.expectRevert(abi.encodeWithSelector(IWrappedToken.NativeValueMismatch.selector, 1.5 ether, 1 ether));
+        t.wrap{value: 1.5 ether}(1.5 ether);
+        assertEq(t.wrap{value: 1 ether}(1.5 ether), 1);
+        vm.stopPrank();
+        assertEq(t.balanceOf(alice), 1);
+        (,, uint256 reserve,,) = t.legOf(address(0));
+        assertEq(reserve, 1 ether);
+        assertEq(alice.balance, 2 ether);
+    }
+
     function test_native_erc20LegRefusesValue() public {
         address[] memory us = new address[](2);
         (us[0], us[1]) = (address(usdc), address(0));

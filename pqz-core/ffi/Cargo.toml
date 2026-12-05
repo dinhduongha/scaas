@@ -22,7 +22,7 @@ sha3 = { version = "0.12.0", default-features = false }
 # feature `pqzl-rust`: the PQZL core in Rust (pqz-core/pqzl/rust), byte-for-byte equal to the C core. Parameter set
 # (owner 2026-10-21: one per build): the feature `set-<set>` below, forwarded to pqz-stmt and pqzl (build.rs compiles
 # the C core with the same set)
-pqzl = { path = "../pqzl/rust", optional = true, default-features = false, features = ["sv"] }
+pqzl = { path = "../pqzl/rust", optional = true, default-features = false, features = ["sv", "hazmat"] }
 # feature `prove` only: the op 7 sender memo (P6-ANON §5.4, CTR-PQZ-23 / CTR-ZTH-50: HKDF-SHA256)
 hkdf = { version = "0.13.0", optional = true }
 sha2 = { version = "0.11", optional = true }
@@ -53,7 +53,8 @@ cc = { version = "1", optional = true }
 # the PQZL backend (CTR-PQZ-09, owner 2026-10-18): the Rust crate by default, no C compiled; the parameter set
 # n2304-kmax4096, the default set on chain (owner 2026-10-21; plan 5h Task 8d)
 default = ["pqzl-rust", "set-n2304-kmax4096"]
-# the parameter set (pqz-core/params/sets/<set>, owner 2026-10-21): exactly one; another set than the default needs
+# the parameter set (pqz-core/params/sets/<set>, owner 2026-10-21): one (pqz-stmt: at most one; none builds
+# n2048-kmax1024, core L0 review C-4); another set than the default needs
 # --no-default-features --features pqzl-rust,set-<set>. Vectors: smartcontracts/vectors/pqz/<set>/
 # (n2048-kmax1024: smartcontracts/vectors/pqz/).
 # BEGIN gen_set.py sets
@@ -100,7 +101,11 @@ prove = [
 ]
 # fault-injection and measurement hooks (pqzl::TEST_*, reinit, arena_bytes): tests and the bench only, never in a
 # production build
-test-hooks = ["pqzl?/test-hooks", "pqzh-ligero?/test-hooks"]
+test-hooks = ["hazmat", "pqzl?/test-hooks", "pqzh-ligero?/test-hooks"]
+# CLI-UAL-42 (owner 2026-11-06; core L0 review M7): `pqzl::dec` and `pqzl::dec_win` (digits and noise) are `pub` only
+# with it (`pub(crate)` otherwise: the self-test keeps them); enabled by the vectors, the tests and ua-rs's private
+# decrypt path only (scripts/check_test_features.py names that one production enabler)
+hazmat = []
 # the libFuzzer build (pqz-core/fuzz, plan Task 10 / D12): `pqzl::test_mutate` (decode a PQZL proof, change a field,
 # re-encode); with `pqzl-c` the C core with ASan + UBSan + sanitizer coverage and pqz_rel.c's test hooks
 # (pqz_test_mutate), no symbol scan (the sanitizer runtime is outside the library). Never in a production build.
@@ -109,7 +114,7 @@ fuzz = ["test-hooks"]
 [[bin]]
 name = "pqz-vectors"
 path = "src/bin/pqz-vectors.rs"
-required-features = ["prove"]
+required-features = ["prove", "hazmat"]
 
 [[example]]
 name = "lh2"
@@ -138,7 +143,7 @@ required-features = ["prove"]
 
 [[test]]
 name = "recover_versions"
-required-features = ["prove"]
+required-features = ["prove", "hazmat"]
 
 # round 3t (verifier fee spec §15 (9)): real proofs at fee = txFee + verifierFee, fee +- 1, the over-spend
 [[test]]

@@ -92,7 +92,10 @@ never against this answer alone ([CLI-SGN-33](../clients/signers-clientkeys.md#C
 Unlike the job API, gateway doors **simulate before INSERT**. An accepted item is a `~gateway` job (origin key = node
 digest = `intent_id`, [NODE-JOB-02](job-api.md#NODE-JOB-02); intake steps 3, 6 and 7a–7c and the in-transaction
 authority re-check of [job-api.md#intake](job-api.md#intake) apply) answered `202 {"status": "queued", "intent_id"}`.
-A duplicate returns `200` with the stored state (idempotent).
+A duplicate returns `200` with the stored state (idempotent). (SPECIFIED, with the durable EVM door.) For a proof-carrying PQZ entry whose highest-generation row is `dead`, the
+post is a first post and, passed, is inserted at the next origin generation ([NODE-JOB-22](job-api.md#NODE-JOB-22));
+`GET /v1/intents/{intent_id}`
+answers the highest generation's row.
 
 | Route | Body / answer | Accept checks, in order |
 |---|---|---|
@@ -179,7 +182,10 @@ in the family's canonical form (refreshed every 30 s; none while the chain is pa
 lane 0 (build and simulation, as the lane runs it again at lease): a refusal starting `BAD_SIGNATURE`, `RELAYER_NOT_OURS`,
 `TOKEN_NOT_SERVED` or `BAD_PAYLOAD` (a JSON copy that differs from the signed field, [NODE-LANE-16](submit-lanes.md#NODE-LANE-16)) keeps that code, any other is `SIMULATION_REVERT` (422), an RPC failure `RPC_UNAVAILABLE` (503). Step
 9 inserts the `signed_op` row in `~gateway` (origin `gateway/gateway/<digest>`, `bus_scope = restricted`); a second
-submission of the same op answers `200` with the stored state. The family's lanes take these rows through the same calls as
+submission of the same op answers `200` with the stored state. (SPECIFIED, with the durable EVM door.) For a proof-carrying PQZ entry whose highest-generation row is `dead`, the
+post is a first post and, passed, is inserted at the next origin generation ([NODE-JOB-22](job-api.md#NODE-JOB-22));
+`GET /v1/intents/{intent_id}`
+answers the highest generation's row. The family's lanes take these rows through the same calls as
 the pull path (poll, claim = the store's `queued → leased` CAS by the lane's label, report = the store's transition, restart
 recovery from the lane's live rows); on the lane a row's job id is `-uid`. The EVM doors (`/v1/op`, `/v1/ua-metatx`) still
 feed the EVM submitter's in-memory `mpsc` (Transitional (BUILT): that work is not journaled and has no digest guard until it

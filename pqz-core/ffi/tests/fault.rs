@@ -84,6 +84,7 @@ fn node_faults_are_status_4() {
         pqzh::TEST_PANIC.store(false, Relaxed);
         assert_eq!(c_abi(i), (PQZ_FFI_OK, VALID), "after the Ligero panic");
     }
+    holder_check_faults();
     let st = precompile(&[6, 0, 0, 0, 0]).unwrap();
     assert_eq!(st, selftest::report().unwrap().hash);
     eprintln!(
@@ -94,6 +95,104 @@ fn node_faults_are_status_4() {
             "arena exhaustion and "
         }
     );
+}
+
+/// The holder check (K3-7) under a node fault (early audit 2026-12-02, PQH-1): a check that did not run is an error,
+/// never the skip outcome a wallet may mark. Positive control: the same credit accepted with the hook off; negative
+/// control: one flipped byte of `u` is still a skip (with the hook on too: it fails at the opening, before the core).
+fn holder_check_faults() {
+    use pqz_ffi::opening::{self as op, Credit, Party, Role};
+    let k = |s: u8| pqzl::keygen(&[s; 32]).expect("keygen").pk.clone();
+    let (pk_f, pk_t, pk_a) = (k(1), k(2), k(3));
+    let (to, aud, chain, token) = ([0x11u8; 32], [0xA0u8; 32], [0xC1u8; 32], [0x70u8; 20]);
+    let seed_t = op::open_kem_seed(&[0x42; 64], &to, &chain, None, 0);
+    let seed_a = op::open_kem_seed(&[0x43; 64], &aud, &chain, None, 0);
+    let (kem_t, kem_a) = (op::open_kem_pk(&seed_t), op::open_kem_pk(&seed_a));
+    let d = [5u8; 16];
+    let s = op::enc_split(&pk_f, [1; 16], &to, &pk_t, d, Some(&pk_a), &[9; 32]).expect("enc_split");
+    let (v_t, v_a) = (s.leg.vs[0], s.leg.vs[1]);
+    let c0 = Credit {
+        chain_uid: &chain,
+        token: &token,
+        u: &s.leg.u,
+        to: Party {
+            ua: &to,
+            key_version: 0,
+            pk: &pk_t,
+            kem_pk: &kem_t,
+            v: &v_t,
+            opening: &[],
+        },
+        auditor: Some(Party {
+            ua: &aud,
+            key_version: 0,
+            pk: &pk_a,
+            kem_pk: &kem_a,
+            v: &v_a,
+            opening: &[],
+        }),
+    };
+    let a0 = c0.auditor.expect("auditor");
+    let o_t = op::seal(Role::Recipient, &c0, &c0.to, &s.seed_leg).expect("seal O_t");
+    let o_a = op::seal(Role::Auditor, &c0, &a0, &s.seed_leg).expect("seal O_a");
+    let c = Credit {
+        to: Party {
+            opening: &o_t,
+            ..c0.to
+        },
+        auditor: Some(Party {
+            opening: &o_a,
+            ..a0
+        }),
+        ..c0
+    };
+    let mut u2 = s.leg.u.clone();
+    u2[pqzl::PK_BYTES - 1] ^= 1; // a packed bit: in the openings' AAD, so the opening fails before the core
+    let flipped = Credit { u: &u2, ..c };
+    let run = || {
+        (
+            op::check_recipient(&seed_t, &c),
+            op::check_auditor(&seed_a, &c),
+            op::check_recipient(&seed_t, &flipped),
+        )
+    };
+    let read = (Ok(Some(d)), Ok(op::AuditorOutcome::Read(d)), Ok(None));
+    assert_eq!(run(), read, "hook off: accepted, read; flipped u: skip");
+    pqzl::TEST_FAIL_WORKER.store(true, Relaxed);
+    let r = run();
+    pqzl::TEST_FAIL_WORKER.store(false, Relaxed);
+    assert_eq!(
+        r.0,
+        Err(NodeFault),
+        "PQH-1: a worker fault is not the skip outcome"
+    );
+    assert_eq!(
+        r.1,
+        Err(NodeFault),
+        "PQH-1: a worker fault is not the auditor's unreadable"
+    );
+    assert_eq!(
+        r.2,
+        Ok(None),
+        "flipped u: the opening fails before the core, still a skip"
+    );
+    assert_eq!(run(), read, "after the fault");
+    // the Rust core's own Error::Memory inside Enc (its i16 noise box, 2N bytes, denied): Err(NodeFault) too, not a skip
+    #[cfg(feature = "pqzl-rust")]
+    {
+        deny::SIZE.store(2 * pqzl::N, Relaxed);
+        let d0 = deny::DENIED.load(Relaxed);
+        let r = run();
+        deny::SIZE.store(0, Relaxed);
+        assert!(deny::DENIED.load(Relaxed) > d0);
+        assert_eq!(
+            (r.0, r.1),
+            (Err(NodeFault), Err(NodeFault)),
+            "PQH-1: Error::Memory in Enc"
+        );
+        assert_eq!(run(), read, "after the denial");
+    }
+    eprintln!("holder check: a worker fault → Err(NodeFault) (recipient and auditor), never skip / unreadable");
 }
 
 /// The process's allocator with two denials for the Rust backend's faults: allocations of exactly `SIZE` bytes, and

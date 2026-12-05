@@ -64,11 +64,11 @@ clients only; a native build with `panic = abort` is a compile error.
 | `pqzl::verify_fast` / `pqzl::verify_generic` / `pqzh::verify` | the verifiers, on already-decoded parts. The generic PQZL verifier is only the reference for the differential test; it is never on the precompile path (R5) |
 | `selftest::selftest()`, `selftest::report()` | `OP_SELFTEST` (P6e D13); see "Self-test" below |
 | feature `prove`: `prove(op, stmt, wit, rnd32)` | proves with PQZL (`pqz_prove` / `pqzl::Ctx::prove`) or PQZH (Ligero), chosen by the statement's id; deterministic and hedged (CTR-PQZ-19) |
-| `pqzl::keygen`, `pqzl::enc`, `pqzl::dec`, `pqzl::keypair_from_secret` | key generation, encryption and decryption from seeds (spec §4.2, `pqz_keys.c` / `pqzl`'s `keys.rs`). In every build, because the self-test uses them; not on the verify path |
+| `pqzl::keygen`, `pqzl::enc`, `pqzl::dec`, `pqzl::keypair_from_secret` | key generation, encryption and decryption from seeds (spec §4.2, `pqz_keys.c` / `pqzl`'s `keys.rs`). In every build, because the self-test uses them; not on the verify path. `dec` and `dec_win` (digits and noise) are `pub` only under feature `hazmat` ([CLI-UAL-42](../../docs/clients/ua-libraries.md#CLI-UAL-42)): the vectors, the tests (`test-hooks` implies it) and ua-rs's private decrypt path enable it |
 | features `pqzl-rust` + `pqzl-c` together: `pqzl::c::*` | the C core next to the Rust one (`pqzl::`), for differential tests and the fuzz mode `pqzl-diff` |
 | feature `prove`: `fixture::{wit_key, wit_debit, wit_ds, cases, digest_lines}` | the witness layouts of the prover API (R3), and one honest instance of every form, built from seeds (for the tests, the bench, the wasm32 run and the vector generator of P6e Task 11) |
 | feature `prove`: `fixture::{wit_multi, multi_case, multi_cases, recipients_hash}`, `pqzl::{enc_group_seed, enc_multi}`, `memo::{seal, open}` | the multi-recipient transfer (`R_TXM`, op 7; P6-ANON S3): encryption per group of legs (P6-ANON D13: group seeds; first the legs, then `pk_f`, then the auditor copies), the `R_TXM` witness layout, `recipientsHash`, the sender memo of spec §5.4; one honest case per built (M, auditorOn) of each id |
-| feature `prove`: `pqzl::enc_leg_seed`, `opening::{leg_seed, enc_split, coins, seal, open_kem_seed, open_kem_pk, check_recipient, check_auditor, taken}` | opening tokens (spec three-key model K3-4, K3-6, K3-6b, K3-7; UNAUDITED): the leg seed and split randomness of op 1, the deterministic sealed opening (CTR-UA-32's hybrid KEM + one-shot AES-256-GCM), the opening KEM seed, and the holder check / auditor tool, which take public bytes and the opening KEM seed only (never the PQZ secret) and give one outcome per failure; `opening.json` in the vectors. Tests: `tests/opening.rs` |
+| feature `prove`: `pqzl::enc_leg_seed`, `opening::{leg_seed, enc_split, coins, Sealer, seal, open_kem_seed, open_kem_pk, check_recipient, check_auditor, taken}` | opening tokens (spec three-key model K3-4, K3-6, K3-6b, K3-7; UNAUDITED): the leg seed and split randomness of op 1, the deterministic sealed opening (CTR-UA-32's hybrid KEM + one-shot AES-256-GCM): a sender seals with `Sealer::seal_leg` (it derives `seed_leg` from `seed_enc` itself and refuses a second credit under one `seed_enc`, `SeedReused`, CTR-PQZ-40's repeat guard); the raw `seal` is the deterministic primitive under it, which the holder check re-seals with and which a sender must not call directly, the opening KEM seed, and the holder check / auditor tool, which take public bytes and the opening KEM seed only (never the PQZ secret) and give one outcome per failure; `opening.json` in the vectors. Tests: `tests/opening.rs` |
 
 ## Inside
 
@@ -127,8 +127,9 @@ reserved, not touched, until the core uses them.
 **Faults (controller 2026-10-14).** A failure is either caused by the input or local to the node:
 
 - *Input-caused:* a panic in the decode / verify logic. Every node hits it on the same input, so the answer is `…00`
-  with status 3. Ligero also catches its own verifier panics and returns false (input-caused, `…00`, counted in
-  `pqzh_ligero::ligero::VERIFY_PANICS`). A panic inside the Rust PQZL core is caught on the worker, the `Ctx` is
+  with status 3. On this path a Ligero panic unwinds too: the adapter calls `pqzh_ligero::verify_unwinding` (review 3w
+  u3-2), so it reaches the same catch (status 3); Ligero's own catch in `try_verify` (which counts
+  `pqzh_ligero::ligero::VERIFY_PANICS` and returns false) is for direct callers of the crate, not on `pqz-ffi`'s path. A panic inside the Rust PQZL core is caught on the worker, the `Ctx` is
   dropped and the panic resumes on the caller's thread: status 3, as any other.
 - *Node-local* (not a property of the input): `NodeFault`, status 4, no result. This covers: the arena reservation or
   `pqz_init` fails; the worker thread cannot be created, or a job on it panicked; the core runs out of arena
@@ -212,8 +213,8 @@ node wasm/run_wasm.mjs wasm/target/wasm32-unknown-unknown/release/pqz_ffi_wasm.w
 
 **What `tests/ffi.rs` covers:**
 
-- an honest round trip of every form of both ids (PQZL 8 forms = the six relations + REFRESH + AUDITOR; PQZH the same
-  8) and of every built multi-recipient shape (PQZL M ∈ {1, 2, 4, 8}, PQZH {1, 2, 4}, auditor on and off);
+- an honest round trip of every form of `PQZL_ID` and `PQZH_ID` (PQZL 8 forms = the six single relations + REFRESH +
+  AUDITOR; PQZH the same 8) and of every built multi-recipient shape (PQZL M ∈ {1, 2, 4, 8}, PQZH {1, 2, 4}, auditor on and off);
 - `multi_limits_and_memo`: the worst-case multi-recipient inputs against `MAX_INPUT`, the PQZH (M = 4, auditor on)
   boundary, oversize M refused, and the memo;
 - every decoder rejection: each D15 / R6 rule with its `Reject`; op / opTag / id confusion; lengths ± 1;

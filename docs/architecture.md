@@ -50,8 +50,8 @@ product; everything else is a way to reach them:
   ([NODE-OPS-15](node/ops.md#NODE-OPS-15)).
 - **Client-side signers** — `clientkeys` (passkey signer, 24-word seed vault, extension wallets) so that the subject
   signs on its own device ([clients/signers-clientkeys.md](clients/signers-clientkeys.md)).
-- **`zether-prover`** — proofs for confidential amounts ([contracts/zether.md](contracts/zether.md),
-  [contracts/pq-zero-knowledge.md](contracts/pq-zero-knowledge.md)).
+- **`zether-prover`** — proofs for classical confidential amounts ([contracts/zether.md](contracts/zether.md)); the PQZ
+  prover is `pqz-core/ffi` (feature `prove`, [contracts/pq-zero-knowledge.md](contracts/pq-zero-knowledge.md#CTR-PQZ-18)).
 - **The console and dApp** (`clients/app/`) — wallets, payments, DEX, Zether and node administration
   ([clients/app.md](clients/app.md)).
 
@@ -279,7 +279,7 @@ flowchart BT
 | Layer | What it is | Where | Builds on |
 |---|---|---|---|
 | L0 core math | relations and circuits, statement builders, transcripts, hash constants, parameter sets; prove and verify | `pqz-core` (`pqzl`, `pqzh`, `stmt`, `ffi`, `params/sets`), `clients/zether-prover` | — |
-| L1 verification | where a proof is checked on the chain: the precompile (`PRECOMPILE` mode); Zether uses the chain's EIP-2537 precompiles | `pqz-core/nethermind` | L0's verify |
+| L1 verification | where a proof or signature is checked on the chain: the precompiles SCaaS ships (`PQZ` in `PRECOMPILE` mode, ML-DSA) and the standard chain precompiles SCaaS requires (`0x01`–`0x08`; EIP-2537 for Zether and the BLS UA kinds) or uses where the chain has it (P256VERIFY, optional); the contracts that call them are L2 ([ARCH-POS-39](decisions.md#ARCH-POS-39)) | `pqz-core/nethermind`; the chain's own precompiles | L0's verify |
 | L2 contracts | the tokens, registry, governance, DEX — the authority for every rule they enforce | `smartcontracts/evm/`, `smartcontracts/{soroban,solana,near,algorand,move,ton,cosmos}/` | L1 |
 | L3 signers | keys, seeds, typed signing of every entry; `ua-rs` is the one signer from the SDK down | `clients/ua-rs`, `clients/ua-{c,cxx,qt,cs,py,go,dart,dart-frb}` | L2's typed structs |
 | L4 SDK | one call per operation, quotes and gas rows, records, reads over RPC lists | `clients/scaas-sdk`, `clients/scaas-rpc`, `clients/scaas-profile` | L3 |
@@ -305,7 +305,7 @@ flowchart BT
 | Build and test scripts | `smartcontracts/scripts/{build,test,deploy,devnet}.sh <family>`; `scripts/capped` | One entry point per family; heavy runs capped at 4 GB, one at a time | BUILT |
 | `scaas-node` | `scaas-node/` | Rust relayer: gateway, submit lanes, indexer, drift, DEX venue, admin; mesh envelope library | BUILT with the legacy pull job source; store, job API, admin auth and gateway additions SPECIFIED; mesh transports SPECIFIED ([node/README.md](node/README.md)) |
 | Node store | (in `scaas-node`) | Jobs, feeds, configuration authority, credentials, audit, DEX book, mesh tables; SQLite, PostgreSQL or MySQL | SQLite store BUILT; the rest SPECIFIED ([node/store.md](node/store.md)) |
-| `zether-prover` | `clients/zether-prover/` (Rust, `cdylib` + `rlib`, WASM) | Key generation (EIP-2333 paths), ElGamal, Σ-protocol + Bulletproofs (n = 64), disclosure openings, BSGS, `zether-cli`, `zether-read-balance` | BUILT (unaudited); feature `pq` and `pqz-cli` SPECIFIED ([contracts/pq-zero-knowledge.md](contracts/pq-zero-knowledge.md)) |
+| `zether-prover` | `clients/zether-prover/` (Rust, `cdylib` + `rlib`, WASM) | Key generation (EIP-2333 paths), ElGamal, Σ-protocol + Bulletproofs (n = 64), disclosure openings, BSGS, `zether-cli`, `zether-read-balance` | BUILT (unaudited); no PQ code: the PQZ prover is `pqz-ffi`'s feature `prove` ([CTR-PQZ-18](contracts/pq-zero-knowledge.md#CTR-PQZ-18)) |
 | `clientkeys` | `clients/clientkeys/` (ESM, `@noble` / `@scure`) | Passkey signer, 24-word seed vault, Zether keys and balance cache | BUILT (EVM-centric; seed vault v2); the device-bound vault v3, non-EVM signers, `fam/*`, `wallets/*` and `UAKey` SPECIFIED ([clients/signers-clientkeys.md](clients/signers-clientkeys.md)) |
 | `clients/app/` | `scaas/clients/app/` (React + Vite) | Console and dApp over every family: contracts, wallets, DEX book, Zether, node administration (built-in login or OIDC) | SPECIFIED ([clients/app.md](clients/app.md)) |
 | ERP connectors | in the client's codebase | Outbox, push and sync jobs, payment provider, portal, DEX accounting | one worked example: [integration-odoo-example.md](integration-odoo-example.md) |

@@ -319,10 +319,10 @@ pre-check saves it; a landed failure is billed the fee's non-refundable part, wh
 the per-job cap, not those figures. Not exercised end to end: with the pre-check on, no job lands `FAILED` through the node without a race,
 so the budget stop on the real host is shown by the runner test with real result bytes, and `meter` by a mined job through
 `lane_step_metered`. Test: a
-FAILED transaction adds `feeCharged` to `spent`. Residual risk: a `G…`
-subject flips state after simulation (transfers everything away, or submits its own auth entry to burn the nonce);
-bounded per `from` by the grief score ([NODE-LANE-15](../node/submit-lanes.md#NODE-LANE-15); `subject_grief` not yet in
-code).
+FAILED transaction adds `feeCharged` to `spent`. Residual risk: a `G…` subject flips state after simulation (transfers everything away, or submits its own auth
+entry to burn the nonce); the first is bounded per `from` by the grief score
+([NODE-LANE-15](../node/submit-lanes.md#NODE-LANE-15); `subject_grief` not yet in
+code), the second is not counted on the subject: only the lane's gas budget bounds it.
 
 <a id="NET-SOR-12"></a>**NET-SOR-12** — **`op_consumed` reads the host nonce key** (`getLedgerEntries` of
 `ContractData{contract: from, key: LedgerKeyNonce{nonce}, Temporary}`): present ⇒ `Some(true)`; for `pay`, `pay_to_ua` and

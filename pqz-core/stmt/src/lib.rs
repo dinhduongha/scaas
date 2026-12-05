@@ -78,7 +78,10 @@ pub const H_SEND_COUNTER: usize = 11;
 pub const H_P: usize = 12;
 pub const H_VALID_UNTIL: usize = 13;
 pub const H_AUDITOR_ON: usize = 14;
-pub const H_PLAIN_USED: usize = 15;
+/// `shieldIn` (CTR-PQZ-12; `plainUsed` before 5h)
+pub const H_SHIELD_IN: usize = 15;
+/// the old name of [`H_SHIELD_IN`] (core L0 review O-14), kept for callers outside this tree
+pub const H_PLAIN_USED: usize = H_SHIELD_IN;
 pub const H_CHAIN_UID: usize = 16;
 pub const H_ENVELOPE: usize = 17;
 pub const H_SALT: usize = 18;
@@ -120,15 +123,16 @@ const fn nib(c: u8) -> u8 {
 }
 
 /// PQZL's id at this set: keccak256 of set.toml's `pqzl_id` (gen_set.py, rust/set.rs; one id per set, CTR-PQZ-09 / D23;
-/// `.../mlwe-d64k<k>-q<log2q>l4/v6` since the three-key round, 2026-11-13, K3-4b). The retired ids (gen_set.py RETIRED:
-/// PQZL v2 `0x2e07e6ed…798c2f`, forgeable, F9 path B; v3 `0x8079d65b…16baef`; the per-set v4 of plan 5h Task 8d and v5
-/// of the R0 review fix; PQZH v1 `0x0a47a768…2fead4`, the per-set v2 and v3, the STARK backup's) and every other set's
+/// `.../mlwe-d64k<k>-q<log2q>l4/v7` since 2026-12-02; v6 was the three-key round's, 2026-11-13, K3-4b). The retired ids
+/// (gen_set.py RETIRED: PQZL v2 `0x2e07e6ed…798c2f`, forgeable, F9 path B; v3 `0x8079d65b…16baef`; the per-set v4 of plan
+/// 5h Task 8d, v5 of the R0 review fix, v6 and split-v1 retired 2026-12-02; PQZH v1 `0x0a47a768…2fead4`, the per-set v2
+/// and v3, the STARK backup's) and every other set's
 /// ids are unknown ids here (`Reject::ProofSystemId`). Serves every form but the split transfer.
 pub const PQZL_ID: Word = set::PQZL_ID;
 /// the string `PQZL_ID` hashes (a test of pqzh-ligero recomputes the keccak256)
 pub const PQZL_LABEL: &str = set::PQZL_LABEL;
 /// PQZL's id of opening tokens at this set (three-key spec K3-4, `pqzOpening = true`; set.toml `pqzl_split_id`,
-/// `.../split-v1`): the split transfer (`R_TXS`, [`SPLIT_FORMS`]), burn, refresh and the sender disclosure only; the
+/// `.../split-v2`): the split transfer (`R_TXS`, [`SPLIT_FORMS`]), burn, refresh and the sender disclosure only; the
 /// same PQZL library and `MAX_PROOF`. Never the precompile's (OFFCHAIN tokens only); no op 7 under it.
 pub const PQZL_SPLIT_ID: Word = set::PQZL_SPLIT_ID;
 /// the string `PQZL_SPLIT_ID` hashes
@@ -413,9 +417,11 @@ fn word_at(b: &[u8], i: usize) -> Word {
 
 /// Every `be8` group of `b` is `< q` (and `b` is a whole number of groups).
 pub fn coeffs_ok(b: &[u8]) -> bool {
-    b.len() % 8 == 0
-        && b.chunks_exact(8)
-            .all(|c| u64::from_be_bytes(c.try_into().unwrap_or([0xff; 8])) < Q)
+    b.len().is_multiple_of(8)
+        && b.as_chunks::<8>()
+            .0
+            .iter()
+            .all(|c| u64::from_be_bytes(*c) < Q)
 }
 
 /// The coefficients of `b` (each `< q`) into `out` (`out.len() * 8 == b.len()`).
@@ -423,8 +429,8 @@ pub fn read_coeffs(b: &[u8], out: &mut [u64]) -> Result<(), Reject> {
     if b.len() != 8 * out.len() {
         return Err(Reject::Length);
     }
-    for (o, c) in out.iter_mut().zip(b.chunks_exact(8)) {
-        let v = u64::from_be_bytes(c.try_into().map_err(|_| Reject::Length)?);
+    for (o, c) in out.iter_mut().zip(b.as_chunks::<8>().0) {
+        let v = u64::from_be_bytes(*c);
         if v >= Q {
             return Err(Reject::Coefficient);
         }
@@ -1014,19 +1020,21 @@ pub fn parse_multi(stmt: &[u8]) -> Result<Multi<'_>, Reject> {
     })
 }
 
-/// Disclosure bundle `R = salt(16) ‖ u ‖ v_t ‖ [v_a] ‖ toUA(32)` (CTR-PQZ-23): 16,688 B, 16,560 B without `v_a`.
+/// Legacy (early audit 2026-12-02 PQH-2): the unpacked bundle `salt(16) ‖ u ‖ v_t ‖ [v_a] ‖ toUA(32)` of before P46, 16,688 B
+/// / 16,560 B without `v_a` at n2048-kmax1024. Not the contract's `R`, which holds every part in the stored form
+/// (CTR-PQZ-23; `pqz_ffi::opening::pack`); kept for the legacy opening rows of `negative.json` and the fuzz targets.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Bundle<'a> {
+pub struct LegacyBundle<'a> {
     pub salt: [u8; 16],
     pub u: &'a [u8],
     pub v_t: &'a [u8],
     pub v_a: Option<&'a [u8]>,
     pub to_ua: Word,
 }
-pub const BUNDLE_BYTES: usize = 16 + PK_BYTES + 2 * V_BYTES + 32;
-pub const BUNDLE0_BYTES: usize = 16 + PK_BYTES + V_BYTES + 32;
+pub const LEGACY_BUNDLE_BYTES: usize = 16 + PK_BYTES + 2 * V_BYTES + 32;
+pub const LEGACY_BUNDLE0_BYTES: usize = 16 + PK_BYTES + V_BYTES + 32;
 
-impl<'a> Bundle<'a> {
+impl<'a> LegacyBundle<'a> {
     pub fn encode(&self) -> Result<Vec<u8>, Reject> {
         if self.u.len() != PK_BYTES
             || self.v_t.len() != V_BYTES
@@ -1034,7 +1042,7 @@ impl<'a> Bundle<'a> {
         {
             return Err(Reject::Length);
         }
-        let mut out = Vec::with_capacity(BUNDLE_BYTES);
+        let mut out = Vec::with_capacity(LEGACY_BUNDLE_BYTES);
         out.extend_from_slice(&self.salt);
         out.extend_from_slice(self.u);
         out.extend_from_slice(self.v_t);
@@ -1047,10 +1055,10 @@ impl<'a> Bundle<'a> {
 }
 
 /// A bundle by its length (with / without `v_a`); coefficients `< q`.
-pub fn parse_bundle(b: &[u8]) -> Result<Bundle<'_>, Reject> {
+pub fn legacy_parse_bundle(b: &[u8]) -> Result<LegacyBundle<'_>, Reject> {
     let aud = match b.len() {
-        BUNDLE_BYTES => true,
-        BUNDLE0_BYTES => false,
+        LEGACY_BUNDLE_BYTES => true,
+        LEGACY_BUNDLE0_BYTES => false,
         _ => return Err(Reject::Length),
     };
     let n = b.len();
@@ -1068,7 +1076,7 @@ pub fn parse_bundle(b: &[u8]) -> Result<Bundle<'_>, Reject> {
     } else {
         None
     };
-    Ok(Bundle {
+    Ok(LegacyBundle {
         salt,
         u,
         v_t,
@@ -1083,8 +1091,8 @@ fn abi_tail(out: &mut Vec<u8>, b: &[u8]) {
     out.resize(out.len() + (32 - b.len() % 32) % 32, 0);
 }
 
-/// `opening = abi.encode(bytes bundle, bytes proof)` (§7.9).
-pub fn opening(bundle: &[u8], proof: &[u8]) -> Vec<u8> {
+/// Legacy `opening = abi.encode(bytes bundle, bytes proof)` (§7.9 of before CTR-PQZ-14: the opening is now the proof alone).
+pub fn legacy_opening(bundle: &[u8], proof: &[u8]) -> Vec<u8> {
     let pad1 = bundle.len().div_ceil(32) * 32;
     let mut out = Vec::with_capacity(4 * 32 + pad1 + proof.len().div_ceil(32) * 32);
     out.extend_from_slice(&u64_word(64));
@@ -1095,7 +1103,7 @@ pub fn opening(bundle: &[u8], proof: &[u8]) -> Vec<u8> {
 }
 
 /// The canonical `abi.encode(bytes, bytes)`: head offsets 64 and 96 + padded length, zero padding, nothing after.
-pub fn parse_opening(b: &[u8]) -> Result<(&[u8], &[u8]), Reject> {
+pub fn legacy_parse_opening(b: &[u8]) -> Result<(&[u8], &[u8]), Reject> {
     let w = |i: usize| -> Result<usize, Reject> {
         let s = b
             .get(i..i.checked_add(32).ok_or(Reject::Opening)?)
@@ -1141,7 +1149,7 @@ pub struct Input<'a> {
     pub proof: &'a [u8],
 }
 
-/// `u8(op) ‖ be32(len(stmt)) ‖ stmt ‖ proof` (§9.1).
+/// `u8(op) ‖ be4(len(stmt)) ‖ stmt ‖ proof` (§9.1; be4 = 4 bytes big-endian).
 pub fn input(op: u8, stmt: &[u8], proof: &[u8]) -> Vec<u8> {
     let mut out = Vec::with_capacity(5 + stmt.len() + proof.len());
     out.push(op);

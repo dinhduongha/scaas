@@ -20,5 +20,5 @@ SPECS=$(for r in "$@"; do printf ' /w/%s_params.sage' "$r"; done)
 }
 exec docker run --rm --tmpfs /w --network none --memory 3g -e LE_COMMIT=53da598 -v "$LZ/third_party":/lz/third_party:ro \
     -v "$LE":/le:ro -v "$HERE/..":/p:ro --entrypoint /bin/sh "$IMG" -c \
-    "cp -r /p/codegen /p/*.sage /p/aprime/*_params.sage /w/ && ln -s /lz/third_party /w/third_party &&
+    "cp -r /p/codegen /p/*.sage /p/legacy/*_params.sage /p/aprime/*_params.sage /w/ && ln -s /lz/third_party /w/third_party &&
    cd /w/codegen && sage /w/e_s1_proof.sage$SPECS 2>/dev/null"

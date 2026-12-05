@@ -938,7 +938,7 @@ void main() {
     expect(await code(() => k.call(cmd: 'balance', requestJson: jsonEncode(words))), 'UAArgument');
     final other = {
       ...words,
-      'psid': '0xa626d57bc790f063db680c5a8263922da2ad9922b8798edce10b4879afd222ee',
+      'psid': '0xef784a3afe1facd2ade10fd9ca7ee529eda93185cc8f42f6cc642711f5d7a68e',
     }; // n2048-kmax1024
     expect(await code(() => k.call(cmd: 'balance', requestJson: jsonEncode(other))), 'UAPqzSetMismatch');
     for (final c in raw) {

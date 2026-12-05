@@ -281,21 +281,22 @@ it idempotent); never new bytes, never a new sequence. SPECIFIED (as built `foll
 failed, `adapter.rs:313`, so a transaction CometBFT evicted on recheck leaves the lane waiting until
 `valid_until + grace`). Test: a transaction vanishes from a fake mempool ⇒ resent, included, `mined`.
 
-<a id="NET-COS-06"></a>**NET-COS-06** — **Subject-caused grief after simulation is metered and throttled, not
-excluded; the DEX re-reads both legs' nonces before settling.** A subject is an x/auth account and can send its own
+<a id="NET-COS-06"></a>**NET-COS-06** — **Subject-caused grief after simulation is metered, and throttled where the
+nonce did not move, not excluded; the DEX re-reads both legs' nonces before settling.** A subject is an x/auth account and can send its own
 transactions: between `simulate` and inclusion it can `Transfer` its whole balance (`token/src/lib.rs:126-130`), or
 `Relay` the same payload itself, or send a `revoke` on the same `(from, lane)` (an empty `relayer` lets anyone send,
 `token/src/lib.rs:191`) — the lane's transaction then fails in DeliverTx and pays the full fee; a new lane per request
 makes it repeatable at no cost to the subject (no relayer fee off EVM).
 
-Node: the failed DeliverTx fee feeds the
-breaker ([NODE-LANE-13](../node/submit-lanes.md#NODE-LANE-13)) and every billed failure counts against the payload's
-`from` ([NODE-LANE-15](../node/submit-lanes.md#NODE-LANE-15); a `consumed` of an unpublished job counts too — that is
-exactly the "send it first" pattern). DEX: right before signing `Settle`, re-read `Nonce{owner, lane}` of **both** legs
-on both tokens; a consumed nonce ⇒ drop the pair, do not send. Residual, stated: each new `from` can cost a lane up to
-3 failed transactions per 24 h before throttling. Tests: a subject empties its balance after simulation ⇒ the failed
+Node: the failed DeliverTx fee feeds the breaker ([NODE-LANE-13](../node/submit-lanes.md#NODE-LANE-13)) and a billed
+failure whose nonce did not move counts
+against the payload's `from` ([NODE-LANE-15](../node/submit-lanes.md#NODE-LANE-15)); a `Relay` of the same payload
+by someone else, or a `revoke` on the same
+`(from, lane)`, spends the nonce: that outcome is `consumed` and counts nothing, the lane bears it. DEX: right before signing `Settle`, re-read `Nonce{owner, lane}` of **both** legs
+on both tokens; a consumed nonce ⇒ drop the pair, do not send. Residual, stated: by a balance drain each new `from` can cost a lane up to 3 failed transactions per 24 h before
+throttling; by a spent nonce, no count: only the operator's gas budget, where one is set, bounds it (NODE-LANE-15). Tests: a subject empties its balance after simulation ⇒ the failed
 transaction counts in `subject_grief`; the third time in 24 h ⇒ only one live job; a maker revokes before settle ⇒
-nothing sent. SPECIFIED (as built the runner only reports a revert, `adapter.rs:280-291`; the breaker meters only
+nothing sent; the same payload relayed first by another sender ⇒ `consumed`, 0 in `subject_grief`. SPECIFIED (as built the runner only reports a revert, `adapter.rs:280-291`; the breaker meters only
 mined fees, `adapter.rs:270-276`; `Settle` is open, `dex/src/lib.rs:145`).
 
 Node-wide rules apply as written: billed failures metered, CheckTx/DeliverTx classes, grief per `from`, local

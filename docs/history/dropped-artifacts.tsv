@@ -1293,6 +1293,33 @@ ton/contracts/common.tact:252-272	renamed	Tact source moved to legacy by the Tol
 229	changed	line number in the Tact jetton wallet (history/specs/2026-10-05-relayer-mesh-design.md §4.1); the Tolk port names functions instead: node/mesh.md (jetton-wallet.tolk `Wallet.laneNext` / `Wallet.setLane` / `Wallet.signedOp`, getter `get_lane_nonce`)
 230	changed	line number in the Tact jetton wallet (history/specs/2026-10-05-relayer-mesh-design.md §4.1); the Tolk port names functions instead: node/mesh.md (jetton-wallet.tolk `Wallet.laneNext` / `Wallet.setLane` / `Wallet.signedOp`, getter `get_lane_nonce`)
 359	changed	line number in the Tact jetton wallet (history/specs/2026-10-05-relayer-mesh-design.md §4.1); the Tolk port names functions instead: node/mesh.md (jetton-wallet.tolk `Wallet.laneNext` / `Wallet.setLane` / `Wallet.signedOp`, getter `get_lane_nonce`)
+smartcontracts/test/vectors/zether/generators_{bn254,bls12381}.json	renamed	the path was wrong; contracts/zether.md §4 names smartcontracts/evm/test/vectors/zether/generators_bls12381.json (bn254 legacy, §20)
+k = H(x ‖ msg ‖ 32 byte CSPRNG)	obsolete	the prover's hedged nonce derivation as built (nonce.rs: seed, k_i, draw order): contracts/zether.md §8.1
+smartcontracts/test/vectors/zether/	renamed	smartcontracts/evm/test/vectors/zether/: contracts/zether.md §20
+schnorr_{bn254,bls12381}.json	obsolete	bn254 is legacy (feature bn254); the files per directory: contracts/zether.md §20
+smartcontracts/test/vectors/zether/s3/	renamed	smartcontracts/evm/test/vectors/zether/s3/: contracts/zether.md §20
+transfer_{bn254,bls12381}.json	obsolete	the bn254 prover vectors moved to clients/zether-prover/vectors/legacy/ua6/; contracts/zether.md §20
+burn_{bn254,bls12381}.json	obsolete	the bn254 prover vectors moved to clients/zether-prover/vectors/legacy/ua6/; contracts/zether.md §20
+schnorr_{curve}.json	obsolete	only BLS12-381 is current: schnorr_bls12381.json, contracts/zether.md §20
+disclosure_{curve}.json	obsolete	only BLS12-381 is current: disclosure_bls12381.json, contracts/zether.md §20
+~/.curlrc	obsolete	the retired eth_call read of zether-read-balance; the reader as built (storage words, the node list, the cache box): contracts/zether.md §17
+"verified": false	obsolete	the retired eth_call read of zether-read-balance; its output source field: contracts/zether.md §17
+"verified": null	obsolete	the retired pasted-ciphertext path of zether-read-balance (now under hazmat only): contracts/zether.md §17
+clientkeys/src/zether.js:218	obsolete	a stale line number; the built cache key and its three places: contracts/zether.md#CTR-ZTH-24
+u8(op) ‖ be32(len(stmt)) ‖ stmt ‖ proof	renamed	the frame head is 4 bytes: u8(op) ‖ be4(len(stmt)) ‖ stmt ‖ proof, contracts/pq-zero-knowledge.md §9.1 and §8.1 "Precompile input" (core L0 review M9)
+u8(6) ‖ be32(0)	renamed	u8(6) ‖ be4(0): contracts/pq-zero-knowledge.md §9.1 (core L0 review M9)
+pq/keys.rs	obsolete	the zether-prover feature pq and pqz-cli were never built (ARCH-POS-13); the PQZ prover is pqz-ffi feature prove: contracts/pq-zero-knowledge.md#CTR-PQZ-18; the old paragraph: history/2026-12-02-pqz-prover-zether-prover-pq.md
+pq/mlwe.rs	obsolete	the zether-prover feature pq and pqz-cli were never built (ARCH-POS-13); the PQZ prover is pqz-ffi feature prove: contracts/pq-zero-knowledge.md#CTR-PQZ-18; the old paragraph: history/2026-12-02-pqz-prover-zether-prover-pq.md
+pq/statement.rs	obsolete	the zether-prover feature pq and pqz-cli were never built (ARCH-POS-13); the PQZ prover is pqz-ffi feature prove: contracts/pq-zero-knowledge.md#CTR-PQZ-18; the old paragraph: history/2026-12-02-pqz-prover-zether-prover-pq.md
+pq/api.rs	obsolete	the zether-prover feature pq and pqz-cli were never built (ARCH-POS-13); the PQZ prover is pqz-ffi feature prove: contracts/pq-zero-knowledge.md#CTR-PQZ-18; the old paragraph: history/2026-12-02-pqz-prover-zether-prover-pq.md
+pq/vectors.rs	obsolete	the zether-prover feature pq and pqz-cli were never built (ARCH-POS-13); the PQZ prover is pqz-ffi feature prove: contracts/pq-zero-knowledge.md#CTR-PQZ-18; the old paragraph: history/2026-12-02-pqz-prover-zether-prover-pq.md
+prove_refresh	obsolete	the zether-prover feature pq and pqz-cli were never built (ARCH-POS-13); the PQZ prover is pqz-ffi feature prove: contracts/pq-zero-knowledge.md#CTR-PQZ-18; the old paragraph: history/2026-12-02-pqz-prover-zether-prover-pq.md
+prove_register	obsolete	the zether-prover feature pq and pqz-cli were never built (ARCH-POS-13); the PQZ prover is pqz-ffi feature prove: contracts/pq-zero-knowledge.md#CTR-PQZ-18; the old paragraph: history/2026-12-02-pqz-prover-zether-prover-pq.md
+prove_disclosure	obsolete	the zether-prover feature pq and pqz-cli were never built (ARCH-POS-13); the PQZ prover is pqz-ffi feature prove: contracts/pq-zero-knowledge.md#CTR-PQZ-18; the old paragraph: history/2026-12-02-pqz-prover-zether-prover-pq.md
+rebuild_state	obsolete	the zether-prover feature pq and pqz-cli were never built (ARCH-POS-13); the PQZ prover is pqz-ffi feature prove: contracts/pq-zero-knowledge.md#CTR-PQZ-18; the old paragraph: history/2026-12-02-pqz-prover-zether-prover-pq.md
+--envelope none|v1|v3	obsolete	the zether-prover feature pq and pqz-cli were never built (ARCH-POS-13); the PQZ prover is pqz-ffi feature prove: contracts/pq-zero-knowledge.md#CTR-PQZ-18; the old paragraph: history/2026-12-02-pqz-prover-zether-prover-pq.md
+prove_transfer	obsolete	the pq/api.rs functions of the never-built zether-prover feature pq (the classical zether-prover functions of the same name are zether.rs): contracts/pq-zero-knowledge.md#CTR-PQZ-18
+prove_burn	obsolete	the pq/api.rs functions of the never-built zether-prover feature pq (the classical zether-prover functions of the same name are zether.rs): contracts/pq-zero-knowledge.md#CTR-PQZ-18
 (chainid, chain_uid)	obsolete	the pair rule ended 2026-12-02: chain_uid is derived from the genesis hash and the chain id, one word identifies a chain (networks/README.md#NET-ALL-22)
 (chain_key, chain_uid)	obsolete	the pair rule ended 2026-12-02: chain_uid is derived from the genesis hash and the chain id, one word identifies a chain; chain_key still names a chain profile (networks/README.md#NET-ALL-22)
 account/src/lib.rs:149-153	obsolete	the as-built line of the old SmartKeyAccount clientDataJSON check; NET-SOR-13 is BUILT (round soroban-ua-gaps): networks/soroban.md#NET-SOR-13
@@ -1302,3 +1329,5 @@ account/src/lib.rs:75-78	obsolete	an as-built line of the TTL gap; the contract 
 amount <= 0	superseded	the positive-amount pay rule, withdrawn by the owner 2026-12-03 (a 0-unit pay is valid): networks/soroban.md#NET-SOR-09
 Error::NonPositiveAmount	superseded	the positive-amount pay rule, withdrawn by the owner 2026-12-03 (a 0-unit pay is valid): networks/soroban.md#NET-SOR-09
 amount ≤ 0	superseded	the positive-amount pay rule, withdrawn by the owner 2026-12-03 (a 0-unit pay is valid): networks/soroban.md#NET-SOR-09
+verified": false	superseded	zether-read-balance output field, replaced by "source" (rpc / cache / cache+rpc) when the reader stopped decrypting a ciphertext it did not rebuild (ARCH-POS-13, no-decryption-oracle spec §4.2, core L0 2026-12-02): contracts/zether.md (zether-read-balance paragraph)
+verified": null	superseded	the pasted-ciphertext result of zether-read-balance; a pasted --ct exists only under the hazmat test feature, "source": "pasted" (ARCH-POS-13, no-decryption-oracle spec §4.2, core L0 2026-12-02): contracts/zether.md (zether-read-balance paragraph)

@@ -383,12 +383,12 @@ contract UARegistryHardBoundModesTest is UARegistryBase {
 
     /// M2's other row: `{mldsa44 ×2} t=2` holds a PQZ key where the compiled set's debit fits (`n2304-kmax4096`, the default: it
     /// must); else `UAPqzHolder`. Spec §4 estimated it fits at `n2048-kmax1024` too; at the built figures it needs
-    /// `PQZ_DEBIT_MIN_GAS` ≤ 2^24 less the fallback worst (≈ 9.5 M): only the default set's 6,074,000 is below that.
+    /// `PQZ_DEBIT_MIN_GAS` ≤ 2^24 less the fallback worst (≈ 9.5 M): only the default set's is (checked by name).
     function test_mldsa44x2_pqzKey_fitsAtDefaultSet() public {
         (,, uint256 fb) = _model(ML44, HC44, 200_000, 2, 2, true);
         bool fits = _debit(fb, 2 * (192 + 2_432)) <= 1 << 24;
         emit log_named_uint("mldsa44 x2 debit bound", _debit(fb, 2 * (192 + 2_432)));
-        if (PqzSet.PQZ_DEBIT_MIN_GAS == 6_074_000) assertTrue(fits, "fits at the default set");
+        if (keccak256(bytes(PqzSet.NAME)) == keccak256("n2304-kmax4096")) assertTrue(fits, "fits at the default set");
         UARegistry r = _g2(ML44, 200_000, 1 << 24, true);
         bytes memory d = _d(ML44, 2, 2);
         IUARegistry.UAAttrs memory a;

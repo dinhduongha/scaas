@@ -168,9 +168,10 @@ issuer makes them adjustable: `rateDelay = 7 days`, `maxRateStepBps = 100`. Role
 wrap(uint256 amount) returns (uint256 minted)                  // sender = _msgSender() (the signer under mtxExecute)
     require leg.wrapEnabled                                    // always true for one leg
     require leg.adjustable ⇒ no pending rate change            // WrapPausedForRateChange (leg slot a)
+    used = ⌈⌊amount·num/den⌋·den/num⌉; require used > 0       // WrapTooSmall; only the multiple (CTR-TOK-04 Change)
     before = U.balanceOf(this)
     require before ≥ reserve                                   // ReserveShortfall (one balanceOf serves both)
-    U.safeTransferFrom(sender, this, amount); received = U.balanceOf(this) − before
+    U.safeTransferFrom(sender, this, used); received = U.balanceOf(this) − before
     minted = mulDiv(received, num, den)                        // floor
     require minted > 0                                         // WrapTooSmall
     reserve += received; _mint(sender, minted); emit Wrapped(sender, U, received, minted)
@@ -226,7 +227,8 @@ pending or the pending change has expired). Previews ignore fee-on-transfer (the
 no standard wrapped native token. `underlying = address(0)` in a `Leg` is the native coin; the per-leg rules above and
 [CTR-TOK-05](#CTR-TOK-05) hold, with these differences:
 
-- **Wrap** for the native leg is `payable` and takes `msg.value`, which must equal `amount`; a non-native leg refuses
+- **Wrap** for the native leg is `payable` and takes `msg.value`, which must equal `previewWrap(amount)`'s `used`
+  ([CTR-TOK-04](#CTR-TOK-04)'s Change: `used`, not `amount`, unless `amount` is already `used`); a non-native leg refuses
   `msg.value != 0`. A native wrap cannot be gasless (the caller sends the value); gasless unwrap and every other path
   are unchanged.
 - **Unwrap** pays the native coin with checks-effects-interactions (burn and `reserve -= out` before the send) under
@@ -377,6 +379,27 @@ unit, i.e. less than `⌈den/num⌉` raw underlying) stays in the reserve; `prev
 ⌈minted·den/num⌉)` and clients round `in` down to `used`. Dust is lost to the reserve instead of to the holder, never
 to a third party.
 
+**Change (owner 2026-12-04; BUILT on branch `core-l0-t2`, UNAUDITED):** a wrap pulls only the multiple. Every wrap
+through `WrappedLib` (`wrap`, `wrapToUA`, `mtxWrap`, the wrap-shield entries of `WRAPPED_ZETHER` and `WRAPPED_PQZ`, and
+the signature wrap of [CTR-TOK-20](#CTR-TOK-20)) computes `used = ⌈⌊amount·num/den⌋·den/num⌉` (the `used` of
+`previewWrap`: the least amount that mints `⌊amount·num/den⌋`; a multiple of `den` when `num = 1`, so with `num = 1`,
+`den = 10^(D − d)`: `amount − amount mod 10^(D − d)`; for `num > 1` not a multiple of anything in general, e.g. rate
+3/7, `amount = 1000`: `minted = 428`, `used = 999`) before any transfer and pulls `used`, never `amount`; the rest stays
+with the sender. `used = 0` reverts `WrapTooSmall`
+before any transfer. On the native leg `msg.value` must equal `used` (`NativeValueMismatch(value, used)`): a native wrap
+of a non-multiple is refused, nothing is kept. The signature wrap fills the order for `used` (the order stays open for
+the rest, which is below one wrap unit; a fill-or-kill order of a non-multiple is refused by the underlying,
+`BelowMinFill`). Minted is unchanged, `⌊received·num/den⌋` of the measured delta. A fee-on-transfer underlying can still
+leave less than one wrap unit in the reserve (the measured delta need not be a multiple): that remainder stays locked,
+as before. When `num` does not divide `minted·den`, unwrapping all `minted` pays `⌊minted·den/num⌋ < used`: less than
+one raw unit per such wrap stays in the reserve (rate 3/7: `used` 999, the full unwrap pays 998). Replaces "wrap dust
+stays in the reserve" above, up to that sub-unit part, for every underlying that delivers what it is asked
+(corrected 2026-12-05, Fable C-3: the earlier text said `used` is a multiple of `den/gcd(num, den)`, false for `num > 1`).
+**Bound** (cx C-7, a stated limit, no code change): `used` is computed before the transfer from the nominal mint
+`⌊amount·num/den⌋`, so an `amount` whose nominal mint does not fit 256 bits is refused before any transfer (`mulDiv`'s
+overflow) even where a fee-on-transfer underlying would deliver little enough to fit; only at `num > den` with `amount`
+near `2^256·den/num`.
+
 `q = num/den` = wrapped raw units per underlying raw unit. Raising `q` means each wrapped unit redeems for **less**
 underlying; lowering `q` means each wrapped unit redeems for **more**.
 
@@ -513,7 +536,8 @@ Examples (wrapper `D = 18`):
 With integer rates (`den = 1`) wrap has no rounding; unwrap pays `⌊w/10^12⌋` and burns a multiple of `10^12`, the
 holder keeps the rest. The wizard computes `num/den` from the human rate and the two decimals and shows the result
 back; it refuses a rate whose `num` or `den` reaches 2^96. For wraps it rounds the amount down to `used` from
-`previewWrap` (a multiple of `den/gcd(num, den)`), so no wrap leaves dust in the reserve: in the loyalty row,
+`previewWrap` (the least amount that mints the same; since CTR-TOK-04's Change the contract pulls only `used`), so
+no wrap leaves a whole wrap unit of dust in the reserve: in the loyalty row,
 wrapping 15 000 raw would mint 1 point and leave 5 000 raw behind. Minimum amounts: only the zero-output rule;
 anything else (minimum ticket sizes) is the issuer's front-end policy — on chain it would only block small exits.
 
@@ -553,10 +577,11 @@ function uaWrapOrder(address underlying, UAWrapOrder calldata o, UASig calldata 
 2. require `o.wrappedToken == address(this)` (`WrapOrderInvalid`); the relayer binding is the underlying's (`submitter` = `msg.sender`, `WrongRelayer`; controller ruling, pending the owner: the wrapper does not repeat it); `o.receiveAmount` is gross, the holder receives `minted − wrapFee`;
 3. quote `minted = ⌊o.amount · num / den⌋` and `wrapFee = ⌈minted · o.fee / 10⁶⌉`
    ([CTR-DEX-11](dex.md#CTR-DEX-11) rounding; `fee = 0` ⇒ 0);
-4. call `underlying.mtxTrade(o, sig, TradeFill(o.amount, minted, wrapFee, msg.sender))` — the underlying checks the
+4. call `underlying.mtxTrade(o, sig, TradeFill(used, minted, wrapFee, msg.sender))` with `used = ⌈minted·den/num⌉ ≤
+   o.amount` ([CTR-TOK-04](#CTR-TOK-04)'s Change: the order is filled for `used`, and stays open for the rest) — the underlying checks the
    signature, that the wrapper is `o.dex`, the price `amount·receiveAmount ≤ minted·amount` and the fee bound, and moves
    the funds **only into the wrapper** ([CTR-DEX-15](dex.md#CTR-DEX-15));
-5. require `received == o.amount` (balance delta, as the direct wrap; else `WrapReceivedMismatch(expected, received)`), record the reserve, mint `minted − wrapFee` to `destination` (or `from`) and `wrapFee` to `msg.sender`,
+5. require `received == used` (balance delta, as the direct wrap; else `WrapReceivedMismatch(expected, received)`), record the reserve, mint `minted − wrapFee` to `destination` (or `from`) and `wrapFee` to `msg.sender`,
    the submitting relayer — the order's `fee` is how a gasless wrap pays its relayer; emit
    `Wrapped(destination or from, u, received, minted − wrapFee)`: the credited party and what it got (review W-Q,
    2026-10-19; before, `from` and the gross `minted`).
@@ -606,7 +631,7 @@ immutable: see the administration bullet below.
 | 9 | `DENYLIST` | none, parameters | regulated implementations | a receiver must hold none of `deniedFlags` in that registry ([CTR-AS-07](asset-suite.md#CTR-AS-07)) |
 | 17 | `RESCUABLE` | none, `rescueTo` | all token kinds | anyone's `rescue(asset)` moves what the token does not owe to the immutable `rescueTo` ([CTR-GOV-06](../decisions.md#ctr-gov-06--rescue-to-an-immutable-rescueto)); set at creation, always locked; `rescueTo` only with it, 0 there the constant dev address, a `RescueVault` ([CTR-GOV-25](../decisions.md#CTR-GOV-25)) |
 | 21 | `MODERATE` | contract | regulated implementations; re-scoped by the owner 2026-11-05 to other hierarchical moderation, TBD, no body | — |
-| 22 | `OPERATOR_TRANSFER` | any (an EOA, a single-key UA, an `msig`, a contract); each holder's grant `WHOLE` or `LIMITED` | regulated kinds 8–13 only; a plain kind refuses it (`FeatureInvalidForKind`); SPECIFIED, entry in plan T32 | `operatorTransfer(from, to, amount, ref, chainUid_)`: moves public units with no record, the CTR-GOV-08 refusals ([CTR-GOV-20](../decisions.md#ctr-gov-20--operator_transfer-bit-22-any-holder-the-regulated-kinds), [CTR-GOV-13](../decisions.md#ctr-gov-13--moderate-only-on-public-balances)) |
+| 22 | `OPERATOR_TRANSFER` | any (an EOA, a single-key UA, an `msig`, a contract); each holder's grant `WHOLE` or `LIMITED` | regulated kinds 8–13 only; a plain kind refuses it (`FeatureInvalidForKind`); BUILT: `RegulatedLib.operatorTransfer`, `test/as/OperatorTransfer.t.sol`, `test/as/confidential/{Pqz,Zether}Operator.t.sol` | `operatorTransfer(from, to, amount, ref, chainUid_)`: moves public units with no record, the CTR-GOV-08 refusals ([CTR-GOV-20](../decisions.md#ctr-gov-20--operator_transfer-bit-22-any-holder-the-regulated-kinds), [CTR-GOV-13](../decisions.md#ctr-gov-13--moderate-only-on-public-balances)) |
 | 24 | `PQZ_PROOF` | any holder (`roles.issuer` on a plain PQZ kind takes this bit alone) | the PQZ kinds 4, 5, 12, 13 | `setProofStore(uint8 next, bytes32 chainUid_)`: the token's proof storage mode NONE / LOG, from the next debit; disabling the bit freezes the mode ([CTR-PQZ-35](pq-zero-knowledge.md#CTR-PQZ-35), [CTR-GOV-22](../decisions.md#CTR-GOV-22); BUILT, group 3h T61; the chain word: BUILT, build 3zb + 3zc) |
 | 30 | `BURNER` | any (an EOA, a single-key UA, an `msig`, a contract); `roles.burner` the seat at creation; each grant `WHOLE` or `LIMITED`, scalar = the amount burnt | the Normal kinds 0, 2, 4, 8, 10, 12; a wrapped kind refuses it (`FeatureInvalidForKind`, `roles.burner` `NoSuchRole(30)`) | only a holder `burn`s, its own balance, within its grant; exclusive with bit 2 at creation (`FeatureConflict(30, 2)`), never enabled later, disableable one-way (every burn stops). BUILT, build 3zb + 3zc ([CTR-GOV-29](../decisions.md#CTR-GOV-29)) |
 | 31 | `SUPPLY_CAP_ADJUSTABLE` | none (a capability) | the wrapped kinds 1, 3, 5, 9, 11, 13 | the admin may change `maxSupply` (a hybrid) and `maxWrapSupply` after `grantDelay` ([supply caps](#supply-caps)); unset or disabled (one-way): both caps fixed for good; never enabled later. BUILT, build 3zb + 3zc ([CTR-GOV-30](../decisions.md#CTR-GOV-30)) |
@@ -624,14 +649,14 @@ The bits are the one table of [CTR-GOV-10](../decisions.md#ctr-gov-10--bit-bands
   separate power.)
 - **The regulated controls are flags 5–9** ([CTR-AS-17](asset-suite.md#CTR-AS-17)); their rules (caps, cooldowns, orders, the receiver check, the shape-step plus `_update` check) are
   unchanged and will live in `GovernanceLib` and the regulated release's libraries. A token with none of the flags is fully permissionless. No kind of this release takes one: `NORMAL` and `WRAPPED` refuse
-  flags 5–9 with `FeatureNotBuilt`, the confidential kinds with `FeatureInvalidForKind`; that is the built state, not a permanent rule ([CTR-GOV-03](../decisions.md#ctr-gov-03--a-plain-transfer-stays-0-one-regulated-implementation-per-kind-never-per-feature), [CTR-GOV-17](../decisions.md#ctr-gov-17--regulated-confidential-kinds-the-rules)). The regulated implementations are SPECIFIED, not built.
+  flags 5–9 with `FeatureNotBuilt`, the confidential kinds with `FeatureInvalidForKind`; that is the built state, not a permanent rule ([CTR-GOV-03](../decisions.md#ctr-gov-03--a-plain-transfer-stays-0-one-regulated-implementation-per-kind-never-per-feature), [CTR-GOV-17](../decisions.md#ctr-gov-17--regulated-confidential-kinds-the-rules)). The regulated implementations are BUILT (kinds 8–13, `src/regulated/`; `test/as/`, `test/as/confidential/`).
 - Flags valid on confidential kinds: `PAYABLE`, `RESCUABLE`; `MINTABLE`/`BURNABLE` or `BURNER` (`NORMAL_ZETHER`, `NORMAL_PQZ`); `MINTABLE` as a hybrid, `RATE_ADJUSTABLE`/
   `WRAP_DISABLEABLE`, `SUPPLY_CAP_ADJUSTABLE` (`WRAPPED_ZETHER`, `WRAPPED_PQZ`) (each kind's `_validBits()`; bits 30, 31 BUILT, build 3zb + 3zc).
   On these kinds the `R_BURN` / `ZetherBurn` unshield is not a burn and is not gated by `BURNER` ([CTR-GOV-29](../decisions.md#CTR-GOV-29)).
 
 <a id="permissionless-vs-controlled"></a>
 
-| | No regulated flag | Any of flags 5–9 (a regulated implementation, not built) |
+| | No regulated flag | Any of flags 5–9 (a regulated implementation, kinds 8–13, BUILT) |
 |---|---|---|
 | Admin powers | None beyond the creation-time flags 1, 3, 4 (and `RESCUABLE`, which moves only what the token does not owe): no pause, blacklist, freeze, confiscation | The flags chosen at creation; a flag can only be disabled later (where not locked), never set; no regulated flag mints, changes a rate or touches the reserve |
 | Use | Loyalty, internal units, B2B settlement tokens, wrapped stablecoins | Central-bank digital currency, licensed stablecoins, digital securities and bonds, real-world-asset claims |
@@ -1232,7 +1257,7 @@ each library ≤ 24,576 B.
   the per-transfer administration check of a regulated implementation (a bit test plus a mapping read, cheaper than a `DELEGATECALL`); a plain implementation has none: a plain `transfer` and `mtxTransfer` add no storage read ([CTR-GOV-11](../decisions.md#ctr-gov-11--0-on-a-plain-transfer-means-no-new-read)).
 - **Signature check:** one internal `SigCheck` for every contract ([CTR-MTX-25](metatx.md#CTR-MTX-25)).
 - **Storage:** every module keeps its state in its own ERC-7201 namespace: `scaas.metatx`, `scaas.token` (identity:
-  creator, version, kind, decimals, name, symbol), `scaas.governance` (features, owner, roles, grants, the delay state, `rescueTo`), `scaas.trade`, `scaas.pay`, `scaas.regulated` (the regulated release, not built), `scaas.underlying` (with `maxSupply`), `scaas.zether`. A library gets
+  creator, version, kind, decimals, name, symbol), `scaas.governance` (features, owner, roles, grants, the delay state, `rescueTo`), `scaas.trade`, `scaas.pay`, `scaas.regulated` (the regulated release, BUILT: `src/regulated/RegulatedLib.sol`, checked in `test/v2/Layout.t.sol`), `scaas.underlying` (with `maxSupply`), `scaas.zether`. A library gets
   its storage pointer from the fixed slot, so libraries never overlap; a test proves that a write through one library
   never changes another namespace.
 - **Size budget:** each token implementation ≤ 20,480 B (≈ 4 KB left for later streams); CI fails the build when a
