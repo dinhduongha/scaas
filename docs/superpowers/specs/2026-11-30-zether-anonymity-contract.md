@@ -222,6 +222,13 @@ them and serves, by declared views, each circuit's digest preimage bytes (the wo
 `POOL_KEY_DIGESTS[circuitId]`. The token holds no key code. The views' names and signatures are the build's, pinned
 by its ABI test. A release without the LegoGroth16 option has 19 keys, not 20: circuit 19 has no key and a zero
 digest (ZAP-2 refuses the option there).
+**The slot** (owner 2026-12-06, [CTR-TOK-29](../../decisions.md#CTR-TOK-29)'s Change of that day). "The
+implementation's verifier references" are the env's dependencies, and the Zether kinds use all four of the old cap.
+The cap `ChainEnvCode.MAX_DEPS` moves from 4 to 5, and the pool verifier set is `deps[ENV_ZETHER_POOL]`, index 4,
+after `ENV_ZETHER_DISCLOSURE` (index 3). The Zether kinds' `validateEnv` accepts four dependencies (a release that
+publishes no pool verifier set) or five, the fifth with code; any other count is `BadInit`. "The release publishes its
+pool verifier set" (ZAP-2) is the fifth dependency present. Only a Zether release with the pool carries it: the env
+is the release's, so each of its clones holds the five, whatever its `mode`; every other kind's env is unchanged.
 
 <a id="ZAP-10"></a>**ZAP-10 — Deposit records**, keyed by `label` (ZAP-24): `depositor (bytes32) ‖ ref (bytes32) ‖ leafIndex (u32) ‖
 depositIndex (u32, the label's position in `depositLabels`, ZAP-12) ‖ source (u8: 1 hidden, 2 public) ‖ excluded (bool)`,

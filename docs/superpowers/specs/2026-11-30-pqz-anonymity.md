@@ -287,7 +287,9 @@ create-token `initArgs` builder, the SDK's create-token builder and the create-t
 node's allow-lists (PQP-94); the `LinkClosure` release pins of the linked libraries (PQP-4). Size (A-21): about 12
 entries and 15 views on the PQZ kinds (no contract is above 64 KiB since the body-module split; the size gate's
 ratchet holds; review A-9), and two hash libraries per set; the libraries' and the token face's bytecode are measured
-before a plan is written, against the 131,072 B ceiling, linked libraries first (ARCH-POS-29).
+before a plan is written, against the 131,072 B ceiling, linked libraries first (ARCH-POS-29). (Clarification
+2026-12-06, owner: Task 1 of the L2 plan, a sketch of the faces and libraries that stops with its numbers before any
+pool logic, is accepted as that measurement.)
 
 ## 12. Security (SPECIFIED)
 

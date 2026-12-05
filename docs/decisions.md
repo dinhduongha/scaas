@@ -2036,6 +2036,12 @@ L2 plan". Those that move a rule's text:
 - **Both.** PQP-42, ZAP-66: a page over 100 reverts the factory's `PageTooLarge(uint256 n)`. PQP-1, PQP-2, ZAP-1,
   ZAP-2: the numbers of `ConfigFieldForOtherKind` (4) and `PoolConfigInvalid` (the field's position), the list's
   order the checks' order.
+Change (owner 2026-12-06; owner: yes; status: current): two answers to the L2 plans' questions. (1) Task 1 of the
+PQZ pool's L2 plan (a sketch of the faces and libraries, then a stop with its numbers) is accepted as the size
+measurement the PQZ overview's §2 asks for before a plan. (2) The `UARegistry` size against the payment KEM record
+(ZAP-54, PQP-80): a sketch is run first for real numbers (branch `registry-size-sketch`); the owner chooses the
+lever on those numbers, and no lever is chosen before. The cap on env dependencies is
+[CTR-TOK-29](#CTR-TOK-29)'s Change of the same day.
 
 <a id="ARCH-POS-32"></a>
 ### ARCH-POS-32 — A round's end-of-round full matrix runs on CI by manual dispatch; the machine runs only what CI lacks
@@ -5485,6 +5491,16 @@ Change (2026-11-11, Fable review D P3-2, 3r3s3t P3-6, P3-5, P3-10; controller ca
 Change (2026-11-12, owner: fix the documented limits now, not list them, Fable review D P3-2; status: BUILT on branch `ua-mtx-fix2-contracts`, UNAUDITED): `deprecateToken`, `deprecateDex`, `deprecateRelease`, `setTokenKindEnabled` and `setClassKindEnabled` take the factory's `chainUid_` (before a `reason`, else last), checked as the approvals check theirs: `ChainNotConfigured` before `configureChain`, `ChainUidMismatch(expected, got)` for another word, before any write; a native admin's direct transaction made for a sibling with the same chain id is void here. The five router ops sign the same `bytes32 chainUid` word (typehashes `UADeprecateToken`, `UADeprecateDex`, `UADeprecateRelease`, `UASetTokenKindEnabled`, `UASetClassKindEnabled` moved; ua-rs, clientkeys, the node's `typed.rs` and `vectors/typed/typed_ops.json` follow). The documented sibling-replay limit of [token-wrappers.md](contracts/token-wrappers.md#factory) is replaced by the rule.
 Change (2026-11-12, owner: Fable recheck-2 P3-1 option (a), [CTR-GOV-23](#ctr-gov-23--one-admin-per-contract-a-ua-named-admin-on-every-contract)'s Change; status: BUILT on branch `ua-mtx-fix2-contracts`, UNAUDITED): `deployTokenImplementation`, `deployDexImplementation` and `deployImplementation` take a last `chainUid_`, the factory's word, checked first (modifier `onChain`: `ChainNotConfigured`, `ChainUidMismatch`), before the approval: the native admin's own deploy carries no approval key, so its direct transaction made for a sibling with the same chain id is void here. A stranger's zero-argument deploy now meets `ChainUidMismatch` before `ReleaseNotApproved` (the selector audit rows say so). `setChainEntries` is not changed (stopped: CTR-GOV-27).
 Change (2026-12-02, through NET-ALL-22's Change of that day; owner: yes; status: BUILT on branch `chain-uid-derived` (plan T2, 97822df3c, UNAUDITED); spec `superpowers/specs/2026-12-02-chain-uid-derived.md`): `configureChain` requires `chainUid` = `ChainUid.derive(genesis hash, block.chainid)` whenever the EVM can prove the genesis hash; old, = the genesis hash. `ChainUidNotGenesis`'s second argument is the expected word; ABI and the reference-block path unchanged (CTR-GEN-05).
+Change (owner 2026-12-06; owner: yes; status: SPECIFIED, not built): the cap on a `ChainEnv`'s dependencies,
+`ChainEnvCode.MAX_DEPS`, moves from 4 to 5. The fifth dependency is the Zether pool's verifier set,
+`deps[ENV_ZETHER_POOL]`, index 4, carried only by a Zether release with the pool
+([ZAP-9](superpowers/specs/2026-11-30-zether-anonymity-contract.md#ZAP-9)); every other kind's env and the env's
+byte format are unchanged (a count byte, then 20 bytes per dependency). The cap's copies move with the build:
+`ua-rs`'s `factory.rs` (`MAX_DEPS`), `clientkeys`'s `factory.js`, the node's `typed.rs` (`ENV_MAX_DEPS`) and the
+ChainEnv KAT rows (`smartcontracts/vectors/factory/create3_kat.json`, one five-dependency row added). Built by the
+Zether pool's contract layer (its L2 plan, Task 13). Why: the Zether kinds use all four dependencies, and the pool
+body reaches its verifiers through the env (ZAP-9). Rejected: dropping `ENV_ZETHER_INNER_PRODUCT` to free a slot, and
+a getter on the transfer verifier.
 
 ### CTR-TOK-30 — Body modules: every body but the ERC-20 core runs in a DELEGATECALL module of its kind
 - old: — · status: current · owner: yes · date: 2026-11-09 · normative: contracts/token-wrappers.md#CTR-TOK-30 · superseded-by: —
