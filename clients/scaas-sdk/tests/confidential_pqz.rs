@@ -2130,7 +2130,7 @@ async fn traced<T>(
     (r, trace(c), v)
 }
 
-/// The debit of op `op` (1 a single transfer, 7 an op 7, 2 an unshield) of `amount` by B (to A).
+/// The debit of op `op` (1 a single transfer, 7 an op 7, 2 an unshield, 3 an unshield-unwrap) of `amount` by B (to A).
 async fn debit(
     s: &Arc<Sdk>,
     seed: &str,
@@ -2138,9 +2138,25 @@ async fn debit(
     op: u8,
     amount: &str,
 ) -> Result<Arc<scaas_sdk::op::Prepared>, SdkError> {
-    use scaas_sdk::confidential::{PqzLeg, PqzTransferMulti, PqzUnshield};
+    use scaas_sdk::confidential::{PqzLeg, PqzTransferMulti, PqzUnshield, PqzUnshieldUnwrap};
     let cf = s.confidential();
     match op {
+        3 => {
+            cf.prepare_pqz_unshield_unwrap(PqzUnshieldUnwrap {
+                signer: signer(seed, 1),
+                chain: "local".into(),
+                token: TOKEN.into(),
+                batch: "0".into(),
+                key_version: 0,
+                underlying: "0x5ca00000000000000000000000000000000000a1".into(),
+                recipient: hx(&[3u8; 32]),
+                amount: amount.into(),
+                min_out: "5".into(),
+                valid_until_block: 1000,
+                envelope: env(),
+            })
+            .await
+        }
         1 => cf.prepare_pqz_transfer(transfer(seed, to, amount)).await,
         7 => {
             cf.prepare_pqz_transfer_multi(PqzTransferMulti {
@@ -2177,15 +2193,16 @@ async fn debit(
     }
 }
 
-/// X-PQZ-1 (P1): op 1, op 7 and an unshield of an amount B holds (100 of 257) and one it does not (258) make the same requests;
-/// the second is the facade's refusal. On a `PRECOMPILE` and on an `OFFCHAIN` token, where no verifier is asked in `prepare`.
+/// X-PQZ-1 (P1): op 1, op 7, an unshield and an unshield-unwrap (core-l0 Fable D-8 / cx E-15) of an amount B holds (100 of
+/// 257) and one it does not (258) make the same requests; the second is the facade's refusal. On a `PRECOMPILE` and on an
+/// `OFFCHAIN` token, where no verifier is asked in `prepare`.
 #[tokio::test(flavor = "multi_thread")]
 async fn prepare_requests_equal_for_every_outcome() {
     for offchain in [false, true] {
         let (s, seed, c, a, _, _) = debit_setup(offchain).await;
         // the pool's first contact (its chain pin) is a session's, not an operation's
         let _ = debit(&s, &seed, &a, 2, "258").await;
-        for op in [1u8, 7, 2] {
+        for op in [1u8, 7, 2, 3] {
             let (ok, t_ok, v_ok) = traced(&c, debit(&s, &seed, &a, op, "100")).await;
             let (no, t_no, v_no) = traced(&c, debit(&s, &seed, &a, op, "258")).await;
             assert_eq!(
