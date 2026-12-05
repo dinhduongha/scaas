@@ -527,3 +527,73 @@ balance does not, so CTR-ZTH-26's "every balance ≤ `totalShielded`" must excep
 summing balances is off by the pool's volume). The circuit's amounts are 64-bit while Zether's are ≤ 2^54: safe
 through the deposit's bound (a leaf's `v` comes from a deposit; `change < v`). The first value-moving harness tests
 deposits = withdraws + fees + live notes.
+
+### 11.6 LegoGroth16 for the deposit (circuit 19): what its phase 2 takes (2026-12-06, for the owner)
+
+Written for ZAP-43 (the L0 plan's Task 16; controller call 9: circuit 19 is not built until the owner has seen this).
+Facts are tagged with their source, fetched 2026-12-06; [inference] marks a conclusion drawn from them; [not confirmed]
+marks what no reachable primary source settled. The LegoSNARK paper (Campanelli, Fiore, Querol, CCS 2019, ePrint
+2019/142) could not be fetched on 2026-12-06 (the ePrint site answered with a bot challenge), so the key structure below
+is the candidate crate's, not the paper's figure.
+
+**Trapdoors.** `legogroth16` 0.18.0's key generator draws five secrets from one generator: `α`, `β`, `γ`, `δ` and `η`
+[cited, `docknetwork/crypto` `legogroth16/src/generator.rs`]. Beside Groth16's elements its keys hold `η·γ⁻¹·G` (the
+verifying key's `eta_gamma_inv_g1`, with `commit_witness_count`) and `η·δ⁻¹·G` (the proving key's `eta_delta_inv_g1`);
+the commitment key of the committed witnesses is their slice of `gamma_abc_g1` (divided by `γ`, where Groth16's other
+witnesses are divided by `δ`) plus `eta_gamma_inv_g1` [cited, `legogroth16/src/data_structures.rs`]. The optional
+`CP_link` adds its own keys from a separate key generation with its own secrets [cited, the same files]. So a phase 2
+for circuit 19 must cover `δ` and `η` (and `CP_link`'s secrets if that link were used; this design's Σ link of ZAP-39
+replaces it) [inference]. Groth16 multi-party setups fix `γ = 1` (`ebfull/phase2` keeps `gamma_g2` the generator and
+its verifier checks it never changes) [cited, `ebfull/phase2` `src/lib.rs`]; whether `γ = 1` keeps LegoGroth16's
+commitment binding and hiding needs the paper [not confirmed]. The crate has no multi-party setup: every secret comes
+from one process [cited, `generator.rs`].
+
+**Stock phase-2 tools do not produce the key.** snarkjs `zkey contribute` updates `δ` only (it scales `vk_delta_1`,
+`vk_delta_2` by the new secret and the L and H sections by its inverse, the other sections copied) [cited,
+`iden3/snarkjs` `src/zkey_contribute.js`]; `ebfull/phase2` (Zcash Sapling's) takes contributions to `δ` only [cited].
+Neither has an `η` term, so neither yields a LegoGroth16 key [inference]; no public LegoGroth16 ceremony was found
+[searched 2026-12-06, none found].
+
+**What each step would verify** [inference, from the tools above]: phase 1, the transcript's own verifier (for Zcash's,
+`verify.rs` of `ebfull/powersoftau`; §11.4); phase 2, per contribution, the pairing check that the new `δ` in G1 and G2
+agree, a proof of knowledge of the contribution, and that every L and H element moved by `δ⁻¹`, as `ebfull/phase2`'s
+`verify` does; for `η`, a new step that no tool defines: a contribution `t` must scale `η·γ⁻¹·G` and, with the same
+`δ` update, `η·δ⁻¹·G`, and a verifier can check the two consistent only if the transcript also carries `η` in G2 (or
+another pairing-checkable form). That step, its verifier and its review are new work.
+
+**Phase 1.** A Groth16 phase 1 needs `τ^i` in G1 and G2 and the `α·τ^i`, `β·τ^i` terms, and `β` in G2 (the field list
+of `ebfull/powersoftau`'s accumulator) [cited, `src/lib.rs`]. Zcash's Powers of Tau has them, on BLS12-381, for circuits
+up to 2^21 gates (2^22 − 1 G1 powers, 2^21 G2 powers, `ατ^i`, `βτ^i` 2^21 each; 87 contributions, 2017-11 to 2018-04)
+[cited, §11.4's sources]; Dusk Network extended it from response 87, also at 2^21 [cited, `dusk-network/trusted-setup`].
+Filecoin's BLS12-381 phase 1 is larger ("up to 130 million constraints"; 100 million in an earlier post) [cited,
+filecoin.io]; its exact power (2^27) and transcript location [not confirmed]. The EIP-4844 transcript (2^12 … 2^15 G1
+powers, 65 G2 powers, no `α`, `β` terms; 141,416 contributions) [cited, §11.4] cannot be a Groth16 phase 1 [inference].
+The deposit circuit (≈ 400 gates; 400 measured for CP-PLONK, Task 7) is far under 2^21, so Zcash's suffices
+[inference].
+
+**Can another project's phase 2 be reused (the owner's question; Tornado Cash's, for example)?** No. A Groth16 phase 2
+is circuit-specific: its keys are computed from one circuit's constraint system ("Groth16 requires a trusted ceremony
+for each circuit"; "any zk-snark project can pick a round from the common phase 1") [cited, `iden3/snarkjs` README].
+Tornado Cash's ceremony was for its own withdraw circuit (`withdraw.json`, tornado-core 2.0) on BN254 with the
+`phase2-bn254` tooling [cited, `tornadocash/trusted-setup-server`], from the 30th contribution of the Perpetual Powers of
+Tau (BN254), 1,114 contributions, finished May 2020 [cited, The Block, 2020-05-13 (secondary)]. Its phase 2 binds
+another circuit, is on another curve and has no `η`; even its phase 1 is BN254 [inference]. Only a phase 1 is
+reusable, and only on the same curve: for BLS12-381 Zcash's, Dusk's extension of it, or Filecoin's (above). Other
+transcripts seen and excluded: Perpetual Powers of Tau (BN254) [cited]; Aztec Ignition, Semaphore (BN254), Aleo,
+Penumbra (BLS12-377) [not confirmed].
+
+**The second arkworks major.** `legogroth16` 0.18.0 (2025-08-03) is its newest release and requires arkworks ^0.4
+(`ark-ec`, `ark-ff` ^0.4.1, `ark-relations` ^0.4.0, `ark-groth16` ^0.4.0); the `docknetwork/crypto` workspace on `main`
+pins every `ark-*` at ^0.4 [cited, crates.io API and the workspace `Cargo.toml`]; no release or fork on arkworks 0.5 or
+0.6 was found [searched 2026-12-06]. The pool crate is on 0.5 (Jellyfish, ARCH-POS-30's first exception) and
+`zether-prover` on 0.6, so circuit 19 means either a third arkworks major in the build (a second ARCH-POS-30 exception,
+its own audit surface and wasm32 size) or a port of the crate to 0.5 on our side (`ark-groth16` 0.5.0 exists upstream)
+[inference; neither sized].
+
+**Cost, against CP-PLONK alone** [inference]: a phase 1 from Zcash's transcript (verification as §11.4); a phase 2
+tool of our own covering `δ` and `η` with its verifier (none exists); a ceremony for circuit 19 with its operators; the
+arkworks question above; and circuit 19's key library and verifier at L2. CP-PLONK (circuit 18) needs only the
+universal string already ruled (§11.4, ARCH-POS-31) and no per-circuit ceremony.
+
+**Question for the owner:** build circuit 19 (LegoGroth16) at that cost, or keep CP-PLONK (circuit 18) as the only
+deposit proof system?
