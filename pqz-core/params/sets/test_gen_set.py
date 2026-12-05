@@ -21,6 +21,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 CORE = os.path.normpath(os.path.join(HERE, "..", ".."))
 REPO = os.path.normpath(os.path.join(CORE, ".."))
 sys.path.insert(0, HERE)
+import gen_pool_hash  # noqa: E402
 import gen_set as g  # noqa: E402
 
 S, S2, S3 = "n2304-kmax4096", "n2560-kmax16384", "n2816-kmax65536"
@@ -36,6 +37,8 @@ def tree(t):
         for f in os.listdir(g.vec_dir(s))
         if f in ("selftest.json", "statement_register.json", "proof_pqzl.json", "proof_pqzh.json")
     }
+    # what gen_pool_hash.py --check compares (gen_set.py runs it): the generator's own list of its outputs
+    paths |= {os.path.join(REPO, r) for s in gen_pool_hash.SETS for r in gen_pool_hash.outputs(s)}
     for p in paths:
         if os.path.exists(p):
             q = os.path.join(t, os.path.relpath(p, REPO))
@@ -210,6 +213,45 @@ def tools_env(t, dirty):
     return {**make_env(t, hdr), "PQZ_TOOLS": d}
 
 
+POOL_RS = f"pqz-core/params/sets/{S}/rust/pool_hash_mds.rs"
+
+
+def pool_edit(t):
+    """one digit of the design set's mds round constants changed (the generated output no longer the generator's)"""
+    rc = gen_pool_hash.parse_rust(open(os.path.join(REPO, POOL_RS), encoding="utf-8").read())["RC_FULL"][0][0]
+    edit(t, POOL_RS, f"[{rc}, ", f"[{rc ^ 1}, ")
+
+
+def pool_row_absent(t):
+    """the copy's id-digests.json without the design set's mds pool row, and the hash output edited"""
+    p = os.path.join(t, os.path.relpath(g.DIGESTS, REPO))
+    d = json.load(open(p, encoding="utf-8"))
+    del d[g.pool_ids(S)["mds"][0]]
+    with open(p, "w", encoding="utf-8") as f:
+        f.write(json.dumps(d, indent=1, sort_keys=True) + "\n")
+    pool_edit(t)
+
+
+def write_refused_unchanged(t):
+    """gen_set.py --all on the copy; a changed id-digests.json turns a refusal into a pass of nothing"""
+    p = os.path.join(t, os.path.relpath(g.DIGESTS, REPO))
+    before = open(p, "rb").read()
+    rc, out = gen(t, "--all")
+    if open(p, "rb").read() != before:
+        return 0, out + "\nid-digests.json written"
+    return rc, out
+
+
+def no_hash_check_on_plain_write(t):
+    """the untouched copy's write runs no hash check; then, the hash output edited, the same write refuses"""
+    rc, out = gen(t, "--all")
+    if rc != 0 or "gen_pool_hash.py --check" in out:
+        return 1, out + "\nthe plain write ran the hash check, or failed"
+    pool_edit(t)
+    rc, out = gen(t, "--all")
+    return (0, out) if rc == 1 and "gen_pool_hash.py --check failed" in out else (1, out + "\nthe edited write passed")
+
+
 def composite(n):
     """a factor of n by trial division up to 10^5, else None (the control's modulus has a small one)"""
     return next((d for d in range(2, 100_000) if n % d == 0), None)
@@ -369,6 +411,23 @@ def main():
         "restored",
     )
     case("A-6: (control) a new run is installed whole", nothing, codegen(new_run, installed=True), 0)
+    # pqz pool R0 (controller call 28): gen_set.py runs gen_pool_hash.py --check under --check and on a write of pool
+    # rows (one adding or changing a pool label's row), and on no other write
+    case(
+        "pool: a hash output edited: gen_set.py --all --check refuses",
+        pool_edit,
+        lambda t: gen(t, "--all", "--check"),
+        1,
+        "gen_pool_hash.py --check failed",
+    )
+    case(
+        "pool: a hash output edited and a pool row absent from id-digests.json: the write refuses",
+        pool_row_absent,
+        write_refused_unchanged,
+        1,
+        "gen_pool_hash.py --check failed",
+    )
+    case("pool: a write that touches no pool row runs no hash check", nothing, no_hash_check_on_plain_write, 0)
     print(f"test_gen_set: {'FAIL ' + str(len(BAD)) if BAD else 'ok'}")
     return 1 if BAD else 0
 

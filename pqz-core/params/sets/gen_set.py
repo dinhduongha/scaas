@@ -1457,17 +1457,22 @@ def digest_moved(lab, name, have, new):
 
 
 def digest_table(names):
-    """(the table's text with the labels of `names` added, the labels whose parameters moved)"""
+    """(the table's text with the labels of `names` added, the labels whose parameters moved, the pool labels whose
+    row is added or would change: a write of pool rows, controller call 28)"""
     have = json.load(open(DIGESTS, encoding="utf-8")) if os.path.exists(DIGESTS) else {}
-    new, moved = dict(have), []
+    new, moved, touched = dict(have), [], set()
+    pool = {lab for s in names for lab, _ in pool_ids(s).values()}
     for s in names:
         ok = not bind(s)  # a new row only for consistent records: a new label's specs step precedes its codegen
         for lab, dg in digests(s).items():
             if digest_moved(lab, s, have.get(lab, dg), dg):
                 moved.append(digest_moved(lab, s, have[lab], dg))
-            elif ok:
-                new.setdefault(lab, dg)
-    return json.dumps(new, indent=1, sort_keys=True) + "\n", moved
+                touched.add(lab)
+            elif ok and lab not in new:
+                new[lab] = dg
+                touched.add(lab)
+    rows = sorted(pool & touched)
+    return json.dumps(new, indent=1, sort_keys=True) + "\n", moved, rows
 
 
 def main(argv):
@@ -1483,13 +1488,22 @@ def main(argv):
         print(f"gen_set.py: no set.toml for {bad}; sets: {sets()}")
         return 2
     check_ids()
-    # the pool ids' digest rows read the hash generator's outputs: its --check first (PQP-51)
+    # the pool ids' digest rows read the hash generator's outputs: its --check first (PQP-51), under --check and on a
+    # write of pool rows (a pool label's row added or changed, computed from the committed outputs); no other write
+    # runs it (controller call 28). A refused check writes nothing.
     import gen_pool_hash
 
-    if gen_pool_hash.main(["--check"]) != 0:
+    def pool_check():
+        if gen_pool_hash.main(["--check"]) == 0:
+            return True
         print("gen_set.py: gen_pool_hash.py --check failed: the pool hash outputs are not the generator's")
+        return False
+
+    if check and not pool_check():
         return 1
-    table, moved = digest_table(names)
+    table, moved, pool_rows = digest_table(names)
+    if not check and pool_rows and not pool_check():
+        return 1
     if moved and not check:
         print("gen_set.py: nothing written: " + "; ".join(moved), file=sys.stderr)
         return 1

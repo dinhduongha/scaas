@@ -815,6 +815,17 @@ def toml_input(name, root=REPO):
         return rel, hashlib.sha256(h.read()).hexdigest()
 
 
+def outputs(name, root=REPO):
+    """the repo-relative paths render() writes for one set, without computing them"""
+    pool = has_pool(set_toml(name, root))
+    out = []
+    for v in VARIANTS:
+        out += [rust_path(name, v), f"pqz-core/params/sets/{name}/{LIB[v]}.sol"]
+        out += [f"smartcontracts/evm/src/pqz/pool/{LIB[v]}.sol"] if name == DEFAULT_SET else []
+        out += [f"smartcontracts/vectors/pqz-pool/{name}/hash-{v}.json"] if pool else []
+    return out
+
+
 def render(name, root=REPO):
     """{repo-relative path: text} of every output of one set"""
     t = set_toml(name, root)
@@ -830,6 +841,7 @@ def render(name, root=REPO):
         if pool:
             rel, sha = toml_input(name, root)
             files[f"smartcontracts/vectors/pqz-pool/{name}/hash-{v}.json"] = dump(rows(h, {rel: sha}, v))
+    assert sorted(files) == sorted(outputs(name, root)), "outputs() is not render()'s list"
     return files
 
 

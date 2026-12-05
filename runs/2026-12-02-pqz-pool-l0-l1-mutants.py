@@ -32,7 +32,42 @@ T5 = (
     " --release --offline -j2 --features set-n2304-kmax4096 pool::"
 )
 
+# Task R0: the set generator's pool controls (controller call 28)
+TR0 = "python3 -I pqz-core/params/sets/test_gen_set.py 'pool:'"
+
 TASKS = {
+    "R0": [
+        (
+            "gs-skip-pool-check-on-check",
+            [(GS, "    if check and not pool_check():", "    if False and not pool_check():")],
+            TR0,
+            "BAD  pool: a hash output edited: gen_set.py --all --check refuses",
+        ),
+        (
+            "gs-skip-pool-check-on-write",
+            [
+                (
+                    GS,
+                    "    if not check and pool_rows and not pool_check():",
+                    "    if False and pool_rows and not pool_check():",
+                )
+            ],
+            TR0,
+            "BAD  pool: a hash output edited and a pool row absent from id-digests.json: the write refuses",
+        ),
+        (
+            "gs-pool-check-every-write",
+            [
+                (
+                    GS,
+                    "    if not check and pool_rows and not pool_check():",
+                    "    if not check and not pool_check():",
+                )
+            ],
+            TR0,
+            "BAD  pool: a write that touches no pool row runs no hash check",
+        ),
+    ],
     "1": [
         (
             "gen-rc-index",
