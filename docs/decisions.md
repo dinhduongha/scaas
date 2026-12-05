@@ -2016,6 +2016,8 @@ the L0 review loop after this round):
 **Source.** The O4 Change of 2026-12-02 above: owner answers to the watch-only note's §9 ([research/2026-12-02-pool-watch-only.md](research/2026-12-02-pool-watch-only.md)), its option O4 and questions Q2–Q7 as proposed.
 
 <a id="ARCH-POS-32"></a>
+Change (owner 2026-12-06; owner: yes; status: SPECIFIED): the Zether pool's PLONK / KZG reference string is the EIP-4844 KZG ceremony's 2^15 sub-transcript **as published, with no contribution of ours** (ZAP-41): soundness rests on its 141,416 contributions, one honest participant sufficing; the release pins that transcript's sha256 and generates its keys from it, so no offline operators are needed for this string. A later release may add a contribution, which gives new keys and a new release version, never a change to a token. The LegoGroth16 option (ZAP-43) is unchanged and waits for the L0 plan's Task 16 finding.
+
 ### ARCH-POS-32 — A round's end-of-round full matrix runs on CI by manual dispatch; the machine runs only what CI lacks
 - old: — · status: current · owner: yes · date: 2026-11-29 · normative: decisions.md#ARCH-POS-32 · superseded-by: —
 
