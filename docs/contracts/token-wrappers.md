@@ -649,14 +649,14 @@ The bits are the one table of [CTR-GOV-10](../decisions.md#ctr-gov-10--bit-bands
   separate power.)
 - **The regulated controls are flags 5–9** ([CTR-AS-17](asset-suite.md#CTR-AS-17)); their rules (caps, cooldowns, orders, the receiver check, the shape-step plus `_update` check) are
   unchanged and will live in `GovernanceLib` and the regulated release's libraries. A token with none of the flags is fully permissionless. No kind of this release takes one: `NORMAL` and `WRAPPED` refuse
-  flags 5–9 with `FeatureNotBuilt`, the confidential kinds with `FeatureInvalidForKind`; that is the built state, not a permanent rule ([CTR-GOV-03](../decisions.md#ctr-gov-03--a-plain-transfer-stays-0-one-regulated-implementation-per-kind-never-per-feature), [CTR-GOV-17](../decisions.md#ctr-gov-17--regulated-confidential-kinds-the-rules)). The regulated implementations are SPECIFIED, not built.
+  flags 5–9 with `FeatureNotBuilt`, the confidential kinds with `FeatureInvalidForKind`; that is the built state, not a permanent rule ([CTR-GOV-03](../decisions.md#ctr-gov-03--a-plain-transfer-stays-0-one-regulated-implementation-per-kind-never-per-feature), [CTR-GOV-17](../decisions.md#ctr-gov-17--regulated-confidential-kinds-the-rules)). The regulated implementations are BUILT (kinds 8–13, `src/regulated/`; `test/as/`, `test/as/confidential/`).
 - Flags valid on confidential kinds: `PAYABLE`, `RESCUABLE`; `MINTABLE`/`BURNABLE` or `BURNER` (`NORMAL_ZETHER`, `NORMAL_PQZ`); `MINTABLE` as a hybrid, `RATE_ADJUSTABLE`/
   `WRAP_DISABLEABLE`, `SUPPLY_CAP_ADJUSTABLE` (`WRAPPED_ZETHER`, `WRAPPED_PQZ`) (each kind's `_validBits()`; bits 30, 31 BUILT, build 3zb + 3zc).
   On these kinds the `R_BURN` / `ZetherBurn` unshield is not a burn and is not gated by `BURNER` ([CTR-GOV-29](../decisions.md#CTR-GOV-29)).
 
 <a id="permissionless-vs-controlled"></a>
 
-| | No regulated flag | Any of flags 5–9 (a regulated implementation, not built) |
+| | No regulated flag | Any of flags 5–9 (a regulated implementation, kinds 8–13, BUILT) |
 |---|---|---|
 | Admin powers | None beyond the creation-time flags 1, 3, 4 (and `RESCUABLE`, which moves only what the token does not owe): no pause, blacklist, freeze, confiscation | The flags chosen at creation; a flag can only be disabled later (where not locked), never set; no regulated flag mints, changes a rate or touches the reserve |
 | Use | Loyalty, internal units, B2B settlement tokens, wrapped stablecoins | Central-bank digital currency, licensed stablecoins, digital securities and bonds, real-world-asset claims |

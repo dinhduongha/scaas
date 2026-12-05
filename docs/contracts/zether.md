@@ -294,7 +294,7 @@ for every Zether token. The escrow invariant (`underlying held ≥ totalSupply()
 funds — two direct calls, or one gasless `mtxBatch` of `mtxExecute(wrap)` and `mtxExecute(mtxShield)`; an EOA holding a
 SCaaS underlying wraps by signature (`mtxWrap`, [CTR-TOK-20](token-wrappers.md#CTR-TOK-20)), then funds. Without it, an
 EOA holding a SCaaS underlying could not shield at all (it cannot approve, [CTR-TOK-01](token-wrappers.md#CTR-TOK-01)).
-A UA shields from its UA balance through `uaExecute(mtxShield)` ([CTR-ZTH-51](#CTR-ZTH-51); the `mtxShield` part BUILT in UA-6 Task 4, the other self-calls SPECIFIED, UA-5c).
+A UA shields from its UA balance through `uaExecute(mtxShield)` ([CTR-ZTH-51](#CTR-ZTH-51); the `mtxShield` part BUILT in UA-6 Task 4, the other self-calls BUILT, UA-5c: `test/zether/ZetherUA5c.t.sol`).
 - **transfer:** the sender proves over `acc`. Effect:
 
 ```
@@ -1145,7 +1145,7 @@ empty under FULL or OPTIONAL and never set under NONE.
 <a id="threshold-auditor"></a>
 <a id="CTR-ZTH-41"></a>**CTR-ZTH-41** — **The auditor key should be a k-of-n threshold key** (owner), e.g. company, audit firm and regulator: `Y_a` stays one public key and `x_a` is split off chain by a DKG, so decrypting or an `AUDITOR` opening needs k parties (FULL and OPTIONAL tokens). No contract change; the prover/CLI protocol follows with [CTR-ZTH-29](#CTR-ZTH-29).
 
-**Change (owner 2026-11-17; SPECIFIED).** Re-sharing the threshold key off chain, `Y_a` unchanged, stays the way to change
+**Change (owner 2026-11-17; BUILT: [CTR-ZTH-95](#CTR-ZTH-95), `test/zether/ZetherAuditor.t.sol`).** Re-sharing the threshold key off chain, `Y_a` unchanged, stays the way to change
 the auditing parties without a new key. A new key is set on chain only under bit 32 `AUDITOR` ([CTR-ZTH-95](#CTR-ZTH-95));
 the "no setter" Change of the same day ([decisions.md](../decisions.md#ctr-zth-41--auditor-key-should-be-a-k-of-n-threshold-key)) is replaced.
 
@@ -1383,7 +1383,7 @@ holder that wants to destroy units unshields to itself and burns under the role 
 flags 5–9 (`FREEZE`, `FORCE`, `PAUSE`, `ALLOWLIST`, `DENYLIST`) are refused at creation (`FeatureInvalidForKind`; the token
 validates, not the factory) ([CTR-AS-17](asset-suite.md#CTR-AS-17)). This is the built state, not a permanent rule: the
 regulated confidential kinds (enum ids 10 `NORMAL_ZETHER_REGULATED`, 11 `WRAPPED_ZETHER_REGULATED`, off until published)
-follow [CTR-GOV-17](../decisions.md#ctr-gov-17--regulated-confidential-kinds-the-rules); SPECIFIED, not built.
+follow [CTR-GOV-17](../decisions.md#ctr-gov-17--regulated-confidential-kinds-the-rules); BUILT (`src/regulated/NormalZetherRegulatedToken.sol`, `WrappedZetherRegulatedToken.sol`; `test/as/confidential/Zether*.t.sol`).
 
 <a id="precompile-gas"></a>
 <a id="CTR-ZTH-15"></a>**CTR-ZTH-15** — **The verifier forwards `gas()` to the precompiles** (it does not pin the
