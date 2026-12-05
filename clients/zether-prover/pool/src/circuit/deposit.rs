@@ -28,6 +28,8 @@ pub enum Cheat {
     OtherP(Fr),
     /// The committed value is another than the `v` the leaf uses.
     CommittedValue(Fr),
+    /// The label the leaf is hashed from (the relation: the public `label`; Fable FZ-4).
+    LeafLabel(Fr),
 }
 
 fn constrain(

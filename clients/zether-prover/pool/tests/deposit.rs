@@ -3,7 +3,7 @@
 #![cfg(feature = "test-hooks")]
 
 use ark_bls12_381::{Bls12_381, Fr, G1Affine};
-use ark_ec::AffineRepr;
+use ark_ec::{AffineRepr, CurveGroup};
 use ark_ff::Zero;
 use jf_plonk::proof_system::{PlonkKzgSnark, UniversalSNARK};
 use jf_relation::{Arithmetization, Circuit, PlonkCircuit};
@@ -125,9 +125,38 @@ fn committed_circuit_refused() {
     assert!(verify(&vk, &[Fr::from(3u64), Fr::from(12u64)], &[], &p));
 }
 
-/// A-12: one gate on zero wires keeps every selector commitment live.
+/// The leaf's `label` is not the public `label` (every other constraint met; Fable FZ-4): a deposit would credit a
+/// note under another label than the one its association set records.
 #[test]
-fn every_selector_live() {
+fn cheat_dep_label() {
+    let (pk, vk) = keys();
+    let (mut pub_, wit) = example();
+    let other = pub_.label + Fr::from(1u64);
+    pub_.leaf = leaf(wit.v, other, wit.p);
+    let (c, cm) = deposit::build_cheat(&pub_, wit, Cheat::LeafLabel(other)).unwrap();
+    assert!(!proves(&c, cm, &pk, &vk));
+}
+
+/// ZAP-70 (Codex W-8, X-3, controller calls 23, 204): the verifier binds the external `cCp`. An honest deposit proof
+/// is accepted with its own `cCp` and refused when only the supplied `cCp` is another valid point.
+#[test]
+fn cp_point_bound() {
+    let (pk, vk) = keys();
+    let (pub_, wit) = example();
+    let (c, cm) = deposit::build(&pub_, Some(wit)).unwrap();
+    let (p, o) = prove_committed(&pk, &c, &[cm]).unwrap();
+    let pi = c.public_input().unwrap();
+    assert!(
+        verify(&vk, &pi, &[o[0].ccp], &p),
+        "honest deposit proof refused"
+    );
+    let other = (o[0].ccp + G1Affine::generator()).into_affine();
+    assert!(!verify(&vk, &pi, &[other], &p), "another cCp accepted");
+}
+
+/// A-12 (Fable FZ-9): one gate on zero wires keeps every selector commitment live (Task 14 runs it over every key).
+#[test]
+fn selector_commitments_live() {
     let (_, vk) = keys();
     for (i, q) in vk.selector_comms.iter().enumerate() {
         assert_ne!(*q, G1Affine::zero(), "selector {i} is the identity");

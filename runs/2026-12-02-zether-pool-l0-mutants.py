@@ -230,8 +230,38 @@ TASKS = {
         (
             "dep-drop-selector-gate",
             [(DEP, "    gadgets::selector_exercise(&mut c)?;\n", "")],
-            f"{R_POOL} --test deposit every_selector_live",
+            f"{R_POOL} --test deposit selector_commitments_live",
             "is the identity",
+        ),
+        (
+            # the leaf's label a free wire, not the public label (Fable FZ-4)
+            "dep-free-label",
+            [
+                (
+                    DEP,
+                    "    let cm = gadgets::leaf(&mut c, &mut h, v, label, p)?;\n",
+                    "    let ll = c.create_variable(match cheat {\n        Some(Cheat::LeafLabel(x)) => x,\n"
+                    "        _ => pub_.label,\n    })?;\n    let cm = gadgets::leaf(&mut c, &mut h, v, ll, p)?;\n",
+                )
+            ],
+            f"{R_POOL} --test deposit cheat_dep_label",
+            "cheat_dep_label",
+        ),
+        (
+            # the reference verifier alone does not absorb the external cCp before beta: its challenges leave the
+            # prover's and cp_point_bound's accepting half fails (the honest proof refused). This verifier-side kill is
+            # the intended one (controller call 23): the refusing half does not depend on the absorb (condition 1's
+            # batch term refuses a changed cCp); condition 3 is tested by cp_absorbed_before_beta / cp-absorb-after-beta.
+            "plonk-skip-cp-absorb",
+            [
+                (
+                    f"{PLONK}/verifier.rs",
+                    "    ccp.iter().for_each(|c| t.g1(c));\n    let beta = t.challenge();\n",
+                    "    let beta = t.challenge();\n",
+                )
+            ],
+            f"{R_POOL} --test deposit cp_point_bound",
+            "honest deposit proof refused",
         ),
     ],
     "8": [
