@@ -2068,6 +2068,21 @@ them. Its limits: no new body module and no contract over its size-gate line; if
 go to the owner and nothing is chosen. [CTR-TOK-30](contracts/token-wrappers.md#CTR-TOK-30) is unchanged: the pool's
 bodies are in linked libraries (PQP-4), so a row's own code is a thin body in either place.
 
+Change (controller, 2026-12-06, the adjudicated Codex pass on the two pool L2 plans, A-18 / B-15; owner: no, the owner
+may override; status: SPECIFIED, nothing built): **the delivery record's third member is `sealedNote`** (old:
+`sealed`), in `PqzPoolDelivery` (PQP-81, PQP-109's `D`) and `ZetherPoolDelivery` (ZAP-55). `sealed` is a reserved word
+of Solidity (solc 0.8.38: "Expected identifier but got reserved keyword 'sealed'"), so the struct as specified did
+not compile. One name in every layer (type string, Solidity, ABI, node JSON, vectors), under the explicit-parameters
+rule, rather than a Solidity-only name beside the typed-data one. **Typehashes that move** (PQZ; each is `keccak256`
+of a type string that names `D`, and none was pinned or built: no pool vector exists in `dev` or on either L0 build
+branch): `PqzPoolDelivery` itself (old `PqzPoolDelivery(uint8 kemScheme,bytes kemCt,bytes sealed,bytes creatorMemo)`,
+new `PqzPoolDelivery(uint8 kemScheme,bytes kemCt,bytes sealedNote,bytes creatorMemo)`), `UAPqzPoolDepositHidden`,
+`PqzPoolPublicDeposit`, `PqzPoolWithdraw`, `PqzPoolWithdrawHidden`, `PqzPoolWithdrawStepA`, and with them every `ctx`
+word and signed digest of those structs. Unmoved: the structs that do not name `D` (`PqzPoolRagequit`,
+`PqzPoolRagequitAuth`, `PqzPoolAspRoot`, `PqzPoolNoteIn`, `PqzPoolWithdrawStepB`, `PqzPoolLinkOpen`), step 1's folded
+`memoHash` and the Zether `deliveryHash` (both over `abi.encode(delivery)`, which carries no member name), every
+length (`|sealedNote|` 133 B, Zether 93 B) and every Zether typehash.
+
 <a id="ARCH-POS-32"></a>
 ### ARCH-POS-32 — A round's end-of-round full matrix runs on CI by manual dispatch; the machine runs only what CI lacks
 - old: — · status: current · owner: yes · date: 2026-11-29 · normative: decisions.md#ARCH-POS-32 · superseded-by: —
