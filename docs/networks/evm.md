@@ -377,6 +377,13 @@ precompiles before a release is PLANNED (with `forkcheck.py`'s checks).
 **Change (owner 2026-12-05; SPECIFIED):** Hedera has no exception: HSCS has no EIP-2537, so Hedera is not a deployment
 target, like every other EVM chain without it ([networks/hedera.md](hedera.md)).
 
+**Change (owner 2026-12-05; SPECIFIED):** every EVM chain that runs these contracts has the standard precompiles `0x01`–`0x08` (`ecrecover`,
+SHA-256, RIPEMD-160, identity, MODEXP, bn254 add, mul and pairing), which the required Glamsterdam fork carries, as
+well as EIP-2537; a chain without them is not a deployment target, and no software path is built for them
+([ARCH-POS-18](../decisions.md#ARCH-POS-18) is met by the requirement, as for EIP-2537). P256VERIFY (`0x100`) stays optional: a
+software verifier exists. The deploy probes (`bn254G2` and the BLS12-381 probe of `script/UAPrecompileProbe.sol`) stay
+as safety checks.
+
 <a id="NET-EVM-18"></a>**NET-EVM-18** — **On a chain without the Amsterdam fork a contract deploys only when its `amsterdam`
 build fits that chain** (owner 2026-11-21, ARCH-POS-19 Q1, per contract; the five conditions a controller call of
 [ARCH-POS-20](../decisions.md#ARCH-POS-20) C5, revised after the review; the five checks **BUILT** on branch `chains-arweave`
