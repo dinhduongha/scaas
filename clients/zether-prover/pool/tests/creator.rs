@@ -118,12 +118,17 @@ fn case(passed: Fr, x: Fr, leaf_passed: Fr) -> (WithdrawPublic, WithdrawWit, Che
     let pub_ = WithdrawPublic {
         root: t.root(),
         nf: nf_creator(s.rho, 2, pool_id),
-        change_leaf: leaf_f(Fr::from(v - w - fee), s.label, pair_t(passed + x, owner2, rho2)),
+        change_leaf: leaf_f(
+            Fr::from(v - w - fee),
+            s.label,
+            pair_t(passed + x, owner2, rho2),
+        ),
         w: Fr::from(w),
         fee: Fr::from(fee),
         ctx: Fr::from(0xc0_7e47u64),
         pool_id,
         asp_root: at.root(),
+        ..WithdrawPublic::default()
     };
     let cheat = Cheat {
         passed: Some(passed),
@@ -190,7 +195,11 @@ fn cheat_x_times_passed() {
 fn cheat_rho_next() {
     let (mut pub_, wit, cheat) = case(f(1), f(0), f(1));
     let s = secrets();
-    pub_.change_leaf = leaf_f(Fr::from(385u64), s.label, pair_t(f(1), owner(s.nk), s.rho2_free));
+    pub_.change_leaf = leaf_f(
+        Fr::from(385u64),
+        s.label,
+        pair_t(f(1), owner(s.nk), s.rho2_free),
+    );
     assert!(refused(C4, (pub_, wit, cheat)));
 }
 

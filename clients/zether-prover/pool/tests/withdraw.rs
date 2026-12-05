@@ -84,6 +84,7 @@ fn example() -> (WithdrawPublic, WithdrawWit) {
         ctx: Fr::from(0xc0_7e47u64),
         pool_id,
         asp_root: at.root(),
+        ..WithdrawPublic::default()
     };
     (pub_, wit)
 }

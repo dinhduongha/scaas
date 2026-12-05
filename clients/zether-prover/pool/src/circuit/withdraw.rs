@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! ZAP-30: the withdraw circuits (the spike's relation, review fixes included, plus `poolId` and association). Built
-//! here: public amount, `LINEAGE` and `CREATOR` (ZAP-33), with and without association (circuits 0, 2, 4, 6); the hidden
-//! amount (ZAP-64) and the auditor link come with their task and are refused until then.
+//! ZAP-30: the withdraw circuits (the spike's relation, review fixes included, plus `poolId` and association), all 16
+//! variants of ZAP-9: `LINEAGE` or `CREATOR` (ZAP-33), public or hidden amount (ZAP-64), with or without association
+//! and the auditor link's committed `label` (ZAP-40).
 //!
 //! Public, in this order: `root, nf, changeLeaf, w, fee, ctx, poolId`, then `aspRoot` with association. Witness: `v,
 //! label, nk, ρ, ρ′`, the path and its bits, with association the association path. Constraints: `a = hash2(OWNER, nk,
@@ -17,11 +17,16 @@
 //! `changeLeaf = leaf(change, label, hash2(T(passed2), owner2, ρ′))`. Of the four flag constraints any three imply the
 //! fourth (`passed2 = passed + x`: two bits with `x·passed = 0` sum to a bit; a bit sum of two bits has a zero product;
 //! with `x·passed = 0` and `passed2` a bit, `x = 1` forces `passed = 0` and `x = 0` gives `passed = passed2`, and
-//! symmetrically for `x`); the spec keeps all four (F-4, Z-3). UNAUDITED.
+//! symmetrically for `x`); the spec keeps all four (F-4, Z-3).
+//!
+//! Hidden amount (ZAP-64): `wMemo` in `w`'s public place, `w` a witness, still in `[0, 2^64)`, and `wMemo = w +
+//! hash2(WMEMO, nsec, changeLeaf)` with `nsec` the nullifier's secret (`nk`, or `ρ` under `CREATOR`) and the public
+//! `changeLeaf`. Committed values (ZAP-38, controller call 10), their committing gates placed last in this order: `w`
+//! (hidden; role 2), then `label` (the auditor link; role 3). UNAUDITED.
 
 use super::gadgets::{self, Poseidon};
 use super::CircuitId;
-use crate::plonk::cp::Committed;
+use crate::plonk::cp::{committing_gate, Committed};
 use crate::poseidon::tag;
 use crate::tree::DEPTH;
 use ark_bls12_381::Fr;
@@ -53,7 +58,10 @@ pub struct WithdrawPublic {
     pub root: Fr,
     pub nf: Fr,
     pub change_leaf: Fr,
+    /// The public amount (public-amount variants).
     pub w: Fr,
+    /// `wMemo = w + hash2(WMEMO, nsec, changeLeaf)` (hidden variants, in `w`'s place).
+    pub wmemo: Fr,
     pub fee: Fr,
     pub ctx: Fr,
     pub pool_id: Fr,
@@ -68,7 +76,7 @@ impl WithdrawPublic {
             self.root,
             self.nf,
             self.change_leaf,
-            self.w,
+            if v.hidden { self.wmemo } else { self.w },
             self.fee,
             self.ctx,
             self.pool_id,
@@ -83,6 +91,8 @@ impl WithdrawPublic {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct WithdrawWit {
     pub v: u64,
+    /// Hidden variants: the amount `w` (committed, role 2).
+    pub w: u64,
     pub label: Fr,
     pub nk: Fr,
     pub rho: Fr,
@@ -124,6 +134,16 @@ pub struct Cheat {
     pub x: Option<Fr>,
     /// `CREATOR`: the flag the note's tag is computed from (the relation: the `passed` wire).
     pub tag_passed: Option<Fr>,
+    /// Hidden: the `w` wire's value (the relation: `< 2^64`).
+    pub w: Option<Fr>,
+    /// Hidden: the secret `wMemo`'s mask is keyed by (the relation: the nullifier's secret).
+    pub wmemo_nsec: Option<Fr>,
+    /// Hidden: the change leaf `wMemo`'s mask is keyed by (the relation: the public `changeLeaf`).
+    pub wmemo_leaf: Option<Fr>,
+    /// Hidden: the committed `w` (the relation: the `w` wire's value).
+    pub committed_w: Option<Fr>,
+    /// Link: the committed `label` (the relation: the `label` wire's value).
+    pub committed_label: Option<Fr>,
 }
 
 fn bits_of(index: u32) -> [Fr; DEPTH] {
@@ -136,35 +156,27 @@ fn constrain(
     wit: &WithdrawWit,
     cheat: &Cheat,
 ) -> Result<(PlonkCircuit<Fr>, Vec<Committed>), CircuitError> {
-    if var.hidden || var.link {
-        return Err(CircuitError::ParameterError(format!(
-            "withdraw variant {} is not built yet",
-            var.id().id()
-        )));
-    }
     let mut c = PlonkCircuit::<Fr>::new_turbo_plonk();
-    let [root, nf, change_leaf, w, fee, _ctx, pool_id] = [
-        pub_.root,
-        pub_.nf,
-        pub_.change_leaf,
-        pub_.w,
-        pub_.fee,
-        pub_.ctx,
-        pub_.pool_id,
-    ]
-    .map(|x| c.create_public_variable(x));
-    let (root, nf, change_leaf, w, fee, pool_id) = (root?, nf?, change_leaf?, w?, fee?, pool_id?);
-    _ctx?;
-    let asp_root = if var.association {
-        Some(c.create_public_variable(pub_.asp_root)?)
-    } else {
-        None
-    };
+    // ZAP-30 / ZAP-64's order: `root, nf, changeLeaf, w` (or `wMemo`), `fee, ctx, poolId`, then `aspRoot`
+    let pv = pub_
+        .inputs(var)
+        .into_iter()
+        .map(|x| c.create_public_variable(x))
+        .collect::<Result<Vec<_>, _>>()?;
+    let (root, nf, change_leaf, w_or_memo, fee, pool_id) =
+        (pv[0], pv[1], pv[2], pv[3], pv[4], pv[6]);
+    let asp_root = var.association.then(|| pv[7]);
 
     let v = c.create_variable(Fr::from(wit.v))?;
     let label = c.create_variable(wit.label)?;
     let nk = c.create_variable(wit.nk)?;
     let rho = c.create_variable(wit.rho)?;
+    let w_value = cheat.w.unwrap_or(Fr::from(wit.w));
+    let w = if var.hidden {
+        c.create_variable(w_value)?
+    } else {
+        w_or_memo
+    };
     let mut h = Poseidon::default();
     let zero = c.zero();
 
@@ -222,6 +234,11 @@ fn constrain(
     };
     let cl = gadgets::leaf(&mut c, &mut h, change, label, p2)?;
     c.enforce_equal(cl, change_leaf)?;
+    if var.hidden {
+        let mask = h.hash2(&mut c, tag::WMEMO, nsec, change_leaf)?;
+        let memo = c.add(w, mask)?;
+        c.enforce_equal(memo, w_or_memo)?;
+    }
 
     if let Some(asp_root) = asp_root {
         let al = h.hash2(&mut c, tag::ASSOC, label, zero)?;
@@ -230,11 +247,31 @@ fn constrain(
         c.enforce_equal(atop, asp_root)?;
     }
     gadgets::selector_exercise(&mut c)?;
-    Ok((c, Vec::new()))
+
+    let mut committed = Vec::new();
+    if var.hidden {
+        let value = cheat.committed_w.unwrap_or(w_value);
+        let row = committing_gate(&mut c, w)?;
+        committed.push(Committed {
+            value,
+            row,
+            role: 2,
+        });
+    }
+    if var.link {
+        let value = cheat.committed_label.unwrap_or(wit.label);
+        let row = committing_gate(&mut c, label)?;
+        committed.push(Committed {
+            value,
+            row,
+            role: 3,
+        });
+    }
+    Ok((c, committed))
 }
 
-/// The finalized withdraw circuit of `var` and its committed values (none for the public-amount variants without the
-/// auditor link); `None` builds the key generator's witness-free circuit.
+/// The finalized withdraw circuit of `var` and its committed values (`w` when hidden, then `label` with the auditor
+/// link; none for the public-amount variants without it); `None` builds the key generator's witness-free circuit.
 pub fn build(
     var: Variant,
     pub_: &WithdrawPublic,
