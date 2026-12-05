@@ -254,9 +254,13 @@ fn checked(
             .and_then(Value::as_str)
             .map(str::to_ascii_lowercase)
     };
+    // a number, a decimal string or a `0x` quantity (core-l0 cx G-3: the reference verifier's `uint256 chainId` is `"0x7a69"`)
     let num = |k: &str| match v.get(k)? {
         Value::Number(n) => n.as_u64(),
-        Value::String(s) => s.parse().ok(),
+        Value::String(s) => match s.strip_prefix("0x") {
+            Some(h) => u64::from_str_radix(h, 16).ok(),
+            None => s.parse().ok(),
+        },
         _ => None,
     };
     let fields = [
@@ -274,6 +278,10 @@ fn checked(
     {
         return None;
     }
+    // the verdict as the SDK attaches it: `chainId` the checked number, whatever form the verifier gave it (cx G-3)
+    let mut v = v.clone();
+    v.as_object_mut()?.insert("chainId".into(), json!(chain_id));
+    let v = &v;
     // the signer: a single derived key, the token's verifier, by its registry record at the same block
     let (key_data, sig) = (
         unhex(&str_of(s, "keyData")?).ok()?,

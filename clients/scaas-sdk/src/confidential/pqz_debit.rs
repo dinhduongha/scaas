@@ -557,7 +557,12 @@ impl super::Confidential {
                     .map(|row| row.entry)
                     .ok_or(SdkError::Internal)?;
                 vop.insert("entry".into(), json!(entry));
-                vop.insert("args".into(), Value::Object(args.clone()));
+                // core-l0 cx G-3 (VS-20): the verifier decodes `p` and `keyVersion` (`uint64`) from JSON numbers; the node
+                // job below keeps its decimal strings
+                let mut vargs = args.clone();
+                vargs.insert("p".into(), json!(p));
+                vargs.insert("keyVersion".into(), json!(d.key_version));
+                vop.insert("args".into(), Value::Object(vargs));
                 message.insert("from".into(), json!(hex(&ua)));
                 message.insert("args".into(), Value::Object(args));
                 message.insert("proof".into(), json!(proof));

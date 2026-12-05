@@ -2707,6 +2707,45 @@ async fn hand_off_of_a_confidential_debit_refused() {
     }
 }
 
+/// core-l0 cx G-3 (+ E-2, E-3; VS-20 is the wire): the verdict request's `op.args` as the reference verifier decodes them
+/// (`scaas-pqz-verifier` abi.rs: `uint64 p`, `uint64 keyVersion` from JSON numbers, its own anvil test sends `"p": 0,
+/// "keyVersion": 0`); the node job keeps its decimal strings. The verifier's answer carries `chainId` as its `uint256`'s
+/// serde form, a `0x` quantity (`"0x7a69"`): checked and attached as the chain's id.
+#[tokio::test(flavor = "multi_thread")]
+async fn verdict_wire_as_the_verifier_reads_it() {
+    let (s, seed, c, a, _, _) = debit_setup(true).await;
+    let p = debit(&s, &seed, &a, 1, "100").await.unwrap();
+    let q = s
+        .op()
+        .quote(p.clone(), scaas_sdk::op::SubmitPath::Gateway)
+        .await
+        .unwrap();
+    s.op().submit(p, q).await.unwrap();
+    assert!(until(&c, |c| c.bodies.len() == 1).await, "sent");
+    let (req, job) = {
+        let cc = c.lock().unwrap();
+        (cc.verdict_bodies[0].clone(), cc.bodies[0].clone())
+    };
+    let req: Value = serde_json::from_str(&req).unwrap();
+    let job: Value = serde_json::from_str(&job).unwrap();
+    for k in ["p", "keyVersion"] {
+        assert!(
+            req["op"]["args"][k].is_u64(),
+            "the request's {k}: {}",
+            req["op"]["args"][k]
+        );
+        let j = &job["op"]["args"]["args"][k];
+        assert!(j.is_string(), "the job's {k}: {j}");
+    }
+    // the verifier's `chainId` form
+    let (s, c, psid) = verdict_setup(None, scaas_rpc::Policy::Failover).await;
+    let mut a = answer(&verdict_of(&psid), 7);
+    a["pqzVerdict"]["chainId"] = serde_json::json!(format!("{CHAIN_ID:#x}"));
+    c.lock().unwrap().verdict = Some((200, a));
+    let v = s.confidential().request_verdict(vreq()).await.unwrap();
+    assert_eq!(v["pqzVerdict"]["chainId"], serde_json::json!(CHAIN_ID));
+}
+
 /// XPQZ2-2: an `OFFCHAIN` token of the shared scope (`pqzOwnKey` 0) or with the opening flag is the `pqz3k` handles'
 /// (`PqzOpeningUnsupported`), as the split id is; control: the token's own scope prepares.
 #[tokio::test(flavor = "multi_thread")]
