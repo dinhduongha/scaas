@@ -1,5 +1,8 @@
-# 8 mutants at commit ae5dd3b19 (name | outcome | test)
+# 8 mutants at commit 201df57e7 (name | outcome | test)
+w-drop-ak | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ../../../scripts/capped cargo test --locked --offline --release -j2 --features test-hooks --test withdraw cheat_ak
+w-drop-ivk | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ../../../scripts/capped cargo test --locked --offline --release -j2 --features test-hooks --test withdraw cheat_ivk
 w-drop-owner | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ../../../scripts/capped cargo test --locked --offline --release -j2 --features test-hooks --test withdraw cheat_owner
+w-drop-nf-nk | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ../../../scripts/capped cargo test --locked --offline --release -j2 --features test-hooks --test withdraw cheat_nf_nk
 w-drop-bitcheck | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ../../../scripts/capped cargo test --locked --offline --release -j2 --features test-hooks --test withdraw cheat_path_bit_two
 w-drop-index-pack | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ../../../scripts/capped cargo test --locked --offline --release -j2 --features test-hooks --test withdraw cheat_index_free
 w-drop-poolid | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ../../../scripts/capped cargo test --locked --offline --release -j2 --features test-hooks --test withdraw cheat_nf_no_pool_id
@@ -7,4 +10,10 @@ w-drop-range-change | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ../../../script
 w-drop-fee | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ../../../scripts/capped cargo test --locked --offline --release -j2 --features test-hooks --test withdraw cheat_fee_not_in_change
 w-drop-change-owner | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ../../../scripts/capped cargo test --locked --offline --release -j2 --features test-hooks --test withdraw cheat_change_owner
 w-drop-assoc-label | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ../../../scripts/capped cargo test --locked --offline --release -j2 --features test-hooks --test withdraw cheat_assoc_label
-8 mutants, 8 killed, 0 survived (0 killed elsewhere), 0 not loaded
+w-drop-root | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ../../../scripts/capped cargo test --locked --offline --release -j2 --features test-hooks --test withdraw cheat_root
+w-drop-assoc-root | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ../../../scripts/capped cargo test --locked --offline --release -j2 --features test-hooks --test withdraw cheat_assoc_root
+w-free-change-value | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ../../../scripts/capped cargo test --locked --offline --release -j2 --features test-hooks --test withdraw cheat_change_value
+w-free-change-label | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ../../../scripts/capped cargo test --locked --offline --release -j2 --features test-hooks --test withdraw cheat_change_label
+w-free-note-v | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ../../../scripts/capped cargo test --locked --offline --release -j2 --features test-hooks --test withdraw cheat_note_v
+w-drop-range-fee | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ../../../scripts/capped cargo test --locked --offline --release -j2 --features test-hooks --test withdraw cheat_fee_range
+17 mutants, 17 killed, 0 survived (0 killed elsewhere), 0 not loaded
