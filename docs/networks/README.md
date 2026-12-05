@@ -26,31 +26,17 @@ specified in detail).
 
 ## <a id="families-and-chains"></a>1. Families and chains
 
-The family taxonomy is an owner decision: EVM (Hedera is an EVM chain with its own page; tier 3), Cosmos (CosmWasm), Soroban
-(Stellar and Pi Network), Move (Sui and Aptos), GRAM (formerly TON), Solana, NEAR (owner 2026-10-17; built on branch `near-algorand`, [near.md](near.md)), Algorand (owner
-2026-10-17; built on the same branch, [algorand.md](algorand.md)). Specified, no code yet: the Internet Computer (ICP; owner 2026-12-03: the UA base and the token family first, [icp.md](icp.md)). Planned: TRON as an EVM chain profile (Base is already a draft EVM chain profile). EVM chains come in three tiers, each chain classified once in
-[evm.md](evm.md#NET-EVM-20) ([NET-EVM-20](evm.md#NET-EVM-20)): **tier 1, supports Glamsterdam (the SCaaS testnet, Sepolia)**;
-tier 2, deployable once the chain raises its code size (Ethereum mainnet, Polygon PoS, BNB Smart Chain, Avalanche C-Chain, …);
-*tier 3, not yet eligible (Hedera among them)*.
+The family taxonomy is an owner decision. **EVM** ([§1.1](#families-evm)): every chain with an Ethereum-compatible EVM, by chain
+profile; Hedera is an EVM chain with its own page. **Non-EVM** ([§1.2](#families-non-evm)): Cosmos (CosmWasm), Soroban (Stellar
+and Pi Network), Move (Sui and Aptos), GRAM (formerly TON), Solana, NEAR (owner 2026-10-17; built on branch `near-algorand`,
+[near.md](near.md)), Algorand (owner 2026-10-17; built on the same branch, [algorand.md](algorand.md)). Specified, no code yet:
+the Internet Computer (ICP; owner 2026-12-03: the UA base and the token family first, [icp.md](icp.md)). Planned: TRON (TVM) as its own
+non-EVM family (owner 2026-12-05): it runs Solidity on the TVM, which is not the EVM. New, owner 2026-12-05, not surveyed: Monad and Sei (EVM). Every family aims at Zether, the PQ kinds, PQZ and both anonymity pools; a survey per family decides what
+fits (owner 2026-12-05).
 
-Pay-meta ([CTR-MTX-26](../contracts/metatx.md#CTR-MTX-26)) and the relay fee ([CTR-MTX-27](../contracts/metatx.md#CTR-MTX-27)) are built on the EVM, Hedera, Soroban, Solana, Cosmos, Sui, Aptos and GRAM families (see each family's "Pay-meta and relay fee" section). NEAR carries the same two rules from its first build (wrappers and an escrow router, [near.md](near.md#paymeta-relayfee)); so does Algorand (one atomic group with an executor LogicSig, [algorand.md](algorand.md#paymeta-relayfee)). Work item owner 2026-10-27, spec approved 2026-10-28, branch `near-algorand`. The picture below predates the two.
+Pay-meta ([CTR-MTX-26](../contracts/metatx.md#CTR-MTX-26)) and the relay fee ([CTR-MTX-27](../contracts/metatx.md#CTR-MTX-27)) are built on the EVM, Hedera, Soroban, Solana, Cosmos, Sui, Aptos and GRAM families (see each family's "Pay-meta and relay fee" section). NEAR carries the same two rules from its first build (wrappers and an escrow router, [near.md](near.md#paymeta-relayfee)); so does Algorand (one atomic group with an executor LogicSig, [algorand.md](algorand.md#paymeta-relayfee)). Work item owner 2026-10-27, spec approved 2026-10-28, branch `near-algorand`.
 
-<p align="center"><img src="../assets/chain-families.svg" width="860" alt="Chain families: EVM in three tiers, with the SCaaS testnet (tier 1, built, first target) and anvil 31337 (built, dev only), Hedera 295 to 298 (tier 3, not yet eligible: code built behind IS_HEDERA, nothing deployed, own page), BNB Smart Chain 56 and Polygon PoS 137 (tier 2), Gnosis 100, Celo 42220 and Base 8453 (tier 3), all seeded as draft until the operator gate passes; Cosmos (CosmWasm), Soroban (Stellar, Pi Network; not on the mesh), Move (Sui, Aptos), GRAM (built, blocked for every path but the ERP pull path until the forward-TON cap lands) and Solana, all built. Planned, no code yet: TRON (an EVM chain profile on TVM), NEAR and Algorand. GRAM is the former TON."></p>
-
-| Family | Chains | Meta-tx mechanism | Subject signature | Relayer lane key | Mesh v1 | Status |
-|---|---|---|---|---|---|---|
-| EVM | **SCaaS testnet**, **Sepolia**; the public chain profiles by tier ([NET-EVM-20](evm.md#NET-EVM-20)); anvil 31337 | contract-level EIP-712 (`ERC20MetaTx`) | ECDSA secp256k1 (EOA) / ERC-1271 (`SmartKeyAccount`: P-256 WebAuthn, secp256k1) | secp256k1 `m/44'/60'/0'/0/i` | yes | BUILT |
-| *Hedera* | 295 / 296 / 297 / 298 | the same Solidity on HSCS through a JSON-RPC relay | ECDSA (EVM alias) or ED25519 through HIP-632 `isAuthorizedRaw` | secp256k1 `m/44'/3030'/0'/0/i` | yes (family `hedera`) | code BUILT; *tier 3, not yet eligible*: nothing deployed ([hedera.md](hedera.md)) |
-| Cosmos | CosmWasm chains (`cosmos:<chain-id>`) | contract-level `Relay{payload, auth}` | ADR-036 secp256k1 (Keplr/Leap `signArbitrary`) / WebAuthn P-256 | secp256k1 `m/44'/118'/0'/0/i` | yes | BUILT |
-| Soroban | Stellar (`pubnet`, `testnet`, `standalone`), Pi Network (`pi-mainnet`, `pi-testnet`) | native Soroban authorization (`SorobanAddressCredentials`, nonce + ledger expiry) | ed25519 (Freighter `signAuthEntry`) / custom account `__check_auth` with `secp256r1_verify` | ed25519 `m/44'/148'/i'`; Pi `m/44'/314159'/i'` | **no** | BUILT |
-| Move — Aptos | 1 / 2 / 4 | contract-level, one `Account` object per owner, lanes inside | ed25519 (Wallet Standard `signMessage`) / WebAuthn P-256 (pure-Move verifier) | ed25519 `m/44'/637'/i'/0'/0'` | yes | BUILT |
-| Move — Sui | mainnet / testnet / devnet / localnet | contract-level, shared `Account<T>` per subject, lanes inside | ed25519 / secp256k1 / secp256r1 / passkey (`signPersonalMessage`) | ed25519 `m/44'/784'/i'/0'/0'` | yes | BUILT |
-| GRAM | -239 / -3 | custom jetton wallet verifies `SignedOp` | TON Connect `signData` (cell) / passkey | ed25519 `m/44'/607'/i'` (W5R1 lane wallets) | yes (`pay`) | BUILT; **blocked** for every path except the transitional ERP pull path until the forward-TON cap lands ([NET-TON-14](ton.md#NET-TON-14)) |
-| Solana | `solana:<genesis hash>` | program-level, `SmartKeyAccount` PDA + `LanePda` | raw ed25519 / off-chain message / passkey, verified through the precompile instruction | ed25519 `m/44'/501'/i'/0'` | yes (`pay`) | BUILT |
-| EVM — TRON (planned) | TRON mainnet / Nile / Shasta | the EVM contracts on TRON's TVM (Solidity; TIP-712 typed data) | ECDSA secp256k1 | secp256k1 `m/44'/195'/0'/0/i` | — | PLANNED: energy / bandwidth fees, base58 addresses, TRC-20 |
-| NEAR | `near:<genesis hash, base58>` (near-sandbox built; testnet / mainnet not deployed) | contract-level `MetaOp` v1 in Borsh, verified by the NEP-141 token against SCaaS key records ([near.md](near.md)) | ed25519 (NEP-413 `signMessage`) / secp256k1 / WebAuthn P-256 (in wasm) / msig; never a NEAR access key; a mandate's delegate is a `Holder` | ed25519 `m/44'/397'/0'/0'/i'` (implicit account) | no (job API only) | BUILT (branch `near-algorand`) |
-| Algorand | `algorand:<genesis hash, base64>` (localnet built; testnet / mainnet not deployed) | app-level `MetaOp` v1 in ARC-4, ARC-200 token in boxes, one shared `account` app ([algorand.md](algorand.md)) | ed25519 (`"MX"` sign-bytes, current authority) / secp256k1 / WebAuthn P-256 / msig | ed25519 `m/44'/283'/0'/0'/i'` | no (job API only) | BUILT (branch `near-algorand`) |
-| ICP | `icp-mainnet`, `icp-local` (PocketIC); ICP has no public test network | contract-level `MetaTransfer` in a fixed layout, verified by the token canister through the `ua_registry` canister ([icp.md](icp.md)) | every derived UA kind, verified in wasm; a native principal only as the caller of a direct entry | ed25519 `m/44'/223'/0'/0'/i'` (a principal; it pays cycles credit, no coin) | no (job API only) | SPECIFIED; nothing built ([NET-ICP-01](icp.md#NET-ICP-01)) |
+<p align="center"><img src="../assets/chain-families.svg" width="860" alt="Chain families in two groups, as in networks/README.md section 1. EVM, by tier (NET-EVM-20; public chain profiles seeded draft). Tier 1, supports Glamsterdam: the SCaaS testnet 22779 (built, first target) and Sepolia 11155111. Tier 2, deploys once the chain raises its code size: Ethereum 1, BNB Smart Chain 56, Polygon PoS 137, Avalanche C-Chain 43114, Linea 59144 and Linea Sepolia 59141, Moonbeam 1284 and Moonbase Alpha 1287, Base Sepolia 84532, and Hoodi (Glamsterdam upgrade 2026-12-15, owner 2026-12-05). Tier 3, not yet eligible: Fuji 43113, Amoy 80002, BSC testnet 97, Polkadot Hub's EVM side 420420419 and Paseo 420420417, Base 8453, Celo 42220 and Celo Sepolia, OP Mainnet 10 and OP Sepolia, Arbitrum One 42161 and Arbitrum Sepolia, Gnosis 100 and Chiado, opBNB 204 and its testnet; and Hedera 295 to 298, drawn apart: not a deployment target while HSCS lacks EIP-2537 (owner 2026-12-05), code built behind IS_HEDERA, nothing deployed. Anvil 31337: built, dev only, no tier. Not yet in a tier: Monad and Sei, planned and not surveyed; Sei's CosmWasm side is linked to the Cosmos family. Non-EVM, one card per family: Soroban (Stellar, Pi Network; not on the mesh), Move (Aptos, Sui), Solana and Cosmos (CosmWasm) built; GRAM (former TON) built but blocked except the ERP pull path; NEAR and Algorand built on branch near-algorand; ICP specified; TRON (TVM) and Polkadot's Substrate side (DOT balance read only) planned. A legend gives the status marks and the three tiers."></p>
 
 What each chain supports today, one row per chain (contract, node relay and index, `ua-rs` signing, `scaas-rpc` read and write,
 SDK, Zether, PQ, PQZ), against the owner's done rule of 2026-11-21: [chain-support.md](chain-support.md).
@@ -63,6 +49,53 @@ Lane keys come from one 24-word BIP-39 mnemonic or a raw private key per lane (P
 ([NODE-LANE-08](../node/submit-lanes.md#NODE-LANE-08)); `scaas-node addresses` prints every lane address to fund.
 Soroban is not on the mesh: its replay protection is the host's per-entry auth nonce, so peers have no readable
 per-subject sequential nonce ([NODE-MESH-07](../node/mesh.md#NODE-MESH-07); owner: job API only).
+
+### <a id="families-evm"></a>1.1 EVM
+
+Every EVM chain runs the same contracts, the same way: a contract-level EIP-712 meta operation (`ERC20MetaTx`); the subject
+signs with ECDSA secp256k1 (EOA) or through ERC-1271 (`SmartKeyAccount`: P-256 WebAuthn, secp256k1); the relayer lane key is
+secp256k1 `m/44'/60'/0'/0/i`; mesh v1 yes. Contracts, relay and index are BUILT for every chain profile
+([chain-support.md](chain-support.md)). Exceptions are named in the Notes. **Tier** per [NET-EVM-20](evm.md#NET-EVM-20): **tier 1**
+supports Glamsterdam and deploys today; tier 2 deploys once the chain raises its code size; *tier 3* is not yet eligible. A chain
+profile is seeded `draft` and becomes `enabled` after the probes of [NET-EVM-19](evm.md#NET-EVM-19)
+(`smartcontracts/evm/src/chains/<key>/`).
+
+| Chain | Chain id(s) | Tier | Chain profile | Notes |
+|---|---|---|---|---|
+| **SCaaS testnet** | 22779 | **1** | BUILT, first target | private reference chain; Amsterdam from block 1 |
+| Anvil | 31337 (also 1337) | — (test tool) | BUILT, dev only | |
+| Ethereum mainnet; **Sepolia**; Hoodi | 1; 11155111; — | 2; **1**; 2 | `draft` | Hoodi: tier 2 (Glamsterdam upgrade 2026-12-15, owner 2026-12-05); Holesky unreachable |
+| BNB Smart Chain; *testnet* | 56; 97 | 2; *3* | `draft` | testnet not measured |
+| Polygon PoS; *Amoy* | 137; 80002 | 2; *3* | `draft` | 32,768-B contracts; Amoy not measured |
+| Avalanche C-Chain; *Fuji* | 43114; 43113 | 2; *3* | `draft` | Fuji: `mldsa44`, `mldsa65`, `mldsa87` and PQZ disabled |
+| Linea; Linea Sepolia | 59144; 59141 | 2 | `draft` | |
+| Moonbeam; Moonbase Alpha | 1284; 1287 | 2 | `draft` | Polkadot parachain; pinned reads not trusted ([NET-EVM-17](evm.md#NET-EVM-17)) |
+| *Polkadot Hub* (EVM side); *Paseo* | 420420419; 420420417 | *3* | `draft` | REVM's hard 24,576-B runtime cap; relay PLANNED (CA-T14); Substrate side in [§1.2](#families-non-evm) |
+| *Base*; Base Sepolia | 8453; 84532 | *3*; 2 | `draft` | Base mainnet: `mldsa44`, `mldsa65`, `mldsa87` and PQZ disabled |
+| *Celo*; *Celo Sepolia* | 42220; 11142220 | *3* | `draft` | `mldsa44`, `mldsa65`, `mldsa87` and PQZ disabled |
+| *OP Mainnet*; *OP Sepolia* | 10; 11155420 | *3* | `draft` | `mldsa44`, `mldsa65`, `mldsa87` and PQZ disabled |
+| *Arbitrum One*; *Arbitrum Sepolia* | 42161; 421614 | *3* | `draft` | `mldsa44`, `mldsa65`, `mldsa87` and PQZ disabled |
+| *Gnosis*; *Chiado* | 100; 10200 | *3* | `draft` | block gas limit not measured |
+| *opBNB*; *opBNB testnet* | 204; 5611 | *3* | none | not measured |
+| *Hedera* | 295 / 296 / 297 / 298 | *3* | code BUILT behind `IS_HEDERA`; nothing deployed | own page, [hedera.md](hedera.md); not a deployment target while HSCS lacks EIP-2537 (owner 2026-12-05, NET-EVM-06's Change); the same Solidity on HSCS through a JSON-RPC relay; ECDSA (EVM alias) or ED25519 through HIP-632 `isAuthorizedRaw`; lane key secp256k1 `m/44'/3030'/0'/0/i`; mesh family `hedera` |
+| Monad | to survey | not classified | PLANNED, not surveyed | EVM-compatible L1 (owner 2026-12-05) |
+| Sei | to survey | not classified | PLANNED, not surveyed | runs an EVM and CosmWasm side by side (owner 2026-12-05); see Cosmos in [§1.2](#families-non-evm) |
+
+### <a id="families-non-evm"></a>1.2 Non-EVM
+
+| Family | Chains | Meta-tx mechanism | Subject signature | Relayer lane key | Mesh v1 | Status |
+|---|---|---|---|---|---|---|
+| Cosmos | CosmWasm chains (`cosmos:<chain-id>`); Sei's CosmWasm side: see Sei in [§1.1](#families-evm) | contract-level `Relay{payload, auth}` | ADR-036 secp256k1 (Keplr/Leap `signArbitrary`) / WebAuthn P-256 | secp256k1 `m/44'/118'/0'/0/i` | yes | BUILT |
+| Soroban | Stellar (`pubnet`, `testnet`, `standalone`), Pi Network (`pi-mainnet`, `pi-testnet`) | native Soroban authorization (`SorobanAddressCredentials`, nonce + ledger expiry) | ed25519 (Freighter `signAuthEntry`) / custom account `__check_auth` with `secp256r1_verify` | ed25519 `m/44'/148'/i'`; Pi `m/44'/314159'/i'` | **no** | BUILT |
+| Move — Aptos | 1 / 2 / 4 | contract-level, one `Account` object per owner, lanes inside | ed25519 (Wallet Standard `signMessage`) / WebAuthn P-256 (pure-Move verifier) | ed25519 `m/44'/637'/i'/0'/0'` | yes | BUILT |
+| Move — Sui | mainnet / testnet / devnet / localnet | contract-level, shared `Account<T>` per subject, lanes inside | ed25519 / secp256k1 / secp256r1 / passkey (`signPersonalMessage`) | ed25519 `m/44'/784'/i'/0'/0'` | yes | BUILT |
+| GRAM | -239 / -3 | custom jetton wallet verifies `SignedOp` | TON Connect `signData` (cell) / passkey | ed25519 `m/44'/607'/i'` (W5R1 lane wallets) | yes (`pay`) | BUILT; **blocked** for every path except the transitional ERP pull path until the forward-TON cap lands ([NET-TON-14](ton.md#NET-TON-14)) |
+| Solana | `solana:<genesis hash>` | program-level, `SmartKeyAccount` PDA + `LanePda` | raw ed25519 / off-chain message / passkey, verified through the precompile instruction | ed25519 `m/44'/501'/i'/0'` | yes (`pay`) | BUILT |
+| NEAR | `near:<genesis hash, base58>` (near-sandbox built; testnet / mainnet not deployed) | contract-level `MetaOp` v1 in Borsh, verified by the NEP-141 token against SCaaS key records ([near.md](near.md)) | ed25519 (NEP-413 `signMessage`) / secp256k1 / WebAuthn P-256 (in wasm) / msig; never a NEAR access key; a mandate's delegate is a `Holder` | ed25519 `m/44'/397'/0'/0'/i'` (implicit account) | no (job API only) | BUILT (branch `near-algorand`) |
+| Algorand | `algorand:<genesis hash, base64>` (localnet built; testnet / mainnet not deployed) | app-level `MetaOp` v1 in ARC-4, ARC-200 token in boxes, one shared `account` app ([algorand.md](algorand.md)) | ed25519 (`"MX"` sign-bytes, current authority) / secp256k1 / WebAuthn P-256 / msig | ed25519 `m/44'/283'/0'/0'/i'` | no (job API only) | BUILT (branch `near-algorand`) |
+| ICP | `icp-mainnet`, `icp-local` (PocketIC); ICP has no public test network | contract-level `MetaTransfer` in a fixed layout, verified by the token canister through the `ua_registry` canister ([icp.md](icp.md)) | every derived UA kind, verified in wasm; a native principal only as the caller of a direct entry | ed25519 `m/44'/223'/0'/0'/i'` (a principal; it pays cycles credit, no coin) | no (job API only) | SPECIFIED; nothing built ([NET-ICP-01](icp.md#NET-ICP-01)) |
+| TRON (TVM) | TRON mainnet / Nile / Shasta | the EVM Solidity contracts on TRON's TVM, which is not the EVM: TIP-712 typed data, energy / bandwidth fees, base58 addresses, TRC-20; one VM, no separate EVM side (owner 2026-12-05) | ECDSA secp256k1 | secp256k1 `m/44'/195'/0'/0/i` | — | PLANNED |
+| Polkadot (Substrate side) | Polkadot Hub's Substrate side; Paseo | none: the native account only, no SCaaS contract (Hub's EVM side, [§1.1](#families-evm), maps onto these accounts) | sr25519 | — | — | native DOT balance read BUILT; Substrate sends deferred to after the freeze (owner 2026-11-22; chain-support row 14) |
 
 ## 2. Principles
 
