@@ -1,5 +1,7 @@
-# 6 mutants at commit 0e50a2531 (name | outcome | test)
+# 6 mutants at commit 1e937c515 (name | outcome | test)
+cp-commit-public | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ../../../scripts/capped cargo test --locked --offline --release -j2 --doc
+plonk-plain-accepts-cp | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ../../../scripts/capped cargo test --locked --offline --release -j2 --features test-hooks --test deposit committed_circuit_refused
 cp-no-batch-term | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ../../../scripts/capped cargo test --locked --offline --release -j2 --features test-hooks --test cp cp_eval_must_open_commitment
 cp-absorb-after-beta | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ../../../scripts/capped cargo test --locked --offline --release -j2 --features test-hooks --test cp cp_absorbed_before_beta
 cp-one-blinder | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ../../../scripts/capped cargo test --locked --offline --release -j2 --features test-hooks --test cp b3_coefficient_fresh_nonzero
-3 mutants, 3 killed, 0 survived (0 killed elsewhere), 0 not loaded
+5 mutants, 5 killed, 0 survived (0 killed elsewhere), 0 not loaded
