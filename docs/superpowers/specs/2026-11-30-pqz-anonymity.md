@@ -648,6 +648,12 @@ byte rows it generates, `pqz-core`'s generator for statements and proofs:
 Every signer wrapper (`ua-c`, `ua-cxx`, `ua-qt`, `ua-cs`, `ua-py`, `ua-go`, `ua-dart`, `ua-dart-frb`) reads the typed,
 derivation and delivery rows in its own test, as it reads the PQZ rows today. A changed row moves every reader in one
 commit.
+**The fixture token** (clarification 2026-12-06, from the L2 plan). The statement and proof rows of one set and variant are built for
+one token state, which `notes.json` names: `chainUid`, the token's address, its pool config and the ordered leaves of
+its tree. L0 is not required to make that state reachable through the token's entries. A forge test puts the token at
+that address and `chainUid`; it fills the tree by the token's own entries where the fixture carries that entry's
+rows, else through a test harness over the same internal insert, and says which. Each entry's own transition
+(deposit, leaf, root) has a test that goes through the entry and compares with the root rows.
 
 **Generation order** (owner 2026-12-01, reviews X-3, X-7, X-7-reopen; fixed before any vector is generated): each
 row is made by the generator the table names, from the rows it reads, and no generator recomputes a row another one

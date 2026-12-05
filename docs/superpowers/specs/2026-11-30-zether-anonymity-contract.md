@@ -42,7 +42,9 @@ Zether kind the all-zero `pqzPool` is "empty", the other design's field, and the
 other kind, `ConfigFieldForOtherKind`. **`OFF` is accepted wherever the kind's own field exists** (public-wraps
 review round 2): on a release that carries `zetherPool` without building the Zether pool, `DEFAULT` and `OFF` are both
 accepted and resolve to off, and only `CUSTOM` is refused (`ConfigFieldForOtherKind`; public-wraps review round 3);
-"must be empty" below is about the other design's kinds. **Field order** (review X-4): the two anonymity designs' fields are
+"must be empty" below is about the other design's kinds. **The error's number** (clarification 2026-12-06, from the L2 plan; one rule with PQP-1): `ConfigFieldForOtherKind(uint8 field)` numbers the
+groups of `TokenConfig` (`IFactoryToken`: 4 is `conf`), and both pool fields are inside `conf`, so every case of this
+rule is `ConfigFieldForOtherKind(4)`. **Field order** (review X-4): the two anonymity designs' fields are
 appended after `pqzOpening`, the PQZ design's `pqzPool` (its PQP-1) then `zetherPool`, both present from the first
 release that carries either; the field of a design that release does not build must be empty
 (`ConfigFieldForOtherKind`). The node's `typed.rs` STRUCTS row, `ua-rs`'s create-token `initArgs` builder, the SDK's
@@ -117,11 +119,18 @@ the token's `maxDecryptableShielded`; `ragequitMode > 1`; `auditorLink` on a tok
 `associationMode > 2`; `CHAIN_DERIVED` on kinds 2 / 3 (they have no freeze to exclude by); `CHAIN_DERIVED` with
 `ragequitMode = LINEAGE` (reported as field 3; owner 2026-12-01, one rule with the PQZ design's PQP-2: the label's
 depositor always has an exit; kinds 10 / 11 take any association mode, ruling 9 as changed 2026-12-01); `aspUA` set without `NAMED_ASP`, or `NAMED_ASP` with `aspUA` zero or not a
-registered UA; `depositProofSystem > 1`. On kinds 10 / 11 the pool requires neither bit 7 `PAUSE` nor bit 5 `FREEZE`
+registered UA; `depositProofSystem > 1`, or `depositProofSystem = 1` on a release whose pool verifier set carries no
+key for circuit 19 (`POOL_KEY_DIGESTS[19]` is zero: the LegoGroth16 option is not built, ZAP-9), which is
+`PoolConfigInvalid(7)` too, read from the release and never from the chain (clarification 2026-12-06, from the L2 plan). On kinds 10 / 11 the pool requires neither bit 7 `PAUSE` nor bit 5 `FREEZE`
 in the administration word and changes neither bit's meaning (owner 2026-11-30, revised); what a pool token without
 them lacks is stated in ZAP-25. A `CUSTOM` pool needs the release's pool verifiers for every chosen option (ZAP-9);
 the token's verifier-support check covers them, with the pool verifier set's own `isSupportedOnThisChain()` (ZAP-37:
 the pairing precompile `0x0f` too; `VerifierUnsupportedOnThisChain`).
+**The field numbers of `PoolConfigInvalid`** (clarification 2026-12-06, from the L2 plan): 1 `mode`, 2 `denominations`,
+3 `ragequitMode`, 4 `auditorLink`, 5 `associationMode`, 6 `aspUA`, 7 `depositProofSystem`. A refusal reports the field
+it reads (`CHAIN_DERIVED` on kinds 2 / 3 is 5); the stated exception stays (`CHAIN_DERIVED` with `LINEAGE` is 3). The
+order of the list is the order of the checks, pinned by two-fault rows: `CHAIN_DERIVED` with `LINEAGE` on kind 2
+reports 5, the earlier check.
 
 <a id="ZAP-3"></a>**ZAP-3 — Fixed at `initialize`:** the sink key `H_pool` (ZAP-5), the pool constant `poolId` (ZAP-6), the empty-tree
 root pushed into the root window (ZAP-7), and under `CHAIN_DERIVED` the empty association root.
@@ -207,6 +216,12 @@ first merge, L0 being merged before it. Negatives: a release-digest verifier set
 it, not the contract; R2-B-4); a PLONK key from the right
 transcript for another circuit variant refused; a LegoGroth16 key from another valid phase-2 output over the same phase
 1 and circuit refused, by the digest and by the CI generator.
+**Where the key libraries are linked, and what serves the words** (clarification 2026-12-06, from the L2 plan). The key libraries are
+linked into the release's pool verifier set, the one contract the token's env references. That contract verifies with
+them and serves, by declared views, each circuit's digest preimage bytes (the words `initialize` hashes) and
+`POOL_KEY_DIGESTS[circuitId]`. The token holds no key code. The views' names and signatures are the build's, pinned
+by its ABI test. A release without the LegoGroth16 option has 19 keys, not 20: circuit 19 has no key and a zero
+digest (ZAP-2 refuses the option there).
 
 <a id="ZAP-10"></a>**ZAP-10 — Deposit records**, keyed by `label` (ZAP-24): `depositor (bytes32) ‖ ref (bytes32) ‖ leafIndex (u32) ‖
 depositIndex (u32, the label's position in `depositLabels`, ZAP-12) ‖ source (u8: 1 hidden, 2 public) ‖ excluded (bool)`,
@@ -322,7 +337,8 @@ are both checked: `t.validUntilBlock` by the transfer's own check, the entry's b
 
 <a id="ZAP-15"></a>**ZAP-15 — Checks, in order** (the transfer's cheap sequence and expiry checks of (7),
 `accSeq`, `sendCounter` and `t.validUntilBlock`, run before the signature check of (6), so a stale deposit costs no
-verify; review B-8). (1) common checks; `PAUSE` on a regulated kind (the kind's error). (2) `t.legs.length == 1`
+verify; review B-8; clarification 2026-12-06, from the L2 plan: they run directly before (6), after (5), so a stale counter
+whose label is taken answers `LabelTaken`). (1) common checks; `PAUSE` on a regulated kind (the kind's error). (2) `t.legs.length == 1`
 (`PoolDepositLegs`), `t.legs[0].yTo == H_pool` (`PoolSinkKey`), `t.decoyFee == 0` (`PoolDecoyFee`). (3) `depositor =
 toUA(t.yFrom)` is a registered Zether UA, `kindOf == 0x0141` (`AccountNotRegistered`); on kinds 10 / 11 the
 depositor's admission (ZAP-45), in this order: `_regSender(depositor)` (`TokenPaused`, `Frozen`, `NotAllowed`,
@@ -580,7 +596,9 @@ key; ZAP-13), and the ordered pages a recovering reader uses instead of the keye
 `keyEpoch`, and with the auditor link `(cA, dA, cCp)` with its `keyEpoch`; `spendCount`); under `CHAIN_DERIVED`
 `poolAssocRoots()` with `assocEpoch`, under `NAMED_ASP` `poolAspRoots()` with `aspSeq` (the ASP signs `aspSeq + 1`);
 `poolDepositCount()` and `poolDeliveryCount()` (review B-10). The views keyed by a nullifier or label serve
-values already public in a job (a relayer's spent check, ZAP-57), never a wallet's recovery. **Named fields** (review
+values already public in a job (a relayer's spent check, ZAP-57), never a wallet's recovery. **The page bound** (clarification 2026-12-06, from the L2 plan; one rule with PQP-42): a paged view with `n > 100` reverts
+`PageTooLarge(uint256 n)`, the factory's error and selector (`OpenFactory.MAX_PAGE`); it never clamps. A `from` at or
+past the end answers an empty page, and a page that crosses the end the records that exist. **Named fields** (review
 B-10; storage may pack, readers never unpack): a nullifier record is returned as `kind`,
 `changeIndex`, `amount`, `fee`; a deposit record's `ref` as `entryRef` (hidden) or `denomination` and `salt` (public).
 A native id may be a public depositor (it signs with its own key; CTR-ZTH-51). The hidden deposit emits the transfer's

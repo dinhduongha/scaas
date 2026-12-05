@@ -2014,6 +2014,28 @@ the L0 review loop after this round):
 - **Records** (call 289; F14-4): call 267 and its bullet note the scope call 275 gave.
 
 **Source.** The O4 Change of 2026-12-02 above: owner answers to the watch-only note's §9 ([research/2026-12-02-pool-watch-only.md](research/2026-12-02-pool-watch-only.md)), its option O4 and questions Q2–Q7 as proposed.
+Change (owner 2026-12-05; owner: yes; status: PLANNED): the pieces the two pool designs share are built once, by the
+PQZ pool's contract layer (L2) first: both pool fields of `ConfidentialConfig` (PQP-1, ZAP-1), the GovernanceRouter
+release with both exclusion ops ([CTR-GOV-34](#CTR-GOV-34)) and the payment KEM record (ZAP-54, PQP-80). The Zether
+pool's contract layer consumes them and builds none of the three.
+
+Change (2026-12-06, clarifications from the questions of the two L2 plans; controller, the owner may override;
+owner: no; status: SPECIFIED, nothing built): each is written at its rule, marked "clarification 2026-12-06, from the
+L2 plan". Those that move a rule's text:
+- **PQZ.** PQP-26: the delivery's well-formedness check runs before the statement and the proof (old: after the
+  proof), as PQP-20 and PQP-24 place it. PQP-3: the merged form's set list is the generated flag
+  `PqzSet.POOL_MERGED_WITHDRAW`, from `set.toml` (old: two set names); `poolAssocStep()` reads
+  `registry.verifierOf(mldsa65)` and that verifier's `PRECOMPILE()`, and answers 0 on a token that is not
+  `CHAIN_DERIVED`. PQP-5: the sink pointer is `deps[ENV_PQZ_POOL_SINK]`, index 1. PQP-124: the commit that moves
+  `selector_audit.json` or `typed_ops.json` adds the node rows the node's equality tests read (old: every node row in
+  the node's round). PQP-119: L0's fixture state need not be reachable through the token's entries.
+- **Zether.** ZAP-2: `depositProofSystem = 1` on a release without circuit 19 is `PoolConfigInvalid(7)` (old: no
+  error named). ZAP-15: the transfer's cheap checks run directly before (6). ZAP-9: the key libraries are linked into
+  the pool verifier set, which serves the key words. ZAP-80: its chains sentence follows ZAP-2 as changed by
+  [ARCH-POS-38](#ARCH-POS-38) and NET-EVM-06's Changes (old: "refused at creation").
+- **Both.** PQP-42, ZAP-66: a page over 100 reverts the factory's `PageTooLarge(uint256 n)`. PQP-1, PQP-2, ZAP-1,
+  ZAP-2: the numbers of `ConfigFieldForOtherKind` (4) and `PoolConfigInvalid` (the field's position), the list's
+  order the checks' order.
 
 <a id="ARCH-POS-32"></a>
 ### ARCH-POS-32 — A round's end-of-round full matrix runs on CI by manual dispatch; the machine runs only what CI lacks
