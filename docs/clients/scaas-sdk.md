@@ -327,7 +327,7 @@ Zether multi-transfer (`proveTransferMulti`) has no such paired comparison yet, 
 handle counts as a facade call under this rule: an opening token's debit goes through the handle's gates only, its
 slot words, blobs and own part are `FeedsDecryption` reads made before those calls, and the handle proves inside (no
 seed leaves it); the layer that P-T16-7 adds over the handle is bound by the same order.
-**The review quote sends nothing either** (owner 2026-12-05, [decisions](../decisions.md#CLI-SDK-10) Change of that
+**The review quote sends nothing either** (owner 2026-12-05, [decisions](../decisions.md#cli-sdk-10--the-sdk-is-a-reading-layer-under-the-seven-requirements-a-decryption-failure-never-reaches-a-source-a-verdict-comes-before-a-send) Change of that
 day; BUILT on `core-l0-spec`, UNAUDITED). The quote of a decrypting operation, shown to the holder before confirmation,
 makes no request: `prepare` reads its public inputs (gas limit, fee model, fees, the signer's cache line, and on an
 `OpStack` or `InEstimate` profile the L1 figure of two public probes) before the facade decrypts, the L1 figure of the
