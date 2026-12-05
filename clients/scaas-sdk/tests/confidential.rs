@@ -889,63 +889,251 @@ async fn zether_transfer_single_pair() {
     );
 }
 
-/// ZP-CZT-1 (core-l0 T5a; CLI-SDK-10's order): `prepare` of a transfer and of an unshield of an amount the holder has (3 of 5)
-/// and of one it has not (6) makes the same chain requests, every one before the facade proves; the second is the facade's
-/// refusal.
+/// ZP-CZT-1 (core-l0 T5a; CLI-SDK-10's order): `prepare` of a transfer, an unshield, an unshield-unwrap and a multi-transfer
+/// with a decoy (core-l0 Fable D-8 / cx E-15: its `read::candidates` and `pickDecoys` too) of an amount the holder has (3 of
+/// 5) and of one it has not (6) makes the same chain requests, every one before the facade proves; the second is the
+/// facade's refusal. The multi-transfer's legs are shuffled by the facade's CSPRNG, so its requests are compared as a
+/// multiset (the order of the accounts read is the draw's, never the outcome's).
 #[tokio::test(flavor = "multi_thread")]
 async fn zether_prepare_requests_equal_for_every_outcome() {
-    use scaas_sdk::confidential::{ZetherTransfer, ZetherUnshield};
-    let (s, seed, c, _, k2) = pairs_setup().await;
+    use scaas_sdk::confidential::{
+        ZetherLeg, ZetherTransfer, ZetherTransferMulti, ZetherUnshield, ZetherUnshieldUnwrap,
+    };
+    let (s, seed, c, k, k2) = pairs_setup().await;
+    let k3 = s.confidential().zether_key(seed.clone(), 2).await.unwrap();
+    register(&c, &k3, KEYPTR3);
+    list(&c, &[&k, &k2, &k3]);
     let cf = s.confidential();
     // the pool's first contact (its chain pin) is a session's, not an operation's
     let _ = cf.zether_balance(req(&seed)).await;
-    for unshield in [false, true] {
+    let recipient = format!("0x{}{}", "00".repeat(12), "11".repeat(20));
+    for form in ["transfer", "unshield", "unwrap", "multi"] {
         let mut seen = vec![];
         for amount in ["3", "6"] {
             c.lock().unwrap().requests.clear();
-            let r = if unshield {
-                cf.prepare_zether_unshield(ZetherUnshield {
-                    seed: seed.clone(),
-                    account: 0,
-                    chain: "local".into(),
-                    token: TOKEN.into(),
-                    batch: "0".into(),
-                    recipient: format!("0x{}{}", "00".repeat(12), "11".repeat(20)),
-                    amount: amount.into(),
-                    valid_until_block: 1000,
-                    envelope: env(),
-                    table_bits: Some(18),
-                    bound_bits: Some(18),
-                })
-                .await
-            } else {
-                cf.prepare_zether_transfer(ZetherTransfer {
-                    seed: seed.clone(),
-                    account: 0,
-                    chain: "local".into(),
-                    token: TOKEN.into(),
-                    batch: "0".into(),
-                    to_ua: k2.ua.clone(),
-                    amount: amount.into(),
-                    valid_until_block: 1000,
-                    envelope: env(),
-                    table_bits: Some(18),
-                    bound_bits: Some(18),
-                    auditor: None,
-                })
-                .await
+            let r = match form {
+                "unshield" => {
+                    cf.prepare_zether_unshield(ZetherUnshield {
+                        seed: seed.clone(),
+                        account: 0,
+                        chain: "local".into(),
+                        token: TOKEN.into(),
+                        batch: "0".into(),
+                        recipient: recipient.clone(),
+                        amount: amount.into(),
+                        valid_until_block: 1000,
+                        envelope: env(),
+                        table_bits: Some(18),
+                        bound_bits: Some(18),
+                    })
+                    .await
+                }
+                "unwrap" => {
+                    cf.prepare_zether_unshield_unwrap(ZetherUnshieldUnwrap {
+                        seed: seed.clone(),
+                        account: 0,
+                        chain: "local".into(),
+                        token: TOKEN.into(),
+                        batch: "0".into(),
+                        underlying: UNDERLYING.into(),
+                        recipient: recipient.clone(),
+                        amount: amount.into(),
+                        min_out: "1".into(),
+                        valid_until_block: 1000,
+                        envelope: env(),
+                        table_bits: Some(18),
+                        bound_bits: Some(18),
+                    })
+                    .await
+                }
+                "multi" => {
+                    cf.prepare_zether_transfer_multi(ZetherTransferMulti {
+                        seed: seed.clone(),
+                        account: 0,
+                        chain: "local".into(),
+                        token: TOKEN.into(),
+                        batch: "0".into(),
+                        recipients: vec![ZetherLeg {
+                            to_ua: k2.ua.clone(),
+                            amount: amount.into(),
+                        }],
+                        decoys: 1,
+                        decoy_fee: "0".into(),
+                        ua_signer_gas: 0,
+                        valid_until_block: 1000,
+                        envelope: env(),
+                        table_bits: Some(18),
+                        bound_bits: Some(18),
+                        auditor: None,
+                    })
+                    .await
+                }
+                _ => {
+                    cf.prepare_zether_transfer(ZetherTransfer {
+                        seed: seed.clone(),
+                        account: 0,
+                        chain: "local".into(),
+                        token: TOKEN.into(),
+                        batch: "0".into(),
+                        to_ua: k2.ua.clone(),
+                        amount: amount.into(),
+                        valid_until_block: 1000,
+                        envelope: env(),
+                        table_bits: Some(18),
+                        bound_bits: Some(18),
+                        auditor: None,
+                    })
+                    .await
+                }
             };
-            seen.push((code(r), log(&c)));
+            let mut t: Vec<String> = log(&c).iter().map(|r| r.to_string()).collect();
+            if form == "multi" {
+                t.sort();
+            }
+            seen.push((code(r), t));
         }
-        assert_eq!(
-            (seen[0].0, seen[1].0),
-            ("Ok", "Argument"),
-            "unshield {unshield}"
-        );
+        assert_eq!((seen[0].0, seen[1].0), ("Ok", "Argument"), "{form}");
         assert!(!seen[0].1.is_empty());
         assert!(
             seen[0].1 == seen[1].1,
-            "unshield {unshield}: the requests of prepare are the same for both outcomes ({} and {} requests)",
+            "{form}: the requests of prepare are the same for both outcomes ({} and {} requests)",
+            seen[0].1.len(),
+            seen[1].1.len()
+        );
+    }
+}
+
+/// core-l0 G-1 (cx G-1 / cx D-1; ARCH-POS-13): the Zether twin of `review_quote_requests_equal_for_every_outcome`: `prepare`
+/// of an amount the holder has (3 of 5) and its review quotes, the holder leaving without confirming, make the same chain and
+/// gateway requests as `prepare` of one it has not (6). A transfer and an unshield on both paths (the profile's gas rows),
+/// an unshield-unwrap and a multi-transfer with a decoy on the gateway path; the multi-transfer's requests as a multiset.
+#[tokio::test(flavor = "multi_thread")]
+async fn zether_review_quote_requests_equal_for_every_outcome() {
+    use scaas_sdk::confidential::{
+        ZetherLeg, ZetherTransfer, ZetherTransferMulti, ZetherUnshield, ZetherUnshieldUnwrap,
+    };
+    use scaas_sdk::op::SubmitPath;
+    let (s, seed, c, k, k2) = pairs_setup().await;
+    let k3 = s.confidential().zether_key(seed.clone(), 2).await.unwrap();
+    register(&c, &k3, KEYPTR3);
+    list(&c, &[&k, &k2, &k3]);
+    let cf = s.confidential();
+    let _ = cf.zether_balance(req(&seed)).await;
+    let recipient = format!("0x{}{}", "00".repeat(12), "11".repeat(20));
+    let payer = scaas_sdk::op::KeyRef::Native {
+        seed: seed.clone(),
+        network: "evm".into(),
+        index: 0,
+    };
+    for form in ["transfer", "unshield", "unwrap", "multi"] {
+        let mut seen = vec![];
+        for amount in ["3", "6"] {
+            {
+                let mut cc = c.lock().unwrap();
+                cc.requests.clear();
+                cc.gateway_gets = 0;
+            }
+            let p = match form {
+                "unshield" => {
+                    cf.prepare_zether_unshield(ZetherUnshield {
+                        seed: seed.clone(),
+                        account: 0,
+                        chain: "local".into(),
+                        token: TOKEN.into(),
+                        batch: "0".into(),
+                        recipient: recipient.clone(),
+                        amount: amount.into(),
+                        valid_until_block: 1000,
+                        envelope: env(),
+                        table_bits: Some(18),
+                        bound_bits: Some(18),
+                    })
+                    .await
+                }
+                "unwrap" => {
+                    cf.prepare_zether_unshield_unwrap(ZetherUnshieldUnwrap {
+                        seed: seed.clone(),
+                        account: 0,
+                        chain: "local".into(),
+                        token: TOKEN.into(),
+                        batch: "0".into(),
+                        underlying: UNDERLYING.into(),
+                        recipient: recipient.clone(),
+                        amount: amount.into(),
+                        min_out: "1".into(),
+                        valid_until_block: 1000,
+                        envelope: env(),
+                        table_bits: Some(18),
+                        bound_bits: Some(18),
+                    })
+                    .await
+                }
+                "multi" => {
+                    cf.prepare_zether_transfer_multi(ZetherTransferMulti {
+                        seed: seed.clone(),
+                        account: 0,
+                        chain: "local".into(),
+                        token: TOKEN.into(),
+                        batch: "0".into(),
+                        recipients: vec![ZetherLeg {
+                            to_ua: k2.ua.clone(),
+                            amount: amount.into(),
+                        }],
+                        decoys: 1,
+                        decoy_fee: "0".into(),
+                        ua_signer_gas: 0,
+                        valid_until_block: 1000,
+                        envelope: env(),
+                        table_bits: Some(18),
+                        bound_bits: Some(18),
+                        auditor: None,
+                    })
+                    .await
+                }
+                _ => {
+                    cf.prepare_zether_transfer(ZetherTransfer {
+                        seed: seed.clone(),
+                        account: 0,
+                        chain: "local".into(),
+                        token: TOKEN.into(),
+                        batch: "0".into(),
+                        to_ua: k2.ua.clone(),
+                        amount: amount.into(),
+                        valid_until_block: 1000,
+                        envelope: env(),
+                        table_bits: Some(18),
+                        bound_bits: Some(18),
+                        auditor: None,
+                    })
+                    .await
+                }
+            };
+            let r = match p {
+                Ok(p) => {
+                    let g = s.op().quote(p.clone(), SubmitPath::Gateway).await;
+                    if form == "transfer" || form == "unshield" {
+                        let q = SubmitPath::SelfRelay {
+                            payer: payer.clone(),
+                        };
+                        g.and(s.op().quote(p, q).await)
+                    } else {
+                        g
+                    }
+                }
+                Err(e) => Err(e),
+            };
+            let mut t: Vec<String> = log(&c).iter().map(|r| r.to_string()).collect();
+            if form == "multi" {
+                t.sort();
+            }
+            let gets = c.lock().unwrap().gateway_gets;
+            seen.push((code(r), t, gets));
+        }
+        assert_eq!((seen[0].0, seen[1].0), ("Ok", "Argument"), "{form}");
+        assert_eq!(seen[0].2, seen[1].2, "{form}: the gateways' requests");
+        assert!(
+            seen[0].1 == seen[1].1,
+            "{form}: prepare and its quotes, prepare refused: the same chain requests ({} and {})",
             seen[0].1.len(),
             seen[1].1.len()
         );
@@ -1906,6 +2094,58 @@ async fn zether_leg_count_refused_before_any_request() {
     c.lock().unwrap().requests.clear();
     let _ = s.confidential().prepare_zether_transfer_multi(t(15)).await;
     assert!(!log(&c).is_empty(), "16 legs reach the reads");
+}
+
+/// core-l0 cx F-3 (= D-8): the decoys are drawn against the auditor `read::candidates` saw; an auditor rotated before
+/// `read::zether`'s read (a new final block between the two) would be a decoy the prover refuses (`AuditorKeyAsParty`).
+/// The holder, the recipient, the old auditor and the new one on the list, one decoy: the draw is taken again against the
+/// auditor the words show, the old auditor drawn.
+#[tokio::test(flavor = "multi_thread")]
+async fn zether_auditor_rotated_between_the_reads() {
+    use scaas_sdk::confidential::{ZetherLeg, ZetherTransferMulti};
+    let (s, seed, c, k, k2) = pairs_setup().await;
+    let k3 = s.confidential().zether_key(seed.clone(), 2).await.unwrap();
+    let ka = s.confidential().zether_key(seed.clone(), 3).await.unwrap();
+    register(&c, &k3, KEYPTR3);
+    register(&c, &ka, KEYPTR4);
+    list(&c, &[&k, &k2, &ka, &k3]);
+    modes(&c, 0, 1, Some(&ka));
+    // after its first read, each word of the auditor's key reads as k3's
+    let d = keccak256(&add(&ROOT, 5));
+    for (i, chunk) in unhex(&k3.y).chunks(32).enumerate() {
+        c.lock().unwrap().storage_after.push((
+            (TOKEN.to_ascii_lowercase(), hx(&add(&d, i as u64))),
+            1,
+            hx(chunk),
+        ));
+    }
+    let r = s
+        .confidential()
+        .prepare_zether_transfer_multi(ZetherTransferMulti {
+            seed: seed.clone(),
+            account: 0,
+            chain: "local".into(),
+            token: TOKEN.into(),
+            batch: "0".into(),
+            recipients: vec![ZetherLeg {
+                to_ua: k2.ua.clone(),
+                amount: "1".into(),
+            }],
+            decoys: 1,
+            decoy_fee: "0".into(),
+            ua_signer_gas: 0,
+            valid_until_block: 1000,
+            envelope: env(),
+            table_bits: Some(18),
+            bound_bits: Some(18),
+            auditor: None,
+        })
+        .await;
+    assert_eq!(
+        code(r),
+        "Ok",
+        "the draw taken again against the rotated auditor"
+    );
 }
 
 /// CZT-8 (core-l0 T5b): with the auditor on, its UA is never a decoy (the prover's `AuditorKeyAsParty`): the list holds the

@@ -138,6 +138,11 @@ for (const set of SETS) {
     const x = C.rows.find((y) => y.auditorOn);
     assert.ok(K.rejects.length >= 24);
     for (const r of K.rejects) {
+      if (r.field === "auditor.pk") {
+        // a handle row only (F-1): the module takes the PK as a frame field of its length (the raw ABI test)
+        assert.equal(r.recipient, undefined, r.case);
+        continue;
+      }
       const c = structuredClone(x.credit);
       if (r.field === "chainUid")
         c.chainUid = h0(r.value); // T21 L66b: an aad of another chain or key version
@@ -233,6 +238,43 @@ for (const set of SETS) {
     assert.equal(call("check_recipient", new Uint8Array(0)), 0);
     assert.equal(pkOut(), PKZERO, "a check after public_key clears the whole output");
     console.log(`# ${set}: ${n} raw malformed frames, one outcome each`);
+  });
+
+  test(`${set}: core-l0 cx F-6: a seed given as hex is decoded into loader-owned bytes, wiped after`, async () => {
+    const w = await loadPqzWallet(bytes);
+    const c0 = C.cases[0];
+    const seed = "0x" + "a5".repeat(32);
+    const okSeed = fromHex(c0.openKemSeed);
+    assert.equal(okSeed.length, 96);
+    // every Uint8Array the loader makes during the calls (a subclass as the global, put back after)
+    const O = globalThis.Uint8Array;
+    const made = [];
+    class Seen extends O {
+      constructor(...a) {
+        super(...a);
+        made.push(this);
+      }
+    }
+    let pk, r;
+    globalThis.Uint8Array = Seen;
+    try {
+      pk = w.publicKey(seed);
+      r = w.checkRecipient(c0.openKemSeed, c0.credit);
+    } finally {
+      globalThis.Uint8Array = O;
+    }
+    assert.equal(pk.length, w.pkBytes, "the key derived");
+    assert.ok(r === null || r.digits, "the check ran");
+    const same = (a, b) => a.length === b.length && a.every((x, i) => x === b[i]);
+    const seed32 = new O(32).fill(0xa5);
+    // positive control: the probe sees the loader's decoded copies (each of the seed's length)
+    assert.ok(made.some((a) => a.length === 32) && made.some((a) => a.length === 96), "the decoded copies seen");
+    assert.equal(made.filter((a) => same(a, seed32)).length, 0, "the decoded PQZ seed is wiped");
+    assert.equal(made.filter((a) => same(a, okSeed)).length, 0, "the decoded opening KEM seed is wiped");
+    // a caller's own bytes stay the caller's: not wiped
+    const own = new O(32).fill(0xa5);
+    w.publicKey(own);
+    assert.ok(same(own, seed32), "a Uint8Array seed is the caller's");
   });
 
   test(`${set}: the loader: malformed inputs give the one outcome, never a throw`, async () => {
@@ -491,6 +533,13 @@ for (const set of SETS) {
     const ok = h.check(credit(blob()), w);
     assert.ok(ok.accepted, "positive control");
     assert.equal(`accepted:${hex(ok.value.digits)}`, want);
+    // core-l0 cx G-8 (Fable D-3, F-5): the holder's key derived in the module from the PQZ seed is a counted keygen, once
+    // per wallet
+    assert.equal(h.keygens, 1, "the first wallet check: one keygen");
+    assert.ok(h.check(credit(blob()), w).accepted);
+    assert.equal(h.keygens, 1, "the same wallet: the key cached, no keygen");
+    assert.ok(h.check(credit(blob()), await loadPqzWallet(bytes)).accepted);
+    assert.equal(h.keygens, 2, "a second module: its own keygen");
     // a planted u*: the sender seals O_t and O_a over a crafted u; steps 3-4, 8 and 9's opening pass in clientkeys, the
     // module's Enc-expand (step 6) refuses it
     const pu = fromHex(x.pu).slice();
@@ -553,6 +602,31 @@ for (const set of SETS) {
         /Input: the auditor's kemPk/,
         why,
       );
+    }
+    // F-1 (core-l0 audit): the auditor's pk "0x", empty, one byte short or long on an audited leg: Input before any
+    // opening, never a skip that pqzMarks could mark (ua-rs: "the auditor's PQZ key length")
+    const ap = fromHex(c.auditor.pk);
+    for (const [pk, why] of [
+      ["0x", "0x"],
+      [new Uint8Array(0), "empty"],
+      [ap.subarray(1), "one byte short"],
+      [concatBytes(ap, Uint8Array.of(0)), "one byte long"],
+    ]) {
+      assert.throws(
+        () => h.check(credit(blob(), { auditor: { ua: c.auditor.ua, pk, kemPk: c.auditor.kemPk } }), w),
+        /Refusing: Input: the PQZ keys of the leg \(auditor\.pk\)/,
+        why,
+      );
+    }
+    // core-l0 A-3: every shared reject row that names the handle's outcome, its auditor key on this audited credit
+    const hr = K.rejects.filter((r) => r.handle !== undefined);
+    assert.ok(hr.length >= 6, "the auditor kemPk and pk rows carry the handle's outcome");
+    for (const r of hr) {
+      assert.equal(r.handle, "Input", r.case);
+      const f = { "auditor.kemPk": "kemPk", "auditor.pk": "pk" }[r.field];
+      assert.ok(f, `${r.case}: ${r.field}`);
+      const auditor = { ua: c.auditor.ua, pk: c.auditor.pk, kemPk: c.auditor.kemPk, [f]: h0(r.value) };
+      assert.throws(() => h.check(credit(blob(), { auditor }), w), /Refusing: Input/, r.case);
     }
     // a module of another set: refused
     const other = SETS.find((s) => s !== set);

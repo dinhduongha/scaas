@@ -1192,7 +1192,9 @@ fn opening_file() -> (String, String) {
          openKemSeeds key, aad_t / aad_a, or the row's aad), else the seed_leg it opens to (then it is not K3-6's opening of \
          its role: the auditor's Unreadable branch after the opening); seal: refused = seal to the edited kemPk refuses. \
          Fields: to.opening, auditor.opening, to.kemPk, auditor.kemPk, chainUid and to.keyVersion (value be8; aad the \
-         edited credit's aad_t, under which the honest O_t opens to nothing).",
+         edited credit's aad_t, under which the honest O_t opens to nothing), auditor.pk. handle: Input = a key handle \
+         refuses the row's malformed auditor key of an audited leg before the check, never a skip (core-l0 F-1, A-3); the \
+         auditor.pk rows are handle rows only (no native outcome: pqz-ffi takes the PK by its length).",
         vec![("bip39_seed", hx(&bip39)), ("openKemSeeds", J::A(seeds)), ("rows", J::A(rows)), ("rejects", J::A(rejects))],
     )
 }
@@ -1385,13 +1387,13 @@ fn opening_rejects(
         auditor: Some(q),
         ..*c
     };
-    out.push(row(
+    out.push(handle_input(row(
         "auditor kemPk 100 bytes",
         "auditor.kemPk",
         &ak,
         &x,
         ("seal", J::from("refused")),
-    ));
+    )));
     // core-l0 CPZ-2 (appended): an audited leg's auditor kemPk empty (a missing read) and of scheme 2 at the right
     // length; both refused by seal, a key handle refuses either as Input before the check
     let mut a2 = a.kem_pk.to_vec();
@@ -1406,9 +1408,40 @@ fn opening_rejects(
             auditor: Some(q),
             ..*c
         };
-        out.push(row(n, "auditor.kemPk", k, &x, ("seal", J::from("refused"))));
+        out.push(handle_input(row(
+            n,
+            "auditor.kemPk",
+            k,
+            &x,
+            ("seal", J::from("refused")),
+        )));
+    }
+    // core-l0 F-1 (appended): an audited leg's auditor pk empty (`0x`, a missing read), one byte short and one byte long.
+    // Handle rows only: pqz-ffi's readers take the PK by its length (`&[u8; PK_BYTES]`, the module's frame field), so no
+    // native outcome; a key handle refuses each as Input before any opening
+    let pk = a.pk.to_vec();
+    for (n, k) in [
+        ("auditor pk empty", vec![]),
+        ("auditor pk one byte short", pk[..pk.len() - 1].to_vec()),
+        ("auditor pk one byte long", [&pk[..], &[0]].concat()),
+    ] {
+        out.push(o(vec![
+            ("case", J::from(n)),
+            ("field", J::from("auditor.pk")),
+            ("value", hx(&k)),
+            ("handle", J::from("Input")),
+        ]));
     }
     out
+}
+
+/// core-l0 A-3: `handle: "Input"` on a row a key handle (ua-rs `PqzKeyHandle::check`, clientkeys `pqzKeyHandle.check`)
+/// refuses before the check: a malformed auditor key of an audited leg is a read error, never a skip a mark could use.
+fn handle_input(mut r: J) -> J {
+    if let J::O(kv) = &mut r {
+        kv.push(("handle".into(), J::from("Input")));
+    }
+    r
 }
 
 /// proof_pqzl_split.json (spec three-key model K3-4, PQZL_SPLIT_ID's op 1 R_TXS / R_TXS0; UNAUDITED): the scenario's

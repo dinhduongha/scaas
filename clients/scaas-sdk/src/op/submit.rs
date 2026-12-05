@@ -5,10 +5,18 @@
 //! run on as a task and report as `Event::OpState`, never as `submit`'s error: a refused simulation is `InFlight { SimRefused }`,
 //! the operation tracked to a chain fact like any other. A row still `signed` after a restart is sent by `resume` (unless its
 //! simulation was refused); a row `sent` is sent again only by the user's `resend`, the same bytes.
+//!
+//! An `OFFCHAIN` PQZ debit (CTR-PQZ-81, CLI-SDK-10; core-l0 D-1, E-1, G-1, G-4, G-5, codex G-2 / D-4) is written ahead with
+//! its verdict request, which stays on the row: its verdict is asked after the write and attached before any send. A verdict
+//! refused or unreachable is no `submit` error: `submit` answers the row's id, its state `InFlight { VerdictPending }` and
+//! `Op::refusal` the reason, nothing has left the SDK; `resume` and `resend` ask again (an explicit `resend` that still gets
+//! none is `VerdictRefused`), `Op::drop_unsent` ends it. Before each send an attached verdict past its `validUntil` or of
+//! another epoch than the token's is asked again and attached, with no new holder signature; a self-relay's transaction is
+//! signed at each attach over the new calldata, its payer nonce taken fresh. A row waiting for its verdict keeps its path.
 use super::prepared::{envelope, Prepared};
 use super::quote::{
-    check_caps, check_gateways, door_a, fee_of, figure, kept_gateways, payer_address, signed_quote,
-    signer_kind, SubmitPath, SubmitQuote,
+    check_caps, check_gateways, door_a, fee_of, figure, kept_gateways, payer_address, payer_nonce,
+    signed_quote, signer_kind, SubmitPath, SubmitQuote,
 };
 use super::state::{self, Row};
 use super::{dec, evm, hex, key, lane_nonce, unhex, InFlight, Op, OpState};
@@ -370,8 +378,11 @@ pub(crate) fn put_back(sdk: &Sdk, p: &Arc<Prepared>) {
 
 impl Op {
     /// Signs `prepared` under its check, writes the operation's row (state `signed`) and returns its id (spec §13.4, R17;
-    /// owner 2026-11-19, ruling A); the simulation of a self-relay and the send run on and report as `Event::OpState`. An `Err`
-    /// means nothing was written or sent (a signature made before a failed write never leaves the SDK): `PreparedUnknown`,
+    /// owner 2026-11-19, ruling A); the simulation of a self-relay and the send run on and report as `Event::OpState`. An
+    /// `OFFCHAIN` PQZ debit's verdict is asked after the write: refused, unreachable, or its payer transaction refused at the
+    /// attach, the row's id is answered all the same, its state `InFlight { VerdictPending }` and `Op::refusal` the code,
+    /// nothing sent (module doc; core-l0 G-1). An `Err` means nothing was written or sent (a signature made before a failed
+    /// write never leaves the SDK): `PreparedUnknown`,
     /// `PreparedStale`, `PolicyRefused`, `FeeAboveCap`, `SubmitPathNone`, `ChainProfileMismatch`, a store failure; a self-relay's
     /// gas recomputed from the signed calldata (owner 2026-11-19, G3: never below the quote's, its transaction sent with it)
     /// above `Limits::max_gas` `SignedGasAboveCap`, above the chain's per-transaction cap `GasAboveTxCap`. An earlier operation
@@ -476,6 +487,26 @@ impl Op {
                     }
                     _ => quote,
                 };
+                // core-l0 G-1: a decrypting operation's quote read nothing of the payer; its code and nonce now, after the
+                // holder confirmed
+                let quote = match &quote.path {
+                    SubmitPath::SelfRelay { payer }
+                        if pending.is_none() && prepared.t.quote.is_some() =>
+                    {
+                        let n = match payer_address(&sdk, payer) {
+                            Ok(from) => payer_nonce(&sdk, &prepared.chain(), from).await,
+                            Err(e) => Err(e),
+                        };
+                        match n {
+                            Ok(tx_nonce) => SubmitQuote { tx_nonce, ..quote },
+                            Err(e) => {
+                                put_back(&sdk, &prepared);
+                                return Err(e);
+                            }
+                        }
+                    }
+                    _ => quote,
+                };
                 let (raw, tx_id, payer) = match &quote.path {
                     SubmitPath::SelfRelay { payer } if pending.is_some() => (
                         None,
@@ -554,10 +585,14 @@ impl Op {
                 state::put(&sdk, &row).await?;
                 let op = row.op.clone();
                 // an `OFFCHAIN` debit's verdict after the holder confirmed and signed and the row is written ahead: refused or
-                // unreachable is `VerdictRefused`, nothing sent, the row kept for the next `resume`
+                // unreachable (or the payer's transaction refused at the attach), nothing sent, the row's id answered with its
+                // state `VerdictPending` (core-l0 G-1)
                 let mut row = row;
                 if row.verdict.is_some() {
-                    attach(&sdk, &mut row).await?;
+                    if let Err(e) = ensure(&sdk, &mut row, false).await {
+                        pending_refused(&sdk, &mut row, &e).await?;
+                        return Ok(op);
+                    }
                     state::put(&sdk, &row).await?;
                 }
                 let s2 = sdk.clone();
@@ -581,15 +616,23 @@ impl Op {
                         && row.detail != "SimRefused"
                         && evm(&sdk, &row.chain).is_ok()
                     {
-                        // an `OFFCHAIN` debit written ahead without its verdict: asked again while it is unexpired; refused,
-                        // the row stays as it is
+                        // an `OFFCHAIN` debit: its verdict asked again while it is unexpired when none is attached, or the
+                        // attached one expired or is of a past epoch (core-l0 E-1, G-4); refused, the row stays unsent
                         let mut row = row;
-                        if row.verdict.is_some()
-                            && (row.valid_until <= sdk.now()
-                                || attach(&sdk, &mut row).await.is_err()
-                                || state::put(&sdk, &row).await.is_err())
-                        {
-                            continue;
+                        if row.verdict.is_some() {
+                            // core-l0 cx D-5: unexpired by the chain's head, as `fresh` judges it, never the device's clock
+                            if !live(&sdk, &row).await.unwrap_or(false) {
+                                continue;
+                            }
+                            if let Err(e) = ensure(&sdk, &mut row, false).await {
+                                if awaiting(&row) {
+                                    let _ = pending_refused(&sdk, &mut row, &e).await;
+                                }
+                                continue;
+                            }
+                            if state::put(&sdk, &row).await.is_err() {
+                                continue;
+                            }
                         }
                         send(&sdk, row).await;
                         n += 1;
@@ -611,6 +654,11 @@ impl Op {
     /// A followed imported gateway operation self-relayed is `ConfirmationMissing` (review B-2: the payer would sign the
     /// export author's `contract` and `calldata`): [`Op::resend_imported`]. A self-relay refused at its simulation whose
     /// nonce, given back, a later write of its payer took in this session: `PreparedStale` (review R2-B-1).
+    /// An `OFFCHAIN` PQZ debit (module doc): its verdict attached first, asked again when none is attached or the attached one
+    /// expired or is of a past epoch, its self-relay transaction signed then at a fresh payer nonce (`VerdictRefused`:
+    /// still none, nothing sent; `PreparedStale`: the quote's fee cap below the chain's base fee); a path change keeps the
+    /// new path's quote beside the verdict request; a row still waiting for its verdict keeps its path (`Argument`, codex
+    /// G-2: its signed calldata goes to no endpoint before the verdict).
     pub async fn resend(&self, op: String, quote: SubmitQuote) -> Result<(), SdkError> {
         self.resend_with(op, quote, None).await
     }
@@ -641,6 +689,12 @@ impl Op {
                     return Err(SdkError::Argument);
                 }
                 check_quote(&sdk, None, &quote).await?;
+                if row.verdict.is_some() {
+                    resend_debit(&sdk, &mut row, quote, confirm.as_ref()).await?;
+                    state::put(&sdk, &row).await?;
+                    send(&sdk, row).await;
+                    return Ok(());
+                }
                 match (&quote.path, row.path.as_str()) {
                     (SubmitPath::Gateway, _) if !row.op_json.is_null() => {
                         row.path = "gateway".into()
@@ -662,52 +716,7 @@ impl Op {
                         }
                         let (_, chain_id, _) = evm(&sdk, &row.chain)?;
                         let to = super::addr20(&row.contract)?;
-                        let (Some(signer), Some(unsigned_len)) =
-                            (row.signer_kind, row.unsigned_len)
-                        else {
-                            return Err(SdkError::Argument);
-                        };
-                        let unsigned_len =
-                            usize::try_from(unsigned_len).map_err(|_| SdkError::Argument)?;
-                        // PR A review, finding 2: the row's own figure (its entry, kind, signer kind and lane state, from
-                        // its stored message and arguments), so a payer's quote of another operation never lowers it
-                        let c = sdk.chain(&row.chain)?;
-                        // review X-1: the chain's verify path of the row's ML-DSA kinds
-                        let cached = super::gas::cached_for(
-                            &sdk,
-                            &c.chain_profile,
-                            signer,
-                            &row.extra,
-                            &row.message,
-                        )
-                        .await?;
-                        let own = {
-                            let chain_profile = &c.chain_profile;
-                            figure(
-                                &sdk,
-                                chain_profile,
-                                (&row.entry, &row.kind, signer, row.nonce == "0"),
-                                &row.extra,
-                                &row.message,
-                                &fee_of(&row.name, &row.message)?,
-                                None,
-                                unsigned_len,
-                                row.members,
-                                cached,
-                            )?
-                        };
-                        // Q5: the gas from the stored signed calldata, before anything is written or sent
-                        let quote = signed_quote(
-                            &sdk,
-                            &row.chain,
-                            signer,
-                            unsigned_len,
-                            &quote,
-                            Address::from(to),
-                            &unhex(&row.calldata)?,
-                            own,
-                        )
-                        .await?;
+                        let quote = requoted(&sdk, &row, &quote).await?;
                         let (raw, id) = sign_tx(
                             &sdk,
                             chain_id,
@@ -728,6 +737,25 @@ impl Op {
                 state::put(&sdk, &row).await?;
                 send(&sdk, row).await;
                 Ok(())
+            })
+            .await
+    }
+}
+
+impl Op {
+    /// Ends a row whose signed bytes never left the SDK (core-l0 G-1; CLI-SDK-10: an at-send row never sent ends as any unsent
+    /// row does): an `OFFCHAIN` PQZ debit written ahead whose verdict was never attached (`InFlight { VerdictPending }`); the
+    /// row is removed, nothing is sent then or later. `Argument` for any other row (its bytes may be public: a chain fact ends
+    /// it).
+    pub async fn drop_unsent(&self, op: String) -> Result<(), SdkError> {
+        let sdk = self.sdk.clone();
+        self.sdk
+            .spawn(async move {
+                let row = state::row(&sdk, &op).await?;
+                if row.state != "signed" || !awaiting(&row) {
+                    return Err(SdkError::Argument);
+                }
+                state::remove(&sdk, &op).await
             })
             .await
     }
@@ -759,11 +787,154 @@ pub(crate) fn detach(sdk: &Arc<Sdk>, f: impl std::future::Future<Output = ()> + 
     }
 }
 
-/// The checked verdict of an `OFFCHAIN` PQZ debit written ahead without it (CTR-PQZ-81, CLI-SDK-10): asked of the chain
-/// profile's verifiers by `row.verdict`'s request, checked ([`crate::confidential`]'s `request_verdict` rules), attached as the
-/// entry's `pqzVerdict` beside the holder's own signatures (`pqzAuth` binds the statement and the proof, never the verdict), the
-/// job and calldata rebuilt; a self-relay's transaction signed then, under its confirmed quote with the gas recomputed from the
-/// signed calldata (G3). `VerdictRefused`: refused, unreachable or not checking; the row is left as it was.
+/// A self-relay quote of a gateway row's stored signed calldata (owner 2026-11-19, Q5, G3's rule): `quote`'s gas recomputed
+/// from the row's own figure (PR A review, finding 2: its entry, kind, signer kind and lane state, from its stored message and
+/// arguments, so a payer's quote of another operation never lowers it); a row without the signer's kind and unsigned length
+/// (written before Q5): `Argument`.
+async fn requoted(sdk: &Sdk, row: &Row, quote: &SubmitQuote) -> Result<SubmitQuote, SdkError> {
+    let to = super::addr20(&row.contract)?;
+    let (Some(signer), Some(unsigned_len)) = (row.signer_kind, row.unsigned_len) else {
+        return Err(SdkError::Argument);
+    };
+    let unsigned_len = usize::try_from(unsigned_len).map_err(|_| SdkError::Argument)?;
+    let c = sdk.chain(&row.chain)?;
+    // review X-1: the chain's verify path of the row's ML-DSA kinds
+    let cached =
+        super::gas::cached_for(sdk, &c.chain_profile, signer, &row.extra, &row.message).await?;
+    let own = figure(
+        sdk,
+        &c.chain_profile,
+        (&row.entry, &row.kind, signer, row.nonce == "0"),
+        &row.extra,
+        &row.message,
+        &fee_of(&row.name, &row.message)?,
+        None,
+        unsigned_len,
+        row.members,
+        cached,
+    )?;
+    // Q5: the gas from the stored signed calldata, before anything is written or sent
+    signed_quote(
+        sdk,
+        &row.chain,
+        signer,
+        unsigned_len,
+        quote,
+        Address::from(to),
+        &unhex(&row.calldata)?,
+        own,
+    )
+    .await
+}
+
+/// Whether `row` may still land by the chain's head (core-l0 cx D-5, as [`fresh`]): its time before the envelope's
+/// `validUntil`, its number before the arguments' `validUntilBlock` when they carry one.
+async fn live(sdk: &Sdk, row: &Row) -> Result<bool, SdkError> {
+    let (_, _, pool) = evm(sdk, &row.chain)?;
+    let (number, time) = super::head(&pool).await?;
+    let vub = match row
+        .message
+        .get("args")
+        .and_then(|a| a.get("validUntilBlock"))
+    {
+        Some(Value::Number(n)) => n.as_u64(),
+        Some(Value::String(s)) => s.parse().ok(),
+        _ => None,
+    };
+    Ok(time < row.valid_until && vub.is_none_or(|b| number < b))
+}
+
+/// Whether `row` waits for its verdict: an `OFFCHAIN` debit written ahead with no verdict attached (core-l0 G-1, codex G-2):
+/// its signed bytes have left the SDK to no endpoint.
+fn awaiting(row: &Row) -> bool {
+    row.verdict
+        .as_ref()
+        .is_some_and(|v| v.get("attached").is_none())
+}
+
+/// A verdict not attached at `submit` or `resume` (core-l0 G-1): the row kept unsent, its state `VerdictPending`, the reason's
+/// code for `Op::refusal`, the event.
+async fn pending_refused(sdk: &Sdk, row: &mut Row, e: &SdkError) -> Result<(), SdkError> {
+    row.detail = format!("{:?}", InFlight::VerdictPending);
+    row.refusal = Some(e.code().into());
+    state::put(sdk, row).await?;
+    sdk.emit(Event::OpState {
+        op: row.op.clone(),
+        state: OpState::InFlight {
+            detail: InFlight::VerdictPending,
+        },
+    });
+    Ok(())
+}
+
+/// [`Op::resend`] of an `OFFCHAIN` debit (its doc): a path change (an attached verdict only) re-quotes for the new path and keeps
+/// that quote beside the verdict request, then the verdict ensured; the self-relay's transaction signed again on a path change
+/// or when a later write of its payer took its given-back nonce.
+async fn resend_debit(
+    sdk: &Sdk,
+    row: &mut Row,
+    quote: SubmitQuote,
+    confirm: Option<&ConfirmImportedResign>,
+) -> Result<(), SdkError> {
+    let to_path = match &quote.path {
+        SubmitPath::Gateway => "gateway",
+        SubmitPath::SelfRelay { .. } => "self",
+        SubmitPath::Auto { .. } => return Err(SdkError::Argument),
+    };
+    let moved = to_path != row.path;
+    if moved {
+        // codex G-2: a row waiting for its verdict keeps its path; nothing reads its signed calldata before the verdict
+        if awaiting(row) {
+            return Err(SdkError::Argument);
+        }
+        let q = match &quote.path {
+            SubmitPath::SelfRelay { payer } => {
+                if row.relayer_bound {
+                    return Err(SdkError::Argument);
+                }
+                let named = confirm.is_some_and(|c| c.contract.eq_ignore_ascii_case(&row.contract));
+                if row.imported && !named {
+                    return Err(SdkError::ConfirmationMissing);
+                }
+                row.payer = Some(format!("{:#x}", payer_address(sdk, payer)?));
+                requoted(sdk, row, &quote).await?
+            }
+            _ if row.op_json.is_null() => return Err(SdkError::Argument),
+            _ => quote,
+        };
+        row.verdict
+            .as_mut()
+            .and_then(Value::as_object_mut)
+            .ok_or(SdkError::Internal)?
+            .insert("quote".into(), json!(q));
+        row.path = to_path.into();
+    }
+    let resign = moved || (row.path == "self" && nonce_taken(sdk, row));
+    ensure(sdk, row, resign).await
+}
+
+/// Before a send of a row with a verdict request (core-l0 E-1, G-4): its verdict attached and holding, else asked again and
+/// attached, with no new holder signature; `resign`: a self-relay's transaction signed again even so. On a copy: an `Err`
+/// leaves `row` as it was.
+async fn ensure(sdk: &Sdk, row: &mut Row, resign: bool) -> Result<(), SdkError> {
+    if row.verdict.is_none() {
+        return Ok(());
+    }
+    let mut r = row.clone();
+    if awaiting(&r) || !verdict_holds(sdk, &r).await? {
+        attach(sdk, &mut r).await?;
+    } else if resign && r.path == "self" {
+        sign_self(sdk, &mut r).await?;
+    }
+    *row = r;
+    Ok(())
+}
+
+/// The checked verdict of an `OFFCHAIN` PQZ debit (CTR-PQZ-81, CLI-SDK-10): asked of the chain profile's verifiers by the row's
+/// stored request, checked ([`crate::confidential`]'s `request_verdict` rules), attached as the entry's `pqzVerdict` beside the
+/// holder's own signatures (`pqzAuth` binds the statement and the proof, never the verdict), the job and calldata rebuilt, the
+/// verdict kept as `attached` beside the request (which stays: core-l0 E-1); a self-relay's transaction signed then
+/// ([`sign_self`]). `VerdictRefused`: refused, unreachable or not checking.
 async fn attach(sdk: &Sdk, row: &mut Row) -> Result<(), SdkError> {
     let Some(pending) = row.verdict.clone() else {
         return Ok(());
@@ -774,7 +945,7 @@ async fn attach(sdk: &Sdk, row: &mut Row) -> Result<(), SdkError> {
     extra
         .as_object_mut()
         .ok_or(SdkError::Internal)?
-        .insert("pqzVerdict".into(), v);
+        .insert("pqzVerdict".into(), v.clone());
     let to = super::addr20(&row.contract)?;
     let b = entry(
         &row.name,
@@ -784,35 +955,102 @@ async fn attach(sdk: &Sdk, row: &mut Row) -> Result<(), SdkError> {
         &extra,
         part("sig")?,
     )?;
-    if row.path == "self" {
-        let quote: SubmitQuote =
-            serde_json::from_value(part("quote")?.clone()).map_err(|_| SdkError::Internal)?;
-        let (Some(signer), Some(unsigned_len)) = (row.signer_kind, row.unsigned_len) else {
-            return Err(SdkError::Internal);
-        };
-        let unsigned_len = usize::try_from(unsigned_len).map_err(|_| SdkError::Internal)?;
-        let (_, chain_id, _) = evm(sdk, &row.chain)?;
-        let q = signed_quote(
-            sdk,
-            &row.chain,
-            signer,
-            unsigned_len,
-            &quote,
-            Address::from(to),
-            &b.calldata,
-            None,
-        )
-        .await?;
-        let (raw, id) = sign_tx(sdk, chain_id, &q, to, U256::ZERO, b.calldata.clone())?;
-        row.raw = Some(hex(&raw));
-        row.tx_id = Some(id);
-        row.tx_nonce = Some(q.tx_nonce);
-        row.gas_limit = Some(q.gas_limit);
-    }
     row.op_json = b.op.unwrap_or(Value::Null);
     row.calldata = hex(&b.calldata);
-    row.verdict = None;
+    row.verdict
+        .as_mut()
+        .and_then(Value::as_object_mut)
+        .ok_or(SdkError::Internal)?
+        .insert("attached".into(), v);
+    if row.path == "self" {
+        sign_self(sdk, row).await?;
+    }
     Ok(())
+}
+
+/// The payer's transaction of a self-relayed `OFFCHAIN` debit over its attached calldata (core-l0 D-1, G-5): the quote kept
+/// beside the verdict request, its gas recomputed from the signed calldata (G3); its fee cap at least the chain's base fee, else
+/// `PreparedStale` (a new quote by `resend`); the payer's nonce taken fresh, as a quote takes it (the endpoints' pending nonce,
+/// never below this session's floor), and the floor moved by the signing.
+async fn sign_self(sdk: &Sdk, row: &mut Row) -> Result<(), SdkError> {
+    let pending = row.verdict.as_ref().ok_or(SdkError::Internal)?;
+    let quote: SubmitQuote =
+        serde_json::from_value(pending.get("quote").cloned().ok_or(SdkError::Internal)?)
+            .map_err(|_| SdkError::Internal)?;
+    let SubmitPath::SelfRelay { payer } = &quote.path else {
+        return Err(SdkError::Argument);
+    };
+    let (Some(signer), Some(unsigned_len)) = (row.signer_kind, row.unsigned_len) else {
+        return Err(SdkError::Internal);
+    };
+    let unsigned_len = usize::try_from(unsigned_len).map_err(|_| SdkError::Internal)?;
+    let (_, chain_id, pool) = evm(sdk, &row.chain)?;
+    let to = super::addr20(&row.contract)?;
+    let calldata = unhex(&row.calldata)?;
+    let mut q = signed_quote(
+        sdk,
+        &row.chain,
+        signer,
+        unsigned_len,
+        &quote,
+        Address::from(to),
+        &calldata,
+        None,
+    )
+    .await?;
+    let max_fee = q
+        .max_fee_per_gas
+        .parse::<u128>()
+        .map_err(|_| SdkError::Argument)?;
+    let block = pool.block_gas().await.map_err(super::sim)?;
+    if block.base_fee.is_some_and(|b| b > max_fee) {
+        return Err(SdkError::PreparedStale);
+    }
+    let from = payer_address(sdk, payer)?;
+    // the payer's code too (core-l0 G-1: the review quote read nothing of it)
+    q.tx_nonce = payer_nonce(sdk, &row.chain, from).await?;
+    let (raw, id) = sign_tx(sdk, chain_id, &q, to, U256::ZERO, calldata)?;
+    row.raw = Some(hex(&raw));
+    row.tx_id = Some(id);
+    row.tx_nonce = Some(q.tx_nonce);
+    row.gas_limit = Some(q.gas_limit);
+    row.payer = Some(format!("{from:#x}"));
+    Ok(())
+}
+
+/// Whether the verdict `row`'s bytes carry still holds (core-l0 E-1, G-4): its `validUntil` not past on the SDK's clock (as
+/// the attach checks it) and its epoch the token's at the chain profile's final block.
+#[cfg(feature = "pqz")]
+async fn verdict_holds(sdk: &Sdk, row: &Row) -> Result<bool, SdkError> {
+    let Some(p) = &row.verdict else {
+        return Ok(true);
+    };
+    let Some(v) = p.get("attached").and_then(|a| a.get("pqzVerdict")) else {
+        return Ok(false);
+    };
+    let num = |k: &str| match v.get(k)? {
+        Value::Number(n) => n.as_u64(),
+        Value::String(s) => s.parse().ok(),
+        _ => None,
+    };
+    let (Some(until), Some(epoch)) = (num("validUntil"), num("pqzVerifierEpoch")) else {
+        return Ok(false);
+    };
+    if until < sdk.now() {
+        return Ok(false);
+    }
+    let token = p
+        .get("request")
+        .and_then(|r| r.get("token"))
+        .and_then(Value::as_str)
+        .ok_or(SdkError::Internal)?;
+    Ok(crate::confidential::verdict_epoch(sdk, &row.chain, token).await? == epoch)
+}
+
+/// No verdict without the PQZ module: a row asking one was written by a build with it.
+#[cfg(not(feature = "pqz"))]
+async fn verdict_holds(_: &Sdk, _: &Row) -> Result<bool, SdkError> {
+    Ok(false)
 }
 
 /// The checked verdict of a stored verdict request ([`crate::confidential::PqzVerdictRequest`] as JSON).
@@ -912,7 +1150,7 @@ fn nonce_taken(sdk: &Sdk, row: &Row) -> bool {
 /// One send's detail, with a refused simulation's reason (EXTRA (i)).
 async fn send_once(sdk: &Sdk, row: &Row) -> Result<(InFlight, Option<String>), SdkError> {
     // an `OFFCHAIN` debit is never sent without its verdict (CTR-PQZ-81)
-    if row.verdict.is_some() {
+    if awaiting(row) {
         return Err(SdkError::VerdictRefused);
     }
     let (_, chain_id, pool) = evm(sdk, &row.chain)?;

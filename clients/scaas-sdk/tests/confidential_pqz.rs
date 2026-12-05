@@ -668,6 +668,28 @@ async fn verdict_setup(
     (s, c, r["request"]["psid"].as_str().unwrap().to_string())
 }
 
+/// core-l0 cx D-7 (= E-9): the token's verifier state and the verifier's registry record are public; CLI-SDK-10 says these
+/// are not reads that feed a decryption, so they are plain: a chain profile of discovered nodes only gets the verdict
+/// checked (never `NoTrustedEndpoint`).
+#[tokio::test(flavor = "multi_thread")]
+async fn verdict_reads_are_plain() {
+    let c = fake();
+    let url = serve(c.clone()).await;
+    let mut ep = endpoint(&url);
+    ep.class = scaas_rpc::Class::Discovered;
+    let mut p = chain_profile(vec![ep]);
+    p.verifiers = vec![endpoint(&url)];
+    p.verifier_policy = scaas_rpc::Policy::Failover;
+    let (s, seed) = sdk(p).await;
+    let r = row("B:");
+    pqz_state(&c, &ua_of(&s, &seed, 1).await, &r);
+    name_verifier(&c, 7);
+    let psid = r["request"]["psid"].as_str().unwrap().to_string();
+    c.lock().unwrap().verdict = Some((200, answer(&verdict_of(&psid), 7)));
+    let v = s.confidential().request_verdict(vreq()).await.unwrap();
+    assert_eq!(v["pqzVerdict"]["pqzVerifierEpoch"], EPOCH);
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn verdict_checked_before_attach() {
     let (s, c, psid) = verdict_setup(None, scaas_rpc::Policy::Failover).await;
@@ -1041,9 +1063,33 @@ fn verifier_answers(body: &Value) -> (u16, Value) {
 /// token's domain, the debits' gas rows. `offchain`: the token verifies off chain (`pqzVerifyMode` 1, the token's scope), each holder's
 /// scoped record holding its key, the verifier of index 7 named and answering from what it is sent.
 async fn debit_setup(offchain: bool) -> (Arc<Sdk>, String, Fake, W, W, Arc<MemoryStore>) {
+    debit_setup_l1(offchain, None).await
+}
+
+/// [`debit_setup`] on a chain profile of L1 fee model `l1` (core-l0 G-1), its oracle answering 1 wei (`OpStack`) or 1 gas
+/// (`InEstimate`) to every read.
+async fn debit_setup_l1(
+    offchain: bool,
+    l1: Option<scaas_sdk::L1Fee>,
+) -> (Arc<Sdk>, String, Fake, W, W, Arc<MemoryStore>) {
     let c = fake();
+    {
+        let mut cc = c.lock().unwrap();
+        let w = |n: u8| format!("{:064x}", n);
+        cc.answers.push((
+            "0x420000000000000000000000000000000000000f".into(),
+            "0x49948e0e".into(),
+            format!("0x{}", w(1)),
+        ));
+        cc.answers.push((
+            "0x00000000000000000000000000000000000000c8".into(),
+            "0x77d488a2".into(),
+            format!("0x{}{}{}", w(1), w(0), w(0)),
+        ));
+    }
     let url = serve(c.clone()).await;
     let mut pr = chain_profile(vec![endpoint(&url)]);
+    pr.l1_fee = l1;
     pr.gateways = vec![endpoint(&url)];
     if offchain {
         pr.verifiers = vec![endpoint(&url)];
@@ -1596,7 +1642,8 @@ async fn pqz_auth_attached_by_the_facade() {
     let pv = &op["args"]["pqz_verdict"];
     assert_eq!(pv["pqzVerifierEpoch"], serde_json::json!(EPOCH), "{op}");
     assert_eq!(body["proof"], op["args"]["proof"]);
-    // a verifier that signs another statement: refused at `submit`, nothing sent
+    // a verifier that signs another statement: refused at `submit` (core-l0 G-1: the row's id answered, its state
+    // `VerdictPending`, `refusal` the code), nothing sent
     let n = c.lock().unwrap().bodies.len();
     c.lock().unwrap().verdict_fn = None;
     c.lock().unwrap().verdict = Some((200, answer(&verdict_of(&hx(&stmt[32..64])), 7)));
@@ -1610,7 +1657,11 @@ async fn pqz_auth_attached_by_the_facade() {
         .quote(p.clone(), scaas_sdk::op::SubmitPath::Gateway)
         .await
         .unwrap();
-    assert_eq!(code(s.op().submit(p, q).await), "VerdictRefused");
+    let op = s.op().submit(p, q).await.unwrap();
+    assert_eq!(
+        s.op().refusal(op).await.unwrap().as_deref(),
+        Some("VerdictRefused")
+    );
     let c = c.lock().unwrap();
     assert_eq!((c.sent.len(), c.bodies.len()), (0, n), "nothing more sent");
 }
@@ -1793,26 +1844,44 @@ async fn verdict_native_verifier() {
     id[12..].copy_from_slice(&addr);
     put(&c, TOKEN, &add(&root(), 13), &id);
     let m = verdict_of(&psid);
-    // every generation of the line, 1 to 16 (the round's merge review A2: was 1 and 2 only)
-    for g in [1, 2, 3, 16] {
+    // core-l0 cx E-8 (CTR-UA-70): the domain of the bound registry's own `generation()`, read at the same block, and no
+    // other (was any of the line's 1 to 16, merge review A2): the fake's registry answers 1
+    c.lock().unwrap().verdict = Some((200, native_answer(&m, 3, 1)));
+    let v = s.confidential().request_verdict(vreq()).await.unwrap();
+    assert_eq!(
+        (
+            v["sig"]["keyData"].as_str(),
+            v["sig"]["members"].as_array().map(Vec::len)
+        ),
+        (Some("0x"), Some(0)),
+        "gen 1"
+    );
+    for g in [2, 3, 16, 17] {
         c.lock().unwrap().verdict = Some((200, native_answer(&m, 3, g)));
-        let v = s.confidential().request_verdict(vreq()).await.unwrap();
         assert_eq!(
-            (
-                v["sig"]["keyData"].as_str(),
-                v["sig"]["members"].as_array().map(Vec::len)
-            ),
-            (Some("0x"), Some(0)),
-            "gen {g}"
+            code(s.confidential().request_verdict(vreq()).await),
+            "VerdictRefused",
+            "gen {g} at a registry of generation 1"
         );
     }
-    // above the line's depth (generation 17): refused
-    c.lock().unwrap().verdict = Some((200, native_answer(&m, 3, 17)));
+    // a registry of generation 3: its domain only
+    c.lock().unwrap().answers.push((
+        REGISTRY.into(),
+        hx(&keccak256(b"generation()")[..4]),
+        hx(&be(3)),
+    ));
+    c.lock().unwrap().verdict = Some((200, native_answer(&m, 3, 3)));
+    assert!(
+        s.confidential().request_verdict(vreq()).await.is_ok(),
+        "gen 3 at 3"
+    );
+    c.lock().unwrap().verdict = Some((200, native_answer(&m, 3, 1)));
     assert_eq!(
         code(s.confidential().request_verdict(vreq()).await),
         "VerdictRefused",
-        "gen 17"
+        "gen 1 at a registry of generation 3"
     );
+    c.lock().unwrap().answers.pop();
     // another EOA's signature; key data beside it; the address holding code (ERC-1271, not checked off chain): refused
     c.lock().unwrap().verdict = Some((200, native_answer(&m, 4, 1)));
     assert_eq!(
@@ -2085,7 +2154,7 @@ async fn traced<T>(
     (r, trace(c), v)
 }
 
-/// The debit of op `op` (1 a single transfer, 7 an op 7, 2 an unshield) of `amount` by B (to A).
+/// The debit of op `op` (1 a single transfer, 7 an op 7, 2 an unshield, 3 an unshield-unwrap) of `amount` by B (to A).
 async fn debit(
     s: &Arc<Sdk>,
     seed: &str,
@@ -2093,9 +2162,25 @@ async fn debit(
     op: u8,
     amount: &str,
 ) -> Result<Arc<scaas_sdk::op::Prepared>, SdkError> {
-    use scaas_sdk::confidential::{PqzLeg, PqzTransferMulti, PqzUnshield};
+    use scaas_sdk::confidential::{PqzLeg, PqzTransferMulti, PqzUnshield, PqzUnshieldUnwrap};
     let cf = s.confidential();
     match op {
+        3 => {
+            cf.prepare_pqz_unshield_unwrap(PqzUnshieldUnwrap {
+                signer: signer(seed, 1),
+                chain: "local".into(),
+                token: TOKEN.into(),
+                batch: "0".into(),
+                key_version: 0,
+                underlying: "0x5ca00000000000000000000000000000000000a1".into(),
+                recipient: hx(&[3u8; 32]),
+                amount: amount.into(),
+                min_out: "5".into(),
+                valid_until_block: 1000,
+                envelope: env(),
+            })
+            .await
+        }
         1 => cf.prepare_pqz_transfer(transfer(seed, to, amount)).await,
         7 => {
             cf.prepare_pqz_transfer_multi(PqzTransferMulti {
@@ -2132,15 +2217,16 @@ async fn debit(
     }
 }
 
-/// X-PQZ-1 (P1): op 1, op 7 and an unshield of an amount B holds (100 of 257) and one it does not (258) make the same requests;
-/// the second is the facade's refusal. On a `PRECOMPILE` and on an `OFFCHAIN` token, where no verifier is asked in `prepare`.
+/// X-PQZ-1 (P1): op 1, op 7, an unshield and an unshield-unwrap (core-l0 Fable D-8 / cx E-15) of an amount B holds (100 of
+/// 257) and one it does not (258) make the same requests; the second is the facade's refusal. On a `PRECOMPILE` and on an
+/// `OFFCHAIN` token, where no verifier is asked in `prepare`.
 #[tokio::test(flavor = "multi_thread")]
 async fn prepare_requests_equal_for_every_outcome() {
     for offchain in [false, true] {
         let (s, seed, c, a, _, _) = debit_setup(offchain).await;
         // the pool's first contact (its chain pin) is a session's, not an operation's
         let _ = debit(&s, &seed, &a, 2, "258").await;
-        for op in [1u8, 7, 2] {
+        for op in [1u8, 7, 2, 3] {
             let (ok, t_ok, v_ok) = traced(&c, debit(&s, &seed, &a, op, "100")).await;
             let (no, t_no, v_no) = traced(&c, debit(&s, &seed, &a, op, "258")).await;
             assert_eq!(
@@ -2164,14 +2250,101 @@ async fn prepare_requests_equal_for_every_outcome() {
     }
 }
 
-/// The rows of `store`'s operation state.
+/// core-l0 G-1 (cx G-1 / cx D-1; ARCH-POS-13): a covered debit's `prepare` and its review quotes on the gateway and the
+/// self-relay path, the holder leaving without confirming, make the same requests (chain, gateway, verifier) as an uncovered
+/// one's refused `prepare`: the quote of a decrypting operation reads nothing; `submit` checks after the holder confirms.
+/// Op 1, op 7, an unshield and an unshield-unwrap, on a `PRECOMPILE` and an `OFFCHAIN` token, and on `OpStack` and
+/// `InEstimate` chain profiles (the L1 figure computed locally from the probes `prepare` read).
+#[tokio::test(flavor = "multi_thread")]
+async fn review_quote_requests_equal_for_every_outcome() {
+    use scaas_sdk::op::SubmitPath;
+    use scaas_sdk::L1Fee::{InEstimate, OpStack};
+    for (offchain, l1) in [
+        (false, None),
+        (true, None),
+        (false, Some(OpStack)),
+        (false, Some(InEstimate)),
+    ] {
+        let (s, seed, c, a, _, _) = debit_setup_l1(offchain, l1).await;
+        // the pool's first contact (its chain pin) is a session's, not an operation's
+        let _ = debit(&s, &seed, &a, 2, "258").await;
+        for op in [1u8, 7, 2, 3] {
+            let reviewed = async {
+                let p = debit(&s, &seed, &a, op, "100").await?;
+                let g = s.op().quote(p.clone(), SubmitPath::Gateway).await?;
+                let r = s
+                    .op()
+                    .quote(
+                        p,
+                        SubmitPath::SelfRelay {
+                            payer: payer_of(&seed),
+                        },
+                    )
+                    .await?;
+                Ok::<_, SdkError>((g, r))
+            };
+            c.lock().unwrap().gateway_gets = 0;
+            let (ok, t_ok, v_ok) = traced(&c, reviewed).await;
+            let g_ok = std::mem::take(&mut c.lock().unwrap().gateway_gets);
+            let (no, t_no, v_no) = traced(&c, debit(&s, &seed, &a, op, "258")).await;
+            let g_no = std::mem::take(&mut c.lock().unwrap().gateway_gets);
+            assert_eq!(
+                (ok, no),
+                ("Ok", "Argument"),
+                "op {op}, offchain {offchain}: covered and quoted, uncovered"
+            );
+            assert_eq!(
+                (v_ok, g_ok),
+                (v_no, g_no),
+                "op {op}, offchain {offchain}: the verifier's and the gateways' requests"
+            );
+            assert!(
+                t_ok == t_no,
+                "op {op}, offchain {offchain}: prepare and its quotes, prepare refused: the same chain requests ({} and {})",
+                t_ok.len(),
+                t_no.len()
+            );
+        }
+    }
+}
+
+/// core-l0 G-1: the review quote of a decrypting operation reads nothing of the self-relay payer, so `submit`, after the
+/// holder confirms, checks its code (a delegated payer `PayerDelegated`, nothing sent) and signs at its nonce read then.
+#[tokio::test(flavor = "multi_thread")]
+async fn decrypting_self_relay_payer_checked_at_submit() {
+    use scaas_sdk::op::SubmitPath;
+    let (s, seed, c, a, _, _) = debit_setup(false).await;
+    let path = SubmitPath::SelfRelay {
+        payer: payer_of(&seed),
+    };
+    let p = debit(&s, &seed, &a, 1, "100").await.unwrap();
+    let q = s.op().quote(p.clone(), path.clone()).await.unwrap();
+    let from = q.payer.clone().unwrap().to_ascii_lowercase();
+    c.lock()
+        .unwrap()
+        .code
+        .insert(from.clone(), format!("0xef0100{}", "11".repeat(20)));
+    assert_eq!(code(s.op().submit(p, q).await), "PayerDelegated");
+    assert!(c.lock().unwrap().sent.is_empty(), "nothing sent");
+    {
+        let mut cc = c.lock().unwrap();
+        cc.code.remove(&from);
+        cc.tx_count = 7;
+    }
+    let p = debit(&s, &seed, &a, 1, "100").await.unwrap();
+    let q = s.op().quote(p.clone(), path).await.unwrap();
+    assert_eq!(q.tx_nonce, 0, "the review quote read no nonce");
+    s.op().submit(p, q).await.unwrap();
+    assert!(until(&c, |c| !c.sent.is_empty()).await, "sent");
+    assert_eq!(tx_nonces(&c), vec![7], "the payer's nonce read at submit");
+}
+
+/// The rows of `store`'s operation state (none when no state was written).
 async fn rows(store: &Arc<MemoryStore>) -> Vec<Value> {
     use scaas_sdk::vault::SecureStore;
-    let item = store
-        .get("sdk.state".into(), "test".into())
-        .await
-        .unwrap()
-        .unwrap();
+    let Some(item) = store.get("sdk.state".into(), "test".into()).await.unwrap() else {
+        return vec![];
+    };
     let st: Value = serde_json::from_slice(&item.bytes).unwrap();
     st["ops"].as_array().unwrap().clone()
 }
@@ -2201,7 +2374,8 @@ async fn offchain_verdict_asked_at_submit() {
         serde_json::json!(EPOCH),
         "{op}"
     );
-    // a verifier answering for another statement: refused, nothing sent, the row kept
+    // a verifier answering for another statement: refused (core-l0 G-1: the row's id answered, `refusal` the code), nothing
+    // sent, the row kept
     let p = debit(&s, &seed, &a, 1, "100").await.unwrap();
     let psid = row("B:")["request"]["psid"].as_str().unwrap().to_string();
     {
@@ -2215,7 +2389,11 @@ async fn offchain_verdict_asked_at_submit() {
         .await
         .unwrap();
     let n = c.lock().unwrap().bodies.len();
-    assert_eq!(code(s.op().submit(p.clone(), q).await), "VerdictRefused");
+    let op = s.op().submit(p.clone(), q).await.unwrap();
+    assert_eq!(
+        s.op().refusal(op).await.unwrap().as_deref(),
+        Some("VerdictRefused")
+    );
     assert_eq!(c.lock().unwrap().bodies.len(), n, "zero sends");
     let kept = rows(&store).await;
     let kept = kept
@@ -2257,6 +2435,504 @@ async fn offchain_verdict_asked_at_submit() {
     );
 }
 
+// --- core-l0 D-1, E-1, G-1, G-4, G-5, cx G-2 / D-4: an `OFFCHAIN` debit written ahead, its verdict later ---
+
+/// The verifier of index 7 answering for one second only (`validUntil` = now + 1): a verdict that expires before a retry.
+fn short_answers(body: &Value) -> (u16, Value) {
+    let (st, pr) = (
+        unhex(body["statement"].as_str().unwrap()),
+        unhex(body["proof"].as_str().unwrap()),
+    );
+    let m = serde_json::json!({"token": TOKEN, "chainId": CHAIN_ID, "proofSystemId": hx(&st[32..64]),
+        "statementHash": hx(&keccak256(&st)), "proofHash": hx(&keccak256(&pr)), "pqzVerifierEpoch": EPOCH,
+        "validUntil": now() + 1});
+    (200, answer(&m, 7))
+}
+
+/// The verifier of index 7 at the token's next epoch (`EPOCH + 1`).
+fn next_epoch_answers(body: &Value) -> (u16, Value) {
+    let (st, pr) = (
+        unhex(body["statement"].as_str().unwrap()),
+        unhex(body["proof"].as_str().unwrap()),
+    );
+    let m = serde_json::json!({"token": TOKEN, "chainId": CHAIN_ID, "proofSystemId": hx(&st[32..64]),
+        "statementHash": hx(&keccak256(&st)), "proofHash": hx(&keccak256(&pr)), "pqzVerifierEpoch": EPOCH + 1,
+        "validUntil": now() + 600});
+    (200, answer(&m, 7))
+}
+
+fn payer_of(seed: &str) -> KeyRef {
+    KeyRef::Native {
+        seed: seed.into(),
+        network: "evm".into(),
+        index: 0,
+    }
+}
+
+/// Waits (5 s at most) until `f` holds on the fake.
+async fn until(c: &Fake, f: impl Fn(&fake_chain::Chain) -> bool) -> bool {
+    for _ in 0..100 {
+        if f(&c.lock().unwrap()) {
+            return true;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+    }
+    f(&c.lock().unwrap())
+}
+
+/// The payer nonce of each self-relay transaction the fake received, in order.
+fn tx_nonces(c: &Fake) -> Vec<u64> {
+    c.lock()
+        .unwrap()
+        .sent
+        .iter()
+        .map(|r| {
+            let raw = unhex(r);
+            assert_eq!(raw[0], 2, "an EIP-1559 transaction");
+            fake_chain::rlp_uint_at(&raw[1..], 1)
+        })
+        .collect()
+}
+
+/// The row of `op` in `store`.
+async fn row_of(store: &Arc<MemoryStore>, op: &str) -> Option<Value> {
+    rows(store)
+        .await
+        .into_iter()
+        .find(|r| r["op"] == serde_json::json!(op))
+}
+
+fn verdict_pending() -> scaas_sdk::op::OpState {
+    scaas_sdk::op::OpState::InFlight {
+        detail: scaas_sdk::op::InFlight::VerdictPending,
+    }
+}
+
+/// G-1 (+ codex D-4): a refused verdict at `submit` answers the written-ahead row's id, its state `VerdictPending`, nothing
+/// sent; an explicit `resend` while the verifier still refuses is `VerdictRefused` by name (never `Ok` with zero sends);
+/// `Op::drop_unsent` ends the never-sent row, and a later `resume` sends nothing; a sent row is not dropped (`Argument`).
+#[tokio::test(flavor = "multi_thread")]
+async fn refused_verdict_answers_the_row_and_drops() {
+    let (s, seed, c, a, _, store) = debit_setup(true).await;
+    {
+        let mut cc = c.lock().unwrap();
+        cc.verdict_fn = None;
+        cc.verdict = None;
+    }
+    let p = debit(&s, &seed, &a, 1, "100").await.unwrap();
+    let q = s
+        .op()
+        .quote(p.clone(), scaas_sdk::op::SubmitPath::Gateway)
+        .await
+        .unwrap();
+    let n = c.lock().unwrap().bodies.len();
+    let op = s
+        .op()
+        .submit(p, q.clone())
+        .await
+        .expect("the written-ahead row's id with the refusal");
+    assert_eq!(s.op().state(op.clone()).await.unwrap(), verdict_pending());
+    assert_eq!(
+        s.op().refusal(op.clone()).await.unwrap().as_deref(),
+        Some("VerdictRefused")
+    );
+    assert_eq!(
+        code(s.op().resend(op.clone(), q.clone()).await),
+        "VerdictRefused"
+    );
+    tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+    assert_eq!(c.lock().unwrap().bodies.len(), n, "zero sends");
+    s.op().drop_unsent(op.clone()).await.unwrap();
+    assert!(row_of(&store, &op).await.is_none(), "the row ended");
+    c.lock().unwrap().verdict_fn = Some(verifier_answers);
+    assert_eq!(s.op().resume().await.unwrap(), 0, "nothing left to send");
+    assert_eq!(c.lock().unwrap().bodies.len(), n);
+    // control: a row whose bytes left (sent to the gateway) is not dropped
+    let p = debit(&s, &seed, &a, 1, "100").await.unwrap();
+    let (sent, _) = relay(&s, &c, &store, p).await;
+    assert_eq!(code(s.op().drop_unsent(sent).await), "Argument");
+}
+
+/// codex G-2 (+ D-4): a path change of a row still waiting for its verdict is refused before anything reads its signed
+/// calldata: gateway to self-relay is `Argument`, no request of the trace carries the calldata, no transaction is sent.
+#[tokio::test(flavor = "multi_thread")]
+async fn pending_verdict_path_change_refused() {
+    let (s, seed, c, a, _, store) = debit_setup(true).await;
+    {
+        let mut cc = c.lock().unwrap();
+        cc.verdict_fn = None;
+        cc.verdict = None;
+    }
+    let p = debit(&s, &seed, &a, 1, "100").await.unwrap();
+    let q = s
+        .op()
+        .quote(p.clone(), scaas_sdk::op::SubmitPath::Gateway)
+        .await
+        .unwrap();
+    let op = s.op().submit(p, q).await.unwrap();
+    let calldata = row_of(&store, &op).await.unwrap()["calldata"]
+        .as_str()
+        .unwrap()
+        .trim_start_matches("0x")
+        .to_string();
+    assert!(calldata.len() > 64);
+    let self_q = s
+        .op()
+        .quote(
+            debit(&s, &seed, &a, 1, "100").await.unwrap(),
+            scaas_sdk::op::SubmitPath::SelfRelay {
+                payer: payer_of(&seed),
+            },
+        )
+        .await
+        .unwrap();
+    c.lock().unwrap().requests.clear();
+    assert_eq!(code(s.op().resend(op.clone(), self_q).await), "Argument");
+    let cc = c.lock().unwrap();
+    assert!(
+        !cc.requests.iter().any(|r| r.contains(&calldata)),
+        "the signed calldata reached no RPC"
+    );
+    assert!(cc.sent.is_empty(), "no transaction");
+}
+
+/// D-1 + G-5: payer P self-relays debit A, whose verdict is refused; P then self-relays debit B (signed and broadcast at the
+/// nonce A's quote named); A's verdict arrives at `resume`: A's transaction takes the next nonce, never B's.
+#[tokio::test(flavor = "multi_thread")]
+async fn deferred_self_relay_takes_a_fresh_payer_nonce() {
+    let (s, seed, c, a, _, store) = debit_setup(true).await;
+    let path = || scaas_sdk::op::SubmitPath::SelfRelay {
+        payer: payer_of(&seed),
+    };
+    {
+        let mut cc = c.lock().unwrap();
+        cc.verdict_fn = None;
+        cc.verdict = None;
+    }
+    let pa = debit(&s, &seed, &a, 1, "100").await.unwrap();
+    let qa = s.op().quote(pa.clone(), path()).await.unwrap();
+    let op_a = s.op().submit(pa, qa).await.unwrap();
+    assert_eq!(s.op().state(op_a.clone()).await.unwrap(), verdict_pending());
+    c.lock().unwrap().verdict_fn = Some(verifier_answers);
+    let pb = debit(&s, &seed, &a, 1, "100").await.unwrap();
+    let qb = s.op().quote(pb.clone(), path()).await.unwrap();
+    let op_b = s.op().submit(pb, qb).await.unwrap();
+    assert!(until(&c, |c| c.sent.len() == 1).await, "B broadcast");
+    let mut b_sent = false;
+    for _ in 0..100 {
+        if row_of(&store, &op_b).await.unwrap()["state"] == "sent" {
+            b_sent = true;
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+    }
+    assert!(b_sent, "B's row sent");
+    assert_eq!(s.op().resume().await.unwrap(), 1, "A attached and sent");
+    assert!(until(&c, |c| c.sent.len() == 2).await, "A broadcast");
+    let n = tx_nonces(&c);
+    assert_ne!(n[0], n[1], "two payer nonces: {n:?}");
+    assert_eq!(n, vec![n[0], n[0] + 1]);
+}
+
+/// E-1 + G-4 (gateway path): a verdict attached at `submit` whose send nothing accepted (every gateway unreachable) expires
+/// before the retry; `resume` asks the verifier again and sends the new verdict, with no new holder signature.
+#[tokio::test(flavor = "multi_thread")]
+async fn expired_verdict_fetched_again_gateway() {
+    let (s, seed, c, a, _, store) = debit_setup(true).await;
+    {
+        let mut cc = c.lock().unwrap();
+        cc.verdict_fn = Some(short_answers);
+        cc.gw = fake_chain::Gw::Down;
+    }
+    let p = debit(&s, &seed, &a, 1, "100").await.unwrap();
+    let q = s
+        .op()
+        .quote(p.clone(), scaas_sdk::op::SubmitPath::Gateway)
+        .await
+        .unwrap();
+    let op = s.op().submit(p, q).await.unwrap();
+    assert!(
+        until(&c, |c| c.bodies.len() == 1).await,
+        "the first send tried"
+    );
+    let first: Value = serde_json::from_str(&c.lock().unwrap().bodies[0]).unwrap();
+    let v1 = first["op"]["args"]["pqz_verdict"]["validUntil"].clone();
+    let sig = row_of(&store, &op).await.unwrap()["verdict"]["sig"].clone();
+    // its bytes may have reached a gateway (a 503): not a never-sent row
+    assert_eq!(row_of(&store, &op).await.unwrap()["state"], "signed");
+    assert_eq!(code(s.op().drop_unsent(op.clone()).await), "Argument");
+    tokio::time::sleep(std::time::Duration::from_millis(2100)).await;
+    {
+        let mut cc = c.lock().unwrap();
+        cc.verdict_fn = Some(verifier_answers);
+        cc.gw = fake_chain::Gw::Queue;
+    }
+    assert_eq!(s.op().resume().await.unwrap(), 1);
+    assert!(
+        until(&c, |c| c.bodies.len() == 2).await,
+        "sent after resume"
+    );
+    let (asked, body) = {
+        let c2 = c.lock().unwrap();
+        (c2.verdict_bodies.len(), c2.bodies[1].clone())
+    };
+    assert_eq!(asked, 2, "the verdict asked again");
+    let body: Value = serde_json::from_str(&body).unwrap();
+    assert_ne!(
+        body["op"]["args"]["pqz_verdict"]["validUntil"], v1,
+        "the new verdict"
+    );
+    assert_eq!(
+        row_of(&store, &op).await.unwrap()["verdict"]["sig"],
+        sig,
+        "the holder's signatures kept, none new"
+    );
+}
+
+/// E-1 + G-4 (gateway path, the verifier's epoch moved): an attached verdict of epoch 3 never accepted is fetched again at
+/// `resume` once the token's epoch is 4.
+#[tokio::test(flavor = "multi_thread")]
+async fn stale_epoch_verdict_fetched_again() {
+    let (s, seed, c, a, _, _) = debit_setup(true).await;
+    c.lock().unwrap().gw = fake_chain::Gw::Down;
+    let p = debit(&s, &seed, &a, 1, "100").await.unwrap();
+    let q = s
+        .op()
+        .quote(p.clone(), scaas_sdk::op::SubmitPath::Gateway)
+        .await
+        .unwrap();
+    s.op().submit(p, q).await.unwrap();
+    assert!(
+        until(&c, |c| c.bodies.len() == 1).await,
+        "the first send tried"
+    );
+    put(&c, TOKEN, &add(&root(), 15), &be(EPOCH + 1));
+    {
+        let mut cc = c.lock().unwrap();
+        cc.verdict_fn = Some(next_epoch_answers);
+        cc.gw = fake_chain::Gw::Queue;
+    }
+    assert_eq!(s.op().resume().await.unwrap(), 1);
+    assert!(
+        until(&c, |c| c.bodies.len() == 2).await,
+        "sent after resume"
+    );
+    let body: Value = serde_json::from_str(&c.lock().unwrap().bodies[1]).unwrap();
+    assert_eq!(
+        body["op"]["args"]["pqz_verdict"]["pqzVerifierEpoch"],
+        serde_json::json!(EPOCH + 1)
+    );
+}
+
+/// E-1 + G-4 (self-relay path): the verdict attached at `submit`; the payer's transaction simulates to more gas than its
+/// signed limit (`SimRefused`, never broadcast) and the verdict expires; the user's `resend` asks the verifier again, rebuilds
+/// the calldata and signs a new transaction at a fresh payer nonce (the old bytes would carry the expired verdict).
+#[tokio::test(flavor = "multi_thread")]
+async fn expired_verdict_fetched_again_self_relay() {
+    let (s, seed, c, a, _, store) = debit_setup(true).await;
+    c.lock().unwrap().verdict_fn = Some(short_answers);
+    let path = || scaas_sdk::op::SubmitPath::SelfRelay {
+        payer: payer_of(&seed),
+    };
+    let p = debit(&s, &seed, &a, 1, "100").await.unwrap();
+    let q = s.op().quote(p.clone(), path()).await.unwrap();
+    let gas = c.lock().unwrap().gas;
+    c.lock().unwrap().gas = 1 << 40;
+    let op = s.op().submit(p, q).await.unwrap();
+    let refused = scaas_sdk::op::OpState::InFlight {
+        detail: scaas_sdk::op::InFlight::SimRefused,
+    };
+    let mut st = s.op().state(op.clone()).await.unwrap();
+    for _ in 0..100 {
+        if st == refused {
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+        st = s.op().state(op.clone()).await.unwrap();
+    }
+    assert_eq!(st, refused, "the first send's simulation refused it");
+    tokio::time::sleep(std::time::Duration::from_millis(2100)).await;
+    let before = row_of(&store, &op).await.unwrap();
+    {
+        let mut cc = c.lock().unwrap();
+        cc.verdict_fn = Some(verifier_answers);
+        cc.gas = gas;
+    }
+    let q2 = s
+        .op()
+        .quote(debit(&s, &seed, &a, 1, "100").await.unwrap(), path())
+        .await
+        .unwrap();
+    s.op().resend(op.clone(), q2).await.unwrap();
+    assert!(
+        until(&c, |c| c.sent.len() == 1).await,
+        "broadcast after resend"
+    );
+    assert_eq!(
+        c.lock().unwrap().verdict_bodies.len(),
+        2,
+        "the verdict asked again"
+    );
+    let after = row_of(&store, &op).await.unwrap();
+    assert_ne!(
+        after["calldata"], before["calldata"],
+        "the new verdict's calldata"
+    );
+    assert_ne!(after["raw"], before["raw"], "a new transaction");
+    assert_eq!(c.lock().unwrap().sent[0], after["raw"].as_str().unwrap());
+}
+
+/// G-1 (a path change persists its path and quote together): a gateway row whose attached verdict no gateway accepted, resent
+/// by a payer, keeps the self-relay quote beside its verdict request (a later re-attach signs on that path, never with the
+/// gateway quote).
+#[tokio::test(flavor = "multi_thread")]
+async fn path_change_persists_the_quote() {
+    let (s, seed, c, a, _, store) = debit_setup(true).await;
+    c.lock().unwrap().gw = fake_chain::Gw::Down;
+    let p = debit(&s, &seed, &a, 1, "100").await.unwrap();
+    let q = s
+        .op()
+        .quote(p.clone(), scaas_sdk::op::SubmitPath::Gateway)
+        .await
+        .unwrap();
+    let op = s.op().submit(p, q).await.unwrap();
+    assert!(
+        until(&c, |c| c.bodies.len() == 1).await,
+        "the first send tried"
+    );
+    let self_q = s
+        .op()
+        .quote(
+            debit(&s, &seed, &a, 1, "100").await.unwrap(),
+            scaas_sdk::op::SubmitPath::SelfRelay {
+                payer: payer_of(&seed),
+            },
+        )
+        .await
+        .unwrap();
+    s.op().resend(op.clone(), self_q).await.unwrap();
+    assert!(until(&c, |c| c.sent.len() == 1).await, "self-relayed");
+    let r = row_of(&store, &op).await.unwrap();
+    assert_eq!(r["path"], "self");
+    assert!(
+        r["verdict"]["quote"]["path"].get("SelfRelay").is_some(),
+        "the self-relay quote beside the verdict request: {}",
+        r["verdict"]["quote"]
+    );
+}
+
+/// core-l0 cx D-10 (Fable D-7): a hand-off of a confidential kind is refused before anything is signed or written (the
+/// payee's import refuses it, `ImportKindRefused`): `Argument`, no row; an `OFFCHAIN` debit and a `PRECOMPILE` one alike.
+#[tokio::test(flavor = "multi_thread")]
+async fn hand_off_of_a_confidential_debit_refused() {
+    for offchain in [true, false] {
+        let (s, seed, _c, a, _, store) = debit_setup(offchain).await;
+        let p = debit(&s, &seed, &a, 1, "100").await.unwrap();
+        assert_eq!(
+            code(s.op().hand_off(p).await),
+            "Argument",
+            "offchain {offchain}"
+        );
+        assert!(rows(&store).await.is_empty(), "no row: offchain {offchain}");
+    }
+}
+
+/// core-l0 cx G-3 (+ E-2, E-3; VS-20 is the wire): the verdict request's `op.args` as the reference verifier decodes them
+/// (`scaas-pqz-verifier` abi.rs: `uint64 p`, `uint64 keyVersion` from JSON numbers, its own anvil test sends `"p": 0,
+/// "keyVersion": 0`); the node job keeps its decimal strings. The verifier's answer carries `chainId` as its `uint256`'s
+/// serde form, a `0x` quantity (`"0x7a69"`): checked and attached as the chain's id.
+#[tokio::test(flavor = "multi_thread")]
+async fn verdict_wire_as_the_verifier_reads_it() {
+    let (s, seed, c, a, _, _) = debit_setup(true).await;
+    let p = debit(&s, &seed, &a, 1, "100").await.unwrap();
+    let q = s
+        .op()
+        .quote(p.clone(), scaas_sdk::op::SubmitPath::Gateway)
+        .await
+        .unwrap();
+    s.op().submit(p, q).await.unwrap();
+    assert!(until(&c, |c| c.bodies.len() == 1).await, "sent");
+    let (req, job) = {
+        let cc = c.lock().unwrap();
+        (cc.verdict_bodies[0].clone(), cc.bodies[0].clone())
+    };
+    let req: Value = serde_json::from_str(&req).unwrap();
+    let job: Value = serde_json::from_str(&job).unwrap();
+    for k in ["p", "keyVersion"] {
+        assert!(
+            req["op"]["args"][k].is_u64(),
+            "the request's {k}: {}",
+            req["op"]["args"][k]
+        );
+        let j = &job["op"]["args"]["args"][k];
+        assert!(j.is_string(), "the job's {k}: {j}");
+    }
+    // the verifier's `chainId` form
+    let (s, c, psid) = verdict_setup(None, scaas_rpc::Policy::Failover).await;
+    let mut a = answer(&verdict_of(&psid), 7);
+    a["pqzVerdict"]["chainId"] = serde_json::json!(format!("{CHAIN_ID:#x}"));
+    c.lock().unwrap().verdict = Some((200, a));
+    let v = s.confidential().request_verdict(vreq()).await.unwrap();
+    assert_eq!(v["pqzVerdict"]["chainId"], serde_json::json!(CHAIN_ID));
+}
+
+/// core-l0 cx D-5 (CLI-SDK-10 "while it is unexpired"): `resume` judges a row waiting for its verdict by the chain's head
+/// (its time against `validUntil`, its number against `validUntilBlock`), as `fresh` does, never the device's clock: a
+/// device clock past `validUntil` while the chain is not still attaches and sends; a head past `validUntilBlock` does not.
+#[tokio::test(flavor = "multi_thread")]
+async fn pending_verdict_expiry_by_the_chain_head() {
+    let (s, seed, c, a, _, store) = debit_setup(true).await;
+    {
+        let mut cc = c.lock().unwrap();
+        cc.timestamp = now() - 1000;
+        cc.verdict_fn = None;
+        cc.verdict = None;
+    }
+    let submit = |vub: u64| {
+        let (s, seed) = (s.clone(), seed.clone());
+        async move {
+            let mut t = transfer(&seed, &a, "100");
+            t.envelope.valid_until = now() + 3;
+            t.valid_until_block = vub;
+            let p = s.confidential().prepare_pqz_transfer(t).await.unwrap();
+            let q = s
+                .op()
+                .quote(p.clone(), scaas_sdk::op::SubmitPath::Gateway)
+                .await
+                .unwrap();
+            s.op().submit(p, q).await.unwrap()
+        }
+    };
+    let op = submit(1000).await;
+    assert_eq!(s.op().state(op.clone()).await.unwrap(), verdict_pending());
+    tokio::time::sleep(std::time::Duration::from_millis(4100)).await;
+    // the device's clock is past `validUntil`; the chain's time is not
+    c.lock().unwrap().verdict_fn = Some(verifier_answers);
+    assert_eq!(
+        s.op().resume().await.unwrap(),
+        1,
+        "live on the chain: attached and sent"
+    );
+    assert!(until(&c, |c| c.bodies.len() == 1).await, "sent");
+    // a head past the row's `validUntilBlock`: never sent
+    c.lock().unwrap().verdict_fn = None;
+    let op2 = submit(0x30).await;
+    c.lock().unwrap().verdict_fn = Some(verifier_answers);
+    {
+        let mut cc = c.lock().unwrap();
+        cc.head = 0x30;
+        cc.finalized = 0x30;
+    }
+    assert_eq!(
+        s.op().resume().await.unwrap(),
+        0,
+        "past its validUntilBlock"
+    );
+    tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+    assert_eq!(c.lock().unwrap().bodies.len(), 1);
+    assert_eq!(row_of(&store, &op2).await.unwrap()["state"], "signed");
+}
+
 /// XPQZ2-2: an `OFFCHAIN` token of the shared scope (`pqzOwnKey` 0) or with the opening flag is the `pqz3k` handles'
 /// (`PqzOpeningUnsupported`), as the split id is; control: the token's own scope prepares.
 #[tokio::test(flavor = "multi_thread")]
@@ -2286,6 +2962,86 @@ async fn offchain_shared_scope_or_opening_refused() {
             "PqzOpeningUnsupported",
             "{byte:?}"
         );
+    }
+}
+
+/// core-l0 F-2 (CZT-8's PQZ twin): with the auditor copies on, an op 7 never draws the token's auditor as a decoy
+/// (`PqzCore._noAuditorParty`: `AuditorAsParty`; the facade's `KeyReused` first). The line's `0x0142` list holds the auditor
+/// and one other holder (a key of its own); one decoy, twenty runs, no refusal (about half refused before).
+#[tokio::test(flavor = "multi_thread")]
+async fn pqz_auditor_never_a_decoy() {
+    use scaas_sdk::confidential::{PqzLeg, PqzTransferMulti};
+    let (s, seed, c, a, _, _) = debit_setup(false).await;
+    let mut slot0 = [0u8; 32];
+    slot0[32 - 21 - 1] = 1;
+    put(&c, TOKEN, &root(), &slot0);
+    // the auditor (row "A v0"'s key) and another holder: A v0's key with one lane's low bit cleared (still below q)
+    let (aud, oth) = (ua_of(&s, &seed, 2).await, ua_of(&s, &seed, 3).await);
+    let r0 = row("A v0");
+    pqz_state(&c, &aud, &r0);
+    let rec = w(&r0["request"]["keyRecord"]);
+    let ptr = |r: &W| format!("0x{}", hex_tail(r));
+    let key = unhex(&c.lock().unwrap().code[&ptr(&rec)]);
+    let mut other = key.clone();
+    let i = (0..(other.len() - 1) / 8)
+        .map(|j| 1 + 8 * j + 7)
+        .find(|&b| other[b] & 1 == 1)
+        .unwrap();
+    other[i] &= 0xfe;
+    let mut orec = rec;
+    orec[12..].copy_from_slice(&[0x0b; 20]);
+    c.lock().unwrap().code.insert(ptr(&orec), hx(&other));
+    for v in 0..4 {
+        put(&c, REGISTRY, &map(&be(v), &map(&aud, &be(2))), &rec);
+        put(&c, REGISTRY, &map(&be(v), &map(&oth, &be(2))), &orec);
+    }
+    put(&c, TOKEN, &add(&root(), 7), &aud);
+    // the line: one generation whose `0x0142` list is [auditor, other]
+    let sel = |sig: &str| fake_chain::keccak_hex(sig.as_bytes())[..10].to_string();
+    let n = |v: u64| format!("{v:064x}");
+    let word = |u: &W| hx(u)[2..].to_string();
+    {
+        let mut cc = c.lock().unwrap();
+        for (f, v) in [
+            ("predecessor()", n(0)),
+            ("kindEnabled(uint16)", n(1)),
+            ("uaCount(uint16)", n(2)),
+        ] {
+            cc.answers.push((REGISTRY.into(), sel(f), format!("0x{v}")));
+        }
+        cc.answers.push((
+            REGISTRY.into(),
+            sel("uaPage(uint16,uint256,uint256)"),
+            format!("0x{}{}{}{}", n(32), n(2), word(&aud), word(&oth)),
+        ));
+        for (u, r) in [(&aud, &rec), (&oth, &orec)] {
+            cc.answers.push((
+                REGISTRY.into(),
+                format!("{}{}", sel("pqzKeyOf(bytes32)"), word(u)),
+                format!("0x{}{}{}{}", n(1), word(r), n(0), n(1)),
+            ));
+        }
+    }
+    let cf = s.confidential();
+    for i in 0..20 {
+        let r = cf
+            .prepare_pqz_transfer_multi(PqzTransferMulti {
+                signer: signer(&seed, 1),
+                chain: "local".into(),
+                token: TOKEN.into(),
+                batch: "0".into(),
+                key_version: 0,
+                legs: vec![PqzLeg {
+                    to_ua: hx(&a),
+                    amount: "10".into(),
+                }],
+                decoys: 1,
+                decoy_fee: "0".into(),
+                valid_until_block: 1000,
+                envelope: env(),
+            })
+            .await;
+        assert_eq!(code(r), "Ok", "run {i}");
     }
 }
 

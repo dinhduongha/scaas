@@ -27281,6 +27281,13 @@ class InFlight(enum.Enum):
     until the user's word, `Op::follow_imported`
 """
     
+    VERDICT_PENDING = 10
+    """
+    an `OFFCHAIN` PQZ debit signed and written ahead whose verdict is not attached (refused or unreachable, or the payer's
+    transaction refused at the attach: `Op::refusal` names why; core-l0 G-1): nothing has left the SDK; `resume` or
+    `resend` asks again, `Op::drop_unsent` ends it
+"""
+    
 
 
 class _UniffiFfiConverterTypeInFlight(_UniffiConverterRustBuffer):
@@ -27307,6 +27314,8 @@ class _UniffiFfiConverterTypeInFlight(_UniffiConverterRustBuffer):
             return InFlight.SIM_REFUSED
         if variant == 10:
             return InFlight.IMPORTED
+        if variant == 11:
+            return InFlight.VERDICT_PENDING
         raise InternalError("Raw enum value doesn't match any cases")
 
     @staticmethod
@@ -27330,6 +27339,8 @@ class _UniffiFfiConverterTypeInFlight(_UniffiConverterRustBuffer):
         if value == InFlight.SIM_REFUSED:
             return
         if value == InFlight.IMPORTED:
+            return
+        if value == InFlight.VERDICT_PENDING:
             return
         raise ValueError(value)
 
@@ -27355,6 +27366,8 @@ class _UniffiFfiConverterTypeInFlight(_UniffiConverterRustBuffer):
             buf.write_i32(9)
         if value == InFlight.IMPORTED:
             buf.write_i32(10)
+        if value == InFlight.VERDICT_PENDING:
+            buf.write_i32(11)
 
 
 

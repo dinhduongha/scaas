@@ -94,8 +94,9 @@ pub(crate) struct Row {
     #[serde(default)]
     pub fact: Option<(String, String, String)>,
     /// an `OFFCHAIN` PQZ debit written ahead without its verdict (CTR-PQZ-81, CLI-SDK-10): `{request, sig, extra, quote}`, the
-    /// verdict request, the holder's signatures and the confirmed quote; [`super::submit`] attaches the checked verdict, then
-    /// clears it. A row holding it is never sent
+    /// verdict request, the holder's signatures and the quote of the row's path, kept for the row's life (core-l0 E-1: a
+    /// verdict expired or of a past epoch is asked again with no new holder signature); `attached`, the checked verdict the
+    /// row's bytes carry, once [`super::submit`]'s attach ran. A row holding it without `attached` is never sent
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub verdict: Option<Value>,
 }
@@ -170,6 +171,11 @@ pub(crate) async fn put(sdk: &Sdk, row: &Row) -> Result<(), SdkError> {
         None => st.ops.push(row.clone()),
     })
     .await
+}
+
+/// Removes the row of `op` (core-l0 G-1: [`super::Op::drop_unsent`] of a row whose signed bytes never left the SDK).
+pub(crate) async fn remove(sdk: &Sdk, op: &str) -> Result<(), SdkError> {
+    update(sdk, |st| st.ops.retain(|r| r.op != op)).await
 }
 
 /// The watch's cursor `key` (the last block read), if written.

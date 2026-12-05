@@ -11,17 +11,17 @@
 //! A native-id verifier (an EOA, `UAKinds.inNativeSpace`) signs the registry's `uaAuthDigest(verifier, pqz-verdict, digest)`
 //! (`UARegistry._native`): its code read at the same block must be empty (an account with code answers ERC-1271 by a call, not
 //! checked here) and the low-s ECDSA signature must recover the verifier's address under the token's registry's domain
-//! (P-T16-3). The registry's generation is an immutable of its code, not a storage word: the signature is accepted under the
-//! domain of any generation 1 to 16 of that registry (the line's `MAX_GENERATION`); the token's own check decides on chain. An `msig` verifier stays
+//! (P-T16-3). The registry's generation is an immutable of its code, not a storage word: it is read by `generation()` at the
+//! same block (a public view), and the signature is accepted under that generation's domain only, the one the token binds
+//! (core-l0 cx E-8, CTR-UA-70; a registry that does not answer it: `VerdictRefused`). An `msig` verifier stays
 //! `VerdictRefused` (fail closed). UNAUDITED.
-use super::words::{
-    add, be, class_kind, held_at, map_slot, rec_slot, word, CLASS_TOKEN, PURPOSE, W,
-};
+use super::words::{add, be, class_kind, held_at, map_slot, rec_slot, word, CLASS_TOKEN, W};
 use crate::op::{addr20, evm, final_block, hex, unhex};
 use crate::{Sdk, SdkError};
 use alloy::primitives::{Address, B256};
 use scaas_rpc::evm::EvmPool;
 use scaas_rpc::pool::{ReadAt, ReadError};
+use scaas_rpc::Purpose;
 use scaas_ua::facade::pqz::STATE_LAYOUT;
 use serde_json::{json, Value};
 
@@ -44,6 +44,8 @@ struct Raw {
     /// the token's registry; a native-id verifier's own code
     registry: [u8; 20],
     native_code: Vec<u8>,
+    /// the token's registry's `generation()` for a native-id verifier (cx E-8); `None`: not answered as one word
+    generation: Option<u32>,
 }
 
 /// `STATE_LAYOUT`'s namespace slot and `(byte, width)` of `label` under the `scaas.pqz` root.
@@ -67,8 +69,8 @@ async fn fetch(
     let psid = word(pool, at, token, &slot_of("psid").0).await?;
     let verifier = word(pool, at, token, &slot_of("pqzVerifierUA").0).await?;
     let epoch = word(pool, at, token, &slot_of("pqzVerifierEpoch").0).await?;
-    let (mut record, mut key_code, mut registry, mut native_code) =
-        ([0; 32], vec![], [0; 20], vec![]);
+    let (mut record, mut key_code, mut registry, mut native_code, mut generation) =
+        ([0; 32], vec![], [0; 20], vec![], None);
     if native(&verifier) {
         native_code = pool
             .code_at(at, Address::from_slice(&verifier[12..]))
@@ -77,6 +79,9 @@ async fn fetch(
     }
     if let Some((_, env)) = scaas_ua::factory::clone_env(&code) {
         registry = env.registry;
+        if native(&verifier) {
+            generation = generation_of(pool, at, Address::from(env.registry)).await?;
+        }
         // CTR-UA-70 (review F2): the verifier's record where it is held on the bound registry's line
         let (held, _) = held_at(pool, at, Address::from(env.registry), &verifier).await?;
         record = word(pool, at, held, &map_slot(&verifier, &be(REG_RECORDS_SLOT))).await?;
@@ -95,7 +100,30 @@ async fn fetch(
         key_code,
         registry,
         native_code,
+        generation,
     })
+}
+
+/// `registry.generation()` at the read's block (cx E-8): `None` for a revert or an answer that is not one word below 2^32.
+async fn generation_of(
+    pool: &EvmPool,
+    at: &ReadAt<B256>,
+    registry: Address,
+) -> Result<Option<u32>, ReadError> {
+    let sel = scaas_ua::keccak256(b"generation()");
+    let data: Vec<u8> = sel.iter().take(4).copied().collect();
+    match pool.call_at(at, registry, data.into()).await {
+        Ok(r) => Ok(<[u8; 32]>::try_from(r.as_ref())
+            .ok()
+            .filter(|w| w.iter().take(28).all(|b| *b == 0))
+            .map(|w| {
+                w.iter()
+                    .skip(28)
+                    .fold(0u32, |a, b| (a << 8) | u32::from(*b))
+            })),
+        Err(ReadError::Revert { .. }) => Ok(None),
+        Err(e) => Err(e),
+    }
 }
 
 /// A native id: the top 96 bits zero (`UAKinds.inNativeSpace`).
@@ -136,8 +164,10 @@ pub(crate) async fn request(sdk: &Sdk, r: &PqzVerdictRequest) -> Result<Value, S
         .map_err(|_| SdkError::Argument)?;
     let (stmt, proof) = (unhex(&r.statement)?, unhex(&r.proof)?);
     let pool = &pool;
+    // core-l0 cx D-7: public state (the token's verifier words, the verifier's record), not a read that feeds a decryption
+    // (CLI-SDK-10): plain, discovered nodes too
     let a = pool
-        .read_at_block(final_block(&chain_profile), PURPOSE, |at| {
+        .read_at_block(final_block(&chain_profile), Purpose::Plain, |at| {
             fetch(pool, at, factory, Address::from(t))
         })
         .await?;
@@ -183,6 +213,27 @@ pub(crate) async fn request(sdk: &Sdk, r: &PqzVerdictRequest) -> Result<Value, S
     .ok_or(SdkError::VerdictRefused)
 }
 
+/// The token's `pqzVerifierEpoch` at the chain profile's final block (core-l0 E-1 / G-4: an attached verdict of another epoch
+/// is asked again before a send).
+pub(crate) async fn epoch(sdk: &Sdk, chain: &str, token: &str) -> Result<u64, SdkError> {
+    let (chain_profile, _, pool) = evm(sdk, chain)?;
+    let t = Address::from(addr20(&token.to_ascii_lowercase())?);
+    let (slot, eb, ew) = slot_of("pqzVerifierEpoch");
+    let (pool, slot) = (&pool, &slot);
+    let a = pool
+        .read_at_block(
+            final_block(&chain_profile),
+            Purpose::Plain,
+            |at| async move { word(pool, &at, t, slot).await },
+        )
+        .await?;
+    Ok(a.value
+        .get(32 - eb - ew..32 - eb)
+        .unwrap_or_default()
+        .iter()
+        .fold(0u64, |a, b| (a << 8) | u64::from(*b)))
+}
+
 /// The answer's `PqzVerdict` and its signer checked against the token's state `x` (module doc); `None` on any mismatch.
 #[allow(clippy::too_many_arguments)]
 fn checked(
@@ -203,9 +254,13 @@ fn checked(
             .and_then(Value::as_str)
             .map(str::to_ascii_lowercase)
     };
+    // a number, a decimal string or a `0x` quantity (core-l0 cx G-3: the reference verifier's `uint256 chainId` is `"0x7a69"`)
     let num = |k: &str| match v.get(k)? {
         Value::Number(n) => n.as_u64(),
-        Value::String(s) => s.parse().ok(),
+        Value::String(s) => match s.strip_prefix("0x") {
+            Some(h) => u64::from_str_radix(h, 16).ok(),
+            None => s.parse().ok(),
+        },
         _ => None,
     };
     let fields = [
@@ -223,6 +278,10 @@ fn checked(
     {
         return None;
     }
+    // the verdict as the SDK attaches it: `chainId` the checked number, whatever form the verifier gave it (cx G-3)
+    let mut v = v.clone();
+    v.as_object_mut()?.insert("chainId".into(), json!(chain_id));
+    let v = &v;
     // the signer: a single derived key, the token's verifier, by its registry record at the same block
     let (key_data, sig) = (
         unhex(&str_of(s, "keyData")?).ok()?,
@@ -244,9 +303,8 @@ fn checked(
         let addr: [u8; 20] = x.verifier.get(12..)?.try_into().ok()?;
         let refused = !key_data.is_empty()
             || !x.native_code.is_empty()
-            // the bound registry's generation is an immutable of its code: any of the line's 1..=16 (MAX_GENERATION; the
-            // round's merge review A2), the token's own check deciding on chain
-            || !(1..=16u32).any(|g| {
+            // core-l0 cx E-8: the bound registry's own generation, read at the same block, and no other
+            || !x.generation.is_some_and(|g| {
                 let d = scaas_ua::Domain {
                     generation: g,
                     chain_id,

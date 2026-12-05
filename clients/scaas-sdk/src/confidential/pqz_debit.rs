@@ -361,7 +361,7 @@ impl super::Confidential {
                 crate::op::kind_enabled(&evm(&sdk, &d.chain)?.0, "pqz")?;
                 let (ua, key) = holder(&sdk, &d.signer, d.key_version)?;
                 if let Form::Multi { legs, decoys, .. } = &mut d.form {
-                    *legs = drawn(&sdk, &d.signer, d.key_version, &d.chain, &ua, legs, *decoys).await?;
+                    *legs = drawn(&sdk, &d.signer, d.key_version, &d.chain, &d.token, &ua, legs, *decoys).await?;
                 }
                 let pk = key.1.pk();
                 let (chain_profile, chain_id, _) = evm(&sdk, &d.chain)?;
@@ -380,7 +380,9 @@ impl super::Confidential {
                 let e = &d.envelope;
                 let batch = dec(&json!(d.batch))?;
                 // the read half last (the chain's time with the nonce), before the facade proves: nothing is read after it
-                let reads = Op::reads(&sdk, &d.chain, "pqz", &d.signer, Some((t, &ua, batch, None))).await?;
+                let reads = Op::reads(&sdk, &d.chain, "pqz", &d.signer, Some((t, &ua, batch, None))).await?
+                    .with_quote(&sdk, &d.chain, &d.signer, t)
+                    .await?;
                 let nonce = reads.nonce().ok_or(SdkError::Internal)?;
                 let word = |x: U256| x.to_be_bytes::<32>();
                 let binding = envelope_binding(
@@ -557,7 +559,12 @@ impl super::Confidential {
                     .map(|row| row.entry)
                     .ok_or(SdkError::Internal)?;
                 vop.insert("entry".into(), json!(entry));
-                vop.insert("args".into(), Value::Object(args.clone()));
+                // core-l0 cx G-3 (VS-20): the verifier decodes `p` and `keyVersion` (`uint64`) from JSON numbers; the node
+                // job below keeps its decimal strings
+                let mut vargs = args.clone();
+                vargs.insert("p".into(), json!(p));
+                vargs.insert("keyVersion".into(), json!(d.key_version));
+                vop.insert("args".into(), Value::Object(vargs));
                 message.insert("from".into(), json!(hex(&ua)));
                 message.insert("args".into(), Value::Object(args));
                 message.insert("proof".into(), json!(proof));
@@ -621,13 +628,16 @@ impl super::Confidential {
 }
 
 /// The legs of an op 7 (CTR-UA-29, T26 B2-2, as `zether::proved`): `decoys` drawn uniformly from the registry line's `0x0142`
-/// lists ([`crate::line::decoy_candidates`]), never the holder `ua` or a real recipient, of amount 0, then every leg's position
-/// shuffled; both draws by the facade's `pickDecoys` (its CSPRNG), on public data only.
+/// lists ([`crate::line::decoy_candidates`]), never the holder `ua`, a real recipient or (core-l0 F-2) the token's auditor
+/// when the transfer carries its copies, of amount 0, then every leg's position shuffled; both draws by the facade's
+/// `pickDecoys` (its CSPRNG), on public data only. The whole list is the candidates, so the exclusion needs no larger sample.
+#[allow(clippy::too_many_arguments)]
 async fn drawn(
     sdk: &Sdk,
     signer: &KeyRef,
     version: u64,
     chain: &str,
+    token: &str,
     ua: &W,
     legs: &[(W, u64)],
     decoys: u32,
@@ -638,6 +648,11 @@ async fn drawn(
         let cands = crate::line::decoy_candidates(&pool, registry).await?;
         let mut exclude = vec![hex(ua)];
         exclude.extend(all.iter().cloned());
+        exclude.extend(
+            super::pqz::auditor_party(sdk, chain, token)
+                .await?
+                .map(|a| hex(&a)),
+        );
         let cands: Vec<String> = cands.iter().map(|u| hex(u)).collect();
         let req = json!({"candidates": cands, "exclude": exclude, "count": decoys});
         let d = call(sdk, holder(sdk, signer, version)?.1, "pickDecoys", &req).await?;

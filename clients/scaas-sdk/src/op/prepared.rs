@@ -97,6 +97,8 @@ pub(crate) struct Typed {
     /// an `OFFCHAIN` PQZ debit's verdict request (`PqzVerdictRequest` as JSON), asked by `submit` after the write ahead
     /// (CTR-PQZ-81, CLI-SDK-10); `None` on every other operation
     pub verdict: Option<Value>,
+    /// a decrypting operation's review-quote inputs, read before the decryption (core-l0 G-1); `None` on every other
+    pub quote: Option<super::quote::QuoteInputs>,
 }
 
 impl Typed {
@@ -386,12 +388,28 @@ impl Prepared {
 pub(crate) struct Reads {
     nonce: Option<U256>,
     now: u64,
+    quote: Option<super::quote::QuoteInputs>,
 }
 
 impl Reads {
     /// The lane's next nonce read (`None`: no lane was asked).
     pub(crate) fn nonce(&self) -> Option<U256> {
         self.nonce
+    }
+
+    #[cfg(any(feature = "pqz", feature = "zether"))]
+    /// With a decrypting operation's review-quote inputs ([`super::quote::quote_inputs`]), read before its decryption (core-l0
+    /// G-1, ARCH-POS-13): its quote then makes no request.
+    pub(crate) async fn with_quote(
+        mut self,
+        sdk: &Sdk,
+        chain: &str,
+        signer: &KeyRef,
+        to: [u8; 20],
+    ) -> Result<Self, SdkError> {
+        let kind = super::quote::key_kind(sdk, signer, None).await?;
+        self.quote = Some(super::quote::quote_inputs(sdk, chain, kind, Address::from(to)).await?);
+        Ok(self)
     }
 }
 
@@ -461,7 +479,11 @@ impl Op {
             None => None,
         };
         let (_, now) = super::head(&pool).await?;
-        Ok(Reads { nonce, now })
+        Ok(Reads {
+            nonce,
+            now,
+            quote: None,
+        })
     }
 
     /// The offline half of `prepare` (spec §13.1): the typed data and its check built by `scaas-ua` from the draft and the read
@@ -497,6 +519,7 @@ impl Op {
             lane = Some((from, batch, nonce));
         }
         let now = r.now;
+        let quote = r.quote;
         // the struct's primary type: the row's name, but for `UAPqzRollOver`, signed as the PQZ domain's `UARollOver` (scaas-ua
         // `scaas_typed_data`: the domain named picks the row)
         let primary = if d.name == "UAPqzRollOver" {
@@ -685,6 +708,7 @@ impl Op {
                 signed,
                 fact,
                 verdict,
+                quote,
             },
         });
         let mut table = sdk.prepared.lock().unwrap_or_else(PoisonError::into_inner);

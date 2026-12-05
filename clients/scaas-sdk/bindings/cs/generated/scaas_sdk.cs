@@ -37629,7 +37629,13 @@ internal enum InFlight: int {
     /// imported with a profile (user-profiles spec §10.1, CLI-UPR-18): its stored state only, never read on the chain or sent
     /// until the user's word, `Op::follow_imported`
     /// </summary>
-    Imported
+    Imported,
+    /// <summary>
+    /// an `OFFCHAIN` PQZ debit signed and written ahead whose verdict is not attached (refused or unreachable, or the payer's
+    /// transaction refused at the attach: `Op::refusal` names why; core-l0 G-1): nothing has left the SDK; `resume` or
+    /// `resend` asks again, `Op::drop_unsent` ends it
+    /// </summary>
+    VerdictPending
 }
 
 class FfiConverterTypeInFlight: FfiConverterRustBuffer<InFlight> {
@@ -37648,6 +37654,7 @@ class FfiConverterTypeInFlight: FfiConverterRustBuffer<InFlight> {
             case 8: return InFlight.TxReplaced;
             case 9: return InFlight.SimRefused;
             case 10: return InFlight.Imported;
+            case 11: return InFlight.VerdictPending;
             default: throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypeInFlight.Read()", value));
         }
     }
@@ -37668,6 +37675,7 @@ class FfiConverterTypeInFlight: FfiConverterRustBuffer<InFlight> {
             case InFlight.TxReplaced: stream.WriteInt(8); break;
             case InFlight.SimRefused: stream.WriteInt(9); break;
             case InFlight.Imported: stream.WriteInt(10); break;
+            case InFlight.VerdictPending: stream.WriteInt(11); break;
             default: throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypeInFlight.Write()", value));
         }
     }
