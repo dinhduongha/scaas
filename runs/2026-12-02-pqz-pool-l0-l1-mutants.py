@@ -32,10 +32,25 @@ T5 = (
     " --release --offline -j2 --features set-n2304-kmax4096 pool::"
 )
 
+# Task 6: the canonical decoder (R-stmt at the design set)
+T6 = (
+    "CARGO_INCREMENTAL=0 CAPPED_MEM=3G scripts/capped cargo test --manifest-path pqz-core/stmt/Cargo.toml"
+    " --release --offline -j2 --features set-n2304-kmax4096 --test pool_decode"
+)
 # Task R0: the set generator's pool controls (controller call 28)
 TR0 = "python3 -I pqz-core/params/sets/test_gen_set.py 'pool:'"
 
 TASKS = {
+    "6": [
+        ("dec-word-le-q", [(POOL, "            if *o >= crate::Q {", "            if *o > crate::Q {")], T6, "refuses_field_word_q"),
+        ("dec-skip-token-pad", [(POOL, "    if tw[..12] != [0; 12] {", "    if false {")], T6, "refuses_token_leading_byte"),
+        (
+            "dec-idx-64",
+            [(POOL, "u32::try_from(r.be8()).map_err(|_| Reject::Index)?", "r.be8() as u32")],
+            T6,
+            "refuses_idx_2_pow_32",
+        ),
+    ],
     "R0": [
         (
             "gs-skip-pool-check-on-check",

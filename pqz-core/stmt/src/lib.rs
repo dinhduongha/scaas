@@ -356,6 +356,14 @@ pub enum Reject {
     AuditorOn,
     /// a coefficient ≥ q
     Coefficient,
+    /// a pool statement's field word ≥ q (PQP-40: one value, one encoding)
+    NonCanonical,
+    /// a pool statement's `idx` ≥ 2^32 (PQP-52)
+    Index,
+    /// a pool statement's `token` word without its 12 leading zero bytes (PQP-40)
+    Token,
+    /// a pool statement whose `proofSystemId` is not one of this set's pool ids (PQP-51)
+    Id,
     /// precompile input framing (short, length field, over MAX_INPUT)
     Input,
     /// proof empty or over MAX_PROOF(id)
