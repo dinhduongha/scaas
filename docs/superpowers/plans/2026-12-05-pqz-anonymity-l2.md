@@ -904,8 +904,10 @@ Closes: PQP-109; §6's common checks and context word.
 **Files:** Create `P/PqzPoolStmtLib.sol` (the 192-byte header of PQP-40 and the dispatch),
 `T/PqzPoolEntriesFixture.t.sol`, `smartcontracts/vectors/pqz-pool/entries-fixture.schema.json`,
 `smartcontracts/vectors/pqz-pool/<set>/entries-fixture.json` and `entries.json` (written by the two steps of
-controller call 5); Modify `pqz-core/ffi/src/bin/pqz-pool-vectors.rs` (the stage `entries`: `test-hooks`-only code)
-and `smartcontracts/vectors/pqz/pqz_kat.py` (its `--check` of the new rows' statements); Modify `P/PqzPoolLayer.sol`,
+controller call 5); Modify `pqz-core/ffi/src/bin/pqz-pool-vectors.rs` (the stage `entries`: `test-hooks`-only code, and
+the only file under `pqz-core/` this plan edits; **no file a gate step reads is edited**: not
+`smartcontracts/vectors/pqz/pqz_kat.py`, not a gate script, harness, `negative.json` or an L0 vector row; review
+R3-1); Modify `P/PqzPoolLayer.sol`,
 `src/pqz/PqzCore.sol` (the verdict
 check takes the id to compare), `Catalogue.closureLibs` (`PqzPoolStmtLib`); Test `T/PqzPoolVerify.t.sol`.
 
@@ -936,10 +938,23 @@ check takes the id to compare), `Catalogue.closureLibs` (`PqzPoolStmtLib`); Test
   **The stage is finished here under the `test-hooks` rule** (review R2-6): red first (`pqz-pool-vectors entries`
   is an unknown stage), then the stage, then its affected steps and no full gate: R-ffi of the L0 / L1 plan with
   the filter `pool` at the three pool sets, `pqz-pool-vectors --check` (every stage, L0's rows byte-identical),
-  `python3 -I smartcontracts/vectors/pqz/pqz_kat.py --check`, R-lint. The stage edits no file compiled without
-  `test-hooks`; if it would need one (a builder or prover change), stop: that is a core edit and the gate's rule.
-  Mutants: `entries-ignores-fixture-token` (the statement built for a constant token word) killed by the forge
-  `test_statement_rows` of Task 11; `entries-schema-unchecked` killed by `entries_refuses_schema_violation`.
+  `python3 -I smartcontracts/vectors/pqz/pqz_kat.py --check` run **unedited** (it does not read `entries.json`; it
+  shows L0's rows did not move), R-lint. **What checks the entry rows** (review R3-1), and nothing else does: (1)
+  the stage's own `--check`, which rebuilds every row's statement with `pqz-stmt`'s builder from the fixture and the
+  row's named arguments, re-proves under the fixed seed, verifies each proof with `pqz-ffi`'s verify and compares
+  byte for byte; (2) the forge row tests, which compare each row's statement with the token's own statement view
+  (`test_<view>_rows`, Tasks 10 … 17) and here `test_fixtureRow_headerIsTokens`. No Python cross-check is added for
+  these rows: `pqz_kat.py` is read by the gate's vectors step, so an edit to it after L0 / L1's gate would restart
+  that gate; the two independent builders of an entry row's statement are Rust (`pqz-stmt`) and Solidity (the
+  token), which is the comparison L2 needs. The stage edits no file compiled without `test-hooks`; if it would need
+  one (a builder or prover change), or a gate-read file, stop: that is a core edit and the gate's rule.
+  Mutants, each with its killer in this task: `entries-ignores-fixture-token` (the statement built for a constant
+  token word) killed by the stage's test `entries_two_tokens_two_statements` (the same scripted call on two fixture
+  tokens gives two statements that differ in the header's `token` word and in `ctx`, and each equals the builder's
+  for its own token) and by the forge `test_fixtureRow_headerIsTokens` (in `PqzPoolEntriesFixture.t.sol`: the
+  header words `proofSystemId`, `chainId`, `token`, `chainUid` of the first row of each fixture token equal that
+  live token's `poolPsid()`, chain id, address and `chainUid`, built by this task's `header`);
+  `entries-schema-unchecked` killed by `entries_refuses_schema_violation`.
 - [ ] **Step 4: Run** G-pool, G-kinds (op 1's verdict path and its pins unchanged, or old → new), G-size.
 - [ ] **Step 5: Mutants** (`POOL_TASK=9`): `verify-answer-nonzero-accepted` killed by
   `test_precompile_nonWordAnswer_reverts`; `verdict-id-is-pqzl` killed by `test_offchain_verdictWithPqzlId_reverts`;
@@ -1286,8 +1301,16 @@ Closes: PQP-30; PQP-32 and PQP-33 (the ragequit's part).
   **`test_exclusionThenInserts_againstFullRecompute`**; `test_noReadmissionEntry`;
   `test_checksNeitherPauseNorFreezeState`; `test_tokenWithoutFreeze_hasNoExclusion`. Router:
   `test_selectorEqualsRoutersConstant`,
-  `test_digestTypehashEqualsRouters`, `test_relayedVectors_landOnRealToken` (direct and relayed, CTR-GOV-34's
-  authority set).
+  `test_digestTypehashEqualsRouters`; **`test_relayedVectorDigestAndDecode`** (the `mtxPqzPoolExclude` row of
+  `typed_ops.json`, made in Part S for a stub target with its own `depositNo`, `ref` and path: the merged router
+  reproduces its digest, and its forwarded calldata decodes on the real token's ABI to the row's `depositNo`,
+  `ref`, 32 `path` digests and chain word; the row is never sent to land, since its target, deposit and path are
+  not this token's); **`test_relayedFreshOpLandsOnRealToken`** (an op signed in the test by the bit-5 holder for the
+  real token's state: its address as `target`, an existing `depositNo`, where `poolAssocStep() = 1` the association
+  tree's current 32 siblings and where 2 the empty path; relayed through the router it excludes the deposit: the
+  record says `excluded`, the leaf is `0^8`, `assocEpoch + 1`, `PoolExcluded` emitted; at fee 0 too) (review R2-7);
+  `test_relayedAuthoritySet` (CTR-GOV-34's authority set, direct and relayed, each negative beside its control,
+  nothing written and no grant debited on a refusal).
 - [ ] **Steps 2–4:** red (`poolExclude` is not a member); implement; G-pool, G-kinds (`test/governance/*` among
   them), G-node-eq (`poolExclude`'s `BIT(5)` row), G-size.
 - [ ] **Step 5: Mutants** (`POOL_TASK=18`): `assoc-level0-sibling-empty` killed by
@@ -1299,7 +1322,10 @@ Closes: PQP-30; PQP-32 and PQP-33 (the ragequit's part).
   `excl-use-not-debited` killed by `test_freezePairFirst`; `excl-recompute-skips-node` killed by
   `test_exclusionThenInserts_againstFullRecompute`; `wd-asproot-any-epoch` killed by
   `test_withdraw_aspRootWindow_ofCurrentEpoch`; `token-selector-differs-from-router` killed by
-  `test_selectorEqualsRoutersConstant`.
+  `test_selectorEqualsRoutersConstant`; `excl-params-swapped` (`depositNo` and `ref` read in the other order in the
+  token's entry) killed by `test_relayedVectorDigestAndDecode` (the decoded `ref` is not the row's) and
+  `test_relayedFreshOpLandsOnRealToken` (the op does not exclude its deposit); `excl-relayed-holder-unchecked` (the
+  router's caller accepted without the bit-5 holder's signature) killed by `test_relayedAuthoritySet`.
 - [ ] **Step 6: Commit** `pqz-pool L2 T18: CHAIN_DERIVED association tree, poolExclude, router pins (PQP-37,
   PQP-110)`.
 
