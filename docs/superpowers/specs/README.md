@@ -170,14 +170,24 @@ Supplementary notes beside the specs above; plans and scope questions rather tha
 
 ### Suggested order
 
-| # | Work | Why |
+The specs follow the layers bottom-up, as everything else does: a layer's specs are written and reviewed clean before
+the layer above ([ARCH-POS-22](../../review.md#ARCH-POS-22)). The audit's findings that led to them are already being
+fixed in code; these specs record the rules for the next change.
+
+| # | Spec | Note |
 |---|---|---|
-| 1 | S3 and S4 | The source of most of the audit's P2 findings |
-| 2 | S5 and S6 | One defect class, found several times |
-| 3 | S1, S2 and S7, with the status-tag fixes | An entry point for the next L1 and L2 reviews and audits |
-| 4 | Codex pass on the pools' L2 specs, then the pools' L2 plans | The next step once `core-l0-spec` is on `dev` |
-| 5 | A plan for the lean verifier service | The pools' `OFFCHAIN` L1 needs it |
-| 6 | Pools on the other families, the other `ua-*`, the pools' node spec | Scope for the owner to rule |
+| 1 | S1, core L1 index | |
+| 2 | S2, core L2 index | First correct the stale status tags |
+| 3 | S6, refusal parity of the signers | The L3 part of the vectors |
+| 4 | S5 verdict wire format, S3 operation lifecycle, S4 what leaves the device before confirmation | All three are L4; S5 is an input of S3 |
+| 5 | S7, cross-layer index | Gathers S5 and S6 last |
+
+Work that is not a spec, kept apart from that order:
+
+- a Codex pass on the pools' per-layer L2 specs, then the pools' L2 plans, once `core-l0-spec` is on `dev`;
+- a plan for the lean verifier service (the pools' `OFFCHAIN` verification needs it);
+- scope for the owner to rule: the pools on the other chain families, pool operations in the other `ua-*`, the pools'
+  node spec.
 
 ## Every other spec, by subject
 
