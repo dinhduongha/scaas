@@ -249,13 +249,14 @@ dimension table. A row may say `N/A: <reason>`, but it may not be deleted. Each 
 | Layer | Spec section (or PLANNED: reason) |
 |---|---|
 | core math (`pqz-core`, `zether-prover`) | <…> |
-| verification: precompile (`pqz-core/nethermind`), verifier service | <…> |
+| verification: precompile (`pqz-core/nethermind`) | <…> |
 | contract: EVM | <…> |
 | contract: each other family (Soroban, Solana, NEAR, Algorand, Move, TON, Cosmos) | <…> |
 | `ua-rs` and the other signers | <…> |
 | SDK | <…> |
 | app cores | <…> |
 | node | <…> |
+| verifier service (side service, `scaas-pqz-verifier`) | <…> |
 | CLI, bindings, clients | <…> |
 | vectors + `clientkeys` (every layer) | <…> |
 | operations: deploy, catalogue release, gas rows | <…> |

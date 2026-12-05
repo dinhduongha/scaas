@@ -1,9 +1,10 @@
-# PQZ anonymity: L1, verification (the precompile and the verifier service)
+# PQZ anonymity: L1, verification (the precompile)
 
 **Status:** SPECIFIED; nothing built; **UNAUDITED**. Layer L1 of the PQZ anonymity design (owner 2026-12-01: one file
 per layer); the overview, [2026-11-30-pqz-anonymity.md](2026-11-30-pqz-anonymity.md), holds the rulings, the verifier
 service's duties for the design (§19: PQP-62, PQP-63, PQP-95) and the vectors. Rule ids and section numbers are the
-design's, unchanged. PQZ ≠ Zether.
+design's, unchanged. PQZ ≠ Zether. The verifier service is a side service beside the node, not part of L1
+([ARCH-POS-39](../../decisions.md#ARCH-POS-39), owner 2026-12-05).
 **Layer order** (owner 2026-12-01, correcting ARCH-POS-22's list: the mathematics is below the contract): L0 core
 → L1 verification → L2 contract → L3 `ua-rs` → L4 SDK → L5 app cores → L6 CLI and bindings → L7 clients; the node
 a side service.
