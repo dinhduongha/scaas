@@ -5564,7 +5564,10 @@ byte format are unchanged (a count byte, then 20 bytes per dependency). The cap'
 `ua-rs`'s `factory.rs` (`MAX_DEPS`), `clientkeys`'s `factory.js`, the node's `typed.rs` (`ENV_MAX_DEPS`) and the
 ChainEnv KAT rows (`smartcontracts/vectors/factory/create3_kat.json`, one five-dependency row added). The bound is
 also stated in `docs/node/job-api.md`, in `IOpenFactory.sol`'s comment and in `test/v2/Factory.t.sol`, which move
-with it (review of the L2 plans, B-9). Built by the
+with it (review of the L2 plans, B-9). A fifth copy is the reader's,
+`clients/zether-prover/src/bin/zether-read-balance.rs` (`deps <= 4` and its test over the KAT rows), which moves too;
+the KAT file is written by forge (`test/v2/Create3Kat.t.sol`), not by `clientkeys` (Codex pass on the L2 plans,
+B-13, B-14). Built by the
 Zether pool's contract layer (its L2 plan, Task 13). Why: the Zether kinds use all four dependencies, and the pool
 body reaches its verifiers through the env (ZAP-9). Rejected: dropping `ENV_ZETHER_INNER_PRODUCT` to free a slot, and
 a getter on the transfer verifier.
