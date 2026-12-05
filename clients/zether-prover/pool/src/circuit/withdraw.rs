@@ -160,6 +160,8 @@ pub struct Cheat {
     pub wmemo_nsec: Option<Fr>,
     /// Hidden: the change leaf `wMemo`'s mask is keyed by (the relation: the public `changeLeaf`).
     pub wmemo_leaf: Option<Fr>,
+    /// Hidden: the `w` `wMemo` carries (the relation: the `w` wire's value, the committed one).
+    pub wmemo_w: Option<Fr>,
     /// Hidden: the committed `w` (the relation: the `w` wire's value).
     pub committed_w: Option<Fr>,
     /// Link: the committed `label` (the relation: the `label` wire's value).
@@ -175,6 +177,7 @@ fn constrain(
     pub_: &WithdrawPublic,
     wit: &WithdrawWit,
     cheat: &Cheat,
+    commit: bool,
 ) -> Result<(PlonkCircuit<Fr>, Vec<Committed>), CircuitError> {
     let mut c = PlonkCircuit::<Fr>::new_turbo_plonk();
     // ZAP-30 / ZAP-64's order: `root, nf, changeLeaf, w` (or `wMemo`), `fee, ctx, poolId`, then `aspRoot`
@@ -274,7 +277,7 @@ fn constrain(
     gadgets::selector_exercise(&mut c)?;
 
     let mut committed = Vec::new();
-    if var.hidden {
+    if var.hidden && commit {
         let value = cheat.committed_w.unwrap_or(w_value);
         let row = committing_gate(&mut c, w)?;
         committed.push(Committed {
@@ -283,7 +286,7 @@ fn constrain(
             role: 2,
         });
     }
-    if var.link {
+    if var.link && commit {
         let value = cheat.committed_label.unwrap_or(wit.label);
         let row = committing_gate(&mut c, label)?;
         committed.push(Committed {
@@ -302,7 +305,7 @@ pub fn build(
     pub_: &WithdrawPublic,
     wit: Option<WithdrawWit>,
 ) -> Result<(PlonkCircuit<Fr>, Vec<Committed>), CircuitError> {
-    let (mut c, cm) = constrain(var, pub_, &wit.unwrap_or_default(), &Cheat::default())?;
+    let (mut c, cm) = constrain(var, pub_, &wit.unwrap_or_default(), &Cheat::default(), true)?;
     c.finalize_for_arithmetization()?;
     Ok((c, cm))
 }
@@ -315,9 +318,22 @@ pub fn build_cheat(
     wit: WithdrawWit,
     cheat: Cheat,
 ) -> Result<(PlonkCircuit<Fr>, Vec<Committed>), CircuitError> {
-    let (mut c, cm) = constrain(var, pub_, &wit, &cheat)?;
+    let (mut c, cm) = constrain(var, pub_, &wit, &cheat, true)?;
     c.finalize_for_arithmetization()?;
     Ok((c, cm))
+}
+
+/// Test only: whether one assignment satisfies the relation, the committing gates left out (they tie the CP column,
+/// which a satisfiability check cannot see; the committed-wire cheats prove and verify instead).
+#[cfg(feature = "test-hooks")]
+pub fn relation_satisfied(
+    var: Variant,
+    pub_: &WithdrawPublic,
+    wit: WithdrawWit,
+    cheat: Cheat,
+) -> bool {
+    let (c, _) = constrain(var, pub_, &wit, &cheat, false).expect("the circuit builds");
+    c.check_circuit_satisfiability(&pub_.inputs(var)).is_ok()
 }
 
 /// The relation's gate count before padding (ZAP-34, pinned by the tests).
@@ -327,6 +343,7 @@ pub fn num_gates(var: Variant) -> Result<usize, CircuitError> {
         &WithdrawPublic::default(),
         &WithdrawWit::default(),
         &Cheat::default(),
+        true,
     )
     .map(|(c, _)| c.num_gates())
 }
