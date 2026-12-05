@@ -29,7 +29,7 @@ calls 109–291) is already in the tasks below. Three later changes touch these 
 | Spec rows changed after `af3dc0a9a` | What changed | Effect on this plan |
 |---|---|---|
 | ZAP-1, ZAP-2, ZAP-9, ZAP-66 (contract; [ARCH-POS-38](../../decisions.md#ARCH-POS-38), owner 2026-12-04) | `ZetherPoolConfig.enabled` became `mode` (`DEFAULT`, `CUSTOM`, `OFF`), the pool on by default where eligible; view `poolOn()` | none: L2's (the token, its creation vectors) |
-| ZAP-37's support check (core; the same ruling) | the probe never answers `false` for gas, `ProbeGasLow`, `probeGas()`, the caps of the refusal calls | none built here: the plan gives ZAP-37's handling to L2; Question 1 |
+| ZAP-37's support check (core; the same ruling) | the probe never answers `false` for gas, `ProbeGasLow`, `probeGas()`, the caps of the refusal calls | none: ZAP-37's handling and tests are L2's (controller call 19) |
 | ZAP-72 and the overview's layer table ([ARCH-POS-40](../../decisions.md#ARCH-POS-40), owner 2026-12-05) | the other families aim at classical Zether and this pool | none: this layer is the Rust core, family ports are their rounds |
 
 **Verdict per task.** "Valid" = the task's text below meets the current spec. No task is obsolete.
@@ -67,7 +67,8 @@ pass today. It has no mutant list, most of Task 10's cheats are missing (`cheat_
 `LINEAGE` `nk` ones, Task 8's and 9's parameterized over the 16), and its 16 pinned counts are the pre-chain ones.
 Tasks 8R and 9R edit the same file under it; Task 10 then completes it (its Step 1 names what is there).
 
-**Questions** (spec rows read two ways; nothing below is decided here):
+**Questions** (spec rows read two ways), **each answered 2026-12-06 by controller calls 19–23** below, which the
+owner may override:
 
 1. **ZAP-73's table row "verifier rules (ZAP-36, ZAP-37)"** gives the Rust side "the fixtures (forged `+ r`,
    per-element points)", which are ZAP-36's; ZAP-37, as changed on 2026-12-04 (the probe, `probeGas()`,
@@ -318,7 +319,7 @@ owner's condition for starting them, core-l0 in `dev`, is met (the Reconciliatio
     copy keeps that step and Task 5's equality test runs with masking on (`copy_equals_upstream`: keys, commitments
     and evaluations equal upstream's from one seed); `prove` takes no committed values until Task 6. The copy is
     TurboPlonk, one proof, BLS12-381 only, under `MIT AND LicenseRef-Vegan-Community-1.0` with Jellyfish's notice.
-16. (T5, at build; closed by the spec 2026-12-06 unless the owner overrides controller call 48: ZAP-70 now states
+16. (T5, at build; **closed** 2026-12-06, controller call 20: it follows controller call 48; ZAP-70 now states
     `SolidityTranscript`'s `x ‖ y`, 48 bytes each, which is the build's form; Question 2 of the Reconciliation)
     **Point bytes in the PLONK transcript.** ZAP-35 / ZAP-70 keep
     `SolidityTranscript` (a point absorbed as `x ‖ y`, 48 bytes each: upstream's form, the spike verifier's `_g96`),
@@ -346,6 +347,22 @@ owner's condition for starting them, core-l0 in `dev`, is met (the Reconciliatio
     `Poseidon::hash2_select`. **Amended 2026-12-06 (Task 9R):** the four flag mutants take the names of the pairs
     they drop, and `cr-tag-arith` stays as the spent note's tag flag `T(passed)`; the change leaf's `T(passed2)` gets
     `cr-tag-detached` (Codex W-13).
+19. (2026-12-06, Question 1) **L0 owes no ZAP-37 fixture.** ZAP-37's tests (precompile answers, the support probe,
+    `probeGas()`, `ProbeGasLow`) are forge-side and belong to the L2 plan. ZAP-73's table row "verifier rules
+    (ZAP-36, ZAP-37)" is read in this plan as: the Rust side's fixtures are ZAP-36's (Task 13: the forged `+ r`
+    proofs and the per-element points); the spec's text is not changed.
+20. (2026-12-06, Question 2) **Controller call 16 is closed**: the PLONK transcript absorbs each point as
+    `SolidityTranscript` does (`x ‖ y`, 48 bytes each), following controller call 48 and ZAP-70.
+21. (2026-12-06, Question 3) **The spent note's `T(passed)` negative is required**, beside ZAP-73's `T(passed2)`:
+    `cheat_tag_select` with its mutant `cr-tag-arith` stays in Task 9's list as a required extra (cheap, and it
+    strengthens the gate); Task 9R adds `cheat_tag_flag_detached` with `cr-tag-detached`.
+22. (2026-12-06, Question 4) **No range on `d`**: the circuits take the diversifier as a free field witness, with no
+    range check and no refusal of `d = 0`, as ZAP-28 states none; `d` is ZAP-53's to derive.
+23. (2026-12-06, Question 5) **`plonk-skip-cp-absorb` is a verifier-side mutant, and that is its intended kill**: the
+    reference verifier alone stops absorbing the external `cCp` before `β`, its challenges leave the prover's, and
+    `cp_point_bound` fails on its accepting half (the honest proof refused). The test's refusing half does not
+    depend on the absorb (condition 1's batch term refuses a changed `cCp`); condition 3 is tested by Task 6's
+    transcript KAT and `cp-absorb-after-beta`. The mutant's note in the runner says so.
 
 ---
 
@@ -567,10 +584,10 @@ starts after 8R and 9R, Task 12 after 6R and 7R.
 **Interfaces:** `Cheat::LeafLabel(Fr)` under `test-hooks` (the label the leaf is hashed from, the relation: the public `label`); nothing else moves, so `gate_count_deposit` stays 400.
 
 - [ ] **Step 1: Write the failing tests**: `cheat_dep_label` (the leaf's `label` not the public one, every other constraint met: refused); `cp_point_bound` (an honest deposit proof accepted by `verify` with its own `cCp`, refused when only the supplied `cCp` is another valid point); `selector_commitments_live` (the build's `every_selector_live` under Task 7's name, which Task 14 reuses).
-- [ ] **Step 2: Run** R-pool `--test deposit`. Expected red: `no variant named LeafLabel found for enum Cheat`. `cp_point_bound` passes on the build at once (the verifier absorbs the external `cCp`); its mutant below is to show it can fail.
+- [ ] **Step 2: Run** R-pool `--test deposit`. Expected red: `no variant named LeafLabel found for enum Cheat`. `cp_point_bound` passes on the build at once (the verifier absorbs the external `cCp`); its mutant below shows it can fail.
 - [ ] **Step 3: Implement** the cheat.
 - [ ] **Step 4: Run** R-pool `--test deposit`. Expected: PASS, the count 400 unchanged.
-- [ ] **Step 5: Mutants** (`ZPOOL_TASK=7`, the whole list): new `dep-free-label` (the leaf's label a free wire) killed by `cheat_dep_label`; new `plonk-skip-cp-absorb` (the external `cCp` not absorbed before `β`) killed by `cp_point_bound` (Question 5 of the Reconciliation); the built `dep-drop-leaf`, `dep-drop-cp-copy`, `dep-drop-selector-gate` (now by `selector_commitments_live`) again. Gate: R-pool, R-pool-lint.
+- [ ] **Step 5: Mutants** (`ZPOOL_TASK=7`, the whole list): new `dep-free-label` (the leaf's label a free wire) killed by `cheat_dep_label`; new `plonk-skip-cp-absorb` (the reference verifier alone does not absorb the external `cCp` before `β`) killed by `cp_point_bound` on its accepting half, the honest proof then refused; the mutant's note in the runner states that this verifier-side kill is the intended one (controller call 23); the built `dep-drop-leaf`, `dep-drop-cp-copy`, `dep-drop-selector-gate` (now by `selector_commitments_live`) again. Gate: R-pool, R-pool-lint.
 - [ ] **Step 6: Commit** `zether-pool L0 T7R: deposit label cheat, external cCp bound, selector test renamed`.
 
 ### Task 8R: the key chain and the missing negatives in the `LINEAGE` withdraw (ZAP-30, ZAP-28, ZAP-73)
@@ -592,11 +609,11 @@ starts after 8R and 9R, Task 12 after 6R and 7R.
 
 **Interfaces:** the witness's payee field is `a2` (the payee's address `a_k`; the build's `o2`, renamed: never an incoming key `o`, Fable FZ-10); `Cheat` gains the flag the change leaf's tag is taken from. The relation is Task 8R's; no gate count moves here.
 
-- [ ] **Step 1: Write the failing tests**, at circuits 4 and 6: the key chain under `CREATOR` (ZAP-33: spend authority `a` through the chain): `cheat_c_ak`, `cheat_c_ivk` (an `a` from a witness `o`), `cheat_c_owner`; `cheat_tag_flag_detached` (the change leaf's tag from a flag other than `passed2`: a passed change, `passed2 = 1`, whose leaf carries `PAIR`; Codex W-13). Kept as built: `cheat_x_times_passed` (both its assignments), `cheat_rho_next`, `cheat_owner2_at_x0`, `cheat_nf_from_nk`, `cheat_passed_two`, `cheat_x_two`, `cheat_passed2_two`, and `cheat_tag_select` (the spent note's tag flag `T(passed)`; Question 3 of the Reconciliation).
+- [ ] **Step 1: Write the failing tests**, at circuits 4 and 6: the key chain under `CREATOR` (ZAP-33: spend authority `a` through the chain): `cheat_c_ak`, `cheat_c_ivk` (an `a` from a witness `o`), `cheat_c_owner`; `cheat_tag_flag_detached` (the change leaf's tag from a flag other than `passed2`: a passed change, `passed2 = 1`, whose leaf carries `PAIR`; Codex W-13). Kept as built: `cheat_x_times_passed` (both its assignments), `cheat_rho_next`, `cheat_owner2_at_x0`, `cheat_nf_from_nk`, `cheat_passed_two`, `cheat_x_two`, `cheat_passed2_two`, and `cheat_tag_select` (the spent note's tag flag `T(passed)`, a required extra: controller call 21).
 - [ ] **Step 2: Run** R-pool `--test creator`. Expected red: `struct WithdrawWit has no field named a2`.
 - [ ] **Step 3: Implement** the rename and the cheats.
 - [ ] **Step 4: Run** R-pool `--test creator`, `--test variants`. Expected: PASS; `gate_count_creator` equal to Task 8R's pins.
-- [ ] **Step 5: Mutants** (`ZPOOL_TASK=9`, the whole list): new `cr-drop-ak`, `cr-drop-ivk`, `cr-drop-owner` (each killed at circuit 4 by its `cheat_c_*`), `cr-tag-detached` (the change leaf's select on a free wire, not `passed2`) by `cheat_tag_flag_detached`; the four flag mutants of the build under the names of the pairs they drop: `cr-drop-x-passed+bool-passed2` (the build's `cr-drop-bool-passed2`) by `cheat_x_times_passed`, `cr-drop-bool-passed+bool-passed2` (`cr-drop-bool-passed`) by `cheat_passed_two`, `cr-drop-bool-x+bool-passed2` (`cr-drop-bool-x`) by `cheat_x_two`, and the build's fourth pair kept, `cr-drop-x-passed+bool-x` (`cr-drop-x-passed`), by `cheat_x_times_passed`'s `x = −1` assignment; `cr-drop-rho-next`, `cr-drop-owner2`, `cr-nf-nk`, `cr-tag-arith` again. The mutant record states the single flag drops and the arithmetic tag form on the constrained boolean as equivalent, not killed (Codex V-10, W-13). Gate: R-pool, R-pool-lint.
+- [ ] **Step 5: Mutants** (`ZPOOL_TASK=9`, the whole list): new `cr-drop-ak`, `cr-drop-ivk`, `cr-drop-owner` (each killed at circuit 4 by its `cheat_c_*`), `cr-tag-detached` (the change leaf's select on a free wire, not `passed2`) by `cheat_tag_flag_detached`; the four flag mutants of the build under the names of the pairs they drop: `cr-drop-x-passed+bool-passed2` (the build's `cr-drop-bool-passed2`) by `cheat_x_times_passed`, `cr-drop-bool-passed+bool-passed2` (`cr-drop-bool-passed`) by `cheat_passed_two`, `cr-drop-bool-x+bool-passed2` (`cr-drop-bool-x`) by `cheat_x_two`, and the build's fourth pair kept, `cr-drop-x-passed+bool-x` (`cr-drop-x-passed`), by `cheat_x_times_passed`'s `x = −1` assignment; `cr-drop-rho-next`, `cr-drop-owner2`, `cr-nf-nk` and `cr-tag-arith` (required, controller call 21) again. The mutant record states the single flag drops and the arithmetic tag form on the constrained boolean as equivalent, not killed (Codex V-10, W-13). Gate: R-pool, R-pool-lint.
 - [ ] **Step 6: Commit** `zether-pool L0 T9R: CREATOR key-chain negatives, a2, change-leaf tag flag, paired flag mutants`.
 
 ### Task 10: Hidden amount and the auditor link's commitment; all 16 variants and their counts (ZAP-64, ZAP-34)
@@ -648,6 +665,8 @@ Step 4 moves the 16 pins old → new; Step 5's list is new in the runner (`ZPOOL
 - [ ] **Step 6: Commit** `zether-pool L0 T12: Sigma links, opening PoKs, transcripts, nonce log`.
 
 ### Task 13: Verifier-rule fixtures (ZAP-36)
+
+ZAP-36's fixtures only: ZAP-37 has no Rust fixture, its tests are L2's (controller call 19).
 
 **Files:** Create `src/forged.rs` (from the spike's), `src/strict.rs`; Test `tests/forged.rs`
 
