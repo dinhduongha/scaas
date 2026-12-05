@@ -43,7 +43,7 @@ The other sets, the four-set forge matrix and the mutant reruns are Task R3.
 | 1 | built; valid with changes | PQP-11: tags 13 and 14 added, tag 3 a tagged compression, the sponge `H_3(nk)` retired; the overview's §15 and PQP-119 row 1: "tags 13, 14 and 3 included", R-1's row restated | Task R1 |
 | 2 | built; valid with changes | the same rows | Task R1 |
 | 3 | built; valid, no code change | none: it reads the permutation rows | rerun in Task R1's gate and in R3 |
-| 4 | built; valid with changes | PQP-51: the row's two negatives named (Codex C-3, Fable FP-8), the per-opTag fingerprint of calls 109, 120–122 removed by the owner, `v1` the first implementation (call 143). From `dev`: core-l0 F-PQP-3 put the accept limits into the PQZL and PQZH rows (Q1) | Tasks R0, R2 |
+| 4 | built; valid with changes | PQP-51: the row's two negatives named (Codex C-3, Fable FP-8), the per-opTag fingerprint of calls 109, 120–122 removed by the owner, `v1` the first implementation (call 143). From `dev`: core-l0 F-PQP-3 put the accept limits into the PQZL and PQZH rows (RQ1, call 25) | Tasks R0, R2 |
 | 5 | built; valid, no change | none: the key chain's values are witnesses, PQP-41's 31 tags and §7.7's lengths do not move (PQP-11, §7.7) | regated in R3 |
 | 6 | valid | none | — |
 | 7 | valid with changes | none in the pool specs; `dev`'s vectors hold 21 rows per `proof_pqzh.json` (20 before), and `dev`'s `attacks.rs` has the PQH-4 case | the replayed count; Step 4 names the case |
@@ -64,8 +64,8 @@ The other sets, the four-set forge matrix and the mutant reruns are Task R3.
 | 22 | valid | PQP-50 unmoved. The contract layer's PQP-2 (owner 2026-12-04) rests on "an input without a row answers `…00` and fails only when out of gas", which is PQP-50's rule and the plugin's existing miss | — |
 | 23 | valid | the verifier service is a side service beside the node, not part of L1 ([ARCH-POS-39](../../decisions.md#ARCH-POS-39), owner 2026-12-05); this task builds `pqz-offchain` only, as before | — |
 | 24, 25 | valid with changes | none in the pool specs; `dev`'s `gate-controls.sh` tests `ffi/run.sh` and `fuzz/run.sh` against stub tools | the gate adds it |
-| 26 | valid with changes | PQP-111's list of added gate steps predates `gate.sh`'s `cth` step (core-l0, PQH-2) (Q2) | text; Task 26a, waiting for Q2 |
-| 27 | valid with changes | the contract layer's PQP-2 as revised 2026-12-04 ([ARCH-POS-38](../../decisions.md#ARCH-POS-38); the public-wraps spec's PWR-2): op 13's answer decides a token's pool, a failed call is "out of gas"; PQP-51 names no price for op 13 without the pool rows (Q3). From `dev`: core-l0 CPZ-1 moved the start-up library checks into `SelfTest.CheckLibrary` | text, two tests' assertions, one mutant |
+| 26 | valid with changes | PQP-111's list of added gate steps predates `gate.sh`'s `cth` step (core-l0, PQH-2) (RQ2, call 26) | text; Task 26a |
+| 27 | valid with changes | the contract layer's PQP-2 as revised 2026-12-04 ([ARCH-POS-38](../../decisions.md#ARCH-POS-38); the public-wraps spec's PWR-2): op 13's answer decides a token's pool, a failed call is "out of gas"; PQP-51 named no price for op 13 without the pool rows (RQ3, call 27). From `dev`: core-l0 CPZ-1 moved the start-up library checks into `SelfTest.CheckLibrary` | text, two tests' assertions, one mutant |
 | 28 | valid with changes | none | a note: the library is unpinned from the merge to this task |
 | 29 | valid | PQP-53 unmoved | — |
 | 30 | valid with changes | PQP-53 unmoved; the publish order of PQP-120 / PWR-16 waits for the schedule this task writes | a note |
@@ -74,39 +74,25 @@ The other sets, the four-set forge matrix and the mutant reruns are Task R3.
 generator's controls read the pool hash outputs; red since the merge), **R1** (tags 13, 14 and 3 in the hash
 generator, its rows and `pqzh`: Tasks 1 and 2 reworked, one commit, PQP-119), **R2** (the digest row's two named
 negatives and their mutants: Task 4 reworked), **R3** (Tasks 1–5 regated on the merged tree at every set). In Part B:
-**26a** (the pool provers in the gate's `cth` step), written on one reading and not built before Q2 is answered.
+**26a** (the pool provers in the gate's `cth` step; open since call 26).
 
-**Questions** (each a spec row that does not decide the point; no design is chosen here):
+**Questions, answered 2026-12-06** (named RQ1–RQ4 so that they are not read as the proving properties Q1–Q4 of
+Global Constraints; each a spec row that did not decide the point; the answers are controller calls 25–28, which
+the owner may override, and the specs carry the three clarifications):
 
-- **Q1 — PQP-51's digest row and the accept limits.** Core-l0 F-PQP-3 added the verifier's accept limits
-  (`MAX_INPUT` for every id, `MAX_PROOF_PQZH` for PQZH) to the PQZL and PQZH rows of `id-digests.json`: a limit changed
-  under an unchanged label is "parameters changed". PQP-51's list for a pool row has neither, and the pool row names
-  PQZH by its label string only, so a changed `MAX_INPUT` or `MAX_PROOF_PQZH` moves no pool row. Should the pool rows
-  cover them too (the same class), and if so which limits: the two outer ones, or also `max_proof_len` per relation
-  (which follows from the row counts and is today covered by process, PQP-51's "a relation change the row cannot
-  see")? Task R2 holds the place.
-- **Q2 — PQP-111's gate steps and `cth`.** PQP-111 lists what the pool adds to the gate (the hash generator's
-  `--check`, the pool rows of `vectors` and `pqz_kat.py`, a fuzz target per op, the plugin's id check, the off-chain
-  rows, the wasm32 replay). `gate.sh` has since gained `cth`, the PQZH prover's constant-time checks over "every
-  relation" of `src/bin/ct.rs`'s mask. The pool provers handle `ask`, `nk`, `ρ` and the amounts in the same crate.
-  Do the eight pool relations join that mask (Task 26a's reading), with which secrets marked, and is a
-  secret-dependent report in pool code a gate failure from the first run? PQP-52 asks for hedged randomness and
-  fallible buffers and says nothing of constant time.
-- **Q3 — PQP-51 and the price of op 13 without the pool rows.** PQP-51 prices op 13 at the schedule's fixed
-  `poolSelftestGas`, "anything else `0` at the same price", and says the plugin answers `…00` when the schedule lacks
-  the complete row set, without a price for that case (such a schedule has no `poolSelftestGas`). The contract
-  layer's PQP-2 (2026-12-04) says "the smallest row's price where it has not", which is the plugin's existing price
-  of a miss. Task 27 follows PQP-2. Confirm, and should PQP-51 state it (its sentence that op 13 "is compared with
-  `PqzSet.POOL_SELFTEST` by a pool token's `initialize`" also predates the three modes of PQP-2)?
-- **Q4 — the hash generator's `--check` inside every `gen_set.py` run, and the controls' time bound.** PQP-51 orders
-  the hash generator's `--check` before `gen_set.py --check`, and Task 4 built it as a call at the start of every
-  `gen_set.py` invocation, a write included. One such check regenerates every matrix with its acceptance checks
-  (several tens of seconds on the build host, observed, not measured). `dev`'s `test_gen_set.py` runs the generator
-  in most of its 24 controls, each in a temporary copy, calls a run a hang at 60 s and is documented as "about a minute"; with the
-  copies completed (Task R0) it is expected to pass here and to take tens of minutes, with little margin under the
-  60 s bound on a slower runner. Which holds: (a) the suite becomes that long and the hang bound is raised to a stated
-  figure; (b) `gen_set.py` runs the hash check only under `--check` and for a write that would add or move a pool
-  row, as PQP-51's sentence can be read; or (c) another rule? Task R0 completes the copy and stops at the bound.
+- **RQ1 — PQP-51's digest row and the accept limits.** Core-l0 F-PQP-3 added the verifier's accept limits to the
+  PQZL and PQZH rows of `id-digests.json`; PQP-51's list for a pool row had neither. **Answer (call 25):** the pool
+  rows carry them too, one rule: `MAX_INPUT` and the pool proof's maximum, `MAX_PROOF_PQZH`; PQP-51 says so. Task R2
+  writes it; the six pool rows move under `v1`.
+- **RQ2 — PQP-111's gate steps and `cth`.** PQP-111's list predates `gate.sh`'s `cth` step. **Answer (call 26):**
+  the pool provers join `ct.rs`'s mask, with the witness values that are secret for each relation marked (the spend
+  secret, `nk`, the note openings, the amounts): CTR-PQZ-09's constant-time rule, as for every prover; PQP-111 lists
+  the step. Task 26a is open.
+- **RQ3 — PQP-51 and the price of op 13 without the pool rows.** **Answer (call 27):** the smallest row's price, as
+  the contract layer's PQP-2 says; PQP-51 states it. Task 27 already follows it.
+- **RQ4 — the hash generator's `--check` inside every `gen_set.py` run, and the controls' 60 s bound.** **Answer
+  (call 28):** `gen_set.py` runs the hash check under `--check` and on any write of pool rows, not on other writes;
+  the bound is not raised. Task R0 makes that change, with a control for each of the two cases.
 
 **Goal:** build the bottom two layers of the PQZ anonymity design: L0, the pool hash, the seven pool relations as
 Ligero circuits in `pqzh`, their statements in `pqz-stmt`, prove / verify in `pqz-ffi` and the vectors of PQP-119; then
@@ -257,8 +243,8 @@ in `dev` (it is: PR #66), and is done before Task 6. It is written as tasks in [
 | `smartcontracts/evm/script/pqz/lanes.sh` | installs the pool hash files with `PqzSet.sol` in each lane | 3 |
 | `smartcontracts/evm/test/pqz/pool/PqzPoolHash.t.sol` | the Solidity outputs against the hash rows | 3 |
 | `pqz-core/params/sets/gen_set.py`, `id-digests.json` | pool ids, digest rows, `HAS_POOL`, `POOL_SELFTEST`, C# constants | 4, R2, 21 |
-| `pqz-core/params/sets/test_gen_set.py` | the set generator's negative controls (`dev`'s), on a copy that holds the pool hash outputs | R0 |
-| `pqz-core/pqzh/ligero/src/bin/ct.rs`, `pqz-core/pqzh/ligero/runs/ct.sh` | the pool relations in the `cth` step's mask (waits for Q2) | 26a |
+| `pqz-core/params/sets/test_gen_set.py` | the set generator's negative controls (`dev`'s), on a copy that holds the pool hash outputs; the two cases in which `gen_set.py` runs the hash check | R0 |
+| `pqz-core/pqzh/ligero/src/bin/ct.rs`, `pqz-core/pqzh/ligero/runs/ct.sh` | the pool relations in the `cth` step's mask | 26a |
 | `pqz-core/stmt/src/pool.rs` | ops, opTags, the length table, the builder, the canonical decoder | 5, 6 |
 | `pqz-core/pqzh/ligero/src/ligero.rs` | Ligero generic over the circuit; pool transcript seed | 7 |
 | `pqz-core/pqzh/ligero/src/pool/{mod,hash,cs,gadgets,rel,hooks}.rs` | the pool hash, constraint builder, gadgets, relations, `max_proof_len`, test-hooks provers | 2, 8–15 |
@@ -349,7 +335,7 @@ in `dev` (it is: PR #66), and is done before Task 6. It is written as tasks in [
     id's digest row with the transcript label `SCAAS-PQZH-POOL-LIGERO-V1` and the generated IV words (negatives: two
     equal-width fields swapped, one IV word, the transcript label, a `PQZH_ID` bump), and written into `rust/set.rs` as
     `POOL_LAYOUT`; `pqz-stmt`'s length table (Task 5) and decoder (Task 6) are tested equal to it. `POOL_SELFTEST` is 0
-    until Task 21. `gen_set.py` runs `gen_pool_hash.py --check` before it writes or checks.
+    until Task 21. `gen_set.py` runs `gen_pool_hash.py --check` before it writes or checks (narrowed by call 28: under `--check` and on a write of pool rows).
 23. **(Task 5)** `pqz-stmt` has no Keccak (no dependencies): `gen_set.py` also writes the 31 `(preimage, opTag)` into
     `rust/set.rs` (`POOL_OP_TAGS`, at every set) and `op_tag` reads it. The ops 9–12 are `OP_POOL_WITHDRAW`,
     `OP_POOL_WITHDRAW_HIDDEN`, `OP_POOL_NOTE_OUT`, `OP_POOL_RAGEQUIT`; `PoolName::norm` maps a token's four options to
@@ -359,6 +345,22 @@ in `dev` (it is: PR #66), and is done before Task 6. It is written as tasks in [
     (a whole-directory `at-set.sh <set> test` exceeds `capped`'s 3 GB: killed, rc 143); every directory at every set
     runs in CI's `ci-full` dispatch at the round's end. The plugin's `Provisional_schedule` filter runs against each
     set's `pqz-ffi` release library built in the worktree (`target/neth-<set>`, README §Another parameter set).
+25. **(Tasks 4, R2; 2026-12-06, RQ1)** A pool label's digest row carries the verifier's accept limits, the same as
+    the PQZL and PQZH rows (core-l0 F-PQP-3, one rule): `MAX_INPUT` and the pool proof's maximum, `MAX_PROOF_PQZH`
+    (PQP-50's outer tier; `max_proof_len` per relation follows from the row counts and stays under PQP-51's
+    process). PQP-51 carries it as a clarification. The six rows written at `09cae87b0` move under `v1`, old → new in
+    Task R2's commit: `v1` has no relation-proof vector yet (call 143 of the overview).
+26. **(Tasks 26, 26a; 2026-12-06, RQ2)** The pool provers join the mask of `pqzh/ligero/src/bin/ct.rs`, so the gate's
+    `cth` step covers them. Marked secret, per relation, are the witness values that are secret for it: the spend
+    secret `ask`, `nk`, the note openings and the amounts. It is the constant-time rule CTR-PQZ-09 sets for every
+    prover. PQP-111 lists the step as a clarification. Task 26a is not blocked.
+27. **(Task 27; 2026-12-06, RQ3)** Under a schedule without the pool rows op 13 is priced at the smallest row's
+    price, as the contract layer's PQP-2 says. PQP-51 states it as a clarification.
+28. **(Tasks 4, R0; 2026-12-06, RQ4)** `gen_set.py` runs `gen_pool_hash.py --check` under `--check` and on any write
+    of pool rows, and not on other writes. A write of pool rows is a write that adds a pool label's row to
+    `id-digests.json` or would change one (the rows are computed from the committed hash outputs, which costs no
+    regeneration, and compared with the table first). The 60 s hang bound of `test_gen_set.py` is not raised. Task R0
+    holds a control for each of the two cases.
 
 ---
 
@@ -423,11 +425,11 @@ in `dev` (it is: PR #66), and is done before Task 6. It is written as tasks in [
 - Test: `gen_set.py`'s `selfcheck()` (extend)
 
 **Interfaces:**
-- Produces: `PqzSet.sol`: `bool HAS_POOL`, `bytes32 PQZH_POOL_ID_MDS`, `bytes32 PQZH_POOL_ID_P2`, `bytes32 POOL_SELFTEST` (0 until Task 21); `rust/set.rs`: `HAS_POOL`, `PQZH_POOL_ID_MDS`, `PQZH_POOL_ID_P2`, `PQZH_POOL_LABEL_MDS`, `PQZH_POOL_LABEL_P2`; `PqzSetIds.cs`: `PoolIdMds`, `PoolIdP2` (empty at `n2816-kmax65536`). Pool label `scaas/pqz/pqzh-pool/ligero-fq<log2q>-n<n>k<k>t<t>-<mds|p2>-keccak256-zk-proven/v1` at the set's preset (e.g. `n2304-kmax4096`: `…ligero-fq46-n45752k952t120-mds-keccak256-zk-proven/v1`), id = `keccak256(label)`. Digest row per pool label over: the set constants, the preset, the variant's generated hash outputs (constants label, round constants, matrix and `μ`, `R_F`, `R_P`), depth `32`, layout tag `L3`, the ordered per-tag statement layout, the pool transcript label, the IV words, and the `PQZH_ID` label string.
+- Produces: `PqzSet.sol`: `bool HAS_POOL`, `bytes32 PQZH_POOL_ID_MDS`, `bytes32 PQZH_POOL_ID_P2`, `bytes32 POOL_SELFTEST` (0 until Task 21); `rust/set.rs`: `HAS_POOL`, `PQZH_POOL_ID_MDS`, `PQZH_POOL_ID_P2`, `PQZH_POOL_LABEL_MDS`, `PQZH_POOL_LABEL_P2`; `PqzSetIds.cs`: `PoolIdMds`, `PoolIdP2` (empty at `n2816-kmax65536`). Pool label `scaas/pqz/pqzh-pool/ligero-fq<log2q>-n<n>k<k>t<t>-<mds|p2>-keccak256-zk-proven/v1` at the set's preset (e.g. `n2304-kmax4096`: `…ligero-fq46-n45752k952t120-mds-keccak256-zk-proven/v1`), id = `keccak256(label)`. Digest row per pool label over: the set constants, the preset, the variant's generated hash outputs (constants label, round constants, matrix and `μ`, `R_F`, `R_P`), depth `32`, layout tag `L3`, the ordered per-tag statement layout, the pool transcript label, the IV words, the `PQZH_ID` label string, and the accept limits `MAX_INPUT` and `MAX_PROOF_PQZH` (call 25; added by Task R2).
 
 - [ ] **Step 1: Write the failing test** in `selfcheck()`: `pool_ids_are_labels_keccak` (each pool set's two ids = `keccak256(label)`; at `n2816-kmax65536` `HAS_POOL = false`, both ids zero); `pool_digest_row_moves` (change one generated round constant in a temp copy of the hash outputs: `--check` refuses with "bump the version" for the existing label); `pqzh_bump_moves_pool_row` (R2-X-2: a changed `PQZH_ID` label string changes the pool row); `pool_ids_not_retired_or_other` (no pool id equals any `ALL_IDS` / `RETIRED_IDS` word); PQP-51's two negatives of the digest row: `pool_digest_row_layout_swap` (two equal-width fields of one tag's statement layout swapped under the same label: refused), `pool_digest_row_iv_word` (one IV word changed under the same label: refused) (Fable FP-8).
 - [ ] **Step 2: Run** `python3 -I pqz-core/params/sets/gen_set.py --all --check` (`selfcheck()` runs first on every invocation). Expected red: `AssertionError: pool_ids_are_labels_keccak`.
-- [ ] **Step 3: Implement** the labels, ids, digest rows, constants (Solidity, Rust, C#), and `--check` reading the hash outputs (it refuses when `gen_pool_hash.py --check` has not passed: it runs it first).
+- [ ] **Step 3: Implement** the labels, ids, digest rows, constants (Solidity, Rust, C#), and `--check` reading the hash outputs (it refuses when `gen_pool_hash.py --check` has not passed: it runs it first; a write runs it when it writes pool rows, call 28, Task R0).
 - [ ] **Step 4: Run** `python3 -I pqz-core/params/sets/gen_set.py --all` then R-gen. Expected: PASS; `SET_DIGEST` moves at every set (no migration: every chain is test-only).
 - [ ] **Step 5: Mutants** (`POOL_TASK=4`): `gen-digest-skip-hash` (hash outputs left out of the digest preimage) killed by `pool_digest_row_moves`; `gen-label-matrix` (`p2` label written with `mds`) killed by `pool_ids_are_labels_keccak`; `gen-digest-skip-layout` (the statement layout left out of the digest preimage) killed by `pool_digest_row_layout_swap`; `gen-digest-skip-iv` killed by `pool_digest_row_iv_word` (Fable FP-8). Gate: R-gen, the PQZ forge matrix at four sets (record every moved pin old → new; expected none: no contract reads the new constants), R-stmt at four sets (the set file changed), `PQZ_SET=<set> pqz-core/nethermind/run-tests.sh` with `PQZ_TEST_FILTER=Name~Provisional_schedule` at each set (the generated `PqzSetIds.cs` compiles; under `scripts/capped`, docker `--memory 4g` as the script sets).
 - [ ] **Step 6: Commit** `pqz-pool L0 T4: pool ids and digest rows per set and matrix (gen_set.py)`.
@@ -458,21 +460,24 @@ Added by the reconciliation of 2026-12-06. Tasks 1–5 above are built (their te
 these four tasks bring that build to the O4 specs and to `dev`'s core-l0 tree. Order R0 → R1 → R2 → R3; each its own
 commits, mutants after the task's commit (Global Constraints).
 
-### Task R0: The set generator's controls read the pool hash outputs (red since the merge)
+### Task R0: The hash check where `gen_set.py` needs it, and the set generator's controls (red since the merge)
 
 **Files:**
-- Modify: `pqz-core/params/sets/test_gen_set.py` (`tree()`, one new control)
+- Modify: `pqz-core/params/sets/gen_set.py` (`main`: when it runs `gen_pool_hash.py --check`)
+- Modify: `pqz-core/params/sets/test_gen_set.py` (`tree()`, three new controls)
 - Modify: `runs/2026-12-02-pqz-pool-l0-l1-mutants.py` (list `R0`)
 
 **Interfaces:**
-- Consumes: `dev`'s `test_gen_set.py` (core-l0 T1b: negative controls of `gen_set.py`, `ks_check.py` and `make.sh` on a temporary copy of the files they read; run by `pqz-core/gate-controls.sh`, so by CI's `pqz` job) and Task 4's `gen_set.py`, which runs `gen_pool_hash.py --check` first on every invocation (PQP-51).
-- Produces: a copy that holds everything the generator reads. Today the two do not meet: the copy lacks `smartcontracts/vectors/pqz-pool/<set>/hash-{mds,p2}.json` and `smartcontracts/evm/src/pqz/pool/PqzPoolPerm{Mds,P2}.sol`, so every control that expects exit 0 fails on `gen_pool_hash.py --check: differs: missing …`. At the merge `1383fb32e`: 24 controls, 18 ok, 6 BAD (`untouched copy: gen_set.py --all --check`; `PQP-2: no selftest.json: write, then --check fails`; `F-PQP-2: e-s0.txt of another q`; `F-PQP-2: e-s0.txt without its GATE ... MET line`; `F-PQP-3: max_input changed under the same label: the write refused`; `F-PQP-3: max_proof changed under the same label: the write refused`). The merge did not edit the test (a red is reported, not fixed in a merge).
+- Consumes: `dev`'s `test_gen_set.py` (core-l0 T1b: negative controls of `gen_set.py`, `ks_check.py` and `make.sh` on a temporary copy of the files they read; a run that has not exited after `HANG = 60` s is a hang; run by `pqz-core/gate-controls.sh`, so by CI's `pqz` job) and Task 4's `gen_set.py`, which runs `gen_pool_hash.py --check` first on every invocation.
+- The red. The copy lacks `smartcontracts/vectors/pqz-pool/<set>/hash-{mds,p2}.json` and `smartcontracts/evm/src/pqz/pool/PqzPoolPerm{Mds,P2}.sol`, so every control that expects exit 0 fails on `gen_pool_hash.py --check: differs: missing …`. At the merge `1383fb32e`: 24 controls, 18 ok, 6 BAD (`untouched copy: gen_set.py --all --check`; `PQP-2: no selftest.json: write, then --check fails`; `F-PQP-2: e-s0.txt of another q`; `F-PQP-2: e-s0.txt without its GATE ... MET line`; `F-PQP-3: max_input changed under the same label: the write refused`; `F-PQP-3: max_proof changed under the same label: the write refused`). The merge did not edit the test (a red is reported, not fixed in a merge). And one hash check regenerates every matrix with its acceptance checks, several tens of seconds on the build host (observed, not measured), close to the 60 s bound, in most of the 24 controls.
+- Produces (controller call 28): `gen_set.py` runs `gen_pool_hash.py --check` **under `--check`**, and **on a write of pool rows**: a write that adds a pool label's row to `id-digests.json` or would change one. The rows are computed from the committed hash outputs (read, not regenerated) and compared with the table before anything is written; a write that leaves every pool row as it is runs no hash check. A refused hash check writes nothing, as today. PQP-51's order (the hash generator's `--check` before `gen_set.py --check`) is unchanged. `HANG` stays 60 s and no control is removed.
 
-- [ ] **Step 1: The failing check** exists: `python3 -I pqz-core/params/sets/test_gen_set.py`. Expected red: `test_gen_set: FAIL 6`, the six names above. Add the new control first, so that it is red too: `pool: a hash output edited in the copy: gen_set.py --all --check refuses` (one digit of the copy's `n2304-kmax4096/rust/pool_hash_mds.rs` changed; want exit 1 and `gen_pool_hash.py --check failed`), beside the untouched copy as its positive.
-- [ ] **Step 2: Implement** `tree()`: the copy also takes the files `gen_pool_hash.py --check` compares outside `pqz-core/params` (the list asked of the generator, `gen_pool_hash.render(<set>)`'s paths and the contracts' copies, never a second hand list).
-- [ ] **Step 3: Run** the test and `sh pqz-core/gate-controls.sh`. Expected: `test_gen_set` 25 controls ok. **The time bound is question Q4, not this task's to decide:** each `gen_set.py` run in a copy now includes one `gen_pool_hash.py --check` (it regenerates every matrix with its acceptance checks; several tens of seconds on the build host, observed, not measured), the harness calls it a hang at `HANG = 60` s and its header promises "about a minute" for the suite. If a control times out here, or the suite's length is not acceptable, stop and take Q4's answer; `HANG` is not raised and no control is dropped without it.
-- [ ] **Step 4: Mutants** (`POOL_TASK=R0`): `gs-skip-pool-check` (`gen_set.py`'s `main` no longer runs `gen_pool_hash.py --check`) killed by the new control (`pool: a hash output edited`). Gate: `sh pqz-core/gate-controls.sh`, R-gen, `scripts/format.sh --check py`.
-- [ ] **Step 5: Commit** `pqz-pool L0 R0: the set generator's controls read the pool hash outputs`.
+- [ ] **Step 1: Write the failing controls** in `test_gen_set.py`, `tree()` first completed so that they can run (the copy also takes the files `gen_pool_hash.py --check` compares outside `pqz-core/params`, the list asked of the generator, never a second hand list), each on a copy whose `n2304-kmax4096/rust/pool_hash_mds.rs` has one digit changed, with the untouched copy as its positive: `pool: a hash output edited: gen_set.py --all --check refuses` (want exit 1 and `gen_pool_hash.py --check failed`); `pool: a hash output edited and a pool row absent from id-digests.json: the write refuses` (the copy's table without the `n2304-kmax4096` `mds` pool row; want exit 1, `gen_pool_hash.py --check failed`, and the table unchanged: nothing written); `pool: a write that touches no pool row runs no hash check` (the untouched copy, `gen_set.py --all`: want exit 0 and no `gen_pool_hash.py --check` line in its output; and on the copy with the edited hash output the same write refuses, since the changed output changes that row).
+- [ ] **Step 2: Run** `python3 -I pqz-core/params/sets/test_gen_set.py`. Expected red: the third control BAD (the write prints the hash check's line: it runs on every invocation today); the six controls above are ok once the copy is complete, if each run stays under the bound.
+- [ ] **Step 3: Implement** the rule in `main`.
+- [ ] **Step 4: Run** the test and `sh pqz-core/gate-controls.sh`. Expected: 27 controls ok. A control that still reaches the bound (a `--check` run in a copy holds one hash check) is reported with its output; the bound is not raised and the control is not dropped.
+- [ ] **Step 5: Mutants** (`POOL_TASK=R0`): `gs-skip-pool-check-on-check` (`--check` no longer runs the hash check) killed by the first control; `gs-skip-pool-check-on-write` (a write of pool rows no longer runs it) killed by the second; `gs-pool-check-every-write` (the hash check on every write again) killed by the third. Gate: `sh pqz-core/gate-controls.sh`, R-gen, `scripts/format.sh --check py`.
+- [ ] **Step 6: Commit** `pqz-pool L0 R0: gen_set.py runs the pool hash check under --check and on a write of pool rows; its controls read the pool hash outputs`.
 
 ### Task R1: Tags 13, 14 and 3 of the key chain in the hash generator, its rows and `pqzh` (Tasks 1 and 2 reworked)
 
@@ -494,21 +499,21 @@ commits, mutants after the task's commit (Global Constraints).
 - [ ] **Step 5: Mutants** (`POOL_TASK=R1`): `gen-tag3-sponge` (tag 3 left in `SPONGE_CASES`) killed by `test_rows_cross_checked`; `gen-keychain-dom-pi` (tag 14's row made under `π`) killed by `test_key_chain_rows_dom_zero`; `gen-lineage-old-order` (the section's `nf` computed as `C_10(nk, ρ)`) killed by `test_lineage_rows_restated`; `hash-tag-ivk-13` (`TAG_IVK = 13`) killed by `key_chain_tags_have_rows`. Then `POOL_TASK=1` and `POOL_TASK=2` again, their targets having changed (five mutants, each killed by its named test as before; new records at this task's commit). Gate: R-gen, R-ligero (`pool_hash`), R-lint, `scripts/format.sh --check py`; Task 3's forge KAT on the regenerated files, `smartcontracts/evm/script/pqz/at-set.sh <set> test --match-path 'test/pqz/pool/*'` at the four sets, one lane at a time; the size gate (no bytecode changes).
 - [ ] **Step 6: Commit** `pqz-pool L0 R1: tags 13, 14 and 3 of the key chain in the hash generator, its rows and pqzh`.
 
-### Task R2: The digest row's two named negatives (Task 4 reworked)
+### Task R2: The digest row: its two named negatives and the accept limits (Task 4 reworked)
 
 **Files:**
-- Modify: `pqz-core/params/sets/gen_set.py` (`selfcheck()`), `runs/2026-12-02-pqz-pool-l0-l1-mutants.py` (list `4`)
+- Modify: `pqz-core/params/sets/gen_set.py` (`pool_digest_input`, `selfcheck()`), `pqz-core/params/sets/id-digests.json` (the six pool rows), `pqz-core/params/sets/test_gen_set.py` (one control), `runs/2026-12-02-pqz-pool-l0-l1-mutants.py` (list `4`)
 
 **Interfaces:**
-- Consumes: Task 4 as built (`09cae87b0`): the digest row's preimage already holds the ordered layout and the IV words, and `selfcheck()` already varies each, but as unnamed arms of `pool_digest_row_moves`; the runner's list `4` has two mutants.
-- Produces: PQP-51's two negatives under their own names, `pool_digest_row_layout_swap` and `pool_digest_row_iv_word`, each the failure text of its own assertion, and the two mutants Task 4 names for them (Fable FP-8, Codex AC-9). No generated file changes.
+- Consumes: Task 4 as built (`09cae87b0`): the digest row's preimage already holds the ordered layout and the IV words, and `selfcheck()` already varies each, but as unnamed arms of `pool_digest_row_moves`; the runner's list `4` has two mutants. The preimage has no accept limit.
+- Produces: PQP-51's two negatives under their own names, `pool_digest_row_layout_swap` and `pool_digest_row_iv_word`, each the failure text of its own assertion, and the two mutants Task 4 names for them (Fable FP-8, Codex AC-9). And the accept limits in the preimage (PQP-51's clarification of 2026-12-06, controller call 25; core-l0 F-PQP-3's rule): `max_input` and `max_proof`, the values `limits(<set>)` gives the PQZH row. The six pool rows of `id-digests.json` move under `v1`, each old → new in the commit body; no `PqzSet.sol`, `set.rs` or `PqzSetIds.cs` byte changes (the ids are the labels' `keccak256`).
 
-- [ ] **Step 1: Write the failing check**: add `gen-digest-skip-layout` (the statement layout left out of the digest preimage; expect `pool_digest_row_layout_swap`) and `gen-digest-skip-iv` (the IV words left out; expect `pool_digest_row_iv_word`) to the runner's list `4` and commit them. `POOL_TASK=4 … run gen-digest-skip-layout gen-digest-skip-iv`. Expected red: each `killed elsewhere`, a survivor by the plan's rule (the failure text is `pool_digest_row_moves (…)`).
-- [ ] **Step 2: Implement**: the two arms become assertions with their own names; `pool_digest_row_moves` keeps the round-constant arm and the transcript-label arm.
-- [ ] **Step 3: Run** R-gen. Expected: rc 0, no file but `gen_set.py` changed.
-- [ ] **Step 4: Mutants** (`POOL_TASK=4`, the whole list): `gen-digest-skip-hash`, `gen-label-matrix`, `gen-digest-skip-layout`, `gen-digest-skip-iv`, each killed by its named test. Gate: R-gen, `python3 -I pqz-core/params/sets/test_gen_set.py` (Task R0), `scripts/format.sh --check py`.
-- [ ] **Step 5: Commit** `pqz-pool L0 R2: the pool digest row's layout-swap and IV-word negatives by name, with their mutants`.
-- **If Q1's answer is yes** (the pool rows cover the accept limits as core-l0 F-PQP-3 made the PQZL and PQZH rows): that change is made in this task, before Step 4, with its own negative and mutant, and the six pool rows of `id-digests.json` move under `v1` old → new in the commit (nothing is released under `v1`, PQP-51). Without an answer the preimage stays PQP-51's list.
+- [ ] **Step 1: Write the failing checks**: (a) add `gen-digest-skip-layout` (the statement layout left out of the digest preimage; expect `pool_digest_row_layout_swap`) and `gen-digest-skip-iv` (the IV words left out; expect `pool_digest_row_iv_word`) to the runner's list `4`; (b) `selfcheck()`: `pool_digest_row_limits` (`max_input` changed, then `max_proof` changed, in the preimage under the same label: each refused, "bump the version"); (c) `test_gen_set.py`: `F-PQP-3 (pool): max_proof changed under the same pool label: the write refused` (the edit of `dev`'s F-PQP-3 control, `max_proof` changed in the copy's `set.toml` under unchanged labels; want exit 1 and a pool label, `pqzh-pool`, among the labels the refusal names).
+- [ ] **Step 2: Run** `python3 -I pqz-core/params/sets/gen_set.py --all --check` and, on the commit that holds (a), `POOL_TASK=4 … run gen-digest-skip-layout gen-digest-skip-iv`. Expected red: `AssertionError: pool_digest_row_limits`; each of the two mutants `killed elsewhere`, a survivor by the plan's rule (the failure text is `pool_digest_row_moves (…)`).
+- [ ] **Step 3: Implement**: the two arms become assertions with their own names (`pool_digest_row_moves` keeps the round-constant arm and the transcript-label arm); the two limits join `pool_digest_input`. The six `v1` rows are taken out of `id-digests.json` and written again by `python3 -I pqz-core/params/sets/gen_set.py --all` in the same commit (a row is written once and a moved one refuses; nothing is released under `v1`, PQP-51); that write is a write of pool rows, so it runs the hash check first (Task R0).
+- [ ] **Step 4: Run** R-gen and `python3 -I pqz-core/params/sets/test_gen_set.py`. Expected: rc 0; `git status` shows `gen_set.py`, `test_gen_set.py`, the runner and `id-digests.json` (six rows) only.
+- [ ] **Step 5: Mutants** (`POOL_TASK=4`, the whole list): `gen-digest-skip-hash`, `gen-label-matrix`, `gen-digest-skip-layout`, `gen-digest-skip-iv`, and `gen-digest-skip-limits` (the two limits left out of the preimage) killed by `pool_digest_row_limits`; each by its named test. Gate: R-gen, `sh pqz-core/gate-controls.sh`, `scripts/format.sh --check py`.
+- [ ] **Step 6: Commit** `pqz-pool L0 R2: the pool digest row's named negatives and its accept limits (six v1 rows old -> new)`.
 
 ### Task R3: The built tasks' gates on the merged, reworked tree at every set
 
@@ -825,31 +830,31 @@ commits, mutants after the task's commit (Global Constraints).
 
 **Files:** Modify `pqz-core/gate.sh`, `pqz-core/ffi/vectors/run.sh`, `.github/workflows/ci.yml` (job `pqz`, its header's command list), `.github/workflows/pqz-gate.yml` (if its step list names the pool checks)
 
-**Interfaces:** the steps PQP-111 adds: `gen_pool_hash.py --check` before `gen_set.py --check`; the pool rows of the `vectors` step (`pqz-pool-vectors --check`, `pqz_kat.py --check --pool`); the offchain pool test; the fuzz targets of Task 25; the plugin's start-up id check through `run-tests.sh` stays in the plugin's own CI job. No relation count moves: the `fnv` step's 16 relations are the PQZL bench relations (Fable FP-5). **`cth`** (reconciliation 2026-12-06): `gate.sh` gained the step `cth` with core-l0 (early audit 2026-12-02, PQH-2: the PQZH prover under memcheck, `pqzh/ligero/runs/ct.sh` over `src/bin/ct.rs`'s relation mask, and `runs/wasm_div.py --check`, no 64-bit division or remainder outside the public `fft::Domain` functions in the wasm32 build). PQP-111 was written before it and does not list it; whether and how the pool provers join it is question Q2 of the reconciliation. `wasm_div.py --check` already reads the whole crate, the pool module included, and runs unchanged (0 outside the public list at the merge, Tasks 1–5's code); the mask's pool relations are Task 26a, which waits for Q2.
+**Interfaces:** the steps PQP-111 adds: `gen_pool_hash.py --check` before `gen_set.py --check`; the pool rows of the `vectors` step (`pqz-pool-vectors --check`, `pqz_kat.py --check --pool`); the offchain pool test; the fuzz targets of Task 25; the plugin's start-up id check through `run-tests.sh` stays in the plugin's own CI job. No relation count moves: the `fnv` step's 16 relations are the PQZL bench relations (Fable FP-5). **`cth`** (reconciliation 2026-12-06): `gate.sh` gained the step `cth` with core-l0 (early audit 2026-12-02, PQH-2: the PQZH prover under memcheck, `pqzh/ligero/runs/ct.sh` over `src/bin/ct.rs`'s relation mask, and `runs/wasm_div.py --check`, no 64-bit division or remainder outside the public `fft::Domain` functions in the wasm32 build). PQP-111 was written before it and lists it since its clarification of 2026-12-06 (controller call 26): the pool provers join the mask. `wasm_div.py --check` already reads the whole crate, the pool module included, and runs unchanged (0 outside the public list at the merge, Tasks 1–5's code); the mask's pool relations are Task 26a.
 
 - [ ] **Step 1: Write the failing check**: `sh -n pqz-core/gate.sh` passes; run the gate's `vectors` step alone (`PQZ_SET=n2304-kmax4096 scripts/capped pqz-core/ffi/vectors/run.sh t26`). Expected red: the run prints no `pqz-pool-vectors --check`, `pqz_kat.py --check --pool` or pool wasm-replay result line; the check asserts their presence first (Fable FP-5).
 - [ ] **Step 2: Implement** the steps; `actionlint` through `scripts/format.sh --check lint`.
 - [ ] **Step 3: Run** `ffi/vectors/run.sh t26`, `CAPPED_MEM=3G scripts/capped pqz-core/fuzz/run.sh 10`, `sh pqz-core/gate-controls.sh` (the gate scripts' own negative controls and `params/sets/test_gen_set.py`, Task R0) and the `cth` step's `wasm-div` part at the three pool sets (as `gate.sh`'s `cth` function runs it, under `capped`). Expected: PASS; `wasm_div: … 0 outside the public list`.
 - [ ] **Step 4: Walk the rest of the plan** (Tasks 27–30) and pull forward every edit to a full-gate path or a file a gate step reads; none is expected (Task 27 is C#, Tasks 29–30 the calibration).
-- [ ] **Step 5: Commit** `pqz-pool L1 T26: gate steps for the pool ops`. **The core tree is final from here** (after Task 26a, if Q2's answer adds it).
+- [ ] **Step 5: Commit** `pqz-pool L1 T26: gate steps for the pool ops`. **The core tree is final after Task 26a.**
 
-### Task 26a: The pool provers in the gate's `cth` step — **waits for Q2; not built before the answer**
+### Task 26a: The pool provers in the gate's `cth` step
 
 **Files:** Modify `pqz-core/pqzh/ligero/src/bin/ct.rs` (the relation mask: bits for the pool relations after the op 7 shapes), `pqz-core/pqzh/ligero/runs/ct.sh` and `pqz-core/gate.sh` (the default mask, today 4095), `pqz-core/pqzh/README.md`
 
-**Interfaces:** written on the reading that `cth`'s "every relation" includes the pool's (Q2); the owner's answer may change or drop it. Consumes Tasks 10–15 (Q1's prover, the fixtures). Produces: one mask bit per pool relation name of PQP-41's table (eight), each proving its fixture once under memcheck with the witness marked secret as the existing relations' is (`ask`, `nk`, `d_k`, `ρ`, `ρ′`, `v`, `β`, the paths, `ρ_w`, `ρ_l`, `n`, the digits, `r`, `e1`, `e2`); 0 secret-dependent reports, every proof verifies. No timing is read.
+**Interfaces:** PQP-111's clarification of 2026-12-06 (controller call 26): the constant-time rule CTR-PQZ-09 sets for every prover. Consumes Tasks 10–15 (the prover of property Q1, the fixtures). Produces: one mask bit per pool relation name of PQP-41's table (eight), each proving its fixture once under memcheck with the witness values that are secret for that relation marked secret: the spend secret `ask`, `nk`, the note openings (`v`, `β`, `a`, `ρ`, and the change's) and the amounts (`w`, `v′`, their limbs and digits), each where the relation has it; a value a relation's witness also holds beyond these (the commitment openings `ρ_w`, `ρ_l`, `n`; the encryption randomness) is marked as the existing relations mark their witness, and the task's commit body lists what is marked per relation. 0 secret-dependent reports, every proof verifies; a report is a gate failure. No timing is read.
 
 - [ ] **Step 1: Write the failing check**: `ct.rs` refuses a mask bit it has no relation for (a named error, exit 2), and `runs/ct.sh <label> <mask with the eight pool bits> 1 n2304-kmax4096` is run. Expected red: the named error for the first pool bit.
 - [ ] **Step 2: Implement** the eight relations in the mask; a secret-dependent report in pool code is a finding, fixed in the gadget or the witness generation it names (a change to `pool/` restarts nothing: the full gate has not run yet).
 - [ ] **Step 3: Run** `CAPPED_MEM=3G scripts/capped pqz-core/pqzh/ligero/runs/ct.sh t26a <full mask> 1 <set>` at the three pool sets. Expected: 0 secret-dependent reports, every proof verifies.
 - [ ] **Step 4: Mutants** (`POOL_TASK=26a`): `ct-pool-branch-on-beta` (the witness generation of the `CREATOR` change branches on the secret `β`) killed by `ct.sh`'s report count (a check that cannot fail proves nothing: the control is the unmutated run at 0). Gate: `cth` at `n2304-kmax4096`, R-lint.
-- [ ] **Step 5: Commit** `pqz-pool L1 T26a: pool provers under the cth step`. The core tree is final from here.
+- [ ] **Step 5: Commit** `pqz-pool L1 T26a: pool provers under the cth step`. **The core tree is final from here.**
 
 ### Task 27: The Nethermind plugin: pool rows, op 13, start-up checks
 
 **Files:** Modify `pqz-core/nethermind/Nethermind.Pqz/PqzChainSpecEngineParameters.cs` (`PqzSchedule.PoolSelftestGas` (`long?`), pool rows keyed `(op, id, stmtLen)`), `PqzPrecompile.cs` (op 13 answers only when the schedule in force holds every row of `pqz_pool_rows`, else `…00`), `PqzPlugin.cs` / `SelfTest.cs` (start-up), `Native.cs` (`pqz_pool_rows`); regenerated `PqzSetIds.cs`; Test `Nethermind.Pqz.Test/SpecTests.cs`, `PqzPrecompileTests.cs`
 
-**Interfaces:** start-up (PQP-51), each a `PQZ-REFUSE`: a schedule, current or later, holding any pool row or `poolSelftestGas` without the complete row set; a schedule later than one holding the pool rows that does not hold them too (R2-X-1); at a set without a pool (`HAS_POOL` false, `PoolIdMds` empty) a schedule holding `poolSelftestGas` or a pool row; a pool-op row whose id is not a pool id or a non-pool-op row with a pool id (review X-16); the op-13 answer ≠ `PqzSetIds.PoolSelftest` (skipped when `HAS_POOL` is false, R2-P-3), inside `SelfTest.CheckLibrary` beside the `SelfTest.ExpectedHash` compare and the `R_REG` probe (core-l0 CPZ-1 moved the start-up library checks there; the pool ids' own probe is op 13, which verifies a valid and an invalid pair under each pool id). `CheckIds` accepts `PoolIdMds` / `PoolIdP2` (`PqzPlugin`'s id list gains them where `PoolIdMds` is not empty). **Op 13 without the pool rows** (reconciliation 2026-12-06; the contract layer's PQP-2 as revised by the owner 2026-12-04, ARCH-POS-38, and the public-wraps spec's PWR-2): a token's creation reads op 13's 32-byte answer and treats a failed call as out of gas, so under a schedule without the complete pool row set op 13 answers `…00`, never fails, and costs the smallest row's price (the existing price of a miss, `PqzSchedule.MinGas` plus the per-word term); with the complete set it costs the fixed `poolSelftestGas`, a wrong input included (PQP-51). PQP-51 itself names no price for the first case: question Q3.
+**Interfaces:** start-up (PQP-51), each a `PQZ-REFUSE`: a schedule, current or later, holding any pool row or `poolSelftestGas` without the complete row set; a schedule later than one holding the pool rows that does not hold them too (R2-X-1); at a set without a pool (`HAS_POOL` false, `PoolIdMds` empty) a schedule holding `poolSelftestGas` or a pool row; a pool-op row whose id is not a pool id or a non-pool-op row with a pool id (review X-16); the op-13 answer ≠ `PqzSetIds.PoolSelftest` (skipped when `HAS_POOL` is false, R2-P-3), inside `SelfTest.CheckLibrary` beside the `SelfTest.ExpectedHash` compare and the `R_REG` probe (core-l0 CPZ-1 moved the start-up library checks there; the pool ids' own probe is op 13, which verifies a valid and an invalid pair under each pool id). `CheckIds` accepts `PoolIdMds` / `PoolIdP2` (`PqzPlugin`'s id list gains them where `PoolIdMds` is not empty). **Op 13 without the pool rows** (reconciliation 2026-12-06; the contract layer's PQP-2 as revised by the owner 2026-12-04, ARCH-POS-38, and the public-wraps spec's PWR-2): a token's creation reads op 13's 32-byte answer and treats a failed call as out of gas, so under a schedule without the complete pool row set op 13 answers `…00`, never fails, and costs the smallest row's price (the existing price of a miss, `PqzSchedule.MinGas` plus the per-word term); with the complete set it costs the fixed `poolSelftestGas`, a wrong input included (PQP-51). PQP-51 states the first case since its clarification of 2026-12-06 (controller call 27).
 
 - [ ] **Step 1: Write the failing tests** (positive control first): `Complete_pool_schedule_starts`; `Partial_pool_rows_refused`; `PoolSelftestGas_without_rows_refused`; `Later_schedule_dropping_pool_rows_refused`; `Pool_row_with_pqzh_id_refused`; `Op13_zero_with_incomplete_schedule` (it asserts the answer `…00`, a successful call and a miss's gas, `MinGas + 3·⌈len/32⌉` (the plugin's D6), with a schedule holding no pool row; the schedule holding all but one row is refused at start-up, `Partial_pool_rows_refused`); `Op13_digest_with_complete_schedule` (it asserts the gas, exactly `poolSelftestGas`, op 6's fixed form, for the exact input and for `[13, 0, 0, 0, 1]`, which answers `…00`); `No_pool_set_refuses_pool_rows` (run at `n2816-kmax65536`); `Pool_selftest_mismatch_refused` (a test-hooks library whose digest differs).
 - [ ] **Step 2: Run** `CAPPED_MEM=3G scripts/capped pqz-core/nethermind/run-tests.sh` (`PQZ_SET` default; the script's docker has `--memory 4g`) with `PQZ_TEST_FILTER=Name~Pool`. Expected red: the build error `'PqzSchedule' does not contain a definition for 'PoolSelftestGas'`.
@@ -889,7 +894,7 @@ L1's exit gate (PQP-53). L2 is not built before it passes.
 
 ## Execution notes
 
-- Order: Tasks 1 → 5 are built; Part R (R0 → R1 → R2 → R3) on the merged branch, then Tasks 6 → 21 (L0), then 22 → 27 (L1; Task 26a after 26 if Q2 adds it); Task 28's full gate after Task 26 (core tree final) runs beside Task 27; Task 29 after 28; Task 30 is the owner's.
+- Order: Tasks 1 → 5 are built; Part R (R0 → R1 → R2 → R3) on the merged branch, then Tasks 6 → 21 (L0), then 22 → 27 (L1; Task 26a after 26); Task 28's full gate after Task 26 (core tree final) runs beside Task 27; Task 29 after 28; Task 30 is the owner's.
 - Review: the L0 and L1 code each takes a `scaas-review` round (one area per layer touched, a cross-layer, a cryptography and an
   adversarial area, ARCH-POS-22), looped until no P0 – P2 is open; then the release's AI audit round (ARCH-POS-14). Until then
   everything here is **UNAUDITED**.
