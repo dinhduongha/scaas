@@ -5,6 +5,7 @@
 
 pub mod deposit;
 pub mod gadgets;
+pub mod ragequit;
 pub mod withdraw;
 
 /// ZAP-9's circuit ids: withdraw `8·hidden + 4·ragequitMode + 2·association + auditorLink` (`ragequitMode` 1 =
