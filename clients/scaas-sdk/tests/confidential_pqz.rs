@@ -668,6 +668,28 @@ async fn verdict_setup(
     (s, c, r["request"]["psid"].as_str().unwrap().to_string())
 }
 
+/// core-l0 cx D-7 (= E-9): the token's verifier state and the verifier's registry record are public; CLI-SDK-10 says these
+/// are not reads that feed a decryption, so they are plain: a chain profile of discovered nodes only gets the verdict
+/// checked (never `NoTrustedEndpoint`).
+#[tokio::test(flavor = "multi_thread")]
+async fn verdict_reads_are_plain() {
+    let c = fake();
+    let url = serve(c.clone()).await;
+    let mut ep = endpoint(&url);
+    ep.class = scaas_rpc::Class::Discovered;
+    let mut p = chain_profile(vec![ep]);
+    p.verifiers = vec![endpoint(&url)];
+    p.verifier_policy = scaas_rpc::Policy::Failover;
+    let (s, seed) = sdk(p).await;
+    let r = row("B:");
+    pqz_state(&c, &ua_of(&s, &seed, 1).await, &r);
+    name_verifier(&c, 7);
+    let psid = r["request"]["psid"].as_str().unwrap().to_string();
+    c.lock().unwrap().verdict = Some((200, answer(&verdict_of(&psid), 7)));
+    let v = s.confidential().request_verdict(vreq()).await.unwrap();
+    assert_eq!(v["pqzVerdict"]["pqzVerifierEpoch"], EPOCH);
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn verdict_checked_before_attach() {
     let (s, c, psid) = verdict_setup(None, scaas_rpc::Policy::Failover).await;

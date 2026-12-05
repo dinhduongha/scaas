@@ -14,14 +14,13 @@
 //! (P-T16-3). The registry's generation is an immutable of its code, not a storage word: the signature is accepted under the
 //! domain of any generation 1 to 16 of that registry (the line's `MAX_GENERATION`); the token's own check decides on chain. An `msig` verifier stays
 //! `VerdictRefused` (fail closed). UNAUDITED.
-use super::words::{
-    add, be, class_kind, held_at, map_slot, rec_slot, word, CLASS_TOKEN, PURPOSE, W,
-};
+use super::words::{add, be, class_kind, held_at, map_slot, rec_slot, word, CLASS_TOKEN, W};
 use crate::op::{addr20, evm, final_block, hex, unhex};
 use crate::{Sdk, SdkError};
 use alloy::primitives::{Address, B256};
 use scaas_rpc::evm::EvmPool;
 use scaas_rpc::pool::{ReadAt, ReadError};
+use scaas_rpc::Purpose;
 use scaas_ua::facade::pqz::STATE_LAYOUT;
 use serde_json::{json, Value};
 
@@ -136,8 +135,10 @@ pub(crate) async fn request(sdk: &Sdk, r: &PqzVerdictRequest) -> Result<Value, S
         .map_err(|_| SdkError::Argument)?;
     let (stmt, proof) = (unhex(&r.statement)?, unhex(&r.proof)?);
     let pool = &pool;
+    // core-l0 cx D-7: public state (the token's verifier words, the verifier's record), not a read that feeds a decryption
+    // (CLI-SDK-10): plain, discovered nodes too
     let a = pool
-        .read_at_block(final_block(&chain_profile), PURPOSE, |at| {
+        .read_at_block(final_block(&chain_profile), Purpose::Plain, |at| {
             fetch(pool, at, factory, Address::from(t))
         })
         .await?;
@@ -191,9 +192,11 @@ pub(crate) async fn epoch(sdk: &Sdk, chain: &str, token: &str) -> Result<u64, Sd
     let (slot, eb, ew) = slot_of("pqzVerifierEpoch");
     let (pool, slot) = (&pool, &slot);
     let a = pool
-        .read_at_block(final_block(&chain_profile), PURPOSE, |at| async move {
-            word(pool, &at, t, slot).await
-        })
+        .read_at_block(
+            final_block(&chain_profile),
+            Purpose::Plain,
+            |at| async move { word(pool, &at, t, slot).await },
+        )
         .await?;
     Ok(a.value
         .get(32 - eb - ew..32 - eb)
