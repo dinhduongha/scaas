@@ -126,18 +126,19 @@ spikes are done: [pqz-anonymity-spike](../plans/2026-11-30-pqz-anonymity-spike.m
 
 ## Specs still to write, L1 to L4
 
-A proposal from the core L0 audit (2026-12-05), not yet ruled: specs that L1 to L4 still lack. Most of that audit's
-P2 findings sat where no spec said what the code must do. None of these specs is written yet.
+A proposal from the core L0 audit (2026-12-05), not yet ruled: specs that L1 to L4 still lack, listed in layer order
+(L1, L2, L4, then across every layer); the order to write them is under "Suggested order". Most of that audit's P2
+findings sat where no spec said what the code must do. None of these specs is written yet.
 
 | # | Proposed spec | Layer | What it settles | Why |
 |---|---|---|---|---|
-| S1 | Confidential operation lifecycle with a verdict | L4 | A state machine for one operation: prepare, quote, confirm, sign, verdict request, attach, send, resume, resend, hand-off, path change, crash recovery. For each step: what leaves the device, the commitment point, an expired verdict, which payer nonce | About ten P2 findings of the audit came from this gap |
-| S2 | What may leave the device before confirmation | L4 | Widens [CLI-SDK-10](../../clients/scaas-sdk.md#CLI-SDK-10) to the review quote: no request that depends on a decryption result before the holder confirms ([ARCH-POS-13](../../decisions.md#ARCH-POS-13)). A `decisions.md` entry, the owner's ruling | The review quote of a successful preview told an RPC the outcome |
-| S3 | One verdict wire format for the SDK, the node and the verifier service | Across every layer (verifier service, node, L4) | One fixture file generated from the service; the SDK and the node read it | The SDK and the reference verifier disagreed on both halves of the exchange |
-| S4 | Refusal parity of the signers | Across every layer (vectors, L3) | Every "must refuse" vector row records its expected outcome (for example `Input`), and every signer (`ua-rs`, `clientkeys`, the other `ua-*`) asserts it | The JS and Rust signers diverged three times in one audit |
-| S5 | Core L1 index | L1 | As the core L0 index: the PQZ and ML-DSA precompiles, gas schedules, start-up id checks, each with its rule id, status, code, pins and reviews | The L1 rules are spread over several docs and specs |
-| S6 | Core L2 index | L2 | The same for the PQZ and Zether token contracts. First correct the stale status tags (for example [pq-zero-knowledge](../../contracts/pq-zero-knowledge.md) §9.6) | Reviews and audits of L2 need one entry point |
-| S7 | Cross-layer index | Across every layer | One page for what spans the layers: the vectors (generator, the readers in every language, the expected outcome of each row), `clientkeys`, deploy and the factory catalogue, gas rows; S3 and S4 become sections of it | Today these rules sit in a README, a component doc and each spec |
+| S1 | Core L1 index | L1 | As the core L0 index: the PQZ and ML-DSA precompiles, gas schedules, start-up id checks, each with its rule id, status, code, pins and reviews | The L1 rules are spread over several docs and specs |
+| S2 | Core L2 index | L2 | The same for the PQZ and Zether token contracts. First correct the stale status tags (for example [pq-zero-knowledge](../../contracts/pq-zero-knowledge.md) §9.6) | Reviews and audits of L2 need one entry point |
+| S3 | Confidential operation lifecycle with a verdict | L4 | A state machine for one operation: prepare, quote, confirm, sign, verdict request, attach, send, resume, resend, hand-off, path change, crash recovery. For each step: what leaves the device, the commitment point, an expired verdict, which payer nonce | About ten P2 findings of the audit came from this gap |
+| S4 | What may leave the device before confirmation | L4 | Widens [CLI-SDK-10](../../clients/scaas-sdk.md#CLI-SDK-10) to the review quote: no request that depends on a decryption result before the holder confirms ([ARCH-POS-13](../../decisions.md#ARCH-POS-13)). A `decisions.md` entry, the owner's ruling | The review quote of a successful preview told an RPC the outcome |
+| S5 | One verdict wire format for the SDK, the node and the verifier service | Across every layer (verifier service, node, L4) | One fixture file generated from the service; the SDK and the node read it | The SDK and the reference verifier disagreed on both halves of the exchange |
+| S6 | Refusal parity of the signers | Across every layer (vectors, L3) | Every "must refuse" vector row records its expected outcome (for example `Input`), and every signer (`ua-rs`, `clientkeys`, the other `ua-*`) asserts it | The JS and Rust signers diverged three times in one audit |
+| S7 | Cross-layer index | Across every layer | One page for what spans the layers: the vectors (generator, the readers in every language, the expected outcome of each row), `clientkeys`, deploy and the factory catalogue, gas rows; S5 and S6 become sections of it | Today these rules sit in a README, a component doc and each spec |
 
 ### Other gaps, by layer
 
@@ -171,9 +172,9 @@ Supplementary notes beside the specs above; plans and scope questions rather tha
 
 | # | Work | Why |
 |---|---|---|
-| 1 | S1 and S2 | The source of most of the audit's P2 findings |
-| 2 | S3 and S4 | One defect class, found several times |
-| 3 | S5, S6 and S7, with the status-tag fixes | An entry point for the next L1 and L2 reviews and audits |
+| 1 | S3 and S4 | The source of most of the audit's P2 findings |
+| 2 | S5 and S6 | One defect class, found several times |
+| 3 | S1, S2 and S7, with the status-tag fixes | An entry point for the next L1 and L2 reviews and audits |
 | 4 | Codex pass on the pools' L2 specs, then the pools' L2 plans | The next step once `core-l0-spec` is on `dev` |
 | 5 | A plan for the lean verifier service | The pools' `OFFCHAIN` L1 needs it |
 | 6 | Pools on the other families, the other `ua-*`, the pools' node spec | Scope for the owner to rule |
