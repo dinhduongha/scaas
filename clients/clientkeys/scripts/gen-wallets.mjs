@@ -5,11 +5,14 @@
 // account 0 index 0) and the native wallets of every network clientkeys derives (account 0; Pi Network = Stellar keys
 // under SLIP-44 314159; TON and Hedera ed25519 have no key-derived address: public key only).
 // Same ROOT + same passphrase => same SECONDARY => same wallets. clientkeys is the byte reference. UNAUDITED tool.
-// Env: SCAAS_PP passphrase (required). SCAAS_ROOT set: recover mode, print once for that ROOT and exit.
-//      Unset: generate mode, loop until kept. SCAAS_OUT: file for the kept SECONDARY words (mode 600).
+// Secrets on fd 3, each NUL-terminated (Fable D-6: never the environment): the passphrase (required), then, with
+// `--recover` only, the ROOT words (cx G-10: recover mode is the flag, never inferred; a missing or invalid ROOT is
+// refused before anything is derived). Without `--recover`: generate mode, loop until kept. The 24-word lines go to
+// /dev/tty only, the public listing to stdout; no terminal, no run (cx G-9). Env SCAAS_OUT: file for the kept SECONDARY
+// words (mode 600).
 import { createInterface } from "node:readline/promises";
-import { stdin, stdout, env, exit } from "node:process";
-import { writeFileSync } from "node:fs";
+import { stdin, stdout, env, exit, argv } from "node:process";
+import { writeFileSync, readFileSync, openSync, writeSync, closeSync } from "node:fs";
 const ck = (f) => import(new URL(`../src/${f}`, import.meta.url));
 const { generateEntropy, entropyToWords, wordsToEntropy, normalizeMnemonic, seedFromWords, bip85Child, deriveKey } =
   await ck("seed.js");
@@ -18,22 +21,43 @@ const { deriveConfKey } = await ck("zether.js");
 const { uaUrn } = await ck("soroban.js");
 const { polkadotKey } = await ck("substrate.js");
 
-const pp = env.SCAAS_PP ?? "";
-const given = env.SCAAS_ROOT ? normalizeMnemonic(env.SCAAS_ROOT) : null;
-const outFile = env.SCAAS_OUT;
-delete env.SCAAS_PP;
-delete env.SCAAS_ROOT;
-if (!pp) {
-  console.error("empty passphrase");
+const die = (m) => {
+  console.error(m);
   exit(1);
+};
+if (env.SCAAS_PP !== undefined || env.SCAAS_ROOT !== undefined)
+  die("SCAAS_PP / SCAAS_ROOT: secrets never go through the environment; run gen-wallets.sh (fd 3)");
+const recover = argv.slice(2).join(" ") === "--recover";
+if (!recover && argv.length > 2) die("usage: gen-wallets.mjs [--recover] 3<secrets");
+let raw;
+try {
+  raw = readFileSync(3);
+  closeSync(3);
+} catch {
+  die("no secrets on fd 3; run gen-wallets.sh");
 }
-if (given) {
+const parts = raw.toString("utf8").split("\0");
+raw.fill(0);
+if (parts.length !== (recover ? 3 : 2) || parts.at(-1) !== "")
+  die("fd 3: the passphrase, then the ROOT with --recover, each NUL-terminated");
+const pp = parts[0];
+const given = recover ? normalizeMnemonic(parts[1]) : null;
+const outFile = env.SCAAS_OUT;
+if (!pp) die("empty passphrase");
+if (recover) {
   if (given.split(" ").length !== 24) {
     console.error("ROOT must be 24 words");
     exit(1);
   }
   wordsToEntropy(given).fill(0); // refuses a bad checksum
 }
+let tty;
+try {
+  tty = openSync("/dev/tty", "w");
+} catch {
+  die("no terminal: the 24-word lines go to /dev/tty only (stdout is the public listing)");
+}
+const say = (s) => writeSync(tty, s + "\n");
 
 const PQ = [
   ["mldsa44", 0x0130],
@@ -64,6 +88,13 @@ const NATIVE = [
 ];
 function wallets(words) {
   const seed = seedFromWords(words);
+  try {
+    return walletsOf(words, seed);
+  } finally {
+    seed.fill(0);
+  }
+}
+function walletsOf(words, seed) {
   const rows = [];
   for (const [net, label] of NATIVE) {
     // Pi Network: Stellar keys and addresses under its SLIP-44 coin type 314159
@@ -79,8 +110,14 @@ function wallets(words) {
   const z = deriveConfKey(seed, { curve: "bls12381", coin: 60, account: 0 });
   z.x.fill(0);
   rows.push(["UA zether", uaUrn(0x0141, "0x" + hx(z.UA))]);
-  for (const [name, kind] of PQ) rows.push([`UA ${name}`, uaUrn(kind, "0x" + hx(deriveUAKey(seed, { kind }).ua))]);
-  seed.fill(0);
+  for (const [name, kind] of PQ) {
+    const h = deriveUAKey(seed, { kind });
+    try {
+      rows.push([`UA ${name}`, uaUrn(kind, "0x" + hx(h.ua))]);
+    } finally {
+      h.wipe(); // cx D-15
+    }
+  }
   return rows;
 }
 function secondaryOf(root) {
@@ -95,13 +132,13 @@ const printRows = (title, words) => {
   for (const [k, v] of wallets(words)) console.log(`   ${k.padEnd(17)} ${v}`);
 };
 function show(root, second, showRootWords) {
-  if (showRootWords) console.log(`\n== ROOT (store it):\n${root}`);
+  if (showRootWords) say(`\n== ROOT (store it):\n${root}`);
   printRows("Wallets of the ROOT seed (no BIP-39 passphrase)", root);
-  console.log(`\n== SECONDARY (from ROOT + passphrase):\n${second}`);
+  say(`\n== SECONDARY (from ROOT + passphrase):\n${second}`);
   printRows("Wallets of the SECONDARY seed", second);
 }
 
-if (given) {
+if (recover) {
   const second = secondaryOf(given);
   show(given, second, false);
   if (outFile) writeFileSync(outFile, second + "\n", { mode: 0o600 });
@@ -115,7 +152,7 @@ for (;;) {
   const second = secondaryOf(root);
   show(root, second, true);
   const a = (await rl.question("\nKeep? [y = keep / Enter = new pair / q = quit] ")).trim().toLowerCase();
-  stdout.write("\x1b[2J\x1b[3J\x1b[H");
+  writeSync(tty, "\x1b[2J\x1b[3J\x1b[H");
   if (a === "y") {
     console.log("Kept.");
     printRows("Wallets of the ROOT seed (no BIP-39 passphrase)", root);
