@@ -41887,6 +41887,7 @@ class OpImpl extends RustOpaque implements Op {
 
   /// The signer's side (spec §27.5 (c)): signs `prepared` once under its check, writes its row ahead (state `handed_off`,
   /// path `handoff`, its id `prepared.id()` for `Op::state`), sends nothing, and returns the blob for its payee. `PreparedUnknown`, `PreparedStale`; `Argument` for an
+  /// operation the payee's import refuses by its kind (a confidential one: core-l0 cx D-10), an
   /// operation with a fee (a hand-off is fee 0, (b)), a relay fee's paid call, an order's other contract or a
   /// `bls12381-multi` group (its aggregate is `submit_bls_multi`'s). The row ends on chain facts only.
   Future<SignedOpBlob> handOff({required ArcPrepared prepared}) =>
@@ -41922,7 +41923,10 @@ class OpImpl extends RustOpaque implements Op {
   /// The quote of `prepared` on `path` (spec §13.3). `PreparedUnknown`, `PreparedStale` (expired or its lane nonce moved),
   /// `SubmitPathNone`, `PayerDelegated`, `GasUnquoted` (a self-relay with no gas figure for the operation's key; a gateway
   /// quote reports `gas: None` instead), `GasCountUnknown` (a row of the operation's key grows with a count the SDK cannot
-  /// read from it, on every path; owner 2026-11-19, I1), `GasAboveTxCap`, `FeeAboveCap`.
+  /// read from it, on every path; owner 2026-11-19, I1), `GasAboveTxCap`, `FeeAboveCap`. A decrypting operation's quote
+  /// (a confidential debit, core-l0 G-1, ARCH-POS-13) makes no request: its inputs were read by `prepare` before the
+  /// decryption, its gateways are the chain profile's, its payer's nonce this session's floor; `submit` checks its
+  /// freshness, the gateways and the payer (`PayerDelegated`, the nonce) after the holder confirms.
   Future<SubmitQuote> quote({
     required ArcPrepared prepared,
     required SubmitPath path,
