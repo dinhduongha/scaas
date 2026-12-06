@@ -112,30 +112,35 @@ fn shape_ok(t: &Powers) -> Result<(), SetupError> {
         .ok_or(SetupError::Shape)
 }
 
-/// A contribution with the secret `s` (drawn by the caller on its offline machine; `s = 0` refused).
+/// A contribution with the secret `s` (drawn by the caller on its offline machine; `s = 0` refused). The powers of `s`
+/// and this copy of `s` are wiped before it returns (review Z-4; ZAP-41 "`s` destroyed"); the caller wipes its own.
 pub fn contribute(t: &Powers, s: Fr) -> Result<Update, SetupError> {
+    use zeroize::{Zeroize, Zeroizing};
+    let mut s = s;
     if s.is_zero() {
         return Err(SetupError::ZeroSecret);
     }
     let g1 = t.g1.len();
     let g2 = t.g2.len();
     let mut si = Fr::one();
-    let scale: Vec<Fr> = (0..g1.max(g2))
-        .map(|_| {
-            let x = si;
-            si *= s;
-            x
-        })
-        .collect();
-    let p1: Vec<G1Projective> = t.g1.iter().zip(&scale).map(|(p, x)| *p * x).collect();
-    let p2: Vec<G2Projective> = t.g2.iter().zip(&scale).map(|(p, x)| *p * x).collect();
+    // sized once: no growth leaves a power of `s` in a freed buffer
+    let mut scale = Zeroizing::new(Vec::with_capacity(g1.max(g2)));
+    for _ in 0..g1.max(g2) {
+        scale.push(si);
+        si *= s;
+    }
+    si.zeroize();
+    let p1: Vec<G1Projective> = t.g1.iter().zip(scale.iter()).map(|(p, x)| *p * x).collect();
+    let p2: Vec<G2Projective> = t.g2.iter().zip(scale.iter()).map(|(p, x)| *p * x).collect();
+    let s2 = (G2Affine::generator() * s).into_affine();
+    s.zeroize();
     Ok(Update {
         powers: Powers {
             g1: G1Projective::normalize_batch(&p1),
             g2: G2Projective::normalize_batch(&p2),
             label: t.label.clone(),
         },
-        s2: (G2Affine::generator() * s).into_affine(),
+        s2,
     })
 }
 

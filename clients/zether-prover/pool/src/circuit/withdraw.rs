@@ -89,7 +89,8 @@ impl WithdrawPublic {
     }
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+/// A withdraw's witness: the spend key `ask`, `nk`, `ρ` and the change secrets. Not `Copy`, wiped on drop, its Debug redacted (review Z-4).
+#[derive(Clone, Default, PartialEq, Eq, zeroize::Zeroize, zeroize::ZeroizeOnDrop)]
 pub struct WithdrawWit {
     pub v: u64,
     /// Hidden variants: the amount `w` (committed, role 2).
@@ -346,4 +347,10 @@ pub fn num_gates(var: Variant) -> Result<usize, CircuitError> {
         true,
     )
     .map(|(c, _)| c.num_gates())
+}
+
+impl core::fmt::Debug for WithdrawWit {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.write_str("WithdrawWit { .. }")
+    }
 }

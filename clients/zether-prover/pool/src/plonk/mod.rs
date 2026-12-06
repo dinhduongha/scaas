@@ -269,6 +269,17 @@ pub fn prove(pk: &ProvingKey, c: &PlonkCircuit<Fr>) -> Result<Proof, PlonkError>
     Ok(prove_committed_os(pk, c, &[])?.0)
 }
 
+/// Wipe a proved circuit's assignment (every wire value: the witness's secrets among them) and the committed values
+/// (review Z-4). The crate's entries call it after proving; a caller of [`prove`] owns its circuit and calls it.
+pub fn wipe(c: &mut PlonkCircuit<Fr>, committed: &mut [Committed]) {
+    use jf_relation::Circuit;
+    use zeroize::Zeroize;
+    for i in 0..c.num_vars() {
+        c.witness_mut(i).zeroize();
+    }
+    committed.iter_mut().for_each(|x| x.value.zeroize());
+}
+
 /// The committing prover: a proof and the commit-and-prove commitments with their blinders, which stay inside the
 /// crate (Task 12's consuming entries hand them to the Σ link and the opening PoK; ZAP-68); every blinder from 32
 /// fresh bytes of the operating system's generator.
@@ -279,14 +290,9 @@ pub(crate) fn prove_committed_os(
 ) -> Result<(Proof, Vec<CpOpening>), PlonkError> {
     let mut seed = [0u8; 32];
     getrandom::getrandom(&mut seed).map_err(|e| PlonkError::InvalidParameters(e.to_string()))?;
-    prover::prove(
-        &mut ChaCha20Rng::from_seed(seed),
-        pk,
-        c,
-        committed,
-        None,
-        None,
-    )
+    let mut rng = ChaCha20Rng::from_seed(seed);
+    zeroize::Zeroize::zeroize(&mut seed);
+    prover::prove(&mut rng, pk, c, committed, None, None)
 }
 
 /// Test only: the committing prover, its openings returned (never in a product build: P1, P3).

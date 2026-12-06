@@ -242,7 +242,7 @@ fn cheat_nf_from_nk() {
 
 /// Refused at circuits 4 and 6.
 fn refused_both(case: (WithdrawPublic, WithdrawWit, Cheat)) -> bool {
-    refused(C4, case) && refused(C6, case)
+    refused(C4, case.clone()) && refused(C6, case)
 }
 
 /// ZAP-33 with ZAP-28: the spend authority `a` comes through the key chain under `CREATOR` too. A complete witness

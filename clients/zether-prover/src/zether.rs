@@ -835,23 +835,32 @@ pub fn seal_memo<C: ZCurve>(
     auditor: bool,
     legs: &[(G<C>, u64)],
 ) -> Vec<u8> {
-    let legs: Vec<(u64, [u8; 32])> = legs.iter().map(|(y, v)| (*v, ua_of::<C>(y))).collect();
-    seal_memo_to::<C>(x, h, from_ua, salt, auditor, &legs)
+    seal_memo_to::<C>(
+        x,
+        h,
+        from_ua,
+        salt,
+        auditor,
+        legs.iter().map(|(y, v)| (*v, ua_of::<C>(y))),
+    )
 }
 
-/// [`seal_memo`] over `(v_j, toUA_j)`: the pool deposit's leg names no UA (`toUA_1 = 0`, ZAP-15 (7)).
+/// [`seal_memo`] over `(v_j, toUA_j)`: the pool deposit's leg names no UA (`toUA_1 = 0`, ZAP-15 (7)). The pairs stream
+/// into the one wiped plaintext buffer, never a second list (review Z-4, Codex A-5).
 fn seal_memo_to<C: ZCurve>(
     x: &Fr<C>,
     h: &Header,
     from_ua: &[u8; 32],
     salt: &[u8; 16],
     auditor: bool,
-    legs: &[(u64, [u8; 32])],
+    legs: impl Iterator<Item = (u64, [u8; 32])>,
 ) -> Vec<u8> {
-    let mut plain = Zeroizing::new(vec![u8::from(auditor)]);
+    // sized once for the most legs, so no growth leaves a partial plaintext behind in a freed buffer
+    let mut plain = Zeroizing::new(Vec::with_capacity(memo_len(MAX_RECIPIENTS)));
+    plain.push(u8::from(auditor));
     for (v, ua) in legs {
         plain.extend_from_slice(&v.to_be_bytes());
-        plain.extend_from_slice(ua);
+        plain.extend_from_slice(&ua);
     }
     let ks = memo_stream::<C>(x, h, from_ua, salt, plain.len());
     let mut memo = salt.to_vec();
@@ -1997,11 +2006,10 @@ fn build_multi<C: ZCurve, R: RngCore + CryptoRng>(
     };
     header.salt = salt;
     let memo = if mode == TransferMode::Hash {
-        let to: Vec<(u64, [u8; 32])> = recipients
+        let to = recipients
             .iter()
-            .map(|(y, v)| (*v, if pool { [0u8; 32] } else { ua_of::<C>(y) }))
-            .collect();
-        seal_memo_to::<C>(&key.x, &header, &key.ua(), &salt, aud, &to)
+            .map(|(y, v)| (*v, if pool { [0u8; 32] } else { ua_of::<C>(y) }));
+        seal_memo_to::<C>(&key.x, &header, &key.ua(), &salt, aud, to)
     } else {
         Vec::new()
     };

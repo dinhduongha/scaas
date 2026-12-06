@@ -15,7 +15,8 @@ pub struct DepositPublic {
     pub ctx: Fr,
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+/// A deposit's witness: the note's `v` and right pair `p`. Not `Copy`, wiped on drop, its Debug redacted (review Z-4).
+#[derive(Clone, Default, PartialEq, Eq, zeroize::Zeroize, zeroize::ZeroizeOnDrop)]
 pub struct DepositWit {
     pub v: u64,
     pub p: Fr,
@@ -93,4 +94,10 @@ pub fn num_gates() -> usize {
     constrain(&DepositPublic::default(), DepositWit::default(), None)
         .map(|(c, _)| c.num_gates())
         .expect("the witness-free deposit circuit builds")
+}
+
+impl core::fmt::Debug for DepositWit {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.write_str("DepositWit { .. }")
+    }
 }

@@ -38,3 +38,42 @@ impl CircuitId {
         }
     }
 }
+
+/// Review Z-4 (Codex A-4, C-3, E-11; Fable A-4): a witness's Debug shows none of its secrets (`ask`, `nk`, `ρ`, `p`).
+#[cfg(test)]
+mod redacted {
+    use super::{deposit::DepositWit, ragequit::RagequitWit, withdraw::WithdrawWit};
+    use ark_bls12_381::Fr;
+
+    #[test]
+    fn witness_debug_shows_no_secret() {
+        let k = Fr::from(123_456_789_123u64);
+        let shown = [
+            format!(
+                "{:?}",
+                WithdrawWit {
+                    ask: k,
+                    nk: k,
+                    rho: k,
+                    ..WithdrawWit::default()
+                }
+            ),
+            format!(
+                "{:?}",
+                RagequitWit {
+                    ask: k,
+                    nk: k,
+                    rho: k,
+                    ..RagequitWit::default()
+                }
+            ),
+            format!("{:?}", DepositWit { v: 5, p: k }),
+        ];
+        for s in shown {
+            assert!(
+                !s.contains("123456789123"),
+                "a witness printed its secret: {s}"
+            );
+        }
+    }
+}

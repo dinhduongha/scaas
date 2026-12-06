@@ -149,7 +149,7 @@ fn public_input_order() {
     let p = &pub_;
     let base = vec![p.root, p.nf, p.change_leaf, p.w, p.fee, p.ctx, p.pool_id];
     assert_eq!(
-        withdraw::build(C0, p, Some(wit))
+        withdraw::build(C0, p, Some(wit.clone()))
             .unwrap()
             .0
             .public_input()
@@ -170,7 +170,7 @@ fn public_input_order() {
 
 /// Refused at circuits 0 and 2 (the cheat meets every other constraint at both).
 fn refused_both(pub_: &WithdrawPublic, wit: WithdrawWit, cheat: Cheat) -> bool {
-    refused(C0, pub_, wit, cheat) && refused(C2, pub_, wit, cheat)
+    refused(C0, pub_, wit.clone(), cheat) && refused(C2, pub_, wit, cheat)
 }
 
 /// The payer knows the note's opening, not its keys: with `a` free (`a ≠ hash2(OWNER, o, d)`) he would spend the

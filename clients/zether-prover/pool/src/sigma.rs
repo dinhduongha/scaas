@@ -201,9 +201,11 @@ mod hooks {
         pub value: Fr,
     }
 
-    /// A call's nonce log (ZAP-68) and transcripts.
+    /// A call's nonce log (ZAP-68) and transcripts. The log of secret draws exists under `test-hooks` only: a product
+    /// build keeps no copy of a nonce or a blinder (review Z-4).
     #[derive(Clone, Debug, Default)]
     pub struct Trace {
+        #[cfg(feature = "test-hooks")]
         pub draws: Vec<Draw>,
         pub transcripts: Vec<Record>,
     }
@@ -216,6 +218,7 @@ mod hooks {
             coords: &[&'static str],
             values: &[Fr],
         ) {
+            #[cfg(feature = "test-hooks")]
             for (coord, value) in coords.iter().zip(values) {
                 self.draws.push(Draw {
                     link,
@@ -224,6 +227,8 @@ mod hooks {
                     value: *value,
                 });
             }
+            #[cfg(not(feature = "test-hooks"))]
+            let _ = (link, role, coords, values);
         }
     }
 
@@ -383,6 +388,7 @@ fn rngs(seed: [u8; 32]) -> Result<(ChaCha20Rng, ChaCha20Rng), SigmaError> {
     let mut s = [0u8; 32];
     plonk_rng.fill_bytes(&mut s);
     let draws = ChaCha20Rng::from_seed(s);
+    zeroize::Zeroize::zeroize(&mut s);
     Ok((plonk_rng, draws))
 }
 
@@ -390,18 +396,22 @@ fn rngs(seed: [u8; 32]) -> Result<(ChaCha20Rng, ChaCha20Rng), SigmaError> {
 fn prove_cp(
     rng: &mut ChaCha20Rng,
     pk: &ProvingKey,
-    c: &jf_relation::PlonkCircuit<Fr>,
-    cm: &[Committed],
+    mut c: jf_relation::PlonkCircuit<Fr>,
+    mut cm: Vec<Committed>,
     blinders: &[(Fr, Fr)],
     ccps: &[G1Affine],
     cheat: Option<plonk::CpCheat>,
 ) -> Result<Proof, SigmaError> {
-    let (proof, op) =
-        plonk::prove_blinded(rng, pk, c, cm, blinders, cheat).map_err(|_| SigmaError::Prover)?;
-    if op.iter().map(|o| o.ccp).ne(ccps.iter().copied()) {
-        return Err(SigmaError::Prover);
+    let out = plonk::prove_blinded(rng, pk, &c, &cm, blinders, cheat);
+    // the assignment and the committed values wiped on every path, the openings' blinders too (review Z-4)
+    plonk::wipe(&mut c, &mut cm);
+    let (proof, mut op) = out.map_err(|_| SigmaError::Prover)?;
+    let same = op.iter().map(|o| o.ccp).eq(ccps.iter().copied());
+    for o in op.iter_mut() {
+        zeroize::Zeroize::zeroize(&mut o.r0);
+        zeroize::Zeroize::zeroize(&mut o.r1);
     }
-    Ok(proof)
+    same.then_some(proof).ok_or(SigmaError::Prover)
 }
 
 // ---- the opening PoK (ZAP-67) ----
@@ -597,7 +607,7 @@ fn deposit_call(
         ctx: Fr::from_be_bytes_mod_order(&st.digest),
     };
     let (c, cm) = deposit::build(&public, Some(wit)).map_err(|_| SigmaError::Prover)?;
-    let proof = prove_cp(&mut plonk_rng, pk, &c, &[cm], &[(r0, r1)], &[ccp], None)?;
+    let proof = prove_cp(&mut plonk_rng, pk, c, vec![cm], &[(r0, r1)], &[ccp], None)?;
     // ZAP-39 over the linked value (the witness's, but in a condition-4 fixture)
     let vl = forge.sigma_value.unwrap_or(v);
     let (kv, ks, k0, k1) = (
@@ -1158,9 +1168,9 @@ fn withdraw_call(
     )?;
     let ctx = Fr::from_be_bytes_mod_order(&digest);
     public.ctx = ctx;
-    let (c, cm) = withdraw::build(var, &WithdrawPublic { ctx, ..honest }, Some(wit))
+    let (c, cm) = withdraw::build(var, &WithdrawPublic { ctx, ..honest }, Some(wit.clone()))
         .map_err(|_| SigmaError::Prover)?;
-    let proof = prove_cp(&mut plonk_rng, pk, &c, &cm, &blinders, &ccps, cheat)?;
+    let proof = prove_cp(&mut plonk_rng, pk, c, cm, &blinders, &ccps, cheat)?;
     let pb = proof.to_bytes();
 
     // the credit's Σ (ZAP-65) and the PoK of cCpW (role 2)
@@ -1506,4 +1516,20 @@ pub fn verify_withdraw_skipping(
     skip: Skip,
 ) -> Result<(), SigmaError> {
     withdraw_verify(vk, var, st, out, skip)
+}
+
+/// Review Z-4 (Codex A-3, X-2, C-2, E-5): a product build's trace keeps no drawn secret (the nonce log is a
+/// `test-hooks` field); its Debug shows no `draws` after a logged draw.
+#[cfg(all(test, not(feature = "test-hooks")))]
+mod product_trace {
+    #[test]
+    fn keeps_no_secret() {
+        let mut t = super::Trace::default();
+        t.log("CP", 1, &["r_0"], &[ark_bls12_381::Fr::from(0x5ec2e7u64)]);
+        let shown = format!("{t:?}");
+        assert!(
+            !shown.contains("draws"),
+            "the product trace kept a drawn secret: {shown}"
+        );
+    }
 }

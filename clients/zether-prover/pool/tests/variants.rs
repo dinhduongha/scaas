@@ -80,7 +80,7 @@ fn addr(ask: Fr, nk: Fr, d: Fr) -> Fr {
 
 /// One assignment of variant `v`: its public inputs, witness and cheat, the note's right pair `p` and the change
 /// leaf's `p2`.
-#[derive(Clone, Copy)]
+#[derive(Clone)]
 struct Case {
     v: Variant,
     pub_: WithdrawPublic,
@@ -245,7 +245,7 @@ impl Case {
 
     /// `true` iff this assignment satisfies the relation (its committing gates left out).
     fn satisfied(&self) -> bool {
-        withdraw::relation_satisfied(self.v, &self.pub_, self.wit, self.cheat)
+        withdraw::relation_satisfied(self.v, &self.pub_, self.wit.clone(), self.cheat)
     }
 }
 
@@ -296,7 +296,7 @@ fn keys(id: u8) -> &'static (ProvingKey, VerifyingKey) {
 fn proves(c: &Case) -> Option<usize> {
     let id = c.v.id().id();
     let (pk, vk) = keys(id);
-    let (circ, cm) = withdraw::build_cheat(c.v, &c.pub_, c.wit, c.cheat).unwrap();
+    let (circ, cm) = withdraw::build_cheat(c.v, &c.pub_, c.wit.clone(), c.cheat).unwrap();
     assert_eq!(circ.public_input().unwrap(), c.pub_.inputs(c.v));
     let (p, o) = prove_committed(pk, &circ, &cm).ok()?;
     let ccp: Vec<_> = o.iter().map(|k| k.ccp).collect();
@@ -309,7 +309,7 @@ fn proves(c: &Case) -> Option<usize> {
 fn positive_every_variant() {
     for id in 0..16u8 {
         let c = case(id);
-        let (_, cm) = withdraw::build(c.v, &c.pub_, Some(c.wit)).unwrap();
+        let (_, cm) = withdraw::build(c.v, &c.pub_, Some(c.wit.clone())).unwrap();
         let mut roles = Vec::new();
         if c.v.hidden {
             roles.push((Fr::from(W), 2));

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! `zether-pool-setup` (ZAP-41, ZAP-42, ZAP-9; plan 2026-12-02-zether-anonymity-l0, Task 14):
 //! - `contribute <in> <out>`: a contribution to a string in our file form (`setup::powers_json`), its secret from the
-//!   operating system's generator and dropped; writes the update with `[s]_2`. Kept for a later release that adds one:
+//!   operating system's generator, wiped after use (review Z-4); writes the update with `[s]_2`. Kept for a later release that adds one:
 //!   the release uses the EIP-4844 string as published (ARCH-POS-31's Change).
 //! - `verify-update <prev> <next>`: ZAP-41's update checks.
 //! - `keys <transcript> <sha256>`: the file's sha256 must be the one given; its 2^15 sub-transcript (an EIP-4844
@@ -16,6 +16,7 @@ use ark_ff::UniformRand;
 use rand_chacha::rand_core::SeedableRng;
 use rand_chacha::ChaCha20Rng;
 use sha2::{Digest, Sha256};
+use zeroize::Zeroize;
 use zether_pool::keys::{keys, rows_json};
 use zether_pool::setup::{
     contribute, eip4844_powers, powers_from_json, powers_json, verify_update, Powers,
@@ -55,10 +56,18 @@ fn main() {
                 .unwrap_or_else(|e| fail(format!("{e:?}")));
             let mut seed = [0u8; 32];
             getrandom::getrandom(&mut seed).unwrap_or_else(|e| fail(e));
-            let u = contribute(&t, Fr::rand(&mut ChaCha20Rng::from_seed(seed)))
-                .unwrap_or_else(|e| fail(format!("{e:?}")));
+            let mut rng = ChaCha20Rng::from_seed(seed);
+            seed.zeroize();
+            let mut s = Fr::rand(&mut rng);
+            drop(rng);
+            let u = contribute(&t, s);
+            s.zeroize();
+            let u = u.unwrap_or_else(|e| fail(format!("{e:?}")));
             std::fs::write(out, powers_json(&u.powers, Some(&u.s2))).unwrap_or_else(|e| fail(e));
-            eprintln!("[zether-pool-setup] contribution written to {out}; the secret is dropped");
+            eprintln!(
+                "[zether-pool-setup] contribution written to {out}; the secret and its powers are wiped (stack copies \
+                 and the generator's state, dropped unwiped, excepted)"
+            );
         }
         ["verify-update", prev, next] => {
             let (p, _) =

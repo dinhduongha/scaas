@@ -39,7 +39,8 @@ impl RagequitPublic {
     }
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+/// A ragequit's witness: `ask`, `nk`, `ρ` or the note's owner. Not `Copy`, wiped on drop, its Debug redacted (review Z-4).
+#[derive(Clone, Default, PartialEq, Eq, zeroize::Zeroize, zeroize::ZeroizeOnDrop)]
 pub struct RagequitWit {
     /// `LINEAGE`: the key chain's `ask`, `nk` and the diversifier `d`.
     pub ask: Fr,
@@ -154,4 +155,10 @@ pub fn num_gates(creator: bool) -> usize {
     )
     .map(|c| c.num_gates())
     .expect("the witness-free ragequit circuit builds")
+}
+
+impl core::fmt::Debug for RagequitWit {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.write_str("RagequitWit { .. }")
+    }
 }

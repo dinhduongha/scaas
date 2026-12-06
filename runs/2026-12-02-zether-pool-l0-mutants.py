@@ -897,6 +897,13 @@ TASKS["R1"] = [
     r1("z25-bases-unchecked",
        [(f"{POOL}/src/plonk/cp.rs", "    if g.len() < n + 2 || j as usize >= n || !n.is_power_of_two() {", "    if false {")],
        "setup", "bases_checked", "index out of bounds"),
+    # Z-4: no nonce log in a product build; witnesses print no secret
+    ("z4-trace-logs",
+     [(SIG, "        #[cfg(feature = \"test-hooks\")]\n        pub draws: Vec<Draw>,", "        pub draws: Vec<Draw>,")],
+     R_POOL.replace(" --features test-hooks", "") + " --lib keeps_no_secret", "the product trace kept a drawn secret"),
+    ("z4-debug-prints",
+     [(WD, "        f.write_str(\"WithdrawWit { .. }\")", "        f.write_str(&format!(\"{:?}\", self.ask))")],
+     R_POOL.replace(" --features test-hooks", "") + " --lib witness_debug_shows_no_secret", "a witness printed its secret"),
     # Z-2: no bare PLONK verifier in a product build (the doc test plonk_verify_not_public, without test-hooks)
     ("z2-verify-public",
      [(PM, "#[cfg(feature = \"test-hooks\")]\npub fn verify(", "pub fn verify(")],

@@ -1380,6 +1380,7 @@ dependencies = [
  "sha2 0.11.1",
  "sha3 0.12.0",
  "wasm-bindgen",
+ "zeroize",
 ]
 
 [[package]]

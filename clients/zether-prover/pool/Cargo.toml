@@ -39,6 +39,9 @@ rand_chacha = "0.3"
 getrandom = "0.2"
 # the PLONK transcript's keccak256 (src/plonk/transcript.rs)
 sha3 = "0.12"
+# secrets wiped on drop (review Z-4: the witnesses, the circuit's assignment, the contribution's powers); the version
+# zether-prover holds
+zeroize = { version = "1.9", features = ["derive"] }
 # ZAP-9's key digests (src/keys.rs), the transcript file's check (src/bin/zether-pool-setup.rs)
 sha2 = "0.11"
 # the setup's transcript files and the key rows (src/setup.rs, src/keys.rs)
