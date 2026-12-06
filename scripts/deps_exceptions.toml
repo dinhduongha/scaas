@@ -119,7 +119,7 @@ review = "2027-02-28"
 name = "getrandom"
 ecosystem = "cargo"
 line = "0.2"
-reason = "the rand_core 0.6 generation's getrandom (its wasm32 `js` backend is set here): upstream frost-core 3.0.0, ark-std 0.6.0 and alloy 2.6.1 (k256 0.13 / elliptic-curve 0.13, rand_core 0.6); pqchat-core and scaas-sdk also draw their UUID v4 ids from it"
+reason = "the rand_core 0.6 generation's getrandom (its wasm32 `js` backend is set here): upstream frost-core 3.0.0, ark-std 0.6.0 and alloy 2.6.1 (k256 0.13 / elliptic-curve 0.13, rand_core 0.6); pqchat-core and scaas-sdk also draw their UUID v4 ids from it; pqz-ffi's pool prover draws its OS randomness from it (feature `prove`, controller call 2026-12-06)"
 ends = "releases of frost-core, ark-std and alloy on rand_core >= 0.9"
 review = "2027-02-28"
 

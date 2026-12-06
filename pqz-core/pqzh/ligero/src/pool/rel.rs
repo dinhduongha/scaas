@@ -29,6 +29,7 @@ use crate::ligero::{prove_rows, verify_circuit, Params};
 use crate::ring::{centre, Poly, D, N};
 use crate::set::{BETA_2, BETA_E, BETA_S};
 use crate::transcript::Seed;
+use crate::Oom;
 
 const M32: u64 = 0xffff_ffff;
 /// op 8, `NOTE-IN`
@@ -928,12 +929,25 @@ pub fn verify(op: u8, stmt: &[u8], proof: &[u8], p: &Params) -> bool {
     let Ok(s) = decode_pool(op, stmt) else {
         return false;
     };
-    let Some(b) = build(&s, None, p.ell) else {
-        return false;
+    try_verify(&s, op, stmt, proof, p).unwrap_or(false)
+}
+
+/// Q2 over `s`, the statement `stmt` decoded once by the caller (`decode_pool(op, stmt)`; pqz-ffi's one pool dispatch):
+/// `Ok(true)` iff `proof` proves it under the circuit built from `s` alone and the transcript of `stmt`;
+/// `Err(Oom)` when a verifier buffer could not be reserved (a node fault, never an invalid proof)
+pub fn try_verify(
+    s: &PoolStmt,
+    op: u8,
+    stmt: &[u8],
+    proof: &[u8],
+    p: &Params,
+) -> Result<bool, Oom> {
+    let Some(b) = build(s, None, p.ell) else {
+        return Ok(false);
     };
     let c = b.circuit();
-    let ok = matches!(verify_circuit(&c, Seed::Pool, op, stmt, proof, p), Ok(None));
-    ok
+    let ok = verify_circuit(&c, Seed::Pool, op, stmt, proof, p)?.is_none();
+    Ok(ok)
 }
 
 /// the circuit's row count for `stmt`'s variant (Q4, recorded per variant)

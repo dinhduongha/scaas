@@ -1,0 +1,194 @@
+// SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
+//! pqz-ffi's one pool dispatch (pqz-pool L0 Task 16; PQP-52, review X-4): prove and verify per relation, the relation
+//! by opTag not length, the matrix by pool id, the transcript binding `ctx` and the public words, Q1's fresh
+//! randomness, and U-1's PQZL half. The fixtures are `pqzh_ligero::pool::fixture`'s honest cases. Mutants
+//! `POOL_TASK=16`. UNAUDITED.
+
+#[cfg(feature = "pqzh")]
+mod with_pool {
+    use pqz_ffi::pool;
+    use pqz_ffi::{PQZH_ID, PQZL_ID};
+    use pqz_stmt::pool::{
+        op_tag, Amount, Body, Flags, Payout, PoolName, PoolStmt, PQZH_POOL_ID_P2,
+    };
+    use pqzh_ligero::pool::fixture::{honest, Fixture};
+    use pqzh_ligero::pool::{rel, PoolMatrix};
+
+    const Z: Flags = Flags {
+        a: false,
+        c: false,
+        l: false,
+        u: false,
+    };
+
+    fn proof(x: &Fixture) -> Vec<u8> {
+        pool::prove_seeded(x.op, &x.bytes(), &x.wit, [3; 32]).expect("the honest prover")
+    }
+
+    fn ok(op: u8, stmt: &PoolStmt, pf: &[u8]) -> bool {
+        pool::verify(op, &stmt.encode().expect("canonical"), pf).expect("no node fault")
+    }
+
+    /// the fixture of each of PQP-41's eight names (the match is exhaustive: a name without a fixture fails to build)
+    fn named(n: PoolName) -> Fixture {
+        match n {
+            PoolName::NoteIn
+            | PoolName::Withdraw
+            | PoolName::WithdrawCommit
+            | PoolName::WithdrawHidden
+            | PoolName::NoteOut
+            | PoolName::RagequitPub
+            | PoolName::RagequitHid
+            | PoolName::Link => honest(n, Z, PoolMatrix::Mds),
+        }
+    }
+
+    #[test]
+    fn roundtrip_every_relation() {
+        for n in PoolName::ALL {
+            let x = named(n);
+            let stmt = x.bytes();
+            let pf = pool::prove(x.op, &stmt, &x.wit).expect("the honest prover");
+            assert!(pool::verify(x.op, &stmt, &pf).unwrap(), "{n:?}");
+        }
+    }
+
+    /// Q1: two `prove` calls draw fresh OS randomness (PQP-52)
+    #[test]
+    fn fresh_differs() {
+        let x = named(PoolName::RagequitPub);
+        let stmt = x.bytes();
+        let a = pool::prove(x.op, &stmt, &x.wit).unwrap();
+        let b = pool::prove(x.op, &stmt, &x.wit).unwrap();
+        assert!(pool::verify(x.op, &stmt, &a).unwrap() && pool::verify(x.op, &stmt, &b).unwrap());
+        assert_ne!(a, b);
+    }
+
+    /// Task 15's forced proof: the `WITHDRAW A1` circuit over its own bytes under `WITHDRAW-COMMIT A0`'s opTag (the same
+    /// length) is refused; over its own statement accepted
+    #[test]
+    fn dispatch_by_tag_not_length() {
+        let a1 = Flags { a: true, ..Z };
+        let x = honest(PoolName::Withdraw, a1, PoolMatrix::Mds);
+        let s_a1 = x.bytes();
+        let mut s_c0 = s_a1.clone();
+        s_c0[..32].copy_from_slice(&op_tag(PoolName::WithdrawCommit, Z));
+        assert!(pqz_stmt::pool::decode_pool(x.op, &s_c0).is_ok());
+        let p = pqz_ffi::pqzh::PARAMS;
+        let own = rel::prove_forced(x.op, &s_a1, &s_a1, &x.wit, [3; 32], &p).unwrap();
+        assert!(pool::verify(x.op, &s_a1, &own).unwrap());
+        let pf = rel::prove_forced(x.op, &s_c0, &s_a1, &x.wit, [3; 32], &p).unwrap();
+        assert!(!pool::verify(x.op, &s_c0, &pf).unwrap());
+    }
+
+    /// a `mds` proof under the `p2` id is refused
+    #[test]
+    fn other_matrix_id_refused() {
+        let x = named(PoolName::Withdraw);
+        let pf = proof(&x);
+        assert!(ok(x.op, &x.stmt, &pf));
+        let mut s = x.stmt.clone();
+        s.header.psid = PQZH_POOL_ID_P2;
+        assert!(!ok(x.op, &s, &pf));
+    }
+
+    /// a genuine `p2` statement and proof (Q3's deterministic prover over a `p2` fixture, independent of the `mds` ones)
+    /// is accepted; the variant has more rows under `p2` than under `mds`
+    #[test]
+    fn p2_proof_verifies() {
+        let x = honest(PoolName::Withdraw, Z, PoolMatrix::P2);
+        let pf = proof(&x);
+        assert!(ok(x.op, &x.stmt, &pf));
+        let mds = pool::max_proof_len(
+            x.op,
+            &x.stmt.header.op_tag,
+            &pqz_stmt::pool::PQZH_POOL_ID_MDS,
+        );
+        assert!(
+            pf.len() > mds.unwrap(),
+            "p2's proof is longer than mds's bound"
+        );
+    }
+
+    #[test]
+    fn pool_ops_refuse_non_pool_ids() {
+        for n in PoolName::ALL {
+            let x = named(n);
+            let pf = proof(&x);
+            assert!(ok(x.op, &x.stmt, &pf), "{n:?}");
+            for id in [PQZH_ID, PQZL_ID] {
+                // the encoder refuses such an id: the word written into the canonical bytes
+                let mut b = x.bytes();
+                b[32..64].copy_from_slice(&id);
+                assert!(!pool::verify(x.op, &b, &pf).unwrap(), "{n:?}");
+            }
+        }
+    }
+
+    /// one public amount or fee word of the statement changed, where it carries one
+    fn public_word(s: &mut PoolStmt) -> bool {
+        match &mut s.body {
+            Body::Withdraw(w) => {
+                match &mut w.amount {
+                    Amount::Public(a) => *a += 1,
+                    Amount::Commit { fee_b, .. } => *fee_b += 1,
+                }
+                true
+            }
+            Body::WithdrawHidden(w) => {
+                w.fee += 1;
+                true
+            }
+            Body::Ragequit(r) => match &mut r.payout {
+                Payout::Public(a) => {
+                    *a += 1;
+                    true
+                }
+                Payout::Hidden { .. } => false,
+            },
+            Body::NoteIn(_) | Body::NoteOut(_) | Body::Link(_) => false,
+        }
+    }
+
+    /// A6's exercise: each name's honest proof is accepted under its statement, refused under it with `ctx` changed
+    /// (only the transcript binds `ctx`) and with a public amount or fee word changed (Fable F13-1, Codex AC-2, AC-5)
+    #[test]
+    fn retarget_refused() {
+        for n in PoolName::ALL {
+            let x = named(n);
+            let pf = proof(&x);
+            assert!(ok(x.op, &x.stmt, &pf), "{n:?}");
+            let mut s = x.stmt.clone();
+            s.header.ctx[31] ^= 1;
+            assert!(!ok(x.op, &s, &pf), "{n:?} ctx");
+            let mut s = x.stmt.clone();
+            if public_word(&mut s) {
+                assert!(!ok(x.op, &s, &pf), "{n:?} amount or fee");
+            }
+        }
+    }
+
+    /// U-1's PQZL half: the PQZL relations `R_TX`, `R_TX0`, `R_TXS` prove the bounds `pqzl::{BETA_S, BETA_E, BETA_2}` (its
+    /// keygen, encryption and proving thresholds), which equal `set.rs`'s that PQZH op 1 and `R_NOTE_IN` prove
+    #[test]
+    fn pqzl_op1_bounds_equal_note_in() {
+        use pqzh_ligero::set;
+        assert_eq!(
+            (pqzl::BETA_S, pqzl::BETA_E, pqzl::BETA_2),
+            (set::BETA_S, set::BETA_E, set::BETA_2)
+        );
+    }
+}
+
+/// a set without PQZH (`n2816-kmax65536`) has no pool: every call is `Ok(false)`
+#[cfg(not(feature = "pqzh"))]
+#[test]
+fn no_pool_every_call_false() {
+    for op in 8..=14u8 {
+        assert!(matches!(
+            pqz_ffi::pool::verify(op, &[0; 300], &[1; 64]),
+            Ok(false)
+        ));
+    }
+    assert!(pqz_ffi::pool::rows().is_empty());
+}

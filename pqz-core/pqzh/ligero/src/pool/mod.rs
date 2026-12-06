@@ -15,6 +15,8 @@ macro_rules! cheat {
 }
 
 pub mod cs;
+#[cfg(feature = "test-hooks")]
+pub mod fixture;
 pub mod gadgets;
 pub mod hash;
 #[cfg(feature = "test-hooks")]

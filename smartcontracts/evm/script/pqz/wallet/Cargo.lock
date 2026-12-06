@@ -1217,6 +1217,7 @@ dependencies = [
  "aes",
  "aes-gcm",
  "curve25519-dalek",
+ "getrandom",
  "ghash",
  "hkdf",
  "ml-kem",

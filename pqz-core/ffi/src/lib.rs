@@ -93,6 +93,7 @@ pub mod pqzh;
     doc = "let _ = (pqz_ffi::pqzl::dec, pqz_ffi::pqzl::dec_win);",
     doc = "```"
 )]
+pub mod pool;
 pub mod pqzl;
 pub mod selftest;
 

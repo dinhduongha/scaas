@@ -34,6 +34,19 @@ T5 = (
     " --release --offline -j2 --features set-n2304-kmax4096 pool::"
 )
 
+# Task 16: pqz-ffi's one pool dispatch (R-ffi at the design set)
+FFIP = "pqz-core/ffi/src/pool.rs"
+T16 = (
+    "CARGO_INCREMENTAL=0 CAPPED_MEM=3G scripts/capped cargo test --manifest-path pqz-core/ffi/Cargo.toml --release"
+    " --offline -j2 --no-default-features --features pqzl-rust,set-n2304-kmax4096,prove,test-hooks --test pool"
+)
+# the relation picked from the length table alone: the first variant of the op at the statement's length, its opTag
+# written over the statement's before the decode (the transcript keeps the original bytes)
+BY_LEN = (
+    "    let Ok(s) = pqz_stmt::pool::decode_pool(op, &{ let mut b = stmt.to_vec(); if let Some(&(n, f)) ="
+    " pqz_stmt::pool::OP_TAGS.iter().find(|(n, f)| n.op() == op && pqz_stmt::pool::stmt_len(*n, *f) == stmt.len())"
+    " { b[..32].copy_from_slice(&pqz_stmt::pool::op_tag(n, f)); } b }) else {"
+)
 # Task 15: max_proof_len per relation, set and matrix
 MODF = "pqz-core/pqzh/ligero/src/pool/mod.rs"
 T15 = LIG + " --test pool_bounds"
@@ -67,6 +80,38 @@ T6 = (
 TR0 = "python3 -I pqz-core/params/sets/test_gen_set.py 'pool:'"
 
 TASKS = {
+    "16": [
+        (
+            "ffi-dispatch-by-length",
+            [(FFIP, "    let Ok(s) = pqz_stmt::pool::decode_pool(op, stmt) else {", BY_LEN)],
+            T16,
+            "dispatch_by_tag_not_length",
+        ),
+        (
+            "ffi-matrix-default-mds",
+            [
+                (
+                    FFIP,
+                    "    let m = pqzh_ligero::pool::rel::matrix(psid)?;",
+                    "    let _ = pqzh_ligero::pool::rel::matrix(psid)?;\n    let m = pqzh_ligero::pool::PoolMatrix::Mds;",
+                )
+            ],
+            T16,
+            "p2_proof_verifies",
+        ),
+        (
+            "ffi-seed-no-stmt",
+            [(TRF, "        v.extend_from_slice(stmt);\n", "        if !matches!(self, Seed::Pool) {\n            v.extend_from_slice(stmt);\n        }\n")],
+            T16,
+            "retarget_refused",
+        ),
+        (
+            "b-seed-fixed-in-release",
+            [(FFIP, '    getrandom::getrandom(&mut rnd).map_err(|_| crate::ProveError::Pqzh("OS randomness"))?;', "    let _ = &mut rnd;")],
+            T16,
+            "fresh_differs",
+        ),
+    ],
     "15": [
         ("b-max-off-by-matrix", [(MODF, "    let s = rel::zero_stmt(n, f, m);\n", "    let s = rel::zero_stmt(n, f, PoolMatrix::Mds);\n")], T15, "max_len_exact_per_matrix"),
         (
