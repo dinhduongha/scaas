@@ -120,10 +120,12 @@ def library_sizes(root):
 
 
 def src_dirs(root):
-    """Each contract's source directory under `<root>/src` (`.` for src itself), from its artifact's file name."""
+    """Each contract's source directory under `<root>/src` (`.` for src itself) as its baseline file's stem, from its
+    artifact's file name: a nested directory with `/` -> `-` (`src/ua/verifiers` -> `ua-verifiers`), the one flat rule
+    every reader of the directory keeps (review X-2)."""
     out = {}
     for sol in glob.glob(os.path.join(root, "src", "**", "*.sol"), recursive=True):
-        d = os.path.relpath(os.path.dirname(sol), os.path.join(root, "src"))
+        d = os.path.relpath(os.path.dirname(sol), os.path.join(root, "src")).replace(os.sep, "-")
         for art in glob.glob(os.path.join(root, "out", os.path.basename(sol), "*.json")):
             out.setdefault(os.path.basename(art)[: -len(".json")], set()).add(d)
     return out
@@ -131,10 +133,15 @@ def src_dirs(root):
 
 def load_baseline(path):
     """The baseline's files merged, `{"_forms": {...}, row: size, ...}`, and each key's file stem; a key in two files is
-    an error (returned)."""
+    an error (returned), and so is a directory in it: the files are flat, as the forge and e2e readers read them."""
     raw, where, errs = {"_forms": {}}, {}, []
-    for f in sorted(glob.glob(os.path.join(path, "**", "*.json"), recursive=True)):
-        stem = os.path.relpath(f, path)[: -len(".json")]
+    errs += [
+        f"{d}/: a directory in the baseline; its files are flat"
+        for d in sorted(os.listdir(path))
+        if os.path.isdir(os.path.join(path, d))
+    ]
+    for f in sorted(glob.glob(os.path.join(path, "*.json"))):
+        stem = os.path.basename(f)[: -len(".json")]
         with open(f) as fh:
             part = json.load(fh)
         for k, v in part.items():
@@ -294,6 +301,21 @@ if __name__ == "__main__":
             assert union(old, b)[0] == []
             dump({"_forms": {"L": "library"}, "L": 8}, os.path.join(b, "a.json"))
             assert union(old, b)[0] == ["L: 9 -> 8"], union(old, b)[0]
+            # review X-2: one flat rule for every reader (this gate, script/SizeBaseline.sol, script/pqz/e2e.py): a
+            # nested source directory's file is named with `/` -> `-` (src/a/n -> a-n.json); a directory in the
+            # baseline is refused, its rows read by no reader
+            os.makedirs(os.path.join(root, "src", "a", "n"))
+            open(os.path.join(root, "src", "a", "n", "N.sol"), "w").close()
+            os.makedirs(os.path.join(root, "out", "N.sol"))
+            dump({}, os.path.join(root, "out", "N.sol", "N.json"))
+            assert src_dirs(root)["N"] == {"a-n"}, src_dirs(root)
+            dump({"N": 7}, os.path.join(b, "a-n.json"))
+            raw, where, errs = load_baseline(b)
+            assert errs == [] and raw["N"] == 7 and placement_errors(where, src_dirs(root)) == [], errs
+            os.makedirs(os.path.join(b, "a"))
+            dump({"M": 1}, os.path.join(b, "a", "n.json"))
+            raw, where, errs = load_baseline(b)
+            assert errs == ["a/: a directory in the baseline; its files are flat"] and "M" not in raw, errs
         print("size gate self-test ok")
         sys.exit(0)
     sys.exit(main(sys.argv))

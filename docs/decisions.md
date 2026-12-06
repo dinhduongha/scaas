@@ -4444,8 +4444,10 @@ a check proves it. A CI check refuses a key in two files, a key outside its unit
   transaction's own row in `Transaction.json`). `generate.py` writes and checks every file; the SDK merges them in
   file-name order (`reference_file()`).
 - BUILT for the size baseline, `smartcontracts/evm/size-baseline/<dir>.json`: one file per source directory of `src/`,
-  each with its rows and their `_forms`, and `_comment.json` for the history. `scripts/size_gate.py` reads the
-  directory, the ratchet unchanged, and refuses a row in two files or outside its contract's directory.
+  each with its rows and their `_forms`, and `_comment.json` for the history. The directory is flat: a nested source
+  directory's file is named with `/` → `-` (`src/ua/verifiers` → `ua-verifiers.json`), one rule for every reader.
+  `scripts/size_gate.py` reads the directory, the ratchet unchanged, and refuses a row in two files, a row outside its
+  contract's directory's file and a directory inside the baseline.
   `script/SizeBaseline.sol` (`sizeBaseline`, `sizeBaselineRow`) is the forge reader.
 - BUILT for the selector audit, `smartcontracts/evm/test/vectors/selector_audit/<Contract>.json`: one file per audited
   contract, holding one key (its name), and `_note.json`. `SelectorAudit.t.sol` reads each contract's file and refuses a
