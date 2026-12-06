@@ -223,13 +223,20 @@ pub fn pool_pair_ok(i: usize, stmt: &[u8]) -> bool {
 /// (L0 review group 6: Codex R-9)
 #[cfg(feature = "pqzh")]
 pub fn pool_report() -> Result<Option<PoolReport>, NodeFault> {
+    pool_report_of(pool_pairs())
+}
+
+/// [`pool_report`] over the given `(statement, proof)` pairs, MDS slot first (the compiled ones in production; a test
+/// passes a duplicated pair)
+#[cfg(feature = "pqzh")]
+pub fn pool_report_of(pairs: [(&[u8], &[u8]); 2]) -> Result<Option<PoolReport>, NodeFault> {
     use pqz_stmt::pool::{HAS_POOL, PQZH_POOL_ID_MDS, PQZH_POOL_ID_P2};
     if !HAS_POOL {
         return Ok(None);
     }
     let pool_kat = pool_kat();
     let mut results = [false; 4];
-    for (i, (stmt, proof)) in pool_pairs().into_iter().enumerate() {
+    for (i, (stmt, proof)) in pairs.into_iter().enumerate() {
         if !pool_pair_ok(i, stmt) {
             return Err(NodeFault);
         }

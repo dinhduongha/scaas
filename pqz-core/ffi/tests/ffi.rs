@@ -482,6 +482,16 @@ fn pool_pairs_checked_by_id() {
         !selftest::pool_pair_ok(0, &c1),
         "a C1 statement in the MDS slot"
     );
+    let [m, q] = selftest::pool_pairs();
+    assert!(
+        selftest::pool_report_of([m, q]).is_ok_and(|r| r.is_some()),
+        "the control: the compiled pairs report"
+    );
+    assert_eq!(
+        selftest::pool_report_of([m, m]),
+        Err(NodeFault),
+        "the MDS pair in both slots"
+    );
 }
 
 /// each invalid source statement is its valid one with only the last byte changed, and still decodes (canonical)
