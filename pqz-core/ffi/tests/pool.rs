@@ -32,8 +32,9 @@ mod with_pool {
         let builds = || rel::BUILDS.with(|c| c.get());
         let x = honest(PoolName::Withdraw, Z, PoolMatrix::Mds);
         let (st, pf) = (x.bytes(), proof(&x));
-        let max = pool::max_proof_len(x.op, &x.stmt.header.op_tag, &x.stmt.header.psid)
-            .expect("a pool relation");
+        // the bound from a build of its own (rows_of records nothing): the verify alone must record the row count
+        let p = pqzh_ligero::Params::proven();
+        let max = p.max_len_rows(rel::rows_of(x.op, &st, &p).expect("a pool relation"));
         let b0 = builds();
         assert!(
             pool::verify(x.op, &st, &pf).unwrap(),
