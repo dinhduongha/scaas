@@ -1221,7 +1221,8 @@ pub fn parse(ty: &str, j: &Value, path: &str) -> Result<Val> {
         if el == "MsigMember" && a.len() > MSIG_MAX_MEMBERS {
             return Err(bad("more than 256 members"));
         }
-        // ZAP-54: at most one payment KEM entry per `uint8` family (the registry refuses a second), bounded before any read
+        // ZAP-54: bounded before any read at 256, the `uint8` family space (one entry per family), not the release's limit:
+        // the registry takes one entry per family it lists (`paymentKemFamilies()`) and refuses the rest itself
         if el == "UAPaymentKemAttr" && a.len() > 256 {
             return Err(bad("more than 256 entries"));
         }
@@ -4337,6 +4338,17 @@ mod tests {
             alloy::sol_types::SolValue::abi_encode(&want)
         );
         let e = j["paymentKems"][0].clone();
+        // review B-2: 256 entries, the bound itself, decode (the registry refuses past one per listed family)
+        j["paymentKems"] = Value::Array(vec![e.clone(); 256]);
+        assert_eq!(
+            <UAAttrs as alloy::sol_types::SolValue>::abi_decode(
+                &parse("UAAttrs", &j, "attrs").unwrap().abi_encode()
+            )
+            .unwrap()
+            .paymentKems
+            .len(),
+            256
+        );
         j["paymentKems"] = Value::Array(vec![e; 257]);
         assert_eq!(
             parse("UAAttrs", &j, "attrs").unwrap_err().to_string(),
@@ -4347,6 +4359,34 @@ mod tests {
             parse("UAAttrs", &j, "attrs").unwrap_err().to_string(),
             "BAD_PAYLOAD: attrs.paymentKems: missing"
         );
+    }
+
+    /// Review C-3: payment_request.json's `mldsaRegistration` attrs (clientkeys' form, which ua-rs's `attrs_json` now
+    /// writes too: an entry's `uint64` version as decimal digits) parse as the registry's `UAAttrs`; the same entry
+    /// with `version` a JSON number is `BAD_PAYLOAD` (the node takes a number only up to 32 bits).
+    #[test]
+    fn ua_attrs_payment_kems_vector_row() {
+        use crate::abi::IUARegistry::UAAttrs;
+        let v: Value = serde_json::from_str(
+            &std::fs::read_to_string(concat!(
+                env!("CARGO_MANIFEST_DIR"),
+                "/../smartcontracts/vectors/ua/payment_request.json"
+            ))
+            .unwrap(),
+        )
+        .unwrap();
+        let mut j = v["mldsaRegistration"]["attrs"].clone();
+        let a = <UAAttrs as alloy::sol_types::SolValue>::abi_decode(
+            &parse("UAAttrs", &j, "attrs").unwrap().abi_encode(),
+        )
+        .unwrap();
+        assert_eq!(a.paymentKems.len(), 1);
+        assert_eq!((a.paymentKems[0].family, a.paymentKems[0].version), (2, 0));
+        j["paymentKems"][0]["version"] = json!(0);
+        assert!(parse("UAAttrs", &j, "attrs")
+            .unwrap_err()
+            .to_string()
+            .starts_with("BAD_PAYLOAD: attrs.paymentKems[0].version"));
     }
 
     /// bls-multi Task 10 (spec 2026-11-19-bls12381-multi §2): `registerBlsMulti` from portable.json's named `args` builds the
