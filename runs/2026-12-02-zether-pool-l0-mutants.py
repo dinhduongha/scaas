@@ -853,7 +853,7 @@ TASKS["R1"] = [
     ("z6-sink-unchecked",
      [(f"{ZP}/src/zether.rs", "        if self.pool\n            && encode_point::<C>(&self.legs[0].y_t)\n",
        "        if false\n            && encode_point::<C>(&self.legs[0].y_t)\n")],
-     f"{R_ZP} pool_sink_is_the_tokens", "another token's sink accepted"),    # Z-3: the call's keys are non-identity subgroup points
+     f"{R_ZP} pool_sink_is_the_tokens", "another token's sink passed the statement check"),    # Z-3: the call's keys are non-identity subgroup points
     r1("z3-rcpt-unchecked", [(SIG, "        key_ok(&st.y_rcpt, ", "        (|_: &G1Affine, _: &str| Ok::<(), SigmaError>(()))(&st.y_rcpt, ")],
        "sigma", "identity_keys_refused", "Y_rcpt = O accepted"),
     r1("z3-ya-unchecked", [(SIG, "        key_ok(&ya, ", "        (|_: &G1Affine, _: &str| Ok::<(), SigmaError>(()))(&ya, ")],
@@ -890,11 +890,6 @@ TASKS["R1"] = [
        "note", "path_bounded", "past the last leaf"),
     r1("z12-shape-unchecked", [(f"{POOL}/src/setup.rs", "    (t.g1.len() >= 2 && t.g2.len() >= 2)", "    (true)")],
        "setup", "malformed_strings_refused", "a string of one G2 power reached the key generator"),
-    r1("z12-counts-unchecked",
-       [(f"{POOL}/src/setup.rs", "    if n1 != Some(t.g1.len() as u64) || n2 != Some(t.g2.len() as u64) {", "    if false {")],
-       "setup", "malformed_strings_refused", "a declared G2 count other than the list's read"),
-    r1("z12-length-unchecked", [(f"{POOL}/src/setup.rs", "    if p.compressed_size() != b.len() {", "    if false {")],
-       "setup", "malformed_strings_refused", "a point with a trailing byte read"),
     r1("z25-bases-unchecked",
        [(f"{POOL}/src/plonk/cp.rs", "    if n.checked_add(2).is_none_or(|m| g.len() < m) || j as usize >= n || !n.is_power_of_two() {",
          "    if false {")],
@@ -973,7 +968,7 @@ TASKS["R2"] = [
        "sigma", "identity_keys_refused", "D_out = O accepted"),
     ("r2-5-wipe-keeps-witness",
      [(PM, "        c.witness_mut(i).zeroize();\n", "        let _ = i;\n")],
-     f"{R_POOL} --test plonk wipe_zeroes_the_assignment", "variable 0 kept"),
+     f"{R_POOL} --test plonk wipe_zeroes_the_assignment", "variable 1 kept"),
     r1("cx2-c2-points-after-opening",
        [(SIG, """) -> Result<DepositProof, SigmaError> {
     // the points first, before any arithmetic with the opening (review CX2 C-2)
@@ -1012,26 +1007,107 @@ TASKS["R2"] = [
      f"{R_POOL_DEV} --test setup raw_strings_checked", "a domain of usize::MAX rows"),
     r1("cx2-a4-width-late", [(SETUP, "    if h.len() != 2 * T::zero().compressed_size() {\n", "    if false {\n")],
        "setup", "shape_refused_before_decoding", "a 49-byte G1 point decoded before its width was checked"),
-    r1("cx2-a4-counts-late",
-       [(SETUP, """    if o["numG1Powers"].as_u64() != Some(g1.len() as u64)
-        || o["numG2Powers"].as_u64() != Some(g2.len() as u64)
-    {
-""", "    if false {\n")],
-       "setup", "shape_refused_before_decoding", "points read before the declared count was compared"),
-    r1("cx2-a4-eip-counts-late",
-       [(SETUP, "    if sub.pot.g1.len() != sub.n || sub.pot.g2.len() != sub.n2 {\n", "    if false {\n")],
-       "setup", "shape_refused_before_decoding", "an EIP-4844 sub-transcript's points read before its count"),
     r1("cx2-x1-link-followed", [(VEC, "    match std::fs::symlink_metadata(&p) {\n", "    match std::fs::metadata(&p) {\n")],
-       "vectors", "check_refuses_a_link", "the link was followed"),
+       "vectors", "check_refuses_a_link", "a linked input accepted"),
+]
+
+# The L0 review's round 3 (Fable R3-*, Codex CX3-*)
+CLI = f"{ZP}/src/bin/zether-cli.rs"
+TASKS["R3"] = [
+    ("cx3-c1-column-regrows", [(f"{PLONK}/cp.rs", "    let mut c = Vec::with_capacity(n + 2);\n", "    let mut c = Vec::new();\n")],
+     f"{R_POOL} --lib column_allocated_once", "the column regrew"),
+    ("cx3-c2-seed-kept", [(SIG, "    zeroize::Zeroize::zeroize(seed);\n", "")],
+     f"{R_POOL} --lib rngs_wipe_the_callers_seed", "seed kept"),
+    r1("cx3-c3-shared-bases-unpinned",
+       [(PM, "            if self.cp_bases.iter().any(|c| c.1 != b.1 || c.2 != b.2) {\n",
+         "            if false && self.cp_bases.iter().any(|c| c.1 != b.1 || c.2 != b.2) {\n")],
+       "sigma", "verifier_reads_only_the_pinned_key", "a column's own B2: the id kept"),
+    ("cx3-a3-zeta-index-error",
+     [(f"{PLONK}/prover.rs", """        return Err(PlonkError::from(SnarkError::ParameterError(
+            "zeta in the evaluation domain (probability n/r): prove again with another seed".into(),
+        )));
+""", "        return Err(PlonkError::IndexError);\n")],
+     f"{R_POOL} --lib prover_names_zeta_in_domain", "another error"),
+    r1("cx3-a1-counts-after-decode",
+       [(SETUP, "    if n1 != Some(l1 as u64) || n2 != Some(l2 as u64) || l1 < 2 || l2 < 2 {\n",
+         "    if l1 < 2 || l2 < 2 {\n")],
+       "setup", "shape_refused_before_decoding", "points read before the declared count was compared"),
+    r1("cx3-a1-minima-after-decode",
+       [(SETUP, "    if n1 != Some(l1 as u64) || n2 != Some(l2 as u64) || l1 < 2 || l2 < 2 {\n",
+         "    if n1 != Some(l1 as u64) || n2 != Some(l2 as u64) {\n")],
+       "setup", "minima_and_s2_after_the_shape", "a one-power G2 list: points decoded before the minimum"),
+    r1("cx3-a1-eip-shape-skipped",
+       [(SETUP, """    shape_first(
+        Some(sub.n as u64),
+        Some(sub.n2 as u64),
+        sub.pot.g1.len(),
+        sub.pot.g2.len(),
+    )?;
+""", "")],
+       "setup", "shape_refused_before_decoding", "an EIP-4844 sub-transcript's points read before its count"),
+    r1("cx3-a1-s2-first",
+       [(SETUP, """    let t = powers_of_json(&v, label)?;
+    let s2 = match v.get("s2") {
+        Some(s) => Some(point_of(s)?),
+        None => None,
+    };
+""", """    let s2 = match v.get("s2") {
+        Some(s) => Some(point_of(s)?),
+        None => None,
+    };
+    let t = powers_of_json(&v, label)?;
+""")],
+       "setup", "minima_and_s2_after_the_shape", "s2 decoded before the declared count was compared"),
+    r1("r3-2-zether-ua-drift", [(SIG, 'b"scaas.ua.zether-bls12381.v1"', 'b"scaas.ua.zether-bls12381.v2"')],
+       "derive", "zether_ua_equals_the_provers", "UA differs from zether-prover's"),
+    ("r3-2-write-through-link",
+     [(VEC, "    if let Ok(m) = std::fs::symlink_metadata(&p) {\n        if !m.file_type().is_file() {\n",
+       "    if let Ok(m) = std::fs::symlink_metadata(&p) {\n        if false && !m.file_type().is_file() {\n")],
+     f"{R_POOL} --bin zether-pool-vectors write_in_refuses_a_link", "wrote through a link"),
+    ("cx3-x1-cli-writes-through-link",
+     [(CLI, "                if std::fs::symlink_metadata(&path).is_ok_and(|m| !m.file_type().is_file()) {\n",
+       "                if false {\n")],
+     f"cd {ZP} && CARGO_INCREMENTAL=0 CAPPED_MEM=3G ../../scripts/capped cargo test --locked --offline --release -j2"
+     " --test vectors pool_vectors_refuse_a_linked_output", "wrote through a linked output"),
 ]
 
 # Task 15 Step 5: every task's whole list once more, at the final commit; then the review rounds'
 TASKS["all"] = (
-    [m for t in sorted((k for k in TASKS if k.isdigit()), key=int) for m in TASKS[t]] + TASKS["R1"] + TASKS["R2"]
+    [m for t in sorted((k for k in TASKS if k.isdigit()), key=int) for m in TASKS[t]]
+    + TASKS["R1"]
+    + TASKS["R2"]
+    + TASKS["R3"]
 )
+
+# Review round 3's rerun (controller 2026-12-06): after a whole-list run on tree ZPOOL_BASE, the mutants whose target
+# files changed since then, plus the R2 and R3 lists; the whole-list record stands for every other mutant
+if os.environ.get("ZPOOL_TASK") == "rerun":
+    import subprocess
+
+    base = os.environ["ZPOOL_BASE"]
+    changed = set(
+        subprocess.run(
+            ["git", "diff", "--name-only", base, "HEAD"], capture_output=True, text=True, check=True
+        ).stdout.split()
+    )
+    later = {m[0] for m in TASKS["R2"] + TASKS["R3"]}
+    TASKS["rerun"] = [m for m in TASKS["all"] if m[0] not in later and any(e[0] in changed for e in m[1])] + [
+        m for m in TASKS["all"] if m[0] in later
+    ]
 
 # Equivalent mutants: not run, not counted as killed; stated in the task's record (Codex V-10, W-13)
 EQUIVALENT = {
+    # review CX3 X-3: retired, their guards superseded (recorded in the R1, R2 and all records)
+    "R1": [
+        "z12-counts-unchecked (the late counts_ok): removed; the counts and minima are compared in shape_first before any "
+        "point is decoded, covered by cx3-a1-counts-after-decode, cx3-a1-minima-after-decode, cx3-a1-eip-shape-skipped",
+        "z12-length-unchecked (the post-decode width check): unreachable once point_of checks the hex width first, which "
+        "cx2-a4-width-late covers",
+    ],
+    "R2": [
+        "cx2-a4-counts-late, cx2-a4-eip-counts-late: their guards were replaced by shape_first (CX3 A-1), covered by "
+        "cx3-a1-counts-after-decode and cx3-a1-eip-shape-skipped",
+    ],
     "9": [
         "cr-drop-x-passed (x·passed = 0 alone): implied by passed, x, passed2 boolean with passed2 = passed + x",
         "cr-drop-bool-passed (passed boolean alone): implied by x, passed2 boolean and x·passed = 0",
@@ -1049,7 +1125,8 @@ if __name__ == "__main__":
         main(task, TASKS[task], prefix="2026-12-02-zether-pool")
     finally:
         rec = Path(__file__).with_name(f"2026-12-02-zether-pool-{task}-mutants.txt")
-        if sys.argv[1:2] == ["run"] and task in EQUIVALENT and rec.exists():
+        eq = [e for k in EQUIVALENT for e in EQUIVALENT[k]] if task == "all" else EQUIVALENT.get(task, [])
+        if sys.argv[1:2] == ["run"] and eq and rec.exists():
             with rec.open("a") as f:
-                f.write("equivalent, not run, not counted as killed:\n")
-                f.writelines(f"  {e}\n" for e in EQUIVALENT[task])
+                f.write("equivalent or retired, not run, not counted as killed:\n")
+                f.writelines(f"  {e}\n" for e in eq)

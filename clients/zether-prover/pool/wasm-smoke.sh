@@ -10,14 +10,14 @@ cd "$(dirname "$0")"
 TARGET_DIR=$(cargo metadata --locked --format-version 1 --no-deps | sed -n 's/.*"target_directory":"\([^"]*\)".*/\1/p')
 WASM="$TARGET_DIR/wasm32-unknown-unknown/release/zether_pool.wasm"
 BINDGEN="${WASM_BINDGEN:-$HOME/.cargo/bin/wasm-bindgen}"
-# the test-hooks build first: circuit 17's key and seeded proof made on wasm32 equal the native rows (review Z-26);
-# its bindings removed after, and the product build last, so the artifact left at $WASM is the product's (review R2-6)
-cargo build --locked --release --lib --target wasm32-unknown-unknown --features test-hooks
-rm -rf pkg/hooks
-"$BINDGEN" --target nodejs --out-dir pkg/hooks "$WASM"
-"${NODE:-node}" smoke/kat.cjs "$PWD/pkg/hooks/zether_pool.js"
-rm -rf pkg/hooks
-# the product build: the KATs
+# the test-hooks build in its own target directory ($TARGET_DIR/hooks) and a temporary bindings directory, so nothing
+# at the product's paths ever holds it, on success or failure (reviews R2-6, CX3 X-4)
+HOOKS=$(mktemp -d)
+trap 'rm -rf "$HOOKS"' EXIT
+cargo build --locked --release --lib --target wasm32-unknown-unknown --features test-hooks --target-dir "$TARGET_DIR/hooks"
+"$BINDGEN" --target nodejs --out-dir "$HOOKS" "$TARGET_DIR/hooks/wasm32-unknown-unknown/release/zether_pool.wasm"
+"${NODE:-node}" smoke/kat.cjs "$HOOKS/zether_pool.js"
+# the product build: the KATs, and no seeded test export (smoke.cjs)
 cargo build --locked --release --lib --target wasm32-unknown-unknown
 "$BINDGEN" --target nodejs --out-dir pkg "$WASM"
 "${NODE:-node}" smoke/smoke.cjs

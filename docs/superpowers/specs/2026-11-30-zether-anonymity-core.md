@@ -364,7 +364,12 @@ C-5; controller call). The prover's scalar multiplications and MSMs (the Σ and 
 commitments) run on arkworks, which has no constant-time path; the time of a multiplication by a short secret (`w`,
 `v`, a 64-bit amount) can show its bit length to an observer on the same machine. The prover is a client-side
 prover on the user's own device (a wallet, a browser tab); a shared or co-hosted prover is outside this model. The
-same holds for `zether-prover`'s curve code.
+same holds for `zether-prover`'s curve code. **Stated limit: memory wiping is best effort** (review CX3 C-1; controller
+call 2026-12-06). The prover wipes the buffers this crate owns that hold a secret (the witnesses, the circuit's
+assignment and committed values, the commit-and-prove columns and their blinders, the openings, the seeds, the
+contribution's powers); copies inside dependencies (jellyfish's and arkworks' polynomials, FFT and MSM temporaries,
+the ChaCha20 state) are not wiped, nor stack copies the compiler makes. A later finding about secret lifetime in memory
+a dependency owns closes against this limit.
 
 <a id="ZAP-70"></a>**ZAP-70 — Byte formats** (Codex ALL-15; one table for every transcript and derivation of this spec). Names: `u8(x)`
 1 byte; `u32be(x)` 4 bytes big-endian; `u64be(x)` 8; `u256be(x)` 32; `Fr32be(x)` 32 bytes big-endian of a field
