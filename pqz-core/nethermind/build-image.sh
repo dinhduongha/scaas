@@ -47,6 +47,8 @@ if [ -n "${FFI_REV:-}" ]; then
         grep -E '/(selftest\.json|proofs/RAGEQUIT-PUB-A0C0L0U0-[a-z0-9]+\.bin\.json)$' || true)
     # shellcheck disable=SC2086 # one path per word: the repository paths hold no space
     git -C "$ROOT" archive "$FFI_REV" LICENSE pqz-core smartcontracts/vectors/pqz $POOL_ST | tar -x -C bin/ffi-src
+    # the Dockerfile copies this directory: present, empty, at a commit before the pool (L0+L1 review cx V-4)
+    mkdir -p bin/ffi-src/smartcontracts/vectors/pqz-pool
     CTX="--build-context ffisrc=bin/ffi-src"
     COMMIT="$COMMIT+ffi@$(git -C "$ROOT" rev-parse "$FFI_REV")"
     echo "library sources: $FFI_REV = $(git -C "$ROOT" rev-parse "$FFI_REV")"

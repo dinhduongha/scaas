@@ -234,7 +234,11 @@ step_sol() {
     rm -rf "$T"
     [ $rc = 0 ] || return 1
     if [ "${PQZ_SOL_INSTALL:-0}" = 1 ]; then
-        cp "$D/PqzSet.sol" "$REPO/smartcontracts/evm/src/pqz/PqzSet.sol" && echo "installed as smartcontracts/evm/src/pqz/PqzSet.sol"
+        cp "$D/PqzSet.sol" "$REPO/smartcontracts/evm/src/pqz/PqzSet.sol" && echo "installed as smartcontracts/evm/src/pqz/PqzSet.sol" &&
+            # the set's pool hash libraries with it, as lanes.sh installs them (PQP-10; L0+L1 review cx V-2)
+            for f in PqzPoolPermMds.sol PqzPoolPermP2.sol; do
+                cp "$D/$f" "$REPO/smartcontracts/evm/src/pqz/pool/$f" && echo "installed as smartcontracts/evm/src/pqz/pool/$f" || return 1
+            done
     else
         echo "compiled; smartcontracts/evm/src/pqz/PqzSet.sol unchanged (PQZ_SOL_INSTALL=1 installs it)"
     fi
