@@ -9,14 +9,7 @@ REC = "        ix._rec[c] = Rec(creatorId, contractClass, kind, version, uint64(
 IDX = "        _index(ix, c, s.creatorId, s.contractClass, s.kind, s.version);\n"
 INIT = "        IFactoryToken(token).initialize(s.creatorId, s.version, initArgs);\n"
 EMIT = """        emit IOpenFactory.TokenCreated(
-            token,
-            s.creatorId,
-            IOpenFactory.TokenKind(s.kind),
-            s.version,
-            s.impl,
-            t.features(),
-            t.lockedFeatures(),
-            us
+            token, s.creatorId, IOpenFactory.TokenKind(s.kind), s.version, s.impl, t.features(), t.lockedFeatures(), us
         );
 """
 MUTANTS = [
@@ -57,7 +50,7 @@ MUTANTS = [
             (LIB, EMIT, ""),
             (LIB, INIT, EMIT.replace("t.features()", "IGovernance(token).features()")
              .replace("t.lockedFeatures()", "IGovernance(token).lockedFeatures()")
-             .replace("            us\n", "            new address[](0)\n") + INIT),
+             .replace(", us\n", ", new address[](0)\n") + INIT),
         ],
         forge(PRE, "test_preMove_sameBehaviour", "v2"),
         "test_preMove_sameBehaviour",
