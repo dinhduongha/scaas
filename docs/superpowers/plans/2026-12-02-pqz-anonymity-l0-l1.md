@@ -903,7 +903,7 @@ commits, mutants after the task's commit (Global Constraints).
 **Files:** Modify `pqz-core/ffi/offchain/src/lib.rs`; Create `pqz-core/ffi/offchain/tests/pool.rs`
 
 **Interfaces:**
-- Produces: `verify_offchain(input)` routes ops 8–12, 14 to `pqz_ffi::pool::verify` with the same pre-checks (the pool ids are not `OFFCHAIN`-only: identical acceptance to the precompile); `pub fn pool_selftest_digest() -> Word` (re-export of `pool_digest`, for callers' start-up compare with `PqzSet.POOL_SELFTEST`, PQP-52).
+- Produces: `verify_offchain(input)` routes ops 8–12, 14 to `pqz_ffi::pool::verify` with the same pre-checks (the pool ids are not `OFFCHAIN`-only: identical acceptance to the precompile); `pub fn pool_selftest_digest() -> Result<Word, NodeFault>` (an `Err` is a node fault, not cached; re-export of `pool_digest`, for callers' start-up compare with `PqzSet.POOL_SELFTEST`, PQP-52).
 
 - [ ] **Step 1: Write the failing test** `offchain/tests/pool.rs`: `same_answers_as_precompile` (every positive and every negative of Task 22's list: `verify_offchain(x) == (precompile(x) == …01)`); `selftest_digest_exposed`.
 - [ ] **Step 2: Run** `CARGO_INCREMENTAL=0 CAPPED_MEM=3G scripts/capped cargo test --manifest-path pqz-core/ffi/offchain/Cargo.toml --release --offline -j2 --test pool`. Expected red: `assertion failed: same_answers_as_precompile` (pool rows `Ok(false)` today).

@@ -1,6 +1,8 @@
 # PQZ anonymity: L0, the core mathematics (`pqz-core`)
 
-**Status:** SPECIFIED; nothing built; every relation, hash and statement is **UNAUDITED**. Layer L0 of the PQZ anonymity
+**Status:** BUILT where a section's tag says so, with the code and tests it names (as of 2026-12-07; the full gate on
+the final core tree, plan Task 28, has not run); SPECIFIED elsewhere; every relation, hash and statement is
+**UNAUDITED**. Layer L0 of the PQZ anonymity
 design (owner 2026-12-01: one file per layer); the overview, [2026-11-30-pqz-anonymity.md](2026-11-30-pqz-anonymity.md),
 holds the rulings and the vectors (§15). Rule ids and section numbers are the design's, unchanged. PQZ ≠ Zether.
 **Layer order** (owner 2026-12-01, correcting ARCH-POS-22's list: the mathematics is below the contract): L0 core
@@ -17,7 +19,16 @@ a side service.
   ([`ua-rs`](2026-11-30-pqz-anonymity-ua-rs.md)), which proves through its `pqz` facade over `pqz-ffi`.
 - **Build when:** first (L0; owner 2026-12-01, build order (b)).
 
-## 5. The hash and the note (SPECIFIED)
+## 5. The hash and the note (BUILT; the tier handles SPECIFIED)
+
+**Built:** the permutation per set and matrix (PQP-10): `pqz-core/params/sets/gen_pool_hash.py` with
+`test_gen_pool_hash.py`, its Rust output in `pqz-core/pqzh/ligero/src/pool/hash.rs` (tests `pool_hash.rs`), its
+Solidity output `smartcontracts/evm/src/pqz/PqzPoolPermMds.sol` and `PqzPoolPermP2.sol` (test
+`test/pqz/pool/PqzPoolHash.t.sol`), and the JS hash in `clients/clientkeys/src/pqz-pool.js`. The modes and uses of
+PQP-11 that a relation computes: the tree node, the sponge, the tagged compression, the key chain's hashes and both
+nullifier forms (`pool/hash.rs`, `pool/gadgets.rs`; tests `pool_gadgets.rs`), pinned by the hash and `derive` rows
+of the vectors. **Specified:** what PQP-11 says of the tiers as handles, the API's refusals and the witness's sources
+(PQP-90, PQP-126: L3 and above). PQP-12 is PLANNED.
 
 <a id="PQP-10"></a>**PQP-10 — The permutation per set**, as built and measured in the spike (hash note §3–§5; generator
 `gen_params.py`, constants and checks unchanged by this spec): width 16 over the set's `F_q`, S-box `x^3`, Poseidon2's
@@ -244,7 +255,14 @@ each use needs and its level are in hash note §3.3. The SIS hash is not a mode 
 blocks large enough for its ≈ 569 KB depth-32 path [measured, `runs/2026-11-30-fix-sis.txt`]) or off. Under the 2^24
 cap it is off, so `hashKind = 1` is refused today (PQP-2); its relations, ids and precompile op are a later spec.
 
-## 7. Relations and their statements (SPECIFIED)
+## 7. Relations and their statements (BUILT)
+
+**Built:** the encoding, the opTags, the length table, the builder and the canonical decoder in
+`pqz-core/stmt/src/pool.rs` (tests `stmt/tests/pool_decode.rs`, `xcheck.rs`); the constraint builder, the gadgets
+and the relations of ops 8–12 and 14 in `pqz-core/pqzh/ligero/src/pool/` (`cs.rs`, `gadgets.rs`, `rel.rs`; tests
+`pool_cs.rs`, `pool_withdraw.rs`, `pool_creator.rs`, `pool_note_in.rs`, `pool_hidden.rs`, `pool_ragequit_link.rs`,
+`pool_bounds.rs`); the statements, proofs, negatives and cheat rows in `smartcontracts/vectors/pqz-pool/<set>/` at the
+three sets with a pool. **Specified:** the contract supplying each statement word from its state (PQP-40) is L2's.
 
 ### 7.1 Common rules
 
@@ -397,7 +415,20 @@ Body: `π` (state), `linkCommit` (8, the link record), `pk_a` (`N`, state), `u_l
 Aᵀr_l + e1_l`, `v_l = pk_aᵀ r_l + e2_l + Δ·d` (one leg). Layout L3. The shape of `R_NOTE_OUT` `U0` with `C_12` in
 place of `H_4`.
 
-## 8. Statement and prover code (part of §8; SPECIFIED)
+## 8. Statement and prover code (part of §8; BUILT; the wasm32 product prover SPECIFIED)
+
+**Built:** `pqz-stmt`'s part as §7 names it; `pqzh`'s pool circuit builder, transcript, prover and fallible verifier
+(`pqzh/ligero/src/pool/rel.rs`; tests as §7, and `ffi/tests/pool_oom.rs`); `max_proof_len`
+(`pqzh/ligero/src/pool/mod.rs`, the `max-proof-len.json` rows); `pqz-ffi`'s one dispatch, `verify`, the native
+`prove`, the length table and its C export (`ffi/src/pool.rs`, `ffi/src/lib.rs`; tests `ffi/tests/pool.rs`,
+`pool_vectors.rs`, `pool_precompile.rs`, `ffi.rs`); the self-test pairs and the op-13 digest
+(`ffi/src/selftest.rs`), which `pqz-offchain` exposes (`ffi/offchain/src/lib.rs`; test `offchain/tests/pool.rs`); one
+fuzz target per op 8–14 (`pqz-core/fuzz/targets/`). **Specified, not built:** a wasm32 product pool prover and the
+byte witness for C and wasm32. `pool::prove` is native only; a wasm32 build has a pool prover only under
+`test-hooks`. The first layer that ships a wasm32 caller of `pool::prove` (L3 or later) builds both and pays its own
+full gate (the [L0/L1 plan](../plans/2026-12-02-pqz-anonymity-l0-l1.md)'s controller call 38); this rule asks no
+wasm32 product prover at L1. Also not done: the wasm32 prover's peak-memory figure, which the calibration takes on
+a `test-hooks` build (PQP-53); the full gate on the final core tree (plan Task 28); the AI audit round.
 
 <a id="PQP-52"></a>**PQP-52 — `pqz-stmt`, `pqzh` and `pqz-ffi` additions.** `pqz-stmt`: the op and opTag constants (PQP-41), the
 per-set length table of §7.7 (exported, so the schedule check of PQP-51 reads it), the builder and the canonical
@@ -413,7 +444,14 @@ stay measurement options behind a feature), the transcript `keccak256("SCAAS-PQZ
 randomness hedged as PQZH's (a fixed seed only under `test-hooks`), fallible buffers as `pqzh_ligero::try_verify`.
 **`max_proof_len(relation, set, matrix)`** is the verifier's `max_len_exact` from the relation's row count and the
 set's preset, the verifier's first check (`1 ≤ len(proof) ≤ max_proof_len`), the inner tier beside the precompile's
-outer `MAX_PROOF_PQZH` (PQP-50; review X-11). `pqz-ffi`: **one pool dispatch function** (ops 8–14, by id and opTag)
+outer `MAX_PROOF_PQZH` (PQP-50; review X-11). **Stated limit of that check** (L0 review group 4; L0+L1 review Codex
+E-2): an empty proof is refused before any build. The upper bound is applied before the build only once the variant's
+row count is known in the process, which is after one circuit of that variant and matrix was built there. So a
+variant's first verify in a process builds its circuit once before the inner length is checked; the verifier then
+checks the length as its first step, before it reads the proof. The verdict is the same on the first call and on
+every later one. The cost is one build per variant and matrix per process, under a price that pays for a full verify;
+the outer tier bounds the input on every call. A fixed row table per set would remove that build; it is not built.
+`pqz-ffi`: **one pool dispatch function** (ops 8–14, by id and opTag)
 that both `verify_input` (the precompile) and `pqz-offchain`'s `verify_offchain` call, so the two verify paths cannot
 diverge (review X-4); `prove` for the SDK; the self-test pairs and the op-13 digest (PQP-51), which `pqz-offchain` also
 exposes so that its callers compare it with `PqzSet.POOL_SELFTEST` at start; the length table's export; the
@@ -422,7 +460,16 @@ calibration (PQP-53); the browser proves pool relations only once that figure fi
 addition is in a full-gate path: the release runs the full gate at every PQZH set, a fuzz target per op, and an AI audit
 round (ARCH-POS-14); on `scaas-mainnet` only after the production gates.
 
-## 25. Implementation homes, vectors and gate steps (SPECIFIED)
+## 25. Implementation homes, vectors and gate steps (BUILT; the gate run and the audit round SPECIFIED)
+
+**Built:** every home of the table below at ops 8–14, on chain included (the plugin through `pqz-ffi`,
+`pqz-core/nethermind/Nethermind.Pqz/`); the vector generators and readers (`ffi/src/bin/pqz-pool-vectors.rs`,
+`clients/clientkeys/scripts/pqz-pool-vectors.mjs`, `smartcontracts/vectors/pqz/pqz_kat.py`); the gate steps this rule
+adds, in `pqz-core/gate.sh` and `ffi/vectors/run.sh`: the pool rows of the `vectors` step, the `ffi/offchain` pool
+test, the wasm32 replay and the native = wasm32 digest, the seven fuzz targets, the pool's tests in the Ligero step,
+and the pool provers in `cth` (`pqzh/ligero/src/bin/ct.rs`, `pqzh/ligero/runs/ct.sh`). The wasm32 replay verifies;
+it proves nothing (§8, controller call 38). **Specified, not done:** the full-gate run on the final core tree with
+its summary under `runs/` (plan Task 28), and the AI audit round.
 
 <a id="PQP-111"></a>**PQP-111 — Where each relation lives, what pins it, which gate steps run.** §7 defines the relations;
 this rule changes none of them and names their homes.

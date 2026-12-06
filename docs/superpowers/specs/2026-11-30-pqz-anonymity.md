@@ -1,7 +1,10 @@
 # PQZ anonymity: a design modelled on Privacy Pools for PQZ tokens — overview
 
-**Status:** SPECIFIED. Nothing here is built. The spike it rests on is research code, **UNAUDITED**, and so is every
-relation, hash and statement below. Written 2026-11-30 on branch `pqz-anonymity` from the owner's rulings in
+**Status:** SPECIFIED, except what the layer table of §0 marks BUILT (as of 2026-12-07): L0, L1's PQP-50 and PQP-51,
+and the L0 and L1 rows of the vectors (PQP-119); the code is named in the core and verify specs. Not done: the full
+gate on the final core tree, L1's calibration (PQP-53), every layer from L2 up. The spike the design rests on is
+research code, **UNAUDITED**, and so is every relation, hash and statement below, built or not. Written 2026-11-30 on
+branch `pqz-anonymity` from the owner's rulings in
 [ARCH-POS-31](../../decisions.md#ARCH-POS-31) and its Change of 2026-11-30 (layout L3, `n2304-kmax4096` the design set,
 the payment KEM record space, the verification paths), ARCH-POS-33 on branch `gas-8037` (gas under EIP-8037,
 `PqzAuth.proofHash`), CTR-PQZ-81 and the verifier-service spec on branch `verifier-service` (its C14, C15, VS-3; its former VS-71 and VS-72 are
@@ -121,8 +124,8 @@ flowchart BT
 
 | Layer | File | Sections, rule ids | Spec status | Depends on | Build when | Review status |
 |---|---|---|---|---|---|---|
-| L0 core mathematics (`pqz-core`) | [core](2026-11-30-pqz-anonymity-core.md) | §5, §7, §8 part, §25: PQP-10 … PQP-12, PQP-40, PQP-41, PQP-52, PQP-111 | SPECIFIED | — | first | round 1 fixed, re-review pending |
-| L1 verification: the precompile (`PRECOMPILE`) | [verify](2026-11-30-pqz-anonymity-verify.md) | §8: PQP-50, PQP-51, PQP-53 | SPECIFIED | L0 (`pqz-ffi` verify, ids) | L0 merged | round 1 fixed, re-review pending |
+| L0 core mathematics (`pqz-core`) | [core](2026-11-30-pqz-anonymity-core.md) | §5, §7, §8 part, §25: PQP-10 … PQP-12, PQP-40, PQP-41, PQP-52, PQP-111 | BUILT, per section in the core spec; SPECIFIED: PQP-11's tier handles, the wasm32 product pool prover (the L0/L1 plan's controller call 38), the full-gate run; PQP-12 PLANNED | — | first | round 1 fixed, re-review pending |
+| L1 verification: the precompile (`PRECOMPILE`) | [verify](2026-11-30-pqz-anonymity-verify.md) | §8: PQP-50, PQP-51, PQP-53 | BUILT: PQP-50, PQP-51 (library and plugin); SPECIFIED: PQP-53 (no pool row priced; the calibration, L1's exit gate, has not run) | L0 (`pqz-ffi` verify, ids) | L0 merged | round 1 fixed, re-review pending |
 | Verifier service (`OFFCHAIN`), a side service ([ARCH-POS-39](../../decisions.md#ARCH-POS-39)) | [verifier-service spec](2026-11-30-pqz-verifier-service.md); §19 here | PQP-62, PQP-63, PQP-95 (D-V rows) | SPECIFIED, in its own spec (ARCH-POS-35) | L0 (`pqz-offchain`) | its own round | spec reviewed (R1 … R30, PR #44) |
 | L2 contract: EVM | [contract](2026-11-30-pqz-anonymity-contract.md) | §3, §4, §6, §9, §10, §11, §14 part, §23, §24: PQP-1 … PQP-9, PQP-20 … PQP-42, PQP-60, PQP-61, PQP-70, PQP-71, PQP-80, PQP-81, PQP-108 … PQP-110, PQP-124 | SPECIFIED | L1, L0; the router op of [CTR-GOV-34](../../decisions.md#CTR-GOV-34) | L1 merged, the router op with it | round 1 fixed (`4bf32d340`), re-review pending |
 | L2 contract: other families | [PQP-108](2026-11-30-pqz-anonymity-contract.md#PQP-108) | PQP-108 | PLANNED: no PQZ kind outside EVM yet; each family's PQZ round, every family aiming at the PQZ kinds and this pool ([ARCH-POS-40](../../decisions.md#ARCH-POS-40)) | — | that round | — |
@@ -132,7 +135,7 @@ flowchart BT
 | L6 CLI and bindings | [cli-bindings](2026-11-30-pqz-anonymity-cli-bindings.md) | §28 part: PQP-122, PQP-125 | FRAME | L4 | L4 merged | not reviewed |
 | L7 clients (scaas-app, TUI) | [clients](2026-11-30-pqz-anonymity-clients.md) | §28 part: PQP-123 | FRAME | L6, L3 (display) | L6 merged | not reviewed |
 | node (side service) | §19 here; [NODE-JOB-30](../../node/job-api.md#NODE-JOB-30) … NODE-JOB-36, [NODE-STO-11](../../node/store.md#NODE-STO-11) | PQP-94, PQP-95 (D-N rows), PQP-106 | SPECIFIED in the node spec; PQP-106 OPEN | L2 | its own round | reviewed in its own round; PQP-106 not reviewed |
-| cross-layer: vectors + `clientkeys` | §15 here | PQP-119 | SPECIFIED | every layer | with each layer | not reviewed |
+| cross-layer: vectors + `clientkeys` | §15 here | PQP-119 | BUILT for L0 and L1: the rows of `smartcontracts/vectors/pqz-pool/<set>/` at the three sets with a pool (the hash; `π`, `pk_pool` and the labels; the typehashes, every `ctx`, the folded `memoHash`, step 1; the note words and ciphertexts; statements, proofs, `max_proof_len`, the self-test pairs and digest; their negatives), their generators and the readers `pqzh`, `pqz-stmt`, `pqz-ffi`, `pqz-offchain`, the plugin, forge (the hash), `clientkeys`, `pqz_kat.py`. SPECIFIED: every other row (PQP-90's seed derivations, the view-key wire forms, the registration calldata, deliveries, creator memos, payment requests) and every reader from L2 up (`ua-rs`, every `ua-*`, the SDK, the node, the verifier service) | every layer | with each layer | not reviewed |
 | cross-layer: operations (deploy, catalogue, gas rows) | §22 here | PQP-120 | SPECIFIED | every layer | with each layer | not reviewed |
 
 ## 1. Rulings this spec follows (owner; not reopened)
@@ -418,7 +421,7 @@ an opening token tells its payee the line's deposit number and, through the seal
 Codex RR-3). Without the link the auditor still reads every
 deposit and payout amount with its endpoint, so unique amounts link for it.
 
-## 15. Vectors planned (SPECIFIED)
+## 15. Vectors planned (SPECIFIED; the L0 and L1 rows BUILT, as §0's table names them)
 
 `smartcontracts/vectors/pqz-pool/`, generated once and read by `pqzh` / `pqz-ffi`, `ua-rs`, `clientkeys`,
 `scaas-pqz-verifier`, the node and the forge tests (one reproducer alone is a defect): the hash per set and variant

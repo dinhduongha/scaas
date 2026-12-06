@@ -1,6 +1,8 @@
 # PQZ anonymity: L1, verification (the precompile)
 
-**Status:** SPECIFIED; nothing built; **UNAUDITED**. Layer L1 of the PQZ anonymity design (owner 2026-12-01: one file
+**Status:** PQP-50 and PQP-51 BUILT, with the code and tests §8 names (as of 2026-12-07; the full gate on the final
+core tree and the plugin's library pins, plan Task 28, are not done); PQP-53 SPECIFIED: no pool row is priced and
+L1's exit gate has not run; **UNAUDITED**. Layer L1 of the PQZ anonymity design (owner 2026-12-01: one file
 per layer); the overview, [2026-11-30-pqz-anonymity.md](2026-11-30-pqz-anonymity.md), holds the rulings, the verifier
 service's duties for the design (§19: PQP-62, PQP-63, PQP-95) and the vectors. Rule ids and section numbers are the
 design's, unchanged. PQZ ≠ Zether. The verifier service is a side service beside the node, not part of L1
@@ -18,7 +20,18 @@ a side service.
   of it: the overview's PQP-62, PQP-63), both over L0's verify.
 - **Build when:** L0 is merged (owner 2026-12-01, build order (b)).
 
-## 8. The precompile path (SPECIFIED)
+## 8. The precompile path (BUILT: PQP-50, PQP-51; SPECIFIED: PQP-53)
+
+**Built:** PQP-50's ops and pre-checks in `pqz-core/ffi/src/lib.rs` (`verify_input`) over the one dispatch of
+`ffi/src/pool.rs` (test `ffi/tests/pool_precompile.rs`), the same answers from `pqz-offchain` (`ffi/offchain/src/lib.rs`;
+test `offchain/tests/pool.rs`), and the plugin's entry (`pqz-core/nethermind/Nethermind.Pqz/PqzPrecompile.cs`).
+PQP-51's ids, digest rows and accept limits in `pqz-core/params/sets/gen_set.py` (test `test_gen_set.py`); op 13 in
+`ffi/src/selftest.rs` (`pool_digest`; a fault is an error, never cached); the schedule check, the start-up refusals
+and the start-up compare in the plugin (`PqzChainSpecEngineParameters.cs`, `PqzPlugin.cs`, `SelfTest.cs`,
+`PqzSetIds.cs`; tests `Nethermind.Pqz.Test/SpecTests.cs`, `PqzPrecompileTests.cs`). **Specified, not built:** a pool
+token's `initialize` compare (PQP-2, L2); the plugin's library pins for this tree (plan Task 28); all of PQP-53: the
+calibration's pool rows and ceilings (plan Task 29), the timing run, which is the owner's (plan Task 30), and the
+priced schedule. Until then no chainspec holds a pool row, so op 13 answers `…00` on a chain (PQP-51).
 
 <a id="PQP-50"></a>**PQP-50 — Ops.** The PQZ precompile gains ops 8 `OP_POOL_NOTE_IN`, 9 `OP_POOL_WITHDRAW` (public and
 step A), 10 `OP_POOL_WITHDRAW_HIDDEN`, 11 `OP_POOL_NOTE_OUT`, 12 `OP_POOL_RAGEQUIT`, 13 `OP_POOL_SELFTEST` and 14
