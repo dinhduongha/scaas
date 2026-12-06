@@ -1,0 +1,481 @@
+// SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
+//! pqz-pool-vectors (pqz-pool L0 Task 18, PQP-119): the pool vector stages written by pqz-core, at this build's set
+//! (pqz-ffi feature `set-<set>`). Stage `notes` writes `<dir>/<set>/notes.json` from the reference hash
+//! (`pqzh_ligero::pool`) and ring (`ring::encrypt`) under fixed test secrets (each the 8 words `expand(<name>, 8)` of
+//! its name, `pool::fixture::w8`): the key chain `ask → ak → o → a_k` with two addresses of one key set, precommitments,
+//! leaves (`β` 0 and 1), commitments `c` (tag 11), nullifiers (both modes, two indices, two pools; `LINEAGE` with only
+//! `nk` varied and `CREATOR` with only `ρ` varied, each beside the row recomputed with the original secret: G4, G5,
+//! Codex U-9), R-1's old argument order and R-2's index-shifted `ρ` as negatives, `H_8`, pads and `vMemo` (one `ρ′`,
+//! two nullifiers, two salts), `cw`, `linkCommit`, the roots after the inserts, per `hashMatrix`; and the step-1
+//! ciphertext under the chain's `pk_pool` and a payout ciphertext under fixed test keys (the fixtures' fixed `r`, `e1`,
+//! `e2`). Field words are decimal strings. It reads `derive.json` (clientkeys, Task 17): its `π` and `pk_pool` digest
+//! for the test chain must equal Rust's, else it refuses; `"inputs"` holds the sha256 of `hash-mds.json`,
+//! `hash-p2.json` and `derive.json`. UNAUDITED.
+//!
+//!   pqz-pool-vectors notes [--dir DIR]   write DIR/<set>/notes.json (DIR: ../../smartcontracts/vectors/pqz-pool)
+//!   pqz-pool-vectors --check [--dir DIR] every input's sha256 equal to notes.json's "inputs" (else STALE_INPUT <file>),
+//!                                        then notes.json regenerated in memory, byte for byte; exit 1 on a difference
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::process::ExitCode;
+
+use pqz_stmt::SET;
+use pqzh_ligero::fq::{Fq, Q};
+use pqzh_ligero::merkle::keccak;
+use pqzh_ligero::pool::fixture::{
+    canon, digits_of, leaf, msg, out, small, v16, w8, CHANGE, IDX, N_DEP, SALT, VALUE, W,
+};
+use pqzh_ligero::pool::hash::{self as h, PoolMatrix, Tree, D8};
+use pqzh_ligero::ring::{centre, encrypt, polys, N};
+use sha2::{Digest, Sha256};
+
+const INPUTS: [&str; 3] = ["hash-mds.json", "hash-p2.json", "derive.json"];
+const MATRICES: [(PoolMatrix, &str); 2] = [(PoolMatrix::Mds, "mds"), (PoolMatrix::P2, "p2")];
+const CHAIN: [u8; 32] = [7; 32];
+const TOKEN: [u8; 20] = [0x11; 20];
+/// the second pool: the same chain, another token
+const TOKEN2: [u8; 20] = [0x22; 20];
+const M32: u64 = 0xffff_ffff;
+/// the second memo salt (each word `< q` at every set)
+const SALT2: [u64; 2] = [0x02_4680_acef, 0x01_3579_bdf0];
+
+fn hex(b: &[u8]) -> String {
+    let mut s = String::from("0x");
+    for x in b {
+        s.push_str(&format!("{x:02x}"));
+    }
+    s
+}
+
+fn sha256(b: &[u8]) -> String {
+    hex(&Sha256::digest(b))[2..].to_string()
+}
+
+/// field words as a JSON list of decimal strings
+fn d(x: &[Fq]) -> String {
+    let v: Vec<String> = x.iter().map(|f| format!("\"{}\"", f.0)).collect();
+    format!("[{}]", v.join(","))
+}
+
+fn du(x: &[u64]) -> String {
+    let v: Vec<String> = x.iter().map(|f| format!("\"{f}\"")).collect();
+    format!("[{}]", v.join(","))
+}
+
+/// a coefficient vector's `PqzCt` bytes (8 bytes big-endian each), its keccak256
+fn kk(c: &[u64]) -> String {
+    let b: Vec<u8> = c.iter().flat_map(|x| x.to_be_bytes()).collect();
+    hex(&keccak(&[&b]))
+}
+
+/// `(keccak, first 4, last 4)` of a long coefficient vector
+fn long(c: &[u64]) -> String {
+    format!(
+        "\"keccak\":\"{}\",\"first4\":{},\"last4\":{}",
+        kk(c),
+        du(&c[..4]),
+        du(&c[c.len() - 4..])
+    )
+}
+
+/// the sink key's public seed (PQP-5): keccak256(abi.encode("SCAAS-PQZ-POOL-SINK-V1", chainUid, keccak256(set name)))
+fn sink_seed(chain: &[u8; 32]) -> [u8; 32] {
+    let s = b"SCAAS-PQZ-POOL-SINK-V1";
+    let mut head = [0u8; 32];
+    head[31] = 0x60;
+    let mut len = [0u8; 32];
+    len[24..].copy_from_slice(&(s.len() as u64).to_be_bytes());
+    let mut data = [0u8; 32];
+    data[..s.len()].copy_from_slice(s);
+    keccak(&[&head, chain, &keccak(&[SET.as_bytes()]), &len, &data])
+}
+
+fn obj(fields: &[(&str, String)]) -> String {
+    let v: Vec<String> = fields.iter().map(|(k, x)| format!("\"{k}\":{x}")).collect();
+    format!("{{{}}}", v.join(","))
+}
+
+fn q(s: &str) -> String {
+    format!("\"{s}\"")
+}
+
+fn section(name: &str, rows: &[String]) -> String {
+    format!("  \"{name}\": [\n    {}\n  ]", rows.join(",\n    "))
+}
+
+/// a `"key":"value"` string field of one JSON line
+fn field<'a>(line: &'a str, key: &str) -> Option<&'a str> {
+    let k = format!("\"{key}\":\"");
+    let at = line.find(&k)? + k.len();
+    Some(&line[at..at + line[at..].find('"')?])
+}
+
+/// derive.json's `π` and sink key digest of the test chain equal Rust's
+fn derive_agrees(derive: &str, pi: &h::Dom, key_keccak: &str) -> Result<(), String> {
+    let (c, t) = (hex(&CHAIN), hex(&TOKEN));
+    let pi_line = derive
+        .lines()
+        .find(|l| {
+            field(l, "chainUid") == Some(&c)
+                && field(l, "token") == Some(&t)
+                && l.contains("\"pi\":[")
+        })
+        .ok_or("derive.json: no π row of the test chain")?;
+    if !pi_line.contains(&format!("\"pi\":{}", d(pi))) {
+        return Err("derive.json: π differs from Rust's pool_dom".into());
+    }
+    let sink = derive
+        .lines()
+        .find(|l| field(l, "chainUid") == Some(&c) && l.contains("\"keyKeccak\""))
+        .ok_or("derive.json: no sink row of the test chain")?;
+    if field(sink, "keyKeccak") != Some(key_keccak) {
+        return Err("derive.json: pk_pool differs from Rust's expansion".into());
+    }
+    Ok(())
+}
+
+/// the rows of one matrix
+fn matrix_rows(m: PoolMatrix, name: &str, s: &mut [Vec<String>; 10]) {
+    let mq = q(name);
+    let z6 = [Fq::ZERO; 6];
+    let pi = h::pool_dom(&CHAIN, &TOKEN);
+    let pi2 = h::pool_dom(&CHAIN, &TOKEN2);
+    let (ask, nk, nk2, d1, d2) = (w8("ask"), w8("nk"), w8("nk2"), w8("d_k"), w8("d_k2"));
+    let (rho, rho_b) = (w8("rho"), w8("rho_b"));
+    // the key chain (PQP-11): two addresses of one key set
+    let ak = h::sponge(m, h::TAG_SPEND, &z6, &ask);
+    let o = h::tcompress(m, h::TAG_IVK, &z6, &ak, &nk);
+    let a1 = h::tcompress(m, h::TAG_ADDR, &z6, &o, &d1);
+    let a2 = h::tcompress(m, h::TAG_ADDR, &z6, &o, &d2);
+    s[0].push(obj(&[
+        ("matrix", mq.clone()),
+        ("ask", d(&ask)),
+        ("nk", d(&nk)),
+        ("ak", d(&ak)),
+        ("o", d(&o)),
+        ("d_k", format!("[{},{}]", d(&d1), d(&d2))),
+        ("a_k", format!("[{},{}]", d(&a1), d(&a2))),
+    ]));
+    // precommitment, leaves and commitments, β 0 and 1
+    let label = h::sponge(m, h::TAG_LABEL, &pi, &[Fq(u64::from(N_DEP))]);
+    let p = h::tcompress(m, h::TAG_PRE, &pi, &a1, &rho);
+    let mut leaves = Vec::new();
+    for beta in [0u64, 1] {
+        let lf = leaf(m, &pi, &label, VALUE, beta, &p);
+        let mut bw = [Fq::ZERO; 8];
+        bw[0] = Fq(beta);
+        let c = h::tcompress(m, h::TAG_COMMIT, &pi, &p, &bw);
+        s[1].push(obj(&[
+            ("matrix", mq.clone()),
+            ("pi", d(&pi)),
+            ("a", d(&a1)),
+            ("rho", d(&rho)),
+            ("p", d(&p)),
+            ("depositNo", N_DEP.to_string()),
+            ("label", d(&label)),
+            ("v", q(&VALUE.to_string())),
+            ("beta", beta.to_string()),
+            ("leaf", d(&lf)),
+            ("c", d(&c)),
+        ]));
+        leaves.push(lf);
+    }
+    // nullifiers: both modes, two pools, two indices
+    let lin = |pool: &h::Dom, idx: u32, nk: &D8, rho: &D8| h::nf_lineage(m, pool, idx, nk, rho);
+    let cre =
+        |pool: &h::Dom, idx: u32, rho: &D8| h::sponge(m, h::TAG_NF, &h::nf_dom(pool, idx), rho);
+    for (pn, pool) in [(0, &pi), (1, &pi2)] {
+        for idx in [IDX, IDX + 1] {
+            s[2].push(obj(&[
+                ("matrix", mq.clone()),
+                ("pool", pn.to_string()),
+                ("pi", d(pool)),
+                ("idx", idx.to_string()),
+                ("rho", d(&rho)),
+                ("nk", d(&nk)),
+                ("lineage", d(&lin(pool, idx, &nk, &rho))),
+                ("creator", d(&cre(pool, idx, &rho))),
+            ]));
+        }
+    }
+    // G4 / G5: one secret varied, pool and index fixed, beside the original recomputed (the equality control)
+    let (nf, nf_c) = (lin(&pi, IDX, &nk, &rho), cre(&pi, IDX, &rho));
+    let (nf_nk2, nf_rho_b) = (lin(&pi, IDX, &nk2, &rho), cre(&pi, IDX, &rho_b));
+    assert!(
+        nf_nk2 != nf && nf_rho_b != nf_c,
+        "a varied secret moves the nullifier"
+    );
+    s[3].push(obj(&[
+        ("matrix", mq.clone()),
+        ("mode", q("LINEAGE")),
+        ("varied", q("nk")),
+        ("idx", IDX.to_string()),
+        ("rho", d(&rho)),
+        ("nk", d(&nk2)),
+        ("nf", d(&nf_nk2)),
+        ("controlNk", d(&nk)),
+        ("control", d(&lin(&pi, IDX, &nk, &rho))),
+    ]));
+    s[3].push(obj(&[
+        ("matrix", mq.clone()),
+        ("mode", q("CREATOR")),
+        ("varied", q("rho")),
+        ("idx", IDX.to_string()),
+        ("rho", d(&rho_b)),
+        ("nf", d(&nf_rho_b)),
+        ("controlRho", d(&rho)),
+        ("control", d(&cre(&pi, IDX, &rho))),
+    ]));
+    // R-1: the old argument order C_10(nk, ρ), the shift on the payer's ρ, differs from the row's
+    let old =
+        |idx: u32, rho: &D8| h::tcompress(m, h::TAG_NF_LINEAGE, &h::nf_dom(&pi, idx), &nk, rho);
+    assert!(old(IDX, &rho) != nf);
+    s[4].push(obj(&[
+        ("matrix", mq.clone()),
+        ("case", q("R-1 old order C_10(nk, rho)")),
+        ("idx", IDX.to_string()),
+        ("nf", d(&nf)),
+        ("nfOldOrder", d(&old(IDX, &rho))),
+    ]));
+    // R-2: ρ's capacity-aligned word 2 shifted by the index difference: one nullifier under the old order, two now
+    let mut rho_s = rho;
+    rho_s[2] = Fq((rho[2].0 + Q - 1) % Q);
+    let (n1, n2) = (lin(&pi, IDX, &nk, &rho), lin(&pi, IDX + 1, &nk, &rho_s));
+    assert!(
+        n1 != n2 && old(IDX, &rho) == old(IDX + 1, &rho_s),
+        "R-2's pair"
+    );
+    s[4].push(obj(&[
+        ("matrix", mq.clone()),
+        ("case", q("R-2 rho word 2 shifted by idx - idx2")),
+        ("idx", IDX.to_string()),
+        ("rho", d(&rho)),
+        ("idx2", (IDX + 1).to_string()),
+        ("rho2", d(&rho_s)),
+        ("nf", d(&n1)),
+        ("nf2", d(&n2)),
+        ("oldOrderEqual", d(&old(IDX, &rho))),
+    ]));
+    // H_8: under π, and under π + salt (a passed change)
+    let rho_n = h::sponge(m, h::TAG_RHO_NEXT, &pi, &rho);
+    let rho_ns = h::sponge(m, h::TAG_RHO_NEXT, &h::pad_dom(&pi, SALT.map(Fq)), &rho);
+    s[5].push(obj(&[
+        ("matrix", mq.clone()),
+        ("rho", d(&rho)),
+        ("rhoNext", d(&rho_n)),
+        ("salt", du(&SALT)),
+        ("rhoNextSalted", d(&rho_ns)),
+    ]));
+    // pads and vMemo: one ρ′, two nullifiers, two salts
+    let nf2 = lin(&pi, IDX + 1, &nk, &rho);
+    for (nfx, salt) in [(&nf, SALT), (&nf2, SALT), (&nf, SALT2)] {
+        let pad = h::tcompress(m, h::TAG_PAD, &h::pad_dom(&pi, salt.map(Fq)), &rho_n, nfx);
+        let memo = [Fq(CHANGE & M32) + pad[0], Fq(CHANGE >> 32) + pad[1]];
+        s[6].push(obj(&[
+            ("matrix", mq.clone()),
+            ("rhoNext", d(&rho_n)),
+            ("nf", d(nfx)),
+            ("salt", du(&salt)),
+            ("pad", d(&pad)),
+            ("change", q(&CHANGE.to_string())),
+            ("vMemo", d(&memo)),
+        ]));
+    }
+    // cw and linkCommit
+    let (rho_w, rho_l) = (w8("rho_w"), w8("rho_l"));
+    let cw = h::sponge(
+        m,
+        h::TAG_CW,
+        &pi,
+        &[&[Fq(W & M32), Fq(W >> 32)][..], &rho_w].concat(),
+    );
+    let mut nw = [Fq::ZERO; 8];
+    nw[0] = Fq(u64::from(N_DEP));
+    let lc = h::tcompress(m, h::TAG_LINK, &pi, &rho_l, &nw);
+    s[7].push(obj(&[
+        ("matrix", mq.clone()),
+        ("w", q(&W.to_string())),
+        ("rhoW", d(&rho_w)),
+        ("cw", d(&cw)),
+        ("depositNo", N_DEP.to_string()),
+        ("rhoL", d(&rho_l)),
+        ("linkCommit", d(&lc)),
+    ]));
+    // the roots after the inserts: the two leaves, then a change leaf to a2 under ρ′
+    leaves.push(leaf(
+        m,
+        &pi,
+        &label,
+        CHANGE,
+        0,
+        &h::tcompress(m, h::TAG_PRE, &pi, &a2, &rho_n),
+    ));
+    let mut t = Tree::new(m);
+    let mut roots = vec![d(&t.root())];
+    for lf in &leaves {
+        t.insert(*lf).expect("room");
+        roots.push(d(&t.root()));
+    }
+    s[8].push(obj(&[
+        ("matrix", mq),
+        (
+            "leaves",
+            format!(
+                "[{}]",
+                leaves.iter().map(|l| d(l)).collect::<Vec<_>>().join(",")
+            ),
+        ),
+        ("roots", format!("[{}]", roots.join(","))),
+    ]));
+}
+
+/// notes.json's text (inputs from `dir`)
+fn notes(dir: &Path) -> Result<String, String> {
+    let read = |f: &str| fs::read(dir.join(f)).map_err(|_| format!("MISSING {f}"));
+    let mut inputs = Vec::new();
+    for f in INPUTS {
+        inputs.push(format!("\"{f}\":\"{}\"", sha256(&read(f)?)));
+    }
+    let derive = String::from_utf8(read("derive.json")?).map_err(|_| "derive.json: not UTF-8")?;
+    // the chain's pk_pool (PQP-5)
+    let seed = sink_seed(&CHAIN);
+    let key: Vec<u64> = h::expand(&seed, N).iter().map(|f| f.0).collect();
+    derive_agrees(&derive, &h::pool_dom(&CHAIN, &TOKEN), &kk(&key))?;
+    let mut s: [Vec<String>; 10] = Default::default();
+    for (m, name) in MATRICES {
+        matrix_rows(m, name, &mut s);
+    }
+    // the step-1 ciphertext: VALUE's digits under pk_pool, the op-8 fixture's r, e1, e2
+    let pk = polys(&key.iter().map(|&c| centre(c)).collect::<Vec<_>>());
+    let (r, e1) = (small(N, 4, 1), small(N, 3, 2));
+    let mut e2 = vec![0i64; 16];
+    e2[3] = 5;
+    e2[9] = -7;
+    let dg = digits_of(VALUE);
+    let (u, vs) = encrypt(
+        &[&pk],
+        &[msg(dg)],
+        &polys(&r),
+        &polys(&e1),
+        std::slice::from_ref(&e2),
+    );
+    s[9].push(obj(&[
+        ("kind", q("step1")),
+        (
+            "key",
+            q("pk_pool of chainUid 0x07..07 (derive.json's sink row)"),
+        ),
+        ("pkSeed", q(&hex(&seed))),
+        ("pk", format!("{{{}}}", long(&key))),
+        ("value", q(&VALUE.to_string())),
+        ("digits", du(&dg)),
+        ("r", q("small(N, 4, 1)")),
+        ("e1", q("small(N, 3, 2)")),
+        ("e2", q("e2[3] = 5, e2[9] = -7, else 0")),
+        ("u", format!("{{{}}}", long(&canon(&u)))),
+        ("v", du(&v16(&vs[0]))),
+    ]));
+    // a payout: W's digits to pk_R and the auditor pk_a under one (r, e1) (op 10's fixture)
+    let (pk_r, pk_a, u, v_r, v_a, _) = out(digits_of(W), true);
+    s[9].push(obj(&[
+        ("kind", q("payout")),
+        ("key", q("pk_R = A s + e, s = small(N, 5, 1), e = small(N, 7, 1); pk_a: small(N, 6, 1), small(N, 9, 1)")),
+        ("pkR", format!("{{{}}}", long(&pk_r))),
+        ("pkA", format!("{{{}}}", long(&pk_a.expect("U1")))),
+        ("value", q(&W.to_string())),
+        ("digits", du(&digits_of(W))),
+        ("r", q("small(N, 4, 1)")),
+        ("e1", q("small(N, 3, 2)")),
+        ("e2", q("e2_R[2] = 9, e2_a[5] = -11, else 0")),
+        ("u", format!("{{{}}}", long(&u))),
+        ("vR", du(&v_r)),
+        ("vA", du(&v_a.expect("U1"))),
+    ]));
+    let names = [
+        "keys",
+        "notes",
+        "nullifiers",
+        "varied",
+        "negatives",
+        "rhoNext",
+        "pads",
+        "cwLink",
+        "roots",
+        "ciphertexts",
+    ];
+    let mut out = vec![
+        "  \"generator\": \"pqz-core/ffi/src/bin/pqz-pool-vectors.rs notes\"".to_string(),
+        "  \"status\": \"UNAUDITED; fixed test secrets: each named secret is expand(<name>, 8), field words decimal\"".into(),
+        format!("  \"inputs\": {{{}}}", inputs.join(",")),
+        format!("  \"set\": \"{SET}\""),
+        format!("  \"q\": \"{Q}\""),
+        format!("  \"chainUid\": \"{}\"", hex(&CHAIN)),
+        format!("  \"tokens\": [\"{}\",\"{}\"]", hex(&TOKEN), hex(&TOKEN2)),
+    ];
+    for (n, rows) in names.iter().zip(&s) {
+        out.push(section(n, rows));
+    }
+    Ok(format!("{{\n{}\n}}\n", out.join(",\n")))
+}
+
+/// the problems of `dir`'s notes.json, [] if none
+fn check(dir: &Path) -> Vec<String> {
+    let Ok(have) = fs::read_to_string(dir.join("notes.json")) else {
+        return vec!["MISSING notes.json".into()];
+    };
+    let mut bad = Vec::new();
+    for f in INPUTS {
+        let want = field(&have, f).unwrap_or("");
+        match fs::read(dir.join(f)) {
+            Ok(b) if sha256(&b) == want => {}
+            _ => bad.push(format!("STALE_INPUT {f}")),
+        }
+    }
+    if !bad.is_empty() {
+        return bad;
+    }
+    match notes(dir) {
+        Ok(s) if s == have => {}
+        Ok(_) => bad.push("notes.json differs".into()),
+        Err(e) => bad.push(e),
+    }
+    bad
+}
+
+fn main() -> ExitCode {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let base = match args.iter().position(|a| a == "--dir") {
+        Some(i) => PathBuf::from(&args[i + 1]),
+        None => Path::new(env!("CARGO_MANIFEST_DIR")).join("../../smartcontracts/vectors/pqz-pool"),
+    };
+    let dir = base.join(SET);
+    match args.first().map(String::as_str) {
+        Some("notes") => match notes(&dir) {
+            Ok(s) => {
+                fs::write(dir.join("notes.json"), s).expect("write notes.json");
+                println!("pqz-pool-vectors notes: wrote {SET}/notes.json");
+                ExitCode::SUCCESS
+            }
+            Err(e) => {
+                println!("pqz-pool-vectors notes: {e}");
+                ExitCode::FAILURE
+            }
+        },
+        Some("--check") => {
+            let bad = check(&dir);
+            if bad.is_empty() {
+                println!(
+                    "pqz-pool-vectors --check: {SET}: notes.json byte-identical, inputs current"
+                );
+                ExitCode::SUCCESS
+            } else {
+                println!("pqz-pool-vectors --check: {SET}: {}", bad.join(", "));
+                ExitCode::FAILURE
+            }
+        }
+        _ => {
+            eprintln!("usage: pqz-pool-vectors notes | --check [--dir DIR]");
+            ExitCode::from(2)
+        }
+    }
+}

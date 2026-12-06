@@ -34,6 +34,12 @@ T5 = (
     " --release --offline -j2 --features set-n2304-kmax4096 pool::"
 )
 
+# Task 18: pqz-core stage notes (R-ffi --test pool_vectors)
+VBIN = "pqz-core/ffi/src/bin/pqz-pool-vectors.rs"
+T18 = (
+    "CARGO_INCREMENTAL=0 CAPPED_MEM=3G scripts/capped cargo test --manifest-path pqz-core/ffi/Cargo.toml --release"
+    " --offline -j2 --no-default-features --features pqzl-rust,set-n2304-kmax4096,prove,test-hooks --test pool_vectors"
+)
 # Task 17: clientkeys stage derive (R-ck)
 CKP = "clients/clientkeys/src/pqz-pool.js"
 CKV = "clients/clientkeys/scripts/pqz-pool-vectors.mjs"
@@ -84,6 +90,14 @@ T6 = (
 TR0 = "python3 -I pqz-core/params/sets/test_gen_set.py 'pool:'"
 
 TASKS = {
+    "18": [
+        (
+            "v-notes-skip-input-hash",
+            [(VBIN, "            Ok(b) if sha256(&b) == want => {}", "            Ok(_) => {}")],
+            T18,
+            "notes_refuse_stale_derive",
+        ),
+    ],
     "17": [
         (
             "ck-dom-mask",

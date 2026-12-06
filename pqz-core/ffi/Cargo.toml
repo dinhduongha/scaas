@@ -126,6 +126,12 @@ name = "pqz-vectors"
 path = "src/bin/pqz-vectors.rs"
 required-features = ["prove", "hazmat"]
 
+# the pool vector stages (pqz-pool L0 Task 18): fixed test secrets and the test-hooks fixtures, a set with PQZH
+[[bin]]
+name = "pqz-pool-vectors"
+path = "src/bin/pqz-pool-vectors.rs"
+required-features = ["prove", "test-hooks", "pqzh"]
+
 [[example]]
 name = "lh2"
 required-features = ["prove"]
@@ -139,6 +145,10 @@ name = "ffi"
 required-features = ["prove", "test-hooks"]
 
 # pqz-pool L0 Task 16: the one pool dispatch, prove and rows
+[[test]]
+name = "pool_vectors"
+required-features = ["prove", "test-hooks", "pqzh"]
+
 [[test]]
 name = "pool"
 required-features = ["prove", "test-hooks"]

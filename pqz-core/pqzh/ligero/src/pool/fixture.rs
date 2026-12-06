@@ -58,24 +58,24 @@ pub fn honest(n: PoolName, f: Flags, m: PoolMatrix) -> Fixture {
     }
 }
 
-fn w8(s: &str) -> D8 {
+pub fn w8(s: &str) -> D8 {
     h::expand(s.as_bytes(), 8).try_into().unwrap()
 }
 
-fn words(x: &D8) -> [u64; 8] {
+pub fn words(x: &D8) -> [u64; 8] {
     x.map(|f| f.0)
 }
 
-fn canon(p: &[Poly]) -> Vec<u64> {
+pub fn canon(p: &[Poly]) -> Vec<u64> {
     p.iter().flatten().map(|&c| Fq::from_i64(c).0).collect()
 }
 
-fn v16(p: &Poly) -> [u64; 16] {
+pub fn v16(p: &Poly) -> [u64; 16] {
     std::array::from_fn(|i| Fq::from_i64(p[i]).0)
 }
 
 /// `n` values, every `step`-th `±x` alternately, the rest 0
-fn small(n: usize, step: usize, x: i64) -> Vec<i64> {
+pub fn small(n: usize, step: usize, x: i64) -> Vec<i64> {
     (0..n)
         .map(|i| match (i % step, i % (2 * step)) {
             (0, 0) => x,
@@ -85,11 +85,11 @@ fn small(n: usize, step: usize, x: i64) -> Vec<i64> {
         .collect()
 }
 
-fn digits_of(v: u64) -> [u64; 16] {
+pub fn digits_of(v: u64) -> [u64; 16] {
     digits(v).map(u64::from)
 }
 
-fn msg(d: [u64; 16]) -> [u8; 16] {
+pub fn msg(d: [u64; 16]) -> [u8; 16] {
     std::array::from_fn(|i| d[i] as u8)
 }
 
@@ -121,7 +121,7 @@ fn header(n: PoolName, f: Flags, m: PoolMatrix) -> Header {
 }
 
 /// a note's leaf `H_1(v_lo, v_hi, β, label, p; π)`
-fn leaf(m: PoolMatrix, pi: &h::Dom, label: &D8, v: u64, beta: u64, p: &D8) -> D8 {
+pub fn leaf(m: PoolMatrix, pi: &h::Dom, label: &D8, v: u64, beta: u64, p: &D8) -> D8 {
     let msg: Vec<Fq> = [Fq(v & M32), Fq(v >> 32), Fq(beta)]
         .into_iter()
         .chain(*label)
@@ -133,7 +133,7 @@ fn leaf(m: PoolMatrix, pi: &h::Dom, label: &D8, v: u64, beta: u64, p: &D8) -> D8
 /// the payout's encryption of `d` to `pk_R` and, `U1`, the auditor with one `(r, e1)`: `(pk_R, pk_a, u, v_R, v_a)` and
 /// the witness
 #[allow(clippy::type_complexity)]
-fn out(
+pub fn out(
     d: [u64; 16],
     u1: bool,
 ) -> (
