@@ -1,0 +1,4 @@
+# 19 mutants at commit c40314614 (name | outcome | test)
+ck-type-sort | killed | node --test test/pqz-pool-typed.test.js
+ck-fold-tag | killed | node --test test/pqz-pool-typed.test.js
+2 mutants, 2 killed, 0 survived (0 killed elsewhere), 0 not loaded
