@@ -1,0 +1,113 @@
+# zether-pool L2 Task 1: size sketch and gas baseline (plan docs/superpowers/plans/2026-12-05-zether-anonymity-l2.md)
+# tree: 51cfcffdc (zether-pool-l2), default set n2304-kmax4096; forge build src --sizes --json; scripts/size_gate.py
+# UNAUDITED. Lines (scripts/size_gate.py T-1): release 35,386, module 35,570, library 35,694, plain 35,286.
+
+## Step 1: today (runtime bytes)
+size gate: 0 error(s), 186 contracts
+contract | form | runtime | to T-1
+ZetherLib | library | 31727 | 3967
+NormalZetherToken | release | 17815 | 17571
+NormalZetherTokenA | module | 24340 | 11230
+NormalZetherTokenP | module | 25419 | 10151
+NormalZetherTokenT | module | 17501 | 18069
+NormalZetherTokenZ | module | 23986 | 11584
+WrappedZetherToken | release | 24073 | 11313
+WrappedZetherTokenA | module | 17421 | 18149
+WrappedZetherTokenP | module | 25966 | 9604
+WrappedZetherTokenT | module | 18882 | 16688
+WrappedZetherTokenZ | module | 30491 | 5079
+WrappedZetherTokenW | module | 27510 | 8060
+NormalZetherRegulatedToken | release | 21754 | 13632
+NormalZetherRegulatedTokenA | module | 25900 | 9670
+NormalZetherRegulatedTokenP | module | 30398 | 5172
+NormalZetherRegulatedTokenT | module | 18897 | 16673
+NormalZetherRegulatedTokenZ | module | 26049 | 9521
+NormalZetherRegulatedTokenR | module | 13701 | 21869
+WrappedZetherRegulatedToken | release | 28326 | 7060
+WrappedZetherRegulatedTokenA | module | 19255 | 16315
+WrappedZetherRegulatedTokenP | module | 30945 | 4625
+WrappedZetherRegulatedTokenT | module | 20375 | 15195
+WrappedZetherRegulatedTokenZ | module | 31167 | 4403
+WrappedZetherRegulatedTokenW | module | 29900 | 5670
+WrappedZetherRegulatedTokenR | module | 13956 | 21614
+
+## Step 2: the spike's two libraries, through their harnesses less the harness shell (same ABI, no library body)
+harness | runtime | shell | library figure | library T-2 33,903 | library T-1 35,694
+PoseidonHarness | 33006 | 252 | 32754 | 1149 left | 2940 left
+VerifierHarness | 11232 | 223 | 11009 | - | 24685 left
+(spec §10 estimated Poseidon at 33 KB: measured 32,754 B, under both library lines)
+
+## Step 3: the sketch (controller call 10), scratch only, not committed
+Every pool entry and view of §5 and ZAP-66 (7 entries, 19 views; poolExclude and poolAssocRoots on kinds 10 / 11
+only) declared with its spec parameters, each forwarding into an empty linked ZetherPoolLib (external library,
+the same arguments, the same returns). Group K rows are `kept` in entries.json, so gen_faces.py emits no code for
+them: the rows were declared by hand. Two placements measured:
+
+(a) in the layer every kind's core inherits (ZetherLayer; the regulated cores for 10 / 11), as K rows are today:
+every body module inherits the core, so each module gains the forwarders too.
+contract                           form       today  sketch  delta    line   left
+NormalZetherToken                  release    17815   30164  12349   35386   5222
+NormalZetherTokenA                 module     24340   36109  11769   35570   -539
+NormalZetherTokenP                 module     25419   37929  12510   35570  -2359
+NormalZetherTokenT                 module     17501   30015  12514   35570   5555
+NormalZetherTokenZ                 module     23986   35581  11595   35570    -11
+WrappedZetherToken                 release    24073   36808  12735   35386  -1422
+WrappedZetherTokenA                module     17421   29886  12465   35570   5684
+WrappedZetherTokenP                module     25966   38476  12510   35570  -2906
+WrappedZetherTokenT                module     18882   31024  12142   35570   4546
+WrappedZetherTokenZ                module     30491   42309  11818   35570  -6739
+WrappedZetherTokenW                module     27510   39488  11978   35570  -3918
+NormalZetherRegulatedToken         release    21754   34433  12679   35386    953
+NormalZetherRegulatedTokenA        module     25900   37998  12098   35570  -2428
+NormalZetherRegulatedTokenP        module     30398   43132  12734   35570  -7562
+NormalZetherRegulatedTokenT        module     18897   31743  12846   35570   3827
+NormalZetherRegulatedTokenZ        module     26049   37958  11909   35570  -2388
+NormalZetherRegulatedTokenR        module     13701   26875  13174   35570   8695
+WrappedZetherRegulatedToken        release    28326   41713  13387   35386  -6327
+WrappedZetherRegulatedTokenA       module     19255   31987  12732   35570   3583
+WrappedZetherRegulatedTokenP       module     30945   43679  12734   35570  -8109
+WrappedZetherRegulatedTokenT       module     20375   32824  12449   35570   2746
+WrappedZetherRegulatedTokenZ       module     31167   43347  12180   35570  -7777
+WrappedZetherRegulatedTokenW       module     29900   42193  12293   35570  -6623
+WrappedZetherRegulatedTokenR       module     13956   27130  13174   35570   8440
+ZetherLib                          library    31727   31727      0   35694   3967
+
+(b) on the four faces only (the generated face contracts; modules unchanged, 20 of 20 equal):
+contract | form | today | sketch | delta | line | left
+NormalZetherToken              release   17815   30164  12349 35386   5222
+WrappedZetherToken             release   24073   36808  12735 35386  -1422
+NormalZetherRegulatedToken     release   21754   34433  12679 35386    953
+WrappedZetherRegulatedToken    release   28326   41713  13387 35386  -6327
+
+## Step 4: gas rows the round moves (today's figures)
+No named creation pin of kinds 2 / 3 / 10 / 11 exists: ZetherDeploy.t.sol checks creation against budgets
+(EIP-7825 cap, the deploy gate), not a pinned figure; the Zether rows that move with bytecode are the SDK table's
+and plus_zero's:
+sdk_gas.json: 628 zether_* rows (each with _regular/_state), e.g.:
+  zether_mtxConfidentialTransferCompact_fresh_normal 2675224
+  zether_mtxConfidentialTransferCompact_fresh_wrapped 2675228
+  zether_mtxConfidentialTransferCompact_fresh_normal_reg 2681522
+  zether_mtxConfidentialTransferCompact_fresh_wrapped_reg 2681530
+  zether_mtxConfidentialTransferCompact_n1_fresh_normal 5610476
+  zether_mtxConfidentialTransferCompact_n16_fresh_normal 49033487
+plus_zero_gas.json: 8 Zether rows:
+  /mtxTransfer_normalZether 83759
+  /mtxTransfer_wrappedZether 83846
+  /transferToUA_normalZether 69321
+  /transferToUA_wrappedZether 69321
+  /transfer_normalZether 46484
+  /transfer_wrappedZether 46506
+  /uaExecuteTransfer_normalZether 139867
+  /uaExecuteTransfer_wrappedZether 139902
+ZetherMulti.t.sol logs its M x mode gas table (not pinned).
+
+## Step 5: stop conditions
+- face or module over its line in the sketch: YES.
+  (a) layer placement: 2 of 4 faces over (WrappedZetherToken -1,422; WrappedZetherRegulatedToken -6,327) and
+      15 of 20 modules over (worst WrappedZetherRegulatedTokenP -8,109); about +11.6 to +13.4 KB on every contract.
+  (b) face-only placement: the same 2 faces over (-1,422 and -6,327), NormalZetherRegulatedToken 953 B left.
+- ZetherLib with less than 2 KB left for Task 2: no (3,967 B left).
+- Poseidon over the library T-1 line: no (32,754 B; 2,940 B left).
+STOP for the owner on the faces (no other grouping tried; the lever is the owner's: docs/research/evm-size-levers.md).
+Tasks 2-12 do not touch the faces (they build the verifier, libraries, statement and tests under test/), so they
+proceed; the stop binds Task 14 onward (the first face rows).
