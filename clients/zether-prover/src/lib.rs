@@ -29,6 +29,7 @@ pub mod elgamal;
 pub mod envelope;
 pub mod keys;
 pub mod nonce;
+pub mod pool;
 pub mod schnorr;
 pub mod state;
 pub mod transcript;

@@ -57,7 +57,8 @@ struct ZetherPoolConfig {
     bool auditorLink;             // false by default (ZAP-40)
     uint8 associationMode;        // 0 ALL (default), 1 CHAIN_DERIVED, 2 NAMED_ASP (ZAP-44)
     bytes32 aspUA;                // NAMED_ASP only, else 0
-    uint8 depositProofSystem;     // 0 CP_PLONK_KZG (default), 1 LEGOGROTH16 (ZAP-29, ZAP-38)
+    uint8 depositProofSystem;     // 0 CP_PLONK_KZG (default; circuit 18), 1 LEGOGROTH16 (circuit 19; PLANNED, refused
+                                  // `DepositProofSystemNotBuilt` until its build round; ZAP-2, ZAP-43)
 }
 ```
 
@@ -111,13 +112,20 @@ support probe starved (`ProbeGasLow`); `DEFAULT` on kinds 10 / 11 (accepted, off
 accepted; `OFF` on a release that does not build the Zether pool (accepted, off); `DEFAULT` with a failed probe call
 (`ProbeGasLow`); `CUSTOM` with the support probe starved (`ProbeGasLow`); `CUSTOM` on a release that does not build the
 Zether pool (`ConfigFieldForOtherKind`); `OFF` written in `pqzPool` on a Zether kind (`ConfigFieldForOtherKind`); `DEFAULT` or `OFF` with one non-zero
-field refused; `mode = 3` refused.
+field refused; `mode = 3` refused; `CUSTOM` with `depositProofSystem = 1` on a release without circuit 19's key refused
+`DepositProofSystemNotBuilt`, nothing deployed, the same config with `depositProofSystem = 0` accepted as its positive
+control; `depositProofSystem = 2` refused `PoolConfigInvalid(7)`.
 **`CUSTOM`** (`mode == 1`, the creator's own fields, with the refusals this rule had for `enabled = true`): `denominations` longer than 8, not strictly increasing, a zero entry, or an entry above
 the token's `maxDecryptableShielded`; `ragequitMode > 1`; `auditorLink` on a token whose `auditorMode` is `NONE`;
 `associationMode > 2`; `CHAIN_DERIVED` on kinds 2 / 3 (they have no freeze to exclude by); `CHAIN_DERIVED` with
 `ragequitMode = LINEAGE` (reported as field 3; owner 2026-12-01, one rule with the PQZ design's PQP-2: the label's
 depositor always has an exit; kinds 10 / 11 take any association mode, ruling 9 as changed 2026-12-01); `aspUA` set without `NAMED_ASP`, or `NAMED_ASP` with `aspUA` zero or not a
-registered UA; `depositProofSystem > 1`. On kinds 10 / 11 the pool requires neither bit 7 `PAUSE` nor bit 5 `FREEZE`
+registered UA; `depositProofSystem > 1`. **A deposit proof system the release does not build fails closed** (owner
+2026-12-06, [ARCH-POS-31](../../decisions.md#ARCH-POS-31)'s Change; ZAP-43): after the field checks above, `depositProofSystem = 1`
+(LegoGroth16) on a release whose pool verifier set carries no key for circuit 19 reverts
+`DepositProofSystemNotBuilt()`, a named error of its own, not `PoolConfigInvalid`: the value is valid and specified, its
+verifier is not built yet. The L0 release is such a release. Only `CUSTOM` reaches the check (`DEFAULT` and `OFF` need
+the field zero), so it changes neither of them. On kinds 10 / 11 the pool requires neither bit 7 `PAUSE` nor bit 5 `FREEZE`
 in the administration word and changes neither bit's meaning (owner 2026-11-30, revised); what a pool token without
 them lacks is stated in ZAP-25. A `CUSTOM` pool needs the release's pool verifiers for every chosen option (ZAP-9);
 the token's verifier-support check covers them, with the pool verifier set's own `isSupportedOnThisChain()` (ZAP-37:
@@ -162,22 +170,24 @@ ordered pages (`poolSpends`, ZAP-66) without naming a nullifier (ZAP-56).
 <a id="ZAP-9"></a>**ZAP-9 — Verifying keys.** The pool verifiers are the release's, one canonical set fixed at deployment
 ([CTR-ZTH-20](../../contracts/zether.md#CTR-ZTH-20)); the creator never names one. One key per circuit variant: the
 withdraw for each `amount (public / hidden) × ragequitMode × (association on / off) × auditorLink` (16 keys), the
-ragequit for each `ragequitMode` (2), the deposit for each `depositProofSystem` (2): 20 keys. The keys live in linked
-key libraries (§17 Q1), grouped so each library stays under the form line: 20 keys of ≈ 2.5–3 KB are ≈ 50–60 KB
-[estimate], so at least two libraries; the build measures them and pins the split with `LinkClosure` pins.
+ragequit for each `ragequitMode` (2), the deposit for each `depositProofSystem` (2): 20 keys specified. **19 are built** (16 withdraw, 2 ragequit, the CP-PLONK
+deposit, circuit 18); circuit 19's key (LegoGroth16) is PLANNED and comes with that option's build round (ZAP-43; owner
+2026-12-06), so the L0 release carries 19 keys and `POOL_KEY_DIGESTS` over `circuitId` 0–18. The keys live in linked
+key libraries (§17 Q1), grouped so each library stays under the form line: 19 keys of ≈ 2.5–3 KB are ≈ 48–57 KB
+[estimate] (20 keys ≈ 50–60 KB), so at least two libraries; the build measures them and pins the split with `LinkClosure` pins.
 **Key binding, per proof system and circuit (spec review A-10; Codex ALL-2).** A release pins each proof system's
-ceremony artefacts: `POOL_TRANSCRIPT_SHA256` (the final transcript of ZAP-41, the source of the 16 withdraw keys, the 2
+ceremony artefacts: `POOL_TRANSCRIPT_SHA256` (the sha256 of the release's final transcript of ZAP-41, `srs/eip4844-2p15.json`, the EIP-4844 2^15 sub-transcript extracted in the pool crate's form, not of the published `transcript.json`; the source of the 16 withdraw keys, the 2
 ragequit keys, the CP-PLONK deposit key and the CP bases) and, for the LegoGroth16 option, `LEGO_PHASE1_SHA256` (ZAP-43's
 extended phase 1) and `LEGO_PHASE2_SHA256` (the deposit circuit's final phase-2 transcript, its whole contribution
-chain); and, per circuit, the generated key: `POOL_KEY_DIGESTS[circuitId]`, the sha256 of the key's canonical bytes
-with its commitment bases where it has them, one entry for each of the 20 keys. Each key library reports `(circuitId,
+chain), both PLANNED and pinned first by the release that builds circuit 19; and, per circuit, the generated key: `POOL_KEY_DIGESTS[circuitId]`, the sha256 of the key's canonical bytes
+with its commitment bases where it has them, one entry for each key the release carries (19 until circuit 19 is built, then 20). Each key library reports `(circuitId,
 keyDigest)` per key; the deploy script and the token's `initialize` refuse a library whose digest is not the release's
 for that circuit (`PoolKeyDigest`). The digest is the library's own report, so this is a guard against accident; the
 binding check, that each pinned digest comes from its proof system's pinned artefacts and the circuit, is the CI
 generator of ZAP-42 (3) and ZAP-43. **Circuit ids and the digest preimage** (Codex RR-9; byte names of ZAP-70).
 `circuitId` is a `u8`: a withdraw `8·hidden + 4·ragequitMode + 2·association + auditorLink` (0–15; `hidden` 1 for the
 hidden-amount variant, `association` 1 under `CHAIN_DERIVED` or `NAMED_ASP`), a ragequit `16 + ragequitMode` (16, 17),
-a deposit `18 + depositProofSystem` (18 CP-PLONK, 19 LegoGroth16). `POOL_KEY_DIGESTS[circuitId] = sha256(preimage)`,
+a deposit `18 + depositProofSystem` (18 CP-PLONK, 19 LegoGroth16, PLANNED). `POOL_KEY_DIGESTS[circuitId] = sha256(preimage)`,
 one versioned preimage per proof system, every point in its EVM form (`G1`, 128 B; a G2 point 256 B in EIP-2537's
 encoding, ZAP-36), never compressed, every scalar `Fr32be`, every list preceded by `u32be(length)`. PLONK:
 `"SCAAS-ZETHER-POOL-KEY-PLONK-V1" ‖ u8(circuitId) ‖ u64be(domain size) ‖ u64be(public input count) ‖` the sigma
@@ -292,7 +302,7 @@ function mtxPoolDepositHidden(
     bytes calldata transferProof,       // Zether's transfer proof (CTR-ZTH-18), under the pool's opTag (ZAP-15 (7))
     bytes32 leaf,                       // cm (ZAP-28)
     ZetherPoolSigma calldata sigma,     // the Σ link (ZAP-39)
-    bytes calldata depositProof,        // CP-PLONK or LegoGroth16, by the token's option
+    bytes calldata depositProof,        // CP-PLONK, or LegoGroth16 once built (ZAP-43), by the token's option
     ZetherPoolDelivery calldata delivery, // empty for a self-deposit
     uint64 validUntilBlock,
     IUARegistry.UASig calldata auth     // the depositor Zether UA's Schnorr
@@ -740,7 +750,7 @@ ZAP-70: PLONK 1,984 B + 32 B per committed value, LegoGroth16 512 B; any other l
 | 9, 11, 13, 15 | hidden withdraw, auditor link | `w`, `label` (`cCpW`, `link.cCp`) | 2,048 B |
 | 16, 17 | ragequit | none | 1,984 B |
 | 18 | deposit, CP-PLONK | `v` (`sigma.cCp`) | 2,016 B |
-| 19 | deposit, LegoGroth16 | none in the proof (`D = sigma.cCp`, ZAP-70) | 512 B |
+| 19 | deposit, LegoGroth16 (PLANNED, ZAP-43) | none in the proof (`D = sigma.cCp`, ZAP-70) | 512 B |
 
 **One column's verify work** (ZAP-38) [estimate]: one more point in the opening's G1MSM (at most EIP-2537's 12,000 per
 point before its discount), the 32 B evaluation `π_k(ζ)` (its calldata and absorb), and two field operations (`π_k(ζ)`
@@ -781,7 +791,7 @@ deposit. **Every verdict is provisional** until the build measures the integrate
 | Entry | Regular | State | Regular + state | Verdict (steady; first insert where it moves it) |
 |---|---|---|---|---|
 | Hidden deposit, CP-PLONK, `ALL`, self (`circuitId` 18, 2,016 B, one column) | transfer 3.98 + Schnorr ≈ 0.15 + verify 0.49 [measured, 1,984 B form] + the `v` column ≈ 0.01 + Σ ≈ 0.08 + opening PoK ≈ 0.06 + insert 2.69 + record and label slot ≈ 0.06 ≈ **7.52 M** | leaf + record + label ≈ 0.49 + `R` ≈ 2.1 ≈ **2.6 M** | ≈ 10.1 M | fits 2^24; block ≥ 10.1 M; the token's first deposit ≈ 13.5 M |
-| … LegoGroth16 (`circuitId` 19, 512 B, no column) | ≈ 7.27 M | as above | ≈ 9.9 M | as above, first ≈ 13.3 M |
+| … LegoGroth16 (`circuitId` 19, 512 B, no column; PLANNED, ZAP-43) | ≈ 7.27 M | as above | ≈ 9.9 M | as above, first ≈ 13.3 M |
 | … `CHAIN_DERIVED` (association insert) | ≈ 10.21 M | ≈ 2.7 M | ≈ 12.91 M | fits 2^24; block ≥ 12.9 M; the token's first deposit ≈ 19.7 M |
 | … with a delivery record | + ≈ 0.07 M (calldata, SSTORE2 create) | + ≈ 2.69 M (2.77 M `CREATOR`; payload and the record's slot) | | |
 | Largest deposit: `CHAIN_DERIVED`, delivery, BUNDLE | ≈ 10.31 M | ≈ 5.4 M | ≈ 15.71 M (filling ≈ 16.0 M) | fits 2^24; ≈ 16 M; as the token's first deposit ≈ 22.56 M (itemized below the table) |
@@ -826,7 +836,7 @@ where needed (≈ −0.33 M per insert, A-4), Poseidon's optimized partial round
 (ZAP-7 already), a root mapping beside the ring (≈ −63 k). **Prover figures the build measures** (none exists yet; no
 wall-clock figure is taken beside other heavy work, and timing runs need the owner's go): proving time and peak memory
 at domains 2^9 (deposit) and 2^14 (every withdraw variant with the key chain of ZAP-28, ZAP-34) on desktop, wasm32 and a mobile target, and the wallet's
-reference-string download (the final transcript of ZAP-41, ≈ 1.6 MB, checked against `POOL_TRANSCRIPT_SHA256`; the
+reference-string download (the final transcript of ZAP-41, `srs/eip4844-2p15.json`, 3,552,323 bytes, checked against `POOL_TRANSCRIPT_SHA256`; the
 powers derived from it, no second pin, controller call 67); ZAP-60's ceiling takes them.
 
 ## 13. The payment KEM record and the delivery record (part of §13; SPECIFIED)
