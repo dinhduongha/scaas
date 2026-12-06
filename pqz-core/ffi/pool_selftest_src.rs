@@ -54,6 +54,14 @@ pub fn pool_sources(dir: &std::path::Path) -> Result<Vec<PoolSource>, String> {
         if !meta.file_type().is_file() {
             return Err(format!("{pf}: not a regular file"));
         }
+        // L0+L1 review cx E-5: every component, not only the last: the file's canonical path is under the directory's
+        // (a linked `proofs` resolves elsewhere)
+        let canon = |p: &std::path::Path| {
+            std::fs::canonicalize(p).map_err(|e| format!("{}: {e}", p.display()))
+        };
+        if !canon(&dir.join(&pf))?.starts_with(canon(dir)?) {
+            return Err(format!("{pf}: resolves outside the vectors directory"));
+        }
         let stmt = unhex(&field(line, "stmt").ok_or("a source row without stmt")?)?;
         let pj = std::fs::read_to_string(dir.join(&pf)).map_err(|e| format!("{pf}: {e}"))?;
         let k = "\"proof\": \"";

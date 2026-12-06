@@ -639,28 +639,39 @@ fn pool_selftest_paths_and_hex_refused() {
     let first = j.lines().find(|l| l.contains("\"matrix\":")).unwrap();
     let (pf, st) = (pool_field(first, "proofFile"), pool_field(first, "stmt"));
     let t = std::env::temp_dir().join(format!("pqz-pool-paths-{}", std::process::id()));
-    let load = |text: &str, link: bool| {
+    // L0+L1 review cx E-5: a linked parent (`proofs` a symlink to a directory outside `t`, the files regular there)
+    let out = std::env::temp_dir().join(format!("pqz-pool-paths-out-{}", std::process::id()));
+    // link: 0 none, 1 the proof file a symlink, 2 the `proofs` directory a symlink out of `t`
+    let load = |text: &str, link: u8| {
         let _ = std::fs::remove_dir_all(&t);
+        let _ = std::fs::remove_dir_all(&out);
         std::fs::create_dir_all(t.join("proofs")).unwrap();
         for l in j.lines().filter(|l| l.contains("\"proofFile\":\"")) {
             let f = pool_field(l, "proofFile");
             std::fs::copy(pool_dir().join(&f), t.join(&f)).unwrap();
         }
         std::fs::copy(pool_dir().join(&pf), t.join("other.bin.json")).unwrap();
-        if link {
+        if link == 1 {
             std::fs::remove_file(t.join(&pf)).unwrap();
             std::os::unix::fs::symlink(t.join("other.bin.json"), t.join(&pf)).unwrap();
+        }
+        if link == 2 {
+            std::fs::create_dir_all(&out).unwrap();
+            std::fs::rename(t.join("proofs"), out.join("proofs")).unwrap();
+            std::os::unix::fs::symlink(out.join("proofs"), t.join("proofs")).unwrap();
         }
         std::fs::write(t.join("selftest.json"), j.replacen(first, text, 1)).unwrap();
         std::panic::catch_unwind(|| pool_src::pool_sources(&t)).map_err(|_| "a panic")
     };
     let row = |from: &str, to: &str| first.replace(from, to);
-    let control = load(first, false);
-    let escape = load(&row(&pf, "proofs/../other.bin.json"), false);
-    let link = load(first, true);
-    let odd = load(&row(&st, &st[..st.len() - 1]), false);
-    let plus = load(&row(&st, &format!("0x+f{}", &st[4..])), false);
+    let control = load(first, 0);
+    let escape = load(&row(&pf, "proofs/../other.bin.json"), 0);
+    let link = load(first, 1);
+    let parent = load(first, 2);
+    let odd = load(&row(&st, &st[..st.len() - 1]), 0);
+    let plus = load(&row(&st, &format!("0x+f{}", &st[4..])), 0);
     let _ = std::fs::remove_dir_all(&t);
+    let _ = std::fs::remove_dir_all(&out);
     assert!(
         matches!(control, Ok(Ok(_))),
         "the control: {:?}",
@@ -669,6 +680,7 @@ fn pool_selftest_paths_and_hex_refused() {
     for (what, r) in [
         ("a path out of proofs/", escape),
         ("a symlink", link),
+        ("a linked proofs directory", parent),
         ("odd hex", odd),
         ("+f", plus),
     ] {
