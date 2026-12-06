@@ -119,7 +119,53 @@ T6 = (
 # Task R0: the set generator's pool controls (controller call 28)
 TR0 = "python3 -I pqz-core/params/sets/test_gen_set.py 'pool:'"
 
+TGS = "pqz-core/params/sets/test_gen_set.py"
+TGS_RUN = "python3 -I pqz-core/params/sets/test_gen_set.py"
+TJS = "cd clients/clientkeys && node --test test/pqz-pool.test.js"
+
 TASKS = {
+    # L0 review fixes (scratchpad STATUS.md): rv-ci the test_gen_set CI control (CI run 47623108083, Codex V-2)
+    "rv-ci": [
+        (
+            "tgs-no-pool-selftest-copy",
+            [(TGS, "    paths |= {g.pool_selftest_file(s) for s in g.sets()}\n", "")],
+            TGS_RUN + " 'untouched copy: gen_set'",
+            "BAD  untouched copy",
+        ),
+        (
+            "gs-ids-mismatch-silent",
+            [(GS, '        return stale("a pool self-test of other pool ids (PQP-51)")', "        return d")],
+            "python3 -I pqz-core/params/sets/gen_set.py n2304-kmax4096 --check",
+            "a preimage with another pool id not stale",
+        ),
+    ],
+    # group 11: the JS hash's input shapes and values (Codex C-9 / X-3 / V-7, E-11; Fable C-2)
+    "rv11": [
+        (
+            "ck-sponge-any-length",
+            [(CKP, '    if (m.length < 1 || m.length > 19) throw new RangeError("pqz-pool: sponge message: 1 to 19 words");\n', "")],
+            TJS,
+            "an empty message",
+        ),
+        (
+            "ck-word-reduced",
+            [(CKP, "      if (w < 0n || w >= q) throw", "      if (false) throw")],
+            TJS,
+            "sponge ",
+        ),
+        (
+            "ck-q-unbounded",
+            [(CKP, '  if (q < 2n || q >= 1n << 64n) throw new RangeError("pqz-pool: q outside [2, 2^64)");\n', "")],
+            TJS,
+            "q = 0",
+        ),
+        (
+            "ck-depth-any",
+            [(CKP, "  if (kat.tree?.depth !== DEPTH) throw", "  if (false) throw")],
+            TJS,
+            "depth 33",
+        ),
+    ],
     "20": [
         (
             "v-select-c1-ragequit",
