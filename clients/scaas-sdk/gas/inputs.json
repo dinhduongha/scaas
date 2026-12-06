@@ -833,7 +833,7 @@
       "line": [
         [
           2,
-          384774,
+          385327,
           8131950,
           "rekey 2 members, plain, first epoch list entry"
         ],
@@ -859,7 +859,7 @@
         ],
         [
           2,
-          403229,
+          403783,
           8034030,
           "rekey dropping the removed member, 2 left"
         ]

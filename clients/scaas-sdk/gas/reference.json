@@ -6392,7 +6392,7 @@
       "kind": "app_3",
       "fresh": false,
       "gas": 2507000,
-      "measured": 2506250,
+      "measured": 2506803,
       "source": "clients/scaas-sdk/gas/inputs.json#derived.app_3:rekey (smartcontracts/evm/test/pqchat/PqChatGas.t.sol)",
       "item": "members",
       "per_item": {
@@ -6403,8 +6403,8 @@
         "measured_max": 64
       },
       "regular": {
-        "gas": 146000,
-        "measured": 145555,
+        "gas": 147000,
+        "measured": 146109,
         "source": "clients/scaas-sdk/gas/inputs.json#derived.app_3:rekey (smartcontracts/evm/test/pqchat/PqChatGas.t.sol)"
       },
       "item_also": "wraps",

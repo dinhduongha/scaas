@@ -511,7 +511,8 @@ mod vectors {
             .filter(|n| **n != "PURPOSE_PQCHAT")
             .map(|n| tag(n))
             .collect();
-        assert_eq!(names.len(), 5, "{names:?}");
+        // ZAP-54 (plan 2026-12-05-pqz-anonymity-l2 Task 25a): 5 -> 6, PURPOSE_PAYMENT_KEM
+        assert_eq!(names.len(), 6, "{names:?}");
         let mut ours = scaas_ua::ua_portable::portable_record_purposes().to_vec();
         let mut theirs = contract.clone();
         ours.sort();

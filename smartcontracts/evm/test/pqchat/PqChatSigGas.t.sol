@@ -115,7 +115,8 @@ contract PqChatSigGasTest is PqChatBase {
         // the path-less delta P4 (C24, C41-C44: the session's `pathRefreshBound` and `confirmTag`, 64 B more of record): createSession 392,088 / 8,327,790 -> 396,184 / 8,425,710
         // CTR-CHAT-32 (the linked PqChatLib): rekey regular 392,088 -> 393,605
         // ARCH-POS-33 (the session's `uint16 treeLeaves`, one word more in calldata and the record): createSession 396,184 / 8,425,710 -> 398,232 / 8,474,670
-        _pair(none_, fn, 666, "none, FN-DSA-512", [uint256(398_232), 8_474_670, 393_605, 8_327_790]);
+        // ZAP-54 Task 25a (the registry's reads dearer: its face carries the payment KEM selectors in its dispatch; CI run 47617177121): rekey regular 393,605 -> 394,159
+        _pair(none_, fn, 666, "none, FN-DSA-512", [uint256(398_232), 8_474_670, 394_159, 8_327_790]);
     }
 
     function test_gas_sstore2_fndsa512() public {

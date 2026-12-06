@@ -261,10 +261,19 @@ export const PQZ_VERDICT_TAG = purposeTag("pqz-verdict");
 /** A scoped PQZ key's record (`setPqzScopedKey`, CTR-UA-43, K3-3): its purpose (`UAKinds.PURPOSE_PQZ_SCOPED_KEY`). Not in `PURPOSES`
  *  (the kinds.json purpose table): a portable record purpose only. */
 export const PQZ_SCOPED_KEY_TAG = tagHash("scaas.ua.purpose.pqz-scoped-key.v1");
+/** A payment KEM record or a published payment request (`setPaymentKemKey`, `setPaymentRequest`, ZAP-54 / PQP-80): its purpose
+ *  (`UAKinds.PURPOSE_PAYMENT_KEM`). Not in `PURPOSES` (the kinds.json purpose table): a portable record purpose only. */
+export const PAYMENT_KEM_TAG = tagHash("scaas.ua.purpose.payment-kem.v1");
 /** The portable record purposes a single key signs for the registry's `verifyPop` (`UARegistryCoreLib._portablePurpose`): `pop` v2,
- *  `kem`, `pqz-key`, `pqz-scoped-key`; `pqchat` joins with its round (PLANNED). One list (T21 L03, as ua-rs `portable_record_purposes`):
- *  the signer's role (`pop`, the BLS PoP domain) and the purpose check read it. */
-export const PORTABLE_RECORD_TAGS = Object.freeze([POP_V2_TAG, KEM_TAG, PQZ_KEY_TAG, PQZ_SCOPED_KEY_TAG]);
+ *  `kem`, `pqz-key`, `pqz-scoped-key`, `payment-kem`; `pqchat` joins with its round (PLANNED). One list (T21 L03, as ua-rs
+ *  `portable_record_purposes`): the signer's role (`pop`, the BLS PoP domain) and the purpose check read it. */
+export const PORTABLE_RECORD_TAGS = Object.freeze([
+  POP_V2_TAG,
+  KEM_TAG,
+  PQZ_KEY_TAG,
+  PQZ_SCOPED_KEY_TAG,
+  PAYMENT_KEM_TAG,
+]);
 /** CTR-UA-46: the namespace word of an app's portable purpose (`UAKinds.APP_PURPOSE_NS`); never a purpose itself. */
 export const APP_PURPOSE_NS = tagHash("scaas.ua.purpose.app.v1");
 /** CTR-UA-46: app `appId`'s portable purpose `keccak256(abi.encode(APP_PURPOSE_NS, appId))` (`UAKinds.appPurpose`), the purpose the

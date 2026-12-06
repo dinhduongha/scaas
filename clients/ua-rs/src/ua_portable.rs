@@ -789,15 +789,23 @@ pub fn inner_digest(inner: &[u8; 32], md: &[u8; 32]) -> Result<[u8; 32]> {
 }
 
 /// The portable record purposes a single key signs for the registry's `verifyPop` (`UARegistryCoreLib._portablePurpose`): `pop` v2,
-/// `kem`, `pqz-key`, `pqz-scoped-key` (CTR-UA-43, `setPqzScopedKey`); `pqchat` joins with its round (PLANNED). One list (T21 L03):
+/// `kem`, `pqz-key`, `pqz-scoped-key` (CTR-UA-43, `setPqzScopedKey`), `payment-kem` (ZAP-54); `pqchat` joins with its round
+/// (PLANNED). One list (T21 L03):
 /// the signer's role (`Pop`, the BLS PoP domain), the purpose check and a `UASig`'s empty `keyData` read it.
-pub fn portable_record_purposes() -> [[u8; 32]; 4] {
+pub fn portable_record_purposes() -> [[u8; 32]; 5] {
     [
         pop_v2_tag(),
         purpose_tag("kem").expect("kem"),
         purpose_tag("pqz-key").expect("pqz-key"),
         crate::pqz3k::purpose_pqz_scoped_key(),
+        purpose_payment_kem(),
     ]
+}
+
+/// ZAP-54 / PQP-80: a payment KEM record or a published payment request (`setPaymentKemKey`, `setPaymentRequest`), its purpose
+/// `keccak256("scaas.ua.purpose.payment-kem.v1")` (`UAKinds.PURPOSE_PAYMENT_KEM`); a portable record purpose only.
+pub fn purpose_payment_kem() -> [u8; 32] {
+    keccak256(b"scaas.ua.purpose.payment-kem.v1")
 }
 
 /// CTR-UA-46: the namespace word of an app's portable purpose, `keccak256("scaas.ua.purpose.app.v1")` (`UAKinds.APP_PURPOSE_NS`);
