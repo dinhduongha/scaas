@@ -274,8 +274,9 @@ without the owner's word.**
    (review R2-1): a lane is a copy made without `cache/`, and `--clean` removes the lane's `cache` in the same
    invocation that then runs forge, so no step before `at-set.sh` can put the artifacts there. A1 therefore adds
    one call to `smartcontracts/evm/script/pqz/lanes.sh`, after its clean step and before forge:
-   `script/factory/premove-build.sh "$LE"`, skipped for a scope that does not reach `test/v2` (`sensitive` and
-   `modules` when their lists hold no `test/v2` path, `mutants` unless the mutant's test is the differential one).
+   `script/factory/premove-build.sh "$LE"`, skipped for a scope that does not reach `test/v2`: one rule for every
+   scope, the `mutants` lane included (review R3-1): the build runs whenever the paths the command matches reach
+   `test/v2`, whichever test of that directory is the target.
    The script reads the pre-move sources with `git -C <repository root> show` (a lane is not a checkout) and writes
    into the lane's `cache/test-fixtures/premove/`. Every `contract-evm` cell of CI, G-pqz, the `--clean` runs of
    the round's end and any later branch's set run then have the build without a workflow step; `ci.yml` is edited
@@ -764,6 +765,10 @@ correctly; one P2 and three P3 new, no P0, no P1). Fixed in this revision: R2-1 
 set lane, by a call A1 adds to `script/pqz/lanes.sh`), R2-2 (re-anchoring limited to the two factory sources and
 detected by the test), R2-3 (test 4's three rows written apart), R2-4 (the stand-in's op 6 setter tracked through
 later merges, the kind 5 reserves measured again).
+
+Round 3 (2026-12-06; Fable, R2-1's row; approve, no P0, P1 or P2; one P3). Fixed in this revision: R3-1 (the
+`mutants` lane builds the pre-move factory by the same rule as the other scopes). The review is closed: no P0, P1
+or P2 is open. Plan text only; every line it plans is UNAUDITED until built and covered by an AI audit round.
 
 ## Open points for the owner
 
