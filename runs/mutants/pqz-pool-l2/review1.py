@@ -229,9 +229,16 @@ MUTANTS = [
     ),
     (
         "r32-rpc-gas-text-tagged",
-        [(GUARD, 'if is_payment_row(&w.data) && !r.starts_with("over the 2^24 regular gas") =>', "if is_payment_row(&w.data) =>")],
+        [(GUARD, '\n                && !r.starts_with("over the 2^24 regular gas")', "")],
         node("submit::tests::payment_rows_over_the_lane_cap_are_dead"),
         "payment_rows_over_the_lane_cap_are_dead",
+    ),
+    # fix check R3b-1: `UAKeyNotCached` on a payment write keeps its own name (NODE-JOB-29), never the class rule's tag
+    (
+        "r3b1-key-not-cached-tagged",
+        [(GUARD, '\n                && !r.starts_with("UAKeyNotCached") =>', " =>")],
+        node("submit::tests::payment_rows_key_not_cached_waits_by_its_name"),
+        "payment_rows_key_not_cached_waits_by_its_name",
     ),
     # round 3 fix check N-3: the row gas-measured before the snapshot's revert is checked (its n2304 pin lowered by 1)
     (
