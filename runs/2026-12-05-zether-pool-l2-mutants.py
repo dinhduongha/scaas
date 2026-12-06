@@ -32,6 +32,8 @@ T9 = "test/zether/pool/PoolKeys.t.sol"
 T10 = "test/zether/pool/PoolSigma.t.sol"
 T11 = "test/zether/pool/PoolProbe.t.sol"
 KEYS = "clients/zether-prover/pool/src/keys.rs"
+TREL = "test/zether/pool/PoolRelease.t.sol"
+TLC = "test/v2/LinkClosure.t.sol"
 SETUP = (
     "cd clients/zether-prover/pool && CARGO_INCREMENTAL=0 CAPPED_MEM=3G ../../../scripts/capped cargo test --locked "
     "--offline --release -j2 --features test-hooks --test setup solidity_writer_roundtrip"
@@ -366,6 +368,33 @@ TASKS = {
             [(KEYS, "for r in &rows[*lo as usize..*hi as usize] {", "for r in &rows[*lo as usize..*hi as usize - 1] {")],
             SETUP,
             "solidity_writer_roundtrip",
+        ),
+    ],
+    # Task 9 Step 7: the release set
+    "9rel": [
+        (
+            "rel-digests-off-by-one",
+            [(PV, "d := mload(add(add(t, 32), mul(circuitId, 32)))", "d := mload(add(add(t, 32), mul(add(circuitId, 1), 32)))")],
+            forge(TREL, "test_releaseKeysEqualRows"),
+            "test_releaseKeysEqualRows",
+        ),
+        (
+            "rel-digests-unbounded",
+            [(PV, "if (circuitId >= 19) revert ZetherPoolKeys.NoKey(circuitId);", "")],
+            forge(TREL, "test_releaseKeysEqualRows"),
+            "test_releaseKeysEqualRows",
+        ),
+        (
+            "rel-transcript-zero",
+            [(PV, "return RELEASE_TRANSCRIPT_SHA256;", "return 0;")],
+            forge(TREL, "test_releaseTranscriptAndLabel"),
+            "test_releaseTranscriptAndLabel",
+        ),
+        (
+            "walk-no-key-tag-cut",
+            [("smartcontracts/evm/" + TLC, 'end = _before(c, end, "SCAAS-ZETHER-POOL-KEY-PLONK-V1");', "")],
+            forge(TLC, "test_libraryOpcodes"),
+            "test_libraryOpcodes",
         ),
     ],
 }

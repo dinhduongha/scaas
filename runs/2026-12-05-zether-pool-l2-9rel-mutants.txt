@@ -1,0 +1,6 @@
+# 9rel mutants at commit 646587132 (name | outcome | test)
+rel-digests-off-by-one | killed | ../../scripts/capped forge test --match-path 'test/zether/pool/PoolRelease.t.sol' --match-test 'test_releaseKeysEqualRows'
+rel-digests-unbounded | killed | ../../scripts/capped forge test --match-path 'test/zether/pool/PoolRelease.t.sol' --match-test 'test_releaseKeysEqualRows'
+rel-transcript-zero | killed | ../../scripts/capped forge test --match-path 'test/zether/pool/PoolRelease.t.sol' --match-test 'test_releaseTranscriptAndLabel'
+walk-no-key-tag-cut | killed | ../../scripts/capped forge test --match-path 'test/v2/LinkClosure.t.sol' --match-test 'test_libraryOpcodes'
+4 mutants, 4 killed, 0 survived (0 killed elsewhere), 0 not loaded
