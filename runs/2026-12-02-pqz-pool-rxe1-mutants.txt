@@ -1,0 +1,4 @@
+# rxe1 mutants at commit e8035aae9 (name | outcome | test)
+rx-e1-reserve-4mib | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ${CAPPED:-scripts/capped} cargo test --manifest-path pqz-core/ffi/Cargo.toml --release --offline -j2 --no-default-features --features pqzl-rust,set-n2304-kmax4096,prove,test-hooks --test pool_oom pool_verifier_out_of_memory_is_a_fault
+rx-r4-frame-infallible | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ${CAPPED:-scripts/capped} cargo test --manifest-path pqz-core/ffi/Cargo.toml --release --offline -j2 --no-default-features --features pqzl-rust,set-n2304-kmax4096,prove,test-hooks --test pool_oom pool_digest_fault_not_cached
+2 mutants, 2 killed, 0 survived (0 killed elsewhere), 0 not loaded
