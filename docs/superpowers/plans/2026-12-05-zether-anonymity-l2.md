@@ -92,7 +92,7 @@ entry task names the L0 proof rows it verifies.
   background shell, no `sleep` loop.
 - **No timing and no gas calibration by an agent.** Forge gas under `isolate = true` and receipt gas only; the prover
   figures of ZAP-48 are the owner's run.
-- **Gas pins move only with old → new figures in the commit body.** `size-baseline.json` is a ratchet; a moved row
+- **Gas pins move only with old → new figures in the commit body.** `size-baseline/` is a ratchet; a moved row
   names its reason.
 - **Size: measure, then stop.** The split the owner approved is the overview's §17 Q1: state in the token, the bodies
   in one linked library, Poseidon in a second, the keys in linked key libraries. **Any other split or size lever is
@@ -151,10 +151,10 @@ new in that task's commit, at each set where it moves (review B-4).
 - **G-default** (Tasks 2 and 13, which edit code every Zether token or the factory reaches): every forge directory at
   the default set, one directory per call, then `others sensitive` and `others modules`. It contains G-kinds.
 - **G-size:** `T=$(mktemp -d); ../../scripts/capped forge build src --sizes --json > "$T"/sizes.json; python3
-  ../../scripts/size_gate.py "$T"/sizes.json size-baseline.json`.
+  ../../scripts/size_gate.py "$T"/sizes.json size-baseline`.
 - **G-pool** (the L0 crate, for the two generator extensions): the L0 plan's R-pool and R-pool-lint.
 - **G-ck:** `cd clients/clientkeys && ../../scripts/capped npm test`.
-- **G-node-eq** (every task that moves `selector_audit.json`): the node's equality tests, `cd scaas-node &&
+- **G-node-eq** (every task that moves `selector_audit/`): the node's equality tests, `cd scaas-node &&
   ../scripts/capped cargo test -j 2 --lib -- guard::tests typed::tests`. **G-node** (Tasks 13, 26): `cd scaas-node &&
   ../scripts/capped cargo test && ../scripts/capped cargo clippy --all-targets -- -D warnings` (the whole suite needs
   6 GB, alone).
@@ -165,7 +165,7 @@ new in that task's commit, at each set where it moves (review B-4).
 **What every task that adds an entry or links a library also moves** (controller call 11; a task leaves its gates
 green; reviews B-2, B-3): (a) the entry's `entries.json` rows for its kinds (Part E: all four, `poolExclude` and `poolAssocRoots` kinds 10 and
 11 only), group `K` (controller call 10), and
-the regenerated faces and modules; (b) its `selector_audit.json` row in ZAP-84's class, with the node rows the node's
+the regenerated faces and modules; (b) its `selector_audit/` row in ZAP-84's class, with the node rows the node's
 equality tests read (the `typed.rs` row and its `guard.rs` rule, or the `NOT_ROWS` line with its reason where the test
 takes one; ZAP-84's clarification of 2026-12-06), then G-node-eq; (c) a library linked into a kind for the first time
 joins `Catalogue.closureLibs` and `LinkClosure.t.sol`'s names in that commit. Tasks 26 and 31 keep the both-ways and
@@ -203,13 +203,13 @@ release checks over the whole.
 | `smartcontracts/evm/src/factory/{IFactoryToken,ChainEnvCode}.sol` | `ENV_ZETHER_POOL`, `MAX_DEPS = 5`. `ZetherPoolConfig` and the two pool fields are declared in `IFactoryToken.sol` by Part S (PQZ plan Task 3) and nowhere else | 13 |
 | `smartcontracts/evm/script/modules/{entries.json,gen_faces.py}`, the generated `*ZetherToken*.sol` and `src/regulated/*Zether*` faces and modules | the declared forwarders of kinds 2, 3, 10, 11 | 13–26 |
 | `scaas-node/src/typed.rs`, `clients/ua-rs/src/factory.rs`, `clients/clientkeys/src/factory.js`, `smartcontracts/vectors/factory/create3_kat.json`, `docs/node/job-api.md` | the env cap's copies (the `TokenConfig` encoding is Part S's) | 13 |
-| `scaas-node/src/{typed,guard}.rs` | the node rows each pool `selector_audit.json` row forces (ZAP-84's clarification) | 17–24, 26 |
+| `scaas-node/src/{typed,guard}.rs` | the node rows each pool `selector_audit/` row forces (ZAP-84's clarification) | 17–24, 26 |
 | `smartcontracts/evm/test/governance/GovRouterZetherPool.t.sol` | the token pinned against Part S's router release (no router source here) | 25 |
 | `smartcontracts/evm/test/zether/pool/*.t.sol`, `test/zether/pool/harness/` | the tests; the test-SRS key libraries, the verifier-set twin, the fixture | every task |
 | `smartcontracts/vectors/zether-pool/{typed,create,entries,delivery}.json` | ZAP-79's rows this layer adds | 14, 16, 18–22 |
-| `smartcontracts/evm/test/v2/layout/namespaces.json`, `test/v2/LinkClosure.t.sol`, `test/vectors/selector_audit.json`, `size-baseline.json` | pins, each moved by the task that breaks it (controller call 11) | 4, 9, 14, 17–24, 26 |
+| `smartcontracts/evm/test/v2/layout/namespaces.json`, `test/v2/LinkClosure.t.sol`, `test/vectors/selector_audit/`, `size-baseline/` | pins, each moved by the task that breaks it (controller call 11) | 4, 9, 14, 17–24, 26 |
 | `smartcontracts/evm/script/{DeployBase.sol,KindModules.sol,ZetherE2E.s.sol,verify-blockscout.sh}`, `test/helpers/Catalogue.sol` | deploy, link, the digest refusal, the fit check (`closureLibs` moves at Task 14) | 14, 31 |
-| `smartcontracts/evm/test/gas/SdkGasConfZetherPool.t.sol`, `clients/scaas-sdk/gas/{inputs.json,reference.json}`, `smartcontracts/evm/test/vectors/sdk_gas.json` | the gas rows of ZAP-80 | 32 |
+| `smartcontracts/evm/test/gas/SdkGasConfZetherPool.t.sol`, `clients/scaas-sdk/gas/{inputs.json,reference/}`, `smartcontracts/evm/test/vectors/sdk_gas/` | the gas rows of ZAP-80 | 32 |
 | `docs/contracts/{zether,token-wrappers}.md`, `docs/node/job-api.md`, `docs/decisions.md` | the rules written in, status tags | 33 |
 
 ## Controller calls (the owner may override each)
@@ -262,7 +262,7 @@ release checks over the whole.
     shape on the four faces and their modules. A face over its line with the rows in `K` is a stop: another grouping
     or a new module is a size lever and the owner's.
 11. **Each task moves the pins it breaks** (reviews B-2, B-4; the PQZ plan's controller call 10): `Catalogue.closureLibs`
-    and `LinkClosure`'s names with the first link of a library (Task 14), the `selector_audit.json` row and the node
+    and `LinkClosure`'s names with the first link of a library (Task 14), the `selector_audit/` row and the node
     rows with each entry (Tasks 17–24), every gas pin of an existing suite with the bytecode that moves it, as "Gate
     recipes" lists. No pin waits for a later task.
 12. **Existing suites get the pool off** (review B-6; the PQZ plan's controller call 11): the shared test env of the
@@ -558,10 +558,10 @@ script the task adds under `test/zether/pool/harness/gen_test_keys.py`, with `--
   step):** generate the libraries under `src/` from the release rows, run `zether-pool-setup keys --check` against
   the published EIP-4844 transcript whose hash is `POOL_TRANSCRIPT_SHA256`, verify the 19 release proof rows through
   `ZetherPoolVerifier` (`test_releaseProofRows`, counted, a missing id fails), G-size, and commit `zether-pool L2 T9:
-  release key libraries` with the `size-baseline.json` rows (new). As built: `ZetherPoolVerifier` is the release set
+  release key libraries` with the `size-baseline/` rows (new). As built: `ZetherPoolVerifier` is the release set
   itself (a concrete contract; the test twins override its key views), its `POOL_KEY_DIGESTS` a pinned 19 x 32-byte
   table; the writer emits one file a library (`ZetherPoolKeys.sol`, `ZetherPoolKeysPart0..2.sol`: the link-closure
-  walker reads `out/<name>.sol/<name>.json`); every library fits its form's limits, so no `size-baseline.json` row is
+  walker reads `out/<name>.sol/<name>.json`); every library fits its form's limits, so no `size-baseline/` row is
   needed.
 
 **Closes:** ZAP-9's keys (19: 16 withdraw, 2 ragequit, 1 deposit).
@@ -748,7 +748,7 @@ there), every other entry and view, `mtxPoolSetAspRoot` included (ZAP-26: `NAMED
 the four faces (Codex B-17). It is `nonReentrant`, runs the common checks first (`PoolDisabled`, `Expired`, a withdraw's
 `IAdmin.ChainUidMismatch`), has one test per check in the spec's order (each negative against the accepted call, one
 change, and a two-fault row per neighbouring pair of checks pinning the order), and reads every stored record back
-from state. **In the same commit** (controller call 11, "Gate recipes"): its `selector_audit.json` row in ZAP-84's
+from state. **In the same commit** (controller call 11, "Gate recipes"): its `selector_audit/` row in ZAP-84's
 class with the node rows the equality tests read, and every pin of an existing suite its bytecode moves, old → new.
 **Its Step 4 is always** G-zpool, G-kinds, G-size and, where it added an audit row, G-node-eq. **Its Step 2's red**,
 unless the task names another, is a compile error: the entry or view is not a member of `IZetherPool`. A face or
@@ -1052,7 +1052,7 @@ forwarded Zether selector, the `typed_ops.json` rows of the op. Consumes Task 24
 ### Task 26: The ordered pages, the relay table and the ABI (ZAP-66, ZAP-84)
 
 **Files:** Modify `ZetherPoolLib.sol`, `IZetherPool.sol`, `entries.json` and the faces,
-`test/vectors/selector_audit.json` (no new row: each entry task added its own; this task holds the table test),
+`test/vectors/selector_audit/` (no new row: each entry task added its own; this task holds the table test),
 `scaas-node/src/{typed,guard}.rs` only where the both-ways test still names a gap; Test
 `test/zether/pool/PoolViews.t.sol`, `test/governance/SelectorAudit.t.sol`
 
@@ -1068,7 +1068,7 @@ cCp)` and its `keyEpoch`; `spendCount`; `poolDeposits` is Task 24's), every othe
   `test_pagesInOrder` after a mixed history; `test_pageBound` (`n = 100` served; `n = 101`: `PageTooLarge(101)`, answer 7);
   `test_recoveryNeedsNoKeyedRead` (a reader rebuilds every deposit, spend, memo, credit and link from the pages
   alone); `test_noPoolSelectorOnAllowLists` (`mtxSelectors()` and `_uaAllowed` unchanged from the pre-pool release,
-  R2-X-7); the `selector_audit.json` rows of ZAP-84's table, each class as written.
+  R2-X-7); the `selector_audit/` rows of ZAP-84's table, each class as written.
 - [ ] **Steps 2–4:** red (compile error: `poolSpends` not a member; then `test_everyEntryDeclaredOnItsKinds` red on
   the table), implement, green; G-zpool, G-kinds, G-size on
   all four faces and their modules, and **G-node** in full (review B-3: the node's
@@ -1078,7 +1078,7 @@ cCp)` and its `keyEpoch`; `spendCount`; `poolDeposits` is Task 24's), every othe
   `vw-spends-without-credit` killed by `test_recoveryNeedsNoKeyedRead`; `vw-page-clamped` (`n = 101` served as 100)
   killed by `test_pageBound` (`PageTooLarge(101)`); `sel-pool-entry-on-mtx-list` killed by
   `test_noPoolSelectorOnAllowLists`; `abi-exclude-on-plain-face` (a `poolExclude` row added to `entries.json` for kind 2) killed by
-  `test_plainFaces_haveNoPoolExclude` and the table test; `sel-audit-row-dropped` (one pool row removed from `selector_audit.json`) killed
+  `test_plainFaces_haveNoPoolExclude` and the table test; `sel-audit-row-dropped` (one pool row removed from `selector_audit/`) killed
   by `SelectorAudit.t.sol` and by the node's equality test.
 - [ ] **Step 6: Commit** `zether-pool L2 T26: pool views, ordered pages, relay classes`.
 
@@ -1127,7 +1127,7 @@ The three numbers are kept so that later tasks and other plans keep theirs.
   this branch.
 - [ ] **Step 2:** on this branch run the registry's payment KEM tests of that task unchanged (`test/ua/**`), family 1
   rows included: green. `PoolFixture`'s registry answers `paymentKemFamilies()` with bit 1 set. The family-1 gas
-  rows of `setPaymentKemKey` and `setPaymentRequest` are required by name in `sdk_gas.json` and `reference.json`
+  rows of `setPaymentKemKey` and `setPaymentRequest` are required by name in `sdk_gas/` and `gas/reference/`
   (PQZ plan Task 25's gas tests; Codex X-13): absent = stop.
 - [ ] **Step 3:** red or absent: **stop and report**; this plan builds no part of the record. Green: write the
   commit and the counts into the record. No commit of source.
@@ -1151,7 +1151,7 @@ the fifth env dependency; the new transfer verifier and `ZetherLib` release.
 - [ ] **Step 1: tests:** the deploy refuses a key library whose digest is not the release's (`PoolKeyDigest`, a
   whole test-key set caught by the script's release pins); every library's `LinkClosure` pin; the deploy's fit check
   (the token's creation and the largest entry against the chain's limits by regular ≤ 2^24 and regular + state ≤
-  block; it reads the rows of `sdk_gas.json` by name and is tested here against a fixture table, one row that fits
+  block; it reads the rows of `sdk_gas/` by name and is tested here against a fixture table, one row that fits
   and one that does not, since the measured rows are Task 32's, which runs after; Codex B-21; a release that does
   not fit is refused by name before sending); every deployed
   contract and library in the Blockscout-verify list; `mtxSelectors()` and `_uaAllowed` of the deployed release
@@ -1174,7 +1174,7 @@ the fifth env dependency; the new transfer verifier and `ZetherLib` release.
 
 **Files:** Create `test/gas/SdkGasConfZetherPool.t.sol`; Modify `test/gas/SdkGasRouter.t.sol` (the `mtxZetherPoolExclude` row re-measured on the real
 token); Modify `clients/scaas-sdk/gas/inputs.json`, regenerate
-`clients/scaas-sdk/gas/reference.json` and `test/vectors/sdk_gas.json`; Create
+`clients/scaas-sdk/gas/reference/` and `test/vectors/sdk_gas/`; Create
 `runs/2026-12-05-zether-pool-l2-gas.txt`
 
 - [ ] **Step 1:** one measured row, regular and state apart, per entry and per variant of ZAP-80's table, and the
@@ -1184,7 +1184,7 @@ token); Modify `clients/scaas-sdk/gas/inputs.json`, regenerate
   measured that op where no Zether token existed, over a stub target (its row is "router and stub target"), so
   this step measures it through the merged router into this layer's `poolExclude` on a `CHAIN_DERIVED` token with a
   populated association tree, per holder key class, and **replaces the stub row**: the forge gas pin and the
-  `reference.json` / `sdk_gas.json` rows of the op, old (the stub figure) → new, in the commit body. Test
+  `gas/reference/` / `sdk_gas/` rows of the op, old (the stub figure) → new, in the commit body. Test
   `test_gas_relayedZetherPoolExclude_realToken` asserts that the measured call ran the exclusion (the label's record
   says `excluded`, `assocEpoch + 1`) and that the pinned figure is above the direct `poolExclude` row. The family-1
   payment KEM record's row is Part S's (PQZ plan Task 25): read from the gas files, not measured again.
