@@ -25,7 +25,7 @@ int LLVMFuzzerInitialize(int *argc, char ***argv) {
 }
 
 int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size) {
-    uint8_t *in = malloc(size + 1), o1[32], o2[32];
+    uint8_t *in = malloc(size + 1), o1[32] = {0}, o2[32] = {0};
     if (in == NULL)
         abort();
     in[0] = POOL_OP;

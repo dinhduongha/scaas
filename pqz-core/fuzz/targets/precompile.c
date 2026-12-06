@@ -16,7 +16,7 @@ int LLVMFuzzerInitialize(int *argc, char ***argv) {
 }
 
 int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size) {
-    uint8_t o1[32], o2[32];
+    uint8_t o1[32] = {0}, o2[32] = {0};
     const int r1 = pqz_precompile(data, size, o1, sizeof o1), r2 = pqz_precompile(data, size, o2, sizeof o2);
     pqz_fuzz_check(data, size, r1, o1, r2, o2);
     return 0;

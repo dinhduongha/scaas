@@ -19,7 +19,9 @@ The pool (pqz-pool L1 Task 25; smartcontracts/vectors/pqz-pool/<set>/, absent at
 <out>/pool_honest.bin, every stored positive of stmts.json (op, stmt, its proof file's proof) as be32(len) || input
 records (empty without a pool); <out>/seeds/pool_op<op>/ for op 8..14, without the op byte (the target adds it): the
 op's positives, its forced.json rows and every negatives.json row whose input (rebuilt from its edits, its inputBytes
-and inputSha3 checked) has that op byte; pool_op13: the exact input `00000000` and two neighbours.
+and inputSha3 checked) has that op byte; pool_op13: the exact input `00000000` and two neighbours, at every set;
+seeds/offchain/pool-*: every one of those pool inputs; seeds/precompile/pool-*: the rows whose op byte is outside
+8 ... 14 (L0+L1 review cx L-11).
 """
 
 import hashlib
@@ -131,7 +133,7 @@ def pin(op, s, p):
     return bytes([op]) + len(s).to_bytes(4, "big") + s + p
 
 
-ppos, pseeds = [], {op: [] for op in range(8, 15)}
+ppos, pall, pseeds = [], [], {op: [] for op in range(8, 15)}
 if os.path.exists(os.path.join(PD, "stmts.json")):
     pos = {}
     for r in pool_json("stmts.json")["rows"]:
@@ -165,10 +167,17 @@ if os.path.exists(os.path.join(PD, "stmts.json")):
         if len(b) != r["inputBytes"] or "0x" + hashlib.sha3_256(b).hexdigest() != r["inputSha3"]:
             raise ValueError(f"pool row {r['name']}: input differs from its inputBytes / inputSha3")
         pneg.append(b)
-    for b in ppos + pf + pneg:
+    pall = ppos + pf + pneg
+    for b in pall:
         if b[0] in pseeds:
             pseeds[b[0]].append(b[1:])
-    pseeds[13] += [bytes(4), bytes(5), bytes(3) + b"\x01"]
+# op 13's exact input and two neighbours at every set: without a pool op 13 is a miss (L0+L1 review cx L-11)
+pseeds[13] += [bytes(4), bytes(5), bytes(3) + b"\x01"]
+# every pool input to the off-chain entry, and a row whose op edit leaves 8 ... 14 to the precompile target (cx L-11)
+for t, seeds in (("offchain", pall), ("precompile", [b for b in pall if b[0] not in pseeds])):
+    for i, b in enumerate(seeds):
+        with open(os.path.join(out, "seeds", t, f"pool-{i:03}"), "wb") as f:
+            f.write(b)
 with open(os.path.join(out, "pool_honest.bin"), "wb") as f:
     for b in ppos:
         f.write(len(b).to_bytes(4, "big") + b)
