@@ -296,10 +296,33 @@ fn spend(n: PoolName, f: Flags, m: PoolMatrix) -> Fixture {
     }
 }
 
-/// op 8: a `β = 0` deposit of `VALUE`, its digits encrypted to `pk_pool`
+/// the sink key's public seed (PQP-5): keccak256(abi.encode("SCAAS-PQZ-POOL-SINK-V1", chainUid, keccak256(set name)))
+pub fn sink_seed(chain_uid: &[u8; 32]) -> [u8; 32] {
+    let s = b"SCAAS-PQZ-POOL-SINK-V1";
+    let mut head = [0u8; 32];
+    head[31] = 0x60;
+    let mut len = [0u8; 32];
+    len[24..].copy_from_slice(&(s.len() as u64).to_be_bytes());
+    let mut data = [0u8; 32];
+    data[..s.len()].copy_from_slice(s);
+    let set = crate::merkle::keccak(&[crate::set::NAME.as_bytes()]);
+    crate::merkle::keccak(&[&head, chain_uid, &set, &len, &data])
+}
+
+/// `pk_pool` of `chain_uid` (PQP-5): `expand(sink_seed, N)`, the coefficients centred
+pub fn sink_key(chain_uid: &[u8; 32]) -> Vec<Poly> {
+    let c: Vec<i64> = h::expand(&sink_seed(chain_uid), N)
+        .iter()
+        .map(|f| crate::ring::centre(f.0))
+        .collect();
+    polys(&c)
+}
+
+/// op 8: a `β = 0` deposit of `VALUE`, its digits encrypted to the test chain's `pk_pool` (PQP-5's sink key; L0
+/// review group 10: the step-1 ciphertext of notes.json, never a key of known short vectors)
 fn note_in(f: Flags, m: PoolMatrix) -> Fixture {
     let pi = pi();
-    let pk = keypair(&polys(&small(N, 5, 1)), &polys(&small(N, 7, 1)));
+    let pk = sink_key(&[7; 32]);
     let (r, e1) = (small(N, 4, 1), small(N, 3, 2));
     let mut e2 = vec![0i64; 16];
     e2[3] = 5;

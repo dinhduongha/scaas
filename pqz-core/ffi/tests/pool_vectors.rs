@@ -601,3 +601,55 @@ fn step1_rows() {
     assert_eq!(txs.len(), pqz_stmt_of(&split, "TRANSFER-SPLIT").len());
     assert_eq!((&h[..32], &h[64..]), (&tx[..32], &tx[64..]));
 }
+
+/// L0 review group 10 (Codex C-5, V-3; PQP-5, PQP-119): every positive op-8 statement carries the chain's sink key
+/// `pk_pool` (derive.json's sink row, notes.json's step-1 row) and the step-1 ciphertext `u`, `v_t` under it
+#[test]
+fn note_in_rows_use_the_sink_key() {
+    use pqz_stmt::pool::{decode_pool, Body};
+    use pqzh_ligero::merkle::keccak;
+    let rd = |f: &str| fs::read_to_string(vectors().join(SET).join(f)).unwrap();
+    let (stmts, notes) = (rd("stmts.json"), rd("notes.json"));
+    let step1 = notes
+        .lines()
+        .find(|l| l.contains("\"kind\":\"step1\""))
+        .unwrap();
+    let kec = |k: &str| {
+        let t = format!("\"{k}\":{{\"keccak\":\"");
+        let at = step1.find(&t).unwrap() + t.len();
+        step1[at..at + 66].to_string()
+    };
+    let kk = |c: &[u64]| {
+        let b: Vec<u8> = c.iter().flat_map(|x| x.to_be_bytes()).collect();
+        hex_of(&keccak(&[&b]))
+    };
+    let v = {
+        let at = step1.find("\"v\":[").unwrap() + 5;
+        let l = &step1[at..at + step1[at..].find(']').unwrap()];
+        l.split(',')
+            .map(|x| x.trim_matches('"').parse::<u64>().unwrap())
+            .collect::<Vec<_>>()
+    };
+    let mut n = 0;
+    for r in stmts
+        .lines()
+        .filter(|l| l.contains("\"relation\":\"NOTE-IN\""))
+    {
+        let tag = format!("{} {}", field(r, "flags"), field(r, "matrix"));
+        let Body::NoteIn(b) = decode_pool(8, &unhex(field(r, "stmt"))).unwrap().body else {
+            panic!("{tag}: not op 8")
+        };
+        assert_eq!(
+            kk(&b.pk_pool),
+            kec("pk"),
+            "{tag}: pk_pool is not the sink key"
+        );
+        assert_eq!(
+            (kk(&b.u), b.v_t.to_vec()),
+            (kec("u"), v.clone()),
+            "{tag}: not the step-1 ciphertext"
+        );
+        n += 1;
+    }
+    assert_eq!(n, 4, "every NOTE-IN variant under both matrices");
+}

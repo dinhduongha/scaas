@@ -26,11 +26,11 @@ use pqz_stmt::SET;
 use pqzh_ligero::fq::{Fq, Q};
 use pqzh_ligero::merkle::keccak;
 use pqzh_ligero::pool::fixture::{
-    canon, digits_of, honest, leaf, msg, out, small, v16, w8, CHANGE, IDX, N_DEP, N_IN, SALT,
-    VALUE, W,
+    canon, digits_of, honest, leaf, msg, out, sink_seed, small, v16, w8, CHANGE, IDX, N_DEP, N_IN,
+    SALT, VALUE, W,
 };
 use pqzh_ligero::pool::hash::{self as h, PoolMatrix, Tree, D8};
-use pqzh_ligero::ring::{centre, encrypt, polys, N};
+use pqzh_ligero::ring::{centre, encrypt, polys, Poly, N};
 use sha2::{Digest, Sha256};
 use sha3::Sha3_256;
 
@@ -94,18 +94,6 @@ fn long(c: &[u64]) -> String {
         du(&c[..4]),
         du(&c[c.len() - 4..])
     )
-}
-
-/// the sink key's public seed (PQP-5): keccak256(abi.encode("SCAAS-PQZ-POOL-SINK-V1", chainUid, keccak256(set name)))
-fn sink_seed(chain: &[u8; 32]) -> [u8; 32] {
-    let s = b"SCAAS-PQZ-POOL-SINK-V1";
-    let mut head = [0u8; 32];
-    head[31] = 0x60;
-    let mut len = [0u8; 32];
-    len[24..].copy_from_slice(&(s.len() as u64).to_be_bytes());
-    let mut data = [0u8; 32];
-    data[..s.len()].copy_from_slice(s);
-    keccak(&[&head, chain, &keccak(&[SET.as_bytes()]), &len, &data])
 }
 
 fn obj(fields: &[(&str, String)]) -> String {
@@ -452,6 +440,23 @@ fn fixture_rows() -> Vec<String> {
 }
 
 /// notes.json's text (inputs from `dir`)
+/// the step-1 ciphertext (PQP-20): VALUE's digits under the chain's `pk_pool` (`key`, canonical), the op-8 fixture's
+/// r, e1, e2
+fn step1_ct(key: &[u64]) -> (Vec<Poly>, Vec<Poly>) {
+    let pk = polys(&key.iter().map(|&c| centre(c)).collect::<Vec<_>>());
+    let (r, e1) = (small(N, 4, 1), small(N, 3, 2));
+    let mut e2 = vec![0i64; 16];
+    e2[3] = 5;
+    e2[9] = -7;
+    encrypt(
+        &[&pk],
+        &[msg(digits_of(VALUE))],
+        &polys(&r),
+        &polys(&e1),
+        std::slice::from_ref(&e2),
+    )
+}
+
 fn notes(dir: &Path) -> Result<String, String> {
     let read = |f: &str| fs::read(dir.join(f)).map_err(|_| format!("MISSING {f}"));
     let mut inputs = Vec::new();
@@ -467,20 +472,8 @@ fn notes(dir: &Path) -> Result<String, String> {
     for (m, name) in MATRICES {
         matrix_rows(m, name, &mut s);
     }
-    // the step-1 ciphertext: VALUE's digits under pk_pool, the op-8 fixture's r, e1, e2
-    let pk = polys(&key.iter().map(|&c| centre(c)).collect::<Vec<_>>());
-    let (r, e1) = (small(N, 4, 1), small(N, 3, 2));
-    let mut e2 = vec![0i64; 16];
-    e2[3] = 5;
-    e2[9] = -7;
     let dg = digits_of(VALUE);
-    let (u, vs) = encrypt(
-        &[&pk],
-        &[msg(dg)],
-        &polys(&r),
-        &polys(&e1),
-        std::slice::from_ref(&e2),
-    );
+    let (u, vs) = step1_ct(&key);
     s[9].push(obj(&[
         ("kind", q("step1")),
         (
@@ -650,6 +643,19 @@ fn proofs(dir: &Path) -> Result<Vec<(String, String)>, String> {
             let fl = flags_name(f);
             let mut x = honest(n, f, m);
             x.stmt.header.ctx = ctx_of(&typed, n.name(), &fl, mname)?;
+            // op 8 (L0 review group 10; PQP-5): the chain's sink key and notes.json's step-1 ciphertext under it
+            if let Body::NoteIn(b) = &x.stmt.body {
+                let key: Vec<u64> = h::expand(&sink_seed(&CHAIN), N)
+                    .iter()
+                    .map(|f| f.0)
+                    .collect();
+                let (u, vs) = step1_ct(&key);
+                if b.pk_pool != key || b.u != canon(&u) || b.v_t != v16(&vs[0]) {
+                    return Err(format!(
+                        "NOTE-IN {fl} {mname}: pk_pool, u or v_t is not the step-1 row's (PQP-5)"
+                    ));
+                }
+            }
             let st = x.bytes();
             let pf = pqz_ffi::pool::prove_seeded(x.op, &st, &x.wit, SEED)
                 .map_err(|_| format!("{} {fl} {mname}: the honest prover refused", n.name()))?;
