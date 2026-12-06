@@ -12,14 +12,16 @@ TASKS["R6"] = [
        [(SETUP_BIN, '        Ok(m) if !m.file_type().is_file() => fail(format!("{path}: not a regular file")),\n',
          '        Ok(m) if false && !m.file_type().is_file() => fail(format!("{path}: not a regular file")),\n')],
        "release", "release_tools_refuse_links", "a linked input read"),
+    # extract's input here is not the published transcript: unchecked, it stops at the pin and writes nothing, so the
+    # test sees only the missing refusal (review N-1); contribute shows the write-through
     r1("cx56-a1-extract-output-unchecked",
        [(SETUP_BIN, '        ["extract", upstream, out] => {\n            let out = output(out);\n',
          '        ["extract", upstream, out] => {\n')],
-       "release", "release_tools_refuse_links", "extract wrote through a link"),
+       "release", "release_tools_refuse_links", "extract: the output link not refused"),
     r1("cx56-a1-contribute-output-unchecked",
        [(SETUP_BIN, '        ["contribute", inp, out] => {\n            let out = output(out);\n',
          '        ["contribute", inp, out] => {\n')],
-       "release", "release_tools_refuse_links", "contribute wrote through a link"),
+       "release", "release_tools_refuse_links", "contribute changed the link's target"),
     r1("cx56-a1-release-link-followed",
        [(VEC, "    let b = read_file(transcript, &transcript.display().to_string())?;\n",
          '    let b = std::fs::read(transcript).map_err(|e| format!("MISSING {e}"))?;\n')],

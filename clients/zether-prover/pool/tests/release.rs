@@ -284,7 +284,9 @@ fn extract_compare_refuses_a_changed_extraction() {
 }
 
 /// Review CX56 A-1 (the CX3 X-1 rule): the release tools read and write regular files only. A link to the right bytes
-/// is refused as an input; a link at an output name is refused before anything is read, and its target keeps its bytes.
+/// is refused as an input; a link at an output name is refused before anything is read. `contribute` shows the target
+/// keeping its bytes; `extract` only the refusal: its input here is not the published transcript, so without the check
+/// it stops at the input's pin and a write-through would need the 254 MB file (review N-1).
 #[cfg(all(feature = "test-hooks", unix))]
 #[test]
 fn release_tools_refuse_links() {
@@ -320,14 +322,14 @@ fn release_tools_refuse_links() {
     std::os::unix::fs::symlink(&victim, &out_link).unwrap();
     for cmd in ["extract", "contribute"] {
         let (ok, out) = run(SETUP, &[cmd, &transcript(), &path(&out_link)]);
-        assert!(
-            !ok && out.contains("not a regular file"),
-            "{cmd} wrote through a link: {out}"
-        );
         assert_eq!(
             std::fs::read(&victim).unwrap(),
             b"keep",
             "{cmd} changed the link's target"
+        );
+        assert!(
+            !ok && out.contains("not a regular file"),
+            "{cmd}: the output link not refused: {out}"
         );
     }
     std::fs::remove_dir_all(&t).unwrap();

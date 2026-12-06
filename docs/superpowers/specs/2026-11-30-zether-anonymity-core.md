@@ -561,10 +561,20 @@ the machine's storage is wiped, and both operators publish a signed statement of
 bytes as compressed points in hex, `smartcontracts/vectors/zether-pool/srs/eip4844-2p15.json`) is committed as data;
 the pinned download beside a release is that file at the release commit, the only file whose sha256 is
 `POOL_TRANSCRIPT_SHA256`, and it is never fetched by a contract. CI checks the generator against the committed file
-(ZAP-42 (3)) on every run, with no network; a manual job checks the extraction again from the published
-`transcript.json` (`extract --check`, which also refuses a copy with one digit changed; the release tools read and write
-regular files only, a link refused; an update made by `contribute` is never labelled `release`), and the whole EIP-4844 chain (the published `transcript.json`, 253,714,449 bytes ≈ 254 MB [cited]) is verified
-once by ZAP-42 (1) and (2) and the result published with the release.
+(ZAP-42 (3)) on every run, with no network. A manual job (`pool-transcript.yml`) checks the extraction from the
+published `transcript.json`: it downloads that file, runs `extract --check` against the committed file, which must be
+reported current, and runs it again against a copy of the committed file with one hex digit changed, which must be
+refused. The whole EIP-4844 chain (the published `transcript.json`, 253,714,449 bytes ≈ 254 MB [cited]) is verified
+once by ZAP-42 (1) and (2) and the result published with the release. **The tool's modes** (`zether-pool-setup`):
+`extract <transcript.json> <out>` writes the extraction; `extract --check <transcript.json> <committed>` makes it again
+and compares it byte for byte with the committed file; `extract --compare <extraction> <committed>` is that comparison
+alone, for an extraction already made, and needs no published file (CI runs it on every run); `contribute <in> <out>`
+and `verify-update <prev> <next>` are the contribution above and its update checks; `keys <transcript> <sha256>` and
+`keys --check` generate the key rows and compare them with the committed ones (ZAP-42 (3)). **Files:** every file these
+modes and `zether-pool-vectors release` read or write is a regular file; a link or anything else at an input or output
+name is refused, at an output name before any input is read, so a link's target is never written. **Label:** only the
+file whose sha256 is `POOL_TRANSCRIPT_SHA256` is labelled `release`; an update made by `contribute` is labelled
+`contribution`, whatever its input's label.
 
 <a id="ZAP-42"></a>**ZAP-42 — Verification**, by anyone, with open tools: (1) the existing verifier (`kzg-ceremony-verifier`) over the whole
 EIP-4844 chain, (2) the update checks of our and every later step, (3) a deterministic generator recomputes, per proof

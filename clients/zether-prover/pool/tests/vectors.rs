@@ -23,7 +23,6 @@ fn check(d: &Path) -> (bool, String) {
     )
 }
 
-/// The directory's files into `t` (the release transcript's `srs/` is not read by `--check`).
 /// A fresh directory of its own under the target's temp dir: `create_dir` fails on an existing name, so two runs on one
 /// target never share or remove each other's (review CX56 A-2).
 fn fresh(name: &str) -> PathBuf {
@@ -37,6 +36,7 @@ fn fresh(name: &str) -> PathBuf {
         .unwrap()
 }
 
+/// The directory's files into `t` (the release transcript's `srs/` is not read by `--check`).
 fn copy_files(t: &Path) {
     for e in std::fs::read_dir(dir()).unwrap() {
         let p = e.unwrap().path();
