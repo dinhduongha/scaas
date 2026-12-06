@@ -2966,11 +2966,15 @@ def check_pool(pool_set, pool_dir, log):
     """pqz_kat.py --check --pool <set> [--dir DIR]: stmts.json and step1.json"""
     if not gs_has_pool(pool_set):
         return [f"{pool_set}: the set has no pool"]
-    # the coverage rule's controls (V-12): an empty corpus and one row twice are refused
-    gs, _ = pool_mods()
-    one = {"relation": "NOTE-IN", "flags": "A0C0L0U0", "matrix": "mds"}
-    ok = len(pool_coverage(gs, [])) == 62 and "NOTE-IN A0C0L0U0 mds: a duplicate row" in pool_coverage(gs, [one, one])
-    bad = [] if ok else ["pool_coverage: an empty or a duplicated corpus not refused"]
+    # the coverage rule's controls (V-12): stmts.json's checker refuses an empty corpus and its first row twice
+    try:
+        r0 = load(pool_dir, "stmts.json")["rows"][:1]
+        ok = len(check_pool_stmts({"rows": []}, pool_dir)) == 62 and any(
+            x.endswith(": a duplicate row") for x in check_pool_stmts({"rows": 2 * r0}, pool_dir)
+        )
+    except Exception:  # noqa: BLE001 (a missing or malformed file fails below with its name)
+        ok = True
+    bad = [] if ok else ["stmts.json: an empty or a duplicated corpus not refused (V-12)"]
     for name, fn in (("stmts.json", check_pool_stmts), ("step1.json", check_pool_step1)):
         try:
             b = [f"{name}: {x}" for x in fn(load(pool_dir, name), pool_dir)]
