@@ -373,8 +373,9 @@ pub async fn consumed(chain: &Chain, w: &Work) -> anyhow::Result<bool> {
     chain.nonce_spent(m).await
 }
 
-/// Review B-7: a `setPaymentRequest` refused `UAPaymentRequestSeq`: its `seq` past `paymentRequestCount(ua, family, token)`
-/// waits (the requests before it may land), else `dead`; the count unread (transport) waits.
+/// Review B-7 / E-6: a `setPaymentRequest` refused `UAPaymentRequestSeq` is `dead` only when its `seq` is below
+/// `paymentRequestCount(ua, family, token)` (taken); at or past the count it waits (equal: a predecessor landed between the
+/// simulation and this read), and so does an unread count (a reverting or failing view).
 async fn payment_seq_verdict(chain: &Chain, w: &Work, reason: String) -> Verdict {
     use crate::abi::IUARegistry::{paymentRequestCountCall, setPaymentRequestCall};
     let Ok(c) = setPaymentRequestCall::abi_decode(&w.data) else {
@@ -386,9 +387,9 @@ async fn payment_seq_verdict(chain: &Chain, w: &Work, reason: String) -> Verdict
         token: c.token,
     };
     match chain.call_view(w.to, q).await {
-        Ok(n) if alloy::primitives::U256::from(c.seq) > n => Verdict::Requeue(reason),
-        Ok(_) | Err(SimError::Revert(_)) => Verdict::Dead(reason),
-        Err(SimError::Transport(e)) => {
+        Ok(n) if alloy::primitives::U256::from(c.seq) < n => Verdict::Dead(reason),
+        Ok(_) => Verdict::Requeue(reason),
+        Err(SimError::Revert(e) | SimError::Transport(e)) => {
             Verdict::Requeue(format!("paymentRequestCount(): {e}; {reason}"))
         }
     }
@@ -419,11 +420,14 @@ pub async fn revert_verdict(chain: &Chain, w: &Work, reason: String) -> Verdict 
     }
     // review B-7 (AGENTS.md "Node": never `dead` while a transaction may still land): a payment request naming a KEM version
     // not yet published lands once that version's `setPaymentKemKey` does; one whose `seq` is past the list's count lands once
-    // the requests before it do. A `seq` below the count is taken: `dead` by name.
-    if reason.starts_with("UAPaymentRequestVersion") {
+    // the requests before it do. A `seq` below the count is taken: `dead` by name. Review E-7: only for the registry's
+    // `setPaymentRequest` itself; another job (a router relaying its target's revert) keeps the plain path below.
+    let pay_req =
+        w.data.get(..4) == Some(&crate::abi::IUARegistry::setPaymentRequestCall::SELECTOR[..]);
+    if pay_req && reason.starts_with("UAPaymentRequestVersion") {
         return Verdict::Requeue(reason);
     }
-    if reason.starts_with("UAPaymentRequestSeq") {
+    if pay_req && reason.starts_with("UAPaymentRequestSeq") {
         return payment_seq_verdict(chain, w, reason).await;
     }
     // NODE-JOB-24 (group 3h, pqz-proof-path spec §10): under `LOG` a holder of bit 24 may switch the token to `NONE` and the job

@@ -4584,17 +4584,48 @@ pub(crate) mod tests {
             "{r:?}"
         );
         let seq = |s: u32| R::UAPaymentRequestSeq { seq: s }.abi_encode();
-        let r = verdict(Some(3), 5, seq(5)).await;
-        assert!(
-            matches!(&r, Verdict::Requeue(e) if e.starts_with("UAPaymentRequestSeq(")),
-            "ahead: {r:?}"
-        );
-        for (count, s) in [(Some(3), 1), (None, 5)] {
+        // review E-6: ahead of the count, equal to it (a predecessor landed between the simulation and the read) and the
+        // count unreadable (the view reverts) all wait; only a `seq` below the count (taken) is `dead`
+        for (count, s) in [(Some(3), 5), (Some(5), 5), (None, 5)] {
             let r = verdict(count, s, seq(s)).await;
             assert!(
-                matches!(&r, Verdict::Dead(e) if e.starts_with("UAPaymentRequestSeq(")),
+                matches!(&r, Verdict::Requeue(e) if e.contains("UAPaymentRequestSeq(")),
                 "{count:?} {s}: {r:?}"
             );
+        }
+        let r = verdict(Some(3), 1, seq(1)).await;
+        assert!(
+            matches!(&r, Verdict::Dead(e) if e.starts_with("UAPaymentRequestSeq(")),
+            "taken: {r:?}"
+        );
+        // review E-7: a router job whose target reverts either payment error keeps the plain path (here its subject nonce
+        // spent: `consumed`), never the payment verdicts
+        let (url, _) = fake_evm(Evm {
+            mtx_nonce: Some(u64::MAX),
+            pay_req_count: Some(3),
+            ..Default::default()
+        })
+        .await;
+        let chain =
+            crate::chain::tests::pinned_chain(&test_cfg(&url), PrivateKeySigner::random()).unwrap();
+        let v = crate::typed::testkit::vectors();
+        let w = work_of_op(
+            Some(1),
+            &crate::typed::testkit::op_of("UAMint", "gov_router", &v).unwrap(),
+            None,
+        )
+        .unwrap()
+        .0;
+        for err in [
+            R::UAPaymentRequestVersion {
+                ua: B256::repeat_byte(0x11),
+                kemVersion: 1,
+            }
+            .abi_encode(),
+            seq(5),
+        ] {
+            let r = revert_verdict(&chain, &w, decode_revert(&err)).await;
+            assert!(matches!(&r, Verdict::Consumed(None)), "router job: {r:?}");
         }
     }
 

@@ -168,14 +168,42 @@ MUTANTS = [
     # B-7: a payment request that may still land waits (never `dead`)
     (
         "b7-version-dead",
-        [(GUARD, 'if reason.starts_with("UAPaymentRequestVersion") {\n        return Verdict::Requeue(reason);', 'if reason.starts_with("UAPaymentRequestVersion") {\n        return Verdict::Dead(reason);')],
+        [(GUARD, 'if pay_req && reason.starts_with("UAPaymentRequestVersion") {\n        return Verdict::Requeue(reason);', 'if pay_req && reason.starts_with("UAPaymentRequestVersion") {\n        return Verdict::Dead(reason);')],
         node("submit::tests::payment_request_ordering_verdicts"),
         "payment_request_ordering_verdicts",
     ),
     (
         "b7-seq-ahead-dead",
-        [(GUARD, "Ok(n) if alloy::primitives::U256::from(c.seq) > n => Verdict::Requeue(reason),", "Ok(n) if alloy::primitives::U256::from(c.seq) < n => Verdict::Requeue(reason),")],
+        # E-6 rewrote the arms: at or past the count waits (was `seq > count` waits, else dead)
+        [(GUARD, "        Ok(_) => Verdict::Requeue(reason),\n", "        Ok(_) => Verdict::Dead(reason),\n")],
         node("submit::tests::payment_request_ordering_verdicts"),
         "payment_request_ordering_verdicts",
+    ),
+    # round 2 E-6: `count == seq` and an unread count wait; only `seq < count` is dead
+    (
+        "e6-equal-dead",
+        [(GUARD, "Ok(n) if alloy::primitives::U256::from(c.seq) < n => Verdict::Dead(reason),", "Ok(n) if alloy::primitives::U256::from(c.seq) <= n => Verdict::Dead(reason),")],
+        node("submit::tests::payment_request_ordering_verdicts"),
+        "payment_request_ordering_verdicts",
+    ),
+    (
+        "e6-unread-dead",
+        [(GUARD, "Err(SimError::Revert(e) | SimError::Transport(e)) => {", "Err(SimError::Revert(e)) => Verdict::Dead(format!(\"{e}; {reason}\")),\n        Err(SimError::Transport(e)) => {")],
+        node("submit::tests::payment_request_ordering_verdicts"),
+        "payment_request_ordering_verdicts",
+    ),
+    # round 2 E-7: the payment verdicts only for `setPaymentRequest` calldata
+    (
+        "e7-any-calldata",
+        [(GUARD, "w.data.get(..4) == Some(&crate::abi::IUARegistry::setPaymentRequestCall::SELECTOR[..]);", "!w.data.is_empty();")],
+        node("submit::tests::payment_request_ordering_verdicts"),
+        "payment_request_ordering_verdicts",
+    ),
+    # round 2 E-10: the registry's payment refusals decode by name
+    (
+        "e10-length-error-dropped",
+        [(ABI_RS, "        error UAPaymentRequestLength(uint256 length);\n", "")],
+        node("abi::tests::registry_payment_refusals_decode_by_name"),
+        "registry_payment_refusals_decode_by_name",
     ),
 ]

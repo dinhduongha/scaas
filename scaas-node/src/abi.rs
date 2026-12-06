@@ -418,6 +418,10 @@ sol! {
         error UAKeyNotCached(bytes32 ua);
         error UAPaymentRequestVersion(bytes32 ua, uint64 kemVersion);
         error UAPaymentRequestSeq(uint32 seq);
+        error PaymentKemFamily(uint8 family);
+        error UAPaymentRequestChain(bytes32 chainUid);
+        error UAPaymentRequestToken();
+        error UAPaymentRequestLength(uint256 length);
         /// The holding generation refuses the cache of `kind` (not ML-DSA, disabled, a part past the last, or its verifier
         /// has a precompile): NODE-JOB-29's `UA_KEY_NOT_CACHEABLE`.
         error UAKeyCache(uint16 kind);
@@ -1059,6 +1063,49 @@ mod tests {
     use super::*;
     use alloy::primitives::U256;
     use alloy::sol_types::SolError;
+
+    /// Review E-10: the registry's four payment refusals outside the ordering pair decode by name with their arguments
+    /// (encoded from their signatures here, as the registry reverts them), never as `revert 0x…`.
+    #[test]
+    fn registry_payment_refusals_decode_by_name() {
+        use alloy::primitives::{keccak256, B256, U256};
+        let enc = |sig: &str, args: &[B256]| {
+            let mut v = keccak256(sig)[..4].to_vec();
+            for a in args {
+                v.extend_from_slice(a.as_slice());
+            }
+            v
+        };
+        for (sig, args, name, arg) in [
+            (
+                "PaymentKemFamily(uint8)",
+                vec![B256::from(U256::from(3))],
+                "PaymentKemFamily(",
+                "family: 3",
+            ),
+            (
+                "UAPaymentRequestLength(uint256)",
+                vec![B256::from(U256::from(33))],
+                "UAPaymentRequestLength(",
+                "length: 33",
+            ),
+            (
+                "UAPaymentRequestChain(bytes32)",
+                vec![B256::repeat_byte(0x22)],
+                "UAPaymentRequestChain(",
+                "0x2222",
+            ),
+            (
+                "UAPaymentRequestToken()",
+                vec![],
+                "UAPaymentRequestToken",
+                "",
+            ),
+        ] {
+            let got = decode_revert(&enc(sig, &args));
+            assert!(got.starts_with(name) && got.contains(arg), "{sig}: {got}");
+        }
+    }
 
     #[test]
     fn known_errors_are_named() {
