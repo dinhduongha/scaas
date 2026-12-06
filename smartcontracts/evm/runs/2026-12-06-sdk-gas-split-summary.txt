@@ -62,3 +62,8 @@ ci_changes --self-test | FC-2 commit | 0 | ok (+ PqChatGas.t.sol, UAVerifyOnlyGa
 runs/test_mutants_lib.py; clients/scaas-sdk/runs/test_mutants_lib.py; mutant_guard --self-test | mutants_lib commit | 0 | 7 tests OK; ok; ok
 npm ci --ignore-scripts; forge build src test/helpers; e2e.py --self-test (the step's lines, locally) | FC-3 commit | 0 | 0 failures (release_runtime rows ok)
 mutants (followup runner) | runner commit | 0 | 5 killed, 0 survived
+# the follow-up fix check's FF-1..FF-4 (red mutant runs go to the kill rule; clientkeys starts contract-evm)
+ci_changes --self-test; size_gate --self-test | FF commit | 0 | ok (+ clients/clientkeys starts contract-evm); ok
+runs/test_mutants_lib.py; clients/scaas-sdk/runs/test_mutants_lib.py; mutant_guard --self-test | FF commit | 0 | 8 tests OK; ok; ok
+docs_check check; paths; test_docs_check | FF commit | 0 | 0 errors; 0 machine paths; ok
+mutants (followup runner, rerun) | FF commit | 0 | 9 killed, 0 survived
