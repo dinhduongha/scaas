@@ -1720,7 +1720,7 @@ mod tests {
     /// both lanes (the first version of a `(ua, family)` and a later one): the Zether L2 plan and the registration split read them.
     #[test]
     fn reference_has_the_payment_kem_rows() {
-        let t: serde_json::Value = serde_json::from_str(REFERENCE_FILE).unwrap();
+        let t: serde_json::Value = serde_json::from_str(reference_file()).unwrap();
         let rows = t["base"].as_array().unwrap();
         for kind in ["payment-kem-family1", "payment-kem-family2"] {
             for fresh in [true, false] {
@@ -1743,7 +1743,7 @@ mod tests {
     /// `(ua, family, token)` and the next).
     #[test]
     fn reference_has_the_payment_request_rows() {
-        let t: serde_json::Value = serde_json::from_str(REFERENCE_FILE).unwrap();
+        let t: serde_json::Value = serde_json::from_str(reference_file()).unwrap();
         let rows = t["base"].as_array().unwrap();
         for kind in ["payment-request-family1", "payment-request-family2"] {
             for fresh in [true, false] {
