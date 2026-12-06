@@ -74,6 +74,7 @@ pub mod fixture;
 pub mod memo;
 #[cfg(feature = "prove")]
 pub mod opening;
+pub mod pool;
 #[cfg_attr(not(feature = "pqzh"), path = "pqzh_none.rs")]
 pub mod pqzh;
 #[cfg_attr(
@@ -93,7 +94,6 @@ pub mod pqzh;
     doc = "let _ = (pqz_ffi::pqzl::dec, pqz_ffi::pqzl::dec_win);",
     doc = "```"
 )]
-pub mod pool;
 pub mod pqzl;
 pub mod selftest;
 
