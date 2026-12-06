@@ -190,6 +190,8 @@ mod hooks {
         pub init: &'static str,
         pub absorbs: Vec<(&'static str, Vec<u8>)>,
         pub states: Vec<[u8; 32]>,
+        /// The challenge `e` drawn from the last state (review Z-23: pinned beside `stAfterChallenge`).
+        pub e: Option<Fr>,
     }
 
     /// One logged secret: which link or PoK used it, the commitment's role, its coordinate (ZAP-68's names), its value.
@@ -298,6 +300,7 @@ impl Transcript {
                 init,
                 absorbs: vec![],
                 states: vec![],
+                e: None,
             },
         }
     }
@@ -327,7 +330,9 @@ impl Transcript {
             keccak(&[&self.st[..], &[3]].concat()),
         ]
         .concat();
-        nonzero(Fr::from_be_bytes_mod_order(&wide))
+        let e = Fr::from_be_bytes_mod_order(&wide);
+        self.rec.e = Some(e);
+        nonzero(e)
     }
 }
 

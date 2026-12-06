@@ -1395,3 +1395,111 @@ fn verifier_reads_only_the_pinned_key() {
         "a column's own B2 accepted"
     );
 }
+
+/// Review Z-23 (Codex C-14, Fable X-2 (3)): every transcript row of `transcripts.json` pins the product's challenge `e`
+/// beside `stAfterChallenge`; `e` recomputed here from the state alone (`keccak(st ‖ 0x02) ‖ keccak(st ‖ 0x03)`, 64
+/// bytes big-endian, reduced mod r) equals it, for every domain (deposit, auditor, credit, opening PoK).
+#[test]
+fn transcript_rows_pin_e() {
+    fn rows<'a>(v: &'a serde_json::Value, out: &mut Vec<&'a serde_json::Value>) {
+        match v {
+            serde_json::Value::Object(m) if m.contains_key("stAfterChallenge") => out.push(v),
+            serde_json::Value::Object(m) => m.values().for_each(|x| rows(x, out)),
+            serde_json::Value::Array(a) => a.iter().for_each(|x| rows(x, out)),
+            _ => {}
+        }
+    }
+    let path = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../../smartcontracts/vectors/zether-pool/transcripts.json"
+    );
+    let v: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+    let mut found = vec![];
+    rows(&v, &mut found);
+    let hexb = |x: &serde_json::Value| hex::decode(&x.as_str().unwrap()[2..]).unwrap();
+    let mut inits = std::collections::BTreeSet::new();
+    for r in &found {
+        let st = hexb(&r["stAfterChallenge"]);
+        let wide = [
+            keccak(&[&st[..], &[2]].concat()),
+            keccak(&[&st[..], &[3]].concat()),
+        ]
+        .concat();
+        let e = Fr::from_be_bytes_mod_order(&wide);
+        assert_eq!(hexb(&r["e"]), fr_bytes(&e).to_vec(), "{}: e", r["init"]);
+        inits.insert(r["init"].as_str().unwrap().to_string());
+    }
+    assert_eq!(inits.len(), 4, "every domain: {inits:?}");
+}
+
+/// Review Z-32 (Codex A-17): the hidden credit without the auditor's copy verifies (cWa = dWa = a3 = a4 = O, zT = 0);
+/// each of its required zero fields set alone is refused.
+#[test]
+fn credit_without_copy() {
+    let s = WithdrawStmt {
+        credit_copy: false,
+        ..wstmt(1_000_000)
+    };
+    let (o, _) = withdraw_seeded(8, &s, note(label0(), W), 12, Forge::default());
+    let vk = &keys(8).1;
+    assert_eq!(verify_withdraw(vk, var(8), &s, &o), Ok(()));
+    let (c, cs) = o.credit.clone().unwrap();
+    assert!(
+        c.c_wa.is_zero()
+            && c.d_wa.is_zero()
+            && cs.a[2].is_zero()
+            && cs.a[3].is_zero()
+            && cs.z_t.is_zero()
+    );
+    for (name, edit) in [
+        (
+            "a3",
+            Box::new(|x: &mut sigma::CreditSigma| x.a[2] = g())
+                as Box<dyn Fn(&mut sigma::CreditSigma)>,
+        ),
+        ("a4", Box::new(|x: &mut sigma::CreditSigma| x.a[3] = g())),
+        ("zT", Box::new(|x: &mut sigma::CreditSigma| x.z_t = f(1))),
+    ] {
+        let mut bad = o.clone();
+        edit(&mut bad.credit.as_mut().unwrap().1);
+        assert!(
+            verify_withdraw(vk, var(8), &s, &bad).is_err(),
+            "{name} ≠ 0 accepted without the copy"
+        );
+    }
+}
+
+/// Review Z-32 (Codex C-13): in an otherwise valid operation, each role's PoK alone changed (its `zV` + 1) is refused by
+/// the public entry with `BadOpeningPok`: the deposit (role 1), the credit (2) and the auditor link (3).
+#[test]
+fn each_role_checks_its_pok() {
+    let st = dstmt(D, V);
+    let (mut o, _) = deposit_seeded(&st, V, 13, Forge::default());
+    let vk = &keys(18).1;
+    assert_eq!(verify_deposit(vk, &st, &o), Ok(()));
+    o.sigma.pok.z_v += f(1);
+    assert_eq!(
+        verify_deposit(vk, &st, &o),
+        Err(SigmaError::BadOpeningPok),
+        "deposit"
+    );
+    let s = wstmt(1_000_000);
+    let (w, _) = withdraw_seeded(11, &s, note(label0(), W), 14, Forge::default());
+    let vk = &keys(11).1;
+    assert_eq!(verify_withdraw(vk, var(11), &s, &w), Ok(()));
+    let mut credit = w.clone();
+    credit.credit.as_mut().unwrap().1.pok.z_v += f(1);
+    assert_eq!(
+        verify_withdraw(vk, var(11), &s, &credit),
+        Err(SigmaError::BadOpeningPok),
+        "credit"
+    );
+    let mut link = w.clone();
+    link.link.as_mut().unwrap().pok.z_v += f(1);
+    assert_eq!(
+        verify_withdraw(vk, var(11), &s, &link),
+        Err(SigmaError::BadOpeningPok),
+        "auditor link"
+    );
+}

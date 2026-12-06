@@ -8,7 +8,7 @@
 
 use ark_bls12_381::{Fr, G1Affine};
 use ark_ec::{AffineRepr, CurveGroup};
-use ark_ff::{BigInteger, PrimeField};
+use ark_ff::{BigInteger, PrimeField, Zero};
 use jf_relation::Circuit;
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
@@ -16,7 +16,7 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use zether_pool::circuit::deposit::{self, DepositPublic, DepositWit};
 use zether_pool::circuit::ragequit::{self, RagequitPublic, RagequitWit};
-use zether_pool::circuit::withdraw::{Variant, WithdrawWit};
+use zether_pool::circuit::withdraw::{self, Variant, WithdrawWit};
 use zether_pool::forged::{self, Alias};
 use zether_pool::keys::{self, KeyRow};
 use zether_pool::note;
@@ -26,8 +26,10 @@ use zether_pool::plonk::{
 use zether_pool::poseidon::{self, hash2, perm, tag};
 use zether_pool::setup::Powers;
 use zether_pool::sigma::{
-    self, DepositProof, DepositStmt, Domain, Forge, Link, Record, WithdrawProof, WithdrawStmt,
+    self, DepositProof, DepositStmt, Domain, Forge, Link, Record, SigmaError, WithdrawProof,
+    WithdrawStmt,
 };
+use zether_pool::strict::{self, Check};
 use zether_pool::tree::Tree;
 
 const SRS_SEED: u64 = 1;
@@ -140,6 +142,23 @@ fn hash2_body() -> Value {
     }).collect::<Vec<_>>()})
 }
 
+/// `nf` at the full `poolId` width (review Z-23, Fable X-2 (4)): a real 222-bit `poolId` of `derive.json` (written by
+/// `zether-cli pool-vectors`) at the top index `2^32 − 1`, under both modes.
+fn wide_nullifiers(dir: &Path) -> Value {
+    let d: Value =
+        serde_json::from_slice(&std::fs::read(dir.join("derive.json")).expect("derive.json"))
+            .unwrap();
+    let id: [u8; 32] = hex::decode(&d["pools"][0]["poolId"].as_str().unwrap()[2..])
+        .unwrap()
+        .try_into()
+        .unwrap();
+    let pool = poseidon::fr_from_be32(&id).expect("a canonical poolId");
+    let (nk, rho, index) = (f(0x5eed), f(7), u32::MAX);
+    json!({"poolId": fr(&pool), "index": index, "position": fr(&(Fr::from(index) + pool * Fr::from(1u64 << 32))),
+        "lineage": {"nk": fr(&nk), "nf": fr(&note::nf_lineage(nk, index, pool))},
+        "creator": {"rho": fr(&rho), "nf": fr(&note::nf_creator(rho, index, pool))}})
+}
+
 fn notes_body() -> Value {
     let (ask, nk, d0, d1, rho, label, pool) = (
         f(0xa5c),
@@ -193,7 +212,51 @@ fn trees_body() -> Value {
         );
     }
     let (sib, bits) = t.path(2).unwrap();
-    json!({"inserts": rows, "path": {"index": 2, "siblings": sib.iter().map(fr).collect::<Vec<_>>(), "bits": bits}})
+    json!({"inserts": rows, "path": {"index": 2, "siblings": sib.iter().map(fr).collect::<Vec<_>>(), "bits": bits},
+        "association": association_body()})
+}
+
+/// The association tree (review Z-23, Codex X-10): three labels' `hash2(ASSOC, label, 0)` leaves, the exclusion of
+/// index 1 (its path before; the root after equal to a tree rebuilt from scratch with 0 at index 1, and to the path
+/// folded over 0), two inserts after it, and the path of index 0 in the final tree.
+fn association_body() -> Value {
+    let labels = [0x1abe1u64, 0x1abe2, 0x1abe3, 0x1abe4, 0x1abe5].map(f);
+    let build = |leaves: &[Fr]| {
+        let mut t = Tree::new();
+        leaves.iter().for_each(|l| {
+            t.insert(*l).unwrap();
+        });
+        t
+    };
+    let mut leaves: Vec<Fr> = labels[..3].iter().map(|l| note::assoc_leaf(*l)).collect();
+    let before = build(&leaves);
+    let (sib, bits) = before.path(1).unwrap();
+    leaves[1] = Fr::zero();
+    let after = build(&leaves);
+    let folded = sib.iter().zip(bits).fold(Fr::zero(), |cur, (s, right)| {
+        if right {
+            hash2(tag::NODE, *s, cur)
+        } else {
+            hash2(tag::NODE, cur, *s)
+        }
+    });
+    assert_eq!(folded, after.root(), "the exclusion's path over 0");
+    let mut inserts = vec![];
+    for l in &labels[3..] {
+        leaves.push(note::assoc_leaf(*l));
+        inserts.push(json!({"label": fr(l), "leaf": fr(&note::assoc_leaf(*l)), "root": fr(&build(&leaves).root())}));
+    }
+    let last = build(&leaves);
+    let (sib0, bits0) = last.path(0).unwrap();
+    json!({
+        "leaves": labels[..3].iter().map(|l| json!({"label": fr(l), "leaf": fr(&note::assoc_leaf(*l))})).collect::<Vec<_>>(),
+        "root": fr(&before.root()),
+        "exclusion": {"index": 1, "siblings": sib.iter().map(fr).collect::<Vec<_>>(), "bits": bits,
+            "rootAfter": fr(&after.root())},
+        "insertsAfter": inserts,
+        "path": {"index": 0, "leaf": fr(&leaves[0]), "siblings": sib0.iter().map(fr).collect::<Vec<_>>(), "bits": bits0,
+            "root": fr(&last.root())},
+    })
 }
 
 // ---- witnesses ----
@@ -389,7 +452,8 @@ fn withdraw_json(id: u8, st: &WithdrawStmt, o: &WithdrawProof, seed: u8) -> Valu
             "changeLeaf": fr(&p.change_leaf), "leg": st.leg, "recipient": hx(&st.recipient),
             "amount": fr(&p.w), "wMemo": fr(&p.wmemo), "relayer": hx(&st.relayer), "fee": st.fee,
             "validUntilBlock": st.valid_until, "deliveryHash": hx(&st.delivery_hash), "poolId": fr(&st.pool_id),
-            "Y_rcpt": g1(&st.y_rcpt), "Y_a": st.y_a.as_ref().map(g1), "keyEpoch": st.key_epoch},
+            "Y_rcpt": g1(&st.y_rcpt), "Y_a": st.y_a.as_ref().map(g1), "keyEpoch": st.key_epoch,
+            "creditCopy": st.credit_copy},
         "digest": hx(&o.digest), "ctx": fr(&p.ctx),
         "public": p.inputs(var(id)).iter().map(fr).collect::<Vec<_>>(),
         "proof": hx(&o.proof.to_bytes()),
@@ -410,7 +474,8 @@ fn withdraw_json(id: u8, st: &WithdrawStmt, o: &WithdrawProof, seed: u8) -> Valu
 fn record_json(r: &Record) -> Value {
     json!({"init": r.init, "absorbs": r.absorbs.iter().zip(&r.states).map(|((l, d), s)| {
         json!({"label": l, "data": hx(d), "st": hx(s)})
-    }).collect::<Vec<_>>(), "stAfterChallenge": hx(r.states.last().unwrap())})
+    }).collect::<Vec<_>>(), "stAfterChallenge": hx(r.states.last().unwrap()),
+        "e": fr(&r.e.expect("a challenge"))})
 }
 
 // ---- generation ----
@@ -484,9 +549,13 @@ impl Gen {
         );
         self.put(
             "notes.json",
-            "ZAP-28, ZAP-33, ZAP-64: the key chain, leaves, nullifiers, rho', wMemo.",
-            &["poseidon.json"],
-            notes_body(),
+            "ZAP-28, ZAP-33, ZAP-64: the key chain, leaves, nullifiers (and at the full poolId width: wideNullifiers), rho', wMemo.",
+            &["poseidon.json", "derive.json"],
+            {
+                let mut b = notes_body();
+                b["wideNullifiers"] = wide_nullifiers(dir);
+                b
+            },
             dir,
         );
         self.put(
@@ -521,6 +590,7 @@ impl Gen {
 
         // proofs per circuitId 0–18
         let mut proofs = vec![];
+        let mut wrong = vec![];
         for id in 0..16u8 {
             let (st, o, _) = self.withdraw(id, withdraw_wit(id), 40 + id, Forge::default());
             assert_eq!(
@@ -528,6 +598,33 @@ impl Gen {
                 Ok(())
             );
             proofs.push(withdraw_json(id, &st, &o, 40 + id));
+            // one row per proof-length class (0, 1, 2 committed values) a byte short and a byte long (review Z-23)
+            if [0, 1, 9].contains(&id) {
+                let stmt: Vec<u8> = o
+                    .public
+                    .inputs(var(id))
+                    .iter()
+                    .flat_map(plonk::fr_bytes)
+                    .collect();
+                let ccp: Vec<G1Affine> = o
+                    .credit
+                    .iter()
+                    .map(|(c, _)| c.ccp_w)
+                    .chain(o.link.iter().map(|l| l.ccp))
+                    .collect();
+                let good = o.proof.to_bytes();
+                assert_eq!(good.len(), strict::proof_len(ccp.len()));
+                for bad in [
+                    good[..good.len() - 1].to_vec(),
+                    [&good[..], &[0u8]].concat(),
+                ] {
+                    assert_eq!(
+                        strict::verify_bytes(self.vk(id), &stmt, &ccp, &bad, true),
+                        Err(Check::Length)
+                    );
+                    wrong.push(json!({"circuitId": id, "committed": ccp.len(), "length": bad.len(), "proof": hx(&bad)}));
+                }
+            }
         }
         for creator in [false, true] {
             let id = 16 + creator as u8;
@@ -545,11 +642,37 @@ impl Gen {
         let mut row = deposit_json(&dst, &dout, 58);
         row["circuitId"] = json!(18);
         proofs.push(row);
-        self.put("proofs.json", "ZAP-70: one proof per circuitId 0-18 under the test SRS's keys; every withdraw by P1's entry (ctxSource call: its statement fields and digest), the ragequits by the plain prover and the deposit with a test-word ctx / D.",
-            ki, json!({"rows": proofs}), dir);
+        self.put("proofs.json", "ZAP-70: one proof per circuitId 0-18 under the test SRS's keys (wrongLength: circuits 0, 1, 9's proofs a byte short and long, refused by length); every withdraw by P1's entry (ctxSource call: its statement fields and digest), the ragequits by the plain prover and the deposit with a test-word ctx / D.",
+            ki, json!({"rows": proofs, "wrongLength": wrong}), dir);
 
         // Σ links and PoKs: honest per role, a negative per equation, condition 4 per link
         let (wst, wo, wt) = self.withdraw(9, withdraw_wit(9), 60, Forge::default());
+        // the hidden credit without the auditor's copy (review Z-32, Codex A-17): cWa = dWa = a3 = a4 = O, zT = 0
+        let nst = WithdrawStmt {
+            credit_copy: false,
+            ..wstmt(1_000_074)
+        };
+        let (no, _) = sigma::prove_withdraw_traced(
+            self.pk(8),
+            var(8),
+            &nst,
+            withdraw_wit(8),
+            Some([74; 32]),
+            Forge::default(),
+        )
+        .unwrap();
+        assert_eq!(
+            sigma::verify_withdraw(self.vk(8), var(8), &nst, &no),
+            Ok(())
+        );
+        let (nc, ns) = no.credit.as_ref().unwrap();
+        assert!(
+            nc.c_wa.is_zero()
+                && nc.d_wa.is_zero()
+                && ns.a[2].is_zero()
+                && ns.a[3].is_zero()
+                && ns.z_t.is_zero()
+        );
         assert_eq!(
             sigma::verify_withdraw(self.vk(9), var(9), &wst, &wo),
             Ok(())
@@ -690,8 +813,9 @@ impl Gen {
                 "auditor 2 dA",
             ),
         ];
-        self.put("sigma.json", "ZAP-39, ZAP-40, ZAP-65: the honest deposit and hidden linked withdraw (circuit 9) calls, a negative per equation, condition 4's value-mismatch fixture per link (decision 6).",
+        self.put("sigma.json", "ZAP-39, ZAP-40, ZAP-65: the honest deposit and hidden linked withdraw (circuit 9) calls, the hidden withdraw without the auditor's copy (circuit 8, withdrawNoCopy), a negative per equation, condition 4's value-mismatch fixture per link (decision 6).",
             ki, json!({"deposit": deposit_json(&dst, &dout, 58), "withdraw": withdraw_json(9, &wst, &wo, 60),
+                "withdrawNoCopy": withdraw_json(8, &nst, &no, 74),
                 "negatives": negatives, "valueMismatch": [dmis, credit_mis, audit_mis]}), dir);
 
         // the opening PoKs per role and their negatives
@@ -760,7 +884,35 @@ impl Gen {
         // forged fixtures (ZAP-36, ZAP-38 conditions 1, 2 and 4)
         let (rp, rw) = ragequit_case(false);
         let rc = ragequit::build(false, &rp, Some(rw)).unwrap();
-        let fx = |x: forged::Fixture, name: &str, id: u8| json!({"name": name, "circuitId": id, "public": hx(&x.stmt), "cCp": x.ccp.iter().map(g1).collect::<Vec<_>>(), "proof": hx(&x.proof)});
+        // each alias live under the reference verifier that reduces mod r, refused by the canonical check; the public
+        // inputs as a list of 32-byte words, the aliased one named (review Z-27)
+        let fx = |g: &Gen, x: forged::Fixture, a: Alias, name: &str, id: u8| {
+            assert_eq!(
+                strict::verify_bytes(g.vk(id), &x.stmt, &x.ccp, &x.proof, false),
+                Ok(()),
+                "{name}: not live"
+            );
+            assert_eq!(
+                strict::verify_bytes(g.vk(id), &x.stmt, &x.ccp, &x.proof, true),
+                Err(Check::Scalar),
+                "{name}"
+            );
+            let mut v = json!({"name": name, "circuitId": id,
+                "public": x.stmt.chunks(32).map(hx).collect::<Vec<_>>(),
+                "cCp": x.ccp.iter().map(g1).collect::<Vec<_>>(), "proof": hx(&x.proof)});
+            if let Alias::Public(k) = a {
+                v["aliasedInput"] = json!(k);
+            }
+            v
+        };
+        // aliasNullifier under withdraw keys too (review Z-29): circuit 0 and the hidden circuit 8, `nf` at input 1
+        let walias = |g: &Gen, id: u8, seed: u8| {
+            let (_, o, _) = g.withdraw(id, withdraw_wit(id), seed, Forge::default());
+            let (c, cm) = withdraw::build(var(id), &o.public, Some(withdraw_wit(id))).unwrap();
+            let x = forged::alias(g.pk(id), &c, &cm, Alias::Public(1), [seed; 32]).unwrap();
+            assert_eq!(x.stmt[32..64], forged::plus_r(&o.public.nf));
+            fx(g, x, Alias::Public(1), "aliasNullifier", id)
+        };
         let (dp, dw) = (
             DepositPublic {
                 leaf: dout.leaf,
@@ -787,14 +939,22 @@ impl Gen {
                 ..Forge::default()
             },
         );
-        assert!(sigma::verify_withdraw(self.vk(1), var(1), &st1, &o1).is_err());
+        // the full entry's first refusal is the auditor link's commitment equation (its cCp carries the extra term);
+        // the opening PoK comes after it (review Z-32, Codex X-13)
+        assert_eq!(
+            sigma::verify_withdraw(self.vk(1), var(1), &st1, &o1),
+            Err(SigmaError::BadAuditorLink)
+        );
         let mut on_row = withdraw_json(1, &st1, &o1, 71);
         on_row["name"] = json!("forgedCpOnPublicRow");
-        self.put("forged.json", "ZAP-36: aliasNullifier, aliasPermNext (circuit 16), aliasCpEval (18), each accepted by a verifier that reduces mod r and refused by the canonical check; ZAP-38: forgedCpNotOpened (condition 1, 18), forgedCpOnPublicRow (conditions 2 and 4, circuit 1).",
+        on_row["error"] = json!(format!("{:?}", SigmaError::BadAuditorLink));
+        self.put("forged.json", "ZAP-36: aliasNullifier (circuits 16, 0 and 8; aliasedInput names the nf + r word), aliasPermNext (16), aliasCpEval (18), each accepted by a verifier that reduces mod r and refused by the canonical check; ZAP-38: forgedCpNotOpened (condition 1, 18), forgedCpOnPublicRow (conditions 2 and 4, circuit 1).",
             ki, json!({"rows": [
-                fx(forged::alias(self.pk(16), &rc, &[], Alias::Public(4), [5; 32]).unwrap(), "aliasNullifier", 16),
-                fx(forged::alias(self.pk(16), &rc, &[], Alias::PermNext, [5; 32]).unwrap(), "aliasPermNext", 16),
-                fx(forged::alias(self.pk(18), &dc, &[dcm], Alias::CpEval(0), [6; 32]).unwrap(), "aliasCpEval", 18),
+                fx(self, forged::alias(self.pk(16), &rc, &[], Alias::Public(4), [5; 32]).unwrap(), Alias::Public(4), "aliasNullifier", 16),
+                walias(self, 0, 72),
+                walias(self, 8, 73),
+                fx(self, forged::alias(self.pk(16), &rc, &[], Alias::PermNext, [5; 32]).unwrap(), Alias::PermNext, "aliasPermNext", 16),
+                fx(self, forged::alias(self.pk(18), &dc, &[dcm], Alias::CpEval(0), [6; 32]).unwrap(), Alias::CpEval(0), "aliasCpEval", 18),
                 json!({"name": "forgedCpNotOpened", "circuitId": 18, "public": dc.public_input().unwrap().iter().map(fr).collect::<Vec<_>>(),
                     "cCp": nf_op.iter().map(|x| g1(&x.ccp)).collect::<Vec<_>>(), "proof": hx(&nf_pr.to_bytes())}),
                 on_row,
@@ -844,8 +1004,14 @@ fn check_inputs(dir: &Path, names: &[&str]) -> Result<(), String> {
     Ok(())
 }
 
-/// The files a generated file may read: the reference file, `poseidon.json` and `keys.json` (`Gen::run`'s `put` calls).
-const INPUTS: [&str; 3] = ["poseidon-reference.json", "poseidon.json", "keys.json"];
+/// The files a generated file may read: the reference file, `poseidon.json`, `keys.json` and `derive.json` (`zether-cli
+/// pool-vectors`'s; `Gen::run`'s `put` calls).
+const INPUTS: [&str; 4] = [
+    "poseidon-reference.json",
+    "poseidon.json",
+    "keys.json",
+    "derive.json",
+];
 
 const NAMES: [&str; 12] = [
     "poseidon.json",

@@ -925,6 +925,17 @@ TASKS["R1"] = [
      [(f"{POOL}/src/bin/zether-pool-vectors.rs", "self.deposit(V + 1, V, 61, Forge::default());", "self.deposit(V, V, 61, Forge::default());"),
       (f"{POOL}/src/bin/zether-pool-vectors.rs", "isolated_deposit(self.vk(18), &dst2, &do2,", "isolated_deposit(self.vk(18), &dstmt(V + 1), &do2,")],
      f"{R_POOL} --test vectors check_regenerates", "not isolated"),
+    # Z-32 (Codex A-17): the credit without the copy requires zT = 0
+    ("a17-zt-unchecked",
+     [(SIG, "s.a[2].is_zero() && s.a[3].is_zero() && s.z_t.is_zero()", "s.a[2].is_zero() && s.a[3].is_zero()")],
+     f"{R_POOL} --test sigma credit_without_copy", "zT"),
+    # Z-32 (Codex C-13): each role's PoK checked by the full entry
+    ("c13-credit-pok-ignored",
+     [(SIG, "                &s.pok,\n            )?;", "                &s.pok,\n            )\n            .ok();")],
+     f"{R_POOL} --test sigma each_role_checks_its_pok", "credit"),
+    ("c13-link-pok-ignored",
+     [(SIG, "                &l.pok,\n            )?;", "                &l.pok,\n            )\n            .ok();")],
+     f"{R_POOL} --test sigma each_role_checks_its_pok", "auditor link"),
     # Z-2: no bare PLONK verifier in a product build (the doc test plonk_verify_not_public, without test-hooks)
     ("z2-verify-public",
      [(PM, "#[cfg(feature = \"test-hooks\")]\npub fn verify(", "pub fn verify(")],

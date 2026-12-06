@@ -126,6 +126,7 @@
           "st": "0x2815f1a32adb2e739ddbdad71ec7ae78a50b73ec4622822ae67aa4de1cf6af5f"
         }
       ],
+      "e": "0x6d080479c9767eebc474ac3ea991f49066cdc74debb38ea8e7d98e155d258068",
       "init": "SCAAS-ZETHER-POOL-SIGMA-V1",
       "stAfterChallenge": "0xf6fb08990d4c8fef3cd85200147bd4ca0977247ad942524be9c08490cf812229"
     },
@@ -187,6 +188,7 @@
           "st": "0x2e23524a644804e210cd1ef9b5ab0cf723fada96d0771f76c589bab177410b90"
         }
       ],
+      "e": "0x2aba79eb29a98ffcf94ab57a8f85146c61a552c0334f9523f84bc35c4e4557d0",
       "init": "SCAAS-ZETHER-POOL-OPENING-V1",
       "stAfterChallenge": "0x10295817efc1c42efc34871d5319d6425236465815e6ac69f1e432f33aa3de21"
     },
@@ -303,6 +305,7 @@
           "st": "0x78fcbd0eef25dfcd5ed53f1640f88de384f830fd79c108f563136bd69441625c"
         }
       ],
+      "e": "0x683a4796a534c88d985c556378966b1e9460f8f4c6dc8fc3957463edb07aa68c",
       "init": "SCAAS-ZETHER-POOL-CREDIT-V1",
       "stAfterChallenge": "0x8c6d6d97007951055a46d4121669fdb834708087c3cd9e48ab8b01f5a7cb18a2"
     },
@@ -364,6 +367,7 @@
           "st": "0xf24ad3c95db4f4b37427f332062435f4cf8bc0a6513880066892d2b67722dae0"
         }
       ],
+      "e": "0x4880ba44f62c7974135eed66ceb1979893f96d9cbb97c1de3e9f2d72bd6492b9",
       "init": "SCAAS-ZETHER-POOL-OPENING-V1",
       "stAfterChallenge": "0xe120464851581b47a22e7ae8c33a1b0712a58e3e0d17b9c6b223a47b6cf38bec"
     },
@@ -450,6 +454,7 @@
           "st": "0x8a4628a4c8bf27f85461d656c016cace31ef7833f231ed2fa24d614a0a2fc515"
         }
       ],
+      "e": "0x4685bc8dffb2d91d59986dcc371d70f027503ff06b8a04a79fb35cf3c867647f",
       "init": "SCAAS-ZETHER-POOL-AUDIT-V1",
       "stAfterChallenge": "0x14321d86c65bcce3c64a03e7c6f7722874caf0a874c1422fbafc254d5f0bf4cc"
     },
@@ -511,6 +516,7 @@
           "st": "0x047579b120da0815da30dab833ff6d8bb3886ec79083e527ba7b6c986c2b0083"
         }
       ],
+      "e": "0x514ff8e7bef0f2f2d473dc1ee59260c458289bdb3852f3dc0a366467ac6b91eb",
       "init": "SCAAS-ZETHER-POOL-OPENING-V1",
       "stAfterChallenge": "0xf7a8e785455f13cf6db66caedcbcf2d7ee8b25154787b852c8ee49dcc61d95e1"
     }
