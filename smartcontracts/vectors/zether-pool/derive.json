@@ -6,7 +6,7 @@
       "chainUid": "0x24e43dcbfc9624b23bf89409acd104d6e5671e2c41d8c192373d65519321c464",
       "depositor": "0x5ca51a2d4bd0ce8b24768bd0a64c89fcdca93e60a861d9b9c763e79db6886bfe",
       "label": "0x3be1f6823b03ca280848d2a1565f3b3312b922fe16502ce902c23743882bad49",
-      "nonce": 0,
+      "nonce": "0",
       "source": 1,
       "token": "0x5fbdb2315678afecb367f032d93f642f64180aa3"
     },
@@ -14,7 +14,7 @@
       "chainUid": "0x24e43dcbfc9624b23bf89409acd104d6e5671e2c41d8c192373d65519321c464",
       "depositor": "0x5ca51a2d4bd0ce8b24768bd0a64c89fcdca93e60a861d9b9c763e79db6886bfe",
       "label": "0x3f1bea97de6d1e34156960127d989ded8bb9d62970d4bc6c7a041923c946ef17",
-      "nonce": 3,
+      "nonce": "3",
       "source": 1,
       "token": "0x5fbdb2315678afecb367f032d93f642f64180aa3"
     },
@@ -22,7 +22,7 @@
       "chainUid": "0x24e43dcbfc9624b23bf89409acd104d6e5671e2c41d8c192373d65519321c464",
       "depositor": "0x5ca51a2d4bd0ce8b24768bd0a64c89fcdca93e60a861d9b9c763e79db6886bfe",
       "label": "0x0c2bce0932a387baed8b5f4ddf5716760aaef8114a543d79f6150405a1b96d86",
-      "nonce": 18446744073709551615,
+      "nonce": "18446744073709551615",
       "source": 1,
       "token": "0x5fbdb2315678afecb367f032d93f642f64180aa3"
     },
@@ -30,7 +30,7 @@
       "chainUid": "0x24e43dcbfc9624b23bf89409acd104d6e5671e2c41d8c192373d65519321c464",
       "depositor": "0x5ca51a2d4bd0ce8b24768bd0a64c89fcdca93e60a861d9b9c763e79db6886bfe",
       "label": "0x70297e4469ba27436c3bfe29e904f2d9781feb3115b5b19d2680fe21bf8f7b61",
-      "nonce": 0,
+      "nonce": "0",
       "source": 2,
       "token": "0x5fbdb2315678afecb367f032d93f642f64180aa3"
     },
@@ -38,7 +38,7 @@
       "chainUid": "0x24e43dcbfc9624b23bf89409acd104d6e5671e2c41d8c192373d65519321c464",
       "depositor": "0x5ca51a2d4bd0ce8b24768bd0a64c89fcdca93e60a861d9b9c763e79db6886bfe",
       "label": "0x45f34655d01fe163e7202c74631da7ef66fc570e0d51de2be937243716a4d762",
-      "nonce": 3,
+      "nonce": "3",
       "source": 2,
       "token": "0x5fbdb2315678afecb367f032d93f642f64180aa3"
     },
@@ -46,7 +46,7 @@
       "chainUid": "0x24e43dcbfc9624b23bf89409acd104d6e5671e2c41d8c192373d65519321c464",
       "depositor": "0x5ca51a2d4bd0ce8b24768bd0a64c89fcdca93e60a861d9b9c763e79db6886bfe",
       "label": "0x5242a3c14790d8cc93491cb25f4c0ec82c833cf88acf43b56198b9d7bd66f9ae",
-      "nonce": 18446744073709551615,
+      "nonce": "18446744073709551615",
       "source": 2,
       "token": "0x5fbdb2315678afecb367f032d93f642f64180aa3"
     }

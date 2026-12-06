@@ -268,3 +268,26 @@ fn committed_pool_vectors_are_current_and_verify() {
     }
     assert_eq!(n, 2);
 }
+
+/// Review Z-18 (Codex X-6): no number in the pool rows this crate writes is above JavaScript's safe integer (2^53 − 1);
+/// a larger value (a label's nonce up to `u64::MAX`) is a decimal string, so a `clientkeys` reader parses it exactly.
+#[test]
+fn pool_vectors_numbers_are_js_safe() {
+    fn walk(v: &Value, at: &str) {
+        match v {
+            Value::Number(n) => assert!(
+                n.as_u64().is_some_and(|x| x < 1 << 53),
+                "{at}: {n} is not a JS-safe integer; write it as a decimal string"
+            ),
+            Value::Array(a) => a
+                .iter()
+                .enumerate()
+                .for_each(|(i, x)| walk(x, &format!("{at}[{i}]"))),
+            Value::Object(m) => m.iter().for_each(|(k, x)| walk(x, &format!("{at}.{k}"))),
+            _ => {}
+        }
+    }
+    for (name, v) in zether_prover::vectors::pool() {
+        walk(&v, &name);
+    }
+}

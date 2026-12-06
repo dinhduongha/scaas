@@ -507,7 +507,7 @@ pub fn pool() -> Vec<(String, Value)> {
         .into_iter()
         .flat_map(|s| [0u64, 3, u64::MAX].map(|n| (s, n)))
         .map(|(s, n)| json!({
-            "chainUid": CHAIN_UID, "token": TOKEN, "depositor": hx(&from.ua()), "source": s as u8, "nonce": n,
+            "chainUid": CHAIN_UID, "token": TOKEN, "depositor": hx(&from.ua()), "source": s as u8, "nonce": n.to_string(),
             "label": hx(&label(&uid, &token, &from.ua(), s, n)),
         }))
         .collect();
