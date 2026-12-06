@@ -26,8 +26,8 @@ MUTANTS = [
         [
             (
                 GAS,
-                "                rows.extend(r);",
-                '                if part == "base" {\n                    rows.extend(r);\n                }',
+                '                ("verify", serde_json::Value::Array(r)) => verify.extend(r),',
+                '                ("verify", serde_json::Value::Array(_)) => {}',
             )
         ],
         SDK,
