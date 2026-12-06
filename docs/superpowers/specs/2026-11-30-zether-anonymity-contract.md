@@ -183,7 +183,7 @@ deposit, circuit 18); circuit 19's key (LegoGroth16) is PLANNED and comes with t
 key libraries (§17 Q1), grouped so each library stays under the form line: 19 keys of ≈ 2.5–3 KB are ≈ 48–57 KB
 [estimate] (20 keys ≈ 50–60 KB), so at least two libraries; the build measures them and pins the split with `LinkClosure` pins.
 **Key binding, per proof system and circuit (spec review A-10; Codex ALL-2).** A release pins each proof system's
-ceremony artefacts: `POOL_TRANSCRIPT_SHA256` (the final transcript of ZAP-41, the source of the 16 withdraw keys, the 2
+ceremony artefacts: `POOL_TRANSCRIPT_SHA256` (the sha256 of the release's final transcript of ZAP-41, `srs/eip4844-2p15.json`, the EIP-4844 2^15 sub-transcript extracted in the pool crate's form, not of the published `transcript.json`; the source of the 16 withdraw keys, the 2
 ragequit keys, the CP-PLONK deposit key and the CP bases) and, for the LegoGroth16 option, `LEGO_PHASE1_SHA256` (ZAP-43's
 extended phase 1) and `LEGO_PHASE2_SHA256` (the deposit circuit's final phase-2 transcript, its whole contribution
 chain), both PLANNED and pinned first by the release that builds circuit 19; and, per circuit, the generated key: `POOL_KEY_DIGESTS[circuitId]`, the sha256 of the key's canonical bytes
@@ -868,7 +868,7 @@ where needed (≈ −0.33 M per insert, A-4), Poseidon's optimized partial round
 (ZAP-7 already), a root mapping beside the ring (≈ −63 k). **Prover figures the build measures** (none exists yet; no
 wall-clock figure is taken beside other heavy work, and timing runs need the owner's go): proving time and peak memory
 at domains 2^9 (deposit) and 2^14 (every withdraw variant with the key chain of ZAP-28, ZAP-34) on desktop, wasm32 and a mobile target, and the wallet's
-reference-string download (the final transcript of ZAP-41, ≈ 1.6 MB, checked against `POOL_TRANSCRIPT_SHA256`; the
+reference-string download (the final transcript of ZAP-41, `srs/eip4844-2p15.json`, 3,552,323 bytes, checked against `POOL_TRANSCRIPT_SHA256`; the
 powers derived from it, no second pin, controller call 67); ZAP-60's ceiling takes them.
 
 ## 13. The payment KEM record and the delivery record (part of §13; SPECIFIED)

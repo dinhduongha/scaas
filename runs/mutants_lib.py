@@ -29,6 +29,10 @@ def check(mutants):
 
 
 def run(task, mutants, only=None, prefix="2026-11-21-avax-dot-arweave"):
+    unknown = sorted(set(only or ()) - {m[0] for m in mutants})
+    if unknown:  # a stale or misspelled name: refused before the log or the record is opened (review CX56 X-3)
+        print(f"[mutants] {task}: FAIL not in the task's list, nothing written: {' '.join(unknown)}")
+        return 2
     out = Path(__file__).with_name(f"{prefix}-{task}-mutants.txt")
     log = Path(__file__).with_name(f"{prefix}-{task}-mutants.log")
     sha = subprocess.run(["git", "rev-parse", "--short=9", "HEAD"], cwd=ROOT, capture_output=True, text=True).stdout.strip()

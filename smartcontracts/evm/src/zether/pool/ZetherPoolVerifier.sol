@@ -101,13 +101,15 @@ contract ZetherPoolVerifier is IZetherPoolVerifier {
     }
 
     /// ZAP-9's `POOL_KEY_DIGESTS[0..18]`: each key's digest under the release string, the EIP-4844 2^15 sub-transcript
-    /// as published (`POOL_TRANSCRIPT_SHA256`), as L0's `keys-release.json` and `keys::POOL_KEY_DIGESTS` hold them; 32
+    /// (its extraction, `POOL_TRANSCRIPT_SHA256`), as L0's `keys-release.json` and `keys::POOL_KEY_DIGESTS` hold them; 32
     /// bytes a circuit, in `circuitId` order (`PoolRelease.t.sol` pins both).
     bytes internal constant RELEASE_KEY_DIGESTS =
         hex"aea904caca5bc1a5f2084a9e2f5387a205f01d03ca3175ecfabd6214fe827962a39e2de6896e8bac40a3dc5743a7fa9e6bbd8b36a1869117a51c490ce749e330ed31b9f1e19582b3698e588b322cb89de89c1fb00eac06c6f289b50398a054aca795a0f31c9a05046d8cbfc2221a36ffa6a594ef8375a757fef1316b175ba10806bb68c48409ccb53afd76cd85b56d9d9e38e12025136362b297eb98a1ee0ec168e13769532a3b0354df24b4a58beeb59a19a96560db9d6407973ec19a6612809b2303abbb5903efb651aa8ca2cf493bc7d0e2b0705db9067de2e793a31d1b31c2357a499d8a9bc40b99416194b6468bf767ed08a0d8c867f7c43df938411c1f7bb2e92e9412f9fbe0f5fa3b552d45c69a72e1357abd306f7676ad4ee890dfe24c9ba5ec278b3dbe4b9f0c6d1709ab15c2edf4f4c8dc625ade028aa03e340818f3abc3f8691d6938077d47217d39fec78276a6cdbd56a2f04909a2d73daca6c822e9556aa4d8ae9c7d8466b803b77475c90fdd6792646c96f15ef59b1b480dbd34666fed37d317cff2f22db8afff068394cc539e3f901d55bc33289350fac6cdcea9fab13657ad036032636f7924701174286edef0c0fec6583999111d1d2518d3b77c53ade5e2566ffc59c7fa2033ed3522ce7e4a5fef3d476f584d91dddbbcf484677abfca77d2161059d9db76e08d0d646660c9be988ee60c643bf15604551558496143f1c03a94d1d142e13c15aa30c4157458d607dea89556a24c86150c97e5d6ee5fe84155d27c39478dae3270de5e23ab47c575748aad3c975761e6a102e02fd315b05cf8e9840b4e284932e18dabde83048579a55d305aef16f609b8";
-    /// ZAP-41: the sha256 of the EIP-4844 ceremony's final `transcript.json` (L0's `setup::POOL_TRANSCRIPT_SHA256`).
+    /// ZAP-9 / ZAP-41: the sha256 of the release's final transcript, the committed extraction
+    /// `smartcontracts/vectors/zether-pool/srs/eip4844-2p15.json` of the EIP-4844 2^15 sub-transcript (L0's
+    /// `setup::POOL_TRANSCRIPT_SHA256`; the published `transcript.json`'s own hash is the extract tool's provenance only).
     bytes32 internal constant RELEASE_TRANSCRIPT_SHA256 =
-        0x8ed1c73857e77ae98ea23e36cdcf828ccbf32b423fddc7480de658f9d116c848;
+        0xfcb5f57e7053176200fda87835cd635b218f7c2753aa7f36ae1a7dfa3cb57706;
 
     /// The digest preimage of `circuitId`'s key (ZAP-9), served by the key libraries linked into the set.
     function _keyBytes(uint8 circuitId) internal view virtual returns (bytes memory) {

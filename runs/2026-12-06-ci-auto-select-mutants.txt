@@ -1,0 +1,9 @@
+# ci-auto-select mutants at commit 432ab66ed (name | outcome | assertion)
+diff-renames-on | killed | AssertionError: {'contract-evm': True, 'contract-soroban': True, 'contract-solana': False, 'contract-near': False, 'contract-algorand': False, 'contract-aptos':
+diff-quoted-names | killed | AssertionError: ['smartcontracts/soroban/a.rs\n']
+auto-no-merge-base | killed | AssertionError: ['smartcontracts/evm/b.sol', 'smartcontracts/soroban/a.rs']
+vectors-pqz-pool-dropped | killed | AssertionError: {'contract-cosmos', 'ua-qt', 'contract-ton', 'ua-py', 'contract-near', 'contract-aptos', 'zether-prover', 'ua-cs', 'pqvault-core', 'contract-sui
+vectors-zether-pool-node | killed | AssertionError
+readers-ignore-runs | killed | AssertionError
+bind-cells-all-readers | killed | AssertionError: clients/scaas-sdk/runs/2026-11-17-scaas-sdk-summary.txt
+7 mutants, 7 killed, 0 survived

@@ -42,6 +42,14 @@ fn update_checks() {
         Ok(()),
         "the valid update"
     );
+    // review CX56 C-1: an update changes the string, so it never keeps the release label
+    let mut r = t.clone();
+    r.label = "release".into();
+    assert_eq!(
+        contribute(&r, Fr::from(5u64)).unwrap().powers.label,
+        "contribution",
+        "an update of the release string kept its label"
+    );
     let mut g1 = u.powers.clone();
     g1.g1[10] = g1.g1[11];
     assert_eq!(
@@ -426,5 +434,15 @@ fn s2_before_the_lists() {
         powers_from_json(v.to_string().as_bytes(), "t").map(|_| ()),
         Err(SetupError::Transcript("a point's length")),
         "the lists decoded before a malformed s2"
+    );
+}
+
+/// Review R5-1: `extract` takes only the published EIP-4844 `transcript.json` (its sha256 the provenance constant).
+#[test]
+fn extract_refuses_another_file() {
+    assert_eq!(
+        zether_pool::setup::extract(b"{\"transcripts\": []}"),
+        Err(SetupError::Transcript("not the EIP-4844 transcript.json")),
+        "an input other than the published transcript extracted"
     );
 }

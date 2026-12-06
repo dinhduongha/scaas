@@ -4,9 +4,11 @@
 # sub-transcript the pool's string) into a fresh `mktemp -d` directory and check it against the sha256 the repository
 # publishes: its Git LFS pointer at commit 38185acb (2024-01-19, "Adds final transcript output to Git LFS"), `oid
 # sha256:8ed1c738…c848`, 253,714,449 bytes. Prints the file's path; nothing is committed. The release's own check of
-# that sha256 and ZAP-42 (1)'s verification of the whole chain are Task 17's controller steps.
-#   clients/zether-prover/pool/scripts/fetch-eip4844-transcript.sh
-#   zether-pool-setup keys <path> 8ed1c73857e77ae98ea23e36cdcf828ccbf32b423fddc7480de658f9d116c848 > keys.json
+# that sha256 and ZAP-42 (1)'s verification of the whole chain are Task 17's controller steps. The release's final
+# transcript is the 2^15 sub-transcript extracted from it (review R5-1), committed as
+# smartcontracts/vectors/zether-pool/srs/eip4844-2p15.json; the manual workflow pool-transcript.yml checks it:
+#   T=$(clients/zether-prover/pool/scripts/fetch-eip4844-transcript.sh)
+#   zether-pool-setup extract --check "$T" smartcontracts/vectors/zether-pool/srs/eip4844-2p15.json
 set -euo pipefail
 COMMIT=38185acb486860ac8dd23476237d97c91b809d77
 SHA256=8ed1c73857e77ae98ea23e36cdcf828ccbf32b423fddc7480de658f9d116c848

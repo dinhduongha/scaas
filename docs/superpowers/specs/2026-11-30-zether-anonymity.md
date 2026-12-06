@@ -551,6 +551,7 @@ every layer reads the same rows (AGENTS.md: a reproducer alone is a defect):
 | transcripts (ZAP-70: `st` after every absorb and each challenge), Σ links and opening PoKs | `zether-pool-vectors` | `zether-prover`, the Solidity verifiers (forge), `ua-rs` |
 | proofs per circuit variant (under the product transcript, and under a test SRS marked insecure), each circuit's proof a byte short and a byte long (reviews Z-23, CX2 X-2), the forged `+ r` proofs, the per-element point fixtures | `zether-pool-vectors` | the Solidity verifiers (forge), `zether-prover` |
 | verifying keys, CP bases and the key-digest preimages per proof system | the key generator of ZAP-42 (3) (`keys::keys`; rows by `zether-pool-vectors`, release rows by `zether-pool-setup keys`) | the deploy scripts, forge, CI |
+| the release: its final transcript `srs/eip4844-2p15.json` (ZAP-41, the file `POOL_TRANSCRIPT_SHA256` names), its key rows `keys-release.json` (each digest `POOL_KEY_DIGESTS[circuitId]`) and one proof per circuit under them, `proofs-release.json` | `zether-pool-setup extract` and `keys`; `zether-pool-vectors release` | the deploy scripts, the SDK and `ua-rs` key libraries, the verifier tests (forge), CI |
 | delivery records and creator memos (fixed KEM test keys, AEAD) and their malformed forms; payment requests and the off-chain resend in ZAP-76's wire forms, each with its malformed forms (review U-10) | `clientkeys` | `ua-rs`, every `ua-*`, the SDK |
 
 Every signer wrapper (`ua-c`, `ua-cxx`, `ua-qt`, `ua-cs`, `ua-py`, `ua-go`, `ua-dart`, `ua-dart-frb`) reads the typed,

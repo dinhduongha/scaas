@@ -280,7 +280,7 @@ exported key's bytes, which hold the KEM seeds). **Proving** runs in `ua-rs`'s
 ragequit proofs, every Σ link and opening PoK with its nonces drawn inside (ZAP-68); the caller names the entry, the
 token, the note by its public position and the payout, and the facade derives the witness itself (`ask`, `nk`, `d`, `ρ`, `ρ′`; on the spend handle only, ZAP-87) and returns the proofs
 and public outputs, never a secret ([CLI-UAL-20](../../clients/ua-libraries.md#CLI-UAL-20) … CLI-UAL-26 for every new
-decrypting call). **Proving keys** (review U-7): the PLONK keys come from the release's pinned transcript (≈ 1.6 MB),
+decrypting call). **Proving keys** (review U-7): the PLONK keys come from the release's final transcript (`srs/eip4844-2p15.json`, 3,552,323 bytes, the extracted file `POOL_TRANSCRIPT_SHA256` names),
 which reaches the I/O-free library ([CLI-UAL-27](../../clients/ua-libraries.md#CLI-UAL-27)) as a byte input the caller
 supplies; the facade checks its sha256 against `POOL_TRANSCRIPT_SHA256` (ZAP-9) before use and refuses otherwise.
 LegoGroth16 (circuit 19) is specified and not built yet (PLANNED; owner 2026-12-06, ZAP-43; the L0 plan's call 9): the

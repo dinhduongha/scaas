@@ -544,11 +544,11 @@ value of what was once a Zether amount, so the recipient decrypts it as any inco
 refuses it (review Z-7). Nobody needs to rebuild them: the recipient opens the credit with its own key, the auditor with `x_a`. Size: 5 G1 + 5 scalars
 and the opening PoK, 1,024 B; the credit 5 G1, 640 B [estimate].
 
-## 8. Setup (BUILT: the update checks, the key generator; the release keys, a contribution, LegoGroth16's phase 2 PLANNED)
+## 8. Setup (BUILT: the update checks, the key generator, the release's final transcript and keys (`srs/eip4844-2p15.json`, `keys-release.json`, `proofs-release.json`, `POOL_KEY_DIGESTS`); a contribution, LegoGroth16's phase 2 PLANNED)
 
 <a id="ZAP-41"></a>**ZAP-41 — The withdraw and CP-PLONK reference string** (ruling 4). Start: the 2^15 sub-transcript of the EIP-4844 KZG
 ceremony (`ethereum/kzg-ceremony` `transcript.json`, 32,768 G1 and 65 G2 powers, 141,416 contributions, 2023-01-13 to
-2023-08-08 [cited, research note §11.4]). **Used as published, with no contribution of ours** (owner 2026-12-06, [ARCH-POS-31](../../decisions.md#ARCH-POS-31)'s Change of that day): soundness rests on the 141,416 contributions, one honest participant sufficing; the release pins that transcript's sha256 and generates its keys from it. The contribution procedure below is kept for a later release that chooses to add one (a later contribution gives new keys and a new release version, never a change to a token). A contribution: a secret `s` from a CSPRNG on an offline machine; every G1
+2023-08-08 [cited, research note §11.4]). **Used as published, with no contribution of ours** (owner 2026-12-06, [ARCH-POS-31](../../decisions.md#ARCH-POS-31)'s Change of that day): soundness rests on the 141,416 contributions, one honest participant sufficing. The release's final transcript is that sub-transcript, extracted in this crate's form (`zether-pool-setup extract`: refused unless the published `transcript.json`'s sha256 is `8ed1c738…c848`, its Git LFS oid at `ethereum/kzg-ceremony` 38185acb, 253,714,449 bytes [cited], a provenance constant of the tool cited by ZAP-42, not a release pin; the output is deterministic). `POOL_TRANSCRIPT_SHA256` is the sha256 of that extracted file, not of the published `transcript.json` (review R5-1), and the keys are generated from it. The contribution procedure below is kept for a later release that chooses to add one (a later contribution gives new keys and a new release version, never a change to a token). A contribution: a secret `s` from a CSPRNG on an offline machine; every G1
 power `i` times `s^i`, every G2 power `j` times `s^j`; published with `[s]_2` and the ceremony's update checks
 (`e([τ′]_1, [1]_2) = e([τ]_1, [s]_2)` for the first power and the random-linear-combination check of consecutive powers
 in G1 and G2, as `kzg-ceremony-specs`); `s = 0` and identity points refused; `s` destroyed. Further contributors append
@@ -557,10 +557,24 @@ from it; a later contribution gives new keys and a new release version (the fact
 token. **Operation (spec review A-17):** the contribution is run by two named operators together, on a machine with no
 network, booted from a pinned image; `s` is drawn and used there only, the updated transcript leaves on removable media,
 the machine's storage is wiped, and both operators publish a signed statement of the procedure (no attestation proves
-`s` destroyed: soundness rests on one honest participant, ZAP-42). The final transcript (32,768 G1 and 65 G2 points, ≈
-1.6 MB compressed [estimate]) is published as a pinned download beside the release, never fetched by a contract; CI
-checks the generator against that pinned file (ZAP-42 (3)) on every run, while the whole EIP-4844 chain (≈ 242 MB
-[cited, research note §11.4]) is verified once by ZAP-42 (1) and (2) and the result published with the release.
+`s` destroyed: soundness rests on one honest participant, ZAP-42). The final transcript (32,768 G1 and 65 G2 points; 3,552,323
+bytes as compressed points in hex, `smartcontracts/vectors/zether-pool/srs/eip4844-2p15.json`) is committed as data;
+the pinned download beside a release is that file at the release commit, the only file whose sha256 is
+`POOL_TRANSCRIPT_SHA256`, and it is never fetched by a contract. CI checks the generator against the committed file
+(ZAP-42 (3)) on every run, with no network. A manual job (`pool-transcript.yml`) checks the extraction from the
+published `transcript.json`: it downloads that file, runs `extract --check` against the committed file, which must be
+reported current, and runs it again against a copy of the committed file with one hex digit changed, which must be
+refused. The whole EIP-4844 chain (the published `transcript.json`, 253,714,449 bytes ≈ 254 MB [cited]) is verified
+once by ZAP-42 (1) and (2) and the result published with the release. **The tool's modes** (`zether-pool-setup`):
+`extract <transcript.json> <out>` writes the extraction; `extract --check <transcript.json> <committed>` makes it again
+and compares it byte for byte with the committed file; `extract --compare <extraction> <committed>` is that comparison
+alone, for an extraction already made, and needs no published file (CI runs it on every run); `contribute <in> <out>`
+and `verify-update <prev> <next>` are the contribution above and its update checks; `keys <transcript> <sha256>` and
+`keys --check` generate the key rows and compare them with the committed ones (ZAP-42 (3)). **Files:** every file these
+modes and `zether-pool-vectors release` read or write is a regular file; a link or anything else at an input or output
+name is refused, at an output name before any input is read, so a link's target is never written. **Label:** only the
+file whose sha256 is `POOL_TRANSCRIPT_SHA256` is labelled `release`; an update made by `contribute` is labelled
+`contribution`, whatever its input's label.
 
 <a id="ZAP-42"></a>**ZAP-42 — Verification**, by anyone, with open tools: (1) the existing verifier (`kzg-ceremony-verifier`) over the whole
 EIP-4844 chain, (2) the update checks of our and every later step, (3) a deterministic generator recomputes, per proof
