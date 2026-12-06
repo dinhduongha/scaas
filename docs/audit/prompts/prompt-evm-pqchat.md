@@ -140,11 +140,11 @@ The `PqChat` contract (UA-7): sessions, epochs, wraps, messages, topics and entr
   under the owner's pre-approval: the tree exits `treeLeave` / `treeRemove`, and mode 0's `leave` / `remove`, moved out of
   `PqChat` when E-3 took it over its size line; `implArgs = abi.encode(topics, tree, views, members)`),
   `src/pqchat/PqChatTreeViews.sol` / `IPqChatTreeViews.sol` (the read-only module), the tree records in `PqChatTypes.sol` /
-  `IPqChat.sol`; tests `test/pqchat/PqChatTree.t.sol`, `PqChatTreeCommit.t.sol` (plays every world of `tree-secrets.json`,
+  `IPqChat.sol`; tests `test/pqchat/PqChatTree.t.sol`, `PqChatTreeCommit.t.sol` (plays every world of `tree-secrets/`,
   its world count pinned), `PqChatTreeRules.t.sol`, `PqChatTreeGuards.t.sol`, `PqChatTreeExits.t.sol`, `PqChatTreeGas.t.sol`,
   `PqChatTreeViews.t.sol`, `PqGroupTreeBase.t.sol`, `PqChatEpochs.t.sol` (the mode-0 exits and the replica copies),
   `PqChatTreeModel.sol`; the tree rows of `test/vectors/selector_audit/`; `T/smartcontracts/vectors/pqchat/tree.json`
-  (with a depth-9 commit), `tree-secrets.json` (read for the bytes)
+  (with a depth-9 commit), `tree-secrets/` (read for the bytes)
 - **additions of 2026-11-28** (invariants 12 to 14): the path-less Adds in mode 1 (`PqChatTree.sol`, `PqGroupTree.sol`, `PqChatTreeViews.sol`,
   `PqChatTypes.sol`: `pathless`, `confirmTag`, `pathRefreshBound`, `sincePath`; landed), the topic views of G1 / G2 / G5
   (`PqChatTopics.sol`, `PqChatCore.sol`, `IPqChat.sol`: `postedAt`, `editedAt`, `entryRows`, the version nonce; landed);

@@ -2,6 +2,7 @@
 pragma solidity ^0.8.24;
 
 import {stdJson} from "forge-std/StdJson.sol";
+import {VmSafe} from "forge-std/Vm.sol";
 import {IUARegistry} from "../../src/ua/IUARegistry.sol";
 import {IPqChat} from "../../src/pqchat/IPqChat.sol";
 import {IPqGroupTree} from "../../src/pqgroup/IPqGroupTree.sol";
@@ -48,7 +49,7 @@ contract TreeHasher {
     }
 }
 
-/// What the tree tests share: the world of `tree-secrets.json` (its people registered under their ML-DSA-65 keys, their
+/// What the tree tests share: the world of `tree-secrets/` (its people registered under their ML-DSA-65 keys, their
 /// devices' KEM versions, a `PqChat` instance at the vectors' home, as its chain uid), the reading of a step's pieces, and
 /// the tree's state read from the clone's storage (namespace `scaas.pqchat.tree`; the views are T3c's). Signatures are the
 /// mock verifier's over the same digests. **UNAUDITED.**
@@ -119,13 +120,86 @@ abstract contract PqChatTreeWorld is PqChatBase {
         vchat = PqChat(home);
     }
 
+    /// The table's directory (ARCH-POS-41): fixtures.json and one file per scenario, scenarios/NN-<slug>.json (the lies,
+    /// lies/NNN-<slug>.json, are not read here).
+    string internal constant TREE_SECRETS = "../vectors/pqchat/tree-secrets";
+
     function _open() internal {
-        string memory j = vm.readFile("../vectors/pqchat/tree-secrets.json");
+        string memory j = _treeSecrets();
         uint256 at;
         assembly ("memory-safe") {
             at := j
         }
         sjAt = at;
+    }
+
+    /// fixtures.json with its `scenarios`, the files in number order: a file whose name is not its number and its row's
+    /// slug (a gap, a duplicate number, a renamed row) is refused, as by every reader of the directory
+    /// (clients/clientkeys/scripts/tree-secrets-files.mjs, the writer's).
+    function _treeSecrets() internal returns (string memory) {
+        VmSafe.DirEntry[] memory e = vm.readDir(string.concat(TREE_SECRETS, "/scenarios"));
+        bytes[] memory rows = new bytes[](e.length);
+        uint256 total;
+        for (uint256 k; k < e.length; ++k) {
+            bytes memory f = _baseName(e[k].path);
+            require(f.length > 2, "tree-secrets/scenarios: a file name");
+            uint256 i = (uint8(f[0]) - 48) * 10 + uint8(f[1]) - 48;
+            require(i < e.length && rows[i].length == 0, "tree-secrets/scenarios: a gap or a duplicate number");
+            rows[i] = bytes(vm.readFile(e[k].path));
+            string memory want = string.concat(
+                i < 10 ? "0" : "", vm.toString(i), "-", _slug(vm.parseJsonString(string(rows[i]), ".name")), ".json"
+            );
+            require(keccak256(f) == keccak256(bytes(want)), "tree-secrets/scenarios: a file not its row's");
+            total += rows[i].length + 1;
+        }
+        // fixtures.json ends in "}\n": the scenarios go in before its closing brace
+        bytes memory fx = bytes(vm.readFile(string.concat(TREE_SECRETS, "/fixtures.json")));
+        bytes memory head = bytes(',"scenarios":[');
+        bytes memory out = new bytes(fx.length - 2 + head.length + total + 1);
+        uint256 at = _put(out, 0, fx, fx.length - 2);
+        at = _put(out, at, head, head.length);
+        for (uint256 i; i < rows.length; ++i) {
+            at = _put(out, at, rows[i], rows[i].length);
+            out[at++] = i + 1 < rows.length ? bytes1(",") : bytes1("]");
+        }
+        out[at] = "}";
+        return string(out);
+    }
+
+    /// Copies the first n bytes of src into out at `at`; the next offset.
+    function _put(bytes memory out, uint256 at, bytes memory src, uint256 n) private pure returns (uint256) {
+        assembly ("memory-safe") {
+            mcopy(add(add(out, 32), at), add(src, 32), n)
+        }
+        return at + n;
+    }
+
+    function _baseName(string memory path) private pure returns (bytes memory f) {
+        bytes memory p = bytes(path);
+        uint256 s = p.length;
+        while (s > 0 && p[s - 1] != "/") --s;
+        f = new bytes(p.length - s);
+        for (uint256 i; i < f.length; ++i) {
+            f[i] = p[s + i];
+        }
+    }
+
+    /// A row's file-name part: ASCII letters lower-cased, digits kept, every other run of bytes one "-", none at either end.
+    function _slug(string memory name) internal pure returns (string memory) {
+        bytes memory b = bytes(name);
+        bytes memory s = new bytes(b.length);
+        uint256 n;
+        for (uint256 i; i < b.length; ++i) {
+            bytes1 c = b[i];
+            if (c >= "A" && c <= "Z") c = bytes1(uint8(c) + 32);
+            if ((c >= "a" && c <= "z") || (c >= "0" && c <= "9")) s[n++] = c;
+            else if (n > 0 && s[n - 1] != "-") s[n++] = "-";
+        }
+        if (n > 0 && s[n - 1] == "-") --n;
+        assembly ("memory-safe") {
+            mstore(s, n)
+        }
+        return string(s);
     }
 
     function _j() internal view returns (string memory j) {
@@ -394,7 +468,7 @@ abstract contract PqChatTreeWorld is PqChatBase {
 
     // ----- C-4 of the re-review of 2026-11-25 (the contract part): the worlds of this round's rules, on the contract -----
 
-    /// The keyless admins of `tree-secrets.json` (`signers`, kinds 0x0120 and 0x0100, beside their two ML-DSA-65 members):
+    /// The keyless admins of `tree-secrets/` (`signers`, kinds 0x0120 and 0x0100, beside their two ML-DSA-65 members):
     /// registered here under their vector key data, so their UA ids are the vectors'; each signs by the mock verifier's form
     /// (`_sigBy`).
     function _keyless() internal {
@@ -662,7 +736,7 @@ abstract contract PqChatTreeWorld is PqChatBase {
     }
 }
 
-/// CTR-CHAT-27 (plan 2026-11-23-pqchat-treekem T3b): every commit scenario of `tree-secrets.json` landed on chain from its
+/// CTR-CHAT-27 (plan 2026-11-23-pqchat-treekem T3b): every commit scenario of `tree-secrets/` landed on chain from its
 /// vector rows, its signed records, pieces and `treeLeave` / `treeRemove` steps, each completion's stored root equal to the
 /// row's `treeHash`; whole in one transaction, and chunked through the piece entries by a third party in another order.
 /// **UNAUDITED.**
@@ -849,14 +923,19 @@ contract PqChatTreeScenarioTest is PqChatTreeWorld {
     // the updated `msig` N with its version tag (`_msigSig` updates it on the test registry first); 18 and 19 have no step
     // (their genesis lands); 20 is commits alone.
 
-    /// The number of worlds in `tree-secrets.json`, each played by a test here: a new world is red until it is played and
+    /// The number of worlds in `tree-secrets/` (its scenario files), each played by a test here: a new world is red until it is played and
     /// this constant moves. The merge with branch `review-fix4-client` (its nested-msig world 22) moved it 22 -> 23; the
     /// path-less delta's eight worlds (23 to 30) 23 -> 31; the faults world's control (26, aef1b9647) 31 -> 32.
     uint256 internal constant WORLDS = 32;
 
     function test_scenario_worldCount() public {
         _open();
-        assertEq(_len(".scenarios"), WORLDS, "every world of tree-secrets.json is played");
+        assertEq(
+            vm.readDir(string.concat(TREE_SECRETS, "/scenarios")).length,
+            WORLDS,
+            "every world of tree-secrets/ is played"
+        );
+        assertEq(_len(".scenarios"), WORLDS, "every world read");
         assertFalse(_has(_ix(".scenarios", WORLDS)));
     }
 

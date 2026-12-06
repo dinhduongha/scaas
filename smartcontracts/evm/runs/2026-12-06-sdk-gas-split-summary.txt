@@ -29,3 +29,11 @@ merge of selector_audit/ vs dev's selector_audit.json | selector commit | 0 | 23
 forge test SelectorAudit.t.sol | selector commit | 0 | passed (in the 12-suite run above)
 cargo test --test entries (ua-rs) | selector commit | 0 | 13 passed
 node guard:: (scaas-node) | selector commit | 0 | 52 passed (allow-lists vs the merged directory)
+# family 5: the tree secrets, fixtures.json + one file per scenario and lie (smartcontracts/vectors/pqchat/tree-secrets/)
+read(tree-secrets/) written back (jsonStringify, indent 2) vs dev's tree-secrets.json | tree-secrets commit | 0 | byte-identical (6,543,096 B): every key, row and order equal; 32 scenarios, 93 lies, 126 files
+node scripts/pqchat-vectors.mjs --check | tree-secrets commit | 0 | ok (records, keys, messages, topics, cards, tree, tree-secrets/ (126 files)); the other files unchanged
+node --test test/treekem.test.js test/pqchat-tree.test.js (clientkeys) | tree-secrets commit | 0 | 96 passed (+ the layout's inverse test and its refusals)
+cargo test --features app-core,vectors --test tree (ua-rs) | tree-secrets commit | 0 | 27 passed (+ tree_secrets_layout)
+cargo test --features vectors --test tree_scenarios (pqchat-core) | tree-secrets commit | 0 | 34 passed
+cargo test --lib tree_set (scaas-node) | tree-secrets commit | 0 | 9 passed
+forge test test/pqchat/PqChatTree*.t.sol | tree-secrets commit | 0 | 12 suites, 162 passed, 2 skipped

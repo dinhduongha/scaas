@@ -2,19 +2,23 @@
 // PqChat TreeKEM, T1b (src/treekem.js; spec docs/superpowers/specs/2026-11-23-pqchat-treekem.md §5, §8, §10): the path secrets,
 // node keys, ps[0] over its context, the path ciphertext, the schedule without init, K, the tree wrap, the info and the marker,
 // creation in order, replay, the joiner, healing, the compromise warning, the checkpoint, the info in force, and the refusals
-// each with its positive twin; the rows of smartcontracts/vectors/pqchat/tree-secrets.json. UNAUDITED.
+// each with its positive twin; the rows of smartcontracts/vectors/pqchat/tree-secrets/. UNAUDITED.
 import { test, before } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync, writeFileSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { hkdf } from "@noble/hashes/hkdf.js";
 import { sha256 } from "@noble/hashes/sha2.js";
 import { gcmsiv } from "@noble/ciphers/aes.js";
 import * as f from "../scripts/treekem-fixture.mjs";
+import * as ts from "../scripts/tree-secrets-files.mjs";
 import * as tk from "../src/treekem.js";
 import * as tr from "../src/pqchat-tree.js";
 import * as pc from "../src/pqchat.js";
 import { kemKeyFromSeed } from "../src/kem.js";
-import { hex, keccak_256, utf8ToBytes, concatBytes, abiEncode, fromHex, jsonParse } from "../src/bytes.js";
+import { hex, keccak_256, utf8ToBytes, concatBytes, abiEncode, fromHex, jsonStringify } from "../src/bytes.js";
 
 const sc = tk.PQCHAT_TREE;
 const Z32 = f.Z32;
@@ -1113,9 +1117,56 @@ test("receipts (R11): a tree session sends none automatically, whatever the stor
 
 // ------------------------------------------------------------------ the frozen rows
 
-const V = jsonParse(readFileSync(new URL("../../../smartcontracts/vectors/pqchat/tree-secrets.json", import.meta.url)));
+const TS = fileURLToPath(new URL("../../../smartcontracts/vectors/pqchat/tree-secrets", import.meta.url));
+const V = ts.read(TS);
 
-test("tree-secrets.json: secrets, pathCt and schedule rows recomputed from their inputs", () => {
+test("tree-secrets/: every file read once, each the table's row as written (ARCH-POS-41)", () => {
+  const files = ts.split(V);
+  const onDisk = ["fixtures.json", ...ts.PARTS.flatMap(([p]) => readdirSync(join(TS, p)).map((f) => `${p}/${f}`))];
+  assert.deepEqual(files.map(([f]) => f).sort(), onDisk.sort());
+  for (const [f, doc] of files) assert.equal(jsonStringify(doc, null, 2) + "\n", readFileSync(join(TS, f), "utf8"), f);
+});
+
+test("tree-secrets/: a gap, a duplicate number, a renamed row and a twice-used slug are refused", () => {
+  assert.equal(ts.slug("A (§14) b--C"), "a-14-b-c");
+  const tmp = mkdtempSync(join(tmpdir(), "tree-secrets-"));
+  const lay = (scenarios) => {
+    rmSync(tmp, { recursive: true, force: true });
+    for (const d of ["scenarios", "lies"]) mkdirSync(join(tmp, d), { recursive: true });
+    writeFileSync(join(tmp, "fixtures.json"), '{"pathless": {}}');
+    for (const [f, name] of scenarios) writeFileSync(join(tmp, "scenarios", f), JSON.stringify({ name }));
+  };
+  try {
+    lay([
+      ["00-a.json", "a"],
+      ["01-b.json", "b"],
+    ]);
+    assert.deepEqual(
+      ts.read(tmp).scenarios.map((r) => r.name),
+      ["a", "b"],
+    ); // the control
+    lay([
+      ["00-a.json", "a"],
+      ["02-b.json", "b"],
+    ]);
+    assert.throws(() => ts.read(tmp), /02-b\.json is not 01-b\.json/);
+    lay([
+      ["00-a.json", "a"],
+      ["00-b.json", "b"],
+    ]);
+    assert.throws(() => ts.read(tmp), /00-b\.json is not 01-b\.json/);
+    lay([
+      ["00-a.json", "a"],
+      ["01-b.json", "c"],
+    ]);
+    assert.throws(() => ts.read(tmp), /01-b\.json is not 01-c\.json/);
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
+  assert.throws(() => ts.split({ scenarios: [{ name: "x y" }, { name: "X-Y" }], lies: [] }), /twice/);
+});
+
+test("tree-secrets/: secrets, pathCt and schedule rows recomputed from their inputs", () => {
   for (const r of V.secrets) {
     const ps = tk.pathSecrets(sc, r.ps0, r.ps.length - 1);
     assert.deepEqual(ps.map(hex), r.ps);
@@ -1147,7 +1198,7 @@ test("tree-secrets.json: secrets, pathCt and schedule rows recomputed from their
   }
 });
 
-test("tree-secrets.json pathless rows: addNonce (try 0, 1) and the add-joiner by hand, the twins, the exit's next, W(N)", () => {
+test("tree-secrets/ pathless rows: addNonce (try 0, 1) and the add-joiner by hand, the twins, the exit's next, W(N)", () => {
   const P = V.pathless;
   for (const r of P.addNonce) {
     const want = [0, 1].map((t) => {
@@ -1282,7 +1333,7 @@ test("path-less Adds: the head handle is the record's parent (claude-19); the bo
   tr.judgeCommit(t0, after, ok.record, prep.admins);
 });
 
-test("tree-secrets.json scenario rows: every step's record, pieces and tree hash land on a home rebuilt from the file, and every member's replay gives the K of the row", () => {
+test("tree-secrets/ scenario rows: every step's record, pieces and tree hash land on a home rebuilt from the file, and every member's replay gives the K of the row", () => {
   for (const sRow of V.scenarios) {
     const h = tk.newHome({
       genesis: {

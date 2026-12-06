@@ -50,8 +50,8 @@ abstract contract PqChatTreeModel is PqChatTreeWorld {
     /// The `treeLeaves` `_open` / `_openB` sign (ARCH-POS-33: 512 or 1,024).
     uint16 internal treeSize = 512;
     bytes internal nodeKey; // an admitted key, every path node's
-    /// The vectors' values the model reads, kept in storage: a test that runs at the bounds does not hold the whole of
-    /// `tree-secrets.json` in its memory (its memory cost grows with the square of the file).
+    /// The vectors' values the model reads, kept in storage: a test that runs at the bounds does not hold the whole
+    /// of `tree-secrets/` in its memory (its memory cost grows with the square of the file).
     bytes32 internal homeChain_;
     mapping(string => bytes) internal devKem_;
 

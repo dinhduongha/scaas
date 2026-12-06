@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 // The fixed people, devices and sessions of the PqChat TreeKEM secrets (plan T1b): shared by scripts/pqchat-vectors.mjs (the
-// rows of smartcontracts/vectors/pqchat/tree-secrets.json) and test/treekem.test.js. Every random input is
+// rows of smartcontracts/vectors/pqchat/tree-secrets/) and test/treekem.test.js. Every random input is
 // rnd("tree-secrets/<name>", n) of the generator. UNAUDITED.
 import * as pc from "../src/pqchat.js";
 import * as tr from "../src/pqchat-tree.js";

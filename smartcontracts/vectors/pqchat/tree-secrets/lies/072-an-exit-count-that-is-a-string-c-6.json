@@ -1,0 +1,13 @@
+{
+  "name": "an exit count that is a string (C-6)",
+  "world": "small",
+  "device": "A",
+  "overrides": {
+    "leaveCount(1)": "1"
+  },
+  "pin": null,
+  "expect": {
+    "replay": "TreeReadCorrupted",
+    "prepare": "TreeReadCorrupted"
+  }
+}

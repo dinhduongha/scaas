@@ -189,7 +189,7 @@ h. **The round's rows** (added 2026-11-26): `ua-group.js` checks each group kind
    longer turns the group kinds into `UANotVerifiable`; `vectors/ua/groups.json` (the 28 verify negatives, read by forge,
    `ua-rs` and clientkeys); the `msig` reader rule by version (CTR-UA-74 `msig-reader-rule`: the tag's forms, `msigAt`,
    `accepted`, a nested `msig` member, step 6 into the pin's `msigVersions`) in `ua-verify.js` / `treekem.js` with the lie rows
-   of `tree-secrets.json` (worlds `msig-updated`, `msig-nested`; the world count pinned in the forge player); KEM version 0
+   of `tree-secrets/` (worlds `msig-updated`, `msig-nested`; the world count pinned in the forge player); KEM version 0
    accepted as `ua-rs` accepts it (C-7); the depth-9 commit of `tree.json`; `ua/portable.json`. Each new row read by every
    reader of its object (invariant e).
 i. **Path-less Adds and F-1** (added 2026-11-28; CTR-CHAT-26 R17-R20, C45-C47; F-1 of 2026-11-28): `treekem.js` derives the

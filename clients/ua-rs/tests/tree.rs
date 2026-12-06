@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! TreeKEM in `ua-rs` (plan T2 of docs/superpowers/plans/2026-11-23-pqchat-treekem.md): every row of
-//! `smartcontracts/vectors/pqchat/tree.json` (the public side, `wallet::tree_public`) and of `tree-secrets.json` (the secrets
+//! `smartcontracts/vectors/pqchat/tree.json` (the public side, `wallet::tree_public`) and of `tree-secrets/` (the secrets
 //! behind handles, `wallet::tree`) reproduced byte for byte, the scenarios landed on a model of the home and every device's
 //! replay compared with its row: states, `K`, the info in force, the warnings and the reads in order; the tree's signing
 //! operations (every signature the rows carry reproduced through prepare → review → sign) and the registry KEM record check
@@ -40,6 +40,67 @@ fn pq(f: &str) -> Value {
     );
     serde_json::from_str(&std::fs::read_to_string(p).unwrap()).unwrap()
 }
+include!("support/tree_secrets.rs");
+
+const TREE_SECRETS: &str = concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/../../smartcontracts/vectors/pqchat/tree-secrets"
+);
+
+/// `tree-secrets/` as one document (ARCH-POS-41).
+fn tree_secrets() -> Value {
+    tree_secrets_at(std::path::Path::new(TREE_SECRETS))
+}
+
+/// ARCH-POS-41: the reader takes every file of `tree-secrets/` (as many rows as files), and refuses a gap, a duplicate
+/// number and a renamed row, one change at a time after the control.
+#[test]
+fn tree_secrets_layout() {
+    let dir = std::path::Path::new(TREE_SECRETS);
+    let v = tree_secrets();
+    for part in ["scenarios", "lies"] {
+        let files = std::fs::read_dir(dir.join(part)).unwrap().count();
+        assert_eq!(v[part].as_array().unwrap().len(), files, "{part}");
+    }
+    assert_eq!(tree_secrets_slug("A (\u{a7}14) b--C"), "a-14-b-c");
+    let tmp = std::env::temp_dir().join(format!("tree-secrets-{}", std::process::id()));
+    let lay = |rows: &[(&str, &str)]| {
+        let _ = std::fs::remove_dir_all(&tmp);
+        for d in ["scenarios", "lies"] {
+            std::fs::create_dir_all(tmp.join(d)).unwrap();
+        }
+        std::fs::write(tmp.join("fixtures.json"), "{}").unwrap();
+        for (f, n) in rows {
+            std::fs::write(
+                tmp.join("scenarios").join(f),
+                json!({ "name": n }).to_string(),
+            )
+            .unwrap();
+        }
+    };
+    lay(&[("00-a.json", "a"), ("01-b.json", "b")]);
+    assert_eq!(
+        tree_secrets_at(&tmp)["scenarios"][1]["name"],
+        "b",
+        "the control"
+    );
+    for (why, rows) in [
+        ("a gap", [("00-a.json", "a"), ("02-b.json", "b")]),
+        (
+            "a duplicate number",
+            [("00-a.json", "a"), ("00-b.json", "b")],
+        ),
+        ("a renamed row", [("00-a.json", "a"), ("01-b.json", "c")]),
+    ] {
+        lay(&rows);
+        assert!(
+            std::panic::catch_unwind(|| tree_secrets_at(&tmp)).is_err(),
+            "{why}"
+        );
+    }
+    let _ = std::fs::remove_dir_all(&tmp);
+}
+
 fn unhex(v: &Value) -> Vec<u8> {
     hex::decode(v.as_str().unwrap().trim_start_matches("0x")).unwrap()
 }
@@ -895,7 +956,7 @@ fn new_home(
     }
 }
 
-// ------------------------------------------------------------------ tree-secrets.json
+// ------------------------------------------------------------------ tree-secrets/
 
 /// A vector person's ML-DSA-65 key: `ua_secret(rnd(tree-secrets/mldsa65-bip39-seed, 64), mldsa65, 0, i)`, `i` its `index`,
 /// signing as clientkeys' `signUA(…, {extraEntropy: false})`, the deterministic variant (FIPS 204, `rnd` zero).
@@ -1033,7 +1094,7 @@ fn info_of(
 
 #[test]
 fn tree_secrets_every_row() {
-    let v = pq("tree-secrets");
+    let v = tree_secrets();
     let (_w, keys) = keys();
     for (name, label) in v["labels"].as_object().unwrap() {
         // clientkeys' scope names (addJoiner, addNonce) for the labels add-joiner, add-nonce (the path-less delta §4.1)
@@ -1228,7 +1289,7 @@ const EXPLICIT_INFO: &[&str] = &[
     "pathless-own-behind/epoch-2",
 ];
 
-/// The updated `msig`s of `tree-secrets.json`'s signers (F-1, CTR-UA-74): `msigAt` of each version they hold, its structure and
+/// The updated `msig`s of `tree-secrets/`' signers (F-1, CTR-UA-74): `msigAt` of each version they hold, its structure and
 /// enabled word.
 fn currents(v: &Value) -> MsigVersions {
     v["signers"]
@@ -1251,7 +1312,7 @@ fn currents(v: &Value) -> MsigVersions {
         .collect()
 }
 
-/// Every signer's registry record of `tree-secrets.json` (F-3): the people, the keyless admins M (msig), W (WebAuthn) and
+/// Every signer's registry record of `tree-secrets/` (F-3): the people, the keyless admins M (msig), W (WebAuthn) and
 /// N (an msig updated on its registry, F-1).
 fn signers(v: &Value) -> BTreeMap<[u8; 32], (u16, Vec<u8>)> {
     v["signers"]
@@ -1661,7 +1722,7 @@ fn flip(v: &mut Value) {
 
 #[test]
 fn tree_refusals_beside_twins() {
-    let v = pq("tree-secrets");
+    let v = tree_secrets();
     let (_w, keys) = keys();
     let world = World::new(&v);
     let main = &v["scenarios"][0];
@@ -2282,12 +2343,12 @@ fn line(name: &str, value: &Value) -> (String, String) {
 }
 
 /// `treeLeave` and `treeRemove` prepared from named fields, reviewed, then signed on PqChat's dedicated path: the digests of
-/// `tree.json`, every signed `treeRemove` of `tree-secrets.json` byte for byte (the commits: `rebuild`, every step), the
+/// `tree.json`, every signed `treeRemove` of `tree-secrets/` byte for byte (the commits: `rebuild`, every step), the
 /// review naming the session by `treeId` and saying the UA cannot come back. Refused beside their twins: a struct other
 /// than a tree record on the tree's path, a tree record on the generic record path.
 #[test]
 fn tree_signing_ops() {
-    let v = pq("tree-secrets");
+    let v = tree_secrets();
     let world = World::new(&v);
     let d = &pq("tree")["digests"];
     let row = |name: &str| {
@@ -2673,11 +2734,11 @@ impl TreeReader for Lying<'_> {
 }
 
 /// The pin of every epoch is clientkeys' byte for byte, and the walk from any of them reaches the tree, admins and pin of the
-/// walk from the cold tree; every lie row of `tree-secrets.json` (E-1, F-1, sc-F-3, sc-F-7, E-4, the lag, exits under the
+/// walk from the cold tree; every lie row of `tree-secrets/` (E-1, F-1, sc-F-3, sc-F-7, E-4, the lag, exits under the
 /// wrong epoch, treeId or signer) gives the row's result in replay and in prepare, its honest views accepted.
 #[test]
 fn tree_lies_and_pins() {
-    let v = pq("tree-secrets");
+    let v = tree_secrets();
     let (_w, keys) = keys();
     let world = World::new(&v);
     let mut homes = BTreeMap::new();
@@ -2952,7 +3013,7 @@ fn tree_judge_commit() {
 /// the head, and a join past the head, are `TreePeriod`; the honest period is the twin.
 #[test]
 fn tree_period_bounds() {
-    let v = pq("tree-secrets");
+    let v = tree_secrets();
     let (_w, keys) = keys();
     let world = World::new(&v);
     let sc = v["scenarios"]
@@ -3262,7 +3323,7 @@ fn tree_resume_twice_keeps_the_keys_and_the_info() {
 /// none for a device that did not follow the head or whose period ended).
 #[test]
 fn tree_pathless_handle_of_another_parent() {
-    let v = pq("tree-secrets");
+    let v = tree_secrets();
     let (_w, keys) = keys();
     let world = World::new(&v);
     let s = v["scenarios"]
@@ -3411,7 +3472,7 @@ fn tree_session_bound_above_the_cap_is_a_lie() {
 /// leaves under review and the same C45 epochs as a cold replay of the head (each leaf left recomputed there).
 #[test]
 fn tree_resume_keeps_the_leaves_under_review() {
-    let v = pq("tree-secrets");
+    let v = tree_secrets();
     let (_w, keys) = keys();
     let world = World::new(&v);
     let sc = v["scenarios"]
@@ -3514,7 +3575,7 @@ fn tree_resume_keeps_the_leaves_under_review() {
 /// controls: another member's wrong tag stays C45 at an anchored device and "welcome may not match" at an unanchored one.
 #[test]
 fn tree_pathless_own_wrong_tag_is_the_warning() {
-    let v = pq("tree-secrets");
+    let v = tree_secrets();
     let (_w, keys) = keys();
     let world = World::new(&v);
     let mut differs = vec![];

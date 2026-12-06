@@ -4451,7 +4451,14 @@ a check proves it. A CI check refuses a key in two files, a key outside its unit
   contract, holding one key (its name), and `_note.json`. `SelectorAudit.t.sol` reads each contract's file and refuses a
   file whose key is not its name or not an audited contract, and a file count other than the audit's; the node
   (`guard.rs`) and `ua-rs` (`tests/entries.rs`) merge the directory.
-- PLANNED, same branch: the tree secrets.
+- BUILT for the tree secrets, `smartcontracts/vectors/pqchat/tree-secrets/`: `fixtures.json` (the table's other eleven
+  keys), `scenarios/NN-<slug>.json` and `lies/NNN-<slug>.json`, one row each, unchanged, NN its index in the table's
+  order. The slug is one function (ASCII letters lower-cased, digits kept, every other run of bytes one `-`, none at
+  either end), `clients/clientkeys/scripts/tree-secrets-files.mjs`; the writer refuses two rows of a part with one
+  slug. Every reader (that module, `clients/ua-rs/tests/support/tree_secrets.rs` included by the Rust readers,
+  `PqChatTreeCommit.t.sol`) reads the files in number order and refuses a file whose name is not its index and its
+  row's slug: a gap, a duplicate number, a renamed row. A new row takes the next number; a renumbering is its own
+  commit. The `rnd("tree-secrets/…")` seed labels are inputs, not paths, and stay.
 
 **Why.** The single files grew past review size (`sdk_gas.json` 5,461 keys). Parallel writers of one file lost keys.
 
