@@ -1,0 +1,4 @@
+# 21 mutants at commit eb0356815 (name | outcome | test)
+st-order-p2-first | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G scripts/capped cargo test --manifest-path pqz-core/ffi/Cargo.toml --release --offline -j2 --no-default-features --features pqzl-rust,set-n2304-kmax4096,prove,test-hooks --test ffi pool_selftest
+st-drop-ids | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G scripts/capped cargo test --manifest-path pqz-core/ffi/Cargo.toml --release --offline -j2 --no-default-features --features pqzl-rust,set-n2304-kmax4096,prove,test-hooks --test ffi pool_selftest
+2 mutants, 2 killed, 0 survived (0 killed elsewhere), 0 not loaded
