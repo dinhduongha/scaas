@@ -567,6 +567,9 @@ void ensure_initialized() {
     if (uniffi_scaas_sdk_checksum_method_op_bls_multi_pop_part_ok() != 1443) {
         throw std::runtime_error("UniFFI API checksum mismatch: try cleaning and rebuilding your project");
     }
+    if (uniffi_scaas_sdk_checksum_method_op_drop_unsent_blocking() != 51457) {
+        throw std::runtime_error("UniFFI API checksum mismatch: try cleaning and rebuilding your project");
+    }
     if (uniffi_scaas_sdk_checksum_method_op_follow_imported_blocking() != 24979) {
         throw std::runtime_error("UniFFI API checksum mismatch: try cleaning and rebuilding your project");
     }
@@ -2534,6 +2537,12 @@ bool Op::bls_multi_pop_part_ok(const std::string &key_data, const BlsMultiPart &
         uniffi_scaas_sdk_fn_method_op_bls_multi_pop_part_ok,
         nullptr,
         this->_uniffi_internal_clone_handle(), uniffi::FfiConverterString::lower(key_data), uniffi::FfiConverterTypeBlsMultiPart::lower(part)));
+}
+void Op::drop_unsent_blocking(const std::string &op, std::shared_ptr<CancelToken> cancel) {
+    uniffi::rust_call(
+        uniffi_scaas_sdk_fn_method_op_drop_unsent_blocking,
+        uniffi::FfiConverterSdkError::lift,
+        this->_uniffi_internal_clone_handle(), uniffi::FfiConverterString::lower(op), uniffi::FfiConverterOptionalCancelToken::lower(cancel));
 }
 void Op::follow_imported_blocking(const std::string &op, std::shared_ptr<CancelToken> cancel) {
     uniffi::rust_call(

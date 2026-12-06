@@ -1676,6 +1676,15 @@ final class UniffiLib {
         } catch (Throwable _ex) { throw new AssertionError("invokeExact failed", _ex); }
     }
 
+    // uniffi_scaas_sdk_fn_method_op_drop_unsent
+    private static final java.lang.invoke.MethodHandle MH_uniffi_scaas_sdk_fn_method_op_drop_unsent = findDowncallHandle("uniffi_scaas_sdk_fn_method_op_drop_unsent", java.lang.foreign.FunctionDescriptor.of(java.lang.foreign.ValueLayout.JAVA_LONG, java.lang.foreign.ValueLayout.JAVA_LONG, RustBuffer.LAYOUT));
+
+    static long uniffi_scaas_sdk_fn_method_op_drop_unsent(long ptr, java.lang.foreign.MemorySegment op) {
+        try {
+            return (long) MH_uniffi_scaas_sdk_fn_method_op_drop_unsent.invokeExact(ptr, op);
+        } catch (Throwable _ex) { throw new AssertionError("invokeExact failed", _ex); }
+    }
+
     // uniffi_scaas_sdk_fn_method_op_follow_imported
     private static final java.lang.invoke.MethodHandle MH_uniffi_scaas_sdk_fn_method_op_follow_imported = findDowncallHandle("uniffi_scaas_sdk_fn_method_op_follow_imported", java.lang.foreign.FunctionDescriptor.of(java.lang.foreign.ValueLayout.JAVA_LONG, java.lang.foreign.ValueLayout.JAVA_LONG, RustBuffer.LAYOUT));
 
@@ -5552,6 +5561,15 @@ final class UniffiLib {
     static short uniffi_scaas_sdk_checksum_method_op_bls_multi_pop_part_ok() {
         try {
             return (short) MH_uniffi_scaas_sdk_checksum_method_op_bls_multi_pop_part_ok.invokeExact();
+        } catch (Throwable _ex) { throw new AssertionError("invokeExact failed", _ex); }
+    }
+
+    // uniffi_scaas_sdk_checksum_method_op_drop_unsent
+    private static final java.lang.invoke.MethodHandle MH_uniffi_scaas_sdk_checksum_method_op_drop_unsent = findDowncallHandle("uniffi_scaas_sdk_checksum_method_op_drop_unsent", java.lang.foreign.FunctionDescriptor.of(java.lang.foreign.ValueLayout.JAVA_SHORT));
+
+    static short uniffi_scaas_sdk_checksum_method_op_drop_unsent() {
+        try {
+            return (short) MH_uniffi_scaas_sdk_checksum_method_op_drop_unsent.invokeExact();
         } catch (Throwable _ex) { throw new AssertionError("invokeExact failed", _ex); }
     }
 

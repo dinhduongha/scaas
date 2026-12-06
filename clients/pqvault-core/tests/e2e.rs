@@ -76,13 +76,10 @@ async fn anvil() -> (Anvil, String) {
 }
 
 async fn anvil_on(chain_id: u64) -> (Anvil, String) {
+    use std::io::BufRead;
     let want = chain_id.to_string();
-    let port = std::net::TcpListener::bind("127.0.0.1:0")
-        .unwrap()
-        .local_addr()
-        .unwrap()
-        .port();
-    let rpc = format!("http://127.0.0.1:{port}");
+    // `--port 0`: anvil binds its own port and prints it; a port picked free here and released before anvil binds it can go
+    // to a parallel test's anvil
     let mut a = Anvil(
         Command::new("anvil")
             .args([
@@ -95,14 +92,25 @@ async fn anvil_on(chain_id: u64) -> (Anvil, String) {
                 "--code-size-limit",
                 "65536",
                 "--port",
-                &port.to_string(),
-                "--silent",
+                "0",
             ])
-            .stdout(Stdio::null())
+            .stdout(Stdio::piped())
             .stderr(Stdio::null())
             .spawn()
             .expect("anvil in PATH"),
     );
+    let mut lines = std::io::BufReader::new(a.0.stdout.take().unwrap()).lines();
+    let addr = lines
+        .by_ref()
+        .map_while(Result::ok)
+        .find_map(|l| {
+            l.strip_prefix("Listening on ")
+                .map(|x| x.trim().to_string())
+        })
+        .expect("anvil printed no `Listening on` line");
+    // anvil logs every call to stdout: keep draining it so a full pipe never blocks it
+    std::thread::spawn(move || lines.for_each(drop));
+    let rpc = format!("http://{addr}");
     for _ in 0..100 {
         assert!(a.0.try_wait().unwrap().is_none(), "anvil exited");
         let id = Command::new("cast")
