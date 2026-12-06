@@ -57,6 +57,12 @@ pub enum Cheat {
     WConserve,
     /// a big group's slack from its full rows alone, L3's remainder left over the norm
     L3Rest,
+    /// ops 9, 10 (L0 review group 13, Fable C-1, E-1): an overdraw carried by the change, its low limb the field element
+    /// `change_v` (`q - X`), its high limb 0, the carry 0 (read by mutant `rv13-drop-change-range`'s free limbs)
+    ChangeLimb,
+    /// step A: an overdraw carried by `w`, its low limb the field element `w` (`q - X`), its high limb 0, the carry 0
+    /// (read by mutant `rv13-drop-w-range`'s free limbs)
+    WLimb,
 }
 
 thread_local! {

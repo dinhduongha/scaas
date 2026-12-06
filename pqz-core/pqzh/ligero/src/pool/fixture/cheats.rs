@@ -119,6 +119,32 @@ fn withdraw_rows(v: &mut Vec<CheatRow>) {
         wd::fixture(c, am, val, ch, wd::T::Honest),
         ch,
     ));
+    // L0 review group 13: the overdraw in the change's low limb (q - X) and in step A's w (tests/pool_withdraw.rs)
+    let (x, fee) = (100, 7);
+    let am = wd::Amounts {
+        w: val + x - fee,
+        fee,
+        fee_b: 0,
+        fee_l: 0,
+        change: Q - x,
+    };
+    let ch = Some(Cheat::ChangeLimb);
+    v.push(row(
+        "pool_withdraw::cheat_change_limb".into(),
+        wd::OP,
+        wd::fixture(c, am, val, ch, wd::T::Honest),
+        ch,
+    ));
+    let mut am = wd::Amounts::of(wd::STEP_A);
+    am.w = Q - x;
+    am.change = val + x - am.fee - am.fee_b - am.fee_l;
+    let ch = Some(Cheat::WLimb);
+    v.push(row(
+        "pool_withdraw::cheat_w_limb".into(),
+        wd::OP,
+        wd::fixture(wd::STEP_A, am, val, ch, wd::T::Honest),
+        ch,
+    ));
 }
 
 fn creator_rows(v: &mut Vec<CheatRow>) {

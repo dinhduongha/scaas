@@ -389,8 +389,8 @@ fn cheats_refused() {
         let want = if two.contains(&t.as_str()) { 2 } else { 1 };
         assert_eq!(got, want, "the rows of {t}");
     }
-    assert_eq!(tests.len(), 67, "the cheat tests");
-    assert_eq!(rows.len(), 71);
+    assert_eq!(tests.len(), 69, "the cheat tests"); // 67 -> 69: L0 review group 13
+    assert_eq!(rows.len(), 73); // 71 -> 73: cheat_change_limb, cheat_w_limb
     let only: Vec<&str> = rows
         .iter()
         .filter(|r| r.contains("\"refusalOnly\":true"))
@@ -412,7 +412,7 @@ fn cheats_refused() {
         );
     }
     assert!(
-        s.contains("\"counts\": {\"rows\":71,\"killing\":70,\"refusalOnly\":1}"),
+        s.contains("\"counts\": {\"rows\":73,\"killing\":72,\"refusalOnly\":1}"),
         "the counts line"
     );
 }

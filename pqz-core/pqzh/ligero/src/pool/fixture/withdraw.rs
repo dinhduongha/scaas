@@ -112,14 +112,23 @@ pub fn fixture(c: Case, am: Amounts, v: u64, cheat: Option<Cheat>, t: T) -> (Vec
     if on(Cheat::SpentP) {
         p = bump(&p);
     }
-    let leaf = |v: u64, beta: u64, p: &D8| {
-        let msg: Vec<Fq> = [Fq(v & M32), Fq(v >> 32), Fq(beta)]
+    // a value's two limbs; `raw` the ChangeLimb / WLimb cheat's: the low limb the whole field element, the high 0
+    let lim = |v: u64, raw: bool| {
+        if raw {
+            [Fq(v), Fq::ZERO]
+        } else {
+            [Fq(v & M32), Fq(v >> 32)]
+        }
+    };
+    let leaf_l = |l: [Fq; 2], beta: u64, p: &D8| {
+        let msg: Vec<Fq> = [l[0], l[1], Fq(beta)]
             .into_iter()
             .chain(label)
             .chain(*p)
             .collect();
         h::sponge(m, h::TAG_LEAF, &pi, &msg)
     };
+    let leaf = |v: u64, beta: u64, p: &D8| leaf_l(lim(v, false), beta, p);
     let cm = leaf(v, 0, &p);
     let path = sibs("path");
     let mut root = h::root_of(m, &cm, idx, &path);
@@ -145,7 +154,7 @@ pub fn fixture(c: Case, am: Amounts, v: u64, cheat: Option<Cheat>, t: T) -> (Vec
         m,
         h::TAG_CW,
         &pi,
-        &[&[Fq(am.w & M32), Fq(am.w >> 32)][..], &rho_w].concat(),
+        &[&lim(am.w, on(Cheat::WLimb))[..], &rho_w].concat(),
     );
     let n = if on(Cheat::LinkLabel) {
         N_DEP + 1
@@ -164,7 +173,11 @@ pub fn fixture(c: Case, am: Amounts, v: u64, cheat: Option<Cheat>, t: T) -> (Vec
     if on(Cheat::ChangeP) {
         p2 = bump(&p2);
     }
-    let change_leaf = leaf(am.change, u64::from(on(Cheat::BetaPrimeOne)), &p2);
+    let change_leaf = leaf_l(
+        lim(am.change, on(Cheat::ChangeLimb)),
+        u64::from(on(Cheat::BetaPrimeOne)),
+        &p2,
+    );
     match t {
         T::Root => root = bump(&root),
         T::AspRoot => asp_root = bump(&asp_root),

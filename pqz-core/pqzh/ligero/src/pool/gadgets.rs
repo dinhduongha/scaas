@@ -248,6 +248,9 @@ pub fn conserve(b: &mut B, lhs: &[[V; 2]], rhs: &[V; 2]) {
     if cheat!(CarryField) {
         kv = rhs[1].v - hi.v;
     }
+    if cheat!(ChangeLimb) || cheat!(WLimb) {
+        kv = Fq::ZERO;
+    }
     let k = b.free(kv);
     carry(b, &k, lhs.len());
     b.eq(&lo, &rhs[0].add(&k.scale(Fq(1 << 32))));

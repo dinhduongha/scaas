@@ -197,6 +197,44 @@ fn cheat_carry_field() {
     assert!(!cheat_ok(c, am, v, Some(Cheat::CarryField), T::Honest));
 }
 
+/// L0 review group 13 (Fable C-1, E-1): an overdraw of `X` carried by the change's low limb `q - X` (high limb 0,
+/// carry 0): both conservation equations hold in `F_q` and `changeLeaf` is the hash of those words; the change's range
+/// refuses it (mutant `rv13-drop-change-range` accepts it)
+#[test]
+fn cheat_change_limb() {
+    let c = Case {
+        step_a: false,
+        a: false,
+        l: false,
+        m: PoolMatrix::Mds,
+    };
+    let (v, x, fee) = (1_000_000, 100, 7);
+    let am = Amounts {
+        w: v + x - fee,
+        fee,
+        fee_b: 0,
+        fee_l: 0,
+        change: Q - x,
+    };
+    assert_eq!(
+        (am.w + am.fee) as u128 + am.change as u128,
+        v as u128 + Q as u128,
+        "v + q: the overdraw mod q"
+    );
+    assert!(!cheat_ok(c, am, v, Some(Cheat::ChangeLimb), T::Honest));
+}
+
+/// step A: `w`'s low limb `q - X` and the change `v + X - fees` (in range): `w` is committed in `cw` as those words;
+/// `w`'s range refuses it (mutant `rv13-drop-w-range` accepts it)
+#[test]
+fn cheat_w_limb() {
+    let (v, x) = (1_000_000, 100);
+    let mut am = Amounts::of(STEP_A);
+    am.w = Q - x;
+    am.change = v + x - am.fee - am.fee_b - am.fee_l;
+    assert!(!cheat_ok(STEP_A, am, v, Some(Cheat::WLimb), T::Honest));
+}
+
 /// the verifier's circuit, built from the statement alone, has the prover's rows and triples (no witness value moves
 /// the shape); the row count per variant, `C0` and `C1`, printed for the record (Q4)
 #[test]

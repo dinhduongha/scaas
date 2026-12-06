@@ -679,7 +679,11 @@ fn withdraw(b: &mut B, m: PoolMatrix, s: &Spend, w: &WithdrawWit) {
         }
         Pay::Open(Amount::Commit { cw, fee_b }) => {
             let (wv, rw) = w.cw.as_ref().expect("step A: (w, ρ_w)");
-            let wl = limbs(b, *wv);
+            let mut wl = [Fq(*wv & M32), Fq(*wv >> 32)];
+            if cheat!(WLimb) {
+                wl = [Fq(*wv), Fq::ZERO];
+            }
+            let wl = wl.map(|x| limb(b, x));
             let rwv = frees8(b, rw);
             let msg: Vec<V> = wl.iter().chain(&rwv).cloned().collect();
             let c = sponge(b, m, TAG_CW, &pi, &msg);
@@ -727,7 +731,13 @@ fn withdraw(b: &mut B, m: PoolMatrix, s: &Spend, w: &WithdrawWit) {
         lhs.push(pub_limbs(*fee_l));
     }
     // the change: C0 (PQP-32) owner a, β′ = 0, ρ′ free; C1 PQP-33's rule; p′ = C_7(a′, ρ′; π)
-    let c2 = limbs(b, w.change_v);
+    // the change's ranges stop an overdraw (L0 review group 13: cheat ChangeLimb); the spent v's range (limbs above)
+    // is implied while every leaf writer ranges its value, and stays
+    let mut c2 = [Fq(w.change_v & M32), Fq(w.change_v >> 32)];
+    if cheat!(ChangeLimb) {
+        c2 = [Fq(w.change_v), Fq::ZERO];
+    }
+    let c2 = c2.map(|x| limb(b, x));
     lhs.push(c2.clone());
     conserve(b, &lhs, &vv);
     let (a2, beta2, rho2v) = if let Some((memo, salt)) = &s.v_memo_salt {
