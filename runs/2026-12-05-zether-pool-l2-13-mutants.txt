@@ -1,0 +1,10 @@
+# 13 mutants at commit a63aa2af4 (name | outcome | test)
+env-cap-six | killed | ../../scripts/capped forge test --match-path 'test/zether/pool/PoolEnvCap.t.sol' --match-test 'test_envRefusesSix'
+env-cap-init-four | killed | ../../scripts/capped forge test --match-path 'test/zether/pool/PoolEnvCap.t.sol' --match-test 'test_cloneOfFiveDepsInitializes'
+env-zether-any-count | killed | ../../scripts/capped forge test --match-path 'test/zether/pool/PoolEnvCap.t.sol' --match-test 'test_validateEnvFourOrFive'
+env-zether-pool-no-code | killed | ../../scripts/capped forge test --match-path 'test/zether/pool/PoolEnvCap.t.sol' --match-test 'test_validateEnvFourOrFive'
+env-uars-cap-four | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline -j2 --test factory chain_env_kat_rows
+env-node-cap-four | killed | CARGO_INCREMENTAL=0 ../scripts/capped cargo test --locked --offline -j2 --lib typed::tests::admin_decode_bounds
+env-ck-cap-four | killed | ../../scripts/capped node --test test/create3.test.js
+env-reader-cap-four | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline -j2 --bin zether-read-balance clone_registry_is_the_kat_layout
+8 mutants, 8 killed, 0 survived (0 killed elsewhere), 0 not loaded
