@@ -207,7 +207,9 @@ in `dev` (it is: PR #66), and is done before Task 6. It is written as tasks in [
   owner 2026-12-01 lean-spec rule, controller call 209):
   - **Q1, the prover** takes a pool statement and its witness, the matrix from the statement's pool id and the
     transcript bytes from its encoding, and draws its randomness from the OS inside (PQP-52); a product build takes no
-    caller-chosen randomness.
+    caller-chosen randomness. The OS draw happens in `pqz-ffi`'s pool `prove(op, stmt, wit)` (Task 16; `getrandom`
+    0.2.17 behind its `prove` feature, hedged with the statement and the witness as PQZH's, CTR-PQZ-19), which calls
+    `pqzh`'s `rel::prove` with those 32 bytes; `pqzh` keeps taking `rnd` (controller call 2026-12-06, option b).
   - **Q2, the verifier** takes `op`, the statement bytes and the proof, decodes the statement once and takes the
     circuit, the matrix and the transcript seed from those bytes alone.
   - **Q3, one deterministic `test-hooks` prover** with a hook selector (honest, a named cheat witness, a forced circuit)
@@ -726,11 +728,11 @@ commits, mutants after the task's commit (Global Constraints).
 **Interfaces:**
 - Produces: `pub fn max_proof_len(n: PoolName, f: Flags, m: PoolMatrix) -> usize` (the verifier's `max_len_exact` from the relation's row count at the set's preset; review X-11); under `test-hooks`: Q3's forced hook added to Task 10's deterministic prover (marked not zero knowledge; it runs circuit X over a statement carrying tag Y at the equal length, review R3-4).
 
-- [ ] **Step 1: Write the failing tests**: `every_proof_within_max` (each honest proof of Tasks 10–14: `1 ≤ len ≤ max_proof_len ≤ MAX_PROOF_PQZH`); `max_len_exact_per_matrix` (for every relation, set and matrix, `max_proof_len` equals `max_len_exact` of the row count recorded independently in Tasks 10–14's commit bodies at the set's preset, computed in the test; and for one relation whose `mds` and `p2` bounds differ, each matrix returns its own; Codex X-7, controller call 199); `verify_refuses_max_plus_one`; `forced_withdraw_a1_as_commit_a0` (a `WITHDRAW A1` circuit's proof over a `WITHDRAW-COMMIT A0` statement of the same length: `verify` false); `seeded_is_deterministic`; `fresh_differs` (two `prove` calls differ: fresh OS randomness, PQP-52).
+- [ ] **Step 1: Write the failing tests**: `every_proof_within_max` (each honest proof of Tasks 10–14: `1 ≤ len ≤ max_proof_len ≤ MAX_PROOF_PQZH`); `max_len_exact_per_matrix` (for every relation, set and matrix, `max_proof_len` equals `max_len_exact` of the row count recorded independently in Tasks 10–14's commit bodies at the set's preset, computed in the test; and for one relation whose `mds` and `p2` bounds differ, each matrix returns its own; Codex X-7, controller call 199); `verify_refuses_max_plus_one`; `forced_withdraw_a1_as_commit_a0` (a `WITHDRAW A1` circuit's proof over a `WITHDRAW-COMMIT A0` statement of the same length: `verify` false); `seeded_is_deterministic`; `fresh_differs` (two `prove` calls differ: fresh OS randomness, PQP-52; in Task 16's `pqz-ffi` pool `prove`, where the OS draw is, controller call 2026-12-06).
 - [ ] **Step 2: Run** R-ligero `--test pool_bounds`. Expected red: `cannot find function max_proof_len`.
 - [ ] **Step 3: Implement**; the forced prover only builds the proof, the verifier stays the real one.
 - [ ] **Step 4: Run** R-ligero `--test pool_bounds` at three sets, both matrices. Expected: PASS.
-- [ ] **Step 5: Mutants** (`POOL_TASK=15`): `b-max-off-by-matrix` (`max_proof_len` ignores the matrix) and `b-max-outer-cap` (it returns `MAX_PROOF_PQZH`) killed by `max_len_exact_per_matrix`; `b-seed-fixed-in-release` (`prove` calls the fixed seed) killed by `fresh_differs`. Gate: R-ligero, R-lint.
+- [ ] **Step 5: Mutants** (`POOL_TASK=15`): `b-max-off-by-matrix` (`max_proof_len` ignores the matrix) and `b-max-outer-cap` (it returns `MAX_PROOF_PQZH`) killed by `max_len_exact_per_matrix`; `b-seed-fixed-in-release` (`prove` calls the fixed seed) killed by `fresh_differs` (both in Task 16, controller call 2026-12-06). Gate: R-ligero, R-lint.
 - [ ] **Step 6: Commit** `pqz-pool L0 T15: max_proof_len per relation, set and matrix; test-hooks provers`.
 
 ### Task 16: `pqz-ffi`: the one pool dispatch, prove, rows
