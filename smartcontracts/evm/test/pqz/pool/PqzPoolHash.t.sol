@@ -20,9 +20,13 @@ contract PqzPoolHashTest is Test {
         return s;
     }
 
-    /// the stub of a set without the pool hash has q = 0
+    /// the set decides (PqzSet.HAS_POOL), never the installed libraries (L0 review V-11): at a pool set both libraries
+    /// carry the set's q, at a set without the pool both are the stub (q = 0)
     function _noPool() internal pure returns (bool) {
-        return PqzPoolPermMds.Q == 0 && PqzPoolPermP2.Q == 0;
+        uint256 q = PqzSet.HAS_POOL ? PqzSet.Q : 0;
+        assertEq(PqzPoolPermMds.Q, q, "q of the installed MDS library");
+        assertEq(PqzPoolPermP2.Q, q, "q of the installed P2 library");
+        return !PqzSet.HAS_POOL;
     }
 
     function _permute(bool p2, uint256[16] memory s) internal view returns (uint256[16] memory) {
