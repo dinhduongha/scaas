@@ -27,6 +27,7 @@ T4 = "test/zether/pool/ZetherPoolTree.t.sol"
 T5 = "test/zether/pool/ZetherPoolDerive.t.sol"
 PV = "smartcontracts/evm/src/zether/pool/ZetherPoolVerifier.sol"
 T7 = "test/zether/pool/PoolPlonk.t.sol"
+T8 = "test/zether/pool/PoolPlonkCp.t.sol"
 # the first round's constants of state words 1 and 2 (generated; regenerate both if the generator changes)
 RC1 = "0x54dd837eccf180c92c2f53a3476e45a156ab69a403b6b9fdfd8dd970fddcdd9a"
 RC2 = "0x64f56d735286c35f0e7d0a29680d49d54fb924adccf8962eeee225bf9423a85e"
@@ -160,7 +161,7 @@ TASKS = {
         ),
         (
             "pv-skip-length",
-            [(PV, "if (cCp.length != 0 || proof.length != PROOF_BYTES) revert BadProof();", "if (cCp.length != 0) revert BadProof();")],
+            [(PV, "if (proof.length != PROOF_BYTES + 32 * st.cp) revert BadProof();", "")],
             forge(T7, "test_wrongLength"),
             "test_wrongLength",
         ),
@@ -169,6 +170,41 @@ TASKS = {
             [(PV, "(uint256(domain) << 160) | (uint256(inputs) << 96)", "(uint256(uint32(domain)) << 192) | (uint256(uint32(inputs)) << 160)")],
             forge(T7, "test_transcriptHeaderEqualsVector"),
             "test_transcriptHeaderEqualsVector",
+        ),
+    ],
+    "8": [
+        (
+            "cp-skip-absorb",
+            [(PV, "for { let i := 0 } lt(i, cCp.length) { i := add(i, 1) } {", "for { let i := 0 } lt(i, 0) { i := add(i, 1) } {")],
+            forge(T8, "test_betaPreimageEqualsVector"),
+            "test_betaPreimageEqualsVector",
+        ),
+        (
+            "cp-skip-eval-range",
+            [(PV, "if (st.e[i] >= R) revert BadProof();", "if (i < 10 && st.e[i] >= R) revert BadProof();")],
+            forge(T8, "test_refusesAliasCpEval"),
+            "test_refusesAliasCpEval",
+        ),
+        (
+            "cp-order-swapped",
+            [(PV, "calldatacopy(d, add(cCp.offset, mul(k, 128)), 128)", "calldatacopy(d, add(cCp.offset, mul(sub(sub(cCp.length, 1), k), 128)), 128)")],
+            forge(T8, "test_columnOrderMatters"),
+            "test_columnOrderMatters",
+        ),
+        (
+            "cp-count-unchecked",
+            [(PV, "if (cp != cols || cp > MAX_CP", "if (cp > MAX_CP")],
+            forge(T8, "test_wrongColumnCount"),
+            "test_wrongColumnCount",
+        ),
+        (
+            "cp-no-batch-term",
+            [
+                (PV, "_cols(m, cCp, c.v);", ""),
+                (PV, "ev = addmod(ev, mulmod(vp[10 + k], st.e[10 + k], R), R);", ""),
+            ],
+            forge(T8, "test_refusesCpNotOpened"),
+            "test_refusesCpNotOpened",
         ),
     ],
 }

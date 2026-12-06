@@ -155,18 +155,18 @@ contract PoolPlonkCpTest is Test {
         v.verify(15, pub, cols, proof);
     }
 
-    /// A column count other than the key's, the proof at the length of the count supplied (so only the count check
-    /// can refuse it early): `BadProof` before any precompile, for a point given to circuit 0, none to circuit 18 and
-    /// three to circuit 9.
+    /// A column count other than the key's, the proof at the key's length (so only the count check refuses it before
+    /// the precompiles): `BadProof` under 150k gas, for a point given to circuit 0, none to circuit 18 and three to
+    /// circuit 9.
     function test_wrongColumnCount() public {
         (uint256[] memory pub, IZetherToken.G1[] memory cols, bytes memory proof) = _row(18);
         (uint256[] memory pub0,, bytes memory proof0) = _row(0);
-        _refusedEarly(0, pub0, cols, bytes.concat(proof0, new bytes(32)));
-        _refusedEarly(18, pub, new IZetherToken.G1[](0), _trim(proof, 32));
+        _refusedEarly(0, pub0, cols, proof0);
+        _refusedEarly(18, pub, new IZetherToken.G1[](0), proof);
         (pub, cols, proof) = _row(9);
         IZetherToken.G1[] memory three = new IZetherToken.G1[](3);
         (three[0], three[1], three[2]) = (cols[0], cols[1], cols[1]);
-        _refusedEarly(9, pub, three, bytes.concat(proof, new bytes(32)));
+        _refusedEarly(9, pub, three, proof);
     }
 
     function _trim(bytes memory b, uint256 n) internal pure returns (bytes memory t) {
