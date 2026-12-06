@@ -1072,7 +1072,7 @@ tested so (R2-X-7).
   check that the token's creation and the largest entry fit the chain's block (ZAP-48), and Blockscout-verify every
   deployed contract, the libraries included.
 - **Gas rows** (ARCH-POS-33: regular and state apart, per chain profile and signer key class, in `reference.json` and
-  `sdk_gas.json`, ZAP-48), one row per entry and per variant that changes its cost:
+  `sdk_gas/`, ZAP-48), one row per entry and per variant that changes its cost:
 
   | Entry | Variants with a row of their own |
   |---|---|

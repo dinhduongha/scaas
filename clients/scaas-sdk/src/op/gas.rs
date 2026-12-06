@@ -1664,6 +1664,14 @@ mod tests {
         let native_sig = t["verify"][0]["sig_bytes"].as_u64();
         let inputs: serde_json::Value =
             serde_json::from_str(include_str!("../../gas/inputs.json")).unwrap();
+        // a source's file: forge's pins (the name the rows cite, `measurements_source`) the per-contract files merged
+        let cited = |path: &str| -> serde_json::Value {
+            if path == inputs["measurements_source"] {
+                return sdk_gas_pins();
+            }
+            let file = format!("{}/../../{path}", env!("CARGO_MANIFEST_DIR"));
+            serde_json::from_str(&std::fs::read_to_string(file).unwrap()).unwrap()
+        };
         let mut line = 0;
         for r in rows {
             // T26 B2-1: the transaction row is the inputs' protocol figures, not a measurement
@@ -1685,13 +1693,7 @@ mod tests {
             if r.get("depth").is_some() {
                 line += 1;
                 let vl = &inputs["verify_line"];
-                let file = format!(
-                    "{}/../../{}",
-                    env!("CARGO_MANIFEST_DIR"),
-                    inputs["measurements"].as_str().unwrap()
-                );
-                let m: serde_json::Value =
-                    serde_json::from_str(&std::fs::read_to_string(file).unwrap()).unwrap();
+                let m = sdk_gas_pins();
                 let sg = r["signer"].as_u64().unwrap();
                 let delta = m[format!("verify_0x{sg:04x}_delta")].as_u64().unwrap();
                 let d = r["depth"].as_u64().unwrap();
@@ -1760,9 +1762,7 @@ mod tests {
                 );
                 continue;
             };
-            let file = format!("{}/../../{path}", env!("CARGO_MANIFEST_DIR"));
-            let m: serde_json::Value =
-                serde_json::from_str(&std::fs::read_to_string(file).unwrap()).unwrap();
+            let m = cited(path);
             let key = |k: &str| m[k].as_u64().unwrap_or_else(|| panic!("{k}"));
             let worst = keys
                 .split(',')
@@ -1811,9 +1811,7 @@ mod tests {
             // a per-byte or per-item part (I1): the worst of its source keys (each a whole-gas slope)
             for p in r.get("per_byte").into_iter().chain(r.get("per_item")) {
                 let (path, keys) = p["source"].as_str().unwrap().split_once('#').unwrap();
-                let file = format!("{}/../../{path}", env!("CARGO_MANIFEST_DIR"));
-                let m: serde_json::Value =
-                    serde_json::from_str(&std::fs::read_to_string(file).unwrap()).unwrap();
+                let m = cited(path);
                 let worst = keys
                     .split(',')
                     .map(|k| m[k].as_u64().unwrap())
@@ -1851,13 +1849,7 @@ mod tests {
         let t: serde_json::Value = serde_json::from_str(REFERENCE_FILE).unwrap();
         let inputs: serde_json::Value =
             serde_json::from_str(include_str!("../../gas/inputs.json")).unwrap();
-        let file = format!(
-            "{}/../../{}",
-            env!("CARGO_MANIFEST_DIR"),
-            inputs["measurements"].as_str().unwrap()
-        );
-        let m: serde_json::Value =
-            serde_json::from_str(&std::fs::read_to_string(file).unwrap()).unwrap();
+        let m = sdk_gas_pins();
         let keys: Vec<&str> = m
             .as_object()
             .unwrap()
@@ -1964,14 +1956,33 @@ mod tests {
     /// held to the lower bound only; FN-DSA (not forge-signable) is held at its verify row: the delta less the measured extra
     /// plus the 64 further salts' extra (`verify_<kind>_safety_extra`) never above the row with its margin. The sampled
     /// signature's bytes are the verify row's `sig_bytes`.
-    #[test]
-    fn sampled_end_to_end_check() {
-        let file = format!(
-            "{}/../../smartcontracts/evm/test/vectors/sdk_gas.json",
+    /// forge's SDK gas pins: `smartcontracts/evm/test/vectors/sdk_gas/*.json` merged, one file per measured contract
+    /// (owner 2026-12-06; a key in one file only).
+    fn sdk_gas_pins() -> serde_json::Value {
+        let dir = format!(
+            "{}/../../smartcontracts/evm/test/vectors/sdk_gas",
             env!("CARGO_MANIFEST_DIR")
         );
-        let m: serde_json::Value =
-            serde_json::from_str(&std::fs::read_to_string(file).unwrap()).unwrap();
+        let mut names: Vec<_> = std::fs::read_dir(&dir)
+            .unwrap()
+            .map(|e| e.unwrap().path())
+            .filter(|p| p.extension().is_some_and(|x| x == "json"))
+            .collect();
+        names.sort();
+        let mut m = serde_json::Map::new();
+        for p in names {
+            let f: serde_json::Map<String, serde_json::Value> =
+                serde_json::from_str(&std::fs::read_to_string(&p).unwrap()).unwrap();
+            for (k, v) in f {
+                assert!(m.insert(k.clone(), v).is_none(), "{k} in two files");
+            }
+        }
+        serde_json::Value::Object(m)
+    }
+
+    #[test]
+    fn sampled_end_to_end_check() {
+        let m = sdk_gas_pins();
         let key = |k: &str| m[k].as_u64().unwrap_or_else(|| panic!("{k}"));
         let t = GasTable::parse(REFERENCE_FILE).unwrap();
         let mut out = vec![];
@@ -3175,12 +3186,7 @@ mod tests {
         let v = t.rows.verify.iter().find(|v| v.signer == 0x0121).unwrap();
         let (bp, vp) = (b.per_item.clone().unwrap(), v.per_item.clone().unwrap());
         assert_eq!((bp.item.as_str(), vp.item.as_str()), ("members", "members"));
-        let file = format!(
-            "{}/../../smartcontracts/evm/test/vectors/sdk_gas.json",
-            env!("CARGO_MANIFEST_DIR")
-        );
-        let m: serde_json::Value =
-            serde_json::from_str(&std::fs::read_to_string(file).unwrap()).unwrap();
+        let m = sdk_gas_pins();
         let reference = [REFERENCE.to_string()];
         let empty = GasRows {
             base: vec![],

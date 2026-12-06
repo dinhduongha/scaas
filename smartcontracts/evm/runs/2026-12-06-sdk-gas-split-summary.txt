@@ -1,0 +1,11 @@
+# SDK gas pins split by measured contract (ARCH-POS-41), branch sdk-gas-split, from origin/dev 56217dde2, default set
+step | commit | rc | counts
+sdk_gas.py self-test | split commit | 0 | ok
+sdk_gas.py split <dev's sdk_gas.json> | split commit | 0 | GovernanceRouter 1042, MandateWallet 143, PqChat 74, PqzToken 1360, SCaaSDex 37, SmartKeyAccount 73, Token 778, UARegistry 218, ZetherToken 1736
+sdk_gas.py union <dev's sdk_gas.json> | split commit | 0 | 5461 keys in the files = 5461 keys of the table, every value equal
+SDK_GAS_SEEN=true forge test --match-path '{test/gas/*.t.sol,test/pqchat/PqChatSdkGas.t.sol}' | split commit | 0 | 27 suites, 68 passed, 0 failed (no write)
+sdk_gas.py check --seen | split commit | 0 | 5461 keys in 9 files, every key pinned but the 46 listed (the count rows' stale parts)
+generate.py --check | split commit | 0 | ok (reference.json byte-identical)
+test_generate.py | split commit | 0 | ok
+gas8037_table.py sdk_rows, old reader on sdk_gas.json vs new on sdk_gas/ | split commit | 0 | 1738 rows equal (its --check is red on dev already, unchanged)
+cargo test --lib (scaas-sdk) | split commit | 0 | 176 passed

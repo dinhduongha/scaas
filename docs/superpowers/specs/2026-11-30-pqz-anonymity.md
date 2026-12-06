@@ -2394,7 +2394,7 @@ Codex review unless marked) it came from.
   token checks it again at `initialize`); check that the token's creation fits the chain's block; and
   Blockscout-verify every deployed contract, the libraries included.
 - **Gas rows** (ARCH-POS-33: regular and state apart, per chain profile and signer key class, in `reference.json` and
-  `sdk_gas.json`, §10's last paragraph), one row per entry and per variant that changes its cost, at each of the three
+  `sdk_gas/`, §10's last paragraph), one row per entry and per variant that changes its cost, at each of the three
   sets that have a pool, for a `PRECOMPILE` and an `OFFCHAIN` token where both exist:
 
   | Entry | Variants with a row of their own |

@@ -6,6 +6,7 @@ import {IUARegistry} from "../../src/ua/IUARegistry.sol";
 import {IPqChat} from "../../src/pqchat/IPqChat.sol";
 import {PqChatBase} from "./PqChatBase.sol";
 import {SdkGasMeter} from "../gas/SdkGasMeter.sol";
+import {sgPinKey} from "../gas/SdkGasOps.sol";
 
 /// The SDK gas table's `app` rows of `PqChat` (controller call 2026-11-30, owner: no; clients/scaas-sdk/gas/inputs.json),
 /// measured as `SdkGasMetered._measureMetered` measures (test/gas/SdkGasMeter.sol: these calls sit on EIP-7976's calldata
@@ -13,8 +14,8 @@ import {SdkGasMeter} from "../gas/SdkGasMeter.sol";
 /// top-level call, less `SG_METER_CALL` (3,038, held by `SdkGasMetered._meterControl`), regular and EIP-8037 state gas apart
 /// (the SDK adds the transaction row: 21,000 and 64 gas a calldata byte). The record's verifier is the stand-in (`MockVerifier`); the quote
 /// adds the signer kind's verify row. The rows' kind is `app_3`, PqChat's factory class (CTR-CHAT-02; wave-2 review B-3: an
-/// app row is keyed by the contract's class, never by the entry's name alone). Keys, pinned in `test/vectors/sdk_gas.json`
-/// (`SDK_GAS_WRITE=true` writes them):
+/// app row is keyed by the contract's class, never by the entry's name alone). Keys, pinned in
+/// `test/vectors/sdk_gas/PqChat.json` (`sgPinKey`; `SDK_GAS_WRITE=true` writes them):
 /// - `createSession` (flat, `groupMode` 0) counted by `members` and, apart, by the `wraps` it carries (wave-2 review B-2: a
 ///   split creation sends fewer wraps than members; each wrap one ML-KEM-1024 ciphertext, the largest): the members' points
 ///   `app_3_createSession_n<N>_used_flat` (with `_regular`, `_state`) at the counts `_counts()` with one wrap (a session has two
@@ -32,7 +33,6 @@ import {SdkGasMeter} from "../gas/SdkGasMeter.sol";
 ///   `app_storeMessage_per_byte_pqchat`.
 /// UNAUDITED.
 contract PqChatSdkGasTest is PqChatBase {
-    string internal constant SDK_GAS = "test/vectors/sdk_gas.json";
     uint256 internal constant SG_METER_CALL = 3_038;
     SdkGasMeter internal meter;
 
@@ -46,13 +46,7 @@ contract PqChatSdkGasTest is PqChatBase {
 
     /// As `SdkGasRows.sgPin`: written under `SDK_GAS_WRITE`, else asserted equal to the pin file.
     function sgPin(string calldata key, uint256 v) external {
-        if (vm.envOr("SDK_GAS_WRITE", false)) {
-            string memory out = vm.envOr("SDK_GAS_OUT", SDK_GAS);
-            if (vm.exists(out)) vm.serializeJson("sdkgas", vm.readFile(out));
-            vm.writeJson(vm.serializeUint("sdkgas", key, v), out);
-        } else {
-            assertEq(v, vm.parseJsonUint(vm.readFile(SDK_GAS), string.concat(".", key)), key);
-        }
+        sgPinKey(key, v);
     }
 
     /// The call `cd` to `chat`, measured by the meter: its execution gas (regular + state) pinned under `key`, with

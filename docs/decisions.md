@@ -4415,6 +4415,38 @@ cannot fit goes to the owner with numbers, and disabling a kind on a family need
 (ZAP-72) and the reason "no PQZ kind" of the PQZ pool's (PQP-108) as settled outcomes: both now read "not surveyed".
 **Status.** Current; the family surveys are PLANNED, one per family round.
 
+<a id="ARCH-POS-41"></a>
+### ARCH-POS-41 — Large generated pin and vector files split by their unit: the measured contract, the source directory, the case
+- old: — · status: current · owner: yes · date: 2026-12-06 · normative: decisions.md#ARCH-POS-41 · superseded-by: —
+
+**Rule.** A generated pin or vector file is split into one file per unit:
+- forge's SDK gas pins: per **measured contract**, in `smartcontracts/evm/test/vectors/sdk_gas/<Contract>.json`. A key's
+  contract is given by one rule table, `test/vectors/sdk_gas_map.json` (the longest prefix the key starts with). A key no
+  prefix matches is refused.
+- the SDK's reference gas table: split the same way.
+- the size baseline: per contract source directory.
+- the selector audit: per contract.
+- PqChat's tree secrets: shared fixtures plus one file per scenario and per lie.
+
+A writer writes only the keys it measured, into their unit's file: read-modify-write of that file, never other keys.
+Every reader loads the files in a fixed order. The split moves no value: the union of the files equals the old file, and
+a check proves it. A CI check refuses a key in two files, a key outside its unit's file, and a key no test writes.
+
+**Status.**
+- BUILT for the SDK gas pins, branch `sdk-gas-split`; UNAUDITED tooling.
+  - `script/sdk_gas.py` holds the rule (`check`; `check --seen` over a run with `SDK_GAS_SEEN=true`).
+  - CI's contract-evm job runs it.
+  - 46 keys are on a named allow-list: the `_regular` / `_state` parts of 23 count rows (`_bothN`, `_twiceN`) that are
+    pinned as a sum only. The allow-list goes when those helpers pin the parts.
+- PLANNED, same branch: the reference table, the size baseline, the selector audit and the tree secrets.
+
+**Why.** The single files grew past review size (`sdk_gas.json` 5,461 keys). Parallel writers of one file lost keys.
+
+**Cost if wrong.** A key in the wrong file, or in no test's set, is a pin nobody checks: the check refuses both.
+
+**Source.** Owner ruling of 2026-12-06, relayed by the coordinator: split the SDK gas pins by measured contract, and the
+generated vectors in the same way.
+
 <a id="CTR-GOV-21"></a>
 ### CTR-GOV-21 — TAX: bit 23, the regulated kinds, any holder, granted with the issuer seat, not delay-relaxed
 - old: — · status: current · owner: yes · date: 2026-11-06 · normative: decisions.md#CTR-GOV-21 · superseded-by: —

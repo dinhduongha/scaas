@@ -222,8 +222,7 @@ def main():
 
     with open(os.path.join(generate.ROOT, "clients", "scaas-sdk", "gas", "inputs.json")) as f:
         inputs = json.load(f)
-    with open(os.path.join(generate.ROOT, inputs["measurements"])) as f:
-        real = json.load(f)
+    real = generate.load_measurements(os.path.join(generate.ROOT, inputs["measurements"]))
     key = "app_3_createSession_m8w8_used_flat_regular"
     assert key in real and not refused(lambda: generate.table(inputs, real)), "control"
     assert refused(lambda: generate.table(inputs, dict(real, **{key: real[key] * 10}))), "a point inside the grid above"

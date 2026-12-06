@@ -122,6 +122,8 @@ JOBS = {
         "clients/zether-prover/",
         "clients/scaas-ct/",
         "smartcontracts/vectors/",
+        # the forge measurement its gas tests read (sampled_end_to_end_check, the BLS-multi rows)
+        "smartcontracts/evm/test/vectors/sdk_gas/",
     ]
     + PROFILE
     + UARS,

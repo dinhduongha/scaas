@@ -820,7 +820,7 @@ its numbers. The build measures every entry at every option (regular, state, tot
 integrated maximum with a first credit, deliveries, the auditor link and BUNDLE, which sets the pool's minimum block
 limit, Codex RR-10; the token's first hidden deposit with a delivery, and
 a hidden credit to both a `pendC`-only and a fully populated `pending`, Codex R2-5),
-regenerates `reference.json` / `sdk_gas.json` rows, and pins each with old → new in its commit. A worst-case root scan
+regenerates `reference.json` / `sdk_gas/` rows, and pins each with old → new in its commit. A worst-case root scan
 (the last ring slot) adds ≈ 54 k (review A-5). Levers allowed when measured, none required: the frontier written only
 where needed (≈ −0.33 M per insert, A-4), Poseidon's optimized partial rounds with a KAT, the zero subtrees as constants
 (ZAP-7 already), a root mapping beside the ring (≈ −63 k). **Prover figures the build measures** (none exists yet; no

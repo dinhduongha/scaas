@@ -353,7 +353,8 @@ def derived_rows(inputs):
 
 
 def table(inputs, m):
-    src = inputs["measurements"]
+    # the name the rows' sources cite: the table the measurement files make up (`measurements_source`, else the file)
+    src = inputs.get("measurements_source", inputs["measurements"])
     # the transaction's own gas (T26 B2-1): its intrinsic cost and calldata price, data the SDK reads as a base row
     tx = inputs["transaction"]
     base = [
@@ -452,6 +453,22 @@ def table(inputs, m):
     }
 
 
+def load_measurements(path):
+    """The measurement table: one JSON file, or a directory of them merged (the SDK gas pins, one file per measured
+    contract, owner 2026-12-06; a key in two files is refused)."""
+    if not os.path.isdir(path):
+        with open(path) as f:
+            return json.load(f)
+    m = {}
+    for name in sorted(n for n in os.listdir(path) if n.endswith(".json")):
+        with open(os.path.join(path, name)) as f:
+            for k, v in json.load(f).items():
+                if k in m:
+                    raise SystemExit(f"[gas] {k} in two files of {path}")
+                m[k] = v
+    return m
+
+
 def measure(inputs):
     forge = os.path.join(ROOT, inputs["forge_dir"])
     env = dict(os.environ, SDK_GAS_WRITE="true")
@@ -478,8 +495,7 @@ def main():
         inputs = json.load(f)
     if a.measure:
         measure(inputs)
-    with open(os.path.join(ROOT, inputs["measurements"])) as f:
-        m = json.load(f)
+    m = load_measurements(os.path.join(ROOT, inputs["measurements"]))
     text = json.dumps(table(inputs, m), indent=2) + "\n"
     took = f"{time.monotonic() - t0:.1f} s"
     if a.check:

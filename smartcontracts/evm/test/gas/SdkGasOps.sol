@@ -31,19 +31,77 @@ interface ISdkGasCancel {
         returns (bytes memory);
 }
 
+// The SDK gas pins (owner 2026-12-06): one file per measured contract, `SDK_GAS_DIR/<contract>.json`, a key's contract by
+// the rule table `SDK_GAS_MAP` (the longest prefix the key starts with; `script/sdk_gas.py` reads the same table and checks
+// the files: `check`, `check --seen`). `SDK_GAS_WRITE=true` writes a key into its own contract's file only (under the
+// directory `SDK_GAS_OUT`, default `SDK_GAS_DIR`); `SDK_GAS_SEEN=true` logs every pinned key into `SDK_GAS_SEEN_LOG`.
+string constant SDK_GAS_DIR = "test/vectors/sdk_gas";
+string constant SDK_GAS_MAP = "test/vectors/sdk_gas_map.json";
+string constant SDK_GAS_SEEN_LOG = "cache/test-fixtures/sdk-gas-seen.log";
+Vm constant SG_VM = Vm(address(uint160(uint256(keccak256("hevm cheat code")))));
+
+/// The contract whose file holds `key`: the one beside the longest prefix of `SDK_GAS_MAP` that `key` starts with.
+function sgContractOf(string memory key) view returns (string memory c) {
+    string memory m = SG_VM.readFile(SDK_GAS_MAP);
+    string[] memory p = SG_VM.parseJsonStringArray(m, ".prefixes");
+    string[] memory cs = SG_VM.parseJsonStringArray(m, ".contracts");
+    bytes memory k = bytes(key);
+    uint256 best;
+    for (uint256 i; i < p.length; ++i) {
+        bytes memory q = bytes(p[i]);
+        if (q.length <= best || q.length > k.length) continue;
+        uint256 j;
+        while (j < q.length && k[j] == q[j]) ++j;
+        if (j == q.length) (best, c) = (q.length, cs[i]);
+    }
+    require(best > 0, string.concat("sdk_gas_map.json: no contract for ", key));
+}
+
+/// `key`'s pin file: its contract's, under `SDK_GAS_OUT` when writing.
+function sgFileOf(string memory key) view returns (string memory) {
+    string memory dir = SG_VM.envOr("SDK_GAS_WRITE", false) ? SG_VM.envOr("SDK_GAS_OUT", SDK_GAS_DIR) : SDK_GAS_DIR;
+    return string.concat(dir, "/", sgContractOf(key), ".json");
+}
+
+/// `key`'s pin: `v` merged into its contract's file (`SDK_GAS_WRITE=true`, read-modify-write of that file only), else
+/// `v` held equal to the file's value. Under `SDK_GAS_SEEN=true`, `|<contract>\t<key>|` is appended to the log (one
+/// write per token: parallel tests may interleave the line ends, never the tokens).
+function sgPinKey(string memory key, uint256 v) {
+    string memory f = sgFileOf(key);
+    if (SG_VM.envOr("SDK_GAS_WRITE", false)) {
+        if (SG_VM.exists(f)) SG_VM.serializeJson(f, SG_VM.readFile(f));
+        else SG_VM.createDir(SG_VM.envOr("SDK_GAS_OUT", SDK_GAS_DIR), true);
+        SG_VM.writeJson(SG_VM.serializeUint(f, key, v), f);
+    } else {
+        uint256 want = SG_VM.parseJsonUint(SG_VM.readFile(f), string.concat(".", key));
+        if (v != want) revert(string.concat(key, ": ", SG_VM.toString(v), " != ", SG_VM.toString(want)));
+    }
+    if (SG_VM.envOr("SDK_GAS_SEEN", false)) {
+        SG_VM.createDir("cache/test-fixtures", true);
+        SG_VM.writeLine(SDK_GAS_SEEN_LOG, string.concat("|", sgContractOf(key), "\t", key, "|"));
+    }
+}
+
+/// `key` as measured: its file's value, `false` when absent.
+function sgReadKey(string memory key) view returns (bool, uint256) {
+    string memory j = SG_VM.readFile(sgFileOf(key));
+    string memory k = string.concat(".", key);
+    if (!SG_VM.keyExistsJson(j, k)) return (false, 0);
+    return (true, SG_VM.parseJsonUint(j, k));
+}
+
 /// @notice The SDK gas table's measurement (scaas-sdk spec §13.3, owner 2026-11-19, part 3b): each base row's execution gas
 ///         of one isolated call (`foundry.toml`: `isolate = true`) signed by the reference signer, a native EVM key (no
 ///         registry call): regular gas, `gasTotalUsed - 15,000 (the Amsterdam intrinsic cost) - the call's standard calldata
 ///         gas (4 a zero byte, 16 a non-zero byte)`, plus the call's state gas (EIP-8037, `lastFrameGas().gasStateUsed`)
 ///         (owner 2026-11-19). A fresh lane has nonce 0; a used one has its nonce slot set to 1 before the call,
 ///         everything else the same. Every call starts from the same snapshot, so the payee holds nothing before it: the
-///         worst case of a first write. Each value is a pin of `test/vectors/sdk_gas.json`: a run fails when a key is missing
-///         or moved; `SDK_GAS_WRITE=true` merges `<key>` (the sum), `<key>_regular` and `<key>_state` into `SDK_GAS_OUT`
-///         (default the pin file) instead; run it with `--threads 1`. Keys: `<kind>_<entry>_<fresh|used>_<variant>`, and for
+///         worst case of a first write. Each value is a pin of its measured contract's file (`sgPinKey`): a run fails when a
+///         key is missing or moved; `SDK_GAS_WRITE=true` merges `<key>` (the sum), `<key>_regular` and `<key>_state` into
+///         that file instead; run it with `--threads 1`. Keys: `<kind>_<entry>_<fresh|used>_<variant>`, and for
 ///         the `PayMeta` body's per-byte coefficient (owner 2026-11-19, ruling B) `<kind>_<entry>_body<bytes>_<variant>` (a
 ///         saved record, `payNo` set, on a fresh lane) and `<kind>_<entry>_saved_<variant>` (the same, empty body).
 abstract contract SdkGasRows is SdkGasDeploy {
-    string internal constant SDK_GAS = "test/vectors/sdk_gas.json";
     address internal constant SG_RELAYER = address(0x5EAD);
     address internal constant SG_PAYEE = address(0xFA11);
     address internal constant SG_FEE_TO = address(0xFEE5);
@@ -79,7 +137,7 @@ abstract contract SdkGasRows is SdkGasDeploy {
         assertEq(ISdkGasNonce(c).mtxNonce(from, lane), n, "the lane's nonce slot");
     }
 
-    /// Whether this build's figures are the pin table's (`SDK_GAS`): true here; a suite whose figures depend on a build
+    /// Whether this build's figures are the pin table's: true here; a suite whose figures depend on a build
     /// parameter the table is measured at one value of (the PQZ set) answers false at the others.
     function _sgPinned() internal view virtual returns (bool) {
         return true;
@@ -97,13 +155,7 @@ abstract contract SdkGasRows is SdkGasDeploy {
             require(!vm.envOr("SDK_GAS_WRITE", false), "SDK_GAS_WRITE at another build than the table's");
             return;
         }
-        if (vm.envOr("SDK_GAS_WRITE", false)) {
-            string memory out = vm.envOr("SDK_GAS_OUT", SDK_GAS);
-            if (vm.exists(out)) vm.serializeJson("sdkgas", vm.readFile(out));
-            vm.writeJson(vm.serializeUint("sdkgas", key, v), out);
-        } else {
-            assertEq(v, vm.parseJsonUint(vm.readFile(SDK_GAS), string.concat(".", key)), key);
-        }
+        sgPinKey(key, v);
     }
 
     /// Ruling B's coefficient: the gas a byte between two lengths `n` bytes apart, rounded up to the whole gas.
@@ -248,11 +300,7 @@ abstract contract SdkGasRows is SdkGasDeploy {
     /// `key` as measured: the pin file's value (written by this run under `SDK_GAS_WRITE`, else asserted equal to it), in a
     /// frame of its own as `sgPin`; `false` when the key is absent.
     function sgRead(string calldata key) external view returns (bool, uint256) {
-        string memory f = vm.envOr("SDK_GAS_WRITE", false) ? vm.envOr("SDK_GAS_OUT", SDK_GAS) : SDK_GAS;
-        string memory j = vm.readFile(f);
-        string memory k = string.concat(".", key);
-        if (!vm.keyExistsJson(j, k)) return (false, 0);
-        return (true, vm.parseJsonUint(j, k));
+        return sgReadKey(key);
     }
 
     /// The measured gas `<head><tags[i]><tail>` at each point.
