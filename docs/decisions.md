@@ -4442,7 +4442,8 @@ a check proves it. A CI check refuses a key in two files, a key outside its unit
 - BUILT for the SDK's reference table, `clients/scaas-sdk/gas/reference/`: `table.json` (the header) and one file per
   measured contract by the same rule table (a base row keyed `<kind>_<entry>`, a verify row `verify_0x<signer>`, the
   transaction's own row in `Transaction.json`). `generate.py` writes and checks every file; the SDK merges them in
-  file-name order (`reference_file()`).
+  file-name order (`reference_file()`). A row's `source` keeps its text across the split: `…/sdk_gas.json#<key>` names the table made of
+  `sdk_gas/`, the key's file given by `sdk_gas_map.json`.
 - BUILT for the size baseline, `smartcontracts/evm/size-baseline/<dir>.json`: one file per source directory of `src/`,
   each with its rows and their `_forms`, and `_comment.json` for the history. The directory is flat: a nested source
   directory's file is named with `/` → `-` (`src/ua/verifiers` → `ua-verifiers.json`), one rule for every reader.
