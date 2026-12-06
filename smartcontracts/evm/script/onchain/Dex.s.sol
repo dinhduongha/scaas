@@ -705,25 +705,25 @@ contract Dex is OnchainBase {
         IFactoryToken.TokenConfig memory c = _base("Onchain Dex K", string.concat("oDK", vm.toString(n)));
         c.admin = _pad(a1);
         if (n == 2 || n == 3 || n == 10 || n == 11) {
-            c.conf = IFactoryToken.ConfidentialConfig(
-                "",
-                1,
-                1 << 40,
-                0,
-                0,
-                0,
-                0,
-                0,
-                bytes32(0),
-                false,
-                0,
-                0,
-                0,
-                false,
-                false,
-                IFactoryToken.PqzPoolConfig(0, 0, 0, 0, 0, bytes32(0), false, new uint64[](0), 0),
-                IFactoryToken.ZetherPoolConfig(0, new uint64[](0), 0, false, 0, bytes32(0), 0)
-            );
+            c.conf = IFactoryToken.ConfidentialConfig({
+                auditorKey: "",
+                shieldScale: 1,
+                maxShielded: 1 << 40,
+                confidentialFee: 0,
+                disclosureMode: 0,
+                auditorMode: 0,
+                minDecoyFee: 0,
+                pqzVerifyMode: 0,
+                pqzVerifierUA: bytes32(0),
+                pqzVerifierFixed: false,
+                proofStore: 0,
+                verifierFee: 0,
+                verifierFeeMax: 0,
+                pqzOwnKey: false,
+                pqzOpening: false,
+                pqzPool: IFactoryToken.PqzPoolConfig(0, 0, 0, 0, 0, bytes32(0), false, new uint64[](0), 0),
+                zetherPool: IFactoryToken.ZetherPoolConfig(0, new uint64[](0), 0, false, 0, bytes32(0), 0)
+            });
         }
         if (n % 2 == 1) {
             c.legs = new IFactoryToken.Leg[](1);

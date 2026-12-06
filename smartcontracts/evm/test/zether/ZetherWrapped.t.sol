@@ -131,25 +131,25 @@ contract ZetherWrappedTest is ZetherFixture {
         for (uint256 i; i < legs.length; ++i) {
             c.legs[i] = IFactoryToken.Leg(legs[i], nums[i], dens[i]);
         }
-        c.conf = IFactoryToken.ConfidentialConfig(
-            auditor ? ZetherKeys.pub(X_AUD, bls) : bytes(""),
-            SCALE,
-            uint256(1) << 40,
-            FEE,
-            dMode,
-            auditor ? aMode : 0,
-            0,
-            0,
-            bytes32(0),
-            false,
-            0,
-            0,
-            0,
-            false,
-            false,
-            IFactoryToken.PqzPoolConfig(0, 0, 0, 0, 0, bytes32(0), false, new uint64[](0), 0),
-            IFactoryToken.ZetherPoolConfig(0, new uint64[](0), 0, false, 0, bytes32(0), 0)
-        );
+        c.conf = IFactoryToken.ConfidentialConfig({
+            auditorKey: auditor ? ZetherKeys.pub(X_AUD, bls) : bytes(""),
+            shieldScale: SCALE,
+            maxShielded: uint256(1) << 40,
+            confidentialFee: FEE,
+            disclosureMode: dMode,
+            auditorMode: auditor ? aMode : 0,
+            minDecoyFee: 0,
+            pqzVerifyMode: 0,
+            pqzVerifierUA: bytes32(0),
+            pqzVerifierFixed: false,
+            proofStore: 0,
+            verifierFee: 0,
+            verifierFeeMax: 0,
+            pqzOwnKey: false,
+            pqzOpening: false,
+            pqzPool: IFactoryToken.PqzPoolConfig(0, 0, 0, 0, 0, bytes32(0), false, new uint64[](0), 0),
+            zetherPool: IFactoryToken.ZetherPoolConfig(0, new uint64[](0), 0, false, 0, bytes32(0), 0)
+        });
         return
             WrappedZetherToken(
                 payable(factory.createToken(IOpenFactory.TokenKind.WRAPPED_ZETHER, 1, abi.encode(c), salt))
@@ -259,25 +259,25 @@ contract ZetherWrappedTest is ZetherFixture {
         c.rate = IFactoryToken.RateConfig(2 days, 1000);
         c.legs = new IFactoryToken.Leg[](1);
         c.legs[0] = IFactoryToken.Leg(address(usd), 1, 1);
-        c.conf = IFactoryToken.ConfidentialConfig(
-            "",
-            SCALE,
-            100,
-            FEE,
-            0,
-            0,
-            0,
-            0,
-            bytes32(0),
-            false,
-            0,
-            0,
-            0,
-            false,
-            false,
-            IFactoryToken.PqzPoolConfig(0, 0, 0, 0, 0, bytes32(0), false, new uint64[](0), 0),
-            IFactoryToken.ZetherPoolConfig(0, new uint64[](0), 0, false, 0, bytes32(0), 0)
-        );
+        c.conf = IFactoryToken.ConfidentialConfig({
+            auditorKey: "",
+            shieldScale: SCALE,
+            maxShielded: 100,
+            confidentialFee: FEE,
+            disclosureMode: 0,
+            auditorMode: 0,
+            minDecoyFee: 0,
+            pqzVerifyMode: 0,
+            pqzVerifierUA: bytes32(0),
+            pqzVerifierFixed: false,
+            proofStore: 0,
+            verifierFee: 0,
+            verifierFeeMax: 0,
+            pqzOwnKey: false,
+            pqzOpening: false,
+            pqzPool: IFactoryToken.PqzPoolConfig(0, 0, 0, 0, 0, bytes32(0), false, new uint64[](0), 0),
+            zetherPool: IFactoryToken.ZetherPoolConfig(0, new uint64[](0), 0, false, 0, bytes32(0), 0)
+        });
         z = WrappedZetherToken(
             payable(factory.createToken(IOpenFactory.TokenKind.WRAPPED_ZETHER, 1, abi.encode(c), "small"))
         );
@@ -557,25 +557,25 @@ contract ZetherWrappedTest is ZetherFixture {
         (c.name, c.symbol, c.decimals, c.features) = ("F", "F", 6, 1 << GovernanceBits.FREEZE);
         c.legs = new IFactoryToken.Leg[](1);
         c.legs[0] = IFactoryToken.Leg(address(usd), 1, 1);
-        c.conf = IFactoryToken.ConfidentialConfig(
-            "",
-            SCALE,
-            100,
-            FEE,
-            0,
-            0,
-            0,
-            0,
-            bytes32(0),
-            false,
-            0,
-            0,
-            0,
-            false,
-            false,
-            IFactoryToken.PqzPoolConfig(0, 0, 0, 0, 0, bytes32(0), false, new uint64[](0), 0),
-            IFactoryToken.ZetherPoolConfig(0, new uint64[](0), 0, false, 0, bytes32(0), 0)
-        );
+        c.conf = IFactoryToken.ConfidentialConfig({
+            auditorKey: "",
+            shieldScale: SCALE,
+            maxShielded: 100,
+            confidentialFee: FEE,
+            disclosureMode: 0,
+            auditorMode: 0,
+            minDecoyFee: 0,
+            pqzVerifyMode: 0,
+            pqzVerifierUA: bytes32(0),
+            pqzVerifierFixed: false,
+            proofStore: 0,
+            verifierFee: 0,
+            verifierFeeMax: 0,
+            pqzOwnKey: false,
+            pqzOpening: false,
+            pqzPool: IFactoryToken.PqzPoolConfig(0, 0, 0, 0, 0, bytes32(0), false, new uint64[](0), 0),
+            zetherPool: IFactoryToken.ZetherPoolConfig(0, new uint64[](0), 0, false, 0, bytes32(0), 0)
+        });
         vm.expectRevert(abi.encodeWithSelector(IGovernance.FeatureInvalidForKind.selector, GovernanceBits.FREEZE));
         factory.createToken(IOpenFactory.TokenKind.WRAPPED_ZETHER, 1, abi.encode(c), "freeze");
         c.features = 1 << GovernanceBits.MINTABLE; // a hybrid's bit (spec §5.2, governance T9): only with `maxSupply`

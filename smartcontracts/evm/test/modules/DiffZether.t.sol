@@ -31,25 +31,25 @@ contract DiffZetherTest is ZetherFixture, LegacyDiff {
         c.rate = IFactoryToken.RateConfig(2 days, 1000);
         c.legs = new IFactoryToken.Leg[](1);
         c.legs[0] = IFactoryToken.Leg(address(u), 1, 1);
-        c.conf = IFactoryToken.ConfidentialConfig(
-            "",
-            SCALE,
-            1 << 30,
-            FEE,
-            0,
-            0,
-            1,
-            0,
-            bytes32(0),
-            false,
-            0,
-            0,
-            0,
-            false,
-            false,
-            IFactoryToken.PqzPoolConfig(0, 0, 0, 0, 0, bytes32(0), false, new uint64[](0), 0),
-            IFactoryToken.ZetherPoolConfig(0, new uint64[](0), 0, false, 0, bytes32(0), 0)
-        );
+        c.conf = IFactoryToken.ConfidentialConfig({
+            auditorKey: "",
+            shieldScale: SCALE,
+            maxShielded: 1 << 30,
+            confidentialFee: FEE,
+            disclosureMode: 0,
+            auditorMode: 0,
+            minDecoyFee: 1,
+            pqzVerifyMode: 0,
+            pqzVerifierUA: bytes32(0),
+            pqzVerifierFixed: false,
+            proofStore: 0,
+            verifierFee: 0,
+            verifierFeeMax: 0,
+            pqzOwnKey: false,
+            pqzOpening: false,
+            pqzPool: IFactoryToken.PqzPoolConfig(0, 0, 0, 0, 0, bytes32(0), false, new uint64[](0), 0),
+            zetherPool: IFactoryToken.ZetherPoolConfig(0, new uint64[](0), 0, false, 0, bytes32(0), 0)
+        });
         w = factory.createToken(IOpenFactory.TokenKind.WRAPPED_ZETHER, 1, abi.encode(c), "dw");
         vm.etch(address(0xB0B), hex"00");
     }

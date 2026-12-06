@@ -304,25 +304,25 @@ contract ZetherE2E is DeployBook {
 
     function _conf() internal pure returns (IFactoryToken.ConfidentialConfig memory) {
         // version 1 of each Zether kind is the BLS12-381 release (CTR-ZTH-20, CTR-ZTH-32): BUNDLE, no auditor, scale 1
-        return IFactoryToken.ConfidentialConfig(
-            "",
-            1,
-            1 << 40,
-            0,
-            0,
-            0,
-            0,
-            0,
-            bytes32(0),
-            false,
-            0,
-            0,
-            0,
-            false,
-            false,
-            IFactoryToken.PqzPoolConfig(0, 0, 0, 0, 0, bytes32(0), false, new uint64[](0), 0),
-            IFactoryToken.ZetherPoolConfig(0, new uint64[](0), 0, false, 0, bytes32(0), 0)
-        );
+        return IFactoryToken.ConfidentialConfig({
+            auditorKey: "",
+            shieldScale: 1,
+            maxShielded: 1 << 40,
+            confidentialFee: 0,
+            disclosureMode: 0,
+            auditorMode: 0,
+            minDecoyFee: 0,
+            pqzVerifyMode: 0,
+            pqzVerifierUA: bytes32(0),
+            pqzVerifierFixed: false,
+            proofStore: 0,
+            verifierFee: 0,
+            verifierFeeMax: 0,
+            pqzOwnKey: false,
+            pqzOpening: false,
+            pqzPool: IFactoryToken.PqzPoolConfig(0, 0, 0, 0, 0, bytes32(0), false, new uint64[](0), 0),
+            zetherPool: IFactoryToken.ZetherPoolConfig(0, new uint64[](0), 0, false, 0, bytes32(0), 0)
+        });
     }
 
     // ------------------------------------------------------------------ run

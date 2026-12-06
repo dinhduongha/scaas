@@ -116,25 +116,25 @@ abstract contract PqzFixture is PqzRegistryBase, PqzArgs {
         c.roles.minter = nid(address(this));
         c.lockedFeatures = 1 << GovernanceBits.MINTABLE; // no owner: the minter survives creation on a locked bit (B-06, GD-14)
         bool withAud = aMode != uint8(ZetherTypes.AuditorMode.NONE);
-        c.conf = IFactoryToken.ConfidentialConfig(
-            withAud ? abi.encode(aud) : bytes(""),
-            SCALE,
-            maxShielded,
-            FEE,
-            dMode,
-            aMode,
-            minDecoy,
-            vMode,
-            vUA,
-            vFixed,
-            pStore,
-            vFee,
-            vFeeMax,
-            vOwnKey || (vMode == PqzCore.OFFCHAIN && !vOpening),
-            vOpening,
-            IFactoryToken.PqzPoolConfig(0, 0, 0, 0, 0, bytes32(0), false, new uint64[](0), 0),
-            IFactoryToken.ZetherPoolConfig(0, new uint64[](0), 0, false, 0, bytes32(0), 0)
-        );
+        c.conf = IFactoryToken.ConfidentialConfig({
+            auditorKey: withAud ? abi.encode(aud) : bytes(""),
+            shieldScale: SCALE,
+            maxShielded: maxShielded,
+            confidentialFee: FEE,
+            disclosureMode: dMode,
+            auditorMode: aMode,
+            minDecoyFee: minDecoy,
+            pqzVerifyMode: vMode,
+            pqzVerifierUA: vUA,
+            pqzVerifierFixed: vFixed,
+            proofStore: pStore,
+            verifierFee: vFee,
+            verifierFeeMax: vFeeMax,
+            pqzOwnKey: vOwnKey || (vMode == PqzCore.OFFCHAIN && !vOpening),
+            pqzOpening: vOpening,
+            pqzPool: IFactoryToken.PqzPoolConfig(0, 0, 0, 0, 0, bytes32(0), false, new uint64[](0), 0),
+            zetherPool: IFactoryToken.ZetherPoolConfig(0, new uint64[](0), 0, false, 0, bytes32(0), 0)
+        });
     }
 
     /// A `NORMAL_PQZ` token of the fixture's factory with the next token's settings. `OFFCHAIN` without either flag set:
