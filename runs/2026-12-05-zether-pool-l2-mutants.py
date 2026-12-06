@@ -20,6 +20,11 @@ def forge(path, test):
 
 
 T2 = "test/zether/pool/ZetherPoolStatement.t.sol"
+POS = "smartcontracts/evm/src/zether/pool/PoseidonBls.sol"
+T3 = "test/zether/pool/PoseidonBls.t.sol"
+# the first round's constants of state words 1 and 2 (generated; regenerate both if the generator changes)
+RC1 = "0x54dd837eccf180c92c2f53a3476e45a156ab69a403b6b9fdfd8dd970fddcdd9a"
+RC2 = "0x64f56d735286c35f0e7d0a29680d49d54fb924adccf8962eeee225bf9423a85e"
 
 TASKS = {
     "2": [
@@ -52,6 +57,20 @@ TASKS = {
             [(LIB, "if (keccak256(abi.encode(legs[0].yTo)) != keccak256(sinkKey)) revert IZetherToken.PoolSinkKey();", "")],
             forge(T2, "test_poolLegRefusesOtherKey"),
             "test_poolLegRefusesOtherKey",
+        ),
+    ],
+    "3": [
+        (
+            "pos-round-const-swap",
+            [(POS, f"addmod(a, {RC1}, R)", f"addmod(a, {RC2}, R)"), (POS, f"addmod(b, {RC2}, R)", f"addmod(b, {RC1}, R)")],
+            forge(T3, "test_permutationKat"),
+            "test_permutationKat",
+        ),
+        (
+            "pos-tag-dropped",
+            [(POS, "let s0 := addmod(tag, ", "let s0 := addmod(0, ")],
+            forge(T3, "test_hash2EqualsVectors"),
+            "test_hash2EqualsVectors",
         ),
     ],
 }

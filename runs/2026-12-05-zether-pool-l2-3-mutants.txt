@@ -1,0 +1,4 @@
+# 3 mutants at commit 25f238e9e (name | outcome | test)
+pos-round-const-swap | killed | ../../scripts/capped forge test --match-path 'test/zether/pool/PoseidonBls.t.sol' --match-test 'test_permutationKat'
+pos-tag-dropped | killed | ../../scripts/capped forge test --match-path 'test/zether/pool/PoseidonBls.t.sol' --match-test 'test_hash2EqualsVectors'
+2 mutants, 2 killed, 0 survived (0 killed elsewhere), 0 not loaded
