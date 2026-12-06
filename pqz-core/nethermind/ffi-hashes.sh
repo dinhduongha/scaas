@@ -19,7 +19,12 @@ REV=$(git -C "$ROOT" rev-parse "${1:-HEAD}^{commit}")
 SETS=${*:-n2048-kmax1024 n2304-kmax4096 n2560-kmax16384 n2816-kmax65536}
 T=$(mktemp -d)
 trap 'rm -rf "$T"' EXIT
-git -C "$ROOT" archive "$REV" LICENSE pqz-core smartcontracts/vectors/pqz | tar -x -C "$T"
+# op 13's pairs (ffi/build.rs, PQP-51): each pool set's selftest.json and its RAGEQUIT-PUB proofs, none at a commit
+# before the pool (L0 review V-1)
+POOL_ST=$(git -C "$ROOT" ls-tree -r --name-only "$REV" -- smartcontracts/vectors/pqz-pool |
+    grep -E '/(selftest\.json|proofs/RAGEQUIT-PUB-A0C0L0U0-[a-z0-9]+\.bin\.json)$' || true)
+# shellcheck disable=SC2086 # one path per word: the repository paths hold no space
+git -C "$ROOT" archive "$REV" LICENSE pqz-core smartcontracts/vectors/pqz $POOL_ST | tar -x -C "$T"
 SELF=$T/pqz-core/nethermind/Nethermind.Pqz/SelfTest.cs
 echo "# ffi-hashes commit $REV$([ -n "${NC:-}" ] && echo ', no build cache for rust,ffi'), $(date -u +%FT%TZ)"
 echo "set | built sha256 | SelfTest.cs at the commit | equal"

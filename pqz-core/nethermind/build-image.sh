@@ -41,7 +41,12 @@ echo "set $SET"
 CTX=
 if [ -n "${FFI_REV:-}" ]; then
     rm -rf bin/ffi-src && mkdir -p bin/ffi-src
-    git -C "$ROOT" archive "$FFI_REV" LICENSE pqz-core smartcontracts/vectors/pqz | tar -x -C bin/ffi-src
+    # op 13's pairs (ffi/build.rs, PQP-51): each pool set's selftest.json and its RAGEQUIT-PUB proofs, none at a commit
+    # before the pool (L0 review V-1)
+    POOL_ST=$(git -C "$ROOT" ls-tree -r --name-only "$FFI_REV" -- smartcontracts/vectors/pqz-pool |
+        grep -E '/(selftest\.json|proofs/RAGEQUIT-PUB-A0C0L0U0-[a-z0-9]+\.bin\.json)$' || true)
+    # shellcheck disable=SC2086 # one path per word: the repository paths hold no space
+    git -C "$ROOT" archive "$FFI_REV" LICENSE pqz-core smartcontracts/vectors/pqz $POOL_ST | tar -x -C bin/ffi-src
     CTX="--build-context ffisrc=bin/ffi-src"
     COMMIT="$COMMIT+ffi@$(git -C "$ROOT" rev-parse "$FFI_REV")"
     echo "library sources: $FFI_REV = $(git -C "$ROOT" rev-parse "$FFI_REV")"
