@@ -21,61 +21,6 @@ DIR = os.path.join(EVM, "test", "vectors", "sdk_gas")
 MAP = os.path.join(EVM, "test", "vectors", "sdk_gas_map.json")
 
 
-# The parts of 23 rows that the count rows (`_bothN`, `_twiceN`) pin as a sum only: in their files, pinned by no test,
-# allowed by name until those helpers pin the parts too (owner 2026-12-06; the list then goes, empty). A listed key that a
-# test pins, or one no longer in a file, is refused: the list is exact.
-ORPHANS = frozenset(
-    {
-        "dex_mtxCancelOrders_fresh_dex_regular",
-        "dex_mtxCancelOrders_fresh_dex_state",
-        "dex_mtxCancelOrders_used_dex_regular",
-        "dex_mtxCancelOrders_used_dex_state",
-        "gov_router_mtxPublishClassEnv_fresh_factory_regular",
-        "gov_router_mtxPublishClassEnv_fresh_factory_state",
-        "gov_router_mtxPublishClassEnv_ua_factory_regular",
-        "gov_router_mtxPublishClassEnv_ua_factory_state",
-        "gov_router_mtxPublishClassEnv_used_factory_regular",
-        "gov_router_mtxPublishClassEnv_used_factory_state",
-        "gov_router_mtxPublishDexEnv_fresh_factory_regular",
-        "gov_router_mtxPublishDexEnv_fresh_factory_state",
-        "gov_router_mtxPublishDexEnv_ua_factory_regular",
-        "gov_router_mtxPublishDexEnv_ua_factory_state",
-        "gov_router_mtxPublishDexEnv_used_factory_regular",
-        "gov_router_mtxPublishDexEnv_used_factory_state",
-        "gov_router_mtxPublishTokenEnv_fresh_factory_regular",
-        "gov_router_mtxPublishTokenEnv_fresh_factory_state",
-        "gov_router_mtxPublishTokenEnv_ua_factory_regular",
-        "gov_router_mtxPublishTokenEnv_ua_factory_state",
-        "gov_router_mtxPublishTokenEnv_used_factory_regular",
-        "gov_router_mtxPublishTokenEnv_used_factory_state",
-        "gov_router_mtxSetAllowed_fresh_regulated_regular",
-        "gov_router_mtxSetAllowed_fresh_regulated_state",
-        "gov_router_mtxSetAllowed_ua_regulated_regular",
-        "gov_router_mtxSetAllowed_ua_regulated_state",
-        "gov_router_mtxSetAllowed_used_regulated_regular",
-        "gov_router_mtxSetAllowed_used_regulated_state",
-        "gov_router_mtxSetCompliance_fresh_registry_regular",
-        "gov_router_mtxSetCompliance_fresh_registry_state",
-        "gov_router_mtxSetCompliance_ua_registry_regular",
-        "gov_router_mtxSetCompliance_ua_registry_state",
-        "gov_router_mtxSetCompliance_used_registry_regular",
-        "gov_router_mtxSetCompliance_used_registry_state",
-        "gov_router_mtxSetDenied_fresh_regulated_regular",
-        "gov_router_mtxSetDenied_fresh_regulated_state",
-        "gov_router_mtxSetDenied_ua_regulated_regular",
-        "gov_router_mtxSetDenied_ua_regulated_state",
-        "gov_router_mtxSetDenied_used_regulated_regular",
-        "gov_router_mtxSetDenied_used_regulated_state",
-        "gov_router_mtxSetWrapLimits_fresh_hybrid_regular",
-        "gov_router_mtxSetWrapLimits_fresh_hybrid_state",
-        "gov_router_mtxSetWrapLimits_ua_hybrid_regular",
-        "gov_router_mtxSetWrapLimits_ua_hybrid_state",
-        "gov_router_mtxSetWrapLimits_used_hybrid_regular",
-        "gov_router_mtxSetWrapLimits_used_hybrid_state",
-    }
-)
-
-
 def rules(path=MAP):
     with open(path) as fh:
         m = json.load(fh)
@@ -112,7 +57,7 @@ def load(d=DIR):
     return out
 
 
-def check(d=DIR, seen=None, rs=None, orphans=ORPHANS):
+def check(d=DIR, seen=None, rs=None):
     rs = rs or rules()
     bad, have = [], {}
     for f in files(d):
@@ -140,12 +85,8 @@ def check(d=DIR, seen=None, rs=None, orphans=ORPHANS):
                 bad.append(f"{k}: pinned as {sorted(fs)}, its contract is {contract_of(k, rs)}")
             if k not in have:
                 bad.append(f"{k}: pinned by a test, in no file")
-        for k in sorted(set(have) - set(pinned) - orphans):
+        for k in sorted(set(have) - set(pinned)):
             bad.append(f"{k}: in {have[k]}, pinned by no test")
-        for k in sorted(orphans & set(pinned)):
-            bad.append(f"{k}: on the orphan list, pinned by a test (take it off the list)")
-        for k in sorted(orphans - set(have)):
-            bad.append(f"{k}: on the orphan list, in no file")
     return bad
 
 
@@ -189,22 +130,17 @@ def self_test():
             fh.write(form({"a_x": 1, "a_bx": 2, "c_y": 3}))
         d = os.path.join(t, "d")
         assert split(old, d, rs) == {"A": 1, "B": 1, "C": 1}
-        assert union(old, d)[0] == [] and check(d, rs=rs, orphans=frozenset()) == []
+        assert union(old, d)[0] == [] and check(d, rs=rs) == []
         log = os.path.join(t, "seen.log")
         with open(log, "w") as fh:  # interleaved line ends, the tokens whole
             fh.write("|A\ta_x||B\ta_bx|\n\n|C\tc_y|\n")
-        assert check(d, log, rs, frozenset()) == []
-        assert check(d, log, rs, frozenset({"a_x"})) == [
-            "a_x: on the orphan list, pinned by a test (take it off the list)"
-        ]
-        assert check(d, log, rs, frozenset({"z_"})) == ["z_: on the orphan list, in no file"]
+        assert check(d, log, rs) == []
         with open(log, "w") as fh:
             fh.write("|A\ta_x|\n|B\ta_bx|\n")
-        assert check(d, log, rs, frozenset()) == ["c_y: in C.json, pinned by no test"]
-        assert check(d, log, rs, frozenset({"c_y"})) == []
+        assert check(d, log, rs) == ["c_y: in C.json, pinned by no test"]
         with open(os.path.join(d, "A.json"), "w") as fh:  # a key in another contract's file, and in two files
             fh.write(form({"a_x": 1, "c_y": 3}))
-        b = check(d, rs=rs, orphans=frozenset())
+        b = check(d, rs=rs)
         assert "c_y: in A.json and C.json" in b and "c_y: in A.json, its contract's file is C.json" in b, b
         with open(os.path.join(d, "C.json"), "w") as fh:  # a value moved
             fh.write(form({"c_y": 4}))
@@ -223,7 +159,7 @@ def main(a):
             sys.exit(1)
         print(
             f"sdk_gas check ok: {len(load())} keys in {len(files(DIR))} files"
-            + (f" (every key pinned but the {len(ORPHANS)} listed)" if len(a) == 3 else "")
+            + (" (every key pinned)" if len(a) == 3 else "")
         )
     elif a[:1] == ["split"] and len(a) == 2:
         for c, n in split(a[1]).items():

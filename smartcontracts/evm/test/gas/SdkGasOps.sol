@@ -396,6 +396,47 @@ abstract contract SdkGasRows is SdkGasDeploy {
         if (sgLineLoose) {
             _pin(string.concat(kind, "_", entry, sgUaRun ? "_overshoot_ua_" : "_overshoot_", variant), over);
         }
+        _sgPartLines(kind, entry, variant, counts, tags);
+    }
+
+    /// The line key's own parts (ARCH-POS-41's fix, owner 2026-12-06): `_regular` and `_state` each fitted over the points'
+    /// pinned parts, its slope the steepest between neighbouring points of any lane (at least 0), each lane's intercept the
+    /// largest point less slope x count (at least 0); pinned as `<kind>_<entry>_<lane>_<variant>_regular` / `_state`, the
+    /// count-0 point of the SDK table's regular line (`generate.py` `regular`). The line through it is at or above every
+    /// point, so the table's slope is unchanged.
+    function _sgPartLines(
+        string memory kind,
+        string memory entry,
+        string memory variant,
+        uint256[] memory counts,
+        string[] memory tags
+    ) internal {
+        string[6] memory ws = ["fresh", "used", "fee", "held", "ua", "ua2"];
+        string[2] memory parts = ["_regular", "_state"];
+        for (uint256 p; p < 2; ++p) {
+            uint256[][6] memory g;
+            uint256 s;
+            for (uint256 w; w < 6; ++w) {
+                if (!_sgMeasured(kind, entry, w)) continue;
+                g[w] =
+                    _sgPoints(string.concat(kind, "_", entry, "_"), string.concat(ws[w], "_", variant, parts[p]), tags);
+                for (uint256 i = 1; i < g[w].length; ++i) {
+                    if (counts[i] > counts[i - 1] && g[w][i] > g[w][i - 1]) {
+                        uint256 d = counts[i] - counts[i - 1];
+                        uint256 r = (g[w][i] - g[w][i - 1] + d - 1) / d;
+                        if (r > s) s = r;
+                    }
+                }
+            }
+            for (uint256 w; w < 6; ++w) {
+                if (g[w].length == 0) continue;
+                uint256 b;
+                for (uint256 i; i < counts.length; ++i) {
+                    if (g[w][i] > s * counts[i] && g[w][i] - s * counts[i] > b) b = g[w][i] - s * counts[i];
+                }
+                _pin(string.concat(kind, "_", entry, "_", ws[w], "_", variant, parts[p]), b);
+            }
+        }
     }
 
     /// P4 (owner 2026-11-19): on one rising sequence (`counts` strictly increasing), the chord's slope `c`, the

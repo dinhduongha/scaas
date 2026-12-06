@@ -4436,8 +4436,9 @@ a check proves it. A CI check refuses a key in two files, a key outside its unit
 - BUILT for the SDK gas pins, branch `sdk-gas-split`; UNAUDITED tooling.
   - `script/sdk_gas.py` holds the rule (`check`; `check --seen` over a run with `SDK_GAS_SEEN=true`).
   - CI's contract-evm job runs it.
-  - 46 keys are on a named allow-list: the `_regular` / `_state` parts of 23 count rows (`_bothN`, `_twiceN`) that are
-    pinned as a sum only. The allow-list goes when those helpers pin the parts.
+  - A counted row's line key (`_bothN`, `_twiceN`) pins its own `_regular` / `_state`: each part fitted over the
+    points' pinned parts, as the total is. This replaced 46 stale single-point parts that the SDK's regular-gas line
+    took as its count-0 point.
 - PLANNED, same branch: the reference table, the size baseline, the selector audit and the tree secrets.
 
 **Why.** The single files grew past review size (`sdk_gas.json` 5,461 keys). Parallel writers of one file lost keys.
