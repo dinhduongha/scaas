@@ -763,17 +763,55 @@ fn proofs(dir: &Path) -> Result<Vec<(String, String)>, String> {
         if pqz_ffi::pool::verify(x.op, &s_c0, &pf).unwrap_or(true) {
             return Err("the forced proof is accepted".into());
         }
-        forced.push(obj(&[
-            ("matrix", q(mname)),
-            ("circuit", q("WITHDRAW A1C0L0U0")),
-            ("opTag", q("WITHDRAW-COMMIT A0C0L0U0")),
-            ("op", x.op.to_string()),
-            ("valid", "false".into()),
-            ("zeroKnowledge", "false".into()),
-            ("proofKeccak", q(&hex(&keccak(&[&pf])))),
-            ("stmt", q(&hex(&s_c0))),
-            ("proof", q(&hex(&pf))),
-        ]));
+        let row = |circuit: &str, tag: &str, reaches: &str, st: &[u8], pf: &[u8]| {
+            obj(&[
+                ("matrix", q(mname)),
+                ("circuit", q(circuit)),
+                ("opTag", q(tag)),
+                ("op", x.op.to_string()),
+                ("valid", "false".into()),
+                ("zeroKnowledge", "false".into()),
+                ("reaches", q(reaches)),
+                ("proofKeccak", q(&hex(&keccak(&[pf])))),
+                ("stmt", q(&hex(st))),
+                ("proof", q(&hex(pf))),
+            ])
+        };
+        forced.push(row(
+            "WITHDRAW A1C0L0U0",
+            "WITHDRAW-COMMIT A0C0L0U0",
+            "length",
+            &s_c0,
+            &pf,
+        ));
+        // the control (L0 review Codex E-14): WITHDRAW-COMMIT A0's circuit over WITHDRAW A1's opTag, a proof within
+        // A1's bound, so the refusal is the circuit verification's
+        let mut y = honest(PoolName::WithdrawCommit, z, m);
+        y.stmt.header.ctx = ctx_of(&typed, "WITHDRAW-COMMIT", "A0C0L0U0", mname)?;
+        let s_z = y.bytes();
+        let mut s_t = s_z.clone();
+        s_t[..32].copy_from_slice(&op_tag(PoolName::Withdraw, a1));
+        let pf = pqzh_ligero::pool::rel::prove_forced(y.op, &s_t, &s_z, &y.wit, SEED, &p)
+            .map_err(|e| format!("the forced prover (control): {e}"))?;
+        let max = pqz_ffi::pool::max_proof_len(
+            y.op,
+            &op_tag(PoolName::Withdraw, a1),
+            s_t[32..64].try_into().unwrap(),
+        );
+        if !max.is_some_and(|b| pf.len() <= b)
+            || pqz_ffi::pool::verify(y.op, &s_t, &pf).unwrap_or(true)
+        {
+            return Err(
+                "the forced control does not reach the verification, or is accepted".into(),
+            );
+        }
+        forced.push(row(
+            "WITHDRAW-COMMIT A0C0L0U0",
+            "WITHDRAW A1C0L0U0",
+            "verify",
+            &s_t,
+            &pf,
+        ));
     }
     // cheat.json (n2304-kmax4096 only, PQP-119): every case of the relation tests' cheats, refused by the verifier
     if SET == "n2304-kmax4096" {
@@ -822,6 +860,9 @@ fn proofs(dir: &Path) -> Result<Vec<(String, String)>, String> {
             ));
         }
         let mut h = head("cheat");
+        // L0 review Codex E-12: what "killing" credits (the stored bytes are only replayed against the real verifier)
+        h.push("  \"killing\": \"a row whose cheat test kills its drop-the-constraint mutant with a fresh proof (the mutant runner; \
+                ARCH-POS-23); the stored proof is replayed against the real verifier only, never against a mutant\"".into());
         h.push(format!(
             "  \"counts\": {{\"rows\":{},\"killing\":{killing},\"refusalOnly\":{only}}}",
             crow.len()

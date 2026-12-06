@@ -5,7 +5,9 @@
 //! `<test file>::<test>[/<case>]`; the withdraw tests' key-chain cheats keep both cases, one per relation §15 names
 //! (`PUB` = `WITHDRAW`, `STEP_A` = `WITHDRAW-COMMIT`; controller call on the rows' size, Task 20b). A row
 //! with a `Cheat` is proved with that hook in force; every row is refused by the real verifier. `refusal_only` marks
-//! the rows the plan names refusal-only (Codex Y-7, controller call 212). UNAUDITED.
+//! the rows the plan names refusal-only (Codex Y-7, controller call 212); a "killing" row is one whose cheat test kills
+//! its drop-the-constraint mutant with a fresh proof under the mutated builder: its stored bytes are replayed against
+//! the real verifier only (L0 review Codex E-12). UNAUDITED.
 
 use super::{creator, hidden, note_in, ragequit_link as rq, withdraw as wd};
 use crate::fq::Q;
@@ -204,13 +206,16 @@ fn hidden_rows(v: &mut Vec<CheatRow>) {
         let sw = if op == OP_H { f.hidden() } else { f.note_out() };
         v.push(row(format!("pool_hidden::{n}"), op, sw, f.cheat));
     };
-    let mut f = Fx::new(false, true);
-    f.r_a_bump = true;
-    f.cheat = Some(Cheat::SharedR);
-    add("cheat_shared_r/op 10", OP_H, &f);
-    let mut f = Fx::new(false, true);
-    f.enc_a = Some(digits_of(W + 1));
-    add("cheat_va_digits/op 10", OP_H, &f);
+    // the auditor leg's two bindings at both ops that carry it (U1; L0 review Codex E-13)
+    for (op, o) in [(OP_H, "op 10"), (OP_O, "op 11")] {
+        let mut f = Fx::new(false, true);
+        f.r_a_bump = true;
+        f.cheat = Some(Cheat::SharedR);
+        add(&format!("cheat_shared_r/{o}"), op, &f);
+        let mut f = Fx::new(false, true);
+        f.enc_a = Some(digits_of(W + 1));
+        add(&format!("cheat_va_digits/{o}"), op, &f);
+    }
     let mut f = Fx::new(false, false);
     f.digits = digits_of(W + 1);
     f.cheat = Some(Cheat::WConserve);

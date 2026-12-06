@@ -374,11 +374,14 @@ fn cheats_refused() {
         .collect();
     assert_eq!(reg, names, "cheat.json's rows are the generator's");
     // one row per cheat test, its first case; the withdraw tests' key chain once per relation (PUB, STEP_A)
+    // and the auditor leg's two bindings at op 10 and op 11 (L0 review Codex E-13)
     let two = [
         "pool_withdraw::cheat_ak",
         "pool_withdraw::cheat_ivk",
         "pool_withdraw::cheat_addr",
         "pool_withdraw::cheat_nf_nk",
+        "pool_hidden::cheat_shared_r",
+        "pool_hidden::cheat_va_digits",
     ];
     let tests = cheat_tests();
     for t in &tests {
@@ -390,7 +393,7 @@ fn cheats_refused() {
         assert_eq!(got, want, "the rows of {t}");
     }
     assert_eq!(tests.len(), 69, "the cheat tests"); // 67 -> 69: L0 review group 13
-    assert_eq!(rows.len(), 73); // 71 -> 73: cheat_change_limb, cheat_w_limb
+    assert_eq!(rows.len(), 75); // 71 -> 73: cheat_change_limb, cheat_w_limb; 73 -> 75: the op-11 U1 rows
     let only: Vec<&str> = rows
         .iter()
         .filter(|r| r.contains("\"refusalOnly\":true"))
@@ -412,7 +415,7 @@ fn cheats_refused() {
         );
     }
     assert!(
-        s.contains("\"counts\": {\"rows\":73,\"killing\":72,\"refusalOnly\":1}"),
+        s.contains("\"counts\": {\"rows\":75,\"killing\":74,\"refusalOnly\":1}"),
         "the counts line"
     );
 }
@@ -757,4 +760,50 @@ fn c1_salt_words_are_reduced() {
         n += 1;
     }
     assert!(n >= 20, "the C1 rows: {n}");
+}
+
+/// forced.json (Task 15; L0 review Codex E-14, PQP-52): WITHDRAW A1's circuit over WITHDRAW-COMMIT A0's opTag stops at
+/// the target's proof length (the specified direction); the control, WITHDRAW-COMMIT A0's circuit over WITHDRAW A1's
+/// opTag at the equal length, fits the target's bound and is refused by the circuit verification; per matrix
+#[test]
+fn forced_rows() {
+    let s = fs::read_to_string(vectors().join(SET).join("forced.json")).unwrap();
+    let rows: Vec<&str> = s.lines().filter(|l| l.contains("\"circuit\":")).collect();
+    let mut seen = Vec::new();
+    for r in &rows {
+        let (op, st, pf) = (
+            num(r, "op") as u8,
+            unhex(field(r, "stmt")),
+            unhex(field(r, "proof")),
+        );
+        let h = pqz_stmt::pool::decode_pool(op, &st)
+            .expect("a canonical statement")
+            .header;
+        let max = pqz_ffi::pool::max_proof_len(op, &h.op_tag, &h.psid).unwrap();
+        let reach = field(r, "reaches");
+        assert_eq!(
+            reach == "verify",
+            pf.len() <= max,
+            "{}: {} against {max}",
+            field(r, "circuit"),
+            pf.len()
+        );
+        assert!(
+            !pqz_ffi::pool::verify(op, &st, &pf).unwrap(),
+            "{} accepted",
+            field(r, "circuit")
+        );
+        seen.push((field(r, "matrix"), field(r, "circuit"), reach));
+    }
+    seen.sort();
+    let want = [
+        ("mds", "WITHDRAW A1C0L0U0", "length"),
+        ("mds", "WITHDRAW-COMMIT A0C0L0U0", "verify"),
+    ];
+    let want: Vec<_> = want
+        .iter()
+        .chain(&want.map(|(_, c, x)| ("p2", c, x)))
+        .copied()
+        .collect();
+    assert_eq!(seen, want);
 }
