@@ -146,3 +146,21 @@ test("review Codex F-1: the ML-DSA-65 registration row; its entry signed by the 
   assert.ok(verifyUA("mldsa65", pk, PURPOSE_PAYMENT_KEM, d, fromHex(e.sig.signature)), "entry");
   assert.ok(!verifyUA("mldsa65", pk, PURPOSE_PAYMENT_KEM, d, fromHex(g.pop)), "the pop is not the entry's");
 });
+
+test("review Codex F-3: a field is a bigint, a safe integer or decimal digits; anything else refused, never changed", () => {
+  const r = { ...V.rows[0].record };
+  for (const [f, v] of [
+    ["seq", ""],
+    ["family", true],
+    ["kemVersion", 9007199254740993],
+    ["k", " 7 "],
+    ["kemVersion", "0x10"],
+  ])
+    assert.throws(() => paymentRequestHash({ ...r, [f]: v }), /not an integer/, `${f} ${JSON.stringify(v)}`);
+  assert.throws(() => paymentKemRecordHash({ ...V.kemRecords[0].record, version: "" }), /not an integer/);
+  // above 2^53 as exact decimal digits: accepted, and equal to the bigint
+  assert.equal(
+    hex(paymentRequestHash({ ...r, kemVersion: "9007199254740993" })),
+    hex(paymentRequestHash({ ...r, kemVersion: 9007199254740993n })),
+  );
+});

@@ -112,4 +112,11 @@ MUTANTS = [
         node("submit::tests::mldsa_register_with_a_bad_entry_sends_no_part"),
         "mldsa_register_with_a_bad_entry_sends_no_part",
     ),
+    # Codex F-3: clientkeys payment-request.js takes integers by intOf
+    (
+        "f3-bigint-coercion",
+        [(CK_PR, "  const n = intOf(v, what);\n", "  const n = BigInt(v);\n")],
+        ck("test/payment-request.test.js"),
+        "review Codex F-3",
+    ),
 ]

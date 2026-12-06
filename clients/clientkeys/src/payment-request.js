@@ -3,7 +3,7 @@
 // `UAPaymentRequestRecord`, under the registry's portable domain, and what the UA signs for it:
 // `uaMessage(kind, PURPOSE_PAYMENT_KEM, digest)` (`IUARegistry.setPaymentRequest`); the payment KEM record,
 // `UAPaymentKemRecord` (`setPaymentKemKey`, a registration's entry), under the same domain and purpose (review C-1). UNAUDITED.
-import { keccak_256, concatBytes, utf8ToBytes, fromHex, hex, word, addressWord } from "./bytes.js";
+import { keccak_256, concatBytes, utf8ToBytes, fromHex, hex, word, addressWord, intOf } from "./bytes.js";
 import { encodeType } from "./evm.js";
 import { portableDomainSeparator, uaMessage, PAYMENT_KEM_TAG, KEM_PK_LENGTH, KEM_SCHEME } from "./ua.js";
 
@@ -46,8 +46,9 @@ const b32 = (v, what) => {
   if (b.length !== 32) throw new Error(`${what} must be 32 bytes`);
   return b;
 };
+// review Codex F-3: `intOf` (T21 L65), never `BigInt(v)`, which turns "" into 0, true into 1 and rounds an unsafe number
 const uint = (v, bits, what) => {
-  const n = BigInt(v);
+  const n = intOf(v, what);
   if (n < 0n || n >= 1n << BigInt(bits)) throw new Error(`${what} must be a uint${bits}`);
   return n;
 };
