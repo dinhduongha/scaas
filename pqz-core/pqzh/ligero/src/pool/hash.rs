@@ -156,8 +156,10 @@ pub fn compress(m: PoolMatrix, l: &D8, r: &D8) -> D8 {
     std::array::from_fn(|i| s[i] + l[i])
 }
 
-/// the capacity of `H_tag` / `C_tag`: tag, input length, `IV + dom`
+/// the capacity of `H_tag` / `C_tag`: tag, input length, `IV + dom`. The tag is a word below q (panics otherwise: a
+/// caller's bug, every tag is a small constant; L0+L1 review cx C-4: never reduced to its residue)
 pub fn capacity(m: PoolMatrix, tag: u64, len: usize, dom: &Dom) -> D8 {
+    assert!(tag < crate::fq::Q, "pool hash: a tag outside [0, q)");
     let iv = k(m).iv;
     std::array::from_fn(|i| match i {
         0 => Fq(tag),

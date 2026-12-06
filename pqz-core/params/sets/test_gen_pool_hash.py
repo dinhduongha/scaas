@@ -177,6 +177,7 @@ class GenPoolHash(unittest.TestCase):
         self.assertEqual(len(G.sponge(1, [q - 1] * 6, [q - 1] * 19, h)), 8)
         self.assertEqual(len(G.compress(w8, w8, h)), 8)
         self.assertEqual(len(G.tcompress(3, z6, w8, w8, h)), 8)
+        self.assertEqual(len(G.tcompress(q - 1, z6, w8, w8, h)), 8)
         self.assertEqual(len(G.permute([q - 1] * 16, h)), 16)
         self.assertEqual(len(G.expand(b"x", 1 << 16, h)), 1 << 16)
         refused = {
@@ -193,6 +194,10 @@ class GenPoolHash(unittest.TestCase):
             "a permutation word q": lambda: G.permute([q] + [0] * 15, h),
             "a compression word q": lambda: G.compress([q] + [0] * 7, [0] * 8, h),
             "a tagged compression word q": lambda: G.tcompress(3, z6, [0] * 8, [q] + [0] * 7, h),
+            # L0+L1 review cx C-4: the tag is a word, refused outside [0, q) (the control: the tags above)
+            "a sponge tag q": lambda: G.sponge(q, z6, [1], h),
+            "a tagged compression tag q + 3": lambda: G.tcompress(q + 3, z6, [0] * 8, [0] * 8, h),
+            "a tag -1": lambda: G.tcompress(-1, z6, [0] * 8, [0] * 8, h),
             "expand count -1": lambda: G.expand(b"x", -1, h),
             "expand count 2^16 + 1": lambda: G.expand(b"x", (1 << 16) + 1, h),
             "expand modulus 1": lambda: G.expand(b"x", 1, {**h, "Q": 1}),

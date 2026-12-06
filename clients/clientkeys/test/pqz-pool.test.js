@@ -149,6 +149,33 @@ test("hash words outside [0, q) refused, never reduced", () => {
   }
 });
 
+// L0+L1 review cx C-3: an array hole is a missing word, refused (map / forEach skipped it: the hash of zeros)
+test("hash words: an array hole refused", () => {
+  const h = poolHash(kat("n2304-kmax4096", "mds"));
+  const dom = Array(6).fill(1n);
+  assert.equal(h.sponge(6, dom, Array(8).fill(0n)).length, 8, "the positive control: eight zeros");
+  assert.throws(() => h.sponge(6, dom, Array(8)), RangeError, "a message of eight holes");
+  assert.throws(() => h.sponge(6, dom, [1n, , 2n]), RangeError, "a hole in the message"); // eslint-disable-line no-sparse-arrays
+  assert.throws(() => h.sponge(6, Array(6), [1n]), RangeError, "a domain of holes");
+  assert.throws(() => h.compress(Array(8), Array(8).fill(0n)), RangeError, "compress holes");
+});
+
+// L0+L1 review cx C-4: a tag outside [0, q) is refused, never reduced to its residue
+test("hash tag outside [0, q) refused", () => {
+  const h = poolHash(kat("n2304-kmax4096", "mds"));
+  const dom = Array(6).fill(1n);
+  assert.equal(h.sponge(Number(0), dom, [1n]).length, 8, "the positive control: tag 0");
+  assert.equal(h.capacity(h.q - 1n, 1, dom).length, 8, "the positive control: q - 1");
+  for (const bad of [h.q, h.q + 6n, -1n]) {
+    assert.throws(() => h.sponge(bad, dom, [1n]), RangeError, `sponge tag ${bad}`);
+    assert.throws(
+      () => h.tcompress(bad, dom, Array(8).fill(0n), Array(8).fill(0n)),
+      RangeError,
+      `tcompress tag ${bad}`,
+    );
+  }
+});
+
 test("a hash row file's modulus, tree depth and expand count are bounded", () => {
   const j = kat("n2304-kmax4096", "mds");
   assert.deepEqual(checkHashRows(j), [], "the positive control");

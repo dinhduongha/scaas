@@ -401,6 +401,8 @@ def compress(l, r, h):
 
 def capacity(tag, n, dom, h):
     dom = words(dom, 6, h, "domain")
+    # the tag is a word too: outside [0, q) refused, never reduced (L0+L1 review cx C-4)
+    (tag,) = words([tag], 1, h, "tag")
     return [tag, n] + [(h["IV"][i] + dom[i]) % h["Q"] for i in range(6)]
 
 

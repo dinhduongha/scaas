@@ -296,3 +296,16 @@ fn constants_match_mds() {
 fn constants_match_p2() {
     constants_match(PoolMatrix::P2);
 }
+
+/// L0+L1 review cx C-4: a tag `>= q` panics (a caller's bug), never reduced to its residue; `q - 1` is accepted
+#[test]
+fn capacity_tag_below_q() {
+    use pqzh_ligero::fq::Q;
+    use pqzh_ligero::pool::capacity;
+    let dom = [Fq(0); 6];
+    assert_eq!(capacity(PoolMatrix::Mds, Q - 1, 1, &dom)[0], Fq(Q - 1));
+    for t in [Q, Q + 7, u64::MAX] {
+        let r = std::panic::catch_unwind(|| capacity(PoolMatrix::Mds, t, 1, &dom));
+        assert!(r.is_err(), "tag {t}");
+    }
+}

@@ -50,7 +50,9 @@ export function poolHash(hashJson) {
   // is refused, never reduced (PQP-40, PQP-8: one canonical value)
   const words = (v, n, what) => {
     if (!Array.isArray(v) || (n !== undefined && v.length !== n)) throw new RangeError(`pqz-pool: ${what}: ${n} words`);
-    return v.map((x) => {
+    // Array.from visits a hole (undefined: refused), where map / forEach skip it (L0+L1 review cx C-3)
+    return Array.from(v, (x) => {
+      if (x === undefined) throw new RangeError(`pqz-pool: ${what}: a missing word`);
       const w = big(x);
       if (w < 0n || w >= q) throw new RangeError(`pqz-pool: ${what}: a word outside [0, q)`);
       return w;
@@ -76,7 +78,9 @@ export function poolHash(hashJson) {
   };
   const capacity = (tag, n, dom) => {
     dom = words(dom, iv.length, "domain");
-    return [big(tag), big(n), ...iv.map((x, i) => (x + dom[i]) % q)];
+    // the tag is a word too: outside [0, q) refused, never reduced (L0+L1 review cx C-4)
+    const [t] = words([tag], 1, "tag");
+    return [t, big(n), ...iv.map((x, i) => (x + dom[i]) % q)];
   };
   const sponge = (tag, dom, m) => {
     m = words(m, undefined, "sponge message");
@@ -84,7 +88,7 @@ export function poolHash(hashJson) {
     let s = [...Array(8).fill(0n), ...capacity(tag, m.length, dom)];
     for (let c0 = 0; c0 < m.length; c0 += 8) {
       m.slice(c0, c0 + 8).forEach((x, i) => {
-        s[i] = (s[i] + big(x)) % q;
+        s[i] = (s[i] + x) % q;
       });
       s = permute(s);
     }
