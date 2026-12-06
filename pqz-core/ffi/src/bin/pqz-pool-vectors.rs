@@ -1018,6 +1018,12 @@ fn step1(dir: &Path, typed: &str) -> Result<String, String> {
         let row = pqz_row(&st_t, form)?;
         let aud = form == "TRANSFER";
         let mut st = unhexv(pqz_str(row, "\"stmt_bytes\"", "stmt"));
+        // the fold's m1 is the base row's own memoHash word (PQP-20; L0 review V-5)
+        if hex(&st[32 * H_MEMO_HASH..32 * H_MEMO_HASH + 32]) != m1 {
+            return Err(format!(
+                "step1 {form}: typed.json's fold m1 is not the row's memoHash"
+            ));
+        }
         let (pk_f, pk_a) = (kg(row, "pk_f"), aud.then(|| kg(row, "pk_a")));
         word(&mut st, H_TO, &sink);
         word(&mut st, H_CHAIN_UID, &CHAIN);

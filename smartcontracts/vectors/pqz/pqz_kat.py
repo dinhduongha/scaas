@@ -2931,6 +2931,9 @@ def check_pool_step1(j, d):
     for form in ("TRANSFER", "TRANSFER0"):
         r, aud = srows[form], form == "TRANSFER"
         base, ob = build_stmt(r), r["objects"]
+        # PQP-20 (L0 review V-5): the fold's m1 is the base row's own memoHash word
+        mw = 32 * hw["memoHash"]
+        cmp(bad, f"{form} fold m1 = its memoHash", typed["fold"][0]["m1"], "0x" + base[mw : mw + 32].hex())
         st = bytearray(base)
         for k, i in hw.items():
             st[32 * i : 32 * i + 32] = put[k]

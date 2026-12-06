@@ -631,6 +631,12 @@ fn step1_rows() {
         let (x, b) = (&st[i].1, pqz_stmt_of(&base, form));
         let pre = HB + if i == 0 { 4 } else { 3 } * PK + V_BYTES;
         assert_eq!(x.len(), b.len(), "{form}");
+        // L0 review V-5 (PQP-20): the fold's m1 is the base row's own memoHash word
+        assert_eq!(
+            field(fold, "m1"),
+            hex_of(&w(&b, H_MEMO_HASH)),
+            "{form}: the fold's m1"
+        );
         for k in (0..20).filter(|k| ![H_TO, H_CHAIN_UID, H_MEMO_HASH].contains(k)) {
             assert_eq!(w(x, k), w(&b, k), "{form} word {k}");
         }

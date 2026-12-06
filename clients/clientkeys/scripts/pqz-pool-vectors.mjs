@@ -359,7 +359,9 @@ function typed(set) {
     return { relation: x.relation, flags: x.flags, matrix: x.matrix, struct, value, ctx: ctxOf(struct, value) };
   });
   const noteIn = notes.fixtures.find((r) => r.relation === "NOTE-IN" && r.matrix === "mds");
-  const m1 = hex(fill(32, 0x5c));
+  // step 1's m1 (PQP-20; L0 review V-5): the op-1 base rows' own memoHash word (statement_transfer.json's TRANSFER and
+  // TRANSFER0 at every set); pqz-pool-vectors step1 and pqz_kat.py refuse any other
+  const m1 = hex(fill(32, 0xd1));
   const fold = [EMPTY_DELIVERY, DELIVERY].map((delivery) => ({
     m1,
     commitment: noteIn.commitment,
