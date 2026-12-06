@@ -30,6 +30,7 @@ T7 = "test/zether/pool/PoolPlonk.t.sol"
 T8 = "test/zether/pool/PoolPlonkCp.t.sol"
 T9 = "test/zether/pool/PoolKeys.t.sol"
 T10 = "test/zether/pool/PoolSigma.t.sol"
+T11 = "test/zether/pool/PoolProbe.t.sol"
 # the first round's constants of state words 1 and 2 (generated; regenerate both if the generator changes)
 RC1 = "0x54dd837eccf180c92c2f53a3476e45a156ab69a403b6b9fdfd8dd970fddcdd9a"
 RC2 = "0x64f56d735286c35f0e7d0a29680d49d54fb924adccf8962eeee225bf9423a85e"
@@ -319,6 +320,32 @@ TASKS = {
             [(PLIB, 'st = ZetherTranscript.absorb(st, "stmt", abi.encodePacked(stmt));', 'st = ZetherTranscript.absorb(st, "stmt", abi.encodePacked(uint256(stmt) % R));')],
             forge(T10, "test_depositTranscriptEqualsVector"),
             "test_depositTranscriptEqualsVector",
+        ),
+    ],
+    "11": [
+        (
+            "probe-no-floor",
+            [(PV, "if (gasleft() < _probeFloor()) revert IZetherPool.ProbeGasLow(gasleft());", "")],
+            forge(T11, "test_probeUnderFloorReverts"),
+            "test_probeUnderFloorReverts",
+        ),
+        (
+            "probe-must-succeed-as-false",
+            [(PV, "if (!ok) revert IZetherPool.ProbeGasLow(gasleft());", "if (!ok) return out;")],
+            forge(T11, "test_mustSucceedFailureReverts"),
+            "test_mustSucceedFailureReverts",
+        ),
+        (
+            "probe-low-gas-return-false",
+            [(PV, "if (gasleft() < _probeFloor()) revert IZetherPool.ProbeGasLow(gasleft());", "if (gasleft() < _probeFloor()) return false;")],
+            forge(T11, "test_probeUnderFloorReverts"),
+            "test_probeUnderFloorReverts",
+        ),
+        (
+            "probe-floor-as-stipend",
+            [(PV, "(ok, out) = at.staticcall(input);", "(ok, out) = at.staticcall{gas: _probeFloor()}(input);")],
+            forge(T11, "test_noStipend"),
+            "test_noStipend",
         ),
     ],
 }

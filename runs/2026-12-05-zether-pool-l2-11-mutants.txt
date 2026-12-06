@@ -1,0 +1,6 @@
+# 11 mutants at commit 752115cb6 (name | outcome | test)
+probe-no-floor | killed | ../../scripts/capped forge test --match-path 'test/zether/pool/PoolProbe.t.sol' --match-test 'test_probeUnderFloorReverts'
+probe-must-succeed-as-false | killed | ../../scripts/capped forge test --match-path 'test/zether/pool/PoolProbe.t.sol' --match-test 'test_mustSucceedFailureReverts'
+probe-low-gas-return-false | killed | ../../scripts/capped forge test --match-path 'test/zether/pool/PoolProbe.t.sol' --match-test 'test_probeUnderFloorReverts'
+probe-floor-as-stipend | killed | ../../scripts/capped forge test --match-path 'test/zether/pool/PoolProbe.t.sol' --match-test 'test_noStipend'
+4 mutants, 4 killed, 0 survived (0 killed elsewhere), 0 not loaded
