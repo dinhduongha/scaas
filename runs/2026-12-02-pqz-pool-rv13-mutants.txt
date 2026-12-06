@@ -1,0 +1,4 @@
+# rv13 mutants at commit 1dccb4bb1 (name | outcome | test)
+rv13-drop-change-range | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ${CAPPED:-scripts/capped} cargo test --manifest-path pqz-core/pqzh/ligero/Cargo.toml --release --offline -j2 --features set-n2304-kmax4096,test-hooks --test pool_withdraw cheat_change_limb
+rv13-drop-w-range | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ${CAPPED:-scripts/capped} cargo test --manifest-path pqz-core/pqzh/ligero/Cargo.toml --release --offline -j2 --features set-n2304-kmax4096,test-hooks --test pool_withdraw cheat_w_limb
+2 mutants, 2 killed, 0 survived (0 killed elsewhere), 0 not loaded
