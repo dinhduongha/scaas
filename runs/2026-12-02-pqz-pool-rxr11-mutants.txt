@@ -1,0 +1,3 @@
+# rxr11 mutants at commit 465bebdc1 (name | outcome | test)
+rx-r11-ct-with-hooks | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ${CAPPED:-scripts/capped} pqz-core/pqzh/ligero/runs/ct.sh mut-rx 1 1 n2304-kmax4096; rc=$?; grep -m1 -h 'ct: built' pqz-core/pqzh/ligero/runs/ct-mut-rx.txt; rm -f pqz-core/pqzh/ligero/runs/ct-mut-rx.txt; exit $rc
+1 mutants, 1 killed, 0 survived (0 killed elsewhere), 0 not loaded
