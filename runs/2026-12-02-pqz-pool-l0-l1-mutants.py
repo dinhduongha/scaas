@@ -49,6 +49,24 @@ FXC = "pqz-core/pqzh/ligero/src/pool/fixture/cheats.rs"
 T20C = T18 + " cheats_refused"
 # step1.json: step1_rows reads the committed file; proofs_check regenerates it (a generator mutant differs there)
 T20D = T18 + " -- step1_rows proofs_check"
+# Task 20e: pqz_kat.py --check --pool over a generator stage written into a temp copy of the set's pool inputs (pqz/
+# linked beside it), so a generator mutant reaches the Python check; the temp directory is made at run time
+GEN20 = (
+    "CARGO_INCREMENTAL=0 CAPPED_MEM=3G scripts/capped cargo run --manifest-path pqz-core/ffi/Cargo.toml --release"
+    " --offline -j2 --no-default-features --features pqzl-rust,set-n2304-kmax4096,prove,test-hooks --bin pqz-pool-vectors --"
+)
+
+
+def kat_pool(stage, s="n2304-kmax4096"):
+    return (
+        f'T=$(mktemp -d) && mkdir -p "$T/pqz-pool/{s}" && for f in hash-mds hash-p2 derive notes typed stmts step1; do'
+        f' cp "smartcontracts/vectors/pqz-pool/{s}/$f.json" "$T/pqz-pool/{s}/" || exit 1; done'
+        f' && ln -s "$PWD/smartcontracts/vectors/pqz" "$T/pqz" && {GEN20} {stage} --dir "$T/pqz-pool"'
+        f' && python3 -I smartcontracts/vectors/pqz/pqz_kat.py --check --pool {s} --dir "$T/pqz-pool/{s}";'
+        ' rc=$?; rm -rf "$T"; exit $rc'
+    )
+
+
 # Task 17: clientkeys stage derive (R-ck)
 CKP = "clients/clientkeys/src/pqz-pool.js"
 CKV = "clients/clientkeys/scripts/pqz-pool-vectors.mjs"
@@ -117,6 +135,24 @@ TASKS = {
             [(VBIN, "        word(&mut st, H_MEMO_HASH, &unhex32(&folded[2..]));", "")],
             T20D,
             "step1.json differs",
+        ),
+        (
+            "v-proofs-ctx-zero",
+            [(VBIN, "            x.stmt.header.ctx = ctx_of(&typed, n.name(), &fl, mname)?;", "            x.stmt.header.ctx = [0; 32];")],
+            kat_pool("proofs"),
+            "ctx = typed.json's",
+        ),
+        (
+            "v-notes-label-depositno",
+            [(VBIN, '                    r.push(("depositNo", N_IN.to_string()));', '                    r.push(("depositNo", (N_IN + 1).to_string()));')],
+            kat_pool("notes"),
+            "label = H_6(depositNo; pi)",
+        ),
+        (
+            "v-step1-chainuid-kept",
+            [(VBIN, "        word(&mut st, H_CHAIN_UID, &CHAIN);", "")],
+            kat_pool("proofs"),
+            "R_TX words",
         ),
     ],
     "19": [

@@ -8,6 +8,14 @@ canonical-encoding rules of the plan's D15 / R6), ctHash, authDigest, the bundle
 
   pqz_kat.py --check [vector.json ...]   self-test, then recompute every non-proof field of every vector file
                                          (default: every *.json next to this script); exit 1 on any drift
+  pqz_kat.py --check --pool <set> [--dir DIR]
+                                         the pool rows (pqz-pool L0 Task 20e; DIR: ../pqz-pool/<set>): stmts.json
+                                         decoded by gen_set.py's pool layout (header, ctx = typed.json's, words < q,
+                                         re-encoded byte for byte); pi, the label H_6(depositNo; pi) and notes.json's
+                                         fixture words (gen_pool_hash.py's permutation); step1.json rebuilt from the
+                                         op-1 rows with PQP-20's fold. Stated limit: roots, nf, cm, c, cw, linkCommit
+                                         and changeLeaf are compared with notes.json only, not recomputed (witness
+                                         preimages); pqz-pool-vectors --check and the proofs verifying cover them
   pqz_kat.py --c-keys run.jsonl          compare the C core's keys KAT (pqz-core test/pqz_keys_kat.c output:
                                          SHAKE256, KeyGen, Enc, Dec) with this implementation; exit 1 on any drift
 
@@ -2729,10 +2737,250 @@ def check_files(paths, log):
     return bad
 
 
+# ---------------------------------------------------------------- the pool's rows (pqz-pool L0 Task 20e, PQP-119)
+# Scope (controller call 20e-1): (a) the statements of stmts.json against gen_set.py's pool layout, the header and
+# typed.json's ctx; (b) the hash words a public check recomputes (gen_pool_hash.py's permutation): pi, the label, and
+# every named word of notes.json's fixture row equal to the statement's; (c) step1.json rebuilt from the op-1 rows.
+# Stated limit: the witness-derived words (roots, nf, cm, c, cw, linkCommit, changeLeaf) are compared with notes.json's
+# fixture rows only, not recomputed: pqz-pool-vectors --check (Rust) and the proofs verifying cover them.
+POOL_FIX = {"chainId": bytes([1]) * 32, "chainUid": bytes([7]) * 32, "token": bytes(12) + bytes([0x11]) * 20}
+POOL_SINK = keccak256(b"scaas.pqz.pool.sink.v1")
+POOL_DEPOSIT_TAG = keccak256(b"SCAAS-PQZ-POOL-DEPOSIT-V1")
+# the statement fields holding field elements (8-byte big-endian words, each < q)
+POOL_FIELD_WORDS = {
+    "pi",
+    "label",
+    "c",
+    "cm",
+    "root",
+    "aspRoot",
+    "nf",
+    "changeLeaf",
+    "cw",
+    "linkCommit",
+    "vMemo",
+    "salt",
+}
+POOL_KEYS = ("pk_", "u", "v_")
+# notes.json fixture name -> statement field
+POOL_FIX_FIELD = {"leaf": "cm", "commitment": "c", "nullifier": "nf", "leafIndex": "idx"}
+
+
+def pool_mods():
+    """gen_set.py (the pool layout and ids) and gen_pool_hash.py (the permutation) of pqz-core/params/sets"""
+    d = os.path.join(_HERE, "..", "..", "..", "pqz-core", "params", "sets")
+    if d not in sys.path:
+        sys.path.insert(0, d)
+    import gen_pool_hash
+    import gen_set
+
+    return gen_set, gen_pool_hash
+
+
+def pool_hash(m):
+    gs, _ = pool_mods()
+    return memo(("pool_hash", m), lambda: gs.pool_hash_outputs(SET, m))
+
+
+def pool_pqz_dir(pool_dir):
+    """the set's pqz vectors beside the pool directory (n2048-kmax1024's at pqz/ itself)"""
+    d = os.path.join(pool_dir, "..", "..", "pqz")
+    return d if SET == V3 else os.path.join(d, SET)
+
+
+def be64s(b):
+    return [int.from_bytes(b[i : i + 8], "big") for i in range(0, len(b), 8)]
+
+
+def pool_digest(x):
+    """notes.json's PqzPoolDigest {w0, w1}: the statement's 64 bytes"""
+    return bytes.fromhex(x["w0"][2:]) + bytes.fromhex(x["w1"][2:])
+
+
+def pool_fix_bytes(k, v, w):
+    """a notes.json fixture value as the statement field's bytes (width w)"""
+    if isinstance(v, dict):
+        return pool_digest(v)[:w]  # vMemo: lanes 0 and 1 of its digest
+    if isinstance(v, str) and v.startswith("0x"):
+        return bytes.fromhex(v[2:])
+    return int(v).to_bytes(w, "big")
+
+
+def check_pool_stmts(j, d):
+    """(a) and (b) over stmts.json"""
+    gs, gph = pool_mods()
+    bad = []
+    lay = {pre: fs for pre, fs in gs.pool_layouts(N)}
+    ids = {m: x for m, (_, x) in gs.pool_ids(SET).items()}
+    op_of = {name: op for name, op, _ in gs.POOL_OPS}
+    typed = load(d, "typed.json")
+    ctx = {(r["relation"], r["flags"], r["matrix"]): r for r in typed["ctx"]}
+    fixtures = {(r["relation"], r["flags"], r["matrix"]): r for r in load(d, "notes.json")["fixtures"]}
+    derive_pi = [
+        [int(x) for x in r["pi"]]
+        for r in load(d, "derive.json")["pi"]
+        if r["chainUid"] == "0x" + POOL_FIX["chainUid"].hex() and r["token"] == "0x" + POOL_FIX["token"][12:].hex()
+    ]
+    for r in j["rows"]:
+        rel, fl, m = r["relation"], r["flags"], r["matrix"]
+        tag = f"{rel} {fl} {m}"
+        pre = f"SCAAS-PQZ-OP-POOL-{rel}-{fl}-V1"
+        st = bytes.fromhex(r["stmt"][2:])
+        fs = lay.get(pre)
+        if fs is None:
+            bad.append(f"{tag}: no layout {pre}")
+            continue
+        # (a) the layout, the header, ctx, canonical words, the re-encoding
+        cmp(bad, f"{tag} length", (len(st), r["stmtLen"]), (fs[-1][2] + fs[-1][1],) * 2)
+        fv = {nm: st[off : off + w] for nm, w, off in fs}
+        cmp(bad, f"{tag} op", r["op"], op_of[rel])
+        cmp(bad, f"{tag} opTag", (fv["opTag"].hex(), r["opTag"][2:]), (keccak256(pre.encode()).hex(),) * 2)
+        cmp(bad, f"{tag} proofSystemId", (fv["proofSystemId"].hex(), r["psid"][2:]), (ids[m].hex(),) * 2)
+        for k, v in POOL_FIX.items():
+            cmp(bad, f"{tag} {k}", fv[k].hex(), v.hex())
+        c = ctx.get((rel, fl, m))
+        if c is None:
+            bad.append(f"{tag}: no ctx row in typed.json")
+        else:
+            cmp(bad, f"{tag} ctx = typed.json's", (fv["ctx"].hex(), r["ctx"][2:]), (c["ctx"][2:],) * 2)
+            cmp(bad, f"{tag} chainUid = typed.json's", fv["chainUid"].hex(), c["value"]["chainUid"][2:])
+            cmp(bad, f"{tag} token = typed.json's", fv["token"][12:].hex(), c["value"]["token"][2:])
+        words = {nm: be64s(fv[nm]) for nm, _, _ in fs if nm in POOL_FIELD_WORDS or nm.startswith(POOL_KEYS)}
+        for nm, ws in words.items():
+            if any(x >= Q for x in ws):
+                bad.append(f"{tag} {nm}: a word >= q")
+        enc = b"".join(b"".join(x.to_bytes(8, "big") for x in words[nm]) if nm in words else fv[nm] for nm, _, _ in fs)
+        cmp(bad, f"{tag} re-encoded", enc == st, True)
+        # (b) pi, the label, the fixture row's words
+        h = pool_hash(m)
+        pi = gph.expand(b"SCAAS-POOL-DOM-V0" + POOL_FIX["chainUid"] + POOL_FIX["token"][12:], 6, h)
+        cmp(bad, f"{tag} pi", (words["pi"], derive_pi), (pi, [pi]))
+        fx = fixtures.get((rel, fl, m))
+        if fx is None:
+            bad.append(f"{tag}: no fixture row in notes.json")
+            continue
+        if "label" in fv:
+            lab = gph.sponge(6, pi, [int(fx["depositNo"])], h)
+            cmp(bad, f"{tag} label = H_6(depositNo; pi)", (words["label"], be64s(pool_digest(fx["label"]))), (lab, lab))
+        for k, v in fx.items():
+            if k in ("relation", "flags", "matrix", "op", "depositNo", "payout"):
+                continue
+            f = POOL_FIX_FIELD.get(k, k)
+            if f not in fv:
+                if not (k == "amount" and fx.get("payout") == 2 and v == "0"):
+                    bad.append(f"{tag}: notes.json's {k} has no statement field")
+                continue
+            cmp(bad, f"{tag} {f} = notes.json's {k}", fv[f].hex(), pool_fix_bytes(k, v, len(fv[f])).hex())
+    return bad
+
+
+def abi_bytes(b):
+    return word(len(b)) + b + bytes(-len(b) % 32)
+
+
+def fold_memo(row):
+    """PQP-20's fold: keccak256(abi.encode(m1, POOL_DEPOSIT_TAG, commitment, keccak256(abi.encode(delivery))))"""
+    dl = row["delivery"]
+    parts = [abi_bytes(bytes.fromhex(dl[k][2:])) for k in ("kemCt", "sealed", "creatorMemo")]
+    offs = [128, 128 + len(parts[0]), 128 + len(parts[0]) + len(parts[1])]
+    dd = keccak256(word(32) + word(dl["kemScheme"]) + b"".join(word(o) for o in offs) + b"".join(parts))
+    cm = row["commitment"]
+    return keccak256(
+        bytes.fromhex(row["m1"][2:]) + POOL_DEPOSIT_TAG + bytes.fromhex(cm["w0"][2:]) + bytes.fromhex(cm["w1"][2:]) + dd
+    )
+
+
+def check_pool_step1(j, d):
+    """(c): step1.json rebuilt from the set's op-1 rows (statement_transfer.json, proof_pqzl_split.json)"""
+    _, gph = pool_mods()
+    bad = []
+    typed = load(d, "typed.json")
+    for i, f in enumerate(typed["fold"]):
+        cmp(bad, f"fold row {i} memoHash", f["memoHash"][2:], fold_memo(f).hex())
+    folded = fold_memo(typed["fold"][0])
+    # pk_pool (PQP-5): expand(sinkSeed(chainUid, set)), sinkSeed = keccak256(abi.encode(<label>, chainUid, keccak(set)))
+    lab = b"SCAAS-PQZ-POOL-SINK-V1"
+    seed = keccak256(word(96) + POOL_FIX["chainUid"] + keccak256(SET.encode()) + abi_bytes(lab))
+    pk_pool = b"".join(x.to_bytes(8, "big") for x in gph.expand(seed, N, pool_hash("mds")))
+    sink = [r for r in load(d, "derive.json")["sink"] if r["chainUid"] == "0x" + POOL_FIX["chainUid"].hex()]
+    cmp(bad, "pk_pool = derive.json's sink row", ("0x" + kec(pk_pool).hex(),), tuple(r["keyKeccak"] for r in sink))
+    pd = pool_pqz_dir(d)
+    srows = statement_rows(pd)
+    hw = {k: HEADER.index(k) for k in ("toUA", "chainUid", "memoHash")}
+    put = {"toUA": POOL_SINK, "chainUid": POOL_FIX["chainUid"], "memoHash": folded}
+    built = {}
+    for form in ("TRANSFER", "TRANSFER0"):
+        r, aud = srows[form], form == "TRANSFER"
+        base, ob = build_stmt(r), r["objects"]
+        st = bytearray(base)
+        for k, i in hw.items():
+            st[32 * i : 32 * i + 32] = put[k]
+        st[HEADER_BYTES + PK_BYTES : HEADER_BYTES + 2 * PK_BYTES] = pk_pool
+        pks = [pk_pool, key(ob["pk_f"]["keygen"])[0]] + ([key(ob["pk_a"]["keygen"])[0]] if aud else [])
+        u, vs, _ = enc_seed(pks, [digits(v) for v in ob["out"]["values"]], bytes.fromhex(ob["out"]["seed_enc"]))
+        pre = HEADER_BYTES + (4 if aud else 3) * PK_BYTES + V_BYTES
+        built[form] = bytes(st[:pre]) + u + b"".join(vs)
+        cmp(bad, f"{form} length", len(built[form]), len(base))
+    tx = built["TRANSFER"]
+    sp = next(x for x in load(pd, "proof_pqzl_split.json")["rows"] if x["form"] == "TRANSFER-SPLIT")["objects"]
+    own = bytes.fromhex(sp["own"]["seed_enc"])
+    sl = shake256(b"SCAAS-PQZ-ENC-LEG-V1" + own + bytes(4) + POOL_SINK + kec(pk_pool), 32)
+    pk_f, pk_a = key(sp["pk_f"]["keygen"])[0], key(sp["pk_a"]["keygen"])[0]
+    u, vs, _ = enc_seed([pk_pool, pk_a], [digits(v) for v in sp["leg"]["values"]], sl)
+    uf, vf, _ = enc_seed([pk_f], [digits(v) for v in sp["own"]["values"]], own)
+    pre = HEADER_BYTES + 4 * PK_BYTES + V_BYTES
+    txs = with_id(tx[:pre], PQZL_SPLIT_ID) + u + vs[0] + vf[0] + vs[1] + uf
+    want = [
+        ("R_TX", "TRANSFER", tx),
+        ("R_TX0", "TRANSFER0", built["TRANSFER0"]),
+        ("R_TXS", "TRANSFER-SPLIT", txs),
+        ("PQZH op 1", "TRANSFER", with_id(tx, PQZH_ID)),
+    ]
+    cmp(bad, "classes", [(r["class"], r["form"]) for r in j["rows"]], [(c, f) for c, f, _ in want])
+    for r, (c, _, st) in zip(j["rows"], want):
+        parse(1, st)
+        cmp(
+            bad,
+            f"{c} stmt",
+            (r["stmt"], r["stmtKeccak"], r["stmtBytes"]),
+            ("0x" + st.hex(), "0x" + kec(st).hex(), len(st)),
+        )
+        cmp(bad, f"{c} words", (r["toUA"], r["chainUid"], r["memoHash"]), tuple("0x" + put[k].hex() for k in hw))
+        cmp(bad, f"{c} fold", (r["fold"]["m1"], r["fold"]["memoHash"]), (typed["fold"][0]["m1"], "0x" + folded.hex()))
+    return bad
+
+
+def check_pool(pool_set, pool_dir, log):
+    """pqz_kat.py --check --pool <set> [--dir DIR]: stmts.json and step1.json"""
+    if not gs_has_pool(pool_set):
+        return [f"{pool_set}: the set has no pool"]
+    bad = []
+    for name, fn in (("stmts.json", check_pool_stmts), ("step1.json", check_pool_step1)):
+        try:
+            b = [f"{name}: {x}" for x in fn(load(pool_dir, name), pool_dir)]
+        except Exception as x:  # a malformed or tampered file must fail, not crash the run
+            b = [f"{name}: checker raised {type(x).__name__}: {x}"]
+        bad += b
+        log(("ok   " if not b else "FAIL ") + f"pool {pool_set} {name}")
+    return bad
+
+
+def gs_has_pool(name):
+    gs, _ = pool_mods()
+    return gs.has_pool(name)
+
+
 def main(argv):
     log = print
     if len(argv) >= 2 and argv[0] == "--c-keys":
         bad = check_c_keys(argv[1], log)
+    elif argv[:2] == ["--check", "--pool"] and len(argv) >= 3:
+        if argv[2] != SET:  # the module's constants are the set's (PQZ_SET): run again under it
+            env = dict(os.environ, PQZ_SET=argv[2])
+            os.execve(sys.executable, [sys.executable, "-I", os.path.abspath(__file__)] + argv, env)
+        d = argv[argv.index("--dir") + 1] if "--dir" in argv else os.path.join(_HERE, "..", "pqz-pool", SET)
+        log(f"     pool rows of {SET} in {os.path.basename(os.path.abspath(d))}")
+        bad = check_pool(SET, d, log)
     elif argv and argv[0] == "--check":
         bad = selftest(log)
         files = argv[1:] or sorted(glob.glob(os.path.join(VEC_DIR, "*.json")))

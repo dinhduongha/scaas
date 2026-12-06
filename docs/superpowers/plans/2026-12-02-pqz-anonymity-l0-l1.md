@@ -386,6 +386,19 @@ in `dev` (it is: PR #66), and is done before Task 6. It is written as tasks in [
     with another set's hash output edited passes and names only its own set) and its mutant `gs-pool-check-all-sets`.
 30. **(Task 4a; 2026-12-06)** The `set.toml` key of `PqzSet.POOL_MERGED_WITHDRAW` is `pool_merged_withdraw` (the spec
     names no key).
+31. **(Task 20, step 20e; 2026-12-06)** `pqz_kat.py --check --pool <set>` checks three things and does not port the
+    Rust fixture to Python. A second fixture would have to be kept in step with the first.
+    - (a) Each `stmts.json` statement is decoded by `gen_set.py`'s pool layout. The check covers the length, the
+      header (opTag, the set's pool id, chainId, token, chainUid), `ctx` equal to `typed.json`'s, every field word
+      `< q`, and the re-encoding byte for byte.
+    - (b) The hash words a public check can recompute, with `gen_pool_hash.py`'s permutation: `π` (also against
+      `derive.json`), the label `H_6(depositNo; π)`, and every named word of `notes.json`'s fixture row equal to the
+      statement's.
+    - (c) `step1.json` is rebuilt from the set's op-1 rows with `pqz_kat.py`'s own Enc and PQP-20's fold.
+    Stated limit: the witness-derived words (roots, `nf`, `cm`, `c`, `cw`, `linkCommit`, `changeLeaf`) are compared
+    with `notes.json` only, not recomputed. `pqz-pool-vectors --check` and the proofs verifying cover them. Each part
+    has a mutant that a wrong word kills: `v-proofs-ctx-zero` for (a), `v-notes-label-depositno` for (b) and
+    `v-step1-chainuid-kept` for (c).
 
 ---
 
