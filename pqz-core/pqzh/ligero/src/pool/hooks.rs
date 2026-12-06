@@ -63,15 +63,44 @@ thread_local! {
     static ON: Cell<Option<Cheat>> = const { Cell::new(None) };
 }
 
-/// `f` with cheat `c` in force on this thread
+/// `f` with cheat `c` in force on this thread; the cheat before it is restored on every exit, an unwind too (L0 review
+/// group 16, Codex R-15: a drop guard)
 pub fn with<R>(c: Cheat, f: impl FnOnce() -> R) -> R {
-    let before = ON.with(|x| x.replace(Some(c)));
-    let r = f();
-    ON.with(|x| x.set(before));
-    r
+    struct Restore(Option<Cheat>);
+    impl Drop for Restore {
+        fn drop(&mut self) {
+            ON.with(|x| x.set(self.0));
+        }
+    }
+    let _restore = Restore(ON.with(|x| x.replace(Some(c))));
+    f()
 }
 
 /// whether cheat `c` is in force
 pub(crate) fn on(c: Cheat) -> bool {
     ON.with(|x| x.get()) == Some(c)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// L0 review group 16 (Codex R-15): a caught unwind out of `with` leaves no cheat on, and a nested `with` restores
+    /// the outer cheat
+    #[test]
+    fn with_restores_after_unwind_and_nesting() {
+        with(Cheat::Ak, || {
+            assert!(
+                with(Cheat::Ivk, || on(Cheat::Ivk)),
+                "the control: the inner cheat in force"
+            );
+            assert!(
+                on(Cheat::Ak),
+                "the outer cheat restored after the inner with"
+            );
+        });
+        let r = std::panic::catch_unwind(|| with(Cheat::Ak, || panic!("a diagnostic's unwind")));
+        assert!(r.is_err());
+        assert!(!on(Cheat::Ak), "no cheat left on after a caught unwind");
+    }
 }
