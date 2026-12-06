@@ -61,22 +61,25 @@ const REFERENCE_FILES: [(&str, &str); 11] = [
 ];
 
 /// The SCaaS reference table as one document: the header, then each file's rows in [`REFERENCE_FILES`]' order. A file
-/// that is not a JSON object leaves it empty, which [`crate::GasTable::parse`] refuses (`reference_files_are_the_directory`
-/// and every reference test parse it).
+/// that is not a JSON object of `base` and `verify` row lists only leaves it empty, which [`crate::GasTable::parse`]
+/// refuses (`reference_merge_refuses_a_malformed_file`; `reference_files_are_the_directory` and every reference test
+/// parse it).
 pub(crate) fn reference_file() -> &'static str {
     static TABLE: std::sync::OnceLock<String> = std::sync::OnceLock::new();
-    TABLE.get_or_init(|| reference_merged().unwrap_or_default())
+    TABLE.get_or_init(|| reference_merged(&REFERENCE_FILES).unwrap_or_default())
 }
 
-fn reference_merged() -> Option<String> {
-    let ((_, header), files) = REFERENCE_FILES.split_first()?;
+fn reference_merged(all: &[(&str, &str)]) -> Option<String> {
+    let ((_, header), files) = all.split_first()?;
     let mut t: serde_json::Map<String, serde_json::Value> = serde_json::from_str(header).ok()?;
     let (mut base, mut verify) = (Vec::new(), Vec::new());
     for (_, text) in files {
-        let mut c: serde_json::Map<String, serde_json::Value> = serde_json::from_str(text).ok()?;
-        for (part, rows) in [("base", &mut base), ("verify", &mut verify)] {
-            if let Some(serde_json::Value::Array(r)) = c.remove(part) {
-                rows.extend(r);
+        let c: serde_json::Map<String, serde_json::Value> = serde_json::from_str(text).ok()?;
+        for (k, v) in c {
+            match (k.as_str(), v) {
+                ("base", serde_json::Value::Array(r)) => base.extend(r),
+                ("verify", serde_json::Value::Array(r)) => verify.extend(r),
+                _ => return None, // a row list of another type or another key: refused (review X-9)
             }
         }
     }
@@ -2035,6 +2038,29 @@ mod tests {
         names.insert(0, "table.json".into());
         let ours: Vec<&str> = REFERENCE_FILES.iter().map(|(n, _)| *n).collect();
         assert_eq!(ours, names);
+    }
+
+    /// Review X-9 (ARCH-POS-41): a contract file holds `base` and `verify` row lists only; a list of another type or any
+    /// other key leaves the merged table empty, which `GasTable::parse` refuses (the control: the two lists merge).
+    #[test]
+    fn reference_merge_refuses_a_malformed_file() {
+        let head = ("table.json", r#"{"format":"f","v":2}"#);
+        let ok = reference_merged(&[
+            head,
+            ("A.json", r#"{"base":[1],"verify":[2]}"#),
+            ("B.json", r#"{"base":[3]}"#),
+        ]);
+        assert_eq!(
+            ok.as_deref(),
+            Some(r#"{"base":[1,3],"format":"f","v":2,"verify":[2]}"#)
+        );
+        for bad in [
+            r#"{"base":{"x":1}}"#,
+            r#"{"verify":"x"}"#,
+            r#"{"base":[],"rows":[]}"#,
+        ] {
+            assert_eq!(reference_merged(&[head, ("A.json", bad)]), None, "{bad}");
+        }
     }
 
     /// forge's SDK gas pins: `smartcontracts/evm/test/vectors/sdk_gas/*.json` merged, one file per measured contract
