@@ -1,0 +1,5 @@
+# 15 mutants at commit 6a4b34beb (name | outcome | test)
+del-empty-with-field-ok | killed | ../../scripts/capped forge test --match-path 'test/zether/pool/PoolDelivery.t.sol' --match-test 'test_malformedForms'
+del-length-unchecked | killed | ../../scripts/capped forge test --match-path 'test/zether/pool/PoolDelivery.t.sol' --match-test 'test_malformedForms'
+del-hash-of-empty-nonzero | killed | ../../scripts/capped forge test --match-path 'test/zether/pool/PoolDelivery.t.sol' --match-test 'test_emptyFormHashIsZero'
+3 mutants, 3 killed, 0 survived (0 killed elsewhere), 0 not loaded
