@@ -287,7 +287,9 @@ create-token `initArgs` builder, the SDK's create-token builder and the create-t
 node's allow-lists (PQP-94); the `LinkClosure` release pins of the linked libraries (PQP-4). Size (A-21): about 12
 entries and 15 views on the PQZ kinds (no contract is above 64 KiB since the body-module split; the size gate's
 ratchet holds; review A-9), and two hash libraries per set; the libraries' and the token face's bytecode are measured
-before a plan is written, against the 131,072 B ceiling, linked libraries first (ARCH-POS-29).
+before a plan is written, against the 131,072 B ceiling, linked libraries first (ARCH-POS-29). (Clarification
+2026-12-06, owner: Task 1 of the L2 plan, a sketch of the faces and libraries that stops with its numbers before any
+pool logic, is accepted as that measurement.)
 
 ## 12. Security (SPECIFIED)
 
@@ -648,6 +650,21 @@ byte rows it generates, `pqz-core`'s generator for statements and proofs:
 Every signer wrapper (`ua-c`, `ua-cxx`, `ua-qt`, `ua-cs`, `ua-py`, `ua-go`, `ua-dart`, `ua-dart-frb`) reads the typed,
 derivation and delivery rows in its own test, as it reads the PQZ rows today. A changed row moves every reader in one
 commit.
+**The fixture token** (clarification 2026-12-06, from the L2 plan; restated the same day after its review, X-6). L0's
+statement and proof rows (`stmts.json`, `proofs/`) are built for L0's own fixture state and stay L0's KATs: of the
+layouts, the lengths, the verifier. L0 is not required to make that state reachable through the token's entries, and
+the contract tests do not read those rows as entry inputs. A statement reads more than a tree (registry keys and
+versions, the auditor epoch, deposit records, the depositor's op-1 account), so **the entry-bound rows are made in two
+steps from the token's own state**: a forge test creates the fixture tokens and writes
+`smartcontracts/vectors/pqz-pool/<set>/entries-fixture.json` (the chain word, each token's address, domain separator
+and pool config, `π`, `poolPsid`, the sink pointer's hash, the registry key bytes and versions of the test UAs, the
+auditor epochs, the depositors' op-1 counters); `pqz-core`'s generator reads it in a stage `entries` and writes
+`entries.json` (an ordered script of calls per token with each call's named arguments, statement, fixed-seed proof,
+leaf and root). The forge entry tests replay the script through the token's entries, after asserting that their own
+token address and digests equal the row's. The stage is code of `pqz-pool-vectors`, a binary compiled only under `test-hooks`; the contract layer's plan
+writes it under the test-hooks rule (its affected steps and `--check`, no full gate), and it edits no file compiled
+without that feature. The fixture's fields are a schema file beside the rows
+(`smartcontracts/vectors/pqz-pool/entries-fixture.schema.json`), which the forge writer and the stage both check. No L0 row is replaced, and `entries.json` is owned by that stage alone.
 
 **Generation order** (owner 2026-12-01, reviews X-3, X-7, X-7-reopen; fixed before any vector is generated): each
 row is made by the generator the table names, from the rows it reads, and no generator recomputes a row another one
