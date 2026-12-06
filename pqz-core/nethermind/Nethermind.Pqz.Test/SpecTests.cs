@@ -380,6 +380,115 @@ public class SpecTests
         Assert.That(a.Dependents, Does.Contain(typeof(Nethermind.Init.Steps.LoadGenesisBlock)));
         Assert.That(typeof(PqzPlugin).GetMethod("Init"), Is.Null, "no dead Init hook");
     }
+
+    // ---- PQP-51 (pqz-pool L1 Task 27): the pool rows of the schedules, start-up checks ----
+
+    /// <summary>The set's pool ids (empty at a set without a pool).</summary>
+    public static string[] PoolIds => PqzSetIds.PoolIdMds == "" ? [] : [PqzSetIds.PoolIdMds, PqzSetIds.PoolIdP2];
+
+    /// <summary><paramref name="s"/> with the library's pool rows (every row but index <paramref name="skip"/>) and
+    /// <c>poolSelftestGas</c> (none when null).</summary>
+    public static JsonObject WithPool(JsonObject s, int skip = -1, long? poolSelftestGas = 120_000)
+    {
+        JsonArray rows = s["pqz"]!.AsArray();
+        PoolRow[] lib = PqzNative.PoolRows();
+        for (int i = 0; i < lib.Length; i++)
+            if (i != skip)
+                rows.Add(new JsonObject { ["op"] = lib[i].Op, ["id"] = "0x" + Convert.ToHexStringLower(lib[i].Id), ["stmtLen"] = lib[i].StmtLen, ["gas"] = 2_000_000 });
+        if (poolSelftestGas is { } g) s["poolSelftestGas"] = g;
+        return s;
+    }
+
+    public static PqzChainSpecEngineParameters Params(params JsonObject[] s) =>
+        WithPqz(s).EngineChainSpecParametersProvider.GetChainSpecParameters<PqzChainSpecEngineParameters>();
+
+    private static void NeedPool()
+    {
+        if (PoolIds.Length == 0) Assert.Ignore("no pool at " + SelfTest.Set);
+    }
+
+    [Test]
+    public void Complete_pool_schedule_starts()
+    {
+        NeedPool();
+        Assert.That(PqzNative.PoolRows(), Is.Not.Empty, "the library's pool table");
+        PqzChainSpecEngineParameters p = Params(Schedule(T1), WithPool(Schedule(T2)));
+        Assert.DoesNotThrow(() => p.CheckPool(T1, PqzNative.PoolRows(), PoolIds), "a later schedule adds the pool");
+        Assert.That(p.Schedules.Select(x => x.PoolComplete), Is.EqualTo(new[] { false, true }));
+        string[] ids = [.. PqzSetIds.PqzhId == "" ? [PqzSetIds.PqzlId] : new[] { PqzSetIds.PqzlId, PqzSetIds.PqzhId }, .. PoolIds];
+        Assert.DoesNotThrow(() => p.CheckIds(T1, ids), "the pool ids are library ids");
+    }
+
+    [Test]
+    public void Partial_pool_rows_refused()
+    {
+        NeedPool();
+        Assert.DoesNotThrow(() => Params(WithPool(Schedule(T1))).CheckPool(T1, PqzNative.PoolRows(), PoolIds), "control: every row");
+        Exception? e = Assert.Throws<ArgumentException>(() => Params(WithPool(Schedule(T1), skip: 0)).CheckPool(T1, PqzNative.PoolRows(), PoolIds));
+        Assert.That(e!.Message, Does.Contain("without the complete row set"));
+    }
+
+    [Test]
+    public void PoolSelftestGas_without_rows_refused()
+    {
+        NeedPool();
+        JsonObject s = Schedule(T1);
+        s["poolSelftestGas"] = 120_000;
+        Exception? e = Assert.Throws<ArgumentException>(() => Params(s).CheckPool(T1, PqzNative.PoolRows(), PoolIds));
+        Assert.That(e!.Message, Does.Contain("without the complete row set"));
+        e = Assert.Throws<ArgumentException>(() => Params(WithPool(Schedule(T1), poolSelftestGas: null)).CheckPool(T1, PqzNative.PoolRows(), PoolIds));
+        Assert.That(e!.Message, Does.Contain("without the complete row set"), "every row, no poolSelftestGas");
+    }
+
+    [Test]
+    public void Later_schedule_dropping_pool_rows_refused()
+    {
+        NeedPool();
+        Assert.DoesNotThrow(() => Params(WithPool(Schedule(T1)), WithPool(Schedule(T2))).CheckPool(T1, PqzNative.PoolRows(), PoolIds), "control");
+        Exception? e = Assert.Throws<ArgumentException>(() => Params(WithPool(Schedule(T1)), Schedule(T2)).CheckPool(T1, PqzNative.PoolRows(), PoolIds));
+        Assert.That(e!.Message, Does.Contain("drops the pool rows"));
+        e = Assert.Throws<ArgumentException>(() => Params(WithPool(Schedule(T1)), Schedule(T2)).CheckPool(T2 + 5, PqzNative.PoolRows(), PoolIds));
+        Assert.That(e!.Message, Does.Contain("drops the pool rows"), "the dropping schedule in force, the earlier one past");
+    }
+
+    [Test]
+    public void Pool_row_with_pqzh_id_refused()
+    {
+        NeedPool();
+        string other = PqzSetIds.PqzhId == "" ? PqzSetIds.PqzlId : PqzSetIds.PqzhId;
+        JsonObject s = WithPool(Schedule(T1));
+        JsonArray rows = s["pqz"]!.AsArray();
+        rows.First(r => PqzSchedule.IsPoolOp((int)r!["op"]!))!["id"] = "0x" + other;
+        Exception? e = Assert.Throws<ArgumentException>(() => Params(s).CheckPool(T1, PqzNative.PoolRows(), PoolIds));
+        Assert.That(e!.Message, Does.Contain("a pool op (8 .. 12, 14) takes exactly the pool ids"));
+        // review X-16: the other direction, an op 1 .. 7 row with a pool id
+        s = WithPool(Schedule(T1));
+        s["pqz"]!.AsArray().First(r => !PqzSchedule.IsPoolOp((int)r!["op"]!))!["id"] = "0x" + PqzSetIds.PoolIdMds;
+        e = Assert.Throws<ArgumentException>(() => Params(s).CheckPool(T1, PqzNative.PoolRows(), PoolIds));
+        Assert.That(e!.Message, Does.Contain("a pool op (8 .. 12, 14) takes exactly the pool ids"));
+    }
+
+    /// <summary>At a set without a pool (n2816-kmax65536; here simulated at every set with no pool ids and no table): a
+    /// schedule holding <c>poolSelftestGas</c> or a pool row is refused.</summary>
+    [Test]
+    public void No_pool_set_refuses_pool_rows()
+    {
+        string[] none = [];
+        PoolRow[] noRows = [];
+        Assert.DoesNotThrow(() => Params(Schedule(T1)).CheckPool(T1, noRows, none), "control: no pool rows");
+        JsonObject s = Schedule(T1);
+        s["poolSelftestGas"] = 120_000;
+        Exception? e = Assert.Throws<ArgumentException>(() => Params(s).CheckPool(T1, noRows, none));
+        Assert.That(e!.Message, Does.Contain("at a set without a pool"));
+        s = Schedule(T1);
+        s["pqz"]!.AsArray().Add(new JsonObject { ["op"] = 8, ["id"] = "0x" + PqzSetIds.PqzlId, ["stmtLen"] = 1000, ["gas"] = 1_000_000 });
+        Assert.Throws<ArgumentException>(() => Params(s).CheckPool(T1, noRows, none), "a pool row");
+        if (PoolIds.Length == 0)
+        {
+            Assert.That(PqzNative.PoolRows(), Is.Empty, "no pool table at " + SelfTest.Set);
+            Assert.That(PqzSetIds.PoolSelftest, Is.Empty);
+        }
+    }
 }
 
 public class AssemblyTests

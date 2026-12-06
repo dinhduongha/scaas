@@ -113,6 +113,26 @@ public static unsafe partial class PqzNative
     [LibraryImport("pqz_ffi")]
     private static partial nuint pqz_max_input();
 
+    [LibraryImport("pqz_ffi")]
+    private static partial nint pqz_pool_rows(byte* output, nuint cap);
+
+    /// <summary>The library's pool length table (<c>pqz_pool_rows</c>, PQP-51): one 37-byte row
+    /// <c>u8(op) ‖ id ‖ be32(stmtLen)</c> per row; empty at a set without a pool. A missing symbol or a size the second
+    /// call does not confirm throws (the start-up check's PQZ-REFUSE).</summary>
+    public static PoolRow[] PoolRows()
+    {
+        nint need = -pqz_pool_rows(null, 0);
+        if (need < 0 || need % 37 != 0) throw new InvalidOperationException($"pqz_pool_rows: size {need}");
+        byte[] b = new byte[need];
+        fixed (byte* p = b)
+            if (pqz_pool_rows(p, (nuint)b.Length) != need) throw new InvalidOperationException("pqz_pool_rows: the table changed between calls");
+        PoolRow[] rows = new PoolRow[need / 37];
+        for (int i = 0; i < rows.Length; i++)
+            rows[i] = new PoolRow(b[i * 37], b.AsSpan(i * 37 + 1, 32).ToArray(),
+                checked((int)System.Buffers.Binary.BinaryPrimitives.ReadUInt32BigEndian(b.AsSpan(i * 37 + 33, 4))));
+        return rows;
+    }
+
     /// <summary>One call; <paramref name="output"/> must hold 32 bytes. The input is pinned for the call (an empty span
     /// is a null pointer with length 0, which the ABI allows).</summary>
     public static int Call(ReadOnlySpan<byte> input, Span<byte> output)

@@ -3,7 +3,7 @@
 //! review R4-C6) through `PqzPrecompile.Run`.
 use std::sync::atomic::Ordering::Relaxed;
 
-pub use pqz_ffi::{pqz_max_input, pqz_precompile};
+pub use pqz_ffi::{pqz_max_input, pqz_pool_rows, pqz_precompile};
 
 #[no_mangle]
 pub extern "C" fn pqz_test_fail_worker(on: bool) {

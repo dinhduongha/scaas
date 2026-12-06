@@ -68,6 +68,46 @@ public class PqzChainSpecEngineParameters : IChainSpecEngineParameters
                     throw new ArgumentException($"engine.Pqz schedule {Schedules[i].Timestamp}: row op {r.Op} id {Convert.ToHexStringLower(r.Id)} is not the library's ({string.Join(", ", ids)})");
     }
 
+    /// <summary>PQP-51 (pqz-pool L1 Task 27), the start-up checks of the pool rows against <paramref name="library"/> (the
+    /// library's pool length table, <see cref="PqzNative.PoolRows"/>) and <paramref name="poolIds"/> (the set's pool ids,
+    /// lower-case hex; empty at a set without a pool), each an exception (the plugin's PQZ-REFUSE), over the schedule in
+    /// force at <paramref name="head"/> + 1 and every later one (as <see cref="CheckIds"/>): a pool-op row (8 .. 12, 14)
+    /// whose id is not a pool id, or another op's row with a pool id (review X-16); at a set without a pool, a pool row
+    /// or <c>poolSelftestGas</c>; a schedule holding any pool row or <c>poolSelftestGas</c> without the complete row set
+    /// (every library row and <c>poolSelftestGas</c>); a schedule later than one holding the complete set that does not
+    /// hold it too (R2-X-1). Sets <see cref="PqzSchedule.PoolComplete"/> on every schedule (op 13's gating).</summary>
+    public void CheckPool(ulong head, IReadOnlyCollection<PoolRow> library, string[] poolIds)
+    {
+        Validate();
+        HashSet<(int, string, int)> lib = library.Select(r => (r.Op, Convert.ToHexStringLower(r.Id), r.StmtLen)).ToHashSet();
+        int first = 0;
+        for (int i = 0; i < Schedules.Count; i++) if (Schedules[i].Timestamp <= head + 1) first = i;
+        bool held = false;
+        for (int i = 0; i < Schedules.Count; i++)
+        {
+            PqzSchedule s = Schedules[i];
+            HashSet<(int, string, int)> rows = s.Pqz.Where(r => PqzSchedule.IsPoolOp(r.Op))
+                .Select(r => (r.Op, Convert.ToHexStringLower(r.Id), r.StmtLen)).ToHashSet();
+            bool complete = poolIds.Length > 0 && lib.Count > 0 && s.PoolSelftestGas is not null && lib.IsSubsetOf(rows);
+            s.PoolComplete = complete;
+            if (i >= first)
+            {
+                string at = $"engine.Pqz schedule {s.Timestamp}";
+                foreach (PqzRow r in s.Pqz)
+                    if (PqzSchedule.IsPoolOp(r.Op) != (Array.IndexOf(poolIds, Convert.ToHexStringLower(r.Id)) >= 0))
+                        throw new ArgumentException($"{at}: row op {r.Op} id {Convert.ToHexStringLower(r.Id)}: a pool op (8 .. 12, 14) takes exactly the pool ids ({string.Join(", ", poolIds)})");
+                bool holds = rows.Count > 0 || s.PoolSelftestGas is not null;
+                if (poolIds.Length == 0 && holds)
+                    throw new ArgumentException($"{at}: pool rows or poolSelftestGas at a set without a pool");
+                if (holds && !complete)
+                    throw new ArgumentException($"{at}: pool rows or poolSelftestGas without the complete row set ({rows.Count} of the library's {lib.Count} rows, poolSelftestGas {s.PoolSelftestGas?.ToString() ?? "absent"})");
+                if (held && !complete)
+                    throw new ArgumentException($"{at}: drops the pool rows an earlier schedule holds (R2-X-1)");
+            }
+            held |= complete;
+        }
+    }
+
     /// <summary>The schedule in force at <paramref name="timestamp"/>: the last one whose timestamp is ≤ it; null before
     /// the first.</summary>
     public PqzSchedule? ScheduleAt(ulong? timestamp)
@@ -114,6 +154,21 @@ public class PqzSchedule
     public required long MlDsa65Gas { get; init; }
     /// <summary>Optional (CTR-UA-39 Q4): absent ⇒ <c>MLDSA87</c> is inactive under this schedule; present ⇒ ≥ EIP-8355's base.</summary>
     public long? MlDsa87Gas { get; init; }
+    /// <summary>Optional (PQP-51): op 13's fixed price under a schedule holding the complete pool row set
+    /// (<see cref="PoolComplete"/>); the start-up check refuses it without that set.</summary>
+    public long? PoolSelftestGas { get; init; }
+
+    /// <summary>The pool ops with rows (PQP-51: op 13, the pool self-test, has none; it is priced by
+    /// <see cref="PoolSelftestGas"/>).</summary>
+    public static bool IsPoolOp(int op) => op is >= 8 and <= 14 and not OpPoolSelftest;
+
+    /// <summary>PQP-51's pool self-test op.</summary>
+    public const int OpPoolSelftest = 13;
+
+    /// <summary>Whether this schedule holds every row of the library's pool table and <see cref="PoolSelftestGas"/>
+    /// (set by <see cref="PqzChainSpecEngineParameters.CheckPool"/> at start-up; false until then): op 13 answers
+    /// only then, else <c>…00</c> at a miss's price.</summary>
+    [JsonIgnore] public bool PoolComplete { get; internal set; }
 
     private Dictionary<(byte, uint, string, int, int), long>? _rows;
 
@@ -127,7 +182,7 @@ public class PqzSchedule
         foreach (PqzRow r in Pqz)
         {
             if (r is null) throw new ArgumentException($"engine.Pqz schedule {Timestamp}: null row");
-            if (r.Op is < 1 or > 255 || r.Op == 6) throw new ArgumentException($"engine.Pqz schedule {Timestamp}: op {r.Op} (1..255, not 6)");
+            if (r.Op is < 1 or > 255 || r.Op == 6 || r.Op == OpPoolSelftest) throw new ArgumentException($"engine.Pqz schedule {Timestamp}: op {r.Op} (1..255, not 6 or 13)");
             if (r.Id is null || r.Id.Length != 32) throw new ArgumentException($"engine.Pqz schedule {Timestamp}: id must be 32 bytes");
             if (r.StmtLen <= 0) throw new ArgumentException($"engine.Pqz schedule {Timestamp}: stmtLen {r.StmtLen}");
             if (r.Gas <= 0) throw new ArgumentException($"engine.Pqz schedule {Timestamp}: gas {r.Gas}");
@@ -139,6 +194,7 @@ public class PqzSchedule
                 throw new ArgumentException($"engine.Pqz schedule {Timestamp}: duplicate row op {r.Op} stmtLen {r.StmtLen} id {Convert.ToHexString(r.Id)} legs {r.Legs} auditorOn {r.AuditorOn}");
         }
         if (SelftestGas <= 0) throw new ArgumentException($"engine.Pqz schedule {Timestamp}: selftestGas {SelftestGas}");
+        if (PoolSelftestGas <= 0) throw new ArgumentException($"engine.Pqz schedule {Timestamp}: poolSelftestGas {PoolSelftestGas}");
         if (MlDsa44Gas < MlDsa.Base44) throw new ArgumentException($"engine.Pqz schedule {Timestamp}: mldsa44Gas {MlDsa44Gas} < EIP-8355's {MlDsa.Base44}");
         if (MlDsa65Gas < MlDsa.Base65) throw new ArgumentException($"engine.Pqz schedule {Timestamp}: mldsa65Gas {MlDsa65Gas} < EIP-8355's {MlDsa.Base65}");
         if (MlDsa87Gas < MlDsa.Base87) throw new ArgumentException($"engine.Pqz schedule {Timestamp}: mldsa87Gas {MlDsa87Gas} < EIP-8355's {MlDsa.Base87}");
@@ -179,8 +235,11 @@ public class PqzSchedule
     }
 
     public override string ToString() =>
-        $"{{ts {Timestamp}, rows {Pqz.Count} [{string.Join(", ", Pqz.Select(r => $"op{r.Op}/{Convert.ToHexString(r.Id)[..8].ToLowerInvariant()}/{r.StmtLen}{(r.Legs is { } m ? $"/M{m}{(r.AuditorOn == 1 ? "a" : "")}" : "")}={r.Gas}"))}], selftest {SelftestGas}, mldsa44 {MlDsa44Gas}, mldsa65 {MlDsa65Gas}{(MlDsa87Gas is { } g87 ? $", mldsa87 {g87}" : "")}}}";
+        $"{{ts {Timestamp}, rows {Pqz.Count} [{string.Join(", ", Pqz.Select(r => $"op{r.Op}/{Convert.ToHexString(r.Id)[..8].ToLowerInvariant()}/{r.StmtLen}{(r.Legs is { } m ? $"/M{m}{(r.AuditorOn == 1 ? "a" : "")}" : "")}={r.Gas}"))}], selftest {SelftestGas}{(PoolSelftestGas is { } pg ? $", poolSelftest {pg}" : "")}, mldsa44 {MlDsa44Gas}, mldsa65 {MlDsa65Gas}{(MlDsa87Gas is { } g87 ? $", mldsa87 {g87}" : "")}}}";
 }
+
+/// <summary>One row of the library's pool length table (<c>pqz_pool_rows</c>, pqz_ffi.h): op, id, statement length.</summary>
+public sealed record PoolRow(int Op, byte[] Id, int StmtLen);
 
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public class PqzRow

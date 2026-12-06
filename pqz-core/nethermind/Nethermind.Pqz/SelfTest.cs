@@ -53,14 +53,25 @@ public static class SelfTest
 
     /// <summary>The start-up checks of the loaded library (<see cref="PqzStartupCheck"/>): its SHA-256 is the reviewed
     /// <paramref name="expectedSha256"/>, <c>OP_SELFTEST</c> is <see cref="ExpectedHash"/>, and <see cref="Probe(Precompile)"/>
-    /// binds it to <see cref="PqzSetIds"/>. Returns (sha256, self-test); any failure throws.</summary>
+    /// binds it to <see cref="PqzSetIds"/>, and op 13 answers <see cref="PqzSetIds.PoolSelftest"/> (<see cref="PoolProbe"/>). Returns (sha256, self-test); any failure throws.</summary>
     public static (string Sha256, string SelfTest) CheckLibrary(Precompile call, string expectedSha256 = ExpectedLibrarySha256)
     {
         string sha = CheckedLibrarySha256(expectedSha256);
         string st = Run(call);
         if (st != ExpectedHash) throw new InvalidOperationException($"OP_SELFTEST {st} != {ExpectedHash}");
         Probe(call);
+        PoolProbe(call);
         return (sha, st);
+    }
+
+    /// <summary>PQP-51 (pqz-pool L1 Task 27): the pool ids' probe, op 13 (it verifies a valid and an invalid pair under
+    /// each pool id): its answer must be <see cref="PqzSetIds.PoolSelftest"/>; skipped at a set without a pool (R2-P-3).</summary>
+    public static void PoolProbe(Precompile call)
+    {
+        string want = PqzSetIds.PoolSelftest; // a variable: the set's constant would make one branch unreachable (CS0162)
+        if (want == "") return;
+        string got = Verdict(call, [13, 0, 0, 0, 0]);
+        if (got != want) throw new InvalidOperationException($"op 13 (the pool self-test) {got} != {want}");
     }
 
     /// <summary>core-l0 CPZ-1: <c>OP_SELFTEST</c> runs the library's R_REG vectors under the library's own ids, so it

@@ -22,7 +22,9 @@ namespace Nethermind.Pqz;
 /// precompile providers; at start-up (R3) checks that both registrations won, that .NET's ML-DSA is supported and
 /// gives the compiled-in known answers (review R4-C4, <see cref="MlDsaKat"/>), that the library's SHA-256 equals the
 /// reviewed one (review W-G), that <c>OP_SELFTEST</c> equals the compiled-in hash, that the library accepts the set's
-/// <c>R_REG</c> vector under <see cref="PqzSetIds"/>' ids and refuses it flipped (core-l0 CPZ-1, <see cref="SelfTest.Probe(SelfTest.Precompile)"/>) and that the schedule in force and
+/// <c>R_REG</c> vector under <see cref="PqzSetIds"/>' ids and refuses it flipped (core-l0 CPZ-1, <see cref="SelfTest.Probe(SelfTest.Precompile)"/>), that op 13 answers
+/// <see cref="PqzSetIds.PoolSelftest"/> and that the schedules' pool rows are the library's complete pool table or none
+/// (PQP-51, <see cref="PqzChainSpecEngineParameters.CheckPool"/>), and that the schedule in force and
 /// every later one (from the block tree head on) carry only the library's proofSystemIds (review R4-C3, <see cref="PqzSetIds"/>), then logs
 /// <c>PQZ-START</c> (library SHA-256, self-test, input limit <c>max_input</c>, the head timestamp the id check read, OpenSSL version, ML-DSA KAT, schedules,
 /// addresses, and whether the schedule in force at that head carries <c>mldsa87Gas</c>, i.e. whether <c>MLDSA87</c> is
@@ -68,14 +70,19 @@ public class PqzStartupCheck(ChainSpec chainSpec, ISpecProvider sp, IPrecompileP
             // R4-C3 from the block tree, not the wall clock (owner 2026-10-26, review of fix part b I-1): the head's
             // timestamp; on an empty database (no head yet: this step runs before LoadGenesisBlock) the genesis one
             (ulong head, string headFrom) = IdCheckHead(blockTree.Head?.Timestamp, blockTree.Head?.Number, chainSpec.Genesis?.Timestamp);
-            p.CheckIds(head, PqzSetIds.PqzhId == "" ? [PqzSetIds.PqzlId] : [PqzSetIds.PqzlId, PqzSetIds.PqzhId]);
+            // the pool ids (PQP-51) join the library's ids where the set has a pool
+            string[] poolIds = PqzSetIds.PoolIdMds == "" ? [] : [PqzSetIds.PoolIdMds, PqzSetIds.PoolIdP2];
+            p.CheckIds(head, [.. (PqzSetIds.PqzhId == "" ? [PqzSetIds.PqzlId] : new[] { PqzSetIds.PqzlId, PqzSetIds.PqzhId }), .. poolIds]);
             // the reviewed library, its OP_SELFTEST, and the R_REG probe under PqzSetIds' ids (core-l0 CPZ-1)
             (string sha, string st) = SelfTest.CheckLibrary(PqzNative.Call);
             // the library's input limit (pqz_max_input) read here, not first on the consensus path: a missing symbol or
             // an overflow is PQZ-REFUSE at start-up (review 8d1 M1)
             int maxInput = PqzNative.MaxInput;
             if (maxInput <= 0) throw new InvalidOperationException($"pqz_max_input() = {maxInput}");
-            string msg = $"PQZ-START sha256={sha} selftest={st} max_input={maxInput} id_check_head={head} ({headFrom}) openssl={MlDsaKat.OpenSslVersion} mldsa_kat={kat} set={SelfTest.Set} addresses=PQZ:{PqzAddresses.Pqz},MLDSA44:{PqzAddresses.MlDsa44},MLDSA65:{PqzAddresses.MlDsa65},MLDSA87:{PqzAddresses.MlDsa87} mldsa87_at_head={(p.ScheduleAt(head)?.MlDsa87Gas is { } g87 ? $"on ({g87} gas)" : "off (no mldsa87Gas)")} schedules=[{string.Join("; ", p.Schedules)}]";
+            // PQP-51: the pool rows of the schedules against the library's pool table (pqz_pool_rows)
+            PoolRow[] poolRows = PqzNative.PoolRows();
+            p.CheckPool(head, poolRows, poolIds);
+            string msg = $"PQZ-START sha256={sha} selftest={st} max_input={maxInput} pool_rows={poolRows.Length} pool_at_head={(p.ScheduleAt(head)?.PoolComplete == true ? "on" : "off")} id_check_head={head} ({headFrom}) openssl={MlDsaKat.OpenSslVersion} mldsa_kat={kat} set={SelfTest.Set} addresses=PQZ:{PqzAddresses.Pqz},MLDSA44:{PqzAddresses.MlDsa44},MLDSA65:{PqzAddresses.MlDsa65},MLDSA87:{PqzAddresses.MlDsa87} mldsa87_at_head={(p.ScheduleAt(head)?.MlDsa87Gas is { } g87 ? $"on ({g87} gas)" : "off (no mldsa87Gas)")} schedules=[{string.Join("; ", p.Schedules)}]";
             Console.Error.WriteLine(msg);
             if (log.IsInfo) log.Info(msg);
         }

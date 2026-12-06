@@ -383,4 +383,64 @@ public class PqzPrecompileTests
         Assert.That(p.ExitCode, Is.EqualTo(0));
         Assert.That(outp.Result, Does.Contain("word " + new string('0', 64)));
     }
+
+    // ---- PQP-51 (pqz-pool L1 Task 27): op 13, the pool self-test ----
+
+    private static readonly byte[] Op13 = [13, 0, 0, 0, 0];
+
+    /// <summary>A schedule without the complete pool row set: op 13 answers <c>…00</c>, a successful call, at a miss's
+    /// price (D6: <c>MinGas + 3·⌈len/32⌉</c>), without calling the library.</summary>
+    [Test]
+    public void Op13_zero_with_incomplete_schedule()
+    {
+        PqzChainSpecEngineParameters p = SpecTests.Params(SpecTests.Schedule(1));
+        p.CheckPool(1, PqzNative.PoolRows(), SpecTests.PoolIds);
+        PqzSchedule s = p.Schedules[0];
+        Assert.That(s.PoolComplete, Is.False);
+        long before = PqzPrecompile.FfiCalls;
+        foreach (byte[] i in new byte[][] { Op13, [13, 0, 0, 0, 1] })
+        {
+            Result<byte[]> r = PqzPrecompile.Run(i, s);
+            Assert.That(r.IsSuccess, Is.True, "op 13 never fails");
+            Assert.That(r.Data, Is.EqualTo(Zero));
+            Assert.That(PqzPrecompile.Gas(i, s), Is.EqualTo((ulong)(s.MinGas + 3 * ((i.Length + 31) / 32))), "a miss's price");
+        }
+        Assert.That(PqzPrecompile.FfiCalls, Is.EqualTo(before), "no FFI call for op 13 without the pool rows");
+    }
+
+    /// <summary>A schedule with the complete pool row set: op 13 costs exactly <c>poolSelftestGas</c> (op 6's fixed
+    /// form), the exact input and a wrong one alike; the exact input answers the set's digest, the wrong one <c>…00</c>.</summary>
+    [Test]
+    public void Op13_digest_with_complete_schedule()
+    {
+        if (SpecTests.PoolIds.Length == 0) Assert.Ignore("no pool at " + SelfTest.Set);
+        PqzChainSpecEngineParameters p = SpecTests.Params(SpecTests.WithPool(SpecTests.Schedule(1), poolSelftestGas: 123_456));
+        p.CheckPool(1, PqzNative.PoolRows(), SpecTests.PoolIds);
+        PqzSchedule s = p.Schedules[0];
+        Assert.That(s.PoolComplete);
+        Assert.That(PqzPrecompile.Gas(Op13, s), Is.EqualTo(123_456UL));
+        Assert.That(PqzPrecompile.Gas([13, 0, 0, 0, 1], s), Is.EqualTo(123_456UL));
+        Assert.That(Show(PqzPrecompile.Run(Op13, s)), Is.EqualTo(PqzSetIds.PoolSelftest));
+        Assert.That(PqzPrecompile.Run([13, 0, 0, 0, 1], s).Data, Is.EqualTo(Zero));
+    }
+
+    /// <summary>The start-up probe of op 13 (<see cref="SelfTest.PoolProbe"/>, inside <see cref="SelfTest.CheckLibrary"/>):
+    /// a library whose op 13 answers another digest is refused; the library itself passes.</summary>
+    [Test]
+    public void Pool_selftest_mismatch_refused()
+    {
+        if (SpecTests.PoolIds.Length == 0) Assert.Ignore("no pool at " + SelfTest.Set);
+        Assert.DoesNotThrow(() => SelfTest.PoolProbe(PqzNative.Call), "control: the library");
+        SelfTest.Precompile wrong = (i, o) =>
+        {
+            int st = PqzNative.Call(i, o);
+            if (i.Length > 0 && i[0] == 13) o[31] ^= 1;
+            return st;
+        };
+        Exception? e = Assert.Throws<InvalidOperationException>(() => SelfTest.PoolProbe(wrong));
+        Assert.That(e!.Message, Does.StartWith("op 13 (the pool self-test)"));
+        string own = SelfTest.LibrarySha256();
+        Assert.Throws<InvalidOperationException>(() => SelfTest.CheckLibrary(wrong, own), "CheckLibrary runs the probe");
+    }
 }
+
