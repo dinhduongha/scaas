@@ -1,0 +1,352 @@
+// SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
+//! The pool relations (core §7; PQP-40, PQP-52). Each circuit is built from its statement: the verifier's with a zero
+//! witness of the statement's shape, the prover's with its witness, the same rows and constraints either way (a
+//! witness value never changes the circuit's shape). Q1's prover ([`prove`]), Q2's verifier ([`verify`]) and Q3's
+//! deterministic test-hooks prover ([`prove_cheat`]) with its cheat hooks (`hooks.rs`). Op 9 (`WITHDRAW`,
+//! `WITHDRAW-COMMIT`) under `LINEAGE` (`C0`) with association (`A1`) and link (`L1`). UNAUDITED.
+
+use pqz_stmt::pool::{
+    decode_pool, Amount, Body, PoolStmt, Withdraw, PQZH_POOL_ID_MDS, PQZH_POOL_ID_P2,
+};
+use pqz_stmt::Word;
+
+use super::cs::{Layout, B, V};
+use super::gadgets::{addr, ivk, spend_image};
+use super::gadgets::{
+    conserve, eq8, eq_pub8, frees8, idx_bits, konst6, leaf, limb, nf_lineage, path32, precommit,
+    sponge, tcompress,
+};
+use super::hash::{self as h, Dom, PoolMatrix, D8, DEPTH};
+use super::hash::{TAG_ADDR, TAG_ASP, TAG_CW, TAG_IVK, TAG_LABEL, TAG_LINK, TAG_PRE, TAG_SPEND};
+use crate::fq::Fq;
+use crate::ligero::{prove_rows, verify_circuit, Params};
+use crate::transcript::Seed;
+
+const M32: u64 = 0xffff_ffff;
+
+/// the token's matrix from the statement's pool id (PQP-51)
+pub fn matrix(psid: &Word) -> Option<PoolMatrix> {
+    if *psid == PQZH_POOL_ID_MDS {
+        Some(PoolMatrix::Mds)
+    } else if *psid == PQZH_POOL_ID_P2 {
+        Some(PoolMatrix::P2)
+    } else {
+        None
+    }
+}
+
+/// a statement digest as field words (the decoder checked each `< q`)
+pub fn d8(x: &[u64; 8]) -> D8 {
+    x.map(Fq)
+}
+
+/// the pool constant `π` as field words
+pub fn dom(x: &[u64; 6]) -> Dom {
+    x.map(Fq)
+}
+
+/// a public integer's two 32-bit limbs as constants
+fn pub_limbs(x: u64) -> [V; 2] {
+    [V::konst(Fq(x & M32)), V::konst(Fq(x >> 32))]
+}
+
+/// an integer's two limbs, each in its ranged slot
+fn limbs(b: &mut B, x: u64) -> [V; 2] {
+    [limb(b, Fq(x & M32)), limb(b, Fq(x >> 32))]
+}
+
+/// word 0 plus one: a cheat's other value (never in a production build: every use is behind `cheat!`)
+#[allow(dead_code)]
+fn bump(x: &D8) -> D8 {
+    let mut y = *x;
+    y[0] += Fq::ONE;
+    y
+}
+
+/// PQP-11's spend keys: the spend secret `ask`, the nullifier key `nk` and the address's diversifier `d_k`
+#[derive(Clone, Debug)]
+pub struct Keys {
+    pub ask: D8,
+    pub nk: D8,
+    pub d_k: D8,
+}
+
+impl Keys {
+    /// `ak = H_13(ask)`
+    pub fn ak(&self, m: PoolMatrix) -> D8 {
+        h::sponge(m, TAG_SPEND, &[Fq::ZERO; 6], &self.ask)
+    }
+    /// `o = C_14(ak, nk)`
+    pub fn o(&self, m: PoolMatrix) -> D8 {
+        h::tcompress(m, TAG_IVK, &[Fq::ZERO; 6], &self.ak(m), &self.nk)
+    }
+    /// the address `a = C_3(o, d_k)`
+    pub fn addr(&self, m: PoolMatrix) -> D8 {
+        h::tcompress(m, TAG_ADDR, &[Fq::ZERO; 6], &self.o(m), &self.d_k)
+    }
+}
+
+/// op 9's witness (PQP-40): the spent note `(v, β = 0, label, a, ρ)` at leaf `idx` with its path and the key chain's
+/// `(ask, nk, d_k)`; `asp` the association leaf's index and path (`A1`); the change `(v′, ρ′)`; `link` the label's
+/// deposit number `n` and `ρ_l` (`L1`); `cw` step A's `(w, ρ_w)`
+#[derive(Clone, Debug)]
+pub struct WithdrawWit {
+    pub keys: Keys,
+    pub rho: D8,
+    pub v: u64,
+    pub label: D8,
+    pub idx: u32,
+    pub path: [D8; DEPTH],
+    pub asp: Option<(u32, [D8; DEPTH])>,
+    pub change_v: u64,
+    pub change_rho: D8,
+    pub link: Option<(u32, D8)>,
+    pub cw: Option<(u64, D8)>,
+}
+
+const Z8: D8 = [Fq::ZERO; 8];
+
+impl WithdrawWit {
+    /// zeros of the statement's shape (the verifier's circuit)
+    pub fn zero(s: &Withdraw) -> WithdrawWit {
+        WithdrawWit {
+            keys: Keys {
+                ask: Z8,
+                nk: Z8,
+                d_k: Z8,
+            },
+            rho: Z8,
+            v: 0,
+            label: Z8,
+            idx: 0,
+            path: [Z8; DEPTH],
+            asp: s.asp_root.map(|_| (0, [Z8; DEPTH])),
+            change_v: 0,
+            change_rho: Z8,
+            link: s.link.map(|_| (0, Z8)),
+            cw: match s.amount {
+                Amount::Public(_) => None,
+                Amount::Commit { .. } => Some((0, Z8)),
+            },
+        }
+    }
+}
+
+/// a pool relation's witness
+#[derive(Clone, Debug)]
+pub enum Wit {
+    Withdraw(WithdrawWit),
+}
+
+/// op 9 (core §7.3) under `C0`: the key chain `a = C_3(C_14(H_13(ask), nk), d_k)`, `p = C_7(a, ρ; π)`, the leaf under
+/// `root` at the committed path bits, `nf = C_10(ρ, nk; π + idx)` with the chain's `nk`, `A1`'s `H_5(label)` under
+/// `aspRoot`, the conservation `amount (or w) + fee [+ feeB] [+ feeL] + v′ = v`, step A's `cw = H_4(w, ρ_w)`, `L1`'s
+/// `label = H_6(π; n)` and `linkCommit = C_12(ρ_l, (n, 0^7); π)`, and the change leaf with owner `a`, `β′ = 0`
+fn withdraw(b: &mut B, m: PoolMatrix, s: &Withdraw, w: &WithdrawWit) {
+    let pid = dom(&s.pi);
+    let pi = konst6(&pid);
+    let zero = [Fq::ZERO; 6];
+    // the key chain (PQP-11): each value its own slot, bound to the hash of the one before
+    let ak = w.keys.ak(m);
+    let mut o = h::tcompress(m, TAG_IVK, &zero, &ak, &w.keys.nk);
+    if cheat!(Ivk) {
+        o = bump(&o);
+    }
+    let mut a = h::tcompress(m, TAG_ADDR, &zero, &o, &w.keys.d_k);
+    if cheat!(Addr) {
+        a = bump(&a);
+    }
+    let askv = frees8(
+        b,
+        &if cheat!(Ak) {
+            bump(&w.keys.ask)
+        } else {
+            w.keys.ask
+        },
+    );
+    let akv = frees8(b, &ak);
+    let x = spend_image(b, m, &askv);
+    eq8(b, &akv, &x);
+    let nkv = frees8(b, &w.keys.nk);
+    let ov = frees8(b, &o);
+    let x = ivk(b, m, &akv, &nkv);
+    eq8(b, &ov, &x);
+    let dkv = frees8(b, &w.keys.d_k);
+    let av = frees8(b, &a);
+    let x = addr(b, m, &ov, &dkv);
+    eq8(b, &av, &x);
+    // the spent note: p = C_7(a, ρ; π), cm = H_1(v, β = 0, label, p; π) under root
+    let rhov = frees8(b, &w.rho);
+    let labelv = frees8(b, &w.label);
+    let vv = limbs(b, w.v);
+    let mut p = h::tcompress(m, TAG_PRE, &pid, &a, &w.rho);
+    if cheat!(SpentP) {
+        p = bump(&p);
+    }
+    let pv = frees8(b, &p);
+    let x = precommit(b, m, &pi, &av, &rhov);
+    eq8(b, &pv, &x);
+    let beta = V::konst(Fq::ZERO);
+    let cm = leaf(b, m, &pi, &vv, &beta, &labelv, &pv);
+    let bits = idx_bits(b, w.idx);
+    let root = path32(b, m, &cm, &bits, &w.path);
+    eq_pub8(b, &root, &d8(&s.root));
+    // the nullifier: C_10(ρ, nk; π + idx), the chain's nk, the index from the path bits
+    let nk_nf = frees8(
+        b,
+        &if cheat!(NfNk) {
+            bump(&w.keys.nk)
+        } else {
+            w.keys.nk
+        },
+    );
+    eq8(b, &nk_nf, &nkv);
+    let nf = nf_lineage(b, m, &pi, &bits, &rhov, &nk_nf);
+    eq_pub8(b, &nf, &d8(&s.nf));
+    // A1: H_5(label) under aspRoot, its own committed bits
+    if let Some(ar) = &s.asp_root {
+        let (ai, ap) = w.asp.as_ref().expect("A1: the association path");
+        let al = sponge(b, m, TAG_ASP, &pi, &labelv);
+        let ab: [V; DEPTH] = std::array::from_fn(|i| {
+            let x = if i == 0 && cheat!(AspBit) {
+                2
+            } else {
+                u64::from((ai >> i) & 1)
+            };
+            b.bit(Fq(x))
+        });
+        let r = path32(b, m, &al, &ab, ap);
+        eq_pub8(b, &r, &d8(ar));
+    }
+    // the payout: the public amount, or step A's w under cw = H_4(w_lo, w_hi, ρ_w; π) with feeB
+    let mut lhs = vec![];
+    match &s.amount {
+        Amount::Public(x) => {
+            lhs.push(pub_limbs(*x));
+            lhs.push(pub_limbs(s.fee));
+        }
+        Amount::Commit { cw, fee_b } => {
+            let (wv, rw) = w.cw.as_ref().expect("step A: (w, ρ_w)");
+            let wl = limbs(b, *wv);
+            let rwv = frees8(b, rw);
+            let msg: Vec<V> = wl.iter().chain(&rwv).cloned().collect();
+            let c = sponge(b, m, TAG_CW, &pi, &msg);
+            eq_pub8(b, &c, &d8(cw));
+            lhs.push(wl);
+            lhs.push(pub_limbs(s.fee));
+            lhs.push(pub_limbs(*fee_b));
+        }
+    }
+    // L1: label = H_6(π; n), n < 2^32, and linkCommit = C_12(ρ_l, (n, 0^7); π)
+    if let Some((lc, fee_l)) = &s.link {
+        let (n, rl) = w.link.as_ref().expect("L1: (n, ρ_l)");
+        let nv = limb(b, Fq(u64::from(*n) + u64::from(cheat!(LinkLabel))));
+        let x = sponge(b, m, TAG_LABEL, &pi, std::slice::from_ref(&nv));
+        eq8(b, &labelv, &x);
+        let rlv = frees8(b, rl);
+        let nw: [V; 8] = std::array::from_fn(|i| {
+            if i == 0 {
+                nv.clone()
+            } else {
+                V::konst(Fq::ZERO)
+            }
+        });
+        let c = tcompress(b, m, TAG_LINK, &pi, &rlv, &nw);
+        eq_pub8(b, &c, &d8(lc));
+        lhs.push(pub_limbs(*fee_l));
+    }
+    // the change (C0, PQP-32): owner a, β′ = 0, p′ = C_7(a′, ρ′; π)
+    let c2 = limbs(b, w.change_v);
+    lhs.push(c2.clone());
+    conserve(b, &lhs, &vv);
+    let a2 = av.clone();
+    let beta2 = V::konst(Fq::ZERO);
+    let rho2v = frees8(b, &w.change_rho);
+    let a2w: D8 = std::array::from_fn(|i| a2[i].v);
+    let mut p2 = h::tcompress(m, TAG_PRE, &pid, &a2w, &w.change_rho);
+    if cheat!(ChangeP) {
+        p2 = bump(&p2);
+    }
+    let p2v = frees8(b, &p2);
+    let x = precommit(b, m, &pi, &a2, &rho2v);
+    eq8(b, &p2v, &x);
+    let cl = leaf(b, m, &pi, &c2, &beta2, &labelv, &p2v);
+    eq_pub8(b, &cl, &d8(&s.change_leaf));
+}
+
+/// the circuit of `s` with the witness `w` (the prover's), or with a zero witness of `s`'s shape (the verifier's, its
+/// ranges never panicking); `None` for a relation this build has no circuit for
+pub fn build(s: &PoolStmt, w: Option<&Wit>, ell: usize) -> Option<B> {
+    build_with(s, w, ell, w.is_some())
+}
+
+/// [`build`]; `honest` false: a range takes an out-of-range value instead of panicking (the verifier's zeros, a cheat)
+fn build_with(s: &PoolStmt, w: Option<&Wit>, ell: usize, honest: bool) -> Option<B> {
+    let m = matrix(&s.header.psid)?;
+    let mut b = B::new(ell, Layout::L3);
+    b.honest = honest;
+    match (&s.body, w) {
+        (Body::Withdraw(x), _) if x.v_memo_salt.is_some() => return None,
+        (Body::Withdraw(x), Some(Wit::Withdraw(w))) => withdraw(&mut b, m, x, w),
+        (Body::Withdraw(x), None) => withdraw(&mut b, m, x, &WithdrawWit::zero(x)),
+        _ => return None,
+    }
+    Some(b)
+}
+
+/// Q1: a proof of the pool statement `stmt` (op `op`) with the witness, `rnd` hedged with the rows as PQZH's
+pub fn prove(
+    op: u8,
+    stmt: &[u8],
+    w: &Wit,
+    rnd: [u8; 32],
+    p: &Params,
+) -> Result<Vec<u8>, &'static str> {
+    let s = decode_pool(op, stmt).map_err(|_| "statement")?;
+    let b = build(&s, Some(w), p.ell).ok_or("relation")?;
+    b.check().map_err(|_| "witness")?;
+    let c = b.circuit();
+    let pf = prove_rows(&c, Seed::Pool, op, stmt, b.rows(), rnd, p, true);
+    pf
+}
+
+/// Q2: true iff `proof` proves `stmt` (op `op`) under the circuit built from the statement alone
+pub fn verify(op: u8, stmt: &[u8], proof: &[u8], p: &Params) -> bool {
+    let Ok(s) = decode_pool(op, stmt) else {
+        return false;
+    };
+    let Some(b) = build(&s, None, p.ell) else {
+        return false;
+    };
+    let c = b.circuit();
+    let ok = matches!(verify_circuit(&c, Seed::Pool, op, stmt, proof, p), Ok(None));
+    ok
+}
+
+/// the circuit's row count for `stmt`'s variant (Q4, recorded per variant)
+pub fn rows_of(op: u8, stmt: &[u8], p: &Params) -> Option<usize> {
+    let s = decode_pool(op, stmt).ok()?;
+    build(&s, None, p.ell).map(|b| b.m())
+}
+
+/// Q3 (test-hooks, never in a production build): a proof deterministic in `rnd` without the prover's checks, `cheat`
+/// (if any) in force while the rows are built; the circuit stays the verifier's
+#[cfg(feature = "test-hooks")]
+pub fn prove_cheat(
+    op: u8,
+    stmt: &[u8],
+    w: &Wit,
+    rnd: [u8; 32],
+    p: &Params,
+    cheat: Option<super::hooks::Cheat>,
+) -> Result<Vec<u8>, &'static str> {
+    let s = decode_pool(op, stmt).map_err(|_| "statement")?;
+    let b = match cheat {
+        Some(c) => super::hooks::with(c, || build_with(&s, Some(w), p.ell, false)),
+        None => build_with(&s, Some(w), p.ell, false),
+    }
+    .ok_or("relation")?;
+    let c = b.circuit();
+    let pf = prove_rows(&c, Seed::Pool, op, stmt, b.rows(), rnd, p, false);
+    pf
+}

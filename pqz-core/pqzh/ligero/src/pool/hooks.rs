@@ -11,6 +11,32 @@ use std::cell::Cell;
 pub enum Cheat {
     /// `path32`: level 0's selection copy holds `1 - bit`, unbound from its bit (the spike's `DropSel`)
     PathSel,
+    /// op 9 (Task 10): `ask` placed as another value, `ak` the true `H_13(ask)` (Codex L0 C-7)
+    Ak,
+    /// `o` another value than `C_14(ak, nk)`, the address built from it
+    Ivk,
+    /// `a` another value than `C_3(o, d_k)`, the note built with it
+    Addr,
+    /// the nullifier's `nk` another value than the chain's
+    NfNk,
+    /// the nullifier's index one more than the path's (read by mutant `w-drop-idx`'s free index)
+    NfIdx,
+    /// the association path's level-0 bit holding 2
+    AspBit,
+    /// the spent note's `p` another value than `C_7(a, ρ)`
+    SpentP,
+    /// the change's `p′` another value than `C_7(a′, ρ′)`
+    ChangeP,
+    /// the change owner another address (read by mutant `w-drop-owner`'s free owner)
+    Owner2,
+    /// the change flag `β′ = 1` (read by mutant `w-drop-beta-prime`'s free flag)
+    BetaPrimeOne,
+    /// the link's `n` one more than the label's deposit number
+    LinkLabel,
+    /// `conserve`'s carry `m` (the addends' count)
+    CarryM,
+    /// `conserve`'s carry the field element that makes the high equation hold (the spike's `carry_cheat`)
+    CarryField,
 }
 
 thread_local! {

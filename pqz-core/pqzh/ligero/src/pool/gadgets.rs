@@ -12,17 +12,6 @@ use crate::fq::Fq;
 use crate::ring::{a_matrix, Poly, D, DELTA, K};
 use crate::set::{BETA_2, BETA_E, BETA_S};
 
-/// whether test-hooks cheat `c` is in force (never in a production build)
-macro_rules! cheat {
-    ($c:ident) => {{
-        #[cfg(feature = "test-hooks")]
-        let on = super::hooks::on(super::hooks::Cheat::$c);
-        #[cfg(not(feature = "test-hooks"))]
-        let on = false;
-        on
-    }};
-}
-
 /// eight witness words
 pub fn frees8(b: &mut B, x: &D8) -> [V; 8] {
     std::array::from_fn(|i| b.free(x[i]))
@@ -37,6 +26,13 @@ pub fn konst6(d: &Dom) -> [V; 6] {
 pub fn eq_pub8(b: &mut B, x: &[V; 8], c: &D8) {
     for (v, &w) in x.iter().zip(c) {
         b.eq_pub(v, w);
+    }
+}
+
+/// eight words equal
+pub fn eq8(b: &mut B, x: &[V; 8], y: &[V; 8]) {
+    for (a, c) in x.iter().zip(y) {
+        b.eq(a, c);
     }
 }
 
@@ -242,11 +238,18 @@ pub fn carry(b: &mut B, k: &V, m: usize) {
 /// one carry `k` in `[0, m)` for the `m = lhs.len()` addends. The limbs' ranges are their own (`limb`, `digits16`, or
 /// public words)
 pub fn conserve(b: &mut B, lhs: &[[V; 2]], rhs: &[V; 2]) {
-    let lo: u128 = lhs.iter().map(|x| u128::from(x[0].v.0)).sum();
-    let k = b.free(Fq((lo >> 32) as u64));
-    carry(b, &k, lhs.len());
     let lo = sum(&lhs.iter().map(|x| x[0].clone()).collect::<Vec<_>>());
     let hi = sum(&lhs.iter().map(|x| x[1].clone()).collect::<Vec<_>>());
+    let low: u128 = lhs.iter().map(|x| u128::from(x[0].v.0)).sum();
+    let mut kv = Fq((low >> 32) as u64);
+    if cheat!(CarryM) {
+        kv = Fq(lhs.len() as u64);
+    }
+    if cheat!(CarryField) {
+        kv = rhs[1].v - hi.v;
+    }
+    let k = b.free(kv);
+    carry(b, &k, lhs.len());
     b.eq(&lo, &rhs[0].add(&k.scale(Fq(1 << 32))));
     b.eq(&hi.add(&k), &rhs[1]);
 }
