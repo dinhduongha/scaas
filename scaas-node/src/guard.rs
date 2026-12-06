@@ -745,25 +745,57 @@ pub fn mldsa_register(data: &[u8]) -> Option<(u16, Bytes)> {
 pub const UA_REGISTER_POP_REFUSED: &str = "UA_REGISTER_POP_REFUSED";
 
 /// `ua_portable::check_registration` on a `register` calldata (a single key, no `msig` members): what the registry checks at step 6 once
-/// the key's cache is complete. An extra check; the contract stays the guard.
-pub fn register_pop(data: &[u8]) -> Result<(), String> {
+/// the key's cache is complete; then each `attrs.paymentKems` entry, outside the PoP (ZAP-54), as its `_entries` checks it: the
+/// family listed in `families` (the target's `paymentKemFamilies()`), one per family, the key, `sig` with `keyData` and `members`
+/// empty, the signature by the registering key over its `UAPaymentKemRecord` (review Codex F-1). Extra checks; the contract stays
+/// the guard.
+pub fn register_pop(data: &[u8], families: alloy::primitives::U256) -> Result<(), String> {
     use alloy::sol_types::SolCall;
+    use scaas_ua::ua_portable as up;
     let c = crate::abi::IUARegistry::registerCall::abi_decode(data)
         .map_err(|e| format!("register calldata: {e}"))?;
-    let a = scaas_ua::ua_portable::UAAttrs {
+    let a = up::UAAttrs {
         pqz_key: c.attrs.pqzKey.to_vec(),
         pqz_pop_hash: c.attrs.pqzPopHash.0,
-        kem: scaas_ua::ua_portable::KemKey {
+        kem: up::KemKey {
             scheme: c.attrs.kem.scheme,
             mlkem_ek: c.attrs.kem.mlkemEk.to_vec(),
             x25519: c.attrs.kem.x25519.0,
         },
         kem_pk_hash: c.attrs.kemPkHash.0,
-        // ZAP-54: the payment KEM entries are outside the PoP (their own signatures, checked by the registry): not read here
+        // ZAP-54: the payment KEM entries are outside the PoP: checked below, each by its own signature
         ..Default::default()
     };
-    scaas_ua::ua_portable::check_registration(c.kind, &c.keyData, &a, &c.pop, &c.pqzPop, &|_| None)
-        .map_err(|e| e.code().to_string())
+    up::check_registration(c.kind, &c.keyData, &a, &c.pop, &c.pqzPop, &|_| None)
+        .map_err(|e| e.code().to_string())?;
+    let ua = scaas_ua::derive_ua(c.kind, &c.keyData, false).map_err(|e| e.code().to_string())?;
+    let mut seen = alloy::primitives::U256::ZERO;
+    for e in &c.attrs.paymentKems {
+        let bit = alloy::primitives::U256::from(1) << e.family;
+        if families & bit == alloy::primitives::U256::ZERO
+            || seen & bit != alloy::primitives::U256::ZERO
+        {
+            return Err(format!("PaymentKemFamily({})", e.family));
+        }
+        seen |= bit;
+        if !e.sig.keyData.is_empty() || !e.sig.members.is_empty() {
+            return Err("UAUnauthorized".into());
+        }
+        let k = &e.kem;
+        let kem_pk = [&[k.scheme][..], &k.mlkemEk, &k.x25519.0].concat();
+        up::check_payment_kem_record(
+            c.kind,
+            &c.keyData,
+            &ua,
+            e.family,
+            e.version,
+            &kem_pk,
+            &e.sig.signature,
+            &|_| None,
+        )
+        .map_err(|e| e.code().to_string())?;
+    }
+    Ok(())
 }
 
 /// The node's own cache part job (NODE-JOB-29): the named op `cacheExpandedKey {kind, pk, part}` on `registry`, built by the same

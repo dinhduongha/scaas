@@ -1571,8 +1571,27 @@ impl Submitter {
     /// (it can never land) makes the registration `dead` by name.
     async fn cache_parts(&mut self, w: Work, kind: u16, pk: Bytes, reason: String) {
         use crate::abi::IUARegistry::{expandedKeyOfCall, uaOfCall};
-        // owner O7: the lane pays a part only for a registration that can pass once cached
-        if let Err(e) = guard::register_pop(&w.data) {
+        // owner O7: the lane pays a part only for a registration that can pass once cached (its entries checked against the
+        // families the target lists: one read)
+        let families = match self
+            .chain
+            .call_view(w.to, crate::abi::IUARegistry::paymentKemFamiliesCall {})
+            .await
+        {
+            Ok(f) => f,
+            Err(SimError::Revert(e) | SimError::Transport(e)) => {
+                return self
+                    .requeue(
+                        &w,
+                        format!(
+                            "{}: paymentKemFamilies unread: {e}; {reason}",
+                            guard::UA_KEY_NOT_CACHED
+                        ),
+                    )
+                    .await;
+            }
+        };
+        if let Err(e) = guard::register_pop(&w.data, families) {
             return self
                 .fail(
                     &w,
@@ -3128,6 +3147,8 @@ pub(crate) mod tests {
                         e.proof_store.map(|m| word(U256::from(m))).ok_or_else(|| err(3, "execution reverted", Some("0x".into())))
                     } else if sel == crate::abi::IPqzToken::auditorUACall::SELECTOR {
                         Ok(json!(format!("{:#x}", B256::repeat_byte(0xa7))))
+                    } else if sel == crate::abi::IUARegistry::paymentKemFamiliesCall::SELECTOR {
+                        Ok(word(U256::from(6))) // families 1 and 2 (`UAKinds.PAYMENT_KEM_FAMILIES`)
                     } else if sel == crate::abi::IUARegistry::uaOfCall::SELECTOR {
                         Ok(json!(format!("{:#x}", B256::repeat_byte(0xaa))))
                     } else if sel == crate::abi::IUARegistry::expandedKeyOfCall::SELECTOR {
@@ -7444,6 +7465,111 @@ pub(crate) mod tests {
             "{r:?}"
         );
         assert!(rpc.lock().unwrap().sent.is_empty());
+    }
+
+    /// payment_request.json's `mldsaRegistration` (clientkeys': an ML-DSA-65 key, its valid `pop`, family 2's entry signed by
+    /// the key over its `UAPaymentKemRecord`) as `register` calldata.
+    fn mldsa65_register_with_entry() -> Vec<u8> {
+        use crate::abi::IUARegistry::{registerCall, KemKey, UAAttrs, UAPaymentKemAttr};
+        use crate::abi::UASig;
+        let v: Value = serde_json::from_str(
+            &std::fs::read_to_string(concat!(
+                env!("CARGO_MANIFEST_DIR"),
+                "/../smartcontracts/vectors/ua/payment_request.json"
+            ))
+            .unwrap(),
+        )
+        .unwrap();
+        let g = &v["mldsaRegistration"];
+        let hx = |v: &Value| Bytes::from(alloy::hex::decode(v.as_str().unwrap()).unwrap());
+        let b32 = |v: &Value| v.as_str().unwrap().parse::<B256>().unwrap();
+        let kem = |k: &Value| KemKey {
+            scheme: k["scheme"].as_u64().unwrap() as u8,
+            mlkemEk: hx(&k["mlkemEk"]),
+            x25519: b32(&k["x25519"]),
+        };
+        let (t, e) = (&g["attrs"], &g["attrs"]["paymentKems"][0]);
+        registerCall {
+            kind: g["kind"].as_u64().unwrap() as u16,
+            keyData: hx(&g["keyData"]),
+            attrs: UAAttrs {
+                pqzKey: hx(&t["pqzKey"]),
+                pqzPopHash: b32(&t["pqzPopHash"]),
+                kem: kem(&t["kem"]),
+                kemPkHash: b32(&t["kemPkHash"]),
+                paymentKems: vec![UAPaymentKemAttr {
+                    family: e["family"].as_u64().unwrap() as u8,
+                    version: e["version"].as_str().unwrap().parse().unwrap(),
+                    kem: kem(&e["kem"]),
+                    sig: UASig {
+                        keyData: Bytes::new(),
+                        signature: hx(&e["sig"]["signature"]),
+                        members: vec![],
+                    },
+                }],
+            },
+            pop: hx(&g["pop"]),
+            pqzPop: hx(&g["pqzPop"]),
+        }
+        .abi_encode()
+    }
+
+    /// NODE-JOB-29 + ZAP-54 (review Codex F-1): the entries are outside the `pop`, so the lane checks each before any part. A valid
+    /// `pop` with a valid entry gets its parts; the same register with only the entry's signature changed, or the entry's family
+    /// one the target does not list, is `dead` by name with zero cache sends.
+    #[tokio::test]
+    async fn mldsa_register_with_a_bad_entry_sends_no_part() {
+        use crate::abi::IUARegistry::registerCall;
+        let reg = Address::repeat_byte(0x5e);
+        let tn = move |c: &mut ChainCfg| {
+            c.ua_registries = vec![reg];
+            c.max_gas_per_tx = 64_000_000;
+        };
+        let ok = || Evm {
+            mtx_nonce: Some(0),
+            estimate: Some(40_000_000),
+            ek: Some([false; 3]),
+            ..Default::default()
+        };
+        let good = mldsa65_register_with_entry();
+        let (r, rpc) = outcomes(ok(), vec![call_job(9, reg, good.clone())], tn).await;
+        assert!(
+            r.len() == 1 && r[0].0 == "queued" && r[0].1.contains("parts sent now [0, 1] of 2"),
+            "{r:?}"
+        );
+        assert_eq!(rpc.lock().unwrap().sent.len(), 2);
+        let bad = |f: &dyn Fn(&mut registerCall)| {
+            let mut c = registerCall::abi_decode(&good).unwrap();
+            f(&mut c);
+            c.abi_encode()
+        };
+        for (data, why) in [
+            (
+                bad(&|c| {
+                    let mut s = c.attrs.paymentKems[0].sig.signature.to_vec();
+                    s[100] ^= 1;
+                    c.attrs.paymentKems[0].sig.signature = s.into();
+                }),
+                "UAUnauthorized",
+            ),
+            (
+                bad(&|c| c.attrs.paymentKems[0].family = 3),
+                "PaymentKemFamily(3)",
+            ),
+        ] {
+            let (r, rpc) = outcomes(ok(), vec![call_job(9, reg, data)], tn).await;
+            assert!(
+                r.len() == 1
+                    && r[0].0 == "dead"
+                    && r[0].1.starts_with("UA_REGISTER_POP_REFUSED: ")
+                    && r[0].1.contains(why),
+                "{r:?}"
+            );
+            assert!(
+                rpc.lock().unwrap().sent.is_empty(),
+                "no part for an entry that cannot pass"
+            );
+        }
     }
 
     /// NODE-JOB-29 (T21 batch G): the register's status names only the parts the lane sent: a part whose send gave up (here the fee

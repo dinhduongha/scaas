@@ -412,6 +412,8 @@ sol! {
         function cacheExpandedKey(uint16 kind, bytes pk, uint256 part) external returns (bytes32);
         function expandedKeyOf(bytes32 ua) external view returns (address[3] memory);
         function uaOf(uint16 kind, bytes keyData) external pure returns (bytes32);
+        /// ZAP-54: the payment KEM families the registry lists, bit `f` for family `f` (NODE-JOB-29's entry check).
+        function paymentKemFamilies() external pure returns (uint256);
         error UAKeyNotCached(bytes32 ua);
         /// The holding generation refuses the cache of `kind` (not ML-DSA, disabled, a part past the last, or its verifier
         /// has a precompile): NODE-JOB-29's `UA_KEY_NOT_CACHEABLE`.

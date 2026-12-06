@@ -3318,7 +3318,7 @@ fn bls_multi_registrations() {
 }
 
 /// Review C-1: `payment_request.json`'s `UAPaymentKemRecord` rows (clientkeys', landed by forge `PaymentRequest.t.sol`):
-/// hashStruct, digest and message per family; a family not listed, another scheme and another length refused.
+/// hashStruct, digest and message per family; another scheme and another length refused.
 #[test]
 fn payment_kem_record_rows() {
     let v = load("payment_request.json");
@@ -3357,14 +3357,6 @@ fn payment_kem_record_rows() {
             payment_kem_record_hash(&ua, f, ver + 1, &pk).unwrap(),
             b32(&r["hashStruct"])
         );
-        assert_eq!(
-            payment_kem_record_hash(&ua, 3, ver, &pk),
-            Err(UAError::PaymentKemFamily(3))
-        );
-        assert_eq!(
-            payment_kem_record_hash(&ua, 0, ver, &pk),
-            Err(UAError::PaymentKemFamily(0))
-        );
         let mut s2 = pk.clone();
         s2[0] = 2;
         assert_eq!(
@@ -3380,4 +3372,40 @@ fn payment_kem_record_rows() {
             Err(UAError::KemKeyLength)
         );
     }
+}
+
+/// Review Codex F-1: the ML-DSA-65 registration row's entry passes `check_payment_kem_record`; its `pop` in the entry's place,
+/// another version, another UA: `Unauthorized`.
+#[test]
+fn payment_kem_record_mldsa_entry() {
+    let v = load("payment_request.json");
+    let g = &v["mldsaRegistration"];
+    let (kind, key) = (g["kind"].as_u64().unwrap() as u16, bytes(&g["keyData"]));
+    let ua = b32(&g["ua"]);
+    let e = &g["attrs"]["paymentKems"][0];
+    let (f, ver) = (num(&e["family"]) as u8, num(&e["version"]));
+    let pk = bytes(&v["kemRecords"][1]["record"]["kemPk"]);
+    let sig = bytes(&e["sig"]["signature"]);
+    assert_eq!(
+        payment_kem_record_digest(&ua, f, ver, &pk).unwrap(),
+        b32(&g["entryDigest"])
+    );
+    let none = |_: [u8; 32]| None;
+    assert_eq!(
+        check_payment_kem_record(kind, &key, &ua, f, ver, &pk, &sig, &none),
+        Ok(())
+    );
+    let pop = bytes(&g["pop"]);
+    assert_eq!(
+        check_payment_kem_record(kind, &key, &ua, f, ver, &pk, &pop, &none),
+        Err(UAError::Unauthorized)
+    );
+    assert_eq!(
+        check_payment_kem_record(kind, &key, &ua, f, ver + 1, &pk, &sig, &none),
+        Err(UAError::Unauthorized)
+    );
+    assert_eq!(
+        check_payment_kem_record(kind, &key, &[7; 32], f, ver, &pk, &sig, &none),
+        Err(UAError::Unauthorized)
+    );
 }

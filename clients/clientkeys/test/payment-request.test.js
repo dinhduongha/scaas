@@ -15,6 +15,7 @@ import {
   paymentKemRecordHash,
   paymentKemRecordDigest,
   paymentKemRecordMessage,
+  PURPOSE_PAYMENT_KEM,
 } from "../src/payment-request.js";
 import { paymentRows } from "../scripts/ua-payment-vectors.mjs";
 import { dir } from "./ua-vectors-dir.js";
@@ -125,4 +126,23 @@ test("review C-1: the registration row carries family 1's entry, signed as its r
   assert.equal(e.version, String(V.kemRecords[0].record.version), "a uint64 as decimal digits (the node's form)");
   assert.equal(e.sig.signature, V.kemRecords[0].signature);
   assert.deepEqual(e.sig.members, []);
+});
+
+test("review Codex F-1: the ML-DSA-65 registration row; its entry signed by the registering key over its record", async () => {
+  const { verifyUA } = await import("../src/pq.js");
+  const { POP_V2_TAG, registrationAttrsDigest, deriveUA } = await import("../src/ua.js");
+  const g = V.mldsaRegistration;
+  const pk = fromHex(g.keyData);
+  assert.equal(g.kind, 0x0131);
+  assert.equal(hex(deriveUA(g.kind, pk)), g.ua);
+  const { paymentKems, ...attrs } = g.attrs;
+  const rd = registrationAttrsDigest(g.kind, { ua: g.ua, keyData: pk, attrs });
+  assert.ok(verifyUA("mldsa65", pk, POP_V2_TAG, rd, fromHex(g.pop)), "pop");
+  const e = paymentKems[0];
+  assert.equal(e.family, 2);
+  const kemPk = V.kemRecords[1].record.kemPk;
+  const d = paymentKemRecordDigest({ ua: g.ua, family: 2, version: 0, kemPk });
+  assert.equal(hex(d), g.entryDigest);
+  assert.ok(verifyUA("mldsa65", pk, PURPOSE_PAYMENT_KEM, d, fromHex(e.sig.signature)), "entry");
+  assert.ok(!verifyUA("mldsa65", pk, PURPOSE_PAYMENT_KEM, d, fromHex(g.pop)), "the pop is not the entry's");
 });

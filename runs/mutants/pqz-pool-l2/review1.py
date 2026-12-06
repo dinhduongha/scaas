@@ -7,6 +7,11 @@ KINDS = "smartcontracts/evm/src/ua/UAKinds.sol"
 PRQ = "test/ua/PaymentRequest.t.sol"
 CK_PR = "clients/clientkeys/src/payment-request.js"
 UAP = "clients/ua-rs/src/ua_portable.rs"
+PAY = "smartcontracts/evm/src/ua/UARegistryPayLib.sol"
+PK = "test/ua/PaymentKem.t.sol"
+REG = "smartcontracts/evm/src/ua/UARegistryRegLib.sol"
+PKR = "test/ua/PaymentKemRegister.t.sol"
+GUARD = "scaas-node/src/guard.rs"
 
 
 def ck(test_file):
@@ -43,5 +48,68 @@ MUTANTS = [
         [(UAP, "        &word(family as u64),\n        &word(version),\n", "        &word(family as u64),\n        &word(version as u8 as u64),\n")],
         uars("ua_portable", "payment_kem_record_rows"),
         "payment_kem_record_rows",
+    ),
+    # F-2: an msig's later payment writes by its current accepted quorum (msigOk), version tag and no keyData
+    (
+        "f2-msig-by-portableok",
+        [
+            (
+                PAY,
+                "ok = _core(abi.encodeWithSelector(UARegistryCoreLib.msigOk.selector, ua, md, rd, d, sig.members));",
+                "ok = _core(abi.encodeWithSelector(UARegistryCoreLib.portableOk.selector, kind, d, ua, UAKinds.PURPOSE_PAYMENT_KEM, rd, sig)); md;",
+            )
+        ],
+        forge(PK, "test_classicalMsig_acceptedQuorum_publishes", "ua"),
+        "test_classicalMsig_acceptedQuorum_publishes",
+    ),
+    (
+        "f2-msig-version-tag-unchecked",
+        [(PAY, " || !UAStore.verOk(sig.signature, d)) {", ") {")],
+        forge(PK, "test_classicalMsig_acceptedQuorum_publishes", "ua"),
+        "test_classicalMsig_acceptedQuorum_publishes",
+    ),
+    (
+        "f2-msig-keydata-unchecked",
+        [(PAY, " || sig.keyData.length != 0 || ", " || ")],
+        forge(PK, "test_classicalMsig_acceptedQuorum_publishes", "ua"),
+        "test_classicalMsig_acceptedQuorum_publishes",
+    ),
+    (
+        "f2-msig-purpose-pop",
+        [(PAY, "UAKinds.uaMessage(UAKinds.MSIG, UAKinds.PURPOSE_PAYMENT_KEM, rd)", "UAKinds.uaMessage(UAKinds.MSIG, UAKinds.PURPOSE_POP_V2, rd)")],
+        forge(PK, "test_msigMember_messageSensitive", "ua"),
+        "test_msigMember_messageSensitive",
+    ),
+    # A-1 + E-2: the registration entry's msig arm (RegLib `_entry`)
+    (
+        "pk-msig-purpose-pop",
+        [
+            (
+                REG,
+                "UARegistryCoreLib.portableOk.selector, kind, d, ua, UAKinds.PURPOSE_PAYMENT_KEM, rd, e.sig",
+                "UARegistryCoreLib.portableOk.selector, kind, d, ua, kind == UAKinds.MSIG ? UAKinds.PURPOSE_POP_V2 : UAKinds.PURPOSE_PAYMENT_KEM, rd, e.sig",
+            )
+        ],
+        forge(PK, "test_msigMember_messageSensitive", "ua"),
+        "test_msigMember_messageSensitive",
+    ),
+    (
+        "e2-reglib-classical-msig-guard-dropped",
+        [(REG, "        if (kind == UAKinds.MSIG && e.sig.members.length == 0) revert IUARegistry.UAUnauthorized(ua);\n", "")],
+        forge(PKR, "test_msig_classicalDominant_refused", "ua"),
+        "test_msig_classicalDominant_refused",
+    ),
+    # Codex F-1: the node checks each entry before any cache part
+    (
+        "f1-entries-unchecked",
+        [(GUARD, "    for e in &c.attrs.paymentKems {\n", "    for e in c.attrs.paymentKems.iter().take(0) {\n")],
+        node("submit::tests::mldsa_register_with_a_bad_entry_sends_no_part"),
+        "mldsa_register_with_a_bad_entry_sends_no_part",
+    ),
+    (
+        "f1-family-not-against-target",
+        [(GUARD, "if families & bit == alloy::primitives::U256::ZERO || ", "if ")],
+        node("submit::tests::mldsa_register_with_a_bad_entry_sends_no_part"),
+        "mldsa_register_with_a_bad_entry_sends_no_part",
     ),
 ]

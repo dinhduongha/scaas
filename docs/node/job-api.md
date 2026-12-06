@@ -1563,10 +1563,16 @@ skips a part already stored and a part in flight (once node-wide, the lanes' in-
 explicit gas limit ([NET-EVM-11](../networks/evm.md#NET-EVM-11): the part's estimate, regular + state, × 1.05, within the block
 gas limit, else `TX_EXCEEDS_CHAIN_LIMIT`, and within `max_gas_per_tx`; 40–48 M), and puts the `register` back `queued` under
 `UA_KEY_NOT_CACHED` (its status names the parts sent now and the parts in flight, never a part whose send gave up); the `register`
-is sent only once its simulation passes, i.e. after every part landed. Before the first part (T21, owner 2026-11-16, O7): the
-node checks the `register`'s `pop` and attributes off chain (`scaas-ua` `ua_portable::check_registration`, the registry's own check once the
-key is cached; an extra check, the contract stays the guard); refused, the registration is `dead` as `UA_REGISTER_POP_REFUSED: …`
-and no part is sent. The parts are the `call` share of the EVM spend breaker: past `breaker.call_budget_pct` of
+is sent only once its simulation passes, i.e. after every part landed. Before the first part (T21, owner 2026-11-16, O7): the lane pays a part only for a registration that can pass once
+the key is cached, so the node makes off chain every check the registry makes after the cache. First the `register`'s
+`pop` and attributes (`scaas-ua` `ua_portable::check_registration`). Then each entry of `attrs.paymentKems`, which the
+PoP does not cover (ZAP-54), as the registry's `_entries` checks it: a family the target registry lists
+(`paymentKemFamilies()`), one entry per family, the key scheme 1 and 1,601 B, `sig` with `keyData` and `members` empty,
+and the signature by the registering key over `uaMessage(kind, PURPOSE_PAYMENT_KEM, digest)` of
+`UAPaymentKemRecord{ua, family, version, scheme, kemPkHash}` (`scaas-ua`'s check of the record, on the vector rows
+forge reads; BUILT with the pool-shared review's fix). These are extra checks, the contract stays the guard. Refused
+by either, the registration is `dead` as `UA_REGISTER_POP_REFUSED: …` and no part is sent; a test changes only an
+entry's signature under a valid `pop` and sees zero cache sends. The parts are the `call` share of the EVM spend breaker: past `breaker.call_budget_pct` of
 `gas_budget_per_hour` no part is sent and the `register` waits `UA_KEY_NOT_CACHED` (payments run to the whole budget). The share counts
 the window's settled spend plus each part still in flight at its gas limit × max fee (the largest any of its versions was signed at; read
 back after a restart from its journal row or its tracked job), released at its receipt (T21 L81, 2026-11-16); the lane asks it before

@@ -128,21 +128,15 @@ pub fn kem_record_message(
 /// ZAP-54 (review C-1): the payment KEM record `setPaymentKemKey` and a registration's entry sign.
 pub const PAYMENT_KEM_RECORD_TYPE: &str =
     "UAPaymentKemRecord(bytes32 ua,uint8 family,uint64 version,uint8 scheme,bytes32 kemPkHash)";
-/// The families this release lists (`UAKinds.PAYMENT_KEM_FAMILIES`): 1 zether-pool, 2 pqz-pool.
-pub const PAYMENT_KEM_FAMILIES: [u8; 2] = [1, 2];
-
 /// `hashStruct(UAPaymentKemRecord{ua, family, version, scheme: kem_pk[0], kemPkHash: keccak256(kem_pk)})`
-/// (`UAKinds.paymentKemRecordDigest`'s struct): a family not listed is `PaymentKemFamily`, the key as
-/// [`kem_record_hash`] checks it (`KemKeyLength`, `KemScheme`); version 0 is a payment KEM version.
+/// (`UAKinds.paymentKemRecordDigest`'s struct), the key as [`kem_record_hash`] checks it (`KemKeyLength`, `KemScheme`);
+/// version 0 is a payment KEM version. Which families a registry lists is its own (`paymentKemFamilies()`), not checked here.
 pub fn payment_kem_record_hash(
     ua: &[u8; 32],
     family: u8,
     version: u64,
     kem_pk: &[u8],
 ) -> Result<[u8; 32]> {
-    if !PAYMENT_KEM_FAMILIES.contains(&family) {
-        return Err(UAError::PaymentKemFamily(family));
-    }
     let scheme = match kem_pk.first() {
         None => return Err(UAError::KemKeyLength),
         Some(&s @ KEM_SCHEME_MLKEM1024_X25519) => s,
@@ -2153,6 +2147,47 @@ pub fn check_kem_record_with(
             &ALL_ENABLED,
             ua,
             &purpose_tag("kem")?,
+            &digest,
+            sig,
+            &cx,
+            &bits,
+        )?,
+        UAError::Unauthorized,
+    )
+}
+
+/// A payment KEM record as `setPaymentKemKey` and a registration's entry check its signature (ZAP-54, review Codex F-1): `ua`
+/// the id of `key_data`, the key as [`payment_kem_record_hash`] checks it, `sig` in the `pop` format over
+/// [`payment_kem_record_message`]. Any registered kind signs (no holder rule). The family's listing and the version's use are
+/// the registry's state, not checked here.
+#[allow(clippy::too_many_arguments)]
+pub fn check_payment_kem_record(
+    kind: u16,
+    key_data: &[u8],
+    ua: &[u8; 32],
+    family: u8,
+    version: u64,
+    kem_pk: &[u8],
+    sig: &[u8],
+    members: &Members,
+) -> Result<()> {
+    if !is_record_of(kind, key_data, ua)? {
+        return Err(UAError::Unauthorized);
+    }
+    let digest = payment_kem_record_digest(ua, family, version, kem_pk)?;
+    let bits = Bits::new(None);
+    let cx = Cx {
+        members,
+        at: &|_, _| None,
+    };
+    bits.verdict(
+        signature_ok(
+            kind,
+            key_data,
+            key_data,
+            &ALL_ENABLED,
+            ua,
+            &purpose_payment_kem(),
             &digest,
             sig,
             &cx,
