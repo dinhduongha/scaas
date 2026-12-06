@@ -1,0 +1,6 @@
+# rv7 mutants at commit 679b27a03 (name | outcome | test)
+rv7-full-resumes | killed | CARGO_INCREMENTAL=0 ${CAPPED:-scripts/capped} cargo test --manifest-path pqz-core/pqzh/ligero/Cargo.toml --release --offline --features set-n2304-kmax4096 --test pool_hash tree_full_at_2_pow_32
+rv7-beyond-capacity | killed | CARGO_INCREMENTAL=0 ${CAPPED:-scripts/capped} cargo test --manifest-path pqz-core/pqzh/ligero/Cargo.toml --release --offline --features set-n2304-kmax4096 --test pool_hash tree_full_at_2_pow_32
+rv7-len-clamped | killed | CARGO_INCREMENTAL=0 ${CAPPED:-scripts/capped} cargo test --manifest-path pqz-core/pqzh/ligero/Cargo.toml --release --offline --features set-n2304-kmax4096 --test pool_hash tree_full_at_2_pow_32
+rv7-resumed-keeps-leaves | killed | CARGO_INCREMENTAL=0 ${CAPPED:-scripts/capped} cargo test --manifest-path pqz-core/pqzh/ligero/Cargo.toml --release --offline --features set-n2304-kmax4096 --lib tree_tests
+4 mutants, 4 killed, 0 survived (0 killed elsewhere), 0 not loaded
