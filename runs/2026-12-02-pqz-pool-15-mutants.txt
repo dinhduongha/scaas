@@ -1,0 +1,4 @@
+# 15 mutants at commit 35417abbd (name | outcome | test)
+b-max-off-by-matrix | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G scripts/capped cargo test --manifest-path pqz-core/pqzh/ligero/Cargo.toml --release --offline -j2 --features set-n2304-kmax4096,test-hooks --test pool_bounds
+b-max-outer-cap | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G scripts/capped cargo test --manifest-path pqz-core/pqzh/ligero/Cargo.toml --release --offline -j2 --features set-n2304-kmax4096,test-hooks --test pool_bounds
+2 mutants, 2 killed, 0 survived (0 killed elsewhere), 0 not loaded
