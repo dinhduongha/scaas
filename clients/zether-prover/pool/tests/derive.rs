@@ -12,29 +12,44 @@ use zether_pool::poseidon::fr_from_be32;
 
 fn bytes<const N: usize>(v: &Value) -> [u8; N] {
     let s = v.as_str().expect("a hex string");
-    hex::decode(&s[2..]).expect("hex").try_into().expect("its length")
+    hex::decode(&s[2..])
+        .expect("hex")
+        .try_into()
+        .expect("its length")
 }
 
 #[test]
 fn derive_rows_decode_here() {
-    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../../smartcontracts/vectors/zether-pool/derive.json");
+    let path = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../../smartcontracts/vectors/zether-pool/derive.json"
+    );
     let d: Value = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
     let pools = d["pools"].as_array().unwrap();
     assert_eq!(pools.len(), 4);
     for p in pools {
-        assert!(g1_from_bytes(&bytes::<128>(&p["hPool"])).is_ok(), "hPool: {p}");
+        assert!(
+            g1_from_bytes(&bytes::<128>(&p["hPool"])).is_ok(),
+            "hPool: {p}"
+        );
         let id = fr_from_be32(&bytes::<32>(&p["poolId"])).expect("a canonical poolId");
         let b = id.into_bigint();
         assert!(b.num_bits() <= 222, "poolId ≥ 2^222: {p}");
         // the largest position of this pool, built from its parts, is below r: no wrap
         let top = id * Fr::from(1u64 << 32) + Fr::from(u32::MAX);
-        let mut want = b;
-        want.muln(32);
+        let mut want = b << 32;
         assert!(!want.add_with_carry(&ark_ff::BigInt::from(u32::MAX as u64)));
         assert_eq!(top.into_bigint(), want, "index + 2^32·poolId wrapped");
     }
     for l in d["labels"].as_array().unwrap() {
-        assert!(fr_from_be32(&bytes::<32>(&l["label"])).is_some(), "label: {l}");
-        l["nonce"].as_str().expect("a decimal nonce").parse::<u64>().expect("a u64 nonce");
+        assert!(
+            fr_from_be32(&bytes::<32>(&l["label"])).is_some(),
+            "label: {l}"
+        );
+        l["nonce"]
+            .as_str()
+            .expect("a decimal nonce")
+            .parse::<u64>()
+            .expect("a u64 nonce");
     }
 }

@@ -1444,7 +1444,7 @@ fn credit_without_copy() {
     let (o, _) = withdraw_seeded(8, &s, note(label0(), W), 12, Forge::default());
     let vk = &keys(8).1;
     assert_eq!(verify_withdraw(vk, var(8), &s, &o), Ok(()));
-    let (c, cs) = o.credit.clone().unwrap();
+    let (c, cs) = o.credit.unwrap();
     assert!(
         c.c_wa.is_zero()
             && c.d_wa.is_zero()

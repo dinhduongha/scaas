@@ -12,9 +12,7 @@
 //! UNAUDITED.
 
 use ark_bls12_381::Fr;
-use ark_ff::UniformRand;
-use rand_chacha::rand_core::SeedableRng;
-use rand_chacha::ChaCha20Rng;
+use ark_ff::PrimeField;
 use sha2::{Digest, Sha256};
 use zeroize::Zeroize;
 use zether_pool::keys::{keys, rows_json};
@@ -54,19 +52,18 @@ fn main() {
         ["contribute", inp, out] => {
             let (t, _) = powers_from_json(&read(inp), "contribution")
                 .unwrap_or_else(|e| fail(format!("{e:?}")));
-            let mut seed = [0u8; 32];
-            getrandom::getrandom(&mut seed).unwrap_or_else(|e| fail(e));
-            let mut rng = ChaCha20Rng::from_seed(seed);
-            seed.zeroize();
-            let mut s = Fr::rand(&mut rng);
-            drop(rng);
+            // 64 bytes of the operating system's generator reduced mod r (bias below 2^-130), no generator state kept
+            let mut wide = [0u8; 64];
+            getrandom::getrandom(&mut wide).unwrap_or_else(|e| fail(e));
+            let mut s = Fr::from_le_bytes_mod_order(&wide);
+            wide.zeroize();
             let u = contribute(&t, s);
             s.zeroize();
             let u = u.unwrap_or_else(|e| fail(format!("{e:?}")));
             std::fs::write(out, powers_json(&u.powers, Some(&u.s2))).unwrap_or_else(|e| fail(e));
             eprintln!(
-                "[zether-pool-setup] contribution written to {out}; the secret and its powers are wiped (stack copies \
-                 and the generator's state, dropped unwiped, excepted)"
+                "[zether-pool-setup] contribution written to {out}; the secret, its powers and the drawn bytes are \
+                 wiped (stack copies excepted)"
             );
         }
         ["verify-update", prev, next] => {
