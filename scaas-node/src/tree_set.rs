@@ -619,6 +619,8 @@ pub fn piece(
 pub(crate) mod tests {
     use super::*;
 
+    include!("../../clients/ua-rs/tests/support/tree_secrets.rs");
+
     fn rows(name: &str) -> Value {
         let p = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("../smartcontracts/vectors/pqchat")
@@ -638,9 +640,12 @@ pub(crate) mod tests {
         }
     }
 
-    /// Every commit step of `tree-secrets.json`'s scenarios as a `commit` job's args (the signature a placeholder).
+    /// Every commit step of `tree-secrets/`' scenarios as a `commit` job's args (the signature a placeholder).
     pub(crate) fn sets() -> Vec<Value> {
-        let v = rows("tree-secrets.json");
+        let v = tree_secrets_at(
+            &std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("../smartcontracts/vectors/pqchat/tree-secrets"),
+        );
         let mut out = Vec::new();
         for sc in arr(&v["scenarios"]) {
             for st in arr(&sc["steps"]) {

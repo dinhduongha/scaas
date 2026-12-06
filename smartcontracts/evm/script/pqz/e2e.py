@@ -713,8 +713,20 @@ def ua_binding(tok, at, m):
 # ------------------------------------------------------------------ release deploy gate (C5-1, NET-EVM-06)
 
 
+def release_runtime(name, base):
+    """`name`'s runtime size in the size baseline `base` (one file a source directory, ARCH-POS-41), read by the size
+    gate's loader: a row in two files or a directory inside refuses (review X-4); no row, the EIP-170 size."""
+    sys.path.insert(0, os.path.join(ROOT, "scripts"))
+    import size_gate
+
+    raw, _, errs = size_gate.load_baseline(base)
+    if errs:
+        raise SystemExit(f"size baseline {base}: {'; '.join(errs)}")
+    return raw.get(name, 24_576)
+
+
 def require_release_gas(name):
-    """A release is one CREATE2 whose code deposit is EIP-8037 state gas, 1,530 per byte of runtime (size-baseline.json;
+    """A release is one CREATE2 whose code deposit is EIP-8037 state gas, 1,530 per byte of runtime (size-baseline/;
     a contract under the EIP-170 limit is priced at 24,576 B), on top of the regular gas that EIP-7825 caps at 2^24.
     Refuses before sending when the chain's actual block gas limit cannot hold it (as DeployBase._requireReleaseGas): the
     SCaaS testnet's gate (Q4 of CTR-MTX-30, R40). A public chain's gate (`RELEASE_GAS_GATE=public`) takes the release
@@ -726,8 +738,7 @@ def require_release_gas(name):
             f"RELEASE_GAS_GATE={gate}: e2e.py runs the testnet gate only; a public chain deploys through "
             "DeployBase (deploy.sh evm with RELEASE_GAS_GATE=public)"
         )
-    with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "size-baseline.json")) as f:
-        runtime = json.load(f).get(name, 24_576)
+    runtime = release_runtime(name, os.path.join(EVM, "size-baseline"))
     need = runtime * 1530 + (1 << 24)
     limit = int(rpc("eth_getBlockByNumber", ["latest", False])["gasLimit"], 16)
     if limit < need:
@@ -1580,6 +1591,27 @@ def self_test():
     verdict_rows()
     abi_check()
     release_rows()
+    size_baseline_rows()
+
+
+def size_baseline_rows():
+    """Review X-4 (ARCH-POS-41): the release gate's size row comes through the size gate's own loader, so a row in two
+    files of size-baseline/ refuses the run instead of taking the later file's (the control: one file, its row)."""
+    import tempfile
+
+    with tempfile.TemporaryDirectory() as d:
+        with open(os.path.join(d, "ua.json"), "w") as f:
+            json.dump({"UARegistry": 35_049}, f)
+        check(release_runtime("UARegistry", d) == 35_049, "release_runtime: the baseline's row (control)")
+        check(release_runtime("Small", d) == 24_576, "release_runtime: no row, the EIP-170 size")
+        with open(os.path.join(d, "zz.json"), "w") as f:
+            json.dump({"UARegistry": 24_576}, f)
+        try:
+            release_runtime("UARegistry", d)
+            refused = False
+        except SystemExit:
+            refused = True
+        check(refused, "release_runtime: a row in two files refused")
 
 
 def main():

@@ -1,0 +1,109 @@
+{
+ "PqChat": [
+  {
+   "sig": "addPath(bytes32,uint32,(bytes,bytes32,bytes)[])",
+   "class": "PERMISSIONLESS(unsigned pieces of a staged tree commit, each checked against its signed hash and the walk; treekem spec section 8)",
+   "error": ""
+  },
+  {
+   "sig": "addPathKeys(bytes32,bytes[])",
+   "class": "PERMISSIONLESS(unsigned pieces of a staged tree commit, each checked against its signed hash and the walk; treekem spec section 8)",
+   "error": ""
+  },
+  {
+   "sig": "addPathList(bytes32,uint32,bytes32[],uint32[],bytes32[])",
+   "class": "PERMISSIONLESS(unsigned pieces of a staged tree commit, each checked against its signed hash and the walk; treekem spec section 8)",
+   "error": ""
+  },
+  {
+   "sig": "addWraps(bytes32,uint32,(bytes32,uint64,bytes,bytes32,bytes)[])",
+   "class": "PERMISSIONLESS(unsigned wraps of an epoch, checked against its signed hash; pqchat.md section 10)",
+   "error": ""
+  },
+  {
+   "sig": "commit((bytes32,bytes32,uint64,uint64,bytes32,bytes32,bytes32,uint32,uint64,uint32,bytes32[],(uint32,bytes32,uint64)[],(uint32,bytes32,uint64,bytes32,bytes32)[],bytes32[],bytes32[],uint32,bytes32,bytes32,bytes,bool,bytes32),uint32[],bytes32[],bytes[],(bytes,bytes32,bytes)[],(bytes32,uint64,bytes,bytes32,bytes)[],(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]))",
+   "class": "SIGNED",
+   "error": ""
+  },
+  {
+   "sig": "createSession((bytes32,uint64,bytes32,address,bytes32[],(bytes32,uint64,bytes32)[],bytes32[],bytes,uint8,uint32,bytes32,uint16),(bytes32,uint64,bytes,bytes32,bytes)[],(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]))",
+   "class": "SIGNED",
+   "error": ""
+  },
+  {
+   "sig": "createTopic((bytes32,uint64,bytes32,address,string,bytes,bool),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]))",
+   "class": "SIGNED",
+   "error": ""
+  },
+  {
+   "sig": "editEntry((bytes32,bytes32,uint64,uint32,string,bytes),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]))",
+   "class": "SIGNED",
+   "error": ""
+  },
+  {
+   "sig": "initialize(bytes32,uint8)",
+   "class": "FACTORY",
+   "error": "PqChatNotFactory()"
+  },
+  {
+   "sig": "leave((bytes32,bytes32,bytes32,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]))",
+   "class": "SIGNED",
+   "error": ""
+  },
+  {
+   "sig": "postEntry((bytes32,bytes32,uint64,bytes32,(bytes32,address,bytes32,bytes32),string,bytes),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]))",
+   "class": "SIGNED",
+   "error": ""
+  },
+  {
+   "sig": "postMessage((bytes32,bytes32,bytes32,bytes16,uint64,bytes32[],bytes),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]))",
+   "class": "SIGNED",
+   "error": ""
+  },
+  {
+   "sig": "rekey((bytes32,bytes32,uint64,uint64,bytes32,bytes32[],(bytes32,uint64,bytes32)[],bytes32[],bytes),(bytes32,uint64,bytes,bytes32,bytes)[],(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]))",
+   "class": "SIGNED",
+   "error": ""
+  },
+  {
+   "sig": "remove((bytes32,bytes32,uint64,bytes32[],bytes32,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]))",
+   "class": "SIGNED",
+   "error": ""
+  },
+  {
+   "sig": "rescue(address)",
+   "class": "PERMISSIONLESS(the whole balance of a stray to the constant SCAAS_DEV_RESCUE; the contract holds nothing by design, CTR-GOV-26)",
+   "error": ""
+  },
+  {
+   "sig": "setTopicWriter((bytes32,bytes32,bool,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]))",
+   "class": "SIGNED",
+   "error": ""
+  },
+  {
+   "sig": "storeMessage(uint8,bytes8,bytes)",
+   "class": "PERMISSIONLESS(an unsigned blob, one per call; pqchat.md section 10)",
+   "error": ""
+  },
+  {
+   "sig": "treeLeave((bytes32,bytes32,bytes32,bytes32,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]))",
+   "class": "SIGNED",
+   "error": ""
+  },
+  {
+   "sig": "treeRemove((bytes32,bytes32,bytes32,uint64,bytes32[],bytes32,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]))",
+   "class": "SIGNED",
+   "error": ""
+  },
+  {
+   "sig": "updateTopic((bytes32,uint64,string,bytes,bool),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]))",
+   "class": "SIGNED",
+   "error": ""
+  },
+  {
+   "sig": "voteEntry((bytes32,bytes32,int8,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]))",
+   "class": "SIGNED",
+   "error": ""
+  }
+ ]
+}

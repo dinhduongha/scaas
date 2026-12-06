@@ -170,7 +170,7 @@ The meta-transaction pipeline every token uses (typed entries, envelopes, nonce 
 - the review-fix round: `T/smartcontracts/evm/runs/2026-11-24-review-fix-contract-summary.txt` (with
   `2026-11-24-review-fix-contract-mutants.py`), `2026-11-26-review-fix4-contract-summary.txt`, and the round's closing
   matrix (`2026-11-26-round-matrix.sh` and its summary)
-- `T/smartcontracts/evm/size-baseline.json` with `T/scripts/size_gate.py` (the size ratchet, ceiling 64 KiB)
+- `T/smartcontracts/evm/size-baseline/` with `T/scripts/size_gate.py` (the size ratchet, ceiling 64 KiB)
 
 **Dimension table** (ARCH-POS-22, `T/docs/review.md` §1; added 2026-11-24). Apply every dimension within this unit's
 scope; each row says what to hunt here. A row marked `N/A` gives its reason and stays. Every finding names its dimension
@@ -185,7 +185,7 @@ number (section 9).
 | 5 | Secrets and privacy | Pay records (`payNo`, `PayMeta.save`): business identifiers in clear (ARCH-POS-17); what a public observer learns from `RelayFeeRouter` events. |
 | 6 | Robustness and denial of service | Batch sizes, module loops, the relay-fee router's executor call (`RelayTargetNoCode`), griefing of a nonce lane, wrap / unwrap limit windows that one user can exhaust for others (CTR-TOK-31, R10 accepted), the largest typed op within 2^24 and EIP-8037. |
 | 7 | Failure handling | Named errors; no partial state after a failed module call; reentrancy across modules and through the relay executor; return-data bubbling; a failed fee transfer after the operation ran. |
-| 8 | Consistency across languages and layers | Every typehash and digest equal to `T/smartcontracts/vectors/typed/typed_ops.json`, `test/vectors/erc7739_kat.json`, `metatx_kat.json`, and to what clientkeys `evm.js` / `metaop.js`, `ua-rs` `wallet/eip712.rs` and the SDK `op/` build; `mtxSelectors()` equal the node's `typed.rs` / `guard.rs` rows and `selector_audit.json` in both directions. |
+| 8 | Consistency across languages and layers | Every typehash and digest equal to `T/smartcontracts/vectors/typed/typed_ops.json`, `test/vectors/erc7739_kat.json`, `metatx_kat.json`, and to what clientkeys `evm.js` / `metaop.js`, `ua-rs` `wallet/eip712.rs` and the SDK `op/` build; `mtxSelectors()` equal the node's `typed.rs` / `guard.rs` rows and `selector_audit/` in both directions. |
 | 9 | Contract specifics | The module split (A, P, T, W, R, Z, Q, S): DELEGATECALL storage, `msg.sender`, selector routing complete and unique; layout pins `test/v2/layout/NormalToken.json`, `WrappedToken.json`, `namespaces.json`; typehash pins; the size gate (`WrappedPqzToken` in `_above64KiB`); gas pins with old -> new figures; the factory catalogue and EIP-1167 clones; the `OpenFactoryLib` link (invariant 10). |
 | 10 | Performance and cost | Meta-tx overhead against `test/vectors/metatx-overhead-presplit.json` and the docs' figures; who pays the relay fee and the state gas of SSTORE2 records. |
 | 11 | Interfaces and misuse | Typed entries hard to misuse: one entry per operation, no generic `bytes` path that a client could sign by mistake; error codes stable across modules. |

@@ -1,0 +1,18 @@
+{
+  "_forms": {
+    "NormalZetherToken": "release",
+    "NormalZetherTokenP": "module",
+    "WrappedZetherToken": "release",
+    "WrappedZetherTokenP": "module",
+    "WrappedZetherTokenW": "module",
+    "WrappedZetherTokenZ": "module",
+    "ZetherLib": "library"
+  },
+  "NormalZetherToken": 17815,
+  "NormalZetherTokenP": 25419,
+  "WrappedZetherToken": 24073,
+  "WrappedZetherTokenP": 25966,
+  "WrappedZetherTokenW": 27510,
+  "WrappedZetherTokenZ": 30491,
+  "ZetherLib": 32228
+}

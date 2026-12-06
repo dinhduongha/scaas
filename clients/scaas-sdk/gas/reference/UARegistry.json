@@ -1,0 +1,758 @@
+{
+  "base": [
+    {
+      "entry": "registerBlsMulti",
+      "kind": "account",
+      "fresh": true,
+      "gas": 1811000,
+      "measured": 1810088,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#account_registerBlsMulti_fresh_registry",
+      "item": "members",
+      "per_item": {
+        "gas": 414333,
+        "base_count": 0,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#account_registerBlsMulti_per_item_registry",
+        "regular": 119152,
+        "measured_max": 64
+      },
+      "regular": {
+        "gas": 207000,
+        "measured": 206430,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#account_registerBlsMulti_n16_fresh_registry_regular,account_registerBlsMulti_n16_used_registry_regular,account_registerBlsMulti_n2_fresh_registry_regular,account_registerBlsMulti_n2_used_registry_regular,account_registerBlsMulti_n32_fresh_registry_regular,account_registerBlsMulti_n32_used_registry_regular,account_registerBlsMulti_n64_fresh_registry_regular,account_registerBlsMulti_n64_used_registry_regular"
+      }
+    },
+    {
+      "entry": "registerBlsMulti",
+      "kind": "account",
+      "fresh": false,
+      "gas": 1713000,
+      "measured": 1712168,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#account_registerBlsMulti_used_registry",
+      "item": "members",
+      "per_item": {
+        "gas": 414333,
+        "base_count": 0,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#account_registerBlsMulti_per_item_registry",
+        "regular": 119152,
+        "measured_max": 64
+      },
+      "regular": {
+        "gas": 207000,
+        "measured": 206430,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#account_registerBlsMulti_n16_fresh_registry_regular,account_registerBlsMulti_n16_used_registry_regular,account_registerBlsMulti_n2_fresh_registry_regular,account_registerBlsMulti_n2_used_registry_regular,account_registerBlsMulti_n32_fresh_registry_regular,account_registerBlsMulti_n32_used_registry_regular,account_registerBlsMulti_n64_fresh_registry_regular,account_registerBlsMulti_n64_used_registry_regular"
+      }
+    },
+    {
+      "entry": "register",
+      "kind": "ua-0x0101",
+      "fresh": true,
+      "gas": 1317000,
+      "measured": 1316303,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#ua-0x0101_register_fresh_vector",
+      "regular": {
+        "gas": 152000,
+        "measured": 151973,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#ua-0x0101_register_fresh_vector_regular"
+      }
+    },
+    {
+      "entry": "register",
+      "kind": "ua-0x0102",
+      "fresh": true,
+      "gas": 1431000,
+      "measured": 1430234,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#ua-0x0102_register_fresh_vector",
+      "regular": {
+        "gas": 315000,
+        "measured": 314864,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#ua-0x0102_register_fresh_vector_regular"
+      }
+    },
+    {
+      "entry": "register",
+      "kind": "ua-0x0103",
+      "fresh": true,
+      "gas": 1265000,
+      "measured": 1264646,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#ua-0x0103_register_fresh_vector",
+      "regular": {
+        "gas": 150000,
+        "measured": 149276,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#ua-0x0103_register_fresh_vector_regular"
+      }
+    },
+    {
+      "entry": "register",
+      "kind": "ua-0x0104",
+      "fresh": true,
+      "gas": 1376000,
+      "measured": 1375903,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#ua-0x0104_register_fresh_vector",
+      "regular": {
+        "gas": 163000,
+        "measured": 162613,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#ua-0x0104_register_fresh_vector_regular"
+      }
+    },
+    {
+      "entry": "register",
+      "kind": "ua-0x0105",
+      "fresh": true,
+      "gas": 1598000,
+      "measured": 1597694,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#ua-0x0105_register_fresh_vector",
+      "regular": {
+        "gas": 189000,
+        "measured": 188564,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#ua-0x0105_register_fresh_vector_regular"
+      }
+    },
+    {
+      "entry": "register",
+      "kind": "ua-0x0106",
+      "fresh": true,
+      "gas": 1880000,
+      "measured": 1879395,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#ua-0x0106_register_fresh_vector",
+      "regular": {
+        "gas": 324000,
+        "measured": 323385,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#ua-0x0106_register_fresh_vector_regular"
+      }
+    },
+    {
+      "entry": "register",
+      "kind": "ua-0x0107",
+      "fresh": true,
+      "gas": 1603000,
+      "measured": 1602176,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#ua-0x0107_register_fresh_vector",
+      "regular": {
+        "gas": 340000,
+        "measured": 339926,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#ua-0x0107_register_fresh_vector_regular"
+      }
+    },
+    {
+      "entry": "register",
+      "kind": "ua-0x0108",
+      "fresh": true,
+      "gas": 1361000,
+      "measured": 1360946,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#ua-0x0108_register_fresh_vector",
+      "regular": {
+        "gas": 148000,
+        "measured": 147656,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#ua-0x0108_register_fresh_vector_regular"
+      }
+    },
+    {
+      "entry": "register",
+      "kind": "ua-0x0130",
+      "fresh": true,
+      "gas": 11165000,
+      "measured": 11164540,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#ua-0x0130_register_fresh_vector",
+      "regular": {
+        "gas": 4283000,
+        "measured": 4282600,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#ua-0x0130_register_fresh_vector_regular"
+      }
+    },
+    {
+      "entry": "register",
+      "kind": "ua-0x0131",
+      "fresh": true,
+      "gas": 15230000,
+      "measured": 15229474,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#ua-0x0131_register_fresh_vector",
+      "regular": {
+        "gas": 5998000,
+        "measured": 5997454,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#ua-0x0131_register_fresh_vector_regular"
+      }
+    },
+    {
+      "entry": "register",
+      "kind": "ua-0x0132",
+      "fresh": true,
+      "gas": 6184000,
+      "measured": 6183483,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#ua-0x0132_register_fresh_vector",
+      "regular": {
+        "gas": 2630000,
+        "measured": 2629293,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#ua-0x0132_register_fresh_vector_regular"
+      }
+    },
+    {
+      "entry": "register",
+      "kind": "ua-0x0133",
+      "fresh": true,
+      "gas": 14765000,
+      "measured": 14764653,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#ua-0x0133_register_fresh_vector",
+      "regular": {
+        "gas": 1518000,
+        "measured": 1517913,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#ua-0x0133_register_fresh_vector_regular"
+      }
+    },
+    {
+      "entry": "register",
+      "kind": "ua-0x0134",
+      "fresh": true,
+      "gas": 12557000,
+      "measured": 12556379,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#ua-0x0134_register_fresh_vector",
+      "regular": {
+        "gas": 338000,
+        "measured": 337799,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#ua-0x0134_register_fresh_vector_regular"
+      },
+      "stand_in": "ML-DSA-87's PoP on a GasBurner standing in for its precompile (0x...5caa0014) at the calibrated 135,000 + 6 a message word, less 2,900 (CTR-UA-39: the kind is enabled only where a precompile verifies it)"
+    },
+    {
+      "entry": "register",
+      "kind": "ua-0x0135",
+      "fresh": true,
+      "gas": 11302000,
+      "measured": 11301001,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#ua-0x0135_register_fresh_vector",
+      "regular": {
+        "gas": 5446000,
+        "measured": 5445691,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#ua-0x0135_register_fresh_vector_regular"
+      }
+    },
+    {
+      "entry": "register",
+      "kind": "ua-0x0141",
+      "fresh": true,
+      "gas": 1796000,
+      "measured": 1795571,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#ua-0x0141_register_fresh_vector",
+      "regular": {
+        "gas": 202000,
+        "measured": 201311,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#ua-0x0141_register_fresh_vector_regular"
+      }
+    },
+    {
+      "entry": "registerWebAuthn",
+      "kind": "ua-0x0100",
+      "fresh": true,
+      "gas": 2053000,
+      "measured": 2052853,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#ua-0x0100_registerWebAuthn_fresh_vector",
+      "regular": {
+        "gas": 350000,
+        "measured": 349963,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#ua-0x0100_registerWebAuthn_fresh_vector_regular"
+      }
+    },
+    {
+      "entry": "cacheExpandedKey",
+      "kind": "ua-0x0130",
+      "fresh": true,
+      "gas": 40312000,
+      "measured": 40311118,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#ua-0x0130_cacheExpandedKey_fresh_p0",
+      "regular": {
+        "gas": 8596000,
+        "measured": 8595748,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#ua-0x0130_cacheExpandedKey_fresh_p0_regular"
+      }
+    },
+    {
+      "entry": "cacheExpandedKey",
+      "kind": "ua-0x0131",
+      "fresh": true,
+      "gas": 42317000,
+      "measured": 42316590,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#ua-0x0131_cacheExpandedKey_fresh_p0,ua-0x0131_cacheExpandedKey_fresh_p1",
+      "regular": {
+        "gas": 9035000,
+        "measured": 9034500,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#ua-0x0131_cacheExpandedKey_fresh_p0_regular,ua-0x0131_cacheExpandedKey_fresh_p1_regular"
+      }
+    },
+    {
+      "entry": "register",
+      "kind": "kem",
+      "fresh": true,
+      "gas": 2888000,
+      "measured": 2887539,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#kem_register_fresh_commit,kem_register_fresh_full",
+      "regular": {
+        "gas": 58000,
+        "measured": 57039,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#kem_register_fresh_commit_regular,kem_register_fresh_full_regular"
+      }
+    },
+    {
+      "entry": "setKemKey",
+      "kind": "kem",
+      "fresh": true,
+      "gas": 2922000,
+      "measured": 2921409,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#kem_setKemKey_fresh_commit",
+      "regular": {
+        "gas": 91000,
+        "measured": 90909,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#kem_setKemKey_fresh_commit_regular"
+      }
+    },
+    {
+      "entry": "register",
+      "kind": "pqz-key",
+      "fresh": true,
+      "gas": 28952000,
+      "measured": 28951121,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz-key_register_fresh_mldsa87",
+      "regular": {
+        "gas": 272000,
+        "measured": 271271,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz-key_register_fresh_mldsa87_regular"
+      }
+    },
+    {
+      "entry": "register",
+      "kind": "pqz-pop",
+      "fresh": true,
+      "gas": 79028000,
+      "measured": 79027609,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz-pop_register_fresh_mldsa87",
+      "regular": {
+        "gas": 3085000,
+        "measured": 3084529,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz-pop_register_fresh_mldsa87_regular"
+      },
+      "stand_in": "the PQZ precompile a GasBurner at the set's calibrated row (test/vectors/pqz-gas/n2304-kmax4096.json, calibrated rows 2026-11-15: REGISTER 2,093,000 + 3 a word of its 48,919-byte input = 2,097,587) less 2,900 (a cold stand-in against a warm precompile), behind the registry's PqzKeyVerifier (slot 0x0142); the key and proof the set's self-test R_REG vector (30,386 bytes); the addition measured on ML-DSA-87, its PoP on its stand-in (cancels in the difference)"
+    },
+    {
+      "entry": "storePqzPop",
+      "kind": "pqz",
+      "fresh": true,
+      "gas": 50119000,
+      "measured": 50118312,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_storePqzPop_fresh_mldsa87",
+      "regular": {
+        "gas": 2856000,
+        "measured": 2855082,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_storePqzPop_fresh_mldsa87_regular"
+      },
+      "stand_in": "the PQZ precompile a GasBurner at the set's calibrated row (test/vectors/pqz-gas/n2304-kmax4096.json, calibrated rows 2026-11-15: REGISTER 2,093,000 + 3 a word of its 48,919-byte input = 2,097,587) less 2,900 (a cold stand-in against a warm precompile), behind the registry's PqzKeyVerifier (slot 0x0142); the key and proof the set's self-test R_REG vector (30,386 bytes)"
+    },
+    {
+      "entry": "registerMsig",
+      "kind": "msig",
+      "fresh": true,
+      "gas": 1017000,
+      "measured": 1016081,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#msig_registerMsig_fresh_native",
+      "item": "members",
+      "per_item": {
+        "gas": 72895,
+        "base_count": 0,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#msig_registerMsig_per_item_native",
+        "regular": 11721,
+        "measured_max": 16
+      },
+      "regular": {
+        "gas": 121000,
+        "measured": 120979,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#msig_registerMsig_n16_fresh_native_regular,msig_registerMsig_n2_fresh_native_regular,msig_registerMsig_n4_fresh_native_regular,msig_registerMsig_n8_fresh_native_regular"
+      }
+    },
+    {
+      "entry": "acceptMembership",
+      "kind": "msig",
+      "fresh": true,
+      "gas": 255000,
+      "measured": 254582,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#msig_acceptMembership_fresh_native",
+      "item": "members",
+      "per_item": {
+        "gas": 12,
+        "base_count": 0,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#msig_acceptMembership_per_item_native",
+        "regular": 12,
+        "measured_max": 16
+      },
+      "regular": {
+        "gas": 59000,
+        "measured": 58742,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#msig_acceptMembership_n16_fresh_native_regular,msig_acceptMembership_n2_fresh_native_regular,msig_acceptMembership_n4_fresh_native_regular,msig_acceptMembership_n8_fresh_native_regular"
+      }
+    },
+    {
+      "entry": "updateMsig",
+      "kind": "msig",
+      "fresh": true,
+      "gas": 356000,
+      "measured": 355422,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#msig_updateMsig_fresh_native",
+      "item": "members",
+      "per_item": {
+        "gas": 78212,
+        "base_count": 0,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#msig_updateMsig_per_item_native",
+        "regular": 23132,
+        "measured_max": 16
+      },
+      "regular": {
+        "gas": 73000,
+        "measured": 72372,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#msig_updateMsig_n16_fresh_native_regular,msig_updateMsig_n2_fresh_native_regular,msig_updateMsig_n4_fresh_native_regular,msig_updateMsig_n8_fresh_native_regular"
+      }
+    }
+  ],
+  "verify": [
+    {
+      "signer": 0,
+      "gas": 0,
+      "measured": 0,
+      "source": "the reference signer (0 by definition)",
+      "sig_bytes": 96
+    },
+    {
+      "signer": 256,
+      "gas": 218000,
+      "measured": 217980,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#verify_0x0100_delta",
+      "sig_bytes": 1344
+    },
+    {
+      "signer": 257,
+      "gas": 19000,
+      "measured": 18902,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#verify_0x0101_delta",
+      "sig_bytes": 128
+    },
+    {
+      "signer": 258,
+      "gas": 180000,
+      "measured": 179483,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#verify_0x0102_delta",
+      "sig_bytes": 96
+    },
+    {
+      "signer": 259,
+      "gas": 20000,
+      "measured": 19695,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#verify_0x0103_delta",
+      "sig_bytes": 96
+    },
+    {
+      "signer": 260,
+      "gas": 38000,
+      "measured": 37337,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#verify_0x0104_delta",
+      "sig_bytes": 160
+    },
+    {
+      "signer": 261,
+      "gas": 50000,
+      "measured": 49296,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#verify_0x0105_delta",
+      "sig_bytes": 288
+    },
+    {
+      "signer": 262,
+      "gas": 173000,
+      "measured": 172003,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#verify_0x0106_delta",
+      "sig_bytes": 384
+    },
+    {
+      "signer": 263,
+      "gas": 155000,
+      "measured": 154612,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#verify_0x0107_delta",
+      "sig_bytes": 192
+    },
+    {
+      "signer": 264,
+      "gas": 15000,
+      "measured": 14583,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#verify_0x0108_delta",
+      "sig_bytes": 160
+    },
+    {
+      "signer": 304,
+      "gas": 81000,
+      "measured": 80126,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#verify_0x0130_delta",
+      "sig_bytes": 2432,
+      "stand_in": "ML-DSA-44 on a GasBurner standing in for its precompile (SCaaS testnet address 0x...5caa0012) at the calibrated 59,000 + 6 a message word; a chain without the precompile runs the registry's cached path, far dearer"
+    },
+    {
+      "signer": 305,
+      "gas": 123000,
+      "measured": 122591,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#verify_0x0131_delta",
+      "sig_bytes": 3328,
+      "stand_in": "ML-DSA-65 on a GasBurner standing in for its precompile (0x...5caa0013) at the calibrated 100,000 + 6 a message word; a chain without the precompile runs the registry's cached path, far dearer"
+    },
+    {
+      "signer": 306,
+      "gas": 2355000,
+      "measured": 2354914,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#verify_0x0132_delta",
+      "sig_bytes": 672,
+      "margin": 1000
+    },
+    {
+      "signer": 307,
+      "gas": 1339000,
+      "measured": 1338438,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#verify_0x0133_delta",
+      "sig_bytes": 7872
+    },
+    {
+      "signer": 308,
+      "gas": 160000,
+      "measured": 159493,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#verify_0x0134_delta",
+      "sig_bytes": 4640,
+      "stand_in": "ML-DSA-87 on a GasBurner standing in for its precompile (0x...5caa0014) at the calibrated 135,000 + 6 a message word; the kind is enabled only where a precompile verifies it (CTR-UA-39)"
+    },
+    {
+      "signer": 309,
+      "gas": 4824000,
+      "measured": 4823756,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#verify_0x0135_delta",
+      "sig_bytes": 1280,
+      "margin": 1000
+    },
+    {
+      "signer": 321,
+      "gas": 52000,
+      "measured": 51449,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#verify_0x0141_delta",
+      "sig_bytes": 160
+    },
+    {
+      "signer": 289,
+      "gas": 172000,
+      "measured": 171732,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#verify_0x0121_delta",
+      "sig_bytes": 160,
+      "item": "members",
+      "per_item": {
+        "gas": 1537,
+        "base_count": 0,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#verify_0x0121_per_item"
+      }
+    },
+    {
+      "signer": 257,
+      "gas": 27000,
+      "measured": 26906,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#verify_0x0101_delta + clients/scaas-sdk/gas/inputs.json#verify_line.kinds.257.precompile[0]-holder (smartcontracts/evm/test/ua/UAVerifyOnlyGas.t.sol test_T_GAS_voConsumer_perDepth: p256 requireAuthorized)",
+      "sig_bytes": 128,
+      "stand_in": "registry overhead on stand-in verifiers (the verify-only verifier VerifyOnlyStandIn, generation 1's verifiers the MockVerifier rule), added to the kind's measured verify delta: the row holds the holder verifier's cost, not the chain precompile's",
+      "path": "precompile",
+      "depth": 1
+    },
+    {
+      "signer": 257,
+      "gas": 40000,
+      "measured": 39316,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#verify_0x0101_delta + clients/scaas-sdk/gas/inputs.json#verify_line.kinds.257.precompile[1]-holder (smartcontracts/evm/test/ua/UAVerifyOnlyGas.t.sol test_T_GAS_voConsumer_perDepth: p256 requireAuthorized)",
+      "sig_bytes": 128,
+      "stand_in": "registry overhead on stand-in verifiers (the verify-only verifier VerifyOnlyStandIn, generation 1's verifiers the MockVerifier rule), added to the kind's measured verify delta: the row holds the holder verifier's cost, not the chain precompile's",
+      "path": "precompile",
+      "depth": 2
+    },
+    {
+      "signer": 257,
+      "gas": 52000,
+      "measured": 51726,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#verify_0x0101_delta + clients/scaas-sdk/gas/inputs.json#verify_line.kinds.257.precompile[2]-holder (smartcontracts/evm/test/ua/UAVerifyOnlyGas.t.sol test_T_GAS_voConsumer_perDepth: p256 requireAuthorized)",
+      "sig_bytes": 128,
+      "stand_in": "registry overhead on stand-in verifiers (the verify-only verifier VerifyOnlyStandIn, generation 1's verifiers the MockVerifier rule), added to the kind's measured verify delta: the row holds the holder verifier's cost, not the chain precompile's",
+      "path": "precompile",
+      "depth": 3
+    },
+    {
+      "signer": 257,
+      "gas": 65000,
+      "measured": 64136,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#verify_0x0101_delta + clients/scaas-sdk/gas/inputs.json#verify_line.kinds.257.precompile[3]-holder (smartcontracts/evm/test/ua/UAVerifyOnlyGas.t.sol test_T_GAS_voConsumer_perDepth: p256 requireAuthorized)",
+      "sig_bytes": 128,
+      "stand_in": "registry overhead on stand-in verifiers (the verify-only verifier VerifyOnlyStandIn, generation 1's verifiers the MockVerifier rule), added to the kind's measured verify delta: the row holds the holder verifier's cost, not the chain precompile's",
+      "path": "precompile",
+      "depth": 4
+    },
+    {
+      "signer": 257,
+      "gas": 40000,
+      "measured": 39642,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#verify_0x0101_delta + clients/scaas-sdk/gas/inputs.json#verify_line.kinds.257.fallback[0]-holder (smartcontracts/evm/test/ua/UAVerifyOnlyGas.t.sol test_T_GAS_voConsumer_perDepth: p256 requireAuthorized)",
+      "sig_bytes": 128,
+      "stand_in": "registry overhead on stand-in verifiers (the verify-only verifier VerifyOnlyStandIn, generation 1's verifiers the MockVerifier rule), added to the kind's measured verify delta: the row holds the holder verifier's cost, not the chain precompile's",
+      "path": "fallback",
+      "depth": 1
+    },
+    {
+      "signer": 257,
+      "gas": 53000,
+      "measured": 52052,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#verify_0x0101_delta + clients/scaas-sdk/gas/inputs.json#verify_line.kinds.257.fallback[1]-holder (smartcontracts/evm/test/ua/UAVerifyOnlyGas.t.sol test_T_GAS_voConsumer_perDepth: p256 requireAuthorized)",
+      "sig_bytes": 128,
+      "stand_in": "registry overhead on stand-in verifiers (the verify-only verifier VerifyOnlyStandIn, generation 1's verifiers the MockVerifier rule), added to the kind's measured verify delta: the row holds the holder verifier's cost, not the chain precompile's",
+      "path": "fallback",
+      "depth": 2
+    },
+    {
+      "signer": 257,
+      "gas": 65000,
+      "measured": 64462,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#verify_0x0101_delta + clients/scaas-sdk/gas/inputs.json#verify_line.kinds.257.fallback[2]-holder (smartcontracts/evm/test/ua/UAVerifyOnlyGas.t.sol test_T_GAS_voConsumer_perDepth: p256 requireAuthorized)",
+      "sig_bytes": 128,
+      "stand_in": "registry overhead on stand-in verifiers (the verify-only verifier VerifyOnlyStandIn, generation 1's verifiers the MockVerifier rule), added to the kind's measured verify delta: the row holds the holder verifier's cost, not the chain precompile's",
+      "path": "fallback",
+      "depth": 3
+    },
+    {
+      "signer": 257,
+      "gas": 77000,
+      "measured": 76872,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#verify_0x0101_delta + clients/scaas-sdk/gas/inputs.json#verify_line.kinds.257.fallback[3]-holder (smartcontracts/evm/test/ua/UAVerifyOnlyGas.t.sol test_T_GAS_voConsumer_perDepth: p256 requireAuthorized)",
+      "sig_bytes": 128,
+      "stand_in": "registry overhead on stand-in verifiers (the verify-only verifier VerifyOnlyStandIn, generation 1's verifiers the MockVerifier rule), added to the kind's measured verify delta: the row holds the holder verifier's cost, not the chain precompile's",
+      "path": "fallback",
+      "depth": 4
+    },
+    {
+      "signer": 306,
+      "gas": 2390000,
+      "measured": 2389182,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#verify_0x0132_delta + clients/scaas-sdk/gas/inputs.json#verify_line.kinds.306.precompile[0]-holder (smartcontracts/evm/test/ua/UAVerifyOnlyGas.t.sol test_T_GAS_voConsumer_perDepth: fndsa512 requirePortable)",
+      "sig_bytes": 672,
+      "margin": 1000,
+      "stand_in": "registry overhead on stand-in verifiers (the verify-only verifier VerifyOnlyStandIn, generation 1's verifiers the MockVerifier rule), added to the kind's measured verify delta: the row holds the holder verifier's cost, not the chain precompile's",
+      "path": "precompile",
+      "depth": 1
+    },
+    {
+      "signer": 306,
+      "gas": 2402000,
+      "measured": 2401592,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#verify_0x0132_delta + clients/scaas-sdk/gas/inputs.json#verify_line.kinds.306.precompile[1]-holder (smartcontracts/evm/test/ua/UAVerifyOnlyGas.t.sol test_T_GAS_voConsumer_perDepth: fndsa512 requirePortable)",
+      "sig_bytes": 672,
+      "margin": 1000,
+      "stand_in": "registry overhead on stand-in verifiers (the verify-only verifier VerifyOnlyStandIn, generation 1's verifiers the MockVerifier rule), added to the kind's measured verify delta: the row holds the holder verifier's cost, not the chain precompile's",
+      "path": "precompile",
+      "depth": 2
+    },
+    {
+      "signer": 306,
+      "gas": 2415000,
+      "measured": 2414002,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#verify_0x0132_delta + clients/scaas-sdk/gas/inputs.json#verify_line.kinds.306.precompile[2]-holder (smartcontracts/evm/test/ua/UAVerifyOnlyGas.t.sol test_T_GAS_voConsumer_perDepth: fndsa512 requirePortable)",
+      "sig_bytes": 672,
+      "margin": 1000,
+      "stand_in": "registry overhead on stand-in verifiers (the verify-only verifier VerifyOnlyStandIn, generation 1's verifiers the MockVerifier rule), added to the kind's measured verify delta: the row holds the holder verifier's cost, not the chain precompile's",
+      "path": "precompile",
+      "depth": 3
+    },
+    {
+      "signer": 306,
+      "gas": 2427000,
+      "measured": 2426412,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#verify_0x0132_delta + clients/scaas-sdk/gas/inputs.json#verify_line.kinds.306.precompile[3]-holder (smartcontracts/evm/test/ua/UAVerifyOnlyGas.t.sol test_T_GAS_voConsumer_perDepth: fndsa512 requirePortable)",
+      "sig_bytes": 672,
+      "margin": 1000,
+      "stand_in": "registry overhead on stand-in verifiers (the verify-only verifier VerifyOnlyStandIn, generation 1's verifiers the MockVerifier rule), added to the kind's measured verify delta: the row holds the holder verifier's cost, not the chain precompile's",
+      "path": "precompile",
+      "depth": 4
+    },
+    {
+      "signer": 306,
+      "gas": 2408000,
+      "measured": 2407507,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#verify_0x0132_delta + clients/scaas-sdk/gas/inputs.json#verify_line.kinds.306.fallback[0]-holder (smartcontracts/evm/test/ua/UAVerifyOnlyGas.t.sol test_T_GAS_voConsumer_perDepth: fndsa512 requirePortable)",
+      "sig_bytes": 672,
+      "margin": 1000,
+      "stand_in": "registry overhead on stand-in verifiers (the verify-only verifier VerifyOnlyStandIn, generation 1's verifiers the MockVerifier rule), added to the kind's measured verify delta: the row holds the holder verifier's cost, not the chain precompile's",
+      "path": "fallback",
+      "depth": 1
+    },
+    {
+      "signer": 306,
+      "gas": 2420000,
+      "measured": 2419917,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#verify_0x0132_delta + clients/scaas-sdk/gas/inputs.json#verify_line.kinds.306.fallback[1]-holder (smartcontracts/evm/test/ua/UAVerifyOnlyGas.t.sol test_T_GAS_voConsumer_perDepth: fndsa512 requirePortable)",
+      "sig_bytes": 672,
+      "margin": 1000,
+      "stand_in": "registry overhead on stand-in verifiers (the verify-only verifier VerifyOnlyStandIn, generation 1's verifiers the MockVerifier rule), added to the kind's measured verify delta: the row holds the holder verifier's cost, not the chain precompile's",
+      "path": "fallback",
+      "depth": 2
+    },
+    {
+      "signer": 306,
+      "gas": 2433000,
+      "measured": 2432327,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#verify_0x0132_delta + clients/scaas-sdk/gas/inputs.json#verify_line.kinds.306.fallback[2]-holder (smartcontracts/evm/test/ua/UAVerifyOnlyGas.t.sol test_T_GAS_voConsumer_perDepth: fndsa512 requirePortable)",
+      "sig_bytes": 672,
+      "margin": 1000,
+      "stand_in": "registry overhead on stand-in verifiers (the verify-only verifier VerifyOnlyStandIn, generation 1's verifiers the MockVerifier rule), added to the kind's measured verify delta: the row holds the holder verifier's cost, not the chain precompile's",
+      "path": "fallback",
+      "depth": 3
+    },
+    {
+      "signer": 306,
+      "gas": 2445000,
+      "measured": 2444737,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#verify_0x0132_delta + clients/scaas-sdk/gas/inputs.json#verify_line.kinds.306.fallback[3]-holder (smartcontracts/evm/test/ua/UAVerifyOnlyGas.t.sol test_T_GAS_voConsumer_perDepth: fndsa512 requirePortable)",
+      "sig_bytes": 672,
+      "margin": 1000,
+      "stand_in": "registry overhead on stand-in verifiers (the verify-only verifier VerifyOnlyStandIn, generation 1's verifiers the MockVerifier rule), added to the kind's measured verify delta: the row holds the holder verifier's cost, not the chain precompile's",
+      "path": "fallback",
+      "depth": 4
+    },
+    {
+      "signer": 257,
+      "gas": 28000,
+      "measured": 27557,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#verify_0x0101_delta + clients/scaas-sdk/gas/inputs.json#verify_line.write.accept: depth x the dearest step (smartcontracts/evm/test/ua/UAVerifyOnlyGas.t.sol test_T_GAS_voWrite_perDepth: acceptMembership of a p256 member held in generation 1)",
+      "sig_bytes": 128,
+      "stand_in": "registry overhead on stand-in verifiers (the verify-only verifier VerifyOnlyStandIn, generation 1's verifiers the MockVerifier rule), added to the kind's measured verify delta: the row holds the holder verifier's cost, not the chain precompile's",
+      "depth": 1,
+      "write": true
+    },
+    {
+      "signer": 257,
+      "gas": 37000,
+      "measured": 36212,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#verify_0x0101_delta + clients/scaas-sdk/gas/inputs.json#verify_line.write.accept: depth x the dearest step (smartcontracts/evm/test/ua/UAVerifyOnlyGas.t.sol test_T_GAS_voWrite_perDepth: acceptMembership of a p256 member held in generation 1)",
+      "sig_bytes": 128,
+      "stand_in": "registry overhead on stand-in verifiers (the verify-only verifier VerifyOnlyStandIn, generation 1's verifiers the MockVerifier rule), added to the kind's measured verify delta: the row holds the holder verifier's cost, not the chain precompile's",
+      "depth": 2,
+      "write": true
+    },
+    {
+      "signer": 257,
+      "gas": 45000,
+      "measured": 44867,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#verify_0x0101_delta + clients/scaas-sdk/gas/inputs.json#verify_line.write.accept: depth x the dearest step (smartcontracts/evm/test/ua/UAVerifyOnlyGas.t.sol test_T_GAS_voWrite_perDepth: acceptMembership of a p256 member held in generation 1)",
+      "sig_bytes": 128,
+      "stand_in": "registry overhead on stand-in verifiers (the verify-only verifier VerifyOnlyStandIn, generation 1's verifiers the MockVerifier rule), added to the kind's measured verify delta: the row holds the holder verifier's cost, not the chain precompile's",
+      "depth": 3,
+      "write": true
+    },
+    {
+      "signer": 257,
+      "gas": 54000,
+      "measured": 53522,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#verify_0x0101_delta + clients/scaas-sdk/gas/inputs.json#verify_line.write.accept: depth x the dearest step (smartcontracts/evm/test/ua/UAVerifyOnlyGas.t.sol test_T_GAS_voWrite_perDepth: acceptMembership of a p256 member held in generation 1)",
+      "sig_bytes": 128,
+      "stand_in": "registry overhead on stand-in verifiers (the verify-only verifier VerifyOnlyStandIn, generation 1's verifiers the MockVerifier rule), added to the kind's measured verify delta: the row holds the holder verifier's cost, not the chain precompile's",
+      "depth": 4,
+      "write": true
+    }
+  ]
+}

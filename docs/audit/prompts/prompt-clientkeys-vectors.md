@@ -146,7 +146,7 @@ The JS reference library and every vector generator, with the vector files they 
   the generators beside the vectors (`smartcontracts/vectors/metatx/famvec.py`, `gen_servicepull.py`, `ua/gen_liquidity.py`,
   `ua/gen_mldsa_cache.mjs`, `wraplimits/gen_wraplimits.py`, `pqz/pqz_kat.py`, `pqz/gen_wallet_state.sh`); the other writers of
   rows every language reads: `pqz-core/ffi/src/bin/pqz-vectors.rs`, `clients/zether-prover/src/vectors.rs`
-- the vector files: `smartcontracts/vectors/` (every directory) and `smartcontracts/evm/test/vectors/` (`selector_audit.json`,
+- the vector files: `smartcontracts/vectors/` (every directory) and `smartcontracts/evm/test/vectors/` (`selector_audit/`,
   `erc7739_kat.json`, `metatx_kat.json`, `dex_order_kat.json`, `mandate_kat.json`, `metatransfer_kat.json`,
   `smart_key_account_kat.json`, `smart_key_account_create2.json`, `webauthn_soft.json`, `hedera_kat.json`,
   `wrap_rate_vectors.json`)
@@ -176,7 +176,7 @@ d. **The `relayer` / `feeRecipient` zeroing.** Every typed op with an unbound `r
    non-zero unbound value whose digest equals `MetaTxLib.canon`'s; `evm.js` / `metaop.js` zero them exactly as the contract does.
 e. **Coverage both ways.** Every row is read by every language that implements the object (clientkeys, `ua-rs`, each `ua-*`,
    the SDK, the app cores, the node where it builds bytes); a row no reader reads and a reader that skips rows are findings.
-   `selector_audit.json` is generated from the contracts, not hand kept.
+   `selector_audit/` is generated from the contracts, not hand kept.
 f. **clientkeys as a signer.** The same custody rules as `ua-rs` where clientkeys signs or seals: keys and seeds not left in
    strings or logs, `wipe` after use, no secret in an error, no decryption oracle in `pqzopen.js`, `seal.js`, `pqchat.js`,
    `pqvault.js`.
@@ -189,7 +189,7 @@ h. **The round's rows** (added 2026-11-26): `ua-group.js` checks each group kind
    longer turns the group kinds into `UANotVerifiable`; `vectors/ua/groups.json` (the 28 verify negatives, read by forge,
    `ua-rs` and clientkeys); the `msig` reader rule by version (CTR-UA-74 `msig-reader-rule`: the tag's forms, `msigAt`,
    `accepted`, a nested `msig` member, step 6 into the pin's `msigVersions`) in `ua-verify.js` / `treekem.js` with the lie rows
-   of `tree-secrets.json` (worlds `msig-updated`, `msig-nested`; the world count pinned in the forge player); KEM version 0
+   of `tree-secrets/` (worlds `msig-updated`, `msig-nested`; the world count pinned in the forge player); KEM version 0
    accepted as `ua-rs` accepts it (C-7); the depth-9 commit of `tree.json`; `ua/portable.json`. Each new row read by every
    reader of its object (invariant e).
 i. **Path-less Adds and F-1** (added 2026-11-28; CTR-CHAT-26 R17-R20, C45-C47; F-1 of 2026-11-28): `treekem.js` derives the
@@ -245,7 +245,7 @@ number (section 9).
 | 6 | Robustness and denial of service | Bounded decode in every parser clientkeys exposes (records, keystore JSON, base64). |
 | 7 | Failure handling | Generators fail on an inconsistent input rather than write a partial file; `--check` fails on drift. |
 | 8 | Consistency across languages and layers | **Leads this dimension for the bytes' source.** Invariants a to e: every row read by every language, generated from the contract's or the standard's rules, with non-canonical and non-zero unbound rows. |
-| 9 | Contract specifics | `selector_audit.json`, `typed_ops.json` and the forge KATs against the contracts' constants; the typehash pins. |
+| 9 | Contract specifics | `selector_audit/`, `typed_ops.json` and the forge KATs against the contracts' constants; the typehash pins. |
 | 10 | Performance and cost | N/A for gas; say if a generator's gas rows (`sdk_gas.json`, `pqz-gas/`) are written from a run rather than computed. |
 | 11 | Interfaces and misuse | The clientkeys API: one builder per op, every field visible, defaults safe. |
 | 12 | Tests | Every generator's `--check` can fail; each refusal row has a positive twin; the clientkeys mutants. |

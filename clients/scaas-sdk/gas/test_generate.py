@@ -222,8 +222,7 @@ def main():
 
     with open(os.path.join(generate.ROOT, "clients", "scaas-sdk", "gas", "inputs.json")) as f:
         inputs = json.load(f)
-    with open(os.path.join(generate.ROOT, inputs["measurements"])) as f:
-        real = json.load(f)
+    real = generate.load_measurements(os.path.join(generate.ROOT, inputs["measurements"]))
     key = "app_3_createSession_m8w8_used_flat_regular"
     assert key in real and not refused(lambda: generate.table(inputs, real)), "control"
     assert refused(lambda: generate.table(inputs, dict(real, **{key: real[key] * 10}))), "a point inside the grid above"
@@ -242,6 +241,60 @@ def main():
         moved = copy.deepcopy(inputs)
         moved["derived"]["app_3:rekey"]["line"][0][i] = bad
         assert refused(lambda m=moved: generate.derived_rows(m)), ("a point off its forge pin", i)
+    # ARCH-POS-41: the table split by measured contract and merged back is the same table, row for row; an unmapped row
+    # refuses the split
+    import tempfile
+
+    t = {
+        "format": "f",
+        "v": 2,
+        "base": [
+            {"kind": "token", "entry": "mtxPay"},
+            {"kind": "evm", "entry": "transaction"},
+            {"kind": "account", "entry": "registerBlsMulti"},
+            {"kind": "account", "entry": "mtxAddKey"},
+        ],
+        "verify": [{"signer": 0x0101}, {"signer": 0}],
+    }
+    files = generate.split_table(t)
+    assert sorted(files) == ["SmartKeyAccount.json", "Token.json", "Transaction.json", "UARegistry.json", "table.json"]
+    with tempfile.TemporaryDirectory() as d:
+        for n, text in files.items():
+            with open(os.path.join(d, n), "w") as f:
+                f.write(text)
+        u = generate.load_table(d)
+    key = lambda r: json.dumps(r, sort_keys=True)
+    assert sorted(map(key, u["base"])) == sorted(map(key, t["base"])) and u["verify"] == t["verify"], u
+    assert {k: u[k] for k in ("format", "v")} == {"format": "f", "v": 2}
+    assert refused(lambda: generate.split_table(dict(t, base=[{"kind": "nft", "entry": "mint"}])))
+    # review G-4: the measurement's files merged by one loader (generate.py, gas8037_table.py): a key in two files refused
+    with tempfile.TemporaryDirectory() as d:
+        for n, k in (("A.json", "x"), ("B.json", "y")):
+            with open(os.path.join(d, n), "w") as f:
+                json.dump({k: 1}, f)
+        assert generate.load_measurements(d) == {"x": 1, "y": 1}
+        with open(os.path.join(d, "C.json"), "w") as f:
+            json.dump({"x": 2}, f)
+        assert refused(lambda: generate.load_measurements(d))
+    # review X-6: `--out <file>.json` takes the one v2 document, unsplit, so a module's own entries need no contract
+    # (CLI-SDK-09); any other path the reference directory
+    mod = dict(t, base=[{"kind": "nft", "entry": "mint"}])
+    assert not refused(lambda: generate.outputs(mod, "module.json")), "a module's document split by the contract map"
+    one = generate.outputs(mod, os.path.join("m", "module.json"))
+    assert list(one) == [os.path.join("m", "module.json")] and json.loads(one[os.path.join("m", "module.json")]) == mod
+    assert sorted(generate.outputs(t, "ref")) == sorted(os.path.join("ref", n) for n in files)
+    # review X-7: directory mode changes only a reference directory: one with `.json` files and no table.json is refused
+    # before anything in it changes; in a reference directory only a `.json` file the table no longer has is stale
+    with tempfile.TemporaryDirectory() as d:
+        with open(os.path.join(d, "inputs.json"), "w") as f:
+            f.write("{}")
+        assert refused(lambda: generate.stale(d, generate.outputs(t, d)))
+        assert os.path.exists(os.path.join(d, "inputs.json"))
+        for n in ("table.json", "Old.json"):
+            with open(os.path.join(d, n), "w") as f:
+                f.write("{}")
+        os.remove(os.path.join(d, "inputs.json"))
+        assert generate.stale(d, generate.outputs(t, d)) == [os.path.join(d, "Old.json")]
     print("[test_generate] ok")
 
 

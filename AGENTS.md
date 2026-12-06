@@ -99,7 +99,7 @@ Follow a stated rule as stated; do not add assumptions or reopen it with options
     `pqz-core/params/sets/gen_set.py`; never edit it.
 - `lib/` is not committed: `smartcontracts/evm/lib/<name>` are links into `vendor/` that `scripts/vendor.sh install` (or `link`)
   writes, then `check` (commit, sha256 and tree pins; `scripts/evm_libs.sh` wraps it).
-- **Size gate** (`scripts/size_gate.py`, `size-baseline.json`): a ratchet; the ceiling is 131,072 B runtime and 262,144 B init on the reset
+- **Size gate** (`scripts/size_gate.py`, `size-baseline/`): a ratchet; the ceiling is 131,072 B runtime and 262,144 B init on the reset
   chain (CTR-GOV-19, NET-EVM-06). No contract is above 64 KiB since the body-module split; the `_above64KiB` pin is gone. Prefer the levers in
   `docs/research/evm-size-levers.md`.
 - **Gas pins move only with old → new figures in the commit.** A set-parameter change is the owner's.
@@ -145,7 +145,7 @@ Follow a stated rule as stated; do not add assumptions or reopen it with options
   hex forms with `HEX_ARGS_REFUSED`.
 - Bound every untrusted decode, by length **and depth**: a stack overflow aborts the whole node.
 - Keep allow-lists equal to the contract's, per kind, both directions: `typed.rs` `TYPED` / `PLAIN` rows and `guard.rs`'s per-kind rules
-  against `mtxSelectors`, `_uaAllowed` and `selector_audit.json`.
+  against `mtxSelectors`, `_uaAllowed` and `selector_audit/`.
 - Never report `dead` while a transaction may still land.
 - `node.example.toml` holds no secrets, only names of env vars, files or keystores.
 - Do not touch the live testnet stack, its containers or its RPC port. It lives outside this repo. Testing is local.
@@ -173,7 +173,7 @@ a fresh Fable agent, neither writer nor reporter, rules each P0–P2 confirmed, 
 | Area | Command |
 |---|---|
 | EVM | `cd smartcontracts/evm && forge test` (per set: `script/pqz/at-set.sh`); `forge test --isolate --match-path 'test/ua/{UAGas,UARegistryGroups}.t.sol'` |
-| Size | `T=$(mktemp -d); forge build src --sizes --json > "$T"/sizes.json; python3 ../../scripts/size_gate.py "$T"/sizes.json size-baseline.json` |
+| Size | `T=$(mktemp -d); forge build src --sizes --json > "$T"/sizes.json; python3 ../../scripts/size_gate.py "$T"/sizes.json size-baseline` |
 | Node | `cd scaas-node && cargo test && cargo clippy --all-targets -- -D warnings`; `cargo test --test e2e -- --ignored` |
 | Docs | `python3 scripts/docs_check.py check`; `python3 scripts/docs_check.py paths`; `python3 scripts/test_docs_check.py` |
 | Other | the header of `.github/workflows/ci.yml` lists every job's commands |
@@ -231,7 +231,7 @@ Oversized jobs get the terminal killed by `systemd-oomd`, and every agent with i
 - Hex forms are not interchangeable: Soroban job leaf bytes need `0x`, and a `u256` takes digits only.
 - `pay_ref`, `signature` and other job fields can go `dead` silently for a consumer on an old shape: job shape changes need a note for operators.
 - Mesh has no Soroban arm (`FAMILY_NOT_SUPPORTED`).
-- `size-baseline.json` is a ratchet, not a target: moving it needs a reason.
+- `size-baseline/` is a ratchet, not a target: moving it needs a reason.
 - A shell hook (rtk) may rewrite git commands: `git add --` with an empty path list once staged every file of a shared
   worktree. Build the path list first and refuse an empty one; commit with `git commit --only -- <explicit paths>` (through
   `rtk proxy git …` where the hook would rewrite it), and check `git diff --cached --name-only` before every commit.

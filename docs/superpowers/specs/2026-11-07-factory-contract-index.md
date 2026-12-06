@@ -364,7 +364,7 @@ call could corrupt (`creating()` is restored, step 4).
   cacheable forever. The node learns new **instances** from state, with no config.
 - **A kind's entries are per-kind rows.** Each entry of a new kind is a call-table row built from named fields
   (`typed.rs`), as for every contract today; the rows equal the implementation's state-changing entries both directions
-  through its `selector_audit.json` artifact. A catalogued kind with no node rows is refused by the node (fail closed) until a
+  through its `selector_audit/` artifact. A catalogued kind with no node rows is refused by the node (fail closed) until a
   node release adds them; a direct submission still works. A generic row built from an on-chain signature is not specified:
   the chain holds no parameter names, and named JSON fields need them.
 - **Clients and vectors:** no signed byte format changes (no typehash, no `mtx*`); token and DEX formats unchanged; the

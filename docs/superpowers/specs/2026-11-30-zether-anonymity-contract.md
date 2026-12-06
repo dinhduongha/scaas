@@ -683,7 +683,7 @@ reads `w` from `cWa − x_a·dWa`, a proven ciphertext in state (ZAP-50), whenev
 review's B-3, B-4, B-2, X-3). Every pool entry is a direct call; none is on `mtxSelectors()` or `_uaAllowed`, none is
 batchable. The node's rows (ZAP-57) mirror this table, both directions.
 
-| Entry | Who sends it | `mtxSelectors()` / `_uaAllowed` | `selector_audit.json` class | The relayer's pay |
+| Entry | Who sends it | `mtxSelectors()` / `_uaAllowed` | `selector_audit/` class | The relayer's pay |
 |---|---|---|---|---|
 | `mtxPoolDepositHidden` | anyone, with the depositor's signature | no | `SIGNED` (the depositor's Schnorr; and its proof) | the transfer's inner fee to `t.beneficiaryUA` (CTR-ZTH-05) |
 | `mtxPoolDepositPublic` | anyone, with the depositor's signature | no | `SIGNED` | none (fee 0) |
@@ -694,14 +694,14 @@ batchable. The node's rows (ZAP-57) mirror this table, both directions.
 
 **Which round moves the node's rows** (clarification 2026-12-06, one rule with the PQZ design's
 [PQP-124](2026-11-30-pqz-anonymity-contract.md#PQP-124); review of the two L2 plans, X-5). The node's allow-lists equal
-`selector_audit.json` in both directions (AGENTS.md "Node"; the node's `guard.rs` and `typed.rs` tests read the file
-and `typed_ops.json`). So the commit that moves either file adds the node rows those tests read: the `typed.rs`
+`selector_audit/` in both directions (AGENTS.md "Node"; the node's `guard.rs` and `typed.rs` tests read the directory
+and `typed_ops.json`). So the commit that moves either of them adds the node rows those tests read: the `typed.rs`
 `TYPED` / `PLAIN` row and its `guard.rs` rule. For the router's `mtxZetherPoolExclude` that commit is the router
 release, which carries both designs' `gov_router` rows ([CTR-GOV-34](../../decisions.md#CTR-GOV-34)'s Change of
 2026-12-06). "The node's rows (ZAP-57)" above keeps the rest for the node's round: the job kinds, the relayer's
 checks and its reads.
 
-The class column uses `selector_audit.json`'s own vocabulary (`SIGNED`, `PERMISSIONLESS(reason)`, `BIT(n)`; its test
+The class column uses `selector_audit/`'s own vocabulary (`SIGNED`, `PERMISSIONLESS(reason)`, `BIT(n)`; its test
 fails an unclassified row; R2-B-3). **`relayer`** (the withdraws' field; R2-X-6) is the fee's payee id only and does
 not bind `msg.sender`: anyone sends the call. This differs from the PQZ design, whose `relayer` is the one address
 allowed to send (its PQP-26, `PoolNotRelayer()`); the node's Zether rows do not copy that lane binding.
@@ -839,7 +839,7 @@ deposit. **Every verdict is provisional** until the build measures the integrate
 | Exclusion | ≈ 4.7 M (64 permutations: the old root checked and the new one computed, 2 × 2,213,903, + siblings, frontier rewrites; spec review A-12); relayed by `mtxZetherPoolExclude` + the router's pipeline ≈ 0.1 M, the siblings' calldata (1,024 B) and the holder kind's signature (a Zether Schnorr ≈ 0.15 M; an `mldsa65` holder ≈ 0.24 M on the precompile, ≈ 5.81 M cached) [estimate] | ≈ 0 (rewrites); ≈ 0.1 M for the router's nonce slot on first use | ≈ 4.7 M direct; ≈ 5.0 M relayed by a Zether UA, ≈ 10.6 M by a cached `mldsa65` | fits |
 | ASP root | ≈ 0.05 M + the ASP UA kind's signature | ≈ 0.1 M first ring slots | ≈ 0.15 M + signature | fits with a signature that fits |
 | Payment KEM record (`setPaymentKemKey`, ZAP-54) | ≈ 0.1 M + ≈ 1.6 KB of calldata and the signature's (64 gas a byte) + the UA kind's verify (`mldsa65` ≈ 0.24 M on the precompile, ≈ 5.8 M cached) | ≈ 2.5 M (the key by SSTORE2, a few slots) + ≈ 1,530 a signature byte (the signature stored with the key by `writeChunks`: 64 B ≈ + 0.1 M, `mldsa65` ≈ + 5.1 M; controller calls 92, 97, reviews R5-P-1, R6-C-1) | ≈ 2.7 M with a 64 B signature; an `mldsa65` UA, cached, ≈ 6.2 M regular and ≈ 13.8 M in all [estimate from measured] | fits with a signature that fits |
-| Payment KEM entry at registration (`register`'s `attrs.paymentKems`, per family; ZAP-54, owner 2026-12-02) | ≈ 0.1 M + ≈ 1.8 KB of calldata and the signature's (64 gas a byte) + the UA kind's verify (`mldsa65` ≈ 0.24 M on the precompile, ≈ 5.8 M cached) | ≈ 2.5 M + the signature by SSTORE2 (≈ 1,530 a byte: 64 B ≈ + 0.1 M, `mldsa65` ≈ + 5.1 M) | added to the registration's: an `mldsa65` UA, cached, ≈ 6.2 M regular and ≈ 13.8 M in all per family | ZAP-54's auto-split, by the regular cap and ARCH-POS-33's block share [estimate from measured, `clients/scaas-sdk/gas/reference.json` rows `ua-0x0131`, `pqz-pop`, `kem`; review R5-P-1]: an `mldsa65` PQ registration with its proof and both entries is, on the precompile (the SCaaS testnet), ≈ 4.9 M regular and ≈ 105–108 M in all, one transaction or two to three by the block share; on the cached path ≈ 21.6 M regular, above 2^24, so the entries always leave by the regular cap, whatever the block (`register` with its proof ≈ 9.1 M regular, each `setPaymentKemKey` ≈ 6.2 M regular and ≈ 13.8 M in all, each fitting) |
+| Payment KEM entry at registration (`register`'s `attrs.paymentKems`, per family; ZAP-54, owner 2026-12-02) | ≈ 0.1 M + ≈ 1.8 KB of calldata and the signature's (64 gas a byte) + the UA kind's verify (`mldsa65` ≈ 0.24 M on the precompile, ≈ 5.8 M cached) | ≈ 2.5 M + the signature by SSTORE2 (≈ 1,530 a byte: 64 B ≈ + 0.1 M, `mldsa65` ≈ + 5.1 M) | added to the registration's: an `mldsa65` UA, cached, ≈ 6.2 M regular and ≈ 13.8 M in all per family | ZAP-54's auto-split, by the regular cap and ARCH-POS-33's block share [estimate from measured, `clients/scaas-sdk/gas/reference/` rows `ua-0x0131`, `pqz-pop`, `kem`; review R5-P-1]: an `mldsa65` PQ registration with its proof and both entries is, on the precompile (the SCaaS testnet), ≈ 4.9 M regular and ≈ 105–108 M in all, one transaction or two to three by the block share; on the cached path ≈ 21.6 M regular, above 2^24, so the entries always leave by the regular cap, whatever the block (`register` with its proof ≈ 9.1 M regular, each `setPaymentKemKey` ≈ 6.2 M regular and ≈ 13.8 M in all, each fitting) |
 | Published payment request (`setPaymentRequest`, ZAP-54) | ≈ 0.05 M + the UA kind's signature | ≈ 0.2–0.4 M (two to four new slots; review R3-C-1) + the signature by SSTORE2, ≈ 1,530 per byte and its code account (its pointer packed, no new slot; a 64 B signature ≈ + 0.1 M, an `mldsa65` one ≈ + 5.1 M; controller call 79) [estimate] | ≈ 0.35–0.55 M + signature (64 B); ≈ 5.4 M + verify (`mldsa65`) | fits with a signature that fits |
 | Token creation with the property | `H_pool`'s hash to curve, the token's four key digests recomputed (ZAP-9, a few thousand each), the first ring slots [estimate, measured in the build] | the empty roots and the configuration slots | measured in the build (ZAP-80's deploy check) | — |
 
@@ -862,7 +862,7 @@ its numbers. The build measures every entry at every option (regular, state, tot
 integrated maximum with a first credit, deliveries, the auditor link and BUNDLE, which sets the pool's minimum block
 limit, Codex RR-10; the token's first hidden deposit with a delivery, and
 a hidden credit to both a `pendC`-only and a fully populated `pending`, Codex R2-5),
-regenerates `reference.json` / `sdk_gas.json` rows, and pins each with old → new in its commit. A worst-case root scan
+regenerates `reference/` / `sdk_gas/` rows, and pins each with old → new in its commit. A worst-case root scan
 (the last ring slot) adds ≈ 54 k (review A-5). Levers allowed when measured, none required: the frontier written only
 where needed (≈ −0.33 M per insert, A-4), Poseidon's optimized partial rounds with a KAT, the zero subtrees as constants
 (ZAP-7 already), a root mapping beside the ring (≈ −63 k). **Prover figures the build measures** (none exists yet; no
@@ -1095,7 +1095,7 @@ struct UAPaymentKemRecord { bytes32 ua; uint8 family; uint64 version; uint8 sche
   `0x4ec00da2333d3b261d859c3642549467171fc8e283cc43581d323073c04202da`); it emits `attrs.paymentKems` empty, as
   `registrationOf` returns it, the entries having their own `UAPaymentKemSet` (controller call 101, review R6-C-2);
   and `registrationOf`'s return tuple changes for every reader. What moves with them: the node's call-table and `PLAIN` (`REG`) rows of `typed.rs`, `guard.rs`'s
-  registry rule, NODE-GW-03 and `selector_audit.json` (equal to the contract both ways; controller call 100, review
+  registry rule, NODE-GW-03 and `selector_audit/` (equal to the contract both ways; controller call 100, review
   R6-N-1), the node's indexer filter on `UARegistered`
   (`indexer.rs`, `abi.rs`), every client log and `registrationOf` reader (`clientkeys`, `ua-rs`, the SDK), every
   `ua-*` registration builder, and every row of `smartcontracts/vectors/ua/portable.json` and `ua/nested.json` that
@@ -1105,7 +1105,7 @@ struct UAPaymentKemRecord { bytes32 ua; uint8 family; uint64 version; uint8 sche
   copier takes the entries from `paymentKemAt`), so `registration_blobs.json` does not move either. **The family list** (controller call 90, review R5-S-1): the registry
   answers `paymentKemFamilies()`, a `uint256` bit mask (bit `f` set when the release lists family `f`); the wallet
   and the node read it before building or checking entries. **Size and gas** [estimate from measured,
-  `clients/scaas-sdk/gas/reference.json` rows `ua-0x0131`, `pqz-pop` and `kem`; controller call 92, review R5-P-1]:
+  `clients/scaas-sdk/gas/reference/` rows `ua-0x0131`, `pqz-pop` and `kem`; controller call 92, review R5-P-1]:
   per entry ≈ 1.8 KB of calldata plus the signature (64 gas a byte, EIP-7976), `setPaymentKemKey`'s state (≈ 2.5 M,
   plus the signature by SSTORE2 at ≈ 1,530 a byte: a 64 B one ≈ + 0.1 M, an `mldsa65` one ≈ + 5.1 M) and the kind's
   verify (an `mldsa65` UA ≈ 0.24 M on the precompile, ≈ 5.8 M cached); its row is in §10. An `mldsa65` registration
@@ -1151,7 +1151,7 @@ struct UAPaymentKemRecord { bytes32 ua; uint8 family; uint64 version; uint8 sche
   and with an entry on a registry that lists no family (`PaymentKemFamily`); a classical-dominant `msig`'s entry
   refused `UAUnauthorized` and a PQ-eligible `msig`'s entry signed by its `pop` slots accepted (review R5-C-2); a
   `bls12381-multi` registration with an entry accepted; the six selectors and the event's topic 0 pinned, the node's
-  `PLAIN` (`REG`) rows, `guard.rs`'s registry rule and `selector_audit.json` equal to them both ways; a registration front-run without its entries, then repaired by
+  `PLAIN` (`REG`) rows, `guard.rs`'s registry rule and `selector_audit/` equal to them both ways; a registration front-run without its entries, then repaired by
   `setPaymentKemKey`; a UA registered without it registering version 1 at its first payment request, the request issued after the record lands; a UA registered from a registration blob read back with no entry, repaired at its first receive (controller call 108, review R7-X-1).
 - **The family-labelled delivery KDF:** `deliveryKey(family, kemSecret, chainUid, token, anchor) = HKDF-SHA256(ikm =
   kemSecret, salt = ∅, info = "SCAAS-POOL-DELIVERY-V1" ‖ u8(family) ‖ chainUid (32) ‖ token (20) ‖ anchor, L = 32)`,

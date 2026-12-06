@@ -1,0 +1,79 @@
+{
+ "UARegistry": [
+  {
+   "sig": "acceptMembership(bytes32,(uint16,(uint16,bytes)[],bytes))",
+   "class": "SIGNED",
+   "error": ""
+  },
+  {
+   "sig": "cacheExpandedKey(uint16,bytes,uint256)",
+   "class": "PERMISSIONLESS(caches part of a public ML-DSA key's expansion; it changes no record)",
+   "error": ""
+  },
+  {
+   "sig": "register(uint16,bytes,(bytes,bytes32,(uint8,bytes,bytes32),bytes32),bytes,bytes)",
+   "class": "SIGNED",
+   "error": ""
+  },
+  {
+   "sig": "registerBlsMulti((bytes,uint16,(bytes,uint16)[]),(bytes,bytes32,(uint8,bytes,bytes32),bytes32),bytes,bytes)",
+   "class": "SIGNED",
+   "error": ""
+  },
+  {
+   "sig": "registerFrost(uint16,(bytes,uint16,(bytes[],bytes,bytes32)[]),(bytes,bytes32,(uint8,bytes,bytes32),bytes32),bytes,bytes)",
+   "class": "SIGNED",
+   "error": ""
+  },
+  {
+   "sig": "registerMsig((uint16,(uint16,bytes32,uint16)[]),(bytes,bytes32,(uint8,bytes,bytes32),bytes32),(uint16,(uint16,bytes)[],bytes)[],bytes)",
+   "class": "SIGNED",
+   "error": ""
+  },
+  {
+   "sig": "registerMuSig2(uint16,(bytes,bytes[]),(bytes,bytes32,(uint8,bytes,bytes32),bytes32),bytes,bytes)",
+   "class": "SIGNED",
+   "error": ""
+  },
+  {
+   "sig": "registerWebAuthn((bytes32,bytes32,bytes32),(bytes,bytes32,(uint8,bytes,bytes32),bytes32),bytes,bytes)",
+   "class": "SIGNED",
+   "error": ""
+  },
+  {
+   "sig": "rescue(address)",
+   "class": "PERMISSIONLESS(the whole balance of a stray to the constant SCAAS_DEV_RESCUE; the contract holds nothing by design, CTR-GOV-26)",
+   "error": ""
+  },
+  {
+   "sig": "setKemKey(bytes32,uint64,(uint8,bytes,bytes32),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]))",
+   "class": "SIGNED",
+   "error": ""
+  },
+  {
+   "sig": "setPqzKey(bytes32,uint64,bytes,bytes32,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]))",
+   "class": "SIGNED",
+   "error": ""
+  },
+  {
+   "sig": "setPqzScopedKey(bytes32,address,uint64,bytes,bytes32,(uint8,bytes,bytes32),uint64,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]))",
+   "class": "SIGNED",
+   "error": ""
+  },
+  {
+   "sig": "storePqzPop(bytes32,uint64,bytes)",
+   "class": "PERMISSIONLESS(stores the proof bytes whose hash the UA signed in its record, once, after the proof verifies)",
+   "error": ""
+  },
+  {
+   "sig": "storePqzScopedPop(bytes32,address,uint64,bytes)",
+   "class": "PERMISSIONLESS(stores the proof bytes whose hash the UA signed in its scoped record, once, after the proof verifies)",
+   "error": ""
+  },
+  {
+   "sig": "updateMsig(bytes32,uint64,(uint16,(uint16,bytes32,uint16)[]),uint256,uint64,(uint16,(uint16,bytes)[],bytes)[],bytes32)",
+   "class": "SIGNED",
+   "error": ""
+  }
+ ]
+}

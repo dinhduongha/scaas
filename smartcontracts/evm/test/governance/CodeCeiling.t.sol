@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 pragma solidity ^0.8.24;
 
+import {sizeBaseline} from "../../script/SizeBaseline.sol";
 import {Test} from "forge-std/Test.sol";
 import {DeployHarness} from "../helpers/DeployHarness.sol";
 
@@ -28,7 +29,7 @@ contract CodeCeilingTest is Test {
     /// with its name and both figures.
     function test_releaseAboveTheChainLimitIsRefusedByName() public {
         DeployHarness h = new DeployHarness();
-        uint256 rt = vm.parseJsonUint(vm.readFile("./size-baseline.json"), ".WrappedPqzToken");
+        uint256 rt = sizeBaseline("WrappedPqzToken");
         h.limitBlockGas(type(uint64).max);
         h.limitCode(rt);
         h.requireGas("WrappedPqzToken"); // control: at the limit
