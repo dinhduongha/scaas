@@ -7,7 +7,8 @@ PAY = "smartcontracts/evm/src/ua/UARegistryPayLib.sol"  # as in 25-0.py
 UAPK = "smartcontracts/evm/src/ua/UAPayKem.sol"
 PK = "test/ua/PaymentKem.t.sol"
 SDKREG = "test/gas/SdkGasRegistry.t.sol"
-SDKGAS = "smartcontracts/evm/test/vectors/sdk_gas.json"
+SDKGAS = "smartcontracts/evm/test/vectors/sdk_gas/UARegistry.json"
+# sdk-gas-split (ARCH-POS-41): the pins are one file per measured contract; these rows are the registry's
 LATEST = "        return list.length == 0 ? 0 : uint64(list[list.length - 1]);\n"
 HIGHEST = (
     "        uint256 m;\n        for (uint256 i; i < list.length; ++i) {\n            if (list[i] > m) m = list[i];\n"

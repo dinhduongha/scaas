@@ -17,7 +17,7 @@ UAJSON = "clients/ua-rs/src/json.rs"
 ABI_RS = "scaas-node/src/abi.rs"
 CK_EVM = "clients/clientkeys/src/evm.js"
 CK_FACTORY = "clients/clientkeys/src/factory.js"
-SDKGAS = "smartcontracts/evm/test/vectors/sdk_gas.json"  # as in 25a.py
+SDKGAS = "smartcontracts/evm/test/vectors/sdk_gas/UARegistry.json"  # as in 25a.py
 SDKREG = "test/gas/SdkGasRegistry.t.sol"
 
 

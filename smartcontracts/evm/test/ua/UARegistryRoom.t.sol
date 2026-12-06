@@ -173,7 +173,7 @@ contract UARegistryRoomTest is UARegistryBase {
     }
 
     /// The face declares the entries it declared before the move (the artifact's `methodIdentifiers` against the recorded
-    /// list), each `selector_audit.json` row of the registry among them; the six registration selectors at Task 25c's values;
+    /// list), each `selector_audit/UARegistry.json` row of the registry among them; the six registration selectors at Task 25c's values;
     /// each moved view answers through the face (the call-through rows).
     function test_everySelector_unchanged() public {
         string memory art = _artifact();
@@ -207,7 +207,7 @@ contract UARegistryRoomTest is UARegistryBase {
         for (uint256 i; i < added.length; ++i) {
             assertTrue(vm.keyExistsJson(art, string.concat(".methodIdentifiers['", added[i], "']")), added[i]);
         }
-        string memory audit = vm.readFile("test/vectors/selector_audit.json");
+        string memory audit = vm.readFile("test/vectors/selector_audit/UARegistry.json");
         for (uint256 i; vm.keyExistsJson(audit, string.concat(".UARegistry[", vm.toString(i), "]")); ++i) {
             string memory s = vm.parseJsonString(audit, string.concat(".UARegistry[", vm.toString(i), "].sig"));
             assertTrue(vm.keyExistsJson(art, string.concat(".methodIdentifiers['", s, "']")), s);

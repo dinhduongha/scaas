@@ -517,7 +517,7 @@ contract PqChatGasTest is PqTopicsBase {
         assertLt(regular * 105 / 100, 1 << 24, "regular gas x 1.05 under 2^24 (EIP-7825)");
         assertLe(asked, 60_000_000, "the release transaction asks at most 60 M");
         if (!vm.envOr("GAS_MEASURE", false)) {
-            assertEq(r.code.length, RUNTIME, "the PqChat runtime (size-baseline.json row)");
+            assertEq(r.code.length, RUNTIME, "the PqChat runtime (size-baseline/ row)");
             assertApproxEqAbs(regular, RELEASE_REGULAR, SLACK, "deployImplementation regular");
             assertEq(state, RELEASE_STATE, "deployImplementation state");
         }
@@ -551,7 +551,7 @@ contract PqChatGasTest is PqTopicsBase {
         assertLt(regular * 105 / 100, 1 << 24, string.concat(name, ": regular gas x 1.05 under 2^24 (EIP-7825)"));
         assertLe(asked, 60_000_000, string.concat(name, ": the module transaction asks at most 60 M"));
         if (!vm.envOr("GAS_MEASURE", false)) {
-            assertEq(m.code.length, rt, string.concat("the ", name, " runtime (size-baseline.json row)"));
+            assertEq(m.code.length, rt, string.concat("the ", name, " runtime (size-baseline/ row)"));
             assertApproxEqAbs(regular, pr, SLACK, string.concat("deploy ", name, " regular"));
             assertEq(state, ps, string.concat("deploy ", name, " state"));
         }

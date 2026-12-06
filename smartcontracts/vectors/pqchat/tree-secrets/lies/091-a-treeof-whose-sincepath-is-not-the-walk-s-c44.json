@@ -1,0 +1,21 @@
+{
+  "name": "a treeOf whose sincePath is not the walk's (C44)",
+  "world": "pathless",
+  "device": "C",
+  "overrides": {
+    "treeOf()": {
+      "treeId": "0x509499bd8bbc62e08aef5b90d38a58fe4343298cb6b8b3e7dbaef66b2e401f0f",
+      "leaves": 8,
+      "used": 8,
+      "treeHash": "0x82661dba4356990c55d7525293b806d65e459f4ef2d5a10623b67ec93a3cdfbb",
+      "genesisTreeHash": "0x6f8c58fff8137adedb75ff715e006036d4084d9ebec2c73f9a5ff9d24cba2219",
+      "sincePath": 2,
+      "owed": 0
+    }
+  },
+  "pin": null,
+  "expect": {
+    "replay": "TreeHeadRoot",
+    "prepare": "TreeHeadRoot"
+  }
+}

@@ -19,6 +19,27 @@ fn root(p: &str) -> String {
 fn load(p: &str) -> Value {
     serde_json::from_str(&std::fs::read_to_string(root(p)).unwrap()).unwrap()
 }
+/// forge's selector audit: `selector_audit/<Contract>.json` merged (ARCH-POS-41, a key in one file only).
+fn selector_audit() -> Value {
+    let dir = root("smartcontracts/evm/test/vectors/selector_audit");
+    let mut names: Vec<_> = std::fs::read_dir(dir)
+        .unwrap()
+        .map(|e| e.unwrap().path())
+        .collect();
+    names.sort();
+    let mut m = serde_json::Map::new();
+    for p in names
+        .iter()
+        .filter(|p| p.extension().is_some_and(|x| x == "json"))
+    {
+        let f: serde_json::Map<String, Value> =
+            serde_json::from_str(&std::fs::read_to_string(p).unwrap()).unwrap();
+        for (k, v) in f {
+            assert!(m.insert(k.clone(), v).is_none(), "{k} in two files");
+        }
+    }
+    Value::Object(m)
+}
 fn ops() -> Value {
     load("smartcontracts/vectors/typed/typed_ops.json")
 }
@@ -965,10 +986,10 @@ fn entries_transfer_on_ids() {
     let m = &td["message"];
     let sig = json!({"keyData": "0x", "signature": row["auth"], "members": []});
     let b = transfer_on_ids("token", &token, m, &sig).unwrap();
-    // the selector: the contracts' published signature on every token kind (selector_audit.json, from the build)
+    // the selector: the contracts' published signature on every token kind (selector_audit/, from the build)
     let abi = "mtxExecuteTransfer((bytes32,bytes32,uint256,bytes32,uint256,uint256,uint256,uint32,address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]))";
     assert_eq!(b.calldata[..4], scaas_ua::keccak256(abi.as_bytes())[..4]);
-    let audit = load("smartcontracts/evm/test/vectors/selector_audit.json");
+    let audit = selector_audit();
     for c in [
         "NormalToken",
         "WrappedToken",
@@ -1128,14 +1149,14 @@ fn pay_meta_of_paymeta_rows() {
 }
 
 /// Part 3b item 7 (owner 2026-11-19): every row names an entry its kinds' contracts have, so a quote or a job never names an
-/// entry the contract lacks. The contracts' entries are `selector_audit.json`'s (every non-view external of each artifact,
+/// entry the contract lacks. The contracts' entries are `selector_audit/`'s (every non-view external of each artifact,
 /// read by `SelectorAudit.t.sol` against the build) for the token kinds (Normal, Wrapped and their regulated variants: a
 /// row holds when one of them has the entry), the router, the DEX and the smart-key account; the mandate wallet (not an
 /// audit artifact) by its source. A row with a vector in `typed_ops.json` is held by its whole ABI signature (the selector),
 /// the others by the entry's name.
 #[test]
 fn rows_name_entries_their_contracts_have() {
-    let audit = load("smartcontracts/evm/test/vectors/selector_audit.json");
+    let audit = selector_audit();
     let vectors = ops();
     let wallet = ["MandateWallet.sol", "WalletExecute.sol"]
         .map(|f| {

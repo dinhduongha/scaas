@@ -2,7 +2,7 @@
 """Task 25b's mutants (plan 2026-12-05-pqz-anonymity-l2), loaded by runs/2026-12-05-pqz-pool-l2-mutants.py with
 its helpers in scope (`L`, `forge`, `node`, `RTR`, `PIPE`, `TYPED`). UNAUDITED tooling."""
 
-SDKGAS = "smartcontracts/evm/test/vectors/sdk_gas.json"  # as in 25a.py
+SDKGAS = "smartcontracts/evm/test/vectors/sdk_gas/UARegistry.json"  # as in 25a.py
 SDKREG = "test/gas/SdkGasRegistry.t.sol"  # as in 25a.py
 UAPK = "smartcontracts/evm/src/ua/UAPayKem.sol"  # as in 25a.py
 

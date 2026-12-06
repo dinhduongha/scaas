@@ -2565,6 +2565,31 @@ pub async fn settle_gas(
     }
 }
 
+/// forge's selector audit, `test/vectors/selector_audit/<Contract>.json` merged into one object (ARCH-POS-41: one file
+/// per contract, a key in one file only).
+#[cfg(test)]
+pub(crate) fn selector_audit() -> serde_json::Value {
+    let dir = format!(
+        "{}/../smartcontracts/evm/test/vectors/selector_audit",
+        env!("CARGO_MANIFEST_DIR")
+    );
+    let mut names: Vec<_> = std::fs::read_dir(&dir)
+        .unwrap()
+        .map(|e| e.unwrap().path())
+        .filter(|p| p.extension().is_some_and(|x| x == "json"))
+        .collect();
+    names.sort();
+    let mut m = serde_json::Map::new();
+    for p in names {
+        let f: serde_json::Map<String, serde_json::Value> =
+            serde_json::from_str(&std::fs::read_to_string(&p).unwrap()).unwrap();
+        for (k, v) in f {
+            assert!(m.insert(k.clone(), v).is_none(), "{k} in two files");
+        }
+    }
+    serde_json::Value::Object(m)
+}
+
 #[cfg(test)]
 pub(crate) mod tests {
     /// D2-5 (plan T4): an exit refused `PqChatTreeBacklog` / `PqChatIncomplete` / `PqVaultIncomplete` waits queued; past the lag
@@ -3973,7 +3998,7 @@ pub(crate) mod tests {
         }
     }
 
-    /// The kind of each contract of `selector_audit.json` (`DexPuller` is no target of a job: the DEX calls it).
+    /// The kind of each contract of `selector_audit/` (`DexPuller` is no target of a job: the DEX calls it).
     /// Plan T32: the regulated kinds 8-13 on their base kind's contract kind (regulated-kinds spec §7).
     const AUDIT_KINDS: &[(&str, &str)] = &[
         ("NormalToken", "token"),
@@ -4036,7 +4061,7 @@ pub(crate) mod tests {
     const ENV_UA: &str = "((bytes32,uint256,uint256,uint256,uint32,address,uint256,address)";
     const ENV_ADDR: &str = "((address,uint256,uint256,uint256,uint32,address,uint256,address)";
 
-    /// ua-mtx-merge T14 (review focus 8, AGENTS "Node"), both directions per kind against `selector_audit.json`: every row of a token
+    /// ua-mtx-merge T14 (review focus 8, AGENTS "Node"), both directions per kind against `selector_audit/`: every row of a token
     /// kind, the DEX and the router is a `SIGNED` entry of a contract of that kind (`mtxRelayFee` by its own selector: the node sends it
     /// through the router); every `SIGNED` entry of those contracts is a row of the kind, a `ua_metatx` struct job's entry
     /// (`mtxExecuteTransfer`, `mtxPayMeta`, the calldata [`crate::metatx::UaMtx`] builds), the inner operation an envelope row of the
@@ -4045,12 +4070,7 @@ pub(crate) mod tests {
     /// kind, so no governance op is relayable on it.
     #[test]
     fn allow_lists_equal_the_selector_audit_both_directions() {
-        let p = format!(
-            "{}/../smartcontracts/evm/test/vectors/selector_audit.json",
-            env!("CARGO_MANIFEST_DIR")
-        );
-        let audit: serde_json::Value =
-            serde_json::from_str(&std::fs::read_to_string(p).unwrap()).unwrap();
+        let audit = crate::guard::selector_audit();
         let sel = |s: &str| -> [u8; 4] { alloy::primitives::keccak256(s)[..4].try_into().unwrap() };
         let kinds = [
             "token",
@@ -4231,7 +4251,7 @@ pub(crate) mod tests {
     ///   `_uaAllowed` are `return super.<f>(…)` over `<Base>Core`; the module's `mtxSelectors()` returns `_mtxSelectorsBody()`;
     ///   and neither `RegulatedBase`, `RegulatedLib`, the face nor the modules define any of them, so the meta-tx allow-lists
     ///   are the base kind's;
-    /// - `selector_audit.json`: its `SIGNED` entries are the base kind's, each way; every other entry it adds is one of the eight
+    /// - `selector_audit/`: its `SIGNED` entries are the base kind's, each way; every other entry it adds is one of the eight
     ///   `BIT` controls (5, 6, 7, 10, 22), none a row of any node kind (relayed through the router only);
     /// - the node: the rows of the base's node kind on its `SIGNED` entries are the same set on the regulated kind, and the guard
     ///   allows each of them on that node kind, whose rule is a registered token.
@@ -4315,9 +4335,7 @@ pub(crate) mod tests {
                 );
             }
         }
-        let p = format!("{root}/test/vectors/selector_audit.json");
-        let audit: serde_json::Value =
-            serde_json::from_str(&std::fs::read_to_string(p).unwrap()).unwrap();
+        let audit = crate::guard::selector_audit();
         let sel = |s: &str| -> [u8; 4] { alloy::primitives::keccak256(s)[..4].try_into().unwrap() };
         let class = |c: &str| -> std::collections::BTreeMap<String, String> {
             audit[c]
@@ -4500,7 +4518,7 @@ address),uint8,uint256,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes32,
         "mtxUnshieldUnwrap",
     ];
 
-    /// Group 3f (spec §5.3, §11.1, §11.3), one PQZ kind against `selector_audit.json`, both directions: its proof-carrying entries
+    /// Group 3f (spec §5.3, §11.1, §11.3), one PQZ kind against `selector_audit/`, both directions: its proof-carrying entries
     /// are the `SIGNED` ones that end with the verdict (`n`: ten on 4 and 12, twelve on 5 and 13), half the signed `UAEnvelope`
     /// forms and half the direct forms they self-call, and no entry of a proof op is left without it (the pre-3f selectors gone);
     /// the node's PQZ rows of those ops are exactly the signed forms (each taking the node-built verdict last, the guard allowing
@@ -4508,12 +4526,7 @@ address),uint8,uint256,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes32,
     /// owner stubs are in the audit, not `SIGNED`, no row of any kind; the seven-argument `verifyTransferAmount` (a view, the
     /// forge artifact's `0xe9748a12`) is no row of any kind.
     fn pqz_verdict_rows_equal_contract(contract: &str, n: usize) {
-        let p = format!(
-            "{}/../smartcontracts/evm/test/vectors/selector_audit.json",
-            env!("CARGO_MANIFEST_DIR")
-        );
-        let audit: serde_json::Value =
-            serde_json::from_str(&std::fs::read_to_string(p).unwrap()).unwrap();
+        let audit = crate::guard::selector_audit();
         let sel = |s: &str| -> [u8; 4] { alloy::primitives::keccak256(s)[..4].try_into().unwrap() };
         let entries = audit[contract]
             .as_array()
@@ -4638,7 +4651,7 @@ address),uint8,uint256,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes32,
     /// CTR-GOV-28: the three verifier ops and the fee op sign the token's `chainUid` last (selectors old -> new: 0x065bf7fd ->
     /// 0x690eea59, 0x681afa10 -> 0xd5c14210, 0x42242ae3 -> 0xe816ad71, 0xf0d8cbbf -> 0x280839e6).
     /// Group 3f (spec §4.2): the router's three verifier ops (and 3h T61's `UASetProofStore`) are rows of `gov_router` only, over the `UA*` structs the brief names,
-    /// their selectors the forge artifact's and the router's `SIGNED` entries in `selector_audit.json`, their vectors in
+    /// their selectors the forge artifact's and the router's `SIGNED` entries in `selector_audit/`, their vectors in
     /// `typed_ops.json` (struct hash, digest and calldata pinned by `typed_ops_kat_every_entry`); fee mode `NONE` like every router
     /// op (`mode` an envelope field, nothing else to pay).
     #[test]
@@ -4659,12 +4672,7 @@ address),uint8,uint256,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes32,
             ("UASetVerifierFee", "mtxSetVerifierFee", "UASetVerifierFee(bytes32 from,address target,uint64 next,bytes32 chainUid,uint256 batch,uint256 nonce,uint256 validUntil,uint32 mode,address relayer,uint256 fee,address feeRecipient)",
                 format!("mtxSetVerifierFee{env}address,uint64,bytes32,{UASIG_ABI})"), [0x28, 0x08, 0x39, 0xe6]),
         ];
-        let p = format!(
-            "{}/../smartcontracts/evm/test/vectors/selector_audit.json",
-            env!("CARGO_MANIFEST_DIR")
-        );
-        let audit: serde_json::Value =
-            serde_json::from_str(&std::fs::read_to_string(p).unwrap()).unwrap();
+        let audit = crate::guard::selector_audit();
         let router: HashSet<&str> = audit["GovernanceRouter"]
             .as_array()
             .unwrap()
@@ -4698,7 +4706,7 @@ address),uint8,uint256,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes32,
             }
             assert!(
                 router.contains(sig.as_str()),
-                "{name}: {sig} is no SIGNED entry of the router in selector_audit.json"
+                "{name}: {sig} is no SIGNED entry of the router in selector_audit/"
             );
             assert_eq!(
                 v["ops"][*name]["typeString"].as_str(),
@@ -4709,7 +4717,7 @@ address),uint8,uint256,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes32,
     }
 
     /// CTR-GOV-34: the router's two pool exclusions are rows of `gov_router` only, their selectors `SIGNED` entries of the
-    /// router in `selector_audit.json`, their type strings `typed_ops.json`'s; no token row (`poolExclude` is a governance
+    /// router in `selector_audit/`, their type strings `typed_ops.json`'s; no token row (`poolExclude` is a governance
     /// direct entry of the tokens).
     #[test]
     fn router_pool_exclude_rows() {
@@ -4722,12 +4730,7 @@ address),uint8,uint256,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes32,
                 "UAZetherPoolExclude(bytes32 from,address target,bytes32 label,bytes32 ref,bytes32[32] siblings,bytes32 chainUid,uint256 batch,uint256 nonce,uint256 validUntil,uint32 mode,address relayer,uint256 fee,address feeRecipient)",
                 format!("mtxZetherPoolExclude{env}address,bytes32,bytes32,bytes32[32],bytes32,{UASIG_ABI})")),
         ];
-        let p = format!(
-            "{}/../smartcontracts/evm/test/vectors/selector_audit.json",
-            env!("CARGO_MANIFEST_DIR")
-        );
-        let audit: serde_json::Value =
-            serde_json::from_str(&std::fs::read_to_string(p).unwrap()).unwrap();
+        let audit = crate::guard::selector_audit();
         let signed: HashSet<&str> = audit["GovernanceRouter"]
             .as_array()
             .unwrap()
@@ -4812,7 +4815,7 @@ address),uint8,uint256,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes32,
 
     /// Group 3l (wrap limits spec 2026-11-10 §9): the router's two ops on the hybrids are rows of `gov_router` only, over the
     /// `UA*` structs the spec names (the leg array's referenced types in EIP-712 order), their selectors the forge artifact's and
-    /// `SIGNED` entries of the router in `selector_audit.json`, their vectors in `typed_ops.json`; no token row moves (the
+    /// `SIGNED` entries of the router in `selector_audit/`, their vectors in `typed_ops.json`; no token row moves (the
     /// tokens' `setWrapLimits` / `setWrapMember` are governed, never on a token's allow-list). The Change of CTR-GOV-28 in round
     /// 3zb + 3zc (O5, O6): both sign the token's chain word last (selectors old -> new: `mtxSetWrapLimits` 0x6178483c ->
     /// 0x6564fc04, `mtxSetWrapMember` 0x3c0ed776 -> 0x438aef3c); round 3zc (CTR-GOV-30): the admin's two cap setters, the same
@@ -4836,12 +4839,7 @@ address),uint8,uint256,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes32,
                 "UASetMaxWrapSupply(bytes32 from,address target,uint256 maxWrapSupply,bytes32 chainUid,uint256 batch,uint256 nonce,uint256 validUntil,uint32 mode,address relayer,uint256 fee,address feeRecipient)".to_string(),
                 format!("mtxSetMaxWrapSupply{env}address,uint256,bytes32,{UASIG_ABI})"), [0xd6, 0x0e, 0x02, 0xf5]),
         ];
-        let p = format!(
-            "{}/../smartcontracts/evm/test/vectors/selector_audit.json",
-            env!("CARGO_MANIFEST_DIR")
-        );
-        let audit: serde_json::Value =
-            serde_json::from_str(&std::fs::read_to_string(p).unwrap()).unwrap();
+        let audit = crate::guard::selector_audit();
         let router: HashSet<&str> = audit["GovernanceRouter"]
             .as_array()
             .unwrap()
@@ -4875,7 +4873,7 @@ address),uint8,uint256,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes32,
             }
             assert!(
                 router.contains(sig.as_str()),
-                "{name}: {sig} is no SIGNED entry of the router in selector_audit.json"
+                "{name}: {sig} is no SIGNED entry of the router in selector_audit/"
             );
             assert_eq!(
                 v["ops"][*name]["typeString"].as_str(),
@@ -4887,16 +4885,11 @@ address),uint8,uint256,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes32,
 
     /// The Change of CTR-GOV-28 in round 3zb + 3zc (O3, O5, O6, spec 2026-11-13-burner-wrap-caps.md §3.5, §3.8, §3.9, §4): every
     /// role holder's direct entry and the admin's `setWrapLimits` take the chain word last, keep their class in
-    /// `selector_audit.json` (the old forms gone), and are no row of any kind (relayed through the router only); the two new cap
+    /// `selector_audit/` (the old forms gone), and are no row of any kind (relayed through the router only); the two new cap
     /// setters are `ADMIN` on the six wrapped kinds, never on a token's allow-list.
     #[test]
     fn chain_word_entries_are_governed_and_no_row() {
-        let p = format!(
-            "{}/../smartcontracts/evm/test/vectors/selector_audit.json",
-            env!("CARGO_MANIFEST_DIR")
-        );
-        let audit: serde_json::Value =
-            serde_json::from_str(&std::fs::read_to_string(p).unwrap()).unwrap();
+        let audit = crate::guard::selector_audit();
         let class = |c: &str, s: &str| {
             audit[c]
                 .as_array()
@@ -4990,7 +4983,7 @@ address),uint8,uint256,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes32,
     }
 
     /// Group 3h T61 / T63 (spec §10): bit 24's router op both directions: `UASetProofStore` is a row of `gov_router` only, its
-    /// selector the forge artifact's and a `SIGNED` entry of the router in `selector_audit.json`; the token's own
+    /// selector the forge artifact's and a `SIGNED` entry of the router in `selector_audit/`; the token's own
     /// `setProofStore(uint8)` (`BIT(24)` on the four PQZ kinds) is no row on any kind (relayed through the router only).
     #[test]
     fn proof_store_router_row_equal_contract() {
@@ -5015,12 +5008,7 @@ address),uint8,uint256,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes32,
             row(r.sent, "gov_router").map(|x| x.name),
             Some("UASetProofStore")
         );
-        let p = format!(
-            "{}/../smartcontracts/evm/test/vectors/selector_audit.json",
-            env!("CARGO_MANIFEST_DIR")
-        );
-        let audit: serde_json::Value =
-            serde_json::from_str(&std::fs::read_to_string(p).unwrap()).unwrap();
+        let audit = crate::guard::selector_audit();
         let class = |c: &str, s: &str| {
             audit[c]
                 .as_array()
@@ -5064,11 +5052,11 @@ address),uint8,uint256,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes32,
         }
     }
 
-    /// Counted from the two files outside this code (python over `selector_audit.json` and `typed_ops.json`): 229 `SIGNED` entries
+    /// Counted from the two files outside this code (python over `selector_audit/` and `typed_ops.json`): 229 `SIGNED` entries
     /// of the eight contracts, 127 of them rows (120 vector rows, the token's invalidation, the DEX's six plain entries and its
     /// invalidation); 91 governance entries. Plan T32: (127, 102, 91) -> (234, 202, 217): + the router's eight regulated
     /// controls (rowed) and the six regulated kinds 8-13 (their base kind's entries again, and eight `BIT` controls each):
-    /// 436 `SIGNED` entries of the fourteen contracts, 217 governance entries (python over `selector_audit.json`).
+    /// 436 `SIGNED` entries of the fourteen contracts, 217 governance entries (python over `selector_audit/`).
     // pay-meta-tax T42: (234, 202, 217) -> (254, 178, 229), measured: mtxPay a row (no longer in NOT_ROWS), mtxPayWithTax on the
     // six regulated kinds, the router's two tax ops, the six kinds' two bit-23 powers governed (12)
     // group 3f T45 / T47: (254, 181, 229) -> (257, 181, 241), expected from the contracts: the router's three verifier ops rowed, the
@@ -5080,10 +5068,10 @@ address),uint8,uint256,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes32,
     // `setWrapLimits` (ADMIN) and `setWrapMember` (BIT(26)) governed on each of the six wrapped kinds
     // ua-mtx-liquidity L6: ROWED -> 261 (the DEX's `mtxLiquidity`), EXEMPT 181 -> 193 (`mtxLiquidityPull` on the twelve
     // kinds, NOT_ROWS)
-    // round 3r (CTR-GOV-23): (261, 193, 257) -> (272, 200, 274), measured and counted from selector_audit.json: the router's
+    // round 3r (CTR-GOV-23): (261, 193, 257) -> (272, 200, 274), measured and counted from selector_audit/: the router's
     // eleven admin ops rowed; its four release approvals and `OpenFactory`'s three open deploys in NOT_ROWS; `OpenFactory`'s
     // 17 `ADMIN` / `HOLDER_OWN` entries governed
-    // round 3s (CTR-GOV-24): (272, 200, 274) -> (275, 200, 292), measured and counted from selector_audit.json: the router's three
+    // round 3s (CTR-GOV-24): (272, 200, 274) -> (275, 200, 292), measured and counted from selector_audit/: the router's three
     // list / enable ops rowed (SIGNED); the six regulated kinds' setAllowed BIT(8), setDenied BIT(9), enableFeature ADMIN governed;
     // round 3t (CTR-PQZ-36): -> (276, 200, 296): the router's `mtxSetVerifierFee` rowed; `setVerifierFee` (ADMIN) governed on each
     // of the four PQZ kinds
@@ -6029,18 +6017,11 @@ address),uint8,uint256,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes32,
             .collect()
     }
 
-    /// Fable code review of PqVault F10: `test/vectors/selector_audit.json`'s block of `name` (from the built artifact, every
+    /// Fable code review of PqVault F10: `test/vectors/selector_audit/`'s block of `name` (from the built artifact, every
     /// non-view external): the selectors of its `SIGNED` and `PERMISSIONLESS(unsigned …)` rows (the node's rows) and of the rest
     /// (`FACTORY`, `rescue`: no row).
     fn audited(name: &str) -> (HashSet<[u8; 4]>, HashSet<[u8; 4]>) {
-        let v: serde_json::Value = serde_json::from_str(
-            &std::fs::read_to_string(format!(
-                "{}/../smartcontracts/evm/test/vectors/selector_audit.json",
-                env!("CARGO_MANIFEST_DIR")
-            ))
-            .unwrap(),
-        )
-        .unwrap();
+        let v = crate::guard::selector_audit();
         let (mut rows, mut none) = (HashSet::new(), HashSet::new());
         for r in v[name].as_array().unwrap() {
             let sig = r["sig"].as_str().unwrap();
@@ -6086,7 +6067,7 @@ address),uint8,uint256,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes32,
             .collect();
         assert_eq!(ours, forge, "forge's IPqVault methodIdentifiers");
         let (audit_rows, audit_none) = audited("PqVault");
-        assert_eq!(ours, audit_rows, "selector_audit.json's PqVault: its SIGNED and unsigned-write rows are the allow-list (Fable F10)");
+        assert_eq!(ours, audit_rows, "selector_audit/'s PqVault: its SIGNED and unsigned-write rows are the allow-list (Fable F10)");
         for x in &audit_none {
             assert!(
                 !ours.contains(x),
@@ -6340,7 +6321,7 @@ address),uint8,uint256,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes32,
         .collect();
         assert_eq!(ours, forge, "forge's IPqChat methodIdentifiers");
         let (audit_rows, audit_none) = audited("PqChat");
-        assert_eq!(ours, audit_rows, "selector_audit.json's PqChat: its SIGNED and unsigned-write rows are the allow-list (Fable F10)");
+        assert_eq!(ours, audit_rows, "selector_audit/'s PqChat: its SIGNED and unsigned-write rows are the allow-list (Fable F10)");
         for x in &audit_none {
             assert!(
                 !ours.contains(x),

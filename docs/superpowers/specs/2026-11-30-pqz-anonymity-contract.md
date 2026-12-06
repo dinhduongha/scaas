@@ -869,7 +869,7 @@ the end the records that exist.
 (`MtxNotBatchable`). An unsigned entry stays off the generic self-call so that no envelope signer is published beside an
 anonymous spend, and a bound `relayer` is `msg.sender`.
 
-| Entry | How it is relayed | On `mtxSelectors()` / `_uaAllowed` | `selector_audit.json` class | Node row |
+| Entry | How it is relayed | On `mtxSelectors()` / `_uaAllowed` | `selector_audit/` class | Node row |
 |---|---|---|---|---|
 | step 1 `mtxPoolDepositHidden` | its `UAEnvelope` twin, as op 1 (the direct overload is the twin's inner self-call; its statement reads the ticket's binding, CTR-PQZ-21; the outer fee from the signer's public balance, 0 allowed), `auth` over `UAPqzPoolDepositHidden` (PQP-109) | the direct overload, as op 1's | both overloads `SIGNED`, as op 1's | `ua_metatx`, `typed.rs` row `UAPqzPoolDepositHidden` (the node's round) |
 | step 2 `mtxPoolDepositComplete` | a direct call by anyone | no | `PERMISSIONLESS(a proof over the step-1 credit; the leaf is a function of state)` | `call` |
@@ -879,8 +879,8 @@ anonymous spend, and a bound `relayer` is `msg.sender`.
 | `poolExclude` | a direct call by a native holder of bit 5; else the router's `mtxPqzPoolExclude` (CTR-GOV-34) | no | `BIT(5)`, error `MissingRole(uint8,bytes32)` as `freeze` | the router's `gov_router` row |
 
 **Which round moves the node's rows** (clarification 2026-12-06, from the L2 plan). The node's allow-lists equal
-`selector_audit.json` in both directions (AGENTS.md "Node"; the tests of the node's `guard.rs` read the file). So the
-commit that moves `selector_audit.json` or `typed_ops.json` adds the node rows those tests read: the `typed.rs`
+`selector_audit/` in both directions (AGENTS.md "Node"; the tests of the node's `guard.rs` read its files). So the
+commit that moves `selector_audit/` or `typed_ops.json` adds the node rows those tests read: the `typed.rs`
 `TYPED` / `PLAIN` row and its `guard.rs` rule, as [CTR-GOV-34](../../decisions.md#CTR-GOV-34) puts the two
 `gov_router` rows in the router's release. "The node's round" in the table keeps the rest: the job kinds, the
 relayer's checks and the reads of NODE-JOB-30 (PQP-94).
@@ -1022,8 +1022,8 @@ transactions (PQP-28).
   release's environment, checks it against the expansion (PQP-5, under 1 M regular [estimate]) and must fit the chain's
   block, measured in the build.
 
-Gas pins (forge, `isolate = true`) per entry and set move only with old → new figures in the commit; `reference.json`,
-`sdk_gas.json` gain a row per entry (regular, state, total) per profile and key class, the worst row per set named.
+Gas pins (forge, `isolate = true`) per entry and set move only with old → new figures in the commit; `reference/`,
+`sdk_gas/` gain a row per entry (regular, state, total) per profile and key class, the worst row per set named.
 
 ## 11. Regulated kinds and `CHAIN_DERIVED` (SPECIFIED)
 

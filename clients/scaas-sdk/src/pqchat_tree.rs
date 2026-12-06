@@ -1186,7 +1186,7 @@ impl AppCore {
     }
 
     /// Test-only (feature `vectors`, never in a release build): [`AppCore::pqchat_tree_replay`] (resumed from `from` when
-    /// given, [`AppCore::pqchat_tree_resume`]) by a vector device's KEM key (`kemSeed`, 96 B, as `tree-secrets.json` lays it
+    /// given, [`AppCore::pqchat_tree_resume`]) by a vector device's KEM key (`kemSeed`, 96 B, as `tree-secrets/` lays it
     /// out) instead of a wallet key; `K` handles in `seed`'s arena.
     #[cfg(feature = "vectors")]
     #[allow(clippy::too_many_arguments)]

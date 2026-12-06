@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 pragma solidity ^0.8.24;
 
+import {sizeBaselineRow} from "./SizeBaseline.sol";
 import {console} from "forge-std/Script.sol";
 import {DeployBook} from "./DeployBook.sol";
 import {Vm, VmSafe} from "forge-std/Vm.sol";
@@ -290,7 +291,7 @@ abstract contract DeployBase is DeployBook {
     ///         regular gas, which EIP-7825 caps at the chain's `txGasCap` (2^24 there; owner X1: `TX_GAS_CAP`). Two gates, chosen by the declared
     ///         `RELEASE_GAS_GATE` (`_publicGate`; Q4 of CTR-MTX-30, R40), each refusing by name before anything is sent:
     ///         the SCaaS testnet's (`testnet`, the default, the owner's formula): the transaction needs
-    ///         `runtime x 1,530 + 2^24` and may not exceed the block gas limit, runtime sizes from `size-baseline.json`
+    ///         `runtime x 1,530 + 2^24` and may not exceed the block gas limit, runtime sizes from `size-baseline/`
     ///         (the contracts over the EIP-170 limit; any other is priced at `EIP170_LIMIT`). At ua-mtx-merge T10:
     ///         `NormalToken` 32,089 B = 65.9 M, `WrappedToken` 42,669 B = 82.1 M, `NormalZetherToken` 40,543 B = 78.8 M,
     ///         `WrappedZetherToken` 51,031 B = 94.9 M, `NormalPqzToken` 46,384 B = 87.7 M, `WrappedPqzToken` 56,223 B =
@@ -304,12 +305,11 @@ abstract contract DeployBase is DeployBook {
     /// @notice EIP-7954's code size limit, the default of `CHAIN_CODE_LIMIT` (GD-4).
     uint256 internal constant EIP7954_CODE_LIMIT = 65_536;
 
-    /// @notice The runtime size of contract `name` by `size-baseline.json` (any contract outside it is priced at
+    /// @notice The runtime size of contract `name` by the size baseline (`size-baseline/`) (any contract outside it is priced at
     ///         `EIP170_LIMIT`: the size gate refuses one above that limit with no baseline row).
     function _baselineRuntime(string memory name) internal view returns (uint256) {
-        string memory key = string.concat(".", name);
-        string memory base = vm.readFile("./size-baseline.json");
-        return vm.keyExistsJson(base, key) ? vm.parseJsonUint(base, key) : EIP170_LIMIT;
+        (bool found, uint256 v) = sizeBaselineRow(name);
+        return found ? v : EIP170_LIMIT;
     }
 
     /// @notice The block gas limit the release of contract `name` needs.

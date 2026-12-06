@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 pragma solidity ^0.8.24;
 
+import {sizeBaseline} from "../../script/SizeBaseline.sol";
 import {dexArgs, kindArgs, deployKindModules} from "../../script/KindModules.sol";
 import {envClosure} from "../helpers/ProbeModules.sol";
 
@@ -639,7 +640,7 @@ contract GovDeployTest is Test {
         vm.expectRevert(); // nothing of the release is sent: the deploy refuses before it
         h.deploy(ZUID, false, ska);
         h.limitBlockGas(0);
-        // ua-mtx-merge T1: `size-baseline.json`'s WrappedToken row 52,297 -> 51,436 B, so the control moves with it;
+        // ua-mtx-merge T1: `size-baseline/`'s WrappedToken row 52,297 -> 51,436 B, so the control moves with it;
         // T2: 51,436 -> 46,804 B; T3: 46,804 -> 45,140 B; T6: 45,140 -> 42,669 B; T24: 42,669 -> 42,985 B;
         // T25: 42,985 -> 43,333 B; T26: 43,333 -> 43,552 B; pay-meta-tax T37: 43,552 -> 43,667 B; T38: 43,667 -> 43,714 B;
         // T39: 43,714 -> 43,711 B; T40: 43,711 -> 43,503 B (lever 5: `_payMeta` in `MtxPipelineLib`); chain-neutral T72:
@@ -679,7 +680,7 @@ contract GovDeployTest is Test {
         );
     }
 
-    /// NET-EVM-06, C5-1: the deploy gate's need, `runtime x 1,530 + 2^24` from `size-baseline.json`, fits 200 M for every
+    /// NET-EVM-06, C5-1: the deploy gate's need, `runtime x 1,530 + 2^24` from `size-baseline/`, fits 200 M for every
     /// release (the six kinds, the DEX); one gas below the need is refused by name (the control).
     function test_everyKindsReleaseFitsTwoHundredMillion() public {
         DeployHarness h = new DeployHarness();
@@ -700,11 +701,7 @@ contract GovDeployTest is Test {
         ];
         for (uint256 i; i < kinds.length; ++i) {
             uint256 need = h.gasNeed(kinds[i]);
-            assertEq(
-                need,
-                vm.parseJsonUint(vm.readFile("./size-baseline.json"), string.concat(".", kinds[i])) * 1530 + TX_GAS_CAP,
-                kinds[i]
-            );
+            assertEq(need, sizeBaseline(kinds[i]) * 1530 + TX_GAS_CAP, kinds[i]);
             h.checkGas(kinds[i], BLOCK);
             emit log_named_uint(string.concat(kinds[i], " deploy gate need"), need);
             vm.expectRevert(
@@ -905,7 +902,6 @@ contract GovDeployTest is Test {
         DeployHarness h = new DeployHarness();
         assertFalse(h.publicGate(), "the default is the testnet gate");
         h.setGate(1);
-        string memory base = vm.readFile("./size-baseline.json");
         string[12] memory names = [
             "NormalToken",
             "WrappedToken",
@@ -921,9 +917,7 @@ contract GovDeployTest is Test {
             "UARegistryPayLib"
         ];
         for (uint256 i; i < names.length; ++i) {
-            assertEq(
-                h.gasNeed(names[i]), vm.parseJsonUint(base, string.concat(".", names[i])) * 1530 + TX_GAS_CAP, names[i]
-            );
+            assertEq(h.gasNeed(names[i]), sizeBaseline(names[i]) * 1530 + TX_GAS_CAP, names[i]);
         }
         uint256 need = h.gasNeed("UARegistry");
         h.limitBlockGas(need - 1);

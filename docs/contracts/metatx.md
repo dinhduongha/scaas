@@ -84,7 +84,7 @@ library it names) and two in `WrappedLib` (to `GovernanceLib`: `init`, and `useL
 (`smartcontracts/evm/runs/2026-10-27-metatx-split-overhead-final.txt`, baseline `...-baseline.txt`): +7.4 k to +7.6 k
 gas per relayed call (+8.9 k for `unwrap`, 0 for cancel), and about +550 gas per call permanently on the wallets that
 stay on `MetaTxBase` (`_envelopeOf` pads and hashes the envelope). Sizes: `NormalToken` 38,195 B ... `WrappedPqzToken`
-61,137 B (runtime; headroom 27,341 to 4,399 B under 65,536; `smartcontracts/evm/size-baseline.json`, measured at T8 `69fce983`; the gate log `runs/2026-10-27-metatx-split-sizes.txt` holds only the gate's verdict).
+61,137 B (runtime; headroom 27,341 to 4,399 B under 65,536; `smartcontracts/evm/size-baseline/`, measured at T8 `69fce983`; the gate log `runs/2026-10-27-metatx-split-sizes.txt` holds only the gate's verdict).
 
 The tree is `MetaTxBase → ERC20MetaTx → MetaTokenBase`
 ([CTR-TOK-21](token-wrappers.md#CTR-TOK-21)): `MetaTxBase` holds the `MetaTransaction`, nonce lanes, signature check
@@ -355,7 +355,7 @@ struct UAEnvelope { bytes32 from; /* the same seven fields */ }
 - **Relay.** The relay-fee router and its executor run a named entry with fee 0 (`test_relayFeeRouterRunsNamedEntry`); every state-changing named entry is relayable (owner 2026-10-20), its fee
   may be 0. Clients and the node build the named entry by default and use the generic path only for a mixed batch or an operation with no named entry.
 - **Size.** The only ceiling is 65,536 B (EIP-7954). With the size levers (owner 2026-11-01: lever 2 `_enter` / `_exit`, lever 1 init path and selector table behind external library
-  calls) `WrappedPqzToken` is 63,423 B and `WrappedZetherToken` 62,169 B (`smartcontracts/evm/size-baseline.json`); the task reports and `docs/research/evm-size-levers.md` have the rest.
+  calls) `WrappedPqzToken` is 63,423 B and `WrappedZetherToken` 62,169 B (`smartcontracts/evm/size-baseline/`); the task reports and `docs/research/evm-size-levers.md` have the rest.
   Since the Zether bodies run in the libraries ([CTR-ZTH-94](zether.md#CTR-ZTH-94)), `WrappedZetherToken` is 58,407 B and `NormalZetherToken` 47,470 B.
 
 <a id="CTR-MTX-29"></a>**CTR-MTX-29** — **Every parameter is explicit** (owner 2026-10-31, general rule): every parameter is explicit, as in a REST / JSON / RPC API, with no packed / opaque
@@ -473,7 +473,7 @@ allowlisted, so one transfer has one encoding and one digest. `WrappedToken`'s t
 second digest and no `minOut`). **Never allowlisted:**
 `approve` and `transferFrom` (contract accounts approve and spend through their own call path,
 [CTR-TOK-01](token-wrappers.md#CTR-TOK-01)); every role function — `mint`, `mintToUA`, the `IGovernance` functions (`grantRole`, `revokeRole`, `renounceRole`, `setGrant`, `cancelGrant`, `disableFeature`, the ownership functions), `proposeRate`,
-`cancelRate`, `executeRate`, `disableWrap`, the DEX's `setMarket`, `setExchangeTarget`, `setListedOnly`, `setFeeSplit`, and the wrapped kinds' `setMaxSupply` / `setMaxWrapSupply` (build 3zb + 3zc, SPECIFIED; from that round every one of these direct role entries takes a trailing `chainUid_`, [CTR-GOV-28](../decisions.md#CTR-GOV-28)'s Change, which moves their selectors but adds no allow-list row) (a governance operation is no allow-list row on a governed contract, pinned by the selector audit `test/vectors/selector_audit.json`, governance T13 `d8f2e492`; role holders act through their own
+`cancelRate`, `executeRate`, `disableWrap`, the DEX's `setMarket`, `setExchangeTarget`, `setListedOnly`, `setFeeSplit`, and the wrapped kinds' `setMaxSupply` / `setMaxWrapSupply` (build 3zb + 3zc, SPECIFIED; from that round every one of these direct role entries takes a trailing `chainUid_`, [CTR-GOV-28](../decisions.md#CTR-GOV-28)'s Change, which moves their selectors but adds no allow-list row) (a governance operation is no allow-list row on a governed contract, pinned by the selector audit `test/vectors/selector_audit/`, governance T13 `d8f2e492`; role holders act through their own
 contract, or a gas-less or derived UA through the chain's `GovernanceRouter`, whose own `mtxSelectors()` is empty ([CTR-GOV-15](../decisions.md#ctr-gov-15--no-operator-delay-on-a-governance-holder)), [NODE-JOB-01](../node/job-api.md#NODE-JOB-01); a signature check would skip a minter contract's caps or a
 Safe's guards; the holder still acts gaslessly through its own contract account, [CTR-UA-27](accounts.md#CTR-UA-27)); `transfer` and `pay` (they are `MetaTransfer`s); `payWithFee` and `payWithFeeToUA` (they charge their own fee); `mtxExecute`, its alias and every other `mtx…` entry
 (no nesting); `initialize`; views; Zether `mtxRollOverSigned`/`mtxSetRollOverMode` (they carry their
