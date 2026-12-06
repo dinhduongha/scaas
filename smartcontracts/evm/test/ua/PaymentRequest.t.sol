@@ -20,6 +20,7 @@ contract PaymentRequestTest is UARegistryBase {
     uint256 internal constant N = 0xFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEBAAEDCE6AF48A03BBFD25E8CD0364141;
     address internal constant REG_R = 0x5CA0000000000000000000000000000000000013;
     address internal constant REG_BIG = 0x5CA0000000000000000000000000000000000014;
+    address internal constant REG_C1 = 0x5CA0000000000000000000000000000000000019;
     address internal constant TOKEN = address(0x70cE);
 
     UARegistry internal r;
@@ -356,6 +357,73 @@ contract PaymentRequestTest is UARegistryBase {
             assertEq(sig, s.signature);
             assertEq(r.paymentRequestCount(ua, q.f, q.token), uint256(q.seq) + 1);
         }
+    }
+
+    /// Review C-1: each `UAPaymentKemRecord` row of `payment_request.json` (clientkeys'), both families: the registry's digest
+    /// and message equal the row's, `setPaymentKemKey` accepts the row's signature and stores the record, and the same
+    /// signature over another version is `UAUnauthorized`.
+    function test_kemRecordDigest_rows() public {
+        string memory t = vm.parseJsonString(vec, ".kemRecordType");
+        assertEq(t, "UAPaymentKemRecord(bytes32 ua,uint8 family,uint64 version,uint8 scheme,bytes32 kemPkHash)");
+        assertEq(keccak256(bytes(t)), UAKinds.UA_PAYMENT_KEM_RECORD_TYPEHASH);
+        assertEq(vm.parseJsonBytes32(vec, ".kemRecordTypehash"), UAKinds.UA_PAYMENT_KEM_RECORD_TYPEHASH);
+        for (uint256 i; i < 2; ++i) {
+            string memory p = string.concat(".kemRecords[", vm.toString(i), "]");
+            (uint8 f, uint64 v, bytes memory pk) = _kemRow(p);
+            assertEq(f, i + 1, "family 1 then 2");
+            bytes32 d = vm.parseJsonBytes32(vec, string.concat(p, ".digest"));
+            assertEq(UAKinds.paymentKemRecordDigest(ua, f, v, pk), d, "digest");
+            assertEq(
+                UAKinds.uaMessage(SECP, UAKinds.PURPOSE_PAYMENT_KEM, d),
+                vm.parseJsonBytes32(vec, string.concat(p, ".message")),
+                "message"
+            );
+            IUARegistry.UASig memory s;
+            s.signature = vm.parseJsonBytes(vec, string.concat(p, ".signature"));
+            vm.expectRevert(abi.encodeWithSelector(IUARegistry.UAUnauthorized.selector, ua));
+            r.setPaymentKemKey(ua, f, v + 1, UACall.kem(pk), s);
+            r.setPaymentKemKey(ua, f, v, UACall.kem(pk), s);
+            (, bytes32 h, bytes memory sig) = r.paymentKemAt(ua, f, v);
+            assertEq(h, keccak256(pk));
+            assertEq(sig, s.signature);
+        }
+    }
+
+    /// Review C-1: the row's registration with family 1's entry lands on a fresh registry by `register` (the entry's
+    /// signature is the record row's); the entry's version changed, same signature: the whole registration reverts.
+    function test_registrationRow_withEntry() public {
+        UARegistry.KindConfig[] memory c = new UARegistry.KindConfig[](1);
+        c[0] = UARegistry.KindConfig(SECP, address(new Secp256k1Verifier()), 400_000, false, 0);
+        UARegistry r2 = _deploy(REG_C1, chainUidA, address(0), false, BUDGET, address(0), true, c);
+        string memory g = ".registration";
+        bytes memory key = vm.parseJsonBytes(vec, string.concat(g, ".keyData"));
+        assertEq(key, _pub(sk));
+        bytes memory pop = vm.parseJsonBytes(vec, string.concat(g, ".pop"));
+        (uint8 f, uint64 v, bytes memory pk) = _kemRow(".kemRecords[0]");
+        string memory e = string.concat(g, ".attrs.paymentKems[0]");
+        assertEq(uint8(vm.parseJsonUint(vec, string.concat(e, ".family"))), f);
+        assertEq(vm.parseJsonString(vec, string.concat(e, ".version")), vm.toString(v), "decimal digits");
+        IUARegistry.UAAttrs memory a;
+        a.paymentKems = new IUARegistry.UAPaymentKemAttr[](1);
+        a.paymentKems[0].family = f;
+        a.paymentKems[0].version = v + 1;
+        a.paymentKems[0].kem = UACall.kem(pk);
+        a.paymentKems[0].sig.signature = vm.parseJsonBytes(vec, string.concat(e, ".sig.signature"));
+        vm.expectRevert(abi.encodeWithSelector(IUARegistry.UAUnauthorized.selector, ua));
+        UACall.register(r2, SECP, key, a, pop, "");
+        a.paymentKems[0].version = v;
+        assertEq(UACall.register(r2, SECP, key, a, pop, ""), ua);
+        (, bytes32 h, bytes memory sig) = r2.paymentKemAt(ua, f, v);
+        assertEq(h, keccak256(pk));
+        assertEq(sig, a.paymentKems[0].sig.signature);
+    }
+
+    function _kemRow(string memory p) internal view returns (uint8 f, uint64 v, bytes memory pk) {
+        string memory c = string.concat(p, ".record.");
+        assertEq(vm.parseJsonBytes32(vec, string.concat(c, "ua")), ua);
+        f = uint8(vm.parseJsonUint(vec, string.concat(c, "family")));
+        v = uint64(vm.parseJsonUint(vec, string.concat(c, "version")));
+        pk = vm.parseJsonBytes(vec, string.concat(c, "kemPk"));
     }
 
     function _row(string memory p) internal view returns (Req memory q) {

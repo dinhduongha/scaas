@@ -110,6 +110,8 @@ pub enum UAError {
     MemberUnknown,
     /// A part nothing off chain can check: an `evm-contract` slot (no ERC-1271 here, C14).
     NotVerifiable,
+    /// ZAP-54: a payment KEM family this release does not list (1 zether-pool, 2 pqz-pool).
+    PaymentKemFamily(u8),
 }
 
 impl UAError {
@@ -135,6 +137,7 @@ impl UAError {
             UAError::Unauthorized => "UAUnauthorized",
             UAError::MemberUnknown => "UAMemberUnknown",
             UAError::NotVerifiable => "UANotVerifiable",
+            UAError::PaymentKemFamily(_) => "PaymentKemFamily",
         }
     }
 }

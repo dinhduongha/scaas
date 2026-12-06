@@ -3316,3 +3316,68 @@ fn bls_multi_registrations() {
         );
     }
 }
+
+/// Review C-1: `payment_request.json`'s `UAPaymentKemRecord` rows (clientkeys', landed by forge `PaymentRequest.t.sol`):
+/// hashStruct, digest and message per family; a family not listed, another scheme and another length refused.
+#[test]
+fn payment_kem_record_rows() {
+    let v = load("payment_request.json");
+    assert_eq!(
+        v["kemRecordType"].as_str().unwrap(),
+        PAYMENT_KEM_RECORD_TYPE
+    );
+    assert_eq!(
+        b32(&v["kemRecordTypehash"]),
+        keccak256(PAYMENT_KEM_RECORD_TYPE.as_bytes())
+    );
+    let kind = v["signer"]["kind"].as_u64().unwrap() as u16;
+    let rows = v["kemRecords"].as_array().unwrap();
+    assert_eq!(rows.len(), 2);
+    for r in rows {
+        let c = &r["record"];
+        let (ua, f, ver, pk) = (
+            b32(&c["ua"]),
+            num(&c["family"]) as u8,
+            num(&c["version"]),
+            bytes(&c["kemPk"]),
+        );
+        assert_eq!(
+            payment_kem_record_hash(&ua, f, ver, &pk).unwrap(),
+            b32(&r["hashStruct"])
+        );
+        assert_eq!(
+            payment_kem_record_digest(&ua, f, ver, &pk).unwrap(),
+            b32(&r["digest"])
+        );
+        assert_eq!(
+            payment_kem_record_message(kind, &ua, f, ver, &pk).unwrap(),
+            b32(&r["message"])
+        );
+        assert_ne!(
+            payment_kem_record_hash(&ua, f, ver + 1, &pk).unwrap(),
+            b32(&r["hashStruct"])
+        );
+        assert_eq!(
+            payment_kem_record_hash(&ua, 3, ver, &pk),
+            Err(UAError::PaymentKemFamily(3))
+        );
+        assert_eq!(
+            payment_kem_record_hash(&ua, 0, ver, &pk),
+            Err(UAError::PaymentKemFamily(0))
+        );
+        let mut s2 = pk.clone();
+        s2[0] = 2;
+        assert_eq!(
+            payment_kem_record_hash(&ua, f, ver, &s2),
+            Err(UAError::KemScheme)
+        );
+        assert_eq!(
+            payment_kem_record_hash(&ua, f, ver, &pk[..1600]),
+            Err(UAError::KemKeyLength)
+        );
+        assert_eq!(
+            payment_kem_record_hash(&ua, f, ver, &[]),
+            Err(UAError::KemKeyLength)
+        );
+    }
+}

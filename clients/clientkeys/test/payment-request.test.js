@@ -11,6 +11,10 @@ import {
   paymentRequestHash,
   paymentRequestDigest,
   paymentRequestMessage,
+  PAYMENT_KEM_RECORD_TYPEHASH,
+  paymentKemRecordHash,
+  paymentKemRecordDigest,
+  paymentKemRecordMessage,
 } from "../src/payment-request.js";
 import { paymentRows } from "../scripts/ua-payment-vectors.mjs";
 import { dir } from "./ua-vectors-dir.js";
@@ -72,4 +76,53 @@ test("every field is bound; the family's aK length and a non-zero token are requ
   assert.throws(() => paymentRequestHash({ ...r, token: "0x" + "00".repeat(20) }), /UAPaymentRequestToken/);
   assert.throws(() => paymentRequestHash({ ...r, family: 0 }), /PaymentKemFamily/);
   assert.throws(() => paymentRequestHash({ ...r, family: 3 }), /PaymentKemFamily/);
+});
+
+const recover = (sig, m) =>
+  hex(
+    secp256k1.Signature.fromBytes(fromHex(sig).subarray(0, 64), "compact")
+      .addRecoveryBit(fromHex(sig)[64] - 27)
+      .recoverPublicKey(m)
+      .toBytes(false)
+      .subarray(1),
+  );
+
+test("review C-1: UAPaymentKemRecord rows, both families; every field bound", () => {
+  assert.equal(
+    V.kemRecordType,
+    "UAPaymentKemRecord(bytes32 ua,uint8 family,uint64 version,uint8 scheme,bytes32 kemPkHash)",
+  );
+  assert.equal(V.kemRecordTypehash, hex(PAYMENT_KEM_RECORD_TYPEHASH));
+  assert.deepEqual(
+    V.kemRecords.map((r) => r.record.family),
+    [1, 2],
+  );
+  for (const r of V.kemRecords) {
+    assert.equal(hex(paymentKemRecordHash(r.record)), r.hashStruct);
+    assert.equal(hex(paymentKemRecordDigest(r.record)), r.digest);
+    const m = paymentKemRecordMessage(V.signer.kind, r.record);
+    assert.equal(hex(m), r.message);
+    assert.equal(recover(r.signature, m), V.signer.keyData);
+  }
+  const r = V.kemRecords[0].record;
+  const h = hex(paymentKemRecordHash(r));
+  const pk = fromHex(r.kemPk);
+  pk[100] ^= 1;
+  for (const x of [{ ua: "0x" + "11".repeat(32) }, { family: 2 }, { version: 10 }, { kemPk: hex(pk) }])
+    assert.notEqual(hex(paymentKemRecordHash({ ...r, ...x })), h, Object.keys(x)[0]);
+  assert.equal(hex(paymentKemRecordHash({ ...r, version: 0 })).length, 66, "version 0 is a payment KEM version");
+  assert.throws(() => paymentKemRecordHash({ ...r, family: 3 }), /PaymentKemFamily/);
+  assert.throws(() => paymentKemRecordHash({ ...r, kemPk: "0x02" + r.kemPk.slice(4) }), /UAKemScheme/);
+  assert.throws(() => paymentKemRecordHash({ ...r, kemPk: r.kemPk.slice(0, -2) }), /UAKemKeyLength/);
+  assert.throws(() => paymentKemRecordHash({ ...r, kemPk: "0x" }), /UAKemKeyLength/);
+});
+
+test("review C-1: the registration row carries family 1's entry, signed as its record", () => {
+  const g = V.registration;
+  assert.equal(g.attrs.paymentKems.length, 1);
+  const e = g.attrs.paymentKems[0];
+  assert.equal(e.family, V.kemRecords[0].record.family);
+  assert.equal(e.version, String(V.kemRecords[0].record.version), "a uint64 as decimal digits (the node's form)");
+  assert.equal(e.sig.signature, V.kemRecords[0].signature);
+  assert.deepEqual(e.sig.members, []);
 });

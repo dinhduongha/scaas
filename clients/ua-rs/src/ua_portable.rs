@@ -125,6 +125,67 @@ pub fn kem_record_message(
     )
 }
 
+/// ZAP-54 (review C-1): the payment KEM record `setPaymentKemKey` and a registration's entry sign.
+pub const PAYMENT_KEM_RECORD_TYPE: &str =
+    "UAPaymentKemRecord(bytes32 ua,uint8 family,uint64 version,uint8 scheme,bytes32 kemPkHash)";
+/// The families this release lists (`UAKinds.PAYMENT_KEM_FAMILIES`): 1 zether-pool, 2 pqz-pool.
+pub const PAYMENT_KEM_FAMILIES: [u8; 2] = [1, 2];
+
+/// `hashStruct(UAPaymentKemRecord{ua, family, version, scheme: kem_pk[0], kemPkHash: keccak256(kem_pk)})`
+/// (`UAKinds.paymentKemRecordDigest`'s struct): a family not listed is `PaymentKemFamily`, the key as
+/// [`kem_record_hash`] checks it (`KemKeyLength`, `KemScheme`); version 0 is a payment KEM version.
+pub fn payment_kem_record_hash(
+    ua: &[u8; 32],
+    family: u8,
+    version: u64,
+    kem_pk: &[u8],
+) -> Result<[u8; 32]> {
+    if !PAYMENT_KEM_FAMILIES.contains(&family) {
+        return Err(UAError::PaymentKemFamily(family));
+    }
+    let scheme = match kem_pk.first() {
+        None => return Err(UAError::KemKeyLength),
+        Some(&s @ KEM_SCHEME_MLKEM1024_X25519) => s,
+        Some(_) => return Err(UAError::KemScheme),
+    };
+    if kem_pk.len() != KEM_PK_LENGTH {
+        return Err(UAError::KemKeyLength);
+    }
+    Ok(keccak(&[
+        &keccak256(PAYMENT_KEM_RECORD_TYPE.as_bytes()),
+        ua,
+        &word(family as u64),
+        &word(version),
+        &word(scheme as u64),
+        &keccak256(kem_pk),
+    ]))
+}
+/// The payment KEM record's digest under the portable domain.
+pub fn payment_kem_record_digest(
+    ua: &[u8; 32],
+    family: u8,
+    version: u64,
+    kem_pk: &[u8],
+) -> Result<[u8; 32]> {
+    Ok(typed(&payment_kem_record_hash(
+        ua, family, version, kem_pk,
+    )?))
+}
+/// What a UA of `kind` signs for its payment KEM record: `ua_message(kind, PURPOSE_PAYMENT_KEM, digest)`.
+pub fn payment_kem_record_message(
+    kind: u16,
+    ua: &[u8; 32],
+    family: u8,
+    version: u64,
+    kem_pk: &[u8],
+) -> Result<[u8; 32]> {
+    ua_message(
+        kind,
+        &purpose_payment_kem(),
+        &payment_kem_record_digest(ua, family, version, kem_pk)?,
+    )
+}
+
 /// `hashStruct(UAPortableRecord{ua, kind, pqzKeyHash, kem})`, `kem_record_hash` = [`kem_record_hash`] (the zero record's
 /// hash when there is none).
 pub fn portable_record_hash(
