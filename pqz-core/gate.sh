@@ -16,9 +16,10 @@
 # KeyGen / Enc / Dec, 0 secret-dependent reports; review 3w u1-1), cth (the PQZH prover's: Ligero runs/ct.sh, every
 # relation, and the wasm32 division count; at a set with PQZH), ub (the C core under UBSan + ASan,
 # pqzl/test/ub_test.sh, parts a .. h), the PQZL differential (SV vs generic, z21), C = Rust = wasm32 on the bench proofs (fnv), the vectors job (pqz-vectors --check,
-# pqz_kat.py --check, tamper, pqz-ffi selftest vectors, wasm32 replay), the pqz-ffi job (tests, symbol scans, native =
+# pqz_kat.py --check, tamper, pqz-ffi selftest vectors, wasm32 replay; at a set with a pool its rows: pqz-pool-vectors
+# --check, pqz_kat.py --check --pool, the offchain and wasm32 pool rows), the pqz-ffi job (tests, symbol scans, native =
 # wasm32 digests), cargo test of pqz-stmt and Ligero, the PQZH cross-checks (C = Rust statement / witness bytes: the
-# STARK backup's at n2048-kmax1024, Ligero's at every set with PQZH), the fuzz targets (build, then
+# STARK backup's at n2048-kmax1024, Ligero's at every set with PQZH), the fuzz targets (one per pool op too; build, then
 # <fuzz-seconds> per target, default 60), and the Rust PQZL core pqzl/rust (step rust: its tests with the C oracle and
 # the cheating fixtures, to_rust.py --check, gen_set.py --all --check). Every step runs at the set: its vectors are
 # smartcontracts/vectors/pqz/ (n2048-kmax1024) or smartcontracts/vectors/pqz/<set>/ (pqz-vectors, pqz_kat.py, fuzz
@@ -223,7 +224,9 @@ xcheck() {
 }
 # a smoke run is too short to merge into the committed corpora (the 2 h campaigns'): with PQZ_BUILD_TAG, run.sh merges
 # into build/fuzz-<set>/corpus/ and only reads fuzz/corpus/
-fuzz() { fuzz/build.sh && for t in precompile mutate codec offchain; do part "fuzz/$t" fuzz/run.sh "$t" "$FZ" "gate-$L" || return 1; done; }
+# pqz-pool L1 Task 26 (PQP-111): the seven pool targets pool_op8 ... pool_op14 at every set (op 13's answer is checked
+# where there is no pool too)
+fuzz() { fuzz/build.sh && for t in precompile mutate codec offchain pool_op8 pool_op9 pool_op10 pool_op11 pool_op12 pool_op13 pool_op14; do part "fuzz/$t" fuzz/run.sh "$t" "$FZ" "gate-$L" || return 1; done; }
 
 say "set $PQZ_SET"
 step kat kat
