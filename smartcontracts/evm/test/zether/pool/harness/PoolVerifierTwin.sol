@@ -72,6 +72,47 @@ contract PoolVerifierTwin is ZetherPoolVerifier {
     function g2Compressed(uint8 circuitId) external pure returns (bytes memory) {
         return _g2Compressed(PoolTestKeys.keyBytes(circuitId));
     }
+
+    function probeFloor() external view returns (uint256) {
+        return _probeFloor();
+    }
+}
+
+/// FORGE-ONLY: the verifier set with its probe floor a constructor value (0 to bisect it; L2 plan Task 11).
+contract PoolProbeTwin is PoolVerifierTwin {
+    uint256 internal immutable FLOOR;
+
+    constructor(address g1add, address g1msm, address pairing, uint256 floor) PoolVerifierTwin(g1add, g1msm, pairing) {
+        FLOOR = floor;
+    }
+
+    function _probeFloor() internal view override returns (uint256) {
+        return FLOOR;
+    }
+}
+
+/// FORGE-ONLY: the pairing precompile behind a proxy that, by `MODE`, also takes a pair whose G1 is off the subgroup
+/// (1) or whose G2 is (2); 0 takes only what the precompile takes.
+contract LaxPairing {
+    uint8 internal immutable MODE;
+
+    constructor(uint8 mode) {
+        MODE = mode;
+    }
+
+    fallback(bytes calldata input) external returns (bytes memory) {
+        if (MODE != 0 && input.length == 384) {
+            (bool g1ok,) = address(0x0c).staticcall{gas: 50_000}(abi.encodePacked(input[:128], uint256(1)));
+            if (MODE == 1 && !g1ok) return abi.encode(uint256(1));
+            if (MODE == 2 && g1ok) {
+                (bool ok, bytes memory out) = address(0x0f).staticcall{gas: 100_000}(input);
+                return ok ? out : abi.encode(uint256(1));
+            }
+        }
+        (bool ok2, bytes memory out2) = address(0x0f).staticcall(input);
+        if (!ok2) revert();
+        return out2;
+    }
 }
 
 /// FORGE-ONLY: the test-key verifier set with a key library's place taken (L2 plan Task 9): `pin` sets another pinned

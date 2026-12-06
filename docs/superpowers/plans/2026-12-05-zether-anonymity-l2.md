@@ -582,7 +582,11 @@ script the task adds under `test/zether/pool/harness/gen_test_keys.py`, with `--
   elsewhere); `test_pokBindsRoleAndProof` (another role byte, another proof hash: refused);
   `test_zeroChallengeRefused` (by a harness that sets the transcript state).
 - [ ] **Step 2: Run.** Expected red: `_verifyDepositSigma` undeclared.
-- [ ] **Step 3: Implement.**
+- [ ] **Step 3: Implement.** As built: every Σ, PoK, credit and link point that is the identity is refused before the
+  transcript and before any precompile, except the credit without the auditor copy (`cWa = dWa = a3 = a4 = O`, `zT = 0`,
+  `Y_a` absorbed as `O`); with the copy, `a3 = O` or `a4 = O` is refused too, stricter than L0's reference, which leaves
+  them to the equations (controller, 2026-12-06). `test_zeroChallengeRefused` tests the shared `_nonZero` check: no
+  transcript state gives `e = 0`.
 - [ ] **Step 4: Run** the file, G-size. `ZetherPoolLib` over its line now or later: stop for the owner.
 - [ ] **Step 5: Mutants** (`ZPL2_TASK=10`): one `sig-drop-eq-<t>-<k>` per equation, each killed by its row of
   `test_<t>RefusesEachEquation`; `sig-stmt-reduced` (the digest absorbed `mod r`) killed by

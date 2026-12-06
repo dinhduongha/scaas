@@ -16,4 +16,6 @@ interface IZetherPool {
     error BadCreditSigma();
     /// ZAP-67: an opening PoK.
     error BadOpeningPok();
+    /// PWR-2: a probe without the gas of its whole price (the factory's signature and selector, one error).
+    error ProbeGasLow(uint256 gasLeft);
 }

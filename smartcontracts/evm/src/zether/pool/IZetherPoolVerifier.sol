@@ -4,8 +4,7 @@ pragma solidity ^0.8.24;
 import {IZetherToken} from "../IZetherToken.sol";
 
 /// @title The pool verifier set (controller call 2; anonymity core spec ZAP-35 to ZAP-38, ZAP-70): one contract, the
-///        key libraries linked into it. Its `verify` and key views (ZAP-9); the support probe comes with its task.
-///        UNAUDITED.
+///        key libraries linked into it: `verify`, the key views (ZAP-9) and the support probe (ZAP-37). UNAUDITED.
 interface IZetherPoolVerifier {
     /// A refused proof: a length other than its circuit's, a word `>= r`, a point a precompile refuses or the identity,
     /// `ζ` in the domain, a failed pairing.
@@ -33,4 +32,12 @@ interface IZetherPoolVerifier {
 
     /// The sha256 of the transcript the release's keys come from (ZAP-41).
     function POOL_TRANSCRIPT_SHA256() external view returns (bytes32);
+
+    /// ZAP-37: G1ADD, G1MSM and the pairing answer and refuse as EIP-2537 states. `false` is the chain's answer (a
+    /// missing precompile, a wrong answer, a refusal call taken), never the gas: under `probeGas()`'s floor, or when a
+    /// call that must succeed fails, it reverts `ProbeGasLow` (PWR-2).
+    function isSupportedOnThisChain() external view returns (bool);
+
+    /// PWR-2: the gas the probe needs: its bisected floor plus 10 %.
+    function probeGas() external view returns (uint256);
 }

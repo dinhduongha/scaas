@@ -2,6 +2,7 @@
 pragma solidity ^0.8.24;
 
 import {IZetherToken} from "../IZetherToken.sol";
+import {IZetherPool} from "./IZetherPool.sol";
 import {IZetherPoolVerifier} from "./IZetherPoolVerifier.sol";
 
 /// @title The pool's PLONK verifier (anonymity core spec ZAP-35, ZAP-36, ZAP-37, ZAP-70): Jellyfish TurboPlonk / KZG over
@@ -51,6 +52,31 @@ abstract contract ZetherPoolVerifier is IZetherPoolVerifier {
     uint256 private constant KEY_CP_TAIL = 256;
     uint256 private constant MAX_CP = 2;
 
+    // ------------------------------------------------------------------ the support probe (ZAP-37, PWR-2)
+
+    /// The least gas limit with which `isSupportedOnThisChain()` answers `true` where the precompiles are, bisected on a
+    /// twin whose floor is 0 (`test_probeGasIsBisectedFloor`); `probeGas()` is it plus 10 %.
+    uint256 internal constant PROBE_FLOOR = 728_183;
+    /// The cap of each G1MSM refusal call, as `ZetherVerifier.isSupportedOnThisChain` has it.
+    uint256 internal constant G1MSM_REFUSAL_GAS = 100_000;
+    /// The cap of each pairing refusal call, of the same form: about four times EIP-2537's price of one pair (70,300).
+    uint256 internal constant PAIRING_REFUSAL_GAS = 300_000;
+    bytes private constant G1_GEN =
+        hex"0000000000000000000000000000000017f1d3a73197d7942695638c4fa9ac0fc3688c4f9774b905a14e3a3f171bac586c55e83ff97a1aeffb3af00adb22c6bb0000000000000000000000000000000008b3f481e3aaa0f1a09e30ed741d8ae4fcf5e095d5d00af600db18cb2c04b3edd03cc744a2888ae40caa232946c5e7e1";
+    bytes private constant G1_GEN_NEG =
+        hex"0000000000000000000000000000000017f1d3a73197d7942695638c4fa9ac0fc3688c4f9774b905a14e3a3f171bac586c55e83ff97a1aeffb3af00adb22c6bb00000000000000000000000000000000114d1d6855d545a8aa7d76c8cf2e21f267816aef1db507c96655b9d5caac42364e6f38ba0ecb751bad54dcd6b939c2ca";
+    bytes private constant G2_GEN =
+        hex"00000000000000000000000000000000024aa2b2f08f0a91260805272dc51051c6e47ad4fa403b02b4510b647ae3d1770bac0326a805bbefd48056c8c121bdb80000000000000000000000000000000013e02b6052719f607dacd3a088274f65596bd0d09920b61ab5da61bbdc7f5049334cf11213945d57e5ac7d055d042b7e000000000000000000000000000000000ce5d527727d6e118cc9cdc6da2e351aadfd9baa8cbdd3a76d429a695160d12c923ac9cc3baca289e193548608b82801000000000000000000000000000000000606c4a02ea734cc32acd2b02bc28b99cb3e287e85a763af267492ab572e99ab3f370d275cec1da1aaa9075ff05f79be";
+    /// On the curve, off the subgroup (L0's `points.json`, `g1.offSubgroup`).
+    bytes private constant G1_OFF_SUBGROUP =
+        hex"000000000000000000000000000000001928f3beb93519eecf0145da903b40a4c97dca00b21f12ac0df3be9116ef2ef27b2ae6bcd4c5bc2d54ef5a70627efcba00000000000000000000000000000000064de66f280c50b325cc6646dc89e049c377717852fdd92e27cd38b33a6caa376af01bb74ccd88b93519b8f0722982cc";
+    /// On the twist, off the subgroup: the simplified SWU map of `u = 5 + 7i` before the cofactor is cleared.
+    bytes private constant G2_OFF_SUBGROUP =
+        hex"0000000000000000000000000000000000c85d5ad55709df9f7add6bbc1dab8537bca1f7a08dda2803047fb0ec79bc4fb114440efcc4459cb41400ed6d01d98c0000000000000000000000000000000000b383ec2171a4820ffb284d92c5c046080227eb5b60ed71db04d7d0e78fb20889f265ae5e061669811569a6a6c4918a00000000000000000000000000000000148b911d5344771d62d920b03cd0b46e1a1e58c02eea292d068c59b6a20e73726f24bb5323dbcf1322299d5bb8cca53900000000000000000000000000000000015973f0ea10e3a66091f305bf042d84688a13c9baefc6cef4d83bf1e34b66b205d53d208d0748fc3e6e09eb2e1ea694";
+    /// `(0, 2)`: on the curve, of order 3, off the subgroup (`ZetherVerifier`'s refusal input).
+    bytes private constant G1_ORDER3 =
+        hex"0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000002";
+
     struct Ch {
         uint256 beta;
         uint256 gamma;
@@ -74,6 +100,58 @@ abstract contract ZetherPoolVerifier is IZetherPoolVerifier {
 
     /// The digest preimage of `circuitId`'s key (ZAP-9), served by the key libraries linked into the set.
     function _keyBytes(uint8 circuitId) internal view virtual returns (bytes memory);
+
+    /// The probe's floor (a twin sets 0 to bisect it).
+    function _probeFloor() internal view virtual returns (uint256) {
+        return PROBE_FLOOR;
+    }
+
+    /// @inheritdoc IZetherPoolVerifier
+    function probeGas() external view returns (uint256) {
+        return _probeFloor() * 110 / 100;
+    }
+
+    /// @inheritdoc IZetherPoolVerifier
+    /// @dev The must-succeed calls (G1ADD, the two valid G1MSM, the two pairing answers) forward all their gas and
+    ///      revert `ProbeGasLow` when they fail; an answer of another length (an empty account) or value is `false`.
+    ///      Each refusal call (two G1MSM, two pairing) has its cap; taken, it is `false`; starved, it counts as a
+    ///      refusal (a faulty precompile is outside the threat model, ARCH-POS-38).
+    function isSupportedOnThisChain() external view returns (bool) {
+        if (gasleft() < _probeFloor()) revert IZetherPool.ProbeGasLow(gasleft());
+        bytes memory g = G1_GEN;
+        bytes memory sum = _must(_g1AddAt(), bytes.concat(g, g));
+        if (sum.length != 128 || _zero128(sum)) return false;
+        bytes memory out = _must(_g1MsmAt(), abi.encodePacked(g, uint256(2)));
+        if (keccak256(out) != keccak256(sum)) return false;
+        out = _must(_g1MsmAt(), abi.encodePacked(g, uint256(1), g, uint256(0)));
+        if (keccak256(out) != keccak256(g)) return false;
+        if (_taken(_g1MsmAt(), G1MSM_REFUSAL_GAS, abi.encodePacked(G1_ORDER3, uint256(1)))) return false;
+        if (_taken(_g1MsmAt(), G1MSM_REFUSAL_GAS, abi.encodePacked(g, uint256(1), G1_ORDER3, uint256(0)))) {
+            return false;
+        }
+        out = _must(_pairingAt(), bytes.concat(g, G2_GEN, G1_GEN_NEG, G2_GEN));
+        if (out.length != 32 || uint256(bytes32(out)) != 1) return false;
+        out = _must(_pairingAt(), bytes.concat(g, G2_GEN));
+        if (out.length != 32 || uint256(bytes32(out)) != 0) return false;
+        if (_taken(_pairingAt(), PAIRING_REFUSAL_GAS, bytes.concat(G1_OFF_SUBGROUP, G2_GEN))) return false;
+        return !_taken(_pairingAt(), PAIRING_REFUSAL_GAS, bytes.concat(g, G2_OFF_SUBGROUP));
+    }
+
+    /// A call that must succeed, all gas forwarded: a failure is `ProbeGasLow` (more gas cures it), never `false`.
+    function _must(address at, bytes memory input) private view returns (bytes memory out) {
+        bool ok;
+        (ok, out) = at.staticcall(input);
+        if (!ok) revert IZetherPool.ProbeGasLow(gasleft());
+    }
+
+    /// A refusal call under its cap: `true` when the precompile took the input.
+    function _taken(address at, uint256 cap, bytes memory input) private view returns (bool ok) {
+        (ok,) = at.staticcall{gas: cap}(input);
+    }
+
+    function _zero128(bytes memory b) private pure returns (bool) {
+        return keccak256(b) == keccak256(new bytes(128));
+    }
 
     /// The key library's own report of `circuitId`'s digest.
     function _keyDigest(uint8 circuitId) internal view virtual returns (bytes32);
