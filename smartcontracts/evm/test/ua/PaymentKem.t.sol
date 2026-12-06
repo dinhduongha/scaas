@@ -120,6 +120,8 @@ contract PaymentKemTest is UARegistryBase {
     // ----- typed record -----
 
     function test_UAPaymentKemRecordTypehashIsPinned() public pure {
+        // review D-5: the write's selector as a literal (the node pins the same, `ua_portable_registry_writes_are_call_jobs`)
+        assertEq(IUARegistry.setPaymentKemKey.selector, bytes4(0x3cbc8a46));
         assertEq(
             UAKinds.UA_PAYMENT_KEM_RECORD_TYPEHASH,
             keccak256("UAPaymentKemRecord(bytes32 ua,uint8 family,uint64 version,uint8 scheme,bytes32 kemPkHash)")

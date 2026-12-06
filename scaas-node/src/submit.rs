@@ -6978,6 +6978,11 @@ pub(crate) mod tests {
         assert_eq!(registerMuSig2Call::SELECTOR, [0x08, 0x39, 0xf5, 0x8c]);
         assert_eq!(registerFrostCall::SELECTOR, [0x58, 0xc4, 0x9d, 0xb0]);
         assert_eq!(setKemKeyCall::SELECTOR, [0x6a, 0x33, 0x18, 0xf9]);
+        // review D-5: the sixth registration and the two payment writes, the contract's pins (`registerBlsMulti` in
+        // test_ua_portable_writeSelectorsPinned, `setPaymentKemKey` / `setPaymentRequest` in PaymentKem / PaymentRequest)
+        assert_eq!(registerBlsMultiCall::SELECTOR, [0x8a, 0xf5, 0xd8, 0x00]);
+        assert_eq!(setPaymentKemKeyCall::SELECTOR, [0x3c, 0xbc, 0x8a, 0x46]);
+        assert_eq!(setPaymentRequestCall::SELECTOR, [0x55, 0x90, 0x49, 0x83]);
         // group 3g (KV-1): the versioned entries, the contract's pins (test_ua_portable_writeSelectorsPinned): 0x7fac161a -> 0x9f7be2a3,
         // 0x0052c1b5 -> 0xbd97b6a1
         assert_eq!(storePqzPopCall::SELECTOR, [0x9f, 0x7b, 0xe2, 0xa3]);
