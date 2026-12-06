@@ -566,6 +566,7 @@ contract PqChatGasTest is PqTopicsBase {
         // 188,761 / 1,328,040 (state -2 x 97,920)
         // Fable D P3-1 (the `creating()` staticcall in `initialize`): regular 188,761 -> 189,561
         // CTR-CHAT-23 (the `sigStore` argument and its check): regular 189,561 -> 189,995
-        _row("createInstance PqChat", 189_995, 1_328_040);
+        // public wraps A1 (PWR-18: the creation engine in OpenFactoryLib, one DELEGATECALL more): regular 189,995 -> 194,933
+        _row("createInstance PqChat", 194_933, 1_328_040);
     }
 }

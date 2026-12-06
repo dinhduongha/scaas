@@ -1,6 +1,8 @@
 {
   "_forms": {
-    "OpenFactory": "plain"
+    "OpenFactory": "plain",
+    "OpenFactoryLib": "library"
   },
-  "OpenFactory": 34712
+  "OpenFactory": 31079,
+  "OpenFactoryLib": 9248
 }

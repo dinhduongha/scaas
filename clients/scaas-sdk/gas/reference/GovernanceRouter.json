@@ -282,8 +282,8 @@
       "entry": "mtxCreateDex",
       "kind": "gov_router",
       "fresh": true,
-      "gas": 4282000,
-      "measured": 4281434,
+      "gas": 4287000,
+      "measured": 4286431,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxCreateDex_fresh_dex",
       "ua_extra": {
         "gas": 1000,
@@ -291,8 +291,8 @@
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxCreateDex_ua_dex-gov_router_mtxCreateDex_fresh_dex-verify_0x0108_delta"
       },
       "regular": {
-        "gas": 330000,
-        "measured": 329444,
+        "gas": 335000,
+        "measured": 334441,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxCreateDex_fresh_dex_regular"
       }
     },
@@ -300,8 +300,8 @@
       "entry": "mtxCreateDex",
       "kind": "gov_router",
       "fresh": false,
-      "gas": 4184000,
-      "measured": 4183514,
+      "gas": 4189000,
+      "measured": 4188511,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxCreateDex_used_dex",
       "ua_extra": {
         "gas": 1000,
@@ -309,8 +309,8 @@
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxCreateDex_ua_dex-gov_router_mtxCreateDex_fresh_dex-verify_0x0108_delta"
       },
       "regular": {
-        "gas": 330000,
-        "measured": 329444,
+        "gas": 335000,
+        "measured": 334441,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxCreateDex_used_dex_regular"
       }
     },
@@ -318,8 +318,8 @@
       "entry": "mtxCreateInstance",
       "kind": "gov_router",
       "fresh": true,
-      "gas": 1913000,
-      "measured": 1912146,
+      "gas": 1918000,
+      "measured": 1917062,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxCreateInstance_fresh_note",
       "ua_extra": {
         "gas": 1000,
@@ -327,8 +327,8 @@
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxCreateInstance_ua_note-gov_router_mtxCreateInstance_fresh_note-verify_0x0108_delta"
       },
       "regular": {
-        "gas": 242000,
-        "measured": 241386,
+        "gas": 247000,
+        "measured": 246302,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxCreateInstance_fresh_note_regular"
       }
     },
@@ -336,8 +336,8 @@
       "entry": "mtxCreateInstance",
       "kind": "gov_router",
       "fresh": false,
-      "gas": 1815000,
-      "measured": 1814226,
+      "gas": 1820000,
+      "measured": 1819142,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxCreateInstance_used_note",
       "ua_extra": {
         "gas": 1000,
@@ -345,8 +345,8 @@
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxCreateInstance_ua_note-gov_router_mtxCreateInstance_fresh_note-verify_0x0108_delta"
       },
       "regular": {
-        "gas": 242000,
-        "measured": 241386,
+        "gas": 247000,
+        "measured": 246302,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxCreateInstance_used_note_regular"
       }
     },
@@ -354,8 +354,8 @@
       "entry": "mtxCreateToken",
       "kind": "gov_router",
       "fresh": true,
-      "gas": 2277000,
-      "measured": 2276285,
+      "gas": 2284000,
+      "measured": 2283486,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxCreateToken_fresh_normal,gov_router_mtxCreateToken_fresh_wrapped",
       "ua_extra": {
         "gas": 1000,
@@ -364,15 +364,15 @@
       },
       "item": "legs",
       "per_item": {
-        "gas": 787070,
+        "gas": 787153,
         "base_count": 0,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxCreateToken_per_item_ua_wrapped,gov_router_mtxCreateToken_per_item_wrapped",
-        "regular": 101636,
+        "regular": 101718,
         "measured_max": 8
       },
       "regular": {
-        "gas": 319000,
-        "measured": 318480,
+        "gas": 326000,
+        "measured": 325680,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxCreateToken_fresh_normal_regular,gov_router_mtxCreateToken_fresh_wrapped_regular,gov_router_mtxCreateToken_n1_fresh_wrapped_regular,gov_router_mtxCreateToken_n1_ua_wrapped_regular,gov_router_mtxCreateToken_n1_used_wrapped_regular,gov_router_mtxCreateToken_n2_fresh_wrapped_regular,gov_router_mtxCreateToken_n2_ua_wrapped_regular,gov_router_mtxCreateToken_n2_used_wrapped_regular,gov_router_mtxCreateToken_n4_fresh_wrapped_regular,gov_router_mtxCreateToken_n4_ua_wrapped_regular,gov_router_mtxCreateToken_n4_used_wrapped_regular,gov_router_mtxCreateToken_n8_fresh_wrapped_regular,gov_router_mtxCreateToken_n8_ua_wrapped_regular,gov_router_mtxCreateToken_n8_used_wrapped_regular"
       }
     },
@@ -380,8 +380,8 @@
       "entry": "mtxCreateToken",
       "kind": "gov_router",
       "fresh": false,
-      "gas": 2179000,
-      "measured": 2178365,
+      "gas": 2186000,
+      "measured": 2185566,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxCreateToken_used_normal,gov_router_mtxCreateToken_used_wrapped",
       "ua_extra": {
         "gas": 1000,
@@ -390,15 +390,15 @@
       },
       "item": "legs",
       "per_item": {
-        "gas": 787070,
+        "gas": 787153,
         "base_count": 0,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxCreateToken_per_item_ua_wrapped,gov_router_mtxCreateToken_per_item_wrapped",
-        "regular": 101636,
+        "regular": 101718,
         "measured_max": 8
       },
       "regular": {
-        "gas": 319000,
-        "measured": 318480,
+        "gas": 326000,
+        "measured": 325680,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxCreateToken_n1_fresh_wrapped_regular,gov_router_mtxCreateToken_n1_ua_wrapped_regular,gov_router_mtxCreateToken_n1_used_wrapped_regular,gov_router_mtxCreateToken_n2_fresh_wrapped_regular,gov_router_mtxCreateToken_n2_ua_wrapped_regular,gov_router_mtxCreateToken_n2_used_wrapped_regular,gov_router_mtxCreateToken_n4_fresh_wrapped_regular,gov_router_mtxCreateToken_n4_ua_wrapped_regular,gov_router_mtxCreateToken_n4_used_wrapped_regular,gov_router_mtxCreateToken_n8_fresh_wrapped_regular,gov_router_mtxCreateToken_n8_ua_wrapped_regular,gov_router_mtxCreateToken_n8_used_wrapped_regular,gov_router_mtxCreateToken_used_normal_regular,gov_router_mtxCreateToken_used_wrapped_regular"
       }
     },

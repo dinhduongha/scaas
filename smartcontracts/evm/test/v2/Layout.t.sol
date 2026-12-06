@@ -200,6 +200,65 @@ contract LayoutTest is V2Fixture {
         _pin("SCaaSDex", "SCaaSDex"); // its state lives in `scaas.dex`
         _pin("SCaaSDexLiquidityModule", "SCaaSDexLiquidityModule"); // the DEX's layout (M6): none of its own
         _pin("GovernanceRouter", "GovernanceRouter"); // no state of its own: nonces in `scaas.metatx`, the pair transient
+        // PWR-18 (a): the index struct keeps its five maps at the slots they had as variables (`_rec` 8, which the Zether
+        // state vectors read, then the four after it); recorded on the factory before the move
+        _pinFlat("OpenFactory", "OpenFactory");
+    }
+
+    /// A pin being read: its three lists, the next row, the artifact, the contract's name.
+    struct Flat {
+        string[] l;
+        string[] s;
+        uint256[] o;
+        uint256 k;
+        string art;
+        string name;
+    }
+
+    /// As `_pin`, with a top-level struct flattened into its members, each at the struct's slot plus its own: the pin
+    /// names the members where the variables were, so a struct declared in their place leaves it unchanged.
+    function _pinFlat(string memory file, string memory name) internal view {
+        string memory pin = vm.readFile(string.concat("./test/v2/layout/", name, ".json"));
+        Flat memory p = Flat(
+            pin.readStringArray(".labels"),
+            pin.readStringArray(".slots"),
+            pin.readUintArray(".offsets"),
+            0,
+            vm.readFile(string.concat("./", vm.envOr("FOUNDRY_OUT", string("out")), "/", file, ".sol/", name, ".json")),
+            name
+        );
+        for (uint256 i; vm.keyExistsJson(p.art, string.concat(".storageLayout.storage[", vm.toString(i), "]")); ++i) {
+            string memory e = string.concat(".storageLayout.storage[", vm.toString(i), "]");
+            string memory t = p.art.readString(string.concat(e, ".type"));
+            if (!_isStruct(t)) {
+                _flatEq(p, e, 0);
+                continue;
+            }
+            uint256 base = vm.parseUint(p.art.readString(string.concat(e, ".slot")));
+            string memory m = string.concat(".storageLayout.types['", t, "'].members");
+            for (uint256 j; vm.keyExistsJson(p.art, string.concat(m, "[", vm.toString(j), "]")); ++j) {
+                _flatEq(p, string.concat(m, "[", vm.toString(j), "]"), base);
+            }
+        }
+        assertEq(p.k, p.l.length, string.concat(name, ": fewer variables than the pin"));
+    }
+
+    function _flatEq(Flat memory p, string memory e, uint256 base) internal pure {
+        assertLt(p.k, p.l.length, string.concat(p.name, ": a variable appended past the pin"));
+        assertEq(p.art.readString(string.concat(e, ".label")), p.l[p.k], p.name);
+        assertEq(vm.toString(base + vm.parseUint(p.art.readString(string.concat(e, ".slot")))), p.s[p.k], p.name);
+        assertEq(p.art.readUint(string.concat(e, ".offset")), p.o[p.k], p.name);
+        ++p.k;
+    }
+
+    function _isStruct(string memory t) internal pure returns (bool) {
+        bytes memory b = bytes(t);
+        bytes memory p = "t_struct(";
+        if (b.length < p.length) return false;
+        for (uint256 i; i < p.length; ++i) {
+            if (b[i] != p[i]) return false;
+        }
+        return true;
     }
 
     /// One field of a namespace: its label, the keys of the mapping it sits in (0 = none; `k2` the inner key), the value

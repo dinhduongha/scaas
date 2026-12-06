@@ -228,6 +228,29 @@ if [ -z "$MODULES" ] && [ -d "$EVM/out/t66b-legacy" ]; then
     mkdir -p "$LE/out"
     rsync -a --delete "$EVM/out/t66b-legacy/" "$LE/out/t66b-legacy/"
 fi
+# test/v2/FactoryPreMove.t.sol reads the pre-move factory from the lane's own cache/test-fixtures/premove/ (public wraps
+# plan, Task A1, controller call 7): built here, after the clean step, whenever the command reaches test/v2 (a scope with
+# a test/v2 job; plain forge args or a mutants command naming test/v2, or naming no test path at all).
+reach_v2() {
+    if [ -n "$MODULES" ]; then return 1; fi
+    if [ -n "$JOBS" ]; then
+        echo "$JOBS" | grep -q '^v2 '
+        return
+    fi
+    # a selecting path (--match-path / --mp / FOUNDRY_TEST=) that names no test/v2 leaves it out; an excluding one
+    # (--no-match-path, CI's other-set cells) does not
+    sel=
+    for a in "$@"; do
+        case $a in
+            *test/v2*) return 0 ;;
+            --match-path | --match-path=* | --mp | --mp=* | FOUNDRY_TEST=*) sel=1 ;;
+        esac
+    done
+    [ -z "$sel" ]
+}
+if reach_v2 "$@"; then
+    sh "$EVM/script/factory/premove-build.sh" "$LE"
+fi
 cd "$LE"
 if [ "$S" = mutants ]; then
     echo "== lanes.sh: mutants ($(setname src/pqz/PqzSet.sol)) in $REL/mutants${CLEAN:+, clean}: $*"

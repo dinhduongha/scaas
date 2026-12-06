@@ -292,6 +292,7 @@ contract PqVaultGasTest is PqVaultBase {
         bytes memory init = abi.encodeCall(IPqVault.initialize, (MetaTxLib.pad(STRANGER)));
         vm.prank(STRANGER);
         f.createInstance(IOpenFactory.ReleaseId(4, 0, 1), "gas", init);
-        _row("createInstance PqVault", 189_493, 1_328_040);
+        // public wraps A1 (PWR-18: the creation engine in OpenFactoryLib, one DELEGATECALL more): regular 189,493 -> 194,387
+        _row("createInstance PqVault", 194_387, 1_328_040);
     }
 }
