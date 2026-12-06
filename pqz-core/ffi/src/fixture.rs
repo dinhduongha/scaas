@@ -416,17 +416,19 @@ pub fn digest_lines(id: &Word, wasm_view: bool) -> String {
     s
 }
 
-/// The self-test hash and its parts as one JSON line.
-/// The pool length table's line (pqz-pool L1 Task 24): its row count and keccak256, native = wasm32 (run.sh's digest diff)
+/// The pool length table's line (pqz-pool L1 Task 24): its row count and keccak256, and op 13's answer (`pool_digest`,
+/// zero without a pool; L0+L1 review cx V-6), native = wasm32 (run.sh's digest diff)
 pub fn pool_rows_line() -> String {
     let b = crate::pool_rows_bytes();
+    let d = crate::selftest::pool_digest().map_or_else(|e| format!("{e:?}"), |d| hex(&d));
     format!(
-        "{{\"poolRows\": {}, \"keccak\": \"{}\"}}\n",
+        "{{\"poolRows\": {}, \"keccak\": \"{}\", \"digest\": \"{d}\"}}\n",
         b.len() / 37,
         hex(&crate::selftest::keccak(&[&b]))
     )
 }
 
+/// The self-test hash and its parts as one JSON line.
 pub fn selftest_line() -> String {
     match crate::selftest::report() {
         Some(r) => format!(

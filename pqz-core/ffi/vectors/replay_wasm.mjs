@@ -203,15 +203,18 @@ for (const r of NEG) {
 fails += negFails;
 // the pool's rows (pqz-pool L1 Task 24, PQP-119): every stored positive of the set's stmts.json valid through the wasm32
 // precompile and the off-chain entry, every forced row and negatives.json row (its input_bytes / input_sha3 checked)
-// refused by both, op 13's exact input the self-test digest (2). The module's pool table (pqz_pool_rows) says whether
-// the set has a pool: a set with one and no vector directory fails.
+// refused by both, every cheat.json row (n2304-kmax4096) refused by both (L0+L1 review cx L-10), op 13's exact input
+// answered by the C ABI pqz_precompile with status 0 and selftest.json's digest (cx L-8). The vector directory decides
+// whether the set has a pool (cx L-9): with stmts.json the module's pool table (pqz_pool_rows) must hold rows, without
+// it the table must be empty.
 const POOL = new URL(`../../../smartcontracts/vectors/pqz-pool/${SET}/`, import.meta.url).pathname;
 const poolRows = -x.pqz_pool_rows(0, 0) / 37;
-const pool = { rows: poolRows, positives: 0, forced: 0, negatives: 0, fails: 0 };
-if (poolRows > 0 && !existsSync(`${POOL}/stmts.json`)) {
-  out({ pool: `${SET}: ${poolRows} pool rows and no ${POOL}stmts.json` });
+const pool = { rows: poolRows, positives: 0, forced: 0, negatives: 0, cheats: 0, fails: 0 };
+const hasPool = existsSync(`${POOL}/stmts.json`);
+if (hasPool !== poolRows > 0) {
+  out({ pool: `${SET}: ${poolRows} pool rows and ${hasPool ? "" : "no "}${POOL}stmts.json` });
   pool.fails++;
-} else if (poolRows > 0) {
+} else if (hasPool) {
   const P = (n) => JSON.parse(readFileSync(`${POOL}/${n}`, "utf8"));
   const h0 = (v) => hex(v.replace(/^0x/, ""));
   const input = (op, s, p) => {
@@ -224,6 +227,33 @@ if (poolRows > 0 && !existsSync(`${POOL}/stmts.json`)) {
   };
   const both = (inp) => [x.precompile_v(put(inp), inp.length), x.offchain_v(put(inp), inp.length)];
   const key = (r) => `${r.relation} ${r.flags} ${r.matrix}`;
+  // the bytes pqz_pool_rows writes are the set of stmts.json's (op, proofSystemId, stmtLen), row for row (L0+L1
+  // review Fable X-6)
+  const tb = x.alloc(37 * poolRows);
+  const wrote = x.pqz_pool_rows(tb, 37 * poolRows);
+  const table = new Uint8Array(x.memory.buffer, tb, 37 * poolRows).slice();
+  const rowKey = (op, id, n) => `${op} ${id} ${n}`;
+  const got = new Set();
+  for (let i = 0; i < poolRows; i++) {
+    const r = table.subarray(37 * i, 37 * i + 37);
+    got.add(
+      rowKey(
+        r[0],
+        "0x" + Buffer.from(r.subarray(1, 33)).toString("hex"),
+        new DataView(r.buffer, r.byteOffset + 33, 4).getUint32(0),
+      ),
+    );
+  }
+  const want = new Set(P("stmts.json").rows.map((r) => rowKey(Number(r.op), r.psid, Number(r.stmtLen))));
+  if (
+    wrote !== 37 * poolRows ||
+    got.size !== poolRows ||
+    got.size !== want.size ||
+    [...want].some((k) => !got.has(k))
+  ) {
+    pool.fails++;
+    out({ pool_table: `${wrote} bytes, ${got.size} distinct rows of ${poolRows}; stmts.json keys ${want.size}` });
+  }
   const pos = {};
   for (const r of P("stmts.json").rows.filter((r) => r.proofFile)) {
     pos[key(r)] = [r.op, h0(r.stmt), h0(P(r.proofFile).proof)];
@@ -267,10 +297,28 @@ if (poolRows > 0 && !existsSync(`${POOL}/stmts.json`)) {
       out({ pool_negative: r.name, input_equal: inp.length === r.inputBytes && sha === r.inputSha3, pre, off });
     }
   }
-  const st = x.precompile_v(put(Uint8Array.from([13, 0, 0, 0, 0])), 5);
-  if (st !== 2) {
+  if (existsSync(`${POOL}/cheat.json`)) {
+    const rows = P("cheat.json").rows;
+    for (const r of rows) {
+      const [pre, off] = both(input(Number(r.op), h0(r.stmt), h0(P(r.proofFile).proof)));
+      pool.cheats++;
+      if (pre !== 0 || off !== 0) {
+        pool.fails++;
+        out({ pool_cheat: r.name, wasm_precompile: pre, wasm_offchain: off });
+      }
+    }
+    if (pool.cheats === 0 || pool.cheats !== rows.length) {
+      pool.fails++;
+      out({ pool_cheats: `${pool.cheats} replayed of ${rows.length}` });
+    }
+  }
+  const o = x.alloc(32);
+  const st = x.pqz_precompile(put(Uint8Array.from([13, 0, 0, 0, 0])), 5, o, 32);
+  const word = "0x" + Buffer.from(new Uint8Array(x.memory.buffer, o, 32)).toString("hex");
+  const digest = P("selftest.json").digest;
+  if (st !== 0 || word !== digest) {
     pool.fails++;
-    out({ pool_selftest: st });
+    out({ pool_selftest: st, word, want: digest });
   }
 }
 fails += pool.fails;

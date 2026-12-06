@@ -43,6 +43,12 @@ V=../../smartcontracts/vectors/pqz
 [ "$S" = n2048-kmax1024 ] || V=$V/$S
 export PQZ_SET=$S
 POOL=$(python3 -I -c "import sys; sys.path.insert(0, sys.argv[1]); import gen_set; print(gen_set.has_pool(sys.argv[2]))" ../params/sets "$S")
+# anything but True / False (a failed import, a traceback) is refused, not read as "no pool" (L0+L1 review cx V-7)
+case $POOL in True | False) ;; *)
+    echo "run.sh: gen_set.has_pool($S) answered '$POOL'"
+    exit 2
+    ;;
+esac
 echo "set $S, vectors $V; PQZL backend: ${PQZL:-the default feature} (cargo flags: ${BF:-none})" >"$R-build.txt"
 step() {
     name=$1
@@ -92,13 +98,18 @@ tail -1 "$R-wasm.txt"
 # ran nothing fails here (Fable FP-5)
 if [ "$POOL" = True ]; then
     for x in "pool-check:pqz-pool-vectors --check: $S: " "pool-kat:pqz_kat: " \
-        "offchain-test:test same_answers_as_precompile ... " 'wasm:{"pool":{"rows":'; do
+        "offchain-test:test same_answers_as_precompile ... "; do
         f=$R-${x%%:*}.txt l=${x#*:}
         grep -hF -- "$l" "$f" 2>/dev/null || {
             echo "MISSING in $f: $l"
             fail=1
         }
     done
+    # the wasm32 replay's pool line with at least one row (cx V-7: rows 0 ran nothing)
+    grep -hE -- '^\{"pool":\{"rows":[1-9]' "$R-wasm.txt" 2>/dev/null || {
+        echo "MISSING in $R-wasm.txt: {\"pool\":{\"rows\":<at least 1>"
+        fail=1
+    }
 else echo "pool rows: none at $S (gen_set.has_pool)"; fi
 echo "run.sh $1: $([ $fail = 0 ] && echo ok || echo FAILED)"
 exit $fail
