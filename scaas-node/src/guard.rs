@@ -373,6 +373,27 @@ pub async fn consumed(chain: &Chain, w: &Work) -> anyhow::Result<bool> {
     chain.nonce_spent(m).await
 }
 
+/// Review B-7: a `setPaymentRequest` refused `UAPaymentRequestSeq`: its `seq` past `paymentRequestCount(ua, family, token)`
+/// waits (the requests before it may land), else `dead`; the count unread (transport) waits.
+async fn payment_seq_verdict(chain: &Chain, w: &Work, reason: String) -> Verdict {
+    use crate::abi::IUARegistry::{paymentRequestCountCall, setPaymentRequestCall};
+    let Ok(c) = setPaymentRequestCall::abi_decode(&w.data) else {
+        return Verdict::Dead(reason);
+    };
+    let q = paymentRequestCountCall {
+        ua: c.ua,
+        family: c.family,
+        token: c.token,
+    };
+    match chain.call_view(w.to, q).await {
+        Ok(n) if alloy::primitives::U256::from(c.seq) > n => Verdict::Requeue(reason),
+        Ok(_) | Err(SimError::Revert(_)) => Verdict::Dead(reason),
+        Err(SimError::Transport(e)) => {
+            Verdict::Requeue(format!("paymentRequestCount(): {e}; {reason}"))
+        }
+    }
+}
+
 /// [`Verdict`] of a simulation (or the guard's build step) that refused `w` with `reason` (a `decode_revert` string or a named
 /// refusal): a liquidity order already pulled, an invalidation in force or a used subject nonce are `consumed` (G6, MT-8, R80); a
 /// PQZ debit over the lane's cap on a `LOG` token, a starved capability check, a regulated refusal (spec §7), a wrap limit
@@ -395,6 +416,15 @@ pub async fn revert_verdict(chain: &Chain, w: &Work, reason: String) -> Verdict 
     // answer: a resend sized by a fresh simulation (up to `txGasCap`) may land, so the job waits
     if reason.starts_with("UAVerifyGas") {
         return Verdict::Requeue(format!("{UA_VERIFY_GAS}: {reason}"));
+    }
+    // review B-7 (AGENTS.md "Node": never `dead` while a transaction may still land): a payment request naming a KEM version
+    // not yet published lands once that version's `setPaymentKemKey` does; one whose `seq` is past the list's count lands once
+    // the requests before it do. A `seq` below the count is taken: `dead` by name.
+    if reason.starts_with("UAPaymentRequestVersion") {
+        return Verdict::Requeue(reason);
+    }
+    if reason.starts_with("UAPaymentRequestSeq") {
+        return payment_seq_verdict(chain, w, reason).await;
     }
     // NODE-JOB-24 (group 3h, pqz-proof-path spec §10): under `LOG` a holder of bit 24 may switch the token to `NONE` and the job
     // may land: `PROOF_STORE_OVER_LANE_CAP`, back in the queue; under `NONE`, or without the view, the plain refusal

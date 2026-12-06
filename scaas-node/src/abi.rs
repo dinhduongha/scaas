@@ -384,6 +384,7 @@ sol! {
         function setKemKey(bytes32 ua, uint64 version, KemKey kem, UASig sig) external;
         function setPaymentKemKey(bytes32 ua, uint8 family, uint64 version, KemKey kem, UASig sig) external;
         function setPaymentRequest(bytes32 ua, uint8 family, bytes32 chainUid, address token, uint32 seq, uint64 kemVersion, uint32 k, bytes aK, UASig sig) external;
+        function paymentRequestCount(bytes32 ua, uint8 family, address token) external view returns (uint256);
         // group 3g (KV-1): the record of a key version; version 0 the key registered later, v >= 1 a rotation
         function storePqzPop(bytes32 ua, uint64 version, bytes pqzPop) external;
         function setPqzKey(bytes32 ua, uint64 version, bytes pqzKey, bytes32 pqzPopHash, UASig sig) external;
@@ -415,6 +416,8 @@ sol! {
         /// ZAP-54: the payment KEM families the registry lists, bit `f` for family `f` (NODE-JOB-29's entry check).
         function paymentKemFamilies() external pure returns (uint256);
         error UAKeyNotCached(bytes32 ua);
+        error UAPaymentRequestVersion(bytes32 ua, uint64 kemVersion);
+        error UAPaymentRequestSeq(uint32 seq);
         /// The holding generation refuses the cache of `kind` (not ML-DSA, disabled, a part past the last, or its verifier
         /// has a precompile): NODE-JOB-29's `UA_KEY_NOT_CACHEABLE`.
         error UAKeyCache(uint16 kind);

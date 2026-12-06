@@ -2733,6 +2733,8 @@ pub(crate) mod tests {
         ek_uncacheable: bool,
         /// CTR-UA-65: `holderOf(ua)` answers `(holder, 0x0131, 0)` (`None`: it reverts).
         holder: Option<Address>,
+        /// Review B-7: `paymentRequestCount(ua, family, token)` answers this (`None`: it reverts).
+        pay_req_count: Option<u64>,
         /// `eth_feeHistory` fails (a transport error): no fee, nothing signed.
         fees_down: bool,
         /// `eth_getTransactionCount` at `latest` (default `count`: nothing in the mempool).
@@ -3147,6 +3149,8 @@ pub(crate) mod tests {
                         e.proof_store.map(|m| word(U256::from(m))).ok_or_else(|| err(3, "execution reverted", Some("0x".into())))
                     } else if sel == crate::abi::IPqzToken::auditorUACall::SELECTOR {
                         Ok(json!(format!("{:#x}", B256::repeat_byte(0xa7))))
+                    } else if sel == crate::abi::IUARegistry::paymentRequestCountCall::SELECTOR {
+                        e.pay_req_count.map(|n| word(U256::from(n))).ok_or_else(|| err(3, "execution reverted", Some("0x".into())))
                     } else if sel == crate::abi::IUARegistry::paymentKemFamiliesCall::SELECTOR {
                         Ok(word(U256::from(6))) // families 1 and 2 (`UAKinds.PAYMENT_KEM_FAMILIES`)
                     } else if sel == crate::abi::IUARegistry::uaOfCall::SELECTOR {
@@ -4521,6 +4525,77 @@ pub(crate) mod tests {
             matches!(&r, Verdict::Dead(e) if e.starts_with("AuditorNotReady(")),
             "UAMint: {r:?}"
         );
+    }
+
+    /// Review B-7 (AGENTS.md "Node": never `dead` while a transaction may still land): a `setPaymentRequest` simulated before
+    /// the `setPaymentKemKey` of the version it names (`UAPaymentRequestVersion`) waits `queued`; one whose `seq` is past the
+    /// list's count (`UAPaymentRequestSeq`, `paymentRequestCount` read) waits for the requests before it; a `seq` below the
+    /// count is taken, `dead` by name, as is the `seq` refusal when the count cannot be read as a number (the view reverts).
+    #[tokio::test]
+    async fn payment_request_ordering_verdicts() {
+        use crate::abi::{decode_revert, IUARegistry as R};
+        use crate::guard::{revert_verdict, Verdict};
+        use alloy::sol_types::{SolCall, SolError};
+        let reg = Address::repeat_byte(0x5e);
+        let call = |seq: u32| R::setPaymentRequestCall {
+            ua: B256::repeat_byte(0x11),
+            family: 2,
+            chainUid: B256::repeat_byte(0x22),
+            token: Address::repeat_byte(0x70),
+            seq,
+            kemVersion: 1,
+            k: 7,
+            aK: vec![1u8; 64].into(),
+            sig: crate::abi::UASig {
+                keyData: Default::default(),
+                signature: Default::default(),
+                members: vec![],
+            },
+        };
+        let work = |seq: u32| Work {
+            job_id: Some(9),
+            to: reg,
+            data: call(seq).abi_encode().into(),
+            valid_until: u64::MAX,
+            envelope_until: u64::MAX,
+            meta: None,
+            entry: false,
+            typed: None,
+        };
+        let verdict = |count: Option<u64>, seq: u32, err: Vec<u8>| async move {
+            let (url, _) = fake_evm(Evm {
+                pay_req_count: count,
+                ..Default::default()
+            })
+            .await;
+            let chain =
+                crate::chain::tests::pinned_chain(&test_cfg(&url), PrivateKeySigner::random())
+                    .unwrap();
+            revert_verdict(&chain, &work(seq), decode_revert(&err)).await
+        };
+        let version = R::UAPaymentRequestVersion {
+            ua: B256::repeat_byte(0x11),
+            kemVersion: 1,
+        }
+        .abi_encode();
+        let r = verdict(Some(0), 0, version).await;
+        assert!(
+            matches!(&r, Verdict::Requeue(e) if e.starts_with("UAPaymentRequestVersion(")),
+            "{r:?}"
+        );
+        let seq = |s: u32| R::UAPaymentRequestSeq { seq: s }.abi_encode();
+        let r = verdict(Some(3), 5, seq(5)).await;
+        assert!(
+            matches!(&r, Verdict::Requeue(e) if e.starts_with("UAPaymentRequestSeq(")),
+            "ahead: {r:?}"
+        );
+        for (count, s) in [(Some(3), 1), (None, 5)] {
+            let r = verdict(count, s, seq(s)).await;
+            assert!(
+                matches!(&r, Verdict::Dead(e) if e.starts_with("UAPaymentRequestSeq(")),
+                "{count:?} {s}: {r:?}"
+            );
+        }
     }
 
     /// Closing review C2 / C2b (set-auditor spec §13): a held bit-32 confirm (requeued on `AUDITOR_NOT_READY`, held in the node

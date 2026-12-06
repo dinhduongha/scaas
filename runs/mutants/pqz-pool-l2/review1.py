@@ -165,4 +165,17 @@ MUTANTS = [
         node("submit::tests::ua_portable_registry_writes_are_call_jobs"),
         "ua_portable_registry_writes_are_call_jobs",
     ),
+    # B-7: a payment request that may still land waits (never `dead`)
+    (
+        "b7-version-dead",
+        [(GUARD, 'if reason.starts_with("UAPaymentRequestVersion") {\n        return Verdict::Requeue(reason);', 'if reason.starts_with("UAPaymentRequestVersion") {\n        return Verdict::Dead(reason);')],
+        node("submit::tests::payment_request_ordering_verdicts"),
+        "payment_request_ordering_verdicts",
+    ),
+    (
+        "b7-seq-ahead-dead",
+        [(GUARD, "Ok(n) if alloy::primitives::U256::from(c.seq) > n => Verdict::Requeue(reason),", "Ok(n) if alloy::primitives::U256::from(c.seq) < n => Verdict::Requeue(reason),")],
+        node("submit::tests::payment_request_ordering_verdicts"),
+        "payment_request_ordering_verdicts",
+    ),
 ]
