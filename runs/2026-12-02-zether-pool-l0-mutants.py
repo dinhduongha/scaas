@@ -769,7 +769,7 @@ TASKS["12"] = [
         "role 3 (label): cCp repeated"),
     # P6, Codex Y-4: the seed reaches the PLONK blinding only
     m12("pr-seed-plonk-only", [(SIG, "    let draws = ChaCha20Rng::from_seed(s);\n",
-                                "    let draws = ChaCha20Rng::from_seed(os_seed()?);\n")],
+                                "    let draws = ChaCha20Rng::from_seed(*os_seed()?);\n")],
         "seeded_call_reproducible", "one seed, two outputs"),
 ]
 
@@ -1180,9 +1180,13 @@ if os.environ.get("ZPOOL_TASK") == "rerun":
         m for m in TASKS["all"] if m[0] in later
     ]
 
-# The final rerun after review round 4: the whole list, run by name (`run <name>...`); each name's last evidence is
-# on an older tree whose target file differs from the final one, or it is new (R4)
-TASKS["final"] = TASKS["all"]
+# The final rerun after review round 4, run by name (`run <name>...`): each name's last evidence is on an older tree
+# whose target file differs from the final one, or it is new. A name in several tasks (the same edit, another test)
+# runs once, its first entry; the record maps the result to every entry of that name (controller 2026-12-06)
+_first = {}
+for _m in TASKS["all"]:
+    _first.setdefault(_m[0], _m)
+TASKS["final"] = list(_first.values())
 
 # Equivalent mutants: not run, not counted as killed; stated in the task's record (Codex V-10, W-13)
 EQUIVALENT = {
