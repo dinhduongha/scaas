@@ -364,7 +364,7 @@ payment request and the off-chain resend come from another party, so the facade 
 length and refuses by length before any parse (`Argument`). A payment request (ZAP-55): `chainUid` (32 B), `token`
 (20 B), `recipient` (32 B), `family` (`u8`, 1), `kemVersion` (`u64`), `kemPkHash` (32 B), `kemPk` (1,601 B,
 controller call 64), `k` (`u32`), `a_k` (32 B, `< r`). A resend (ZAP-54's import): `chainUid`, `token`, `leafIndex` (`u64`), `kemVersion` (`u64`, the request's),
-`kemCt` (1,600 B), `sealed` (93 B). A published request (ZAP-54) read from the registry as storage words at the pinned layout (review R3-C-2): the
+`kemCt` (1,600 B), `sealedNote` (93 B). A published request (ZAP-54) read from the registry as storage words at the pinned layout (review R3-C-2): the
 payer builds the request form above with `chainUid` the word of the registry it read, `token` the one it asked, and
 the record's `kemVersion`, `k`, `aK` and that version's key, and runs the same checks (`a_k < r`, `kemPk` against the
 stored `kemPkHash`); the chain-word and token check is the built form's, when it is used to pay another pool. Before

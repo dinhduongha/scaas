@@ -933,11 +933,11 @@ class Vectors(unittest.TestCase):
                 commit,
             )
         typed = {
-            0x0100: ("registerWebAuthn", 580),
-            0x0110: ("registerMuSig2", 1124),
-            0x0112: ("registerMuSig2", 1124),
-            0x0111: ("registerFrost", 2308),
-            0x0113: ("registerFrost", 2308),
+            0x0100: ("registerWebAuthn", 644),
+            0x0110: ("registerMuSig2", 1188),
+            0x0112: ("registerMuSig2", 1188),
+            0x0111: ("registerFrost", 2372),
+            0x0113: ("registerFrost", 2372),
         }
         rows = [v for v in K["valid"] if v["kind"] in typed]
         self.assertEqual(len(rows), 6)
@@ -954,9 +954,9 @@ class Vectors(unittest.TestCase):
             "kemPk": "0x01" + "5a" * 1600,
             "pop": "0x" + "5a" * 3309,
         }
-        self.assertEqual(reg_args({**x, "kemCommit": False})["calldataLength"], 262116)
+        self.assertEqual(reg_args({**x, "kemCommit": False})["calldataLength"], 262180)
         auto = reg_args(x)
-        self.assertEqual((auto["calldataLength"], auto["kemFillCalldataLength"]), (260548, 2020))
+        self.assertEqual((auto["calldataLength"], auto["kemFillCalldataLength"]), (260612, 2020))
         self.assertEqual(auto["kemFill"]["version"], 0)
         for bad, code in (
             (b"not json", "UAArgument"),

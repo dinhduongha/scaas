@@ -227,7 +227,9 @@ contract PqVaultGasTest is PqVaultBase {
         IUARegistry.UAAttrs memory a;
         a.kem = _kem(99);
         _register(p, UAKinds.FNDSA512, key, a, _pop(p, UAKinds.FNDSA512, key, a), "");
-        _row("register a per-vault FN-DSA-512 UA with its KEM key (stand-in verifier)", 459_203, 5_405_490);
+        // ZAP-54 Task 25c (UAAttrs.paymentKems: the face's deeper calldata checks, the attrs copied for UARegistered, the
+        // entries' loop): regular 459,203 -> 462,195
+        _row("register a per-vault FN-DSA-512 UA with its KEM key (stand-in verifier)", 462_195, 5_405_490);
     }
 
     // ----- the release -----

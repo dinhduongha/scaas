@@ -477,9 +477,25 @@ abstract contract WrapLimitsKit is OnchainBase {
         c.legs[0] = IFactoryToken.Leg(address(usd), 1, 1);
         // the PQZ kinds in the OFFCHAIN verify mode (no PQZ precompile here): a fixed verifier, test key 3's native id
         if (i != 0) {
-            c.conf = IFactoryToken.ConfidentialConfig(
-                "", 10_000, uint256(1) << 40, 2, 0, 0, 0, 1, _pad(a3), true, 0, 0, 0, true, false
-            );
+            c.conf = IFactoryToken.ConfidentialConfig({
+                auditorKey: "",
+                shieldScale: 10_000,
+                maxShielded: uint256(1) << 40,
+                confidentialFee: 2,
+                disclosureMode: 0,
+                auditorMode: 0,
+                minDecoyFee: 0,
+                pqzVerifyMode: 1,
+                pqzVerifierUA: _pad(a3),
+                pqzVerifierFixed: true,
+                proofStore: 0,
+                verifierFee: 0,
+                verifierFeeMax: 0,
+                pqzOwnKey: true,
+                pqzOpening: false,
+                pqzPool: IFactoryToken.PqzPoolConfig(0, 0, 0, 0, 0, bytes32(0), false, new uint64[](0), 0),
+                zetherPool: IFactoryToken.ZetherPoolConfig(0, new uint64[](0), 0, false, 0, bytes32(0), 0)
+            });
         }
         // round 3s (token-lists spec §5.5): kind 13 with an admin keeps its deny list enableable, so it carries terms
         if (_kind(i) >= 8) c.reg.termsHash = keccak256("onchain wl terms");

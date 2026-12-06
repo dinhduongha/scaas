@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 pragma solidity ^0.8.24;
 
-import {IFactoryToken, ENV_PQZ_VERIFIER} from "../factory/IFactoryToken.sol";
+import {IFactoryToken, ENV_PQZ_VERIFIER, requirePoolsUnbuilt} from "../factory/IFactoryToken.sol";
 import {SigCheck} from "../common/SigCheck.sol";
 import {IUARegistry} from "../ua/IUARegistry.sol";
 import {ZetherTypes} from "../zether/ZetherTypes.sol";
@@ -56,6 +56,8 @@ library PqzStateLib {
     function init(IFactoryToken.ConfidentialConfig memory c, address registry, address verifier, address factory)
         public
     {
+        // PQP-1, ZAP-1: the Zether design's pool field empty, the PQZ design's own field off (no pool is built yet)
+        requirePoolsUnbuilt(c, true);
         bytes memory aud = c.auditorKey;
         if (
             c.shieldScale == 0 || c.maxShielded == 0 || c.maxShielded > PqzCore.MAX_TOTAL_SHIELDED

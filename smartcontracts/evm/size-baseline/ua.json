@@ -3,10 +3,12 @@
     "UARegistry": "plain",
     "UARegistryAuxLib": "library",
     "UARegistryCoreLib": "library",
+    "UARegistryPayLib": "library",
     "UARegistryRegLib": "library"
   },
-  "UARegistry": 35049,
-  "UARegistryAuxLib": 35152,
-  "UARegistryCoreLib": 23843,
-  "UARegistryRegLib": 31792
+  "UARegistry": 34346,
+  "UARegistryAuxLib": 35303,
+  "UARegistryCoreLib": 23887,
+  "UARegistryPayLib": 17433,
+  "UARegistryRegLib": 34503
 }

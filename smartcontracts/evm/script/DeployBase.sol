@@ -41,6 +41,7 @@ import {IUARegistry} from "../src/ua/IUARegistry.sol";
 import {UARegistryCoreLib} from "../src/ua/UARegistryCoreLib.sol";
 import {UARegistryAuxLib} from "../src/ua/UARegistryAuxLib.sol";
 import {UARegistryRegLib} from "../src/ua/UARegistryRegLib.sol";
+import {UARegistryPayLib} from "../src/ua/UARegistryPayLib.sol";
 import {RelayFeeRouter, RelayFeeExecutor} from "../src/metatx/RelayFeeRouter.sol";
 import {UAKinds} from "../src/ua/UAKinds.sol";
 import {PqUA} from "../src/ua/PqUA.sol";
@@ -541,7 +542,7 @@ abstract contract DeployBase is DeployBook {
         return false;
     }
 
-    /// @notice The token factory (`noticePeriod`; its library `OpenFactoryLib`, G-3's size split) and the UA registry (`_deployUARegistry`, with its libraries `UARegistryCoreLib`, `UARegistryAuxLib` and `UARegistryRegLib`) by CREATE2; when the deployer
+    /// @notice The token factory (`noticePeriod`; its library `OpenFactoryLib`, G-3's size split) and the UA registry (`_deployUARegistry`, with its libraries `UARegistryCoreLib`, `UARegistryAuxLib`, `UARegistryRegLib` and `UARegistryPayLib`) by CREATE2; when the deployer
     ///         is the registrar (plan 5g-Z2: only the factory deploys releases), env version 1 of `NORMAL` and of the DEX
     ///         (`_env`: the factory, `chain_uid`, the registry, the `SmartKeyAccount` implementation, Hedera, the linked
     ///         libraries with their code hashes), then the `NORMAL` release (on that registry: the UA ledger, CTR-UA-18)
@@ -1406,7 +1407,7 @@ abstract contract DeployBase is DeployBook {
         assembly ("memory-safe") {
             mstore(k, n)
         }
-        // `UARegistryCoreLib`, `UARegistryAuxLib` (T66b 3.1b) and `UARegistryRegLib` (owner 2026-11-19) are linked like every library: forge deploys each by CREATE2
+        // `UARegistryCoreLib`, `UARegistryAuxLib` (T66b 3.1b), `UARegistryRegLib` (owner 2026-11-19) and `UARegistryPayLib` (owner 2026-12-06) are linked like every library: forge deploys each by CREATE2
         // before the script's first transaction (`create2_library_salt`), so their addresses, and through the code that embeds
         // them the registry's, depend on the sources only. Each one's own transaction is a release like the registry's: the
         // same gate.
@@ -1434,11 +1435,12 @@ abstract contract DeployBase is DeployBook {
         vm.serializeAddress("deploy", "ua_registry_core_lib", address(UARegistryCoreLib));
         vm.serializeAddress("deploy", "ua_registry_aux_lib", address(UARegistryAuxLib));
         vm.serializeAddress("deploy", "ua_registry_reg_lib", address(UARegistryRegLib));
+        vm.serializeAddress("deploy", "ua_registry_pay_lib", address(UARegistryPayLib));
         _genBookCommon(reg);
     }
 
     /// @notice Spec 2026-11-19-registry-verify-only-kinds §9 (F14): the line fields every generation's book carries (generation 1's
-    ///         too, so a later deploy can check its walk against them): generation, predecessor, code hash, the three libraries
+    ///         too, so a later deploy can check its walk against them): generation, predecessor, code hash, the four libraries
     ///         with their code hashes, `tx_gas_cap`.
     function _genBookCommon(UARegistry reg) internal {
         vm.serializeUint("deploy", "ua_registry_generation", reg.generation());
@@ -1446,10 +1448,12 @@ abstract contract DeployBase is DeployBook {
         vm.serializeBytes32("deploy", "ua_registry_codehash", address(reg).codehash);
         vm.serializeUint("deploy", "tx_gas_cap", txGasCap);
         string memory l = "ua_registry_libraries";
-        address[3] memory a = [address(UARegistryCoreLib), address(UARegistryAuxLib), address(UARegistryRegLib)];
-        string[3] memory n = ["UARegistryCoreLib", "UARegistryAuxLib", "UARegistryRegLib"];
+        address[4] memory a = [
+            address(UARegistryCoreLib), address(UARegistryAuxLib), address(UARegistryRegLib), address(UARegistryPayLib)
+        ];
+        string[4] memory n = ["UARegistryCoreLib", "UARegistryAuxLib", "UARegistryRegLib", "UARegistryPayLib"];
         string memory o;
-        for (uint256 i; i < 3; ++i) {
+        for (uint256 i; i < 4; ++i) {
             vm.serializeAddress(n[i], "address", a[i]);
             o = vm.serializeString(l, n[i], vm.serializeBytes32(n[i], "codehash", a[i].codehash));
         }
@@ -1560,8 +1564,8 @@ abstract contract DeployBase is DeployBook {
         }
         require(p == address(0), "GEN_WALK_MISMATCH 1: generation 1 has a predecessor");
         if (!vm.keyExistsJson(book, ".ua_registry_libraries")) return;
-        string[3] memory names = ["UARegistryCoreLib", "UARegistryAuxLib", "UARegistryRegLib"];
-        for (uint256 i; i < 3; ++i) {
+        string[4] memory names = ["UARegistryCoreLib", "UARegistryAuxLib", "UARegistryRegLib", "UARegistryPayLib"];
+        for (uint256 i; i < 4; ++i) {
             string memory q = string.concat(".ua_registry_libraries.", names[i]);
             if (!vm.keyExistsJson(book, q)) continue;
             address l = vm.parseJsonAddress(book, string.concat(q, ".address"));
@@ -1774,6 +1778,7 @@ abstract contract DeployBase is DeployBook {
         _requireReleaseGas("UARegistryCoreLib", address(0), vm.getCode("UARegistryCoreLib.sol:UARegistryCoreLib"));
         _requireReleaseGas("UARegistryAuxLib", address(0), vm.getCode("UARegistryAuxLib.sol:UARegistryAuxLib"));
         _requireReleaseGas("UARegistryRegLib", address(0), vm.getCode("UARegistryRegLib.sol:UARegistryRegLib"));
+        _requireReleaseGas("UARegistryPayLib", address(0), vm.getCode("UARegistryPayLib.sol:UARegistryPayLib"));
     }
 
     /// @notice The gen-1 kind gate (U8S-D9, owner ruling 2026-10-31, option (a)): every gen-1 deploy carries every kind the

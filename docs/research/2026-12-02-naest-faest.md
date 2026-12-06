@@ -245,7 +245,7 @@ at once (contracts, `ua-rs`, `clientkeys`, every `ua-*`, vectors). The message f
 | Long-term receiving value | `y0 = AES(sk, x0)` | `a_k = H_3(nk_k)` ([PQZ pool hash](../superpowers/specs/2026-11-30-pqz-anonymity-core.md), tag 3), `nk_k` from `poolSeed` ([PQP-90](../superpowers/specs/2026-11-30-pqz-anonymity-ua-rs.md#PQP-90), [ZAP-53](../superpowers/specs/2026-11-30-zether-anonymity-ua-rs.md#ZAP-53)) |
 | Reusable address handed to payers | `(y0, ek)` | the payment request: recipient UA, family, version, `kemPkHash`, `kemPk` (1,601 B), `chainUid`, token, `k`, `a_k` (PQP-92, call 64) |
 | Per-output randomness | `K` from the KEM secret | `ρ` (and the amount, `depositNo`, `k`) sealed in the delivery |
-| On-chain per output | `pk = (AES(K, y0), AES(K, y0 ⊕ Δ))` + KEM ciphertext | leaf `cm = H_1(v, β, label, p)`, `p = C_7(a, ρ)` + delivery record (`kemCt` 1,600 B, `sealed` 133 B, `creatorMemo` 81 B; PQP-81) kept in state |
+| On-chain per output | `pk = (AES(K, y0), AES(K, y0 ⊕ Δ))` + KEM ciphertext | leaf `cm = H_1(v, β, label, p)`, `p = C_7(a, ρ)` + delivery record (`kemCt` 1,600 B, `sealedNote` 133 B, `creatorMemo` 81 B; PQP-81) kept in state |
 | Scanning | decapsulate every candidate `c` | one hybrid decapsulation per record and version, no view tag (PQP-81, PQP-92) |
 | Spending | FAEST proof of `(sk, K, y0)`, `y0` and `K` hidden; the spent output is public | proof of `nk` alone, the leaf hidden in the tree, a nullifier `nf = C_10(ρ, nk)` (`LINEAGE`) |
 | Watch-only | `(y0, s)` or `(y0, dk)` scan and derive without `sk` | none: see §4.2 |
@@ -284,7 +284,7 @@ privacy-sensitive object (it links every note of the UA), which is a product cho
 NAEST lets plain payments carry a throwaway ciphertext so stealth outputs do not stand out. In the PQZ pool,
 "Self-deposits and kept change notes need none" (PQP-81): a deposit with a delivery record is a deposit for another
 owner, one without is a self-deposit, and the depositor UA is public in the deposit record. A cover record (random
-`kemCt`, `sealed`, `creatorMemo` of the fixed lengths) on every self-deposit would hide that bit at the price of the
+`kemCt`, `sealedNote`, `creatorMemo` of the fixed lengths) on every self-deposit would hide that bit at the price of the
 delivery record's own state (≈ 1,930 B by SSTORE2 per deposit, PQP-81). Whether that bit matters, and whether the
 same holds for withdraw passes and the Zether pool, is an open question (§6).
 

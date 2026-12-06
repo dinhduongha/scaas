@@ -105,7 +105,8 @@ const NESTED: &[(&str, &str)] = &[
     ("AccountSig", "uint256 keyIndex,bytes32[] proof,bytes signature"),
     ("SubjectKey", "uint8 kind,bytes32 x,bytes32 y,bytes32 rpIdHash,bytes32 originHash"),
     ("KemKey", "uint8 scheme,bytes mlkemEk,bytes32 x25519"),
-    ("UAAttrs", "bytes pqzKey,bytes32 pqzPopHash,KemKey kem,bytes32 kemPkHash"),
+    ("UAPaymentKemAttr", "uint8 family,uint64 version,KemKey kem,UASig sig"),
+    ("UAAttrs", "bytes pqzKey,bytes32 pqzPopHash,KemKey kem,bytes32 kemPkHash,UAPaymentKemAttr[] paymentKems"),
     ("MsigMember", "uint16 kind,bytes32 id,uint16 weight"),
     ("MsigStructure", "uint16 threshold,MsigMember[] members"),
     ("WebAuthnKey", "bytes32 x,bytes32 y,bytes32 rpIdHash"),
@@ -129,6 +130,8 @@ const NESTED: &[(&str, &str)] = &[
     // group 3l (wrap limits spec 2026-11-10 §6, §9): a leg's limits, the router's `UASetWrapLimits` takes an array of them
     ("WrapLimit", "uint24 perUser,uint64 tokenWide,uint32 period"),
     ("WrapLegLimits", "address underlying,uint8 unitExp,uint16 decayDays,WrapLimit wrapShort,WrapLimit wrapLong,WrapLimit unwrapShort,WrapLimit unwrapLong"),
+    // CTR-GOV-34: a digest of the PQZ pool's hash, the members of the router's `UAPqzPoolExclude.path`
+    ("PqzPoolDigest", "uint256 w0,uint256 w1"),
     // owner 2026-11-12 (creations relayable): `IFactoryToken.TokenConfig` (CTR-TOK-25) and `ISCaaSDex.DexConfig` by their field names, read
     // from named JSON; the node ABI-encodes them as the factory's `initArgs` and signs `initHash = keccak256(initArgs)` (`init!`)
     // round 3zb (CTR-GOV-29): `burner` the sixth seat; round 3zc (CTR-GOV-30): `maxWrapSupply` after `maxSupply`; a config
@@ -136,7 +139,11 @@ const NESTED: &[(&str, &str)] = &[
     ("TokenRoles", "bytes32 minter,bytes32 rateAdmin,bytes32 guardian,bytes32 issuer,bytes32 compliance,bytes32 burner"),
     ("TokenLeg", "address underlying,uint256 num,uint256 den"),
     ("TokenRate", "uint32 rateDelay,uint16 maxRateStepBps"),
-    ("ConfidentialConfig", "bytes auditorKey,uint256 shieldScale,uint256 maxShielded,uint256 confidentialFee,uint8 disclosureMode,uint8 auditorMode,uint256 minDecoyFee,uint8 pqzVerifyMode,bytes32 pqzVerifierUA,bool pqzVerifierFixed,uint8 proofStore,uint64 verifierFee,uint64 verifierFeeMax,bool pqzOwnKey,bool pqzOpening"),
+    ("ConfidentialConfig", "bytes auditorKey,uint256 shieldScale,uint256 maxShielded,uint256 confidentialFee,uint8 disclosureMode,uint8 auditorMode,uint256 minDecoyFee,uint8 pqzVerifyMode,bytes32 pqzVerifierUA,bool pqzVerifierFixed,uint8 proofStore,uint64 verifierFee,uint64 verifierFeeMax,bool pqzOwnKey,bool pqzOpening,PqzPoolConfig pqzPool,ZetherPoolConfig zetherPool"),
+    // PQP-1, ZAP-1: the two anonymity designs' pool fields, after `pqzOpening`, `pqzPool` then `zetherPool`; every field named
+    // (`mode` too: a config without it is refused by name, never read as 0 `DEFAULT`)
+    ("PqzPoolConfig", "uint8 mode,uint8 hashMatrix,uint8 hashKind,uint8 ragequitMode,uint8 associationMode,bytes32 aspUA,bool auditorLink,uint64[] denominations,uint64 maxFee"),
+    ("ZetherPoolConfig", "uint8 mode,uint64[] denominations,uint8 ragequitMode,bool auditorLink,uint8 associationMode,bytes32 aspUA,uint8 depositProofSystem"),
     ("RegulatedParams", "address complianceRegistry,uint64 requiredFlags,uint64 deniedFlags,bytes32 termsHash,bytes32 taxRecipient"),
     ("TokenConfig", "string name,string symbol,uint8 decimals,uint256 features,uint256 lockedFeatures,bytes32 admin,TokenRoles roles,uint256 initialSupply,address initialHolder,TokenLeg[] legs,TokenRate rate,ConfidentialConfig conf,uint64 grantDelay,address rescueTo,uint256 maxSupply,uint256 maxWrapSupply,RegulatedParams reg"),
     ("DexConfig", "bytes32 admin,uint32 relayerSharePpm,address treasury,bool listedOnly,uint64 grantDelay,address rescueTo,uint256 features,uint256 lockedFeatures"),
@@ -323,6 +330,10 @@ const TYPED: &[(&str, &str, &[&str], &str, &str)] = &[
     ("UASetAllowed", "mtxSetAllowed", GR, "bytes32 from,address target,bytes32[] accounts,bool on,bytes32 chainUid,E", ""),
     ("UASetDenied", "mtxSetDenied", GR, "bytes32 from,address target,bytes32[] accounts,bool on,bytes32 chainUid,E", ""),
     ("UAEnableFeature", "mtxEnableFeature", GR, "bytes32 from,address target,uint8 bit,bytes32 chainUid,E", ""),
+    // CTR-GOV-34: bit 5's holder relays a pool exclusion, one op per entry shape; `path` empty or 32 digests, `siblings` exactly
+    // 32 words, each refused at its length before any member is read ([`parse`])
+    ("UAPqzPoolExclude", "mtxPqzPoolExclude", GR, "bytes32 from,address target,uint64 depositNo,bytes32 ref,PqzPoolDigest[] path,bytes32 chainUid,E", ""),
+    ("UAZetherPoolExclude", "mtxZetherPoolExclude", GR, "bytes32 from,address target,bytes32 label,bytes32 ref,bytes32[32] siblings,bytes32 chainUid,E", ""),
     // round 3r (CTR-GOV-23, spec §5.4; owner naming 2026-11-11): the admin of `OpenFactory` (its envs, deprecations, kind
     // switches, directory) and of a `ComplianceRegistry` (its KYC providers, the rows); the four release approvals are no row
     // (release management is not a node job, owner 2026-11-10)
@@ -374,6 +385,10 @@ const PLAIN: &[(&str, &[&str], &str)] = &[
     // `key.members[].weight`; at most 64 members (the registry's `UAKeyData(0x0121)` above)
     ("registerBlsMulti", REG, "BlsMultiKey key,UAAttrs attrs,bytes pop,bytes pqzPop"),
     ("setKemKey", REG, "bytes32 ua,uint64 version,KemKey kem,UASig sig"),
+    // ZAP-54 / PQP-80 (Task 25a): the payment KEM record of `family` (1 zether-pool, 2 pqz-pool), anyone, no fee
+    ("setPaymentKemKey", REG, "bytes32 ua,uint8 family,uint64 version,KemKey kem,UASig sig"),
+    // ZAP-54 (Task 25b): a published payment request, `aK` 32 B (family 1) or 64 B (family 2), the contract checks the rest
+    ("setPaymentRequest", REG, "bytes32 ua,uint8 family,bytes32 chainUid,address token,uint32 seq,uint64 kemVersion,uint32 k,bytes aK,UASig sig"),
     // group 3g (KV-1): the PQZ key record of `version` (0: the key registered without one, R2 write-once)
     ("storePqzPop", REG, "bytes32 ua,uint64 version,bytes pqzPop"),
     ("setPqzKey", REG, "bytes32 ua,uint64 version,bytes pqzKey,bytes32 pqzPopHash,UASig sig"),
@@ -557,6 +572,9 @@ fn tok(t: &str, sig: Sig) -> Tok {
 fn abi_type(ty: &str) -> String {
     if let Some(el) = ty.strip_suffix("[]") {
         return format!("{}[]", abi_type(el));
+    }
+    if let Some((el, k)) = sized(ty) {
+        return format!("{}[{k}]", abi_type(el));
     }
     if ty == "PayMeta" {
         return PAY_META_ABI.into();
@@ -763,8 +781,14 @@ fn type_string(name: &str, fields: &[(String, String)]) -> String {
 
 /// `encodeData` of one value: a nested struct by its hash, an array by the hash of its words, `bytes` by its keccak.
 fn word(ty: &str, v: &Val) -> B256 {
-    if let Some(el) = ty.strip_suffix("[]") {
-        let a = v.as_array().expect("parsed as an array");
+    if let Some(el) = ty
+        .strip_suffix("[]")
+        .or_else(|| sized(ty).map(|(el, _)| el))
+    {
+        let a = v
+            .as_array()
+            .or_else(|| v.as_fixed_array())
+            .expect("parsed as an array");
         return keccak256(a.iter().flat_map(|x| word(el, x).0).collect::<Vec<u8>>());
     }
     if let Some(f) = nested(ty) {
@@ -1169,6 +1193,15 @@ fn fixed(v: &[u8]) -> Val {
     Val::FixedBytes(w, v.len())
 }
 
+/// CTR-GOV-34: a pool exclusion's `path` holds the tree's 32 levels (PQP-37), or none (`poolAssocStep() = 2`).
+pub const POOL_PATH_LEN: usize = 32;
+
+/// `T[k]`: the item type and k; a dynamic `T[]` or any other type is `None`.
+fn sized(ty: &str) -> Option<(&str, usize)> {
+    let (el, k) = ty.strip_suffix(']')?.rsplit_once('[')?;
+    Some((el, k.parse().ok()?))
+}
+
 /// One JSON value as its Solidity type, strictly: canonical decimal strings (small uints may be numbers), `0x`-hex of the
 /// exact length, addresses of 20 bytes (a dirty word is refused here, never forwarded), every field of a struct and no other.
 pub fn parse(ty: &str, j: &Value, path: &str) -> Result<Val> {
@@ -1188,6 +1221,11 @@ pub fn parse(ty: &str, j: &Value, path: &str) -> Result<Val> {
         if el == "MsigMember" && a.len() > MSIG_MAX_MEMBERS {
             return Err(bad("more than 256 members"));
         }
+        // ZAP-54: bounded before any read at 256, the `uint8` family space (one entry per family), not the release's limit:
+        // the registry takes one entry per family it lists (`paymentKemFamilies()`) and refuses the rest itself
+        if el == "UAPaymentKemAttr" && a.len() > 256 {
+            return Err(bad("more than 256 entries"));
+        }
         if el == "BlsMultiMember" && a.len() > BLS_MULTI_MAX {
             return Err(bad("more than 64 members"));
         }
@@ -1199,12 +1237,29 @@ pub fn parse(ty: &str, j: &Value, path: &str) -> Result<Val> {
         if el == "TokenLeg" && a.len() > 8 {
             return Err(bad("more than 8 legs"));
         }
+        // CTR-GOV-34: a pool exclusion's `path`, empty or the tree's 32 levels (the token checks the rest)
+        if el == "PqzPoolDigest" && !matches!(a.len(), 0 | POOL_PATH_LEN) {
+            return Err(bad(&format!("empty or {POOL_PATH_LEN} digests")));
+        }
         let v: Result<Vec<Val>> = a
             .iter()
             .enumerate()
             .map(|(i, x)| parse(el, x, &format!("{path}[{i}]")))
             .collect();
         return Ok(Val::Array(v?));
+    }
+    // `T[k]` (CTR-GOV-34's `bytes32[32] siblings`): exactly k items, the length read before any item
+    if let Some((el, k)) = sized(ty) {
+        let a = j.as_array().ok_or_else(|| bad("not an array"))?;
+        if a.len() != k {
+            return Err(bad(&format!("not {k} items")));
+        }
+        let v: Result<Vec<Val>> = a
+            .iter()
+            .enumerate()
+            .map(|(i, x)| parse(el, x, &format!("{path}[{i}]")))
+            .collect();
+        return Ok(Val::FixedArray(v?));
     }
     if ty == "UASig" && j.get("signers").is_some() {
         return bls_multi_sig(j, path);
@@ -1584,9 +1639,13 @@ fn json_of(ty: &str, v: &Val, number_bits: usize) -> Value {
     if ty == "PayMeta" {
         return pay_meta_json(v).unwrap_or(Value::Null);
     }
-    if let Some(el) = ty.strip_suffix("[]") {
+    if let Some(el) = ty
+        .strip_suffix("[]")
+        .or_else(|| sized(ty).map(|(el, _)| el))
+    {
         return Value::Array(
             v.as_array()
+                .or_else(|| v.as_fixed_array())
                 .unwrap_or_default()
                 .iter()
                 .map(|x| json_of(el, x, number_bits))
@@ -3225,9 +3284,10 @@ mod tests {
         // round 3zc (CTR-GOV-30): -> (105, 139, 138), the router's `UASetMaxSupply`, `UASetMaxWrapSupply`
         // set-auditor (CTR-GOV-31): -> (108, 143, 140), the router's `UASetAuditorKey`, `UASetAuditorUA` and the raw
         // `AuditorConsent` (two token domains, no entry); CTR-GOV-33 Change: -> (109, 144, 141), the router's `UACancelNonceFor`
+        // CTR-GOV-34: -> (111, 146, 143), the router's `UAPqzPoolExclude`, `UAZetherPoolExclude`
         assert_eq!(
             (structs, domains, calldata),
-            (109, 144, 141),
+            (111, 146, 143),
             "every row was walked (two creations and the approvals left out by vectors())"
         );
         // plan T32: 70 -> 78, the router's eight regulated controls; pay-meta-tax T42: -> 82, + UAPayWithTax, the two tax ops and
@@ -3241,11 +3301,11 @@ mod tests {
         // owner 2026-11-12: -> 107, `UACreateInstance`
         // the three-key model (CTR-PQZ-41): -> 108, `PqzRollOver`; round 3zc (CTR-GOV-30): -> 110, `UASetMaxSupply`,
         // `UASetMaxWrapSupply`; set-auditor (CTR-GOV-31): -> 113, `UASetAuditorKey`, `UASetAuditorUA`, `AuditorConsent`
-        // CTR-GOV-33 Change: -> 114, `UACancelNonceFor`
+        // CTR-GOV-33 Change: -> 114, `UACancelNonceFor`; CTR-GOV-34: -> 116, the two pool exclusions
         assert_eq!(
             rows().iter().filter(|r| r.typed).count(),
-            114,
-            "109 vector rows, mtxPay, the two invalidations (DEX, token), the two named creations"
+            116,
+            "111 vector rows, mtxPay, the two invalidations (DEX, token), the two named creations"
         );
         // T93: 18 -> 30, `PqChat`'s twelve writes; UA-7 P48: -> 31, `remove`; ua-mtx-liquidity L6: -> 32, the DEX's `mtxLiquidity`
         // (CTR-DEX-30)
@@ -3253,12 +3313,68 @@ mod tests {
         // CTR-UA-44 (TODO 3ze): -> 35, the registry's `updateMsig`; NODE-JOB-29 (TODO 3zh MD-14): -> 36, the registry's `cacheExpandedKey`
         // bls-multi Task 10: -> 37, the registry's `registerBlsMulti`; PqVault plan V8 (CTR-PQV-11): -> 45, `PqVault`'s eight writes;
         // chains-arweave T9: -> 46, `PqChatStore`'s `storeMessage` (contract kind `pqchatstore`); PqChat TreeKEM T4 (CTR-CHAT-27):
-        // 46 -> 52, `PqChat`'s six tree writes
+        // 46 -> 52, `PqChat`'s six tree writes; ZAP-54 (plan 2026-12-05-pqz-anonymity-l2 Task 25a): 52 -> 53, the registry's
+        // `setPaymentKemKey`; Task 25b: 53 -> 54, the registry's `setPaymentRequest`
         assert_eq!(
             rows().iter().filter(|r| !r.typed).count(),
-            52,
+            54,
             "the wallet's three flat builders are gone (MD-11 (a))"
         );
+    }
+
+    /// CTR-GOV-34: the router's two pool exclusions, built from named fields (`path` 32 `PqzPoolDigest` objects, `siblings` 32
+    /// words), each row's struct hash, digest and calldata equal to `typed_ops.json`'s; fee mode `NONE` leaves `relayer` and
+    /// `feeRecipient` unbound, so the job with both non-zero signs the same digest (`MetaTxLib.canon`).
+    #[test]
+    fn gov_router_pool_exclude_rows() {
+        let v = vectors();
+        for (name, list, n) in [
+            ("UAPqzPoolExclude", "path", 32),
+            ("UAZetherPoolExclude", "siblings", 32),
+        ] {
+            let kind = "gov_router";
+            let (o, d) = (&v["ops"][name], &v["ops"][name]["domains"][kind]);
+            let row = row_of(name, kind);
+            assert_eq!(
+                row.type_string(),
+                o["typeString"].as_str().unwrap(),
+                "{name}"
+            );
+            let (env, args, sig) = split(row, name, kind, &v);
+            assert_eq!(
+                args[list].as_array().unwrap().len(),
+                n,
+                "{name}: the row's {list}"
+            );
+            let a = assemble(row, env.as_ref(), &args, sig.as_ref(), FEE).unwrap();
+            let h = a.struct_hash.unwrap();
+            assert_eq!(
+                format!("{h:#x}"),
+                o["structHash"].as_str().unwrap(),
+                "{name}"
+            );
+            let (chain_id, at, uid) = domain_of(d);
+            let digest = typed(kind, at, h).digest_on(chain_id, uid).unwrap();
+            assert_eq!(
+                format!("{digest:#x}"),
+                d["digest"].as_str().unwrap(),
+                "{name}"
+            );
+            assert_eq!(
+                alloy::hex::encode(&a.data),
+                &d["calldata"].as_str().unwrap()[2..],
+                "{name}"
+            );
+            let mut open = env.clone().unwrap();
+            open["relayer"] = json!(format!("0x{}", "ba".repeat(20)));
+            open["feeRecipient"] = json!(format!("0x{}", "bb".repeat(20)));
+            let b = assemble(row, Some(&open), &args, sig.as_ref(), FEE).unwrap();
+            assert_eq!(
+                b.struct_hash,
+                Some(h),
+                "{name}: an unbound relayer and fee recipient hash as 0"
+            );
+        }
     }
 
     /// Group 3g (KV-10): the rollover is one row per kind (Zether's form kept; the PQZ one with `keyVersion`, its EIP-712 struct
@@ -4173,6 +4289,106 @@ mod tests {
         serde_json::from_str(&std::fs::read_to_string(p).unwrap()).unwrap()
     }
 
+    /// ZAP-54: `attrs.paymentKems` is a named list of `{family, version, kem, sig}`; an entry encodes as the `sol!` struct's, and
+    /// attrs without the field are refused by name (a registration job carries `"paymentKems": []` when it has no entry).
+    #[test]
+    fn ua_attrs_payment_kems_named() {
+        use crate::abi::IUARegistry::{KemKey, UAAttrs, UAPaymentKemAttr};
+        use alloy::primitives::{Bytes, B256};
+        let z = format!("{:#x}", B256::ZERO);
+        let ek = format!("0x{}", "ab".repeat(1568));
+        let mut j = json!({"pqzKey": "0x", "pqzPopHash": z, "kem": {"scheme": 0, "mlkemEk": "0x", "x25519": z},
+            "kemPkHash": z, "paymentKems": [{"family": 2, "version": "7", "kem": {"scheme": 1, "mlkemEk": ek,
+            "x25519": format!("{:#x}", B256::repeat_byte(3))}, "sig": {"keyData": "0x", "signature": "0xcd",
+            "members": [{"index": 1, "members": [{"index": 2, "sig": "0xef"}], "sig": "0x"}]}}]});
+        let kem0 = KemKey {
+            scheme: 0,
+            mlkemEk: Bytes::new(),
+            x25519: B256::ZERO,
+        };
+        let want = UAAttrs {
+            pqzKey: Bytes::new(),
+            pqzPopHash: B256::ZERO,
+            kem: kem0,
+            kemPkHash: B256::ZERO,
+            paymentKems: vec![UAPaymentKemAttr {
+                family: 2,
+                version: 7,
+                kem: KemKey {
+                    scheme: 1,
+                    mlkemEk: vec![0xab; 1568].into(),
+                    x25519: B256::repeat_byte(3),
+                },
+                sig: crate::abi::UASig {
+                    keyData: Bytes::new(),
+                    signature: vec![0xcd].into(),
+                    members: vec![crate::abi::MemberSig {
+                        index: 1,
+                        members: vec![crate::abi::InnerSig {
+                            index: 2,
+                            sig: vec![0xef].into(),
+                        }],
+                        sig: Bytes::new(),
+                    }],
+                },
+            }],
+        };
+        assert_eq!(
+            parse("UAAttrs", &j, "attrs").unwrap().abi_encode(),
+            alloy::sol_types::SolValue::abi_encode(&want)
+        );
+        let e = j["paymentKems"][0].clone();
+        // review B-2: 256 entries, the bound itself, decode (the registry refuses past one per listed family)
+        j["paymentKems"] = Value::Array(vec![e.clone(); 256]);
+        assert_eq!(
+            <UAAttrs as alloy::sol_types::SolValue>::abi_decode(
+                &parse("UAAttrs", &j, "attrs").unwrap().abi_encode()
+            )
+            .unwrap()
+            .paymentKems
+            .len(),
+            256
+        );
+        j["paymentKems"] = Value::Array(vec![e; 257]);
+        assert_eq!(
+            parse("UAAttrs", &j, "attrs").unwrap_err().to_string(),
+            "BAD_PAYLOAD: attrs.paymentKems: more than 256 entries"
+        );
+        j.as_object_mut().unwrap().remove("paymentKems");
+        assert_eq!(
+            parse("UAAttrs", &j, "attrs").unwrap_err().to_string(),
+            "BAD_PAYLOAD: attrs.paymentKems: missing"
+        );
+    }
+
+    /// Review C-3: payment_request.json's `mldsaRegistration` attrs (clientkeys' form, which ua-rs's `attrs_json` now
+    /// writes too: an entry's `uint64` version as decimal digits) parse as the registry's `UAAttrs`; the same entry
+    /// with `version` a JSON number is `BAD_PAYLOAD` (the node takes a number only up to 32 bits).
+    #[test]
+    fn ua_attrs_payment_kems_vector_row() {
+        use crate::abi::IUARegistry::UAAttrs;
+        let v: Value = serde_json::from_str(
+            &std::fs::read_to_string(concat!(
+                env!("CARGO_MANIFEST_DIR"),
+                "/../smartcontracts/vectors/ua/payment_request.json"
+            ))
+            .unwrap(),
+        )
+        .unwrap();
+        let mut j = v["mldsaRegistration"]["attrs"].clone();
+        let a = <UAAttrs as alloy::sol_types::SolValue>::abi_decode(
+            &parse("UAAttrs", &j, "attrs").unwrap().abi_encode(),
+        )
+        .unwrap();
+        assert_eq!(a.paymentKems.len(), 1);
+        assert_eq!((a.paymentKems[0].family, a.paymentKems[0].version), (2, 0));
+        j["paymentKems"][0]["version"] = json!(0);
+        assert!(parse("UAAttrs", &j, "attrs")
+            .unwrap_err()
+            .to_string()
+            .starts_with("BAD_PAYLOAD: attrs.paymentKems[0].version"));
+    }
+
     /// bls-multi Task 10 (spec 2026-11-19-bls12381-multi §2): `registerBlsMulti` from portable.json's named `args` builds the
     /// registry's calldata, the same as the `sol!` encoder's of the row's values; at most 64 members, by name.
     #[test]
@@ -4551,8 +4767,8 @@ mod tests {
             .map(|r| r.0)
             .collect();
         // owner 2026-11-13: + UARenounceRole; round 3zb + 3zc: 24 -> 51 (the 25 rows of O5 / O6, the two cap setters);
-        // set-auditor (CTR-GOV-31): -> 53, `UASetAuditorKey`, `UASetAuditorUA`
-        assert_eq!(rows.len(), 53, "{rows:?}");
+        // set-auditor (CTR-GOV-31): -> 53, `UASetAuditorKey`, `UASetAuditorUA`; CTR-GOV-34: -> 55, the two pool exclusions
+        assert_eq!(rows.len(), 55, "{rows:?}");
         for op in rows {
             let good = op_of(op, "gov_router", &v).unwrap();
             Op::parse(&good, FEE).unwrap();
@@ -5252,6 +5468,124 @@ mod tests {
                 eight["config"]["legs"] = json!(vec![config["legs"][0].clone(); 8]);
                 assemble(row, Some(&env), &eight, Some(&sig), FEE).expect("control: eight legs");
             }
+        }
+    }
+
+    /// The vector's token creation as a job: the row, its envelope, its args with `config` replaced by `config`.
+    fn token_creation(config: Value) -> Result<Assembled> {
+        let raw: Value = serde_json::from_str(include_str!(
+            "../../smartcontracts/vectors/typed/typed_ops.json"
+        ))
+        .unwrap();
+        let o = &raw["ops"]["UACreateToken"];
+        let mut args = o["message"].as_object().unwrap().clone();
+        let mut env = Map::new();
+        for k in ["from"].into_iter().chain(ENV) {
+            env.insert(k.to_string(), args.remove(k).unwrap());
+        }
+        args.remove("initHash");
+        args.insert("config".into(), config);
+        let sig = json!({"keyData": "0x", "signature": o["domains"]["gov_router"]["signature"], "members": []});
+        assemble(
+            row_of("UACreateToken", "gov_router"),
+            Some(&Value::Object(env)),
+            &Value::Object(args),
+            Some(&sig),
+            FEE,
+        )
+    }
+
+    fn token_kat() -> (Value, Vec<u8>) {
+        let kat: Value = serde_json::from_str(include_str!(
+            "../../smartcontracts/vectors/factory/create_config.json"
+        ))
+        .unwrap();
+        let want = alloy::hex::decode(&kat["token"]["initArgs"].as_str().unwrap()[2..]).unwrap();
+        (kat["token"]["config"].clone(), want)
+    }
+
+    /// PQP-1, ZAP-1 (Part S, Task 3): `conf.pqzPool` and `conf.zetherPool` are named objects, every field by its name, after
+    /// `pqzOpening`; the vector's config (every pool field set) encodes to the forge-checked `initArgs` and reads back from the
+    /// calldata to the same named objects. A pool given as a tuple array or carrying an unknown field is refused by name.
+    #[test]
+    fn token_config_pool_objects_named() {
+        let (config, want) = token_kat();
+        let row = row_of("UACreateToken", "gov_router");
+        assert_eq!(
+            NESTED.iter().find(|(n, _)| *n == "PqzPoolConfig").unwrap().1,
+            "uint8 mode,uint8 hashMatrix,uint8 hashKind,uint8 ragequitMode,uint8 associationMode,bytes32 aspUA,bool auditorLink,uint64[] denominations,uint64 maxFee"
+        );
+        assert_eq!(
+            NESTED.iter().find(|(n, _)| *n == "ZetherPoolConfig").unwrap().1,
+            "uint8 mode,uint64[] denominations,uint8 ragequitMode,bool auditorLink,uint8 associationMode,bytes32 aspUA,uint8 depositProofSystem"
+        );
+        assert!(NESTED
+            .iter()
+            .find(|(n, _)| *n == "ConfidentialConfig")
+            .unwrap()
+            .1
+            .ends_with(",bool pqzOpening,PqzPoolConfig pqzPool,ZetherPoolConfig zetherPool"));
+        let built = token_creation(config.clone()).unwrap();
+        let tys: Vec<String> = row.plan.iter().map(|t| tok_abi(t, &row.fields)).collect();
+        let call = DynSolType::parse(&format!("({})", tys.join(",")))
+            .unwrap()
+            .abi_decode_sequence(&built.data[4..])
+            .unwrap();
+        assert_eq!(
+            call.as_tuple().unwrap()[4].as_bytes(),
+            Some(&want[..]),
+            "initArgs = abi.encode(config)"
+        );
+        let (_, back, _) = op_from_calldata(row, &built.data);
+        for p in ["pqzPool", "zetherPool"] {
+            assert_eq!(
+                back["config"]["conf"][p], config["conf"][p],
+                "{p} reads back by name"
+            );
+        }
+        let refused = |f: &dyn Fn(&mut Value)| {
+            let mut c = config.clone();
+            f(&mut c);
+            token_creation(c).unwrap_err().to_string()
+        };
+        let e = refused(&|c| c["conf"]["pqzPool"] = json!([1, 2, 3, 1, 2, "0x00", true, [], "11"]));
+        assert!(e.contains("args.config.conf.pqzPool: not an object"), "{e}");
+        let e = refused(&|c| c["conf"]["zetherPool"]["hashKind"] = json!(1));
+        assert!(
+            e.contains("args.config.conf.zetherPool.hashKind: unknown field"),
+            "{e}"
+        );
+    }
+
+    /// PWR-1's node half (Part S, Task 3): a config without `pqzPool`, `zetherPool` or either `mode` is refused by name, never
+    /// read as 0 (`DEFAULT`); the full-shape job is the control.
+    #[test]
+    fn token_config_without_mode_is_refused() {
+        let (config, _) = token_kat();
+        token_creation(config.clone()).expect("control: the full shape");
+        for (p, f) in [
+            ("pqzPool", None),
+            ("zetherPool", None),
+            ("pqzPool", Some("mode")),
+            ("zetherPool", Some("mode")),
+        ] {
+            let mut c = config.clone();
+            let conf = c["conf"].as_object_mut().unwrap();
+            let path = match f {
+                None => {
+                    conf.remove(p);
+                    format!("args.config.conf.{p}")
+                }
+                Some(k) => {
+                    conf[p].as_object_mut().unwrap().remove(k);
+                    format!("args.config.conf.{p}.{k}")
+                }
+            };
+            let e = token_creation(c).unwrap_err().to_string();
+            assert!(
+                e.starts_with("BAD_PAYLOAD") && e.contains(&format!("{path}: missing")),
+                "{path}: {e}"
+            );
         }
     }
 

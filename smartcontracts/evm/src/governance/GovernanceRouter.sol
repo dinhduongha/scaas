@@ -13,6 +13,7 @@ import {IPqzToken} from "../pqz/IPqzToken.sol";
 import {IZetherToken} from "../zether/IZetherToken.sol";
 import {IFactoryToken} from "../factory/IFactoryToken.sol";
 import {IComplianceRegistry} from "../regulated/IComplianceRegistry.sol";
+import {PqzPoolDigest} from "../pqz/pool/PqzPoolTypes.sol";
 
 /// @title One per chain, CREATE2 at a predictable address (CTR-GOV-15 Change, owner 2026-11-04; spec
 ///        `2026-11-04-governance-ua-identity.md` §3): the closed table of governance spec §3.2 over every governed contract
@@ -242,6 +243,54 @@ contract GovernanceRouter is GovernanceRouterBase {
             target,
             IRegulatedToken.setTaxRecipient.selector,
             abi.encode(taxRecipient, chainUid),
+            auth
+        );
+    }
+
+    // ------------------------------------------------------------------ the pool exclusions (CTR-GOV-34)
+
+    /// @notice Bit 5's holder excludes a PQZ pool deposit: forwards `poolExclude(depositNo, ref, path, chainUid)`; `path`
+    ///         (empty or 32 digests, the token checks) signed as the `keccak256` of its members' `hashStruct`s.
+    function mtxPqzPoolExclude(
+        MetaTxLib.UAEnvelope calldata e,
+        address target,
+        uint64 depositNo,
+        bytes32 ref,
+        PqzPoolDigest[] calldata path,
+        bytes32 chainUid,
+        IUARegistry.UASig calldata auth
+    ) external {
+        bytes32[] memory h = new bytes32[](path.length);
+        for (uint256 i; i < path.length; ++i) {
+            h[i] = keccak256(abi.encode(T.PQZ_POOL_DIGEST_TYPEHASH, path[i].w0, path[i].w1));
+        }
+        _uaCall(
+            T.UA_PQZ_POOL_EXCLUDE,
+            e,
+            target,
+            abi.encode(depositNo, ref, keccak256(abi.encodePacked(h)), chainUid),
+            abi.encodeWithSelector(T.POOL_EXCLUDE_PQZ_SELECTOR, depositNo, ref, path, chainUid),
+            auth
+        );
+    }
+
+    /// @notice Bit 5's holder excludes a Zether pool deposit: forwards `poolExclude(label, ref, siblings, chainUid)`;
+    ///         `siblings` signed as the `keccak256` of its 32 words.
+    function mtxZetherPoolExclude(
+        MetaTxLib.UAEnvelope calldata e,
+        address target,
+        bytes32 label,
+        bytes32 ref,
+        bytes32[32] calldata siblings,
+        bytes32 chainUid,
+        IUARegistry.UASig calldata auth
+    ) external {
+        _uaCall(
+            T.UA_ZETHER_POOL_EXCLUDE,
+            e,
+            target,
+            abi.encode(label, ref, keccak256(abi.encodePacked(siblings)), chainUid),
+            abi.encodeWithSelector(T.POOL_EXCLUDE_ZETHER_SELECTOR, label, ref, siblings, chainUid),
             auth
         );
     }

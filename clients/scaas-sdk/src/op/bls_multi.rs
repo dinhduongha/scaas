@@ -22,7 +22,11 @@ use std::sync::Arc;
 
 alloy::sol! {
     struct KemKey { uint8 scheme; bytes mlkemEk; bytes32 x25519; }
-    struct UAAttrs { bytes pqzKey; bytes32 pqzPopHash; KemKey kem; bytes32 kemPkHash; }
+    struct InnerSig { uint16 index; bytes sig; }
+    struct MemberSig { uint16 index; InnerSig[] members; bytes sig; }
+    struct UASig { bytes keyData; bytes signature; MemberSig[] members; }
+    struct UAPaymentKemAttr { uint8 family; uint64 version; KemKey kem; UASig sig; }
+    struct UAAttrs { bytes pqzKey; bytes32 pqzPopHash; KemKey kem; bytes32 kemPkHash; UAPaymentKemAttr[] paymentKems; }
     struct BlsMultiMember { bytes key; uint16 weight; }
     struct BlsMultiKey { bytes aggKey; uint16 threshold; BlsMultiMember[] members; }
     function registerBlsMulti(BlsMultiKey key, UAAttrs attrs, bytes pop, bytes pqzPop) external returns (bytes32);
@@ -189,6 +193,7 @@ pub(crate) fn register_calldata(d: &[u8], pop: &[u8]) -> Result<Vec<u8>, SdkErro
                 x25519: Default::default(),
             },
             kemPkHash: Default::default(),
+            paymentKems: vec![],
         },
         pop: pop.to_vec().into(),
         pqzPop: Bytes::new(),

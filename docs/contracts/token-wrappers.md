@@ -935,6 +935,14 @@ chains T74; `test/v2/ChainNeutral.t.sol`, `ChainNeutralFactory.t.sol`, `test/gov
   `EXTCODECOPY` (one copy of the 138-byte head per signed call, no cache), never an immutable and never an entry's
   parameter. `initialize` on code that is not such a clone reverts `EnvMissing`; the implementation reads an all-zero env
   and signs nothing (`ChainUidZero`).
+- **The bounds of an env:** at most `MAX_DEPS` dependencies and `MAX_PARAMS` = 2 parameters (`EnvInvalid` at
+  `publishTokenEnv`, `EnvMissing` at `initialize`). `MAX_DEPS` is 4, BUILT. **SPECIFIED (owner 2026-12-06): 5.** The
+  fifth dependency is the Zether pool's verifier set, `deps[ENV_ZETHER_POOL]`, index 4, carried only by a Zether
+  release with the pool ([ZAP-9](../superpowers/specs/2026-11-30-zether-anonymity-contract.md#ZAP-9)); every other
+  kind's env is unchanged. The cap's copies move in the same commit as `ChainEnvCode`: `clients/ua-rs/src/factory.rs`
+  (`MAX_DEPS`), `clients/clientkeys/src/factory.js`, `scaas-node/src/typed.rs` (`ENV_MAX_DEPS`), and the ChainEnv KAT
+  rows of `smartcontracts/vectors/factory/create3_kat.json` gain a five-dependency row (the existing rows keep their
+  bytes).
 - Every creation is CREATE3 with `s = keccak256(abi.encode(creatorId, class, kind, salt))`; `predictAddress(creatorId,
   class, kind, salt)`; `InstanceNotCreated`, `SaltAlreadyUsed`; the clone's `chainUid()` checked after `initialize`.
 - Through the chain's `GovernanceRouter` the creator is the signing UA (S3): `mtxCreateToken`, `mtxCreateDex`,

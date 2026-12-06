@@ -138,6 +138,8 @@ const CONF = {
     m.unwrapList,
     m.chainUid,
   ],
+  // CTR-GOV-34: `path` the call's array of `(w0, w1)` tuples; `siblings` its 32 words in place
+  PqzPoolExclude: (m) => [m.target, m.depositNo, m.ref, m.path.map((x) => [x.w0, x.w1]), m.chainUid],
   // the factory's creations (ua-mtx-merge T76): the struct signs `initHash`, the call takes the bytes (`extra`)
   // round 3r: the three publishes take the `Env` tuple; the class approval its words as one static struct (`ReleaseApproval`)
   // CTR-GOV-27: the factory's chain word after the static fields, before `env`; `setChainEntries` takes one named struct

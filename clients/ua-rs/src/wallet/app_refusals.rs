@@ -18,6 +18,7 @@ pub const SCAAS_PURPOSES: &[(&str, &str)] = &[
     ("PURPOSE_POP_V2", "scaas.ua.purpose.pop.v2"),
     ("PURPOSE_KEM", "scaas.ua.purpose.kem.v1"),
     ("PURPOSE_PQZ_KEY", "scaas.ua.purpose.pqz-key.v1"),
+    ("PURPOSE_PAYMENT_KEM", "scaas.ua.purpose.payment-kem.v1"),
     ("PURPOSE_MEMBERSHIP", "scaas.ua.purpose.membership.v1"),
     ("PURPOSE_PQZ_VERDICT", "scaas.ua.purpose.pqz-verdict.v1"),
     ("PURPOSE_PQCHAT", "scaas.ua.purpose.pqchat.v1"),

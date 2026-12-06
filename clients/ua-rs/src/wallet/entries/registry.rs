@@ -16,6 +16,8 @@ const ROWS: &[(&str, &str)] = &[
     ("registerFrost", "uint16 kind,FrostKey key,UAAttrs attrs,bytes pop,bytes pqzPop"),
     ("registerBlsMulti", "BlsMultiKey key,UAAttrs attrs,bytes pop,bytes pqzPop"),
     ("setKemKey", "bytes32 ua,uint64 version,KemKey kem,UASig sig"),
+    ("setPaymentKemKey", "bytes32 ua,uint8 family,uint64 version,KemKey kem,UASig sig"),
+    ("setPaymentRequest", "bytes32 ua,uint8 family,bytes32 chainUid,address token,uint32 seq,uint64 kemVersion,uint32 k,bytes aK,UASig sig"),
     ("storePqzPop", "bytes32 ua,uint64 version,bytes pqzPop"),
     ("setPqzKey", "bytes32 ua,uint64 version,bytes pqzKey,bytes32 pqzPopHash,UASig sig"),
     ("setPqzScopedKey", "bytes32 ua,address scope,uint64 version,bytes pqzKey,bytes32 pqzPopHash,KemKey openKem,uint64 validUntilBlock,UASig sig"),

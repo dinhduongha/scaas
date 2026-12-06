@@ -1127,7 +1127,7 @@ contract UARegistryNestedTest is UARegistryBase {
     /// The `msig` `ua` registered with `pop`: `popOf` / `registrationOf` the 32-byte hash, each slot's hash at its index, the rest none.
     function _popSlots(Vm.Log[] memory logs, UARegistry r, bytes32 ua, bytes memory d, bytes memory pop) internal view {
         assertEq(r.popOf(ua), abi.encodePacked(keccak256(pop)), "popOf of an msig: keccak256(pop)");
-        (,,, bytes memory rp,) = r.registrationOf(ua);
+        (,,, bytes memory rp,) = UACall.registrationOf(address(r), ua);
         assertEq(rp, abi.encodePacked(keccak256(pop)), "registrationOf: the same hash");
         assertEq(_popFromLogs(logs, r, ua), pop, "rebuilt from the events");
         IUARegistry.MemberSig[] memory m = UACall.memberSigs(pop);

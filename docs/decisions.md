@@ -2017,6 +2017,74 @@ the L0 review loop after this round):
 - **Records** (call 289; F14-4): call 267 and its bullet note the scope call 275 gave.
 
 **Source.** The O4 Change of 2026-12-02 above: owner answers to the watch-only note's §9 ([research/2026-12-02-pool-watch-only.md](research/2026-12-02-pool-watch-only.md)), its option O4 and questions Q2–Q7 as proposed.
+Change (owner 2026-12-05; owner: yes; status: PLANNED): the pieces the two pool designs share are built once, by the
+PQZ pool's contract layer (L2) first: both pool fields of `ConfidentialConfig` (PQP-1, ZAP-1), the GovernanceRouter
+release with both exclusion ops ([CTR-GOV-34](#CTR-GOV-34)) and the payment KEM record (ZAP-54, PQP-80). The Zether
+pool's contract layer consumes them and builds none of the three.
+
+Change (2026-12-06, clarifications from the questions of the two L2 plans; controller, the owner may override;
+owner: no; status: SPECIFIED, nothing built): each is written at its rule, marked "clarification 2026-12-06, from the
+L2 plan". Those that move a rule's text:
+- **PQZ.** PQP-26: the delivery's well-formedness check runs before the statement and the proof (old: after the
+  proof), as PQP-20 and PQP-24 place it. PQP-3: the merged form's set list is the generated flag
+  `PqzSet.POOL_MERGED_WITHDRAW`, from `set.toml` (old: two set names); `poolAssocStep()` reads
+  `registry.verifierOf(mldsa65)` and that verifier's `PRECOMPILE()`, and answers 0 on a token that is not
+  `CHAIN_DERIVED`. PQP-5: the sink pointer is `deps[ENV_PQZ_POOL_SINK]`, index 1. PQP-124: the commit that moves
+  `selector_audit.json` or `typed_ops.json` adds the node rows the node's equality tests read (old: every node row in
+  the node's round). PQP-119: L0's fixture state need not be reachable through the token's entries;
+  restated after the plans' review (X-6): the entry-bound rows are made in two steps from the token's own state
+  (`entries-fixture.json` by a forge test, `entries.json` by the generator's stage `entries`), old: forge puts the
+  token at L0's fixture state. PQP-2: eligibility reads `HAS_POOL` once and the two pool ids are not compared (old:
+  five conditions, "the release publishes the pool verifier set" its own; answer 4). PQP-9: the delivery record's
+  `leafIndex = 2^32 − 1` needs no other marker, a deposit's delivery reads its leaf from the deposit record (old:
+  unstated; answer 12). PQP-4: both hash libraries of the set are in each kind's link closure, deployed once per set
+  (old: "one hash library per set and `hashMatrix`", the closure unstated; answer 14). PQP-3, corrected after the
+  review (A-6, A-7): `poolAssocStep()` is 1 iff `verifierOf(mldsa65)` is non-zero and its `PRECOMPILE()` call
+  succeeds with exactly one non-zero word, else 2, `UAStore.noPrecompile` not reused (old: "the registry's own
+  test"); `POOL_MERGED_WITHDRAW` is contract-only, in `SET_DIGEST` and outside the id-digest rows, so a later flip
+  needs no pqz gate (old: unstated).
+- **Zether.** ZAP-2: `depositProofSystem = 1` on a release without circuit 19 is `PoolConfigInvalid(7)` (old: no
+  error named). ZAP-15: the transfer's cheap checks run directly before (6). ZAP-9: the key libraries are linked into
+  the pool verifier set, which serves the key words. ZAP-80: its chains sentence follows ZAP-2 as changed by
+  [ARCH-POS-38](#ARCH-POS-38) and NET-EVM-06's Changes (old: "refused at creation").
+- **Both.** PQP-124, ZAP-84: the commit that moves `selector_audit.json` or `typed_ops.json` adds the node rows the
+  node's equality tests read, in the Zether design too (old: ZAP-84 gave every node row to the node's round); both
+  `gov_router` rows land with the router release ([CTR-GOV-34](#CTR-GOV-34)'s Change of 2026-12-06). PQP-42, ZAP-66: a page over 100 reverts the factory's `PageTooLarge(uint256 n)`. PQP-1, PQP-2, ZAP-1,
+  ZAP-2: the numbers of `ConfigFieldForOtherKind` (4) and `PoolConfigInvalid` (the field's position), the list's
+  order the checks' order.
+Change (owner 2026-12-06; owner: yes; status: current): two answers to the L2 plans' questions. (1) Task 1 of the
+PQZ pool's L2 plan (a sketch of the faces and libraries, then a stop with its numbers) is accepted as the size
+measurement the PQZ overview's §2 asks for before a plan. (2) The `UARegistry` size against the payment KEM record
+(ZAP-54, PQP-80): a sketch is run first for real numbers (branch `registry-size-sketch`; **ruled on its numbers the same day: a fourth
+library, the registry rearranged to its lines, `paymentKems` kept at registration, the Change of 2026-12-06 under
+CTR-TOK-24**); the owner chooses the
+lever on those numbers, and no lever is chosen before. The cap on env dependencies is
+[CTR-TOK-29](contracts/token-wrappers.md#CTR-TOK-29)'s Change of the same day.
+
+Change (owner 2026-12-06; owner: yes; status: SPECIFIED): the Zether pool's PLONK / KZG reference string is the EIP-4844 KZG ceremony's 2^15 sub-transcript **as published, with no contribution of ours** (ZAP-41): soundness rests on its 141,416 contributions, one honest participant sufficing; the release pins that transcript's sha256 and generates its keys from it, so no offline operators are needed for this string. A later release may add a contribution, which gives new keys and a new release version, never a change to a token. The LegoGroth16 option (ZAP-43) is unchanged and waits for the L0 plan's Task 16 finding.
+
+Change (owner 2026-12-06; owner: yes; status: current): **the group of the PQZ pool's `entries.json` rows (kept in
+the face, or a body module of the kind) is the controller's choice by the measured numbers.** Task 1 of the PQZ pool's
+L2 plan measures every face, every body module and every pool library under each candidate grouping and stops with the
+table; the controller then picks the best option by those numbers (the plan's controller call 9) and records it with
+them. Its limits: no new body module and no contract over its size-gate line; if no grouping meets both, the numbers
+go to the owner and nothing is chosen. [CTR-TOK-30](contracts/token-wrappers.md#CTR-TOK-30) is unchanged: the pool's
+bodies are in linked libraries (PQP-4), so a row's own code is a thin body in either place.
+
+Change (controller, 2026-12-06, the adjudicated Codex pass on the two pool L2 plans, A-18 / B-15; owner: no, the owner
+may override; status: SPECIFIED, nothing built): **the delivery record's third member is `sealedNote`** (old:
+`sealed`), in `PqzPoolDelivery` (PQP-81, PQP-109's `D`) and `ZetherPoolDelivery` (ZAP-55). `sealed` is a reserved word
+of Solidity (solc 0.8.38: "Expected identifier but got reserved keyword 'sealed'"), so the struct as specified did
+not compile. One name in every layer (type string, Solidity, ABI, node JSON, vectors), under the explicit-parameters
+rule, rather than a Solidity-only name beside the typed-data one. **Typehashes that move** (PQZ; each is `keccak256`
+of a type string that names `D`, and none was pinned or built: no pool vector exists in `dev` or on either L0 build
+branch): `PqzPoolDelivery` itself (old `PqzPoolDelivery(uint8 kemScheme,bytes kemCt,bytes sealed,bytes creatorMemo)`,
+new `PqzPoolDelivery(uint8 kemScheme,bytes kemCt,bytes sealedNote,bytes creatorMemo)`), `UAPqzPoolDepositHidden`,
+`PqzPoolPublicDeposit`, `PqzPoolWithdraw`, `PqzPoolWithdrawHidden`, `PqzPoolWithdrawStepA`, and with them every `ctx`
+word and signed digest of those structs. Unmoved: the structs that do not name `D` (`PqzPoolRagequit`,
+`PqzPoolRagequitAuth`, `PqzPoolAspRoot`, `PqzPoolNoteIn`, `PqzPoolWithdrawStepB`, `PqzPoolLinkOpen`), step 1's folded
+`memoHash` and the Zether `deliveryHash` (both over `abi.encode(delivery)`, which carries no member name), every
+length (`|sealedNote|` 133 B, Zether 93 B) and every Zether typehash.
 
 Change (owner 2026-12-06; owner: yes; status: SPECIFIED): the Zether pool's PLONK / KZG reference string is the EIP-4844 KZG ceremony's 2^15 sub-transcript **as published, with no contribution of ours** (ZAP-41): soundness rests on its 141,416 contributions, one honest participant sufficing; the release pins that sub-transcript (as extracted, by the sha256 of the extracted file: the [controller's Change below](#zether-release-transcript-pin)) and generates its keys from it, so no offline operators are needed for this string. A later release may add a contribution, which gives new keys and a new release version, never a change to a token. The LegoGroth16 option (ZAP-43) is unchanged and waits for the L0 plan's Task 16 finding (the finding is the research note's §11.6; the option's status is the [Change below](#zether-deposit-lego-planned): kept, PLANNED).
 
@@ -3086,6 +3154,8 @@ Change: a gasless unwrap is `mtxExecute` with the token's allowlisted `unwrap` c
 **Why.** Simulating before broadcast keeps predictable reverts from spending gas; a simulation that cannot run fails closed.
 **Cost if wrong.** Some reverts remain (state changes between simulation and inclusion); they are measured (W3B-02).
 Change (2026-12-01, controller call; Codex re-review R7 of branch `node-pool-deps`, rows R7-5, R7-7; status: SPECIFIED): a pool job's same-nonce replacement is simulated at the block whose lane count its round read and takes that simulation's gas limit, not the sent transaction's ([submit-lanes.md](node/submit-lanes.md#NODE-LANE-23), [job-api.md](node/job-api.md#pool-settlement)).
+
+Change (controller, 2026-12-06, the review of branch `pool-shared`, rows Fable B-7, Codex E-6, E-11, E-12; owner: no, the owner may override; status: BUILT on branch `pool-shared`, UNAUDITED): **the registry's refusal of a payment write is never the node's verdict.** For a job whose own call is `setPaymentKemKey` or `setPaymentRequest`, any contract revert at simulation puts the job back `queued` under the decoded error with zero sends, and the wait ends at the job's `validUntil` as `dead` "expired before submit"; before that it is `dead` only by what the node decides without the registry's answer (its intake refusals `BAD_PAYLOAD`, a malformed or out-of-bound field, `HEX_ARGS_REFUSED`, and the bounds that end any job). The node reads no count, version or accepted slot to classify. Old: the table's default (`dead` with the decoded error), and on this branch a verdict from state: `UAPaymentRequestVersion` waited, `UAPaymentRequestSeq` read `paymentRequestCount` and was `dead` below the count, every other refusal (`UAUnauthorized` before a member's `acceptMembership` or the UA's `register` landed) was `dead`. Basis: the owner's direction of 2026-12-01 (the contract is the authority; a service makes no pre-check of what the contract enforces; a mechanism whose review does not converge is removed). The four rows are one class, "which state read lets the node say never": B-7 added the count read, E-6 corrected its comparison, E-11 found the count read at a block that is not final, E-12 asked for a read of the accepted slots; each fix added a read and each read opened the next row. The count read and its verdict are removed; the selector scoping (review E-7) stays, so a router job that relays one of these errors keeps the default row. Tests, one set per writer (`submit::tests::{payment_rows_refusals_wait_queued, payment_rows_dead_past_their_deadline, payment_rows_intake_refusal_is_dead}`): a refusal requeues; a job past its deadline is `dead` "expired before submit"; an intake refusal is `dead`. **Why.** Every such refusal has a cause a later block can lift or a competing transaction can fail to make true, and the job has no subject nonce to correct a wrong `dead` afterwards. **Cost if wrong.** A job that can never land (a wrong signature, a slot or version taken at a final block, the same bytes landed by another relayer) waits to its deadline instead of ending at once: one simulation per round and no send, so no lane gas; the client sees the decoded revert on a `queued` row, then "expired before submit". Not changed: the other plain registry rows (`updateMsig`, `setKemKey`, `setPqzKey`, `storePqzPop`, `acceptMembership` before an acceptance or a registration lands) keep the default row; extending the rule to them is open for the owner. Normative: [submit-lanes.md](node/submit-lanes.md#payment-write-refusals).
 
 ### NODE-LANE-24 — Per-lane in-flight depth: tunable default 16
 - old: — · status: current · owner: yes · date: 2026-10-07 · normative: node/submit-lanes.md#NODE-LANE-24 · superseded-by: —
@@ -4693,7 +4763,7 @@ Change (owner 2026-11-24, the keyed cancel, see Source; status: BUILT on branch 
 | `mtxZetherPoolExclude(MetaTxLib.UAEnvelope e, address target, bytes32 label, bytes32 ref, bytes32[32] siblings, bytes32 chainUid, IUARegistry.UASig auth)` | `UA_ZETHER_POOL_EXCLUDE` = `UAZetherPoolExclude(bytes32 from,address target,bytes32 label,bytes32 ref,bytes32[32] siblings,bytes32 chainUid,uint256 batch,uint256 nonce,uint256 validUntil,uint32 mode,address relayer,uint256 fee,address feeRecipient)` | `poolExclude(label, ref, siblings, chainUid)` |
 
 Both join the router's closed table of typed ops ([contracts README §8](contracts/README.md#governance)): the chain word the last op field before `batch`, fee mode `NONE`, relayable at fee 0. Each array is signed as EIP-712 encodes it (`keccak256` over the encoded members: the 32 words of `siblings`, the members' `hashStruct`s of `path`) and forwarded inline, so each op builds the signed words and the call apart, as `mtxSetAllowed` does (`_uaCall`), not `mtxFreeze`'s single byte string (`_ua`). The router's generic `mtxSelectors()` stays empty (typed ops are outside it). **Node:** two `gov_router` rows of `typed.rs` `TYPED` ([NODE-JOB-19](node/job-api.md#NODE-JOB-19)) built from named fields, and their `guard.rs` rules: `path` empty or 32 digests, `siblings` exactly 32 words, every decode bounded by length and depth. **Vectors** in `smartcontracts/vectors/typed/typed_ops.json` (`clientkeys`; read by every `ua-*`, the node and forge): each typehash, the full digest of an op with 32 distinct siblings or path members through the router, the direct and the relayed exclusion with a sibling chain's word refused with nothing written and no grant debited. **Build:** the router's size-gate row is run with the ops (`scripts/size_gate.py`, `size-baseline.json`), its move recorded old → new.
-**Status.** SPECIFIED (2026-12-01); not built. The router release carrying both ops lands before or with the contract layer of each design ([PQZ](superpowers/specs/2026-11-30-pqz-anonymity-contract.md#PQP-110), [Zether](superpowers/specs/2026-11-30-zether-anonymity-contract.md#ZAP-25)).
+**Status.** BUILT on EVM, **UNAUDITED** (2026-12-06, plan 2026-12-05-pqz-anonymity-l2 Task 2, commit `a259094a9`): both ops in one `GovernanceRouter` release, their typehashes, the vectors in `typed_ops.json`, the node's two `gov_router` rows and `guard.rs` rules; `test/governance/GovRouterPoolExclude.t.sol`, against a stub target (`PoolExcludeStub`). No pool token exists yet: each design's `poolExclude` and the run through a real pool are SPECIFIED, with that design's contract layer ([PQZ](superpowers/specs/2026-11-30-pqz-anonymity-contract.md#PQP-110), [Zether](superpowers/specs/2026-11-30-zether-anonymity-contract.md#ZAP-25)).
 **Why.** The router's ops belong to the router's rules, in one place, as the regulated controls' do. The two designs had written the relay in their own specs, under one name, `mtxPoolExclude`, for two different parameter lists (the PQZ one as the token's own entry).
 **Cost if wrong.** Two more router ops, two typehashes and two node rows in the router's release, and the router's code size; a design that needs another governance op adds it to the router the same way.
 **Source.** Owner ruling 2026-12-01 on controller call 52 of the PQZ anonymity spec's layer split: exclusion follows the regulated `freeze` pattern; all logic and state in the token's direct entry `poolExclude` (PQZ's PQP-37 renamed from `mtxPoolExclude`); the GovernanceRouter gains the relay op, specified in the router's own rules and linked from both contract layers; one op per entry shape where the arguments differ. Replaces controller call 52.
@@ -4728,6 +4798,16 @@ the router may be fixed before either contract layer is built, so three pins hol
 the router against the real token, which must decode and land the forwarded call. (c) A router-only release runs the
 relayed vectors against a test stub implementing exactly the two signatures. A mismatch is a red test; after the freeze
 no new router is taken.
+
+Change (controller, 2026-12-06, the review of the two pool L2 plans, X-5; owner: no, the owner may override; status:
+SPECIFIED): **both `gov_router` node rows land with the router release**, the Zether one included (old, the Change of
+2026-12-01: "the Zether row comes with the node's round"). The release's commit adds both ops' rows to
+`typed_ops.json` and both router entries to `selector_audit.json`, and the node's equality tests read those files
+(`guard.rs`, `typed.rs`), so the same commit adds the two `typed.rs` `TYPED` rows and their `guard.rs` rules. One rule
+for both designs: [PQP-124](superpowers/specs/2026-11-30-pqz-anonymity-contract.md#PQP-124) and
+[ZAP-84](superpowers/specs/2026-11-30-zether-anonymity-contract.md#ZAP-84). The release is built once, by the PQZ
+pool's L2 plan (its Task 2, [ARCH-POS-31](#ARCH-POS-31)'s Change of 2026-12-05); the node's round keeps the job kinds
+and the relayer's checks.
 
 
 ## 17. Contracts — Meta-transactions
@@ -5477,6 +5557,23 @@ Change (owner 2026-11-09, T66b spec §11 (d), (f); supersedes the owner's ruling
 
 Change (owner 2026-11-15, D1, TODO 3zh; status: BUILT on branch `3zh-mldsa`): an explicit exception to the deferral of 2026-11-09 recorded in `UARegistryCoreLib`'s header (moving entries from the core library to the Aux library waits): `registrationOf` moves verbatim from `UARegistryCoreLib` to `UARegistryAuxLib` (its helpers were already compiled there), its selector re-routed in `UARegistry`'s `_libView`, for size (TODO 3zh had brought the core library to 35,629 B, 65 B under its 35,694 B line): `UARegistryCoreLib` 35,629 -> 33,796 B, `UARegistryAuxLib` 32,303 -> 33,262 B (under its 33,903 B notice line), `UARegistry` unchanged. The other Core -> Aux moves stay deferred.
 
+Change (owner 2026-12-06; owner: yes; status: PLANNED, the PQZ pool L2 plan's Task 25; changes "the registry is a trio"
+of 2026-11-09 above): **a fourth registry library is allowed** for the payment KEM record space (ZAP-54, PQP-80), named
+`UARegistryPayLib` in the sketch. With it: (1) **the registry code is rearranged and optimised so that `UARegistry` and
+every library fit their current size-gate lines; no line is raised**; (2) **`paymentKems` stays at registration**: the
+full set is declared when the UA registers, and no field is dropped. Measured first, on branch `registry-size-sketch`
+(a sketch: compiled, not tested, UNAUDITED): with every entry declared and the bodies in a fourth library, `UARegistry`
+is 37,007 B against its 35,286 B line (1,721 B over; 1,246 B over with four views merged, which is a spec change and is
+not taken), `UARegistryAuxLib` 35,712 B against 35,694 B from the shared `UAAttrs` field alone (18 B over; 35,257 B with
+its predecessor reads decoding the always-empty field as `uint256[]`), `UARegistryRegLib` 34,440 B, the new library
+10,020 B; no placement fits the trio. solc 0.8.38's legacy code generator cannot decode the new `UAAttrs` from return
+data ("Stack too deep"); the build fixes that decode and pins the returned bytes. Why: the record is shared by both
+pool designs and its entries must be declared in the ABI ([ARCH-POS-29](#ARCH-POS-29)); a face that is 237 B under its
+line has no room for ten forwarders. Cost if wrong: one more linked library in the registry's closure and its deploy,
+and one cold library hop (about 19 k gas) on each entry moved off the face. Task 25-0 BUILT on branch `pool-shared`
+(UNAUDITED): `keyOf`, `kemKeyOf`, `muSig2KeyOf`, `frostKeyOf` moved into `UARegistryPayLib`; `UARegistry` 35,049 ->
+32,334 B (target 33,493 B), the library 5,796 B ([contracts/accounts.md](contracts/accounts.md), the registry bullets).
+
 
 ### CTR-TOK-25 — Creation API: createToken, createTokenUnregistered, TokenConfig, TokenCreated
 - old: — · status: current · owner: yes · date: 2026-10-08 · normative: contracts/token-wrappers.md#CTR-TOK-25 · superseded-by: —
@@ -5548,6 +5645,16 @@ Change (2026-11-11, Fable review D P3-2, 3r3s3t P3-6, P3-5, P3-10; controller ca
 Change (2026-11-12, owner: fix the documented limits now, not list them, Fable review D P3-2; status: BUILT on branch `ua-mtx-fix2-contracts`, UNAUDITED): `deprecateToken`, `deprecateDex`, `deprecateRelease`, `setTokenKindEnabled` and `setClassKindEnabled` take the factory's `chainUid_` (before a `reason`, else last), checked as the approvals check theirs: `ChainNotConfigured` before `configureChain`, `ChainUidMismatch(expected, got)` for another word, before any write; a native admin's direct transaction made for a sibling with the same chain id is void here. The five router ops sign the same `bytes32 chainUid` word (typehashes `UADeprecateToken`, `UADeprecateDex`, `UADeprecateRelease`, `UASetTokenKindEnabled`, `UASetClassKindEnabled` moved; ua-rs, clientkeys, the node's `typed.rs` and `vectors/typed/typed_ops.json` follow). The documented sibling-replay limit of [token-wrappers.md](contracts/token-wrappers.md#factory) is replaced by the rule.
 Change (2026-11-12, owner: Fable recheck-2 P3-1 option (a), [CTR-GOV-23](#ctr-gov-23--one-admin-per-contract-a-ua-named-admin-on-every-contract)'s Change; status: BUILT on branch `ua-mtx-fix2-contracts`, UNAUDITED): `deployTokenImplementation`, `deployDexImplementation` and `deployImplementation` take a last `chainUid_`, the factory's word, checked first (modifier `onChain`: `ChainNotConfigured`, `ChainUidMismatch`), before the approval: the native admin's own deploy carries no approval key, so its direct transaction made for a sibling with the same chain id is void here. A stranger's zero-argument deploy now meets `ChainUidMismatch` before `ReleaseNotApproved` (the selector audit rows say so). `setChainEntries` is not changed (stopped: CTR-GOV-27).
 Change (2026-12-02, through NET-ALL-22's Change of that day; owner: yes; status: BUILT on branch `chain-uid-derived` (plan T2, 97822df3c, UNAUDITED); spec `superpowers/specs/2026-12-02-chain-uid-derived.md`): `configureChain` requires `chainUid` = `ChainUid.derive(genesis hash, block.chainid)` whenever the EVM can prove the genesis hash; old, = the genesis hash. `ChainUidNotGenesis`'s second argument is the expected word; ABI and the reference-block path unchanged (CTR-GEN-05).
+Change (owner 2026-12-06; owner: yes; status: SPECIFIED, not built): the cap on a `ChainEnv`'s dependencies,
+`ChainEnvCode.MAX_DEPS`, moves from 4 to 5. The fifth dependency is the Zether pool's verifier set,
+`deps[ENV_ZETHER_POOL]`, index 4, carried only by a Zether release with the pool
+([ZAP-9](superpowers/specs/2026-11-30-zether-anonymity-contract.md#ZAP-9)); every other kind's env and the env's
+byte format are unchanged (a count byte, then 20 bytes per dependency). The cap's copies move with the build:
+`ua-rs`'s `factory.rs` (`MAX_DEPS`), `clientkeys`'s `factory.js`, the node's `typed.rs` (`ENV_MAX_DEPS`) and the
+ChainEnv KAT rows (`smartcontracts/vectors/factory/create3_kat.json`, one five-dependency row added). Built by the
+Zether pool's contract layer (its L2 plan, Task 13). Why: the Zether kinds use all four dependencies, and the pool
+body reaches its verifiers through the env (ZAP-9). Rejected: dropping `ENV_ZETHER_INNER_PRODUCT` to free a slot, and
+a getter on the transfer verifier.
 
 ### CTR-TOK-30 — Body modules: every body but the ERC-20 core runs in a DELEGATECALL module of its kind
 - old: — · status: current · owner: yes · date: 2026-11-09 · normative: contracts/token-wrappers.md#CTR-TOK-30 · superseded-by: —
@@ -8048,6 +8155,15 @@ Change (2026-11-26, A-1 of the Fable fix check; controller call under the 2026-1
 
 Change (2026-11-26, R-4 of the Fable fix check; owner: yes; status: BUILT, the form unchanged, UNAUDITED): **the version tag stays where controller call (1) put it**: inside `UASig.signature` of the signing `msig` and `MemberSig.sig` of an `msig` member slot, and as the trailing 8 bytes of a stored `msig` signature (call (3), (7)), because it is part of the signature object, the one crypto object that stays `bytes` under "Explicit parameters" (AGENTS.md); no separate typed field.
 **Source.** Owner, 2026-11-26: R-4, which needed the owner's decision: as proposed, on the controller's proposal (R-4 of the Fable fix check).
+
+### CTR-UA-75 — Payment KEM records, published payment requests and the entries at registration
+- old: — · status: current · owner: yes · date: 2026-12-02 · normative: contracts/accounts.md#CTR-UA-75 · superseded-by: —
+
+**Rule.** (Summary; normative [accounts.md](contracts/accounts.md#CTR-UA-75).) The pool payment key space of the anonymity designs, the rule stated in the Zether design's ZAP-54 and taken by the PQZ design's PQP-80 with family 2, moved to the component doc when built: `setPaymentKemKey` and its views (families 1 and 2), `setPaymentRequest` and its views, and `UAAttrs.paymentKems` checked and stored as `setPaymentKemKey` after the record is stored, outside the PoP, at most one per family, any refusal reverting the registration; `registrationOf` and `UARegistered` carry the list empty; the six registration selectors and `UARegistered`'s topic 0 moved. Controller call (owner: no; the owner may override): readers decode `registrationOf` with the list as an empty `bytes32[]` (`IUARegistrationRead`, the same ABI words), since solc's legacy memory decoder of the full list is stack-too-deep (plan 2026-12-05-pqz-anonymity-l2 Task 25c).
+**Status.** BUILT on EVM (plan 2026-12-05-pqz-anonymity-l2 Tasks 25a, 25b, 25c, branch `pool-shared`), UNAUDITED. The seed path, the payer by UA, the wallet's default and the auto-split: L3 and L4.
+**Why.** The pools need a payment key per UA and family that is not the chat key (owner 2026-11-30), and private receiving by default needs it at registration (owner 2026-12-02).
+**Cost if wrong.** Registry bytes (`UARegistry` 34,346 B, `UARegistryRegLib` 34,503 B, `UARegistryAuxLib` 35,303 B after Task 25c) and 64 calldata bytes on every registration.
+**Source.** Owner, 2026-11-30 (the payment KEM key, both pools) and 2026-12-02 (published payment requests; the entries at registration); ZAP-54.
 
 ### CTR-UA-29 — The registry keeps an on-chain list of the UAs of each kind
 - old: — · status: current · owner: yes · date: 2026-10-17 · normative: contracts/accounts.md#CTR-UA-29 · superseded-by: —

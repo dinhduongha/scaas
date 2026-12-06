@@ -160,6 +160,22 @@ library GovernanceRouterTypes {
     bytes32 internal constant UA_SET_AUDITOR_UA = keccak256(
         "UASetAuditorUA(bytes32 from,address target,bytes32 newAuditor,uint32 epoch,bytes32 chainUid,uint256 batch,uint256 nonce,uint256 validUntil,uint32 mode,address relayer,uint256 fee,address feeRecipient)"
     );
+    // ---- CTR-GOV-34: the relay of a pool exclusion by bit 5 `FREEZE`'s holder, one op per entry shape; fee mode `NONE`. Each
+    //      array signed as EIP-712 encodes it (`path`: the members' `hashStruct`s; `siblings`: the 32 words) and forwarded
+    //      inline. The two forwarded selectors and `PqzPoolDigest`'s typehash are pinned here before either pool exists
+    //      (CTR-GOV-34's Change of 2026-12-02): each pool token pins its own `poolExclude` against them.
+    bytes32 internal constant PQZ_POOL_DIGEST_TYPEHASH = keccak256("PqzPoolDigest(uint256 w0,uint256 w1)");
+    bytes32 internal constant UA_PQZ_POOL_EXCLUDE = keccak256(
+        "UAPqzPoolExclude(bytes32 from,address target,uint64 depositNo,bytes32 ref,PqzPoolDigest[] path,bytes32 chainUid,uint256 batch,uint256 nonce,uint256 validUntil,uint32 mode,address relayer,uint256 fee,address feeRecipient)"
+        "PqzPoolDigest(uint256 w0,uint256 w1)"
+    );
+    bytes32 internal constant UA_ZETHER_POOL_EXCLUDE = keccak256(
+        "UAZetherPoolExclude(bytes32 from,address target,bytes32 label,bytes32 ref,bytes32[32] siblings,bytes32 chainUid,uint256 batch,uint256 nonce,uint256 validUntil,uint32 mode,address relayer,uint256 fee,address feeRecipient)"
+    );
+    /// `poolExclude(uint64,bytes32,(uint256,uint256)[],bytes32)` (PQP-37)
+    bytes4 internal constant POOL_EXCLUDE_PQZ_SELECTOR = 0x034cfbb0;
+    /// `poolExclude(bytes32,bytes32,bytes32[32],bytes32)` (ZAP-25)
+    bytes4 internal constant POOL_EXCLUDE_ZETHER_SELECTOR = 0x7f687dd7;
     bytes32 internal constant UA_OPERATOR_TRANSFER = keccak256(
         "UAOperatorTransfer(bytes32 from,address target,bytes32 account,bytes32 to,uint256 amount,bytes32 ref,bytes32 chainUid,uint256 batch,uint256 nonce,uint256 validUntil,uint32 mode,address relayer,uint256 fee,address feeRecipient)"
     );

@@ -159,23 +159,25 @@ abstract contract ZetherFixture is Test {
         c.features = (1 << GovernanceBits.PAYABLE) | (1 << GovernanceBits.MINTABLE) | (1 << GovernanceBits.BURNABLE);
         c.roles.minter = nid(address(this));
         c.lockedFeatures = 1 << GovernanceBits.MINTABLE; // no owner: the minter survives creation on a locked bit (B-06, GD-14)
-        c.conf = IFactoryToken.ConfidentialConfig(
-            auditor ? ZetherKeys.pub(X_AUD, bls) : bytes(""),
-            SCALE,
-            maxShielded,
-            FEE,
-            dMode,
-            auditor ? aMode : 0,
-            minDecoy,
-            0,
-            bytes32(0),
-            false,
-            0,
-            0,
-            0,
-            false,
-            false
-        );
+        c.conf = IFactoryToken.ConfidentialConfig({
+            auditorKey: auditor ? ZetherKeys.pub(X_AUD, bls) : bytes(""),
+            shieldScale: SCALE,
+            maxShielded: maxShielded,
+            confidentialFee: FEE,
+            disclosureMode: dMode,
+            auditorMode: auditor ? aMode : 0,
+            minDecoyFee: minDecoy,
+            pqzVerifyMode: 0,
+            pqzVerifierUA: bytes32(0),
+            pqzVerifierFixed: false,
+            proofStore: 0,
+            verifierFee: 0,
+            verifierFeeMax: 0,
+            pqzOwnKey: false,
+            pqzOpening: false,
+            pqzPool: IFactoryToken.PqzPoolConfig(0, 0, 0, 0, 0, bytes32(0), false, new uint64[](0), 0),
+            zetherPool: IFactoryToken.ZetherPoolConfig(0, new uint64[](0), 0, false, 0, bytes32(0), 0)
+        });
     }
 
     function _newToken(bool auditor, bytes32 salt) internal virtual returns (NormalZetherToken) {

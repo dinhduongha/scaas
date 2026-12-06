@@ -2802,6 +2802,7 @@ mod tests {
                 pqzPopHash: B256::ZERO,
                 kem,
                 kemPkHash: B256::ZERO,
+                paymentKems: vec![],
             },
             popHash: B256::ZERO,
             pqzPop: Default::default(),

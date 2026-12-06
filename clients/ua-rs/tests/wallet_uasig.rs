@@ -680,6 +680,7 @@ fn check_rows(file: &Value, records: &[(u16, Vec<u8>)], keys: &Keys) -> Tally {
                     pqz_pop_hash: b32(&r["attrs"]["pqzPopHash"]),
                     kem: KemKey::from_kem_pk(&bytes(&r["attrs"]["kemPk"])).unwrap(),
                     kem_pk_hash: [0; 32],
+                    payment_kems: vec![],
                 };
                 check_registration_with(0x0120, &kd, &attrs, &blob, &[], &members, acc)
             }

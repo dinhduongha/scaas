@@ -941,13 +941,27 @@ class TypedRegistryArgs(unittest.TestCase):
         self.assertEqual(ua.REGISTER_CALLDATA_LIMIT, 261_909)
         x = inp("n2560-kmax16384", 20480)
         full, fill = ua.registration_args(**x, kem_commit=False)
-        self.assertEqual((ua.registry_calldata_length("register", full), fill), (262_116, None))
+        self.assertEqual((ua.registry_calldata_length("register", full), fill), (262_180, None))
         auto, fill = ua.registration_args(**x)
-        self.assertEqual(ua.registry_calldata_length("register", auto), 260_548)
+        self.assertEqual(ua.registry_calldata_length("register", auto), 260_612)
         self.assertEqual(ua.registry_calldata_length("setKemKey", fill), 2020)
         self.assertEqual(fill["kem"], ua.kem_key_of(kem_pk))
         self.assertEqual(fill["ua"], hx(ua.ua_of(0x0131, x["key_data"])))
         self.assertIsNone(ua.registration_args(**inp("n2304-kmax4096", 18432))[1], "under the limit: the full key")
+
+    def test_payment_kems_length(self):
+        """ZAP-54 (Task 25c): a non-empty ``paymentKems`` counts in the calldata length (1604 B, as cast calldata)."""
+        z = "0x" + "00" * 32
+        sig = {
+            "keyData": "0x33",
+            "signature": "0x4455",
+            "members": [{"index": 2, "members": [{"index": 3, "sig": "0x66"}], "sig": "0x77"}],
+        }
+        e = {"family": 1, "version": 7, "kem": {"scheme": 1, "mlkemEk": "0x1122", "x25519": z}, "sig": sig}
+        args, _ = ua.registration_args(0x0100, b(K["valid"][0]["keyData"]), pop=bytes(32))
+        self.assertEqual(ua.registry_calldata_length("registerWebAuthn", args), 644)
+        args["attrs"]["paymentKems"] = [e]
+        self.assertEqual(ua.registry_calldata_length("registerWebAuthn", args), 1604)
 
     def test_registration_args_typed_keys(self):
         """R1b (TS-D13): webauthn-p256 / MuSig2 / FROST through registerWebAuthn / registerMuSig2 / registerFrost, typed keys
@@ -955,11 +969,11 @@ class TypedRegistryArgs(unittest.TestCase):
         n = 0
         for v in K["valid"]:
             entry, size = {
-                0x0100: ("registerWebAuthn", 580),
-                0x0110: ("registerMuSig2", 1124),
-                0x0112: ("registerMuSig2", 1124),
-                0x0111: ("registerFrost", 2308),
-                0x0113: ("registerFrost", 2308),
+                0x0100: ("registerWebAuthn", 644),
+                0x0110: ("registerMuSig2", 1188),
+                0x0112: ("registerMuSig2", 1188),
+                0x0111: ("registerFrost", 2372),
+                0x0113: ("registerFrost", 2372),
             }.get(v["kind"], (None, 0))
             if entry is None:
                 continue
@@ -1035,9 +1049,9 @@ class BlsMulti(unittest.TestCase):
             n = len(args["key"]["members"])
             self.assertEqual(
                 ua.registry_calldata_length("registerBlsMulti", args),
-                4 + 128 + 96 + 288 + 32 + 384 * n + 288 + 160 + 32,
+                4 + 128 + 96 + 288 + 32 + 384 * n + 352 + 160 + 32,
                 r["name"],
-            )  # empty attrs 288, a 128-byte pop 160, no pqzPop 32
+            )  # empty attrs 352, a 128-byte pop 160, no pqzPop 32
             h = ua.holder_pop_message(0x0121, u, d)
             self.assertEqual(hx(h.message), r["popMessage"], r["name"])
             self.assertEqual(hx(h.registration_digest), r["registrationDigest"], r["name"])

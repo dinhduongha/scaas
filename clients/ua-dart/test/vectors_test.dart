@@ -938,11 +938,11 @@ void main() {
     );
     expect(registerCalldataLimit, 261909);
     final (full, none) = call('n2560-kmax16384', 20480, kemCommit: false);
-    expect(registryCalldataLength('register', full), 262116);
+    expect(registryCalldataLength('register', full), 262180);
     expect(none, isNull);
     final (auto, committed) = call('n2560-kmax16384', 20480);
     final fill = committed!;
-    expect(registryCalldataLength('register', auto), 260548);
+    expect(registryCalldataLength('register', auto), 260612);
     expect(registryCalldataLength('setKemKey', fill), 2020);
     expect(fill['kem'], kemKeyOf(kemPk));
     expect(fill['ua'], _hx(uaOf(0x0131, x5a(1952))));
@@ -957,15 +957,39 @@ void main() {
     var n = 0;
     for (final v in valid) {
       final (entry, size) = switch (_kind(v)) {
-        0x0100 => ('registerWebAuthn', 580),
-        0x0110 || 0x0112 => ('registerMuSig2', 1124),
-        0x0111 || 0x0113 => ('registerFrost', 2308),
+        0x0100 => ('registerWebAuthn', 644),
+        0x0110 || 0x0112 => ('registerMuSig2', 1188),
+        0x0111 || 0x0113 => ('registerFrost', 2372),
         _ => ('', 0),
       };
       if (size == 0) continue;
       final (a, _) = registrationArgs(_kind(v), _b(v['keyData']), pop: Uint8List(32));
       expect(a['entry'], entry);
       expect(registryCalldataLength(entry, a), size, reason: v['name'] as String);
+      if (entry == 'registerWebAuthn') {
+        // ZAP-54 (Task 25c): a non-empty paymentKems counts (1604 B, as cast calldata)
+        final sig = {
+          'keyData': '0x33',
+          'signature': '0x4455',
+          'members': [
+            {
+              'index': 2,
+              'members': [
+                {'index': 3, 'sig': '0x66'},
+              ],
+              'sig': '0x77',
+            },
+          ],
+        };
+        final kem = {'scheme': 1, 'mlkemEk': '0x1122', 'x25519': '0x${'00' * 32}'};
+        final attrs = {
+          ...a['attrs'] as Map,
+          'paymentKems': [
+            {'family': 1, 'version': 7, 'kem': kem, 'sig': sig},
+          ],
+        };
+        expect(registryCalldataLength(entry, {...a, 'attrs': attrs}), 1604);
+      }
       final k = a['key'] as Map;
       final packed = switch (entry) {
         'registerWebAuthn' => [..._b(k['x']), ..._b(k['y']), ..._b(k['rpIdHash'])],
@@ -1268,8 +1292,8 @@ void main() {
       expect(fill, isNull);
       expect(jsonEncode(args), jsonEncode(r['args']), reason: r['name'] as String);
       final m = ((args['key'] as Map)['members'] as List).length;
-      // empty attrs 288, a 128-byte pop 160, no pqzPop 32
-      expect(registryCalldataLength('registerBlsMulti', args), 4 + 128 + 96 + 288 + 32 + 384 * m + 288 + 160 + 32);
+      // empty attrs 352, a 128-byte pop 160, no pqzPop 32
+      expect(registryCalldataLength('registerBlsMulti', args), 4 + 128 + 96 + 288 + 32 + 384 * m + 352 + 160 + 32);
     }
   });
 
