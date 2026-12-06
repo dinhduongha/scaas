@@ -127,6 +127,7 @@ pub enum KeyEdit {
     Selector(usize, G1Affine),
     CpRow(usize, u32),
     CpB2(usize, G1Affine),
+    CpB3(usize, G1Affine),
     ExtraColumn,
     TruncateH,
 }
@@ -172,6 +173,7 @@ impl VerifyingKey {
             KeyEdit::Selector(i, p) => k.selector_comms[i] = p,
             KeyEdit::CpRow(i, r) => k.cp_rows[i] = r,
             KeyEdit::CpB2(i, p) => k.cp_bases[i].1 = p,
+            KeyEdit::CpB3(i, p) => k.cp_bases[i].2 = p,
             KeyEdit::ExtraColumn => k.cp_bases.push(self.cp_bases[0]),
             KeyEdit::TruncateH => k.open_key.powers_of_h.truncate(1),
         }
@@ -393,10 +395,12 @@ pub(crate) fn prove_committed_os(
     c: &PlonkCircuit<Fr>,
     committed: &[Committed],
 ) -> Result<(Proof, zeroize::Zeroizing<Vec<CpOpening>>), PlonkError> {
-    let mut seed = [0u8; 32];
-    getrandom::getrandom(&mut seed).map_err(|e| PlonkError::InvalidParameters(e.to_string()))?;
-    let mut rng = ChaCha20Rng::from_seed(seed);
-    zeroize::Zeroize::zeroize(&mut seed);
+    // drawn into storage wiped on drop, so an entropy error leaves nothing behind either (review CX4 C-2)
+    let mut seed = zeroize::Zeroizing::new([0u8; 32]);
+    getrandom::getrandom(&mut seed[..])
+        .map_err(|e| PlonkError::InvalidParameters(e.to_string()))?;
+    let mut rng = ChaCha20Rng::from_seed(*seed);
+    zeroize::Zeroize::zeroize(&mut *seed);
     prover::prove(&mut rng, pk, c, committed, None, None)
 }
 
@@ -408,6 +412,12 @@ pub fn prove_committed(
     committed: &[Committed],
 ) -> Result<(Proof, zeroize::Zeroizing<Vec<CpOpening>>), PlonkError> {
     prove_committed_os(pk, c, committed)
+}
+
+/// Test only: the sums the prover made in its wiped accumulator on this thread (review CX4 C-1, Fable R4-1).
+#[cfg(feature = "test-hooks")]
+pub fn accumulated() -> usize {
+    prover::ACCUMULATED.with(|c| c.get())
 }
 
 /// Test only: a proof from a fixed seed (not zero knowledge across two proofs).

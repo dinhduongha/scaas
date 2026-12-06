@@ -360,3 +360,17 @@ fn minima_and_s2_after_the_shape() {
         "s2 decoded before the declared count was compared"
     );
 }
+
+/// Review CX4 A-1 (Codex round 4): an update of a valid shape is read shape, then `s2`, then the lists: a malformed
+/// `s2` is refused before any power is decoded (its error, not a later list point's).
+#[test]
+fn s2_before_the_lists() {
+    let mut v: serde_json::Value = serde_json::from_str(&powers_json(&small(), None)).unwrap();
+    v["s2"] = format!("0x{}", "ff".repeat(95)).into();
+    v["powersOfTau"]["G1Powers"][5] = format!("0x{}", "ff".repeat(48)).into();
+    assert_eq!(
+        powers_from_json(v.to_string().as_bytes(), "t").map(|_| ()),
+        Err(SetupError::Transcript("a point's length")),
+        "the lists decoded before a malformed s2"
+    );
+}

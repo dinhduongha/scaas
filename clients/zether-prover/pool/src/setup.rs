@@ -233,27 +233,6 @@ fn point_of<T: CanonicalDeserialize + CanonicalSerialize + AffineRepr>(
     Ok(p)
 }
 
-fn powers_of_json(o: &serde_json::Value, label: &str) -> Result<Powers, SetupError> {
-    let pot = &o["powersOfTau"];
-    let list = |k: &str| {
-        pot[k]
-            .as_array()
-            .ok_or(SetupError::Transcript("powersOfTau lists"))
-    };
-    let (g1, g2) = (list("G1Powers")?, list("G2Powers")?);
-    shape_first(
-        o["numG1Powers"].as_u64(),
-        o["numG2Powers"].as_u64(),
-        g1.len(),
-        g2.len(),
-    )?;
-    Ok(Powers {
-        g1: g1.iter().map(point_of).collect::<Result<_, _>>()?,
-        g2: g2.iter().map(point_of).collect::<Result<_, _>>()?,
-        label: label.into(),
-    })
-}
-
 /// From the shape alone, before any point is decoded (reviews Z-12, CX2 A-4, CX3 A-1): the declared counts are the
 /// lists' lengths and each group has the two powers the keys need.
 fn shape_first(n1: Option<u64>, n2: Option<u64>, l1: usize, l2: usize) -> Result<(), SetupError> {
@@ -328,11 +307,29 @@ pub fn powers_from_json(
 ) -> Result<(Powers, Option<G2Affine>), SetupError> {
     let v: serde_json::Value =
         serde_json::from_slice(json).map_err(|_| SetupError::Transcript("JSON"))?;
-    // the powers (their shape first) before `s2` (review CX3 A-1)
-    let t = powers_of_json(&v, label)?;
+    // the shape first (the declared counts and minima, reviews Z-12, CX2 A-4, CX3 A-1), then `s2`, then the lists'
+    // points: no list point is decoded before a malformed `s2` is refused (review CX4 A-1)
+    let pot = &v["powersOfTau"];
+    let list = |k: &str| {
+        pot[k]
+            .as_array()
+            .ok_or(SetupError::Transcript("powersOfTau lists"))
+    };
+    let (g1, g2) = (list("G1Powers")?, list("G2Powers")?);
+    shape_first(
+        v["numG1Powers"].as_u64(),
+        v["numG2Powers"].as_u64(),
+        g1.len(),
+        g2.len(),
+    )?;
     let s2 = match v.get("s2") {
         Some(s) => Some(point_of(s)?),
         None => None,
+    };
+    let t = Powers {
+        g1: g1.iter().map(point_of).collect::<Result<_, _>>()?,
+        g2: g2.iter().map(point_of).collect::<Result<_, _>>()?,
+        label: label.into(),
     };
     Ok((t, s2))
 }

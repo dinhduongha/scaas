@@ -189,18 +189,26 @@ fn wrong_length_rows_cover_every_circuit() {
         serde_json::from_slice(&std::fs::read(dir().join("proofs.json")).unwrap()).unwrap();
     let rows = v["rows"].as_array().unwrap();
     let wrong = v["wrongLength"].as_array().unwrap();
+    // the reference other layers read is rows[circuitId].proof (review CX4 X-4): index it, never search for it
+    assert_eq!(rows.len(), 19, "19 positive rows");
+    assert_eq!(wrong.len(), 38, "38 wrong-length rows");
     for id in 0..=18u64 {
-        let proof = rows
-            .iter()
-            .find(|r| r["circuitId"] == id)
-            .expect("its proof row")["proof"]
-            .as_str()
-            .unwrap();
-        let len = (proof.len() - 2) / 2;
+        let row = &rows[id as usize];
+        assert_eq!(row["circuitId"], id, "rows[{id}] is circuit {id}'s");
+        let len = (row["proof"].as_str().unwrap().len() - 2) / 2;
         let mut edits: Vec<(&str, u64)> = wrong
             .iter()
             .filter(|w| w["circuitId"] == id)
-            .map(|w| (w["edit"].as_str().unwrap(), w["length"].as_u64().unwrap()))
+            .map(|w| {
+                assert_eq!(w["of"], "rows[circuitId].proof");
+                let committed = w["committed"].as_u64().unwrap() as usize;
+                assert_eq!(
+                    zether_pool::strict::proof_len(committed),
+                    len,
+                    "circuit {id}: the commitment count is not its proof's"
+                );
+                (w["edit"].as_str().unwrap(), w["length"].as_u64().unwrap())
+            })
             .collect();
         edits.sort();
         assert_eq!(

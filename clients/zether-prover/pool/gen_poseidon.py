@@ -105,8 +105,15 @@ def digest(rc, mds) -> str:
     return hashlib.sha256(b"".join(v.to_bytes(32, "big") for v in rc + [y for r in mds for y in r])).hexdigest()
 
 
+def _regular(path: Path) -> Path:
+    """A regular file or nothing at `path`, never a link or anything else (review CX4 X-1)."""
+    if path.is_symlink() or (path.exists() and not path.is_file()):
+        sys.exit(f"NOT_A_FILE: {path}")
+    return path
+
+
 def reference(path: str) -> None:
-    raw = Path(path).read_bytes()
+    raw = _regular(Path(path)).read_bytes()
     got = hashlib.sha256(raw).hexdigest()
     if got != REF_SHA256:
         sys.exit(f"SHA256_MISMATCH: {got}, pin {REF_SHA256}")
@@ -132,18 +139,18 @@ def reference(path: str) -> None:
         "equal": True,
     }
     ROW.parent.mkdir(parents=True, exist_ok=True)
-    ROW.write_text(json.dumps(row, indent=2) + "\n")
+    _regular(ROW).write_text(json.dumps(row, indent=2) + "\n")
 
 
 def main(argv) -> None:
     if argv[:1] == ["--reference"] and len(argv) == 2:
         reference(argv[1])
     elif argv == ["--check"]:
-        if OUT.read_text() != render(*grain()):
+        if _regular(OUT).read_text() != render(*grain()):
             sys.exit(f"STALE: {OUT.name} differs from the Grain output")
         print("gen_poseidon --check: ok")
     elif not argv:
-        OUT.write_text(render(*grain()))
+        _regular(OUT).write_text(render(*grain()))
     else:
         sys.exit(__doc__)
 

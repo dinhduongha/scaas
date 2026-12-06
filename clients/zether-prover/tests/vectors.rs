@@ -297,9 +297,17 @@ fn pool_vectors_numbers_are_js_safe() {
 #[cfg(unix)]
 #[test]
 fn pool_vectors_refuse_a_linked_output() {
-    let t = std::path::Path::new(env!("CARGO_TARGET_TMPDIR")).join("pool-vectors-link");
-    let _ = std::fs::remove_dir_all(&t);
-    std::fs::create_dir_all(&t).unwrap();
+    // a fresh directory of its own (create_dir fails on an existing name), the only one removed (review CX4 A-2)
+    let t = (0..)
+        .map(|i| {
+            std::path::Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("pool-vectors-link-{i}"))
+        })
+        .find(|t| match std::fs::create_dir(t) {
+            Ok(()) => true,
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => false,
+            Err(e) => panic!("{e}"),
+        })
+        .unwrap();
     std::fs::write(t.join("elsewhere.json"), b"{}").unwrap();
     std::os::unix::fs::symlink(t.join("elsewhere.json"), t.join("derive.json")).unwrap();
     let o = std::process::Command::new(env!("CARGO_BIN_EXE_zether-cli"))

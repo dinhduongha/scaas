@@ -432,12 +432,13 @@ impl Prover {
         let sigmas: Vec<Vec<Fr>> = pk.sigmas.iter().map(fft).collect();
         let wires: Vec<Vec<Fr>> = o.wire_polys.iter().map(fft).collect();
         let z = fft(&o.prod_perm_poly);
-        // the public-input polynomial plus every commit-and-prove column (ZAP-38 condition 1)
-        let pi = o
-            .cp_polys
-            .iter()
-            .fold(o.pub_inp_poly.clone(), |acc, p| acc + p.clone());
-        let pi = fft(&pi);
+        // the public-input polynomial plus every commit-and-prove column (ZAP-38 condition 1), summed into one
+        // buffer sized once and wiped on drop: no copy of a column (its r_0, r_1) outlives it (review CX4 C-1)
+        let pi = sum_wiped(
+            std::iter::once((&o.pub_inp_poly, Fr::one()))
+                .chain(o.cp_polys.iter().map(|p| (p, Fr::one()))),
+        );
+        let pi = coset.fft(&pi[..]);
         let evals: Vec<Fr> = (0..m)
             .map(|i| {
                 let w: Vec<Fr> = (0..NUM_WIRE_TYPES).map(|j| wires[j][i]).collect();
@@ -530,13 +531,47 @@ fn batched_witness_commitment(
     r: &Fr,
     point: &Fr,
 ) -> Result<G1Affine, PlonkError> {
-    let (batch, _) = polys
+    // Σ r^i·p_i into one buffer sized once, wiped when done: the commit-and-prove columns are among the p_i, and no
+    // scaled copy of one is made (review CX4 C-1)
+    let mut c = Fr::one();
+    let terms: Vec<(&Poly, Fr)> = polys
         .iter()
-        .fold((Poly::zero(), Fr::one()), |(acc, c), &p| {
-            (acc + mul_poly(p, &c), c * r)
-        });
+        .map(|&p| {
+            let t = (p, c);
+            c *= r;
+            t
+        })
+        .collect();
+    let mut batch = Poly::from_coefficients_vec(std::mem::take(&mut *sum_wiped(terms.into_iter())));
     let witness = &batch / &Poly::from_coefficients_vec(vec![-*point, Fr::one()]);
+    zeroize::Zeroize::zeroize(&mut batch.coeffs);
     Ok(Kzg::commit(&pk.commit_key, &witness)?.0)
+}
+
+#[cfg(feature = "test-hooks")]
+thread_local! {
+    /// Test only: the calls of [`sum_wiped`] on this thread.
+    pub(crate) static ACCUMULATED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+/// `Σ c_i·p_i` into one coefficient buffer, allocated once at the longest length and wiped on drop (review CX4 C-1).
+fn sum_wiped<'a>(
+    terms: impl Iterator<Item = (&'a Poly, Fr)> + Clone,
+) -> zeroize::Zeroizing<Vec<Fr>> {
+    let len = terms
+        .clone()
+        .map(|(p, _)| p.coeffs.len())
+        .max()
+        .unwrap_or(0);
+    let mut acc = zeroize::Zeroizing::new(vec![Fr::zero(); len]);
+    #[cfg(feature = "test-hooks")]
+    ACCUMULATED.with(|c| c.set(c.get() + 1));
+    for (p, c) in terms {
+        for (a, x) in acc.iter_mut().zip(&p.coeffs) {
+            *a += c * x;
+        }
+    }
+    acc
 }
 
 /// The selectors' order: `q_lc[4], q_mul[2], q_hash[4], q_o, q_c, q_ecc`.
