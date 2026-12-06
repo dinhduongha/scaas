@@ -48,18 +48,24 @@ library UARegistryPayLib {
         else (d,) = UAStore.registration(ua, r);
     }
 
-    /// `sig` over `uaMessage(kind, PURPOSE_PAYMENT_KEM, rd)` by `UARegistryCoreLib.portableOk` (`UAUnauthorized`).
+    /// `sig` over `uaMessage(kind, PURPOSE_PAYMENT_KEM, rd)` (`UAUnauthorized`): a single key by `UARegistryCoreLib.portableOk`;
+    /// an `msig` by the quorum of its current structure, `UARegistryCoreLib.msigOk` (enabled and accepted slots, minimal,
+    /// `signature` its version tag, whatever its PQ weight: ZAP-54, review F-2), `members` non-empty, no `keyData`.
     function _payOk(uint16 kind, bytes memory d, bytes32 ua, bytes32 rd, IUARegistry.UASig calldata sig) private {
+        bytes memory ok;
         if (kind == UAKinds.MSIG) {
-            // ZAP-54 (controller call 87): a classical-dominant `msig` has no slot that signs a portable record, so it publishes
-            // none (`portableOk` passes its empty `members`, the registration PoP's rule)
-            if (sig.members.length == 0) revert IUARegistry.UAUnauthorized(ua);
+            if (sig.members.length == 0 || sig.keyData.length != 0 || !UAStore.verOk(sig.signature, d)) {
+                revert IUARegistry.UAUnauthorized(ua);
+            }
+            bytes32 md = UAKinds.memberDigest(ua, UAKinds.uaMessage(UAKinds.MSIG, UAKinds.PURPOSE_PAYMENT_KEM, rd));
+            ok = _core(abi.encodeWithSelector(UARegistryCoreLib.msigOk.selector, ua, md, rd, d, sig.members));
+        } else {
+            ok = _core(
+                abi.encodeWithSelector(
+                    UARegistryCoreLib.portableOk.selector, kind, d, ua, UAKinds.PURPOSE_PAYMENT_KEM, rd, sig
+                )
+            );
         }
-        bytes memory ok = _core(
-            abi.encodeWithSelector(
-                UARegistryCoreLib.portableOk.selector, kind, d, ua, UAKinds.PURPOSE_PAYMENT_KEM, rd, sig
-            )
-        );
         if (!abi.decode(ok, (bool))) revert IUARegistry.UAUnauthorized(ua);
     }
 

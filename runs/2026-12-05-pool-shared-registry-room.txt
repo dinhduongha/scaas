@@ -66,3 +66,11 @@ measured first: AuxLib returning IUARegistry.UAAttrs (the full encoder) was 35,7
 
 moved views, gas through the face, old -> new at 25c (six face selectors changed value):
 keyOf 11,070 -> 11,114; kemKeyOf 21,248 -> 21,292; muSig2KeyOf 22,765 -> 22,677; frostKeyOf 32,008 -> 31,985
+
+# Review round 1, Codex F-2: _payOk's msig arm by UARegistryCoreLib.msigOk (the current accepted quorum)
+step | contract | before | after | line
+F-2 | UARegistryPayLib | 14,495 | 17,433 | 35,694 (library T-1): msigOk's call encodes the MemberSig[] tree from calldata
+F-2 | UARegistry | 34,346 | 34,346 | 35,286
+F-2 | UARegistryCoreLib | 23,887 | 23,887 | 35,694
+F-2 | UARegistryRegLib | 34,503 | 34,503 | 35,694
+F-2 | UARegistryAuxLib | 35,303 | 35,303 | 35,694

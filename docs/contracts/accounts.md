@@ -524,8 +524,14 @@ L3 and L4), not this rule.
 - **Families:** `paymentKemFamilies()`, a bit mask, bit 1 `zether-pool`, bit 2 `pqz-pool`; family 0 and any unlisted value
   revert `PaymentKemFamily(f)`. The chat KEM key ([CTR-UA-32](#CTR-UA-32)) is never a payment key: the payment record
   space is its own, and `KemHolder` does not bind it (any registered kind that signs `uaMessage` publishes, a Zether or
-  classical UA and `bls12381-multi` included; a classical-dominant `msig` has no slot that signs a portable record,
-  `UAUnauthorized`).
+  classical UA and `bls12381-multi` included).
+- **An `msig`:** `setPaymentKemKey` and `setPaymentRequest` verify its `sig` by the quorum of its current structure
+  ([CTR-UA-44](#CTR-UA-44)): enabled and accepted slots only ([CTR-UA-37](#CTR-UA-37)), minimal, `sig.signature` the
+  structure's version tag ([CTR-UA-74](#CTR-UA-74)), whatever its PQ weight (`UARegistryCoreLib.msigOk`, the check
+  `updateMsig` makes); an empty `members` is `UAUnauthorized`. The registration-time rule is apart: a
+  classical-dominant `msig` registers with an empty `pop`, so none of its slots is accepted yet and an entry in its
+  `attrs.paymentKems` is `UAUnauthorized` (ZAP-54, controller call 87). Once its members have accepted their slots
+  ([`acceptMembership`](#CTR-UA-37)) it publishes by `setPaymentKemKey`, as every group does at first receive.
 - **The record:** `setPaymentKemKey(ua, family, version, kem, sig)` (`0x3cbc8a46`), anyone, no fee: checks in order the
   holder (`UAUnauthorized`), the family, the version unused for `(ua, family)` (`UAKemVersion`), scheme 1 (`UAKemScheme`),
   1,601 B (`UAKemKeyLength`), the signature over `uaMessage(kind, PURPOSE_PAYMENT_KEM, digest)` of

@@ -6207,11 +6207,11 @@
       "kind": "payment-kem-family1",
       "fresh": true,
       "gas": 10492000,
-      "measured": 10491561,
+      "measured": 10491564,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#payment-kem-family1_setPaymentKemKey_fresh_mldsa87,payment-kem-family1_setPaymentKemKey_fresh_zether-bls12381",
       "regular": {
         "gas": 288000,
-        "measured": 287991,
+        "measured": 287994,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#payment-kem-family1_setPaymentKemKey_fresh_mldsa87_regular,payment-kem-family1_setPaymentKemKey_fresh_zether-bls12381_regular"
       }
     },
@@ -6220,11 +6220,11 @@
       "kind": "payment-kem-family1",
       "fresh": false,
       "gas": 10394000,
-      "measured": 10393641,
+      "measured": 10393644,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#payment-kem-family1_setPaymentKemKey_used_mldsa87,payment-kem-family1_setPaymentKemKey_used_zether-bls12381",
       "regular": {
         "gas": 288000,
-        "measured": 287991,
+        "measured": 287994,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#payment-kem-family1_setPaymentKemKey_used_mldsa87_regular,payment-kem-family1_setPaymentKemKey_used_zether-bls12381_regular"
       }
     },
@@ -6233,11 +6233,11 @@
       "kind": "payment-kem-family2",
       "fresh": true,
       "gas": 10492000,
-      "measured": 10491561,
+      "measured": 10491564,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#payment-kem-family2_setPaymentKemKey_fresh_mldsa87,payment-kem-family2_setPaymentKemKey_fresh_zether-bls12381",
       "regular": {
         "gas": 288000,
-        "measured": 287991,
+        "measured": 287994,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#payment-kem-family2_setPaymentKemKey_fresh_mldsa87_regular,payment-kem-family2_setPaymentKemKey_fresh_zether-bls12381_regular"
       }
     },
@@ -6246,11 +6246,11 @@
       "kind": "payment-kem-family2",
       "fresh": false,
       "gas": 10394000,
-      "measured": 10393641,
+      "measured": 10393644,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#payment-kem-family2_setPaymentKemKey_used_mldsa87,payment-kem-family2_setPaymentKemKey_used_zether-bls12381",
       "regular": {
         "gas": 288000,
-        "measured": 287991,
+        "measured": 287994,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#payment-kem-family2_setPaymentKemKey_used_mldsa87_regular,payment-kem-family2_setPaymentKemKey_used_zether-bls12381_regular"
       }
     },
@@ -6259,11 +6259,11 @@
       "kind": "payment-request-family1",
       "fresh": true,
       "gas": 7816000,
-      "measured": 7815102,
+      "measured": 7815105,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#payment-request-family1_setPaymentRequest_fresh_mldsa87,payment-request-family1_setPaymentRequest_fresh_zether-bls12381",
       "regular": {
         "gas": 257000,
-        "measured": 256902,
+        "measured": 256905,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#payment-request-family1_setPaymentRequest_fresh_mldsa87_regular,payment-request-family1_setPaymentRequest_fresh_zether-bls12381_regular"
       }
     },
@@ -6272,11 +6272,11 @@
       "kind": "payment-request-family1",
       "fresh": false,
       "gas": 7718000,
-      "measured": 7717182,
+      "measured": 7717185,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#payment-request-family1_setPaymentRequest_used_mldsa87,payment-request-family1_setPaymentRequest_used_zether-bls12381",
       "regular": {
         "gas": 257000,
-        "measured": 256902,
+        "measured": 256905,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#payment-request-family1_setPaymentRequest_used_mldsa87_regular,payment-request-family1_setPaymentRequest_used_zether-bls12381_regular"
       }
     },
@@ -6285,11 +6285,11 @@
       "kind": "payment-request-family2",
       "fresh": true,
       "gas": 7926000,
-      "measured": 7925356,
+      "measured": 7925359,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#payment-request-family2_setPaymentRequest_fresh_mldsa87,payment-request-family2_setPaymentRequest_fresh_zether-bls12381",
       "regular": {
         "gas": 270000,
-        "measured": 269236,
+        "measured": 269239,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#payment-request-family2_setPaymentRequest_fresh_mldsa87_regular,payment-request-family2_setPaymentRequest_fresh_zether-bls12381_regular"
       }
     },
@@ -6298,11 +6298,11 @@
       "kind": "payment-request-family2",
       "fresh": false,
       "gas": 7828000,
-      "measured": 7827436,
+      "measured": 7827439,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#payment-request-family2_setPaymentRequest_used_mldsa87,payment-request-family2_setPaymentRequest_used_zether-bls12381",
       "regular": {
         "gas": 270000,
-        "measured": 269236,
+        "measured": 269239,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#payment-request-family2_setPaymentRequest_used_mldsa87_regular,payment-request-family2_setPaymentRequest_used_zether-bls12381_regular"
       }
     },

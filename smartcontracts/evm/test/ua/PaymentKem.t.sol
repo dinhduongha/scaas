@@ -318,8 +318,121 @@ contract PaymentKemTest is UARegistryBase {
         assertEq(stored, abi.encode(ms), "abi.encode(members), an empty tag (version 0)");
     }
 
-    /// A classical-dominant `msig` signs no portable record: its empty `members` (the PoP's rule) and an EOA's signature are
-    /// both refused (controller call 87).
+    /// Review F-2 (ZAP-54, CTR-UA-75): once its members accepted their slots, a classical-dominant `msig` publishes a payment
+    /// KEM key and then a request by the quorum of its current structure (`msigOk`, as `updateMsig`), whatever its PQ weight.
+    /// The member's signature is message-sensitive (ECDSA over the record's digest): over another version, or its
+    /// acceptance signature reused, `UAUnauthorized`.
+    function test_classicalMsig_acceptedQuorum_publishes() public {
+        Member[] memory m = new Member[](2);
+        m[0] = Member(UAKinds.EVM_EOA, _pad(vm.addr(ALICE)), 1);
+        m[1] = Member(UAKinds.EVM_EOA, _pad(vm.addr(BOB)), 1);
+        bytes memory d = _msigKey(1, m);
+        bytes32 ua = UACall.register(r, UAKinds.MSIG, d, _none(), "", "");
+        IUARegistry.MemberSig memory acc = _acceptEoaSig(d, ALICE);
+        r.acceptMembership(ua, acc);
+        r.acceptMembership(ua, _acceptEoaSig(d, BOB));
+        bytes memory pk = _kemPk(1);
+        uint16 a = _indexOf(d, _pad(vm.addr(ALICE)));
+        IUARegistry.UASig memory s;
+        s.members = new IUARegistry.MemberSig[](1);
+        s.members[0] = IUARegistry.MemberSig(a, new IUARegistry.InnerSig[](0), _ecdsa(ALICE, _md(ua, 1, 2, pk)));
+        vm.expectRevert(abi.encodeWithSelector(IUARegistry.UAUnauthorized.selector, ua));
+        r.setPaymentKemKey(ua, 1, 1, UACall.kem(pk), s);
+        s.members[0] = acc;
+        vm.expectRevert(abi.encodeWithSelector(IUARegistry.UAUnauthorized.selector, ua));
+        r.setPaymentKemKey(ua, 1, 1, UACall.kem(pk), s);
+        s.members[0] = IUARegistry.MemberSig(a, new IUARegistry.InnerSig[](0), _ecdsa(ALICE, _md(ua, 1, 1, pk)));
+        r.setPaymentKemKey(ua, 1, 1, UACall.kem(pk), s);
+        assertEq(r.paymentKemCount(ua, 1), 1);
+        bytes memory aK = new bytes(32);
+        aK[0] = 0x07;
+        address token = address(0x70cE);
+        bytes32 qd = UAKinds.paymentRequestDigest(ua, 1, chainUidA, token, 0, 1, 5, aK);
+        s.members[0] = IUARegistry.MemberSig(a, new IUARegistry.InnerSig[](0), _ecdsa(ALICE, qd));
+        r.setPaymentRequest(ua, 1, chainUidA, token, 0, 1, 5, aK, s);
+        assertEq(r.paymentRequestCount(ua, 1, token), 1);
+    }
+
+    /// Review A-1 + E-2: a PQ-eligible `msig` of two ML-DSA-65 members under the message-sensitive stand-in verifier, per
+    /// payment writer (a registration's entry, `setPaymentKemKey`, `setPaymentRequest`): the PoP's member signatures reused
+    /// and a signature over another field are `UAUnauthorized`; the members' signatures over the record's `memberDigest`
+    /// under `PURPOSE_PAYMENT_KEM` land.
+    function test_msigMember_messageSensitive() public {
+        Member[] memory m = new Member[](2);
+        bytes[] memory keys = new bytes[](2);
+        for (uint256 i; i < 2; ++i) {
+            keys[i] = _ml(60 + i);
+            _register(r, ML, keys[i]);
+            m[i] = Member(ML, UAKinds.uaOf(ML, keys[i]), 1);
+        }
+        bytes memory d = _msigKey(2, m);
+        bytes32 ua = UAKinds.uaOf(UAKinds.MSIG, d);
+        IUARegistry.MemberSig[] memory pop = _mlSigs(d, keys, UAKinds.PURPOSE_POP_V2, _regDigest(ua, UAKinds.MSIG));
+        bytes memory pk = _kemPk(7);
+        // a registration's entry (RegLib `_entry`)
+        IUARegistry.UAAttrs memory a;
+        a.paymentKems = new IUARegistry.UAPaymentKemAttr[](1);
+        (a.paymentKems[0].family, a.paymentKems[0].version, a.paymentKems[0].kem) = (1, 1, UACall.kem(pk));
+        a.paymentKems[0].sig.members = pop;
+        vm.expectRevert(abi.encodeWithSelector(IUARegistry.UAUnauthorized.selector, ua));
+        UACall.register(r, UAKinds.MSIG, d, a, abi.encode(pop), "");
+        a.paymentKems[0].sig.members = _mlSigs(d, keys, UAKinds.PURPOSE_PAYMENT_KEM, _md(ua, 1, 2, pk));
+        vm.expectRevert(abi.encodeWithSelector(IUARegistry.UAUnauthorized.selector, ua));
+        UACall.register(r, UAKinds.MSIG, d, a, abi.encode(pop), "");
+        a.paymentKems[0].sig.members = _mlSigs(d, keys, UAKinds.PURPOSE_PAYMENT_KEM, _md(ua, 1, 1, pk));
+        assertEq(UACall.register(r, UAKinds.MSIG, d, a, abi.encode(pop), ""), ua);
+        assertEq(r.paymentKemCount(ua, 1), 1);
+        // setPaymentKemKey
+        IUARegistry.UASig memory s;
+        s.members = pop;
+        vm.expectRevert(abi.encodeWithSelector(IUARegistry.UAUnauthorized.selector, ua));
+        r.setPaymentKemKey(ua, 1, 2, UACall.kem(pk), s);
+        s.members = _mlSigs(d, keys, UAKinds.PURPOSE_PAYMENT_KEM, _md(ua, 1, 3, pk));
+        vm.expectRevert(abi.encodeWithSelector(IUARegistry.UAUnauthorized.selector, ua));
+        r.setPaymentKemKey(ua, 1, 2, UACall.kem(pk), s);
+        s.members = _mlSigs(d, keys, UAKinds.PURPOSE_PAYMENT_KEM, _md(ua, 1, 2, pk));
+        r.setPaymentKemKey(ua, 1, 2, UACall.kem(pk), s);
+        assertEq(r.paymentKemCount(ua, 1), 2);
+        // setPaymentRequest: the key record's signature reused, another k, then the request's own
+        bytes memory aK = new bytes(32);
+        aK[31] = 0x09;
+        address token = address(0x70cE);
+        vm.expectRevert(abi.encodeWithSelector(IUARegistry.UAUnauthorized.selector, ua));
+        r.setPaymentRequest(ua, 1, chainUidA, token, 0, 2, 5, aK, s);
+        s.members = _mlSigs(
+            d, keys, UAKinds.PURPOSE_PAYMENT_KEM, UAKinds.paymentRequestDigest(ua, 1, chainUidA, token, 0, 2, 6, aK)
+        );
+        vm.expectRevert(abi.encodeWithSelector(IUARegistry.UAUnauthorized.selector, ua));
+        r.setPaymentRequest(ua, 1, chainUidA, token, 0, 2, 5, aK, s);
+        s.members = _mlSigs(
+            d, keys, UAKinds.PURPOSE_PAYMENT_KEM, UAKinds.paymentRequestDigest(ua, 1, chainUidA, token, 0, 2, 5, aK)
+        );
+        r.setPaymentRequest(ua, 1, chainUidA, token, 0, 2, 5, aK, s);
+        assertEq(r.paymentRequestCount(ua, 1, token), 1);
+    }
+
+    /// Each ML-DSA-65 member of `d` (slot order = `keys` order) signs `digest` under `purpose` as a derived member does:
+    /// `uaMessage(ML, PURPOSE_MEMBER, memberDigest(ua, uaMessage(MSIG, purpose, digest)))` (the stand-in signature).
+    function _mlSigs(bytes memory d, bytes[] memory keys, bytes32 purpose, bytes32 digest)
+        internal
+        pure
+        returns (IUARegistry.MemberSig[] memory ms)
+    {
+        bytes32 ua = UAKinds.uaOf(UAKinds.MSIG, d);
+        bytes32 md = _memberDigest(ua, purpose, digest);
+        ms = new IUARegistry.MemberSig[](keys.length);
+        for (uint256 i; i < keys.length; ++i) {
+            ms[i] = IUARegistry.MemberSig(
+                _indexOf(d, UAKinds.uaOf(ML, keys[i])),
+                new IUARegistry.InnerSig[](0),
+                _sig(keys[i], UAKinds.uaMessage(ML, UAKinds.PURPOSE_MEMBER, md))
+            );
+        }
+        if (ms[0].index > ms[1].index) (ms[0], ms[1]) = (ms[1], ms[0]);
+    }
+
+    /// A classical-dominant `msig` before its members accepted their slots (an empty `pop` at registration): its empty
+    /// `members` and an EOA's signature are both refused (controller call 87; review F-2's refusal control).
     function test_classicalMsig_refused() public {
         Member[] memory m = new Member[](2);
         m[0] = Member(UAKinds.EVM_EOA, _pad(vm.addr(ALICE)), 1);
