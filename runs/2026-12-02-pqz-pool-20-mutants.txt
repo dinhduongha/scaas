@@ -1,5 +1,8 @@
-# 20 mutants at commit 8b93393e1 (name | outcome | test)
+# 20 mutants at commit 3eda7e2c6 (name | outcome | test)
+v-select-c1-ragequit | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ${CAPPED:-scripts/capped} cargo test --manifest-path pqz-core/ffi/Cargo.toml --release --offline -j2 --no-default-features --features pqzl-rust,set-n2304-kmax4096,prove,test-hooks --test pool_vectors proof_rows_follow_selection
+v-skip-cheat-row | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ${CAPPED:-scripts/capped} cargo test --manifest-path pqz-core/ffi/Cargo.toml --release --offline -j2 --no-default-features --features pqzl-rust,set-n2304-kmax4096,prove,test-hooks --test pool_vectors cheats_refused
+v-step1-memo-unfolded | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ${CAPPED:-scripts/capped} cargo test --manifest-path pqz-core/ffi/Cargo.toml --release --offline -j2 --no-default-features --features pqzl-rust,set-n2304-kmax4096,prove,test-hooks --test pool_vectors -- step1_rows proofs_check
 v-proofs-ctx-zero | killed | python3 -I smartcontracts/vectors/pqz/pqz_kat.py --check --pool n2304-kmax4096 --dir "$T/pqz-pool/n2304-kmax4096"; rc=$?; rm -rf "$T"; exit $rc
 v-notes-label-depositno | killed | python3 -I smartcontracts/vectors/pqz/pqz_kat.py --check --pool n2304-kmax4096 --dir "$T/pqz-pool/n2304-kmax4096"; rc=$?; rm -rf "$T"; exit $rc
 v-step1-chainuid-kept | killed | python3 -I smartcontracts/vectors/pqz/pqz_kat.py --check --pool n2304-kmax4096 --dir "$T/pqz-pool/n2304-kmax4096"; rc=$?; rm -rf "$T"; exit $rc
-3 mutants, 3 killed, 0 survived (0 killed elsewhere), 0 not loaded
+6 mutants, 6 killed, 0 survived (0 killed elsewhere), 0 not loaded

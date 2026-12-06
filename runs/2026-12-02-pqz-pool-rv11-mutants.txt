@@ -1,4 +1,4 @@
-# rv11 mutants at commit da1fb15c2 (name | outcome | test)
+# rv11 mutants at commit 3eda7e2c6 (name | outcome | test)
 ck-sponge-any-length | killed | node --test test/pqz-pool.test.js
 ck-word-reduced | killed | node --test test/pqz-pool.test.js
 ck-q-unbounded | killed | node --test test/pqz-pool.test.js

@@ -1,3 +1,3 @@
-# rv15 mutants at commit 49e28546d (name | outcome | test)
+# rv15 mutants at commit 3eda7e2c6 (name | outcome | test)
 rv15-js-backend-back | killed | ${CAPPED:-scripts/capped} pqz-core/ffi/wallet-wasm/run.sh n2304-kmax4096 || { cat pqz-core/ffi/wallet-wasm/target/out/test-n2304-kmax4096.log; exit 1; }
 1 mutants, 1 killed, 0 survived (0 killed elsewhere), 0 not loaded

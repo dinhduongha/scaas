@@ -1,4 +1,4 @@
-# rv11py mutants at commit 0a8278f7d (name | outcome | test)
+# rv11py mutants at commit 3eda7e2c6 (name | outcome | test)
 py-word-reduced | killed | python3 -I pqz-core/params/sets/test_gen_pool_hash.py GenPoolHash.test_hash_inputs_refused
 py-sponge-any-length | killed | python3 -I pqz-core/params/sets/test_gen_pool_hash.py GenPoolHash.test_hash_inputs_refused
 py-expand-count-unbounded | killed | python3 -I pqz-core/params/sets/test_gen_pool_hash.py GenPoolHash.test_hash_inputs_refused

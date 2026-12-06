@@ -1,6 +1,6 @@
-# R1 mutants at commit 2c47f01e1 (name | outcome | test)
+# R1 mutants at commit 3eda7e2c6 (name | outcome | test)
 gen-tag3-sponge | killed | python3 -I pqz-core/params/sets/test_gen_pool_hash.py
 gen-keychain-dom-pi | killed | python3 -I pqz-core/params/sets/test_gen_pool_hash.py
 gen-lineage-old-order | killed | python3 -I pqz-core/params/sets/test_gen_pool_hash.py
-hash-tag-ivk-13 | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G scripts/capped cargo test --manifest-path pqz-core/pqzh/ligero/Cargo.toml --release --offline -j2 --features set-n2304-kmax4096,test-hooks --test pool_hash
+hash-tag-ivk-13 | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ${CAPPED:-scripts/capped} cargo test --manifest-path pqz-core/pqzh/ligero/Cargo.toml --release --offline -j2 --features set-n2304-kmax4096,test-hooks --test pool_hash
 4 mutants, 4 killed, 0 survived (0 killed elsewhere), 0 not loaded

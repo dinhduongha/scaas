@@ -1,4 +1,4 @@
-# rxc34 mutants at commit 2d6185292 (name | outcome | test)
+# rxc34 mutants at commit 3eda7e2c6 (name | outcome | test)
 rx-c3-map-skips-hole | killed | node --test test/pqz-pool.test.js
 rx-c4-js-tag | killed | node --test test/pqz-pool.test.js
 rx-c4-py-tag | killed | python3 -I pqz-core/params/sets/test_gen_pool_hash.py -k test_hash_inputs_refused

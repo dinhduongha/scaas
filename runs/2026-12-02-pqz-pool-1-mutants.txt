@@ -1,4 +1,4 @@
-# 1 mutants at commit d72082676 (name | outcome | test)
+# 1 mutants at commit 2174db87f (name | outcome | test)
 gen-rc-index | killed | python3 -I pqz-core/params/sets/test_gen_pool_hash.py
 gen-skip-irreducible | killed | python3 -I pqz-core/params/sets/test_gen_pool_hash.py
 2 mutants, 2 killed, 0 survived (0 killed elsewhere), 0 not loaded
