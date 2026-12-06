@@ -3407,6 +3407,7 @@ fn payment_kem_record_msig_not_verifiable() {
     assert_eq!(seen, 2);
 }
 
+#[cfg(feature = "pq")] // the ML-DSA-65 verify (verify-only and user-profile builds have no `pq`)
 #[test]
 fn payment_kem_record_mldsa_entry() {
     let v = load("payment_request.json");

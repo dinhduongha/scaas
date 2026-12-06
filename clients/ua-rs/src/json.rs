@@ -694,8 +694,12 @@ mod tests {
         let out = attrs_json(&a);
         assert_eq!(out["paymentKems"][0], *row);
         assert_eq!(out["paymentKems"][0]["version"], json!("0"));
-        let args = json!({ "entry": "register", "kind": g["kind"], "keyData": g["keyData"], "attrs": g["attrs"],
-            "pop": g["pop"], "pqzPop": g["pqzPop"] });
-        assert!(crate::wallet::entries::registry_call("register", &args).is_ok());
+        #[cfg(feature = "wallet")]
+        // the registry call builder is the wallet's (the `json` cell builds without it)
+        {
+            let args = json!({ "entry": "register", "kind": g["kind"], "keyData": g["keyData"], "attrs": g["attrs"],
+                "pop": g["pop"], "pqzPop": g["pqzPop"] });
+            assert!(crate::wallet::entries::registry_call("register", &args).is_ok());
+        }
     }
 }
