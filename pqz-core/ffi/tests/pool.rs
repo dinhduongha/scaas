@@ -71,7 +71,20 @@ mod with_pool {
             }
         };
         assert_eq!(run(&a1, &asp), w, "A1 without its association path");
-        let c0 = honest(PoolName::Withdraw, Z, PoolMatrix::Mds);
+        // Fable R-3: a LINEAGE statement whose change leaf is made from rho' = 0, the value a passed change proved
+        let mut c0 = honest(PoolName::Withdraw, Z, PoolMatrix::Mds);
+        if let (Body::Withdraw(s), Wit::Withdraw(w)) = (&mut c0.stmt.body, &mut c0.wit) {
+            use pqzh_ligero::fq::Fq;
+            use pqzh_ligero::pool::{fixture, hash as h};
+            let (m, pi) = (PoolMatrix::Mds, s.pi.map(Fq));
+            let p2 = h::tcompress(m, h::TAG_PRE, &pi, &w.keys.addr(m), &[Fq::ZERO; 8]);
+            let cl = fixture::leaf(m, &pi, &w.label, fixture::CHANGE, 0, &p2);
+            s.change_leaf = cl.map(|f| f.0);
+            w.change = ChangeWit::Kept {
+                rho2: [Fq::ZERO; 8],
+            };
+        }
+        assert!(run(&c0, &|_| ()).is_ok(), "the control: kept with rho' = 0");
         let passed = |w: &mut Wit| {
             if let Wit::Withdraw(w) = w {
                 w.change = ChangeWit::Passed { a2: w.label };
