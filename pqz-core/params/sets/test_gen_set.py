@@ -37,6 +37,13 @@ def tree(t):
         for f in os.listdir(g.vec_dir(s))
         if f in ("selftest.json", "statement_register.json", "proof_pqzl.json", "proof_pqzh.json")
     }
+    # PQP-51 (L0 review X-2): the code the pool digest row reads its depth, layout tag and transcript label from
+    lig = os.path.join(CORE, "pqzh", "ligero", "src")
+    paths |= {
+        os.path.join(lig, "pool", "hash.rs"),
+        os.path.join(lig, "pool", "rel.rs"),
+        os.path.join(lig, "transcript.rs"),
+    }
     # PQP-51: POOL_SELFTEST's input, each pool set's selftest.json (T21; CI run 47623108083 found it missing here)
     paths |= {g.pool_selftest_file(s) for s in g.sets()}
     # what gen_pool_hash.py --check compares (gen_set.py runs it): the generator's own list of its outputs
@@ -453,6 +460,21 @@ def main():
         lambda t: gen(t, S2, "--check"),
         0,
         rf"gen_pool_hash.py --check: {S2}: every output",
+    )
+    # L0 review X-2: the pool transcript label changed in the Rust code moves the digest row: --check refuses the stale
+    # row (the untouched copy above is its control)
+    case(
+        "pool X-2: the transcript label edited in transcript.rs: gen_set.py --check refuses",
+        lambda t: edit(
+            t,
+            "pqz-core/pqzh/ligero/src/transcript.rs",
+            'Seed::Pool => b"SCAAS-PQZH-POOL-LIGERO-V1"',
+            'Seed::Pool => b"SCAAS-PQZH-POOL-LIGERO-V9"',
+            1,
+        ),
+        lambda t: gen(t, S, "--check"),
+        1,
+        "bump the version",
     )
     print(f"test_gen_set: {'FAIL ' + str(len(BAD)) if BAD else 'ok'}")
     return 1 if BAD else 0

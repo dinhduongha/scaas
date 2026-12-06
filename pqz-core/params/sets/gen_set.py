@@ -188,7 +188,24 @@ def check_ids():
 
 # ---------------------------------------------------------------- the anonymity pool (PQP-51; pqz-pool L0 Task 4)
 # The pool's Fiat-Shamir seed label (core PQP-52), covered by the pool id's digest row (Codex C-3)
-POOL_TRANSCRIPT = "SCAAS-PQZH-POOL-LIGERO-V1"
+# PQP-51 (L0 review X-2): the digest row's depth, layout tag and transcript label are read from the code that uses them,
+# so an edit there moves the row (gen_set.py --check refuses a stale one); each pattern must match exactly once
+POOL_CODE = {
+    "depth": (os.path.join(CORE, "pqzh", "ligero", "src", "pool", "hash.rs"), r"pub const DEPTH: usize = (\d+);"),
+    "layoutTag": (os.path.join(CORE, "pqzh", "ligero", "src", "pool", "rel.rs"), r"B::new\(ell, Layout::(\w+)\)"),
+    "transcript": (os.path.join(CORE, "pqzh", "ligero", "src", "transcript.rs"), r'Seed::Pool => b"([^"]+)"'),
+}
+
+
+def pool_code(key):
+    path, rx = POOL_CODE[key]
+    with open(path) as f:
+        hits = re.findall(rx, f.read())
+    if len(hits) != 1:
+        raise RuntimeError(f"{os.path.relpath(path, REPO)}: the pool {key} found {len(hits)} times, not once")
+    return int(hits[0]) if key == "depth" else hits[0]
+
+
 POOL_MATRICES = ("mds", "p2")
 # PQP-41: (<NAME>, op, the letters that vary); a letter an op does not vary on is 0
 POOL_OPS = (
@@ -295,10 +312,10 @@ def pool_digest_input(name, m):
         "preset": {"radices": rad, "n": n, "k": k, "t": tq, "gen": gen, "nr": nr},
         "matrix": m,
         "hash": {x: h[x] for x in ("LABEL", "RF", "RP", "RC_FULL", "RC_PART", "ME", "MU", "IV")},
-        "depth": 32,
-        "layoutTag": "L3",
+        "depth": pool_code("depth"),
+        "layoutTag": pool_code("layoutTag"),
         "layout": pool_layouts(c["N"]),
-        "transcript": POOL_TRANSCRIPT,
+        "transcript": pool_code("transcript"),
         "pqzh_label": ids(name)["pqzh"][0],
         # the verifier's accept limits (PQP-51's clarification of 2026-12-06, core-l0 F-PQP-3's rule)
         "max_input": limits(name)[1],
