@@ -1211,7 +1211,7 @@ fn mutations(op: u8, st: &[u8], pf: &[u8]) -> Vec<(String, Vec<Edit>)> {
     let fw = if op == 12 { 224 } else { 192 };
     let max = pqz_ffi::pool::max_proof_len(op, st[..32].try_into().unwrap(), &psid).unwrap();
     let e = |s: &str, v: Vec<Edit>| (s.to_string(), v);
-    vec![
+    let mut v = vec![
         e("op byte: the next pool op", vec![Edit::Op(next)]),
         e("op byte: 3", vec![Edit::Op(3)]),
         e(
@@ -1255,7 +1255,41 @@ fn mutations(op: u8, st: &[u8], pf: &[u8]) -> Vec<(String, Vec<Edit>)> {
             vec![Edit::ProofResize(pqz_stmt::MAX_PROOF_PQZH + 1)],
         ),
         e("proof bit flipped", vec![Edit::ProofFlip(pf.len() / 2, 0)]),
-    ]
+    ];
+    // PQP-52's decoder rules, one named row each where the layout carries the field (L0 review Fable V-1, Codex E-15)
+    let (n, f) = pqz_stmt::pool::from_op_tag(op, st[..32].try_into().unwrap()).unwrap();
+    let mut at = 0;
+    let offs: Vec<(&str, usize)> = pqz_stmt::pool::layout(n, f)
+        .iter()
+        .map(|&(name, w)| {
+            at += w;
+            (name, at - w)
+        })
+        .collect();
+    let off = |p: &dyn Fn(&str) -> bool| offs.iter().find(|x| p(x.0)).map(|x| x.1);
+    v.push(e(
+        "the token word's byte 0 = 1",
+        vec![Edit::StmtSet(96, vec![1])],
+    ));
+    if let Some(o) = off(&|x| x == "idx") {
+        v.push(e(
+            "idx = 2^32",
+            vec![Edit::StmtSet(o, (1u64 << 32).to_be_bytes().to_vec())],
+        ));
+    }
+    if let Some(o) = off(&|x| x.starts_with("pk_") || x == "u" || x == "u_l") {
+        v.push(e(
+            "the first coefficient = q",
+            vec![Edit::StmtSet(o, pqz_stmt::Q.to_be_bytes().to_vec())],
+        ));
+    }
+    if let Some(o) = off(&|x| x == "salt") {
+        v.push(e(
+            "the salt's first word = q",
+            vec![Edit::StmtSet(o, pqz_stmt::Q.to_be_bytes().to_vec())],
+        ));
+    }
+    v
 }
 
 /// why the readers refuse `(op, stmt, proof)`: decode_pool's Reject, ProofLength, verify; `ACCEPTED` if they do not

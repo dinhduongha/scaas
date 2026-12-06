@@ -463,11 +463,36 @@ fn negatives_refused() {
         .iter()
         .filter(|r| r.contains("\"proofFile\":"))
         .collect();
-    assert_eq!(
-        rows.len(),
-        16 * positives.len(),
-        "sixteen mutations per positive"
-    );
+    // sixteen mutations per positive, and one named row per decoder rule its layout carries (L0 review Fable V-1,
+    // Codex E-15; PQP-52): the token word's leading bytes, a ragequit's idx, a coefficient, a salt word
+    let want: usize = positives
+        .iter()
+        .map(|p| 16 + decoder_rules(num(p, "op") as u8, &unhex(field(p, "stmt"))).len())
+        .sum();
+    assert_eq!(rows.len(), want, "the mutations per positive");
+    for p in &positives {
+        let (op, st) = (num(p, "op") as u8, unhex(field(p, "stmt")));
+        let tag = format!(
+            "{} {} {}",
+            field(p, "relation"),
+            field(p, "flags"),
+            field(p, "matrix")
+        );
+        for (name, why) in decoder_rules(op, &st) {
+            let r = rows
+                .iter()
+                .find(|r| field(r, "name") == format!("{tag}: {name}"))
+                .unwrap_or_else(|| panic!("{tag}: no row {name:?}"));
+            let (mut op2, mut st2, mut pf) = (op, st.clone(), Vec::new());
+            apply_edits(r, &mut op2, &mut st2, &mut pf);
+            assert_eq!(
+                pqz_stmt::pool::decode_pool(op2, &st2).err(),
+                Some(why),
+                "{tag}: {name}"
+            );
+            assert_eq!(field(r, "reason"), format!("{why:?}"), "{tag}: {name}");
+        }
+    }
     let mut checked = std::collections::BTreeSet::new();
     for r in &rows {
         let key = (field(r, "relation"), field(r, "flags"), field(r, "matrix"));
@@ -506,6 +531,28 @@ fn negatives_refused() {
         );
     }
     assert_eq!(checked.len(), positives.len());
+}
+
+/// PQP-52's decoder rules a pool statement's layout carries, each with the named negative row's name and its reason
+fn decoder_rules(op: u8, st: &[u8]) -> Vec<(&'static str, pqz_stmt::Reject)> {
+    use pqz_stmt::pool::{from_op_tag, layout};
+    use pqz_stmt::Reject;
+    let (n, f) = from_op_tag(op, st[..32].try_into().unwrap()).unwrap();
+    let names: Vec<&str> = layout(n, f).iter().map(|x| x.0).collect();
+    let mut v = vec![("the token word's byte 0 = 1", Reject::Token)];
+    if names.contains(&"idx") {
+        v.push(("idx = 2^32", Reject::Index));
+    }
+    if names
+        .iter()
+        .any(|x| x.starts_with("pk_") || *x == "u" || *x == "u_l")
+    {
+        v.push(("the first coefficient = q", Reject::Coefficient));
+    }
+    if names.contains(&"salt") {
+        v.push(("the salt's first word = q", Reject::NonCanonical));
+    }
+    v
 }
 
 /// a pretty-printed pqz vector row's `"stmt": "<hex>"` (no `0x`), the row `"form": "<form>"`
