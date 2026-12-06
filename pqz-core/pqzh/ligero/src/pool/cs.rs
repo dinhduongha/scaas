@@ -17,6 +17,7 @@ use crate::cs::Comb;
 use crate::fq::{Acc4, Fq, F4};
 use crate::ligero::Circuit;
 use crate::ring::{Poly, D};
+use crate::Wipe;
 
 /// a linear form `sum c_i x_slot_i + k` with its value under the witness
 #[derive(Clone, Debug)]
@@ -84,6 +85,12 @@ impl V {
             k: a * self.k + b * o.k,
             v: a * self.v + b * o.v,
         }
+    }
+}
+
+impl Wipe for V {
+    fn wipe(&mut self) {
+        self.v.wipe();
     }
 }
 
@@ -188,6 +195,23 @@ pub struct B {
     /// false only for a test-hooks cheat witness: a range takes an out-of-range value (its bits wrap, the constraint
     /// fails) instead of panicking
     pub honest: bool,
+}
+
+/// review P-C: the witness rows and the ring forms' values are cleared on every exit (`lib.rs` `Wipe`)
+impl Wipe for B {
+    fn wipe(&mut self) {
+        self.vals.wipe();
+        for r in &mut self.rings {
+            r.x.wipe();
+            r.extra.wipe();
+        }
+    }
+}
+
+impl Drop for B {
+    fn drop(&mut self) {
+        self.wipe();
+    }
 }
 
 impl B {
@@ -629,4 +653,42 @@ pub const fn blen(x: usize) -> usize {
 /// `(bits, off)` of `|x| <= b`: `x + 2^blen(b)` in `blen(b) + 1` bits (the crate's `range`)
 pub const fn range_of(b: usize) -> (usize, i64) {
     (blen(b) + 1, 1 << blen(b))
+}
+
+/// review P-C on the pool (L0 review group 1: Codex C-2, R-2): the builder's witness rows and its ring forms' values
+/// are cleared when it is dropped
+#[cfg(test)]
+mod secret_tests {
+    use super::*;
+
+    #[test]
+    fn builder_wipe_clears_rows_and_ring_values() {
+        let w = Fq(90_017_413);
+        let mut b = B::new(8, Layout::L3);
+        let x = b.free(w);
+        b.bit(Fq::ONE);
+        b.ring_rows(Ring {
+            mat: vec![],
+            kk: 0,
+            x: vec![x.clone()],
+            extra: vec![x],
+            rhs: vec![],
+        });
+        assert!(
+            b.rows().iter().flatten().any(|&v| v == w),
+            "the control: the row holds the value"
+        );
+        b.wipe();
+        assert!(
+            b.rows().iter().flatten().all(|&v| v == Fq::ZERO),
+            "a witness row survived"
+        );
+        assert!(
+            b.rings
+                .iter()
+                .flat_map(|r| r.x.iter().chain(&r.extra))
+                .all(|v| v.v == Fq::ZERO),
+            "a ring form's value survived"
+        );
+    }
 }

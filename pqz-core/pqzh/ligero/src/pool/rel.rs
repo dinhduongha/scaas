@@ -30,6 +30,7 @@ use crate::ring::{centre, Poly, D, N};
 use crate::set::{BETA_2, BETA_E, BETA_S};
 use crate::transcript::Seed;
 use crate::Oom;
+use crate::Wipe;
 
 const M32: u64 = 0xffff_ffff;
 /// op 8, `NOTE-IN`
@@ -77,7 +78,7 @@ fn bump(x: &D8) -> D8 {
 }
 
 /// PQP-11's spend keys: the spend secret `ask`, the nullifier key `nk` and the address's diversifier `d_k`
-#[derive(Clone, Debug)]
+#[derive(Clone)]
 pub struct Keys {
     pub ask: D8,
     pub nk: D8,
@@ -101,7 +102,7 @@ impl Keys {
 
 /// a change (PQP-33): kept (owner `a`; `ρ′` free from a `β = 0` note, `H_8(ρ)` from a `β = 1` note: `rho2` is read
 /// only when free), or passed under `CREATOR` (`a′` free, `ρ′ = H_8(ρ)` under `π + salt`); a `LINEAGE` change is kept
-#[derive(Clone, Debug)]
+#[derive(Clone)]
 pub enum ChangeWit {
     Kept { rho2: D8 },
     Passed { a2: D8 },
@@ -110,7 +111,7 @@ pub enum ChangeWit {
 /// op 9's witness (PQP-40): the spent note `(v, β, label, a, ρ)` at leaf `idx` with its path and the key chain's
 /// `(ask, nk, d_k)` (`β` 0 under `C0`); `asp` the association leaf's index and path (`A1`); the change `(v′, ...)`;
 /// `link` the label's deposit number `n` and `ρ_l` (`L1`); `cw` step A's `(w, ρ_w)`; `out` op 10's hidden payout
-#[derive(Clone, Debug)]
+#[derive(Clone)]
 pub struct WithdrawWit {
     pub keys: Keys,
     pub rho: D8,
@@ -162,7 +163,7 @@ impl WithdrawWit {
 
 /// op 8's witness (core §7.2): the short `(r, e1, e2)`, the digits `d_i` of the deposit's value, `β` (0 under `C0`)
 /// and the precommitment `p`
-#[derive(Clone, Debug)]
+#[derive(Clone)]
 pub struct NoteInWit {
     pub r: Vec<i64>,
     pub e1: Vec<i64>,
@@ -188,7 +189,7 @@ impl NoteInWit {
 
 /// an encryption of the payout digits `δ` (`δ_i < 16`) to the recipient and, under `U1`, the auditor with one short
 /// `(r, e1)` (CTR-PQZ-04's shared randomness; core §7.4, §7.5)
-#[derive(Clone, Debug)]
+#[derive(Clone)]
 pub struct OutWit {
     pub digits: [u64; 16],
     pub r: Vec<i64>,
@@ -211,7 +212,7 @@ impl OutWit {
 }
 
 /// op 11's witness (core §7.5): `ρ_w` and the encryption of `w`'s digits
-#[derive(Clone, Debug)]
+#[derive(Clone)]
 pub struct NoteOutWit {
     pub rho_w: D8,
     pub out: OutWit,
@@ -269,7 +270,7 @@ impl<'a> From<&'a WithdrawHidden> for Spend<'a> {
 }
 
 /// the ragequit's owner: under `C0` the key chain's `(ask, nk, d_k)`, under `C1` the address `a` (no key; §7.6)
-#[derive(Clone, Debug)]
+#[derive(Clone)]
 pub enum Owner {
     Keys(Keys),
     Addr(D8),
@@ -277,7 +278,7 @@ pub enum Owner {
 
 /// op 12's witness (core §7.6): the opening `(v, β, ρ)` and the owner; `out` the hidden payout's encryption of `v`'s
 /// digits (`HID`)
-#[derive(Clone, Debug)]
+#[derive(Clone)]
 pub struct RagequitWit {
     pub v: u64,
     pub beta: u64,
@@ -311,7 +312,7 @@ impl RagequitWit {
 }
 
 /// op 14's witness (core §7.8): the digits of `n` (`d_8 … d_15 = 0`), `ρ_l` and the link ciphertext's `(r, e1, e2)`
-#[derive(Clone, Debug)]
+#[derive(Clone)]
 pub struct LinkWit {
     pub digits: [u64; 16],
     pub rho_l: D8,
@@ -335,7 +336,7 @@ impl LinkWit {
 
 /// a pool relation's witness (a plain value: the paths make the withdraw's the largest)
 #[allow(clippy::large_enum_variant)]
-#[derive(Clone, Debug)]
+#[derive(Clone)]
 pub enum Wit {
     Withdraw(WithdrawWit),
     NoteIn(NoteInWit),
@@ -343,6 +344,187 @@ pub enum Wit {
     Ragequit(RagequitWit),
     Link(LinkWit),
 }
+
+// ---- review P-C on the pool witness (L0 review group 1) ----
+
+impl Wipe for Keys {
+    fn wipe(&mut self) {
+        let Keys { ask, nk, d_k } = self;
+        ask.wipe();
+        nk.wipe();
+        d_k.wipe();
+    }
+}
+
+impl Wipe for ChangeWit {
+    fn wipe(&mut self) {
+        match self {
+            ChangeWit::Kept { rho2 } => rho2.wipe(),
+            ChangeWit::Passed { a2 } => a2.wipe(),
+        }
+    }
+}
+
+impl Wipe for WithdrawWit {
+    fn wipe(&mut self) {
+        let WithdrawWit {
+            keys,
+            rho,
+            v,
+            beta,
+            label,
+            idx,
+            path,
+            asp,
+            change_v,
+            change,
+            link,
+            cw,
+            out,
+        } = self;
+        keys.wipe();
+        rho.wipe();
+        v.wipe();
+        beta.wipe();
+        label.wipe();
+        idx.wipe();
+        path.wipe();
+        asp.wipe();
+        change_v.wipe();
+        change.wipe();
+        link.wipe();
+        cw.wipe();
+        out.wipe();
+    }
+}
+
+impl Wipe for NoteInWit {
+    fn wipe(&mut self) {
+        let NoteInWit {
+            r,
+            e1,
+            e2,
+            digits,
+            beta,
+            p,
+        } = self;
+        r.wipe();
+        e1.wipe();
+        e2.wipe();
+        digits.wipe();
+        beta.wipe();
+        p.wipe();
+    }
+}
+
+impl Wipe for OutWit {
+    fn wipe(&mut self) {
+        let OutWit {
+            digits,
+            r,
+            e1,
+            e2_r,
+            e2_a,
+        } = self;
+        digits.wipe();
+        r.wipe();
+        e1.wipe();
+        e2_r.wipe();
+        e2_a.wipe();
+    }
+}
+
+impl Wipe for NoteOutWit {
+    fn wipe(&mut self) {
+        let NoteOutWit { rho_w, out } = self;
+        rho_w.wipe();
+        out.wipe();
+    }
+}
+
+impl Wipe for Owner {
+    fn wipe(&mut self) {
+        match self {
+            Owner::Keys(k) => k.wipe(),
+            Owner::Addr(a) => a.wipe(),
+        }
+    }
+}
+
+impl Wipe for RagequitWit {
+    fn wipe(&mut self) {
+        let RagequitWit {
+            v,
+            beta,
+            rho,
+            owner,
+            out,
+        } = self;
+        v.wipe();
+        beta.wipe();
+        rho.wipe();
+        owner.wipe();
+        out.wipe();
+    }
+}
+
+impl Wipe for LinkWit {
+    fn wipe(&mut self) {
+        let LinkWit {
+            digits,
+            rho_l,
+            r,
+            e1,
+            e2,
+        } = self;
+        digits.wipe();
+        rho_l.wipe();
+        r.wipe();
+        e1.wipe();
+        e2.wipe();
+    }
+}
+
+impl Wipe for Wit {
+    fn wipe(&mut self) {
+        match self {
+            Wit::Withdraw(w) => w.wipe(),
+            Wit::NoteIn(w) => w.wipe(),
+            Wit::NoteOut(w) => w.wipe(),
+            Wit::Ragequit(w) => w.wipe(),
+            Wit::Link(w) => w.wipe(),
+        }
+    }
+}
+
+/// every witness type wipes itself when dropped and prints only its type's name (review P-C, PQP-11: `ask`, `nk`, the
+/// openings and the encryption's randomness never leave through `Drop` or `Debug`)
+macro_rules! secret {
+    ($($t:ident),*) => {$(
+        impl Drop for $t {
+            fn drop(&mut self) {
+                self.wipe();
+            }
+        }
+        impl std::fmt::Debug for $t {
+            fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                f.write_str(concat!(stringify!($t), "(..)"))
+            }
+        }
+    )*};
+}
+secret!(
+    Keys,
+    ChangeWit,
+    WithdrawWit,
+    NoteInWit,
+    OutWit,
+    NoteOutWit,
+    Owner,
+    RagequitWit,
+    LinkWit,
+    Wit
+);
 
 /// a statement's polynomial vector (canonical words, `D` per polynomial, the last padded with zeros) as centred
 /// coefficients
@@ -1006,4 +1188,187 @@ fn prove_hooked(
     let c = b.circuit();
     let pf = prove_rows(&c, Seed::Pool, op, stmt, b.rows(), rnd, p, false);
     pf
+}
+
+/// review P-C on the pool (L0 review group 1: Codex C-2, C-3, R-1, R-2, E-4; Fable R-1): a witness never prints its
+/// secrets and clears every word when wiped (its `Drop`)
+#[cfg(test)]
+mod secret_tests {
+    use super::*;
+
+    /// a word no field of the shape prints by chance
+    const W: u64 = 90_017_413;
+    const F8: D8 = [Fq(W); 8];
+
+    fn keys() -> Keys {
+        Keys {
+            ask: F8,
+            nk: F8,
+            d_k: F8,
+        }
+    }
+    fn out() -> OutWit {
+        OutWit {
+            digits: [W; 16],
+            r: vec![W as i64; 4],
+            e1: vec![W as i64; 4],
+            e2_r: vec![W as i64; 4],
+            e2_a: Some(vec![W as i64; 4]),
+        }
+    }
+    fn wits() -> Vec<Wit> {
+        vec![
+            Wit::Withdraw(WithdrawWit {
+                keys: keys(),
+                rho: F8,
+                v: W,
+                beta: W,
+                label: F8,
+                idx: W as u32,
+                path: [F8; DEPTH],
+                asp: Some((W as u32, [F8; DEPTH])),
+                change_v: W,
+                change: ChangeWit::Passed { a2: F8 },
+                link: Some((W as u32, F8)),
+                cw: Some((W, F8)),
+                out: Some(out()),
+            }),
+            Wit::Withdraw(WithdrawWit {
+                keys: keys(),
+                rho: F8,
+                v: W,
+                beta: W,
+                label: F8,
+                idx: W as u32,
+                path: [F8; DEPTH],
+                asp: None,
+                change_v: W,
+                change: ChangeWit::Kept { rho2: F8 },
+                link: None,
+                cw: None,
+                out: None,
+            }),
+            Wit::NoteIn(NoteInWit {
+                r: vec![W as i64; 4],
+                e1: vec![W as i64; 4],
+                e2: vec![W as i64; 4],
+                digits: [W; 16],
+                beta: W,
+                p: F8,
+            }),
+            Wit::NoteOut(NoteOutWit {
+                rho_w: F8,
+                out: out(),
+            }),
+            Wit::Ragequit(RagequitWit {
+                v: W,
+                beta: W,
+                rho: F8,
+                owner: Owner::Keys(keys()),
+                out: Some(out()),
+            }),
+            Wit::Ragequit(RagequitWit {
+                v: W,
+                beta: W,
+                rho: F8,
+                owner: Owner::Addr(F8),
+                out: None,
+            }),
+            Wit::Link(LinkWit {
+                digits: [W; 16],
+                rho_l: F8,
+                r: vec![W as i64; 4],
+                e1: vec![W as i64; 4],
+                e2: vec![W as i64; 4],
+            }),
+        ]
+    }
+
+    /// every word of a witness (the test's own walk: the count is the positive control)
+    fn words(w: &Wit) -> Vec<u64> {
+        let d = |x: &D8| x.iter().map(|f| f.0).collect::<Vec<_>>();
+        let i = |x: &[i64]| x.iter().map(|&y| y as u64).collect::<Vec<_>>();
+        let k = |x: &Keys| [d(&x.ask), d(&x.nk), d(&x.d_k)].concat();
+        let o = |x: &OutWit| {
+            let a = x.e2_a.as_deref().map(i).unwrap_or_default();
+            [x.digits.to_vec(), i(&x.r), i(&x.e1), i(&x.e2_r), a].concat()
+        };
+        match w {
+            Wit::Withdraw(x) => [
+                k(&x.keys),
+                d(&x.rho),
+                vec![x.v, x.beta, x.idx as u64, x.change_v],
+                d(&x.label),
+                x.path.iter().flat_map(d).collect(),
+                x.asp
+                    .iter()
+                    .flat_map(|(n, p)| [vec![*n as u64], p.iter().flat_map(d).collect()].concat())
+                    .collect(),
+                match &x.change {
+                    ChangeWit::Kept { rho2 } => d(rho2),
+                    ChangeWit::Passed { a2 } => d(a2),
+                },
+                x.link
+                    .iter()
+                    .flat_map(|(n, r)| [vec![*n as u64], d(r)].concat())
+                    .collect(),
+                x.cw.iter()
+                    .flat_map(|(n, r)| [vec![*n], d(r)].concat())
+                    .collect(),
+                x.out.iter().flat_map(o).collect(),
+            ]
+            .concat(),
+            Wit::NoteIn(x) => [
+                i(&x.r),
+                i(&x.e1),
+                i(&x.e2),
+                x.digits.to_vec(),
+                vec![x.beta],
+                d(&x.p),
+            ]
+            .concat(),
+            Wit::NoteOut(x) => [d(&x.rho_w), o(&x.out)].concat(),
+            Wit::Ragequit(x) => [
+                vec![x.v, x.beta],
+                d(&x.rho),
+                match &x.owner {
+                    Owner::Keys(y) => k(y),
+                    Owner::Addr(a) => d(a),
+                },
+                x.out.iter().flat_map(o).collect(),
+            ]
+            .concat(),
+            Wit::Link(x) => [x.digits.to_vec(), d(&x.rho_l), i(&x.r), i(&x.e1), i(&x.e2)].concat(),
+        }
+    }
+
+    #[test]
+    fn witness_debug_prints_no_secret() {
+        let s = format!("{:?}", keys());
+        assert!(!s.contains(&W.to_string()), "Keys printed a secret: {s}");
+        for w in wits() {
+            let s = format!("{w:?}");
+            assert!(
+                !s.contains(&W.to_string()),
+                "a witness printed a secret: {s}"
+            );
+        }
+    }
+
+    #[test]
+    fn witness_wipe_clears_every_word() {
+        for mut w in wits() {
+            let n = words(&w).len();
+            assert!(
+                words(&w).iter().all(|&x| x == W),
+                "the fixture's words are W"
+            );
+            w.wipe();
+            assert_eq!(words(&w).len(), n, "the shape kept");
+            assert!(
+                words(&w).iter().all(|&x| x == 0),
+                "a word survived the wipe"
+            );
+        }
+    }
 }

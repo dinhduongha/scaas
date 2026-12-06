@@ -59,6 +59,10 @@ pub(crate) fn try_vec<T>(n: usize) -> Result<Vec<T>, Oom> {
 /// forbidden here, and `zeroize` would be a third dependency, D11), so the compiler is not bound to keep the stores,
 /// and copies it or the allocator made (by-value arguments such as `rnd32`, moves, register spills, stack temporaries, a
 /// Vec's old buffer after a reallocation, the sha3 hasher state before `finalize_xof`) are never cleared.
+/// The pool prover (L0 review group 1) the same: its witness structs (`pool::rel::Wit` and the types in it), the
+/// builder's rows and its ring forms' values (`pool::cs::B`) wipe themselves when dropped; the values the gadgets'
+/// linear forms carry between them (`pool::cs::V::v`), the hash states, digits and coefficients its arithmetic computes
+/// on the way are such temporaries, never cleared.
 pub(crate) trait Wipe {
     fn wipe(&mut self);
 }
@@ -72,7 +76,7 @@ macro_rules! wipe_leaf {
         }
     )*};
 }
-wipe_leaf!(u8, i64, i128, u128, fq::Fq, fq::F4, fq::Acc4);
+wipe_leaf!(u8, u32, u64, i64, i128, u128, fq::Fq, fq::F4, fq::Acc4);
 
 impl<T: Wipe> Wipe for Vec<T> {
     fn wipe(&mut self) {
@@ -85,6 +89,21 @@ impl<T: Wipe, const N: usize> Wipe for [T; N] {
     fn wipe(&mut self) {
         self.iter_mut().for_each(T::wipe);
         std::hint::black_box(&*self);
+    }
+}
+
+impl<T: Wipe> Wipe for Option<T> {
+    fn wipe(&mut self) {
+        if let Some(x) = self {
+            x.wipe();
+        }
+    }
+}
+
+impl<A: Wipe, B: Wipe> Wipe for (A, B) {
+    fn wipe(&mut self) {
+        self.0.wipe();
+        self.1.wipe();
     }
 }
 
