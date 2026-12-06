@@ -3,11 +3,12 @@
 //! witness of the statement's shape, the prover's with its witness, the same rows and constraints either way (a
 //! witness value never changes the circuit's shape). Q1's prover ([`prove`]), Q2's verifier ([`verify`]) and Q3's
 //! deterministic test-hooks prover ([`prove_cheat`]) with its cheat hooks (`hooks.rs`). Op 9 (`WITHDRAW`,
-//! `WITHDRAW-COMMIT`) under `LINEAGE` (`C0`) and `CREATOR` (`C1`, PQP-33) with association (`A1`) and link (`L1`).
-//! UNAUDITED.
+//! `WITHDRAW-COMMIT`) under `LINEAGE` (`C0`) and `CREATOR` (`C1`, PQP-33) with association (`A1`) and link (`L1`);
+//! op 8 (`NOTE-IN`, `R_NOTE_IN`) under `C0` and `C1`. UNAUDITED.
 
 use pqz_stmt::pool::{
-    decode_pool, Amount, Body, PoolStmt, Withdraw, PQZH_POOL_ID_MDS, PQZH_POOL_ID_P2,
+    decode_pool, from_op_tag, Amount, Body, NoteIn, PoolStmt, Withdraw, PQZH_POOL_ID_MDS,
+    PQZH_POOL_ID_P2,
 };
 use pqz_stmt::Word;
 
@@ -17,14 +18,19 @@ use super::gadgets::{
     conserve, eq8, eq_pub8, frees8, idx_bits, konst6, leaf, limb, nf_lineage, path32, precommit,
     sponge, tcompress,
 };
+use super::gadgets::{digits16, enc_leg, enc_u};
 use super::hash::{self as h, Dom, PoolMatrix, D8, DEPTH};
 use super::hash::{TAG_ADDR, TAG_ASP, TAG_CW, TAG_IVK, TAG_LABEL, TAG_LINK, TAG_PRE, TAG_SPEND};
-use super::hash::{TAG_PAD, TAG_RHO_NEXT};
+use super::hash::{TAG_COMMIT, TAG_PAD, TAG_RHO_NEXT};
 use crate::fq::Fq;
 use crate::ligero::{prove_rows, verify_circuit, Params};
+use crate::ring::{centre, Poly, D, N};
+use crate::set::{BETA_E, BETA_S};
 use crate::transcript::Seed;
 
 const M32: u64 = 0xffff_ffff;
+/// op 8, `NOTE-IN`
+const OP_NOTE_IN: u8 = 8;
 
 /// the token's matrix from the statement's pool id (PQP-51)
 pub fn matrix(psid: &Word) -> Option<PoolMatrix> {
@@ -144,10 +150,85 @@ impl WithdrawWit {
     }
 }
 
-/// a pool relation's witness
+/// op 8's witness (core §7.2): the short `(r, e1, e2)`, the digits `d_i` of the deposit's value, `β` (0 under `C0`)
+/// and the precommitment `p`
+#[derive(Clone, Debug)]
+pub struct NoteInWit {
+    pub r: Vec<i64>,
+    pub e1: Vec<i64>,
+    pub e2: Vec<i64>,
+    pub digits: [u64; 16],
+    pub beta: u64,
+    pub p: D8,
+}
+
+impl NoteInWit {
+    /// zeros of the statement's shape (the verifier's circuit)
+    pub fn zero() -> NoteInWit {
+        NoteInWit {
+            r: vec![0; N],
+            e1: vec![0; N],
+            e2: vec![0; 16],
+            digits: [0; 16],
+            beta: 0,
+            p: Z8,
+        }
+    }
+}
+
+/// a pool relation's witness (a plain value: the paths make the withdraw's the largest)
+#[allow(clippy::large_enum_variant)]
 #[derive(Clone, Debug)]
 pub enum Wit {
     Withdraw(WithdrawWit),
+    NoteIn(NoteInWit),
+}
+
+/// a statement's polynomial vector (canonical words, `D` per polynomial, the last padded with zeros) as centred
+/// coefficients
+fn polys_of(x: &[u64]) -> Vec<Poly> {
+    x.chunks(D)
+        .map(|c| {
+            let mut p = [0i64; D];
+            for (i, &w) in c.iter().enumerate() {
+                p[i] = centre(w);
+            }
+            p
+        })
+        .collect()
+}
+
+/// op 8 (core §7.2): `(r, e1)` at op 1's bounds `BETA_S`, `BETA_E` (layout L3) with `u = Aᵀr + e1`, the digits `d_i <
+/// 16` of `v = Σ d_i 16^i` (two limbs) in the sink credit `v_t = pk_poolᵀ r + e2 + Δ·d` (`e2` at `BETA_2`), `β` the
+/// constant 0 under `C0`, a boolean under `C1`, `c = C_11(p, (β, 0^7); π)` and `cm = H_1(v_lo, v_hi, β, label, p; π)`
+fn note_in(b: &mut B, m: PoolMatrix, c1: bool, s: &NoteIn, n: &NoteInWit) {
+    let pi = konst6(&dom(&s.pi));
+    let pk = polys_of(&s.pk_pool);
+    let vt = polys_of(&s.v_t)[0];
+    let rv = b.long(&n.r, BETA_S);
+    let e1v = b.long(&n.e1, BETA_E);
+    enc_u(b, &polys_of(&s.u), &rv, e1v);
+    let dg: [V; 16] = std::array::from_fn(|i| b.free(Fq(n.digits[i])));
+    let l = digits16(b, &dg);
+    enc_leg(b, &pk, &vt, &rv, &n.e2, &dg);
+    let beta = if c1 {
+        b.bit(Fq(n.beta))
+    } else {
+        V::konst(Fq::ZERO)
+    };
+    let pv = frees8(b, &n.p);
+    let bw: [V; 8] = std::array::from_fn(|i| {
+        if i == 0 {
+            beta.clone()
+        } else {
+            V::konst(Fq::ZERO)
+        }
+    });
+    let c = tcompress(b, m, TAG_COMMIT, &pi, &pv, &bw);
+    eq_pub8(b, &c, &d8(&s.c));
+    let label = d8(&s.label).map(V::konst);
+    let cm = leaf(b, m, &pi, &l, &beta, &label, &pv);
+    eq_pub8(b, &cm, &d8(&s.cm));
 }
 
 /// the values of `x`'s eight slots
@@ -402,9 +483,13 @@ fn build_with(s: &PoolStmt, w: Option<&Wit>, ell: usize, honest: bool) -> Option
     let m = matrix(&s.header.psid)?;
     let mut b = B::new(ell, Layout::L3);
     b.honest = honest;
+    // the C flag of a shape that does not carry it (op 8: the opTag alone)
+    let c1 = from_op_tag(OP_NOTE_IN, &s.header.op_tag).is_some_and(|(_, f)| f.c);
     match (&s.body, w) {
         (Body::Withdraw(x), Some(Wit::Withdraw(w))) => withdraw(&mut b, m, x, w),
         (Body::Withdraw(x), None) => withdraw(&mut b, m, x, &WithdrawWit::zero(x)),
+        (Body::NoteIn(x), Some(Wit::NoteIn(w))) => note_in(&mut b, m, c1, x, w),
+        (Body::NoteIn(x), None) => note_in(&mut b, m, c1, x, &NoteInWit::zero()),
         _ => return None,
     }
     Some(b)

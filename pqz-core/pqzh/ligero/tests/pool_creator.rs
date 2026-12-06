@@ -18,7 +18,7 @@ use pqzh_ligero::Params;
 const OP: u8 = 9;
 const M32: u64 = 0xffff_ffff;
 const M: PoolMatrix = PoolMatrix::Mds;
-const SALT: [u64; 2] = [0x0123_4567_89, 0x0fed_cba9_87]; // each word < q at every set (q >= 2^42 - 215)
+const SALT: [u64; 2] = [0x01_2345_6789, 0x0f_edcb_a987]; // each word < q at every set (q >= 2^42 - 215)
 const IDX: u32 = 0x0123_4567;
 const V_NOTE: u64 = 1_000_000_007_123;
 const AMOUNT: u64 = 400_000_000_000;

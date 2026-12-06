@@ -49,6 +49,8 @@ pub enum Cheat {
     H8BarePi,
     /// the memo pad over the nullifier of the next index (read by mutant `c-pad-free-nf`'s free wire)
     PadNf,
+    /// op 8 (Task 12): the leaf's value one more than the digits' (read by mutant `ni-drop-cm-digits`'s free limbs)
+    CmValue,
 }
 
 thread_local! {

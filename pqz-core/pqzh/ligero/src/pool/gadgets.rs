@@ -259,6 +259,11 @@ pub fn digits16(b: &mut B, dg: &[V; 16]) -> [V; 2] {
     for d in dg {
         b.range(d, 4);
     }
+    digit_limbs(dg)
+}
+
+/// [`digits16`]'s two limbs without the digits' ranges (a caller that ranges them itself)
+pub fn digit_limbs(dg: &[V; 16]) -> [V; 2] {
     let lim = |s: &[V]| {
         sum(&s
             .iter()
@@ -278,17 +283,23 @@ fn rhs(p: &Poly, kk: usize) -> Vec<Fq> {
 pub fn enc_short(b: &mut B, u: &[Poly], r: &[i64], e1: &[i64]) -> Vec<V> {
     let rv = b.long(r, BETA_S);
     let e1 = b.long(e1, BETA_E);
+    enc_u(b, u, &rv, e1);
+    rv
+}
+
+/// [`enc_short`]'s rows `u = A^T r + e1` over `r`'s and `e1`'s slots, placed by the caller (a relation places them at
+/// op 1's bounds itself, so each range is its own call site's)
+pub fn enc_u(b: &mut B, u: &[Poly], rv: &[V], e1: Vec<V>) {
     let a = a_matrix();
     b.ring_rows(super::cs::Ring {
         mat: (0..K)
             .map(|i| (0..K).map(|j| a[j * K + i]).collect())
             .collect(),
         kk: D,
-        x: rv.clone(),
+        x: rv.to_vec(),
         extra: e1,
         rhs: u.iter().flat_map(|p| rhs(p, D)).collect(),
     });
-    rv
 }
 
 /// one leg `v = pk^T r + e2 + Δ δ` (16 coefficients) over `enc_short`'s `r`, `e2` at op 1's bound `BETA_2`
