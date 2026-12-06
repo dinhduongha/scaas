@@ -347,7 +347,8 @@ new `job` index for a metric; a restart drops ≤ one finality window of samples
 Task 25c, [CTR-UA-75](../contracts/accounts.md#CTR-UA-75)).** Every EVM registration job (`register`, `registerMsig`,
 `registerWebAuthn`, `registerMuSig2`, `registerFrost`, `registerBlsMulti`) carries `args.attrs.paymentKems`, `[]` when the
 UA registers no payment KEM entry; a job on the old shape is `BAD_PAYLOAD: args.attrs.paymentKems: missing` (zero sends),
-and more than 256 entries are refused before simulation. The six selectors and `UARegistered`'s topic 0 moved with the
+and more than 256 entries are refused before simulation (the node's bound on the list; the registry takes one entry
+per listed family and checks the rest; the field's rule is [job-api.md's registry row](job-api.md#named-entries)). The six selectors and `UARegistered`'s topic 0 moved with the
 registry release ([NODE-GW-03](gateway.md#NODE-GW-03)): a client or indexer on the old ABI sends to no entry and sees no
 registration. Soroban registration jobs are unchanged. The sponsored registration blob (`v: 1`) is unchanged; the SDK
 adds the empty list when it builds the call from a blob.

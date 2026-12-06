@@ -538,6 +538,10 @@ L3 and L4), not this rule.
   `UAPaymentKemRecord{ua, family, version, scheme, kemPkHash}` under the portable domain (`UAUnauthorized`); stores
   `kemPk ‖ sig` by `SSTORE2.writeChunks`, the hash and the version in publication order; `UAPaymentKemSet`. Views
   `paymentKemAt`, `paymentKemCount`, `paymentKemVersions` (`n ≤ 100`), `paymentKemLatest` (the last published).
+  Anyone may land a genuine record, and the record names no chain and no order, so a version the holder signed for
+  another chain, or one a relayer kept back, can be landed here by anyone at any time: `paymentKemLatest` and the
+  list's order say what landed last on this chain, never which version the holder wants used. A payer takes the
+  version from the payment request, which names it (`kemVersion`).
 - **Published payment requests:** `setPaymentRequest(ua, family, chainUid, token, seq, kemVersion, k, aK, sig)`
   (`0x55904983`): checks in order the holder, the family, `chainUid` this chain's (`UAPaymentRequestChain`), `token`
   non-zero (`UAPaymentRequestToken`), `kemVersion` published (`UAPaymentRequestVersion`), `aK` 32 B (family 1) or 64 B
@@ -555,7 +559,11 @@ L3 and L4), not this rule.
   events; the registration blob (`v: 1`) omits the field. The field moved the six registration selectors (the table
   below) and `UARegistered`'s topic 0 (`0x32628882…c2bd` → `0x4ec00da2…02da`). A reader decodes `registrationOf` with
   the list as an empty `bytes32[]` (`IUARegistrationRead`: the same ABI words; solc's legacy memory decoder of the full
-  list is stack-too-deep).
+  list is stack-too-deep). **Stated limit:** the constructor's line check (`_probe`) does not refuse a predecessor of a
+  release before this one: `registrationOf` kept its selector, and such a predecessor answers `attrs` with four
+  members, which this release's readers decode wrongly (a revert in most cases, so the key writes that read a UA that
+  generation holds fail closed; nothing is forged). Moot while every chain is reset to this release (ZAP-54: a
+  registry of an earlier release is no target of this one); to be settled before SCaaS mainnet.
 
 <a id="CTR-UA-34"></a>**CTR-UA-34** — **Relayer-checked mode: where a chain cannot verify a part, a listed relayer checks it off chain, the record says so, and nothing it marks ever authorises** (owner rulings P10 and P11 of 2026-10-29, UA-8 spec P11 rules 1 to 6; the Soroban form is controller calls, owner may override; [decisions.md](../decisions.md)). Soroban is the first family to run it ([NET-SOR-27](../networks/soroban.md#NET-SOR-27)); **EVM does not**, every part it stores is verified on chain, so `checked` there is derived ([CTR-UA-31](#CTR-UA-31)). Status: **BUILT** on Soroban (ua-portable-soroban B4, B6, B7b), not yet on a network (B10); every other family: SPECIFIED, in its own UA round.
 
@@ -590,8 +598,8 @@ arguments (`IUARegistry`, [§1.8](#registry); client builders [CLI-SGN-41](../cl
 | `registerFrost` | `0x58c49db0` | `(uint16 kind, FrostKey key, UAAttrs attrs, bytes pop, bytes pqzPop)`, kind `0x0111` or `0x0113` |
 | `registerBlsMulti` | `0x8af5d800` | `(BlsMultiKey key, UAAttrs attrs, bytes pop, bytes pqzPop)` |
 | `setKemKey` | `0x6a3318f9` | `(bytes32 ua, uint64 version, KemKey kem, UASig sig)` |
-| `setPqzKey` | `0x0052c1b5` | `(bytes32 ua, bytes pqzKey, bytes32 pqzPopHash, UASig sig)` |
-| `storePqzPop` | `0x7fac161a` | `(bytes32 ua, bytes pqzPop)` |
+| `setPqzKey` | `0xbd97b6a1` | `(bytes32 ua, uint64 version, bytes pqzKey, bytes32 pqzPopHash, UASig sig)` |
+| `storePqzPop` | `0x9f7be2a3` | `(bytes32 ua, uint64 version, bytes pqzPop)` |
 | `acceptMembership` | `0x2c1ac986` | `(bytes32 ua, MemberSig memberSig)`: one slot of an `msig`, [CTR-UA-37](#CTR-UA-37) |
 | `updateMsig` | `0x533f2d73` | `(bytes32 ua, uint64 version, MsigStructure structure, uint256 enabled, uint64 validUntilBlock, MemberSig[] sigs, bytes32 chainUid_)`: an `msig`'s members on this registry, [CTR-UA-44](#CTR-UA-44) |
 
