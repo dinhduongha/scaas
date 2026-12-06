@@ -622,7 +622,9 @@ impl R<'_> {
 /// The canonical decoder (PQP-52; review P-6): bounded by length, no recursion; the header first, then the
 /// `(op, opTag)` pair, the id, the exact length, then every word in order: a field word or coefficient `< q`, the
 /// `token` word's 12 leading zero bytes, `idx < 2^32`; `amount`, `fee`, `feeB`, `feeL` are `be8` (below `2^64` by
-/// width); the ragequit's `depositor` and the header's `chainId`, `chainUid`, `ctx` taken as is.
+/// width); the ragequit's `depositor` and the header's `chainId`, `chainUid`, `ctx` taken as is. It does not tie the
+/// body's `π` to the header's `chainUid` and `token` (`π = pool_dom(chainUid, token)`, PQP-5): that is the caller's duty,
+/// the contract's reading its own pool, and any off-chain verifier's that takes `π` from elsewhere (L0 review Fable C-3).
 pub fn decode_pool(op: u8, b: &[u8]) -> Result<PoolStmt, Reject> {
     if b.len() < HEADER {
         return Err(Reject::Length);

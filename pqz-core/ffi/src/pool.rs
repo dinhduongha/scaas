@@ -35,7 +35,8 @@ pub fn rows() -> Vec<PoolRow> {
 pub use pqzh_ligero::pool::rel::Wit;
 
 /// The pool verify: `Ok(true)` only for a canonical pool statement of op `op` (8-12, 14) whose proof Q2's verifier
-/// accepts within the relation's `max_proof_len`
+/// accepts within the relation's `max_proof_len`. The statement's `π` is not checked against its `chainUid` and `token`
+/// (PQP-5's `pool_dom`): a caller that does not take `π` from the pool itself checks it (L0 review Fable C-3).
 #[cfg(feature = "pqzh")]
 pub fn verify(op: u8, stmt: &[u8], proof: &[u8]) -> Result<bool, NodeFault> {
     pqzh_ligero::pool::rel::try_verify(op, stmt, proof, &crate::pqzh::PARAMS).map_err(|_| NodeFault)
