@@ -8,9 +8,14 @@ A path no component test reads starts no component job, only `docs`: Markdown an
 directory (evidence logs, one-off scripts, probe data: the owner's machine runs them, CI does not). A `runs/` file a test
 does read is named in RUNS_READ with the jobs that read it.
 
+A vector subdirectory whose readers are known (VECTORS_READ) starts exactly those jobs; every other one keeps the wide
+rule (every family, and every job that reads `smartcontracts/vectors/` or `smartcontracts/`).
+
 A group is forced on, whatever the paths, by a pull-request label `ci-full-<group>` / `ci-full` (env LABELS, a JSON list)
-or by a manual run (workflow_dispatch, env FULL = the chosen `ci-full-<group>` / `ci-full`); a manual run has no diff,
-so it runs only that group plus `docs`.
+or by a manual run (workflow_dispatch, env FULL = the chosen `ci-full-<group>` / `ci-full`); such a manual run has no
+diff, so it runs only that group plus `docs`. A manual run with FULL = `auto` diffs the branch from the merge base of
+env DISPATCH_BASE (default `origin/dev`, fetched from origin if absent) and HEAD and selects as a pull request would; a
+base that does not resolve runs every job.
 """
 
 import json
@@ -190,15 +195,48 @@ GROUPS = {
 }
 
 
-def changed():
-    """The pull request's paths, or None: run everything."""
-    if os.environ.get("EVENT") != "pull_request" or not os.environ.get("BASE"):
-        return None
-    r = subprocess.run(["git", "diff", "--name-only", os.environ["BASE"], "HEAD"], capture_output=True, text=True)
+def diff_paths(base, cwd=None):
+    """The paths changed from `base` to HEAD, or None (run everything): a failed diff or a change under .github/. A moved
+    file counts at both paths (--no-renames: with rename detection `--name-only` names only the new one)."""
+    cmd = ["git", "diff", "--no-renames", "--name-only", base, "HEAD"]
+    r = subprocess.run(cmd, check=False, capture_output=True, text=True, cwd=cwd)
     if r.returncode != 0:
         return None
     paths = [p for p in r.stdout.splitlines() if p]
     return None if any(p.startswith(".github/") for p in paths) else paths
+
+
+def changed():
+    """The pull request's paths, or None: run everything."""
+    if os.environ.get("EVENT") != "pull_request" or not os.environ.get("BASE"):
+        return None
+    return diff_paths(os.environ["BASE"])
+
+
+def merge_base(ref, cwd=None):
+    """`git merge-base ref HEAD`; an `origin/<branch>` not here is fetched once; None if it does not resolve."""
+    if not ref or ref.startswith("-"):
+        return None
+    for fetch in (False, True):
+        if fetch:
+            if not ref.startswith("origin/"):
+                return None
+            b = ref[len("origin/") :]
+            spec = f"+refs/heads/{b}:refs/remotes/origin/{b}"
+            subprocess.run(
+                ["git", "fetch", "--quiet", "--no-tags", "origin", spec], check=False, capture_output=True, cwd=cwd
+            )
+        r = subprocess.run(["git", "merge-base", ref, "HEAD"], check=False, capture_output=True, text=True, cwd=cwd)
+        if r.returncode == 0:
+            return r.stdout.strip()
+    return None
+
+
+def auto_paths(ref, cwd=None):
+    """A manual run with FULL = auto: the paths from merge-base(ref, HEAD) to HEAD (as a pull request on ref would
+    see them), or None: run everything."""
+    mb = merge_base(ref, cwd)
+    return None if mb is None else diff_paths(mb, cwd)
 
 
 # the runs/ files a CI test reads (found by grep of the tests for reads of runs/ paths, 2026-11-04), with the jobs reading them
@@ -209,6 +247,29 @@ RUNS_READ = {
     # CLI-UPR-32: the ua-rs job's user-profile cell runs it (no signing symbol in the user-profile rlib)
     "clients/ua-rs/runs/2026-11-27-key-handles-nm.py": ["ua-rs"],
 }
+
+
+# vector subdirectories whose readers are known, with the jobs reading them (found by grep of every job's sources and of
+# the branches adding them, 2026-12-06); a path under one starts exactly these jobs (and docs), not every family nor
+# every job over `smartcontracts/`. Every other vector subdirectory keeps the wide rule (when in doubt wider).
+# pqz-pool: forge's pool tests and gen_set.py --check (contract-evm), the pqz job (generator --check, pqz_kat --pool,
+# pqzh tests), clientkeys (its pool rows), and every job that compiles pqz-ffi: its build.rs embeds the pool self-test
+# rows (selftest.json and its proofs). zether-pool: forge's pool tests (contract-evm) and the zether-prover job
+# (tests/vectors.rs, the pool crate's generator --check and its wasm KAT smoke).
+FFI_BUILDERS = [j for j, prefixes in JOBS.items() if "pqz-core/ffi/" in prefixes]
+VECTORS_READ = {
+    "smartcontracts/vectors/pqz-pool/": ["contract-evm", "pqz", "clientkeys"] + FFI_BUILDERS,
+    "smartcontracts/vectors/zether-pool/": ["contract-evm", "zether-prover"],
+}
+
+
+def readers(p):
+    """The jobs a path names exactly (RUNS_READ, VECTORS_READ; () for a path no test reads), or None: the prefix rule."""
+    if p in RUNS_READ:
+        return RUNS_READ[p]
+    if not read_by_tests(p):
+        return ()
+    return next((js for d, js in VECTORS_READ.items() if p.startswith(d)), None)
 
 
 def read_by_tests(p):
@@ -222,8 +283,8 @@ def needed(paths, forced=()):
     """paths None: every job. forced: group names (labels or the manual choice) ORed in. `docs` (prefix '') sees every
     path; the other jobs only the paths a test reads."""
     on = {j for g in forced for j in GROUPS.get(g, ())}
-    code = None if paths is None else [p for p in paths if read_by_tests(p)]
-    read = set() if paths is None else {j for p in paths for j in RUNS_READ.get(p, ())}
+    code = None if paths is None else [p for p in paths if readers(p) is None]
+    read = set() if paths is None else {j for p in paths for j in readers(p) or ()}
     return {
         job: paths is None
         or job in on
@@ -266,8 +327,8 @@ def bind_cells(paths, forced=(), langs=None):
         own = p[len(BINDINGS) :].split("/", 1) if p.startswith(BINDINGS) else []
         if p in BIND_RUNS:
             on |= set(langs)
-        elif not read_by_tests(p):
-            continue
+        elif readers(p) is not None:  # a runs/ file, Markdown, or a vector subdirectory with known readers
+            on |= set(langs) if "scaas-sdk" in readers(p) else set()
         elif len(own) == 2 and own[0] in LANGS.KNOWN:  # a language's own directory
             on |= {own[0]} & set(langs)
         elif any(p.startswith(x) for x in BIND_SHARED):
@@ -276,7 +337,9 @@ def bind_cells(paths, forced=(), langs=None):
 
 
 def main():
-    if os.environ.get("EVENT") == "workflow_dispatch":
+    if os.environ.get("EVENT") == "workflow_dispatch" and os.environ.get("FULL") == "auto":
+        paths, forced = auto_paths(os.environ.get("DISPATCH_BASE") or "origin/dev"), []
+    elif os.environ.get("EVENT") == "workflow_dispatch":
         paths, forced = [""], [os.environ.get("FULL", "")]  # no diff: only `docs` (prefix '') and the chosen group
     else:
         paths, forced = changed(), json.loads(os.environ.get("LABELS") or "null") or []
@@ -527,4 +590,63 @@ if __name__ == "__main__":
         except ValueError:
             pass
     assert LANGS.enabled("# all off\n") == [] and LANGS.enabled("cpp # the C++ one\njs\n") == ["cpp", "js"]
+    # VECTORS_READ: a vector subdirectory with known readers starts exactly those jobs; no other family, not the node
+    on = lambda ps: {j for j, r in needed(ps).items() if r}
+    fams = set(GROUPS["ci-full-contracts"])
+    pool = "smartcontracts/vectors/pqz-pool/n2304-kmax4096/stmts.json"
+    assert on([pool]) == {"docs", "contract-evm", "pqz", "clientkeys"} | set(FFI_BUILDERS), on([pool])
+    assert on([pool]) & fams == {"contract-evm"} and not needed([pool])["node"]
+    assert {"ua-rs", "scaas-sdk", "scaas-pqz-verifier"} <= set(FFI_BUILDERS)  # pqz-ffi's build.rs reads the pool rows
+    assert bind_cells([pool]) == nine  # every cell builds the SDK over pqz-ffi
+    zpool = "smartcontracts/vectors/zether-pool/derive.json"
+    assert on([zpool]) == {"docs", "contract-evm", "zether-prover"} and bind_cells([zpool]) == []
+    for p in ("smartcontracts/vectors/pqz-pool/README.md", "smartcontracts/vectors/zether-pool/runs/a.txt"):
+        assert needed([p]) == only_docs and bind_cells([p]) == [], p
+    # the positive control: every other vector subdirectory (pqz/ beside pqz-pool/) keeps the wide rule
+    assert fams <= on(["smartcontracts/vectors/pqz/a.json"]) and needed(["smartcontracts/vectors/pqz/a.json"])["node"]
+    assert fams <= on(["smartcontracts/vectors/pqz-poolx/a.json"])  # a prefix of the name is not the directory
+    # a family's own path: its contract job only among the families (node, clientkeys and ua-rs read soroban's vectors,
+    # scripts and contracts), no client job over the vectors
+    sor = on(["smartcontracts/soroban/contracts/x/src/lib.rs"])
+    assert sor == {"docs", "contract-soroban", "node", "clientkeys", "ua-rs"}, sor
+    # a manual run with full=auto: the branch's diff from merge-base(base, HEAD), as a pull request would select
+    import tempfile
+
+    with tempfile.TemporaryDirectory() as t:
+
+        def git(*a):
+            cmd = ["git", "-c", "user.name=ci", "-c", "user.email=ci@invalid", "-c", "commit.gpgsign=false", *a]
+            subprocess.run(cmd, cwd=t, check=True, capture_output=True)
+
+        def put(p):
+            os.makedirs(os.path.join(t, os.path.dirname(p)), exist_ok=True)
+            with open(os.path.join(t, p), "a") as f:
+                f.write(p + "\n")
+            git("add", p)
+            git("commit", "-q", "-m", p)
+
+        git("init", "-q", "-b", "dev")
+        put("README.md")
+        put("smartcontracts/near/m.rs")
+        git("checkout", "-q", "-b", "work")
+        put("smartcontracts/soroban/a.rs")
+        git("checkout", "-q", "dev")
+        put("smartcontracts/evm/b.sol")  # on the base after the branch point: not the branch's change
+        git("checkout", "-q", "work")
+        assert auto_paths("dev", t) == ["smartcontracts/soroban/a.rs"], auto_paths("dev", t)
+        got = diff_paths("dev", t)
+        assert got == ["smartcontracts/evm/b.sol", "smartcontracts/soroban/a.rs"], got  # the control: no merge base
+        r = needed(auto_paths("dev", t))
+        assert [j for j in fams if r[j]] == ["contract-soroban"], r
+        put(pool)
+        assert on(auto_paths("dev", t)) == sor | on([pool])
+        os.makedirs(os.path.join(t, "smartcontracts", "ton"))
+        git("mv", "smartcontracts/near/m.rs", "smartcontracts/ton/m.rs")
+        git("commit", "-q", "-m", "move")
+        r = needed(auto_paths("dev", t))  # a move counts at both paths: near's job and ton's
+        assert {j for j in fams if r[j]} == {"contract-evm", "contract-soroban", "contract-near", "contract-ton"}, r
+        for bad in ("no-such-ref", "origin/no-such-branch", "--output=x", ""):
+            assert auto_paths(bad, t) is None, bad  # unresolved: every job
+        put(".github/x.yml")
+        assert auto_paths("dev", t) is None  # a change under .github/: every job
     main()
