@@ -24,6 +24,7 @@ POS = "smartcontracts/evm/src/zether/pool/PoseidonBls.sol"
 T3 = "test/zether/pool/PoseidonBls.t.sol"
 PLIB = "smartcontracts/evm/src/zether/pool/ZetherPoolLib.sol"
 T4 = "test/zether/pool/ZetherPoolTree.t.sol"
+T5 = "test/zether/pool/ZetherPoolDerive.t.sol"
 # the first round's constants of state words 1 and 2 (generated; regenerate both if the generator changes)
 RC1 = "0x54dd837eccf180c92c2f53a3476e45a156ab69a403b6b9fdfd8dd970fddcdd9a"
 RC2 = "0x64f56d735286c35f0e7d0a29680d49d54fb924adccf8962eeee225bf9423a85e"
@@ -105,6 +106,26 @@ TASKS = {
             [(PLIB, "(l.assocRoots[0], l.assocWindow) = (root, 1);", "(l.assocRoots[w % WINDOW], l.assocWindow) = (root, w + 1);")],
             forge(T4, "test_assocWindowRestarts"),
             "test_assocWindowRestarts",
+        ),
+    ],
+    "5": [
+        (
+            "der-shift-32",
+            [(PLIB, "ZetherPoolTypes.POOL_ID_TAG, chainUid, token))) >> 34;", "ZetherPoolTypes.POOL_ID_TAG, chainUid, token))) >> 32;")],
+            forge(T5, "test_poolIdBelow222Bits"),
+            "test_poolIdBelow222Bits",
+        ),
+        (
+            "der-label-no-source",
+            [(PLIB, "ZetherPoolTypes.LABEL_TAG, chainUid, token, depositor, source, nonce)", "ZetherPoolTypes.LABEL_TAG, chainUid, token, depositor, nonce)")],
+            forge(T5, "test_labelBindsEachField"),
+            "test_labelBindsEachField",
+        ),
+        (
+            "der-msg-no-token",
+            [(PLIB, "abi.encodePacked(chainUid, token)", "abi.encodePacked(chainUid)")],
+            forge(T5, "test_deriveEqualsVector"),
+            "test_deriveEqualsVector",
         ),
     ],
 }

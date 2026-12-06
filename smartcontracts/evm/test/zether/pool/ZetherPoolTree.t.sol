@@ -3,7 +3,7 @@ pragma solidity ^0.8.24;
 
 import {Test, Vm} from "forge-std/Test.sol";
 import {PoseidonBls} from "../../../src/zether/pool/PoseidonBls.sol";
-import {ZetherPoolLib} from "../../../src/zether/pool/ZetherPoolLib.sol";
+import {IZetherPool} from "../../../src/zether/pool/IZetherPool.sol";
 import {ZetherPoolStore} from "../../../src/zether/pool/ZetherPoolStore.sol";
 import {PoolTreeHarness} from "./harness/PoolTreeHarness.sol";
 
@@ -161,7 +161,7 @@ contract ZetherPoolTreeTest is Test {
         (,, uint32 epoch, uint32 window, bytes32 cur) = h.view_();
         bytes32[32] memory s = _siblings(".association.exclusion.siblings");
         bytes32 label = _u(".association.leaves[1].label");
-        vm.expectRevert(ZetherPoolLib.AssociationPathStale.selector);
+        vm.expectRevert(IZetherPool.AssociationPathStale.selector);
         h.assocZero(1, label, s);
         (,, uint32 epoch2, uint32 window2, bytes32 cur2) = h.view_();
         assertEq(epoch2, epoch);

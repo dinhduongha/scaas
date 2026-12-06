@@ -1,0 +1,9 @@
+// SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
+pragma solidity ^0.8.24;
+
+/// @title The Zether pool's interface (anonymity contract spec §5): its errors so far; the entries, views and events
+///        come with their tasks. UNAUDITED.
+interface IZetherPool {
+    /// ZAP-25: the association path does not lead to the current association root (a deposit moved it; retry).
+    error AssociationPathStale();
+}
