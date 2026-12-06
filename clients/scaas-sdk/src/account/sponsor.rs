@@ -175,8 +175,9 @@ impl Account {
                 let (ua, r) = build_key(&sdk, &key, attrs).await?;
                 // the blob (v: 1) omits `paymentKems`: only an empty list drops (ZAP-54)
                 let mut a = r.get("args").cloned().ok_or(SdkError::Internal)?;
-                match a["attrs"]
-                    .as_object_mut()
+                match a
+                    .get_mut("attrs")
+                    .and_then(|t| t.as_object_mut())
                     .and_then(|o| o.remove("paymentKems"))
                 {
                     Some(serde_json::Value::Array(l)) if l.is_empty() => {}
@@ -258,7 +259,11 @@ impl Account {
                 let pop = unhex(&b.args.pop)?;
                 let pqz_pop = unhex(&b.args.pqz_pop)?;
                 let mut args = serde_json::to_value(&b.args).map_err(|_| SdkError::Internal)?;
-                args["attrs"]["paymentKems"] = json!([]); // the registry's `UAAttrs`: a blob's list is empty (ZAP-54)
+                // the registry's `UAAttrs`: a blob's list is empty (ZAP-54)
+                args.get_mut("attrs")
+                    .and_then(|t| t.as_object_mut())
+                    .ok_or(SdkError::Internal)?
+                    .insert("paymentKems".into(), json!([]));
                 scaas_ua::wallet::entries::registry_call(&b.args.entry, &args)?;
                 check_registration(kind, &key_data, &attrs, &pop, &pqz_pop, &|_| None)
                     .map_err(|_| SdkError::RegistrationPopInvalid)?;
