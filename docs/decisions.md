@@ -2033,6 +2033,16 @@ full matrix holds the machine for hours beside other heavy work.
 what ran where.
 **Source.** Owner ruling 2026-11-29.
 
+Change (2026-12-06, owner: yes, relayed by the coordinator; status: BUILT on branch `ci-auto-select`): **a manual run
+may select by the branch's diff.** Besides the forced groups (`ci-full-<group>`, and `ci-full`, which stays the
+end-of-round matrix above), `ci.yml`'s dispatch takes `full = auto` with an input `base` (default `origin/dev`):
+`.github/ci_changes.py` diffs `merge-base(base, HEAD)..HEAD` and selects the jobs a pull request with that diff would
+run (per family: a Soroban change runs `contract-soroban`, not every family), so a task-level CI run on a work branch
+runs only what it touches (`gh workflow run ci.yml --ref <branch> -f full=auto`). A base that does not resolve, or a
+change under `.github/`, runs every job. With it: a vector subdirectory whose readers are known (`VECTORS_READ`:
+`pqz-pool/` and `zether-pool/`) starts exactly those jobs; every other one keeps the wide rule; a moved file counts at
+both its paths (`--no-renames`).
+
 <a id="ARCH-POS-33"></a>
 ### ARCH-POS-33 — Gas under EIP-8037: regular gas against the transaction cap, regular + state against the block; every contract measured again
 - old: — · status: current · owner: yes · date: 2026-11-30 · normative: decisions.md#ARCH-POS-33 · superseded-by: —
