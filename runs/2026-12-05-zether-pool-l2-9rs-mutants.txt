@@ -1,4 +1,4 @@
-# 9rs mutants at commit 646587132 (name | outcome | test)
+# 9rs mutants at commit 5f0087e47 (name | outcome | test)
 sol-digest-not-written | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ../../../scripts/capped cargo test --locked --offline --release -j2 --features test-hooks --test setup solidity_writer_roundtrip
 sol-part-drops-last | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ../../../scripts/capped cargo test --locked --offline --release -j2 --features test-hooks --test setup solidity_writer_roundtrip
 2 mutants, 2 killed, 0 survived (0 killed elsewhere), 0 not loaded
