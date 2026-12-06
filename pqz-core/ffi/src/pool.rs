@@ -68,8 +68,9 @@ fn bound(_op: u8, _op_tag: &Word, _psid: &Word) -> Option<usize> {
 /// Q1 (PQP-52): a proof of the pool statement `stmt` (op `op`) with the witness `wit`; the 32 bytes of randomness are
 /// drawn from the OS here and hedged with the statement and the witness as PQZH's (CTR-PQZ-19); the caller passes none.
 /// ARCH-POS-13: a proof whose success depends on a decryption goes to the key holder only. Panics are caught on native
-/// builds (as [`crate::prove`]).
-#[cfg(all(feature = "prove", feature = "pqzh"))]
+/// builds (as [`crate::prove`]). Native targets only: a wasm32 build draws no OS randomness (the wallet module's loader
+/// refuses imports; L0 review group 15, Fable V-2).
+#[cfg(all(feature = "prove", feature = "pqzh", not(target_arch = "wasm32")))]
 pub fn prove(op: u8, stmt: &[u8], wit: &Wit) -> Result<Vec<u8>, crate::ProveError> {
     let mut rnd = [0u8; 32];
     getrandom::getrandom(&mut rnd).map_err(|_| crate::ProveError::Pqzh("OS randomness"))?;
@@ -87,7 +88,11 @@ pub fn prove_seeded(
     prove_rnd(op, stmt, wit, rnd)
 }
 
-#[cfg(all(feature = "prove", feature = "pqzh"))]
+#[cfg(all(
+    feature = "prove",
+    feature = "pqzh",
+    any(not(target_arch = "wasm32"), feature = "test-hooks")
+))]
 fn prove_rnd(op: u8, stmt: &[u8], wit: &Wit, rnd: [u8; 32]) -> Result<Vec<u8>, crate::ProveError> {
     use std::panic::{catch_unwind, AssertUnwindSafe};
     // the decoder's own reject (L0 review group 8, Codex R-8); rel::prove decodes the same bytes again

@@ -210,7 +210,8 @@ in `dev` (it is: PR #66), and is done before Task 6. It is written as tasks in [
   - **Q1, the prover** takes a pool statement and its witness, the matrix from the statement's pool id and the
     transcript bytes from its encoding, and draws its randomness from the OS inside (PQP-52); a product build takes no
     caller-chosen randomness. The OS draw happens in `pqz-ffi`'s pool `prove(op, stmt, wit)` (Task 16; `getrandom`
-    0.2.17 behind its `prove` feature, hedged with the statement and the witness as PQZH's, CTR-PQZ-19), which calls
+    0.2.17 behind its `prove` feature, native targets only: a wasm32 build has no OS draw, since the `js` backend gave the
+    wallet module imports its loader refuses, L0 review group 15; hedged with the statement and the witness as PQZH's, CTR-PQZ-19), which calls
     `pqzh`'s `rel::prove` with those 32 bytes; `pqzh` keeps taking `rnd` (controller call 2026-12-06, option b).
   - **Q2, the verifier** takes `op`, the statement bytes and the proof, decodes the statement once and takes the
     circuit, the matrix and the transcript seed from those bytes alone.
