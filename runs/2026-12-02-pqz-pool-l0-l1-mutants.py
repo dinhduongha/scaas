@@ -34,6 +34,10 @@ T5 = (
     " --release --offline -j2 --features set-n2304-kmax4096 pool::"
 )
 
+# Task 17: clientkeys stage derive (R-ck)
+CKP = "clients/clientkeys/src/pqz-pool.js"
+CKV = "clients/clientkeys/scripts/pqz-pool-vectors.mjs"
+T17 = "cd clients/clientkeys && node --test 'test/pqz-pool*.test.js'"
 # Task 16: pqz-ffi's one pool dispatch (R-ffi at the design set)
 FFIP = "pqz-core/ffi/src/pool.rs"
 T16 = (
@@ -80,6 +84,20 @@ T6 = (
 TR0 = "python3 -I pqz-core/params/sets/test_gen_set.py 'pool:'"
 
 TASKS = {
+    "17": [
+        (
+            "ck-dom-mask",
+            [(CKP, "  const mask = (1n << BigInt((q - 1n).toString(2).length)) - 1n;", "  const mask = (1n << BigInt((q - 1n).toString(2).length + 1)) - 1n;")],
+            T17,
+            "derive rows reproduce",
+        ),
+        (
+            "ck-no-input-check",
+            [(CKV, "      if (!existsSync(`${DIR}/${set}/${f}`) || sha(`${DIR}/${set}/${f}`) !== h) bad.push(`STALE_INPUT ${f} (${set})`);", "      void h;")],
+            T17,
+            "check refuses stale input",
+        ),
+    ],
     "16": [
         (
             "ffi-dispatch-by-length",

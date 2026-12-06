@@ -354,6 +354,8 @@ def derive(q, variant):
         "ME": me,
         "MU": mu,
         "IV": iv,
+        "KME": kme if variant == "mds" else None,
+        "KMU": kmu,
     }
 
 
@@ -445,6 +447,22 @@ def last_root(frontier, leaf, h):
 
 
 # ---- the hash rows (PQP-119 row 1) ----
+
+
+CONSTANTS = ("RC_FULL", "RC_PART", "ME", "MU", "IV")
+
+
+def constants(h):
+    """the derived constants as named fields, field elements as decimal strings (JSON readers without 64-bit integers
+    read them exactly; controller call, Task 17), and the try indices of the external (`mds`; `p2`'s is fixed: null) and
+    internal matrices"""
+
+    def dec(x):
+        return [dec(y) for y in x] if isinstance(x, list) else str(x)
+
+    out = {k: dec(h[k]) for k in CONSTANTS}
+    out["kme"], out["kmu"] = h.get("KME"), h.get("KMU")
+    return out
 
 
 def rows(h, inputs, matrix):
@@ -551,6 +569,7 @@ def rows(h, inputs, matrix):
         "q": h["Q"],
         "rf": h["RF"],
         "rp": h["RP"],
+        "constants": constants(h),
         "pool": {"chainUid": "0x" + chain_uid.hex(), "token": "0x" + token.hex(), "dom": pool},
         "permute": perm,
         "compress": comp,
@@ -572,6 +591,10 @@ def check_rows(h, kat):
     q = h["Q"]
     if (kat.get("q"), kat.get("label"), kat.get("rf"), kat.get("rp")) != (q, h["LABEL"], h["RF"], h["RP"]):
         bad.append("q, label or rounds")
+    c = kat.get("constants", {})
+    for k in CONSTANTS:  # the rows' constants equal the ones checked here (from the Rust output in check())
+        if c.get(k) != constants(h)[k]:
+            bad.append(f"constants {k}")
     for k, r in enumerate(kat["permute"]):
         if permute(r["input"], h) != r["output"]:
             bad.append(f"permute row {k}")

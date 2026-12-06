@@ -1,0 +1,4 @@
+# 17 mutants at commit ecd5d00b7 (name | outcome | test)
+ck-dom-mask | killed | node --test 'test/pqz-pool*.test.js'
+ck-no-input-check | killed | node --test 'test/pqz-pool*.test.js'
+2 mutants, 2 killed, 0 survived (0 killed elsewhere), 0 not loaded

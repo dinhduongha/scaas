@@ -244,3 +244,45 @@ fn nf_index_shift() {
         assert_ne!(nf, nf2);
     }
 }
+
+/// the compiled constants (params/sets/<set>/rust/pool_hash_<m>.rs) equal the generator's rows' `constants` (controller
+/// call, Task 17: one generator, every language reads the same rows; a generator or stream drift shows here)
+fn constants_match(m: PoolMatrix) {
+    use pqzh_ligero::pool::{mds, p2};
+    let k = pool_vectors(matrix(m));
+    let c = k.get("constants");
+    let v1 = |j: &J| -> Vec<u64> { j.arr().iter().map(|x| x.str().parse().unwrap()).collect() };
+    let v2 = |j: &J| -> Vec<Vec<u64>> { j.arr().iter().map(v1).collect() };
+    let rows = |a: &[[u64; 16]]| -> Vec<Vec<u64>> { a.iter().map(|r| r.to_vec()).collect() };
+    let (rcf, rcp, me, mu, iv) = match m {
+        PoolMatrix::Mds => (
+            rows(&mds::RC_FULL),
+            mds::RC_PART.to_vec(),
+            rows(&mds::ME),
+            mds::MU,
+            mds::IV,
+        ),
+        PoolMatrix::P2 => (
+            rows(&p2::RC_FULL),
+            p2::RC_PART.to_vec(),
+            rows(&p2::ME),
+            p2::MU,
+            p2::IV,
+        ),
+    };
+    assert_eq!(v2(c.get("RC_FULL")), rcf, "RC_FULL");
+    assert_eq!(v1(c.get("RC_PART")), rcp, "RC_PART");
+    assert_eq!(v2(c.get("ME")), me, "ME");
+    assert_eq!(v1(c.get("MU")), mu.to_vec(), "MU");
+    assert_eq!(v1(c.get("IV")), iv.to_vec(), "IV");
+}
+
+#[test]
+fn constants_match_mds() {
+    constants_match(PoolMatrix::Mds);
+}
+
+#[test]
+fn constants_match_p2() {
+    constants_match(PoolMatrix::P2);
+}
