@@ -1,0 +1,16 @@
+# 13 mutants at commit 57fb95320 (name | outcome | test)
+h-two-r | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G scripts/capped cargo test --manifest-path pqz-core/pqzh/ligero/Cargo.toml --release --offline -j2 --features set-n2304-kmax4096,test-hooks --test pool_hidden
+h-drop-va | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G scripts/capped cargo test --manifest-path pqz-core/pqzh/ligero/Cargo.toml --release --offline -j2 --features set-n2304-kmax4096,test-hooks --test pool_hidden
+no-two-r | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G scripts/capped cargo test --manifest-path pqz-core/pqzh/ligero/Cargo.toml --release --offline -j2 --features set-n2304-kmax4096,test-hooks --test pool_hidden
+no-drop-va | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G scripts/capped cargo test --manifest-path pqz-core/pqzh/ligero/Cargo.toml --release --offline -j2 --features set-n2304-kmax4096,test-hooks --test pool_hidden
+h-drop-w-conserve | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G scripts/capped cargo test --manifest-path pqz-core/pqzh/ligero/Cargo.toml --release --offline -j2 --features set-n2304-kmax4096,test-hooks --test pool_hidden
+no-drop-cw | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G scripts/capped cargo test --manifest-path pqz-core/pqzh/ligero/Cargo.toml --release --offline -j2 --features set-n2304-kmax4096,test-hooks --test pool_hidden
+h-drop-enc | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G scripts/capped cargo test --manifest-path pqz-core/pqzh/ligero/Cargo.toml --release --offline -j2 --features set-n2304-kmax4096,test-hooks --test pool_hidden
+no-drop-enc | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G scripts/capped cargo test --manifest-path pqz-core/pqzh/ligero/Cargo.toml --release --offline -j2 --features set-n2304-kmax4096,test-hooks --test pool_hidden
+h-drop-e2a-norm | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G scripts/capped cargo test --manifest-path pqz-core/pqzh/ligero/Cargo.toml --release --offline -j2 --features set-n2304-kmax4096,test-hooks --test pool_hidden
+h-drop-rest | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G scripts/capped cargo test --manifest-path pqz-core/pqzh/ligero/Cargo.toml --release --offline -j2 --features set-n2304-kmax4096,test-hooks --test pool_hidden
+h-drop-ak | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G scripts/capped cargo test --manifest-path pqz-core/pqzh/ligero/Cargo.toml --release --offline -j2 --features set-n2304-kmax4096,test-hooks --test pool_hidden
+h-drop-ivk | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G scripts/capped cargo test --manifest-path pqz-core/pqzh/ligero/Cargo.toml --release --offline -j2 --features set-n2304-kmax4096,test-hooks --test pool_hidden
+h-drop-addr | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G scripts/capped cargo test --manifest-path pqz-core/pqzh/ligero/Cargo.toml --release --offline -j2 --features set-n2304-kmax4096,test-hooks --test pool_hidden
+h-drop-nf-nk | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G scripts/capped cargo test --manifest-path pqz-core/pqzh/ligero/Cargo.toml --release --offline -j2 --features set-n2304-kmax4096,test-hooks --test pool_hidden
+14 mutants, 14 killed, 0 survived (0 killed elsewhere), 0 not loaded
