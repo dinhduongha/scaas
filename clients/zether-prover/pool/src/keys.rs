@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! ZAP-9, ZAP-42 (3): the deterministic key generator. From one string, per built `circuitId` 0–18 (19, LegoGroth16,
-//! is not built: ZAP-43), the witness-free circuit's verifying key, its commitment bases and ZAP-9's digest preimage:
+//! ZAP-9, ZAP-42 (3): the deterministic key generator. From one string, per `circuitId` 0–18 (the pool's 19 keys; the
+//! deposit is CP-PLONK only, ZAP-43), the witness-free circuit's verifying key, its commitment bases and ZAP-9's digest
+//! preimage:
 //! `"SCAAS-ZETHER-POOL-KEY-PLONK-V1" ‖ u8(circuitId) ‖ u64be(domain size) ‖ u64be(public input count) ‖` the sigma
 //! commitments, the selector commitments and the coset constants `k` (each list `u32be(len)` first, `jf-plonk` 0.8.0's
 //! `VerifyingKey` order) `‖ G1(g) ‖ G2(h) ‖ G2(β·h) ‖ u32be(n) ‖ (u8(role) ‖ u32be(j) ‖ G1(B_1))* ‖ G1(B_2) ‖
