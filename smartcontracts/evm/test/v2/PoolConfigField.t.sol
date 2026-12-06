@@ -6,7 +6,14 @@ import {IOpenFactory} from "../../src/factory/IOpenFactory.sol";
 import {OpenFactory} from "../../src/factory/OpenFactory.sol";
 import {IFactoryToken} from "../../src/factory/IFactoryToken.sol";
 import {GovernanceBits} from "../../src/governance/GovernanceBits.sol";
-import {WrappedZetherToken} from "../../src/zether/WrappedZetherToken.sol";
+import {WrappedZetherToken, IWrappedZetherTokenAbi} from "../../src/zether/WrappedZetherToken.sol";
+import {INormalZetherTokenAbi} from "../../src/zether/NormalZetherToken.sol";
+import {INormalPqzTokenAbi} from "../../src/pqz/NormalPqzToken.sol";
+import {IWrappedPqzTokenAbi} from "../../src/pqz/WrappedPqzToken.sol";
+import {INormalPqzRegulatedTokenAbi} from "../../src/regulated/NormalPqzRegulatedToken.sol";
+import {IWrappedPqzRegulatedTokenAbi} from "../../src/regulated/WrappedPqzRegulatedToken.sol";
+import {INormalZetherRegulatedTokenAbi} from "../../src/regulated/NormalZetherRegulatedToken.sol";
+import {IWrappedZetherRegulatedTokenAbi} from "../../src/regulated/WrappedZetherRegulatedToken.sol";
 import {RegFixture} from "../as/helpers/RegFixture.sol";
 import {PqzFixture} from "../pqz/helpers/PqzFixture.sol";
 import {ZetherFixture} from "../zether/helpers/ZetherFixture.sol";
@@ -430,5 +437,22 @@ contract PoolConfigFieldOrderTest is Test {
         assertEq(z.depositProofSystem, vm.parseJsonUint(j, string.concat(p, "depositProofSystem")));
         // every field of both set in the vector, so a swapped or dropped field cannot decode to the same values
         assertTrue(q.mode != 0 && q.maxFee != 0 && z.mode != 0 && z.depositProofSystem != 0);
+    }
+}
+
+/// Part S review round 1 (Fable D, "Not read"): each pool design's face declares `PoolConfigInvalid(uint8)` in its ABI-only
+/// interface (`script/modules/face_abi.json`, `gen_faces.py`) beside `ConfigFieldForOtherKind`, so a client decodes the
+/// creation's refusal from the token's ABI. A face without it does not compile here. **UNAUDITED.**
+contract PoolConfigInvalidInFaceAbiTest is Test {
+    function test_poolConfigInvalid_inEveryPoolFace() public pure {
+        bytes4 want = IFactoryToken.PoolConfigInvalid.selector;
+        assertEq(INormalPqzTokenAbi.PoolConfigInvalid.selector, want);
+        assertEq(IWrappedPqzTokenAbi.PoolConfigInvalid.selector, want);
+        assertEq(INormalPqzRegulatedTokenAbi.PoolConfigInvalid.selector, want);
+        assertEq(IWrappedPqzRegulatedTokenAbi.PoolConfigInvalid.selector, want);
+        assertEq(INormalZetherTokenAbi.PoolConfigInvalid.selector, want);
+        assertEq(IWrappedZetherTokenAbi.PoolConfigInvalid.selector, want);
+        assertEq(INormalZetherRegulatedTokenAbi.PoolConfigInvalid.selector, want);
+        assertEq(IWrappedZetherRegulatedTokenAbi.PoolConfigInvalid.selector, want);
     }
 }

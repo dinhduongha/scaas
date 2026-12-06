@@ -1275,6 +1275,17 @@
        "type": "uint8"
       }
      ],
+     "name": "PoolConfigInvalid",
+     "type": "error"
+    },
+    {
+     "inputs": [
+      {
+       "internalType": "uint8",
+       "name": "field",
+       "type": "uint8"
+      }
+     ],
      "name": "PqzVerdictMismatch",
      "type": "error"
     },
@@ -4574,6 +4585,17 @@
       }
      ],
      "name": "PendingRange",
+     "type": "error"
+    },
+    {
+     "inputs": [
+      {
+       "internalType": "uint8",
+       "name": "field",
+       "type": "uint8"
+      }
+     ],
+     "name": "PoolConfigInvalid",
      "type": "error"
     },
     {
@@ -11854,6 +11876,17 @@
     {
      "inputs": [
       {
+       "internalType": "uint8",
+       "name": "field",
+       "type": "uint8"
+      }
+     ],
+     "name": "PoolConfigInvalid",
+     "type": "error"
+    },
+    {
+     "inputs": [
+      {
        "internalType": "bytes32",
        "name": "orderHash",
        "type": "bytes32"
@@ -14737,6 +14770,17 @@
       }
      ],
      "name": "PendingSeqMismatch",
+     "type": "error"
+    },
+    {
+     "inputs": [
+      {
+       "internalType": "uint8",
+       "name": "field",
+       "type": "uint8"
+      }
+     ],
+     "name": "PoolConfigInvalid",
      "type": "error"
     },
     {
@@ -17651,6 +17695,17 @@
       }
      ],
      "name": "PendingRange",
+     "type": "error"
+    },
+    {
+     "inputs": [
+      {
+       "internalType": "uint8",
+       "name": "field",
+       "type": "uint8"
+      }
+     ],
+     "name": "PoolConfigInvalid",
      "type": "error"
     },
     {
@@ -21632,6 +21687,17 @@
       }
      ],
      "name": "PendingRange",
+     "type": "error"
+    },
+    {
+     "inputs": [
+      {
+       "internalType": "uint8",
+       "name": "field",
+       "type": "uint8"
+      }
+     ],
+     "name": "PoolConfigInvalid",
      "type": "error"
     },
     {
@@ -30928,6 +30994,17 @@
     {
      "inputs": [
       {
+       "internalType": "uint8",
+       "name": "field",
+       "type": "uint8"
+      }
+     ],
+     "name": "PoolConfigInvalid",
+     "type": "error"
+    },
+    {
+     "inputs": [
+      {
        "internalType": "bytes32",
        "name": "orderHash",
        "type": "bytes32"
@@ -34483,6 +34560,17 @@
       }
      ],
      "name": "PendingSeqMismatch",
+     "type": "error"
+    },
+    {
+     "inputs": [
+      {
+       "internalType": "uint8",
+       "name": "field",
+       "type": "uint8"
+      }
+     ],
+     "name": "PoolConfigInvalid",
      "type": "error"
     },
     {
