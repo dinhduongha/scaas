@@ -186,6 +186,16 @@ fn lengths() {
             "{len} bytes"
         );
     }
+    // a statement of the wrong length (review Z-31, Fable A-10 (a))
+    for len in [stmt.len() - 32, stmt.len() + 32, stmt.len() - 1] {
+        let mut s = stmt.clone();
+        s.resize(len, 0);
+        assert_eq!(
+            verify_bytes(vk, &s, &[], &proof, true),
+            Err(Check::Length),
+            "a {len}-byte statement"
+        );
+    }
 }
 
 fn strict(id: u8, stmt: &[u8], proof: &[u8]) -> Result<(), VerifyError> {

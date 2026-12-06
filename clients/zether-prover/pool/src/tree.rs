@@ -49,7 +49,7 @@ impl Tree {
     }
 
     /// Test only: an empty tree whose next index is `next` (its earlier leaves unknown), for the full check.
-    #[cfg(feature = "test-hooks")]
+    #[cfg(any(test, feature = "test-hooks"))]
     pub fn at_index(next: u64) -> Tree {
         Tree {
             next,
@@ -107,5 +107,22 @@ impl Tree {
                 .collect();
         }
         Some((sib, bits))
+    }
+}
+
+/// Review Z-31 (Fable A-10 (b)): the full-tree refusal in the default-feature run too.
+#[cfg(test)]
+mod full {
+    use super::Tree;
+    use ark_bls12_381::Fr;
+
+    #[test]
+    fn tree_full_at_2_pow_32() {
+        let mut t = Tree::at_index((1u64 << 32) - 1);
+        assert_eq!(t.insert(Fr::from(1u64)), Ok(u32::MAX));
+        assert!(
+            t.insert(Fr::from(2u64)).is_err(),
+            "an insert past 2^32 - 1 accepted"
+        );
     }
 }
