@@ -121,8 +121,8 @@ def library_sizes(root):
 
 def src_dirs(root):
     """Each contract's source directory under `<root>/src` (`.` for src itself) as its baseline file's stem, from its
-    artifact's file name: a nested directory with `/` -> `-` (`src/ua/verifiers` -> `ua-verifiers`), the one flat rule
-    every reader of the directory keeps (review X-2)."""
+    artifact's file name: a nested directory with `/` -> `-` (`src/ua/verifiers` -> `ua-verifiers`), the flat naming
+    the gate checks rows against (review X-2)."""
     out = {}
     for sol in glob.glob(os.path.join(root, "src", "**", "*.sol"), recursive=True):
         d = os.path.relpath(os.path.dirname(sol), os.path.join(root, "src")).replace(os.sep, "-")
@@ -132,14 +132,15 @@ def src_dirs(root):
 
 
 def load_baseline(path):
-    """The baseline's files merged, `{"_forms": {...}, row: size, ...}`, and each key's file stem; a key in two files is
-    an error (returned), and so is a directory in it: the files are flat, as the forge and e2e readers read them."""
+    """The baseline's files merged, `{"_forms": {...}, row: size, ...}`, and each key's file stem: the one checked
+    loader (`e2e.py` reads through it). A key in two files is an error (returned), and so is a directory or an entry
+    that is not `*.json` in it: the files are flat (follow-up FC-1)."""
     raw, where, errs = {"_forms": {}}, {}, []
-    errs += [
-        f"{d}/: a directory in the baseline; its files are flat"
-        for d in sorted(os.listdir(path))
-        if os.path.isdir(os.path.join(path, d))
-    ]
+    for d in sorted(os.listdir(path)):
+        if os.path.isdir(os.path.join(path, d)):
+            errs.append(f"{d}/: a directory in the baseline; its files are flat")
+        elif not d.endswith(".json"):
+            errs.append(f"{d}: not a .json file in the baseline")
     for f in sorted(glob.glob(os.path.join(path, "*.json"))):
         stem = os.path.basename(f)[: -len(".json")]
         with open(f) as fh:
@@ -316,6 +317,14 @@ if __name__ == "__main__":
             dump({"M": 1}, os.path.join(b, "a", "n.json"))
             raw, where, errs = load_baseline(b)
             assert errs == ["a/: a directory in the baseline; its files are flat"] and "M" not in raw, errs
+            # follow-up FC-1: an entry that is not `*.json` (a merge tool's `.orig`, a note) is refused too, as the
+            # forge reader, which parses every file, would trip over it
+            os.remove(os.path.join(b, "a", "n.json"))
+            os.rmdir(os.path.join(b, "a"))
+            with open(os.path.join(b, "a-n.json.orig"), "w") as fh:
+                fh.write('{"N": 9}')
+            raw, where, errs = load_baseline(b)
+            assert errs == ["a-n.json.orig: not a .json file in the baseline"] and raw["N"] == 7, errs
         print("size gate self-test ok")
         sys.exit(0)
     sys.exit(main(sys.argv))
