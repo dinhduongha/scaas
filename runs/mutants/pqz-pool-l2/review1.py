@@ -108,7 +108,7 @@ MUTANTS = [
     ),
     (
         "f1-family-not-against-target",
-        [(GUARD, "if families & bit == alloy::primitives::U256::ZERO || ", "if ")],
+        [(GUARD, "        if families & bit == alloy::primitives::U256::ZERO\n            || seen", "        if seen")],
         node("submit::tests::mldsa_register_with_a_bad_entry_sends_no_part"),
         "mldsa_register_with_a_bad_entry_sends_no_part",
     ),

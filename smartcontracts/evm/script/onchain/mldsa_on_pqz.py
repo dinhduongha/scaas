@@ -206,7 +206,7 @@ def msig(pq, sd, bob, carol):
     st = [1, [[E.MLDSA65, m0, 1], [E.MLDSA65, m1, 1]]]
     sd.send(
         reg,
-        E.cd(E.REGISTER_MSIG, E.REGISTER_MSIG_T, st, [b"", E.ZERO32, [0, b"", E.ZERO32], E.ZERO32], pop, b""),
+        E.cd(E.REGISTER_MSIG, E.REGISTER_MSIG_T, st, [b"", E.ZERO32, [0, b"", E.ZERO32], E.ZERO32, []], pop, b""),
         "registerMsig mu (bob, carol; threshold 1)",
     )
     E.check(u(E.call(reg, E.cd("kindOf(bytes32)", ["w"], mu))) == E.MSIG, f"mu = {mu.hex()[:16]}… kindOf 0x0120")

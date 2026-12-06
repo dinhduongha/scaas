@@ -188,10 +188,14 @@ MEMBER_S, MEMBER_T = (
     ("t", ["w", ("a", ("t", ["w", "b"])), "b"]),
 )  # MemberSig{index, InnerSig[] members, sig}; this file signs flat, a typed_ops row may hold a list
 UASIG_S, UASIG_T = f"(bytes,bytes,{MEMBER_S}[])", ("t", ["b", "b", ("a", MEMBER_T)])  # keyData, signature, MemberSig[]
+PAYKEM_S, PAYKEM_T = (
+    f"(uint8,uint64,{KEM_S},{UASIG_S})",
+    ("t", ["w", "w", KEM_T, UASIG_T]),
+)  # UAPaymentKemAttr{family, version, kem, sig} (ZAP-54)
 ATTRS_S, ATTRS_T = (
-    f"(bytes,bytes32,{KEM_S},bytes32)",
-    ("t", ["b", "w", KEM_T, "w"]),
-)  # UAAttrs{pqzKey, pqzPopHash, kem, kemPkHash}
+    f"(bytes,bytes32,{KEM_S},bytes32,{PAYKEM_S}[])",
+    ("t", ["b", "w", KEM_T, "w", ("a", PAYKEM_T)]),
+)  # UAAttrs{pqzKey, pqzPopHash, kem, kemPkHash, paymentKems}
 REGISTER = f"register(uint16,bytes,{ATTRS_S},bytes,bytes)"
 REGISTER_T = ["w", "b", ATTRS_T, "b", "b"]  # kind, keyData, attrs, pop, pqzPop
 REGISTER_MSIG = f"registerMsig((uint16,(uint16,bytes32,uint16)[]),{ATTRS_S},{MEMBER_S}[],bytes)"
@@ -288,7 +292,8 @@ def sig_v(s):
 
 def attrs_v(t):
     """A clientkeys `UAAttrs` JSON as ABI values."""
-    return [hb(t["pqzKey"]), hb(t["pqzPopHash"]), kem_v(t["kem"]), hb(t["kemPkHash"])]
+    entries = [[e["family"], int(e["version"]), kem_v(e["kem"]), sig_v(e["sig"])] for e in t.get("paymentKems", [])]
+    return [hb(t["pqzKey"]), hb(t["pqzPopHash"]), kem_v(t["kem"]), hb(t["kemPkHash"]), entries]
 
 
 def register_cd(a, pqzPop=None):
@@ -1483,8 +1488,8 @@ def self_test():
     )
     full = register_cd(g["args"])
     check(
-        full[:4].hex() == "4e229efb" and len(full) == g["length"],
-        f"{r['name']}: register calldata {len(full):,} B = registryCalldataLength, selector 0x4e229efb",
+        full[:4].hex() == "b0f5a5a1" and len(full) == g["length"],
+        f"{r['name']}: register calldata {len(full):,} B = registryCalldataLength, selector 0xb0f5a5a1",
     )
     c = reg_args(
         MLDSA65,
@@ -1561,8 +1566,8 @@ def self_test():
     check(dict(g["args"], entry=g["entry"]) == m["args"], f"{m['name']}: registrationArgs = the row's args")
     data = register_msig_cd(g["args"])
     check(
-        data[:4].hex() == "61947129" and len(data) == g["length"],
-        f"{m['name']}: registerMsig calldata {len(data):,} B = registryCalldataLength, selector 0x61947129",
+        data[:4].hex() == "0d379d6f" and len(data) == g["length"],
+        f"{m['name']}: registerMsig calldata {len(data):,} B = registryCalldataLength, selector 0x0d379d6f",
     )
     # ua-mtx-merge T10 (R36): the UA binding of an EOA's envelope (`from` its address zero-padded; the relayer bound, a non-zero
     # fee recipient unbound and so 0) = the word test/pqz/PqzRelay.t.sol `test_uaBindingOfAnEoaKat` pins from the token's view

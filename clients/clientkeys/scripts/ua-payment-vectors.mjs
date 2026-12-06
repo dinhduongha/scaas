@@ -76,7 +76,12 @@ export function paymentRows() {
   });
   // a registration of the signer with one entry (family 1's record): the entries sit outside the PoP, so `pop` is the
   // registration's without attributes; `register(kind, keyData, attrs, pop, pqzPop)`'s named arguments
-  const attrs = { pqzKey: "0x", pqzPopHash: hex(new Uint8Array(32)), kem: kemKeyOf("0x"), kemPkHash: hex(new Uint8Array(32)) };
+  const attrs = {
+    pqzKey: "0x",
+    pqzPopHash: hex(new Uint8Array(32)),
+    kem: kemKeyOf("0x"),
+    kemPkHash: hex(new Uint8Array(32)),
+  };
   const pop = secpSign(sk, uaMessage(kind, POP_V2_TAG, registrationAttrsDigest(kind, { ua, keyData, attrs })));
   const e = kemRecords[0];
   const registration = {
@@ -97,10 +102,7 @@ export function paymentRows() {
     pqzPop: "0x",
   };
   // review Codex F-1: an ML-DSA-65 registration with family 2's entry (both signatures deterministic)
-  const seed = concatBytes(
-    keccak_256(utf8ToBytes(`${MLDSA_LABEL}/0`)),
-    keccak_256(utf8ToBytes(`${MLDSA_LABEL}/1`)),
-  );
+  const seed = concatBytes(keccak_256(utf8ToBytes(`${MLDSA_LABEL}/0`)), keccak_256(utf8ToBytes(`${MLDSA_LABEL}/1`)));
   const ml = pqKeygen(seed, "mldsa65", 0, 0);
   const mlKind = 0x0131;
   const mlUa = hex(deriveUA(mlKind, ml.publicKey));
@@ -121,9 +123,7 @@ export function paymentRows() {
     ua: mlUa,
     attrs: {
       ...attrs,
-      paymentKems: [
-        { family: 2, version: "0", kem: kemKeyOf(mlRecord.kemPk), sig: uaSig({ signature: mlEntrySig }) },
-      ],
+      paymentKems: [{ family: 2, version: "0", kem: kemKeyOf(mlRecord.kemPk), sig: uaSig({ signature: mlEntrySig }) }],
     },
     pop: hex(mlPop),
     pqzPop: "0x",
