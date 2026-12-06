@@ -1,0 +1,40 @@
+# SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
+# The Zether pool's release transcript (ZAP-41, ZAP-42; review R5-4), on demand only: download the EIP-4844 ceremony's
+# published transcript.json (253,714,449 bytes, its sha256 checked by the script and by the tool), extract its 2^15
+# sub-transcript again with zether-pool-setup and compare it byte for byte with the committed
+# smartcontracts/vectors/zether-pool/srs/eip4844-2p15.json (the file POOL_TRANSCRIPT_SHA256 names). scaas-ci checks the
+# release rows against the committed file on every run without network (pool/tests/release.rs); this job is the
+# provenance check, run by hand (Actions tab > pool-transcript > Run workflow, or `gh workflow run pool-transcript.yml
+# --ref <branch>`). The download is removed; nothing is kept or published.
+name: pool-transcript
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  RUST_TOOLCHAIN: "1.100.1"
+  RUSTUP_TOOLCHAIN: "1.100.1"
+
+jobs:
+  extract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: clients/zether-prover/pool
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ env.RUST_TOOLCHAIN }}
+      - name: extract --check against the published transcript.json
+        run: |
+          T=$(scripts/fetch-eip4844-transcript.sh)
+          cargo run --locked --release --bin zether-pool-setup -- extract --check "$T" \
+            ../../../smartcontracts/vectors/zether-pool/srs/eip4844-2p15.json
+          rm -rf "$(dirname "$T")"

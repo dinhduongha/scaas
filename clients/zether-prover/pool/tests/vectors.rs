@@ -23,6 +23,16 @@ fn check(d: &Path) -> (bool, String) {
     )
 }
 
+/// The directory's files into `t` (the release transcript's `srs/` is not read by `--check`).
+fn copy_files(t: &Path) {
+    for e in std::fs::read_dir(dir()).unwrap() {
+        let p = e.unwrap().path();
+        if p.is_file() {
+            std::fs::copy(&p, t.join(p.file_name().unwrap())).unwrap();
+        }
+    }
+}
+
 /// `--check` on the committed files: every row byte-identical.
 #[test]
 fn check_regenerates() {
@@ -38,10 +48,7 @@ fn check_refuses_stale_input() {
     let t = Path::new(env!("CARGO_TARGET_TMPDIR")).join("vectors-stale");
     let _ = std::fs::remove_dir_all(&t);
     std::fs::create_dir_all(&t).unwrap();
-    for e in std::fs::read_dir(dir()).unwrap() {
-        let p = e.unwrap().path();
-        std::fs::copy(&p, t.join(p.file_name().unwrap())).unwrap();
-    }
+    copy_files(&t);
     let p = t.join("poseidon.json");
     let s = std::fs::read_to_string(&p).unwrap();
     let k = s.find("\"out\"").expect("a perm row");
@@ -64,10 +71,7 @@ fn check_refuses_unexpected_input() {
     let t = Path::new(env!("CARGO_TARGET_TMPDIR")).join("vectors-unexpected");
     let _ = std::fs::remove_dir_all(&t);
     std::fs::create_dir_all(&t).unwrap();
-    for e in std::fs::read_dir(dir()).unwrap() {
-        let p = e.unwrap().path();
-        std::fs::copy(&p, t.join(p.file_name().unwrap())).unwrap();
-    }
+    copy_files(&t);
     let p = t.join("points.json");
     let s = std::fs::read_to_string(&p).unwrap();
     let s = s.replacen(
@@ -97,10 +101,7 @@ fn check_refuses_a_link() {
     let t = Path::new(env!("CARGO_TARGET_TMPDIR")).join("vectors-link");
     let _ = std::fs::remove_dir_all(&t);
     std::fs::create_dir_all(&t).unwrap();
-    for e in std::fs::read_dir(dir()).unwrap() {
-        let p = e.unwrap().path();
-        std::fs::copy(&p, t.join(p.file_name().unwrap())).unwrap();
-    }
+    copy_files(&t);
     std::fs::remove_file(t.join("derive.json")).unwrap();
     std::os::unix::fs::symlink(
         dir().join("derive.json").canonicalize().unwrap(),

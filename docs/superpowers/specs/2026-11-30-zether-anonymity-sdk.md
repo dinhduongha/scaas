@@ -305,7 +305,7 @@ again at each scan by a shared or full view handle, ZAP-87; controller call 64 a
 which closes review R2-Z-4); writes send the
 same signed bytes to every gateway chosen, except a relayer-bound entry, which goes to its relayer only and is built
 again for another (ZAP-59). **The reference string** (review X-4, controller call 67): the SDK downloads the release's
-final transcript of ZAP-41 (32,768 G1 and 65 G2 points, ≈ 1.6 MB) once per release and hands it to the facade, which
+final transcript of ZAP-41 (`srs/eip4844-2p15.json`: 32,768 G1 and 65 G2 points, 3,552,323 bytes; the extracted file, not the published 254 MB `transcript.json`) once per release and hands it to the facade, which
 checks it against `POOL_TRANSCRIPT_SHA256` (ZAP-9) and derives the powers it proves with from it (ZAP-74); there is no
 second pin and no truncated download. **Quotes** take the chain profile's gas rows for the entry and variant of ZAP-80
 (regular and state apart, [ARCH-POS-33](../../decisions.md#ARCH-POS-33)) by CLI-SDK-09's gas-table rule; with no

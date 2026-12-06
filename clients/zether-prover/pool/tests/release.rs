@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! Task 17 Step 3 (reviews Z-13, Z-14): the committed release rows without the transcript. `keys-release.json` holds 19
-//! key rows, circuits 0–18, each `"srs": "release"`, its digest the sha256 of its preimage and equal to
-//! `keys::POOL_KEY_DIGESTS`; `proofs-release.json` holds one proof row per circuit 0–18 under them, made from the pinned
-//! transcript (`setup::POOL_TRANSCRIPT_SHA256`). CI regenerates both from the pinned download (`zether-pool-setup keys
-//! --check`, `zether-pool-vectors release --check`). UNAUDITED.
+//! Task 17 Step 3 (reviews Z-13, Z-14, R5-1, R5-3): the committed release files. `srs/eip4844-2p15.json` is the
+//! release's final transcript, the file `setup::POOL_TRANSCRIPT_SHA256` names; `keys-release.json` holds 19 key rows,
+//! circuits 0–18, each `"srs": "release"`, its digest the sha256 of its preimage and equal to `keys::POOL_KEY_DIGESTS`;
+//! `proofs-release.json` holds one proof row per circuit 0–18 under them. The tools' checks run here on every CI run
+//! over the committed transcript (no network): `zether-pool-setup keys --check` and `zether-pool-vectors release
+//! --check` accept the committed rows and refuse an edited row or another transcript. UNAUDITED.
 
 use serde_json::Value;
 use sha2::{Digest, Sha256};
@@ -11,7 +12,12 @@ use zether_pool::keys::POOL_KEY_DIGESTS;
 use zether_pool::setup::{label_of, POOL_TRANSCRIPT_SHA256};
 
 fn read(n: &str) -> (Vec<u8>, Value) {
-    let p = concat!(env!("CARGO_MANIFEST_DIR"), "/../../../smartcontracts/vectors/zether-pool/").to_string() + n;
+    let p = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../../smartcontracts/vectors/zether-pool/"
+    )
+    .to_string()
+        + n;
     let b = std::fs::read(&p).unwrap();
     let v = serde_json::from_slice(&b).unwrap();
     (b, v)
@@ -30,15 +36,35 @@ fn release_rows_are_pinned() {
         assert_eq!(r["circuitId"], i as u64);
         assert_eq!(r["srs"], "release");
         let d = bytes(&r["digest"]);
-        assert_eq!(Sha256::digest(bytes(&r["preimage"])).to_vec(), d, "circuit {i}: digest");
+        assert_eq!(
+            Sha256::digest(bytes(&r["preimage"])).to_vec(),
+            d,
+            "circuit {i}: digest"
+        );
         assert_eq!(d, POOL_KEY_DIGESTS[i], "circuit {i}: POOL_KEY_DIGESTS");
     }
     let (_, proofs) = read("proofs-release.json");
-    assert_eq!(proofs["inputs"]["keys-release.json"], hex::encode(Sha256::digest(&kb)));
+    assert_eq!(
+        proofs["inputs"]["keys-release.json"],
+        hex::encode(Sha256::digest(&kb))
+    );
     assert_eq!(bytes(&proofs["transcriptSha256"]), POOL_TRANSCRIPT_SHA256);
-    let ids: Vec<u64> = proofs["rows"].as_array().unwrap().iter().map(|r| r["circuitId"].as_u64().unwrap()).collect();
-    assert_eq!(ids, (0..=18).collect::<Vec<_>>(), "one release proof per circuit");
-    assert!(proofs["rows"].as_array().unwrap().iter().all(|r| r["srs"] == "release"));
+    let ids: Vec<u64> = proofs["rows"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|r| r["circuitId"].as_u64().unwrap())
+        .collect();
+    assert_eq!(
+        ids,
+        (0..=18).collect::<Vec<_>>(),
+        "one release proof per circuit"
+    );
+    assert!(proofs["rows"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .all(|r| r["srs"] == "release"));
 }
 
 /// Only the pinned transcript is labelled `"release"` (review Z-13); any other file by its own hash.
@@ -48,4 +74,154 @@ fn release_label_only_for_the_pinned_hash() {
     let mut other = POOL_TRANSCRIPT_SHA256;
     other[31] ^= 1;
     assert_eq!(label_of(&other), format!("sha256:{}", hex::encode(other)));
+}
+
+/// The committed release files, `srs/eip4844-2p15.json` among them.
+fn vec_dir() -> std::path::PathBuf {
+    std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../../smartcontracts/vectors/zether-pool")
+}
+
+/// A fresh directory of its own under the target's temp dir (create_dir fails on an existing name).
+fn fresh(name: &str) -> std::path::PathBuf {
+    (0..)
+        .map(|i| std::path::Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("{name}-{i}")))
+        .find(|t| match std::fs::create_dir(t) {
+            Ok(()) => true,
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => false,
+            Err(e) => panic!("{e}"),
+        })
+        .unwrap()
+}
+
+/// `text` with the hex digit after the first `after` changed: one row, or one point, edited.
+fn flip(text: &str, after: &str) -> String {
+    let i = text.find(after).expect("the anchor") + after.len();
+    let c = if &text[i..=i] == "0" { "1" } else { "0" };
+    format!("{}{c}{}", &text[..i], &text[i + 1..])
+}
+
+fn run(bin: &str, args: &[&str]) -> (bool, String) {
+    let o = std::process::Command::new(bin)
+        .args(args)
+        .output()
+        .expect("runs");
+    let text = String::from_utf8_lossy(&o.stdout).to_string() + &String::from_utf8_lossy(&o.stderr);
+    (o.status.success(), text)
+}
+
+const SETUP: &str = env!("CARGO_BIN_EXE_zether-pool-setup");
+
+fn path(p: &std::path::Path) -> String {
+    p.to_str().unwrap().to_string()
+}
+
+fn transcript() -> String {
+    path(&vec_dir().join("srs/eip4844-2p15.json"))
+}
+
+/// Review R5-1: the committed final transcript is the file `POOL_TRANSCRIPT_SHA256` names.
+#[test]
+fn the_committed_transcript_is_the_pin() {
+    let b = std::fs::read(transcript()).unwrap();
+    assert_eq!(<[u8; 32]>::from(Sha256::digest(&b)), POOL_TRANSCRIPT_SHA256);
+}
+
+/// Review R5-3: `keys --check` over the committed transcript accepts the committed rows (control) and refuses them with
+/// one row changed.
+#[cfg(feature = "test-hooks")]
+#[test]
+fn keys_check_accepts_the_rows_and_refuses_an_edit() {
+    let pin = hex::encode(POOL_TRANSCRIPT_SHA256);
+    let rows = path(&vec_dir().join("keys-release.json"));
+    let (ok, out) = run(SETUP, &["keys", "--check", &transcript(), &pin, &rows]);
+    assert!(ok, "the committed key rows refused: {out}");
+    let t = fresh("keys-check");
+    let edited = flip(&std::fs::read_to_string(&rows).unwrap(), "\"digest\": \"0x");
+    std::fs::write(t.join("keys-release.json"), edited).unwrap();
+    let (ok, out) = run(
+        SETUP,
+        &[
+            "keys",
+            "--check",
+            &transcript(),
+            &pin,
+            &path(&t.join("keys-release.json")),
+        ],
+    );
+    assert!(!ok, "a changed key row accepted");
+    assert!(out.contains("the key rows differ"), "{out}");
+    std::fs::remove_dir_all(&t).unwrap();
+}
+
+/// Review R5-3: a transcript with one point changed, or a wrong sha256 argument, is refused before any key is made.
+#[cfg(feature = "test-hooks")]
+#[test]
+fn keys_refuse_another_transcript() {
+    let pin = hex::encode(POOL_TRANSCRIPT_SHA256);
+    let t = fresh("keys-point");
+    let edited = flip(
+        &std::fs::read_to_string(transcript()).unwrap(),
+        "\"G1Powers\": [\n      \"0x",
+    );
+    std::fs::write(t.join("t.json"), edited).unwrap();
+    let (ok, out) = run(SETUP, &["keys", &path(&t.join("t.json")), &pin]);
+    assert!(
+        !ok && out.contains("expected"),
+        "a changed point accepted: {out}"
+    );
+    let mut other = POOL_TRANSCRIPT_SHA256;
+    other[0] ^= 1;
+    let (ok, out) = run(SETUP, &["keys", &transcript(), &hex::encode(other)]);
+    assert!(
+        !ok && out.contains("expected"),
+        "a wrong sha256 argument accepted: {out}"
+    );
+    std::fs::remove_dir_all(&t).unwrap();
+}
+
+#[cfg(feature = "test-hooks")]
+const VECTORS: &str = env!("CARGO_BIN_EXE_zether-pool-vectors");
+
+/// Review R5-3: `release --check` over the committed transcript accepts the committed rows (control) and refuses them
+/// with one proof row changed.
+#[cfg(feature = "test-hooks")]
+#[test]
+fn release_check_accepts_the_rows_and_refuses_an_edit() {
+    let (ok, out) = run(VECTORS, &["release", "--check", &transcript()]);
+    assert!(ok, "the committed release rows refused: {out}");
+    let t = fresh("release-check");
+    std::fs::copy(
+        vec_dir().join("keys-release.json"),
+        t.join("keys-release.json"),
+    )
+    .unwrap();
+    let proofs = std::fs::read_to_string(vec_dir().join("proofs-release.json")).unwrap();
+    std::fs::write(
+        t.join("proofs-release.json"),
+        flip(&proofs, "\"proof\": \"0x"),
+    )
+    .unwrap();
+    let (ok, out) = run(VECTORS, &["release", "--check", &transcript(), &path(&t)]);
+    assert!(!ok, "a changed proof row accepted");
+    assert!(out.contains("MISMATCH proofs-release.json"), "{out}");
+    std::fs::remove_dir_all(&t).unwrap();
+}
+
+/// Review R5-3: `release` refuses a transcript with one point changed (`NOT_RELEASE`), before any key is made.
+#[cfg(feature = "test-hooks")]
+#[test]
+fn release_refuses_another_transcript() {
+    let t = fresh("release-point");
+    let edited = flip(
+        &std::fs::read_to_string(transcript()).unwrap(),
+        "\"G1Powers\": [\n      \"0x",
+    );
+    std::fs::write(t.join("t.json"), edited).unwrap();
+    let (ok, out) = run(VECTORS, &["release", "--check", &path(&t.join("t.json"))]);
+    assert!(
+        !ok && out.contains("NOT_RELEASE"),
+        "a changed point accepted: {out}"
+    );
+    std::fs::remove_dir_all(&t).unwrap();
 }

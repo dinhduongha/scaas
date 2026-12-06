@@ -374,3 +374,13 @@ fn s2_before_the_lists() {
         "the lists decoded before a malformed s2"
     );
 }
+
+/// Review R5-1: `extract` takes only the published EIP-4844 `transcript.json` (its sha256 the provenance constant).
+#[test]
+fn extract_refuses_another_file() {
+    assert_eq!(
+        zether_pool::setup::extract(b"{\"transcripts\": []}"),
+        Err(SetupError::Transcript("not the EIP-4844 transcript.json")),
+        "an input other than the published transcript extracted"
+    );
+}

@@ -4,9 +4,12 @@
 //!   operating system's generator, wiped after use (review Z-4); writes the update with `[s]_2`. Kept for a later release that adds one:
 //!   the release uses the EIP-4844 string as published (ARCH-POS-31's Change).
 //! - `verify-update <prev> <next>`: ZAP-41's update checks.
-//! - `keys <transcript> <sha256>`: the file's sha256 must be the one given; its 2^15 sub-transcript (an EIP-4844
-//!   `transcript.json`) or the string of our form; writes the key rows (`keys::rows_json`) to stdout, `"srs": "release"`
-//!   only for the pinned `setup::POOL_TRANSCRIPT_SHA256`, any other file `"srs": "sha256:<hex>"` (review Z-13).
+//! - `extract <transcript.json> <out>`: the release's final transcript (`setup::extract`) from the EIP-4844
+//!   `transcript.json`, refused unless its sha256 is `setup::EIP4844_TRANSCRIPT_SHA256` (review R5-1).
+//! - `extract --check <transcript.json> <committed>`: makes it again and compares with the committed file.
+//! - `keys <transcript> <sha256>`: the file's sha256 must be the one given; a string of our form (the release's is
+//!   `extract`'s output); writes the key rows (`keys::rows_json`) to stdout, `"srs": "release"` only for the pinned
+//!   `setup::POOL_TRANSCRIPT_SHA256`, any other file `"srs": "sha256:<hex>"` (review Z-13).
 //! - `keys --check <transcript> <sha256> <keys.json>`: regenerates them and compares with the committed rows.
 //!
 //! UNAUDITED.
@@ -17,7 +20,7 @@ use sha2::{Digest, Sha256};
 use zeroize::Zeroize;
 use zether_pool::keys::{keys, rows_json};
 use zether_pool::setup::{
-    contribute, eip4844_powers, label_of, powers_from_json, powers_json, verify_update, Powers,
+    contribute, extract, label_of, powers_from_json, powers_json, verify_update, Powers,
 };
 
 fn fail(msg: impl std::fmt::Display) -> ! {
@@ -29,8 +32,7 @@ fn read(path: &str) -> Vec<u8> {
     std::fs::read(path).unwrap_or_else(|e| fail(format!("{path}: {e}")))
 }
 
-/// The string of `path`, its sha256 checked against `sha`: an EIP-4844 transcript's 2^15 sub-transcript, else our form;
-/// labelled `"release"` only when the file is the pinned `POOL_TRANSCRIPT_SHA256`, else by its own hash (review Z-13).
+/// The string of `path` (our form), its sha256 checked against `sha`; labelled `"release"` only when the file is the pinned `POOL_TRANSCRIPT_SHA256`, else by its own hash (review Z-13).
 fn string_of(path: &str, sha: &str) -> Powers {
     let b = read(path);
     let digest: [u8; 32] = Sha256::digest(&b).into();
@@ -40,12 +42,9 @@ fn string_of(path: &str, sha: &str) -> Powers {
     }
     let label = label_of(&digest);
     eprintln!("[zether-pool-setup] {path}: sha256 ok, reading the powers as \"{label}\"");
-    let p = if b.windows(13).any(|w| w == b"\"transcripts\"") {
-        eip4844_powers(&b, 1 << 15, &label)
-    } else {
-        powers_from_json(&b, &label).map(|(p, _)| p)
-    };
-    p.unwrap_or_else(|e| fail(format!("{path}: {e:?}")))
+    powers_from_json(&b, &label)
+        .map(|(p, _)| p)
+        .unwrap_or_else(|e| fail(format!("{path}: {e:?}")))
 }
 
 fn main() {
@@ -78,6 +77,18 @@ fn main() {
             verify_update(&p, &n, &s2).unwrap_or_else(|e| fail(format!("{e:?}")));
             println!("update ok");
         }
+        ["extract", "--check", upstream, committed] => {
+            let t = extract(&read(upstream)).unwrap_or_else(|e| fail(format!("{upstream}: {e:?}")));
+            if t.as_bytes() != read(committed) {
+                fail(format!("{committed}: differs from the extraction"));
+            }
+            println!("extraction current");
+        }
+        ["extract", upstream, out] => {
+            let t = extract(&read(upstream)).unwrap_or_else(|e| fail(format!("{upstream}: {e:?}")));
+            std::fs::write(out, &t).unwrap_or_else(|e| fail(e));
+            println!("{}", hex::encode(Sha256::digest(t.as_bytes())));
+        }
         ["keys", "--check", path, sha, committed] => {
             let t = string_of(path, sha);
             let rows = keys(&t).unwrap_or_else(|e| fail(format!("{e:?}")));
@@ -94,7 +105,7 @@ fn main() {
             println!("{}", rows_json(&rows, &t));
         }
         _ => {
-            eprintln!("usage: zether-pool-setup contribute <in> <out> | verify-update <prev> <next> | keys [--check] <transcript> <sha256> [keys.json]");
+            eprintln!("usage: zether-pool-setup contribute <in> <out> | verify-update <prev> <next> | extract [--check] <transcript.json> <out|committed> | keys [--check] <transcript> <sha256> [keys.json]");
             std::process::exit(2);
         }
     }

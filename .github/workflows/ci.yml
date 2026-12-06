@@ -63,7 +63,7 @@
 #                  generated and harness-read files out)
 #   clients/clientkeys:    npm ci --ignore-scripts; npm test; its ML-DSA-65 signer (script/pqz/mldsa.mjs) against the DEX:
 #                          MLDSA_CLIENTKEYS=../../clients/clientkeys forge test --ffi --match-path test/liquidity/DexLiquidityMldsa.t.sol
-#   clients/zether-prover: cargo clippy --all-targets -- -D warnings, default and --features hazmat; cargo test; cargo test --features hazmat (ARCH-POS-13: the raw commands, test-only); ./wasm-smoke.sh (wasm32 build + wasm-bindgen + node smoke: the shipped wasm refuses the raw commands) and ZETHER_HAZMAT=1 ./wasm-smoke.sh (the prover in wasm); the pool crate (pool/): python3 -I gen_poseidon.py --check and test_gen_poseidon.py, cargo clippy --all-targets -- -D warnings, default and --features test-hooks, cargo test --release, default and --features test-hooks, zether-pool-vectors --check (--features test-hooks), pool/wasm-smoke.sh, the release rows over the pinned EIP-4844 transcript (pool/scripts/fetch-eip4844-transcript.sh, zether-pool-setup keys --check, zether-pool-vectors release --check); zether-cli --features hazmat against the tokens (ZetherProverCross);
+#   clients/zether-prover: cargo clippy --all-targets -- -D warnings, default and --features hazmat; cargo test; cargo test --features hazmat (ARCH-POS-13: the raw commands, test-only); ./wasm-smoke.sh (wasm32 build + wasm-bindgen + node smoke: the shipped wasm refuses the raw commands) and ZETHER_HAZMAT=1 ./wasm-smoke.sh (the prover in wasm); the pool crate (pool/): python3 -I gen_poseidon.py --check and test_gen_poseidon.py, cargo clippy --all-targets -- -D warnings, default and --features test-hooks, cargo test --release, default and --features test-hooks, zether-pool-vectors --check (--features test-hooks), pool/wasm-smoke.sh, the release rows over the committed final transcript (pool/tests/release.rs: zether-pool-setup keys --check, zether-pool-vectors release --check; the extraction from the published transcript is pool-transcript.yml, manual); zether-cli --features hazmat against the tokens (ZetherProverCross);
 #                          cargo test --test read_balance --bin zether-read-balance -- --include-ignored, default and hazmat (the reading layer against anvil, ANVIL = foundry's)
 #   clients/ua-rs:         one matrix cell per feature set (ua-rs-sign MD-5, T18), each: cargo clippy --locked --all-targets <features> -- -D warnings; cargo test --locked <features> [<tests>]:
 #                          default (wallet + zether + pqz at n2304-kmax4096, the release cell; no_oracle, pqz_wallet_rows; then pqz_read --bin pqz-read -- --include-ignored against anvil),
@@ -1089,17 +1089,10 @@ jobs:
       - name: pool wasm build and node smoke
         working-directory: clients/zether-prover/pool
         run: WASM_BINDGEN=wasm-bindgen ./wasm-smoke.sh
-      # Task 17 Step 3 (ZAP-9, ZAP-42 (3); reviews Z-13, Z-14): the release key rows and proof rows regenerated from the
-      # pinned download (its sha256 checked by the script and by both tools; nothing of it committed)
-      - name: pool release rows (the EIP-4844 2^15 sub-transcript as published)
-        working-directory: clients/zether-prover/pool
-        run: |
-          T=$(scripts/fetch-eip4844-transcript.sh)
-          cargo run --locked --release --bin zether-pool-setup -- keys --check "$T" \
-            8ed1c73857e77ae98ea23e36cdcf828ccbf32b423fddc7480de658f9d116c848 \
-            ../../../smartcontracts/vectors/zether-pool/keys-release.json
-          cargo run --locked --release --features test-hooks --bin zether-pool-vectors -- release --check "$T"
-          rm -rf "$(dirname "$T")"
+      # Task 17 Step 3 (ZAP-9, ZAP-42 (3); reviews Z-13, Z-14, R5-1, R5-4): the release rows are checked against the
+      # committed final transcript (srs/eip4844-2p15.json, no network) by pool/tests/release.rs in the test-hooks run above
+      # (zether-pool-setup keys --check, zether-pool-vectors release --check, each also refusing an edited row); the
+      # extraction from the published EIP-4844 transcript.json is the manual workflow pool-transcript.yml
       - uses: ./.github/actions/foundry
         with:
           version: v1.9.0

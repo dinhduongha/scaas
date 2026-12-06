@@ -16,13 +16,32 @@ use ark_serialize::{CanonicalDeserialize, CanonicalSerialize};
 use rand_chacha::rand_core::SeedableRng;
 use rand_chacha::ChaCha20Rng;
 
-/// ZAP-9's `POOL_TRANSCRIPT_SHA256`: the sha256 of the EIP-4844 ceremony's final `transcript.json` as published
-/// (`ethereum/kzg-ceremony` at 38185acb, its Git LFS oid; 253,714,449 bytes), the one file whose 2^15 sub-transcript is
-/// the release string (ARCH-POS-31's Change). Only a file with this hash is labelled `"release"` (review Z-13).
+/// ZAP-9's `POOL_TRANSCRIPT_SHA256`: the sha256 of the release's final transcript, the file
+/// `smartcontracts/vectors/zether-pool/srs/eip4844-2p15.json` (32,768 G1 and 65 G2 points in this crate's form,
+/// [`powers_json`]), which [`extract`] makes from the EIP-4844 ceremony's `transcript.json`. The one pin: clients fetch
+/// exactly this file, and only a file with this hash is labelled `"release"` (reviews Z-13, R5-1).
 pub const POOL_TRANSCRIPT_SHA256: [u8; 32] = [
+    0xfc, 0xb5, 0xf5, 0x7e, 0x70, 0x53, 0x17, 0x62, 0x00, 0xfd, 0xa8, 0x78, 0x35, 0xcd, 0x63, 0x5b,
+    0x21, 0x8f, 0x7c, 0x27, 0x53, 0xaa, 0x7f, 0x36, 0xae, 0x1a, 0x7d, 0xfa, 0x3c, 0xb5, 0x77, 0x06,
+];
+
+/// The provenance of the release string, not a release pin (ZAP-42; review R5-1): the sha256 of the EIP-4844 ceremony's
+/// final `transcript.json` as published (`ethereum/kzg-ceremony` at 38185acb, its Git LFS oid; 253,714,449 bytes), the
+/// only input [`extract`] accepts.
+pub const EIP4844_TRANSCRIPT_SHA256: [u8; 32] = [
     0x8e, 0xd1, 0xc7, 0x38, 0x57, 0xe7, 0x7a, 0xe9, 0x8e, 0xa2, 0x3e, 0x36, 0xcd, 0xcf, 0x82, 0x8c,
     0xcb, 0xf3, 0x2b, 0x42, 0x3f, 0xdd, 0xc7, 0x48, 0x0d, 0xe6, 0x58, 0xf9, 0xd1, 0x16, 0xc8, 0x48,
 ];
+
+/// The release's final transcript from the EIP-4844 `transcript.json` (its sha256 [`EIP4844_TRANSCRIPT_SHA256`], refused
+/// otherwise): its 2^15 sub-transcript in this crate's form, byte for byte deterministic (review R5-1).
+pub fn extract(upstream: &[u8]) -> Result<String, SetupError> {
+    use sha2::{Digest, Sha256};
+    if <[u8; 32]>::from(Sha256::digest(upstream)) != EIP4844_TRANSCRIPT_SHA256 {
+        return Err(SetupError::Transcript("not the EIP-4844 transcript.json"));
+    }
+    Ok(powers_json(&eip4844_powers(upstream, 1 << 15, "release")?, None) + "\n")
+}
 
 /// The label of a string whose file hashes to `sha256`: `"release"` for [`POOL_TRANSCRIPT_SHA256`], otherwise
 /// `"sha256:<hex>"`, its own name.
