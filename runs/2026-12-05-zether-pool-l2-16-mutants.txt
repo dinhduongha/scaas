@@ -1,0 +1,5 @@
+# 16 mutants at commit e6ec01476 (name | outcome | test)
+typ-ctx-unreduced | killed | ../../scripts/capped forge test --match-path 'test/zether/pool/PoolTyped.t.sol' --match-test 'test_ctxIsDigestModR'
+typ-link-hash-includes-responses | killed | ../../scripts/capped forge test --match-path 'test/zether/pool/PoolTyped.t.sol' --match-test 'test_digestsEqualVector'
+typ-chainuid-from-calldata | killed | ../../scripts/capped forge test --match-path 'test/zether/pool/PoolTyped.t.sol' --match-test 'test_digestsEqualVector'
+3 mutants, 3 killed, 0 survived (0 killed elsewhere), 0 not loaded
