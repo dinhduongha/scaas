@@ -120,14 +120,18 @@ fn circuit(id: u8) -> Result<(PlonkCircuit<Fr>, Vec<Committed>), SetupError> {
     r.map_err(|_| SetupError::Circuit)
 }
 
-/// The proving and verifying keys of `circuitId` `id` from its witness-free circuit, with its committed values.
+/// The proving and verifying keys of `circuitId` `id` from its witness-free circuit, with its committed values; both
+/// keys carry `id` and ZAP-9's digest ([`VerifyingKey::circuit_id`], [`VerifyingKey::digest`]).
 pub fn preprocess_id(
     srs: &Srs,
     id: u8,
 ) -> Result<(ProvingKey, VerifyingKey, Vec<Committed>), SetupError> {
     let (c, cm) = circuit(id)?;
     let rows: Vec<u32> = cm.iter().map(|k| k.row).collect();
-    let (pk, vk) = preprocess(srs, &c, &rows).map_err(|_| SetupError::Circuit)?;
+    let (mut pk, mut vk) = preprocess(srs, &c, &rows).map_err(|_| SetupError::Circuit)?;
+    let digest = Sha256::digest(preimage_plonk(id, &vk, &cm)).into();
+    vk.id = Some((id, digest));
+    pk.vk.id = vk.id;
     Ok((pk, vk, cm))
 }
 

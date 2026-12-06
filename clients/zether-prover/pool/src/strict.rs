@@ -37,6 +37,8 @@ impl From<PointCheck> for Check {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum VerifyError {
     UnsupportedCircuit,
+    /// The key was not made for the `circuitId` named (`keys::preprocess_id`; review Z-1).
+    KeyMismatch,
     BadProof(Check),
 }
 
@@ -99,7 +101,8 @@ fn check_bytes(
         .ok_or(Check::Verify)
 }
 
-/// ZAP-73's strict entry: circuits 16 and 17 only, under the ragequit key `vk`.
+/// ZAP-73's strict entry: circuits 16 and 17 only, under the ragequit key `vk` of that `circuitId` (a key made by
+/// `keys::preprocess_id` for it; any other key is `KeyMismatch`).
 pub fn verify_strict(
     vk: &VerifyingKey,
     circuit_id: u8,
@@ -108,6 +111,9 @@ pub fn verify_strict(
 ) -> Result<(), VerifyError> {
     if !matches!(circuit_id, 16 | 17) {
         return Err(VerifyError::UnsupportedCircuit);
+    }
+    if vk.circuit_id() != Some(circuit_id) {
+        return Err(VerifyError::KeyMismatch);
     }
     check_bytes(vk, stmt, &[], proof, true).map_err(VerifyError::BadProof)
 }

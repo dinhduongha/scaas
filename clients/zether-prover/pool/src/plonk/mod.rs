@@ -21,6 +21,14 @@
 //!   keys, the columns in the gate identity, `cCp_k` before `β`, `π_k(ζ)` after the ten evaluations, the opening batch
 //!   under `v^10`, `v^11`.
 //!
+//! **Circuit separation** (review Z-24). The transcript absorbs the key's selector and sigma commitments, not a
+//! `circuitId` or ZAP-9's digest (upstream's header, unchanged): a proof is bound to the key it was made with, and no
+//! two of the 19 keys share those commitments (a committing gate sets `q_o` on its row; `selector_commitments_live`).
+//! Which key a statement is checked under is the caller's choice; the pool's entries bind it: a key from
+//! [`crate::keys::preprocess_id`] carries its `circuitId` and digest, and the strict, deposit and withdraw entries
+//! refuse a key of another `circuitId` (`KeyMismatch`, review Z-1). Absorbing the digest as well would not stop a
+//! crossed key (the transcript absorbs the key it is given).
+//!
 //! The copied parts are under Jellyfish's licence:
 //!
 //! The MIT License (MIT)
@@ -83,6 +91,21 @@ pub struct VerifyingKey {
     pub cp_rows: Vec<u32>,
     /// `(B_1, B_2, B_3)` of each committed row.
     pub cp_bases: Vec<cp::Bases>,
+    /// ZAP-9's `circuitId` and key digest, set by [`crate::keys::preprocess_id`] only (`None` for a key of any other
+    /// circuit): the entries that verify a pool statement refuse a key of another `circuitId` (review Z-1).
+    pub(crate) id: Option<(u8, [u8; 32])>,
+}
+
+impl VerifyingKey {
+    /// The `circuitId` this key was made for by [`crate::keys::preprocess_id`].
+    pub fn circuit_id(&self) -> Option<u8> {
+        self.id.map(|(i, _)| i)
+    }
+
+    /// ZAP-9's digest of this key, to compare with a release's `POOL_KEY_DIGESTS[circuitId]`.
+    pub fn digest(&self) -> Option<[u8; 32]> {
+        self.id.map(|(_, d)| d)
+    }
 }
 
 /// The ten evaluations at `ζ` and `ζ·g`, then `π_k(ζ)` per committed value.

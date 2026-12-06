@@ -67,6 +67,15 @@ pub enum SigmaError {
     BadOpeningPok,
     /// `dW` or `cCpW` is `O` (ZAP-62 (7)).
     BadCredit,
+    /// The key was not made for this entry's `circuitId` (`keys::preprocess_id`; review Z-1).
+    KeyMismatch,
+}
+
+/// The key `id` names was made for `circuitId` `want` (review Z-1).
+fn key_is(id: Option<u8>, want: u8) -> Result<(), SigmaError> {
+    (id == Some(want))
+        .then_some(())
+        .ok_or(SigmaError::KeyMismatch)
 }
 
 fn keccak(b: &[u8]) -> [u8; 32] {
@@ -534,6 +543,7 @@ fn deposit_call(
     seed: [u8; 32],
     forge: Forge,
 ) -> Result<(DepositProof, Trace), SigmaError> {
+    key_is(pk.vk.circuit_id(), 18)?;
     let (mut plonk_rng, mut rng) = rngs(seed)?;
     let mut tr = Trace::default();
     let b = match pk.vk.cp_bases[..] {
@@ -640,6 +650,7 @@ fn deposit_verify(
     out: &DepositProof,
     skip: Skip,
 ) -> Result<(), SigmaError> {
+    key_is(vk.circuit_id(), 18)?;
     let b = match vk.cp_bases[..] {
         [b] => b,
         _ => return Err(SigmaError::BadProof),
@@ -1000,6 +1011,7 @@ fn withdraw_call(
     if !(var.hidden || var.link) {
         return Err(SigmaError::Input("no committed value: P4's plain prover"));
     }
+    key_is(pk.vk.circuit_id(), var.id().id())?;
     let (mut plonk_rng, mut rng) = rngs(seed)?;
     let mut tr = Trace::default();
     let nb = var.hidden as usize + var.link as usize;
@@ -1327,6 +1339,7 @@ fn withdraw_verify(
     out: &WithdrawProof,
     skip: Skip,
 ) -> Result<(), SigmaError> {
+    key_is(vk.circuit_id(), var.id().id())?;
     let nb = var.hidden as usize + var.link as usize;
     if nb == 0
         || vk.cp_bases.len() != nb

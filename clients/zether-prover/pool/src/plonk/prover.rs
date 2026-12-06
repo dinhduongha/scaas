@@ -97,6 +97,7 @@ pub(crate) fn preprocess(
             .iter()
             .map(|&j| cp::bases(srs, domain_size, j))
             .collect(),
+        id: None,
     };
     let pk = ProvingKey {
         sigmas,

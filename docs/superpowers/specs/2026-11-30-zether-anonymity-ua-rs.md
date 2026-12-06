@@ -313,8 +313,8 @@ and, for a credit, checks the copy's presence first (under `OPTIONAL` a withdraw
 ZAP-62 (7)): absent, it returns an explicit `absent` and decodes nothing; present, `w` from `(C_wa, D_wa)`; never `x_a`
 or a pad (Codex T-9); **`poolVerifyRagequit`** (any handle; it reads no secret) takes a ragequit's statement, rebuilt
 by the caller from the typed operation and the stored leaf, and its proof bytes, and returns accept or one refusal from
-the pool crate's strict entry (ZAP-73: the length, ZAP-36's canonical and per-element checks, then the reference
-verifier); ZAP-77's `…_sign` calls it before it signs (Fable F11-6, controller call 154).
+the pool crate's strict entry (ZAP-73: the key bound to the `circuitId`, the length, ZAP-36's canonical and
+per-element checks, then the reference verifier); ZAP-77's `…_sign` calls it before it signs (Fable F11-6, controller call 154).
 
 <a id="ZAP-75"></a>**ZAP-75 — What is shown before each signature** (the terms checked and then signed,
 [CLI-SGN-27](../../clients/signers-clientkeys.md#CLI-SGN-27); every named field decoded, the nested transfer included,

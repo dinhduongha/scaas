@@ -575,7 +575,9 @@ Zether transfer prover, its own arkworks major, ZAP-74; review R2-3; the spike s
 ragequit's `…_sign`, ZAP-77) calls that strict entry, through `ua-rs`'s `poolVerifyRagequit` (ZAP-74): ZAP-36's canonical
 and per-element checks before this crate's reference verifier, which reduces mod `r` (Task 13's `alias_fixtures_live`
 and `strict_refuses_fixtures`; Codex U-2, controller calls 145, 154). The entry serves circuits 16 and 17 only, its
-one consumer; another circuit is refused, and the `cCp` and Σ / PoK point fixtures are tested through the verifiers
+one consumer; another circuit is refused; the key it is given must be the one the key generator made for the
+`circuitId` it is asked for (each key carries its `circuitId` and ZAP-9 digest; a crossed key is `KeyMismatch`, as in the
+deposit and withdraw entries; review Z-1), and the `cCp` and Σ / PoK point fixtures are tested through the verifiers
 that consume those fields (Codex V-4, controller call 158). **What runs, per change** (no PQZ gate applies): the
 crate's tests at every target, wasm32 included (its build is a named task, ZAP-35); the Poseidon KAT; the transcript KATs
 reproduced by Rust and Solidity (ZAP-70); the generator's `--check` against the pinned transcript and the release

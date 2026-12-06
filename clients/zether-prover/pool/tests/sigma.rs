@@ -17,6 +17,7 @@ use std::sync::OnceLock;
 use zether_pool::circuit::deposit::{self, DepositPublic, DepositWit};
 use zether_pool::circuit::ragequit::{self, RagequitPublic, RagequitWit};
 use zether_pool::circuit::withdraw::{self, Variant, WithdrawPublic, WithdrawWit};
+use zether_pool::keys::preprocess_id;
 use zether_pool::note::{ak, ivk, leaf, nf_lineage, owner, pair_right};
 use zether_pool::plonk::{self, fr_bytes, g1_bytes, preprocess, ProvingKey, Srs, VerifyingKey};
 use zether_pool::sigma::{
@@ -205,23 +206,13 @@ fn srs() -> &'static Srs {
     })
 }
 
-/// The keys of `circuitId` `id` (withdraw 0–15, ragequit 16, deposit 18) from its witness-free circuit, made once.
+/// The keys of `circuitId` `id` (withdraw 0–15, ragequit 16, deposit 18), made once by the key generator (each bound
+/// to its `circuitId`).
 fn keys(id: u8) -> &'static (ProvingKey, VerifyingKey) {
     static K: [OnceLock<(ProvingKey, VerifyingKey)>; 19] = [const { OnceLock::new() }; 19];
-    K[id as usize].get_or_init(|| match id {
-        18 => {
-            let (c, cm) = deposit::build(&DepositPublic::default(), None).unwrap();
-            preprocess(srs(), &c, &[cm.row]).unwrap()
-        }
-        16 => {
-            let c = ragequit::build(false, &RagequitPublic::default(), None).unwrap();
-            preprocess(srs(), &c, &[]).unwrap()
-        }
-        _ => {
-            let (c, cm) = withdraw::build(var(id), &WithdrawPublic::default(), None).unwrap();
-            let rows: Vec<u32> = cm.iter().map(|k| k.row).collect();
-            preprocess(srs(), &c, &rows).unwrap()
-        }
+    K[id as usize].get_or_init(|| {
+        let (pk, vk, _) = preprocess_id(srs(), id).unwrap();
+        (pk, vk)
     })
 }
 
@@ -1037,4 +1028,50 @@ fn zero_challenge_refused() {
     );
     assert_eq!(challenge_nonzero(Fr::one()), Ok(Fr::one()));
     let _ = (sigma::INIT_SIGMA, G1Projective::zero());
+}
+
+/// Review Z-1 (Codex C-4): the committing entries bind the `circuitId` to the key: an honest hidden `LINEAGE` withdraw
+/// (9) verified as the `CREATOR` variant (13, the same input and commitment counts) under its own key, and a key made
+/// outside the key generator, are refused; the matching pairs accepted.
+#[test]
+fn entries_bind_circuit_to_key() {
+    let s = wstmt(90);
+    let (o, _) = withdraw_seeded(9, &s, note(label0(), W), 11, Forge::default());
+    assert_eq!(
+        verify_withdraw(&keys(9).1, var(9), &s, &o),
+        Ok(()),
+        "the matching key"
+    );
+    assert_eq!(
+        verify_withdraw(&keys(9).1, var(13), &s, &o),
+        Err(SigmaError::KeyMismatch),
+        "key 9 accepted as circuit 13"
+    );
+    let (c, cm) = withdraw::build(var(9), &WithdrawPublic::default(), None).unwrap();
+    let rows: Vec<u32> = cm.iter().map(|k| k.row).collect();
+    let (_, bare) = preprocess(srs(), &c, &rows).unwrap();
+    assert_eq!(
+        verify_withdraw(&bare, var(9), &s, &o),
+        Err(SigmaError::KeyMismatch),
+        "a key of no circuitId accepted as circuit 9"
+    );
+    let st = dstmt(D, V);
+    let (d, _) = deposit_seeded(&st, V, 12, Forge::default());
+    let (c, cm) = deposit::build(&DepositPublic::default(), None).unwrap();
+    let (_, bare18) = preprocess(srs(), &c, &[cm.row]).unwrap();
+    assert_eq!(
+        verify_deposit(&keys(18).1, &st, &d),
+        Ok(()),
+        "the deposit's key"
+    );
+    assert_eq!(
+        verify_deposit(&bare18, &st, &d),
+        Err(SigmaError::KeyMismatch),
+        "a key of no circuitId accepted as the deposit's"
+    );
+    assert_eq!(
+        prove_withdraw(&keys(13).0, var(9), &s, note(label0(), W)).err(),
+        Some(SigmaError::KeyMismatch),
+        "the prover took key 13 for circuit 9"
+    );
 }

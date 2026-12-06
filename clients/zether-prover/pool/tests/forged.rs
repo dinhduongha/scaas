@@ -15,6 +15,7 @@ use zether_pool::circuit::deposit::{self, DepositPublic, DepositWit};
 use zether_pool::circuit::ragequit::{self, RagequitPublic, RagequitWit};
 use zether_pool::circuit::withdraw::{self, Variant, WithdrawPublic};
 use zether_pool::forged::{self, Alias};
+use zether_pool::keys::preprocess_id;
 use zether_pool::note::{ak, ivk, leaf, nf_creator, nf_lineage, owner, pair_right};
 use zether_pool::plonk::{
     self, g1_from_bytes, preprocess, PointCheck, ProvingKey, Srs, VerifyingKey,
@@ -39,17 +40,12 @@ fn srs() -> &'static Srs {
     })
 }
 
-/// The ragequit keys (16, 17) and the deposit's (18), made once.
+/// The ragequit keys (16, 17) and the deposit's (18), made once by the key generator (each bound to its `circuitId`).
 fn keys(id: u8) -> &'static (ProvingKey, VerifyingKey) {
     static K: [OnceLock<(ProvingKey, VerifyingKey)>; 3] = [const { OnceLock::new() }; 3];
     K[id as usize - 16].get_or_init(|| {
-        if id == 18 {
-            let (c, cm) = deposit::build(&DepositPublic::default(), None).unwrap();
-            preprocess(srs(), &c, &[cm.row]).unwrap()
-        } else {
-            let c = ragequit::build(id == 17, &RagequitPublic::default(), None).unwrap();
-            preprocess(srs(), &c, &[]).unwrap()
-        }
+        let (pk, vk, _) = preprocess_id(srs(), id).unwrap();
+        (pk, vk)
     })
 }
 
@@ -253,4 +249,33 @@ fn strict_refuses_fixtures() {
             "circuit {other}"
         );
     }
+}
+
+/// Review Z-1: the strict entry binds the `circuitId` it is asked for to the key it is given: the honest 16 and 17
+/// pairs accepted, each crossed (an honest proof with the other ragequit's key, the same key made outside the key
+/// generator) refused before any byte check.
+#[test]
+fn strict_binds_circuit_to_key() {
+    for (id, other) in [(16u8, 17u8), (17, 16)] {
+        let (stmt, proof) = honest(other);
+        assert_eq!(
+            strict(other, &stmt, &proof),
+            Ok(()),
+            "{other}: the matching key"
+        );
+        assert_eq!(
+            verify_strict(&keys(other).1, id, &stmt, &proof),
+            Err(VerifyError::KeyMismatch),
+            "key {other} accepted as circuit {id}"
+        );
+    }
+    // the same key made outside the key generator: no circuitId
+    let c = ragequit::build(true, &RagequitPublic::default(), None).unwrap();
+    let (_, bare) = preprocess(srs(), &c, &[]).unwrap();
+    let (stmt, proof) = honest(17);
+    assert_eq!(
+        verify_strict(&bare, 17, &stmt, &proof),
+        Err(VerifyError::KeyMismatch),
+        "a key of no circuitId accepted as circuit 17"
+    );
 }

@@ -818,8 +818,32 @@ TASKS["15"] = [
      f"{R_POOL} --test vectors check_refuses_stale_input", "not refused as a stale input"),
 ]
 
-# Task 15 Step 5: every task's whole list once more, at the final commit
-TASKS["all"] = [m for t in sorted((k for k in TASKS if k != "all"), key=int) for m in TASKS[t]]
+SIGMA = f"{R_POOL} --test sigma"
+
+
+def r1(name, edits, test_file, test, expect):
+    """A review round 1 mutant (scratchpad STATUS Z-<n>): the fix undone, killed by `test` in tests/<test_file>.rs at
+    its own failure text."""
+    return (name, edits, f"{R_POOL} --test {test_file} {test}", expect)
+
+
+# The L0 review's round 1 fixes (Z-1 ... Z-32), one or more mutants per fix
+TASKS["R1"] = [
+    # Z-1: the key bound to its circuitId
+    r1("z1-strict-no-key-id", [(ST, "    if vk.circuit_id() != Some(circuit_id) {\n", "    if false {\n")],
+       "forged", "strict_binds_circuit_to_key", "key 17 accepted as circuit 16"),
+    r1("z1-withdraw-no-key-id",
+       [(SIG, "    key_is(vk.circuit_id(), var.id().id())?;\n    let nb = ", "    let nb = ")],
+       "sigma", "entries_bind_circuit_to_key", "key 9 accepted as circuit 13"),
+    r1("z1-deposit-no-key-id",
+       [(SIG, "    key_is(vk.circuit_id(), 18)?;\n    let b = match vk.cp_bases", "    let b = match vk.cp_bases")],
+       "sigma", "entries_bind_circuit_to_key", "a key of no circuitId accepted as the deposit's"),
+    r1("z1-prover-no-key-id", [(SIG, "    key_is(pk.vk.circuit_id(), var.id().id())?;\n", "")],
+       "sigma", "entries_bind_circuit_to_key", "the prover took key 13 for circuit 9"),
+]
+
+# Task 15 Step 5: every task's whole list once more, at the final commit; then the review round's
+TASKS["all"] = [m for t in sorted((k for k in TASKS if k.isdigit()), key=int) for m in TASKS[t]] + TASKS["R1"]
 
 # Equivalent mutants: not run, not counted as killed; stated in the task's record (Codex V-10, W-13)
 EQUIVALENT = {
