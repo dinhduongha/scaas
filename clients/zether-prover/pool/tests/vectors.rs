@@ -24,6 +24,19 @@ fn check(d: &Path) -> (bool, String) {
 }
 
 /// The directory's files into `t` (the release transcript's `srs/` is not read by `--check`).
+/// A fresh directory of its own under the target's temp dir: `create_dir` fails on an existing name, so two runs on one
+/// target never share or remove each other's (review CX56 A-2).
+fn fresh(name: &str) -> PathBuf {
+    (0..)
+        .map(|i| Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("{name}-{i}")))
+        .find(|t| match std::fs::create_dir(t) {
+            Ok(()) => true,
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => false,
+            Err(e) => panic!("{e}"),
+        })
+        .unwrap()
+}
+
 fn copy_files(t: &Path) {
     for e in std::fs::read_dir(dir()).unwrap() {
         let p = e.unwrap().path();
@@ -45,9 +58,7 @@ fn check_regenerates() {
 /// it, before regenerating.
 #[test]
 fn check_refuses_stale_input() {
-    let t = Path::new(env!("CARGO_TARGET_TMPDIR")).join("vectors-stale");
-    let _ = std::fs::remove_dir_all(&t);
-    std::fs::create_dir_all(&t).unwrap();
+    let t = fresh("vectors-stale");
     copy_files(&t);
     let p = t.join("poseidon.json");
     let s = std::fs::read_to_string(&p).unwrap();
@@ -68,9 +79,7 @@ fn check_refuses_stale_input() {
 /// opened; `--check` reads no path the files under review name.
 #[test]
 fn check_refuses_unexpected_input() {
-    let t = Path::new(env!("CARGO_TARGET_TMPDIR")).join("vectors-unexpected");
-    let _ = std::fs::remove_dir_all(&t);
-    std::fs::create_dir_all(&t).unwrap();
+    let t = fresh("vectors-unexpected");
     copy_files(&t);
     let p = t.join("points.json");
     let s = std::fs::read_to_string(&p).unwrap();
@@ -98,9 +107,7 @@ fn check_refuses_unexpected_input() {
 #[cfg(unix)]
 #[test]
 fn check_refuses_a_link() {
-    let t = Path::new(env!("CARGO_TARGET_TMPDIR")).join("vectors-link");
-    let _ = std::fs::remove_dir_all(&t);
-    std::fs::create_dir_all(&t).unwrap();
+    let t = fresh("vectors-link");
     copy_files(&t);
     std::fs::remove_file(t.join("derive.json")).unwrap();
     std::os::unix::fs::symlink(

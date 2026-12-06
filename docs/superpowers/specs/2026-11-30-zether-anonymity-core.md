@@ -562,7 +562,8 @@ bytes as compressed points in hex, `smartcontracts/vectors/zether-pool/srs/eip48
 the pinned download beside a release is that file at the release commit, the only file whose sha256 is
 `POOL_TRANSCRIPT_SHA256`, and it is never fetched by a contract. CI checks the generator against the committed file
 (ZAP-42 (3)) on every run, with no network; a manual job checks the extraction again from the published
-`transcript.json` (`extract --check`), and the whole EIP-4844 chain (the published `transcript.json`, 253,714,449 bytes ≈ 254 MB [cited]) is verified
+`transcript.json` (`extract --check`, which also refuses a copy with one digit changed; the release tools read and write
+regular files only, a link refused; an update made by `contribute` is never labelled `release`), and the whole EIP-4844 chain (the published `transcript.json`, 253,714,449 bytes ≈ 254 MB [cited]) is verified
 once by ZAP-42 (1) and (2) and the result published with the release.
 
 <a id="ZAP-42"></a>**ZAP-42 — Verification**, by anyone, with open tools: (1) the existing verifier (`kzg-ceremony-verifier`) over the whole

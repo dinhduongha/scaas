@@ -40,6 +40,14 @@ fn update_checks() {
         Ok(()),
         "the valid update"
     );
+    // review CX56 C-1: an update changes the string, so it never keeps the release label
+    let mut r = t.clone();
+    r.label = "release".into();
+    assert_eq!(
+        contribute(&r, Fr::from(5u64)).unwrap().powers.label,
+        "contribution",
+        "an update of the release string kept its label"
+    );
     let mut g1 = u.powers.clone();
     g1.g1[10] = g1.g1[11];
     assert_eq!(

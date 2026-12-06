@@ -246,3 +246,89 @@ fn extract_check_compares_every_byte() {
         "an extraction with a changed point accepted"
     );
 }
+
+/// Review CX56 X-2: the command's own compare, `extract --compare <extraction> <committed>` (the step `extract --check`
+/// runs after extracting): the committed file against itself is current (control); a copy with one point changed is
+/// refused by name, nonzero.
+#[cfg(feature = "test-hooks")]
+#[test]
+fn extract_compare_refuses_a_changed_extraction() {
+    let (ok, out) = run(
+        SETUP,
+        &["extract", "--compare", &transcript(), &transcript()],
+    );
+    assert!(
+        ok && out.contains("extraction current"),
+        "the committed file refused: {out}"
+    );
+    let t = fresh("extract-compare");
+    let edited = flip(
+        &std::fs::read_to_string(transcript()).unwrap(),
+        "\"G2Powers\": [\n      \"0x",
+    );
+    std::fs::write(t.join("e.json"), edited).unwrap();
+    let (ok, out) = run(
+        SETUP,
+        &[
+            "extract",
+            "--compare",
+            &path(&t.join("e.json")),
+            &transcript(),
+        ],
+    );
+    assert!(
+        !ok && out.contains("differs from the extraction"),
+        "a changed extraction accepted: {out}"
+    );
+    std::fs::remove_dir_all(&t).unwrap();
+}
+
+/// Review CX56 A-1 (the CX3 X-1 rule): the release tools read and write regular files only. A link to the right bytes
+/// is refused as an input; a link at an output name is refused before anything is read, and its target keeps its bytes.
+#[cfg(all(feature = "test-hooks", unix))]
+#[test]
+fn release_tools_refuse_links() {
+    let t = fresh("release-links");
+    let link = t.join("t.json");
+    std::os::unix::fs::symlink(std::fs::canonicalize(transcript()).unwrap(), &link).unwrap();
+    for (bin, args, says) in [
+        (
+            SETUP,
+            vec!["extract", "--compare", &path(&link), &transcript()],
+            "not a regular file",
+        ),
+        (
+            SETUP,
+            vec!["extract", "--compare", &transcript(), &path(&link)],
+            "not a regular file",
+        ),
+        (
+            VECTORS,
+            vec!["release", "--check", &path(&link)],
+            "NOT_A_FILE",
+        ),
+    ] {
+        let (ok, out) = run(bin, &args);
+        assert!(
+            !ok && out.contains(says),
+            "a linked input read: {args:?}: {out}"
+        );
+    }
+    let victim = t.join("victim");
+    std::fs::write(&victim, "keep").unwrap();
+    let out_link = t.join("out.json");
+    std::os::unix::fs::symlink(&victim, &out_link).unwrap();
+    for cmd in ["extract", "contribute"] {
+        let (ok, out) = run(SETUP, &[cmd, &transcript(), &path(&out_link)]);
+        assert!(
+            !ok && out.contains("not a regular file"),
+            "{cmd} wrote through a link: {out}"
+        );
+        assert_eq!(
+            std::fs::read(&victim).unwrap(),
+            b"keep",
+            "{cmd} changed the link's target"
+        );
+    }
+    std::fs::remove_dir_all(&t).unwrap();
+}

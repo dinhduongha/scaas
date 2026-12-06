@@ -156,6 +156,7 @@ fn shape_ok(t: &Powers) -> Result<(), SetupError> {
 
 /// A contribution with the secret `s` (drawn by the caller on its offline machine; `s = 0` refused). The powers of `s`
 /// and this copy of `s` are wiped before it returns (review Z-4; ZAP-41 "`s` destroyed"); the caller wipes its own.
+/// The update is labelled `contribution`, never its input's label: a changed string is not the release (review CX56 C-1).
 pub fn contribute(t: &Powers, s: Fr) -> Result<Update, SetupError> {
     use zeroize::{Zeroize, Zeroizing};
     let mut s = s;
@@ -180,7 +181,7 @@ pub fn contribute(t: &Powers, s: Fr) -> Result<Update, SetupError> {
         powers: Powers {
             g1: G1Projective::normalize_batch(&p1),
             g2: G2Projective::normalize_batch(&p2),
-            label: t.label.clone(),
+            label: "contribution".into(),
         },
         s2,
     })

@@ -66,6 +66,6 @@ TASKS["R2"] = [
      f"{R_POOL_DEV} --test setup raw_strings_checked", "a domain of usize::MAX rows"),
     r1("cx2-a4-width-late", [(SETUP, "    if h.len() != 2 * T::zero().compressed_size() {\n", "    if false {\n")],
        "setup", "shape_refused_before_decoding", "a 49-byte G1 point decoded before its width was checked"),
-    r1("cx2-x1-link-followed", [(VEC, "    match std::fs::symlink_metadata(&p) {\n", "    match std::fs::metadata(&p) {\n")],
+    r1("cx2-x1-link-followed", [(VEC, "    match std::fs::symlink_metadata(p) {\n", "    match std::fs::metadata(p) {\n")],
        "vectors", "check_refuses_a_link", "a linked input accepted"),
 ]

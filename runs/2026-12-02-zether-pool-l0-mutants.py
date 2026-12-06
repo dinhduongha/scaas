@@ -39,7 +39,7 @@ R_ZP = f"cd {ZP} && CARGO_INCREMENTAL=0 CAPPED_MEM=3G ../../scripts/capped cargo
 # One definition file per task (owner 2026-12-06): runs/mutants/zether-pool-l0/<task>.py, each run in this module's
 # namespace in ORDER (a later task reads an earlier one's lists and constants); check and run are unchanged
 TASKS = {}
-ORDER = ['2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12', '13', '14', '15', 'R1', 'R2', 'R3', 'R4', 'R5']
+ORDER = ['2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12', '13', '14', '15', 'R1', 'R2', 'R3', 'R4', 'R5', 'R6']
 DEFS = Path(__file__).parent / "mutants" / "zether-pool-l0"
 for _task in ORDER:
     _path = DEFS / f"{_task}.py"
@@ -54,6 +54,7 @@ TASKS["all"] = (
     + TASKS["R3"]
     + TASKS["R4"]
     + TASKS["R5"]
+    + TASKS["R6"]
 )
 
 # Review round 3's rerun (controller 2026-12-06): after a whole-list run on tree ZPOOL_BASE, the mutants whose target
@@ -67,7 +68,7 @@ if os.environ.get("ZPOOL_TASK") == "rerun":
             ["git", "diff", "--name-only", base, "HEAD"], capture_output=True, text=True, check=True
         ).stdout.split()
     )
-    later = {m[0] for m in TASKS["R2"] + TASKS["R3"] + TASKS["R4"] + TASKS["R5"]}
+    later = {m[0] for m in TASKS["R2"] + TASKS["R3"] + TASKS["R4"] + TASKS["R5"] + TASKS["R6"]}
     TASKS["rerun"] = [m for m in TASKS["all"] if m[0] not in later and any(e[0] in changed for e in m[1])] + [
         m for m in TASKS["all"] if m[0] in later
     ]
