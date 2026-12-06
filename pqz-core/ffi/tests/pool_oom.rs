@@ -4,7 +4,10 @@
 //! allocator refuses every allocation of at least LIMIT bytes while armed (pqzh-ligero's tests/oom.rs); unarmed, it
 //! records a circuit build's peak live bytes (L0+L1 review cx E-1: the sum it holds at once), which the verifier's
 //! precheck (`rel::BUILD_RESERVE`) must cover. The limits stay above the largest allocation the verifier leaves infallible (a decoded `N`-word vector of the
-//! statement, `8 N` bytes). UNAUDITED.
+//! statement, `8 N` bytes). Armed with a headroom instead, it caps the bytes live once the precheck's buffer is
+//! released (memory taken between the precheck and the build): the build fits, the combination's accumulator does not,
+//! and that buffer too is a fault, never an abort (mutant rv3-comb-acc-infallible: the precheck alone stops every
+//! single-request limit first). UNAUDITED.
 #![cfg(all(feature = "pqzh", feature = "prove", feature = "test-hooks"))]
 
 use std::alloc::{GlobalAlloc, Layout, System};
@@ -24,13 +27,27 @@ static LARGEST: AtomicUsize = AtomicUsize::new(0);
 /// only its largest request); the default `realloc` goes through `alloc` and `dealloc`
 static LIVE: AtomicUsize = AtomicUsize::new(0);
 static PEAK: AtomicUsize = AtomicUsize::new(0);
+/// armed: the headroom over the bytes live when the precheck's buffer (`rel::BUILD_RESERVE` bytes) is released; CEIL
+/// the live ceiling it sets there
+static HEAD: AtomicUsize = AtomicUsize::new(usize::MAX);
+static CEIL: AtomicUsize = AtomicUsize::new(usize::MAX);
+/// recorded after that release: the live bytes then, the largest request, the bytes live before it and the peak
+/// before it
+static AFTER: AtomicBool = AtomicBool::new(false);
+static REL: AtomicUsize = AtomicUsize::new(0);
+static BIG: AtomicUsize = AtomicUsize::new(0);
+static BIG_AT: AtomicUsize = AtomicUsize::new(0);
+static BIG_PK: AtomicUsize = AtomicUsize::new(0);
+static PK: AtomicUsize = AtomicUsize::new(0);
 
 unsafe impl GlobalAlloc for Cap {
     unsafe fn alloc(&self, l: Layout) -> *mut u8 {
         if RECORD.load(SeqCst) {
             LARGEST.fetch_max(l.size(), SeqCst);
         }
-        if l.size() >= LIMIT.load(SeqCst) {
+        if l.size() >= LIMIT.load(SeqCst)
+            || LIVE.load(SeqCst).saturating_add(l.size()) > CEIL.load(SeqCst)
+        {
             return std::ptr::null_mut();
         }
         let p = unsafe { System.alloc(l) };
@@ -38,12 +55,31 @@ unsafe impl GlobalAlloc for Cap {
             let now = LIVE.fetch_add(l.size(), SeqCst) + l.size();
             if RECORD.load(SeqCst) {
                 PEAK.fetch_max(now, SeqCst);
+                if AFTER.load(SeqCst) {
+                    if l.size() > BIG.load(SeqCst) {
+                        BIG.store(l.size(), SeqCst);
+                        BIG_AT.store(now - l.size(), SeqCst);
+                        BIG_PK.store(PK.load(SeqCst), SeqCst);
+                    }
+                    PK.fetch_max(now, SeqCst);
+                }
             }
         }
         p
     }
     unsafe fn dealloc(&self, p: *mut u8, l: Layout) {
-        LIVE.fetch_sub(l.size(), SeqCst);
+        let now = LIVE.fetch_sub(l.size(), SeqCst) - l.size();
+        if l.size() == rel::BUILD_RESERVE {
+            let h = HEAD.load(SeqCst);
+            if h != usize::MAX {
+                CEIL.store(now.saturating_add(h), SeqCst);
+            }
+            if RECORD.load(SeqCst) {
+                AFTER.store(true, SeqCst);
+                REL.store(now, SeqCst);
+                PK.store(now, SeqCst);
+            }
+        }
         unsafe { System.dealloc(p, l) }
     }
 }
@@ -140,6 +176,60 @@ fn pool_verifier_out_of_memory_is_a_fault() {
             "{n:?} {m:?}"
         );
     }
+}
+
+/// L0 review group 3 (mutant rv3-comb-acc-infallible): memory taken after the precheck's release. Unarmed, the largest
+/// request after it is the combination's accumulator (`m ell` Acc4 of four u128, 64 B), and the peak before it stays
+/// below the bytes live with it (the window: the build fits, the accumulator does not); armed with a headroom in that
+/// window, WITHDRAW-HIDDEN C1U1 P2's verify is `Err(NodeFault)`, never an abort; disarmed, `Ok(true)` again
+#[test]
+fn pool_comb_after_precheck_is_a_fault() {
+    let _one = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
+    let c1u1 = Flags {
+        a: false,
+        c: true,
+        l: false,
+        u: true,
+    };
+    let x = honest(PoolName::WithdrawHidden, c1u1, PoolMatrix::P2);
+    let st = x.bytes();
+    let pf = pool::prove_seeded(x.op, &st, &x.wit, [3; 32]).expect("the honest prover");
+    BIG.store(0, SeqCst);
+    RECORD.store(true, SeqCst);
+    let r = pool::verify(x.op, &st, &pf);
+    RECORD.store(false, SeqCst);
+    AFTER.store(false, SeqCst);
+    assert_eq!(r, Ok(true), "unarmed");
+    let (rel0, big, at, pk) = (
+        REL.load(SeqCst),
+        BIG.load(SeqCst),
+        BIG_AT.load(SeqCst),
+        BIG_PK.load(SeqCst),
+    );
+    let p = Params::proven();
+    let rows = rel::rows_of(x.op, &st, &p).expect("rows");
+    assert_eq!(
+        big,
+        rows * p.ell * 64,
+        "the largest request after the precheck is the accumulator"
+    );
+    assert!(
+        pk < at + big,
+        "no window: the peak {pk} B before the accumulator, {} B with it",
+        at + big
+    );
+    let head = (pk + at + big) / 2 - rel0;
+    eprintln!(
+        "pool_oom {}: after the precheck, peak {} B before the accumulator ({big} B), headroom {head} B",
+        pqz_stmt::SET,
+        pk - rel0
+    );
+    HEAD.store(head, SeqCst);
+    let r = pool::verify(x.op, &st, &pf);
+    HEAD.store(usize::MAX, SeqCst);
+    CEIL.store(usize::MAX, SeqCst);
+    assert_eq!(r, Err(NodeFault), "armed with the headroom {head} B");
+    assert_eq!(pool::verify(x.op, &st, &pf), Ok(true), "disarmed");
 }
 
 /// L0 review group 6 (Codex R-9): op 13's digest under a verifier fault is `Err(NodeFault)`, never a panic, and only a
