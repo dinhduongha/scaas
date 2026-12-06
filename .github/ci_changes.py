@@ -126,6 +126,9 @@ JOBS = {
         # reference generator splits by (gas/generate.py --check, ARCH-POS-41)
         "smartcontracts/evm/test/vectors/sdk_gas/",
         "smartcontracts/evm/test/vectors/sdk_gas_map.json",
+        # the forge files whose `_row(...)` pins generate.py --check reads (inputs.json `forge`; follow-up FC-2)
+        "smartcontracts/evm/test/pqchat/PqChatGas.t.sol",
+        "smartcontracts/evm/test/ua/UAVerifyOnlyGas.t.sol",
     ]
     + PROFILE
     + UARS,
@@ -442,6 +445,9 @@ if __name__ == "__main__":
     assert not needed(["clients/scaas-sdk/runs/2026-11-17-scaas-sdk-summary.txt"])["scaas-sdk"]
     # ARCH-POS-41 (review V-1 / X-3): the reference table's generator check reads the pins' rule table and the pins
     for p in ("smartcontracts/evm/test/vectors/sdk_gas_map.json", "smartcontracts/evm/test/vectors/sdk_gas/Token.json"):
+        assert needed([p])["scaas-sdk"], p
+    # follow-up FC-2: and the two forge files whose `_row(...)` pins generate.py reads (inputs.json)
+    for p in ("smartcontracts/evm/test/pqchat/PqChatGas.t.sol", "smartcontracts/evm/test/ua/UAVerifyOnlyGas.t.sol"):
         assert needed([p])["scaas-sdk"], p
     # owner 2026-11-27: the profile store starts its own job and every job over the SDK; the SDK alone does not start its job
     prof = {j for j, r in needed(["clients/scaas-profile/src/store.rs"]).items() if r}
