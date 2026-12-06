@@ -426,6 +426,11 @@ in `dev` (it is: PR #66), and is done before Task 6. It is written as tasks in [
     the name varies on `C` (every other letter it varies on set) over both matrices (MDS, P2), one proof each: the
     `C0` ragequit owner holds `ask` / `nk`. Shown like MDS's: the mutant `ct-pool-branch-on-beta` killed, and one on a
     `C0`-only path, `ct-pool-rq-owner-on-ask` (the ragequit's key-chain owner), killed.
+38. **(L0+L1 review Fable X-1; coordinator 2026-12-07)** No wasm32 product pool prover at L1. The wasm32 product
+    prover of `pool::prove` and the byte witness for C / wasm32 are built by the first layer that ships a wasm32 caller
+    of `pool::prove` (L3 or later), and that layer pays its own full gate. PQP-52 and PQP-111 ask no wasm32 product
+    prover at L1 (plan Q1 option b and item 9 stand). Task 30 Step 1 measures the wasm32 prover's peak memory on a
+    `test-hooks` build, and says so.
 
 ---
 
