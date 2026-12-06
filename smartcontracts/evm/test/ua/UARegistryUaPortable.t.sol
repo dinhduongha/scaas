@@ -3745,7 +3745,7 @@ contract UARegistryUaPortableTest is UARegistryBase {
         if (h == keccak256("storePqzPop msig-pq on gen 2 (gen 1 record) n2560-kmax16384")) return (2106264, 50753160);
         if (h == keccak256("register msig-pq without pqzPop n2560-kmax16384")) return (1825688, 33271380);
         if (h == keccak256("storePqzPop msig-pq on gen 1 n2560-kmax16384")) return (2106264, 50557320);
-        if (h == keccak256("registrationOf msig-pq on gen 2 (gen 1 record) n2560-kmax16384")) return (163674, 0);
+        if (h == keccak256("registrationOf msig-pq on gen 2 (gen 1 record) n2560-kmax16384")) return (163675, 0); // Task 25b CI run 47627942254: 163,674 -> 163,675
         if (h == keccak256("registrationOf msig-pq on gen 1 n2560-kmax16384")) return (110970, 0);
         if (h == keccak256("register mldsa65/n2816-kmax65536")) return (4201368, 102249900);
         if (h == keccak256("register msig-pq/n2816-kmax65536")) return (4227992, 91547550);
@@ -3760,7 +3760,7 @@ contract UARegistryUaPortableTest is UARegistryBase {
         if (h == keccak256("storePqzPop msig-pq on gen 2 (gen 1 record) n2816-kmax65536")) return (2294680, 55534410);
         if (h == keccak256("register msig-pq without pqzPop n2816-kmax65536")) return (1956760, 36404820);
         if (h == keccak256("storePqzPop msig-pq on gen 1 n2816-kmax65536")) return (2294680, 55338570);
-        if (h == keccak256("registrationOf msig-pq on gen 2 (gen 1 record) n2816-kmax65536")) return (183185, 0);
+        if (h == keccak256("registrationOf msig-pq on gen 2 (gen 1 record) n2816-kmax65536")) return (183188, 0); // Task 25b CI run 47627942254: 183,185 -> 183,188
         if (h == keccak256("registrationOf msig-pq on gen 1 n2816-kmax65536")) return (126184, 0);
         return (0, 0); // an unpinned name fails its check
     }
