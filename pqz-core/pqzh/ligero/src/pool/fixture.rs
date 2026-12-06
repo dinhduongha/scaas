@@ -22,12 +22,25 @@ use super::hash::{self as h, PoolMatrix, D8, DEPTH};
 use super::rel::{
     ChangeWit, Keys, LinkWit, NoteInWit, NoteOutWit, OutWit, Owner, RagequitWit, Wit, WithdrawWit,
 };
-use crate::fq::Fq;
+use crate::fq::{Fq, Q};
 use crate::ring::{digits, encrypt, keypair, polys, Poly, N};
 
 const M32: u64 = 0xffff_ffff;
-/// `C1`'s memo salt: each word `< q` at every set
-pub const SALT: [u64; 2] = [0x01_2345_6789, 0x0f_edcb_a987];
+/// `C1`'s memo salt as the struct's `bytes16` (L0 review Fable X-1): each `be64` half above `q` at every set, so the
+/// statement's words are PQP-8's reductions, never the bytes
+pub const SALT16: [u8; 16] = [
+    0xf1, 0xf2, 0xf3, 0xf4, 0xf5, 0xf6, 0xf7, 0xf8, 0xe1, 0xe2, 0xe3, 0xe4, 0xe5, 0xe6, 0xe7, 0xe8,
+];
+const fn be64(b: &[u8; 16], at: usize) -> u64 {
+    let (mut x, mut k) = (0u64, 0);
+    while k < 8 {
+        x = x << 8 | b[at + k] as u64;
+        k += 1;
+    }
+    x
+}
+/// its statement words (PQP-8): `be64(salt[0:8]) mod q`, `be64(salt[8:16]) mod q`
+pub const SALT: [u64; 2] = [be64(&SALT16, 0) % Q, be64(&SALT16, 8) % Q];
 pub const IDX: u32 = 0x0123_4567;
 /// the deposit number of the note's label and of the link
 pub const N_DEP: u32 = 0x0abc_def1;

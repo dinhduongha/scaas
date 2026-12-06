@@ -700,3 +700,55 @@ fn note_in_rows_use_the_sink_key() {
     }
     assert_eq!(n, 4, "every NOTE-IN variant under both matrices");
 }
+
+/// L0 review Fable X-1 (PQP-8): every `C1` statement's salt words are typed.json's `bytes16 salt` reduced
+/// (`be64(salt[0:8]) mod q`, `be64(salt[8:16]) mod q`), and the fixture's halves are above `q`, so a reader that
+/// forgets the reduction fails
+#[test]
+fn c1_salt_words_are_reduced() {
+    let rd = |f: &str| fs::read_to_string(vectors().join(SET).join(f)).unwrap();
+    let (stmts, typed) = (rd("stmts.json"), rd("typed.json"));
+    let mut n = 0;
+    for r in stmts
+        .lines()
+        .filter(|l| l.contains("C1L") && l.contains("\"stmt\":"))
+    {
+        let (rel, fl, m) = (field(r, "relation"), field(r, "flags"), field(r, "matrix"));
+        let (n0, f0) =
+            pqz_stmt::pool::from_op_tag(num(r, "op") as u8, &bytes::<32>(field(r, "opTag")))
+                .unwrap();
+        let mut at = 0;
+        let Some(off) = pqz_stmt::pool::layout(n0, f0)
+            .iter()
+            .find_map(|&(name, w)| {
+                at += w;
+                (name == "salt").then_some(at - w)
+            })
+        else {
+            continue; // NOTE-IN's C1 carries no salt
+        };
+        let ctx = typed
+            .lines()
+            .find(|l| {
+                l.contains(&format!(
+                    "\"relation\":\"{rel}\",\"flags\":\"{fl}\",\"matrix\":\"{m}\""
+                ))
+            })
+            .unwrap_or_else(|| panic!("{rel} {fl} {m}: no ctx row"));
+        let salt = unhex(field(ctx, "salt"));
+        let half = |i: usize| u64::from_be_bytes(salt[i..i + 8].try_into().unwrap());
+        assert!(
+            half(0) >= pqz_stmt::Q && half(8) >= pqz_stmt::Q,
+            "{rel} {fl} {m}: a salt half below q"
+        );
+        let st = unhex(field(r, "stmt"));
+        let word = |i: usize| u64::from_be_bytes(st[off + i..off + i + 8].try_into().unwrap());
+        assert_eq!(
+            [word(0), word(8)],
+            [half(0) % pqz_stmt::Q, half(8) % pqz_stmt::Q],
+            "{rel} {fl} {m}: the statement's salt words"
+        );
+        n += 1;
+    }
+    assert!(n >= 20, "the C1 rows: {n}");
+}

@@ -2857,6 +2857,13 @@ def check_pool_stmts(j, d):
             cmp(bad, f"{tag} ctx = typed.json's", (fv["ctx"].hex(), r["ctx"][2:]), (c["ctx"][2:],) * 2)
             cmp(bad, f"{tag} chainUid = typed.json's", fv["chainUid"].hex(), c["value"]["chainUid"][2:])
             cmp(bad, f"{tag} token = typed.json's", fv["token"][12:].hex(), c["value"]["token"][2:])
+            if "salt" in fv:  # PQP-8 (L0 review Fable X-1): the struct's bytes16 salt, each be64 half mod q
+                cmp(
+                    bad,
+                    f"{tag} salt = typed.json's mod q",
+                    be64s(fv["salt"]),
+                    [x % Q for x in be64s(bytes.fromhex(c["value"]["salt"][2:]))],
+                )
         words = {nm: be64s(fv[nm]) for nm, _, _ in fs if nm in POOL_FIELD_WORDS or nm.startswith(POOL_KEYS)}
         for nm, ws in words.items():
             if any(x >= Q for x in ws):

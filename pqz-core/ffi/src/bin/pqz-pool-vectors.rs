@@ -27,7 +27,7 @@ use pqzh_ligero::fq::{Fq, Q};
 use pqzh_ligero::merkle::keccak;
 use pqzh_ligero::pool::fixture::{
     canon, digits_of, honest, leaf, msg, out, sink_seed, small, v16, w8, CHANGE, IDX, N_DEP, N_IN,
-    SALT, VALUE, W,
+    SALT, SALT16, VALUE, W,
 };
 use pqzh_ligero::pool::hash::{self as h, PoolMatrix, Tree, D8};
 use pqzh_ligero::ring::{centre, encrypt, polys, Poly, N};
@@ -270,6 +270,7 @@ fn matrix_rows(m: PoolMatrix, name: &str, s: &mut [Vec<String>; 11]) {
         ("rho", d(&rho)),
         ("rhoNext", d(&rho_n)),
         ("salt", du(&SALT)),
+        ("salt16", q(&salt16())),
         ("rhoNextSalted", d(&rho_ns)),
     ]));
     // pads and vMemo: one ρ′, two nullifiers, two salts
@@ -347,9 +348,9 @@ fn memo_digest(m: &[u64; 2]) -> String {
 }
 
 /// the struct's `bytes16 salt` whose two statement words are `SALT` (PQP-8: `be64(salt[0:8]) mod q`, `be64(salt[8:16])
-/// mod q`; each word of `SALT` below `q`)
+/// mod q`; each half of `SALT16` above `q`, L0 review Fable X-1)
 fn salt16() -> String {
-    hex(&[SALT[0].to_be_bytes(), SALT[1].to_be_bytes()].concat())
+    hex(&SALT16)
 }
 
 /// the honest fixture of every variant (pool::fixture::honest, the proofs stage's statements): the statement's digest
