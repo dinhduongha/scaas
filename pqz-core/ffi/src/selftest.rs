@@ -241,12 +241,25 @@ pub fn pool_report_of(pairs: [(&[u8], &[u8]); 2]) -> Result<Option<PoolReport>, 
             return Err(NodeFault);
         }
         // each pair through the precompile's route (L0+L1 review cx R-4): `u8(12) ‖ be32(len) ‖ stmt ‖ proof` into
-        // `verify_input`, its decoder and pre-checks first, as op 6; the digest does not move
-        let mut st = stmt.to_vec();
-        results[2 * i] = crate::verify_input(&pqz_stmt::input(12, &st, proof))?;
-        let last = st.last_mut().ok_or(NodeFault)?;
+        // `verify_input`, its decoder and pre-checks first, as op 6; the digest does not move. The framed input is
+        // reserved fallibly (a proof-sized buffer: an allocator that refuses it is a node fault, never an abort;
+        // tests/pool_oom.rs)
+        let mut inp = Vec::new();
+        inp.try_reserve_exact(5 + stmt.len() + proof.len())
+            .map_err(|_| NodeFault)?;
+        inp.push(12);
+        inp.extend_from_slice(
+            &u32::try_from(stmt.len())
+                .map_err(|_| NodeFault)?
+                .to_be_bytes(),
+        );
+        inp.extend_from_slice(stmt);
+        inp.extend_from_slice(proof);
+        results[2 * i] = crate::verify_input(&inp)?;
+        // invalid: the statement's last byte (the amount's) flipped, in place
+        let last = inp.get_mut(4 + stmt.len()).ok_or(NodeFault)?;
         *last ^= 1;
-        results[2 * i + 1] = crate::verify_input(&pqz_stmt::input(12, &st, proof))?;
+        results[2 * i + 1] = crate::verify_input(&inp)?;
     }
     let preimage = pool_preimage(&pool_kat, [&PQZH_POOL_ID_MDS, &PQZH_POOL_ID_P2], results);
     let digest = keccak(&[&preimage]);

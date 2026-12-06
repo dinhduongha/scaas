@@ -1282,13 +1282,15 @@ pub fn verify(op: u8, stmt: &[u8], proof: &[u8], p: &Params) -> bool {
 }
 
 /// the verifier's precheck before a circuit build (L0 review group 3): a buffer of this many bytes is reserved
-/// fallibly and freed first, at least the largest single allocation of any pool circuit's build (pqz-ffi's
-/// tests/pool_oom.rs checks every variant at the set), so an allocator that cannot give the build's buffers answers
-/// `Err(Oom)` here instead of aborting inside the infallible builder. What it does not guarantee: the reservation is
-/// freed before the build, so memory taken by other load in between can still make a later allocation fail; the
-/// builder's own buffers stay infallible, and such a failure aborts the process (the combination's buffers after the
-/// build are fallible)
-pub const BUILD_RESERVE: usize = 1 << 22;
+/// fallibly and freed first, at least the bytes one pool circuit's build holds live at its peak (L0+L1 review cx E-1:
+/// the sum, not the largest single request; pqz-ffi's tests/pool_oom.rs measures every variant at the set with a
+/// counting allocator: the largest is WITHDRAW-COMMIT A1C1L1U0 over P2, 17,874,288 B at n2304-kmax4096, 17,607,744 B at
+/// n2048-kmax1024, 18,167,496 B at n2560-kmax16384; was 4 MiB, which covered only the largest request), so an allocator
+/// that cannot give the build that much answers `Err(Oom)` here instead of aborting inside the infallible builder. What
+/// it does not guarantee: the reservation is freed before the build, so memory taken by other load in between, or
+/// fragmentation, can still make a later allocation fail; the builder's own buffers stay infallible, and such a failure
+/// aborts the process (the combination's buffers after the build are fallible)
+pub const BUILD_RESERVE: usize = 24 << 20;
 
 /// each pool variant's row count at a column count (OP_TAGS' order, then the matrix): `ell << 32 | rows`, 0 until a
 /// circuit of the variant is built (L0 review group 4: the length bound before any build; fixed per set and preset)
