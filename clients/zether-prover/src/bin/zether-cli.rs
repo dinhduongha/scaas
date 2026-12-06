@@ -1,6 +1,7 @@
 //! zether-cli — emit calldata / proofs / vectors for tests and e2e. UNAUDITED.
 //!
 //!   zether-cli vectors <dir>      write the deterministic vector files
+//!   zether-cli pool-vectors <dir> write the pool rows (smartcontracts/vectors/zether-pool/, ZAP-79)
 //!   zether-cli auditor-pop <path> write smartcontracts/vectors/zether/auditor_pop.json (set-auditor A3)
 //!   zether-cli <command>          JSON request on stdin, JSON result on stdout
 //!
@@ -20,6 +21,21 @@ fn main() -> ExitCode {
             let dir = std::path::Path::new(args.get(2).map(String::as_str).unwrap_or("vectors"));
             for (name, v) in zether_prover::vectors::generate() {
                 let path = dir.join(&name);
+                std::fs::write(&path, serde_json::to_string_pretty(&v).unwrap() + "\n")
+                    .expect("write vector");
+                println!("{}", path.display());
+            }
+            ExitCode::SUCCESS
+        }
+        Some("pool-vectors") => {
+            let dir = std::path::Path::new(args.get(2).map(String::as_str).unwrap_or("."));
+            for (name, v) in zether_prover::vectors::pool() {
+                let path = dir.join(&name);
+                // a regular file or nothing at the name, never a link (review CX3 X-1)
+                if std::fs::symlink_metadata(&path).is_ok_and(|m| !m.file_type().is_file()) {
+                    eprintln!("NOT_A_FILE {}", path.display());
+                    return ExitCode::FAILURE;
+                }
                 std::fs::write(&path, serde_json::to_string_pretty(&v).unwrap() + "\n")
                     .expect("write vector");
                 println!("{}", path.display());

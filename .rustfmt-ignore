@@ -13,3 +13,4 @@ pqz-core/pqzl/rust/wasm/lib.rs
 pqz-core/research/pool-spike/src/params/*.rs
 # generated: the Zether anonymity spike's Poseidon constants (gen_poseidon_consts.py)
 clients/zether-prover/research/anonymity/src/poseidon_consts.rs
+clients/zether-prover/pool/src/poseidon_consts.rs
