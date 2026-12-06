@@ -639,6 +639,35 @@ contract UARegistry is IUARegistry, SaltedEIP712 {
         return UAStore.kemAt(ua, version);
     }
 
+    /// ZAP-54: the payment KEM record space of this generation only (a UA held by an older one has none here).
+    function paymentKemAt(bytes32 ua, uint8 family, uint64 version)
+        external
+        view
+        returns (KemKey memory kem, bytes32 kemPkHash, bytes memory sig)
+    {
+        _libView(address(UARegistryPayLib), UARegistryPayLib.paymentKemAt.selector, 0);
+    }
+
+    function paymentKemCount(bytes32 ua, uint8 family) external view returns (uint256) {
+        _libView(address(UARegistryPayLib), UARegistryPayLib.paymentKemCount.selector, 0);
+    }
+
+    function paymentKemVersions(bytes32 ua, uint8 family, uint256 from, uint256 n)
+        external
+        view
+        returns (uint64[] memory versions)
+    {
+        _libView(address(UARegistryPayLib), UARegistryPayLib.paymentKemVersions.selector, 0);
+    }
+
+    function paymentKemLatest(bytes32 ua, uint8 family) external view returns (uint64) {
+        _libView(address(UARegistryPayLib), UARegistryPayLib.paymentKemLatest.selector, 0);
+    }
+
+    function paymentKemFamilies() external pure returns (uint256) {
+        return UAKinds.PAYMENT_KEM_FAMILIES;
+    }
+
     /// The stored key of a stored kind (MuSig2 `Q`, FROST `Y`, Zether `Y`, PQ `pk`), empty for every other id.
     function keyOf(bytes32 ua) external view returns (bytes memory) {
         _libView(address(UARegistryPayLib), UARegistryPayLib.keyOf.selector, 0);
@@ -789,6 +818,13 @@ contract UARegistry is IUARegistry, SaltedEIP712 {
 
     function setKemKey(bytes32 ua, uint64 version, KemKey calldata kem, UASig calldata sig) external {
         _lib(address(UARegistryAuxLib), UARegistryAuxLib.setKemKey.selector, _s.records[ua].kind);
+    }
+
+    /// ZAP-54 / PQP-80 (Task 25a): the payment KEM record, its body in `UARegistryPayLib`.
+    function setPaymentKemKey(bytes32 ua, uint8 family, uint64 version, KemKey calldata kem, UASig calldata sig)
+        external
+    {
+        _lib(address(UARegistryPayLib), UARegistryPayLib.setPaymentKemKey.selector, _s.records[ua].kind);
     }
 
     function acceptMembership(bytes32 ua, MemberSig calldata memberSig) external {

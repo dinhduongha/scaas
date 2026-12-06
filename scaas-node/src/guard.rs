@@ -707,6 +707,8 @@ pub fn line_target(data: &[u8]) -> Option<LineTarget> {
         registerWebAuthnCall::SELECTOR => Kind(0x0100),
         registerBlsMultiCall::SELECTOR => Kind(0x0121),
         setKemKeyCall::SELECTOR => Holder(setKemKeyCall::abi_decode(data).ok()?.ua),
+        // ZAP-54: the record space of the generation holding `ua` (a UA held by an older one has none there: the contract decides)
+        setPaymentKemKeyCall::SELECTOR => Holder(setPaymentKemKeyCall::abi_decode(data).ok()?.ua),
         acceptMembershipCall::SELECTOR => Holder(acceptMembershipCall::abi_decode(data).ok()?.ua),
         updateMsigCall::SELECTOR => Holder(updateMsigCall::abi_decode(data).ok()?.ua),
         setPqzKeyCall::SELECTOR => PqzHome(setPqzKeyCall::abi_decode(data).ok()?.ua),
@@ -2633,6 +2635,10 @@ pub(crate) mod tests {
             U::registerBlsMultiCall::SELECTOR
         );
         assert_eq!(sel("setKemKey", "registry"), U::setKemKeyCall::SELECTOR);
+        assert_eq!(
+            sel("setPaymentKemKey", "registry"),
+            U::setPaymentKemKeyCall::SELECTOR
+        );
         assert_eq!(sel("storePqzPop", "registry"), U::storePqzPopCall::SELECTOR);
         assert_eq!(sel("setPqzKey", "registry"), U::setPqzKeyCall::SELECTOR);
         assert_eq!(
@@ -2995,11 +3001,12 @@ pub(crate) mod tests {
         // `mtxSetAuditorKey`, `mtxSetAuditorUA`; bls-multi Task 10: -> 148, the registry's `registerBlsMulti`
         // PqVault plan V8 (CTR-PQV-11): -> 156, `PqVault`'s eight plain rows; chains-arweave T9: -> 157, `PqChatStore`'s
         // `storeMessage` (contract kind `pqchatstore`); PqChat TreeKEM T4 (CTR-CHAT-27): 157 -> 163, `PqChat`'s six tree writes
-        // CTR-GOV-33 Change: 163 -> 164, the router's `UACancelNonceFor`; CTR-GOV-34: -> 166, the router's two pool exclusions
+        // CTR-GOV-33 Change: 163 -> 164, the router's `UACancelNonceFor`; CTR-GOV-34: -> 166, the router's two pool exclusions;
+        // ZAP-54 (Task 25a): 166 -> 167, the registry's `setPaymentKemKey`
         assert_eq!(
             typed::rows().iter().filter(|r| !r.entry.is_empty()).count(),
-            166,
-            "table rows: 114 typed with an entry, 52 plain"
+            167,
+            "table rows: 114 typed with an entry, 53 plain"
         );
         // selectors with no row: refused on every kind, on a target that would otherwise pass
         let target = Address::repeat_byte(0x31);
@@ -5022,8 +5029,9 @@ address),uint8,uint256,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes32,
     // set-auditor (CTR-GOV-31): -> 309, the router's `mtxSetAuditorKey`, `mtxSetAuditorUA`; GOVERNED 309 -> 317, `setAuditorKey`
     // BIT(32) on the Zether kinds 2, 3, 10, 11 and `setAuditorUA` BIT(32) on the PQZ kinds 4, 5, 12, 13
     // bls-multi Task 10: -> 310, the registry's `registerBlsMulti` (SIGNED); CTR-GOV-33 Change: -> 311, the router's
-    // `mtxCancelNonceFor` (SIGNED); CTR-GOV-34: -> 313, the router's `mtxPqzPoolExclude`, `mtxZetherPoolExclude` (SIGNED)
-    const ROWED: usize = 313;
+    // `mtxCancelNonceFor` (SIGNED); CTR-GOV-34: -> 313, the router's `mtxPqzPoolExclude`, `mtxZetherPoolExclude` (SIGNED);
+    // ZAP-54 (plan 2026-12-05-pqz-anonymity-l2 Task 25a): 313 -> 314, the registry's `setPaymentKemKey` (SIGNED)
+    const ROWED: usize = 314;
     // ua-mtx-merge T76: EXEMPT 178 -> 181, the router's three creations (NOT_ROWS)
     const EXEMPT: usize = 206;
     const GOVERNED: usize = 317;
@@ -7183,7 +7191,8 @@ address),uint8,uint256,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes32,
             .iter()
             .filter(|r| !r.entry.is_empty() && r.contracts == ["registry"])
             .collect();
-        assert_eq!(reg.len(), 14, "the registry rows");
+        // ZAP-54 (Task 25a): 14 -> 15, `setPaymentKemKey`
+        assert_eq!(reg.len(), 15, "the registry rows");
         for r in reg {
             let data = [&r.sent[..], &[0u8; 4096][..]].concat();
             // `registerMsig` alone has none: `msig` is registrable in every generation (Task 21 review P2-5)

@@ -25,3 +25,16 @@ kemKeyOf (a PQ holder's KEM key) 14,478 -> 21,034
 muSig2KeyOf 18,458 -> 22,768
 frostKeyOf 27,386 -> 31,992
 requireAuthorized and the other hot views: unchanged (test_b_hotViewsRunInNoLibrary, UAGas, UARegistryGroups).
+
+# Task 25a: setPaymentKemKey and its views (ZAP-54 / PQP-80), five forwarders on the face (paymentKemFamilies a constant there)
+step | contract | before | after | line
+25a | UARegistry | 32,334 | 33,180 | 35,286 (plain T-1); 25-0's target 33,493 for ten forwarders: 846 B for six entries
+25a | UARegistryPayLib | 5,796 | 11,561 | 35,694 (library T-1)
+25a | UARegistryAuxLib | 35,152 | 35,206 | 35,694 (UAStore.kemAt reads through the shared split)
+25a | UARegistryCoreLib | 23,843 | 23,887 | 35,694 (PURPOSE_PAYMENT_KEM in the portable purpose list)
+25a | UARegistryRegLib | 31,792 | 31,792 | 35,694
+size gate: 0 errors, 188 contracts.
+
+moved views, gas through the face (UARegistryRoom.t.sol test_movedViews_gasPinned), old -> new at 25a (six face selectors added):
+keyOf 11,092 -> 11,136; kemKeyOf 21,034 -> 21,268; muSig2KeyOf 22,768 -> 22,765; frostKeyOf 31,992 -> 32,006
+requireAuthorized and the hot views: unchanged (UAGas, UARegistryGroups --isolate green).

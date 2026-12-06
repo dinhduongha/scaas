@@ -381,6 +381,7 @@ sol! {
         function registerFrost(uint16 kind, FrostKey key, UAAttrs attrs, bytes pop, bytes pqzPop) external returns (bytes32);
         function registerBlsMulti(BlsMultiKey key, UAAttrs attrs, bytes pop, bytes pqzPop) external returns (bytes32);
         function setKemKey(bytes32 ua, uint64 version, KemKey kem, UASig sig) external;
+        function setPaymentKemKey(bytes32 ua, uint8 family, uint64 version, KemKey kem, UASig sig) external;
         // group 3g (KV-1): the record of a key version; version 0 the key registered later, v >= 1 a rotation
         function storePqzPop(bytes32 ua, uint64 version, bytes pqzPop) external;
         function setPqzKey(bytes32 ua, uint64 version, bytes pqzKey, bytes32 pqzPopHash, UASig sig) external;

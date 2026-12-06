@@ -93,6 +93,12 @@ library UAStore {
         mapping(bytes32 ua => mapping(address scope => PqzVersions)) scopedVersions;
         mapping(address scope => uint256) scopedCount;
         mapping(address scope => mapping(uint256 i => bytes32 ua)) scopedAt;
+        /// 27 / 28 / 29 (ZAP-54 / PQP-80, plan 2026-12-05-pqz-anonymity-l2 Task 25a; a pinned layout: a payer reads these
+        /// words, CLI-SDK-10): the payment KEM record `kemPk ‖ sig` of `(ua, family, version)` as `kem`'s pointer list, its
+        /// key's hash (0: the version unused), and per `(ua, family)` the versions in publication order, one slot each.
+        mapping(bytes32 ua => mapping(uint8 family => mapping(uint64 version => address[]))) payKem;
+        mapping(bytes32 ua => mapping(uint8 family => mapping(uint64 version => bytes32))) payKemHash;
+        mapping(bytes32 ua => mapping(uint8 family => uint256[])) payKemList;
     }
 
     uint256 internal constant SMART_KEY_1271_GAS = 400_000;
@@ -273,7 +279,11 @@ library UAStore {
     /// The stored record `scheme ‖ ek ‖ x25519 ‖ sig` of `(ua, version)` as its `KemKey` (scheme 1: the 1,601-byte key)
     /// and `sig`; (none, "") when not stored.
     function kemAt(bytes32 ua, uint64 version) internal view returns (IUARegistry.KemKey memory kem, bytes memory sig) {
-        bytes memory b = SSTORE2.readChunks(layout().kem[ua][version]);
+        return split(SSTORE2.readChunks(layout().kem[ua][version]));
+    }
+
+    /// A stored `kemPk ‖ sig` (a KEM record, or a payment KEM record) as its `KemKey` and `sig`; (none, "") for "".
+    function split(bytes memory b) internal pure returns (IUARegistry.KemKey memory kem, bytes memory sig) {
         if (b.length == 0) return (kem, sig);
         uint256 n = UAKinds.KEM_PK_LENGTH;
         kem.scheme = uint8(b[0]);

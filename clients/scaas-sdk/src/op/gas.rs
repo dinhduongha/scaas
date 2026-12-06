@@ -1648,6 +1648,29 @@ mod tests {
         assert!(!t.rows.base.is_empty() && !t.rows.verify.is_empty());
     }
 
+    /// ZAP-54 / PQP-80 (plan 2026-12-05-pqz-anonymity-l2 Task 25a): the payment KEM record's rows, by name, both families,
+    /// both lanes (the first version of a `(ua, family)` and a later one): the Zether L2 plan and the registration split read them.
+    #[test]
+    fn reference_has_the_payment_kem_rows() {
+        let t: serde_json::Value = serde_json::from_str(REFERENCE_FILE).unwrap();
+        let rows = t["base"].as_array().unwrap();
+        for kind in ["payment-kem-family1", "payment-kem-family2"] {
+            for fresh in [true, false] {
+                let n = rows
+                    .iter()
+                    .filter(|r| {
+                        r["entry"] == "setPaymentKemKey" && r["kind"] == kind && r["fresh"] == fresh
+                    })
+                    .filter(|r| {
+                        r["gas"].as_u64().is_some_and(|g| g > 0)
+                            && r["regular"]["gas"].as_u64().is_some()
+                    })
+                    .count();
+                assert_eq!(n, 1, "setPaymentKemKey/{kind} fresh={fresh}");
+            }
+        }
+    }
+
     /// Each reference row holds to its source: `source` = `<repo path>#<key>[,<key>…]` of a measurement file (`{key: gas}`),
     /// `measured` the worst of the named keys' execution gas: the value itself, or, for a row naming `calldata_gas` (a pin of
     /// whole transactions), each key's total less 15,000 (the Amsterdam intrinsic cost) and its standard calldata gas. The

@@ -25,10 +25,10 @@ contract UARegistryRoomTest is UARegistryBase {
 
     /// Each moved view's gas through the face (one isolated call, `vm.lastCallGas`), on the fixture named in
     /// `test_movedViews_gasPinned`; old (the view on the face) -> new (forwarded to `UARegistryPayLib`).
-    uint256 internal constant GAS_KEY_OF = 11_092; // 6,852 -> 11,092
-    uint256 internal constant GAS_KEM_KEY_OF = 21_034; // 14,478 -> 21,034
-    uint256 internal constant GAS_MUSIG2_KEY_OF = 22_768; // 18,458 -> 22,768
-    uint256 internal constant GAS_FROST_KEY_OF = 31_992; // 27,386 -> 31,992
+    uint256 internal constant GAS_KEY_OF = 11_136; // 6,852 -> 11,092 (25-0) -> 11,136 (25a: six more face selectors)
+    uint256 internal constant GAS_KEM_KEY_OF = 21_268; // 14,478 -> 21,034 (25-0) -> 21,268 (25a)
+    uint256 internal constant GAS_MUSIG2_KEY_OF = 22_765; // 18,458 -> 22,768 (25-0) -> 22,765 (25a)
+    uint256 internal constant GAS_FROST_KEY_OF = 32_006; // 27,386 -> 31,992 (25-0) -> 32,006 (25a)
 
     function _fixtures() internal returns (UARegistry[N] memory r, bytes32[N] memory ua) {
         // a single key (kinds.json valid[1], 0x0101)
@@ -146,9 +146,21 @@ contract UARegistryRoomTest is UARegistryBase {
         string memory art = _artifact();
         string[] memory sigs = vm.parseJsonKeys(art, ".methodIdentifiers");
         string[] memory pinned = vm.parseJsonStringArray(vm.readFile(ROWS), ".abi.methods");
-        assertEq(sigs.length, pinned.length, "the face declares the same entries");
-        for (uint256 i; i < sigs.length; ++i) {
-            assertEq(sigs[i], pinned[i]);
+        // Task 25a (ZAP-54) adds the payment KEM record's entries; every recorded one stays
+        string[6] memory added = [
+            "paymentKemAt(bytes32,uint8,uint64)",
+            "paymentKemCount(bytes32,uint8)",
+            "paymentKemFamilies()",
+            "paymentKemLatest(bytes32,uint8)",
+            "paymentKemVersions(bytes32,uint8,uint256,uint256)",
+            "setPaymentKemKey(bytes32,uint8,uint64,(uint8,bytes,bytes32),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]))"
+        ];
+        assertEq(sigs.length, pinned.length + added.length, "the face declares the recorded entries and Task 25a's");
+        for (uint256 i; i < pinned.length; ++i) {
+            assertTrue(vm.keyExistsJson(art, string.concat(".methodIdentifiers['", pinned[i], "']")), pinned[i]);
+        }
+        for (uint256 i; i < added.length; ++i) {
+            assertTrue(vm.keyExistsJson(art, string.concat(".methodIdentifiers['", added[i], "']")), added[i]);
         }
         string memory audit = vm.readFile("test/vectors/selector_audit.json");
         for (uint256 i; vm.keyExistsJson(audit, string.concat(".UARegistry[", vm.toString(i), "]")); ++i) {
@@ -172,7 +184,8 @@ contract UARegistryRoomTest is UARegistryBase {
         assertEq(kem.mlkemEk.length, 1568, "kemKeyOf: the holder's KEM key");
     }
 
-    /// The registry's storage: `UAStore.Layout _s` at slot 0, its 27 members in the recorded order and slots, nothing else.
+    /// The registry's storage: `UAStore.Layout _s` at slot 0, its 30 members in the recorded order and slots, nothing else
+    /// (Task 25a: `payKem`, `payKemHash`, `payKemList` appended at 27-29, slots 0-26 unmoved).
     function test_layoutUnchanged() public view {
         string memory art = _artifact();
         assertEq(vm.parseJsonString(art, ".storageLayout.storage[0].label"), "_s");
@@ -180,7 +193,7 @@ contract UARegistryRoomTest is UARegistryBase {
         assertFalse(vm.keyExistsJson(art, ".storageLayout.storage[1]"), "one variable");
         string memory t = vm.parseJsonString(art, ".storageLayout.storage[0].type");
         string memory p = string.concat(".storageLayout.types['", t, "'].members");
-        string[27] memory want = [
+        string[30] memory want = [
             "records",
             "keyOwner",
             "pqzKey",
@@ -207,7 +220,10 @@ contract UARegistryRoomTest is UARegistryBase {
             "scopedOpenKem",
             "scopedVersions",
             "scopedCount",
-            "scopedAt"
+            "scopedAt",
+            "payKem",
+            "payKemHash",
+            "payKemList"
         ];
         for (uint256 i; i < want.length; ++i) {
             string memory m = string.concat(p, "[", vm.toString(i), "]");
@@ -215,7 +231,7 @@ contract UARegistryRoomTest is UARegistryBase {
             assertEq(vm.parseJsonString(art, string.concat(m, ".slot")), vm.toString(i));
             assertEq(vm.parseJsonUint(art, string.concat(m, ".offset")), 0);
         }
-        assertFalse(vm.keyExistsJson(art, string.concat(p, "[27]")), "no member appended");
+        assertFalse(vm.keyExistsJson(art, string.concat(p, "[30]")), "no member appended");
     }
 
     function _gas(UARegistry r, bytes memory call) internal returns (uint256) {

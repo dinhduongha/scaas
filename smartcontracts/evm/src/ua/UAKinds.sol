@@ -68,6 +68,19 @@ library UAKinds {
     bytes32 internal constant PURPOSE_POP_V2 = keccak256("scaas.ua.purpose.pop.v2");
     bytes32 internal constant PURPOSE_KEM = keccak256("scaas.ua.purpose.kem.v1");
     bytes32 internal constant PURPOSE_PQZ_KEY = keccak256("scaas.ua.purpose.pqz-key.v1");
+    /// ZAP-54: the payment KEM families, `uint8` everywhere (ABI, typed data, the seed path's `u8(family)`); `NONE` and
+    /// any value this release does not list are `PaymentKemFamily`.
+    enum PaymentKemFamily {
+        NONE,
+        ZETHER_POOL,
+        PQZ_POOL
+    }
+
+    /// The families this release lists, bit `f` for family `f`: `ZETHER_POOL` and `PQZ_POOL` (`paymentKemFamilies()`).
+    uint256 internal constant PAYMENT_KEM_FAMILIES = 6;
+    /// ZAP-54 / PQP-80 (owner 2026-11-30): the payment KEM record's and a published payment request's purpose; never the
+    /// chat KEM record's (`PURPOSE_KEM`), the chat key is never a payment key.
+    bytes32 internal constant PURPOSE_PAYMENT_KEM = keccak256("scaas.ua.purpose.payment-kem.v1");
     /// A derived `msig` member's acceptance of its slot (`acceptMembership`, CTR-UA-37): never a `pop`, `kem` or `pqz-key`
     /// signature, and the reverse.
     bytes32 internal constant PURPOSE_MEMBERSHIP = keccak256("scaas.ua.purpose.membership.v1");
@@ -106,6 +119,9 @@ library UAKinds {
         "UARegistration(UAPortableRecord record,bytes32 pqzPopHash)UAKemRecord(bytes32 ua,uint64 version,uint8 scheme,bytes32 kemPkHash)UAPortableRecord(bytes32 ua,uint16 kind,bytes32 pqzKeyHash,UAKemRecord kem)"
     );
     bytes32 internal constant UA_PQZ_KEY_TYPEHASH = keccak256("UAPqzKey(bytes32 ua,bytes32 pqzKeyHash)");
+    /// ZAP-54: the payment KEM record, signed under the portable domain as `uaMessage(kind, PURPOSE_PAYMENT_KEM, ·)`.
+    bytes32 internal constant UA_PAYMENT_KEM_RECORD_TYPEHASH =
+        keccak256("UAPaymentKemRecord(bytes32 ua,uint8 family,uint64 version,uint8 scheme,bytes32 kemPkHash)");
     bytes32 internal constant UA_PQZ_KEY_RECORD_TYPEHASH =
         keccak256("UAPqzKeyRecord(UAPqzKey key,bytes32 pqzPopHash)UAPqzKey(bytes32 ua,bytes32 pqzKeyHash)");
     /// Group 3g (CTR-UA-41 draft, KV-1): a PQZ key version v ≥ 1 (`setPqzKey(ua, v, …)`, its `R_REG`) and its consent record;
@@ -412,6 +428,20 @@ library UAKinds {
     /// typed(`UAKemRecord`), signed as `uaMessage(kind, PURPOSE_KEM, ·)` (`setKemKey`).
     function kemRecordDigest(bytes32 ua, uint64 version, bytes memory kemPk) internal pure returns (bytes32) {
         return portableDigest(kemRecordHash(ua, version, kemPk));
+    }
+
+    /// typed(`UAPaymentKemRecord{ua, family, version, scheme = kemPk[0], kemPkHash = keccak256(kemPk)}`) (ZAP-54), signed as
+    /// `uaMessage(kind, PURPOSE_PAYMENT_KEM, ·)` (`setPaymentKemKey`); `kemPk` is the checked 1,601-byte scheme-1 key.
+    function paymentKemRecordDigest(bytes32 ua, uint8 family, uint64 version, bytes memory kemPk)
+        internal
+        pure
+        returns (bytes32)
+    {
+        return portableDigest(
+            keccak256(
+                abi.encode(UA_PAYMENT_KEM_RECORD_TYPEHASH, ua, family, version, uint8(kemPk[0]), keccak256(kemPk))
+            )
+        );
     }
 
     /// typed(`UAPqzKey`): a later PQZ key's R_REG proves over `uaMessage(0x0142, PURPOSE_PQZ_KEY, ·)` (no proof hash:

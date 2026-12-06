@@ -13,6 +13,7 @@ import {GasBurner} from "../pqz/PqzStateGas.t.sol";
 import {PqzMock} from "../pqz/helpers/PqzMock.sol";
 import {UARegistryBase} from "../ua/UARegistryBase.sol";
 import {UACall} from "../ua/UACall.sol";
+import {ZetherKeys} from "../zether/helpers/ZetherKeys.sol";
 import {SdkGasRows} from "./SdkGasOps.sol";
 import {SdkGasMeter} from "./SdkGasMeter.sol";
 
@@ -296,6 +297,68 @@ contract SdkGasRegistryTest is SdkGasRows, UARegistryBase, PqzMock {
         _added("pqz-pop_register_fresh_mldsa87", k, pop, p, pqzPop, s);
         assertGt(reg.pqzPopOf(ua, 0).length, 0, "the proof stored at registration");
         vm.revertToState(s);
+    }
+
+    // ------------------------------------------------------------------ payment KEM (ZAP-54, Task 25a)
+
+    /// `payment-kem-family<f>` `setPaymentKemKey`, per holder key class: `mldsa87` (PQ: its precompile stand-in, a 4,627-byte
+    /// signature stored with the key) and `zether-bls12381` (classical: its real Schnorr verifier, 64 B); `fresh` the first
+    /// version of `(ua, family)` (the version list's length slot new), `used` a later one. Regular and state apart.
+    function _payKemRows(uint8 f) internal {
+        string memory kind = string.concat("payment-kem-family", vm.toString(f));
+        uint256 s = vm.snapshotState();
+        IUARegistry.KemKey memory kem = this.sgKem("mldsa87");
+        _payKemPq(kind, f, kem);
+        _payKemZether(kind, f, kem);
+        vm.revertToState(s);
+    }
+
+    /// PQ: the vector ML-DSA-87 key and PoP (pq_signatures.json kinds[4]); the stand-in answers any 4,627-byte signature.
+    function _payKemPq(string memory kind, uint8 f, IUARegistry.KemKey memory kem) internal {
+        string memory pj = vm.readFile("../vectors/ua/pq_signatures.json");
+        bytes memory pop = vm.parseJsonBytes(pj, ".kinds[4].pop.sig");
+        bytes32 ua = UACall.register(reg, UAKinds.MLDSA87, vm.parseJsonBytes(pj, ".kinds[4].keyData"), _none(), pop, "");
+        IUARegistry.UASig memory sig;
+        sig.signature = pop;
+        for (uint64 v = 1; v <= 2; ++v) {
+            _row(
+                _k(kind, "setPaymentKemKey", v == 1 ? "fresh" : "used", "mldsa87"),
+                abi.encodeCall(IUARegistry.setPaymentKemKey, (ua, f, v, kem, sig)),
+                0
+            );
+        }
+        assertEq(reg.paymentKemCount(ua, f), 2, "two versions");
+    }
+
+    /// Classical: a Zether UA (0x0141), its Schnorr over the record on its real verifier.
+    function _payKemZether(string memory kind, uint8 f, IUARegistry.KemKey memory kem) internal {
+        uint256 x = 0xA11CE5;
+        bytes memory y = ZetherKeys.pub(x, true);
+        bytes32 ua = UAKinds.uaOf(UAKinds.ZETHER_BLS12381, y);
+        bytes32 rd = UAKinds.registrationDigest(ua, UAKinds.ZETHER_BLS12381, 0, UAKinds.kemRecordHash(ua, 0, ""), 0);
+        bytes memory pop =
+            ZetherKeys.schnorr(x, reg.uaMessage(UAKinds.ZETHER_BLS12381, UAKinds.PURPOSE_POP_V2, rd), true);
+        UACall.register(reg, UAKinds.ZETHER_BLS12381, y, _none(), pop, "");
+        IUARegistry.UASig memory sig;
+        for (uint64 v = 1; v <= 2; ++v) {
+            rd = UAKinds.paymentKemRecordDigest(ua, f, v, UAKinds.kemPk(kem));
+            sig.signature =
+                ZetherKeys.schnorr(x, reg.uaMessage(UAKinds.ZETHER_BLS12381, UAKinds.PURPOSE_PAYMENT_KEM, rd), true);
+            _row(
+                _k(kind, "setPaymentKemKey", v == 1 ? "fresh" : "used", "zether-bls12381"),
+                abi.encodeCall(IUARegistry.setPaymentKemKey, (ua, f, v, kem, sig)),
+                0
+            );
+        }
+        assertEq(reg.paymentKemCount(ua, f), 2, "two versions");
+    }
+
+    function test_gas_setPaymentKemKey_family1() public {
+        _payKemRows(1);
+    }
+
+    function test_gas_setPaymentKemKey_family2() public {
+        _payKemRows(2);
     }
 
     function _kemAt(bytes32 ua) internal view returns (bytes memory sig, IUARegistry.KemKey memory kem) {

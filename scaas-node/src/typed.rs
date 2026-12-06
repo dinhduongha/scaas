@@ -384,6 +384,8 @@ const PLAIN: &[(&str, &[&str], &str)] = &[
     // `key.members[].weight`; at most 64 members (the registry's `UAKeyData(0x0121)` above)
     ("registerBlsMulti", REG, "BlsMultiKey key,UAAttrs attrs,bytes pop,bytes pqzPop"),
     ("setKemKey", REG, "bytes32 ua,uint64 version,KemKey kem,UASig sig"),
+    // ZAP-54 / PQP-80 (Task 25a): the payment KEM record of `family` (1 zether-pool, 2 pqz-pool), anyone, no fee
+    ("setPaymentKemKey", REG, "bytes32 ua,uint8 family,uint64 version,KemKey kem,UASig sig"),
     // group 3g (KV-1): the PQZ key record of `version` (0: the key registered without one, R2 write-once)
     ("storePqzPop", REG, "bytes32 ua,uint64 version,bytes pqzPop"),
     ("setPqzKey", REG, "bytes32 ua,uint64 version,bytes pqzKey,bytes32 pqzPopHash,UASig sig"),
@@ -3303,10 +3305,11 @@ mod tests {
         // CTR-UA-44 (TODO 3ze): -> 35, the registry's `updateMsig`; NODE-JOB-29 (TODO 3zh MD-14): -> 36, the registry's `cacheExpandedKey`
         // bls-multi Task 10: -> 37, the registry's `registerBlsMulti`; PqVault plan V8 (CTR-PQV-11): -> 45, `PqVault`'s eight writes;
         // chains-arweave T9: -> 46, `PqChatStore`'s `storeMessage` (contract kind `pqchatstore`); PqChat TreeKEM T4 (CTR-CHAT-27):
-        // 46 -> 52, `PqChat`'s six tree writes
+        // 46 -> 52, `PqChat`'s six tree writes; ZAP-54 (plan 2026-12-05-pqz-anonymity-l2 Task 25a): 52 -> 53, the registry's
+        // `setPaymentKemKey`
         assert_eq!(
             rows().iter().filter(|r| !r.typed).count(),
-            52,
+            53,
             "the wallet's three flat builders are gone (MD-11 (a))"
         );
     }
