@@ -9,6 +9,7 @@ import {
 } from "./IZetherVerifier.sol";
 import {ZetherTranscript as T} from "./ZetherTranscript.sol";
 import {SigCheck} from "../common/SigCheck.sol";
+import {ZetherTypes} from "./ZetherTypes.sol";
 import {G1Bls12381} from "./ZetherCurves.sol";
 
 /// @title The curve layer every Zether verifier contract shares: the curve hooks, the proof system ids, the NUMS
@@ -461,7 +462,10 @@ abstract contract ZetherVerifierBase is ZetherCurve {
         m = uint256(bytes32(statement[mAt:mAt + 32]));
         if (m == 0 || m > MAX_RECIPIENTS || statement.length != mAt + 32 + 4 * p * m) return 0;
         bytes32 op = bytes32(statement[0:32]);
-        if (op != OP_MULTI_HASH && op != OP_MULTI_BUNDLE) return 0;
+        if (
+            op != OP_MULTI_HASH && op != OP_MULTI_BUNDLE && op != ZetherTypes.OP_POOL_DEPOSIT_HASH
+                && op != ZetherTypes.OP_POOL_DEPOSIT_BUNDLE
+        ) return 0;
         if (bytes32(statement[32:64]) != proofSystemIdMulti()) return 0;
         // Σ (6 + 5M)P + (4 + 3M)·32 ‖ BP(v_1) … BP(v_M) ‖ BP(b'), mỗi BP 16P + 160
         if (proof.length != (6 + 5 * m) * p + (4 + 3 * m) * 32 + (m + 1) * (16 * p + 160)) return 0;

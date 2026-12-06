@@ -98,6 +98,15 @@ library ZetherLib {
         mapping(bytes32 => uint32) entryAuditorEpoch;
     }
 
+    /// @notice A pool deposit's transfer leg (Zether anonymity overview §2, ZAP-15 (7)): with `on`, the one receiver key
+    ///         is `sinkKey` (`H_pool`: no UA, no registry lookup), the `opTag` the pool's of the token's mode, the header
+    ///         `(ZTX_V1_DIRECT, statementDigest)`, the decoy floor not applied, no `pending` credited (ZAP-16).
+    struct PoolLeg {
+        bool on;
+        bytes sinkKey;
+        bytes32 statementDigest;
+    }
+
     /// @notice The token's immutables a call needs, and the statement's binding: `(ZTX_V1_DIRECT, 0)` for a direct
     ///         call, `(ZTX_V1_RELAYED, binding)` inside a merged signed entry or `mtxExecute` (the UA envelope's binding,
     ///         CTR-ZTH-51, R35) or `executeMetaTransaction` (the address one, CTR-ZTH-06), `(ZTX_V1_DIRECT, unwrapBinding)`
@@ -482,31 +491,45 @@ library ZetherLib {
     {
         (ZetherTypes.TransferMode mode, Env memory e) =
             abi.decode(msg.data[msg.data.length - 32 - ENV_BYTES:], (ZetherTypes.TransferMode, Env));
-        (Ctx memory c, Prepared memory pp) = _prepareMulti(t, mode, e);
-        _check(c, pp, proof, OP_MULTI_HASH);
-        return (_settleMulti(c, pp, t, mode), Paid(pp.fee - pp.to.length * pp.decoyFee, pp.decoyFee, pp.to));
+        return transferMultiWith(t, proof, mode, e, PoolLeg(false, "", 0));
     }
 
-    function _prepareMulti(IZetherToken.ZetherMulti calldata t, ZetherTypes.TransferMode mode, Env memory e)
-        private
-        view
-        returns (Ctx memory c, Prepared memory pp)
-    {
+    /// @notice The multi-recipient transfer with its pool leg (`PoolLeg`): off for both transfer entries, on for the pool
+    ///         deposit (ZAP-15 (7), ZAP-16: the credit stays in `R` only, no `pending` moves).
+    function transferMultiWith(
+        IZetherToken.ZetherMulti calldata t,
+        bytes calldata proof,
+        ZetherTypes.TransferMode mode,
+        Env memory e,
+        PoolLeg memory leg
+    ) internal returns (bytes32, Paid memory) {
+        (Ctx memory c, Prepared memory pp) = _prepareMulti(t, mode, e, leg);
+        _check(c, pp, proof, OP_MULTI_HASH);
+        return (_settleMulti(c, pp, t, mode, leg.on), Paid(pp.fee - pp.to.length * pp.decoyFee, pp.decoyFee, pp.to));
+    }
+
+    function _prepareMulti(
+        IZetherToken.ZetherMulti calldata t,
+        ZetherTypes.TransferMode mode,
+        Env memory e,
+        PoolLeg memory leg
+    ) private view returns (Ctx memory c, Prepared memory pp) {
         ZetherStorage storage s = $();
         c = ctx(s, e);
-        pp = prepareMulti(c, acct(s.acct[multiFrom(t)], c.p), t, mode);
+        pp = prepareMulti(c, acct(s.acct[multiFrom(t)], c.p), t, mode, leg);
     }
 
     function _settleMulti(
         Ctx memory c,
         Prepared memory pp,
         IZetherToken.ZetherMulti calldata t,
-        ZetherTypes.TransferMode mode
+        ZetherTypes.TransferMode mode,
+        bool pool
     ) private returns (bytes32 entryRef) {
         ZetherStorage storage s = $();
         bytes memory dOut = abi.encode(t.dOut);
         _debit(c, s.acct[pp.from], abi.encode(t.cDeb), dOut, pp.fee);
-        _creditLegs(s, pp.to, t.legs, dOut);
+        if (!pool) _creditLegs(s, pp.to, t.legs, dOut);
         _payFee(s, pp);
         entryRef = _sent(s, c, pp);
         _storeRecord(s, entryRef, t, pp, dOut, mode);
@@ -865,27 +888,56 @@ library ZetherLib {
         Acct memory a,
         IZetherToken.ZetherMulti calldata t,
         ZetherTypes.TransferMode mode
+    ) internal view returns (Prepared memory) {
+        return prepareMulti(c, a, t, mode, PoolLeg(false, "", 0));
+    }
+
+    /// @notice `prepareMulti` with the pool leg (`PoolLeg`): on, the header's binding is `(ZTX_V1_DIRECT,
+    ///         statementDigest)`, the one leg's key the sink, and `minDecoyFee`'s floor not applied (§2: the exemption is
+    ///         this parameter, never a token-side skip).
+    function prepareMulti(
+        Ctx memory c,
+        Acct memory a,
+        IZetherToken.ZetherMulti calldata t,
+        ZetherTypes.TransferMode mode,
+        PoolLeg memory leg
     ) internal view returns (Prepared memory pp) {
         if (c.disclosureMode == ZetherTypes.DisclosureMode.COMPACT && mode != ZetherTypes.TransferMode.HASH) {
             revert IZetherToken.TransferEntryDisabled(uint8(c.disclosureMode));
         }
+        if (leg.on) (c.tag, c.binding) = (TAG_DIRECT, leg.statementDigest);
         pp.from = uaOf(t.yFrom);
         _requireRegistered(c, pp.from);
-        pp.to = _recipients(c, t.legs, pp.from);
+        pp.to = leg.on ? _sinkLeg(t.legs, leg.sinkKey) : _recipients(c, t.legs, pp.from);
         pp.beneficiary = ZetherTypes.UA.wrap(t.beneficiaryUA);
-        uint256 d = t.decoyFee;
-        if (d < c.minDecoyFee || d >= VALUE_BOUND) revert IZetherToken.DecoyFeeOutOfRange(d, c.minDecoyFee);
-        pp.decoyFee = d;
-        pp.fee = _innerFee(c, pp.beneficiary) + pp.to.length * d;
+        pp.decoyFee = t.decoyFee;
+        if ((!leg.on && pp.decoyFee < c.minDecoyFee) || pp.decoyFee >= VALUE_BOUND) {
+            revert IZetherToken.DecoyFeeOutOfRange(pp.decoyFee, c.minDecoyFee);
+        }
+        pp.fee = _innerFee(c, pp.beneficiary) + pp.to.length * pp.decoyFee;
         if (pp.fee >= VALUE_BOUND) revert IZetherToken.AmountOutOfRange(pp.fee, VALUE_BOUND);
-        (pp.sendCounter, pp.validUntil) = _checkSeqs(a, t.accSeq, t.sendCounter, t.validUntilBlock);
+        (pp.sendCounter, pp.validUntil) = preTransfer(a, t);
         pp.salt = t.salt;
         bool hashed = mode == ZetherTypes.TransferMode.HASH;
         if (t.sealedMemo.length != (hashed ? 1 + 40 * pp.to.length : 0)) {
             revert IZetherToken.BadPayload(t.sealedMemo.length);
         }
         if (hashed) pp.memoHash = keccak256(bytes.concat(t.salt, t.sealedMemo));
-        pp.statement = _multiStatement(c, a, t, pp, mode);
+        pp.statement = _multiStatement(
+            c,
+            a,
+            t,
+            pp,
+            leg.on
+                ? (hashed ? ZetherTypes.OP_POOL_DEPOSIT_HASH : ZetherTypes.OP_POOL_DEPOSIT_BUNDLE)
+                : (hashed ? OP_MULTI_HASH : OP_MULTI_BUNDLE)
+        );
+    }
+
+    /// @notice The transfer's cheap checks, `accSeq`, `sendCounter` and `t.validUntilBlock` (controller call 13 of the
+    ///         Zether pool L2 plan): the one check both transfer entries and the hidden deposit (before ZAP-15 (6)) run.
+    function preTransfer(Acct memory a, IZetherToken.ZetherMulti calldata t) internal view returns (uint64, uint256) {
+        return _checkSeqs(a, t.accSeq, t.sendCounter, t.validUntilBlock);
     }
 
     /// @notice `0 < amount ≤ maxShielded` before the statement (`amount + fee < 2^65 < r`), recipient non-zero.
@@ -938,9 +990,8 @@ library ZetherLib {
         Acct memory a,
         IZetherToken.ZetherMulti calldata t,
         Prepared memory pp,
-        ZetherTypes.TransferMode mode
+        bytes32 op
     ) private view returns (bytes memory) {
-        bytes32 op = mode == ZetherTypes.TransferMode.HASH ? OP_MULTI_HASH : OP_MULTI_BUNDLE;
         bytes memory ya = _auditorPoint(c, _audOff(t.legs), pp.to.length);
         _noAuditorParty(ya, pp.from, pp.to);
         bytes memory head = bytes.concat(
@@ -968,6 +1019,17 @@ library ZetherLib {
         for (uint256 j; j < to.length; ++j) {
             if (ZetherTypes.UA.unwrap(to[j]) == a) revert IZetherToken.AuditorKeyAsParty();
         }
+    }
+
+    /// @dev The pool leg's one recipient: one leg whose key is `sinkKey`; its recipient word 0 (no UA is 0, ZAP-15 (7)).
+    function _sinkLeg(IZetherToken.ZetherLeg[] calldata legs, bytes memory sinkKey)
+        private
+        pure
+        returns (ZetherTypes.UA[] memory to)
+    {
+        if (legs.length != 1) revert IZetherToken.PoolDepositLegs();
+        if (keccak256(abi.encode(legs[0].yTo)) != keccak256(sinkKey)) revert IZetherToken.PoolSinkKey();
+        to = new ZetherTypes.UA[](1);
     }
 
     /// @dev The recipients: none the sender, pairwise distinct, registered.

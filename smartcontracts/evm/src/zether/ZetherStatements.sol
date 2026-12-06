@@ -30,6 +30,23 @@ contract ZetherStatements {
         return ZetherLib.prepareMulti(c, a, t, mode).statement;
     }
 
+    /// @notice The pool deposit's transfer statement (Zether anonymity overview §2, ZAP-15 (7)): the pool `opTag` of the
+    ///         token's mode, `(ZTX_V1_DIRECT, statementDigest)` in the header, the one leg's key `sinkKey` (the token's
+    ///         `H_pool`), no decoy floor.
+    function poolDepositStatement(
+        address token,
+        IZetherToken.ZetherMulti calldata t,
+        bytes calldata sinkKey,
+        bytes32 statementDigest
+    ) external view returns (bytes memory) {
+        ZetherLib.Ctx memory c = _ctx(token, ZetherLib.TAG_DIRECT, bytes32(0)); // the leg sets the binding
+        ZetherLib.Acct memory a = _acct(token, ZetherLib.multiFrom(t));
+        ZetherTypes.TransferMode mode = c.disclosureMode == ZetherTypes.DisclosureMode.COMPACT
+            ? ZetherTypes.TransferMode.HASH
+            : ZetherTypes.TransferMode.BUNDLE;
+        return ZetherLib.prepareMulti(c, a, t, mode, ZetherLib.PoolLeg(true, sinkKey, statementDigest)).statement;
+    }
+
     /// @notice The single-recipient statement (`mtxConfidentialTransferSingle`).
     function transferStatementSingle(address token, IZetherToken.ZetherSingle calldata t, bytes32 envelopeBinding)
         external

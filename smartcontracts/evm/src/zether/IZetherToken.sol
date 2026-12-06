@@ -111,6 +111,9 @@ interface IZetherToken is IConfidentialToken {
     error SelfTransfer();
     error BadRecipientCount(uint256 count);
     error DuplicateRecipient(ZetherTypes.UA recipient);
+    /// @notice A pool deposit's transfer (ZAP-15 (2)): not exactly one leg; its leg's key not the sink `H_pool`.
+    error PoolDepositLegs();
+    error PoolSinkKey();
     /// @notice A `sealedMemo` of the wrong length for the stored form (`length`, its length).
     error BadPayload(uint256 length);
     error RollOverOwnerOnly(ZetherTypes.UA account);

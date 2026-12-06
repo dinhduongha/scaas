@@ -15,6 +15,11 @@ library ZetherTypes {
     /// `TAG(kind) = keccak256("scaas.ua.<name>.v1")` (accounts.md §1.6).
     bytes32 internal constant TAG_ZETHER_BLS12381 = keccak256("scaas.ua.zether-bls12381.v1");
 
+    /// The pool deposit's transfer `opTag`s (Zether anonymity overview §2, ZAP-15 (7)): the token's mode, as the
+    /// multi-recipient transfer's; the transfer verifier accepts them beside `…/TRANSFER-MULTI-V1/{HASH,BUNDLE}`.
+    bytes32 internal constant OP_POOL_DEPOSIT_HASH = keccak256("SCAAS-ZETHER-OP-POOL-DEPOSIT-V1/HASH");
+    bytes32 internal constant OP_POOL_DEPOSIT_BUNDLE = keccak256("SCAAS-ZETHER-OP-POOL-DEPOSIT-V1/BUNDLE");
+
     /// Ai được gộp `pending → acc` (SRS §7.6, canon C5 bản 5). Cờ per (UA, token), chỉ chủ đổi được.
     enum RollOverMode {
         PUBLIC, // mặc định: ai cũng gọi được rollOverPublic/rollOverBatch; no-op khi pending rỗng
