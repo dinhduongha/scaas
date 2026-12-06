@@ -484,8 +484,9 @@ contract UADeployTest is Test {
     }
 
     /// NET-EVM-06: the registry and each of its libraries have the gate of a release (typed-signing R2; T66b 3.1b: two
-    /// libraries; owner 2026-11-19: three, `UARegistryRegLib` split from the core): the deploy refuses one below each figure,
-    /// in the deploy's order (the registry, `UARegistryCoreLib`, `UARegistryAuxLib`, `UARegistryRegLib`), and goes through at
+    /// libraries; owner 2026-11-19: three, `UARegistryRegLib` split from the core; owner 2026-12-06: four, + `UARegistryPayLib`):
+    /// the deploy refuses one below each figure, in the deploy's order (the registry, `UARegistryCoreLib`, `UARegistryAuxLib`,
+    /// `UARegistryRegLib`, `UARegistryPayLib`), and goes through at
     /// the largest gate of a plain deploy (the libraries', `NormalToken`'s and the DEX's, whichever is largest).
     function test_registryDeployGate() public {
         DeployHarness h = new DeployHarness();
@@ -494,10 +495,12 @@ contract UADeployTest is Test {
         uint256 lib = h.gasNeed("UARegistryCoreLib");
         uint256 key = h.gasNeed("UARegistryAuxLib");
         uint256 rl = h.gasNeed("UARegistryRegLib");
+        uint256 pl = h.gasNeed("UARegistryPayLib");
         assertEq(need, vm.parseJsonUint(base, ".UARegistry") * 1530 + 16_777_216);
         assertEq(lib, vm.parseJsonUint(base, ".UARegistryCoreLib") * 1530 + 16_777_216);
         assertEq(key, vm.parseJsonUint(base, ".UARegistryAuxLib") * 1530 + 16_777_216);
         assertEq(rl, vm.parseJsonUint(base, ".UARegistryRegLib") * 1530 + 16_777_216);
+        assertEq(pl, vm.parseJsonUint(base, ".UARegistryPayLib") * 1530 + 16_777_216);
         // multi-gen-verify Task 8 moved the PQZ readers out of the Aux library (35,670 -> 33,858 B): all three libraries (core
         // 23,465, registration 31,665, Aux 33,858 B) are now below the registry (35,166 B), whose gate is checked first, so
         // theirs are implied by it (was, after the split: the Aux library above the registry, the next gate refused)
@@ -505,6 +508,7 @@ contract UADeployTest is Test {
         // (35,069 B) again and is the next gate refused, as after the split
         assertLt(lib, need);
         assertLt(rl, need);
+        assertLt(pl, need); // Task 25-0: the registry 35,049 -> 32,334 B, the Aux library (35,152 B) still above it
         assertGt(key, need);
         _refused(h, need - 1, need, "UARegistry");
         _refused(h, need, key, "UARegistryAuxLib");

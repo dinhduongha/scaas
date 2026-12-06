@@ -181,7 +181,33 @@ T3 = [
     ),
 ]
 
-TASKS = {"2": T2, "3": T3}
+ROOM = "test/ua/UARegistryRoom.t.sol"
+FACE = "smartcontracts/evm/src/ua/UARegistry.sol"
+PAY = "smartcontracts/evm/src/ua/UARegistryPayLib.sol"
+# Task 25-0 (the room): aux-decode-drops-field waits for 25c, where the field and AuxLib's decode of it arrive; at 25-0 the
+# decode the byte identity guards is the moved bodies' (paylib-body-drops-field)
+T25_0 = [
+    (
+        "paylib-body-drops-field",
+        [(PAY, "            m.z = bytes32(UAStore.word(d, o + (t + 1) * size));\n", "")],
+        forge(ROOM, "test_registrationOf_bytesEqualPreSplit", "ua"),
+        "test_registrationOf_bytesEqualPreSplit",
+    ),
+    (
+        "paylib-forwarder-wrong-lib",
+        [(FACE, "_libView(address(UARegistryPayLib), UARegistryPayLib.keyOf.selector, 0);", "_libView(address(UARegistryAuxLib), UARegistryPayLib.keyOf.selector, 0);")],
+        forge(ROOM, "test_everySelector_unchanged", "ua"),
+        "test_everySelector_unchanged",
+    ),
+    (
+        "paylib-code-unchecked",
+        [(FACE, " || address(UARegistryPayLib).code.length == 0", "")],
+        forge(ROOM, "test_payLib_missingCode_refused", "ua"),
+        "test_payLib_missingCode_refused",
+    ),
+]
+
+TASKS = {"2": T2, "3": T3, "25-0": T25_0}
 
 if __name__ == "__main__":
     task = os.environ.get("POOL_TASK", "")

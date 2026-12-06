@@ -45,6 +45,7 @@ fs_permissions = [
   { access = "read", path = "./src" },
   { access = "read", path = "../vectors" },
   { access = "read-write", path = "../vectors/metatx" },
+  { access = "read-write", path = "../vectors/ua" },           # test/ua/UARegistryRoom.t.sol (REG_OF=1)
   { access = "read-write", path = "../vectors/governance" },
   { access = "read-write", path = "../vectors/pqz" },          # test/pqz/PqzStateVectors.t.sol (STATE_VECTORS=1)
   { access = "read-write", path = "../vectors/zether" },       # test/zether/ZetherStateVectors.t.sol (STATE_VECTORS=1)

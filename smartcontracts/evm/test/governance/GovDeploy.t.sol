@@ -827,11 +827,12 @@ contract GovDeployTest is Test {
         h.setWrapped(true);
         h.limitBlockGas(type(uint64).max);
         (OpenFactory f,) = h.deploy(ZUID, false, ska);
-        string[7] memory names = [
+        string[8] memory names = [
             "UARegistry",
             "UARegistryCoreLib",
             "UARegistryAuxLib",
             "UARegistryRegLib",
+            "UARegistryPayLib",
             "NormalToken",
             "SCaaSDex",
             "WrappedToken"
@@ -905,7 +906,7 @@ contract GovDeployTest is Test {
         assertFalse(h.publicGate(), "the default is the testnet gate");
         h.setGate(1);
         string memory base = vm.readFile("./size-baseline.json");
-        string[11] memory names = [
+        string[12] memory names = [
             "NormalToken",
             "WrappedToken",
             "NormalZetherToken",
@@ -916,7 +917,8 @@ contract GovDeployTest is Test {
             "UARegistry",
             "UARegistryCoreLib",
             "UARegistryAuxLib",
-            "UARegistryRegLib"
+            "UARegistryRegLib",
+            "UARegistryPayLib"
         ];
         for (uint256 i; i < names.length; ++i) {
             assertEq(

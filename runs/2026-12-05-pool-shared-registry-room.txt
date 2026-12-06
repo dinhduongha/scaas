@@ -1,0 +1,27 @@
+# pool-shared Task 25-0: the registry's room (plan 2026-12-05-pqz-anonymity-l2, owner 2026-12-06)
+# runtime / init in bytes, forge build src --sizes --json (Foundry 1.9.0, solc 0.8.38, amsterdam, optimizer 200);
+# libraries measured from out/ as scripts/size_gate.py does; line = the size-baseline row (a ratchet), T-1 in brackets
+
+step | contract | before | after | line
+base (285aeb829) | UARegistry | 35,049 / 46,539 | - | 35,049 (plain T-1 35,286)
+base (285aeb829) | UARegistryAuxLib | 35,152 | - | 35,152 (library T-1 35,694)
+base (285aeb829) | UARegistryRegLib | 31,792 | - | 31,792 (library T-1 35,694)
+base (285aeb829) | UARegistryCoreLib | 23,843 | - | 23,843 (library T-1 35,694)
+2.1 AuxLib's predecessor decode | UARegistryAuxLib | 35,152 | 35,152 | nothing to change at 25-0: UAAttrs has no paymentKems field yet; variant 6 / the split decode lands with the field (25c)
+2.2 bodies off the face | UARegistry | 35,049 / 46,539 | 32,334 / 43,863 | keyOf, kemKeyOf, muSig2KeyOf, frostKeyOf -> UARegistryPayLib (no contract reads them on chain)
+2.2 bodies off the face | UARegistryPayLib | - | 5,796 | new row (library)
+2.3 forwarder shape | - | - | - | not needed: the target is met after 2.2
+2.4 duplicated helpers | - | - | - | not needed: the target is met after 2.2
+
+target before 25a: UARegistry <= 35,286 - 1,793 = 33,493 B: 32,334 B (1,159 B under the target, 2,952 B under T-1)
+AuxLib, RegLib, CoreLib unchanged; every library under 35,694 B. size gate: 0 errors, 187 contracts.
+
+measured first in a scratch copy (src at e35e0689e): six views moved (+ msigOf, kemKeyAt) gave UARegistry 30,530 B; not
+taken, msigOf (PqzCore) and kemKeyAt (PqGroupBase, PqGroupTree) are read on chain and stay on the face.
+
+moved views, gas through the face (test/ua/UARegistryRoom.t.sol test_movedViews_gasPinned, one isolated call), old -> new:
+keyOf (MuSig2 aggregate key) 6,852 -> 11,092
+kemKeyOf (a PQ holder's KEM key) 14,478 -> 21,034
+muSig2KeyOf 18,458 -> 22,768
+frostKeyOf 27,386 -> 31,992
+requireAuthorized and the other hot views: unchanged (test_b_hotViewsRunInNoLibrary, UAGas, UARegistryGroups).

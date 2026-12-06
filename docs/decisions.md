@@ -5483,7 +5483,9 @@ its predecessor reads decoding the always-empty field as `uint256[]`), `UARegist
 data ("Stack too deep"); the build fixes that decode and pins the returned bytes. Why: the record is shared by both
 pool designs and its entries must be declared in the ABI ([ARCH-POS-29](#ARCH-POS-29)); a face that is 237 B under its
 line has no room for ten forwarders. Cost if wrong: one more linked library in the registry's closure and its deploy,
-and one cold library hop (about 19 k gas) on each entry moved off the face.
+and one cold library hop (about 19 k gas) on each entry moved off the face. Task 25-0 BUILT on branch `pool-shared`
+(UNAUDITED): `keyOf`, `kemKeyOf`, `muSig2KeyOf`, `frostKeyOf` moved into `UARegistryPayLib`; `UARegistry` 35,049 ->
+32,334 B (target 33,493 B), the library 5,796 B ([contracts/accounts.md](contracts/accounts.md), the registry bullets).
 
 
 ### CTR-TOK-25 — Creation API: createToken, createTokenUnregistered, TokenConfig, TokenCreated
