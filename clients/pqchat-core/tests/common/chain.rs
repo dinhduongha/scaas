@@ -84,9 +84,10 @@ pub fn chain_uid_at(rpc: &str) -> String {
 /// The genesis timestamp of both anvils (one genesis, one chain uid).
 const GENESIS: &str = "1767225600";
 
-/// An anvil on `port` answering as chain 31337 (`flags` added), once up.
-async fn start(port: u16, flags: &[&str]) -> (Anvil, String) {
-    let rpc = format!("http://127.0.0.1:{port}");
+/// An anvil answering as chain 31337 (`flags` added), once up, on the port it binds itself (`--port 0`, read from its
+/// `Listening on` line): a port picked free here and released before anvil binds it can go to a parallel test's anvil.
+async fn start(flags: &[&str]) -> (Anvil, String) {
+    use std::io::BufRead;
     let mut args = vec![
         "--chain-id",
         "31337",
@@ -98,23 +99,33 @@ async fn start(port: u16, flags: &[&str]) -> (Anvil, String) {
         "65536",
         "--timestamp",
         GENESIS,
-        "--silent",
     ];
     args.extend_from_slice(flags);
-    let p = port.to_string();
-    args.extend_from_slice(&["--port", &p]);
+    args.extend_from_slice(&["--port", "0"]);
     let mut a = Anvil(
         Command::new("anvil")
             .args(&args)
-            .stdout(Stdio::null())
+            .stdout(Stdio::piped())
             .stderr(Stdio::null())
             .spawn()
             .expect("anvil in PATH"),
     );
+    let mut lines = std::io::BufReader::new(a.0.stdout.take().unwrap()).lines();
+    let addr = lines
+        .by_ref()
+        .map_while(Result::ok)
+        .find_map(|l| {
+            l.strip_prefix("Listening on ")
+                .map(|x| x.trim().to_string())
+        })
+        .expect("anvil printed no `Listening on` line");
+    // anvil logs every call to stdout: keep draining it so a full pipe never blocks it
+    std::thread::spawn(move || lines.for_each(drop));
+    let rpc = format!("http://{addr}");
     for _ in 0..300 {
         assert!(
             a.0.try_wait().expect("anvil's state").is_none(),
-            "anvil exited (port {port} taken?)"
+            "anvil exited ({rpc})"
         );
         let id = Command::new("cast")
             .args(["chain-id", "--rpc-url", &rpc])
@@ -126,7 +137,7 @@ async fn start(port: u16, flags: &[&str]) -> (Anvil, String) {
         }
         tokio::time::sleep(Duration::from_millis(100)).await;
     }
-    panic!("anvil on {port} never answered");
+    panic!("anvil on {rpc} never answered");
 }
 
 /// The contracts' own deploy with `DEPLOY_PQCHAT`: the book (`deployments/<name>.json`, removed after reading).
@@ -409,15 +420,14 @@ pub async fn local_with_extra(
     if let Ok(rpc) = std::env::var("PQCHAT_CHAIN_RPC") {
         return on_node(rpc, accounts, instances, extra).await;
     }
-    let port = std::net::TcpListener::bind("127.0.0.1:0")
-        .and_then(|l| l.local_addr())
-        .expect("a free port")
-        .port();
-    let dir = std::env::temp_dir().join(format!("pqchat-core-chain-{}-{port}", std::process::id()));
+    static RUN: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+    let run = RUN.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let dir = std::env::temp_dir().join(format!("pqchat-core-chain-{}-{run}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let state = dir.join("state.json");
     let st = state.to_str().unwrap().to_string();
-    let (a, rpc) = start(port, &["--dump-state", &st]).await;
+    let (a, rpc) = start(&["--dump-state", &st]).await;
+    let port = rpc.rsplit(':').next().unwrap();
     let dep = deploy(&rpc, &format!("local-31337-{port}-testnet"));
     let addr = |k: &str| {
         dep[k]
@@ -468,7 +478,7 @@ pub async fn local_with_extra(
     let mut a = a;
     a.0.wait().unwrap();
     assert!(state.exists(), "anvil dumped no state");
-    let (anvil, rpc) = start(port, &["--enable-tx-gas-limit", "--load-state", &st]).await;
+    let (anvil, rpc) = start(&["--enable-tx-gas-limit", "--load-state", &st]).await;
     let _ = std::fs::remove_dir_all(&dir);
     assert_eq!(
         chain_uid_at(&rpc),

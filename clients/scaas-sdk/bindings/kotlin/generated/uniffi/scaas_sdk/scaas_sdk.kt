@@ -1157,6 +1157,8 @@ external fun uniffi_scaas_sdk_checksum_method_op_bls_multi_pop_part(
 ): Int
 external fun uniffi_scaas_sdk_checksum_method_op_bls_multi_pop_part_ok(
 ): Int
+external fun uniffi_scaas_sdk_checksum_method_op_drop_unsent(
+): Int
 external fun uniffi_scaas_sdk_checksum_method_op_follow_imported(
 ): Int
 external fun uniffi_scaas_sdk_checksum_method_op_hand_off(
@@ -1810,6 +1812,8 @@ external fun uniffi_scaas_sdk_fn_method_op_bls_multi_pop_part(`ptr`: Long,`membe
 ): RustBuffer.ByValue
 external fun uniffi_scaas_sdk_fn_method_op_bls_multi_pop_part_ok(`ptr`: Long,`keyData`: RustBuffer.ByValue,`part`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
 ): Byte
+external fun uniffi_scaas_sdk_fn_method_op_drop_unsent(`ptr`: Long,`op`: RustBuffer.ByValue,
+): Long
 external fun uniffi_scaas_sdk_fn_method_op_follow_imported(`ptr`: Long,`op`: RustBuffer.ByValue,
 ): Long
 external fun uniffi_scaas_sdk_fn_method_op_hand_off(`ptr`: Long,`prepared`: Long,
@@ -2879,6 +2883,9 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_scaas_sdk_checksum_method_op_bls_multi_pop_part_ok() != 1443) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_scaas_sdk_checksum_method_op_drop_unsent() != 14593) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_scaas_sdk_checksum_method_op_follow_imported() != 19103) {
@@ -9753,6 +9760,8 @@ public interface OpInterface {
      */
     fun `blsMultiPopPartOk`(`keyData`: kotlin.String, `part`: BlsMultiPart): kotlin.Boolean
     
+    suspend fun `dropUnsent`(`op`: kotlin.String)
+    
     suspend fun `followImported`(`op`: kotlin.String)
     
     suspend fun `handOff`(`prepared`: Prepared): SignedOpBlob
@@ -9954,6 +9963,28 @@ open class Op: Disposable, AutoCloseable, OpInterface
     )
     }
     
+
+    
+    @Throws(SdkException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `dropUnsent`(`op`: kotlin.String) {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_scaas_sdk_fn_method_op_drop_unsent(
+                uniffiHandle,
+                FfiConverterString.lower(`op`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_poll_void(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_complete_void(future, continuation) },
+        { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_void(future) },
+        // lift function
+        { Unit },
+        
+        // Error FFI converter
+        SdkException.ErrorHandler,
+    )
+    }
 
     
     @Throws(SdkException::class)

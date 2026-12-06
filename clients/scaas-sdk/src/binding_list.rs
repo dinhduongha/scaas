@@ -128,6 +128,8 @@ macro_rules! binding_list {
                 // user-profiles plan W4 and review B-2 (bound at W7): an operation marked `imported` by a profile import
                 async follow_imported / follow_imported_blocking (op: String) -> ();
                 async resend_imported / resend_imported_blocking (op: String, quote: SubmitQuote, confirm: ConfirmImportedResign) -> ();
+                // core-l0 G-1: an OFFCHAIN debit written ahead whose verdict was never attached
+                async drop_unsent / drop_unsent_blocking (op: String) -> ();
             }
             /// Zether and PQZ (spec §9).
             #[cfg(any(feature = "zether", feature = "pqz"))]
