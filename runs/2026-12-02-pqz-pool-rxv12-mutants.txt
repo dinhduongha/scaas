@@ -1,0 +1,6 @@
+# rxv12 mutants at commit c118a3c41 (name | outcome | test)
+rx-v12-js-permute-count | killed | node --test test/pqz-pool.test.js
+rx-v12-py-counts | killed | python3 -I pqz-core/params/sets/test_gen_pool_hash.py GenPoolHash.test_rows_cross_checked
+rx-v13-no-spdx | killed | python3 -I pqz-core/params/sets/gen_pool_hash.py --check --set n2304-kmax4096
+rx-r5-leaf-unnamed | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ${CAPPED:-scripts/capped} cargo test --manifest-path pqz-core/pqzh/ligero/Cargo.toml --release --offline -j2 --features set-n2304-kmax4096,test-hooks --test pool_hash leaf_past_the_end_named
+4 mutants, 4 killed, 0 survived (0 killed elsewhere), 0 not loaded
