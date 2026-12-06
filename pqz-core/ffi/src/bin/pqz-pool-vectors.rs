@@ -1389,8 +1389,12 @@ fn main() -> ExitCode {
                 .filter(|a| !a.starts_with("--"));
             let mut bad = check(&dir);
             let mut done = vec!["notes.json"];
-            // stage proofs: required beside a typed.json (clientkeys' stage typed)
-            if only != Some("notes") && bad.is_empty() && dir.join("typed.json").exists() {
+            // stage proofs: a full --check reads every stage, so typed.json (clientkeys' stage typed) is required; `--check
+            // notes` checks the notes stage alone (L0 review V-6, Fable V-4; PQP-119, controller call 5)
+            if only != Some("notes") && !dir.join("typed.json").exists() {
+                bad.push("MISSING typed.json (a full --check reads every stage; `--check notes` the notes stage)".into());
+            }
+            if only != Some("notes") && bad.is_empty() {
                 bad.extend(check_proofs(&dir));
                 done.extend([
                     "stmts.json",

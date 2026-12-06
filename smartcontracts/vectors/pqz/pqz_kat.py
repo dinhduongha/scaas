@@ -2806,10 +2806,22 @@ def pool_fix_bytes(k, v, w):
     return int(v).to_bytes(w, "big")
 
 
+def pool_coverage(gs, rows):
+    """L0 review V-12 (PQP-111, PQP-119): the rows' (relation, flags, matrix) keys are PQP-41's 31 variants under both
+    matrices, each exactly once"""
+    want = {(name, fl, m) for name, _, fl in gs.pool_tags() for m in gs.POOL_MATRICES}
+    got = [(r["relation"], r["flags"], r["matrix"]) for r in rows]
+    return (
+        [f"no row of {' '.join(k)}" for k in sorted(want - set(got))]
+        + [f"{' '.join(k)}: not a pool variant" for k in sorted(set(got) - want)]
+        + [f"{' '.join(k)}: a duplicate row" for k in sorted({k for k in got if got.count(k) > 1})]
+    )
+
+
 def check_pool_stmts(j, d):
     """(a) and (b) over stmts.json"""
     gs, gph = pool_mods()
-    bad = []
+    bad = pool_coverage(gs, j["rows"])
     lay = {pre: fs for pre, fs in gs.pool_layouts(N)}
     ids = {m: x for m, (_, x) in gs.pool_ids(SET).items()}
     op_of = {name: op for name, op, _ in gs.POOL_OPS}
@@ -2954,7 +2966,11 @@ def check_pool(pool_set, pool_dir, log):
     """pqz_kat.py --check --pool <set> [--dir DIR]: stmts.json and step1.json"""
     if not gs_has_pool(pool_set):
         return [f"{pool_set}: the set has no pool"]
-    bad = []
+    # the coverage rule's controls (V-12): an empty corpus and one row twice are refused
+    gs, _ = pool_mods()
+    one = {"relation": "NOTE-IN", "flags": "A0C0L0U0", "matrix": "mds"}
+    ok = len(pool_coverage(gs, [])) == 62 and "NOTE-IN A0C0L0U0 mds: a duplicate row" in pool_coverage(gs, [one, one])
+    bad = [] if ok else ["pool_coverage: an empty or a duplicated corpus not refused"]
     for name, fn in (("stmts.json", check_pool_stmts), ("step1.json", check_pool_step1)):
         try:
             b = [f"{name}: {x}" for x in fn(load(pool_dir, name), pool_dir)]

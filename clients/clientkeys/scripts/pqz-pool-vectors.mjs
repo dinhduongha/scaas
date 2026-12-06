@@ -5,7 +5,7 @@
 // its first and last four coefficients), labels for depositNo 0, 1 and 2^32 - 1 under both matrices. `--check`
 // recomputes every hash row (src/pqz-pool.js checkHashRows) and every written file byte for byte; an input whose sha256
 // differs from the file's "inputs" is STALE_INPUT <file>. Field words are decimal strings. UNAUDITED.
-//   node scripts/pqz-pool-vectors.mjs derive | --check [--dir <vectors/pqz-pool>]
+//   node scripts/pqz-pool-vectors.mjs derive | typed | --check [derive] [--set <set>] [--dir <vectors/pqz-pool>]
 import { readFileSync, writeFileSync, readdirSync, existsSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
@@ -52,6 +52,18 @@ const sets = () =>
     .filter((d) => d.isDirectory() && existsSync(`${DIR}/${d.name}/hash-mds.json`))
     .map((d) => d.name)
     .sort();
+/// the sets --check expects (L0 review V-6): `--set <name>`, else every set whose generated PqzSet.sol has the pool
+/// (gen_set.py's HAS_POOL), never the directories found
+const SETS_DIR = `${ROOT}pqz-core/params/sets`;
+const expected = () =>
+  args.includes("--set")
+    ? [args[args.indexOf("--set") + 1]]
+    : readdirSync(SETS_DIR)
+        .filter((s) => /^n\d+-kmax\d+$/.test(s) && existsSync(`${SETS_DIR}/${s}/PqzSet.sol`))
+        .filter((s) =>
+          readFileSync(`${SETS_DIR}/${s}/PqzSet.sol`, "utf8").includes("bool internal constant HAS_POOL = true;"),
+        )
+        .sort();
 
 function dump(obj) {
   const lines = Object.entries(obj).map(([k, v]) =>
@@ -374,14 +386,17 @@ function stale(set, out) {
     .map(([f]) => `STALE_INPUT ${f} (${set})`);
 }
 
-function check() {
+/// a full check reads every expected set and every stage (PQP-119, controller call 5); `--check derive` stops at
+/// derive.json (a directory before pqz-core's stage notes)
+function check(deriveOnly) {
   const bad = [];
-  for (const set of sets()) {
-    const out = `${DIR}/${set}/derive.json`;
-    if (!existsSync(out)) {
-      bad.push(`missing ${set}/derive.json`);
+  for (const set of expected()) {
+    const need = ["hash-mds.json", "hash-p2.json", "derive.json"].filter((f) => !existsSync(`${DIR}/${set}/${f}`));
+    if (need.length) {
+      bad.push(...need.map((f) => `missing ${set}/${f}`));
       continue;
     }
+    const out = `${DIR}/${set}/derive.json`;
     const inputs = JSON.parse(readFileSync(out, "utf8")).inputs ?? {};
     for (const [f, h] of Object.entries(inputs))
       if (!existsSync(`${DIR}/${set}/${f}`) || sha(`${DIR}/${set}/${f}`) !== h) bad.push(`STALE_INPUT ${f} (${set})`);
@@ -390,8 +405,11 @@ function check() {
       for (const x of checkHashRows(JSON.parse(readFileSync(`${DIR}/${set}/hash-${m}.json`, "utf8"))))
         bad.push(`${set}/hash-${m}.json: ${x}`);
     if (readFileSync(out, "utf8") !== derive(set)) bad.push(`${set}/derive.json differs`);
-    // typed.json: required beside a notes.json (pqz-core's stage notes)
-    if (!existsSync(`${DIR}/${set}/notes.json`)) continue;
+    if (deriveOnly) continue;
+    if (!existsSync(`${DIR}/${set}/notes.json`)) {
+      bad.push(`missing ${set}/notes.json`);
+      continue;
+    }
     const tj = `${DIR}/${set}/typed.json`;
     if (!existsSync(tj)) {
       bad.push(`missing ${set}/typed.json`);
@@ -415,15 +433,16 @@ if (args[0] === "derive") {
     console.log(`wrote ${set}/typed.json`);
   }
 } else if (args[0] === "--check") {
-  const bad = check();
+  const deriveOnly = args[1] === "derive";
+  const bad = check(deriveOnly);
   if (bad.length) {
     console.log(`pqz-pool-vectors --check: ${bad.join(", ")}`);
     process.exit(1);
   }
   console.log(
-    `pqz-pool-vectors --check: ${sets().join(", ")}: every hash row recomputed, derive.json and typed.json byte-identical`,
+    `pqz-pool-vectors --check: ${expected().join(", ")}: every hash row recomputed, derive.json${deriveOnly ? "" : " and typed.json"} byte-identical`,
   );
 } else {
-  console.error("usage: pqz-pool-vectors.mjs derive | typed | --check [--dir <dir>]");
+  console.error("usage: pqz-pool-vectors.mjs derive | typed | --check [derive] [--set <set>] [--dir <dir>]");
   process.exit(2);
 }

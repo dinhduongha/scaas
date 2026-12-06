@@ -41,14 +41,37 @@ test("check refuses stale input", () => {
     const set = "n2304-kmax4096";
     mkdirSync(join(t, set));
     for (const f of ["hash-mds.json", "hash-p2.json", "derive.json"]) copyFileSync(join(DIR, set, f), join(t, set, f));
-    const ok = run("--check", "--dir", t);
+    const ok = run("--check", "derive", "--set", set, "--dir", t);
     assert.equal(ok.status, 0, "the positive control: an unchanged copy passes " + ok.stdout);
     const j = kat(set, "mds");
     j.permute[0].output[0] = j.permute[0].output[0] + 1;
     writeFileSync(join(t, set, "hash-mds.json"), JSON.stringify(j));
-    const bad = run("--check", "--dir", t);
+    const bad = run("--check", "derive", "--set", set, "--dir", t);
     assert.equal(bad.status, 1);
     assert.match(bad.stdout, /STALE_INPUT hash-mds\.json/);
+  } finally {
+    rmSync(t, { recursive: true, force: true });
+  }
+});
+
+// L0 review V-6 (PQP-119, controller call 5): a full --check reads every pool set (PqzSet.sol HAS_POOL) and every stage;
+// `--check derive` and `--set` narrow it explicitly
+test("a full check refuses a missing set or stage", () => {
+  const t = mkdtempSync(join(tmpdir(), "pqz-pool-"));
+  try {
+    const set = "n2304-kmax4096";
+    mkdirSync(join(t, set));
+    for (const f of ["hash-mds.json", "hash-p2.json", "derive.json", "notes.json", "typed.json"])
+      copyFileSync(join(DIR, set, f), join(t, set, f));
+    const ok = run("--check", "--set", set, "--dir", t);
+    assert.equal(ok.status, 0, "the positive control: every stage of the set " + ok.stdout);
+    const sets = run("--check", "--dir", t);
+    assert.equal(sets.status, 1, sets.stdout);
+    assert.match(sets.stdout, /missing n2048-kmax1024\/hash-mds\.json/);
+    rmSync(join(t, set, "notes.json"));
+    const notes = run("--check", "--set", set, "--dir", t);
+    assert.equal(notes.status, 1, notes.stdout);
+    assert.match(notes.stdout, /missing n2304-kmax4096\/notes\.json/);
   } finally {
     rmSync(t, { recursive: true, force: true });
   }

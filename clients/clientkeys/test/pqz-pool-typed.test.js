@@ -124,11 +124,11 @@ test("typed rows reproduce and refuse stale notes", () => {
     mkdirSync(join(t, set));
     for (const f of ["hash-mds.json", "hash-p2.json", "derive.json", "notes.json", "typed.json"])
       copyFileSync(join(DIR, set, f), join(t, set, f));
-    const ctl = run("--check", "--dir", t);
+    const ctl = run("--check", "--set", set, "--dir", t);
     assert.equal(ctl.status, 0, "the positive control: an unchanged copy passes " + ctl.stdout);
     const n = readFileSync(join(t, set, "notes.json"), "utf8");
     writeFileSync(join(t, set, "notes.json"), n.replace('"q": "', '"q": "1'));
-    const bad = run("--check", "--dir", t);
+    const bad = run("--check", "--set", set, "--dir", t);
     assert.equal(bad.status, 1);
     assert.match(bad.stdout, /STALE_INPUT notes\.json/);
   } finally {

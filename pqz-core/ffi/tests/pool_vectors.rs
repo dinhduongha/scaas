@@ -60,17 +60,30 @@ fn notes_recompute() {
     let t = Tmp::new("fresh");
     let w = run(&["notes", "--dir", t.dir()]);
     assert!(w.status.success(), "{}", text(&w));
-    let c = run(&["--check", "--dir", t.dir()]);
+    let c = run(&["--check", "notes", "--dir", t.dir()]);
     assert!(c.status.success(), "{}", text(&c));
     let committed = run(&["--check", "notes"]);
     assert!(committed.status.success(), "{}", text(&committed));
+}
+
+/// L0 review V-6 / Fable V-4 (PQP-119, controller call 5): a full `--check` reads every stage, so a directory without
+/// `typed.json` is refused; `--check notes` checks the notes stage alone (the control)
+#[test]
+fn full_check_refuses_missing_typed() {
+    let t = Tmp::new("no-typed");
+    assert!(run(&["notes", "--dir", t.dir()]).status.success());
+    let ok = run(&["--check", "notes", "--dir", t.dir()]);
+    assert!(ok.status.success(), "the positive control: {}", text(&ok));
+    let bad = run(&["--check", "--dir", t.dir()]);
+    assert_eq!(bad.status.code(), Some(1), "{}", text(&bad));
+    assert!(text(&bad).contains("MISSING typed.json"), "{}", text(&bad));
 }
 
 #[test]
 fn notes_refuse_stale_derive() {
     let t = Tmp::new("stale");
     assert!(run(&["notes", "--dir", t.dir()]).status.success());
-    let ok = run(&["--check", "--dir", t.dir()]);
+    let ok = run(&["--check", "notes", "--dir", t.dir()]);
     assert!(ok.status.success(), "the positive control: {}", text(&ok));
     let p = t.0.join(SET).join("derive.json");
     let s = fs::read_to_string(&p).unwrap();
@@ -78,7 +91,7 @@ fn notes_refuse_stale_derive() {
     let b = s.as_bytes()[at];
     let flipped = if b == b'1' { '2' } else { '1' };
     fs::write(&p, format!("{}{flipped}{}", &s[..at], &s[at + 1..])).unwrap();
-    let bad = run(&["--check", "--dir", t.dir()]);
+    let bad = run(&["--check", "notes", "--dir", t.dir()]);
     assert_eq!(bad.status.code(), Some(1), "{}", text(&bad));
     assert!(
         text(&bad).contains("STALE_INPUT derive.json"),
