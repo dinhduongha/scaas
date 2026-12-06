@@ -1100,7 +1100,8 @@ jobs:
           T=$(scripts/fetch-eip4844-transcript.sh)
           cargo run --locked --release --bin zether-pool-setup -- keys --check "$T" \
             8ed1c73857e77ae98ea23e36cdcf828ccbf32b423fddc7480de658f9d116c848 \
-            ../../../smartcontracts/vectors/zether-pool/keys-release.json
+            ../../../smartcontracts/vectors/zether-pool/keys-release.json \
+            ../../../smartcontracts/evm/src/zether/pool/keys
           cargo run --locked --release --features test-hooks --bin zether-pool-vectors -- release --check "$T"
           rm -rf "$(dirname "$T")"
       - uses: ./.github/actions/foundry

@@ -8,9 +8,9 @@
 //!   `transcript.json`) or the string of our form; writes the key rows (`keys::rows_json`) to stdout, `"srs": "release"`
 //!   only for the pinned `setup::POOL_TRANSCRIPT_SHA256`, any other file `"srs": "sha256:<hex>"` (review Z-13).
 //! - `keys --check <transcript> <sha256> <keys.json> [<dir>]`: regenerates them and compares with the committed rows,
-//!   and with `<dir>/ZetherPoolKeys.sol` when a directory is given.
-//! - `keys --solidity <transcript> <sha256> <dir>`: writes the key libraries (`keys::solidity`) to
-//!   `<dir>/ZetherPoolKeys.sol` (L2 plan Task 9).
+//!   and with the key libraries' files in `<dir>` when a directory is given.
+//! - `keys --solidity <transcript> <sha256> <dir>`: writes the key libraries (`keys::solidity`, one file each) to
+//!   `<dir>` (L2 plan Task 9).
 //!
 //! UNAUDITED.
 
@@ -22,9 +22,6 @@ use zether_pool::keys::{keys, rows_json, solidity};
 use zether_pool::setup::{
     contribute, eip4844_powers, label_of, powers_from_json, powers_json, verify_update, Powers,
 };
-
-/// The key libraries' file, `keys --solidity`'s output in its directory.
-const LIBRARIES: &str = "ZetherPoolKeys.sol";
 
 fn fail(msg: impl std::fmt::Display) -> ! {
     eprintln!("[zether-pool-setup] FAIL {msg}");
@@ -93,11 +90,13 @@ fn main() {
                 ));
             }
             if let [dir] = dir {
-                let lib = format!("{dir}/{LIBRARIES}");
-                if solidity(&rows, &t.label) != String::from_utf8_lossy(&read(&lib)) {
-                    fail(format!(
-                        "{lib}: the key libraries differ from the generator's"
-                    ));
+                for (name, text) in solidity(&rows, &t.label) {
+                    let lib = format!("{dir}/{name}");
+                    if text != String::from_utf8_lossy(&read(&lib)) {
+                        fail(format!(
+                            "{lib}: the key library differs from the generator's"
+                        ));
+                    }
                 }
             }
             println!("keys current ({} circuits)", rows.len());
@@ -105,9 +104,11 @@ fn main() {
         ["keys", "--solidity", path, sha, dir] => {
             let t = string_of(path, sha);
             let rows = keys(&t).unwrap_or_else(|e| fail(format!("{e:?}")));
-            let lib = format!("{dir}/{LIBRARIES}");
-            std::fs::write(&lib, solidity(&rows, &t.label)).unwrap_or_else(|e| fail(e));
-            println!("wrote {lib} ({} circuits)", rows.len());
+            for (name, text) in solidity(&rows, &t.label) {
+                let lib = format!("{dir}/{name}");
+                std::fs::write(&lib, text).unwrap_or_else(|e| fail(e));
+                println!("wrote {lib}");
+            }
         }
         ["keys", path, sha] => {
             let t = string_of(path, sha);

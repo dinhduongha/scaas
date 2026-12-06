@@ -165,13 +165,26 @@ fn test_srs_marked() {
 }
 
 /// L2 Task 9: the written key libraries hold every row's preimage and digest, by `circuitId` in order, and `srs()`
-/// answers the string's label. `ZETHER_POOL_SOL_OUT=<file>` also writes the text, for `forge fmt --check` and a build.
+/// answers the string's label. `ZETHER_POOL_SOL_OUT=<dir>` also writes the files there, for `forge fmt --check` and a build.
 #[test]
 fn solidity_writer_roundtrip() {
-    let src = solidity(rows(), &big().label);
-    if let Ok(out) = std::env::var("ZETHER_POOL_SOL_OUT") {
-        std::fs::write(out, &src).unwrap();
+    let files = solidity(rows(), &big().label);
+    let names: Vec<&str> = files.iter().map(|(n, _)| n.as_str()).collect();
+    assert_eq!(
+        names,
+        [
+            "ZetherPoolKeys.sol",
+            "ZetherPoolKeysPart0.sol",
+            "ZetherPoolKeysPart1.sol",
+            "ZetherPoolKeysPart2.sol"
+        ]
+    );
+    if let Ok(dir) = std::env::var("ZETHER_POOL_SOL_OUT") {
+        for (n, t) in &files {
+            std::fs::write(format!("{dir}/{n}"), t).unwrap();
+        }
     }
+    let src: String = files.iter().map(|(_, t)| t.as_str()).collect();
     let mut got = Vec::new();
     let mut lines = src.lines().map(str::trim);
     while let Some(l) = lines.next() {

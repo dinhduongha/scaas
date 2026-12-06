@@ -4,8 +4,10 @@ pragma solidity ^0.8.24;
 import {IZetherToken} from "../IZetherToken.sol";
 import {IZetherPool} from "./IZetherPool.sol";
 import {IZetherPoolVerifier} from "./IZetherPoolVerifier.sol";
+import {ZetherPoolKeys} from "./keys/ZetherPoolKeys.sol";
 
-/// @title The pool's PLONK verifier (anonymity core spec ZAP-35, ZAP-36, ZAP-37, ZAP-70): Jellyfish TurboPlonk / KZG over
+/// @title The pool verifier set (controller call 2): the pool's PLONK verifier (anonymity core spec ZAP-35, ZAP-36,
+///        ZAP-37, ZAP-70) with the release key libraries `ZetherPoolKeys` linked into it: Jellyfish TurboPlonk / KZG over
 ///        BLS12-381 on the EIP-2537 precompiles, for any key served by `_keyBytes` as ZAP-9's digest preimage (the key
 ///        words the token hashes are the ones verified with). UNAUDITED.
 /// @notice Written from L0's reference verifier (`clients/zether-prover/pool/src/plonk/verifier.rs`, itself from
@@ -17,7 +19,7 @@ import {IZetherPoolVerifier} from "./IZetherPoolVerifier.sol";
 ///         commitment list (0, 1 or 2, ZAP-64's order), each absorbed after the wires and before `β`, its evaluation
 ///         `π_k(ζ)` (32 B after permNext, `< r`) absorbed before `v` and added to `PI(ζ)`, `cCp_k` batched into the
 ///         opening at `ζ` under `v^{10+k}`; the proof 1,984 B plus 32 per column.
-abstract contract ZetherPoolVerifier is IZetherPoolVerifier {
+contract ZetherPoolVerifier is IZetherPoolVerifier {
     uint256 internal constant R = 0x73eda753299d7d483339d80809a1d80553bda402fffe5bfeffffffff00000001;
     /// `7^((r - 1) / 2^32)`, arkworks' two-adic root of unity of BLS12-381's scalar field.
     uint256 internal constant TWO_ADIC_ROOT = 0x16a2a19edfe81f20d09b681922c813b4b63683508c2280b93829971f439f0d2b;
@@ -98,8 +100,33 @@ abstract contract ZetherPoolVerifier is IZetherPoolVerifier {
         uint256 alpha2;
     }
 
+    /// ZAP-9's `POOL_KEY_DIGESTS[0..18]`: each key's digest under the release string, the EIP-4844 2^15 sub-transcript
+    /// as published (`POOL_TRANSCRIPT_SHA256`), as L0's `keys-release.json` and `keys::POOL_KEY_DIGESTS` hold them; 32
+    /// bytes a circuit, in `circuitId` order (`PoolRelease.t.sol` pins both).
+    bytes internal constant RELEASE_KEY_DIGESTS =
+        hex"aea904caca5bc1a5f2084a9e2f5387a205f01d03ca3175ecfabd6214fe827962a39e2de6896e8bac40a3dc5743a7fa9e6bbd8b36a1869117a51c490ce749e330ed31b9f1e19582b3698e588b322cb89de89c1fb00eac06c6f289b50398a054aca795a0f31c9a05046d8cbfc2221a36ffa6a594ef8375a757fef1316b175ba10806bb68c48409ccb53afd76cd85b56d9d9e38e12025136362b297eb98a1ee0ec168e13769532a3b0354df24b4a58beeb59a19a96560db9d6407973ec19a6612809b2303abbb5903efb651aa8ca2cf493bc7d0e2b0705db9067de2e793a31d1b31c2357a499d8a9bc40b99416194b6468bf767ed08a0d8c867f7c43df938411c1f7bb2e92e9412f9fbe0f5fa3b552d45c69a72e1357abd306f7676ad4ee890dfe24c9ba5ec278b3dbe4b9f0c6d1709ab15c2edf4f4c8dc625ade028aa03e340818f3abc3f8691d6938077d47217d39fec78276a6cdbd56a2f04909a2d73daca6c822e9556aa4d8ae9c7d8466b803b77475c90fdd6792646c96f15ef59b1b480dbd34666fed37d317cff2f22db8afff068394cc539e3f901d55bc33289350fac6cdcea9fab13657ad036032636f7924701174286edef0c0fec6583999111d1d2518d3b77c53ade5e2566ffc59c7fa2033ed3522ce7e4a5fef3d476f584d91dddbbcf484677abfca77d2161059d9db76e08d0d646660c9be988ee60c643bf15604551558496143f1c03a94d1d142e13c15aa30c4157458d607dea89556a24c86150c97e5d6ee5fe84155d27c39478dae3270de5e23ab47c575748aad3c975761e6a102e02fd315b05cf8e9840b4e284932e18dabde83048579a55d305aef16f609b8";
+    /// ZAP-41: the sha256 of the EIP-4844 ceremony's final `transcript.json` (L0's `setup::POOL_TRANSCRIPT_SHA256`).
+    bytes32 internal constant RELEASE_TRANSCRIPT_SHA256 =
+        0x8ed1c73857e77ae98ea23e36cdcf828ccbf32b423fddc7480de658f9d116c848;
+
     /// The digest preimage of `circuitId`'s key (ZAP-9), served by the key libraries linked into the set.
-    function _keyBytes(uint8 circuitId) internal view virtual returns (bytes memory);
+    function _keyBytes(uint8 circuitId) internal view virtual returns (bytes memory) {
+        return ZetherPoolKeys.keyBytes(circuitId);
+    }
+
+    /// @inheritdoc IZetherPoolVerifier
+    function POOL_KEY_DIGESTS(uint8 circuitId) external view virtual returns (bytes32 d) {
+        if (circuitId >= 19) revert ZetherPoolKeys.NoKey(circuitId);
+        bytes memory t = RELEASE_KEY_DIGESTS;
+        assembly ("memory-safe") {
+            d := mload(add(add(t, 32), mul(circuitId, 32)))
+        }
+    }
+
+    /// @inheritdoc IZetherPoolVerifier
+    function POOL_TRANSCRIPT_SHA256() external view virtual returns (bytes32) {
+        return RELEASE_TRANSCRIPT_SHA256;
+    }
 
     /// The probe's floor (a twin sets 0 to bisect it).
     function _probeFloor() internal view virtual returns (uint256) {
@@ -154,7 +181,9 @@ abstract contract ZetherPoolVerifier is IZetherPoolVerifier {
     }
 
     /// The key library's own report of `circuitId`'s digest.
-    function _keyDigest(uint8 circuitId) internal view virtual returns (bytes32);
+    function _keyDigest(uint8 circuitId) internal view virtual returns (bytes32) {
+        return ZetherPoolKeys.keyDigest(circuitId);
+    }
 
     /// @inheritdoc IZetherPoolVerifier
     function keyBytes(uint8 circuitId) external view returns (bytes memory) {

@@ -558,7 +558,11 @@ script the task adds under `test/zether/pool/harness/gen_test_keys.py`, with `--
   step):** generate the libraries under `src/` from the release rows, run `zether-pool-setup keys --check` against
   the published EIP-4844 transcript whose hash is `POOL_TRANSCRIPT_SHA256`, verify the 19 release proof rows through
   `ZetherPoolVerifier` (`test_releaseProofRows`, counted, a missing id fails), G-size, and commit `zether-pool L2 T9:
-  release key libraries` with the `size-baseline.json` rows (new).
+  release key libraries` with the `size-baseline.json` rows (new). As built: `ZetherPoolVerifier` is the release set
+  itself (a concrete contract; the test twins override its key views), its `POOL_KEY_DIGESTS` a pinned 19 x 32-byte
+  table; the writer emits one file a library (`ZetherPoolKeys.sol`, `ZetherPoolKeysPart0..2.sol`: the link-closure
+  walker reads `out/<name>.sol/<name>.json`); every library fits its form's limits, so no `size-baseline.json` row is
+  needed.
 
 **Closes:** ZAP-9's keys (19: 16 withdraw, 2 ragequit, 1 deposit).
 
