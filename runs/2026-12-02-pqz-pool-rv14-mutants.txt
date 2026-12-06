@@ -1,0 +1,6 @@
+# rv14 mutants at commit 7bad40ebd (name | outcome | test)
+rv14-any-proof-name | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ${CAPPED:-scripts/capped} cargo test --manifest-path pqz-core/ffi/Cargo.toml --release --offline -j2 --no-default-features --features pqzl-rust,set-n2304-kmax4096,prove,test-hooks --test ffi pool_selftest_paths_and_hex_refused
+rv14-symlink-followed | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ${CAPPED:-scripts/capped} cargo test --manifest-path pqz-core/ffi/Cargo.toml --release --offline -j2 --no-default-features --features pqzl-rust,set-n2304-kmax4096,prove,test-hooks --test ffi pool_selftest_paths_and_hex_refused
+rv14-odd-hex | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ${CAPPED:-scripts/capped} cargo test --manifest-path pqz-core/ffi/Cargo.toml --release --offline -j2 --no-default-features --features pqzl-rust,set-n2304-kmax4096,prove,test-hooks --test ffi pool_selftest_paths_and_hex_refused
+rv14-plus-hex | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ${CAPPED:-scripts/capped} cargo test --manifest-path pqz-core/ffi/Cargo.toml --release --offline -j2 --no-default-features --features pqzl-rust,set-n2304-kmax4096,prove,test-hooks --test ffi pool_selftest_paths_and_hex_refused
+4 mutants, 4 killed, 0 survived (0 killed elsewhere), 0 not loaded
