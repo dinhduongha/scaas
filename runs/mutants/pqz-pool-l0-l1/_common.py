@@ -1,12 +1,14 @@
 # SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-"""The pool L0 / L1 mutants' shared paths and test commands (each task file imports what it uses)."""
+"""The pool L0 / L1 mutants' shared paths and test commands (each task file imports what it uses). The heavy commands take
+`$CAPPED` when set (the main checkout's slot-pinning scripts/capped by absolute path, coordinator 2026-12-06), else
+the branch's scripts/capped."""
 
 GEN = "pqz-core/params/sets/gen_pool_hash.py"
 T1 = "python3 -I pqz-core/params/sets/test_gen_pool_hash.py"
 HASH = "pqz-core/pqzh/ligero/src/pool/hash.rs"
 # R-ligero at the design set
 LIG = (
-    "CARGO_INCREMENTAL=0 CAPPED_MEM=3G scripts/capped cargo test --manifest-path pqz-core/pqzh/ligero/Cargo.toml"
+    "CARGO_INCREMENTAL=0 CAPPED_MEM=3G ${CAPPED:-scripts/capped} cargo test --manifest-path pqz-core/pqzh/ligero/Cargo.toml"
     " --release --offline -j2 --features set-n2304-kmax4096,test-hooks"
 )
 T2 = LIG + " --test pool_hash"
@@ -19,7 +21,7 @@ LINE = "    return hashlib.sha256(json.dumps(d, sort_keys=True).encode()).hexdig
 POOL = "pqz-core/stmt/src/pool.rs"
 # R-stmt at the design set
 T5 = (
-    "CARGO_INCREMENTAL=0 CAPPED_MEM=3G scripts/capped cargo test --manifest-path pqz-core/stmt/Cargo.toml"
+    "CARGO_INCREMENTAL=0 CAPPED_MEM=3G ${CAPPED:-scripts/capped} cargo test --manifest-path pqz-core/stmt/Cargo.toml"
     " --release --offline -j2 --features set-n2304-kmax4096 pool::"
 )
 
@@ -29,7 +31,7 @@ T19 = "cd clients/clientkeys && node --test test/pqz-pool-typed.test.js"
 # Task 18: pqz-core stage notes (R-ffi --test pool_vectors)
 VBIN = "pqz-core/ffi/src/bin/pqz-pool-vectors.rs"
 T18 = (
-    "CARGO_INCREMENTAL=0 CAPPED_MEM=3G scripts/capped cargo test --manifest-path pqz-core/ffi/Cargo.toml --release"
+    "CARGO_INCREMENTAL=0 CAPPED_MEM=3G ${CAPPED:-scripts/capped} cargo test --manifest-path pqz-core/ffi/Cargo.toml --release"
     " --offline -j2 --no-default-features --features pqzl-rust,set-n2304-kmax4096,prove,test-hooks --test pool_vectors"
 )
 # Task 20: pqz-core stage proofs (R-ffi --test pool_vectors, the selection test alone)
@@ -44,7 +46,7 @@ T21 = T18.replace("--test pool_vectors", "--test ffi") + " pool_selftest"
 # Task 20e: pqz_kat.py --check --pool over a generator stage written into a temp copy of the set's pool inputs (pqz/
 # linked beside it), so a generator mutant reaches the Python check; the temp directory is made at run time
 GEN20 = (
-    "CARGO_INCREMENTAL=0 CAPPED_MEM=3G scripts/capped cargo run --manifest-path pqz-core/ffi/Cargo.toml --release"
+    "CARGO_INCREMENTAL=0 CAPPED_MEM=3G ${CAPPED:-scripts/capped} cargo run --manifest-path pqz-core/ffi/Cargo.toml --release"
     " --offline -j2 --no-default-features --features pqzl-rust,set-n2304-kmax4096,prove,test-hooks --bin pqz-pool-vectors --"
 )
 
@@ -66,7 +68,7 @@ T17 = "cd clients/clientkeys && node --test 'test/pqz-pool*.test.js'"
 # Task 16: pqz-ffi's one pool dispatch (R-ffi at the design set)
 FFIP = "pqz-core/ffi/src/pool.rs"
 T16 = (
-    "CARGO_INCREMENTAL=0 CAPPED_MEM=3G scripts/capped cargo test --manifest-path pqz-core/ffi/Cargo.toml --release"
+    "CARGO_INCREMENTAL=0 CAPPED_MEM=3G ${CAPPED:-scripts/capped} cargo test --manifest-path pqz-core/ffi/Cargo.toml --release"
     " --offline -j2 --no-default-features --features pqzl-rust,set-n2304-kmax4096,prove,test-hooks --test pool"
 )
 # the relation picked from the length table alone: the first variant of the op at the statement's length, its opTag
@@ -102,7 +104,7 @@ TRF = "pqz-core/pqzh/ligero/src/transcript.rs"
 T7 = LIG + " --test circuit_generic"
 # Task 6: the canonical decoder (R-stmt at the design set)
 T6 = (
-    "CARGO_INCREMENTAL=0 CAPPED_MEM=3G scripts/capped cargo test --manifest-path pqz-core/stmt/Cargo.toml"
+    "CARGO_INCREMENTAL=0 CAPPED_MEM=3G ${CAPPED:-scripts/capped} cargo test --manifest-path pqz-core/stmt/Cargo.toml"
     " --release --offline -j2 --features set-n2304-kmax4096 --test pool_decode"
 )
 # Task R0: the set generator's pool controls (controller call 28)
