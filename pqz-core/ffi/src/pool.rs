@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! The anonymity pool's one dispatch (pqz-pool L0 Task 16; PQP-52, review X-4): [`verify`] is the single pool verify
 //! that the precompile's `verify_input` and `pqz-offchain`'s `verify_offchain` both call (L1 Tasks 22, 23), so the two
-//! paths cannot diverge. The relation is the statement's opTag and the matrix its pool id, never its length; the
-//! statement is decoded once (`pqz_stmt::pool::decode_pool`), then `1 <= len(proof) <= max_proof_len(relation, set,
-//! matrix)`, then Q2's verifier over the circuit built from that decoded statement and the transcript of its bytes. Any
+//! paths cannot diverge. The relation is the statement's opTag and the matrix its pool id, never its length;
+//! `pqzh_ligero::pool::rel::try_verify` owns the one decode (`pqz_stmt::pool::decode_pool`) and checks
+//! `1 <= len(proof) <= max_proof_len(relation, set, matrix)` before any circuit is built (the bound from the variant's
+//! row count, recorded by its first build), then runs Q2's verifier over the one circuit built from the decoded
+//! statement and the transcript of its bytes. Any
 //! refusal is `Ok(false)`; a verifier buffer not reserved is `Err(NodeFault)`, never `false`. A panic inside unwinds to
 //! the caller's catch (`precompile`, `verify_offchain`). Feature `prove`: Q1's prover, its randomness drawn from the OS
 //! here (controller call 2026-12-06). A set without PQZH (`n2816-kmax65536`) has no pool: every verify is `Ok(false)`.
@@ -36,17 +38,7 @@ pub use pqzh_ligero::pool::rel::Wit;
 /// accepts within the relation's `max_proof_len`
 #[cfg(feature = "pqzh")]
 pub fn verify(op: u8, stmt: &[u8], proof: &[u8]) -> Result<bool, NodeFault> {
-    use pqzh_ligero::pool::rel;
-    let Ok(s) = pqz_stmt::pool::decode_pool(op, stmt) else {
-        return Ok(false);
-    };
-    let Some(max) = bound(op, &s.header.op_tag, &s.header.psid) else {
-        return Ok(false);
-    };
-    if !(1..=max).contains(&proof.len()) {
-        return Ok(false);
-    }
-    rel::try_verify(&s, op, stmt, proof, &crate::pqzh::PARAMS).map_err(|_| NodeFault)
+    pqzh_ligero::pool::rel::try_verify(op, stmt, proof, &crate::pqzh::PARAMS).map_err(|_| NodeFault)
 }
 
 /// No pool in this build (a set without PQZH): every pool input is invalid

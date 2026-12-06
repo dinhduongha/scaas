@@ -10,7 +10,8 @@
 
 use pqz_stmt::pool::{
     decode_pool, from_op_tag, op_tag, Amount, Body, Flags, Header, Link, NoteIn, NoteOut, Payout,
-    PoolName, PoolStmt, Ragequit, Withdraw, WithdrawHidden, PQZH_POOL_ID_MDS, PQZH_POOL_ID_P2,
+    PoolName, PoolStmt, Ragequit, Withdraw, WithdrawHidden, OP_TAGS, PQZH_POOL_ID_MDS,
+    PQZH_POOL_ID_P2,
 };
 use pqz_stmt::Word;
 
@@ -31,6 +32,7 @@ use crate::set::{BETA_2, BETA_E, BETA_S};
 use crate::transcript::Seed;
 use crate::Oom;
 use crate::Wipe;
+use std::sync::atomic::{AtomicU64, Ordering};
 
 const M32: u64 = 0xffff_ffff;
 /// op 8, `NOTE-IN`
@@ -960,8 +962,16 @@ pub fn build(s: &PoolStmt, w: Option<&Wit>, ell: usize) -> Option<B> {
     build_with(s, w, ell, w.is_some())
 }
 
+#[cfg(feature = "test-hooks")]
+thread_local! {
+    /// test-hooks: the circuits this thread built (L0 review group 4: a length refusal builds none, a verify one)
+    pub static BUILDS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
 /// [`build`]; `honest` false: a range takes an out-of-range value instead of panicking (the verifier's zeros, a cheat)
 fn build_with(s: &PoolStmt, w: Option<&Wit>, ell: usize, honest: bool) -> Option<B> {
+    #[cfg(feature = "test-hooks")]
+    BUILDS.with(|c| c.set(c.get() + 1));
     let m = matrix(&s.header.psid)?;
     let mut b = B::new(ell, Layout::L3);
     b.honest = honest;
@@ -1113,27 +1123,71 @@ pub fn zero_stmt(n: PoolName, f: Flags, m: PoolMatrix) -> PoolStmt {
     }
 }
 
-/// Q2: true iff `proof` proves `stmt` (op `op`) under the circuit built from the statement alone
+/// Q2 for tests (test-hooks): [`try_verify`]'s verdict; a verifier buffer not reserved panics, never `false` (review
+/// Fable R-5: a node fault is never an invalid proof)
+#[cfg(feature = "test-hooks")]
 pub fn verify(op: u8, stmt: &[u8], proof: &[u8], p: &Params) -> bool {
-    let Ok(s) = decode_pool(op, stmt) else {
-        return false;
-    };
-    try_verify(&s, op, stmt, proof, p).unwrap_or(false)
+    try_verify(op, stmt, proof, p).expect("a verifier buffer not reserved")
 }
 
-/// Q2 over `s`, the statement `stmt` decoded once by the caller (`decode_pool(op, stmt)`; pqz-ffi's one pool dispatch):
-/// `Ok(true)` iff `proof` proves it under the circuit built from `s` alone and the transcript of `stmt`;
-/// `Err(Oom)` when a verifier buffer could not be reserved (a node fault, never an invalid proof)
-pub fn try_verify(
-    s: &PoolStmt,
-    op: u8,
-    stmt: &[u8],
-    proof: &[u8],
-    p: &Params,
-) -> Result<bool, Oom> {
-    let Some(b) = build(s, None, p.ell) else {
+/// each pool variant's row count at a column count (OP_TAGS' order, then the matrix): `ell << 32 | rows`, 0 until a
+/// circuit of the variant is built (L0 review group 4: the length bound before any build; fixed per set and preset)
+static ROWS: [[AtomicU64; 2]; OP_TAGS.len()] =
+    [const { [const { AtomicU64::new(0) }; 2] }; OP_TAGS.len()];
+
+fn rows_slot(n: PoolName, f: Flags, m: PoolMatrix) -> Option<&'static AtomicU64> {
+    let i = OP_TAGS.iter().position(|&x| x == (n, f))?;
+    Some(&ROWS[i][(m == PoolMatrix::P2) as usize])
+}
+
+/// the variant's row count at `ell` if a circuit of it was built
+fn rows_known(slot: &AtomicU64, ell: usize) -> Option<usize> {
+    let v = slot.load(Ordering::Relaxed);
+    (v != 0 && v >> 32 == ell as u64).then_some((v & 0xffff_ffff) as usize)
+}
+
+fn rows_record(slot: &AtomicU64, ell: usize, rows: usize) {
+    slot.store((ell as u64) << 32 | rows as u64, Ordering::Relaxed);
+}
+
+/// the row count of the variant `(n, f)` over `m` at `ell` (Q4): the recorded one, else its zero statement's circuit
+/// built once and recorded
+pub fn rows(n: PoolName, f: Flags, m: PoolMatrix, ell: usize) -> Option<usize> {
+    let slot = rows_slot(n, f, m)?;
+    if let Some(r) = rows_known(slot, ell) {
+        return Some(r);
+    }
+    let r = build(&zero_stmt(n, f, m), None, ell)?.m();
+    rows_record(slot, ell, r);
+    Some(r)
+}
+
+/// Q2 (PQP-52): `Ok(true)` iff `proof` proves the pool statement `stmt` of op `op` under the circuit built from it
+/// alone and the transcript of its bytes. One input (L0 review group 5: Codex C-7, R-6, E-6): the statement is decoded
+/// here, once, never taken from the caller beside its bytes. The length first (group 4: Codex C-8, R-5, E-3; Fable
+/// R-4, X-3): an empty proof, or one above `max_len_rows` of the variant's row count once a circuit of it was built,
+/// is refused before any build; a verify builds its circuit once. `Err(Oom)` when a verifier buffer could not be
+/// reserved (a node fault, never an invalid proof).
+pub fn try_verify(op: u8, stmt: &[u8], proof: &[u8], p: &Params) -> Result<bool, Oom> {
+    if proof.is_empty() {
+        return Ok(false);
+    }
+    let Ok(s) = decode_pool(op, stmt) else {
         return Ok(false);
     };
+    let Some(slot) = from_op_tag(op, &s.header.op_tag)
+        .zip(matrix(&s.header.psid))
+        .and_then(|((n, f), m)| rows_slot(n, f, m))
+    else {
+        return Ok(false);
+    };
+    if rows_known(slot, p.ell).is_some_and(|r| proof.len() > p.max_len_rows(r)) {
+        return Ok(false);
+    }
+    let Some(b) = build(&s, None, p.ell) else {
+        return Ok(false);
+    };
+    rows_record(slot, p.ell, b.m());
     let c = b.circuit();
     let ok = verify_circuit(&c, Seed::Pool, op, stmt, proof, p)?.is_none();
     Ok(ok)

@@ -25,6 +25,27 @@ mod with_pool {
         pool::prove_seeded(x.op, &x.bytes(), &x.wit, [3; 32]).expect("the honest prover")
     }
 
+    /// L0 review group 4 (Codex C-8, R-5, E-3; Fable R-4, X-3): an empty or over-long proof is refused before any
+    /// circuit is built (the variant's row count known), and a verify builds its circuit once
+    #[test]
+    fn length_refusal_builds_no_circuit() {
+        let builds = || rel::BUILDS.with(|c| c.get());
+        let x = honest(PoolName::Withdraw, Z, PoolMatrix::Mds);
+        let (st, pf) = (x.bytes(), proof(&x));
+        let max = pool::max_proof_len(x.op, &x.stmt.header.op_tag, &x.stmt.header.psid)
+            .expect("a pool relation");
+        let b0 = builds();
+        assert!(
+            pool::verify(x.op, &st, &pf).unwrap(),
+            "the control: the honest proof verifies"
+        );
+        assert_eq!(builds() - b0, 1, "a verify builds its circuit once");
+        let b1 = builds();
+        assert!(!pool::verify(x.op, &st, &[]).unwrap());
+        assert!(!pool::verify(x.op, &st, &vec![0; max + 1]).unwrap());
+        assert_eq!(builds() - b1, 0, "a length refusal builds no circuit");
+    }
+
     fn ok(op: u8, stmt: &PoolStmt, pf: &[u8]) -> bool {
         pool::verify(op, &stmt.encode().expect("canonical"), pf).expect("no node fault")
     }

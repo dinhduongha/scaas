@@ -40,8 +40,7 @@ use pqz_stmt::pool::{decode_pool, from_op_tag, Flags, PoolName};
 /// beside the precompile's outer `MAX_PROOF_PQZH`)
 pub fn max_proof_len(n: PoolName, f: Flags, m: PoolMatrix) -> usize {
     let p = crate::ligero::Params::proven();
-    let s = rel::zero_stmt(n, f, m);
-    rel::build(&s, None, p.ell).map_or(0, |b| p.max_len_rows(b.m()))
+    rel::rows(n, f, m, p.ell).map_or(0, |r| p.max_len_rows(r))
 }
 
 /// [`max_proof_len`] of a statement's relation, by its op, opTag and pool id (`None`: not a pool statement)
