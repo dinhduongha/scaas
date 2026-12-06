@@ -2801,6 +2801,8 @@ def pool_fix_bytes(k, v, w):
     """a notes.json fixture value as the statement field's bytes (width w)"""
     if isinstance(v, dict):
         return pool_digest(v)[:w]  # vMemo: lanes 0 and 1 of its digest
+    if k == "salt":  # the struct's bytes16: each be64 half mod q (PQP-8; L0 review Fable X-1)
+        return b"".join((x % Q).to_bytes(8, "big") for x in be64s(bytes.fromhex(v[2:])))
     if isinstance(v, str) and v.startswith("0x"):
         return bytes.fromhex(v[2:])
     return int(v).to_bytes(w, "big")

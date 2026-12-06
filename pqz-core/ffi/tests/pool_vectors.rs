@@ -759,7 +759,10 @@ fn c1_salt_words_are_reduced() {
         );
         n += 1;
     }
-    assert!(n >= 20, "the C1 rows: {n}");
+    assert_eq!(
+        n, 20,
+        "the rows with a salt: WITHDRAW 4, WITHDRAW-COMMIT 4, WITHDRAW-HIDDEN 2, each matrix"
+    );
 }
 
 /// forced.json (Task 15; L0 review Codex E-14, PQP-52): WITHDRAW A1's circuit over WITHDRAW-COMMIT A0's opTag stops at
