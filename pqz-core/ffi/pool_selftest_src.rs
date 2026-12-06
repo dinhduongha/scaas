@@ -18,8 +18,13 @@ pub fn pool_sources(dir: &std::path::Path) -> Result<Vec<PoolSource>, String> {
         let at = line.find(&k)? + k.len();
         Some(line[at..at + line[at..].find('"')?].to_string())
     };
+    // L0 review Fable V-6: an even count of hex digits only (`from_str_radix` alone takes `+f`; an odd length sliced
+    // past the end)
     let unhex = |h: &str| -> Result<Vec<u8>, String> {
         let h = h.strip_prefix("0x").ok_or("hex without 0x")?;
+        if h.len() % 2 != 0 || !h.bytes().all(|c| c.is_ascii_hexdigit()) {
+            return Err("hex: not an even count of hex digits".into());
+        }
         (0..h.len())
             .step_by(2)
             .map(|i| u8::from_str_radix(&h[i..i + 2], 16).map_err(|e| e.to_string()))
@@ -37,6 +42,17 @@ pub fn pool_sources(dir: &std::path::Path) -> Result<Vec<PoolSource>, String> {
         };
         if !valid {
             continue;
+        }
+        // L0 review group 14 (Codex E-9): the proof's file name is the one its matrix implies, a regular file (not a
+        // symlink) under `dir`, so a malformed row cannot direct the build's reads outside the vectors
+        if pf != format!("proofs/RAGEQUIT-PUB-A0C0L0U0-{m}.bin.json") {
+            return Err(format!(
+                "the {m} source row's proofFile {pf:?} is not its matrix's"
+            ));
+        }
+        let meta = std::fs::symlink_metadata(dir.join(&pf)).map_err(|e| format!("{pf}: {e}"))?;
+        if !meta.file_type().is_file() {
+            return Err(format!("{pf}: not a regular file"));
         }
         let stmt = unhex(&field(line, "stmt").ok_or("a source row without stmt")?)?;
         let pj = std::fs::read_to_string(dir.join(&pf)).map_err(|e| format!("{pf}: {e}"))?;

@@ -570,6 +570,60 @@ fn pool_selftest_sources_load() {
     assert!(e.contains("SelftestRowWithoutBytes"), "{e}");
 }
 
+/// L0 review group 14 (Codex E-9) and Fable V-6: build.rs's loader reads a row's proof only from the file name its
+/// matrix implies (`proofs/RAGEQUIT-PUB-A0C0L0U0-<matrix>.bin.json`), a regular file, never a symlink; its hex reader
+/// refuses an odd length and a non-hex digit (`+f`), each with an error, never a panic
+#[cfg(unix)]
+#[test]
+fn pool_selftest_paths_and_hex_refused() {
+    if !stmt::pool::HAS_POOL {
+        return;
+    }
+    let j = std::fs::read_to_string(pool_dir().join("selftest.json")).unwrap();
+    let first = j.lines().find(|l| l.contains("\"matrix\":")).unwrap();
+    let (pf, st) = (pool_field(first, "proofFile"), pool_field(first, "stmt"));
+    let t = std::env::temp_dir().join(format!("pqz-pool-paths-{}", std::process::id()));
+    let load = |text: &str, link: bool| {
+        let _ = std::fs::remove_dir_all(&t);
+        std::fs::create_dir_all(t.join("proofs")).unwrap();
+        for l in j.lines().filter(|l| l.contains("\"proofFile\":\"")) {
+            let f = pool_field(l, "proofFile");
+            std::fs::copy(pool_dir().join(&f), t.join(&f)).unwrap();
+        }
+        std::fs::copy(pool_dir().join(&pf), t.join("other.bin.json")).unwrap();
+        if link {
+            std::fs::remove_file(t.join(&pf)).unwrap();
+            std::os::unix::fs::symlink(t.join("other.bin.json"), t.join(&pf)).unwrap();
+        }
+        std::fs::write(t.join("selftest.json"), j.replacen(first, text, 1)).unwrap();
+        std::panic::catch_unwind(|| pool_src::pool_sources(&t)).map_err(|_| "a panic")
+    };
+    let row = |from: &str, to: &str| first.replace(from, to);
+    let control = load(first, false);
+    let escape = load(&row(&pf, "proofs/../other.bin.json"), false);
+    let link = load(first, true);
+    let odd = load(&row(&st, &st[..st.len() - 1]), false);
+    let plus = load(&row(&st, &format!("0x+f{}", &st[4..])), false);
+    let _ = std::fs::remove_dir_all(&t);
+    assert!(
+        matches!(control, Ok(Ok(_))),
+        "the control: {:?}",
+        control.map(|x| x.map(|_| "loaded"))
+    );
+    for (what, r) in [
+        ("a path out of proofs/", escape),
+        ("a symlink", link),
+        ("odd hex", odd),
+        ("+f", plus),
+    ] {
+        assert!(
+            matches!(r, Ok(Err(_))),
+            "{what}: {:?}",
+            r.map(|x| x.map(|_| "loaded"))
+        );
+    }
+}
+
 /// controller call 123: selftest.json's preimage is PQP-51's concatenation, and changing one byte of either pool id
 /// moves the digest
 #[test]
