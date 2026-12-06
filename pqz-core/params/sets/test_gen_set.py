@@ -461,6 +461,20 @@ def main():
         0,
         rf"gen_pool_hash.py --check: {S2}: every output",
     )
+    # L0 review V-8 (PQP-3): pool_merged_withdraw a TOML boolean only; the quoted "false" (truthy as a string) is refused
+    case(
+        'pool V-8: pool_merged_withdraw = "false" (a string): gen_set.py refuses',
+        lambda t: edit(
+            t,
+            f"pqz-core/params/sets/{S2}/set.toml",
+            "pool_merged_withdraw = false ",
+            'pool_merged_withdraw = "false"',
+            1,
+        ),
+        lambda t: gen(t, S2, "--check"),
+        1,
+        "TOML boolean",
+    )
     # L0 review X-2: the pool transcript label changed in the Rust code moves the digest row: --check refuses the stale
     # row (the untouched copy above is its control)
     case(

@@ -371,6 +371,9 @@ def load(name):
         t = tomllib.load(f)
     bad = sorted(set(t) - KEYS) + [f"{k}.{x}" for k, ks in SUBKEYS.items() for x in sorted(set(t.get(k, {})) - ks)]
     assert not bad, f"set {name}: unknown set.toml keys {bad}"
+    # L0 review V-8 (PQP-3): a TOML boolean only (bool("false") is true)
+    mw = t.get("pool_merged_withdraw", False)
+    assert isinstance(mw, bool), f"set {name}: set.toml pool_merged_withdraw must be a TOML boolean, not {mw!r}"
     n, K = t["n"], t["k_max"]
     assert n % 64 == 0, f"set {name}: n = {n} is not a multiple of the ring degree 64"
     want = f"n{n}-kmax{K}"
@@ -947,6 +950,10 @@ def pool_selftest(name, f=None):
     assert len(pre) == 100, f"{name}: selftest.json's preimage is not 100 bytes (PQP-51)"
     if pre[32:64] != ids_["mds"][1] or pre[64:96] != ids_["p2"][1]:
         return stale("a pool self-test of other pool ids (PQP-51)")
+    # L0 review V-9: the pin a correct verifier answers: poolKat, the two ids, the results 1, 0, 1, 0, each as stated
+    assert j.get("results") == [1, 0, 1, 0], f"{name}: selftest.json's results are not [1,0,1,0] (PQP-51)"
+    want = bytes.fromhex(j["poolKat"][2:]) + ids_["mds"][1] + ids_["p2"][1] + bytes([1, 0, 1, 0])
+    assert pre == want, f"{name}: selftest.json's preimage is not poolKat, the pool ids and 1,0,1,0 (PQP-51)"
     return d
 
 
@@ -1669,6 +1676,17 @@ def pool_selftest_from_vectors():
             try:
                 pool_selftest(s, f)
                 raise RuntimeError(f"pool_selftest_from_vectors: {s}: a digest not over its preimage accepted")
+            except AssertionError:
+                pass
+            # L0 review V-9: the last result byte 0 -> 1 with the digest recomputed (results left [1,0,1,0]): refused
+            pre = bytearray.fromhex(j["preimage"][2:])
+            pre[99] ^= 1
+            put({**j, "preimage": "0x" + pre.hex(), "digest": "0x" + keccak256(bytes(pre)).hex()})
+            try:
+                pool_selftest(s, f)
+                raise RuntimeError(
+                    f"pool_selftest_from_vectors: {s}: a preimage whose results are not 1,0,1,0 accepted"
+                )
             except AssertionError:
                 pass
 
