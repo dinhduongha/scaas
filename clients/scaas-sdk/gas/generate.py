@@ -4,7 +4,8 @@
 
 Reads an input list (default clients/scaas-sdk/gas/inputs.json: the forge runs, the base rows' entries per domain kind,
 the per-byte inputs, the verify signer kinds, the assumptions) and the forge measurement file it names, and writes the
-whole table (default clients/scaas-sdk/gas/reference.json). A module with its own input list and measurement runs the same
+whole table (default clients/scaas-sdk/gas/reference/: `table.json` the header, one file per measured contract,
+ARCH-POS-41). A module with its own input list and measurement runs the same
 script with --inputs and --out.
 
   generate.py [--inputs F] [--out F]            regenerate the table from the measurement file
@@ -469,6 +470,46 @@ def load_measurements(path):
     return m
 
 
+MAP = os.path.join(ROOT, "smartcontracts", "evm", "test", "vectors", "sdk_gas_map.json")
+
+
+def contract_of(key, rules):
+    """The contract of `key` by the forge pins' rule table (the longest prefix; an unmapped key is refused)."""
+    best = max((p for p, _ in rules if key.startswith(p)), key=len, default=None)
+    if best is None:
+        raise SystemExit(f"[gas] no contract for {key} in sdk_gas_map.json")
+    return dict(rules)[best]
+
+
+def split_table(t, map_path=MAP):
+    """The table as its files (ARCH-POS-41): `table.json` the header, `<Contract>.json` its base rows (key
+    `<kind>_<entry>`) and verify rows (key `verify_0x<signer>`), each in the table's order."""
+    with open(map_path) as f:
+        m = json.load(f)
+    rules = list(zip(m["prefixes"], m["contracts"]))
+    files = {"table.json": {k: v for k, v in t.items() if k not in ("base", "verify")}}
+    for part, key in (
+        ("base", lambda r: f"{r['kind']}_{r['entry']}"),
+        ("verify", lambda r: f"verify_0x{r['signer']:04x}"),
+    ):
+        for r in t[part]:
+            files.setdefault(contract_of(key(r), rules) + ".json", {}).setdefault(part, []).append(r)
+    return {n: json.dumps(c, indent=2) + "\n" for n, c in files.items()}
+
+
+def load_table(path):
+    """The reference table, its files merged: the header, then each contract file's rows in file-name order."""
+    with open(os.path.join(path, "table.json")) as f:
+        t = dict(json.load(f), base=[], verify=[])
+    for n in sorted(os.listdir(path)):
+        if n.endswith(".json") and n != "table.json":
+            with open(os.path.join(path, n)) as f:
+                c = json.load(f)
+            t["base"] += c.get("base", [])
+            t["verify"] += c.get("verify", [])
+    return t
+
+
 def measure(inputs):
     forge = os.path.join(ROOT, inputs["forge_dir"])
     env = dict(os.environ, SDK_GAS_WRITE="true")
@@ -486,7 +527,7 @@ def measure(inputs):
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--inputs", default=os.path.join(ROOT, "clients", "scaas-sdk", "gas", "inputs.json"))
-    p.add_argument("--out", default=os.path.join(ROOT, "clients", "scaas-sdk", "gas", "reference.json"))
+    p.add_argument("--out", default=os.path.join(ROOT, "clients", "scaas-sdk", "gas", "reference"))
     p.add_argument("--measure", action="store_true")
     p.add_argument("--check", action="store_true")
     a = p.parse_args()
@@ -496,18 +537,27 @@ def main():
     if a.measure:
         measure(inputs)
     m = load_measurements(os.path.join(ROOT, inputs["measurements"]))
-    text = json.dumps(table(inputs, m), indent=2) + "\n"
+    t = table(inputs, m)
+    files = split_table(t)
     took = f"{time.monotonic() - t0:.1f} s"
+    have = sorted(n for n in os.listdir(a.out) if n.endswith(".json")) if os.path.isdir(a.out) else []
     if a.check:
-        with open(a.out) as f:
-            if f.read() != text:
-                raise SystemExit(f"[gas] {a.out} differs from the measurement; run generate.py ({took})")
-        print(f"[gas] check ok ({took})")
+        bad = sorted(set(have) ^ set(files))
+        for n in sorted(set(have) & set(files)):
+            with open(os.path.join(a.out, n)) as f:
+                if f.read() != files[n]:
+                    bad.append(n)
+        if bad:
+            raise SystemExit(f"[gas] {a.out}: {', '.join(bad)} differ from the measurement; run generate.py ({took})")
+        print(f"[gas] check ok: {len(files)} files ({took})")
         return
-    with open(a.out, "w") as f:
-        f.write(text)
-    t = json.loads(text)
-    print(f"[gas] wrote {a.out}: {len(t['base'])} base, {len(t['verify'])} verify rows ({took})")
+    os.makedirs(a.out, exist_ok=True)
+    for n in sorted(set(have) - set(files)):
+        os.remove(os.path.join(a.out, n))
+    for n, text in files.items():
+        with open(os.path.join(a.out, n), "w") as f:
+            f.write(text)
+    print(f"[gas] wrote {a.out}: {len(files)} files, {len(t['base'])} base, {len(t['verify'])} verify rows ({took})")
 
 
 if __name__ == "__main__":

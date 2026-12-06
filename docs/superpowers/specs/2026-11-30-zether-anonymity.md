@@ -1071,7 +1071,7 @@ tested so (R2-X-7).
 - **Deploy scripts** deploy and link the libraries, refuse a key library whose digest is not the release's (ZAP-9),
   check that the token's creation and the largest entry fit the chain's block (ZAP-48), and Blockscout-verify every
   deployed contract, the libraries included.
-- **Gas rows** (ARCH-POS-33: regular and state apart, per chain profile and signer key class, in `reference.json` and
+- **Gas rows** (ARCH-POS-33: regular and state apart, per chain profile and signer key class, in `reference/` and
   `sdk_gas/`, ZAP-48), one row per entry and per variant that changes its cost:
 
   | Entry | Variants with a row of their own |

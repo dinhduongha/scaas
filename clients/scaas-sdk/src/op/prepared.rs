@@ -160,7 +160,7 @@ impl Prepared {
 }
 
 /// The SCaaS reference table's coverage (owner 2026-11-19, part 3b): each `(entry, domain kinds)` here has a base row on both
-/// lane states (`gas/reference.json`, forge-measured); the SDK's coverage test holds the table to it. [`UNMEASURED`] lists
+/// lane states (`gas/reference/`, forge-measured); the SDK's coverage test holds the table to it. [`UNMEASURED`] lists
 /// what the SDK prepares without a row yet (PLANNED); the two lists are every entry the SDK prepares, none twice.
 #[cfg(test)] // the coverage test's
 pub(crate) const QUOTABLE: &[(&str, &[&str])] = &[

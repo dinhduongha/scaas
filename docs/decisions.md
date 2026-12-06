@@ -4439,7 +4439,11 @@ a check proves it. A CI check refuses a key in two files, a key outside its unit
   - A counted row's line key (`_bothN`, `_twiceN`) pins its own `_regular` / `_state`: each part fitted over the
     points' pinned parts, as the total is. This replaced 46 stale single-point parts that the SDK's regular-gas line
     took as its count-0 point.
-- PLANNED, same branch: the reference table, the size baseline, the selector audit and the tree secrets.
+- BUILT for the SDK's reference table, `clients/scaas-sdk/gas/reference/`: `table.json` (the header) and one file per
+  measured contract by the same rule table (a base row keyed `<kind>_<entry>`, a verify row `verify_0x<signer>`, the
+  transaction's own row in `Transaction.json`). `generate.py` writes and checks every file; the SDK merges them in
+  file-name order (`reference_file()`).
+- PLANNED, same branch: the size baseline, the selector audit and the tree secrets.
 
 **Why.** The single files grew past review size (`sdk_gas.json` 5,461 keys). Parallel writers of one file lost keys.
 

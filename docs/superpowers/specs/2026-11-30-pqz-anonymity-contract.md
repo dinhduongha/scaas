@@ -959,7 +959,7 @@ transactions (PQP-28).
   release's environment, checks it against the expansion (PQP-5, under 1 M regular [estimate]) and must fit the chain's
   block, measured in the build.
 
-Gas pins (forge, `isolate = true`) per entry and set move only with old → new figures in the commit; `reference.json`,
+Gas pins (forge, `isolate = true`) per entry and set move only with old → new figures in the commit; `reference/`,
 `sdk_gas/` gain a row per entry (regular, state, total) per profile and key class, the worst row per set named.
 
 ## 11. Regulated kinds and `CHAIN_DERIVED` (SPECIFIED)

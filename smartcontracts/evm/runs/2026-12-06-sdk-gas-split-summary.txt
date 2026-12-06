@@ -13,3 +13,9 @@ cargo test --lib (scaas-sdk) | split commit | 0 | 176 passed
 SDK_GAS_WRITE=true forge test --threads 1 (gas files + PqChatSdkGas) | parts fix | 0 | 68 passed; 43 values moved (stale parts), 134 keys added, 0 gone
 generate.py (reference.json regenerated) | parts fix | 0 | 20 base rows moved (regular / per_item.regular), verify rows unchanged
 SDK_GAS_SEEN=true forge test (no write) + sdk_gas.py check --seen | parts fix | 0 | 68 passed; 5595 keys in 9 files, every key pinned
+# family 2: the SDK reference table split by measured contract (clients/scaas-sdk/gas/reference/)
+split_table(reference.json) then load_table | reference commit | 0 | header equal, 329 base rows (as a multiset) and 38 verify rows (in order) equal; 11 files
+generate.py --check | reference commit | 0 | 11 files byte-identical
+test_generate.py | reference commit | 0 | ok (+ the split round trip, an unmapped row refused)
+mutant runners (gas, gas3b, gas3c, gas8, gasA, gasB, gasG2, w2fix) check | reference commit | 0 | the same mutants load as on the single file (the stale ones stale before too)
+cargo test --lib (scaas-sdk) | reference commit | 0 | 177 passed (+ reference_files_are_the_directory)

@@ -69,7 +69,7 @@ interface ISdkGasPqz {
 /// `PqzStateGas._precompiles`); the proof a filler of the row's proof length, so the calldata's handling is the real size.
 /// The multi transfers (P2) are not here yet.
 contract SdkGasConfPqzTest is SdkGasPqzBase {
-    /// The SDK's gas table (`test/vectors/sdk_gas/`, `clients/scaas-sdk/gas/reference.json`) is measured at the committed
+    /// The SDK's gas table (`test/vectors/sdk_gas/`, `clients/scaas-sdk/gas/reference/`) is measured at the committed
     /// set, the one every generated `PqzSet.sol` names ("The committed one is <set>;", `gen_set.py`). At another set
     /// (`script/pqz/at-set.sh`) every row runs and nothing is pinned: the proof, the window (`ROLL_MAX`) and the precompile's
     /// rows are the set's own (PR #22 CI, 2026-11-20).

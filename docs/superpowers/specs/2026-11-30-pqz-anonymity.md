@@ -1115,7 +1115,7 @@ files; the owner's rulings themselves are not reopened):
     registration with its proof and both entries is ≈ 4.9 M regular and ≈ 105–108 M in all on the precompile, and
     ≈ 21.6 M regular, ≈ 122 M in all on the cached path, so without the precompile it splits by the regular cap (2^24)
     whatever the block, each step fitting (`register` with its proof ≈ 9.1 M regular, each `setPaymentKemKey`
-    ≈ 6.2 M regular and ≈ 13.8 M in all) [estimate from measured, `clients/scaas-sdk/gas/reference.json` rows
+    ≈ 6.2 M regular and ≈ 13.8 M in all) [estimate from measured, `clients/scaas-sdk/gas/reference/` rows
     `ua-0x0131`, `pqz-pop`, `kem`]; `setPaymentKemKey`'s §10 row is ≈ 2.5 M + ≈ 1,530 a signature byte; the threshold
     is ARCH-POS-33's block share, cited without a figure: the figure (66 %) is ARCH-POS-33's Change on branch
     `register-split-66`, not merged here, and these texts follow ARCH-POS-33 once it merges; the send order is
@@ -2393,7 +2393,7 @@ Codex review unless marked) it came from.
   state, §10), checked against the expansion before its pointer is written into the release's environment (PQP-5; the
   token checks it again at `initialize`); check that the token's creation fits the chain's block; and
   Blockscout-verify every deployed contract, the libraries included.
-- **Gas rows** (ARCH-POS-33: regular and state apart, per chain profile and signer key class, in `reference.json` and
+- **Gas rows** (ARCH-POS-33: regular and state apart, per chain profile and signer key class, in `reference/` and
   `sdk_gas/`, §10's last paragraph), one row per entry and per variant that changes its cost, at each of the three
   sets that have a pool, for a `PRECOMPILE` and an `OFFCHAIN` token where both exist:
 

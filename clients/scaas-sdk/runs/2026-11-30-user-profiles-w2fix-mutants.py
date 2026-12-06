@@ -603,7 +603,7 @@ MUTANTS += [
     ),
     (
         "R4-C-2: the derived rekey row's regular slope its whole (the estimate held whole)",
-        [("clients/scaas-sdk/gas/reference.json", '        "regular": 129087,\n', '        "regular": 324927,\n')],
+        [("clients/scaas-sdk/gas/reference", '        "regular": 129087,\n', '        "regular": 324927,\n')],
         lib("rekey_quote_takes_the_rows_regular_part"),
         "64 member keys",
     ),

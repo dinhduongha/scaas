@@ -241,6 +241,32 @@ def main():
         moved = copy.deepcopy(inputs)
         moved["derived"]["app_3:rekey"]["line"][0][i] = bad
         assert refused(lambda m=moved: generate.derived_rows(m)), ("a point off its forge pin", i)
+    # ARCH-POS-41: the table split by measured contract and merged back is the same table, row for row; an unmapped row
+    # refuses the split
+    import tempfile
+
+    t = {
+        "format": "f",
+        "v": 2,
+        "base": [
+            {"kind": "token", "entry": "mtxPay"},
+            {"kind": "evm", "entry": "transaction"},
+            {"kind": "account", "entry": "registerBlsMulti"},
+            {"kind": "account", "entry": "mtxAddKey"},
+        ],
+        "verify": [{"signer": 0x0101}, {"signer": 0}],
+    }
+    files = generate.split_table(t)
+    assert sorted(files) == ["SmartKeyAccount.json", "Token.json", "Transaction.json", "UARegistry.json", "table.json"]
+    with tempfile.TemporaryDirectory() as d:
+        for n, text in files.items():
+            with open(os.path.join(d, n), "w") as f:
+                f.write(text)
+        u = generate.load_table(d)
+    key = lambda r: json.dumps(r, sort_keys=True)
+    assert sorted(map(key, u["base"])) == sorted(map(key, t["base"])) and u["verify"] == t["verify"], u
+    assert {k: u[k] for k in ("format", "v")} == {"format": "f", "v": 2}
+    assert refused(lambda: generate.split_table(dict(t, base=[{"kind": "nft", "entry": "mint"}])))
     print("[test_generate] ok")
 
 

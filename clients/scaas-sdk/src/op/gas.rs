@@ -5,7 +5,7 @@
 //! signer (a native EVM key); verify rows keyed by the signer's kind, what it adds over the reference. The figure is base +
 //! verify. The SDK carries no gas figure in code. Base and verify are looked up independently, each in the order: the
 //! chain's measured rows ([`crate::ChainProfile::gas`]) → the module tables the chain profile opts in to, in its order → the SCaaS
-//! reference table (`gas/reference.json`, data beside the SDK) if the chain profile opts in. Without both, the figure the app passes
+//! reference table (`gas/reference/`, data beside the SDK) if the chain profile opts in. Without both, the figure the app passes
 //! on the call (one total, at most `Limits::max_gas`) → none. The quote names both sources ([`GasSources`]). Without a figure
 //! a self-relay is `GasUnquoted`; a relayed (gateway) quote reports the gas as unquoted and is not refused for it. EVM only
 //! today; every family follows the same principle with its own row shape (spec §13.3).
@@ -17,8 +17,70 @@ pub const NATIVE_EVM: u16 = 0;
 /// The name a chain profile opts in to for the SCaaS reference table.
 pub const REFERENCE: &str = "reference";
 
-/// The SCaaS reference table's file, generated from the forge measurement; data, not code.
-pub(crate) const REFERENCE_FILE: &str = include_str!("../../gas/reference.json");
+/// The SCaaS reference table's files, generated from the forge measurement; data, not code. ARCH-POS-41: `table.json`
+/// (the header), then one file per measured contract with its `base` and `verify` rows, in file-name order.
+const REFERENCE_FILES: [(&str, &str); 11] = [
+    ("table.json", include_str!("../../gas/reference/table.json")),
+    (
+        "GovernanceRouter.json",
+        include_str!("../../gas/reference/GovernanceRouter.json"),
+    ),
+    (
+        "MandateWallet.json",
+        include_str!("../../gas/reference/MandateWallet.json"),
+    ),
+    (
+        "PqChat.json",
+        include_str!("../../gas/reference/PqChat.json"),
+    ),
+    (
+        "PqzToken.json",
+        include_str!("../../gas/reference/PqzToken.json"),
+    ),
+    (
+        "SCaaSDex.json",
+        include_str!("../../gas/reference/SCaaSDex.json"),
+    ),
+    (
+        "SmartKeyAccount.json",
+        include_str!("../../gas/reference/SmartKeyAccount.json"),
+    ),
+    ("Token.json", include_str!("../../gas/reference/Token.json")),
+    (
+        "Transaction.json",
+        include_str!("../../gas/reference/Transaction.json"),
+    ),
+    (
+        "UARegistry.json",
+        include_str!("../../gas/reference/UARegistry.json"),
+    ),
+    (
+        "ZetherToken.json",
+        include_str!("../../gas/reference/ZetherToken.json"),
+    ),
+];
+
+/// The SCaaS reference table as one document: the header, then each file's rows in [`REFERENCE_FILES`]' order.
+pub(crate) fn reference_file() -> &'static str {
+    static TABLE: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+    TABLE.get_or_init(|| {
+        let mut t: serde_json::Map<String, serde_json::Value> =
+            serde_json::from_str(REFERENCE_FILES[0].1).expect("gas/reference/table.json");
+        let (mut base, mut verify) = (Vec::new(), Vec::new());
+        for (name, text) in &REFERENCE_FILES[1..] {
+            let mut c: serde_json::Map<String, serde_json::Value> =
+                serde_json::from_str(text).unwrap_or_else(|e| panic!("gas/reference/{name}: {e}"));
+            for (part, rows) in [("base", &mut base), ("verify", &mut verify)] {
+                if let Some(serde_json::Value::Array(r)) = c.remove(part) {
+                    rows.extend(r);
+                }
+            }
+        }
+        t.insert("base".into(), base.into());
+        t.insert("verify".into(), verify.into());
+        serde_json::to_string(&t).expect("the reference table")
+    })
+}
 
 /// Where a part of a quote's gas figure came from (owner 2026-11-19), so the app and the operator see a figure not measured on
 /// the chain.
@@ -1070,7 +1132,7 @@ mod tests {
     /// with the margin under 2^24, the whole with every wrap above it, and 65 refused (never extrapolated).
     #[test]
     fn rekey_quote_takes_the_rows_regular_part() {
-        let t = GasTable::parse(REFERENCE_FILE).unwrap();
+        let t = GasTable::parse(reference_file()).unwrap();
         let b = t
             .rows
             .base
@@ -1643,7 +1705,7 @@ mod tests {
     /// The SCaaS reference table parses, is named `reference`, and is EVM.
     #[test]
     fn reference_file_parses() {
-        let t = GasTable::parse(REFERENCE_FILE).unwrap();
+        let t = GasTable::parse(reference_file()).unwrap();
         assert_eq!((t.name.as_str(), t.family.as_str()), (REFERENCE, "evm"));
         assert!(!t.rows.base.is_empty() && !t.rows.verify.is_empty());
     }
@@ -1655,7 +1717,7 @@ mod tests {
     /// The two bounds (`measured <= gas`, `gas - measured < 1000`) are held by the parse.
     #[test]
     fn reference_rows_hold_their_sources() {
-        let t: serde_json::Value = serde_json::from_str(REFERENCE_FILE).unwrap();
+        let t: serde_json::Value = serde_json::from_str(reference_file()).unwrap();
         let rows = t["base"]
             .as_array()
             .unwrap()
@@ -1846,7 +1908,7 @@ mod tests {
     #[test]
     fn reference_ua_extra_covers_every_variant() {
         use std::collections::BTreeSet;
-        let t: serde_json::Value = serde_json::from_str(REFERENCE_FILE).unwrap();
+        let t: serde_json::Value = serde_json::from_str(reference_file()).unwrap();
         let inputs: serde_json::Value =
             serde_json::from_str(include_str!("../../gas/inputs.json")).unwrap();
         let m = sdk_gas_pins();
@@ -1956,6 +2018,22 @@ mod tests {
     /// held to the lower bound only; FN-DSA (not forge-signable) is held at its verify row: the delta less the measured extra
     /// plus the 64 further salts' extra (`verify_<kind>_safety_extra`) never above the row with its margin. The sampled
     /// signature's bytes are the verify row's `sig_bytes`.
+    /// ARCH-POS-41: `REFERENCE_FILES` is the directory `gas/reference/`, `table.json` first, then every other file in
+    /// name order (a file the generator writes is never left out of the table).
+    #[test]
+    fn reference_files_are_the_directory() {
+        let dir = format!("{}/gas/reference", env!("CARGO_MANIFEST_DIR"));
+        let mut names: Vec<String> = std::fs::read_dir(dir)
+            .unwrap()
+            .map(|e| e.unwrap().file_name().into_string().unwrap())
+            .filter(|n| n.ends_with(".json") && n != "table.json")
+            .collect();
+        names.sort();
+        names.insert(0, "table.json".into());
+        let ours: Vec<&str> = REFERENCE_FILES.iter().map(|(n, _)| *n).collect();
+        assert_eq!(ours, names);
+    }
+
     /// forge's SDK gas pins: `smartcontracts/evm/test/vectors/sdk_gas/*.json` merged, one file per measured contract
     /// (owner 2026-12-06; a key in one file only).
     fn sdk_gas_pins() -> serde_json::Value {
@@ -1984,7 +2062,7 @@ mod tests {
     fn sampled_end_to_end_check() {
         let m = sdk_gas_pins();
         let key = |k: &str| m[k].as_u64().unwrap_or_else(|| panic!("{k}"));
-        let t = GasTable::parse(REFERENCE_FILE).unwrap();
+        let t = GasTable::parse(reference_file()).unwrap();
         let mut out = vec![];
         for signer in [NATIVE_EVM, 0x0101, 0x0102, 0x0108] {
             let s = format!("sample_{signer:04x}");
@@ -2558,7 +2636,7 @@ mod tests {
             assert!(GasTable::parse(&t).is_ok(), "control: {what}");
         }
         assert!(
-            GasTable::parse(REFERENCE_FILE).is_ok(),
+            GasTable::parse(reference_file()).is_ok(),
             "control: the reference table"
         );
         for t in [
@@ -3116,7 +3194,7 @@ mod tests {
     fn reference_table_covers_every_quotable_key() {
         use super::super::prepared::{QUOTABLE, UNMEASURED};
         use scaas_ua::wallet::entries::entry_rows;
-        let t = GasTable::parse(REFERENCE_FILE).unwrap();
+        let t = GasTable::parse(reference_file()).unwrap();
         let mut preparable: Vec<(String, String)> = entry_rows()
             .iter()
             .filter(|r| !r.entry.is_empty()) // a struct without an entry of its own
@@ -3176,7 +3254,7 @@ mod tests {
     /// (`GasCountUnknown`), never a figure at a count of 0.
     #[test]
     fn gas_bls_multi_rows_quote_by_members() {
-        let t = GasTable::parse(REFERENCE_FILE).unwrap();
+        let t = GasTable::parse(reference_file()).unwrap();
         let b = t
             .rows
             .base

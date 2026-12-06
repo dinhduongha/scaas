@@ -1,10 +1,11 @@
 {
-  "comment": "The SDK gas pins' key -> measured contract rule (owner 2026-12-06): a key's file is test/vectors/sdk_gas/<contract>.json, <contract> the entry of `contracts` beside the longest entry of `prefixes` the key starts with; a key no prefix matches is refused. Read by test/gas/SdkGasOps.sol (sgContractOf) and script/sdk_gas.py.",
+  "comment": "The SDK gas pins' key -> measured contract rule (owner 2026-12-06): a key's file is test/vectors/sdk_gas/<contract>.json, <contract> the entry of `contracts` beside the longest entry of `prefixes` the key starts with; a key no prefix matches is refused. The SDK's reference table (clients/scaas-sdk/gas/reference/) splits by the same rule, a base row keyed `<kind>_<entry>` (the transaction's own row, kind `evm`, in Transaction.json), a verify row `verify_0x<signer>`. Read by test/gas/SdkGasOps.sol (sgContractOf) and script/sdk_gas.py.",
   "prefixes": [
     "account_",
     "account_registerBlsMulti",
     "app_",
     "dex_",
+    "evm_",
     "gov_",
     "kem_",
     "msig_",
@@ -24,6 +25,7 @@
     "UARegistry",
     "PqChat",
     "SCaaSDex",
+    "Transaction",
     "GovernanceRouter",
     "UARegistry",
     "UARegistry",

@@ -1,0 +1,64 @@
+{
+  "base": [
+    {
+      "entry": "createSession",
+      "kind": "app_3",
+      "fresh": false,
+      "gas": 3657000,
+      "measured": 3656723,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#app_3_createSession_used_flat",
+      "item": "members",
+      "per_item": {
+        "gas": 410788,
+        "base_count": 0,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#app_3_createSession_per_item_flat",
+        "regular": 47181,
+        "measured_max": 64
+      },
+      "regular": {
+        "gas": 163000,
+        "measured": 162878,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#app_3_createSession_n16_used_flat_regular,app_3_createSession_n2_used_flat_regular,app_3_createSession_n32_used_flat_regular,app_3_createSession_n3_used_flat_regular,app_3_createSession_n4_used_flat_regular,app_3_createSession_n64_used_flat_regular,app_3_createSession_n8_used_flat_regular"
+      },
+      "item_also": "wraps",
+      "per_item_also": {
+        "gas": 2718528,
+        "base_count": 0,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#app_3_createSession_per_also_flat",
+        "regular": 32182,
+        "measured_max": 64
+      },
+      "stand_in": "the record's verifier the stand-in (MockVerifier, test/pqchat/PqChatBase.sol); the quote adds the signer kind's verify row on the chain's verify path; controller call 2026-11-30 (owner: no), the flat session (groupMode 0) of PqChat (factory class 3), counted by its members (2 to 64, one wrap) and by the wraps it carries (1 to 64, at 64 members), one ML-KEM-1024 wrap a member"
+    },
+    {
+      "entry": "rekey",
+      "kind": "app_3",
+      "fresh": false,
+      "gas": 2507000,
+      "measured": 2506250,
+      "source": "clients/scaas-sdk/gas/inputs.json#derived.app_3:rekey (smartcontracts/evm/test/pqchat/PqChatGas.t.sol)",
+      "item": "members",
+      "per_item": {
+        "gas": 324927,
+        "base_count": 0,
+        "source": "clients/scaas-sdk/gas/inputs.json#derived.app_3:rekey (smartcontracts/evm/test/pqchat/PqChatGas.t.sol)",
+        "regular": 129087,
+        "measured_max": 64
+      },
+      "regular": {
+        "gas": 146000,
+        "measured": 145555,
+        "source": "clients/scaas-sdk/gas/inputs.json#derived.app_3:rekey (smartcontracts/evm/test/pqchat/PqChatGas.t.sol)"
+      },
+      "item_also": "wraps",
+      "per_item_also": {
+        "gas": 2680560,
+        "base_count": 0,
+        "source": "clients/scaas-sdk/gas/inputs.json#derived.app_3:rekey (smartcontracts/evm/test/pqchat/PqChatGas.t.sol)",
+        "regular": 0,
+        "measured_max": 64
+      },
+      "stand_in": "the record's verifier the stand-in (MockVerifier, test/pqchat/PqChatBase.sol); the quote adds the signer kind's verify row on the chain's verify path; owner 2026-12-01 (review R4-C-2, option (a)), the flat rekey (groupMode 0) of PqChat (factory class 3), derived from forge's pinned rows (no new measurement), counted by its member keys and the wraps it carries, held to 64 member keys (CLI-PQC-32's bound)"
+    }
+  ]
+}

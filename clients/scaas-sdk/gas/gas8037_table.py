@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 """gas-8037 T2 (ARCH-POS-33): the measurement table, every figure as regular, state and regular + state, and per chain
 profile whether it fits (regular <= the transaction cap, regular + state <= the block). Reads the pin file
-smartcontracts/evm/test/vectors/sdk_gas/*.json, the SDK table clients/scaas-sdk/gas/reference.json, the chain profiles and the
+smartcontracts/evm/test/vectors/sdk_gas/*.json, the SDK table clients/scaas-sdk/gas/reference/, the chain profiles and the
 round's forge logs (git-ignored, smartcontracts/evm/runs/2026-11-30-gas8037-*.log); writes
 clients/scaas-sdk/gas/gas-8037-table.json. Nothing it reads is changed (the pins and reference.json move in plan task 4).
 
@@ -86,8 +86,11 @@ def sdk_rows():
 
 
 def reference_rows():
-    with open(os.path.join(ROOT, "clients", "scaas-sdk", "gas", "reference.json")) as fh:
-        ref = json.load(fh)
+    ref = {"base": []}
+    d = os.path.join(ROOT, "clients", "scaas-sdk", "gas", "reference")  # one file per measured contract (ARCH-POS-41)
+    for name in sorted(n for n in os.listdir(d) if n.endswith(".json")):
+        with open(os.path.join(d, name)) as fh:
+            ref["base"] += json.load(fh).get("base", [])
     rows = []
     for b in ref["base"]:
         if "regular" not in b:
