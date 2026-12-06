@@ -414,6 +414,11 @@ in `dev` (it is: PR #66), and is done before Task 6. It is written as tasks in [
     follows, locally and one set at a time (writing committed vectors is not a test run; CI cannot write them).
     `--check` runs at n2304-kmax4096 locally, the other two sets in CI's pool-vector jobs. The commit records each
     set's wall time and its old → new `proofKeccak` counts.
+35. **(Task 24's gate; coordinator 2026-12-06)** `test_gen_set.py`'s untouched-copy control runs `gen_set.py <set>
+    --check` once per set, the way the X-2 control does, instead of one `--all --check`. The `--all` call took 55 s of
+    CPU, 45 s of it the pool hash check, against call 28's 60 s bound. Each call keeps that bound, and every set is
+    still checked, the pool hash included. Rejected: caching or skipping the parameter search (it weakens the check)
+    and raising the bound (the bound is what catches a hang).
 
 ---
 

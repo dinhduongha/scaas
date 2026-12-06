@@ -271,7 +271,9 @@ def main():
     comp = q - 16  # 9 mod 16, 46 bits, passes the budget; composite (no quadratic non-residue below 10^6)
     assert comp % 16 == 9 and composite(comp), "the composite modulus of the control"
     p = g.load(S)["pqzh_preset"]
-    case("untouched copy: gen_set.py --all --check", nothing, lambda t: gen(t, "--all", "--check"), 0)
+    # controller call 35: one --check per set (each within the 60 s bound of call 28), every set, the pool hash included
+    for s in g.sets():
+        case(f"untouched copy: gen_set.py {s} --check", nothing, lambda t, s=s: gen(t, s, "--check"), 0)
     case(
         "untouched copy: ks_check.py --all",
         nothing,
