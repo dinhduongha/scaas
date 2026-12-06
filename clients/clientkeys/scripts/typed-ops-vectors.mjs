@@ -76,6 +76,8 @@ const filler = (path, n) =>
 /** A filler of `type`, a field path through the struct `types`. */
 function fill(type, path, types) {
   if (type.endsWith("[]")) return [0, 1].map((i) => fill(type.slice(0, -2), `${path}.${i}`, types));
+  const fixed = /^(.*)\[(\d+)\]$/.exec(type);
+  if (fixed) return Array.from({ length: Number(fixed[2]) }, (_, i) => fill(fixed[1], `${path}.${i}`, types));
   if (types[type])
     return Object.fromEntries(types[type].map((f) => [f.name, fill(f.type, `${path}.${f.name}`, types)]));
   if (type === "bool") return true;
@@ -318,6 +320,19 @@ const LISTED = [
 ROW.UASetAllowed = { accounts: LISTED, on: true };
 ROW.UASetDenied = { accounts: LISTED, on: true, mode: 0, fee: 0 };
 ROW.UAEnableFeature = { bit: 9 };
+// CTR-GOV-34: the two pool exclusions, each array at its full length with distinct members (32 `path` digests, 32 `siblings`
+// words: the order and every member signed); both leave the relayer and the fee recipient unbound at fee 0 (mode 0): 0 in
+// the message, as `MetaTxLib.canon` hashes them, and test/typed-ops.test.js signs them again with a non-zero value in both.
+ROW.UAPqzPoolExclude = {
+  depositNo: 3,
+  path: Array.from({ length: 32 }, (_, i) => ({
+    w0: BigInt(hex(hash(`UAPqzPoolExclude.path.${i}.w0`))).toString(),
+    w1: BigInt(hex(hash(`UAPqzPoolExclude.path.${i}.w1`))).toString(),
+  })),
+  mode: 0,
+  fee: 0,
+};
+ROW.UAZetherPoolExclude = { mode: 0, fee: 0 };
 // CTR-GOV-28 (owner 2026-11-13): every admin op of a token, the DEX or a registry names the target's chain word, context A's
 // (the router rows run there), as `UATransferAdmin` does
 // owner 2026-11-13 (renounceRole carries the chain word too): `UARenounceRole`, a holder's own, likewise
@@ -438,6 +453,8 @@ for (const n of [
   "UASetDenied",
   "UASetMaxSupply",
   "UASetMaxWrapSupply",
+  "UAPqzPoolExclude",
+  "UAZetherPoolExclude",
 ]) {
   ROW[n] = { ...ROW[n], chainUid: contexts.A.chainUid };
 }

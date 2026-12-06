@@ -191,6 +191,26 @@
       "test_sdkGas_routerHybrid_ua"
     ],
     [
+      "test/gas/SdkGasRouter.t.sol",
+      "SdkGasRouterPoolTest",
+      "test_gas_mtxPqzPoolExclude_routerAndStub"
+    ],
+    [
+      "test/gas/SdkGasRouter.t.sol",
+      "SdkGasRouterPoolTest",
+      "test_gas_mtxPqzPoolExclude_routerAndStub_ua"
+    ],
+    [
+      "test/gas/SdkGasRouter.t.sol",
+      "SdkGasRouterPoolTest",
+      "test_gas_mtxZetherPoolExclude_routerAndStub"
+    ],
+    [
+      "test/gas/SdkGasRouter.t.sol",
+      "SdkGasRouterPoolTest",
+      "test_gas_mtxZetherPoolExclude_routerAndStub_ua"
+    ],
+    [
       "test/gas/SdkGasRouterAdmin.t.sol",
       "SdkGasRouterAdminTest",
       "test_sdkGas_routerAdmin"
@@ -447,6 +467,7 @@
         "mtxOperatorTransfer",
         "mtxPause",
         "mtxPqzCancelVerifier",
+        "mtxPqzPoolExclude",
         "mtxPqzRevokeVerifier",
         "mtxPqzSetVerifier",
         "mtxProposeRate",
@@ -483,7 +504,8 @@
         "mtxSetWrapMember",
         "mtxTransferAdmin",
         "mtxUnfreeze",
-        "mtxUnpause"
+        "mtxUnpause",
+        "mtxZetherPoolExclude"
       ]
     },
     {
@@ -741,7 +763,9 @@
     "ua-0x0134:register": "ML-DSA-87's PoP on a GasBurner standing in for its precompile (0x...5caa0014) at the calibrated 135,000 + 6 a message word, less 2,900 (CTR-UA-39: the kind is enabled only where a precompile verifies it)",
     "pqz-pop:register": "the PQZ precompile a GasBurner at the set's calibrated row (test/vectors/pqz-gas/n2304-kmax4096.json, calibrated rows 2026-11-15: REGISTER 2,093,000 + 3 a word of its 48,919-byte input = 2,097,587) less 2,900 (a cold stand-in against a warm precompile), behind the registry's PqzKeyVerifier (slot 0x0142); the key and proof the set's self-test R_REG vector (30,386 bytes); the addition measured on ML-DSA-87, its PoP on its stand-in (cancels in the difference)",
     "pqz:storePqzPop": "the PQZ precompile a GasBurner at the set's calibrated row (test/vectors/pqz-gas/n2304-kmax4096.json, calibrated rows 2026-11-15: REGISTER 2,093,000 + 3 a word of its 48,919-byte input = 2,097,587) less 2,900 (a cold stand-in against a warm precompile), behind the registry's PqzKeyVerifier (slot 0x0142); the key and proof the set's self-test R_REG vector (30,386 bytes)",
-    "app_3:createSession": "the record's verifier the stand-in (MockVerifier, test/pqchat/PqChatBase.sol); the quote adds the signer kind's verify row on the chain's verify path; controller call 2026-11-30 (owner: no), the flat session (groupMode 0) of PqChat (factory class 3), counted by its members (2 to 64, one wrap) and by the wraps it carries (1 to 64, at 64 members), one ML-KEM-1024 wrap a member"
+    "app_3:createSession": "the record's verifier the stand-in (MockVerifier, test/pqchat/PqChatBase.sol); the quote adds the signer kind's verify row on the chain's verify path; controller call 2026-11-30 (owner: no), the flat session (groupMode 0) of PqChat (factory class 3), counted by its members (2 to 64, one wrap) and by the wraps it carries (1 to 64, at 64 members), one ML-KEM-1024 wrap a member",
+    "gov_router:mtxPqzPoolExclude": "router and stub target (CTR-GOV-34): the router's pipeline and the holder's signature over a stub that records its arguments as one word, a 32-digest path; a floor of the relayed exclusion, never a quote for it: no token's exclusion is in the figure",
+    "gov_router:mtxZetherPoolExclude": "router and stub target (CTR-GOV-34): the router's pipeline and the holder's signature over a stub that records its arguments as one word, a 32-word siblings array; a floor of the relayed exclusion, never a quote for it: no token's exclusion is in the figure"
   },
   "verify_line": {
     "forge": "smartcontracts/evm/test/ua/UAVerifyOnlyGas.t.sol",

@@ -237,6 +237,8 @@ pub(crate) const QUOTABLE: &[(&str, &[&str])] = &[
     ("mtxOperatorTransfer", &["gov_router"]),
     ("mtxPause", &["gov_router"]),
     ("mtxPqzCancelVerifier", &["gov_router"]),
+    // CTR-GOV-34: the router-and-stub floor rows (no SDK entry point yet, `surface::PLANNED`)
+    ("mtxPqzPoolExclude", &["gov_router"]),
     ("mtxPqzRevokeVerifier", &["gov_router"]),
     ("mtxPqzSetVerifier", &["gov_router"]),
     ("mtxProposeRate", &["gov_router"]),
@@ -275,6 +277,7 @@ pub(crate) const QUOTABLE: &[(&str, &[&str])] = &[
     ("mtxTransferAdmin", &["gov_router"]),
     ("mtxUnfreeze", &["gov_router"]),
     ("mtxUnpause", &["gov_router"]),
+    ("mtxZetherPoolExclude", &["gov_router"]),
 ];
 #[cfg(test)] // the coverage test's
 const TOKEN_KINDS: &[&str] = &["token", "zether", "pqz"];

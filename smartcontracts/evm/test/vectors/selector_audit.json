@@ -4630,6 +4630,11 @@
    "error": ""
   },
   {
+   "sig": "mtxPqzPoolExclude((bytes32,uint256,uint256,uint256,uint32,address,uint256,address),address,uint64,bytes32,(uint256,uint256)[],bytes32,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]))",
+   "class": "SIGNED",
+   "error": ""
+  },
+  {
    "sig": "mtxPqzRevokeVerifier((bytes32,uint256,uint256,uint256,uint32,address,uint256,address),address,bytes32,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]))",
    "class": "SIGNED",
    "error": ""
@@ -4811,6 +4816,11 @@
   },
   {
    "sig": "mtxUnpause((bytes32,uint256,uint256,uint256,uint32,address,uint256,address),address,bytes32,bytes32,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]))",
+   "class": "SIGNED",
+   "error": ""
+  },
+  {
+   "sig": "mtxZetherPoolExclude((bytes32,uint256,uint256,uint256,uint32,address,uint256,address),address,bytes32,bytes32,bytes32[32],bytes32,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]))",
    "class": "SIGNED",
    "error": ""
   },

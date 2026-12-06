@@ -1,0 +1,123 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
+"""The PQZ pool L2 plan's mutant runner (docs/superpowers/plans/2026-12-05-pqz-anonymity-l2.md, Global Constraints): one list
+per task, selected by POOL_TASK=<n>, on runs/mutants_lib.py (scripts/mutant_guard.py: a deadline per mutant, the restore on
+every exit, a dirty target refused; ARCH-POS-23). Each mutant names the test that must kill it and that test's name as the
+text its failing output must hold, so `killed elsewhere` counts as a survivor. A forge mutant runs in the mutants lane
+(smartcontracts/evm/script/pqz/at-set.sh mutants), its forge through scripts/capped (`$CAPPED`, set here from the work tree,
+so no machine path is written into the record); a node mutant runs its one test through scripts/capped.
+
+  POOL_TASK=2 python3 runs/2026-12-05-pqz-pool-l2-mutants.py check | run [name...]
+
+Record: runs/2026-12-05-pqz-pool-l2-<task>-mutants.txt; the full output in the git-ignored .log beside it. UNAUDITED tooling."""
+import os
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import mutants_lib as L  # noqa: E402
+
+os.environ.setdefault("CAPPED", str(L.ROOT / "scripts" / "capped"))
+os.environ.setdefault("CARGO_INCREMENTAL", "0")
+
+RTR = "smartcontracts/evm/src/governance/GovernanceRouter.sol"
+PIPE = "smartcontracts/evm/src/metatx/MtxPipelineLib.sol"
+TYPED = "scaas-node/src/typed.rs"
+
+
+def forge(path, test, d):
+    """One forge test in the mutants lane, its compile set the test's directory."""
+    return (
+        f"smartcontracts/evm/script/pqz/at-set.sh mutants env FOUNDRY_TEST=test/{d} FOUNDRY_OUT=out/t-{d} "
+        f'FOUNDRY_CACHE_PATH=cache/t-{d} "$CAPPED" forge test --match-path {path} --match-test {test}'
+    )
+
+
+def node(test):
+    return f'cd scaas-node && "$CAPPED" cargo test -j 2 --lib -- {test} --exact'
+
+
+GRPE = "test/governance/GovRouterPoolExclude.t.sol"
+T2 = [
+    (
+        "router-path-hash-skips-member",
+        [(RTR, "for (uint256 i; i < path.length; ++i) {\n            h[i]", "for (uint256 i = 1; i < path.length; ++i) {\n            h[i]")],
+        forge(GRPE, "test_pqzExclude_forwardsNamedArgs", "governance"),
+        "test_pqzExclude_forwardsNamedArgs",
+    ),
+    (
+        "router-siblings-hash-of-31",
+        [
+            (
+                RTR,
+                "abi.encode(label, ref, keccak256(abi.encodePacked(siblings)), chainUid)",
+                "abi.encode(label, ref, keccak256(_first31(siblings)), chainUid)",
+            ),
+            (
+                RTR,
+                "    // ------------------------------------------------------------------ the lists (round 3s",
+                "    function _first31(bytes32[32] calldata s) private pure returns (bytes memory b) {\n"
+                "        for (uint256 i; i < 31; ++i) b = bytes.concat(b, s[i]);\n    }\n\n"
+                "    // ------------------------------------------------------------------ the lists (round 3s",
+            ),
+        ],
+        forge(GRPE, "test_zetherExclude_forwardsNamedArgs", "governance"),
+        "test_zetherExclude_forwardsNamedArgs",
+    ),
+    (
+        "router-chainword-unsigned",
+        [
+            (
+                RTR,
+                "abi.encode(depositNo, ref, keccak256(abi.encodePacked(h)), chainUid)",
+                "abi.encode(depositNo, ref, keccak256(abi.encodePacked(h)), CHAIN_UID)",
+            )
+        ],
+        forge(GRPE, "test_exclude_siblingChainWord_refused", "governance"),
+        "test_exclude_siblingChainWord_refused",
+    ),
+    (
+        "router-forwards-other-selector",
+        [(RTR, "abi.encodeWithSelector(T.POOL_EXCLUDE_PQZ_SELECTOR,", "abi.encodeWithSelector(T.POOL_EXCLUDE_ZETHER_SELECTOR,")],
+        forge(GRPE, "test_pqzExclude_forwardsNamedArgs", "governance"),
+        "test_pqzExclude_forwardsNamedArgs",
+    ),
+    (
+        "router-relayer-in-digest",
+        [
+            (
+                PIPE,
+                "                    e.mode,\n                    _canon(e.mode, MetaTxLib.MODE_RESTRICT_RELAYER, e.relayer),",
+                "                    e.mode,\n                    e.relayer,",
+            )
+        ],
+        forge(GRPE, "test_relayedDigest_nonZeroRelayerAndFeeRecipient_equalsZeroedForm", "governance"),
+        "test_relayedDigest_nonZeroRelayerAndFeeRecipient_equalsZeroedForm",
+    ),
+    (
+        "guard-path-31-accepted",
+        [(TYPED, "matches!(a.len(), 0 | POOL_PATH_LEN)", "matches!(a.len(), 0 | 31 | POOL_PATH_LEN)")],
+        node("guard::tests::pool_exclude_path_is_empty_or_32"),
+        "pool_exclude_path_is_empty_or_32",
+    ),
+    (
+        "guard-path-33-accepted",
+        [(TYPED, "matches!(a.len(), 0 | POOL_PATH_LEN)", "matches!(a.len(), 0 | POOL_PATH_LEN | 33)")],
+        node("guard::tests::pool_exclude_path_is_empty_or_32"),
+        "pool_exclude_path_is_empty_or_32",
+    ),
+    (
+        "guard-siblings-31-accepted",
+        [(TYPED, "        if a.len() != k {\n", "        if a.len() != k && a.len() + 1 != k {\n")],
+        node("guard::tests::pool_exclude_siblings_are_32"),
+        "pool_exclude_siblings_are_32",
+    ),
+]
+
+TASKS = {"2": T2}
+
+if __name__ == "__main__":
+    task = os.environ.get("POOL_TASK", "")
+    if task not in TASKS:
+        raise SystemExit(f"POOL_TASK: one of {sorted(TASKS)}")
+    L.main(task, TASKS[task], prefix="2026-12-05-pqz-pool-l2")

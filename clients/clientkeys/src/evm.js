@@ -343,6 +343,8 @@ const STRUCTS = Object.fromEntries(
     WrapLimit: "uint24 perUser,uint64 tokenWide,uint32 period",
     WrapLegLimits:
       "address underlying,uint8 unitExp,uint16 decayDays,WrapLimit wrapShort,WrapLimit wrapLong,WrapLimit unwrapShort,WrapLimit unwrapLong",
+    // CTR-GOV-34: a digest of the PQZ pool's hash, the members of the router's `UAPqzPoolExclude.path`
+    PqzPoolDigest: "uint256 w0,uint256 w1",
     // round 3r (spec 2026-11-10-admin-not-owner.md §5.4): a release env, nested in the router's three publishes (EIP-712: each
     // array the keccak256 of its 32-byte words); `ReleaseApproval` the class approval entry's one static struct (calldata only:
     // the struct `UAApproveRelease` signs its words flat)
@@ -885,6 +887,15 @@ const OPS = {
   UASetAllowed: { fields: "address target,bytes32[] accounts,bool on,bytes32 chainUid", on: ROUTER },
   UASetDenied: { fields: "address target,bytes32[] accounts,bool on,bytes32 chainUid", on: ROUTER },
   UAEnableFeature: { fields: "address target,uint8 bit,bytes32 chainUid", on: ROUTER },
+  // CTR-GOV-34: bit 5's holder relays a pool exclusion, one op per entry shape (`path` empty or 32 digests, `siblings` 32 words)
+  UAPqzPoolExclude: {
+    fields: "address target,uint64 depositNo,bytes32 ref,PqzPoolDigest[] path,bytes32 chainUid",
+    on: ROUTER,
+  },
+  UAZetherPoolExclude: {
+    fields: "address target,bytes32 label,bytes32 ref,bytes32[32] siblings,bytes32 chainUid",
+    on: ROUTER,
+  },
   // round 3r (CTR-GOV-23, spec 2026-11-10-admin-not-owner.md §5.4; owner naming 2026-11-11): the admin of `OpenFactory` (its
   // envs, the release approvals of §5.6, the revoke, the deprecations, the kind switches, the directory of §13.3) and of a
   // `ComplianceRegistry` (its KYC providers; the rows by the admin or a provider); `target` the factory or the registry, the
@@ -1253,6 +1264,12 @@ export const TYPED_OPS = Object.freeze(
  *  too: a wallet hashes what it is shown (spec §6), so an unbound field is handed to it as 0. */
 function canonical(type, v, types) {
   if (type.endsWith("[]")) return (v ?? []).map((x) => canonical(elementType(type), x, types));
+  // CTR-GOV-34: `T[k]` (`bytes32[32] siblings`) holds exactly k items, never filled or cut
+  const sized = /^(.*)\[(\d+)\]$/.exec(type);
+  if (sized) {
+    if (!Array.isArray(v) || v.length !== Number(sized[2])) refuse(`a ${type} holds ${sized[2]} items`);
+    return v.map((x) => canonical(sized[1], x, types));
+  }
   if (types[type]) {
     for (const k of Object.keys(v ?? {}))
       if (!types[type].some((f) => f.name === k)) refuse(`${k} is not a field of ${type}`);

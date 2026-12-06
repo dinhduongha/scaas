@@ -179,8 +179,22 @@ function tupleMembers(t) {
   out.push(t.slice(start, -1));
   return out;
 }
-const dyn = (t) => t === "bytes" || t === "string" || t.endsWith("[]") || (t[0] === "(" && tupleMembers(t).some(dyn));
-const size = (t) => (t[0] === "(" && !dyn(t) ? tupleMembers(t).reduce((n, m) => n + size(m), 0) : 32);
+// `T[k]` (CTR-GOV-34's `bytes32[32]`): k items, in place when T is static
+const sized = (t) => /^(.*)\[(\d+)\]$/.exec(t);
+const dyn = (t) =>
+  t === "bytes" ||
+  t === "string" ||
+  t.endsWith("[]") ||
+  (sized(t) !== null && dyn(sized(t)[1])) ||
+  (t[0] === "(" && tupleMembers(t).some(dyn));
+const size = (t) =>
+  dyn(t)
+    ? 32
+    : sized(t)
+      ? Number(sized(t)[2]) * size(sized(t)[1])
+      : t[0] === "("
+        ? tupleMembers(t).reduce((n, m) => n + size(m), 0)
+        : 32;
 function decodeList(types, b) {
   let at = 0;
   return types.map((t) => {
@@ -196,6 +210,7 @@ function decodeOne(t, b) {
     const n = Number(BigInt(hex(b.subarray(0, 32))));
     return decodeList(Array(n).fill(t.slice(0, -2)), b.subarray(32));
   }
+  if (sized(t)) return decodeList(Array(Number(sized(t)[2])).fill(sized(t)[1]), b);
   if (t[0] === "(") return decodeList(tupleMembers(t), b);
   if (t === "bytes") return hex(b.subarray(32, 32 + Number(BigInt(hex(b.subarray(0, 32))))));
   if (t === "string")
@@ -280,8 +295,9 @@ test("the table covers every allowlisted entry of every contract, one row per op
   // the three-key model: + the raw `PqzRollOver`: 109, 98; round 3zc: + `UASetMaxSupply`, `UASetMaxWrapSupply`: 111, 100
   // set-auditor (CTR-GOV-31): + the router's `UASetAuditorKey`, `UASetAuditorUA` and the raw `AuditorConsent`: 114, 102
   // CTR-GOV-33 Change (owner 2026-11-24): + the router's keyed cancel `UACancelNonceFor`: 115, 103
-  assert.equal(Object.keys(TYPED_OPS).length, 115);
-  assert.equal(Object.values(TYPED_OPS).filter((o) => o.envelope).length, 103);
+  // CTR-GOV-34: + the router's `UAPqzPoolExclude`, `UAZetherPoolExclude`: 117, 105
+  assert.equal(Object.keys(TYPED_OPS).length, 117);
+  assert.equal(Object.values(TYPED_OPS).filter((o) => o.envelope).length, 105);
   for (const o of Object.values(TYPED_OPS)) {
     if (o.envelope) assert.ok(o.entry.startsWith("mtx"), o.primary);
     if (o.ua) assert.equal(o.fields[0].type, "bytes32", o.primary);
@@ -449,16 +465,17 @@ test("GovernanceRouter: 53 rows equal GovRouterTypehash.t.sol, target the first 
       !s.startsWith("WrapLimit(") &&
       !s.startsWith("WrapLegLimits(") &&
       !s.startsWith("Env(") &&
-      !s.startsWith("ChainEntries("),
+      !s.startsWith("ChainEntries(") &&
+      !s.startsWith("PqzPoolDigest("),
   );
-  const pqzPinned = rows.filter(([s]) => s.startsWith("UAPqz")).length;
+  const pqzPinned = rows.filter(([s]) => /^UAPqz(Set|Cancel|Revoke)Verifier\(/.test(s)).length;
   assert.ok(pqzPinned === 0 || pqzPinned === 3, `${pqzPinned} PQZ verifier pins`);
   // group 3h T61: + `UASetProofStore` (bit 24); group 3l: + `UASetWrapLimits`, `UASetWrapMember` and the two struct pins;
   // round 3s: + `UASetAllowed`, `UASetDenied`, `UAEnableFeature`; round 3t: + `UASetVerifierFee`
   // CTR-GOV-27: + the `ChainEntries` struct pin; round 3zc: + `UASetMaxSupply`, `UASetMaxWrapSupply`; set-auditor: + the two
-  // bit-32 ops; CTR-GOV-33 Change: + `UACancelNonceFor`
-  assert.equal(pins.length - pqzPinned, 64);
-  assert.equal(rows.length - pqzPinned, 59);
+  // bit-32 ops; CTR-GOV-33 Change: + `UACancelNonceFor`; CTR-GOV-34: + the two pool exclusions and the `PqzPoolDigest` pin
+  assert.equal(pins.length - pqzPinned, 67);
+  assert.equal(rows.length - pqzPinned, 61);
   for (const [s, hash] of rows) {
     const name = s.slice(0, s.indexOf("("));
     const op = TYPED_OPS[name];
@@ -474,16 +491,19 @@ test("GovernanceRouter: 53 rows equal GovRouterTypehash.t.sol, target the first 
     assert.equal(r.domains.gov_router.domain.name, "SCaaS GovernanceRouter", name);
     // fee mode NONE; round 3r's `UAApproveTokenRelease`, round 3s's `UASetDenied`, round 3t's `UASetVerifierFee` and round 3zc's
     // two cap setters leave the relayer unbound too (mode 0, the canonical-zero rows)
+    // CTR-GOV-34's two pool exclusions likewise
     const open = [
       "UAApproveTokenRelease",
       "UASetDenied",
       "UASetVerifierFee",
       "UASetMaxSupply",
       "UASetMaxWrapSupply",
+      "UAPqzPoolExclude",
+      "UAZetherPoolExclude",
     ].includes(name);
     assert.deepEqual([r.message.mode, r.message.fee], [open ? 0 : 1, "0"], `${name}: fee mode NONE`);
   }
-  assert.equal(Object.values(TYPED_OPS).filter((o) => o.on.includes("GovernanceRouter")).length, 63); // 3h T61: + UASetProofStore; 3l: + 2; 3r: + 15; 3s: + 3; 3t: + 1; 3zc: + 2; set-auditor: + 2; CTR-GOV-33 Change: + UACancelNonceFor
+  assert.equal(Object.values(TYPED_OPS).filter((o) => o.on.includes("GovernanceRouter")).length, 65); // 3h T61: + UASetProofStore; 3l: + 2; 3r: + 15; 3s: + 3; 3t: + 1; 3zc: + 2; set-auditor: + 2; CTR-GOV-33 Change: + UACancelNonceFor; CTR-GOV-34: + 2
   assert.equal(V.ops.UACancelNonce.domains.gov_router.domain.name, "SCaaS GovernanceRouter");
   assert.equal(V.ops.CancelNonce.domains.gov_router, undefined);
 });
@@ -514,6 +534,39 @@ test("round 3s: UASetAllowed, UASetDenied, UAEnableFeature", () => {
   const swapped = build({ ...r.message, accounts: [...r.message.accounts].reverse() });
   assert.notEqual(hex(hashTypedData(swapped)), d.digest, "the order of accounts is signed");
   assert.equal(V.ops.UAEnableFeature.message.bit, 9);
+});
+
+// CTR-GOV-34: the two pool exclusions, one op per entry shape: each array signed as EIP-712 encodes it (`path` the members'
+// `hashStruct`s, `siblings` the 32 words: the order and every member signed), `siblings` exactly 32 items; fee mode NONE at
+// mode 0 leaves the relayer and the fee recipient unbound (a non-zero value in both signs as 0).
+test("CTR-GOV-34: UAPqzPoolExclude, UAZetherPoolExclude", () => {
+  const JUNK = "0x" + "ba".repeat(20);
+  for (const [name, params, list] of [
+    ["UAPqzPoolExclude", "depositNo,ref,path,chainUid", "path"],
+    ["UAZetherPoolExclude", "label,ref,siblings,chainUid", "siblings"],
+  ]) {
+    assert.deepEqual(TYPED_OPS[name].fields.map((f) => f.name).slice(0, -7), ["from", "target", ...params.split(",")]);
+    const r = V.ops[name];
+    assert.equal(r.message[list].length, 32, name);
+    assert.equal(new Set(r.message[list].map((x) => JSON.stringify(x))).size, 32, `${name}: distinct members`);
+    const d = r.domains.gov_router;
+    const build = (m) => builders[`${bld(name)}TypedData`]({ ...domainOf(r, d), message: m });
+    const open = build({ ...r.message, relayer: JUNK, feeRecipient: JUNK });
+    assert.equal(hex(hashTypedData(open)), d.digest, `${name}: an unbound relayer and fee recipient sign as 0`);
+    const swapped = build({ ...r.message, [list]: [...r.message[list]].reverse() });
+    assert.notEqual(hex(hashTypedData(swapped)), d.digest, `${name}: the order of ${list} is signed`);
+  }
+  const z = V.ops.UAZetherPoolExclude;
+  const zd = z.domains.gov_router;
+  const zb = (m) => builders[`${bld("UAZetherPoolExclude")}TypedData`]({ ...domainOf(z, zd), message: m });
+  assert.throws(() => zb({ ...z.message, siblings: z.message.siblings.slice(1) }), /bytes32\[32\] holds 32 items/);
+  const p = V.ops.UAPqzPoolExclude;
+  const pd = p.domains.gov_router;
+  const empty = builders[`${bld("UAPqzPoolExclude")}TypedData`]({
+    ...domainOf(p, pd),
+    message: { ...p.message, path: [] },
+  });
+  assert.notEqual(hex(hashTypedData(empty)), pd.digest, "the empty path is another digest");
 });
 
 // CTR-GOV-28 (owner 2026-11-13): every admin op of a token, the DEX or a registry signs the target's chain word as its last op
@@ -1034,13 +1087,14 @@ test("an unbound relayer or feeRecipient is signed as 0 and shown as unbound: ev
   assert.equal(TYPED_OPS.UAApproveTokenRelease && V.ops.UAApproveTokenRelease.message.mode, 0);
   // round 3t: `UASetVerifierFee` too (mode 0), the row with a non-zero unbound relayer and fee recipient given above
   assert.equal(V.ops.UASetVerifierFee.message.mode, 0);
-  // round 3zc: `UASetMaxSupply`, `UASetMaxWrapSupply` too (mode 0)
+  // round 3zc: `UASetMaxSupply`, `UASetMaxWrapSupply` too (mode 0); CTR-GOV-34: the two pool exclusions too (mode 0)
   assert.deepEqual([V.ops.UASetMaxSupply.message.mode, V.ops.UASetMaxWrapSupply.message.mode], [0, 0]);
+  assert.deepEqual([V.ops.UAPqzPoolExclude.message.mode, V.ops.UAZetherPoolExclude.message.mode], [0, 0]);
   assert.equal(
     relayerOpen,
-    open3h + 5,
-    "the 3h rows, UAApproveTokenRelease, UASetDenied (round 3s), UASetVerifierFee and the two cap " +
-      "setters (round 3zc) leave the relayer open",
+    open3h + 7,
+    "the 3h rows, UAApproveTokenRelease, UASetDenied (round 3s), UASetVerifierFee, the two cap " +
+      "setters (round 3zc) and the two pool exclusions (CTR-GOV-34) leave the relayer open",
   );
 });
 

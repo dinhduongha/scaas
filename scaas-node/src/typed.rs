@@ -129,6 +129,8 @@ const NESTED: &[(&str, &str)] = &[
     // group 3l (wrap limits spec 2026-11-10 §6, §9): a leg's limits, the router's `UASetWrapLimits` takes an array of them
     ("WrapLimit", "uint24 perUser,uint64 tokenWide,uint32 period"),
     ("WrapLegLimits", "address underlying,uint8 unitExp,uint16 decayDays,WrapLimit wrapShort,WrapLimit wrapLong,WrapLimit unwrapShort,WrapLimit unwrapLong"),
+    // CTR-GOV-34: a digest of the PQZ pool's hash, the members of the router's `UAPqzPoolExclude.path`
+    ("PqzPoolDigest", "uint256 w0,uint256 w1"),
     // owner 2026-11-12 (creations relayable): `IFactoryToken.TokenConfig` (CTR-TOK-25) and `ISCaaSDex.DexConfig` by their field names, read
     // from named JSON; the node ABI-encodes them as the factory's `initArgs` and signs `initHash = keccak256(initArgs)` (`init!`)
     // round 3zb (CTR-GOV-29): `burner` the sixth seat; round 3zc (CTR-GOV-30): `maxWrapSupply` after `maxSupply`; a config
@@ -323,6 +325,10 @@ const TYPED: &[(&str, &str, &[&str], &str, &str)] = &[
     ("UASetAllowed", "mtxSetAllowed", GR, "bytes32 from,address target,bytes32[] accounts,bool on,bytes32 chainUid,E", ""),
     ("UASetDenied", "mtxSetDenied", GR, "bytes32 from,address target,bytes32[] accounts,bool on,bytes32 chainUid,E", ""),
     ("UAEnableFeature", "mtxEnableFeature", GR, "bytes32 from,address target,uint8 bit,bytes32 chainUid,E", ""),
+    // CTR-GOV-34: bit 5's holder relays a pool exclusion, one op per entry shape; `path` empty or 32 digests, `siblings` exactly
+    // 32 words, each refused at its length before any member is read ([`parse`])
+    ("UAPqzPoolExclude", "mtxPqzPoolExclude", GR, "bytes32 from,address target,uint64 depositNo,bytes32 ref,PqzPoolDigest[] path,bytes32 chainUid,E", ""),
+    ("UAZetherPoolExclude", "mtxZetherPoolExclude", GR, "bytes32 from,address target,bytes32 label,bytes32 ref,bytes32[32] siblings,bytes32 chainUid,E", ""),
     // round 3r (CTR-GOV-23, spec §5.4; owner naming 2026-11-11): the admin of `OpenFactory` (its envs, deprecations, kind
     // switches, directory) and of a `ComplianceRegistry` (its KYC providers, the rows); the four release approvals are no row
     // (release management is not a node job, owner 2026-11-10)
@@ -558,6 +564,9 @@ fn abi_type(ty: &str) -> String {
     if let Some(el) = ty.strip_suffix("[]") {
         return format!("{}[]", abi_type(el));
     }
+    if let Some((el, k)) = sized(ty) {
+        return format!("{}[{k}]", abi_type(el));
+    }
     if ty == "PayMeta" {
         return PAY_META_ABI.into();
     }
@@ -763,8 +772,14 @@ fn type_string(name: &str, fields: &[(String, String)]) -> String {
 
 /// `encodeData` of one value: a nested struct by its hash, an array by the hash of its words, `bytes` by its keccak.
 fn word(ty: &str, v: &Val) -> B256 {
-    if let Some(el) = ty.strip_suffix("[]") {
-        let a = v.as_array().expect("parsed as an array");
+    if let Some(el) = ty
+        .strip_suffix("[]")
+        .or_else(|| sized(ty).map(|(el, _)| el))
+    {
+        let a = v
+            .as_array()
+            .or_else(|| v.as_fixed_array())
+            .expect("parsed as an array");
         return keccak256(a.iter().flat_map(|x| word(el, x).0).collect::<Vec<u8>>());
     }
     if let Some(f) = nested(ty) {
@@ -1169,6 +1184,15 @@ fn fixed(v: &[u8]) -> Val {
     Val::FixedBytes(w, v.len())
 }
 
+/// CTR-GOV-34: a pool exclusion's `path` holds the tree's 32 levels (PQP-37), or none (`poolAssocStep() = 2`).
+pub const POOL_PATH_LEN: usize = 32;
+
+/// `T[k]`: the item type and k; a dynamic `T[]` or any other type is `None`.
+fn sized(ty: &str) -> Option<(&str, usize)> {
+    let (el, k) = ty.strip_suffix(']')?.rsplit_once('[')?;
+    Some((el, k.parse().ok()?))
+}
+
 /// One JSON value as its Solidity type, strictly: canonical decimal strings (small uints may be numbers), `0x`-hex of the
 /// exact length, addresses of 20 bytes (a dirty word is refused here, never forwarded), every field of a struct and no other.
 pub fn parse(ty: &str, j: &Value, path: &str) -> Result<Val> {
@@ -1199,12 +1223,29 @@ pub fn parse(ty: &str, j: &Value, path: &str) -> Result<Val> {
         if el == "TokenLeg" && a.len() > 8 {
             return Err(bad("more than 8 legs"));
         }
+        // CTR-GOV-34: a pool exclusion's `path`, empty or the tree's 32 levels (the token checks the rest)
+        if el == "PqzPoolDigest" && !matches!(a.len(), 0 | POOL_PATH_LEN) {
+            return Err(bad(&format!("empty or {POOL_PATH_LEN} digests")));
+        }
         let v: Result<Vec<Val>> = a
             .iter()
             .enumerate()
             .map(|(i, x)| parse(el, x, &format!("{path}[{i}]")))
             .collect();
         return Ok(Val::Array(v?));
+    }
+    // `T[k]` (CTR-GOV-34's `bytes32[32] siblings`): exactly k items, the length read before any item
+    if let Some((el, k)) = sized(ty) {
+        let a = j.as_array().ok_or_else(|| bad("not an array"))?;
+        if a.len() != k {
+            return Err(bad(&format!("not {k} items")));
+        }
+        let v: Result<Vec<Val>> = a
+            .iter()
+            .enumerate()
+            .map(|(i, x)| parse(el, x, &format!("{path}[{i}]")))
+            .collect();
+        return Ok(Val::FixedArray(v?));
     }
     if ty == "UASig" && j.get("signers").is_some() {
         return bls_multi_sig(j, path);
@@ -1584,9 +1625,13 @@ fn json_of(ty: &str, v: &Val, number_bits: usize) -> Value {
     if ty == "PayMeta" {
         return pay_meta_json(v).unwrap_or(Value::Null);
     }
-    if let Some(el) = ty.strip_suffix("[]") {
+    if let Some(el) = ty
+        .strip_suffix("[]")
+        .or_else(|| sized(ty).map(|(el, _)| el))
+    {
         return Value::Array(
             v.as_array()
+                .or_else(|| v.as_fixed_array())
                 .unwrap_or_default()
                 .iter()
                 .map(|x| json_of(el, x, number_bits))
@@ -3225,9 +3270,10 @@ mod tests {
         // round 3zc (CTR-GOV-30): -> (105, 139, 138), the router's `UASetMaxSupply`, `UASetMaxWrapSupply`
         // set-auditor (CTR-GOV-31): -> (108, 143, 140), the router's `UASetAuditorKey`, `UASetAuditorUA` and the raw
         // `AuditorConsent` (two token domains, no entry); CTR-GOV-33 Change: -> (109, 144, 141), the router's `UACancelNonceFor`
+        // CTR-GOV-34: -> (111, 146, 143), the router's `UAPqzPoolExclude`, `UAZetherPoolExclude`
         assert_eq!(
             (structs, domains, calldata),
-            (109, 144, 141),
+            (111, 146, 143),
             "every row was walked (two creations and the approvals left out by vectors())"
         );
         // plan T32: 70 -> 78, the router's eight regulated controls; pay-meta-tax T42: -> 82, + UAPayWithTax, the two tax ops and
@@ -3241,11 +3287,11 @@ mod tests {
         // owner 2026-11-12: -> 107, `UACreateInstance`
         // the three-key model (CTR-PQZ-41): -> 108, `PqzRollOver`; round 3zc (CTR-GOV-30): -> 110, `UASetMaxSupply`,
         // `UASetMaxWrapSupply`; set-auditor (CTR-GOV-31): -> 113, `UASetAuditorKey`, `UASetAuditorUA`, `AuditorConsent`
-        // CTR-GOV-33 Change: -> 114, `UACancelNonceFor`
+        // CTR-GOV-33 Change: -> 114, `UACancelNonceFor`; CTR-GOV-34: -> 116, the two pool exclusions
         assert_eq!(
             rows().iter().filter(|r| r.typed).count(),
-            114,
-            "109 vector rows, mtxPay, the two invalidations (DEX, token), the two named creations"
+            116,
+            "111 vector rows, mtxPay, the two invalidations (DEX, token), the two named creations"
         );
         // T93: 18 -> 30, `PqChat`'s twelve writes; UA-7 P48: -> 31, `remove`; ua-mtx-liquidity L6: -> 32, the DEX's `mtxLiquidity`
         // (CTR-DEX-30)
@@ -3259,6 +3305,61 @@ mod tests {
             52,
             "the wallet's three flat builders are gone (MD-11 (a))"
         );
+    }
+
+    /// CTR-GOV-34: the router's two pool exclusions, built from named fields (`path` 32 `PqzPoolDigest` objects, `siblings` 32
+    /// words), each row's struct hash, digest and calldata equal to `typed_ops.json`'s; fee mode `NONE` leaves `relayer` and
+    /// `feeRecipient` unbound, so the job with both non-zero signs the same digest (`MetaTxLib.canon`).
+    #[test]
+    fn gov_router_pool_exclude_rows() {
+        let v = vectors();
+        for (name, list, n) in [
+            ("UAPqzPoolExclude", "path", 32),
+            ("UAZetherPoolExclude", "siblings", 32),
+        ] {
+            let kind = "gov_router";
+            let (o, d) = (&v["ops"][name], &v["ops"][name]["domains"][kind]);
+            let row = row_of(name, kind);
+            assert_eq!(
+                row.type_string(),
+                o["typeString"].as_str().unwrap(),
+                "{name}"
+            );
+            let (env, args, sig) = split(row, name, kind, &v);
+            assert_eq!(
+                args[list].as_array().unwrap().len(),
+                n,
+                "{name}: the row's {list}"
+            );
+            let a = assemble(row, env.as_ref(), &args, sig.as_ref(), FEE).unwrap();
+            let h = a.struct_hash.unwrap();
+            assert_eq!(
+                format!("{h:#x}"),
+                o["structHash"].as_str().unwrap(),
+                "{name}"
+            );
+            let (chain_id, at, uid) = domain_of(d);
+            let digest = typed(kind, at, h).digest_on(chain_id, uid).unwrap();
+            assert_eq!(
+                format!("{digest:#x}"),
+                d["digest"].as_str().unwrap(),
+                "{name}"
+            );
+            assert_eq!(
+                alloy::hex::encode(&a.data),
+                &d["calldata"].as_str().unwrap()[2..],
+                "{name}"
+            );
+            let mut open = env.clone().unwrap();
+            open["relayer"] = json!(format!("0x{}", "ba".repeat(20)));
+            open["feeRecipient"] = json!(format!("0x{}", "bb".repeat(20)));
+            let b = assemble(row, Some(&open), &args, sig.as_ref(), FEE).unwrap();
+            assert_eq!(
+                b.struct_hash,
+                Some(h),
+                "{name}: an unbound relayer and fee recipient hash as 0"
+            );
+        }
     }
 
     /// Group 3g (KV-10): the rollover is one row per kind (Zether's form kept; the PQZ one with `keyVersion`, its EIP-712 struct
@@ -4551,8 +4652,8 @@ mod tests {
             .map(|r| r.0)
             .collect();
         // owner 2026-11-13: + UARenounceRole; round 3zb + 3zc: 24 -> 51 (the 25 rows of O5 / O6, the two cap setters);
-        // set-auditor (CTR-GOV-31): -> 53, `UASetAuditorKey`, `UASetAuditorUA`
-        assert_eq!(rows.len(), 53, "{rows:?}");
+        // set-auditor (CTR-GOV-31): -> 53, `UASetAuditorKey`, `UASetAuditorUA`; CTR-GOV-34: -> 55, the two pool exclusions
+        assert_eq!(rows.len(), 55, "{rows:?}");
         for op in rows {
             let good = op_of(op, "gov_router", &v).unwrap();
             Op::parse(&good, FEE).unwrap();

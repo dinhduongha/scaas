@@ -2974,10 +2974,11 @@ pub(crate) mod tests {
         // the three-key model (CTR-PQZ-41): -> (133, 3, 133), `PqzRollOver` (`mtxRollOverSigned` on the PQZ token)
         // round 3zc (CTR-GOV-30): -> (135, 3, 135), the router's `UASetMaxSupply`, `UASetMaxWrapSupply`
         // set-auditor (CTR-GOV-31): -> (137, 3, 137), the router's `UASetAuditorKey`, `UASetAuditorUA`
-        // CTR-GOV-33 Change: -> (138, 3, 138), the router's `UACancelNonceFor`
+        // CTR-GOV-33 Change: -> (138, 3, 138), the router's `UACancelNonceFor`; CTR-GOV-34: -> (140, 3, 140), the router's two
+        // pool exclusions
         assert_eq!(
             (sent, relayed, refused),
-            (138, 3, 138),
+            (140, 3, 140),
             "the walk reached every row with an entry; the relay fees: submit.rs"
         );
         // plan T32: 87 -> 95, the router's eight regulated controls; pay-meta-tax T42: -> 99, mtxPay, mtxPayWithTax, the two tax ops
@@ -2994,11 +2995,11 @@ pub(crate) mod tests {
         // `mtxSetAuditorKey`, `mtxSetAuditorUA`; bls-multi Task 10: -> 148, the registry's `registerBlsMulti`
         // PqVault plan V8 (CTR-PQV-11): -> 156, `PqVault`'s eight plain rows; chains-arweave T9: -> 157, `PqChatStore`'s
         // `storeMessage` (contract kind `pqchatstore`); PqChat TreeKEM T4 (CTR-CHAT-27): 157 -> 163, `PqChat`'s six tree writes
-        // CTR-GOV-33 Change: 163 -> 164, the router's `UACancelNonceFor`
+        // CTR-GOV-33 Change: 163 -> 164, the router's `UACancelNonceFor`; CTR-GOV-34: -> 166, the router's two pool exclusions
         assert_eq!(
             typed::rows().iter().filter(|r| !r.entry.is_empty()).count(),
-            164,
-            "table rows: 112 typed with an entry, 52 plain"
+            166,
+            "table rows: 114 typed with an entry, 52 plain"
         );
         // selectors with no row: refused on every kind, on a target that would otherwise pass
         let target = Address::repeat_byte(0x31);
@@ -4130,8 +4131,9 @@ pub(crate) mod tests {
         // round 3s (CTR-GOV-24): -> 50, `mtxSetAllowed`, `mtxSetDenied`, `mtxEnableFeature`; round 3t: -> 51, `mtxSetVerifierFee`
         // owner 2026-11-12: -> 53, `mtxCreateToken`, `mtxCreateDex`; -> 54, `mtxCreateInstance`; round 3zc (CTR-GOV-30): -> 56,
         // `mtxSetMaxSupply`, `mtxSetMaxWrapSupply` (the 25 ops of the Change of CTR-GOV-28 moved selector in place); set-auditor
-        // (CTR-GOV-31): -> 58, `mtxSetAuditorKey`, `mtxSetAuditorUA`; CTR-GOV-33 Change: -> 59, `mtxCancelNonceFor`
-        assert_eq!(router.len(), 59, "19 ops, the eight regulated controls (plan T32), the ordered cancel and the keyed one, the two tax ops (pay-meta-tax T39), the three verifier ops (3f), bit 24's op (3h), the two wrap-limit ops (3l), the eleven admin ops (3r), the three creations (a token, a DEX, an instance), bit 32's two ops; the four release approvals (3r) in NOT_ROWS");
+        // (CTR-GOV-31): -> 58, `mtxSetAuditorKey`, `mtxSetAuditorUA`; CTR-GOV-33 Change: -> 59, `mtxCancelNonceFor`; CTR-GOV-34:
+        // -> 61, `mtxPqzPoolExclude`, `mtxZetherPoolExclude`
+        assert_eq!(router.len(), 61, "19 ops, the eight regulated controls (plan T32), the ordered cancel and the keyed one, the two tax ops (pay-meta-tax T39), the three verifier ops (3f), bit 24's op (3h), the two wrap-limit ops (3l), the eleven admin ops (3r), the three creations (a token, a DEX, an instance), bit 32's two ops, the two pool exclusions (CTR-GOV-34); the four release approvals (3r) in NOT_ROWS");
         let ours: HashSet<[u8; 4]> = typed::rows()
             .iter()
             .filter(|r| !r.entry.is_empty() && r.contracts.contains(&"gov_router"))
@@ -4626,6 +4628,108 @@ address),uint8,uint256,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes32,
         }
     }
 
+    /// CTR-GOV-34: the router's two pool exclusions are rows of `gov_router` only, their selectors `SIGNED` entries of the
+    /// router in `selector_audit.json`, their type strings `typed_ops.json`'s; no token row (`poolExclude` is a governance
+    /// direct entry of the tokens).
+    #[test]
+    fn router_pool_exclude_rows() {
+        let env = format!("{ENV_UA},");
+        let want = [
+            ("UAPqzPoolExclude", "mtxPqzPoolExclude",
+                "UAPqzPoolExclude(bytes32 from,address target,uint64 depositNo,bytes32 ref,PqzPoolDigest[] path,bytes32 chainUid,uint256 batch,uint256 nonce,uint256 validUntil,uint32 mode,address relayer,uint256 fee,address feeRecipient)PqzPoolDigest(uint256 w0,uint256 w1)",
+                format!("mtxPqzPoolExclude{env}address,uint64,bytes32,(uint256,uint256)[],bytes32,{UASIG_ABI})")),
+            ("UAZetherPoolExclude", "mtxZetherPoolExclude",
+                "UAZetherPoolExclude(bytes32 from,address target,bytes32 label,bytes32 ref,bytes32[32] siblings,bytes32 chainUid,uint256 batch,uint256 nonce,uint256 validUntil,uint32 mode,address relayer,uint256 fee,address feeRecipient)",
+                format!("mtxZetherPoolExclude{env}address,bytes32,bytes32,bytes32[32],bytes32,{UASIG_ABI})")),
+        ];
+        let p = format!(
+            "{}/../smartcontracts/evm/test/vectors/selector_audit.json",
+            env!("CARGO_MANIFEST_DIR")
+        );
+        let audit: serde_json::Value =
+            serde_json::from_str(&std::fs::read_to_string(p).unwrap()).unwrap();
+        let signed: HashSet<&str> = audit["GovernanceRouter"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|r| r["class"] == "SIGNED")
+            .map(|r| r["sig"].as_str().unwrap())
+            .collect();
+        let v = typed::testkit::vectors();
+        for (name, entry, ty, sig) in &want {
+            let r = typed::testkit::row_of(name, "gov_router");
+            assert_eq!(
+                (r.entry, r.type_string().as_str(), r.contracts),
+                (*entry, *ty, &["gov_router"][..]),
+                "{name}"
+            );
+            assert_eq!(
+                alloy::primitives::keccak256(sig.as_bytes())[..4],
+                r.selector[..],
+                "{name}"
+            );
+            assert_eq!(
+                row(r.sent, "gov_router").map(|x| x.name),
+                Some(*name),
+                "{name}: allowed on a router"
+            );
+            for k in [
+                "token", "zether", "pqz", "wallet", "account", "dex", "registry", "factory",
+            ] {
+                assert!(row(r.sent, k).is_none(), "{name} is a {k} row");
+            }
+            assert!(
+                signed.contains(sig.as_str()),
+                "{name}: {sig} is no SIGNED entry of the router"
+            );
+            assert_eq!(
+                v["ops"][*name]["typeString"].as_str(),
+                Some(*ty),
+                "{name}: typed_ops.json's row"
+            );
+        }
+    }
+
+    /// The vector row of `name` as a job, with `args.<list>` cut or grown to `n` members (each a copy of the first), parsed.
+    fn pool_exclude_with(name: &str, list: &str, n: usize) -> anyhow::Result<typed::Op> {
+        let v = typed::testkit::vectors();
+        let mut op = typed::testkit::op_of(name, "gov_router", &v).unwrap();
+        let a = op["args"][list].as_array().unwrap().clone();
+        op["args"][list] =
+            serde_json::Value::Array((0..n).map(|i| a[i.min(a.len() - 1)].clone()).collect());
+        typed::Op::parse(&op, None)
+    }
+
+    /// CTR-GOV-34: a job's `path` is empty (`poolAssocStep() = 2`) or the tree's 32 digests; 31 and 33 are refused at the
+    /// length, before any member is read. The row's own 32 is the control.
+    #[test]
+    fn pool_exclude_path_is_empty_or_32() {
+        for n in [0, 32] {
+            pool_exclude_with("UAPqzPoolExclude", "path", n)
+                .unwrap_or_else(|e| panic!("{n}: {e:#}"));
+        }
+        for n in [1, 31, 33] {
+            let e = format!(
+                "{:#}",
+                pool_exclude_with("UAPqzPoolExclude", "path", n).unwrap_err()
+            );
+            assert_eq!(e, "BAD_PAYLOAD: args.path: empty or 32 digests", "{n}");
+        }
+    }
+
+    /// CTR-GOV-34: a job's `siblings` holds exactly 32 words; 0, 31 and 33 are refused at the length.
+    #[test]
+    fn pool_exclude_siblings_are_32() {
+        pool_exclude_with("UAZetherPoolExclude", "siblings", 32).unwrap();
+        for n in [0, 31, 33] {
+            let e = format!(
+                "{:#}",
+                pool_exclude_with("UAZetherPoolExclude", "siblings", n).unwrap_err()
+            );
+            assert_eq!(e, "BAD_PAYLOAD: args.siblings: not 32 items", "{n}");
+        }
+    }
+
     /// Group 3l (wrap limits spec 2026-11-10 §9): the router's two ops on the hybrids are rows of `gov_router` only, over the
     /// `UA*` structs the spec names (the leg array's referenced types in EIP-712 order), their selectors the forge artifact's and
     /// `SIGNED` entries of the router in `selector_audit.json`, their vectors in `typed_ops.json`; no token row moves (the
@@ -4918,8 +5022,8 @@ address),uint8,uint256,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes32,
     // set-auditor (CTR-GOV-31): -> 309, the router's `mtxSetAuditorKey`, `mtxSetAuditorUA`; GOVERNED 309 -> 317, `setAuditorKey`
     // BIT(32) on the Zether kinds 2, 3, 10, 11 and `setAuditorUA` BIT(32) on the PQZ kinds 4, 5, 12, 13
     // bls-multi Task 10: -> 310, the registry's `registerBlsMulti` (SIGNED); CTR-GOV-33 Change: -> 311, the router's
-    // `mtxCancelNonceFor` (SIGNED)
-    const ROWED: usize = 311;
+    // `mtxCancelNonceFor` (SIGNED); CTR-GOV-34: -> 313, the router's `mtxPqzPoolExclude`, `mtxZetherPoolExclude` (SIGNED)
+    const ROWED: usize = 313;
     // ua-mtx-merge T76: EXEMPT 178 -> 181, the router's three creations (NOT_ROWS)
     const EXEMPT: usize = 206;
     const GOVERNED: usize = 317;

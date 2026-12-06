@@ -89,6 +89,7 @@ const NESTED: &[(&str, &str)] = &[
     ("GrantTerms", "uint128 min,uint128 max,uint128 total,uint128 perWindow,uint32 window,uint64 validUntil,uint32 maxUses,bool delegable,bytes32 scope"),
     ("WrapLimit", "uint24 perUser,uint64 tokenWide,uint32 period"),
     ("WrapLegLimits", "address underlying,uint8 unitExp,uint16 decayDays,WrapLimit wrapShort,WrapLimit wrapLong,WrapLimit unwrapShort,WrapLimit unwrapLong"),
+    ("PqzPoolDigest", "uint256 w0,uint256 w1"),
     ("TokenRoles", "bytes32 minter,bytes32 rateAdmin,bytes32 guardian,bytes32 issuer,bytes32 compliance,bytes32 burner"),
     ("TokenLeg", "address underlying,uint256 num,uint256 den"),
     ("TokenRate", "uint32 rateDelay,uint16 maxRateStepBps"),
@@ -313,10 +314,20 @@ enum Val {
     List(Vec<Val>),
 }
 
-/// The component types of a tuple type: a `(a,b,…)` list, a nested struct's fields, `PayMeta`'s five; `None` for an atom or a list.
+/// `T[k]`: the item type and k (CTR-GOV-34's `bytes32[32] siblings`); `T[]` or any other type `None`.
+fn sized(ty: &str) -> Option<(&str, usize)> {
+    let (el, k) = ty.strip_suffix(']')?.rsplit_once('[')?;
+    Some((el, k.parse().ok()?))
+}
+
+/// The component types of a tuple type: a `(a,b,…)` list, a nested struct's fields, `PayMeta`'s five, `T[k]`'s k items
+/// (encoded as a tuple); `None` for an atom or a list.
 fn components(ty: &str) -> Result<Option<Vec<String>>> {
     if ty.ends_with("[]") {
         return Ok(None);
+    }
+    if let Some((el, k)) = sized(ty) {
+        return Ok(Some(vec![el.to_string(); k]));
     }
     if ty == "PayMeta" {
         return Ok(Some(
@@ -352,6 +363,9 @@ fn components(ty: &str) -> Result<Option<Vec<String>>> {
 fn abi_type(ty: &str) -> Result<String> {
     if let Some(el) = ty.strip_suffix("[]") {
         return Ok(format!("{}[]", abi_type(el)?));
+    }
+    if let Some((el, k)) = sized(ty) {
+        return Ok(format!("{}[{k}]", abi_type(el)?));
     }
     match components(ty)? {
         Some(c) => Ok(format!(
@@ -396,6 +410,15 @@ fn parse(ty: &str, j: &Value) -> Result<Val> {
     }
     if ty == "PayMeta" {
         return pay_meta(j);
+    }
+    if let Some((el, k)) = sized(ty) {
+        let a = j
+            .as_array()
+            .filter(|a| a.len() == k)
+            .ok_or(Error::Argument)?;
+        return Ok(Val::Tuple(
+            a.iter().map(|x| parse(el, x)).collect::<Result<_>>()?,
+        ));
     }
     if let Some(f) = nested(ty) {
         let o = j.as_object().ok_or(Error::Argument)?;
@@ -549,7 +572,9 @@ fn to_json(ty: &str, v: &Val) -> Result<Value> {
     if ty == "PayMeta" {
         return Err(Error::Argument); // kept as the canonical named form instead (`Built::meta`)
     }
-    if let (Some(el), Val::List(a)) = (ty.strip_suffix("[]"), v) {
+    if let (Some(el), Val::List(a) | Val::Tuple(a)) =
+        (ty.strip_suffix("[]").or_else(|| sized(ty).map(|x| x.0)), v)
+    {
         return Ok(Value::Array(
             a.iter().map(|x| to_json(el, x)).collect::<Result<_>>()?,
         ));

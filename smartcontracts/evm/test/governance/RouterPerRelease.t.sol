@@ -996,7 +996,9 @@ contract RouterG1Test is RegistryLineFixture {
         // ICP T1 (+29 a derived signer's registry call: one more comparison (0x0019) in UAKinds.name()'s if chain
         // before the derived kinds, run by every derived tag(); each later native kind adds 29 again): 123,827 -> 123,856,
         // 138,864 -> 138,893, 122,413 -> 122,442, 121,931 -> 121,960, 123,018 -> 123,047; the native rows unchanged
-        uint256[7] memory pin = [uint256(123_856), 138_893, 122_442, 105_559, 121_960, 105_559, 123_047];
+        // CTR-GOV-34 (the router's two pool exclusions move its dispatch, +22 on each row): 123,856 -> 123,878,
+        // 138,893 -> 138,915, 122,442 -> 122,464, 105,559 -> 105,581, 121,960 -> 121,982, 105,559 -> 105,581, 123,047 -> 123,069
+        uint256[7] memory pin = [uint256(123_878), 138_915, 122_464, 105_581, 121_982, 105_581, 123_069];
         for (uint256 i; i < 7; ++i) {
             emit log_named_uint(n[i], g[i]);
         }
@@ -1398,7 +1400,9 @@ contract RouterG1Test is RegistryLineFixture {
         // ICP T1 (+29: one more comparison (0x0019) in UAKinds.name()'s if chain before the derived kinds, run by every
         // derived tag(); each later native kind adds 29 again): 94,326 -> 94,355, 92,439 -> 92,468, 88,894 -> 88,923;
         // the native row unchanged
-        uint256[4] memory pin = [uint256(94_355), 92_468, 75_585, 88_923];
+        // CTR-GOV-34 (the router's dispatch with the two pool exclusions): 94,355 -> 94,377, 92,468 -> 92,490,
+        // 75,585 -> 75,607; `mtxCancelNonce` 88,923 unchanged
+        uint256[4] memory pin = [uint256(94_377), 92_490, 75_607, 88_923];
         for (uint256 i; i < 4; ++i) {
             emit log_named_uint(n[i], g[i]);
         }
