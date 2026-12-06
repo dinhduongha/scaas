@@ -120,8 +120,9 @@ TASKS = {
             [
                 (
                     f"{ZP}/src/zether.rs",
-                    "        binding: Binding::Unwrap(statement_digest),\n",
-                    "        binding: Binding::Direct,\n",
+                    # re-anchored after review Z-5 (prove_pool_deposit sets the binding on the prepared statement)
+                    "    st.header.binding = Binding::Unwrap(statement_digest);\n",
+                    "    st.header.binding = Binding::Direct;\n",
                 )
             ],
             f"{R_ZP} pool_tags_roundtrip",
