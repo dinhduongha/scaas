@@ -206,7 +206,9 @@ ubg() { (cd pqzl && test/ub_test.sh "gate-$L"); }
 # the PQZH prover's constant-time checks at the set (early audit 2026-12-02 Fable PQH-2): Ligero runs/ct.sh (memcheck,
 # every relation, 0 secret-dependent reports, every proof verifies) and the wasm32 64-bit div / rem count of the crate
 # (runs/wasm_div.py --check: only the public Domain functions; research/code-review-2026-10-19/O-pqzh-constant-time.md)
-cth() { (cd pqzh/ligero && part cth/ct runs/ct.sh "gate-$L" 4095 1 "$PQZ_SET" &&
+# mask 1048575: the twelve PQZH relations and the eight pool relations (pqz-pool L1 Task 26a; at a set without a pool
+# there is no PQZH and no cth step)
+cth() { (cd pqzh/ligero && part cth/ct runs/ct.sh "gate-$L" 1048575 1 "$PQZ_SET" &&
     part cth/wasm-div sh -c "W=target/wdiv-$PQZ_SET &&
      CARGO_TARGET_DIR=\$W cargo clean -p pqzh-ligero --release --target wasm32-unknown-unknown &&
      CARGO_TARGET_DIR=\$W cargo rustc -j2 --release --offline --no-default-features \

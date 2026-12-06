@@ -485,17 +485,21 @@ impl B {
         self.vals[s / self.ell][s % self.ell]
     }
 
-    /// the honest prover's check: every triple, linear constraint, ring row, range and norm holds (the first failure)
+    /// the honest prover's check: every triple, linear constraint, ring row, range and norm holds (the first failure).
+    /// Each comparison's outcome is a public verdict (`ct::verdict`, as the PQZH relations' self-checks in `cs.rs`):
+    /// over a valid witness it is always "holds", and a failure goes to the prover's caller (pqz-pool L1 Task 26a,
+    /// the ctgrind check's reports at cs.rs's five comparisons)
     pub fn check(&self) -> Result<(), String> {
         for &(x, y, z) in &self.triples {
             for c in 0..self.ell {
-                if self.vals[x][c] * self.vals[y][c] != self.vals[z][c] {
+                if crate::ct::verdict(self.vals[x][c] * self.vals[y][c] != self.vals[z][c]) {
                     return Err(format!("triple ({x}, {y}, {z}) column {c}"));
                 }
             }
         }
         for (i, (t, rhs)) in self.lin.iter().enumerate() {
-            if t.iter().fold(Fq::ZERO, |a, &(s, c)| a + c * self.val(s)) != *rhs {
+            if crate::ct::verdict(t.iter().fold(Fq::ZERO, |a, &(s, c)| a + c * self.val(s)) != *rhs)
+            {
                 return Err(format!("linear constraint {i}"));
             }
         }
@@ -511,7 +515,7 @@ impl B {
                             a += coef(p, k, mm) * xv;
                         }
                     }
-                    if a != r.rhs[o * r.kk + k] {
+                    if crate::ct::verdict(a != r.rhs[o * r.kk + k]) {
                         return Err(format!("ring block {i} output ({o}, {k})"));
                     }
                 }
@@ -523,7 +527,7 @@ impl B {
                 for c in 0..self.ell {
                     let bits = (0..g.bits)
                         .fold(Fq::ZERO, |a, j| a + Fq(1 << j) * self.vals[g.brow(j, r)][c]);
-                    if self.vals[g.vrow(r)][c] + Fq::from_i64(g.off) != bits {
+                    if crate::ct::verdict(self.vals[g.vrow(r)][c] + Fq::from_i64(g.off) != bits) {
                         return Err(format!("big group {i} range ({r}, {c})"));
                     }
                     l2 += self.vals[g.srow(r)][c];
@@ -532,7 +536,7 @@ impl B {
             for &z in &g.rest {
                 l2 += self.val(z);
             }
-            if l2 != Fq::from_i64(g.b2) {
+            if crate::ct::verdict(l2 != Fq::from_i64(g.b2)) {
                 return Err(format!("big group {i} norm"));
             }
         }
