@@ -11,7 +11,8 @@ record space with family 2, and the release, gas rows and deploy that ship them.
 the hash live in linked external libraries (PQP-4, owner's answer to §18 Q4); every entry and view is a declared
 function of the
 token's ABI (ARCH-POS-29), one row of `script/modules/entries.json` from which the faces and body modules are generated
-(CTR-TOK-30), and its body calls into a library. Step 1 of a hidden deposit runs the token's own op-1 path with
+(CTR-TOK-30). Every pool row is in group `O` (owner 2026-12-06, controller call 9): the face holds the declared
+forwarder, the kind's pool body module `<Kind>O` the `onlyDelegated` entry, and its body calls into a library. Step 1 of a hidden deposit runs the token's own op-1 path with
 the receiver replaced by the sink; every other proof goes to the precompile's ops 8–12 and 14 on a `PRECOMPILE` token
 or to the inline verdict on an `OFFCHAIN` token (PQP-60). The token builds every statement from its state and the
 entry's named arguments; the forge tests read entry-bound rows made in two steps from the token's own state
@@ -128,13 +129,16 @@ owns; a reproducer alone is a defect). No vector, `PqzSet.sol` or generated libr
 - Sets by name: pool sets `n2048-kmax1024`, `n2304-kmax4096` (the committed and design set), `n2560-kmax16384`;
   `n2816-kmax65536` has no pool (`PqzSet.HAS_POOL` false; the flag is read, never the name). Kinds: 4 `NORMAL_PQZ`,
   5 `WRAPPED_PQZ`, 12 `NORMAL_PQZ_REGULATED`, 13 `WRAPPED_PQZ_REGULATED`.
-- **No `fallback()` routing** (ARCH-POS-29): every entry and view is a declared function of the token's ABI; its
-  body sits in a linked external library.
+- **No `fallback()` routing** (ARCH-POS-29): every entry and view is a declared function of the token's ABI, on the
+  face a declared forwarder into the kind's module O with the calldata passed through; its body sits in a linked
+  external library.
 - **The faces and `*Modules.sol` are generated** (CTR-TOK-30): `script/modules/gen_faces.py` writes them from
   `script/modules/entries.json`; `face_abi.json` pins the ABI. No task edits a generated file: it adds or changes
   `entries.json` rows, runs `python3 script/modules/gen_faces.py` (from `smartcontracts/evm`) and then `… --check`.
-  Each row's `group` (`K` kept in the face, or a body module) is controller call 9's, taken from Task 1's numbers.
-- **Size: this plan decides no split and no new module.** Lines of `scripts/size_gate.py`: release 35,386 B, module
+  Every pool row's `group` is `O`, the pool body module of its kind (owner 2026-12-06, controller call 9); Task 1
+  measures it. No pool row is `K` (kept in the face) and none goes into an existing module.
+- **Size: this plan decides no split, and no module but the pool module O the owner ruled (2026-12-06, controller
+  call 9).** Lines of `scripts/size_gate.py`: release 35,386 B, module
   35,570 B, library
   35,694 B, plain 35,286 B; ceiling 131,072 B runtime and 262,144 B init. Baseline today: `NormalPqzToken` 20,248,
   `WrappedPqzToken` 27,437, `NormalPqzRegulatedToken` 24,339, `WrappedPqzRegulatedToken` 31,882, the fullest module
@@ -142,7 +146,9 @@ owns; a reproducer alone is a defect). No vector, `PqzSet.sol` or generated libr
   35,152. Where a task's build puts a contract over its line: stop,
   write the sizes into the task's run file, name the candidate levers
   ([evm-size-levers](../../research/evm-size-levers.md); a further linked library first, a body module second) and
-  ask the owner. `size-baseline.json` is a ratchet: a row moves only with its reason and old → new in the commit.
+  ask the owner. For a face or an O module no lever is named: its numbers go to the owner and nothing else is tried
+  (the ruling of 2026-12-06). `size-baseline/` is a ratchet: a row moves only with its reason and old → new in
+  the commit.
 - **Gas:** `foundry.toml`'s `isolate = true` and `gas_limit`; a pin moves only with old → new in the commit. A
   transaction fits only if regular + state gas fits the block (EIP-8037, ARCH-POS-33), and its regular gas fits 2^24.
   **No timing and no calibration by an agent.** An entry that does not fit, or keeps less than the spec's headroom:
@@ -190,7 +196,7 @@ moved by the task that moves it**, old → new in that task's commit, at each of
   forge directory at the default set, `smartcontracts/evm/script/pqz/at-set.sh n2304-kmax4096 test`; then `others
   sensitive` and `others modules`. It contains G-kinds.
 - **G-size:** `cd smartcontracts/evm && T=$(mktemp -d) && ../../scripts/capped forge build src --sizes --json >
-  "$T"/sizes.json && python3 ../../scripts/size_gate.py "$T"/sizes.json size-baseline.json`.
+  "$T"/sizes.json && python3 ../../scripts/size_gate.py "$T"/sizes.json size-baseline`.
 - **G-fmt:** `scripts/format.sh --check`. **G-docs:** `python3 scripts/docs_check.py check`, `… paths`.
 - **G-ck:** `cd clients/clientkeys && ../../scripts/capped npm test`.
 - **G-node-eq** (every task that moves `selector_audit.json` or `typed_ops.json`): the node's equality tests, `cd
@@ -203,7 +209,9 @@ moved by the task that moves it**, old → new in that task's commit, at each of
 - **G-round:** Task 28; Part S has its own (Task S-end).
 
 **What every task that adds an entry or links a library also moves** (controller call 10; a task leaves its gates
-green): (a) the entry's `entries.json` rows for the four kinds and the regenerated faces and modules; (b) its
+green): (a) the entry's `entries.json` rows for the four kinds, group `O` (controller call 9), and the regenerated
+faces and modules (the face's declared forwarder, the entry of `<Kind>O`, `face_abi.json`), with every size row the
+commit moves, old → new; (b) its
 `selector_audit.json` row in PQP-124's class, with the node rows the node's equality tests read (`typed.rs` row,
 `guard.rs` rule; PQP-124's clarification), G-node-eq; (c) a library linked for the first time joins
 `script/DeployBase.sol`'s `_pqzLibs` and `script/pqz/e2e.py`'s link
@@ -310,15 +318,24 @@ checks over the whole.
 8. **This plan builds the three shared pieces**, both designs' halves: both pool fields with ZAP-1's rules for the
    Zether kinds (Task 3), the router release with both exclusion ops (Task 2), the payment KEM record with both
    families (Task 25) (answer 3, ARCH-POS-31's Change of 2026-12-05). The Zether L2 plan builds none of them.
-9. **Face or body module, per entry (review A-1): not chosen here.** CTR-TOK-30 puts every body but the ERC-20 core
-   in a module; the pool's bodies are in linked libraries (PQP-4), so an entry's own code is a thin body either way.
-   Task 1 measures every face and every module with the pool rows in each candidate group and stops with the
-   numbers. The group of each row is then a controller call taken from those numbers and written into this list with
-   them. The owner allowed it (2026-12-06, recorded as a Change under
-   [ARCH-POS-31](../../decisions.md#ARCH-POS-31): the controller picks the best option by the measured numbers).
-   Preference, in order: a grouping that keeps
-   every face and every existing module under its line with no new module; among those, the one with the largest
-   smallest margin. A grouping that needs a new module, or leaves any row over its line, is not taken: stop and ask.
+9. **Pool rows take group `O`, a body module of their own per kind** (review A-1; owner ruling 2026-12-06, recorded
+   as a Change under
+   [CTR-TOK-30](../../decisions.md#ctr-tok-30--body-modules-every-body-but-the-erc-20-core-runs-in-a-delegatecall-module-of-its-kind);
+   it replaces this call's first form, "not chosen here, taken from Task 1's numbers", and the leave of the same day
+   under [ARCH-POS-31](../../decisions.md#ARCH-POS-31) to pick a grouping by the numbers, for the pool rows). Each
+   pool entry and view is a row of `entries.json` in group `O` (`GROUP_ID` 13, the letter the Zether pool uses on
+   its kinds). The modules are `NormalPqzTokenO`, `WrappedPqzTokenO`, `NormalPqzRegulatedTokenO` and
+   `WrappedPqzRegulatedTokenO`. The face keeps declared forwarders only (ARCH-POS-29: no `fallback()` routing):
+   `_forward(_MO)` for an entry, `_forwardView(_MO)` for a view, the calldata passed through with no decode in the
+   face. The module's entries are `onlyDelegated`; their bodies are `PqzPoolLayer`'s internal functions (controller
+   call 2), which call the linked pool libraries (PQP-4). Not N (the owner chose O). Not K (K is "kept in the
+   token"). No pool row goes into an existing body module (`NormalPqzTokenQ` is 675 B under its line).
+   **Why:** the Zether round measured the same choice (its `runs/2026-12-05-zether-pool-l2-baseline.txt`, Steps 3
+   and 3c): the rows as K forwarders added 12.3–13.4 KB to every face and put two of four over the release line;
+   with module O the faces gained 4.2–5.0 KB, no existing module moved and every row fitted. The PQZ figures are
+   Task 1's: the Zether ones are not carried over.
+   **Stop:** a face or an O module over a line, in Task 1's sketch or after the real build: the numbers go to the
+   owner; no other grouping and no other lever is tried.
 10. **Each task moves the pins it breaks** (review A-2, B-2 class; R2-9): `Catalogue.closureLibs`, `LinkClosure`'s
     names and the deploy scripts' copies of the closure (`DeployBase._pqzLibs`, `e2e.py`'s link list) with the first
     link of a library, the `selector_audit.json` row and the node rows with each entry, as "Gate
@@ -343,7 +360,7 @@ checks over the whole.
 
 | Point | What is measured | Lever candidates named, none chosen |
 |---|---|---|
-| Task 1, the faces and modules | each of the four faces and each of their body modules with the pool rows in each candidate group; `WrappedPqzRegulatedToken` has 3,504 B to its line, `NormalPqzTokenQ` 675 B | another grouping of the rows over the existing modules; a thinner stub shape; a new body module (the owner's word only) |
+| Task 1, the faces and modules | each of the four faces, each of their existing body modules and each new `<Kind>O`, with the pool rows in group `O`; `WrappedPqzRegulatedToken` has 3,504 B to its line; `NormalPqzTokenQ` (675 B) takes no pool row | none: module O is ruled (owner 2026-12-06, controller call 9); a face or an O module over a line goes to the owner with the numbers |
 | Task 1, the libraries | each pool library against 35,694 B | a further library along the file's functions |
 | Task 2 | `GovernanceRouter` (31,285 B today, line 35,286 B) with two ops | the ops' shared pipeline in `GovernanceRouterBase`; a linked library |
 | Task 25 | ruled (owner 2026-12-06): a fourth library and a rearranged registry, no line raised. The stop that remains: after Task 25's step 0, `UARegistry` or a library still over its line | none left to choose here: the numbers and what was tried go to the owner |
@@ -511,7 +528,7 @@ spec change; the room is found by rearranging.
 **Files:** Create `smartcontracts/evm/src/ua/UARegistryPayLib.sol` (empty of payment code at 25-0: it receives what
 is moved); Modify `UARegistry.sol`, `UARegistryAuxLib.sol`, `UARegistryCoreLib.sol`, `UARegistryRegLib.sol`,
 `UAStore.sol`, `test/helpers/Catalogue.sol` and `test/v2/LinkClosure.t.sol` (the registry's closure gains the
-library), `size-baseline.json` (`_forms`: `UARegistryPayLib` `library`), the deploy scripts' registry link step
+library), `size-baseline/` (`_forms`: `UARegistryPayLib` `library`), the deploy scripts' registry link step
 (`script/DeployBase.sol`, `script/pqz/e2e.py`'s linked deploy and `test_e2e_linked.py`),
 `smartcontracts/evm/foundry.toml` (`fs_permissions`: one `read-write` row for `../vectors/ua`); Test
 `smartcontracts/evm/test/ua/UARegistryRoom.t.sol`.
@@ -706,8 +723,7 @@ Closes: the prerequisites; PQP-107's build order (b).
 ### Task 1: The size sketch, and the stop
 
 Accepted by the owner (2026-12-06, ARCH-POS-31's Change) as the measurement the overview's §2 asks for before a
-plan. It measures before any pool logic exists, and it is where the group of each `entries.json` row is found
-(controller call 9).
+plan. It measures before any pool logic exists, with every pool row in the ruled group `O` (controller call 9).
 
 **Files:** a throwaway branch `pqz-pool-l2-sketch` (never merged): the declarations of `P/IPqzPool.sol` and
 `P/PqzPoolTypes.sol` (every entry of §6, the twin, `poolExclude`, PQP-42's views, PQP-61's eight statement views);
@@ -715,23 +731,26 @@ plan. It measures before any pool logic exists, and it is where the group of eac
 and 13 only (PQP-37 is `CHAIN_DERIVED`, which PQP-2 refuses on kinds 4 / 5, and a plain kind has no bit 5 for its
 `BIT(5)` audit row); the sketch's `entries.json` rows follow that table;
 `P/PqzPoolLayer.sol` with one internal body per entry that calls a library function touching one storage word; the
-`entries.json` rows of the four kinds, regenerated by `gen_faces.py` once per candidate grouping. Create
+`entries.json` rows of the four kinds in group `O`; `gen_faces.py` with the group (id 13; already there if the
+Zether round's Task 14 landed first) and `script/KindModules.sol` with `<Kind>O` on kinds 4, 5, 12 and 13;
+regenerated by `gen_faces.py`. Create
 `runs/2026-12-05-pqz-pool-l2-size-sketch.txt` on the plan's branch.
 
-- [ ] **Step 1:** write the sketch. Two row classes: the state-writing entries (the entries of §6 with the twin and
-  `poolExclude`) and the views (PQP-42's and PQP-61's). Candidate groupings, each regenerated and built (G-size):
-  **G1** both classes `K`; **G2** entries in the kind's PQZ-ops module `Q`, views `K`; **G3** entries `K`, views in
-  the kind's PQZ-state module (`S` where the kind has one, else `Q`); **G4** entries in `Q`, views in `S` / `Q`;
-  **G5** the split of G4 that the numbers suggest (rows moved between the existing modules of the kind, e.g. `A`).
-- [ ] **Step 2:** record, per grouping, every row measured: each of the four faces, each body module of the four
-  kinds, each pool library: size today, size with the sketch, the form's line (release 35,386, module 35,570,
-  library 35,694), the margin. The sketch's library sizes are floors, not figures.
-- [ ] **Step 3: the rule covers every row recorded.** A grouping passes when every face, every body module and every
-  library is under its line, with at least 1 KB to spare on each face and module that holds pool rows. **Some
-  grouping passes:** take the one controller call 9's preference names, write it with its table into the controller
-  calls and into the committed `entries.json` rows of Tasks 6 … 22, and go on. **None passes, or the best one needs a
-  new module or a re-cut library: stop.** The tables and the lever candidates of "Size and gas" go to the owner; no
-  lever is applied and no later task starts until the owner answers.
+- [ ] **Step 1:** write the sketch, one grouping (controller call 9): every row, the state-writing entries (the
+  entries of §6 with the twin and `poolExclude`) and the views (PQP-42's and PQP-61's), in group `O`. The face holds
+  a declared forwarder per row (`_forward(_MO)` for an entry, `_forwardView(_MO)` for a view), the module `<Kind>O`
+  the `onlyDelegated` entry, its body `PqzPoolLayer`'s. Regenerate and build (G-size). No other grouping is built.
+- [ ] **Step 2:** record every row measured: each of the four faces, each existing body module of the four kinds
+  (expected unchanged, and recorded to show it), each `<Kind>O`, each pool library: size today, size with the
+  sketch, the form's T-1 and T-2 lines (release 35,386 / 33,594, module 35,570 / 33,780, library 35,694 / 33,903),
+  the margin to each; the faces' init sizes; the gas the forwarding adds on one view and one entry, by forge under
+  `isolate` (a comparison of two forge figures, not a calibration). The sketch's library sizes are floors, not
+  figures.
+- [ ] **Step 3: the rule covers every row recorded.** The sketch passes when every face, every body module (the four
+  `<Kind>O` included) and every library is under its line, with at least 1 KB to spare on each face and each O
+  module. **It passes:** write the table into controller call 9 and go on; Tasks 6 … 22 commit their `entries.json`
+  rows in group `O`. **It does not pass, or a library needs a re-cut: stop.** The tables go to the owner; no other
+  grouping is built, no lever is applied and no later task starts until the owner answers.
 
 No mutants (nothing merges). Closes: the overview's §2 size measurement; PQP-120's "size-gate rows, measured before
 a plan".
@@ -808,7 +827,12 @@ Closes: PQP-4 (namespace, layout pin), PQP-6, PQP-7, PQP-9 (the records' layout)
 **Files:** Create `P/PqzPoolInitLib.sol`, `P/PqzPoolLayer.sol`, `P/IPqzPool.sol`, `T/PqzPoolPrecompile.sol`,
 `T/PqzPoolFixture.sol`; Modify `src/pqz/PqzStateLib.sol` (`init` calls the pool's resolution after the token's own
 self-test), the four cores (inherit `PqzPoolLayer`), `script/modules/entries.json` (rows `poolOn`, `poolConfig` for
-the four kinds, in Task 1's group; faces and modules regenerated), `test/helpers/Catalogue.sol` (`closureLibs`:
+the four kinds, group `O`: the first pool rows, so **this task adds module O**, controller call 9; faces and modules
+regenerated, the four new `NormalPqzTokenO`, `WrappedPqzTokenO`, `NormalPqzRegulatedTokenO`,
+`WrappedPqzRegulatedTokenO` among them), `script/modules/gen_faces.py` (group `O`, id 13, unless the Zether round
+added it), `script/KindModules.sol` (each of kinds 4, 5, 12, 13 lists its `<Kind>O`), `test/modules/Groups.t.sol`
+(the pool rows' test), the size rows the commit moves, `test/helpers/Catalogue.sol` (a release of each of the four
+kinds pins its O module with the others; `closureLibs`:
 `PqzPoolInitLib`, `PqzPoolHashMds`, `PqzPoolHashP2`) with `test/v2/LinkClosure.t.sol`'s names, and the same three
 in `script/DeployBase.sol` (`_pqzLibs`, its array lengths) and `script/pqz/e2e.py`'s link list with
 `script/pqz/test_e2e_linked.py` (review R2-9: the node e2e's anvil deploy runs `script/Deploy.s.sol`, whose env
@@ -854,14 +878,34 @@ e2e and `script/pqz/e2e.py --self-test` stand in for the precompile (the same ze
   scaas-node && ../scripts/capped cargo test --test e2e -- --ignored`: the PQZ releases publish with the longer
   closure; its red, seen before the script lists move, is the release's link check), `python3 -I
   script/pqz/test_e2e_linked.py`, G-size (**a face, module or library over
-  its line: stop**).
+  its line: stop**; for a face or an O module the numbers go to the owner and no other lever is tried).
+  **Module O, each property with its test** (controller call 9; the plan states no signature), all green here:
+  (1) **one group:** every pool row of a kind is in group `O`, `<Kind>O` holds the kind's pool rows and no other
+  entry, no pool row is kept in the face and none is in `Q`, `S` or another module: `test_g_poolEntriesRunInO` in
+  `test/modules/Groups.t.sol`, against a per-kind table in the test that each entry task extends with its rows
+  (`poolExclude` on kinds 12 and 13 only; the Zether kinds' rows, if that round landed first, stay as they are);
+  (2) **the face only forwards:** each pool selector called on the face reaches `<Kind>O` and no other module, and
+  the face returns the module's bytes: `test_g_everyStubForwardsToItsModule`, which walks `kindModuleNames`;
+  (3) **no direct call:** every entry of `<Kind>O` called on the module itself reverts `NotDelegated()`:
+  `test_m_directCallRefused`; (4) **the module is the kind's:** `test_m_constructorChecksEveryModule` and
+  `test_m_layoutEqualsTheKind`; (5) **O is last in `modules()`** (group ids in order, 13 after R's 12) and **pinned
+  in the env after the libraries** with its code hash, its link references inside the closure: `LinkClosure.t.sol`'s
+  env-equals-closure tests over kinds 4, 5, 12, 13 and `test_moduleOpcodes` over O; (6) **every deploy path lists
+  it:** every script that deploys a PQZ kind's modules deploys and pins `<Kind>O`; the node e2e's anvil deploy
+  above is its test; (7) **the generator is the source:** `gen_faces.py --check` green;
+  (8) **the size gate reads O as a module:** G-size lists each `<Kind>O` under the module lines (the form comes
+  from `KindModules.sol`'s list). A count one of these tests pins moves old → new in the commit. The differentials of
+  `test/modules/Diff*.t.sol` keep every existing row: a pool row has no pre-split body, so where a differential
+  would walk it, it is left out by its group, with that reason.
 - [ ] **Step 5: Mutants** (`POOL_TASK=6`; the spec's three first): `init-set-condition-dropped` killed by the
   `HAS_POOL`-false test; `init-offchain-condition-dropped` killed by `test_default_offchain_makesNoOp13Call`;
   `init-op13-not-compared` killed by the "`…00`" test; `init-failed-probe-read-as-off` killed by
   `test_probeGasSweep_default`; `init-custom-starved-read-as-unsupported` killed by `test_probeGasSweep_custom`;
   `init-regulated-default-on` killed by the kinds 12 / 13 test; one `init-custom-<field>-unchecked` per `CUSTOM`
   refusal, each killed by its test; `mock-selftest-skips-op13` (the fixture's op-13 mock dropped) killed by
-  `test_pqzFixtureToken_isPoolOff`.
+  `test_pqzFixtureToken_isPoolOff`; `grp-pool-row-in-q` (one pool row's group set to `Q` in `entries.json`, the files
+  regenerated) killed by `test_g_poolEntriesRunInO`; `o-entry-not-delegated-only` (the `onlyDelegated` guard dropped
+  from one entry of a generated `<Kind>O`) killed by `test_m_directCallRefused` and by `gen_faces.py --check`.
 - [ ] **Step 6: Commit** `pqz-pool L2 T6: pool creation, three modes, eligibility, the op 13 probe (PQP-1, PQP-2)`.
 
 Closes: PQP-1 (resolution, `poolOn()`), PQP-2 (all but the sink and `poolAssocStep` rows, Task 7); PWR-1 and PWR-2's
@@ -1030,9 +1074,12 @@ Closes: PQP-60; PQP-61 (the verdict's id and hashes; no verifier fee on pool ent
 
 ## Part C — the entries
 
-Every task of this part: each entry is a declared function of the four kinds (its `entries.json` rows in Task 1's
-group, faces and modules regenerated), `nonReentrant`, checks before effects, relayable at fee 0; its body is an
-internal function of `PqzPoolLayer` calling a library. Each statement view is tested **byte for byte** against its
+Every task of this part: each entry is a declared function of the four kinds (its `entries.json` rows in group `O`,
+controller call 9; faces and modules regenerated: a declared forwarder on the face, the `onlyDelegated` entry in
+`<Kind>O`), `nonReentrant`, checks before effects, relayable at fee 0; its body is an
+internal function of `PqzPoolLayer` calling a library. The task adds its rows to `test_g_poolEntriesRunInO`'s table
+(Task 6), and each state-writing entry has one test that a second call into the token in the same transaction, after
+the entry returned or reverted, is not refused by the guard. Each statement view is tested **byte for byte** against its
 `entries.json` rows per variant (`test_<view>_rows`); each proof-carrying positive replays the row through the
 stand-in, and its first negative, **`test_changedInput_proofRejected`**, is the same call with one statement input
 changed (`ProofRejected()`). **On a signed entry** (step 1's `pqzAuth`, the ragequit's `poolAuth` over `proofHash`)
@@ -1042,7 +1089,8 @@ fixture holder** and then answers `ProofRejected()`; the replay under the old si
 task also moves what "Gate recipes"
 lists: the `selector_audit.json` row of each entry it adds, with the node rows the equality tests read, and
 `closureLibs` for a library it links first. After each: G-pool, G-kinds, G-node-eq, G-size; **a face, module or
-library over its line stops the task.** "Red" in a Step 2 below is always the named compile error: the task's entry
+library over its line stops the task**; for a face or an O module the numbers go to the owner and no other lever is
+tried (controller call 9). "Red" in a Step 2 below is always the named compile error: the task's entry
 is not a member of `IPqzPool`.
 
 ### Task 10: Hidden deposit, step 1 (PQP-20)
@@ -1522,7 +1570,10 @@ both-ways tests still find); Test `T/PqzPoolRelay.t.sol`, `test/governance/Selec
   JSON in its classes `SIGNED`, `PERMISSIONLESS(reason)`, `BIT(5)`; a selector on a face and not in the table
   fails, and the reverse); `test_onlyStep1DirectOverload_onMtxSelectors`; `test_poolExclude_onNoList`;
   `test_everyEntryDeclaredOnItsKinds` (a per-kind table: every pool entry and view on the four kinds, `poolExclude`
-  on kinds 12 and 13 only; each ABI artifact against it, both ways);
+  on kinds 12 and 13 only; each ABI artifact against it, both ways); `test_g_poolEntriesRunInO` over the complete
+  row set (per kind, the pool selectors of the face's ABI equal the entries of its `<Kind>O`, both ways; no pool
+  selector in another module of the kind); `test_noUndeclaredSelectorReachesPool` (an undeclared selector reverts on
+  the face and on each `<Kind>O` called directly);
   `test_noPoolSelector_batchable` (`mtxBatch` and `uaBatch`, every pool selector, `MtxNotBatchable`);
   `test_unsignedEntries_notReachableByGenericSelfCall`; `test_step1Twin_feeZeroRelays`;
   `test_boundRelayer_isMsgSender`. Node: a `guard.rs` test `pool_entries_equal_pqp124_table` (per PQZ kind, every
@@ -1642,7 +1693,7 @@ Closes: §10's pins; PQP-120's gas rows; PQP-3's headroom condition, measured.
 
 **Files:** Modify `smartcontracts/evm/script/DeployBase.sol`, `script/KindModules.sol`, `script/deploybook.py`,
 `script/verify-blockscout.sh`, `test/helpers/Catalogue.sol` (`closureLibs`), `test/v2/LinkClosure.t.sol`,
-`size-baseline.json`; `docs/contracts/pq-zero-knowledge.md`, `docs/decisions.md`
+`size-baseline/`; `docs/contracts/pq-zero-knowledge.md`, `docs/decisions.md`
 (status lines), `docs/networks/chain-support.md`; Test `script/test_deploybook.py`, `script/pqz/test_e2e_linked.py`.
 
 - [ ] **Step 1: Write the failing tests:** `test_closure_poolRelease_kinds_4_5_12_13` (the release's closure holds
@@ -1655,13 +1706,18 @@ Closes: §10's pins; PQP-120's gas rows; PQP-3's headroom condition, measured.
   (anvil, the local Nethermind copy): the public-wraps spec puts the hook in the first pool release of kinds 3 and
   5, so its publication on a shared chain waits for the public-wraps plan's B4 (the spec's "Build when"); no step
   of this plan publishes a pool release of kind 5 to a shared chain.
-- [ ] **Step 2–3:** red; implement: deploy and link the libraries; store the sink key once per chain and set by
+- [ ] **Step 2–3:** red; implement: deploy and link the libraries and each kind's O module (deployed with the kind's
+  other modules, pinned in the env after the libraries, last in `modules()`, its own deploy under the release gas
+  check every module takes; `test_closure_poolRelease_kinds_4_5_12_13` holds it); store the sink key once per chain
+  and set by
   SSTORE2; check each kind's creation (regular + state) against the block (**does not fit: stop**); Blockscout
-  verification of every deployed contract, the libraries included.
+  verification of every deployed contract, the libraries and the four `<Kind>O` modules included.
 - [ ] **Step 4:** G-default, G-node, G-size (every new row with its form; the ratchet's moved rows old → new),
   `python3 script/test_*.py`, the anvil deploy of the node e2e (`cd scaas-node && ../scripts/capped cargo test
   --test e2e -- --ignored`).
 - [ ] **Step 5: Docs:** the component-doc text of each rule the overview's §2 lists as changed (`ConfidentialConfig`;
+  CTR-TOK-30's group table in `docs/contracts/token-wrappers.md`: the row **O**, id 13, on kinds 4, 5, 12, 13 with
+  the pool libraries it links;
   CTR-PQZ-07 and the credit path; CTR-PQZ-29; CTR-PQZ-21 / CTR-PQZ-22; the precompile table; `accounts.md`'s payment
   KEM record is Task 25's), each section tagged BUILT only where code and tests exist, **UNAUDITED**; the status lines
   of
@@ -1885,9 +1941,9 @@ task follows the spec as it now reads.
 | 13 | (a) | Changed: the delivery check runs before the statement and the proof, as in PQP-20 and PQP-24 | [PQP-26](../specs/2026-11-30-pqz-anonymity-contract.md#PQP-26), ARCH-POS-31's Change of 2026-12-06 | 13 |
 | 14 | (a) | Confirmed: both hash libraries of the set in each kind's link closure, deployed once per set and shared by the four kinds | [PQP-4](../specs/2026-11-30-pqz-anonymity-contract.md#PQP-4) | 4, 6, 27 |
 | 15 | (c) | Ruled (owner 2026-12-06, after the sketch): a fourth registry library is allowed (a Change to the trio ruling); the registry code is rearranged and optimised so that `UARegistry` and its libraries fit their current lines, no line raised; `paymentKems` stays at registration, the full set, no field dropped. The views are not merged (a spec change ZAP-54 does not allow) | `decisions.md`, the Change of 2026-12-06 under the registry-trio ruling (CTR-TOK-24's entry); [ARCH-POS-31](../../decisions.md#ARCH-POS-31) | 25 |
-| 16 | (b → controller) | Not chosen in the plan: Task 1 measures every face and module per candidate grouping and stops with the numbers; the group is then taken from them (controller call 9; the owner allowed the best option by the numbers, 2026-12-06), preferring one that keeps every row under its line with no new module | controller call 9; CTR-TOK-30 | 1, 6 … 22 |
+| 16 | (c) | Ruled (owner 2026-12-06): every pool row is in group `O`, a body module of its own per kind (`<Kind>O`, id 13); the face keeps declared forwarders only; not N, not K. Task 1 measures that one shape; a face or an O module over a line goes to the owner with the numbers, no other lever | CTR-TOK-30's Change of 2026-12-06; controller call 9 | 1, 6 … 22 |
 
 **Nothing is left open with the owner.** Two stops remain in the tasks and go to the owner only with numbers: Task
-1 (no grouping fits) and Task 25-0 (the room is not found). One more rule moved with these answers, from the Zether
+1 (a face, an O module or a library over its line in the sketch) and Task 25-0 (the room is not found). One more rule moved with these answers, from the Zether
 plan's question on paging: a paged view with `count > 100` reverts `PageTooLarge(uint256 n)`
 ([PQP-42](../specs/2026-11-30-pqz-anonymity-contract.md#PQP-42); Task 21).

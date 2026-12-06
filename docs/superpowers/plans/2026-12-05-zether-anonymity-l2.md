@@ -17,7 +17,8 @@ Part S of the PQZ pool's L2 plan, on branch `pool-shared`, and this plan consume
 ([ARCH-POS-31](../../decisions.md#ARCH-POS-31)'s Change of 2026-12-05).
 
 **Architecture:** the pool state lives in the token, in the ERC-7201 namespace `scaas.zether.pool`; every entry and
-view is declared on the token's face ([ARCH-POS-29](../../decisions.md#ARCH-POS-29)) and forwards by DELEGATECALL into
+view is declared on the token's face ([ARCH-POS-29](../../decisions.md#ARCH-POS-29)) as a forwarder into the kind's
+pool body module `<Kind>O` (CTR-TOK-30's Change of 2026-12-06, controller call 10), whose `onlyDelegated` entry calls
 a linked external library `ZetherPoolLib` (the bodies, the trees, the Σ links), which calls a second linked library
 `PoseidonBls` once per tree update (the overview's §17 Q1, answered by the owner). The PLONK verifier and the linked
 key libraries form the release's **pool verifier set**, one contract the token reaches through its env's verifier
@@ -95,12 +96,14 @@ entry task names the L0 proof rows it verifies.
 - **Gas pins move only with old → new figures in the commit body.** `size-baseline/` is a ratchet; a moved row
   names its reason.
 - **Size: measure, then stop.** The split the owner approved is the overview's §17 Q1: state in the token, the bodies
-  in one linked library, Poseidon in a second, the keys in linked key libraries. **Any other split or size lever is
-  the owner's**: a task whose contract crosses its form's T-1 line (`scripts/size_gate.py`: release 35,386 B, module
+  in one linked library, Poseidon in a second, the keys in linked key libraries; and, since Task 1's sketch (owner
+  2026-12-06, controller call 10), the pool's entries and views in one body module per kind, `<Kind>O`. **Any other
+  split or size lever is the owner's**: a task whose contract crosses its form's T-1 line (`scripts/size_gate.py`: release 35,386 B, module
   35,570 B, library 35,694 B, plain 35,286 B) stops, reports the measured sizes and the candidate lever from
   `docs/research/evm-size-levers.md`, and waits. The plan decides no split.
 - **No `fallback()` routing** (ARCH-POS-29): every pool entry and view is in `IZetherToken`'s ABI and, on each face of
-  the kinds the spec names for it (Part E), a declared forwarder; a linked external library first.
+  the kinds the spec names for it (Part E), a declared forwarder into the kind's module O, the calldata passed
+  through; the bodies stay in the linked external library.
 - **Storage layout and typehashes are pinned**: `test/v2/layout/namespaces.json` for `scaas.zether.pool`; a
   `*TypehashIsPinned` test for every typed struct.
 - **EIP-8037:** a transaction fits only if regular ≤ 2^24 where EIP-7825 applies and regular + state ≤ the block
@@ -164,8 +167,9 @@ new in that task's commit, at each set where it moves (review B-4).
 
 **What every task that adds an entry or links a library also moves** (controller call 11; a task leaves its gates
 green; reviews B-2, B-3): (a) the entry's `entries.json` rows for its kinds (Part E: all four, `poolExclude` and `poolAssocRoots` kinds 10 and
-11 only), group `K` (controller call 10), and
-the regenerated faces and modules; (b) its `selector_audit/` row in ZAP-84's class, with the node rows the node's
+11 only), group `O` (controller call 10), and
+the regenerated faces and modules (the face's declared forwarder and the entry of `<Kind>O`), with every size row the
+commit moves, old → new; (b) its `selector_audit/` row in ZAP-84's class, with the node rows the node's
 equality tests read (the `typed.rs` row and its `guard.rs` rule, or the `NOT_ROWS` line with its reason where the test
 takes one; ZAP-84's clarification of 2026-12-06), then G-node-eq; (c) a library linked into a kind for the first time
 joins `Catalogue.closureLibs` and `LinkClosure.t.sol`'s names in that commit. Tasks 26 and 31 keep the both-ways and
@@ -201,7 +205,7 @@ release checks over the whole.
 | `smartcontracts/evm/src/zether/pool/keys/ZetherPoolKeys*.sol` (generated) | the release key libraries | 9 |
 | `clients/zether-prover/pool/src/{keys.rs,bin/zether-pool-setup.rs,bin/zether-pool-vectors.rs}` | the Solidity key-library writer; the entry-bound rows | 9, 18–22 |
 | `smartcontracts/evm/src/factory/{IFactoryToken,ChainEnvCode}.sol` | `ENV_ZETHER_POOL`, `MAX_DEPS = 5`. `ZetherPoolConfig` and the two pool fields are declared in `IFactoryToken.sol` by Part S (PQZ plan Task 3) and nowhere else | 13 |
-| `smartcontracts/evm/script/modules/{entries.json,gen_faces.py}`, the generated `*ZetherToken*.sol` and `src/regulated/*Zether*` faces and modules | the declared forwarders of kinds 2, 3, 10, 11 | 13–26 |
+| `smartcontracts/evm/script/modules/{entries.json,gen_faces.py}`, the generated `*ZetherToken*.sol` and `src/regulated/*Zether*` faces and modules | the declared forwarders of kinds 2, 3, 10, 11 and their pool body modules `<Kind>O` (group `O`, id 13; added by Task 14) | 13–26 |
 | `scaas-node/src/typed.rs`, `clients/ua-rs/src/factory.rs`, `clients/clientkeys/src/factory.js`, `smartcontracts/vectors/factory/create3_kat.json`, `docs/node/job-api.md` | the env cap's copies (the `TokenConfig` encoding is Part S's) | 13 |
 | `scaas-node/src/{typed,guard}.rs` | the node rows each pool `selector_audit/` row forces (ZAP-84's clarification) | 17–24, 26 |
 | `smartcontracts/evm/test/governance/GovRouterZetherPool.t.sol` | the token pinned against Part S's router release (no router source here) | 25 |
@@ -256,11 +260,24 @@ release checks over the whole.
    the kind 3 release with the pool's `initialize` and first writes exists there on the test-SRS harness, and B3
    measures the creation, which reads the four key digests' cost and no release key. Task 31's commit (the release
    keys) is needed only for the published release, not for B3's build.
-10. **Pool rows take group `K`** (review B-5; CTR-TOK-30, ARCH-POS-29 "a linked external library first"): each pool
-    entry and view is a row of `entries.json` kept in the face, whose stub forwards into the linked `ZetherPoolLib`;
-    no pool row goes into an existing body module and no module is added. Task 1 measures a sketch of exactly this
-    shape on the four faces and their modules. A face over its line with the rows in `K` is a stop: another grouping
-    or a new module is a size lever and the owner's.
+10. **Pool rows take group `O`, a body module of their own per kind** (owner ruling 2026-12-06, recorded as a Change
+    under [CTR-TOK-30](../../decisions.md#ctr-tok-30--body-modules-every-body-but-the-erc-20-core-runs-in-a-delegatecall-module-of-its-kind);
+    it replaces this call's first form, "pool rows take group `K`", of review B-5). Each pool entry and view is a row
+    of `entries.json` in group `O` (`GROUP_ID` 13). The modules are `NormalZetherTokenO`, `WrappedZetherTokenO`,
+    `NormalZetherRegulatedTokenO` and `WrappedZetherRegulatedTokenO`; the PQZ pool takes the same letter on its kinds.
+    The face keeps declared forwarders only (ARCH-POS-29: no `fallback()` routing): `_forward(_MO)` for an entry,
+    `_forwardView(_MO)` for a view, the calldata passed through with no decode in the face. The module's entries are
+    `onlyDelegated` and their bodies call the linked `ZetherPoolLib`. Not N (the owner chose O). Not K (K is "kept in
+    the token"). No pool row goes into an existing body module.
+    **Why** (`runs/2026-12-05-zether-pool-l2-baseline.txt`, Steps 3, 5 and 3c): with the rows as K forwarders every
+    face gained 12,349–13,387 B; `WrappedZetherToken` ended at 36,808 B, 1,422 B over its release T-1 line (35,386 B),
+    and `WrappedZetherRegulatedToken` at 41,713 B, 6,327 B over. With module O the faces are 22,051 / 28,645 / 26,086
+    / 33,320 B (+4,236 to +4,994 B, about 170–190 B a forwarder) and the O modules 20,426 / 20,447 / 22,338 / 22,359 B
+    over an empty library; every existing module is unchanged; every face and O module is under both lines. The
+    narrowest is `WrappedZetherRegulatedToken`, 33,320 B: 2,066 B under T-1 and 274 B under T-2 (33,594 B). The
+    forwarding adds one DELEGATECALL frame with the calldata and return copies, about 3.9 K gas measured on a view.
+    **Stop:** a face or an O module still over a line after the real build: the numbers go to the owner; no other
+    lever is tried.
 11. **Each task moves the pins it breaks** (reviews B-2, B-4; the PQZ plan's controller call 10): `Catalogue.closureLibs`
     and `LinkClosure`'s names with the first link of a library (Task 14), the `selector_audit/` row and the node
     rows with each entry (Tasks 17–24), every gas pin of an existing suite with the bytecode that moves it, as "Gate
@@ -298,6 +315,11 @@ the owner as the measurement (answer 1 of the PQZ plan, 2026-12-06).
   on kinds 10 and 11 only), each stub forwarding into an empty
   `ZetherPoolLib`; `python3 script/modules/gen_faces.py`; `forge build src --sizes`. Record each face and each module
   with the rows, old → sketch, and its distance to its line.
+- [ ] **Step 3c: the same sketch with the rows in group `O`** (owner ruling 2026-12-06, controller call 10; scratch
+  only): `gen_faces.py` given group `O` (id 13), the four `<Kind>O` modules in `script/KindModules.sol`, every pool
+  row a declared forwarder on its face and an `onlyDelegated` entry of the module calling the empty `ZetherPoolLib`.
+  Record every face and every module, the new ones included, old → sketch, with its distance to its T-1 and T-2
+  lines, the faces' init sizes, and the gas the forwarding adds on one view and one entry.
 - [ ] **Step 4:** record the gas pins the round will move, with today's figures: the creation pins of kinds 2, 3, 10,
   11 and the `ZetherMulti` transfer pins.
 - [ ] **Step 5:** **stop conditions, reported to the owner before Task 2 with the numbers:** a face or module over
@@ -688,9 +710,14 @@ re-run here.
 
 **Files:** Modify `ZetherPoolLib.sol` (`init`), `ZetherLib.sol` (the call from `init`, the probe no longer folded
 into "unsupported"), `IZetherPool.sol`, `script/modules/entries.json` and the regenerated faces (`poolOn`,
-`poolConfig`, `poolSink`, `poolId`, group `K`); `test/helpers/Catalogue.sol` (`closureLibs` of kinds 2, 3, 10, 11
-gain `ZetherPoolLib` and `PoseidonBls`; the shared Zether env stays at four dependencies), `test/v2/LinkClosure.t.sol`
-(the two names), `script/KindModules.sol` where it lists a kind's libraries (review B-2 (a));
+`poolConfig`, `poolSink`, `poolId`, group `O`: the first pool rows, so **this task adds module O**, controller call
+10), `script/modules/gen_faces.py` (group `O`, id 13), the four generated modules `NormalZetherTokenO`,
+`WrappedZetherTokenO`, `NormalZetherRegulatedTokenO`, `WrappedZetherRegulatedTokenO`, `script/KindModules.sol` (each
+of kinds 2, 3, 10, 11 lists its `<Kind>O`, and its libraries where it lists them; review B-2 (a)),
+`test/modules/Groups.t.sol` (the pool rows' test), the `size-baseline/` rows the commit moves;
+`test/helpers/Catalogue.sol` (`closureLibs` of kinds 2, 3, 10, 11
+gain `ZetherPoolLib` and `PoseidonBls`; the shared Zether env stays at four dependencies; a release of each of the
+four kinds pins its O module with the others), `test/v2/LinkClosure.t.sol` (the two names; the O module's pin);
 Create `test/zether/pool/harness/PoolFixture.sol` (the token deployment over the test-key verifier set, the
 five-dependency env); `test/v2/PoolConfigField.t.sol` (the Zether
 `CUSTOM` row replaced, below); Create `smartcontracts/vectors/zether-pool/create.json` (written by the test); Test
@@ -720,19 +747,46 @@ five-dependency env); `test/v2/PoolConfigField.t.sol` (the Zether
   association root under `CHAIN_DERIVED`); `test_defaultBuildsAsCustom` (a release whose key digests do not match:
   `PoolKeyDigest` under `DEFAULT` too); `test_tokenWithoutPoolEntriesRevert` (each entry on a pool-off token:
   `PoolDisabled`, a row added by each entry task).
+- [ ] **Step 1b: module O, each property with its test** (controller call 10; the plan states no signature):
+  (1) **one group:** every pool row of a kind is in group `O`, `<Kind>O` holds the kind's pool rows and no other
+  entry, no pool row is kept in the face and none is in another module, and no kind outside 2, 3, 10, 11 gains a
+  module from this plan: `test_g_poolEntriesRunInO` in `test/modules/Groups.t.sol`, against a per-kind table in the
+  test that each entry task extends with its rows (`poolExclude` and `poolAssocRoots` on kinds 10 and 11 only);
+  (2) **the face only forwards:** each pool selector called on the face reaches `<Kind>O` and no other module, and
+  the face returns the module's bytes: `test_g_everyStubForwardsToItsModule`, which walks `kindModuleNames`, so the
+  four new modules are covered once listed; (3) **no direct call:** every entry of `<Kind>O` called on the module
+  itself reverts `NotDelegated()`: `test_m_directCallRefused`; (4) **the module is the kind's:**
+  `test_m_constructorChecksEveryModule` (a release with a missing or foreign O is refused) and
+  `test_m_layoutEqualsTheKind` (O's storage layout is its kind's); (5) **O is last in `modules()`** (group ids in
+  order, 13 after R's 12) and **pinned in the env after the libraries** with its code hash, its link references
+  (`ZetherPoolLib`, and `PoseidonBls` through it) inside the closure: `test_envLibsEqualLinkClosure` and
+  `test_linkClosureWithRegulatedLib` in `test/v2/LinkClosure.t.sol`, `test_moduleOpcodes` over O;
+  (6) **the generator is the source:** `python3 script/modules/gen_faces.py --check` green, no generated file edited
+  by hand; (7) **the size gate reads O as a module:** G-size lists each `<Kind>O` under the module lines (the form
+  comes from `KindModules.sol`'s list). A count one of these tests pins moves old → new in the commit. The
+  differentials of `test/modules/Diff*.t.sol` keep every existing row as it is: a pool row has no pre-split body, so
+  where a differential would walk it, it is left out by its group, with that reason, and no existing comparison is
+  weakened.
 - [ ] **Step 2: Run** G-zpool. Expected red: a compile error, `poolOn` is not a member of `IZetherToken`.
 - [ ] **Step 3: Implement.** The token reads `probeGas()` by an ordinary call and calls the probe only with that gas
   present, forwarding all (PWR-2).
 - [ ] **Step 4: Run** G-zpool, G-kinds (the four kinds' bytecode moves: their pins in every directory G-kinds
   computes and in the set-sensitive list old → new in this commit; no existing creation turns a pool on,
-  controller call 12), G-size, `test/v2/LinkClosure.t.sol` green with the two libraries.
+  controller call 12), G-size (the four faces' rows old → new with this ruling as the reason; each `<Kind>O` under
+  the module lines, a baseline row for it only where the gate asks for one, form `module`; **a face or an O module
+  over a line: the numbers go to the owner, no other lever is tried**), `test/v2/LinkClosure.t.sol` green with the
+  two libraries and the four O modules, `test/modules/**` green at the default set and through `at-set.sh others
+  modules`.
 - [ ] **Step 5: Mutants** (`ZPL2_TASK=14`): `init-default-on-regulated` killed by `test_default_kinds10_11_off`;
   `init-probe-false-on-failed-call` (the public-wraps spec's M33 class) killed by
   `test_probeStarvedOrFailing_ProbeGasLow_bothModes`; `init-custom-probe-false-as-off` killed by
   `test_custom_probeFalse_VerifierUnsupported`; `init-skip-key-check-on-default` killed by
   `test_defaultBuildsAsCustom`; `init-chain-derived-plain-kind`, `init-chain-derived-lineage-accepted` and
   `init-denominations-nine`, each killed by its `test_custom_refusal_<case>`; `init-shared-env-five` (`Catalogue`'s
-  env given the fifth dependency) killed by `test_sharedZetherEnvHasFourDeps_poolOff`.
+  env given the fifth dependency) killed by `test_sharedZetherEnvHasFourDeps_poolOff`; `grp-pool-row-in-z` (one pool
+  row's group set to `Z` in `entries.json`, the files regenerated) killed by `test_g_poolEntriesRunInO`;
+  `o-entry-not-delegated-only` (the `onlyDelegated` guard dropped from one entry of a generated `<Kind>O`) killed by
+  `test_m_directCallRefused` and by `gen_faces.py --check`.
 - [ ] **Step 6: Commit** `zether-pool L2 T14: zetherPool creation checks, resolution, poolOn`, every moved pin old →
   new. **This commit fixes the interface the public-wraps plan's Task B1 (Zether half) reads.**
 
@@ -742,7 +796,8 @@ creation half.
 ## Part E — entries
 
 Every entry task: the entry is declared in `IZetherPool` and on the faces of the kinds the spec names for it,
-through `entries.json` (group `K`) / `gen_faces.py`: **`poolExclude` and `poolAssocRoots` on the faces of kinds 10
+through `entries.json` (group `O`, controller call 10) / `gen_faces.py`: **`poolExclude` and `poolAssocRoots` on the
+faces of kinds 10
 and 11 only** (ZAP-25: `CHAIN_DERIVED`, kinds 10 / 11; a plain kind has no bit 5, so the entry would be dead
 there), every other entry and view, `mtxPoolSetAspRoot` included (ZAP-26: `NAMED_ASP` is open to every kind), on
 the four faces (Codex B-17). It is `nonReentrant`, runs the common checks first (`PoolDisabled`, `Expired`, a withdraw's
@@ -752,7 +807,12 @@ from state. **In the same commit** (controller call 11, "Gate recipes"): its `se
 class with the node rows the equality tests read, and every pin of an existing suite its bytecode moves, old → new.
 **Its Step 4 is always** G-zpool, G-kinds, G-size and, where it added an audit row, G-node-eq. **Its Step 2's red**,
 unless the task names another, is a compile error: the entry or view is not a member of `IZetherPool`. A face or
-module over its line: stop for the owner. A killer named in a Step 5 is the Step 1 row of that content, written
+module over its line: stop for the owner; for a face or an O module the numbers go to the owner and no other lever
+is tried (controller call 10). **Module O in every entry task:** `gen_faces.py` writes the face's declared forwarder
+and the `onlyDelegated` entry of the kind's `<Kind>O`, and "the faces" in a task's **Files** means both. The task
+adds its rows to `test_g_poolEntriesRunInO`'s table (Task 14, Step 1b). Each state-writing entry has, in its own
+test file, one test of the kind of `test_p_twoCallsAfterAForwardedEntry` (`test/modules/Paths.t.sol`): a second call
+into the token in the same transaction, after the entry returned or reverted, is not refused by the guard. A killer named in a Step 5 is the Step 1 row of that content, written
 under that name.
 
 ### Task 15: Delivery records and their hash (ZAP-11, ZAP-55 contract side)
@@ -988,8 +1048,10 @@ both withdraws under `NAMED_ASP`; event `PoolAspRoot`; errors `PoolFieldForMode`
 
 ### Task 24: `CHAIN_DERIVED`: admission and `poolExclude` (ZAP-25, ZAP-12, ZAP-45, ZAP-46)
 
-**Files:** Modify `ZetherPoolLib.sol`, `IZetherPool.sol`, `entries.json` (rows for kinds 10 and 11 only: the faces
-under `src/regulated/*Zether*`; no `poolExclude` or `poolAssocRoots` row for kinds 2 / 3; `poolDeposits` for the
+**Files:** Modify `ZetherPoolLib.sol`, `IZetherPool.sol`, `entries.json` (rows for kinds 10 and 11 only, group `O`:
+the faces under `src/regulated/*Zether*` and their modules `NormalZetherRegulatedTokenO` and
+`WrappedZetherRegulatedTokenO`; no `poolExclude` or `poolAssocRoots` row for kinds 2 / 3, so `NormalZetherTokenO`
+and `WrappedZetherTokenO` hold neither, which `test_g_poolEntriesRunInO`'s table pins; `poolDeposits` for the
 four kinds); Test `test/zether/pool/PoolExclude.t.sol`
 
 **Interfaces:** Consumes (L0): the association-path proof rows and Task 4's `_assocInsert` / `_assocZero`. Produces:
@@ -1064,7 +1126,10 @@ cCp)` and its `keyEpoch`; `spendCount`; `poolDeposits` is Task 24's), every othe
   table in the test: every entry and view of §5 and ZAP-66 with the kinds that carry it, both ways, so a selector on
   a face the table does not name fails too); `test_plainFaces_haveNoPoolExclude` (kinds 2 and 3: neither
   `poolExclude` nor `poolAssocRoots` in the ABI, and a call to either selector reverts as an undeclared one);
-  `test_noFallbackReachesPool` (an undeclared selector reverts);
+  `test_noFallbackReachesPool` (an undeclared selector reverts on the face, and on each `<Kind>O` called directly);
+  `test_g_poolEntriesRunInO` over the complete row set (per kind, the pool selectors of the face's ABI equal the
+  entries of its `<Kind>O`, both ways; no pool selector in another module of the kind; the count read from the
+  per-kind table, not written as a number);
   `test_pagesInOrder` after a mixed history; `test_pageBound` (`n = 100` served; `n = 101`: `PageTooLarge(101)`, answer 7);
   `test_recoveryNeedsNoKeyedRead` (a reader rebuilds every deposit, spend, memo, credit and link from the pages
   alone); `test_noPoolSelectorOnAllowLists` (`mtxSelectors()` and `_uaAllowed` unchanged from the pre-pool release,
@@ -1149,12 +1214,14 @@ release of kinds 2, 3, 10 and 11 with `PoseidonBls`, `ZetherPoolLib`, the key li
 the fifth env dependency; the new transfer verifier and `ZetherLib` release.
 
 - [ ] **Step 1: tests:** the deploy refuses a key library whose digest is not the release's (`PoolKeyDigest`, a
-  whole test-key set caught by the script's release pins); every library's `LinkClosure` pin; the deploy's fit check
+  whole test-key set caught by the script's release pins); every library's `LinkClosure` pin, and each kind's O module in its release (deployed with the kind's other modules,
+pinned in the env after the libraries, last in `modules()`, its own deploy under the release gas check every module
+takes); the deploy's fit check
   (the token's creation and the largest entry against the chain's limits by regular ≤ 2^24 and regular + state ≤
   block; it reads the rows of `sdk_gas/` by name and is tested here against a fixture table, one row that fits
   and one that does not, since the measured rows are Task 32's, which runs after; Codex B-21; a release that does
   not fit is refused by name before sending); every deployed
-  contract and library in the Blockscout-verify list; `mtxSelectors()` and `_uaAllowed` of the deployed release
+  contract, body module (the four `<Kind>O` with the others) and library in the Blockscout-verify list; `mtxSelectors()` and `_uaAllowed` of the deployed release
   equal to the pre-pool lists.
 - [ ] **Steps 2–4:** red, implement, green; the anvil deploy e2e (`cd scaas-node && ../scripts/capped cargo test
   --test e2e -- --ignored`) and `ZetherE2E.s.sol` extended with one hidden deposit, one withdraw and one ragequit on
@@ -1208,7 +1275,9 @@ token); Modify `clients/scaas-sdk/gas/inputs.json`, regenerate
 ### Task 33: Component docs and status tags
 
 **Files:** `docs/contracts/zether.md` (a pool section, BUILT only where code and tests exist; CTR-ZTH-06, -20, -26,
--34, -45, -46, -47 and §7's header table as overview §2 lists), `docs/contracts/token-wrappers.md` (CTR-TOK-25's
+-34, -45, -46, -47 and §7's header table as overview §2 lists), `docs/contracts/token-wrappers.md` (CTR-TOK-30's
+group table gains the row **O**, id 13: the pool's entries and views on kinds 2, 3, 10, 11, links `ZetherPoolLib`
+and `PoseidonBls`, with the letter in the list of letters above the table; CTR-TOK-25's
 Zether rows, CTR-TOK-29's bound if Task 13 left a line), `docs/node/job-api.md` (the env bound, checked again;
 review B-9), `docs/decisions.md` (an entry for each changed rule and for each controller call the owner confirmed),
 the spec files' status lines, `TODO.md` with the next commit. `docs/contracts/accounts.md` (ZAP-54) is Part S's.
