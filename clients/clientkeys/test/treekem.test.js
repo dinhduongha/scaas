@@ -1127,6 +1127,29 @@ test("tree-secrets/: every file read once, each the table's row as written (ARCH
   for (const [f, doc] of files) assert.equal(jsonStringify(doc, null, 2) + "\n", readFileSync(join(TS, f), "utf8"), f);
 });
 
+test("tree-secrets/: the writer refuses a bad table before the old files go (review X-8)", () => {
+  const tmp = mkdtempSync(join(tmpdir(), "tree-secrets-w-"));
+  try {
+    writeFileSync(join(tmp, "fixtures.json"), "old");
+    const put = (f, doc) => {
+      mkdirSync(join(tmp, f, ".."), { recursive: true });
+      writeFileSync(join(tmp, f), JSON.stringify(doc));
+    };
+    const twice = { x: 1, scenarios: [{ name: "a" }, { name: "A" }], lies: [] };
+    assert.throws(() => ts.replace(tmp, twice, put), /slug "a" empty or twice/);
+    assert.equal(readFileSync(join(tmp, "fixtures.json"), "utf8"), "old");
+    ts.replace(tmp, { x: 1, scenarios: [{ name: "a" }], lies: [] }, put); // the control
+    assert.deepEqual(readdirSync(tmp, { recursive: true }).sort(), [
+      "fixtures.json",
+      "lies",
+      "scenarios",
+      "scenarios/00-a.json",
+    ]);
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
 test("tree-secrets/: a gap, a duplicate number, a renamed row and a twice-used slug are refused", () => {
   assert.equal(ts.slug("A (§14) b--C"), "a-14-b-c");
   const tmp = mkdtempSync(join(tmpdir(), "tree-secrets-"));

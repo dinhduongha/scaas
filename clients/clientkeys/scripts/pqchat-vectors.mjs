@@ -1964,8 +1964,7 @@ write("tree.json", {
     lies,
     pathless,
   };
-  rmSync(join(OUT, TS), { recursive: true, force: true });
-  for (const [f, doc] of ts.split(table)) write(`${TS}/${f}`, doc);
+  ts.replace(join(OUT, TS), table, (f, doc) => write(`${TS}/${f}`, doc));
 }
 console.log(
   `pqchat vectors: records, keys (${wrapRows.length} wraps), messages, topics, cards, tree, tree-secrets -> ${OUT}`,

@@ -5,7 +5,7 @@
 // file-name order, a file whose name is not its index and its row's slug refused (a gap, a duplicate number, a renamed
 // row). The Rust readers include clients/ua-rs/tests/support/tree_secrets.rs, forge PqChatTreeCommit.t.sol's
 // _treeSecrets(): the same slug and the same refusals.
-import { readdirSync, readFileSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { jsonParse } from "../src/bytes.js";
 
@@ -46,6 +46,15 @@ export const split = (table) => {
     });
   }
   return out;
+};
+
+/** The directory `dir` replaced by the table's files, each written by `put(path, doc)`: the table is split first, so a
+ *  refused table leaves the old files as they were (review X-8). */
+export const replace = (dir, table, put) => {
+  const files = split(table);
+  rmSync(dir, { recursive: true, force: true });
+  for (const [part] of PARTS) mkdirSync(join(dir, part), { recursive: true });
+  for (const [f, doc] of files) put(f, doc);
 };
 
 /** The table read back from its directory, in the table's key order (the row lists before pathless). */
