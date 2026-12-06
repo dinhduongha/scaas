@@ -1429,6 +1429,15 @@ impl<C: ZCurve> MultiTransferStatement<C> {
                 "pool deposit: one leg, direct, binding = statementDigest",
             ));
         }
+        // ZAP-15 (2) `PoolSinkKey`: the one leg's key is this token's H_pool (review Z-6)
+        if self.pool
+            && encode_point::<C>(&self.legs[0].y_t)
+                != crate::pool::h_pool_bytes(&h.chain_uid, &h.token)
+        {
+            return Err(ZError::BadStatement(
+                "pool deposit: the leg's key is not the token's H_pool",
+            ));
+        }
         if h.beneficiary == [0u8; 32] && !h.fee.is_multiple_of(self.legs.len() as u64) {
             return Err(ZError::BadStatement(
                 "fee without beneficiary is not M · decoyFee",
@@ -1846,7 +1855,8 @@ pub fn prove_transfer_multi_ua<C: ZCurve, R: RngCore + CryptoRng>(
 }
 
 /// The pool deposit's transfer (overview §2, ZAP-15 (7)): the multi-transfer relation under the pool opTag of `mode`,
-/// one leg of `v` to the sink key `h_pool` ([`crate::pool::h_pool`]; no UA, no registry lookup), `bindingTag =
+/// one leg of `v` to the sink key `h_pool` ([`crate::pool::h_pool`] of the header's `chainUid` and token, another key
+/// refused: ZAP-15 (2); no UA, no registry lookup), `bindingTag =
 /// ZTX_V1_DIRECT` with `envelopeBinding = statement_digest` (the deposit's signed statement digest, never 0), no decoy
 /// fee (`minDecoyFee` does not apply), and on commit-reveal the memo's `toUA_1 = 0`. `header.fee` is the txFee.
 #[allow(clippy::too_many_arguments)]
@@ -2329,5 +2339,62 @@ mod tests {
             &mut rng,
         );
         assert!(matches!(zero, Err(ZError::BadStatement(_))));
+    }
+
+    /// Review Z-6 (ZAP-15 (2) `PoolSinkKey`): the pool deposit's one leg must be this token's `H_pool`; another
+    /// token's sink, or any other key, is refused by the builder (before the amount is encrypted to it) and by the
+    /// statement check; the token's own sink is accepted.
+    #[test]
+    fn pool_sink_is_the_tokens() {
+        type C = Bls12381;
+        let gens = Gens::<C>::new();
+        let key = ZetherKey::<C>::conf(&[7u8; 64], 60, 0).unwrap();
+        let acc = encrypt(&key.y, 1_000_000, &Fr::<C>::from(987_654_321u64)).unwrap();
+        let (uid, token) = ([0x24u8; 32], [0x11u8; 20]);
+        let header = Header {
+            chain_id: 31337,
+            chain_uid: uid,
+            token,
+            binding: Binding::Direct,
+            send_counter: 3,
+            acc_seq: 5,
+            fee: 0,
+            beneficiary: [0; 32],
+            amount: 0,
+            recipient: [0; 32],
+            salt: [0; 16],
+            memo_hash: [0; 32],
+            valid_until_block: 1_000,
+        };
+        let mut rng = ChaCha20Rng::seed_from_u64(43);
+        let mut deposit = |sink: G<C>| {
+            prove_pool_deposit(
+                &gens,
+                &key,
+                header.clone(),
+                TransferMode::Bundle,
+                sink,
+                250_000,
+                G::<C>::zero(),
+                acc,
+                1_000_000,
+                [0x5d; 32],
+                &mut rng,
+            )
+        };
+        let (st, _, _) = deposit(h_pool(&uid, &token)).unwrap();
+        for (name, sink) in [
+            ("another token's sink", h_pool(&uid, &[0x12; 20])),
+            ("another chain's sink", h_pool(&[0x25; 32], &token)),
+            ("an account key", key.y),
+        ] {
+            assert!(
+                matches!(deposit(sink), Err(ZError::BadStatement(_))),
+                "{name} accepted"
+            );
+            let mut bad = st.clone();
+            bad.legs[0].y_t = sink;
+            assert!(bad.validate().is_err(), "{name} passed the statement check");
+        }
     }
 }
