@@ -1,4 +1,6 @@
-# rvv mutants at commit 7cebab224 (name | outcome | test)
+# rvv mutants at commit a176e4762 (name | outcome | test)
 rvv-merged-any-type | killed | python3 -I pqz-core/params/sets/test_gen_set.py V-8
 rvv-selftest-preimage-unchecked | killed | python3 -I pqz-core/params/sets/gen_set.py --all --check
-2 mutants, 2 killed, 0 survived (0 killed elsewhere), 0 not loaded
+rvv-js-last-idx-unread | killed | node --test test/pqz-pool.test.js
+rvv-js-first-invalid-unread | killed | node --test test/pqz-pool.test.js
+4 mutants, 4 killed, 0 survived (0 killed elsewhere), 0 not loaded
