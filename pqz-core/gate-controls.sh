@@ -73,17 +73,26 @@ ctl 1 "ffi/run.sh, the bench fails (part ffi/bench)" CTL_CARGO_FAIL=run sh $F ct
 # honest input file
 B=build/fuzz-ctl
 mkdir -p $B
-printf '#!/bin/sh\n[ "${CTL_FINDING:-0}" = 1 ] && echo "pqz-fuzz FINDING (precompile): control" >&2\nexit ${CTL_FUZZ_RC:-0}\n' >$B/precompile
-chmod +x $B/precompile
+# the same stub under every target name that run.sh takes (pqz-pool L1 Task 25: pool_op8 ... pool_op14)
+POOL_TARGETS="pool_op8 pool_op9 pool_op10 pool_op11 pool_op12 pool_op13 pool_op14"
+for t in precompile $POOL_TARGETS; do
+    printf '#!/bin/sh\n[ "${CTL_FINDING:-0}" = 1 ] && echo "pqz-fuzz FINDING (%s): control" >&2\nexit ${CTL_FUZZ_RC:-0}\n' "$t" >$B/$t
+    chmod +x $B/$t
+done
 cat >"$T/bin/python3" <<EOF
 #!/bin/sh
-case "\$*" in *seeds.py*) : > "$(pwd)/$B/honest.bin"; exit 0 ;; esac
+case "\$*" in *seeds.py*) : > "$(pwd)/$B/honest.bin"; : > "$(pwd)/$B/pool_honest.bin"; exit 0 ;; esac
 exec $(command -v python3) "\$@"
 EOF
 chmod +x "$T/bin/python3"
 ctl 0 "fuzz/run.sh, a clean run" sh ${CTL_FUZZ:-fuzz/run.sh} precompile 1 ctl
 ctl 1 "fuzz/run.sh, the fuzz binary exits 77" CTL_FUZZ_RC=77 sh ${CTL_FUZZ:-fuzz/run.sh} precompile 1 ctl
 ctl 1 "fuzz/run.sh, a pqz-fuzz FINDING line" CTL_FINDING=1 sh ${CTL_FUZZ:-fuzz/run.sh} precompile 1 ctl
+for t in $POOL_TARGETS; do
+    ctl 0 "fuzz/run.sh $t, a clean run" sh ${CTL_FUZZ:-fuzz/run.sh} $t 1 ctl
+    ctl 1 "fuzz/run.sh $t, a pqz-fuzz FINDING line" CTL_FINDING=1 sh ${CTL_FUZZ:-fuzz/run.sh} $t 1 ctl
+    ctl 1 "fuzz/run.sh $t, the fuzz binary exits 77" CTL_FUZZ_RC=77 sh ${CTL_FUZZ:-fuzz/run.sh} $t 1 ctl
+done
 # pqz_kat.py: another writer's file passes as such, an unknown file still fails
 V=../smartcontracts/vectors/pqz
 echo '{}' >"$T/verdict.json"

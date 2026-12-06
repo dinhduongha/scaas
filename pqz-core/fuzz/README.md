@@ -111,7 +111,7 @@ start of every run. It is light: it uses `pqz_kat.py`'s helpers, and the fuzz pr
     is never built;
   - the op 7 disclosures of both ids (R0 review fix: `statement_transfer_multi.json` `disclosures`);
   - at `n2048-kmax1024` only, the files of `regress/valid/`.
-- **The `precompile` seeds:** those inputs, plus `06 00000000` and every row of the set's `negative.json` `rows`. No
+- **The `precompile` seeds:** those inputs, plus `06 00000000`, `0d 00000000` and every row of the set's `negative.json` `rows`. No
   split transfer (`PQZL_SPLIT_ID`, which the precompile never serves).
 - **Target `offchain`** (three-key spec K3-4; UNAUDITED): raw bytes into `pqz_offchain::verify_offchain` (the off-chain
   verifier's entry, `ffi/offchain`) twice; oracle: no panic, no node fault, the same result twice, `true` exactly for
@@ -119,6 +119,15 @@ start of every run. It is light: it uses `pqz_kat.py`'s helpers, and the fuzz pr
   own `proof_pqzl_split.json` rows (2 at every set; the init checks each is valid off-chain and refused by the
   precompile); its seeds: the honest inputs, the honest split inputs and `negative.json`'s `split_rows`.
   `run.sh offchain <seconds>`.
+- **Targets `pool_op8` … `pool_op14`** (pqz-pool L1 Task 25, PQP-50 / PQP-51; UNAUDITED): one per pool op,
+  `targets/pool_op<op>.c` (shared body `targets/pool_op.h`) fixes the op byte and feeds `u8(op) ‖ data` into the
+  precompile entry twice; the `precompile` oracle checks it. The pool's honest inputs (`<build>/pool_honest.bin`): every
+  stored positive of `smartcontracts/vectors/pqz-pool/<set>/stmts.json` (38 at `n2304-kmax4096`; none at a set without
+  a pool, which the init checks against `HAS_POOL`), each checked valid through the precompile and off-chain at init;
+  op 13 answers `pqz_ffi::selftest::pool_digest()` for exactly `0d 00000000` and `…00` for every other input (the
+  oracle's `expect`, test `op13_expectation_exact`). Seeds (without the op byte): the op's positives, its `forced.json`
+  rows and the `negatives.json` rows whose rebuilt input (its `inputBytes` / `inputSha3` checked) has that op byte;
+  `pool_op13`: `00000000` and two neighbours. `run.sh pool_op<op> <seconds>`.
 
 `regress/valid/` holds valid inputs from outside the vectors, which the oracle must know as honest. Today it holds one
 file, `fixture-disclose-receiver-rnd33`:

@@ -9,8 +9,9 @@
 //! - the C ABI never returns status 3 (input-caused panic) or 4 (node fault); status 1 (revert) only above
 //!   `MAX_INPUT`;
 //! - the same input twice gives the same status and output;
-//! - the verdict: `…01` exactly for the unmodified honest inputs, the self-test hash for `06 00000000`, `…00` for
-//!   everything else (a modified input that verifies is a wrong accept or a malleable encoding);
+//! - the verdict: `…01` exactly for the unmodified honest inputs (the pool's stored positives among them), the
+//!   self-test hash for `06 00000000`, the pool self-test digest for `0d 00000000` (and for no other input; pqz-pool
+//!   L1 Task 25), `…00` for everything else (a modified input that verifies is a wrong accept or a malleable encoding);
 //! - mode `pqzl-diff`: every input that decodes as PQZL gets the C core's specialised verdict = the precompile's (the
 //!   Rust core's); every `pqz_test_mutate` (mutate mode 1, codec 4) gives the same bytes from both cores (decoded,
 //!   changed, re-encoded); the C arena's high-water mark stays ≤ `ARENA_BOUND` = `ARENA_SMALL` / 1.5 = 341 MiB (the
@@ -47,6 +48,12 @@ static HONEST: OnceLock<Vec<Honest>> = OnceLock::new();
 /// target `offchain`: the honest split inputs (PQZL_SPLIT_ID, proof_pqzl_split.json; `$PQZ_FUZZ_SPLIT` from seeds.py)
 static SPLIT: OnceLock<Vec<Vec<u8>>> = OnceLock::new();
 static SELFTEST: OnceLock<Word> = OnceLock::new();
+/// the pool's honest inputs (every stored positive of smartcontracts/vectors/pqz-pool/<set>/stmts.json;
+/// `$PQZ_FUZZ_POOL` from seeds.py; empty at a set without a pool), kept apart from `HONEST` (whose indices the mutate and
+/// codec targets use)
+static POOL_HONEST: OnceLock<Vec<Vec<u8>>> = OnceLock::new();
+/// op 13's answer (PQP-51): `pqz_ffi::selftest::pool_digest()`, the zero word at a set without a pool
+static POOL_DIGEST: OnceLock<Word> = OnceLock::new();
 static TARGET: OnceLock<String> = OnceLock::new();
 #[cfg(feature = "pqzl-diff")]
 static PEAK: AtomicUsize = AtomicUsize::new(0);
@@ -76,6 +83,41 @@ fn die(msg: &str) -> ! {
 
 fn honest() -> &'static [Honest] {
     HONEST.get().unwrap_or_else(|| die("not initialised"))
+}
+
+/// whether `inp` is an unmodified honest input: one of `HONEST` or of `POOL_HONEST`
+fn is_honest(inp: &[u8]) -> bool {
+    honest().iter().any(|h| h.input == inp)
+        || POOL_HONEST
+            .get()
+            .is_some_and(|p| p.iter().any(|x| x == inp))
+}
+
+/// the precompile's expected answer on `inp` (module doc): op 6's hash for exactly `06 00000000`, op 13's digest for
+/// exactly `0d 00000000`, `…01` for an honest input, `…00` otherwise
+fn expect(inp: &[u8]) -> Word {
+    if inp == [6, 0, 0, 0, 0] {
+        *SELFTEST.get().unwrap()
+    } else if inp == [13, 0, 0, 0, 0] {
+        *POOL_DIGEST.get().unwrap()
+    } else if is_honest(inp) {
+        VALID
+    } else {
+        INVALID
+    }
+}
+
+/// the `be32(len) ‖ input` records of a seeds.py file
+fn records(path: &str) -> Vec<Vec<u8>> {
+    let mut b =
+        &std::fs::read(path).unwrap_or_else(|e| die(&format!("{path}: {e} (run seeds.py)")))[..];
+    let mut v = Vec::new();
+    while b.len() >= 4 {
+        let n = u32::from_be_bytes(b[..4].try_into().unwrap()) as usize;
+        v.push(b[4..4 + n].to_vec());
+        b = &b[4 + n..];
+    }
+    v
 }
 
 fn record(input: Vec<u8>) -> Honest {
@@ -167,13 +209,7 @@ fn check(inp: &[u8], a: (i32, Word), b: (i32, Word)) -> bool {
         PQZ_FFI_OK if !over => {}
         rc => die(&format!("status {rc} (input {} B)", inp.len())),
     }
-    let expect = if inp == [6, 0, 0, 0, 0] {
-        *SELFTEST.get().unwrap()
-    } else if honest().iter().any(|h| h.input == inp) {
-        VALID
-    } else {
-        INVALID
-    };
+    let expect = expect(inp);
     if a.1 != expect {
         die(&format!(
             "verdict {} for an input that should give {} ({} B)",
@@ -302,6 +338,27 @@ pub unsafe extern "C" fn pqz_fuzz_init(target: *const std::ffi::c_char) {
         die("self-test status");
     }
     SELFTEST.set(st.1).ok();
+    // the pool (pqz-pool L1 Task 25): op 13's digest from the library's own computation, its honest inputs valid
+    let pd = pqz_ffi::selftest::pool_digest().unwrap_or_else(|_| die("pool self-test: node fault"));
+    if call(&[13, 0, 0, 0, 0]) != (PQZ_FFI_OK, pd) {
+        die("op 13 does not answer the pool self-test digest");
+    }
+    POOL_DIGEST.set(pd).ok();
+    let path = std::env::var("PQZ_FUZZ_POOL").unwrap_or_else(|_| "pool_honest.bin".into());
+    let pool = records(&path);
+    if pool.is_empty() == pqz_ffi::stmt::pool::HAS_POOL {
+        die(&format!(
+            "{path}: {} pool inputs at a set with{} a pool",
+            pool.len(),
+            if pool.is_empty() { "" } else { "out" }
+        ));
+    }
+    for x in &pool {
+        if call(x) != (PQZ_FFI_OK, VALID) || pqz_offchain::verify_offchain(x) != Ok(true) {
+            die("honest pool input not valid");
+        }
+    }
+    POOL_HONEST.set(pool).ok();
     for h in honest() {
         if call(&h.input) != (PQZ_FFI_OK, VALID) {
             die(&format!(
@@ -328,10 +385,13 @@ pub unsafe extern "C" fn pqz_fuzz_init(target: *const std::ffi::c_char) {
     #[cfg(not(feature = "pqzl-diff"))]
     let mode = "PQZL core: Rust";
     eprintln!(
-        "pqz-fuzz init ({target}): {} honest inputs valid, {} split inputs, self-test {}, {mode}",
+        "pqz-fuzz init ({target}): {} honest inputs valid, {} pool inputs valid, {} split inputs, self-test {}, pool \
+         self-test {}, {mode}",
         honest().len(),
+        POOL_HONEST.get().map_or(0, |p| p.len()),
         SPLIT.get().map_or(0, |s| s.len()),
-        hex(&st.1)
+        hex(&st.1),
+        hex(&pd)
     );
     atexit(summary);
 }
@@ -381,7 +441,7 @@ pub unsafe extern "C" fn pqz_fuzz_offchain(data: *const u8, len: usize) {
     }
     let v = a.unwrap_or_else(|_| die("offchain: node fault"));
     let split = SPLIT.get().is_some_and(|s| s.iter().any(|x| x == inp));
-    let expect = split || honest().iter().any(|h| h.input == inp);
+    let expect = split || is_honest(inp);
     if v != expect {
         die(&format!(
             "offchain verdict {v} for an input that should give {expect} ({} B)",
@@ -635,4 +695,41 @@ pub unsafe extern "C" fn pqz_fuzz_codec(data: *const u8, len: usize) {
         MULTI.fetch_add((if codec == 4 { hl.op } else { h.op } == 7) as u64, Relaxed);
     }
     arena_check();
+}
+
+/// pqz-pool L1 Task 25: the oracle's expectation on op 13 is the digest for exactly `0d 00000000` and nothing wider; a
+/// wrong digest there is still a finding (`check` dies when the answer differs from `expect`)
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn op13_expectation_exact() {
+        HONEST.set(Vec::new()).ok();
+        SELFTEST.set([6; 32]).ok();
+        let d = [0xd1; 32];
+        POOL_DIGEST.set(d).ok();
+        assert_eq!(expect(&[13, 0, 0, 0, 0]), d);
+        let mut wrong = d;
+        wrong[31] ^= 1;
+        assert_ne!(
+            expect(&[13, 0, 0, 0, 0]),
+            wrong,
+            "a wrong digest is flagged"
+        );
+        assert_ne!(
+            expect(&[13, 0, 0, 0, 0]),
+            INVALID,
+            "…00 for the exact input is flagged"
+        );
+        for x in [
+            &[13, 0, 0, 0, 0, 0][..],
+            &[13, 0, 0, 0, 1],
+            &[13, 0, 0, 0],
+            &[6, 0, 0, 0, 0, 13],
+        ] {
+            assert_eq!(expect(x), INVALID, "{x:?}");
+        }
+        assert_eq!(expect(&[6, 0, 0, 0, 0]), [6; 32]);
+    }
 }

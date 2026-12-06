@@ -1,6 +1,7 @@
 #!/bin/sh
 # One fuzz campaign (P6e plan Task 10, D12), under scripts/capped, after build.sh:
-#   scripts/capped pqz-core/fuzz/run.sh <target> <seconds> [label]       (target: precompile | mutate | codec | offchain)
+#   scripts/capped pqz-core/fuzz/run.sh <target> <seconds> [label]
+#     (target: precompile | mutate | codec | offchain | pool_op8 … pool_op14, one per pool op: pqz-pool L1 Task 25)
 #   PQZ_FUZZ_MODE=pqzl-diff ...: the mode's binaries (build.sh with the same variable): Rust core = C core
 # Fuzzes pqz-core/build/fuzz/<target> on a work corpus plus the committed corpus/<target>/, the regression inputs
 # regress/<target>/ and the run-time seeds (seeds.py, from the frozen vectors smartcontracts/vectors/pqz/), then
@@ -34,17 +35,17 @@ MI=$(python3 -I -c "import json, sys; print(json.load(open(sys.argv[1]))['max_in
     echo "fuzz/run.sh: no max_input in set.json of $PQZ_SET" >&2
     exit 2
 } # 8c2 re-review N1
-case $T in precompile | offchain) ML=$((MI + 4096)) ;; *) ML=512 ;; esac
+case $T in precompile | offchain | pool_op*) ML=$((MI + 4096)) ;; *) ML=512 ;; esac
 # memory: the C core's arenas (mode pqzl-diff: ARENA_SMALL 512 MiB; the C generic verifier's ARENA_BIG = 1 GiB is one
 # malloc of exactly 1024 MiB, which -malloc_limit_mb=1024 reported as an OOM in P6-ANON S5); scripts/capped caps at 4 GB
 LIM="-rss_limit_mb=3072 -malloc_limit_mb=1536"
-export PQZ_FUZZ_HONEST=$B/honest.bin PQZ_FUZZ_SPLIT=$B/honest_split.bin ASAN_OPTIONS=detect_leaks=0 UBSAN_OPTIONS=print_stacktrace=1
+export PQZ_FUZZ_HONEST=$B/honest.bin PQZ_FUZZ_SPLIT=$B/honest_split.bin PQZ_FUZZ_POOL=$B/pool_honest.bin ASAN_OPTIONS=detect_leaks=0 UBSAN_OPTIONS=print_stacktrace=1
 python3 -I seeds.py "$B" >"$LOG" 2>&1 || {
     cat "$LOG"
     exit 1
 }
 # a work corpus from other honest inputs holds valid proofs the oracle does not know (a false "wrong accept"): drop it
-H=$(sha256sum "$B/honest.bin" | cut -c1-64)
+H=$(cat "$B/honest.bin" "$B/pool_honest.bin" | sha256sum | cut -c1-64)
 [ "$(cat "$W.honest" 2>/dev/null)" = "$H" ] || { rm -rf "$W" && mkdir -p "$W" && echo "$H" >"$W.honest"; }
 {
     echo "# fuzz $T (binary $X), $S s, $(date -Is), commit $(git rev-parse --short HEAD), $(clang-18 --version | head -1), $(rustc --version)"
