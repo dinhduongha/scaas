@@ -177,7 +177,8 @@ without the owner's word.**
 
 - **G-evm** (a contract change outside `src/pqz/`): every forge directory at the default set
   (`cd smartcontracts/evm && ../../scripts/capped forge test --match-path '<dir>/**'`, one directory per call), with
-  `script/factory/premove-build.sh` run first (controller call 7: the differential test fails without its build),
+  `script/factory/premove-build.sh` run first in the work tree (controller call 7: the differential test fails
+  without its build; inside a set lane `lanes.sh` runs it, so no `at-set.sh` call needs a step before it),
   then `script/pqz/at-set.sh others sensitive` and `script/pqz/at-set.sh others modules` (no outer `capped`);
   `--clean` at the round's end. Then **G-size**: `T=$(mktemp -d); forge build src --sizes --json > "$T"/sizes.json; python3
   ../../scripts/size_gate.py "$T"/sizes.json size-baseline.json`.
@@ -216,6 +217,7 @@ without the owner's word.**
 | `smartcontracts/evm/src/factory/IOpenFactory.sol` | `PublicWrapKind`, the entry, the view, four errors (PWR-3) | A3 |
 | `smartcontracts/evm/test/v2/PublicWraps*.t.sol`, `test/v2/mocks/PublicWrapStub.sol` | spec §10 factory tests 1–12 on stub releases | A2, A3 |
 | `smartcontracts/evm/test/v2/FactoryPreMove.t.sol`, `script/factory/premove-build.sh` (artifacts in the git-ignored `cache/test-fixtures/premove/`) | the differential test against the factory built from git | A1 |
+| `smartcontracts/evm/script/pqz/lanes.sh` (and `.github/workflows/ci.yml` only if a cell runs `test/v2` outside a lane) | the pre-move build inside each set lane, after the clean step | A1 |
 | `smartcontracts/evm/test/v2/layout/OpenFactory.json` | new layout pin | A1, A2 |
 | `smartcontracts/evm/test/v2/mocks/PricedPqzStandIn.sol` | this plan's priced PQZ stand-in of spec §10 for the stub tests (not `RowBurner`; ops 6 and 13 only) | A3 |
 | `smartcontracts/evm/test/pqz/pool/PqzPoolPrecompile.sol` | the PQZ pool's forge stand-in: **PQZ L2 Task 6's file, never written here**; read from the merged commit, extended by an op 6 price if it has none | B1, B4 |
@@ -253,7 +255,11 @@ without the owner's word.**
    it. B1 (PQZ half) and B4 run on the pool's file as the merged commit has it: every gas sweep on a real kind 5
    release (test 21, 10f, the reserve's measurement) is taken under the pool's charging rule and none is carried
    over from A3's stand-in. If the pool's file prices no op 6 call, B4 adds that one setter to it on this branch
-   and sends the same hunk to `pqz-pool-l2` as a request; it changes no pool row.
+   and sends the same hunk to `pqz-pool-l2` as a request; it changes no pool row. It is the one exception to "no
+   pool file is edited here" (review R2-4), and it is tracked: at every later merge of `pqz-pool-l2` and at B7 the
+   pool's version of the file wins; if it carries the setter, this branch's hunk is dropped; if it does not, the
+   hunk is one of "this plan's own lines re-applied" (branch strategy item 4), and **the kind 5 reserves and 10f
+   are measured again on the resulting file**, a moved literal old → new with the owner's word if it rises.
 5. **The node computes PWR-4's addresses with `ua-rs`** (the node links `scaas-ua` already): A5 before A7 and A8.
 6. **SDK surface in this round:** the SDK, its bindings and the CLI. scaas-app and TUI screens follow in their own plans
    with the SDK's names; the wording check (PWR-15) runs over SDK and CLI text and over any client text in the repo.
@@ -264,8 +270,17 @@ without the owner's word.**
    in the script), with its own library, outside `forge build src` and the size gate, into
    `cache/test-fixtures/premove/` of that project root: git-ignored and inside `fs_permissions`, so the test reads
    the artifacts with `vm.readFile` / `vm.getCode`. **Fail closed:** the test fails by name when the artifacts are
-   missing or were built from another commit than the script names; nothing skips it. G-evm's recipe and CI's
-   `contract-evm` job run the script before forge, in each lane that runs `test/v2`. **Three sources are taken at
+   missing or were built from another commit than the script names; nothing skips it. **Where the build runs**
+   (review R2-1): a lane is a copy made without `cache/`, and `--clean` removes the lane's `cache` in the same
+   invocation that then runs forge, so no step before `at-set.sh` can put the artifacts there. A1 therefore adds
+   one call to `smartcontracts/evm/script/pqz/lanes.sh`, after its clean step and before forge:
+   `script/factory/premove-build.sh "$LE"`, skipped for a scope that does not reach `test/v2` (`sensitive` and
+   `modules` when their lists hold no `test/v2` path, `mutants` unless the mutant's test is the differential one).
+   The script reads the pre-move sources with `git -C <repository root> show` (a lane is not a checkout) and writes
+   into the lane's `cache/test-fixtures/premove/`. Every `contract-evm` cell of CI, G-pqz, the `--clean` runs of
+   the round's end and any later branch's set run then have the build without a workflow step; `ci.yml` is edited
+   only if a cell proves to run `test/v2` outside `at-set.sh`. Outside a lane (G-evm's default-set calls in the work
+   tree) the recipe runs the script itself. **Three sources are taken at
    the pre-move commit:** `OpenFactory.sol`, `OpenFactoryLib.sol` and `IOpenFactory.sol` (the pre-move factory must
    still implement its interface after A3 adds the entry and the view to it; the interface's later changes are
    additive); every other source is the work tree's, so a later merge of `dev` (Part S's wider `ConfidentialConfig`,
@@ -273,8 +288,12 @@ without the owner's word.**
    entries only (`createToken`, `createTokenUnregistered`, `createDex`, `createInstance`, the publish and approval
    calls): events, return data, revert data and every slot written, with **one named expected difference from A2
    on**, the `_firstVersion` slot of the kind on its first `deployTokenImplementation`; `createPublicWraps` and
-   `publicWraps` are outside it. A merge that edits one of the three files itself makes the test fail by name:
-   stop, and the controller re-anchors the commit, recorded in the merge commit.
+   `publicWraps` are outside it. **Re-anchoring** (review R2-2) is for `OpenFactory.sol` and `OpenFactoryLib.sol`
+   only, and it is detected by the test, not by which commit touched a file: the pre-move sources no longer compile
+   against the work tree, or a pre-move entry's result differs beyond the one named slot. Then stop: the controller
+   re-anchors the pre-move commit and records it in the commit that does so. An additive change of `IOpenFactory.sol`
+   (this plan's A3, a pool task's comment or new declaration) needs no re-anchor: the pre-move side keeps its own
+   copy of the interface.
 8. **Files shared with the pool builds** are edited for this plan's lines only. A hand-written one keeps both sides
    in a conflict; a generated or measured one is regenerated or re-measured after the merge (branch strategy item
    3). `IOpenFactory.sol` (Zether L2 Task 13 edits a comment; that task makes no source edit in `OpenFactory.sol`,
@@ -302,7 +321,11 @@ checks and the notice stay in the factory; the library reads no `msg.sender`; er
   control):** the new layout pin `test/v2/layout/OpenFactory.json` (`_rec` slot 8, the four maps after it) and its
   `Layout.t.sol` row, recorded on today's factory; control: two maps swapped in a scratch copy fail it. The opcode pin
   of `OpenFactoryLib` (no SELFDESTRUCT, CALLCODE, DELEGATECALL of its own); control: a planted `delegatecall` fails it.
-  The differential test (controller call 7); control: a one-field change of `TokenCreated` in the new factory fails it.
+  The differential test (controller call 7), with the `premove-build.sh "$LE"` call in `script/pqz/lanes.sh`;
+  controls: a one-field change of `TokenCreated` in the new factory fails it; with the lane's
+  `cache/test-fixtures/premove/` removed after the script ran, the test fails by name (not skipped); and
+  `script/pqz/at-set.sh --clean n2304-kmax4096 test --match-path 'test/v2/FactoryPreMove.t.sol'` is green, which
+  shows the lane builds it for itself.
 - [ ] **Step 2:** the move. Measure sizes first (G-size): record `OpenFactory` and `OpenFactoryLib` runtime.
 - [ ] **Step 3:** obligations 1 and 3 of PWR-18: every factory suite, `Create3Kat.t.sol` and the Zether and PQZ state
   vectors pass with **no expected value edited**; a direct call to a state-changing library function refused; `this`
@@ -545,7 +568,7 @@ controller call 9 the same for Zether). B1 shows that the built releases meet th
   is pool off by PQZ L2 controller call 11), Zether half on `PoolVerifierTwin` and `PoolFixture`. A row the L2
   task's own test already asserts under another name is still run here by the spec's number.
 - [ ] A row that fails is a finding against the L2 task, fixed on the pool branch and re-merged; no pool source is
-  edited on `public-wraps-build`.
+  edited on `public-wraps-build` (the stand-in's op 6 setter of controller call 4 is a test file's one tracked hunk).
 - [ ] Gates: the new test files' directories at the four sets (PQZ) and at the default set (Zether); no source
   moves, so no size gate and no pin. Mutants **M15, M32, M33, M44** applied to the pool sources through this plan's
   runner, each killed by test 21 (the L2 runners hold the same classes under their own names, e.g.
@@ -583,9 +606,11 @@ struct is Part S's seven-field `ZetherPoolConfig`, written here only as PWR-9's 
 
 - [ ] Red first: spec §10 tests 13 (kind 3; `probeGas()` as Zether L2 Task 11 pins it, on the twin), 14, 15, 16, 17,
   18 (pool row), and tests 1, **4** and 10 again on the real release. **Test 4 there** (review X-4; the bound of
-  PWR-10 lives in the release's `publicWrapConfig`, which the stub does not have): an underlying with `D − d = 28`
-  is created and one with `D − d = 29` answers empty, so the call returns `[a0, a2, 0]` and `[a0, 0, 0]` as the
-  spec's rows say and never reverts `RateInvalid`; it is M30's killing test.
+  PWR-10 lives in the release's `publicWrapConfig`, which the stub does not have): three separate rows, the array in the order `d` = 0, 2, 6. (i) `D = 2`: `[a0, a2, 0]`. (ii) `D = 0`: `[a0, 0, 0]`.
+  (iii) the pair at the bound: `D = 34` gives `[0, 0, a6]` (only `d = 6` has `D − d = 28`; `publicWrapConfig` answers
+  empty for `d` = 0 and 2), and `D = 35` (`D − d = 29` at `d = 6`) has no possible wrap, so `publicWrapConfig`
+  answers empty for all three and the call reverts `PublicWrapsComplete()`. No row reverts `RateInvalid`. Row (iii)
+  is M30's killing test: with the bound at 29 the `D = 35` call reaches `initialize` and reverts there.
 - [ ] **10f on the real release, with its outcome order** (review E-1; the stub's rule "any of three outcomes at
   any limit" is not enough here, because the pool's own probe also answers `ProbeGasLow`): over the swept limits,
   `ProbeGasLow` appears only below the lowest limit that gives `PublicWrapGasLow`; from the first limit that
@@ -733,6 +758,12 @@ X-4 (test 4 on the real releases, the bound's vector rows), X-5 (the `calldata` 
 pins B3 / B4 move), X-7 (app cores PLANNED; the `decisions.md` status lines), X-8 (references); E-1 (10f's outcome
 order on a real release, M34's positive control), E-2 (value through the pool against `rescue`), E-3 (the relay
 inner target), E-4 (no hookless first release once the hook exists).
+
+Round 2 (2026-12-06; Fable, the changed rows only; 19 of 19 round-1 rows fixed, the owner's rulings stated
+correctly; one P2 and three P3 new, no P0, no P1). Fixed in this revision: R2-1 (the pre-move build runs inside each
+set lane, by a call A1 adds to `script/pqz/lanes.sh`), R2-2 (re-anchoring limited to the two factory sources and
+detected by the test), R2-3 (test 4's three rows written apart), R2-4 (the stand-in's op 6 setter tracked through
+later merges, the kind 5 reserves measured again).
 
 ## Open points for the owner
 
