@@ -1,0 +1,4 @@
+# rxv1 mutants at commit 727bc258b (name | outcome | test)
+rx-v1-fixed-linkhash | killed | node scripts/pqz-pool-vectors.mjs --check
+rx-v1-no-tuple-offset | killed | node scripts/pqz-pool-vectors.mjs --check
+2 mutants, 2 killed, 0 survived (0 killed elsewhere), 0 not loaded
