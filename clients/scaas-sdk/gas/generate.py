@@ -8,7 +8,8 @@ whole table (default clients/scaas-sdk/gas/reference/: `table.json` the header, 
 ARCH-POS-41). A module with its own input list and measurement runs the same
 script with --inputs and --out.
 
-  generate.py [--inputs F] [--out F]            regenerate the table from the measurement file
+  generate.py [--inputs F] [--out F]            regenerate the table from the measurement file (F a .json file: one
+                                                document, a module's table; else the reference directory, split)
   generate.py --measure [--inputs F] [--out F]  first re-measure: each forge run alone, SDK_GAS_WRITE=true, via scripts/capped
   generate.py --check [--inputs F] [--out F]    the table equals what the measurement file gives (CI); exit 1 if not
 
@@ -510,6 +511,25 @@ def load_table(path):
     return t
 
 
+def outputs(t, out):
+    """`--out`'s files, path to text: a `.json` path takes the one v2 document, unsplit (a module's own table,
+    CLI-SDK-09; review X-6), any other path the reference directory split by measured contract (ARCH-POS-41)."""
+    if out.endswith(".json"):
+        return {out: json.dumps(t, indent=2) + "\n"}
+    return {os.path.join(out, n): text for n, text in split_table(t).items()}
+
+
+def stale(out, files):
+    """In directory mode, the `.json` files of `out` the table no longer has. A directory holding `.json` files but no
+    `table.json` is not a reference directory: refused before anything in it changes (review X-7)."""
+    if out.endswith(".json") or not os.path.isdir(out):
+        return []
+    have = {os.path.join(out, n) for n in os.listdir(out) if n.endswith(".json")}
+    if have and os.path.join(out, "table.json") not in have:
+        raise SystemExit(f"[gas] {out}: .json files and no table.json, not a reference directory; refused")
+    return sorted(have - set(files))
+
+
 def measure(inputs):
     forge = os.path.join(ROOT, inputs["forge_dir"])
     env = dict(os.environ, SDK_GAS_WRITE="true")
@@ -538,24 +558,30 @@ def main():
         measure(inputs)
     m = load_measurements(os.path.join(ROOT, inputs["measurements"]))
     t = table(inputs, m)
-    files = split_table(t)
+    files = outputs(t, a.out)
     took = f"{time.monotonic() - t0:.1f} s"
-    have = sorted(n for n in os.listdir(a.out) if n.endswith(".json")) if os.path.isdir(a.out) else []
+    gone = stale(a.out, files)
     if a.check:
-        bad = sorted(set(have) ^ set(files))
-        for n in sorted(set(have) & set(files)):
-            with open(os.path.join(a.out, n)) as f:
-                if f.read() != files[n]:
-                    bad.append(n)
+        bad = list(gone)
+        for p, text in files.items():
+            if not os.path.isfile(p):
+                bad.append(p)
+                continue
+            with open(p) as f:
+                if f.read() != text:
+                    bad.append(p)
         if bad:
-            raise SystemExit(f"[gas] {a.out}: {', '.join(bad)} differ from the measurement; run generate.py ({took})")
+            names = ", ".join(
+                os.path.relpath(p, os.path.dirname(a.out) if a.out.endswith(".json") else a.out) for p in bad
+            )
+            raise SystemExit(f"[gas] {a.out}: {names} differ from the measurement; run generate.py ({took})")
         print(f"[gas] check ok: {len(files)} files ({took})")
         return
-    os.makedirs(a.out, exist_ok=True)
-    for n in sorted(set(have) - set(files)):
-        os.remove(os.path.join(a.out, n))
-    for n, text in files.items():
-        with open(os.path.join(a.out, n), "w") as f:
+    for p in gone:
+        os.remove(p)
+    for p, text in files.items():
+        os.makedirs(os.path.dirname(p) or ".", exist_ok=True)
+        with open(p, "w") as f:
             f.write(text)
     print(f"[gas] wrote {a.out}: {len(files)} files, {len(t['base'])} base, {len(t['verify'])} verify rows ({took})")
 

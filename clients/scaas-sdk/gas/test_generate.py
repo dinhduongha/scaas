@@ -267,6 +267,24 @@ def main():
     assert sorted(map(key, u["base"])) == sorted(map(key, t["base"])) and u["verify"] == t["verify"], u
     assert {k: u[k] for k in ("format", "v")} == {"format": "f", "v": 2}
     assert refused(lambda: generate.split_table(dict(t, base=[{"kind": "nft", "entry": "mint"}])))
+    # review X-6: `--out <file>.json` takes the one v2 document, unsplit, so a module's own entries need no contract
+    # (CLI-SDK-09); any other path the reference directory
+    mod = dict(t, base=[{"kind": "nft", "entry": "mint"}])
+    one = generate.outputs(mod, os.path.join("m", "module.json"))
+    assert list(one) == [os.path.join("m", "module.json")] and json.loads(one[os.path.join("m", "module.json")]) == mod
+    assert sorted(generate.outputs(t, "ref")) == sorted(os.path.join("ref", n) for n in files)
+    # review X-7: directory mode changes only a reference directory: one with `.json` files and no table.json is refused
+    # before anything in it changes; in a reference directory only a `.json` file the table no longer has is stale
+    with tempfile.TemporaryDirectory() as d:
+        with open(os.path.join(d, "inputs.json"), "w") as f:
+            f.write("{}")
+        assert refused(lambda: generate.stale(d, generate.outputs(t, d)))
+        assert os.path.exists(os.path.join(d, "inputs.json"))
+        for n in ("table.json", "Old.json"):
+            with open(os.path.join(d, n), "w") as f:
+                f.write("{}")
+        os.remove(os.path.join(d, "inputs.json"))
+        assert generate.stale(d, generate.outputs(t, d)) == [os.path.join(d, "Old.json")]
     print("[test_generate] ok")
 
 
