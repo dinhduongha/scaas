@@ -266,10 +266,14 @@ on:
   workflow_dispatch:
     inputs:
       full:
-        description: the group to run whatever the paths (docs runs too)
+        description: "auto: the jobs the branch's diff from merge-base(base, HEAD) needs, as a pull request would select; a group: that group whatever the paths (docs runs too)"
         type: choice
-        options: [ci-full, ci-full-contracts, ci-full-node, ci-full-clients, ci-full-pqz]
+        options: [ci-full, ci-full-contracts, ci-full-node, ci-full-clients, ci-full-pqz, auto]
         default: ci-full
+      base:
+        description: "full=auto only: the ref the branch is diffed against (its merge base with HEAD; an origin/<branch> not fetched is fetched)"
+        type: string
+        default: origin/dev
       rust_toolchain:
         description: the Rust toolchain of every job (ARCH-POS-12)
         type: string
@@ -283,7 +287,8 @@ env:
 
 jobs:
   # Which jobs this run needs (.github/ci_changes.py: a job runs when a path it reads changed, or when a ci-full-* label
-  # or the manual run's choice names its group); a push to main, a change under .github/, or a failed diff runs every job.
+  # or the manual run's choice names its group; a manual run with full=auto diffs the branch from merge-base(base, HEAD)
+  # and selects as a pull request would); a push to main, a change under .github/, or a failed diff runs every job.
   changes:
     runs-on: ubuntu-latest
     outputs:
@@ -336,6 +341,7 @@ jobs:
           BASE: ${{ github.event.pull_request.base.sha }}
           LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
           FULL: ${{ inputs.full }}
+          DISPATCH_BASE: ${{ inputs.base }}
         run: python3 .github/ci_changes.py
 
   # PQZ contracts are built for one parameter set (src/pqz/PqzSet.sol): every set runs the whole suite (AGENTS.md).
