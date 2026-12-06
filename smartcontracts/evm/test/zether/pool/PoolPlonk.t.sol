@@ -124,6 +124,23 @@ contract PoolPlonkTest is Test {
         }
     }
 
+    /// ZAP-36's identity, which EIP-2537 accepts as a valid input: refused before any precompile call, so at each point
+    /// position the refusal costs less than one G1MSM of `B` (32 points, about 200,000 gas) would.
+    function test_identityRefusedBeforePrecompiles() public {
+        (uint256[] memory pub, bytes memory proof) = _row(0);
+        bytes memory o = vm.parseJsonBytes(points, ".g1.identity");
+        for (uint256 at; at < 1664; at += 128) {
+            bytes memory q = _put(proof, at, o);
+            uint256 g = gasleft();
+            try v.verify{gas: CAP}(0, pub, none, q) {
+                revert("accepted");
+            } catch (bytes memory err) {
+                assertEq(bytes4(err), IZetherPoolVerifier.BadProof.selector);
+            }
+            assertLt(g - gasleft(), 150_000, "refused before the G1MSM");
+        }
+    }
+
     /// `open`, the operand of the G1ADD that forms `A`, off the subgroup: refused (it is an input of `B`'s G1MSM).
     function test_g1AddOnlyPointThroughMsm() public {
         (uint256[] memory pub, bytes memory proof) = _row(0);

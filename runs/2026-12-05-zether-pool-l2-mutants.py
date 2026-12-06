@@ -149,8 +149,8 @@ TASKS = {
         (
             "pv-identity-accepted",
             [(PV, "if (_isIdentity(proof, o)) revert BadProof();", "")],
-            forge(T7, "test_refusesPointFixtures"),
-            "test_refusesPointFixtures",
+            forge(T7, "test_identityRefusedBeforePrecompiles"),
+            "test_identityRefusedBeforePrecompiles",
         ),
         (
             "pv-empty-answer-as-zero",
