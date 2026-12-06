@@ -76,7 +76,7 @@ for its life; output `keccak256(pool_kat ‖ PQZH_POOL_ID_MDS ‖ PQZH_POOL_ID_P
 four results the verify path on the `RAGEQUIT-PUB` `C0` row of the vectors under each pool id (MDS first), valid, and
 under the statement with its last byte (the low byte of `amount`) flipped, which keeps it canonical and fails the
 binding. It is compared with `PqzSet.POOL_SELFTEST` by a pool token's `initialize` (PQP-2) and by the plugin at
-start-up beside `SelfTest.ExpectedHash`; its price is the schedule's fixed `poolSelftestGas`. **Without the pool
+start-up beside `SelfTest.ExpectedHash`; its price is the schedule's fixed `poolSelftestGas` (its value: PQP-53). **Without the pool
 rows** (clarification 2026-12-06, the [L0/L1 plan](../plans/2026-12-02-pqz-anonymity-l0-l1.md)'s controller call 27): under a schedule that does not hold the complete pool row set, which has
 no `poolSelftestGas`, op 13 answers `…00` at the smallest row's price, the precompile's price of any input without a
 row, and never fails for another reason than out of gas, as the contract layer's PQP-2 reads it. **The schedule check**
@@ -115,5 +115,9 @@ Q7 accepted, so the numbers go to the owner (ARCH-POS-18) and the set's `POOL_ME
 the owner rules; at or under it the set keeps the merged form (PQP-3). **Shared lengths**
 (reviews P-9, X-10): a row's key carries no opTag, so `pool_calib` emits one row per `(op, id, stmtLen)` at the dearest
 variant sharing it: the ragequit's `C0` / `C1` (both payouts), `NOTE-IN`'s `C0` / `C1`, and op 9's `WITHDRAW` `A1` /
-`WITHDRAW-COMMIT` `A0` at each `(C, L)` (four pairs). Until the calibration every figure here uses the `R_REG` PQZH row,
+`WITHDRAW-COMMIT` `A0` at each `(C, L)` (four pairs). **Op 13's price**, `poolSelftestGas`, is the smallest pool row's
+gas of the same schedule, fixed and with no length term, and not a measured time of op 13: the cached answer costs far
+less and the first computation in a process, or one after a fault, verifies four pairs, so the price is the order of
+one pool verify, the rule of op 6's `selftestGas` (`pq-zero-knowledge.md` §9.1; the plan's controller call 39). Until
+the calibration every figure here uses the `R_REG` PQZH row,
 3,322,000 [estimate].
