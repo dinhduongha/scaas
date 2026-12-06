@@ -1,0 +1,7 @@
+# 8 mutants at commit eab0a1f5b (name | outcome | test)
+cp-skip-absorb | killed | ../../scripts/capped forge test --match-path 'test/zether/pool/PoolPlonkCp.t.sol' --match-test 'test_betaPreimageEqualsVector'
+cp-skip-eval-range | killed | ../../scripts/capped forge test --match-path 'test/zether/pool/PoolPlonkCp.t.sol' --match-test 'test_refusesAliasCpEval'
+cp-order-swapped | killed | ../../scripts/capped forge test --match-path 'test/zether/pool/PoolPlonkCp.t.sol' --match-test 'test_columnOrderMatters'
+cp-count-unchecked | killed | ../../scripts/capped forge test --match-path 'test/zether/pool/PoolPlonkCp.t.sol' --match-test 'test_wrongColumnCount'
+cp-no-batch-term | killed | ../../scripts/capped forge test --match-path 'test/zether/pool/PoolPlonkCp.t.sol' --match-test 'test_refusesCpNotOpened'
+5 mutants, 5 killed, 0 survived (0 killed elsewhere), 0 not loaded
