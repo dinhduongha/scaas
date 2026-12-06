@@ -68,7 +68,10 @@ export function poolHash(hashJson) {
   };
   const tcompress = (tag, dom, x, y) => {
     const k = capacity(tag, 16, dom);
-    return compress(x, y.map((v, i) => (big(v) + k[i]) % q));
+    return compress(
+      x,
+      y.map((v, i) => (big(v) + k[i]) % q),
+    );
   };
   return { q, permute, compress, capacity, sponge, tcompress };
 }

@@ -49,7 +49,8 @@ function derive(set) {
   const chains = [fill(32, 0x76), fill(32, 0x07)];
   const tokens = [fill(20, 0x22), fill(20, 0x11)];
   const pi = [];
-  for (const c of chains) for (const t of tokens) pi.push({ chainUid: hex(c), token: hex(t), pi: dec(poolDom(c, t, q)) });
+  for (const c of chains)
+    for (const t of tokens) pi.push({ chainUid: hex(c), token: hex(t), pi: dec(poolDom(c, t, q)) });
   const sink = chains.map((c) => {
     const seed = sinkSeed(c, set);
     const key = sinkKey(seed, setN(set), q);
@@ -67,7 +68,13 @@ function derive(set) {
   const p0 = poolDom(chains[0], tokens[0], q);
   for (const m of MATRICES)
     for (const n of [0, 1, 2 ** 32 - 1])
-      labels.push({ matrix: m, chainUid: hex(chains[0]), token: hex(tokens[0]), depositNo: n, label: dec(poolLabel(hash[m], p0, n)) });
+      labels.push({
+        matrix: m,
+        chainUid: hex(chains[0]),
+        token: hex(tokens[0]),
+        depositNo: n,
+        label: dec(poolLabel(hash[m], p0, n)),
+      });
   return dump({
     generator: "clients/clientkeys/scripts/pqz-pool-vectors.mjs derive",
     status: "UNAUDITED",
