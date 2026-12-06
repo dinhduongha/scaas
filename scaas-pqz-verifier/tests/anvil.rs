@@ -54,7 +54,14 @@ mod t {
         struct ConfidentialConfig { bytes auditorKey; uint256 shieldScale; uint256 maxShielded; uint256 confidentialFee;
             uint8 disclosureMode; uint8 auditorMode; uint256 minDecoyFee; uint8 pqzVerifyMode; bytes32 pqzVerifierUA;
             bool pqzVerifierFixed; uint8 proofStore; uint64 verifierFee; uint64 verifierFeeMax;
-            bool pqzOwnKey; bool pqzOpening; } // the three-key model (CTR-PQZ-37)
+            bool pqzOwnKey; bool pqzOpening; // the three-key model (CTR-PQZ-37)
+            PqzPoolConfig pqzPool; ZetherPoolConfig zetherPool; } // PQP-1, ZAP-1: both pools off (all zero)
+        #[derive(Default)]
+        struct PqzPoolConfig { uint8 mode; uint8 hashMatrix; uint8 hashKind; uint8 ragequitMode; uint8 associationMode;
+            bytes32 aspUA; bool auditorLink; uint64[] denominations; uint64 maxFee; }
+        #[derive(Default)]
+        struct ZetherPoolConfig { uint8 mode; uint64[] denominations; uint8 ragequitMode; bool auditorLink; uint8 associationMode;
+            bytes32 aspUA; uint8 depositProofSystem; }
         #[derive(Default)]
         struct RegulatedParams { address complianceRegistry; uint64 requiredFlags; uint64 deniedFlags; bytes32 termsHash;
             bytes32 taxRecipient; }

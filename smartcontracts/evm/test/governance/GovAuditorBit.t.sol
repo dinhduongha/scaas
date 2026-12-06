@@ -222,7 +222,25 @@ contract GovAuditorBitTest is PqzOffchainBase {
         IFactoryToken.TokenConfig memory c = _cfg(uint256(1) << 40);
         (c.admin, c.lockedFeatures) = (owner_, 0);
         c.features |= M;
-        c.conf = IFactoryToken.ConfidentialConfig("", 0, 0, 0, 0, 0, 0, 0, bytes32(0), false, 0, 0, 0, false, false);
+        c.conf = IFactoryToken.ConfidentialConfig(
+            "",
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            bytes32(0),
+            false,
+            0,
+            0,
+            0,
+            false,
+            false,
+            IFactoryToken.PqzPoolConfig(0, 0, 0, 0, 0, bytes32(0), false, new uint64[](0), 0),
+            IFactoryToken.ZetherPoolConfig(0, new uint64[](0), 0, false, 0, bytes32(0), 0)
+        );
         Catalogue.release(
             factory,
             IOpenFactory.TokenKind.NORMAL,
@@ -300,7 +318,25 @@ contract GovAuditorBitTest is PqzOffchainBase {
         IFactoryToken.TokenConfig memory c = _cfg(uint256(1) << 40);
         (c.admin, c.lockedFeatures) =
         (owner_, (uint256(1) << GovernanceBits.DENYLIST) | (uint256(1) << GovernanceBits.ALLOWLIST));
-        c.conf = IFactoryToken.ConfidentialConfig("", 0, 0, 0, 0, 0, 0, 0, bytes32(0), false, 0, 0, 0, false, false);
+        c.conf = IFactoryToken.ConfidentialConfig(
+            "",
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            bytes32(0),
+            false,
+            0,
+            0,
+            0,
+            false,
+            false,
+            IFactoryToken.PqzPoolConfig(0, 0, 0, 0, 0, bytes32(0), false, new uint64[](0), 0),
+            IFactoryToken.ZetherPoolConfig(0, new uint64[](0), 0, false, 0, bytes32(0), 0)
+        );
         IGovernance r8 = IGovernance(f.createToken(IOpenFactory.TokenKind.NORMAL_REGULATED, 1, abi.encode(c), "kind 8"));
         bytes32 h = nid(vm.addr(0xE0B));
         vm.expectRevert(abi.encodeWithSelector(IGovernance.NoSuchRole.selector, BIT));

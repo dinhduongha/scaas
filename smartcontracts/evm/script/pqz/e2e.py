@@ -655,7 +655,10 @@ UMTX_S = "(bytes32,bytes,uint256,uint256,uint256,uint32,address,uint256,address)
 # the PQZ kinds 4, 5); `owner` and the six `roles` (`burner` last, CTR-GOV-29) are UA ids (bytes32, a native account's address padded: the same word as
 # the address it was, CTR-GOV-01 Change)
 # (group 3f: `conf` ends pqzVerifyMode, pqzVerifierUA, pqzVerifierFixed; group 3h T60: then proofStore; round 3t: then
-# verifierFee, verifierFeeMax; three-key model: then pqzOwnKey, pqzOpening)
+# verifierFee, verifierFeeMax; three-key model: then pqzOwnKey, pqzOpening; PQP-1, ZAP-1: then pqzPool, zetherPool)
+POOL_PQZ = ("t", ["w"] * 7 + [("a", "w"), "w"])  # mode .. auditorLink, denominations, maxFee
+POOL_ZETHER = ("t", ["w", ("a", "w")] + ["w"] * 5)  # mode, denominations, ragequitMode .. depositProofSystem
+NO_POOLS = [[0] * 7 + [[], 0], [0, []] + [0] * 5]  # both pools off on this release (every field zero)
 CFG = (
     "t",
     [
@@ -670,7 +673,7 @@ CFG = (
         "w",
         ("a", ("t", ["w", "w", "w"])),
         ("t", ["w", "w"]),
-        ("t", ["b"] + ["w"] * 14),
+        ("t", ["b"] + ["w"] * 14 + [POOL_PQZ, POOL_ZETHER]),
         "w",
         "w",
         "w",
@@ -2104,7 +2107,7 @@ def run(kd, kr, ke):
             holder,
             legs,
             [0, 0],
-            [aud_key, SCALE, MAXS, FEE, dmode, amode, MIN_DECOY] + mode if conf else [b""] + [0] * 14,
+            ([aud_key, SCALE, MAXS, FEE, dmode, amode, MIN_DECOY] + mode if conf else [b""] + [0] * 14) + NO_POOLS,
             0,
             0,
             0,

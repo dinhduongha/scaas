@@ -947,7 +947,23 @@ contract ZetherTypedWrappedTest is ZetherNamedBase {
         c.legs = new IFactoryToken.Leg[](1);
         c.legs[0] = IFactoryToken.Leg(address(usd), 1, 1);
         c.conf = IFactoryToken.ConfidentialConfig(
-            bytes(""), SCALE, uint256(1) << 40, FEE, dMode, 0, 0, 0, bytes32(0), false, 0, 0, 0, false, false
+            bytes(""),
+            SCALE,
+            uint256(1) << 40,
+            FEE,
+            dMode,
+            0,
+            0,
+            0,
+            bytes32(0),
+            false,
+            0,
+            0,
+            0,
+            false,
+            false,
+            IFactoryToken.PqzPoolConfig(0, 0, 0, 0, 0, bytes32(0), false, new uint64[](0), 0),
+            IFactoryToken.ZetherPoolConfig(0, new uint64[](0), 0, false, 0, bytes32(0), 0)
         );
         w = WrappedZetherToken(
             payable(factory.createToken(IOpenFactory.TokenKind.WRAPPED_ZETHER, 1, abi.encode(c), "zw"))
@@ -1336,7 +1352,23 @@ contract ZetherTypedRowsTest is ZetherNamedBase {
         c.legs = new IFactoryToken.Leg[](1);
         c.legs[0] = IFactoryToken.Leg(address(new MockERC20("USD", "USD", 6)), 1, 1);
         c.conf = IFactoryToken.ConfidentialConfig(
-            bytes(""), SCALE, uint256(1) << 40, FEE, dMode, 0, 0, 0, bytes32(0), false, 0, 0, 0, false, false
+            bytes(""),
+            SCALE,
+            uint256(1) << 40,
+            FEE,
+            dMode,
+            0,
+            0,
+            0,
+            bytes32(0),
+            false,
+            0,
+            0,
+            0,
+            false,
+            false,
+            IFactoryToken.PqzPoolConfig(0, 0, 0, 0, 0, bytes32(0), false, new uint64[](0), 0),
+            IFactoryToken.ZetherPoolConfig(0, new uint64[](0), 0, false, 0, bytes32(0), 0)
         );
         w = WrappedZetherToken(
             payable(factory.createToken(IOpenFactory.TokenKind.WRAPPED_ZETHER, 1, abi.encode(c), "zw"))

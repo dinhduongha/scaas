@@ -203,7 +203,23 @@ contract PqzWalletSetup is PqzWalletKit {
         c.features = (1 << GovernanceBits.PAYABLE) | (1 << GovernanceBits.PQZ_PROOF);
         (c.initialSupply, c.initialHolder) = (1e15, a1);
         c.conf = IFactoryToken.ConfidentialConfig(
-            abi.encode(erin), 10_000, uint256(1) << 40, 0, 0, 2, 0, 1, vA, false, 0, 0, 3, own, true
+            abi.encode(erin),
+            10_000,
+            uint256(1) << 40,
+            0,
+            0,
+            2,
+            0,
+            1,
+            vA,
+            false,
+            0,
+            0,
+            3,
+            own,
+            true,
+            IFactoryToken.PqzPoolConfig(0, 0, 0, 0, 0, bytes32(0), false, new uint64[](0), 0),
+            IFactoryToken.ZetherPoolConfig(0, new uint64[](0), 0, false, 0, bytes32(0), 0)
         );
         vm.broadcast(k1);
         x = fp.createToken(

@@ -520,8 +520,25 @@ abstract contract PqzKeysKit is Tokens, PqzArgs {
 
     /// A PQZ kind: `OFFCHAIN`, class 3 without the opening (the verifier `vA`, transferable).
     function _conf(bool own, bool open) internal view returns (IFactoryToken.ConfidentialConfig memory) {
-        return
-            IFactoryToken.ConfidentialConfig("", 10_000, uint256(1) << 40, 0, 0, 0, 0, 1, vA, false, 0, 0, 3, own, open);
+        return IFactoryToken.ConfidentialConfig(
+            "",
+            10_000,
+            uint256(1) << 40,
+            0,
+            0,
+            0,
+            0,
+            1,
+            vA,
+            false,
+            0,
+            0,
+            3,
+            own,
+            open,
+            IFactoryToken.PqzPoolConfig(0, 0, 0, 0, 0, bytes32(0), false, new uint64[](0), 0),
+            IFactoryToken.ZetherPoolConfig(0, new uint64[](0), 0, false, 0, bytes32(0), 0)
+        );
     }
 
     function _base(uint8 kind, string memory sym) internal view override returns (IFactoryToken.TokenConfig memory c) {
@@ -825,7 +842,23 @@ contract PqzKeysSetup is PqzKeysKit {
         c.features = 1 << GovernanceBits.PAYABLE;
         if (n == 2 || n == 3 || n == 10 || n == 11) {
             c.conf = IFactoryToken.ConfidentialConfig(
-                "", 1, 1 << 40, 0, 0, 0, 0, 0, bytes32(0), false, 0, 0, 0, false, false
+                "",
+                1,
+                1 << 40,
+                0,
+                0,
+                0,
+                0,
+                0,
+                bytes32(0),
+                false,
+                0,
+                0,
+                0,
+                false,
+                false,
+                IFactoryToken.PqzPoolConfig(0, 0, 0, 0, 0, bytes32(0), false, new uint64[](0), 0),
+                IFactoryToken.ZetherPoolConfig(0, new uint64[](0), 0, false, 0, bytes32(0), 0)
             );
         }
         if (_pqzKind(n)) c.conf = _conf(true, false);

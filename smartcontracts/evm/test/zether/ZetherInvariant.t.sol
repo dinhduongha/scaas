@@ -61,7 +61,23 @@ contract ZetherHandler is ZetherFixture {
         c.legs[0] = IFactoryToken.Leg(address(leg[0]), 1, 1);
         c.legs[1] = IFactoryToken.Leg(address(leg[1]), 3, 7);
         c.conf = IFactoryToken.ConfidentialConfig(
-            "", SCALE, MAX, FEE, 0, 0, MIN_DECOY, 0, bytes32(0), false, 0, 0, 0, false, false
+            "",
+            SCALE,
+            MAX,
+            FEE,
+            0,
+            0,
+            MIN_DECOY,
+            0,
+            bytes32(0),
+            false,
+            0,
+            0,
+            0,
+            false,
+            false,
+            IFactoryToken.PqzPoolConfig(0, 0, 0, 0, 0, bytes32(0), false, new uint64[](0), 0),
+            IFactoryToken.ZetherPoolConfig(0, new uint64[](0), 0, false, 0, bytes32(0), 0)
         );
         w = WrappedZetherToken(
             payable(factory.createToken(IOpenFactory.TokenKind.WRAPPED_ZETHER, 1, abi.encode(c), "inv"))

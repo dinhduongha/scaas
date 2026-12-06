@@ -687,7 +687,23 @@ contract Gov is OnchainBase {
         IFactoryToken.TokenConfig memory c = _regCfg(sym, wrapped);
         if (zether) {
             c.conf = IFactoryToken.ConfidentialConfig(
-                "", 1, 1 << 40, 0, 0, 0, 0, 0, bytes32(0), false, 0, 0, 0, false, false
+                "",
+                1,
+                1 << 40,
+                0,
+                0,
+                0,
+                0,
+                0,
+                bytes32(0),
+                false,
+                0,
+                0,
+                0,
+                false,
+                false,
+                IFactoryToken.PqzPoolConfig(0, 0, 0, 0, 0, bytes32(0), false, new uint64[](0), 0),
+                IFactoryToken.ZetherPoolConfig(0, new uint64[](0), 0, false, 0, bytes32(0), 0)
             );
         }
         t = _create(kind, c, label);

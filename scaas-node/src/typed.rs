@@ -138,7 +138,11 @@ const NESTED: &[(&str, &str)] = &[
     ("TokenRoles", "bytes32 minter,bytes32 rateAdmin,bytes32 guardian,bytes32 issuer,bytes32 compliance,bytes32 burner"),
     ("TokenLeg", "address underlying,uint256 num,uint256 den"),
     ("TokenRate", "uint32 rateDelay,uint16 maxRateStepBps"),
-    ("ConfidentialConfig", "bytes auditorKey,uint256 shieldScale,uint256 maxShielded,uint256 confidentialFee,uint8 disclosureMode,uint8 auditorMode,uint256 minDecoyFee,uint8 pqzVerifyMode,bytes32 pqzVerifierUA,bool pqzVerifierFixed,uint8 proofStore,uint64 verifierFee,uint64 verifierFeeMax,bool pqzOwnKey,bool pqzOpening"),
+    ("ConfidentialConfig", "bytes auditorKey,uint256 shieldScale,uint256 maxShielded,uint256 confidentialFee,uint8 disclosureMode,uint8 auditorMode,uint256 minDecoyFee,uint8 pqzVerifyMode,bytes32 pqzVerifierUA,bool pqzVerifierFixed,uint8 proofStore,uint64 verifierFee,uint64 verifierFeeMax,bool pqzOwnKey,bool pqzOpening,PqzPoolConfig pqzPool,ZetherPoolConfig zetherPool"),
+    // PQP-1, ZAP-1: the two anonymity designs' pool fields, after `pqzOpening`, `pqzPool` then `zetherPool`; every field named
+    // (`mode` too: a config without it is refused by name, never read as 0 `DEFAULT`)
+    ("PqzPoolConfig", "uint8 mode,uint8 hashMatrix,uint8 hashKind,uint8 ragequitMode,uint8 associationMode,bytes32 aspUA,bool auditorLink,uint64[] denominations,uint64 maxFee"),
+    ("ZetherPoolConfig", "uint8 mode,uint64[] denominations,uint8 ragequitMode,bool auditorLink,uint8 associationMode,bytes32 aspUA,uint8 depositProofSystem"),
     ("RegulatedParams", "address complianceRegistry,uint64 requiredFlags,uint64 deniedFlags,bytes32 termsHash,bytes32 taxRecipient"),
     ("TokenConfig", "string name,string symbol,uint8 decimals,uint256 features,uint256 lockedFeatures,bytes32 admin,TokenRoles roles,uint256 initialSupply,address initialHolder,TokenLeg[] legs,TokenRate rate,ConfidentialConfig conf,uint64 grantDelay,address rescueTo,uint256 maxSupply,uint256 maxWrapSupply,RegulatedParams reg"),
     ("DexConfig", "bytes32 admin,uint32 relayerSharePpm,address treasury,bool listedOnly,uint64 grantDelay,address rescueTo,uint256 features,uint256 lockedFeatures"),
@@ -5353,6 +5357,124 @@ mod tests {
                 eight["config"]["legs"] = json!(vec![config["legs"][0].clone(); 8]);
                 assemble(row, Some(&env), &eight, Some(&sig), FEE).expect("control: eight legs");
             }
+        }
+    }
+
+    /// The vector's token creation as a job: the row, its envelope, its args with `config` replaced by `config`.
+    fn token_creation(config: Value) -> Result<Assembled> {
+        let raw: Value = serde_json::from_str(include_str!(
+            "../../smartcontracts/vectors/typed/typed_ops.json"
+        ))
+        .unwrap();
+        let o = &raw["ops"]["UACreateToken"];
+        let mut args = o["message"].as_object().unwrap().clone();
+        let mut env = Map::new();
+        for k in ["from"].into_iter().chain(ENV) {
+            env.insert(k.to_string(), args.remove(k).unwrap());
+        }
+        args.remove("initHash");
+        args.insert("config".into(), config);
+        let sig = json!({"keyData": "0x", "signature": o["domains"]["gov_router"]["signature"], "members": []});
+        assemble(
+            row_of("UACreateToken", "gov_router"),
+            Some(&Value::Object(env)),
+            &Value::Object(args),
+            Some(&sig),
+            FEE,
+        )
+    }
+
+    fn token_kat() -> (Value, Vec<u8>) {
+        let kat: Value = serde_json::from_str(include_str!(
+            "../../smartcontracts/vectors/factory/create_config.json"
+        ))
+        .unwrap();
+        let want = alloy::hex::decode(&kat["token"]["initArgs"].as_str().unwrap()[2..]).unwrap();
+        (kat["token"]["config"].clone(), want)
+    }
+
+    /// PQP-1, ZAP-1 (Part S, Task 3): `conf.pqzPool` and `conf.zetherPool` are named objects, every field by its name, after
+    /// `pqzOpening`; the vector's config (every pool field set) encodes to the forge-checked `initArgs` and reads back from the
+    /// calldata to the same named objects. A pool given as a tuple array or carrying an unknown field is refused by name.
+    #[test]
+    fn token_config_pool_objects_named() {
+        let (config, want) = token_kat();
+        let row = row_of("UACreateToken", "gov_router");
+        assert_eq!(
+            NESTED.iter().find(|(n, _)| *n == "PqzPoolConfig").unwrap().1,
+            "uint8 mode,uint8 hashMatrix,uint8 hashKind,uint8 ragequitMode,uint8 associationMode,bytes32 aspUA,bool auditorLink,uint64[] denominations,uint64 maxFee"
+        );
+        assert_eq!(
+            NESTED.iter().find(|(n, _)| *n == "ZetherPoolConfig").unwrap().1,
+            "uint8 mode,uint64[] denominations,uint8 ragequitMode,bool auditorLink,uint8 associationMode,bytes32 aspUA,uint8 depositProofSystem"
+        );
+        assert!(NESTED
+            .iter()
+            .find(|(n, _)| *n == "ConfidentialConfig")
+            .unwrap()
+            .1
+            .ends_with(",bool pqzOpening,PqzPoolConfig pqzPool,ZetherPoolConfig zetherPool"));
+        let built = token_creation(config.clone()).unwrap();
+        let tys: Vec<String> = row.plan.iter().map(|t| tok_abi(t, &row.fields)).collect();
+        let call = DynSolType::parse(&format!("({})", tys.join(",")))
+            .unwrap()
+            .abi_decode_sequence(&built.data[4..])
+            .unwrap();
+        assert_eq!(
+            call.as_tuple().unwrap()[4].as_bytes(),
+            Some(&want[..]),
+            "initArgs = abi.encode(config)"
+        );
+        let (_, back, _) = op_from_calldata(row, &built.data);
+        for p in ["pqzPool", "zetherPool"] {
+            assert_eq!(
+                back["config"]["conf"][p], config["conf"][p],
+                "{p} reads back by name"
+            );
+        }
+        let refused = |f: &dyn Fn(&mut Value)| {
+            let mut c = config.clone();
+            f(&mut c);
+            token_creation(c).unwrap_err().to_string()
+        };
+        let e = refused(&|c| c["conf"]["pqzPool"] = json!([1, 2, 3, 1, 2, "0x00", true, [], "11"]));
+        assert!(e.contains("args.config.conf.pqzPool: not an object"), "{e}");
+        let e = refused(&|c| c["conf"]["zetherPool"]["hashKind"] = json!(1));
+        assert!(
+            e.contains("args.config.conf.zetherPool.hashKind: unknown field"),
+            "{e}"
+        );
+    }
+
+    /// PWR-1's node half (Part S, Task 3): a config without `pqzPool`, `zetherPool` or either `mode` is refused by name, never
+    /// read as 0 (`DEFAULT`); the full-shape job is the control.
+    #[test]
+    fn token_config_without_mode_is_refused() {
+        let (config, _) = token_kat();
+        token_creation(config.clone()).expect("control: the full shape");
+        for (p, f) in [
+            ("pqzPool", None),
+            ("zetherPool", None),
+            ("pqzPool", Some("mode")),
+            ("zetherPool", Some("mode")),
+        ] {
+            let mut c = config.clone();
+            let conf = c["conf"].as_object_mut().unwrap();
+            let path = match f {
+                None => {
+                    conf.remove(p);
+                    format!("args.config.conf.{p}")
+                }
+                Some(k) => {
+                    conf[p].as_object_mut().unwrap().remove(k);
+                    format!("args.config.conf.{p}.{k}")
+                }
+            };
+            let e = token_creation(c).unwrap_err().to_string();
+            assert!(
+                e.starts_with("BAD_PAYLOAD") && e.contains(&format!("{path}: missing")),
+                "{path}: {e}"
+            );
         }
     }
 

@@ -329,7 +329,7 @@ def create(sd, kind, name, sym, feat, salt, cf, legs=(), supply=0, roles=None):
         sd.addr if supply else 0,
         [list(x) for x in legs],
         [0, 0],
-        cf,
+        cf + E.NO_POOLS,  # PQP-1, ZAP-1: both pools off
         0,
         0,
         0,

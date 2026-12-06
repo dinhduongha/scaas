@@ -17,8 +17,8 @@ contract RegulatedGasTest is ListFixture {
     uint256 constant PIN_LISTS = 60_425;
     uint256 constant PIN_KYC = 64_802;
     uint256 constant PIN_KYC_LIST = 69_410;
-    uint256 constant PIN_MTX_LISTS = 100_156;
-    uint256 constant PIN_MTX_FEE_LISTS = 123_641;
+    uint256 constant PIN_MTX_LISTS = 100_160; // Part S T3 (pool fields): 100,156 -> 100,160
+    uint256 constant PIN_MTX_FEE_LISTS = 123_645; // Part S T3: 123,641 -> 123,645
     /// T9 (no regulated transfer pin existed before; spec §14's estimates: lists +4.6 k over no control, measured; KYC +9.0 k,
     /// KYC with a list +13.6 k): measured at 298ddc5b, Foundry 1.8.5, the token's frame gas. Stacked gate (3r + 3s + 3t): the
     /// two `mtxExecuteTransfer` rows 97,074 -> 97,075 and 120,471 -> 120,472, from round 3t's two `ConfidentialConfig` fields

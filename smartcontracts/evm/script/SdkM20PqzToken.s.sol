@@ -18,7 +18,23 @@ contract SdkM20PqzToken is Script {
         c.lockedFeatures = 1 << GovernanceBits.MINTABLE;
         c.roles.minter = bytes32(uint256(uint160(vm.envAddress("MINTER"))));
         c.conf = IFactoryToken.ConfidentialConfig(
-            "", 10_000, uint256(1) << 40, 3, 0, 0, 0, 0, bytes32(0), false, 0, 0, 0, false, false
+            "",
+            10_000,
+            uint256(1) << 40,
+            3,
+            0,
+            0,
+            0,
+            0,
+            bytes32(0),
+            false,
+            0,
+            0,
+            0,
+            false,
+            false,
+            IFactoryToken.PqzPoolConfig(0, 0, 0, 0, 0, bytes32(0), false, new uint64[](0), 0),
+            IFactoryToken.ZetherPoolConfig(0, new uint64[](0), 0, false, 0, bytes32(0), 0)
         );
         bytes memory cd = abi.encodeCall(
             IOpenFactory.createToken, (IOpenFactory.TokenKind.NORMAL_PQZ, 1, abi.encode(c), keccak256("sdk-m20-pqz"))

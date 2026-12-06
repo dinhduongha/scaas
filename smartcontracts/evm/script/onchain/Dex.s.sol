@@ -706,7 +706,23 @@ contract Dex is OnchainBase {
         c.admin = _pad(a1);
         if (n == 2 || n == 3 || n == 10 || n == 11) {
             c.conf = IFactoryToken.ConfidentialConfig(
-                "", 1, 1 << 40, 0, 0, 0, 0, 0, bytes32(0), false, 0, 0, 0, false, false
+                "",
+                1,
+                1 << 40,
+                0,
+                0,
+                0,
+                0,
+                0,
+                bytes32(0),
+                false,
+                0,
+                0,
+                0,
+                false,
+                false,
+                IFactoryToken.PqzPoolConfig(0, 0, 0, 0, 0, bytes32(0), false, new uint64[](0), 0),
+                IFactoryToken.ZetherPoolConfig(0, new uint64[](0), 0, false, 0, bytes32(0), 0)
             );
         }
         if (n % 2 == 1) {

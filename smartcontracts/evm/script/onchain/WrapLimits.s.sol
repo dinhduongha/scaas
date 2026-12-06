@@ -478,7 +478,23 @@ abstract contract WrapLimitsKit is OnchainBase {
         // the PQZ kinds in the OFFCHAIN verify mode (no PQZ precompile here): a fixed verifier, test key 3's native id
         if (i != 0) {
             c.conf = IFactoryToken.ConfidentialConfig(
-                "", 10_000, uint256(1) << 40, 2, 0, 0, 0, 1, _pad(a3), true, 0, 0, 0, true, false
+                "",
+                10_000,
+                uint256(1) << 40,
+                2,
+                0,
+                0,
+                0,
+                1,
+                _pad(a3),
+                true,
+                0,
+                0,
+                0,
+                true,
+                false,
+                IFactoryToken.PqzPoolConfig(0, 0, 0, 0, 0, bytes32(0), false, new uint64[](0), 0),
+                IFactoryToken.ZetherPoolConfig(0, new uint64[](0), 0, false, 0, bytes32(0), 0)
             );
         }
         // round 3s (token-lists spec §5.5): kind 13 with an admin keeps its deny list enableable, so it carries terms

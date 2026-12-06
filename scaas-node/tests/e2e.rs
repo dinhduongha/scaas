@@ -3223,6 +3223,11 @@ async fn router_creations_signed_by_an_eoa() {
         chain_id,
         uid,
     );
+    // PQP-1, ZAP-1: both pools off on this release, every field named (apart: one json! is past the macro's recursion limit)
+    let pqz_pool = json!({"mode": 0, "hashMatrix": 0, "hashKind": 0, "ragequitMode": 0, "associationMode": 0, "aspUA": z(0),
+        "auditorLink": false, "denominations": [], "maxFee": "0"});
+    let zether_pool = json!({"mode": 0, "denominations": [], "ragequitMode": 0, "auditorLink": false, "associationMode": 0,
+        "aspUA": z(0), "depositProofSystem": 0});
     let token_op = signed_op(
         &owner,
         json!({"entry": "mtxCreateToken", "contract": "gov_router", "token": format!("{router:#x}"),
@@ -3232,7 +3237,8 @@ async fn router_creations_signed_by_an_eoa() {
                 "initialSupply": "1000", "initialHolder": format!("{:#x}", owner.address()), "legs": [], "rate": {"rateDelay": 0, "maxRateStepBps": 0},
                 "conf": {"auditorKey": "0x", "shieldScale": "0", "maxShielded": "0", "confidentialFee": "0", "disclosureMode": 0, "auditorMode": 0,
                     "minDecoyFee": "0", "pqzVerifyMode": 0, "pqzVerifierUA": z(0), "pqzVerifierFixed": false, "proofStore": 0, "verifierFee": "0",
-                    "verifierFeeMax": "0", "pqzOwnKey": false, "pqzOpening": false},
+                    "verifierFeeMax": "0", "pqzOwnKey": false, "pqzOpening": false,
+                    "pqzPool": pqz_pool, "zetherPool": zether_pool},
                 "grantDelay": "0", "rescueTo": a(0), "maxSupply": "0", "maxWrapSupply": "0",
                 "reg": {"complianceRegistry": a(0), "requiredFlags": "0", "deniedFlags": "0", "termsHash": z(0), "taxRecipient": z(0)}}},
         "envelope": envelope(owner.address(), lane, 1)}),
@@ -3537,7 +3543,14 @@ alloy::sol! {
     struct ConfidentialConfig { bytes auditorKey; uint256 shieldScale; uint256 maxShielded; uint256 confidentialFee; uint8 disclosureMode;
         uint8 auditorMode; uint256 minDecoyFee; uint8 pqzVerifyMode; bytes32 pqzVerifierUA; bool pqzVerifierFixed; uint8 proofStore;
         uint64 verifierFee; uint64 verifierFeeMax; // round 3t (CTR-PQZ-36): the verifier fee and its cap (0 off)
-        bool pqzOwnKey; bool pqzOpening; } // the three-key model (CTR-PQZ-37): the key class (false, false off PQZ)
+        bool pqzOwnKey; bool pqzOpening; // the three-key model (CTR-PQZ-37): the key class (false, false off PQZ)
+        PqzPoolConfig pqzPool; ZetherPoolConfig zetherPool; } // PQP-1, ZAP-1: both pools off until built (all zero)
+    #[derive(Default)]
+    struct PqzPoolConfig { uint8 mode; uint8 hashMatrix; uint8 hashKind; uint8 ragequitMode; uint8 associationMode; bytes32 aspUA;
+        bool auditorLink; uint64[] denominations; uint64 maxFee; }
+    #[derive(Default)]
+    struct ZetherPoolConfig { uint8 mode; uint64[] denominations; uint8 ragequitMode; bool auditorLink; uint8 associationMode;
+        bytes32 aspUA; uint8 depositProofSystem; }
     /// Regulated-kinds spec §2.4 (plan T25): the regulated kinds' (8-13) only; a plain kind refuses any set field.
     #[derive(Default)]
     struct RegulatedParams { address complianceRegistry; uint64 requiredFlags; uint64 deniedFlags; bytes32 termsHash;

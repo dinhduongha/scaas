@@ -131,7 +131,9 @@ abstract contract PqzFixture is PqzRegistryBase, PqzArgs {
             vFee,
             vFeeMax,
             vOwnKey || (vMode == PqzCore.OFFCHAIN && !vOpening),
-            vOpening
+            vOpening,
+            IFactoryToken.PqzPoolConfig(0, 0, 0, 0, 0, bytes32(0), false, new uint64[](0), 0),
+            IFactoryToken.ZetherPoolConfig(0, new uint64[](0), 0, false, 0, bytes32(0), 0)
         );
     }
 

@@ -157,7 +157,34 @@ const CONF = [
   ["verifierFeeMax", "uint64"],
   ["pqzOwnKey", "bool"],
   ["pqzOpening", "bool"],
-]; // the three-key model (CTR-PQZ-37)
+  // PQP-1, ZAP-1: the two anonymity designs' pool fields, `pqzPool` then `zetherPool`, every field named (`mode` too)
+  [
+    "pqzPool",
+    [
+      ["mode", "uint8"],
+      ["hashMatrix", "uint8"],
+      ["hashKind", "uint8"],
+      ["ragequitMode", "uint8"],
+      ["associationMode", "uint8"],
+      ["aspUA", "bytes32"],
+      ["auditorLink", "bool"],
+      ["denominations", { of: "uint64" }],
+      ["maxFee", "uint64"],
+    ],
+  ],
+  [
+    "zetherPool",
+    [
+      ["mode", "uint8"],
+      ["denominations", { of: "uint64" }],
+      ["ragequitMode", "uint8"],
+      ["auditorLink", "bool"],
+      ["associationMode", "uint8"],
+      ["aspUA", "bytes32"],
+      ["depositProofSystem", "uint8"],
+    ],
+  ],
+]; // the three-key model (CTR-PQZ-37); the pool fields (PQP-1, ZAP-1)
 const REG = [
   ["complianceRegistry", "address"],
   ["requiredFlags", "uint64"],
