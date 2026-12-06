@@ -49,7 +49,7 @@
 #                  fuzz smoke (fuzz/run.sh precompile, mutate, codec: 60 s each on the committed corpora)
 #   pqz-gate.yml:  a workflow of its own, not a job here (decisions ARCH-POS-26): pqz-core/gate.sh, every step, at the four sets,
 #                  on demand only (a push to pqz-gate/<name> or a manual run), a post-check no job needs and no merge waits for
-#   docs:          python3 scripts/test_docs_check.py; python3 scripts/docs_check.py check; ... facts check; ... paths; ... consumer;
+#   docs:          python3 scripts/test_docs_check.py; python3 -I runs/test_mutants_lib.py; python3 scripts/docs_check.py check; ... facts check; ... paths; ... consumer;
 #                  python3 scripts/test_chain_profile_rename_check.py; python3 scripts/chain_profile_rename_check.py (spec 2026-11-27-user-profiles §15);
 #                  python3 scripts/test_deps_current.py (ARCH-POS-30's check, offline; the check itself runs in deps-weekly.yml);
 #                  ! git grep -nE '(^|[^[:alnum:]_.-])/[t]mp/' -- . ':!*/legacy/*' ':!docs/history/*' (no temp path, AGENTS.md Security; a URL segment such as npm's package `tmp` is not a path)
@@ -63,7 +63,7 @@
 #                  generated and harness-read files out)
 #   clients/clientkeys:    npm ci --ignore-scripts; npm test; its ML-DSA-65 signer (script/pqz/mldsa.mjs) against the DEX:
 #                          MLDSA_CLIENTKEYS=../../clients/clientkeys forge test --ffi --match-path test/liquidity/DexLiquidityMldsa.t.sol
-#   clients/zether-prover: cargo clippy --all-targets -- -D warnings, default and --features hazmat; cargo test; cargo test --features hazmat (ARCH-POS-13: the raw commands, test-only); ./wasm-smoke.sh (wasm32 build + wasm-bindgen + node smoke: the shipped wasm refuses the raw commands) and ZETHER_HAZMAT=1 ./wasm-smoke.sh (the prover in wasm); zether-cli --features hazmat against the tokens (ZetherProverCross);
+#   clients/zether-prover: cargo clippy --all-targets -- -D warnings, default and --features hazmat; cargo test; cargo test --features hazmat (ARCH-POS-13: the raw commands, test-only); ./wasm-smoke.sh (wasm32 build + wasm-bindgen + node smoke: the shipped wasm refuses the raw commands) and ZETHER_HAZMAT=1 ./wasm-smoke.sh (the prover in wasm); the pool crate (pool/): python3 -I gen_poseidon.py --check and test_gen_poseidon.py, cargo clippy --all-targets -- -D warnings, default and --features test-hooks, cargo test --release, default and --features test-hooks, zether-pool-vectors --check (--features test-hooks), pool/wasm-smoke.sh, the release rows over the committed final transcript (pool/tests/release.rs: zether-pool-setup keys --check, zether-pool-vectors release --check; the extraction from the published transcript is pool-transcript.yml, manual); zether-cli --features hazmat against the tokens (ZetherProverCross);
 #                          cargo test --test read_balance --bin zether-read-balance -- --include-ignored, default and hazmat (the reading layer against anvil, ANVIL = foundry's)
 #   clients/ua-rs:         one matrix cell per feature set (ua-rs-sign MD-5, T18), each: cargo clippy --locked --all-targets <features> -- -D warnings; cargo test --locked <features> [<tests>]:
 #                          default (wallet + zether + pqz at n2304-kmax4096, the release cell; no_oracle, pqz_wallet_rows; then pqz_read --bin pqz-read -- --include-ignored against anvil),
@@ -218,6 +218,9 @@ on:
         ".github/ci_changes.py",
         "scripts/format.sh",
         "scripts/test_format_lint.py",
+        "runs/mutants_lib.py",
+        "runs/test_mutants_lib.py",
+        "scripts/mutant_guard.py",
         ".github/actionlint.yaml",
         "rustfmt.toml",
         ".rustfmt-ignore",
@@ -252,6 +255,9 @@ on:
         ".github/ci_changes.py",
         "scripts/format.sh",
         "scripts/test_format_lint.py",
+        "runs/mutants_lib.py",
+        "runs/test_mutants_lib.py",
+        "scripts/mutant_guard.py",
         ".github/actionlint.yaml",
         "rustfmt.toml",
         ".rustfmt-ignore",
@@ -787,6 +793,8 @@ jobs:
       - uses: actions/checkout@v7
       - name: checker self-test
         run: python3 scripts/test_docs_check.py
+      - name: shared mutant runner self-test (review CX56 X-3)
+        run: python3 -I runs/test_mutants_lib.py
       - name: register, links, lint, diagrams (C1-C11)
         run: python3 scripts/docs_check.py check
       - name: fact ledger
@@ -1052,7 +1060,9 @@ jobs:
           components: clippy
       - uses: Swatinem/rust-cache@v2
         with:
-          workspaces: clients/zether-prover
+          workspaces: |
+            clients/zether-prover
+            clients/zether-prover/pool
       - uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11 (2026-11-26); its manifests pin each tool's sha256
         with:
           tool: wasm-bindgen@0.2.130
@@ -1071,6 +1081,32 @@ jobs:
         run: WASM_BINDGEN=wasm-bindgen ./wasm-smoke.sh
       - name: wasm build and node smoke, hazmat (the prover in wasm)
         run: ZETHER_HAZMAT=1 WASM_BINDGEN=wasm-bindgen ./wasm-smoke.sh
+      # the pool prover (zether-pool, its own crate and lock on arkworks 0.5; plan 2026-12-02-zether-anonymity-l0 T1)
+      - name: pool clippy (default, test-hooks)
+        working-directory: clients/zether-prover/pool
+        run: |
+          cargo clippy --locked --all-targets -- -D warnings
+          cargo clippy --locked --all-targets --features test-hooks -- -D warnings
+      - name: pool Poseidon constants (ZAP-27, the Grain port, offline)
+        working-directory: clients/zether-prover/pool
+        run: |
+          python3 -I gen_poseidon.py --check
+          python3 -I test_gen_poseidon.py
+      - name: pool tests (default, test-hooks)
+        working-directory: clients/zether-prover/pool
+        run: |
+          cargo test --locked --release
+          cargo test --locked --release --features test-hooks
+      - name: pool vectors (ZAP-79, smartcontracts/vectors/zether-pool/, regenerated byte for byte)
+        working-directory: clients/zether-prover/pool
+        run: cargo run --locked --release --features test-hooks --bin zether-pool-vectors -- --check
+      - name: pool wasm build and node smoke
+        working-directory: clients/zether-prover/pool
+        run: WASM_BINDGEN=wasm-bindgen ./wasm-smoke.sh
+      # Task 17 Step 3 (ZAP-9, ZAP-42 (3); reviews Z-13, Z-14, R5-1, R5-4): the release rows are checked against the
+      # committed final transcript (srs/eip4844-2p15.json, no network) by pool/tests/release.rs in the test-hooks run above
+      # (zether-pool-setup keys --check, zether-pool-vectors release --check, each also refusing an edited row); the
+      # extraction from the published EIP-4844 transcript.json is the manual workflow pool-transcript.yml
       - uses: ./.github/actions/foundry
         with:
           version: v1.9.0
@@ -1368,6 +1404,7 @@ jobs:
             (cd "$d" && cargo deny --locked --all-features --config ../ua-rs/deny.toml check -D index-failure)
           done
           (cd clients/ua-dart-frb/rust && cargo deny --locked --all-features --config ../../ua-rs/deny.toml check -D index-failure)
+          (cd clients/zether-prover/pool && cargo deny --locked --all-features check -D index-failure)
       - name: cargo audit (the same six, deny.toml's ignores)
         run: |
           ignore=$(python3 -c 'import tomllib; print(" ".join("--ignore " + a["id"] for a in tomllib.load(open("clients/ua-rs/deny.toml", "rb"))["advisories"]["ignore"]))')

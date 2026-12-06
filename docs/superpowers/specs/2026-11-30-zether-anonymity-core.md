@@ -1,6 +1,8 @@
 # Zether anonymity: L0, the core mathematics (`zether-prover`)
 
-**Status:** SPECIFIED; nothing built; Jellyfish (`jf-plonk` 0.8.0) and the CP column are unaudited, every circuit and Σ
+**Status:** BUILT at L0 for circuits 0–18 (`clients/zether-prover/pool`, and `zether-prover`'s pool transfer; plan
+2026-12-02-zether-anonymity-l0 Tasks 1–16); circuit 19 (LegoGroth16) and the release keys from the pinned transcript
+(Task 17) PLANNED; Jellyfish (`jf-plonk` 0.8.0) and the CP column are unaudited, every circuit and Σ
 link **UNAUDITED**. Layer L0 of the Zether anonymity design (owner 2026-12-01: one file per layer); the overview,
 [2026-11-30-zether-anonymity.md](2026-11-30-zether-anonymity.md), holds the rulings, security (§11) and the vectors
 (§14). Rule ids and section numbers are the design's, unchanged. Zether ≠ PQZ.
@@ -20,7 +22,7 @@ layer's circuits and keys.
   verifiers, ZAP-9), proving through `ua-rs`'s `zether` facade; the vectors of ZAP-79.
 - **Build when:** first (L0; owner 2026-12-01, build order (b)).
 
-## 6. Circuits and their statements (SPECIFIED)
+## 6. Circuits and their statements (BUILT: circuits 0–18; circuit 19 PLANNED)
 
 <a id="ZAP-27"></a>**ZAP-27 — The hash.** Poseidon over BLS12-381 `Fr`: `t = 3`, S-box `x^5`, `R_F = 8`, `R_P = 57` (the reference instance
 `poseidonperm_x5_255_3.sage`, IAIK `hadeshash` [cited]); `hash2(tag, x, y) = perm([tag, x, y])[1]`. Tags: `OWNER 1`,
@@ -179,10 +181,10 @@ pools never shares one; one gate on the measured circuit, controller call consis
 `hash2(PAIR, a, ρ)` share the tag; position separates them: the leaf hash is ordered, so a right pair chosen as some
 `hash2(PAIR, v′, label′)` is only a note whose owner is `v′` (review Z-5).
 
-<a id="ZAP-29"></a>**ZAP-29 — Deposit statement** (both proof systems). Public: `leaf`, `label`, `ctx`; committed: `v` (in `cCp`, ZAP-38);
+<a id="ZAP-29"></a>**ZAP-29 — Deposit statement** (both proof systems; LegoGroth16 PLANNED, ZAP-43). Public: `leaf`, `label`, `ctx`; committed: `v` (in `cCp`, ZAP-38);
 witness: `p`. Constraint: `leaf = hash2(LEAF, hash2(PAIR, v, label), p)`. No range check: `v` is the transfer's amount,
-in `[0, 2^64)` by the transfer's range proof and `≤ 2^54` by CTR-ZTH-26, and the Σ link ties the two. About 2 `hash2`
-(≈ 390 gates TurboPlonk; domain 2^9) [estimate].
+in `[0, 2^64)` by the transfer's range proof and `≤ 2^54` by CTR-ZTH-26, and the Σ link ties the two. About 2 `hash2`;
+size: 400 gates, domain 2^9 (circuit 18) [measured: `smartcontracts/vectors/zether-pool/gates.json`, the pinned counts].
 
 <a id="ZAP-30"></a>**ZAP-30 — Withdraw statement, `LINEAGE`** (the spike's relation, review fixes included, plus `poolId`). Public, in this
 order: `root, nf, changeLeaf, w, fee, ctx, poolId`, then `aspRoot` with association; with the auditor link one committed
@@ -195,14 +197,13 @@ for any bit, never relying on the library's witness check); `index` packed from 
 (no zero-leaf alternative: the terminal spend is dropped, owner 2026-12-01, ZAP-69):
 **the change note keeps the spender's `a`** (ruling 11, review E-2); with association, `hash2(ASSOC, label, 0)` reaches
 `aspRoot` through a second path (positions free: one label has one association leaf). One gate on zero wires keeps every
-selector commitment live (review A-12). Size: 8,185 gates measured, 8,186 with `poolId` (domain 2^13); with association
-14,720 [measured, the L0 build's pinned counts]; the key chain adds two `hash2`, ≈ 390 gates [estimate: ≈ 195 each,
-ZAP-64], so ≈ 8,576 (domain 2^14) and ≈ 15,110 with association [estimate].
+selector commitment live (review A-12). Size, with `poolId` and the key chain: 8,578 gates (circuit 0, domain 2^14);
+with association 15,112 (circuit 2) [measured: `smartcontracts/vectors/zether-pool/gates.json`, the pinned counts].
 
 <a id="ZAP-31"></a>**ZAP-31 — Ragequit statement, `LINEAGE`.** Public: `leaf, index, label, v, nf, poolId, ctx`. Witness: `ask, nk, d, ρ`.
 Constraints: ZAP-28's key chain to `a = hash2(OWNER, o, d)`, `leaf = leaf(v, label, a, ρ)`, `nf = hash2(NF, nk, index + 2^32·poolId)`. The same
 nullifier as the note's withdraw, so whichever lands first wins. A deposit made for another owner has no ragequit by its depositor
-alone under `LINEAGE` (ruling 11); the note's owner and the depositor can ragequit it together (ZAP-22, ZAP-46). ≈ 7 `hash2` with the key chain (≈ 5 before), ≈ 1.4 k gates, domain 2^11 [estimate].
+alone under `LINEAGE` (ruling 11); the note's owner and the depositor can ragequit it together (ZAP-22, ZAP-46). Size: 1,384 gates, domain 2^11 (circuit 16) [measured: `smartcontracts/vectors/zether-pool/gates.json`, the pinned counts].
 
 <a id="ZAP-32"></a>**ZAP-32 — `ragequitMode`.** `LINEAGE` (default): ZAP-30, ZAP-31. `CREATOR` (option): ZAP-33.
 
@@ -218,9 +219,8 @@ hash2(RHO, ρ, 0)` and the owner kept) the depositor can open, and ragequit, eve
 only a note whose live opening it holds, so not a kept successor of a `passed = 0` delivery, whose `ρ′_free` is its
 holder's (Codex W-6, controller call 178 of the PQZ anonymity spec's §17; ruling 11's "every note stays ragequittable by its depositor"; the `passed` flag and the derived `ρ′` are the
 controller's construction of that ruling). Ragequit: public as ZAP-31; witness `a, ρ, passed`; `leaf = hash2(LEAF,
-hash2(PAIR, v, label), hash2(T(passed), a, ρ))`, `nf` as above; no key. Size: the withdraw 8,392 [measured, the L0
-build], ≈ 8,780 with the key chain (domain 2^14), with association 14,926 [measured], ≈ 15,320 [estimate]; the ragequit
-≈ 4 `hash2` [estimate], unchanged. A depositor that marks a note for another
+hash2(PAIR, v, label), hash2(T(passed), a, ρ))`, `nf` as above; no key. Size: the withdraw 8,784 (circuit 4, domain
+2^14), with association 15,318 (circuit 6); the ragequit 799, domain 2^10 (circuit 17) [measured: `smartcontracts/vectors/zether-pool/gates.json`, the pinned counts]. A depositor that marks a note for another
 owner `passed = 0` only loses its own ragequit of the later hops (a wallet rule sets it). **Booleans (spec review F-4):**
 `passed` is boolean by its own gate in the withdraw and the ragequit, `x` and `passed2` in the withdraw (the ragequit
 has no transfer or successor; Codex X-8, controller call 201 of the PQZ anonymity spec's §17), and `T(·)` is a select
@@ -265,16 +265,15 @@ and `fee` trade off (`change` equal) the two masks are equal and the difference 
 difference. A mask from `nf` would give `w₁ − w₂` in clear. `w` appears in neither
 the public inputs nor `ctx`; `fee` stays public. The recipient's key `Y_rcpt` and the auditor key `Y_a` enter through the
 credit's Σ transcript (ZAP-65) and `ctx` (the credit's points, the recipient UA). Size: the public-amount variant + one
-`hash2` (≈ 195 gates) + one addition + the commitment's row [estimate]; largest (`CREATOR`, association, auditor link,
-hidden) 15,126 [measured, the L0 build], ≈ 15,516 with the key chain [estimate].
+`hash2` + one addition + the commitment's row: 8,777 (circuit 8) against 8,578 (circuit 0); largest (`CREATOR`,
+association, auditor link, hidden) 15,518 (circuit 15) [measured: `smartcontracts/vectors/zether-pool/gates.json`, the pinned counts].
 
 <a id="ZAP-34"></a>**ZAP-34 — The size budget.** Jellyfish needs `n + 3` G1 powers for a domain of `n`, so under the 32,768-power transcript
 the largest domain is 2^14 (16,384 gates). The largest variant (`CREATOR`, association, auditor link, hidden amount,
-ZAP-64) is 15,126 gates with both committed values [measured, the L0 build's pinned counts for circuits 0–15 on branch `zether-anonymity-build`, 8,186 …
-15,126, before the key chain], 1,258 under it; ZAP-28's key chain adds two `hash2` to all 16, ≈ 390 gates [estimate],
-so ≈ 8,576 … ≈ 15,516, the largest ≈ 868 under 2^14 and every circuit on the 2^14 domain (circuits 0 and 1 move up from
-2^13, doubling their proving time) [estimate]; the public-amount variant of the same options (circuit 7, with the link) 14,927
-[measured; 14,926 is circuit 6, without the link], ≈ 15,317 [estimate] (Codex L0 C-8, call 116). A circuit change that crosses 2^14 needs a new ceremony (ruling 4) or a PLONK variant whose masking
+ZAP-64) is 15,518 gates with both committed values, 866 under 2^14; the 16 withdraw circuits are 8,578 … 15,518, every
+one on the 2^14 domain (ZAP-28's key chain moved circuits 0 and 1 up from 2^13, doubling their proving time); the
+public-amount variant of the same options (circuit 7, with the link) 15,319, circuit 6 (without it) 15,318; the ragequits
+1,384 and 799, the deposit 400 [measured: `smartcontracts/vectors/zether-pool/gates.json`, the pinned counts] (Codex L0 C-8, call 116). A circuit change that crosses 2^14 needs a new ceremony (ruling 4) or a PLONK variant whose masking
 fits the domain; the build measures all 16 withdraw variants' gate counts (ZAP-9) and pins them, and stops for the owner
 if one crosses 2^14; crossing 2^13 (the base `LINEAGE` variant had 6 gates of room, and the key chain crosses it) doubles that variant's domain and
 proving time, a recorded cost, not a stop; the build measures prove time and peak memory per variant and target with
@@ -313,10 +312,10 @@ value, ZAP-37):
 | Element | Encoding | Group check | Identity `O` |
 |---|---|---|---|
 | G1 point: PLONK commitments and opening proofs, `cCp`, every Σ and PoK point, the credit's and the link's points, LegoGroth16's `A`, `C` | 128 B, `pad16 ‖ x ‖ pad16 ‖ y` (zether.md §3), padding zero, `x, y < p` | on the curve and in the subgroup by G1MSM or the pairing check (EIP-2537 runs both checks there; G1ADD checks the curve but not the subgroup, Codex RR-12): each point is an input of at least one, a point otherwise used only in G1ADD goes through a one-point G1MSM | refused, except where this spec names `O` (`a3 = a4 = O` and `cWa = dWa = O` without the auditor copy, ZAP-65) |
-| G2 point: LegoGroth16's `B` | 256 B, EIP-2537's G2 encoding (`x = x0 ‖ x1`, `y = y0 ‖ y1`, each 64 B padded), every part `< p` | on the curve and in the subgroup by the pairing check, which EIP-2537 runs on every pairing input | refused |
+| G2 point: LegoGroth16's `B` (PLANNED, ZAP-43) | 256 B, EIP-2537's G2 encoding (`x = x0 ‖ x1`, `y = y0 ‖ y1`, each 64 B padded), every part `< p` | on the curve and in the subgroup by the pairing check, which EIP-2537 runs on every pairing input | refused |
 | scalar: PLONK evaluation, Σ / PoK response | 32 B big-endian, `< r` | — | 0 allowed; the challenge `e ≠ 0` |
 
-Fixtures through the actual verifiers, PLONK and LegoGroth16: per row a valid element and, as separate fixtures, one
+Fixtures through the actual verifiers, PLONK and (with its build round, ZAP-43) LegoGroth16: per row a valid element and, as separate fixtures, one
 off the curve, one on the curve but off the subgroup, one with a coordinate `≥ p`, and the identity; for `B` the same
 four in G2. The off-subgroup fixture of a point otherwise used only in G1ADD kills a verifier mutant that drops its
 one-point G1MSM (RR-12).
@@ -344,7 +343,7 @@ as a failed check. The refusal calls are a check that the address holds the prec
 that answers wrongly: a faulty precompile is outside the threat model (owner 2026-12-04,
 [ARCH-POS-38](../../decisions.md#ARCH-POS-38)), and a starved refusal call counts as a refusal.
 
-## 7. The Σ links and the commit-and-prove commitment (SPECIFIED)
+## 7. The Σ links and the commit-and-prove commitment (BUILT)
 
 <a id="ZAP-68"></a>**ZAP-68 — Randomness** (spec review R-1, R2-1; one rule for every Σ link and opening PoK of this section). Every Σ and
 PoK nonce (`k_*`), the commitment blinders `r_0`, `r_1`, the credit's `s` and `t_w` (ZAP-65) and the auditor link's `t`
@@ -360,7 +359,20 @@ coordinate's nonce): under the test feature the prover records every draw with i
 and its coordinate (`k_v` / `k_u`, `k_s`, `k_t`, `k_w`, `k_l`, `k_0`, `k_1`, `r_0`, `r_1`, `s`, `t_w`, `t`); the test
 fails when one value appears twice, within one proof or across two proofs of one note. A prover mutant that reuses only
 the amount coordinate's nonce (`k_u` of the PoK equal to `k_v` of the link, every other nonce fresh) is killed by it, in
-each link and PoK pair (deposit, credit, auditor link).
+each link and PoK pair (deposit, credit, auditor link). **Stated limit: variable-time arithmetic** (review Z-30, Fable
+C-5; controller call). The prover's scalar multiplications and MSMs (the Σ and PoK responses' points, `cCp`, the KZG
+commitments) run on arkworks, which has no constant-time path; the time of a multiplication by a short secret (`w`,
+`v`, a 64-bit amount) can show its bit length to an observer on the same machine. The prover is a client-side
+prover on the user's own device (a wallet, a browser tab); a shared or co-hosted prover is outside this model. The
+same holds for `zether-prover`'s curve code. **Stated limit: memory wiping is best effort** (review CX3 C-1; controller
+calls 2026-12-06, after reviews CX3 C-1, CX4 C-1, R4-2). Only the named secret buffers this crate holds are wiped:
+the seeds, the witnesses and witness vectors (the circuit's assignment and committed values), the blinders and
+openings, the commit-and-prove column storage and its quotient and opening-batch accumulators, the contribution's
+powers. Temporaries produced inside polynomial arithmetic in this crate's prover (`src/plonk/prover.rs`: the wire,
+permutation, quotient and linearisation polynomials, sums, FFT buffers) and in dependencies (arkworks' and
+jellyfish's polynomials, FFT and MSM scratch, library-internal clones, the ChaCha20 state) are not wiped, nor stack
+copies the compiler makes. A later finding about secret lifetime in such temporaries or in dependency memory closes
+against this limit.
 
 <a id="ZAP-70"></a>**ZAP-70 — Byte formats** (Codex ALL-15; one table for every transcript and derivation of this spec). Names: `u8(x)`
 1 byte; `u32be(x)` 4 bytes big-endian; `u64be(x)` 8; `u256be(x)` 32; `Fr32be(x)` 32 bytes big-endian of a field
@@ -385,6 +397,10 @@ PQZ anonymity spec's §17).
 | opening PoK, `"SCAAS-ZETHER-POOL-OPENING-V1"` (ZAP-67) | `chainUid`, `chainid`, `token`, `stmt`; `role`: u8; `proof`: digest (`keccak256` of the proof bytes); `B1`, `B2`, `B3` (`O` under LegoGroth16), `cCp`, `a`: G1 |
 
 The PLONK transcript is `SolidityTranscript` (ZAP-35: its header widths and Jellyfish's labels, pinned by its KAT).
+After the 32-byte header it absorbs `[τ]_2`, the key's `beta_h` (the G2 point ZAP-9's preimage holds uncompressed,
+256 B), in arkworks' compressed form, 96 B (`x.c1 ‖ x.c0` big-endian, the flags in the top bits of the first byte);
+then `k`, the selector and sigma commitments, the public inputs (review Z-19, Fable X-3). Every beta row of
+`transcripts.json` names the 96 bytes as `srsG2Compressed`.
 The HKDF `info` strings of ZAP-53 – ZAP-55 are the byte strings written there in these names. Vectors (§14) pin `st`
 after every absorb and the challenge of each transcript, reproduced by two implementations (Rust and Solidity).
 **The PLONK proof** (reviews Z-2, X-15; the spike's `PlonkVerifierBls.sol` layout): `wires[5]`, `prodPerm`, `quot[5]`,
@@ -396,7 +412,7 @@ absorb order is ZAP-35's, each `cCp_k` after the five wire commitments and immed
 public inputs ‖ wire commitments 0–4 ‖ `cCp_k` in ZAP-64's order, each point as `SolidityTranscript` absorbs it, `x ‖ y`, 48 bytes each (the
 upstream form and the spike verifier's 96 bytes, not ZAP-36's 128-byte calldata encoding; controller call 48, build
 Task 6); pinned as vector rows for the one-column deposit and one two-column hidden withdraw, the L0 plan's Task 15; Codex C-6, Fable FZ-11), each `π_k(ζ)` after `permNext` and
-before `v`. **The LegoGroth16 deposit proof** (the key library of that option; review R2-Z-1): `A` (`G1`), `B` (`G2`),
+before `v`. **The LegoGroth16 deposit proof** (PLANNED, ZAP-43; the key library of that option; review R2-Z-1): `A` (`G1`), `B` (`G2`),
 `C` (`G1`), in that order with ZAP-36's encodings: 128 + 256 + 128 = 512 B; another length is `BadProof`. Its
 commitment `D` is not in the proof: the pairing check takes the entry's `sigma.cCp`, the one point the Σ link and the
 opening PoK check, so the three cannot see different commitments (review R3-1).
@@ -455,7 +471,7 @@ soundness does not wait on that argument. The CP column is used by the hidden-am
 `depositProofSystem` says (it is a PLONK circuit on the withdraw key), so LegoGroth16 does not replace it there. A written
 and reviewed argument (ARCH-POS-14) of knowledge soundness of PLONK with the column, the span restriction and the Σ link
 without the PoK stays an optional later item; if it holds, a later release may drop the PoK (new transcript constants and
-keys: a new release version, never a change to a token). LegoGroth16 (the option): `D = v·B_1 + r·B_2` with the bases of
+keys: a new release version, never a change to a token). LegoGroth16 (the option, PLANNED, ZAP-43): `D = v·B_1 + r·B_2` with the bases of
 its own setup, never opened, carried as the entry's `sigma.cCp` (ZAP-70, review R3-1).
 
 <a id="ZAP-67"></a>**ZAP-67 — The opening proof of knowledge** (owner 2026-11-30, ARCH-POS-31's Change). Every
@@ -522,14 +538,17 @@ zR1·B_3 == a5 + e·cCpW`. Transcript: zether.md §5's (bytes: ZAP-70), initiali
 so neither the recipient's `x` nor the auditor's `x_a` weakens binding (as `dA` in ZAP-40); the shared `zW` ties the
 credit's and the copy's value to the circuit's `w`, so the credit is worth exactly what left the note. `w ≤ v`, the
 value of what was once a Zether amount, so the recipient decrypts it as any incoming transfer. **Randomness:** `s`,
-`t_w` and every nonce are fresh per proof (ZAP-68). Nobody needs to rebuild them: the recipient opens the credit with its own key, the auditor with `x_a`. Size: 5 G1 + 5 scalars
+`t_w` and every nonce are fresh per proof (ZAP-68). **The recipient's key:** `Y_rcpt` is the key the recipient UA hashes
+(`UA = keccak256(TAG(zether-bls12381) ‖ Y_rcpt)`, CTR-UA-22; no rotation, CTR-UA-13), as the contract reads it by
+`keyOf(recipient)` (ZAP-62 (2)); P1's prover refuses another pair before it encrypts `w`, and the reference verifier
+refuses it (review Z-7). Nobody needs to rebuild them: the recipient opens the credit with its own key, the auditor with `x_a`. Size: 5 G1 + 5 scalars
 and the opening PoK, 1,024 B; the credit 5 G1, 640 B [estimate].
 
-## 8. Setup (SPECIFIED)
+## 8. Setup (BUILT: the update checks, the key generator, the release's final transcript and keys (`srs/eip4844-2p15.json`, `keys-release.json`, `proofs-release.json`, `POOL_KEY_DIGESTS`); a contribution, LegoGroth16's phase 2 PLANNED)
 
 <a id="ZAP-41"></a>**ZAP-41 — The withdraw and CP-PLONK reference string** (ruling 4). Start: the 2^15 sub-transcript of the EIP-4844 KZG
 ceremony (`ethereum/kzg-ceremony` `transcript.json`, 32,768 G1 and 65 G2 powers, 141,416 contributions, 2023-01-13 to
-2023-08-08 [cited, research note §11.4]). **Used as published, with no contribution of ours** (owner 2026-12-06, [ARCH-POS-31](../../decisions.md#ARCH-POS-31)'s Change of that day): soundness rests on the 141,416 contributions, one honest participant sufficing; the release pins that transcript's sha256 and generates its keys from it. The contribution procedure below is kept for a later release that chooses to add one (a later contribution gives new keys and a new release version, never a change to a token). A contribution: a secret `s` from a CSPRNG on an offline machine; every G1
+2023-08-08 [cited, research note §11.4]). **Used as published, with no contribution of ours** (owner 2026-12-06, [ARCH-POS-31](../../decisions.md#ARCH-POS-31)'s Change of that day): soundness rests on the 141,416 contributions, one honest participant sufficing. The release's final transcript is that sub-transcript, extracted in this crate's form (`zether-pool-setup extract`: refused unless the published `transcript.json`'s sha256 is `8ed1c738…c848`, its Git LFS oid at `ethereum/kzg-ceremony` 38185acb, 253,714,449 bytes [cited], a provenance constant of the tool cited by ZAP-42, not a release pin; the output is deterministic). `POOL_TRANSCRIPT_SHA256` is the sha256 of that extracted file, not of the published `transcript.json` (review R5-1), and the keys are generated from it. The contribution procedure below is kept for a later release that chooses to add one (a later contribution gives new keys and a new release version, never a change to a token). A contribution: a secret `s` from a CSPRNG on an offline machine; every G1
 power `i` times `s^i`, every G2 power `j` times `s^j`; published with `[s]_2` and the ceremony's update checks
 (`e([τ′]_1, [1]_2) = e([τ]_1, [s]_2)` for the first power and the random-linear-combination check of consecutive powers
 in G1 and G2, as `kzg-ceremony-specs`); `s = 0` and identity points refused; `s` destroyed. Further contributors append
@@ -538,22 +557,46 @@ from it; a later contribution gives new keys and a new release version (the fact
 token. **Operation (spec review A-17):** the contribution is run by two named operators together, on a machine with no
 network, booted from a pinned image; `s` is drawn and used there only, the updated transcript leaves on removable media,
 the machine's storage is wiped, and both operators publish a signed statement of the procedure (no attestation proves
-`s` destroyed: soundness rests on one honest participant, ZAP-42). The final transcript (32,768 G1 and 65 G2 points, ≈
-1.6 MB compressed [estimate]) is published as a pinned download beside the release, never fetched by a contract; CI
-checks the generator against that pinned file (ZAP-42 (3)) on every run, while the whole EIP-4844 chain (≈ 242 MB
-[cited, research note §11.4]) is verified once by ZAP-42 (1) and (2) and the result published with the release.
+`s` destroyed: soundness rests on one honest participant, ZAP-42). The final transcript (32,768 G1 and 65 G2 points; 3,552,323
+bytes as compressed points in hex, `smartcontracts/vectors/zether-pool/srs/eip4844-2p15.json`) is committed as data;
+the pinned download beside a release is that file at the release commit, the only file whose sha256 is
+`POOL_TRANSCRIPT_SHA256`, and it is never fetched by a contract. CI checks the generator against the committed file
+(ZAP-42 (3)) on every run, with no network. A manual job (`pool-transcript.yml`) checks the extraction from the
+published `transcript.json`: it downloads that file, runs `extract --check` against the committed file, which must be
+reported current, and runs it again against a copy of the committed file with one hex digit changed, which must be
+refused. The whole EIP-4844 chain (the published `transcript.json`, 253,714,449 bytes ≈ 254 MB [cited]) is verified
+once by ZAP-42 (1) and (2) and the result published with the release. **The tool's modes** (`zether-pool-setup`):
+`extract <transcript.json> <out>` writes the extraction; `extract --check <transcript.json> <committed>` makes it again
+and compares it byte for byte with the committed file; `extract --compare <extraction> <committed>` is that comparison
+alone, for an extraction already made, and needs no published file (CI runs it on every run); `contribute <in> <out>`
+and `verify-update <prev> <next>` are the contribution above and its update checks; `keys <transcript> <sha256>` and
+`keys --check` generate the key rows and compare them with the committed ones (ZAP-42 (3)). **Files:** every file these
+modes and `zether-pool-vectors release` read or write is a regular file; a link or anything else at an input or output
+name is refused, at an output name before any input is read, so a link's target is never written. **Label:** only the
+file whose sha256 is `POOL_TRANSCRIPT_SHA256` is labelled `release`; an update made by `contribute` is labelled
+`contribution`, whatever its input's label.
 
 <a id="ZAP-42"></a>**ZAP-42 — Verification**, by anyone, with open tools: (1) the existing verifier (`kzg-ceremony-verifier`) over the whole
 EIP-4844 chain, (2) the update checks of our and every later step, (3) a deterministic generator recomputes, per proof
 system from its own pinned artefacts (ZAP-9: the PLONK keys and the CP bases `B_1..B_3` from this transcript,
-LegoGroth16's key from its phase 1 and phase 2, ZAP-43) and the circuits, every verifying key and the release's
+LegoGroth16's key from its phase 1 and phase 2 once that option is built, ZAP-43) and the circuits, every verifying key and the release's
 constants, and compares each key's digest with `POOL_KEY_DIGESTS` (Codex ALL-2); the generator's output is a vector
 (§14) and CI checks it as the spike's `gen_params --check`. Security: the published proofs
 of updatable setups without a final random beacon are in the algebraic group model with a random oracle; the last
 contributor can bias the string but not break it; sound if one participant was honest (with no contribution of ours, one
 of the EIP-4844 ceremony's).
 
-<a id="ZAP-43"></a>**ZAP-43 — LegoGroth16** (the deposit option): a phase 1 with Groth16's terms (`τ^i` in G1 and G2, `ατ^i`, `βτ^i`) of at
+<a id="ZAP-43"></a>**ZAP-43 — LegoGroth16** (the deposit option; **PLANNED**: specified, not built in the L0 round; owner
+2026-12-06, [ARCH-POS-31](../../decisions.md#ARCH-POS-31)'s Change). `depositProofSystem` (ZAP-1) names the deposit's proof
+system: 0, CP-PLONK (ZAP-38; circuit 18), the default and the one the L0 round builds; 1, LegoGroth16 (circuit 19),
+specified here and built in a round of its own. **Until that round** no release carries circuit 19's key or its
+verifier, a token creation naming LegoGroth16 reverts `DepositProofSystemNotBuilt` (ZAP-2), the prover refuses circuit
+19, and every LegoGroth16 clause of this design is PLANNED with it: ZAP-9's `LEGO-V1` preimage and phase pins, ZAP-36's
+G2 row, ZAP-70's 512 B proof, and the LegoGroth16 cases of ZAP-38, ZAP-39 and ZAP-67. **What its build round settles**
+(open items of the option, none a reason to drop it): (1) the phase 2 below, which runs over `δ` and `η` and which no
+existing tool runs (research note §11.6): its protocol, its verifier and their cryptography review, the question of
+`γ` included; (2) the crate and its arkworks major (**Crate** below); (3) the `LEGO-V1` serializer and its second-tool
+preimage (ZAP-9); (4) the measured gas of the entry (the contract spec's §10 rows are estimates). The option: a phase 1 with Groth16's terms (`τ^i` in G1 and G2, `ατ^i`, `βτ^i`) of at
 least the deposit circuit's size, extended by our contribution as ZAP-41: the Zcash Powers of Tau (BLS12-381, 2^21, 87
 contributions [cited §11.4]; the EIP-4844 transcript has no `α`, `β` terms and 65 G2 powers, so it does not serve); then a
 circuit-specific phase-2 MPC of our own, open to contributors, sound if one is honest, rerun whenever the deposit circuit
@@ -565,7 +608,8 @@ Groth16 lacks (the commitment bases, and the blinding bases over `γ` and `δ`);
 contributes to `δ` only, so stock phase-2 tools do not produce this key. The build states which trapdoors the phase 2
 contributes to (`δ`, and `γ` or `η` where the key needs them secret) and each step's verification, from the LegoSNARK
 paper's `ccGroth16` setup and the chosen crate's key structure (UNSURE until then: a cryptography-review item); if a
-custom MPC is needed, it is this option's real cost and the owner sees it before the option is built. **Release check
+custom MPC is needed, it is this option's real cost and the owner sees it before the option is built (seen 2026-12-06,
+research note §11.6: a phase 2 over `δ` and `η`, no existing tool; the option is kept and waits for its build round). **Release check
 (Codex ALL-2; apart from the open question of how phase 2 runs):** the ZAP-41 transcript's hash says nothing about this
 key, since two phase-2 outputs over one phase 1 differ. The release pins `LEGO_PHASE1_SHA256` and `LEGO_PHASE2_SHA256`
 and the key's digest (ZAP-9); CI verifies the phase 1 (the Zcash chain and our update, ZAP-42 (1)–(2) for these terms)
@@ -575,8 +619,12 @@ valid phase-2 output (a second run over the same phase 1 and circuit) fails. **C
 review A-17):** the candidate `legogroth16` 0.18.0 is on arkworks 0.4 while `jf-plonk` 0.8.0 is on 0.5 and
 `zether-prover` on 0.6 (ZAP-74): a third arkworks major in `ua-rs`'s `zether` feature, a second ARCH-POS-30 exception, and no audit found [cited, research note §11.1]; the option is built only
 with a crate on the prover's arkworks major or with that exception written, and its library is UNAUDITED as Jellyfish.
+A port of the crate to arkworks 0.6, `zether-prover`'s major, exists on the fork `dinhduongha/docknetwork-crypto`, branch
+`ark-0.6`, with outputs byte-identical to the 0.4 crate's [stated by the owner 2026-12-06; not re-run for this spec]: with
+it the option adds no third major and no second exception. The build round pins the crate and its revision and repeats
+that equality as a test.
 
-## 20. Implementation homes, vectors and gate steps (SPECIFIED)
+## 20. Implementation homes, vectors and gate steps (BUILT)
 
 <a id="ZAP-73"></a>**ZAP-73 — Where each part lives, what pins it, what runs.** §6 to §8 define the circuits, links and
 setup; this rule changes none of them and names their homes. The Rust side lives in the pool crate `zether-pool` under `clients/zether-prover/pool/` (beside the
@@ -584,12 +632,12 @@ Zether transfer prover, its own arkworks major, ZAP-74; review R2-3; the spike s
 
 | Part | Rust (`zether-pool`) | Solidity (contract layer) | Vector rows (ZAP-79) |
 |---|---|---|---|
-| the transfer statement and prover under the pool `opTag` (§2; ZAP-15 (7); reviews Z-4, X-15) | the existing builder and prover, taking the pool `opTag`, `H_pool` as the one receiver key, `envelopeBinding = statementDigest`, the memo's `toUA_1 = 0` | `ZetherLib`'s builder and the transfer verifier (§2) | the transfer rows under both pool `opTag`s, byte-equal to the Solidity builder |
+| the transfer statement and prover under the pool `opTag` (§2; ZAP-15 (7); reviews Z-4, X-15) | the existing builder and prover, taking the pool `opTag`, `H_pool` as the one receiver key, `envelopeBinding = statementDigest`, the memo's `toUA_1 = 0`; in two steps, as the digest covers the transfer: the transfer (salt, leg, memo; the salt hedged over the build without the digest, CTR-ZTH-30), then the proof of that same transfer with the digest bound (review Z-5); the first step refuses a receiver key other than the token's `H_pool` before anything is encrypted to it (reviews Z-6, R2-1) | `ZetherLib`'s builder and the transfer verifier (§2) | the transfer rows under both pool `opTag`s, byte-equal to the Solidity builder |
 | `H_pool`, `poolId`, labels (ZAP-5, ZAP-6, ZAP-24) | hash to curve and the two derivations | the token (contract layer) | the derivation rows |
 | the note and association trees (ZAP-7, ZAP-12) | zeros, frontier, paths | the pool body library | the tree rows |
 | `wMemo` recovery (ZAP-64) | the mask's inverse | — | the memo rows |
 | Poseidon and `hash2` (ZAP-27) | a module with the Grain-regenerated constants and their KAT | the Poseidon library | the hash rows |
-| deposit circuit (ZAP-29), both proof systems (ZAP-38, ZAP-43) | the CP-PLONK circuit on `jf-plonk` with the CP column; the LegoGroth16 option behind its crate (ZAP-43) | the deposit verifiers, key libraries 18 and 19 | proofs, keys |
+| deposit circuit (ZAP-29), both proof systems (ZAP-38, ZAP-43) | the CP-PLONK circuit on `jf-plonk` with the CP column; the LegoGroth16 option behind its crate (PLANNED, ZAP-43) | the deposit verifiers, key libraries 18 and (PLANNED) 19 | proofs, keys |
 | withdraw circuits (ZAP-28, ZAP-30, ZAP-33, ZAP-64), 16 variants (ZAP-9) | one circuit builder over the variant bits | the PLONK verifier, key libraries 0–15 | proofs per `circuitId`, gate counts (ZAP-34) |
 | ragequit circuits (ZAP-31, ZAP-33) | the same builder | key libraries 16, 17 | proofs |
 | Σ links and opening PoKs (ZAP-39, ZAP-40, ZAP-65, ZAP-67), nonces drawn inside (ZAP-68) | the link provers | the link verifiers in the pool body library | transcripts, links, PoKs |
@@ -602,7 +650,9 @@ Zether transfer prover, its own arkworks major, ZAP-74; review R2-3; the spike s
 ragequit's `…_sign`, ZAP-77) calls that strict entry, through `ua-rs`'s `poolVerifyRagequit` (ZAP-74): ZAP-36's canonical
 and per-element checks before this crate's reference verifier, which reduces mod `r` (Task 13's `alias_fixtures_live`
 and `strict_refuses_fixtures`; Codex U-2, controller calls 145, 154). The entry serves circuits 16 and 17 only, its
-one consumer; another circuit is refused, and the `cCp` and Σ / PoK point fixtures are tested through the verifiers
+one consumer; another circuit is refused; the key it is given must be the one the key generator made for the
+`circuitId` it is asked for (each key carries its `circuitId` and ZAP-9 digest; a crossed key is `KeyMismatch`, as in the
+deposit and withdraw entries; review Z-1), and the `cCp` and Σ / PoK point fixtures are tested through the verifiers
 that consume those fields (Codex V-4, controller call 158). **What runs, per change** (no PQZ gate applies): the
 crate's tests at every target, wasm32 included (its build is a named task, ZAP-35); the Poseidon KAT; the transcript KATs
 reproduced by Rust and Solidity (ZAP-70); the generator's `--check` against the pinned transcript and the release

@@ -42,9 +42,7 @@ Zether kind the all-zero `pqzPool` is "empty", the other design's field, and the
 other kind, `ConfigFieldForOtherKind`. **`OFF` is accepted wherever the kind's own field exists** (public-wraps
 review round 2): on a release that carries `zetherPool` without building the Zether pool, `DEFAULT` and `OFF` are both
 accepted and resolve to off, and only `CUSTOM` is refused (`ConfigFieldForOtherKind`; public-wraps review round 3);
-"must be empty" below is about the other design's kinds. **The error's number** (clarification 2026-12-06, from the L2 plan; one rule with PQP-1): `ConfigFieldForOtherKind(uint8 field)` numbers the
-groups of `TokenConfig` (`IFactoryToken`: 4 is `conf`), and both pool fields are inside `conf`, so every case of this
-rule is `ConfigFieldForOtherKind(4)`. **Field order** (review X-4): the two anonymity designs' fields are
+"must be empty" below is about the other design's kinds. **Field order** (review X-4): the two anonymity designs' fields are
 appended after `pqzOpening`, the PQZ design's `pqzPool` (its PQP-1) then `zetherPool`, both present from the first
 release that carries either; the field of a design that release does not build must be empty
 (`ConfigFieldForOtherKind`). The node's `typed.rs` STRUCTS row, `ua-rs`'s create-token `initArgs` builder, the SDK's
@@ -59,7 +57,8 @@ struct ZetherPoolConfig {
     bool auditorLink;             // false by default (ZAP-40)
     uint8 associationMode;        // 0 ALL (default), 1 CHAIN_DERIVED, 2 NAMED_ASP (ZAP-44)
     bytes32 aspUA;                // NAMED_ASP only, else 0
-    uint8 depositProofSystem;     // 0 CP_PLONK_KZG (default), 1 LEGOGROTH16 (ZAP-29, ZAP-38)
+    uint8 depositProofSystem;     // 0 CP_PLONK_KZG (default; circuit 18), 1 LEGOGROTH16 (circuit 19; PLANNED, refused
+                                  // `DepositProofSystemNotBuilt` until its build round; ZAP-2, ZAP-43)
 }
 ```
 
@@ -113,24 +112,24 @@ support probe starved (`ProbeGasLow`); `DEFAULT` on kinds 10 / 11 (accepted, off
 accepted; `OFF` on a release that does not build the Zether pool (accepted, off); `DEFAULT` with a failed probe call
 (`ProbeGasLow`); `CUSTOM` with the support probe starved (`ProbeGasLow`); `CUSTOM` on a release that does not build the
 Zether pool (`ConfigFieldForOtherKind`); `OFF` written in `pqzPool` on a Zether kind (`ConfigFieldForOtherKind`); `DEFAULT` or `OFF` with one non-zero
-field refused; `mode = 3` refused.
+field refused; `mode = 3` refused; `CUSTOM` with `depositProofSystem = 1` on a release without circuit 19's key refused
+`DepositProofSystemNotBuilt`, nothing deployed, the same config with `depositProofSystem = 0` accepted as its positive
+control; `depositProofSystem = 2` refused `PoolConfigInvalid(7)`.
 **`CUSTOM`** (`mode == 1`, the creator's own fields, with the refusals this rule had for `enabled = true`): `denominations` longer than 8, not strictly increasing, a zero entry, or an entry above
 the token's `maxDecryptableShielded`; `ragequitMode > 1`; `auditorLink` on a token whose `auditorMode` is `NONE`;
 `associationMode > 2`; `CHAIN_DERIVED` on kinds 2 / 3 (they have no freeze to exclude by); `CHAIN_DERIVED` with
 `ragequitMode = LINEAGE` (reported as field 3; owner 2026-12-01, one rule with the PQZ design's PQP-2: the label's
 depositor always has an exit; kinds 10 / 11 take any association mode, ruling 9 as changed 2026-12-01); `aspUA` set without `NAMED_ASP`, or `NAMED_ASP` with `aspUA` zero or not a
-registered UA; `depositProofSystem > 1`, or `depositProofSystem = 1` on a release whose pool verifier set carries no
-key for circuit 19 (`POOL_KEY_DIGESTS[19]` is zero: the LegoGroth16 option is not built, ZAP-9), which is
-`PoolConfigInvalid(7)` too, read from the release and never from the chain (clarification 2026-12-06, from the L2 plan). On kinds 10 / 11 the pool requires neither bit 7 `PAUSE` nor bit 5 `FREEZE`
+registered UA; `depositProofSystem > 1`. **A deposit proof system the release does not build fails closed** (owner
+2026-12-06, [ARCH-POS-31](../../decisions.md#ARCH-POS-31)'s Change; ZAP-43): after the field checks above, `depositProofSystem = 1`
+(LegoGroth16) on a release whose pool verifier set carries no key for circuit 19 reverts
+`DepositProofSystemNotBuilt()`, a named error of its own, not `PoolConfigInvalid`: the value is valid and specified, its
+verifier is not built yet. The L0 release is such a release. Only `CUSTOM` reaches the check (`DEFAULT` and `OFF` need
+the field zero), so it changes neither of them. On kinds 10 / 11 the pool requires neither bit 7 `PAUSE` nor bit 5 `FREEZE`
 in the administration word and changes neither bit's meaning (owner 2026-11-30, revised); what a pool token without
 them lacks is stated in ZAP-25. A `CUSTOM` pool needs the release's pool verifiers for every chosen option (ZAP-9);
 the token's verifier-support check covers them, with the pool verifier set's own `isSupportedOnThisChain()` (ZAP-37:
 the pairing precompile `0x0f` too; `VerifierUnsupportedOnThisChain`).
-**The field numbers of `PoolConfigInvalid`** (clarification 2026-12-06, from the L2 plan): 1 `mode`, 2 `denominations`,
-3 `ragequitMode`, 4 `auditorLink`, 5 `associationMode`, 6 `aspUA`, 7 `depositProofSystem`. A refusal reports the field
-it reads (`CHAIN_DERIVED` on kinds 2 / 3 is 5); the stated exception stays (`CHAIN_DERIVED` with `LINEAGE` is 3). The
-order of the list is the order of the checks, pinned by two-fault rows: `CHAIN_DERIVED` with `LINEAGE` on kind 2
-reports 5, the earlier check.
 
 <a id="ZAP-3"></a>**ZAP-3 — Fixed at `initialize`:** the sink key `H_pool` (ZAP-5), the pool constant `poolId` (ZAP-6), the empty-tree
 root pushed into the root window (ZAP-7), and under `CHAIN_DERIVED` the empty association root.
@@ -171,22 +170,24 @@ ordered pages (`poolSpends`, ZAP-66) without naming a nullifier (ZAP-56).
 <a id="ZAP-9"></a>**ZAP-9 — Verifying keys.** The pool verifiers are the release's, one canonical set fixed at deployment
 ([CTR-ZTH-20](../../contracts/zether.md#CTR-ZTH-20)); the creator never names one. One key per circuit variant: the
 withdraw for each `amount (public / hidden) × ragequitMode × (association on / off) × auditorLink` (16 keys), the
-ragequit for each `ragequitMode` (2), the deposit for each `depositProofSystem` (2): 20 keys. The keys live in linked
-key libraries (§17 Q1), grouped so each library stays under the form line: 20 keys of ≈ 2.5–3 KB are ≈ 50–60 KB
-[estimate], so at least two libraries; the build measures them and pins the split with `LinkClosure` pins.
+ragequit for each `ragequitMode` (2), the deposit for each `depositProofSystem` (2): 20 keys specified. **19 are built** (16 withdraw, 2 ragequit, the CP-PLONK
+deposit, circuit 18); circuit 19's key (LegoGroth16) is PLANNED and comes with that option's build round (ZAP-43; owner
+2026-12-06), so the L0 release carries 19 keys and `POOL_KEY_DIGESTS` over `circuitId` 0–18. The keys live in linked
+key libraries (§17 Q1), grouped so each library stays under the form line: 19 keys of ≈ 2.5–3 KB are ≈ 48–57 KB
+[estimate] (20 keys ≈ 50–60 KB), so at least two libraries; the build measures them and pins the split with `LinkClosure` pins.
 **Key binding, per proof system and circuit (spec review A-10; Codex ALL-2).** A release pins each proof system's
-ceremony artefacts: `POOL_TRANSCRIPT_SHA256` (the final transcript of ZAP-41, the source of the 16 withdraw keys, the 2
+ceremony artefacts: `POOL_TRANSCRIPT_SHA256` (the sha256 of the release's final transcript of ZAP-41, `srs/eip4844-2p15.json`, the EIP-4844 2^15 sub-transcript extracted in the pool crate's form, not of the published `transcript.json`; the source of the 16 withdraw keys, the 2
 ragequit keys, the CP-PLONK deposit key and the CP bases) and, for the LegoGroth16 option, `LEGO_PHASE1_SHA256` (ZAP-43's
 extended phase 1) and `LEGO_PHASE2_SHA256` (the deposit circuit's final phase-2 transcript, its whole contribution
-chain); and, per circuit, the generated key: `POOL_KEY_DIGESTS[circuitId]`, the sha256 of the key's canonical bytes
-with its commitment bases where it has them, one entry for each of the 20 keys. Each key library reports `(circuitId,
+chain), both PLANNED and pinned first by the release that builds circuit 19; and, per circuit, the generated key: `POOL_KEY_DIGESTS[circuitId]`, the sha256 of the key's canonical bytes
+with its commitment bases where it has them, one entry for each key the release carries (19 until circuit 19 is built, then 20). Each key library reports `(circuitId,
 keyDigest)` per key; the deploy script and the token's `initialize` refuse a library whose digest is not the release's
 for that circuit (`PoolKeyDigest`). The digest is the library's own report, so this is a guard against accident; the
 binding check, that each pinned digest comes from its proof system's pinned artefacts and the circuit, is the CI
 generator of ZAP-42 (3) and ZAP-43. **Circuit ids and the digest preimage** (Codex RR-9; byte names of ZAP-70).
 `circuitId` is a `u8`: a withdraw `8·hidden + 4·ragequitMode + 2·association + auditorLink` (0–15; `hidden` 1 for the
 hidden-amount variant, `association` 1 under `CHAIN_DERIVED` or `NAMED_ASP`), a ragequit `16 + ragequitMode` (16, 17),
-a deposit `18 + depositProofSystem` (18 CP-PLONK, 19 LegoGroth16). `POOL_KEY_DIGESTS[circuitId] = sha256(preimage)`,
+a deposit `18 + depositProofSystem` (18 CP-PLONK, 19 LegoGroth16, PLANNED). `POOL_KEY_DIGESTS[circuitId] = sha256(preimage)`,
 one versioned preimage per proof system, every point in its EVM form (`G1`, 128 B; a G2 point 256 B in EIP-2537's
 encoding, ZAP-36), never compressed, every scalar `Fr32be`, every list preceded by `u32be(length)`. PLONK:
 `"SCAAS-ZETHER-POOL-KEY-PLONK-V1" ‖ u8(circuitId) ‖ u64be(domain size) ‖ u64be(public input count) ‖` the sigma
@@ -216,19 +217,6 @@ first merge, L0 being merged before it. Negatives: a release-digest verifier set
 it, not the contract; R2-B-4); a PLONK key from the right
 transcript for another circuit variant refused; a LegoGroth16 key from another valid phase-2 output over the same phase
 1 and circuit refused, by the digest and by the CI generator.
-**Where the key libraries are linked, and what serves the words** (clarification 2026-12-06, from the L2 plan). The key libraries are
-linked into the release's pool verifier set, the one contract the token's env references. That contract verifies with
-them and serves, by declared views, each circuit's digest preimage bytes (the words `initialize` hashes) and
-`POOL_KEY_DIGESTS[circuitId]`. The token holds no key code. The views' names and signatures are the build's, pinned
-by its ABI test. A release without the LegoGroth16 option has 19 keys, not 20: circuit 19 has no key and a zero
-digest (ZAP-2 refuses the option there).
-**The slot** (owner 2026-12-06, [CTR-TOK-29](../../contracts/token-wrappers.md#CTR-TOK-29)'s Change of that day). "The
-implementation's verifier references" are the env's dependencies, and the Zether kinds use all four of the old cap.
-The cap `ChainEnvCode.MAX_DEPS` moves from 4 to 5, and the pool verifier set is `deps[ENV_ZETHER_POOL]`, index 4,
-after `ENV_ZETHER_DISCLOSURE` (index 3). The Zether kinds' `validateEnv` accepts four dependencies (a release that
-publishes no pool verifier set) or five, the fifth with code; any other count is `BadInit`. "The release publishes its
-pool verifier set" (ZAP-2) is the fifth dependency present. Only a Zether release with the pool carries it: the env
-is the release's, so each of its clones holds the five, whatever its `mode`; every other kind's env is unchanged.
 
 <a id="ZAP-10"></a>**ZAP-10 — Deposit records**, keyed by `label` (ZAP-24): `depositor (bytes32) ‖ ref (bytes32) ‖ leafIndex (u32) ‖
 depositIndex (u32, the label's position in `depositLabels`, ZAP-12) ‖ source (u8: 1 hidden, 2 public) ‖ excluded (bool)`,
@@ -237,7 +225,7 @@ three slots; `ref` is the
 of a public one. A label already present reverts `LabelTaken`.
 
 <a id="ZAP-11"></a>**ZAP-11 — Delivery records**, in state by SSTORE2: `deliveryCount`, `deliveries[i] = (leafIndex, pointer)`; the data is
-`kemScheme ‖ kemCt ‖ sealedNote ‖ creatorMemo` (ZAP-55; `creatorMemo` empty under `LINEAGE`). No field names the recipient.
+`kemScheme ‖ kemCt ‖ sealed ‖ creatorMemo` (ZAP-55; `creatorMemo` empty under `LINEAGE`). No field names the recipient.
 
 <a id="ZAP-12"></a>**ZAP-12 — Deposit list and association state.** In every mode the labels in deposit order, `depositLabels[i]` (one
 slot per deposit; the record's `depositIndex` points back; Codex ALL-1, was `assocLabels` under `CHAIN_DERIVED` only),
@@ -314,7 +302,7 @@ function mtxPoolDepositHidden(
     bytes calldata transferProof,       // Zether's transfer proof (CTR-ZTH-18), under the pool's opTag (ZAP-15 (7))
     bytes32 leaf,                       // cm (ZAP-28)
     ZetherPoolSigma calldata sigma,     // the Σ link (ZAP-39)
-    bytes calldata depositProof,        // CP-PLONK or LegoGroth16, by the token's option
+    bytes calldata depositProof,        // CP-PLONK, or LegoGroth16 once built (ZAP-43), by the token's option
     ZetherPoolDelivery calldata delivery, // empty for a self-deposit
     uint64 validUntilBlock,
     IUARegistry.UASig calldata auth     // the depositor Zether UA's Schnorr
@@ -344,8 +332,7 @@ are both checked: `t.validUntilBlock` by the transfer's own check, the entry's b
 
 <a id="ZAP-15"></a>**ZAP-15 — Checks, in order** (the transfer's cheap sequence and expiry checks of (7),
 `accSeq`, `sendCounter` and `t.validUntilBlock`, run before the signature check of (6), so a stale deposit costs no
-verify; review B-8; clarification 2026-12-06, from the L2 plan: they run directly before (6), after (5), so a stale counter
-whose label is taken answers `LabelTaken`). (1) common checks; `PAUSE` on a regulated kind (the kind's error). (2) `t.legs.length == 1`
+verify; review B-8). (1) common checks; `PAUSE` on a regulated kind (the kind's error). (2) `t.legs.length == 1`
 (`PoolDepositLegs`), `t.legs[0].yTo == H_pool` (`PoolSinkKey`), `t.decoyFee == 0` (`PoolDecoyFee`). (3) `depositor =
 toUA(t.yFrom)` is a registered Zether UA, `kindOf == 0x0141` (`AccountNotRegistered`); on kinds 10 / 11 the
 depositor's admission (ZAP-45), in this order: `_regSender(depositor)` (`TokenPaused`, `Frozen`, `NotAllowed`,
@@ -603,9 +590,7 @@ key; ZAP-13), and the ordered pages a recovering reader uses instead of the keye
 `keyEpoch`, and with the auditor link `(cA, dA, cCp)` with its `keyEpoch`; `spendCount`); under `CHAIN_DERIVED`
 `poolAssocRoots()` with `assocEpoch`, under `NAMED_ASP` `poolAspRoots()` with `aspSeq` (the ASP signs `aspSeq + 1`);
 `poolDepositCount()` and `poolDeliveryCount()` (review B-10). The views keyed by a nullifier or label serve
-values already public in a job (a relayer's spent check, ZAP-57), never a wallet's recovery. **The page bound** (clarification 2026-12-06, from the L2 plan; one rule with PQP-42): a paged view with `n > 100` reverts
-`PageTooLarge(uint256 n)`, the factory's error and selector (`OpenFactory.MAX_PAGE`); it never clamps. A `from` at or
-past the end answers an empty page, and a page that crosses the end the records that exist. **Named fields** (review
+values already public in a job (a relayer's spent check, ZAP-57), never a wallet's recovery. **Named fields** (review
 B-10; storage may pack, readers never unpack): a nullifier record is returned as `kind`,
 `changeIndex`, `amount`, `fee`; a deposit record's `ref` as `entryRef` (hidden) or `denomination` and `salt` (public).
 A native id may be a public depositor (it signs with its own key; CTR-ZTH-51). The hidden deposit emits the transfer's
@@ -683,15 +668,6 @@ batchable. The node's rows (ZAP-57) mirror this table, both directions.
 | `mtxPoolRagequit` | anyone, with the depositor's signature (also under `PAUSE`, and for a frozen depositor) | no | `SIGNED` (and its proof) | none (fee 0) |
 | `mtxPoolSetAspRoot` | anyone, with the ASP's signature | no | `SIGNED` | none (fee 0) |
 | `poolExclude` | a native holder of bit 5; else the router's `mtxZetherPoolExclude` (CTR-GOV-34) | no | `BIT(5)` | — |
-
-**Which round moves the node's rows** (clarification 2026-12-06, one rule with the PQZ design's
-[PQP-124](2026-11-30-pqz-anonymity-contract.md#PQP-124); review of the two L2 plans, X-5). The node's allow-lists equal
-`selector_audit.json` in both directions (AGENTS.md "Node"; the node's `guard.rs` and `typed.rs` tests read the file
-and `typed_ops.json`). So the commit that moves either file adds the node rows those tests read: the `typed.rs`
-`TYPED` / `PLAIN` row and its `guard.rs` rule. For the router's `mtxZetherPoolExclude` that commit is the router
-release, which carries both designs' `gov_router` rows ([CTR-GOV-34](../../decisions.md#CTR-GOV-34)'s Change of
-2026-12-06). "The node's rows (ZAP-57)" above keeps the rest for the node's round: the job kinds, the relayer's
-checks and its reads.
 
 The class column uses `selector_audit.json`'s own vocabulary (`SIGNED`, `PERMISSIONLESS(reason)`, `BIT(n)`; its test
 fails an unclassified row; R2-B-3). **`relayer`** (the withdraws' field; R2-X-6) is the fee's payee id only and does
@@ -774,7 +750,7 @@ ZAP-70: PLONK 1,984 B + 32 B per committed value, LegoGroth16 512 B; any other l
 | 9, 11, 13, 15 | hidden withdraw, auditor link | `w`, `label` (`cCpW`, `link.cCp`) | 2,048 B |
 | 16, 17 | ragequit | none | 1,984 B |
 | 18 | deposit, CP-PLONK | `v` (`sigma.cCp`) | 2,016 B |
-| 19 | deposit, LegoGroth16 | none in the proof (`D = sigma.cCp`, ZAP-70) | 512 B |
+| 19 | deposit, LegoGroth16 (PLANNED, ZAP-43) | none in the proof (`D = sigma.cCp`, ZAP-70) | 512 B |
 
 **One column's verify work** (ZAP-38) [estimate]: one more point in the opening's G1MSM (at most EIP-2537's 12,000 per
 point before its discount), the 32 B evaluation `π_k(ζ)` (its calldata and absorb), and two field operations (`π_k(ζ)`
@@ -815,7 +791,7 @@ deposit. **Every verdict is provisional** until the build measures the integrate
 | Entry | Regular | State | Regular + state | Verdict (steady; first insert where it moves it) |
 |---|---|---|---|---|
 | Hidden deposit, CP-PLONK, `ALL`, self (`circuitId` 18, 2,016 B, one column) | transfer 3.98 + Schnorr ≈ 0.15 + verify 0.49 [measured, 1,984 B form] + the `v` column ≈ 0.01 + Σ ≈ 0.08 + opening PoK ≈ 0.06 + insert 2.69 + record and label slot ≈ 0.06 ≈ **7.52 M** | leaf + record + label ≈ 0.49 + `R` ≈ 2.1 ≈ **2.6 M** | ≈ 10.1 M | fits 2^24; block ≥ 10.1 M; the token's first deposit ≈ 13.5 M |
-| … LegoGroth16 (`circuitId` 19, 512 B, no column) | ≈ 7.27 M | as above | ≈ 9.9 M | as above, first ≈ 13.3 M |
+| … LegoGroth16 (`circuitId` 19, 512 B, no column; PLANNED, ZAP-43) | ≈ 7.27 M | as above | ≈ 9.9 M | as above, first ≈ 13.3 M |
 | … `CHAIN_DERIVED` (association insert) | ≈ 10.21 M | ≈ 2.7 M | ≈ 12.91 M | fits 2^24; block ≥ 12.9 M; the token's first deposit ≈ 19.7 M |
 | … with a delivery record | + ≈ 0.07 M (calldata, SSTORE2 create) | + ≈ 2.69 M (2.77 M `CREATOR`; payload and the record's slot) | | |
 | Largest deposit: `CHAIN_DERIVED`, delivery, BUNDLE | ≈ 10.31 M | ≈ 5.4 M | ≈ 15.71 M (filling ≈ 16.0 M) | fits 2^24; ≈ 16 M; as the token's first deposit ≈ 22.56 M (itemized below the table) |
@@ -860,7 +836,7 @@ where needed (≈ −0.33 M per insert, A-4), Poseidon's optimized partial round
 (ZAP-7 already), a root mapping beside the ring (≈ −63 k). **Prover figures the build measures** (none exists yet; no
 wall-clock figure is taken beside other heavy work, and timing runs need the owner's go): proving time and peak memory
 at domains 2^9 (deposit) and 2^14 (every withdraw variant with the key chain of ZAP-28, ZAP-34) on desktop, wasm32 and a mobile target, and the wallet's
-reference-string download (the final transcript of ZAP-41, ≈ 1.6 MB, checked against `POOL_TRANSCRIPT_SHA256`; the
+reference-string download (the final transcript of ZAP-41, `srs/eip4844-2p15.json`, 3,552,323 bytes, checked against `POOL_TRANSCRIPT_SHA256`; the
 powers derived from it, no second pin, controller call 67); ZAP-60's ceiling takes them.
 
 ## 13. The payment KEM record and the delivery record (part of §13; SPECIFIED)
@@ -1172,17 +1148,14 @@ token (ZAP-53), so the payer's wallet shows both and refuses, before building, a
 the one it pays (Codex ALL-8: a note paid on another token or chain fails the payee's leaf check and is lost to the
 payee); vector: one recipient and KEM version, a request for token A refused for token B and for another chain word.
 The payer checks the request's key against its hash, encapsulates (`kemCt`, 1,600 B), takes `deliveryKey(1, kemSecret, chainUid, token,
-leaf)` (the Zether anchor is the leaf) and ZAP-54's AAD, and seals `u64be(v) ‖ Fr32be(label) ‖ Fr32be(ρ) ‖ u8(passed) ‖ u32be(k)` (77 B): `sealedNote` 93
+leaf)` (the Zether anchor is the leaf) and ZAP-54's AAD, and seals `u64be(v) ‖ Fr32be(label) ‖ Fr32be(ρ) ‖ u8(passed) ‖ u32be(k)` (77 B): `sealed` 93
 B. Under `CREATOR`, a record for a leaf owned by another (a deposit with `passed = 1`, an in-pool transfer) also carries
 `creatorMemo`: `Fr32be(a) ‖ u8(passed)` (33 B) sealed with AES-256-GCM-SIV under the creator memo key of ZAP-53 (zero
 nonce, single-use key, AAD `chainUid ‖ token(20) ‖ Fr32be(leaf)`), 49 B, so the label's depositor reopens its line after
-a reinstall (spec review A-7). `ZetherPoolDelivery {uint8 kemScheme; bytes kemCt; bytes sealedNote; bytes creatorMemo;}` (the third
-member renamed 2026-12-06 from `sealed`, a reserved word of Solidity; one name with the PQZ design's PQP-81, in the
-struct, the ABI, the node's JSON and the vectors; no Zether typehash names it, and `deliveryHash` is over
-`abi.encode`, which carries no member name).
+a reinstall (spec review A-7). `ZetherPoolDelivery {uint8 kemScheme; bytes kemCt; bytes sealed; bytes creatorMemo;}`.
 **One empty form and one hash** (Codex ALL-14), for every entry that carries a delivery (ZAP-15, ZAP-17, ZAP-19,
-ZAP-61): empty is `kemScheme = 0` with `kemCt`, `sealedNote` and `creatorMemo` all empty, and its `deliveryHash` is
-`bytes32(0)`; a populated record has `kemScheme == 1`, `|kemCt| = 1,600`, `|sealedNote| = 93`, and `|creatorMemo|` 49 under
+ZAP-61): empty is `kemScheme = 0` with `kemCt`, `sealed` and `creatorMemo` all empty, and its `deliveryHash` is
+`bytes32(0)`; a populated record has `kemScheme == 1`, `|kemCt| = 1,600`, `|sealed| = 93`, and `|creatorMemo|` 49 under
 `CREATOR`, 0 under `LINEAGE`, and `deliveryHash = keccak256(abi.encode(delivery))`; anything else (`kemScheme` 0 with a
 non-empty field included) is `DeliveryMalformed`. Vectors pin the empty and a populated digest for the hidden deposit,
 the public deposit and both withdraws. The contract checks lengths only; the record never names the recipient. No view

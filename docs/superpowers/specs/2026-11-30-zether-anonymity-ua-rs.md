@@ -280,10 +280,12 @@ exported key's bytes, which hold the KEM seeds). **Proving** runs in `ua-rs`'s
 ragequit proofs, every Σ link and opening PoK with its nonces drawn inside (ZAP-68); the caller names the entry, the
 token, the note by its public position and the payout, and the facade derives the witness itself (`ask`, `nk`, `d`, `ρ`, `ρ′`; on the spend handle only, ZAP-87) and returns the proofs
 and public outputs, never a secret ([CLI-UAL-20](../../clients/ua-libraries.md#CLI-UAL-20) … CLI-UAL-26 for every new
-decrypting call). **Proving keys** (review U-7): the PLONK keys come from the release's pinned transcript (≈ 1.6 MB),
+decrypting call). **Proving keys** (review U-7): the PLONK keys come from the release's final transcript (`srs/eip4844-2p15.json`, 3,552,323 bytes, the extracted file `POOL_TRANSCRIPT_SHA256` names),
 which reaches the I/O-free library ([CLI-UAL-27](../../clients/ua-libraries.md#CLI-UAL-27)) as a byte input the caller
 supplies; the facade checks its sha256 against `POOL_TRANSCRIPT_SHA256` (ZAP-9) before use and refuses otherwise.
-LegoGroth16 (circuit 19) is not built (the L0 plan's call 9): the facade refuses to prove it, and the pin of its
+LegoGroth16 (circuit 19) is specified and not built yet (PLANNED; owner 2026-12-06, ZAP-43; the L0 plan's call 9): the
+facade refuses to prove it, the create-token builder still carries `depositProofSystem` and a creation naming it is
+refused by the contract (`DepositProofSystemNotBuilt`, ZAP-2), and the pin of its
 proving key (`LEGO_PHASE1_SHA256`, `LEGO_PHASE2_SHA256`, ZAP-9) is PLANNED with that option. **Arkworks majors**
 ([ARCH-POS-30](../../decisions.md#ARCH-POS-30); review U-8): the `zether` feature carries two, `zether-prover` on
 arkworks 0.6 and the pool crate `zether-pool` on 0.5, held there by `jf-plonk` 0.8.0 (git tag `jf-plonk-v0.8.0`, commit
@@ -291,7 +293,7 @@ arkworks 0.6 and the pool crate `zether-pool` on 0.5, held there by `jf-plonk` 0
 workspace manifest requiring `0.5` for each, no 0.4 and no 0.6), under the ARCH-POS-30 exception for `ark-*` 0.5 in
 `scripts/deps_exceptions.toml` with its `path` extended to the pool crate (the L0 plan's call 1: ends with a Jellyfish
 release on arkworks 0.6, review 2027-02-28). The two crates exchange bytes only, so no arkworks type crosses between
-them or into the facade's key types (CLI-UAL-24); a LegoGroth16 crate on arkworks 0.4 would be a third major (ZAP-43).
+them or into the facade's key types (CLI-UAL-24); a LegoGroth16 crate on arkworks 0.4 would be a third major; a port on 0.6 would not (ZAP-43).
 
 **The reading calls** (review U-3), each over a named location and raw words (CLI-UAL-21), each returning public
 outputs only: **`poolScan`** (ZAP-56's scan: the decapsulation with each own family-1 version, the open, the leaf
@@ -315,8 +317,8 @@ and, for a credit, checks the copy's presence first (under `OPTIONAL` a withdraw
 ZAP-62 (7)): absent, it returns an explicit `absent` and decodes nothing; present, `w` from `(C_wa, D_wa)`; never `x_a`
 or a pad (Codex T-9); **`poolVerifyRagequit`** (any handle; it reads no secret) takes a ragequit's statement, rebuilt
 by the caller from the typed operation and the stored leaf, and its proof bytes, and returns accept or one refusal from
-the pool crate's strict entry (ZAP-73: the length, ZAP-36's canonical and per-element checks, then the reference
-verifier); ZAP-77's `…_sign` calls it before it signs (Fable F11-6, controller call 154).
+the pool crate's strict entry (ZAP-73: the key bound to the `circuitId`, the length, ZAP-36's canonical and
+per-element checks, then the reference verifier); ZAP-77's `…_sign` calls it before it signs (Fable F11-6, controller call 154).
 
 <a id="ZAP-75"></a>**ZAP-75 — What is shown before each signature** (the terms checked and then signed,
 [CLI-SGN-27](../../clients/signers-clientkeys.md#CLI-SGN-27); every named field decoded, the nested transfer included,

@@ -1072,8 +1072,9 @@ provider optional and off by default; ragequit always available). PQZ and Zether
 
 Shared by both pools:
 - **Hidden amounts from the start.** The first spec carries hidden-amount deposits from the confidential balance (PQZ
-  grade (a): op 1 to the pool sink, then `R_NOTE_IN`; Zether Z-a: transfer to the NUMS sink, LegoGroth16 and a Σ link),
-  not public denominations first.
+  grade (a): op 1 to the pool sink, then `R_NOTE_IN`; Zether Z-a: transfer to the NUMS sink, LegoGroth16 and a Σ link;
+  CP-PLONK is the deposit proof built now and LegoGroth16 is PLANNED, the [later Change of 2026-12-06](#zether-deposit-lego-planned)
+  below), not public denominations first.
 - **Public-amount deposits are an option, off by default**: fixed denominations only, a list set at token creation; no
   variable public amounts.
 - **Withdraw authority is the zero-knowledge proof of `nk` alone**, with no UA signature, as a token property fixed at
@@ -1146,7 +1147,9 @@ trust in its verifier) turns out unacceptable to an issuer and needs a token-pro
   ceremony (the measured withdraw is a 2^13 domain, 8,195 G1 powers; with an association set a 2^14 domain).
 - **Zether hidden-amount deposit (Z-a):** both proof systems, chosen at token creation: (1) a commit-and-prove PLONK /
   KZG on the same reference string, the default; (2) LegoGroth16, which needs a circuit-specific phase-2 ceremony of its
-  own over a phase 1 large enough for it. The Σ link to the Zether ciphertext is the same for both.
+  own over a phase 1 large enough for it. The Σ link to the Zether ciphertext is the same for both. **Kept
+  2026-12-06:** both stay; CP-PLONK is built now, LegoGroth16 is PLANNED (the [later Change of that day](#zether-deposit-lego-planned)
+  below, which replaces that day's CP-PLONK-only Change).
 - **PQZ pool hash:** both external-matrix variants, chosen at token creation: the Cauchy MDS matrix in the full rounds,
   and Poseidon2's own matrix with full rounds added to cover the skipped-round attack (ePrint 2026/306). Each needs its
   cryptanalysis review before a spec; the Cauchy MDS variant is the default.
@@ -2082,6 +2085,23 @@ word and signed digest of those structs. Unmoved: the structs that do not name `
 `PqzPoolRagequitAuth`, `PqzPoolAspRoot`, `PqzPoolNoteIn`, `PqzPoolWithdrawStepB`, `PqzPoolLinkOpen`), step 1's folded
 `memoHash` and the Zether `deliveryHash` (both over `abi.encode(delivery)`, which carries no member name), every
 length (`|sealedNote|` 133 B, Zether 93 B) and every Zether typehash.
+
+Change (owner 2026-12-06; owner: yes; status: SPECIFIED): the Zether pool's PLONK / KZG reference string is the EIP-4844 KZG ceremony's 2^15 sub-transcript **as published, with no contribution of ours** (ZAP-41): soundness rests on its 141,416 contributions, one honest participant sufficing; the release pins that sub-transcript (as extracted, by the sha256 of the extracted file: the [controller's Change below](#zether-release-transcript-pin)) and generates its keys from it, so no offline operators are needed for this string. A later release may add a contribution, which gives new keys and a new release version, never a change to a token. The LegoGroth16 option (ZAP-43) is unchanged and waits for the L0 plan's Task 16 finding (the finding is the research note's §11.6; the option's status is the [Change below](#zether-deposit-lego-planned): kept, PLANNED).
+
+Change (owner 2026-12-06; owner: yes; status: SPECIFIED in ZAP-1, ZAP-9 and ZAP-43; **Replaced in part** the same day by the [next Change](#zether-deposit-lego-planned): the dropping of LegoGroth16 and of the `depositProofSystem` field does not stand; what stays is that CP-PLONK, circuit 18, is the deposit proof system built now and that the pool has 19 keys today): the deposit proof system of the Zether anonymity pool is **CP-PLONK only** (circuit 18, on ZAP-41's reference string). LegoGroth16 (circuit 19) and the `depositProofSystem` field of `ZetherPoolConfig` are dropped; nothing was deployed, so no token carries either. Reasons: LegoGroth16 needs a per-circuit phase 2 over `δ` and `η` that no existing tool runs; its crate (`legogroth16` 0.18.0) rests on arkworks 0.4, a further major beside the pool's 0.5 and `zether-prover`'s 0.6; no audit of it was found; and the hidden-amount withdraw needs CP-PLONK in any case. The pool now has **19 keys** (16 withdraw, 2 ragequit, 1 deposit; `POOL_KEY_DIGESTS` over `circuitId` 0–18). A later release may reopen LegoGroth16 with measured gas. Source: the owner's answer to the Zether anonymity research note's §11.6 (the L0 plan's Task 16).
+
+<a id="zether-deposit-lego-planned"></a>
+Change (owner 2026-12-06; owner: yes; status: SPECIFIED): **LegoGroth16 stays a specified deposit proof system of the Zether anonymity pool; it is not built yet.** This replaces, in the Change above, the dropping of LegoGroth16 and of the `depositProofSystem` field; the rest of that Change and that day's reference-string Change stand.
+- `ZetherPoolConfig` keeps `depositProofSystem` (seven fields, as before the Change above): 0, CP-PLONK (circuit 18, on ZAP-41's reference string), the default and the one built in the L0 round; 1, LegoGroth16 (circuit 19), status PLANNED, built in a round of its own.
+- **Until circuit 19 is built, a token creation naming LegoGroth16 fails closed** with the named error `DepositProofSystemNotBuilt` (ZAP-2): nothing is deployed, and no default resolves to it.
+- **The L0 release has 19 keys** (16 withdraw, 2 ragequit, 1 deposit CP-PLONK; `POOL_KEY_DIGESTS` over `circuitId` 0–18). Circuit 19's key, its digest and its phase pins come with its build round (20 keys then).
+- **What that build round must settle** (open items of the option, not reasons to drop it): the per-circuit phase 2 over `δ` and `η`, which no existing tool runs (protocol, verifier, cryptography review); the crate, `legogroth16` 0.18.0 on arkworks 0.4, or its port to arkworks 0.6 on the fork `dinhduongha/docknetwork-crypto`, branch `ark-0.6`, whose outputs are byte-identical to the 0.4 crate's (stated by the owner; the round repeats that equality as a test), which is `zether-prover`'s major and so needs no further [ARCH-POS-30](#ARCH-POS-30) exception; the key's serializer (ZAP-9); its audit status (UNAUDITED until an [ARCH-POS-14](#ARCH-POS-14) round covers it); the measured gas.
+- Normative text: ZAP-1, ZAP-2 and ZAP-9 ([contract spec](superpowers/specs/2026-11-30-zether-anonymity-contract.md#ZAP-9)), ZAP-43 ([core spec](superpowers/specs/2026-11-30-zether-anonymity-core.md#ZAP-43)). Code comments on the build branch that name CP-PLONK as the only deposit proof system follow this one; the L0 code itself (keys and vectors over `circuitId` 0–18, circuit 19 refused) already matches it.
+
+Source: the owner's correction, later on 2026-12-06, of the Change above: a deposit proof system that is specified and not yet built stays an option, and is refused by name until its build round.
+
+<a id="zether-release-transcript-pin"></a>
+Change (controller 2026-12-06, the L0 review's rounds 5 and 6, R5-1 and R6-4; owner: no; status: BUILT): what the Zether pool's release pin covers. `POOL_TRANSCRIPT_SHA256` is the sha256 of the release's final transcript, the committed file `smartcontracts/vectors/zether-pool/srs/eip4844-2p15.json`: the EIP-4844 ceremony's 2^15 sub-transcript (32,768 G1 and 65 G2 points), extracted in the pool crate's form by `zether-pool-setup extract` (deterministic; 3,552,323 bytes; sha256 `fcb5f57e…7706`). It is not the sha256 of the published `transcript.json`. That file's sha256 (`8ed1c738…c848`, its Git LFS oid at `ethereum/kzg-ceremony` 38185acb, 253,714,449 bytes ≈ 254 MB) is a provenance constant of the extraction tool, cited by ZAP-42, never a release pin: `extract` refuses any other input, and `extract --check` (a manual workflow, `pool-transcript.yml`) compares its output with the committed file. Clients fetch exactly the committed file (the pinned download beside a release is that file at the release commit) and check it against `POOL_TRANSCRIPT_SHA256`: one pin, no truncated download. Normative text: ZAP-41, ZAP-42 ([core spec](superpowers/specs/2026-11-30-zether-anonymity-core.md#ZAP-41)), ZAP-9, ZAP-79.
 
 <a id="ARCH-POS-32"></a>
 ### ARCH-POS-32 — A round's end-of-round full matrix runs on CI by manual dispatch; the machine runs only what CI lacks

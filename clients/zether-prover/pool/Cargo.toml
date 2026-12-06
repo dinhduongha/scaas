@@ -1,0 +1,74 @@
+# SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
+# The Zether pool prover (docs/superpowers/specs/2026-11-30-zether-anonymity-core.md, L0): Poseidon and the note, the
+# deposit, withdraw and ragequit circuits on PLONK / KZG over BLS12-381 with the commit-and-prove column, the Σ links and
+# opening proofs of knowledge. Its own crate beside zether-prover (plan 2026-12-02-zether-anonymity-l0, controller call 1):
+# Jellyfish is on arkworks 0.5, zether-prover on 0.6; the two exchange bytes only. UNAUDITED.
+[package]
+name = "zether-pool"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.100.1"
+publish = false
+license = "LicenseRef-Vegan-Community-1.0"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+# Jellyfish (Espresso Systems, MIT) is published from git only, on arkworks 0.5. ARCH-POS-30 exception (scripts/
+# deps_exceptions.toml `ark-*`, path clients/zether-prover/pool/): arkworks 0.5, not 0.6, held by jf-plonk 0.8.0 (its
+# newest tag); ends with a Jellyfish release on 0.6; review by 2027-02-28. Pinned by tag here and by commit in Cargo.lock
+# (builds run `--locked`): jf-plonk / jf-relation b33995b6, jf-pcs / jf-utils f1538793, jf-rescue e6cc2704. Not `rev =`:
+# Jellyfish's own manifests pin their siblings by tag, and a `rev` source would be a second copy of jf-relation / jf-pcs
+# whose types do not unify with jf-plonk's (spike A-9).
+jf-plonk = { git = "https://github.com/EspressoSystems/jellyfish", tag = "jf-plonk-v0.8.0", version = "0.8.0" }
+# the tag jf-plonk 0.8.0 itself pins (its crate version is 0.2.0), so one copy
+jf-pcs = { git = "https://github.com/EspressoSystems/jellyfish", tag = "jf-pcs-v0.3.0", version = "0.2.0" }
+jf-relation = { git = "https://github.com/EspressoSystems/jellyfish", tag = "jf-relation-v0.5.0", version = "0.5.0" }
+ark-bls12-381 = "0.5"
+ark-ec = "0.5"
+ark-ff = "0.5"
+ark-poly = "0.5"
+ark-serialize = "0.5"
+ark-std = "0.5"
+hex = "0.4"
+# ARCH-POS-30 exception: the rand_core 0.6 generation, held by ark-std 0.5 (rand 0.8), as zether-prover
+rand_chacha = "0.3"
+# the prover's blinding seed (src/plonk/mod.rs `prove`); the rand_core 0.6 generation's getrandom (ARCH-POS-30 exception
+# `getrandom`), its wasm32 `js` backend below
+getrandom = "0.2"
+# the PLONK transcript's keccak256 (src/plonk/transcript.rs)
+sha3 = "0.12"
+# secrets wiped on drop (review Z-4: the witnesses, the circuit's assignment, the contribution's powers); the version
+# zether-prover holds
+zeroize = { version = "1.9", features = ["derive"] }
+# ZAP-9's key digests (src/keys.rs), the transcript file's check (src/bin/zether-pool-setup.rs)
+sha2 = "0.11"
+# the setup's transcript files and the key rows (src/setup.rs, src/keys.rs)
+serde_json = "1"
+# the EIP-4844 transcript read field by field, the witnesses skipped (src/setup.rs)
+serde = { version = "1", features = ["derive"] }
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+# the wasm32 smoke's binding (wasm-smoke.sh); exact: the wasm-bindgen CLI of CI (0.2.130) must equal it
+wasm-bindgen = "=0.2.130"
+# ARCH-POS-30 exception (the rand_core 0.6 generation, as zether-prover): getrandom 0.2's `js` backend on
+# wasm32-unknown-unknown (spike STATUS A-1); ark-std 0.5 draws through it
+getrandom = { version = "0.2", features = ["js"] }
+
+[[bin]]
+name = "zether-pool-setup"
+
+# ZAP-79's rows of this layer (smartcontracts/vectors/zether-pool/): seeded calls, so test-hooks only
+[[bin]]
+name = "zether-pool-vectors"
+required-features = ["test-hooks"]
+
+[features]
+# Test only (controller call 3), never in a product build: the seeded insecure SRS (`test-srs`), and in later tasks the
+# fixed prover seed, the nonce log, the cheat witnesses and the forged-fixture builders. Proofs made with it are not
+# zero knowledge.
+test-hooks = ["jf-plonk/test-srs"]
+
+[profile.dev]
+opt-level = 3

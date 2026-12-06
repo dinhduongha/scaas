@@ -198,11 +198,11 @@ GROUPS = {
 def diff_paths(base, cwd=None):
     """The paths changed from `base` to HEAD, or None (run everything): a failed diff or a change under .github/. A moved
     file counts at both paths (--no-renames: with rename detection `--name-only` names only the new one)."""
-    cmd = ["git", "diff", "--no-renames", "--name-only", base, "HEAD"]
+    cmd = ["git", "diff", "--no-renames", "--name-only", "-z", base, "HEAD"]  # -z: a non-ASCII name comes unquoted
     r = subprocess.run(cmd, check=False, capture_output=True, text=True, cwd=cwd)
     if r.returncode != 0:
         return None
-    paths = [p for p in r.stdout.splitlines() if p]
+    paths = [p for p in r.stdout.split("\0") if p]
     return None if any(p.startswith(".github/") for p in paths) else paths
 
 
@@ -535,6 +535,8 @@ if __name__ == "__main__":
         assert all(needed([p])[j] for j in ("ua-py", "ua-go", "ua-cs", "ua-deps")), p
     assert not any(needed(["pqz-core/fuzz/run.sh"])[j] for j in over)  # a directory only the pqz job reads
     assert needed(["clients/scaas-ct/src/lib.rs"])["zether-prover"] and needed(["scaas-node/Cargo.lock"])["ua-deps"]
+    # the pool prover's own crate (zether-pool, plan 2026-12-02-zether-anonymity-l0 T1) runs in the zether-prover job, its deny in ua-deps
+    assert all(needed(["clients/zether-prover/pool/src/lib.rs"])[j] for j in ("zether-prover", "ua-deps"))
     assert {j for j, r in needed(["clients/scaas-ct/src/lib.rs"]).items() if r} >= {
         "scaas-ct",
         "ua-rs",
@@ -647,6 +649,8 @@ if __name__ == "__main__":
         assert {j for j in fams if r[j]} == {"contract-evm", "contract-soroban", "contract-near", "contract-ton"}, r
         for bad in ("no-such-ref", "origin/no-such-branch", "--output=x", ""):
             assert auto_paths(bad, t) is None, bad  # unresolved: every job
-        put(".github/x.yml")
-        assert auto_paths("dev", t) is None  # a change under .github/: every job
+        put("smartcontracts/ton/\u00e9.rs")  # git quotes a non-ASCII name unless -z: the path must keep its prefix
+        assert "smartcontracts/ton/\u00e9.rs" in auto_paths("dev", t)
+        put(".github/\u00e9.yml")
+        assert auto_paths("dev", t) is None  # a change under .github/, even a quoted name: every job
     main()
