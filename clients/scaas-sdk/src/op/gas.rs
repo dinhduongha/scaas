@@ -60,26 +60,29 @@ const REFERENCE_FILES: [(&str, &str); 11] = [
     ),
 ];
 
-/// The SCaaS reference table as one document: the header, then each file's rows in [`REFERENCE_FILES`]' order.
+/// The SCaaS reference table as one document: the header, then each file's rows in [`REFERENCE_FILES`]' order. A file
+/// that is not a JSON object leaves it empty, which [`crate::GasTable::parse`] refuses (`reference_files_are_the_directory`
+/// and every reference test parse it).
 pub(crate) fn reference_file() -> &'static str {
     static TABLE: std::sync::OnceLock<String> = std::sync::OnceLock::new();
-    TABLE.get_or_init(|| {
-        let mut t: serde_json::Map<String, serde_json::Value> =
-            serde_json::from_str(REFERENCE_FILES[0].1).expect("gas/reference/table.json");
-        let (mut base, mut verify) = (Vec::new(), Vec::new());
-        for (name, text) in &REFERENCE_FILES[1..] {
-            let mut c: serde_json::Map<String, serde_json::Value> =
-                serde_json::from_str(text).unwrap_or_else(|e| panic!("gas/reference/{name}: {e}"));
-            for (part, rows) in [("base", &mut base), ("verify", &mut verify)] {
-                if let Some(serde_json::Value::Array(r)) = c.remove(part) {
-                    rows.extend(r);
-                }
+    TABLE.get_or_init(|| reference_merged().unwrap_or_default())
+}
+
+fn reference_merged() -> Option<String> {
+    let ((_, header), files) = REFERENCE_FILES.split_first()?;
+    let mut t: serde_json::Map<String, serde_json::Value> = serde_json::from_str(header).ok()?;
+    let (mut base, mut verify) = (Vec::new(), Vec::new());
+    for (_, text) in files {
+        let mut c: serde_json::Map<String, serde_json::Value> = serde_json::from_str(text).ok()?;
+        for (part, rows) in [("base", &mut base), ("verify", &mut verify)] {
+            if let Some(serde_json::Value::Array(r)) = c.remove(part) {
+                rows.extend(r);
             }
         }
-        t.insert("base".into(), base.into());
-        t.insert("verify".into(), verify.into());
-        serde_json::to_string(&t).expect("the reference table")
-    })
+    }
+    t.insert("base".into(), base.into());
+    t.insert("verify".into(), verify.into());
+    serde_json::to_string(&t).ok()
 }
 
 /// Where a part of a quote's gas figure came from (owner 2026-11-19), so the app and the operator see a figure not measured on

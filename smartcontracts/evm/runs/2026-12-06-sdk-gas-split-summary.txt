@@ -38,3 +38,4 @@ cargo test --features vectors --test tree_scenarios (pqchat-core) | tree-secrets
 cargo test --lib tree_set (scaas-node) | tree-secrets commit | 0 | 9 passed
 forge test test/pqchat/PqChatTree*.t.sol | tree-secrets commit | 0 | 12 suites, 162 passed, 2 skipped
 forge test_treeSecrets_layoutRefusals + worldCount + pathlessNames | tree-secrets forge-refusals commit | 0 | 3 passed
+scaas-sdk clippy (wasm32, the js bindings set) + clippy --all-targets + test --lib op::gas; format.sh --check toml | ci-reds fix commit | 0 | clean, clean, 37 passed, toml ok
