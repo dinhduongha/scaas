@@ -82,6 +82,11 @@ test("a full check refuses a missing set or stage", () => {
     const notes = run("--check", "--set", set, "--dir", t);
     assert.equal(notes.status, 1, notes.stdout);
     assert.match(notes.stdout, /missing n2304-kmax4096\/notes\.json/);
+    copyFileSync(join(DIR, set, "notes.json"), join(t, set, "notes.json"));
+    rmSync(join(t, set, "auth.json"));
+    const auth = run("--check", "--set", set, "--dir", t);
+    assert.equal(auth.status, 1, auth.stdout);
+    assert.match(auth.stdout, /missing n2304-kmax4096\/auth\.json/);
   } finally {
     rmSync(t, { recursive: true, force: true });
   }
