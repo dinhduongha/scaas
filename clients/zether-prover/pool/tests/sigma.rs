@@ -1460,6 +1460,9 @@ fn verifier_reads_only_the_pinned_key() {
     );
     assert_eq!(vk.cp_bases().len(), 2);
     let other = vk.edited(KeyEdit::CpB2(1, mul(g(), f(5))));
+    // review CX3 C-3: a column whose shared bases differ is no key of any circuit, through both accessors
+    assert_eq!(other.circuit_id(), None, "a column's own B2: the id kept");
+    assert_eq!(other.digest(), None, "a column's own B2: the digest kept");
     assert_eq!(
         verify_withdraw(&other, var(11), &s, &o),
         Err(SigmaError::KeyMismatch),

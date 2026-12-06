@@ -198,6 +198,12 @@ impl VerifyingKey {
         if roles.len() != self.cp_rows.len() || self.cp_bases.len() != self.cp_rows.len() {
             return None;
         }
+        // ZAP-9 encodes the shared `B_2`, `B_3` once: every column's must be the first's (review CX3 C-3)
+        if let Some(b) = self.cp_bases.first() {
+            if self.cp_bases.iter().any(|c| c.1 != b.1 || c.2 != b.2) {
+                return None;
+            }
+        }
         let cm: Vec<Committed> = self
             .cp_rows
             .iter()

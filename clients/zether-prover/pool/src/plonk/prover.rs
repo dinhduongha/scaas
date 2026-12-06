@@ -48,7 +48,26 @@ struct Oracles {
     pub_inp_poly: Poly,
     prod_perm_poly: Poly,
     /// The commit-and-prove columns `π_k`, in ZAP-64's order.
-    cp_polys: Vec<Poly>,
+    cp_polys: CpPolys,
+}
+
+/// The commit-and-prove columns: their coefficients hold the committed values and the blinders `r_0`, `r_1`, and are
+/// wiped when the prover drops them, on every path (review CX3 C-1).
+struct CpPolys(Vec<Poly>);
+
+impl Drop for CpPolys {
+    fn drop(&mut self) {
+        self.0
+            .iter_mut()
+            .for_each(|p| zeroize::Zeroize::zeroize(&mut p.coeffs));
+    }
+}
+
+impl std::ops::Deref for CpPolys {
+    type Target = Vec<Poly>;
+    fn deref(&self) -> &Vec<Poly> {
+        &self.0
+    }
 }
 
 /// Condition 2 (ZAP-38): a committed row is no public-input row, inside the domain, and the rows are distinct.
@@ -193,7 +212,7 @@ pub(crate) fn prove<R: CryptoRng + RngCore>(
     wires.iter().for_each(|w| t.g1(w));
 
     // The commit-and-prove columns (ZAP-38): two fresh blinders each; `cCp_k` absorbed after the wires, before β (C-6).
-    let mut cp_polys = Vec::with_capacity(committed.len());
+    let mut cp_polys = CpPolys(Vec::with_capacity(committed.len()));
     let mut openings = zeroize::Zeroizing::new(Vec::with_capacity(committed.len()));
     for (k, x) in committed.iter().enumerate() {
         let (r0, r1) = match blinders {
@@ -202,8 +221,13 @@ pub(crate) fn prove<R: CryptoRng + RngCore>(
         };
         let mut poly = cp::column_poly(n, x.row, x.value, r0, r1);
         if let (0, Some(l)) = (k, &shift) {
-            poly = &poly + l;
+            let shifted = &poly + l;
+            zeroize::Zeroize::zeroize(&mut poly.coeffs);
+            poly = shifted;
         }
+        // held by the wiping vector before anything below can return
+        cp_polys.0.push(poly);
+        let poly = cp_polys.last().expect("pushed");
         let ccp = match cheat {
             Some(CpCheat::NotOpened(other)) => cp::commit(
                 other,
@@ -211,9 +235,8 @@ pub(crate) fn prove<R: CryptoRng + RngCore>(
                 Fr::rand(rng),
                 &pk.vk.cp_bases[openings.len()],
             ),
-            _ => Kzg::commit(ck, &poly)?.0,
+            _ => Kzg::commit(ck, poly)?.0,
         };
-        cp_polys.push(poly);
         openings.push(CpOpening { ccp, r0, r1 });
     }
     openings.iter().for_each(|o| t.g1(&o.ccp));
@@ -253,11 +276,7 @@ pub(crate) fn prove<R: CryptoRng + RngCore>(
     quot.iter().for_each(|q| t.g1(q));
     ch.zeta = t.challenge();
     // ζ in the evaluation domain: `L_1(ζ)` divides by zero; refused here as the verifier refuses it (review Z-32)
-    if super::zeta_in_domain(n, ch.zeta) {
-        return Err(PlonkError::from(SnarkError::ParameterError(
-            "zeta in the evaluation domain (probability n/r): prove again with another seed".into(),
-        )));
-    }
+    zeta_checked(n, ch.zeta)?;
 
     // Round 4: the evaluations and the linearisation polynomial.
     let evals = prover.compute_evaluations(pk, &ch, &oracles);
@@ -580,4 +599,34 @@ fn lin_poly_circuit_contribution(pk: &ProvingKey, w: &[Fr]) -> Poly {
         + mul_poly(&s[2 * g + 4], &(w[0] * w[1] * w[2] * w[3] * w[4]))
         + mul_poly(&s[2 * g + 2], &(-w[4]))
         + s[2 * g + 3].clone()
+}
+
+/// `ζ` in the evaluation domain: `L_1(ζ)` divides by zero; refused as the verifier refuses it (reviews Z-32, R2-7), a
+/// `ParameterError` naming the cause.
+fn zeta_checked(n: usize, zeta: Fr) -> Result<(), PlonkError> {
+    if super::zeta_in_domain(n, zeta) {
+        return Err(PlonkError::from(SnarkError::ParameterError(
+            "zeta in the evaluation domain (probability n/r): prove again with another seed".into(),
+        )));
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod zeta_error_test {
+    use super::*;
+    use ark_poly::{EvaluationDomain, Radix2EvaluationDomain};
+
+    /// Review CX3 A-3: the prover's check gives a `ParameterError` with its reason for a domain element, nothing for
+    /// an element off the domain.
+    #[test]
+    fn prover_names_zeta_in_domain() {
+        let w = Radix2EvaluationDomain::<Fr>::new(1024).unwrap().group_gen;
+        let e = zeta_checked(1024, w).expect_err("ω accepted");
+        assert!(
+            matches!(&e, PlonkError::SnarkError(SnarkError::ParameterError(m)) if m.contains("zeta in the evaluation domain")),
+            "another error: {e:?}"
+        );
+        assert!(zeta_checked(1024, Fr::from(2u64)).is_ok(), "2 refused");
+    }
 }

@@ -265,9 +265,14 @@ fn raw_strings_checked() {
         "a domain of usize::MAX rows"
     );
     assert!(
-        std::panic::catch_unwind(|| zether_pool::plonk::cp::bases(&srs, 1 << 63, 0)).ok()
+        std::panic::catch_unwind(|| zether_pool::plonk::cp::bases(
+            &srs,
+            1usize << (usize::BITS - 1),
+            0
+        ))
+        .ok()
             == Some(None),
-        "a domain of 2^63 rows"
+        "a domain of 2^(BITS - 1) rows"
     );
     let mut c = PlonkCircuit::<Fr>::new_turbo_plonk();
     let a = c.create_public_variable(Fr::from(3u64)).unwrap();
@@ -316,5 +321,42 @@ fn shape_refused_before_decoding() {
         eip4844_powers(eip.as_bytes(), 64, "t").map(|_| ()),
         Err(SetupError::Shape),
         "an EIP-4844 sub-transcript's points read before its count was compared"
+    );
+}
+
+/// Review CX3 A-1 (Codex round 3): both readers refuse a string whose declared counts are its lists' but below the
+/// two-power minimum, and an update whose count is wrong, from the shape alone: no point decoded first, `s2` included.
+#[test]
+fn minima_and_s2_after_the_shape() {
+    let s = small();
+    let not_a_point = format!("0x{}", "ff".repeat(48));
+    let good = powers_json(&s, None);
+    let mut v: serde_json::Value = serde_json::from_str(&good).unwrap();
+    v["numG2Powers"] = 1.into();
+    v["powersOfTau"]["G2Powers"] = serde_json::json!([hexc(&s.g2[0])]);
+    v["powersOfTau"]["G1Powers"][5] = not_a_point.clone().into();
+    assert_eq!(
+        powers_from_json(v.to_string().as_bytes(), "t").map(|_| ()),
+        Err(SetupError::Shape),
+        "a one-power G2 list: points decoded before the minimum"
+    );
+    let mut g1: Vec<String> = s.g1.iter().map(hexc).collect();
+    g1[5] = not_a_point;
+    let eip = serde_json::json!({"transcripts": [{
+        "numG1Powers": 64, "numG2Powers": 1,
+        "powersOfTau": {"G1Powers": g1, "G2Powers": [hexc(&s.g2[0])]}}]})
+    .to_string();
+    assert_eq!(
+        eip4844_powers(eip.as_bytes(), 64, "t").map(|_| ()),
+        Err(SetupError::Shape),
+        "an EIP-4844 one-power G2 list: points decoded before the minimum"
+    );
+    let mut v: serde_json::Value = serde_json::from_str(&good).unwrap();
+    v["numG1Powers"] = 65.into();
+    v["s2"] = "0xzz".into();
+    assert_eq!(
+        powers_from_json(v.to_string().as_bytes(), "t").map(|_| ()),
+        Err(SetupError::Shape),
+        "s2 decoded before the declared count was compared"
     );
 }

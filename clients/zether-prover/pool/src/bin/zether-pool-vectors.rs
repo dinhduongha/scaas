@@ -1185,3 +1185,32 @@ fn main() {
         if check { "current" } else { "written" }
     );
 }
+
+#[cfg(all(test, unix))]
+mod file_test {
+    use super::*;
+
+    /// Review R3-2 (Fable), CX2 X-1: the generator writes over a regular file, never through a link at the name.
+    #[test]
+    fn write_in_refuses_a_link() {
+        let t = std::env::temp_dir().join(format!("zether-pool-vectors-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&t);
+        std::fs::create_dir_all(&t).unwrap();
+        std::fs::write(t.join("target.json"), b"{}").unwrap();
+        std::os::unix::fs::symlink(t.join("target.json"), t.join("hash2.json")).unwrap();
+        assert_eq!(
+            write_in(&t, "hash2.json", b"x"),
+            Err("NOT_A_FILE hash2.json".into()),
+            "wrote through a link"
+        );
+        assert_eq!(std::fs::read(t.join("target.json")).unwrap(), b"{}");
+        assert_eq!(
+            read_in(&t, "hash2.json"),
+            Err("NOT_A_FILE hash2.json".into()),
+            "read through a link"
+        );
+        write_in(&t, "notes.json", b"y").unwrap();
+        assert_eq!(read_in(&t, "notes.json").unwrap(), b"y");
+        std::fs::remove_dir_all(&t).unwrap();
+    }
+}

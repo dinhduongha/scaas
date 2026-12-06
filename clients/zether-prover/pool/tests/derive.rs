@@ -70,7 +70,7 @@ fn zether_ua_equals_the_provers() {
         assert_eq!(
             zether_pool::sigma::zether_ua(&y),
             bytes::<32>(&r["ua"]),
-            "{r}"
+            "UA differs from zether-prover's: {r}"
         );
     }
 }
