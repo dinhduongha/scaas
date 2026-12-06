@@ -1,0 +1,7 @@
+# followup mutants (name | outcome | commit | test | first failure line)
+fc1-non-json-allowed | killed | d4df216a0 | python3 -I scripts/size_gate.py --self-test | AssertionError: []
+fc2-forge-prefix-dropped | killed | d4df216a0 | python3 -I .github/ci_changes.py --self-test | AssertionError: smartcontracts/evm/test/pqchat/PqChatGas.t.sol
+fc3-step-misses-a-duplicate | killed | d4df216a0 | pwd)/scripts/capped}"; export C; out=$(sh -e -c "npm() { \"\$C\" npm \"\$@\"; }; $(python3 -I -c "import re,sys; s=open('../../.github/workflows/ci.yml').read(); b=s.split('- name: e2e.py --self-test (offline)',1)[1].split('run: |',1)[1]; import itertools; print('\n'.join(l.strip() for l in itertools.takewhile( lambda l: l.startswith(' ' * 10), b.splitlines()[1:])))")" 2>&1); rc=$?; printf '%s\n' "$out" | sed 's/^FAIL  /FAIL: /'; exit $rc | FAIL: release_runtime: a row in two files refused
+mlib-mutant-zero-allowed | killed | d4df216a0 | python3 -I runs/test_mutants_lib.py | FAIL: test_mutant_of_no_test_refused (__main__.NoTestRan.test_mutant_of_no_test_refused)
+mlib-node-count-ignored | killed | d4df216a0 | python3 -I runs/test_mutants_lib.py | FAIL: test_counts_of_each_runner (__main__.NoTestRan.test_counts_of_each_runner)
+5 mutants, 5 killed, 0 survived, 0 not loaded, 0 other failure
