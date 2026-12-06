@@ -153,3 +153,99 @@ pub fn selftest() -> Result<Word, crate::NodeFault> {
         _ => Err(crate::NodeFault),
     }
 }
+
+// ---------------------------------------------------------------- op 13: the pool self-test (PQP-51; pqz-pool L0 Task 21)
+// `pool_digest = keccak256(pool_kat ‖ PQZH_POOL_ID_MDS ‖ PQZH_POOL_ID_P2 ‖ u8(mds_valid) ‖ u8(mds_invalid) ‖
+// u8(p2_valid) ‖ u8(p2_invalid))` (PQP-51's order, controller call 123), `pool_kat = keccak256(P_mds(0, 1, …, 15) ‖
+// P_p2(0, 1, …, 15))` (16 `be8` words each). The pairs: per pool id the `RAGEQUIT-PUB` C0 statement and its proof,
+// from smartcontracts/vectors/pqz-pool/<set>/selftest.json's source rows (build.rs, D9: no copy); invalid = the same
+// proof under the statement with its last byte (the amount's) flipped. At a set without a pool: the zero word.
+
+static POOL_MDS_STMT: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/pool_mds_stmt.bin"));
+static POOL_MDS_PROOF: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/pool_mds_proof.bin"));
+static POOL_P2_STMT: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/pool_p2_stmt.bin"));
+static POOL_P2_PROOF: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/pool_p2_proof.bin"));
+
+/// The compiled-in pool pairs `(statement, proof)`, MDS first (empty at a set without a pool).
+pub fn pool_pairs() -> [(&'static [u8], &'static [u8]); 2] {
+    [
+        (POOL_MDS_STMT, POOL_MDS_PROOF),
+        (POOL_P2_STMT, POOL_P2_PROOF),
+    ]
+}
+
+/// Every input of the pool self-test digest.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PoolReport {
+    pub pool_kat: Word,
+    /// mds valid, mds invalid, p2 valid, p2 invalid
+    pub results: [bool; 4],
+    pub preimage: Vec<u8>,
+    pub digest: Word,
+}
+
+/// PQP-51's preimage: `pool_kat ‖ id_mds ‖ id_p2 ‖ the four results as bytes`.
+pub fn pool_preimage(pool_kat: &Word, ids: [&Word; 2], results: [bool; 4]) -> Vec<u8> {
+    [&pool_kat[..], ids[0], ids[1], &results.map(u8::from)].concat()
+}
+
+/// `keccak256(P_mds(0, …, 15) ‖ P_p2(0, …, 15))`
+#[cfg(feature = "pqzh")]
+pub fn pool_kat() -> Word {
+    use pqzh_ligero::fq::Fq;
+    use pqzh_ligero::pool::hash::{permute, PoolMatrix};
+    let mut b = Vec::with_capacity(256);
+    for m in [PoolMatrix::Mds, PoolMatrix::P2] {
+        let mut s = core::array::from_fn(|i| Fq(i as u64));
+        permute(m, &mut s);
+        s.iter()
+            .for_each(|f| b.extend_from_slice(&f.0.to_be_bytes()));
+    }
+    keccak(&[&b])
+}
+
+/// The pool self-test's inputs and digest; `None` at a set without a pool or if a fixed computation fails.
+#[cfg(feature = "pqzh")]
+pub fn pool_report() -> Option<PoolReport> {
+    use pqz_stmt::pool::{HAS_POOL, PQZH_POOL_ID_MDS, PQZH_POOL_ID_P2};
+    if !HAS_POOL {
+        return None;
+    }
+    let pool_kat = pool_kat();
+    let mut results = [false; 4];
+    for (i, (stmt, proof)) in pool_pairs().into_iter().enumerate() {
+        let mut st = stmt.to_vec();
+        results[2 * i] = crate::pool::verify(12, &st, proof).ok()?;
+        *st.last_mut()? ^= 1;
+        results[2 * i + 1] = crate::pool::verify(12, &st, proof).ok()?;
+    }
+    let preimage = pool_preimage(&pool_kat, [&PQZH_POOL_ID_MDS, &PQZH_POOL_ID_P2], results);
+    let digest = keccak(&[&preimage]);
+    Some(PoolReport {
+        pool_kat,
+        results,
+        preimage,
+        digest,
+    })
+}
+
+#[cfg(not(feature = "pqzh"))]
+pub fn pool_report() -> Option<PoolReport> {
+    None
+}
+
+static POOL_CACHE: OnceLock<Word> = OnceLock::new();
+
+/// op 13's output (PQP-51), computed once per process: the zero word at a set without a pool. Its inputs are fixed,
+/// so a failing computation is a broken build, never the caller's input: it panics, and the precompile's caller
+/// treats a panic as a node fault (as [`selftest`]).
+pub fn pool_digest() -> Word {
+    *POOL_CACHE.get_or_init(|| {
+        if !pqz_stmt::pool::HAS_POOL {
+            return [0; 32];
+        }
+        pool_report()
+            .expect("the pool self-test's fixed computation")
+            .digest
+    })
+}

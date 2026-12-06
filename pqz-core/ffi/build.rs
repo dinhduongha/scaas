@@ -13,6 +13,9 @@
 use std::path::{Path, PathBuf};
 use std::{env, fs};
 
+// the pool self-test's source-row loader (shared with tests/ffi.rs)
+include!("pool_selftest_src.rs");
+
 /// The parameter set of this build: the one feature `set-<set>` (pqz-stmt refuses any other count), from cargo's
 /// CARGO_FEATURE_SET_<SET> variable (`n2304-kmax4096` <- `N2304_KMAX4096`).
 fn set() -> String {
@@ -79,6 +82,37 @@ fn main() {
             .map(|p| nib(p[0]) << 4 | nib(p[1]))
             .collect();
         fs::write(out.join(format!("{id}_reg.bin")), bin).unwrap();
+    }
+
+    // op 13's pairs (PQP-51; pqz-pool L0 Task 21): at a set with a pool (its generated hash output says HAS_POOL) and
+    // feature `pqzh`, the valid statement and proof of each pool id from smartcontracts/vectors/pqz-pool/<set>/
+    // selftest.json's source rows (D9: read in place); a missing file or a row without stored bytes fails the build
+    // (PQZ_VECTORS_BOOTSTRAP=1 aside, as above); elsewhere empty
+    let hash_rs = core
+        .join("../params/sets")
+        .join(set)
+        .join("rust/pool_hash_mds.rs");
+    println!("cargo:rerun-if-changed={}", hash_rs.display());
+    let has_pool = fs::read_to_string(&hash_rs)
+        .map(|t| t.contains("pub const HAS_POOL: bool = true;"))
+        .unwrap_or(false);
+    let pool_dir = core.join("../../smartcontracts/vectors/pqz-pool").join(set);
+    let st = pool_dir.join("selftest.json");
+    println!("cargo:rerun-if-changed={}", st.display());
+    let mut pairs = vec![(Vec::new(), Vec::new()); 2];
+    if has_pool && pqzh && !(boot && !st.exists()) {
+        println!(
+            "cargo:rerun-if-changed={}",
+            pool_dir.join("proofs").display()
+        );
+        let rows = pool_sources(&pool_dir).unwrap_or_else(|e| panic!("{e}"));
+        for (i, (_, stmt, proof)) in rows.into_iter().enumerate() {
+            pairs[i] = (stmt, proof);
+        }
+    }
+    for (m, (stmt, proof)) in ["mds", "p2"].iter().zip(pairs) {
+        fs::write(out.join(format!("pool_{m}_stmt.bin")), stmt).unwrap();
+        fs::write(out.join(format!("pool_{m}_proof.bin")), proof).unwrap();
     }
 }
 

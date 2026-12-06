@@ -640,6 +640,7 @@ fn proofs(dir: &Path) -> Result<Vec<(String, String)>, String> {
     let mut files = Vec::new();
     let mut pos = Vec::new();
     let (mut rows, mut maxes, mut self_rows) = (Vec::new(), Vec::new(), Vec::new());
+    let mut self_res = Vec::new();
     for (m, mname) in MATRICES {
         let dear: Vec<(PoolName, Flags)> = [8u8, 9, 10, 11, 12, 14]
             .iter()
@@ -715,6 +716,9 @@ fn proofs(dir: &Path) -> Result<Vec<(String, String)>, String> {
                         "the self-test's invalid statement: not canonical, or accepted".into(),
                     );
                 }
+                // op 13's results (PQP-51): the valid pair verifies, the flipped one does not, MDS first
+                self_res.push(pqz_ffi::pool::verify(x.op, &st, &pf).unwrap_or(false));
+                self_res.push(false);
                 for (valid, s) in [(true, &st), (false, &bad)] {
                     self_rows.push(obj(&[
                         ("matrix", q(mname)),
@@ -825,11 +829,31 @@ fn proofs(dir: &Path) -> Result<Vec<(String, String)>, String> {
         "max-proof-len.json".into(),
         doc(head("max-proof-len"), vec![section("rows", &maxes)]),
     ));
+    // op 13's digest (PQP-51, Task 21): pool_kat ‖ the two pool ids ‖ the four results, as selftest::pool_digest
+    let results: [bool; 4] = self_res
+        .try_into()
+        .map_err(|_| "selftest: not one pair per pool id".to_string())?;
+    let kat = pqz_ffi::selftest::pool_kat();
+    let pre = pqz_ffi::selftest::pool_preimage(
+        &kat,
+        [
+            &pqz_stmt::pool::PQZH_POOL_ID_MDS,
+            &pqz_stmt::pool::PQZH_POOL_ID_P2,
+        ],
+        results,
+    );
+    let res: Vec<String> = results.iter().map(|&b| u8::from(b).to_string()).collect();
     files.push((
         "selftest.json".into(),
         doc(
-            head("selftest; the digest is Task 21's"),
-            vec![section("sources", &self_rows)],
+            head("selftest"),
+            vec![
+                section("sources", &self_rows),
+                format!("  \"poolKat\": \"{}\"", hex(&kat)),
+                format!("  \"results\": [{}]", res.join(",")),
+                format!("  \"preimage\": \"{}\"", hex(&pre)),
+                format!("  \"digest\": \"{}\"", hex(&keccak(&[pre.as_slice()]))),
+            ],
         ),
     ));
     // negatives.json (PQP-119 kind (a)): named byte mutations of every positive that stores its proof

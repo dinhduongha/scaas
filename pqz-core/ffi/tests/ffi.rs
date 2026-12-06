@@ -382,3 +382,161 @@ fn enc_multi_refuses_equal_keys() {
         assert!(pqzl::enc_multi(f, d, &ls, aud, &se).is_none(), "{what}");
     }
 }
+
+// ---------------------------------------------------------------- op 13: the pool self-test (pqz-pool L0 Task 21)
+// PQP-51: pool_digest = keccak256(pool_kat ‖ PQZH_POOL_ID_MDS ‖ PQZH_POOL_ID_P2 ‖ u8(mds_valid) ‖ u8(mds_invalid) ‖
+// u8(p2_valid) ‖ u8(p2_invalid)), pool_kat = keccak256(P_mds(0, …, 15) ‖ P_p2(0, …, 15)); the pairs are
+// smartcontracts/vectors/pqz-pool/<set>/selftest.json's source rows, compiled in by build.rs.
+
+#[path = "../pool_selftest_src.rs"]
+mod pool_src;
+
+fn pool_dir() -> std::path::PathBuf {
+    std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../smartcontracts/vectors/pqz-pool")
+        .join(stmt::SET)
+}
+
+/// a `"key":"value"` (or `"key": "value"`) string field of a JSON text, its first occurrence
+fn pool_field(text: &str, key: &str) -> String {
+    let k = format!("\"{key}\":");
+    let at = text.find(&k).unwrap_or_else(|| panic!("no {key}")) + k.len();
+    let r = text[at..]
+        .trim_start()
+        .strip_prefix('"')
+        .expect("a string value");
+    r[..r.find('"').unwrap()].to_string()
+}
+
+fn pool_hex(b: &[u8]) -> String {
+    let mut s = String::from("0x");
+    b.iter().for_each(|x| s.push_str(&format!("{x:02x}")));
+    s
+}
+
+fn pool_unhex(h: &str) -> Vec<u8> {
+    let h = h.strip_prefix("0x").unwrap();
+    (0..h.len())
+        .step_by(2)
+        .map(|i| u8::from_str_radix(&h[i..i + 2], 16).unwrap())
+        .collect()
+}
+
+/// `pool_digest()` equals selftest.json's digest, the four results are 1, 0, 1, 0; the zero word without a pool
+#[test]
+fn pool_selftest_vector() {
+    if !stmt::pool::HAS_POOL {
+        assert_eq!(selftest::pool_digest(), [0; 32]);
+        return;
+    }
+    let j = std::fs::read_to_string(pool_dir().join("selftest.json")).unwrap();
+    let r = selftest::pool_report().expect("the pool self-test computes");
+    assert_eq!(r.results, [true, false, true, false]);
+    assert_eq!(pool_hex(&selftest::pool_digest()), pool_field(&j, "digest"));
+    assert_eq!(pool_hex(&r.digest), pool_field(&j, "digest"));
+}
+
+/// each invalid source statement is its valid one with only the last byte changed, and still decodes (canonical)
+#[test]
+fn pool_selftest_invalid_flips_amount() {
+    if !stmt::pool::HAS_POOL {
+        return;
+    }
+    let j = std::fs::read_to_string(pool_dir().join("selftest.json")).unwrap();
+    let rows: Vec<&str> = j.lines().filter(|l| l.contains("\"matrix\":")).collect();
+    assert_eq!(rows.len(), 4);
+    for p in rows.chunks(2) {
+        assert!(p[0].contains("\"valid\":true") && p[1].contains("\"valid\":false"));
+        let (v, i) = (
+            pool_unhex(&pool_field(p[0], "stmt")),
+            pool_unhex(&pool_field(p[1], "stmt")),
+        );
+        assert_eq!(v.len(), i.len());
+        let diff: Vec<usize> = (0..v.len()).filter(|&k| v[k] != i[k]).collect();
+        assert_eq!(
+            diff,
+            [v.len() - 1],
+            "only the last byte (the amount's) differs"
+        );
+        assert!(
+            stmt::pool::decode_pool(12, &i).is_ok(),
+            "the invalid statement is canonical"
+        );
+    }
+}
+
+/// build.rs's loader reads both valid source rows' proof bytes (the compiled-in pairs equal them); a row with only a
+/// keccak256 is `SelftestRowWithoutBytes`, its control (the same copy with the stored row) loads
+#[test]
+fn pool_selftest_sources_load() {
+    if !stmt::pool::HAS_POOL {
+        assert!(selftest::pool_pairs()
+            .iter()
+            .all(|(s, p)| s.is_empty() && p.is_empty()));
+        return;
+    }
+    let rows = pool_src::pool_sources(&pool_dir()).expect("the stored rows load");
+    let got: Vec<(Vec<u8>, Vec<u8>)> = rows
+        .iter()
+        .map(|(_, s, p)| (s.clone(), p.clone()))
+        .collect();
+    let compiled: Vec<(Vec<u8>, Vec<u8>)> = selftest::pool_pairs()
+        .iter()
+        .map(|(s, p)| (s.to_vec(), p.to_vec()))
+        .collect();
+    assert_eq!(
+        got, compiled,
+        "the compiled-in pairs are selftest.json's: rebuild after the vectors move"
+    );
+    let t = std::env::temp_dir().join(format!("pqz-pool-selftest-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&t);
+    std::fs::create_dir_all(t.join("proofs")).unwrap();
+    let j = std::fs::read_to_string(pool_dir().join("selftest.json")).unwrap();
+    for l in j.lines().filter(|l| l.contains("\"proofFile\":\"")) {
+        let f = pool_field(l, "proofFile");
+        std::fs::copy(pool_dir().join(&f), t.join(&f)).unwrap();
+    }
+    std::fs::write(t.join("selftest.json"), &j).unwrap();
+    let control = pool_src::pool_sources(&t);
+    let first = j.lines().find(|l| l.contains("\"matrix\":")).unwrap();
+    let pf = format!("\"proofFile\":\"{}\"", pool_field(first, "proofFile"));
+    let cut = first.replace(
+        &pf,
+        &format!("\"proofKeccak\":\"{}\"", pool_hex(&[0x11; 32])),
+    );
+    std::fs::write(t.join("selftest.json"), j.replacen(first, &cut, 1)).unwrap();
+    let refused = pool_src::pool_sources(&t);
+    let _ = std::fs::remove_dir_all(&t);
+    assert!(control.is_ok(), "{control:?}");
+    let e = refused.expect_err("a row without proof bytes is refused");
+    assert!(e.contains("SelftestRowWithoutBytes"), "{e}");
+}
+
+/// controller call 123: selftest.json's preimage is PQP-51's concatenation, and changing one byte of either pool id
+/// moves the digest
+#[test]
+fn pool_selftest_binds_ids() {
+    use stmt::pool::{PQZH_POOL_ID_MDS as MDS, PQZH_POOL_ID_P2 as P2};
+    if !stmt::pool::HAS_POOL {
+        return;
+    }
+    let j = std::fs::read_to_string(pool_dir().join("selftest.json")).unwrap();
+    let r = selftest::pool_report().expect("the pool self-test computes");
+    let hand = [&r.pool_kat[..], &MDS, &P2, &[1, 0, 1, 0]].concat();
+    assert_eq!(pool_hex(&hand), pool_field(&j, "preimage"));
+    assert_eq!(
+        selftest::pool_preimage(&r.pool_kat, [&MDS, &P2], r.results),
+        hand
+    );
+    let pinned = pool_unhex(&pool_field(&j, "digest"));
+    for k in 0..2 {
+        let (mut m, mut p) = (MDS, P2);
+        if k == 0 {
+            m[7] ^= 1;
+        } else {
+            p[7] ^= 1;
+        }
+        let d = selftest::keccak(&[&selftest::pool_preimage(&r.pool_kat, [&m, &p], r.results)]);
+        assert_ne!(d.to_vec(), pinned, "id {k} changed, digest unchanged");
+    }
+}

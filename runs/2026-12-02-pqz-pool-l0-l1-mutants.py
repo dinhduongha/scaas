@@ -49,6 +49,9 @@ FXC = "pqz-core/pqzh/ligero/src/pool/fixture/cheats.rs"
 T20C = T18 + " cheats_refused"
 # step1.json: step1_rows reads the committed file; proofs_check regenerates it (a generator mutant differs there)
 T20D = T18 + " -- step1_rows proofs_check"
+# Task 21: the pool self-test digest (R-ffi --test ffi, the pool self-test tests)
+SELF = "pqz-core/ffi/src/selftest.rs"
+T21 = T18.replace("--test pool_vectors", "--test ffi") + " pool_selftest"
 # Task 20e: pqz_kat.py --check --pool over a generator stage written into a temp copy of the set's pool inputs (pqz/
 # linked beside it), so a generator mutant reaches the Python check; the temp directory is made at run time
 GEN20 = (
@@ -153,6 +156,20 @@ TASKS = {
             [(VBIN, "        word(&mut st, H_CHAIN_UID, &CHAIN);", "")],
             kat_pool("proofs"),
             "R_TX words",
+        ),
+    ],
+    "21": [
+        (
+            "st-order-p2-first",
+            [(SELF, "    for m in [PoolMatrix::Mds, PoolMatrix::P2] {", "    for m in [PoolMatrix::P2, PoolMatrix::Mds] {")],
+            T21,
+            "pool_selftest_vector",
+        ),
+        (
+            "st-drop-ids",
+            [(SELF, "    [&pool_kat[..], ids[0], ids[1], &results.map(u8::from)].concat()", "    [&pool_kat[..], &results.map(u8::from)].concat()")],
+            T21,
+            "pool_selftest_binds_ids",
         ),
     ],
     "19": [

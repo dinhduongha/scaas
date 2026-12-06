@@ -891,6 +891,36 @@ def vec_dir(name):
 
 
 STALE = []  # sets whose vectors carry another id (sol_vectors)
+POOL_STALE = []  # sets with a pool whose selftest.json has no digest (pool_selftest)
+
+
+def pool_selftest(name, f=None):
+    """op 13's answer at the set (PQP-51; pqz-pool L0 Task 21): smartcontracts/vectors/pqz-pool/<set>/selftest.json's
+    digest, written by pqz-pool-vectors proofs as selftest::pool_digest computes it (keccak256 of its preimage: pool_kat,
+    the set's two pool ids, the four results); the zero word at a set without a pool. A set with a pool whose file has
+    no digest yet: zero, a warning, and --check fails."""
+    if not pool_ids(name):
+        return bytes(32)
+    f = f or os.path.join(REPO, "smartcontracts", "vectors", "pqz-pool", name, "selftest.json")
+    j = {}
+    if os.path.exists(f):
+        with open(f, encoding="utf-8") as fh:
+            j = json.load(fh)
+    if "digest" not in j:
+        if name not in POOL_STALE:
+            POOL_STALE.append(name)
+            print(
+                f"gen_set.py: WARNING {name}: no pool self-test digest in {os.path.relpath(f, REPO)}, POOL_SELFTEST = 0",
+                file=sys.stderr,
+            )
+        return bytes(32)
+    pre, d = bytes.fromhex(j["preimage"][2:]), bytes.fromhex(j["digest"][2:])
+    ids_ = pool_ids(name)
+    assert keccak256(pre) == d, f"{name}: selftest.json's digest is not keccak256 of its preimage"
+    assert len(pre) == 100 and pre[32:64] == ids_["mds"][1] and pre[64:96] == ids_["p2"][1], (
+        f"{name}: selftest.json's preimage does not carry the set's pool ids (PQP-51)"
+    )
+    return d
 
 
 def sol_vectors(name):
@@ -1088,8 +1118,9 @@ def sol_text(name):
             f"    bytes32 internal constant PQZH_POOL_ID_{m.upper()} = 0x{h.hex()};"
         )
     out.append(
-        "    /// the precompile's op 13 (OP_POOL_SELFTEST) answer at this set (0: no pool self-test vectors yet)\n"
-        f"    bytes32 internal constant POOL_SELFTEST = 0x{bytes(32).hex()};"
+        "    /// the precompile's op 13 (OP_POOL_SELFTEST) answer at this set (PQP-51: smartcontracts/vectors/pqz-pool/<set>/\n"
+        "    /// selftest.json's digest; 0 at a set without a pool)\n"
+        f"    bytes32 internal constant POOL_SELFTEST = 0x{pool_selftest(name).hex()};"
     )
     ctp = ln["ct"] // 32 * pack // 2
     out.append(
@@ -1232,6 +1263,7 @@ def wiring():
         f"#{'if' if i == 0 else 'elif'} PQZ_SET_{s.upper().replace('-', '_')}\n"
         f'    public const string PqzlId = "{ids(s)["pqzl"][1].hex()}", PqzhId = "{ids(s)["pqzh"][1].hex() if "pqzh" in ids(s) else ""}";\n'
         f'    public const string PoolIdMds = "{pool_ids(s)["mds"][1].hex() if pool_ids(s) else ""}", PoolIdP2 = "{pool_ids(s)["p2"][1].hex() if pool_ids(s) else ""}";\n'
+        f'    public const string PoolSelftest = "{pool_selftest(s).hex() if pool_ids(s) else ""}";\n'
         for i, s in enumerate(rs)
     )
     out[os.path.join(CORE, "nethermind", "Nethermind.Pqz", "PqzSetIds.cs")] = (
@@ -1537,6 +1569,7 @@ def main(argv):
             diff.append(os.path.relpath(SOL_EVM, REPO))
         diff += [os.path.relpath(p, REPO) for s in names for p in stray(s)]
         diff += [f"{s} (no vectors, or vectors under another id: zero SELFTEST / PROBE_*)" for s in STALE]
+        diff += [f"{s} (no pool self-test digest: zero POOL_SELFTEST)" for s in POOL_STALE]
         diff += moved + [x for s in names for x in bind(s)]
         # T-26: every committed PqzSet.sol carries its own constant block's SET_DIGEST
         for p in [os.path.join(HERE, s, "PqzSet.sol") for s in names] + [SOL_EVM]:
@@ -1569,8 +1602,54 @@ def merged_contract_only():
         assert dg2 == dg, f"pool_merged_withdraw_contract_only: {s}: an id-digest row moved"
 
 
+def pool_selftest_from_vectors():
+    """Task 21: POOL_SELFTEST (and the plugin's PoolSelftest) is selftest.json's digest at each set with a pool, the zero
+    word elsewhere; on a temporary copy, a digest that is not keccak256 of its preimage and a preimage with one byte of
+    a pool id changed are refused, and the untouched copy (the control) reads the same digest"""
+    import tempfile
+
+    for s in sets():
+        d = pool_selftest(s)
+        assert f"bytes32 internal constant POOL_SELFTEST = 0x{d.hex()};" in sol_text(s), (
+            f"pool_selftest_from_vectors: {s}"
+        )
+        if not pool_ids(s):
+            assert d == bytes(32), f"pool_selftest_from_vectors: {s} has no pool, POOL_SELFTEST is not zero"
+            continue
+        assert d != bytes(32) or s in POOL_STALE, f"pool_selftest_from_vectors: {s}: zero with a digest present"
+        if s in POOL_STALE:
+            continue
+        src = os.path.join(REPO, "smartcontracts", "vectors", "pqz-pool", s, "selftest.json")
+        with open(src, encoding="utf-8") as fh:
+            j = json.load(fh)
+        with tempfile.TemporaryDirectory() as t:
+            f = os.path.join(t, "selftest.json")
+
+            def put(x, _f=f):
+                with open(_f, "w", encoding="utf-8") as o:
+                    json.dump(x, o)
+
+            put(j)
+            assert pool_selftest(s, f) == d, f"pool_selftest_from_vectors: {s}: the control copy reads another digest"
+            pre = bytearray.fromhex(j["preimage"][2:])
+            pre[40] ^= 1  # a byte of PQZH_POOL_ID_MDS
+            put({**j, "preimage": "0x" + pre.hex(), "digest": "0x" + keccak256(bytes(pre)).hex()})
+            try:
+                pool_selftest(s, f)
+                raise RuntimeError(f"pool_selftest_from_vectors: {s}: a preimage with another pool id accepted")
+            except AssertionError:
+                pass
+            put({**j, "digest": "0x" + bytes(32).hex()})
+            try:
+                pool_selftest(s, f)
+                raise RuntimeError(f"pool_selftest_from_vectors: {s}: a digest not over its preimage accepted")
+            except AssertionError:
+                pass
+
+
 def selfcheck():
     merged_contract_only()
+    pool_selftest_from_vectors()
     # M16 (core L0 review 2026-12-02, Fable A-3): s_aud within the hint study's largest passing s (auditor on; groups of
     # 4 auditor off); n2048-kmax1024's owner-accepted exception (CTR-PQZ-03) is the one set above it
     # the q each set's hint record states (not set.toml's: the self-check tests the matching, not today's set.toml)
