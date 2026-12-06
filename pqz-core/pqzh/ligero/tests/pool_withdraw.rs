@@ -12,7 +12,7 @@ use pqz_stmt::pool::{
 };
 use pqzh_ligero::fq::{Fq, Q};
 use pqzh_ligero::pool::hooks::Cheat;
-use pqzh_ligero::pool::rel::{self, Keys, Wit, WithdrawWit};
+use pqzh_ligero::pool::rel::{self, ChangeWit, Keys, Wit, WithdrawWit};
 use pqzh_ligero::pool::{self as h, PoolMatrix, D8, DEPTH};
 use pqzh_ligero::Params;
 
@@ -228,12 +228,13 @@ fn fixture(c: Case, am: Amounts, v: u64, cheat: Option<Cheat>, t: T) -> (Vec<u8>
         keys,
         rho,
         v,
+        beta: 0,
         label,
         idx,
         path,
         asp: c.a.then_some((asp_idx, asp_path)),
         change_v: am.change,
-        change_rho: rho2,
+        change: ChangeWit::Kept { rho2 },
         link: c.l.then_some((N_DEP, rho_l)),
         cw: c.step_a.then_some((am.w, rho_w)),
     };
@@ -449,24 +450,46 @@ fn cheat_carry_field() {
 }
 
 /// the verifier's circuit, built from the statement alone, has the prover's rows and triples (no witness value moves
-/// the shape); the row count per variant printed for the record (Q4)
+/// the shape); the row count per variant, `C0` and `C1`, printed for the record (Q4)
 #[test]
 fn verifier_shape_is_provers() {
     let p = Params::proven();
-    for step_a in [false, true] {
-        for a in [false, true] {
-            for l in [false, true] {
-                for m in [PoolMatrix::Mds, PoolMatrix::P2] {
-                    let c = Case { step_a, a, l, m };
-                    let am = Amounts::of(c);
-                    let (stmt, wit) = fixture(c, am, am.v(), None, T::Honest);
-                    let s = pqz_stmt::pool::decode_pool(OP, &stmt).expect("decodes");
-                    let prover = rel::build(&s, Some(&wit), p.ell).expect("prover");
-                    let verifier = rel::build(&s, None, p.ell).expect("verifier");
-                    assert_eq!(prover.m(), verifier.m(), "{c:?}");
-                    assert_eq!(prover.triples, verifier.triples, "{c:?}");
-                    assert_eq!(rel::rows_of(OP, &stmt, &p), Some(verifier.m()));
-                    eprintln!("rows {c:?}: {}", verifier.m());
+    for c1 in [false, true] {
+        for step_a in [false, true] {
+            for a in [false, true] {
+                for l in [false, true] {
+                    for m in [PoolMatrix::Mds, PoolMatrix::P2] {
+                        let c = Case { step_a, a, l, m };
+                        let am = Amounts::of(c);
+                        let (stmt, wit) = fixture(c, am, am.v(), None, T::Honest);
+                        let mut s = pqz_stmt::pool::decode_pool(OP, &stmt).expect("decodes");
+                        if c1 {
+                            // the same statement under CREATOR (Task 11): the C flag and the memo words
+                            let name = if step_a {
+                                PoolName::WithdrawCommit
+                            } else {
+                                PoolName::Withdraw
+                            };
+                            let f = Flags {
+                                a,
+                                c: true,
+                                l,
+                                u: false,
+                            };
+                            s.header.op_tag = op_tag(name, f);
+                            let Body::Withdraw(x) = &mut s.body else {
+                                unreachable!()
+                            };
+                            x.v_memo_salt = Some(([1, 2], [3, 4]));
+                        }
+                        let stmt = s.encode().expect("canonical");
+                        let prover = rel::build(&s, Some(&wit), p.ell).expect("prover");
+                        let verifier = rel::build(&s, None, p.ell).expect("verifier");
+                        assert_eq!(prover.m(), verifier.m(), "{c:?}");
+                        assert_eq!(prover.triples, verifier.triples, "{c:?}");
+                        assert_eq!(rel::rows_of(OP, &stmt, &p), Some(verifier.m()));
+                        eprintln!("rows c1={c1} {c:?}: {}", verifier.m());
+                    }
                 }
             }
         }

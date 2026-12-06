@@ -34,6 +34,8 @@ T5 = (
     " --release --offline -j2 --features set-n2304-kmax4096 pool::"
 )
 
+# Task 11: CREATOR on op 9
+T11 = LIG + " --test pool_creator"
 # Task 10: op 9 under C0 (pool/rel.rs)
 RF = "pqz-core/pqzh/ligero/src/pool/rel.rs"
 T10 = LIG + " --test pool_withdraw"
@@ -56,11 +58,54 @@ T6 = (
 TR0 = "python3 -I pqz-core/params/sets/test_gen_set.py 'pool:'"
 
 TASKS = {
+    "11": [
+        ("c-drop-beta-bool", [(RF, "        b.bit(Fq(w.beta))\n", "        b.free(Fq(w.beta))\n")], T11, "cheat_beta_not_boolean"),
+        ("c-drop-x-bool", [(RF, "    let x = b.bit(Fq(xw));\n", "    let x = b.free(Fq(xw));\n")], T11, "cheat_x_not_boolean"),
+        ("c-drop-beta-prime-rule", [(RF, "    b.eq(&beta2, &sp.beta.add(&x));\n", "")], T11, "cheat_beta_prime_flag"),
+        (
+            "c-drop-kept-owner",
+            [(RF, "        let d = b.mul(&a2[j].sub(&sp.a[j]), &nx);\n        b.eq_pub(&d, Fq::ZERO);\n", "        let _ = (&a2[j], &nx);\n")],
+            T11,
+            "cheat_passed_twice",
+        ),
+        ("c-drop-no-second-pass", [(RF, "    b.eq_pub(&xb, Fq::ZERO);\n", "    let _ = xb;\n")], T11, "cheat_second_pass"),
+        (
+            "c-drop-rho-next",
+            [(RF, "        let d = b.mul(&rho2[j].sub(&h8[j]), &beta2);\n        b.eq_pub(&d, Fq::ZERO);\n", "        let _ = (&rho2[j], &h8[j]);\n")],
+            T11,
+            "cheat_rho_next",
+        ),
+        ("c-drop-vmemo", [(RF, "        b.eq_pub(&c2[j].add(&pad[j]), Fq(memo[j]));\n", "        let _ = (&c2[j], &pad[j], memo);\n")], T11, "cheat_vmemo_pad"),
+        ("c-pad-no-salt", [(RF, "    pd[0] = pd[0].addc(salt[0]);\n    pd[1] = pd[1].addc(salt[1]);\n", "")], T11, "cheat_pad_bare_pi"),
+        (
+            "c-pad-free-nf",
+            [
+                (
+                    RF,
+                    "    let pad = tcompress(b, m, TAG_PAD, &pd, &rho2, sp.nf);\n",
+                    "    let pn = frees8(b, &if cheat!(PadNf) { h::sponge(m, super::hash::TAG_NF, &h::nf_dom(pid, w.idx + 1), &w.rho) } else { vals(sp.nf) });\n"
+                    "    let pad = tcompress(b, m, TAG_PAD, &pd, &rho2, &pn);\n",
+                )
+            ],
+            T11,
+            "cheat_pad_domain",
+        ),
+        ("c-drop-nf", [(RF, "    eq_pub8(b, &nf, &d8(&s.nf));\n", "    let _ = &nf;\n")], T11, "cheat_nf_creator_uses_nk"),
+        (
+            "c-h8-no-salt",
+            [(RF, "    hd[0] = hd[0].add(&x.scale(salt[0]));\n    hd[1] = hd[1].add(&x.scale(salt[1]));\n", "")],
+            T11,
+            "cheat_first_pass_bare_pi",
+        ),
+        ("c-drop-ak", [(RF, "    let x = spend_image(b, m, &askv);\n    eq8(b, &akv, &x);\n", "    let _ = &askv;\n")], T11, "cheat_c1_ak"),
+        ("c-drop-ivk", [(RF, "    let x = ivk(b, m, &akv, &nkv);\n    eq8(b, &ov, &x);\n", "")], T11, "cheat_c1_ivk"),
+        ("c-drop-addr", [(RF, "    let x = addr(b, m, &ov, &dkv);\n    eq8(b, &av, &x);\n", "    let _ = (&ov, &dkv);\n")], T11, "cheat_c1_addr"),
+    ],
     "10": [
         ("w-drop-ak", [(RF, "    let x = spend_image(b, m, &askv);\n    eq8(b, &akv, &x);\n", "    let _ = &askv;\n")], T10, "cheat_ak"),
         ("w-drop-ivk", [(RF, "    let x = ivk(b, m, &akv, &nkv);\n    eq8(b, &ov, &x);\n", "")], T10, "cheat_ivk"),
         ("w-drop-addr", [(RF, "    let x = addr(b, m, &ov, &dkv);\n    eq8(b, &av, &x);\n", "    let _ = (&ov, &dkv);\n")], T10, "cheat_addr"),
-        ("w-drop-nf-nk", [(RF, "    eq8(b, &nk_nf, &nkv);\n", "")], T10, "cheat_nf_nk"),
+        ("w-drop-nf-nk", [(RF, "        eq8(b, &nk_nf, &nkv);\n", "")], T10, "cheat_nf_nk"),
         ("w-drop-root", [(RF, "    eq_pub8(b, &root, &d8(&s.root));\n", "    let _ = root;\n")], T10, "cheat_root"),
         (
             "w-drop-asp-leaf-hash",
@@ -76,9 +121,9 @@ TASKS = {
             [
                 (
                     RF,
-                    "    let nf = nf_lineage(b, m, &pi, &bits, &rhov, &nk_nf);\n",
-                    "    let fb: [V; DEPTH] = std::array::from_fn(|i| b.free(Fq(u64::from(((w.idx + u32::from(cheat!(NfIdx))) >> i) & 1))));\n"
-                    "    let nf = nf_lineage(b, m, &pi, &fb, &rhov, &nk_nf);\n",
+                    "        nf_lineage(b, m, &pi, &bits, &rhov, &nk_nf)\n",
+                    "        let fb: [V; DEPTH] = std::array::from_fn(|i| b.free(Fq(u64::from(((w.idx + u32::from(cheat!(NfIdx))) >> i) & 1))));\n"
+                    "        nf_lineage(b, m, &pi, &fb, &rhov, &nk_nf)\n",
                 )
             ],
             T10,
@@ -86,13 +131,13 @@ TASKS = {
         ),
         (
             "w-drop-owner",
-            [(RF, "    let a2 = av.clone();\n", "    let a2 = frees8(b, &if cheat!(Owner2) { bump(&a) } else { a });\n")],
+            [(RF, "        let a2 = av.clone();\n", "        let a2 = frees8(b, &if cheat!(Owner2) { bump(&a) } else { a });\n")],
             T10,
             "cheat_owner2",
         ),
         (
             "w-drop-beta-prime",
-            [(RF, "    let beta2 = V::konst(Fq::ZERO);\n", "    let beta2 = b.free(Fq(u64::from(cheat!(BetaPrimeOne))));\n")],
+            [(RF, "        let beta2 = V::konst(Fq::ZERO);\n", "        let beta2 = b.free(Fq(u64::from(cheat!(BetaPrimeOne))));\n")],
             T10,
             "cheat_beta_prime_one",
         ),

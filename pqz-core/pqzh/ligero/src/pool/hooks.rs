@@ -37,6 +37,18 @@ pub enum Cheat {
     CarryM,
     /// `conserve`'s carry the field element that makes the high equation hold (the spike's `carry_cheat`)
     CarryField,
+    /// op 9 under `C1` (Task 11): the change's witness bit `x = 2`
+    X2,
+    /// the output flag `β′` one more than `β + x`
+    BetaPrimeFlag,
+    /// a kept change's owner another address than `a`
+    KeptOwner,
+    /// `ρ′` another value than `H_8(ρ)`
+    RhoNext,
+    /// a first pass's `ρ′` under bare `π` (no salt)
+    H8BarePi,
+    /// the memo pad over the nullifier of the next index (read by mutant `c-pad-free-nf`'s free wire)
+    PadNf,
 }
 
 thread_local! {

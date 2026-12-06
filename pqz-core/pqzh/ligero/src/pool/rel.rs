@@ -3,7 +3,8 @@
 //! witness of the statement's shape, the prover's with its witness, the same rows and constraints either way (a
 //! witness value never changes the circuit's shape). Q1's prover ([`prove`]), Q2's verifier ([`verify`]) and Q3's
 //! deterministic test-hooks prover ([`prove_cheat`]) with its cheat hooks (`hooks.rs`). Op 9 (`WITHDRAW`,
-//! `WITHDRAW-COMMIT`) under `LINEAGE` (`C0`) with association (`A1`) and link (`L1`). UNAUDITED.
+//! `WITHDRAW-COMMIT`) under `LINEAGE` (`C0`) and `CREATOR` (`C1`, PQP-33) with association (`A1`) and link (`L1`).
+//! UNAUDITED.
 
 use pqz_stmt::pool::{
     decode_pool, Amount, Body, PoolStmt, Withdraw, PQZH_POOL_ID_MDS, PQZH_POOL_ID_P2,
@@ -11,13 +12,14 @@ use pqz_stmt::pool::{
 use pqz_stmt::Word;
 
 use super::cs::{Layout, B, V};
-use super::gadgets::{addr, ivk, spend_image};
+use super::gadgets::{addr, ivk, nf_creator, spend_image};
 use super::gadgets::{
     conserve, eq8, eq_pub8, frees8, idx_bits, konst6, leaf, limb, nf_lineage, path32, precommit,
     sponge, tcompress,
 };
 use super::hash::{self as h, Dom, PoolMatrix, D8, DEPTH};
 use super::hash::{TAG_ADDR, TAG_ASP, TAG_CW, TAG_IVK, TAG_LABEL, TAG_LINK, TAG_PRE, TAG_SPEND};
+use super::hash::{TAG_PAD, TAG_RHO_NEXT};
 use crate::fq::Fq;
 use crate::ligero::{prove_rows, verify_circuit, Params};
 use crate::transcript::Seed;
@@ -86,20 +88,29 @@ impl Keys {
     }
 }
 
-/// op 9's witness (PQP-40): the spent note `(v, β = 0, label, a, ρ)` at leaf `idx` with its path and the key chain's
-/// `(ask, nk, d_k)`; `asp` the association leaf's index and path (`A1`); the change `(v′, ρ′)`; `link` the label's
-/// deposit number `n` and `ρ_l` (`L1`); `cw` step A's `(w, ρ_w)`
+/// a change (PQP-33): kept (owner `a`; `ρ′` free from a `β = 0` note, `H_8(ρ)` from a `β = 1` note: `rho2` is read
+/// only when free), or passed under `CREATOR` (`a′` free, `ρ′ = H_8(ρ)` under `π + salt`); a `LINEAGE` change is kept
+#[derive(Clone, Debug)]
+pub enum ChangeWit {
+    Kept { rho2: D8 },
+    Passed { a2: D8 },
+}
+
+/// op 9's witness (PQP-40): the spent note `(v, β, label, a, ρ)` at leaf `idx` with its path and the key chain's
+/// `(ask, nk, d_k)` (`β` 0 under `C0`); `asp` the association leaf's index and path (`A1`); the change `(v′, ...)`;
+/// `link` the label's deposit number `n` and `ρ_l` (`L1`); `cw` step A's `(w, ρ_w)`
 #[derive(Clone, Debug)]
 pub struct WithdrawWit {
     pub keys: Keys,
     pub rho: D8,
     pub v: u64,
+    pub beta: u64,
     pub label: D8,
     pub idx: u32,
     pub path: [D8; DEPTH],
     pub asp: Option<(u32, [D8; DEPTH])>,
     pub change_v: u64,
-    pub change_rho: D8,
+    pub change: ChangeWit,
     pub link: Option<(u32, D8)>,
     pub cw: Option<(u64, D8)>,
 }
@@ -117,12 +128,13 @@ impl WithdrawWit {
             },
             rho: Z8,
             v: 0,
+            beta: 0,
             label: Z8,
             idx: 0,
             path: [Z8; DEPTH],
             asp: s.asp_root.map(|_| (0, [Z8; DEPTH])),
             change_v: 0,
-            change_rho: Z8,
+            change: ChangeWit::Kept { rho2: Z8 },
             link: s.link.map(|_| (0, Z8)),
             cw: match s.amount {
                 Amount::Public(_) => None,
@@ -138,11 +150,18 @@ pub enum Wit {
     Withdraw(WithdrawWit),
 }
 
-/// op 9 (core §7.3) under `C0`: the key chain `a = C_3(C_14(H_13(ask), nk), d_k)`, `p = C_7(a, ρ; π)`, the leaf under
-/// `root` at the committed path bits, `nf = C_10(ρ, nk; π + idx)` with the chain's `nk`, `A1`'s `H_5(label)` under
-/// `aspRoot`, the conservation `amount (or w) + fee [+ feeB] [+ feeL] + v′ = v`, step A's `cw = H_4(w, ρ_w)`, `L1`'s
-/// `label = H_6(π; n)` and `linkCommit = C_12(ρ_l, (n, 0^7); π)`, and the change leaf with owner `a`, `β′ = 0`
+/// the values of `x`'s eight slots
+fn vals(x: &[V; 8]) -> D8 {
+    std::array::from_fn(|i| x[i].v)
+}
+
+/// op 9 (core §7.3): the key chain `a = C_3(C_14(H_13(ask), nk), d_k)`, `p = C_7(a, ρ; π)`, the leaf under
+/// `root` at the committed path bits, the nullifier at that index (`C0`: `C_10(ρ, nk; π + idx)` with the chain's `nk`;
+/// `C1`: `H_2(ρ; π + idx)`), `A1`'s `H_5(label)` under `aspRoot`, the conservation `amount (or w) + fee [+ feeB] [+
+/// feeL] + v′ = v`, step A's `cw = H_4(w, ρ_w)`, `L1`'s `label = H_6(π; n)` and `linkCommit = C_12(ρ_l, (n, 0^7);
+/// π)`, and the change leaf (`C0`: owner `a`, `β′ = 0`, PQP-32; `C1`: PQP-33's rule, [`creator_change`])
 fn withdraw(b: &mut B, m: PoolMatrix, s: &Withdraw, w: &WithdrawWit) {
+    let c1 = s.v_memo_salt.is_some();
     let pid = dom(&s.pi);
     let pi = konst6(&pid);
     let zero = [Fq::ZERO; 6];
@@ -186,22 +205,31 @@ fn withdraw(b: &mut B, m: PoolMatrix, s: &Withdraw, w: &WithdrawWit) {
     let pv = frees8(b, &p);
     let x = precommit(b, m, &pi, &av, &rhov);
     eq8(b, &pv, &x);
-    let beta = V::konst(Fq::ZERO);
+    // β: a constant 0 under C0, a boolean under C1
+    let beta = if c1 {
+        b.bit(Fq(w.beta))
+    } else {
+        V::konst(Fq::ZERO)
+    };
     let cm = leaf(b, m, &pi, &vv, &beta, &labelv, &pv);
     let bits = idx_bits(b, w.idx);
     let root = path32(b, m, &cm, &bits, &w.path);
     eq_pub8(b, &root, &d8(&s.root));
-    // the nullifier: C_10(ρ, nk; π + idx), the chain's nk, the index from the path bits
-    let nk_nf = frees8(
-        b,
-        &if cheat!(NfNk) {
-            bump(&w.keys.nk)
-        } else {
-            w.keys.nk
-        },
-    );
-    eq8(b, &nk_nf, &nkv);
-    let nf = nf_lineage(b, m, &pi, &bits, &rhov, &nk_nf);
+    // the nullifier at the index of the path bits: C0 C_10(ρ, nk; π + idx), the chain's nk; C1 H_2(ρ; π + idx)
+    let nf = if c1 {
+        nf_creator(b, m, &pi, &bits, &rhov)
+    } else {
+        let nk_nf = frees8(
+            b,
+            &if cheat!(NfNk) {
+                bump(&w.keys.nk)
+            } else {
+                w.keys.nk
+            },
+        );
+        eq8(b, &nk_nf, &nkv);
+        nf_lineage(b, m, &pi, &bits, &rhov, &nk_nf)
+    };
     eq_pub8(b, &nf, &d8(&s.nf));
     // A1: H_5(label) under aspRoot, its own committed bits
     if let Some(ar) = &s.asp_root {
@@ -255,15 +283,31 @@ fn withdraw(b: &mut B, m: PoolMatrix, s: &Withdraw, w: &WithdrawWit) {
         eq_pub8(b, &c, &d8(lc));
         lhs.push(pub_limbs(*fee_l));
     }
-    // the change (C0, PQP-32): owner a, β′ = 0, p′ = C_7(a′, ρ′; π)
+    // the change: C0 (PQP-32) owner a, β′ = 0, ρ′ free; C1 PQP-33's rule; p′ = C_7(a′, ρ′; π)
     let c2 = limbs(b, w.change_v);
     lhs.push(c2.clone());
     conserve(b, &lhs, &vv);
-    let a2 = av.clone();
-    let beta2 = V::konst(Fq::ZERO);
-    let rho2v = frees8(b, &w.change_rho);
-    let a2w: D8 = std::array::from_fn(|i| a2[i].v);
-    let mut p2 = h::tcompress(m, TAG_PRE, &pid, &a2w, &w.change_rho);
+    let (a2, beta2, rho2v) = if let Some((memo, salt)) = &s.v_memo_salt {
+        let ctx = Spent {
+            pi: &pi,
+            a: &av,
+            beta: &beta,
+            rho: &rhov,
+            nf: &nf,
+        };
+        creator_change(b, m, &pid, &ctx, w, &c2, memo, salt)
+    } else {
+        let a2 = av.clone();
+        let beta2 = V::konst(Fq::ZERO);
+        let rho2 = match &w.change {
+            ChangeWit::Kept { rho2 } => *rho2,
+            ChangeWit::Passed { .. } => Z8,
+        };
+        let rho2v = frees8(b, &rho2);
+        (a2, beta2, rho2v)
+    };
+    let a2w = vals(&a2);
+    let mut p2 = h::tcompress(m, TAG_PRE, &pid, &a2w, &vals(&rho2v));
     if cheat!(ChangeP) {
         p2 = bump(&p2);
     }
@@ -272,6 +316,79 @@ fn withdraw(b: &mut B, m: PoolMatrix, s: &Withdraw, w: &WithdrawWit) {
     eq8(b, &p2v, &x);
     let cl = leaf(b, m, &pi, &c2, &beta2, &labelv, &p2v);
     eq_pub8(b, &cl, &d8(&s.change_leaf));
+}
+
+/// the spent note's wires a `CREATOR` change reads
+struct Spent<'a> {
+    pi: &'a [V; 6],
+    a: &'a [V; 8],
+    beta: &'a V,
+    rho: &'a [V; 8],
+    nf: &'a [V; 8],
+}
+
+/// PQP-33's change under `C1`, exactly four flag constraints (controller call 231): `β` boolean (where `β` is placed),
+/// the witness bit `x` boolean, `x β = 0`, `β′ = β + x`; the owner `a′ = a` when `x = 0`; `ρ′ = H_8(ρ; π + x salt)`
+/// when `β′ = 1` (a first pass keyed by the salt, a `β = 1` note's successor under bare `π`), free when `β′ = 0`; and
+/// the memo `vMemo_j = v′_j + pad_j` with `pad` the first two words of `C_9(ρ′, nf; π + salt)`
+#[allow(clippy::too_many_arguments)]
+fn creator_change(
+    b: &mut B,
+    m: PoolMatrix,
+    pid: &Dom,
+    sp: &Spent,
+    w: &WithdrawWit,
+    c2: &[V; 2],
+    memo: &[u64; 2],
+    salt: &[u64; 2],
+) -> ([V; 8], V, [V; 8]) {
+    let salt = [Fq(salt[0]), Fq(salt[1])];
+    let (xw, a2w) = match &w.change {
+        ChangeWit::Kept { .. } => (0, vals(sp.a)),
+        ChangeWit::Passed { a2 } => (1, *a2),
+    };
+    let xw = if cheat!(X2) { 2 } else { xw };
+    let x = b.bit(Fq(xw));
+    let xb = b.mul(&x, sp.beta);
+    b.eq_pub(&xb, Fq::ZERO);
+    let beta2 = b.free(sp.beta.v + x.v + Fq(u64::from(cheat!(BetaPrimeFlag))));
+    b.eq(&beta2, &sp.beta.add(&x));
+    // the owner: a′ = a when x = 0
+    let a2 = frees8(b, &if cheat!(KeptOwner) { bump(&a2w) } else { a2w });
+    let nx = x.scale(-Fq::ONE).addc(Fq::ONE);
+    for j in 0..8 {
+        let d = b.mul(&a2[j].sub(&sp.a[j]), &nx);
+        b.eq_pub(&d, Fq::ZERO);
+    }
+    // ρ′ = H_8(ρ; π + x salt) when β′ ≠ 0
+    let mut hd = sp.pi.clone();
+    hd[0] = hd[0].add(&x.scale(salt[0]));
+    hd[1] = hd[1].add(&x.scale(salt[1]));
+    let h8 = sponge(b, m, TAG_RHO_NEXT, &hd, sp.rho);
+    let mut rho2w = match &w.change {
+        ChangeWit::Kept { rho2 } if beta2.v == Fq::ZERO => *rho2,
+        _ => vals(&h8),
+    };
+    if cheat!(RhoNext) {
+        rho2w = bump(&rho2w);
+    }
+    if cheat!(H8BarePi) {
+        rho2w = h::sponge(m, TAG_RHO_NEXT, pid, &vals(sp.rho));
+    }
+    let rho2 = frees8(b, &rho2w);
+    for j in 0..8 {
+        let d = b.mul(&rho2[j].sub(&h8[j]), &beta2);
+        b.eq_pub(&d, Fq::ZERO);
+    }
+    // the memo: vMemo_j = v′_j + pad_j, pad from C_9(ρ′, nf; π + salt)
+    let mut pd = sp.pi.clone();
+    pd[0] = pd[0].addc(salt[0]);
+    pd[1] = pd[1].addc(salt[1]);
+    let pad = tcompress(b, m, TAG_PAD, &pd, &rho2, sp.nf);
+    for j in 0..2 {
+        b.eq_pub(&c2[j].add(&pad[j]), Fq(memo[j]));
+    }
+    (a2, beta2, rho2)
 }
 
 /// the circuit of `s` with the witness `w` (the prover's), or with a zero witness of `s`'s shape (the verifier's, its
@@ -286,7 +403,6 @@ fn build_with(s: &PoolStmt, w: Option<&Wit>, ell: usize, honest: bool) -> Option
     let mut b = B::new(ell, Layout::L3);
     b.honest = honest;
     match (&s.body, w) {
-        (Body::Withdraw(x), _) if x.v_memo_salt.is_some() => return None,
         (Body::Withdraw(x), Some(Wit::Withdraw(w))) => withdraw(&mut b, m, x, w),
         (Body::Withdraw(x), None) => withdraw(&mut b, m, x, &WithdrawWit::zero(x)),
         _ => return None,
