@@ -1,4 +1,4 @@
-# rv6 mutants at commit 4338e2a65 (name | outcome | test)
+# rv6 mutants at commit 8e72d4ecd (name | outcome | test)
 rv6-report-skips-pair-check | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ${CAPPED:-scripts/capped} cargo test --manifest-path pqz-core/ffi/Cargo.toml --release --offline -j2 --no-default-features --features pqzl-rust,set-n2304-kmax4096,prove,test-hooks --test ffi pool_pairs_checked_by_id
 rv6-pair-ignores-id | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ${CAPPED:-scripts/capped} cargo test --manifest-path pqz-core/ffi/Cargo.toml --release --offline -j2 --no-default-features --features pqzl-rust,set-n2304-kmax4096,prove,test-hooks --test ffi pool_pairs_checked_by_id
 rv6-pair-ignores-c | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ${CAPPED:-scripts/capped} cargo test --manifest-path pqz-core/ffi/Cargo.toml --release --offline -j2 --no-default-features --features pqzl-rust,set-n2304-kmax4096,prove,test-hooks --test ffi pool_pairs_checked_by_id
