@@ -75,13 +75,17 @@ pub(crate) fn lagrange_poly(n: usize, j: u32) -> DensePolynomial<Fr> {
 
 /// The bases of row `j` from the reference string: `B_1` by one MSM of the powers with `L_j`'s coefficients, `B_2 =
 /// [τ^n] − [1]`, `B_3 = [τ^{n+1}] − [τ]`.
-pub fn bases(srs: &Srs, n: usize, j: u32) -> Bases {
+pub fn bases(srs: &Srs, n: usize, j: u32) -> Option<Bases> {
     let g = &srs.powers_of_g;
+    // `[τ^{n+1}]` and `L_j`'s `n` coefficients from the string, `j` a row of the domain (review Z-25)
+    if g.len() < n + 2 || j as usize >= n || !n.is_power_of_two() {
+        return None;
+    }
     let l = lagrange_poly(n, j);
     let b1 = G1Projective::msm(&g[..l.coeffs.len()], &l.coeffs).expect("equal lengths");
     let b2 = G1Projective::from(g[n]) - g[0];
     let b3 = G1Projective::from(g[n + 1]) - g[1];
-    (b1.into_affine(), b2.into_affine(), b3.into_affine())
+    Some((b1.into_affine(), b2.into_affine(), b3.into_affine()))
 }
 
 /// `π(X) = v·L_j(X) + (r_0 + r_1·X)·(X^n − 1)`.

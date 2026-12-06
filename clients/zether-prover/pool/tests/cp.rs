@@ -151,7 +151,7 @@ fn b3_coefficient_fresh_nonzero() {
     let (pk, vk) = preprocess(&srs, &c, &rows(&cm)).unwrap();
     let (_, a) = prove(&pk, &c, &cm).unwrap();
     let (_, b) = prove(&pk, &c, &cm).unwrap();
-    let bases = cp::bases(&srs, vk.domain_size, cm[0].row);
+    let bases = cp::bases(&srs, vk.domain_size, cm[0].row).unwrap();
     assert_eq!(vk.cp_bases[0], bases);
     for o in [&a[0], &b[0]] {
         assert!(!o.r1.is_zero() && !o.r0.is_zero());

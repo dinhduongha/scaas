@@ -95,8 +95,14 @@ pub(crate) fn preprocess(
         cp_rows: cp_rows.to_vec(),
         cp_bases: cp_rows
             .iter()
-            .map(|&j| cp::bases(srs, domain_size, j))
-            .collect(),
+            .map(|&j| {
+                cp::bases(srs, domain_size, j).ok_or_else(|| {
+                    PlonkError::from(SnarkError::ParameterError(
+                        "the string is too short for the committed rows".into(),
+                    ))
+                })
+            })
+            .collect::<Result<_, _>>()?,
         id: None,
     };
     let pk = ProvingKey {

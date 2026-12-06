@@ -143,9 +143,9 @@ fn case_flags(id: u8, passed: Fr, x: Fr, leaf_passed: Fr) -> Case {
         nk,
         rho,
         rho2,
-        path: t.path(2).0,
+        path: t.path(2).unwrap().0,
         index: 2,
-        asp_path: at.path(1).0,
+        asp_path: at.path(1).unwrap().0,
         asp_index: 1,
         passed: passed == Fr::one(),
         x: x == Fr::one(),
@@ -663,7 +663,7 @@ fn cheat_assoc_label() {
         let mut at = Tree::new();
         at.insert(Fr::from(200u64)).unwrap();
         at.insert(assoc_leaf(other)).unwrap();
-        c.wit.asp_path = at.path(1).0;
+        c.wit.asp_path = at.path(1).unwrap().0;
         c.pub_.asp_root = at.root();
         c.cheat.assoc_label = Some(other);
         c

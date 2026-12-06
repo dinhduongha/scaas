@@ -165,13 +165,13 @@ fn key_row(srs: &Srs, id: u8) -> Result<KeyRow, SetupError> {
 
 /// The key rows of every built circuit from the string `t`.
 pub fn keys(t: &Powers) -> Result<Vec<KeyRow>, SetupError> {
-    let srs = t.srs();
+    let srs = t.srs()?;
     BUILT.map(|id| key_row(&srs, id)).collect()
 }
 
 /// A key row against the key the generator makes for its `circuitId` from `t` (`KeyMismatch`).
 pub fn check_row(t: &Powers, row: &KeyRow) -> Result<(), SetupError> {
-    if key_row(&t.srs(), row.circuit_id)? != *row {
+    if key_row(&t.srs()?, row.circuit_id)? != *row {
         return Err(SetupError::KeyMismatch(row.circuit_id));
     }
     Ok(())

@@ -191,7 +191,7 @@ fn trees_body() -> Value {
             "frontier": t.frontier()[..3].iter().map(fr).collect::<Vec<_>>()}),
         );
     }
-    let (sib, bits) = t.path(2);
+    let (sib, bits) = t.path(2).unwrap();
     json!({"inserts": rows, "path": {"index": 2, "siblings": sib.iter().map(fr).collect::<Vec<_>>(), "bits": bits}})
 }
 
@@ -235,9 +235,9 @@ fn withdraw_wit(id: u8) -> WithdrawWit {
         nk,
         rho,
         rho2: f(8),
-        path: t.path(2).0,
+        path: t.path(2).unwrap().0,
         index: 2,
-        asp_path: at.path(1).0,
+        asp_path: at.path(1).unwrap().0,
         asp_index: 1,
         rho2_free: f(9),
         a2: f(0xa2),
@@ -369,7 +369,7 @@ fn record_json(r: &Record) -> Value {
 impl Gen {
     fn new() -> Gen {
         let powers = Powers::test_insecure(16_384 + 3, 2, SRS_SEED);
-        let srs = powers.srs();
+        let srs = powers.srs().expect("the test string's shape");
         let keys = keys::BUILT
             .map(|id| keys::preprocess_id(&srs, id).expect("keys"))
             .collect();

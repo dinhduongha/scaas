@@ -135,7 +135,7 @@ fn frontier_crossing_roots() {
     for k in 0..9u64 {
         t.insert(f(1000 + k)).unwrap();
         for j in 0..=k as u32 {
-            let (sib, bits) = t.path(j);
+            let (sib, bits) = t.path(j).unwrap();
             let mut cur = f(1000 + j as u64);
             for h in 0..DEPTH {
                 cur = if bits[h] {
@@ -149,6 +149,23 @@ fn frontier_crossing_roots() {
     }
     // after 9 leaves: level 0's left node is leaf 8, level 3's the root of leaves 0..8
     assert_eq!(t.frontier()[0], f(1008));
-    let (sib, _) = t.path(8);
+    let (sib, _) = t.path(8).unwrap();
     assert_eq!(t.frontier()[3], sib[3]);
+}
+
+/// Review Z-16 (Codex A-16, X-9, E-14; Fable A-7): a path exists only for a leaf the tree holds; an index past the last
+/// leaf is refused (the old path built one from empty subtrees, a root no deposit made).
+#[test]
+fn path_bounded() {
+    let mut t = Tree::new();
+    for k in 0..3u64 {
+        t.insert(f(2000 + k)).unwrap();
+    }
+    for j in [3u32, 4, u32::MAX] {
+        assert!(
+            format!("{:?}", t.path(j)).starts_with("None"),
+            "a path for index {j} past the last leaf (3 leaves)"
+        );
+    }
+    assert!(format!("{:?}", t.path(2)).starts_with("Some"));
 }

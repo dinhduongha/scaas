@@ -84,9 +84,9 @@ fn example() -> (WithdrawPublic, WithdrawWit) {
         nk,
         rho,
         rho2,
-        path: t.path(2).0,
+        path: t.path(2).unwrap().0,
         index: 2,
-        asp_path: at.path(1).0,
+        asp_path: at.path(1).unwrap().0,
         asp_index: 1,
         ..WithdrawWit::default()
     };
@@ -362,7 +362,7 @@ fn cheat_assoc_label() {
     let mut at = Tree::new();
     at.insert(Fr::from(200u64)).unwrap();
     at.insert(assoc_leaf(other)).unwrap();
-    wit.asp_path = at.path(1).0;
+    wit.asp_path = at.path(1).unwrap().0;
     pub_.asp_root = at.root();
     assert!(refused(
         C2,

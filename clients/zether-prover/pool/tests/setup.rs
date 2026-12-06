@@ -10,7 +10,9 @@ use ark_ff::{One, Zero};
 use std::sync::OnceLock;
 use zether_pool::circuit::withdraw::{self, Variant, WithdrawPublic};
 use zether_pool::keys::{check_row, keys, preimage_plonk, rows_json, KeyRow, KEY_TAG_PLONK};
-use zether_pool::setup::{contribute, verify_update, Powers, SetupError};
+use zether_pool::setup::{
+    contribute, eip4844_powers, powers_from_json, powers_json, verify_update, Powers, SetupError,
+};
 
 /// A small test string for the update checks (64 G1 and 8 G2 powers).
 fn small() -> Powers {
@@ -113,7 +115,7 @@ fn digest_moves_with_role() {
     };
     let (c, cm) = withdraw::build(v, &WithdrawPublic::default(), None).unwrap();
     let rows_j: Vec<u32> = cm.iter().map(|k| k.row).collect();
-    let srs = big().srs();
+    let srs = big().srs().unwrap();
     let (_, vk) = zether_pool::plonk::preprocess(&srs, &c, &rows_j).unwrap();
     let a = preimage_plonk(8, &vk, &cm);
     let mut other = cm.clone();
@@ -175,4 +177,78 @@ fn selector_commitments_live() {
             );
         }
     }
+}
+
+/// Review Z-12, Z-25 (Codex A-13, X-7, C-10, E-12; Fable A-8): a string too short for the keys, a declared count other
+/// than the list's, and a point with bytes past its compressed form are named errors, never a panic or a silent read.
+#[test]
+fn malformed_strings_refused() {
+    let short = Powers {
+        g2: small().g2[..1].to_vec(),
+        ..small()
+    };
+    assert_eq!(
+        std::panic::catch_unwind(|| keys(&short).map(|_| ())).ok(),
+        Some(Err(SetupError::Shape)),
+        "a string of one G2 power reached the key generator"
+    );
+    let good = powers_json(&small(), None);
+    assert!(powers_from_json(good.as_bytes(), "t").is_ok());
+    let mut v: serde_json::Value = serde_json::from_str(&good).unwrap();
+    v["numG2Powers"] = 9.into();
+    assert_eq!(
+        powers_from_json(v.to_string().as_bytes(), "t").map(|_| ()),
+        Err(SetupError::Shape),
+        "a declared G2 count other than the list's read"
+    );
+    let mut v: serde_json::Value = serde_json::from_str(&good).unwrap();
+    let p = v["powersOfTau"]["G1Powers"][3]
+        .as_str()
+        .unwrap()
+        .to_string();
+    v["powersOfTau"]["G1Powers"][3] = format!("{p}00").into();
+    assert_eq!(
+        powers_from_json(v.to_string().as_bytes(), "t").map(|_| ()),
+        Err(SetupError::Transcript("a point's length")),
+        "a point with a trailing byte read"
+    );
+    let eip = |n1: usize, g1: usize| {
+        let s = small();
+        serde_json::json!({"transcripts": [{
+        "numG1Powers": n1, "numG2Powers": s.g2.len(),
+        "powersOfTau": {
+            "G1Powers": s.g1[..g1].iter().map(hexc).collect::<Vec<_>>(),
+            "G2Powers": s.g2.iter().map(hexc).collect::<Vec<_>>(),
+        }}]})
+        .to_string()
+    };
+    assert!(eip4844_powers(eip(64, 64).as_bytes(), 64, "t").is_ok());
+    assert_eq!(
+        eip4844_powers(eip(64, 40).as_bytes(), 64, "t").map(|_| ()),
+        Err(SetupError::Shape),
+        "an EIP-4844 sub-transcript shorter than its numG1Powers read"
+    );
+}
+
+fn hexc<T: ark_serialize::CanonicalSerialize>(p: &T) -> String {
+    let mut b = Vec::new();
+    p.serialize_compressed(&mut b).unwrap();
+    format!("0x{}", hex::encode(b))
+}
+
+/// Review Z-25 (Fable A-8): the bases of a row the string is too short for, or a row past the domain, are `None`,
+/// never an index panic.
+#[test]
+fn bases_checked() {
+    let srs = small().srs().unwrap();
+    let n = 32;
+    assert!(zether_pool::plonk::cp::bases(&srs, n, 3).is_some());
+    assert!(
+        zether_pool::plonk::cp::bases(&srs, 64, 3).is_none(),
+        "a 64-row domain from 64 powers"
+    );
+    assert!(
+        zether_pool::plonk::cp::bases(&srs, n, n as u32).is_none(),
+        "row n of an n-row domain"
+    );
 }

@@ -907,7 +907,7 @@ fn digest_parts(
     p: &WithdrawPublic,
     credit: Option<&Credit>,
     link: Option<[&G1Affine; 3]>,
-) -> [u8; 32] {
+) -> Result<[u8; 32], SigmaError> {
     let asp = if var.association {
         fr_bytes(&p.asp_root)
     } else {
@@ -953,7 +953,12 @@ fn digest_parts(
             .concat(),
         )
     } else {
-        let amount = p.w.into_bigint().0[0];
+        // ZAP-19's `uint64 amount`: a wider `w` is refused, never read by its low limb (review Z-22)
+        let b = p.w.into_bigint().0;
+        if b[1..].iter().any(|l| *l != 0) {
+            return Err(SigmaError::Input("w: not a uint64"));
+        }
+        let amount = b[0];
         let w = keccak(
             &[
                 keccak(WITHDRAW_TYPE),
@@ -973,11 +978,16 @@ fn digest_parts(
         );
         keccak(&[keccak(WITHDRAW_CTX_TYPE), w, st.delivery_hash, link_hash].concat())
     };
-    st.domain.typed(ctx)
+    Ok(st.domain.typed(ctx))
 }
 
-/// The withdraw's statement digest over `out`'s public values and points (ZAP-19, ZAP-61).
-pub fn withdraw_digest(var: Variant, st: &WithdrawStmt, out: &WithdrawProof) -> [u8; 32] {
+/// The withdraw's statement digest over `out`'s public values and points (ZAP-19, ZAP-61); a public `w ≥ 2^64` is
+/// refused (`Input`).
+pub fn withdraw_digest(
+    var: Variant,
+    st: &WithdrawStmt,
+    out: &WithdrawProof,
+) -> Result<[u8; 32], SigmaError> {
     digest_parts(
         var,
         st,
@@ -1145,7 +1155,7 @@ fn withdraw_call(
         &public,
         credit.as_ref(),
         link_pts.as_ref().map(|l| [&l.0, &l.1, &l.2]),
-    );
+    )?;
     let ctx = Fr::from_be_bytes_mod_order(&digest);
     public.ctx = ctx;
     let (c, cm) = withdraw::build(var, &WithdrawPublic { ctx, ..honest }, Some(wit))
@@ -1407,7 +1417,7 @@ fn withdraw_verify(
     }
     // the contract's public inputs: its fields, `fee` and `poolId` from the statement, `ctx` from the digest; the
     // result carries the same, or is refused (review Z-10)
-    let digest = withdraw_digest(var, st, out);
+    let digest = withdraw_digest(var, st, out).map_err(|_| SigmaError::BadProof)?;
     let public = WithdrawPublic {
         fee: Fr::from(st.fee),
         pool_id: st.pool_id,

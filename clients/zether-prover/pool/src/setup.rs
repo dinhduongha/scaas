@@ -81,14 +81,16 @@ fn powers_g2(x: Fr, n: usize) -> Vec<G2Affine> {
 }
 
 impl Powers {
-    /// The reference string the PLONK keys take (Jellyfish's: the G1 powers, `[1]_2`, `[τ]_2`).
-    pub fn srs(&self) -> Srs {
-        Srs {
+    /// The reference string the PLONK keys take (Jellyfish's: the G1 powers, `[1]_2`, `[τ]_2`); fewer than two powers
+    /// in either group is `Shape` (review Z-12, Z-25).
+    pub fn srs(&self) -> Result<Srs, SetupError> {
+        shape_ok(self)?;
+        Ok(Srs {
             powers_of_g: self.g1.clone(),
             h: self.g2[0],
             beta_h: self.g2[1],
             powers_of_h: self.g2[..2].to_vec(),
-        }
+        })
     }
 
     /// Test only: an INSECURE string from a seeded `τ` (`n1` G1 and `n2` G2 powers), labelled `test-insecure`.
@@ -101,6 +103,13 @@ impl Powers {
             label: "test-insecure".into(),
         }
     }
+}
+
+/// At least two powers in each group (the first power's check and `[τ]_2`).
+fn shape_ok(t: &Powers) -> Result<(), SetupError> {
+    (t.g1.len() >= 2 && t.g2.len() >= 2)
+        .then_some(())
+        .ok_or(SetupError::Shape)
 }
 
 /// A contribution with the secret `s` (drawn by the caller on its offline machine; `s = 0` refused).
@@ -179,15 +188,22 @@ fn hex_of<T: CanonicalSerialize>(p: &T) -> String {
     format!("0x{}", hex::encode(b))
 }
 
-fn point_of<T: CanonicalDeserialize>(v: &serde_json::Value) -> Result<T, SetupError> {
+fn point_of<T: CanonicalDeserialize + CanonicalSerialize>(
+    v: &serde_json::Value,
+) -> Result<T, SetupError> {
     let h = v
         .as_str()
         .and_then(|s| s.strip_prefix("0x"))
         .ok_or(SetupError::Transcript("a point's 0x hex"))?;
     let b = hex::decode(h).map_err(|_| SetupError::Transcript("a point's hex"))?;
     // compressed, ZCash flags (EIP-4844's encoding), on the curve and in the subgroup
-    T::deserialize_compressed(&b[..])
-        .map_err(|_| SetupError::Transcript("a point off the curve or the subgroup"))
+    let p = T::deserialize_compressed(&b[..])
+        .map_err(|_| SetupError::Transcript("a point off the curve or the subgroup"))?;
+    // exactly the compressed form (48 B in G1, 96 B in G2), no byte past it (review Z-12)
+    if p.compressed_size() != b.len() {
+        return Err(SetupError::Transcript("a point's length"));
+    }
+    Ok(p)
 }
 
 fn powers_of_json(o: &serde_json::Value, label: &str) -> Result<Powers, SetupError> {
@@ -197,7 +213,7 @@ fn powers_of_json(o: &serde_json::Value, label: &str) -> Result<Powers, SetupErr
             .as_array()
             .ok_or(SetupError::Transcript("powersOfTau lists"))
     };
-    Ok(Powers {
+    let t = Powers {
         g1: list("G1Powers")?
             .iter()
             .map(point_of)
@@ -207,7 +223,17 @@ fn powers_of_json(o: &serde_json::Value, label: &str) -> Result<Powers, SetupErr
             .map(point_of)
             .collect::<Result<_, _>>()?,
         label: label.into(),
-    })
+    };
+    counts_ok(&t, o["numG1Powers"].as_u64(), o["numG2Powers"].as_u64())?;
+    Ok(t)
+}
+
+/// The declared counts are the lists' (review Z-12), and the string has the shape the keys need.
+fn counts_ok(t: &Powers, n1: Option<u64>, n2: Option<u64>) -> Result<(), SetupError> {
+    if n1 != Some(t.g1.len() as u64) || n2 != Some(t.g2.len() as u64) {
+        return Err(SetupError::Shape);
+    }
+    shape_ok(t)
 }
 
 /// The sub-transcript with `n1` G1 powers of an EIP-4844 `transcript.json` (its `transcripts` list; every other field,
@@ -221,6 +247,8 @@ pub fn eip4844_powers(json: &[u8], n1: usize, label: &str) -> Result<Powers, Set
     struct Sub {
         #[serde(rename = "numG1Powers")]
         n: usize,
+        #[serde(rename = "numG2Powers")]
+        n2: usize,
         #[serde(rename = "powersOfTau")]
         pot: Pot,
     }
@@ -237,11 +265,13 @@ pub fn eip4844_powers(json: &[u8], n1: usize, label: &str) -> Result<Powers, Set
         .into_iter()
         .find(|t| t.n == n1)
         .ok_or(SetupError::Transcript("no sub-transcript of that size"))?;
-    Ok(Powers {
+    let t = Powers {
         g1: sub.pot.g1.iter().map(point_of).collect::<Result<_, _>>()?,
         g2: sub.pot.g2.iter().map(point_of).collect::<Result<_, _>>()?,
         label: label.into(),
-    })
+    };
+    counts_ok(&t, Some(sub.n as u64), Some(sub.n2 as u64))?;
+    Ok(t)
 }
 
 /// One string or update as an EIP-4844 sub-transcript object (with `"s2"` for an update).

@@ -881,6 +881,22 @@ TASKS["R1"] = [
     # Z-11: the product deposit prover checks the transfer's opening
     r1("z11-opening-unchecked", [(SIG, "        || (gen() * s).into_affine() != st.d_out\n", "        && (gen() * s).into_affine() != st.d_out\n")],
        "sigma", "deposit_opening_checked", "a deposit with another v than the transfer's was proved"),
+    # Z-22, Z-16, Z-12, Z-25: named refusals of out-of-range inputs
+    r1("z22-w-truncated", [(SIG, "        if b[1..].iter().any(|l| *l != 0) {", "        if false {")],
+       "sigma", "public_w_is_a_uint64", "a w ≥ 2^64 digested as its low 64 bits"),
+    r1("z16-path-unbounded",
+       [(f"{POOL}/src/tree.rs", "        if u64::from(index) >= self.next || index as usize >= self.leaves.len() {", "        if false {")],
+       "note", "path_bounded", "past the last leaf"),
+    r1("z12-shape-unchecked", [(f"{POOL}/src/setup.rs", "    (t.g1.len() >= 2 && t.g2.len() >= 2)", "    (true)")],
+       "setup", "malformed_strings_refused", "a string of one G2 power reached the key generator"),
+    r1("z12-counts-unchecked",
+       [(f"{POOL}/src/setup.rs", "    if n1 != Some(t.g1.len() as u64) || n2 != Some(t.g2.len() as u64) {", "    if false {")],
+       "setup", "malformed_strings_refused", "a declared G2 count other than the list's read"),
+    r1("z12-length-unchecked", [(f"{POOL}/src/setup.rs", "    if p.compressed_size() != b.len() {", "    if false {")],
+       "setup", "malformed_strings_refused", "a point with a trailing byte read"),
+    r1("z25-bases-unchecked",
+       [(f"{POOL}/src/plonk/cp.rs", "    if g.len() < n + 2 || j as usize >= n || !n.is_power_of_two() {", "    if false {")],
+       "setup", "bases_checked", "index out of bounds"),
     # Z-2: no bare PLONK verifier in a product build (the doc test plonk_verify_not_public, without test-hooks)
     ("z2-verify-public",
      [(PM, "#[cfg(feature = \"test-hooks\")]\npub fn verify(", "pub fn verify(")],

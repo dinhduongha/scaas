@@ -238,7 +238,7 @@ fn note(label: Fr, w: u64) -> WithdrawWit {
         nk,
         rho,
         rho2,
-        path: t.path(2).0,
+        path: t.path(2).unwrap().0,
         index: 2,
         ..WithdrawWit::default()
     }
@@ -1093,7 +1093,7 @@ fn plain_withdraw_by_the_entry() {
                 })
                 .unwrap();
             }
-            wit.asp_path = at.path(1).0;
+            wit.asp_path = at.path(1).unwrap().0;
             wit.asp_index = 1;
         }
         let s = wstmt(91);
@@ -1348,4 +1348,23 @@ fn deposit_opening_checked() {
             "a deposit with another {name} than the transfer's was proved"
         );
     }
+}
+
+/// Review Z-22 (Fable A-9): ZAP-19's `amount` is a `uint64`; a public `w ≥ 2^64` is refused, never digested by its low
+/// 64 bits.
+#[test]
+fn public_w_is_a_uint64() {
+    let s = wstmt(96);
+    let o = prove_withdraw(&keys(1).0, var(1), &s, note(label0(), W)).unwrap();
+    let mut big = o.clone();
+    big.public.w += Fr::from(u64::MAX) + Fr::one();
+    assert_ne!(
+        format!("{:?}", sigma::withdraw_digest(var(1), &s, &big)),
+        format!("{:?}", sigma::withdraw_digest(var(1), &s, &o)),
+        "a w ≥ 2^64 digested as its low 64 bits"
+    );
+    assert_eq!(
+        verify_withdraw(&keys(1).1, var(1), &s, &big),
+        Err(SigmaError::BadProof)
+    );
 }

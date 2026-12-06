@@ -88,28 +88,24 @@ impl Tree {
         &self.frontier
     }
 
-    /// The nodes of level `h` that are not empty (level 0 = the leaves).
-    fn level(&self, h: usize) -> Vec<Fr> {
-        let mut cur = self.leaves.clone();
-        for z in &self.zeros[..h] {
-            cur = cur
-                .chunks(2)
-                .map(|p| hash2(tag::NODE, p[0], *p.get(1).unwrap_or(z)))
-                .collect();
+    /// The siblings from the leaf up and the index bits (`true`: the node is a right child) of a leaf the tree holds;
+    /// `None` for an index past the last leaf (review Z-16). One pass: each level is hashed once from the one below.
+    pub fn path(&self, index: u32) -> Option<([Fr; DEPTH], [bool; DEPTH])> {
+        if u64::from(index) >= self.next || index as usize >= self.leaves.len() {
+            return None;
         }
-        cur
-    }
-
-    /// The siblings from the leaf up and the index bits (`true`: the node is a right child).
-    pub fn path(&self, index: u32) -> ([Fr; DEPTH], [bool; DEPTH]) {
         let mut sib = [Fr::zero(); DEPTH];
         let mut bits = [false; DEPTH];
+        let mut lv = self.leaves.clone();
         for h in 0..DEPTH {
-            let lv = self.level(h);
             let i = (index >> h) as usize;
             bits[h] = i & 1 == 1;
             sib[h] = *lv.get(i ^ 1).unwrap_or(&self.zeros[h]);
+            lv = lv
+                .chunks(2)
+                .map(|p| hash2(tag::NODE, p[0], *p.get(1).unwrap_or(&self.zeros[h])))
+                .collect();
         }
-        (sib, bits)
+        Some((sib, bits))
     }
 }
