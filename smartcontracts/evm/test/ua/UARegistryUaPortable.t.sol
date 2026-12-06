@@ -3869,7 +3869,10 @@ contract UARegistryUaPortableTest is UARegistryBase {
         uint256 snap = vm.snapshotState();
         UACall.register(r, x.kind, x.keyData, x.attrs, x.pop, x.pqzPop);
         _gas(string.concat("register mldsa65 with pqzPop ", sn));
+        // review R3 fix check N-3: the revert restores this contract's storage too; the rows over their pin so far survive it
+        string memory over = _gasOver;
         vm.revertToState(snap);
+        _gasOver = over;
         UACall.register(r, x.kind, x.keyData, x.attrs, x.pop, "");
         _gas(string.concat("register mldsa65 without pqzPop ", sn));
         vm.prank(address(0x7111D), address(0x7111D));
