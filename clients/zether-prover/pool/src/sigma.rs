@@ -1417,6 +1417,14 @@ fn withdraw_verify(
     {
         return Err(SigmaError::BadProof);
     }
+    // the shared `B2`, `B3` are the first column's, the ones ZAP-9's digest binds (review Z-19)
+    if vk
+        .cp_bases
+        .iter()
+        .any(|b| (b.1, b.2) != (vk.cp_bases[0].1, vk.cp_bases[0].2))
+    {
+        return Err(SigmaError::KeyMismatch);
+    }
     if var.hidden {
         recipient_ok(st)?;
     }

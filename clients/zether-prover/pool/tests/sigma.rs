@@ -1368,3 +1368,30 @@ fn public_w_is_a_uint64() {
         Err(SigmaError::BadProof)
     );
 }
+
+/// Review Z-19 (Codex C-6): every verifier input is a field of the key's pinned bytes (ZAP-9). The transcript's
+/// `[τ]_2` is `beta_h`, the digest's; a key without the redundant `powers_of_h[1]` verifies the same proof, and a
+/// key whose second column names other shared bases (`B2`, `B3`, absent from the digest) is refused.
+#[test]
+fn verifier_reads_only_the_pinned_key() {
+    let s = wstmt(1_000_000);
+    let (o, _) = withdraw_seeded(11, &s, note(label0(), W), 7, Forge::default());
+    let vk = &keys(11).1;
+    assert_eq!(verify_withdraw(vk, var(11), &s, &o), Ok(()));
+    let mut short = vk.clone();
+    short.open_key.powers_of_h.truncate(1);
+    let r = std::panic::catch_unwind(|| verify_withdraw(&short, var(11), &s, &o));
+    assert_eq!(
+        r.ok(),
+        Some(Ok(())),
+        "the transcript read a power the digest does not bind"
+    );
+    let mut other = vk.clone();
+    assert_eq!(other.cp_bases.len(), 2);
+    other.cp_bases[1].1 = mul(g(), f(5));
+    assert_eq!(
+        verify_withdraw(&other, var(11), &s, &o),
+        Err(SigmaError::KeyMismatch),
+        "a column's own B2 accepted"
+    );
+}

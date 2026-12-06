@@ -90,8 +90,11 @@ impl Transcript {
             vk.domain_size as u64,
             vk.num_inputs as u64,
         ));
+        // `[τ]_2` as the key's `beta_h`, the field ZAP-9's digest binds (never `powers_of_h[1]`, which it does not;
+        // review Z-19); arkworks' compressed form, 96 bytes (ZAP-70)
         let mut g2 = Vec::new();
-        vk.open_key.powers_of_h[1]
+        vk.open_key
+            .beta_h
             .serialize_compressed(&mut g2)
             .expect("G2 serialises");
         self.msg(&g2);

@@ -56,3 +56,35 @@ fn check_refuses_stale_input() {
     );
     std::fs::remove_dir_all(&t).unwrap();
 }
+
+/// Review Z-17 (Codex A-15): an `"inputs"` name outside the generator's own files is refused before anything is
+/// opened; `--check` reads no path the files under review name.
+#[test]
+fn check_refuses_unexpected_input() {
+    let t = Path::new(env!("CARGO_TARGET_TMPDIR")).join("vectors-unexpected");
+    let _ = std::fs::remove_dir_all(&t);
+    std::fs::create_dir_all(&t).unwrap();
+    for e in std::fs::read_dir(dir()).unwrap() {
+        let p = e.unwrap().path();
+        std::fs::copy(&p, t.join(p.file_name().unwrap())).unwrap();
+    }
+    let p = t.join("points.json");
+    let s = std::fs::read_to_string(&p).unwrap();
+    let s = s.replacen(
+        "\"inputs\": {}",
+        "\"inputs\": {\"../outside.json\": \"00\"}",
+        1,
+    );
+    assert!(
+        s.contains("outside.json"),
+        "points.json's empty inputs not found"
+    );
+    std::fs::write(&p, s).unwrap();
+    let (ok, out) = check(&t);
+    assert!(!ok, "an unexpected input accepted");
+    assert!(
+        out.contains("UNEXPECTED_INPUT ../outside.json"),
+        "the named path was opened: {out}"
+    );
+    std::fs::remove_dir_all(&t).unwrap();
+}

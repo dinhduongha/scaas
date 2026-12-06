@@ -26,7 +26,7 @@ use zether_pool::plonk::{
 use zether_pool::poseidon::{self, hash2, perm, tag};
 use zether_pool::setup::Powers;
 use zether_pool::sigma::{
-    self, DepositProof, DepositStmt, Domain, Forge, Record, WithdrawProof, WithdrawStmt,
+    self, DepositProof, DepositStmt, Domain, Forge, Link, Record, WithdrawProof, WithdrawStmt,
 };
 use zether_pool::tree::Tree;
 
@@ -75,6 +75,7 @@ impl Gen {
     fn put(&mut self, name: &'static str, comment: &str, inputs: &[&str], body: Value, dir: &Path) {
         let mut ins = serde_json::Map::new();
         for i in inputs {
+            assert!(INPUTS.contains(i), "{i}: not in INPUTS");
             let b = self
                 .files
                 .get(i)
@@ -265,6 +266,54 @@ fn wstmt(valid_until: u64) -> WithdrawStmt {
 const X_S: u64 = 0x5_0005;
 const D: [u8; 32] = [0xd5; 32];
 
+/// `refusedAt`'s link and equation (`"credit 5 cCpW"` → `(Credit, 5)`).
+fn refused_at(eq: &str) -> sigma::Skip {
+    let mut w = eq.split(' ');
+    let link = match w.next() {
+        Some("deposit") => Link::Deposit,
+        Some("credit") => Link::Credit,
+        Some("auditor") => Link::Auditor,
+        _ => panic!("{eq}: no link"),
+    };
+    let n = w
+        .next()
+        .and_then(|n| n.parse().ok())
+        .expect("an equation number");
+    sigma::Skip {
+        eq: Some((link, n)),
+        ..sigma::Skip::default()
+    }
+}
+
+/// A published deposit negative fails the full verifier and passes with exactly its named equation dropped (review
+/// Z-15): a second verifier reproduces the named failure from the row alone. Its full verifier's error, for the row.
+fn isolated_deposit(vk: &VerifyingKey, st: &DepositStmt, o: &DepositProof, eq: &str) -> Value {
+    let e = sigma::verify_deposit(vk, st, o).expect_err(eq);
+    assert_eq!(
+        sigma::verify_deposit_skipping(vk, st, o, refused_at(eq)),
+        Ok(()),
+        "{eq}: not isolated"
+    );
+    json!(format!("{e:?}"))
+}
+
+/// As [`isolated_deposit`], a withdraw negative of circuit `id`.
+fn isolated_withdraw(
+    vk: &VerifyingKey,
+    id: u8,
+    st: &WithdrawStmt,
+    o: &WithdrawProof,
+    eq: &str,
+) -> Value {
+    let e = sigma::verify_withdraw(vk, var(id), st, o).expect_err(eq);
+    assert_eq!(
+        sigma::verify_withdraw_skipping(vk, var(id), st, o, refused_at(eq)),
+        Ok(()),
+        "{eq}: not isolated"
+    );
+    json!(format!("{e:?}"))
+}
+
 fn dstmt(v: u64) -> DepositStmt {
     let g = G1Affine::generator();
     let h = (g * f(0x4a11)).into_affine();
@@ -389,9 +438,20 @@ impl Gen {
         &self.keys[id as usize].1
     }
 
-    fn deposit(&self, v: u64, seed: u8, forge: Forge) -> (DepositStmt, DepositProof, sigma::Trace) {
-        let st = dstmt(v);
-        let w = DepositWit { v, p: f(0x9a1) };
+    /// A deposit call whose published statement opens `st_v` and whose witness holds `wit_v` (equal for an honest
+    /// call): every row is proved under the statement it is published with (review Z-15).
+    fn deposit(
+        &self,
+        st_v: u64,
+        wit_v: u64,
+        seed: u8,
+        forge: Forge,
+    ) -> (DepositStmt, DepositProof, sigma::Trace) {
+        let st = dstmt(st_v);
+        let w = DepositWit {
+            v: wit_v,
+            p: f(0x9a1),
+        };
         let (o, t) =
             sigma::prove_deposit_traced(self.pk(18), &st, w, f(X_S), Some([seed; 32]), forge)
                 .unwrap();
@@ -480,7 +540,7 @@ impl Gen {
             proofs.push(json!({"circuitId": id, "seed": 40 + id, "srs": SRS, "ctxSource": "test-word",
                 "public": p.inputs().iter().map(fr).collect::<Vec<_>>(), "proof": hx(&pr.to_bytes())}));
         }
-        let (dst, dout, dt) = self.deposit(V, 58, Forge::default());
+        let (dst, dout, dt) = self.deposit(V, V, 58, Forge::default());
         assert_eq!(sigma::verify_deposit(self.vk(18), &dst, &dout), Ok(()));
         let mut row = deposit_json(&dst, &dout, 58);
         row["circuitId"] = json!(18);
@@ -496,21 +556,21 @@ impl Gen {
         );
         let neg = |g: &Gen, id: u8, seed: u8, forge: Forge, name: &str, eq: &str| {
             let (st, o, _) = g.withdraw(id, withdraw_wit(id), seed, forge);
+            let err = isolated_withdraw(g.vk(id), id, &st, &o, eq);
             let mut v = withdraw_json(id, &st, &o, seed);
             v["name"] = json!(name);
             v["refusedAt"] = json!(eq);
-            v["error"] = json!(format!(
-                "{:?}",
-                sigma::verify_withdraw(g.vk(id), var(id), &st, &o).unwrap_err()
-            ));
+            v["error"] = err;
             v
         };
-        let (_, do2, _) = self.deposit(V, 61, Forge::default());
-        let mut dneg = deposit_json(&dstmt(V + 1), &do2, 61);
-        assert!(sigma::verify_deposit(self.vk(18), &dstmt(V + 1), &do2).is_err());
+        let (dst2, do2, _) = self.deposit(V + 1, V, 61, Forge::default());
+        let err = isolated_deposit(self.vk(18), &dst2, &do2, "deposit 1 C_out");
+        let mut dneg = deposit_json(&dst2, &do2, 61);
+        dneg["error"] = err;
         dneg["name"] = json!("deposit_wrong_v");
         dneg["refusedAt"] = json!("deposit 1 C_out");
-        let (_, mo, _) = self.deposit(
+        let (mst, mo, _) = self.deposit(
+            V,
             V + 7,
             62,
             Forge {
@@ -518,8 +578,9 @@ impl Gen {
                 ..Forge::default()
             },
         );
-        let mut dmis = deposit_json(&dstmt(V), &mo, 62);
-        assert!(sigma::verify_deposit(self.vk(18), &dstmt(V), &mo).is_err());
+        let err = isolated_deposit(self.vk(18), &mst, &mo, "deposit 2 cCp");
+        let mut dmis = deposit_json(&mst, &mo, 62);
+        dmis["error"] = err;
         dmis["name"] = json!("cp_value_mismatch_deposit");
         dmis["refusedAt"] = json!("deposit 2 cCp");
         let mut w2 = withdraw_wit(8);
@@ -534,7 +595,10 @@ impl Gen {
                     ..Forge::default()
                 },
             );
-            withdraw_json(8, &st, &o, 63)
+            let err = isolated_withdraw(self.vk(8), 8, &st, &o, "credit 5 cCpW");
+            let mut v = withdraw_json(8, &st, &o, 63);
+            v["error"] = err;
+            v
         };
         credit_mis["name"] = json!("cp_value_mismatch_credit");
         credit_mis["refusedAt"] = json!("credit 5 cCpW");
@@ -550,7 +614,10 @@ impl Gen {
                     ..Forge::default()
                 },
             );
-            withdraw_json(1, &st, &o, 64)
+            let err = isolated_withdraw(self.vk(1), 1, &st, &o, "auditor 3 cCp");
+            let mut v = withdraw_json(1, &st, &o, 64);
+            v["error"] = err;
+            v
         };
         audit_mis["name"] = json!("cp_value_mismatch_auditor");
         audit_mis["refusedAt"] = json!("auditor 3 cCp");
@@ -668,7 +735,14 @@ impl Gen {
             .collect();
         let beta = |id: u8, public: &[Fr], ccp: &[G1Affine], proof: &plonk::Proof| {
             let pre = plonk::beta_preimage(self.vk(id), public, ccp, proof);
-            json!({"circuitId": id, "preimage": hx(&pre), "beta": fr(&plonk::verifier_challenges(self.vk(id), public, ccp, proof)[0])})
+            let mut g2 = Vec::new();
+            ark_serialize::CanonicalSerialize::serialize_compressed(
+                &self.vk(id).open_key.beta_h,
+                &mut g2,
+            )
+            .unwrap();
+            json!({"circuitId": id, "srsG2Compressed": hx(&g2), "preimage": hx(&pre),
+                "beta": fr(&plonk::verifier_challenges(self.vk(id), public, ccp, proof)[0])})
         };
         let cw = vec![c.0.ccp_w, l.ccp];
         self.put("transcripts.json", "ZAP-70: the Sigma and PoK transcripts' states after every absorb (the deposit call and circuit 9's of sigma.json), the PLONK header at 32- and 64-bit values, the PLONK beta preimage of circuit 18 and of circuit 9.",
@@ -748,7 +822,9 @@ fn default_dir() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../smartcontracts/vectors/zether-pool")
 }
 
-/// Every committed file's `"inputs"` against the current files of `dir` (the order checked before any regeneration).
+/// Every committed file's `"inputs"` against the current files of `dir` (the order checked before any regeneration). An
+/// input is one of the generator's own files (`INPUTS`), refused as `UNEXPECTED_INPUT` before anything is opened: the
+/// files under review name no path the check reads (review Z-17).
 fn check_inputs(dir: &Path, names: &[&str]) -> Result<(), String> {
     for n in names {
         let Ok(b) = std::fs::read(dir.join(n)) else {
@@ -756,6 +832,9 @@ fn check_inputs(dir: &Path, names: &[&str]) -> Result<(), String> {
         };
         let v: Value = serde_json::from_slice(&b).map_err(|_| format!("MISMATCH {n}"))?;
         for (i, h) in v["inputs"].as_object().into_iter().flatten() {
+            if !INPUTS.contains(&i.as_str()) {
+                return Err(format!("UNEXPECTED_INPUT {i}"));
+            }
             let cur = std::fs::read(dir.join(i)).map_err(|_| format!("STALE_INPUT {i}"))?;
             if h.as_str() != Some(&sha(&cur)) {
                 return Err(format!("STALE_INPUT {i}"));
@@ -764,6 +843,9 @@ fn check_inputs(dir: &Path, names: &[&str]) -> Result<(), String> {
     }
     Ok(())
 }
+
+/// The files a generated file may read: the reference file, `poseidon.json` and `keys.json` (`Gen::run`'s `put` calls).
+const INPUTS: [&str; 3] = ["poseidon-reference.json", "poseidon.json", "keys.json"];
 
 const NAMES: [&str; 12] = [
     "poseidon.json",

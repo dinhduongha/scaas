@@ -389,6 +389,10 @@ PQZ anonymity spec's §17).
 | opening PoK, `"SCAAS-ZETHER-POOL-OPENING-V1"` (ZAP-67) | `chainUid`, `chainid`, `token`, `stmt`; `role`: u8; `proof`: digest (`keccak256` of the proof bytes); `B1`, `B2`, `B3` (`O` under LegoGroth16), `cCp`, `a`: G1 |
 
 The PLONK transcript is `SolidityTranscript` (ZAP-35: its header widths and Jellyfish's labels, pinned by its KAT).
+After the 32-byte header it absorbs `[τ]_2`, the key's `beta_h` (the G2 point ZAP-9's preimage holds uncompressed,
+256 B), in arkworks' compressed form, 96 B (`x.c1 ‖ x.c0` big-endian, the flags in the top bits of the first byte);
+then `k`, the selector and sigma commitments, the public inputs (review Z-19, Fable X-3). Every beta row of
+`transcripts.json` names the 96 bytes as `srsG2Compressed`.
 The HKDF `info` strings of ZAP-53 – ZAP-55 are the byte strings written there in these names. Vectors (§14) pin `st`
 after every absorb and the challenge of each transcript, reproduced by two implementations (Rust and Solidity).
 **The PLONK proof** (reviews Z-2, X-15; the spike's `PlonkVerifierBls.sol` layout): `wires[5]`, `prodPerm`, `quot[5]`,

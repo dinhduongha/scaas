@@ -904,6 +904,27 @@ TASKS["R1"] = [
     ("z4-debug-prints",
      [(WD, "        f.write_str(\"WithdrawWit { .. }\")", "        f.write_str(&format!(\"{:?}\", self.ask))")],
      R_POOL.replace(" --features test-hooks", "") + " --lib witness_debug_shows_no_secret", "a witness printed its secret"),
+    # Z-18: a label's nonce a decimal string in derive.json (the generator, then the committed file's check)
+    ("z18-nonce-number",
+     [(f"{ZP}/src/vectors.rs", '"source": s as u8, "nonce": n.to_string(),', '"source": s as u8, "nonce": n,')],
+     R_ZP.replace(" --lib", " --test vectors pool_vectors_numbers_are_js_safe"), "is not a JS-safe integer"),
+    # Z-17: --check opens only the generator's own inputs
+    ("z17-any-input",
+     [(f"{POOL}/src/bin/zether-pool-vectors.rs", "            if !INPUTS.contains(&i.as_str()) {\n", "            if false {\n")],
+     f"{R_POOL} --test vectors check_refuses_unexpected_input", "the named path was opened"),
+    # Z-19: the transcript's [tau]_2 is the digest's beta_h; the columns' shared bases are the first's
+    ("z19-transcript-power",
+     [(f"{PLONK}/transcript.rs", "        vk.open_key\n            .beta_h\n", "        vk.open_key.powers_of_h[1]\n")],
+     f"{R_POOL} --test sigma verifier_reads_only_the_pinned_key", "the transcript read a power the digest does not bind"),
+    ("z19-column-bases",
+     [(SIG, ".any(|b| (b.1, b.2) != (vk.cp_bases[0].1, vk.cp_bases[0].2))", ".any(|b| (b.1, b.2) != (b.1, b.2))")],
+     f"{R_POOL} --test sigma verifier_reads_only_the_pinned_key", "a column's own B2 accepted"),
+    # Z-15: the published deposit negative proved under the statement it is published with (the old construction:
+    # proved under dstmt(V), published as dstmt(V + 1)); the generator's isolation check refuses it
+    ("z15-swapped-statement",
+     [(f"{POOL}/src/bin/zether-pool-vectors.rs", "self.deposit(V + 1, V, 61, Forge::default());", "self.deposit(V, V, 61, Forge::default());"),
+      (f"{POOL}/src/bin/zether-pool-vectors.rs", "isolated_deposit(self.vk(18), &dst2, &do2,", "isolated_deposit(self.vk(18), &dstmt(V + 1), &do2,")],
+     f"{R_POOL} --test vectors check_regenerates", "not isolated"),
     # Z-2: no bare PLONK verifier in a product build (the doc test plonk_verify_not_public, without test-hooks)
     ("z2-verify-public",
      [(PM, "#[cfg(feature = \"test-hooks\")]\npub fn verify(", "pub fn verify(")],
