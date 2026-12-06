@@ -899,10 +899,18 @@ fn creator_change(
     salt: &[u64; 2],
 ) -> ([V; 8], V, [V; 8]) {
     let salt = [Fq(salt[0]), Fq(salt[1])];
-    let (xw, a2w) = match &w.change {
-        ChangeWit::Kept { .. } => (0, vals(sp.a)),
-        ChangeWit::Passed { a2 } => (1, *a2),
+    // kept or passed is the secret bit x (L0 review group 2: Codex C-1, Fable C-4; CTR-PQZ-09): both arms read the
+    // variant's eight words at the same place, and the owner and ρ′ are selected by masks (`ct::mask`), every candidate
+    // read whatever x and β′ are, the same values as a branch for every witness, a cheat's included
+    let (xw, d) = match &w.change {
+        ChangeWit::Kept { rho2 } => (0u64, rho2),
+        ChangeWit::Passed { a2 } => (1u64, a2),
     };
+    let pick = |c: u64, a: Fq, b: Fq| {
+        let k = crate::ct::mask(c);
+        Fq((a.0 & k) | (b.0 & !k))
+    };
+    let a2w: D8 = std::array::from_fn(|j| pick(xw, d[j], sp.a[j].v));
     let xw = if cheat!(X2) { 2 } else { xw };
     let x = b.bit(Fq(xw));
     let xb = b.mul(&x, sp.beta);
@@ -921,10 +929,9 @@ fn creator_change(
     hd[0] = hd[0].add(&x.scale(salt[0]));
     hd[1] = hd[1].add(&x.scale(salt[1]));
     let h8 = sponge(b, m, TAG_RHO_NEXT, &hd, sp.rho);
-    let mut rho2w = match &w.change {
-        ChangeWit::Kept { rho2 } if beta2.v == Fq::ZERO => *rho2,
-        _ => vals(&h8),
-    };
+    // the kept ρ′ when x = 0 and β′ = 0, else H_8's wires
+    let z = 1 ^ ((beta2.v.0 | beta2.v.0.wrapping_neg()) >> 63);
+    let mut rho2w: D8 = std::array::from_fn(|j| pick(z & (xw ^ 1), d[j], h8[j].v));
     if cheat!(RhoNext) {
         rho2w = bump(&rho2w);
     }
