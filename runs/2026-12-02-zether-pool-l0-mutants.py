@@ -852,7 +852,10 @@ TASKS["R1"] = [
     ("z6-sink-unchecked",
      [(f"{ZP}/src/zether.rs", "        if self.pool\n            && encode_point::<C>(&self.legs[0].y_t)\n",
        "        if false\n            && encode_point::<C>(&self.legs[0].y_t)\n")],
-     f"{R_ZP} pool_sink_is_the_tokens", "another token's sink accepted"),
+     f"{R_ZP} pool_sink_is_the_tokens", "another token's sink accepted"),    # Z-2: no bare PLONK verifier in a product build (the doc test plonk_verify_not_public, without test-hooks)
+    ("z2-verify-public",
+     [(PM, "#[cfg(feature = \"test-hooks\")]\npub fn verify(", "pub fn verify(")],
+     R_POOL.replace(" --features test-hooks", "") + " --doc", "Test compiled successfully, but it's marked `compile_fail`"),
 ]
 
 # Task 15 Step 5: every task's whole list once more, at the final commit; then the review round's

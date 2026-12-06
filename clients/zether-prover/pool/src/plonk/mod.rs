@@ -29,6 +29,18 @@
 //! refuse a key of another `circuitId` (`KeyMismatch`, review Z-1). Absorbing the digest as well would not stop a
 //! crossed key (the transcript absorbs the key it is given).
 //!
+//! **No bare verifier in a product build** (review Z-2). The PLONK verifier alone checks neither a commit-and-prove
+//! column's Σ link and opening PoK (ZAP-38 condition 4, ZAP-67) nor the strict byte checks (ZAP-36): a product build
+//! verifies only through the entries that do (`sigma::verify_deposit`, `sigma::verify_withdraw`,
+//! `strict::verify_strict`); `verify` is public under `test-hooks` only. `plonk_verify_not_public`: without
+//! `test-hooks` these lines do not compile; with it they do (the control).
+//!
+#![cfg_attr(not(feature = "test-hooks"), doc = "```compile_fail")]
+#![cfg_attr(feature = "test-hooks", doc = "```")]
+#![doc = "use zether_pool::plonk::verify;"]
+#![doc = "let _ = verify;"]
+#![doc = "```"]
+//!
 //! The copied parts are under Jellyfish's licence:
 //!
 //! The MIT License (MIT)
@@ -352,10 +364,21 @@ pub fn prove_cheat(
     )
 }
 
-/// The reference verifier: `true` iff the proof verifies for these public inputs and commitments `cCp_k` (ZAP-64's
-/// order).
-pub fn verify(vk: &VerifyingKey, public: &[Fr], ccp: &[G1Affine], proof: &Proof) -> bool {
+/// The reference PLONK verifier alone: `true` iff the proof verifies for these public inputs and commitments `cCp_k`
+/// (ZAP-64's order). The crate's entries call it inside their full checks (review Z-2).
+pub(crate) fn verify_any(
+    vk: &VerifyingKey,
+    public: &[Fr],
+    ccp: &[G1Affine],
+    proof: &Proof,
+) -> bool {
     verifier::verify(vk, &verifier::Words::of(public, proof), ccp, proof, true)
+}
+
+/// Test only: [`verify_any`], the PLONK verifier without the Σ link, the PoK or the strict byte checks.
+#[cfg(feature = "test-hooks")]
+pub fn verify(vk: &VerifyingKey, public: &[Fr], ccp: &[G1Affine], proof: &Proof) -> bool {
+    verify_any(vk, public, ccp, proof)
 }
 
 /// The reference verifier over the words received: the transcript hashes `public` and `evals` (the proof's ten

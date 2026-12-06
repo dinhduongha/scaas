@@ -657,7 +657,7 @@ fn deposit_verify(
         _ => return Err(SigmaError::BadProof),
     };
     let ctx = Fr::from_be_bytes_mod_order(&st.digest);
-    if !plonk::verify(vk, &[out.leaf, st.label, ctx], &[out.ccp], &out.proof) {
+    if !plonk::verify_any(vk, &[out.leaf, st.label, ctx], &[out.ccp], &out.proof) {
         return Err(SigmaError::BadProof);
     }
     if !skip.sigma {
@@ -1360,7 +1360,7 @@ fn withdraw_verify(
         .map(|c| c.0.ccp_w)
         .chain(out.link.iter().map(|l| l.ccp))
         .collect();
-    if !plonk::verify(vk, &public.inputs(var), &ccp, &out.proof) {
+    if !plonk::verify_any(vk, &public.inputs(var), &ccp, &out.proof) {
         return Err(SigmaError::BadProof);
     }
     if let Some((c, _)) = &out.credit {
