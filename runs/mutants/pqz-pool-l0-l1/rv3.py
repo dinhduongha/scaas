@@ -1,0 +1,22 @@
+# SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
+"""The pool L0 / L1 mutants of task rv3 (runs/2026-12-02-pqz-pool-l0-l1-mutants.py loads this directory)."""
+
+from _common import CSF, RF
+
+T = (
+    "CARGO_INCREMENTAL=0 CAPPED_MEM=3G ${CAPPED:-scripts/capped} cargo test --manifest-path pqz-core/ffi/Cargo.toml"
+    " --release --offline -j2 --no-default-features --features pqzl-rust,set-n2304-kmax4096,prove,test-hooks"
+    " --test pool_oom"
+)
+
+# L0 review group 3: a pool verifier buffer not had is a fault, never an abort (Codex C-4, R-4, E-2; Fable R-4, E-3)
+MUTANTS = [
+    ("rv3-no-precheck", [(RF, "    drop(crate::try_vec::<u8>(BUILD_RESERVE)?);\n", "")], T, "memory allocation of"),
+    (
+        "rv3-comb-acc-infallible",
+        [(CSF, "let mut acc = filled(m * ell, Acc4::default())?;", "let mut acc = vec![Acc4::default(); m * ell];")],
+        T,
+        "memory allocation of",
+    ),
+    ("rv3-reserve-small", [(RF, "pub const BUILD_RESERVE: usize = 1 << 22;", "pub const BUILD_RESERVE: usize = 1 << 19;")], T, "a build allocates"),
+]
