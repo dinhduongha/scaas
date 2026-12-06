@@ -42,6 +42,36 @@ library ZetherPoolTypes {
         uint256 zR1;
     }
 
+    /// §5.3, ZAP-19: a withdraw's own fields (unsigned: the proof of the spend secret is the authority). `leg` 1
+    /// `PUBLIC`, 2 `ZETHER`; `relayer` the fee's payee id only.
+    struct ZetherPoolWithdraw {
+        bytes32 chainUid;
+        bytes32 root;
+        bytes32 aspRoot;
+        bytes32 nullifier;
+        bytes32 changeLeaf;
+        uint8 leg;
+        bytes32 recipient;
+        uint64 amount;
+        bytes32 relayer;
+        uint64 fee;
+        uint64 validUntilBlock;
+    }
+
+    /// §5.7, ZAP-61: the hidden-amount withdraw's own fields; `recipient` a registered Zether UA, `wMemo` ZAP-64's.
+    struct ZetherPoolWithdrawHidden {
+        bytes32 chainUid;
+        bytes32 root;
+        bytes32 aspRoot;
+        bytes32 nullifier;
+        bytes32 changeLeaf;
+        bytes32 recipient;
+        bytes32 wMemo;
+        bytes32 relayer;
+        uint64 fee;
+        uint64 validUntilBlock;
+    }
+
     /// ZAP-39: the deposit's Σ link with the PoK of its `cCp`.
     struct ZetherPoolSigma {
         IZetherToken.G1 cCp;

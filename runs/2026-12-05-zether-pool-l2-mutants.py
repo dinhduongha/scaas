@@ -43,6 +43,7 @@ CEC = "smartcontracts/evm/src/factory/ChainEnvCode.sol"
 T13 = "test/zether/pool/PoolEnvCap.t.sol"
 T14 = "test/zether/pool/PoolCreate.t.sol"
 T15 = "test/zether/pool/PoolDelivery.t.sol"
+T16 = "test/zether/pool/PoolTyped.t.sol"
 TGRP = "test/modules/Groups.t.sol"
 TMOD = "test/modules/Modules.t.sol"
 CAT = "smartcontracts/evm/test/helpers/Catalogue.sol"
@@ -443,6 +444,11 @@ TASKS = {
         ("del-empty-with-field-ok", [(PLIB, "        return d.kemScheme == 0 && d.kemCt.length == 0 && d.sealedNote.length == 0 && d.creatorMemo.length == 0;", "        return d.kemScheme == 0;")], forge(T15, "test_malformedForms"), "test_malformedForms"),
         ("del-length-unchecked", [(PLIB, "d.kemScheme != KEM_SCHEME_MLKEM || d.kemCt.length != KEM_CT_LEN || d.sealedNote.length != SEALED_NOTE_LEN", "d.kemScheme != KEM_SCHEME_MLKEM || d.kemCt.length != KEM_CT_LEN")], forge(T15, "test_malformedForms"), "test_malformedForms"),
         ("del-hash-of-empty-nonzero", [(PLIB, "        if (_deliveryEmpty(d)) return bytes32(0);\n        return keccak256(abi.encode(d));", "        return keccak256(abi.encode(d));")], forge(T15, "test_emptyFormHashIsZero"), "test_emptyFormHashIsZero"),
+    ],
+    "16": [
+        ("typ-ctx-unreduced", [(PLIB, "        return uint256(statementDigest) % R;", "        return uint256(statementDigest);")], forge(T16, "test_ctxIsDigestModR"), "test_ctxIsDigestModR"),
+        ("typ-link-hash-includes-responses", [(PLIB, "return on ? keccak256(abi.encode(link.cA, link.dA, link.cCp)) : bytes32(0);", "return on ? keccak256(abi.encode(link)) : bytes32(0);")], forge(T16, "test_digestsEqualVector"), "test_digestsEqualVector"),
+        ("typ-chainuid-from-calldata", [(PLIB, "abi.encode(TH_RAGEQUIT_STATEMENT, d.chainUid, label, leafIndex", "abi.encode(TH_RAGEQUIT_STATEMENT, label, label, leafIndex")], forge(T16, "test_digestsEqualVector"), "test_digestsEqualVector"),
     ],
 }
 

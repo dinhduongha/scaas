@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 pragma solidity ^0.8.24;
 
+import {MessageHashUtils} from "@openzeppelin/contracts/utils/cryptography/MessageHashUtils.sol";
 import {HashToCurve} from "../../common/HashToCurve.sol";
 import {SSTORE2} from "../../common/SSTORE2.sol";
 import {ChainEnvCode} from "../../factory/ChainEnvCode.sol";
@@ -9,6 +10,7 @@ import {IOpenFactory} from "../../factory/IOpenFactory.sol";
 import {TokenStore} from "../../metatx/TokenStore.sol";
 import {IUARegistry} from "../../ua/IUARegistry.sol";
 import {IZetherToken} from "../IZetherToken.sol";
+import {ZetherLib} from "../ZetherLib.sol";
 import {ZetherTranscript} from "../ZetherTranscript.sol";
 import {IZetherPool} from "./IZetherPool.sol";
 import {IZetherPoolVerifier} from "./IZetherPoolVerifier.sol";
@@ -51,6 +53,13 @@ library ZetherPoolLib {
         bytes32 entryRef;
     }
 
+    /// §5: the token's SaltedEIP712 domain separator and its own `chainUid`, the word every signed struct carries
+    /// (filled by the token, never taken from an argument).
+    struct Typed {
+        bytes32 separator;
+        bytes32 chainUid;
+    }
+
     /// The hidden withdraw's recipient key and UA, the auditor key and its epoch (ZAP-65).
     struct CreditLinkStmt {
         IZetherToken.G1 yRcpt;
@@ -70,6 +79,46 @@ library ZetherPoolLib {
     uint256 internal constant SEALED_NOTE_LEN = 93;
     uint256 internal constant CREATOR_MEMO_LEN = 49;
     uint256 internal constant MAX_PAGE = 100; // ZAP-66, `OpenFactory.MAX_PAGE`
+
+    /// §5, ZAP-85: the typed structs' typehashes, each its type string with the referenced types sorted by name. The
+    /// statement structs give `ctx`; the signed ones nest their statement and add the proofs' and Σ links' hashes.
+    bytes32 internal constant TH_DEPOSIT_HIDDEN_STATEMENT = keccak256(
+        "ZetherPoolDepositHiddenStatement(bytes32 chainUid,bytes32 depositor,ZetherMulti transfer,bytes32 leaf,bytes32 label,bytes32 deliveryHash,uint64 validUntilBlock)"
+        "G1(bytes32 x0,bytes32 x1,bytes32 y0,bytes32 y1)ZetherLeg(G1 yTo,G1 cOut,G1 cAud,G1 dAud)"
+        "ZetherMulti(uint64 accSeq,uint64 sendCounter,uint256 validUntilBlock,bytes16 salt,bytes32 beneficiaryUA,uint256 decoyFee,G1 yFrom,G1 dOut,G1 cDeb,ZetherLeg[] legs,bytes sealedMemo)"
+    );
+    bytes32 internal constant TH_DEPOSIT_HIDDEN = keccak256(
+        "ZetherPoolDepositHidden(ZetherPoolDepositHiddenStatement statement,bytes32 transferProofHash,bytes32 sigmaHash,bytes32 depositProofHash)"
+        "G1(bytes32 x0,bytes32 x1,bytes32 y0,bytes32 y1)ZetherLeg(G1 yTo,G1 cOut,G1 cAud,G1 dAud)"
+        "ZetherMulti(uint64 accSeq,uint64 sendCounter,uint256 validUntilBlock,bytes16 salt,bytes32 beneficiaryUA,uint256 decoyFee,G1 yFrom,G1 dOut,G1 cDeb,ZetherLeg[] legs,bytes sealedMemo)"
+        "ZetherPoolDepositHiddenStatement(bytes32 chainUid,bytes32 depositor,ZetherMulti transfer,bytes32 leaf,bytes32 label,bytes32 deliveryHash,uint64 validUntilBlock)"
+    );
+    bytes32 internal constant TH_DEPOSIT_PUBLIC = keccak256(
+        "ZetherPoolDepositPublic(bytes32 chainUid,bytes32 depositor,uint64 denomination,bytes32 rightPair,bytes16 salt,uint64 nonce,bytes32 deliveryHash,uint64 validUntilBlock)"
+    );
+    bytes32 internal constant TH_WITHDRAW = keccak256(
+        "ZetherPoolWithdraw(bytes32 chainUid,bytes32 root,bytes32 aspRoot,bytes32 nullifier,bytes32 changeLeaf,uint8 leg,bytes32 recipient,uint64 amount,bytes32 relayer,uint64 fee,uint64 validUntilBlock)"
+    );
+    bytes32 internal constant TH_WITHDRAW_CTX = keccak256(
+        "ZetherPoolWithdrawCtx(ZetherPoolWithdraw w,bytes32 deliveryHash,bytes32 auditorLinkHash)"
+        "ZetherPoolWithdraw(bytes32 chainUid,bytes32 root,bytes32 aspRoot,bytes32 nullifier,bytes32 changeLeaf,uint8 leg,bytes32 recipient,uint64 amount,bytes32 relayer,uint64 fee,uint64 validUntilBlock)"
+    );
+    bytes32 internal constant TH_WITHDRAW_HIDDEN = keccak256(
+        "ZetherPoolWithdrawHidden(bytes32 chainUid,bytes32 root,bytes32 aspRoot,bytes32 nullifier,bytes32 changeLeaf,bytes32 recipient,bytes32 wMemo,bytes32 relayer,uint64 fee,uint64 validUntilBlock)"
+    );
+    bytes32 internal constant TH_WITHDRAW_HIDDEN_CTX = keccak256(
+        "ZetherPoolWithdrawHiddenCtx(ZetherPoolWithdrawHidden w,bytes32 creditHash,bytes32 deliveryHash,bytes32 auditorLinkHash)"
+        "ZetherPoolWithdrawHidden(bytes32 chainUid,bytes32 root,bytes32 aspRoot,bytes32 nullifier,bytes32 changeLeaf,bytes32 recipient,bytes32 wMemo,bytes32 relayer,uint64 fee,uint64 validUntilBlock)"
+    );
+    bytes32 internal constant TH_RAGEQUIT_STATEMENT = keccak256(
+        "ZetherPoolRagequitStatement(bytes32 chainUid,bytes32 label,uint32 leafIndex,uint64 amount,bytes32 nullifier,uint64 validUntilBlock)"
+    );
+    bytes32 internal constant TH_RAGEQUIT = keccak256(
+        "ZetherPoolRagequit(ZetherPoolRagequitStatement statement,bytes32 proofHash)"
+        "ZetherPoolRagequitStatement(bytes32 chainUid,bytes32 label,uint32 leafIndex,uint64 amount,bytes32 nullifier,uint64 validUntilBlock)"
+    );
+    bytes32 internal constant TH_ASP_ROOT =
+        keccak256("ZetherPoolAspRoot(bytes32 chainUid,bytes32 root,uint64 seq,uint64 validUntilBlock)");
 
     /// ZAP-1, ZAP-2, ZAP-3: the pool field of `c` checked, resolved once and stored; `kind` the token's. The other design's
     /// field must be empty (`ConfigFieldForOtherKind(4)`), `mode > 2` is `PoolConfigInvalid(1)`. `OFF`, and `DEFAULT` with
@@ -203,6 +252,170 @@ library ZetherPoolLib {
         ZetherPoolStore.Layout storage l = ZetherPoolStore.$();
         address ptr = SSTORE2.write(abi.encodePacked(d.kemScheme, d.kemCt, d.sealedNote, d.creatorMemo));
         l.deliveries[l.deliveryCount++] = ZetherPoolStore.Delivery(leafIndex, ptr);
+    }
+
+    // ------------------------------------------------------------------ typed structs (§5, ZAP-19, ZAP-61, ZAP-85)
+    // Every builder takes the entry's bytes and nested objects and hashes them itself: no caller-supplied hash.
+
+    /// ZAP-19, ZAP-61: the context word of a statement digest.
+    function _ctx(bytes32 statementDigest) internal pure returns (uint256) {
+        return uint256(statementDigest) % R;
+    }
+
+    /// ZAP-19: `keccak256(abi.encode(link.cA, link.dA, link.cCp))` when the token's link is on, else 0; the Σ
+    /// commitments, responses and PoK are outside it.
+    function _auditorLinkHash(ZetherPoolTypes.ZetherPoolAuditorLink calldata link, bool on)
+        internal
+        pure
+        returns (bytes32)
+    {
+        return on ? keccak256(abi.encode(link.cA, link.dA, link.cCp)) : bytes32(0);
+    }
+
+    /// §5.1: the hidden deposit's statement, its struct hash and digest; `transfer` is `ZetherLib.hashMulti(t)`, the
+    /// struct hash the transfer entries sign.
+    function _depositHiddenStatement(
+        Typed memory d,
+        bytes32 depositor,
+        IZetherToken.ZetherMulti calldata t,
+        bytes32 leaf,
+        bytes32 label,
+        ZetherPoolTypes.ZetherPoolDelivery calldata delivery,
+        uint64 validUntilBlock
+    ) internal pure returns (bytes32 structHash, bytes32 digest) {
+        structHash = keccak256(
+            bytes.concat(
+                abi.encode(TH_DEPOSIT_HIDDEN_STATEMENT, d.chainUid, depositor, ZetherLib.hashMulti(t), leaf),
+                abi.encode(label, _deliveryHash(delivery), validUntilBlock)
+            )
+        );
+        digest = MessageHashUtils.toTypedDataHash(d.separator, structHash);
+    }
+
+    /// §5.1: the depositor's signed digest over its statement (`statementHash`, `_depositHiddenStatement`'s) and the
+    /// hashes of the transfer proof, the Σ link and the deposit proof.
+    function _depositHiddenSigned(
+        bytes32 separator,
+        bytes32 statementHash,
+        bytes calldata transferProof,
+        ZetherPoolTypes.ZetherPoolSigma calldata sigma,
+        bytes calldata depositProof
+    ) internal pure returns (bytes32) {
+        return MessageHashUtils.toTypedDataHash(
+            separator,
+            keccak256(
+                abi.encode(
+                    TH_DEPOSIT_HIDDEN,
+                    statementHash,
+                    keccak256(transferProof),
+                    keccak256(abi.encode(sigma)),
+                    keccak256(depositProof)
+                )
+            )
+        );
+    }
+
+    /// §5.2: the public deposit's signed digest.
+    function _depositPublicDigest(
+        Typed memory d,
+        bytes32 depositor,
+        uint64 denomination,
+        bytes32 rightPair,
+        bytes16 salt,
+        uint64 nonce,
+        ZetherPoolTypes.ZetherPoolDelivery calldata delivery,
+        uint64 validUntilBlock
+    ) internal pure returns (bytes32) {
+        return MessageHashUtils.toTypedDataHash(
+            d.separator,
+            keccak256(
+                bytes.concat(
+                    abi.encode(TH_DEPOSIT_PUBLIC, d.chainUid, depositor, denomination, rightPair),
+                    abi.encode(salt, nonce, _deliveryHash(delivery), validUntilBlock)
+                )
+            )
+        );
+    }
+
+    /// ZAP-19: the withdraw's statement digest (unsigned; `w.chainUid` checked equal to the token's before).
+    function _withdrawCtxDigest(
+        bytes32 separator,
+        ZetherPoolTypes.ZetherPoolWithdraw calldata w,
+        ZetherPoolTypes.ZetherPoolDelivery calldata delivery,
+        ZetherPoolTypes.ZetherPoolAuditorLink calldata link,
+        bool linkOn
+    ) internal pure returns (bytes32) {
+        return MessageHashUtils.toTypedDataHash(
+            separator,
+            keccak256(
+                abi.encode(
+                    TH_WITHDRAW_CTX,
+                    keccak256(abi.encode(TH_WITHDRAW, w)),
+                    _deliveryHash(delivery),
+                    _auditorLinkHash(link, linkOn)
+                )
+            )
+        );
+    }
+
+    /// ZAP-61: the hidden-amount withdraw's statement digest; `creditHash = keccak256(abi.encode(credit))`.
+    function _withdrawHiddenCtxDigest(
+        bytes32 separator,
+        ZetherPoolTypes.ZetherPoolWithdrawHidden calldata w,
+        ZetherPoolTypes.ZetherPoolCredit calldata credit,
+        ZetherPoolTypes.ZetherPoolDelivery calldata delivery,
+        ZetherPoolTypes.ZetherPoolAuditorLink calldata link,
+        bool linkOn
+    ) internal pure returns (bytes32) {
+        return MessageHashUtils.toTypedDataHash(
+            separator,
+            keccak256(
+                abi.encode(
+                    TH_WITHDRAW_HIDDEN_CTX,
+                    keccak256(abi.encode(TH_WITHDRAW_HIDDEN, w)),
+                    keccak256(abi.encode(credit)),
+                    _deliveryHash(delivery),
+                    _auditorLinkHash(link, linkOn)
+                )
+            )
+        );
+    }
+
+    /// §5.4: the ragequit's statement, its struct hash and digest.
+    function _ragequitStatement(
+        Typed memory d,
+        bytes32 label,
+        uint32 leafIndex,
+        uint64 amount,
+        bytes32 nullifier,
+        uint64 validUntilBlock
+    ) internal pure returns (bytes32 structHash, bytes32 digest) {
+        structHash = keccak256(
+            abi.encode(TH_RAGEQUIT_STATEMENT, d.chainUid, label, leafIndex, amount, nullifier, validUntilBlock)
+        );
+        digest = MessageHashUtils.toTypedDataHash(d.separator, structHash);
+    }
+
+    /// §5.4: the depositor's signed digest over its statement and the proof's hash.
+    function _ragequitSigned(bytes32 separator, bytes32 statementHash, bytes calldata proof)
+        internal
+        pure
+        returns (bytes32)
+    {
+        return MessageHashUtils.toTypedDataHash(
+            separator, keccak256(abi.encode(TH_RAGEQUIT, statementHash, keccak256(proof)))
+        );
+    }
+
+    /// ZAP-26: the ASP's signed digest of a root.
+    function _aspRootDigest(Typed memory d, bytes32 root, uint64 seq, uint64 validUntilBlock)
+        internal
+        pure
+        returns (bytes32)
+    {
+        return MessageHashUtils.toTypedDataHash(
+            d.separator, keccak256(abi.encode(TH_ASP_ROOT, d.chainUid, root, seq, validUntilBlock))
+        );
     }
 
     /// ZAP-2's `CUSTOM` refusals, in its order, each `PoolConfigInvalid(<field>)`.
