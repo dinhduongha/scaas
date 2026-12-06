@@ -212,7 +212,9 @@ contract ProofPathInvariantsTest is PqzFixture {
     /// 46,506, uaExecuteTransfer wrapped 139,449 -> 139,471; multi-gen-verify (the registry's kind word flags, the holderOf walk on
     /// the signer path) transferToUA 69,273 / 69,273 -> 69,321 / 69,321, uaExecuteTransfer 139,486 / 139,521 -> 139,838 / 139,873; icp T1 (one more comparison,
     /// 0x0019, in `UAKinds.name()`'s if chain before the derived kinds, run by every derived `tag()`: +29 a registry call;
-    /// each later native kind adds 29 again) uaExecuteTransfer 139,838 / 139,873 -> 139,867 / 139,902.
+    /// each later native kind adds 29 again) uaExecuteTransfer 139,838 / 139,873 -> 139,867 / 139,902; ZAP-54 Task 25b (the
+    /// registry face's four payment-request selectors, -22 a registry call; CI run 47633975563) 139,867 / 139,902 -> 139,845 /
+    /// 139,880.
     /// The test keeps P7's claim as: these rows are the pins.
     function test_P7_zetherPinsUnchanged() public view {
         string memory j = vm.readFile(string.concat(vm.projectRoot(), "/test/vectors/plus_zero_gas.json"));
@@ -226,7 +228,7 @@ contract ProofPathInvariantsTest is PqzFixture {
             "uaExecuteTransfer_normalZether",
             "uaExecuteTransfer_wrappedZether"
         ];
-        uint256[8] memory at7558 = [uint256(83759), 83846, 69321, 69321, 46484, 46506, 139867, 139902]; // + B P3-1, CTR-GOV-26, -27, -28, CTR-MTX-86, K3-3, 3zb + 3zc, 3zh, pqvault R1, set-auditor A2, bls-multi (the fourth library word), multi-gen-verify, icp T1
+        uint256[8] memory at7558 = [uint256(83759), 83846, 69321, 69321, 46484, 46506, 139845, 139880]; // + B P3-1, CTR-GOV-26, -27, -28, CTR-MTX-86, K3-3, 3zb + 3zc, 3zh, pqvault R1, set-auditor A2, bls-multi (the fourth library word), multi-gen-verify, icp T1, ZAP-54 25b
         for (uint256 i; i < 8; ++i) {
             assertEq(vm.parseJsonUint(j, string.concat(".", k[i])), at7558[i], k[i]);
         }
