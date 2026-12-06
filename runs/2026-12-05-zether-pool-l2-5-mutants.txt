@@ -1,0 +1,5 @@
+# 5 mutants at commit e1721c111 (name | outcome | test)
+der-shift-32 | killed | ../../scripts/capped forge test --match-path 'test/zether/pool/ZetherPoolDerive.t.sol' --match-test 'test_poolIdBelow222Bits'
+der-label-no-source | killed | ../../scripts/capped forge test --match-path 'test/zether/pool/ZetherPoolDerive.t.sol' --match-test 'test_labelBindsEachField'
+der-msg-no-token | killed | ../../scripts/capped forge test --match-path 'test/zether/pool/ZetherPoolDerive.t.sol' --match-test 'test_deriveEqualsVector'
+3 mutants, 3 killed, 0 survived (0 killed elsewhere), 0 not loaded
