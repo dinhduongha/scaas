@@ -5133,6 +5133,11 @@
    "error": ""
   },
   {
+   "sig": "setPaymentRequest(bytes32,uint8,bytes32,address,uint32,uint64,uint32,bytes,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]))",
+   "class": "SIGNED",
+   "error": ""
+  },
+  {
    "sig": "setPqzKey(bytes32,uint64,bytes,bytes32,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]))",
    "class": "SIGNED",
    "error": ""

@@ -668,6 +668,26 @@ contract UARegistry is IUARegistry, SaltedEIP712 {
         return UAKinds.PAYMENT_KEM_FAMILIES;
     }
 
+    function paymentRequestCount(bytes32 ua, uint8 family, address token) external view returns (uint256) {
+        _libView(address(UARegistryPayLib), UARegistryPayLib.paymentRequestCount.selector, 0);
+    }
+
+    function paymentRequests(bytes32 ua, uint8 family, address token, uint256 from, uint256 n)
+        external
+        view
+        returns (PaymentRequest[] memory requests)
+    {
+        _libView(address(UARegistryPayLib), UARegistryPayLib.paymentRequests.selector, 0);
+    }
+
+    function paymentRequestLatest(bytes32 ua, uint8 family, address token)
+        external
+        view
+        returns (uint64 kemVersion, uint32 k, bytes memory aK, bytes memory sig)
+    {
+        _libView(address(UARegistryPayLib), UARegistryPayLib.paymentRequestLatest.selector, 0);
+    }
+
     /// The stored key of a stored kind (MuSig2 `Q`, FROST `Y`, Zether `Y`, PQ `pk`), empty for every other id.
     function keyOf(bytes32 ua) external view returns (bytes memory) {
         _libView(address(UARegistryPayLib), UARegistryPayLib.keyOf.selector, 0);
@@ -825,6 +845,21 @@ contract UARegistry is IUARegistry, SaltedEIP712 {
         external
     {
         _lib(address(UARegistryPayLib), UARegistryPayLib.setPaymentKemKey.selector, _s.records[ua].kind);
+    }
+
+    /// ZAP-54 / PQP-80 (Task 25b): a published payment request, its body in `UARegistryPayLib`.
+    function setPaymentRequest(
+        bytes32 ua,
+        uint8 family,
+        bytes32 chainUid,
+        address token,
+        uint32 seq,
+        uint64 kemVersion,
+        uint32 k,
+        bytes calldata aK,
+        UASig calldata sig
+    ) external {
+        _lib(address(UARegistryPayLib), UARegistryPayLib.setPaymentRequest.selector, _s.records[ua].kind);
     }
 
     function acceptMembership(bytes32 ua, MemberSig calldata memberSig) external {

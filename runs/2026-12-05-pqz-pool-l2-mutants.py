@@ -278,7 +278,56 @@ T25A = [
     ),
 ]
 
-TASKS = {"2": T2, "3": T3, "25-0": T25_0, "25a": T25A}
+KINDS = "smartcontracts/evm/src/ua/UAKinds.sol"
+PR = "test/ua/PaymentRequest.t.sol"
+PRH = "                UA_PAYMENT_REQUEST_RECORD_TYPEHASH, ua, family, chainUid, token, seq, kemVersion, k, keccak256(aK)\n"
+
+T25B = [
+    (
+        "pr-seq-unchecked",
+        [(UAPK, "        if (seq != s.payReq[ua][f][token].length) revert IUARegistry.UAPaymentRequestSeq(seq);\n", "")],
+        forge(PR, "test_requestChecks_inOrder", "ua"),
+        "test_requestChecks_inOrder",
+    ),
+    (
+        "pr-chain-unchecked",
+        [
+            (
+                UAPK,
+                "        if (chainUid != IUARegistry(address(this)).chainUid()) revert IUARegistry.UAPaymentRequestChain(chainUid);\n",
+                "",
+            )
+        ],
+        forge(PR, "test_requestChecks_inOrder", "ua"),
+        "test_requestChecks_inOrder",
+    ),
+    (
+        "pr-length-any",
+        [(UAPK, "if (aK.length != (f == 1 ? 32 : 64))", "if (aK.length != 32 && aK.length != 64)")],
+        forge(PR, "test_aK_32BytesFamily1_64BytesFamily2", "ua"),
+        "test_aK_32BytesFamily1_64BytesFamily2",
+    ),
+    (
+        "pr-digest-field-swapped",
+        [(KINDS, PRH, PRH.replace("token, seq, kemVersion, k,", "token, k, kemVersion, seq,"))],
+        forge(PR, "test_requestDigest_rows", "ua"),
+        "test_requestDigest_rows",
+    ),
+    (
+        "pr-digest-omits-family",
+        [(KINDS, PRH, PRH.replace("ua, family, chainUid", "ua, chainUid"))],
+        forge(PR, "test_requestDigest_rows", "ua"),
+        "test_requestDigest_rows",
+    ),
+    (
+        "gas-row-request-family1-missing",
+        [(SDKGAS, '  "payment-request-family1_setPaymentRequest_fresh_mldsa87": 7815058,\n', "")],
+        forge(SDKREG, "test_gas_setPaymentRequest_family1", "gas"),
+        "test_gas_setPaymentRequest_family1",
+    ),
+]
+
+TASKS = {"2": T2, "3": T3, "25-0": T25_0, "25a": T25A, "25b": T25B}
 
 if __name__ == "__main__":
     task = os.environ.get("POOL_TASK", "")

@@ -38,3 +38,18 @@ size gate: 0 errors, 188 contracts.
 moved views, gas through the face (UARegistryRoom.t.sol test_movedViews_gasPinned), old -> new at 25a (six face selectors added):
 keyOf 11,092 -> 11,136; kemKeyOf 21,034 -> 21,268; muSig2KeyOf 22,768 -> 22,765; frostKeyOf 31,992 -> 32,006
 requireAuthorized and the hot views: unchanged (UAGas, UARegistryGroups --isolate green).
+
+# Task 25b: setPaymentRequest and its views (ZAP-54 / PQP-80), four forwarders on the face
+step | contract | before | after | line
+25b | UARegistry | 33,180 | 34,181 | 35,286 (plain T-1): 1,105 B left for 25c
+25b | UARegistryPayLib | 11,561 | 14,495 | 35,694 (library T-1)
+25b | UARegistryAuxLib | 35,206 | 35,206 | 35,694
+25b | UARegistryCoreLib | 23,887 | 23,887 | 35,694
+25b | UARegistryRegLib | 31,792 | 31,792 | 35,694
+size gate: 0 errors, 188 contracts.
+
+moved views, gas through the face, old -> new at 25b (four face selectors added):
+keyOf 11,136 -> 11,070; kemKeyOf 21,268 -> 21,248; muSig2KeyOf 22,765 unchanged; frostKeyOf 32,006 -> 32,008
+the face's dispatch moved the hot paths: requireAuthorized callers -22 per call in sdk_gas (UAGas, UARegistryGroups
+--isolate green, within their pins); registrationOf (UARegistryUaPortable) gen 2 +110, gen 1 +154; PqChat's member key
+reads +162 a member (sdk_gas app_3 rows, PqChatTreeGas pins).

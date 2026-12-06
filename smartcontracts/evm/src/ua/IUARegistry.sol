@@ -114,6 +114,14 @@ interface IUARegistry is IERC5267 {
     /// A KEM public key (TS-D11): scheme 1 = ML-KEM-1024 `mlkemEk` (1,568 B) + X25519 `x25519`. The registry assembles
     /// `kemPk = scheme ‖ mlkemEk ‖ x25519` (1,601 B) for storage and `kemPkHash = keccak256(kemPk)`. All zero / empty =
     /// no key.
+    /// ZAP-54: a published payment request as the views return it (`seq` is its index; `sig` the stored signature).
+    struct PaymentRequest {
+        uint64 kemVersion;
+        uint32 k;
+        bytes aK;
+        bytes sig;
+    }
+
     struct KemKey {
         uint8 scheme;
         bytes mlkemEk;
@@ -172,6 +180,11 @@ interface IUARegistry is IERC5267 {
     /// ZAP-54 / PQP-80: a payment KEM record stored (`setPaymentKemKey`); the key and its signature are read with
     /// `paymentKemAt`.
     event UAPaymentKemSet(bytes32 indexed ua, uint8 indexed family, uint64 indexed version, bytes32 kemPkHash);
+    /// ZAP-54 / PQP-80 (Task 25b): a payment request published (`setPaymentRequest`); `aK` and the signature are read with
+    /// `paymentRequests` / `paymentRequestLatest`.
+    event UAPaymentRequestSet(
+        bytes32 indexed ua, uint8 indexed family, address indexed token, uint32 seq, uint64 kemVersion, uint32 k
+    );
     /// One part of an ML-DSA id's expanded key stored (P6c), at `ptr` (SSTORE2).
     event UAKeyCached(bytes32 indexed ua, uint16 indexed kind, uint256 part, address ptr);
     /// Slot `index` of the `msig` `ua`, member `member`, accepted by `acceptMembership` (CTR-UA-37), its signature in the `UAMemberSig`
@@ -230,8 +243,15 @@ interface IUARegistry is IERC5267 {
     error UAKemVersion(bytes32 ua, uint64 version);
     /// ZAP-54: a payment KEM family this release does not list (0 and every value outside `paymentKemFamilies()`).
     error PaymentKemFamily(uint8 family);
-    /// A page of more than 100 entries (`paymentKemVersions`).
+    /// A page of more than 100 entries (`paymentKemVersions`, `paymentRequests`).
     error PageTooLarge(uint256 n);
+    /// ZAP-54's request checks: `chainUid` not this chain's word; `token` zero; `kemVersion` not published for `(ua,
+    /// family)`; `aK` not the family's length (32 B family 1, 64 B family 2); `seq` not `paymentRequestCount`.
+    error UAPaymentRequestChain(bytes32 chainUid);
+    error UAPaymentRequestToken();
+    error UAPaymentRequestVersion(bytes32 ua, uint64 kemVersion);
+    error UAPaymentRequestLength(uint256 length);
+    error UAPaymentRequestSeq(uint32 seq);
     error UAKemKeyHash(bytes32 ua); // setKemKey version 0: the key does not hash to the `kemPkHash` committed at register
     error UAKemKeyLength(uint256 length); // empty, or ≠ 1,601 for scheme 1
     error UAKemScheme(uint8 scheme); // first byte of kemPk: not an enabled KEM scheme (1 only; 2 reserved)
@@ -459,6 +479,25 @@ interface IUARegistry is IERC5267 {
     /// `SSTORE2.writeChunks`, the key's hash and the version at the end of the publication-order list; `UAPaymentKemSet`.
     function setPaymentKemKey(bytes32 ua, uint8 family, uint64 version, KemKey calldata kem, UASig calldata sig)
         external;
+    /// ZAP-54 / PQP-80 (owner 2026-12-02): a published payment request for `token`, appended to the `(ua, family, token)`
+    /// list, write-once, never revoked; anyone, no fee (the signature is the authority). Checks in order: an id this
+    /// generation holds (`UAUnauthorized`) → the family listed (`PaymentKemFamily`) → `chainUid` this chain's
+    /// (`UAPaymentRequestChain`) → `token` non-zero (`UAPaymentRequestToken`) → `kemVersion` published for `(ua, family)`
+    /// (`UAPaymentRequestVersion`) → `aK` the family's length (`UAPaymentRequestLength`) → `seq` equal to the list's length
+    /// (`UAPaymentRequestSeq`) → `sig` over `uaMessage(kind, PURPOSE_PAYMENT_KEM, UAKinds.paymentRequestDigest)`
+    /// (`UAUnauthorized`). The signature stored in one `SSTORE2.write` blob (over 65,534 B: `SSTORE2WriteFailed`);
+    /// `UAPaymentRequestSet`.
+    function setPaymentRequest(
+        bytes32 ua,
+        uint8 family,
+        bytes32 chainUid,
+        address token,
+        uint32 seq,
+        uint64 kemVersion,
+        uint32 k,
+        bytes calldata aK,
+        UASig calldata sig
+    ) external;
     /// Anyone, no fee (the PQZ three-key model, K3-3): scoped PQZ key version `version` of `(ua, scope)`, written once; `scope`
     /// 0 is class `offchain-shared` (one key per holder per chain), a token address class `offchain-token` (one key per holder
     /// and token). `sig` (`signature`, or `members` for an `msig`; never `keyData`) over `uaMessage(kind, PURPOSE_PQZ_SCOPED_KEY,
@@ -663,6 +702,18 @@ interface IUARegistry is IERC5267 {
     function paymentKemLatest(bytes32 ua, uint8 family) external view returns (uint64);
     /// Bit `f` set when this release lists payment KEM family `f` (1 zether-pool, 2 pqz-pool).
     function paymentKemFamilies() external view returns (uint256);
+    /// ZAP-54: the number of requests published for `(ua, family, token)`.
+    function paymentRequestCount(bytes32 ua, uint8 family, address token) external view returns (uint256);
+    /// The requests `[from, from + n)` of `(ua, family, token)` in publication order, cut at the end; `n ≤ 100`.
+    function paymentRequests(bytes32 ua, uint8 family, address token, uint256 from, uint256 n)
+        external
+        view
+        returns (PaymentRequest[] memory requests);
+    /// The request published last (the one a payer by UA uses); `(0, 0, "", "")` with none (a published `aK` is never empty).
+    function paymentRequestLatest(bytes32 ua, uint8 family, address token)
+        external
+        view
+        returns (uint64 kemVersion, uint32 k, bytes memory aK, bytes memory sig);
     function kindOf(bytes32 ua) external view returns (uint16); // 0 = not registered (native ids too)
     function isRegistered(bytes32 ua) external view returns (bool);
     function keyOwner(bytes32 keyHash) external view returns (bytes32);

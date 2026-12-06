@@ -99,6 +99,17 @@ library UAStore {
         mapping(bytes32 ua => mapping(uint8 family => mapping(uint64 version => address[]))) payKem;
         mapping(bytes32 ua => mapping(uint8 family => mapping(uint64 version => bytes32))) payKemHash;
         mapping(bytes32 ua => mapping(uint8 family => uint256[])) payKemList;
+        /// 30 (Task 25b; pinned, a payer reads these words): the requests per `(ua, family, token)` in publication order.
+        mapping(bytes32 ua => mapping(uint8 family => mapping(address token => PayReq[]))) payReq;
+    }
+
+    /// A published payment request: `kemVersion ‖ k ‖ sig` in one word (bytes 0-7, 8-11, 12-31; `sig` the signature's
+    /// `SSTORE2.write` pointer), `aK` in two (family 1 the first only). `seq` is the index.
+    struct PayReq {
+        uint64 kemVersion;
+        uint32 k;
+        address sig;
+        bytes32[2] aK;
     }
 
     uint256 internal constant SMART_KEY_1271_GAS = 400_000;

@@ -38,6 +38,31 @@ library UARegistryPayLib {
 
     // ----- ZAP-54 / PQP-80: the payment KEM record (Task 25a) -----
 
+    /// An id this generation holds (`UAUnauthorized`): its kind and the key data its signature verifies under (an `msig`:
+    /// its current structure, CTR-UA-44).
+    function _holder(bytes32 ua) private view returns (uint16 kind, bytes memory d) {
+        IUARegistry.Record memory r = UAStore.layout().records[ua];
+        kind = r.kind;
+        if (kind == 0) revert IUARegistry.UAUnauthorized(ua);
+        if (kind == UAKinds.MSIG) d = UAStore.msig(ua, r.keyPtr);
+        else (d,) = UAStore.registration(ua, r);
+    }
+
+    /// `sig` over `uaMessage(kind, PURPOSE_PAYMENT_KEM, rd)` by `UARegistryCoreLib.portableOk` (`UAUnauthorized`).
+    function _payOk(uint16 kind, bytes memory d, bytes32 ua, bytes32 rd, IUARegistry.UASig calldata sig) private {
+        if (kind == UAKinds.MSIG) {
+            // ZAP-54 (controller call 87): a classical-dominant `msig` has no slot that signs a portable record, so it publishes
+            // none (`portableOk` passes its empty `members`, the registration PoP's rule)
+            if (sig.members.length == 0) revert IUARegistry.UAUnauthorized(ua);
+        }
+        bytes memory ok = _core(
+            abi.encodeWithSelector(
+                UARegistryCoreLib.portableOk.selector, kind, d, ua, UAKinds.PURPOSE_PAYMENT_KEM, rd, sig
+            )
+        );
+        if (!abi.decode(ok, (bool))) revert IUARegistry.UAUnauthorized(ua);
+    }
+
     function setPaymentKemKey(
         bytes32 ua,
         uint8 family,
@@ -45,25 +70,56 @@ library UARegistryPayLib {
         IUARegistry.KemKey calldata kem,
         IUARegistry.UASig calldata sig
     ) external {
-        IUARegistry.Record memory r = UAStore.layout().records[ua];
-        if (r.kind == 0) revert IUARegistry.UAUnauthorized(ua); // an id this generation holds
+        (uint16 kind, bytes memory d) = _holder(ua);
         (bytes memory kemPk, bytes32 rd) = UAPayKem.check(ua, family, version, kem);
-        bytes memory d;
-        if (r.kind == UAKinds.MSIG) {
-            // ZAP-54 (controller call 87): a classical-dominant `msig` has no slot that signs a portable record, so it publishes
-            // none (`portableOk` passes its empty `members`, the registration PoP's rule); its current structure (CTR-UA-44)
-            if (sig.members.length == 0) revert IUARegistry.UAUnauthorized(ua);
-            d = UAStore.msig(ua, r.keyPtr);
-        } else {
-            (d,) = UAStore.registration(ua, r);
-        }
-        bytes memory ok = _core(
-            abi.encodeWithSelector(
-                UARegistryCoreLib.portableOk.selector, r.kind, d, ua, UAKinds.PURPOSE_PAYMENT_KEM, rd, sig
-            )
-        );
-        if (!abi.decode(ok, (bool))) revert IUARegistry.UAUnauthorized(ua);
+        _payOk(kind, d, ua, rd, sig);
         UAPayKem.store(ua, family, version, kemPk, UAPayKem.sigBytes(sig));
+    }
+
+    /// Task 25b: a published payment request (ZAP-54).
+    function setPaymentRequest(
+        bytes32 ua,
+        uint8 family,
+        bytes32 chainUid,
+        address token,
+        uint32 seq,
+        uint64 kemVersion,
+        uint32 k,
+        bytes calldata aK,
+        IUARegistry.UASig calldata sig
+    ) external {
+        (uint16 kind, bytes memory d) = _holder(ua);
+        bytes32 rd = UAPayKem.reqCheck(ua, family, chainUid, token, seq, kemVersion, k, aK);
+        _payOk(kind, d, ua, rd, sig);
+        UAPayKem.reqStore(ua, family, token, seq, kemVersion, k, aK, UAPayKem.sigBytes(sig));
+    }
+
+    function paymentRequestCount(bytes32 ua, uint8 family, address token) external returns (uint256) {
+        return UAStore.layout().payReq[ua][family][token].length;
+    }
+
+    function paymentRequests(bytes32 ua, uint8 family, address token, uint256 from, uint256 n)
+        external
+        returns (IUARegistry.PaymentRequest[] memory requests)
+    {
+        if (n > 100) revert IUARegistry.PageTooLarge(n);
+        UAStore.PayReq[] storage list = UAStore.layout().payReq[ua][family][token];
+        uint256 a = from < list.length ? from : list.length;
+        uint256 b = list.length - a < n ? list.length : a + n;
+        requests = new IUARegistry.PaymentRequest[](b - a);
+        for (uint256 i; i < requests.length; ++i) {
+            requests[i] = UAPayKem.req(list[a + i], family);
+        }
+    }
+
+    function paymentRequestLatest(bytes32 ua, uint8 family, address token)
+        external
+        returns (uint64 kemVersion, uint32 k, bytes memory aK, bytes memory sig)
+    {
+        UAStore.PayReq[] storage list = UAStore.layout().payReq[ua][family][token];
+        if (list.length == 0) return (0, 0, "", "");
+        IUARegistry.PaymentRequest memory q = UAPayKem.req(list[list.length - 1], family);
+        return (q.kemVersion, q.k, q.aK, q.sig);
     }
 
     function paymentKemAt(bytes32 ua, uint8 family, uint64 version)
