@@ -403,7 +403,8 @@ abstract contract SdkGasRows is SdkGasDeploy {
     /// pinned parts, its slope the steepest between neighbouring points of any lane (at least 0), each lane's intercept the
     /// largest point less slope x count (at least 0); pinned as `<kind>_<entry>_<lane>_<variant>_regular` / `_state`, the
     /// count-0 point of the SDK table's regular line (`generate.py` `regular`). The line through it is at or above every
-    /// point, so the table's slope is unchanged.
+    /// measured point, so the table's figures are never lower; its slope may be steeper than `regular()`'s own, since this
+    /// one also takes the `fee`, `held` and `ua2` lanes (Zether's two confidential transfers' `per_item.regular` +2).
     function _sgPartLines(
         string memory kind,
         string memory entry,
