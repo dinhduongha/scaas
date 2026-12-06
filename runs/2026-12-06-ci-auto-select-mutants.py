@@ -13,7 +13,8 @@ import mutant_guard as mg  # noqa: E402
 F = Path(".github/ci_changes.py")
 CMD = [sys.executable, "-I", str(F)]
 MUTANTS = [
-    ("diff-renames-on", '["git", "diff", "--no-renames", "--name-only", base, "HEAD"]', '["git", "diff", "--name-only", base, "HEAD"]'),
+    ("diff-renames-on", '["git", "diff", "--no-renames", "--name-only", "-z", base, "HEAD"]', '["git", "diff", "--name-only", "-z", base, "HEAD"]'),
+    ("diff-quoted-names", '"--name-only", "-z", base', '"--name-only", base'),
     ("auto-no-merge-base", "return None if mb is None else diff_paths(mb, cwd)", "return None if mb is None else diff_paths(ref, cwd)"),
     ("vectors-pqz-pool-dropped", '    "smartcontracts/vectors/pqz-pool/": ["contract-evm", "pqz", "clientkeys"] + FFI_BUILDERS,\n', ""),
     ("vectors-zether-pool-node", '["contract-evm", "zether-prover"],', '["contract-evm", "zether-prover", "node"],'),
