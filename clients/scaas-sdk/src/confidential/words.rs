@@ -66,6 +66,7 @@ pub(crate) async fn word(
 /// `holderOf(bytes32)`'s selector.
 const HOLDER_OF: [u8; 4] = [0xfe, 0x6a, 0x9a, 0x8c];
 /// `kindHome(uint16)`'s selector.
+#[cfg(feature = "zether")]
 const KIND_HOME: [u8; 4] = [0x0b, 0x2e, 0xb5, 0xcc];
 
 /// Where `ua`'s record and its PQZ attachment are held on the line of `reg`, the registry the token's `ChainEnv` names
@@ -97,7 +98,8 @@ pub(crate) async fn held_at(
 }
 
 /// Where kind `kind`'s list lives on `reg`'s line (`kindHome(kind)`, CTR-UA-29: a kind's list is in its home), else `reg`
-/// (no home, or a registry without the view).
+/// (no home, or a registry without the view). Only the Zether reading layer reads it.
+#[cfg(feature = "zether")]
 pub(crate) async fn kind_home(
     pool: &EvmPool,
     at: &ReadAt<B256>,

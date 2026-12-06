@@ -1509,6 +1509,11 @@ RustBuffer uniffi_scaas_sdk_fn_method_op_bls_multi_pop_part(uint64_t ptr, RustBu
 int8_t uniffi_scaas_sdk_fn_method_op_bls_multi_pop_part_ok(uint64_t ptr, RustBuffer key_data, RustBuffer part, RustCallStatus *out_status
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_OP_DROP_UNSENT
+#define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_OP_DROP_UNSENT
+uint64_t uniffi_scaas_sdk_fn_method_op_drop_unsent(uint64_t ptr, RustBuffer op
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_OP_FOLLOW_IMPORTED
 #define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_FN_METHOD_OP_FOLLOW_IMPORTED
 uint64_t uniffi_scaas_sdk_fn_method_op_follow_imported(uint64_t ptr, RustBuffer op
@@ -3861,6 +3866,12 @@ uint16_t uniffi_scaas_sdk_checksum_method_op_bls_multi_pop_part(void
 #ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_OP_BLS_MULTI_POP_PART_OK
 #define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_OP_BLS_MULTI_POP_PART_OK
 uint16_t uniffi_scaas_sdk_checksum_method_op_bls_multi_pop_part_ok(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_OP_DROP_UNSENT
+#define UNIFFI_FFIDEF_UNIFFI_SCAAS_SDK_CHECKSUM_METHOD_OP_DROP_UNSENT
+uint16_t uniffi_scaas_sdk_checksum_method_op_drop_unsent(void
     
 );
 #endif
