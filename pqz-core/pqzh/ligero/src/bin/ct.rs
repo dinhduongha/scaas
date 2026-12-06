@@ -151,7 +151,9 @@ fn fnv(pf: &Result<Vec<u8>, &str>) -> u32 {
 fn main() {
     // the evidence is of the shipped shape (L0+L1 review cx R-11 + Fable C-2): a build with the cheat hooks is refused
     if cfg!(feature = "test-hooks") {
-        eprintln!("ct: built with test-hooks (the cheat hooks branch): build with feature ctgrind alone");
+        eprintln!(
+            "ct: built with test-hooks (the cheat hooks branch): build with feature ctgrind alone"
+        );
         std::process::exit(2);
     }
     let a: Vec<String> = std::env::args().collect();
