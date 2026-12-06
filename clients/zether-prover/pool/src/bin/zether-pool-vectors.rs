@@ -250,7 +250,7 @@ fn wstmt(valid_until: u64) -> WithdrawStmt {
         domain: domain(),
         pool_id: f(0x9001),
         leg: 2,
-        recipient: [0x11; 32],
+        recipient: sigma::zether_ua(&(G1Affine::generator() * f(0x7ecf)).into_affine()),
         relayer: [0x22; 32],
         fee: FEE,
         valid_until,

@@ -253,7 +253,7 @@ fn wstmt(valid_until: u64) -> WithdrawStmt {
         domain: domain(),
         pool_id: f(POOL_ID),
         leg: 2,
-        recipient: [0x11; 32],
+        recipient: ua_of(&y_rcpt()),
         relayer: [0x22; 32],
         fee: FEE,
         valid_until,
@@ -1220,4 +1220,52 @@ fn identity_keys_refused() {
             "{name} accepted"
         );
     }
+}
+
+/// `UA = keccak256(keccak256("scaas.ua.zether-bls12381.v1") ‖ Y)` (CTR-UA-22), written out here.
+fn ua_of(y: &G1Affine) -> [u8; 32] {
+    use sha3::{Digest, Keccak256};
+    let tag = Keccak256::digest(b"scaas.ua.zether-bls12381.v1");
+    Keccak256::new()
+        .chain_update(tag)
+        .chain_update(zether_pool::plonk::g1_bytes(y))
+        .finalize()
+        .into()
+}
+
+/// Review Z-7 (Codex E-4): a hidden withdraw's `recipient` is the Zether UA of `Y_rcpt` (the contract reads the key by
+/// `keyOf(recipient)`, ZAP-62 (2)). The product prover refuses another pair before encrypting to the key; the reference
+/// verifier refuses a proof (made by the test path, which skips the prover's check) whose pair differs.
+#[test]
+fn recipient_is_the_keys_ua() {
+    let s = WithdrawStmt {
+        recipient: [0x11; 32],
+        ..wstmt(93)
+    };
+    assert_ne!(s.recipient, ua_of(&s.y_rcpt));
+    assert_eq!(
+        prove_withdraw(&keys(9).0, var(9), &s, note(label0(), W)).map(|_| ()),
+        Err(SigmaError::Input("recipient: not the UA of Y_rcpt")),
+        "the prover encrypted to a key other than the recipient's"
+    );
+    let (o, _) = prove_withdraw_traced(
+        &keys(9).0,
+        var(9),
+        &s,
+        note(label0(), W),
+        Some([16; 32]),
+        Forge::default(),
+    )
+    .unwrap();
+    assert_eq!(
+        verify_withdraw(&keys(9).1, var(9), &s, &o),
+        Err(SigmaError::Input("recipient: not the UA of Y_rcpt")),
+        "a credit to a key other than the recipient's verified"
+    );
+    let ok = WithdrawStmt {
+        recipient: ua_of(&s.y_rcpt),
+        ..s
+    };
+    let o = prove_withdraw(&keys(9).0, var(9), &ok, note(label0(), W)).unwrap();
+    assert_eq!(verify_withdraw(&keys(9).1, var(9), &ok, &o), Ok(()));
 }

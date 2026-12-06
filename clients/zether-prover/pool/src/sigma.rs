@@ -80,6 +80,27 @@ fn key_ok(p: &G1Affine, name: &'static str) -> Result<(), SigmaError> {
         .ok_or(SigmaError::Input(name))
 }
 
+/// The Zether UA of a `zether-bls12381` key: `keccak256(keccak256("scaas.ua.zether-bls12381.v1") ‖ Y)`, `Y` in
+/// EIP-2537's 128 bytes (CTR-UA-16, CTR-UA-22; `zether-prover`'s `ua_of`). No key rotation: the registry's key of a
+/// Zether UA is the one key it hashes (CTR-UA-13).
+pub fn zether_ua(y: &G1Affine) -> [u8; 32] {
+    keccak(
+        &[
+            &keccak(b"scaas.ua.zether-bls12381.v1")[..],
+            &plonk::g1_bytes(y),
+        ]
+        .concat(),
+    )
+}
+
+/// A hidden withdraw's `recipient` is the UA of `Y_rcpt` (review Z-7: the contract reads `Y_rcpt` by `keyOf(recipient)`,
+/// ZAP-62 (2); a credit to another key would be readable by that key's holder before the call fails on chain).
+fn recipient_ok(st: &WithdrawStmt) -> Result<(), SigmaError> {
+    (zether_ua(&st.y_rcpt) == st.recipient)
+        .then_some(())
+        .ok_or(SigmaError::Input("recipient: not the UA of Y_rcpt"))
+}
+
 /// The key `id` names was made for `circuitId` `want` (review Z-1).
 fn key_is(id: Option<u8>, want: u8) -> Result<(), SigmaError> {
     (id == Some(want))
@@ -1264,6 +1285,9 @@ pub fn prove_withdraw(
     st: &WithdrawStmt,
     wit: WithdrawWit,
 ) -> Result<WithdrawProof, SigmaError> {
+    if var.hidden {
+        recipient_ok(st)?;
+    }
     Ok(withdraw_call(pk, var, st, wit, os_seed()?, Forge::default())?.0)
 }
 
@@ -1362,6 +1386,9 @@ fn withdraw_verify(
         || out.link.is_some() != var.link
     {
         return Err(SigmaError::BadProof);
+    }
+    if var.hidden {
+        recipient_ok(st)?;
     }
     // the contract's public inputs: its fields, `fee` and `poolId` from the statement, `ctx` from the digest
     let digest = withdraw_digest(var, st, out);

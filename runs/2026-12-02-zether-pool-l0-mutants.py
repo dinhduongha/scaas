@@ -859,6 +859,14 @@ TASKS["R1"] = [
        "sigma", "identity_keys_refused", "Y_a = O (the credit's copy) accepted"),
     r1("z3-hpool-unchecked", [(SIG, "    key_ok(&st.h_pool, ", "    (|_: &G1Affine, _: &str| Ok::<(), SigmaError>(()))(&st.h_pool, ")],
        "sigma", "identity_keys_refused", "H_pool = O accepted"),
+    # Z-7: a hidden withdraw's recipient is the UA of Y_rcpt
+    r1("z7-prover-unchecked",
+       [(SIG, "    if var.hidden {\n        recipient_ok(st)?;\n    }\n    Ok(withdraw_call(", "    Ok(withdraw_call(")],
+       "sigma", "recipient_is_the_keys_ua", "the prover encrypted to a key other than the recipient's"),
+    r1("z7-verify-unchecked",
+       [(SIG, "    if var.hidden {\n        recipient_ok(st)?;\n    }\n    // the contract's public inputs",
+         "    // the contract's public inputs")],
+       "sigma", "recipient_is_the_keys_ua", "a credit to a key other than the recipient's verified"),
     # Z-2: no bare PLONK verifier in a product build (the doc test plonk_verify_not_public, without test-hooks)
     ("z2-verify-public",
      [(PM, "#[cfg(feature = \"test-hooks\")]\npub fn verify(", "pub fn verify(")],

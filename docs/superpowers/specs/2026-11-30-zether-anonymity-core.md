@@ -513,7 +513,10 @@ zR1·B_3 == a5 + e·cCpW`. Transcript: zether.md §5's (bytes: ZAP-70), initiali
 so neither the recipient's `x` nor the auditor's `x_a` weakens binding (as `dA` in ZAP-40); the shared `zW` ties the
 credit's and the copy's value to the circuit's `w`, so the credit is worth exactly what left the note. `w ≤ v`, the
 value of what was once a Zether amount, so the recipient decrypts it as any incoming transfer. **Randomness:** `s`,
-`t_w` and every nonce are fresh per proof (ZAP-68). Nobody needs to rebuild them: the recipient opens the credit with its own key, the auditor with `x_a`. Size: 5 G1 + 5 scalars
+`t_w` and every nonce are fresh per proof (ZAP-68). **The recipient's key:** `Y_rcpt` is the key the recipient UA hashes
+(`UA = keccak256(TAG(zether-bls12381) ‖ Y_rcpt)`, CTR-UA-22; no rotation, CTR-UA-13), as the contract reads it by
+`keyOf(recipient)` (ZAP-62 (2)); P1's prover refuses another pair before it encrypts `w`, and the reference verifier
+refuses it (review Z-7). Nobody needs to rebuild them: the recipient opens the credit with its own key, the auditor with `x_a`. Size: 5 G1 + 5 scalars
 and the opening PoK, 1,024 B; the credit 5 G1, 640 B [estimate].
 
 ## 8. Setup (SPECIFIED)
