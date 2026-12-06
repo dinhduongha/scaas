@@ -125,7 +125,7 @@ abstract contract PqChatTreeWorld is PqChatBase {
     string internal constant TREE_SECRETS = "../vectors/pqchat/tree-secrets";
 
     function _open() internal {
-        string memory j = _treeSecrets();
+        string memory j = _treeSecrets(TREE_SECRETS);
         uint256 at;
         assembly ("memory-safe") {
             at := j
@@ -136,8 +136,8 @@ abstract contract PqChatTreeWorld is PqChatBase {
     /// fixtures.json with its `scenarios`, the files in number order: a file whose name is not its number and its row's
     /// slug (a gap, a duplicate number, a renamed row) is refused, as by every reader of the directory
     /// (clients/clientkeys/scripts/tree-secrets-files.mjs, the writer's).
-    function _treeSecrets() internal returns (string memory) {
-        VmSafe.DirEntry[] memory e = vm.readDir(string.concat(TREE_SECRETS, "/scenarios"));
+    function _treeSecrets(string memory dir) internal returns (string memory) {
+        VmSafe.DirEntry[] memory e = vm.readDir(string.concat(dir, "/scenarios"));
         bytes[] memory rows = new bytes[](e.length);
         uint256 total;
         for (uint256 k; k < e.length; ++k) {
@@ -153,7 +153,7 @@ abstract contract PqChatTreeWorld is PqChatBase {
             total += rows[i].length + 1;
         }
         // fixtures.json ends in "}\n": the scenarios go in before its closing brace
-        bytes memory fx = bytes(vm.readFile(string.concat(TREE_SECRETS, "/fixtures.json")));
+        bytes memory fx = bytes(vm.readFile(string.concat(dir, "/fixtures.json")));
         bytes memory head = bytes(',"scenarios":[');
         bytes memory out = new bytes(fx.length - 2 + head.length + total + 1);
         uint256 at = _put(out, 0, fx, fx.length - 2);
@@ -927,6 +927,36 @@ contract PqChatTreeScenarioTest is PqChatTreeWorld {
     /// this constant moves. The merge with branch `review-fix4-client` (its nested-msig world 22) moved it 22 -> 23; the
     /// path-less delta's eight worlds (23 to 30) 23 -> 31; the faults world's control (26, aef1b9647) 31 -> 32.
     uint256 internal constant WORLDS = 32;
+
+    function treeSecretsAt(string memory dir) external returns (string memory) {
+        return _treeSecrets(dir);
+    }
+
+    /// ARCH-POS-41: the forge reader refuses a gap, a duplicate number and a renamed row, one change at a time after the
+    /// control (a directory laid out under cache/test-fixtures).
+    function test_treeSecrets_layoutRefusals() public {
+        string memory d = "cache/test-fixtures/tree-secrets-layout";
+        _lay(d, "00-a.json", "a", "01-b.json", "b");
+        assertEq(vm.parseJsonString(this.treeSecretsAt(d), ".scenarios[1].name"), "b", "the control");
+        _lay(d, "00-a.json", "a", "02-b.json", "b");
+        vm.expectRevert(bytes("tree-secrets/scenarios: a gap or a duplicate number"));
+        this.treeSecretsAt(d);
+        _lay(d, "00-a.json", "a", "00-b.json", "b");
+        vm.expectRevert(bytes("tree-secrets/scenarios: a gap or a duplicate number"));
+        this.treeSecretsAt(d);
+        _lay(d, "00-a.json", "a", "01-b.json", "c");
+        vm.expectRevert(bytes("tree-secrets/scenarios: a file not its row's"));
+        this.treeSecretsAt(d);
+        vm.removeDir(d, true);
+    }
+
+    function _lay(string memory d, string memory f0, string memory n0, string memory f1, string memory n1) private {
+        if (vm.exists(d)) vm.removeDir(d, true);
+        vm.createDir(string.concat(d, "/scenarios"), true);
+        vm.writeFile(string.concat(d, "/fixtures.json"), '{"x": 1}\n');
+        vm.writeFile(string.concat(d, "/scenarios/", f0), string.concat('{"name": "', n0, '"}'));
+        vm.writeFile(string.concat(d, "/scenarios/", f1), string.concat('{"name": "', n1, '"}'));
+    }
 
     function test_scenario_worldCount() public {
         _open();

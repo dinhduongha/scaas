@@ -37,3 +37,4 @@ cargo test --features app-core,vectors --test tree (ua-rs) | tree-secrets commit
 cargo test --features vectors --test tree_scenarios (pqchat-core) | tree-secrets commit | 0 | 34 passed
 cargo test --lib tree_set (scaas-node) | tree-secrets commit | 0 | 9 passed
 forge test test/pqchat/PqChatTree*.t.sol | tree-secrets commit | 0 | 12 suites, 162 passed, 2 skipped
+forge test_treeSecrets_layoutRefusals + worldCount + pathlessNames | tree-secrets forge-refusals commit | 0 | 3 passed

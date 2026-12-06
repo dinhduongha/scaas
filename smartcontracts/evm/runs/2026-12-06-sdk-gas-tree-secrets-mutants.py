@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 """Mutants of the tree secrets' split (ARCH-POS-41, smartcontracts/vectors/pqchat/tree-secrets/): each reader dropping its
-last file or taking the files out of number order, the JS reader's name check and the writer's slug check skipped.
+last file, the Rust reader's sort, the JS and forge readers' number and name checks and the writer's slug check skipped.
 python3 smartcontracts/evm/runs/2026-12-06-sdk-gas-tree-secrets-mutants.py check | run (`CAPPED`: another capped
 script, e.g. the main checkout's pinned one)"""
 
@@ -26,17 +26,17 @@ RS_T = (
 )
 SOL_T = (
     "cd smartcontracts/evm && ${CAPPED:-../../scripts/capped} forge test --match-path test/pqchat/PqChatTreeCommit.t.sol"
-    " --match-test 'test_scenario_(worldCount|pathlessNames)'"
+    " --match-test 'test_(treeSecrets_layoutRefusals|scenario_worldCount|scenario_pathlessNames)'"
 )
 MUTANTS = [
     (
         "js-drops-last",
         [(JS, "readdirSync(join(dir, part)).sort();", "readdirSync(join(dir, part)).sort().slice(0, -1);")],
         JS_T,
-        "treekem.test.js",
+        "every file read once",
     ),
-    ("js-name-check-skipped", [(JS, "if (f !== want) throw", "if (false) throw")], JS_T, "treekem.test.js"),
-    ("js-slug-twice-allowed", [(JS, "if (!s || seen.has(s)) throw", "if (!s) throw")], JS_T, "treekem.test.js"),
+    ("js-name-check-skipped", [(JS, "if (f !== want) throw", "if (false) throw")], JS_T, "are refused"),
+    ("js-slug-twice-allowed", [(JS, "if (!s || seen.has(s)) throw", "if (!s) throw")], JS_T, "are refused"),
     (
         "rs-drops-last",
         [
@@ -52,15 +52,33 @@ MUTANTS = [
     ("rs-sort-skipped", [(RS, "        n.sort();", "        n.dedup();")], RS_T, "tree_secrets_layout"),
     (
         "sol-drops-last",
-        [(SOL, "for (uint256 k; k < e.length; ++k) {", "for (uint256 k; k + 1 < e.length; ++k) {")],
+        [
+            (
+                SOL,
+                '.readDir(string.concat(dir, "/scenarios"));',
+                '.readDir(string.concat(dir, "/scenarios"));\n        assembly ("memory-safe") {\n            mstore(e, sub(mload(e), 1))\n        }',
+            )
+        ],
         SOL_T,
         "test_scenario_worldCount",
     ),
     (
-        "sol-number-order-skipped",
-        [(SOL, "uint256 i = (uint8(f[0]) - 48) * 10 + uint8(f[1]) - 48;", "uint256 i = k;")],
+        "sol-number-check-skipped",
+        [(SOL, "require(i < e.length && rows[i].length == 0,", "require(i < e.length,")],
         SOL_T,
-        "test_scenario_pathlessNames",
+        "test_treeSecrets_layoutRefusals",
+    ),
+    (
+        "sol-name-check-skipped",
+        [
+            (
+                SOL,
+                "require(keccak256(f) == keccak256(bytes(want)),",
+                "require(true || keccak256(f) == keccak256(bytes(want)),",
+            )
+        ],
+        SOL_T,
+        "test_treeSecrets_layoutRefusals",
     ),
 ]
 
