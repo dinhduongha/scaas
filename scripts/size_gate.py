@@ -302,9 +302,9 @@ if __name__ == "__main__":
             assert union(old, b)[0] == []
             dump({"_forms": {"L": "library"}, "L": 8}, os.path.join(b, "a.json"))
             assert union(old, b)[0] == ["L: 9 -> 8"], union(old, b)[0]
-            # review X-2: one flat rule for every reader (this gate, script/SizeBaseline.sol, script/pqz/e2e.py): a
-            # nested source directory's file is named with `/` -> `-` (src/a/n -> a-n.json); a directory in the
-            # baseline is refused, its rows read by no reader
+            # review X-2: the baseline is flat: a nested source directory's file is named with `/` -> `-` (src/a/n ->
+            # a-n.json), the name the gate checks a row against; a directory in the baseline is refused by the one
+            # checked loader (e2e.py reads through it; the forge reader looks rows up across the top-level files)
             os.makedirs(os.path.join(root, "src", "a", "n"))
             open(os.path.join(root, "src", "a", "n", "N.sol"), "w").close()
             os.makedirs(os.path.join(root, "out", "N.sol"))

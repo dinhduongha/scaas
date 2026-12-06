@@ -72,7 +72,7 @@ def run(task, mutants, only=None, prefix="2026-11-21-avax-dot-arweave"):
                     p = G.run(cmd, limit, shell=True, cwd=ROOT, capture_output=True, text=True)
                     text = p.stdout + p.stderr
                     lg.write(f"\n## {name}\n$ {cmd}\nrc={p.returncode} in {p.seconds:.0f} s\n{text[-6000:]}\n")
-                    if not p.timeout and G.ran_nothing(text):
+                    if not p.timeout and p.returncode == 0 and G.ran_nothing(text):
                         print(f"[mutants] {task}: FAIL {name}: its run ran no test, nothing written: {cmd}")
                         return 2
                     if p.timeout:

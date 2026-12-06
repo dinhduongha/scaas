@@ -48,7 +48,8 @@ UARS = (
 # reads it
 PROFILE = ["clients/scaas-profile/"]
 JOBS = {
-    "contract-evm": ["smartcontracts/evm/"]
+    # clients/clientkeys: the default-set cell's e2e.py --self-test builds its messages through it (follow-up FF-2)
+    "contract-evm": ["smartcontracts/evm/", "clients/clientkeys/"]
     + SC
     + ["pqz-core/params/", "pqz-core/nethermind/chain/", "scripts/size_gate.py", "scripts/evm_libs.sh"]
     + VENDOR,
@@ -446,6 +447,9 @@ if __name__ == "__main__":
     # ARCH-POS-41 (review V-1 / X-3): the reference table's generator check reads the pins' rule table and the pins
     for p in ("smartcontracts/evm/test/vectors/sdk_gas_map.json", "smartcontracts/evm/test/vectors/sdk_gas/Token.json"):
         assert needed([p])["scaas-sdk"], p
+    # follow-up FF-2: contract-evm's e2e.py --self-test builds its messages through clients/clientkeys
+    assert needed(["clients/clientkeys/src/ua.js"])["contract-evm"], "clients/clientkeys/src/ua.js"
+    assert needed(["clients/clientkeys/package-lock.json"])["contract-evm"], "clients/clientkeys/package-lock.json"
     # follow-up FC-2: and the two forge files whose `_row(...)` pins generate.py reads (inputs.json)
     for p in ("smartcontracts/evm/test/pqchat/PqChatGas.t.sol", "smartcontracts/evm/test/ua/UAVerifyOnlyGas.t.sol"):
         assert needed([p])["scaas-sdk"], p

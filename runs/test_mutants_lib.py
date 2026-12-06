@@ -116,6 +116,18 @@ class NoTestRan(unittest.TestCase):
         self.assertEqual(self.record.read_text(), "the previous record\n")
         self.assertEqual((self.tmp / "n.txt").read_text(), "1\n", "the mutated file restored")
 
+    def test_red_mutant_with_zero_counts_is_a_kill(self):
+        # follow-up FF-1: a filtered multi-binary cargo run whose target binary aborts leaves only the other binaries'
+        # `0 passed` lines; red, it goes to the kill rule, never refused as a run of no test
+        cmd = (
+            'if [ "$(cat n.txt)" = 0 ]; then printf \'test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured;'
+            " 5 filtered out\\nerror: test failed, to rerun pass `--lib`\\n'; exit 101;"
+            " else printf 'test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 5 filtered out\\n'; fi"
+        )
+        rc = self.lib.run("t", [("m", [("n.txt", "1", "0")], cmd)], None, "p")
+        self.assertEqual(rc, 0, "a red mutant run is a kill")
+        self.assertIn("m | killed", self.record.read_text())
+
     def test_positive_control_a_mutant_that_runs_survives(self):
         cmd = "printf 'ℹ tests %s\\n' \"$(cat n.txt)\""
         rc = self.lib.run("t", [("m", [("n.txt", "1", "2")], cmd)], None, "p")

@@ -233,7 +233,11 @@ _NONE = ("no tests match the provided pattern", "no tests found in project", "no
 
 def ran_nothing(text):
     """Whether a run ran no test (follow-up of the sdk-gas-split review): every count a runner printed is 0, or a runner
-    said none ran and no count is above 0. Such a run proves nothing, baseline or mutant: the runners refuse it (rc 2)."""
+    said none ran and no count is above 0. Such a run proves nothing: the runners refuse it (rc 2) for the baseline and
+    for a green mutant run; a red mutant run goes to the kill rule (a binary that aborts leaves only the other binaries'
+    `0 passed` lines, FF-1). Limits: the output is read as one run, so in a compound command (`a && b`) one count above 0
+    hides another runner's none; words without a count (go's `[no tests to run]` beside packages that ran, a script that
+    prints "no tests ran") read as none, which refuses (fail closed)."""
     counts = [sum(map(int, m)) if isinstance(m, tuple) else int(m) for r in _COUNTS for m in re.findall(r, text, re.M)]
     low = text.lower()
     return (bool(counts) and not any(counts)) or (not any(counts) and any(n in low for n in _NONE))

@@ -237,8 +237,8 @@ def run(task, mutants, only=None):
                     f"\n## {name}\n$ {cmd}\nrc={p.returncode} in {p.seconds:.0f} s"
                     f"{f' (timeout {p.timeout} s)' if p.timeout else ''}\n{text[-6000:]}\n"
                 )
-                if not p.timeout and ran_nothing(text):
-                    # as the baseline: a mutant's run of no test proves nothing (follow-up of the sdk-gas-split review)
+                if not p.timeout and p.returncode == 0 and ran_nothing(text):
+                    # as the baseline: a green mutant run of no test proves nothing; a red one goes to the kill rule (FF-1)
                     print(f"[mutants] {task}: FAIL {name}: its run ran no test, nothing written: {cmd}")
                     return 2
                 by = failure_line(text, expect)

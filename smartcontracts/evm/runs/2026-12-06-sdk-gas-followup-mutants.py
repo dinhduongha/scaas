@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 """Mutants of the gas-split follow-up (the sdk-gas-split fix check's FC-1..FC-3; the runners' refusal of a run of no
-test), one per item. python3 smartcontracts/evm/runs/2026-12-06-sdk-gas-followup-mutants.py check | run (`CAPPED`:
+test; the follow-up fix check's FF-1..FF-3), one per item. python3 smartcontracts/evm/runs/2026-12-06-sdk-gas-followup-mutants.py check | run (`CAPPED`:
 another capped script, e.g. the main checkout's pinned one)"""
 
 import sys
@@ -23,21 +23,11 @@ GUARD = "scripts/mutant_guard.py"
 
 SIZE_T = "python3 -I scripts/size_gate.py --self-test"
 CI_T = "python3 -I .github/ci_changes.py --self-test"
-# FC-3: the contract-evm step `e2e.py --self-test (offline)` as ci.yml writes it, its run lines run in smartcontracts/evm;
-# e2e's `FAIL  <row>` shown as `FAIL: <row>`
-STEP = (
-    "import re,sys; s=open('../../.github/workflows/ci.yml').read();"
-    " b=s.split('- name: e2e.py --self-test (offline)',1)[1].split('run: |',1)[1];"
-    " import itertools; print('\\n'.join(l.strip() for l in itertools.takewhile("
-    " lambda l: l.startswith(' ' * 10), b.splitlines()[1:])))"
-)
-# npm, the step's heavy command, through scripts/capped (`CAPPED` or the worktree's) as every heavy run here
-FC3_T = (
-    'cd smartcontracts/evm && C="${CAPPED:-$(cd ../.. && pwd)/scripts/capped}"; export C;'
-    f' out=$(sh -e -c "npm() {{ \\"\\$C\\" npm \\"\\$@\\"; }}; $(python3 -I -c "{STEP}")" 2>&1); rc=$?;'
-    " printf '%s\\n' \"$out\" | sed 's/^FAIL  /FAIL: /'; exit $rc"
-)
+# FC-3: the contract-evm step `e2e.py --self-test (offline)` as ci.yml writes it (the helper beside this runner)
+FC3_T = "bash smartcontracts/evm/runs/2026-12-06-sdk-gas-followup-fc3.sh"
 LIB_T = "python3 -I runs/test_mutants_lib.py"
+SLIB = "clients/scaas-sdk/runs/mutants_lib.py"
+SLIB_T = "python3 -I clients/scaas-sdk/runs/test_mutants_lib.py"
 MUTANTS = [
     (
         "fc1-non-json-allowed",
@@ -65,7 +55,13 @@ MUTANTS = [
     ),
     (
         "mlib-mutant-zero-allowed",
-        [(LIB, "                    if not p.timeout and G.ran_nothing(text):", "                    if False:")],
+        [
+            (
+                LIB,
+                "                    if not p.timeout and p.returncode == 0 and G.ran_nothing(text):",
+                "                    if False:",
+            )
+        ],
         LIB_T,
         "test_mutant_of_no_test_refused",
     ),
@@ -74,6 +70,48 @@ MUTANTS = [
         [(GUARD, '    r"^ℹ tests (\\d+)",', '    r"^ℹ testsX (\\d+)",')],
         LIB_T,
         "test_counts_of_each_runner",
+    ),
+    (
+        "ff1-red-mutant-refused",
+        [
+            (
+                LIB,
+                "if not p.timeout and p.returncode == 0 and G.ran_nothing(text):",
+                "if not p.timeout and G.ran_nothing(text):",
+            )
+        ],
+        LIB_T,
+        "test_red_mutant_with_zero_counts_is_a_kill",
+    ),
+    (
+        "ff1-sdk-red-mutant-refused",
+        [
+            (
+                SLIB,
+                "if not p.timeout and p.returncode == 0 and ran_nothing(text):",
+                "if not p.timeout and ran_nothing(text):",
+            )
+        ],
+        SLIB_T,
+        "FF-1",
+    ),
+    (
+        "ff2-clientkeys-prefix-dropped",
+        [
+            (
+                CI,
+                '"contract-evm": ["smartcontracts/evm/", "clients/clientkeys/"]',
+                '"contract-evm": ["smartcontracts/evm/"]',
+            )
+        ],
+        CI_T,
+        "clients/clientkeys/src/ua.js",
+    ),
+    (
+        "ff3-sdk-mutant-zero-allowed",
+        [(SLIB, "if not p.timeout and p.returncode == 0 and ran_nothing(text):", "if False:")],
+        SLIB_T,
+        "a green mutant run of no test",
     ),
 ]
 
