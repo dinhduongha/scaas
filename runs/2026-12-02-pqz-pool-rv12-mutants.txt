@@ -1,0 +1,6 @@
+# rv12 mutants at commit 267043163 (name | outcome | test)
+rv12-rust-typed-optional | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ${CAPPED:-scripts/capped} cargo test --manifest-path pqz-core/ffi/Cargo.toml --release --offline -j2 --no-default-features --features pqzl-rust,set-n2304-kmax4096,prove,test-hooks --test pool_vectors
+rv12-js-sets-found | killed | node --test test/pqz-pool.test.js
+rv12-js-notes-optional | killed | node --test test/pqz-pool.test.js
+rv12-kat-coverage-unread | killed | python3 -I smartcontracts/vectors/pqz/pqz_kat.py --check --pool n2304-kmax4096
+4 mutants, 4 killed, 0 survived (0 killed elsewhere), 0 not loaded
