@@ -896,7 +896,8 @@ TASKS["R1"] = [
     r1("z12-length-unchecked", [(f"{POOL}/src/setup.rs", "    if p.compressed_size() != b.len() {", "    if false {")],
        "setup", "malformed_strings_refused", "a point with a trailing byte read"),
     r1("z25-bases-unchecked",
-       [(f"{POOL}/src/plonk/cp.rs", "    if g.len() < n + 2 || j as usize >= n || !n.is_power_of_two() {", "    if false {")],
+       [(f"{POOL}/src/plonk/cp.rs", "    if n.checked_add(2).is_none_or(|m| g.len() < m) || j as usize >= n || !n.is_power_of_two() {",
+         "    if false {")],
        "setup", "bases_checked", "index out of bounds"),
     # Z-4: no nonce log in a product build; witnesses print no secret
     ("z4-trace-logs",
