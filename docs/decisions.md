@@ -1072,8 +1072,8 @@ provider optional and off by default; ragequit always available). PQZ and Zether
 
 Shared by both pools:
 - **Hidden amounts from the start.** The first spec carries hidden-amount deposits from the confidential balance (PQZ
-  grade (a): op 1 to the pool sink, then `R_NOTE_IN`; Zether Z-a: transfer to the NUMS sink, LegoGroth16 and a Σ link),
-  not public denominations first.
+  grade (a): op 1 to the pool sink, then `R_NOTE_IN`; Zether Z-a: transfer to the NUMS sink, LegoGroth16 and a Σ link;
+  the deposit proof is CP-PLONK only since the Change of 2026-12-06 below), not public denominations first.
 - **Public-amount deposits are an option, off by default**: fixed denominations only, a list set at token creation; no
   variable public amounts.
 - **Withdraw authority is the zero-knowledge proof of `nk` alone**, with no UA signature, as a token property fixed at
@@ -1146,7 +1146,8 @@ trust in its verifier) turns out unacceptable to an issuer and needs a token-pro
   ceremony (the measured withdraw is a 2^13 domain, 8,195 G1 powers; with an association set a 2^14 domain).
 - **Zether hidden-amount deposit (Z-a):** both proof systems, chosen at token creation: (1) a commit-and-prove PLONK /
   KZG on the same reference string, the default; (2) LegoGroth16, which needs a circuit-specific phase-2 ceremony of its
-  own over a phase 1 large enough for it. The Σ link to the Zether ciphertext is the same for both.
+  own over a phase 1 large enough for it. The Σ link to the Zether ciphertext is the same for both. **Replaced
+  2026-12-06:** CP-PLONK only (the Change of that day below).
 - **PQZ pool hash:** both external-matrix variants, chosen at token creation: the Cauchy MDS matrix in the full rounds,
   and Poseidon2's own matrix with full rounds added to cover the skipped-round attack (ePrint 2026/306). Each needs its
   cryptanalysis review before a spec; the Cauchy MDS variant is the default.
@@ -2015,9 +2016,11 @@ the L0 review loop after this round):
 
 **Source.** The O4 Change of 2026-12-02 above: owner answers to the watch-only note's §9 ([research/2026-12-02-pool-watch-only.md](research/2026-12-02-pool-watch-only.md)), its option O4 and questions Q2–Q7 as proposed.
 
-<a id="ARCH-POS-32"></a>
-Change (owner 2026-12-06; owner: yes; status: SPECIFIED): the Zether pool's PLONK / KZG reference string is the EIP-4844 KZG ceremony's 2^15 sub-transcript **as published, with no contribution of ours** (ZAP-41): soundness rests on its 141,416 contributions, one honest participant sufficing; the release pins that transcript's sha256 and generates its keys from it, so no offline operators are needed for this string. A later release may add a contribution, which gives new keys and a new release version, never a change to a token. The LegoGroth16 option (ZAP-43) is unchanged and waits for the L0 plan's Task 16 finding.
+Change (owner 2026-12-06; owner: yes; status: SPECIFIED): the Zether pool's PLONK / KZG reference string is the EIP-4844 KZG ceremony's 2^15 sub-transcript **as published, with no contribution of ours** (ZAP-41): soundness rests on its 141,416 contributions, one honest participant sufficing; the release pins that transcript's sha256 and generates its keys from it, so no offline operators are needed for this string. A later release may add a contribution, which gives new keys and a new release version, never a change to a token. The LegoGroth16 option (ZAP-43) is unchanged and waits for the L0 plan's Task 16 finding (closed by the next Change: CP-PLONK only).
 
+Change (owner 2026-12-06; owner: yes; status: SPECIFIED in ZAP-1, ZAP-9 and ZAP-43): the deposit proof system of the Zether anonymity pool is **CP-PLONK only** (circuit 18, on ZAP-41's reference string). LegoGroth16 (circuit 19) and the `depositProofSystem` field of `ZetherPoolConfig` are dropped; nothing was deployed, so no token carries either. Reasons: LegoGroth16 needs a per-circuit phase 2 over `δ` and `η` that no existing tool runs; its crate (`legogroth16` 0.18.0) rests on arkworks 0.4, a further major beside the pool's 0.5 and `zether-prover`'s 0.6; no audit of it was found; and the hidden-amount withdraw needs CP-PLONK in any case. The pool now has **19 keys** (16 withdraw, 2 ragequit, 1 deposit; `POOL_KEY_DIGESTS` over `circuitId` 0–18). A later release may reopen LegoGroth16 with measured gas. Source: the owner's answer to the Zether anonymity research note's §11.6 (the L0 plan's Task 16).
+
+<a id="ARCH-POS-32"></a>
 ### ARCH-POS-32 — A round's end-of-round full matrix runs on CI by manual dispatch; the machine runs only what CI lacks
 - old: — · status: current · owner: yes · date: 2026-11-29 · normative: decisions.md#ARCH-POS-32 · superseded-by: —
 

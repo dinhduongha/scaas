@@ -51,7 +51,7 @@ calls 109–291) is already in the tasks below. Three later changes touch these 
 | 13 verifier fixtures, strict entry | no | valid | ZAP-36, ZAP-73 | built as written |
 | 14 setup, keys | no | valid | ZAP-41, ZAP-42, ZAP-9 | built as written |
 | 15 vectors, CI | no | valid | ZAP-79 | built as written |
-| 16 LegoGroth16 finding | no | valid | ZAP-43 | written as planned |
+| 16 LegoGroth16 finding | no | closed | ZAP-43 | finding written (research note §11.6); closed by the owner's ruling of 2026-12-06, CP-PLONK only |
 | 17 owner and operator steps | — | valid | ZAP-34, ZAP-41, ZAP-42 | the owner's |
 
 **The rework is seven tasks**, 2R, 3R, 4R, 6R, 7R, 8R, 9R, in [Rework tasks](#rework-tasks),
@@ -247,7 +247,6 @@ owner's condition for starting them, core-l0 in `dev`, is met (the Reconciliatio
 | `clients/zether-prover/pool/src/{setup,keys}.rs`, `src/bin/zether-pool-setup.rs`, `scripts/fetch-eip4844-transcript.sh` | update checks, contribution, key generator, digests | 14 |
 | `clients/zether-prover/pool/src/bin/zether-pool-vectors.rs`, `smartcontracts/vectors/zether-pool/` | ZAP-79's rows of this layer, `--check` | 15 |
 | `scripts/deps_exceptions.toml`, `.github/workflows/ci.yml`, `.github/ci_changes.py` | the exception's path, the CI steps | 1, 15 |
-| `docs/research/2026-11-28-zether-anonymity.md` (one new section) | the LegoGroth16 finding for the owner | 16 |
 
 ## Controller calls (the owner may override each)
 
@@ -298,8 +297,7 @@ owner's condition for starting them, core-l0 in `dev`, is met (the Reconciliatio
    (Codex W-11, controller call 200 of the PQZ anonymity spec's §17); our contribution (two operators, offline), the ZAP-42 (1)
    verification of the whole EIP-4844 chain and the release keys from `POOL_TRANSCRIPT_SHA256` are owner / operator
    steps (Task 17).
-9. **LegoGroth16 (circuit 19) is not built in this plan**: ZAP-43 has the owner see its phase-2 cost and the second
-   arkworks major before the option is built; Task 16 writes that finding. The deposit is CP-PLONK (circuit 18).
+9. **The deposit is CP-PLONK (circuit 18) only** (owner 2026-12-06, ARCH-POS-31's Change; ZAP-43).
 10. **The committed-value rows `j_k`** are the rows of the committing gates the builder places last in each circuit,
     fixed by the circuit, never by the transcript, and pinned with the key (ZAP-38).
 11. (T1, at build) **The pool's `ark-*` exception is a second row** of `scripts/deps_exceptions.toml` (`path` is one prefix
@@ -710,8 +708,9 @@ ZAP-36's fixtures only: ZAP-37 has no Rust fixture, its tests are L2's (controll
 
 **Files:** Modify `docs/research/2026-11-28-zether-anonymity.md` (one new section, research banner kept)
 
-- [ ] **Step 1:** From the LegoSNARK paper's `ccGroth16` setup and the candidate crate's key structure (`legogroth16` 0.18.0, arkworks 0.4), write which trapdoors phase 2 must contribute to (`δ`, and `γ` or `η` where the key needs them secret), whether stock phase-2 tools produce the key, each step's verification, the phase-1 terms (Zcash Powers of Tau, 2^21, `ατ^i`, `βτ^i`), and the cost of a second arkworks major (a second ARCH-POS-30 exception) or of a crate on 0.5. Tag every figure.
-- [ ] **Step 2:** End the section with the question for the owner: build circuit 19 at that cost, or keep CP-PLONK alone. Run `python3 scripts/docs_check.py check`. Commit `zether-pool L0 T16: LegoGroth16 phase-2 finding for the owner`.
+- [x] **Step 1:** the finding written as the research note's §11.6.
+- [x] **Step 2:** closed by the owner's ruling of 2026-12-06: CP-PLONK only, nothing built
+  ([ARCH-POS-31](../../decisions.md#ARCH-POS-31)'s Change; ZAP-43).
 
 ### Task 17: Owner and operator steps — **no agent runs timing or the ceremony**
 

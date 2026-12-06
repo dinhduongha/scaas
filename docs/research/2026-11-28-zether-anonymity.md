@@ -597,3 +597,5 @@ universal string already ruled (§11.4, ARCH-POS-31) and no per-circuit ceremony
 
 **Question for the owner:** build circuit 19 (LegoGroth16) at that cost, or keep CP-PLONK (circuit 18) as the only
 deposit proof system?
+
+Ruled 2026-12-06: CP-PLONK only ([ARCH-POS-31](../decisions.md#ARCH-POS-31) Change).

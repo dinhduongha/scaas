@@ -282,16 +282,14 @@ token, the note by its public position and the payout, and the facade derives th
 and public outputs, never a secret ([CLI-UAL-20](../../clients/ua-libraries.md#CLI-UAL-20) … CLI-UAL-26 for every new
 decrypting call). **Proving keys** (review U-7): the PLONK keys come from the release's pinned transcript (≈ 1.6 MB),
 which reaches the I/O-free library ([CLI-UAL-27](../../clients/ua-libraries.md#CLI-UAL-27)) as a byte input the caller
-supplies; the facade checks its sha256 against `POOL_TRANSCRIPT_SHA256` (ZAP-9) before use and refuses otherwise.
-LegoGroth16 (circuit 19) is not built (the L0 plan's call 9): the facade refuses to prove it, and the pin of its
-proving key (`LEGO_PHASE1_SHA256`, `LEGO_PHASE2_SHA256`, ZAP-9) is PLANNED with that option. **Arkworks majors**
+supplies; the facade checks its sha256 against `POOL_TRANSCRIPT_SHA256` (ZAP-9) before use and refuses otherwise. **Arkworks majors**
 ([ARCH-POS-30](../../decisions.md#ARCH-POS-30); review U-8): the `zether` feature carries two, `zether-prover` on
 arkworks 0.6 and the pool crate `zether-pool` on 0.5, held there by `jf-plonk` 0.8.0 (git tag `jf-plonk-v0.8.0`, commit
 `b33995b6`; settled 2026-12-02 by `cargo tree` on a scratch crate: every `ark-*` it pulls resolves to 0.5.x, its
 workspace manifest requiring `0.5` for each, no 0.4 and no 0.6), under the ARCH-POS-30 exception for `ark-*` 0.5 in
 `scripts/deps_exceptions.toml` with its `path` extended to the pool crate (the L0 plan's call 1: ends with a Jellyfish
 release on arkworks 0.6, review 2027-02-28). The two crates exchange bytes only, so no arkworks type crosses between
-them or into the facade's key types (CLI-UAL-24); a LegoGroth16 crate on arkworks 0.4 would be a third major (ZAP-43).
+them or into the facade's key types (CLI-UAL-24).
 
 **The reading calls** (review U-3), each over a named location and raw words (CLI-UAL-21), each returning public
 outputs only: **`poolScan`** (ZAP-56's scan: the decapsulation with each own family-1 version, the open, the leaf
@@ -380,7 +378,7 @@ signatures in `requirePortable`'s form; a quorum needing an ERC-1271 member (`No
 byte short and one long). **Tests** (review U-13): each guard of this layer has a negative that can fail, beside its
 positive control, and a killed mutant run through `scripts/mutant_guard.py`: the issuance check (ZAP-53's two-member
 vector), the custody attestation check (ZAP-53's vector), the display check (a shown term that differs from the
-struct, ZAP-75, the cooperative ragequit's row included), the proving-key digest (a transcript one byte off refused; a circuit-19 request refused),
+struct, ZAP-75, the cooperative ragequit's row included), the proving-key digest (a transcript one byte off refused; a `circuitId` above 18 refused),
 the wire forms' length checks, `zetherPoolLinkRead`'s copy check (a nonzero payout without the copy returned
 `absent`, a genuine zero payout with it returned as 0; Codex T-9) and its epoch check (in `no_oracle.rs`'s form: a link and a
 credit of another `keyEpoch` refused with the key unused; the landed records read as the positive control), the tree
