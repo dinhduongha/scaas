@@ -88,3 +88,29 @@ fn check_refuses_unexpected_input() {
     );
     std::fs::remove_dir_all(&t).unwrap();
 }
+
+/// Review Z-26 (Fable X-4): `kat::ragequit17` (what the wasm32 smoke runs) gives `keys.json` row 17's digest and
+/// `proofs.json`'s circuit 17 proof natively; the smoke checks the same two rows on wasm32.
+#[test]
+fn ragequit17_kat_is_the_rows() {
+    let read = |n: &str| -> serde_json::Value {
+        serde_json::from_str(&std::fs::read_to_string(dir().join(n)).unwrap()).unwrap()
+    };
+    let (digest, proof) = zether_pool::kat::ragequit17().unwrap();
+    let keys = read("keys.json");
+    let k = keys["rows"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|r| r["circuitId"] == 17)
+        .unwrap();
+    assert_eq!(k["digest"], format!("0x{}", hex::encode(digest)));
+    let proofs = read("proofs.json");
+    let p = proofs["rows"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|r| r["circuitId"] == 17)
+        .unwrap();
+    assert_eq!(p["proof"], format!("0x{}", hex::encode(proof)));
+}

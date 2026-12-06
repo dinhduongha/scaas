@@ -15,7 +15,7 @@ use sha2::{Digest, Sha256};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use zether_pool::circuit::deposit::{self, DepositPublic, DepositWit};
-use zether_pool::circuit::ragequit::{self, RagequitPublic, RagequitWit};
+use zether_pool::circuit::ragequit;
 use zether_pool::circuit::withdraw::{self, Variant, WithdrawWit};
 use zether_pool::forged::{self, Alias};
 use zether_pool::keys::{self, KeyRow};
@@ -32,7 +32,7 @@ use zether_pool::sigma::{
 use zether_pool::strict::{self, Check};
 use zether_pool::tree::Tree;
 
-const SRS_SEED: u64 = 1;
+use zether_pool::kat::{ragequit_case, SRS_SEED};
 const SRS: &str = "test-insecure";
 
 fn hx(b: &[u8]) -> String {
@@ -390,36 +390,6 @@ fn dstmt(v: u64) -> DepositStmt {
         depositor: [0x33; 32],
         entry_ref: [0x44; 32],
     }
-}
-
-fn ragequit_case(creator: bool) -> (RagequitPublic, RagequitWit) {
-    let (ask, nk, d, rho, label) = (f(0xa5c), f(0x5eed), f(0xd1), f(7), f(0x1abe1));
-    let a = note::owner(note::ivk(note::ak(ask), nk), d);
-    let pool = f(0x9001);
-    let nf = if creator {
-        note::nf_creator(rho, 2, pool)
-    } else {
-        note::nf_lineage(nk, 2, pool)
-    };
-    (
-        RagequitPublic {
-            leaf: note::leaf(V, label, note::pair_right(false, a, rho)),
-            index: f(2),
-            label,
-            v: f(V),
-            nf,
-            pool_id: pool,
-            ctx: f(0xc0_7e47),
-        },
-        RagequitWit {
-            ask,
-            nk,
-            d,
-            rho,
-            a,
-            passed: false,
-        },
-    )
 }
 
 // ---- the JSON of the calls' outputs ----

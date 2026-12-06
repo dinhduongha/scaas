@@ -12,7 +12,7 @@ use super::{fr_bytes, Proof, VerifyingKey, NUM_WIRE_TYPES};
 use ark_bls12_381::{Bls12_381, Fr, G1Affine, G1Projective};
 use ark_ec::pairing::Pairing;
 use ark_ec::{CurveGroup, VariableBaseMSM};
-use ark_ff::{Field, One, PrimeField, Zero};
+use ark_ff::{Field, One, PrimeField};
 use ark_poly::{EvaluationDomain, Radix2EvaluationDomain};
 use jf_relation::constants::GATE_WIDTH;
 
@@ -155,7 +155,7 @@ pub(crate) fn verify(
     };
     let ch = challenges(vk, words, ccp, p);
     let vanish = domain.evaluate_vanishing_polynomial(ch.zeta);
-    if vanish.is_zero() {
+    if super::zeta_in_domain(vk.domain_size, ch.zeta) {
         return false;
     }
     let n = Fr::from(vk.domain_size as u64);

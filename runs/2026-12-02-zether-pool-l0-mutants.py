@@ -936,6 +936,10 @@ TASKS["R1"] = [
     ("c13-link-pok-ignored",
      [(SIG, "                &l.pok,\n            )?;", "                &l.pok,\n            )\n            .ok();")],
      f"{R_POOL} --test sigma each_role_checks_its_pok", "auditor link"),
+    # Z-32 (Codex A-19): one zeta-in-domain check for the prover and the verifier
+    ("a19-zeta-unchecked",
+     [(PM, "zeta.pow([n as u64]).is_one()", "false && zeta.pow([n as u64]).is_one()")],
+     R_POOL.replace(" --features test-hooks", "") + " --lib zeta_in_domain_exact", "not refused"),
     # Z-2: no bare PLONK verifier in a product build (the doc test plonk_verify_not_public, without test-hooks)
     ("z2-verify-public",
      [(PM, "#[cfg(feature = \"test-hooks\")]\npub fn verify(", "pub fn verify(")],

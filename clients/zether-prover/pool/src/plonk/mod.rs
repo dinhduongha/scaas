@@ -17,6 +17,9 @@
 //! - The quotient masking is upstream's, unchanged: `jf-plonk` 0.8.0 masks every piece (`prover::split_quotient`;
 //!   recorded by the build, ZAP-35).
 //! - The proof's byte form is ZAP-70's ([`Proof::to_bytes`]).
+//! - A challenge `ζ` in the evaluation domain (`ζ^n = 1`, probability `n / r`) is refused by the prover (no proof; the
+//!   caller retries with fresh randomness) and the verifier (`false`), one check ([`zeta_in_domain`]); upstream's
+//!   Lagrange routines take that case apart instead (review Z-32, Codex A-19).
 //! - The commit-and-prove column (`cp.rs`, ZAP-38; ours, not upstream's): the committed rows and their bases in the
 //!   keys, the columns in the gate identity, `cCp_k` before `β`, `π_k(ζ)` after the ten evaluations, the opening batch
 //!   under `v^10`, `v^11`.
@@ -269,6 +272,12 @@ pub fn prove(pk: &ProvingKey, c: &PlonkCircuit<Fr>) -> Result<Proof, PlonkError>
     Ok(prove_committed_os(pk, c, &[])?.0)
 }
 
+/// `ζ^n = 1`: `ζ` in the evaluation domain of size `n`, where `L_1(ζ)`'s denominator vanishes.
+pub(crate) fn zeta_in_domain(n: usize, zeta: Fr) -> bool {
+    use ark_ff::{Field, One};
+    zeta.pow([n as u64]).is_one()
+}
+
 /// Wipe a proved circuit's assignment (every wire value: the witness's secrets among them) and the committed values
 /// (review Z-4). The crate's entries call it after proving; a caller of [`prove`] owns its circuit and calls it.
 pub fn wipe(c: &mut PlonkCircuit<Fr>, committed: &mut [Committed]) {
@@ -442,4 +451,23 @@ pub fn split_quotient_for_test<R: ark_std::rand::CryptoRng + ark_std::rand::RngC
     rng: &mut R,
 ) -> Result<Vec<DensePolynomial<Fr>>, PlonkError> {
     prover::split_quotient(rng, quot, n, k)
+}
+
+#[cfg(test)]
+mod zeta_test {
+    use ark_bls12_381::Fr;
+    use ark_poly::{EvaluationDomain, Radix2EvaluationDomain};
+
+    /// Every element of the domain is refused, an element off it is not (review Z-32, Codex A-19).
+    #[test]
+    fn zeta_in_domain_exact() {
+        let w = Radix2EvaluationDomain::<Fr>::new(1024).unwrap().group_gen;
+        for i in [0u64, 1, 3, 1023] {
+            assert!(
+                super::zeta_in_domain(1024, ark_ff::Field::pow(&w, [i])),
+                "ω^{i} not refused"
+            );
+        }
+        assert!(!super::zeta_in_domain(1024, Fr::from(2u64)), "2 refused");
+    }
 }

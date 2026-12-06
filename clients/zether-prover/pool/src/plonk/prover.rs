@@ -245,6 +245,10 @@ pub(crate) fn prove<R: CryptoRng + RngCore>(
         .collect();
     quot.iter().for_each(|q| t.g1(q));
     ch.zeta = t.challenge();
+    // ζ in the evaluation domain: `L_1(ζ)` divides by zero; refused here as the verifier refuses it (review Z-32)
+    if super::zeta_in_domain(n, ch.zeta) {
+        return Err(PlonkError::IndexError);
+    }
 
     // Round 4: the evaluations and the linearisation polynomial.
     let evals = prover.compute_evaluations(pk, &ch, &oracles);

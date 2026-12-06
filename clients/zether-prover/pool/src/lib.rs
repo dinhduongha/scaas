@@ -14,6 +14,8 @@
 pub mod circuit;
 #[cfg(feature = "test-hooks")]
 pub mod forged;
+#[cfg(feature = "test-hooks")]
+pub mod kat;
 pub mod keys;
 pub mod note;
 pub mod plonk;
@@ -32,6 +34,15 @@ pub fn version() -> &'static str {
 #[cfg(target_arch = "wasm32")]
 mod wasm {
     use wasm_bindgen::prelude::wasm_bindgen;
+
+    /// Test only (`test-hooks`; review Z-26): circuit 17's key digest and seeded proof made and verified on wasm32,
+    /// `[digest, proof]` as hex, for the smoke to compare with `keys.json` and `proofs.json` (`kat::ragequit17`).
+    #[cfg(feature = "test-hooks")]
+    #[wasm_bindgen(js_name = ragequit17)]
+    pub fn ragequit17_js() -> Result<Vec<String>, String> {
+        let (d, p) = crate::kat::ragequit17()?;
+        Ok(vec![hex::encode(d), hex::encode(p)])
+    }
 
     /// `version()` for the Node smoke (wasm-smoke.sh).
     #[wasm_bindgen(js_name = version)]
