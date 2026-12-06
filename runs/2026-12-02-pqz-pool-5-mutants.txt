@@ -1,4 +1,4 @@
-# 5 mutants at commit 6e6206bea (name | outcome | test)
+# 5 mutants at commit 3f687c58f (name | outcome | test)
 stmt-c1-ragequit | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G scripts/capped cargo test --manifest-path pqz-core/stmt/Cargo.toml --release --offline -j2 --features set-n2304-kmax4096 pool::
 stmt-letter-not-varying | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G scripts/capped cargo test --manifest-path pqz-core/stmt/Cargo.toml --release --offline -j2 --features set-n2304-kmax4096 pool::
 2 mutants, 2 killed, 0 survived (0 killed elsewhere), 0 not loaded
