@@ -91,6 +91,7 @@ fn check_refuses_unexpected_input() {
 
 /// Review CX2 X-1 (Codex round 2): every file `--check` reads is a regular file in the directory; a link at an
 /// allow-listed name, even one to the same bytes, is refused before it is read.
+#[cfg(unix)]
 #[test]
 fn check_refuses_a_link() {
     let t = Path::new(env!("CARGO_TARGET_TMPDIR")).join("vectors-link");
@@ -139,6 +140,13 @@ fn all_pool_numbers_are_js_safe() {
     for e in std::fs::read_dir(dir()).unwrap() {
         let p = e.unwrap().path();
         if p.extension().is_some_and(|x| x == "json") {
+            // a regular file only, never a link (review CX3 X-1)
+            let m = std::fs::symlink_metadata(&p).unwrap();
+            assert!(
+                m.file_type().is_file(),
+                "{}: not a regular file",
+                p.display()
+            );
             let v: serde_json::Value = serde_json::from_slice(&std::fs::read(&p).unwrap()).unwrap();
             walk(&v, &p.file_name().unwrap().to_string_lossy());
             n += 1;
@@ -171,4 +179,37 @@ fn ragequit17_kat_is_the_rows() {
         .find(|r| r["circuitId"] == 17)
         .unwrap();
     assert_eq!(p["proof"], format!("0x{}", hex::encode(proof)));
+}
+
+/// Review R3-2 (Fable): the committed `proofs.json` holds, for every circuit 0-18, its proof a byte short and a byte
+/// long, by reference to its row (CX2 X-2), whatever the generator asserts.
+#[test]
+fn wrong_length_rows_cover_every_circuit() {
+    let v: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(dir().join("proofs.json")).unwrap()).unwrap();
+    let rows = v["rows"].as_array().unwrap();
+    let wrong = v["wrongLength"].as_array().unwrap();
+    for id in 0..=18u64 {
+        let proof = rows
+            .iter()
+            .find(|r| r["circuitId"] == id)
+            .expect("its proof row")["proof"]
+            .as_str()
+            .unwrap();
+        let len = (proof.len() - 2) / 2;
+        let mut edits: Vec<(&str, u64)> = wrong
+            .iter()
+            .filter(|w| w["circuitId"] == id)
+            .map(|w| (w["edit"].as_str().unwrap(), w["length"].as_u64().unwrap()))
+            .collect();
+        edits.sort();
+        assert_eq!(
+            edits,
+            [
+                ("appendZeroByte", len as u64 + 1),
+                ("dropLastByte", len as u64 - 1)
+            ],
+            "circuit {id}: wrong-length rows"
+        );
+    }
 }

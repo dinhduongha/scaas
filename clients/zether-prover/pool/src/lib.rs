@@ -1,15 +1,18 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! The Zether pool prover, L0 (docs/superpowers/specs/2026-11-30-zether-anonymity-core.md). UNAUDITED.
 //!
-//! **Secrets in memory** (review Z-4; as `zether-prover`'s early audit CZT-3). Wiped: the witnesses (`WithdrawWit`,
-//! `RagequitWit`, `DepositWit`: not `Copy`, zeroized on drop, Debug redacted); a proved circuit's assignment and its
-//! committed values (`plonk::wipe`, called by the entries on every path; a caller of `plonk::prove` calls it on its own
-//! circuit); the CP blinders (the call's vector and the openings' copies) after the proof; the per-call seeds once seeded; the contribution's powers of
-//! `s` and its copy of `s` (`setup::contribute`), the setup tool's seed and secret. No nonce log in a product build
-//! (`sigma::Trace` keeps draws under `test-hooks` only). What stays: stack copies of scalars (nonces, blinders, `s`,
-//! `t`, the amounts), the ChaCha20 generators' state (rand_chacha 0.3 has no wipe), the PLONK prover's polynomials
-//! (wire, permutation, quotient: arkworks heap vectors freed unwiped), arkworks' temporaries in MSMs and FFTs, and
-//! whatever a caller keeps. Arithmetic on secrets is variable-time (the core spec's ZAP-68 stated limit).
+//! **Secrets in memory** (reviews Z-4, CX3 C-1; as `zether-prover`'s early audit CZT-3). Best-effort wiping of the
+//! buffers this crate owns; copies inside dependencies are not wiped (the core spec's ZAP-68 stated limit). Wiped: the
+//! witnesses (`WithdrawWit`, `RagequitWit`, `DepositWit`: not `Copy`, zeroized on drop, Debug redacted); a proved
+//! circuit's assignment and its committed values (`plonk::wipe`, called by the entries on every path; a caller of
+//! `plonk::prove` calls it on its own circuit); the commit-and-prove columns (their coefficients hold the value and
+//! `r_0`, `r_1`) and the CP blinders (the call's vector, the openings), on every path; the Poseidon gadget's round
+//! scratch; the per-call seeds (drawn into wiped storage, wiped once seeded); the contribution's powers of `s` and its
+//! copy of `s` (`setup::contribute`), the setup tool's seed and secret. No nonce log in a product build (`sigma::Trace`
+//! keeps draws under `test-hooks` only). What stays: stack copies the compiler makes (nonces, blinders, `s`, `t`, the
+//! amounts), the ChaCha20 generators' state (rand_chacha 0.3 has no wipe), the polynomials and temporaries inside
+//! jellyfish and arkworks (wire, permutation, quotient, linearisation; MSMs and FFTs), and whatever a caller keeps.
+//! Arithmetic on secrets is variable-time (the core spec's ZAP-68 stated limit).
 
 pub mod circuit;
 #[cfg(feature = "test-hooks")]

@@ -99,11 +99,9 @@ pub fn bases(srs: &Srs, n: usize, j: u32) -> Option<Bases> {
 
 /// `π(X) = v·L_j(X) + (r_0 + r_1·X)·(X^n − 1)`.
 pub(crate) fn column_poly(n: usize, j: u32, value: Fr, r0: Fr, r1: Fr) -> DensePolynomial<Fr> {
-    let mut c = lagrange_poly(n, j)
-        .coeffs
-        .into_iter()
-        .map(|x| x * value)
-        .collect::<Vec<_>>();
+    // allocated once at its final size: no growth leaves a copy of `value·L_j` behind (review CX3 C-1)
+    let mut c = Vec::with_capacity(n + 2);
+    c.extend(lagrange_poly(n, j).coeffs.iter().map(|x| *x * value));
     c.resize(n + 2, Fr::zero());
     c[0] -= r0;
     c[1] -= r1;
@@ -132,4 +130,17 @@ pub fn committing_gate(c: &mut PlonkCircuit<Fr>, v: Variable) -> Result<u32, Cir
     let z = c.zero();
     c.insert_gate(&[z, z, z, z, v], Box::new(CommittingGate))?;
     Ok(row)
+}
+
+#[cfg(test)]
+mod column_test {
+    use super::*;
+
+    /// Review CX3 C-1: the column's coefficients sit in one allocation of `n + 2`, never regrown.
+    #[test]
+    fn column_allocated_once() {
+        let n = 64;
+        let p = column_poly(n, 3, Fr::from(5u64), Fr::from(7u64), Fr::from(9u64));
+        assert_eq!(p.coeffs.capacity(), n + 2, "the column regrew");
+    }
 }

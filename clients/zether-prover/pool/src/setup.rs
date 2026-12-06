@@ -241,27 +241,26 @@ fn powers_of_json(o: &serde_json::Value, label: &str) -> Result<Powers, SetupErr
             .ok_or(SetupError::Transcript("powersOfTau lists"))
     };
     let (g1, g2) = (list("G1Powers")?, list("G2Powers")?);
-    // the declared counts before any point is decoded (review CX2 A-4)
-    if o["numG1Powers"].as_u64() != Some(g1.len() as u64)
-        || o["numG2Powers"].as_u64() != Some(g2.len() as u64)
-    {
-        return Err(SetupError::Shape);
-    }
-    let t = Powers {
+    shape_first(
+        o["numG1Powers"].as_u64(),
+        o["numG2Powers"].as_u64(),
+        g1.len(),
+        g2.len(),
+    )?;
+    Ok(Powers {
         g1: g1.iter().map(point_of).collect::<Result<_, _>>()?,
         g2: g2.iter().map(point_of).collect::<Result<_, _>>()?,
         label: label.into(),
-    };
-    counts_ok(&t, o["numG1Powers"].as_u64(), o["numG2Powers"].as_u64())?;
-    Ok(t)
+    })
 }
 
-/// The declared counts are the lists' (review Z-12), and the string has the shape the keys need.
-fn counts_ok(t: &Powers, n1: Option<u64>, n2: Option<u64>) -> Result<(), SetupError> {
-    if n1 != Some(t.g1.len() as u64) || n2 != Some(t.g2.len() as u64) {
+/// From the shape alone, before any point is decoded (reviews Z-12, CX2 A-4, CX3 A-1): the declared counts are the
+/// lists' lengths and each group has the two powers the keys need.
+fn shape_first(n1: Option<u64>, n2: Option<u64>, l1: usize, l2: usize) -> Result<(), SetupError> {
+    if n1 != Some(l1 as u64) || n2 != Some(l2 as u64) || l1 < 2 || l2 < 2 {
         return Err(SetupError::Shape);
     }
-    shape_ok(t)
+    Ok(())
 }
 
 /// The sub-transcript with `n1` G1 powers of an EIP-4844 `transcript.json` (its `transcripts` list; every other field,
@@ -293,17 +292,17 @@ pub fn eip4844_powers(json: &[u8], n1: usize, label: &str) -> Result<Powers, Set
         .into_iter()
         .find(|t| t.n == n1)
         .ok_or(SetupError::Transcript("no sub-transcript of that size"))?;
-    // the declared counts before any point is decoded (review CX2 A-4)
-    if sub.pot.g1.len() != sub.n || sub.pot.g2.len() != sub.n2 {
-        return Err(SetupError::Shape);
-    }
-    let t = Powers {
+    shape_first(
+        Some(sub.n as u64),
+        Some(sub.n2 as u64),
+        sub.pot.g1.len(),
+        sub.pot.g2.len(),
+    )?;
+    Ok(Powers {
         g1: sub.pot.g1.iter().map(point_of).collect::<Result<_, _>>()?,
         g2: sub.pot.g2.iter().map(point_of).collect::<Result<_, _>>()?,
         label: label.into(),
-    };
-    counts_ok(&t, Some(sub.n as u64), Some(sub.n2 as u64))?;
-    Ok(t)
+    })
 }
 
 /// One string or update as an EIP-4844 sub-transcript object (with `"s2"` for an update).
@@ -329,9 +328,11 @@ pub fn powers_from_json(
 ) -> Result<(Powers, Option<G2Affine>), SetupError> {
     let v: serde_json::Value =
         serde_json::from_slice(json).map_err(|_| SetupError::Transcript("JSON"))?;
+    // the powers (their shape first) before `s2` (review CX3 A-1)
+    let t = powers_of_json(&v, label)?;
     let s2 = match v.get("s2") {
         Some(s) => Some(point_of(s)?),
         None => None,
     };
-    Ok((powers_of_json(&v, label)?, s2))
+    Ok((t, s2))
 }

@@ -31,6 +31,11 @@ fn main() -> ExitCode {
             let dir = std::path::Path::new(args.get(2).map(String::as_str).unwrap_or("."));
             for (name, v) in zether_prover::vectors::pool() {
                 let path = dir.join(&name);
+                // a regular file or nothing at the name, never a link (review CX3 X-1)
+                if std::fs::symlink_metadata(&path).is_ok_and(|m| !m.file_type().is_file()) {
+                    eprintln!("NOT_A_FILE {}", path.display());
+                    return ExitCode::FAILURE;
+                }
                 std::fs::write(&path, serde_json::to_string_pretty(&v).unwrap() + "\n")
                     .expect("write vector");
                 println!("{}", path.display());

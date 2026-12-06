@@ -291,3 +291,28 @@ fn pool_vectors_numbers_are_js_safe() {
         walk(&v, &name);
     }
 }
+
+/// Review CX3 X-1 (Codex round 3): `zether-cli pool-vectors` writes a regular file or nothing at each name, never
+/// through a link (a benign link to a scratch file here); the link's target stays unchanged.
+#[cfg(unix)]
+#[test]
+fn pool_vectors_refuse_a_linked_output() {
+    let t = std::path::Path::new(env!("CARGO_TARGET_TMPDIR")).join("pool-vectors-link");
+    let _ = std::fs::remove_dir_all(&t);
+    std::fs::create_dir_all(&t).unwrap();
+    std::fs::write(t.join("elsewhere.json"), b"{}").unwrap();
+    std::os::unix::fs::symlink(t.join("elsewhere.json"), t.join("derive.json")).unwrap();
+    let o = std::process::Command::new(env!("CARGO_BIN_EXE_zether-cli"))
+        .arg("pool-vectors")
+        .arg(&t)
+        .output()
+        .expect("zether-cli runs");
+    assert!(!o.status.success(), "wrote through a linked output");
+    assert!(String::from_utf8_lossy(&o.stderr).contains("NOT_A_FILE"));
+    assert_eq!(
+        std::fs::read(t.join("elsewhere.json")).unwrap(),
+        b"{}",
+        "the link's target changed"
+    );
+    std::fs::remove_dir_all(&t).unwrap();
+}

@@ -379,18 +379,19 @@ pub fn header_states(d: &Domain, stmt: &[u8; 32]) -> [[u8; 32]; 4] {
 }
 
 /// Fresh seed bytes from the operating system's generator.
-fn os_seed() -> Result<[u8; 32], SigmaError> {
-    let mut s = [0u8; 32];
-    getrandom::getrandom(&mut s)
+/// Fresh seed bytes from the operating system's generator, in storage wiped on drop (review CX3 C-2).
+fn os_seed() -> Result<zeroize::Zeroizing<[u8; 32]>, SigmaError> {
+    let mut s = zeroize::Zeroizing::new([0u8; 32]);
+    getrandom::getrandom(&mut s[..])
         .map_err(|_| SigmaError::Input("the operating system's generator"))?;
     Ok(s)
 }
 
 /// One seed per call (P6): the PLONK blinding's generator, and from its first 32 bytes the generator of every other
 /// draw.
-fn rngs(mut seed: [u8; 32]) -> Result<(ChaCha20Rng, ChaCha20Rng), SigmaError> {
-    let mut plonk_rng = ChaCha20Rng::from_seed(seed);
-    zeroize::Zeroize::zeroize(&mut seed);
+fn rngs(seed: &mut [u8; 32]) -> Result<(ChaCha20Rng, ChaCha20Rng), SigmaError> {
+    let mut plonk_rng = ChaCha20Rng::from_seed(*seed);
+    zeroize::Zeroize::zeroize(seed);
     let mut s = [0u8; 32];
     plonk_rng.fill_bytes(&mut s);
     let draws = ChaCha20Rng::from_seed(s);
@@ -595,7 +596,7 @@ fn deposit_call(
     st: &DepositStmt,
     wit: DepositWit,
     s: Fr,
-    seed: [u8; 32],
+    seed: &mut [u8; 32],
     forge: Forge,
 ) -> Result<(DepositProof, Trace), SigmaError> {
     deposit_points_ok(pk, st)?;
@@ -692,7 +693,7 @@ pub fn prove_deposit(
     {
         return Err(SigmaError::Input("C_out, D_out: not opened by (v, s)"));
     }
-    Ok(deposit_call(pk, st, wit, s, os_seed()?, Forge::default())?.0)
+    Ok(deposit_call(pk, st, wit, s, &mut *os_seed()?, Forge::default())?.0)
 }
 
 /// Test only: the deposit entry with its trace, from `seed` (P6) or fresh, with a forgery.
@@ -705,7 +706,11 @@ pub fn prove_deposit_traced(
     seed: Option<[u8; 32]>,
     forge: Forge,
 ) -> Result<(DepositProof, Trace), SigmaError> {
-    deposit_call(pk, st, wit, s, seed.map_or_else(os_seed, Ok)?, forge)
+    let mut seed = match seed {
+        Some(x) => zeroize::Zeroizing::new(x),
+        None => os_seed()?,
+    };
+    deposit_call(pk, st, wit, s, &mut seed, forge)
 }
 
 fn deposit_verify(
@@ -1079,7 +1084,7 @@ fn withdraw_call(
     var: Variant,
     st: &WithdrawStmt,
     wit: WithdrawWit,
-    seed: [u8; 32],
+    seed: &mut [u8; 32],
     forge: Forge,
 ) -> Result<(WithdrawProof, Trace), SigmaError> {
     key_is(pk.vk.circuit_id(), var.id().id())?;
@@ -1330,7 +1335,7 @@ pub fn prove_withdraw(
     if var.hidden {
         recipient_ok(st)?;
     }
-    Ok(withdraw_call(pk, var, st, wit, os_seed()?, Forge::default())?.0)
+    Ok(withdraw_call(pk, var, st, wit, &mut *os_seed()?, Forge::default())?.0)
 }
 
 /// Test only: the withdraw entry with its trace, from `seed` (P6) or fresh, with a forgery.
@@ -1343,7 +1348,11 @@ pub fn prove_withdraw_traced(
     seed: Option<[u8; 32]>,
     forge: Forge,
 ) -> Result<(WithdrawProof, Trace), SigmaError> {
-    withdraw_call(pk, var, st, wit, seed.map_or_else(os_seed, Ok)?, forge)
+    let mut seed = match seed {
+        Some(x) => zeroize::Zeroizing::new(x),
+        None => os_seed()?,
+    };
+    withdraw_call(pk, var, st, wit, &mut seed, forge)
 }
 
 fn audit_ok(
@@ -1563,5 +1572,16 @@ mod product_trace {
             !shown.contains("draws"),
             "the product trace kept a drawn secret: {shown}"
         );
+    }
+}
+
+#[cfg(test)]
+mod seed_test {
+    /// Review CX3 C-2: the seed is wiped where the generators are made, through the caller's borrow.
+    #[test]
+    fn rngs_wipe_the_callers_seed() {
+        let mut seed = [7u8; 32];
+        super::rngs(&mut seed).unwrap();
+        assert_eq!(seed, [0u8; 32], "seed kept");
     }
 }

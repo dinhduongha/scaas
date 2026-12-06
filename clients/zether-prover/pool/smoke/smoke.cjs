@@ -17,4 +17,6 @@ assert.deepEqual(pool.sigmaHeaderStates("24".repeat(32), 22779n, "5f".repeat(20)
   "6753e124d673841cedc267790e4b34dc0197e59290027548b94c237e9e0c941f",
   "4a66e7087ed960174462c53d768a050e1df863963d15eb7635b48b8e07a8de53",
 ]);
+// the product build carries no test-hooks export (the seeded circuit-17 prover; reviews R2-6, CX3 X-4)
+assert.equal(pool.ragequit17, undefined, "the product wasm exports ragequit17");
 console.log("zether-pool wasm32 smoke: ok");
