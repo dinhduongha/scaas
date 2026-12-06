@@ -1,0 +1,7 @@
+# 4 mutants at commit 7538bfa21 (name | outcome | test)
+tree-window-31 | killed | ../../scripts/capped forge test --match-path 'test/zether/pool/ZetherPoolTree.t.sol' --match-test 'test_windowKeepsThirty'
+tree-no-full-check | killed | ../../scripts/capped forge test --match-path 'test/zether/pool/ZetherPoolTree.t.sol' --match-test 'test_treeFullAtTwoPow32'
+assoc-frontier-not-rewritten | killed | ../../scripts/capped forge test --match-path 'test/zether/pool/ZetherPoolTree.t.sol' --match-test 'test_assocZeroEqualsRebuiltTree'
+assoc-frontier-always-rewritten | killed | ../../scripts/capped forge test --match-path 'test/zether/pool/ZetherPoolTree.t.sol' --match-test 'test_assocZeroEqualsRebuiltTree'
+assoc-window-kept | killed | ../../scripts/capped forge test --match-path 'test/zether/pool/ZetherPoolTree.t.sol' --match-test 'test_assocWindowRestarts'
+5 mutants, 5 killed, 0 survived (0 killed elsewhere), 0 not loaded
