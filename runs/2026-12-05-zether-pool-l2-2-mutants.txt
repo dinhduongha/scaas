@@ -1,0 +1,7 @@
+# 2 mutants at commit 313357944 (name | outcome | test)
+z2-tag-any-entry | killed | ../../scripts/capped forge test --match-path 'test/zether/pool/ZetherPoolStatement.t.sol' --match-test 'test_plainEntriesRefusePoolStatement'
+z2-binding-zero | killed | ../../scripts/capped forge test --match-path 'test/zether/pool/ZetherPoolStatement.t.sol' --match-test 'test_poolStatementEqualsVector'
+z2-floor-skip-always | killed | ../../scripts/capped forge test --match-path 'test/zether/pool/ZetherPoolStatement.t.sol' --match-test 'test_decoyFloorStillAppliesToTransfers'
+z2-verifier-no-pool-tag | killed | ../../scripts/capped forge test --match-path 'test/zether/pool/ZetherPoolStatement.t.sol' --match-test 'test_verifierAcceptsPoolTags'
+z2-sink-key-unchecked | killed | ../../scripts/capped forge test --match-path 'test/zether/pool/ZetherPoolStatement.t.sol' --match-test 'test_poolLegRefusesOtherKey'
+5 mutants, 5 killed, 0 survived (0 killed elsewhere), 0 not loaded
