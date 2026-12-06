@@ -311,7 +311,7 @@ impl B {
         self.norm(&sq, xs, bound);
         vs
     }
-    fn norm(&mut self, sq: &[V], xs: &[i64], bound: usize) {
+    pub(crate) fn norm(&mut self, sq: &[V], xs: &[i64], bound: usize) {
         let b2 = (bound * bound) as i64;
         let l2 = xs
             .iter()
@@ -321,7 +321,7 @@ impl B {
         let s = sum(sq).add(&slack);
         self.eq_pub(&s, Fq(b2 as u64));
     }
-    fn sparse(&mut self, xs: &[i64], bound: usize) -> (Vec<V>, Vec<V>) {
+    pub(crate) fn sparse(&mut self, xs: &[i64], bound: usize) -> (Vec<V>, Vec<V>) {
         let (bits, off) = range_of(bound);
         let (mut vs, mut sq) = (vec![], vec![]);
         for &x in xs {

@@ -1,0 +1,304 @@
+// SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
+//! The pool relations' gadgets on the constraint builder (PQP-11, core §7; the spike's `rel.rs` helpers with the
+//! spec's precommitment `p` and flag `β`): the hash modes, the key chain `ak = H_13(ask)`, `o = C_14(ak, nk)`,
+//! `a = C_3(o, d_k)` (owner 2026-12-02), the precommitment, the leaf, both nullifiers, the depth-32 path, the
+//! limb conservation with its exact carry, the payout digits `δ` and the encryption at op 1's bounds. Each gadget
+//! constrains only what its doc says; the relations (`rel.rs`) bind the public words. UNAUDITED.
+
+use super::cs::{sum, B, V};
+use super::hash::{capacity, Dom, PoolMatrix, D8, DEPTH, MAX_SPONGE};
+use super::hash::{TAG_ADDR, TAG_IVK, TAG_LEAF, TAG_NF, TAG_NF_LINEAGE, TAG_PRE, TAG_SPEND};
+use crate::fq::Fq;
+use crate::ring::{a_matrix, Poly, D, DELTA, K};
+use crate::set::{BETA_2, BETA_E, BETA_S};
+
+/// whether test-hooks cheat `c` is in force (never in a production build)
+macro_rules! cheat {
+    ($c:ident) => {{
+        #[cfg(feature = "test-hooks")]
+        let on = super::hooks::on(super::hooks::Cheat::$c);
+        #[cfg(not(feature = "test-hooks"))]
+        let on = false;
+        on
+    }};
+}
+
+/// eight witness words
+pub fn frees8(b: &mut B, x: &D8) -> [V; 8] {
+    std::array::from_fn(|i| b.free(x[i]))
+}
+
+/// a public domain as constants
+pub fn konst6(d: &Dom) -> [V; 6] {
+    std::array::from_fn(|i| V::konst(d[i]))
+}
+
+/// eight words equal to the public `c`
+pub fn eq_pub8(b: &mut B, x: &[V; 8], c: &D8) {
+    for (v, &w) in x.iter().zip(c) {
+        b.eq_pub(v, w);
+    }
+}
+
+/// `H_tag(dom; msg)` (PQP-11): capacity word 8 the tag, 9 the length, 10-15 `IV + dom`; rate 8 by addition
+pub fn sponge(b: &mut B, m: PoolMatrix, tag: u64, dom: &[V; 6], msg: &[V]) -> [V; 8] {
+    assert!(
+        !msg.is_empty() && msg.len() <= MAX_SPONGE,
+        "sponge input length {}",
+        msg.len()
+    );
+    let cap = capacity(m, tag, msg.len(), &[Fq::ZERO; 6]);
+    let mut s: [V; 16] = std::array::from_fn(|i| match i {
+        0..8 => V::konst(Fq::ZERO),
+        8 | 9 => V::konst(cap[i - 8]),
+        _ => dom[i - 10].addc(cap[i - 8]),
+    });
+    for c in msg.chunks(8) {
+        for (x, w) in s.iter_mut().zip(c) {
+            *x = x.add(w);
+        }
+        s = b.perm(m, s);
+    }
+    std::array::from_fn(|i| s[i].clone())
+}
+
+/// the tree node `C(l, r) = first 8 of P(l ‖ r) + l`
+pub fn compress(b: &mut B, m: PoolMatrix, l: &[V; 8], r: &[V; 8]) -> [V; 8] {
+    let p = b.perm(
+        m,
+        std::array::from_fn(|i| {
+            if i < 8 {
+                l[i].clone()
+            } else {
+                r[i - 8].clone()
+            }
+        }),
+    );
+    std::array::from_fn(|i| p[i].add(&l[i]))
+}
+
+/// `C_tag(x, y; dom) = C(x, y + κ)`, `κ = (tag, 16, IV + dom)`
+pub fn tcompress(
+    b: &mut B,
+    m: PoolMatrix,
+    tag: u64,
+    dom: &[V; 6],
+    x: &[V; 8],
+    y: &[V; 8],
+) -> [V; 8] {
+    let k = capacity(m, tag, 16, &[Fq::ZERO; 6]);
+    let y: [V; 8] = std::array::from_fn(|i| {
+        let w = y[i].addc(k[i]);
+        if i < 2 {
+            w
+        } else {
+            w.add(&dom[i - 2])
+        }
+    });
+    compress(b, m, x, &y)
+}
+
+fn no_dom() -> [V; 6] {
+    konst6(&[Fq::ZERO; 6])
+}
+
+/// the spend image `ak = H_13(ask)`, `dom` 0
+pub fn spend_image(b: &mut B, m: PoolMatrix, ask: &[V; 8]) -> [V; 8] {
+    sponge(b, m, TAG_SPEND, &no_dom(), ask)
+}
+
+/// the incoming view value `o = C_14(ak, nk)`, `dom` 0
+pub fn ivk(b: &mut B, m: PoolMatrix, ak: &[V; 8], nk: &[V; 8]) -> [V; 8] {
+    tcompress(b, m, TAG_IVK, &no_dom(), ak, nk)
+}
+
+/// the address `a_k = C_3(o, d_k)`, `dom` 0
+pub fn addr(b: &mut B, m: PoolMatrix, o: &[V; 8], d_k: &[V; 8]) -> [V; 8] {
+    tcompress(b, m, TAG_ADDR, &no_dom(), o, d_k)
+}
+
+/// the precommitment `p = C_7(a, ρ; π)`
+pub fn precommit(b: &mut B, m: PoolMatrix, pi: &[V; 6], a: &[V; 8], rho: &[V; 8]) -> [V; 8] {
+    tcompress(b, m, TAG_PRE, pi, a, rho)
+}
+
+/// the leaf `cm = H_1(v_lo, v_hi, β, label, p; π)` (19 words)
+pub fn leaf(
+    b: &mut B,
+    m: PoolMatrix,
+    pi: &[V; 6],
+    v: &[V; 2],
+    beta: &V,
+    label: &[V; 8],
+    p: &[V; 8],
+) -> [V; 8] {
+    let msg: Vec<V> = v
+        .iter()
+        .chain([beta])
+        .chain(label)
+        .chain(p)
+        .cloned()
+        .collect();
+    sponge(b, m, TAG_LEAF, pi, &msg)
+}
+
+/// a nullifier's domain: `π` with the index of the committed path bits added to word 0
+fn nf_dom(pi: &[V; 6], bits: &[V; DEPTH]) -> [V; 6] {
+    let mut d = pi.clone();
+    d[0] = d[0].add(&idx_from_bits(bits));
+    d
+}
+
+/// the `LINEAGE` nullifier `C_10(ρ, nk; π + idx)` (the shift on `nk`)
+pub fn nf_lineage(
+    b: &mut B,
+    m: PoolMatrix,
+    pi: &[V; 6],
+    bits: &[V; DEPTH],
+    rho: &[V; 8],
+    nk: &[V; 8],
+) -> [V; 8] {
+    tcompress(b, m, TAG_NF_LINEAGE, &nf_dom(pi, bits), rho, nk)
+}
+
+/// the `CREATOR` nullifier `H_2(ρ; π + idx)`
+pub fn nf_creator(
+    b: &mut B,
+    m: PoolMatrix,
+    pi: &[V; 6],
+    bits: &[V; DEPTH],
+    rho: &[V; 8],
+) -> [V; 8] {
+    sponge(b, m, TAG_NF, &nf_dom(pi, bits), rho)
+}
+
+/// 32 committed path bits holding `v`, each boolean by its own gate (`x x = x`)
+pub fn bits32(b: &mut B, v: &[Fq; DEPTH]) -> [V; DEPTH] {
+    std::array::from_fn(|i| b.bit(v[i]))
+}
+
+/// the path bits of leaf index `idx` (bit `i` set: the node is the right input at level `i`)
+pub fn idx_bits(b: &mut B, idx: u32) -> [V; DEPTH] {
+    bits32(b, &std::array::from_fn(|i| Fq(u64::from((idx >> i) & 1))))
+}
+
+/// the index `sum_i 2^i b_i` of the committed bits
+pub fn idx_from_bits(bits: &[V; DEPTH]) -> V {
+    sum(&bits
+        .iter()
+        .enumerate()
+        .map(|(i, x)| x.scale(Fq(1 << i)))
+        .collect::<Vec<_>>())
+}
+
+/// the root of `leaf` along the siblings `sibs` (bottom up) at the committed bits (from `bits32` / `idx_bits`): per
+/// level a selection copy of the bit, bound to it, swaps the inputs (`l = cur + s (sib - cur)`, `r = sib - s (sib -
+/// cur)`) of `C(l, r)`
+pub fn path32(
+    b: &mut B,
+    m: PoolMatrix,
+    leaf: &[V; 8],
+    bits: &[V; DEPTH],
+    sibs: &[D8; DEPTH],
+) -> [V; 8] {
+    let mut cur = leaf.clone();
+    for (i, (bit, sib)) in bits.iter().zip(sibs).enumerate() {
+        let sib = frees8(b, sib);
+        let s = if i == 0 && cheat!(PathSel) {
+            Fq::ONE - bit.v
+        } else {
+            bit.v
+        };
+        let sel = b.free(s);
+        b.eq(&sel, bit);
+        let p: [V; 8] = std::array::from_fn(|j| b.mul(&sel, &sib[j].sub(&cur[j])));
+        let l: [V; 8] = std::array::from_fn(|j| cur[j].add(&p[j]));
+        let r: [V; 8] = std::array::from_fn(|j| sib[j].sub(&p[j]));
+        cur = compress(b, m, &l, &r);
+    }
+    cur
+}
+
+/// a 32-bit limb: a witness slot with its range `[0, 2^32)`
+pub fn limb(b: &mut B, x: Fq) -> V {
+    let v = b.free(x);
+    b.range(&v, 32);
+    v
+}
+
+/// the bits of the carry's encoding for `m` addends: `ceil(log2 m)`
+pub const fn carry_bits(m: usize) -> u32 {
+    usize::BITS - (m - 1).leading_zeros()
+}
+
+/// the carry `k` exactly in `[0, m)` (core §7.3, Fable FP-6): `k` and `m - 1 - k` each in `ceil(log2 m)` bits, so `k =
+/// m … 2^bits - 1` is refused; the bit width is only the encoding
+pub fn carry(b: &mut B, k: &V, m: usize) {
+    b.range(k, carry_bits(m));
+    b.range(&k.scale(-Fq::ONE).addc(Fq(m as u64 - 1)), carry_bits(m));
+}
+
+/// `sum lhs = rhs` over two 32-bit limbs (core §7.3): `sum lo = rhs_lo + 2^32 k`, `sum hi + k = rhs_hi` exact in `F_q`,
+/// one carry `k` in `[0, m)` for the `m = lhs.len()` addends. The limbs' ranges are their own (`limb`, `digits16`, or
+/// public words)
+pub fn conserve(b: &mut B, lhs: &[[V; 2]], rhs: &[V; 2]) {
+    let lo: u128 = lhs.iter().map(|x| u128::from(x[0].v.0)).sum();
+    let k = b.free(Fq((lo >> 32) as u64));
+    carry(b, &k, lhs.len());
+    let lo = sum(&lhs.iter().map(|x| x[0].clone()).collect::<Vec<_>>());
+    let hi = sum(&lhs.iter().map(|x| x[1].clone()).collect::<Vec<_>>());
+    b.eq(&lo, &rhs[0].add(&k.scale(Fq(1 << 32))));
+    b.eq(&hi.add(&k), &rhs[1]);
+}
+
+/// the payout digits `δ_i < 16` (core §7.4) and the two limbs they form, `sum_(i<8) 16^i δ_i` and `sum_(i>=8) 16^(i-8) δ_i`
+pub fn digits16(b: &mut B, dg: &[V; 16]) -> [V; 2] {
+    for d in dg {
+        b.range(d, 4);
+    }
+    let lim = |s: &[V]| {
+        sum(&s
+            .iter()
+            .enumerate()
+            .map(|(i, d)| d.scale(Fq(1 << (4 * i))))
+            .collect::<Vec<_>>())
+    };
+    [lim(&dg[..8]), lim(&dg[8..])]
+}
+
+fn rhs(p: &Poly, kk: usize) -> Vec<Fq> {
+    p[..kk].iter().map(|&c| Fq::from_i64(c)).collect()
+}
+
+/// the shared short `(r, e1)` of one encryption at op 1's bounds (`BETA_S`, `BETA_E`, the builder's layout) with `u =
+/// A^T r + e1`; `r`'s slots for its legs
+pub fn enc_short(b: &mut B, u: &[Poly], r: &[i64], e1: &[i64]) -> Vec<V> {
+    let rv = b.long(r, BETA_S);
+    let e1 = b.long(e1, BETA_E);
+    let a = a_matrix();
+    b.ring_rows(super::cs::Ring {
+        mat: (0..K)
+            .map(|i| (0..K).map(|j| a[j * K + i]).collect())
+            .collect(),
+        kk: D,
+        x: rv.clone(),
+        extra: e1,
+        rhs: u.iter().flat_map(|p| rhs(p, D)).collect(),
+    });
+    rv
+}
+
+/// one leg `v = pk^T r + e2 + Δ δ` (16 coefficients) over `enc_short`'s `r`, `e2` at op 1's bound `BETA_2`
+pub fn enc_leg(b: &mut B, pk: &[Poly], v: &Poly, r: &[V], e2: &[i64], dg: &[V; 16]) {
+    let (e2v, sq) = b.sparse(e2, BETA_2);
+    b.norm(&sq, e2, BETA_2);
+    b.ring_rows(super::cs::Ring {
+        mat: vec![pk.to_vec()],
+        kk: 16,
+        x: r.to_vec(),
+        extra: (0..16)
+            .map(|k| e2v[k].lin(Fq::ONE, &dg[k], Fq(DELTA as u64)))
+            .collect(),
+        rhs: rhs(v, 16),
+    });
+}

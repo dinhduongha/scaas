@@ -4,6 +4,9 @@
 //! constraint builder (PQP-52). UNAUDITED.
 
 pub mod cs;
+pub mod gadgets;
 pub mod hash;
+#[cfg(feature = "test-hooks")]
+pub mod hooks;
 
 pub use hash::*;
