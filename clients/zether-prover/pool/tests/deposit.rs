@@ -59,7 +59,7 @@ fn deposit_roundtrip() {
         cm,
         Committed {
             value: Fr::from(1_000u64),
-            row: vk.cp_rows[0],
+            row: vk.cp_rows()[0],
             role: 1
         }
     );
@@ -158,7 +158,7 @@ fn cp_point_bound() {
 #[test]
 fn selector_commitments_live() {
     let (_, vk) = keys();
-    for (i, q) in vk.selector_comms.iter().enumerate() {
+    for (i, q) in vk.selector_comms().iter().enumerate() {
         assert_ne!(*q, G1Affine::zero(), "selector {i} is the identity");
     }
 }

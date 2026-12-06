@@ -51,6 +51,14 @@ mod opening {
         pub r1: Fr,
     }
 
+    /// The blinders only: the commitment is public.
+    impl zeroize::Zeroize for CpOpening {
+        fn zeroize(&mut self) {
+            self.r0.zeroize();
+            self.r1.zeroize();
+        }
+    }
+
     /// `cCp = v·B_1 + r_0·B_2 + r_1·B_3`.
     pub fn commit(value: Fr, r0: Fr, r1: Fr, b: &Bases) -> G1Affine {
         (b.0 * value + b.1 * r0 + b.2 * r1).into_affine()
@@ -78,7 +86,8 @@ pub(crate) fn lagrange_poly(n: usize, j: u32) -> DensePolynomial<Fr> {
 pub fn bases(srs: &Srs, n: usize, j: u32) -> Option<Bases> {
     let g = &srs.powers_of_g;
     // `[τ^{n+1}]` and `L_j`'s `n` coefficients from the string, `j` a row of the domain (review Z-25)
-    if g.len() < n + 2 || j as usize >= n || !n.is_power_of_two() {
+    // checked: `n + 2` of a caller's `n` never wraps (review CX2 A-3)
+    if n.checked_add(2).is_none_or(|m| g.len() < m) || j as usize >= n || !n.is_power_of_two() {
         return None;
     }
     let l = lagrange_poly(n, j);

@@ -19,7 +19,9 @@ use zether_pool::circuit::ragequit::{self, RagequitPublic, RagequitWit};
 use zether_pool::circuit::withdraw::{self, Variant, WithdrawPublic, WithdrawWit};
 use zether_pool::keys::preprocess_id;
 use zether_pool::note::{ak, ivk, leaf, nf_lineage, owner, pair_right};
-use zether_pool::plonk::{self, fr_bytes, g1_bytes, preprocess, ProvingKey, Srs, VerifyingKey};
+use zether_pool::plonk::{
+    self, fr_bytes, g1_bytes, preprocess, KeyEdit, ProvingKey, Srs, VerifyingKey,
+};
 use zether_pool::sigma::{
     self, challenge_nonzero, prove_deposit, prove_deposit_traced, prove_withdraw,
     prove_withdraw_traced, verify_deposit, verify_deposit_skipping, verify_pok, verify_withdraw,
@@ -708,7 +710,7 @@ fn pok_negatives() {
     let st = dstmt(D, V);
     let (o, _) = deposit_seeded(&st, V, 8, Forge::default());
     let (o2, _) = deposit_seeded(&st, V, 9, Forge::default());
-    let b = &keys(18).1.cp_bases[0];
+    let b = &keys(18).1.cp_bases()[0];
     let pb = o.proof.to_bytes();
     let pok = &o.sigma.pok;
     let ok = |dg: &[u8; 32], role: u8, proof: &[u8], ccp: G1Affine, p: &OpeningPok| {
@@ -1200,23 +1202,35 @@ fn identity_keys_refused() {
         );
     }
     let st = dstmt(D, V);
-    for (name, s) in [
-        ("H_pool = O", DepositStmt { h_pool: o, ..st }),
-        ("C_out = O", DepositStmt { c_out: o, ..st }),
-        ("D_out = O", DepositStmt { d_out: o, ..st }),
+    // each refused by its own check, not by the opening check after it (review R2-5)
+    for (name, s, why) in [
+        (
+            "H_pool = O",
+            DepositStmt { h_pool: o, ..st },
+            "H_pool: O or off the subgroup",
+        ),
+        (
+            "C_out = O",
+            DepositStmt { c_out: o, ..st },
+            "C_out: O or off the subgroup",
+        ),
+        (
+            "D_out = O",
+            DepositStmt { d_out: o, ..st },
+            "D_out: O or off the subgroup",
+        ),
     ] {
-        assert!(
-            matches!(
-                prove_deposit_traced(
-                    &keys(18).0,
-                    &s,
-                    dwit(V),
-                    f(X_S),
-                    Some([15; 32]),
-                    Forge::default()
-                ),
-                Err(SigmaError::Input(_))
-            ),
+        assert_eq!(
+            prove_deposit_traced(
+                &keys(18).0,
+                &s,
+                dwit(V),
+                f(X_S),
+                Some([15; 32]),
+                Forge::default()
+            )
+            .map(|_| ()),
+            Err(SigmaError::Input(why)),
             "{name} accepted"
         );
     }
@@ -1333,6 +1347,65 @@ fn result_fields_are_the_verified() {
     }
 }
 
+/// Review CX2 C-4 (Codex round 2): a verified result carries zero in the fields its variant does not prove (`wMemo`
+/// in a public-amount withdraw, `w` in a hidden one, `aspRoot` without association); each changed alone is refused.
+#[test]
+fn inactive_result_fields_are_zero() {
+    let one = Fr::from(1u64);
+    for (id, fields) in [(1u8, &["wMemo", "aspRoot"][..]), (9, &["w", "aspRoot"][..])] {
+        let s = wstmt(96);
+        let o = prove_withdraw(&keys(id).0, var(id), &s, note(label0(), W)).unwrap();
+        let vk = &keys(id).1;
+        assert_eq!(verify_withdraw(vk, var(id), &s, &o), Ok(()));
+        for name in fields {
+            let mut x = o.clone();
+            match *name {
+                "w" => x.public.w += one,
+                "wMemo" => x.public.wmemo += one,
+                _ => x.public.asp_root += one,
+            }
+            assert_eq!(
+                verify_withdraw(vk, var(id), &s, &x),
+                Err(SigmaError::BadProof),
+                "circuit {id}: a result with another {name} verified"
+            );
+        }
+    }
+}
+
+/// Review CX2 C-2 (Codex round 2): the product deposit entry refuses an identity point before either opening
+/// equation, with the same error for the honest opening and for another.
+#[test]
+fn deposit_points_checked_first() {
+    let st = dstmt(D, V);
+    let o = G1Affine::zero();
+    for (name, bad, why) in [
+        (
+            "H_pool = O",
+            DepositStmt { h_pool: o, ..st },
+            "H_pool: O or off the subgroup",
+        ),
+        (
+            "C_out = O",
+            DepositStmt { c_out: o, ..st },
+            "C_out: O or off the subgroup",
+        ),
+        (
+            "D_out = O",
+            DepositStmt { d_out: o, ..st },
+            "D_out: O or off the subgroup",
+        ),
+    ] {
+        for (v, x) in [(V, X_S), (V + 1, X_S), (V, X_S + 1)] {
+            assert_eq!(
+                prove_deposit(&keys(18).0, &bad, dwit(v), f(x)).map(|_| ()),
+                Err(SigmaError::Input(why)),
+                "{name}, opening ({v}, {x}): not refused by the point check"
+            );
+        }
+    }
+}
+
 /// Review Z-11 (Codex A-10): the product deposit prover proves only an opening of the transfer's `C_out`, `D_out`
 /// (`C_out = v·G + s·H_pool`, `D_out = s·G`); another `v` or `s` is refused before PLONK runs (the test path keeps
 /// such inputs for the published negatives).
@@ -1378,22 +1451,48 @@ fn verifier_reads_only_the_pinned_key() {
     let (o, _) = withdraw_seeded(11, &s, note(label0(), W), 7, Forge::default());
     let vk = &keys(11).1;
     assert_eq!(verify_withdraw(vk, var(11), &s, &o), Ok(()));
-    let mut short = vk.clone();
-    short.open_key.powers_of_h.truncate(1);
+    let short = vk.edited(KeyEdit::TruncateH);
     let r = std::panic::catch_unwind(|| verify_withdraw(&short, var(11), &s, &o));
     assert_eq!(
         r.ok(),
         Some(Ok(())),
         "the transcript read a power the digest does not bind"
     );
-    let mut other = vk.clone();
-    assert_eq!(other.cp_bases.len(), 2);
-    other.cp_bases[1].1 = mul(g(), f(5));
+    assert_eq!(vk.cp_bases().len(), 2);
+    let other = vk.edited(KeyEdit::CpB2(1, mul(g(), f(5))));
     assert_eq!(
         verify_withdraw(&other, var(11), &s, &o),
         Err(SigmaError::KeyMismatch),
         "a column's own B2 accepted"
     );
+}
+
+/// Review R2-3 (Fable): a key whose pinned fields were changed after generation no longer reports its `circuitId` or
+/// digest, so every entry refuses it as another circuit's key.
+#[test]
+fn changed_key_loses_its_id() {
+    let s = wstmt(1_000_000);
+    let (o, _) = withdraw_seeded(11, &s, note(label0(), W), 7, Forge::default());
+    let vk = &keys(11).1;
+    assert_eq!(vk.circuit_id(), Some(11));
+    let sel = vk.edited(KeyEdit::Selector(0, mul(g(), f(5))));
+    let rows = vk.edited(KeyEdit::CpRow(0, vk.cp_rows()[0] + 1));
+    let more = vk.edited(KeyEdit::ExtraColumn);
+    // the proving key's copy is the same, read only
+    assert_eq!(keys(11).0.vk().digest(), vk.digest());
+    for (name, k) in [
+        ("a selector", sel),
+        ("a committed row", rows),
+        ("an extra column", more),
+    ] {
+        assert_eq!(k.circuit_id(), None, "{name} changed, the id kept");
+        assert_eq!(k.digest(), None, "{name} changed, the digest kept");
+        assert_eq!(
+            verify_withdraw(&k, var(11), &s, &o),
+            Err(SigmaError::KeyMismatch),
+            "{name} changed, the key accepted"
+        );
+    }
 }
 
 /// Review Z-23 (Codex C-14, Fable X-2 (3)): every transcript row of `transcripts.json` pins the product's challenge `e`

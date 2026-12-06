@@ -252,3 +252,69 @@ fn bases_checked() {
         "row n of an n-row domain"
     );
 }
+
+/// Review CX2 A-3 (Codex round 2): a raw string with no `[τ]_2` power, or a domain size whose `n + 2` overflows, is an
+/// error from the public preprocessing and bases entries, never a panic (overflow-checked builds included).
+#[test]
+fn raw_strings_checked() {
+    use jf_relation::{Circuit, PlonkCircuit};
+    let mut srs = small().srs().unwrap();
+    assert!(
+        std::panic::catch_unwind(|| zether_pool::plonk::cp::bases(&srs, usize::MAX, 0)).ok()
+            == Some(None),
+        "a domain of usize::MAX rows"
+    );
+    assert!(
+        std::panic::catch_unwind(|| zether_pool::plonk::cp::bases(&srs, 1 << 63, 0)).ok()
+            == Some(None),
+        "a domain of 2^63 rows"
+    );
+    let mut c = PlonkCircuit::<Fr>::new_turbo_plonk();
+    let a = c.create_public_variable(Fr::from(3u64)).unwrap();
+    c.mul(a, a).unwrap();
+    c.finalize_for_arithmetization().unwrap();
+    assert!(zether_pool::plonk::preprocess(&srs, &c, &[]).is_ok());
+    srs.powers_of_h.clear();
+    let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        zether_pool::plonk::preprocess(&srs, &c, &[]).is_err()
+    }));
+    assert_eq!(
+        r.ok(),
+        Some(true),
+        "a string without [τ]_2 preprocessed or panicked"
+    );
+}
+
+/// Review CX2 A-4 (Codex round 2): a reader refuses from the shape alone before decoding: a point of the wrong width
+/// before its hex, a declared count other than the list's before any point.
+#[test]
+fn shape_refused_before_decoding() {
+    let good = powers_json(&small(), None);
+    let mut v: serde_json::Value = serde_json::from_str(&good).unwrap();
+    v["powersOfTau"]["G1Powers"][3] = format!("0x{}", "zz".repeat(49)).into();
+    assert_eq!(
+        powers_from_json(v.to_string().as_bytes(), "t").map(|_| ()),
+        Err(SetupError::Transcript("a point's length")),
+        "a 49-byte G1 point decoded before its width was checked"
+    );
+    let mut v: serde_json::Value = serde_json::from_str(&good).unwrap();
+    v["numG1Powers"] = 65.into();
+    v["powersOfTau"]["G1Powers"][0] = "0xzz".into();
+    assert_eq!(
+        powers_from_json(v.to_string().as_bytes(), "t").map(|_| ()),
+        Err(SetupError::Shape),
+        "points read before the declared count was compared"
+    );
+    let s = small();
+    let mut g1: Vec<String> = s.g1.iter().map(hexc).collect();
+    g1[0] = "0xzz".into();
+    let eip = serde_json::json!({"transcripts": [{
+        "numG1Powers": 64, "numG2Powers": s.g2.len(),
+        "powersOfTau": {"G1Powers": g1[..40].to_vec(), "G2Powers": s.g2.iter().map(hexc).collect::<Vec<_>>()}}]})
+    .to_string();
+    assert_eq!(
+        eip4844_powers(eip.as_bytes(), 64, "t").map(|_| ()),
+        Err(SetupError::Shape),
+        "an EIP-4844 sub-transcript's points read before its count was compared"
+    );
+}

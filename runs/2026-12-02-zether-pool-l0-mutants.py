@@ -120,8 +120,9 @@ TASKS = {
             [
                 (
                     f"{ZP}/src/zether.rs",
-                    "        binding: Binding::Unwrap(statement_digest),\n",
-                    "        binding: Binding::Direct,\n",
+                    # re-anchored after review Z-5 (prove_pool_deposit sets the binding on the prepared statement)
+                    "    st.header.binding = Binding::Unwrap(statement_digest);\n",
+                    "    st.header.binding = Binding::Direct;\n",
                 )
             ],
             f"{R_ZP} pool_tags_roundtrip",
@@ -895,7 +896,8 @@ TASKS["R1"] = [
     r1("z12-length-unchecked", [(f"{POOL}/src/setup.rs", "    if p.compressed_size() != b.len() {", "    if false {")],
        "setup", "malformed_strings_refused", "a point with a trailing byte read"),
     r1("z25-bases-unchecked",
-       [(f"{POOL}/src/plonk/cp.rs", "    if g.len() < n + 2 || j as usize >= n || !n.is_power_of_two() {", "    if false {")],
+       [(f"{POOL}/src/plonk/cp.rs", "    if n.checked_add(2).is_none_or(|m| g.len() < m) || j as usize >= n || !n.is_power_of_two() {",
+         "    if false {")],
        "setup", "bases_checked", "index out of bounds"),
     # Z-4: no nonce log in a product build; witnesses print no secret
     ("z4-trace-logs",
@@ -946,8 +948,87 @@ TASKS["R1"] = [
      R_POOL.replace(" --features test-hooks", "") + " --doc", "Test compiled successfully, but it's marked `compile_fail`"),
 ]
 
-# Task 15 Step 5: every task's whole list once more, at the final commit; then the review round's
-TASKS["all"] = [m for t in sorted((k for k in TASKS if k.isdigit()), key=int) for m in TASKS[t]] + TASKS["R1"]
+# The L0 review's round 2 (Fable R2-*, Codex CX2-*): the fix undone, killed by its own failure text
+SETUP = f"{POOL}/src/setup.rs"
+VEC = f"{POOL}/src/bin/zether-pool-vectors.rs"
+ZET = f"{ZP}/src/zether.rs"
+R_ZP_MEMO = (
+    f"cd {ZP} && CARGO_INCREMENTAL=0 CAPPED_MEM=3G ../../scripts/capped cargo test --locked --offline --release -j2"
+    " --features hazmat --test zether_proofs memo_roundtrip"
+)
+# overflow-checked (the dev profile): A-3's panics show only there
+R_POOL_DEV = R_POOL.replace(" --release", "")
+TASKS["R2"] = [
+    ("r2-1-prepare-sink-unchecked",
+     [(ZET, "    if encode_point::<C>(&h_pool) != crate::pool::h_pool_bytes(&header.chain_uid, &header.token) {\n",
+       "    if false {\n")],
+     f"{R_ZP} pool_sink_is_the_tokens", "prepared, the amount encrypted to it"),
+    r1("r2-3-key-fields-unpinned", [(PM, "        (got == *digest).then_some((*id, *digest))", "        Some((*id, *digest))")],
+       "sigma", "changed_key_loses_its_id", "a selector changed, the id kept"),
+    r1("r2-5-cout-unchecked",
+       [(SIG, "    key_ok(&st.c_out, ", "    (|_: &G1Affine, _: &str| Ok::<(), SigmaError>(()))(&st.c_out, ")],
+       "sigma", "identity_keys_refused", "C_out = O accepted"),
+    r1("r2-5-dout-unchecked",
+       [(SIG, "    key_ok(&st.d_out, ", "    (|_: &G1Affine, _: &str| Ok::<(), SigmaError>(()))(&st.d_out, ")],
+       "sigma", "identity_keys_refused", "D_out = O accepted"),
+    ("r2-5-wipe-keeps-witness",
+     [(PM, "        c.witness_mut(i).zeroize();\n", "        let _ = i;\n")],
+     f"{R_POOL} --test plonk wipe_zeroes_the_assignment", "variable 0 kept"),
+    r1("cx2-c2-points-after-opening",
+       [(SIG, """) -> Result<DepositProof, SigmaError> {
+    // the points first, before any arithmetic with the opening (review CX2 C-2)
+    deposit_points_ok(pk, st)?;
+""", """) -> Result<DepositProof, SigmaError> {
+""")],
+       "sigma", "deposit_points_checked_first", "not refused by the point check"),
+    r1("cx2-c4-hidden-w-free", [(SIG, "        w: if var.hidden { Fr::zero() } else { out.public.w },\n", "        w: out.public.w,\n")],
+       "sigma", "inactive_result_fields_are_zero", "circuit 9: a result with another w verified"),
+    r1("cx2-c4-public-wmemo-free",
+       [(SIG, """        wmemo: if var.hidden {
+            out.public.wmemo
+        } else {
+            Fr::zero()
+        },
+""", "        wmemo: out.public.wmemo,\n")],
+       "sigma", "inactive_result_fields_are_zero", "circuit 1: a result with another wMemo verified"),
+    r1("cx2-c4-asp-root-free",
+       [(SIG, """        asp_root: if var.association {
+            out.public.asp_root
+        } else {
+            Fr::zero()
+        },
+""", "        asp_root: out.public.asp_root,\n")],
+       "sigma", "inactive_result_fields_are_zero", "a result with another aspRoot verified"),
+    ("cx2-a2-seal-unbounded", [(ZET, "        if i == MAX_RECIPIENTS {\n", "        if false {\n")],
+     R_ZP_MEMO, "17 legs sealed"),
+    ("cx2-a2-seal-empty", [(ZET, "    if plain.len() == 1 {\n", "    if false {\n")], R_ZP_MEMO, "no leg sealed"),
+    ("cx2-a2-open-unbounded", [(ZET, "        || memo.len() > memo_len(MAX_RECIPIENTS)\n", "")],
+     R_ZP_MEMO, "a memo of 17 legs opened"),
+    ("cx2-a3-raw-srs-unchecked",
+     [(f"{PLONK}/prover.rs", "    if srs.powers_of_g.len() < 2 || srs.powers_of_h.len() < 2 {\n", "    if false {\n")],
+     f"{R_POOL_DEV} --test setup raw_strings_checked", "a string without [τ]_2 preprocessed or panicked"),
+    ("cx2-a3-bases-unchecked-add",
+     [(f"{PLONK}/cp.rs", "n.checked_add(2).is_none_or(|m| g.len() < m)", "g.len() < n + 2")],
+     f"{R_POOL_DEV} --test setup raw_strings_checked", "a domain of usize::MAX rows"),
+    r1("cx2-a4-width-late", [(SETUP, "    if h.len() != 2 * T::zero().compressed_size() {\n", "    if false {\n")],
+       "setup", "shape_refused_before_decoding", "a 49-byte G1 point decoded before its width was checked"),
+    r1("cx2-a4-counts-late",
+       [(SETUP, """    if o["numG1Powers"].as_u64() != Some(g1.len() as u64)
+        || o["numG2Powers"].as_u64() != Some(g2.len() as u64)
+    {
+""", "    if false {\n")],
+       "setup", "shape_refused_before_decoding", "points read before the declared count was compared"),
+    r1("cx2-a4-eip-counts-late",
+       [(SETUP, "    if sub.pot.g1.len() != sub.n || sub.pot.g2.len() != sub.n2 {\n", "    if false {\n")],
+       "setup", "shape_refused_before_decoding", "an EIP-4844 sub-transcript's points read before its count"),
+    r1("cx2-x1-link-followed", [(VEC, "    match std::fs::symlink_metadata(&p) {\n", "    match std::fs::metadata(&p) {\n")],
+       "vectors", "check_refuses_a_link", "the link was followed"),
+]
+
+# Task 15 Step 5: every task's whole list once more, at the final commit; then the review rounds'
+TASKS["all"] = (
+    [m for t in sorted((k for k in TASKS if k.isdigit()), key=int) for m in TASKS[t]] + TASKS["R1"] + TASKS["R2"]
+)
 
 # Equivalent mutants: not run, not counted as killed; stated in the task's record (Codex V-10, W-13)
 EQUIVALENT = {

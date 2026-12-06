@@ -16,6 +16,24 @@ use ark_serialize::{CanonicalDeserialize, CanonicalSerialize};
 use rand_chacha::rand_core::SeedableRng;
 use rand_chacha::ChaCha20Rng;
 
+/// ZAP-9's `POOL_TRANSCRIPT_SHA256`: the sha256 of the EIP-4844 ceremony's final `transcript.json` as published
+/// (`ethereum/kzg-ceremony` at 38185acb, its Git LFS oid; 253,714,449 bytes), the one file whose 2^15 sub-transcript is
+/// the release string (ARCH-POS-31's Change). Only a file with this hash is labelled `"release"` (review Z-13).
+pub const POOL_TRANSCRIPT_SHA256: [u8; 32] = [
+    0x8e, 0xd1, 0xc7, 0x38, 0x57, 0xe7, 0x7a, 0xe9, 0x8e, 0xa2, 0x3e, 0x36, 0xcd, 0xcf, 0x82, 0x8c,
+    0xcb, 0xf3, 0x2b, 0x42, 0x3f, 0xdd, 0xc7, 0x48, 0x0d, 0xe6, 0x58, 0xf9, 0xd1, 0x16, 0xc8, 0x48,
+];
+
+/// The label of a string whose file hashes to `sha256`: `"release"` for [`POOL_TRANSCRIPT_SHA256`], otherwise
+/// `"sha256:<hex>"`, its own name.
+pub fn label_of(sha256: &[u8; 32]) -> String {
+    if *sha256 == POOL_TRANSCRIPT_SHA256 {
+        "release".into()
+    } else {
+        format!("sha256:{}", hex::encode(sha256))
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SetupError {
     /// A contribution's secret is 0.
@@ -193,13 +211,17 @@ fn hex_of<T: CanonicalSerialize>(p: &T) -> String {
     format!("0x{}", hex::encode(b))
 }
 
-fn point_of<T: CanonicalDeserialize + CanonicalSerialize>(
+fn point_of<T: CanonicalDeserialize + CanonicalSerialize + AffineRepr>(
     v: &serde_json::Value,
 ) -> Result<T, SetupError> {
     let h = v
         .as_str()
         .and_then(|s| s.strip_prefix("0x"))
         .ok_or(SetupError::Transcript("a point's 0x hex"))?;
+    // the compressed width first, before any decoding (review CX2 A-4)
+    if h.len() != 2 * T::zero().compressed_size() {
+        return Err(SetupError::Transcript("a point's length"));
+    }
     let b = hex::decode(h).map_err(|_| SetupError::Transcript("a point's hex"))?;
     // compressed, ZCash flags (EIP-4844's encoding), on the curve and in the subgroup
     let p = T::deserialize_compressed(&b[..])
@@ -218,15 +240,16 @@ fn powers_of_json(o: &serde_json::Value, label: &str) -> Result<Powers, SetupErr
             .as_array()
             .ok_or(SetupError::Transcript("powersOfTau lists"))
     };
+    let (g1, g2) = (list("G1Powers")?, list("G2Powers")?);
+    // the declared counts before any point is decoded (review CX2 A-4)
+    if o["numG1Powers"].as_u64() != Some(g1.len() as u64)
+        || o["numG2Powers"].as_u64() != Some(g2.len() as u64)
+    {
+        return Err(SetupError::Shape);
+    }
     let t = Powers {
-        g1: list("G1Powers")?
-            .iter()
-            .map(point_of)
-            .collect::<Result<_, _>>()?,
-        g2: list("G2Powers")?
-            .iter()
-            .map(point_of)
-            .collect::<Result<_, _>>()?,
+        g1: g1.iter().map(point_of).collect::<Result<_, _>>()?,
+        g2: g2.iter().map(point_of).collect::<Result<_, _>>()?,
         label: label.into(),
     };
     counts_ok(&t, o["numG1Powers"].as_u64(), o["numG2Powers"].as_u64())?;
@@ -270,6 +293,10 @@ pub fn eip4844_powers(json: &[u8], n1: usize, label: &str) -> Result<Powers, Set
         .into_iter()
         .find(|t| t.n == n1)
         .ok_or(SetupError::Transcript("no sub-transcript of that size"))?;
+    // the declared counts before any point is decoded (review CX2 A-4)
+    if sub.pot.g1.len() != sub.n || sub.pot.g2.len() != sub.n2 {
+        return Err(SetupError::Shape);
+    }
     let t = Powers {
         g1: sub.pot.g1.iter().map(point_of).collect::<Result<_, _>>()?,
         g2: sub.pot.g2.iter().map(point_of).collect::<Result<_, _>>()?,

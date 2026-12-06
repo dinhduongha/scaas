@@ -25,6 +25,70 @@ pub const KEY_TAG_PLONK: &[u8] = b"SCAAS-ZETHER-POOL-KEY-PLONK-V1";
 /// The circuits the generator builds: the 16 withdraws, the two ragequits, the CP-PLONK deposit.
 pub const BUILT: core::ops::RangeInclusive<u8> = 0..=18;
 
+/// ZAP-9's `POOL_KEY_DIGESTS[0..18]`: each built circuit's key digest under the release string (the EIP-4844 2^15
+/// sub-transcript as published, `setup::POOL_TRANSCRIPT_SHA256`), as `keys-release.json` holds them (Task 17 Step 3).
+pub const POOL_KEY_DIGESTS: [[u8; 32]; 19] = [
+    // circuit 0
+    hex32("aea904caca5bc1a5f2084a9e2f5387a205f01d03ca3175ecfabd6214fe827962"),
+    // circuit 1
+    hex32("a39e2de6896e8bac40a3dc5743a7fa9e6bbd8b36a1869117a51c490ce749e330"),
+    // circuit 2
+    hex32("ed31b9f1e19582b3698e588b322cb89de89c1fb00eac06c6f289b50398a054ac"),
+    // circuit 3
+    hex32("a795a0f31c9a05046d8cbfc2221a36ffa6a594ef8375a757fef1316b175ba108"),
+    // circuit 4
+    hex32("06bb68c48409ccb53afd76cd85b56d9d9e38e12025136362b297eb98a1ee0ec1"),
+    // circuit 5
+    hex32("68e13769532a3b0354df24b4a58beeb59a19a96560db9d6407973ec19a661280"),
+    // circuit 6
+    hex32("9b2303abbb5903efb651aa8ca2cf493bc7d0e2b0705db9067de2e793a31d1b31"),
+    // circuit 7
+    hex32("c2357a499d8a9bc40b99416194b6468bf767ed08a0d8c867f7c43df938411c1f"),
+    // circuit 8
+    hex32("7bb2e92e9412f9fbe0f5fa3b552d45c69a72e1357abd306f7676ad4ee890dfe2"),
+    // circuit 9
+    hex32("4c9ba5ec278b3dbe4b9f0c6d1709ab15c2edf4f4c8dc625ade028aa03e340818"),
+    // circuit 10
+    hex32("f3abc3f8691d6938077d47217d39fec78276a6cdbd56a2f04909a2d73daca6c8"),
+    // circuit 11
+    hex32("22e9556aa4d8ae9c7d8466b803b77475c90fdd6792646c96f15ef59b1b480dbd"),
+    // circuit 12
+    hex32("34666fed37d317cff2f22db8afff068394cc539e3f901d55bc33289350fac6cd"),
+    // circuit 13
+    hex32("cea9fab13657ad036032636f7924701174286edef0c0fec6583999111d1d2518"),
+    // circuit 14
+    hex32("d3b77c53ade5e2566ffc59c7fa2033ed3522ce7e4a5fef3d476f584d91dddbbc"),
+    // circuit 15
+    hex32("f484677abfca77d2161059d9db76e08d0d646660c9be988ee60c643bf1560455"),
+    // circuit 16
+    hex32("1558496143f1c03a94d1d142e13c15aa30c4157458d607dea89556a24c86150c"),
+    // circuit 17
+    hex32("97e5d6ee5fe84155d27c39478dae3270de5e23ab47c575748aad3c975761e6a1"),
+    // circuit 18
+    hex32("02e02fd315b05cf8e9840b4e284932e18dabde83048579a55d305aef16f609b8"),
+];
+
+/// A 64-digit hex string as 32 bytes, at compile time.
+const fn hex32(h: &str) -> [u8; 32] {
+    let b = h.as_bytes();
+    assert!(b.len() == 64);
+    let mut out = [0u8; 32];
+    let mut i = 0;
+    while i < 32 {
+        out[i] = (nib(b[2 * i]) << 4) | nib(b[2 * i + 1]);
+        i += 1;
+    }
+    out
+}
+
+const fn nib(c: u8) -> u8 {
+    match c {
+        b'0'..=b'9' => c - b'0',
+        b'a'..=b'f' => c - b'a' + 10,
+        _ => panic!("a lower-case hex digit"),
+    }
+}
+
 /// One key: its bytes (`u64be(domain) ‖ u64be(inputs) ‖` the three lists `‖ G1(g) ‖ G2(h) ‖ G2(β·h)`), its
 /// commitment list (`u32be(n) ‖ …`, the bases), ZAP-9's preimage and its sha256.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -130,8 +194,8 @@ pub fn preprocess_id(
     let rows: Vec<u32> = cm.iter().map(|k| k.row).collect();
     let (mut pk, mut vk) = preprocess(srs, &c, &rows).map_err(|_| SetupError::Circuit)?;
     let digest = Sha256::digest(preimage_plonk(id, &vk, &cm)).into();
-    vk.id = Some((id, digest));
-    pk.vk.id = vk.id;
+    vk.id = Some((id, digest, cm.iter().map(|k| k.role).collect()));
+    pk.vk.id = vk.id.clone();
     Ok((pk, vk, cm))
 }
 

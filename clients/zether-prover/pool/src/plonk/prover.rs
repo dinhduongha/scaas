@@ -78,6 +78,13 @@ pub(crate) fn preprocess(
     }
     let domain_size = c.eval_domain_size()?;
     check_rows(cp_rows, c.num_inputs(), domain_size)?;
+    // a raw string's groups checked here, as `Powers::srs` does: `trim` reads `[τ]_2` (review CX2 A-3)
+    if srs.powers_of_g.len() < 2 || srs.powers_of_h.len() < 2 {
+        return Err(SnarkError::ParameterError(
+            "the string needs two powers in G1 and in G2".into(),
+        )
+        .into());
+    }
     if srs.max_degree() < c.srs_size()? {
         return Err(PlonkError::IndexTooLarge);
     }
@@ -122,7 +129,7 @@ pub(crate) fn prove<R: CryptoRng + RngCore>(
     committed: &[Committed],
     blinders: Option<&[(Fr, Fr)]>,
     cheat: Option<CpCheat>,
-) -> Result<(Proof, Vec<CpOpening>), PlonkError> {
+) -> Result<(Proof, zeroize::Zeroizing<Vec<CpOpening>>), PlonkError> {
     let n = c.eval_domain_size()?;
     if blinders.is_some_and(|b| b.len() != committed.len()) {
         return Err(
@@ -187,7 +194,7 @@ pub(crate) fn prove<R: CryptoRng + RngCore>(
 
     // The commit-and-prove columns (ZAP-38): two fresh blinders each; `cCp_k` absorbed after the wires, before β (C-6).
     let mut cp_polys = Vec::with_capacity(committed.len());
-    let mut openings = Vec::with_capacity(committed.len());
+    let mut openings = zeroize::Zeroizing::new(Vec::with_capacity(committed.len()));
     for (k, x) in committed.iter().enumerate() {
         let (r0, r1) = match blinders {
             Some(b) => b[k],
@@ -247,7 +254,9 @@ pub(crate) fn prove<R: CryptoRng + RngCore>(
     ch.zeta = t.challenge();
     // ζ in the evaluation domain: `L_1(ζ)` divides by zero; refused here as the verifier refuses it (review Z-32)
     if super::zeta_in_domain(n, ch.zeta) {
-        return Err(PlonkError::IndexError);
+        return Err(PlonkError::from(SnarkError::ParameterError(
+            "zeta in the evaluation domain (probability n/r): prove again with another seed".into(),
+        )));
     }
 
     // Round 4: the evaluations and the linearisation polynomial.

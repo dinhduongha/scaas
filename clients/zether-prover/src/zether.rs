@@ -834,7 +834,7 @@ pub fn seal_memo<C: ZCurve>(
     salt: &[u8; 16],
     auditor: bool,
     legs: &[(G<C>, u64)],
-) -> Vec<u8> {
+) -> Result<Vec<u8>, ZError> {
     seal_memo_to::<C>(
         x,
         h,
@@ -854,18 +854,25 @@ fn seal_memo_to<C: ZCurve>(
     salt: &[u8; 16],
     auditor: bool,
     legs: impl Iterator<Item = (u64, [u8; 32])>,
-) -> Vec<u8> {
-    // sized once for the most legs, so no growth leaves a partial plaintext behind in a freed buffer
+) -> Result<Vec<u8>, ZError> {
+    // sized once for the most legs, so no growth leaves a partial plaintext behind in a freed buffer; a leg past
+    // MAX_RECIPIENTS refused before it is written (review CX2 A-2)
     let mut plain = Zeroizing::new(Vec::with_capacity(memo_len(MAX_RECIPIENTS)));
     plain.push(u8::from(auditor));
-    for (v, ua) in legs {
+    for (i, (v, ua)) in legs.enumerate() {
+        if i == MAX_RECIPIENTS {
+            return Err(ZError::BadStatement("memo: more legs than MAX_RECIPIENTS"));
+        }
         plain.extend_from_slice(&v.to_be_bytes());
         plain.extend_from_slice(&ua);
+    }
+    if plain.len() == 1 {
+        return Err(ZError::BadStatement("memo: no leg"));
     }
     let ks = memo_stream::<C>(x, h, from_ua, salt, plain.len());
     let mut memo = salt.to_vec();
     memo.extend(plain.iter().zip(ks.iter()).map(|(a, b)| a ^ b));
-    memo
+    Ok(memo)
 }
 
 /// One leg of an opened memo.
@@ -884,7 +891,11 @@ fn open_memo<C: ZCurve>(
     from_ua: &[u8; 32],
     memo: &[u8],
 ) -> Result<([u8; 16], bool, Vec<MemoLeg>), ZError> {
-    if memo.len() < memo_len(1) || !(memo.len() - 17).is_multiple_of(40) {
+    // 1 to MAX_RECIPIENTS legs, checked before the keystream is drawn (review CX2 A-2)
+    if memo.len() < memo_len(1)
+        || memo.len() > memo_len(MAX_RECIPIENTS)
+        || !(memo.len() - 17).is_multiple_of(40)
+    {
         return Err(ZError::BadStatement("memo length"));
     }
     let salt: [u8; 16] = memo[..16].try_into().unwrap();
@@ -1904,6 +1915,12 @@ pub fn prepare_pool_deposit<C: ZCurve, R: RngCore + CryptoRng>(
     balance: u64,
     rng: &mut R,
 ) -> Result<PoolDeposit<C>, ZError> {
+    // ZAP-15 (2) before anything is encrypted to the sink (review R2-1; `validate` repeats it in step 2)
+    if encode_point::<C>(&h_pool) != crate::pool::h_pool_bytes(&header.chain_uid, &header.token) {
+        return Err(ZError::BadStatement(
+            "pool deposit: the leg's key is not the token's H_pool",
+        ));
+    }
     let header = Header {
         binding: Binding::Unwrap([0u8; 32]),
         ..header
@@ -2009,7 +2026,7 @@ fn build_multi<C: ZCurve, R: RngCore + CryptoRng>(
         let to = recipients
             .iter()
             .map(|(y, v)| (*v, if pool { [0u8; 32] } else { ua_of::<C>(y) }));
-        seal_memo_to::<C>(&key.x, &header, &key.ua(), &salt, aud, to)
+        seal_memo_to::<C>(&key.x, &header, &key.ua(), &salt, aud, to)?
     } else {
         Vec::new()
     };
@@ -2445,6 +2462,24 @@ mod tests {
                 matches!(deposit(sink), Err(ZError::BadStatement(_))),
                 "{name} accepted"
             );
+            // refused by step 1 in both modes, before the amount is encrypted to it (review R2-1, CX2 A-1)
+            for mode in [TransferMode::Bundle, TransferMode::Hash] {
+                let prep = prepare_pool_deposit(
+                    &key,
+                    header.clone(),
+                    mode,
+                    sink,
+                    250_000,
+                    G::<C>::zero(),
+                    acc,
+                    1_000_000,
+                    &mut ChaCha20Rng::seed_from_u64(44),
+                );
+                assert!(
+                    matches!(prep, Err(ZError::BadStatement(_))),
+                    "{name}, {mode:?}: prepared, the amount encrypted to it"
+                );
+            }
             let mut bad = st.clone();
             bad.legs[0].y_t = sink;
             assert!(bad.validate().is_err(), "{name} passed the statement check");
