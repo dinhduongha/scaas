@@ -3,7 +3,8 @@
 # pqzl/test/ct.sh). Run under scripts/capped from the repository root:
 #   scripts/capped pqz-core/pqzh/ligero/runs/ct.sh <label> [rels] [nprove] [set]   -> runs/ct-<label>.txt
 # rels: src/bin/ct.rs's bit mask (default 1048575: the six forms, the six op 7 shapes and the eight pool relations,
-# pqz-pool L1 Task 26a; the pool fixtures need feature test-hooks); nprove: proofs per relation
+# pqz-pool L1 Task 26a; the pool's honest fixtures are built under ctgrind, never test-hooks: the shipped witness
+# generation, every cheat hook the constant false; L0+L1 review cx R-11); nprove: proofs per relation
 # (default 1); set: the parameter set (cargo feature set-<set>; default none = n2048-kmax1024). The crate is built with the
 # test-only feature ctgrind (release profile, x86-64); src/bin/ct.rs marks the witness and rnd32 undefined (secret)
 # and proves at the set's preset (Params::proven); memcheck then reports every branch ("Conditional jump
@@ -24,7 +25,7 @@ VG="valgrind --tool=memcheck --error-limit=no --num-callers=12 --track-origins=n
 count() { grep -c "Conditional jump or move depends\|Use of uninitialised value\|Syscall param" "$1"; }
 # the tree: HEAD and a hash of the uncommitted diff of this directory (empty diff: e3b0c442...)
 echo "# ct $L: HEAD $(git rev-parse HEAD), diff sha256 $(git diff HEAD -- . | sha256sum | cut -c1-16), $(valgrind --version), rels ${2:-1048575}, nprove ${3:-1}, set ${4:-n2048-kmax1024}" >"$O"
-cargo build -j2 --release --offline --features ctgrind,test-hooks${4:+,set-$4} --bin ct >>"$O" 2>&1 || exit 1
+cargo build -j2 --release --offline --features ctgrind${4:+,set-$4} --bin ct >>"$O" 2>&1 || exit 1
 rustc --version >>"$O" # rust-toolchain.toml's compiler
 $VG --log-file=target/ct/rust-${4:-n2048-kmax1024}.vg $CARGO_TARGET_DIR/release/ct "${2:-1048575}" "${3:-1}" >>"$O" 2>&1
 rc=$?

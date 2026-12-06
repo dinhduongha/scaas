@@ -6,11 +6,18 @@
 
 /// the relation tests' builders, cheats included (Task 20b: moved from tests/pool_*.rs; the vector generator's
 /// `cheat.json` rows are built by them)
+// the relation tests' builders with their cheats (hooks): `test-hooks` only; `honest` (below) is built under
+// `ctgrind` too (L0+L1 review cx R-11)
+#[cfg(feature = "test-hooks")]
 pub mod cheats;
+#[cfg(feature = "test-hooks")]
 pub mod creator;
+#[cfg(feature = "test-hooks")]
 pub mod hidden;
 pub mod note_in;
+#[cfg(feature = "test-hooks")]
 pub mod ragequit_link;
+#[cfg(feature = "test-hooks")]
 pub mod withdraw;
 
 use pqz_stmt::pool::{

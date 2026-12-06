@@ -8,12 +8,15 @@
 //! `C1` where the name varies on `C` (controller call 37: the `C0` owner holds `ask` / `nk`), every other letter it
 //! varies on set, over both matrices (MDS, P2), one proof each; every witness value marked secret (`mark`). Default
 //! 4095 = the twelve PQZH relations; 1048575 = all twenty. A mask bit with no relation is refused (exit 2). Proof j uses
-//! rnd32 = [j; 32], the seeds of ligero_bench's `fnv_by_seed`. Every proof must verify. Run by `runs/ct.sh` (features `ctgrind`,
-//! `test-hooks` for the pool fixtures; x86-64).
+//! rnd32 = [j; 32], the seeds of ligero_bench's `fnv_by_seed`. Every proof must verify. Run by `runs/ct.sh` (feature `ctgrind` alone:
+//! the pool's honest fixtures are built under it, never `test-hooks`, so the cheat hooks are the constant false and the
+//! measured witness generation is the shipped one; L0+L1 review cx R-11 + Fable C-2; x86-64).
 use pqz_stmt::pool::{Flags, PoolName};
 use pqzh_ligero::client::{inputs, rel_name, setup};
 use pqzh_ligero::pool::fixture::honest;
-use pqzh_ligero::pool::rel::{self, ChangeWit, OutWit, Owner, Wit};
+use pqzh_ligero::pool::rel::{
+    self, ChangeWit, LinkWit, NoteInWit, NoteOutWit, OutWit, Owner, RagequitWit, Wit, WithdrawWit,
+};
 use pqzh_ligero::pool::PoolMatrix;
 use pqzh_ligero::{ct, multi_rels, prove, verify, Params, Rel, RELS};
 
@@ -23,76 +26,117 @@ use pqzh_ligero::{ct, multi_rels, prove, verify, Params, Rel, RELS};
 /// (`creator`): marked; under `C0` the statement fixes it (kept: `prove` refuses a passed change there), so only its
 /// words are marked.
 fn mark(w: &Wit, creator: bool) {
+    // every struct destructured whole (Fable L-4): a field added to a witness does not build until it is marked here
     let out = |o: &OutWit| {
-        ct::secret(&o.digits);
-        ct::secret(&o.r[..]);
-        ct::secret(&o.e1[..]);
-        ct::secret(&o.e2_r[..]);
-        if let Some(e) = &o.e2_a {
+        let OutWit {
+            digits,
+            r,
+            e1,
+            e2_r,
+            e2_a,
+        } = o;
+        ct::secret(digits);
+        ct::secret(&r[..]);
+        ct::secret(&e1[..]);
+        ct::secret(&e2_r[..]);
+        if let Some(e) = e2_a {
             ct::secret(&e[..]);
         }
     };
     match w {
-        Wit::Withdraw(w) => {
-            ct::secret(&w.keys);
-            ct::secret(&w.rho);
-            ct::secret(&w.v);
-            ct::secret(&w.beta);
-            ct::secret(&w.label);
-            ct::secret(&w.idx);
-            ct::secret(&w.path);
-            if let Some(a) = &w.asp {
+        Wit::Withdraw(WithdrawWit {
+            keys,
+            rho,
+            v,
+            beta,
+            label,
+            idx,
+            path,
+            asp,
+            change_v,
+            change,
+            link,
+            cw,
+            out: o,
+        }) => {
+            ct::secret(keys);
+            ct::secret(rho);
+            ct::secret(v);
+            ct::secret(beta);
+            ct::secret(label);
+            ct::secret(idx);
+            ct::secret(path);
+            if let Some(a) = asp {
                 ct::secret(a);
             }
-            ct::secret(&w.change_v);
+            ct::secret(change_v);
             if creator {
-                ct::secret::<ChangeWit>(&w.change);
+                ct::secret::<ChangeWit>(change);
             } else {
-                match &w.change {
+                match change {
                     ChangeWit::Kept { rho2 } => ct::secret(rho2),
                     ChangeWit::Passed { a2 } => ct::secret(a2),
                 }
             }
-            if let Some(l) = &w.link {
+            if let Some(l) = link {
                 ct::secret(l);
             }
-            if let Some(c) = &w.cw {
+            if let Some(c) = cw {
                 ct::secret(c);
             }
-            if let Some(o) = &w.out {
+            if let Some(o) = o {
                 out(o);
             }
         }
-        Wit::NoteIn(w) => {
-            ct::secret(&w.r[..]);
-            ct::secret(&w.e1[..]);
-            ct::secret(&w.e2[..]);
-            ct::secret(&w.digits);
-            ct::secret(&w.beta);
-            ct::secret(&w.p);
+        Wit::NoteIn(NoteInWit {
+            r,
+            e1,
+            e2,
+            digits,
+            beta,
+            p,
+        }) => {
+            ct::secret(&r[..]);
+            ct::secret(&e1[..]);
+            ct::secret(&e2[..]);
+            ct::secret(digits);
+            ct::secret(beta);
+            ct::secret(p);
         }
-        Wit::NoteOut(w) => {
-            ct::secret(&w.rho_w);
-            out(&w.out);
+        Wit::NoteOut(NoteOutWit { rho_w, out: o }) => {
+            ct::secret(rho_w);
+            out(o);
         }
-        Wit::Ragequit(w) => {
-            ct::secret(&w.v);
-            ct::secret(&w.beta);
-            ct::secret(&w.rho);
-            match &w.owner {
+        Wit::Ragequit(RagequitWit {
+            v,
+            beta,
+            rho,
+            owner,
+            out: o,
+        }) => {
+            ct::secret(v);
+            ct::secret(beta);
+            ct::secret(rho);
+            match owner {
                 Owner::Keys(k) => ct::secret(k),
                 Owner::Addr(a) => ct::secret(a),
             }
-            if let Some(o) = &w.out {
+            if let Some(o) = o {
                 out(o);
             }
         }
-        Wit::Link(w) => {
-            ct::secret(&w.digits);
-            ct::secret(&w.rho_l);
-            ct::secret(&w.r[..]);
-            ct::secret(&w.e1[..]);
-            ct::secret(&w.e2[..]);
+        Wit::Link(LinkWit {
+            digits,
+            rho_l,
+            r,
+            e1,
+            e2,
+        }) => {
+            ct::secret(digits);
+            ct::secret(rho_l);
+            ct::secret(&r[..]);
+            ct::secret(&e1[..]);
+            ct::secret(&e2[..]);
         }
     }
 }
@@ -105,6 +149,11 @@ fn fnv(pf: &Result<Vec<u8>, &str>) -> u32 {
 }
 
 fn main() {
+    // the evidence is of the shipped shape (L0+L1 review cx R-11 + Fable C-2): a build with the cheat hooks is refused
+    if cfg!(feature = "test-hooks") {
+        eprintln!("ct: built with test-hooks (the cheat hooks branch): build with feature ctgrind alone");
+        std::process::exit(2);
+    }
     let a: Vec<String> = std::env::args().collect();
     let arg = |i: usize, d: u32| a.get(i).map_or(d, |s| s.parse().expect("a number"));
     let (rels, np) = (arg(1, 4095), arg(2, 1));

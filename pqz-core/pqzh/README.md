@@ -110,8 +110,8 @@ scripts/capped pqz-core/pqzh/ligero/runs/ct.sh <label>    # from the repository 
 **Prover hygiene (review round 2, 2026-10-19).** The prover keeps no branch, table address or 64-bit division on
 secret values (witness, `rnd32`, masks): `runs/ct.sh` builds the test-only feature `ctgrind`, proves all twelve
 relations and the eight pool relations (PQP-41's names, each its fixtures: `C0` and `C1` where the name varies on
-`C`, every other letter it varies on set, over both matrices; with `test-hooks` for the fixtures; pqz-pool L1 Task 26a,
-controller call 37) with the witness and `rnd32` marked secret under valgrind
+`C`, every other letter it varies on set, over both matrices; the honest fixtures are built under `ctgrind` itself, without `test-hooks`, so the measured
+witness generation is the shipped one; pqz-pool L1 Task 26a, controller call 37, L0+L1 review cx R-11) with the witness and `rnd32` marked secret under valgrind
 memcheck and must report nothing (a mask bit with no relation is refused, exit 2); the inventory,
 the declassified points and the wasm32 code check are in
 [O-pqzh-constant-time.md](../research/code-review-2026-10-19/O-pqzh-constant-time.md). Every secret buffer is wiped

@@ -1276,7 +1276,7 @@ pub fn zero_stmt(n: PoolName, f: Flags, m: PoolMatrix) -> PoolStmt {
 
 /// Q2 for tests (test-hooks): [`try_verify`]'s verdict; a verifier buffer not reserved panics, never `false` (review
 /// Fable R-5: a node fault is never an invalid proof)
-#[cfg(feature = "test-hooks")]
+#[cfg(any(feature = "test-hooks", feature = "ctgrind"))]
 pub fn verify(op: u8, stmt: &[u8], proof: &[u8], p: &Params) -> bool {
     try_verify(op, stmt, proof, p).expect("a verifier buffer not reserved")
 }

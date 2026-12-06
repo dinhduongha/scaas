@@ -23,7 +23,10 @@ macro_rules! cheat {
 }
 
 pub mod cs;
-#[cfg(feature = "test-hooks")]
+// the honest fixtures also under `ctgrind` (L0+L1 review cx R-11 + Fable C-2: the cth binary is built without
+// `test-hooks`, so it measures the shipped witness generation, every `cheat!` the constant false); the cheat
+// builders and the hooks stay `test-hooks`
+#[cfg(any(feature = "test-hooks", feature = "ctgrind"))]
 pub mod fixture;
 pub mod gadgets;
 pub mod hash;
