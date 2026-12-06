@@ -24,13 +24,21 @@ const be64 = (n) => {
   return b;
 };
 const word = (b, i) => new DataView(b.buffer, b.byteOffset + i, 8).getBigUint64(0);
+/// a field modulus: 2 <= q < 2^64 (every set's q is a 64-bit word; review E-11: a bad row file must not stall `expand`)
+const modulus = (q) => {
+  q = big(q);
+  if (q < 2n || q >= 1n << 64n) throw new RangeError("pqz-pool: q outside [2, 2^64)");
+  return q;
+};
+/// the tree depth of every pool (PQP-7)
+const DEPTH = 32;
 
 /// the pool hash of one hash row file (`hashJson`: the parsed hash-<matrix>.json): `{ q, permute, compress, capacity,
 /// sponge, tcompress }`, every input and output an array of BigInt field words
 export function poolHash(hashJson) {
   const c = hashJson.constants;
   if (!c) throw new Error("pqz-pool: the hash row file has no constants");
-  const q = big(hashJson.q);
+  const q = modulus(hashJson.q);
   const rf = hashJson.rf;
   const rcFull = c.RC_FULL.map((r) => r.map(big));
   const rcPart = c.RC_PART.map(big);
@@ -38,11 +46,20 @@ export function poolHash(hashJson) {
   const mu = c.MU.map(big);
   const iv = c.IV.map(big);
   if (rcFull.length !== rf || rcPart.length !== hashJson.rp) throw new Error("pqz-pool: round counts");
+  // review group 11 (Codex C-9 / X-3, Fable C-2): the shapes and values Rust and Solidity take; a word outside [0, q)
+  // is refused, never reduced (PQP-40, PQP-8: one canonical value)
+  const words = (v, n, what) => {
+    if (!Array.isArray(v) || (n !== undefined && v.length !== n)) throw new RangeError(`pqz-pool: ${what}: ${n} words`);
+    return v.map((x) => {
+      const w = big(x);
+      if (w < 0n || w >= q) throw new RangeError(`pqz-pool: ${what}: a word outside [0, q)`);
+      return w;
+    });
+  };
   const cube = (x) => (((x * x) % q) * x) % q;
   const ext = (v) => me.map((row) => row.reduce((a, m, j) => a + m * v[j], 0n) % q);
   const permute = (s0) => {
-    if (s0.length !== T) throw new Error("pqz-pool: 16 words");
-    let s = ext(s0.map(big));
+    let s = ext(words(s0, T, "permute"));
     for (let r = 0; r < rf / 2; r++) s = ext(s.map((x, i) => cube((x + rcFull[r][i]) % q)));
     for (const k of rcPart) {
       s[0] = cube((s[0] + k) % q);
@@ -53,11 +70,17 @@ export function poolHash(hashJson) {
     return s;
   };
   const compress = (l, r) => {
-    const o = permute([...l, ...r]);
-    return l.map((x, i) => (o[i] + big(x)) % q);
+    l = words(l, 8, "compress left");
+    const o = permute([...l, ...words(r, 8, "compress right")]);
+    return l.map((x, i) => (o[i] + x) % q);
   };
-  const capacity = (tag, n, dom) => [big(tag), big(n), ...iv.map((x, i) => (x + big(dom[i])) % q)];
+  const capacity = (tag, n, dom) => {
+    dom = words(dom, iv.length, "domain");
+    return [big(tag), big(n), ...iv.map((x, i) => (x + dom[i]) % q)];
+  };
   const sponge = (tag, dom, m) => {
+    m = words(m, undefined, "sponge message");
+    if (m.length < 1 || m.length > 19) throw new RangeError("pqz-pool: sponge message: 1 to 19 words");
     let s = [...Array(8).fill(0n), ...capacity(tag, m.length, dom)];
     for (let c0 = 0; c0 < m.length; c0 += 8) {
       m.slice(c0, c0 + 8).forEach((x, i) => {
@@ -70,8 +93,8 @@ export function poolHash(hashJson) {
   const tcompress = (tag, dom, x, y) => {
     const k = capacity(tag, 16, dom);
     return compress(
-      x,
-      y.map((v, i) => (big(v) + k[i]) % q),
+      words(x, 8, "tagged compress left"),
+      words(y, 8, "tagged compress right").map((v, i) => (v + k[i]) % q),
     );
   };
   return { q, permute, compress, capacity, sponge, tcompress };
@@ -80,7 +103,9 @@ export function poolHash(hashJson) {
 /// field words from keccak256(seed ‖ be64(ctr)), ctr from 0: 8-byte big-endian words masked to the bit length of
 /// q - 1, accepted below q (the spike's `expand`, PQP-5 and PQP-6's method)
 export function expand(seed, n, q) {
-  q = big(q);
+  q = modulus(q);
+  // the largest use is a sink key of N <= 2816 coefficients; the bound keeps a bad count from running away (E-11)
+  if (!Number.isInteger(n) || n < 0 || n > 1 << 16) throw new RangeError("pqz-pool: expand: 0 to 2^16 words");
   const mask = (1n << BigInt((q - 1n).toString(2).length)) - 1n;
   const out = [];
   for (let ctr = 0n; out.length < n; ctr++) {
@@ -134,6 +159,7 @@ const eq = (a, b) => a.length === b.length && a.every((x, i) => big(x) === big(b
 /// every row of a hash row file recomputed with its own constants: the problems, [] if none (the generator's
 /// `check_rows`)
 export function checkHashRows(kat) {
+  if (kat.tree?.depth !== DEPTH) throw new RangeError(`pqz-pool: the tree depth is ${DEPTH}`);
   const h = poolHash(kat);
   const bad = [];
   kat.permute.forEach((r, k) => eq(h.permute(r.input), r.output) || bad.push(`permute row ${k}`));

@@ -17,7 +17,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { poolHash, poolDom, poolLabel, checkHashRows } from "../src/pqz-pool.js";
+import { poolHash, poolDom, poolLabel, checkHashRows, expand } from "../src/pqz-pool.js";
 
 const DIR = fileURLToPath(new URL("../../../smartcontracts/vectors/pqz-pool", import.meta.url));
 const SCRIPT = fileURLToPath(new URL("../scripts/pqz-pool-vectors.mjs", import.meta.url));
@@ -59,4 +59,47 @@ test("label below 2^32 only", () => {
   const pi = poolDom(new Uint8Array(32).fill(7), new Uint8Array(20).fill(0x11), h.q);
   assert.equal(poolLabel(h, pi, 2 ** 32 - 1).length, 8);
   assert.throws(() => poolLabel(h, pi, 2 ** 32), RangeError);
+});
+
+// review group 11 (Codex C-9 / X-3, E-11; Fable C-2): the hash takes only the shapes and values Rust and Solidity take
+test("hash input shapes: sponge 1..19 words, compression 8 + 8", () => {
+  const h = poolHash(kat("n2304-kmax4096", "mds"));
+  const dom = Array(6).fill(1n);
+  const w = (n) => Array(n).fill(3n);
+  assert.equal(h.sponge(6, dom, w(1)).length, 8, "the positive control: 1 word");
+  assert.equal(h.sponge(6, dom, w(19)).length, 8, "the positive control: 19 words");
+  assert.equal(h.compress(w(8), w(8)).length, 8, "the positive control: 8 + 8");
+  assert.equal(h.tcompress(10, dom, w(8), w(8)).length, 8, "the positive control: tagged 8 + 8");
+  assert.throws(() => h.sponge(6, dom, []), RangeError, "an empty message");
+  assert.throws(() => h.sponge(6, dom, w(20)), RangeError, "20 words");
+  assert.throws(() => h.compress(w(7), w(9)), RangeError, "7 + 9");
+  assert.throws(() => h.tcompress(10, dom, w(7), w(9)), RangeError, "tagged 7 + 9");
+  assert.throws(() => h.sponge(6, dom.slice(1), w(1)), RangeError, "a domain of 5 words");
+});
+
+test("hash words outside [0, q) refused, never reduced", () => {
+  const h = poolHash(kat("n2304-kmax4096", "mds"));
+  const dom = Array(6).fill(1n);
+  const top = h.q - 1n;
+  assert.equal(h.sponge(6, dom, [top]).length, 8, "the positive control: q - 1");
+  assert.equal(h.permute(Array(16).fill(top)).length, 16, "the positive control: q - 1");
+  for (const bad of [h.q, h.q + 5n, -1n]) {
+    assert.throws(() => h.sponge(6, dom, [bad]), RangeError, `sponge ${bad}`);
+    assert.throws(() => h.sponge(6, [bad, ...dom.slice(1)], [1n]), RangeError, `domain ${bad}`);
+    assert.throws(() => h.permute([bad, ...Array(15).fill(0n)]), RangeError, `permute ${bad}`);
+    assert.throws(() => h.compress([bad, ...Array(7).fill(0n)], Array(8).fill(0n)), RangeError, `compress ${bad}`);
+    assert.throws(() => h.tcompress(10, dom, Array(8).fill(0n), [bad, ...Array(7).fill(0n)]), RangeError);
+  }
+});
+
+test("a hash row file's modulus, tree depth and expand count are bounded", () => {
+  const j = kat("n2304-kmax4096", "mds");
+  assert.deepEqual(checkHashRows(j), [], "the positive control");
+  for (const q of ["0", "-7", "1", String(2n ** 64n)])
+    assert.throws(() => poolHash({ ...j, q }), RangeError, `q = ${q}`);
+  assert.throws(() => checkHashRows({ ...j, tree: { ...j.tree, depth: 33 } }), RangeError, "depth 33");
+  const seed = new Uint8Array(32);
+  assert.equal(expand(seed, 6, 61275424977257n).length, 6, "the positive control");
+  for (const q of [0n, 1n, -3n]) assert.throws(() => expand(seed, 1, q), RangeError, `expand q = ${q}`);
+  for (const n of [-1, 1.5, 2 ** 20]) assert.throws(() => expand(seed, n, 61275424977257n), RangeError, `n = ${n}`);
 });
