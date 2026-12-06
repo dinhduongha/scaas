@@ -15,6 +15,8 @@ GUARD = "scaas-node/src/guard.rs"
 TYPED_RS = "scaas-node/src/typed.rs"
 UAJSON = "clients/ua-rs/src/json.rs"
 ABI_RS = "scaas-node/src/abi.rs"
+CK_EVM = "clients/clientkeys/src/evm.js"
+CK_FACTORY = "clients/clientkeys/src/factory.js"
 SDKGAS = "smartcontracts/evm/test/vectors/sdk_gas.json"  # as in 25a.py
 SDKREG = "test/gas/SdkGasRegistry.t.sol"
 
@@ -212,5 +214,19 @@ MUTANTS = [
         [(UAP, "    if kind == 0x0120 {\n        return Err(UAError::NotVerifiable);\n    }\n    if !is_record_of(kind, key_data, ua)? {", "    if !is_record_of(kind, key_data, ua)? {")],
         uars("ua_portable", "payment_kem_record_msig_not_verifiable"),
         "payment_kem_record_msig_not_verifiable",
+    ),
+    # round 2 E-8: a uint field's JS number past 2^53 is refused, never rounded
+    (
+        "e8-unsafe-number-rounded",
+        [(CK_EVM, ' || (typeof v === "number" && !Number.isSafeInteger(v))) refuse(', ") refuse(")],
+        ck("test/typed-ops.test.js"),
+        "CTR-GOV-34: UAPqzPoolExclude, UAZetherPoolExclude",
+    ),
+    # round 2 E-9: a factory config's uint is an integer as given ("" / false never 0)
+    (
+        "e9-pool-mode-bigint",
+        [(CK_FACTORY, "const n = intOf(v, path);", "const n = BigInt(v);")],
+        ck("test/typed-ops.test.js"),
+        "the router creations: the named config vector binds initHash",
     ),
 ]

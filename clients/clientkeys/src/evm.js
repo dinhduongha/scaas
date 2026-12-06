@@ -1308,7 +1308,8 @@ function canonical(type, v, types) {
   if (!uintN) refuse(`${type} is not a supported field type`);
   const bits = Number(uintN[1]);
   const numeric = typeof v !== "object" && /^(0x[0-9a-fA-F]+|[0-9]+)$/.test(String(v));
-  if (v != null && !numeric) refuse(`${v} is not a ${type}`);
+  // review R2 E-8: a JS number past 2^53 is already rounded (9007199254740993 reads as …992): digits or a bigint only
+  if ((v != null && !numeric) || (typeof v === "number" && !Number.isSafeInteger(v))) refuse(`${v} is not a ${type}`);
   const n = BigInt(v ?? 0);
   if (n >= 1n << BigInt(bits)) refuse(`${n} is out of range for a ${type}`);
   return bits <= 32 ? Number(n) : String(n);

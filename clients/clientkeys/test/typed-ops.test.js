@@ -567,6 +567,16 @@ test("CTR-GOV-34: UAPqzPoolExclude, UAZetherPoolExclude", () => {
     message: { ...p.message, path: [] },
   });
   assert.notEqual(hex(hashTypedData(empty)), pd.digest, "the empty path is another digest");
+  // review R2 E-8: a uint64 above 2^53 is exact as decimal digits; a JS number there is already rounded, refused
+  const pb = (depositNo) =>
+    hex(
+      hashTypedData(
+        builders[`${bld("UAPqzPoolExclude")}TypedData`]({ ...domainOf(p, pd), message: { ...p.message, depositNo } }),
+      ),
+    );
+  assert.notEqual(pb("9007199254740992"), pb("9007199254740993"), "adjacent deposits above 2^53 differ");
+  assert.throws(() => pb(9007199254740993), /not a uint64/, "an unsafe number is refused, never rounded");
+  assert.equal(pb(9007199254740991), pb("9007199254740991"), "a safe number equals its digits");
 });
 
 // CTR-GOV-28 (owner 2026-11-13): every admin op of a token, the DEX or a registry signs the target's chain word as its last op
@@ -1646,6 +1656,16 @@ test("the router creations: the named config vector binds initHash", () => {
     maxWrapSupply !== undefined && burner !== undefined,
     "the vector names both (create_config.json regenerated)",
   );
+  // review R2 E-9: a pool's `mode` is an integer as given; "" / false / true / [1] refused, never encoded as DEFAULT (0)
+  for (const pool of ["pqzPool", "zetherPool"]) {
+    const c = K.token.config;
+    const at = (mode) => ({ ...c, conf: { ...c.conf, [pool]: { ...c.conf[pool], mode } } });
+    assert.equal(creationInitArgs("token", at(0)), creationInitArgs("token", at("0")), `${pool}: DEFAULT as 0 and "0"`);
+    assert.notEqual(creationInitArgs("token", at(0)), creationInitArgs("token", at(1)), `${pool}: the mode is encoded`);
+    for (const bad of ["", false, true, [1]]) {
+      assert.throws(() => creationInitArgs("token", at(bad)), /not an integer/, `${pool}.mode ${JSON.stringify(bad)}`);
+    }
+  }
 });
 
 // Owner 2026-11-12 (mtxCreateInstance, both forms): the `instance` row of create_config.json (forge test_instanceInitCallKat, the
