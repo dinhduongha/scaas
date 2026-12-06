@@ -136,11 +136,8 @@ def killed_by(text, want):
 
 
 def ran_nothing(text):
-    """Whether a green run ran no test (a filter that matches none): forge's warning, or cargo's result lines all 0 / 0."""
-    if "no tests match the provided pattern" in text:
-        return True
-    res = re.findall(r"^test result: \w+\. (\d+) passed; (\d+) failed", text, re.M)
-    return bool(res) and all(p == "0" and f == "0" for p, f in res)
+    """Whether a run ran no test: the shared rule (scripts/mutant_guard.py), each runner's count or its words for none."""
+    return G.ran_nothing(text)
 
 
 def failure_line(text, want=None):
@@ -240,6 +237,10 @@ def run(task, mutants, only=None):
                     f"\n## {name}\n$ {cmd}\nrc={p.returncode} in {p.seconds:.0f} s"
                     f"{f' (timeout {p.timeout} s)' if p.timeout else ''}\n{text[-6000:]}\n"
                 )
+                if not p.timeout and ran_nothing(text):
+                    # as the baseline: a mutant's run of no test proves nothing (follow-up of the sdk-gas-split review)
+                    print(f"[mutants] {task}: FAIL {name}: its run ran no test, nothing written: {cmd}")
+                    return 2
                 by = failure_line(text, expect)
                 if p.timeout:
                     outcome = G.outcome(p, "killed")

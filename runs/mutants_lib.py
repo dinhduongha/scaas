@@ -4,7 +4,8 @@ lists mutants as (name, [(file, old, new), ...], test command[, expect]); `expec
 hold (the named test's own failure reason), else the outcome is `killed elsewhere` and counts as a survivor; `check` verifies every `old` occurs exactly once (the mutant loads); `run` applies
 one mutant at a time, runs its test command from the worktree root (through scripts/capped, foreground), restores the files
 byte for byte, and records the outcome in the task's `-mutants.txt`: `killed` (the test failed), `survived` (it passed),
-`not loaded` (the text is missing or the mutant does not compile). Last line: `N mutants, K killed, S survived, L not loaded`.
+`not loaded` (the text is missing or the mutant does not compile). A run, baseline or mutant, that ran no test
+(scripts/mutant_guard.py `ran_nothing`) refuses the whole run (rc 2, nothing written). Last line: `N mutants, K killed, S survived, L not loaded`.
 A hung run is `killed (timeout N s)`: each command first runs once unmutated (it must pass), and a mutant's run past 3 x
 that baseline (at least 10 min, or `--timeout N`) has its whole process group killed; it counts as killed. A target file that
 differs from HEAD refuses the run (rc 2: a leftover mutation); every mutated file is restored and checked in a `finally`, on
@@ -49,6 +50,9 @@ def run(task, mutants, only=None, prefix="2026-11-21-avax-dot-arweave"):
             if p.returncode != 0:
                 print(f"[mutants] {task}: FAIL baseline red (rc={p.returncode}), nothing written: {cmd}")
                 return 2
+            if G.ran_nothing(p.stdout + p.stderr):
+                print(f"[mutants] {task}: FAIL baseline ran no test, nothing written: {cmd}")
+                return 2
             base[cmd] = p.seconds
         for k, (name, edits, cmd, *ex) in enumerate(mutants, 1):
             if only and name not in only:
@@ -68,6 +72,9 @@ def run(task, mutants, only=None, prefix="2026-11-21-avax-dot-arweave"):
                     p = G.run(cmd, limit, shell=True, cwd=ROOT, capture_output=True, text=True)
                     text = p.stdout + p.stderr
                     lg.write(f"\n## {name}\n$ {cmd}\nrc={p.returncode} in {p.seconds:.0f} s\n{text[-6000:]}\n")
+                    if not p.timeout and G.ran_nothing(text):
+                        print(f"[mutants] {task}: FAIL {name}: its run ran no test, nothing written: {cmd}")
+                        return 2
                     if p.timeout:
                         outcome = G.outcome(p, "killed")
                     elif p.returncode == 0:

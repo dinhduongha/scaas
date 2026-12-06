@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-"""Control of runs/mutants_lib.py's name selection (review CX56 X-3): `run` with a name outside the task's list, alone or
+"""Control of runs/mutants_lib.py's name selection (review CX56 X-3) and its refusal of a run of no test: `run` with a name outside the task's list, alone or
 beside a valid one, is refused (rc 2) before the log or the record is opened, and the previous record stays. A copy of
 the runner and scripts/mutant_guard.py in a temp tree, so nothing in the repository is written.
 Run: python3 -I runs/test_mutants_lib.py"""
 
 import importlib.util
 import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -51,6 +52,75 @@ class UnknownName(unittest.TestCase):
         rc = self.lib.run("t", self.mutants, {"valid"}, "p")
         self.assertEqual(rc, 1)  # the edit-less mutant survives
         self.assertIn("valid | survived", self.record.read_text())
+
+
+class NoTestRan(unittest.TestCase):
+    """Follow-up of the sdk-gas-split review: a run that ran no test proves nothing, so it is refused (rc 2, nothing
+    written) for the baseline and a mutant alike, read from each runner's own count (forge, cargo, node, pytest /
+    unittest)."""
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+        (self.tmp / "runs").mkdir()
+        (self.tmp / "scripts").mkdir()
+        shutil.copy(ROOT / "runs" / "mutants_lib.py", self.tmp / "runs")
+        shutil.copy(ROOT / "scripts" / "mutant_guard.py", self.tmp / "scripts")
+        spec = importlib.util.spec_from_file_location("mutants_lib_zero", self.tmp / "runs" / "mutants_lib.py")
+        self.lib = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(self.lib)
+        self.record = self.tmp / "runs" / "p-t-mutants.txt"
+        self.record.write_text("the previous record\n")
+        (self.tmp / "n.txt").write_text("1\n")
+        git = ["git", "-C", str(self.tmp), "-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false"]
+        subprocess.run([*git, "init", "-q"], check=True)
+        subprocess.run([*git, "add", "-A"], check=True)
+        subprocess.run([*git, "commit", "-q", "-m", "t"], check=True)
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp)
+        sys.path.remove(str(self.tmp / "scripts"))
+
+    def test_counts_of_each_runner(self):
+        z = self.lib.G.ran_nothing
+        for text in (
+            "Warning: no tests match the provided pattern:\n",  # forge, a filter of none
+            "No tests found in project! Forge looks for functions that start with `test`\n",
+            "Ran 1 test suite in 1s (1s CPU time): 0 tests passed, 0 failed, 0 skipped (0 total tests)\n",
+            "running 0 tests\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured\n",  # cargo
+            "ℹ tests 0\nℹ pass 0\n",  # node, spec reporter
+            "# tests 0\n# pass 0\n",  # node, TAP
+            "collected 0 items\n\n===== no tests ran in 0.01s =====\n",  # pytest
+            "\nRan 0 tests in 0.000s\n\nNO TESTS RAN\n",  # unittest
+        ):
+            self.assertTrue(z(text), text)
+        for text in (  # controls: each runner's count of one or more
+            "Ran 4 test suites in 1s (2s CPU time): 47 tests passed, 0 failed, 0 skipped (47 total tests)\n",
+            "test result: ok. 0 passed; 0 failed\ntest result: ok. 3 passed; 0 failed\n",
+            "ℹ tests 3\nℹ pass 3\n",
+            "# tests 2\n",
+            "collected 4 items\n",
+            "Ran 2 tests in 0.1s\n\nOK\n",
+            "ℹ tests 0\nℹ tests 5\n",  # two runs, one of them with tests
+        ):
+            self.assertFalse(z(text), text)
+
+    def test_baseline_of_no_test_refused(self):
+        rc = self.lib.run("t", [("m", [("n.txt", "1", "2")], "echo 'ℹ tests 0'")], None, "p")
+        self.assertEqual(rc, 2)
+        self.assertEqual(self.record.read_text(), "the previous record\n")
+
+    def test_mutant_of_no_test_refused(self):
+        cmd = "printf 'ℹ tests %s\\n' \"$(cat n.txt)\""
+        rc = self.lib.run("t", [("m", [("n.txt", "1", "0")], cmd)], None, "p")
+        self.assertEqual(rc, 2, "a mutant whose run ran no test")
+        self.assertEqual(self.record.read_text(), "the previous record\n")
+        self.assertEqual((self.tmp / "n.txt").read_text(), "1\n", "the mutated file restored")
+
+    def test_positive_control_a_mutant_that_runs_survives(self):
+        cmd = "printf 'ℹ tests %s\\n' \"$(cat n.txt)\""
+        rc = self.lib.run("t", [("m", [("n.txt", "1", "2")], cmd)], None, "p")
+        self.assertEqual(rc, 1)
+        self.assertIn("m | survived", self.record.read_text())
 
 
 if __name__ == "__main__":
