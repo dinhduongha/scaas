@@ -1079,6 +1079,82 @@ fn build_with(s: &PoolStmt, w: Option<&Wit>, ell: usize, honest: bool) -> Option
     Some(b)
 }
 
+/// nonzero iff a typed witness word (`u64` or `Fq`) is `>= q`, without a branch on any word (Fable R-1 / C-5). The
+/// variants are the statement's (public), but kept or passed (`ChangeWit`) is the secret bit x: both arms read the
+/// eight words at the same place, as `change_owner`'s match
+fn not_below_q(w: &Wit) -> u64 {
+    // 1 iff x >= q: no borrow out of x - q
+    let ge = |x: u64| 1 ^ ((x as u128).wrapping_sub(crate::fq::Q as u128) >> 127) as u64;
+    let d8 = |d: &D8| d.iter().fold(0, |a, x| a | ge(x.0));
+    let us = |v: &[u64]| v.iter().fold(0, |a, &x| a | ge(x));
+    let keys = |k: &Keys| d8(&k.ask) | d8(&k.nk) | d8(&k.d_k);
+    let out = |o: &Option<OutWit>| o.as_ref().map_or(0, |o| us(&o.digits));
+    match w {
+        Wit::Withdraw(w) => {
+            let WithdrawWit {
+                keys: k,
+                rho,
+                v,
+                beta,
+                label,
+                idx: _,
+                path,
+                asp,
+                change_v,
+                change,
+                link,
+                cw,
+                out: o,
+            } = w;
+            let ch = match change {
+                ChangeWit::Kept { rho2 } => rho2,
+                ChangeWit::Passed { a2 } => a2,
+            };
+            keys(k)
+                | d8(rho)
+                | us(&[*v, *beta, *change_v])
+                | d8(label)
+                | path.iter().fold(0, |a, d| a | d8(d))
+                | asp
+                    .as_ref()
+                    .map_or(0, |(_, p)| p.iter().fold(0, |a, d| a | d8(d)))
+                | d8(ch)
+                | link.as_ref().map_or(0, |(_, d)| d8(d))
+                | cw.as_ref().map_or(0, |(c, d)| ge(*c) | d8(d))
+                | out(o)
+        }
+        Wit::NoteIn(NoteInWit {
+            r: _,
+            e1: _,
+            e2: _,
+            digits,
+            beta,
+            p,
+        }) => us(digits) | ge(*beta) | d8(p),
+        Wit::NoteOut(NoteOutWit { rho_w, out: o }) => d8(rho_w) | us(&o.digits),
+        Wit::Ragequit(RagequitWit {
+            v,
+            beta,
+            rho,
+            owner,
+            out: o,
+        }) => {
+            let ow = match owner {
+                Owner::Keys(k) => keys(k),
+                Owner::Addr(a) => d8(a),
+            };
+            us(&[*v, *beta]) | d8(rho) | ow | out(o)
+        }
+        Wit::Link(LinkWit {
+            digits,
+            rho_l,
+            r: _,
+            e1: _,
+            e2: _,
+        }) => us(digits) | d8(rho_l),
+    }
+}
+
 /// Q1: a proof of the pool statement `stmt` (op `op`) with the witness, `rnd` hedged with the rows as PQZH's
 pub fn prove(
     op: u8,
@@ -1089,6 +1165,11 @@ pub fn prove(
 ) -> Result<Vec<u8>, &'static str> {
     let s = decode_pool(op, stmt).map_err(|_| "statement")?;
     matrix(&s.header.psid).ok_or("relation")?;
+    // every typed witness word (`u64`, `Fq`) below q, one branch-free word and one verdict (L0+L1 review Fable R-1 / C-5:
+    // a word near 2^64 overflows `Fq`'s arithmetic): the words are secret, so no branch on any of them
+    if crate::ct::verdict(not_below_q(w) != 0) {
+        return Err("witness");
+    }
     // a witness of another shape, or a value outside its range (the builder not honest: no panic), is "witness"
     let b = build_with(&s, Some(w), p.ell, false).ok_or("witness")?;
     b.check().map_err(|_| "witness")?;
@@ -1248,6 +1329,11 @@ pub fn rows(n: PoolName, f: Flags, m: PoolMatrix, ell: usize) -> Option<usize> {
 /// reserved (a node fault, never an invalid proof; group 3: the combination's buffers fallible, the build behind
 /// [`BUILD_RESERVE`]'s precheck).
 pub fn try_verify(op: u8, stmt: &[u8], proof: &[u8], p: &Params) -> Result<bool, Oom> {
+    // the PQZH verifier's test hook, here too: pqz-ffi's op 13 under a panic (L0+L1 review cx R-3)
+    #[cfg(feature = "test-hooks")]
+    if crate::ligero::TEST_PANIC.load(std::sync::atomic::Ordering::Relaxed) {
+        panic!("pqzh-ligero test hook TEST_PANIC (pool)");
+    }
     if proof.is_empty() {
         return Ok(false);
     }

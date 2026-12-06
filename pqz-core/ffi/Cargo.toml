@@ -162,6 +162,16 @@ required-features = ["prove", "test-hooks"]
 name = "fault"
 required-features = ["prove", "test-hooks"]
 
+# op 13 under a panic (L0+L1 review cx R-3): a process of its own, so no other test fills the digest's cache first
+[[test]]
+name = "pool_fault"
+required-features = ["prove", "test-hooks"]
+
+# op 13's first calls at once compute the digest once (L0+L1 review cx L-5 = E-4): a process of its own
+[[test]]
+name = "pool_once"
+required-features = ["prove", "test-hooks"]
+
 [[test]]
 name = "verify_only"
 required-features = ["prove", "test-hooks"]

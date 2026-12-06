@@ -240,11 +240,13 @@ pub fn pool_report_of(pairs: [(&[u8], &[u8]); 2]) -> Result<Option<PoolReport>, 
         if !pool_pair_ok(i, stmt) {
             return Err(NodeFault);
         }
+        // each pair through the precompile's route (L0+L1 review cx R-4): `u8(12) ‖ be32(len) ‖ stmt ‖ proof` into
+        // `verify_input`, its decoder and pre-checks first, as op 6; the digest does not move
         let mut st = stmt.to_vec();
-        results[2 * i] = crate::pool::verify(12, &st, proof)?;
+        results[2 * i] = crate::verify_input(&pqz_stmt::input(12, &st, proof))?;
         let last = st.last_mut().ok_or(NodeFault)?;
         *last ^= 1;
-        results[2 * i + 1] = crate::pool::verify(12, &st, proof)?;
+        results[2 * i + 1] = crate::verify_input(&pqz_stmt::input(12, &st, proof))?;
     }
     let preimage = pool_preimage(&pool_kat, [&PQZH_POOL_ID_MDS, &PQZH_POOL_ID_P2], results);
     let digest = keccak(&[&preimage]);
@@ -262,14 +264,29 @@ pub fn pool_report() -> Result<Option<PoolReport>, NodeFault> {
 }
 
 static POOL_CACHE: OnceLock<Word> = OnceLock::new();
+/// Test hook (feature `test-hooks`): the times [`pool_digest`] computed the digest in this process
+#[cfg(feature = "test-hooks")]
+pub static POOL_COMPUTES: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+/// one computation at a time (L0+L1 review cx L-5 = E-4): callers that miss the cache together wait, then read it
+static POOL_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
 /// op 13's output (PQP-51): the zero word at a set without a pool. Its inputs are fixed, so a failing computation is
-/// a node fault (`Err(NodeFault)`, never the caller's input and never a panic); only a success is cached, once per
-/// process, so a fault is retried by the next call (L0 review group 6: Codex R-9)
+/// a node fault (`Err(NodeFault)`, never the caller's input and never a panic: a panic in it is caught, as op 6's
+/// [`selftest`], L0+L1 review cx R-3); only a success is cached, once per process, so a fault is retried by the next
+/// call (L0 review group 6: Codex R-9). The computation runs under a lock, the cache read again under it.
 pub fn pool_digest() -> Result<Word, NodeFault> {
     if let Some(d) = POOL_CACHE.get() {
         return Ok(*d);
     }
-    let d = pool_report()?.map_or([0; 32], |r| r.digest);
-    Ok(*POOL_CACHE.get_or_init(|| d))
+    // a poisoned lock guards nothing (the cache is a OnceLock): take it back
+    let _g = POOL_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    if let Some(d) = POOL_CACHE.get() {
+        return Ok(*d);
+    }
+    #[cfg(feature = "test-hooks")]
+    POOL_COMPUTES.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    match std::panic::catch_unwind(pool_report) {
+        Ok(Ok(r)) => Ok(*POOL_CACHE.get_or_init(|| r.map_or([0; 32], |r| r.digest))),
+        _ => Err(NodeFault),
+    }
 }

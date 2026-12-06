@@ -485,25 +485,26 @@ impl B {
         self.vals[s / self.ell][s % self.ell]
     }
 
-    /// the honest prover's check: every triple, linear constraint, ring row, range and norm holds (the first failure).
-    /// Each comparison's outcome is a public verdict (`ct::verdict`, as the PQZH relations' self-checks in `cs.rs`):
-    /// over a valid witness it is always "holds", and a failure goes to the prover's caller (pqz-pool L1 Task 26a,
-    /// the ctgrind check's reports at cs.rs's five comparisons)
+    /// the honest prover's check: every triple, linear constraint, ring row, range and norm holds. Every comparison runs
+    /// on the secret witness, so each is a word without a branch (`a.0 ^ b.0`, nonzero where they differ; `Fq` is
+    /// canonical) OR-ed into one word over the whole public shape, declassified once (`ct::verdict`) into one error:
+    /// the PQZH relations' review P-B form in `cs.rs`. The work done is the public shape's, a rejected witness included
+    /// (L0+L1 review cx C-1 = L-1; pqz-pool L1 Task 26a's ctgrind check)
     pub fn check(&self) -> Result<(), String> {
+        let ne = |a: Fq, b: Fq| a.0 ^ b.0;
+        let mut bad = 0u64;
         for &(x, y, z) in &self.triples {
             for c in 0..self.ell {
-                if crate::ct::verdict(self.vals[x][c] * self.vals[y][c] != self.vals[z][c]) {
-                    return Err(format!("triple ({x}, {y}, {z}) column {c}"));
-                }
+                bad |= ne(self.vals[x][c] * self.vals[y][c], self.vals[z][c]);
             }
         }
-        for (i, (t, rhs)) in self.lin.iter().enumerate() {
-            if crate::ct::verdict(t.iter().fold(Fq::ZERO, |a, &(s, c)| a + c * self.val(s)) != *rhs)
-            {
-                return Err(format!("linear constraint {i}"));
-            }
+        for (t, rhs) in &self.lin {
+            bad |= ne(
+                t.iter().fold(Fq::ZERO, |a, &(s, c)| a + c * self.val(s)),
+                *rhs,
+            );
         }
-        for (i, r) in self.rings.iter().enumerate() {
+        for r in &self.rings {
             for (o, row) in r.mat.iter().enumerate() {
                 for k in 0..r.kk {
                     let e = &r.extra[o * r.kk + k];
@@ -515,30 +516,27 @@ impl B {
                             a += coef(p, k, mm) * xv;
                         }
                     }
-                    if crate::ct::verdict(a != r.rhs[o * r.kk + k]) {
-                        return Err(format!("ring block {i} output ({o}, {k})"));
-                    }
+                    bad |= ne(a, r.rhs[o * r.kk + k]);
                 }
             }
         }
-        for (i, g) in self.bigs.iter().enumerate() {
+        for g in &self.bigs {
             let mut l2 = self.val(g.slack);
             for r in 0..g.nr {
                 for c in 0..self.ell {
                     let bits = (0..g.bits)
                         .fold(Fq::ZERO, |a, j| a + Fq(1 << j) * self.vals[g.brow(j, r)][c]);
-                    if crate::ct::verdict(self.vals[g.vrow(r)][c] + Fq::from_i64(g.off) != bits) {
-                        return Err(format!("big group {i} range ({r}, {c})"));
-                    }
+                    bad |= ne(self.vals[g.vrow(r)][c] + Fq::from_i64(g.off), bits);
                     l2 += self.vals[g.srow(r)][c];
                 }
             }
             for &z in &g.rest {
                 l2 += self.val(z);
             }
-            if crate::ct::verdict(l2 != Fq::from_i64(g.b2)) {
-                return Err(format!("big group {i} norm"));
-            }
+            bad |= ne(l2, Fq::from_i64(g.b2));
+        }
+        if crate::ct::verdict(bad != 0) {
+            return Err("the witness does not satisfy the circuit".into());
         }
         Ok(())
     }

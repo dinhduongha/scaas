@@ -64,7 +64,14 @@ impl Tr {
         #[cfg(feature = "test-hooks")]
         SEEDS.with(|c| c.set(c.get() + 1));
         Tr {
-            st: keccak(&[&seed.preimage(op, stmt)]),
+            // the four slices of `preimage`, hashed in place: no statement-sized copy (L0+L1 review cx R-2); the bytes
+            // are `preimage`'s (tests/circuit_generic.rs)
+            st: keccak(&[
+                seed.label(),
+                &[op],
+                &(stmt.len() as u32).to_be_bytes(),
+                stmt,
+            ]),
             ctr: 0,
             buf: Vec::new(),
         }

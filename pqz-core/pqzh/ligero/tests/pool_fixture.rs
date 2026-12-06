@@ -22,3 +22,58 @@ fn every_variant_proves() {
         }
     }
 }
+
+/// L0+L1 review Fable R-1 / C-5: a typed witness word (`u64`, `Fq`) `>= q` is the prover's `"witness"`, never an
+/// overflow; the honest witness of the same variant first (the positive control)
+#[test]
+fn witness_word_not_below_q_refused() {
+    use pqz_stmt::pool::{Flags, PoolName};
+    use pqzh_ligero::fq::{Fq, Q};
+    use pqzh_ligero::pool::rel::{ChangeWit, Owner, Wit};
+    let p = Params::proven();
+    let f = |a, c| Flags {
+        a,
+        c,
+        l: false,
+        u: false,
+    };
+    let cases: [(PoolName, Flags, fn(&mut Wit)); 5] = [
+        (PoolName::RagequitPub, f(false, false), |w| match w {
+            Wit::Ragequit(r) => r.beta = u64::MAX,
+            _ => unreachable!(),
+        }),
+        (PoolName::RagequitPub, f(false, false), |w| match w {
+            Wit::Ragequit(r) => match &mut r.owner {
+                Owner::Keys(k) => k.nk[3] = Fq(Q),
+                Owner::Addr(_) => unreachable!(),
+            },
+            _ => unreachable!(),
+        }),
+        (PoolName::RagequitPub, f(false, false), |w| match w {
+            Wit::Ragequit(r) => r.rho[0] = Fq(u64::MAX),
+            _ => unreachable!(),
+        }),
+        (PoolName::Withdraw, f(true, true), |w| match w {
+            Wit::Withdraw(x) => match &mut x.change {
+                ChangeWit::Kept { rho2: d } | ChangeWit::Passed { a2: d } => d[7] = Fq(Q),
+            },
+            _ => unreachable!(),
+        }),
+        (PoolName::NoteIn, f(false, false), |w| match w {
+            Wit::NoteIn(x) => x.digits[15] = Q,
+            _ => unreachable!(),
+        }),
+    ];
+    for (n, fl, edit) in cases {
+        let x = honest(n, fl, PoolMatrix::Mds);
+        let stmt = x.bytes();
+        rel::prove(x.op, &stmt, &x.wit, [3; 32], &p).expect("the positive control");
+        let mut w = x.wit.clone();
+        edit(&mut w);
+        assert_eq!(
+            rel::prove(x.op, &stmt, &w, [3; 32], &p),
+            Err("witness"),
+            "{n:?} {fl:?}"
+        );
+    }
+}
