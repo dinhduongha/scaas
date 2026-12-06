@@ -1,4 +1,4 @@
 # reference mutants (name | outcome | commit | test | first failure line)
-merge-drops-verify | killed | 0726b90d7 | ${CAPPED:-../../scripts/capped} cargo test --locked --offline -j2 --lib op::gas::tests | test op::gas::tests::rekey_quote_takes_the_rows_regular_part ... FAILED
-split-one-file | killed | 0726b90d7 | python3 -I clients/scaas-sdk/gas/generate.py --check || { echo 'FAIL: generate --check'; exit 1; } | FAIL: generate --check
+merge-drops-verify | killed | ea0eff02e | ${CAPPED:-../../scripts/capped} cargo test --locked --offline -j2 --lib op::gas::tests | test op::gas::tests::reference_merge_refuses_a_malformed_file ... FAILED
+split-one-file | killed | b40720cfa | python3 -I clients/scaas-sdk/gas/generate.py --check || { echo 'FAIL: generate --check'; exit 1; } | FAIL: generate --check
 2 mutants, 2 killed, 0 survived, 0 not loaded, 0 other failure
