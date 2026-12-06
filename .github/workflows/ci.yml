@@ -104,6 +104,7 @@
 #                          (the binding's own Rust tests: secrets never cross frb's codec; T15o); dart test
 #   clients/ua-dart:       dart analyze; dart test; dart test -p node; dart run test/vectors_test.dart (asserts off)
 #   scaas-sdk:             in clients/scaas-sdk: first cargo deny --locked check -D index-failure and cargo audit (its deny.toml, .cargo/audit.toml);
+#                          python3 gas/generate.py --check and gas/test_generate.py (the reference table, ARCH-POS-41);
 #                          cargo test --locked --features vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,dex,admin,classical-roots,app-core,pqchat-records,near,algorand,cosmos,aptos,solana,soroban,sui,ton;
 #                          cargo test --locked --no-default-features --features vault,file-store; without evm (T41.evm step 0) cargo test and cargo clippy --all-targets
 #                          -- -D warnings --no-default-features --features vault,account,wallet,file-store,mlock,near,algorand,cosmos,aptos,solana,soroban,sui,ton,native-networks,raw-native;
@@ -1671,6 +1672,12 @@ jobs:
           elif ! grep -q 'did not match any packages' <<<"$out"; then
             echo "$out"; echo "::error::cargo tree failed"; exit 1
           fi
+      # ARCH-POS-41 (review V-1 / X-3): the reference table's files equal what the measurement gives, each row in its
+      # measured contract's file; the generator's own tests
+      - name: the reference table (generate.py --check, test_generate.py)
+        run: |
+          python3 -I gas/generate.py --check
+          python3 -I gas/test_generate.py
       - name: cargo test (full feature set)
         run: cargo test --locked --features vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,dex,admin,classical-roots,app-core,pqchat-records,near,algorand,cosmos,aptos,solana,soroban,sui,ton
       - name: the test feature vectors (pqchat-core T1 rows, PqVault V9 rows)

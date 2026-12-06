@@ -122,8 +122,10 @@ JOBS = {
         "clients/zether-prover/",
         "clients/scaas-ct/",
         "smartcontracts/vectors/",
-        # the forge measurement its gas tests read (sampled_end_to_end_check, the BLS-multi rows)
+        # the forge measurement its gas tests read (sampled_end_to_end_check, the BLS-multi rows) and the rule table the
+        # reference generator splits by (gas/generate.py --check, ARCH-POS-41)
         "smartcontracts/evm/test/vectors/sdk_gas/",
+        "smartcontracts/evm/test/vectors/sdk_gas_map.json",
     ]
     + PROFILE
     + UARS,
@@ -438,6 +440,9 @@ if __name__ == "__main__":
         "pqchat-core",
     }, sdk
     assert not needed(["clients/scaas-sdk/runs/2026-11-17-scaas-sdk-summary.txt"])["scaas-sdk"]
+    # ARCH-POS-41 (review V-1 / X-3): the reference table's generator check reads the pins' rule table and the pins
+    for p in ("smartcontracts/evm/test/vectors/sdk_gas_map.json", "smartcontracts/evm/test/vectors/sdk_gas/Token.json"):
+        assert needed([p])["scaas-sdk"], p
     # owner 2026-11-27: the profile store starts its own job and every job over the SDK; the SDK alone does not start its job
     prof = {j for j, r in needed(["clients/scaas-profile/src/store.rs"]).items() if r}
     assert prof >= {"scaas-profile"} | sdk and not needed(["clients/scaas-sdk/src/lib.rs"])["scaas-profile"], prof
