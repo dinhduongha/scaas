@@ -968,45 +968,102 @@ thread_local! {
     pub static BUILDS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }
 
-/// [`build`]; `honest` false: a range takes an out-of-range value instead of panicking (the verifier's zeros, a cheat)
-fn build_with(s: &PoolStmt, w: Option<&Wit>, ell: usize, honest: bool) -> Option<B> {
-    #[cfg(feature = "test-hooks")]
-    BUILDS.with(|c| c.set(c.get() + 1));
-    let m = matrix(&s.header.psid)?;
-    let mut b = B::new(ell, Layout::L3);
-    b.honest = honest;
-    // the C flag of a shape that does not carry it (ops 8 and 12: the opTag alone)
-    let c1 = match &s.body {
+/// the C flag of a shape that does not carry it in its body (ops 8 and 12: the opTag alone)
+fn c_flag(s: &PoolStmt) -> bool {
+    match &s.body {
         Body::NoteIn(_) => from_op_tag(OP_NOTE_IN, &s.header.op_tag),
         Body::Ragequit(_) => from_op_tag(OP_RAGEQUIT, &s.header.op_tag),
         _ => None,
     }
-    .is_some_and(|(_, f)| f.c);
+    .is_some_and(|(_, f)| f.c)
+}
+
+/// the zero witness of `s`'s shape (the verifier's circuit; the shape a prover's witness must have)
+fn zero_wit(s: &PoolStmt) -> Wit {
+    match &s.body {
+        Body::Withdraw(x) => Wit::Withdraw(WithdrawWit::zero(&x.into())),
+        Body::WithdrawHidden(x) => Wit::Withdraw(WithdrawWit::zero(&x.into())),
+        Body::Ragequit(x) => Wit::Ragequit(RagequitWit::zero(c_flag(s), x)),
+        Body::Link(_) => Wit::Link(LinkWit::zero()),
+        Body::NoteOut(x) => Wit::NoteOut(NoteOutWit {
+            rho_w: Z8,
+            out: OutWit::zero(x.pk_a.is_some()),
+        }),
+        Body::NoteIn(_) => Wit::NoteIn(NoteInWit::zero()),
+    }
+}
+
+/// PQP-52 Q1 (L0 review group 8: Codex R-7, E-7; Fable R-2, R-3): `w` has the shape of `z` (the statement's zero
+/// witness): the same variant, the optional parts the statement's flags ask for, every vector of its exact length, the
+/// ragequit's owner of the C flag, and a passed change only under `CREATOR` (`creator`: the statement carries
+/// `vMemo, salt`)
+fn fits(w: &Wit, z: &Wit, creator: bool) -> bool {
+    let len = |a: &Vec<i64>, b: &Vec<i64>| a.len() == b.len();
+    let out = |a: &OutWit, b: &OutWit| {
+        len(&a.r, &b.r)
+            && len(&a.e1, &b.e1)
+            && len(&a.e2_r, &b.e2_r)
+            && match (&a.e2_a, &b.e2_a) {
+                (Some(a), Some(b)) => len(a, b),
+                (None, None) => true,
+                _ => false,
+            }
+    };
+    let opt_out = |a: &Option<OutWit>, b: &Option<OutWit>| match (a, b) {
+        (Some(a), Some(b)) => out(a, b),
+        (None, None) => true,
+        _ => false,
+    };
+    match (w, z) {
+        (Wit::Withdraw(w), Wit::Withdraw(z)) => {
+            w.asp.is_some() == z.asp.is_some()
+                && w.link.is_some() == z.link.is_some()
+                && w.cw.is_some() == z.cw.is_some()
+                && opt_out(&w.out, &z.out)
+                && (creator || matches!(w.change, ChangeWit::Kept { .. }))
+        }
+        (Wit::NoteIn(w), Wit::NoteIn(z)) => {
+            len(&w.r, &z.r) && len(&w.e1, &z.e1) && len(&w.e2, &z.e2)
+        }
+        (Wit::NoteOut(w), Wit::NoteOut(z)) => out(&w.out, &z.out),
+        (Wit::Ragequit(w), Wit::Ragequit(z)) => {
+            matches!(
+                (&w.owner, &z.owner),
+                (Owner::Keys(_), Owner::Keys(_)) | (Owner::Addr(_), Owner::Addr(_))
+            ) && opt_out(&w.out, &z.out)
+        }
+        (Wit::Link(w), Wit::Link(z)) => len(&w.r, &z.r) && len(&w.e1, &z.e1) && len(&w.e2, &z.e2),
+        _ => false,
+    }
+}
+
+/// [`build`]; `honest` false: a range takes an out-of-range value instead of panicking (the verifier's zeros, a cheat,
+/// [`prove`]); `None` also for a witness not of the statement's shape ([`fits`])
+fn build_with(s: &PoolStmt, w: Option<&Wit>, ell: usize, honest: bool) -> Option<B> {
+    #[cfg(feature = "test-hooks")]
+    BUILDS.with(|c| c.set(c.get() + 1));
+    let m = matrix(&s.header.psid)?;
+    let z = zero_wit(s);
+    let creator = match &s.body {
+        Body::Withdraw(x) => x.v_memo_salt.is_some(),
+        Body::WithdrawHidden(x) => x.v_memo_salt.is_some(),
+        _ => false,
+    };
+    let w = match w {
+        None => &z,
+        Some(w) if fits(w, &z, creator) => w,
+        Some(_) => return None,
+    };
+    let mut b = B::new(ell, Layout::L3);
+    b.honest = honest;
+    let c1 = c_flag(s);
     match (&s.body, w) {
-        (Body::Withdraw(x), Some(Wit::Withdraw(w))) => withdraw(&mut b, m, &x.into(), w),
-        (Body::Withdraw(x), None) => {
-            let s = Spend::from(x);
-            withdraw(&mut b, m, &s, &WithdrawWit::zero(&s))
-        }
-        (Body::WithdrawHidden(x), Some(Wit::Withdraw(w))) => withdraw(&mut b, m, &x.into(), w),
-        (Body::WithdrawHidden(x), None) => {
-            let s = Spend::from(x);
-            withdraw(&mut b, m, &s, &WithdrawWit::zero(&s))
-        }
-        (Body::Ragequit(x), Some(Wit::Ragequit(w))) => ragequit(&mut b, m, c1, x, w),
-        (Body::Ragequit(x), None) => ragequit(&mut b, m, c1, x, &RagequitWit::zero(c1, x)),
-        (Body::Link(x), Some(Wit::Link(w))) => link_open(&mut b, m, x, w),
-        (Body::Link(x), None) => link_open(&mut b, m, x, &LinkWit::zero()),
-        (Body::NoteOut(x), Some(Wit::NoteOut(w))) => note_out(&mut b, m, x, w),
-        (Body::NoteOut(x), None) => {
-            let z = NoteOutWit {
-                rho_w: Z8,
-                out: OutWit::zero(x.pk_a.is_some()),
-            };
-            note_out(&mut b, m, x, &z)
-        }
-        (Body::NoteIn(x), Some(Wit::NoteIn(w))) => note_in(&mut b, m, c1, x, w),
-        (Body::NoteIn(x), None) => note_in(&mut b, m, c1, x, &NoteInWit::zero()),
+        (Body::Withdraw(x), Wit::Withdraw(w)) => withdraw(&mut b, m, &x.into(), w),
+        (Body::WithdrawHidden(x), Wit::Withdraw(w)) => withdraw(&mut b, m, &x.into(), w),
+        (Body::Ragequit(x), Wit::Ragequit(w)) => ragequit(&mut b, m, c1, x, w),
+        (Body::Link(x), Wit::Link(w)) => link_open(&mut b, m, x, w),
+        (Body::NoteOut(x), Wit::NoteOut(w)) => note_out(&mut b, m, x, w),
+        (Body::NoteIn(x), Wit::NoteIn(w)) => note_in(&mut b, m, c1, x, w),
         _ => return None,
     }
     Some(b)
@@ -1021,7 +1078,9 @@ pub fn prove(
     p: &Params,
 ) -> Result<Vec<u8>, &'static str> {
     let s = decode_pool(op, stmt).map_err(|_| "statement")?;
-    let b = build(&s, Some(w), p.ell).ok_or("relation")?;
+    matrix(&s.header.psid).ok_or("relation")?;
+    // a witness of another shape, or a value outside its range (the builder not honest: no panic), is "witness"
+    let b = build_with(&s, Some(w), p.ell, false).ok_or("witness")?;
     b.check().map_err(|_| "witness")?;
     let c = b.circuit();
     let pf = prove_rows(&c, Seed::Pool, op, stmt, b.rows(), rnd, p, true);

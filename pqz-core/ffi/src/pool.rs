@@ -90,6 +90,8 @@ pub fn prove_seeded(
 #[cfg(all(feature = "prove", feature = "pqzh"))]
 fn prove_rnd(op: u8, stmt: &[u8], wit: &Wit, rnd: [u8; 32]) -> Result<Vec<u8>, crate::ProveError> {
     use std::panic::{catch_unwind, AssertUnwindSafe};
+    // the decoder's own reject (L0 review group 8, Codex R-8); rel::prove decodes the same bytes again
+    pqz_stmt::pool::decode_pool(op, stmt).map_err(crate::ProveError::Statement)?;
     catch_unwind(AssertUnwindSafe(|| {
         pqzh_ligero::pool::rel::prove(op, stmt, wit, rnd, &crate::pqzh::PARAMS)
             .map_err(crate::ProveError::Pqzh)

@@ -47,6 +47,92 @@ mod with_pool {
         assert_eq!(builds() - b1, 0, "a length refusal builds no circuit");
     }
 
+    /// L0 review group 8 (Codex R-7, R-8, E-7; Fable R-2, R-3, R-7): a malformed typed witness is the named
+    /// `Pqzh("witness")` (never a panic, never a circuit of another shape), and a statement that does not decode is the
+    /// decoder's own `Statement(Reject)`
+    #[test]
+    fn malformed_input_is_named() {
+        use pqz_ffi::ProveError::{Pqzh, Statement};
+        use rel::{ChangeWit, Owner, Wit};
+        let w = Err(Pqzh("witness"));
+        let run = |x: &Fixture, f: &dyn Fn(&mut Wit)| {
+            let mut wit = x.wit.clone();
+            f(&mut wit);
+            pool::prove_seeded(x.op, &x.bytes(), &wit, [3; 32])
+        };
+        let a1 = honest(PoolName::Withdraw, Flags { a: true, ..Z }, PoolMatrix::Mds);
+        assert!(
+            run(&a1, &|_| ()).is_ok(),
+            "the control: the honest A1 witness"
+        );
+        let asp = |w: &mut Wit| {
+            if let Wit::Withdraw(w) = w {
+                w.asp = None;
+            }
+        };
+        assert_eq!(run(&a1, &asp), w, "A1 without its association path");
+        let c0 = honest(PoolName::Withdraw, Z, PoolMatrix::Mds);
+        let passed = |w: &mut Wit| {
+            if let Wit::Withdraw(w) = w {
+                w.change = ChangeWit::Passed { a2: w.label };
+            }
+        };
+        assert_eq!(run(&c0, &passed), w, "a passed change under LINEAGE");
+        let u1 = honest(
+            PoolName::WithdrawHidden,
+            Flags { u: true, ..Z },
+            PoolMatrix::Mds,
+        );
+        let no_e2a = |w: &mut Wit| {
+            if let Wit::Withdraw(w) = w {
+                w.out.as_mut().expect("HID").e2_a = None;
+            }
+        };
+        assert_eq!(run(&u1, &no_e2a), w, "U1 without the auditor leg's e2");
+        let ni = honest(PoolName::NoteIn, Z, PoolMatrix::Mds);
+        let short = |w: &mut Wit| {
+            if let Wit::NoteIn(w) = w {
+                w.r.pop();
+            }
+        };
+        let long = |w: &mut Wit| {
+            if let Wit::NoteIn(w) = w {
+                w.e1.push(0);
+            }
+        };
+        let e2 = |w: &mut Wit| {
+            if let Wit::NoteIn(w) = w {
+                w.e2.truncate(15);
+            }
+        };
+        let digit = |w: &mut Wit| {
+            if let Wit::NoteIn(w) = w {
+                w.digits[0] = 16;
+            }
+        };
+        assert_eq!(run(&ni, &short), w, "r one short");
+        assert_eq!(run(&ni, &long), w, "e1 one long");
+        assert_eq!(run(&ni, &e2), w, "e2 one short");
+        assert_eq!(run(&ni, &digit), w, "a digit of 16");
+        let other = |w: &mut Wit| *w = rel::Wit::Link(rel::LinkWit::zero());
+        assert_eq!(run(&ni, &other), w, "another relation's witness");
+        let rq = honest(PoolName::RagequitPub, Z, PoolMatrix::Mds);
+        let addr = |w: &mut Wit| {
+            if let Wit::Ragequit(w) = w {
+                w.owner = Owner::Addr(w.rho);
+            }
+        };
+        assert_eq!(run(&rq, &addr), w, "an address owner under C0");
+        let st = ni.bytes();
+        let cut = &st[..st.len() - 1];
+        let r = pqz_stmt::pool::decode_pool(ni.op, cut).expect_err("a short statement");
+        assert_eq!(
+            pool::prove_seeded(ni.op, cut, &ni.wit, [3; 32]),
+            Err(Statement(r)),
+            "the decoder's own reject"
+        );
+    }
+
     fn ok(op: u8, stmt: &PoolStmt, pf: &[u8]) -> bool {
         pool::verify(op, &stmt.encode().expect("canonical"), pf).expect("no node fault")
     }
