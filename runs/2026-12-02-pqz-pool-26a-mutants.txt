@@ -1,3 +1,4 @@
-# 26a mutants at commit a1f34f74c (name | outcome | test)
+# 26a mutants at commit 579f6a8cb (name | outcome | test)
 ct-pool-branch-on-beta | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ${CAPPED:-scripts/capped} pqz-core/pqzh/ligero/runs/ct.sh mut-26a 8192 1 n2304-kmax4096; rc=$?; grep -m3 -h 'depends on uninitialised\|Use of uninitialised' pqz-core/pqzh/ligero/runs/ct-mut-26a.txt; rm -f pqz-core/pqzh/ligero/runs/ct-mut-26a.txt; exit $rc
-1 mutants, 1 killed, 0 survived (0 killed elsewhere), 0 not loaded
+ct-pool-rq-owner-on-ask | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ${CAPPED:-scripts/capped} pqz-core/pqzh/ligero/runs/ct.sh mut-26a 131072 1 n2304-kmax4096; rc=$?; grep -m3 -h 'depends on uninitialised\|Use of uninitialised' pqz-core/pqzh/ligero/runs/ct-mut-26a.txt; rm -f pqz-core/pqzh/ligero/runs/ct-mut-26a.txt; exit $rc
+2 mutants, 2 killed, 0 survived (0 killed elsewhere), 0 not loaded
