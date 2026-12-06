@@ -3811,7 +3811,7 @@ contract UARegistryUaPortableTest is UARegistryBase {
         if (h == keccak256("register msig-pq without pqzPop n2560-kmax16384")) return (1829784, 33271380);
         if (h == keccak256("storePqzPop msig-pq on gen 1 n2560-kmax16384")) return (2106264, 50557320);
         if (h == keccak256("registrationOf msig-pq on gen 2 (gen 1 record) n2560-kmax16384")) return (164958, 0); // review round 1, CI run 47653470428 (d6aed68c2): 164,945 -> 164,958
-        if (h == keccak256("registrationOf msig-pq on gen 1 n2560-kmax16384")) return (111323, 0); // Task 25c estimate by n2304's delta (110,974 -> 111,323); unchecked on CI run 47653470428 (masked)
+        if (h == keccak256("registrationOf msig-pq on gen 1 n2560-kmax16384")) return (111327, 0); // measured, CI run 47676715452 (pool-shared final CI, 74c9fb85f): 111,323 -> 111,327
         if (h == keccak256("register mldsa65/n2816-kmax65536")) return (4205464, 102249900);
         if (h == keccak256("register msig-pq/n2816-kmax65536")) return (4232088, 91547550);
         if (h == keccak256("setKemKey mldsa65/v2 n2816-kmax65536")) return (357272, 7991190);
@@ -3826,7 +3826,7 @@ contract UARegistryUaPortableTest is UARegistryBase {
         if (h == keccak256("register msig-pq without pqzPop n2816-kmax65536")) return (1960856, 36404820);
         if (h == keccak256("storePqzPop msig-pq on gen 1 n2816-kmax65536")) return (2294680, 55338570);
         if (h == keccak256("registrationOf msig-pq on gen 2 (gen 1 record) n2816-kmax65536")) return (184484, 0); // review round 1, CI run 47653470428 (d6aed68c2): 184,458 -> 184,484
-        if (h == keccak256("registrationOf msig-pq on gen 1 n2816-kmax65536")) return (126533, 0); // Task 25c estimate by n2304's delta (126,184 -> 126,533); unchecked on CI run 47653470428 (masked)
+        if (h == keccak256("registrationOf msig-pq on gen 1 n2816-kmax65536")) return (126549, 0); // measured, CI run 47670968701 (e0c07df1b; same figure expected on the final CI): 126,533 -> 126,549
         return (0, 0); // an unpinned name fails its check
     }
 
