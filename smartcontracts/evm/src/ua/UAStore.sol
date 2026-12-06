@@ -103,8 +103,9 @@ library UAStore {
         mapping(bytes32 ua => mapping(uint8 family => mapping(address token => PayReq[]))) payReq;
     }
 
-    /// A published payment request: `kemVersion ‖ k ‖ sig` in one word (bytes 0-7, 8-11, 12-31; `sig` the signature's
-    /// `SSTORE2.write` pointer), `aK` in two (family 1 the first only). `seq` is the index.
+    /// A published payment request: one word `sig << 96 | k << 64 | kemVersion` (Solidity's packing: `kemVersion` the low
+    /// 8 bytes, `k` the next 4, `sig` the signature's `SSTORE2.write` pointer the high 20; as a big-endian word, `sig` comes
+    /// first), `aK` in two (family 1 the first only). `seq` is the index.
     struct PayReq {
         uint64 kemVersion;
         uint32 k;

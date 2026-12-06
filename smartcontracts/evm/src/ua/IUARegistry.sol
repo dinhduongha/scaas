@@ -111,9 +111,6 @@ interface IUARegistry is IERC5267 {
         BlsMultiMember[] members;
     }
 
-    /// A KEM public key (TS-D11): scheme 1 = ML-KEM-1024 `mlkemEk` (1,568 B) + X25519 `x25519`. The registry assembles
-    /// `kemPk = scheme ‖ mlkemEk ‖ x25519` (1,601 B) for storage and `kemPkHash = keccak256(kemPk)`. All zero / empty =
-    /// no key.
     /// ZAP-54: a published payment request as the views return it (`seq` is its index; `sig` the stored signature).
     struct PaymentRequest {
         uint64 kemVersion;
@@ -122,6 +119,9 @@ interface IUARegistry is IERC5267 {
         bytes sig;
     }
 
+    /// A KEM public key (TS-D11): scheme 1 = ML-KEM-1024 `mlkemEk` (1,568 B) + X25519 `x25519`. The registry assembles
+    /// `kemPk = scheme ‖ mlkemEk ‖ x25519` (1,601 B) for storage and `kemPkHash = keccak256(kemPk)`. All zero / empty =
+    /// no key.
     struct KemKey {
         uint8 scheme;
         bytes mlkemEk;

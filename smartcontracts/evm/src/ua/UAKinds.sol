@@ -434,8 +434,6 @@ library UAKinds {
         return portableDigest(kemRecordHash(ua, version, kemPk));
     }
 
-    /// typed(`UAPaymentKemRecord{ua, family, version, scheme = kemPk[0], kemPkHash = keccak256(kemPk)}`) (ZAP-54), signed as
-    /// `uaMessage(kind, PURPOSE_PAYMENT_KEM, ·)` (`setPaymentKemKey`); `kemPk` is the checked 1,601-byte scheme-1 key.
     /// `hashStruct(UAPaymentRequestRecord)` of ZAP-54's published request (`aK` hashed, as EIP-712's `bytes`).
     function paymentRequestHash(
         bytes32 ua,
@@ -468,6 +466,8 @@ library UAKinds {
         return portableDigest(paymentRequestHash(ua, family, chainUid, token, seq, kemVersion, k, aK));
     }
 
+    /// typed(`UAPaymentKemRecord{ua, family, version, scheme = kemPk[0], kemPkHash = keccak256(kemPk)}`) (ZAP-54), signed as
+    /// `uaMessage(kind, PURPOSE_PAYMENT_KEM, ·)` (`setPaymentKemKey`); `kemPk` is the checked 1,601-byte scheme-1 key.
     function paymentKemRecordDigest(bytes32 ua, uint8 family, uint64 version, bytes memory kemPk)
         internal
         pure
