@@ -535,7 +535,8 @@ script the task adds under `test/zether/pool/harness/gen_test_keys.py`, with `--
 - Produces: controller call 2's `keyBytes`, `POOL_KEY_DIGESTS`, `POOL_TRANSCRIPT_SHA256`; per key library
   `keyDigest(uint8 circuitId)` (its own report); in `ZetherPoolLib`, `_checkKeys(uint8[4] memory ids)` reverting
   `PoolKeyDigest(uint8 circuitId)`; `circuitId` by ZAP-9's formula as `_withdrawId(bool hidden)` and `_ragequitId()`
-  from the stored config, `_depositId()` the constant 18.
+  from the stored config, `_depositId()` the constant 18. As built: `_checkKeys(IZetherPoolVerifier set, uint8[4]
+  memory ids)`, the set a parameter (its env slot, `ENV_ZETHER_POOL`, is Task 13's); the set also answers `keyDigest`.
 
 - [ ] **Step 1: Write the failing tests:** Rust `solidity_writer_roundtrip` (the written library's key words equal
   the key row); forge `test_keyBytesEqualPreimageVector` (every circuit 0–18, byte-equal to L0's preimage rows);

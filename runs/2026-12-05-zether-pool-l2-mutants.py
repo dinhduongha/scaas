@@ -29,6 +29,7 @@ PV = "smartcontracts/evm/src/zether/pool/ZetherPoolVerifier.sol"
 T7 = "test/zether/pool/PoolPlonk.t.sol"
 T8 = "test/zether/pool/PoolPlonkCp.t.sol"
 T9 = "test/zether/pool/PoolKeys.t.sol"
+T10 = "test/zether/pool/PoolSigma.t.sol"
 # the first round's constants of state words 1 and 2 (generated; regenerate both if the generator changes)
 RC1 = "0x54dd837eccf180c92c2f53a3476e45a156ab69a403b6b9fdfd8dd970fddcdd9a"
 RC2 = "0x64f56d735286c35f0e7d0a29680d49d54fb924adccf8962eeee225bf9423a85e"
@@ -226,6 +227,98 @@ TASKS = {
             [(PLIB, "for (uint256 i; i < 4; ++i) {", "for (uint256 i; i < 3; ++i) {")],
             forge(T9, "test_checkKeysEveryPosition"),
             "test_checkKeysEveryPosition",
+        ),
+    ],
+    "10": [
+        (
+            "sig-drop-eq-deposit-1",
+            [(PLIB, "if (!_eq2(_g(), s.zV, p.hPool, s.zS, s.a1, e, p.cOut)) revert IZetherPool.BadSigma();", "")],
+            forge(T10, "test_depositRefusesEachEquation"),
+            "test_depositRefusesEachEquation",
+        ),
+        (
+            "sig-drop-eq-deposit-2",
+            [(PLIB, "if (!_eqB(b, s.zV, s.zR0, s.zR1, s.a2, e, s.cCp)) revert IZetherPool.BadSigma();", "")],
+            forge(T10, "test_depositRefusesEachEquation"),
+            "test_depositRefusesEachEquation",
+        ),
+        (
+            "sig-drop-eq-audit-1",
+            [(PLIB, "if (!_eq2(_g(), l.zL, yA, l.zT, l.a2, e, l.cA)) revert IZetherPool.BadAuditorLink();", "")],
+            forge(T10, "test_auditRefusesEachEquation"),
+            "test_auditRefusesEachEquation",
+        ),
+        (
+            "sig-drop-eq-audit-2",
+            [(PLIB, "if (!_eq1(_g(), l.zT, l.a1, e, l.dA)) revert IZetherPool.BadAuditorLink();", "")],
+            forge(T10, "test_auditRefusesEachEquation"),
+            "test_auditRefusesEachEquation",
+        ),
+        (
+            "sig-drop-eq-audit-3",
+            [(PLIB, "if (!_eqB(b, l.zL, l.zR0, l.zR1, l.a3, e, l.cCp)) revert IZetherPool.BadAuditorLink();", "")],
+            forge(T10, "test_auditRefusesEachEquation"),
+            "test_auditRefusesEachEquation",
+        ),
+        (
+            "sig-drop-eq-credit-1",
+            [(PLIB, "if (!_eq2(_g(), s.zW, w.yRcpt, s.zS, s.a2, e, c.cW)) revert IZetherPool.BadCreditSigma();", "")],
+            forge(T10, "test_creditRefusesEachEquation"),
+            "test_creditRefusesEachEquation",
+        ),
+        (
+            "sig-drop-eq-credit-2",
+            [(PLIB, "if (!_eq1(_g(), s.zS, s.a1, e, c.dW)) revert IZetherPool.BadCreditSigma();", "")],
+            forge(T10, "test_creditRefusesEachEquation"),
+            "test_creditRefusesEachEquation",
+        ),
+        (
+            "sig-drop-eq-credit-3",
+            [(PLIB, "if (copy && !_eq2(_g(), s.zW, w.yA, s.zT, s.a4, e, c.cWa)) revert IZetherPool.BadCreditSigma();", "")],
+            forge(T10, "test_creditRefusesEachEquation"),
+            "test_creditRefusesEachEquation",
+        ),
+        (
+            "sig-drop-eq-credit-4",
+            [(PLIB, "if (copy && !_eq1(_g(), s.zT, s.a3, e, c.dWa)) revert IZetherPool.BadCreditSigma();", "")],
+            forge(T10, "test_creditRefusesEachEquation"),
+            "test_creditRefusesEachEquation",
+        ),
+        (
+            "sig-drop-eq-credit-5",
+            [(PLIB, "if (!_eqB(b, s.zW, s.zR0, s.zR1, s.a5, e, c.cCpW)) revert IZetherPool.BadCreditSigma();", "")],
+            forge(T10, "test_creditRefusesEachEquation"),
+            "test_creditRefusesEachEquation",
+        ),
+        (
+            "sig-drop-eq-pok-1",
+            [(PLIB, "if (!_eqB(b, pok.zV, pok.zR0, pok.zR1, pok.a, e, cCp)) revert IZetherPool.BadOpeningPok();", "")],
+            forge(T10, "test_pokRefusesEachEquation"),
+            "test_pokRefusesEachEquation",
+        ),
+        (
+            "sig-skip-scalar-range",
+            [(PLIB, "if (s.zV >= R || s.zS >= R || s.zR0 >= R || s.zR1 >= R) revert IZetherPool.BadSigma();", "")],
+            forge(T10, "test_depositRefusesScalarAboveR"),
+            "test_depositRefusesScalarAboveR",
+        ),
+        (
+            "pok-no-role",
+            [(PLIB, "st = ZetherTranscript.absorb(st, \"role\", abi.encodePacked(role));", "")],
+            forge(T10, "test_pokTranscriptEqualsVector"),
+            "test_pokTranscriptEqualsVector",
+        ),
+        (
+            "sig-identity-anywhere",
+            [(PLIB, "if (_isO(s.cCp) || _isO(s.a1) || _isO(s.a2)) revert IZetherPool.BadSigma();", "")],
+            forge(T10, "test_depositRefusesPointFixtures"),
+            "test_depositRefusesPointFixtures",
+        ),
+        (
+            "sig-stmt-reduced",
+            [(PLIB, 'st = ZetherTranscript.absorb(st, "stmt", abi.encodePacked(stmt));', 'st = ZetherTranscript.absorb(st, "stmt", abi.encodePacked(uint256(stmt) % R));')],
+            forge(T10, "test_depositTranscriptEqualsVector"),
+            "test_depositTranscriptEqualsVector",
         ),
     ],
 }

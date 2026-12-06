@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 pragma solidity ^0.8.24;
 
+import {IZetherToken} from "../IZetherToken.sol";
 import {PoseidonBls} from "./PoseidonBls.sol";
 
-/// @title The Zether pool's constants (anonymity contract spec ZAP-5, ZAP-6, ZAP-24, §5). UNAUDITED.
+/// @title The Zether pool's constants and the Σ structs (anonymity contract spec ZAP-5, ZAP-6, ZAP-24, §5). UNAUDITED.
 library ZetherPoolTypes {
     /// The BLS12-381 group order: every pool word is a field element below it (`NotAField`).
     uint256 internal constant R = PoseidonBls.R;
@@ -16,4 +17,63 @@ library ZetherPoolTypes {
     /// ZAP-10: a deposit's source.
     uint8 internal constant SOURCE_HIDDEN = 1;
     uint8 internal constant SOURCE_PUBLIC = 2;
+
+    /// ZAP-67: the opening PoK of a commit-and-prove commitment, 224 B.
+    struct ZetherPoolOpeningPok {
+        IZetherToken.G1 a;
+        uint256 zV;
+        uint256 zR0;
+        uint256 zR1;
+    }
+
+    /// ZAP-39: the deposit's Σ link with the PoK of its `cCp`.
+    struct ZetherPoolSigma {
+        IZetherToken.G1 cCp;
+        IZetherToken.G1 a1;
+        IZetherToken.G1 a2;
+        uint256 zV;
+        uint256 zS;
+        uint256 zR0;
+        uint256 zR1;
+        ZetherPoolOpeningPok pok;
+    }
+
+    /// ZAP-40: the auditor link with the PoK of its `cCp`.
+    struct ZetherPoolAuditorLink {
+        IZetherToken.G1 cA;
+        IZetherToken.G1 dA;
+        IZetherToken.G1 cCp;
+        IZetherToken.G1 a1;
+        IZetherToken.G1 a2;
+        IZetherToken.G1 a3;
+        uint256 zL;
+        uint256 zT;
+        uint256 zR0;
+        uint256 zR1;
+        ZetherPoolOpeningPok pok;
+    }
+
+    /// ZAP-65: the hidden withdraw's credit (`cWa = dWa = O` without the auditor copy).
+    struct ZetherPoolCredit {
+        IZetherToken.G1 cW;
+        IZetherToken.G1 dW;
+        IZetherToken.G1 cWa;
+        IZetherToken.G1 dWa;
+        IZetherToken.G1 cCpW;
+    }
+
+    /// ZAP-65: the credit's Σ link with the PoK of `cCpW` (`a3 = a4 = O`, `zT = 0` without the copy).
+    struct ZetherPoolCreditSigma {
+        IZetherToken.G1 a1;
+        IZetherToken.G1 a2;
+        IZetherToken.G1 a3;
+        IZetherToken.G1 a4;
+        IZetherToken.G1 a5;
+        uint256 zW;
+        uint256 zS;
+        uint256 zT;
+        uint256 zR0;
+        uint256 zR1;
+        ZetherPoolOpeningPok pok;
+    }
 }

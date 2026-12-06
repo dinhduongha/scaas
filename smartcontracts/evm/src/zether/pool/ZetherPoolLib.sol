@@ -2,6 +2,8 @@
 pragma solidity ^0.8.24;
 
 import {HashToCurve} from "../../common/HashToCurve.sol";
+import {IZetherToken} from "../IZetherToken.sol";
+import {ZetherTranscript} from "../ZetherTranscript.sol";
 import {IZetherPool} from "./IZetherPool.sol";
 import {IZetherPoolVerifier} from "./IZetherPoolVerifier.sol";
 import {PoseidonBls} from "./PoseidonBls.sol";
@@ -10,10 +12,45 @@ import {ZetherPoolTypes} from "./ZetherPoolTypes.sol";
 
 /// @title The Zether pool's body (anonymity contract spec §4, §5). So far: the note tree and the association tree
 ///        (ZAP-7, ZAP-12, ZAP-25's rewrite rule; one `PoseidonBls` call per tree update) and the derivations (ZAP-5,
-///        ZAP-6, ZAP-24), internal. UNAUDITED.
+///        ZAP-6, ZAP-24), the key check (ZAP-9), the Σ links and opening PoKs (ZAP-39, ZAP-40, ZAP-65, ZAP-67, ZAP-70),
+///        internal. UNAUDITED.
 library ZetherPoolLib {
     uint256 internal constant DEPTH = 32;
     uint256 internal constant WINDOW = 30; // the last roots kept per tree (ZAP-7, ZAP-12)
+    uint256 private constant R = ZetherPoolTypes.R;
+
+    /// The chain words every Σ and PoK transcript absorbs first (ZAP-70): `chainUid`, `chainid`, the token.
+    struct Dom {
+        bytes32 chainUid;
+        uint256 chainId;
+        address token;
+    }
+
+    /// A commitment's bases from its key (ZAP-9's preimage): `B_1` of its row, the shared `B_2`, `B_3`.
+    struct Bases {
+        IZetherToken.G1 b1;
+        IZetherToken.G1 b2;
+        IZetherToken.G1 b3;
+    }
+
+    /// The deposit's points and words the Σ link binds (ZAP-39), all the entry's.
+    struct DepositLinkStmt {
+        IZetherToken.G1 hPool;
+        IZetherToken.G1 cOut;
+        IZetherToken.G1 dOut;
+        bytes32 leaf;
+        bytes32 label;
+        bytes32 depositor;
+        bytes32 entryRef;
+    }
+
+    /// The hidden withdraw's recipient key and UA, the auditor key and its epoch (ZAP-65).
+    struct CreditLinkStmt {
+        IZetherToken.G1 yRcpt;
+        bytes32 recipient;
+        IZetherToken.G1 yA;
+        uint64 keyEpoch;
+    }
 
     /// ZAP-3, ZAP-7, ZAP-12: the empty note root in the window from creation; under `CHAIN_DERIVED` the empty
     /// association root too.
@@ -130,6 +167,306 @@ library ZetherPoolLib {
         for (uint256 i; i < 4; ++i) {
             if (sha256(set.keyBytes(ids[i])) != set.POOL_KEY_DIGESTS(ids[i])) revert IZetherPool.PoolKeyDigest(ids[i]);
         }
+    }
+
+    // ------------------------------------------------------------------ Σ links and opening PoKs
+
+    /// ZAP-39: `zV·G + zS·H_pool == a1 + e·C_out`, `zV·B_1 + zR0·B_2 + zR1·B_3 == a2 + e·cCp`; `cCp`, `a1`, `a2` not
+    /// `O`; every scalar `< r`; `e ≠ 0` (`BadSigma`). The statement's points are the entry's to check.
+    function _verifyDepositSigma(
+        Dom memory d,
+        bytes32 stmt,
+        DepositLinkStmt memory p,
+        Bases memory b,
+        ZetherPoolTypes.ZetherPoolSigma memory s
+    ) internal view {
+        if (_isO(s.cCp) || _isO(s.a1) || _isO(s.a2)) revert IZetherPool.BadSigma();
+        if (s.zV >= R || s.zS >= R || s.zR0 >= R || s.zR1 >= R) revert IZetherPool.BadSigma();
+        uint256 e = _nonZero(_e(_depositState(d, stmt, p, b, s)), IZetherPool.BadSigma.selector);
+        if (!_eq2(_g(), s.zV, p.hPool, s.zS, s.a1, e, p.cOut)) revert IZetherPool.BadSigma();
+        if (!_eqB(b, s.zV, s.zR0, s.zR1, s.a2, e, s.cCp)) revert IZetherPool.BadSigma();
+    }
+
+    /// ZAP-40: `zL·G + zT·Y_a == a2 + e·cA`, `zT·G == a1 + e·dA`, `zL·B_1 + zR0·B_2 + zR1·B_3 == a3 + e·cCp`; no point
+    /// `O`; every scalar `< r`; `e ≠ 0` (`BadAuditorLink`).
+    function _verifyAuditorLink(
+        Dom memory d,
+        bytes32 stmt,
+        IZetherToken.G1 memory yA,
+        uint64 keyEpoch,
+        Bases memory b,
+        ZetherPoolTypes.ZetherPoolAuditorLink memory l
+    ) internal view {
+        if (_isO(l.cA) || _isO(l.dA) || _isO(l.cCp) || _isO(l.a1) || _isO(l.a2) || _isO(l.a3)) {
+            revert IZetherPool.BadAuditorLink();
+        }
+        if (l.zL >= R || l.zT >= R || l.zR0 >= R || l.zR1 >= R) revert IZetherPool.BadAuditorLink();
+        uint256 e = _nonZero(_e(_auditState(d, stmt, yA, keyEpoch, b, l)), IZetherPool.BadAuditorLink.selector);
+        if (!_eq2(_g(), l.zL, yA, l.zT, l.a2, e, l.cA)) revert IZetherPool.BadAuditorLink();
+        if (!_eq1(_g(), l.zT, l.a1, e, l.dA)) revert IZetherPool.BadAuditorLink();
+        if (!_eqB(b, l.zL, l.zR0, l.zR1, l.a3, e, l.cCp)) revert IZetherPool.BadAuditorLink();
+    }
+
+    /// ZAP-65: `zW·G + zS·Y_rcpt == a2 + e·cW`, `zS·G == a1 + e·dW`, with the auditor copy `zW·G + zT·Y_a == a4 + e·cWa`
+    /// and `zT·G == a3 + e·dWa`, `zW·B_1 + zR0·B_2 + zR1·B_3 == a5 + e·cCpW`. The copy is there when `cWa` or `dWa` is
+    /// not `O`, and then all four of `cWa`, `dWa`, `a3`, `a4` are not `O`; without it `cWa = dWa = a3 = a4 = O`,
+    /// `zT = 0` and `Y_a` is absorbed as `O`; no other point `O`; every scalar `< r`; `e ≠ 0` (`BadCreditSigma`).
+    function _verifyCreditSigma(
+        Dom memory d,
+        bytes32 stmt,
+        CreditLinkStmt memory w,
+        Bases memory b,
+        ZetherPoolTypes.ZetherPoolCredit memory c,
+        ZetherPoolTypes.ZetherPoolCreditSigma memory s
+    ) internal view {
+        bool copy = _creditShape(c, s);
+        if (s.zW >= R || s.zS >= R || s.zT >= R || s.zR0 >= R || s.zR1 >= R) revert IZetherPool.BadCreditSigma();
+        uint256 e = _nonZero(_e(_creditState(d, stmt, w, b, c, s)), IZetherPool.BadCreditSigma.selector);
+        if (!_eq2(_g(), s.zW, w.yRcpt, s.zS, s.a2, e, c.cW)) revert IZetherPool.BadCreditSigma();
+        if (!_eq1(_g(), s.zS, s.a1, e, c.dW)) revert IZetherPool.BadCreditSigma();
+        if (copy && !_eq2(_g(), s.zW, w.yA, s.zT, s.a4, e, c.cWa)) revert IZetherPool.BadCreditSigma();
+        if (copy && !_eq1(_g(), s.zT, s.a3, e, c.dWa)) revert IZetherPool.BadCreditSigma();
+        if (!_eqB(b, s.zW, s.zR0, s.zR1, s.a5, e, c.cCpW)) revert IZetherPool.BadCreditSigma();
+    }
+
+    /// ZAP-67: `zV·B_1 + zR0·B_2 + zR1·B_3 == a + e·cCp`, `cCp` and `a` not `O`, every scalar `< r`, `e ≠ 0`
+    /// (`BadOpeningPok`); `role` 1 the deposit's `v`, 2 the withdraw's `w`, 3 its `label`; `proofHash` the `keccak256`
+    /// of the proof bytes that use `cCp`.
+    function _verifyOpeningPok(
+        Dom memory d,
+        bytes32 stmt,
+        uint8 role,
+        bytes32 proofHash,
+        Bases memory b,
+        IZetherToken.G1 memory cCp,
+        ZetherPoolTypes.ZetherPoolOpeningPok memory pok
+    ) internal view {
+        if (_isO(cCp) || _isO(pok.a)) revert IZetherPool.BadOpeningPok();
+        if (pok.zV >= R || pok.zR0 >= R || pok.zR1 >= R) revert IZetherPool.BadOpeningPok();
+        uint256 e = _nonZero(_e(_pokState(d, stmt, role, proofHash, b, cCp, pok)), IZetherPool.BadOpeningPok.selector);
+        if (!_eqB(b, pok.zV, pok.zR0, pok.zR1, pok.a, e, cCp)) revert IZetherPool.BadOpeningPok();
+    }
+
+    /// Whether the credit carries the auditor copy, its identities checked (`BadCreditSigma`).
+    function _creditShape(ZetherPoolTypes.ZetherPoolCredit memory c, ZetherPoolTypes.ZetherPoolCreditSigma memory s)
+        private
+        pure
+        returns (bool copy)
+    {
+        if (_isO(c.cW) || _isO(c.dW) || _isO(c.cCpW) || _isO(s.a1) || _isO(s.a2) || _isO(s.a5)) {
+            revert IZetherPool.BadCreditSigma();
+        }
+        copy = !_isO(c.cWa) || !_isO(c.dWa);
+        bool shape =
+            copy ? !_isO(c.cWa) && !_isO(c.dWa) && !_isO(s.a3) && !_isO(s.a4) : _isO(s.a3) && _isO(s.a4) && s.zT == 0;
+        if (!shape) revert IZetherPool.BadCreditSigma();
+    }
+
+    // ---- the transcripts (ZAP-70): zether.md §5's absorb / challenge, `init` = keccak256 of the init string
+
+    function _depositState(
+        Dom memory d,
+        bytes32 stmt,
+        DepositLinkStmt memory p,
+        Bases memory b,
+        ZetherPoolTypes.ZetherPoolSigma memory s
+    ) internal pure returns (bytes32 st) {
+        st = _head("SCAAS-ZETHER-POOL-SIGMA-V1", d, stmt);
+        st = _pt(st, "G", _g());
+        st = _pt(st, "H_pool", p.hPool);
+        st = _bases(st, b);
+        st = _pt(st, "C_out", p.cOut);
+        st = _pt(st, "D_out", p.dOut);
+        st = _pt(st, "cCp", s.cCp);
+        st = ZetherTranscript.absorb(st, "leaf", abi.encodePacked(p.leaf));
+        st = ZetherTranscript.absorb(st, "label", abi.encodePacked(p.label));
+        st = ZetherTranscript.absorb(st, "depositor", abi.encodePacked(p.depositor));
+        st = ZetherTranscript.absorb(st, "entryRef", abi.encodePacked(p.entryRef));
+        st = _pt(st, "a1", s.a1);
+        st = _pt(st, "a2", s.a2);
+    }
+
+    function _auditState(
+        Dom memory d,
+        bytes32 stmt,
+        IZetherToken.G1 memory yA,
+        uint64 keyEpoch,
+        Bases memory b,
+        ZetherPoolTypes.ZetherPoolAuditorLink memory l
+    ) internal pure returns (bytes32 st) {
+        st = _head("SCAAS-ZETHER-POOL-AUDIT-V1", d, stmt);
+        st = _pt(st, "G", _g());
+        st = _pt(st, "Y_a", yA);
+        st = ZetherTranscript.absorb(st, "keyEpoch", abi.encodePacked(keyEpoch));
+        st = _bases(st, b);
+        st = _pt(st, "cA", l.cA);
+        st = _pt(st, "dA", l.dA);
+        st = _pt(st, "cCp", l.cCp);
+        st = _pt(st, "a1", l.a1);
+        st = _pt(st, "a2", l.a2);
+        st = _pt(st, "a3", l.a3);
+    }
+
+    /// `Y_a` absorbed when the credit carries the auditor copy, else `O`.
+    function _creditState(
+        Dom memory d,
+        bytes32 stmt,
+        CreditLinkStmt memory w,
+        Bases memory b,
+        ZetherPoolTypes.ZetherPoolCredit memory c,
+        ZetherPoolTypes.ZetherPoolCreditSigma memory s
+    ) internal pure returns (bytes32 st) {
+        st = _head("SCAAS-ZETHER-POOL-CREDIT-V1", d, stmt);
+        st = _pt(st, "G", _g());
+        st = _pt(st, "Y_rcpt", w.yRcpt);
+        st = ZetherTranscript.absorb(st, "recipient", abi.encodePacked(w.recipient));
+        IZetherToken.G1 memory o;
+        st = _pt(st, "Y_a", _isO(c.cWa) && _isO(c.dWa) ? o : w.yA);
+        st = ZetherTranscript.absorb(st, "keyEpoch", abi.encodePacked(w.keyEpoch));
+        st = _bases(st, b);
+        st = _pt(st, "cW", c.cW);
+        st = _pt(st, "dW", c.dW);
+        st = _pt(st, "cWa", c.cWa);
+        st = _pt(st, "dWa", c.dWa);
+        st = _pt(st, "cCpW", c.cCpW);
+        st = _pt(st, "a1", s.a1);
+        st = _pt(st, "a2", s.a2);
+        st = _pt(st, "a3", s.a3);
+        st = _pt(st, "a4", s.a4);
+        st = _pt(st, "a5", s.a5);
+    }
+
+    function _pokState(
+        Dom memory d,
+        bytes32 stmt,
+        uint8 role,
+        bytes32 proofHash,
+        Bases memory b,
+        IZetherToken.G1 memory cCp,
+        ZetherPoolTypes.ZetherPoolOpeningPok memory pok
+    ) internal pure returns (bytes32 st) {
+        st = _head("SCAAS-ZETHER-POOL-OPENING-V1", d, stmt);
+        st = ZetherTranscript.absorb(st, "role", abi.encodePacked(role));
+        st = ZetherTranscript.absorb(st, "proof", abi.encodePacked(proofHash));
+        st = _bases(st, b);
+        st = _pt(st, "cCp", cCp);
+        st = _pt(st, "a", pok.a);
+    }
+
+    /// `e ≠ 0`, else `err` (ZAP-70: the challenge refused at 0).
+    function _nonZero(uint256 e, bytes4 err) internal pure returns (uint256) {
+        if (e == 0) {
+            assembly ("memory-safe") {
+                mstore(0, err)
+                revert(0, 4)
+            }
+        }
+        return e;
+    }
+
+    /// `init`, then `chainUid` (bytes32), `chainid` (u256be), the token (addr20), the statement digest unreduced.
+    function _head(string memory init, Dom memory d, bytes32 stmt) private pure returns (bytes32 st) {
+        st = keccak256(bytes(init));
+        st = ZetherTranscript.absorb(st, "chainUid", abi.encodePacked(d.chainUid));
+        st = ZetherTranscript.absorb(st, "chainid", abi.encodePacked(d.chainId));
+        st = ZetherTranscript.absorb(st, "token", abi.encodePacked(d.token));
+        st = ZetherTranscript.absorb(st, "stmt", abi.encodePacked(stmt));
+    }
+
+    function _bases(bytes32 st, Bases memory b) private pure returns (bytes32) {
+        return _pt(_pt(_pt(st, "B1", b.b1), "B2", b.b2), "B3", b.b3);
+    }
+
+    function _pt(bytes32 st, string memory label, IZetherToken.G1 memory p) private pure returns (bytes32) {
+        return ZetherTranscript.absorb(st, label, abi.encodePacked(p.x0, p.x1, p.y0, p.y1));
+    }
+
+    function _e(bytes32 st) private pure returns (uint256 e) {
+        (, e) = ZetherTranscript.challenge(st, "e", R);
+    }
+
+    // ---- the equations: `Σ z_i·P_i − a − e·X == O`, one G1MSM each (EIP-2537's subgroup check on every point)
+
+    function _eq1(IZetherToken.G1 memory p1, uint256 z1, IZetherToken.G1 memory a, uint256 e, IZetherToken.G1 memory x)
+        private
+        view
+        returns (bool)
+    {
+        IZetherToken.G1[] memory p = new IZetherToken.G1[](3);
+        uint256[] memory z = new uint256[](3);
+        (p[0], z[0]) = (p1, z1);
+        return _msmZero(p, z, a, e, x);
+    }
+
+    function _eq2(
+        IZetherToken.G1 memory p1,
+        uint256 z1,
+        IZetherToken.G1 memory p2,
+        uint256 z2,
+        IZetherToken.G1 memory a,
+        uint256 e,
+        IZetherToken.G1 memory x
+    ) private view returns (bool) {
+        IZetherToken.G1[] memory p = new IZetherToken.G1[](4);
+        uint256[] memory z = new uint256[](4);
+        (p[0], z[0], p[1], z[1]) = (p1, z1, p2, z2);
+        return _msmZero(p, z, a, e, x);
+    }
+
+    function _eqB(
+        Bases memory b,
+        uint256 z1,
+        uint256 z2,
+        uint256 z3,
+        IZetherToken.G1 memory a,
+        uint256 e,
+        IZetherToken.G1 memory x
+    ) private view returns (bool) {
+        IZetherToken.G1[] memory p = new IZetherToken.G1[](5);
+        uint256[] memory z = new uint256[](5);
+        (p[0], z[0], p[1], z[1], p[2], z[2]) = (b.b1, z1, b.b2, z2, b.b3, z3);
+        return _msmZero(p, z, a, e, x);
+    }
+
+    /// The last two slots of `p` / `z` take `a` (scalar `r − 1`) and `x` (scalar `r − e`); true iff the precompile
+    /// answers 128 zero bytes. A refused point, or a chain without the precompile, is false.
+    function _msmZero(
+        IZetherToken.G1[] memory p,
+        uint256[] memory z,
+        IZetherToken.G1 memory a,
+        uint256 e,
+        IZetherToken.G1 memory x
+    ) private view returns (bool zero) {
+        uint256 n = p.length;
+        (p[n - 2], z[n - 2], p[n - 1], z[n - 1]) = (a, R - 1, x, R - e);
+        bytes memory input = new bytes(160 * n);
+        assembly ("memory-safe") {
+            for { let i := 0 } lt(i, n) { i := add(i, 1) } {
+                let d := add(add(input, 32), mul(i, 160))
+                mcopy(d, mload(add(add(p, 32), mul(i, 32))), 128)
+                mstore(add(d, 128), mload(add(add(z, 32), mul(i, 32))))
+            }
+            let out := mload(0x40)
+            let ok := staticcall(gas(), 0x0c, add(input, 32), mul(160, n), out, 128)
+            zero := and(
+                and(ok, eq(returndatasize(), 128)),
+                iszero(or(or(mload(out), mload(add(out, 32))), or(mload(add(out, 64)), mload(add(out, 96)))))
+            )
+        }
+    }
+
+    function _isO(IZetherToken.G1 memory p) private pure returns (bool) {
+        return p.x0 | p.x1 | p.y0 | p.y1 == 0;
+    }
+
+    /// The BLS12-381 G1 generator in EIP-2537's form.
+    function _g() private pure returns (IZetherToken.G1 memory) {
+        return IZetherToken.G1(
+            0x0000000000000000000000000000000017f1d3a73197d7942695638c4fa9ac0f,
+            0xc3688c4f9774b905a14e3a3f171bac586c55e83ff97a1aeffb3af00adb22c6bb,
+            0x0000000000000000000000000000000008b3f481e3aaa0f1a09e30ed741d8ae4,
+            0xfcf5e095d5d00af600db18cb2c04b3edd03cc744a2888ae40caa232946c5e7e1
+        );
     }
 
     /// `leaf` at `index` against `frontier`: only the right-level entries are read (a left level ignores its entry),

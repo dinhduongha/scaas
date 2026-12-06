@@ -8,4 +8,12 @@ interface IZetherPool {
     error AssociationPathStale();
     /// ZAP-9: the verifier set serves bytes for `circuitId` whose sha256 is not the release's pinned digest.
     error PoolKeyDigest(uint8 circuitId);
+    /// ZAP-39: the deposit's Σ link.
+    error BadSigma();
+    /// ZAP-40: the auditor link.
+    error BadAuditorLink();
+    /// ZAP-65: the hidden credit's Σ link.
+    error BadCreditSigma();
+    /// ZAP-67: an opening PoK.
+    error BadOpeningPok();
 }
