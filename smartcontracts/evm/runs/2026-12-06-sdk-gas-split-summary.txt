@@ -49,3 +49,10 @@ node --test treekem + pqchat-tree; pqchat-vectors.mjs --check; format.sh --check
 cargo test --lib op::gas; clippy --all-targets (CI full set) -D warnings; cargo fmt --check | X-9 commit | 0 | 38 passed; clean; ok
 docs_check check / paths | X-11 commit | 0 | 0 errors / 0 machine paths
 forge fmt --check test/gas/SdkGasOps.sol | G-5 commit | 0 | ok (comment only)
+mutants after the fixes: review 10/10, reference 2/2, tree-secrets 8/8, parts 2/2; T35 audit-row-missing-11 + audit-control-signed-9 killed | mutants commit | 0 | 24 killed, 0 survived
+# merge of origin/dev e2dc20b9f (L0, PR #71 / #72): no split monolith changed on dev, nothing moved
+sdk_gas.py check + self-test; generate.py --check; test_generate.py; size_gate --self-test; ci_changes self-test; e2e --self-test | merge commit | 0 | 5,595 keys in 9 files; ok; 11 files; ok; ok; ok; 0 failures
+forge build src --sizes; size_gate.py <sizes> size-baseline | merge commit | 0 | 0 errors, 186 contracts
+pqchat-vectors.mjs --check; node --test treekem + pqchat-tree | merge commit | 0 | ok (126 files); 97 passed
+cargo test: scaas-sdk --lib op::gas; ua-rs --test tree, --test entries; pqchat-core --test tree_scenarios; scaas-node --lib tree_set guard:: | merge commit | 0 | 38, 27, 13, 34, 61 passed
+forge test SelectorAudit + PqChatTreeCommit; CodeCeiling, GovDeploy, HederaV2, PqzWrapped, UADeploy, Factory, ZetherDeploy | merge commit | 0 | 47 passed; 126 passed
