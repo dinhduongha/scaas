@@ -24,6 +24,9 @@ import sys
 
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", ".."))
 EVM = os.path.join(ROOT, "smartcontracts", "evm")
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import generate  # the measurement and reference loaders (ARCH-POS-41)
+
 RUNS = os.path.join(EVM, "runs")
 OUT = os.path.join(ROOT, "clients", "scaas-sdk", "gas", "gas-8037-table.json")
 CAP = 2**24
@@ -68,11 +71,8 @@ def misfit(r, prof):
 
 
 def sdk_rows():
-    m = {}
-    d = os.path.join(EVM, "test", "vectors", "sdk_gas")  # one file per measured contract (owner 2026-12-06)
-    for name in sorted(n for n in os.listdir(d) if n.endswith(".json")):
-        with open(os.path.join(d, name)) as fh:
-            m.update(json.load(fh))
+    # one file per measured contract (ARCH-POS-41), merged by the generator's loader: a key in two files refused (G-4)
+    m = generate.load_measurements(os.path.join(EVM, "test", "vectors", "sdk_gas"))
     rows = []
     for k in sorted(m):
         if k.endswith(("_regular", "_state")) or k + "_regular" not in m:
@@ -86,11 +86,7 @@ def sdk_rows():
 
 
 def reference_rows():
-    ref = {"base": []}
-    d = os.path.join(ROOT, "clients", "scaas-sdk", "gas", "reference")  # one file per measured contract (ARCH-POS-41)
-    for name in sorted(n for n in os.listdir(d) if n.endswith(".json")):
-        with open(os.path.join(d, name)) as fh:
-            ref["base"] += json.load(fh).get("base", [])
+    ref = generate.load_table(os.path.join(ROOT, "clients", "scaas-sdk", "gas", "reference"))  # ARCH-POS-41
     rows = []
     for b in ref["base"]:
         if "regular" not in b:

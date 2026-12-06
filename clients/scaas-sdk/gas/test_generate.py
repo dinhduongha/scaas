@@ -267,6 +267,15 @@ def main():
     assert sorted(map(key, u["base"])) == sorted(map(key, t["base"])) and u["verify"] == t["verify"], u
     assert {k: u[k] for k in ("format", "v")} == {"format": "f", "v": 2}
     assert refused(lambda: generate.split_table(dict(t, base=[{"kind": "nft", "entry": "mint"}])))
+    # review G-4: the measurement's files merged by one loader (generate.py, gas8037_table.py): a key in two files refused
+    with tempfile.TemporaryDirectory() as d:
+        for n, k in (("A.json", "x"), ("B.json", "y")):
+            with open(os.path.join(d, n), "w") as f:
+                json.dump({k: 1}, f)
+        assert generate.load_measurements(d) == {"x": 1, "y": 1}
+        with open(os.path.join(d, "C.json"), "w") as f:
+            json.dump({"x": 2}, f)
+        assert refused(lambda: generate.load_measurements(d))
     # review X-6: `--out <file>.json` takes the one v2 document, unsplit, so a module's own entries need no contract
     # (CLI-SDK-09); any other path the reference directory
     mod = dict(t, base=[{"kind": "nft", "entry": "mint"}])
