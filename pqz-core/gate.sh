@@ -217,7 +217,11 @@ cth() { (cd pqzh/ligero && part cth/ct runs/ct.sh "gate-$L" 1048575 1 "$PQZ_SET"
 # pqz-stmt at the set; Ligero's tests at the set where it has PQZH (per-set target, plan 5h Task 8c part 2);
 # --no-fail-fast: one failing test binary must not hide the others (R0 fix round I1)
 cargo_tests() { (cd stmt && part cargo/stmt env CARGO_TARGET_DIR="target/$PQZ_SET" cargo test --release --offline --no-fail-fast --no-default-features --features "set-$PQZ_SET") &&
-    if [ "$PQZH" = True ]; then (cd pqzh/ligero && part cargo/ligero env CARGO_TARGET_DIR="target/$PQZ_SET" cargo test --release --offline --no-fail-fast --features "set-$PQZ_SET"); else echo "Ligero: $NOPQZH"; fi; }
+    if [ "$PQZH" = True ]; then (cd pqzh/ligero && part cargo/ligero env CARGO_TARGET_DIR="target/$PQZ_SET" cargo test --release --offline --no-fail-fast --features "set-$PQZ_SET" &&
+        # the pool relations' and the generic circuit's tests need feature test-hooks (L0+L1 review Fable V-1 / cx V-9;
+        # the same targets as CI's pqz job)
+        part cargo/ligero-hooks env CARGO_TARGET_DIR="target/$PQZ_SET" cargo test --release --offline --no-fail-fast \
+            --features "set-$PQZ_SET,test-hooks" --test 'pool_*' --test circuit_generic); else echo "Ligero: $NOPQZH"; fi; }
 # PQZH cross-checks: the STARK backup's (R_REG / R_TX, Plonky3 crate: n2048-kmax1024 only) and Ligero's (all six forms
 # and pqz_kat.py's statement rebuild, at the set)
 xcheck() {

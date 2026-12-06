@@ -8,13 +8,16 @@
 # Milestones (owner 2026-10-23): with GATE_LOG set (runs/gate/<label>-progress.txt) every step and part writes a
 # timestamped line when it starts, passes (with its duration), fails (rc, duration) or is resumed.
 # the resume key: the set + a hash of the file contents (the index's blob ids, the unstaged changes --binary, the untracked
-# files' sha256; logs, .gitignore and *.md excluded — 8b review I3), the fuzz seconds and GATE_ENV; gate.sh exports
-# GATE_TOP / GATE_FZ / GATE_ENV. Recomputed before a step or part is recorded (re-review N1): a file edited during the
+# files' sha256; logs, .gitignore and *.md excluded — 8b review I3; runs/ excluded but for cth's ct.sh and wasm_div.py),
+# the fuzz seconds and GATE_ENV; gate.sh exports GATE_TOP / GATE_FZ / GATE_ENV. Recomputed before a step or part is recorded (re-review N1): a file edited during the
 # run means the result belongs to no single tree, so it is not recorded and re-runs on resume.
 gate_tree() {
     (cd "$GATE_TOP" && set -- . ':(exclude,glob)**/runs/**' ':(exclude,glob)**/.gitignore' ':(exclude,glob)**/*.md' &&
         git ls-files -s -- "$@" && git diff --binary --no-ext-diff --no-textconv -- "$@" &&
         git ls-files -o --exclude-standard -z -- "$@" | xargs -0r sha256sum &&
+        # the two gate scripts under runs/ that step cth runs (L0+L1 review cx V-10)
+        set -- pqz-core/pqzh/ligero/runs/ct.sh pqz-core/pqzh/ligero/runs/wasm_div.py &&
+        git ls-files -s -- "$@" && git diff --binary --no-ext-diff --no-textconv -- "$@" &&
         echo "fz=$GATE_FZ" && for v in $GATE_ENV; do echo "$v=$(printenv "$v" || echo '<unset>')"; done) |
         sha256sum | cut -c1-16 | sed "s/^/$PQZ_SET-/"
 }
