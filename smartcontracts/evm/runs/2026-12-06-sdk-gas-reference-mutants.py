@@ -27,7 +27,7 @@ MUTANTS = [
             (
                 GAS,
                 '                ("verify", serde_json::Value::Array(r)) => verify.extend(r),',
-                '                ("verify", serde_json::Value::Array(_)) => {}',
+                '                ("verify", serde_json::Value::Array(r)) => verify.extend(r.into_iter().take(0)),',
             )
         ],
         SDK,
