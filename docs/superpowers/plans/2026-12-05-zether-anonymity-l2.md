@@ -46,6 +46,10 @@ then `check`). Commits local, staged by explicit path, `git commit --only -- <pa
 
 Nothing in this plan starts before the first two hold.
 
+**Ruling (owner 2026-12-06):** Tasks 1–12 start before Prerequisites 1–2 hold (L0 not yet merged into `dev`), to save
+time; the risk that an L0 interface still moves and a task is redone is accepted. Tasks 13 onward still wait for
+Prerequisite 3.
+
 1. **Branch `core-l0-spec` is merged into `dev`.** Every pool build waits for it (owner 2026-12-02). It is not in `dev`
    on 2026-12-05.
 2. **L0 is merged into `dev` and reviewed clean** (build order (b), ZAP-71). State on 2026-12-05: L0 Tasks 1–9 are
