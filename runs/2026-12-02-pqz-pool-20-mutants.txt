@@ -1,3 +1,5 @@
-# 20 mutants at commit 9d81260a2 (name | outcome | test)
-v-step1-memo-unfolded | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G scripts/capped cargo test --manifest-path pqz-core/ffi/Cargo.toml --release --offline -j2 --no-default-features --features pqzl-rust,set-n2304-kmax4096,prove,test-hooks --test pool_vectors -- step1_rows proofs_check
-1 mutants, 1 killed, 0 survived (0 killed elsewhere), 0 not loaded
+# 20 mutants at commit 8b93393e1 (name | outcome | test)
+v-proofs-ctx-zero | killed | python3 -I smartcontracts/vectors/pqz/pqz_kat.py --check --pool n2304-kmax4096 --dir "$T/pqz-pool/n2304-kmax4096"; rc=$?; rm -rf "$T"; exit $rc
+v-notes-label-depositno | killed | python3 -I smartcontracts/vectors/pqz/pqz_kat.py --check --pool n2304-kmax4096 --dir "$T/pqz-pool/n2304-kmax4096"; rc=$?; rm -rf "$T"; exit $rc
+v-step1-chainuid-kept | killed | python3 -I smartcontracts/vectors/pqz/pqz_kat.py --check --pool n2304-kmax4096 --dir "$T/pqz-pool/n2304-kmax4096"; rc=$?; rm -rf "$T"; exit $rc
+3 mutants, 3 killed, 0 survived (0 killed elsewhere), 0 not loaded
