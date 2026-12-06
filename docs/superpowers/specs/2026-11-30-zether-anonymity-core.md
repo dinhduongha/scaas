@@ -179,7 +179,7 @@ pools never shares one; one gate on the measured circuit, controller call consis
 `hash2(PAIR, a, ρ)` share the tag; position separates them: the leaf hash is ordered, so a right pair chosen as some
 `hash2(PAIR, v′, label′)` is only a note whose owner is `v′` (review Z-5).
 
-<a id="ZAP-29"></a>**ZAP-29 — Deposit statement** (CP-PLONK, ZAP-43). Public: `leaf`, `label`, `ctx`; committed: `v` (in `cCp`, ZAP-38);
+<a id="ZAP-29"></a>**ZAP-29 — Deposit statement** (both proof systems; LegoGroth16 PLANNED, ZAP-43). Public: `leaf`, `label`, `ctx`; committed: `v` (in `cCp`, ZAP-38);
 witness: `p`. Constraint: `leaf = hash2(LEAF, hash2(PAIR, v, label), p)`. No range check: `v` is the transfer's amount,
 in `[0, 2^64)` by the transfer's range proof and `≤ 2^54` by CTR-ZTH-26, and the Σ link ties the two. About 2 `hash2`
 (≈ 390 gates TurboPlonk; domain 2^9) [estimate].
@@ -306,17 +306,19 @@ order of ZAP-64.
 challenges hash the raw 32 bytes while the linearisation reduces them, so a proof whose transcript absorbs `nf + r`
 verifies when the check is missing, and `nullifiers[nf + r]` is a fresh slot (review F-1, forged fixture `aliasNullifier`). It refuses
 every proof evaluation `≥ r` (canonical encoding; fixtures `aliasPermNext` and `aliasCpEval`, a `π_k(ζ) + r`; review R2-Z-2), every Σ scalar `≥ r`, a zero challenge, and
-every field word of an entry `≥ r` before the verify (`NotAField`). A proof of another length than its circuit's (ZAP-70: 1,984 + 32 bytes per committed value) is `BadProof`. **Per element**
+every field word of an entry `≥ r` before the verify (`NotAField`). A proof of another length than its circuit's (ZAP-70: PLONK 1,984 + 32 bytes per committed value, LegoGroth16 512) is `BadProof`. **Per element**
 (Codex ALL-13; a failed check is `BadProof`, or the entry's Σ / PoK error, never a read of a precompile's failure as a
 value, ZAP-37):
 
 | Element | Encoding | Group check | Identity `O` |
 |---|---|---|---|
-| G1 point: PLONK commitments and opening proofs, `cCp`, every Σ and PoK point, the credit's and the link's points | 128 B, `pad16 ‖ x ‖ pad16 ‖ y` (zether.md §3), padding zero, `x, y < p` | on the curve and in the subgroup by G1MSM or the pairing check (EIP-2537 runs both checks there; G1ADD checks the curve but not the subgroup, Codex RR-12): each point is an input of at least one, a point otherwise used only in G1ADD goes through a one-point G1MSM | refused, except where this spec names `O` (`a3 = a4 = O` and `cWa = dWa = O` without the auditor copy, ZAP-65) |
+| G1 point: PLONK commitments and opening proofs, `cCp`, every Σ and PoK point, the credit's and the link's points, LegoGroth16's `A`, `C` | 128 B, `pad16 ‖ x ‖ pad16 ‖ y` (zether.md §3), padding zero, `x, y < p` | on the curve and in the subgroup by G1MSM or the pairing check (EIP-2537 runs both checks there; G1ADD checks the curve but not the subgroup, Codex RR-12): each point is an input of at least one, a point otherwise used only in G1ADD goes through a one-point G1MSM | refused, except where this spec names `O` (`a3 = a4 = O` and `cWa = dWa = O` without the auditor copy, ZAP-65) |
+| G2 point: LegoGroth16's `B` (PLANNED, ZAP-43) | 256 B, EIP-2537's G2 encoding (`x = x0 ‖ x1`, `y = y0 ‖ y1`, each 64 B padded), every part `< p` | on the curve and in the subgroup by the pairing check, which EIP-2537 runs on every pairing input | refused |
 | scalar: PLONK evaluation, Σ / PoK response | 32 B big-endian, `< r` | — | 0 allowed; the challenge `e ≠ 0` |
 
-Fixtures through the actual verifiers: per row a valid element and, as separate fixtures, one
-off the curve, one on the curve but off the subgroup, one with a coordinate `≥ p`, and the identity. The off-subgroup fixture of a point otherwise used only in G1ADD kills a verifier mutant that drops its
+Fixtures through the actual verifiers, PLONK and (with its build round, ZAP-43) LegoGroth16: per row a valid element and, as separate fixtures, one
+off the curve, one on the curve but off the subgroup, one with a coordinate `≥ p`, and the identity; for `B` the same
+four in G2. The off-subgroup fixture of a point otherwise used only in G1ADD kills a verifier mutant that drops its
 one-point G1MSM (RR-12).
 
 <a id="ZAP-37"></a>**ZAP-37 — Precompile calls.** A precompile answer of the wrong length is `PrecompileMissing`, never read as zeros ("success,
@@ -377,10 +379,10 @@ PQZ anonymity spec's §17).
 
 | Transcript, init string | Absorbs in order (`label`: encoding) |
 |---|---|
-| deposit Σ, `"SCAAS-ZETHER-POOL-SIGMA-V1"` (ZAP-39) | `chainUid`: bytes32; `chainid`: u256be; `token`: addr20; `stmt`: digest; `G`, `H_pool`, `B1`, `B2`, `B3`, `C_out`, `D_out`, `cCp`: G1; `leaf`, `label`: Fr32be; `depositor`, `entryRef`: bytes32; `a1`, `a2`: G1 |
+| deposit Σ, `"SCAAS-ZETHER-POOL-SIGMA-V1"` (ZAP-39) | `chainUid`: bytes32; `chainid`: u256be; `token`: addr20; `stmt`: digest; `G`, `H_pool`, `B1`, `B2`, `B3` (`O` under LegoGroth16), `C_out`, `D_out`, `cCp`: G1; `leaf`, `label`: Fr32be; `depositor`, `entryRef`: bytes32; `a1`, `a2`: G1 |
 | auditor link, `"SCAAS-ZETHER-POOL-AUDIT-V1"` (ZAP-40) | `chainUid`, `chainid`, `token`, `stmt` as above; `G`, `Y_a`: G1; `keyEpoch`: u64be; `B1` (row `j_l`), `B2`, `B3`, `cA`, `dA`, `cCp`, `a1`, `a2`, `a3`: G1 |
 | hidden credit, `"SCAAS-ZETHER-POOL-CREDIT-V1"` (ZAP-65) | `chainUid`, `chainid`, `token`, `stmt`; `G`, `Y_rcpt`: G1; `recipient`: bytes32; `Y_a` (or `O`): G1; `keyEpoch`: u64be; `B1` (row `j_w`), `B2`, `B3`, `cW`, `dW`, `cWa`, `dWa`, `cCpW`, `a1` … `a5`: G1 |
-| opening PoK, `"SCAAS-ZETHER-POOL-OPENING-V1"` (ZAP-67) | `chainUid`, `chainid`, `token`, `stmt`; `role`: u8; `proof`: digest (`keccak256` of the proof bytes); `B1`, `B2`, `B3`, `cCp`, `a`: G1 |
+| opening PoK, `"SCAAS-ZETHER-POOL-OPENING-V1"` (ZAP-67) | `chainUid`, `chainid`, `token`, `stmt`; `role`: u8; `proof`: digest (`keccak256` of the proof bytes); `B1`, `B2`, `B3` (`O` under LegoGroth16), `cCp`, `a`: G1 |
 
 The PLONK transcript is `SolidityTranscript` (ZAP-35: its header widths and Jellyfish's labels, pinned by its KAT).
 The HKDF `info` strings of ZAP-53 – ZAP-55 are the byte strings written there in these names. Vectors (§14) pin `st`
@@ -394,9 +396,12 @@ absorb order is ZAP-35's, each `cCp_k` after the five wire commitments and immed
 public inputs ‖ wire commitments 0–4 ‖ `cCp_k` in ZAP-64's order, each point as `SolidityTranscript` absorbs it, `x ‖ y`, 48 bytes each (the
 upstream form and the spike verifier's 96 bytes, not ZAP-36's 128-byte calldata encoding; controller call 48, build
 Task 6); pinned as vector rows for the one-column deposit and one two-column hidden withdraw, the L0 plan's Task 15; Codex C-6, Fable FZ-11), each `π_k(ζ)` after `permNext` and
-before `v`.
+before `v`. **The LegoGroth16 deposit proof** (PLANNED, ZAP-43; the key library of that option; review R2-Z-1): `A` (`G1`), `B` (`G2`),
+`C` (`G1`), in that order with ZAP-36's encodings: 128 + 256 + 128 = 512 B; another length is `BadProof`. Its
+commitment `D` is not in the proof: the pairing check takes the entry's `sigma.cCp`, the one point the Σ link and the
+opening PoK check, so the three cannot see different commitments (review R3-1).
 
-<a id="ZAP-38"></a>**ZAP-38 — The commitment.** CP-PLONK (the deposit's only proof system, ZAP-43): `cCp = [π(τ)]_1 = v·B_1 + r_0·B_2 + r_1·B_3` with `π = v·L_j +
+<a id="ZAP-38"></a>**ZAP-38 — The commitment.** CP-PLONK (the default): `cCp = [π(τ)]_1 = v·B_1 + r_0·B_2 + r_1·B_3` with `π = v·L_j +
 (r_0 + r_1·X)·Z_H`, `B_1 = [L_j(τ)]_1`, `B_2 = [Z_H(τ)]_1`, `B_3 = [τ·Z_H(τ)]_1`, `j` the row of the committing gate,
 fixed by the circuit (not by the transcript) and pinned with the key; the bases come from the reference string (§8).
 **Two blinders, one more than the openings:** the proof opens `π` at `ζ`; with one blinder (`π = v·L_j + r·b`, `b`
@@ -446,10 +451,12 @@ value differ once the opened part is removed); condition 6 is an audit-unit stat
 **The proof-of-knowledge question** (spec review F-3, R-3; answered by the owner 2026-11-30). Whether condition 4
 replaces a proof of knowledge of `π` is not left to a written argument before the build: every commit-and-prove
 commitment carries an explicit Σ proof of knowledge of its opening from the start (ZAP-67), so the hidden-amount entries'
-soundness does not wait on that argument. The CP column is used by the deposit and by the hidden-amount withdraw on every token. A written
+soundness does not wait on that argument. The CP column is used by the hidden-amount withdraw on every token, whatever
+`depositProofSystem` says (it is a PLONK circuit on the withdraw key), so LegoGroth16 does not replace it there. A written
 and reviewed argument (ARCH-POS-14) of knowledge soundness of PLONK with the column, the span restriction and the Σ link
 without the PoK stays an optional later item; if it holds, a later release may drop the PoK (new transcript constants and
-keys: a new release version, never a change to a token).
+keys: a new release version, never a change to a token). LegoGroth16 (the option, PLANNED, ZAP-43): `D = v·B_1 + r·B_2` with the bases of
+its own setup, never opened, carried as the entry's `sigma.cCp` (ZAP-70, review R3-1).
 
 <a id="ZAP-67"></a>**ZAP-67 — The opening proof of knowledge** (owner 2026-11-30, ARCH-POS-31's Change). Every
 commit-and-prove commitment an entry carries has its own Σ proof of knowledge of `(u, r_0, r_1)` with `cCp = u·B_1 +
@@ -459,9 +466,11 @@ CP commitment's soundness waits on the written argument). `ZetherPoolOpeningPok 
 zR1;}`, nested in the entry's Σ struct (ZAP-39, ZAP-40, ZAP-65), 224 B. Prover: fresh `k_u, k_0, k_1` (ZAP-68, never
 the link's), `a = k_u·B_1 +
 k_0·B_2 + k_1·B_3`, `zV = k_u + e·u`, `zR0 = k_0 + e·r_0`, `zR1 = k_1 + e·r_1`. Verifier: `zV·B_1 + zR0·B_2 + zR1·B_3 ==
-a + e·cCp` as one G1MSM (EIP-2537's subgroup check), every scalar `< r`, `e ≠ 0`, `cCp ≠ O`. Transcript: zether.md §5's (bytes: ZAP-70), initialised with
+a + e·cCp` as one G1MSM (EIP-2537's subgroup check), every scalar `< r`, `e ≠ 0`, `cCp ≠ O`; under LegoGroth16 the
+deposit's `zR1` must be 0, `B_3` is absent and the transcript absorbs `O` (the identity's encoding) in its place, as
+ZAP-39. Transcript: zether.md §5's (bytes: ZAP-70), initialised with
 `"SCAAS-ZETHER-POOL-OPENING-V1"`, absorbing first `chainUid`, `chainid`, the token, the entry's statement digest (§5),
-a role byte (1 deposit `v`, 2 withdraw `w`, 3 withdraw `label`), `keccak256` of the entry's PLONK proof
+a role byte (1 deposit `v`, 2 withdraw `w`, 3 withdraw `label`), `keccak256` of the entry's PLONK or LegoGroth16 proof
 bytes, `B_1`, `B_2`, `B_3`, `cCp`, then `a`. **What it binds:** the entry (statement digest), the commitment's role, the
 one proof that uses `cCp` (its bytes; no circularity: the PoK is made after the proof and is not in the proof's
 transcript), the bases and `cCp`; a PoK copied to another entry, role, proof or commitment fails. **What it gives:** by
@@ -472,12 +481,12 @@ more known column, which is the reduction the cryptography note writes down and 
 the CP audit unit (condition 6), not the optional item above. It repeats the Σ link's commitment equation under its own transcript on
 purpose: its extractor needs nothing from the link's other equations. Verified in the same call as the proof and the Σ
 link, after both (`BadOpeningPok`). Gas ≈ 0.06 M per commitment (one 5-point G1MSM over `B_1`, `B_2`, `B_3`, `cCp` and
-`a`, ≈ 46 k at EIP-2537's prices; 224 B of calldata; the transcript) [estimate]. Vectors: the transcript and a PoK per role; negatives: a PoK for another `cCp`, another
+`a`, ≈ 46 k at EIP-2537's prices; 224 B of calldata; the transcript) [estimate]. Vectors: the transcript and a PoK per role, both proof systems; negatives: a PoK for another `cCp`, another
 role byte, another proof's bytes, another entry's digest, a scalar `≥ r`; a verifier mutant that skips the check is killed
 by a fixture whose PoK is garbage.
 
 <a id="ZAP-39"></a>**ZAP-39 — The deposit Σ link.** Knowledge of `(v, s, r_0, r_1)` with `C_out = v·G + s·H_pool` and `cCp = v·B_1 + r_0·B_2 +
-r_1·B_3`. Prover: `a1 = k_v·G + k_s·H_pool`, `a2 = k_v·B_1 + k_0·B_2 +
+r_1·B_3` (LegoGroth16: `r_1 = 0`, no `B_3`; `zR1` must be 0; the transcript absorbs `O` in `B_3`'s place). Prover: `a1 = k_v·G + k_s·H_pool`, `a2 = k_v·B_1 + k_0·B_2 +
 k_1·B_3`; `e` from the transcript; `zV = k_v + e·v`, `zS = k_s + e·s`, `zR0 = k_0 + e·r_0`, `zR1 = k_1 + e·r_1`. Verifier:
 `zV·G + zS·H_pool == a1 + e·C_out` and `zV·B_1 + zR0·B_2 + zR1·B_3 == a2 + e·cCp`, each as one G1MSM; `cCp ≠ O`. Transcript:
 zether.md §5's (bytes: ZAP-70), initialised with `"SCAAS-ZETHER-POOL-SIGMA-V1"`, absorbing first `chainUid`, `chainid`, the token, the
@@ -538,19 +547,52 @@ checks the generator against that pinned file (ZAP-42 (3)) on every run, while t
 [cited, research note §11.4]) is verified once by ZAP-42 (1) and (2) and the result published with the release.
 
 <a id="ZAP-42"></a>**ZAP-42 — Verification**, by anyone, with open tools: (1) the existing verifier (`kzg-ceremony-verifier`) over the whole
-EIP-4844 chain, (2) the update checks of our and every later step, (3) a deterministic generator recomputes, from the
-pinned transcript (ZAP-9: the PLONK keys and the CP bases `B_1..B_3`) and the circuits, every verifying key and the release's
+EIP-4844 chain, (2) the update checks of our and every later step, (3) a deterministic generator recomputes, per proof
+system from its own pinned artefacts (ZAP-9: the PLONK keys and the CP bases `B_1..B_3` from this transcript,
+LegoGroth16's key from its phase 1 and phase 2 once that option is built, ZAP-43) and the circuits, every verifying key and the release's
 constants, and compares each key's digest with `POOL_KEY_DIGESTS` (Codex ALL-2); the generator's output is a vector
 (§14) and CI checks it as the spike's `gen_params --check`. Security: the published proofs
 of updatable setups without a final random beacon are in the algebraic group model with a random oracle; the last
 contributor can bias the string but not break it; sound if one participant was honest (with no contribution of ours, one
 of the EIP-4844 ceremony's).
 
-<a id="ZAP-43"></a>**ZAP-43 — The deposit proof system: CP-PLONK only** (owner 2026-12-06, [ARCH-POS-31](../../decisions.md#ARCH-POS-31)'s Change of that day). The hidden deposit proves with CP-PLONK (ZAP-38)
-on ZAP-41's reference string, circuit 18 (ZAP-9); a token has no choice of deposit proof system. Why: the
-hidden-amount withdraw needs CP-PLONK on that string in any case, so the deposit adds no setup, no proof system and no
-library of its own; a Groth16-family alternative would need a per-circuit phase-2 ceremony that no existing tool
-runs, a second arkworks major and an unaudited crate.
+<a id="ZAP-43"></a>**ZAP-43 — LegoGroth16** (the deposit option; **PLANNED**: specified, not built in the L0 round; owner
+2026-12-06, [ARCH-POS-31](../../decisions.md#ARCH-POS-31)'s Change). `depositProofSystem` (ZAP-1) names the deposit's proof
+system: 0, CP-PLONK (ZAP-38; circuit 18), the default and the one the L0 round builds; 1, LegoGroth16 (circuit 19),
+specified here and built in a round of its own. **Until that round** no release carries circuit 19's key or its
+verifier, a token creation naming LegoGroth16 reverts `DepositProofSystemNotBuilt` (ZAP-2), the prover refuses circuit
+19, and every LegoGroth16 clause of this design is PLANNED with it: ZAP-9's `LEGO-V1` preimage and phase pins, ZAP-36's
+G2 row, ZAP-70's 512 B proof, and the LegoGroth16 cases of ZAP-38, ZAP-39 and ZAP-67. **What its build round settles**
+(open items of the option, none a reason to drop it): (1) the phase 2 below, which runs over `δ` and `η` and which no
+existing tool runs (research note §11.6): its protocol, its verifier and their cryptography review, the question of
+`γ` included; (2) the crate and its arkworks major (**Crate** below); (3) the `LEGO-V1` serializer and its second-tool
+preimage (ZAP-9); (4) the measured gas of the entry (the contract spec's §10 rows are estimates). The option: a phase 1 with Groth16's terms (`τ^i` in G1 and G2, `ατ^i`, `βτ^i`) of at
+least the deposit circuit's size, extended by our contribution as ZAP-41: the Zcash Powers of Tau (BLS12-381, 2^21, 87
+contributions [cited §11.4]; the EIP-4844 transcript has no `α`, `β` terms and 65 G2 powers, so it does not serve); then a
+circuit-specific phase-2 MPC of our own, open to contributors, sound if one is honest, rerun whenever the deposit circuit
+changes (controller call for the phase-1 choice: the one transcript with Groth16 terms obtained and verifiable; Filecoin's
+was unreachable). **Phase 1, all terms (spec review F-6):** our contribution updates every term, `τ^i` in G1 and G2,
+`ατ^i` and `βτ^i` in G1 and `[β]_2`, each with its proof of knowledge and the consecutive-power checks, as the Zcash
+ceremony's own update; ZAP-41's `τ`-only update does not serve here. **Phase 2:** LegoGroth16's key has elements plain
+Groth16 lacks (the commitment bases, and the blinding bases over `γ` and `δ`); the usual Groth16 phase 2 fixes `γ = 1` and
+contributes to `δ` only, so stock phase-2 tools do not produce this key. The build states which trapdoors the phase 2
+contributes to (`δ`, and `γ` or `η` where the key needs them secret) and each step's verification, from the LegoSNARK
+paper's `ccGroth16` setup and the chosen crate's key structure (UNSURE until then: a cryptography-review item); if a
+custom MPC is needed, it is this option's real cost and the owner sees it before the option is built (seen 2026-12-06,
+research note §11.6: a phase 2 over `δ` and `η`, no existing tool; the option is kept and waits for its build round). **Release check
+(Codex ALL-2; apart from the open question of how phase 2 runs):** the ZAP-41 transcript's hash says nothing about this
+key, since two phase-2 outputs over one phase 1 differ. The release pins `LEGO_PHASE1_SHA256` and `LEGO_PHASE2_SHA256`
+and the key's digest (ZAP-9); CI verifies the phase 1 (the Zcash chain and our update, ZAP-42 (1)–(2) for these terms)
+and the final phase 2 (every contribution's checks from the circuit's initial phase-2 state), then reproduces from them
+and the deposit circuit the exact verifying key and commitment bases and compares the digest; a fixture with another
+valid phase-2 output (a second run over the same phase 1 and circuit) fails. **Crate (spec
+review A-17):** the candidate `legogroth16` 0.18.0 is on arkworks 0.4 while `jf-plonk` 0.8.0 is on 0.5 and
+`zether-prover` on 0.6 (ZAP-74): a third arkworks major in `ua-rs`'s `zether` feature, a second ARCH-POS-30 exception, and no audit found [cited, research note §11.1]; the option is built only
+with a crate on the prover's arkworks major or with that exception written, and its library is UNAUDITED as Jellyfish.
+A port of the crate to arkworks 0.6, `zether-prover`'s major, exists on the fork `dinhduongha/docknetwork-crypto`, branch
+`ark-0.6`, with outputs byte-identical to the 0.4 crate's [stated by the owner 2026-12-06; not re-run for this spec]: with
+it the option adds no third major and no second exception. The build round pins the crate and its revision and repeats
+that equality as a test.
 
 ## 20. Implementation homes, vectors and gate steps (SPECIFIED)
 
@@ -565,7 +607,7 @@ Zether transfer prover, its own arkworks major, ZAP-74; review R2-3; the spike s
 | the note and association trees (ZAP-7, ZAP-12) | zeros, frontier, paths | the pool body library | the tree rows |
 | `wMemo` recovery (ZAP-64) | the mask's inverse | — | the memo rows |
 | Poseidon and `hash2` (ZAP-27) | a module with the Grain-regenerated constants and their KAT | the Poseidon library | the hash rows |
-| deposit circuit (ZAP-29), CP-PLONK (ZAP-38, ZAP-43) | the CP-PLONK circuit on `jf-plonk` with the CP column | the deposit verifier, key library 18 | proofs, keys |
+| deposit circuit (ZAP-29), both proof systems (ZAP-38, ZAP-43) | the CP-PLONK circuit on `jf-plonk` with the CP column; the LegoGroth16 option behind its crate (PLANNED, ZAP-43) | the deposit verifiers, key libraries 18 and (PLANNED) 19 | proofs, keys |
 | withdraw circuits (ZAP-28, ZAP-30, ZAP-33, ZAP-64), 16 variants (ZAP-9) | one circuit builder over the variant bits | the PLONK verifier, key libraries 0–15 | proofs per `circuitId`, gate counts (ZAP-34) |
 | ragequit circuits (ZAP-31, ZAP-33) | the same builder | key libraries 16, 17 | proofs |
 | Σ links and opening PoKs (ZAP-39, ZAP-40, ZAP-65, ZAP-67), nonces drawn inside (ZAP-68) | the link provers | the link verifiers in the pool body library | transcripts, links, PoKs |
