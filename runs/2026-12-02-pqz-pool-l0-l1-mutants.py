@@ -108,7 +108,7 @@ TASKS = {
         ("w-drop-cw", [(RF, "            eq_pub8(b, &c, &d8(cw));\n", "            let _ = (c, cw);\n")], T10, "cheat_cw"),
         (
             "w-carry-bits-2",
-            [(GF, "    usize::BITS - (m - 1).leading_zeros()\n", "    (usize::BITS - (m - 1).leading_zeros()).min(2)\n")],
+            [(GF, "    usize::BITS - (m - 1).leading_zeros()\n", "    if usize::BITS - (m - 1).leading_zeros() > 2 { 2 } else { usize::BITS - (m - 1).leading_zeros() }\n")],
             T10,
             "carry_max_linked_step_a",
         ),
