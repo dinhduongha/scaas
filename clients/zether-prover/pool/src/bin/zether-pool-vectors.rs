@@ -16,7 +16,7 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use zether_pool::circuit::deposit::{self, DepositPublic, DepositWit};
 use zether_pool::circuit::ragequit::{self, RagequitPublic, RagequitWit};
-use zether_pool::circuit::withdraw::{self, Variant, WithdrawPublic, WithdrawWit};
+use zether_pool::circuit::withdraw::{Variant, WithdrawWit};
 use zether_pool::forged::{self, Alias};
 use zether_pool::keys::{self, KeyRow};
 use zether_pool::note;
@@ -462,26 +462,12 @@ impl Gen {
         // proofs per circuitId 0–18
         let mut proofs = vec![];
         for id in 0..16u8 {
-            let v = var(id);
-            if v.hidden || v.link {
-                let (st, o, _) = self.withdraw(id, withdraw_wit(id), 40 + id, Forge::default());
-                assert_eq!(sigma::verify_withdraw(self.vk(id), v, &st, &o), Ok(()));
-                proofs.push(withdraw_json(id, &st, &o, 40 + id));
-            } else {
-                let st = wstmt(0);
-                let wit = withdraw_wit(id);
-                let p = WithdrawPublic {
-                    ctx: f(0xc0_7e47),
-                    ..sigma::publics(v, &st, &wit).unwrap()
-                };
-                let (c, _) = withdraw::build(v, &p, Some(wit)).unwrap();
-                let pr = plonk::prove_seeded(self.pk(id), &c, &[], [40 + id; 32])
-                    .unwrap()
-                    .0;
-                assert!(plonk::verify(self.vk(id), &p.inputs(v), &[], &pr));
-                proofs.push(json!({"circuitId": id, "seed": 40 + id, "srs": SRS, "ctxSource": "test-word",
-                    "public": p.inputs(v).iter().map(fr).collect::<Vec<_>>(), "proof": hx(&pr.to_bytes())}));
-            }
+            let (st, o, _) = self.withdraw(id, withdraw_wit(id), 40 + id, Forge::default());
+            assert_eq!(
+                sigma::verify_withdraw(self.vk(id), var(id), &st, &o),
+                Ok(())
+            );
+            proofs.push(withdraw_json(id, &st, &o, 40 + id));
         }
         for creator in [false, true] {
             let id = 16 + creator as u8;
@@ -499,7 +485,7 @@ impl Gen {
         let mut row = deposit_json(&dst, &dout, 58);
         row["circuitId"] = json!(18);
         proofs.push(row);
-        self.put("proofs.json", "ZAP-70: one proof per circuitId 0-18 under the test SRS's keys; committing withdraws by P1's entry (ctxSource call), the others by the plain prover with a test-word ctx.",
+        self.put("proofs.json", "ZAP-70: one proof per circuitId 0-18 under the test SRS's keys; every withdraw by P1's entry (ctxSource call: its statement fields and digest), the ragequits by the plain prover and the deposit with a test-word ctx / D.",
             ki, json!({"rows": proofs}), dir);
 
         // Σ links and PoKs: honest per role, a negative per equation, condition 4 per link

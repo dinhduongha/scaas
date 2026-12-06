@@ -840,6 +840,19 @@ TASKS["R1"] = [
        "sigma", "entries_bind_circuit_to_key", "a key of no circuitId accepted as the deposit's"),
     r1("z1-prover-no-key-id", [(SIG, "    key_is(pk.vk.circuit_id(), var.id().id())?;\n", "")],
        "sigma", "entries_bind_circuit_to_key", "the prover took key 13 for circuit 9"),
+    # Z-21: the unlinked public-amount withdraws through the entry, ctx = ZAP-19's digest
+    r1("z21-prover-plain-refused",
+       [(SIG, "    key_is(pk.vk.circuit_id(), var.id().id())?;\n",
+         "    if !(var.hidden || var.link) {\n        return Err(SigmaError::Input(\"no committed value\"));\n    }\n"
+         "    key_is(pk.vk.circuit_id(), var.id().id())?;\n")],
+       "sigma", "plain_withdraw_by_the_entry", "no committed value"),
+    r1("z21-verify-plain-refused", [(SIG, "    if vk.cp_bases.len() != nb\n", "    if nb == 0 || vk.cp_bases.len() != nb\n")],
+       "sigma", "plain_withdraw_by_the_entry", "left: Err(BadProof)"),
+    # Z-6: the pool deposit's leg key is the token's H_pool (zether-prover)
+    ("z6-sink-unchecked",
+     [(f"{ZP}/src/zether.rs", "        if self.pool\n            && encode_point::<C>(&self.legs[0].y_t)\n",
+       "        if false\n            && encode_point::<C>(&self.legs[0].y_t)\n")],
+     f"{R_ZP} pool_sink_is_the_tokens", "another token's sink accepted"),
 ]
 
 # Task 15 Step 5: every task's whole list once more, at the final commit; then the review round's

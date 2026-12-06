@@ -8,7 +8,8 @@
 //! first, then a withdraw's digest over them (ZAP-19 or ZAP-61; P2), then the PLONK proof with `ctx = digest mod r`,
 //! then each Σ link and PoK; no opening leaves the call (ZAP-38 condition 5). A withdraw's `root`, `nf`, `changeLeaf`,
 //! `wMemo` and `aspRoot` are derived from the witness. The deposit's digest `D` is an input (it holds no point the call
-//! draws). The ragequits and the unlinked public-amount withdraws are P4's plain prover's (`plonk::prove`).
+//! draws). The withdraw entry also proves the unlinked public-amount withdraws (no committed value; review Z-21); the
+//! ragequits are P4's plain prover's (`plonk::prove`).
 //!
 //! **Transcripts** (ZAP-70): zether.md §5's `absorb(label, data)` (`st = keccak(st ‖ 0x00 ‖ u8(len label) ‖ label ‖
 //! u32be(len data) ‖ data)`) and `challenge("e")` (`st = keccak(st ‖ 0x01 ‖ 0x01 ‖ "e")`, `e = (keccak(st ‖ 0x02)·2^256
@@ -1008,9 +1009,6 @@ fn withdraw_call(
     seed: [u8; 32],
     forge: Forge,
 ) -> Result<(WithdrawProof, Trace), SigmaError> {
-    if !(var.hidden || var.link) {
-        return Err(SigmaError::Input("no committed value: P4's plain prover"));
-    }
     key_is(pk.vk.circuit_id(), var.id().id())?;
     let (mut plonk_rng, mut rng) = rngs(seed)?;
     let mut tr = Trace::default();
@@ -1057,13 +1055,13 @@ fn withdraw_call(
     let mut public = honest;
     #[cfg(feature = "test-hooks")]
     let cheat = match forge.cp_on_nf {
-        Some(delta) => {
+        Some(delta) if nb > 0 => {
             public.nf -= delta;
             let extra = plonk::lagrange_commit(pk, 1, delta).map_err(|_| SigmaError::Prover)?;
             ccps[0] = (ccps[0] + extra).into_affine();
             Some(plonk::CpCheat::OnPublicRow { input: 1, delta })
         }
-        None => None,
+        _ => None,
     };
     #[cfg(not(feature = "test-hooks"))]
     let cheat = None;
@@ -1240,8 +1238,9 @@ fn withdraw_call(
     Ok((out, tr))
 }
 
-/// P1's committing withdraw entry: a hidden-amount withdraw (circuits 8–15) or a public-amount one with the auditor
-/// link (the odd circuits 1–7). A variant without a committed value is refused (P4's plain prover proves it).
+/// P1's withdraw entry, every variant (circuits 0–15): a hidden-amount withdraw (8–15), a public-amount one with the
+/// auditor link (the odd 1–7), or one without a committed value (0, 2, 4, 6; review Z-21: its `ctx` is ZAP-19's digest
+/// with no link, computed here, never the caller's word).
 pub fn prove_withdraw(
     pk: &ProvingKey,
     var: Variant,
@@ -1341,8 +1340,7 @@ fn withdraw_verify(
 ) -> Result<(), SigmaError> {
     key_is(vk.circuit_id(), var.id().id())?;
     let nb = var.hidden as usize + var.link as usize;
-    if nb == 0
-        || vk.cp_bases.len() != nb
+    if vk.cp_bases.len() != nb
         || out.credit.is_some() != var.hidden
         || out.link.is_some() != var.link
     {
@@ -1413,7 +1411,7 @@ fn withdraw_verify(
     Ok(())
 }
 
-/// The reference committing-withdraw verifier, in ZAP-62 (9)'s order: the proof under the digest's `ctx` and the
+/// The reference withdraw verifier (every variant), in ZAP-62 (9)'s order: the proof under the digest's `ctx` and the
 /// commitments `cCpW`, then `link.cCp` (`BadProof`); the auditor link (`BadAuditorLink`); the credit (`BadCredit`,
 /// `BadCreditSigma`); the opening PoKs (`BadOpeningPok`).
 pub fn verify_withdraw(

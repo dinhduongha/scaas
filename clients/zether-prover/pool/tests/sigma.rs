@@ -1075,3 +1075,55 @@ fn entries_bind_circuit_to_key() {
         "the prover took key 13 for circuit 9"
     );
 }
+
+/// Review Z-21 (Fable X-1, E-2): the unlinked public-amount withdraws (0, 2, 4, 6) through P1's entry: `ctx` is the
+/// ZAP-19 digest with no credit and no link (recomputed here by the test's own encoder), the call verifies, and a
+/// relayer that re-prices or redirects the statement is refused.
+#[test]
+fn plain_withdraw_by_the_entry() {
+    for id in [0u8, 2, 4, 6] {
+        let mut wit = note(label0(), W);
+        if var(id).association {
+            let mut at = Tree::new();
+            for i in 0..3u64 {
+                at.insert(if i == 1 {
+                    zether_pool::note::assoc_leaf(label0())
+                } else {
+                    f(200 + i)
+                })
+                .unwrap();
+            }
+            wit.asp_path = at.path(1).0;
+            wit.asp_index = 1;
+        }
+        let s = wstmt(91);
+        let (o, _) = withdraw_seeded(id, &s, wit, 13, Forge::default());
+        assert!(
+            o.credit.is_none() && o.link.is_none(),
+            "{id}: no committed value"
+        );
+        assert_eq!(
+            digest_of(var(id), &s, &o),
+            o.digest,
+            "{id}: the call's digest"
+        );
+        assert_eq!(o.public.ctx, reduce(&o.digest), "{id}: ctx = digest mod r");
+        assert_eq!(
+            verify_withdraw(&keys(id).1, var(id), &s, &o),
+            Ok(()),
+            "{id}"
+        );
+        let fee = WithdrawStmt { fee: FEE + 1, ..s };
+        let to = WithdrawStmt {
+            recipient: [0x12; 32],
+            ..s
+        };
+        for (name, st) in [("fee", fee), ("recipient", to)] {
+            assert_eq!(
+                verify_withdraw(&keys(id).1, var(id), &st, &o),
+                Err(SigmaError::BadProof),
+                "{id}: {name} retargeted"
+            );
+        }
+    }
+}
