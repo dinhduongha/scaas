@@ -47,6 +47,7 @@ T18 = (
 T20 = T18 + " proof_rows_follow_selection"
 FXC = "pqz-core/pqzh/ligero/src/pool/fixture/cheats.rs"
 T20C = T18 + " cheats_refused"
+T20D = T18 + " step1_rows"
 # Task 17: clientkeys stage derive (R-ck)
 CKP = "clients/clientkeys/src/pqz-pool.js"
 CKV = "clients/clientkeys/scripts/pqz-pool-vectors.mjs"
@@ -109,6 +110,12 @@ TASKS = {
             [(FXC, '    add("cheat_owner2", wd::PUB, Some(Cheat::Owner2), wd::T::Honest);', "")],
             T20C,
             "cheats_refused",
+        ),
+        (
+            "v-step1-memo-unfolded",
+            [(VBIN, "        word(&mut st, H_MEMO_HASH, &unhex32(&folded[2..]));", "")],
+            T20D,
+            "step1_rows",
         ),
     ],
     "19": [

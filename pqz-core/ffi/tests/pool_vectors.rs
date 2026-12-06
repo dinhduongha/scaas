@@ -494,3 +494,97 @@ fn negatives_refused() {
     }
     assert_eq!(checked.len(), positives.len());
 }
+
+/// a pretty-printed pqz vector row's `"stmt": "<hex>"` (no `0x`), the row `"form": "<form>"`
+fn pqz_stmt_of(txt: &str, form: &str) -> Vec<u8> {
+    let r = &txt[txt.find(&format!("\"form\": \"{form}\",")).unwrap()..];
+    let at = r.find("\"stmt\": \"").unwrap() + 9;
+    unhex(&format!("0x{}", &r[at..at + r[at..].find('"').unwrap()]))
+}
+
+/// step1.json (Task 20d, PQP-20): op 1 per class, each parsing as op 1, with `to = POOL_SINK`, `chainUid` the pool
+/// chain's, `pk_t = pk_pool` (derive.json's sink row digest) and `memoHash` typed.json's fold row 0; R_TX / R_TX0 equal
+/// statement_transfer.json's rows in every other header word, pk_f, pk_a and T, their outputs re-encrypted; R_TXS is
+/// R_TX's prefix under PQZL_SPLIT_ID at the split length; PQZH op 1 is R_TX under PQZH_ID
+#[test]
+fn step1_rows() {
+    use pqz_stmt::{
+        HEADER_BYTES as HB, H_CHAIN_UID, H_MEMO_HASH, H_TO, PK_BYTES as PK, PQZH_ID, PQZL_ID,
+        PQZL_SPLIT_ID, V_BYTES,
+    };
+    use pqzh_ligero::merkle::keccak;
+    let rd = |f: &str| fs::read_to_string(vectors().join(SET).join(f)).unwrap();
+    // n2048-kmax1024's pqz files sit at pqz/ itself
+    let pdir = vectors().join("../pqz");
+    let pdir = if SET == "n2048-kmax1024" {
+        pdir
+    } else {
+        pdir.join(SET)
+    };
+    let pqz = |f: &str| fs::read_to_string(pdir.join(f)).unwrap();
+    let (s, typed, derive) = (rd("step1.json"), rd("typed.json"), rd("derive.json"));
+    let fold = typed.lines().find(|l| l.contains("\"m1\":")).unwrap();
+    let sink_key = derive
+        .lines()
+        .find(|l| {
+            l.contains("\"keyKeccak\"")
+                && l.contains(&format!("\"chainUid\":\"0x{}\"", "07".repeat(32)))
+        })
+        .unwrap();
+    let (base, split) = (pqz("statement_transfer.json"), pqz("proof_pqzl_split.json"));
+    let sink = keccak(&[b"scaas.pqz.pool.sink.v1"]);
+    let w = |st: &[u8], i: usize| st[32 * i..32 * i + 32].to_vec();
+    let mut st = Vec::new();
+    for r in s.lines().filter(|l| l.contains("\"class\":")) {
+        let x = unhex(field(r, "stmt"));
+        assert_eq!(
+            hex_of(&keccak(&[&x])),
+            field(r, "stmtKeccak"),
+            "{}",
+            field(r, "class")
+        );
+        pqz_stmt::parse(1, &x).unwrap_or_else(|e| panic!("{}: {e:?}", field(r, "class")));
+        assert_eq!(w(&x, H_TO), sink.to_vec());
+        assert_eq!(w(&x, H_CHAIN_UID), [7u8; 32].to_vec());
+        assert_eq!(hex_of(&w(&x, H_MEMO_HASH)), field(fold, "memoHash"));
+        assert_eq!(
+            hex_of(&keccak(&[&x[HB + PK..HB + 2 * PK]])),
+            field(sink_key, "keyKeccak")
+        );
+        st.push((field(r, "class").to_string(), x));
+    }
+    let ids: Vec<(&str, Vec<u8>)> = st
+        .iter()
+        .map(|(c, x)| (c.as_str(), x[32..64].to_vec()))
+        .collect();
+    assert_eq!(
+        ids,
+        [
+            ("R_TX", PQZL_ID),
+            ("R_TX0", PQZL_ID),
+            ("R_TXS", PQZL_SPLIT_ID),
+            ("PQZH op 1", PQZH_ID)
+        ]
+        .map(|(c, i)| (c, i.to_vec()))
+    );
+    for (i, form) in [(0, "TRANSFER"), (1, "TRANSFER0")] {
+        let (x, b) = (&st[i].1, pqz_stmt_of(&base, form));
+        let pre = HB + if i == 0 { 4 } else { 3 } * PK + V_BYTES;
+        assert_eq!(x.len(), b.len(), "{form}");
+        for k in (0..20).filter(|k| ![H_TO, H_CHAIN_UID, H_MEMO_HASH].contains(k)) {
+            assert_eq!(w(x, k), w(&b, k), "{form} word {k}");
+        }
+        assert_eq!(x[HB..HB + PK], b[HB..HB + PK], "{form} pk_f");
+        assert_eq!(x[HB + 2 * PK..pre], b[HB + 2 * PK..pre], "{form} pk_a, T");
+        assert_ne!(
+            x[pre..],
+            b[pre..],
+            "{form}: the outputs re-encrypted to pk_pool"
+        );
+    }
+    let (tx, txs, h) = (&st[0].1, &st[2].1, &st[3].1);
+    let pre = HB + 4 * PK + V_BYTES;
+    assert_eq!((&txs[..32], &txs[64..pre]), (&tx[..32], &tx[64..pre]));
+    assert_eq!(txs.len(), pqz_stmt_of(&split, "TRANSFER-SPLIT").len());
+    assert_eq!((&h[..32], &h[64..]), (&tx[..32], &tx[64..]));
+}

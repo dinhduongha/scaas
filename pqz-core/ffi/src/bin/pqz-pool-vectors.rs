@@ -34,6 +34,19 @@ use pqzh_ligero::ring::{centre, encrypt, polys, N};
 use sha2::{Digest, Sha256};
 use sha3::Sha3_256;
 
+/// the pqz vectors of this set beside the pool directory `dir`: smartcontracts/vectors/pqz/<set>/, n2048-kmax1024's
+/// at pqz/ itself (pqz_kat.py's layout since plan 5h Task 8d)
+fn pqz_dir(dir: &Path) -> PathBuf {
+    let p = dir.join("../../pqz");
+    if SET == "n2048-kmax1024" {
+        p
+    } else {
+        p.join(SET)
+    }
+}
+
+/// step1.json's op-1 rows, read from pqz_dir
+const STEP1_INPUTS: [&str; 2] = ["statement_transfer.json", "proof_pqzl_split.json"];
 const INPUTS: [&str; 3] = ["hash-mds.json", "hash-p2.json", "derive.json"];
 const MATRICES: [(PoolMatrix, &str); 2] = [(PoolMatrix::Mds, "mds"), (PoolMatrix::P2, "p2")];
 const CHAIN: [u8; 32] = [7; 32];
@@ -867,11 +880,250 @@ fn proofs(dir: &Path) -> Result<Vec<(String, String)>, String> {
         "negatives.json".into(),
         doc(h, vec![section("rows", &nrows)]),
     ));
+    files.push(("step1.json".into(), step1(dir, &typed)?));
     files.push((
         "forced.json".into(),
         doc(head("forced"), vec![section("rows", &forced)]),
     ));
     Ok(files)
+}
+
+// ------------------------------------------------------------------ step1.json (Task 20d, PQP-20)
+
+/// one row of a pqz vector file (`"form": "<form>"` up to the next row's `"form"`), as text
+fn pqz_row<'a>(txt: &'a str, form: &str) -> Result<&'a str, String> {
+    let k = format!("\"form\": \"{form}\",");
+    let at = txt.find(&k).ok_or(format!("no {form} row"))?;
+    let rest = &txt[at + k.len()..];
+    // the next row starts with its `"form"` key (a nested `"base": {.., "form": ..}` is not the first key)
+    let end = rest
+        .match_indices("\"form\": \"")
+        .find(|(i, _)| rest[..*i].trim_end().ends_with('{'))
+        .map_or(rest.len(), |(i, _)| i);
+    Ok(&rest[..end])
+}
+
+/// a `"key": "hex"` string of a pretty-printed row (its first occurrence after `after`)
+fn pqz_str<'a>(row: &'a str, after: &str, key: &str) -> &'a str {
+    let r = &row[row.find(after).unwrap()..];
+    let k = format!("\"{key}\": \"");
+    let at = r.find(&k).unwrap() + k.len();
+    &r[at..at + r[at..].find('"').unwrap()]
+}
+
+/// a `"values": [..]` list after `after`
+fn pqz_values(row: &str, after: &str) -> Vec<u64> {
+    let r = &row[row.find(after).unwrap()..];
+    let at = r.find("\"values\": [").unwrap() + 11;
+    r[at..at + r[at..].find(']').unwrap()]
+        .split(',')
+        .map(|x| x.trim().parse().unwrap())
+        .collect()
+}
+
+fn unhex32(h: &str) -> [u8; 32] {
+    std::array::from_fn(|i| u8::from_str_radix(&h[2 * i..2 * i + 2], 16).unwrap())
+}
+
+fn unhexv(h: &str) -> Vec<u8> {
+    let h = h.strip_prefix("0x").unwrap_or(h);
+    (0..h.len())
+        .step_by(2)
+        .map(|i| u8::from_str_radix(&h[i..i + 2], 16).unwrap())
+        .collect()
+}
+
+/// op 1's digits of `v` (16 base-16 digits, least significant first)
+fn op1_digits(v: u64) -> [u8; 16] {
+    std::array::from_fn(|i| ((v >> (4 * i)) & 15) as u8)
+}
+
+/// one encryption (pqzl's `pqz_enc_seed`): `u` and the `v`s
+fn op1_enc(pks: &[&[u8]], values: &[u64], seed: &[u8; 32]) -> Vec<u8> {
+    let pks: Vec<&[u8; pqz_stmt::PK_BYTES]> =
+        pks.iter().map(|p| (*p).try_into().unwrap()).collect();
+    let msgs: Vec<[u8; 16]> = values.iter().map(|&v| op1_digits(v)).collect();
+    let c = pqz_ffi::pqzl::enc(&pks, &msgs, seed).expect("pqz enc");
+    let mut out = c.u.to_vec();
+    c.vs.iter().for_each(|v| out.extend(v));
+    out
+}
+
+/// step 1 of a hidden deposit (PQP-20) per op-1 class: the class's op-1 statement row of the set's pqz vectors (pqz_dir)
+/// (statement_transfer.json's TRANSFER / TRANSFER0, proof_pqzl_split.json's TRANSFER-SPLIT) with `toUA = POOL_SINK`,
+/// `chainUid` the pool chain's (0x07..07), `pk_t = pk_pool` of that chain, the outputs re-encrypted to it from the row's
+/// seeds, and the `memoHash` word typed.json's fold row 0 (clientkeys: m1, the commitment, the empty delivery); PQZH op 1
+/// is R_TX's statement under PQZH_ID. Statements only (no proof).
+fn step1(dir: &Path, typed: &str) -> Result<String, String> {
+    use pqz_stmt::{H_CHAIN_UID, H_MEMO_HASH, H_TO, PK_BYTES, V_BYTES};
+    let pqz = pqz_dir(dir);
+    let rd = |f: &str| fs::read(pqz.join(f)).map_err(|_| format!("MISSING pqz/{f} of {SET}"));
+    let (st_b, sp_b) = (rd(STEP1_INPUTS[0])?, rd(STEP1_INPUTS[1])?);
+    let (st_t, sp_t) = (
+        String::from_utf8_lossy(&st_b),
+        String::from_utf8_lossy(&sp_b),
+    );
+    let fold = typed
+        .lines()
+        .find(|l| l.contains("\"m1\":"))
+        .ok_or("typed.json: no fold row")?;
+    let (m1, folded) = (field(fold, "m1").unwrap(), field(fold, "memoHash").unwrap());
+    let sink: [u8; 32] = keccak(&[b"scaas.pqz.pool.sink.v1"]);
+    let key: Vec<u64> = h::expand(&sink_seed(&CHAIN), N)
+        .iter()
+        .map(|f| f.0)
+        .collect();
+    let pk_pool: Vec<u8> = key.iter().flat_map(|c| c.to_be_bytes()).collect();
+    let kg = |row: &str, k: &str| -> Vec<u8> {
+        let seed = unhex32(pqz_str(row, &format!("\"{k}\": {{"), "keygen"));
+        pqz_ffi::pqzl::keygen(&seed)
+            .expect("pqz keygen")
+            .pk
+            .to_vec()
+    };
+    let word = |st: &mut [u8], i: usize, w: &[u8; 32]| st[32 * i..32 * i + 32].copy_from_slice(w);
+    // R_TX / R_TX0: header words, pk_t, and `out` re-encrypted to [pk_pool, pk_f, (pk_a)]
+    let build = |form: &str| -> Result<Vec<u8>, String> {
+        let row = pqz_row(&st_t, form)?;
+        let aud = form == "TRANSFER";
+        let mut st = unhexv(pqz_str(row, "\"stmt_bytes\"", "stmt"));
+        let (pk_f, pk_a) = (kg(row, "pk_f"), aud.then(|| kg(row, "pk_a")));
+        word(&mut st, H_TO, &sink);
+        word(&mut st, H_CHAIN_UID, &CHAIN);
+        word(&mut st, H_MEMO_HASH, &unhex32(&folded[2..]));
+        st[640 + PK_BYTES..640 + 2 * PK_BYTES].copy_from_slice(&pk_pool);
+        let mut pks: Vec<&[u8]> = vec![&pk_pool, &pk_f];
+        pks.extend(pk_a.as_deref());
+        let out = op1_enc(
+            &pks,
+            &pqz_values(row, "\"out\": {"),
+            &unhex32(pqz_str(row, "\"out\": {", "seed_enc")),
+        );
+        let pre = 640 + if aud { 4 } else { 3 } * PK_BYTES + V_BYTES;
+        let n = st.len();
+        st.truncate(pre);
+        st.extend(out);
+        if st.len() != n {
+            return Err(format!("step1 {form}: length {} != {n}", st.len()));
+        }
+        Ok(st)
+    };
+    let tx = build("TRANSFER")?;
+    let tx0 = build("TRANSFER0")?;
+    let mut pqzh = tx.clone();
+    pqzh[32..64].copy_from_slice(&pqz_stmt::PQZH_ID);
+    // R_TXS: R_TX's prefix under PQZL_SPLIT_ID, the leg to [pk_pool, pk_a] from seed_leg, the sender's own Enc
+    let srow = pqz_row(&sp_t, "TRANSFER-SPLIT")?;
+    let base = pqz_row(&st_t, "TRANSFER")?;
+    let own_seed = unhex32(pqz_str(srow, "\"own\": {", "seed_enc"));
+    let mut sl = shake::Shake256::default();
+    for p in [
+        &b"SCAAS-PQZ-ENC-LEG-V1"[..],
+        &own_seed,
+        &[0; 4],
+        &sink,
+        &keccak(&[&pk_pool]),
+    ] {
+        shake::Update::update(&mut sl, p);
+    }
+    let mut seed_leg = [0u8; 32];
+    shake::XofReader::read(
+        &mut shake::ExtendableOutput::finalize_xof(sl),
+        &mut seed_leg,
+    );
+    let (pk_f, pk_a) = (kg(base, "pk_f"), kg(base, "pk_a"));
+    let leg = op1_enc(
+        &[&pk_pool, &pk_a],
+        &pqz_values(srow, "\"leg\": {"),
+        &seed_leg,
+    );
+    let own = op1_enc(&[&pk_f], &pqz_values(srow, "\"own\": {"), &own_seed);
+    let pre = 640 + 4 * PK_BYTES + V_BYTES;
+    let (u, vs) = leg.split_at(PK_BYTES);
+    let (uf, vf) = own.split_at(PK_BYTES);
+    let mut txs = tx[..pre].to_vec();
+    txs[32..64].copy_from_slice(&pqz_stmt::PQZL_SPLIT_ID);
+    txs.extend(u);
+    txs.extend(&vs[..V_BYTES]);
+    txs.extend(vf);
+    txs.extend(&vs[V_BYTES..]);
+    txs.extend(uf);
+    let mut rows = Vec::new();
+    for (class, form, id, st, base) in [
+        (
+            "R_TX",
+            "TRANSFER",
+            "pqzl",
+            &tx,
+            "statement_transfer.json TRANSFER",
+        ),
+        (
+            "R_TX0",
+            "TRANSFER0",
+            "pqzl",
+            &tx0,
+            "statement_transfer.json TRANSFER0",
+        ),
+        (
+            "R_TXS",
+            "TRANSFER-SPLIT",
+            "pqzl_split",
+            &txs,
+            "proof_pqzl_split.json TRANSFER-SPLIT",
+        ),
+        (
+            "PQZH op 1",
+            "TRANSFER",
+            "pqzh",
+            &pqzh,
+            "statement_transfer.json TRANSFER",
+        ),
+    ] {
+        pqz_stmt::parse(1, st)
+            .map_err(|e| format!("step1 {class}: the decoder refuses it: {e:?}"))?;
+        let w = |i: usize| hex(&st[32 * i..32 * i + 32]);
+        rows.push(obj(&[
+            ("class", q(class)),
+            ("form", q(form)),
+            ("id", q(id)),
+            ("base", q(base)),
+            ("toUA", q(&w(H_TO))),
+            ("chainUid", q(&w(H_CHAIN_UID))),
+            (
+                "pk_t",
+                q("pk_pool of chainUid 0x07..07 (derive.json's sink row)"),
+            ),
+            (
+                "fold",
+                format!("{{\"typedRow\":0,\"m1\":\"{m1}\",\"memoHash\":\"{folded}\"}}"),
+            ),
+            ("memoHash", q(&w(H_MEMO_HASH))),
+            ("stmtBytes", st.len().to_string()),
+            ("stmtKeccak", q(&hex(&keccak(&[st])))),
+            ("stmt", q(&hex(st))),
+        ]));
+    }
+    let inputs = [
+        ("typed.json", sha256(typed.as_bytes())),
+        ("pqz/statement_transfer.json", sha256(&st_b)),
+        ("pqz/proof_pqzl_split.json", sha256(&sp_b)),
+    ];
+    let inl: Vec<String> = inputs
+        .iter()
+        .map(|(f, h)| format!("\"{f}\":\"{h}\""))
+        .collect();
+    Ok(format!(
+        "{{\n{}\n}}\n",
+        [
+            "  \"generator\": \"pqz-core/ffi/src/bin/pqz-pool-vectors.rs proofs (step1)\""
+                .to_string(),
+            "  \"status\": \"UNAUDITED; statements only\"".into(),
+            format!("  \"inputs\": {{{}}}", inl.join(",")),
+            format!("  \"set\": \"{SET}\""),
+            section("rows", &rows),
+        ]
+        .join(",\n")
+    ))
 }
 
 /// one named byte mutation of PQP-119's kind (a), in negative.json's edit vocabulary
@@ -1019,6 +1271,15 @@ fn check_proofs(dir: &Path) -> Vec<String> {
             _ => bad.push(format!("STALE_INPUT {f}")),
         }
     }
+    // step1.json's inputs outside this directory (the op-1 rows it starts from)
+    let s1 = fs::read_to_string(dir.join("step1.json")).unwrap_or_default();
+    for f in STEP1_INPUTS {
+        let want = field(&s1, &format!("pqz/{f}")).unwrap_or("");
+        match fs::read(pqz_dir(dir).join(f)) {
+            Ok(b) if sha256(&b) == want => {}
+            _ => bad.push(format!("STALE_INPUT pqz/{f}")),
+        }
+    }
     if !bad.is_empty() {
         return bad;
     }
@@ -1114,6 +1375,7 @@ fn main() -> ExitCode {
                     "selftest.json",
                     "forced.json",
                     "negatives.json",
+                    "step1.json",
                 ]);
                 if SET == "n2304-kmax4096" {
                     done.extend(["cheat.json", "cheats/"]);
