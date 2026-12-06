@@ -388,8 +388,9 @@ fn os_seed() -> Result<[u8; 32], SigmaError> {
 
 /// One seed per call (P6): the PLONK blinding's generator, and from its first 32 bytes the generator of every other
 /// draw.
-fn rngs(seed: [u8; 32]) -> Result<(ChaCha20Rng, ChaCha20Rng), SigmaError> {
+fn rngs(mut seed: [u8; 32]) -> Result<(ChaCha20Rng, ChaCha20Rng), SigmaError> {
     let mut plonk_rng = ChaCha20Rng::from_seed(seed);
+    zeroize::Zeroize::zeroize(&mut seed);
     let mut s = [0u8; 32];
     plonk_rng.fill_bytes(&mut s);
     let draws = ChaCha20Rng::from_seed(s);
@@ -410,12 +411,9 @@ fn prove_cp(
     let out = plonk::prove_blinded(rng, pk, &c, &cm, blinders, cheat);
     // the assignment and the committed values wiped on every path, the openings' blinders too (review Z-4)
     plonk::wipe(&mut c, &mut cm);
-    let (proof, mut op) = out.map_err(|_| SigmaError::Prover)?;
+    // the openings' blinders wiped when `op` drops, on every path (review CX2 C-3)
+    let (proof, op) = out.map_err(|_| SigmaError::Prover)?;
     let same = op.iter().map(|o| o.ccp).eq(ccps.iter().copied());
-    for o in op.iter_mut() {
-        zeroize::Zeroize::zeroize(&mut o.r0);
-        zeroize::Zeroize::zeroize(&mut o.r1);
-    }
     same.then_some(proof).ok_or(SigmaError::Prover)
 }
 
@@ -583,6 +581,15 @@ fn deposit_items(
     ]
 }
 
+/// Circuit 18's key and the statement's points: on the curve, in the subgroup, not `O` (ZAP-36).
+fn deposit_points_ok(pk: &ProvingKey, st: &DepositStmt) -> Result<(), SigmaError> {
+    key_is(pk.vk.circuit_id(), 18)?;
+    key_ok(&st.h_pool, "H_pool: O or off the subgroup")?;
+    key_ok(&st.c_out, "C_out: O or off the subgroup")?;
+    key_ok(&st.d_out, "D_out: O or off the subgroup")?;
+    Ok(())
+}
+
 fn deposit_call(
     pk: &ProvingKey,
     st: &DepositStmt,
@@ -591,10 +598,7 @@ fn deposit_call(
     seed: [u8; 32],
     forge: Forge,
 ) -> Result<(DepositProof, Trace), SigmaError> {
-    key_is(pk.vk.circuit_id(), 18)?;
-    key_ok(&st.h_pool, "H_pool: O or off the subgroup")?;
-    key_ok(&st.c_out, "C_out: O or off the subgroup")?;
-    key_ok(&st.d_out, "D_out: O or off the subgroup")?;
+    deposit_points_ok(pk, st)?;
     let (mut plonk_rng, mut rng) = rngs(seed)?;
     let mut tr = Trace::default();
     let b = match pk.vk.cp_bases[..] {
@@ -680,6 +684,8 @@ pub fn prove_deposit(
     wit: DepositWit,
     s: Fr,
 ) -> Result<DepositProof, SigmaError> {
+    // the points first, before any arithmetic with the opening (review CX2 C-2)
+    deposit_points_ok(pk, st)?;
     // the transfer's opening (review Z-11): `C_out = v·G + s·H_pool`, `D_out = s·G`, else the Σ would not verify
     if (gen() * Fr::from(wit.v) + st.h_pool * s).into_affine() != st.c_out
         || (gen() * s).into_affine() != st.d_out
@@ -1101,7 +1107,8 @@ fn withdraw_call(
     let (g, w, o) = (gen(), Fr::from(wit.w), G1Affine::zero());
 
     // the commitments' blinders, the credit's s, t_w and the link's t (ZAP-68): drawn before the digest
-    let mut blinders = vec![];
+    // wiped on drop, its capacity fixed so no reallocation leaves a copy behind (review R2-2)
+    let mut blinders = zeroize::Zeroizing::new(Vec::<(Fr, Fr)>::with_capacity(2));
     let mut ccps = vec![];
     let mut secrets = (Fr::zero(), Fr::zero(), Fr::zero());
     if var.hidden {
@@ -1441,10 +1448,22 @@ fn withdraw_verify(
     // the contract's public inputs: its fields, `fee` and `poolId` from the statement, `ctx` from the digest; the
     // result carries the same, or is refused (review Z-10)
     let digest = withdraw_digest(var, st, out).map_err(|_| SigmaError::BadProof)?;
+    // the fields the variant does not prove are zero, as the honest builder sets them (review CX2 C-4)
     let public = WithdrawPublic {
         fee: Fr::from(st.fee),
         pool_id: st.pool_id,
         ctx: Fr::from_be_bytes_mod_order(&digest),
+        w: if var.hidden { Fr::zero() } else { out.public.w },
+        wmemo: if var.hidden {
+            out.public.wmemo
+        } else {
+            Fr::zero()
+        },
+        asp_root: if var.association {
+            out.public.asp_root
+        } else {
+            Fr::zero()
+        },
         ..out.public
     };
     if out.digest != digest || out.public != public {

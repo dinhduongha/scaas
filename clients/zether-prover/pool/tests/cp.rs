@@ -119,16 +119,16 @@ fn cp_absorbed_before_beta() {
     };
     let fr = |f: &Fr| f.into_bigint().to_bytes_be();
     let mut pre = vec![0u8; 32];
-    pre.extend(header(255, vk.domain_size as u64, vk.num_inputs as u64));
+    pre.extend(header(255, vk.domain_size() as u64, vk.num_inputs() as u64));
     let mut g2 = Vec::new();
-    vk.open_key.powers_of_h[1]
+    vk.open_key().powers_of_h[1]
         .serialize_compressed(&mut g2)
         .unwrap();
     pre.extend(g2);
-    vk.k.iter().for_each(|k| pre.extend(fr(k)));
-    vk.selector_comms
+    vk.k().iter().for_each(|k| pre.extend(fr(k)));
+    vk.selector_comms()
         .iter()
-        .chain(&vk.sigma_comms)
+        .chain(vk.sigma_comms())
         .for_each(|q| pre.extend(g1(q)));
     pi.iter().for_each(|x| pre.extend(fr(x)));
     let before_ccp = pre.clone();
@@ -151,8 +151,8 @@ fn b3_coefficient_fresh_nonzero() {
     let (pk, vk) = preprocess(&srs, &c, &rows(&cm)).unwrap();
     let (_, a) = prove(&pk, &c, &cm).unwrap();
     let (_, b) = prove(&pk, &c, &cm).unwrap();
-    let bases = cp::bases(&srs, vk.domain_size, cm[0].row).unwrap();
-    assert_eq!(vk.cp_bases[0], bases);
+    let bases = cp::bases(&srs, vk.domain_size(), cm[0].row).unwrap();
+    assert_eq!(vk.cp_bases()[0], bases);
     for o in [&a[0], &b[0]] {
         assert!(!o.r1.is_zero() && !o.r0.is_zero());
         assert_eq!(o.ccp, cp::commit(cm[0].value, o.r0, o.r1, &bases));

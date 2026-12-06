@@ -88,11 +88,11 @@ mod proving {
         let (pk, vk) = preprocess(&srs, &c, &[]).unwrap();
         let (upk, uvk) = PlonkKzgSnark::<Bls12_381>::preprocess(&srs, &c).unwrap();
         assert_eq!(
-            vk.selector_comms,
+            vk.selector_comms(),
             uvk.selector_comms.iter().map(|x| x.0).collect::<Vec<_>>()
         );
         assert_eq!(
-            vk.sigma_comms,
+            vk.sigma_comms(),
             uvk.sigma_comms.iter().map(|x| x.0).collect::<Vec<_>>()
         );
         let seed = [7u8; 32];
@@ -205,4 +205,27 @@ mod proving {
         let (pk, _) = preprocess(&srs(&c), &c, &[]).unwrap();
         assert_eq!(prove(&pk, &c).unwrap().to_bytes().len(), 1_984);
     }
+}
+
+/// Review Z-4 (Fable R2-5): `plonk::wipe` zeroes every variable of the circuit's assignment and every committed value.
+#[test]
+fn wipe_zeroes_the_assignment() {
+    use ark_bls12_381::Fr;
+    use ark_ff::Zero;
+    use jf_relation::{Circuit, PlonkCircuit};
+    use zether_pool::plonk::{self, cp::Committed};
+    let mut c = PlonkCircuit::<Fr>::new_turbo_plonk();
+    let a = c.create_variable(Fr::from(5u64)).unwrap();
+    let b = c.create_public_variable(Fr::from(6u64)).unwrap();
+    c.mul(a, b).unwrap();
+    let mut cm = vec![Committed {
+        value: Fr::from(7u64),
+        row: 1,
+        role: 1,
+    }];
+    plonk::wipe(&mut c, &mut cm);
+    for i in 0..c.num_vars() {
+        assert!(c.witness(i).unwrap().is_zero(), "variable {i} kept");
+    }
+    assert!(cm[0].value.is_zero(), "a committed value kept");
 }

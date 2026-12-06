@@ -24,7 +24,7 @@ use zether_pool::plonk::{
     self, cp, fr_bytes, g1_bytes, transcript, CpCheat, ProvingKey, VerifyingKey,
 };
 use zether_pool::poseidon::{self, hash2, perm, tag};
-use zether_pool::setup::Powers;
+use zether_pool::setup::{self, Powers};
 use zether_pool::sigma::{
     self, DepositProof, DepositStmt, Domain, Forge, Link, Record, SigmaError, WithdrawProof,
     WithdrawStmt,
@@ -83,7 +83,7 @@ impl Gen {
                 .get(i)
                 .cloned()
                 .map(String::into_bytes)
-                .or_else(|| std::fs::read(dir.join(i)).ok());
+                .or_else(|| read_in(dir, i).ok());
             ins.insert((*i).into(), json!(sha(&b.expect("an input file"))));
         }
         let mut o = json!({
@@ -146,8 +146,7 @@ fn hash2_body() -> Value {
 /// `zether-cli pool-vectors`) at the top index `2^32 − 1`, under both modes.
 fn wide_nullifiers(dir: &Path) -> Value {
     let d: Value =
-        serde_json::from_slice(&std::fs::read(dir.join("derive.json")).expect("derive.json"))
-            .unwrap();
+        serde_json::from_slice(&read_in(dir, "derive.json").expect("derive.json")).unwrap();
     let id: [u8; 32] = hex::decode(&d["pools"][0]["poolId"].as_str().unwrap()[2..])
         .unwrap()
         .try_into()
@@ -452,8 +451,12 @@ fn record_json(r: &Record) -> Value {
 
 impl Gen {
     fn new() -> Gen {
-        let powers = Powers::test_insecure(16_384 + 3, 2, SRS_SEED);
-        let srs = powers.srs().expect("the test string's shape");
+        Gen::of(Powers::test_insecure(16_384 + 3, 2, SRS_SEED))
+    }
+
+    /// The generator over the string `powers` (the test string, or the release transcript's 2^15 sub-transcript).
+    fn of(powers: Powers) -> Gen {
+        let srs = powers.srs().expect("the string's shape");
         let keys = keys::BUILT
             .map(|id| keys::preprocess_id(&srs, id).expect("keys"))
             .collect();
@@ -507,6 +510,88 @@ impl Gen {
         (st, o, t)
     }
 
+    /// One proof per `circuitId` 0–18 under this string's keys (each verified), and the wrong-length rows.
+    fn proof_rows(&self) -> (Vec<Value>, Vec<Value>) {
+        let mut proofs = vec![];
+        let mut wrong = vec![];
+        for id in 0..16u8 {
+            let (st, o, _) = self.withdraw(id, withdraw_wit(id), 40 + id, Forge::default());
+            assert_eq!(
+                sigma::verify_withdraw(self.vk(id), var(id), &st, &o),
+                Ok(())
+            );
+            proofs.push(withdraw_json(id, &st, &o, 40 + id));
+            let ccp: Vec<G1Affine> = o
+                .credit
+                .iter()
+                .map(|(c, _)| c.ccp_w)
+                .chain(o.link.iter().map(|l| l.ccp))
+                .collect();
+            self.wrong_length(
+                &mut wrong,
+                id,
+                &o.public.inputs(var(id)),
+                &ccp,
+                &o.proof.to_bytes(),
+            );
+        }
+        for creator in [false, true] {
+            let id = 16 + creator as u8;
+            let (p, w) = ragequit_case(creator);
+            let c = ragequit::build(creator, &p, Some(w)).unwrap();
+            let pr = plonk::prove_seeded(self.pk(id), &c, &[], [40 + id; 32])
+                .unwrap()
+                .0;
+            assert!(plonk::verify(self.vk(id), &p.inputs(), &[], &pr));
+            self.wrong_length(&mut wrong, id, &p.inputs(), &[], &pr.to_bytes());
+            proofs.push(json!({"circuitId": id, "seed": 40 + id, "srs": SRS, "ctxSource": "test-word",
+                "public": p.inputs().iter().map(fr).collect::<Vec<_>>(), "proof": hx(&pr.to_bytes())}));
+        }
+        let (dst, dout, _) = self.deposit(V, V, 58, Forge::default());
+        assert_eq!(sigma::verify_deposit(self.vk(18), &dst, &dout), Ok(()));
+        let ctx = Fr::from_be_bytes_mod_order(&dst.digest);
+        let inputs = [dout.leaf, dst.label, ctx];
+        self.wrong_length(&mut wrong, 18, &inputs, &[dout.ccp], &dout.proof.to_bytes());
+        let mut row = deposit_json(&dst, &dout, 58);
+        row["circuitId"] = json!(18);
+        proofs.push(row);
+        // a byte short and a byte long of every circuit's proof (review Z-23, CX2 X-2)
+        let ids: Vec<u64> = wrong
+            .iter()
+            .map(|w| w["circuitId"].as_u64().unwrap())
+            .collect();
+        assert_eq!(ids, (0..=18u64).flat_map(|i| [i, i]).collect::<Vec<_>>());
+        (proofs, wrong)
+    }
+
+    /// The proof of `rows[circuitId]` a byte short (its last byte dropped) and a byte long (`0x00` appended), each
+    /// refused by length before anything else.
+    fn wrong_length(
+        &self,
+        wrong: &mut Vec<Value>,
+        id: u8,
+        inputs: &[Fr],
+        ccp: &[G1Affine],
+        good: &[u8],
+    ) {
+        let stmt: Vec<u8> = inputs.iter().flat_map(plonk::fr_bytes).collect();
+        assert_eq!(good.len(), strict::proof_len(ccp.len()));
+        assert_eq!(
+            strict::verify_bytes(self.vk(id), &stmt, ccp, good, true),
+            Ok(())
+        );
+        for (edit, bad) in [
+            ("dropLastByte", good[..good.len() - 1].to_vec()),
+            ("appendZeroByte", [good, &[0u8]].concat()),
+        ] {
+            assert_eq!(
+                strict::verify_bytes(self.vk(id), &stmt, ccp, &bad, true),
+                Err(Check::Length)
+            );
+            wrong.push(json!({"circuitId": id, "committed": ccp.len(), "of": "rows[circuitId].proof", "edit": edit, "length": bad.len()}));
+        }
+    }
+
     fn run(&mut self, dir: &Path) {
         self.put("poseidon.json", "ZAP-27: parameters, the constants' digest (equal to poseidon-reference.json's), permutation KATs.",
             &["poseidon-reference.json"], poseidon_body(), dir);
@@ -537,8 +622,8 @@ impl Gen {
         );
         let gates: Vec<Value> = keys::BUILT.map(|id| {
             let vk = self.vk(id);
-            json!({"circuitId": id, "gates": keys::num_gates(id).unwrap(), "domain": vk.domain_size,
-                "publicInputs": vk.num_inputs, "committed": vk.cp_rows.len()})
+            json!({"circuitId": id, "gates": keys::num_gates(id).unwrap(), "domain": vk.domain_size(),
+                "publicInputs": vk.num_inputs(), "committed": vk.cp_rows().len()})
         }).collect();
         self.put(
             "gates.json",
@@ -559,60 +644,9 @@ impl Gen {
         let ki = &["poseidon.json", "keys.json"];
 
         // proofs per circuitId 0–18
-        let mut proofs = vec![];
-        let mut wrong = vec![];
-        for id in 0..16u8 {
-            let (st, o, _) = self.withdraw(id, withdraw_wit(id), 40 + id, Forge::default());
-            assert_eq!(
-                sigma::verify_withdraw(self.vk(id), var(id), &st, &o),
-                Ok(())
-            );
-            proofs.push(withdraw_json(id, &st, &o, 40 + id));
-            // one row per proof-length class (0, 1, 2 committed values) a byte short and a byte long (review Z-23)
-            if [0, 1, 9].contains(&id) {
-                let stmt: Vec<u8> = o
-                    .public
-                    .inputs(var(id))
-                    .iter()
-                    .flat_map(plonk::fr_bytes)
-                    .collect();
-                let ccp: Vec<G1Affine> = o
-                    .credit
-                    .iter()
-                    .map(|(c, _)| c.ccp_w)
-                    .chain(o.link.iter().map(|l| l.ccp))
-                    .collect();
-                let good = o.proof.to_bytes();
-                assert_eq!(good.len(), strict::proof_len(ccp.len()));
-                for bad in [
-                    good[..good.len() - 1].to_vec(),
-                    [&good[..], &[0u8]].concat(),
-                ] {
-                    assert_eq!(
-                        strict::verify_bytes(self.vk(id), &stmt, &ccp, &bad, true),
-                        Err(Check::Length)
-                    );
-                    wrong.push(json!({"circuitId": id, "committed": ccp.len(), "length": bad.len(), "proof": hx(&bad)}));
-                }
-            }
-        }
-        for creator in [false, true] {
-            let id = 16 + creator as u8;
-            let (p, w) = ragequit_case(creator);
-            let c = ragequit::build(creator, &p, Some(w)).unwrap();
-            let pr = plonk::prove_seeded(self.pk(id), &c, &[], [40 + id; 32])
-                .unwrap()
-                .0;
-            assert!(plonk::verify(self.vk(id), &p.inputs(), &[], &pr));
-            proofs.push(json!({"circuitId": id, "seed": 40 + id, "srs": SRS, "ctxSource": "test-word",
-                "public": p.inputs().iter().map(fr).collect::<Vec<_>>(), "proof": hx(&pr.to_bytes())}));
-        }
+        let (proofs, wrong) = self.proof_rows();
         let (dst, dout, dt) = self.deposit(V, V, 58, Forge::default());
-        assert_eq!(sigma::verify_deposit(self.vk(18), &dst, &dout), Ok(()));
-        let mut row = deposit_json(&dst, &dout, 58);
-        row["circuitId"] = json!(18);
-        proofs.push(row);
-        self.put("proofs.json", "ZAP-70: one proof per circuitId 0-18 under the test SRS's keys (wrongLength: circuits 0, 1, 9's proofs a byte short and long, refused by length); every withdraw by P1's entry (ctxSource call: its statement fields and digest), the ragequits by the plain prover and the deposit with a test-word ctx / D.",
+        self.put("proofs.json", "ZAP-70: one proof per circuitId 0-18 under the test SRS's keys (wrongLength: every circuit's proof a byte short and a byte long, by reference to its row, refused by length); every withdraw by P1's entry (ctxSource call: its statement fields and digest), the ragequits by the plain prover and the deposit with a test-word ctx / D.",
             ki, json!({"rows": proofs, "wrongLength": wrong}), dir);
 
         // Σ links and PoKs: honest per role, a negative per equation, condition 4 per link
@@ -789,7 +823,7 @@ impl Gen {
                 "negatives": negatives, "valueMismatch": [dmis, credit_mis, audit_mis]}), dir);
 
         // the opening PoKs per role and their negatives
-        let b18 = self.vk(18).cp_bases[0];
+        let b18 = self.vk(18).cp_bases()[0];
         let pb = dout.proof.to_bytes();
         let pok = dout.sigma.pok;
         let mut big = pok.to_bytes();
@@ -831,7 +865,7 @@ impl Gen {
             let pre = plonk::beta_preimage(self.vk(id), public, ccp, proof);
             let mut g2 = Vec::new();
             ark_serialize::CanonicalSerialize::serialize_compressed(
-                &self.vk(id).open_key.beta_h,
+                &self.vk(id).open_key().beta_h,
                 &mut g2,
             )
             .unwrap();
@@ -948,6 +982,29 @@ fn sha3_keccak(b: &[u8]) -> [u8; 32] {
     Keccak256::digest(b).into()
 }
 
+/// A file of the vector directory: a regular file at `dir/name`, never a link or anything else (review CX2 X-1).
+fn read_in(dir: &Path, name: &str) -> Result<Vec<u8>, String> {
+    let p = dir.join(name);
+    match std::fs::symlink_metadata(&p) {
+        Ok(m) if m.file_type().is_file() => {
+            std::fs::read(&p).map_err(|_| format!("MISSING {name}"))
+        }
+        Ok(_) => Err(format!("NOT_A_FILE {name}")),
+        Err(_) => Err(format!("MISSING {name}")),
+    }
+}
+
+/// Writes `dir/name`, refusing a link or anything but a regular file already at that name (review CX2 X-1).
+fn write_in(dir: &Path, name: &str, bytes: &[u8]) -> Result<(), String> {
+    let p = dir.join(name);
+    if let Ok(m) = std::fs::symlink_metadata(&p) {
+        if !m.file_type().is_file() {
+            return Err(format!("NOT_A_FILE {name}"));
+        }
+    }
+    std::fs::write(&p, bytes).map_err(|e| format!("{name}: {e}"))
+}
+
 fn default_dir() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../smartcontracts/vectors/zether-pool")
 }
@@ -957,15 +1014,16 @@ fn default_dir() -> PathBuf {
 /// files under review name no path the check reads (review Z-17).
 fn check_inputs(dir: &Path, names: &[&str]) -> Result<(), String> {
     for n in names {
-        let Ok(b) = std::fs::read(dir.join(n)) else {
-            return Err(format!("MISSING {n}"));
-        };
+        let b = read_in(dir, n)?;
         let v: Value = serde_json::from_slice(&b).map_err(|_| format!("MISMATCH {n}"))?;
         for (i, h) in v["inputs"].as_object().into_iter().flatten() {
             if !INPUTS.contains(&i.as_str()) {
                 return Err(format!("UNEXPECTED_INPUT {i}"));
             }
-            let cur = std::fs::read(dir.join(i)).map_err(|_| format!("STALE_INPUT {i}"))?;
+            let cur = match read_in(dir, i) {
+                Err(e) if e.starts_with("NOT_A_FILE") => return Err(e),
+                r => r.map_err(|_| format!("STALE_INPUT {i}"))?,
+            };
             if h.as_str() != Some(&sha(&cur)) {
                 return Err(format!("STALE_INPUT {i}"));
             }
@@ -998,8 +1056,87 @@ const NAMES: [&str; 12] = [
     "points.json",
 ];
 
+/// Task 17 Step 3 (review Z-14): the release proof rows, one per `circuitId` 0–18 under the keys of the pinned EIP-4844
+/// transcript (`setup::POOL_TRANSCRIPT_SHA256`, refused otherwise), the test witnesses and seeds of `proofs.json`, each
+/// verified when made. `keys-release.json` (written by `zether-pool-setup keys`) is the input: its rows must equal the
+/// keys made here and `keys::POOL_KEY_DIGESTS`. Writes or checks `proofs-release.json`.
+fn release(check: bool, transcript: &Path, dir: &Path) -> Result<(), String> {
+    let b =
+        std::fs::read(transcript).map_err(|e| format!("MISSING {}: {e}", transcript.display()))?;
+    let digest: [u8; 32] = Sha256::digest(&b).into();
+    if digest != setup::POOL_TRANSCRIPT_SHA256 {
+        return Err(format!("NOT_RELEASE sha256 {}", hex::encode(digest)));
+    }
+    let powers = setup::eip4844_powers(&b, 1 << 15, "release").map_err(|e| format!("{e:?}"))?;
+    drop(b);
+    eprintln!("[vectors] release: transcript ok, making the 19 keys");
+    let g = Gen::of(powers);
+    let rows = keys::keys(&g.powers).map_err(|e| format!("{e:?}"))?;
+    let keys_file = keys::rows_json(&rows, &g.powers) + "\n";
+    let on_disk = read_in(dir, "keys-release.json")?;
+    if on_disk != keys_file.as_bytes() {
+        return Err("MISMATCH keys-release.json".into());
+    }
+    for r in &rows {
+        if r.digest != keys::POOL_KEY_DIGESTS[r.circuit_id as usize] {
+            return Err(format!("MISMATCH POOL_KEY_DIGESTS[{}]", r.circuit_id));
+        }
+    }
+    eprintln!("[vectors] release: keys equal keys-release.json and POOL_KEY_DIGESTS; proving");
+    let (mut proofs, _) = g.proof_rows();
+    for p in &mut proofs {
+        p["srs"] = json!("release");
+    }
+    let ids: Vec<u64> = proofs
+        .iter()
+        .filter_map(|p| p["circuitId"].as_u64())
+        .collect();
+    if ids != (0..=18).collect::<Vec<u64>>() {
+        return Err(format!("ROWS {ids:?}"));
+    }
+    let o = json!({
+        "comment": "Generated by zether-pool-vectors release, do not edit. ZAP-79: one proof per circuitId 0-18 under the release keys (the EIP-4844 2^15 sub-transcript as published), the test witnesses and seeds of proofs.json. UNAUDITED.",
+        "inputs": {"keys-release.json": sha(keys_file.as_bytes())},
+        "transcriptSha256": hx(&digest),
+        "rows": proofs,
+    });
+    let text = serde_json::to_string_pretty(&o).unwrap() + "\n";
+    if check {
+        if read_in(dir, "proofs-release.json")? != text.as_bytes() {
+            return Err("MISMATCH proofs-release.json".into());
+        }
+        println!("zether-pool release vectors: 19 key rows and 19 proof rows current");
+    } else {
+        write_in(dir, "proofs-release.json", text.as_bytes())?;
+        println!("zether-pool release vectors: proofs-release.json written (19 rows)");
+    }
+    Ok(())
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
+    if args.first().map(String::as_str) == Some("release") {
+        let (check, rest) = match args.get(1).map(String::as_str) {
+            Some("--check") => (true, &args[2..]),
+            Some("write") => (false, &args[2..]),
+            _ => {
+                eprintln!(
+                    "usage: zether-pool-vectors release write|--check <transcript.json> [dir]"
+                );
+                std::process::exit(2);
+            }
+        };
+        let Some(t) = rest.first() else {
+            eprintln!("usage: zether-pool-vectors release write|--check <transcript.json> [dir]");
+            std::process::exit(2);
+        };
+        let dir = rest.get(1).map(PathBuf::from).unwrap_or_else(default_dir);
+        if let Err(e) = release(check, Path::new(t), &dir) {
+            println!("{e}");
+            std::process::exit(1);
+        }
+        return;
+    }
     let (check, rest) = match args.first().map(String::as_str) {
         Some("--check") => (true, &args[1..]),
         Some("write") => (false, &args[1..]),
@@ -1023,12 +1160,19 @@ fn main() {
     for n in NAMES {
         let s = &g.files[n];
         if check {
-            if std::fs::read_to_string(dir.join(n)).ok().as_deref() != Some(s.as_str()) {
-                println!("MISMATCH {n}");
-                bad += 1;
+            match read_in(&dir, n) {
+                Ok(b) if b == s.as_bytes() => {}
+                Ok(_) => {
+                    println!("MISMATCH {n}");
+                    bad += 1;
+                }
+                Err(e) => {
+                    println!("{e}");
+                    bad += 1;
+                }
             }
         } else {
-            std::fs::write(dir.join(n), s).expect("write");
+            write_in(&dir, n, s.as_bytes()).unwrap_or_else(|e| panic!("{e}"));
             eprintln!("[vectors] wrote {n}");
         }
     }

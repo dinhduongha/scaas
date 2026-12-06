@@ -137,16 +137,17 @@ fn hash2_rounds(c: &mut PlonkCircuit<Fr>, mut s: [Variable; T]) -> Result<Variab
     for r in 0..rounds {
         let full = is_full(r);
         let last = r == rounds - 1;
-        let sv: Vec<Fr> = s.iter().map(|v| c.witness(*v)).collect::<Result<_, _>>()?;
-        let sbox: Vec<Fr> = (0..T)
-            .map(|i| {
-                if full || i == 0 {
-                    sv[i] * sv[i] * sv[i] * sv[i] * sv[i]
-                } else {
-                    sv[i]
-                }
-            })
-            .collect();
+        // fixed-size scratch, wiped at the round's end: the first rounds hold witness words (review CX2 C-3)
+        let mut sv = [Fr::zero(); T];
+        for (x, v) in sv.iter_mut().zip(&s) {
+            *x = c.witness(*v)?;
+        }
+        let mut sbox = sv;
+        for (i, x) in sbox.iter_mut().enumerate() {
+            if full || i == 0 {
+                *x = sv[i] * sv[i] * sv[i] * sv[i] * sv[i];
+            }
+        }
         let outs: Vec<usize> = if last { vec![1] } else { (0..T).collect() };
         let mut next = s;
         for j in outs {
@@ -173,6 +174,8 @@ fn hash2_rounds(c: &mut PlonkCircuit<Fr>, mut s: [Variable; T]) -> Result<Variab
             )?;
             next[j] = out;
         }
+        zeroize::Zeroize::zeroize(&mut sv);
+        zeroize::Zeroize::zeroize(&mut sbox);
         s = next;
     }
     Ok(s[1])

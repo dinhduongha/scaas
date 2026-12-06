@@ -70,7 +70,7 @@ mod verifier;
 
 use ark_bls12_381::{Bls12_381, Fr, G1Affine};
 use ark_ec::AffineRepr;
-use ark_ff::{BigInteger, PrimeField};
+use ark_ff::{BigInteger, PrimeField, Zero};
 use ark_poly::univariate::DensePolynomial;
 use cp::{Committed, CpOpening};
 use jf_pcs::prelude::{UnivariateProverParam, UnivariateUniversalParams, UnivariateVerifierParam};
@@ -89,37 +89,127 @@ pub struct ProvingKey {
     sigmas: Vec<DensePolynomial<Fr>>,
     selectors: Vec<DensePolynomial<Fr>>,
     commit_key: UnivariateProverParam<Bls12_381>,
-    pub vk: VerifyingKey,
+    pub(crate) vk: VerifyingKey,
 }
 
+impl ProvingKey {
+    /// The verifying key made with this key (read only: review CX2 C-1).
+    pub fn vk(&self) -> &VerifyingKey {
+        &self.vk
+    }
+}
+
+/// A verifying key. Its fields are set by preprocessing only and read through the accessors below: nothing outside
+/// the crate changes a key after its `circuitId` and digest were attached (review CX2 C-1, Fable R2-3).
 #[derive(Clone, Debug)]
 pub struct VerifyingKey {
-    pub domain_size: usize,
-    pub num_inputs: usize,
+    pub(crate) domain_size: usize,
+    pub(crate) num_inputs: usize,
     /// `q_lc[4], q_mul[2], q_hash[4], q_o, q_c, q_ecc`.
-    pub selector_comms: Vec<G1Affine>,
-    pub sigma_comms: Vec<G1Affine>,
+    pub(crate) selector_comms: Vec<G1Affine>,
+    pub(crate) sigma_comms: Vec<G1Affine>,
     /// The coset representatives of the wire subsets.
-    pub k: Vec<Fr>,
-    pub open_key: UnivariateVerifierParam<Bls12_381>,
+    pub(crate) k: Vec<Fr>,
+    pub(crate) open_key: UnivariateVerifierParam<Bls12_381>,
     /// The committed rows `j_k`, in ZAP-64's order (ZAP-38: fixed by the circuit, pinned with the key).
-    pub cp_rows: Vec<u32>,
+    pub(crate) cp_rows: Vec<u32>,
     /// `(B_1, B_2, B_3)` of each committed row.
-    pub cp_bases: Vec<cp::Bases>,
-    /// ZAP-9's `circuitId` and key digest, set by [`crate::keys::preprocess_id`] only (`None` for a key of any other
-    /// circuit): the entries that verify a pool statement refuse a key of another `circuitId` (review Z-1).
-    pub(crate) id: Option<(u8, [u8; 32])>,
+    pub(crate) cp_bases: Vec<cp::Bases>,
+    /// ZAP-9's `circuitId`, key digest and the committed values' roles, set by [`crate::keys::preprocess_id`] only
+    /// (`None` for a key of any other circuit): the entries that verify a pool statement refuse a key of another
+    /// `circuitId` (review Z-1).
+    pub(crate) id: Option<(u8, [u8; 32], Vec<u8>)>,
+}
+
+/// Test only: one change to a key's fields, for the tests that show a changed key refused (feature `test-hooks`).
+#[cfg(feature = "test-hooks")]
+pub enum KeyEdit {
+    Selector(usize, G1Affine),
+    CpRow(usize, u32),
+    CpB2(usize, G1Affine),
+    ExtraColumn,
+    TruncateH,
 }
 
 impl VerifyingKey {
-    /// The `circuitId` this key was made for by [`crate::keys::preprocess_id`].
-    pub fn circuit_id(&self) -> Option<u8> {
-        self.id.map(|(i, _)| i)
+    pub fn domain_size(&self) -> usize {
+        self.domain_size
     }
 
-    /// ZAP-9's digest of this key, to compare with a release's `POOL_KEY_DIGESTS[circuitId]`.
+    pub fn num_inputs(&self) -> usize {
+        self.num_inputs
+    }
+
+    pub fn selector_comms(&self) -> &[G1Affine] {
+        &self.selector_comms
+    }
+
+    pub fn sigma_comms(&self) -> &[G1Affine] {
+        &self.sigma_comms
+    }
+
+    pub fn k(&self) -> &[Fr] {
+        &self.k
+    }
+
+    pub fn open_key(&self) -> &UnivariateVerifierParam<Bls12_381> {
+        &self.open_key
+    }
+
+    pub fn cp_rows(&self) -> &[u32] {
+        &self.cp_rows
+    }
+
+    pub fn cp_bases(&self) -> &[cp::Bases] {
+        &self.cp_bases
+    }
+
+    /// Test only: a copy of this key with one field changed (feature `test-hooks`).
+    #[cfg(feature = "test-hooks")]
+    pub fn edited(&self, e: KeyEdit) -> VerifyingKey {
+        let mut k = self.clone();
+        match e {
+            KeyEdit::Selector(i, p) => k.selector_comms[i] = p,
+            KeyEdit::CpRow(i, r) => k.cp_rows[i] = r,
+            KeyEdit::CpB2(i, p) => k.cp_bases[i].1 = p,
+            KeyEdit::ExtraColumn => k.cp_bases.push(self.cp_bases[0]),
+            KeyEdit::TruncateH => k.open_key.powers_of_h.truncate(1),
+        }
+        k
+    }
+
+    /// The `circuitId` this key was made for by [`crate::keys::preprocess_id`], while its fields still hash to its
+    /// digest.
+    pub fn circuit_id(&self) -> Option<u8> {
+        self.pinned().map(|(i, _)| i)
+    }
+
+    /// ZAP-9's digest of this key, to compare with a release's `POOL_KEY_DIGESTS[circuitId]`, while its fields still
+    /// hash to it.
     pub fn digest(&self) -> Option<[u8; 32]> {
-        self.id.map(|(_, d)| d)
+        self.pinned().map(|(_, d)| d)
+    }
+
+    /// The id and digest made at generation, only if ZAP-9's preimage of the key's fields as they are now hashes to
+    /// that digest: the fields are public, and a key changed after generation is no key of any circuit (review R2-3).
+    fn pinned(&self) -> Option<(u8, [u8; 32])> {
+        use sha2::{Digest, Sha256};
+        let (id, digest, roles) = self.id.as_ref()?;
+        if roles.len() != self.cp_rows.len() || self.cp_bases.len() != self.cp_rows.len() {
+            return None;
+        }
+        let cm: Vec<Committed> = self
+            .cp_rows
+            .iter()
+            .zip(roles)
+            .map(|(&row, &role)| Committed {
+                value: Fr::zero(),
+                row,
+                role,
+            })
+            .collect();
+        let got: [u8; 32] = Sha256::digest(crate::keys::preimage_plonk(*id, self, &cm)).into();
+        (got == *digest).then_some((*id, *digest))
     }
 }
 
@@ -296,7 +386,7 @@ pub(crate) fn prove_committed_os(
     pk: &ProvingKey,
     c: &PlonkCircuit<Fr>,
     committed: &[Committed],
-) -> Result<(Proof, Vec<CpOpening>), PlonkError> {
+) -> Result<(Proof, zeroize::Zeroizing<Vec<CpOpening>>), PlonkError> {
     let mut seed = [0u8; 32];
     getrandom::getrandom(&mut seed).map_err(|e| PlonkError::InvalidParameters(e.to_string()))?;
     let mut rng = ChaCha20Rng::from_seed(seed);
@@ -310,7 +400,7 @@ pub fn prove_committed(
     pk: &ProvingKey,
     c: &PlonkCircuit<Fr>,
     committed: &[Committed],
-) -> Result<(Proof, Vec<CpOpening>), PlonkError> {
+) -> Result<(Proof, zeroize::Zeroizing<Vec<CpOpening>>), PlonkError> {
     prove_committed_os(pk, c, committed)
 }
 
@@ -321,7 +411,7 @@ pub fn prove_seeded(
     c: &PlonkCircuit<Fr>,
     committed: &[Committed],
     seed: [u8; 32],
-) -> Result<(Proof, Vec<CpOpening>), PlonkError> {
+) -> Result<(Proof, zeroize::Zeroizing<Vec<CpOpening>>), PlonkError> {
     prover::prove(
         &mut ChaCha20Rng::from_seed(seed),
         pk,
@@ -342,7 +432,7 @@ pub(crate) fn prove_blinded<R: ark_std::rand::CryptoRng + ark_std::rand::RngCore
     committed: &[Committed],
     blinders: &[(Fr, Fr)],
     cheat: Option<CpCheat>,
-) -> Result<(Proof, Vec<CpOpening>), PlonkError> {
+) -> Result<(Proof, zeroize::Zeroizing<Vec<CpOpening>>), PlonkError> {
     prover::prove(rng, pk, c, committed, Some(blinders), cheat)
 }
 
@@ -368,7 +458,7 @@ pub fn prove_cheat(
     committed: &[Committed],
     cheat: CpCheat,
     seed: [u8; 32],
-) -> Result<(Proof, Vec<CpOpening>), PlonkError> {
+) -> Result<(Proof, zeroize::Zeroizing<Vec<CpOpening>>), PlonkError> {
     prover::prove(
         &mut ChaCha20Rng::from_seed(seed),
         pk,

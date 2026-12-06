@@ -53,3 +53,24 @@ fn derive_rows_decode_here() {
             .expect("a u64 nonce");
     }
 }
+
+/// Review R2-4 (Fable): the pool crate's `zether_ua` equals `zether-prover`'s `ua_of` on the keys `derive.json` pins
+/// (CTR-UA-22); a drift would refuse every honest hidden withdraw.
+#[test]
+fn zether_ua_equals_the_provers() {
+    let path = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../../smartcontracts/vectors/zether-pool/derive.json"
+    );
+    let d: Value = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+    let rows = d["zetherUas"].as_array().expect("zetherUas rows");
+    assert!(rows.len() >= 2);
+    for r in rows {
+        let y = g1_from_bytes(&bytes::<128>(&r["y"])).expect("Y");
+        assert_eq!(
+            zether_pool::sigma::zether_ua(&y),
+            bytes::<32>(&r["ua"]),
+            "{r}"
+        );
+    }
+}
