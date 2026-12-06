@@ -4530,7 +4530,8 @@ pub(crate) mod tests {
     /// Review B-7 (AGENTS.md "Node": never `dead` while a transaction may still land): a `setPaymentRequest` simulated before
     /// the `setPaymentKemKey` of the version it names (`UAPaymentRequestVersion`) waits `queued`; one whose `seq` is past the
     /// list's count (`UAPaymentRequestSeq`, `paymentRequestCount` read) waits for the requests before it; a `seq` below the
-    /// count is taken, `dead` by name, as is the `seq` refusal when the count cannot be read as a number (the view reverts).
+    /// count is taken, `dead` by name; a count that cannot be read (the view reverts, or the transport fails) waits
+    /// `queued`, not `dead` (review R2 E-6).
     #[tokio::test]
     async fn payment_request_ordering_verdicts() {
         use crate::abi::{decode_revert, IUARegistry as R};

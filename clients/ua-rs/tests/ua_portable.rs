@@ -3374,8 +3374,6 @@ fn payment_kem_record_rows() {
     }
 }
 
-/// Review Codex F-1: the ML-DSA-65 registration row's entry passes `check_payment_kem_record`; its `pop` in the entry's place,
-/// another version, another UA: `Unauthorized`.
 /// Review R2 E-5: an `msig` payment KEM record is never verified off-chain: the structure version and the accepted, enabled
 /// slots its quorum needs are chain state, so both arms of the kind (classical, PQ-eligible) refuse `NotVerifiable`, an
 /// empty signature (a classical msig's registration PoP form) and a non-empty one alike.
@@ -3407,6 +3405,8 @@ fn payment_kem_record_msig_not_verifiable() {
     assert_eq!(seen, 2);
 }
 
+/// Review Codex F-1: the ML-DSA-65 registration row's entry passes `check_payment_kem_record`; its `pop` in the entry's place,
+/// another version, another UA: `Unauthorized`.
 #[cfg(feature = "pq")] // the ML-DSA-65 verify (verify-only and user-profile builds have no `pq`)
 #[test]
 fn payment_kem_record_mldsa_entry() {

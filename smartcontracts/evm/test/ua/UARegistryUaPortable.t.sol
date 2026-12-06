@@ -3687,21 +3687,34 @@ contract UARegistryUaPortableTest is UARegistryBase {
     // (the log `runs/2026-10-30-ua8-gas.txt` has the table). The `mldsa65` precompile is the exact-input mock, so its
     // verify gas is the mock's, and the 0x0142 verifier is the `rreg` stand-in: both verifies are not real figures.
 
-    /// One figure: logs it as a `GAS` row and checks both gases against the pin (0 = unset, fails).
+    /// The rows over their pin so far in this test, checked at its end (`_repinSkip`).
+    string internal _gasOver;
+
+    /// One figure: logs it as a `GAS` row and checks both gases against the pin (0 = unset, fails). Review round 2 N-1:
+    /// a row over its pin is collected, not asserted at once, and the test's end asserts the collection, so a run reports
+    /// every row over its pin (an earlier row's failure masked the later rows at n2560 / n2816 on CI run 47653470428).
     function _gas(string memory name) internal {
         Vm.Gas memory g = vm.lastCallGas();
         uint256 st = uint256(int256(g.gasStateUsed));
         emit log_string(string.concat("GAS|", name, "|", vm.toString(g.gasTotalUsed), "|", vm.toString(st)));
         if (vm.envOr("GAS_REPIN", false)) return; // GAS_REPIN=1: only print the GAS| rows to pin from
         (uint256 reg, uint256 state) = _pin(name);
-        assertLe(g.gasTotalUsed, reg, string.concat(name, ": regular gas over the pin"));
-        assertLe(st, state, string.concat(name, ": state gas over the pin"));
+        if (g.gasTotalUsed > reg) {
+            _gasOver = string.concat(
+                _gasOver, "; ", name, ": regular ", vm.toString(g.gasTotalUsed), " > pin ", vm.toString(reg)
+            );
+        }
+        if (st > state) {
+            _gasOver = string.concat(_gasOver, "; ", name, ": state ", vm.toString(st), " > pin ", vm.toString(state));
+        }
     }
 
-    /// GAS_REPIN=1 prints rows without checking pins: end the test FAILED (vm.skip would drop the printed rows), so a
-    /// re-pin run can never read as a checked pass.
+    /// The end of every gas test: GAS_REPIN=1 prints rows without checking pins: end the test FAILED (vm.skip would drop
+    /// the printed rows), so a re-pin run can never read as a checked pass; otherwise the one assert over every row
+    /// `_gas` collected.
     function _repinSkip() internal {
         if (vm.envOr("GAS_REPIN", false)) fail("GAS_REPIN: pins NOT checked");
+        assertEq(bytes(_gasOver).length, 0, string.concat("gas over the pin", _gasOver));
     }
 
     function _pin(string memory name) internal pure returns (uint256, uint256) {
@@ -3798,7 +3811,7 @@ contract UARegistryUaPortableTest is UARegistryBase {
         if (h == keccak256("register msig-pq without pqzPop n2560-kmax16384")) return (1829784, 33271380);
         if (h == keccak256("storePqzPop msig-pq on gen 1 n2560-kmax16384")) return (2106264, 50557320);
         if (h == keccak256("registrationOf msig-pq on gen 2 (gen 1 record) n2560-kmax16384")) return (164958, 0); // review round 1, CI run 47653470428 (d6aed68c2): 164,945 -> 164,958
-        if (h == keccak256("registrationOf msig-pq on gen 1 n2560-kmax16384")) return (111323, 0); // Task 25b CI run 47633975563: 110,970 -> 110,974
+        if (h == keccak256("registrationOf msig-pq on gen 1 n2560-kmax16384")) return (111323, 0); // Task 25c estimate by n2304's delta (110,974 -> 111,323); unchecked on CI run 47653470428 (masked)
         if (h == keccak256("register mldsa65/n2816-kmax65536")) return (4205464, 102249900);
         if (h == keccak256("register msig-pq/n2816-kmax65536")) return (4232088, 91547550);
         if (h == keccak256("setKemKey mldsa65/v2 n2816-kmax65536")) return (357272, 7991190);
@@ -3813,7 +3826,7 @@ contract UARegistryUaPortableTest is UARegistryBase {
         if (h == keccak256("register msig-pq without pqzPop n2816-kmax65536")) return (1960856, 36404820);
         if (h == keccak256("storePqzPop msig-pq on gen 1 n2816-kmax65536")) return (2294680, 55338570);
         if (h == keccak256("registrationOf msig-pq on gen 2 (gen 1 record) n2816-kmax65536")) return (184484, 0); // review round 1, CI run 47653470428 (d6aed68c2): 184,458 -> 184,484
-        if (h == keccak256("registrationOf msig-pq on gen 1 n2816-kmax65536")) return (126533, 0);
+        if (h == keccak256("registrationOf msig-pq on gen 1 n2816-kmax65536")) return (126533, 0); // Task 25c estimate by n2304's delta (126,184 -> 126,533); unchecked on CI run 47653470428 (masked)
         return (0, 0); // an unpinned name fails its check
     }
 
