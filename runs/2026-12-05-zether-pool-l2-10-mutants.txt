@@ -1,0 +1,17 @@
+# 10 mutants at commit ac0d20ba2 (name | outcome | test)
+sig-drop-eq-deposit-1 | killed | ../../scripts/capped forge test --match-path 'test/zether/pool/PoolSigma.t.sol' --match-test 'test_depositRefusesEachEquation'
+sig-drop-eq-deposit-2 | killed | ../../scripts/capped forge test --match-path 'test/zether/pool/PoolSigma.t.sol' --match-test 'test_depositRefusesEachEquation'
+sig-drop-eq-audit-1 | killed | ../../scripts/capped forge test --match-path 'test/zether/pool/PoolSigma.t.sol' --match-test 'test_auditRefusesEachEquation'
+sig-drop-eq-audit-2 | killed | ../../scripts/capped forge test --match-path 'test/zether/pool/PoolSigma.t.sol' --match-test 'test_auditRefusesEachEquation'
+sig-drop-eq-audit-3 | killed | ../../scripts/capped forge test --match-path 'test/zether/pool/PoolSigma.t.sol' --match-test 'test_auditRefusesEachEquation'
+sig-drop-eq-credit-1 | killed | ../../scripts/capped forge test --match-path 'test/zether/pool/PoolSigma.t.sol' --match-test 'test_creditRefusesEachEquation'
+sig-drop-eq-credit-2 | killed | ../../scripts/capped forge test --match-path 'test/zether/pool/PoolSigma.t.sol' --match-test 'test_creditRefusesEachEquation'
+sig-drop-eq-credit-3 | killed | ../../scripts/capped forge test --match-path 'test/zether/pool/PoolSigma.t.sol' --match-test 'test_creditRefusesEachEquation'
+sig-drop-eq-credit-4 | killed | ../../scripts/capped forge test --match-path 'test/zether/pool/PoolSigma.t.sol' --match-test 'test_creditRefusesEachEquation'
+sig-drop-eq-credit-5 | killed | ../../scripts/capped forge test --match-path 'test/zether/pool/PoolSigma.t.sol' --match-test 'test_creditRefusesEachEquation'
+sig-drop-eq-pok-1 | killed | ../../scripts/capped forge test --match-path 'test/zether/pool/PoolSigma.t.sol' --match-test 'test_pokRefusesEachEquation'
+sig-skip-scalar-range | killed | ../../scripts/capped forge test --match-path 'test/zether/pool/PoolSigma.t.sol' --match-test 'test_depositRefusesScalarAboveR'
+pok-no-role | killed | ../../scripts/capped forge test --match-path 'test/zether/pool/PoolSigma.t.sol' --match-test 'test_pokTranscriptEqualsVector'
+sig-identity-anywhere | killed | ../../scripts/capped forge test --match-path 'test/zether/pool/PoolSigma.t.sol' --match-test 'test_depositRefusesPointFixtures'
+sig-stmt-reduced | killed | ../../scripts/capped forge test --match-path 'test/zether/pool/PoolSigma.t.sol' --match-test 'test_depositTranscriptEqualsVector'
+15 mutants, 15 killed, 0 survived (0 killed elsewhere), 0 not loaded
