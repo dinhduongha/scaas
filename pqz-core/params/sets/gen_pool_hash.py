@@ -362,8 +362,20 @@ def derive(q, variant):
 # ---- the hash on a constants dict (the derivation's or one parsed from a Rust output) ----
 
 
+def words(v, n, h, what):
+    """a hash input (PQP-40, PQP-8: every field word canonical): `n` words (any count when n is None), each in [0, q);
+    refused, never reduced, as Rust and Solidity refuse it (L0 review group 11)"""
+    v = list(v)
+    if n is not None and len(v) != n:
+        raise ValueError(f"pool hash: {what}: {n} words, not {len(v)}")
+    if not all(isinstance(x, int) and 0 <= x < h["Q"] for x in v):
+        raise ValueError(f"pool hash: {what}: a word outside [0, q)")
+    return v
+
+
 def permute(s, h):
     q, me = h["Q"], h["ME"]
+    s = words(s, T, h, "permutation")
 
     def ext(v):
         return [sum(me[i][j] * v[j] for j in range(T)) % q for i in range(T)]
@@ -382,15 +394,20 @@ def permute(s, h):
 
 
 def compress(l, r, h):
+    l, r = words(l, 8, h, "compression left"), words(r, 8, h, "compression right")
     o = permute(l + r, h)
     return [(o[i] + l[i]) % h["Q"] for i in range(8)]
 
 
 def capacity(tag, n, dom, h):
+    dom = words(dom, 6, h, "domain")
     return [tag, n] + [(h["IV"][i] + dom[i]) % h["Q"] for i in range(6)]
 
 
 def sponge(tag, dom, m, h):
+    m = words(m, None, h, "sponge message")
+    if not 1 <= len(m) <= 19:
+        raise ValueError(f"pool hash: sponge message: 1 to 19 words, not {len(m)}")
     s = [0] * 8 + capacity(tag, len(m), dom, h)
     for c in range(0, len(m), 8):
         for i, x in enumerate(m[c : c + 8]):
@@ -400,6 +417,7 @@ def sponge(tag, dom, m, h):
 
 
 def tcompress(tag, dom, x, y, h):
+    x, y = words(x, 8, h, "tagged compression x"), words(y, 8, h, "tagged compression y")
     k = capacity(tag, 16, dom, h)
     return compress(x, [(y[i] + k[i]) % h["Q"] for i in range(8)], h)
 
@@ -407,6 +425,10 @@ def tcompress(tag, dom, x, y, h):
 def expand(tag, n, h):
     """field elements from keccak256(tag || be64(ctr)), 8-byte BE words masked to the bit length of q - 1, accepted
     below q (the spike's `expand`, PQP-5 / PQP-6's method)"""
+    if not 2 <= h["Q"] < 1 << 64:
+        raise ValueError("pool hash: expand: q outside [2, 2^64)")
+    if not (isinstance(n, int) and 0 <= n <= 1 << 16):
+        raise ValueError("pool hash: expand: a count outside [0, 2^16]")
     q, mask, out, ctr = h["Q"], (1 << (h["Q"] - 1).bit_length()) - 1, [], 0
     while len(out) < n:
         d = keccak256(tag + ctr.to_bytes(8, "big"))

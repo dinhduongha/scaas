@@ -40,6 +40,11 @@ const setN = (set) => {
   const m = /^n\s*=\s*(\d+)/m.exec(readFileSync(`${ROOT}pqz-core/params/sets/${set}/set.toml`, "utf8"));
   return Number(m[1]);
 };
+/// the set's q (set.toml), the only modulus a hash row file of the set may carry (Codex E-11)
+const setQ = (set) => {
+  const m = /^q\s*=\s*(\d+)/m.exec(readFileSync(`${ROOT}pqz-core/params/sets/${set}/set.toml`, "utf8"));
+  return BigInt(m[1]);
+};
 
 /// the pool sets: the directories holding hash-mds.json
 const sets = () =>
@@ -60,6 +65,8 @@ function dump(obj) {
 function derive(set) {
   const files = Object.fromEntries(MATRICES.map((m) => [m, `${DIR}/${set}/hash-${m}.json`]));
   const kat = Object.fromEntries(MATRICES.map((m) => [m, JSON.parse(readFileSync(files[m], "utf8"))]));
+  for (const m of MATRICES)
+    if (BigInt(kat[m].q) !== setQ(set)) throw new RangeError(`pqz-pool: ${set}/hash-${m}.json: q is not set.toml's`);
   const hash = Object.fromEntries(MATRICES.map((m) => [m, poolHash(kat[m])]));
   const q = hash.mds.q;
   const chains = [fill(32, 0x76), fill(32, 0x07)];

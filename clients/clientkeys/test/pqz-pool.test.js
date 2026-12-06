@@ -54,6 +54,25 @@ test("check refuses stale input", () => {
   }
 });
 
+test("derive refuses a hash row file whose q is not the set's", () => {
+  const t = mkdtempSync(join(tmpdir(), "pqz-pool-"));
+  try {
+    const set = "n2304-kmax4096";
+    mkdirSync(join(t, set));
+    for (const f of ["hash-mds.json", "hash-p2.json"]) copyFileSync(join(DIR, set, f), join(t, set, f));
+    const ok = run("derive", "--dir", t);
+    assert.equal(ok.status, 0, "the positive control: an unchanged copy derives " + ok.stdout + ok.stderr);
+    const j = kat(set, "p2");
+    j.q = (BigInt(j.q) - 2n).toString();
+    writeFileSync(join(t, set, "hash-p2.json"), JSON.stringify(j));
+    const bad = run("derive", "--dir", t);
+    assert.notEqual(bad.status, 0, "a q other than set.toml's derived");
+    assert.match(bad.stderr, /hash-p2\.json: q is not set\.toml's/);
+  } finally {
+    rmSync(t, { recursive: true, force: true });
+  }
+});
+
 test("label below 2^32 only", () => {
   const h = poolHash(kat("n2304-kmax4096", "mds"));
   const pi = poolDom(new Uint8Array(32).fill(7), new Uint8Array(20).fill(0x11), h.q);

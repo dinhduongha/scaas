@@ -166,6 +166,42 @@ class GenPoolHash(unittest.TestCase):
             self.assertEqual(ln["nfOldOrder"], G.tcompress(10, ln["dom"], ln["nk"], ln["rho"], h), f"{s} {v}")
             self.assertNotEqual(ln["nf"], ln["nfOldOrder"])
 
+    def test_hash_inputs_refused(self):
+        """L0 review group 11 (Fable C-2; Codex C-9, X-3, V-7): the Python reference refuses what Rust and Solidity
+        refuse, never reduces it: a word outside [0, q), a sponge message outside 1..19 words, a compression input other
+        than 8 + 8 words, a domain other than 6 words; expand's modulus in [2, 2^64) and count in [0, 2^16]"""
+        h = consts("n2304-kmax4096", "mds")
+        q, z6, w8 = h["Q"], [0] * 6, [h["Q"] - 1] * 8
+        # positive controls: the edges accepted
+        self.assertEqual(len(G.sponge(1, z6, [q - 1], h)), 8)
+        self.assertEqual(len(G.sponge(1, [q - 1] * 6, [q - 1] * 19, h)), 8)
+        self.assertEqual(len(G.compress(w8, w8, h)), 8)
+        self.assertEqual(len(G.tcompress(3, z6, w8, w8, h)), 8)
+        self.assertEqual(len(G.permute([q - 1] * 16, h)), 16)
+        self.assertEqual(len(G.expand(b"x", 1 << 16, h)), 1 << 16)
+        refused = {
+            "an empty message": lambda: G.sponge(1, z6, [], h),
+            "a 20-word message": lambda: G.sponge(1, z6, [1] * 20, h),
+            "compression 7 + 9": lambda: G.compress([1] * 7, [1] * 9, h),
+            "tagged compression 7 + 9": lambda: G.tcompress(3, z6, [1] * 7, [1] * 9, h),
+            "a 5-word domain": lambda: G.sponge(1, [0] * 5, [1], h),
+            "a 15-word permutation": lambda: G.permute([1] * 15, h),
+            "a message word q": lambda: G.sponge(1, z6, [q], h),
+            "a message word q + 5": lambda: G.sponge(1, z6, [q + 5], h),
+            "a message word -1": lambda: G.sponge(1, z6, [-1], h),
+            "a domain word q": lambda: G.sponge(1, [0] * 5 + [q], [1], h),
+            "a permutation word q": lambda: G.permute([q] + [0] * 15, h),
+            "a compression word q": lambda: G.compress([q] + [0] * 7, [0] * 8, h),
+            "a tagged compression word q": lambda: G.tcompress(3, z6, [0] * 8, [q] + [0] * 7, h),
+            "expand count -1": lambda: G.expand(b"x", -1, h),
+            "expand count 2^16 + 1": lambda: G.expand(b"x", (1 << 16) + 1, h),
+            "expand modulus 1": lambda: G.expand(b"x", 1, {**h, "Q": 1}),
+            "expand modulus 2^64": lambda: G.expand(b"x", 1, {**h, "Q": 1 << 64}),
+        }
+        for name, f in refused.items():
+            with self.assertRaises(ValueError, msg=name):
+                f()
+
 
 if __name__ == "__main__":
     unittest.main()
