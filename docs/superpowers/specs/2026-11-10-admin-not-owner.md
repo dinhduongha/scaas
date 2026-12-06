@@ -517,7 +517,7 @@ sequenceDiagram
 | `scaas-node/src/typed.rs` | `:121` `PqTopic(bytes32 admin,…)`; `:207-209` the three renamed rows; eleven new `GR` rows (§5.4) |
 | `scaas-node/src/guard.rs` | the router count `36` → `47` (`:1726`); `NOT_ROWS` (`:1649-1663`) + the four approval ops and the three deploys, reason "release management is not a node job (owner 2026-11-10)": the approval ops join the creations' exclusion, and `AUDIT_KINDS` gains `OpenFactory` as `factory`, whose three deploys (class `APPROVED(release)`) the test requires in `NOT_ROWS`; the decode bounds of §5.4; class `ADMIN` (`:1718`); the `infoOf` mock (`:2465-2466`) |
 | `scaas-node/src/abi.rs` | `Created` without `ownerUA` (`:597-605`) |
-| `test/vectors/selector_audit.json` | class `ADMIN`; the router's 15 new `SIGNED` rows; `OpenFactory` added (its `ADMIN` entries, the creations, the three deploys `APPROVED(release)`); the old names gone (both directions, `SelectorAudit.t.sol`) |
+| `test/vectors/selector_audit/` | class `ADMIN`; the router's 15 new `SIGNED` rows; `OpenFactory` added (its `ADMIN` entries, the creations, the three deploys `APPROVED(release)`); the old names gone (both directions, `SelectorAudit.t.sol`) |
 | `clients/clientkeys` | `src/evm.js:360-362` renamed + 15 router rows (the four approval ops among them); the approval keys (the `Env` type, the arrays); `src/pqchat.js:49`; the governance-bits sentence table; `scripts/typed-ops-vectors.mjs`, `scripts/pqchat-vectors.mjs` |
 | `clients/ua-rs` | a router-op table for the 18 ops and the approval keys (the pattern of `src/regulated.rs`, `src/wraplimit.rs`), so a PQ or `msig` admin signs them (ua-rs signs every kind); tested against `typed_ops.json` |
 | `clients/zether-prover/tests/typed_ops.rs` | `:22-23` the names |

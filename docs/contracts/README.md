@@ -338,7 +338,7 @@ flowchart LR
 A native caller is its own subject (`_govSubject()` is its padded address, arithmetic only). A call from `GOV_ROUTER`
 takes the subject the router authenticated, and only while that call is live (0 otherwise, refused). No signature is
 verified in the governed contract, and no governance operation is on a governed contract's `mtx*` or `ua*` allow-list
-(the relay rule; `test/vectors/selector_audit.json` classifies every non-view entry). Who controls a power changes only
+(the relay rule; `test/vectors/selector_audit/` classifies every non-view entry). Who controls a power changes only
 by the governed contract's own rule: the admin grants or revokes, and the admin role moves by `transferAdmin` and
 `acceptAdmin`, both signed by the UA through the router when it is no native account. The node relays the router's
 rows as contract kind `gov_router`, config `governance_routers` ([NODE-JOB-19](../node/job-api.md#NODE-JOB-19)).

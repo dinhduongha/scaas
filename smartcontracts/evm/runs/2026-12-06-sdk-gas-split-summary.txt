@@ -24,3 +24,8 @@ size_gate.py --union <dev's size-baseline.json> size-baseline | size-baseline co
 size_gate.py --self-test | size-baseline commit | 0 | ok (+ merge, two files, placement, union)
 forge build src --sizes; size_gate.py <sizes> size-baseline | size-baseline commit | 0 | 0 errors, 186 contracts
 forge test (SelectorAudit, UADeploy, GovDeploy, CodeCeiling, HederaV2, PqzWrapped, Factory, ZetherDeploy, PqChatGas, PqVaultGas) | size-baseline commit | 0 | 12 suites, 152 passed
+# family 4: the selector audit, one file per audited contract (smartcontracts/evm/test/vectors/selector_audit/)
+merge of selector_audit/ vs dev's selector_audit.json | selector commit | 0 | 23 keys = 23 keys (22 contracts + note), every value equal
+forge test SelectorAudit.t.sol | selector commit | 0 | passed (in the 12-suite run above)
+cargo test --test entries (ua-rs) | selector commit | 0 | 13 passed
+node guard:: (scaas-node) | selector commit | 0 | 52 passed (allow-lists vs the merged directory)

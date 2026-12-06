@@ -524,7 +524,7 @@ node's, for every consumer. **UNAUDITED.**
 - **Rows:** `typed.rs` / `guard.rs` carry the entries with the verdict and the router's `mtxPqzSetVerifier`,
   `mtxPqzCancelVerifier`, `mtxPqzRevokeVerifier` and (group 3t) `mtxSetVerifierFee` over `UASetVerifierFee` (selector
   `0x280839e6`; each of the four takes the token's `chainUid` last since [CTR-GOV-28](../decisions.md#CTR-GOV-28)) ([call table](#call-table)), equal both directions with the contract's
-  `mtxSelectors()` and `selector_audit.json`. The token's owner stubs `pqzSetVerifier`, `pqzCancelVerifier`, `pqzRevokeVerifier`
+  `mtxSelectors()` and `selector_audit/`. The token's owner stubs `pqzSetVerifier`, `pqzCancelVerifier`, `pqzRevokeVerifier`
   and `setVerifierFee` are
   no rows (the owner's own call, relayed through the router only), nor is the seven-argument `verifyTransferAmount` (a view). No new
   job kind ([CTR-PQZ-15](../contracts/pq-zero-knowledge.md#CTR-PQZ-15)); never on the mesh. A `PRECOMPILE`-only probe of the chain
@@ -776,7 +776,7 @@ round); nothing below is built. The pool spec's "`waiting`" is the node state `q
 simulation.** Status: **SPECIFIED**.
 
 - **Rows.** `typed.rs` rows and `guard.rs` per-kind rules for every pool entry, equal to the pool spec's relay table (PQP-124;
-  on a Zether pool token the Zether design's ZAP-84) and `selector_audit.json` in both directions; no `mtxPoolDeliver` row (PQP-39). No new job kind
+  on a Zether pool token the Zether design's ZAP-84) and `selector_audit/` in both directions; no `mtxPoolDeliver` row (PQP-39). No new job kind
   ([CTR-PQZ-15](../contracts/pq-zero-knowledge.md#CTR-PQZ-15)); never on the mesh. One wire row per entry:
 
   | Entry | Job kind, target | Authorization | Proof, verdict | Block bound | Consumption read ([NODE-JOB-31](#NODE-JOB-31)) |
@@ -1588,7 +1588,7 @@ deadline is gap-filled the same way and its row stays live (the cache entry has 
 send a part; it writes only what the registry derives from `pk`): a consumer's own `cacheExpandedKey` `call` job takes the same
 row and the same gas, its `kind`, `pk` length and `part` refused by name before any simulation (`BAD_PAYLOAD: args.kind` /
 `args.pk` / `args.part`); the allow-lists (`guard.rs`, the [call table](#call-table), `typed.rs`) hold it in both directions against
-the contract's entries (`selector_audit.json`). `UAKeyNotCached(ua)` on any simulation maps to `UA_KEY_NOT_CACHED` (the job stays
+the contract's entries (`selector_audit/`). `UAKeyNotCached(ua)` on any simulation maps to `UA_KEY_NOT_CACHED` (the job stays
 `queued` while a part may still land, never `dead`); so does a reverted receipt of such a registration whose re-simulation reverts
 it (a part dropped by a reorg), cannot be read, or passes (it was mined before its last part); only another revert of the
 re-simulation leaves it `reverted`. **Over the registry line** ([CTR-UA-65](../contracts/accounts.md#CTR-UA-65); BUILT on
@@ -1757,7 +1757,7 @@ Refusal: `403 CALL_TARGET_REFUSED` at accept (step 4), re-checked at lease; on t
 pull path `dead` with `CALL_TARGET_REFUSED` before simulation. A new call shape needs a table row (a node release).
 
 The `registry`, `factory` and `account` rows are walked both directions against `UARegistry`, `SmartKeyAccountFactory` and `SmartKeyAccount` in
-`selector_audit.json` (Fable review of ua-mtx-merge E N-10; BUILT, `allow_lists_equal_the_selector_audit_both_directions` and
+`selector_audit/` (Fable review of ua-mtx-merge E N-10; BUILT, `allow_lists_equal_the_selector_audit_both_directions` and
 forge `SelectorAudit.t.sol` `test_everySelectorIsClassified`): each row is a `SIGNED` entry, or a `PERMISSIONLESS` one whose
 proof or address fixes what it writes (`storePqzPop`, `deploy`; `cacheExpandedKey`, [NODE-JOB-29](#NODE-JOB-29): the registry
 derives what it writes from `pk`); a new `SIGNED` write without a row fails. On the account (owner 2026-11-12; BUILT) the guardian's `initiateRecovery` is the audit class

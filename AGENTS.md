@@ -145,7 +145,7 @@ Follow a stated rule as stated; do not add assumptions or reopen it with options
   hex forms with `HEX_ARGS_REFUSED`.
 - Bound every untrusted decode, by length **and depth**: a stack overflow aborts the whole node.
 - Keep allow-lists equal to the contract's, per kind, both directions: `typed.rs` `TYPED` / `PLAIN` rows and `guard.rs`'s per-kind rules
-  against `mtxSelectors`, `_uaAllowed` and `selector_audit.json`.
+  against `mtxSelectors`, `_uaAllowed` and `selector_audit/`.
 - Never report `dead` while a transaction may still land.
 - `node.example.toml` holds no secrets, only names of env vars, files or keystores.
 - Do not touch the live testnet stack, its containers or its RPC port. It lives outside this repo. Testing is local.

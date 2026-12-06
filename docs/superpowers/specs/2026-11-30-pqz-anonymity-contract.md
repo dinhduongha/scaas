@@ -813,7 +813,7 @@ view over state (PQP-94).
 (`MtxNotBatchable`). An unsigned entry stays off the generic self-call so that no envelope signer is published beside an
 anonymous spend, and a bound `relayer` is `msg.sender`.
 
-| Entry | How it is relayed | On `mtxSelectors()` / `_uaAllowed` | `selector_audit.json` class | Node row |
+| Entry | How it is relayed | On `mtxSelectors()` / `_uaAllowed` | `selector_audit/` class | Node row |
 |---|---|---|---|---|
 | step 1 `mtxPoolDepositHidden` | its `UAEnvelope` twin, as op 1 (the direct overload is the twin's inner self-call; its statement reads the ticket's binding, CTR-PQZ-21; the outer fee from the signer's public balance, 0 allowed), `auth` over `UAPqzPoolDepositHidden` (PQP-109) | the direct overload, as op 1's | both overloads `SIGNED`, as op 1's | `ua_metatx`, `typed.rs` row `UAPqzPoolDepositHidden` (the node's round) |
 | step 2 `mtxPoolDepositComplete` | a direct call by anyone | no | `PERMISSIONLESS(a proof over the step-1 credit; the leaf is a function of state)` | `call` |

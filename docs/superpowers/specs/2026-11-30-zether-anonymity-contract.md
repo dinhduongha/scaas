@@ -650,7 +650,7 @@ reads `w` from `cWa − x_a·dWa`, a proven ciphertext in state (ZAP-50), whenev
 review's B-3, B-4, B-2, X-3). Every pool entry is a direct call; none is on `mtxSelectors()` or `_uaAllowed`, none is
 batchable. The node's rows (ZAP-57) mirror this table, both directions.
 
-| Entry | Who sends it | `mtxSelectors()` / `_uaAllowed` | `selector_audit.json` class | The relayer's pay |
+| Entry | Who sends it | `mtxSelectors()` / `_uaAllowed` | `selector_audit/` class | The relayer's pay |
 |---|---|---|---|---|
 | `mtxPoolDepositHidden` | anyone, with the depositor's signature | no | `SIGNED` (the depositor's Schnorr; and its proof) | the transfer's inner fee to `t.beneficiaryUA` (CTR-ZTH-05) |
 | `mtxPoolDepositPublic` | anyone, with the depositor's signature | no | `SIGNED` | none (fee 0) |
@@ -659,7 +659,7 @@ batchable. The node's rows (ZAP-57) mirror this table, both directions.
 | `mtxPoolSetAspRoot` | anyone, with the ASP's signature | no | `SIGNED` | none (fee 0) |
 | `poolExclude` | a native holder of bit 5; else the router's `mtxZetherPoolExclude` (CTR-GOV-34) | no | `BIT(5)` | — |
 
-The class column uses `selector_audit.json`'s own vocabulary (`SIGNED`, `PERMISSIONLESS(reason)`, `BIT(n)`; its test
+The class column uses `selector_audit/`'s own vocabulary (`SIGNED`, `PERMISSIONLESS(reason)`, `BIT(n)`; its test
 fails an unclassified row; R2-B-3). **`relayer`** (the withdraws' field; R2-X-6) is the fee's payee id only and does
 not bind `msg.sender`: anyone sends the call. This differs from the PQZ design, whose `relayer` is the one address
 allowed to send (its PQP-26, `PoolNotRelayer()`); the node's Zether rows do not copy that lane binding.
@@ -1053,7 +1053,7 @@ struct UAPaymentKemRecord { bytes32 ua; uint8 family; uint64 version; uint8 sche
   `0x4ec00da2333d3b261d859c3642549467171fc8e283cc43581d323073c04202da`); it emits `attrs.paymentKems` empty, as
   `registrationOf` returns it, the entries having their own `UAPaymentKemSet` (controller call 101, review R6-C-2);
   and `registrationOf`'s return tuple changes for every reader. What moves with them: the node's call-table and `PLAIN` (`REG`) rows of `typed.rs`, `guard.rs`'s
-  registry rule, NODE-GW-03 and `selector_audit.json` (equal to the contract both ways; controller call 100, review
+  registry rule, NODE-GW-03 and `selector_audit/` (equal to the contract both ways; controller call 100, review
   R6-N-1), the node's indexer filter on `UARegistered`
   (`indexer.rs`, `abi.rs`), every client log and `registrationOf` reader (`clientkeys`, `ua-rs`, the SDK), every
   `ua-*` registration builder, and every row of `smartcontracts/vectors/ua/portable.json` and `ua/nested.json` that
@@ -1109,7 +1109,7 @@ struct UAPaymentKemRecord { bytes32 ua; uint8 family; uint64 version; uint8 sche
   and with an entry on a registry that lists no family (`PaymentKemFamily`); a classical-dominant `msig`'s entry
   refused `UAUnauthorized` and a PQ-eligible `msig`'s entry signed by its `pop` slots accepted (review R5-C-2); a
   `bls12381-multi` registration with an entry accepted; the six selectors and the event's topic 0 pinned, the node's
-  `PLAIN` (`REG`) rows, `guard.rs`'s registry rule and `selector_audit.json` equal to them both ways; a registration front-run without its entries, then repaired by
+  `PLAIN` (`REG`) rows, `guard.rs`'s registry rule and `selector_audit/` equal to them both ways; a registration front-run without its entries, then repaired by
   `setPaymentKemKey`; a UA registered without it registering version 1 at its first payment request, the request issued after the record lands; a UA registered from a registration blob read back with no entry, repaired at its first receive (controller call 108, review R7-X-1).
 - **The family-labelled delivery KDF:** `deliveryKey(family, kemSecret, chainUid, token, anchor) = HKDF-SHA256(ikm =
   kemSecret, salt = ∅, info = "SCAAS-POOL-DELIVERY-V1" ‖ u8(family) ‖ chainUid (32) ‖ token (20) ‖ anchor, L = 32)`,

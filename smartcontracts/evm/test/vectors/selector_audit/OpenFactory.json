@@ -1,0 +1,129 @@
+{
+ "OpenFactory": [
+  {
+   "sig": "acceptAdmin()",
+   "class": "HOLDER_OWN",
+   "error": "NotPendingAdmin(bytes32)"
+  },
+  {
+   "sig": "approveDexRelease(uint64,uint16,bytes32,bytes32,bytes32,address,uint32,uint64)",
+   "class": "ADMIN",
+   "error": "NotAdmin(bytes32)"
+  },
+  {
+   "sig": "approveRelease((uint16,uint16,uint64),uint16,bytes4,bytes4,bytes32,bytes32,bytes32,address,uint32,uint64)",
+   "class": "ADMIN",
+   "error": "NotAdmin(bytes32)"
+  },
+  {
+   "sig": "approveTokenRelease(uint8,uint64,uint16,bytes32,bytes32,bytes32,address,uint32,uint64)",
+   "class": "ADMIN",
+   "error": "NotAdmin(bytes32)"
+  },
+  {
+   "sig": "configureChain(bytes32,uint64,address,bytes32,uint256,bytes32)",
+   "class": "ADMIN",
+   "error": "NotAdmin(bytes32)"
+  },
+  {
+   "sig": "createDex(uint64,bytes,bytes32)",
+   "class": "PERMISSIONLESS(anyone creates from a usable release of an enabled kind; the creator is the caller, or the subject the chain's router signed for)",
+   "error": ""
+  },
+  {
+   "sig": "createInstance((uint16,uint16,uint64),bytes32,bytes)",
+   "class": "PERMISSIONLESS(anyone creates from a usable release of an enabled kind; the creator is the caller, or the subject the chain's router signed for)",
+   "error": ""
+  },
+  {
+   "sig": "createToken(uint8,uint64,bytes,bytes32)",
+   "class": "PERMISSIONLESS(anyone creates from a usable release of an enabled kind; the creator is the caller, or the subject the chain's router signed for)",
+   "error": ""
+  },
+  {
+   "sig": "createTokenUnregistered(uint8,address,bytes,bytes32)",
+   "class": "PERMISSIONLESS(anyone creates from a usable release of an enabled kind; the creator is the caller, or the subject the chain's router signed for)",
+   "error": ""
+  },
+  {
+   "sig": "deployDexImplementation(uint64,uint16,bytes,bytes,bytes32)",
+   "class": "APPROVED(release)",
+   "error": "ChainUidMismatch(bytes32,bytes32)"
+  },
+  {
+   "sig": "deployImplementation((uint16,uint16,uint64),uint16,bytes4,bytes4,bytes,bytes,bytes32)",
+   "class": "APPROVED(release)",
+   "error": "ChainUidMismatch(bytes32,bytes32)"
+  },
+  {
+   "sig": "deployTokenImplementation(uint8,uint64,uint16,bytes,bytes,bytes32)",
+   "class": "APPROVED(release)",
+   "error": "ChainUidMismatch(bytes32,bytes32)"
+  },
+  {
+   "sig": "deprecateDex(uint64,bytes32,string)",
+   "class": "ADMIN",
+   "error": "NotAdmin(bytes32)"
+  },
+  {
+   "sig": "deprecateRelease((uint16,uint16,uint64),bytes32,string)",
+   "class": "ADMIN",
+   "error": "NotAdmin(bytes32)"
+  },
+  {
+   "sig": "deprecateToken(uint8,uint64,bytes32,string)",
+   "class": "ADMIN",
+   "error": "NotAdmin(bytes32)"
+  },
+  {
+   "sig": "publishClassEnv(uint16,uint16,uint16,bytes32,(address,address,bool,address[],bytes32[],address[],bytes32[]))",
+   "class": "ADMIN",
+   "error": "NotAdmin(bytes32)"
+  },
+  {
+   "sig": "publishDexEnv(uint16,bytes32,(address,address,bool,address[],bytes32[],address[],bytes32[]))",
+   "class": "ADMIN",
+   "error": "NotAdmin(bytes32)"
+  },
+  {
+   "sig": "publishTokenEnv(uint8,uint16,bytes32,(address,address,bool,address[],bytes32[],address[],bytes32[]))",
+   "class": "ADMIN",
+   "error": "NotAdmin(bytes32)"
+  },
+  {
+   "sig": "renounceAdmin(bytes32)",
+   "class": "ADMIN",
+   "error": "NotAdmin(bytes32)"
+  },
+  {
+   "sig": "rescue(address)",
+   "class": "PERMISSIONLESS(the whole balance of a stray to the constant SCAAS_DEV_RESCUE; the contract holds nothing by design, CTR-GOV-26)",
+   "error": ""
+  },
+  {
+   "sig": "revokeApproval(bytes32,bytes32)",
+   "class": "ADMIN",
+   "error": "NotAdmin(bytes32)"
+  },
+  {
+   "sig": "setChainEntries((address,bytes32,bytes32,address,bytes32,address,bytes32,address,bytes32),bytes32)",
+   "class": "ADMIN",
+   "error": "NotAdmin(bytes32)"
+  },
+  {
+   "sig": "setClassKindEnabled(uint16,uint16,bool,bytes32)",
+   "class": "ADMIN",
+   "error": "NotAdmin(bytes32)"
+  },
+  {
+   "sig": "setTokenKindEnabled(uint8,bool,bytes32)",
+   "class": "ADMIN",
+   "error": "NotAdmin(bytes32)"
+  },
+  {
+   "sig": "transferAdmin(bytes32,bytes32)",
+   "class": "ADMIN",
+   "error": "NotAdmin(bytes32)"
+  }
+ ]
+}

@@ -362,7 +362,7 @@ its place last, after the TreeKEM research note, a controller call). Status: **B
   else `PqChatShape()`; the bound `pathRefreshBound` at most `treeLeaves - 2`; fixed at creation, in `TreeGenesis` too.
   **Pins moved:** the `PqChatSession` typehash `0xb7d1fba0…298dfa` → `0x1b94b054…3d5651`, `TreeGenesis` `0xbdb75e71…fdc0ae`
   → `0x4ee8ba22…2d96b6`; `createSession`'s and `treeCreate`'s selectors, `sessionOf`'s return; `IPqChat`'s `interfaceId`
-  `0xe9e2068a` → `0xb069b703`; `selector_audit.json`, the node's type row and `TREE_CREATE`.
+  `0xe9e2068a` → `0xb069b703`; `selector_audit/`, the node's type row and `TREE_CREATE`.
 - **Path-less Adds' fields (Change 2026-11-25, the [delta spec](../superpowers/specs/2026-11-25-treekem-pathless-add.md); SPECIFIED, nothing built):** `groupMode` is
   followed by `uint32 pathRefreshBound` and `bytes32 confirmTag` (mode 1's option and epoch 0's tag, both 0 in mode 0, else
   `PqChatShape()`; the bound at most 510 in mode 1; since ARCH-POS-33 at most `treeLeaves - 2` in modes 1 and 2). The struct and its typehash move once more (test-only chains), so the
@@ -372,7 +372,7 @@ its place last, after the TreeKEM research note, a controller call). Status: **B
 - **Checked first** in `createSession`, before the lists, the KEM keys and the signature: a record of another mode costs no
   registry read.
 - **Pins moved:** the `PqChatSession` typehash `0xe2c3b4c1…ad1e4d` → `0x7e832d4c…62d911` (full value in `PqChatTypes.t.sol` and
-  the vectors), the selectors of `createSession` and `sessionOf` (`interfaceId` → `0x869305e0`, then `0x7b7acc12` with the tree entries and `0x8412b2f1` with the path-less delta's records, `selector_audit.json`, the node's
+  the vectors), the selectors of `createSession` and `sessionOf` (`interfaceId` → `0x869305e0`, then `0x7b7acc12` with the tree entries and `0x8412b2f1` with the path-less delta's records, `selector_audit/`, the node's
   type row). Cost: one word more in calldata and in the stored record, +48,960 state gas per `createSession`.
 
 <a id="CTR-CHAT-24"></a>**CTR-CHAT-24** — **A member may sit in an epoch with several KEM keys: `members` is strictly sorted

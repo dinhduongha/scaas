@@ -536,7 +536,7 @@ key to compare with a path secret; the tag takes its place for the key state.
 ## 8. Node rows
 
 Both directions equal to the contract's (AGENTS.md: `typed.rs` `TYPED` / `PLAIN` rows, `guard.rs`, `mtxSelectors`,
-`selector_audit.json`):
+`selector_audit/`):
 
 | Where | Change |
 |---|---|
@@ -544,7 +544,7 @@ Both directions equal to the contract's (AGENTS.md: `typed.rs` `TYPED` / `PLAIN`
 | `typed.rs`, `createSession` bounds | mode 0: `pathRefreshBound` 0 and `confirmTag` zero; mode 1: `pathRefreshBound` at most 510, beside D-4's |
 | `typed.rs`, `PqChatCommit` type string | `bool pathless`, `bytes32 confirmTag` appended |
 | `typed.rs`, `commit` bounds | the stateless part of §5.1 items 2 and 3: `pathless` true with no Add, a non-empty `nodeKeyHashes`, `ctCount` > 0 or a Remove is refused by name (`BAD_PAYLOAD`, as `tree_shape` does); the rest (the head's admins, `owed`, the bound) needs state and is the contract's |
-| `selector_audit.json`, the rows by selector | `createSession`'s and `commit`'s new selectors, in the audit file, the contract and the rows, both ways; the old selectors gone from all three |
+| `selector_audit/`, the rows by selector | `createSession`'s and `commit`'s new selectors, in the audit file, the contract and the rows, both ways; the old selectors gone from all three |
 | `guard.rs`, `TREE_CREATE` | the old tuple string → the new one (two fields more in the session tuple), with a positive control that it equals `PqChatTree.treeCreate`'s selector |
 | `guard.rs`, the whole-set guard (spec §15) | a path-less set is the record and its wraps; the node relays it only when it holds every wrap the record signs that is not in state, each hashing to its signed hash |
 | C37's order at the node | the record, then the wraps; for a path-less set **sent in several transactions**, one Welcome wrap held back and sent alone when the others are final (§11, C37) |
@@ -684,7 +684,7 @@ part is tagged owner or controller.
   `uint32 pathRefreshBound` and `bytes32 confirmTag` follow `groupMode`; both 0 in mode 0 (`PqChatShape`); R3's 'appended at
   the end' and the stability sentence amended. **Pins moved:** the `PqChatSession` typehash `0x7e832d4c…62d911` → new; the
   selectors of `createSession`, `commit`, `sessionOf`'s and `commitOf`'s returns, `PqChatTree.treeCreate`; `IPqChat`'s
-  `interfaceId` `0x7b7acc12` → new (`IPqChatTreeViews` `0xec42e734` unchanged); `selector_audit.json`, the node's type rows
+  `interfaceId` `0x7b7acc12` → new (`IPqChatTreeViews` `0xec42e734` unchanged); `selector_audit/`, the node's type rows
   and `TREE_CREATE`." The same commit refreshes CTR-CHAT-21's quoted typehash (`0xe2c3b4c1…ad1e4d`, two moves old) and
   `contracts/pqchat.md`'s stale `0x869305e0`.
 - **CTR-CHAT-28** (controller): "Change (2026-11-25): the labels `next`, `add-joiner`, `confirm`, `add-nonce`."

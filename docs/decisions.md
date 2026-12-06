@@ -4447,7 +4447,11 @@ a check proves it. A CI check refuses a key in two files, a key outside its unit
   each with its rows and their `_forms`, and `_comment.json` for the history. `scripts/size_gate.py` reads the
   directory, the ratchet unchanged, and refuses a row in two files or outside its contract's directory.
   `script/SizeBaseline.sol` (`sizeBaseline`, `sizeBaselineRow`) is the forge reader.
-- PLANNED, same branch: the selector audit and the tree secrets.
+- BUILT for the selector audit, `smartcontracts/evm/test/vectors/selector_audit/<Contract>.json`: one file per audited
+  contract, holding one key (its name), and `_note.json`. `SelectorAudit.t.sol` reads each contract's file and refuses a
+  file whose key is not its name or not an audited contract, and a file count other than the audit's; the node
+  (`guard.rs`) and `ua-rs` (`tests/entries.rs`) merge the directory.
+- PLANNED, same branch: the tree secrets.
 
 **Why.** The single files grew past review size (`sdk_gas.json` 5,461 keys). Parallel writers of one file lost keys.
 
