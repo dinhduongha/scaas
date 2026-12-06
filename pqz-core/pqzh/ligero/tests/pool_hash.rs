@@ -87,7 +87,7 @@ fn rows_match(m: PoolMatrix) {
         assert_eq!(t.insert(l.fq()), Ok(i as u32));
         assert_eq!(t.root(), want.fq::<8>(), "root after {} inserts", i + 1);
     }
-    for i in 0..t.len() {
+    for i in 0..t.len() as u32 {
         assert_eq!(
             root_of(m, &t.leaf(i), i, &t.path(i)),
             t.root(),
@@ -141,7 +141,9 @@ fn tree_full_at_2_pow_32() {
         let last = row.get("index").get("last");
         assert_eq!(last.get("idx").u64(), (1 << 32) - 1);
         let fr: Vec<D8> = last.get("frontier").arr().iter().map(|x| x.fq()).collect();
-        let mut t = Tree::at(m, (1 << 32) - 1, fr.try_into().unwrap());
+        let fr: [D8; 32] = fr.try_into().unwrap();
+        let mut t = Tree::at(m, (1 << 32) - 1, fr).expect("the last index resumes");
+        assert_eq!(t.len(), (1 << 32) - 1);
         assert_eq!(
             t.insert(last.get("leaf").fq()),
             Ok(u32::MAX),
@@ -156,6 +158,14 @@ fn tree_full_at_2_pow_32() {
         let root = t.root();
         assert_eq!(t.insert([Fq::ONE; 8]), Err(TreeFull), "an insert at 2^32");
         assert_eq!(t.root(), root, "a refused insert changes nothing");
+        // L0 review group 7 (Codex C-6, R-11, E-8; Fable R-6): the count is 2^32, and a full tree is never resumed
+        // from the frontier alone (its root is not derivable from it: the empty root would come back)
+        assert_eq!(t.len(), 1 << 32, "a full tree counts 2^32 leaves");
+        assert!(
+            Tree::at(m, 1 << 32, fr).is_err(),
+            "a full tree from the frontier"
+        );
+        assert!(Tree::at(m, (1 << 32) + 1, fr).is_err(), "beyond capacity");
     }
 }
 

@@ -270,8 +270,8 @@ pub struct Tree {
     filled: [D8; DEPTH],
     zeros: [D8; DEPTH + 1],
     root: D8,
-    /// the leaves inserted by this value, from index `base`
-    base: u64,
+    /// the leaves, kept by a tree built by `Tree::new` only (a resumed tree keeps none: L0 review group 7, Codex R-12)
+    history: bool,
     leaves: Vec<D8>,
 }
 
@@ -284,14 +284,19 @@ impl Tree {
             filled: std::array::from_fn(|i| zeros[i]),
             root: zeros[DEPTH],
             zeros,
-            base: 0,
+            history: true,
             leaves: vec![],
         }
     }
 
-    /// a tree resumed from the contract's state (`nextIndex`, `frontier`): inserts and the root; paths only for
-    /// leaves inserted afterwards are not kept (a wallet rebuilds a path from every leaf, `Tree::new`)
-    pub fn at(m: PoolMatrix, next: u64, frontier: [D8; DEPTH]) -> Tree {
+    /// a tree resumed from the contract's state (`nextIndex`, `frontier`): inserts and the root, no leaf history (a
+    /// wallet rebuilds a path from every leaf, `Tree::new`). `Err(TreeFull)` at `next >= 2^32`: a full tree's root is
+    /// not derivable from its frontier (the last insert's leaf is in no frontier entry), and it takes no insert (L0
+    /// review group 7: Codex C-6, R-11, E-8; Fable R-6)
+    pub fn at(m: PoolMatrix, next: u64, frontier: [D8; DEPTH]) -> Result<Tree, TreeFull> {
+        if next >= 1u64 << DEPTH {
+            return Err(TreeFull);
+        }
         let zeros = zeros(m);
         let mut cur = zeros[0];
         for (i, (f, z)) in frontier.iter().zip(&zeros).enumerate() {
@@ -301,15 +306,15 @@ impl Tree {
                 compress(m, &cur, z)
             };
         }
-        Tree {
+        Ok(Tree {
             m,
             next,
             filled: frontier,
             root: cur,
             zeros,
-            base: next,
+            history: false,
             leaves: vec![],
-        }
+        })
     }
 
     /// inserts `leaf` at the next index and returns that index; `Err(TreeFull)` at 2^32, the tree unchanged
@@ -330,7 +335,9 @@ impl Tree {
         }
         self.root = cur;
         self.next += 1;
-        self.leaves.push(leaf);
+        if self.history {
+            self.leaves.push(leaf);
+        }
         Ok(idx)
     }
 
@@ -338,9 +345,9 @@ impl Tree {
         self.root
     }
 
-    /// the number of leaves (the next index)
-    pub fn len(&self) -> u32 {
-        self.next.min(u64::from(u32::MAX)) as u32
+    /// the number of leaves (the next index), up to 2^32
+    pub fn len(&self) -> u64 {
+        self.next
     }
 
     pub fn is_empty(&self) -> bool {
@@ -349,13 +356,13 @@ impl Tree {
 
     /// leaf `idx` (a tree built by `Tree::new`)
     pub fn leaf(&self, idx: u32) -> D8 {
-        assert_eq!(self.base, 0, "a resumed tree keeps no earlier leaves");
+        assert!(self.history, "a resumed tree keeps no leaves");
         self.leaves[idx as usize]
     }
 
     /// the siblings of leaf `idx`, bottom up (a tree built by `Tree::new`)
     pub fn path(&self, idx: u32) -> [D8; DEPTH] {
-        assert_eq!(self.base, 0, "a resumed tree keeps no earlier leaves");
+        assert!(self.history, "a resumed tree keeps no leaves");
         assert!(u64::from(idx) < self.next, "no leaf {idx}");
         let mut level = self.leaves.clone();
         std::array::from_fn(|i| {
@@ -368,5 +375,33 @@ impl Tree {
                 .collect();
             sib
         })
+    }
+}
+
+#[cfg(test)]
+mod tree_tests {
+    use super::*;
+
+    /// L0 review group 7 (Codex R-12): a tree resumed from the frontier keeps no leaf history (its readers refuse it)
+    /// and reaches the fresh tree's root after the same inserts
+    #[test]
+    fn resumed_tree_keeps_no_history() {
+        let m = PoolMatrix::Mds;
+        let leaf = |i: u64| -> D8 { std::array::from_fn(|j| Fq(i * 8 + j as u64 + 1)) };
+        let mut t = Tree::new(m);
+        (0..5).for_each(|i| assert_eq!(t.insert(leaf(i)), Ok(i as u32)));
+        let mut r = Tree::at(m, 5, t.filled).expect("below capacity");
+        assert_eq!(r.root(), t.root(), "the control: the resumed root");
+        for i in 5..9 {
+            t.insert(leaf(i)).unwrap();
+            r.insert(leaf(i)).unwrap();
+        }
+        assert_eq!(r.root(), t.root());
+        assert_eq!(
+            t.leaves.len(),
+            9,
+            "the control: a fresh tree keeps its leaves"
+        );
+        assert!(r.leaves.is_empty(), "a resumed tree keeps no leaves");
     }
 }
