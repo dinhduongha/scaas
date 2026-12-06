@@ -26,8 +26,8 @@ MUTANTS = [
         [
             (
                 GAS,
-                "                    rows.extend(r);",
-                '                    if part == "base" {\n                        rows.extend(r);\n                    }',
+                "                rows.extend(r);",
+                '                if part == "base" {\n                    rows.extend(r);\n                }',
             )
         ],
         SDK,
