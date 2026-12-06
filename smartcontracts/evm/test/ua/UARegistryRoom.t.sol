@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 pragma solidity ^0.8.24;
 
-import {IUARegistry} from "../../src/ua/IUARegistry.sol";
+import {IUARegistry, IUARegistrationRead} from "../../src/ua/IUARegistry.sol";
 import {UARegistry} from "../../src/ua/UARegistry.sol";
 import {UAKinds} from "../../src/ua/UAKinds.sol";
 import {UARegistryPayLib} from "../../src/ua/UARegistryPayLib.sol";
@@ -18,6 +18,7 @@ import {UACall} from "./UACall.sol";
 /// is unchanged and the constructor refuses a registry whose fourth library has no code. UNAUDITED.
 contract UARegistryRoomTest is UARegistryBase {
     string internal constant ROWS = "../vectors/ua/registration_of.json";
+    string internal constant ROWS_V2 = "../vectors/ua/registration_of_v2.json";
     uint16 internal constant BLS = 0x0121;
     uint256 internal constant N = 7;
     string[N] internal names = ["single", "pqzHolder", "msig", "blsMulti", "muSig2", "frost", "gen2"];
@@ -25,10 +26,10 @@ contract UARegistryRoomTest is UARegistryBase {
 
     /// Each moved view's gas through the face (one isolated call, `vm.lastCallGas`), on the fixture named in
     /// `test_movedViews_gasPinned`; old (the view on the face) -> new (forwarded to `UARegistryPayLib`).
-    uint256 internal constant GAS_KEY_OF = 11_070; // 6,852 -> 11,092 (25-0) -> 11,136 (25a: six more face selectors) -> 11,070 (25b: four more)
-    uint256 internal constant GAS_KEM_KEY_OF = 21_248; // 14,478 -> 21,034 (25-0) -> 21,268 (25a) -> 21,248 (25b)
-    uint256 internal constant GAS_MUSIG2_KEY_OF = 22_765; // 18,458 -> 22,768 (25-0) -> 22,765 (25a)
-    uint256 internal constant GAS_FROST_KEY_OF = 32_008; // 27,386 -> 31,992 (25-0) -> 32,006 (25a) -> 32,008 (25b)
+    uint256 internal constant GAS_KEY_OF = 11_114; // 6,852 -> 11,092 (25-0) -> 11,136 (25a: six more face selectors) -> 11,070 (25b: four more) -> 11,114 (25c: six selectors moved)
+    uint256 internal constant GAS_KEM_KEY_OF = 21_292; // 14,478 -> 21,034 (25-0) -> 21,268 (25a) -> 21,248 (25b) -> 21,292 (25c)
+    uint256 internal constant GAS_MUSIG2_KEY_OF = 22_677; // 18,458 -> 22,768 (25-0) -> 22,765 (25a) -> 22,677 (25c)
+    uint256 internal constant GAS_FROST_KEY_OF = 31_985; // 27,386 -> 31,992 (25-0) -> 32,006 (25a) -> 32,008 (25b) -> 31,985 (25c)
 
     function _fixtures() internal returns (UARegistry[N] memory r, bytes32[N] memory ua) {
         // a single key (kinds.json valid[1], 0x0101)
@@ -100,47 +101,79 @@ contract UARegistryRoomTest is UARegistryBase {
         return string.concat(".", names[f], ".", viewNames[v]);
     }
 
-    /// `REG_OF=1`: write the rows from this tree (once, before the move). Otherwise: every fixture's raw answers equal them.
-    function test_registrationOf_bytesEqualPreSplit() public {
+    /// The pre-split shape of `UAAttrs` (`registration_of.json`, written by `REG_OF=1` at Task 25-0).
+    struct OldAttrs {
+        bytes pqzKey;
+        bytes32 pqzPopHash;
+        IUARegistry.KemKey kem;
+        bytes32 kemPkHash;
+    }
+
+    function _oldFields(bytes memory raw) internal pure returns (bytes memory) {
+        (uint16 k, bytes memory d, OldAttrs memory a, bytes memory p, bytes memory z) =
+            abi.decode(raw, (uint16, bytes, OldAttrs, bytes, bytes));
+        return abi.encode(k, d, a.pqzKey, a.pqzPopHash, a.kem, a.kemPkHash, p, z);
+    }
+
+    function _newFields(bytes memory raw) internal pure returns (bytes memory) {
+        (uint16 k, bytes memory d, IUARegistrationRead.Attrs memory a, bytes memory p, bytes memory z) =
+            abi.decode(raw, (uint16, bytes, IUARegistrationRead.Attrs, bytes, bytes));
+        assertEq(a.paymentKems.length, 0, "paymentKems empty");
+        return abi.encode(k, d, a.pqzKey, a.pqzPopHash, a.kem, a.kemPkHash, p, z);
+    }
+
+    /// Task 25c replaces 25-0's byte identity of `registrationOf` (the new `paymentKems` member moves its head and offsets,
+    /// so the raw bytes cannot stay equal): every field of the old shape, decoded from the new return data, equals the field
+    /// decoded from the recorded pre-split row; the other four views' raw answers still equal theirs.
+    function test_registrationOf_oldFieldsEqualPreSplit() public {
         (UARegistry[N] memory r, bytes32[N] memory ua) = _fixtures();
-        if (vm.envOr("REG_OF", uint256(0)) == 1) {
-            string memory all;
-            for (uint256 f; f < N; ++f) {
-                bytes[5] memory v = _views(ua[f]);
-                string memory o = names[f];
-                vm.serializeBytes32(o, "ua", ua[f]);
-                string memory row;
-                for (uint256 i; i < 5; ++i) {
-                    row = vm.serializeBytes(o, viewNames[i], _raw(r[f], v[i]));
-                }
-                all = vm.serializeString("rows", names[f], row);
-            }
-            string memory abiRow =
-                vm.serializeString("abi", "methods", vm.parseJsonKeys(_artifact(), ".methodIdentifiers"));
-            vm.writeJson(vm.serializeString("rows", "abi", abiRow), ROWS);
-        }
         string memory j = vm.readFile(ROWS);
         for (uint256 f; f < N; ++f) {
             assertEq(vm.parseJsonBytes32(j, string.concat(".", names[f], ".ua")), ua[f], names[f]);
             bytes[5] memory v = _views(ua[f]);
-            for (uint256 i; i < 5; ++i) {
+            assertEq(_newFields(_raw(r[f], v[0])), _oldFields(vm.parseJsonBytes(j, _row(f, 0))), _row(f, 0));
+            for (uint256 i = 1; i < 5; ++i) {
                 assertEq(_raw(r[f], v[i]), vm.parseJsonBytes(j, _row(f, i)), _row(f, i));
             }
         }
+    }
+
+    /// `registrationOf`'s raw return data in the new shape (`paymentKems` empty) per fixture form: `REG_OF=2` writes
+    /// `registration_of_v2.json` once (Task 25c); otherwise every answer equals its row.
+    function test_registrationOf_newShape_pinned() public {
+        (UARegistry[N] memory r, bytes32[N] memory ua) = _fixtures();
+        if (vm.envOr("REG_OF", uint256(0)) == 2) {
+            string memory all;
+            for (uint256 f; f < N; ++f) {
+                vm.serializeBytes32(names[f], "ua", ua[f]);
+                string memory row = vm.serializeBytes(names[f], "registrationOf", _raw(r[f], _views(ua[f])[0]));
+                all = vm.serializeString("rows", names[f], row);
+            }
+            vm.writeJson(all, ROWS_V2);
+        }
+        string memory j = vm.readFile(ROWS_V2);
+        for (uint256 f; f < N; ++f) {
+            assertEq(vm.parseJsonBytes32(j, string.concat(".", names[f], ".ua")), ua[f], names[f]);
+            assertEq(
+                _raw(r[f], _views(ua[f])[0]),
+                vm.parseJsonBytes(j, string.concat(".", names[f], ".registrationOf")),
+                names[f]
+            );
+        }
         // the forms are what they claim
-        (uint16 k,, IUARegistry.UAAttrs memory a,,) = r[1].registrationOf(ua[1]);
+        (uint16 k,, IUARegistry.UAAttrs memory a,,) = UACall.registrationOf(address(r[1]), ua[1]);
         assertEq(a.pqzKey.length, 16_384, "a PQZ key on the holder");
         assertEq(r[2].msigOf(ua[2]).members.length, 2, "the msig's members");
-        (k,,,,) = r[3].registrationOf(ua[3]);
+        (k,,,,) = UACall.registrationOf(address(r[3]), ua[3]);
         assertEq(k, BLS);
         assertGt(r[4].muSig2KeyOf(ua[4]).memberKeys.length, 0, "a MuSig2 key");
         assertGt(r[5].frostKeyOf(ua[5]).members.length, 0, "a FROST key");
-        (k,,,,) = r[6].registrationOf(ua[6]);
+        (k,,,,) = UACall.registrationOf(address(r[6]), ua[6]);
         assertEq(k, UAKinds.FROST_SECP256K1, "generation 2 forwards");
     }
 
     /// The face declares the entries it declared before the move (the artifact's `methodIdentifiers` against the recorded
-    /// list), each `selector_audit.json` row of the registry among them; the six registration selectors keep their values;
+    /// list), each `selector_audit.json` row of the registry among them; the six registration selectors at Task 25c's values;
     /// each moved view answers through the face (the call-through rows).
     function test_everySelector_unchanged() public {
         string memory art = _artifact();
@@ -160,9 +193,17 @@ contract UARegistryRoomTest is UARegistryBase {
             "setPaymentKemKey(bytes32,uint8,uint64,(uint8,bytes,bytes32),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]))"
         ];
         assertEq(sigs.length, pinned.length + added.length, "the face declares the recorded entries and Tasks 25a-25b'");
+        // Task 25c (ZAP-54): `UAAttrs.paymentKems` moved the six registration entries; each recorded one has its new form
+        string memory o = "(bytes,bytes32,(uint8,bytes,bytes32),bytes32)";
+        string memory n =
+            "(bytes,bytes32,(uint8,bytes,bytes32),bytes32,(uint8,uint64,(uint8,bytes,bytes32),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]))[])";
+        uint256 moved;
         for (uint256 i; i < pinned.length; ++i) {
-            assertTrue(vm.keyExistsJson(art, string.concat(".methodIdentifiers['", pinned[i], "']")), pinned[i]);
+            string memory s = vm.replace(pinned[i], o, n);
+            if (keccak256(bytes(s)) != keccak256(bytes(pinned[i]))) ++moved;
+            assertTrue(vm.keyExistsJson(art, string.concat(".methodIdentifiers['", s, "']")), s);
         }
+        assertEq(moved, 6, "the six registration entries");
         for (uint256 i; i < added.length; ++i) {
             assertTrue(vm.keyExistsJson(art, string.concat(".methodIdentifiers['", added[i], "']")), added[i]);
         }
@@ -171,12 +212,12 @@ contract UARegistryRoomTest is UARegistryBase {
             string memory s = vm.parseJsonString(audit, string.concat(".UARegistry[", vm.toString(i), "].sig"));
             assertTrue(vm.keyExistsJson(art, string.concat(".methodIdentifiers['", s, "']")), s);
         }
-        assertEq(UARegistry.register.selector, bytes4(0x4e229efb));
-        assertEq(UARegistry.registerWebAuthn.selector, bytes4(0xee03a1fe));
-        assertEq(UARegistry.registerMuSig2.selector, bytes4(0xe1eddcdf));
-        assertEq(UARegistry.registerFrost.selector, bytes4(0x7bd63410));
-        assertEq(UARegistry.registerBlsMulti.selector, bytes4(0x5f0c0ad6));
-        assertEq(UARegistry.registerMsig.selector, bytes4(0x61947129));
+        assertEq(UARegistry.register.selector, bytes4(0xb0f5a5a1)); // Task 25c: was 0x4e229efb
+        assertEq(UARegistry.registerWebAuthn.selector, bytes4(0x4fabfcbe)); // 0xee03a1fe
+        assertEq(UARegistry.registerMuSig2.selector, bytes4(0x0839f58c)); // 0xe1eddcdf
+        assertEq(UARegistry.registerFrost.selector, bytes4(0x58c49db0)); // 0x7bd63410
+        assertEq(UARegistry.registerBlsMulti.selector, bytes4(0x8af5d800)); // 0x5f0c0ad6
+        assertEq(UARegistry.registerMsig.selector, bytes4(0x0d379d6f)); // 0x61947129
         (UARegistry[N] memory r, bytes32[N] memory ua) = _fixtures();
         assertEq(r[4].keyOf(ua[4]), r[4].muSig2KeyOf(ua[4]).aggKey, "keyOf: the MuSig2 aggregate key");
         assertEq(r[6].keyOf(ua[6]), r[5].frostKeyOf(ua[5]).groupKey, "keyOf through generation 2: the FROST group key");

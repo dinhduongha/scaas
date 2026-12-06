@@ -2513,7 +2513,12 @@ async fn evm_adapter_runs_the_generic_lane_runner_on_two_mnemonic_lanes() {
 alloy::sol! {
     // the typed registration (IUARegistry; accounts.md CTR-UA-07 / CTR-UA-31)
     struct KemKey { uint8 scheme; bytes mlkemEk; bytes32 x25519; }
-    struct UAAttrs { bytes pqzKey; bytes32 pqzPopHash; KemKey kem; bytes32 kemPkHash; }
+    // ZAP-54's `paymentKems` entry; the `UASig` parts renamed here (the ABI is by shape; `UASig` is imported from the node)
+    struct RegInnerSig { uint16 index; bytes sig; }
+    struct RegMemberSig { uint16 index; RegInnerSig[] members; bytes sig; }
+    struct RegUASig { bytes keyData; bytes signature; RegMemberSig[] members; }
+    struct UAPaymentKemAttr { uint8 family; uint64 version; KemKey kem; RegUASig sig; }
+    struct UAAttrs { bytes pqzKey; bytes32 pqzPopHash; KemKey kem; bytes32 kemPkHash; UAPaymentKemAttr[] paymentKems; }
     function register(uint16 kind, bytes keyData, UAAttrs attrs, bytes pop, bytes pqzPop) external returns (bytes32 ua);
     function uaOf(uint16 kind, bytes keyData) external pure returns (bytes32);
     function kemRecordHash(bytes32 ua, uint64 version, KemKey kem) external pure returns (bytes32);
@@ -2631,6 +2636,7 @@ async fn register_ua(
                 pqzPopHash: B256::ZERO,
                 kem: no_kem,
                 kemPkHash: B256::ZERO,
+                paymentKems: vec![],
             },
             pop: pop.into(),
             pqzPop: Default::default(),
@@ -4492,6 +4498,7 @@ async fn relayed_zether_proof_under_the_ua_tag() {
                     x25519: B256::ZERO,
                 },
                 kemPkHash: B256::ZERO,
+                paymentKems: vec![],
             },
             pop: hexb(&p["pop"]),
             pqzPop: Bytes::new(),
@@ -5567,6 +5574,7 @@ impl PqHolder {
                     pqzPopHash: ph,
                     kem: no_kem,
                     kemPkHash: B256::ZERO,
+                    paymentKems: vec![],
                 },
                 pop: pop.into(),
                 pqzPop: pqz_pop.into(),
@@ -7109,6 +7117,7 @@ impl VaultMember {
                     pqzPopHash: B256::ZERO,
                     kem,
                     kemPkHash: B256::ZERO,
+                    paymentKems: vec![],
                 },
                 pop: pop.into(),
                 pqzPop: Default::default(),

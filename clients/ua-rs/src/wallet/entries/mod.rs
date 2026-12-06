@@ -77,7 +77,8 @@ const NESTED: &[(&str, &str)] = &[
     // the registry's writes (scaas-sdk T13): `UARegistry`'s named arguments, the node's `NESTED`
     ("SubjectKey", "uint8 kind,bytes32 x,bytes32 y,bytes32 rpIdHash,bytes32 originHash"),
     ("KemKey", "uint8 scheme,bytes mlkemEk,bytes32 x25519"),
-    ("UAAttrs", "bytes pqzKey,bytes32 pqzPopHash,KemKey kem,bytes32 kemPkHash"),
+    ("UAPaymentKemAttr", "uint8 family,uint64 version,KemKey kem,UASig sig"),
+    ("UAAttrs", "bytes pqzKey,bytes32 pqzPopHash,KemKey kem,bytes32 kemPkHash,UAPaymentKemAttr[] paymentKems"),
     ("MsigMember", "uint16 kind,bytes32 id,uint16 weight"),
     ("MsigStructure", "uint16 threshold,MsigMember[] members"),
     ("WebAuthnKey", "bytes32 x,bytes32 y,bytes32 rpIdHash"),

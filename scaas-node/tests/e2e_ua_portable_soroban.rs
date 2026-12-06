@@ -78,12 +78,14 @@ const STELLAR_ACCOUNT: u16 = 0x0011;
 
 alloy::sol! {
     struct SolKem { uint8 scheme; bytes mlkemEk; bytes32 x25519; }
-    struct SolAttrs { bytes pqzKey; bytes32 pqzPopHash; SolKem kem; bytes32 kemPkHash; }
     struct SolMember { uint16 kind; bytes32 id; uint16 weight; }
     struct SolStructure { uint16 threshold; SolMember[] members; }
     struct SolInnerSig { uint16 index; bytes sig; }
     struct SolMemberSig { uint16 index; SolInnerSig[] members; bytes sig; }
     struct SolSig { bytes keyData; bytes signature; SolMemberSig[] members; }
+    // ZAP-54: the payment KEM entries (`registrationOf` and `UARegistered` carry them empty)
+    struct SolPaymentKem { uint8 family; uint64 version; SolKem kem; SolSig sig; }
+    struct SolAttrs { bytes pqzKey; bytes32 pqzPopHash; SolKem kem; bytes32 kemPkHash; SolPaymentKem[] paymentKems; }
     function cacheExpandedKey(uint16 kind, bytes pk, uint256 part) external returns (bytes32 ua);
     function register(uint16 kind, bytes keyData, SolAttrs attrs, bytes pop, bytes pqzPop) external returns (bytes32);
     function registerMsig(SolStructure structure, SolAttrs attrs, SolMemberSig[] pop, bytes pqzPop) external returns (bytes32);
@@ -181,11 +183,18 @@ fn kem_eq(what: &str, a: &KemKey, b: &KemKey) {
 impl Rec {
     fn of_row(r: &Value) -> Rec {
         let a = &r["args"]["attrs"];
+        // ZAP-54: Soroban has no payment KEM record; an EVM row's empty `paymentKems` drops, a non-empty one is refused
+        assert_eq!(
+            a["paymentKems"].as_array().map(Vec::len),
+            Some(0),
+            "a portable row carries an empty paymentKems"
+        );
         let attrs = UAAttrs {
             pqz_key: hx(&a["pqzKey"]),
             pqz_pop_hash: hx32(&a["pqzPopHash"]),
             kem: kem_of_row(&a["kem"]),
             kem_pk_hash: hx32(&a["kemPkHash"]),
+            payment_kems: vec![],
         };
         Rec {
             kind: r["kind"].as_u64().unwrap() as u16,
@@ -209,6 +218,7 @@ impl Rec {
             pqz_pop_hash: by32(field(a, "pqz_pop_hash")),
             kem: kem_sc(field(a, "kem")),
             kem_pk_hash: by32(field(a, "kem_pk_hash")),
+            payment_kems: vec![],
         };
         Rec {
             kind: kind as u16,
@@ -338,7 +348,10 @@ fn evm_kem(k: &KemKey) -> Value {
 }
 
 fn evm_attrs(a: &UAAttrs) -> Value {
-    json!({"pqzKey": h(&a.pqz_key), "pqzPopHash": h(&a.pqz_pop_hash), "kem": evm_kem(&a.kem), "kemPkHash": h(&a.kem_pk_hash)})
+    // a `Rec` never holds payment KEM entries (Soroban has no record of them)
+    assert!(a.payment_kems.is_empty());
+    json!({"pqzKey": h(&a.pqz_key), "pqzPopHash": h(&a.pqz_pop_hash), "kem": evm_kem(&a.kem), "kemPkHash": h(&a.kem_pk_hash),
+        "paymentKems": []})
 }
 
 fn evm_member_sigs(m: &[MemberSig]) -> Vec<Value> {
@@ -357,6 +370,10 @@ fn evm_sig(kind: u16, stored: &[u8]) -> Value {
 }
 
 fn attrs_json(a: &UAAttrs) -> Value {
+    assert!(
+        a.payment_kems.is_empty(),
+        "a Soroban registration carries no payment KEM entry"
+    );
     json!({"pqz_key": h(&a.pqz_key), "pqz_pop_hash": h(&a.pqz_pop_hash), "kem": kem_json(&a.kem), "kem_pk_hash": h(&a.kem_pk_hash)})
 }
 
@@ -393,6 +410,10 @@ fn sol_attrs(a: &UAAttrs) -> SolAttrs {
         pqzPopHash: a.pqz_pop_hash.into(),
         kem: sol_kem(&a.kem),
         kemPkHash: a.kem_pk_hash.into(),
+        paymentKems: {
+            assert!(a.payment_kems.is_empty());
+            vec![]
+        },
     }
 }
 
@@ -1063,11 +1084,17 @@ impl Evm {
     async fn rec(&self, ua: &[u8; 32]) -> Rec {
         let r = self.view(registrationOfCall { ua: ua.into() }).await;
         let a = r.attrs;
+        // ZAP-54: `registrationOf` returns `attrs.paymentKems` empty in every case
+        assert!(
+            a.paymentKems.is_empty(),
+            "registrationOf: paymentKems not empty"
+        );
         let attrs = UAAttrs {
             pqz_key: a.pqzKey.to_vec(),
             pqz_pop_hash: a.pqzPopHash.0,
             kem: kem_sol(&a.kem),
             kem_pk_hash: a.kemPkHash.0,
+            payment_kems: vec![],
         };
         let pop = if r.kind == MSIG && !r.pop.is_empty() {
             self.msig_pop(ua, &r.keyData, &r.pop).await

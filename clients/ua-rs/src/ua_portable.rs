@@ -1107,6 +1107,17 @@ pub struct UAAttrs {
     pub pqz_pop_hash: [u8; 32],
     pub kem: KemKey,
     pub kem_pk_hash: [u8; 32],
+    /// ZAP-54: payment KEM records stored with the registration; clients build it empty (a later plan builds entries), the
+    /// event and `registrationOf` always carry it empty.
+    pub payment_kems: Vec<UAPaymentKemAttr>,
+}
+/// One `UAAttrs.paymentKems` entry (ZAP-54): `UAPaymentKemAttr{family, version, kem, sig}`, the `setPaymentKemKey` record.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct UAPaymentKemAttr {
+    pub family: u8,
+    pub version: u64,
+    pub kem: KemKey,
+    pub sig: UASig,
 }
 /// The typed registration call: `register(kind, keyData, attrs, pop, pqzPop)`, `registerMsig(structure, attrs, pop,
 /// pqzPop)`, `registerWebAuthn(key, attrs, pop, pqzPop)` (`webauthn-p256`), `registerMuSig2` / `registerFrost(kind, key,
@@ -1171,8 +1182,17 @@ fn tail_len(b: &[u8]) -> usize {
 fn kem_key_len(k: &KemKey) -> usize {
     96 + tail_len(&k.mlkem_ek)
 }
+fn uasig_len(s: &UASig) -> usize {
+    96 + tail_len(&s.key_data) + tail_len(&s.signature) + member_sigs_len(&s.members)
+}
 fn attrs_len(a: &UAAttrs) -> usize {
-    128 + tail_len(&a.pqz_key) + kem_key_len(&a.kem)
+    // heads (pqzKey, pqzPopHash, kem, kemPkHash, paymentKems); paymentKems: length + per entry (offset, 4 heads, kem, sig)
+    let payment_kems: usize = a
+        .payment_kems
+        .iter()
+        .map(|e| 32 + 128 + kem_key_len(&e.kem) + uasig_len(&e.sig))
+        .sum();
+    160 + tail_len(&a.pqz_key) + kem_key_len(&a.kem) + 32 + payment_kems
 }
 fn inner_sigs_len(m: &[InnerSig]) -> usize {
     32 + m.iter().map(|s| 32 + 64 + tail_len(&s.sig)).sum::<usize>()
@@ -1298,12 +1318,7 @@ impl RegisterArgs {
 impl SetKemKeyArgs {
     /// The ABI calldata length, selector included.
     pub fn calldata_len(&self) -> usize {
-        4 + 128
-            + kem_key_len(&self.kem)
-            + 96
-            + tail_len(&self.sig.key_data)
-            + tail_len(&self.sig.signature)
-            + member_sigs_len(&self.sig.members)
+        4 + 128 + kem_key_len(&self.kem) + uasig_len(&self.sig)
     }
 }
 /// The repair of a front-run hash commit (PRV M1, owner 2026-11-01, option (a); CTR-UA-07): both forms of a KEM key sign the
@@ -1370,6 +1385,7 @@ pub fn registration_args(i: &RegistrationInput) -> Result<Registration> {
         pqz_pop_hash,
         kem: kem.clone(),
         kem_pk_hash: [0; 32],
+        payment_kems: vec![],
     };
     // every stored msig signature is minimal (owner 2026-10-31): the registry refuses any other set, so it is never built
     let inner = |id: [u8; 32]| {

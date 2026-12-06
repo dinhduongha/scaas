@@ -343,6 +343,15 @@ new `job` index for a metric; a restart drops ≤ one finality window of samples
 
 ## 5. Ops watch
 
+<a id="payment-kems-job-shape"></a>**Operator note: the EVM registration job shape changed (BUILT, plan 2026-12-05-pqz-anonymity-l2
+Task 25c, [CTR-UA-75](../contracts/accounts.md#CTR-UA-75)).** Every EVM registration job (`register`, `registerMsig`,
+`registerWebAuthn`, `registerMuSig2`, `registerFrost`, `registerBlsMulti`) carries `args.attrs.paymentKems`, `[]` when the
+UA registers no payment KEM entry; a job on the old shape is `BAD_PAYLOAD: args.attrs.paymentKems: missing` (zero sends),
+and more than 256 entries are refused before simulation. The six selectors and `UARegistered`'s topic 0 moved with the
+registry release ([NODE-GW-03](gateway.md#NODE-GW-03)): a client or indexer on the old ABI sends to no entry and sees no
+registration. Soroban registration jobs are unchanged. The sponsored registration blob (`v: 1`) is unchanged; the SDK
+adds the empty list when it builds the call from a blob.
+
 <a id="ops-watch"></a><a id="NODE-OPS-08"></a>**NODE-OPS-08** — **Ops watch for registered EVM/Hedera tokens**: (a)
 **in the node**: leg backing (`underlying.balanceOf(token) ÷ reserve_i`, only for legs that exist) polled every 300 s
 (~10 reads per token per 5 min; a wrapper drain is one block, so polling only shortens the reaction) at the final

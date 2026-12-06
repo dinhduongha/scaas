@@ -5088,32 +5088,32 @@
    "error": ""
   },
   {
-   "sig": "register(uint16,bytes,(bytes,bytes32,(uint8,bytes,bytes32),bytes32),bytes,bytes)",
+   "sig": "register(uint16,bytes,(bytes,bytes32,(uint8,bytes,bytes32),bytes32,(uint8,uint64,(uint8,bytes,bytes32),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]))[]),bytes,bytes)",
    "class": "SIGNED",
    "error": ""
   },
   {
-   "sig": "registerBlsMulti((bytes,uint16,(bytes,uint16)[]),(bytes,bytes32,(uint8,bytes,bytes32),bytes32),bytes,bytes)",
+   "sig": "registerBlsMulti((bytes,uint16,(bytes,uint16)[]),(bytes,bytes32,(uint8,bytes,bytes32),bytes32,(uint8,uint64,(uint8,bytes,bytes32),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]))[]),bytes,bytes)",
    "class": "SIGNED",
    "error": ""
   },
   {
-   "sig": "registerFrost(uint16,(bytes,uint16,(bytes[],bytes,bytes32)[]),(bytes,bytes32,(uint8,bytes,bytes32),bytes32),bytes,bytes)",
+   "sig": "registerFrost(uint16,(bytes,uint16,(bytes[],bytes,bytes32)[]),(bytes,bytes32,(uint8,bytes,bytes32),bytes32,(uint8,uint64,(uint8,bytes,bytes32),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]))[]),bytes,bytes)",
    "class": "SIGNED",
    "error": ""
   },
   {
-   "sig": "registerMsig((uint16,(uint16,bytes32,uint16)[]),(bytes,bytes32,(uint8,bytes,bytes32),bytes32),(uint16,(uint16,bytes)[],bytes)[],bytes)",
+   "sig": "registerMsig((uint16,(uint16,bytes32,uint16)[]),(bytes,bytes32,(uint8,bytes,bytes32),bytes32,(uint8,uint64,(uint8,bytes,bytes32),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]))[]),(uint16,(uint16,bytes)[],bytes)[],bytes)",
    "class": "SIGNED",
    "error": ""
   },
   {
-   "sig": "registerMuSig2(uint16,(bytes,bytes[]),(bytes,bytes32,(uint8,bytes,bytes32),bytes32),bytes,bytes)",
+   "sig": "registerMuSig2(uint16,(bytes,bytes[]),(bytes,bytes32,(uint8,bytes,bytes32),bytes32,(uint8,uint64,(uint8,bytes,bytes32),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]))[]),bytes,bytes)",
    "class": "SIGNED",
    "error": ""
   },
   {
-   "sig": "registerWebAuthn((bytes32,bytes32,bytes32),(bytes,bytes32,(uint8,bytes,bytes32),bytes32),bytes,bytes)",
+   "sig": "registerWebAuthn((bytes32,bytes32,bytes32),(bytes,bytes32,(uint8,bytes,bytes32),bytes32,(uint8,uint64,(uint8,bytes,bytes32),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]))[]),bytes,bytes)",
    "class": "SIGNED",
    "error": ""
   },

@@ -278,7 +278,12 @@ fn members_json(m: &[MemberSig]) -> Value {
         .collect()
 }
 fn attrs_json(a: &UAAttrs) -> Value {
-    json!({ "pqzKey": hx(&a.pqz_key), "pqzPopHash": hx(&a.pqz_pop_hash), "kem": kem_json(&a.kem), "kemPkHash": hx(&a.kem_pk_hash) })
+    let payment_kems: Vec<Value> = a
+        .payment_kems
+        .iter()
+        .map(|e| json!({ "family": e.family, "version": e.version, "kem": kem_json(&e.kem), "sig": sig_json(&e.sig) }))
+        .collect();
+    json!({ "pqzKey": hx(&a.pqz_key), "pqzPopHash": hx(&a.pqz_pop_hash), "kem": kem_json(&a.kem), "kemPkHash": hx(&a.kem_pk_hash), "paymentKems": payment_kems })
 }
 fn args_json(r: &RegisterArgs) -> Value {
     let tail = |entry: &str, attrs: &UAAttrs, pqz_pop: &[u8]| json!({ "entry": entry, "attrs": attrs_json(attrs), "pqzPop": hx(pqz_pop) });

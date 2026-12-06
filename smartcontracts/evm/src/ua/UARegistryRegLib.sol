@@ -11,6 +11,7 @@ import {PqUA} from "./PqUA.sol";
 import {PqzSet} from "../pqz/PqzSet.sol";
 import {BlsMultiKeyData} from "./BlsMultiKeyData.sol";
 import {UARegistryCoreLib} from "./UARegistryCoreLib.sol";
+import {UAPayKem} from "./UAPayKem.sol";
 
 /// @title `UARegistry`'s registration library (owner 2026-11-19, candidate (2) of the registry library split, by domain): every
 ///        `register` form (accounts.md §1.8 steps 1–8) and the registration-bound helpers `UARegistryAuxLib` runs by a nested
@@ -277,7 +278,41 @@ library UARegistryRegLib {
             s.popSlots[ua] = bits; // CTR-UA-33 Change 2026-11-08: the `pop`'s own slots, never moved by `acceptMembership`
         }
         (uint8 q, uint8 k) = (UAStore.checked(s.pqzKey[ua][0].proven), UAStore.checked(s.kem[ua][0].length != 0));
-        emit IUARegistry.UARegistered(ua, kind, d, attrs, keccak256(pop), pqzPop, UAKinds.CHECKED_CHAIN, q, k);
+        emit IUARegistry.UARegistered(ua, kind, d, _bare(attrs), keccak256(pop), pqzPop, UAKinds.CHECKED_CHAIN, q, k);
+        _entries(kind, d, ua, attrs.paymentKems);
+    }
+
+    /// `attrs` without its payment KEM entries, as `UARegistered` carries it and `registrationOf` returns it (ZAP-54,
+    /// controller calls 88 and 101: the entries are the payment KEM store's, each with its own `UAPaymentKemSet`).
+    function _bare(IUARegistry.UAAttrs calldata a) private pure returns (IUARegistry.UAAttrs memory b) {
+        (b.pqzKey, b.pqzPopHash, b.kem, b.kemPkHash) = (a.pqzKey, a.pqzPopHash, a.kem, a.kemPkHash);
+    }
+
+    /// ZAP-54 (plan 2026-12-05-pqz-anonymity-l2 Task 25c): after the record is stored (an `msig`'s `pop` slots accepted
+    /// first, CTR-UA-37), each payment KEM entry in array order through `setPaymentKemKey`'s checks and effects (`UAPayKem`;
+    /// its signature by `portableOk` under `PURPOSE_PAYMENT_KEM`), at most one per family (`PaymentKemFamily`). Outside the
+    /// PoP (controller call 86); any refusal reverts the whole registration.
+    function _entries(uint16 kind, bytes memory d, bytes32 ua, IUARegistry.UAPaymentKemAttr[] calldata es) private {
+        uint256 seen;
+        for (uint256 i; i < es.length; ++i) {
+            uint8 f = es[i].family;
+            if ((seen >> f) & 1 != 0) revert IUARegistry.PaymentKemFamily(f);
+            seen |= 1 << f;
+            _entry(kind, d, ua, es[i]);
+        }
+    }
+
+    function _entry(uint16 kind, bytes memory d, bytes32 ua, IUARegistry.UAPaymentKemAttr calldata e) private {
+        (bytes memory kemPk, bytes32 rd) = UAPayKem.check(ua, e.family, e.version, e.kem);
+        // controller call 87: a classical-dominant `msig` has no slot that signs a portable record
+        if (kind == UAKinds.MSIG && e.sig.members.length == 0) revert IUARegistry.UAUnauthorized(ua);
+        bytes memory ok = _lib(
+            abi.encodeWithSelector(
+                UARegistryCoreLib.portableOk.selector, kind, d, ua, UAKinds.PURPOSE_PAYMENT_KEM, rd, e.sig
+            )
+        );
+        if (!abi.decode(ok, (bool))) revert IUARegistry.UAUnauthorized(ua);
+        UAPayKem.store(ua, e.family, e.version, kemPk, UAPayKem.sigBytes(e.sig));
     }
 
     /// Steps 5–7: the attributes, the PoP over the registration digest (`UAPoP`), the PQZ key (and its proof).

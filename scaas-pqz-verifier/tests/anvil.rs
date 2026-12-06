@@ -83,7 +83,8 @@ mod t {
 
         struct KemKeyT { uint8 scheme; bytes mlkemEk; bytes32 x25519; }
         function register(uint16 kind, bytes keyData, UAAttrsT attrs, bytes pop, bytes pqzPop) external returns (bytes32 ua);
-        struct UAAttrsT { bytes pqzKey; bytes32 pqzPopHash; KemKeyT kem; bytes32 kemPkHash; }
+        struct UAPaymentKemAttrT { uint8 family; uint64 version; KemKeyT kem; UASig sig; }
+        struct UAAttrsT { bytes pqzKey; bytes32 pqzPopHash; KemKeyT kem; bytes32 kemPkHash; UAPaymentKemAttrT[] paymentKems; }
         function uaOf(uint16 kind, bytes keyData) external pure returns (bytes32);
         function keyHashOf(uint16 kind, bytes keyData) external pure returns (bytes32);
         function registrationDigest(bytes32 ua, uint16 kind, bytes32 pqzKeyHash, bytes32 kemRecordHash, bytes32 pqzPopHash)
@@ -422,6 +423,7 @@ impl Holder {
                     pqzPopHash: ph,
                     kem: no_kem,
                     kemPkHash: B256::ZERO,
+                    paymentKems: vec![],
                 },
                 pop: sig.into(),
                 pqzPop: pop.into(),

@@ -513,18 +513,43 @@ transactions do; scope every family, owner 2026-10-29; details are controller ca
   `sig`) / version 0 the committed hash (`UAKemKeyHash`). `setKemKey` decodes the whole registration blob (the key data and `pop` of a single
   PQ key), a few per cent of its gas ([§1.15](#gas)).
 
-**Payment KEM records (SPECIFIED; the anonymity designs, not built).** The pool payment KEM record space,
-`setPaymentKemKey`, published payment requests and, since the owner's ruling of 2026-12-02 (owner: yes), the optional
-registration attribute `attrs.paymentKems` (a `UAPaymentKemAttr` per pool family, checked and stored as
-`setPaymentKemKey` after step 8 of [the register steps](#registry), outside the PoP, so no typehash of
-[CTR-UA-07](#CTR-UA-07) moves; `UAAttrs` gains the field, so the six registration entries, `registerBlsMulti`
-included, take new selectors and `UARegistered` a new topic 0; [CTR-UA-31](#CTR-UA-31)'s `registrationOf` returns
-`attrs.paymentKems` empty in every case, as a PQZ key added by `setPqzKey` is not in `attrs`, and the registration
-blob does not move: the entries are read through `paymentKemAt`; the SDK's split moves the entries into following
-`setPaymentKemKey` calls) are one rule, stated once in the Zether anonymity
-design's [ZAP-54](../superpowers/specs/2026-11-30-zether-anonymity-contract.md#ZAP-54) (the PQZ design's PQP-80 takes
-it with family 2). It moves here when built, beside this rule and never in its record space: the chat KEM key is
-never a payment key.
+<a id="CTR-UA-75"></a>**CTR-UA-75** — **Payment KEM records, published payment requests and the entries at registration: the pool
+payment key space, beside the chat key's and never in it** (owner 2026-11-30 and 2026-12-02, owner: yes; the Zether
+anonymity design's [ZAP-54](../superpowers/specs/2026-11-30-zether-anonymity-contract.md#ZAP-54), the PQZ design's PQP-80
+taking family 2; [decisions.md](../decisions.md)). Status: **BUILT on EVM** (plan 2026-12-05-pqz-anonymity-l2 Tasks
+25a-25c, `UARegistryPayLib`, `UAPayKem`, `UARegistryRegLib._entries`; `test/ua/{PaymentKem,PaymentRequest,PaymentKemRegister}.t.sol`),
+**UNAUDITED**; the seed path, the payer by UA, the wallet's default and the registration auto-split are the wallet's (ZAP-54,
+L3 and L4), not this rule.
+
+- **Families:** `paymentKemFamilies()`, a bit mask, bit 1 `zether-pool`, bit 2 `pqz-pool`; family 0 and any unlisted value
+  revert `PaymentKemFamily(f)`. The chat KEM key ([CTR-UA-32](#CTR-UA-32)) is never a payment key: the payment record
+  space is its own, and `KemHolder` does not bind it (any registered kind that signs `uaMessage` publishes, a Zether or
+  classical UA and `bls12381-multi` included; a classical-dominant `msig` has no slot that signs a portable record,
+  `UAUnauthorized`).
+- **The record:** `setPaymentKemKey(ua, family, version, kem, sig)` (`0x3cbc8a46`), anyone, no fee: checks in order the
+  holder (`UAUnauthorized`), the family, the version unused for `(ua, family)` (`UAKemVersion`), scheme 1 (`UAKemScheme`),
+  1,601 B (`UAKemKeyLength`), the signature over `uaMessage(kind, PURPOSE_PAYMENT_KEM, digest)` of
+  `UAPaymentKemRecord{ua, family, version, scheme, kemPkHash}` under the portable domain (`UAUnauthorized`); stores
+  `kemPk ‖ sig` by `SSTORE2.writeChunks`, the hash and the version in publication order; `UAPaymentKemSet`. Views
+  `paymentKemAt`, `paymentKemCount`, `paymentKemVersions` (`n ≤ 100`), `paymentKemLatest` (the last published).
+- **Published payment requests:** `setPaymentRequest(ua, family, chainUid, token, seq, kemVersion, k, aK, sig)`
+  (`0x55904983`): checks in order the holder, the family, `chainUid` this chain's (`UAPaymentRequestChain`), `token`
+  non-zero (`UAPaymentRequestToken`), `kemVersion` published (`UAPaymentRequestVersion`), `aK` 32 B (family 1) or 64 B
+  (family 2) (`UAPaymentRequestLength`), `seq` the list's count (`UAPaymentRequestSeq`), the signature of
+  `UAPaymentRequestRecord`; the record appended per `(ua, family, token)` at the pinned layout slot 30 (`payReq`), its
+  signature by `SSTORE2.write` (over 65,534 B: `SSTORE2WriteFailed`); `UAPaymentRequestSet`. Views
+  `paymentRequestCount`, `paymentRequests` (`n ≤ 100`), `paymentRequestLatest` (`(0, 0, "", "")` at count 0).
+- **At registration:** `UAAttrs.paymentKems` (`UAPaymentKemAttr{family, version, kem, sig}[]`): after the record is
+  stored (step 8 of [the register steps](#registry); an `msig`'s `pop` slots accepted first, [CTR-UA-37](#CTR-UA-37)) and
+  `UARegistered` emitted, each entry in array order runs `setPaymentKemKey`'s checks and effects, one internal path; a
+  second entry for a family is `PaymentKemFamily`; any refusal reverts the registration. Outside the PoP: no typehash of
+  [CTR-UA-07](#CTR-UA-07) moves, a copy may carry the entries or drop them, and a registration landed without them is
+  completed by `setPaymentKemKey` with the entry's own signature. `registrationOf` ([CTR-UA-31](#CTR-UA-31)) and
+  `UARegistered` carry `paymentKems` empty in every case, so the one-transaction form leaves the split form's state and
+  events; the registration blob (`v: 1`) omits the field. The field moved the six registration selectors (the table
+  below) and `UARegistered`'s topic 0 (`0x32628882…c2bd` → `0x4ec00da2…02da`). A reader decodes `registrationOf` with
+  the list as an empty `bytes32[]` (`IUARegistrationRead`: the same ABI words; solc's legacy memory decoder of the full
+  list is stack-too-deep).
 
 <a id="CTR-UA-34"></a>**CTR-UA-34** — **Relayer-checked mode: where a chain cannot verify a part, a listed relayer checks it off chain, the record says so, and nothing it marks ever authorises** (owner rulings P10 and P11 of 2026-10-29, UA-8 spec P11 rules 1 to 6; the Soroban form is controller calls, owner may override; [decisions.md](../decisions.md)). Soroban is the first family to run it ([NET-SOR-27](../networks/soroban.md#NET-SOR-27)); **EVM does not**, every part it stores is verified on chain, so `checked` there is derived ([CTR-UA-31](#CTR-UA-31)). Status: **BUILT** on Soroban (ua-portable-soroban B4, B6, B7b), not yet on a network (B10); every other family: SPECIFIED, in its own UA round.
 
@@ -552,11 +577,12 @@ arguments (`IUARegistry`, [§1.8](#registry); client builders [CLI-SGN-41](../cl
 
 | Write | Selector | Takes |
 |---|---|---|
-| `register` | `0x4e229efb` | `(uint16 kind, bytes keyData, UAAttrs attrs, bytes pop, bytes pqzPop)`: every derived kind but `msig` |
-| `registerMsig` | `0x61947129` | `(MsigStructure structure, UAAttrs attrs, MemberSig[] pop, bytes pqzPop)`; `register(0x0120, …)` reverts `UAKeyData(0x0120)` |
-| `registerWebAuthn` | `0xee03a1fe` | `(WebAuthnKey key, UAAttrs attrs, bytes pop, bytes pqzPop)` |
-| `registerMuSig2` | `0xe1eddcdf` | `(uint16 kind, MuSig2Key key, UAAttrs attrs, bytes pop, bytes pqzPop)`, kind `0x0110` or `0x0112` |
-| `registerFrost` | `0x7bd63410` | `(uint16 kind, FrostKey key, UAAttrs attrs, bytes pop, bytes pqzPop)`, kind `0x0111` or `0x0113` |
+| `register` | `0xb0f5a5a1` | `(uint16 kind, bytes keyData, UAAttrs attrs, bytes pop, bytes pqzPop)`: every derived kind but `msig` |
+| `registerMsig` | `0x0d379d6f` | `(MsigStructure structure, UAAttrs attrs, MemberSig[] pop, bytes pqzPop)`; `register(0x0120, …)` reverts `UAKeyData(0x0120)` |
+| `registerWebAuthn` | `0x4fabfcbe` | `(WebAuthnKey key, UAAttrs attrs, bytes pop, bytes pqzPop)` |
+| `registerMuSig2` | `0x0839f58c` | `(uint16 kind, MuSig2Key key, UAAttrs attrs, bytes pop, bytes pqzPop)`, kind `0x0110` or `0x0112` |
+| `registerFrost` | `0x58c49db0` | `(uint16 kind, FrostKey key, UAAttrs attrs, bytes pop, bytes pqzPop)`, kind `0x0111` or `0x0113` |
+| `registerBlsMulti` | `0x8af5d800` | `(BlsMultiKey key, UAAttrs attrs, bytes pop, bytes pqzPop)` |
 | `setKemKey` | `0x6a3318f9` | `(bytes32 ua, uint64 version, KemKey kem, UASig sig)` |
 | `setPqzKey` | `0x0052c1b5` | `(bytes32 ua, bytes pqzKey, bytes32 pqzPopHash, UASig sig)` |
 | `storePqzPop` | `0x7fac161a` | `(bytes32 ua, bytes pqzPop)` |

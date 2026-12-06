@@ -105,7 +105,8 @@ const NESTED: &[(&str, &str)] = &[
     ("AccountSig", "uint256 keyIndex,bytes32[] proof,bytes signature"),
     ("SubjectKey", "uint8 kind,bytes32 x,bytes32 y,bytes32 rpIdHash,bytes32 originHash"),
     ("KemKey", "uint8 scheme,bytes mlkemEk,bytes32 x25519"),
-    ("UAAttrs", "bytes pqzKey,bytes32 pqzPopHash,KemKey kem,bytes32 kemPkHash"),
+    ("UAPaymentKemAttr", "uint8 family,uint64 version,KemKey kem,UASig sig"),
+    ("UAAttrs", "bytes pqzKey,bytes32 pqzPopHash,KemKey kem,bytes32 kemPkHash,UAPaymentKemAttr[] paymentKems"),
     ("MsigMember", "uint16 kind,bytes32 id,uint16 weight"),
     ("MsigStructure", "uint16 threshold,MsigMember[] members"),
     ("WebAuthnKey", "bytes32 x,bytes32 y,bytes32 rpIdHash"),
@@ -1219,6 +1220,10 @@ pub fn parse(ty: &str, j: &Value, path: &str) -> Result<Val> {
         }
         if el == "MsigMember" && a.len() > MSIG_MAX_MEMBERS {
             return Err(bad("more than 256 members"));
+        }
+        // ZAP-54: at most one payment KEM entry per `uint8` family (the registry refuses a second), bounded before any read
+        if el == "UAPaymentKemAttr" && a.len() > 256 {
+            return Err(bad("more than 256 entries"));
         }
         if el == "BlsMultiMember" && a.len() > BLS_MULTI_MAX {
             return Err(bad("more than 64 members"));
@@ -4281,6 +4286,67 @@ mod tests {
             env!("CARGO_MANIFEST_DIR")
         );
         serde_json::from_str(&std::fs::read_to_string(p).unwrap()).unwrap()
+    }
+
+    /// ZAP-54: `attrs.paymentKems` is a named list of `{family, version, kem, sig}`; an entry encodes as the `sol!` struct's, and
+    /// attrs without the field are refused by name (a registration job carries `"paymentKems": []` when it has no entry).
+    #[test]
+    fn ua_attrs_payment_kems_named() {
+        use crate::abi::IUARegistry::{KemKey, UAAttrs, UAPaymentKemAttr};
+        use alloy::primitives::{Bytes, B256};
+        let z = format!("{:#x}", B256::ZERO);
+        let ek = format!("0x{}", "ab".repeat(1568));
+        let mut j = json!({"pqzKey": "0x", "pqzPopHash": z, "kem": {"scheme": 0, "mlkemEk": "0x", "x25519": z},
+            "kemPkHash": z, "paymentKems": [{"family": 2, "version": "7", "kem": {"scheme": 1, "mlkemEk": ek,
+            "x25519": format!("{:#x}", B256::repeat_byte(3))}, "sig": {"keyData": "0x", "signature": "0xcd",
+            "members": [{"index": 1, "members": [{"index": 2, "sig": "0xef"}], "sig": "0x"}]}}]});
+        let kem0 = KemKey {
+            scheme: 0,
+            mlkemEk: Bytes::new(),
+            x25519: B256::ZERO,
+        };
+        let want = UAAttrs {
+            pqzKey: Bytes::new(),
+            pqzPopHash: B256::ZERO,
+            kem: kem0,
+            kemPkHash: B256::ZERO,
+            paymentKems: vec![UAPaymentKemAttr {
+                family: 2,
+                version: 7,
+                kem: KemKey {
+                    scheme: 1,
+                    mlkemEk: vec![0xab; 1568].into(),
+                    x25519: B256::repeat_byte(3),
+                },
+                sig: crate::abi::UASig {
+                    keyData: Bytes::new(),
+                    signature: vec![0xcd].into(),
+                    members: vec![crate::abi::MemberSig {
+                        index: 1,
+                        members: vec![crate::abi::InnerSig {
+                            index: 2,
+                            sig: vec![0xef].into(),
+                        }],
+                        sig: Bytes::new(),
+                    }],
+                },
+            }],
+        };
+        assert_eq!(
+            parse("UAAttrs", &j, "attrs").unwrap().abi_encode(),
+            alloy::sol_types::SolValue::abi_encode(&want)
+        );
+        let e = j["paymentKems"][0].clone();
+        j["paymentKems"] = Value::Array(vec![e; 257]);
+        assert_eq!(
+            parse("UAAttrs", &j, "attrs").unwrap_err().to_string(),
+            "BAD_PAYLOAD: attrs.paymentKems: more than 256 entries"
+        );
+        j.as_object_mut().unwrap().remove("paymentKems");
+        assert_eq!(
+            parse("UAAttrs", &j, "attrs").unwrap_err().to_string(),
+            "BAD_PAYLOAD: attrs.paymentKems: missing"
+        );
     }
 
     /// bls-multi Task 10 (spec 2026-11-19-bls12381-multi §2): `registerBlsMulti` from portable.json's named `args` builds the

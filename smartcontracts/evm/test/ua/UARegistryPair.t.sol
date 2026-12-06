@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 pragma solidity ^0.8.24;
 
+import {UACall} from "./UACall.sol";
 import {IUARegistry} from "../../src/ua/IUARegistry.sol";
 import {UARegistry} from "../../src/ua/UARegistry.sol";
 import {UARegistryCoreLib} from "../../src/ua/UARegistryCoreLib.sol";
@@ -208,7 +209,7 @@ contract UARegistryPairTest is UARegistryBase {
         (address k, address r, bytes32 ua) =
             (address(UARegistryAuxLib), address(UARegistryCoreLib), bytes32(uint256(7)));
         _routed(k, r, UARegistryAuxLib.registrationOf.selector); // D1 (owner 2026-11-15): moved from the core library
-        reg.registrationOf(ua);
+        UACall.registrationOf(address(reg), ua);
         _routed(r, k, UARegistryCoreLib.uaCount.selector);
         reg.uaCount(0x0103);
         // spec 2026-11-19-registry-verify-only-kinds §11.2 (controller call): the PQZ readers moved to the core library (Aux's size)

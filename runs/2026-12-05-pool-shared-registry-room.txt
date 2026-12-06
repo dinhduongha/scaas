@@ -53,3 +53,16 @@ keyOf 11,136 -> 11,070; kemKeyOf 21,268 -> 21,248; muSig2KeyOf 22,765 unchanged;
 the face's dispatch moved the hot paths: requireAuthorized callers -22 per call in sdk_gas (UAGas, UARegistryGroups
 --isolate green, within their pins); registrationOf (UARegistryUaPortable) gen 2 +110, gen 1 +154; PqChat's member key
 reads +162 a member (sdk_gas app_3 rows, PqChatTreeGas pins).
+
+# Task 25c: paymentKems at registration (ZAP-54 / PQP-80): RegLib _entries, the six registration selectors moved
+step | contract | before | after | line
+25c | UARegistry | 34,181 | 34,346 | 35,286 (plain T-1): the face's calldata checks of the deeper UAAttrs
+25c | UARegistryRegLib | 31,792 | 34,503 | 35,694 (library T-1): the entries' loop, UAPayKem's check and store
+25c | UARegistryAuxLib | 35,206 | 35,303 | 35,694 (library T-1): registrationOf in IUARegistrationRead's shape (391 B left)
+25c | UARegistryPayLib | 14,495 | 14,495 | 35,694
+25c | UARegistryCoreLib | 23,887 | 23,887 | 35,694
+size gate: 0 errors, 188 contracts.
+measured first: AuxLib returning IUARegistry.UAAttrs (the full encoder) was 35,756 B, 62 B over its line; not taken.
+
+moved views, gas through the face, old -> new at 25c (six face selectors changed value):
+keyOf 11,070 -> 11,114; kemKeyOf 21,248 -> 21,292; muSig2KeyOf 22,765 -> 22,677; frostKeyOf 32,008 -> 31,985

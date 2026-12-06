@@ -156,6 +156,8 @@ fn attrs_of(a: &AttrsArgs) -> Result<UAAttrs, SdkError> {
             x25519: b32(&a.kem.x25519)?,
         },
         kem_pk_hash: b32(&a.kem_pk_hash)?,
+        // the blob (v: 1) has no `paymentKems`: its attrs encode with the list empty (ZAP-54)
+        payment_kems: vec![],
     })
 }
 
@@ -171,9 +173,17 @@ impl Account {
         self.sdk
             .spawn(async move {
                 let (ua, r) = build_key(&sdk, &key, attrs).await?;
+                // the blob (v: 1) omits `paymentKems`: only an empty list drops (ZAP-54)
+                let mut a = r.get("args").cloned().ok_or(SdkError::Internal)?;
+                match a["attrs"]
+                    .as_object_mut()
+                    .and_then(|o| o.remove("paymentKems"))
+                {
+                    Some(serde_json::Value::Array(l)) if l.is_empty() => {}
+                    _ => return Err(SdkError::Internal),
+                }
                 let args: RegisterArgs =
-                    serde_json::from_value(r.get("args").cloned().ok_or(SdkError::Internal)?)
-                        .map_err(|_| SdkError::Internal)?;
+                    serde_json::from_value(a).map_err(|_| SdkError::Internal)?;
                 let kem = match r.get("kemFill").filter(|f| !f.is_null()) {
                     Some(_) => {
                         let crate::op::Key::Ua(_, k) = crate::op::key(&sdk, &key)? else {
@@ -247,7 +257,8 @@ impl Account {
                 let attrs = attrs_of(&b.args.attrs)?;
                 let pop = unhex(&b.args.pop)?;
                 let pqz_pop = unhex(&b.args.pqz_pop)?;
-                let args = serde_json::to_value(&b.args).map_err(|_| SdkError::Internal)?;
+                let mut args = serde_json::to_value(&b.args).map_err(|_| SdkError::Internal)?;
+                args["attrs"]["paymentKems"] = json!([]); // the registry's `UAAttrs`: a blob's list is empty (ZAP-54)
                 scaas_ua::wallet::entries::registry_call(&b.args.entry, &args)?;
                 check_registration(kind, &key_data, &attrs, &pop, &pqz_pop, &|_| None)
                     .map_err(|_| SdkError::RegistrationPopInvalid)?;

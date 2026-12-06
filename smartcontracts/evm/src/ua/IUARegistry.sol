@@ -134,12 +134,23 @@ interface IUARegistry is IERC5267 {
     /// its `scheme` (`mlkemEk` empty, `x25519` 0) — when the full key does not fit the registration transaction (owner
     /// 2026-10-31: PQZH `n2560-kmax16384` with a PQZ key). Either way the PoP signs `UAKemRecord{ua, 0, scheme,
     /// kemPkHash}`; a committed key is stored later by `setKemKey(ua, 0, key, UASig())`, open to anyone. No KEM key:
-    /// `kem` all zero and `kemPkHash` 0.
+    /// `kem` all zero and `kemPkHash` 0. `paymentKems` (ZAP-54, Task 25c): payment KEM entries registered with the UA, at
+    /// most one per family, each checked and stored as `setPaymentKemKey` is, outside the PoP; any refusal reverts the
+    /// registration. `registrationOf` and `UARegistered` carry it empty (the entries are the payment KEM store's).
     struct UAAttrs {
         bytes pqzKey;
         bytes32 pqzPopHash;
         KemKey kem;
         bytes32 kemPkHash;
+        UAPaymentKemAttr[] paymentKems;
+    }
+
+    /// A payment KEM entry at registration: `setPaymentKemKey`'s arguments but `ua` (the id being registered).
+    struct UAPaymentKemAttr {
+        uint8 family;
+        uint64 version;
+        KemKey kem;
+        UASig sig;
     }
 
     /// Every `register` argument but `pop`, which comes as `popHash = keccak256(pop)` (`keccak256("")` for an empty
@@ -773,4 +784,23 @@ interface IUARegistry is IERC5267 {
     ///   `x` on `Y`) + `auth.signature`. msig: `auth.members` only (the structure from the record).
     /// Unregistered: UAUnauthorized.
     function requireAuthorized(bytes32 ua, bytes32 purposeTag, bytes32 digest, UASig calldata auth) external view;
+}
+
+/// `registrationOf` as a reader decodes it (ZAP-54, plan 2026-12-05-pqz-anonymity-l2 Task 25c): `attrs.paymentKems` is
+/// empty in every case, so it is read as an empty `bytes32[]` (the same ABI words: its offset and a zero length). solc's
+/// legacy memory decoder of the full `UAPaymentKemAttr[]` is stack-too-deep; the calldata decoder and the encoder are not.
+/// Same selector as `IUARegistry.registrationOf`.
+interface IUARegistrationRead {
+    struct Attrs {
+        bytes pqzKey;
+        bytes32 pqzPopHash;
+        IUARegistry.KemKey kem;
+        bytes32 kemPkHash;
+        bytes32[] paymentKems;
+    }
+
+    function registrationOf(bytes32 ua)
+        external
+        view
+        returns (uint16 kind, bytes memory keyData, Attrs memory attrs, bytes memory pop, bytes memory pqzPop);
 }

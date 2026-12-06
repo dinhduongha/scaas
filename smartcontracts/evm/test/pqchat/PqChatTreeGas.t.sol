@@ -91,7 +91,9 @@ contract PqChatTreeGasTest is PqChatTreeModel {
     /// 11,623,478, 40,405,770, 384; at 512 and 20 changes 7,960,311, 28,655,370 (asked x 1.05 38.4 M), 264 slots.
     /// ARCH-POS-33 (as above): regular 7,960,311 -> 7,964,701, state and slots unchanged.
     /// ZAP-54 Tasks 25a-25b (the registry face's payment selectors in its dispatch: each member key read dearer): regular 7,964,701 -> 7,972,832.
-    uint256 internal constant BOUND_REGULAR = 7_972_832;
+    /// ZAP-54 Task 25c (the six registration selectors move the face's dispatch back; registrationOf's attrs in
+    /// IUARegistrationRead's shape, each member key read cheaper): regular 7,972,832 -> 7,970,016.
+    uint256 internal constant BOUND_REGULAR = 7_970_016;
     uint256 internal constant BOUND_STATE = 28_655_370;
     uint256 internal constant BOUND_SLOTS = 264;
     /// A-8: the last live leaf at the spec's bound, the verify's regular gas included, on a tree of 512 at 20 changes (C10,
@@ -102,9 +104,13 @@ contract PqChatTreeGasTest is PqChatTreeModel {
     /// 25,401,060; the path-less delta P4 (C24, C41-C44): regular ML-DSA-87 15,782,531 -> 15,775,319 (1,001,897 under
     /// 2^24), ML-DSA-65 12,829,777 -> 12,822,542, states unchanged.
     /// ZAP-54 Tasks 25a-25b (the registry face's payment selectors in its dispatch: each member key read dearer): regular 15,775,319 -> 15,790,472 (986,744 under 2^24).
-    uint256 internal constant LAST87_REGULAR = 15_790_472;
+    /// ZAP-54 Task 25c (the six registration selectors move the face's dispatch back; registrationOf's attrs in
+    /// IUARegistrationRead's shape, each member key read cheaper): regular 15,790,472 -> 15,784,862 (992,354 under 2^24).
+    uint256 internal constant LAST87_REGULAR = 15_784_862;
     /// ZAP-54 Tasks 25a-25b (the registry face's payment selectors in its dispatch: each member key read dearer): regular 12,822,542 -> 12,837,693.
-    uint256 internal constant LAST65_REGULAR = 12_837_693;
+    /// ZAP-54 Task 25c (the six registration selectors move the face's dispatch back; registrationOf's attrs in
+    /// IUARegistrationRead's shape, each member key read cheaper): regular 12,837,693 -> 12,832,083.
+    uint256 internal constant LAST65_REGULAR = 12_832_083;
     uint256 internal constant LAST87_STATE = 27_408_420;
     uint256 internal constant LAST65_STATE = 25_401_060;
     /// A-17 (the re-review of 2026-11-25), new pins: A-8's row on the worst head (32 admins replaced, the live leaves at
@@ -114,9 +120,13 @@ contract PqChatTreeGasTest is PqChatTreeModel {
     /// The path-less delta P4 (C24, C41-C44): the worst head's regular ML-DSA-87 16,158,289 -> 16,151,068 (626,148 under
     /// 2^24), ML-DSA-65 13,205,502 -> 13,198,258, states unchanged; the closing `treeRemove` within its slack.
     /// ZAP-54 Tasks 25a-25b (the registry face's payment selectors in its dispatch: each member key read dearer): regular 16,151,068 -> 16,166,221 (610,995 under 2^24).
-    uint256 internal constant WORST87_REGULAR = 16_166_221;
+    /// ZAP-54 Task 25c (the six registration selectors move the face's dispatch back; registrationOf's attrs in
+    /// IUARegistrationRead's shape, each member key read cheaper): regular 16,166,221 -> 16,160,611 (616,605 under 2^24).
+    uint256 internal constant WORST87_REGULAR = 16_160_611;
     /// ZAP-54 Tasks 25a-25b (the registry face's payment selectors in its dispatch: each member key read dearer): regular 13,198,258 -> 13,213,409.
-    uint256 internal constant WORST65_REGULAR = 13_213_409;
+    /// ZAP-54 Task 25c (the six registration selectors move the face's dispatch back; registrationOf's attrs in
+    /// IUARegistrationRead's shape, each member key read cheaper): regular 13,213,409 -> 13,207,799.
+    uint256 internal constant WORST65_REGULAR = 13_207_799;
     uint256 internal constant WORST87_STATE = 24_372_900;
     uint256 internal constant WORST65_STATE = 22_365_540;
     uint256 internal constant CLOSE87_REGULAR = 10_518_373;

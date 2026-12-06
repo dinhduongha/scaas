@@ -4812,6 +4812,96 @@
       "internalType": "bytes32",
       "name": "kemPkHash",
       "type": "bytes32"
+     },
+     {
+      "components": [
+       {
+        "internalType": "uint8",
+        "name": "family",
+        "type": "uint8"
+       },
+       {
+        "internalType": "uint64",
+        "name": "version",
+        "type": "uint64"
+       },
+       {
+        "components": [
+         {
+          "internalType": "uint8",
+          "name": "scheme",
+          "type": "uint8"
+         },
+         {
+          "internalType": "bytes",
+          "name": "mlkemEk",
+          "type": "bytes"
+         },
+         {
+          "internalType": "bytes32",
+          "name": "x25519",
+          "type": "bytes32"
+         }
+        ],
+        "internalType": "struct IUARegistry.KemKey",
+        "name": "kem",
+        "type": "tuple"
+       },
+       {
+        "components": [
+         {
+          "internalType": "bytes",
+          "name": "keyData",
+          "type": "bytes"
+         },
+         {
+          "internalType": "bytes",
+          "name": "signature",
+          "type": "bytes"
+         },
+         {
+          "components": [
+           {
+            "internalType": "uint16",
+            "name": "index",
+            "type": "uint16"
+           },
+           {
+            "components": [
+             {
+              "internalType": "uint16",
+              "name": "index",
+              "type": "uint16"
+             },
+             {
+              "internalType": "bytes",
+              "name": "sig",
+              "type": "bytes"
+             }
+            ],
+            "internalType": "struct IUARegistry.InnerSig[]",
+            "name": "members",
+            "type": "tuple[]"
+           },
+           {
+            "internalType": "bytes",
+            "name": "sig",
+            "type": "bytes"
+           }
+          ],
+          "internalType": "struct IUARegistry.MemberSig[]",
+          "name": "members",
+          "type": "tuple[]"
+         }
+        ],
+        "internalType": "struct IUARegistry.UASig",
+        "name": "sig",
+        "type": "tuple"
+       }
+      ],
+      "internalType": "struct IUARegistry.UAPaymentKemAttr[]",
+      "name": "paymentKems",
+      "type": "tuple[]"
      }
     ],
     "internalType": "struct IUARegistry.UAAttrs",

@@ -1022,9 +1022,12 @@ export const REGISTER_CALLDATA_LIMIT = Math.floor(((1 << 24) - 15_000) / 64);
 const pad32 = (n) => Math.ceil(n / 32) * 32;
 const tailLen = (b) => 32 + pad32(bytes(b).length); // a `bytes` tail: length word + padded data
 const kemKeyLen = (k) => 96 + tailLen(k.mlkemEk);
-const attrsLen = (a) => 128 + tailLen(a.pqzKey) + kemKeyLen(a.kem);
 const innerSigsLen = (m) => 32 + m.reduce((n, x) => n + 32 + 64 + tailLen(x.sig), 0);
 const memberSigsLen = (m) => 32 + m.reduce((n, x) => n + 32 + 96 + innerSigsLen(x.members) + tailLen(x.sig), 0);
+const uaSigLen = (s) => 96 + tailLen(s.keyData) + tailLen(s.signature) + memberSigsLen(s.members);
+// ZAP-54 (Task 25c): `paymentKems` (`UAPaymentKemAttr[]`): per entry an offset, four heads, the kem and sig tails
+const paymentKemsLen = (es) => 32 + (es ?? []).reduce((n, e) => n + 32 + 128 + kemKeyLen(e.kem) + uaSigLen(e.sig), 0);
+const attrsLen = (a) => 160 + tailLen(a.pqzKey) + kemKeyLen(a.kem) + paymentKemsLen(a.paymentKems);
 const bytesArrLen = (xs) => 32 + xs.reduce((n, x) => n + 32 + tailLen(x), 0); // a `bytes[]` tail
 const muSig2Len = (k) => 64 + tailLen(k.aggKey) + bytesArrLen(k.memberKeys);
 const frostLen = (k) =>
@@ -1053,10 +1056,7 @@ export function registryCalldataLength(entry, a) {
       tailLen(a.pqzPop)
     );
   }
-  if (entry === "setKemKey")
-    return (
-      4 + 128 + kemKeyLen(a.kem) + 96 + tailLen(a.sig.keyData) + tailLen(a.sig.signature) + memberSigsLen(a.sig.members)
-    );
+  if (entry === "setKemKey") return 4 + 128 + kemKeyLen(a.kem) + uaSigLen(a.sig);
   throw new Error(`no calldata length for ${entry}`);
 }
 
@@ -1064,7 +1064,7 @@ export function registryCalldataLength(entry, a) {
  * The typed arguments of the registration (TS-D10 … TS-D13): `{ entry, args, kemFill }`, `args` the named JSON of
  * `register(kind, keyData, attrs, pop, pqzPop)`, `registerMsig(structure, attrs, pop, pqzPop)`, `registerWebAuthn(key, attrs,
  * pop, pqzPop)` (`webauthn-p256`) or `registerMuSig2` / `registerFrost(kind, key, attrs, pop, pqzPop)` (`typedKey`) with
- * `attrs = { pqzKey, pqzPopHash, kem: KemKey, kemPkHash }`. The KEM key is version 0 (owner 2026-10-31) in one of two forms:
+ * `attrs = { pqzKey, pqzPopHash, kem: KemKey, kemPkHash, paymentKems: [] }`. The KEM key is version 0 (owner 2026-10-31) in one of two forms:
  * the full key (`kem`, `kemPkHash` 0) or, only when the full call would not fit one transaction (`registryCalldataLength` over
  * `REGISTER_CALLDATA_LIMIT`; X0: PQZH n2560-kmax16384 with a PQZ key) or when `kemCommit: true`, the hash commit (`kem` =
  * `{scheme, '0x', 0}`, `kemPkHash = keccak256(kemPk)`); then `kemFill` is the second call, `setKemKey(ua, 0, kem, UASig())` (no
@@ -1082,6 +1082,7 @@ export function registrationArgs({ kind, keyData, pqzKey, pqzPopHash, pqzPop, ke
     pqzPopHash: hex(hasPqz || present(pqzPopHash) ? proofHashOf(pqzPop, pqzPopHash) : Z32),
     kem: kemKeyOf(kemPk),
     kemPkHash: ZW,
+    paymentKems: [], // ZAP-54 (Task 25c): the payment KEM entries at registration; none built here (their path is L3)
   };
   const msig = k === 0x0120;
   // every stored msig signature is minimal (owner 2026-10-31): the registry refuses any other set, so it is never built
@@ -1114,11 +1115,13 @@ export function registrationArgs({ kind, keyData, pqzKey, pqzPopHash, pqzPop, ke
 export function registrationBlob({ kind, keyData, pqzKey, pqzPopHash, pqzPop, kemPk, pop, kemCommit, inner } = {}) {
   const r = registrationArgs({ kind, keyData, pqzKey, pqzPopHash, pqzPop, kemPk, pop, kemCommit, inner });
   const ua = hex(uaOf(Number(kind), keyData));
+  // ZAP-54 (Task 25c): the blob (`v: 1`) omits `paymentKems`; a copier takes the entries from `paymentKemAt`
+  const { paymentKems: _, ...attrs } = r.args.attrs;
   return {
     v: 1,
     ua,
     kind: Number(kind),
-    args: { entry: r.entry, ...r.args },
+    args: { entry: r.entry, ...r.args, attrs },
     kem: r.kemFill ? { version: 0, kemPk: hex(bytes(kemPk)) } : null,
   };
 }

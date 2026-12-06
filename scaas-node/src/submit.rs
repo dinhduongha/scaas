@@ -6784,6 +6784,7 @@ pub(crate) mod tests {
             pqzPopHash: B256::repeat_byte(3),
             kem: kem(4),
             kemPkHash: B256::ZERO,
+            paymentKems: vec![],
         };
         let members = |n: u16| {
             (0..n)
@@ -6812,6 +6813,7 @@ pub(crate) mod tests {
                 x25519: B256::ZERO,
             },
             kemPkHash: B256::ZERO,
+            paymentKems: vec![],
         };
         vec![
             registerCall {
@@ -6945,13 +6947,15 @@ pub(crate) mod tests {
         use crate::abi::IUARegistry::*;
         assert_eq!(
             registerCall::SIGNATURE,
-            "register(uint16,bytes,(bytes,bytes32,(uint8,bytes,bytes32),bytes32),bytes,bytes)"
+            "register(uint16,bytes,(bytes,bytes32,(uint8,bytes,bytes32),bytes32,(uint8,uint64,(uint8,bytes,bytes32),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]))[]),bytes,bytes)"
         );
-        assert_eq!(registerCall::SELECTOR, [0x4e, 0x22, 0x9e, 0xfb]);
-        assert_eq!(registerMsigCall::SELECTOR, [0x61, 0x94, 0x71, 0x29]);
-        assert_eq!(registerWebAuthnCall::SELECTOR, [0xee, 0x03, 0xa1, 0xfe]);
-        assert_eq!(registerMuSig2Call::SELECTOR, [0xe1, 0xed, 0xdc, 0xdf]);
-        assert_eq!(registerFrostCall::SELECTOR, [0x7b, 0xd6, 0x34, 0x10]);
+        // ZAP-54 (`UAAttrs.paymentKems` appended): 0x4e229efb -> 0xb0f5a5a1, 0x61947129 -> 0x0d379d6f, 0xee03a1fe -> 0x4fabfcbe,
+        // 0xe1eddcdf -> 0x0839f58c, 0x7bd63410 -> 0x58c49db0
+        assert_eq!(registerCall::SELECTOR, [0xb0, 0xf5, 0xa5, 0xa1]);
+        assert_eq!(registerMsigCall::SELECTOR, [0x0d, 0x37, 0x9d, 0x6f]);
+        assert_eq!(registerWebAuthnCall::SELECTOR, [0x4f, 0xab, 0xfc, 0xbe]);
+        assert_eq!(registerMuSig2Call::SELECTOR, [0x08, 0x39, 0xf5, 0x8c]);
+        assert_eq!(registerFrostCall::SELECTOR, [0x58, 0xc4, 0x9d, 0xb0]);
         assert_eq!(setKemKeyCall::SELECTOR, [0x6a, 0x33, 0x18, 0xf9]);
         // group 3g (KV-1): the versioned entries, the contract's pins (test_ua_portable_writeSelectorsPinned): 0x7fac161a -> 0x9f7be2a3,
         // 0x0052c1b5 -> 0xbd97b6a1
@@ -7376,6 +7380,10 @@ pub(crate) mod tests {
                     x25519: b32(&k["x25519"]),
                 },
                 kemPkHash: b32(&t["kemPkHash"]),
+                paymentKems: {
+                    assert_eq!(t["paymentKems"], json!([]), "the row's paymentKems");
+                    vec![]
+                },
             },
             pop: hx(&a["pop"]),
             pqzPop: hx(&a["pqzPop"]),

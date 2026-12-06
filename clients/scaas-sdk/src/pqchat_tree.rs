@@ -168,6 +168,8 @@ impl TreeReader for Snap<'_> {
                         pk => KemKey::from_kem_pk(&pk).ok()?,
                     },
                     kem_pk_hash: h32(&x.kem_pk_hash).ok()?,
+                    // `registrationOf` answers it empty always (ZAP-54)
+                    payment_kems: vec![],
                 },
                 unhex(&x.pop).ok()?,
             )),
@@ -290,7 +292,11 @@ fn sig_of(s: &UASig) -> AppUaSig {
 
 alloy::sol! {
     struct TreeKemKey { uint8 scheme; bytes mlkemEk; bytes32 x25519; }
-    struct TreeUAAttrs { bytes pqzKey; bytes32 pqzPopHash; TreeKemKey kem; bytes32 kemPkHash; }
+    struct TreeInnerSig { uint16 index; bytes sig; }
+    struct TreeMemberSig { uint16 index; TreeInnerSig[] members; bytes sig; }
+    struct TreeUASig { bytes keyData; bytes signature; TreeMemberSig[] members; }
+    struct TreeUAPaymentKemAttr { uint8 family; uint64 version; TreeKemKey kem; TreeUASig sig; }
+    struct TreeUAAttrs { bytes pqzKey; bytes32 pqzPopHash; TreeKemKey kem; bytes32 kemPkHash; TreeUAPaymentKemAttr[] paymentKems; }
     function registrationOf(bytes32 ua) external view returns (uint16 kind, bytes keyData, TreeUAAttrs attrs, bytes pop, bytes pqzPop);
     function kemKeyAt(bytes32 ua, uint64 version) external view returns (TreeKemKey kem, bytes sig);
     function msigStateOf(bytes32 ua) external view returns (uint64 version, uint256 enabled, uint256 accepted);

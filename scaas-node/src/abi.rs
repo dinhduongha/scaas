@@ -361,7 +361,8 @@ sol! {
     #[derive(Debug)]
     interface IUARegistry {
         struct KemKey { uint8 scheme; bytes mlkemEk; bytes32 x25519; }
-        struct UAAttrs { bytes pqzKey; bytes32 pqzPopHash; KemKey kem; bytes32 kemPkHash; }
+        struct UAPaymentKemAttr { uint8 family; uint64 version; KemKey kem; UASig sig; }
+        struct UAAttrs { bytes pqzKey; bytes32 pqzPopHash; KemKey kem; bytes32 kemPkHash; UAPaymentKemAttr[] paymentKems; }
         struct MsigMember { uint16 kind; bytes32 id; uint16 weight; }
         struct MsigStructure { uint16 threshold; MsigMember[] members; }
         struct WebAuthnKey { bytes32 x; bytes32 y; bytes32 rpIdHash; }

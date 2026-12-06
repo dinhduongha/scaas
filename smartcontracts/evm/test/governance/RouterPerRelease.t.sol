@@ -1002,7 +1002,10 @@ contract RouterG1Test is RegistryLineFixture {
         // CI run 47627942254): 123,878 -> 123,856; the later rows, hidden behind the first failing row (CI run 47633975563 at
         // every set, measured at 44737f7ad with -vv): gen2 env pq 138,915 -> 138,849 (three face calls), gen1 env pq
         // 122,464 -> 122,442, no factory pq 121,982 -> 121,960, router on gen2 pq65 123,069 -> 123,047; the eoa rows unchanged
-        uint256[7] memory pin = [uint256(123_856), 138_849, 122_442, 105_581, 121_960, 105_581, 123_047];
+        // ZAP-54 Task 25c (the six registration selectors move the face's dispatch back, +22 a registry call): 123,856 ->
+        // 123,878, 138,849 -> 138,917 (the gen 1 record read back through AuxLib, +2), 122,442 -> 122,464,
+        // 121,960 -> 121,982, 123,047 -> 123,069
+        uint256[7] memory pin = [uint256(123_878), 138_917, 122_464, 105_581, 121_982, 105_581, 123_069];
         for (uint256 i; i < 7; ++i) {
             emit log_named_uint(n[i], g[i]);
         }
@@ -1409,7 +1412,8 @@ contract RouterG1Test is RegistryLineFixture {
         // ZAP-54 Task 25b (the registry face's dispatch, -22 on the keyed gen 2 pq65 row, CI run 47627942254): 94,377 -> 94,355;
         // the later rows (CI run 47633975563, measured at 44737f7ad with -vv): own gen1 env pq 92,490 -> 92,468,
         // mtxCancelNonce pq 88,923 -> 88,901; own native unchanged
-        uint256[4] memory pin = [uint256(94_355), 92_468, 75_607, 88_901];
+        // ZAP-54 Task 25c (the face's dispatch back, +22 a registry call): 94,355 -> 94,377, 92,468 -> 92,490, 88,901 -> 88,923
+        uint256[4] memory pin = [uint256(94_377), 92_490, 75_607, 88_923];
         for (uint256 i; i < 4; ++i) {
             emit log_named_uint(n[i], g[i]);
         }

@@ -759,6 +759,8 @@ pub fn register_pop(data: &[u8]) -> Result<(), String> {
             x25519: c.attrs.kem.x25519.0,
         },
         kem_pk_hash: c.attrs.kemPkHash.0,
+        // ZAP-54: the payment KEM entries are outside the PoP (their own signatures, checked by the registry): not read here
+        ..Default::default()
     };
     scaas_ua::ua_portable::check_registration(c.kind, &c.keyData, &a, &c.pop, &c.pqzPop, &|_| None)
         .map_err(|e| e.code().to_string())
@@ -6934,6 +6936,7 @@ address),uint8,uint256,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes32,
             pqzPopHash: B256::ZERO,
             kem: kem(),
             kemPkHash: B256::ZERO,
+            paymentKems: vec![],
         };
         let register = R::registerCall {
             kind: 0x0131,
@@ -6998,6 +7001,7 @@ address),uint8,uint256,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes32,
             pqzPopHash: B256::ZERO,
             kem: kem(),
             kemPkHash: B256::ZERO,
+            paymentKems: vec![],
         };
         let msig = R::registerMsigCall {
             structure: R::MsigStructure {

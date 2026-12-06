@@ -838,24 +838,20 @@ Map<String, Object?> setPqzKeyArgs(Uint8List ua, Uint8List pqzKey, Uint8List pqz
 int _tail(Object? h) => 32 + ((h as String).length + 61) ~/ 64 * 32; // a `bytes` tail: length word + padded data
 int _bytesArr(Object? xs) => (xs as List).fold(32, (n, x) => n + 32 + _tail(x));
 int _kemLen(Object? k) => 96 + _tail((k as Map)['mlkemEk']);
-int _attrsLen(Object? a) => 128 + _tail((a as Map)['pqzKey']) + _kemLen(a['kem']);
 int _innerSigsLen(Object? ms) => (ms as List).fold(32, (n, m) => n + 32 + 64 + _tail(m['sig']));
 int _memberSigsLen(Object? ms) =>
     (ms as List).fold(32, (n, m) => n + 32 + 96 + _innerSigsLen(m['members']) + _tail(m['sig']));
+int _uaSigLen(Object? s) => 96 + _tail((s as Map)['keyData']) + _tail(s['signature']) + _memberSigsLen(s['members']);
+// ZAP-54 (Task 25c): `paymentKems`, a `UAPaymentKemAttr[]` tail: per entry its offset, (family, version, kem, sig) heads,
+// both tails
+int _paymentKemsLen(Object? es) =>
+    ((es as List?) ?? const []).fold(32, (n, e) => n + 32 + 128 + _kemLen(e['kem']) + _uaSigLen(e['sig']));
+int _attrsLen(Object? a) => 160 + _tail((a as Map)['pqzKey']) + _kemLen(a['kem']) + _paymentKemsLen(a['paymentKems']);
 
 /// The ABI calldata length (selector included) of a `register` / `registerMsig` / `registerWebAuthn` / `registerMuSig2` /
 /// `registerFrost` / `setKemKey` call from its named arguments, as clientkeys `registryCalldataLength`.
 int registryCalldataLength(String entry, Map<String, Object?> a) {
-  if (entry == 'setKemKey') {
-    final s = a['sig'] as Map;
-    return 4 +
-        128 +
-        _kemLen(a['kem']) +
-        96 +
-        _tail(s['keyData']) +
-        _tail(s['signature']) +
-        _memberSigsLen(s['members']);
-  }
+  if (entry == 'setKemKey') return 4 + 128 + _kemLen(a['kem']) + _uaSigLen(a['sig']);
   if (entry == 'registerMsig') {
     return 4 +
         128 +
@@ -887,10 +883,11 @@ int registryCalldataLength(String entry, Map<String, Object?> a) {
 /// The registry call of a registration (TS-D10 … TS-D13), as clientkeys `registrationArgs`: `(args, kemFill)`, `args` the named
 /// arguments with `entry` — `register(kind, keyData, attrs, pop, pqzPop)`, `registerMsig(structure, attrs, pop, pqzPop)`,
 /// `registerWebAuthn(key, attrs, pop, pqzPop)` or `registerMuSig2` / `registerFrost(kind, key, attrs, pop, pqzPop)` — with
-/// `attrs = {pqzKey, pqzPopHash, kem: KemKey, kemPkHash}`. The KEM key is version 0 (owner 2026-10-31): in full, or, only when the
-/// full call is over [registerCalldataLimit] (X0: PQZH n2560-kmax16384 with a PQZ key) or [kemCommit] is true, the hash commit
-/// (`kem = {scheme, 0x, 0}`, `kemPkHash = keccak256(kemPk)`) plus `kemFill = setKemKey(ua, 0, kem, UASig())`, open to anyone (the
-/// pop signed the same record). [kemCommit] false forces the full key. [pop]: the signer's signature; [members]: an msig's.
+/// `attrs = {pqzKey, pqzPopHash, kem: KemKey, kemPkHash, paymentKems}`. The KEM key is version 0 (owner 2026-10-31): in full,
+/// or, only when the full call is over [registerCalldataLimit] (X0: PQZH n2560-kmax16384 with a PQZ key) or [kemCommit] is true,
+/// the hash commit (`kem = {scheme, 0x, 0}`, `kemPkHash = keccak256(kemPk)`) plus `kemFill = setKemKey(ua, 0, kem, UASig())`,
+/// open to anyone (the pop signed the same record). [kemCommit] false forces the full key. [pop]: the signer's signature;
+/// [members]: an msig's.
 (Map<String, Object?>, Map<String, Object?>?) registrationArgs(
   int kind,
   Object? keyData, {
@@ -913,6 +910,8 @@ int registryCalldataLength(String entry, Map<String, Object?> a) {
     'pqzPopHash': _hexOf(popHash),
     'kem': kemKeyOf(kemPk),
     'kemPkHash': _zeroWord,
+    // ZAP-54 (Task 25c): the payment KEM entries at registration; none built here (their path is L3)
+    'paymentKems': <Object?>[],
   };
   final tail = <String, Object?>{'attrs': attrs, 'pqzPop': _hexOf(pqzPop)};
   final key = typedKey(kind, d);

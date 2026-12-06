@@ -1379,7 +1379,11 @@ fn member_sigs_json(m: &[MemberSig]) -> Value {
     Value::Array(m.iter().map(|s| serde_json::json!({ "index": s.index, "members": inner(&s.members), "sig": hx(&s.sig) })).collect())
 }
 fn attrs_json(a: &UAAttrs) -> Value {
-    serde_json::json!({ "pqzKey": hx(&a.pqz_key), "pqzPopHash": hx(&a.pqz_pop_hash), "kem": kem_json(&a.kem), "kemPkHash": hx(&a.kem_pk_hash) })
+    assert!(
+        a.payment_kems.is_empty(),
+        "a registration builds no payment KEM entry"
+    );
+    serde_json::json!({ "pqzKey": hx(&a.pqz_key), "pqzPopHash": hx(&a.pqz_pop_hash), "kem": kem_json(&a.kem), "kemPkHash": hx(&a.kem_pk_hash), "paymentKems": [] })
 }
 fn args_json(r: &RegisterArgs) -> Value {
     match r {
@@ -1613,9 +1617,9 @@ fn registration_hash_commit_when_over_limit() {
         ..x.clone()
     })
     .unwrap();
-    assert_eq!(full.args.calldata_len(), 262_116);
+    assert_eq!(full.args.calldata_len(), 262_180);
     let auto = registration_args(&x).unwrap();
-    assert_eq!(auto.args.calldata_len(), 260_548);
+    assert_eq!(auto.args.calldata_len(), 260_612);
     let fill = auto.kem_fill.expect("over the limit: the hash commit");
     assert_eq!(fill.calldata_len(), 2020);
     assert_eq!(fill.kem.kem_pk(), kem_pk);
@@ -1698,9 +1702,9 @@ fn registration_args_typed_keys() {
     for v in arr(&k, "valid") {
         let kind = num(&v["kind"]) as u16;
         let (entry, len) = match kind {
-            0x0100 => ("registerWebAuthn", 580),
-            0x0110 | 0x0112 => ("registerMuSig2", 1124),
-            0x0111 | 0x0113 => ("registerFrost", 2308),
+            0x0100 => ("registerWebAuthn", 644),
+            0x0110 | 0x0112 => ("registerMuSig2", 1188),
+            0x0111 | 0x0113 => ("registerFrost", 2372),
             _ => continue,
         };
         let d = bytes(&v["keyData"]);
@@ -1777,6 +1781,7 @@ fn attrs_of(r: &Value) -> UAAttrs {
         pqz_pop_hash: b32(&a["pqzPopHash"]),
         kem: kem_fields(&bytes(&a["kemPk"])),
         kem_pk_hash: [0; 32],
+        payment_kems: vec![],
     }
 }
 /// The registered keys: what a node reads from the registry.

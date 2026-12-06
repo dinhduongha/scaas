@@ -13,8 +13,10 @@ public static partial class UA
 
     /// <summary><c>kemPk = Scheme ‖ MlkemEk ‖ X25519</c> (TS-D11); the empty key is scheme 0, no ek, x25519 0.</summary>
     public sealed record KemKey(byte Scheme, byte[] MlkemEk, byte[] X25519);
-    /// <summary>The registration's attributes: <c>KemPkHash</c> non-zero is the KEM hash commit (<c>Kem</c> = the scheme only).</summary>
-    public sealed record UAAttrs(byte[] PqzKey, byte[] PqzPopHash, KemKey Kem, byte[] KemPkHash);
+    /// <summary>The registration's attributes: <c>KemPkHash</c> non-zero is the KEM hash commit (<c>Kem</c> = the scheme only).
+    /// <c>PaymentKems</c> (ZAP-54, Task 25c): the payment KEM entries at registration; RegistrationArgs builds none (L3).</summary>
+    public sealed record UAAttrs(
+        byte[] PqzKey, byte[] PqzPopHash, KemKey Kem, byte[] KemPkHash, UAPaymentKemAttr[] PaymentKems);
     public sealed record MsigMember(ushort Kind, byte[] Id, ushort Weight);
     /// <summary>CTR-UA-09 key data, typed (TS-D10).</summary>
     public sealed record MsigStructure(ushort Threshold, MsigMember[] Members);
@@ -40,10 +42,14 @@ public static partial class UA
         public MemberSig[] Members { get; } = members ?? [];
     }
 
+    /// <summary>One payment KEM entry of <see cref="UAAttrs"/> (ZAP-54): a family's KEM key at a version, signed by the
+    /// subject.</summary>
+    public sealed record UAPaymentKemAttr(byte Family, ulong Version, KemKey Kem, UASig Sig);
+
     public sealed record SetKemKeyArgs(byte[] UA, ulong Version, KemKey Kem, UASig Sig)
     {
         /// <summary>The ABI calldata length of setKemKey (selector included).</summary>
-        public int CalldataLength() => 4 + 128 + KemLen(Kem) + 96 + TailLen(Sig.KeyData) + TailLen(Sig.Signature) + MemberSigsLen(Sig.Members);
+        public int CalldataLength() => 4 + 128 + KemLen(Kem) + UASigLen(Sig);
     }
 
     public sealed record SetPqzKeyArgs(byte[] UA, byte[] PqzKey, byte[] PqzPopHash, UASig Sig);
@@ -75,7 +81,11 @@ public static partial class UA
     static int TailLen(byte[] b) => 32 + (b.Length + 31) / 32 * 32; // a `bytes` tail: length word + padded data
     static int BytesArrLen(byte[][] xs) => 32 + xs.Sum(x => 32 + TailLen(x));
     static int KemLen(KemKey k) => 96 + TailLen(k.MlkemEk);
-    static int AttrsLen(UAAttrs a) => 128 + TailLen(a.PqzKey) + KemLen(a.Kem);
+    // ZAP-54 (Task 25c): `paymentKems`, a `UAPaymentKemAttr[]` tail: per entry its offset, (family, version, kem, sig)
+    // heads, both tails
+    static int AttrsLen(UAAttrs a) => 160 + TailLen(a.PqzKey) + KemLen(a.Kem)
+        + 32 + a.PaymentKems.Sum(e => 32 + 128 + KemLen(e.Kem) + UASigLen(e.Sig));
+    static int UASigLen(UASig s) => 96 + TailLen(s.KeyData) + TailLen(s.Signature) + MemberSigsLen(s.Members);
     static int MemberSigsLen(MemberSig[] ms) => 32 + ms.Sum(m => 32 + 96 + 32 + m.Members.Sum(x => 32 + 64 + TailLen(x.Sig)) + TailLen(m.Sig));
 
     sealed class HexConverter : JsonConverter<byte[]>
@@ -216,7 +226,7 @@ public static partial class UA
         byte[] Or(byte[]? b) => b ?? [];
         if (kemPk is { Length: > 0 } && !IsKemHolder(kind)) throw new UAException("UAKemHolder", $"0x{kind:x4} may not hold a KEM key");
         var popHash = pqzKey is { Length: > 0 } || pqzPopHash is { Length: > 0 } ? ProofHashOf(pqzPop, pqzPopHash) : new byte[32];
-        var attrs = new UAAttrs(Or(pqzKey), popHash, KemKeyOf(kemPk), new byte[32]);
+        var attrs = new UAAttrs(Or(pqzKey), popHash, KemKeyOf(kemPk), new byte[32], []);
         var key = TypedKey(kind, keyData);
         var (entry, withKind) = kind switch
         {

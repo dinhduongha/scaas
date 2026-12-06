@@ -8069,6 +8069,15 @@ Change (2026-11-26, A-1 of the Fable fix check; controller call under the 2026-1
 Change (2026-11-26, R-4 of the Fable fix check; owner: yes; status: BUILT, the form unchanged, UNAUDITED): **the version tag stays where controller call (1) put it**: inside `UASig.signature` of the signing `msig` and `MemberSig.sig` of an `msig` member slot, and as the trailing 8 bytes of a stored `msig` signature (call (3), (7)), because it is part of the signature object, the one crypto object that stays `bytes` under "Explicit parameters" (AGENTS.md); no separate typed field.
 **Source.** Owner, 2026-11-26: R-4, which needed the owner's decision: as proposed, on the controller's proposal (R-4 of the Fable fix check).
 
+### CTR-UA-75 — Payment KEM records, published payment requests and the entries at registration
+- old: — · status: current · owner: yes · date: 2026-12-02 · normative: contracts/accounts.md#CTR-UA-75 · superseded-by: —
+
+**Rule.** (Summary; normative [accounts.md](contracts/accounts.md#CTR-UA-75).) The pool payment key space of the anonymity designs, the rule stated in the Zether design's ZAP-54 and taken by the PQZ design's PQP-80 with family 2, moved to the component doc when built: `setPaymentKemKey` and its views (families 1 and 2), `setPaymentRequest` and its views, and `UAAttrs.paymentKems` checked and stored as `setPaymentKemKey` after the record is stored, outside the PoP, at most one per family, any refusal reverting the registration; `registrationOf` and `UARegistered` carry the list empty; the six registration selectors and `UARegistered`'s topic 0 moved. Controller call (owner: no; the owner may override): readers decode `registrationOf` with the list as an empty `bytes32[]` (`IUARegistrationRead`, the same ABI words), since solc's legacy memory decoder of the full list is stack-too-deep (plan 2026-12-05-pqz-anonymity-l2 Task 25c).
+**Status.** BUILT on EVM (plan 2026-12-05-pqz-anonymity-l2 Tasks 25a, 25b, 25c, branch `pool-shared`), UNAUDITED. The seed path, the payer by UA, the wallet's default and the auto-split: L3 and L4.
+**Why.** The pools need a payment key per UA and family that is not the chat key (owner 2026-11-30), and private receiving by default needs it at registration (owner 2026-12-02).
+**Cost if wrong.** Registry bytes (`UARegistry` 34,346 B, `UARegistryRegLib` 34,503 B, `UARegistryAuxLib` 35,303 B after Task 25c) and 64 calldata bytes on every registration.
+**Source.** Owner, 2026-11-30 (the payment KEM key, both pools) and 2026-12-02 (published payment requests; the entries at registration); ZAP-54.
+
 ### CTR-UA-29 — The registry keeps an on-chain list of the UAs of each kind
 - old: — · status: current · owner: yes · date: 2026-10-17 · normative: contracts/accounts.md#CTR-UA-29 · superseded-by: —
 

@@ -1229,7 +1229,7 @@ fn registry_rows_equal_the_node() {
         let r = registry_rows().into_iter().find(|r| r.entry == e).unwrap();
         hex::encode(&scaas_ua::keccak256(r.signature.as_bytes())[..4])
     };
-    assert_eq!(sel("registerWebAuthn"), "ee03a1fe");
+    assert_eq!(sel("registerWebAuthn"), "4fabfcbe");
     assert_eq!(sel("setKemKey"), "6a3318f9");
     assert_eq!(sel("storePqzPop"), "9f7be2a3");
 }
@@ -1275,4 +1275,69 @@ fn registry_calls_of_portable_rows() {
     assert_eq!(registry_call("register", &extra), Err(Error::Argument));
     assert_eq!(registry_call("registerMsig", a), Err(Error::Argument));
     assert!(registry_call("register", a).is_ok(), "the control");
+}
+
+/// ZAP-54: a `paymentKems` entry (clients build none yet) encodes as the registry's `UAPaymentKemAttr[]`, and
+/// `RegisterArgs::calldata_len` counts it (an msig member signature with an inner one included).
+#[test]
+fn registry_call_counts_payment_kems() {
+    use scaas_ua::ua_portable::{
+        registration_args, InnerSig, KemKey, MemberSig, RegisterArgs, RegistrationInput,
+        UAPaymentKemAttr, UASig,
+    };
+    use scaas_ua::wallet::entries::registry_call;
+    let v = load("smartcontracts/vectors/ua/portable.json");
+    let r = &v["registrations"][1];
+    let mut a = r["args"].clone();
+    assert_eq!(a["entry"], "register");
+    let mut reg = registration_args(&RegistrationInput {
+        kind: r["kind"].as_u64().unwrap() as u16,
+        key_data: bytes(&r["keyData"]),
+        pqz_key: bytes(&r["attrs"]["pqzKey"]),
+        pqz_pop: bytes(&a["pqzPop"]),
+        kem_pk: bytes(&r["attrs"]["kemPk"]),
+        pop: bytes(&a["pop"]),
+        kem_commit: Some(false),
+        ..Default::default()
+    })
+    .unwrap()
+    .args;
+    let empty = reg.calldata_len();
+    assert_eq!(
+        registry_call("register", &a).unwrap().len(),
+        empty,
+        "the control"
+    );
+    let mut kem_pk = vec![0x5a; 1601];
+    kem_pk[0] = 1;
+    let entry = UAPaymentKemAttr {
+        family: 2,
+        version: 7,
+        kem: KemKey::from_kem_pk(&kem_pk).unwrap(),
+        sig: UASig {
+            key_data: vec![1; 33],
+            signature: vec![2; 65],
+            members: vec![MemberSig {
+                index: 1,
+                members: vec![InnerSig {
+                    index: 0,
+                    sig: vec![3; 64],
+                }],
+                sig: vec![4; 5],
+            }],
+        },
+    };
+    let RegisterArgs::Register { attrs, .. } = &mut reg else {
+        panic!("register")
+    };
+    attrs.payment_kems = vec![entry.clone(), entry];
+    let hx = |b: &[u8]| format!("0x{}", hex::encode(b));
+    let kem = json!({"scheme": 1, "mlkemEk": hx(&kem_pk[1..1569]), "x25519": hx(&kem_pk[1569..])});
+    let sig = json!({"keyData": hx(&[1; 33]), "signature": hx(&[2; 65]),
+        "members": [{"index": 1, "members": [{"index": 0, "sig": hx(&[3; 64])}], "sig": hx(&[4; 5])}]});
+    let one = json!({"family": 2, "version": 7, "kem": kem, "sig": sig});
+    a["attrs"]["paymentKems"] = json!([one.clone(), one]);
+    let cd = registry_call("register", &a).unwrap();
+    assert_eq!(cd.len(), reg.calldata_len());
+    assert!(cd.len() > empty + 2 * 1601, "two entries counted");
 }
