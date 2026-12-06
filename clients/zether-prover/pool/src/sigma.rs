@@ -72,6 +72,14 @@ pub enum SigmaError {
     KeyMismatch,
 }
 
+/// A point the call encrypts to or links with: on the curve, in the subgroup, not `O` (review Z-3: with an identity
+/// key the amount or the label is left under `G` alone).
+fn key_ok(p: &G1Affine, name: &'static str) -> Result<(), SigmaError> {
+    (!p.is_zero() && p.is_on_curve() && p.is_in_correct_subgroup_assuming_on_curve())
+        .then_some(())
+        .ok_or(SigmaError::Input(name))
+}
+
 /// The key `id` names was made for `circuitId` `want` (review Z-1).
 fn key_is(id: Option<u8>, want: u8) -> Result<(), SigmaError> {
     (id == Some(want))
@@ -545,6 +553,9 @@ fn deposit_call(
     forge: Forge,
 ) -> Result<(DepositProof, Trace), SigmaError> {
     key_is(pk.vk.circuit_id(), 18)?;
+    key_ok(&st.h_pool, "H_pool: O or off the subgroup")?;
+    key_ok(&st.c_out, "C_out: O or off the subgroup")?;
+    key_ok(&st.d_out, "D_out: O or off the subgroup")?;
     let (mut plonk_rng, mut rng) = rngs(seed)?;
     let mut tr = Trace::default();
     let b = match pk.vk.cp_bases[..] {
@@ -1024,6 +1035,12 @@ fn withdraw_call(
         None if var.link || copy => return Err(SigmaError::Input("no auditor key")),
         None => G1Affine::zero(),
     };
+    if var.hidden {
+        key_ok(&st.y_rcpt, "Y_rcpt: O or off the subgroup")?;
+    }
+    if var.link || copy {
+        key_ok(&ya, "Y_a: O or off the subgroup")?;
+    }
     let honest = publics(var, st, &wit)?;
     let (g, w, o) = (gen(), Fr::from(wit.w), G1Affine::zero());
 

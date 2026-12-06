@@ -1127,3 +1127,97 @@ fn plain_withdraw_by_the_entry() {
         }
     }
 }
+
+/// Review Z-3 (Codex A-1, C-5; Fable A-3): an encryption key the call uses must be a non-identity point of the
+/// subgroup, refused before any output (with `Y_rcpt = O` the credit is `cW = w·G`; with `Y_a = O` the link is
+/// `cA = label·G`): the recipient key of a hidden withdraw, the auditor key of a copy or a link, the deposit's `H_pool`,
+/// `C_out`, `D_out`; the honest calls accepted.
+#[test]
+fn identity_keys_refused() {
+    let o = G1Affine::zero();
+    let off = {
+        let b = zether_pool::forged::points(&y_rcpt()).off_subgroup;
+        use ark_bls12_381::Fq;
+        G1Affine::new_unchecked(
+            Fq::from_be_bytes_mod_order(&b[16..64]),
+            Fq::from_be_bytes_mod_order(&b[80..128]),
+        )
+    };
+    assert!(off.is_on_curve() && !off.is_in_correct_subgroup_assuming_on_curve());
+    let bad = |id: u8, s: WithdrawStmt| {
+        prove_withdraw_traced(
+            &keys(id).0,
+            var(id),
+            &s,
+            note(label0(), W),
+            Some([14; 32]),
+            Forge::default(),
+        )
+        .map(|_| ())
+    };
+    assert_eq!(
+        bad(9, wstmt(92)),
+        Ok(()),
+        "the honest hidden linked withdraw"
+    );
+    for (name, id, s) in [
+        (
+            "Y_rcpt = O",
+            8,
+            WithdrawStmt {
+                y_rcpt: o,
+                ..wstmt(92)
+            },
+        ),
+        (
+            "Y_rcpt off the subgroup",
+            8,
+            WithdrawStmt {
+                y_rcpt: off,
+                ..wstmt(92)
+            },
+        ),
+        (
+            "Y_a = O (the credit's copy)",
+            8,
+            WithdrawStmt {
+                y_a: Some(o),
+                ..wstmt(92)
+            },
+        ),
+        (
+            "Y_a = O (the link)",
+            1,
+            WithdrawStmt {
+                y_a: Some(o),
+                ..wstmt(92)
+            },
+        ),
+    ] {
+        assert!(
+            matches!(bad(id, s), Err(SigmaError::Input(_))),
+            "{name} accepted"
+        );
+    }
+    let st = dstmt(D, V);
+    for (name, s) in [
+        ("H_pool = O", DepositStmt { h_pool: o, ..st }),
+        ("C_out = O", DepositStmt { c_out: o, ..st }),
+        ("D_out = O", DepositStmt { d_out: o, ..st }),
+    ] {
+        assert!(
+            matches!(
+                prove_deposit_traced(
+                    &keys(18).0,
+                    &s,
+                    dwit(V),
+                    f(X_S),
+                    Some([15; 32]),
+                    Forge::default()
+                ),
+                Err(SigmaError::Input(_))
+            ),
+            "{name} accepted"
+        );
+    }
+}

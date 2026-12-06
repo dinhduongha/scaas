@@ -852,7 +852,14 @@ TASKS["R1"] = [
     ("z6-sink-unchecked",
      [(f"{ZP}/src/zether.rs", "        if self.pool\n            && encode_point::<C>(&self.legs[0].y_t)\n",
        "        if false\n            && encode_point::<C>(&self.legs[0].y_t)\n")],
-     f"{R_ZP} pool_sink_is_the_tokens", "another token's sink accepted"),    # Z-2: no bare PLONK verifier in a product build (the doc test plonk_verify_not_public, without test-hooks)
+     f"{R_ZP} pool_sink_is_the_tokens", "another token's sink accepted"),    # Z-3: the call's keys are non-identity subgroup points
+    r1("z3-rcpt-unchecked", [(SIG, "        key_ok(&st.y_rcpt, ", "        let _ = (&st.y_rcpt, ")],
+       "sigma", "identity_keys_refused", "Y_rcpt = O accepted"),
+    r1("z3-ya-unchecked", [(SIG, "        key_ok(&ya, ", "        let _ = (&ya, ")],
+       "sigma", "identity_keys_refused", "Y_a = O (the credit's copy) accepted"),
+    r1("z3-hpool-unchecked", [(SIG, "    key_ok(&st.h_pool, ", "    let _ = (&st.h_pool, ")],
+       "sigma", "identity_keys_refused", "H_pool = O accepted"),
+    # Z-2: no bare PLONK verifier in a product build (the doc test plonk_verify_not_public, without test-hooks)
     ("z2-verify-public",
      [(PM, "#[cfg(feature = \"test-hooks\")]\npub fn verify(", "pub fn verify(")],
      R_POOL.replace(" --features test-hooks", "") + " --doc", "Test compiled successfully, but it's marked `compile_fail`"),
