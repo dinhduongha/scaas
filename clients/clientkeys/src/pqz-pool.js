@@ -197,9 +197,18 @@ export function checkHashRows(kat) {
   };
   kat.tree.roots.forEach((want, k) => eq(root(kat.tree.leaves.slice(0, k)), want) || bad.push(`tree root ${k}`));
   eq(z[kat.tree.depth], kat.tree.emptyRoot) || bad.push("empty root");
-  const last = kat.index.last;
-  const lr = last.frontier.reduce((cur, f) => h.compress(f, cur), last.leaf);
-  eq(lr, last.root) || bad.push("last index row");
+  // PQP-7 (L0 review V-13): the last index 2^32 - 1 with a full frontier; the first invalid 2^32, TreeFull
+  const { last, firstInvalid: inv } = kat.index;
+  const lastOk =
+    last.idx === 2 ** DEPTH - 1 &&
+    last.frontier.length === DEPTH &&
+    eq(
+      last.frontier.reduce((cur, f) => h.compress(f, cur), last.leaf),
+      last.root,
+    );
+  lastOk || bad.push("last index row");
+  (inv?.idx === 2 ** DEPTH && inv.error === "TreeFull" && Object.keys(inv).length === 2) ||
+    bad.push("first invalid index row");
   return bad;
 }
 

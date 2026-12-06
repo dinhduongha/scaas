@@ -117,6 +117,13 @@ test("a hash row file's modulus, tree depth and expand count are bounded", () =>
   for (const q of ["0", "-7", "1", String(2n ** 64n)])
     assert.throws(() => poolHash({ ...j, q }), RangeError, `q = ${q}`);
   assert.throws(() => checkHashRows({ ...j, tree: { ...j.tree, depth: 33 } }), RangeError, "depth 33");
+  // L0 review V-13 (PQP-7): the index rows' bounds, one field at a time
+  const ix = (x) => checkHashRows({ ...j, index: { ...j.index, ...x } });
+  const last = j.index.last;
+  assert.deepEqual(ix({ last: { ...last, idx: 0 } }), ["last index row"], "last idx 0");
+  assert.deepEqual(ix({ last: { ...last, frontier: last.frontier.slice(1) } }), ["last index row"], "frontier 31");
+  assert.deepEqual(ix({ firstInvalid: { idx: 0, error: "TreeFull" } }), ["first invalid index row"], "firstInvalid 0");
+  assert.deepEqual(ix({ firstInvalid: { idx: 2 ** 32, error: "Full" } }), ["first invalid index row"], "error");
   const seed = new Uint8Array(32);
   assert.equal(expand(seed, 6, 61275424977257n).length, 6, "the positive control");
   for (const q of [0n, 1n, -3n]) assert.throws(() => expand(seed, 1, q), RangeError, `expand q = ${q}`);
