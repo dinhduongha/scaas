@@ -56,6 +56,8 @@ fi
 run ./ref.sh
 # the set's corpus (the calib target copies bin/corpus.jsonl: the default set's only)
 if [ "$SET" = n2304-kmax4096 ]; then run python3 -I corpus.py bin/corpus.jsonl; else run python3 -I corpus.py bin/corpus-$SET.jsonl; fi
+# the calib target's pool corpus (L1 plan Task 29; the default set's, as the corpus)
+if [ "${CALIB:-0}" = 1 ]; then run python3 -I corpus.py --pool bin/corpus-pool.jsonl; fi
 export DOCKER_BUILDKIT=1
 B="docker build -f Dockerfile --progress plain --resource memory=4g --build-arg PQZ_SET=$SET" # BuildKit runs outside scripts/capped: cap it (oomd)
 rm -rf bin/ffi-out

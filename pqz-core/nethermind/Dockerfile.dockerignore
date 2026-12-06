@@ -18,6 +18,9 @@
 !pqz-core/nethermind/Calibrate
 !pqz-core/nethermind/NOTICE-pqz.txt
 !pqz-core/nethermind/bin/corpus.jsonl
+# the calibration's pool rows (L1 plan Task 29): the pool corpus and the ceilings
+!pqz-core/nethermind/bin/corpus-pool.jsonl
+!pqz-core/nethermind/pool-ceilings.json
 !smartcontracts/vectors/pqz/proof_pqzl.json
 !smartcontracts/vectors/pqz/proof_pqzh.json
 !smartcontracts/vectors/pqz/*/proof_pqzl.json

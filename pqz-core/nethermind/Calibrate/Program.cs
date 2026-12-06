@@ -14,6 +14,14 @@ using Nethermind.Pqz;
 //   Calibrate run <corpus.jsonl> <fresh.jsonl> <ua vectors dir> <out dir> [--n 1000] [--cold 200] [--label L] [--ops 7] [--keys a-b]
 // --ops: only the rows of these ops (comma list; P6-ANON S8 calibrates op 7 alone, the other rows stay as calibrated).
 // --keys a-b: only rows a..b of the sorted row list (after --ops); a > b: no row (fs3 Task 13: slices of one run).
+// Pool rows (L1 plan Task 29, PQP-53): with no --ops or an --ops naming a pool op (8 .. 14), one row per row of the
+// library's pool table (pqz_pool_rows), timed on every proved variant of corpus-pool.jsonl sharing its (op, id, stmtLen),
+// or, where none has its own proof, on its (op, id)'s dearest variant (an upper bound, "via dearest"); per row the
+// verifier's peak memory (VmHWM over VmRSS before, /proc/self/clear_refs 5, review U-2) and the row's figure from
+// pool-ceilings.json (controller call 14); poolSelftestGas = the smallest pool row's gas (controller call 39).
+//   --pool <corpus-pool.jsonl> --ceilings <pool-ceilings.json>   default: beside the corpus
+//   --dry   the pool rows only: every pool input decoded and verified once against its expected answer and op 13's
+//           digest checked; no clock read (no ecMul, no timing), no price written; rc 1 on any wrong answer
 //   Calibrate cold                         (child: one cold OP_SELFTEST, prints its milliseconds)
 // t_ecMul = median of Nethermind's own BN254MulPrecompile.Run (EIP-196 vector, same process and JIT; after 2 s warm-up,
 // the smallest of 5 repeats' medians); per row
@@ -40,15 +48,15 @@ static class Cal
         Log.AppendLine(s);
     }
 
-    static string F(double v) => v.ToString("F3", System.Globalization.CultureInfo.InvariantCulture);
+    internal static string F(double v) => v.ToString("F3", System.Globalization.CultureInfo.InvariantCulture);
 
-    static double Pct(List<double> v, double p)
+    internal static double Pct(List<double> v, double p)
     {
         v.Sort();
         return v[(int)Math.Round((v.Count - 1) * p)];
     }
 
-    static List<double> Time(IReadOnlyList<byte[]> inputs, int n, Func<byte[], bool> f)
+    internal static List<double> Time(IReadOnlyList<byte[]> inputs, int n, Func<byte[], bool> f)
     {
         foreach (byte[] x in inputs.Take(Math.Min(inputs.Count, 20))) f(x); // warm (relation keys, tables, JIT)
         List<double> t = new(n);
@@ -72,6 +80,18 @@ static class Cal
         string label = Array.IndexOf(a, "--label") is var li and >= 0 ? a[li + 1] : "calib";
         HashSet<int>? ops = Array.IndexOf(a, "--ops") is var oi and >= 0 ? a[oi + 1].Split(',').Select(int.Parse).ToHashSet() : null;
         Directory.CreateDirectory(outDir);
+        string Opt(string name, string def) => Array.IndexOf(a, name) is var i and >= 0 ? a[i + 1] : def;
+        string dataDir = Path.GetDirectoryName(Path.GetFullPath(corpusPath))!;
+        string poolPath = Opt("--pool", Path.Combine(dataDir, "corpus-pool.jsonl")), ceilPath = Opt("--ceilings", Path.Combine(dataDir, "pool-ceilings.json"));
+        bool poolOps = ops is null || ops.Any(o => o is >= 8 and <= 14);
+        if (Array.IndexOf(a, "--dry") >= 0)
+        {
+            if (!poolOps) throw new ArgumentException("--dry: the pool rows only; --ops names no pool op");
+            W($"# pool dry run ({label}) set {SelfTest.Set}; libpqz_ffi.so {PqzNative.LibraryPath} sha256 {SelfTest.LibrarySha256()}; no clock read, no price");
+            int rc = Pool.Run(poolPath, ceilPath, dry: true, tEc: 0, n: 0, new Random(7622), W, out _, out _);
+            File.WriteAllText(Path.Combine(outDir, $"{label}.txt"), Log.ToString());
+            return rc;
+        }
 
         W($"# P6f calibration ({label}) {DateTime.UtcNow:yyyy-MM-dd HH:mm:ss}Z  host {Environment.MachineName}  cpus {Environment.ProcessorCount}  .NET {Environment.Version}");
         W($"# libpqz_ffi.so {PqzNative.LibraryPath} sha256 {SelfTest.LibrarySha256()}; n = {N} per set; cold self-test {cold} processes");
@@ -189,6 +209,19 @@ static class Cal
             coldMs.Add(double.Parse(o.Split(' ')[0], System.Globalization.CultureInfo.InvariantCulture));
         }
         List<double> warm = Time([[6, 0, 0, 0, 0]], N, x => PqzPrecompile.Run(x, sched).Data!.AsSpan().SequenceEqual(Convert.FromHexString(SelfTest.ExpectedHash)));
+        // the pool rows (L1 plan Task 29): their own table, after the PQZ rows
+        long? poolSelf = null;
+        if (poolOps)
+        {
+            W("");
+            if (Pool.Run(poolPath, ceilPath, dry: false, tEc, N, rng, W, out JsonArray poolRows, out List<string> poolNotes) != 0)
+                throw new InvalidOperationException("a pool input gave an unexpected answer");
+            foreach (JsonNode? r in poolRows) rowsOut.Add(r!.DeepClone());
+            notes.AddRange(poolNotes);
+            poolSelf = poolRows.Min(r => (long)r!["gas"]!); // controller call 39: the smallest pool row's gas
+            W($"poolSelftestGas = the smallest pool row = {poolSelf:N0} (controller call 39)");
+        }
+
         W("");
         if (cold > 0) W($"OP_SELFTEST cold (first call in a fresh process, {coldMs.Count} processes): p50 {F(Pct(coldMs, 0.5))} ms, p99 {F(Pct(coldMs, 0.99))} ms ⇒ cold price would be {1000L * (long)Math.Ceiling(6000 * Pct(coldMs, 0.99) / tEc / 1000):N0} gas");
         W($"OP_SELFTEST warm (cached): p50 {F(Pct(warm, 0.5))} ms, p99 {F(Pct(warm, 0.99))} ms; selftestGas = the smallest row = {minGas:N0} (D6, R3)");
@@ -221,26 +254,26 @@ static class Cal
         foreach (string n in notes) W("NOTE " + n);
         if (notes.Count == 0) W("sanity: every t_row ≤ 60 ms; every honest and MAX_PROOF input fits a direct transaction");
 
-        JsonObject engine = new()
+        JsonObject sched0 = new()
         {
-            ["schedules"] = new JsonArray(new JsonObject
-            {
-                ["timestamp"] = "0x0", // filled in by patch-chainspec.py / the runbook
-                ["pqz"] = rowsOut,
-                ["selftestGas"] = minGas,
-                ["mldsa44Gas"] = mlGas[0],
-                ["mldsa65Gas"] = mlGas[1],
-                ["mldsa87Gas"] = mlGas[2],
-            }),
+            ["timestamp"] = "0x0", // filled in by patch-chainspec.py / the runbook
+            ["pqz"] = rowsOut,
+            ["selftestGas"] = minGas,
+            ["mldsa44Gas"] = mlGas[0],
+            ["mldsa65Gas"] = mlGas[1],
+            ["mldsa87Gas"] = mlGas[2],
         };
+        if (poolSelf is { } ps) sched0["poolSelftestGas"] = ps;
+        JsonObject engine = new() { ["schedules"] = new JsonArray(sched0) };
         File.WriteAllText(Path.Combine(outDir, $"{label}-engine-pqz.json"), engine.ToJsonString(new JsonSerializerOptions { WriteIndented = true }) + "\n");
         File.WriteAllText(Path.Combine(outDir, $"{label}.txt"), Log.ToString());
         return 0;
     }
 
-    static PqzSchedule Sched(JsonArray rows, long self, long m44, long m65)
+    internal static PqzSchedule Sched(JsonArray rows, long self, long m44, long m65, long? poolSelf = null)
     {
         JsonObject s = new() { ["timestamp"] = 1, ["pqz"] = rows.DeepClone(), ["selftestGas"] = self, ["mldsa44Gas"] = m44, ["mldsa65Gas"] = m65 };
+        if (poolSelf is { } ps) s["poolSelftestGas"] = ps;
         PqzSchedule p = new Nethermind.Serialization.Json.EthereumJsonSerializer().Deserialize<PqzSchedule>(s.ToJsonString())!;
         p.Validate();
         return p;
@@ -248,7 +281,7 @@ static class Cal
 
     /// <summary>Gas of a transaction sent straight to PQZ with <paramref name="input"/> as calldata: max(standard,
     /// EIP-7623 floor) with the precompile's gas as execution.</summary>
-    static long DirectTx(byte[] input, long rowGas)
+    internal static long DirectTx(byte[] input, long rowGas)
     {
         long zeros = input.Count(b => b == 0), nonzero = input.Length - zeros;
         long tokens = zeros + 4 * nonzero;

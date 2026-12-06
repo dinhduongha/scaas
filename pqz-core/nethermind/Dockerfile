@@ -115,6 +115,7 @@ FROM node AS calib
 COPY --from=calibtool /opt/pqz-calibrate /opt/pqz-calibrate
 COPY --from=fresh /out/fresh.jsonl /opt/pqz-calibrate/data/
 COPY pqz-core/nethermind/bin/corpus.jsonl /opt/pqz-calibrate/data/
+COPY pqz-core/nethermind/bin/corpus-pool.jsonl pqz-core/nethermind/pool-ceilings.json /opt/pqz-calibrate/data/
 COPY smartcontracts/vectors/ua/pq_external.json /opt/pqz-calibrate/data/ua/
 RUN cp /nethermind/plugins/libpqz_ffi.so /opt/pqz-calibrate/
 ENTRYPOINT ["dotnet", "/opt/pqz-calibrate/Calibrate.dll"]
