@@ -894,32 +894,42 @@ STALE = []  # sets whose vectors carry another id (sol_vectors)
 POOL_STALE = []  # sets with a pool whose selftest.json has no digest (pool_selftest)
 
 
+def pool_selftest_file(name):
+    """the pool self-test vectors of `name` (PQP-51), the input of POOL_SELFTEST"""
+    return os.path.join(REPO, "smartcontracts", "vectors", "pqz-pool", name, "selftest.json")
+
+
 def pool_selftest(name, f=None):
     """op 13's answer at the set (PQP-51; pqz-pool L0 Task 21): smartcontracts/vectors/pqz-pool/<set>/selftest.json's
     digest, written by pqz-pool-vectors proofs as selftest::pool_digest computes it (keccak256 of its preimage: pool_kat,
     the set's two pool ids, the four results); the zero word at a set without a pool. A set with a pool whose file has
-    no digest yet: zero, a warning, and --check fails."""
+    no digest yet, or whose preimage carries other pool ids (vectors of an older preset: regenerate them), is stale:
+    zero, a warning, and --check fails. A digest that is not keccak256 of its preimage, or a preimage of another
+    length, is refused."""
     if not pool_ids(name):
         return bytes(32)
-    f = f or os.path.join(REPO, "smartcontracts", "vectors", "pqz-pool", name, "selftest.json")
+    quiet, f = f is not None, f or pool_selftest_file(name)  # a given file: selfcheck's copies, no warning
     j = {}
     if os.path.exists(f):
         with open(f, encoding="utf-8") as fh:
             j = json.load(fh)
-    if "digest" not in j:
+
+    def stale(why):
         if name not in POOL_STALE:
             POOL_STALE.append(name)
-            print(
-                f"gen_set.py: WARNING {name}: no pool self-test digest in {os.path.relpath(f, REPO)}, POOL_SELFTEST = 0",
-                file=sys.stderr,
-            )
+            if not quiet:
+                rel = os.path.relpath(f, REPO)
+                print(f"gen_set.py: WARNING {name}: {why} in {rel}, POOL_SELFTEST = 0", file=sys.stderr)
         return bytes(32)
+
+    if "digest" not in j:
+        return stale("no pool self-test digest")
     pre, d = bytes.fromhex(j["preimage"][2:]), bytes.fromhex(j["digest"][2:])
     ids_ = pool_ids(name)
     assert keccak256(pre) == d, f"{name}: selftest.json's digest is not keccak256 of its preimage"
-    assert len(pre) == 100 and pre[32:64] == ids_["mds"][1] and pre[64:96] == ids_["p2"][1], (
-        f"{name}: selftest.json's preimage does not carry the set's pool ids (PQP-51)"
-    )
+    assert len(pre) == 100, f"{name}: selftest.json's preimage is not 100 bytes (PQP-51)"
+    if pre[32:64] != ids_["mds"][1] or pre[64:96] != ids_["p2"][1]:
+        return stale("a pool self-test of other pool ids (PQP-51)")
     return d
 
 
@@ -1569,7 +1579,7 @@ def main(argv):
             diff.append(os.path.relpath(SOL_EVM, REPO))
         diff += [os.path.relpath(p, REPO) for s in names for p in stray(s)]
         diff += [f"{s} (no vectors, or vectors under another id: zero SELFTEST / PROBE_*)" for s in STALE]
-        diff += [f"{s} (no pool self-test digest: zero POOL_SELFTEST)" for s in POOL_STALE]
+        diff += [f"{s} (pool self-test stale: zero POOL_SELFTEST)" for s in POOL_STALE]
         diff += moved + [x for s in names for x in bind(s)]
         # T-26: every committed PqzSet.sol carries its own constant block's SET_DIGEST
         for p in [os.path.join(HERE, s, "PqzSet.sol") for s in names] + [SOL_EVM]:
@@ -1619,7 +1629,7 @@ def pool_selftest_from_vectors():
         assert d != bytes(32) or s in POOL_STALE, f"pool_selftest_from_vectors: {s}: zero with a digest present"
         if s in POOL_STALE:
             continue
-        src = os.path.join(REPO, "smartcontracts", "vectors", "pqz-pool", s, "selftest.json")
+        src = pool_selftest_file(s)
         with open(src, encoding="utf-8") as fh:
             j = json.load(fh)
         with tempfile.TemporaryDirectory() as t:
@@ -1634,11 +1644,10 @@ def pool_selftest_from_vectors():
             pre = bytearray.fromhex(j["preimage"][2:])
             pre[40] ^= 1  # a byte of PQZH_POOL_ID_MDS
             put({**j, "preimage": "0x" + pre.hex(), "digest": "0x" + keccak256(bytes(pre)).hex()})
-            try:
-                pool_selftest(s, f)
-                raise RuntimeError(f"pool_selftest_from_vectors: {s}: a preimage with another pool id accepted")
-            except AssertionError:
-                pass
+            assert pool_selftest(s, f) == bytes(32) and s in POOL_STALE, (
+                f"pool_selftest_from_vectors: {s}: a preimage with another pool id not stale"
+            )
+            POOL_STALE.remove(s)
             put({**j, "digest": "0x" + bytes(32).hex()})
             try:
                 pool_selftest(s, f)

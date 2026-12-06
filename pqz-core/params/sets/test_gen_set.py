@@ -37,6 +37,8 @@ def tree(t):
         for f in os.listdir(g.vec_dir(s))
         if f in ("selftest.json", "statement_register.json", "proof_pqzl.json", "proof_pqzh.json")
     }
+    # PQP-51: POOL_SELFTEST's input, each pool set's selftest.json (T21; CI run 47623108083 found it missing here)
+    paths |= {g.pool_selftest_file(s) for s in g.sets()}
     # what gen_pool_hash.py --check compares (gen_set.py runs it): the generator's own list of its outputs
     paths |= {os.path.join(REPO, r) for s in gen_pool_hash.SETS for r in gen_pool_hash.outputs(s)}
     for p in paths:
@@ -276,6 +278,14 @@ def main():
         lambda t: gen(t, S2)[0] == 0 and gen(t, S2, "--check") or (1, "the write failed"),
         1,
         "no vectors",
+    )
+    # PQP-51: a pool set's selftest.json absent: the write pins zero with a warning, --check fails
+    case(
+        "PQP-51: no pool selftest.json: write, then --check fails",
+        lambda t: os.remove(os.path.join(t, os.path.relpath(g.pool_selftest_file(S2), REPO))),
+        lambda t: gen(t, S2)[0] == 0 and gen(t, S2, "--check") or (1, "the write failed"),
+        1,
+        "no pool self-test digest",
     )
     # PQP-4: an unknown flag is refused, and writes nothing
     case("PQP-4: gen_set.py --chekc refused", nothing, lambda t: gen(t, "--chekc"), 1, "unknown")
