@@ -1079,6 +1079,22 @@ TASKS["all"] = (
     + TASKS["R3"]
 )
 
+# Review round 3's rerun (controller 2026-12-06): after a whole-list run on tree ZPOOL_BASE, the mutants whose target
+# files changed since then, plus the R2 and R3 lists; the whole-list record stands for every other mutant
+if os.environ.get("ZPOOL_TASK") == "rerun":
+    import subprocess
+
+    base = os.environ["ZPOOL_BASE"]
+    changed = set(
+        subprocess.run(
+            ["git", "diff", "--name-only", base, "HEAD"], capture_output=True, text=True, check=True
+        ).stdout.split()
+    )
+    later = {m[0] for m in TASKS["R2"] + TASKS["R3"]}
+    TASKS["rerun"] = [m for m in TASKS["all"] if m[0] not in later and any(e[0] in changed for e in m[1])] + [
+        m for m in TASKS["all"] if m[0] in later
+    ]
+
 # Equivalent mutants: not run, not counted as killed; stated in the task's record (Codex V-10, W-13)
 EQUIVALENT = {
     # review CX3 X-3: retired, their guards superseded (recorded in the R1, R2 and all records)
