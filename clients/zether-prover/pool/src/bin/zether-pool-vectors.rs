@@ -1193,9 +1193,17 @@ mod file_test {
     /// Review R3-2 (Fable), CX2 X-1: the generator writes over a regular file, never through a link at the name.
     #[test]
     fn write_in_refuses_a_link() {
-        let t = std::env::temp_dir().join(format!("zether-pool-vectors-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&t);
-        std::fs::create_dir_all(&t).unwrap();
+        // a fresh directory of its own (create_dir fails on an existing name), the only one removed (review CX4 A-2)
+        let t = (0..)
+            .map(|i| {
+                std::env::temp_dir().join(format!("zether-pool-vectors-{}-{i}", std::process::id()))
+            })
+            .find(|t| match std::fs::create_dir(t) {
+                Ok(()) => true,
+                Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => false,
+                Err(e) => panic!("{e}"),
+            })
+            .unwrap();
         std::fs::write(t.join("target.json"), b"{}").unwrap();
         std::os::unix::fs::symlink(t.join("target.json"), t.join("hash2.json")).unwrap();
         assert_eq!(

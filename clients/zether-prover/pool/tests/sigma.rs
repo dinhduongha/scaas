@@ -1459,15 +1459,30 @@ fn verifier_reads_only_the_pinned_key() {
         "the transcript read a power the digest does not bind"
     );
     assert_eq!(vk.cp_bases().len(), 2);
-    let other = vk.edited(KeyEdit::CpB2(1, mul(g(), f(5))));
-    // review CX3 C-3: a column whose shared bases differ is no key of any circuit, through both accessors
-    assert_eq!(other.circuit_id(), None, "a column's own B2: the id kept");
-    assert_eq!(other.digest(), None, "a column's own B2: the digest kept");
-    assert_eq!(
-        verify_withdraw(&other, var(11), &s, &o),
-        Err(SigmaError::KeyMismatch),
-        "a column's own B2 accepted"
-    );
+    // reviews CX3 C-3, CX4 X-2: a second column whose B2 or B3 differs from the first's is no key of any circuit,
+    // through both accessors; each base on its own, the unedited key the control
+    assert_eq!(vk.circuit_id(), Some(11), "control: the unedited key's id");
+    assert!(vk.digest().is_some(), "control: the unedited key's digest");
+    for (base, other) in [
+        ("B2", vk.edited(KeyEdit::CpB2(1, mul(g(), f(5))))),
+        ("B3", vk.edited(KeyEdit::CpB3(1, mul(g(), f(5))))),
+    ] {
+        assert_eq!(
+            other.circuit_id(),
+            None,
+            "a column's own {base}: the id kept"
+        );
+        assert_eq!(
+            other.digest(),
+            None,
+            "a column's own {base}: the digest kept"
+        );
+        assert_eq!(
+            verify_withdraw(&other, var(11), &s, &o),
+            Err(SigmaError::KeyMismatch),
+            "a column's own {base} accepted"
+        );
+    }
 }
 
 /// Review R2-3 (Fable): a key whose pinned fields were changed after generation no longer reports its `circuitId` or

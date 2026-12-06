@@ -186,3 +186,19 @@ fn proof_lengths() {
         assert_eq!(prove(&pk, &c, &cm).unwrap().0.to_bytes().len(), len);
     }
 }
+
+/// Review CX4 C-1, Fable R4-1: the quotient's public-input sum (it holds every commit-and-prove column) and both
+/// opening batches are made in the one wiped accumulator, never in a clone or a scaled copy of a column. The seeded
+/// proofs stay byte-identical: `tests/vectors.rs` `check_regenerates`.
+#[test]
+fn cp_columns_summed_in_the_wiped_accumulator() {
+    let (c, _, cm) = circuit(3, &[600]);
+    let (pk, _) = preprocess(&srs(&c), &c, &rows(&cm)).unwrap();
+    let before = plonk::accumulated();
+    prove(&pk, &c, &cm).unwrap();
+    assert_eq!(
+        plonk::accumulated() - before,
+        3,
+        "a sum outside the wiped accumulator"
+    );
+}

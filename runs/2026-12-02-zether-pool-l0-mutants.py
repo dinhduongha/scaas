@@ -913,9 +913,6 @@ TASKS["R1"] = [
     ("z19-transcript-power",
      [(f"{PLONK}/transcript.rs", "        vk.open_key\n            .beta_h\n", "        vk.open_key.powers_of_h[1]\n")],
      f"{R_POOL} --test sigma verifier_reads_only_the_pinned_key", "the transcript read a power the digest does not bind"),
-    ("z19-column-bases",
-     [(SIG, ".any(|b| (b.1, b.2) != (vk.cp_bases[0].1, vk.cp_bases[0].2))", ".any(|b| (b.1, b.2) != (b.1, b.2))")],
-     f"{R_POOL} --test sigma verifier_reads_only_the_pinned_key", "a column's own B2 accepted"),
     # Z-15: the published deposit negative proved under the statement it is published with (the old construction:
     # proved under dstmt(V), published as dstmt(V + 1)); the generator's isolation check refuses it
     ("z15-swapped-statement",
@@ -1046,16 +1043,20 @@ TASKS["R3"] = [
 """, "")],
        "setup", "shape_refused_before_decoding", "an EIP-4844 sub-transcript's points read before its count"),
     r1("cx3-a1-s2-first",
-       [(SETUP, """    let t = powers_of_json(&v, label)?;
+       [(SETUP, """    )?;
     let s2 = match v.get("s2") {
         Some(s) => Some(point_of(s)?),
         None => None,
     };
+    let t = Powers {
+""", """    )?;
+    let t = Powers {
+"""), (SETUP, """    let pot = &v["powersOfTau"];
 """, """    let s2 = match v.get("s2") {
         Some(s) => Some(point_of(s)?),
         None => None,
     };
-    let t = powers_of_json(&v, label)?;
+    let pot = &v["powersOfTau"];
 """)],
        "setup", "minima_and_s2_after_the_shape", "s2 decoded before the declared count was compared"),
     r1("r3-2-zether-ua-drift", [(SIG, 'b"scaas.ua.zether-bls12381.v1"', 'b"scaas.ua.zether-bls12381.v2"')],
@@ -1071,12 +1072,63 @@ TASKS["R3"] = [
      " --test vectors pool_vectors_refuse_a_linked_output", "wrote through a linked output"),
 ]
 
+# The L0 review's round 4 (Codex CX4-*, Fable R4-*)
+TASKS["R4"] = [
+    r1("cx4-c1-quotient-clones-columns",
+       [(f"{PLONK}/prover.rs", """        let pi = sum_wiped(
+            std::iter::once((&o.pub_inp_poly, Fr::one()))
+                .chain(o.cp_polys.iter().map(|p| (p, Fr::one()))),
+        );
+""", """        let pi = o
+            .cp_polys
+            .iter()
+            .fold(o.pub_inp_poly.clone(), |acc, p| acc + p.clone())
+            .coeffs;
+""")],
+       "cp", "cp_columns_summed_in_the_wiped_accumulator", "a sum outside the wiped accumulator"),
+    r1("cx4-c1-batch-scaled-copies",
+       [(f"{PLONK}/prover.rs",
+         "    let mut batch = Poly::from_coefficients_vec(std::mem::take(&mut *sum_wiped(terms.into_iter())));\n",
+         "    let mut batch = terms.iter().fold(Poly::zero(), |acc, &(p, c)| acc + mul_poly(p, &c));\n")],
+       "cp", "cp_columns_summed_in_the_wiped_accumulator", "a sum outside the wiped accumulator"),
+    r1("cx4-a1-lists-before-s2",
+       [(SETUP, """    let s2 = match v.get("s2") {
+        Some(s) => Some(point_of(s)?),
+        None => None,
+    };
+    let t = Powers {
+        g1: g1.iter().map(point_of).collect::<Result<_, _>>()?,
+        g2: g2.iter().map(point_of).collect::<Result<_, _>>()?,
+        label: label.into(),
+    };
+""", """    let t = Powers {
+        g1: g1.iter().map(point_of).collect::<Result<_, _>>()?,
+        g2: g2.iter().map(point_of).collect::<Result<_, _>>()?,
+        label: label.into(),
+    };
+    let s2 = match v.get("s2") {
+        Some(s) => Some(point_of(s)?),
+        None => None,
+    };
+""")],
+       "setup", "s2_before_the_lists", "the lists decoded before a malformed s2"),
+    r1("cx4-x2-b3-unpinned",
+       [(PM, "            if self.cp_bases.iter().any(|c| c.1 != b.1 || c.2 != b.2) {\n",
+         "            if self.cp_bases.iter().any(|c| c.1 != b.1) {\n")],
+       "sigma", "verifier_reads_only_the_pinned_key", "a column's own B3: the id kept"),
+    ("cx4-x1-poseidon-writes-through-link",
+     [(f"{POOL}/gen_poseidon.py", "    if path.is_symlink() or (path.exists() and not path.is_file()):\n",
+       "    if False:\n")],
+     f"python3 -I {POOL}/test_gen_poseidon.py", "SystemExit not raised"),
+]
+
 # Task 15 Step 5: every task's whole list once more, at the final commit; then the review rounds'
 TASKS["all"] = (
     [m for t in sorted((k for k in TASKS if k.isdigit()), key=int) for m in TASKS[t]]
     + TASKS["R1"]
     + TASKS["R2"]
     + TASKS["R3"]
+    + TASKS["R4"]
 )
 
 # Review round 3's rerun (controller 2026-12-06): after a whole-list run on tree ZPOOL_BASE, the mutants whose target
@@ -1090,15 +1142,21 @@ if os.environ.get("ZPOOL_TASK") == "rerun":
             ["git", "diff", "--name-only", base, "HEAD"], capture_output=True, text=True, check=True
         ).stdout.split()
     )
-    later = {m[0] for m in TASKS["R2"] + TASKS["R3"]}
+    later = {m[0] for m in TASKS["R2"] + TASKS["R3"] + TASKS["R4"]}
     TASKS["rerun"] = [m for m in TASKS["all"] if m[0] not in later and any(e[0] in changed for e in m[1])] + [
         m for m in TASKS["all"] if m[0] in later
     ]
+
+# The final rerun after review round 4: the whole list, run by name (`run <name>...`); each name's last evidence is
+# on an older tree whose target file differs from the final one, or it is new (R4)
+TASKS["final"] = TASKS["all"]
 
 # Equivalent mutants: not run, not counted as killed; stated in the task's record (Codex V-10, W-13)
 EQUIVALENT = {
     # review CX3 X-3: retired, their guards superseded (recorded in the R1, R2 and all records)
     "R1": [
+        "z19-column-bases (the late shared-base comparison in sigma.rs): superseded (review CX4 X-2); pinned() refuses "
+        "the edited key first, covered by cx3-c3-shared-bases-unpinned and cx4-x2-b3-unpinned",
         "z12-counts-unchecked (the late counts_ok): removed; the counts and minima are compared in shape_first before any "
         "point is decoded, covered by cx3-a1-counts-after-decode, cx3-a1-minima-after-decode, cx3-a1-eip-shape-skipped",
         "z12-length-unchecked (the post-decode width check): unreachable once point_of checks the hex width first, which "
@@ -1121,12 +1179,14 @@ if __name__ == "__main__":
     task = os.environ.get("ZPOOL_TASK", "")
     if task not in TASKS:
         sys.exit(f"ZPOOL_TASK must be one of {sorted(TASKS)}")
+    # the notes go with a record this invocation wrote (exit 0 or 1), never onto an older one (review CX4 X-3)
     try:
         main(task, TASKS[task], prefix="2026-12-02-zether-pool")
-    finally:
+    except SystemExit as e:
         rec = Path(__file__).with_name(f"2026-12-02-zether-pool-{task}-mutants.txt")
-        eq = [e for k in EQUIVALENT for e in EQUIVALENT[k]] if task == "all" else EQUIVALENT.get(task, [])
-        if sys.argv[1:2] == ["run"] and eq and rec.exists():
+        eq = [x for k in EQUIVALENT for x in EQUIVALENT[k]] if task in ("all", "rerun", "final") else EQUIVALENT.get(task, [])
+        if sys.argv[1:2] == ["run"] and e.code in (0, 1) and eq:
             with rec.open("a") as f:
                 f.write("equivalent or retired, not run, not counted as killed:\n")
-                f.writelines(f"  {e}\n" for e in eq)
+                f.writelines(f"  {x}\n" for x in eq)
+        raise

@@ -25,6 +25,28 @@ class GenPoseidon(unittest.TestCase):
         self.assertEqual(row["referenceSha256"], gen.REF_SHA256)
         self.assertTrue(row["equal"])
 
+    def test_linked_output_refused(self):
+        """Review CX4 X-1: the generator reads and writes regular files only; a benign link at an output name is
+        refused and its target stays unchanged."""
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as d:
+            target = Path(d) / "target.rs"
+            target.write_text("unchanged")
+            link = Path(d) / "poseidon_consts.rs"
+            link.symlink_to(target)
+            old = gen.OUT
+            gen.OUT = link
+            try:
+                with self.assertRaises(SystemExit) as e:
+                    gen.main([])
+                self.assertIn("NOT_A_FILE", str(e.exception))
+                with self.assertRaises(SystemExit):
+                    gen.main(["--check"])
+            finally:
+                gen.OUT = old
+            self.assertEqual(target.read_text(), "unchanged")
+
 
 if __name__ == "__main__":
     unittest.main()
