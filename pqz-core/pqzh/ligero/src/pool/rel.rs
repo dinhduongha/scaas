@@ -278,8 +278,9 @@ pub enum Owner {
     Addr(D8),
 }
 
-/// op 12's witness (core §7.6): the opening `(v, β, ρ)` and the owner; `out` the hidden payout's encryption of `v`'s
-/// digits (`HID`)
+/// op 12's witness (core §7.6): the opening `(v, β, ρ)` and the owner; `out` the hidden payout's digits and encryption
+/// (`HID`). Under `HID` the value is `out.digits`, bound to the opened leaf `cm`; `v` is not read there (L0+L1 review
+/// cx R-8 = C-2: no tie between `v` and the digits is checked, and none is needed)
 #[derive(Clone)]
 pub struct RagequitWit {
     pub v: u64,
@@ -1310,8 +1311,10 @@ fn rows_record(slot: &AtomicU64, ell: usize, rows: usize) {
 }
 
 /// the row count of the variant `(n, f)` over `m` at `ell` (Q4): the recorded one, else its zero statement's circuit
-/// built once and recorded
+/// built once and recorded. The flags are normalised first (letters `n` does not vary on ignored, as `op_tag` and
+/// `stmt_len`; L0+L1 review cx R-10)
 pub fn rows(n: PoolName, f: Flags, m: PoolMatrix, ell: usize) -> Option<usize> {
+    let f = n.norm(f);
     let slot = rows_slot(n, f, m)?;
     if let Some(r) = rows_known(slot, ell) {
         return Some(r);

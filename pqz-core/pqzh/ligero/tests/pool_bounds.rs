@@ -67,3 +67,22 @@ fn max_len_exact_per_matrix() {
     assert!(recorded(PoolName::Withdraw, f, "mds") != recorded(PoolName::Withdraw, f, "p2"));
     assert!(mds != p2);
 }
+
+/// L0+L1 review cx R-10: the bound of a token's flags (letters the relation does not vary on set) is the normalised
+/// variant's, never 0
+#[test]
+fn max_proof_len_normalises_flags() {
+    for (n, f) in OP_TAGS {
+        for (m, _) in MATRICES {
+            let want = max_proof_len(n, f, m);
+            assert!(want > 0, "the control: {n:?} {f:?}");
+            let token = Flags {
+                a: f.a || !n.varies().a,
+                c: f.c || !n.varies().c,
+                l: f.l || !n.varies().l,
+                u: f.u || !n.varies().u,
+            };
+            assert_eq!(max_proof_len(n, token, m), want, "{n:?} {token:?}");
+        }
+    }
+}
