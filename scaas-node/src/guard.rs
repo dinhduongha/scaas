@@ -373,26 +373,12 @@ pub async fn consumed(chain: &Chain, w: &Work) -> anyhow::Result<bool> {
     chain.nonce_spent(m).await
 }
 
-/// Review B-7 / E-6: a `setPaymentRequest` refused `UAPaymentRequestSeq` is `dead` only when its `seq` is below
-/// `paymentRequestCount(ua, family, token)` (taken); at or past the count it waits (equal: a predecessor landed between the
-/// simulation and this read), and so does an unread count (a reverting or failing view).
-async fn payment_seq_verdict(chain: &Chain, w: &Work, reason: String) -> Verdict {
-    use crate::abi::IUARegistry::{paymentRequestCountCall, setPaymentRequestCall};
-    let Ok(c) = setPaymentRequestCall::abi_decode(&w.data) else {
-        return Verdict::Dead(reason);
-    };
-    let q = paymentRequestCountCall {
-        ua: c.ua,
-        family: c.family,
-        token: c.token,
-    };
-    match chain.call_view(w.to, q).await {
-        Ok(n) if alloy::primitives::U256::from(c.seq) < n => Verdict::Dead(reason),
-        Ok(_) => Verdict::Requeue(reason),
-        Err(SimError::Revert(e) | SimError::Transport(e)) => {
-            Verdict::Requeue(format!("paymentRequestCount(): {e}; {reason}"))
-        }
-    }
+/// The registry's `setPaymentKemKey` or `setPaymentRequest` calldata (the round 3 class rule's rows).
+fn is_payment_row(data: &[u8]) -> bool {
+    use crate::abi::IUARegistry::{setPaymentKemKeyCall, setPaymentRequestCall};
+    data.get(..4).is_some_and(|s| {
+        s == setPaymentKemKeyCall::SELECTOR || s == setPaymentRequestCall::SELECTOR
+    })
 }
 
 /// [`Verdict`] of a simulation (or the guard's build step) that refused `w` with `reason` (a `decode_revert` string or a named
@@ -402,6 +388,13 @@ async fn payment_seq_verdict(chain: &Chain, w: &Work, reason: String) -> Verdict
 /// (group 3g) are back in the queue by name; the job's own subject off a list, and anything else, `dead`.
 pub async fn revert_verdict(chain: &Chain, w: &Work, reason: String) -> Verdict {
     use crate::abi::PqzRefusal;
+    // NODE-LANE-23, payment writes: the registry's refusal of its own `setPaymentKemKey` / `setPaymentRequest` is never the
+    // node's verdict (its cause can change; the node reads no count, version or slot): back in the queue under the decoded
+    // error until the job's deadline. Only for these two selectors: another job relaying one of their errors keeps the
+    // plain path below.
+    if is_payment_row(&w.data) {
+        return Verdict::Requeue(reason);
+    }
     if reason.starts_with(LIQUIDITY_ORDER_CLOSED) {
         return Verdict::Consumed(Some(reason));
     }
@@ -417,18 +410,6 @@ pub async fn revert_verdict(chain: &Chain, w: &Work, reason: String) -> Verdict 
     // answer: a resend sized by a fresh simulation (up to `txGasCap`) may land, so the job waits
     if reason.starts_with("UAVerifyGas") {
         return Verdict::Requeue(format!("{UA_VERIFY_GAS}: {reason}"));
-    }
-    // review B-7 (AGENTS.md "Node": never `dead` while a transaction may still land): a payment request naming a KEM version
-    // not yet published lands once that version's `setPaymentKemKey` does; one whose `seq` is past the list's count lands once
-    // the requests before it do. A `seq` below the count is taken: `dead` by name. Review E-7: only for the registry's
-    // `setPaymentRequest` itself; another job (a router relaying its target's revert) keeps the plain path below.
-    let pay_req =
-        w.data.get(..4) == Some(&crate::abi::IUARegistry::setPaymentRequestCall::SELECTOR[..]);
-    if pay_req && reason.starts_with("UAPaymentRequestVersion") {
-        return Verdict::Requeue(reason);
-    }
-    if pay_req && reason.starts_with("UAPaymentRequestSeq") {
-        return payment_seq_verdict(chain, w, reason).await;
     }
     // NODE-JOB-24 (group 3h, pqz-proof-path spec §10): under `LOG` a holder of bit 24 may switch the token to `NONE` and the job
     // may land: `PROOF_STORE_OVER_LANE_CAP`, back in the queue; under `NONE`, or without the view, the plain refusal

@@ -15,6 +15,7 @@ GUARD = "scaas-node/src/guard.rs"
 TYPED_RS = "scaas-node/src/typed.rs"
 UAJSON = "clients/ua-rs/src/json.rs"
 ABI_RS = "scaas-node/src/abi.rs"
+SUBMIT = "scaas-node/src/submit.rs"
 CK_EVM = "clients/clientkeys/src/evm.js"
 CK_FACTORY = "clients/clientkeys/src/factory.js"
 SDKGAS = "smartcontracts/evm/test/vectors/sdk_gas/UARegistry.json"  # as in 25a.py
@@ -167,39 +168,39 @@ MUTANTS = [
         node("submit::tests::ua_portable_registry_writes_are_call_jobs"),
         "ua_portable_registry_writes_are_call_jobs",
     ),
-    # B-7: a payment request that may still land waits (never `dead`)
+    # B-7 / E-6 / E-7 (round 1-2): retired at round 3; the class rule removed the count read and the per-error arms they
+    # mutated (`b7-version-dead`, `b7-seq-ahead-dead`, `e6-equal-dead`, `e6-unread-dead`, `e7-any-calldata`)
+    # round 3 class rule: on the registry's two payment rows any simulation refusal waits; dead only past the deadline
+    # or at intake; the rule scoped to the registry's own entries (E-7)
     (
-        "b7-version-dead",
-        [(GUARD, 'if pay_req && reason.starts_with("UAPaymentRequestVersion") {\n        return Verdict::Requeue(reason);', 'if pay_req && reason.starts_with("UAPaymentRequestVersion") {\n        return Verdict::Dead(reason);')],
-        node("submit::tests::payment_request_ordering_verdicts"),
-        "payment_request_ordering_verdicts",
+        "r3-class-rule-dropped",
+        [(GUARD, "    if is_payment_row(&w.data) {\n        return Verdict::Requeue(reason);\n    }\n", "")],
+        node("submit::tests::payment_rows_refusals_wait_queued"),
+        "payment_rows_refusals_wait_queued",
     ),
     (
-        "b7-seq-ahead-dead",
-        # E-6 rewrote the arms: at or past the count waits (was `seq > count` waits, else dead)
-        [(GUARD, "        Ok(_) => Verdict::Requeue(reason),\n", "        Ok(_) => Verdict::Dead(reason),\n")],
-        node("submit::tests::payment_request_ordering_verdicts"),
-        "payment_request_ordering_verdicts",
-    ),
-    # round 2 E-6: `count == seq` and an unread count wait; only `seq < count` is dead
-    (
-        "e6-equal-dead",
-        [(GUARD, "Ok(n) if alloy::primitives::U256::from(c.seq) < n => Verdict::Dead(reason),", "Ok(n) if alloy::primitives::U256::from(c.seq) <= n => Verdict::Dead(reason),")],
-        node("submit::tests::payment_request_ordering_verdicts"),
-        "payment_request_ordering_verdicts",
+        "r3-kem-writer-dropped",
+        [(GUARD, "s == setPaymentKemKeyCall::SELECTOR || s == setPaymentRequestCall::SELECTOR", "(s == setPaymentKemKeyCall::SELECTOR && false) || s == setPaymentRequestCall::SELECTOR")],
+        node("submit::tests::payment_rows_refusals_wait_queued"),
+        "payment_rows_refusals_wait_queued",
     ),
     (
-        "e6-unread-dead",
-        [(GUARD, "Err(SimError::Revert(e) | SimError::Transport(e)) => {", "Err(SimError::Revert(e)) => Verdict::Dead(format!(\"{e}; {reason}\")),\n        Err(SimError::Transport(e)) => {")],
-        node("submit::tests::payment_request_ordering_verdicts"),
-        "payment_request_ordering_verdicts",
+        "r3-any-calldata",
+        [(GUARD, "s == setPaymentKemKeyCall::SELECTOR || s == setPaymentRequestCall::SELECTOR", "s == setPaymentKemKeyCall::SELECTOR || s == setPaymentRequestCall::SELECTOR || !s.is_empty()")],
+        node("submit::tests::payment_rows_refusals_wait_queued"),
+        "payment_rows_refusals_wait_queued",
     ),
-    # round 2 E-7: the payment verdicts only for `setPaymentRequest` calldata
     (
-        "e7-any-calldata",
-        [(GUARD, "w.data.get(..4) == Some(&crate::abi::IUARegistry::setPaymentRequestCall::SELECTOR[..]);", "!w.data.is_empty();")],
-        node("submit::tests::payment_request_ordering_verdicts"),
-        "payment_request_ordering_verdicts",
+        "r3-deadline-ignored",
+        [(SUBMIT, "        if w.envelope_until < now() {\n            return match self.consumed(&w).await {", "        if w.envelope_until < now() && w.meta.is_some() {\n            return match self.consumed(&w).await {")],
+        node("submit::tests::payment_rows_dead_past_their_deadline"),
+        "payment_rows_dead_past_their_deadline",
+    ),
+    (
+        "r3-intake-short-bytes32",
+        [(TYPED_RS, "                if n.parse() != Ok(b.len()) {", "                if n.parse::<usize>().map_or(true, |n| b.len() > n) {")],
+        node("submit::tests::payment_rows_intake_refusal_is_dead"),
+        "payment_rows_intake_refusal_is_dead",
     ),
     # round 2 E-10: the registry's payment refusals decode by name
     (

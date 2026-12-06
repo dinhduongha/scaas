@@ -2733,8 +2733,6 @@ pub(crate) mod tests {
         ek_uncacheable: bool,
         /// CTR-UA-65: `holderOf(ua)` answers `(holder, 0x0131, 0)` (`None`: it reverts).
         holder: Option<Address>,
-        /// Review B-7: `paymentRequestCount(ua, family, token)` answers this (`None`: it reverts).
-        pay_req_count: Option<u64>,
         /// `eth_feeHistory` fails (a transport error): no fee, nothing signed.
         fees_down: bool,
         /// `eth_getTransactionCount` at `latest` (default `count`: nothing in the mempool).
@@ -3149,8 +3147,6 @@ pub(crate) mod tests {
                         e.proof_store.map(|m| word(U256::from(m))).ok_or_else(|| err(3, "execution reverted", Some("0x".into())))
                     } else if sel == crate::abi::IPqzToken::auditorUACall::SELECTOR {
                         Ok(json!(format!("{:#x}", B256::repeat_byte(0xa7))))
-                    } else if sel == crate::abi::IUARegistry::paymentRequestCountCall::SELECTOR {
-                        e.pay_req_count.map(|n| word(U256::from(n))).ok_or_else(|| err(3, "execution reverted", Some("0x".into())))
                     } else if sel == crate::abi::IUARegistry::paymentKemFamiliesCall::SELECTOR {
                         Ok(word(U256::from(6))) // families 1 and 2 (`UAKinds.PAYMENT_KEM_FAMILIES`)
                     } else if sel == crate::abi::IUARegistry::uaOfCall::SELECTOR {
@@ -3187,6 +3183,17 @@ pub(crate) mod tests {
                             Some("not_cached") => {
                                 let data = crate::abi::IUARegistry::UAKeyNotCached { ua: B256::repeat_byte(0xab) };
                                 Err(err(3, "execution reverted", Some(format!("0x{}", alloy::hex::encode(alloy::sol_types::SolError::abi_encode(&data))))))
+                            }
+                            // review round 3: the registry's payment refusals (each writer's, any order)
+                            Some(k @ ("pay_seq" | "pay_version" | "ua_unauthorized")) => {
+                                use crate::abi::IUARegistry as R;
+                                let ua = B256::repeat_byte(0x11);
+                                let data = match k {
+                                    "pay_seq" => alloy::sol_types::SolError::abi_encode(&R::UAPaymentRequestSeq { seq: 5 }),
+                                    "pay_version" => alloy::sol_types::SolError::abi_encode(&R::UAPaymentRequestVersion { ua, kemVersion: 1 }),
+                                    _ => alloy::sol_types::SolError::abi_encode(&crate::abi::IUALedger::UAUnauthorized { ua }),
+                                };
+                                Err(err(3, "execution reverted", Some(format!("0x{}", alloy::hex::encode(data)))))
                             }
                             Some("verify_gas") => {
                                 let data = crate::abi::IUALedger::UAVerifyGas {};
@@ -4527,83 +4534,87 @@ pub(crate) mod tests {
         );
     }
 
-    /// Review B-7 (AGENTS.md "Node": never `dead` while a transaction may still land): a `setPaymentRequest` simulated before
-    /// the `setPaymentKemKey` of the version it names (`UAPaymentRequestVersion`) waits `queued`; one whose `seq` is past the
-    /// list's count (`UAPaymentRequestSeq`, `paymentRequestCount` read) waits for the requests before it; a `seq` below the
-    /// count is taken, `dead` by name; a count that cannot be read (the view reverts, or the transport fails) waits
-    /// `queued`, not `dead` (review R2 E-6).
+    /// The registry's two payment writes (the round 3 class rule's rows), each signed by a UA's key (the bytes are the
+    /// contract's to check).
+    fn payment_writes() -> [(&'static str, Vec<u8>); 2] {
+        use crate::abi::IUARegistry as R;
+        let ua = B256::repeat_byte(0x11);
+        let sig = || crate::abi::UASig {
+            keyData: Default::default(),
+            signature: vec![7u8; 65].into(),
+            members: vec![],
+        };
+        [
+            (
+                "setPaymentKemKey",
+                R::setPaymentKemKeyCall {
+                    ua,
+                    family: 2,
+                    version: 1,
+                    kem: R::KemKey {
+                        scheme: 1,
+                        mlkemEk: vec![3u8; 1568].into(),
+                        x25519: B256::repeat_byte(4),
+                    },
+                    sig: sig(),
+                }
+                .abi_encode(),
+            ),
+            (
+                "setPaymentRequest",
+                R::setPaymentRequestCall {
+                    ua,
+                    family: 2,
+                    chainUid: B256::repeat_byte(0x22),
+                    token: Address::repeat_byte(0x70),
+                    seq: 5,
+                    kemVersion: 1,
+                    k: 7,
+                    aK: vec![1u8; 64].into(),
+                    sig: sig(),
+                }
+                .abi_encode(),
+            ),
+        ]
+    }
+
+    /// Review round 3 class rule (controller 2026-12-06; closes E-11 and E-12, replaces B-7 / E-6): on the registry's
+    /// `setPaymentKemKey` and `setPaymentRequest` a simulation refusal is never the node's verdict. For each writer a
+    /// revert (`UAPaymentRequestSeq`, `UAPaymentRequestVersion`, `UAUnauthorized`) waits `queued` under its decoded
+    /// name with zero sends, and the node reads no count, version or slot (no `eth_call` but the simulation's and the
+    /// guard's own). Review E-7, the control: a router job whose target reverts the same errors keeps the plain path
+    /// (here its subject nonce spent: `consumed`).
     #[tokio::test]
-    async fn payment_request_ordering_verdicts() {
-        use crate::abi::{decode_revert, IUARegistry as R};
+    async fn payment_rows_refusals_wait_queued() {
+        use crate::abi::IUARegistry as R;
         use crate::guard::{revert_verdict, Verdict};
-        use alloy::sol_types::{SolCall, SolError};
+        use alloy::sol_types::SolError;
         let reg = Address::repeat_byte(0x5e);
-        let call = |seq: u32| R::setPaymentRequestCall {
-            ua: B256::repeat_byte(0x11),
-            family: 2,
-            chainUid: B256::repeat_byte(0x22),
-            token: Address::repeat_byte(0x70),
-            seq,
-            kemVersion: 1,
-            k: 7,
-            aK: vec![1u8; 64].into(),
-            sig: crate::abi::UASig {
-                keyData: Default::default(),
-                signature: Default::default(),
-                members: vec![],
-            },
-        };
-        let work = |seq: u32| Work {
-            job_id: Some(9),
-            to: reg,
-            data: call(seq).abi_encode().into(),
-            valid_until: u64::MAX,
-            envelope_until: u64::MAX,
-            meta: None,
-            entry: false,
-            typed: None,
-        };
-        let verdict = |count: Option<u64>, seq: u32, err: Vec<u8>| async move {
-            let (url, _) = fake_evm(Evm {
-                pay_req_count: count,
-                ..Default::default()
-            })
-            .await;
-            let chain =
-                crate::chain::tests::pinned_chain(&test_cfg(&url), PrivateKeySigner::random())
-                    .unwrap();
-            revert_verdict(&chain, &work(seq), decode_revert(&err)).await
-        };
-        let version = R::UAPaymentRequestVersion {
-            ua: B256::repeat_byte(0x11),
-            kemVersion: 1,
+        let cfg = move |c: &mut ChainCfg| c.ua_registries = vec![reg];
+        for (name, data) in payment_writes() {
+            for (sim, err) in [
+                ("pay_seq", "UAPaymentRequestSeq("),
+                ("pay_version", "UAPaymentRequestVersion("),
+                ("ua_unauthorized", "UAUnauthorized("),
+            ] {
+                let e = Evm {
+                    mtx_nonce: Some(0),
+                    sim: Some(sim),
+                    ..Default::default()
+                };
+                let (r, rpc) = outcomes(e, vec![call_job(9, reg, data.clone())], cfg).await;
+                assert!(
+                    r.len() == 1 && r[0].0 == "queued" && r[0].1.starts_with(err),
+                    "{name} {sim}: {r:?}"
+                );
+                assert!(
+                    rpc.lock().unwrap().sent.is_empty(),
+                    "{name} {sim}: zero sends"
+                );
+            }
         }
-        .abi_encode();
-        let r = verdict(Some(0), 0, version).await;
-        assert!(
-            matches!(&r, Verdict::Requeue(e) if e.starts_with("UAPaymentRequestVersion(")),
-            "{r:?}"
-        );
-        let seq = |s: u32| R::UAPaymentRequestSeq { seq: s }.abi_encode();
-        // review E-6: ahead of the count, equal to it (a predecessor landed between the simulation and the read) and the
-        // count unreadable (the view reverts) all wait; only a `seq` below the count (taken) is `dead`
-        for (count, s) in [(Some(3), 5), (Some(5), 5), (None, 5)] {
-            let r = verdict(count, s, seq(s)).await;
-            assert!(
-                matches!(&r, Verdict::Requeue(e) if e.contains("UAPaymentRequestSeq(")),
-                "{count:?} {s}: {r:?}"
-            );
-        }
-        let r = verdict(Some(3), 1, seq(1)).await;
-        assert!(
-            matches!(&r, Verdict::Dead(e) if e.starts_with("UAPaymentRequestSeq(")),
-            "taken: {r:?}"
-        );
-        // review E-7: a router job whose target reverts either payment error keeps the plain path (here its subject nonce
-        // spent: `consumed`), never the payment verdicts
         let (url, _) = fake_evm(Evm {
             mtx_nonce: Some(u64::MAX),
-            pay_req_count: Some(3),
             ..Default::default()
         })
         .await;
@@ -4617,16 +4628,66 @@ pub(crate) mod tests {
         )
         .unwrap()
         .0;
+        let ua = B256::repeat_byte(0x11);
         for err in [
-            R::UAPaymentRequestVersion {
-                ua: B256::repeat_byte(0x11),
-                kemVersion: 1,
-            }
-            .abi_encode(),
-            seq(5),
+            R::UAPaymentRequestVersion { ua, kemVersion: 1 }.abi_encode(),
+            R::UAPaymentRequestSeq { seq: 5 }.abi_encode(),
+            crate::abi::IUALedger::UAUnauthorized { ua }.abi_encode(),
         ] {
-            let r = revert_verdict(&chain, &w, decode_revert(&err)).await;
+            let r = revert_verdict(&chain, &w, crate::abi::decode_revert(&err)).await;
             assert!(matches!(&r, Verdict::Consumed(None)), "router job: {r:?}");
+        }
+    }
+
+    /// Review round 3 class rule: the wait ends at the job's deadline (NODE-JOB-20). Past its `validUntil` each payment
+    /// write is `dead` "expired before submit", nothing sent, though the chain would still refuse it (`UAPaymentRequestSeq`).
+    #[tokio::test]
+    async fn payment_rows_dead_past_their_deadline() {
+        let reg = Address::repeat_byte(0x5e);
+        let cfg = move |c: &mut ChainCfg| c.ua_registries = vec![reg];
+        for (name, data) in payment_writes() {
+            let mut job = call_job(9, reg, data);
+            job["op"]["validUntil"] = json!((now() - 1).to_string());
+            let e = Evm {
+                mtx_nonce: Some(0),
+                sim: Some("pay_seq"),
+                ..Default::default()
+            };
+            let (r, rpc) = outcomes(e, vec![job], cfg).await;
+            assert_eq!(
+                r,
+                [("dead".to_string(), "expired before submit".to_string())],
+                "{name}"
+            );
+            assert!(rpc.lock().unwrap().sent.is_empty(), "{name}: zero sends");
+        }
+    }
+
+    /// Review round 3 class rule: `dead` before the deadline comes only from the node's own intake refusals. A payment
+    /// write whose `ua` is not 32 bytes is refused at intake, `dead`, nothing simulated or sent.
+    #[tokio::test]
+    async fn payment_rows_intake_refusal_is_dead() {
+        let reg = Address::repeat_byte(0x5e);
+        let cfg = move |c: &mut ChainCfg| c.ua_registries = vec![reg];
+        for (name, data) in payment_writes() {
+            let mut job = call_job(9, reg, data);
+            job["op"]["args"]["ua"] = json!("0x11");
+            let e = Evm {
+                mtx_nonce: Some(0),
+                ..Default::default()
+            };
+            let (r, rpc) = outcomes(e, vec![job], cfg).await;
+            assert!(
+                r.len() == 1
+                    && r[0].0 == "dead"
+                    && r[0].1.contains("BAD_PAYLOAD: args.ua: not bytes32"),
+                "{name}: {r:?}"
+            );
+            let rpc = rpc.lock().unwrap();
+            assert!(
+                rpc.sent.is_empty() && !rpc.calls.iter().any(|m| m == "eth_estimateGas"),
+                "{name}: zero sends, no simulation"
+            );
         }
     }
 

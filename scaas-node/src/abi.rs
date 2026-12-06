@@ -384,7 +384,6 @@ sol! {
         function setKemKey(bytes32 ua, uint64 version, KemKey kem, UASig sig) external;
         function setPaymentKemKey(bytes32 ua, uint8 family, uint64 version, KemKey kem, UASig sig) external;
         function setPaymentRequest(bytes32 ua, uint8 family, bytes32 chainUid, address token, uint32 seq, uint64 kemVersion, uint32 k, bytes aK, UASig sig) external;
-        function paymentRequestCount(bytes32 ua, uint8 family, address token) external view returns (uint256);
         // group 3g (KV-1): the record of a key version; version 0 the key registered later, v >= 1 a rotation
         function storePqzPop(bytes32 ua, uint64 version, bytes pqzPop) external;
         function setPqzKey(bytes32 ua, uint64 version, bytes pqzKey, bytes32 pqzPopHash, UASig sig) external;
