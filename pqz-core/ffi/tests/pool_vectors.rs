@@ -403,3 +403,94 @@ fn cheats_refused() {
         "the counts line"
     );
 }
+
+/// one row's edits applied in order (negative.json's vocabulary: op, stmt_set, stmt_resize, stmt_flip, proof_resize,
+/// proof_flip)
+fn apply_edits(row: &str, op: &mut u8, st: &mut Vec<u8>, pf: &mut Vec<u8>) -> usize {
+    let at = row.find("\"edits\":[").unwrap() + 9;
+    let list = &row[at..at + row[at..].find("}]").unwrap() + 1];
+    let mut k = 0;
+    for e in list.split("},{") {
+        let e = e.trim_matches(|c| c == '{' || c == '}');
+        let (key, val) = e.split_once(':').unwrap();
+        let nums = |v: &str| -> Vec<String> {
+            v.trim_matches(|c| c == '[' || c == ']')
+                .split(',')
+                .map(|x| x.trim_matches('"').to_string())
+                .collect()
+        };
+        let v = nums(val);
+        let u = |i: usize| v[i].parse::<usize>().unwrap();
+        match key.trim_matches('"') {
+            "op" => *op = u(0) as u8,
+            "stmt_set" => {
+                let b = unhex(&v[1]);
+                st[u(0)..u(0) + b.len()].copy_from_slice(&b);
+            }
+            "stmt_resize" => st.resize(u(0), 0),
+            "stmt_flip" => st[u(0)] ^= 1 << u(1),
+            "proof_resize" => pf.resize(u(0), 0),
+            "proof_flip" => pf[u(0)] ^= 1 << u(1),
+            other => panic!("unknown edit {other}"),
+        }
+        k += 1;
+    }
+    k
+}
+
+/// PQP-119 kind (a): every positive that stores its proof has the sixteen named byte mutations; each edited input is
+/// the row's (length, SHA3-256) and refused by the pool verifier, its unedited input accepted (the positive control)
+#[test]
+fn negatives_refused() {
+    use sha3::{Digest, Sha3_256};
+    let s = fs::read_to_string(vectors().join(SET).join("negatives.json")).unwrap();
+    let rows: Vec<&str> = s.lines().filter(|l| l.contains("\"edits\":")).collect();
+    let stmts = stmt_rows();
+    let positives: Vec<&String> = stmts
+        .iter()
+        .filter(|r| r.contains("\"proofFile\":"))
+        .collect();
+    assert_eq!(
+        rows.len(),
+        16 * positives.len(),
+        "sixteen mutations per positive"
+    );
+    let mut checked = std::collections::BTreeSet::new();
+    for r in &rows {
+        let key = (field(r, "relation"), field(r, "flags"), field(r, "matrix"));
+        let pos = positives
+            .iter()
+            .find(|p| (field(p, "relation"), field(p, "flags"), field(p, "matrix")) == key)
+            .expect("a positive with its proof");
+        let (op0, st0, pf0) = (
+            num(pos, "op") as u8,
+            unhex(field(pos, "stmt")),
+            stored_proof(pos).unwrap(),
+        );
+        if checked.insert(key) {
+            assert!(
+                pqz_ffi::pool::verify(op0, &st0, &pf0).unwrap(),
+                "{key:?}: the positive control"
+            );
+        }
+        let (mut op, mut st, mut pf) = (op0, st0, pf0);
+        assert!(apply_edits(r, &mut op, &mut st, &mut pf) >= 1);
+        let mut input = vec![op];
+        input.extend((st.len() as u32).to_be_bytes());
+        input.extend(&st);
+        input.extend(&pf);
+        assert_eq!(input.len(), num(r, "inputBytes"), "{}", field(r, "name"));
+        assert_eq!(
+            hex_of(&Sha3_256::digest(&input)),
+            field(r, "inputSha3"),
+            "{}",
+            field(r, "name")
+        );
+        assert!(
+            !pqz_ffi::pool::verify(op, &st, &pf).unwrap(),
+            "{} accepted",
+            field(r, "name")
+        );
+    }
+    assert_eq!(checked.len(), positives.len());
+}

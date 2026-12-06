@@ -32,6 +32,7 @@ use pqzh_ligero::pool::fixture::{
 use pqzh_ligero::pool::hash::{self as h, PoolMatrix, Tree, D8};
 use pqzh_ligero::ring::{centre, encrypt, polys, N};
 use sha2::{Digest, Sha256};
+use sha3::Sha3_256;
 
 const INPUTS: [&str; 3] = ["hash-mds.json", "hash-p2.json", "derive.json"];
 const MATRICES: [(PoolMatrix, &str); 2] = [(PoolMatrix::Mds, "mds"), (PoolMatrix::P2, "p2")];
@@ -624,6 +625,7 @@ fn proofs(dir: &Path) -> Result<Vec<(String, String)>, String> {
         format!("{{\n{}\n}}\n", h.join(",\n"))
     };
     let mut files = Vec::new();
+    let mut pos = Vec::new();
     let (mut rows, mut maxes, mut self_rows) = (Vec::new(), Vec::new(), Vec::new());
     for (m, mname) in MATRICES {
         let dear: Vec<(PoolName, Flags)> = [8u8, 9, 10, 11, 12, 14]
@@ -664,6 +666,7 @@ fn proofs(dir: &Path) -> Result<Vec<(String, String)>, String> {
                 ("zeroKnowledge", "false".into()),
             ];
             if every || is_dear || selftest {
+                pos.push((n, fl.clone(), mname, x.op, st.clone(), pf.clone()));
                 let pfile = proof_file(n.name(), &fl, mname);
                 r.push(("proofFile", q(&pfile)));
                 files.push((
@@ -816,11 +819,178 @@ fn proofs(dir: &Path) -> Result<Vec<(String, String)>, String> {
             vec![section("sources", &self_rows)],
         ),
     ));
+    // negatives.json (PQP-119 kind (a)): named byte mutations of every positive that stores its proof
+    let mut nrows = Vec::new();
+    for (n, fl, mname, op, st, pf) in &pos {
+        for (what, edits) in mutations(*op, st, pf) {
+            let (mut o, mut s2, mut p2) = (*op, st.clone(), pf.clone());
+            for e in &edits {
+                e.apply(&mut o, &mut s2, &mut p2);
+            }
+            let why = reason(o, &s2, &p2);
+            if why == "ACCEPTED" {
+                return Err(format!("{} {fl} {mname}: {what}: accepted", n.name()));
+            }
+            let mut input = vec![o];
+            input.extend((s2.len() as u32).to_be_bytes());
+            input.extend(&s2);
+            input.extend(&p2);
+            let ej: Vec<String> = edits.iter().map(Edit::json).collect();
+            nrows.push(obj(&[
+                ("name", q(&format!("{} {fl} {mname}: {what}", n.name()))),
+                ("relation", q(n.name())),
+                ("flags", q(fl)),
+                ("matrix", q(mname)),
+                ("op", op.to_string()),
+                ("proofFile", q(&proof_file(n.name(), fl, mname))),
+                ("edits", format!("[{}]", ej.join(","))),
+                ("inputBytes", input.len().to_string()),
+                (
+                    "inputSha3",
+                    q(&hex(&<Sha3_256 as sha3::Digest>::digest(&input))),
+                ),
+                ("expect", q("0")),
+                ("reason", q(&why)),
+            ]));
+        }
+    }
+    let mut h = head("negatives");
+    h.push(
+        "  \"description\": \"PQP-119 kind (a): each row is the honest precompile input u8(op) || be32(len(stmt)) || stmt || proof of a positive (its statement in stmts.json, its proof in proofFile) with edits applied in order, in negative.json's vocabulary: op = the op byte; stmt_set / proof_set [offset, hex] overwrite; stmt_resize / proof_resize truncate or zero-extend; stmt_flip / proof_flip [byte, bit]. inputSha3 = SHA3-256 (FIPS 202) of the edited input. expect: every reader refuses it (0). reason: pqz-stmt's decode_pool Reject, ProofLength (outside 1..=max_proof_len), or verify (decoded, the pool verifier refuses)\"".into(),
+    );
+    h.push(format!(
+        "  \"counts\": {{\"positives\":{},\"rows\":{}}}",
+        pos.len(),
+        nrows.len()
+    ));
+    files.push((
+        "negatives.json".into(),
+        doc(h, vec![section("rows", &nrows)]),
+    ));
     files.push((
         "forced.json".into(),
         doc(head("forced"), vec![section("rows", &forced)]),
     ));
     Ok(files)
+}
+
+/// one named byte mutation of PQP-119's kind (a), in negative.json's edit vocabulary
+enum Edit {
+    Op(u8),
+    StmtSet(usize, Vec<u8>),
+    StmtResize(usize),
+    StmtFlip(usize, u8),
+    ProofResize(usize),
+    ProofFlip(usize, u8),
+}
+
+impl Edit {
+    fn json(&self) -> String {
+        match self {
+            Edit::Op(o) => format!("{{\"op\":{o}}}"),
+            Edit::StmtSet(at, b) => format!("{{\"stmt_set\":[{at},\"{}\"]}}", hex(b)),
+            Edit::StmtResize(l) => format!("{{\"stmt_resize\":{l}}}"),
+            Edit::StmtFlip(at, bit) => format!("{{\"stmt_flip\":[{at},{bit}]}}"),
+            Edit::ProofResize(l) => format!("{{\"proof_resize\":{l}}}"),
+            Edit::ProofFlip(at, bit) => format!("{{\"proof_flip\":[{at},{bit}]}}"),
+        }
+    }
+    fn apply(&self, op: &mut u8, st: &mut Vec<u8>, pf: &mut Vec<u8>) {
+        match self {
+            Edit::Op(o) => *op = *o,
+            Edit::StmtSet(at, b) => st[*at..at + b.len()].copy_from_slice(b),
+            Edit::StmtResize(l) => st.resize(*l, 0),
+            Edit::StmtFlip(at, bit) => st[*at] ^= 1 << bit,
+            Edit::ProofResize(l) => pf.resize(*l, 0),
+            Edit::ProofFlip(at, bit) => pf[*at] ^= 1 << bit,
+        }
+    }
+}
+
+/// the pool ops, in order
+const POOL_OPS: [u8; 6] = [8, 9, 10, 11, 12, 14];
+
+/// the kind (a) mutations of one positive: dispatch (PQP-119), the pre-checks (PQP-50) and the transcript binding
+fn mutations(op: u8, st: &[u8], pf: &[u8]) -> Vec<(String, Vec<Edit>)> {
+    use pqz_stmt::pool::{PQZH_POOL_ID_MDS, PQZH_POOL_ID_P2};
+    let next = POOL_OPS[(POOL_OPS.iter().position(|&o| o == op).unwrap() + 1) % POOL_OPS.len()];
+    let (on, of) = OP_TAGS
+        .iter()
+        .copied()
+        .find(|(m, _)| m.op() == next)
+        .unwrap();
+    let psid: [u8; 32] = st[32..64].try_into().unwrap();
+    let other = if psid == PQZH_POOL_ID_MDS {
+        PQZH_POOL_ID_P2
+    } else {
+        PQZH_POOL_ID_MDS
+    };
+    // the first field word: `π`'s first lane (after the depositor word in a ragequit)
+    let fw = if op == 12 { 224 } else { 192 };
+    let max = pqz_ffi::pool::max_proof_len(op, st[..32].try_into().unwrap(), &psid).unwrap();
+    let e = |s: &str, v: Vec<Edit>| (s.to_string(), v);
+    vec![
+        e("op byte: the next pool op", vec![Edit::Op(next)]),
+        e("op byte: 3", vec![Edit::Op(3)]),
+        e(
+            "the other matrix's pool id",
+            vec![Edit::StmtSet(32, other.to_vec())],
+        ),
+        e(
+            "PQZH_ID",
+            vec![Edit::StmtSet(32, pqz_stmt::PQZH_ID.to_vec())],
+        ),
+        e(
+            "PQZL_ID",
+            vec![Edit::StmtSet(32, pqz_stmt::PQZL_ID.to_vec())],
+        ),
+        e(
+            "the next pool op's opTag",
+            vec![Edit::StmtSet(0, op_tag(on, of).to_vec())],
+        ),
+        e("statement length - 1", vec![Edit::StmtResize(st.len() - 1)]),
+        e(
+            "statement length + 32",
+            vec![Edit::StmtResize(st.len() + 32)],
+        ),
+        e(
+            "a field word = q",
+            vec![Edit::StmtSet(fw, pqz_stmt::Q.to_be_bytes().to_vec())],
+        ),
+        e("ctx bit flipped", vec![Edit::StmtFlip(191, 0)]),
+        e(
+            "statement last bit flipped",
+            vec![Edit::StmtFlip(st.len() - 1, 0)],
+        ),
+        e("proof empty", vec![Edit::ProofResize(0)]),
+        e(
+            "proof one byte short",
+            vec![Edit::ProofResize(pf.len() - 1)],
+        ),
+        e("proof over max_proof_len", vec![Edit::ProofResize(max + 1)]),
+        e(
+            "proof over MAX_PROOF_PQZH",
+            vec![Edit::ProofResize(pqz_stmt::MAX_PROOF_PQZH + 1)],
+        ),
+        e("proof bit flipped", vec![Edit::ProofFlip(pf.len() / 2, 0)]),
+    ]
+}
+
+/// why the readers refuse `(op, stmt, proof)`: decode_pool's Reject, ProofLength, verify; `ACCEPTED` if they do not
+fn reason(op: u8, st: &[u8], pf: &[u8]) -> String {
+    match pqz_stmt::pool::decode_pool(op, st) {
+        Err(e) => format!("{e:?}"),
+        Ok(s) => match pqz_ffi::pool::max_proof_len(op, &s.header.op_tag, &s.header.psid) {
+            Some(max) if (1..=max).contains(&pf.len()) => {
+                if pqz_ffi::pool::verify(op, st, pf).unwrap_or(true) {
+                    "ACCEPTED".into()
+                } else {
+                    "verify".into()
+                }
+            }
+            _ => "ProofLength".into(),
+        },
+    }
 }
 
 /// a cheat row's file name: its name with every other character than `[A-Za-z0-9_]` as `-`
@@ -943,6 +1113,7 @@ fn main() -> ExitCode {
                     "max-proof-len.json",
                     "selftest.json",
                     "forced.json",
+                    "negatives.json",
                 ]);
                 if SET == "n2304-kmax4096" {
                     done.extend(["cheat.json", "cheats/"]);
