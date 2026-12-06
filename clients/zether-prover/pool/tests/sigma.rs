@@ -1269,3 +1269,83 @@ fn recipient_is_the_keys_ua() {
     let o = prove_withdraw(&keys(9).0, var(9), &ok, note(label0(), W)).unwrap();
     assert_eq!(verify_withdraw(&keys(9).1, var(9), &ok, &o), Ok(()));
 }
+
+/// Review Z-9 (Codex C-7; Fable A-5): the credit's auditor copy is the one the statement asks for (`credit_copy`); a
+/// proof with the copy and one without, each checked against both expectations.
+#[test]
+fn credit_copy_is_the_statements() {
+    for copy in [true, false] {
+        let s = WithdrawStmt {
+            credit_copy: copy,
+            ..wstmt(94)
+        };
+        let o = prove_withdraw(&keys(8).0, var(8), &s, note(label0(), W)).unwrap();
+        let c = o.credit.unwrap().0;
+        assert_eq!(!c.c_wa.is_zero(), copy);
+        assert_eq!(verify_withdraw(&keys(8).1, var(8), &s, &o), Ok(()));
+        let flipped = WithdrawStmt {
+            credit_copy: !copy,
+            ..s
+        };
+        assert_eq!(
+            verify_withdraw(&keys(8).1, var(8), &flipped, &o),
+            Err(SigmaError::AuditorCopy),
+            "a credit {} the copy verified against credit_copy = {}",
+            if copy { "with" } else { "without" },
+            !copy
+        );
+    }
+}
+
+/// Review Z-10 (Codex A-11, C-8): a verified result carries the digest, `fee`, `poolId` and `ctx` the verifier
+/// computed; another value in any of them is refused.
+#[test]
+fn result_fields_are_the_verified() {
+    for id in [1u8, 9] {
+        let s = wstmt(95);
+        let o = prove_withdraw(&keys(id).0, var(id), &s, note(label0(), W)).unwrap();
+        let vk = &keys(id).1;
+        assert_eq!(verify_withdraw(vk, var(id), &s, &o), Ok(()));
+        let one = Fr::from(1u64);
+        let mut changed: Vec<(&str, WithdrawProof)> = Vec::new();
+        let mut x = o.clone();
+        x.digest[31] ^= 1;
+        changed.push(("digest", x));
+        for (name, edit) in [
+            (
+                "fee",
+                (|p: &mut WithdrawProof, d: Fr| p.public.fee += d) as fn(&mut WithdrawProof, Fr),
+            ),
+            ("poolId", |p, d| p.public.pool_id += d),
+            ("ctx", |p, d| p.public.ctx += d),
+        ] {
+            let mut x = o.clone();
+            edit(&mut x, one);
+            changed.push((name, x));
+        }
+        for (name, x) in changed {
+            assert_eq!(
+                verify_withdraw(vk, var(id), &s, &x),
+                Err(SigmaError::BadProof),
+                "circuit {id}: a result with another {name} verified"
+            );
+        }
+    }
+}
+
+/// Review Z-11 (Codex A-10): the product deposit prover proves only an opening of the transfer's `C_out`, `D_out`
+/// (`C_out = v·G + s·H_pool`, `D_out = s·G`); another `v` or `s` is refused before PLONK runs (the test path keeps
+/// such inputs for the published negatives).
+#[test]
+fn deposit_opening_checked() {
+    let st = dstmt(D, V);
+    let ok = prove_deposit(&keys(18).0, &st, dwit(V), f(X_S)).unwrap();
+    assert_eq!(verify_deposit(&keys(18).1, &st, &ok), Ok(()));
+    for (name, v, s) in [("v", V + 1, X_S), ("s", V, X_S + 1)] {
+        assert_eq!(
+            prove_deposit(&keys(18).0, &st, dwit(v), f(s)).map(|_| ()),
+            Err(SigmaError::Input("C_out, D_out: not opened by (v, s)")),
+            "a deposit with another {name} than the transfer's was proved"
+        );
+    }
+}

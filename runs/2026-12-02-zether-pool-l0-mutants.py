@@ -864,14 +864,23 @@ TASKS["R1"] = [
        [(SIG, "    if var.hidden {\n        recipient_ok(st)?;\n    }\n    Ok(withdraw_call(", "    Ok(withdraw_call(")],
        "sigma", "recipient_is_the_keys_ua", "the prover encrypted to a key other than the recipient's"),
     r1("z7-verify-unchecked",
-       [(SIG, "    if var.hidden {\n        recipient_ok(st)?;\n    }\n    // the contract's public inputs",
-         "    // the contract's public inputs")],
+       [(SIG, "    if var.hidden {\n        recipient_ok(st)?;\n    }\n    if let Some((c, _)) = &out.credit {",
+         "    if let Some((c, _)) = &out.credit {")],
        "sigma", "recipient_is_the_keys_ua", "a credit to a key other than the recipient's verified"),
     # Z-5: the pool deposit proves the transfer it prepared, the digest bound and nothing else changed
     ("z5-transfer-moves",
      [(f"{ZP}/src/zether.rs", "    st.header.binding = Binding::Unwrap(statement_digest);\n",
        "    st.header.binding = Binding::Unwrap(statement_digest);\n    st.header.salt[15] ^= 1;\n")],
      f"{R_ZP} pool_transfer_independent_of_digest", "the proved transfer is not the prepared one"),
+    # Z-9: the credit's auditor copy is the statement's credit_copy
+    r1("z9-copy-unchecked", [(SIG, ") != st.credit_copy {", ") != st.credit_copy && false {")],
+       "sigma", "credit_copy_is_the_statements", "verified against credit_copy"),
+    # Z-10: the verified result carries the verified digest and public fields
+    r1("z10-result-unchecked", [(SIG, "    if out.digest != digest || out.public != public {", "    if false {")],
+       "sigma", "result_fields_are_the_verified", "a result with another digest verified"),
+    # Z-11: the product deposit prover checks the transfer's opening
+    r1("z11-opening-unchecked", [(SIG, "        || (gen() * s).into_affine() != st.d_out\n", "        && (gen() * s).into_affine() != st.d_out\n")],
+       "sigma", "deposit_opening_checked", "a deposit with another v than the transfer's was proved"),
     # Z-2: no bare PLONK verifier in a product build (the doc test plonk_verify_not_public, without test-hooks)
     ("z2-verify-public",
      [(PM, "#[cfg(feature = \"test-hooks\")]\npub fn verify(", "pub fn verify(")],

@@ -70,6 +70,9 @@ pub enum SigmaError {
     BadCredit,
     /// The key was not made for this entry's `circuitId` (`keys::preprocess_id`; review Z-1).
     KeyMismatch,
+    /// The credit's auditor copy is not the one the statement asks for (`credit_copy`; review Z-9; on chain the
+    /// token's `auditorMode` decides, `PoolAuditorCopy`, ZAP-62 (7)).
+    AuditorCopy,
 }
 
 /// A point the call encrypts to or links with: on the curve, in the subgroup, not `O` (review Z-3: with an identity
@@ -654,13 +657,20 @@ fn deposit_call(
 }
 
 /// P1's deposit entry (circuit 18): `wit` the note's `v` and `p`, `s` the transfer's own opening of `C_out` (its
-/// blinding under `H_pool`), `D` in the statement.
+/// blinding under `H_pool`), `D` in the statement. An opening that is not `(C_out, D_out)`'s is refused before
+/// proving (the test path keeps it for the published negatives).
 pub fn prove_deposit(
     pk: &ProvingKey,
     st: &DepositStmt,
     wit: DepositWit,
     s: Fr,
 ) -> Result<DepositProof, SigmaError> {
+    // the transfer's opening (review Z-11): `C_out = v·G + s·H_pool`, `D_out = s·G`, else the Σ would not verify
+    if (gen() * Fr::from(wit.v) + st.h_pool * s).into_affine() != st.c_out
+        || (gen() * s).into_affine() != st.d_out
+    {
+        return Err(SigmaError::Input("C_out, D_out: not opened by (v, s)"));
+    }
     Ok(deposit_call(pk, st, wit, s, os_seed()?, Forge::default())?.0)
 }
 
@@ -1390,7 +1400,13 @@ fn withdraw_verify(
     if var.hidden {
         recipient_ok(st)?;
     }
-    // the contract's public inputs: its fields, `fee` and `poolId` from the statement, `ctx` from the digest
+    if let Some((c, _)) = &out.credit {
+        if (!c.c_wa.is_zero() || !c.d_wa.is_zero()) != st.credit_copy {
+            return Err(SigmaError::AuditorCopy);
+        }
+    }
+    // the contract's public inputs: its fields, `fee` and `poolId` from the statement, `ctx` from the digest; the
+    // result carries the same, or is refused (review Z-10)
     let digest = withdraw_digest(var, st, out);
     let public = WithdrawPublic {
         fee: Fr::from(st.fee),
@@ -1398,6 +1414,9 @@ fn withdraw_verify(
         ctx: Fr::from_be_bytes_mod_order(&digest),
         ..out.public
     };
+    if out.digest != digest || out.public != public {
+        return Err(SigmaError::BadProof);
+    }
     let ccp: Vec<G1Affine> = out
         .credit
         .iter()
