@@ -23,7 +23,7 @@
 //!
 //! **Circuit separation** (review Z-24). The transcript absorbs the key's selector and sigma commitments, not a
 //! `circuitId` or ZAP-9's digest (upstream's header, unchanged): a proof is bound to the key it was made with, and no
-//! two of the 19 keys share those commitments (a committing gate sets `q_o` on its row; `selector_commitments_live`).
+//! two of the 19 built keys share those commitments (a committing gate sets `q_o` on its row; `selector_commitments_live`).
 //! Which key a statement is checked under is the caller's choice; the pool's entries bind it: a key from
 //! [`crate::keys::preprocess_id`] carries its `circuitId` and digest, and the strict, deposit and withdraw entries
 //! refuse a key of another `circuitId` (`KeyMismatch`, review Z-1). Absorbing the digest as well would not stop a
