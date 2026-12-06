@@ -26,6 +26,17 @@ int main(void) {
     printf("c_abi: selftest ");
     for (int i = 0; i < 32; i++)
         printf("%02x", out[i]);
+    /* the pool length table: size query, then the table; a short buffer is not written */
+    ptrdiff_t need = -pqz_pool_rows(NULL, 0);
+    uint8_t *rows = malloc(need + 1);
+    fails += need < 0 || need % 37 != 0 || rows == NULL;
+    if (rows != NULL && need > 0) {
+        memset(rows, 0xEE, need + 1);
+        fails += pqz_pool_rows(rows, need - 1) != -need || rows[0] != 0xEE;
+        fails += pqz_pool_rows(rows, need + 1) != need || rows[need] != 0xEE;
+    }
+    free(rows);
+    printf("\nc_abi: pool rows %td", need / 37);
     printf("\nc_abi: %s (%d failures)\n", fails ? "FAIL" : "ok", fails);
     return fails != 0;
 }

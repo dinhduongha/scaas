@@ -288,7 +288,8 @@ fn one_mib_stack() {
 fn digest_lines() {
     let s = fixture::digest_lines(&PQZL_ID, true)
         + &fixture::digest_lines(&PQZH_ID, true)
-        + &fixture::selftest_line();
+        + &fixture::selftest_line()
+        + &fixture::pool_rows_line();
     // 8 forms + the op 7 shapes with M <= 4, each id; PQZL without the shapes above WASM_PQZL_MAX_LEGS (the C backend's
     // wasm32 refusal, printed natively as `Statement(Legs)`: fixture::digest_lines)
     let shapes = |id: &Word| {
@@ -306,6 +307,60 @@ fn digest_lines() {
     );
     if let Ok(p) = std::env::var("PQZ_FFI_DIGESTS") {
         std::fs::write(p, s).unwrap();
+    }
+}
+
+/// pqz-pool L1 Task 24 (PQP-51): `pqz_pool_rows` writes this set's pool length table, one 37-byte row `u8(op) ‖ id ‖
+/// be32(stmtLen)` per `pool::rows()` entry in its order, and returns the bytes written; a `cap` too small (or a null
+/// `out`) writes nothing and returns `-needed`; a set without a pool has no row (0)
+#[test]
+fn pool_rows_c_abi() {
+    let rows = pqz_ffi::pool::rows();
+    let want: Vec<u8> = rows
+        .iter()
+        .flat_map(|r| {
+            let mut b = vec![r.op];
+            b.extend(r.id);
+            b.extend((r.stmt_len as u32).to_be_bytes());
+            b
+        })
+        .collect();
+    assert_eq!(want.len(), 37 * rows.len());
+    let n = want.len() as isize;
+    // SAFETY: a null `out` with cap 0, then buffers of the stated capacity
+    unsafe {
+        assert_eq!(pqz_ffi::pqz_pool_rows(std::ptr::null_mut(), 0), -n);
+        let mut buf = vec![0xeeu8; want.len() + 1];
+        assert_eq!(pqz_ffi::pqz_pool_rows(buf.as_mut_ptr(), buf.len()), n);
+        assert_eq!(&buf[..want.len()], &want[..]);
+        assert_eq!(buf[want.len()], 0xee, "nothing past the rows");
+        if n > 0 {
+            let mut short = vec![0xeeu8; want.len() - 1];
+            assert_eq!(pqz_ffi::pqz_pool_rows(short.as_mut_ptr(), short.len()), -n);
+            assert!(
+                short.iter().all(|&b| b == 0xee),
+                "a short buffer is not written"
+            );
+        }
+    }
+    if pqz_stmt::pool::HAS_POOL {
+        use pqz_stmt::pool::{stmt_len, OP_TAGS, PQZH_POOL_ID_MDS, PQZH_POOL_ID_P2};
+        let mut keys: Vec<(u8, usize)> = OP_TAGS
+            .iter()
+            .map(|&(n, f)| (n.op(), stmt_len(n, f)))
+            .collect();
+        keys.sort();
+        keys.dedup();
+        assert_eq!(
+            rows.len(),
+            2 * keys.len(),
+            "each (op, stmtLen) under each pool id"
+        );
+        assert!(rows
+            .iter()
+            .all(|r| r.id == PQZH_POOL_ID_MDS || r.id == PQZH_POOL_ID_P2));
+    } else {
+        assert_eq!(n, 0);
     }
 }
 
@@ -328,6 +383,7 @@ fn header_matches() {
     assert_eq!(def("PQZ_FFI_NODE_FAULT"), PQZ_FFI_NODE_FAULT as i64);
     assert!(!h.contains("#define PQZ_FFI_MAX_INPUT"));
     assert!(h.contains("size_t pqz_max_input (void);"));
+    assert!(h.contains("ptrdiff_t pqz_pool_rows (uint8_t *out, size_t cap);"));
     assert_eq!(pqz_ffi::pqz_max_input(), MAX_INPUT);
     assert_eq!(MAX_INPUT, 524_288); // every set since the R0 review fix (owner 2026-10-25; n2048-kmax1024 was 393,216)
     assert_eq!(def("PQZ_FFI_OUT_BYTES"), 32);

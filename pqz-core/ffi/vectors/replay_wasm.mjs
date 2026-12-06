@@ -10,6 +10,7 @@
 // its per-set limit in wasm32 (pqzl::WASM_PQZL_MAX_LEGS = C_WASM_MAX_LEGS, 1 or 2; one 512 MiB arena): there the native
 // proof is verified through the wasm32 precompile and the prover must refuse (proof length 0). The Rust backend
 // (default) proves M = 8 too (port plan Task 12). The module's pqzl_max_legs() gives the limit (review 3w Codex u3-2).
+// The pool's vector rows (pqz-pool L1 Task 24): smartcontracts/vectors/pqz-pool/<set>/ through the same module.
 // Prints JSON lines; exit 1 on any difference.
 //   [PQZ_SET=<set>] node replay_wasm.mjs <pqz_ffi_wasm.wasm> [vector dir]
 // default dir: the set's vectors, PQZ_SET default n2304-kmax4096 (the builds' default, plan 5h Task 8d; n2048-kmax1024:
@@ -200,6 +201,80 @@ for (const r of NEG) {
   out({ split_row: r.name, input_equal: inp.length === r.input_bytes && sha === r.input_sha3, wasm_offchain: off });
 }
 fails += negFails;
+// the pool's rows (pqz-pool L1 Task 24, PQP-119): every stored positive of the set's stmts.json valid through the wasm32
+// precompile and the off-chain entry, every forced row and negatives.json row (its input_bytes / input_sha3 checked)
+// refused by both, op 13's exact input the self-test digest (2). The module's pool table (pqz_pool_rows) says whether
+// the set has a pool: a set with one and no vector directory fails.
+const POOL = new URL(`../../../smartcontracts/vectors/pqz-pool/${SET}/`, import.meta.url).pathname;
+const poolRows = -x.pqz_pool_rows(0, 0) / 37;
+const pool = { rows: poolRows, positives: 0, forced: 0, negatives: 0, fails: 0 };
+if (poolRows > 0 && !existsSync(`${POOL}/stmts.json`)) {
+  out({ pool: `${SET}: ${poolRows} pool rows and no ${POOL}stmts.json` });
+  pool.fails++;
+} else if (poolRows > 0) {
+  const P = (n) => JSON.parse(readFileSync(`${POOL}/${n}`, "utf8"));
+  const h0 = (v) => hex(v.replace(/^0x/, ""));
+  const input = (op, s, p) => {
+    const inp = new Uint8Array(5 + s.length + p.length);
+    inp[0] = op;
+    new DataView(inp.buffer).setUint32(1, s.length);
+    inp.set(s, 5);
+    inp.set(p, 5 + s.length);
+    return inp;
+  };
+  const both = (inp) => [x.precompile_v(put(inp), inp.length), x.offchain_v(put(inp), inp.length)];
+  const key = (r) => `${r.relation} ${r.flags} ${r.matrix}`;
+  const pos = {};
+  for (const r of P("stmts.json").rows.filter((r) => r.proofFile)) {
+    pos[key(r)] = [r.op, h0(r.stmt), h0(P(r.proofFile).proof)];
+    const [pre, off] = both(input(...pos[key(r)]));
+    pool.positives++;
+    if (pre !== 1 || off !== 1) {
+      pool.fails++;
+      out({ pool_positive: key(r), wasm_precompile: pre, wasm_offchain: off });
+    }
+  }
+  for (const r of P("forced.json").rows) {
+    const [pre, off] = both(input(r.op, h0(r.stmt), h0(r.proof)));
+    pool.forced++;
+    if (pre !== 0 || off !== 0) {
+      pool.fails++;
+      out({ pool_forced: r.circuit, wasm_precompile: pre, wasm_offchain: off });
+    }
+  }
+  for (const r of P("negatives.json").rows) {
+    let [op, s, p] = pos[key(r)];
+    s = Array.from(s);
+    p = Array.from(p);
+    for (const e of r.edits) {
+      const [[k, v]] = Object.entries(e);
+      if (k === "op") op = v;
+      else if (k === "stmt_set") s.splice(v[0], (v[1].length - 2) / 2, ...h0(v[1]));
+      else if (k === "stmt_resize" || k === "proof_resize") {
+        const a = k === "stmt_resize" ? s : p;
+        a.length = Math.min(a.length, v);
+        while (a.length < v) a.push(0);
+      } else if (k === "stmt_flip") s[v[0]] ^= 1 << v[1];
+      else if (k === "proof_flip") p[v[0]] ^= 1 << v[1];
+      else throw new Error(`pool row ${r.name}: edit ${k}`);
+    }
+    const inp = input(op, s, p);
+    const sha = "0x" + createHash("sha3-256").update(inp).digest("hex");
+    const [pre, off] = both(inp);
+    pool.negatives++;
+    if (inp.length !== r.inputBytes || sha !== r.inputSha3 || pre !== 0 || off !== 0) {
+      pool.fails++;
+      out({ pool_negative: r.name, input_equal: inp.length === r.inputBytes && sha === r.inputSha3, pre, off });
+    }
+  }
+  const st = x.precompile_v(put(Uint8Array.from([13, 0, 0, 0, 0])), 5);
+  if (st !== 2) {
+    pool.fails++;
+    out({ pool_selftest: st });
+  }
+}
+fails += pool.fails;
+out({ pool });
 out({
   cases: cases.length,
   split: SPLIT.length,

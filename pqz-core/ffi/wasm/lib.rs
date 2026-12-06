@@ -19,6 +19,7 @@ pub extern "C" fn run(sel: u32) -> u32 {
         }
     }
     s += &fixture::selftest_line();
+    s += &fixture::pool_rows_line();
     OUT.with(|o| {
         *o.borrow_mut() = s;
         o.borrow().len() as u32

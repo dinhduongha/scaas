@@ -100,6 +100,13 @@ ffi_native() {
         nm -D --undefined-only "$SO"
         echo "\$ nm -D --defined-only $SO | grep ' T '"
         nm -D --defined-only "$SO" | grep ' T '
+        # the C ABI the library exports: exactly pqz_ffi.h's functions (pqz-pool L1 Task 24 adds pqz_pool_rows)
+        CABI=$(nm -D --defined-only "$SO" | awk '$2 == "T" && $3 ~ /^pqz_/ {print $3}' | sort | tr '\n' ' ')
+        echo "C ABI exports: $CABI"
+        [ "$CABI" = "pqz_max_input pqz_pool_rows pqz_precompile " ] || {
+            echo "C ABI exports are not pqz_ffi.h's (pqz_max_input pqz_pool_rows pqz_precompile) [rc=1]"
+            f=1
+        }
         echo "# GMP / MPFR / HEXL names or strings (glic/absence.sh's pattern), libm and float imports"
         # strings of 6+ characters: a 4-character window of random rodata (e.g. "fGMP" in a table at n2048-kmax1024) is not a
         # library name; libgmp.so.10 / libmpfr.so.6 give the same hit counts at -n 6 as at -n 4 (623 / 737)

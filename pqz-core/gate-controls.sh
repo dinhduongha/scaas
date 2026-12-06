@@ -34,7 +34,17 @@ printf '#!/bin/sh\n[ "${CTL_WASM_DIFF:-0}" = 1 ] && echo %s || echo %s\n' "'{\"d
 printf '#!/bin/sh\n[ "${CTL_HOOKS:-0}" = 1 ] && echo TEST_ARENA_MB\nexit 0\n' >"$T/bin/strings"
 # clang: an executable that exits 0
 printf '#!/bin/sh\nwhile [ "$1" != -o ]; do shift; done\nprintf "#!/bin/sh\\nexit 0\\n" > "$2" && chmod +x "$2"\n' >"$T/bin/clang"
-for t in readelf nm llvm-nm-18; do printf '#!/bin/sh\nexit 0\n' >"$T/bin/$t"; done
+for t in readelf llvm-nm-18; do printf '#!/bin/sh\nexit 0\n' >"$T/bin/$t"; done
+# nm: the cdylib's C ABI exports (CTL_SYMS=1: pqz_pool_rows missing)
+cat >"$T/bin/nm" <<'EOF'
+#!/bin/sh
+case "$*" in *--defined-only*)
+  echo "0000000000001000 T pqz_max_input"
+  [ "${CTL_SYMS:-0}" = 1 ] || echo "0000000000001100 T pqz_pool_rows"
+  echo "0000000000001200 T pqz_precompile" ;;
+esac
+exit 0
+EOF
 chmod +x "$T/bin"/*
 P=$T/bin:$PATH
 bad=0
@@ -57,6 +67,7 @@ ctl 1 "ffi/run.sh, cargo build fails (part ffi/native)" CTL_CARGO_FAIL=build sh 
 ctl 1 "ffi/run.sh, clippy fails (part ffi/native)" CTL_CARGO_FAIL=clippy sh $F ctl
 ctl 1 "ffi/run.sh, test hooks in the production cdylib" CTL_HOOKS=1 sh $F ctl
 ctl 1 "ffi/run.sh, native != wasm32" CTL_WASM_DIFF=1 sh $F ctl
+ctl 1 "ffi/run.sh, a C ABI export missing (part ffi/native)" CTL_SYMS=1 sh $F ctl
 ctl 1 "ffi/run.sh, the bench fails (part ffi/bench)" CTL_CARGO_FAIL=run sh $F ctl
 # fuzz/run.sh: a stub fuzz binary (CTL_FUZZ_RC: its status; CTL_FINDING=1: an oracle's FINDING line) and seeds.py's
 # honest input file

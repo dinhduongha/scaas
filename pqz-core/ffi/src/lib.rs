@@ -239,6 +239,39 @@ pub extern "C" fn pqz_max_input() -> usize {
     MAX_INPUT
 }
 
+/// This build's pool length table (PQP-51's schedule key, [`pool::rows`] in its order) as the C ABI writes it: per row
+/// `u8(op) ‖ id (32 bytes) ‖ be32(stmtLen)`, 37 bytes; empty at a set without a pool
+pub fn pool_rows_bytes() -> Vec<u8> {
+    pool::rows()
+        .iter()
+        .flat_map(|r| {
+            let mut b = Vec::with_capacity(37);
+            b.push(r.op);
+            b.extend_from_slice(&r.id);
+            b.extend_from_slice(&(r.stmt_len as u32).to_be_bytes());
+            b
+        })
+        .collect()
+}
+
+/// C ABI for the node (pqz-pool L1 Task 24; PQP-51): writes [`pool_rows_bytes`] to `out` and returns the bytes
+/// written; a null `out` or a `cap` below the table's size writes nothing and returns `-needed` (the caller allocates
+/// and calls again); 0 at a set without a pool. Never unwinds.
+///
+/// # Safety
+/// `out` must point to `cap` writable bytes, or be null.
+#[no_mangle]
+pub unsafe extern "C" fn pqz_pool_rows(out: *mut u8, cap: usize) -> isize {
+    let b = pool_rows_bytes();
+    let n = b.len() as isize;
+    if out.is_null() || cap < b.len() {
+        return -n;
+    }
+    // SAFETY: the caller's contract above, `b.len() <= cap`
+    unsafe { std::ptr::copy_nonoverlapping(b.as_ptr(), out, b.len()) };
+    n
+}
+
 /// Why `prove` failed.
 #[cfg(feature = "prove")]
 #[derive(Clone, Debug, PartialEq, Eq)]

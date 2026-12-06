@@ -417,6 +417,16 @@ pub fn digest_lines(id: &Word, wasm_view: bool) -> String {
 }
 
 /// The self-test hash and its parts as one JSON line.
+/// The pool length table's line (pqz-pool L1 Task 24): its row count and keccak256, native = wasm32 (run.sh's digest diff)
+pub fn pool_rows_line() -> String {
+    let b = crate::pool_rows_bytes();
+    format!(
+        "{{\"poolRows\": {}, \"keccak\": \"{}\"}}\n",
+        b.len() / 37,
+        hex(&crate::selftest::keccak(&[&b]))
+    )
+}
+
 pub fn selftest_line() -> String {
     match crate::selftest::report() {
         Some(r) => format!(

@@ -43,6 +43,12 @@ int pqz_precompile (const uint8_t *input, size_t len, uint8_t *out, size_t out_l
    limit from here (plan 5h Task 8d: no second literal). */
 size_t pqz_max_input (void);
 
+/* the library's pool length table (pqz-pool L1 Task 24, PQP-51: the schedule's pool rows are keyed by it): per row
+   u8(op) || proofSystemId (32 bytes) || be32(stmtLen), 37 bytes, in the library's order. Writes the table to out and
+   returns the bytes written; out NULL or cap below the table's size: nothing written, returns -(the size needed);
+   0 at a parameter set without a pool. */
+ptrdiff_t pqz_pool_rows (uint8_t *out, size_t cap);
+
 #ifdef __cplusplus
 }
 #endif
