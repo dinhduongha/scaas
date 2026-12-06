@@ -645,8 +645,11 @@ def pqz_key_version_record_message(
 
 
 def is_portable_purpose(purpose_tag_bytes):
-    """POP_V2, KEM, PQZ_KEY: the only purposes where a code-less native msig member signs the record's typed digest itself
-    (eth_signTypedData_v4, 65-byte r ‖ s ‖ v; a contract member answers ERC-1271 over it; TS-D4)."""
+    """POP_V2, KEM, PQZ_KEY, MEMBERSHIP. Under these, and under the portable record purposes this predicate does not list
+    (ua-rs ``portable_record_purposes``, clientkeys ``PORTABLE_RECORD_TAGS``: ``pqz-scoped-key`` and ``payment-kem``, ZAP-54's
+    payment KEM record and payment request) and under ``msig-update``, a code-less native msig member signs the record's
+    typed digest itself (eth_signTypedData_v4, 65-byte r ‖ s ‖ v; a contract member answers ERC-1271 over it; TS-D4).
+    ``False`` here alone does not mean UAAuth."""
     return bytes(purpose_tag_bytes) in (
         POP_V2_TAG,
         purpose_tag("kem"),
@@ -672,8 +675,9 @@ def ua_auth_domain_separator(generation, chain_id, registry, chain_uid):
 
 def ua_auth_digest(generation, chain_id, registry, chain_uid, ua, purpose, digest):
     """EIP-712 digest of ``UAAuth(ua, purpose, digest)`` under the registry's domain: what native signers sign,
-    except that under the portable purposes (``is_portable_purpose``) a code-less native msig member signs the
-    record's typed digest instead (CTR-MTX-14, TS-D4)."""
+    except that under the portable purposes (``is_portable_purpose``, and the portable record purposes it does not list:
+    ``pqz-scoped-key``, ``payment-kem``, and ``msig-update``) a code-less native msig member signs the record's typed
+    digest instead (CTR-MTX-14, TS-D4)."""
     s = keccak256(
         UAAUTH_TYPEHASH, _sized(ua, 32, "ua"), _sized(purpose, 32, "purposeTag"), _sized(digest, 32, "digest")
     )

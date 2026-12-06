@@ -878,9 +878,12 @@ pub fn app_purpose(app_id: &[u8; 32]) -> Result<[u8; 32]> {
     Ok(keccak256(&[app_purpose_ns(), *app_id].concat()))
 }
 
-/// The portable purposes (POP_V2, KEM, PQZ_KEY, MEMBERSHIP): the only ones where a code-less or EIP-7702-designator native msig member
-/// signs the record's typed digest itself (`eth_signTypedData_v4`, 65-byte r ‖ s ‖ v, low-s, v 27 / 28; a contract member
-/// answers ERC-1271 `isValidSignature(typedDigest, sig)`; TS-D4); every other purpose stays UAAuth (CTR-MTX-14).
+/// The first four portable purposes (POP_V2, KEM, PQZ_KEY, MEMBERSHIP). Under these, and under every tag of
+/// [`portable_record_purposes`] (`pqz-scoped-key` and `payment-kem` among them: ZAP-54's payment KEM record and payment
+/// request) and under `msig-update`, a code-less or EIP-7702-designator native msig member signs the record's typed digest
+/// itself (`eth_signTypedData_v4`, 65-byte r ‖ s ‖ v, low-s, v 27 / 28; a contract member answers ERC-1271
+/// `isValidSignature(typedDigest, sig)`; TS-D4); every other purpose stays UAAuth (CTR-MTX-14). `false` here alone does
+/// not mean UAAuth: ask both lists, as the wallet does.
 pub fn is_portable_purpose(tag: &[u8; 32]) -> bool {
     [
         pop_v2_tag(),

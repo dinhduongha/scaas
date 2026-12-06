@@ -838,9 +838,12 @@ export function msigUpdateMessage({ ua, chainUid, registry, version, threshold, 
   };
 }
 
-/** The portable purposes (POP_V2, KEM, PQZ_KEY, MEMBERSHIP): the only ones where a code-less native msig member signs the record's typed
- *  digest itself (`eth_signTypedData_v4`, 65-byte r ‖ s ‖ v, low-s, v 27 / 28; a contract member answers ERC-1271
- *  `isValidSignature(typedDigest, sig)`; TS-D4); every other purpose stays UAAuth (CTR-MTX-14). */
+/** The first four portable purposes (POP_V2, KEM, PQZ_KEY, MEMBERSHIP). Under these, and under every tag of
+ *  `PORTABLE_RECORD_TAGS` (`PQZ_SCOPED_KEY_TAG` and `PAYMENT_KEM_TAG` among them: ZAP-54's payment KEM record and payment
+ *  request) and under `MSIG_UPDATE_TAG`, a code-less native msig member signs the record's typed digest itself
+ *  (`eth_signTypedData_v4`, 65-byte r ‖ s ‖ v, low-s, v 27 / 28; a contract member answers ERC-1271
+ *  `isValidSignature(typedDigest, sig)`; TS-D4); every other purpose stays UAAuth (CTR-MTX-14). `false` here alone does
+ *  not mean UAAuth: ask `PORTABLE_RECORD_TAGS` too. */
 export const isPortablePurpose = (tag) =>
   [POP_V2_TAG, KEM_TAG, PQZ_KEY_TAG, MEMBERSHIP_TAG].some((t) => hex(t) === hex(sized(tag, 32, "purposeTag")));
 

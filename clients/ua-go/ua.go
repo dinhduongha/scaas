@@ -809,9 +809,11 @@ func PqzKeyRecordMessageWith(kind uint16, ua [32]byte, keyData, pqzKey, pqzPop, 
 	return r, nil
 }
 
-// IsPortablePurpose: POP_V2, KEM, PQZ_KEY, MEMBERSHIP are the only purposes where a code-less native msig member signs the record's typed
+// IsPortablePurpose: POP_V2, KEM, PQZ_KEY, MEMBERSHIP. Under these, and under the portable record purposes this predicate
+// does not list (ua-rs portable_record_purposes, clientkeys PORTABLE_RECORD_TAGS: pqz-scoped-key and payment-kem, ZAP-54's
+// payment KEM record and payment request) and under msig-update, a code-less native msig member signs the record's typed
 // digest itself (eth_signTypedData_v4, 65-byte r ‖ s ‖ v; a contract member answers ERC-1271 over it; TS-D4); every other
-// purpose stays UAAuth (CTR-MTX-14).
+// purpose stays UAAuth (CTR-MTX-14). False here alone does not mean UAAuth.
 func IsPortablePurpose(tag [32]byte) bool {
 	return tag == PopV2Tag || tag == kemPurpose || tag == pqzKeyPurpose || tag == membershipPurpose
 }
@@ -830,8 +832,8 @@ func UAAuthDomainSeparator(d Domain) [32]byte {
 }
 
 // UAAuthDigest is the EIP-712 digest of UAAuth(ua, purpose, digest): what native signers behind the registry sign, except
-// that under the portable purposes (IsPortablePurpose) a code-less native msig member signs the record's typed digest
-// instead (CTR-MTX-14, TS-D4).
+// that under the portable purposes (IsPortablePurpose, and the portable record purposes it does not list: pqz-scoped-key,
+// payment-kem, and msig-update) a code-less native msig member signs the record's typed digest instead (CTR-MTX-14, TS-D4).
 func UAAuthDigest(d Domain, ua, purpose, digest [32]byte) [32]byte {
 	t := Keccak256([]byte(UAAuthType))
 	s := Keccak256(t[:], ua[:], purpose[:], digest[:])

@@ -531,9 +531,11 @@ PqzKeyVersionRecord pqzKeyVersionRecordMessage(
   );
 }
 
-/// POP_V2, KEM, PQZ_KEY: the only purposes where a code-less native `msig` member signs the record's typed digest itself
-/// (eth_signTypedData_v4, 65-byte r ‖ s ‖ v; a contract member answers ERC-1271 over it; TS-D4); every other purpose stays
-/// UAAuth (CTR-MTX-14).
+/// POP_V2, KEM, PQZ_KEY, MEMBERSHIP. Under these, and under the portable record purposes this predicate does not list
+/// (ua-rs `portable_record_purposes`, clientkeys `PORTABLE_RECORD_TAGS`: pqz-scoped-key and payment-kem, ZAP-54's payment
+/// KEM record and payment request) and under msig-update, a code-less native `msig` member signs the record's typed digest
+/// itself (eth_signTypedData_v4, 65-byte r ‖ s ‖ v; a contract member answers ERC-1271 over it; TS-D4); every other purpose
+/// stays UAAuth (CTR-MTX-14). `false` here alone does not mean UAAuth.
 bool isPortablePurpose(Uint8List tag) =>
     [popV2Tag, purposeTag('kem'), purposeTag('pqz-key'), purposeTag('membership')].any((t) => _same(t, tag));
 
@@ -576,8 +578,8 @@ Uint8List uaAuthDomainSeparator(Domain d) => _k([
 ]);
 
 /// EIP-712 digest of UAAuth(ua, purpose, digest): what native signers behind the registry sign, except that
-/// under the portable purposes ([isPortablePurpose]) a code-less native msig member signs the record's typed digest
-/// instead (CTR-MTX-14, TS-D4).
+/// under the portable purposes ([isPortablePurpose], and the portable record purposes it does not list: pqz-scoped-key,
+/// payment-kem, and msig-update) a code-less native msig member signs the record's typed digest instead (CTR-MTX-14, TS-D4).
 Uint8List uaAuthDigest(Domain d, Uint8List ua, Uint8List purpose, Uint8List digest) => _k([
   Uint8List.fromList([0x19, 0x01]),
   uaAuthDomainSeparator(d),
