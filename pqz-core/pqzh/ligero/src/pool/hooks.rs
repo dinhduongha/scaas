@@ -51,6 +51,12 @@ pub enum Cheat {
     PadNf,
     /// op 8 (Task 12): the leaf's value one more than the digits' (read by mutant `ni-drop-cm-digits`'s free limbs)
     CmValue,
+    /// ops 10, 11 (Task 13): the auditor leg's `r` with `r_0 + 1` (read by mutants `h-two-r`, `no-two-r`'s second `r`)
+    SharedR,
+    /// op 10: the conservation's `w` one less than the digits' (read by mutant `h-drop-w-conserve`'s free limbs)
+    WConserve,
+    /// a big group's slack from its full rows alone, L3's remainder left over the norm
+    L3Rest,
 }
 
 thread_local! {

@@ -185,6 +185,7 @@ fn fixture(beta: u64, passed: bool, cheat: Option<Cheat>, t: T) -> (Vec<u8>, Wit
         },
         link: None,
         cw: None,
+        out: None,
     };
     (stmt, Wit::Withdraw(wit), rho2)
 }

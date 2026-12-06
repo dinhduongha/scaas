@@ -237,6 +237,7 @@ fn fixture(c: Case, am: Amounts, v: u64, cheat: Option<Cheat>, t: T) -> (Vec<u8>
         change: ChangeWit::Kept { rho2 },
         link: c.l.then_some((N_DEP, rho_l)),
         cw: c.step_a.then_some((am.w, rho_w)),
+        out: None,
     };
     (stmt, Wit::Withdraw(wit))
 }

@@ -382,7 +382,8 @@ impl B {
             }
         }
         let (rest, rsq) = self.sparse(&xs[n..], bound);
-        let l2 = xs
+        // a cheat (test-hooks): the slack from the full rows alone, the remainder over the norm
+        let l2 = xs[..if cheat!(L3Rest) { n } else { xs.len() }]
             .iter()
             .fold(Fq::ZERO, |a, &x| a + Fq::from_i64(x) * Fq::from_i64(x));
         let slack = self.free(Fq::from_i64(g.b2) - l2);

@@ -4,11 +4,12 @@
 //! witness value never changes the circuit's shape). Q1's prover ([`prove`]), Q2's verifier ([`verify`]) and Q3's
 //! deterministic test-hooks prover ([`prove_cheat`]) with its cheat hooks (`hooks.rs`). Op 9 (`WITHDRAW`,
 //! `WITHDRAW-COMMIT`) under `LINEAGE` (`C0`) and `CREATOR` (`C1`, PQP-33) with association (`A1`) and link (`L1`);
-//! op 8 (`NOTE-IN`, `R_NOTE_IN`) under `C0` and `C1`. UNAUDITED.
+//! op 8 (`NOTE-IN`, `R_NOTE_IN`) under `C0` and `C1`; op 10 (`WITHDRAW-HIDDEN`, §7.4: op 9's circuit with the payout
+//! hidden) at `C0/C1 × U0/U1`; op 11 (`NOTE-OUT`, `R_NOTE_OUT`, step B) at `U0/U1`. UNAUDITED.
 
 use pqz_stmt::pool::{
-    decode_pool, from_op_tag, Amount, Body, NoteIn, PoolStmt, Withdraw, PQZH_POOL_ID_MDS,
-    PQZH_POOL_ID_P2,
+    decode_pool, from_op_tag, Amount, Body, NoteIn, NoteOut, PoolStmt, Withdraw, WithdrawHidden,
+    PQZH_POOL_ID_MDS, PQZH_POOL_ID_P2,
 };
 use pqz_stmt::Word;
 
@@ -18,14 +19,14 @@ use super::gadgets::{
     conserve, eq8, eq_pub8, frees8, idx_bits, konst6, leaf, limb, nf_lineage, path32, precommit,
     sponge, tcompress,
 };
-use super::gadgets::{digits16, enc_leg, enc_u};
+use super::gadgets::{digits16, enc_leg, enc_u, enc_v};
 use super::hash::{self as h, Dom, PoolMatrix, D8, DEPTH};
 use super::hash::{TAG_ADDR, TAG_ASP, TAG_CW, TAG_IVK, TAG_LABEL, TAG_LINK, TAG_PRE, TAG_SPEND};
 use super::hash::{TAG_COMMIT, TAG_PAD, TAG_RHO_NEXT};
 use crate::fq::Fq;
 use crate::ligero::{prove_rows, verify_circuit, Params};
 use crate::ring::{centre, Poly, D, N};
-use crate::set::{BETA_E, BETA_S};
+use crate::set::{BETA_2, BETA_E, BETA_S};
 use crate::transcript::Seed;
 
 const M32: u64 = 0xffff_ffff;
@@ -104,7 +105,7 @@ pub enum ChangeWit {
 
 /// op 9's witness (PQP-40): the spent note `(v, β, label, a, ρ)` at leaf `idx` with its path and the key chain's
 /// `(ask, nk, d_k)` (`β` 0 under `C0`); `asp` the association leaf's index and path (`A1`); the change `(v′, ...)`;
-/// `link` the label's deposit number `n` and `ρ_l` (`L1`); `cw` step A's `(w, ρ_w)`
+/// `link` the label's deposit number `n` and `ρ_l` (`L1`); `cw` step A's `(w, ρ_w)`; `out` op 10's hidden payout
 #[derive(Clone, Debug)]
 pub struct WithdrawWit {
     pub keys: Keys,
@@ -119,13 +120,14 @@ pub struct WithdrawWit {
     pub change: ChangeWit,
     pub link: Option<(u32, D8)>,
     pub cw: Option<(u64, D8)>,
+    pub out: Option<OutWit>,
 }
 
 const Z8: D8 = [Fq::ZERO; 8];
 
 impl WithdrawWit {
     /// zeros of the statement's shape (the verifier's circuit)
-    pub fn zero(s: &Withdraw) -> WithdrawWit {
+    fn zero(s: &Spend) -> WithdrawWit {
         WithdrawWit {
             keys: Keys {
                 ask: Z8,
@@ -143,8 +145,12 @@ impl WithdrawWit {
             change: ChangeWit::Kept { rho2: Z8 },
             link: s.link.map(|_| (0, Z8)),
             cw: match s.amount {
-                Amount::Public(_) => None,
-                Amount::Commit { .. } => Some((0, Z8)),
+                Pay::Open(Amount::Commit { .. }) => Some((0, Z8)),
+                _ => None,
+            },
+            out: match s.amount {
+                Pay::Hidden(x) => Some(OutWit::zero(x.pk_a.is_some())),
+                Pay::Open(_) => None,
             },
         }
     }
@@ -176,12 +182,95 @@ impl NoteInWit {
     }
 }
 
+/// an encryption of the payout digits `δ` (`δ_i < 16`) to the recipient and, under `U1`, the auditor with one short
+/// `(r, e1)` (CTR-PQZ-04's shared randomness; core §7.4, §7.5)
+#[derive(Clone, Debug)]
+pub struct OutWit {
+    pub digits: [u64; 16],
+    pub r: Vec<i64>,
+    pub e1: Vec<i64>,
+    pub e2_r: Vec<i64>,
+    pub e2_a: Option<Vec<i64>>,
+}
+
+impl OutWit {
+    /// zeros of the statement's shape (`aud`: `U1`)
+    pub fn zero(aud: bool) -> OutWit {
+        OutWit {
+            digits: [0; 16],
+            r: vec![0; N],
+            e1: vec![0; N],
+            e2_r: vec![0; 16],
+            e2_a: aud.then(|| vec![0; 16]),
+        }
+    }
+}
+
+/// op 11's witness (core §7.5): `ρ_w` and the encryption of `w`'s digits
+#[derive(Clone, Debug)]
+pub struct NoteOutWit {
+    pub rho_w: D8,
+    pub out: OutWit,
+}
+
+/// op 9's and op 10's statement (op 10: no association, no link, the payout hidden; core §7.4)
+struct Spend<'a> {
+    pi: &'a [u64; 6],
+    root: &'a [u64; 8],
+    asp_root: Option<&'a [u64; 8]>,
+    nf: &'a [u64; 8],
+    change_leaf: &'a [u64; 8],
+    v_memo_salt: Option<&'a ([u64; 2], [u64; 2])>,
+    fee: u64,
+    link: Option<&'a ([u64; 8], u64)>,
+    amount: Pay<'a>,
+}
+
+/// op 9's payout (public, or step A's commitment) or op 10's encryption
+enum Pay<'a> {
+    Open(&'a Amount),
+    Hidden(&'a WithdrawHidden),
+}
+
+impl<'a> From<&'a Withdraw> for Spend<'a> {
+    fn from(s: &'a Withdraw) -> Spend<'a> {
+        Spend {
+            pi: &s.pi,
+            root: &s.root,
+            asp_root: s.asp_root.as_ref(),
+            nf: &s.nf,
+            change_leaf: &s.change_leaf,
+            v_memo_salt: s.v_memo_salt.as_ref(),
+            fee: s.fee,
+            link: s.link.as_ref(),
+            amount: Pay::Open(&s.amount),
+        }
+    }
+}
+
+impl<'a> From<&'a WithdrawHidden> for Spend<'a> {
+    fn from(s: &'a WithdrawHidden) -> Spend<'a> {
+        Spend {
+            pi: &s.pi,
+            root: &s.root,
+            asp_root: None,
+            nf: &s.nf,
+            change_leaf: &s.change_leaf,
+            v_memo_salt: s.v_memo_salt.as_ref(),
+            fee: s.fee,
+            link: None,
+            amount: Pay::Hidden(s),
+        }
+    }
+}
+
 /// a pool relation's witness (a plain value: the paths make the withdraw's the largest)
 #[allow(clippy::large_enum_variant)]
 #[derive(Clone, Debug)]
 pub enum Wit {
     Withdraw(WithdrawWit),
     NoteIn(NoteInWit),
+    NoteOut(NoteOutWit),
 }
 
 /// a statement's polynomial vector (canonical words, `D` per polynomial, the last padded with zeros) as centred
@@ -241,9 +330,9 @@ fn vals(x: &[V; 8]) -> D8 {
 /// `C1`: `H_2(ρ; π + idx)`), `A1`'s `H_5(label)` under `aspRoot`, the conservation `amount (or w) + fee [+ feeB] [+
 /// feeL] + v′ = v`, step A's `cw = H_4(w, ρ_w)`, `L1`'s `label = H_6(π; n)` and `linkCommit = C_12(ρ_l, (n, 0^7);
 /// π)`, and the change leaf (`C0`: owner `a`, `β′ = 0`, PQP-32; `C1`: PQP-33's rule, [`creator_change`])
-fn withdraw(b: &mut B, m: PoolMatrix, s: &Withdraw, w: &WithdrawWit) {
+fn withdraw(b: &mut B, m: PoolMatrix, s: &Spend, w: &WithdrawWit) {
     let c1 = s.v_memo_salt.is_some();
-    let pid = dom(&s.pi);
+    let pid = dom(s.pi);
     let pi = konst6(&pid);
     let zero = [Fq::ZERO; 6];
     // the key chain (PQP-11): each value its own slot, bound to the hash of the one before
@@ -295,7 +384,7 @@ fn withdraw(b: &mut B, m: PoolMatrix, s: &Withdraw, w: &WithdrawWit) {
     let cm = leaf(b, m, &pi, &vv, &beta, &labelv, &pv);
     let bits = idx_bits(b, w.idx);
     let root = path32(b, m, &cm, &bits, &w.path);
-    eq_pub8(b, &root, &d8(&s.root));
+    eq_pub8(b, &root, &d8(s.root));
     // the nullifier at the index of the path bits: C0 C_10(ρ, nk; π + idx), the chain's nk; C1 H_2(ρ; π + idx)
     let nf = if c1 {
         nf_creator(b, m, &pi, &bits, &rhov)
@@ -311,7 +400,7 @@ fn withdraw(b: &mut B, m: PoolMatrix, s: &Withdraw, w: &WithdrawWit) {
         eq8(b, &nk_nf, &nkv);
         nf_lineage(b, m, &pi, &bits, &rhov, &nk_nf)
     };
-    eq_pub8(b, &nf, &d8(&s.nf));
+    eq_pub8(b, &nf, &d8(s.nf));
     // A1: H_5(label) under aspRoot, its own committed bits
     if let Some(ar) = &s.asp_root {
         let (ai, ap) = w.asp.as_ref().expect("A1: the association path");
@@ -327,14 +416,14 @@ fn withdraw(b: &mut B, m: PoolMatrix, s: &Withdraw, w: &WithdrawWit) {
         let r = path32(b, m, &al, &ab, ap);
         eq_pub8(b, &r, &d8(ar));
     }
-    // the payout: the public amount, or step A's w under cw = H_4(w_lo, w_hi, ρ_w; π) with feeB
+    // the payout: the public amount, step A's w under cw = H_4(w_lo, w_hi, ρ_w; π) with feeB, or op 10's digits
     let mut lhs = vec![];
     match &s.amount {
-        Amount::Public(x) => {
+        Pay::Open(Amount::Public(x)) => {
             lhs.push(pub_limbs(*x));
             lhs.push(pub_limbs(s.fee));
         }
-        Amount::Commit { cw, fee_b } => {
+        Pay::Open(Amount::Commit { cw, fee_b }) => {
             let (wv, rw) = w.cw.as_ref().expect("step A: (w, ρ_w)");
             let wl = limbs(b, *wv);
             let rwv = frees8(b, rw);
@@ -344,6 +433,25 @@ fn withdraw(b: &mut B, m: PoolMatrix, s: &Withdraw, w: &WithdrawWit) {
             lhs.push(wl);
             lhs.push(pub_limbs(s.fee));
             lhs.push(pub_limbs(*fee_b));
+        }
+        Pay::Hidden(hw) => {
+            let o = w.out.as_ref().expect("op 10: the payout's encryption");
+            // one short (r, e1) at op 1's bounds; the recipient's leg and U1's auditor leg over the same r
+            let rv = b.long(&o.r, BETA_S);
+            let e1v = b.long(&o.e1, BETA_E);
+            enc_u(b, &polys_of(&hw.u), &rv, e1v);
+            let dg: [V; 16] = std::array::from_fn(|i| b.free(Fq(o.digits[i])));
+            let dl = digits16(b, &dg);
+            let (pkh, vh) = (polys_of(&hw.pk_r), polys_of(&hw.v_r)[0]);
+            enc_leg(b, &pkh, &vh, &rv, &o.e2_r, &dg);
+            if let (Some(pa), Some(va)) = (&hw.pk_a, &hw.v_a) {
+                let e2a = o.e2_a.as_ref().expect("U1: the auditor leg's e2");
+                let (e2v, sq) = b.sparse(e2a, BETA_2);
+                b.norm(&sq, e2a, BETA_2);
+                enc_v(b, &polys_of(pa), &polys_of(va)[0], &rv, &e2v, &dg);
+            }
+            lhs.push(dl);
+            lhs.push(pub_limbs(s.fee));
         }
     }
     // L1: label = H_6(π; n), n < 2^32, and linkCommit = C_12(ρ_l, (n, 0^7); π)
@@ -396,7 +504,29 @@ fn withdraw(b: &mut B, m: PoolMatrix, s: &Withdraw, w: &WithdrawWit) {
     let x = precommit(b, m, &pi, &a2, &rho2v);
     eq8(b, &p2v, &x);
     let cl = leaf(b, m, &pi, &c2, &beta2, &labelv, &p2v);
-    eq_pub8(b, &cl, &d8(&s.change_leaf));
+    eq_pub8(b, &cl, &d8(s.change_leaf));
+}
+
+/// op 11 (core §7.5, step B): `cw = H_4(w_lo, w_hi, ρ_w; π)` with `w`'s limbs from the digits, and §7.4's
+/// encryption of the digits (one short `(r, e1)`, the recipient's leg, `U1`'s auditor leg)
+fn note_out(b: &mut B, m: PoolMatrix, s: &NoteOut, x: &NoteOutWit) {
+    let pi = konst6(&dom(&s.pi));
+    let o = &x.out;
+    let rv = b.long(&o.r, BETA_S);
+    let e1v = b.long(&o.e1, BETA_E);
+    enc_u(b, &polys_of(&s.u), &rv, e1v);
+    let dg: [V; 16] = std::array::from_fn(|i| b.free(Fq(o.digits[i])));
+    let wl = digits16(b, &dg);
+    let (pko, vo) = (polys_of(&s.pk_r), polys_of(&s.v_r)[0]);
+    enc_leg(b, &pko, &vo, &rv, &o.e2_r, &dg);
+    if let (Some(pa), Some(va)) = (&s.pk_a, &s.v_a) {
+        let e2a = o.e2_a.as_ref().expect("U1: the auditor leg's e2");
+        enc_leg(b, &polys_of(pa), &polys_of(va)[0], &rv, e2a, &dg);
+    }
+    let rwv = frees8(b, &x.rho_w);
+    let msg: Vec<V> = wl.iter().chain(&rwv).cloned().collect();
+    let c = sponge(b, m, TAG_CW, &pi, &msg);
+    eq_pub8(b, &c, &d8(&s.cw));
 }
 
 /// the spent note's wires a `CREATOR` change reads
@@ -486,8 +616,24 @@ fn build_with(s: &PoolStmt, w: Option<&Wit>, ell: usize, honest: bool) -> Option
     // the C flag of a shape that does not carry it (op 8: the opTag alone)
     let c1 = from_op_tag(OP_NOTE_IN, &s.header.op_tag).is_some_and(|(_, f)| f.c);
     match (&s.body, w) {
-        (Body::Withdraw(x), Some(Wit::Withdraw(w))) => withdraw(&mut b, m, x, w),
-        (Body::Withdraw(x), None) => withdraw(&mut b, m, x, &WithdrawWit::zero(x)),
+        (Body::Withdraw(x), Some(Wit::Withdraw(w))) => withdraw(&mut b, m, &x.into(), w),
+        (Body::Withdraw(x), None) => {
+            let s = Spend::from(x);
+            withdraw(&mut b, m, &s, &WithdrawWit::zero(&s))
+        }
+        (Body::WithdrawHidden(x), Some(Wit::Withdraw(w))) => withdraw(&mut b, m, &x.into(), w),
+        (Body::WithdrawHidden(x), None) => {
+            let s = Spend::from(x);
+            withdraw(&mut b, m, &s, &WithdrawWit::zero(&s))
+        }
+        (Body::NoteOut(x), Some(Wit::NoteOut(w))) => note_out(&mut b, m, x, w),
+        (Body::NoteOut(x), None) => {
+            let z = NoteOutWit {
+                rho_w: Z8,
+                out: OutWit::zero(x.pk_a.is_some()),
+            };
+            note_out(&mut b, m, x, &z)
+        }
         (Body::NoteIn(x), Some(Wit::NoteIn(w))) => note_in(&mut b, m, c1, x, w),
         (Body::NoteIn(x), None) => note_in(&mut b, m, c1, x, &NoteInWit::zero()),
         _ => return None,

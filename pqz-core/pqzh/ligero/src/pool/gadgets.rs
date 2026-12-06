@@ -306,6 +306,12 @@ pub fn enc_u(b: &mut B, u: &[Poly], rv: &[V], e1: Vec<V>) {
 pub fn enc_leg(b: &mut B, pk: &[Poly], v: &Poly, r: &[V], e2: &[i64], dg: &[V; 16]) {
     let (e2v, sq) = b.sparse(e2, BETA_2);
     b.norm(&sq, e2, BETA_2);
+    enc_v(b, pk, v, r, &e2v, dg);
+}
+
+/// [`enc_leg`]'s rows over `e2`'s slots, placed by the caller (a relation that places them itself, so its norm is its
+/// own call site's)
+pub fn enc_v(b: &mut B, pk: &[Poly], v: &Poly, r: &[V], e2v: &[V], dg: &[V; 16]) {
     b.ring_rows(super::cs::Ring {
         mat: vec![pk.to_vec()],
         kk: 16,

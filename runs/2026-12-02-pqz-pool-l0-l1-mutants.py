@@ -34,6 +34,8 @@ T5 = (
     " --release --offline -j2 --features set-n2304-kmax4096 pool::"
 )
 
+# Task 13: op 10 merged hidden withdraw, op 11 R_NOTE_OUT
+T13 = LIG + " --test pool_hidden"
 # Task 12: op 8, R_NOTE_IN
 T12 = LIG + " --test pool_note_in"
 # Task 11: CREATOR on op 9
@@ -60,6 +62,72 @@ T6 = (
 TR0 = "python3 -I pqz-core/params/sets/test_gen_set.py 'pool:'"
 
 TASKS = {
+    "13": [
+        (
+            "h-two-r",
+            [
+                (
+                    RF,
+                    "                enc_v(b, &polys_of(pa), &polys_of(va)[0], &rv, &e2v, &dg);\n",
+                    "                let ra = b.long(&{ let mut y = o.r.clone(); if cheat!(SharedR) { y[0] += 1; } y }, BETA_S);\n"
+                    "                enc_v(b, &polys_of(pa), &polys_of(va)[0], &ra, &e2v, &dg);\n",
+                )
+            ],
+            T13,
+            "cheat_shared_r",
+        ),
+        ("h-drop-va", [(RF, "                enc_v(b, &polys_of(pa), &polys_of(va)[0], &rv, &e2v, &dg);\n", "                let _ = (pa, va, &e2v);\n")], T13, "cheat_va_digits"),
+        (
+            "no-two-r",
+            [
+                (
+                    RF,
+                    "        enc_leg(b, &polys_of(pa), &polys_of(va)[0], &rv, e2a, &dg);\n",
+                    "        let ra = b.long(&{ let mut y = o.r.clone(); if cheat!(SharedR) { y[0] += 1; } y }, BETA_S);\n"
+                    "        enc_leg(b, &polys_of(pa), &polys_of(va)[0], &ra, e2a, &dg);\n",
+                )
+            ],
+            T13,
+            "cheat_shared_r",
+        ),
+        ("no-drop-va", [(RF, "        enc_leg(b, &polys_of(pa), &polys_of(va)[0], &rv, e2a, &dg);\n", "        let _ = (pa, va, e2a);\n")], T13, "cheat_va_digits"),
+        (
+            "h-drop-w-conserve",
+            [
+                (
+                    RF,
+                    "            lhs.push(dl);\n",
+                    "            lhs.push(limbs(b, o.digits.iter().enumerate().map(|(i, x)| x << (4 * i)).sum::<u64>() - u64::from(cheat!(WConserve))));\n",
+                )
+            ],
+            T13,
+            "cheat_w_digits_conservation",
+        ),
+        ("no-drop-cw", [(RF, "    eq_pub8(b, &c, &d8(&s.cw));\n", "    let _ = &c;\n")], T13, "cheat_noteout_cw"),
+        (
+            "h-drop-enc",
+            [(RF, "            enc_leg(b, &pkh, &vh, &rv, &o.e2_r, &dg);\n", "            let _ = (&pkh, &vh, &o.e2_r);\n")],
+            T13,
+            "cheat_h_enc",
+        ),
+        (
+            "no-drop-enc",
+            [(RF, "    enc_leg(b, &pko, &vo, &rv, &o.e2_r, &dg);\n", "    let _ = (&pko, &vo, &o.e2_r);\n")],
+            T13,
+            "cheat_noteout_enc",
+        ),
+        ("h-drop-e2a-norm", [(RF, "                b.norm(&sq, e2a, BETA_2);\n", "                let _ = &sq;\n")], T13, "cheat_e2a_norm"),
+        (
+            "h-drop-rest",
+            [(CSF, "                for &z in &g.rest {\n                    acc[z].add(&w, Fq::ONE);\n                }\n", "")],
+            T13,
+            "cheat_l3_remainder",
+        ),
+        ("h-drop-ak", [(RF, "    let x = spend_image(b, m, &askv);\n    eq8(b, &akv, &x);\n", "    let _ = &askv;\n")], T13, "cheat_h_ak"),
+        ("h-drop-ivk", [(RF, "    let x = ivk(b, m, &akv, &nkv);\n    eq8(b, &ov, &x);\n", "")], T13, "cheat_h_ivk"),
+        ("h-drop-addr", [(RF, "    let x = addr(b, m, &ov, &dkv);\n    eq8(b, &av, &x);\n", "    let _ = (&ov, &dkv);\n")], T13, "cheat_h_addr"),
+        ("h-drop-nf-nk", [(RF, "        eq8(b, &nk_nf, &nkv);\n", "")], T13, "cheat_h_nf_nk"),
+    ],
     "12": [
         ("ni-drop-c", [(RF, "    eq_pub8(b, &c, &d8(&s.c));\n", "    let _ = &c;\n")], T12, "cheat_c_p"),
         ("ni-drop-beta-bool", [(RF, "        b.bit(Fq(n.beta))\n", "        b.free(Fq(n.beta))\n")], T12, "cheat_beta_two"),
@@ -130,7 +198,7 @@ TASKS = {
             T11,
             "cheat_pad_domain",
         ),
-        ("c-drop-nf", [(RF, "    eq_pub8(b, &nf, &d8(&s.nf));\n", "    let _ = &nf;\n")], T11, "cheat_nf_creator_uses_nk"),
+        ("c-drop-nf", [(RF, "    eq_pub8(b, &nf, &d8(s.nf));\n", "    let _ = &nf;\n")], T11, "cheat_nf_creator_uses_nk"),
         (
             "c-h8-no-salt",
             [(RF, "    hd[0] = hd[0].add(&x.scale(salt[0]));\n    hd[1] = hd[1].add(&x.scale(salt[1]));\n", "")],
@@ -146,7 +214,7 @@ TASKS = {
         ("w-drop-ivk", [(RF, "    let x = ivk(b, m, &akv, &nkv);\n    eq8(b, &ov, &x);\n", "")], T10, "cheat_ivk"),
         ("w-drop-addr", [(RF, "    let x = addr(b, m, &ov, &dkv);\n    eq8(b, &av, &x);\n", "    let _ = (&ov, &dkv);\n")], T10, "cheat_addr"),
         ("w-drop-nf-nk", [(RF, "        eq8(b, &nk_nf, &nkv);\n", "")], T10, "cheat_nf_nk"),
-        ("w-drop-root", [(RF, "    eq_pub8(b, &root, &d8(&s.root));\n", "    let _ = root;\n")], T10, "cheat_root"),
+        ("w-drop-root", [(RF, "    eq_pub8(b, &root, &d8(s.root));\n", "    let _ = root;\n")], T10, "cheat_root"),
         (
             "w-drop-asp-leaf-hash",
             [(RF, "        let al = sponge(b, m, TAG_ASP, &pi, &labelv);\n", "        let al = labelv.clone();\n")],
@@ -155,7 +223,7 @@ TASKS = {
         ),
         ("w-drop-asp-bit", [(RF, "            b.bit(Fq(x))\n", "            b.free(Fq(x))\n")], T10, "cheat_asp_bit"),
         ("w-drop-asp-root", [(RF, "        eq_pub8(b, &r, &d8(ar));\n", "        let _ = (r, ar);\n")], T10, "cheat_asp_root"),
-        ("w-drop-nf", [(RF, "    eq_pub8(b, &nf, &d8(&s.nf));\n", "    let _ = nf;\n")], T10, "cheat_nf"),
+        ("w-drop-nf", [(RF, "    eq_pub8(b, &nf, &d8(s.nf));\n", "    let _ = nf;\n")], T10, "cheat_nf"),
         (
             "w-drop-idx",
             [
