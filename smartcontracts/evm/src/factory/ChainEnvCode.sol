@@ -21,7 +21,7 @@ import {IFactoryToken} from "./IFactoryToken.sol";
 library ChainEnvCode {
     uint256 internal constant PROXY = 45;
     uint256 internal constant HEAD = 93;
-    uint256 internal constant MAX_DEPS = 4;
+    uint256 internal constant MAX_DEPS = 5; // zether-pool L2 Task 13 (ZAP-9, CTR-TOK-29's Change; was 4)
     uint256 internal constant MAX_PARAMS = 2;
     /// @dev Code offsets of the head's fields and of the deps count.
     uint256 internal constant OFF_CHAIN_UID = 45;
@@ -115,7 +115,7 @@ library ChainEnvCode {
     }
 
     /// @notice `initialize`'s check (chain-neutral spec §2.1, Fable P3-4): this code is a clone whose length is exactly
-    ///         45 + the env its counts give (at most 4 deps, 2 params) and whose `chainUid` is not 0, else `EnvMissing`.
+    ///         45 + the env its counts give (at most 5 deps, 2 params) and whose `chainUid` is not 0, else `EnvMissing`.
     function requirePresent() internal view {
         if (head().chainUid == 0) revert IFactoryToken.EnvMissing();
         uint256 nd = _byte(OFF_DEPS);

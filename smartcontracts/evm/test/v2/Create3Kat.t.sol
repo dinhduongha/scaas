@@ -7,8 +7,8 @@ import {ChainEnvCode} from "../../src/factory/ChainEnvCode.sol";
 import {Create3} from "../../src/factory/Create3.sol";
 
 /// Chain-neutral spec §6.4 (Fable P2-5; plan T74): `smartcontracts/vectors/factory/create3_kat.json` pins the CREATE3 proxy
-/// init code, the clone-with-env init code, the `ChainEnv` code layout (a plain, a PQZ, a Zether and a `PqChat` env, byte
-/// for byte) and the address derivation `(factory, creatorId, contractClass, kind, salt) -> (s, proxy, instance)` with a
+/// init code, the clone-with-env init code, the `ChainEnv` code layout (a plain, a PQZ, a Zether, a Zether-with-pool (five dependencies, zether-pool L2 Task 13)
+/// and a `PqChat` env, byte for byte) and the address derivation `(factory, creatorId, contractClass, kind, salt) -> (s, proxy, instance)` with a
 /// native and a derived creator, classes 1, 2, 3, non-zero salts. Read here, by `clientkeys` (`test/create3.test.js`) and by
 /// `ua-rs` (on its branch). `WRITE_CREATE3_KAT=true forge test --match-path test/v2/Create3Kat.t.sol` rewrites it from the
 /// contracts' own libraries. **UNAUDITED.**
@@ -18,9 +18,9 @@ contract Create3KatTest is Test {
     address constant IMPL = 0x1111111111111111111111111111111111111111;
     bytes32 constant UID = 0x24e43dcbfc9624b23bf89409acd104d6e5671e2c41d8c192373d65519321c464;
 
-    function _envs() internal pure returns (string[4] memory names, IFactoryToken.ChainEnv[4] memory es) {
-        names = ["plain", "pqz", "zether", "pqchat"];
-        for (uint256 i; i < 4; ++i) {
+    function _envs() internal pure returns (string[5] memory names, IFactoryToken.ChainEnv[5] memory es) {
+        names = ["plain", "pqz", "zether", "zether-pool", "pqchat"];
+        for (uint256 i; i < 5; ++i) {
             es[i].chainUid = UID;
             es[i].registry = 0x2222222222222222222222222222222222222222;
             es[i].govRouter = 0x3333333333333333333333333333333333333333;
@@ -36,8 +36,14 @@ contract Create3KatTest is Test {
             0x8888888888888888888888888888888888888888,
             0x9999999999999999999999999999999999999999
         );
-        es[3].params = new bytes32[](1);
-        es[3].params[0] = bytes32(uint256(131_072));
+        // zether-pool L2 Task 13 (ZAP-9, CTR-TOK-29's Change): a Zether release with the pool, its verifier set fifth
+        es[3].deps = new address[](5);
+        for (uint256 i; i < 4; ++i) {
+            es[3].deps[i] = es[2].deps[i];
+        }
+        es[3].deps[4] = 0xaAaAaAaaAaAaAaaAaAAAAAAAAaaaAaAaAaaAaaAa;
+        es[4].params = new bytes32[](1);
+        es[4].params[0] = bytes32(uint256(131_072));
     }
 
     function _rows()
@@ -67,8 +73,8 @@ contract Create3KatTest is Test {
             vm.toString(IMPL),
             '",\n"envs": [\n'
         );
-        (string[4] memory names, IFactoryToken.ChainEnv[4] memory es) = _envs();
-        for (uint256 i; i < 4; ++i) {
+        (string[5] memory names, IFactoryToken.ChainEnv[5] memory es) = _envs();
+        for (uint256 i; i < 5; ++i) {
             bytes memory env = ChainEnvCode.encode(es[i]);
             bytes memory init = ChainEnvCode.initCode(IMPL, env);
             j = string.concat(
@@ -88,7 +94,7 @@ contract Create3KatTest is Test {
                     )
                 ),
                 '"}',
-                i < 3 ? ",\n" : "\n"
+                i < 4 ? ",\n" : "\n"
             );
         }
         j = string.concat(j, '],\n"factory": "', vm.toString(FACTORY), '",\n"rows": [\n');

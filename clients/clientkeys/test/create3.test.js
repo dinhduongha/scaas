@@ -63,6 +63,16 @@ const ENVS = {
       "0x9999999999999999999999999999999999999999",
     ],
   },
+  // zether-pool L2 Task 13 (ZAP-9): a Zether release with the pool, its verifier set fifth
+  "zether-pool": {
+    deps: [
+      "0x6666666666666666666666666666666666666666",
+      "0x7777777777777777777777777777777777777777",
+      "0x8888888888888888888888888888888888888888",
+      "0x9999999999999999999999999999999999999999",
+      "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    ],
+  },
   pqchat: { params: ["0x" + (131072).toString(16).padStart(64, "0")] },
 };
 const BASE = {
@@ -73,8 +83,9 @@ const BASE = {
   hedera: false,
 };
 
-test("the ChainEnv layout, byte for byte (plain 95, PQZ 115, Zether 175, PqChat 127)", () => {
-  const lengths = { plain: 95, pqz: 115, zether: 175, pqchat: 127 };
+test("the ChainEnv layout, byte for byte (plain 95, PQZ 115, Zether 175, Zether with the pool 195, PqChat 127)", () => {
+  const lengths = { plain: 95, pqz: 115, zether: 175, "zether-pool": 195, pqchat: 127 };
+  assert.deepEqual(KAT.envs.map((e) => e.name).sort(), Object.keys(lengths).sort());
   for (const e of KAT.envs) {
     const env = chainEnvBytes({ ...BASE, ...ENVS[e.name] });
     assert.equal(hex(env), e.env, e.name);
@@ -84,7 +95,7 @@ test("the ChainEnv layout, byte for byte (plain 95, PQZ 115, Zether 175, PqChat 
   }
 });
 
-test("more than 4 deps or 2 params is refused", () => {
-  assert.throws(() => chainEnvBytes({ ...BASE, deps: Array(5).fill(BASE.registry) }), /at most 4 deps/);
+test("more than 5 deps or 2 params is refused", () => {
+  assert.throws(() => chainEnvBytes({ ...BASE, deps: Array(6).fill(BASE.registry) }), /at most 5 deps/);
   assert.throws(() => chainEnvBytes({ ...BASE, params: Array(3).fill(BASE.chainUid) }), /2 params/);
 });

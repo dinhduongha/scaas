@@ -157,7 +157,7 @@ interface IOpenFactory is IAdmin {
     error EnvUnknown(uint32 domain, uint16 envVersion);
     error EnvAlreadyPublished(uint32 domain, uint16 envVersion);
     /// @notice `libs` and `libCodeHashes` of different lengths, a library code hash that pins nothing (`0` or
-    ///         `keccak256("")`), more than 4 `deps`, 2 `params` or 32 `libs` (`MAX_LIBS`, the node's decode bound).
+    ///         `keccak256("")`), more than 5 `deps`, 2 `params` or 32 `libs` (`MAX_LIBS`, the node's decode bound).
     error EnvInvalid();
     /// @notice A linked library of the env does not have its published code hash (checked at each release deployment).
     error LibraryCodeHashMismatch(address library_, bytes32 expected, bytes32 got);

@@ -845,7 +845,7 @@ const MSIG_MAX_MEMBERS: usize = 256;
 const LIQUIDITY_MAX: usize = 8;
 /// Round 3r (spec §5.4, Fable P3): an `Env`'s bounds, the factory's (`ChainEnvCode.MAX_DEPS`, `MAX_PARAMS`, `MAX_LIBS`), and a
 /// `UASetCompliance`'s rows (the registry's `TooManyRows`, spec §5.3.1), so the node and the contract refuse the same.
-const ENV_MAX_DEPS: usize = 4;
+const ENV_MAX_DEPS: usize = 5; // zether-pool L2 Task 13 (ZAP-9; was 4)
 const ENV_MAX_PARAMS: usize = 2;
 const ENV_MAX_LIBS: usize = 32;
 const COMPLIANCE_MAX_ROWS: usize = 256;
@@ -3866,8 +3866,9 @@ mod tests {
         );
     }
 
-    /// Round 3r (spec §5.4, Fable P3): the node refuses what the factory and the registry refuse: an `Env` of more than 4 deps,
-    /// 2 params or 32 libs, or libs and code hashes of two lengths; `UASetCompliance` arrays of two lengths or over 256.
+    /// Round 3r (spec §5.4, Fable P3): the node refuses what the factory and the registry refuse: an `Env` of more than 5 deps
+    /// (zether-pool L2 Task 13, ZAP-9; was 4), 2 params or 32 libs, or libs and code hashes of two lengths; `UASetCompliance`
+    /// arrays of two lengths or over 256.
     #[test]
     fn admin_decode_bounds() {
         let a =
@@ -3879,11 +3880,11 @@ mod tests {
             format!("0x{:040x}", 0), "hedera": false, "deps": a(d), "params": h(p), "libs": a(l), "libCodeHashes": h(c)})
         };
         assert!(
-            parse("Env", &env(4, 2, 32, 32), "env").is_ok(),
+            parse("Env", &env(5, 2, 32, 32), "env").is_ok(),
             "the bounds themselves pass"
         );
         for (bad, what) in [
-            (env(5, 2, 1, 1), "deps"),
+            (env(6, 2, 1, 1), "deps"),
             (env(1, 3, 1, 1), "params"),
             (env(1, 1, 33, 33), "libs"),
             (env(1, 1, 2, 1), "libs"),

@@ -153,7 +153,7 @@
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxApproveRelease_fresh_factory",
       "ua_extra": {
         "gas": 1000,
-        "measured": 539,
+        "measured": 519,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxApproveRelease_ua_factory-gov_router_mtxApproveRelease_fresh_factory-verify_0x0108_delta"
       },
       "regular": {
@@ -171,7 +171,7 @@
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxApproveRelease_used_factory",
       "ua_extra": {
         "gas": 1000,
-        "measured": 539,
+        "measured": 519,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxApproveRelease_ua_factory-gov_router_mtxApproveRelease_fresh_factory-verify_0x0108_delta"
       },
       "regular": {

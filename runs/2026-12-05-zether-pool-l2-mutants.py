@@ -39,6 +39,15 @@ SETUP = (
     "--offline --release -j2 --features test-hooks --test setup solidity_writer_roundtrip"
 )
 # the first round's constants of state words 1 and 2 (generated; regenerate both if the generator changes)
+CEC = "smartcontracts/evm/src/factory/ChainEnvCode.sol"
+T13 = "test/zether/pool/PoolEnvCap.t.sol"
+
+
+def cargo(crate, args):
+    up = "../" * (crate.count("/") + 1)
+    return f"cd {crate} && CARGO_INCREMENTAL=0 {up}scripts/capped cargo test --locked --offline -j2 {args}"
+
+
 RC1 = "0x54dd837eccf180c92c2f53a3476e45a156ab69a403b6b9fdfd8dd970fddcdd9a"
 RC2 = "0x64f56d735286c35f0e7d0a29680d49d54fb924adccf8962eeee225bf9423a85e"
 
@@ -396,6 +405,17 @@ TASKS = {
             forge(TLC, "test_libraryOpcodes"),
             "test_libraryOpcodes",
         ),
+    ],
+    # Task 13: the env's fifth dependency, cap 4 -> 5 (ZAP-9 "The slot"), every copy of the cap
+    "13": [
+        ("env-cap-six", [(CEC, "    uint256 internal constant MAX_DEPS = 5;", "    uint256 internal constant MAX_DEPS = 6;")], forge(T13, "test_envRefusesSix"), "test_envRefusesSix"),
+        ("env-cap-init-four", [(CEC, "if (nd > MAX_DEPS || np > MAX_PARAMS", "if (nd > 4 || np > MAX_PARAMS")], forge(T13, "test_cloneOfFiveDepsInitializes"), "test_cloneOfFiveDepsInitializes"),
+        ("env-zether-any-count", [(LIB, "if ((d.length != 4 && d.length != 5) || hedera ||", "if (hedera ||")], forge(T13, "test_validateEnvFourOrFive"), "test_validateEnvFourOrFive"),
+        ("env-zether-pool-no-code", [(LIB, "if (d.length == 5 && !SigCheck.isContract(d[ENV_ZETHER_POOL])) revert IZetherToken.BadInit();", "")], forge(T13, "test_validateEnvFourOrFive"), "test_validateEnvFourOrFive"),
+        ("env-uars-cap-four", [("clients/ua-rs/src/factory.rs", "const MAX_DEPS: usize = 5;", "const MAX_DEPS: usize = 4;")], cargo("clients/ua-rs", "--test factory chain_env_kat_rows"), "chain_env_kat_rows"),
+        ("env-node-cap-four", [("scaas-node/src/typed.rs", "const ENV_MAX_DEPS: usize = 5;", "const ENV_MAX_DEPS: usize = 4;")], cargo("scaas-node", "--lib typed::tests::admin_decode_bounds"), "admin_decode_bounds"),
+        ("env-ck-cap-four", [("clients/clientkeys/src/factory.js", "if (deps.length > 5 ||", "if (deps.length > 4 ||")], "cd clients/clientkeys && ../../scripts/capped node --test test/create3.test.js", "ChainEnv layout"),
+        ("env-reader-cap-four", [("clients/zether-prover/src/bin/zether-read-balance.rs", "(deps <= 5 && params <= 2", "(deps <= 4 && params <= 2")], cargo("clients/zether-prover", "--bin zether-read-balance clone_registry_is_the_kat_layout"), "clone_registry_is_the_kat_layout"),
     ],
 }
 

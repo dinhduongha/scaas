@@ -9,7 +9,8 @@ import {
     ENV_ZETHER_TRANSFER,
     ENV_ZETHER_BURN,
     ENV_ZETHER_INNER_PRODUCT,
-    ENV_ZETHER_DISCLOSURE
+    ENV_ZETHER_DISCLOSURE,
+    ENV_ZETHER_POOL
 } from "../factory/IFactoryToken.sol";
 import {ChainEnvCode} from "../factory/ChainEnvCode.sol";
 import {SigCheck} from "../common/SigCheck.sol";
@@ -243,13 +244,17 @@ library ZetherLib {
     // ------------------------------------------------------------------ init
 
     /// @notice The Zether kinds' checks of an instance env (CTR-ZTH-20; the constructor's before chain-neutral releases, now
-    ///         `validateEnv`, which the factory calls once per release and chain): four deps (`ENV_ZETHER_*`), never Hedera,
+    ///         `validateEnv`, which the factory calls once per release and chain): four deps (`ENV_ZETHER_*`), or five with
+    ///         the pool's verifier set at `ENV_ZETHER_POOL`, with code (ZAP-9; zether-pool L2 Task 13), never Hedera,
     ///         a registry with code; the two verifiers and the disclosure with code, of one proof system, the inner-product
     ///         verifier fixed inside both, and each verifier in its role (review 5g-Z2 P2-2): two addresses, the transfer
     ///         verifier answers `ringSize()` and the burn verifier does not (a swapped or duplicated pair would accept shields
     ///         and lock them).
     function validateEnv(address[] calldata d, bool hedera, address registry) public view {
-        if (d.length != 4 || hedera || !SigCheck.isContract(registry)) revert IZetherToken.BadInit(); // never on Hedera
+        if ((d.length != 4 && d.length != 5) || hedera || !SigCheck.isContract(registry)) {
+            revert IZetherToken.BadInit(); // never on Hedera
+        }
+        if (d.length == 5 && !SigCheck.isContract(d[ENV_ZETHER_POOL])) revert IZetherToken.BadInit();
         IZetherVerifier t = IZetherVerifier(d[ENV_ZETHER_TRANSFER]);
         IZetherBurnVerifier b = IZetherBurnVerifier(d[ENV_ZETHER_BURN]);
         address ip = d[ENV_ZETHER_INNER_PRODUCT];

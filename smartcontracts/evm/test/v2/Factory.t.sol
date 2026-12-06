@@ -194,7 +194,7 @@ contract FactoryTest is Test {
         vm.expectRevert(abi.encodeWithSelector(IOpenFactory.EnvUnknown.selector, 0, 0));
         f.publishTokenEnv(NORMAL, 0, EnvKit.uidOf(address(f)), e);
         // chain-neutral releases (plan T71): the env carries neither the factory nor `chain_uid` (the factory fills them);
-        // a registry must name this chain, at most 4 deps and 2 params
+        // a registry must name this chain, at most 5 deps (zether-pool L2 Task 13; was 4) and 2 params
         IFactoryToken.Env memory bad =
             plainEnv(address(f), address(0), UID_, address(new StubUARegistry(keccak256("other"))), false);
         vm.expectRevert(abi.encodeWithSelector(IAdmin.ChainUidMismatch.selector, UID_, keccak256("other")));
@@ -203,7 +203,7 @@ contract FactoryTest is Test {
         vm.expectRevert(abi.encodeWithSelector(IAdmin.ChainUidMismatch.selector, UID_, bytes32(0)));
         f.publishTokenEnv(NORMAL, 2, EnvKit.uidOf(address(f)), bad); // a registry that answers nothing
         bad = plainEnv(address(f), address(0), UID_, address(0), false);
-        bad.deps = new address[](5);
+        bad.deps = new address[](6);
         vm.expectRevert(IOpenFactory.EnvInvalid.selector);
         f.publishTokenEnv(NORMAL, 2, EnvKit.uidOf(address(f)), bad);
         bad.deps = new address[](4);

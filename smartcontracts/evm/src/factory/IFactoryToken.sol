@@ -6,11 +6,13 @@ import {GovernanceBits} from "../governance/GovernanceBits.sol";
 import {TokenStore} from "../metatx/TokenStore.sol";
 
 // Positions in `IFactoryToken.Env.deps` (plan 5g-Z2): the `*_ZETHER` kinds' transfer, burn and inner-product verifiers
-// and `ZetherDisclosure` of one curve (CTR-ZTH-20); the `*_PQZ` kinds' `PqzKeyVerifier`.
+// and `ZetherDisclosure` of one curve (CTR-ZTH-20), then (ZAP-9, owner 2026-12-06) the Zether pool's verifier set, carried
+// only by a release with the pool; the `*_PQZ` kinds' `PqzKeyVerifier`.
 uint256 constant ENV_ZETHER_TRANSFER = 0;
 uint256 constant ENV_ZETHER_BURN = 1;
 uint256 constant ENV_ZETHER_INNER_PRODUCT = 2;
 uint256 constant ENV_ZETHER_DISCLOSURE = 3;
+uint256 constant ENV_ZETHER_POOL = 4;
 uint256 constant ENV_PQZ_VERIFIER = 0;
 
 /// @title What `OpenFactory` needs from every token implementation (CTR-TOK-25, CTR-TOK-29; plan 5g-Z2, chain-neutral spec
@@ -26,7 +28,7 @@ interface IFactoryToken {
     ///         the chain values the factory publishes per kind and version (`OpenFactory.publishTokenEnv`), never changed.
     ///         `registry` the UA registry (0 = none; its `chainUid()` must be the factory's); `deps` the kind's dependencies
     ///         by position (`*_ZETHER`: `ENV_ZETHER_*`; `*_PQZ`: `ENV_PQZ_VERIFIER`; plain kinds and the DEX: none; at most
-    ///         4); `params` a generic class's chain values by documented position (at most 2); `libs` the linked
+    ///         5); `params` a generic class's chain values by documented position (at most 2); `libs` the linked
     ///         libraries of the code, each checked against `libCodeHashes` (`extcodehash`) when a release is deployed.
     ///         The factory's own values (`chainUid`, the router, its address) are not in it: it fills them.
     struct Env {
