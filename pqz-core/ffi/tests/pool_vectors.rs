@@ -62,7 +62,7 @@ fn notes_recompute() {
     assert!(w.status.success(), "{}", text(&w));
     let c = run(&["--check", "--dir", t.dir()]);
     assert!(c.status.success(), "{}", text(&c));
-    let committed = run(&["--check"]);
+    let committed = run(&["--check", "notes"]);
     assert!(committed.status.success(), "{}", text(&committed));
 }
 
@@ -118,4 +118,161 @@ fn pi_matches_clientkeys() {
         n += 1;
     }
     assert_eq!(n, 4, "two chains x two tokens");
+}
+
+/// stmts.json's rows, one JSON object per line
+fn stmt_rows() -> Vec<String> {
+    let s = fs::read_to_string(vectors().join(SET).join("stmts.json")).unwrap();
+    s.lines()
+        .filter(|l| l.contains("\"relation\":"))
+        .map(str::to_string)
+        .collect()
+}
+
+fn num(line: &str, key: &str) -> usize {
+    let k = format!("\"{key}\":");
+    let at = line.find(&k).unwrap() + k.len();
+    let end = line[at..].find([',', '}']).unwrap();
+    line[at..at + end].parse().unwrap()
+}
+
+fn unhex(h: &str) -> Vec<u8> {
+    let h = h.strip_prefix("0x").unwrap();
+    (0..h.len())
+        .step_by(2)
+        .map(|i| u8::from_str_radix(&h[i..i + 2], 16).unwrap())
+        .collect()
+}
+
+/// a stored proof's bytes (`None`: the row carries only its keccak256)
+fn stored_proof(line: &str) -> Option<Vec<u8>> {
+    let k = "\"proofFile\":\"";
+    let at = line.find(k)? + k.len();
+    let f = &line[at..at + line[at..].find('"').unwrap()];
+    let j = fs::read_to_string(vectors().join(SET).join(f)).unwrap();
+    let k = "\"proof\": \"";
+    let at = j.find(k).unwrap() + k.len();
+    Some(unhex(&j[at..at + j[at..].find('"').unwrap()]))
+}
+
+/// `--check` regenerates every statement, every hash-only row and every stored proof byte for byte
+#[test]
+fn proofs_check() {
+    let c = run(&["--check"]);
+    assert!(c.status.success(), "{}", text(&c));
+    assert!(text(&c).contains("stmts.json"), "{}", text(&c));
+}
+
+/// PQP-53's shared lengths: every `(op, stmtLen)` that two variants share (the ragequit's C0 / C1, NOTE-IN's C0 / C1,
+/// op 9's WITHDRAW A1 / WITHDRAW-COMMIT A0 at each (C, L)) has both rows, each verifying where its proof is stored
+#[test]
+fn shared_length_pairs_both_positive() {
+    use std::collections::BTreeMap;
+    let rows = stmt_rows();
+    for m in ["mds", "p2"] {
+        let mut by: BTreeMap<(usize, usize), Vec<&String>> = BTreeMap::new();
+        for r in rows.iter().filter(|r| field(r, "matrix") == m) {
+            by.entry((num(r, "op"), num(r, "stmtLen")))
+                .or_default()
+                .push(r);
+        }
+        let shared: Vec<_> = by.iter().filter(|(_, v)| v.len() > 1).collect();
+        let count = |op: usize| shared.iter().filter(|((o, _), _)| *o == op).count();
+        assert_eq!(count(9), 4, "op 9's four pairs under {m}");
+        assert!(
+            count(8) >= 1 && count(12) >= 1,
+            "NOTE-IN's and the ragequit's pairs under {m}"
+        );
+        for ((op, _), v) in &shared {
+            for r in v.iter() {
+                if let Some(pf) = stored_proof(r) {
+                    let st = unhex(field(r, "stmt"));
+                    assert!(
+                        pqz_ffi::pool::verify(*op as u8, &st, &pf).unwrap(),
+                        "{r:.120}"
+                    );
+                } else {
+                    assert!(field(r, "proofKeccak").len() == 66, "{r:.120}");
+                }
+            }
+        }
+    }
+}
+
+/// item 12: per op and matrix the row marked dearest is the largest statement, then the most rows, then the most
+/// constraints (triples and linear rows), from the circuits at this set, and it equals the plan's list; every stored proof's keccak256 is its row's
+#[test]
+fn proof_rows_follow_selection() {
+    use pqz_stmt::pool::{stmt_len, OP_TAGS};
+    use pqzh_ligero::pool::{rel, PoolMatrix};
+    let p = pqzh_ligero::Params::proven();
+    let rows = stmt_rows();
+    let gen = run(&["dearest"]);
+    let plan = [
+        (8, "NOTE-IN A0C1L0U0"),
+        (9, "WITHDRAW-COMMIT A1C1L1U0"),
+        (10, "WITHDRAW-HIDDEN A0C1L0U1"),
+        (11, "NOTE-OUT A0C0L0U1"),
+        (12, "RAGEQUIT-HID A0C0L0U1"),
+        (14, "LINK A0C0L0U0"),
+    ];
+    for (m, mname) in [(PoolMatrix::Mds, "mds"), (PoolMatrix::P2, "p2")] {
+        for (op, want) in plan {
+            let cost = |n, f| {
+                let b = rel::build(&rel::zero_stmt(n, f, m), None, p.ell).unwrap();
+                (stmt_len(n, f), b.m(), b.triples.len() + b.lin.len())
+            };
+            let (n, f) = OP_TAGS
+                .iter()
+                .copied()
+                .filter(|(n, _)| usize::from(n.op()) == op)
+                .max_by_key(|&(n, f)| cost(n, f))
+                .unwrap();
+            let d = |x: bool| if x { '1' } else { '0' };
+            let name = format!("{} A{}C{}L{}U{}", n.name(), d(f.a), d(f.c), d(f.l), d(f.u));
+            assert_eq!(name, want, "op {op} {mname}");
+            let line = format!("{op} {mname} {want}");
+            assert!(
+                text(&gen).lines().any(|l| l == line),
+                "the generator's selection: {line}"
+            );
+            let marked: Vec<_> = rows
+                .iter()
+                .filter(|r| {
+                    field(r, "matrix") == mname
+                        && num(r, "op") == op
+                        && r.contains("\"dearest\":true")
+                })
+                .collect();
+            assert_eq!(marked.len(), 1, "op {op} {mname}");
+            assert_eq!(
+                format!(
+                    "{} {}",
+                    field(marked[0], "relation"),
+                    field(marked[0], "flags")
+                ),
+                want
+            );
+            assert!(
+                stored_proof(marked[0]).is_some(),
+                "the dearest row carries its proof"
+            );
+        }
+    }
+    for r in &rows {
+        if let Some(pf) = stored_proof(r) {
+            assert_eq!(
+                hex_of(&pqzh_ligero::merkle::keccak(&[&pf])),
+                field(r, "proofKeccak")
+            );
+        }
+    }
+}
+
+fn hex_of(b: &[u8]) -> String {
+    let mut s = String::from("0x");
+    for x in b {
+        s.push_str(&format!("{x:02x}"));
+    }
+    s
 }

@@ -21,7 +21,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
-use pqz_stmt::pool::{Amount, Body, Payout, OP_TAGS};
+use pqz_stmt::pool::{op_tag, stmt_len, Amount, Body, Flags, Payout, PoolName, OP_TAGS};
 use pqz_stmt::SET;
 use pqzh_ligero::fq::{Fq, Q};
 use pqzh_ligero::merkle::keccak;
@@ -552,6 +552,261 @@ fn check(dir: &Path) -> Vec<String> {
     bad
 }
 
+// ------------------------------------------------------------------ stage proofs (Task 20)
+
+/// the fixed prover seed of every stored proof (test-hooks: not zero knowledge)
+const SEED: [u8; 32] = [3; 32];
+const PROOF_INPUTS: [&str; 2] = ["typed.json", "notes.json"];
+
+fn flags_name(f: Flags) -> String {
+    let d = |x: bool| if x { '1' } else { '0' };
+    format!("A{}C{}L{}U{}", d(f.a), d(f.c), d(f.l), d(f.u))
+}
+
+/// item 12's dearest variant of `op` under `m`: the largest statement, then the most circuit rows, then the most
+/// constraints (quadratic triples and linear rows; the rows tie for the ragequit's C0 / C1 at n2304-kmax4096, where
+/// C0's key chain adds constraints)
+fn dearest(op: u8, m: PoolMatrix) -> (PoolName, Flags) {
+    let p = pqzh_ligero::Params::proven();
+    let cost = |n, f| {
+        let b =
+            pqzh_ligero::pool::rel::build(&pqzh_ligero::pool::rel::zero_stmt(n, f, m), None, p.ell)
+                .expect("a pool circuit");
+        (stmt_len(n, f), b.m(), b.triples.len() + b.lin.len())
+    };
+    OP_TAGS
+        .iter()
+        .copied()
+        .filter(|(n, _)| n.op() == op)
+        .max_by_key(|&(n, f)| cost(n, f))
+        .expect("an op of the table")
+}
+
+/// typed.json's ctx of one fixture
+fn ctx_of(typed: &str, rel: &str, flags: &str, m: &str) -> Result<[u8; 32], String> {
+    let line = typed
+        .lines()
+        .find(|l| {
+            field(l, "relation") == Some(rel)
+                && field(l, "flags") == Some(flags)
+                && field(l, "matrix") == Some(m)
+                && l.contains("\"ctx\":\"")
+        })
+        .ok_or(format!("typed.json: no ctx of {rel} {flags} {m}"))?;
+    let h = field(line, "ctx").unwrap();
+    Ok(std::array::from_fn(|i| {
+        u8::from_str_radix(&h[2 + 2 * i..4 + 2 * i], 16).unwrap()
+    }))
+}
+
+fn proof_file(name: &str, flags: &str, m: &str) -> String {
+    format!("proofs/{name}-{flags}-{m}.bin.json")
+}
+
+/// every file of the stage, `(path under <set>, text)`
+fn proofs(dir: &Path) -> Result<Vec<(String, String)>, String> {
+    let read = |f: &str| fs::read(dir.join(f)).map_err(|_| format!("MISSING {f}"));
+    let mut inputs = Vec::new();
+    for f in PROOF_INPUTS {
+        inputs.push(format!("\"{f}\":\"{}\"", sha256(&read(f)?)));
+    }
+    let typed = String::from_utf8(read("typed.json")?).map_err(|_| "typed.json: not UTF-8")?;
+    let head = |gen: &str| {
+        vec![
+            format!("  \"generator\": \"pqz-core/ffi/src/bin/pqz-pool-vectors.rs proofs ({gen})\""),
+            "  \"status\": \"UNAUDITED; fixed prover seed 32 x 0x03 under test-hooks: no proof here is zero knowledge\"".into(),
+            format!("  \"inputs\": {{{}}}", inputs.join(",")),
+            format!("  \"set\": \"{SET}\""),
+        ]
+    };
+    let doc = |mut h: Vec<String>, secs: Vec<String>| {
+        h.extend(secs);
+        format!("{{\n{}\n}}\n", h.join(",\n"))
+    };
+    let mut files = Vec::new();
+    let (mut rows, mut maxes, mut self_rows) = (Vec::new(), Vec::new(), Vec::new());
+    for (m, mname) in MATRICES {
+        let dear: Vec<(PoolName, Flags)> = [8u8, 9, 10, 11, 12, 14]
+            .iter()
+            .map(|&op| dearest(op, m))
+            .collect();
+        for (n, f) in OP_TAGS {
+            let fl = flags_name(f);
+            let mut x = honest(n, f, m);
+            x.stmt.header.ctx = ctx_of(&typed, n.name(), &fl, mname)?;
+            let st = x.bytes();
+            let pf = pqz_ffi::pool::prove_seeded(x.op, &st, &x.wit, SEED)
+                .map_err(|_| format!("{} {fl} {mname}: the honest prover refused", n.name()))?;
+            if !pqz_ffi::pool::verify(x.op, &st, &pf).unwrap_or(false) {
+                return Err(format!(
+                    "{} {fl} {mname}: its proof does not verify",
+                    n.name()
+                ));
+            }
+            let is_dear = dear.contains(&(n, f));
+            let selftest = n == PoolName::RagequitPub && !f.c;
+            let every = SET == "n2304-kmax4096" && m == PoolMatrix::Mds;
+            let max = pqz_ffi::pool::max_proof_len(x.op, &op_tag(n, f), &x.stmt.header.psid)
+                .expect("a pool row");
+            let mut r = vec![
+                ("relation", q(n.name())),
+                ("flags", q(&fl)),
+                ("matrix", q(mname)),
+                ("op", x.op.to_string()),
+                ("opTag", q(&hex(&op_tag(n, f)))),
+                ("psid", q(&hex(&x.stmt.header.psid))),
+                ("ctx", q(&hex(&x.stmt.header.ctx))),
+                ("stmtLen", st.len().to_string()),
+                ("maxProofLen", max.to_string()),
+                ("proofLen", pf.len().to_string()),
+                ("proofKeccak", q(&hex(&keccak(&[&pf])))),
+                ("dearest", is_dear.to_string()),
+                ("zeroKnowledge", "false".into()),
+            ];
+            if every || is_dear || selftest {
+                let pfile = proof_file(n.name(), &fl, mname);
+                r.push(("proofFile", q(&pfile)));
+                files.push((
+                    pfile,
+                    doc(
+                        vec![
+                            format!("  \"relation\": \"{}\"", n.name()),
+                            format!("  \"flags\": \"{fl}\""),
+                            format!("  \"matrix\": \"{mname}\""),
+                            "  \"zeroKnowledge\": false".into(),
+                            format!("  \"proofKeccak\": \"{}\"", hex(&keccak(&[&pf]))),
+                        ],
+                        vec![format!("  \"proof\": \"{}\"", hex(&pf))],
+                    ),
+                ));
+            }
+            r.push(("stmt", q(&hex(&st))));
+            maxes.push(obj(&[
+                ("relation", q(n.name())),
+                ("flags", q(&fl)),
+                ("matrix", q(mname)),
+                ("op", x.op.to_string()),
+                ("maxProofLen", max.to_string()),
+            ]));
+            if selftest {
+                // the self-test pair: valid, and the statement's last byte flipped (still canonical: the amount's low byte)
+                let mut bad = st.clone();
+                *bad.last_mut().unwrap() ^= 1;
+                if pqz_stmt::pool::decode_pool(x.op, &bad).is_err()
+                    || pqz_ffi::pool::verify(x.op, &bad, &pf).unwrap_or(true)
+                {
+                    return Err(
+                        "the self-test's invalid statement: not canonical, or accepted".into(),
+                    );
+                }
+                for (valid, s) in [(true, &st), (false, &bad)] {
+                    self_rows.push(obj(&[
+                        ("matrix", q(mname)),
+                        ("psid", q(&hex(&x.stmt.header.psid))),
+                        ("relation", q(n.name())),
+                        ("flags", q(&fl)),
+                        ("op", x.op.to_string()),
+                        ("valid", valid.to_string()),
+                        ("proofFile", q(&proof_file(n.name(), &fl, mname))),
+                        ("stmt", q(&hex(s))),
+                    ]));
+                }
+            }
+            rows.push(obj(&r));
+        }
+    }
+    // the forced circuit (Task 15): WITHDRAW A1's circuit over WITHDRAW-COMMIT A0's opTag at the equal length
+    let mut forced = Vec::new();
+    for (m, mname) in MATRICES {
+        let a1 = Flags {
+            a: true,
+            c: false,
+            l: false,
+            u: false,
+        };
+        let z = Flags { a: false, ..a1 };
+        let mut x = honest(PoolName::Withdraw, a1, m);
+        x.stmt.header.ctx = ctx_of(&typed, "WITHDRAW", "A1C0L0U0", mname)?;
+        let s_a1 = x.bytes();
+        let mut s_c0 = s_a1.clone();
+        s_c0[..32].copy_from_slice(&op_tag(PoolName::WithdrawCommit, z));
+        let p = pqzh_ligero::Params::proven();
+        let pf = pqzh_ligero::pool::rel::prove_forced(x.op, &s_c0, &s_a1, &x.wit, SEED, &p)
+            .map_err(|e| format!("the forced prover: {e}"))?;
+        if pqz_ffi::pool::verify(x.op, &s_c0, &pf).unwrap_or(true) {
+            return Err("the forced proof is accepted".into());
+        }
+        forced.push(obj(&[
+            ("matrix", q(mname)),
+            ("circuit", q("WITHDRAW A1C0L0U0")),
+            ("opTag", q("WITHDRAW-COMMIT A0C0L0U0")),
+            ("op", x.op.to_string()),
+            ("valid", "false".into()),
+            ("zeroKnowledge", "false".into()),
+            ("proofKeccak", q(&hex(&keccak(&[&pf])))),
+            ("stmt", q(&hex(&s_c0))),
+            ("proof", q(&hex(&pf))),
+        ]));
+    }
+    files.push((
+        "stmts.json".into(),
+        doc(head("stmts"), vec![section("rows", &rows)]),
+    ));
+    files.push((
+        "max-proof-len.json".into(),
+        doc(head("max-proof-len"), vec![section("rows", &maxes)]),
+    ));
+    files.push((
+        "selftest.json".into(),
+        doc(
+            head("selftest; the digest is Task 21's"),
+            vec![section("sources", &self_rows)],
+        ),
+    ));
+    files.push((
+        "forced.json".into(),
+        doc(head("forced"), vec![section("rows", &forced)]),
+    ));
+    Ok(files)
+}
+
+/// the stage's problems in `dir`, [] if none (its inputs' sha256 first: STALE_INPUT)
+fn check_proofs(dir: &Path) -> Vec<String> {
+    let Ok(have) = fs::read_to_string(dir.join("stmts.json")) else {
+        return vec!["MISSING stmts.json".into()];
+    };
+    let mut bad = Vec::new();
+    for f in PROOF_INPUTS {
+        let want = field(&have, f).unwrap_or("");
+        match fs::read(dir.join(f)) {
+            Ok(b) if sha256(&b) == want => {}
+            _ => bad.push(format!("STALE_INPUT {f}")),
+        }
+    }
+    if !bad.is_empty() {
+        return bad;
+    }
+    let files = match proofs(dir) {
+        Ok(x) => x,
+        Err(e) => return vec![e],
+    };
+    for (path, text) in &files {
+        if fs::read_to_string(dir.join(path)).ok().as_deref() != Some(text.as_str()) {
+            bad.push(format!("{path} differs"));
+        }
+    }
+    // a proof file this stage does not write
+    if let Ok(rd) = fs::read_dir(dir.join("proofs")) {
+        for e in rd.flatten() {
+            let p = format!("proofs/{}", e.file_name().to_string_lossy());
+            if !files.iter().any(|(x, _)| *x == p) {
+                bad.push(format!("{p} not written by this stage"));
+            }
+        }
+    }
+    bad
+}
+
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let base = match args.iter().position(|a| a == "--dir") {
@@ -571,11 +826,55 @@ fn main() -> ExitCode {
                 ExitCode::FAILURE
             }
         },
+        Some("dearest") => {
+            // item 12's selection as this generator makes it (proof_rows_follow_selection compares it)
+            for (m, mname) in MATRICES {
+                for op in [8u8, 9, 10, 11, 12, 14] {
+                    let (n, f) = dearest(op, m);
+                    println!("{op} {mname} {} {}", n.name(), flags_name(f));
+                }
+            }
+            ExitCode::SUCCESS
+        }
+        Some("proofs") => match proofs(&dir) {
+            Ok(files) => {
+                fs::create_dir_all(dir.join("proofs")).expect("the proofs directory");
+                for (path, text) in &files {
+                    fs::write(dir.join(path), text).expect("write a proofs-stage file");
+                }
+                println!(
+                    "pqz-pool-vectors proofs: wrote {} files under {SET}/",
+                    files.len()
+                );
+                ExitCode::SUCCESS
+            }
+            Err(e) => {
+                println!("pqz-pool-vectors proofs: {e}");
+                ExitCode::FAILURE
+            }
+        },
         Some("--check") => {
-            let bad = check(&dir);
+            let only = args
+                .get(1)
+                .map(String::as_str)
+                .filter(|a| !a.starts_with("--"));
+            let mut bad = check(&dir);
+            let mut done = vec!["notes.json"];
+            // stage proofs: required beside a typed.json (clientkeys' stage typed)
+            if only != Some("notes") && bad.is_empty() && dir.join("typed.json").exists() {
+                bad.extend(check_proofs(&dir));
+                done.extend([
+                    "stmts.json",
+                    "proofs/",
+                    "max-proof-len.json",
+                    "selftest.json",
+                    "forced.json",
+                ]);
+            }
             if bad.is_empty() {
                 println!(
-                    "pqz-pool-vectors --check: {SET}: notes.json byte-identical, inputs current"
+                    "pqz-pool-vectors --check: {SET}: {} byte-identical, inputs current",
+                    done.join(", ")
                 );
                 ExitCode::SUCCESS
             } else {
@@ -584,7 +883,9 @@ fn main() -> ExitCode {
             }
         }
         _ => {
-            eprintln!("usage: pqz-pool-vectors notes | --check [--dir DIR]");
+            eprintln!(
+                "usage: pqz-pool-vectors notes | proofs | dearest | --check [notes] [--dir DIR]"
+            );
             ExitCode::from(2)
         }
     }

@@ -43,6 +43,8 @@ T18 = (
     "CARGO_INCREMENTAL=0 CAPPED_MEM=3G scripts/capped cargo test --manifest-path pqz-core/ffi/Cargo.toml --release"
     " --offline -j2 --no-default-features --features pqzl-rust,set-n2304-kmax4096,prove,test-hooks --test pool_vectors"
 )
+# Task 20: pqz-core stage proofs (R-ffi --test pool_vectors, the selection test alone)
+T20 = T18 + " proof_rows_follow_selection"
 # Task 17: clientkeys stage derive (R-ck)
 CKP = "clients/clientkeys/src/pqz-pool.js"
 CKV = "clients/clientkeys/scripts/pqz-pool-vectors.mjs"
@@ -93,6 +95,14 @@ T6 = (
 TR0 = "python3 -I pqz-core/params/sets/test_gen_set.py 'pool:'"
 
 TASKS = {
+    "20": [
+        (
+            "v-select-c1-ragequit",
+            [(VBIN, "        .max_by_key(|&(n, f)| cost(n, f))", "        .max_by_key(|&(n, f)| { let c = cost(n, f); (c.0, c.1, usize::from(f.c), c.2) })")],
+            T20,
+            "proof_rows_follow_selection",
+        ),
+    ],
     "19": [
         ("ck-type-sort", [(CKE, "  return [...deps].sort();", "  return [...deps];")], T19, "typehashes pinned"),
         (
