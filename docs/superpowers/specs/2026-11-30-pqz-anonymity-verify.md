@@ -93,12 +93,26 @@ calibration of verify per relation (`pool_calib`, on a quiet host, after the bui
 is a mandatory exit gate of L1** (owner 2026-12-01, review P-1): L2 is not built before it; the owner schedules the
 timing run (no other timing, and no agent runs it). It measures, per relation, set and pool id, the verify time and the
 verifier's peak memory (review U-2; the prover's on wasm32 beside it, PQP-52), and sets the prices; it then checks each
-price against its relation's ceiling, the price up to which the entry fits 2^24 with ≈ 1 M headroom, computed per set by the same rule (review R2-P-4: a
-larger set's proof and calldata floor lower it); the figures here are the design set's:
-the public withdraw ≈ 7.13 M, the withdraw with the association path ≈ 6.88 M, `R_NOTE_IN` ≈ 6.73 M [computed, the
-spike's `runs/2026-11-30-fix-measure.txt`], the merged form ≈ 6.2 M (PQP-3), every other relation from §10's rows.
-Above a ceiling: the merged form moves to two-step (PQP-3); the public withdraw, step A and `R_NOTE_IN` have no two-step
-fallback, so a price above theirs stops the build and goes to the owner with its numbers before L2. **Shared lengths**
+price against its row's figure, computed per set by one rule on the real inputs (review R2-P-4: a larger set's proof
+and calldata floor lower it): calldata at `max_proof_len`, the largest proof the contract accepts, not at a measured
+proof's length, and the spike's execution gas. With `floor = 15,000 + 64·calldata`, a figure has one of three kinds.
+**`7825-margin`** (`floor ≤ 2^24 − 1,000,000`): the ceiling, the price up to which the entry fits 2^24 with 1,000,000
+of headroom, `2^24 − 1,000,000 − 15,000 − 16·calldata − execution`; at the design set (Cauchy) the public withdraw
+7,072,820, the withdraw with the association path 6,796,340, `R_NOTE_IN` 6,759,268 [computed from
+`smartcontracts/vectors/pqz-pool/n2304-kmax4096/max-proof-len.json` and the spike's
+`runs/2026-11-30-fix-measure.txt`; the earlier ≈ 7.13 M, ≈ 6.88 M and ≈ 6.73 M were the spike's estimates at measured
+proof lengths]. **`floor-bound`** (`2^24 − 1,000,000 < floor ≤ 2^24`): the entry has no such ceiling, its calldata
+floor alone being inside the headroom; its figure is the floor-binding price, `48·calldata − execution`, the price up
+to which its regular gas stays at the floor. That is the merged form at the design set, 6,318,604 (`U0`) and 6,353,932
+(`U1`) [computed, the same sources], the quantity PQP-3 gave as ≈ 6.2 M. **`over-cap`** (`floor > 2^24`): no figure, no
+price fits; the merged form at `n2560-kmax16384`, two-step there already (PQP-3). Every other row is in the generated
+`pqz-core/nethermind/pool-ceilings.json` (plan Task 29, which pins these figures exactly).
+A price above a `7825-margin` ceiling raises that ceiling to the measured price (owner 2026-12-07): old → new figures in
+the commit and a `docs/decisions.md` Change stating the headroom the entry keeps; a price more than 1,000,000 above the
+ceiling does not fit 2^24 and goes to the owner with its numbers instead (ARCH-POS-18). A price above a `floor-bound`
+figure is a hard limit, not a ceiling to raise: the entry would no longer fit 2^24 with the headroom the overview's §18
+Q7 accepted, so the numbers go to the owner (ARCH-POS-18) and the set's `POOL_MERGED_WITHDRAW` keeps its value until
+the owner rules; at or under it the set keeps the merged form (PQP-3). **Shared lengths**
 (reviews P-9, X-10): a row's key carries no opTag, so `pool_calib` emits one row per `(op, id, stmtLen)` at the dearest
 variant sharing it: the ragequit's `C0` / `C1` (both payouts), `NOTE-IN`'s `C0` / `C1`, and op 9's `WITHDRAW` `A1` /
 `WITHDRAW-COMMIT` `A0` at each `(C, L)` (four pairs). Until the calibration every figure here uses the `R_REG` PQZH row,

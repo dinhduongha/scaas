@@ -145,8 +145,13 @@ leaf is inserted**, `poolAssocStep()` (owner 2026-11-30, §18 Q5): 1, at step 1,
 chain has the ML-DSA precompile (read at `initialize` from the registry's verification path for ML-DSA, CTR-UA-23: the
 precompile, or the Solidity verifier); 2, at step 2, otherwise, with `hashMatrix = 1` required (PQP-2). Either way the
 hidden deposit stays two transactions and the association index is `depositNo`. The calibration (PQP-53) is L1's exit
-gate, before this layer is built (review R2-A-6): if it prices L3 above the floor-binding price (≈ 6.2 M at the design
-set), that set leaves the merged form's list before the first build (ARCH-POS-31, layout L3).
+gate, before this layer is built (review R2-A-6). At the design set the merged form's figure is `floor-bound`
+(PQP-53): its calldata floor at `max_proof_len` (15,967,128 `U0`, 16,014,232 `U1`) is above 2^24 − 1,000,000, so it has
+no 7825-margin ceiling, and its figure is the floor-binding price `48·calldata − execution`, 6,318,604 (`U0`) and
+6,353,932 (`U1`) [computed, PQP-53; ≈ 6.2 M before, at the spike's measured proof length]. A calibrated price at or
+under it: the set keeps the merged form (`POOL_MERGED_WITHDRAW` true). A price above it is a hard limit, not a ceiling
+to raise: it goes to the owner with its numbers (ARCH-POS-18), and the set's `POOL_MERGED_WITHDRAW` keeps its value
+until the owner rules (ARCH-POS-31, layout L3).
 
 ## 4. State (SPECIFIED)
 
@@ -891,7 +896,7 @@ slot, SSTORE2 ≈ 1,530 per byte [measured, `pqz-pack.md`].
 | Withdraw, public, association (with the key chain) | 201,960 B, 12.98 M | ≈ 13.12–13.16 M | ≈ 3.6 M | ≈ 0.4 M | floor |
 | Withdraw, public, + link commitment (PQP-36; with the key chain) | — | `ALL` ≈ 12.21–12.25 M; association ≈ 13.22–13.26 M | ≈ 4.5 M; ≈ 3.5 M | ≈ 0.5 M | floor |
 | The link transaction (PQP-29, op 14) | `R_NOTE_OUT`'s shape, 202,856 B, 14.21 M | ≈ 14.3 M (one leg, no openings) [estimate, measured first] | ≈ 2.5 M | ≈ 28.5 M (the 18,560 B ciphertext) | floor |
-| **Merged hidden withdraw** (`U1`, `LINEAGE`; `PRECOMPILE`, Cauchy only, PQP-3; with the key chain) | 227,112 B, **15.78 M** | **≈ 15.92–15.96 M** (≈ 15.86 M before the chain) | **≈ 0.82–0.86 M** (§18 Q7) | ≈ 21 M (the payout blob) | floor (up to a price ≈ 6.2 M) |
+| **Merged hidden withdraw** (`U1`, `LINEAGE`; `PRECOMPILE`, Cauchy only, PQP-3; with the key chain) | 227,112 B, **15.78 M** | **≈ 15.92–15.96 M** (≈ 15.86 M before the chain) | **≈ 0.82–0.86 M** (§18 Q7) | ≈ 21 M (the payout blob) | floor-bound (up to the floor-binding price, 6,318,604 `U0` / 6,353,932 `U1`, PQP-53) |
 | Merged hidden, `CREATOR` (with the key chain) | 225,656 B, 15.69 M | ≈ 15.98–16.02 M; a pass delivery ≈ 16.11–16.15 M | ≈ 0.76–0.80 M; **≈ 0.63–0.67 M** (§18 Q7) | ≈ 21 M (+ delivery) | floor |
 | Merged hidden, forms PQP-3 sends to two steps (Codex ALL-22; with the key chain) | — | Poseidon2 matrix ≈ 16.38–16.42 M (`LINEAGE`) to ≈ 16.71–16.75 M (`CREATOR` pass) [L1's +7,184 / +9,376 B]; `OFFCHAIN` with openings and an `mldsa65` verdict ≈ 16.52–16.56 M (one signature) to ≈ 16.94–16.98 M (three) | ≈ 0.36–0.40 M … over | | floor |
 | Merged hidden with an association path (with the key chain) | not measured | ≈ 17.0 M (+1.00 M) | over: the two-step form (PQP-3) | | floor |
@@ -915,9 +920,10 @@ on an opening token with an `mldsa65` verdict, over 2^24**
 (§18 Q7; key class and verification path are separate properties, Fable re-review R-7); the link transaction ≈ 16.05 M (step B's shape, ≈ 0.73 M under) and ≈ 31.6 M of state (20,608 B) [estimate]. The merged circuit at `n2560-kmax16384` is 18.03 M: two
 transactions (PQP-28).
 
-- **The calibration** (PQP-53) sets every precompile price; at the design set the floor binds the merged withdraw up to a
-  price of ≈ 6.2 M; above it that set takes the two-step form from the first build, the calibration being L1's exit
-  gate (PQP-3).
+- **The calibration** (PQP-53) sets every precompile price; at the design set the merged withdraw is `floor-bound`: the
+  floor binds it up to the floor-binding price, 6,318,604 (`U0`) / 6,353,932 (`U1`) [computed, PQP-53]; a price above
+  it goes to the owner with its numbers and `POOL_MERGED_WITHDRAW` keeps its value until the owner rules, the
+  calibration being L1's exit gate (PQP-3).
 - **`OFFCHAIN`:** the standard side loses the precompile row and gains the verdict (480 B empty, ≈ 3.8 KB with an
   `mldsa65` signature, and its check, 38–53 k for an EOA verifier [measured, §9.3 there]); the floor-bound rows move by
   the bytes above.

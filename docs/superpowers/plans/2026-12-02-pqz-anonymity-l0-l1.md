@@ -322,11 +322,24 @@ in `dev` (it is: PR #66), and is done before Task 6. It is written as tasks in [
     matrices, the overview's rows that carry proof bytes (Codex V-7, controller call 161).
 13. **`pool_calib` is the existing Nethermind `Calibrate`** run with `--ops 8,9,10,11,12,13,14` (as op 7's P6-ANON S8),
     over the pool rows added to its corpus; the spike's relative runner stays research.
-14. **Ceilings** come from `pqz-core/nethermind/pool_ceilings.py` (stdlib): per set and pool id, `2^24 − 1,000,000 −
-    15,000 − calldata − execution`, also requiring `15,000 + 64·calldata ≤ 2^24 − 1,000,000`; calldata at the padded
-    `max_proof_len` and the statement-independent argument bytes of the spike's measured entries; execution = the
-    spike's forge-measured non-precompile gas per entry (`pool-spike/runs/2026-11-30-fix-measure.txt`, `-fix-forge.txt`)
-    until L2 pins its own. A missing input row is an error, never a default.
+14. **Ceilings** come from `pqz-core/nethermind/pool_ceilings.py` (stdlib), one figure per set and per row of
+    `smartcontracts/vectors/pqz-pool/<set>/max-proof-len.json` (relation, flags, matrix), computed on the real inputs
+    (amended 2026-12-07, Task 29's finding). **Calldata** is `max_proof_len`, the largest proof the contract accepts
+    and never a measured proof's length, padded to 32 B, plus the statement-independent argument bytes of the spike's
+    measured entry. **Execution** is the spike's forge-measured non-precompile gas per entry
+    (`pool-spike/runs/2026-11-30-fix-measure.txt`, `-fix-forge.txt`) until L2 pins its own. With
+    `floor = 15,000 + 64·calldata`, every row carries a figure and the name of its kind:
+    - `7825-margin`, where `floor ≤ 2^24 − 1,000,000`: the ceiling `2^24 − 1,000,000 − 15,000 − 16·calldata −
+      execution`, the price up to which the entry fits EIP-7825's cap with the 1,000,000 margin.
+    - `floor-bound`, where `2^24 − 1,000,000 < floor ≤ 2^24`: the entry has no 7825-margin ceiling, since its calldata
+      floor alone is inside the margin (accepted for the merged hidden withdraw at the design set, the overview's §18
+      Q7). Its figure is the **floor-binding price**, `48·calldata − execution`: the price up to which the standard
+      side stays at or under the floor, so the transaction's regular gas is the floor. This is the quantity PQP-3 and
+      the contract spec's §10 gave as ≈ 6.2 M. It is a hard limit, not a ceiling that moves (Task 30 Step 2).
+    - `over-cap`, where `floor > 2^24`: no figure; no price fits.
+
+    A row of a form the set does not take (PQP-3) is computed and reported, and gates nothing. A missing input row is
+    an error, never a default.
 15. **`POOL_SELFTEST` source:** `gen_set.py` reads `smartcontracts/vectors/pqz-pool/<set>/selftest.json` (zero while it
     is absent, as `SELFTEST` from `selftest.json`), and writes the same value into `PqzSetIds.cs` as `PoolSelftest`.
 16. **(Task 1)** The hash rows' domains use `π` of a fixed test pair (`chainUid` = 32 × `0x76`, `token` = 20 × `0x22`,
@@ -984,7 +997,27 @@ commits, mutants after the task's commit (Global Constraints).
 
 **Files:** Modify `pqz-core/nethermind/Calibrate/Program.cs` (pool rows: one row per `(op, id, stmtLen)` at the dearest variant sharing it, PQP-53's four op-9 pairs, ragequit and `NOTE-IN` `C0` / `C1`; `poolSelftestGas`; per row the verifier's peak memory beside the time, review U-2), `pqz-core/nethermind/corpus.py` (the pool positives and adversarial inputs from `smartcontracts/vectors/pqz-pool/<set>/`); Create `pqz-core/nethermind/pool_ceilings.py`, `pqz-core/nethermind/test_pool_ceilings.py`, `pqz-core/nethermind/pool-ceilings.json` (generated)
 
-- [ ] **Step 1: Write the failing test** `test_pool_ceilings.py`: `design_set_figures` (at `n2304-kmax4096` the public withdraw ≈ 7.13 M, with association ≈ 6.88 M, `R_NOTE_IN` ≈ 6.73 M, the merged form ≈ 6.2 M, each within 0.5 % of the spec's [computed] figures; they come from the spike's measured inputs, and the key chain's ≈ 1.0–1.6 KB of proof lowers each by ≈ 0.02–0.03 M, inside that margin); `larger_set_lower` (R2-P-4: the `n2560-kmax16384` ceiling of each relation ≤ the design set's); `missing_input_is_error`.
+- [ ] **Step 1: Write the failing test** `test_pool_ceilings.py`: `pinned_figures` (every row of the table below equals call 14's output for its set: the kind by name and the figure as an integer, **exactly**, with no tolerance; the figures are call 14's on `max-proof-len.json`, so a figure computed from a measured proof's length fails the test); `floor_bound_has_no_ceiling` (the design set's two merged rows have the kind `floor-bound` and the floor-binding price, and the `n2560-kmax16384` merged row has the kind `over-cap` and no figure); `larger_set_lower` (R2-P-4: for each relation whose kind is `7825-margin` at both sets, the `n2560-kmax16384` ceiling ≤ the design set's, same matrix); `generated_file_current` (the committed `pool-ceilings.json` equals a fresh computation, every row, every pool set); `missing_input_is_error`.
+
+  The pins [computed, controller call 14; Cauchy rows; calldata in bytes]. They replace this step's earlier ≈ 7.13 / 6.88 / 6.73 M and its 0.5 % tolerance: those were the spike's estimates at measured proof lengths, and they assumed the key chain adds 1.0–1.6 KB of proof, while `max_proof_len` is 3.4–5 KB above the measured proof.
+
+  | Set | Row | `maxProofLen` | calldata | Kind | Figure |
+  |---|---|---|---|---|---|
+  | `n2304-kmax4096` | `WITHDRAW` `A0C0L0U0` (public withdraw) | 189,688 | 190,244 | `7825-margin` | 7,072,820 |
+  | `n2304-kmax4096` | `WITHDRAW` `A1C0L0U0` (association path) | 206,968 | 207,524 | `7825-margin` | 6,796,340 |
+  | `n2304-kmax4096` | `NOTE-IN` `A0C0L0U0` | 206,248 | 209,841 | `7825-margin` | 6,759,268 |
+  | `n2304-kmax4096` | `WITHDRAW-HIDDEN` `A0C0L0U0` (merged) | 230,008 | 249,252 | `floor-bound` | 6,318,604 |
+  | `n2304-kmax4096` | `WITHDRAW-HIDDEN` `A0C0L0U1` (merged) | 230,728 | 249,988 | `floor-bound` | 6,353,932 |
+  | `n2048-kmax1024` | `WITHDRAW` `A0C0L0U0` | 176,664 | 177,220 | `7825-margin` | 7,389,156 |
+  | `n2048-kmax1024` | `WITHDRAW` `A1C0L0U0` | 196,266 | 196,836 | `7825-margin` | 7,075,300 |
+  | `n2048-kmax1024` | `NOTE-IN` `A0C0L0U0` | 193,362 | 196,945 | `7825-margin` | 7,073,556 |
+  | `n2048-kmax1024` | `WITHDRAW-HIDDEN` `A0C0L0U0`, `A0C0L0U1` (merged) | 219,498 | 236,708 | `7825-margin` | 6,437,348 |
+  | `n2560-kmax16384` | `WITHDRAW` `A0C0L0U0` | 200,932 | 201,508 | `7825-margin` | 6,784,620 |
+  | `n2560-kmax16384` | `WITHDRAW` `A1C0L0U0` | 223,990 | 224,548 | `7825-margin` | 6,415,980 |
+  | `n2560-kmax16384` | `NOTE-IN` `A0C0L0U0` | 234,238 | 237,809 | `7825-margin` | 6,203,804 |
+  | `n2560-kmax16384` | `WITHDRAW-HIDDEN` `A0C0L0U0`, `A0C0L0U1` (two-step there, PQP-3) | 264,982 | 286,276 | `over-cap` | none |
+
+  A pin moves only when a vector or a spike input moves, old → new in the commit.
 - [ ] **Step 2: Run** `python3 -I pqz-core/nethermind/test_pool_ceilings.py`. Expected red: `ModuleNotFoundError: pool_ceilings`.
 - [ ] **Step 3: Implement** the ceilings (controller call 14) and the `Calibrate` rows; `Calibrate` gains `--dry` for the pool rows (every input decoded and verified once, no clock read, no price written).
 - [ ] **Step 4: Run** the ceilings test; build the calib image (`build-image.sh` with `CALIB=1`, its docker `--memory`) and `Calibrate run … --ops 8,9,10,11,12,13,14 --dry` inside it. Expected: every pool row listed once, every input verifies to its expected answer, rc 0. No time figure is printed.
@@ -995,7 +1028,7 @@ commits, mutants after the task's commit (Global Constraints).
 L1's exit gate (PQP-53). L2 is not built before it passes.
 
 - [ ] **Step 1 (owner):** on a quiet host, `scripts/capped pqz-core/nethermind/calibrate.sh pqz3 --ops 8,9,10,11,12,13,14` per set with a pool, and the prover's peak memory per relation on wasm32 (PQP-52; the browser proves pool relations only once that figure fits its budget, review X-13).
-- [ ] **Step 2 (controller, after the run):** add the priced rows and `poolSelftestGas` as a new schedule in `chain/engine-pqz.json` (the existing rows unchanged); check every price against `pool-ceilings.json`. **Above a ceiling:** the merged form moves to two-step (PQP-3); the public withdraw, step A and `R_NOTE_IN` have no fallback, so the build stops and the numbers go to the owner before L2. The schedule's activation on a chain is also what the contract layer's publish order waits for (PQP-120, the public-wraps spec's PWR-16: a kind 4 / 5 pool release is approved on a chain only after op 13 has answered `POOL_SELFTEST` there in a mined block): L2's and the deploy's, named here only so that this step is not read as the release.
+- [ ] **Step 2 (controller, after the run):** add the priced rows and `poolSelftestGas` as a new schedule in `chain/engine-pqz.json` (the existing rows unchanged); check every price against `pool-ceilings.json`. The rule is by the row's kind (controller call 14). **A price above a `7825-margin` ceiling** (owner 2026-12-07, ruled in advance of the run): the ceiling is raised to the measured price, old → new figures in the commit, with a `docs/decisions.md` Change written by Fable (ARCH-POS-36) that states the margin under 2^24 the entry keeps; the build goes on. That ruling covers `7825-margin` ceilings only, and a price more than 1,000,000 above the ceiling does not fit 2^24 at all: it is not raised and goes to the owner with its numbers (ARCH-POS-18). **A price above a `floor-bound` figure** (the merged hidden withdraw at `n2304-kmax4096`): the floor-binding price is a hard limit, not a ceiling to raise. Above it the entry's regular gas rises over a floor that is already inside the 1,000,000 margin, so the transaction does not fit EIP-7825's cap with the margin §18 Q7 accepted. The numbers go to the owner (ARCH-POS-18), and the set's `pool_merged_withdraw` (`PqzSet.POOL_MERGED_WITHDRAW`) keeps its value until the owner rules; no agent moves it. **A price at or under the `floor-bound` figure:** the set keeps the merged hidden withdraw (`POOL_MERGED_WITHDRAW` true). An `over-cap` row gates nothing: the set is two-step already (PQP-3). The schedule's activation on a chain is also what the contract layer's publish order waits for (PQP-120, the public-wraps spec's PWR-16: a kind 4 / 5 pool release is approved on a chain only after op 13 has answered `POOL_SELFTEST` there in a mined block): L2's and the deploy's, named here only so that this step is not read as the release.
 - [ ] **Step 3:** `run-tests.sh` at the four sets with the new schedule; commit `pqz-pool L1 T30: calibrated pool prices (owner's run <date>)` with the run file's summary.
 
 ---
