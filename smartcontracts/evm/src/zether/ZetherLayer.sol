@@ -12,6 +12,7 @@ import {IZetherVerifier, IZetherBurnVerifier} from "./IZetherVerifier.sol";
 import {ITransferDisclosure} from "./ITransferDisclosure.sol";
 import {ZetherTypes} from "./ZetherTypes.sol";
 import {ZetherLib} from "./ZetherLib.sol";
+import {ZetherPoolLib} from "./pool/ZetherPoolLib.sol";
 import {SSTORE2} from "../common/SSTORE2.sol";
 import {UAKinds} from "../ua/UAKinds.sol";
 import {IUARegistry} from "../ua/IUARegistry.sol";
@@ -92,6 +93,24 @@ abstract contract ZetherLayer is MetaTokenBase {
 
     function _shieldScaleBody() internal view returns (uint256) {
         return ZetherLib.$().shieldScale;
+    }
+
+    // ZAP-66: the pool's views, module O's bodies (CTR-TOK-30's Change of 2026-12-06), each the linked library's
+
+    function _poolOnBody() internal view returns (bool) {
+        return ZetherPoolLib.poolOn();
+    }
+
+    function _poolConfigBody() internal view returns (IFactoryToken.ZetherPoolConfig memory) {
+        return ZetherPoolLib.poolConfig();
+    }
+
+    function _poolSinkBody() internal view returns (IZetherToken.G1 memory) {
+        return ZetherPoolLib.poolSink();
+    }
+
+    function _poolIdBody() internal view returns (uint256) {
+        return ZetherPoolLib.poolId();
     }
 
     function _maxDecryptableShieldedBody() internal view returns (uint256) {

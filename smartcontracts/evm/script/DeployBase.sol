@@ -21,6 +21,7 @@ import {HederaLib} from "../src/hedera/HederaLib.sol";
 import {TradeLib} from "../src/trade/TradeLib.sol";
 import {ZetherLib} from "../src/zether/ZetherLib.sol";
 import {ZetherWrappedLib} from "../src/zether/ZetherWrappedLib.sol";
+import {ZetherPoolLib} from "../src/zether/pool/ZetherPoolLib.sol";
 import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import {NormalToken} from "../src/metatx/NormalToken.sol";
 import {WrappedToken} from "../src/metatx/WrappedToken.sol";
@@ -1911,12 +1912,19 @@ abstract contract DeployBase is DeployBook {
         } catch {}
     }
 
-    /// @notice The link closure of a Zether token (task 6): `WrappedLib` and `ZetherWrappedLib` only in `WRAPPED_ZETHER`.
+    /// @notice The link closure of a Zether token (task 6): `WrappedLib` and `ZetherWrappedLib` only in `WRAPPED_ZETHER`;
+    ///         `ZetherPoolLib`, linked by `ZetherLib` (zether-pool L2 Task 14), in both.
     function _zetherLibs(bool underlying) internal view returns (address[] memory l) {
-        l = new address[](underlying ? 6 : 4);
-        (l[0], l[1], l[2], l[3]) =
-        (address(GovernanceLib), address(HederaLib), address(MtxPipelineLib), address(ZetherLib));
-        if (underlying) (l[4], l[5]) = (address(WrappedLib), address(ZetherWrappedLib));
+        l = new address[](underlying ? 7 : 5);
+        (l[0], l[1], l[2], l[3], l[4]) =
+        (
+            address(GovernanceLib),
+            address(HederaLib),
+            address(MtxPipelineLib),
+            address(ZetherLib),
+            address(ZetherPoolLib)
+        );
+        if (underlying) (l[5], l[6]) = (address(WrappedLib), address(ZetherWrappedLib));
     }
 
     /// @notice Any chain but Hedera (CTR-ZTH-52; `_deployTokenFactory` requires the EIP-2537 probe first, and a chain

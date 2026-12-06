@@ -1,8 +1,11 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 pragma solidity ^0.8.24;
 
-/// @title The Zether pool's interface (anonymity contract spec §5): its errors so far; the entries, views and events
-///        come with their tasks. UNAUDITED.
+import {IFactoryToken} from "../../factory/IFactoryToken.sol";
+import {IZetherToken} from "../IZetherToken.sol";
+
+/// @title The Zether pool's interface (anonymity contract spec §5): its errors and views so far; the entries, the other
+///        views and the events come with their tasks. On the faces of kinds 2, 3, 10, 11, run by module O. UNAUDITED.
 interface IZetherPool {
     /// ZAP-25: the association path does not lead to the current association root (a deposit moved it; retry).
     error AssociationPathStale();
@@ -16,6 +19,19 @@ interface IZetherPool {
     error BadCreditSigma();
     /// ZAP-67: an opening PoK.
     error BadOpeningPok();
+    /// ZAP-2: `CUSTOM` with `depositProofSystem = 1` (LegoGroth16, circuit 19) on a release that does not build it.
+    error DepositProofSystemNotBuilt();
+    /// A pool entry on a token whose pool is off (ZAP-1).
+    error PoolDisabled();
     /// PWR-2: a probe without the gas of its whole price (the factory's signature and selector, one error).
     error ProbeGasLow(uint256 gasLeft);
+
+    /// ZAP-66: the resolved state of ZAP-1, fixed for the token's life; false on a token without a pool.
+    function poolOn() external view returns (bool);
+    /// ZAP-66: the resolved configuration (`mode` 2 when off, 1 when a field is set, else 0).
+    function poolConfig() external view returns (IFactoryToken.ZetherPoolConfig memory);
+    /// ZAP-66: the sink key `H_pool` (ZAP-5); `O` when off.
+    function poolSink() external view returns (IZetherToken.G1 memory);
+    /// ZAP-66: the pool constant (ZAP-6); 0 when off.
+    function poolId() external view returns (uint256);
 }

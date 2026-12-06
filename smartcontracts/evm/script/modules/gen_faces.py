@@ -83,8 +83,10 @@ KFILE = {
     "NormalPqzRegulatedToken": "src/regulated",
     "WrappedPqzRegulatedToken": "src/regulated",
 }
+# O: the anonymity pools (CTR-TOK-30's Change of 2026-12-06; the Zether kinds by zether-pool L2 Task 14, the PQZ kinds by
+# their plan), last in `modules()`
 # D, L: the DEX's (src/dex/SCaaSDexAdmin.sol, SCaaSDexLiquidityModule.sol); S was Q2 (id 8 kept), R new (owner 2026-11-10)
-GROUP_ID = {"P": 1, "T": 2, "A": 3, "W": 4, "Z": 5, "Q": 6, "P2": 7, "S": 8, "G": 9, "D": 10, "L": 11, "R": 12}
+GROUP_ID = {"P": 1, "T": 2, "A": 3, "W": 4, "Z": 5, "Q": 6, "P2": 7, "S": 8, "G": 9, "D": 10, "L": 11, "R": 12, "O": 13}
 GROUP_DOC = {
     "P": "the signed pipeline, named transfers and pay",
     "T": "trade",
@@ -98,6 +100,7 @@ GROUP_DOC = {
     "G": "governance",
     "D": "the DEX's governance",
     "L": "the DEX's liquidity",
+    "O": "the anonymity pool",
 }
 TOKEN_KIND = {
     "NormalToken": "NORMAL",

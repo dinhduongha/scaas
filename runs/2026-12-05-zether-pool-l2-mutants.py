@@ -41,6 +41,14 @@ SETUP = (
 # the first round's constants of state words 1 and 2 (generated; regenerate both if the generator changes)
 CEC = "smartcontracts/evm/src/factory/ChainEnvCode.sol"
 T13 = "test/zether/pool/PoolEnvCap.t.sol"
+T14 = "test/zether/pool/PoolCreate.t.sol"
+TGRP = "test/modules/Groups.t.sol"
+TMOD = "test/modules/Modules.t.sol"
+CAT = "smartcontracts/evm/test/helpers/Catalogue.sol"
+NZ = "smartcontracts/evm/src/zether/NormalZetherToken.sol"
+NZM = "smartcontracts/evm/src/zether/NormalZetherTokenModules.sol"
+ON = "    function poolOn() external view onlyDelegated returns (bool _p0) {\n        return _poolOnBody();\n    }\n\n"
+ZC = "contract NormalZetherTokenZ is NormalZetherTokenCore {\n"
 
 
 def cargo(crate, args):
@@ -416,6 +424,19 @@ TASKS = {
         ("env-node-cap-four", [("scaas-node/src/typed.rs", "const ENV_MAX_DEPS: usize = 5;", "const ENV_MAX_DEPS: usize = 4;")], cargo("scaas-node", "--lib typed::tests::admin_decode_bounds"), "admin_decode_bounds"),
         ("env-ck-cap-four", [("clients/clientkeys/src/factory.js", "if (deps.length > 5 ||", "if (deps.length > 4 ||")], "cd clients/clientkeys && ../../scripts/capped node --test test/create3.test.js", "ChainEnv layout"),
         ("env-reader-cap-four", [("clients/zether-prover/src/bin/zether-read-balance.rs", "(deps <= 5 && params <= 2", "(deps <= 4 && params <= 2")], cargo("clients/zether-prover", "--bin zether-read-balance clone_registry_is_the_kat_layout"), "clone_registry_is_the_kat_layout"),
+    ],
+    "14": [
+        ("init-default-on-regulated", [(PLIB, "if (z.mode == MODE_OFF || !plain || ", "if (z.mode == MODE_OFF || ")], forge(T14, "test_default_kinds10_11_off"), "test_default_kinds10_11_off"),
+        ("init-probe-false-on-failed-call", [(PLIB, "if (!ok || r.length != 32) revert IZetherPool.ProbeGasLow(gasleft());", "if (!ok || r.length != 32) return false;")], forge(T14, "test_probeStarvedOrFailing_ProbeGasLow_bothModes"), "test_probeStarvedOrFailing_ProbeGasLow_bothModes"),
+        ("init-custom-probe-false-as-off", [(PLIB, 'if (!_supported(set)) revert IZetherToken.VerifierUnsupportedOnThisChain(address(set), "");', "if (!_supported(set)) return;")], forge(T14, "test_custom_probeFalse_VerifierUnsupported"), "test_custom_probeFalse_VerifierUnsupported"),
+        ("init-skip-key-check-on-default", [(PLIB, "        _checkKeys(set, [", "        if (z.mode == MODE_CUSTOM) _checkKeys(set, [")], forge(T14, "test_defaultBuildsAsCustom"), "test_defaultBuildsAsCustom"),
+        ("init-chain-derived-plain-kind", [(PLIB, "(z.associationMode == CHAIN_DERIVED && plain)", "(z.associationMode == CHAIN_DERIVED && !plain && plain)")], forge(T14, "test_custom_refusal_chainDerivedPlainKind"), "test_custom_refusal_chainDerivedPlainKind"),
+        ("init-chain-derived-lineage-accepted", [(PLIB, "if (z.associationMode == CHAIN_DERIVED && z.ragequitMode == 0) revert IFactoryToken.PoolConfigInvalid(3);", "")], forge(T14, "test_custom_refusal_chainDerivedLineage"), "test_custom_refusal_chainDerivedLineage"),
+        ("init-denominations-nine", [(PLIB, "uint256 internal constant MAX_DENOMINATIONS = 8;", "uint256 internal constant MAX_DENOMINATIONS = 9;")], forge(T14, "test_custom_refusal_denominations"), "test_custom_refusal_denominations"),
+        ("init-shared-env-five", [(CAT, "e.deps = new address[](4);\n    (e.deps[0], e.deps[1], e.deps[2], e.deps[3]) = (transfer, burn, innerProduct, disclosure);", "e.deps = new address[](5);\n    (e.deps[0], e.deps[1], e.deps[2], e.deps[3], e.deps[4]) = (transfer, burn, innerProduct, disclosure, transfer);")], forge(T14, "test_sharedZetherEnvHasFourDeps_poolOff"), "test_sharedZetherEnvHasFourDeps_poolOff"),
+        # `poolOn`'s row in group Z on kind 2, the files as gen_faces.py writes them: the entry in `NormalZetherTokenZ`, the forwarder to `_MZ`
+        ("grp-pool-row-in-z", [(NZM, ON, ""), (NZM, ZC, ZC + ON), (NZ, "returns (bool _p0) {\n        _forwardView(_MO);", "returns (bool _p0) {\n        _forwardView(_MZ);")], forge(TGRP, "test_g_poolEntriesRunInO"), "test_g_poolEntriesRunInO"),
+        ("o-entry-not-delegated-only", [(NZM, "function poolOn() external view onlyDelegated returns", "function poolOn() external view returns")], forge(TMOD, "test_m_directCallRefused"), "test_m_directCallRefused"),
     ],
 }
 

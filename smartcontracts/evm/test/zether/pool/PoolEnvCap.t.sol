@@ -5,7 +5,8 @@ import {IOpenFactory} from "../../../src/factory/IOpenFactory.sol";
 import {IFactoryToken, ENV_ZETHER_POOL} from "../../../src/factory/IFactoryToken.sol";
 import {NormalZetherToken} from "../../../src/zether/NormalZetherToken.sol";
 import {IZetherToken} from "../../../src/zether/IZetherToken.sol";
-import {ZetherDisclosure} from "../../../src/zether/ZetherDisclosure.sol";
+import {IZetherPool} from "../../../src/zether/pool/IZetherPool.sol";
+import {PoolVerifierTwin} from "./harness/PoolVerifierTwin.sol";
 import {Catalogue, instanceEnv} from "../../helpers/Catalogue.sol";
 import {EnvKit} from "../../helpers/EnvKit.sol";
 import {ZetherFixture, ZUID} from "../helpers/ZetherFixture.sol";
@@ -23,7 +24,8 @@ contract PoolEnvCapTest is ZetherFixture {
         e = _zenv();
         address[] memory d = new address[](n);
         for (uint256 i; i < n; ++i) {
-            d[i] = i < 4 ? e.deps[i] : address(new ZetherDisclosure());
+            // a pool verifier set from the fifth on (Task 14: `DEFAULT` on kind 2 probes it at creation)
+            d[i] = i < 4 ? e.deps[i] : address(new PoolVerifierTwin(address(0x0b), address(0x0c), address(0x0f)));
         }
         e.deps = d;
     }
@@ -58,6 +60,7 @@ contract PoolEnvCapTest is ZetherFixture {
         IFactoryToken.ChainEnv memory c = t.chainEnv();
         assertEq(c.deps.length, 5, "the clone's env");
         assertTrue(c.deps[ENV_ZETHER_POOL].code.length != 0, "the fifth dependency");
+        assertTrue(IZetherPool(address(t)).poolOn(), "DEFAULT: on over the set (Task 14)");
         assertEq(c.deps[0], address(ver), "the four keep their places");
     }
 

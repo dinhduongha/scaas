@@ -97,6 +97,12 @@ contract GroupsTest is Test {
         "underlyings"
     ];
 
+    /// O on 2, 3, 10, 11 (CTR-TOK-30's Change of 2026-12-06, zether-pool L2 controller call 10): the Zether pool's entries
+    /// and views, the same on the four kinds; each entry task appends its rows (`poolExclude` and `poolAssocRoots` in
+    /// `oRegNames`, kinds 10 and 11 only). Task 14: the four views of the resolution.
+    string[4] internal oNames = ["poolOn", "poolConfig", "poolSink", "poolId"];
+    string[] internal oRegNames;
+
     function create(bytes memory init) external returns (address a) {
         assembly ("memory-safe") {
             a := create(0, add(init, 32), mload(init))
@@ -219,6 +225,30 @@ contract GroupsTest is Test {
                 _has(qs, "verifyTransferAmount") && _has(qs, "mtxShield"),
                 string.concat(faces[k], "Q: the ops and verdicts")
             );
+        }
+    }
+
+    /// O holds exactly the pool's rows on 2, 3, 10, 11, and no other module of those kinds holds one; no other kind has O.
+    function test_g_poolEntriesRunInO() public view {
+        for (uint256 x; x < kinds.length; ++x) {
+            uint8 k = kinds[x];
+            uint256 o = _find(k, "O");
+            if (k != 2 && k != 3 && k != 10 && k != 11) {
+                assertEq(o, type(uint256).max, string.concat(faces[k], ": no O"));
+                continue;
+            }
+            string[] memory names = kindModuleNames(k);
+            assertEq(o, names.length - 1, string.concat(faces[k], ": O, last in modules()"));
+            string[] memory os = _entries(names[o]);
+            uint256 reg = k >= 8 ? oRegNames.length : 0;
+            assertEq(os.length, oNames.length + reg, string.concat(faces[k], "O: the pool's rows and no other"));
+            for (uint256 i; i < oNames.length + reg; ++i) {
+                string memory e = i < oNames.length ? oNames[i] : oRegNames[i - oNames.length];
+                assertTrue(_has(os, e), string.concat(faces[k], "O: ", e));
+                for (uint256 m; m < o; ++m) {
+                    assertFalse(_has(_entries(names[m]), e), string.concat(names[m], ": ", e));
+                }
+            }
         }
     }
 

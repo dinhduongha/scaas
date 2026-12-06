@@ -10988,6 +10988,11 @@
      "type": "error"
     },
     {
+     "inputs": [],
+     "name": "DepositProofSystemNotBuilt",
+     "type": "error"
+    },
+    {
      "inputs": [
       {
        "internalType": "address",
@@ -11885,6 +11890,22 @@
      "type": "error"
     },
     {
+     "inputs": [],
+     "name": "PoolDisabled",
+     "type": "error"
+    },
+    {
+     "inputs": [
+      {
+       "internalType": "uint8",
+       "name": "circuitId",
+       "type": "uint8"
+      }
+     ],
+     "name": "PoolKeyDigest",
+     "type": "error"
+    },
+    {
      "inputs": [
       {
        "internalType": "bytes32",
@@ -11893,6 +11914,17 @@
       }
      ],
      "name": "PriceLimit",
+     "type": "error"
+    },
+    {
+     "inputs": [
+      {
+       "internalType": "uint256",
+       "name": "gasLeft",
+       "type": "uint256"
+      }
+     ],
+     "name": "ProbeGasLow",
      "type": "error"
     },
     {
@@ -14035,6 +14067,11 @@
      "type": "error"
     },
     {
+     "inputs": [],
+     "name": "DepositProofSystemNotBuilt",
+     "type": "error"
+    },
+    {
      "inputs": [
       {
        "internalType": "address",
@@ -14784,6 +14821,22 @@
      "type": "error"
     },
     {
+     "inputs": [],
+     "name": "PoolDisabled",
+     "type": "error"
+    },
+    {
+     "inputs": [
+      {
+       "internalType": "uint8",
+       "name": "circuitId",
+       "type": "uint8"
+      }
+     ],
+     "name": "PoolKeyDigest",
+     "type": "error"
+    },
+    {
      "inputs": [
       {
        "internalType": "bytes32",
@@ -14792,6 +14845,17 @@
       }
      ],
      "name": "PriceLimit",
+     "type": "error"
+    },
+    {
+     "inputs": [
+      {
+       "internalType": "uint256",
+       "name": "gasLeft",
+       "type": "uint256"
+      }
+     ],
+     "name": "ProbeGasLow",
      "type": "error"
     },
     {
@@ -29980,6 +30044,11 @@
      "type": "error"
     },
     {
+     "inputs": [],
+     "name": "DepositProofSystemNotBuilt",
+     "type": "error"
+    },
+    {
      "inputs": [
       {
        "internalType": "address",
@@ -31003,6 +31072,22 @@
      "type": "error"
     },
     {
+     "inputs": [],
+     "name": "PoolDisabled",
+     "type": "error"
+    },
+    {
+     "inputs": [
+      {
+       "internalType": "uint8",
+       "name": "circuitId",
+       "type": "uint8"
+      }
+     ],
+     "name": "PoolKeyDigest",
+     "type": "error"
+    },
+    {
      "inputs": [
       {
        "internalType": "bytes32",
@@ -31011,6 +31096,17 @@
       }
      ],
      "name": "PriceLimit",
+     "type": "error"
+    },
+    {
+     "inputs": [
+      {
+       "internalType": "uint256",
+       "name": "gasLeft",
+       "type": "uint256"
+      }
+     ],
+     "name": "ProbeGasLow",
      "type": "error"
     },
     {
@@ -33699,6 +33795,11 @@
      "type": "error"
     },
     {
+     "inputs": [],
+     "name": "DepositProofSystemNotBuilt",
+     "type": "error"
+    },
+    {
      "inputs": [
       {
        "internalType": "address",
@@ -34574,6 +34675,22 @@
      "type": "error"
     },
     {
+     "inputs": [],
+     "name": "PoolDisabled",
+     "type": "error"
+    },
+    {
+     "inputs": [
+      {
+       "internalType": "uint8",
+       "name": "circuitId",
+       "type": "uint8"
+      }
+     ],
+     "name": "PoolKeyDigest",
+     "type": "error"
+    },
+    {
      "inputs": [
       {
        "internalType": "bytes32",
@@ -34582,6 +34699,17 @@
       }
      ],
      "name": "PriceLimit",
+     "type": "error"
+    },
+    {
+     "inputs": [
+      {
+       "internalType": "uint256",
+       "name": "gasLeft",
+       "type": "uint256"
+      }
+     ],
+     "name": "ProbeGasLow",
      "type": "error"
     },
     {

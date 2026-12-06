@@ -183,6 +183,7 @@ interface IWrappedZetherTokenAbi {
     error DecimalsUnreadable(address u);
     error DecoyFeeOutOfRange(uint256 decoyFee, uint256 minDecoyFee);
     error DelegableRefused(uint8 bit);
+    error DepositProofSystemNotBuilt();
     error DexNotContract(address dex);
     error DuplicateRecipient(ZetherTypes.UA recipient);
     error DuplicateUnderlying(address u);
@@ -259,7 +260,10 @@ interface IWrappedZetherTokenAbi {
     error PayeeFeeShape();
     error PendingSeqMismatch(uint256 expected, uint256 got);
     error PoolConfigInvalid(uint8 field);
+    error PoolDisabled();
+    error PoolKeyDigest(uint8 circuitId);
     error PriceLimit(bytes32 orderHash);
+    error ProbeGasLow(uint256 gasLeft);
     error ProofRejected();
     error RateChangeExpired(uint64 eta);
     error RateChangeNotReady(uint64 eta);
@@ -335,23 +339,25 @@ interface IWrappedZetherTokenAbi {
 
 /// @title WrappedZetherToken: the token face (T66b, spec 2026-11-09-t66b-library-organisation.md §4.1). It keeps the ERC-20 core, the UA
 ///        ledger and the identity views (`WrappedZetherTokenCore`); every other entry forwards its calldata to the module of its group by
-///        DELEGATECALL (P the signed pipeline, named transfers and pay, T trade, A admin: governance, init, tables, token meta, W wrap, Z Zether). UNAUDITED.
+///        DELEGATECALL (P the signed pipeline, named transfers and pay, T trade, A admin: governance, init, tables, token meta, W wrap, Z Zether, O the anonymity pool). UNAUDITED.
 contract WrappedZetherToken is WrappedZetherTokenCore, IWrappedZetherTokenAbi {
     address private immutable _MP;
     address private immutable _MT;
     address private immutable _MA;
     address private immutable _MW;
     address private immutable _MZ;
+    address private immutable _MO;
 
-    /// @param implArgs `abi.encode(ImplArgs(...))`: the modules in the order P, T, A, W, Z (`modules()`).
+    /// @param implArgs `abi.encode(ImplArgs(...))`: the modules in the order P, T, A, W, Z, O (`modules()`).
     constructor(address factory_, bytes memory implArgs) WrappedZetherTokenCore(factory_, _coreArgs(implArgs)) {
         ImplArgs memory a = abi.decode(implArgs, (ImplArgs));
-        if (a.modules.length != 5) revert ModuleMissing(a.modules.length);
+        if (a.modules.length != 6) revert ModuleMissing(a.modules.length);
         _MP = _module(a.modules, 0, 1);
         _MT = _module(a.modules, 1, 2);
         _MA = _module(a.modules, 2, 3);
         _MW = _module(a.modules, 3, 4);
         _MZ = _module(a.modules, 4, 5);
+        _MO = _module(a.modules, 5, 13);
     }
 
     function _coreArgs(bytes memory implArgs) private pure returns (bytes memory) {
@@ -378,7 +384,8 @@ contract WrappedZetherToken is WrappedZetherTokenCore, IWrappedZetherTokenAbi {
         if (g == 2) return _MT;
         if (g == 3) return _MA;
         if (g == 4) return _MW;
-        return _MZ;
+        if (g == 5) return _MZ;
+        return _MO;
     }
 
     function _modulePure(uint8 g) private pure returns (address m) {
@@ -391,8 +398,8 @@ contract WrappedZetherToken is WrappedZetherTokenCore, IWrappedZetherTokenAbi {
     }
 
     function modules() external view returns (address[] memory m) {
-        m = new address[](5);
-        (m[0], m[1], m[2], m[3], m[4]) = (_MP, _MT, _MA, _MW, _MZ);
+        m = new address[](6);
+        (m[0], m[1], m[2], m[3], m[4], m[5]) = (_MP, _MT, _MA, _MW, _MZ, _MO);
     }
 
     function GOV_ROUTER() external view returns (address _p0) {
@@ -1009,6 +1016,22 @@ contract WrappedZetherToken is WrappedZetherTokenCore, IWrappedZetherTokenAbi {
         )
     {
         _forwardView(_MW);
+    }
+
+    function poolConfig() external view returns (IFactoryToken.ZetherPoolConfig memory _p0) {
+        _forwardView(_MO);
+    }
+
+    function poolId() external view returns (uint256 _p0) {
+        _forwardView(_MO);
+    }
+
+    function poolOn() external view returns (bool _p0) {
+        _forwardView(_MO);
+    }
+
+    function poolSink() external view returns (IZetherToken.G1 memory _p0) {
+        _forwardView(_MO);
     }
 
     function previewUnwrap(address, uint256) external view returns (uint256 out, uint256 burned) {

@@ -2,6 +2,10 @@
 pragma solidity ^0.8.24;
 
 import {HashToCurve} from "../../common/HashToCurve.sol";
+import {ChainEnvCode} from "../../factory/ChainEnvCode.sol";
+import {IFactoryToken, ENV_ZETHER_POOL, pqzPoolFirstSet, zetherPoolFirstSet} from "../../factory/IFactoryToken.sol";
+import {TokenStore} from "../../metatx/TokenStore.sol";
+import {IUARegistry} from "../../ua/IUARegistry.sol";
 import {IZetherToken} from "../IZetherToken.sol";
 import {ZetherTranscript} from "../ZetherTranscript.sol";
 import {IZetherPool} from "./IZetherPool.sol";
@@ -13,7 +17,8 @@ import {ZetherPoolTypes} from "./ZetherPoolTypes.sol";
 /// @title The Zether pool's body (anonymity contract spec §4, §5). So far: the note tree and the association tree
 ///        (ZAP-7, ZAP-12, ZAP-25's rewrite rule; one `PoseidonBls` call per tree update) and the derivations (ZAP-5,
 ///        ZAP-6, ZAP-24), the key check (ZAP-9), the Σ links and opening PoKs (ZAP-39, ZAP-40, ZAP-65, ZAP-67, ZAP-70),
-///        internal. UNAUDITED.
+///        internal; the creation checks and the resolution (ZAP-1, ZAP-2, ZAP-3), `init`, public (linked, reached by
+///        `ZetherLib.init` under the token's DELEGATECALL). UNAUDITED.
 library ZetherPoolLib {
     uint256 internal constant DEPTH = 32;
     uint256 internal constant WINDOW = 30; // the last roots kept per tree (ZAP-7, ZAP-12)
@@ -50,6 +55,123 @@ library ZetherPoolLib {
         bytes32 recipient;
         IZetherToken.G1 yA;
         uint64 keyEpoch;
+    }
+
+    uint8 internal constant MODE_CUSTOM = 1; // ZAP-1: 0 DEFAULT, 1 CUSTOM, 2 OFF
+    uint8 internal constant MODE_OFF = 2;
+    uint8 internal constant CHAIN_DERIVED = 1; // ZAP-44: 0 ALL, 1 CHAIN_DERIVED, 2 NAMED_ASP
+    uint8 internal constant NAMED_ASP = 2;
+    uint256 internal constant MAX_DENOMINATIONS = 8; // ZAP-2
+
+    /// ZAP-1, ZAP-2, ZAP-3: the pool field of `c` checked, resolved once and stored; `kind` the token's. The other design's
+    /// field must be empty (`ConfigFieldForOtherKind(4)`), `mode > 2` is `PoolConfigInvalid(1)`. `OFF`, and `DEFAULT` with
+    /// every other field zero (else `PoolConfigInvalid` at the first set one), off unless `DEFAULT` on an eligible token:
+    /// kind 2 or 3, the env's pool verifier set (`deps[ENV_ZETHER_POOL]`) published and its probe true here. `CUSTOM`
+    /// needs the set (`ConfigFieldForOtherKind(4)` without it), passes the field checks in ZAP-2's order, then
+    /// `DepositProofSystemNotBuilt` for LegoGroth16 (this code builds no circuit 19), then the probe
+    /// (`VerifierUnsupportedOnThisChain` on false). A pool that is on has its key digests checked (`PoolKeyDigest`,
+    /// `DEFAULT` too), its sink key, pool constant and empty roots fixed.
+    function init(IFactoryToken.ConfidentialConfig memory c, uint8 kind) public {
+        IFactoryToken.ZetherPoolConfig memory z = c.zetherPool;
+        if (c.pqzPool.mode != 0 || pqzPoolFirstSet(c.pqzPool) != 0) revert IFactoryToken.ConfigFieldForOtherKind(4);
+        if (z.mode > MODE_OFF) revert IFactoryToken.PoolConfigInvalid(1);
+        IZetherPoolVerifier set = IZetherPoolVerifier(ChainEnvCode.dep(ENV_ZETHER_POOL));
+        if (z.mode != MODE_CUSTOM) {
+            uint8 f = zetherPoolFirstSet(z);
+            if (f != 0) revert IFactoryToken.PoolConfigInvalid(f);
+            bool plain = kind == TokenStore.KIND_NORMAL_ZETHER || kind == TokenStore.KIND_WRAPPED_ZETHER;
+            if (z.mode == MODE_OFF || !plain || address(set) == address(0) || !_supported(set)) return;
+        } else {
+            if (address(set) == address(0)) revert IFactoryToken.ConfigFieldForOtherKind(4);
+            _checkCustom(z, kind, c.maxShielded, c.auditorMode);
+            if (z.depositProofSystem == 1) revert IZetherPool.DepositProofSystemNotBuilt();
+            if (!_supported(set)) revert IZetherToken.VerifierUnsupportedOnThisChain(address(set), "");
+        }
+        ZetherPoolStore.Layout storage l = ZetherPoolStore.$();
+        l.poolOn = true;
+        l.ragequitMode = z.ragequitMode;
+        l.auditorLink = z.auditorLink;
+        l.associationMode = z.associationMode;
+        l.depositProofSystem = z.depositProofSystem;
+        l.aspUA = z.aspUA;
+        l.denominations = z.denominations;
+        _checkKeys(set, [_withdrawId(false), _withdrawId(true), _ragequitId(), _depositId()]);
+        bytes32 uid = ChainEnvCode.chainUid();
+        (l.poolId, l.sinkKey) = (_poolId(uid, address(this)), _sinkKey(uid, address(this)));
+        _initTrees(z.associationMode == CHAIN_DERIVED);
+    }
+
+    // ------------------------------------------------------------------ views (ZAP-66), read by module O
+
+    /// ZAP-1: the resolved state, fixed at `init`; false on a token without a pool.
+    function poolOn() public view returns (bool) {
+        return ZetherPoolStore.$().poolOn;
+    }
+
+    /// The resolved configuration: the stored fields; `mode` 2 `OFF` (every field zero) when the pool is off, else 1
+    /// `CUSTOM` when a field is set and 0 `DEFAULT` when none is (an all-zero `CUSTOM` is the same pool as `DEFAULT`).
+    function poolConfig() public view returns (IFactoryToken.ZetherPoolConfig memory c) {
+        ZetherPoolStore.Layout storage l = ZetherPoolStore.$();
+        if (!l.poolOn) {
+            c.mode = MODE_OFF;
+            return c;
+        }
+        c.denominations = l.denominations;
+        c.ragequitMode = l.ragequitMode;
+        c.auditorLink = l.auditorLink;
+        c.associationMode = l.associationMode;
+        c.aspUA = l.aspUA;
+        c.depositProofSystem = l.depositProofSystem;
+        if (zetherPoolFirstSet(c) != 0) c.mode = MODE_CUSTOM;
+    }
+
+    /// ZAP-5: `H_pool`, `O` (all zero) when the pool is off.
+    function poolSink() public view returns (IZetherToken.G1 memory p) {
+        bytes memory k = ZetherPoolStore.$().sinkKey;
+        if (k.length == 128) p = abi.decode(k, (IZetherToken.G1));
+    }
+
+    /// ZAP-6: the pool constant, 0 when the pool is off.
+    function poolId() public view returns (uint256) {
+        return ZetherPoolStore.$().poolId;
+    }
+
+    /// ZAP-2's `CUSTOM` refusals, in its order, each `PoolConfigInvalid(<field>)`.
+    function _checkCustom(IFactoryToken.ZetherPoolConfig memory z, uint8 kind, uint256 maxShielded, uint8 auditorMode)
+        private
+        view
+    {
+        uint64[] memory d = z.denominations;
+        if (d.length > MAX_DENOMINATIONS) revert IFactoryToken.PoolConfigInvalid(2);
+        for (uint256 i; i < d.length; ++i) {
+            if (d[i] == 0 || d[i] > maxShielded || (i != 0 && d[i] <= d[i - 1])) {
+                revert IFactoryToken.PoolConfigInvalid(2);
+            }
+        }
+        if (z.ragequitMode > 1) revert IFactoryToken.PoolConfigInvalid(3);
+        if (z.auditorLink && auditorMode == 0) revert IFactoryToken.PoolConfigInvalid(4); // auditorMode NONE
+        bool plain = kind == TokenStore.KIND_NORMAL_ZETHER || kind == TokenStore.KIND_WRAPPED_ZETHER;
+        if (z.associationMode > NAMED_ASP || (z.associationMode == CHAIN_DERIVED && plain)) {
+            revert IFactoryToken.PoolConfigInvalid(5);
+        }
+        if (z.associationMode == CHAIN_DERIVED && z.ragequitMode == 0) revert IFactoryToken.PoolConfigInvalid(3);
+        if (
+            (z.aspUA != 0) != (z.associationMode == NAMED_ASP)
+                || (z.aspUA != 0 && IUARegistry(ChainEnvCode.registry()).kindOf(z.aspUA) == 0)
+        ) {
+            revert IFactoryToken.PoolConfigInvalid(6);
+        }
+        if (z.depositProofSystem > 1) revert IFactoryToken.PoolConfigInvalid(7);
+    }
+
+    /// ZAP-2, PWR-2: the set's probe, called only with `probeGas()` present (read by an ordinary call; its failure
+    /// reverts) and forwarding all gas; a failed call or an answer other than one word is `ProbeGasLow`, never false.
+    function _supported(IZetherPoolVerifier set) private view returns (bool) {
+        uint256 need = set.probeGas();
+        if (gasleft() < need) revert IZetherPool.ProbeGasLow(gasleft());
+        (bool ok, bytes memory r) = address(set).staticcall(abi.encodeCall(set.isSupportedOnThisChain, ()));
+        if (!ok || r.length != 32) revert IZetherPool.ProbeGasLow(gasleft());
+        return abi.decode(r, (uint256)) == 1;
     }
 
     /// ZAP-3, ZAP-7, ZAP-12: the empty note root in the window from creation; under `CHAIN_DERIVED` the empty

@@ -1301,3 +1301,31 @@ contract WrappedZetherRegulatedTokenR is WrappedZetherRegulatedTokenCore {
         _unpauseBody(ref, chainUid_);
     }
 }
+
+/// @title WrappedZetherRegulatedTokenO: the body module O of WrappedZetherRegulatedToken (the anonymity pool; T66b, spec 2026-11-09-t66b-library-organisation.md §4.2):
+///        reached only by DELEGATECALL from the token's stubs (M2), no guard of its own (the stub's `_forward` holds it, M3),
+///        storage only its core's (M6). UNAUDITED.
+contract WrappedZetherRegulatedTokenO is WrappedZetherRegulatedTokenCore {
+    /// @param args the kind's own constructor argument (`""`, or `abi.encode(complianceRegistryCodehash)` on a regulated kind; M1).
+    constructor(address factory_, bytes memory args) WrappedZetherRegulatedTokenCore(factory_, args) {}
+
+    function moduleGroup() external pure returns (uint8) {
+        return 13;
+    }
+
+    function poolConfig() external view onlyDelegated returns (IFactoryToken.ZetherPoolConfig memory _p0) {
+        return _poolConfigBody();
+    }
+
+    function poolId() external view onlyDelegated returns (uint256 _p0) {
+        return _poolIdBody();
+    }
+
+    function poolOn() external view onlyDelegated returns (bool _p0) {
+        return _poolOnBody();
+    }
+
+    function poolSink() external view onlyDelegated returns (IZetherToken.G1 memory _p0) {
+        return _poolSinkBody();
+    }
+}

@@ -5,7 +5,6 @@ import {MessageHashUtils} from "@openzeppelin/contracts/utils/cryptography/Messa
 import {
     IFactoryToken,
     requireRegOfKind,
-    requirePoolsUnbuilt,
     ENV_ZETHER_TRANSFER,
     ENV_ZETHER_BURN,
     ENV_ZETHER_INNER_PRODUCT,
@@ -30,6 +29,7 @@ import {ZetherTypes} from "./ZetherTypes.sol";
 import {SSTORE2} from "../common/SSTORE2.sol";
 import {AuditorRules} from "../confidential/AuditorRules.sol";
 import {ZetherTranscript} from "./ZetherTranscript.sol";
+import {ZetherPoolLib} from "./pool/ZetherPoolLib.sol";
 
 /// @dev What the Zether env check reads from a transfer / burn verifier besides `IZetherVerifierCommon`.
 interface IInnerProductBound {
@@ -309,8 +309,6 @@ library ZetherLib {
         ) {
             revert IFactoryToken.ConfigFieldForOtherKind(4);
         }
-        // PQP-1, ZAP-1: the PQZ design's pool field empty, the Zether design's own field off (no pool is built yet)
-        requirePoolsUnbuilt(c, false);
         // the release's verifier must run here (an absent precompile answers success with empty output; moved from the
         // factory's creation gate, plan 5g-Z2)
         (bool ok, bytes memory r) = address(v).staticcall(abi.encodeCall(v.isSupportedOnThisChain, ()));
@@ -353,6 +351,10 @@ library ZetherLib {
         s.auditorKey = aud;
         s.psid = v.proofSystemId();
         s.p = p;
+        // PQP-1, ZAP-1, ZAP-2, ZAP-3 (zether-pool L2 Task 14): the PQZ design's pool field empty, the Zether pool field
+        // checked, resolved and fixed, after the token's own fields (its kind written before, `maxShielded` and the
+        // auditor mode checked above)
+        ZetherPoolLib.init(c, TokenStore.$().kind);
     }
 
     /// @notice CTR-GOV-31, after `GovernanceLib.init` wrote `features` and `admin`: bit 32 needs an auditor (a NONE token never

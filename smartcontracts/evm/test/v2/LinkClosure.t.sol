@@ -14,6 +14,7 @@ import {MtxPipelineLib} from "../../src/metatx/MtxPipelineLib.sol";
 import {HederaLib} from "../../src/hedera/HederaLib.sol";
 import {TradeLib} from "../../src/trade/TradeLib.sol";
 import {ZetherLib} from "../../src/zether/ZetherLib.sol";
+import {ZetherPoolLib} from "../../src/zether/pool/ZetherPoolLib.sol";
 import {ZetherWrappedLib} from "../../src/zether/ZetherWrappedLib.sol";
 import {PqzStateLib} from "../../src/pqz/PqzStateLib.sol";
 import {PqzTransferLib} from "../../src/pqz/PqzTransferLib.sol";
@@ -63,7 +64,8 @@ contract LinkClosureTest is Test {
         "ZetherPoolKeys",
         "ZetherPoolKeysPart0",
         "ZetherPoolKeysPart1",
-        "ZetherPoolKeysPart2"
+        "ZetherPoolKeysPart2",
+        "ZetherPoolLib"
     ];
 
     function _addr(string memory n) internal pure returns (address a) {
@@ -89,6 +91,7 @@ contract LinkClosureTest is Test {
         if (h == keccak256("ZetherPoolKeysPart0")) return address(ZetherPoolKeysPart0);
         if (h == keccak256("ZetherPoolKeysPart1")) return address(ZetherPoolKeysPart1);
         if (h == keccak256("ZetherPoolKeysPart2")) return address(ZetherPoolKeysPart2);
+        if (h == keccak256("ZetherPoolLib")) return address(ZetherPoolLib);
         revert(string.concat("unknown library ", n));
     }
 
@@ -376,7 +379,8 @@ contract LinkClosureTest is Test {
     /// `GovernanceLib.useLimited`, plan T28) and in `UARegistryAuxLib` (exactly 1, -> `UARegistryCoreLib`'s shared helpers,
     /// T66b 3.1c, owner 2026-11-09, and since owner 2026-11-19 `UARegistryRegLib`'s, the same site) and in `UARegistryRegLib`
     /// (exactly 1, -> `UARegistryCoreLib.portableOk`, owner 2026-11-19) and in `UARegistryPayLib` (exactly 1, -> the same,
-    /// plan 2026-12-05-pqz-anonymity-l2 Task 25a: 0 -> 1).
+    /// plan 2026-12-05-pqz-anonymity-l2 Task 25a: 0 -> 1) and in `ZetherLib` (exactly 1, -> `ZetherPoolLib.init`, zether-pool L2
+    /// Task 14: 0 -> 1).
     function test_libraryOpcodes() public view {
         for (uint256 n; n < names.length; ++n) {
             string memory name = names[n];
@@ -395,6 +399,7 @@ contract LinkClosureTest is Test {
                 ? 2
                 : h == keccak256("UARegistryAuxLib") || h == keccak256("UARegistryRegLib")
                     || h == keccak256("ZetherPoolKeys") || h == keccak256("UARegistryPayLib")
+                    || h == keccak256("ZetherLib")
                     ? 1
                     : 0;
             assertEq(delegates, want, string.concat(name, ": DELEGATECALL count"));
@@ -492,6 +497,9 @@ contract LinkClosureTest is Test {
         // a key library's data (zether-pool L2 Task 9): its keys' preimages, each from ZAP-9's tag, follow the code; their
         // bytes hold 0xfe / 0xff, so the code ends before the first tag
         end = _before(c, end, "SCAAS-ZETHER-POOL-KEY-PLONK-V1");
+        // `ZetherPoolLib`'s data (Task 14): `H_pool`'s hash-to-curve DST, the store slot and the BLS12-381 modulus `p`
+        // follow the code; `p`'s bytes hold 0xfe / 0xff, so the code ends before the DST
+        end = _before(c, end, "SCAAS-ZETHER-POOL-SINK-V1");
         // cut at the last 0xfe: assumes solc ends the runtime code with INVALID, then its data and the CBOR metadata
         while (end > 0 && c[end - 1] != 0xfe) --end;
         for (uint256 i; i < end; ++i) {
