@@ -1,0 +1,16 @@
+{
+  "_forms": {
+    "NormalToken": "release",
+    "NormalTokenA": "module",
+    "WrappedLib": "library",
+    "WrappedToken": "release",
+    "WrappedTokenP": "module",
+    "WrappedTokenW": "module"
+  },
+  "NormalToken": 14100,
+  "NormalTokenA": 25073,
+  "WrappedLib": 30078,
+  "WrappedToken": 19963,
+  "WrappedTokenP": 24859,
+  "WrappedTokenW": 27683
+}

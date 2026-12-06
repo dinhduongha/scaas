@@ -1,0 +1,26 @@
+{
+  "_forms": {
+    "NormalPqzToken": "release",
+    "NormalPqzTokenA": "module",
+    "NormalPqzTokenP": "module",
+    "NormalPqzTokenQ": "module",
+    "PqzBurnLib": "library",
+    "PqzTransferLib": "library",
+    "PqzViewLib": "library",
+    "WrappedPqzToken": "release",
+    "WrappedPqzTokenP": "module",
+    "WrappedPqzTokenQ": "module",
+    "WrappedPqzTokenW": "module"
+  },
+  "NormalPqzToken": 20248,
+  "NormalPqzTokenA": 27685,
+  "NormalPqzTokenP": 25653,
+  "NormalPqzTokenQ": 34895,
+  "PqzBurnLib": 16141,
+  "PqzTransferLib": 26373,
+  "PqzViewLib": 25942,
+  "WrappedPqzToken": 27437,
+  "WrappedPqzTokenP": 26244,
+  "WrappedPqzTokenQ": 29931,
+  "WrappedPqzTokenW": 27728
+}

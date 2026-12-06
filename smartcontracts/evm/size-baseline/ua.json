@@ -1,0 +1,12 @@
+{
+  "_forms": {
+    "UARegistry": "plain",
+    "UARegistryAuxLib": "library",
+    "UARegistryCoreLib": "library",
+    "UARegistryRegLib": "library"
+  },
+  "UARegistry": 35049,
+  "UARegistryAuxLib": 35152,
+  "UARegistryCoreLib": 23843,
+  "UARegistryRegLib": 31792
+}

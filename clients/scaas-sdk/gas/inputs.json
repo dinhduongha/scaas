@@ -2,7 +2,8 @@
   "format": "scaas.gas-inputs",
   "name": "reference",
   "family": "evm",
-  "measurements": "smartcontracts/evm/test/vectors/sdk_gas.json",
+  "measurements": "smartcontracts/evm/test/vectors/sdk_gas",
+  "measurements_source": "smartcontracts/evm/test/vectors/sdk_gas.json",
   "forge_dir": "smartcontracts/evm",
   "runs": [
     [

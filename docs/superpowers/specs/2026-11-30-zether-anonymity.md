@@ -536,7 +536,7 @@ too) (R2-B-1 / R2-X-5); a frozen relayer at `fee = 0`
 accepted and at `fee > 0` refused `FeeRecipientFrozen` on both withdraws (B-8-reopen); each proof's length (withdraws, ragequits, deposits; ids 16–19 included, review R3-B-2) per
 `circuitId` (§10's table) accepted and one 32 B longer or shorter refused `BadProof` (R2-X-3); `poolExclude.selector`
 pinned against the router release's constant and CTR-GOV-34's relayed vectors run against the real token (R2-X-2).
-Added by the owner's ruling of 2026-12-02 (payment KEM at UA registration, ZAP-54): the registration calldata (an ABI row, no typehash: `UAAttrs` with zero, one and two `UAPaymentKemAttr` entries; review R5-U-2) under the six registration selectors and `UARegistered`'s new topic 0, the node's `PLAIN` (`REG`) rows, `guard.rs`'s registry rule and `selector_audit.json` equal to them both ways (reviews R5-X-1, R6-N-1); a registration with version 1 of both families landed and read back by `paymentKemAt`, `registrationOf` returning `paymentKems` empty (controller call 88); the same registration split (`register`, then one `setPaymentKemKey` per family with the entries' signatures) giving the same state, word for word, and equal `UARegistered` data (`attrs.paymentKems` empty in both; review R6-C-2); a classical-dominant `msig`'s entry refused and a PQ-eligible `msig`'s signed by its `pop` slots accepted (controller call 87); a `bls12381-multi` registration with an entry accepted; refused for an entry's bad signature (`UAUnauthorized`, nothing stored), for a second entry of one family and on a registry that lists no family (`PaymentKemFamily`); a registration front-run without its entries, repaired by `setPaymentKemKey`; a UA registered without it registering version 1 at its first payment request. Each positive row has its negative; mutants per ARCH-POS-23.
+Added by the owner's ruling of 2026-12-02 (payment KEM at UA registration, ZAP-54): the registration calldata (an ABI row, no typehash: `UAAttrs` with zero, one and two `UAPaymentKemAttr` entries; review R5-U-2) under the six registration selectors and `UARegistered`'s new topic 0, the node's `PLAIN` (`REG`) rows, `guard.rs`'s registry rule and `selector_audit/` equal to them both ways (reviews R5-X-1, R6-N-1); a registration with version 1 of both families landed and read back by `paymentKemAt`, `registrationOf` returning `paymentKems` empty (controller call 88); the same registration split (`register`, then one `setPaymentKemKey` per family with the entries' signatures) giving the same state, word for word, and equal `UARegistered` data (`attrs.paymentKems` empty in both; review R6-C-2); a classical-dominant `msig`'s entry refused and a PQ-eligible `msig`'s signed by its `pop` slots accepted (controller call 87); a `bls12381-multi` registration with an entry accepted; refused for an entry's bad signature (`UAUnauthorized`, nothing stored), for a second entry of one family and on a registry that lists no family (`PaymentKemFamily`); a registration front-run without its entries, repaired by `setPaymentKemKey`; a UA registered without it registering version 1 at its first payment request. Each positive row has its negative; mutants per ARCH-POS-23.
 
 <a id="ZAP-79"></a>**ZAP-79 — Vectors and `clientkeys`: rows, generators, readers.** The rows above are generated once and
 every layer reads the same rows (AGENTS.md: a reproducer alone is a defect):
@@ -1067,7 +1067,7 @@ withdraws (F14-5); each owner: no, SPECIFIED. Calls 286 and 291 are PQZ's only.
   `zetherPool` in `ConfidentialConfig` (ZAP-1); the pool body library and the Poseidon library, linked, with their
   `LinkClosure` pins (§17 Q1); the verifying-key libraries with `POOL_KEY_DIGESTS` and the transcript pins (ZAP-9); a
   release of the transfer verifier and `ZetherLib` carrying §2's changes; the layout pin of `scaas.zether.pool`; the
-  size-gate rows; `typed_ops.json` and `selector_audit.json`; `mtxSelectors()` and `_uaAllowed` unchanged (ZAP-84),
+  size-gate rows; `typed_ops.json` and `selector_audit/`; `mtxSelectors()` and `_uaAllowed` unchanged (ZAP-84),
 tested so (R2-X-7).
 - **Setup:** the pinned sha256 of the EIP-4844 2^15 sub-transcript as published, beside the release (ZAP-41; no
   contribution of ours, owner 2026-12-06), the
@@ -1082,8 +1082,8 @@ tested so (R2-X-7).
 - **Deploy scripts** deploy and link the libraries, refuse a key library whose digest is not the release's (ZAP-9),
   check that the token's creation and the largest entry fit the chain's block (ZAP-48), and Blockscout-verify every
   deployed contract, the libraries included.
-- **Gas rows** (ARCH-POS-33: regular and state apart, per chain profile and signer key class, in `reference.json` and
-  `sdk_gas.json`, ZAP-48), one row per entry and per variant that changes its cost:
+- **Gas rows** (ARCH-POS-33: regular and state apart, per chain profile and signer key class, in `reference/` and
+  `sdk_gas/`, ZAP-48), one row per entry and per variant that changes its cost:
 
   | Entry | Variants with a row of their own |
   |---|---|

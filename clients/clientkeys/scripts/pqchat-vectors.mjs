@@ -1,18 +1,20 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 // Generates smartcontracts/vectors/pqchat/{records,keys,messages,topics,cards,tree}.json (UA-7 T4, P48; public topics PT1; plan group 3c T84;
-// tree.json: PqChat TreeKEM T1a, by src/pqchat-tree.js) by src/pqchat.js: typehashes, DS_C, ids, nonce scopes, typed and uaMessage digests, signed-record blobs, P14 refusals, wraps,
+// tree.json: PqChat TreeKEM T1a, by src/pqchat-tree.js; tree-secrets/: T1b, by scripts/tree-secrets-files.mjs) by src/pqchat.js: typehashes, DS_C, ids, nonce scopes, typed and uaMessage digests, signed-record blobs, P14 refusals, wraps,
 // sender chains, padding, the message, envelope, payload, sealedInfo and call keys. Every random input is fixed:
 // rnd(name, n) = the first n bytes of keccak256("scaas/pqchat/vectors/<name>/0") ‖ keccak256(".../<name>/1") ‖ …
 //   node scripts/pqchat-vectors.mjs [outDir]
-//   node scripts/pqchat-vectors.mjs --check     regenerate into a temporary directory; exit 1 unless every file is byte-identical
-import { mkdirSync, writeFileSync, readFileSync, mkdtempSync, rmSync } from "node:fs";
+//   node scripts/pqchat-vectors.mjs --check     regenerate into a temporary directory; exit 1 unless every file is byte-identical and
+//                                               tree-secrets/ holds no other file
+import { mkdirSync, writeFileSync, readFileSync, mkdtempSync, rmSync, readdirSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import * as pc from "../src/pqchat.js";
 import * as ar from "../src/arweave.js";
 import * as tr from "../src/pqchat-tree.js";
 import * as fx from "./treekem-fixture.mjs";
+import * as ts from "./tree-secrets-files.mjs";
 import { ed25519, ED25519_TORSION_SUBGROUP } from "@noble/curves/ed25519.js";
 import { x25519 } from "@noble/curves/ed25519.js";
 import { pqKeygen, signUA } from "../src/pq.js";
@@ -303,8 +305,10 @@ const mk = pc.chainKeys(K1, sid, eid, alice.ua, DEVICE, 3).steps[2];
 
 // ------------------------------------------------------------------ files
 const WRITTEN = [];
+const TS = "tree-secrets";
 const write = (file, doc) => {
   WRITTEN.push(file);
+  mkdirSync(dirname(join(OUT, file)), { recursive: true });
   writeFileSync(join(OUT, file), `${jsonStringify(doc, (_, v) => (v instanceof Uint8Array ? hex(v) : v), 2)}\n`);
 };
 const typehashes = (names) =>
@@ -1645,7 +1649,7 @@ write("tree.json", {
     ],
   },
 });
-// ------------------------------------------------------------------ tree-secrets.json (PqChat TreeKEM, T1b; frozen)
+// ------------------------------------------------------------------ tree-secrets/ (PqChat TreeKEM, T1b; frozen)
 // Spec §5 (secrets), §10 (replay); plan T1b. The worlds are scripts/treekem-fixture.mjs's; src/treekem.js builds and replays.
 {
   const tk = fx.tk;
@@ -1899,7 +1903,9 @@ write("tree.json", {
   };
   if (new Set([pathless.twins.a.K, pathless.twins.b.K, pathless.twins.twin.K]).size !== 3) throw new Error("twins");
   if (pathless.twins.a.epochId !== pathless.twins.twin.epochId) throw new Error("twin id");
-  write("tree-secrets.json", {
+  // ARCH-POS-41: the table as fixtures.json and one file per scenario and lie (scripts/tree-secrets-files.mjs); a file
+  // left from an earlier run goes first
+  const table = {
     description:
       COMMON.replace(/Sources: .*$/, "") +
       "PqChat TreeKEM secrets (frozen after T1b: a record or derivation change restarts every vector). Source: " +
@@ -1957,7 +1963,8 @@ write("tree.json", {
     scenarios,
     lies,
     pathless,
-  });
+  };
+  ts.replace(join(OUT, TS), table, (f, doc) => write(`${TS}/${f}`, doc));
 }
 console.log(
   `pqchat vectors: records, keys (${wrapRows.length} wraps), messages, topics, cards, tree, tree-secrets -> ${OUT}`,
@@ -1965,10 +1972,15 @@ console.log(
 
 if (CHECK) {
   const bad = WRITTEN.filter((f) => readFileSync(join(OUT, f), "utf8") !== readFileSync(join(REPO, f), "utf8"));
+  const files = (root) => readdirSync(join(root, TS), { recursive: true }).sort().join();
+  if (files(OUT) !== files(REPO)) bad.push(`${TS}/ (its file set)`);
   rmSync(OUT, { recursive: true, force: true });
   if (bad.length) {
     console.error(`pqchat-vectors.mjs --check: ${bad.join(", ")} differ`);
     process.exit(1);
   }
-  console.log(`pqchat-vectors.mjs --check: ok (${WRITTEN.join(", ")})`);
+  const n = WRITTEN.filter((f) => f.startsWith(`${TS}/`)).length;
+  console.log(
+    `pqchat-vectors.mjs --check: ok (${[...WRITTEN.filter((f) => !f.startsWith(`${TS}/`)), `${TS}/ (${n} files)`].join(", ")})`,
+  );
 }

@@ -1,0 +1,196 @@
+{
+  "base": [
+    {
+      "entry": "mtxAddKey",
+      "kind": "account",
+      "fresh": true,
+      "gas": 828000,
+      "measured": 827547,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#account_mtxAddKey_fresh_p256,account_mtxAddKey_fresh_secp",
+      "regular": {
+        "gas": 143000,
+        "measured": 142107,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#account_mtxAddKey_fresh_p256_regular,account_mtxAddKey_fresh_secp_regular"
+      }
+    },
+    {
+      "entry": "mtxAddKey",
+      "kind": "account",
+      "fresh": false,
+      "gas": 730000,
+      "measured": 729627,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#account_mtxAddKey_used_p256,account_mtxAddKey_used_secp",
+      "regular": {
+        "gas": 143000,
+        "measured": 142107,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#account_mtxAddKey_used_p256_regular,account_mtxAddKey_used_secp_regular"
+      }
+    },
+    {
+      "entry": "mtxRemoveKey",
+      "kind": "account",
+      "fresh": true,
+      "gas": 227000,
+      "measured": 226454,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#account_mtxRemoveKey_fresh_p256,account_mtxRemoveKey_fresh_secp",
+      "regular": {
+        "gas": 129000,
+        "measured": 128534,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#account_mtxRemoveKey_fresh_p256_regular,account_mtxRemoveKey_fresh_secp_regular"
+      }
+    },
+    {
+      "entry": "mtxRemoveKey",
+      "kind": "account",
+      "fresh": false,
+      "gas": 129000,
+      "measured": 128534,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#account_mtxRemoveKey_used_p256,account_mtxRemoveKey_used_secp",
+      "regular": {
+        "gas": 129000,
+        "measured": 128534,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#account_mtxRemoveKey_used_p256_regular,account_mtxRemoveKey_used_secp_regular"
+      }
+    },
+    {
+      "entry": "mtxRotateKey",
+      "kind": "account",
+      "fresh": true,
+      "gas": 904000,
+      "measured": 903793,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#account_mtxRotateKey_fresh_p256,account_mtxRotateKey_fresh_secp",
+      "regular": {
+        "gas": 219000,
+        "measured": 218353,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#account_mtxRotateKey_fresh_p256_regular,account_mtxRotateKey_fresh_secp_regular"
+      }
+    },
+    {
+      "entry": "mtxRotateKey",
+      "kind": "account",
+      "fresh": false,
+      "gas": 806000,
+      "measured": 805873,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#account_mtxRotateKey_used_p256,account_mtxRotateKey_used_secp",
+      "regular": {
+        "gas": 219000,
+        "measured": 218353,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#account_mtxRotateKey_used_p256_regular,account_mtxRotateKey_used_secp_regular"
+      }
+    },
+    {
+      "entry": "mtxSetGuardian",
+      "kind": "account",
+      "fresh": true,
+      "gas": 253000,
+      "measured": 252034,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#account_mtxSetGuardian_fresh_none,account_mtxSetGuardian_fresh_pending",
+      "regular": {
+        "gas": 80000,
+        "measured": 79556,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#account_mtxSetGuardian_fresh_none_regular,account_mtxSetGuardian_fresh_pending_regular"
+      }
+    },
+    {
+      "entry": "mtxSetGuardian",
+      "kind": "account",
+      "fresh": false,
+      "gas": 155000,
+      "measured": 154114,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#account_mtxSetGuardian_used_none,account_mtxSetGuardian_used_pending",
+      "regular": {
+        "gas": 80000,
+        "measured": 79556,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#account_mtxSetGuardian_used_none_regular,account_mtxSetGuardian_used_pending_regular"
+      }
+    },
+    {
+      "entry": "mtxCancelRecovery",
+      "kind": "account",
+      "fresh": true,
+      "gas": 164000,
+      "measured": 163960,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#account_mtxCancelRecovery_fresh_account",
+      "regular": {
+        "gas": 67000,
+        "measured": 66040,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#account_mtxCancelRecovery_fresh_account_regular"
+      }
+    },
+    {
+      "entry": "mtxCancelRecovery",
+      "kind": "account",
+      "fresh": false,
+      "gas": 67000,
+      "measured": 66040,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#account_mtxCancelRecovery_used_account",
+      "regular": {
+        "gas": 67000,
+        "measured": 66040,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#account_mtxCancelRecovery_used_account_regular"
+      }
+    },
+    {
+      "entry": "mtxExecute",
+      "kind": "account",
+      "fresh": true,
+      "gas": 144000,
+      "measured": 143154,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#account_mtxExecute_fresh_account",
+      "per_byte": {
+        "input": "data",
+        "gas": 2,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#account_mtxExecute_per_byte_account"
+      },
+      "regular": {
+        "gas": 46000,
+        "measured": 45234,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#account_mtxExecute_fresh_account_regular"
+      }
+    },
+    {
+      "entry": "mtxExecute",
+      "kind": "account",
+      "fresh": false,
+      "gas": 46000,
+      "measured": 45234,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#account_mtxExecute_used_account",
+      "per_byte": {
+        "input": "data",
+        "gas": 2,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#account_mtxExecute_per_byte_account"
+      },
+      "regular": {
+        "gas": 46000,
+        "measured": 45234,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#account_mtxExecute_used_account_regular"
+      }
+    },
+    {
+      "entry": "mtxCancelNonce",
+      "kind": "account",
+      "fresh": true,
+      "gas": 251000,
+      "measured": 250855,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#account_mtxCancelNonce_fresh_account",
+      "regular": {
+        "gas": 56000,
+        "measured": 55015,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#account_mtxCancelNonce_fresh_account_regular"
+      }
+    },
+    {
+      "entry": "mtxCancelNonce",
+      "kind": "account",
+      "fresh": false,
+      "gas": 153000,
+      "measured": 152935,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#account_mtxCancelNonce_used_account",
+      "regular": {
+        "gas": 56000,
+        "measured": 55015,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#account_mtxCancelNonce_used_account_regular"
+      }
+    }
+  ]
+}

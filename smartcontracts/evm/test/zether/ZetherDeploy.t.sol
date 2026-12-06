@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 pragma solidity ^0.8.24;
 
+import {sizeBaseline} from "../../script/SizeBaseline.sol";
 import {NormalToken} from "../../src/metatx/NormalToken.sol";
 
 import {Test, Vm} from "forge-std/Test.sol";
@@ -280,7 +281,7 @@ contract ZetherDeployTest is Test {
             // C5-1: regular + state gas against the budget of the deploy gate (NET-EVM-06): runtime x 1,530 + 2^24
             assertLe(
                 txGas + uint256(int256(vg.gasStateUsed)),
-                vm.parseJsonUint(vm.readFile("./size-baseline.json"), ".WrappedZetherToken") * 1530 + TX_GAS_CAP,
+                sizeBaseline("WrappedZetherToken") * 1530 + TX_GAS_CAP,
                 "regular + state gas fits the deploy gate's budget"
             );
         }

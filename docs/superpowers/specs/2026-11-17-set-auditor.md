@@ -310,7 +310,7 @@ parse by length, for every transfer); one row per transfer always (state gas on 
 `setAuditorUA(bytes32 newAuditor, uint32 epoch, IUARegistry.UASig consent, bytes32 chainUid_)` on 4, 5, 12, 13. Each carries
 the chain word as every holder entry does (CTR-GOV-28's Change). They are governance entries, not token meta-tx ops: the
 tokens' allow-lists (`mtxSelectors`, `_uaAllowed`, `_mtxRule`) are unchanged, as for `setProofStore`; the selector audit
-(`test/vectors/selector_audit.json`) classifies them as `setProofStore`'s class.
+(`test/vectors/selector_audit/`) classifies them as `setProofStore`'s class.
 
 **Router ops** (a derived holder signs through the chain's `GovernanceRouter`; fee mode `NONE`, relayable at fee 0). The
 holder's struct names the op's own fields; the new auditor's consent travels beside it, unsigned by the holder (it is the
