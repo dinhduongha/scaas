@@ -52,7 +52,9 @@ fn refused(ok: &[u8], inp: &[u8]) -> Option<Reject> {
     decode(inp).err()
 }
 
-const W: &str = "WITHDRAW A0C0L0U0 mds";
+/// the common row of the negative tests: stored at every pool set (review cx L-2 = E-6: the design set's 38 proofs are
+/// not the other sets' 14), a field word at bytes 192..200 (`word_not_below_q`)
+const W: &str = "WITHDRAW-COMMIT A1C1L1U0 mds";
 
 #[test]
 fn pool_valid_rows() {
@@ -184,14 +186,39 @@ fn forced_circuit_refused() {
     }
 }
 
-/// PQP-53: the variants that share `(op, stmtLen)` each answer `…01` with their own proof
+/// PQP-53: the variants that share `(op, stmtLen)` each answer `…01` with their own proof. Where the set stores no
+/// such pair (n2048-kmax1024, n2560-kmax16384 store 14 proofs, review cx L-2 = E-6), the test proves
+/// `RAGEQUIT-PUB A0C1L0U0 mds` (honest fixture), the length of the stored `RAGEQUIT-PUB A0C0L0U0 mds`.
 #[test]
 fn shared_length_pairs_positive() {
     if !HAS_POOL {
         return;
     }
     use std::collections::BTreeMap;
-    let ps = positives();
+    #[allow(unused_mut)]
+    let mut ps = positives();
+    #[cfg(feature = "pqzh")]
+    if !ps.iter().any(|p| p.0 == "RAGEQUIT-PUB A0C1L0U0 mds") {
+        use pqz_stmt::pool::{Flags, PoolName};
+        use pqzh_ligero::pool::{fixture::honest, PoolMatrix};
+        let f = Flags {
+            a: false,
+            c: true,
+            l: false,
+            u: false,
+        };
+        let x = honest(PoolName::RagequitPub, f, PoolMatrix::Mds);
+        let st = x.bytes();
+        let pf = pqzh_ligero::pool::rel::prove(
+            x.op,
+            &st,
+            &x.wit,
+            [7; 32],
+            &pqzh_ligero::Params::proven(),
+        )
+        .expect("the honest proof");
+        ps.push(("RAGEQUIT-PUB A0C1L0U0 mds".into(), x.op, st, pf));
+    }
     let mut by: BTreeMap<(String, u8, usize), Vec<&Pos>> = BTreeMap::new();
     for p in &ps {
         let m = p.0.rsplit(' ').next().unwrap().to_string();

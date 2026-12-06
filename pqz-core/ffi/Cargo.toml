@@ -152,6 +152,12 @@ required-features = ["prove", "test-hooks", "pqzh"]
 name = "pool"
 required-features = ["prove", "test-hooks"]
 
+# review cx L-6 = E-7: the pool precompile's tests use `fixture` (prove); not `pqzh`, so `n2816_pool_ops_zero` still runs
+# at the set without a pool (the one pqzh-ligero use is `#[cfg(feature = "pqzh")]`)
+[[test]]
+name = "pool_precompile"
+required-features = ["prove", "test-hooks"]
+
 [[test]]
 name = "fault"
 required-features = ["prove", "test-hooks"]
