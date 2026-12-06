@@ -129,8 +129,10 @@ TASKS = {
         (
             "tgs-no-pool-selftest-copy",
             [(TGS, "    paths |= {g.pool_selftest_file(s) for s in g.sets()}\n", "")],
-            TGS_RUN + " 'untouched copy: gen_set'",
-            "BAD  untouched copy",
+            # the single-set control (CI's red at eb0356815): the untouched --all --check exceeds the 60 s bound under
+            # local load (gen_pool_hash.py --check's derive), the single-set one does not
+            TGS_RUN + " 'pool: a single-set --check'",
+            "no pool self-test digest",
         ),
         (
             "gs-ids-mismatch-silent",
