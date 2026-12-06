@@ -4642,8 +4642,18 @@ pub(crate) mod tests {
             R::UAPaymentRequestSeq { seq: 5 }.abi_encode(),
             crate::abi::IUALedger::UAUnauthorized { ua }.abi_encode(),
         ] {
-            let r = revert_verdict(&chain, &w, crate::abi::decode_revert(&err)).await;
-            assert!(matches!(&r, Verdict::Consumed(None)), "router job: {r:?}");
+            // as decoded, and as `gas_capped` would tag it (the tag alone never makes a job a payment write)
+            let e = crate::abi::decode_revert(&err);
+            for reason in [
+                e.clone(),
+                format!("{}: {e}", crate::guard::PAYMENT_WRITE_REFUSED),
+            ] {
+                let r = revert_verdict(&chain, &w, reason.clone()).await;
+                assert!(
+                    matches!(&r, Verdict::Consumed(None)),
+                    "router job, {reason}: {r:?}"
+                );
+            }
         }
     }
 
