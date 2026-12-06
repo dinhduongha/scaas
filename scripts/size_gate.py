@@ -18,7 +18,12 @@ bytes) is an error above it, its T-2 line (57 M) a notice: release 35,386 / 33,5
 33,903, plain 35,286 / 33,516 (the registry's fit). Every baseline row names its form in `_forms` (a pin: a row whose form
 differs from the computed one, or has none, is an error), and a row with a form stays a ratchet even when it fits.
 
-usage: size_gate.py <sizes.json> <size-baseline.json>     exit 1 on a violation
+ARCH-POS-41 (owner 2026-12-06): the baseline is a directory, `size-baseline/<dir>.json` per source directory of `src/`
+(`<dir>` the directory a row's contract is declared in, its artifact's file there); each file holds its rows and their
+`_forms`, `_comment.json` the history. A row in another directory's file, or in two files, is an error.
+
+usage: size_gate.py <sizes.json> <size-baseline/>       exit 1 on a violation
+       size_gate.py --union <old size-baseline.json> <size-baseline/>   the files' union equals the old file
 """
 
 import glob
@@ -114,16 +119,61 @@ def library_sizes(root):
     return sizes
 
 
+def src_dirs(root):
+    """Each contract's source directory under `<root>/src` (`.` for src itself), from its artifact's file name."""
+    out = {}
+    for sol in glob.glob(os.path.join(root, "src", "**", "*.sol"), recursive=True):
+        d = os.path.relpath(os.path.dirname(sol), os.path.join(root, "src"))
+        for art in glob.glob(os.path.join(root, "out", os.path.basename(sol), "*.json")):
+            out.setdefault(os.path.basename(art)[: -len(".json")], set()).add(d)
+    return out
+
+
+def load_baseline(path):
+    """The baseline's files merged, `{"_forms": {...}, row: size, ...}`, and each key's file stem; a key in two files is
+    an error (returned)."""
+    raw, where, errs = {"_forms": {}}, {}, []
+    for f in sorted(glob.glob(os.path.join(path, "**", "*.json"), recursive=True)):
+        stem = os.path.relpath(f, path)[: -len(".json")]
+        with open(f) as fh:
+            part = json.load(fh)
+        for k, v in part.items():
+            items = v.items() if k == "_forms" else [(k, v)]
+            for kk, vv in items:
+                tgt = raw["_forms"] if k == "_forms" else raw
+                tag = f"_forms.{kk}" if k == "_forms" else kk
+                if tag in where:
+                    errs.append(f"{tag}: in {where[tag]}.json and {stem}.json")
+                where[tag] = stem
+                tgt[kk] = vv
+    return raw, where, errs
+
+
+def placement_errors(where, dirs):
+    """Every row (and its `_forms` entry) in its contract's source directory's file."""
+    errs = []
+    for tag, stem in sorted(where.items()):
+        name = tag.removeprefix("_forms.").removesuffix(".init")
+        if tag.startswith("_") and not tag.startswith("_forms."):
+            continue
+        d = dirs.get(name)
+        if d is not None and {stem} != d:
+            errs.append(f"{tag}: in {stem}.json, its contract's source directory is {'/'.join(sorted(d))}")
+    return errs
+
+
 def main(argv):
     sizes = json.load(open(argv[1]))
-    raw = json.load(open(argv[2]))
+    raw, where, errs0 = load_baseline(argv[2])
     baseline = {k: v for k, v in raw.items() if not k.startswith("_")}
-    root = os.path.dirname(os.path.abspath(argv[2]))
+    root = os.path.dirname(os.path.abspath(argv[2].rstrip("/")))
+    errs0 += placement_errors(where, src_dirs(root))
     libraries = library_sizes(root)
     sizes.update(libraries)
     forms = forms_of(root, sizes, libraries) if os.path.exists(os.path.join(root, "script", "KindModules.sol")) else {}
     missing = {k.removesuffix(".init") for k in baseline} - set(sizes)
     errs, notes = check(sizes, baseline, libraries, forms)
+    errs = errs0 + errs
     errs += [f"{name}: in the baseline, no such contract" for name in sorted(missing)]
     if forms:
         errs += forms_errors({k for k in baseline if not k.endswith(".init")}, raw.get("_forms"), forms)
@@ -146,7 +196,32 @@ def main(argv):
     return 1 if errs else 0
 
 
+def union(old, path):
+    """The baseline files' union against the one file it was split from: every key, every value, `_forms` too."""
+    with open(old) as fh:
+        o = json.load(fh)
+    u, _, errs = load_baseline(path)
+    o.setdefault("_forms", {})
+    for k in sorted(set(o) | set(u)):
+        if k == "_forms":
+            continue
+        if o.get(k) != u.get(k):
+            errs.append(f"{k}: {o.get(k)!r:.60} -> {u.get(k)!r:.60}")
+    errs += [
+        f"_forms.{k}: {o['_forms'].get(k)} -> {u['_forms'].get(k)}"
+        for k in sorted(set(o["_forms"]) | set(u["_forms"]))
+        if o["_forms"].get(k) != u["_forms"].get(k)
+    ]
+    return errs, len(o), len(u)
+
+
 if __name__ == "__main__":
+    if sys.argv[1:2] == ["--union"] and len(sys.argv) == 4:
+        bad, n, m = union(sys.argv[2], sys.argv[3])
+        for b in bad:
+            print("error:", b)
+        print(f"size baseline union: {len(bad)} difference(s), {m} keys in the files, {n} in {sys.argv[2]}")
+        sys.exit(1 if bad else 0)
     if sys.argv[1:] == ["--self-test"]:
         import tempfile
 
@@ -192,6 +267,33 @@ if __name__ == "__main__":
                     open(os.path.join(root, "out", "L.sol", f"{name}.json"), "w"),
                 )
             assert library_sizes(root) == {"L": s(25, 40)}
+
+            def dump(obj, path):
+                with open(path, "w") as fh:
+                    json.dump(obj, fh)
+
+            # ARCH-POS-41: the files merged; a key in two files, a row outside its source directory's file
+            assert src_dirs(root) == {"L": {"a"}, "C": {"a"}}
+            b = os.path.join(root, "b")
+            os.makedirs(b)
+            dump({"_forms": {"L": "library"}, "L": 9}, os.path.join(b, "a.json"))
+            dump({"_comment": "h"}, os.path.join(b, "_comment.json"))
+            raw, where, errs = load_baseline(b)
+            assert raw == {"_forms": {"L": "library"}, "L": 9, "_comment": "h"} and errs == [], (raw, errs)
+            assert placement_errors(where, src_dirs(root)) == []
+            dump({"L.init": 50_000, "_forms": {"L": "library"}}, os.path.join(b, "z.json"))
+            raw, where, errs = load_baseline(b)
+            assert errs == ["_forms.L: in a.json and z.json"], errs
+            assert placement_errors(where, src_dirs(root)) == [
+                "L.init: in z.json, its contract's source directory is a",
+                "_forms.L: in z.json, its contract's source directory is a",
+            ], placement_errors(where, src_dirs(root))
+            old = os.path.join(root, "old.json")
+            dump({"_forms": {"L": "library"}, "L": 9, "_comment": "h"}, old)
+            os.remove(os.path.join(b, "z.json"))
+            assert union(old, b)[0] == []
+            dump({"_forms": {"L": "library"}, "L": 8}, os.path.join(b, "a.json"))
+            assert union(old, b)[0] == ["L: 9 -> 8"], union(old, b)[0]
         print("size gate self-test ok")
         sys.exit(0)
     sys.exit(main(sys.argv))

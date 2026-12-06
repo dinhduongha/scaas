@@ -4443,7 +4443,11 @@ a check proves it. A CI check refuses a key in two files, a key outside its unit
   measured contract by the same rule table (a base row keyed `<kind>_<entry>`, a verify row `verify_0x<signer>`, the
   transaction's own row in `Transaction.json`). `generate.py` writes and checks every file; the SDK merges them in
   file-name order (`reference_file()`).
-- PLANNED, same branch: the size baseline, the selector audit and the tree secrets.
+- BUILT for the size baseline, `smartcontracts/evm/size-baseline/<dir>.json`: one file per source directory of `src/`,
+  each with its rows and their `_forms`, and `_comment.json` for the history. `scripts/size_gate.py` reads the
+  directory, the ratchet unchanged, and refuses a row in two files or outside its contract's directory.
+  `script/SizeBaseline.sol` (`sizeBaseline`, `sizeBaselineRow`) is the forge reader.
+- PLANNED, same branch: the selector audit and the tree secrets.
 
 **Why.** The single files grew past review size (`sdk_gas.json` 5,461 keys). Parallel writers of one file lost keys.
 

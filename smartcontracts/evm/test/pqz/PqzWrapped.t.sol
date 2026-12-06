@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 pragma solidity ^0.8.24;
 
+import {sizeBaseline} from "../../script/SizeBaseline.sol";
 import {EnvKit} from "../helpers/EnvKit.sol";
 import {NormalPqzToken} from "../../src/pqz/NormalPqzToken.sol";
 
@@ -171,7 +172,7 @@ contract PqzWrappedTest is PqzFixture {
         assertLe(init, 131_072);
         assertLt(txGas * 105 * 105 / 10_000, 1 << 24, "regular gas fits EIP-7825 with --gas-estimate-multiplier 105");
         // C5-1: regular + state gas against the block gas limit NET-EVM-06 / the deploy gate require for this release
-        uint256 need = vm.parseJsonUint(vm.readFile("./size-baseline.json"), ".WrappedPqzToken") * 1530 + (1 << 24);
+        uint256 need = sizeBaseline("WrappedPqzToken") * 1530 + (1 << 24);
         emit log_named_uint("WrappedPqzToken release block gas limit needed (NET-EVM-06)", need);
         assertLe(txGas + uint256(int256(vg.gasStateUsed)), need, "regular + state gas fits the deploy gate's budget");
     }

@@ -7,7 +7,7 @@
 #                  python3 script/test_*.py; python3 -I script/pqz/test_set_ctx.py; python3 -I ../../pqz-core/nethermind/chain/genesis-hash.py --check;
 #                  python3 -I ../vectors/chainuid/gen_chain_uid.py --check; forge build src/pqchat/PqChatStore.sol test/forkcheck --extra-output evm.legacyAssembly --out "$T"/out;
 #                  script/forkcheck.py exec cancun test/forkcheck/cases.json, forkcheck.py control cancun, deploy_pqchatstore.py local (--out "$T"/out);
-#                  T=$(mktemp -d); forge build src --sizes --json > "$T"/sizes.json; python3 ../../scripts/size_gate.py "$T"/sizes.json size-baseline.json
+#                  T=$(mktemp -d); forge build src --sizes --json > "$T"/sizes.json; python3 ../../scripts/size_gate.py "$T"/sizes.json size-baseline
 #                  python3 -I script/sdk_gas.py self-test; SDK_GAS_SEEN=true forge test --match-path '{test/gas/*.t.sol,test/pqchat/PqChatSdkGas.t.sol}';
 #                  python3 -I script/sdk_gas.py check --seen cache/test-fixtures/sdk-gas-seen.log (each key in its measured contract's file, pinned)
 #   contract-<family>: smartcontracts/scripts/test.sh <family> (unit and in-process tests; localnet e2e stays local), toolchains as local:
@@ -400,7 +400,7 @@ jobs:
         run: |
           python3 ../../scripts/size_gate.py --self-test
           forge build src --sizes --json > "$RUNNER_TEMP"/sizes.json || true
-          python3 ../../scripts/size_gate.py "$RUNNER_TEMP"/sizes.json size-baseline.json
+          python3 ../../scripts/size_gate.py "$RUNNER_TEMP"/sizes.json size-baseline
       # the SDK gas pins, one file per measured contract (owner 2026-12-06): every key in its contract's file only, in one
       # file, and pinned by a test (the run logs each pinned key)
       - name: SDK gas pins (sdk_gas.py)

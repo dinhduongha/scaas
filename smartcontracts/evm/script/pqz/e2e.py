@@ -714,7 +714,7 @@ def ua_binding(tok, at, m):
 
 
 def require_release_gas(name):
-    """A release is one CREATE2 whose code deposit is EIP-8037 state gas, 1,530 per byte of runtime (size-baseline.json;
+    """A release is one CREATE2 whose code deposit is EIP-8037 state gas, 1,530 per byte of runtime (size-baseline/;
     a contract under the EIP-170 limit is priced at 24,576 B), on top of the regular gas that EIP-7825 caps at 2^24.
     Refuses before sending when the chain's actual block gas limit cannot hold it (as DeployBase._requireReleaseGas): the
     SCaaS testnet's gate (Q4 of CTR-MTX-30, R40). A public chain's gate (`RELEASE_GAS_GATE=public`) takes the release
@@ -726,8 +726,12 @@ def require_release_gas(name):
             f"RELEASE_GAS_GATE={gate}: e2e.py runs the testnet gate only; a public chain deploys through "
             "DeployBase (deploy.sh evm with RELEASE_GAS_GATE=public)"
         )
-    with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "size-baseline.json")) as f:
-        runtime = json.load(f).get(name, 24_576)
+    base = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "size-baseline")  # one file a src dir
+    rows = {}
+    for f in sorted(os.listdir(base)):
+        with open(os.path.join(base, f)) as fh:
+            rows.update(json.load(fh))
+    runtime = rows.get(name, 24_576)
     need = runtime * 1530 + (1 << 24)
     limit = int(rpc("eth_getBlockByNumber", ["latest", False])["gasLimit"], 16)
     if limit < need:

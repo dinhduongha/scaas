@@ -19,3 +19,8 @@ generate.py --check | reference commit | 0 | 11 files byte-identical
 test_generate.py | reference commit | 0 | ok (+ the split round trip, an unmapped row refused)
 mutant runners (gas, gas3b, gas3c, gas8, gasA, gasB, gasG2, w2fix) check | reference commit | 0 | the same mutants load as on the single file (the stale ones stale before too)
 cargo test --lib (scaas-sdk) | reference commit | 0 | 177 passed (+ reference_files_are_the_directory)
+# family 3: the size baseline, one file per src directory (smartcontracts/evm/size-baseline/)
+size_gate.py --union <dev's size-baseline.json> size-baseline | size-baseline commit | 0 | 59 keys = 59 keys, every value and _forms entry equal; 11 files (10 dirs + _comment.json)
+size_gate.py --self-test | size-baseline commit | 0 | ok (+ merge, two files, placement, union)
+forge build src --sizes; size_gate.py <sizes> size-baseline | size-baseline commit | 0 | 0 errors, 186 contracts
+forge test (SelectorAudit, UADeploy, GovDeploy, CodeCeiling, HederaV2, PqzWrapped, Factory, ZetherDeploy, PqChatGas, PqVaultGas) | size-baseline commit | 0 | 12 suites, 152 passed

@@ -835,7 +835,7 @@ the rule that every state-changing write is relayable; the unsigned writes' rela
 ## 12. Gas and size
 
 Status: **BUILT** (plan T90, `test/pqchat/PqChatGas.t.sol` with `isolate = true`, pins regular ±500 gas, state exact;
-the size gate's row `PqChat` in `smartcontracts/evm/size-baseline.json`).
+the size gate's row `PqChat` in `smartcontracts/evm/size-baseline/`).
 
 **Size and deployment.** Every deployed piece fits one transaction of 60 M asked (`(regular + state) × 1.05`, regular ×
 1.05 < 2^24; [CTR-TOK-30](token-wrappers.md#CTR-TOK-30)), pinned in `PqChatGas.t.sol` (`test_gas_deployImplementation`,
