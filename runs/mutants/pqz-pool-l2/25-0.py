@@ -11,8 +11,10 @@ MUTANTS = [
     (
         "paylib-body-drops-field",
         [(PAY, "            m.z = bytes32(UAStore.word(d, o + (t + 1) * size));\n", "")],
-        forge(ROOM, "test_registrationOf_bytesEqualPreSplit", "ua"),
-        "test_registrationOf_bytesEqualPreSplit",
+        # re-pointed in review round 1: Task 25c renamed the test (its frostKeyOf raw answer still compared to the row), and a
+        # --match-test that matches nothing runs 0 tests at rc 0, which mutants_lib counts as `survived`
+        forge(ROOM, "test_registrationOf_oldFieldsEqualPreSplit", "ua"),
+        "test_registrationOf_oldFieldsEqualPreSplit",
     ),
     (
         "paylib-forwarder-wrong-lib",
