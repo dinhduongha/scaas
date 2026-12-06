@@ -19,7 +19,7 @@ use std::sync::OnceLock;
 use pqz_stmt::{Form, Register, Stmt, Word, PQZH_ID, PQZL_ID};
 use sha3::{Digest, Keccak256};
 
-use crate::{pqzh, pqzl};
+use crate::{pqzh, pqzl, NodeFault};
 
 pub const SEED_KEY: [u8; 32] = [0x51; 32];
 pub const SEED_ENC: [u8; 32] = [0x52; 32];
@@ -204,48 +204,65 @@ pub fn pool_kat() -> Word {
     keccak(&[&b])
 }
 
-/// The pool self-test's inputs and digest; `None` at a set without a pool or if a fixed computation fails.
+/// PQP-51 (L0 review group 6: Codex R-10, E-1): the compiled pair of slot `i` (0 MDS, 1 P2) is `RAGEQUIT-PUB` C0
+/// under that slot's pool id, so the four results test each matrix once, never one matrix twice
 #[cfg(feature = "pqzh")]
-pub fn pool_report() -> Option<PoolReport> {
+pub fn pool_pair_ok(i: usize, stmt: &[u8]) -> bool {
+    use pqz_stmt::pool::{decode_pool, from_op_tag, PoolName, PQZH_POOL_ID_MDS, PQZH_POOL_ID_P2};
+    let Some(id) = [PQZH_POOL_ID_MDS, PQZH_POOL_ID_P2].get(i) else {
+        return false;
+    };
+    decode_pool(12, stmt).is_ok_and(|s| {
+        s.header.psid == *id
+            && matches!(from_op_tag(12, &s.header.op_tag), Some((PoolName::RagequitPub, f)) if !f.c)
+    })
+}
+
+/// The pool self-test's inputs and digest: `Ok(None)` at a set without a pool; `Err(NodeFault)` if its fixed
+/// computation fails (a verifier buffer not had, or a compiled pair not of its slot: a broken build), never a panic
+/// (L0 review group 6: Codex R-9)
+#[cfg(feature = "pqzh")]
+pub fn pool_report() -> Result<Option<PoolReport>, NodeFault> {
     use pqz_stmt::pool::{HAS_POOL, PQZH_POOL_ID_MDS, PQZH_POOL_ID_P2};
     if !HAS_POOL {
-        return None;
+        return Ok(None);
     }
     let pool_kat = pool_kat();
     let mut results = [false; 4];
     for (i, (stmt, proof)) in pool_pairs().into_iter().enumerate() {
+        if !pool_pair_ok(i, stmt) {
+            return Err(NodeFault);
+        }
         let mut st = stmt.to_vec();
-        results[2 * i] = crate::pool::verify(12, &st, proof).ok()?;
-        *st.last_mut()? ^= 1;
-        results[2 * i + 1] = crate::pool::verify(12, &st, proof).ok()?;
+        results[2 * i] = crate::pool::verify(12, &st, proof)?;
+        let last = st.last_mut().ok_or(NodeFault)?;
+        *last ^= 1;
+        results[2 * i + 1] = crate::pool::verify(12, &st, proof)?;
     }
     let preimage = pool_preimage(&pool_kat, [&PQZH_POOL_ID_MDS, &PQZH_POOL_ID_P2], results);
     let digest = keccak(&[&preimage]);
-    Some(PoolReport {
+    Ok(Some(PoolReport {
         pool_kat,
         results,
         preimage,
         digest,
-    })
+    }))
 }
 
 #[cfg(not(feature = "pqzh"))]
-pub fn pool_report() -> Option<PoolReport> {
-    None
+pub fn pool_report() -> Result<Option<PoolReport>, NodeFault> {
+    Ok(None)
 }
 
 static POOL_CACHE: OnceLock<Word> = OnceLock::new();
 
-/// op 13's output (PQP-51), computed once per process: the zero word at a set without a pool. Its inputs are fixed,
-/// so a failing computation is a broken build, never the caller's input: it panics, and the precompile's caller
-/// treats a panic as a node fault (as [`selftest`]).
-pub fn pool_digest() -> Word {
-    *POOL_CACHE.get_or_init(|| {
-        if !pqz_stmt::pool::HAS_POOL {
-            return [0; 32];
-        }
-        pool_report()
-            .expect("the pool self-test's fixed computation")
-            .digest
-    })
+/// op 13's output (PQP-51): the zero word at a set without a pool. Its inputs are fixed, so a failing computation is
+/// a node fault (`Err(NodeFault)`, never the caller's input and never a panic); only a success is cached, once per
+/// process, so a fault is retried by the next call (L0 review group 6: Codex R-9)
+pub fn pool_digest() -> Result<Word, NodeFault> {
+    if let Some(d) = POOL_CACHE.get() {
+        return Ok(*d);
+    }
+    let d = pool_report()?.map_or([0; 32], |r| r.digest);
+    Ok(*POOL_CACHE.get_or_init(|| d))
 }

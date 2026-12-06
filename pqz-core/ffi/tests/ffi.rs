@@ -426,14 +426,62 @@ fn pool_unhex(h: &str) -> Vec<u8> {
 #[test]
 fn pool_selftest_vector() {
     if !stmt::pool::HAS_POOL {
-        assert_eq!(selftest::pool_digest(), [0; 32]);
+        assert_eq!(selftest::pool_digest(), Ok([0; 32]));
         return;
     }
     let j = std::fs::read_to_string(pool_dir().join("selftest.json")).unwrap();
-    let r = selftest::pool_report().expect("the pool self-test computes");
+    let r = selftest::pool_report()
+        .expect("no node fault")
+        .expect("the pool self-test computes");
     assert_eq!(r.results, [true, false, true, false]);
-    assert_eq!(pool_hex(&selftest::pool_digest()), pool_field(&j, "digest"));
+    assert_eq!(
+        pool_hex(&selftest::pool_digest().expect("no node fault")),
+        pool_field(&j, "digest")
+    );
     assert_eq!(pool_hex(&r.digest), pool_field(&j, "digest"));
+}
+
+/// L0 review group 6 (Codex R-10, E-1): each compiled self-test pair is RAGEQUIT-PUB C0 under its own slot's pool id;
+/// the MDS statement in the P2 slot (a duplicated pair) and a C1 tag are refused
+#[cfg(feature = "pqzh")]
+#[test]
+fn pool_pairs_checked_by_id() {
+    use stmt::pool::{decode_pool, op_tag, Flags, PoolName};
+    if !stmt::pool::HAS_POOL {
+        return;
+    }
+    let [(mds, _), (p2, _)] = selftest::pool_pairs();
+    assert!(
+        selftest::pool_pair_ok(0, mds) && selftest::pool_pair_ok(1, p2),
+        "the control: the compiled pairs"
+    );
+    assert!(
+        !selftest::pool_pair_ok(1, mds),
+        "the MDS statement in the P2 slot"
+    );
+    assert!(
+        !selftest::pool_pair_ok(0, p2),
+        "the P2 statement in the MDS slot"
+    );
+    let mut s = decode_pool(12, mds).expect("the compiled statement decodes");
+    s.header.op_tag = op_tag(
+        PoolName::RagequitPub,
+        Flags {
+            a: false,
+            c: true,
+            l: false,
+            u: false,
+        },
+    );
+    let c1 = s.encode().expect("C1 at the same shape");
+    assert!(
+        decode_pool(12, &c1).is_ok(),
+        "the control: the C1 statement decodes"
+    );
+    assert!(
+        !selftest::pool_pair_ok(0, &c1),
+        "a C1 statement in the MDS slot"
+    );
 }
 
 /// each invalid source statement is its valid one with only the last byte changed, and still decodes (canonical)
@@ -521,7 +569,9 @@ fn pool_selftest_binds_ids() {
         return;
     }
     let j = std::fs::read_to_string(pool_dir().join("selftest.json")).unwrap();
-    let r = selftest::pool_report().expect("the pool self-test computes");
+    let r = selftest::pool_report()
+        .expect("no node fault")
+        .expect("the pool self-test computes");
     let hand = [&r.pool_kat[..], &MDS, &P2, &[1, 0, 1, 0]].concat();
     assert_eq!(pool_hex(&hand), pool_field(&j, "preimage"));
     assert_eq!(

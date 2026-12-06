@@ -39,8 +39,12 @@ unsafe impl GlobalAlloc for Cap {
 #[global_allocator]
 static A: Cap = Cap;
 
+/// one armed test at a time (the limit is global)
+static SERIAL: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
 #[test]
 fn pool_verifier_out_of_memory_is_a_fault() {
+    let _one = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
     // the builder's largest allocation, every variant and matrix, within the precheck
     let p = Params::proven();
     for (n, f) in OP_TAGS {
@@ -105,4 +109,23 @@ fn pool_verifier_out_of_memory_is_a_fault() {
             "{n:?} {m:?}"
         );
     }
+}
+
+/// L0 review group 6 (Codex R-9): op 13's digest under a verifier fault is `Err(NodeFault)`, never a panic, and only a
+/// success is cached: the same call unarmed then answers the digest
+#[test]
+fn pool_digest_fault_not_cached() {
+    let _one = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
+    if !pqz_stmt::pool::HAS_POOL {
+        return;
+    }
+    LIMIT.store(50_000, SeqCst);
+    let r = std::panic::catch_unwind(pqz_ffi::selftest::pool_digest);
+    LIMIT.store(usize::MAX, SeqCst);
+    assert_eq!(r.ok(), Some(Err(NodeFault)), "a fault, not a panic");
+    let d = pqz_ffi::selftest::pool_digest().expect("the retry computes");
+    let want = pqz_ffi::selftest::pool_report()
+        .expect("no fault")
+        .expect("a pool");
+    assert_eq!(d, want.digest);
 }
