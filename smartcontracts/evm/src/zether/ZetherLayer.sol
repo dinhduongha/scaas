@@ -13,6 +13,7 @@ import {ITransferDisclosure} from "./ITransferDisclosure.sol";
 import {ZetherTypes} from "./ZetherTypes.sol";
 import {ZetherLib} from "./ZetherLib.sol";
 import {ZetherPoolLib} from "./pool/ZetherPoolLib.sol";
+import {ZetherPoolTypes} from "./pool/ZetherPoolTypes.sol";
 import {SSTORE2} from "../common/SSTORE2.sol";
 import {UAKinds} from "../ua/UAKinds.sol";
 import {IUARegistry} from "../ua/IUARegistry.sol";
@@ -111,6 +112,18 @@ abstract contract ZetherLayer is MetaTokenBase {
 
     function _poolIdBody() internal view returns (uint256) {
         return ZetherPoolLib.poolId();
+    }
+
+    function _poolDeliveriesBody(uint32 from, uint32 n)
+        internal
+        view
+        returns (ZetherPoolTypes.ZetherPoolDeliveryRecord[] memory)
+    {
+        return ZetherPoolLib.poolDeliveries(from, n);
+    }
+
+    function _poolDeliveryCountBody() internal view returns (uint64) {
+        return ZetherPoolLib.poolDeliveryCount();
     }
 
     function _maxDecryptableShieldedBody() internal view returns (uint256) {

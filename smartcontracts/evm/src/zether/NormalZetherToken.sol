@@ -20,6 +20,7 @@ import "./IZetherToken.sol";
 import "./IZetherVerifier.sol";
 import "./NormalZetherTokenCore.sol";
 import "./ZetherTypes.sol";
+import "./pool/ZetherPoolTypes.sol";
 
 /// @notice The events and errors of `NormalZetherToken` before the split (d142b57c) that its core does not declare: the face's ABI lists them
 ///         as before (metatx-split R4: a client decodes an error a library or a module raises), declarations only, no code.
@@ -149,6 +150,7 @@ interface INormalZetherTokenAbi {
     error ConfigFieldForOtherKind(uint8 field);
     error DecoyFeeOutOfRange(uint256 decoyFee, uint256 minDecoyFee);
     error DelegableRefused(uint8 bit);
+    error DeliveryMalformed();
     error DepositProofSystemNotBuilt();
     error DexNotContract(address dex);
     error DuplicateRecipient(ZetherTypes.UA recipient);
@@ -796,6 +798,18 @@ contract NormalZetherToken is NormalZetherTokenCore, INormalZetherTokenAbi {
     }
 
     function poolConfig() external view returns (IFactoryToken.ZetherPoolConfig memory _p0) {
+        _forwardView(_MO);
+    }
+
+    function poolDeliveries(uint32, uint32)
+        external
+        view
+        returns (ZetherPoolTypes.ZetherPoolDeliveryRecord[] memory _p0)
+    {
+        _forwardView(_MO);
+    }
+
+    function poolDeliveryCount() external view returns (uint64 _p0) {
         _forwardView(_MO);
     }
 

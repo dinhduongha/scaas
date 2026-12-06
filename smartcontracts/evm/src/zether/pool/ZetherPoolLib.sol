@@ -2,8 +2,10 @@
 pragma solidity ^0.8.24;
 
 import {HashToCurve} from "../../common/HashToCurve.sol";
+import {SSTORE2} from "../../common/SSTORE2.sol";
 import {ChainEnvCode} from "../../factory/ChainEnvCode.sol";
 import {IFactoryToken, ENV_ZETHER_POOL, pqzPoolFirstSet, zetherPoolFirstSet} from "../../factory/IFactoryToken.sol";
+import {IOpenFactory} from "../../factory/IOpenFactory.sol";
 import {TokenStore} from "../../metatx/TokenStore.sol";
 import {IUARegistry} from "../../ua/IUARegistry.sol";
 import {IZetherToken} from "../IZetherToken.sol";
@@ -62,6 +64,12 @@ library ZetherPoolLib {
     uint8 internal constant CHAIN_DERIVED = 1; // ZAP-44: 0 ALL, 1 CHAIN_DERIVED, 2 NAMED_ASP
     uint8 internal constant NAMED_ASP = 2;
     uint256 internal constant MAX_DENOMINATIONS = 8; // ZAP-2
+    // ZAP-55: a populated delivery's scheme and lengths
+    uint8 internal constant KEM_SCHEME_MLKEM = 1;
+    uint256 internal constant KEM_CT_LEN = 1600;
+    uint256 internal constant SEALED_NOTE_LEN = 93;
+    uint256 internal constant CREATOR_MEMO_LEN = 49;
+    uint256 internal constant MAX_PAGE = 100; // ZAP-66, `OpenFactory.MAX_PAGE`
 
     /// ZAP-1, ZAP-2, ZAP-3: the pool field of `c` checked, resolved once and stored; `kind` the token's. The other design's
     /// field must be empty (`ConfigFieldForOtherKind(4)`), `mode > 2` is `PoolConfigInvalid(1)`. `OFF`, and `DEFAULT` with
@@ -134,6 +142,67 @@ library ZetherPoolLib {
     /// ZAP-6: the pool constant, 0 when the pool is off.
     function poolId() public view returns (uint256) {
         return ZetherPoolStore.$().poolId;
+    }
+
+    /// ZAP-11: the delivery records `from` .. `from + n` with their leaves, each decoded from its SSTORE2 data
+    /// (`kemScheme ‖ kemCt ‖ sealedNote ‖ creatorMemo`, the memo the rest); a page past the end is short or empty.
+    function poolDeliveries(uint32 from, uint32 n)
+        public
+        view
+        returns (ZetherPoolTypes.ZetherPoolDeliveryRecord[] memory r)
+    {
+        if (n > MAX_PAGE) revert IOpenFactory.PageTooLarge(n);
+        ZetherPoolStore.Layout storage l = ZetherPoolStore.$();
+        uint256 count = l.deliveryCount;
+        uint256 m = from >= count ? 0 : count - from < n ? count - from : n;
+        r = new ZetherPoolTypes.ZetherPoolDeliveryRecord[](m);
+        for (uint256 i; i < m; ++i) {
+            ZetherPoolStore.Delivery storage s = l.deliveries[from + i];
+            r[i].leafIndex = s.leafIndex;
+            uint256 len = s.pointer.code.length - 1;
+            ZetherPoolTypes.ZetherPoolDelivery memory d = r[i].delivery;
+            d.kemScheme = uint8(SSTORE2.read(s.pointer, 0, 1)[0]);
+            d.kemCt = SSTORE2.read(s.pointer, 1, KEM_CT_LEN);
+            d.sealedNote = SSTORE2.read(s.pointer, 1 + KEM_CT_LEN, SEALED_NOTE_LEN);
+            d.creatorMemo =
+                SSTORE2.read(s.pointer, 1 + KEM_CT_LEN + SEALED_NOTE_LEN, len - 1 - KEM_CT_LEN - SEALED_NOTE_LEN);
+        }
+    }
+
+    /// ZAP-66: the number of delivery records.
+    function poolDeliveryCount() public view returns (uint64) {
+        return ZetherPoolStore.$().deliveryCount;
+    }
+
+    /// ZAP-55: the one empty form, `kemScheme` 0 with every field empty.
+    function _deliveryEmpty(ZetherPoolTypes.ZetherPoolDelivery calldata d) internal pure returns (bool) {
+        return d.kemScheme == 0 && d.kemCt.length == 0 && d.sealedNote.length == 0 && d.creatorMemo.length == 0;
+    }
+
+    /// ZAP-55: `bytes32(0)` for the one empty form, else `keccak256(abi.encode(d))`.
+    function _deliveryHash(ZetherPoolTypes.ZetherPoolDelivery calldata d) internal pure returns (bytes32) {
+        if (_deliveryEmpty(d)) return bytes32(0);
+        return keccak256(abi.encode(d));
+    }
+
+    /// ZAP-55: the empty form, or `kemScheme` 1 with `kemCt` 1,600 B, `sealedNote` 93 B and `creatorMemo` 49 B under
+    /// `CREATOR` (`creator`), none under `LINEAGE`; anything else `DeliveryMalformed`. Lengths only: the contract never
+    /// opens a delivery, and no field names the recipient.
+    function _checkDelivery(ZetherPoolTypes.ZetherPoolDelivery calldata d, bool creator) internal pure {
+        if (_deliveryEmpty(d)) return;
+        if (
+            d.kemScheme != KEM_SCHEME_MLKEM || d.kemCt.length != KEM_CT_LEN || d.sealedNote.length != SEALED_NOTE_LEN
+                || d.creatorMemo.length != (creator ? CREATOR_MEMO_LEN : 0)
+        ) revert IZetherPool.DeliveryMalformed();
+    }
+
+    /// ZAP-11: a checked delivery for leaf `leafIndex` stored by SSTORE2 under the next index; the empty form stores no
+    /// record (self-deposits and own change notes need none, ZAP-53).
+    function _storeDelivery(uint32 leafIndex, ZetherPoolTypes.ZetherPoolDelivery calldata d) internal {
+        if (_deliveryEmpty(d)) return;
+        ZetherPoolStore.Layout storage l = ZetherPoolStore.$();
+        address ptr = SSTORE2.write(abi.encodePacked(d.kemScheme, d.kemCt, d.sealedNote, d.creatorMemo));
+        l.deliveries[l.deliveryCount++] = ZetherPoolStore.Delivery(leafIndex, ptr);
     }
 
     /// ZAP-2's `CUSTOM` refusals, in its order, each `PoolConfigInvalid(<field>)`.

@@ -42,6 +42,7 @@ SETUP = (
 CEC = "smartcontracts/evm/src/factory/ChainEnvCode.sol"
 T13 = "test/zether/pool/PoolEnvCap.t.sol"
 T14 = "test/zether/pool/PoolCreate.t.sol"
+T15 = "test/zether/pool/PoolDelivery.t.sol"
 TGRP = "test/modules/Groups.t.sol"
 TMOD = "test/modules/Modules.t.sol"
 CAT = "smartcontracts/evm/test/helpers/Catalogue.sol"
@@ -437,6 +438,11 @@ TASKS = {
         # `poolOn`'s row in group Z on kind 2, the files as gen_faces.py writes them: the entry in `NormalZetherTokenZ`, the forwarder to `_MZ`
         ("grp-pool-row-in-z", [(NZM, ON, ""), (NZM, ZC, ZC + ON), (NZ, "returns (bool _p0) {\n        _forwardView(_MO);", "returns (bool _p0) {\n        _forwardView(_MZ);")], forge(TGRP, "test_g_poolEntriesRunInO"), "test_g_poolEntriesRunInO"),
         ("o-entry-not-delegated-only", [(NZM, "function poolOn() external view onlyDelegated returns", "function poolOn() external view returns")], forge(TMOD, "test_m_directCallRefused"), "test_m_directCallRefused"),
+    ],
+    "15": [
+        ("del-empty-with-field-ok", [(PLIB, "        return d.kemScheme == 0 && d.kemCt.length == 0 && d.sealedNote.length == 0 && d.creatorMemo.length == 0;", "        return d.kemScheme == 0;")], forge(T15, "test_malformedForms"), "test_malformedForms"),
+        ("del-length-unchecked", [(PLIB, "d.kemScheme != KEM_SCHEME_MLKEM || d.kemCt.length != KEM_CT_LEN || d.sealedNote.length != SEALED_NOTE_LEN", "d.kemScheme != KEM_SCHEME_MLKEM || d.kemCt.length != KEM_CT_LEN")], forge(T15, "test_malformedForms"), "test_malformedForms"),
+        ("del-hash-of-empty-nonzero", [(PLIB, "        if (_deliveryEmpty(d)) return bytes32(0);\n        return keccak256(abi.encode(d));", "        return keccak256(abi.encode(d));")], forge(T15, "test_emptyFormHashIsZero"), "test_emptyFormHashIsZero"),
     ],
 }
 

@@ -7303,6 +7303,48 @@
     "group": "O"
    },
    {
+    "sel": "d1ffd425",
+    "sig": "poolDeliveries(uint32,uint32)",
+    "name": "poolDeliveries",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "uint32 from",
+     "uint32 n"
+    ],
+    "names": [
+     "from",
+     "n"
+    ],
+    "returns": "ZetherPoolTypes.ZetherPoolDeliveryRecord[] memory _p0",
+    "ifaces": [
+     "IZetherPool"
+    ],
+    "vis": "external",
+    "domain": "zether-pool",
+    "group": "O"
+   },
+   {
+    "sel": "7f98440f",
+    "sig": "poolDeliveryCount()",
+    "name": "poolDeliveryCount",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "uint64 _p0",
+    "ifaces": [
+     "IZetherPool"
+    ],
+    "vis": "external",
+    "domain": "zether-pool",
+    "group": "O"
+   },
+   {
     "sel": "3e0dc34e",
     "sig": "poolId()",
     "name": "poolId",
@@ -10825,6 +10867,48 @@
     "params": [],
     "names": [],
     "returns": "IFactoryToken.ZetherPoolConfig memory _p0",
+    "ifaces": [
+     "IZetherPool"
+    ],
+    "vis": "external",
+    "domain": "zether-pool",
+    "group": "O"
+   },
+   {
+    "sel": "d1ffd425",
+    "sig": "poolDeliveries(uint32,uint32)",
+    "name": "poolDeliveries",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "uint32 from",
+     "uint32 n"
+    ],
+    "names": [
+     "from",
+     "n"
+    ],
+    "returns": "ZetherPoolTypes.ZetherPoolDeliveryRecord[] memory _p0",
+    "ifaces": [
+     "IZetherPool"
+    ],
+    "vis": "external",
+    "domain": "zether-pool",
+    "group": "O"
+   },
+   {
+    "sel": "7f98440f",
+    "sig": "poolDeliveryCount()",
+    "name": "poolDeliveryCount",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "uint64 _p0",
     "ifaces": [
      "IZetherPool"
     ],
@@ -28611,6 +28695,48 @@
     "group": "O"
    },
    {
+    "sel": "d1ffd425",
+    "sig": "poolDeliveries(uint32,uint32)",
+    "name": "poolDeliveries",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "uint32 from",
+     "uint32 n"
+    ],
+    "names": [
+     "from",
+     "n"
+    ],
+    "returns": "ZetherPoolTypes.ZetherPoolDeliveryRecord[] memory _p0",
+    "ifaces": [
+     "IZetherPool"
+    ],
+    "vis": "external",
+    "domain": "zether-pool",
+    "group": "O"
+   },
+   {
+    "sel": "7f98440f",
+    "sig": "poolDeliveryCount()",
+    "name": "poolDeliveryCount",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "uint64 _p0",
+    "ifaces": [
+     "IZetherPool"
+    ],
+    "vis": "external",
+    "domain": "zether-pool",
+    "group": "O"
+   },
+   {
     "sel": "3e0dc34e",
     "sig": "poolId()",
     "name": "poolId",
@@ -32700,6 +32826,48 @@
     "params": [],
     "names": [],
     "returns": "IFactoryToken.ZetherPoolConfig memory _p0",
+    "ifaces": [
+     "IZetherPool"
+    ],
+    "vis": "external",
+    "domain": "zether-pool",
+    "group": "O"
+   },
+   {
+    "sel": "d1ffd425",
+    "sig": "poolDeliveries(uint32,uint32)",
+    "name": "poolDeliveries",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [
+     "uint32 from",
+     "uint32 n"
+    ],
+    "names": [
+     "from",
+     "n"
+    ],
+    "returns": "ZetherPoolTypes.ZetherPoolDeliveryRecord[] memory _p0",
+    "ifaces": [
+     "IZetherPool"
+    ],
+    "vis": "external",
+    "domain": "zether-pool",
+    "group": "O"
+   },
+   {
+    "sel": "7f98440f",
+    "sig": "poolDeliveryCount()",
+    "name": "poolDeliveryCount",
+    "decl": "ZetherLayer",
+    "kept": false,
+    "mut": "view",
+    "guard": "",
+    "params": [],
+    "names": [],
+    "returns": "uint64 _p0",
     "ifaces": [
      "IZetherPool"
     ],
@@ -43310,6 +43478,7 @@
   "IZetherVerifier": "src/zether/IZetherVerifier.sol",
   "MetaTxLib": "src/common/MetaTxLib.sol",
   "RollOverMode": "src/zether/ZetherTypes.sol",
-  "UA": "src/zether/ZetherTypes.sol"
+  "UA": "src/zether/ZetherTypes.sol",
+  "ZetherPoolTypes": "src/zether/pool/ZetherPoolTypes.sol"
  }
 }

@@ -34,6 +34,16 @@ ROWS = [
     row("9695e195", "poolConfig", "view", "", [], "IFactoryToken.ZetherPoolConfig memory _p0"),
     row("728ab1b4", "poolSink", "view", "", [], "IZetherToken.G1 memory _p0"),
     row("3e0dc34e", "poolId", "view", "", [], "uint256 _p0"),
+    # Task 15: the delivery records (ZAP-11)
+    row(
+        "d1ffd425",
+        "poolDeliveries",
+        "view",
+        "",
+        ["uint32 from", "uint32 n"],
+        "ZetherPoolTypes.ZetherPoolDeliveryRecord[] memory _p0",
+    ),
+    row("7f98440f", "poolDeliveryCount", "view", "", [], "uint64 _p0"),
 ]
 # The kinds 10 / 11 only rows (ZAP-25: `poolExclude`, `poolAssocRoots`) go here, by their tasks.
 REG_ONLY = []
@@ -46,8 +56,9 @@ def er(name, *inputs):
     return {"inputs": list(inputs), "name": name, "type": "error"}
 
 
-# what `ZetherPoolLib.init` raises (Task 14) and the entries' common check
+# what `ZetherPoolLib.init` raises (Task 14), the entries' common check, the delivery check (Task 15)
 ERRORS = [
+    er("DeliveryMalformed"),
     er("DepositProofSystemNotBuilt"),
     er("PoolDisabled"),
     er("PoolKeyDigest", U8("circuitId")),
@@ -61,6 +72,8 @@ def put(rows, item, key):
 
 
 E = json.load(open("script/modules/entries.json"))
+E["imports"]["ZetherPoolTypes"] = "src/zether/pool/ZetherPoolTypes.sol"  # Task 15: the delivery record type
+E["imports"] = dict(sorted(E["imports"].items()))
 for k in ZETHER:
     for r in ROWS + (REG_ONLY if "Regulated" in k else []):
         put(E["kinds"][k], dict(r), "name")

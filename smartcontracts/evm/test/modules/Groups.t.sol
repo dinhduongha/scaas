@@ -100,7 +100,7 @@ contract GroupsTest is Test {
     /// O on 2, 3, 10, 11 (CTR-TOK-30's Change of 2026-12-06, zether-pool L2 controller call 10): the Zether pool's entries
     /// and views, the same on the four kinds; each entry task appends its rows (`poolExclude` and `poolAssocRoots` in
     /// `oRegNames`, kinds 10 and 11 only). Task 14: the four views of the resolution.
-    string[4] internal oNames = ["poolOn", "poolConfig", "poolSink", "poolId"];
+    string[6] internal oNames = ["poolOn", "poolConfig", "poolSink", "poolId", "poolDeliveries", "poolDeliveryCount"];
     string[] internal oRegNames;
 
     function create(bytes memory init) external returns (address a) {
@@ -239,16 +239,22 @@ contract GroupsTest is Test {
             }
             string[] memory names = kindModuleNames(k);
             assertEq(o, names.length - 1, string.concat(faces[k], ": O, last in modules()"));
-            string[] memory os = _entries(names[o]);
-            uint256 reg = k >= 8 ? oRegNames.length : 0;
-            assertEq(os.length, oNames.length + reg, string.concat(faces[k], "O: the pool's rows and no other"));
-            for (uint256 i; i < oNames.length + reg; ++i) {
-                string memory e = i < oNames.length ? oNames[i] : oRegNames[i - oNames.length];
-                assertTrue(_has(os, e), string.concat(faces[k], "O: ", e));
-                for (uint256 m; m < o; ++m) {
-                    assertFalse(_has(_entries(names[m]), e), string.concat(names[m], ": ", e));
-                }
+            this.poolRowsIn(names[o], k >= 8, true);
+            for (uint256 m; m < o; ++m) {
+                this.poolRowsIn(names[m], k >= 8, false);
             }
+        }
+    }
+
+    /// @dev `test_g_poolEntriesRunInO`'s check of one module `artifact`, its artifact read once, in a frame of its own
+    ///      (memory freed per module): with `isO`, exactly the pool's rows (`oRegNames` too on a regulated kind); else none.
+    function poolRowsIn(string memory artifact, bool regulated, bool isO) external view {
+        string[] memory es = _entries(artifact);
+        uint256 reg = regulated ? oRegNames.length : 0;
+        if (isO) assertEq(es.length, oNames.length + reg, string.concat(artifact, ": the pool's rows and no other"));
+        for (uint256 i; i < oNames.length + reg; ++i) {
+            string memory e = i < oNames.length ? oNames[i] : oRegNames[i - oNames.length];
+            assertEq(_has(es, e), isO, string.concat(artifact, ": ", e));
         }
     }
 

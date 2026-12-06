@@ -18,6 +18,22 @@ library ZetherPoolTypes {
     uint8 internal constant SOURCE_HIDDEN = 1;
     uint8 internal constant SOURCE_PUBLIC = 2;
 
+    /// ZAP-55: a payment delivery. Populated: `kemScheme` 1 (ML-KEM-1024), `kemCt` 1,600 B, `sealedNote` 93 B,
+    /// `creatorMemo` 49 B under `CREATOR` and empty under `LINEAGE`; the one empty form is `kemScheme` 0 with every field
+    /// empty. `sealedNote`, not `sealed` (a Solidity reserved word; ARCH-POS-31's Change of 2026-12-06).
+    struct ZetherPoolDelivery {
+        uint8 kemScheme;
+        bytes kemCt;
+        bytes sealedNote;
+        bytes creatorMemo;
+    }
+
+    /// ZAP-11, ZAP-66: a delivery record as `poolDeliveries` returns it: the leaf it delivers and the delivery.
+    struct ZetherPoolDeliveryRecord {
+        uint32 leafIndex;
+        ZetherPoolDelivery delivery;
+    }
+
     /// ZAP-67: the opening PoK of a commit-and-prove commitment, 224 B.
     struct ZetherPoolOpeningPok {
         IZetherToken.G1 a;

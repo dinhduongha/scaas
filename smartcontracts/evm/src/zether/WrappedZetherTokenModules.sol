@@ -22,6 +22,7 @@ import "./IZetherToken.sol";
 import "./IZetherVerifier.sol";
 import "./WrappedZetherTokenCore.sol";
 import "./ZetherTypes.sol";
+import "./pool/ZetherPoolTypes.sol";
 
 /// @title WrappedZetherTokenP: the body module P of WrappedZetherToken (the signed pipeline, named transfers and pay; T66b, spec 2026-11-09-t66b-library-organisation.md §4.2):
 ///        reached only by DELEGATECALL from the token's stubs (M2), no guard of its own (the stub's `_forward` holds it, M3),
@@ -1191,6 +1192,19 @@ contract WrappedZetherTokenO is WrappedZetherTokenCore {
 
     function poolConfig() external view onlyDelegated returns (IFactoryToken.ZetherPoolConfig memory _p0) {
         return _poolConfigBody();
+    }
+
+    function poolDeliveries(uint32 from, uint32 n)
+        external
+        view
+        onlyDelegated
+        returns (ZetherPoolTypes.ZetherPoolDeliveryRecord[] memory _p0)
+    {
+        return _poolDeliveriesBody(from, n);
+    }
+
+    function poolDeliveryCount() external view onlyDelegated returns (uint64 _p0) {
+        return _poolDeliveryCountBody();
     }
 
     function poolId() external view onlyDelegated returns (uint256 _p0) {

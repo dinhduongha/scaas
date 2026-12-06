@@ -10989,6 +10989,11 @@
     },
     {
      "inputs": [],
+     "name": "DeliveryMalformed",
+     "type": "error"
+    },
+    {
+     "inputs": [],
      "name": "DepositProofSystemNotBuilt",
      "type": "error"
     },
@@ -14064,6 +14069,11 @@
       }
      ],
      "name": "DelegableRefused",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "DeliveryMalformed",
      "type": "error"
     },
     {
@@ -30045,6 +30055,11 @@
     },
     {
      "inputs": [],
+     "name": "DeliveryMalformed",
+     "type": "error"
+    },
+    {
+     "inputs": [],
      "name": "DepositProofSystemNotBuilt",
      "type": "error"
     },
@@ -33792,6 +33807,11 @@
       }
      ],
      "name": "DelegableRefused",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "DeliveryMalformed",
      "type": "error"
     },
     {
