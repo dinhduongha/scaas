@@ -359,6 +359,8 @@ the owner as the measurement (answer 1 of the PQZ plan, 2026-12-06).
   uint256[32] memory next); function rootOf(uint256 leaf, uint256 index, uint256[32] calldata siblings) external pure
   returns (uint256); }` and the tag constants (`NODE`, `LEAF`, `PAIR`, `ASSOC`, the rest by L0's numbering); the empty
   subtrees `z_0 … z_32` as code constants (ZAP-7).
+  **As built (T4, 7538bfa21):** `rootOf` returns `(uint256 root, uint256[32] memory nodes)`, `nodes[ℓ]` the path's node
+  at level `ℓ` (`nodes[0]` the leaf): ZAP-25's frontier rewrite (Task 4's `_assocZero`) needs them.
 
 - [ ] **Step 1: Write the failing tests:** `test_hash2EqualsVectors` (every `hash2.json` row, every tag);
   `test_permutationKat` (`poseidon.json`'s KAT); `test_zerosEqualVector` (`z_i` and the empty root from L0's
