@@ -61,7 +61,17 @@ test("a full check refuses a missing set or stage", () => {
   try {
     const set = "n2304-kmax4096";
     mkdirSync(join(t, set));
-    for (const f of ["hash-mds.json", "hash-p2.json", "derive.json", "notes.json", "typed.json"])
+    mkdirSync(join(t, set, "proofs"));
+    for (const f of [
+      "hash-mds.json",
+      "hash-p2.json",
+      "derive.json",
+      "notes.json",
+      "typed.json",
+      "stmts.json",
+      "auth.json",
+      "proofs/RAGEQUIT-PUB-A0C0L0U0-mds.bin.json",
+    ])
       copyFileSync(join(DIR, set, f), join(t, set, f));
     const ok = run("--check", "--set", set, "--dir", t);
     assert.equal(ok.status, 0, "the positive control: every stage of the set " + ok.stdout);

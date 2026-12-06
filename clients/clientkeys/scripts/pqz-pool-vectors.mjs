@@ -5,7 +5,8 @@
 // its first and last four coefficients), labels for depositNo 0, 1 and 2^32 - 1 under both matrices. `--check`
 // recomputes every hash row (src/pqz-pool.js checkHashRows) and every written file byte for byte; an input whose sha256
 // differs from the file's "inputs" is STALE_INPUT <file>. Field words are decimal strings. UNAUDITED.
-//   node scripts/pqz-pool-vectors.mjs derive | typed | --check [derive] [--set <set>] [--dir <vectors/pqz-pool>]
+//   node scripts/pqz-pool-vectors.mjs derive | typed | auth | --check [derive] [--set <set>] [--dir <vectors/pqz-pool>]
+// (auth after pqz-core's stage proofs: PqzPoolRagequitAuth hashes a stored proof)
 import { readFileSync, writeFileSync, readdirSync, existsSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
@@ -310,7 +311,6 @@ function signed(fx) {
     fee: 5,
     feeRecipient: hex(fill(20, 0xcd)),
   });
-  const rq = entry(of("RAGEQUIT-PUB", "A0C0L0U0"), fx)[1];
   const rows = [
     ["UAPqzPoolDepositHidden", twin(0)],
     ["UAPqzPoolDepositHidden", twin(3)],
@@ -330,7 +330,6 @@ function signed(fx) {
         validUntilBlock: T.validUntilBlock,
       },
     ],
-    ["PqzPoolRagequitAuth", { op: rq, proofHash: hex(fill(32, 0x99)) }],
     [
       "PqzPoolAspRoot",
       {
@@ -380,6 +379,33 @@ function typed(set) {
   });
 }
 
+/// stage auth (PQP-119's order: a row that hashes a proof is made after it; L0 review V-4): PqzPoolRagequitAuth over
+/// typed.json's pre-proof RAGEQUIT-PUB A0C0L0U0 op (mds) and keccak256 of its stored proof, in the domain of the
+/// statement's own chainId word
+const AUTH_PROOF = "proofs/RAGEQUIT-PUB-A0C0L0U0-mds.bin.json";
+function auth(set) {
+  const files = ["typed.json", "stmts.json", AUTH_PROOF];
+  const rd = (f) => JSON.parse(readFileSync(`${DIR}/${set}/${f}`, "utf8"));
+  const key = (x) => x.relation === "RAGEQUIT-PUB" && x.flags === "A0C0L0U0" && x.matrix === "mds";
+  const s = rd("stmts.json").rows.find(key);
+  if (s.proofFile !== AUTH_PROOF) throw new Error(`${set}: stmts.json's RAGEQUIT-PUB proof is not ${AUTH_PROOF}`);
+  const pf = Uint8Array.from(Buffer.from(rd(AUTH_PROOF).proof.slice(2), "hex"));
+  const domain = {
+    contract: T.token,
+    chainId: BigInt("0x" + s.stmt.slice(2 + 128, 2 + 192)).toString(),
+    chainUid: T.chainUid,
+  };
+  const value = { op: rd("typed.json").ctx.find(key).value, proofHash: hex(keccak_256(pf)) };
+  const struct = "PqzPoolRagequitAuth";
+  return dump({
+    generator: "clients/clientkeys/scripts/pqz-pool-vectors.mjs auth",
+    status: "UNAUDITED; fixed test values",
+    inputs: Object.fromEntries(files.map((f) => [f, sha(`${DIR}/${set}/${f}`)])),
+    set,
+    signed: [{ struct, domain, value, ...poolTypedDigest(struct, domain, value) }],
+  });
+}
+
 /// the `STALE_INPUT` problems of one written file (its "inputs" against the files beside it)
 function stale(set, out) {
   const inputs = JSON.parse(readFileSync(out, "utf8")).inputs ?? {};
@@ -420,6 +446,14 @@ function check(deriveOnly) {
     const st = stale(set, tj);
     bad.push(...st);
     if (!st.length && readFileSync(tj, "utf8") !== typed(set)) bad.push(`${set}/typed.json differs`);
+    const aj = `${DIR}/${set}/auth.json`;
+    if (!existsSync(aj)) {
+      bad.push(`missing ${set}/auth.json`);
+      continue;
+    }
+    const sa = stale(set, aj);
+    bad.push(...sa);
+    if (!sa.length && readFileSync(aj, "utf8") !== auth(set)) bad.push(`${set}/auth.json differs`);
   }
   return bad;
 }
@@ -434,6 +468,11 @@ if (args[0] === "derive") {
     writeFileSync(`${DIR}/${set}/typed.json`, typed(set));
     console.log(`wrote ${set}/typed.json`);
   }
+} else if (args[0] === "auth") {
+  for (const set of sets().filter((s) => existsSync(`${DIR}/${s}/stmts.json`))) {
+    writeFileSync(`${DIR}/${set}/auth.json`, auth(set));
+    console.log(`wrote ${set}/auth.json`);
+  }
 } else if (args[0] === "--check") {
   const deriveOnly = args[1] === "derive";
   const bad = check(deriveOnly);
@@ -442,9 +481,9 @@ if (args[0] === "derive") {
     process.exit(1);
   }
   console.log(
-    `pqz-pool-vectors --check: ${expected().join(", ")}: every hash row recomputed, derive.json${deriveOnly ? "" : " and typed.json"} byte-identical`,
+    `pqz-pool-vectors --check: ${expected().join(", ")}: every hash row recomputed, derive.json${deriveOnly ? "" : ", typed.json and auth.json"} byte-identical`,
   );
 } else {
-  console.error("usage: pqz-pool-vectors.mjs derive | typed | --check [derive] [--set <set>] [--dir <dir>]");
+  console.error("usage: pqz-pool-vectors.mjs derive | typed | auth | --check [derive] [--set <set>] [--dir <dir>]");
   process.exit(2);
 }

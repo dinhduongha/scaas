@@ -122,7 +122,17 @@ test("typed rows reproduce and refuse stale notes", () => {
   try {
     const set = "n2304-kmax4096";
     mkdirSync(join(t, set));
-    for (const f of ["hash-mds.json", "hash-p2.json", "derive.json", "notes.json", "typed.json"])
+    mkdirSync(join(t, set, "proofs"));
+    for (const f of [
+      "hash-mds.json",
+      "hash-p2.json",
+      "derive.json",
+      "notes.json",
+      "typed.json",
+      "stmts.json",
+      "auth.json",
+      "proofs/RAGEQUIT-PUB-A0C0L0U0-mds.bin.json",
+    ])
       copyFileSync(join(DIR, set, f), join(t, set, f));
     const ctl = run("--check", "--set", set, "--dir", t);
     assert.equal(ctl.status, 0, "the positive control: an unchanged copy passes " + ctl.stdout);
@@ -139,10 +149,10 @@ test("typed rows reproduce and refuse stale notes", () => {
 test("signed digest zeroes unbound relayer and fee recipient", () => {
   const set = "n2304-kmax4096";
   const rows = JSON.parse(readFileSync(join(DIR, set, "typed.json"), "utf8")).signed;
+  // PqzPoolRagequitAuth hashes the proof: auth.json's, after the proofs stage (L0 review V-4)
   assert.deepEqual([...new Set(rows.map((r) => r.struct))].sort(), [
     "PqzPoolAspRoot",
     "PqzPoolPublicDeposit",
-    "PqzPoolRagequitAuth",
     "UAPqzPoolDepositHidden",
   ]);
   const [m0, m3] = rows.filter((r) => r.struct === "UAPqzPoolDepositHidden");
@@ -155,4 +165,23 @@ test("signed digest zeroes unbound relayer and fee recipient", () => {
   const other = { ...m3.value, relayer: "0x" + "ef".repeat(20) };
   assert.notEqual(P.poolTypedDigest(m3.struct, m3.domain, other).digest, m3.digest, "mode 3: the relayer bound");
   for (const r of rows) assert.equal(P.poolTypedDigest(r.struct, r.domain, r.value).digest, r.digest, r.struct);
+});
+
+// L0 review V-4 (PQP-30, PQP-109, PQP-119's generation order): the ragequit authorization is made after the proof it
+// hashes: auth.json signs the stored RAGEQUIT-PUB proof's keccak256 over typed.json's pre-proof op, in the domain of the
+// statement's own chain id
+test("ragequit authorization signs the stored proof in the statement's domain", () => {
+  for (const set of ["n2048-kmax1024", "n2304-kmax4096", "n2560-kmax16384"]) {
+    const rd = (f) => JSON.parse(readFileSync(join(DIR, set, f), "utf8"));
+    const key = (x) => x.relation === "RAGEQUIT-PUB" && x.flags === "A0C0L0U0" && x.matrix === "mds";
+    const [r, ...more] = rd("auth.json").signed;
+    assert.equal(more.length, 0, set);
+    assert.equal(r.struct, "PqzPoolRagequitAuth", set);
+    const s = rd("stmts.json").rows.find(key);
+    const pf = rd(s.proofFile).proof;
+    assert.equal(r.value.proofHash, hex(keccak_256(Uint8Array.from(Buffer.from(pf.slice(2), "hex")))), set);
+    assert.equal(r.domain.chainId, BigInt("0x" + s.stmt.slice(2 + 128, 2 + 192)).toString(), `${set}: chainId`);
+    assert.deepEqual(r.value.op, rd("typed.json").ctx.find(key).value, `${set}: the pre-proof op`);
+    assert.equal(P.poolTypedDigest(r.struct, r.domain, r.value).digest, r.digest, set);
+  }
 });
