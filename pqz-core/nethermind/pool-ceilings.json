@@ -1,6 +1,6 @@
 {
  "generator": "pqz-core/nethermind/pool_ceilings.py",
- "rule": "PQP-53 / L1 plan call 14: ceiling = 2^24 - 1,000,000 - 15,000 - 16 cd - execution where 15,000 + 64 cd <= 2^24 - 1,000,000, else floor-bound = 48 cd - execution; cd = max_proof_len padded to 32 + the spike's statement-independent arguments; execution the spike's (inserts from fix-forge) until L2 pins its own",
+ "rule": "PQP-53 / L1 plan call 14: floor = 15,000 + 64 cd; 7825-margin (floor <= 2^24 - 1,000,000) = 2^24 - 1,000,000 - 15,000 - 16 cd - execution; floor-bound (floor <= 2^24) = 48 cd - execution; over-cap (floor > 2^24): none; cd = max_proof_len padded to 32 + the spike's statement-independent arguments; execution the spike's (inserts from fix-forge) until L2 pins its own",
  "sets": {
   "n2048-kmax1024": {
    "rows": [
@@ -14,7 +14,7 @@
      "maxProofLen": 193362,
      "calldata": 196945,
      "execution": 5537540,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 7073556
     },
     {
@@ -27,7 +27,7 @@
      "maxProofLen": 193362,
      "calldata": 196945,
      "execution": 5537540,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 7073556
     },
     {
@@ -40,7 +40,7 @@
      "maxProofLen": 176664,
      "calldata": 177220,
      "execution": 5537540,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 7389156
     },
     {
@@ -53,7 +53,7 @@
      "maxProofLen": 176664,
      "calldata": 177220,
      "execution": 5537540,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 7389156
     },
     {
@@ -66,7 +66,7 @@
      "maxProofLen": 176664,
      "calldata": 177220,
      "execution": 5537540,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 7389156
     },
     {
@@ -79,7 +79,7 @@
      "maxProofLen": 178842,
      "calldata": 179396,
      "execution": 5537540,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 7354340
     },
     {
@@ -92,7 +92,7 @@
      "maxProofLen": 196266,
      "calldata": 196836,
      "execution": 5537540,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 7075300
     },
     {
@@ -105,7 +105,7 @@
      "maxProofLen": 196266,
      "calldata": 196836,
      "execution": 5537540,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 7075300
     },
     {
@@ -118,7 +118,7 @@
      "maxProofLen": 196266,
      "calldata": 196836,
      "execution": 5537540,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 7075300
     },
     {
@@ -131,7 +131,7 @@
      "maxProofLen": 198444,
      "calldata": 199012,
      "execution": 5537540,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 7040484
     },
     {
@@ -144,7 +144,7 @@
      "maxProofLen": 176664,
      "calldata": 177220,
      "execution": 5537540,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 7389156
     },
     {
@@ -157,7 +157,7 @@
      "maxProofLen": 178842,
      "calldata": 179396,
      "execution": 5537540,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 7354340
     },
     {
@@ -170,7 +170,7 @@
      "maxProofLen": 178842,
      "calldata": 179396,
      "execution": 5537540,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 7354340
     },
     {
@@ -183,7 +183,7 @@
      "maxProofLen": 178842,
      "calldata": 179396,
      "execution": 5537540,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 7354340
     },
     {
@@ -196,7 +196,7 @@
      "maxProofLen": 196266,
      "calldata": 196836,
      "execution": 5537540,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 7075300
     },
     {
@@ -209,7 +209,7 @@
      "maxProofLen": 199170,
      "calldata": 199748,
      "execution": 5537540,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 7028708
     },
     {
@@ -222,7 +222,7 @@
      "maxProofLen": 198444,
      "calldata": 199012,
      "execution": 5537540,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 7040484
     },
     {
@@ -235,7 +235,7 @@
      "maxProofLen": 199170,
      "calldata": 199748,
      "execution": 5537540,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 7028708
     },
     {
@@ -248,7 +248,7 @@
      "maxProofLen": 219498,
      "calldata": 236708,
      "execution": 5537540,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 6437348
     },
     {
@@ -261,7 +261,7 @@
      "maxProofLen": 219498,
      "calldata": 236708,
      "execution": 5537540,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 6437348
     },
     {
@@ -274,7 +274,7 @@
      "maxProofLen": 219498,
      "calldata": 236708,
      "execution": 5537540,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 6437348
     },
     {
@@ -287,7 +287,7 @@
      "maxProofLen": 219498,
      "calldata": 236708,
      "execution": 5537540,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 6437348
     },
     {
@@ -300,7 +300,7 @@
      "maxProofLen": 191184,
      "calldata": 208036,
      "execution": 200000,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 12233640
     },
     {
@@ -313,7 +313,7 @@
      "maxProofLen": 191184,
      "calldata": 208036,
      "execution": 200000,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 12233640
     },
     {
@@ -326,7 +326,7 @@
      "maxProofLen": 152706,
      "calldata": 156369,
      "execution": 100000,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 13160312
     },
     {
@@ -339,7 +339,7 @@
      "maxProofLen": 150528,
      "calldata": 154161,
      "execution": 100000,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 13195640
     },
     {
@@ -352,7 +352,7 @@
      "maxProofLen": 195540,
      "calldata": 215825,
      "execution": 200000,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 12109016
     },
     {
@@ -365,7 +365,7 @@
      "maxProofLen": 195540,
      "calldata": 215825,
      "execution": 200000,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 12109016
     },
     {
@@ -378,7 +378,7 @@
      "maxProofLen": 193362,
      "calldata": 213649,
      "execution": 200000,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 12143832
     },
     {
@@ -391,7 +391,7 @@
      "maxProofLen": 193362,
      "calldata": 213649,
      "execution": 200000,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 12143832
     },
     {
@@ -404,7 +404,7 @@
      "maxProofLen": 191184,
      "calldata": 208036,
      "execution": 200000,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 12233640
     },
     {
@@ -417,7 +417,7 @@
      "maxProofLen": 193362,
      "calldata": 196945,
      "execution": 3980516,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 8630580
     },
     {
@@ -430,7 +430,7 @@
      "maxProofLen": 193362,
      "calldata": 196945,
      "execution": 3980516,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 8630580
     },
     {
@@ -443,7 +443,7 @@
      "maxProofLen": 185376,
      "calldata": 185924,
      "execution": 3980516,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 8806916
     },
     {
@@ -456,7 +456,7 @@
      "maxProofLen": 185376,
      "calldata": 185924,
      "execution": 3980516,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 8806916
     },
     {
@@ -469,7 +469,7 @@
      "maxProofLen": 185376,
      "calldata": 185924,
      "execution": 3980516,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 8806916
     },
     {
@@ -482,7 +482,7 @@
      "maxProofLen": 187554,
      "calldata": 188132,
      "execution": 3980516,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 8771588
     },
     {
@@ -495,7 +495,7 @@
      "maxProofLen": 211512,
      "calldata": 212068,
      "execution": 3980516,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 8388612
     },
     {
@@ -508,7 +508,7 @@
      "maxProofLen": 213690,
      "calldata": 214244,
      "execution": 3980516,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 8353796
     },
     {
@@ -521,7 +521,7 @@
      "maxProofLen": 213690,
      "calldata": 214244,
      "execution": 3980516,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 8353796
     },
     {
@@ -534,7 +534,7 @@
      "maxProofLen": 213690,
      "calldata": 214244,
      "execution": 3980516,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 8353796
     },
     {
@@ -547,7 +547,7 @@
      "maxProofLen": 185376,
      "calldata": 185924,
      "execution": 3980516,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 8806916
     },
     {
@@ -560,7 +560,7 @@
      "maxProofLen": 187554,
      "calldata": 188132,
      "execution": 3980516,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 8771588
     },
     {
@@ -573,7 +573,7 @@
      "maxProofLen": 187554,
      "calldata": 188132,
      "execution": 3980516,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 8771588
     },
     {
@@ -586,7 +586,7 @@
      "maxProofLen": 189732,
      "calldata": 190308,
      "execution": 3980516,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 8736772
     },
     {
@@ -599,7 +599,7 @@
      "maxProofLen": 213690,
      "calldata": 214244,
      "execution": 3980516,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 8353796
     },
     {
@@ -612,7 +612,7 @@
      "maxProofLen": 214416,
      "calldata": 214980,
      "execution": 3980516,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 8342020
     },
     {
@@ -625,7 +625,7 @@
      "maxProofLen": 213690,
      "calldata": 214244,
      "execution": 3980516,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 8353796
     },
     {
@@ -638,7 +638,7 @@
      "maxProofLen": 216594,
      "calldata": 217156,
      "execution": 3980516,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 8307204
     },
     {
@@ -651,7 +651,7 @@
      "maxProofLen": 228210,
      "calldata": 245412,
      "execution": 3980516,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 7855108
     },
     {
@@ -664,7 +664,7 @@
      "maxProofLen": 228210,
      "calldata": 245412,
      "execution": 3980516,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 7855108
     },
     {
@@ -677,7 +677,7 @@
      "maxProofLen": 228210,
      "calldata": 245412,
      "execution": 3980516,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 7855108
     },
     {
@@ -690,7 +690,7 @@
      "maxProofLen": 228210,
      "calldata": 245412,
      "execution": 3980516,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 7855108
     },
     {
@@ -703,7 +703,7 @@
      "maxProofLen": 191184,
      "calldata": 208036,
      "execution": 200000,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 12233640
     },
     {
@@ -716,7 +716,7 @@
      "maxProofLen": 191184,
      "calldata": 208036,
      "execution": 200000,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 12233640
     },
     {
@@ -729,7 +729,7 @@
      "maxProofLen": 152706,
      "calldata": 156369,
      "execution": 100000,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 13160312
     },
     {
@@ -742,7 +742,7 @@
      "maxProofLen": 150528,
      "calldata": 154161,
      "execution": 100000,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 13195640
     },
     {
@@ -755,7 +755,7 @@
      "maxProofLen": 195540,
      "calldata": 215825,
      "execution": 200000,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 12109016
     },
     {
@@ -768,7 +768,7 @@
      "maxProofLen": 195540,
      "calldata": 215825,
      "execution": 200000,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 12109016
     },
     {
@@ -781,7 +781,7 @@
      "maxProofLen": 193362,
      "calldata": 213649,
      "execution": 200000,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 12143832
     },
     {
@@ -794,7 +794,7 @@
      "maxProofLen": 193362,
      "calldata": 213649,
      "execution": 200000,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 12143832
     },
     {
@@ -807,7 +807,7 @@
      "maxProofLen": 191184,
      "calldata": 208036,
      "execution": 200000,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 12233640
     }
    ],
@@ -816,7 +816,7 @@
      "op": 8,
      "id": "0x0c9f5cf33d6b320eddc384146762cea810712e982fd49898466ec306142c5c21",
      "stmtLen": 33328,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 7073556,
      "variant": "NOTE-IN A0C0L0U0 mds"
     },
@@ -824,7 +824,7 @@
      "op": 8,
      "id": "0x3d3bed2645a78752b356404d6f6431eadec5b4e491b4605e52c04669fc08859d",
      "stmtLen": 33328,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 8630580,
      "variant": "NOTE-IN A0C0L0U0 p2"
     },
@@ -832,7 +832,7 @@
      "op": 9,
      "id": "0x0c9f5cf33d6b320eddc384146762cea810712e982fd49898466ec306142c5c21",
      "stmtLen": 448,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 7389156,
      "variant": "WITHDRAW A0C0L0U0 mds"
     },
@@ -840,7 +840,7 @@
      "op": 9,
      "id": "0x0c9f5cf33d6b320eddc384146762cea810712e982fd49898466ec306142c5c21",
      "stmtLen": 480,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 7389156,
      "variant": "WITHDRAW A0C1L0U0 mds"
     },
@@ -848,7 +848,7 @@
      "op": 9,
      "id": "0x0c9f5cf33d6b320eddc384146762cea810712e982fd49898466ec306142c5c21",
      "stmtLen": 512,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 7075300,
      "variant": "WITHDRAW A1C0L0U0 mds"
     },
@@ -856,7 +856,7 @@
      "op": 9,
      "id": "0x0c9f5cf33d6b320eddc384146762cea810712e982fd49898466ec306142c5c21",
      "stmtLen": 520,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 7389156,
      "variant": "WITHDRAW A0C0L1U0 mds"
     },
@@ -864,7 +864,7 @@
      "op": 9,
      "id": "0x0c9f5cf33d6b320eddc384146762cea810712e982fd49898466ec306142c5c21",
      "stmtLen": 544,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 7075300,
      "variant": "WITHDRAW A1C1L0U0 mds"
     },
@@ -872,7 +872,7 @@
      "op": 9,
      "id": "0x0c9f5cf33d6b320eddc384146762cea810712e982fd49898466ec306142c5c21",
      "stmtLen": 552,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 7354340,
      "variant": "WITHDRAW A0C1L1U0 mds"
     },
@@ -880,7 +880,7 @@
      "op": 9,
      "id": "0x0c9f5cf33d6b320eddc384146762cea810712e982fd49898466ec306142c5c21",
      "stmtLen": 576,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 7075300,
      "variant": "WITHDRAW-COMMIT A1C0L0U0 mds"
     },
@@ -888,7 +888,7 @@
      "op": 9,
      "id": "0x0c9f5cf33d6b320eddc384146762cea810712e982fd49898466ec306142c5c21",
      "stmtLen": 584,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 7075300,
      "variant": "WITHDRAW A1C0L1U0 mds"
     },
@@ -896,7 +896,7 @@
      "op": 9,
      "id": "0x0c9f5cf33d6b320eddc384146762cea810712e982fd49898466ec306142c5c21",
      "stmtLen": 608,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 7040484,
      "variant": "WITHDRAW-COMMIT A1C1L0U0 mds"
     },
@@ -904,7 +904,7 @@
      "op": 9,
      "id": "0x0c9f5cf33d6b320eddc384146762cea810712e982fd49898466ec306142c5c21",
      "stmtLen": 616,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 7040484,
      "variant": "WITHDRAW A1C1L1U0 mds"
     },
@@ -912,7 +912,7 @@
      "op": 9,
      "id": "0x0c9f5cf33d6b320eddc384146762cea810712e982fd49898466ec306142c5c21",
      "stmtLen": 648,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 7028708,
      "variant": "WITHDRAW-COMMIT A1C0L1U0 mds"
     },
@@ -920,7 +920,7 @@
      "op": 9,
      "id": "0x0c9f5cf33d6b320eddc384146762cea810712e982fd49898466ec306142c5c21",
      "stmtLen": 680,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 7028708,
      "variant": "WITHDRAW-COMMIT A1C1L1U0 mds"
     },
@@ -928,7 +928,7 @@
      "op": 9,
      "id": "0x3d3bed2645a78752b356404d6f6431eadec5b4e491b4605e52c04669fc08859d",
      "stmtLen": 448,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 8806916,
      "variant": "WITHDRAW A0C0L0U0 p2"
     },
@@ -936,7 +936,7 @@
      "op": 9,
      "id": "0x3d3bed2645a78752b356404d6f6431eadec5b4e491b4605e52c04669fc08859d",
      "stmtLen": 480,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 8806916,
      "variant": "WITHDRAW A0C1L0U0 p2"
     },
@@ -944,7 +944,7 @@
      "op": 9,
      "id": "0x3d3bed2645a78752b356404d6f6431eadec5b4e491b4605e52c04669fc08859d",
      "stmtLen": 512,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 8388612,
      "variant": "WITHDRAW A1C0L0U0 p2"
     },
@@ -952,7 +952,7 @@
      "op": 9,
      "id": "0x3d3bed2645a78752b356404d6f6431eadec5b4e491b4605e52c04669fc08859d",
      "stmtLen": 520,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 8806916,
      "variant": "WITHDRAW A0C0L1U0 p2"
     },
@@ -960,7 +960,7 @@
      "op": 9,
      "id": "0x3d3bed2645a78752b356404d6f6431eadec5b4e491b4605e52c04669fc08859d",
      "stmtLen": 544,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 8353796,
      "variant": "WITHDRAW A1C1L0U0 p2"
     },
@@ -968,7 +968,7 @@
      "op": 9,
      "id": "0x3d3bed2645a78752b356404d6f6431eadec5b4e491b4605e52c04669fc08859d",
      "stmtLen": 552,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 8771588,
      "variant": "WITHDRAW A0C1L1U0 p2"
     },
@@ -976,7 +976,7 @@
      "op": 9,
      "id": "0x3d3bed2645a78752b356404d6f6431eadec5b4e491b4605e52c04669fc08859d",
      "stmtLen": 576,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 8353796,
      "variant": "WITHDRAW-COMMIT A1C0L0U0 p2"
     },
@@ -984,7 +984,7 @@
      "op": 9,
      "id": "0x3d3bed2645a78752b356404d6f6431eadec5b4e491b4605e52c04669fc08859d",
      "stmtLen": 584,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 8353796,
      "variant": "WITHDRAW A1C0L1U0 p2"
     },
@@ -992,7 +992,7 @@
      "op": 9,
      "id": "0x3d3bed2645a78752b356404d6f6431eadec5b4e491b4605e52c04669fc08859d",
      "stmtLen": 608,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 8353796,
      "variant": "WITHDRAW-COMMIT A1C1L0U0 p2"
     },
@@ -1000,7 +1000,7 @@
      "op": 9,
      "id": "0x3d3bed2645a78752b356404d6f6431eadec5b4e491b4605e52c04669fc08859d",
      "stmtLen": 616,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 8353796,
      "variant": "WITHDRAW A1C1L1U0 p2"
     },
@@ -1008,7 +1008,7 @@
      "op": 9,
      "id": "0x3d3bed2645a78752b356404d6f6431eadec5b4e491b4605e52c04669fc08859d",
      "stmtLen": 648,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 8342020,
      "variant": "WITHDRAW-COMMIT A1C0L1U0 p2"
     },
@@ -1016,7 +1016,7 @@
      "op": 9,
      "id": "0x3d3bed2645a78752b356404d6f6431eadec5b4e491b4605e52c04669fc08859d",
      "stmtLen": 680,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 8307204,
      "variant": "WITHDRAW-COMMIT A1C1L1U0 p2"
     },
@@ -1024,7 +1024,7 @@
      "op": 10,
      "id": "0x0c9f5cf33d6b320eddc384146762cea810712e982fd49898466ec306142c5c21",
      "stmtLen": 33336,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 6437348,
      "variant": "WITHDRAW-HIDDEN A0C0L0U0 mds"
     },
@@ -1032,7 +1032,7 @@
      "op": 10,
      "id": "0x0c9f5cf33d6b320eddc384146762cea810712e982fd49898466ec306142c5c21",
      "stmtLen": 33368,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 6437348,
      "variant": "WITHDRAW-HIDDEN A0C1L0U0 mds"
     },
@@ -1040,7 +1040,7 @@
      "op": 10,
      "id": "0x0c9f5cf33d6b320eddc384146762cea810712e982fd49898466ec306142c5c21",
      "stmtLen": 49848,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 6437348,
      "variant": "WITHDRAW-HIDDEN A0C0L0U1 mds"
     },
@@ -1048,7 +1048,7 @@
      "op": 10,
      "id": "0x0c9f5cf33d6b320eddc384146762cea810712e982fd49898466ec306142c5c21",
      "stmtLen": 49880,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 6437348,
      "variant": "WITHDRAW-HIDDEN A0C1L0U1 mds"
     },
@@ -1056,7 +1056,7 @@
      "op": 10,
      "id": "0x3d3bed2645a78752b356404d6f6431eadec5b4e491b4605e52c04669fc08859d",
      "stmtLen": 33336,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 7855108,
      "variant": "WITHDRAW-HIDDEN A0C0L0U0 p2"
     },
@@ -1064,7 +1064,7 @@
      "op": 10,
      "id": "0x3d3bed2645a78752b356404d6f6431eadec5b4e491b4605e52c04669fc08859d",
      "stmtLen": 33368,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 7855108,
      "variant": "WITHDRAW-HIDDEN A0C1L0U0 p2"
     },
@@ -1072,7 +1072,7 @@
      "op": 10,
      "id": "0x3d3bed2645a78752b356404d6f6431eadec5b4e491b4605e52c04669fc08859d",
      "stmtLen": 49848,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 7855108,
      "variant": "WITHDRAW-HIDDEN A0C0L0U1 p2"
     },
@@ -1080,7 +1080,7 @@
      "op": 10,
      "id": "0x3d3bed2645a78752b356404d6f6431eadec5b4e491b4605e52c04669fc08859d",
      "stmtLen": 49880,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 7855108,
      "variant": "WITHDRAW-HIDDEN A0C1L0U1 p2"
     },
@@ -1088,7 +1088,7 @@
      "op": 11,
      "id": "0x0c9f5cf33d6b320eddc384146762cea810712e982fd49898466ec306142c5c21",
      "stmtLen": 33200,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 12233640,
      "variant": "NOTE-OUT A0C0L0U0 mds"
     },
@@ -1096,7 +1096,7 @@
      "op": 11,
      "id": "0x0c9f5cf33d6b320eddc384146762cea810712e982fd49898466ec306142c5c21",
      "stmtLen": 49712,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 12233640,
      "variant": "NOTE-OUT A0C0L0U1 mds"
     },
@@ -1104,7 +1104,7 @@
      "op": 11,
      "id": "0x3d3bed2645a78752b356404d6f6431eadec5b4e491b4605e52c04669fc08859d",
      "stmtLen": 33200,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 12233640,
      "variant": "NOTE-OUT A0C0L0U0 p2"
     },
@@ -1112,7 +1112,7 @@
      "op": 11,
      "id": "0x3d3bed2645a78752b356404d6f6431eadec5b4e491b4605e52c04669fc08859d",
      "stmtLen": 49712,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 12233640,
      "variant": "NOTE-OUT A0C0L0U1 p2"
     },
@@ -1120,7 +1120,7 @@
      "op": 12,
      "id": "0x0c9f5cf33d6b320eddc384146762cea810712e982fd49898466ec306142c5c21",
      "stmtLen": 480,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 13160312,
      "variant": "RAGEQUIT-PUB A0C0L0U0 mds"
     },
@@ -1128,7 +1128,7 @@
      "op": 12,
      "id": "0x0c9f5cf33d6b320eddc384146762cea810712e982fd49898466ec306142c5c21",
      "stmtLen": 33368,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 12109016,
      "variant": "RAGEQUIT-HID A0C0L0U0 mds"
     },
@@ -1136,7 +1136,7 @@
      "op": 12,
      "id": "0x0c9f5cf33d6b320eddc384146762cea810712e982fd49898466ec306142c5c21",
      "stmtLen": 49880,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 12109016,
      "variant": "RAGEQUIT-HID A0C0L0U1 mds"
     },
@@ -1144,7 +1144,7 @@
      "op": 12,
      "id": "0x3d3bed2645a78752b356404d6f6431eadec5b4e491b4605e52c04669fc08859d",
      "stmtLen": 480,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 13160312,
      "variant": "RAGEQUIT-PUB A0C0L0U0 p2"
     },
@@ -1152,7 +1152,7 @@
      "op": 12,
      "id": "0x3d3bed2645a78752b356404d6f6431eadec5b4e491b4605e52c04669fc08859d",
      "stmtLen": 33368,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 12109016,
      "variant": "RAGEQUIT-HID A0C0L0U0 p2"
     },
@@ -1160,7 +1160,7 @@
      "op": 12,
      "id": "0x3d3bed2645a78752b356404d6f6431eadec5b4e491b4605e52c04669fc08859d",
      "stmtLen": 49880,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 12109016,
      "variant": "RAGEQUIT-HID A0C0L0U1 p2"
     },
@@ -1168,7 +1168,7 @@
      "op": 14,
      "id": "0x0c9f5cf33d6b320eddc384146762cea810712e982fd49898466ec306142c5c21",
      "stmtLen": 33200,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 12233640,
      "variant": "LINK A0C0L0U0 mds"
     },
@@ -1176,7 +1176,7 @@
      "op": 14,
      "id": "0x3d3bed2645a78752b356404d6f6431eadec5b4e491b4605e52c04669fc08859d",
      "stmtLen": 33200,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 12233640,
      "variant": "LINK A0C0L0U0 p2"
     }
@@ -1194,7 +1194,7 @@
      "maxProofLen": 206248,
      "calldata": 209841,
      "execution": 5645492,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 6759268
     },
     {
@@ -1207,7 +1207,7 @@
      "maxProofLen": 206248,
      "calldata": 209841,
      "execution": 5645492,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 6759268
     },
     {
@@ -1220,7 +1220,7 @@
      "maxProofLen": 189688,
      "calldata": 190244,
      "execution": 5645492,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 7072820
     },
     {
@@ -1233,7 +1233,7 @@
      "maxProofLen": 189688,
      "calldata": 190244,
      "execution": 5645492,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 7072820
     },
     {
@@ -1246,7 +1246,7 @@
      "maxProofLen": 189688,
      "calldata": 190244,
      "execution": 5645492,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 7072820
     },
     {
@@ -1259,7 +1259,7 @@
      "maxProofLen": 191848,
      "calldata": 192420,
      "execution": 5645492,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 7038004
     },
     {
@@ -1272,7 +1272,7 @@
      "maxProofLen": 206968,
      "calldata": 207524,
      "execution": 5645492,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 6796340
     },
     {
@@ -1285,7 +1285,7 @@
      "maxProofLen": 206968,
      "calldata": 207524,
      "execution": 5645492,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 6796340
     },
     {
@@ -1298,7 +1298,7 @@
      "maxProofLen": 206968,
      "calldata": 207524,
      "execution": 5645492,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 6796340
     },
     {
@@ -1311,7 +1311,7 @@
      "maxProofLen": 209128,
      "calldata": 209700,
      "execution": 5645492,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 6761524
     },
     {
@@ -1324,7 +1324,7 @@
      "maxProofLen": 189688,
      "calldata": 190244,
      "execution": 5645492,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 7072820
     },
     {
@@ -1337,7 +1337,7 @@
      "maxProofLen": 191848,
      "calldata": 192420,
      "execution": 5645492,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 7038004
     },
     {
@@ -1350,7 +1350,7 @@
      "maxProofLen": 191848,
      "calldata": 192420,
      "execution": 5645492,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 7038004
     },
     {
@@ -1363,7 +1363,7 @@
      "maxProofLen": 191848,
      "calldata": 192420,
      "execution": 5645492,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 7038004
     },
     {
@@ -1376,7 +1376,7 @@
      "maxProofLen": 206968,
      "calldata": 207524,
      "execution": 5645492,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 6796340
     },
     {
@@ -1389,7 +1389,7 @@
      "maxProofLen": 209128,
      "calldata": 209700,
      "execution": 5645492,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 6761524
     },
     {
@@ -1402,7 +1402,7 @@
      "maxProofLen": 209128,
      "calldata": 209700,
      "execution": 5645492,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 6761524
     },
     {
@@ -1415,7 +1415,7 @@
      "maxProofLen": 209128,
      "calldata": 209700,
      "execution": 5645492,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 6761524
     },
     {
@@ -1480,7 +1480,7 @@
      "maxProofLen": 206248,
      "calldata": 225156,
      "execution": 200000,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 11959720
     },
     {
@@ -1493,7 +1493,7 @@
      "maxProofLen": 206248,
      "calldata": 225156,
      "execution": 200000,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 11959720
     },
     {
@@ -1506,7 +1506,7 @@
      "maxProofLen": 168088,
      "calldata": 171729,
      "execution": 100000,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 12914552
     },
     {
@@ -1519,7 +1519,7 @@
      "maxProofLen": 168088,
      "calldata": 171729,
      "execution": 100000,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 12914552
     },
     {
@@ -1532,7 +1532,7 @@
      "maxProofLen": 208408,
      "calldata": 230737,
      "execution": 200000,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 11870424
     },
     {
@@ -1545,7 +1545,7 @@
      "maxProofLen": 208408,
      "calldata": 230737,
      "execution": 200000,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 11870424
     },
     {
@@ -1558,7 +1558,7 @@
      "maxProofLen": 208408,
      "calldata": 230737,
      "execution": 200000,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 11870424
     },
     {
@@ -1571,7 +1571,7 @@
      "maxProofLen": 208408,
      "calldata": 230737,
      "execution": 200000,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 11870424
     },
     {
@@ -1584,7 +1584,7 @@
      "maxProofLen": 206248,
      "calldata": 225156,
      "execution": 200000,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 11959720
     },
     {
@@ -1597,7 +1597,7 @@
      "maxProofLen": 208408,
      "calldata": 211985,
      "execution": 4088468,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 8281988
     },
     {
@@ -1610,7 +1610,7 @@
      "maxProofLen": 208408,
      "calldata": 211985,
      "execution": 4088468,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 8281988
     },
     {
@@ -1623,7 +1623,7 @@
      "maxProofLen": 196168,
      "calldata": 196740,
      "execution": 4088468,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 8525908
     },
     {
@@ -1636,7 +1636,7 @@
      "maxProofLen": 198328,
      "calldata": 198884,
      "execution": 4088468,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 8491604
     },
     {
@@ -1649,7 +1649,7 @@
      "maxProofLen": 198328,
      "calldata": 198884,
      "execution": 4088468,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 8491604
     },
     {
@@ -1662,7 +1662,7 @@
      "maxProofLen": 198328,
      "calldata": 198884,
      "execution": 4088468,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 8491604
     },
     {
@@ -1675,7 +1675,7 @@
      "maxProofLen": 217768,
      "calldata": 218340,
      "execution": 4088468,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 8180308
     },
     {
@@ -1688,7 +1688,7 @@
      "maxProofLen": 219928,
      "calldata": 220484,
      "execution": 4088468,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 8146004
     },
     {
@@ -1701,7 +1701,7 @@
      "maxProofLen": 219928,
      "calldata": 220484,
      "execution": 4088468,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 8146004
     },
     {
@@ -1714,7 +1714,7 @@
      "maxProofLen": 222088,
      "calldata": 222660,
      "execution": 4088468,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 8111188
     },
     {
@@ -1727,7 +1727,7 @@
      "maxProofLen": 198328,
      "calldata": 198884,
      "execution": 4088468,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 8491604
     },
     {
@@ -1740,7 +1740,7 @@
      "maxProofLen": 198328,
      "calldata": 198884,
      "execution": 4088468,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 8491604
     },
     {
@@ -1753,7 +1753,7 @@
      "maxProofLen": 198328,
      "calldata": 198884,
      "execution": 4088468,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 8491604
     },
     {
@@ -1766,7 +1766,7 @@
      "maxProofLen": 200488,
      "calldata": 201060,
      "execution": 4088468,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 8456788
     },
     {
@@ -1779,7 +1779,7 @@
      "maxProofLen": 219928,
      "calldata": 220484,
      "execution": 4088468,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 8146004
     },
     {
@@ -1792,7 +1792,7 @@
      "maxProofLen": 222088,
      "calldata": 222660,
      "execution": 4088468,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 8111188
     },
     {
@@ -1805,7 +1805,7 @@
      "maxProofLen": 222088,
      "calldata": 222660,
      "execution": 4088468,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 8111188
     },
     {
@@ -1818,7 +1818,7 @@
      "maxProofLen": 222088,
      "calldata": 222660,
      "execution": 4088468,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 8111188
     },
     {
@@ -1883,7 +1883,7 @@
      "maxProofLen": 206248,
      "calldata": 225156,
      "execution": 200000,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 11959720
     },
     {
@@ -1896,7 +1896,7 @@
      "maxProofLen": 206248,
      "calldata": 225156,
      "execution": 200000,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 11959720
     },
     {
@@ -1909,7 +1909,7 @@
      "maxProofLen": 170248,
      "calldata": 173905,
      "execution": 100000,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 12879736
     },
     {
@@ -1922,7 +1922,7 @@
      "maxProofLen": 168088,
      "calldata": 171729,
      "execution": 100000,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 12914552
     },
     {
@@ -1935,7 +1935,7 @@
      "maxProofLen": 210568,
      "calldata": 232913,
      "execution": 200000,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 11835608
     },
     {
@@ -1948,7 +1948,7 @@
      "maxProofLen": 210568,
      "calldata": 232913,
      "execution": 200000,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 11835608
     },
     {
@@ -1961,7 +1961,7 @@
      "maxProofLen": 208408,
      "calldata": 230737,
      "execution": 200000,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 11870424
     },
     {
@@ -1974,7 +1974,7 @@
      "maxProofLen": 208408,
      "calldata": 230737,
      "execution": 200000,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 11870424
     },
     {
@@ -1987,7 +1987,7 @@
      "maxProofLen": 206248,
      "calldata": 225156,
      "execution": 200000,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 11959720
     }
    ],
@@ -1996,7 +1996,7 @@
      "op": 8,
      "id": "0x0217a9905acdbee98184f6e54a2ba373668acbb013507730b40a33cacb7756fa",
      "stmtLen": 37424,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 8281988,
      "variant": "NOTE-IN A0C0L0U0 p2"
     },
@@ -2004,7 +2004,7 @@
      "op": 8,
      "id": "0x1ac4d8e7ad72df937e3bf584614f7dcefb44dbeaf05e02e9b0c3cafd46f17749",
      "stmtLen": 37424,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 6759268,
      "variant": "NOTE-IN A0C0L0U0 mds"
     },
@@ -2012,7 +2012,7 @@
      "op": 9,
      "id": "0x0217a9905acdbee98184f6e54a2ba373668acbb013507730b40a33cacb7756fa",
      "stmtLen": 448,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 8525908,
      "variant": "WITHDRAW A0C0L0U0 p2"
     },
@@ -2020,7 +2020,7 @@
      "op": 9,
      "id": "0x0217a9905acdbee98184f6e54a2ba373668acbb013507730b40a33cacb7756fa",
      "stmtLen": 480,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 8491604,
      "variant": "WITHDRAW A0C1L0U0 p2"
     },
@@ -2028,7 +2028,7 @@
      "op": 9,
      "id": "0x0217a9905acdbee98184f6e54a2ba373668acbb013507730b40a33cacb7756fa",
      "stmtLen": 512,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 8180308,
      "variant": "WITHDRAW A1C0L0U0 p2"
     },
@@ -2036,7 +2036,7 @@
      "op": 9,
      "id": "0x0217a9905acdbee98184f6e54a2ba373668acbb013507730b40a33cacb7756fa",
      "stmtLen": 520,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 8491604,
      "variant": "WITHDRAW A0C0L1U0 p2"
     },
@@ -2044,7 +2044,7 @@
      "op": 9,
      "id": "0x0217a9905acdbee98184f6e54a2ba373668acbb013507730b40a33cacb7756fa",
      "stmtLen": 544,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 8146004,
      "variant": "WITHDRAW A1C1L0U0 p2"
     },
@@ -2052,7 +2052,7 @@
      "op": 9,
      "id": "0x0217a9905acdbee98184f6e54a2ba373668acbb013507730b40a33cacb7756fa",
      "stmtLen": 552,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 8491604,
      "variant": "WITHDRAW A0C1L1U0 p2"
     },
@@ -2060,7 +2060,7 @@
      "op": 9,
      "id": "0x0217a9905acdbee98184f6e54a2ba373668acbb013507730b40a33cacb7756fa",
      "stmtLen": 576,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 8146004,
      "variant": "WITHDRAW-COMMIT A1C0L0U0 p2"
     },
@@ -2068,7 +2068,7 @@
      "op": 9,
      "id": "0x0217a9905acdbee98184f6e54a2ba373668acbb013507730b40a33cacb7756fa",
      "stmtLen": 584,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 8146004,
      "variant": "WITHDRAW A1C0L1U0 p2"
     },
@@ -2076,7 +2076,7 @@
      "op": 9,
      "id": "0x0217a9905acdbee98184f6e54a2ba373668acbb013507730b40a33cacb7756fa",
      "stmtLen": 608,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 8111188,
      "variant": "WITHDRAW-COMMIT A1C1L0U0 p2"
     },
@@ -2084,7 +2084,7 @@
      "op": 9,
      "id": "0x0217a9905acdbee98184f6e54a2ba373668acbb013507730b40a33cacb7756fa",
      "stmtLen": 616,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 8111188,
      "variant": "WITHDRAW A1C1L1U0 p2"
     },
@@ -2092,7 +2092,7 @@
      "op": 9,
      "id": "0x0217a9905acdbee98184f6e54a2ba373668acbb013507730b40a33cacb7756fa",
      "stmtLen": 648,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 8111188,
      "variant": "WITHDRAW-COMMIT A1C0L1U0 p2"
     },
@@ -2100,7 +2100,7 @@
      "op": 9,
      "id": "0x0217a9905acdbee98184f6e54a2ba373668acbb013507730b40a33cacb7756fa",
      "stmtLen": 680,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 8111188,
      "variant": "WITHDRAW-COMMIT A1C1L1U0 p2"
     },
@@ -2108,7 +2108,7 @@
      "op": 9,
      "id": "0x1ac4d8e7ad72df937e3bf584614f7dcefb44dbeaf05e02e9b0c3cafd46f17749",
      "stmtLen": 448,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 7072820,
      "variant": "WITHDRAW A0C0L0U0 mds"
     },
@@ -2116,7 +2116,7 @@
      "op": 9,
      "id": "0x1ac4d8e7ad72df937e3bf584614f7dcefb44dbeaf05e02e9b0c3cafd46f17749",
      "stmtLen": 480,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 7072820,
      "variant": "WITHDRAW A0C1L0U0 mds"
     },
@@ -2124,7 +2124,7 @@
      "op": 9,
      "id": "0x1ac4d8e7ad72df937e3bf584614f7dcefb44dbeaf05e02e9b0c3cafd46f17749",
      "stmtLen": 512,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 6796340,
      "variant": "WITHDRAW A1C0L0U0 mds"
     },
@@ -2132,7 +2132,7 @@
      "op": 9,
      "id": "0x1ac4d8e7ad72df937e3bf584614f7dcefb44dbeaf05e02e9b0c3cafd46f17749",
      "stmtLen": 520,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 7072820,
      "variant": "WITHDRAW A0C0L1U0 mds"
     },
@@ -2140,7 +2140,7 @@
      "op": 9,
      "id": "0x1ac4d8e7ad72df937e3bf584614f7dcefb44dbeaf05e02e9b0c3cafd46f17749",
      "stmtLen": 544,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 6796340,
      "variant": "WITHDRAW A1C1L0U0 mds"
     },
@@ -2148,7 +2148,7 @@
      "op": 9,
      "id": "0x1ac4d8e7ad72df937e3bf584614f7dcefb44dbeaf05e02e9b0c3cafd46f17749",
      "stmtLen": 552,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 7038004,
      "variant": "WITHDRAW A0C1L1U0 mds"
     },
@@ -2156,7 +2156,7 @@
      "op": 9,
      "id": "0x1ac4d8e7ad72df937e3bf584614f7dcefb44dbeaf05e02e9b0c3cafd46f17749",
      "stmtLen": 576,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 6796340,
      "variant": "WITHDRAW-COMMIT A1C0L0U0 mds"
     },
@@ -2164,7 +2164,7 @@
      "op": 9,
      "id": "0x1ac4d8e7ad72df937e3bf584614f7dcefb44dbeaf05e02e9b0c3cafd46f17749",
      "stmtLen": 584,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 6796340,
      "variant": "WITHDRAW A1C0L1U0 mds"
     },
@@ -2172,7 +2172,7 @@
      "op": 9,
      "id": "0x1ac4d8e7ad72df937e3bf584614f7dcefb44dbeaf05e02e9b0c3cafd46f17749",
      "stmtLen": 608,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 6761524,
      "variant": "WITHDRAW-COMMIT A1C1L0U0 mds"
     },
@@ -2180,7 +2180,7 @@
      "op": 9,
      "id": "0x1ac4d8e7ad72df937e3bf584614f7dcefb44dbeaf05e02e9b0c3cafd46f17749",
      "stmtLen": 616,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 6761524,
      "variant": "WITHDRAW A1C1L1U0 mds"
     },
@@ -2188,7 +2188,7 @@
      "op": 9,
      "id": "0x1ac4d8e7ad72df937e3bf584614f7dcefb44dbeaf05e02e9b0c3cafd46f17749",
      "stmtLen": 648,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 6761524,
      "variant": "WITHDRAW-COMMIT A1C0L1U0 mds"
     },
@@ -2196,7 +2196,7 @@
      "op": 9,
      "id": "0x1ac4d8e7ad72df937e3bf584614f7dcefb44dbeaf05e02e9b0c3cafd46f17749",
      "stmtLen": 680,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 6761524,
      "variant": "WITHDRAW-COMMIT A1C1L1U0 mds"
     },
@@ -2268,7 +2268,7 @@
      "op": 11,
      "id": "0x0217a9905acdbee98184f6e54a2ba373668acbb013507730b40a33cacb7756fa",
      "stmtLen": 37296,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 11959720,
      "variant": "NOTE-OUT A0C0L0U0 p2"
     },
@@ -2276,7 +2276,7 @@
      "op": 11,
      "id": "0x0217a9905acdbee98184f6e54a2ba373668acbb013507730b40a33cacb7756fa",
      "stmtLen": 55856,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 11959720,
      "variant": "NOTE-OUT A0C0L0U1 p2"
     },
@@ -2284,7 +2284,7 @@
      "op": 11,
      "id": "0x1ac4d8e7ad72df937e3bf584614f7dcefb44dbeaf05e02e9b0c3cafd46f17749",
      "stmtLen": 37296,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 11959720,
      "variant": "NOTE-OUT A0C0L0U0 mds"
     },
@@ -2292,7 +2292,7 @@
      "op": 11,
      "id": "0x1ac4d8e7ad72df937e3bf584614f7dcefb44dbeaf05e02e9b0c3cafd46f17749",
      "stmtLen": 55856,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 11959720,
      "variant": "NOTE-OUT A0C0L0U1 mds"
     },
@@ -2300,7 +2300,7 @@
      "op": 12,
      "id": "0x0217a9905acdbee98184f6e54a2ba373668acbb013507730b40a33cacb7756fa",
      "stmtLen": 480,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 12879736,
      "variant": "RAGEQUIT-PUB A0C0L0U0 p2"
     },
@@ -2308,7 +2308,7 @@
      "op": 12,
      "id": "0x0217a9905acdbee98184f6e54a2ba373668acbb013507730b40a33cacb7756fa",
      "stmtLen": 37464,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 11835608,
      "variant": "RAGEQUIT-HID A0C0L0U0 p2"
     },
@@ -2316,7 +2316,7 @@
      "op": 12,
      "id": "0x0217a9905acdbee98184f6e54a2ba373668acbb013507730b40a33cacb7756fa",
      "stmtLen": 56024,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 11835608,
      "variant": "RAGEQUIT-HID A0C0L0U1 p2"
     },
@@ -2324,7 +2324,7 @@
      "op": 12,
      "id": "0x1ac4d8e7ad72df937e3bf584614f7dcefb44dbeaf05e02e9b0c3cafd46f17749",
      "stmtLen": 480,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 12914552,
      "variant": "RAGEQUIT-PUB A0C0L0U0 mds"
     },
@@ -2332,7 +2332,7 @@
      "op": 12,
      "id": "0x1ac4d8e7ad72df937e3bf584614f7dcefb44dbeaf05e02e9b0c3cafd46f17749",
      "stmtLen": 37464,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 11870424,
      "variant": "RAGEQUIT-HID A0C0L0U0 mds"
     },
@@ -2340,7 +2340,7 @@
      "op": 12,
      "id": "0x1ac4d8e7ad72df937e3bf584614f7dcefb44dbeaf05e02e9b0c3cafd46f17749",
      "stmtLen": 56024,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 11870424,
      "variant": "RAGEQUIT-HID A0C0L0U1 mds"
     },
@@ -2348,7 +2348,7 @@
      "op": 14,
      "id": "0x0217a9905acdbee98184f6e54a2ba373668acbb013507730b40a33cacb7756fa",
      "stmtLen": 37296,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 11959720,
      "variant": "LINK A0C0L0U0 p2"
     },
@@ -2356,7 +2356,7 @@
      "op": 14,
      "id": "0x1ac4d8e7ad72df937e3bf584614f7dcefb44dbeaf05e02e9b0c3cafd46f17749",
      "stmtLen": 37296,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 11959720,
      "variant": "LINK A0C0L0U0 mds"
     }
@@ -2374,7 +2374,7 @@
      "maxProofLen": 234238,
      "calldata": 237809,
      "execution": 5753468,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 6203804
     },
     {
@@ -2387,7 +2387,7 @@
      "maxProofLen": 234238,
      "calldata": 237809,
      "execution": 5753468,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 6203804
     },
     {
@@ -2400,7 +2400,7 @@
      "maxProofLen": 200932,
      "calldata": 201508,
      "execution": 5753468,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 6784620
     },
     {
@@ -2413,7 +2413,7 @@
      "maxProofLen": 203494,
      "calldata": 204068,
      "execution": 5753468,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 6743660
     },
     {
@@ -2426,7 +2426,7 @@
      "maxProofLen": 203494,
      "calldata": 204068,
      "execution": 5753468,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 6743660
     },
     {
@@ -2439,7 +2439,7 @@
      "maxProofLen": 203494,
      "calldata": 204068,
      "execution": 5753468,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 6743660
     },
     {
@@ -2452,7 +2452,7 @@
      "maxProofLen": 223990,
      "calldata": 224548,
      "execution": 5753468,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 6415980
     },
     {
@@ -2465,7 +2465,7 @@
      "maxProofLen": 226552,
      "calldata": 227108,
      "execution": 5753468,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 6375020
     },
     {
@@ -2478,7 +2478,7 @@
      "maxProofLen": 226552,
      "calldata": 227108,
      "execution": 5753468,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 6375020
     },
     {
@@ -2491,7 +2491,7 @@
      "maxProofLen": 229114,
      "calldata": 229668,
      "execution": 5753468,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 6334060
     },
     {
@@ -2504,7 +2504,7 @@
      "maxProofLen": 203494,
      "calldata": 204068,
      "execution": 5753468,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 6743660
     },
     {
@@ -2517,7 +2517,7 @@
      "maxProofLen": 203494,
      "calldata": 204068,
      "execution": 5753468,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 6743660
     },
     {
@@ -2530,7 +2530,7 @@
      "maxProofLen": 203494,
      "calldata": 204068,
      "execution": 5753468,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 6743660
     },
     {
@@ -2543,7 +2543,7 @@
      "maxProofLen": 206056,
      "calldata": 206628,
      "execution": 5753468,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 6702700
     },
     {
@@ -2556,7 +2556,7 @@
      "maxProofLen": 226552,
      "calldata": 227108,
      "execution": 5753468,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 6375020
     },
     {
@@ -2569,7 +2569,7 @@
      "maxProofLen": 229968,
      "calldata": 230532,
      "execution": 5753468,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 6320236
     },
     {
@@ -2582,7 +2582,7 @@
      "maxProofLen": 229114,
      "calldata": 229668,
      "execution": 5753468,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 6334060
     },
     {
@@ -2595,7 +2595,7 @@
      "maxProofLen": 229968,
      "calldata": 230532,
      "execution": 5753468,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 6320236
     },
     {
@@ -2608,7 +2608,7 @@
      "maxProofLen": 264982,
      "calldata": 286276,
      "execution": 5753468,
-     "kind": "over",
+     "kind": "over-cap",
      "price": null
     },
     {
@@ -2621,7 +2621,7 @@
      "maxProofLen": 264982,
      "calldata": 286276,
      "execution": 5753468,
-     "kind": "over",
+     "kind": "over-cap",
      "price": null
     },
     {
@@ -2634,7 +2634,7 @@
      "maxProofLen": 267544,
      "calldata": 288836,
      "execution": 5753468,
-     "kind": "over",
+     "kind": "over-cap",
      "price": null
     },
     {
@@ -2647,7 +2647,7 @@
      "maxProofLen": 267544,
      "calldata": 288836,
      "execution": 5753468,
-     "kind": "over",
+     "kind": "over-cap",
      "price": null
     },
     {
@@ -2686,7 +2686,7 @@
      "maxProofLen": 172750,
      "calldata": 176401,
      "execution": 100000,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 12839800
     },
     {
@@ -2699,7 +2699,7 @@
      "maxProofLen": 170188,
      "calldata": 173841,
      "execution": 100000,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 12880760
     },
     {
@@ -2777,7 +2777,7 @@
      "maxProofLen": 234238,
      "calldata": 237809,
      "execution": 4196444,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 7760828
     },
     {
@@ -2790,7 +2790,7 @@
      "maxProofLen": 234238,
      "calldata": 237809,
      "execution": 4196444,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 7760828
     },
     {
@@ -2803,7 +2803,7 @@
      "maxProofLen": 211180,
      "calldata": 211748,
      "execution": 4196444,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 8177804
     },
     {
@@ -2816,7 +2816,7 @@
      "maxProofLen": 213742,
      "calldata": 214308,
      "execution": 4196444,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 8136844
     },
     {
@@ -2829,7 +2829,7 @@
      "maxProofLen": 213742,
      "calldata": 214308,
      "execution": 4196444,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 8136844
     },
     {
@@ -2842,7 +2842,7 @@
      "maxProofLen": 216304,
      "calldata": 216868,
      "execution": 4196444,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 8095884
     },
     {
@@ -2855,7 +2855,7 @@
      "maxProofLen": 244486,
      "calldata": 245060,
      "execution": 4196444,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 7644812
     },
     {
@@ -2868,7 +2868,7 @@
      "maxProofLen": 244486,
      "calldata": 245060,
      "execution": 4196444,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 7644812
     },
     {
@@ -2881,7 +2881,7 @@
      "maxProofLen": 244486,
      "calldata": 245060,
      "execution": 4196444,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 7644812
     },
     {
@@ -2907,7 +2907,7 @@
      "maxProofLen": 213742,
      "calldata": 214308,
      "execution": 4196444,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 8136844
     },
     {
@@ -2920,7 +2920,7 @@
      "maxProofLen": 216304,
      "calldata": 216868,
      "execution": 4196444,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 8095884
     },
     {
@@ -2933,7 +2933,7 @@
      "maxProofLen": 216304,
      "calldata": 216868,
      "execution": 4196444,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 8095884
     },
     {
@@ -2946,7 +2946,7 @@
      "maxProofLen": 216304,
      "calldata": 216868,
      "execution": 4196444,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 8095884
     },
     {
@@ -2959,7 +2959,7 @@
      "maxProofLen": 244486,
      "calldata": 245060,
      "execution": 4196444,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 7644812
     },
     {
@@ -3011,7 +3011,7 @@
      "maxProofLen": 275230,
      "calldata": 296516,
      "execution": 4196444,
-     "kind": "over",
+     "kind": "over-cap",
      "price": null
     },
     {
@@ -3024,7 +3024,7 @@
      "maxProofLen": 275230,
      "calldata": 296516,
      "execution": 4196444,
-     "kind": "over",
+     "kind": "over-cap",
      "price": null
     },
     {
@@ -3037,7 +3037,7 @@
      "maxProofLen": 277792,
      "calldata": 299076,
      "execution": 4196444,
-     "kind": "over",
+     "kind": "over-cap",
      "price": null
     },
     {
@@ -3050,7 +3050,7 @@
      "maxProofLen": 277792,
      "calldata": 299076,
      "execution": 4196444,
-     "kind": "over",
+     "kind": "over-cap",
      "price": null
     },
     {
@@ -3089,7 +3089,7 @@
      "maxProofLen": 175312,
      "calldata": 178961,
      "execution": 100000,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 12798840
     },
     {
@@ -3102,7 +3102,7 @@
      "maxProofLen": 170188,
      "calldata": 173841,
      "execution": 100000,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 12880760
     },
     {
@@ -3115,7 +3115,7 @@
      "maxProofLen": 239362,
      "calldata": 263761,
      "execution": 200000,
-     "kind": "over",
+     "kind": "over-cap",
      "price": null
     },
     {
@@ -3128,7 +3128,7 @@
      "maxProofLen": 239362,
      "calldata": 263761,
      "execution": 200000,
-     "kind": "over",
+     "kind": "over-cap",
      "price": null
     },
     {
@@ -3176,7 +3176,7 @@
      "op": 8,
      "id": "0x9c9a267e32189c7febdfc0664334fc0cf5197a50268aa869945ca4a6952e718d",
      "stmtLen": 41520,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 7760828,
      "variant": "NOTE-IN A0C0L0U0 p2"
     },
@@ -3184,7 +3184,7 @@
      "op": 8,
      "id": "0xcbd4c9a71aa64c5975ceefd9bd923463dd66b14639e30bb9e11c280190e7f520",
      "stmtLen": 41520,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 6203804,
      "variant": "NOTE-IN A0C0L0U0 mds"
     },
@@ -3192,7 +3192,7 @@
      "op": 9,
      "id": "0x9c9a267e32189c7febdfc0664334fc0cf5197a50268aa869945ca4a6952e718d",
      "stmtLen": 448,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 8177804,
      "variant": "WITHDRAW A0C0L0U0 p2"
     },
@@ -3200,7 +3200,7 @@
      "op": 9,
      "id": "0x9c9a267e32189c7febdfc0664334fc0cf5197a50268aa869945ca4a6952e718d",
      "stmtLen": 480,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 8136844,
      "variant": "WITHDRAW A0C1L0U0 p2"
     },
@@ -3208,7 +3208,7 @@
      "op": 9,
      "id": "0x9c9a267e32189c7febdfc0664334fc0cf5197a50268aa869945ca4a6952e718d",
      "stmtLen": 512,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 7644812,
      "variant": "WITHDRAW A1C0L0U0 p2"
     },
@@ -3216,7 +3216,7 @@
      "op": 9,
      "id": "0x9c9a267e32189c7febdfc0664334fc0cf5197a50268aa869945ca4a6952e718d",
      "stmtLen": 520,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 8136844,
      "variant": "WITHDRAW A0C0L1U0 p2"
     },
@@ -3224,7 +3224,7 @@
      "op": 9,
      "id": "0x9c9a267e32189c7febdfc0664334fc0cf5197a50268aa869945ca4a6952e718d",
      "stmtLen": 544,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 7644812,
      "variant": "WITHDRAW A1C1L0U0 p2"
     },
@@ -3232,7 +3232,7 @@
      "op": 9,
      "id": "0x9c9a267e32189c7febdfc0664334fc0cf5197a50268aa869945ca4a6952e718d",
      "stmtLen": 552,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 8095884,
      "variant": "WITHDRAW A0C1L1U0 p2"
     },
@@ -3240,7 +3240,7 @@
      "op": 9,
      "id": "0x9c9a267e32189c7febdfc0664334fc0cf5197a50268aa869945ca4a6952e718d",
      "stmtLen": 576,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 7644812,
      "variant": "WITHDRAW-COMMIT A1C0L0U0 p2"
     },
@@ -3248,7 +3248,7 @@
      "op": 9,
      "id": "0x9c9a267e32189c7febdfc0664334fc0cf5197a50268aa869945ca4a6952e718d",
      "stmtLen": 584,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 7644812,
      "variant": "WITHDRAW A1C0L1U0 p2"
     },
@@ -3288,7 +3288,7 @@
      "op": 9,
      "id": "0xcbd4c9a71aa64c5975ceefd9bd923463dd66b14639e30bb9e11c280190e7f520",
      "stmtLen": 448,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 6784620,
      "variant": "WITHDRAW A0C0L0U0 mds"
     },
@@ -3296,7 +3296,7 @@
      "op": 9,
      "id": "0xcbd4c9a71aa64c5975ceefd9bd923463dd66b14639e30bb9e11c280190e7f520",
      "stmtLen": 480,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 6743660,
      "variant": "WITHDRAW A0C1L0U0 mds"
     },
@@ -3304,7 +3304,7 @@
      "op": 9,
      "id": "0xcbd4c9a71aa64c5975ceefd9bd923463dd66b14639e30bb9e11c280190e7f520",
      "stmtLen": 512,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 6415980,
      "variant": "WITHDRAW A1C0L0U0 mds"
     },
@@ -3312,7 +3312,7 @@
      "op": 9,
      "id": "0xcbd4c9a71aa64c5975ceefd9bd923463dd66b14639e30bb9e11c280190e7f520",
      "stmtLen": 520,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 6743660,
      "variant": "WITHDRAW A0C0L1U0 mds"
     },
@@ -3320,7 +3320,7 @@
      "op": 9,
      "id": "0xcbd4c9a71aa64c5975ceefd9bd923463dd66b14639e30bb9e11c280190e7f520",
      "stmtLen": 544,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 6375020,
      "variant": "WITHDRAW A1C1L0U0 mds"
     },
@@ -3328,7 +3328,7 @@
      "op": 9,
      "id": "0xcbd4c9a71aa64c5975ceefd9bd923463dd66b14639e30bb9e11c280190e7f520",
      "stmtLen": 552,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 6743660,
      "variant": "WITHDRAW A0C1L1U0 mds"
     },
@@ -3336,7 +3336,7 @@
      "op": 9,
      "id": "0xcbd4c9a71aa64c5975ceefd9bd923463dd66b14639e30bb9e11c280190e7f520",
      "stmtLen": 576,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 6375020,
      "variant": "WITHDRAW-COMMIT A1C0L0U0 mds"
     },
@@ -3344,7 +3344,7 @@
      "op": 9,
      "id": "0xcbd4c9a71aa64c5975ceefd9bd923463dd66b14639e30bb9e11c280190e7f520",
      "stmtLen": 584,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 6375020,
      "variant": "WITHDRAW A1C0L1U0 mds"
     },
@@ -3352,7 +3352,7 @@
      "op": 9,
      "id": "0xcbd4c9a71aa64c5975ceefd9bd923463dd66b14639e30bb9e11c280190e7f520",
      "stmtLen": 608,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 6334060,
      "variant": "WITHDRAW-COMMIT A1C1L0U0 mds"
     },
@@ -3360,7 +3360,7 @@
      "op": 9,
      "id": "0xcbd4c9a71aa64c5975ceefd9bd923463dd66b14639e30bb9e11c280190e7f520",
      "stmtLen": 616,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 6334060,
      "variant": "WITHDRAW A1C1L1U0 mds"
     },
@@ -3368,7 +3368,7 @@
      "op": 9,
      "id": "0xcbd4c9a71aa64c5975ceefd9bd923463dd66b14639e30bb9e11c280190e7f520",
      "stmtLen": 648,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 6320236,
      "variant": "WITHDRAW-COMMIT A1C0L1U0 mds"
     },
@@ -3376,7 +3376,7 @@
      "op": 9,
      "id": "0xcbd4c9a71aa64c5975ceefd9bd923463dd66b14639e30bb9e11c280190e7f520",
      "stmtLen": 680,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 6320236,
      "variant": "WITHDRAW-COMMIT A1C1L1U0 mds"
     },
@@ -3384,7 +3384,7 @@
      "op": 10,
      "id": "0x9c9a267e32189c7febdfc0664334fc0cf5197a50268aa869945ca4a6952e718d",
      "stmtLen": 41528,
-     "kind": "over",
+     "kind": "over-cap",
      "price": null,
      "variant": "WITHDRAW-HIDDEN A0C0L0U0 p2"
     },
@@ -3392,7 +3392,7 @@
      "op": 10,
      "id": "0x9c9a267e32189c7febdfc0664334fc0cf5197a50268aa869945ca4a6952e718d",
      "stmtLen": 41560,
-     "kind": "over",
+     "kind": "over-cap",
      "price": null,
      "variant": "WITHDRAW-HIDDEN A0C1L0U0 p2"
     },
@@ -3400,7 +3400,7 @@
      "op": 10,
      "id": "0x9c9a267e32189c7febdfc0664334fc0cf5197a50268aa869945ca4a6952e718d",
      "stmtLen": 62136,
-     "kind": "over",
+     "kind": "over-cap",
      "price": null,
      "variant": "WITHDRAW-HIDDEN A0C0L0U1 p2"
     },
@@ -3408,7 +3408,7 @@
      "op": 10,
      "id": "0x9c9a267e32189c7febdfc0664334fc0cf5197a50268aa869945ca4a6952e718d",
      "stmtLen": 62168,
-     "kind": "over",
+     "kind": "over-cap",
      "price": null,
      "variant": "WITHDRAW-HIDDEN A0C1L0U1 p2"
     },
@@ -3416,7 +3416,7 @@
      "op": 10,
      "id": "0xcbd4c9a71aa64c5975ceefd9bd923463dd66b14639e30bb9e11c280190e7f520",
      "stmtLen": 41528,
-     "kind": "over",
+     "kind": "over-cap",
      "price": null,
      "variant": "WITHDRAW-HIDDEN A0C0L0U0 mds"
     },
@@ -3424,7 +3424,7 @@
      "op": 10,
      "id": "0xcbd4c9a71aa64c5975ceefd9bd923463dd66b14639e30bb9e11c280190e7f520",
      "stmtLen": 41560,
-     "kind": "over",
+     "kind": "over-cap",
      "price": null,
      "variant": "WITHDRAW-HIDDEN A0C1L0U0 mds"
     },
@@ -3432,7 +3432,7 @@
      "op": 10,
      "id": "0xcbd4c9a71aa64c5975ceefd9bd923463dd66b14639e30bb9e11c280190e7f520",
      "stmtLen": 62136,
-     "kind": "over",
+     "kind": "over-cap",
      "price": null,
      "variant": "WITHDRAW-HIDDEN A0C0L0U1 mds"
     },
@@ -3440,7 +3440,7 @@
      "op": 10,
      "id": "0xcbd4c9a71aa64c5975ceefd9bd923463dd66b14639e30bb9e11c280190e7f520",
      "stmtLen": 62168,
-     "kind": "over",
+     "kind": "over-cap",
      "price": null,
      "variant": "WITHDRAW-HIDDEN A0C1L0U1 mds"
     },
@@ -3480,7 +3480,7 @@
      "op": 12,
      "id": "0x9c9a267e32189c7febdfc0664334fc0cf5197a50268aa869945ca4a6952e718d",
      "stmtLen": 480,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 12798840,
      "variant": "RAGEQUIT-PUB A0C0L0U0 p2"
     },
@@ -3488,7 +3488,7 @@
      "op": 12,
      "id": "0x9c9a267e32189c7febdfc0664334fc0cf5197a50268aa869945ca4a6952e718d",
      "stmtLen": 41560,
-     "kind": "over",
+     "kind": "over-cap",
      "price": null,
      "variant": "RAGEQUIT-HID A0C0L0U0 p2"
     },
@@ -3496,7 +3496,7 @@
      "op": 12,
      "id": "0x9c9a267e32189c7febdfc0664334fc0cf5197a50268aa869945ca4a6952e718d",
      "stmtLen": 62168,
-     "kind": "over",
+     "kind": "over-cap",
      "price": null,
      "variant": "RAGEQUIT-HID A0C0L0U1 p2"
     },
@@ -3504,7 +3504,7 @@
      "op": 12,
      "id": "0xcbd4c9a71aa64c5975ceefd9bd923463dd66b14639e30bb9e11c280190e7f520",
      "stmtLen": 480,
-     "kind": "ceiling",
+     "kind": "7825-margin",
      "price": 12839800,
      "variant": "RAGEQUIT-PUB A0C0L0U0 mds"
     },

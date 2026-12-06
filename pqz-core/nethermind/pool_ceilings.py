@@ -1,20 +1,20 @@
 # SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-"""PQP-53's ceilings of the pool rows (L1 plan, controller call 14; Task 29 rulings): per set and pool row, the precompile
-price up to which the row's entry fits 2^24 with 1,000,000 of headroom. Stdlib only. Run with python3 -I.
+"""PQP-53's figures of the pool rows (L1 plan, controller call 14 as amended 2026-12-07): per set and row of
+max-proof-len.json, a figure and the name of its kind. Stdlib only. Run with python3 -I.
 
     pool_ceilings.py            write pool-ceilings.json beside this file
     pool_ceilings.py --check    compare it with a fresh computation; exit 1 on a difference
 
-Per row of smartcontracts/vectors/pqz-pool/<set>/stmts.json:
+Per row of smartcontracts/vectors/pqz-pool/<set>/max-proof-len.json (its id and stmtLen from stmts.json):
     calldata  = max_proof_len padded to 32 B + the entry's statement-independent argument bytes (the spike's measured
                 calldata less its proof bytes, pqz-core/research/pool-spike/runs/2026-11-30-fix-measure.txt, the set's
                 mds section: they do not depend on the matrix)
     execution = the spike's non-precompile gas of the entry; an entry that inserts takes the set's and matrix's forge-
                 measured insert 1 + 100,000 (2026-11-30-fix-forge.txt), the others the spike's own figure
-    "ceiling":     2^24 - 1,000,000 - 15,000 - 16 * calldata - execution, where 15,000 + 64 * calldata <= 2^24 - 1,000,000
-    "floor-bound": else, where 15,000 + 64 * calldata <= 2^24, 48 * calldata - execution: the price up to which the
-                   calldata floor binds (PQP-3's merged form)
-    "over":        else no price (price null): the floor alone is over 2^24, the entry is not one transaction (PQP-28)
+    floor = 15,000 + 64 * calldata
+    "7825-margin": floor <= 2^24 - 1,000,000: the ceiling 2^24 - 1,000,000 - 15,000 - 16 * calldata - execution
+    "floor-bound": 2^24 - 1,000,000 < floor <= 2^24: the floor-binding price 48 * calldata - execution, a hard limit
+    "over-cap":    floor > 2^24: no figure (price null), no price fits
 A missing input row is an error, never a default. Until L2 pins its own execution, these are the spike's."""
 
 import json
@@ -106,13 +106,13 @@ def entry_inputs(spike, forge, set_, matrix, relation, flags):
 def ceiling(max_proof_len, args, execution):
     cd = (max_proof_len + 31) // 32 * 32 + args
     if BASE + 64 * cd <= LIMIT:
-        return cd, "ceiling", LIMIT - BASE - 16 * cd - execution
+        return cd, "7825-margin", LIMIT - BASE - 16 * cd - execution
     if BASE + 64 * cd <= CAP:
         return cd, "floor-bound", 48 * cd - execution
-    return cd, "over", None
+    return cd, "over-cap", None
 
 
-RANK = {"ceiling": 2, "floor-bound": 1, "over": 0}
+RANK = {"7825-margin": 2, "floor-bound": 1, "over-cap": 0}
 
 
 def below(a, b):
@@ -129,13 +129,20 @@ def compute(pool_vec=POOL_VEC, spike_dir=SPIKE):
 
     spike = spike_entries(read(os.path.join(spike_dir, "2026-11-30-fix-measure.txt")))
     forge = forge_inserts(read(os.path.join(spike_dir, "2026-11-30-fix-forge.txt")))
-    sets = sorted(d for d in os.listdir(pool_vec) if os.path.isfile(os.path.join(pool_vec, d, "stmts.json")))
+    sets = sorted(d for d in os.listdir(pool_vec) if os.path.isfile(os.path.join(pool_vec, d, "max-proof-len.json")))
     if not sets:
         raise InputError("no pool set")
     out = {}
     for s in sets:
         rows, keys = [], {}
-        for r in json.loads(read(os.path.join(pool_vec, s, "stmts.json")))["rows"]:
+        st = {
+            (r["relation"], r["flags"], r["matrix"]): r
+            for r in json.loads(read(os.path.join(pool_vec, s, "stmts.json")))["rows"]
+        }
+        for m in json.loads(read(os.path.join(pool_vec, s, "max-proof-len.json")))["rows"]:
+            r = st.get((m["relation"], m["flags"], m["matrix"]))
+            if r is None or r["op"] != m["op"] or r["maxProofLen"] != m["maxProofLen"]:
+                raise InputError(f"{s} {m['relation']} {m['flags']} {m['matrix']}: no equal stmts.json row")
             args, ex = entry_inputs(spike, forge, s, r["matrix"], r["relation"], r["flags"])
             cd, kind, price = ceiling(r["maxProofLen"], args, ex)
             rows.append(
@@ -166,9 +173,10 @@ def compute(pool_vec=POOL_VEC, spike_dir=SPIKE):
         }
     return {
         "generator": "pqz-core/nethermind/pool_ceilings.py",
-        "rule": "PQP-53 / L1 plan call 14: ceiling = 2^24 - 1,000,000 - 15,000 - 16 cd - execution where 15,000 + 64 cd"
-        " <= 2^24 - 1,000,000, else floor-bound = 48 cd - execution; cd = max_proof_len padded to 32 + the spike's"
-        " statement-independent arguments; execution the spike's (inserts from fix-forge) until L2 pins its own",
+        "rule": "PQP-53 / L1 plan call 14: floor = 15,000 + 64 cd; 7825-margin (floor <= 2^24 - 1,000,000) ="
+        " 2^24 - 1,000,000 - 15,000 - 16 cd - execution; floor-bound (floor <= 2^24) = 48 cd - execution; over-cap"
+        " (floor > 2^24): none; cd = max_proof_len padded to 32 + the spike's statement-independent arguments;"
+        " execution the spike's (inserts from fix-forge) until L2 pins its own",
         "sets": out,
     }
 
