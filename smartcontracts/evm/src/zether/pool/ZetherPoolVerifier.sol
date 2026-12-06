@@ -12,7 +12,10 @@ import {IZetherPoolVerifier} from "./IZetherPoolVerifier.sol";
 ///         shiftedOpen (13 x 128 B, EIP-2537 G1), then the evaluations w[5], sigma[4], permNext (10 x 32 B, each `< r`).
 ///         Every public input and evaluation `< r`; no proof point the identity; every point an input of the G1MSM or
 ///         the pairing (`open`, the G1ADD operand, is in the G1MSM of `B`); every precompile answer's length checked;
-///         all gas forwarded (no per-chain bound). This round: circuits without a committed value (`cCp` empty).
+///         all gas forwarded (no per-chain bound). The commit-and-prove column (ZAP-38): as many `cCp_k` as the key's
+///         commitment list (0, 1 or 2, ZAP-64's order), each absorbed after the wires and before `β`, its evaluation
+///         `π_k(ζ)` (32 B after permNext, `< r`) absorbed before `v` and added to `PI(ζ)`, `cCp_k` batched into the
+///         opening at `ζ` under `v^{10+k}`; the proof 1,984 B plus 32 per column.
 abstract contract ZetherPoolVerifier is IZetherPoolVerifier {
     uint256 internal constant R = 0x73eda753299d7d483339d80809a1d80553bda402fffe5bfeffffffff00000001;
     /// `7^((r - 1) / 2^32)`, arkworks' two-adic root of unity of BLS12-381's scalar field.
@@ -43,6 +46,10 @@ abstract contract ZetherPoolVerifier is IZetherPoolVerifier {
     uint256 private constant K_BH = 2907;
     uint256 private constant K_CP = 3163;
     uint256 private constant KEY_BYTES = 3167;
+    /// Per column `u8(role) ‖ u32be(row) ‖ G1(B_1)`, then once `G1(B_2) ‖ G1(B_3)`.
+    uint256 private constant KEY_CP_ROW = 133;
+    uint256 private constant KEY_CP_TAIL = 256;
+    uint256 private constant MAX_CP = 2;
 
     struct Ch {
         uint256 beta;
@@ -53,9 +60,10 @@ abstract contract ZetherPoolVerifier is IZetherPoolVerifier {
         uint256 u;
     }
 
-    /// `e` = w0..w4, sigma0..sigma3, permNext.
+    /// `e` = w0..w4, sigma0..sigma3, permNext, then `π_k(ζ)` per column; `cp` the column count.
     struct St {
-        uint256[10] e;
+        uint256[12] e;
+        uint256 cp;
         uint256 n;
         uint256 omega;
         uint256 vanish;
@@ -97,21 +105,26 @@ abstract contract ZetherPoolVerifier is IZetherPoolVerifier {
     ) internal view {
         bytes memory key = _keyBytes(circuitId);
         St memory st;
-        _readKey(key, circuitId, publicInputs.length, st);
-        if (cCp.length != 0 || proof.length != PROOF_BYTES) revert BadProof();
+        _readKey(key, circuitId, publicInputs.length, cCp.length, st);
+        if (proof.length != PROOF_BYTES + 32 * st.cp) revert BadProof();
         for (uint256 i; i < publicInputs.length; ++i) {
             if (publicInputs[i] >= R) revert BadProof();
         }
-        for (uint256 i; i < 10; ++i) {
+        for (uint256 i; i < 10 + st.cp; ++i) {
             st.e[i] = uint256(bytes32(proof[P_EVALS + 32 * i:P_EVALS + 32 * i + 32]));
             if (st.e[i] >= R) revert BadProof();
         }
         for (uint256 o; o < P_EVALS; o += 128) {
             if (_isIdentity(proof, o)) revert BadProof();
         }
-        Ch memory c = _challenges(key, st.n, publicInputs, proof);
+        for (uint256 k; k < st.cp; ++k) {
+            if (_isIdentityG1(cCp[k])) revert BadProof();
+        }
+        Ch memory c = _challenges(key, publicInputs, cCp, proof);
         _lagrange(st, c, publicInputs);
-        bytes memory negB = _msmB(key, st, c, proof);
+        bytes memory m = new bytes((32 + st.cp) * 160);
+        _cols(m, cCp, c.v);
+        bytes memory negB = _msmB(m, key, st, c, proof);
         _pairing(key, _msmA(c, proof), negB);
     }
 
@@ -123,12 +136,17 @@ abstract contract ZetherPoolVerifier is IZetherPoolVerifier {
 
     // ------------------------------------------------------------------ the key
 
-    function _readKey(bytes memory key, uint8 circuitId, uint256 inputs, St memory st) private pure {
-        if (key.length != KEY_BYTES || bytes30(_word(key, 0)) != KEY_TAG) revert BadProof();
-        if (uint8(bytes1(_word(key, K_ID))) != circuitId) revert BadProof();
-        if (_u32(key, K_SIG) != 5 || _u32(key, K_SEL) != 13 || _u32(key, K_K) != 5 || _u32(key, K_CP) != 0) {
+    /// The key's shape, the column count equal to the key's commitment list (at most two, ZAP-64), the domain a power
+    /// of two up to `2^32` and its generator.
+    function _readKey(bytes memory key, uint8 circuitId, uint256 inputs, uint256 cols, St memory st) private pure {
+        if (key.length < KEY_BYTES || bytes30(_word(key, 0)) != KEY_TAG) revert BadProof();
+        uint256 cp = _u32(key, K_CP);
+        if (cp != cols || cp > MAX_CP || key.length != KEY_BYTES + (cp == 0 ? 0 : KEY_CP_ROW * cp + KEY_CP_TAIL)) {
             revert BadProof();
         }
+        st.cp = cp;
+        if (uint8(bytes1(_word(key, K_ID))) != circuitId) revert BadProof();
+        if (_u32(key, K_SIG) != 5 || _u32(key, K_SEL) != 13 || _u32(key, K_K) != 5) revert BadProof();
         uint256 n = uint64(bytes8(_word(key, K_DOMAIN)));
         if (n < 2 || n > 1 << 32 || n & (n - 1) != 0 || uint64(bytes8(_word(key, K_INPUTS))) != inputs) {
             revert BadProof();
@@ -161,15 +179,17 @@ abstract contract ZetherPoolVerifier is IZetherPoolVerifier {
 
     // ------------------------------------------------------------------ transcript (Jellyfish SolidityTranscript)
 
-    function _challenges(bytes memory key, uint256 n, uint256[] calldata pi, bytes calldata proof)
-        private
-        pure
-        returns (Ch memory c)
-    {
-        // state 0 ‖ header ‖ G2(β·h) compressed ‖ k[5] ‖ selectors[13] ‖ sigmas[5] ‖ public ‖ wires[5]
-        bytes memory b = new bytes(32 + 32 + 96 + 160 + 13 * 96 + 5 * 96 + 32 * pi.length + 5 * 96);
+    /// The bytes hashed into `β`: state 0 ‖ header ‖ G2(β·h) compressed ‖ k[5] ‖ selectors[13] ‖ sigmas[5] ‖ public ‖
+    /// wires[5] ‖ cCp[k] (ZAP-38, in ZAP-64's order).
+    function _betaPreimage(
+        bytes memory key,
+        uint256[] calldata pi,
+        IZetherToken.G1[] calldata cCp,
+        bytes calldata proof
+    ) internal pure returns (bytes memory b) {
+        b = new bytes(32 + 32 + 96 + 160 + 13 * 96 + 5 * 96 + 32 * pi.length + 5 * 96 + 96 * cCp.length);
         bytes memory g2 = _g2Compressed(key);
-        bytes32 h = _header(uint64(n), uint64(pi.length));
+        bytes32 h = _header(uint64(bytes8(_word(key, K_DOMAIN))), uint64(pi.length));
         assembly ("memory-safe") {
             let d := add(b, 64)
             mstore(d, h)
@@ -198,8 +218,21 @@ abstract contract ZetherPoolVerifier is IZetherPoolVerifier {
                 calldatacopy(add(d, 48), add(s, 80), 48)
                 d := add(d, 96)
             }
+            for { let i := 0 } lt(i, cCp.length) { i := add(i, 1) } {
+                let s := add(cCp.offset, mul(i, 128))
+                calldatacopy(d, add(s, 16), 48)
+                calldatacopy(add(d, 48), add(s, 80), 48)
+                d := add(d, 96)
+            }
         }
-        bytes32 s = keccak256(b);
+    }
+
+    function _challenges(bytes memory key, uint256[] calldata pi, IZetherToken.G1[] calldata cCp, bytes calldata proof)
+        private
+        pure
+        returns (Ch memory c)
+    {
+        bytes32 s = keccak256(_betaPreimage(key, pi, cCp, proof));
         c.beta = uint256(s) % R;
         s = keccak256(abi.encodePacked(s));
         c.gamma = uint256(s) % R;
@@ -210,7 +243,8 @@ abstract contract ZetherPoolVerifier is IZetherPoolVerifier {
         );
         s = keccak256(abi.encodePacked(s, q, _g96(proof, P_QUOT + 512)));
         c.zeta = uint256(s) % R;
-        s = keccak256(abi.encodePacked(s, proof[P_EVALS:P_EVALS + 320]));
+        // w[5] ‖ sigma[4] ‖ permNext ‖ π_k(ζ) (the length checked: 32 per column)
+        s = keccak256(abi.encodePacked(s, proof[P_EVALS:]));
         c.v = uint256(s) % R;
         s = keccak256(abi.encodePacked(s, _g96(proof, P_OPEN), _g96(proof, P_SHIFT)));
         c.u = uint256(s) % R;
@@ -223,7 +257,7 @@ abstract contract ZetherPoolVerifier is IZetherPoolVerifier {
 
     // ------------------------------------------------------------------ scalars
 
-    /// `Z_H(ζ)` (refused at 0: `ζ` in the domain), `L_0(ζ)` and `PI(ζ) = Σ_i pi_i L_i(ζ)`,
+    /// `Z_H(ζ)` (refused at 0: `ζ` in the domain), `L_0(ζ)` and `PI(ζ) = Σ_i pi_i L_i(ζ) + Σ_k π_k(ζ)`,
     /// `L_i(ζ) = Z_H(ζ) ω^i / (n (ζ − ω^i))`.
     function _lagrange(St memory st, Ch memory c, uint256[] calldata pi) private pure {
         uint256 zn = c.zeta;
@@ -257,23 +291,22 @@ abstract contract ZetherPoolVerifier is IZetherPoolVerifier {
             st.pi = addmod(st.pi, mulmod(acc, pi[i], R), R);
             w = mulmod(w, st.omega, R);
         }
+        for (uint256 k; k < st.cp; ++k) {
+            st.pi = addmod(st.pi, st.e[10 + k], R);
+        }
         st.alpha2 = mulmod(c.alpha, c.alpha, R);
     }
 
-    /// `-B`, one G1MSM of 32 points: `B = ζ [open] + u ζ ω [shifted] + [D] + v-combined openings − eval [g]`
-    /// (Jellyfish `batch_verify_opening_proofs` for one proof), every scalar negated.
-    function _msmB(bytes memory key, St memory st, Ch memory c, bytes calldata proof)
+    /// `-B`, one G1MSM of 32 points plus one per column: `B = ζ [open] + u ζ ω [shifted] + [D] + v-combined openings
+    /// (the columns under v^10, v^11) − eval [g]` (Jellyfish `batch_verify_opening_proofs` for one proof), every
+    /// scalar negated.
+    function _msmB(bytes memory m, bytes memory key, St memory st, Ch memory c, bytes calldata proof)
         private
         view
         returns (bytes memory)
     {
-        bytes memory m = new bytes(32 * 160);
         _selectors(m, key, st.e);
-        uint256[10] memory vp;
-        vp[1] = c.v;
-        for (uint256 i = 2; i < 10; ++i) {
-            vp[i] = mulmod(vp[i - 1], c.v, R);
-        }
+        uint256[12] memory vp = _vPowers(c.v);
         _sigmas(m, key, st.e, c, vp);
         for (uint256 i; i < 5; ++i) {
             _ptCd(m, 18 + i, proof, P_WIRES + 128 * i, vp[1 + i]);
@@ -284,7 +317,7 @@ abstract contract ZetherPoolVerifier is IZetherPoolVerifier {
         _ptCd(m, 30, proof, P_SHIFT, mulmod(mulmod(c.u, c.zeta, R), st.omega, R));
         _ptMem(m, 31, key, K_G, R - _eval(st, c, vp));
         assembly ("memory-safe") {
-            for { let i := 0 } lt(i, 32) { i := add(i, 1) } {
+            for { let i := 0 } lt(i, div(mload(m), 160)) { i := add(i, 1) } {
                 let p := add(add(m, 32), add(mul(i, 160), 128))
                 mstore(p, mod(sub(R, mload(p)), R))
             }
@@ -293,7 +326,7 @@ abstract contract ZetherPoolVerifier is IZetherPoolVerifier {
     }
 
     /// Selectors in key order q_lc[4], q_mul[2], q_hash[4], q_o, q_c, q_ecc.
-    function _selectors(bytes memory m, bytes memory key, uint256[10] memory e) private pure {
+    function _selectors(bytes memory m, bytes memory key, uint256[12] memory e) private pure {
         uint256 w01 = mulmod(e[0], e[1], R);
         uint256 w23 = mulmod(e[2], e[3], R);
         uint256[13] memory qs = [
@@ -317,7 +350,7 @@ abstract contract ZetherPoolVerifier is IZetherPoolVerifier {
     }
 
     /// sigma0..3: v^6..v^9; the last sigma: `−α β permNext Π_{i<4} (β sigma_i + γ + w_i)`.
-    function _sigmas(bytes memory m, bytes memory key, uint256[10] memory e, Ch memory c, uint256[10] memory vp)
+    function _sigmas(bytes memory m, bytes memory key, uint256[12] memory e, Ch memory c, uint256[12] memory vp)
         private
         pure
     {
@@ -351,9 +384,10 @@ abstract contract ZetherPoolVerifier is IZetherPoolVerifier {
         }
     }
 
-    /// `eval = −r0 + Σ_{i=1..5} v^i w_{i−1} + Σ_{i=6..9} v^i sigma_{i−6} + u permNext`, the linearisation's constant
+    /// `eval = −r0 + Σ_{i=1..5} v^i w_{i−1} + Σ_{i=6..9} v^i sigma_{i−6} + Σ_k v^{10+k} π_k + u permNext`, the
+    /// linearisation's constant
     /// `r0 = PI − α² L_0 − α permNext (γ + w4) Π_{i<4} (γ + w_i + β sigma_i)`.
-    function _eval(St memory st, Ch memory c, uint256[10] memory vp) private pure returns (uint256 ev) {
+    function _eval(St memory st, Ch memory c, uint256[12] memory vp) private pure returns (uint256 ev) {
         uint256 acc = mulmod(mulmod(c.alpha, st.e[9], R), addmod(c.gamma, st.e[4], R), R);
         for (uint256 i; i < 4; ++i) {
             acc = mulmod(acc, addmod(addmod(c.gamma, st.e[i], R), mulmod(c.beta, st.e[5 + i], R), R), R);
@@ -362,6 +396,9 @@ abstract contract ZetherPoolVerifier is IZetherPoolVerifier {
         ev = R - r0;
         for (uint256 i; i < 9; ++i) {
             ev = addmod(ev, mulmod(vp[1 + i], st.e[i], R), R);
+        }
+        for (uint256 k; k < st.cp; ++k) {
+            ev = addmod(ev, mulmod(vp[10 + k], st.e[10 + k], R), R);
         }
         ev = addmod(ev, mulmod(c.u, st.e[9], R), R);
     }
@@ -438,6 +475,10 @@ abstract contract ZetherPoolVerifier is IZetherPoolVerifier {
         }
     }
 
+    function _isIdentityG1(IZetherToken.G1 calldata p) private pure returns (bool) {
+        return p.x0 | p.x1 | p.y0 | p.y1 == 0;
+    }
+
     function _word(bytes memory b, uint256 o) private pure returns (bytes32 w) {
         assembly ("memory-safe") {
             w := mload(add(add(b, 32), o))
@@ -453,6 +494,26 @@ abstract contract ZetherPoolVerifier is IZetherPoolVerifier {
             let d := add(add(m, 32), mul(k, 160))
             calldatacopy(d, add(proof.offset, off), 128)
             mstore(add(d, 128), s)
+        }
+    }
+
+    function _vPowers(uint256 v) private pure returns (uint256[12] memory vp) {
+        vp[1] = v;
+        for (uint256 i = 2; i < 12; ++i) {
+            vp[i] = mulmod(vp[i - 1], v, R);
+        }
+    }
+
+    /// The columns after `[g]`: `cCp_k` under `v^{10+k}` (ZAP-38's batched opening).
+    function _cols(bytes memory m, IZetherToken.G1[] calldata cCp, uint256 v) private pure {
+        uint256[12] memory vp = _vPowers(v);
+        for (uint256 k; k < cCp.length; ++k) {
+            uint256 s = vp[10 + k];
+            assembly ("memory-safe") {
+                let d := add(add(m, 32), mul(add(32, k), 160))
+                calldatacopy(d, add(cCp.offset, mul(k, 128)), 128)
+                mstore(add(d, 128), s)
+            }
         }
     }
 

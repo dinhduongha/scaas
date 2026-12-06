@@ -11,7 +11,7 @@ import {PoolVerifierTwin, CostlyPrecompile} from "./harness/PoolVerifierTwin.sol
 contract PoolPlonkTest is Test {
     /// Measured (old: the spike's 487,432, its own key of domain 2^13 and six inputs; this verify reads circuit 0's key
     /// of domain 2^14 and seven inputs as its digest preimage, forwards all gas, and adds the G1ADD form of `A`).
-    uint256 constant GAS_VERIFY = 532_384;
+    uint256 constant GAS_VERIFY = 537_903;
     uint256 constant CAP = 30_000_000; // a refused EIP-2537 input burns what it was given
     PoolVerifierTwin v;
     string proofs;

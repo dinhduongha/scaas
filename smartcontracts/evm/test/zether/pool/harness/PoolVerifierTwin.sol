@@ -42,6 +42,15 @@ contract PoolVerifierTwin is ZetherPoolVerifier {
         _verify(circuitId, publicInputs, cCp, proof);
     }
 
+    function betaPreimage(
+        uint8 circuitId,
+        uint256[] calldata publicInputs,
+        IZetherToken.G1[] calldata cCp,
+        bytes calldata proof
+    ) external pure returns (bytes memory) {
+        return _betaPreimage(PoolTestKeys.keyBytes(circuitId), publicInputs, cCp, proof);
+    }
+
     function header(uint64 domain, uint64 inputs) external pure returns (bytes32) {
         return _header(domain, inputs);
     }
