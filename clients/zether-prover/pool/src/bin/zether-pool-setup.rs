@@ -5,8 +5,8 @@
 //!   the release uses the EIP-4844 string as published (ARCH-POS-31's Change).
 //! - `verify-update <prev> <next>`: ZAP-41's update checks.
 //! - `keys <transcript> <sha256>`: the file's sha256 must be the one given; its 2^15 sub-transcript (an EIP-4844
-//!   `transcript.json`) or the string of our form; writes the key rows (`keys::rows_json`, `"srs": "release"`) to
-//!   stdout.
+//!   `transcript.json`) or the string of our form; writes the key rows (`keys::rows_json`) to stdout, `"srs": "release"`
+//!   only for the pinned `setup::POOL_TRANSCRIPT_SHA256`, any other file `"srs": "sha256:<hex>"` (review Z-13).
 //! - `keys --check <transcript> <sha256> <keys.json>`: regenerates them and compares with the committed rows.
 //!
 //! UNAUDITED.
@@ -17,7 +17,7 @@ use sha2::{Digest, Sha256};
 use zeroize::Zeroize;
 use zether_pool::keys::{keys, rows_json};
 use zether_pool::setup::{
-    contribute, eip4844_powers, powers_from_json, powers_json, verify_update, Powers,
+    contribute, eip4844_powers, label_of, powers_from_json, powers_json, verify_update, Powers,
 };
 
 fn fail(msg: impl std::fmt::Display) -> ! {
@@ -29,18 +29,21 @@ fn read(path: &str) -> Vec<u8> {
     std::fs::read(path).unwrap_or_else(|e| fail(format!("{path}: {e}")))
 }
 
-/// The string of `path`, its sha256 checked against `sha`: an EIP-4844 transcript's 2^15 sub-transcript, else our form.
+/// The string of `path`, its sha256 checked against `sha`: an EIP-4844 transcript's 2^15 sub-transcript, else our form;
+/// labelled `"release"` only when the file is the pinned `POOL_TRANSCRIPT_SHA256`, else by its own hash (review Z-13).
 fn string_of(path: &str, sha: &str) -> Powers {
     let b = read(path);
-    let got = hex::encode(Sha256::digest(&b));
+    let digest: [u8; 32] = Sha256::digest(&b).into();
+    let got = hex::encode(digest);
     if got != sha.trim_start_matches("0x") {
         fail(format!("{path}: sha256 {got}, expected {sha}"));
     }
-    eprintln!("[zether-pool-setup] {path}: sha256 ok, reading the powers");
+    let label = label_of(&digest);
+    eprintln!("[zether-pool-setup] {path}: sha256 ok, reading the powers as \"{label}\"");
     let p = if b.windows(13).any(|w| w == b"\"transcripts\"") {
-        eip4844_powers(&b, 1 << 15, "release")
+        eip4844_powers(&b, 1 << 15, &label)
     } else {
-        powers_from_json(&b, "release").map(|(p, _)| p)
+        powers_from_json(&b, &label).map(|(p, _)| p)
     };
     p.unwrap_or_else(|e| fail(format!("{path}: {e:?}")))
 }
