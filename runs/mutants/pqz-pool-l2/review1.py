@@ -206,4 +206,11 @@ MUTANTS = [
         node("abi::tests::registry_payment_refusals_decode_by_name"),
         "registry_payment_refusals_decode_by_name",
     ),
+    # round 2 E-5: an msig payment KEM record is never verified off-chain
+    (
+        "e5-msig-checked",
+        [(UAP, "    if kind == 0x0120 {\n        return Err(UAError::NotVerifiable);\n    }\n    if !is_record_of(kind, key_data, ua)? {", "    if !is_record_of(kind, key_data, ua)? {")],
+        uars("ua_portable", "payment_kem_record_msig_not_verifiable"),
+        "payment_kem_record_msig_not_verifiable",
+    ),
 ]

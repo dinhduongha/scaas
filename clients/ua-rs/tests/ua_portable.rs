@@ -3376,6 +3376,37 @@ fn payment_kem_record_rows() {
 
 /// Review Codex F-1: the ML-DSA-65 registration row's entry passes `check_payment_kem_record`; its `pop` in the entry's place,
 /// another version, another UA: `Unauthorized`.
+/// Review R2 E-5: an `msig` payment KEM record is never verified off-chain: the structure version and the accepted, enabled
+/// slots its quorum needs are chain state, so both arms of the kind (classical, PQ-eligible) refuse `NotVerifiable`, an
+/// empty signature (a classical msig's registration PoP form) and a non-empty one alike.
+#[test]
+fn payment_kem_record_msig_not_verifiable() {
+    let p = load("portable.json");
+    let pk = bytes(&load("payment_request.json")["kemRecords"][0]["record"]["kemPk"]);
+    let none = |_: [u8; 32]| None;
+    let mut seen = 0;
+    for r in arr(&p, "registrations") {
+        if !matches!(
+            r["name"].as_str(),
+            Some("msig-classical" | "msig-pq-native")
+        ) {
+            continue;
+        }
+        let (kind, key, ua) = (num(&r["kind"]) as u16, bytes(&r["keyData"]), b32(&r["ua"]));
+        for sig in [vec![], vec![1u8; 65]] {
+            assert_eq!(
+                check_payment_kem_record(kind, &key, &ua, 1, 1, &pk, &sig, &none),
+                Err(UAError::NotVerifiable),
+                "{} {}",
+                r["name"],
+                sig.len()
+            );
+        }
+        seen += 1;
+    }
+    assert_eq!(seen, 2);
+}
+
 #[test]
 fn payment_kem_record_mldsa_entry() {
     let v = load("payment_request.json");

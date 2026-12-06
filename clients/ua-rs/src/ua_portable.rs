@@ -2162,7 +2162,9 @@ pub fn check_kem_record_with(
 /// A payment KEM record as `setPaymentKemKey` and a registration's entry check its signature (ZAP-54, review Codex F-1): `ua`
 /// the id of `key_data`, the key as [`payment_kem_record_hash`] checks it, `sig` in the `pop` format over
 /// [`payment_kem_record_message`]. Any registered kind signs (no holder rule). The family's listing and the version's use are
-/// the registry's state, not checked here.
+/// the registry's state, not checked here. An `msig` (0x0120, classical and PQ-eligible alike) is `NotVerifiable` (review R2
+/// E-5): its record is signed by its current structure version's accepted, enabled, minimal quorum (CTR-UA-75), chain state
+/// this check does not have; a payer checks an msig's record against the registry.
 #[allow(clippy::too_many_arguments)]
 pub fn check_payment_kem_record(
     kind: u16,
@@ -2174,6 +2176,9 @@ pub fn check_payment_kem_record(
     sig: &[u8],
     members: &Members,
 ) -> Result<()> {
+    if kind == 0x0120 {
+        return Err(UAError::NotVerifiable);
+    }
     if !is_record_of(kind, key_data, ua)? {
         return Err(UAError::Unauthorized);
     }
