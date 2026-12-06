@@ -56,12 +56,18 @@ library PoseidonBls {
         }
     }
 
-    /// @notice The root of `leaf` at `index` with `siblings` from the leaf up; every word `< r` (`NotAField`).
-    function rootOf(uint256 leaf, uint256 index, uint256[32] calldata siblings) external pure returns (uint256 root) {
+    /// @notice The root of `leaf` at `index` with `siblings` from the leaf up, and the path's node at each level
+    ///         (`nodes[0]` the leaf; ZAP-25's frontier rewrite reads them); every word `< r` (`NotAField`).
+    function rootOf(uint256 leaf, uint256 index, uint256[32] calldata siblings)
+        external
+        pure
+        returns (uint256 root, uint256[32] memory nodes)
+    {
         if (leaf >= R) revert NotAField();
         if (index >> DEPTH != 0) revert TreeFull();
         root = leaf;
         for (uint256 i; i < DEPTH; ++i) {
+            nodes[i] = root;
             uint256 s = siblings[i];
             if (s >= R) revert NotAField();
             root = (index >> i) & 1 == 0 ? _hash2(NODE, root, s) : _hash2(NODE, s, root);

@@ -22,6 +22,8 @@ def forge(path, test):
 T2 = "test/zether/pool/ZetherPoolStatement.t.sol"
 POS = "smartcontracts/evm/src/zether/pool/PoseidonBls.sol"
 T3 = "test/zether/pool/PoseidonBls.t.sol"
+PLIB = "smartcontracts/evm/src/zether/pool/ZetherPoolLib.sol"
+T4 = "test/zether/pool/ZetherPoolTree.t.sol"
 # the first round's constants of state words 1 and 2 (generated; regenerate both if the generator changes)
 RC1 = "0x54dd837eccf180c92c2f53a3476e45a156ab69a403b6b9fdfd8dd970fddcdd9a"
 RC2 = "0x64f56d735286c35f0e7d0a29680d49d54fb924adccf8962eeee225bf9423a85e"
@@ -71,6 +73,38 @@ TASKS = {
             [(POS, "let s0 := addmod(tag, ", "let s0 := addmod(0, ")],
             forge(T3, "test_hash2EqualsVectors"),
             "test_hash2EqualsVectors",
+        ),
+    ],
+    "4": [
+        (
+            "tree-window-31",
+            [(PLIB, "uint256 internal constant WINDOW = 30;", "uint256 internal constant WINDOW = 31;")],
+            forge(T4, "test_windowKeepsThirty"),
+            "test_windowKeepsThirty",
+        ),
+        (
+            "tree-no-full-check",
+            [(POS, "if (index >> DEPTH != 0) revert TreeFull();\n        next = frontier;", "next = frontier;")],
+            forge(T4, "test_treeFullAtTwoPow32"),
+            "test_treeFullAtTwoPow32",
+        ),
+        (
+            "assoc-frontier-not-rewritten",
+            [(PLIB, "if ((uint256(i) >> h) == ((last >> h) & ~uint256(1))) l.assocFrontier[h]", "if (false) l.assocFrontier[h]")],
+            forge(T4, "test_assocZeroEqualsRebuiltTree"),
+            "test_assocZeroEqualsRebuiltTree",
+        ),
+        (
+            "assoc-frontier-always-rewritten",
+            [(PLIB, "if ((uint256(i) >> h) == ((last >> h) & ~uint256(1))) l.assocFrontier[h]", "if (true) l.assocFrontier[h]")],
+            forge(T4, "test_assocZeroEqualsRebuiltTree"),
+            "test_assocZeroEqualsRebuiltTree",
+        ),
+        (
+            "assoc-window-kept",
+            [(PLIB, "(l.assocRoots[0], l.assocWindow) = (root, 1);", "(l.assocRoots[w % WINDOW], l.assocWindow) = (root, w + 1);")],
+            forge(T4, "test_assocWindowRestarts"),
+            "test_assocWindowRestarts",
         ),
     ],
 }

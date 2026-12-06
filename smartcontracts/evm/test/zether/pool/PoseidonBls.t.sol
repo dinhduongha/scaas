@@ -88,13 +88,15 @@ contract PoseidonBlsTest is Test {
             sib[h] = s[h];
         }
         uint256 idx = vm.parseJsonUint(j, ".path.index");
-        assertEq(
-            PoseidonBls.rootOf(
-                vm.parseJsonUint(j, string.concat(".inserts[", vm.toString(idx + 1), "].leaf")), idx, sib
-            ),
-            vm.parseJsonUint(j, ".inserts[5].root"),
-            "the path rebuilds the last root"
-        );
+        uint256 leaf = vm.parseJsonUint(j, string.concat(".inserts[", vm.toString(idx + 1), "].leaf"));
+        (uint256 r, uint256[32] memory nodes) = PoseidonBls.rootOf(leaf, idx, sib);
+        assertEq(r, vm.parseJsonUint(j, ".inserts[5].root"), "the path rebuilds the last root");
+        assertEq(nodes[0], leaf, "nodes[0] is the leaf");
+        // each level's node and its sibling hash to the next level's node
+        for (uint256 h; h < 31; ++h) {
+            (uint256 l, uint256 rt) = (idx >> h) & 1 == 0 ? (nodes[h], sib[h]) : (sib[h], nodes[h]);
+            assertEq(PoseidonBls.hash2(PoseidonBls.NODE, l, rt), nodes[h + 1], "the path's nodes");
+        }
     }
 
     function test_inputAboveRRefused() public {
