@@ -291,6 +291,8 @@ mod with_pool {
 
     /// U-1's PQZL half: the PQZL relations `R_TX`, `R_TX0`, `R_TXS` prove the bounds `pqzl::{BETA_S, BETA_E, BETA_2}` (its
     /// keygen, encryption and proving thresholds), which equal `set.rs`'s that PQZH op 1 and `R_NOTE_IN` prove
+    /// (the Rust crate's constants: `PQZL=c` builds no `pqzl` crate, L0 review group 9, Codex R-13)
+    #[cfg(feature = "pqzl-rust")]
     #[test]
     fn pqzl_op1_bounds_equal_note_in() {
         use pqzh_ligero::set;
