@@ -1130,6 +1130,12 @@ pub fn verify(op: u8, stmt: &[u8], proof: &[u8], p: &Params) -> bool {
     try_verify(op, stmt, proof, p).expect("a verifier buffer not reserved")
 }
 
+/// the verifier's precheck before a circuit build (L0 review group 3): a buffer of this many bytes is reserved
+/// fallibly and freed first, at least the largest single allocation of any pool circuit's build (pqz-ffi's
+/// tests/pool_oom.rs checks every variant at the set), so an allocator that cannot give the build's buffers answers
+/// `Err(Oom)` here instead of aborting inside the infallible builder; the build's buffers themselves stay infallible
+pub const BUILD_RESERVE: usize = 1 << 22;
+
 /// each pool variant's row count at a column count (OP_TAGS' order, then the matrix): `ell << 32 | rows`, 0 until a
 /// circuit of the variant is built (L0 review group 4: the length bound before any build; fixed per set and preset)
 static ROWS: [[AtomicU64; 2]; OP_TAGS.len()] =
@@ -1167,7 +1173,8 @@ pub fn rows(n: PoolName, f: Flags, m: PoolMatrix, ell: usize) -> Option<usize> {
 /// here, once, never taken from the caller beside its bytes. The length first (group 4: Codex C-8, R-5, E-3; Fable
 /// R-4, X-3): an empty proof, or one above `max_len_rows` of the variant's row count once a circuit of it was built,
 /// is refused before any build; a verify builds its circuit once. `Err(Oom)` when a verifier buffer could not be
-/// reserved (a node fault, never an invalid proof).
+/// reserved (a node fault, never an invalid proof; group 3: the combination's buffers fallible, the build behind
+/// [`BUILD_RESERVE`]'s precheck).
 pub fn try_verify(op: u8, stmt: &[u8], proof: &[u8], p: &Params) -> Result<bool, Oom> {
     if proof.is_empty() {
         return Ok(false);
@@ -1184,6 +1191,7 @@ pub fn try_verify(op: u8, stmt: &[u8], proof: &[u8], p: &Params) -> Result<bool,
     if rows_known(slot, p.ell).is_some_and(|r| proof.len() > p.max_len_rows(r)) {
         return Ok(false);
     }
+    drop(crate::try_vec::<u8>(BUILD_RESERVE)?);
     let Some(b) = build(&s, None, p.ell) else {
         return Ok(false);
     };

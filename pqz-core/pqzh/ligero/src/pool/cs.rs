@@ -17,7 +17,7 @@ use crate::cs::Comb;
 use crate::fq::{Acc4, Fq, F4};
 use crate::ligero::Circuit;
 use crate::ring::{Poly, D};
-use crate::Wipe;
+use crate::{try_vec, Oom, Wipe};
 
 /// a linear form `sum c_i x_slot_i + k` with its value under the witness
 #[derive(Clone, Debug)]
@@ -477,7 +477,7 @@ impl B {
         Circuit {
             m: self.m(),
             triples: &self.triples,
-            comb: Box::new(|rho| Ok(self.comb(rho))),
+            comb: Box::new(|rho| self.comb(rho)),
         }
     }
 
@@ -540,11 +540,17 @@ impl B {
     }
 
     /// the combination for `rho`: constraint `e` gets weight `rho^e`, `e = 1, 2, ...` (sparse first, then the ring rows,
-    /// then the big groups' range and norm forms; review PQH-4: no exponent 0)
-    pub fn comb(&self, rho: F4) -> Comb {
+    /// then the big groups' range and norm forms; review PQH-4: no exponent 0). Its relation-sized buffers are reserved
+    /// fallibly (L0 review group 3: `Err(Oom)`, pqz-ffi's `NodeFault`, never an abort)
+    pub fn comb(&self, rho: F4) -> Result<Comb, Oom> {
         let (m, ell) = (self.m(), self.ell);
-        let mut own: Vec<Option<Vec<F4>>> = vec![None; m];
-        let mut acc = vec![Acc4::default(); m * ell];
+        fn filled<T: Clone>(n: usize, x: T) -> Result<Vec<T>, Oom> {
+            let mut v = try_vec(n)?;
+            v.resize(n, x);
+            Ok(v)
+        }
+        let mut own: Vec<Option<Vec<F4>>> = filled(m, None)?;
+        let mut acc = filled(m * ell, Acc4::default())?;
         let mut rhs = F4::ZERO;
         let mut w = rho;
         let mut n = 1u64;
@@ -589,7 +595,7 @@ impl B {
                 }
             }
         }
-        let (mut beta, mut ones) = (vec![F4::ZERO; m], vec![F4::ZERO; m]);
+        let (mut beta, mut ones) = (filled(m, F4::ZERO)?, filled(m, F4::ZERO)?);
         if !self.bigs.is_empty() {
             let mut sum_beta = F4::ZERO;
             let mut pw = F4::ONE;
@@ -623,16 +629,22 @@ impl B {
         for (s, a) in acc.iter().enumerate() {
             let v = a.get();
             if v != F4::ZERO {
-                own[s / ell].get_or_insert_with(|| vec![F4::ZERO; ell])[s % ell] = v;
+                let row = &mut own[s / ell];
+                if row.is_none() {
+                    *row = Some(filled(ell, F4::ZERO)?);
+                }
+                if let Some(r) = row {
+                    r[s % ell] = v;
+                }
             }
         }
-        Comb {
+        Ok(Comb {
             own,
             beta,
             ones,
             rhs,
             nweights: n,
-        }
+        })
     }
 }
 
