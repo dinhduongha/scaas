@@ -245,7 +245,7 @@ The `PqChat` contract (UA-7): sessions, epochs, wraps, messages, topics and entr
 **Gate evidence at the tag (read for what was run; a green gate proves nothing by itself):**
 - the tag's closing gate summary under `T/smartcontracts/evm/runs/` (every forge directory at the default set, the set-sensitive tests at the other three sets)
 - `T/smartcontracts/evm/runs/2026-11-15-3zh-core-g2.txt`, `2026-11-15-burner-wrap-caps.txt`, `2026-11-15-pqz-three-keys-round/summary.txt`, `2026-11-13-fix3-chainuid/summary.txt`, `2026-11-14-msig-members/mutants.txt`, `2026-11-15-3zh-mldsa.txt`
-- `T/smartcontracts/evm/size-baseline.json` with `T/scripts/size_gate.py` (the size ratchet, ceiling 64 KiB)
+- `T/smartcontracts/evm/size-baseline/` with `T/scripts/size_gate.py` (the size ratchet, ceiling 64 KiB)
 - `T/smartcontracts/evm/runs/2026-11-23-pqchat-sigs-summary.txt`, `2026-11-23-pqchat-sigs-mutants.txt` (14 of 14 killed)
 - TreeKEM: `T/smartcontracts/evm/runs/2026-11-23-pqchat-treekem-t3a-summary.txt` to `-t3d-summary.txt` and their mutant
   records; `2026-11-25-treekem512-nethermind.py` (the last-live-leaf commit at 512 leaves on the local Nethermind copy, which
