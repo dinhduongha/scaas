@@ -58,6 +58,9 @@ test/*.t.sol at the root (BlsKat, ExpectRevertLint, FeePolicy, HashToCurve, Mult
 code in them; CI's at-set.sh test runs them.
 test/modules at n2304-kmax4096 (at-set.sh n2304-kmax4096 modules): 0, 35 passed.
 other sets: at-set.sh others sensitive: ok n2816-kmax65536, n2048-kmax1024, n2560-kmax16384 (wall 137m, one capped
-slot); at-set.sh others modules: in the mutant record commit.
+slot); at-set.sh others modules: ok n2048-kmax1024, n2560-kmax16384, n2816-kmax65536, 35 passed each
+(on b9d6e4c30's tree).
+mutants: runs/2026-12-04-public-wraps-A1-mutants.txt, 4 of 4 killed at 8edab0710 (the run at b9d6e4c30 left PW-A1-2
+not loaded: its anchor predated forge fmt; fixed in 8edab0710).
 size gate: 0 errors, 188 contracts. forge fmt (the four touched .sol): OpenFactory, OpenFactoryLib runtime and init
 bytecode identical before and after.
