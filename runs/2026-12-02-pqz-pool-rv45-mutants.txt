@@ -1,0 +1,5 @@
+# rv45 mutants at commit e5c941af4 (name | outcome | test)
+rv45-bound-after-build | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ${CAPPED:-scripts/capped} cargo test --manifest-path pqz-core/ffi/Cargo.toml --release --offline -j2 --no-default-features --features pqzl-rust,set-n2304-kmax4096,prove,test-hooks --test pool length_refusal_builds_no_circuit
+rv45-empty-built | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ${CAPPED:-scripts/capped} cargo test --manifest-path pqz-core/ffi/Cargo.toml --release --offline -j2 --no-default-features --features pqzl-rust,set-n2304-kmax4096,prove,test-hooks --test pool length_refusal_builds_no_circuit
+rv45-count-not-recorded | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ${CAPPED:-scripts/capped} cargo test --manifest-path pqz-core/ffi/Cargo.toml --release --offline -j2 --no-default-features --features pqzl-rust,set-n2304-kmax4096,prove,test-hooks --test pool length_refusal_builds_no_circuit
+3 mutants, 3 killed, 0 survived (0 killed elsewhere), 0 not loaded
