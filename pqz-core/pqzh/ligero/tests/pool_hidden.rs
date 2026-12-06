@@ -143,6 +143,32 @@ fn cheat_h_enc() {
     }
 }
 
+/// L0+L1 review Fable C-1: a payout digit 16 of the same value (`d0 + 16`, `d1 - 1`), the ciphertexts over the same
+/// digits: the digit range alone refuses it (ops 10 and 11; op 8's is pool_note_in's `cheat_ni_digit_16`)
+#[test]
+fn cheat_h_digit_16() {
+    for u1 in [false, true] {
+        let mut f = Fx::new(false, u1);
+        f.digits[0] += 16;
+        f.digits[1] -= 1;
+        assert_eq!(
+            f.digits[0] + 16 * f.digits[1],
+            digits_of(W)[0] + 16 * digits_of(W)[1]
+        );
+        assert!(refused(OP_H, &f), "U{}", u1 as u8);
+    }
+}
+
+#[test]
+fn cheat_noteout_digit_16() {
+    for u1 in [false, true] {
+        let mut f = Fx::new(false, u1);
+        f.digits[0] += 16;
+        f.digits[1] -= 1;
+        assert!(refused(OP_O, &f), "U{}", u1 as u8);
+    }
+}
+
 #[test]
 fn cheat_noteout_enc() {
     for u1 in [false, true] {

@@ -223,6 +223,16 @@ fn hidden_rows(v: &mut Vec<CheatRow>) {
     let mut f = Fx::new(false, false);
     f.cw_other = true;
     add("cheat_noteout_cw", OP_O, &f);
+    // L0+L1 review Fable C-1: a digit 16 of the same value (d0 + 16, d1 - 1) at ops 10 and 11, as op 8's
+    for (n, op) in [
+        ("cheat_h_digit_16/C0 U0", OP_H),
+        ("cheat_noteout_digit_16/U0", OP_O),
+    ] {
+        let mut f = Fx::new(false, false);
+        f.digits[0] += 16;
+        f.digits[1] -= 1;
+        add(n, op, &f);
+    }
     let mut f = Fx::new(false, false);
     f.enc_r = Some(digits_of(W + 1));
     add("cheat_h_enc/C0 U0", OP_H, &f);
@@ -325,6 +335,17 @@ fn ragequit_link_rows(v: &mut Vec<CheatRow>) {
     let mut f = Rq::new(false, true, false);
     f.enc_d = Some(digits_of(V_NOTE + 1));
     add("cheat_rq_enc/C0 U0", OP_RQ, f.make(), f.cheat);
+    // L0+L1 review Fable C-1: a digit 16 of the same value at op 12 HID and op 14
+    let mut f = Rq::new(false, true, false);
+    let mut d = digits_of(V_NOTE);
+    d[0] += 16;
+    d[1] -= 1;
+    f.digits = Some(d);
+    add("cheat_rq_digit_16/C0 U0", OP_RQ, f.make(), f.cheat);
+    let mut f = Ln::new();
+    f.digits[0] += 16;
+    f.digits[1] -= 1;
+    add("cheat_link_digit_16", OP_LN, f.make(), None);
     let mut f = Ln::new();
     f.digits[8] = 1;
     add("cheat_link_digit8", OP_LN, f.make(), None);

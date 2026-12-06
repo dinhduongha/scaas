@@ -101,6 +101,9 @@ pub struct Rq {
     pub nf_other: bool,
     /// `PUB`: the statement's amount
     pub amount: u64,
+    /// `HID`: the witness's digits (default those of `V_NOTE`; also the ciphertexts' unless `enc_d` / `enc_a`; L0+L1
+    /// review Fable C-1: a digit 16 of the same value)
+    pub digits: Option<[u64; 16]>,
     /// `HID`: `v_D` / `v_a` encrypt these digits
     pub enc_d: Option<[u64; 16]>,
     pub enc_a: Option<[u64; 16]>,
@@ -120,6 +123,7 @@ impl Rq {
             cm_other: false,
             nf_other: false,
             amount: V_NOTE,
+            digits: None,
             enc_d: None,
             enc_a: None,
             r_a_bump: false,
@@ -177,7 +181,7 @@ impl Rq {
             let (mut e2_d, mut e2_a) = (vec![0i64; 16], vec![0i64; 16]);
             e2_d[1] = 4;
             e2_a[7] = -6;
-            let d = digits_of(V_NOTE);
+            let d = self.digits.unwrap_or(digits_of(V_NOTE));
             let (u, vd) = encrypt(
                 &[&pk_d],
                 &[msg(self.enc_d.unwrap_or(d))],

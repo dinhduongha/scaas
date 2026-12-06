@@ -206,6 +206,28 @@ fn cheat_link_digit8() {
     assert!(refused(OP_LN, f.make(), None));
 }
 
+/// L0+L1 review Fable C-1: a digit 16 of the same value (`d0 + 16`, `d1 - 1`) at op 12 `HID` and op 14: the digit
+/// range alone refuses it
+#[test]
+fn cheat_rq_digit_16() {
+    for u1 in [false, true] {
+        let mut f = Rq::new(false, true, u1);
+        let mut d = digits_of(V_NOTE);
+        d[0] += 16;
+        d[1] -= 1;
+        f.digits = Some(d);
+        assert!(rq_refused(&f), "HID U{}", u1 as u8);
+    }
+}
+
+#[test]
+fn cheat_link_digit_16() {
+    let mut f = Ln::new();
+    f.digits[0] += 16;
+    f.digits[1] -= 1;
+    assert!(refused(OP_LN, f.make(), None));
+}
+
 #[test]
 fn cheat_link_commit() {
     let mut f = Ln::new();
