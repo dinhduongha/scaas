@@ -419,6 +419,9 @@ in `dev` (it is: PR #66), and is done before Task 6. It is written as tasks in [
     CPU, 45 s of it the pool hash check, against call 28's 60 s bound. Each call keeps that bound, and every set is
     still checked, the pool hash included. Rejected: caching or skipping the parameter search (it weakens the check)
     and raising the bound (the bound is what catches a hang).
+36. **(Task 26's CI; coordinator 2026-12-06)** The pool fuzz targets `pool_op8` … `pool_op14` stay out of `ci.yml`'s
+    fuzz smoke: `gate.sh`'s `fuzz` step runs them, and `pqz-gate.yml` runs it at the four sets on the final core tree.
+    The `pqz` job runs the fuzz crate's unit tests (`op13_expectation_exact`), so PR CI still covers the oracle.
 
 ---
 
