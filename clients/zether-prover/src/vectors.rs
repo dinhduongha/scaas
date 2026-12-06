@@ -493,7 +493,10 @@ pub fn auditor_pop() -> Value {
 /// the entries exist (plan 2026-12-02-zether-anonymity-l0, controller call 6). UNAUDITED.
 pub fn pool() -> Vec<(String, Value)> {
     use crate::pool::{h_pool, h_pool_bytes, label, pool_id, DepositSource, H_POOL_DST};
-    use crate::zether::{op_tag_pool_deposit, prove_pool_deposit, Binding, Header, TransferMode};
+    use crate::zether::{
+        op_tag_pool_deposit, prepare_pool_deposit, prove_pool_deposit, Binding, Header,
+        TransferMode,
+    };
     use ark_ff::Zero;
     let uid: [u8; 32] = hex::decode(&CHAIN_UID[2..]).unwrap().try_into().unwrap();
     let token: [u8; 20] = hex::decode(&TOKEN[2..]).unwrap().try_into().unwrap();
@@ -543,8 +546,7 @@ pub fn pool() -> Vec<(String, Value)> {
     let transfers: Vec<Value> = TransferMode::ALL
         .iter()
         .map(|&mode| {
-            let (st, p, w) = prove_pool_deposit(
-                &gens,
+            let prep = prepare_pool_deposit(
                 &from,
                 header.clone(),
                 mode,
@@ -553,10 +555,10 @@ pub fn pool() -> Vec<(String, Value)> {
                 crate::curve::G::<Bls12381>::zero(),
                 acc,
                 BAL,
-                digest,
                 &mut rng,
             )
             .unwrap();
+            let (st, p, w) = prove_pool_deposit(&gens, prep, digest, &mut rng).unwrap();
             json!({
                 "mode": mode.name(), "opTag": hx(&op_tag_pool_deposit(mode == TransferMode::Bundle)),
                 "statementDigest": hx(&digest), "ctxSource": "test-word", "key": key_json(0, USE_CONF),

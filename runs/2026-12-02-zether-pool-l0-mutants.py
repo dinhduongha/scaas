@@ -867,6 +867,11 @@ TASKS["R1"] = [
        [(SIG, "    if var.hidden {\n        recipient_ok(st)?;\n    }\n    // the contract's public inputs",
          "    // the contract's public inputs")],
        "sigma", "recipient_is_the_keys_ua", "a credit to a key other than the recipient's verified"),
+    # Z-5: the pool deposit proves the transfer it prepared, the digest bound and nothing else changed
+    ("z5-transfer-moves",
+     [(f"{ZP}/src/zether.rs", "    st.header.binding = Binding::Unwrap(statement_digest);\n",
+       "    st.header.binding = Binding::Unwrap(statement_digest);\n    st.header.salt[15] ^= 1;\n")],
+     f"{R_ZP} pool_transfer_independent_of_digest", "the proved transfer is not the prepared one"),
     # Z-2: no bare PLONK verifier in a product build (the doc test plonk_verify_not_public, without test-hooks)
     ("z2-verify-public",
      [(PM, "#[cfg(feature = \"test-hooks\")]\npub fn verify(", "pub fn verify(")],

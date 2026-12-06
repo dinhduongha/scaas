@@ -1849,19 +1849,42 @@ pub fn prove_transfer_multi_ua<C: ZCurve, R: RngCore + CryptoRng>(
     ),
     ZError,
 > {
-    prove_multi(
-        gens, key, header, decoy_fee, mode, false, recipients, y_aud, acc, balance, signer_gas, rng,
-    )
+    let (st, w) = build_multi(
+        key, header, decoy_fee, mode, false, recipients, y_aud, acc, balance, signer_gas, rng,
+    )?;
+    prove_built(gens, st, w, rng)
 }
 
 /// The pool deposit's transfer (overview §2, ZAP-15 (7)): the multi-transfer relation under the pool opTag of `mode`,
 /// one leg of `v` to the sink key `h_pool` ([`crate::pool::h_pool`] of the header's `chainUid` and token, another key
-/// refused: ZAP-15 (2); no UA, no registry lookup), `bindingTag =
-/// ZTX_V1_DIRECT` with `envelopeBinding = statement_digest` (the deposit's signed statement digest, never 0), no decoy
-/// fee (`minDecoyFee` does not apply), and on commit-reveal the memo's `toUA_1 = 0`. `header.fee` is the txFee.
+/// refused: ZAP-15 (2); no UA, no registry lookup), `bindingTag = ZTX_V1_DIRECT` with `envelopeBinding =
+/// statementDigest` (the deposit's signed statement digest, never 0), no decoy fee (`minDecoyFee` does not apply), and
+/// on commit-reveal the memo's `toUA_1 = 0`. `header.fee` is the txFee.
+///
+/// Two steps (review Z-5): the digest covers the typed transfer (its salt, points and memo) and the leaf, so the
+/// transfer is built first ([`prepare_pool_deposit`], its `envelopeBinding` still 0, the salt hedged over the build
+/// without it: CTR-ZTH-30's "as the prover holds it before the salt"), the caller computes the digest over
+/// [`PoolDeposit::statement`], and [`prove_pool_deposit`] proves that same transfer with the digest bound.
+pub struct PoolDeposit<C: ZCurve> {
+    st: MultiTransferStatement<C>,
+    w: MultiTransferWitness<C>,
+}
+
+impl<C: ZCurve> PoolDeposit<C> {
+    /// The transfer the deposit's statement digest is computed over (`envelopeBinding` still 0).
+    pub fn statement(&self) -> &MultiTransferStatement<C> {
+        &self.st
+    }
+
+    /// The sender memo (commit-reveal; empty otherwise).
+    pub fn memo(&self) -> &[u8] {
+        &self.w.memo
+    }
+}
+
+/// Step 1 of the pool deposit's transfer: the salt, the leg to `h_pool` and the memo, no proof.
 #[allow(clippy::too_many_arguments)]
-pub fn prove_pool_deposit<C: ZCurve, R: RngCore + CryptoRng>(
-    gens: &Gens<C>,
+pub fn prepare_pool_deposit<C: ZCurve, R: RngCore + CryptoRng>(
     key: &ZetherKey<C>,
     header: Header,
     mode: TransferMode,
@@ -1870,6 +1893,32 @@ pub fn prove_pool_deposit<C: ZCurve, R: RngCore + CryptoRng>(
     y_aud: G<C>,
     acc: Ciphertext<C>,
     balance: u64,
+    rng: &mut R,
+) -> Result<PoolDeposit<C>, ZError> {
+    let header = Header {
+        binding: Binding::Unwrap([0u8; 32]),
+        ..header
+    };
+    let (st, w) = build_multi(
+        key,
+        header,
+        0,
+        mode,
+        true,
+        &[(h_pool, v)],
+        y_aud,
+        acc,
+        balance,
+        0,
+        rng,
+    )?;
+    Ok(PoolDeposit { st, w })
+}
+
+/// Step 2: the prepared transfer with `envelopeBinding = statement_digest`, checked and proved; nothing else changes.
+pub fn prove_pool_deposit<C: ZCurve, R: RngCore + CryptoRng>(
+    gens: &Gens<C>,
+    prep: PoolDeposit<C>,
     statement_digest: [u8; 32],
     rng: &mut R,
 ) -> Result<
@@ -1883,29 +1932,14 @@ pub fn prove_pool_deposit<C: ZCurve, R: RngCore + CryptoRng>(
     if statement_digest == [0u8; 32] {
         return Err(ZError::BadStatement("pool deposit: statementDigest = 0"));
     }
-    let header = Header {
-        binding: Binding::Unwrap(statement_digest),
-        ..header
-    };
-    prove_multi(
-        gens,
-        key,
-        header,
-        0,
-        mode,
-        true,
-        &[(h_pool, v)],
-        y_aud,
-        acc,
-        balance,
-        0,
-        rng,
-    )
+    let PoolDeposit { mut st, w } = prep;
+    st.header.binding = Binding::Unwrap(statement_digest);
+    prove_built(gens, st, w, rng)
 }
 
+/// Build a multi transfer (salt, legs, memo) without its proof: the statement and the witness, `γ` still unset.
 #[allow(clippy::too_many_arguments)]
-fn prove_multi<C: ZCurve, R: RngCore + CryptoRng>(
-    gens: &Gens<C>,
+fn build_multi<C: ZCurve, R: RngCore + CryptoRng>(
     key: &ZetherKey<C>,
     header: Header,
     decoy_fee: u64,
@@ -1917,14 +1951,7 @@ fn prove_multi<C: ZCurve, R: RngCore + CryptoRng>(
     balance: u64,
     signer_gas: u64,
     rng: &mut R,
-) -> Result<
-    (
-        MultiTransferStatement<C>,
-        MultiTransferProof<C>,
-        MultiTransferWitness<C>,
-    ),
-    ZError,
-> {
+) -> Result<(MultiTransferStatement<C>, MultiTransferWitness<C>), ZError> {
     let mut header = header;
     let g = generator::<C>();
     if acc.c - secret_mul(&acc.d, &key.x)? != g * Fr::<C>::from(balance) {
@@ -2007,20 +2034,40 @@ fn prove_multi<C: ZCurve, R: RngCore + CryptoRng>(
         legs,
         header,
     };
-    st.validate()?;
-    let mut n = Nonces::new(&witness_bytes::<C>(&[&key.x], &st.encode()), rng)?;
     let w = MultiTransferWitness {
         x: key.x,
         s,
-        gamma_v: vs.iter().map(|_| n.next::<C>()).collect(),
+        gamma_v: Vec::new(),
         v: vs,
         t,
         b: Fr::<C>::from(balance),
         b_prime: Fr::<C>::from(b_prime),
-        gamma_b: n.next::<C>(),
+        gamma_b: Fr::<C>::zero(),
         memo,
         decoy_fee,
     };
+    Ok((st, w))
+}
+
+/// The statement's checks, the commitment blinds `γ` (hedged over the final statement) and the proof of a built
+/// transfer.
+fn prove_built<C: ZCurve, R: RngCore + CryptoRng>(
+    gens: &Gens<C>,
+    st: MultiTransferStatement<C>,
+    mut w: MultiTransferWitness<C>,
+    rng: &mut R,
+) -> Result<
+    (
+        MultiTransferStatement<C>,
+        MultiTransferProof<C>,
+        MultiTransferWitness<C>,
+    ),
+    ZError,
+> {
+    st.validate()?;
+    let mut n = Nonces::new(&witness_bytes::<C>(&[&w.x], &st.encode()), rng)?;
+    w.gamma_v = w.v.iter().map(|_| n.next::<C>()).collect();
+    w.gamma_b = n.next::<C>();
     let p = prove_transfer_multi_core(gens, &st, &w, rng)?;
     Ok((st, p, w))
 }
@@ -2283,8 +2330,7 @@ mod tests {
         let mut rng = ChaCha20Rng::seed_from_u64(42);
         assert_ne!(op_tag_pool_deposit(true), op_tag_pool_deposit(false));
         for mode in TransferMode::ALL {
-            let (st, p, w) = prove_pool_deposit(
-                &gens,
+            let prep = prepare_pool_deposit(
                 &key,
                 header.clone(),
                 mode,
@@ -2293,10 +2339,10 @@ mod tests {
                 G::<C>::zero(),
                 acc,
                 1_000_000,
-                digest,
                 &mut rng,
             )
             .unwrap();
+            let (st, p, w) = prove_pool_deposit(&gens, prep, digest, &mut rng).unwrap();
             let b = st.encode();
             assert_eq!(b[..32], op_tag_pool_deposit(mode == TransferMode::Bundle));
             assert_eq!(b[160..192], keccak256(b"ZTX_V1_DIRECT"), "bindingTag");
@@ -2325,8 +2371,7 @@ mod tests {
                 );
             }
         }
-        let zero = prove_pool_deposit(
-            &gens,
+        let prep = prepare_pool_deposit(
             &key,
             header,
             TransferMode::Bundle,
@@ -2335,9 +2380,10 @@ mod tests {
             G::<C>::zero(),
             acc,
             1_000_000,
-            [0u8; 32],
             &mut rng,
-        );
+        )
+        .unwrap();
+        let zero = prove_pool_deposit(&gens, prep, [0u8; 32], &mut rng);
         assert!(matches!(zero, Err(ZError::BadStatement(_))));
     }
 
@@ -2368,8 +2414,7 @@ mod tests {
         };
         let mut rng = ChaCha20Rng::seed_from_u64(43);
         let mut deposit = |sink: G<C>| {
-            prove_pool_deposit(
-                &gens,
+            let prep = prepare_pool_deposit(
                 &key,
                 header.clone(),
                 TransferMode::Bundle,
@@ -2378,9 +2423,9 @@ mod tests {
                 G::<C>::zero(),
                 acc,
                 1_000_000,
-                [0x5d; 32],
                 &mut rng,
-            )
+            )?;
+            prove_pool_deposit(&gens, prep, [0x5d; 32], &mut rng)
         };
         let (st, _, _) = deposit(h_pool(&uid, &token)).unwrap();
         for (name, sink) in [
@@ -2395,6 +2440,65 @@ mod tests {
             let mut bad = st.clone();
             bad.legs[0].y_t = sink;
             assert!(bad.validate().is_err(), "{name} passed the statement check");
+        }
+    }
+
+    /// Review Z-5 (Codex A-7, X-3, C-1, E-1): the pool deposit's transfer is built once, its digest computed over it, and
+    /// that same transfer proved with the digest bound: under either digest every field but `envelopeBinding` is the
+    /// prepared one, in both storage modes, and the proof verifies.
+    #[test]
+    fn pool_transfer_independent_of_digest() {
+        type C = Bls12381;
+        let gens = Gens::<C>::new();
+        let key = ZetherKey::<C>::conf(&[7u8; 64], 60, 0).unwrap();
+        let acc = encrypt(&key.y, 1_000_000, &Fr::<C>::from(987_654_321u64)).unwrap();
+        let (uid, token) = ([0x24u8; 32], [0x11u8; 20]);
+        let header = Header {
+            chain_id: 31337,
+            chain_uid: uid,
+            token,
+            binding: Binding::Direct,
+            send_counter: 3,
+            acc_seq: 5,
+            fee: 0,
+            beneficiary: [0; 32],
+            amount: 0,
+            recipient: [0; 32],
+            salt: [0; 16],
+            memo_hash: [0; 32],
+            valid_until_block: 1_000,
+        };
+        for mode in TransferMode::ALL {
+            let prep = || {
+                prepare_pool_deposit(
+                    &key,
+                    header.clone(),
+                    mode,
+                    h_pool(&uid, &token),
+                    250_000,
+                    G::<C>::zero(),
+                    acc,
+                    1_000_000,
+                    &mut ChaCha20Rng::seed_from_u64(44),
+                )
+                .unwrap()
+            };
+            let built = prep().statement().clone();
+            // the caller's digest of the built transfer (a stand-in for §5's typed digest)
+            let digest = keccak256(&built.encode());
+            for d in [digest, [0x5e; 32]] {
+                let (st, p, _) =
+                    prove_pool_deposit(&gens, prep(), d, &mut ChaCha20Rng::seed_from_u64(45))
+                        .unwrap();
+                let mut back = st.clone();
+                back.header.binding = Binding::Unwrap([0u8; 32]);
+                assert!(
+                    back == built,
+                    "{mode:?}: the proved transfer is not the prepared one"
+                );
+                assert_eq!(st.encode()[192..224], d, "envelopeBinding");
+                verify_transfer_multi(&gens, &st, &p).unwrap();
+            }
         }
     }
 }

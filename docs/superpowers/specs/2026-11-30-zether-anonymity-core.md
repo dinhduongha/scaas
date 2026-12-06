@@ -560,7 +560,7 @@ Zether transfer prover, its own arkworks major, ZAP-74; review R2-3; the spike s
 
 | Part | Rust (`zether-pool`) | Solidity (contract layer) | Vector rows (ZAP-79) |
 |---|---|---|---|
-| the transfer statement and prover under the pool `opTag` (§2; ZAP-15 (7); reviews Z-4, X-15) | the existing builder and prover, taking the pool `opTag`, `H_pool` as the one receiver key, `envelopeBinding = statementDigest`, the memo's `toUA_1 = 0` | `ZetherLib`'s builder and the transfer verifier (§2) | the transfer rows under both pool `opTag`s, byte-equal to the Solidity builder |
+| the transfer statement and prover under the pool `opTag` (§2; ZAP-15 (7); reviews Z-4, X-15) | the existing builder and prover, taking the pool `opTag`, `H_pool` as the one receiver key, `envelopeBinding = statementDigest`, the memo's `toUA_1 = 0`; in two steps, as the digest covers the transfer: the transfer (salt, leg, memo; the salt hedged over the build without the digest, CTR-ZTH-30), then the proof of that same transfer with the digest bound (review Z-5) | `ZetherLib`'s builder and the transfer verifier (§2) | the transfer rows under both pool `opTag`s, byte-equal to the Solidity builder |
 | `H_pool`, `poolId`, labels (ZAP-5, ZAP-6, ZAP-24) | hash to curve and the two derivations | the token (contract layer) | the derivation rows |
 | the note and association trees (ZAP-7, ZAP-12) | zeros, frontier, paths | the pool body library | the tree rows |
 | `wMemo` recovery (ZAP-64) | the mask's inverse | — | the memo rows |
