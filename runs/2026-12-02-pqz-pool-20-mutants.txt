@@ -1,4 +1,3 @@
-# 20 mutants at commit d115a6be6 (name | outcome | test)
-v-select-c1-ragequit | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G scripts/capped cargo test --manifest-path pqz-core/ffi/Cargo.toml --release --offline -j2 --no-default-features --features pqzl-rust,set-n2304-kmax4096,prove,test-hooks --test pool_vectors proof_rows_follow_selection
-v-skip-cheat-row | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G scripts/capped cargo test --manifest-path pqz-core/ffi/Cargo.toml --release --offline -j2 --no-default-features --features pqzl-rust,set-n2304-kmax4096,prove,test-hooks --test pool_vectors cheats_refused
-2 mutants, 2 killed, 0 survived (0 killed elsewhere), 0 not loaded
+# 20 mutants at commit 9d81260a2 (name | outcome | test)
+v-step1-memo-unfolded | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G scripts/capped cargo test --manifest-path pqz-core/ffi/Cargo.toml --release --offline -j2 --no-default-features --features pqzl-rust,set-n2304-kmax4096,prove,test-hooks --test pool_vectors -- step1_rows proofs_check
+1 mutants, 1 killed, 0 survived (0 killed elsewhere), 0 not loaded
