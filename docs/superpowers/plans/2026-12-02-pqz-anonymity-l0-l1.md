@@ -406,6 +406,14 @@ in `dev` (it is: PR #66), and is done before Task 6. It is written as tasks in [
     at `5a7018823`) is later than this plan's amendment of 2026-12-06 and moves the stage, the fixture schema and the
     forge writer to L2's Task 9 as `test-hooks`-only code (its affected steps, no full gate, owner 2026-11-16). The
     core tree is final without it.
+33. **(Task 22, Step 5; coordinator 2026-12-06)** The mutant `pc-op1-accepts-pool-id` drops both guards that refuse a
+    pool id under ops 1–7: `known()` and the `forms()` / `built_legs()` refusal, so op 3 passes them. The tests
+    `op3_under_each_pool_id` and the op-7 test assert the decoder's exact `Err(ProofSystemId)`, not only `…00`.
+34. **(L0 review vector batch; coordinator 2026-12-06)** Group 10 (the NOTE-IN fixture under PQP-5's sink key) moves to
+    the end of the L0 vector-touching fixes (groups 10, 12, 13; V-4, V-5). One regeneration of the three pool sets
+    follows, locally and one set at a time (writing committed vectors is not a test run; CI cannot write them).
+    `--check` runs at n2304-kmax4096 locally, the other two sets in CI's pool-vector jobs. The commit records each
+    set's wall time and its old → new `proofKeccak` counts.
 
 ---
 
@@ -870,7 +878,7 @@ commits, mutants after the task's commit (Global Constraints).
 - [ ] **Step 2: Run** R-ffi `--test pool_precompile`. Expected red: `assertion left == right failed` on `pool_valid_rows` (ops 8–14 answer `…00` today).
 - [ ] **Step 3: Implement** the routing and op 13.
 - [ ] **Step 4: Run** R-ffi `--test pool_precompile` at four sets; R-ffi (whole crate, existing tests unchanged). Expected: PASS.
-- [ ] **Step 5: Mutants** (`POOL_TASK=22`): `pc-skip-outer-max` killed by `proof_over_max_pqzh`; `pc-op1-accepts-pool-id` (the one guard that refuses a pool id for ops 1–7 dropped, so op 3 passes it too) killed by `op3_under_each_pool_id`; `pc-op13-prefix-only` (op 13 accepts trailing bytes) killed by `selftest_exact_input`. Gate: R-ffi, R-stmt, R-lint.
+- [ ] **Step 5: Mutants** (`POOL_TASK=22`): `pc-skip-outer-max` killed by `proof_over_max_pqzh`; `pc-op1-accepts-pool-id` (the one guard that refuses a pool id for ops 1–7 dropped, so op 3 passes it too) killed by `op3_under_each_pool_id` (controller call 33); `pc-op13-prefix-only` (op 13 accepts trailing bytes) killed by `selftest_exact_input`. Gate: R-ffi, R-stmt, R-lint.
 - [ ] **Step 6: Commit** `pqz-pool L1 T22: precompile ops 8-14 and op 13 (verify_input)`.
 
 ### Task 23: `pqz-offchain`: the same dispatch, the pool rows as its test

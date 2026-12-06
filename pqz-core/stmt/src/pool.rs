@@ -19,6 +19,11 @@ pub const OP_POOL_RAGEQUIT: u8 = 12;
 pub const OP_POOL_SELFTEST: u8 = 13;
 pub const OP_POOL_LINK: u8 = 14;
 
+/// whether `op` carries a pool statement (8-12, 14; op 13, the pool self-test, has none)
+pub fn is_pool_op(op: u8) -> bool {
+    matches!(op, 8..=12 | 14)
+}
+
 /// whether this set has the anonymity pool (gen_set.py; `n2816-kmax65536` has none)
 pub const HAS_POOL: bool = set::HAS_POOL;
 /// the pool ids of this set per `hashMatrix` (PQP-51; zero without a pool)
@@ -362,7 +367,8 @@ pub struct PoolStmt {
     pub body: Body,
 }
 
-fn is_pool_id(id: &Word) -> bool {
+/// whether `id` is one of this set's two pool ids (never at a set without a pool)
+pub fn is_pool_id(id: &Word) -> bool {
     HAS_POOL && (*id == PQZH_POOL_ID_MDS || *id == PQZH_POOL_ID_P2)
 }
 

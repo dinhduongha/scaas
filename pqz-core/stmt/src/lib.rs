@@ -181,11 +181,12 @@ pub fn forms(id: &Word) -> &'static [Form] {
     }
 }
 
-/// `MAX_PROOF(id)`; `None` for an id this codec does not know
+/// `MAX_PROOF(id)`; `None` for an id this codec does not know. A pool id (ops 8-12, 14) has PQZH's outer tier,
+/// `MAX_PROOF_PQZH` (PQP-50; the inner tier is the variant's `max_proof_len`, checked by the pool verify)
 pub fn max_proof(id: &Word) -> Option<usize> {
     if *id == PQZL_ID || *id == PQZL_SPLIT_ID {
         Some(MAX_PROOF_PQZL)
-    } else if is_pqzh(id) {
+    } else if is_pqzh(id) || pool::is_pool_id(id) {
         Some(MAX_PROOF_PQZH)
     } else {
         None
@@ -529,6 +530,8 @@ pub enum Stmt<'a> {
     Multi(Multi<'a>),
     /// op 6, empty statement
     SelfTest,
+    /// ops 8-12 and 14, the anonymity pool's statements (`pool::decode_pool`; pqz-pool L1 Task 22, PQP-50)
+    Pool(pool::PoolStmt),
 }
 
 impl<'a> Debit<'a> {
@@ -571,7 +574,7 @@ impl<'a> Stmt<'a> {
             Stmt::Register(_) => Some(Form::Register),
             Stmt::Debit(d) => Some(d.form),
             Stmt::Disclose(d) => Some(d.form),
-            Stmt::Multi(_) | Stmt::SelfTest => None,
+            Stmt::Multi(_) | Stmt::SelfTest | Stmt::Pool(_) => None,
         }
     }
     pub fn proof_system_id(&self) -> Option<&Word> {
@@ -580,6 +583,7 @@ impl<'a> Stmt<'a> {
             Stmt::Debit(d) => Some(&d.header[H_ID]),
             Stmt::Disclose(d) => Some(&d.words[1]),
             Stmt::Multi(m) => Some(&m.header[H_ID]),
+            Stmt::Pool(p) => Some(&p.header.psid),
             Stmt::SelfTest => None,
         }
     }
@@ -599,6 +603,7 @@ impl<'a> Stmt<'a> {
         match self {
             Stmt::SelfTest => {}
             Stmt::Multi(m) => return m.encode(),
+            Stmt::Pool(p) => return p.encode(),
             Stmt::Register(r) => {
                 out.reserve(Form::Register.stmt_len());
                 r.words.iter().for_each(|w| out.extend_from_slice(w));
@@ -1167,8 +1172,10 @@ pub fn input(op: u8, stmt: &[u8], proof: &[u8]) -> Vec<u8> {
     out
 }
 
-/// The precompile's decoder (D5, D15, R6): `≤ MAX_INPUT`, the statement as `parse`, `1 ≤ len(proof) ≤
-/// MAX_PROOF(id)`; SELFTEST is exactly `06 00000000`.
+/// The precompile's decoder (D5, D15, R6): `≤ MAX_INPUT`, the statement as `parse` (ops 8-12 and 14 as
+/// `pool::decode_pool`, PQP-50: the opTag of the op, a pool id of this set, the variant's length, every word canonical),
+/// `1 ≤ len(proof) ≤ MAX_PROOF(id)`; SELFTEST is exactly `06 00000000` (op 13, the pool's, is pqz-ffi's: exactly
+/// `0d 00000000`, refused here as an unknown op).
 pub fn decode_input(b: &[u8]) -> Result<Input<'_>, Reject> {
     if b.len() < 5 || b.len() > MAX_INPUT {
         return Err(Reject::Input);
@@ -1180,7 +1187,11 @@ pub fn decode_input(b: &[u8]) -> Result<Input<'_>, Reject> {
         return Err(Reject::Input);
     }
     let (stmt_bytes, proof) = rest.split_at(n);
-    let stmt = parse(op, stmt_bytes)?;
+    let stmt = if pool::is_pool_op(op) {
+        Stmt::Pool(pool::decode_pool(op, stmt_bytes)?)
+    } else {
+        parse(op, stmt_bytes)?
+    };
     match stmt.proof_system_id() {
         None => {
             if !proof.is_empty() {

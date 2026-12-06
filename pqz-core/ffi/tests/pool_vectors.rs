@@ -3,18 +3,18 @@
 //! the committed one too; a changed `derive.json` is `STALE_INPUT derive.json`; Rust's `π` equals clientkeys'
 //! (`derive.json`, every chain and token). Mutants `POOL_TASK=18`. UNAUDITED.
 
+mod pool_common;
+
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::process::{Command, Output};
+
+use pool_common::{apply_edits, field, num, unhex, vectors};
 
 use pqz_stmt::SET;
 use pqzh_ligero::pool::pool_dom;
 
 const BIN: &str = env!("CARGO_BIN_EXE_pqz-pool-vectors");
-
-fn vectors() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../smartcontracts/vectors/pqz-pool")
-}
 
 fn run(args: &[&str]) -> Output {
     Command::new(BIN)
@@ -100,13 +100,6 @@ fn notes_refuse_stale_derive() {
     );
 }
 
-/// a `"key":"value"` string field of one JSON line
-fn field<'a>(line: &'a str, key: &str) -> &'a str {
-    let k = format!("\"{key}\":\"");
-    let at = line.find(&k).unwrap() + k.len();
-    &line[at..at + line[at..].find('"').unwrap()]
-}
-
 fn bytes<const L: usize>(hex: &str) -> [u8; L] {
     let h = hex.strip_prefix("0x").unwrap();
     std::array::from_fn(|i| u8::from_str_radix(&h[2 * i..2 * i + 2], 16).unwrap())
@@ -139,21 +132,6 @@ fn stmt_rows() -> Vec<String> {
     s.lines()
         .filter(|l| l.contains("\"relation\":"))
         .map(str::to_string)
-        .collect()
-}
-
-fn num(line: &str, key: &str) -> usize {
-    let k = format!("\"{key}\":");
-    let at = line.find(&k).unwrap() + k.len();
-    let end = line[at..].find([',', '}']).unwrap();
-    line[at..at + end].parse().unwrap()
-}
-
-fn unhex(h: &str) -> Vec<u8> {
-    let h = h.strip_prefix("0x").unwrap();
-    (0..h.len())
-        .step_by(2)
-        .map(|i| u8::from_str_radix(&h[i..i + 2], 16).unwrap())
         .collect()
 }
 
@@ -418,40 +396,6 @@ fn cheats_refused() {
         s.contains("\"counts\": {\"rows\":75,\"killing\":74,\"refusalOnly\":1}"),
         "the counts line"
     );
-}
-
-/// one row's edits applied in order (negative.json's vocabulary: op, stmt_set, stmt_resize, stmt_flip, proof_resize,
-/// proof_flip)
-fn apply_edits(row: &str, op: &mut u8, st: &mut Vec<u8>, pf: &mut Vec<u8>) -> usize {
-    let at = row.find("\"edits\":[").unwrap() + 9;
-    let list = &row[at..at + row[at..].find("}]").unwrap() + 1];
-    let mut k = 0;
-    for e in list.split("},{") {
-        let e = e.trim_matches(|c| c == '{' || c == '}');
-        let (key, val) = e.split_once(':').unwrap();
-        let nums = |v: &str| -> Vec<String> {
-            v.trim_matches(|c| c == '[' || c == ']')
-                .split(',')
-                .map(|x| x.trim_matches('"').to_string())
-                .collect()
-        };
-        let v = nums(val);
-        let u = |i: usize| v[i].parse::<usize>().unwrap();
-        match key.trim_matches('"') {
-            "op" => *op = u(0) as u8,
-            "stmt_set" => {
-                let b = unhex(&v[1]);
-                st[u(0)..u(0) + b.len()].copy_from_slice(&b);
-            }
-            "stmt_resize" => st.resize(u(0), 0),
-            "stmt_flip" => st[u(0)] ^= 1 << u(1),
-            "proof_resize" => pf.resize(u(0), 0),
-            "proof_flip" => pf[u(0)] ^= 1 << u(1),
-            other => panic!("unknown edit {other}"),
-        }
-        k += 1;
-    }
-    k
 }
 
 /// PQP-119 kind (a): every positive that stores its proof has the sixteen named byte mutations; each edited input is

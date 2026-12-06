@@ -123,12 +123,17 @@ pub fn decode(input: &[u8]) -> Result<Input<'_>, Reject> {
     pqz_stmt::decode_input(input)
 }
 
-/// Decode and verify one input of op 1..5 or 7: true only for a canonical input whose proof the id's verifier accepts.
-/// Op 6 (self-test) and anything undecodable is false. Panics propagate (callers: [`precompile`] catches them).
+/// Decode and verify one input of op 1..5, 7, 8..12 or 14: true only for a canonical input whose proof the id's
+/// verifier accepts; a pool statement (ops 8-12, 14) after the decoder's pre-checks (PQP-50) goes to the one pool
+/// verify ([`pool::verify`], its inner tier `max_proof_len`; pqz-pool L1 Task 22). Op 6 and op 13 (the self-tests)
+/// and anything undecodable is false. Panics propagate (callers: [`precompile`] catches them).
 pub fn verify_input(input: &[u8]) -> Result<bool, NodeFault> {
     let Ok(inp) = decode(input) else {
         return Ok(false);
     };
+    if let pqz_stmt::Stmt::Pool(_) = inp.stmt {
+        return pool::verify(inp.op, inp.stmt_bytes, inp.proof);
+    }
     match inp.stmt.proof_system_id() {
         Some(id) if *id == PQZL_ID => pqzl::verify_fast(inp.op, inp.stmt_bytes, inp.proof),
         Some(id) if *id == PQZH_ID => pqzh::verify(inp.op, inp.stmt_bytes, inp.proof),
@@ -151,6 +156,9 @@ fn run(input: &[u8]) -> Outcome {
     match catch_unwind(|| {
         if input == [6, 0, 0, 0, 0] {
             selftest::selftest()
+        } else if input == [13, 0, 0, 0, 0] {
+            // the pool self-test (PQP-51): exactly this input; any other op-13 input decodes to nothing (`…00`)
+            selftest::pool_digest()
         } else {
             verify_input(input).map(|ok| if ok { VALID } else { INVALID })
         }

@@ -490,7 +490,9 @@ pub fn parse(op: u8, stmt: &[u8]) -> Option<Stmt> {
             }
         }
         // op 7 returned above (parse_multi); op 6 has no relation
-        pqz_stmt::Stmt::Multi(_) | pqz_stmt::Stmt::SelfTest => return None,
+        pqz_stmt::Stmt::Multi(_) | pqz_stmt::Stmt::SelfTest | pqz_stmt::Stmt::Pool(_) => {
+            return None
+        }
     })
 }
 
