@@ -1163,12 +1163,12 @@ curve's precompiles or host functions ([CTR-ZTH-52](../../contracts/zether.md#CT
 | Family | Status | Reason |
 |---|---|---|
 | Soroban | PLANNED with classical Zether's `zether-soroban` round (chain-support row 21: `P`) | that round ports Zether first; it then states this design's verifiers on Soroban's BLS12-381 host functions, its state budget and fee rows |
-| Solana | PLANNED | no classical Zether kind (row 20: `M family round`) |
-| NEAR | PLANNED | no classical Zether kind (row 16) |
-| Algorand | PLANNED | no classical Zether kind (row 17) |
-| Move (Aptos, Sui) | PLANNED | no classical Zether kind (rows 19, 22) |
-| TON | PLANNED | no classical Zether kind (row 23) |
-| Cosmos | PLANNED | no classical Zether kind (row 18) |
+| Solana | PLANNED | no classical Zether kind yet, the family not surveyed (row 20: `M family round`); target per [ARCH-POS-40](../../decisions.md#ARCH-POS-40) |
+| NEAR | PLANNED | no classical Zether kind yet, the family not surveyed (row 16); target per [ARCH-POS-40](../../decisions.md#ARCH-POS-40) |
+| Algorand | PLANNED | no classical Zether kind yet, the family not surveyed (row 17); target per [ARCH-POS-40](../../decisions.md#ARCH-POS-40) |
+| Move (Aptos, Sui) | PLANNED | no classical Zether kind yet, the family not surveyed (rows 19, 22); target per [ARCH-POS-40](../../decisions.md#ARCH-POS-40) |
+| TON | PLANNED | no classical Zether kind yet, the family not surveyed (row 23); target per [ARCH-POS-40](../../decisions.md#ARCH-POS-40) |
+| Cosmos | PLANNED | no classical Zether kind yet, the family not surveyed (row 18); target per [ARCH-POS-40](../../decisions.md#ARCH-POS-40) |
 
 On a non-EVM family a missing host function runs in software where the family can
 ([ARCH-POS-18](../../decisions.md#ARCH-POS-18)); on EVM there is no software path for this design (ruling 12, ZAP-80); a limit

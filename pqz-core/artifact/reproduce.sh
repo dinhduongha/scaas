@@ -322,7 +322,7 @@ run ffi-bench.jsonl ffi cargo run $C --features prove,test-hooks --example ffi_b
 # check mode only: the image never rewrites them); tamper.py (179 single-leaf edits, each caught) with --full only
 V=../smartcontracts/vectors/pqz
 step "vectors: pqz-vectors --check (a second generation, byte for byte, every proof and negative input through pqz_precompile)"
-run vectors-build.txt ffi cargo build $C --features prove --bin pqz-vectors
+run vectors-build.txt ffi cargo build $C --features prove,hazmat --bin pqz-vectors
 run vectors-check.txt ffi target/release/pqz-vectors --check
 step "vectors: pqz_kat.py --check (independent Python)"
 run vectors-pqz-kat.txt . python3 -I $V/pqz_kat.py --check

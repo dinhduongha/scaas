@@ -94,15 +94,17 @@ contract Tier2Test is V2Fixture {
         assertEq(t.totalSupply(), 0);
     }
 
-    /// 1 USDC → 100 điểm (`D = 0`): 1:10⁴. 15 000 raw mint 1 điểm và để 5 000 trong reserve (review L2).
-    function test_previewWrapUsedAndDustInReserve() public {
+    /// 1 USDC → 100 điểm (`D = 0`): 1:10⁴. 15 000 raw mint 1 điểm; the wrap pulls only the 10 000 it stands for,
+    /// the 5 000 remainder stays with the sender (CTR-TOK-04 Change, owner 2026-12-04; was: in the reserve, review L2).
+    function test_previewWrapUsedAndRemainderStaysWithSender() public {
         WrappedToken t = _single(address(usdc), 0, 1, 1e4, _fixedRate());
         (uint256 minted, uint256 used) = t.previewWrap(address(usdc), 15_000);
         assertEq(minted, 1);
         assertEq(used, 10_000);
         assertEq(_wrap(t, usdc, alice, 15_000), 1);
         (,, uint256 reserve,,) = t.legOf(address(usdc));
-        assertEq(reserve, 15_000);
+        assertEq(reserve, 10_000);
+        assertEq(usdc.balanceOf(alice), 5_000);
     }
 
     function test_zeroOutputsRevert() public {

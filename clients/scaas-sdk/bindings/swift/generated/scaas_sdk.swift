@@ -5005,6 +5005,8 @@ public protocol OpProtocol: AnyObject, Sendable {
      */
     func blsMultiPopPartOk(keyData: String, part: BlsMultiPart)  -> Bool
     
+    func dropUnsent(op: String) async throws 
+    
     func followImported(op: String) async throws 
     
     func handOff(prepared: Prepared) async throws  -> SignedOpBlob
@@ -5145,6 +5147,23 @@ open func blsMultiPopPartOk(keyData: String, part: BlsMultiPart) -> Bool  {
         FfiConverterTypeBlsMultiPart_lower(part),$0
     )
 })
+}
+    
+open func dropUnsent(op: String)async throws   {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_op_drop_unsent(
+                    self.uniffiCloneHandle(),
+                    FfiConverterString.lower(op)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_void,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_void,
+            freeFunc: ffi_scaas_sdk_rust_future_free_void,
+            liftFunc: { $0 },
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
 }
     
 open func followImported(op: String)async throws   {
@@ -27571,13 +27590,20 @@ public struct ZetherTransfer: Equatable, Hashable {
      */
     public var tableBits: UInt32?
     public var boundBits: UInt32?
+    /**
+     * the auditor choice ([`ZetherAuditorChoice`]; `None`: the token's mode decides)
+     */
+    public var auditor: ZetherAuditorChoice?
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
     public init(seed: String, account: UInt32, chain: String, token: String, batch: String, toUa: String, amount: String, validUntilBlock: UInt64, envelope: Envelope, 
         /**
          * the BSGS bits of the balance the proof needs (`None`: the facade's defaults)
-         */tableBits: UInt32?, boundBits: UInt32?) {
+         */tableBits: UInt32?, boundBits: UInt32?, 
+        /**
+         * the auditor choice ([`ZetherAuditorChoice`]; `None`: the token's mode decides)
+         */auditor: ZetherAuditorChoice? = nil) {
         self.seed = seed
         self.account = account
         self.chain = chain
@@ -27589,6 +27615,7 @@ public struct ZetherTransfer: Equatable, Hashable {
         self.envelope = envelope
         self.tableBits = tableBits
         self.boundBits = boundBits
+        self.auditor = auditor
     }
 
     
@@ -27617,7 +27644,8 @@ public struct FfiConverterTypeZetherTransfer: FfiConverterRustBuffer {
                 validUntilBlock: FfiConverterUInt64.read(from: &buf), 
                 envelope: FfiConverterTypeEnvelope.read(from: &buf), 
                 tableBits: FfiConverterOptionUInt32.read(from: &buf), 
-                boundBits: FfiConverterOptionUInt32.read(from: &buf)
+                boundBits: FfiConverterOptionUInt32.read(from: &buf), 
+                auditor: FfiConverterOptionTypeZetherAuditorChoice.read(from: &buf)
         )
     }
 
@@ -27633,6 +27661,7 @@ public struct FfiConverterTypeZetherTransfer: FfiConverterRustBuffer {
         FfiConverterTypeEnvelope.write(value.envelope, into: &buf)
         FfiConverterOptionUInt32.write(value.tableBits, into: &buf)
         FfiConverterOptionUInt32.write(value.boundBits, into: &buf)
+        FfiConverterOptionTypeZetherAuditorChoice.write(value.auditor, into: &buf)
     }
 }
 
@@ -27673,10 +27702,17 @@ public struct ZetherTransferMulti: Equatable, Hashable {
     public var envelope: Envelope
     public var tableBits: UInt32?
     public var boundBits: UInt32?
+    /**
+     * the auditor choice ([`ZetherAuditorChoice`]; `None`: the token's mode decides)
+     */
+    public var auditor: ZetherAuditorChoice?
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
-    public init(seed: String, account: UInt32, chain: String, token: String, batch: String, recipients: [ZetherLeg], decoys: UInt32, decoyFee: String, uaSignerGas: UInt64, validUntilBlock: UInt64, envelope: Envelope, tableBits: UInt32?, boundBits: UInt32?) {
+    public init(seed: String, account: UInt32, chain: String, token: String, batch: String, recipients: [ZetherLeg], decoys: UInt32, decoyFee: String, uaSignerGas: UInt64, validUntilBlock: UInt64, envelope: Envelope, tableBits: UInt32?, boundBits: UInt32?, 
+        /**
+         * the auditor choice ([`ZetherAuditorChoice`]; `None`: the token's mode decides)
+         */auditor: ZetherAuditorChoice? = nil) {
         self.seed = seed
         self.account = account
         self.chain = chain
@@ -27690,6 +27726,7 @@ public struct ZetherTransferMulti: Equatable, Hashable {
         self.envelope = envelope
         self.tableBits = tableBits
         self.boundBits = boundBits
+        self.auditor = auditor
     }
 
     
@@ -27720,7 +27757,8 @@ public struct FfiConverterTypeZetherTransferMulti: FfiConverterRustBuffer {
                 validUntilBlock: FfiConverterUInt64.read(from: &buf), 
                 envelope: FfiConverterTypeEnvelope.read(from: &buf), 
                 tableBits: FfiConverterOptionUInt32.read(from: &buf), 
-                boundBits: FfiConverterOptionUInt32.read(from: &buf)
+                boundBits: FfiConverterOptionUInt32.read(from: &buf), 
+                auditor: FfiConverterOptionTypeZetherAuditorChoice.read(from: &buf)
         )
     }
 
@@ -27738,6 +27776,7 @@ public struct FfiConverterTypeZetherTransferMulti: FfiConverterRustBuffer {
         FfiConverterTypeEnvelope.write(value.envelope, into: &buf)
         FfiConverterOptionUInt32.write(value.tableBits, into: &buf)
         FfiConverterOptionUInt32.write(value.boundBits, into: &buf)
+        FfiConverterOptionTypeZetherAuditorChoice.write(value.auditor, into: &buf)
     }
 }
 
@@ -29839,6 +29878,12 @@ public enum InFlight: Equatable, Hashable {
      * until the user's word, `Op::follow_imported`
      */
     case imported
+    /**
+     * an `OFFCHAIN` PQZ debit signed and written ahead whose verdict is not attached (refused or unreachable, or the payer's
+     * transaction refused at the attach: `Op::refusal` names why; core-l0 G-1): nothing has left the SDK; `resume` or
+     * `resend` asks again, `Op::drop_unsent` ends it
+     */
+    case verdictPending
 
 
 
@@ -29879,6 +29924,8 @@ public struct FfiConverterTypeInFlight: FfiConverterRustBuffer {
         case 9: return .simRefused
         
         case 10: return .imported
+        
+        case 11: return .verdictPending
         
         default: throw UniffiInternalError.unexpectedEnumCase
         }
@@ -29926,6 +29973,10 @@ public struct FfiConverterTypeInFlight: FfiConverterRustBuffer {
         
         case .imported:
             writeInt(&buf, Int32(10))
+        
+        
+        case .verdictPending:
+            writeInt(&buf, Int32(11))
         
         }
     }
@@ -32779,6 +32830,79 @@ public func FfiConverterTypeUnlock_lower(_ value: Unlock) -> RustBuffer {
 }
 
 
+// Note that we don't yet support `indirect` for enums.
+// See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
+/**
+ * The sender's auditor choice on a Zether transfer (CTR-ZTH-42's SDK surface; core-l0 CZT-7, ZP-CZT-2): in JSON `"include"`
+ * or `"omit"`. Absent, the token's mode decides: FULL and OPTIONAL include, NONE omits (the bytes of every token before the
+ * field). Given, OPTIONAL follows it (`Omit`: the statement's `Y_a = O`, every `C_aud = O`); `Omit` on FULL and `Include` on
+ * NONE are `Argument` before any proof. The resolved choice is the review field `auditor`.
+ */
+
+public enum ZetherAuditorChoice: Equatable, Hashable {
+    
+    case include
+    case omit
+
+
+
+
+
+}
+
+#if compiler(>=6)
+extension ZetherAuditorChoice: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeZetherAuditorChoice: FfiConverterRustBuffer {
+    typealias SwiftType = ZetherAuditorChoice
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ZetherAuditorChoice {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+        
+        case 1: return .include
+        
+        case 2: return .omit
+        
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: ZetherAuditorChoice, into buf: inout [UInt8]) {
+        switch value {
+        
+        
+        case .include:
+            writeInt(&buf, Int32(1))
+        
+        
+        case .omit:
+            writeInt(&buf, Int32(2))
+        
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeZetherAuditorChoice_lift(_ buf: RustBuffer) throws -> ZetherAuditorChoice {
+    return try FfiConverterTypeZetherAuditorChoice.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeZetherAuditorChoice_lower(_ value: ZetherAuditorChoice) -> RustBuffer {
+    return FfiConverterTypeZetherAuditorChoice.lower(value)
+}
+
+
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
@@ -33518,6 +33642,30 @@ fileprivate struct FfiConverterOptionTypeProfileUnlock: FfiConverterRustBuffer {
         switch try readInt(&buf) as Int8 {
         case 0: return nil
         case 1: return try FfiConverterTypeProfileUnlock.read(from: &buf)
+        default: throw UniffiInternalError.unexpectedOptionalTag
+        }
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterOptionTypeZetherAuditorChoice: FfiConverterRustBuffer {
+    typealias SwiftType = ZetherAuditorChoice?
+
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        guard let value = value else {
+            writeInt(&buf, Int8(0))
+            return
+        }
+        writeInt(&buf, Int8(1))
+        FfiConverterTypeZetherAuditorChoice.write(value, into: &buf)
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
+        switch try readInt(&buf) as Int8 {
+        case 0: return nil
+        case 1: return try FfiConverterTypeZetherAuditorChoice.read(from: &buf)
         default: throw UniffiInternalError.unexpectedOptionalTag
         }
     }
@@ -35996,6 +36144,9 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_scaas_sdk_checksum_method_op_bls_multi_pop_part_ok() != 1443) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_op_drop_unsent() != 14593) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_scaas_sdk_checksum_method_op_follow_imported() != 19103) {

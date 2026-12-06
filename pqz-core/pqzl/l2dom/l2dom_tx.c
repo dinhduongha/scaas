@@ -7,6 +7,7 @@
  *   l2dom_tx prove DIR    (built with -DPQZ_L2DOM_POC) prove, verify in-process, write DIR/tx_over.{stmt,proof}
  *   l2dom_tx verify DIR   (linked against the production libpqz.a)
  */
+#define PQZ_HAZMAT 1 /* the raw decryption (pqz.h, CLI-UAL-42) */
 #include <math.h>
 #include <stdint.h>
 #include <stdio.h>

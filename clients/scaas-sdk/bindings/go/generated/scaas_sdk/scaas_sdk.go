@@ -2124,6 +2124,15 @@ func uniffiCheckChecksums() {
 	}
 	{
 		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_op_drop_unsent()
+		})
+		if checksum != 14593 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_op_drop_unsent: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
 			return C.uniffi_scaas_sdk_checksum_method_op_follow_imported()
 		})
 		if checksum != 19103 {
@@ -10253,6 +10262,7 @@ type OpInterface interface {
 	BlsMultiPopPart(member KeyRef) (BlsMultiPart, error)
 	// Whether `part` is a valid PoP part of the group `key_data` (`0x` hex).
 	BlsMultiPopPartOk(keyData string, part BlsMultiPart) bool
+	DropUnsent(op string) error
 	FollowImported(op string) error
 	HandOff(prepared *Prepared) (SignedOpBlob, error)
 	ImportSigned(blob SignedOpBlob, expect ImportExpect) (*Prepared, error)
@@ -10346,6 +10356,37 @@ func (_self *Op) BlsMultiPopPartOk(keyData string, part BlsMultiPart) bool {
 		return C.uniffi_scaas_sdk_fn_method_op_bls_multi_pop_part_ok(
 			_pointer, FfiConverterStringINSTANCE.Lower(keyData), FfiConverterBlsMultiPartINSTANCE.Lower(part), _uniffiStatus)
 	}))
+}
+
+func (_self *Op) DropUnsent(op string) error {
+	_pointer := _self.ffiObject.incrementPointer("*Op")
+	defer _self.ffiObject.decrementPointer()
+	_, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) struct{} {
+			C.ffi_scaas_sdk_rust_future_complete_void(handle, status)
+			return struct{}{}
+		},
+		// liftFn
+		func(_ struct{}) struct{} { return struct{}{} },
+		C.uniffi_scaas_sdk_fn_method_op_drop_unsent(
+			_pointer, FfiConverterStringINSTANCE.Lower(op)),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_void(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_void(handle)
+		},
+	)
+
+	if err == nil {
+		return nil
+	}
+
+	return err
 }
 
 func (_self *Op) FollowImported(op string) error {
@@ -29347,6 +29388,8 @@ type ZetherTransfer struct {
 	// the BSGS bits of the balance the proof needs (`None`: the facade's defaults)
 	TableBits *uint32
 	BoundBits *uint32
+	// the auditor choice ([`ZetherAuditorChoice`]; `None`: the token's mode decides)
+	Auditor *ZetherAuditorChoice
 }
 
 func (r *ZetherTransfer) Destroy() {
@@ -29361,6 +29404,7 @@ func (r *ZetherTransfer) Destroy() {
 	FfiDestroyerEnvelope{}.Destroy(r.Envelope)
 	FfiDestroyerOptionalUint32{}.Destroy(r.TableBits)
 	FfiDestroyerOptionalUint32{}.Destroy(r.BoundBits)
+	FfiDestroyerOptionalZetherAuditorChoice{}.Destroy(r.Auditor)
 }
 
 type FfiConverterZetherTransfer struct{}
@@ -29384,6 +29428,7 @@ func (c FfiConverterZetherTransfer) Read(reader io.Reader) ZetherTransfer {
 		FfiConverterEnvelopeINSTANCE.Read(reader),
 		FfiConverterOptionalUint32INSTANCE.Read(reader),
 		FfiConverterOptionalUint32INSTANCE.Read(reader),
+		FfiConverterOptionalZetherAuditorChoiceINSTANCE.Read(reader),
 	}
 }
 
@@ -29407,6 +29452,7 @@ func (c FfiConverterZetherTransfer) Write(writer io.Writer, value ZetherTransfer
 	FfiConverterEnvelopeINSTANCE.Write(writer, value.Envelope)
 	FfiConverterOptionalUint32INSTANCE.Write(writer, value.TableBits)
 	FfiConverterOptionalUint32INSTANCE.Write(writer, value.BoundBits)
+	FfiConverterOptionalZetherAuditorChoiceINSTANCE.Write(writer, value.Auditor)
 }
 
 type FfiDestroyerZetherTransfer struct{}
@@ -29434,6 +29480,8 @@ type ZetherTransferMulti struct {
 	Envelope        Envelope
 	TableBits       *uint32
 	BoundBits       *uint32
+	// the auditor choice ([`ZetherAuditorChoice`]; `None`: the token's mode decides)
+	Auditor *ZetherAuditorChoice
 }
 
 func (r *ZetherTransferMulti) Destroy() {
@@ -29450,6 +29498,7 @@ func (r *ZetherTransferMulti) Destroy() {
 	FfiDestroyerEnvelope{}.Destroy(r.Envelope)
 	FfiDestroyerOptionalUint32{}.Destroy(r.TableBits)
 	FfiDestroyerOptionalUint32{}.Destroy(r.BoundBits)
+	FfiDestroyerOptionalZetherAuditorChoice{}.Destroy(r.Auditor)
 }
 
 type FfiConverterZetherTransferMulti struct{}
@@ -29475,6 +29524,7 @@ func (c FfiConverterZetherTransferMulti) Read(reader io.Reader) ZetherTransferMu
 		FfiConverterEnvelopeINSTANCE.Read(reader),
 		FfiConverterOptionalUint32INSTANCE.Read(reader),
 		FfiConverterOptionalUint32INSTANCE.Read(reader),
+		FfiConverterOptionalZetherAuditorChoiceINSTANCE.Read(reader),
 	}
 }
 
@@ -29500,6 +29550,7 @@ func (c FfiConverterZetherTransferMulti) Write(writer io.Writer, value ZetherTra
 	FfiConverterEnvelopeINSTANCE.Write(writer, value.Envelope)
 	FfiConverterOptionalUint32INSTANCE.Write(writer, value.TableBits)
 	FfiConverterOptionalUint32INSTANCE.Write(writer, value.BoundBits)
+	FfiConverterOptionalZetherAuditorChoiceINSTANCE.Write(writer, value.Auditor)
 }
 
 type FfiDestroyerZetherTransferMulti struct{}
@@ -31534,6 +31585,10 @@ const (
 	// imported with a profile (user-profiles spec §10.1, CLI-UPR-18): its stored state only, never read on the chain or sent
 	// until the user's word, `Op::follow_imported`
 	InFlightImported InFlight = 10
+	// an `OFFCHAIN` PQZ debit signed and written ahead whose verdict is not attached (refused or unreachable, or the payer's
+	// transaction refused at the attach: `Op::refusal` names why; core-l0 G-1): nothing has left the SDK; `resume` or
+	// `resend` asks again, `Op::drop_unsent` ends it
+	InFlightVerdictPending InFlight = 11
 )
 
 type FfiConverterInFlight struct{}
@@ -36518,6 +36573,46 @@ func (_ FfiDestroyerUnlock) Destroy(value Unlock) {
 	value.Destroy()
 }
 
+// The sender's auditor choice on a Zether transfer (CTR-ZTH-42's SDK surface; core-l0 CZT-7, ZP-CZT-2): in JSON `"include"`
+// or `"omit"`. Absent, the token's mode decides: FULL and OPTIONAL include, NONE omits (the bytes of every token before the
+// field). Given, OPTIONAL follows it (`Omit`: the statement's `Y_a = O`, every `C_aud = O`); `Omit` on FULL and `Include` on
+// NONE are `Argument` before any proof. The resolved choice is the review field `auditor`.
+type ZetherAuditorChoice uint
+
+const (
+	ZetherAuditorChoiceInclude ZetherAuditorChoice = 1
+	ZetherAuditorChoiceOmit    ZetherAuditorChoice = 2
+)
+
+type FfiConverterZetherAuditorChoice struct{}
+
+var FfiConverterZetherAuditorChoiceINSTANCE = FfiConverterZetherAuditorChoice{}
+
+func (c FfiConverterZetherAuditorChoice) Lift(rb RustBufferI) ZetherAuditorChoice {
+	return LiftFromRustBuffer[ZetherAuditorChoice](c, rb)
+}
+
+func (c FfiConverterZetherAuditorChoice) Lower(value ZetherAuditorChoice) C.RustBuffer {
+	return LowerIntoRustBuffer[ZetherAuditorChoice](c, value)
+}
+
+func (c FfiConverterZetherAuditorChoice) LowerExternal(value ZetherAuditorChoice) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[ZetherAuditorChoice](c, value))
+}
+func (FfiConverterZetherAuditorChoice) Read(reader io.Reader) ZetherAuditorChoice {
+	id := readInt32(reader)
+	return ZetherAuditorChoice(id)
+}
+
+func (FfiConverterZetherAuditorChoice) Write(writer io.Writer, value ZetherAuditorChoice) {
+	writeInt32(writer, int32(value))
+}
+
+type FfiDestroyerZetherAuditorChoice struct{}
+
+func (_ FfiDestroyerZetherAuditorChoice) Destroy(value ZetherAuditorChoice) {
+}
+
 type FfiConverterOptionalUint8 struct{}
 
 var FfiConverterOptionalUint8INSTANCE = FfiConverterOptionalUint8{}
@@ -37786,6 +37881,47 @@ type FfiDestroyerOptionalProfileUnlock struct{}
 func (_ FfiDestroyerOptionalProfileUnlock) Destroy(value *ProfileUnlock) {
 	if value != nil {
 		FfiDestroyerProfileUnlock{}.Destroy(*value)
+	}
+}
+
+type FfiConverterOptionalZetherAuditorChoice struct{}
+
+var FfiConverterOptionalZetherAuditorChoiceINSTANCE = FfiConverterOptionalZetherAuditorChoice{}
+
+func (c FfiConverterOptionalZetherAuditorChoice) Lift(rb RustBufferI) *ZetherAuditorChoice {
+	return LiftFromRustBuffer[*ZetherAuditorChoice](c, rb)
+}
+
+func (_ FfiConverterOptionalZetherAuditorChoice) Read(reader io.Reader) *ZetherAuditorChoice {
+	if readInt8(reader) == 0 {
+		return nil
+	}
+	temp := FfiConverterZetherAuditorChoiceINSTANCE.Read(reader)
+	return &temp
+}
+
+func (c FfiConverterOptionalZetherAuditorChoice) Lower(value *ZetherAuditorChoice) C.RustBuffer {
+	return LowerIntoRustBuffer[*ZetherAuditorChoice](c, value)
+}
+
+func (c FfiConverterOptionalZetherAuditorChoice) LowerExternal(value *ZetherAuditorChoice) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[*ZetherAuditorChoice](c, value))
+}
+
+func (_ FfiConverterOptionalZetherAuditorChoice) Write(writer io.Writer, value *ZetherAuditorChoice) {
+	if value == nil {
+		writeInt8(writer, 0)
+	} else {
+		writeInt8(writer, 1)
+		FfiConverterZetherAuditorChoiceINSTANCE.Write(writer, *value)
+	}
+}
+
+type FfiDestroyerOptionalZetherAuditorChoice struct{}
+
+func (_ FfiDestroyerOptionalZetherAuditorChoice) Destroy(value *ZetherAuditorChoice) {
+	if value != nil {
+		FfiDestroyerZetherAuditorChoice{}.Destroy(*value)
 	}
 }
 

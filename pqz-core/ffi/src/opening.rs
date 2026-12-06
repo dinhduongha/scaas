@@ -19,7 +19,8 @@
 //!
 //! The holder check ([`check_recipient`], [`check_auditor`]) takes public bytes and the opening KEM seed only: the PQZ
 //! secret `s` is never an input, and every failure is the one outcome (`None` / [`AuditorOutcome::Unreadable`]): no
-//! error detail leaves. There is no entry that decrypts an opening token's credit with `s`. The KEM is CTR-UA-32's
+//! error detail leaves. A check that did not run (a fault of this process: the PQZL worker or memory) is
+//! `Err(NodeFault)`, which is no outcome at all, never a skip a wallet may mark (early audit 2026-12-02, PQH-1). There is no entry that decrypts an opening token's credit with `s`. The KEM is CTR-UA-32's
 //! scheme 1 with fixed randomness (`encaps` as ua-rs `wallet/kem.rs`); ML-KEM's implicit rejection and a small-order
 //! X25519 point both end in the same outcome. Timing: the check stops at the first failing step (local work only; the
 //! wallet reports nothing but the outcome).
@@ -29,7 +30,7 @@
 //! Not reached: the SHA3-256 / SHAKE256 / Keccak / HKDF-SHA256 states that absorbed `ss_M`, `ss_X`, `seed_leg` or
 //! `seed_enc` (`combine`, `coins`, `kek`, the `Sealer` key; the `sha3` / `shake` / `sha2` / `hkdf` crates give no hook),
 //! copies passed by value, and register spills (3zh Fable F-5).
-use crate::pqzl::{self as pl, PK_BYTES};
+use crate::pqzl::{self as pl, NodeFault, PK_BYTES};
 use aes_gcm::aead::{Aead, KeyInit, Payload};
 use aes_gcm::{Aes256Gcm, Nonce};
 use curve25519_dalek::montgomery::MontgomeryPoint;
@@ -462,17 +463,19 @@ fn digits(v: &[u8; 128], v0: &[u8; 128]) -> Option<[u8; 16]> {
     ok.then_some(d)
 }
 
+type Leg = (Option<[u8; 16]>, Option<[u8; 16]>, bool, bool);
+
 /// Steps 5–9 on a known `seed_leg`: `(digits of v_t, digits of v_a, O_t good, O_a good)`; `None` when the expansion
-/// fails or its `P(u)` is not byte-equal to the stored `u` (step 6).
-fn verify_leg(
-    c: &Credit,
-    seed_leg: &[u8; 32],
-) -> Option<(Option<[u8; 16]>, Option<[u8; 16]>, bool, bool)> {
+/// fails on the credit's bytes or its `P(u)` is not byte-equal to the stored `u` (step 6); `Err` when the expansion
+/// did not run (a fault of this process: no verdict, never a skip; early audit 2026-12-02, PQH-1).
+fn verify_leg(c: &Credit, seed_leg: &[u8; 32]) -> Result<Option<Leg>, NodeFault> {
     let pks: Vec<&[u8; PK_BYTES]> = std::iter::once(c.to.pk)
         .chain(c.auditor.map(|a| a.pk))
         .collect();
     // step 5: the pinned sampler (resampled to the relation's norm bounds) with zero messages
-    let mut exp = pl::enc(&pks, &vec![[0u8; 16]; pks.len()], seed_leg)?;
+    let Some(mut exp) = pl::try_enc_win(&pks, None, &vec![[0u8; 16]; pks.len()], seed_leg)? else {
+        return Ok(None);
+    };
     // step 6: packed bytes, not values mod q
     let r = (exp.u[..] == c.u[..]).then(|| {
         let d_t = digits(c.to.v, &exp.vs[0]); // step 7
@@ -489,19 +492,27 @@ fn verify_leg(
     // the zero-message encryptions are the credit's masks (v - v0 = Δ·d): cleared on every exit (review 3w-delta
     // U2-1); `Enc`'s drop clears r, e1, e2
     exp.vs.iter_mut().for_each(|v| pl::clear(v));
-    r
+    Ok(r)
 }
 
 /// K3-7 for the recipient, with its opening KEM seed of the key version the leg is encrypted to: the 16 digits of an
-/// accepted credit (amount `Σ d_i·16^i`), `None` = skip.
-pub fn check_recipient(open_kem_seed: &[u8; 96], c: &Credit) -> Option<[u8; 16]> {
-    let mut seed_leg = open(open_kem_seed, c, &c.to)?;
+/// accepted credit (amount `Σ d_i·16^i`), `Ok(None)` = skip; `Err(NodeFault)` = the check did not run (a fault of
+/// this process), which is no outcome: never a skip, never a mark (PQH-1).
+pub fn check_recipient(
+    open_kem_seed: &[u8; 96],
+    c: &Credit,
+) -> Result<Option<[u8; 16]>, NodeFault> {
+    let Some(mut seed_leg) = open(open_kem_seed, c, &c.to) else {
+        return Ok(None);
+    };
     let r = verify_leg(c, &seed_leg);
     pl::clear(&mut seed_leg);
-    let (d_t, d_a, o_t, o_a) = r?;
-    let d = d_t.filter(|_| o_t)?;
+    let Some((d_t, d_a, o_t, o_a)) = r? else {
+        return Ok(None);
+    };
+    let d = d_t.filter(|_| o_t);
     // step 9: with the auditor on, v_a carries the same digits and O_a is the deterministic opening
-    (c.auditor.is_none() || (d_a == Some(d) && o_a)).then_some(d)
+    Ok(d.filter(|&d| c.auditor.is_none() || (d_a == Some(d) && o_a)))
 }
 
 /// The auditor tool's outcome per credit (K3-7; spec review C-4). `unreadable, taken` is read from state: [`taken`].
@@ -515,23 +526,24 @@ pub enum AuditorOutcome {
     Unreadable,
 }
 
-/// K3-7 with the roles swapped, with the auditor's opening KEM seed: never applies `s`.
-pub fn check_auditor(open_kem_seed: &[u8; 96], c: &Credit) -> AuditorOutcome {
+/// K3-7 with the roles swapped, with the auditor's opening KEM seed: never applies `s`. `Err(NodeFault)` = the
+/// check did not run (PQH-1), no outcome.
+pub fn check_auditor(open_kem_seed: &[u8; 96], c: &Credit) -> Result<AuditorOutcome, NodeFault> {
     let Some(a) = c.auditor else {
-        return AuditorOutcome::Unreadable;
+        return Ok(AuditorOutcome::Unreadable);
     };
     let Some(mut seed_leg) = open(open_kem_seed, c, &a) else {
-        return AuditorOutcome::Unreadable;
+        return Ok(AuditorOutcome::Unreadable);
     };
     let r = verify_leg(c, &seed_leg);
     pl::clear(&mut seed_leg);
-    match r {
+    Ok(match r? {
         Some((d_t, Some(d), o_t, true)) => match d_t == Some(d) && o_t {
             true => AuditorOutcome::Read(d),
             false => AuditorOutcome::RecipientUnreadable,
         },
         _ => AuditorOutcome::Unreadable,
-    }
+    })
 }
 
 /// `unreadable, taken` (K3-7): an entry the auditor found unreadable or recipient-unreadable that is not skip-marked

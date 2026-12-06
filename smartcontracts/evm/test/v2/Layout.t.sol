@@ -607,7 +607,8 @@ contract LayoutTest is V2Fixture {
         t.wrap(1_000);
         bytes32 NS = 0x38d6f7edefffa65376a58a6aced8a2c86698d3a0b5d15a785f69ed89d0cd1000;
         bytes32 leg0 = keccak256(abi.encode(uint256(0), NS));
-        assertEq(uint256(vm.load(address(t), bytes32(uint256(leg0) + 2))), 1_000);
+        // the reserve holds `used` = ceil(floor(1000*3/7)*7/3) = 999 (CTR-TOK-04 Change, owner 2026-12-04)
+        assertEq(uint256(vm.load(address(t), bytes32(uint256(leg0) + 2))), 999);
         uint256 b = uint256(vm.load(address(t), bytes32(uint256(leg0) + 1)));
         assertEq(b & type(uint96).max, 3);
         assertEq(b >> 96, 7);

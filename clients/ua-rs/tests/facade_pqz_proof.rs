@@ -795,14 +795,14 @@ fn session_rules_and_open_negatives() {
 // T20d5 (C-PP-3): the proof-path debit commands.
 // ---------------------------------------------------------------------------------------------------------------------------
 
-/// The `T` and header words of a debit statement (op 1, 2 or 7): `(T, p, sendCounter, plainUsed)`.
+/// The `T` and header words of a debit statement (op 1, 2 or 7): `(T, p, sendCounter, shieldIn)`.
 fn t_of(op: u8, stmt: &[u8]) -> (Vec<u8>, Word, Word, Word) {
     let (t, hd) = match st::parse(op, stmt).unwrap() {
         st::Stmt::Debit(d) => (d.t.to_vec(), d.header),
         st::Stmt::Multi(m) => (m.t.to_vec(), m.header),
         _ => panic!(),
     };
-    (t, hd[st::H_P], hd[st::H_SEND_COUNTER], hd[st::H_PLAIN_USED])
+    (t, hd[st::H_P], hd[st::H_SEND_COUNTER], hd[st::H_SHIELD_IN])
 }
 
 /// Each `prove*Proven` over the session's checked parts: its statement's `T`, `p`, `sendCounter` are path (A)'s over the same
@@ -865,7 +865,7 @@ fn proven_debits_equal_path_a() {
         assert_eq!(
             t_of(op, &sb),
             t_of(op, &sa),
-            "{b_cmd}: path (A)'s T, p, sendCounter and plainUsed"
+            "{b_cmd}: path (A)'s T, p, sendCounter and shieldIn"
         );
         assert_eq!(
             (pb["p"].clone(), pb["ownTag"].as_str().map(str::len)),

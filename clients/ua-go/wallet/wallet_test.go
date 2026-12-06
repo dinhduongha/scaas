@@ -1474,8 +1474,8 @@ func TestPqzWordsOnTheForgeRows(t *testing.T) {
 
 // --- the PQZ facade ---
 
-const pqzl2304 = "0x41852bdcad5a49d19e7a054f1a658373a97126e7db09bd8f51aaab8d19a504fc"
-const pqzl2048 = "0xa626d57bc790f063db680c5a8263922da2ad9922b8798edce10b4879afd222ee"
+const pqzl2304 = "0x9c2af7b34ebe5caa56fdfc4b1e520a53aa2d23bcea20e94119c8ab15b0f1e0e2"
+const pqzl2048 = "0xef784a3afe1facd2ade10fd9ca7ee529eda93185cc8f42f6cc642711f5d7a68e"
 
 func TestPqz(t *testing.T) {
 	f := newFix(t)

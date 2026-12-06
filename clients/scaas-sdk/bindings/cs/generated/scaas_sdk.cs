@@ -1594,6 +1594,8 @@ static class _UniFFILib {
     
     
     
+    
+    
 
     static _UniFFILib() {
         _UniFFILib.uniffiCheckContractApiVersion();
@@ -3626,6 +3628,17 @@ static class _UniFFILib {
     public static extern
 #endif
      sbyte uniffi_scaas_sdk_fn_method_op_bls_multi_pop_part_ok(ulong @ptr,RustBuffer @keyData,RustBuffer @part,ref UniffiRustCallStatus _uniffi_out_err
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_op_drop_unsent(ulong @ptr,RustBuffer @op
     );
 
     #if NET8_0_OR_GREATER
@@ -8377,6 +8390,17 @@ static class _UniFFILib {
     [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
     public static extern
 #endif
+     ushort uniffi_scaas_sdk_checksum_method_op_drop_unsent(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
      ushort uniffi_scaas_sdk_checksum_method_op_follow_imported(
     );
 
@@ -11003,6 +11027,12 @@ static class _UniFFILib {
             var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_op_bls_multi_pop_part_ok();
             if (checksum != 1443) {
                 throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_op_bls_multi_pop_part_ok` checksum `1443`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_op_drop_unsent();
+            if (checksum != 14593) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_op_drop_unsent` checksum `14593`, library returned `{checksum}`");
             }
         }
         {
@@ -17630,6 +17660,8 @@ internal interface IOp {
     /// </summary>
     bool BlsMultiPopPartOk(string @keyData, BlsMultiPart @part);
     /// <exception cref="SdkException"></exception>
+    Task DropUnsent(string @op);
+    /// <exception cref="SdkException"></exception>
     Task FollowImported(string @op);
     /// <exception cref="SdkException"></exception>
     Task<SignedOpBlob> HandOff(Prepared @prepared);
@@ -17807,6 +17839,24 @@ internal class Op : IOp, IDisposable {
 )));
     }
     
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task DropUnsent(string @op) {await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_op_drop_unsent(thisPtr, FfiConverterString.INSTANCE.Lower(@op));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_void(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {_UniFFILib.ffi_scaas_sdk_rust_future_complete_void(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_void(future),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
     
     /// <exception cref="SdkException"></exception>
     public async Task FollowImported(string @op) {await _UniFFIAsync.UniffiRustCallAsync(
@@ -35423,6 +35473,9 @@ class FfiConverterTypeZetherShield: FfiConverterRustBuffer<ZetherShield> {
 /// <param name="TableBits">
 /// the BSGS bits of the balance the proof needs (`None`: the facade's defaults)
 /// </param>
+/// <param name="Auditor">
+/// the auditor choice ([`ZetherAuditorChoice`]; `None`: the token's mode decides)
+/// </param>
 internal record ZetherTransfer (
     string Seed, 
     uint Account, 
@@ -35437,7 +35490,11 @@ internal record ZetherTransfer (
     /// the BSGS bits of the balance the proof needs (`None`: the facade's defaults)
     /// </summary>
     uint? TableBits, 
-    uint? BoundBits
+    uint? BoundBits, 
+    /// <summary>
+    /// the auditor choice ([`ZetherAuditorChoice`]; `None`: the token's mode decides)
+    /// </summary>
+    ZetherAuditorChoice? Auditor = null
 ) {
 }
 
@@ -35456,7 +35513,8 @@ class FfiConverterTypeZetherTransfer: FfiConverterRustBuffer<ZetherTransfer> {
             ValidUntilBlock: FfiConverterUInt64.INSTANCE.Read(stream),
             Envelope: FfiConverterTypeEnvelope.INSTANCE.Read(stream),
             TableBits: FfiConverterOptionalUInt32.INSTANCE.Read(stream),
-            BoundBits: FfiConverterOptionalUInt32.INSTANCE.Read(stream)
+            BoundBits: FfiConverterOptionalUInt32.INSTANCE.Read(stream),
+            Auditor: FfiConverterOptionalTypeZetherAuditorChoice.INSTANCE.Read(stream)
         );
     }
 
@@ -35472,7 +35530,8 @@ class FfiConverterTypeZetherTransfer: FfiConverterRustBuffer<ZetherTransfer> {
             + FfiConverterUInt64.INSTANCE.AllocationSize(value.ValidUntilBlock)
             + FfiConverterTypeEnvelope.INSTANCE.AllocationSize(value.Envelope)
             + FfiConverterOptionalUInt32.INSTANCE.AllocationSize(value.TableBits)
-            + FfiConverterOptionalUInt32.INSTANCE.AllocationSize(value.BoundBits);
+            + FfiConverterOptionalUInt32.INSTANCE.AllocationSize(value.BoundBits)
+            + FfiConverterOptionalTypeZetherAuditorChoice.INSTANCE.AllocationSize(value.Auditor);
     }
 
     public override void Write(ZetherTransfer value, BigEndianStream stream) {
@@ -35487,6 +35546,7 @@ class FfiConverterTypeZetherTransfer: FfiConverterRustBuffer<ZetherTransfer> {
             FfiConverterTypeEnvelope.INSTANCE.Write(value.Envelope, stream);
             FfiConverterOptionalUInt32.INSTANCE.Write(value.TableBits, stream);
             FfiConverterOptionalUInt32.INSTANCE.Write(value.BoundBits, stream);
+            FfiConverterOptionalTypeZetherAuditorChoice.INSTANCE.Write(value.Auditor, stream);
     }
 }
 
@@ -35499,6 +35559,9 @@ class FfiConverterTypeZetherTransfer: FfiConverterRustBuffer<ZetherTransfer> {
 /// verify gas the prover's gas-cap check adds for the relayed build (zether-prover `uaSignerGas`), the app's figure: a verify
 /// row for `0x0141` in the gas tables (chain → module → reference) wins over it (owner 2026-11-19, P1).
 /// </summary>
+/// <param name="Auditor">
+/// the auditor choice ([`ZetherAuditorChoice`]; `None`: the token's mode decides)
+/// </param>
 internal record ZetherTransferMulti (
     string Seed, 
     uint Account, 
@@ -35512,7 +35575,11 @@ internal record ZetherTransferMulti (
     ulong ValidUntilBlock, 
     Envelope Envelope, 
     uint? TableBits, 
-    uint? BoundBits
+    uint? BoundBits, 
+    /// <summary>
+    /// the auditor choice ([`ZetherAuditorChoice`]; `None`: the token's mode decides)
+    /// </summary>
+    ZetherAuditorChoice? Auditor = null
 ) {
 }
 
@@ -35533,7 +35600,8 @@ class FfiConverterTypeZetherTransferMulti: FfiConverterRustBuffer<ZetherTransfer
             ValidUntilBlock: FfiConverterUInt64.INSTANCE.Read(stream),
             Envelope: FfiConverterTypeEnvelope.INSTANCE.Read(stream),
             TableBits: FfiConverterOptionalUInt32.INSTANCE.Read(stream),
-            BoundBits: FfiConverterOptionalUInt32.INSTANCE.Read(stream)
+            BoundBits: FfiConverterOptionalUInt32.INSTANCE.Read(stream),
+            Auditor: FfiConverterOptionalTypeZetherAuditorChoice.INSTANCE.Read(stream)
         );
     }
 
@@ -35551,7 +35619,8 @@ class FfiConverterTypeZetherTransferMulti: FfiConverterRustBuffer<ZetherTransfer
             + FfiConverterUInt64.INSTANCE.AllocationSize(value.ValidUntilBlock)
             + FfiConverterTypeEnvelope.INSTANCE.AllocationSize(value.Envelope)
             + FfiConverterOptionalUInt32.INSTANCE.AllocationSize(value.TableBits)
-            + FfiConverterOptionalUInt32.INSTANCE.AllocationSize(value.BoundBits);
+            + FfiConverterOptionalUInt32.INSTANCE.AllocationSize(value.BoundBits)
+            + FfiConverterOptionalTypeZetherAuditorChoice.INSTANCE.AllocationSize(value.Auditor);
     }
 
     public override void Write(ZetherTransferMulti value, BigEndianStream stream) {
@@ -35568,6 +35637,7 @@ class FfiConverterTypeZetherTransferMulti: FfiConverterRustBuffer<ZetherTransfer
             FfiConverterTypeEnvelope.INSTANCE.Write(value.Envelope, stream);
             FfiConverterOptionalUInt32.INSTANCE.Write(value.TableBits, stream);
             FfiConverterOptionalUInt32.INSTANCE.Write(value.BoundBits, stream);
+            FfiConverterOptionalTypeZetherAuditorChoice.INSTANCE.Write(value.Auditor, stream);
     }
 }
 
@@ -37609,7 +37679,13 @@ internal enum InFlight: int {
     /// imported with a profile (user-profiles spec §10.1, CLI-UPR-18): its stored state only, never read on the chain or sent
     /// until the user's word, `Op::follow_imported`
     /// </summary>
-    Imported
+    Imported,
+    /// <summary>
+    /// an `OFFCHAIN` PQZ debit signed and written ahead whose verdict is not attached (refused or unreachable, or the payer's
+    /// transaction refused at the attach: `Op::refusal` names why; core-l0 G-1): nothing has left the SDK; `resume` or
+    /// `resend` asks again, `Op::drop_unsent` ends it
+    /// </summary>
+    VerdictPending
 }
 
 class FfiConverterTypeInFlight: FfiConverterRustBuffer<InFlight> {
@@ -37628,6 +37704,7 @@ class FfiConverterTypeInFlight: FfiConverterRustBuffer<InFlight> {
             case 8: return InFlight.TxReplaced;
             case 9: return InFlight.SimRefused;
             case 10: return InFlight.Imported;
+            case 11: return InFlight.VerdictPending;
             default: throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypeInFlight.Read()", value));
         }
     }
@@ -37648,6 +37725,7 @@ class FfiConverterTypeInFlight: FfiConverterRustBuffer<InFlight> {
             case InFlight.TxReplaced: stream.WriteInt(8); break;
             case InFlight.SimRefused: stream.WriteInt(9); break;
             case InFlight.Imported: stream.WriteInt(10); break;
+            case InFlight.VerdictPending: stream.WriteInt(11); break;
             default: throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypeInFlight.Write()", value));
         }
     }
@@ -40569,6 +40647,48 @@ class FfiConverterTypeUnlock : FfiConverterRustBuffer<Unlock>{
 
 
 
+
+/// <summary>
+/// The sender's auditor choice on a Zether transfer (CTR-ZTH-42's SDK surface; core-l0 CZT-7, ZP-CZT-2): in JSON `"include"`
+/// or `"omit"`. Absent, the token's mode decides: FULL and OPTIONAL include, NONE omits (the bytes of every token before the
+/// field). Given, OPTIONAL follows it (`Omit`: the statement's `Y_a = O`, every `C_aud = O`); `Omit` on FULL and `Include` on
+/// NONE are `Argument` before any proof. The resolved choice is the review field `auditor`.
+/// </summary>
+internal enum ZetherAuditorChoice: int {
+    Include,
+    Omit
+}
+
+class FfiConverterTypeZetherAuditorChoice: FfiConverterRustBuffer<ZetherAuditorChoice> {
+    public static FfiConverterTypeZetherAuditorChoice INSTANCE = new FfiConverterTypeZetherAuditorChoice();
+
+    public override ZetherAuditorChoice Read(BigEndianStream stream) {
+        var value = stream.ReadInt();
+        switch (value) {
+            case 1: return ZetherAuditorChoice.Include;
+            case 2: return ZetherAuditorChoice.Omit;
+            default: throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypeZetherAuditorChoice.Read()", value));
+        }
+    }
+
+    public override int AllocationSize(ZetherAuditorChoice value) {
+        return 4;
+    }
+
+    public override void Write(ZetherAuditorChoice value, BigEndianStream stream) {
+        switch (value) {
+            case ZetherAuditorChoice.Include: stream.WriteInt(1); break;
+            case ZetherAuditorChoice.Omit: stream.WriteInt(2); break;
+            default: throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypeZetherAuditorChoice.Write()", value));
+        }
+    }
+}
+
+
+
+
+
+
 class FfiConverterOptionalUInt8: FfiConverterRustBuffer<byte?> {
     public static FfiConverterOptionalUInt8 INSTANCE = new FfiConverterOptionalUInt8();
 
@@ -41523,6 +41643,37 @@ class FfiConverterOptionalTypeProfileUnlock: FfiConverterRustBuffer<ProfileUnloc
         } else {
             stream.WriteByte(1);
             FfiConverterTypeProfileUnlock.INSTANCE.Write((ProfileUnlock)value, stream);
+        }
+    }
+}
+
+
+
+
+class FfiConverterOptionalTypeZetherAuditorChoice: FfiConverterRustBuffer<ZetherAuditorChoice?> {
+    public static FfiConverterOptionalTypeZetherAuditorChoice INSTANCE = new FfiConverterOptionalTypeZetherAuditorChoice();
+
+    public override ZetherAuditorChoice? Read(BigEndianStream stream) {
+        if (stream.ReadByte() == 0) {
+            return null;
+        }
+        return FfiConverterTypeZetherAuditorChoice.INSTANCE.Read(stream);
+    }
+
+    public override int AllocationSize(ZetherAuditorChoice? value) {
+        if (value == null) {
+            return 1;
+        } else {
+            return 1 + FfiConverterTypeZetherAuditorChoice.INSTANCE.AllocationSize((ZetherAuditorChoice)value);
+        }
+    }
+
+    public override void Write(ZetherAuditorChoice? value, BigEndianStream stream) {
+        if (value == null) {
+            stream.WriteByte(0);
+        } else {
+            stream.WriteByte(1);
+            FfiConverterTypeZetherAuditorChoice.INSTANCE.Write((ZetherAuditorChoice)value, stream);
         }
     }
 }

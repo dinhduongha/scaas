@@ -861,6 +861,8 @@ def _uniffi_check_api_checksums(lib):
         raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     if lib.uniffi_scaas_sdk_checksum_method_op_bls_multi_pop_part_ok() != 1443:
         raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    if lib.uniffi_scaas_sdk_checksum_method_op_drop_unsent() != 14593:
+        raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     if lib.uniffi_scaas_sdk_checksum_method_op_follow_imported() != 19103:
         raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     if lib.uniffi_scaas_sdk_checksum_method_op_hand_off() != 2688:
@@ -2717,6 +2719,11 @@ _UniffiLib.uniffi_scaas_sdk_fn_method_op_bls_multi_pop_part_ok.argtypes = (
     ctypes.POINTER(_UniffiRustCallStatus),
 )
 _UniffiLib.uniffi_scaas_sdk_fn_method_op_bls_multi_pop_part_ok.restype = ctypes.c_int8
+_UniffiLib.uniffi_scaas_sdk_fn_method_op_drop_unsent.argtypes = (
+    ctypes.c_uint64,
+    _UniffiRustBuffer,
+)
+_UniffiLib.uniffi_scaas_sdk_fn_method_op_drop_unsent.restype = ctypes.c_uint64
 _UniffiLib.uniffi_scaas_sdk_fn_method_op_follow_imported.argtypes = (
     ctypes.c_uint64,
     _UniffiRustBuffer,
@@ -4029,6 +4036,9 @@ _UniffiLib.uniffi_scaas_sdk_checksum_method_op_bls_multi_pop_part.restype = ctyp
 _UniffiLib.uniffi_scaas_sdk_checksum_method_op_bls_multi_pop_part_ok.argtypes = (
 )
 _UniffiLib.uniffi_scaas_sdk_checksum_method_op_bls_multi_pop_part_ok.restype = ctypes.c_uint16
+_UniffiLib.uniffi_scaas_sdk_checksum_method_op_drop_unsent.argtypes = (
+)
+_UniffiLib.uniffi_scaas_sdk_checksum_method_op_drop_unsent.restype = ctypes.c_uint16
 _UniffiLib.uniffi_scaas_sdk_checksum_method_op_follow_imported.argtypes = (
 )
 _UniffiLib.uniffi_scaas_sdk_checksum_method_op_follow_imported.restype = ctypes.c_uint16
@@ -25867,13 +25877,84 @@ class _UniffiFfiConverterTypeZetherShield(_UniffiConverterRustBuffer):
         _UniffiFfiConverterString.write(value.amount, buf)
         _UniffiFfiConverterTypeEnvelope.write(value.envelope, buf)
 
+
+
+
+
+
+class ZetherAuditorChoice(enum.Enum):
+    """
+    The sender's auditor choice on a Zether transfer (CTR-ZTH-42's SDK surface; core-l0 CZT-7, ZP-CZT-2): in JSON `"include"`
+    or `"omit"`. Absent, the token's mode decides: FULL and OPTIONAL include, NONE omits (the bytes of every token before the
+    field). Given, OPTIONAL follows it (`Omit`: the statement's `Y_a = O`, every `C_aud = O`); `Omit` on FULL and `Include` on
+    NONE are `Argument` before any proof. The resolved choice is the review field `auditor`.
+"""
+    
+    INCLUDE = 0
+    
+    OMIT = 1
+    
+
+
+class _UniffiFfiConverterTypeZetherAuditorChoice(_UniffiConverterRustBuffer):
+    @staticmethod
+    def read(buf):
+        variant = buf.read_i32()
+        if variant == 1:
+            return ZetherAuditorChoice.INCLUDE
+        if variant == 2:
+            return ZetherAuditorChoice.OMIT
+        raise InternalError("Raw enum value doesn't match any cases")
+
+    @staticmethod
+    def check_lower(value):
+        if value == ZetherAuditorChoice.INCLUDE:
+            return
+        if value == ZetherAuditorChoice.OMIT:
+            return
+        raise ValueError(value)
+
+    @staticmethod
+    def write(value, buf):
+        if value == ZetherAuditorChoice.INCLUDE:
+            buf.write_i32(1)
+        if value == ZetherAuditorChoice.OMIT:
+            buf.write_i32(2)
+
+
+
+class _UniffiFfiConverterOptionalTypeZetherAuditorChoice(_UniffiConverterRustBuffer):
+    @classmethod
+    def check_lower(cls, value):
+        if value is not None:
+            _UniffiFfiConverterTypeZetherAuditorChoice.check_lower(value)
+
+    @classmethod
+    def write(cls, value, buf):
+        if value is None:
+            buf.write_u8(0)
+            return
+
+        buf.write_u8(1)
+        _UniffiFfiConverterTypeZetherAuditorChoice.write(value, buf)
+
+    @classmethod
+    def read(cls, buf):
+        flag = buf.read_u8()
+        if flag == 0:
+            return None
+        elif flag == 1:
+            return _UniffiFfiConverterTypeZetherAuditorChoice.read(buf)
+        else:
+            raise InternalError("Unexpected flag byte for optional type")
+
 @dataclass
 class ZetherTransfer:
     """
     `UAZetherTransferSingle`: `amount` from the holder's Zether account (`seed`, `account`) to `to_ua` (a registered Zether
     UA), the proof valid until block `valid_until_block`.
 """
-    def __init__(self, *, seed:str, account:int, chain:str, token:str, batch:str, to_ua:str, amount:str, valid_until_block:int, envelope:Envelope, table_bits:typing.Optional[int], bound_bits:typing.Optional[int]):
+    def __init__(self, *, seed:str, account:int, chain:str, token:str, batch:str, to_ua:str, amount:str, valid_until_block:int, envelope:Envelope, table_bits:typing.Optional[int], bound_bits:typing.Optional[int], auditor:typing.Optional[ZetherAuditorChoice] = _DEFAULT):
         self.seed = seed
         self.account = account
         self.chain = chain
@@ -25885,12 +25966,16 @@ class ZetherTransfer:
         self.envelope = envelope
         self.table_bits = table_bits
         self.bound_bits = bound_bits
+        if auditor is _DEFAULT:
+            self.auditor = None
+        else:
+            self.auditor = auditor
         
         
 
     
     def __str__(self):
-        return "ZetherTransfer(seed={}, account={}, chain={}, token={}, batch={}, to_ua={}, amount={}, valid_until_block={}, envelope={}, table_bits={}, bound_bits={})".format(self.seed, self.account, self.chain, self.token, self.batch, self.to_ua, self.amount, self.valid_until_block, self.envelope, self.table_bits, self.bound_bits)
+        return "ZetherTransfer(seed={}, account={}, chain={}, token={}, batch={}, to_ua={}, amount={}, valid_until_block={}, envelope={}, table_bits={}, bound_bits={}, auditor={})".format(self.seed, self.account, self.chain, self.token, self.batch, self.to_ua, self.amount, self.valid_until_block, self.envelope, self.table_bits, self.bound_bits, self.auditor)
     def __eq__(self, other):
         if self.seed != other.seed:
             return False
@@ -25914,6 +25999,8 @@ class ZetherTransfer:
             return False
         if self.bound_bits != other.bound_bits:
             return False
+        if self.auditor != other.auditor:
+            return False
         return True
 
 class _UniffiFfiConverterTypeZetherTransfer(_UniffiConverterRustBuffer):
@@ -25931,6 +26018,7 @@ class _UniffiFfiConverterTypeZetherTransfer(_UniffiConverterRustBuffer):
             envelope=_UniffiFfiConverterTypeEnvelope.read(buf),
             table_bits=_UniffiFfiConverterOptionalUInt32.read(buf),
             bound_bits=_UniffiFfiConverterOptionalUInt32.read(buf),
+            auditor=_UniffiFfiConverterOptionalTypeZetherAuditorChoice.read(buf),
         )
 
     @staticmethod
@@ -25946,6 +26034,7 @@ class _UniffiFfiConverterTypeZetherTransfer(_UniffiConverterRustBuffer):
         _UniffiFfiConverterTypeEnvelope.check_lower(value.envelope)
         _UniffiFfiConverterOptionalUInt32.check_lower(value.table_bits)
         _UniffiFfiConverterOptionalUInt32.check_lower(value.bound_bits)
+        _UniffiFfiConverterOptionalTypeZetherAuditorChoice.check_lower(value.auditor)
 
     @staticmethod
     def write(value, buf):
@@ -25960,6 +26049,7 @@ class _UniffiFfiConverterTypeZetherTransfer(_UniffiConverterRustBuffer):
         _UniffiFfiConverterTypeEnvelope.write(value.envelope, buf)
         _UniffiFfiConverterOptionalUInt32.write(value.table_bits, buf)
         _UniffiFfiConverterOptionalUInt32.write(value.bound_bits, buf)
+        _UniffiFfiConverterOptionalTypeZetherAuditorChoice.write(value.auditor, buf)
 
 class _UniffiFfiConverterSequenceTypeZetherLeg(_UniffiConverterRustBuffer):
     @classmethod
@@ -25993,7 +26083,7 @@ class ZetherTransferMulti:
     verify gas the prover's gas-cap check adds for the relayed build (zether-prover `uaSignerGas`), the app's figure: a verify
     row for `0x0141` in the gas tables (chain → module → reference) wins over it (owner 2026-11-19, P1).
 """
-    def __init__(self, *, seed:str, account:int, chain:str, token:str, batch:str, recipients:typing.List[ZetherLeg], decoys:int, decoy_fee:str, ua_signer_gas:int, valid_until_block:int, envelope:Envelope, table_bits:typing.Optional[int], bound_bits:typing.Optional[int]):
+    def __init__(self, *, seed:str, account:int, chain:str, token:str, batch:str, recipients:typing.List[ZetherLeg], decoys:int, decoy_fee:str, ua_signer_gas:int, valid_until_block:int, envelope:Envelope, table_bits:typing.Optional[int], bound_bits:typing.Optional[int], auditor:typing.Optional[ZetherAuditorChoice] = _DEFAULT):
         self.seed = seed
         self.account = account
         self.chain = chain
@@ -26007,12 +26097,16 @@ class ZetherTransferMulti:
         self.envelope = envelope
         self.table_bits = table_bits
         self.bound_bits = bound_bits
+        if auditor is _DEFAULT:
+            self.auditor = None
+        else:
+            self.auditor = auditor
         
         
 
     
     def __str__(self):
-        return "ZetherTransferMulti(seed={}, account={}, chain={}, token={}, batch={}, recipients={}, decoys={}, decoy_fee={}, ua_signer_gas={}, valid_until_block={}, envelope={}, table_bits={}, bound_bits={})".format(self.seed, self.account, self.chain, self.token, self.batch, self.recipients, self.decoys, self.decoy_fee, self.ua_signer_gas, self.valid_until_block, self.envelope, self.table_bits, self.bound_bits)
+        return "ZetherTransferMulti(seed={}, account={}, chain={}, token={}, batch={}, recipients={}, decoys={}, decoy_fee={}, ua_signer_gas={}, valid_until_block={}, envelope={}, table_bits={}, bound_bits={}, auditor={})".format(self.seed, self.account, self.chain, self.token, self.batch, self.recipients, self.decoys, self.decoy_fee, self.ua_signer_gas, self.valid_until_block, self.envelope, self.table_bits, self.bound_bits, self.auditor)
     def __eq__(self, other):
         if self.seed != other.seed:
             return False
@@ -26040,6 +26134,8 @@ class ZetherTransferMulti:
             return False
         if self.bound_bits != other.bound_bits:
             return False
+        if self.auditor != other.auditor:
+            return False
         return True
 
 class _UniffiFfiConverterTypeZetherTransferMulti(_UniffiConverterRustBuffer):
@@ -26059,6 +26155,7 @@ class _UniffiFfiConverterTypeZetherTransferMulti(_UniffiConverterRustBuffer):
             envelope=_UniffiFfiConverterTypeEnvelope.read(buf),
             table_bits=_UniffiFfiConverterOptionalUInt32.read(buf),
             bound_bits=_UniffiFfiConverterOptionalUInt32.read(buf),
+            auditor=_UniffiFfiConverterOptionalTypeZetherAuditorChoice.read(buf),
         )
 
     @staticmethod
@@ -26076,6 +26173,7 @@ class _UniffiFfiConverterTypeZetherTransferMulti(_UniffiConverterRustBuffer):
         _UniffiFfiConverterTypeEnvelope.check_lower(value.envelope)
         _UniffiFfiConverterOptionalUInt32.check_lower(value.table_bits)
         _UniffiFfiConverterOptionalUInt32.check_lower(value.bound_bits)
+        _UniffiFfiConverterOptionalTypeZetherAuditorChoice.check_lower(value.auditor)
 
     @staticmethod
     def write(value, buf):
@@ -26092,6 +26190,7 @@ class _UniffiFfiConverterTypeZetherTransferMulti(_UniffiConverterRustBuffer):
         _UniffiFfiConverterTypeEnvelope.write(value.envelope, buf)
         _UniffiFfiConverterOptionalUInt32.write(value.table_bits, buf)
         _UniffiFfiConverterOptionalUInt32.write(value.bound_bits, buf)
+        _UniffiFfiConverterOptionalTypeZetherAuditorChoice.write(value.auditor, buf)
 
 @dataclass
 class ZetherUnshield:
@@ -27192,6 +27291,13 @@ class InFlight(enum.Enum):
     until the user's word, `Op::follow_imported`
 """
     
+    VERDICT_PENDING = 10
+    """
+    an `OFFCHAIN` PQZ debit signed and written ahead whose verdict is not attached (refused or unreachable, or the payer's
+    transaction refused at the attach: `Op::refusal` names why; core-l0 G-1): nothing has left the SDK; `resume` or
+    `resend` asks again, `Op::drop_unsent` ends it
+"""
+    
 
 
 class _UniffiFfiConverterTypeInFlight(_UniffiConverterRustBuffer):
@@ -27218,6 +27324,8 @@ class _UniffiFfiConverterTypeInFlight(_UniffiConverterRustBuffer):
             return InFlight.SIM_REFUSED
         if variant == 10:
             return InFlight.IMPORTED
+        if variant == 11:
+            return InFlight.VERDICT_PENDING
         raise InternalError("Raw enum value doesn't match any cases")
 
     @staticmethod
@@ -27241,6 +27349,8 @@ class _UniffiFfiConverterTypeInFlight(_UniffiConverterRustBuffer):
         if value == InFlight.SIM_REFUSED:
             return
         if value == InFlight.IMPORTED:
+            return
+        if value == InFlight.VERDICT_PENDING:
             return
         raise ValueError(value)
 
@@ -27266,6 +27376,8 @@ class _UniffiFfiConverterTypeInFlight(_UniffiConverterRustBuffer):
             buf.write_i32(9)
         if value == InFlight.IMPORTED:
             buf.write_i32(10)
+        if value == InFlight.VERDICT_PENDING:
+            buf.write_i32(11)
 
 
 
@@ -33986,6 +34098,8 @@ class OpProtocol(typing.Protocol):
         Whether `part` is a valid PoP part of the group `key_data` (`0x` hex).
 """
         raise NotImplementedError
+    async def drop_unsent(self, op: str) -> None:
+        raise NotImplementedError
     async def follow_imported(self, op: str) -> None:
         raise NotImplementedError
     async def hand_off(self, prepared: Prepared) -> SignedOpBlob:
@@ -34124,6 +34238,23 @@ class Op(OpProtocol):
             *_uniffi_lowered_args,
         )
         return _uniffi_lift_return(_uniffi_ffi_result)
+    async def drop_unsent(self, op: str) -> None:
+        
+        _UniffiFfiConverterString.check_lower(op)
+        _uniffi_lowered_args = (
+            self._uniffi_clone_handle(),
+            _UniffiFfiConverterString.lower(op),
+        )
+        _uniffi_lift_return = lambda val: None
+        _uniffi_error_converter = _UniffiFfiConverterTypeSdkError
+        return await _uniffi_rust_call_async(
+            _UniffiLib.uniffi_scaas_sdk_fn_method_op_drop_unsent(*_uniffi_lowered_args),
+            _UniffiLib.ffi_scaas_sdk_rust_future_poll_void,
+            _UniffiLib.ffi_scaas_sdk_rust_future_complete_void,
+            _UniffiLib.ffi_scaas_sdk_rust_future_free_void,
+            _uniffi_lift_return,
+            _uniffi_error_converter,
+        )
     async def follow_imported(self, op: str) -> None:
         
         _UniffiFfiConverterString.check_lower(op)
@@ -37868,6 +37999,7 @@ __all__ = [
     "RescueOp",
     "Setting",
     "Presence",
+    "ZetherAuditorChoice",
     "AccountRow",
     "AuthError",
     "Basis",

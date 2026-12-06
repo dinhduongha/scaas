@@ -1,4 +1,4 @@
-# AI audit prompt, unit `pqz-core-pqzh-stmt-ffi` (DRAFT, 2026-11-16)
+# AI audit prompt, unit `pqz-core-pqzh-stmt-ffi` (2026-12-02; from the 2026-11-16 draft)
 
 Contracts audit at the pre-freeze target (owner rulings 2026-11-12: pre-freeze -> audit -> audit fixes -> freeze). This file is
 self-contained: run it as it is, with any tool (Codex, agy, a Claude workflow, Fable, ...). Placeholders the controller fills
@@ -7,7 +7,8 @@ before the run: `<TAG>`, `<SHA>`.
 ## 1. Role and limits
 
 You are one AI reviewer of the SCaaS contracts audit. The audit is an AI audit (decision ARCH-POS-14): reports name the tool and
-model that wrote them. Everything under audit is `UNAUDITED`. Nothing is live with value; every chain is test-only.
+model that wrote them. It is a correctness and code-quality review of open-source cryptographic code, run by its maintainers.
+Everything under audit is `UNAUDITED`. Nothing is live with value; every chain is test-only.
 
 **STRICTLY READ-ONLY.** Allowed: reading files; `git -C T log | show | diff | grep | blame | rev-parse`; `grep` / `rg` / `sed -n` /
 `cat`; `python3 scripts/docs_check.py resolve <id>` (it only prints). Not allowed: any build, test, fuzz, benchmark, gas or timing
@@ -63,7 +64,7 @@ comment resolves with `python3 scripts/docs_check.py resolve <id>`. Follow a sta
 7. **EIP-8037 inclusion:** a transaction fits only if its regular gas plus its state gas fit the block gas limit;
    `gas_used = max(...)` is accounting, not inclusion. Do not conclude from it that a large deploy or call fits.
 8. **EIP-7825 cap:** regular gas per transaction is at most 2^24 = 16,777,216 on Osaka and later (Nethermind enforces it, in
-   `eth_call` too). forge / anvil 1.8.5 do not enforce it by default, so a path that is green in `forge test` above 2^24 fails on
+   `eth_call` too). Foundry's forge / anvil (1.9.0 here) do not enforce it by default, so a path that is green in `forge test` above 2^24 fails on
    a chain (example found 2026-11-15: pure-Solidity ML-DSA-65 verify on an uncached key, about 19.0 M).
 9. **Nothing deployed is upgraded.** Contracts are immutable; versions live in the factory's catalogue.
 10. **Authorization lives in contracts.** Off-chain checks are extra, never the only guard. Fail closed: a refusal, a named error,
@@ -74,13 +75,13 @@ A green gate is not evidence of soundness: three P0s in this repository sat behi
 passes; check that a negative test can fail. When you find a transcript, statement, digest or signature bug, check the same class
 everywhere it can recur (C, Rust, wasm32, generic and specialised verifiers, Solidity, clients) and list each place.
 
-## 6. Threat model
+## 6. What can go wrong (review model)
 
-Attackers: a malicious prover (soundness: a false statement accepted, money printed); a malicious input to a verifier (DoS by
-length or depth, a panic, an abort, a stack overflow); a side channel on the prover's secrets (constant time, zeroize); a
-divergence between implementations (C oracle, Rust production, wasm32, generic and specialised verifiers, the Solidity statement
+A proof of a false statement that a verifier accepts (soundness; an unbacked mint); a verifier input that makes it loop,
+panic, abort or overflow its stack (by length or depth); secret-dependent timing or unzeroized secrets in the prover (constant
+time, zeroize); a divergence between implementations (C oracle, Rust production, wasm32, generic and specialised verifiers, the Solidity statement
 builder) that one side accepts and another refuses; a public input not bound into Fiat-Shamir; a zero-knowledge leak; a holder
-tool that becomes a decryption oracle. The C core is an oracle, not production; `pqz-ffi` defaults to Rust.
+tool that reveals a decrypted value to the party that chose the ciphertext (a decryption oracle). The C core is an oracle, not production; `pqz-ffi` defaults to Rust.
 
 ## 7. Do not report (accepted by the owner; skip unless the code does something worse than the accepted behaviour)
 
@@ -119,6 +120,10 @@ tool that becomes a decryption oracle. The C core is an oracle, not production; 
 
 The Ligero-based proof system `pqzh`, the statement builder `stmt`, and `pqz-ffi` (dispatch on `proofSystemId`, the opening and seal code, wasm32 and the wallet wasm crate).
 
+**Ops** (precompile op numbers, `T/docs/contracts/pq-zero-knowledge.md` op table): ops 1–7 under the PQZH proof system where
+a token selects it (`proofSystemId`), the dispatch of every op in `pqz-ffi`, and the off-chain verifier crate. Ops 8–14 (the
+anonymity pool, specified 2026-12-01, built on `pqzh`) are not in this tree's code; a later re-audit reads that diff.
+
 **Scope (paths under `T/`):**
 - `pqz-core/pqzh/ligero/src/`, `pqz-core/pqzh/ligero_params.py`, `pqz-core/pqzh/evm_model.py` (read)
 - `pqz-core/stmt/src/`
@@ -142,6 +147,10 @@ The Ligero-based proof system `pqzh`, the statement builder `stmt`, and `pqz-ffi
 
 **Gate evidence at the tag (read for what was run; a green gate proves nothing by itself):**
 - `T/pqz-core/runs/gate/3zh-g2-n2048-kmax1024-summary.txt`, `3zh-g2-n2304-kmax4096-summary.txt`, `3zh-g2-n2560-kmax16384-summary.txt`, `3zh-g2-n2816-kmax65536-summary.txt` (the full gate at four sets on the final core tree), `3zh-core-g1*-summary.txt`
+- `T/runs/2026-11-27-pqz-gate-all-summary.txt`: the latest full gate (CI `pqz-gate.yml`, all four sets, PASS) at dev `86bce90ec`.
+  Commits to this unit's paths after it: `dec1576c0` (gas-8037 T3: `PqzAuth.proofHash` on every PQZ token, a functional
+  change: review it), `2bf1ca642` (Rust 1.100.1), `70bd2fb19` (cc, rand), `89cc7bc49` / `e40c4bf71` (sha2), `b4dfd6f79`
+  (semver ranges), `2019559ee` (a comment).
 - `T/pqz-core/ffi/runs/2026-11-15-wallet-wasm.txt`, `T/pqz-core/ffi/vectors/runs/2026-11-13-three-keys-vectors.txt`, `T/pqz-core/fuzz/runs/2026-11-13-three-keys-regress-valid.txt`
 
 **Dimension table** (ARCH-POS-22, `T/docs/review.md` §1; added 2026-11-24). Apply every dimension within this unit's
@@ -153,7 +162,7 @@ number (section 9).
 | 1 | Conformance | `pqzh/README.md`, `ffi/README.md`, `pq-zero-knowledge.md`, the three-key spec (sealed opening, holder checks), ARCH-POS-13 and its Changes, CLI-SGN-51 against `pqzh/ligero/src/`, `stmt/src/`, `ffi/src/`. |
 | 2 | Cryptography | Leads within the unit (with `crypto-pqz` and `crypto-kem-seal`): Ligero soundness (field, rate, queries, Merkle commitments, role tags PQZH v4, every public input in the transcript, zero knowledge as claimed); `stmt` bytes equal the Solidity side; `opening.rs` re-encrypt and compare (never decrypt a credit with `s`), `check_recipient` / `check_auditor`; the seal-side guard against a repeated `seed_enc`; the KEM inputs of the sealed opening. |
 | 3 | Security | `pqz-ffi` dispatch: each `proofSystemId` to exactly one verifier (Rust by default, C only as oracle); a malformed KEM or truncated opening accepted. |
-| 4 | Rules that do not bend | No decryption oracle in `opening.rs` or the offchain crate (`ffi/offchain`): no error, timing or output depends on decrypting an attacker-chosen value; explicit parameters at the C ABI (`pqz_ffi.h`). |
+| 4 | Rules that do not bend | No decryption oracle in `opening.rs` or the offchain crate (`ffi/offchain`): no error, timing or output depends on decrypting a value someone else chose; explicit parameters at the C ABI (`pqz_ffi.h`). |
 | 5 | Secrets and privacy | Zeroize of `m`, `e`, `ss_x`, `exp.vs`; no secret in an error string across the FFI or wasm boundary. |
 | 6 | Robustness and denial of service | Bounds on proof, ciphertext and opening lengths at the boundary; depth of any decode; no panic across `extern "C"` or wasm. |
 | 7 | Failure handling | Error mapping fails closed; the C ABI's error codes stable. |
@@ -176,7 +185,7 @@ Summary: counts P0 / P1 / P2 / P3 / info; one line per P0 and P1.
 - Rule or invariant: <rule id or invariant from section 8>
 - Dimension: <number and name, from the dimension table of section 8 (`docs/review.md` §1)>
 - Claim: <one or two sentences>
-- Failure scenario: <concrete inputs or call sequence -> wrong outcome (forgery, loss, leak, lock, crash, divergence)>
+- Failure scenario: <concrete inputs or call sequence -> wrong outcome (false statement accepted, loss, disclosure, lock, crash, divergence)>
 - Evidence: <quoted code, doc or standard clause, and the reasoning>
 - Fix: <concrete change>
 - Confidence: CONFIRMED (traced end to end) | PLAUSIBLE (say what is not traced)
@@ -191,7 +200,7 @@ Summary: counts P0 / P1 / P2 / P3 / info; one line per P0 and P1.
 <what you did not reach>
 ```
 
-Severity: **P0** forgery, theft or loss of funds, an unbacked mint, a break of privacy of amounts, balances or keys, a permanent
+Severity: **P0** a false statement accepted, a loss of funds, an unbacked mint, a disclosure of amounts, balances or keys, a permanent
 lock, a decryption oracle, a lost ciphertext, a consensus split; **P1** a break of a section-5 rule or an owner ruling with a
 real path, a relayer able to alter an intent, a DoS of a whole contract or node; **P2** a bounded loss, griefing, a wrong
 refusal that blocks a legitimate user, a missing check with a defence elsewhere; **P3** low impact; **info** a note with a security

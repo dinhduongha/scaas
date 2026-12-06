@@ -241,8 +241,8 @@ pub(crate) fn rel_of(op: u8, stmt: &[u8]) -> Option<usize> {
     (stmt.len() == stmt_bytes(&RELS[ri])).then_some(ri)
 }
 
-/// `pqz_stmt_hash`: SHAKE128("SCAAS-PQZ-TRANSCRIPT-V1" || op || be32(len) || stmt); `Error::Input` for a length that
-/// does not fit be32 (unreachable after `rel_of`'s exact length, but never truncated)
+/// `pqz_stmt_hash`: SHAKE128("SCAAS-PQZ-TRANSCRIPT-V1" || op || be4(len) || stmt); `Error::Input` for a length that
+/// does not fit be4 (unreachable after `rel_of`'s exact length, but never truncated)
 pub(crate) fn stmt_hash(op: u8, stmt: &[u8]) -> Result<[u8; 32], Error> {
     let len = u32::try_from(stmt.len()).map_err(|_| Error::Input)?;
     let mut h = [0u8; 32];
@@ -1019,7 +1019,7 @@ fn debit_witness(t: &mut Pub, w: &[u8], s1: &mut PolyVec, r: &Rel) -> Result<boo
         }
     }
     let bad = crate::ct::verdict(bad);
-    if bad {
+    if bad && !cheat_skips_checks() {
         return Ok(false);
     }
     for i in 0..16 {
@@ -1060,7 +1060,18 @@ fn dr_witness(t: &mut Pub, w: &[u8], s1: &mut PolyVec) -> bool {
         }
     }
     let bad = crate::ct::verdict(bad); // review E: the verdict is public (prove fails)
-    !bad // bad: not an encryption of amount under this key
+    !bad || cheat_skips_checks() // bad: not an encryption of amount under this key
+}
+
+/// cheat mode 5 (test hook, `set_cheat`; M8, core L0 review 2026-12-02): besides the toolbox's own relation checks the
+/// prover skips the witness's consistency with the statement (the carries of row 7, R_DR's `e'` range), so a statement
+/// whose evaluation rows are false at the witness is proved anyway and reaches the verifiers. Always false without
+/// `test-hooks`.
+fn cheat_skips_checks() -> bool {
+    #[cfg(feature = "test-hooks")]
+    return crate::cheat() == 5;
+    #[cfg(not(feature = "test-hooks"))]
+    false
 }
 
 /// `set_upsilon`: the slack polys upsilon_z = binexp(B_z^2 - ||x_z||^2) of the exact-l2 blocks (s1 slots [st, st +
@@ -1085,7 +1096,9 @@ fn set_upsilon(p: &Tbox, s1: &mut PolyVec, blocks: &[(usize, usize)]) -> bool {
         crate::wipe(&mut d.l);
         crate::wipe(&mut n2i.l);
         crate::wipe(core::slice::from_mut(&mut n2));
-        if above {
+        // mode 5 (test hook): a block above its bound is proved anyway with upsilon_z = 0, so its exact-l2 equation
+        // alone is false (early audit 2026-12-02, Fable PQL-1 (b), `tests/bound_cheat.rs`)
+        if above && !cheat_skips_checks() {
             return false; // witness above its norm bound
         }
     }

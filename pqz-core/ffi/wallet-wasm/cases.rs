@@ -2,7 +2,9 @@
 //! The native side of the wasm = native differential (./run.sh, TODO 3zf): rebuilds the credits of `opening.json`'s rows
 //! (pqz-vectors' `opening_file`: the same keys, seeds and digits), then one-change variants of each, and prints every case
 //! with the outcome of `pqz_ffi::opening::check_recipient` / `check_auditor` run here, natively, as JSON on stdout. The
-//! clientkeys test checks each row's fields against `opening.json` and runs every case through the wasm. UNAUDITED.
+//! clientkeys test checks each row's fields against `opening.json` and runs every case through the wasm. Also the key
+//! handle's credits (`handle`, owner ruling 2026-12-03, core-l0 F-CPZ-1): to the BIP-39 seed's own offchain-shared key, and
+//! the same leg under a neighbour key. UNAUDITED.
 use pqz_ffi::opening::{self as op, AuditorOutcome, Credit, Party, Role};
 use pqz_ffi::pqzl::{self, PK_BYTES};
 
@@ -121,8 +123,8 @@ fn main() {
     let mut case = |name: String, check: &str, seed: &[u8; 96], c: &C| {
         let cr = credit(c);
         let native = match check {
-            "recipient" => outcome_r(op::check_recipient(seed, &cr)),
-            _ => outcome_a(op::check_auditor(seed, &cr)),
+            "recipient" => outcome_r(op::check_recipient(seed, &cr).expect("the check ran")),
+            _ => outcome_a(op::check_auditor(seed, &cr).expect("the check ran")),
         };
         cases.push(format!(
             "{{\"name\":\"{name}\",\"check\":\"{check}\",\"openKemSeed\":{},\"credit\":{},\"native\":{native}}}",
@@ -309,9 +311,75 @@ fn main() {
             );
         }
     }
+    // the key handle (F-CPZ-1): pqzKeyHandle(bip39, { chainUid, ua: toUA, version: 0 }) derives its PQZ key from the
+    // seed (K3-2, offchain-shared: HKDF-SHA256(bip39, "scaas.ua.pq.v1", label ‖ u32 account 0 ‖ u32 index 0 ‖ chainUid ‖
+    // be64 0)) and its opening KEM key as seed_t. `handle`: an audited credit to that key; `neighbour`: the same leg to
+    // pk' = pk with one lane's low bit flipped, sealed to the same opening keys, so it is consistent under pk' (pqz-ffi given
+    // pk' accepts it) and only the holder's own pk refuses it.
+    let mut info = b"scaas.ua.pqz-mlwe.offchain-shared.v1".to_vec();
+    info.extend([0u8; 8]);
+    info.extend(chain);
+    info.extend(0u64.to_be_bytes());
+    let mut seed_h = [0u8; 32];
+    hkdf::Hkdf::<sha2::Sha256>::new(Some(b"scaas.ua.pq.v1"), &bip39)
+        .expand(&info, &mut seed_h)
+        .expect("HKDF length");
+    let pk_h = pqzl::keygen(&seed_h).expect("keygen").pk.to_vec();
+    let mut pk_n = pk_h.clone();
+    flip(&mut pk_n, 7);
+    let mut handle = vec![];
+    for (name, pk) in [("handle", &pk_h), ("neighbour", &pk_n)] {
+        let d: [u8; 16] = core::array::from_fn(|i| (i as u8 * 3 + 2) % 16);
+        let s = op::enc_split(
+            arr(&pk_f),
+            [2; 16],
+            &to_ua,
+            arr(pk),
+            d,
+            Some(arr(&pk_a)),
+            &[0x7F; 32],
+        )
+        .expect("enc_split");
+        let mut c = C {
+            chain,
+            token,
+            u: s.leg.u.to_vec(),
+            to: P {
+                ua: to_ua,
+                kv: 0,
+                pk: pk.clone(),
+                kem: op::open_kem_pk(&seed_t),
+                v: s.leg.vs[0].to_vec(),
+                opening: vec![],
+            },
+            au: Some(P {
+                ua: au_ua,
+                kv: 0,
+                pk: pk_a.clone(),
+                kem: op::open_kem_pk(&seed_a),
+                v: s.leg.vs[1].to_vec(),
+                opening: vec![],
+            }),
+        };
+        c.to.opening =
+            op::seal(Role::Recipient, &credit(&c), &party(&c.to), &s.seed_leg).expect("seal O_t");
+        let a = c.au.clone().expect("auditor");
+        c.au.as_mut().expect("auditor").opening =
+            op::seal(Role::Auditor, &credit(&c), &party(&a), &s.seed_leg).expect("seal O_a");
+        let native = outcome_r(op::check_recipient(&seed_t, &credit(&c)).expect("the check ran"));
+        handle.push(format!(
+            "{{\"name\":\"{name}\",\"seed_leg\":{},\"credit\":{},\"pu\":{},\"pvt\":{},\"pva\":{},\"native\":{native}}}",
+            hex(&s.seed_leg),
+            cj(&c),
+            hex(&op::pack(&c.u)),
+            hex(&op::pack(&c.to.v)),
+            hex(&op::pack(&c.au.as_ref().expect("auditor").v)),
+        ));
+    }
     println!(
-        "{{\"set\":\"{set}\",\"pkBytes\":{PK_BYTES},\"q\":{q},\"rows\":[{}],\"cases\":[\n{}\n]}}",
+        "{{\"set\":\"{set}\",\"pkBytes\":{PK_BYTES},\"q\":{q},\"rows\":[{}],\"handle\":[{}],\"cases\":[\n{}\n]}}",
         rows.join(","),
+        handle.join(","),
         cases.join(",\n")
     );
 }

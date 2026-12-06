@@ -390,7 +390,7 @@ pub struct Sdk {
     /// `sdk.state`'s `rev` last seen by a poll or written by this SDK (R17)
     #[cfg(feature = "evm")]
     pub(crate) state_seen: std::sync::atomic::AtomicU64,
-    /// the tests' count of SCaaS signatures made (`op::submit::sign`)
+    /// the tests' count of SCaaS signatures made (`op::submit::signature`)
     #[cfg(all(test, feature = "evm"))]
     pub(crate) signs: std::sync::atomic::AtomicU32,
     /// a user profile's `Sdk` (`UserProfile::sdk`): the open profile, held as long as this `Sdk` lives (review C-4: its instance

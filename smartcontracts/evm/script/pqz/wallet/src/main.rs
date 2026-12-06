@@ -424,7 +424,11 @@ fn audit(r: &Value) -> Value {
             to,
             auditor: Some(a),
         };
-        let o = op::check_auditor(&kem, &fc);
+        // a check that did not run is no outcome (early audit 2026-12-02, PQH-1)
+        let Ok(o) = op::check_auditor(&kem, &fc) else {
+            out.push(json!({"index": index, "outcome": "not checked (a local fault)"}));
+            continue;
+        };
         let marked = k3::slot_marked(&slot);
         let mut s = match o {
             AuditorOutcome::Read(d) => {

@@ -375,6 +375,7 @@ contract UARegistryUaPortableTest is UARegistryBase {
         vcfg.push(UARegistry.KindConfig(0x0135, address(new FndsaVerifier(0x0135)), CAP_FNDSA1024, false, 0));
         rreg = makeAddr("rreg");
         vm.etch(rreg, hex"00"); // STOP: any input the test did not allow returns nothing (refused)
+        _pqzIdOf(rreg);
     }
 
     /// The vector verifiers, without `drop` (0 = none), with the 0x0142 stand-in if `pqz`.

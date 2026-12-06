@@ -79,7 +79,7 @@ flowchart BT
     round 1 fixed, re-review pending`"]
     L1["`L1 verification, precompile: -verify.md
     round 1 fixed, re-review pending`"]
-    VS["`L1 verifier service (OFFCHAIN): its own spec
+    VS["`Verifier service (OFFCHAIN), a side service: its own spec
     reviewed R1 to R30`"]
     L2["`L2 contract: -contract.md
     round 1 fixed, re-review pending`"]
@@ -123,9 +123,9 @@ flowchart BT
 |---|---|---|---|---|---|---|
 | L0 core mathematics (`pqz-core`) | [core](2026-11-30-pqz-anonymity-core.md) | §5, §7, §8 part, §25: PQP-10 … PQP-12, PQP-40, PQP-41, PQP-52, PQP-111 | SPECIFIED | — | first | round 1 fixed, re-review pending |
 | L1 verification: the precompile (`PRECOMPILE`) | [verify](2026-11-30-pqz-anonymity-verify.md) | §8: PQP-50, PQP-51, PQP-53 | SPECIFIED | L0 (`pqz-ffi` verify, ids) | L0 merged | round 1 fixed, re-review pending |
-| L1 verification: the verifier service (`OFFCHAIN`) | [verifier-service spec](2026-11-30-pqz-verifier-service.md); §19 here | PQP-62, PQP-63, PQP-95 (D-V rows) | SPECIFIED, in its own spec (ARCH-POS-35) | L0 (`pqz-offchain`) | its own round | spec reviewed (R1 … R30, PR #44) |
+| Verifier service (`OFFCHAIN`), a side service ([ARCH-POS-39](../../decisions.md#ARCH-POS-39)) | [verifier-service spec](2026-11-30-pqz-verifier-service.md); §19 here | PQP-62, PQP-63, PQP-95 (D-V rows) | SPECIFIED, in its own spec (ARCH-POS-35) | L0 (`pqz-offchain`) | its own round | spec reviewed (R1 … R30, PR #44) |
 | L2 contract: EVM | [contract](2026-11-30-pqz-anonymity-contract.md) | §3, §4, §6, §9, §10, §11, §14 part, §23, §24: PQP-1 … PQP-9, PQP-20 … PQP-42, PQP-60, PQP-61, PQP-70, PQP-71, PQP-80, PQP-81, PQP-108 … PQP-110, PQP-124 | SPECIFIED | L1, L0; the router op of [CTR-GOV-34](../../decisions.md#CTR-GOV-34) | L1 merged, the router op with it | round 1 fixed (`4bf32d340`), re-review pending |
-| L2 contract: other families | [PQP-108](2026-11-30-pqz-anonymity-contract.md#PQP-108) | PQP-108 | PLANNED: no PQZ kind outside EVM; each family's PQZ round | — | that round | — |
+| L2 contract: other families | [PQP-108](2026-11-30-pqz-anonymity-contract.md#PQP-108) | PQP-108 | PLANNED: no PQZ kind outside EVM yet; each family's PQZ round, every family aiming at the PQZ kinds and this pool ([ARCH-POS-40](../../decisions.md#ARCH-POS-40)) | — | that round | — |
 | L3 `ua-rs` and the other signers | [ua-rs](2026-11-30-pqz-anonymity-ua-rs.md) | §9 part, §14 part, §26: PQP-64, PQP-90, PQP-112 … PQP-115, PQP-126 | SPECIFIED | L2 (structs, purposes), L0 (prove) | L2 merged | not reviewed |
 | L4 SDK | [sdk](2026-11-30-pqz-anonymity-sdk.md) | §10 part, §14 part, §20, §27: PQP-91 … PQP-93, PQP-96 … PQP-105, PQP-116 … PQP-118 | SPECIFIED; §20 OPEN | L3, L2 (views), node, verifier service | L3 merged | not reviewed |
 | L5 app cores | [app](2026-11-30-pqz-anonymity-app.md) | §28 part: PQP-121 | FRAME | L4 | L4 merged | not reviewed |

@@ -61,7 +61,7 @@ PQZL proof (multi-recipient statements, inputs and proofs included).
 - Extra check (D15, canonical encoding): whatever a decoder accepts must re-encode to exactly the input:
   - `pqz_stmt::parse` ⇒ `encode`, with the form's op and length (multi-recipient: `multi_len(M, auditorOn)`);
   - `decode_input` ⇒ `input(op, stmt, proof)`, and it agrees with `parse`;
-  - `parse_bundle` ⇒ `encode`; `parse_opening` ⇒ `opening`;
+  - `legacy_parse_bundle` ⇒ `encode`; `legacy_parse_opening` ⇒ `legacy_opening` (the legacy codecs, early audit PQH-2);
   - the PQZL proof decoder `pqz_decproof` ⇒ `encproof` gives the same bytes;
   - each decoder runs twice, with equal results.
 

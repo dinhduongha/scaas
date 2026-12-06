@@ -531,12 +531,12 @@ Merged with Task 5 as `9f55013` on 2026-10-14. (Gap G1: "the auditor-off transfe
 - **How op 1 tells the two apart (rule R6: `auditorOn` is bound by length):** `pqz_rel.c` picks `R_TX` / `R_TX0`
   by the statement length. Both verifiers and the prover require the `auditorOn` word (offset 448,
   `PQZ_HDR_AUDITOR_ON`) = 1 on the 83,072-byte form and = 0 on the 66,560-byte form.
-- **Parameters:** spec `pqzl/params/tx0_params.sage` → `pqzl/params/pqz_tx0_params.h` by LaZer's codegen: kmsis
+- **Parameters:** spec `pqzl/params/tx0_params.sage` (since 2026-12-02 `pqzl/params/legacy/`) → `pqzl/params/pqz_tx0_params.h` by LaZer's codegen: kmsis
   23, kmlwe 33, m1 145 + m2 68, MSIS β 457 (2^133.4 classical / 2^121.1 quantum), MLWE uSVP β 470 (dual_hybrid
   462), knowledge error ≤ 2^-127 (`pqzl/params/estimator-e-s1-tx0.txt`).
 - **Plan decision D1 (keep the hand-built relations, prove the generated headers reproducible):** the codegen
   rerun reproduces the five checked-in headers byte for byte (`pqzl/params/codegen-tx0.txt`,
-  `pqzl/params/regen.sh`).
+  `pqzl/params/regen.sh`, since 2026-12-02 in `pqzl/params/legacy/`).
 - **Keys:** ABDLOP keys of its own, `SCAAS-PQZ-ABDLOP-PP-V1 ‖ 0x81` (from run `tx0b`; the first run `tx0` shared
   op 1's tag). The specialised verifier names it by the same internal code `PQZ_REL_TX0` (0x81, never on the
   wire).
