@@ -192,7 +192,11 @@ MUTANTS = [
     ),
     (
         "r3-deadline-ignored",
-        [(SUBMIT, "        if w.envelope_until < now() {\n            return match self.consumed(&w).await {", "        if w.envelope_until < now() && w.meta.is_some() {\n            return match self.consumed(&w).await {")],
+        # both deadline checks of a plain job (before the fill and in `send`, before its simulation); one alone survives
+        [
+            (SUBMIT, "        if w.envelope_until < now() {\n            return match self.consumed(&w).await {", "        if w.envelope_until < now() && w.meta.is_some() {\n            return match self.consumed(&w).await {"),
+            (SUBMIT, "    async fn send(&mut self, w: Work, guard: Option<InflightGuard>) {\n        if w.valid_until < now() {", "    async fn send(&mut self, w: Work, guard: Option<InflightGuard>) {\n        if w.valid_until < now() && w.meta.is_some() {"),
+        ],
         node("submit::tests::payment_rows_dead_past_their_deadline"),
         "payment_rows_dead_past_their_deadline",
     ),
