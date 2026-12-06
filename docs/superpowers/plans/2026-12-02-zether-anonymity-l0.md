@@ -294,9 +294,9 @@ owner's condition for starting them, core-l0 in `dev`, is met (the Reconciliatio
 8. **Setup in L0 = the tools, tested on an insecure seeded SRS**; the EIP-4844 2^15 sub-transcript is fetched by a
    pinned script for a reproducibility check against a real transcript (two `keys` runs byte-identical, nothing
    committed; Task 14); `keys --check` against committed key rows runs at Task 17 on the pinned release transcript
-   (Codex W-11, controller call 200 of the PQZ anonymity spec's §17); our contribution (two operators, offline), the ZAP-42 (1)
+   (Codex W-11, controller call 200 of the PQZ anonymity spec's §17); the ZAP-42 (1)
    verification of the whole EIP-4844 chain and the release keys from `POOL_TRANSCRIPT_SHA256` are owner / operator
-   steps (Task 17).
+   steps (Task 17); no contribution of ours (owner 2026-12-06, ARCH-POS-31's Change; review Z-32, Codex X-14).
 9. **Circuit 19 (LegoGroth16) is out of this round; this plan builds the CP-PLONK deposit (circuit 18)** (owner
    2026-12-06, [ARCH-POS-31](../../decisions.md#zether-deposit-lego-planned)'s later Change of that day; ZAP-43). The option is
    not dropped: it is specified, status PLANNED, and gets a build round of its own, because its phase 2 over `δ` and

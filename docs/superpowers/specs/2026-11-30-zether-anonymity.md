@@ -114,7 +114,8 @@ From ARCH-POS-31 (2026-11-29) and its Change (2026-11-30), as they bind Zether a
    CP-PLONK is the one built now; LegoGroth16 is PLANNED, not built in the L0 round, and a creation naming it fails
    closed until its build round (owner 2026-12-06, ARCH-POS-31's Change; ZAP-2, ZAP-43).
 4. The withdraw proof is **PLONK / KZG over BLS12-381**; its reference string is the **EIP-4844 KZG transcript of 2^15 G1
-   powers extended by our own contribution**, open to further contributors; a circuit over 2^15 needs a new ceremony.
+   powers as published, with no contribution of ours** (owner 2026-12-06, ARCH-POS-31's Change; ZAP-41; a contribution
+   stays an option for a later release); a circuit over 2^15 needs a new ceremony.
 5. **Withdraw authority is the zero-knowledge proof of the spend secret alone** (owner 2026-12-02, ruling 14's Q2, was
    "of `nk`"), no UA signature; deposit and ragequit are signed by
    the depositor UA; the context word binds recipient, amount, relayer and fee.
@@ -451,7 +452,7 @@ these two (ZAP-28's G6); `view_key_fields_by_tier` (ZAP-28's G2): the exact seri
 per-version incoming (`ivkSeed_v` and that version's KEM seed, never `ivkSeed` or the KEM root) and the full export,
 each equal to its value computed independently from the derivation rows, none a value of a higher tier or scope or a
 signing key, the spend handle issuing each as the positive control (Codex T-11, Fable F9-3); each refusal with its positive control on the spend handle; proofs per circuit variant (all 19 built circuits: the 16 withdraw keys, the two ragequits and the deposit, ZAP-9) under the product transcript and under a test
-SRS marked insecure; the forged `+ r` proofs; the transcript update check of our contribution and the generator's output
+SRS marked insecure; the forged `+ r` proofs; the transcript update check (a contribution's, the tool kept for a later release) and the generator's output
 (keys, CP bases). Added by the spec review (A-16 and the rows it names): the association tree (inserts, an exclusion,
 inserts after it, equal to a tree rebuilt from scratch with the leaf at 0); the nullifier record, `withdrawMemos` and
 deposit record packings; `deliveryHash`, `sigmaHash`, `auditorLinkHash`, `creditHash`; both digests of every entry (the
@@ -1067,7 +1068,8 @@ withdraws (F14-5); each owner: no, SPECIFIED. Calls 286 and 291 are PQZ's only.
   release of the transfer verifier and `ZetherLib` carrying §2's changes; the layout pin of `scaas.zether.pool`; the
   size-gate rows; `typed_ops.json` and `selector_audit.json`; `mtxSelectors()` and `_uaAllowed` unchanged (ZAP-84),
 tested so (R2-X-7).
-- **Setup:** our contribution's statement and the final transcript published beside the release (ZAP-41), the
+- **Setup:** the pinned sha256 of the EIP-4844 2^15 sub-transcript as published, beside the release (ZAP-41; no
+  contribution of ours, owner 2026-12-06), the
   LegoGroth16 phase files where that option ships (PLANNED, ZAP-43), and CI's generator check (ZAP-42).
 - **Registry release:** the payment KEM record space (ZAP-54, one release for both designs). **GovernanceRouter
   release:** `mtxZetherPoolExclude` ([CTR-GOV-34](../../decisions.md#CTR-GOV-34)), in the contract release before
