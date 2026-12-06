@@ -360,7 +360,12 @@ coordinate's nonce): under the test feature the prover records every draw with i
 and its coordinate (`k_v` / `k_u`, `k_s`, `k_t`, `k_w`, `k_l`, `k_0`, `k_1`, `r_0`, `r_1`, `s`, `t_w`, `t`); the test
 fails when one value appears twice, within one proof or across two proofs of one note. A prover mutant that reuses only
 the amount coordinate's nonce (`k_u` of the PoK equal to `k_v` of the link, every other nonce fresh) is killed by it, in
-each link and PoK pair (deposit, credit, auditor link).
+each link and PoK pair (deposit, credit, auditor link). **Stated limit: variable-time arithmetic** (review Z-30, Fable
+C-5; controller call). The prover's scalar multiplications and MSMs (the Σ and PoK responses' points, `cCp`, the KZG
+commitments) run on arkworks, which has no constant-time path; the time of a multiplication by a short secret (`w`,
+`v`, a 64-bit amount) can show its bit length to an observer on the same machine. The prover is a client-side
+prover on the user's own device (a wallet, a browser tab); a shared or co-hosted prover is outside this model. The
+same holds for `zether-prover`'s curve code.
 
 <a id="ZAP-70"></a>**ZAP-70 — Byte formats** (Codex ALL-15; one table for every transcript and derivation of this spec). Names: `u8(x)`
 1 byte; `u32be(x)` 4 bytes big-endian; `u64be(x)` 8; `u256be(x)` 32; `Fr32be(x)` 32 bytes big-endian of a field
