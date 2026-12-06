@@ -1,18 +1,29 @@
 #!/bin/bash
 # Run a heavy command (cargo/forge/anvil/npm/odoo gate) in its own systemd
 # scope capped at 3 GB (CAPPED_MEM), so systemd-oomd kills this command, not the terminal.
-# At most CAPPED_SLOTS (default 3, owner 2026-11-10; was 2 from 2026-10-15, 1 after repeated OOM)
+# At most CAPPED_SLOTS (default 4, owner 2026-12-06; 3 from 2026-11-10; was 2 from 2026-10-15, 1 after repeated OOM)
 # capped commands run machine-wide; the rest wait for a free slot, saying so once on stderr
 # (owner 2026-11-15: a wait is never silent; `fuser ~/.cache/r3-locks/heavy*` names the holders).
 # Slot 1 is the historical lock file `heavy`, so `fuser heavy` still finds a job.
-slots=${CAPPED_SLOTS:-3}
+slots=${CAPPED_SLOTS:-4}
 # Inside the scope: a tool that would wrap its own heavy step (script/pqz/lanes.sh) runs it directly instead.
 export CAPPED_SCOPE=1
 # CAPPED_MEM overrides the per-job cap (default 3G, owner 2026-12-01 after oomd killed the agent terminal; was 4G; owner 2026-10-19: fuzz campaigns may run 3 at once at 3G).
 dir="$HOME/.cache/r3-locks"
+# One fixed slot per work tree (owner 2026-12-06): CAPPED_SLOT=<n>, or a line "<path prefix> <n>" in
+# $dir/slot-map matching the working directory, pins this command to slot n; it waits for that slot only.
+first=1 last=$slots
+pin=${CAPPED_SLOT:-}
+if [ -z "$pin" ] && [ -r "$dir/slot-map" ]; then
+  while read -r p n; do
+    case "$p" in '' | '#'*) continue ;; esac
+    case "$PWD/" in "$p"/*) pin=$n && break ;; esac
+  done <"$dir/slot-map"
+fi
+[ -n "$pin" ] && first=$pin last=$pin
 said=
 while :; do
-  for ((i = 1; i <= slots; i++)); do
+  for ((i = first; i <= last; i++)); do
     f="$dir/heavy"; ((i > 1)) && f="$dir/heavy.$i"
     exec {fd}>"$f"
     if flock -n "$fd"; then
@@ -25,7 +36,7 @@ while :; do
   done
   if [ -z "$said" ]; then
     said=$SECONDS
-    echo "[capped] waiting for a free slot: all $slots busy (fuser $dir/heavy*): $1" >&2
+    echo "[capped] waiting for a free slot: slots $first..$last busy (fuser $dir/heavy*): $1" >&2
   fi
   sleep 2
 done
