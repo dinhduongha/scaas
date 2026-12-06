@@ -344,6 +344,14 @@ contract PaymentKemTest is UARegistryBase {
         vm.expectRevert(abi.encodeWithSelector(IUARegistry.UAUnauthorized.selector, ua));
         r.setPaymentKemKey(ua, 1, 1, UACall.kem(pk), s);
         s.members[0] = IUARegistry.MemberSig(a, new IUARegistry.InnerSig[](0), _ecdsa(ALICE, _md(ua, 1, 1, pk)));
+        // the quorum's signature with a version tag the stored msig (version 0) does not carry, then with keyData set
+        s.signature = abi.encodePacked(uint64(1));
+        vm.expectRevert(abi.encodeWithSelector(IUARegistry.UAUnauthorized.selector, ua));
+        r.setPaymentKemKey(ua, 1, 1, UACall.kem(pk), s);
+        (s.signature, s.keyData) = ("", d);
+        vm.expectRevert(abi.encodeWithSelector(IUARegistry.UAUnauthorized.selector, ua));
+        r.setPaymentKemKey(ua, 1, 1, UACall.kem(pk), s);
+        s.keyData = "";
         r.setPaymentKemKey(ua, 1, 1, UACall.kem(pk), s);
         assertEq(r.paymentKemCount(ua, 1), 1);
         bytes memory aK = new bytes(32);
