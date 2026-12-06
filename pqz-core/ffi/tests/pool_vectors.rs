@@ -146,6 +146,36 @@ fn stored_proof(line: &str) -> Option<Vec<u8>> {
     Some(unhex(&j[at..at + j[at..].find('"').unwrap()]))
 }
 
+/// PQP-51's exported length table (`pqz_pool_rows`' bytes, the plugin's schedule key) is the set of
+/// `(op, proofSystemId, stmtLen)` of stmts.json, row for row (L0+L1 review Fable X-6: a `rows()` that drops or
+/// mis-sizes a variant agreed with every test of the export)
+#[test]
+fn exported_rows_are_the_vector_keys() {
+    use std::collections::BTreeSet;
+    let b = pqz_ffi::pool_rows_bytes();
+    assert_eq!(b.len() % 37, 0);
+    let table: Vec<(u8, String, u32)> = b
+        .chunks(37)
+        .map(|r| {
+            let len = u32::from_be_bytes(r[33..37].try_into().unwrap());
+            (r[0], hex_of(&r[1..33]), len)
+        })
+        .collect();
+    let keys: BTreeSet<(u8, String, u32)> = stmt_rows()
+        .iter()
+        .map(|r| {
+            (
+                num(r, "op") as u8,
+                field(r, "psid").to_string(),
+                num(r, "stmtLen") as u32,
+            )
+        })
+        .collect();
+    assert!(!keys.is_empty(), "stmts.json holds rows");
+    assert_eq!(table.len(), keys.len(), "one table row per key");
+    assert_eq!(table.into_iter().collect::<BTreeSet<_>>(), keys);
+}
+
 /// `--check` regenerates every statement, every hash-only row and every stored proof byte for byte
 #[test]
 fn proofs_check() {
@@ -370,8 +400,10 @@ fn cheats_refused() {
         let want = if two.contains(&t.as_str()) { 2 } else { 1 };
         assert_eq!(got, want, "the rows of {t}");
     }
-    assert_eq!(tests.len(), 69, "the cheat tests"); // 67 -> 69: L0 review group 13
-    assert_eq!(rows.len(), 75); // 71 -> 73: cheat_change_limb, cheat_w_limb; 73 -> 75: the op-11 U1 rows
+    // 67 -> 69: L0 review group 13; 69 -> 73: L0+L1 review Fable C-1's digit-16 tests (ops 10, 11, 12 HID, 14)
+    assert_eq!(tests.len(), 73, "the cheat tests");
+    // 71 -> 73: cheat_change_limb, cheat_w_limb; 73 -> 75: the op-11 U1 rows; 75 -> 79: Fable C-1's four rows
+    assert_eq!(rows.len(), 79);
     let only: Vec<&str> = rows
         .iter()
         .filter(|r| r.contains("\"refusalOnly\":true"))
@@ -393,7 +425,7 @@ fn cheats_refused() {
         );
     }
     assert!(
-        s.contains("\"counts\": {\"rows\":75,\"killing\":74,\"refusalOnly\":1}"),
+        s.contains("\"counts\": {\"rows\":79,\"killing\":78,\"refusalOnly\":1}"),
         "the counts line"
     );
 }

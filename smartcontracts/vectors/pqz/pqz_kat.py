@@ -2763,7 +2763,14 @@ POOL_FIELD_WORDS = {
 }
 POOL_KEYS = ("pk_", "u", "v_")
 # notes.json fixture name -> statement field
-POOL_FIX_FIELD = {"leaf": "cm", "commitment": "c", "nullifier": "nf", "leafIndex": "idx"}
+POOL_FIX_FIELD = {
+    "leaf": "cm",
+    "commitment": "c",
+    "nullifier": "nf",
+    "leafIndex": "idx",
+    "linkU": "u_l",
+    "linkV": "v_l",
+}
 
 
 def pool_mods():
@@ -2866,6 +2873,11 @@ def check_pool_stmts(j, d):
                     be64s(fv["salt"]),
                     [x % Q for x in be64s(bytes.fromhex(c["value"]["salt"][2:]))],
                 )
+            # PQP-29: linkHash = keccak256(abi.encode(PqzPoolLink { bytes u; bytes v; })) (L0+L1 review cx V-1)
+            if rel == "LINK":
+                link = abi_bytes(fv["u_l"]) + abi_bytes(fv["v_l"])
+                lh = keccak256(word(32) + word(64) + word(64 + len(abi_bytes(fv["u_l"]))) + link)
+                cmp(bad, f"{tag} linkHash = typed.json's", lh.hex(), c["value"]["linkHash"][2:])
         words = {nm: be64s(fv[nm]) for nm, _, _ in fs if nm in POOL_FIELD_WORDS or nm.startswith(POOL_KEYS)}
         for nm, ws in words.items():
             if any(x >= Q for x in ws):

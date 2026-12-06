@@ -432,6 +432,11 @@ fn fixture_rows() -> Vec<String> {
                 Body::Link(l) => {
                     r.push(("linkCommit", digest(&l.link_commit)));
                     r.push(("depositNo", N_DEP.to_string()));
+                    // the link ciphertext `PqzPoolLink { bytes u; bytes v; }` (PQP-29: 8N + 128 bytes, the statement's
+                    // be64 words), for clientkeys' `linkHash = keccak256(abi.encode(link))` (L0+L1 review cx V-1)
+                    let be = |w: &[u64]| hex(&w.iter().flat_map(|e| e.to_be_bytes()).collect::<Vec<u8>>());
+                    r.push(("linkU", q(&be(&l.u_l))));
+                    r.push(("linkV", q(&be(&l.v_l))));
                 }
             }
             rows.push(obj(&r));

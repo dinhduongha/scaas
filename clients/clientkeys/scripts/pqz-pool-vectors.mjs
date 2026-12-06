@@ -133,11 +133,28 @@ const T = {
   recipient: hex(fill(32, 0xee)),
   keyVersion: 3,
   openingsHash: hex(fill(32, 0x0f)),
-  linkHash: hex(fill(32, 0x1c)),
   wMemo: hex(fill(8, 0x7e)),
   validUntilBlock: 1000000,
 };
 const Z = { w0: hex(fill(32, 0)), w1: hex(fill(32, 0)) };
+
+/// PQP-29's `linkHash = keccak256(abi.encode(link))`, `link = PqzPoolLink { bytes u; bytes v; }` from the notes stage's
+/// LINK fixture (L0+L1 review cx V-1: the real hash of the statement's ciphertext, not a fixed value). abi.encode of a
+/// dynamic struct: the tuple's offset (0x20), then the tuple: u's and v's offsets, each a length word and its bytes
+/// right-padded to 32
+function linkHash(uHex, vHex) {
+  if (typeof uHex !== "string" || typeof vHex !== "string")
+    throw new Error("pqz-pool-vectors typed: LINK without linkU / linkV");
+  const [u, v] = [uHex, vHex].map((h) => Buffer.from(h.replace(/^0x/, ""), "hex"));
+  const word = (n) => {
+    const w = Buffer.alloc(32);
+    w.writeBigUInt64BE(BigInt(n), 24);
+    return w;
+  };
+  const padded = (b) => Buffer.concat([word(b.length), b, Buffer.alloc((32 - (b.length % 32)) % 32)]);
+  const pu = padded(u);
+  return hex(keccak_256(Buffer.concat([word(0x20), word(0x40), word(0x40 + pu.length), pu, padded(v)])));
+}
 /// a populated test delivery: fixed bytes, no KEM
 const DELIVERY = {
   kemScheme: 1,
@@ -258,7 +275,7 @@ function entry(x, all) {
           chainUid,
           token,
           nullifier: nfOf("WITHDRAW", "A0C0L1U0"),
-          linkHash: T.linkHash,
+          linkHash: linkHash(x.linkU, x.linkV),
           relayer,
           feeRecipient,
           validUntilBlock,
