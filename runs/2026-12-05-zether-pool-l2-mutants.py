@@ -31,6 +31,11 @@ T8 = "test/zether/pool/PoolPlonkCp.t.sol"
 T9 = "test/zether/pool/PoolKeys.t.sol"
 T10 = "test/zether/pool/PoolSigma.t.sol"
 T11 = "test/zether/pool/PoolProbe.t.sol"
+KEYS = "clients/zether-prover/pool/src/keys.rs"
+SETUP = (
+    "cd clients/zether-prover/pool && CARGO_INCREMENTAL=0 CAPPED_MEM=3G ../../../scripts/capped cargo test --locked "
+    "--offline --release -j2 --features test-hooks --test setup solidity_writer_roundtrip"
+)
 # the first round's constants of state words 1 and 2 (generated; regenerate both if the generator changes)
 RC1 = "0x54dd837eccf180c92c2f53a3476e45a156ab69a403b6b9fdfd8dd970fddcdd9a"
 RC2 = "0x64f56d735286c35f0e7d0a29680d49d54fb924adccf8962eeee225bf9423a85e"
@@ -346,6 +351,21 @@ TASKS = {
             [(PV, "(ok, out) = at.staticcall(input);", "(ok, out) = at.staticcall{gas: _probeFloor()}(input);")],
             forge(T11, "test_noStipend"),
             "test_noStipend",
+        ),
+    ],
+    # Task 9's key library writer (Rust), after L0 round 3
+    "9rs": [
+        (
+            "sol-digest-not-written",
+            [(KEYS, "hex::encode(r.digest)", "hex::encode([0u8; 32])")],
+            SETUP,
+            "solidity_writer_roundtrip",
+        ),
+        (
+            "sol-part-drops-last",
+            [(KEYS, "for r in &rows[*lo as usize..*hi as usize] {", "for r in &rows[*lo as usize..*hi as usize - 1] {")],
+            SETUP,
+            "solidity_writer_roundtrip",
         ),
     ],
 }
