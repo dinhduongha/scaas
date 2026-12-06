@@ -160,12 +160,26 @@ export function poolLabel(hash, pi, depositNo) {
 
 const eq = (a, b) => a.length === b.length && a.every((x, i) => big(x) === big(b[i]));
 
+// the cases a hash row file holds (the generator's rows(): 4 fixed and 8 derived permutation inputs, 4 compressions,
+// SPONGE_CASES and TCOMPRESS_TAGS of gen_pool_hash.py): a file missing a class is refused (L0+L1 review cx V-12)
+const PERMUTE_ROWS = 12;
+const COMPRESS_ROWS = 4;
+const SPONGE_CASES = ["1,19", "2,8", "4,10", "5,8", "6,1", "8,8", "13,8"];
+const TCOMPRESS_TAGS = [3, 7, 9, 10, 11, 12, 14];
+
 /// every row of a hash row file recomputed with its own constants: the problems, [] if none (the generator's
 /// `check_rows`)
 export function checkHashRows(kat) {
   if (kat.tree?.depth !== DEPTH) throw new RangeError(`pqz-pool: the tree depth is ${DEPTH}`);
   const h = poolHash(kat);
   const bad = [];
+  if (kat.permute.length !== PERMUTE_ROWS) bad.push(`permute rows, want ${PERMUTE_ROWS}`);
+  if (kat.compress.length !== COMPRESS_ROWS) bad.push(`compress rows, want ${COMPRESS_ROWS}`);
+  const cases = kat.sponge.map((r) => `${r.tag},${r.len}`).sort();
+  if (cases.join(" ") !== [...SPONGE_CASES].sort().join(" "))
+    bad.push(`sponge (tag, length) cases, want ${SPONGE_CASES}`);
+  if (kat.tcompress.map((r) => r.tag).join(",") !== TCOMPRESS_TAGS.join(","))
+    bad.push(`tagged compression tags, want ${TCOMPRESS_TAGS}`);
   kat.permute.forEach((r, k) => eq(h.permute(r.input), r.output) || bad.push(`permute row ${k}`));
   kat.compress.forEach((r, k) => eq(h.compress(r.left, r.right), r.output) || bad.push(`compress row ${k}`));
   const p = kat.pool;

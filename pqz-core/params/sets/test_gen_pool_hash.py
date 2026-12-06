@@ -58,6 +58,9 @@ class GenPoolHash(unittest.TestCase):
         for s in SETS:
             for f in FILES:
                 self.assertTrue(os.path.isfile(os.path.join(HERE, s, f)), f"{s}/{f}")
+                # every generated source carries the licence line first (L0+L1 review cx V-13)
+                first = read(HERE, s, f).splitlines()[0]
+                self.assertIn("SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0", first, f"{s}/{f}")
             for v in ("mds", "p2"):
                 c = consts(s, v)
                 self.assertEqual(c["HAS_POOL"], s != NO_POOL, s)
@@ -127,7 +130,11 @@ class GenPoolHash(unittest.TestCase):
                     kat["inputs"], {toml: hashlib.sha256(open(os.path.join(REPO, toml), "rb").read()).hexdigest()}
                 )
                 # the generator's own Python permutation on the constants its Rust output carries
-                self.assertEqual(G.check_rows(G.parse_rust(out[G.rust_path(s, v)]), kat), [], f"{s} {v}")
+                h = G.parse_rust(out[G.rust_path(s, v)])
+                self.assertEqual(G.check_rows(h, kat), [], f"{s} {v}")
+                # L0+L1 review cx V-12: a file missing a class of known answers is refused, one class at a time
+                for k in ("permute", "compress", "sponge", "tcompress"):
+                    self.assertNotEqual(G.check_rows(h, {**kat, k: kat[k][1:]}), [], f"{s} {v}: {k} one row short")
                 modes = [(r["tag"], "sponge") for r in kat["sponge"]] + [
                     (r["tag"], "tcompress") for r in kat["tcompress"]
                 ]

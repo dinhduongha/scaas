@@ -309,3 +309,12 @@ fn capacity_tag_below_q() {
         assert!(r.is_err(), "tag {t}");
     }
 }
+
+/// L0+L1 review Fable R-5: a leaf past the last insert is refused by name, as `path` refuses it, not by a slice index
+#[test]
+#[should_panic(expected = "no leaf 1")]
+fn leaf_past_the_end_named() {
+    let mut t = Tree::new(PoolMatrix::Mds);
+    t.insert([Fq::ZERO; 8]).unwrap();
+    t.leaf(1);
+}

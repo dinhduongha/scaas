@@ -57,6 +57,7 @@ P2_SKIP = 4
 # PQP-11's tags (the O4 key chain): sponges 1, 2, 4-6, 8, 13 with their input lengths; tagged compressions 3, 7, 9-12, 14
 SPONGE_CASES = [(1, 19), (2, 8), (4, 10), (5, 8), (6, 1), (8, 8), (13, 8)]
 TCOMPRESS_TAGS = [3, 7, 9, 10, 11, 12, 14]
+PERMUTE_ROWS, COMPRESS_ROWS = 12, 4
 TREE_LEAVES = 5
 DEPTH = 32
 # the derivation's field: set by derive() for the functions below it (stream, the matrix checks)
@@ -492,10 +493,10 @@ def constants(h):
 def rows(h, inputs, matrix):
     e = lambda tag, n: expand(tag, n, h)  # noqa: E731
     ins = [[0] * 16, [h["Q"] - 1] * 16, [int(i == 0) for i in range(16)], [int(i == 15) for i in range(16)]]
-    ins += [e(b"pool-kat-perm" + bytes([k]), 16) for k in range(8)]
+    ins += [e(b"pool-kat-perm" + bytes([k]), 16) for k in range(PERMUTE_ROWS - 4)]
     perm = [{"input": x, "output": permute(x, h)} for x in ins]
     comp = []
-    for k in range(4):
+    for k in range(COMPRESS_ROWS):
         v = e(b"pool-kat-comp" + bytes([k]), 16)
         comp.append({"left": v[:8], "right": v[8:], "output": compress(v[:8], v[8:], h)})
     # a test pool's constant (PQP-6's derivation; the pool rows' own pi values are clientkeys' derive rows)
@@ -619,6 +620,9 @@ def check_rows(h, kat):
     for k in CONSTANTS:  # the rows' constants equal the ones checked here (from the Rust output in check())
         if c.get(k) != constants(h)[k]:
             bad.append(f"constants {k}")
+    # the classes the generator writes (rows()): a file missing one is refused (L0+L1 review cx V-12, as clientkeys)
+    if (len(kat["permute"]), len(kat["compress"])) != (PERMUTE_ROWS, COMPRESS_ROWS):
+        bad.append(f"permute / compress rows, want {PERMUTE_ROWS} / {COMPRESS_ROWS}")
     for k, r in enumerate(kat["permute"]):
         if permute(r["input"], h) != r["output"]:
             bad.append(f"permute row {k}")
@@ -718,7 +722,9 @@ def stub_consts():
 def rust(name, variant, h):
     c = h or stub_consts()
     row = lambda v: "[" + ", ".join(str(x) for x in v) + "]"  # noqa: E731
-    o = ["".join("//! " + line + "\n" for line in hdr(name, variant, h).splitlines())]
+    # the repository's licence line first, as the Solidity emitter's (L0+L1 review cx V-13)
+    o = ["// SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0\n"]
+    o.append("".join("//! " + line + "\n" for line in hdr(name, variant, h).splitlines()))
     o.append("#![allow(clippy::unreadable_literal)]\n\n")
     o.append(f"pub const HAS_POOL: bool = {'true' if h else 'false'};\n")
     o.append(f'pub const LABEL: &str = "{c["LABEL"]}";\npub const Q: u64 = {c["Q"]};\n')

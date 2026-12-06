@@ -182,6 +182,11 @@ test("a hash row file's modulus, tree depth and expand count are bounded", () =>
   for (const q of ["0", "-7", "1", String(2n ** 64n)])
     assert.throws(() => poolHash({ ...j, q }), RangeError, `q = ${q}`);
   assert.throws(() => checkHashRows({ ...j, tree: { ...j.tree, depth: 33 } }), RangeError, "depth 33");
+  // L0+L1 review cx V-12: a file missing a class of known answers is refused, one class at a time
+  for (const k of ["permute", "compress", "sponge", "tcompress"]) {
+    assert.notDeepEqual(checkHashRows({ ...j, [k]: [] }), [], `${k} emptied`);
+    assert.notDeepEqual(checkHashRows({ ...j, [k]: j[k].slice(1) }), [], `${k} one row short`);
+  }
   // L0 review V-13 (PQP-7): the index rows' bounds, one field at a time
   const ix = (x) => checkHashRows({ ...j, index: { ...j.index, ...x } });
   const last = j.index.last;

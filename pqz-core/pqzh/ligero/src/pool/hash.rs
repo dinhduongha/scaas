@@ -359,6 +359,8 @@ impl Tree {
     /// leaf `idx` (a tree built by `Tree::new`)
     pub fn leaf(&self, idx: u32) -> D8 {
         assert!(self.history, "a resumed tree keeps no leaves");
+        // named, as `path`'s (L0+L1 review Fable R-5): not a slice index message
+        assert!(u64::from(idx) < self.next, "no leaf {idx}");
         self.leaves[idx as usize]
     }
 
