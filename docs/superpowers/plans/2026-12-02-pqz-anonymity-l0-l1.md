@@ -422,6 +422,10 @@ in `dev` (it is: PR #66), and is done before Task 6. It is written as tasks in [
 36. **(Task 26's CI; coordinator 2026-12-06)** The pool fuzz targets `pool_op8` … `pool_op14` stay out of `ci.yml`'s
     fuzz smoke: `gate.sh`'s `fuzz` step runs them, and `pqz-gate.yml` runs it at the four sets on the final core tree.
     The `pqz` job runs the fuzz crate's unit tests (`op13_expectation_exact`), so PR CI still covers the oracle.
+37. **(Task 26a's coverage; coordinator 2026-12-06)** `cth`'s pool part proves, per relation name, `C0` and `C1` where
+    the name varies on `C` (every other letter it varies on set) over both matrices (MDS, P2), one proof each: the
+    `C0` ragequit owner holds `ask` / `nk`. Shown like MDS's: the mutant `ct-pool-branch-on-beta` killed, and one on a
+    `C0`-only path, `ct-pool-rq-owner-on-ask` (the ragequit's key-chain owner), killed.
 
 ---
 

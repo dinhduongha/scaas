@@ -4,10 +4,11 @@
 //! (`ct::public` / the verdicts in the crate). `rels`: bit i = RELS[i] (0..6: R_REG, R_TX, R_BURN, R_DS, R_DR, R_TX0),
 //! then the op 7 shapes of `multi_rels()` (bits 6..12), then the pool relations of PQP-41's table in `PoolName::ALL`
 //! order (bits 12..20: NOTE-IN, WITHDRAW, WITHDRAW-COMMIT, WITHDRAW-HIDDEN, NOTE-OUT, RAGEQUIT-PUB, RAGEQUIT-HID, LINK;
-//! pqz-pool L1 Task 26a, PQP-111's clarification of 2026-12-06), each its fixture (`pool::fixture::honest`) with every
-//! letter it varies on set, over the MDS matrix, every witness value marked secret (`mark`). Default 4095 = the twelve
-//! PQZH relations; 1048575 = all twenty. A mask bit with no relation is refused (exit 2). Proof j uses rnd32 = [j; 32],
-//! the seeds of ligero_bench's `fnv_by_seed`. Every proof must verify. Run by `runs/ct.sh` (features `ctgrind`,
+//! pqz-pool L1 Task 26a, PQP-111's clarification of 2026-12-06), each its fixtures (`pool::fixture::honest`): `C0` and
+//! `C1` where the name varies on `C` (controller call 37: the `C0` owner holds `ask` / `nk`), every other letter it
+//! varies on set, over both matrices (MDS, P2), one proof each; every witness value marked secret (`mark`). Default
+//! 4095 = the twelve PQZH relations; 1048575 = all twenty. A mask bit with no relation is refused (exit 2). Proof j uses
+//! rnd32 = [j; 32], the seeds of ligero_bench's `fnv_by_seed`. Every proof must verify. Run by `runs/ct.sh` (features `ctgrind`,
 //! `test-hooks` for the pool fixtures; x86-64).
 use pqz_stmt::pool::{Flags, PoolName};
 use pqzh_ligero::client::{inputs, rel_name, setup};
@@ -18,8 +19,10 @@ use pqzh_ligero::{ct, multi_rels, prove, verify, Params, Rel, RELS};
 
 /// the pool witness's values marked secret: every value it holds (the existing relations mark their whole witness); a
 /// shape the statement fixes (an `Option`'s presence, the ragequit owner's kind under `C`) stays public, a `Vec`'s
-/// elements are marked, not its pointer and length. `ChangeWit`'s kind is the secret bit `x` (kept or passed): marked.
-fn mark(w: &Wit) {
+/// elements are marked, not its pointer and length. `ChangeWit`'s kind is the secret bit `x` (kept or passed) under `C1`
+/// (`creator`): marked; under `C0` the statement fixes it (kept: `prove` refuses a passed change there), so only its
+/// words are marked.
+fn mark(w: &Wit, creator: bool) {
     let out = |o: &OutWit| {
         ct::secret(&o.digits);
         ct::secret(&o.r[..]);
@@ -42,7 +45,14 @@ fn mark(w: &Wit) {
                 ct::secret(a);
             }
             ct::secret(&w.change_v);
-            ct::secret::<ChangeWit>(&w.change);
+            if creator {
+                ct::secret::<ChangeWit>(&w.change);
+            } else {
+                match &w.change {
+                    ChangeWit::Kept { rho2 } => ct::secret(rho2),
+                    ChangeWit::Passed { a2 } => ct::secret(a2),
+                }
+            }
             if let Some(l) = &w.link {
                 ct::secret(l);
             }
@@ -128,27 +138,37 @@ fn main() {
             fails += !ok as u32;
         }
     }
-    let every = Flags {
-        a: true,
-        c: true,
-        l: true,
-        u: true,
-    };
     for (i, &pn) in PoolName::ALL.iter().enumerate() {
         if rels >> (all.len() + i) & 1 == 0 {
             continue;
         }
-        let fx = honest(pn, every, PoolMatrix::Mds);
-        let st = fx.bytes();
-        for j in 0..np {
-            let rnd = [j as u8; 32];
-            mark(&fx.wit);
-            ct::secret(&rnd);
-            let pf = rel::prove(fx.op, &st, &fx.wit, rnd, &p);
-            let ok = pf.as_ref().is_ok_and(|pf| rel::verify(fx.op, &st, pf, &p));
-            let len = pf.as_ref().map(|pf| pf.len());
-            println!("{{\"rel\": \"{} {:?}\", \"run\": {j}, \"prove\": \"{len:?}\", \"verify\": {ok}, \"fnv\": \"{:08x}\"}}", pn.name(), pn.norm(every), fnv(&pf));
-            fails += !ok as u32;
+        let cs: &[bool] = if pn.varies().c {
+            &[false, true]
+        } else {
+            &[false]
+        };
+        for (c, m) in cs
+            .iter()
+            .flat_map(|&c| [(c, PoolMatrix::Mds), (c, PoolMatrix::P2)])
+        {
+            let f = pn.norm(Flags {
+                a: true,
+                c,
+                l: true,
+                u: true,
+            });
+            let fx = honest(pn, f, m);
+            let st = fx.bytes();
+            for j in 0..np {
+                let rnd = [j as u8; 32];
+                mark(&fx.wit, f.c);
+                ct::secret(&rnd);
+                let pf = rel::prove(fx.op, &st, &fx.wit, rnd, &p);
+                let ok = pf.as_ref().is_ok_and(|pf| rel::verify(fx.op, &st, pf, &p));
+                let len = pf.as_ref().map(|pf| pf.len());
+                println!("{{\"rel\": \"{} {f:?} {m:?}\", \"run\": {j}, \"prove\": \"{len:?}\", \"verify\": {ok}, \"fnv\": \"{:08x}\"}}", pn.name(), fnv(&pf));
+                fails += !ok as u32;
+            }
         }
     }
     println!("{{\"fails\": {fails}}}");
