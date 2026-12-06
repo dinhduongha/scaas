@@ -353,6 +353,36 @@ contract SdkGasRegistryTest is SdkGasRows, UARegistryBase, PqzMock {
         assertEq(reg.paymentKemCount(ua, f), 2, "two versions");
     }
 
+    /// Review A-3: `payment-kem-one` / `payment-kem-two` `register` (ZAP-54's one-transaction form), what one entry (family
+    /// 1) and two (families 1 and 2) add to the ML-DSA-87 registration, regular and state apart (`_added`); the entries
+    /// signed as `_payKemPq`'s (the stand-in answers any 4,627-byte signature), version 1.
+    function test_gas_register_paymentKems() public {
+        string memory pj = vm.readFile("../vectors/ua/pq_signatures.json");
+        bytes memory k = vm.parseJsonBytes(pj, ".kinds[4].keyData");
+        bytes memory pop = vm.parseJsonBytes(pj, ".kinds[4].pop.sig");
+        bytes32 ua = UAKinds.uaOf(UAKinds.MLDSA87, k);
+        IUARegistry.KemKey memory kem = this.sgKem("mldsa87");
+        uint256 s = vm.snapshotState();
+        IUARegistry.UAAttrs memory a;
+        for (uint8 n = 1; n <= 2; ++n) {
+            a.paymentKems = new IUARegistry.UAPaymentKemAttr[](n);
+            for (uint8 f = 1; f <= n; ++f) {
+                (a.paymentKems[f - 1].family, a.paymentKems[f - 1].version, a.paymentKems[f - 1].kem) = (f, 1, kem);
+                a.paymentKems[f - 1].sig.signature = pop;
+            }
+            _added(
+                n == 1 ? "payment-kem-one_register_fresh_mldsa87" : "payment-kem-two_register_fresh_mldsa87",
+                k,
+                pop,
+                a,
+                "",
+                s
+            );
+            assertEq(reg.paymentKemCount(ua, n), 1, "the entry published");
+        }
+        vm.revertToState(s);
+    }
+
     function test_gas_setPaymentKemKey_family1() public {
         _payKemRows(1);
     }
