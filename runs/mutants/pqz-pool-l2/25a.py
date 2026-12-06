@@ -61,15 +61,13 @@ MUTANTS = [
         forge(PK, "test_perFamilyVersions_independent", "ua"),
         "test_perFamilyVersions_independent",
     ),
-    (
-        "pk-msig-members-unchecked",
-        [(PAY, "            if (sig.members.length == 0) revert IUARegistry.UAUnauthorized(ua);\n", "")],
-        forge(PK, "test_classicalMsig_refused", "ua"),
-        "test_classicalMsig_refused",
-    ),
+    # pk-msig-members-unchecked retired at review F-2 (be17a6384): `_payOk`'s msig arm now ends in `msigOk`, which refuses
+    # an empty list itself (weight 0 < a threshold of at least 1), so dropping the explicit check is an equivalent mutant;
+    # the refusal stays tested by test_classicalMsig_refused, and f2-* in review1.py cover the new arm
     (
         "gas-row-family1-missing",
-        [(SDKGAS, '  "payment-kem-family1_setPaymentKemKey_fresh_mldsa87": 10491389,\n', "")],
+        # review E-3: the row's key renamed, so the mutant loads whatever its figure (was the row's text with 10491389)
+        [(SDKGAS, '  "payment-kem-family1_setPaymentKemKey_fresh_mldsa87": ', '  "payment-kem-family1_setPaymentKemKey_fresh_mldsa87_gone": ')],
         forge(SDKREG, "test_gas_setPaymentKemKey_family1", "gas"),
         "test_gas_setPaymentKemKey_family1",
     ),

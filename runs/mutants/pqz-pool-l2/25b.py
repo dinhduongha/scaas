@@ -49,7 +49,8 @@ MUTANTS = [
     ),
     (
         "gas-row-request-family1-missing",
-        [(SDKGAS, '  "payment-request-family1_setPaymentRequest_fresh_mldsa87": 7815058,\n', "")],
+        # review E-3: the row's key renamed, so the mutant loads whatever its figure (was the row's text with 7815058)
+        [(SDKGAS, '  "payment-request-family1_setPaymentRequest_fresh_mldsa87": ', '  "payment-request-family1_setPaymentRequest_fresh_mldsa87_gone": ')],
         forge(SDKREG, "test_gas_setPaymentRequest_family1", "gas"),
         "test_gas_setPaymentRequest_family1",
     ),

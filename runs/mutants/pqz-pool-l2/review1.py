@@ -12,6 +12,11 @@ PK = "test/ua/PaymentKem.t.sol"
 REG = "smartcontracts/evm/src/ua/UARegistryRegLib.sol"
 PKR = "test/ua/PaymentKemRegister.t.sol"
 GUARD = "scaas-node/src/guard.rs"
+TYPED_RS = "scaas-node/src/typed.rs"
+UAJSON = "clients/ua-rs/src/json.rs"
+ABI_RS = "scaas-node/src/abi.rs"
+SDKGAS = "smartcontracts/evm/test/vectors/sdk_gas.json"  # as in 25a.py
+SDKREG = "test/gas/SdkGasRegistry.t.sol"
 
 
 def ck(test_file):
@@ -118,5 +123,46 @@ MUTANTS = [
         [(CK_PR, "  const n = intOf(v, what);\n", "  const n = BigInt(v);\n")],
         ck("test/payment-request.test.js"),
         "review Codex F-3",
+    ),
+    # B-2: the node's bound at 256 entries, held at the bound and one past it
+    (
+        "b2-bound-257",
+        [(TYPED_RS, 'if el == "UAPaymentKemAttr" && a.len() > 256 {', 'if el == "UAPaymentKemAttr" && a.len() > 257 {')],
+        node("typed::tests::ua_attrs_payment_kems_named"),
+        "ua_attrs_payment_kems_named",
+    ),
+    (
+        "b2-bound-255",
+        [(TYPED_RS, 'if el == "UAPaymentKemAttr" && a.len() > 256 {', 'if el == "UAPaymentKemAttr" && a.len() > 255 {')],
+        node("typed::tests::ua_attrs_payment_kems_named"),
+        "ua_attrs_payment_kems_named",
+    ),
+    # C-3: ua-rs writes an entry's version as decimal digits
+    (
+        "c3-version-as-number",
+        [(UAJSON, '"version": e.version.to_string(),', '"version": e.version,')],
+        'cd clients/ua-rs && "$CAPPED" cargo test -j 2 --features pq,json --lib -- json::tests::payment_kem_entry_version_is_a_decimal_string --exact',
+        "payment_kem_entry_version_is_a_decimal_string",
+    ),
+    # A-3: the one-transaction registration's entry rows are pinned (the row's key renamed: its pin missing)
+    (
+        "a3-register-entries-row-missing",
+        [(SDKGAS, '  "payment-kem-two_register_fresh_mldsa87_regular": ', '  "payment-kem-two_register_fresh_mldsa87_regular_gone": ')],
+        forge(SDKREG, "test_gas_register_paymentKems", "gas"),
+        "test_gas_register_paymentKems",
+    ),
+    # D-5: the node's literal selector pins (a parameter moved in the node's `sol!` alone; the forge side's pin cannot be
+    # mutated alone: the interface and the registry would not compile apart)
+    (
+        "d5-node-setPaymentKemKey-version-u32",
+        [(ABI_RS, "function setPaymentKemKey(bytes32 ua, uint8 family, uint64 version,", "function setPaymentKemKey(bytes32 ua, uint8 family, uint32 version,")],
+        node("submit::tests::ua_portable_registry_writes_are_call_jobs"),
+        "ua_portable_registry_writes_are_call_jobs",
+    ),
+    (
+        "d5-node-setPaymentRequest-k-u64",
+        [(ABI_RS, "uint64 kemVersion, uint32 k, bytes aK, UASig sig) external;", "uint64 kemVersion, uint64 k, bytes aK, UASig sig) external;")],
+        node("submit::tests::ua_portable_registry_writes_are_call_jobs"),
+        "ua_portable_registry_writes_are_call_jobs",
     ),
 ]
