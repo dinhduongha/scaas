@@ -39,3 +39,13 @@ cargo test --lib tree_set (scaas-node) | tree-secrets commit | 0 | 9 passed
 forge test test/pqchat/PqChatTree*.t.sol | tree-secrets commit | 0 | 12 suites, 162 passed, 2 skipped
 forge test_treeSecrets_layoutRefusals + worldCount + pathlessNames | tree-secrets forge-refusals commit | 0 | 3 passed
 scaas-sdk clippy (wasm32, the js bindings set) + clippy --all-targets + test --lib op::gas; format.sh --check toml | ci-reds fix commit | 0 | clean, clean, 37 passed, toml ok
+# the review fixes (RULINGS of 2026-12-06: V-1/X-3, X-2, X-6, X-7, G-4/X-4, X-5, X-8, X-9, X-11, X-13, G-5); one commit each
+ci_changes.py self-test; generate.py --check; test_generate.py | V-1 commit | 0 | ok; 11 files; ok (sdk_gas_map.json starts the scaas-sdk job; the job runs both)
+size_gate.py --self-test; forge build src --sizes; size_gate.py <sizes> size-baseline | X-2 commit | 0 | ok (+ a-n.json placed, a directory refused); 0 errors, 186 contracts
+test_generate.py; generate.py --check; --out <tmp>/m.json then --check --out <tmp>/m.json | X-6/X-7 commit | 0 | ok; 11 files; 329 base + 38 verify rows, dev's header
+e2e.py --self-test; test_generate.py; gas8037_table sdk_rows / reference_rows vs the previous merge | G-4/X-4 commit | 0 | 0 failures; ok; 1,805 and 322 rows, equal
+sdk_gas.py self-test; sdk_gas.py check; generate.py --check | X-5 commit | 0 | ok; 5,595 keys in 9 files; 11 files
+node --test treekem + pqchat-tree; pqchat-vectors.mjs --check; format.sh --check js | X-8 commit | 0 | 97 passed; ok (126 files); ok
+cargo test --lib op::gas; clippy --all-targets (CI full set) -D warnings; cargo fmt --check | X-9 commit | 0 | 38 passed; clean; ok
+docs_check check / paths | X-11 commit | 0 | 0 errors / 0 machine paths
+forge fmt --check test/gas/SdkGasOps.sol | G-5 commit | 0 | ok (comment only)

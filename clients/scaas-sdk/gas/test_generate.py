@@ -279,6 +279,7 @@ def main():
     # review X-6: `--out <file>.json` takes the one v2 document, unsplit, so a module's own entries need no contract
     # (CLI-SDK-09); any other path the reference directory
     mod = dict(t, base=[{"kind": "nft", "entry": "mint"}])
+    assert not refused(lambda: generate.outputs(mod, "module.json")), "a module's document split by the contract map"
     one = generate.outputs(mod, os.path.join("m", "module.json"))
     assert list(one) == [os.path.join("m", "module.json")] and json.loads(one[os.path.join("m", "module.json")]) == mod
     assert sorted(generate.outputs(t, "ref")) == sorted(os.path.join("ref", n) for n in files)
