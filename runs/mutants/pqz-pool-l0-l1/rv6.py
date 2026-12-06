@@ -33,13 +33,26 @@ MUTANTS = [
     ),
     (
         "rv6-fault-panics",
-        [(SELF, "    let d = pool_report()?.map_or(", '    let d = pool_report().expect("fixed").map_or(')],
+        # re-anchored: pool_digest computes under a lock and catch_unwind (L0+L1 review cx R-3, L-5)
+        [
+            (
+                SELF,
+                "    match std::panic::catch_unwind(pool_report) {",
+                '    match Ok::<_, ()>(Ok::<_, NodeFault>(pool_report().expect("fixed"))) {',
+            )
+        ],
         T_OOM,
         "a fault, not a panic",
     ),
     (
         "rv6-fault-cached-as-zero",
-        [(SELF, "    let d = pool_report()?.map_or(", "    let d = pool_report().ok().flatten().map_or(")],
+        [
+            (
+                SELF,
+                "        _ => Err(NodeFault),\n    }\n}",
+                "        _ => Ok(*POOL_CACHE.get_or_init(|| [0; 32])),\n    }\n}",
+            )
+        ],
         T_OOM,
         "a fault, not a panic",
     ),

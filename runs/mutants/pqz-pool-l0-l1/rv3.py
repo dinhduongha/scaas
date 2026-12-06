@@ -18,5 +18,11 @@ MUTANTS = [
         T,
         "memory allocation of",
     ),
-    ("rv3-reserve-small", [(RF, "pub const BUILD_RESERVE: usize = 1 << 22;", "pub const BUILD_RESERVE: usize = 1 << 19;")], T, "a build allocates"),
+    # re-anchored: BUILD_RESERVE 24 MiB and its peak-bytes check (L0+L1 review cx E-1)
+    (
+        "rv3-reserve-small",
+        [(RF, "pub const BUILD_RESERVE: usize = 24 << 20;", "pub const BUILD_RESERVE: usize = 1 << 19;")],
+        T,
+        "at its peak > BUILD_RESERVE",
+    ),
 ]

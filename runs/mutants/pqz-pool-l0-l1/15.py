@@ -4,10 +4,28 @@
 from _common import MODF, T15
 
 MUTANTS = [
-    ("b-max-off-by-matrix", [(MODF, "    let s = rel::zero_stmt(n, f, m);\n", "    let s = rel::zero_stmt(n, f, PoolMatrix::Mds);\n")], T15, "max_len_exact_per_matrix"),
+    # re-anchored at the fix round's tree: max_proof_len reads rel::rows (was rel::build of a zero statement)
+    (
+        "b-max-off-by-matrix",
+        [
+            (
+                MODF,
+                "    rel::rows(n, f, m, p.ell).map_or(",
+                "    let _ = m;\n    rel::rows(n, f, PoolMatrix::Mds, p.ell).map_or(",
+            )
+        ],
+        T15,
+        "max_len_exact_per_matrix",
+    ),
     (
         "b-max-outer-cap",
-        [(MODF, "    rel::build(&s, None, p.ell).map_or(0, |b| p.max_len_rows(b.m()))\n", "    let _ = (s, p);\n    pqz_stmt::MAX_PROOF_PQZH\n")],
+        [
+            (
+                MODF,
+                "    rel::rows(n, f, m, p.ell).map_or(0, |r| p.max_len_rows(r))\n",
+                "    let _ = (n, f, m, p);\n    pqz_stmt::MAX_PROOF_PQZH\n",
+            )
+        ],
         T15,
         "max_len_exact_per_matrix",
     ),
