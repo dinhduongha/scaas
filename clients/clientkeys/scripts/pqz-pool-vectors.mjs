@@ -10,7 +10,23 @@ import { readFileSync, writeFileSync, readdirSync, existsSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { keccak_256 } from "@noble/hashes/sha3.js";
-import { poolHash, poolDom, sinkSeed, sinkKey, keyBytes, poolLabel, checkHashRows } from "../src/pqz-pool.js";
+import {
+  poolHash,
+  poolDom,
+  sinkSeed,
+  sinkKey,
+  keyBytes,
+  poolLabel,
+  checkHashRows,
+  POOL_TYPES,
+  typeString,
+  typehash,
+  ctxOf,
+  foldMemoHash,
+  EMPTY_DELIVERY,
+  POOL_SINK,
+  poolTypedDigest,
+} from "../src/pqz-pool.js";
 
 const ROOT = fileURLToPath(new URL("../../../", import.meta.url));
 const args = process.argv.slice(2);
@@ -87,6 +103,270 @@ function derive(set) {
   });
 }
 
+// stage typed (Task 19, controller call A): one ctx per proofs-stage fixture (notes.json's `fixtures`), its statement's
+// words in the entry struct's fields, every other field a fixed non-zero test value (ctx binds every field as given)
+const T = {
+  chainUid: hex(fill(32, 0x07)),
+  token: hex(fill(20, 0x11)),
+  relayer: hex(fill(20, 0xab)),
+  feeRecipient: hex(fill(32, 0xcd)),
+  recipient: hex(fill(32, 0xee)),
+  keyVersion: 3,
+  openingsHash: hex(fill(32, 0x0f)),
+  linkHash: hex(fill(32, 0x1c)),
+  wMemo: hex(fill(8, 0x7e)),
+  validUntilBlock: 1000000,
+};
+const Z = { w0: hex(fill(32, 0)), w1: hex(fill(32, 0)) };
+/// a populated test delivery: fixed bytes, no KEM
+const DELIVERY = {
+  kemScheme: 1,
+  kemCt: hex(Uint8Array.from({ length: 48 }, (_, i) => i + 1)),
+  sealed: hex(Uint8Array.from({ length: 70 }, (_, i) => (0xf0 - i) & 0xff)),
+  creatorMemo: hex(Uint8Array.of(0xaa, 0xbb, 0xcc)),
+};
+
+/// the entry struct and its value of one fixture row (`all`: the set's rows, for step B's and the link's nullifier)
+function entry(x, all) {
+  const { chainUid, token, relayer, feeRecipient, recipient, validUntilBlock } = T;
+  const c1 = x.flags[3] === "1";
+  const delivery = c1 ? DELIVERY : EMPTY_DELIVERY;
+  const salt = all.find((r) => r.salt).salt;
+  const nfOf = (rel, flags) =>
+    all.find((r) => r.relation === rel && r.flags === flags && r.matrix === x.matrix).nullifier;
+  const spend = {
+    chainUid,
+    token,
+    root: x.root,
+    nullifier: x.nullifier,
+    changeLeaf: x.changeLeaf,
+    vMemo: x.vMemo ?? Z,
+  };
+  const link = { linkCommit: x.linkCommit ?? Z, feeL: x.feeL ?? "0" };
+  switch (x.relation) {
+    case "NOTE-IN":
+      return ["PqzPoolNoteIn", { chainUid, token, depositNo: x.depositNo, leaf: x.leaf, validUntilBlock }];
+    case "WITHDRAW":
+      return [
+        "PqzPoolWithdraw",
+        {
+          ...spend,
+          aspRoot: x.aspRoot ?? Z,
+          salt,
+          recipient,
+          amount: x.amount,
+          relayer,
+          fee: x.fee,
+          feeRecipient,
+          delivery,
+          ...link,
+          validUntilBlock,
+        },
+      ];
+    case "WITHDRAW-COMMIT":
+      return [
+        "PqzPoolWithdrawStepA",
+        {
+          ...spend,
+          aspRoot: x.aspRoot ?? Z,
+          salt,
+          recipient,
+          cw: x.cw,
+          wMemo: T.wMemo,
+          relayer,
+          fee: x.fee,
+          feeRecipient,
+          feeB: x.feeB,
+          delivery,
+          ...link,
+          validUntilBlock,
+        },
+      ];
+    case "WITHDRAW-HIDDEN":
+      return [
+        "PqzPoolWithdrawHidden",
+        {
+          ...spend,
+          salt,
+          recipient,
+          recipientKeyVersion: T.keyVersion,
+          relayer,
+          fee: x.fee,
+          feeRecipient,
+          openingsHash: T.openingsHash,
+          delivery,
+          validUntilBlock,
+        },
+      ];
+    case "NOTE-OUT":
+      return [
+        "PqzPoolWithdrawStepB",
+        {
+          chainUid,
+          token,
+          nullifier: nfOf("WITHDRAW-COMMIT", "A0C0L0U0"),
+          recipientKeyVersion: T.keyVersion,
+          openingsHash: T.openingsHash,
+          relayer,
+          feeRecipient,
+          validUntilBlock,
+        },
+      ];
+    case "RAGEQUIT-PUB":
+    case "RAGEQUIT-HID":
+      return [
+        "PqzPoolRagequit",
+        {
+          chainUid,
+          token,
+          depositor: x.depositor,
+          depositNo: x.depositNo,
+          leafIndex: x.leafIndex,
+          nullifier: x.nullifier,
+          payout: x.payout,
+          amount: x.amount,
+          keyVersion: T.keyVersion,
+          salt,
+          openingsHash: x.payout === 2 ? T.openingsHash : hex(fill(32, 0)),
+          validUntilBlock,
+        },
+      ];
+    case "LINK":
+      return [
+        "PqzPoolLinkOpen",
+        {
+          chainUid,
+          token,
+          nullifier: nfOf("WITHDRAW", "A0C0L1U0"),
+          linkHash: T.linkHash,
+          relayer,
+          feeRecipient,
+          validUntilBlock,
+        },
+      ];
+  }
+  throw new Error(`pqz-pool-vectors typed: no entry struct for ${x.relation}`);
+}
+
+/// the signed structs' digests (PQP-119: every typed struct's digest): the token's salted domain, every field non-zero
+/// where the struct has it; the twin's envelope at mode 0 (relayer and fee recipient named but unbound: the digest is
+/// over the zeroed form, MetaTxLib.canon) and at mode 3 (both bound)
+function signed(fx) {
+  const domain = { contract: T.token, chainId: 1, chainUid: T.chainUid };
+  const of = (rel, flags) => fx.find((r) => r.relation === rel && r.flags === flags && r.matrix === "mds");
+  const ua = hex(fill(32, 0x21));
+  const salt = hex(fill(16, 0x5e));
+  const opening = { mlkemCt: hex(fill(5, 0x31)), x25519Eph: hex(fill(32, 0x32)), sealedSeed: hex(fill(7, 0x33)) };
+  const args = {
+    p: 1,
+    validUntilBlock: T.validUntilBlock,
+    shieldIn: 0,
+    fromUA: ua,
+    keyVersion: T.keyVersion,
+    toUA: POOL_SINK,
+    beneficiaryUA: hex(fill(32, 0x22)),
+    salt,
+    ownTag: hex(fill(32, 0x23)),
+    u: hex(fill(9, 0x41)),
+    vTo: hex(fill(9, 0x42)),
+    vFrom: hex(fill(9, 0x43)),
+    vAuditor: hex(fill(9, 0x44)),
+    uFrom: "0x",
+    sealedMemo: hex(fill(9, 0x45)),
+    openingTo: opening,
+    openingAuditor: opening,
+  };
+  const twin = (mode) => ({
+    from: ua,
+    args,
+    commitment: of("NOTE-IN", "A0C0L0U0").commitment,
+    delivery: DELIVERY,
+    proof: hex(fill(12, 0x46)),
+    accHint: hex(fill(3, 0x47)),
+    batch: 0,
+    nonce: 7,
+    validUntil: 1900000000,
+    mode,
+    relayer: T.relayer,
+    fee: 5,
+    feeRecipient: hex(fill(20, 0xcd)),
+  });
+  const rq = entry(of("RAGEQUIT-PUB", "A0C0L0U0"), fx)[1];
+  const rows = [
+    ["UAPqzPoolDepositHidden", twin(0)],
+    ["UAPqzPoolDepositHidden", twin(3)],
+    [
+      "PqzPoolPublicDeposit",
+      {
+        chainUid: T.chainUid,
+        token: T.token,
+        depositor: ua,
+        denomination: 1000000,
+        passed: 1,
+        precommitment: of("RAGEQUIT-PUB", "A0C0L0U0").leaf,
+        salt,
+        delivery: DELIVERY,
+        batch: 0,
+        nonce: 9,
+        validUntilBlock: T.validUntilBlock,
+      },
+    ],
+    ["PqzPoolRagequitAuth", { op: rq, proofHash: hex(fill(32, 0x99)) }],
+    [
+      "PqzPoolAspRoot",
+      {
+        chainUid: T.chainUid,
+        token: T.token,
+        root: of("WITHDRAW", "A1C0L0U0").aspRoot,
+        batch: 0,
+        nonce: 11,
+        validUntilBlock: T.validUntilBlock,
+      },
+    ],
+  ];
+  return rows.map(([struct, value]) => ({ struct, domain, value, ...poolTypedDigest(struct, domain, value) }));
+}
+
+function typed(set) {
+  const files = ["notes.json", "derive.json"];
+  const notes = JSON.parse(readFileSync(`${DIR}/${set}/notes.json`, "utf8"));
+  const typehashes = Object.keys(POOL_TYPES).map((name) => ({
+    name,
+    typeString: typeString(name),
+    typehash: typehash(name),
+  }));
+  const ctx = notes.fixtures.map((x) => {
+    const [struct, value] = entry(x, notes.fixtures);
+    return { relation: x.relation, flags: x.flags, matrix: x.matrix, struct, value, ctx: ctxOf(struct, value) };
+  });
+  const noteIn = notes.fixtures.find((r) => r.relation === "NOTE-IN" && r.matrix === "mds");
+  const m1 = hex(fill(32, 0x5c));
+  const fold = [EMPTY_DELIVERY, DELIVERY].map((delivery) => ({
+    m1,
+    commitment: noteIn.commitment,
+    delivery,
+    memoHash: foldMemoHash(m1, noteIn.commitment, delivery),
+  }));
+  return dump({
+    generator: "clients/clientkeys/scripts/pqz-pool-vectors.mjs typed",
+    status: "UNAUDITED; fixed test values, every unbound-looking field non-zero (ctx hashes the struct as given)",
+    inputs: Object.fromEntries(files.map((f) => [f, sha(`${DIR}/${set}/${f}`)])),
+    set,
+    typehashes,
+    ctx,
+    signed: signed(notes.fixtures),
+    fold,
+  });
+}
+
+/// the `STALE_INPUT` problems of one written file (its "inputs" against the files beside it)
+function stale(set, out) {
+  const inputs = JSON.parse(readFileSync(out, "utf8")).inputs ?? {};
+  return Object.entries(inputs)
+    .filter(([f, h]) => !existsSync(`${DIR}/${set}/${f}`) || sha(`${DIR}/${set}/${f}`) !== h)
+    .map(([f]) => `STALE_INPUT ${f} (${set})`);
+}
+
 function check() {
   const bad = [];
   for (const set of sets()) {
@@ -103,6 +383,16 @@ function check() {
       for (const x of checkHashRows(JSON.parse(readFileSync(`${DIR}/${set}/hash-${m}.json`, "utf8"))))
         bad.push(`${set}/hash-${m}.json: ${x}`);
     if (readFileSync(out, "utf8") !== derive(set)) bad.push(`${set}/derive.json differs`);
+    // typed.json: required beside a notes.json (pqz-core's stage notes)
+    if (!existsSync(`${DIR}/${set}/notes.json`)) continue;
+    const tj = `${DIR}/${set}/typed.json`;
+    if (!existsSync(tj)) {
+      bad.push(`missing ${set}/typed.json`);
+      continue;
+    }
+    const st = stale(set, tj);
+    bad.push(...st);
+    if (!st.length && readFileSync(tj, "utf8") !== typed(set)) bad.push(`${set}/typed.json differs`);
   }
   return bad;
 }
@@ -112,14 +402,21 @@ if (args[0] === "derive") {
     writeFileSync(`${DIR}/${set}/derive.json`, derive(set));
     console.log(`wrote ${set}/derive.json`);
   }
+} else if (args[0] === "typed") {
+  for (const set of sets().filter((s) => existsSync(`${DIR}/${s}/notes.json`))) {
+    writeFileSync(`${DIR}/${set}/typed.json`, typed(set));
+    console.log(`wrote ${set}/typed.json`);
+  }
 } else if (args[0] === "--check") {
   const bad = check();
   if (bad.length) {
     console.log(`pqz-pool-vectors --check: ${bad.join(", ")}`);
     process.exit(1);
   }
-  console.log(`pqz-pool-vectors --check: ${sets().join(", ")}: every hash row recomputed, derive.json byte-identical`);
+  console.log(
+    `pqz-pool-vectors --check: ${sets().join(", ")}: every hash row recomputed, derive.json and typed.json byte-identical`,
+  );
 } else {
-  console.error("usage: pqz-pool-vectors.mjs derive | --check [--dir <dir>]");
+  console.error("usage: pqz-pool-vectors.mjs derive | typed | --check [--dir <dir>]");
   process.exit(2);
 }

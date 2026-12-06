@@ -266,7 +266,7 @@ const DOMAIN_TYPE = [
   { name: "verifyingContract", type: "address" },
 ];
 // The salted domain of every contract on `MetaTxBase` (CTR-MTX-02, CLI-SGN-33) and its generic struct (CTR-MTX-15).
-const SALTED_DOMAIN_TYPE = [...DOMAIN_TYPE, { name: "salt", type: "bytes32" }];
+export const SALTED_DOMAIN_TYPE = [...DOMAIN_TYPE, { name: "salt", type: "bytes32" }];
 const ZERO_ADDRESS = "0x" + "00".repeat(20);
 const ZERO_ID = "0x" + "00".repeat(32);
 const fields = (list) =>
@@ -1576,7 +1576,7 @@ function toBase(amount, decimals) {
   return BigInt(m[1] + (m[2] || "").padEnd(decimals, "0"));
 }
 
-function salted({ name, contract, chainId, chainUid }) {
+export function salted({ name, contract, chainId, chainUid }) {
   const salt = chainUid instanceof Uint8Array ? hex(chainUid) : String(chainUid);
   if (!/^0x[0-9a-fA-F]{64}$/.test(salt)) refuse("the chain_uid is not 32 bytes");
   return { name, version: "1", chainId: String(chainId), verifyingContract: contract, salt: salt.toLowerCase() };

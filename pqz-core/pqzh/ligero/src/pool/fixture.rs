@@ -22,6 +22,8 @@ pub const SALT: [u64; 2] = [0x01_2345_6789, 0x0f_edcb_a987];
 pub const IDX: u32 = 0x0123_4567;
 /// the deposit number of the note's label and of the link
 pub const N_DEP: u32 = 0x0abc_def1;
+/// op 8's deposit number (its label `H_6(N_IN; π)`)
+pub const N_IN: u32 = 17;
 /// the payout `w` (op 9's amount, op 10's and op 11's digits)
 pub const W: u64 = 0x0012_3456_789a;
 pub const FEE: u64 = 12_345;
@@ -302,7 +304,7 @@ fn note_in(f: Flags, m: PoolMatrix) -> Fixture {
         std::slice::from_ref(&e2),
     );
     let p = w8("p");
-    let label = h::sponge(m, h::TAG_LABEL, &pi, &[Fq(17)]);
+    let label = h::sponge(m, h::TAG_LABEL, &pi, &[Fq(u64::from(N_IN))]);
     let c = h::tcompress(m, h::TAG_COMMIT, &pi, &p, &[Fq::ZERO; 8]);
     let cm = leaf(m, &pi, &label, VALUE, 0, &p);
     let body = Body::NoteIn(NoteIn {

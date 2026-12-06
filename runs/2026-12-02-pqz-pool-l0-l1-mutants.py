@@ -34,6 +34,9 @@ T5 = (
     " --release --offline -j2 --features set-n2304-kmax4096 pool::"
 )
 
+# Task 19: clientkeys stage typed (R-ck); the one EIP-712 encoder
+CKE = "clients/clientkeys/src/evm.js"
+T19 = "cd clients/clientkeys && node --test test/pqz-pool-typed.test.js"
 # Task 18: pqz-core stage notes (R-ffi --test pool_vectors)
 VBIN = "pqz-core/ffi/src/bin/pqz-pool-vectors.rs"
 T18 = (
@@ -90,6 +93,21 @@ T6 = (
 TR0 = "python3 -I pqz-core/params/sets/test_gen_set.py 'pool:'"
 
 TASKS = {
+    "19": [
+        ("ck-type-sort", [(CKE, "  return [...deps].sort();", "  return [...deps];")], T19, "typehashes pinned"),
+        (
+            "ck-fold-tag",
+            [
+                (
+                    CKP,
+                    '        ["bytes32", "bytes32", "(uint256,uint256)", "bytes32"],\n        [m1, POOL_DEPOSIT_TAG, [commitment.w0, commitment.w1], d],',
+                    '        ["bytes32", "(uint256,uint256)", "bytes32"],\n        [m1, [commitment.w0, commitment.w1], d],',
+                )
+            ],
+            T19,
+            "fold pinned",
+        ),
+    ],
     "18": [
         (
             "v-notes-skip-input-hash",

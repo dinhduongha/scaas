@@ -4,7 +4,8 @@
 // a hash row file smartcontracts/vectors/pqz-pool/<set>/hash-<matrix>.json (its `constants`, controller call on Task 17:
 // one generator, every language reads the same rows); nothing is derived here. UNAUDITED.
 import { keccak_256 } from "@noble/hashes/sha3.js";
-import { utf8ToBytes } from "./bytes.js";
+import { utf8ToBytes, hex, abiEncode } from "./bytes.js";
+import { encodeType, hashStruct, hashTypedData, salted, SALTED_DOMAIN_TYPE } from "./evm.js";
 
 const T = 16;
 const big = (x) => BigInt(x);
@@ -174,4 +175,105 @@ export function checkHashRows(kat) {
   const lr = last.frontier.reduce((cur, f) => h.compress(f, cur), last.leaf);
   eq(lr, last.root) || bad.push("last index row");
   return bad;
+}
+
+/// PQP-109's type strings, verbatim (`D` and `G` written out where the table names them): every client takes them from
+/// here and the vectors, never its own
+export const POOL_TYPES = Object.freeze({
+  UAPqzPoolDepositHidden:
+    "UAPqzPoolDepositHidden(bytes32 from,PqzTransferArgs args,PqzPoolDigest commitment,PqzPoolDelivery delivery,bytes proof,bytes accHint,uint256 batch,uint256 nonce,uint256 validUntil,uint32 mode,address relayer,uint256 fee,address feeRecipient)PqzOpening(bytes mlkemCt,bytes32 x25519Eph,bytes sealedSeed)PqzPoolDelivery(uint8 kemScheme,bytes kemCt,bytes sealed,bytes creatorMemo)PqzPoolDigest(uint256 w0,uint256 w1)PqzTransferArgs(uint64 p,uint256 validUntilBlock,uint256 shieldIn,bytes32 fromUA,uint64 keyVersion,bytes32 toUA,bytes32 beneficiaryUA,bytes16 salt,bytes32 ownTag,bytes u,bytes vTo,bytes vFrom,bytes vAuditor,bytes uFrom,bytes sealedMemo,PqzOpening openingTo,PqzOpening openingAuditor)",
+  PqzPoolPublicDeposit:
+    "PqzPoolPublicDeposit(bytes32 chainUid,address token,bytes32 depositor,uint64 denomination,uint8 passed,PqzPoolDigest precommitment,bytes16 salt,PqzPoolDelivery delivery,uint256 batch,uint256 nonce,uint64 validUntilBlock)PqzPoolDelivery(uint8 kemScheme,bytes kemCt,bytes sealed,bytes creatorMemo)PqzPoolDigest(uint256 w0,uint256 w1)",
+  PqzPoolRagequit:
+    "PqzPoolRagequit(bytes32 chainUid,address token,bytes32 depositor,uint64 depositNo,uint32 leafIndex,PqzPoolDigest nullifier,uint8 payout,uint64 amount,uint64 keyVersion,bytes16 salt,bytes32 openingsHash,uint64 validUntilBlock)PqzPoolDigest(uint256 w0,uint256 w1)",
+  PqzPoolRagequitAuth:
+    "PqzPoolRagequitAuth(PqzPoolRagequit op,bytes32 proofHash)PqzPoolDigest(uint256 w0,uint256 w1)PqzPoolRagequit(bytes32 chainUid,address token,bytes32 depositor,uint64 depositNo,uint32 leafIndex,PqzPoolDigest nullifier,uint8 payout,uint64 amount,uint64 keyVersion,bytes16 salt,bytes32 openingsHash,uint64 validUntilBlock)",
+  PqzPoolAspRoot:
+    "PqzPoolAspRoot(bytes32 chainUid,address token,PqzPoolDigest root,uint256 batch,uint256 nonce,uint64 validUntilBlock)PqzPoolDigest(uint256 w0,uint256 w1)",
+  PqzPoolNoteIn:
+    "PqzPoolNoteIn(bytes32 chainUid,address token,uint64 depositNo,PqzPoolDigest leaf,uint64 validUntilBlock)PqzPoolDigest(uint256 w0,uint256 w1)",
+  PqzPoolWithdraw:
+    "PqzPoolWithdraw(bytes32 chainUid,address token,PqzPoolDigest root,PqzPoolDigest aspRoot,PqzPoolDigest nullifier,PqzPoolDigest changeLeaf,PqzPoolDigest vMemo,bytes16 salt,bytes32 recipient,uint64 amount,address relayer,uint64 fee,bytes32 feeRecipient,PqzPoolDelivery delivery,PqzPoolDigest linkCommit,uint64 feeL,uint64 validUntilBlock)PqzPoolDelivery(uint8 kemScheme,bytes kemCt,bytes sealed,bytes creatorMemo)PqzPoolDigest(uint256 w0,uint256 w1)",
+  PqzPoolWithdrawHidden:
+    "PqzPoolWithdrawHidden(bytes32 chainUid,address token,PqzPoolDigest root,PqzPoolDigest nullifier,PqzPoolDigest changeLeaf,PqzPoolDigest vMemo,bytes16 salt,bytes32 recipient,uint64 recipientKeyVersion,address relayer,uint64 fee,bytes32 feeRecipient,bytes32 openingsHash,PqzPoolDelivery delivery,uint64 validUntilBlock)PqzPoolDelivery(uint8 kemScheme,bytes kemCt,bytes sealed,bytes creatorMemo)PqzPoolDigest(uint256 w0,uint256 w1)",
+  PqzPoolWithdrawStepA:
+    "PqzPoolWithdrawStepA(bytes32 chainUid,address token,PqzPoolDigest root,PqzPoolDigest aspRoot,PqzPoolDigest nullifier,PqzPoolDigest changeLeaf,PqzPoolDigest vMemo,bytes16 salt,bytes32 recipient,PqzPoolDigest cw,bytes8 wMemo,address relayer,uint64 fee,bytes32 feeRecipient,uint64 feeB,PqzPoolDelivery delivery,PqzPoolDigest linkCommit,uint64 feeL,uint64 validUntilBlock)PqzPoolDelivery(uint8 kemScheme,bytes kemCt,bytes sealed,bytes creatorMemo)PqzPoolDigest(uint256 w0,uint256 w1)",
+  PqzPoolWithdrawStepB:
+    "PqzPoolWithdrawStepB(bytes32 chainUid,address token,PqzPoolDigest nullifier,uint64 recipientKeyVersion,bytes32 openingsHash,address relayer,bytes32 feeRecipient,uint64 validUntilBlock)PqzPoolDigest(uint256 w0,uint256 w1)",
+  PqzPoolLinkOpen:
+    "PqzPoolLinkOpen(bytes32 chainUid,address token,PqzPoolDigest nullifier,bytes32 linkHash,address relayer,bytes32 feeRecipient,uint64 validUntilBlock)PqzPoolDigest(uint256 w0,uint256 w1)",
+});
+
+/// the EIP-712 `types` of every struct the strings define (each `Name(type name,…)` of each string)
+const TYPES = (() => {
+  const t = {};
+  for (const str of Object.values(POOL_TYPES))
+    for (const [, name, body] of str.matchAll(/(\w+)\(([^)]*)\)/g))
+      t[name] = body.split(",").map((f) => {
+        const [type, n] = f.split(" ");
+        return { type, name: n };
+      });
+  return t;
+})();
+
+/// `encodeType` of a pool struct (clientkeys' one EIP-712 encoder, src/evm.js)
+export const typeString = (name) => encodeType(TYPES, name);
+export const typehash = (name) => hex(keccak_256(utf8ToBytes(typeString(name))));
+/// EIP-712 `hashStruct` of a pool struct: a digest is `{ w0, w1 }`, `bytes` hex or bytes
+export const poolHashStruct = (name, value) => hex(hashStruct(TYPES, name, value));
+/// the context word `ctx` of a relation: the `hashStruct` of its entry's struct, as given (contract spec §6: every
+/// field bound, the relayer and the fee recipient included; no canonical zeroing)
+export const ctxOf = (name, value) => poolHashStruct(name, value);
+
+export const POOL_DEPOSIT_TAG = hex(keccak_256(utf8ToBytes("SCAAS-PQZ-POOL-DEPOSIT-V1")));
+export const EMPTY_DELIVERY = Object.freeze({ kemScheme: 0, kemCt: "0x", sealed: "0x", creatorMemo: "0x" });
+
+/// step 1's `memoHash` word (PQP-20): `keccak256(abi.encode(m1, POOL_DEPOSIT_TAG, commitment, keccak256(abi.encode(delivery))))`
+export function foldMemoHash(m1, commitment, delivery) {
+  const d = keccak_256(
+    abiEncode(
+      ["(uint8,bytes,bytes,bytes)"],
+      [[delivery.kemScheme, delivery.kemCt, delivery.sealed, delivery.creatorMemo]],
+    ),
+  );
+  return hex(
+    keccak_256(
+      abiEncode(
+        ["bytes32", "bytes32", "(uint256,uint256)", "bytes32"],
+        [m1, POOL_DEPOSIT_TAG, [commitment.w0, commitment.w1], d],
+      ),
+    ),
+  );
+}
+
+/// `POOL_SINK` (PQP-5): the reserved id step 1's transfer names as `toUA`
+export const POOL_SINK = hex(keccak_256(utf8ToBytes("scaas.pqz.pool.sink.v1")));
+/// the pool entries' EIP-712 domain: the PQZ token's salted one
+export const POOL_DOMAIN_NAME = "SCaaS PqzToken";
+const ZERO_ADDRESS = "0x" + "00".repeat(20);
+
+/// the struct as the contract hashes it: a struct carrying `mode`, `relayer` and `feeRecipient` (the twin's envelope,
+/// `UAPqzPoolDepositHidden`) has `relayer` zeroed unless mode bit 1 and `feeRecipient` unless mode bit 2
+/// (`MetaTxLib.canon`); every other pool struct is hashed as given
+export function poolCanonical(name, value) {
+  const f = TYPES[name].map((x) => x.name);
+  if (!["mode", "relayer", "feeRecipient"].every((n) => f.includes(n))) return value;
+  const mode = BigInt(value.mode ?? 0);
+  return {
+    ...value,
+    relayer: mode & 1n ? value.relayer : ZERO_ADDRESS,
+    feeRecipient: mode & 2n ? value.feeRecipient : ZERO_ADDRESS,
+  };
+}
+
+/// a signed pool struct's EIP-712 digest in the token's domain, over its canonical form: `{ message, digest }`
+export function poolTypedDigest(name, { contract, chainId, chainUid }, value) {
+  const message = poolCanonical(name, value);
+  const digest = hashTypedData({
+    types: { EIP712Domain: SALTED_DOMAIN_TYPE, ...TYPES },
+    primaryType: name,
+    domain: salted({ name: POOL_DOMAIN_NAME, contract, chainId, chainUid }),
+    message,
+  });
+  return { message, digest: hex(digest) };
 }

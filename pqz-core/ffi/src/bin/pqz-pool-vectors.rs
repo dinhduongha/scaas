@@ -8,7 +8,9 @@
 //! Codex U-9), R-1's old argument order and R-2's index-shifted `ρ` as negatives, `H_8`, pads and `vMemo` (one `ρ′`,
 //! two nullifiers, two salts), `cw`, `linkCommit`, the roots after the inserts, per `hashMatrix`; and the step-1
 //! ciphertext under the chain's `pk_pool` and a payout ciphertext under fixed test keys (the fixtures' fixed `r`, `e1`,
-//! `e2`). Field words are decimal strings. It reads `derive.json` (clientkeys, Task 17): its `π` and `pk_pool` digest
+//! `e2`); and `fixtures`, each variant's honest statement (`pool::fixture::honest`, the proofs stage's) as the digest
+//! (`PqzPoolDigest` w0, w1) and amount words of its entry struct's fields, for clientkeys' `ctx` rows (Task 19).
+//! Field words are decimal strings. It reads `derive.json` (clientkeys, Task 17): its `π` and `pk_pool` digest
 //! for the test chain must equal Rust's, else it refuses; `"inputs"` holds the sha256 of `hash-mds.json`,
 //! `hash-p2.json` and `derive.json`. UNAUDITED.
 //!
@@ -19,11 +21,13 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
+use pqz_stmt::pool::{Amount, Body, Payout, OP_TAGS};
 use pqz_stmt::SET;
 use pqzh_ligero::fq::{Fq, Q};
 use pqzh_ligero::merkle::keccak;
 use pqzh_ligero::pool::fixture::{
-    canon, digits_of, leaf, msg, out, small, v16, w8, CHANGE, IDX, N_DEP, SALT, VALUE, W,
+    canon, digits_of, honest, leaf, msg, out, small, v16, w8, CHANGE, IDX, N_DEP, N_IN, SALT,
+    VALUE, W,
 };
 use pqzh_ligero::pool::hash::{self as h, PoolMatrix, Tree, D8};
 use pqzh_ligero::ring::{centre, encrypt, polys, N};
@@ -135,7 +139,7 @@ fn derive_agrees(derive: &str, pi: &h::Dom, key_keccak: &str) -> Result<(), Stri
 }
 
 /// the rows of one matrix
-fn matrix_rows(m: PoolMatrix, name: &str, s: &mut [Vec<String>; 10]) {
+fn matrix_rows(m: PoolMatrix, name: &str, s: &mut [Vec<String>; 11]) {
     let mq = q(name);
     let z6 = [Fq::ZERO; 6];
     let pi = h::pool_dom(&CHAIN, &TOKEN);
@@ -329,6 +333,110 @@ fn matrix_rows(m: PoolMatrix, name: &str, s: &mut [Vec<String>; 10]) {
     ]));
 }
 
+/// a digest as `PqzPoolDigest` (PQP-8): `w0 = e0 << 192 | … | e3`, `w1` the same for `e4 … e7`, 0x 32-byte words
+fn digest(x: &[u64; 8]) -> String {
+    let w = |h: &[u64]| hex(&h.iter().flat_map(|e| e.to_be_bytes()).collect::<Vec<u8>>());
+    format!("{{\"w0\":\"{}\",\"w1\":\"{}\"}}", w(&x[..4]), w(&x[4..]))
+}
+
+/// `vMemo`'s digest: lanes 0 and 1 the memo, lanes 2-7 zero (PQP-26, Fable re-review R-7)
+fn memo_digest(m: &[u64; 2]) -> String {
+    digest(&[m[0], m[1], 0, 0, 0, 0, 0, 0])
+}
+
+/// the struct's `bytes16 salt` whose two statement words are `SALT` (PQP-8: `be64(salt[0:8]) mod q`, `be64(salt[8:16])
+/// mod q`; each word of `SALT` below `q`)
+fn salt16() -> String {
+    hex(&[SALT[0].to_be_bytes(), SALT[1].to_be_bytes()].concat())
+}
+
+/// the honest fixture of every variant (pool::fixture::honest, the proofs stage's statements): the statement's digest
+/// and amount words by the name of the entry struct's field each fills (PQP-109), for clientkeys' `ctx` rows (Task 19,
+/// controller call A); no ciphertext or key
+fn fixture_rows() -> Vec<String> {
+    let mut rows = Vec::new();
+    for (m, mname) in MATRICES {
+        for (n, f) in OP_TAGS {
+            let x = honest(n, f, m);
+            let b = |v: bool| if v { '1' } else { '0' };
+            let mut r = vec![
+                ("relation", q(n.name())),
+                (
+                    "flags",
+                    q(&format!("A{}C{}L{}U{}", b(f.a), b(f.c), b(f.l), b(f.u))),
+                ),
+                ("matrix", q(mname)),
+                ("op", x.op.to_string()),
+            ];
+            let memo = |r: &mut Vec<(&str, String)>, vms: &Option<([u64; 2], [u64; 2])>| {
+                if let Some((memo, salt)) = vms {
+                    assert_eq!(*salt, SALT);
+                    r.push(("vMemo", memo_digest(memo)));
+                    r.push(("salt", q(&salt16())));
+                }
+            };
+            match &x.stmt.body {
+                Body::NoteIn(ni) => {
+                    r.push(("depositNo", N_IN.to_string()));
+                    r.push(("leaf", digest(&ni.cm)));
+                    r.push(("label", digest(&ni.label)));
+                    r.push(("commitment", digest(&ni.c)));
+                }
+                Body::Withdraw(w) => {
+                    r.push(("root", digest(&w.root)));
+                    if let Some(a) = &w.asp_root {
+                        r.push(("aspRoot", digest(a)));
+                    }
+                    r.push(("nullifier", digest(&w.nf)));
+                    r.push(("changeLeaf", digest(&w.change_leaf)));
+                    memo(&mut r, &w.v_memo_salt);
+                    match &w.amount {
+                        Amount::Public(a) => r.push(("amount", q(&a.to_string()))),
+                        Amount::Commit { cw, fee_b } => {
+                            r.push(("cw", digest(cw)));
+                            r.push(("feeB", q(&fee_b.to_string())));
+                        }
+                    }
+                    r.push(("fee", q(&w.fee.to_string())));
+                    if let Some((lc, fee_l)) = &w.link {
+                        r.push(("linkCommit", digest(lc)));
+                        r.push(("feeL", q(&fee_l.to_string())));
+                        r.push(("depositNo", N_DEP.to_string()));
+                    }
+                }
+                Body::WithdrawHidden(w) => {
+                    r.push(("root", digest(&w.root)));
+                    r.push(("nullifier", digest(&w.nf)));
+                    r.push(("changeLeaf", digest(&w.change_leaf)));
+                    memo(&mut r, &w.v_memo_salt);
+                    r.push(("fee", q(&w.fee.to_string())));
+                }
+                Body::NoteOut(no) => r.push(("cw", digest(&no.cw))),
+                Body::Ragequit(rq) => {
+                    r.push(("depositor", q(&hex(&rq.depositor))));
+                    r.push(("depositNo", N_DEP.to_string()));
+                    r.push(("leafIndex", rq.idx.to_string()));
+                    r.push(("leaf", digest(&rq.cm)));
+                    r.push(("label", digest(&rq.label)));
+                    r.push(("nullifier", digest(&rq.nf)));
+                    let (kind, amount) = match &rq.payout {
+                        Payout::Public(a) => (1, *a),
+                        Payout::Hidden { .. } => (2, 0),
+                    };
+                    r.push(("payout", kind.to_string()));
+                    r.push(("amount", q(&amount.to_string())));
+                }
+                Body::Link(l) => {
+                    r.push(("linkCommit", digest(&l.link_commit)));
+                    r.push(("depositNo", N_DEP.to_string()));
+                }
+            }
+            rows.push(obj(&r));
+        }
+    }
+    rows
+}
+
 /// notes.json's text (inputs from `dir`)
 fn notes(dir: &Path) -> Result<String, String> {
     let read = |f: &str| fs::read(dir.join(f)).map_err(|_| format!("MISSING {f}"));
@@ -341,7 +449,7 @@ fn notes(dir: &Path) -> Result<String, String> {
     let seed = sink_seed(&CHAIN);
     let key: Vec<u64> = h::expand(&seed, N).iter().map(|f| f.0).collect();
     derive_agrees(&derive, &h::pool_dom(&CHAIN, &TOKEN), &kk(&key))?;
-    let mut s: [Vec<String>; 10] = Default::default();
+    let mut s: [Vec<String>; 11] = Default::default();
     for (m, name) in MATRICES {
         matrix_rows(m, name, &mut s);
     }
@@ -391,6 +499,7 @@ fn notes(dir: &Path) -> Result<String, String> {
         ("vR", du(&v_r)),
         ("vA", du(&v_a.expect("U1"))),
     ]));
+    s[10] = fixture_rows();
     let names = [
         "keys",
         "notes",
@@ -402,6 +511,7 @@ fn notes(dir: &Path) -> Result<String, String> {
         "cwLink",
         "roots",
         "ciphertexts",
+        "fixtures",
     ];
     let mut out = vec![
         "  \"generator\": \"pqz-core/ffi/src/bin/pqz-pool-vectors.rs notes\"".to_string(),
