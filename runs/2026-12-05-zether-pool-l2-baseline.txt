@@ -111,3 +111,54 @@ ZetherMulti.t.sol logs its M x mode gas table (not pinned).
 STOP for the owner on the faces (no other grouping tried; the lever is the owner's: docs/research/evm-size-levers.md).
 Tasks 2-12 do not touch the faces (they build the verifier, libraries, statement and tests under test/), so they
 proceed; the stop binds Task 14 onward (the first face rows).
+
+## Step 3c: module O (owner ruling 2026-12-06), scratch only, not committed
+On tree 00ede9496 (Task 2 in). Every pool entry and view as a row of entries.json group "O" (GROUP_ID 13): the face
+holds a declared forwarder per row (`_forward(_MO)` for the nonReentrant entries, `_forwardView(_MO)` for the
+views; the calldata handed through unchanged, no decode in the face), the new module <Kind>O holds the entries, each
+`onlyDelegated` and calling its body, the body calling the empty linked ZetherPoolLib with the same arguments.
+poolExclude and poolAssocRoots on kinds 10 / 11 only. Lines: release T-1 35,386 / T-2 33,594; module T-1 35,570 /
+T-2 33,780.
+contract | form | today | sketch | delta | to T-1 | to T-2
+NormalZetherToken | release | 17815 | 22051 | 4236 | 13335 | 11543
+NormalZetherTokenA | module | 24340 | 24340 | 0 | 11230 | 9440
+NormalZetherTokenP | module | 25419 | 25419 | 0 | 10151 | 8361
+NormalZetherTokenT | module | 17501 | 17501 | 0 | 18069 | 16279
+NormalZetherTokenZ | module | 23986 | 23986 | 0 | 11584 | 9794
+NormalZetherTokenO | module | new | 20426 | 20426 | 15144 | 13354
+WrappedZetherToken | release | 24073 | 28645 | 4572 | 6741 | 4949
+WrappedZetherTokenA | module | 17421 | 17421 | 0 | 18149 | 16359
+WrappedZetherTokenP | module | 25966 | 25966 | 0 | 9604 | 7814
+WrappedZetherTokenT | module | 18882 | 18882 | 0 | 16688 | 14898
+WrappedZetherTokenZ | module | 30491 | 30491 | 0 | 5079 | 3289
+WrappedZetherTokenW | module | 27510 | 27510 | 0 | 8060 | 6270
+WrappedZetherTokenO | module | new | 20447 | 20447 | 15123 | 13333
+NormalZetherRegulatedToken | release | 21754 | 26086 | 4332 | 9300 | 7508
+NormalZetherRegulatedTokenA | module | 25900 | 25900 | 0 | 9670 | 7880
+NormalZetherRegulatedTokenP | module | 30398 | 30398 | 0 | 5172 | 3382
+NormalZetherRegulatedTokenT | module | 18897 | 18897 | 0 | 16673 | 14883
+NormalZetherRegulatedTokenZ | module | 26049 | 26049 | 0 | 9521 | 7731
+NormalZetherRegulatedTokenR | module | 13701 | 13701 | 0 | 21869 | 20079
+NormalZetherRegulatedTokenO | module | new | 22338 | 22338 | 13232 | 11442
+WrappedZetherRegulatedToken | release | 28326 | 33320 | 4994 | 2066 | 274
+WrappedZetherRegulatedTokenA | module | 19255 | 19255 | 0 | 16315 | 14525
+WrappedZetherRegulatedTokenP | module | 30945 | 30945 | 0 | 4625 | 2835
+WrappedZetherRegulatedTokenT | module | 20375 | 20375 | 0 | 15195 | 13405
+WrappedZetherRegulatedTokenZ | module | 31167 | 31167 | 0 | 4403 | 2613
+WrappedZetherRegulatedTokenW | module | 29900 | 29900 | 0 | 5670 | 3880
+WrappedZetherRegulatedTokenR | module | 13956 | 13956 | 0 | 21614 | 19824
+WrappedZetherRegulatedTokenO | module | new | 22359 | 22359 | 13211 | 11421
+Moved runtime sizes: the four Zether faces only; every existing module of every kind and every non-Zether contract unchanged.
+(init: NormalZetherToken 20,801 -> 25,173; WrappedZetherToken 27,251 -> 31,959; NormalZetherRegulatedToken 25,173 -> 29,644; WrappedZetherRegulatedToken 31,947 -> 37,080)
+Every face and every O module fits both lines. Narrowest: WrappedZetherRegulatedToken 33,320 B (2,066 B to T-1, 274 B
+to T-2). Each face forwarder costs about 170-190 B (+4,236 to +4,994 B per face for 24-26 rows).
+
+Gas the forwarding adds (forge, isolate, NormalZetherToken face over its O module against a harness that decodes the
+same entry in place and calls the same empty library; transaction gas, vm.lastCallGas):
+call | via face + O | decoded in place | added
+poolOn() (a view) | 22608 | 18735 | 3873
+mtxPoolWithdraw, 1,984-byte proof (3,780 B calldata) | 256920 | 256920 | 0 (both at the EIP-7976 calldata floor)
+mtxPoolWithdraw, empty proof | 129944 | 129944 | 0 (both at the calldata floor)
+With real bodies (pairing checks) execution passes the floor; the forwarding then adds about the view's figure (one
+DELEGATECALL to the module, the calldata and return copies), about 3.9 K per entry.
+No stop: no face or O module over a line.

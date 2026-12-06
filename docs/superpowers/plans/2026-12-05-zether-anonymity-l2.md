@@ -505,7 +505,7 @@ script the task adds under `test/zether/pool/harness/gen_test_keys.py`, with `--
   `test_betaPreimageEqualsVector`; `test_refusesAliasCpEval`; `test_refusesCpNotOpened` (`forgedCpNotOpened`: `BadProof`; Codex B-11);
   `test_cpOnPublicRow_acceptedByPlonkAlone` (the control: L0 makes `forgedCpOnPublicRow` accepted by the PLONK
   reference alone and refused by the full reference, so this standalone verifier must accept it; its refusal is
-  Task 10's, `BadOpeningPok`, and the full entry's on circuit 1 in Task 21);
+  Task 10's, `BadOpeningPok`, and the full entry's on circuit 1 in Task 21, `BadAuditorLink`);
   `test_columnOrderMatters` (the two points swapped on circuit 15: `BadProof`); `test_wrongColumnCount` (a point
   supplied to circuit 0, none to circuit 18: `BadProof`); `test_cCpPointFixtures`; `test_lengthsPerCircuit`.
 - [ ] **Step 2: Run.** Expected red: the column rows revert `BadProof` (length).
@@ -915,8 +915,10 @@ SSTORE2, `keyEpoch`); `poolAuditorLink(bytes32 nf)`; errors `AuditorLinkRequired
   absent link on a linked token (`AuditorLinkRequired`); one non-zero field on an unlinked token
   (`AuditorLinkForbidden`, each field in turn); `test_linkUnderCurrentKeyOnly` (after an auditor key change the old
   link refused: `BadAuditorLink`); the value-mismatch row (`BadAuditorLink` alone); `test_cpOnPublicRow_refusedByEntry` (circuit 1's
-  `forgedCpOnPublicRow`, which the standalone verifier accepts in Task 8: the entry refuses it, `BadOpeningPok`); the PoK of `link.cCp` in the same
-  call.
+  `forgedCpOnPublicRow`, which the standalone verifier accepts in Task 8: the entry refuses it with the vector's first
+  refusal, `BadAuditorLink`, the auditor commitment equation failing before the opening PoK; Codex L0 round-2 X-3);
+  `test_linkPok_BadOpeningPok` (a valid link whose opening PoK of `link.cCp` is not: `BadOpeningPok`, the PoK checked in
+  the same call).
 - [ ] **Steps 2–4:** red (`test_acceptedLinkedWithdraw` reverts `AuditorLinkForbidden`: Task 19 refuses every
   link), implement, green.
 - [ ] **Step 5: Mutants** (`ZPL2_TASK=21`): `al-skip-sigma` killed by `test_valueMismatch_BadAuditorLink`;
