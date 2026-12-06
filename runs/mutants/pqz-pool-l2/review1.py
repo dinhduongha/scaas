@@ -16,6 +16,8 @@ TYPED_RS = "scaas-node/src/typed.rs"
 UAJSON = "clients/ua-rs/src/json.rs"
 ABI_RS = "scaas-node/src/abi.rs"
 SUBMIT = "scaas-node/src/submit.rs"
+UAPT = "smartcontracts/evm/test/ua/UARegistryUaPortable.t.sol"
+UAPT_T = "test/ua/UARegistryUaPortable.t.sol"
 CK_EVM = "clients/clientkeys/src/evm.js"
 CK_FACTORY = "clients/clientkeys/src/factory.js"
 SDKGAS = "smartcontracts/evm/test/vectors/sdk_gas/UARegistry.json"  # as in 25a.py
@@ -174,7 +176,7 @@ MUTANTS = [
     # or at intake; the rule scoped to the registry's own entries (E-7)
     (
         "r3-class-rule-dropped",
-        [(GUARD, "    if is_payment_row(&w.data) {\n        return Verdict::Requeue(reason);\n    }\n", "")],
+        [(GUARD, "    if is_payment_row(&w.data) && reason.starts_with(PAYMENT_WRITE_REFUSED) {\n        return Verdict::Requeue(reason);\n    }\n", "")],
         node("submit::tests::payment_rows_refusals_wait_queued"),
         "payment_rows_refusals_wait_queued",
     ),
@@ -205,6 +207,38 @@ MUTANTS = [
         [(TYPED_RS, "                if n.parse() != Ok(b.len()) {", "                if n.parse::<usize>().map_or(true, |n| b.len() > n) {")],
         node("submit::tests::payment_rows_intake_refusal_is_dead"),
         "payment_rows_intake_refusal_is_dead",
+    ),
+    # round 3 fix check R3-2 (closes R3-1): the class rule takes the registry's answer only, as `gas_capped` tags it
+    (
+        "r32-tag-dropped",
+        [(GUARD, 'return Err(SimError::Revert(format!("{PAYMENT_WRITE_REFUSED}: {r}")))', "return Err(SimError::Revert(r))")],
+        node("submit::tests::payment_rows_refusals_wait_queued"),
+        "payment_rows_refusals_wait_queued",
+    ),
+    (
+        "r32-arm-untagged",
+        [(GUARD, "    if is_payment_row(&w.data) && reason.starts_with(PAYMENT_WRITE_REFUSED) {", "    if is_payment_row(&w.data) {")],
+        node("submit::tests::payment_rows_over_the_lane_cap_are_dead"),
+        "payment_rows_over_the_lane_cap_are_dead",
+    ),
+    (
+        "r32-arm-untagged-hedera",
+        [(GUARD, "    if is_payment_row(&w.data) && reason.starts_with(PAYMENT_WRITE_REFUSED) {", "    if is_payment_row(&w.data) {")],
+        node("adapters::hedera::tests::the_hedera_lane_ends_payment_writes_the_node_refuses"),
+        "the_hedera_lane_ends_payment_writes_the_node_refuses",
+    ),
+    (
+        "r32-rpc-gas-text-tagged",
+        [(GUARD, 'if is_payment_row(&w.data) && !r.starts_with("over the 2^24 regular gas") =>', "if is_payment_row(&w.data) =>")],
+        node("submit::tests::payment_rows_over_the_lane_cap_are_dead"),
+        "payment_rows_over_the_lane_cap_are_dead",
+    ),
+    # round 3 fix check N-3: the row gas-measured before the snapshot's revert is checked (its n2304 pin lowered by 1)
+    (
+        "n3-pqzpop-row-pin-lowered",
+        [(UAPT, '"register mldsa65 with pqzPop n2304-kmax4096")) return (3617688, 87997950)', '"register mldsa65 with pqzPop n2304-kmax4096")) return (3617687, 87997950)')],
+        forge(UAPT_T, "test_T_GAS_storePqzPop", "ua"),
+        "test_T_GAS_storePqzPop",
     ),
     # round 2 E-10: the registry's payment refusals decode by name
     (

@@ -1,4 +1,4 @@
-# review1 mutants, final record on the tree at 265e55f01 (round 3: the class rule; merges of dev and sdk-gas-split) (name | outcome | test | run at commit); every row's target files equal at its run commit and 265e55f01
+# review1 mutants, final record on the tree at e2d95154e (round 3 fix check: R3-2, N-3) (name | outcome | test | run at commit); every row's target files equal at its run commit and e2d95154e
 c1-contract-kem-record-family-version-swapped | killed | smartcontracts/evm/script/pqz/at-set.sh mutants env FOUNDRY_TEST=test/ua FOUNDRY_OUT=out/t-ua FOUNDRY_CACHE_PATH=cache/t-ua "$CAPPED" forge test --match-path test/ua/PaymentRequest.t.sol --match-test test_kemRecordDigest_rows | 23cda59dd
 c1-clientkeys-kem-record-scheme-dropped | killed | node --test test/payment-request.test.js | 23cda59dd
 c1-ua-rs-kem-record-version-at-family-width | killed | "$CAPPED" cargo test -j 2 --test ua_portable -- payment_kem_record_rows --exact | 9f36248cd
@@ -8,8 +8,8 @@ f2-msig-keydata-unchecked | killed | smartcontracts/evm/script/pqz/at-set.sh mut
 f2-msig-purpose-pop | killed | smartcontracts/evm/script/pqz/at-set.sh mutants env FOUNDRY_TEST=test/ua FOUNDRY_OUT=out/t-ua FOUNDRY_CACHE_PATH=cache/t-ua "$CAPPED" forge test --match-path test/ua/PaymentKem.t.sol --match-test test_msigMember_messageSensitive | 23cda59dd
 pk-msig-purpose-pop | killed | smartcontracts/evm/script/pqz/at-set.sh mutants env FOUNDRY_TEST=test/ua FOUNDRY_OUT=out/t-ua FOUNDRY_CACHE_PATH=cache/t-ua "$CAPPED" forge test --match-path test/ua/PaymentKem.t.sol --match-test test_msigMember_messageSensitive | 23cda59dd
 e2-reglib-classical-msig-guard-dropped | killed | smartcontracts/evm/script/pqz/at-set.sh mutants env FOUNDRY_TEST=test/ua FOUNDRY_OUT=out/t-ua FOUNDRY_CACHE_PATH=cache/t-ua "$CAPPED" forge test --match-path test/ua/PaymentKemRegister.t.sol --match-test test_msig_classicalDominant_refused | 23cda59dd
-f1-entries-unchecked | killed | "$CAPPED" cargo test -j 2 --lib -- submit::tests::mldsa_register_with_a_bad_entry_sends_no_part --exact | 265e55f01
-f1-family-not-against-target | killed | "$CAPPED" cargo test -j 2 --lib -- submit::tests::mldsa_register_with_a_bad_entry_sends_no_part --exact | 265e55f01
+f1-entries-unchecked | killed | "$CAPPED" cargo test -j 2 --lib -- submit::tests::mldsa_register_with_a_bad_entry_sends_no_part --exact | 19e765c6d
+f1-family-not-against-target | killed | "$CAPPED" cargo test -j 2 --lib -- submit::tests::mldsa_register_with_a_bad_entry_sends_no_part --exact | 19e765c6d
 f3-bigint-coercion | killed | node --test test/payment-request.test.js | 23cda59dd
 b2-bound-257 | killed | "$CAPPED" cargo test -j 2 --lib -- typed::tests::ua_attrs_payment_kems_named --exact | 23cda59dd
 b2-bound-255 | killed | "$CAPPED" cargo test -j 2 --lib -- typed::tests::ua_attrs_payment_kems_named --exact | 23cda59dd
@@ -21,11 +21,16 @@ e10-length-error-dropped | killed | "$CAPPED" cargo test -j 2 --lib -- abi::test
 e5-msig-checked | killed | "$CAPPED" cargo test -j 2 --test ua_portable -- payment_kem_record_msig_not_verifiable --exact | 9f36248cd
 e8-unsafe-number-rounded | killed | node --test test/typed-ops.test.js | 9f36248cd
 e9-pool-mode-bigint | killed | node --test test/typed-ops.test.js | 9f36248cd
-r3-class-rule-dropped | killed | "$CAPPED" cargo test -j 2 --lib -- submit::tests::payment_rows_refusals_wait_queued --exact | 265e55f01
-r3-kem-writer-dropped | killed | "$CAPPED" cargo test -j 2 --lib -- submit::tests::payment_rows_refusals_wait_queued --exact | 265e55f01
-r3-any-calldata | killed | "$CAPPED" cargo test -j 2 --lib -- submit::tests::payment_rows_refusals_wait_queued --exact | 265e55f01
-r3-intake-short-bytes32 | killed | "$CAPPED" cargo test -j 2 --lib -- submit::tests::payment_rows_intake_refusal_is_dead --exact | 265e55f01
-r3-deadline-ignored | killed | "$CAPPED" cargo test -j 2 --lib -- submit::tests::payment_rows_dead_past_their_deadline --exact | 265e55f01 + the two-check mutant
+r3-class-rule-dropped | killed | "$CAPPED" cargo test -j 2 --lib -- submit::tests::payment_rows_refusals_wait_queued --exact | 19e765c6d
+r3-kem-writer-dropped | killed | "$CAPPED" cargo test -j 2 --lib -- submit::tests::payment_rows_refusals_wait_queued --exact | 19e765c6d
+r3-any-calldata | killed | "$CAPPED" cargo test -j 2 --lib -- submit::tests::payment_rows_refusals_wait_queued --exact | e2d95154e
+r3-intake-short-bytes32 | killed | "$CAPPED" cargo test -j 2 --lib -- submit::tests::payment_rows_intake_refusal_is_dead --exact | 19e765c6d
+r3-deadline-ignored | killed | "$CAPPED" cargo test -j 2 --lib -- submit::tests::payment_rows_dead_past_their_deadline --exact | 19e765c6d
+r32-tag-dropped | killed | "$CAPPED" cargo test -j 2 --lib -- submit::tests::payment_rows_refusals_wait_queued --exact | 19e765c6d
+r32-arm-untagged | killed | "$CAPPED" cargo test -j 2 --lib -- submit::tests::payment_rows_over_the_lane_cap_are_dead --exact | 19e765c6d
+r32-arm-untagged-hedera | killed | "$CAPPED" cargo test -j 2 --lib -- adapters::hedera::tests::the_hedera_lane_ends_payment_writes_the_node_refuses --exact | 19e765c6d
+r32-rpc-gas-text-tagged | killed | "$CAPPED" cargo test -j 2 --lib -- submit::tests::payment_rows_over_the_lane_cap_are_dead --exact | 19e765c6d
+n3-pqzpop-row-pin-lowered | killed | smartcontracts/evm/script/pqz/at-set.sh mutants env FOUNDRY_TEST=test/ua FOUNDRY_OUT=out/t-ua FOUNDRY_CACHE_PATH=cache/t-ua "$CAPPED" forge test --match-path test/ua/UARegistryUaPortable.t.sol --match-test test_T_GAS_storePqzPop | 19e765c6d
 2/guard-path-31-accepted | killed | "$CAPPED" cargo test -j 2 --lib -- guard::tests::pool_exclude_path_is_empty_or_32 --exact | 23cda59dd
 2/guard-path-33-accepted | killed | "$CAPPED" cargo test -j 2 --lib -- guard::tests::pool_exclude_path_is_empty_or_32 --exact | 23cda59dd
 2/guard-siblings-31-accepted | killed | "$CAPPED" cargo test -j 2 --lib -- guard::tests::pool_exclude_siblings_are_32 --exact | 23cda59dd
@@ -37,4 +42,4 @@ r3-deadline-ignored | killed | "$CAPPED" cargo test -j 2 --lib -- submit::tests:
 25b/gas-row-request-family1-missing | killed | smartcontracts/evm/script/pqz/at-set.sh mutants env FOUNDRY_TEST=test/gas FOUNDRY_OUT=out/t-gas FOUNDRY_CACHE_PATH=cache/t-gas "$CAPPED" forge test --match-path test/gas/SdkGasRegistry.t.sol --match-test test_gas_setPaymentRequest_family1 | 265e55f01
 3/node-mode-defaults-to-zero | killed | "$CAPPED" cargo test -j 2 --lib -- typed::tests::token_config_without_mode_is_refused --exact | 23cda59dd
 25-0/paylib-body-drops-field | killed | smartcontracts/evm/script/pqz/at-set.sh mutants env FOUNDRY_TEST=test/ua FOUNDRY_OUT=out/t-ua FOUNDRY_CACHE_PATH=cache/t-ua "$CAPPED" forge test --match-path test/ua/UARegistryRoom.t.sol --match-test test_registrationOf_oldFieldsEqualPreSplit | 9f36248cd
-38 mutants, 38 killed, 0 survived or not loaded (review1 27, and the other tasks' mutants whose target files changed). Retired at round 3 (the class rule removed their targets): b7-version-dead, b7-seq-ahead-dead, e6-equal-dead, e6-unread-dead, e7-any-calldata. Rerun at 265e55f01: the mutants whose target files changed since a9e649856 (guard.rs, abi.rs, submit.rs; sdk_gas/UARegistry.json after the split) and the five r3 mutants; r3-deadline-ignored first survived with one deadline check mutated (send()'s check before its simulation also ends the job), so it mutates both checks and is killed
+43 mutants, 43 killed, 0 survived or not loaded (review1 32, and the other tasks' mutants whose target files changed). Round 3 fix check: rerun at 19e765c6d the mutants whose target files changed since 265e55f01 (guard.rs: f1 x2, r3 x3; submit.rs: r3-deadline-ignored; r3-intake-short-bytes32, its test file changed) and the new r32 x4 and n3-pqzpop-row-pin-lowered; r3-any-calldata survived there (the router control fed only untagged reasons) and is killed at e2d95154e after the control also feeds the tagged form. Retired at round 3 (the class rule removed their targets): b7-version-dead, b7-seq-ahead-dead, e6-equal-dead, e6-unread-dead, e7-any-calldata
