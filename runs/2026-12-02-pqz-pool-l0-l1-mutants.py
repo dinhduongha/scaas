@@ -34,6 +34,9 @@ T5 = (
     " --release --offline -j2 --features set-n2304-kmax4096 pool::"
 )
 
+# Task 15: max_proof_len per relation, set and matrix
+MODF = "pqz-core/pqzh/ligero/src/pool/mod.rs"
+T15 = LIG + " --test pool_bounds"
 # Task 14: op 12 ragequit, op 14 the link
 T14 = LIG + " --test pool_ragequit_link"
 # Task 13: op 10 merged hidden withdraw, op 11 R_NOTE_OUT
@@ -64,6 +67,15 @@ T6 = (
 TR0 = "python3 -I pqz-core/params/sets/test_gen_set.py 'pool:'"
 
 TASKS = {
+    "15": [
+        ("b-max-off-by-matrix", [(MODF, "    let s = rel::zero_stmt(n, f, m);\n", "    let s = rel::zero_stmt(n, f, PoolMatrix::Mds);\n")], T15, "max_len_exact_per_matrix"),
+        (
+            "b-max-outer-cap",
+            [(MODF, "    rel::build(&s, None, p.ell).map_or(0, |b| p.max_len_rows(b.m()))\n", "    let _ = (s, p);\n    pqz_stmt::MAX_PROOF_PQZH\n")],
+            T15,
+            "max_len_exact_per_matrix",
+        ),
+    ],
     "14": [
         ("rq-drop-leaf", [(RF, "    eq_pub8(b, &cm, &d8(&rq.cm));\n", "    let _ = &cm;\n")], T14, "cheat_rq_leaf"),
         ("rq-drop-nf", [(RF, "    eq_pub8(b, &nf, &d8(&rq.nf));\n", "    let _ = &nf;\n")], T14, "cheat_rq_nf"),

@@ -329,6 +329,7 @@ impl Ln {
 fn prove_ok(op: u8, (stmt, wit): (Vec<u8>, Wit)) -> bool {
     let p = Params::proven();
     let pf = rel::prove(op, &stmt, &wit, [3; 32], &p).expect("the honest prover");
+    assert!((1..=h::max_proof_len_of(op, &stmt).unwrap()).contains(&pf.len()));
     rel::verify(op, &stmt, &pf, &p)
 }
 

@@ -9,8 +9,8 @@
 //! `RAGEQUIT-HID`) at `C0/C1` (`HID` at `U0/U1`); op 14 (`LINK`). UNAUDITED.
 
 use pqz_stmt::pool::{
-    decode_pool, from_op_tag, Amount, Body, Link, NoteIn, NoteOut, Payout, PoolStmt, Ragequit,
-    Withdraw, WithdrawHidden, PQZH_POOL_ID_MDS, PQZH_POOL_ID_P2,
+    decode_pool, from_op_tag, op_tag, Amount, Body, Flags, Header, Link, NoteIn, NoteOut, Payout,
+    PoolName, PoolStmt, Ragequit, Withdraw, WithdrawHidden, PQZH_POOL_ID_MDS, PQZH_POOL_ID_P2,
 };
 use pqz_stmt::Word;
 
@@ -828,6 +828,101 @@ pub fn prove(
     pf
 }
 
+/// a statement of relation `n`, flags `f` and matrix `m` with every word zero (its shape: the circuit's rows)
+pub fn zero_stmt(n: PoolName, f: Flags, m: PoolMatrix) -> PoolStmt {
+    let (z6, z8, zn, z16) = ([0u64; 6], [0u64; 8], vec![0u64; N], [0u64; 16]);
+    let aud = || f.u.then(|| zn.clone());
+    let aud16 = f.u.then_some(z16);
+    let body = match n {
+        PoolName::NoteIn => Body::NoteIn(NoteIn {
+            pi: z6,
+            label: z8,
+            c: z8,
+            cm: z8,
+            pk_pool: zn.clone(),
+            u: zn.clone(),
+            v_t: z16,
+        }),
+        PoolName::Withdraw | PoolName::WithdrawCommit => Body::Withdraw(Withdraw {
+            pi: z6,
+            root: z8,
+            asp_root: f.a.then_some(z8),
+            nf: z8,
+            change_leaf: z8,
+            v_memo_salt: f.c.then_some(([0; 2], [0; 2])),
+            amount: if n == PoolName::Withdraw {
+                Amount::Public(0)
+            } else {
+                Amount::Commit { cw: z8, fee_b: 0 }
+            },
+            fee: 0,
+            link: f.l.then_some((z8, 0)),
+        }),
+        PoolName::WithdrawHidden => Body::WithdrawHidden(WithdrawHidden {
+            pi: z6,
+            root: z8,
+            nf: z8,
+            change_leaf: z8,
+            v_memo_salt: f.c.then_some(([0; 2], [0; 2])),
+            fee: 0,
+            pk_r: zn.clone(),
+            pk_a: aud(),
+            u: zn.clone(),
+            v_r: z16,
+            v_a: aud16,
+        }),
+        PoolName::NoteOut => Body::NoteOut(NoteOut {
+            pi: z6,
+            cw: z8,
+            pk_r: zn.clone(),
+            pk_a: aud(),
+            u: zn.clone(),
+            v_r: z16,
+            v_a: aud16,
+        }),
+        PoolName::RagequitPub | PoolName::RagequitHid => Body::Ragequit(Ragequit {
+            depositor: [0; 32],
+            pi: z6,
+            idx: 0,
+            cm: z8,
+            label: z8,
+            nf: z8,
+            payout: if n == PoolName::RagequitPub {
+                Payout::Public(0)
+            } else {
+                Payout::Hidden {
+                    pk_d: zn.clone(),
+                    pk_a: aud(),
+                    u: zn.clone(),
+                    v_d: z16,
+                    v_a: aud16,
+                }
+            },
+        }),
+        PoolName::Link => Body::Link(Link {
+            pi: z6,
+            link_commit: z8,
+            pk_a: zn.clone(),
+            u_l: zn.clone(),
+            v_l: z16,
+        }),
+    };
+    PoolStmt {
+        header: Header {
+            op_tag: op_tag(n, f),
+            psid: match m {
+                PoolMatrix::Mds => PQZH_POOL_ID_MDS,
+                PoolMatrix::P2 => PQZH_POOL_ID_P2,
+            },
+            chain_id: [0; 32],
+            token: [0; 20],
+            chain_uid: [0; 32],
+            ctx: [0; 32],
+        },
+        body,
+    }
+}
+
 /// Q2: true iff `proof` proves `stmt` (op `op`) under the circuit built from the statement alone
 pub fn verify(op: u8, stmt: &[u8], proof: &[u8], p: &Params) -> bool {
     let Ok(s) = decode_pool(op, stmt) else {
@@ -858,7 +953,37 @@ pub fn prove_cheat(
     p: &Params,
     cheat: Option<super::hooks::Cheat>,
 ) -> Result<Vec<u8>, &'static str> {
-    let s = decode_pool(op, stmt).map_err(|_| "statement")?;
+    prove_hooked(op, stmt, stmt, w, rnd, p, cheat)
+}
+
+/// Q3's forced hook (test-hooks; review R3-4, not zero knowledge): the circuit of `circuit_stmt` with the witness over
+/// the transcript of `stmt` (another opTag at the equal length); the verifier stays the real one, which builds its
+/// circuit from `stmt`
+#[cfg(feature = "test-hooks")]
+pub fn prove_forced(
+    op: u8,
+    stmt: &[u8],
+    circuit_stmt: &[u8],
+    w: &Wit,
+    rnd: [u8; 32],
+    p: &Params,
+) -> Result<Vec<u8>, &'static str> {
+    prove_hooked(op, stmt, circuit_stmt, w, rnd, p, None)
+}
+
+/// Q3's one deterministic prover: `circuit_stmt`'s circuit, `stmt`'s transcript, `cheat` in force while the rows are
+/// built, no prover check
+#[cfg(feature = "test-hooks")]
+fn prove_hooked(
+    op: u8,
+    stmt: &[u8],
+    circuit_stmt: &[u8],
+    w: &Wit,
+    rnd: [u8; 32],
+    p: &Params,
+    cheat: Option<super::hooks::Cheat>,
+) -> Result<Vec<u8>, &'static str> {
+    let s = decode_pool(op, circuit_stmt).map_err(|_| "statement")?;
     let b = match cheat {
         Some(c) => super::hooks::with(c, || build_with(&s, Some(w), p.ell, false)),
         None => build_with(&s, Some(w), p.ell, false),

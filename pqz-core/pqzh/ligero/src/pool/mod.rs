@@ -22,3 +22,21 @@ pub mod hooks;
 pub mod rel;
 
 pub use hash::*;
+
+use pqz_stmt::pool::{decode_pool, from_op_tag, Flags, PoolName};
+
+/// Q4 (PQP-52): the verifier's exact proof-length bound for the relation `n` with flags `f` over the matrix `m` at
+/// this set's preset, `max_len_exact` of the relation's row count (the verifier's first check, `1 <= len <=` this,
+/// beside the precompile's outer `MAX_PROOF_PQZH`)
+pub fn max_proof_len(n: PoolName, f: Flags, m: PoolMatrix) -> usize {
+    let p = crate::ligero::Params::proven();
+    let s = rel::zero_stmt(n, f, m);
+    rel::build(&s, None, p.ell).map_or(0, |b| p.max_len_rows(b.m()))
+}
+
+/// [`max_proof_len`] of a statement's relation, by its op, opTag and pool id (`None`: not a pool statement)
+pub fn max_proof_len_of(op: u8, stmt: &[u8]) -> Option<usize> {
+    let s = decode_pool(op, stmt).ok()?;
+    let (n, f) = from_op_tag(op, &s.header.op_tag)?;
+    Some(max_proof_len(n, f, rel::matrix(&s.header.psid)?))
+}

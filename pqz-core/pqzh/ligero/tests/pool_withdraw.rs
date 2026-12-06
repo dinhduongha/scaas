@@ -6,7 +6,7 @@
 //! is killed by it. UNAUDITED.
 #![cfg(feature = "test-hooks")]
 
-use pqz_stmt::pool::PQZH_POOL_ID_P2;
+use pqz_stmt::pool::{decode_pool, PQZH_POOL_ID_P2};
 use pqz_stmt::pool::{
     op_tag, Amount, Body, Flags, Header, PoolName, PoolStmt, Withdraw, PQZH_POOL_ID_MDS,
 };
@@ -261,6 +261,7 @@ fn honest(c: Case) -> bool {
     let (stmt, wit) = fixture(c, am, am.v(), None, T::Honest);
     let p = Params::proven();
     let pf = rel::prove(OP, &stmt, &wit, [3; 32], &p).expect("the honest prover");
+    assert!((1..=h::max_proof_len_of(OP, &stmt).unwrap()).contains(&pf.len()));
     rel::verify(OP, &stmt, &pf, &p)
 }
 
@@ -495,4 +496,61 @@ fn verifier_shape_is_provers() {
             }
         }
     }
+}
+
+/// Task 15 (Q3's forced hook, review R3-4): a `WITHDRAW A1` circuit's proof over a `WITHDRAW-COMMIT A0` statement of
+/// the same length (the `A1` statement's own bytes under the other opTag, a canonical step-A statement) is refused by
+/// the real verifier; the same forced prover over its own statement is accepted
+#[test]
+fn forced_withdraw_a1_as_commit_a0() {
+    let a1 = Case {
+        step_a: false,
+        a: true,
+        l: false,
+        m: PoolMatrix::Mds,
+    };
+    let am = Amounts::of(a1);
+    let (s_a1, w) = fixture(a1, am, am.v(), None, T::Honest);
+    let mut s_c0 = s_a1.clone();
+    let a0 = Flags {
+        a: false,
+        c: false,
+        l: false,
+        u: false,
+    };
+    s_c0[..32].copy_from_slice(&op_tag(PoolName::WithdrawCommit, a0));
+    assert!(decode_pool(OP, &s_c0).is_ok());
+    let p = Params::proven();
+    let own = rel::prove_forced(OP, &s_a1, &s_a1, &w, [3; 32], &p).expect("proves");
+    assert!(rel::verify(OP, &s_a1, &own, &p));
+    let pf = rel::prove_forced(OP, &s_c0, &s_a1, &w, [3; 32], &p).expect("proves");
+    assert!(!rel::verify(OP, &s_c0, &pf, &p));
+}
+
+/// Q3: the deterministic provers regenerate byte-identical proofs from the same seed, another seed another proof
+#[test]
+fn seeded_is_deterministic() {
+    let am = Amounts::of(PUB);
+    let (stmt, wit) = fixture(PUB, am, am.v(), None, T::Honest);
+    let p = Params::proven();
+    let a = rel::prove(OP, &stmt, &wit, [3; 32], &p).unwrap();
+    assert_eq!(a, rel::prove(OP, &stmt, &wit, [3; 32], &p).unwrap());
+    assert_eq!(
+        a,
+        rel::prove_cheat(OP, &stmt, &wit, [3; 32], &p, None).unwrap()
+    );
+    assert!(a != rel::prove(OP, &stmt, &wit, [4; 32], &p).unwrap());
+}
+
+/// the verifier's first check: a proof one byte above `max_proof_len` is refused (an honest proof padded)
+#[test]
+fn verify_refuses_max_plus_one() {
+    let am = Amounts::of(PUB);
+    let (stmt, wit) = fixture(PUB, am, am.v(), None, T::Honest);
+    let p = Params::proven();
+    let mut pf = rel::prove(OP, &stmt, &wit, [3; 32], &p).unwrap();
+    assert!(rel::verify(OP, &stmt, &pf, &p));
+    let max = h::max_proof_len_of(OP, &stmt).unwrap();
+    pf.resize(max + 1, 0);
+    assert!(!rel::verify(OP, &stmt, &pf, &p));
 }

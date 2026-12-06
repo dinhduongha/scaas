@@ -317,6 +317,7 @@ fn honest(op: u8, f: &Fx) -> bool {
     let (stmt, wit) = if op == OP_H { f.hidden() } else { f.note_out() };
     let p = Params::proven();
     let pf = rel::prove(op, &stmt, &wit, [3; 32], &p).expect("the honest prover");
+    assert!((1..=h::max_proof_len_of(op, &stmt).unwrap()).contains(&pf.len()));
     rel::verify(op, &stmt, &pf, &p)
 }
 

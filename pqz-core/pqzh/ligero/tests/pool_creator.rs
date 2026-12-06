@@ -195,6 +195,7 @@ fn honest(beta: u64, passed: bool) -> bool {
     let (stmt, wit, _) = fixture(beta, passed, None, T::Honest);
     let p = Params::proven();
     let pf = rel::prove(OP, &stmt, &wit, [3; 32], &p).expect("the honest prover");
+    assert!((1..=h::max_proof_len_of(OP, &stmt).unwrap()).contains(&pf.len()));
     rel::verify(OP, &stmt, &pf, &p)
 }
 
@@ -270,6 +271,7 @@ fn first_pass_salt_row() {
     assert_ne!(rho2, h::sponge(M, 8, &pi, &rho), "the salt moves it");
     let p = Params::proven();
     let pf = rel::prove(OP, &stmt, &wit, [3; 32], &p).expect("the honest prover");
+    assert!((1..=h::max_proof_len_of(OP, &stmt).unwrap()).contains(&pf.len()));
     assert!(rel::verify(OP, &stmt, &pf, &p));
 }
 
