@@ -1,0 +1,12 @@
+# 14 mutants at commit bacf66124 (name | outcome | test)
+init-default-on-regulated | killed | ../../scripts/capped forge test --match-path 'test/zether/pool/PoolCreate.t.sol' --match-test 'test_default_kinds10_11_off'
+init-probe-false-on-failed-call | killed | ../../scripts/capped forge test --match-path 'test/zether/pool/PoolCreate.t.sol' --match-test 'test_probeStarvedOrFailing_ProbeGasLow_bothModes'
+init-custom-probe-false-as-off | killed | ../../scripts/capped forge test --match-path 'test/zether/pool/PoolCreate.t.sol' --match-test 'test_custom_probeFalse_VerifierUnsupported'
+init-skip-key-check-on-default | killed | ../../scripts/capped forge test --match-path 'test/zether/pool/PoolCreate.t.sol' --match-test 'test_defaultBuildsAsCustom'
+init-chain-derived-plain-kind | killed | ../../scripts/capped forge test --match-path 'test/zether/pool/PoolCreate.t.sol' --match-test 'test_custom_refusal_chainDerivedPlainKind'
+init-chain-derived-lineage-accepted | killed | ../../scripts/capped forge test --match-path 'test/zether/pool/PoolCreate.t.sol' --match-test 'test_custom_refusal_chainDerivedLineage'
+init-denominations-nine | killed | ../../scripts/capped forge test --match-path 'test/zether/pool/PoolCreate.t.sol' --match-test 'test_custom_refusal_denominations'
+init-shared-env-five | killed | ../../scripts/capped forge test --match-path 'test/zether/pool/PoolCreate.t.sol' --match-test 'test_sharedZetherEnvHasFourDeps_poolOff'
+grp-pool-row-in-z | killed | ../../scripts/capped forge test --match-path 'test/modules/Groups.t.sol' --match-test 'test_g_poolEntriesRunInO'
+o-entry-not-delegated-only | killed | ../../scripts/capped forge test --match-path 'test/modules/Modules.t.sol' --match-test 'test_m_directCallRefused'
+10 mutants, 10 killed, 0 survived (0 killed elsewhere), 0 not loaded
