@@ -70,8 +70,10 @@ Nothing in this plan starts before the first two hold.
    "release"`, `POOL_KEY_DIGESTS[0..18]` and the 19 release proof rows. Only Task 9 Step 7 (the key libraries under
    `src/`) and Tasks 31–34 read them; every other task runs on the test-SRS harness under
    `test/`, as ZAP-9 allows.
-5. **The owner's answer to L0 Task 16** (LegoGroth16, circuit 19). Task 12 waits for it; until then a release has 19
-   keys and `depositProofSystem = 1` is refused `PoolConfigInvalid(7)` (answer 3; Task 14).
+5. **L0 Task 16 is closed** by the owner's ruling of 2026-12-06 ([ARCH-POS-31](../../decisions.md#ARCH-POS-31)'s
+   Change): CP-PLONK (circuit 18) is the only deposit proof system; LegoGroth16 and the config field
+   `depositProofSystem` are dropped. A release has 19 keys (16 withdraw, 2 ragequit, 1 deposit) and the pool config six
+   fields (answer 3).
 
 **Build order (b), as it binds this layer:** the contract is built after L0, and the verifying-key libraries and
 every proof-carrying test are in from its first merge. No task below merges a pool entry tested only on stubs: each
@@ -524,12 +526,12 @@ script the task adds under `test/zether/pool/harness/gen_test_keys.py`, with `--
   4; no contribution of ours).
 - Produces: controller call 2's `keyBytes`, `POOL_KEY_DIGESTS`, `POOL_TRANSCRIPT_SHA256`; per key library
   `keyDigest(uint8 circuitId)` (its own report); in `ZetherPoolLib`, `_checkKeys(uint8[4] memory ids)` reverting
-  `PoolKeyDigest(uint8 circuitId)`; `circuitId` by ZAP-9's formula as `_withdrawId(bool hidden)`, `_ragequitId()`,
-  `_depositId()` from the stored config.
+  `PoolKeyDigest(uint8 circuitId)`; `circuitId` by ZAP-9's formula as `_withdrawId(bool hidden)` and `_ragequitId()`
+  from the stored config, `_depositId()` the constant 18.
 
 - [ ] **Step 1: Write the failing tests:** Rust `solidity_writer_roundtrip` (the written library's key words equal
   the key row); forge `test_keyBytesEqualPreimageVector` (every circuit 0–18, byte-equal to L0's preimage rows);
-  `test_digestEqualsSha256` ; `test_circuitIdFormula` (the 16 withdraw ids, 16 / 17, 18 / 19);
+  `test_digestEqualsSha256` ; `test_circuitIdFormula` (the 16 withdraw ids, 16 / 17, the deposit 18 on every config);
   `test_oneTestLibraryInReleaseDigestSetRefused` (`PoolKeyDigest` at `_checkKeys`);
   `test_libraryReportingReleaseDigestOverOtherBytes_refused` (a twin library whose `keyDigest` answers the release
   digest and whose `keyBytes` are another key's: `PoolKeyDigest`; Codex B-18);
@@ -549,7 +551,7 @@ script the task adds under `test/zether/pool/harness/gen_test_keys.py`, with `--
   `ZetherPoolVerifier` (`test_releaseProofRows`, counted, a missing id fails), G-size, and commit `zether-pool L2 T9:
   release key libraries` with the `size-baseline.json` rows (new).
 
-**Closes:** ZAP-9, circuit 19 excepted (Task 12).
+**Closes:** ZAP-9's keys (19: 16 withdraw, 2 ragequit, 1 deposit).
 
 ### Task 10: Σ links and opening PoKs (ZAP-39, ZAP-40, ZAP-65, ZAP-67, ZAP-70)
 
@@ -607,16 +609,9 @@ must-succeed call priceable)
 
 **Closes:** ZAP-37's support check; ZAP-2's probe rule (the verifier-set side).
 
-### Task 12: LegoGroth16, circuit 19 (ZAP-29's option, ZAP-43) — **waits for the owner**
+### Task 12: Dropped
 
-**Unblocked by:** the owner's answer to L0 Task 16 and the published serializer ZAP-9 calls pending. Not built
-before both. The refusal on a 19-key release (`PoolConfigInvalid(7)`) is Task 14's, which lands first (review B-8);
-if the answer is "CP-PLONK alone", this task builds nothing.
-
-**If built:** Files `ZetherPoolVerifier.sol` (the 512-byte `A ‖ B ‖ C` verify taking `sigma.cCp` as `D`), a key
-library for circuit 19, `LEGO_PHASE1_SHA256`, `LEGO_PHASE2_SHA256`; tests on ZAP-36's G2 fixtures (four defects), a
-key from another valid phase-2 output refused by the digest; mutants `lego-skip-g2-check`, `lego-d-from-proof`.
-**Closes:** ZAP-9's circuit 19 and the LegoGroth16 rows of ZAP-36.
+Dropped by the owner's ruling of 2026-12-06 ([ARCH-POS-31](../../decisions.md#ARCH-POS-31)'s Change); no work.
 
 ## Part D — the token property
 
@@ -697,9 +692,7 @@ five-dependency env); `test/v2/PoolConfigField.t.sol` (the Zether
   of ZAP-2 against an accepted config, in the list's order, with a two-fault row per neighbouring pair pinning the
   order (answer 9); `test_custom_noVerifierSet_ConfigFieldForOtherKind` (four dependencies: `(4)`; this replaces
   Part S's `test_ownField_custom_refusedBeforePoolRelease` for the Zether kinds, which is edited to this case in
-  `PoolConfigField.t.sol`); `test_legoOptionWithoutKey19` (a 19-key set, its digest 19 zero: `PoolConfigInvalid(7)`,
-  read from the release with no probe call; a twin set with a non-zero digest 19 passes this check; review B-8);
-  `test_custom_probeFalse_VerifierUnsupported`; `test_default_probeFalse_off` (no revert);
+  `PoolConfigField.t.sol`); `test_custom_probeFalse_VerifierUnsupported`; `test_default_probeFalse_off` (no revert);
   `test_probeStarvedOrFailing_ProbeGasLow_bothModes`; `test_defaultCreationOverEveryGasLimit` (direct and through
   `mtxCreateToken`: the creation reverts or gives `poolOn() = true`, never false); `test_auditorDoesNotChangeDefault`
   (`auditorMode = FULL`: on, link off); `test_initFixes` (`H_pool`, `poolId`, the empty root in the window, the empty
@@ -716,8 +709,7 @@ five-dependency env); `test/v2/PoolConfigField.t.sol` (the Zether
   `init-probe-false-on-failed-call` (the public-wraps spec's M33 class) killed by
   `test_probeStarvedOrFailing_ProbeGasLow_bothModes`; `init-custom-probe-false-as-off` killed by
   `test_custom_probeFalse_VerifierUnsupported`; `init-skip-key-check-on-default` killed by
-  `test_defaultBuildsAsCustom`; `init-lego-digest-unread` (the digest-19 read dropped) killed by
-  `test_legoOptionWithoutKey19`; `init-chain-derived-plain-kind`, `init-chain-derived-lineage-accepted` and
+  `test_defaultBuildsAsCustom`; `init-chain-derived-plain-kind`, `init-chain-derived-lineage-accepted` and
   `init-denominations-nine`, each killed by its `test_custom_refusal_<case>`; `init-shared-env-five` (`Catalogue`'s
   env given the fifth dependency) killed by `test_sharedZetherEnvHasFourDeps_poolOff`.
 - [ ] **Step 6: Commit** `zether-pool L2 T14: zetherPool creation checks, resolution, poolOn`, every moved pin old →
@@ -1231,7 +1223,7 @@ the spec files' status lines, `TODO.md` with the next commit. `docs/contracts/ac
   side by side; none of Tasks 1–12 waits for Part S. **Part S merged**, then 13 → 14 (14 also after 5, 9, 11).
   Entries: 15, 16 → 17 → 18 → 19 → 20; 21 and 22 after 19; 23 and 24 after 19; 25 after 24; 26 after 22 and 24; 27
   after 26. 28–30 (the check) any time after Part S. 9 Step 7 and 31 after Prerequisite 4; 32 after 31; 33; 34 last.
-  12 when the owner answers.
+  Task 12 has no work.
 - **Gate once on the final tree:** the full matrix runs at Task 34 only; each task runs the gates its Step 4 names
   ("Gate recipes"), its mutants and every pin it moves, in its own commit.
 - **L0 edits from this layer:** Tasks 9 and 18 extend the L0 crate's generators (`keys --solidity`, `entries`). They
@@ -1268,10 +1260,9 @@ written. The spec commit is on this branch as `17ab3d405`, a cherry-pick of `137
 2. **ZAP-80 against ZAP-2.** ZAP-80 still says that on a chain without EIP-2537 "the pool property is refused at
    creation (`VerifierUnsupportedOnThisChain`)"; ZAP-2 as changed by ARCH-POS-38 refuses only `CUSTOM` and resolves
    `DEFAULT` to off. The plan follows ZAP-2 (the later ruling); ZAP-80's sentence needs the edit.
-3. **`depositProofSystem = 1` on a release without circuit 19.** L0 Task 16 leaves LegoGroth16 to the owner and ZAP-9
-   calls its serializer pending, yet ZAP-2 accepts the value. The spec names no error for a `CUSTOM` config that
-   chooses an option the release's verifier set does not carry (`PoolConfigInvalid(7)`,
-   `VerifierUnsupportedOnThisChain` or `PoolKeyDigest(19)`), and ZAP-9 counts 20 keys where 19 are built.
+3. **The LegoGroth16 deposit option on a release that does not build it.** L0 Task 16 left LegoGroth16 to the owner
+   and ZAP-9 called its serializer pending, yet ZAP-2 accepted the option, with no error named for a `CUSTOM` config
+   that chooses it.
 4. **ZAP-9, the key interface.** The spec fixes that the token recomputes `sha256` over "the key words the library
    serves" and that the libraries are linked, but not which contract they are linked into nor the call that serves
    the words. Controller call 2 is the plan's reading.
@@ -1303,13 +1294,13 @@ written. The spec commit is on this branch as `17ab3d405`, a cherry-pick of `137
 |---|---|---|---|---|
 | 1 | (c) | Ruled (owner 2026-12-06): `MAX_DEPS` 4 → 5; the pool verifier set is `deps[ENV_ZETHER_POOL]`, index 4; only a Zether release with the pool carries the fifth dependency. Controller call 3 stands; Task 13's Step 3 builds it | [CTR-TOK-29](../../contracts/token-wrappers.md#CTR-TOK-29) Change of 2026-12-06; [ZAP-9](../specs/2026-11-30-zether-anonymity-contract.md#ZAP-9) | 13 |
 | 2 | (c) | ZAP-2 stands: `CUSTOM` reverts `VerifierUnsupportedOnThisChain`, `DEFAULT` resolves to off. ZAP-80's sentence is corrected; a chain without EIP-2537 is not a deployment target | [ARCH-POS-38](../../decisions.md#ARCH-POS-38); [NET-EVM-06](../../networks/evm.md#NET-EVM-06) Changes of 2026-11-30 and 2026-12-05; [ZAP-80](../specs/2026-11-30-zether-anonymity.md#ZAP-80) | 11, 14 |
-| 3 | (a) | `PoolConfigInvalid(7)` for `depositProofSystem = 1` on a release whose pool verifier set has no key for circuit 19 (its digest is zero), read from the release, never from the chain; such a release has 19 keys. Whether LegoGroth16 is built stays the owner's answer to L0 Task 16 (prerequisite 5) | [ZAP-2](../specs/2026-11-30-zether-anonymity-contract.md#ZAP-2), [ZAP-9](../specs/2026-11-30-zether-anonymity-contract.md#ZAP-9) | 9, 12, 14 |
+| 3 | (c) | Superseded by the owner's ruling of 2026-12-06 (the earlier clarification, a creation refusal of the option, is withdrawn): CP-PLONK (circuit 18) is the only deposit proof system; LegoGroth16 and the field `depositProofSystem` are dropped, so there is no option to refuse. ZAP-9 counts 19 keys (16 withdraw, 2 ragequit, 1 deposit), `POOL_KEY_DIGESTS` covers 0–18, and the pool config has six fields. L0 Task 16 is closed (prerequisite 5); Task 12 has no work | [ARCH-POS-31](../../decisions.md#ARCH-POS-31) Change of 2026-12-06 (owner); [ZAP-2](../specs/2026-11-30-zether-anonymity-contract.md#ZAP-2), [ZAP-9](../specs/2026-11-30-zether-anonymity-contract.md#ZAP-9) | 9, 14 |
 | 4 | (a) | Controller call 2 stands: the key libraries are linked into the pool verifier set, which serves each circuit's digest preimage bytes and `POOL_KEY_DIGESTS` by declared views; the names and signatures are the build's, pinned by its ABI test | [ZAP-9](../specs/2026-11-30-zether-anonymity-contract.md#ZAP-9) | 9, 14 |
 | 5 | (c) | The PQZ pool's contract layer builds all three: both pool fields of `ConfidentialConfig` (its Task 3), the router release with both exclusion ops (its Task 2), and the payment KEM record (its Task 25). They are its Part S, on branch `pool-shared`, with their own gate and merge ahead of the PQZ L0 / L1 chain; that merge is Prerequisite 3 here (review X-1). This plan builds none of them: Task 13 is the env cap, Task 25 pins this layer's token against the merged router, Tasks 28–30 are one check that the registry release is in `dev` | [ARCH-POS-31](../../decisions.md#ARCH-POS-31) Change of 2026-12-05 | 13, 25, 28–30 |
 | 6 | (c) | Ruled on the sketch's numbers (owner 2026-12-06): answer 11. The stop that remains is the PQZ L2 plan's Task 25, which builds ZAP-54 (answer 5); Task 1 here no longer measures the registry | [ARCH-POS-31](../../decisions.md#ARCH-POS-31) Change of 2026-12-06 (owner); [ZAP-54](../specs/2026-11-30-zether-anonymity-contract.md#ZAP-54), unchanged | 1, 28 |
 | 7 | (a) | `n > 100` reverts `PageTooLarge(uint256 n)`, the factory's error; no clamp; a `from` at or past the end answers an empty page | [ZAP-66](../specs/2026-11-30-zether-anonymity-contract.md#ZAP-66) | 26 |
 | 8 | (a) | As Task 18 places them: directly before (6), after (5); a stale counter whose label is taken answers `LabelTaken` | [ZAP-15](../specs/2026-11-30-zether-anonymity-contract.md#ZAP-15) | 18 |
-| 9 | (a) | Confirmed: the list's order is the checks' order; the numbers are the fields' positions (1 `mode` … 7 `depositProofSystem`), `CHAIN_DERIVED` with `LINEAGE` stays 3 | [ZAP-2](../specs/2026-11-30-zether-anonymity-contract.md#ZAP-2) | 14 |
+| 9 | (a) | Confirmed: the list's order is the checks' order; the numbers are the fields' positions (1 `mode` … 6 `aspUA`), `CHAIN_DERIVED` with `LINEAGE` stays 3 | [ZAP-2](../specs/2026-11-30-zether-anonymity-contract.md#ZAP-2) | 14 |
 | 10 | (c) | Confirmed: an EVM chain without EIP-2537 is not a deployment target, and ARCH-POS-18 is met by the requirement, so no per-chain confirmation is asked | [NET-EVM-06](../../networks/evm.md#NET-EVM-06) Changes of 2026-11-30 and 2026-12-05 | 11 |
 | 11 | (c) | Ruled (owner 2026-12-06, after the sketch on branch `registry-size-sketch`): a fourth registry library is allowed (a Change to the trio ruling); the registry code is rearranged and optimised so that `UARegistry` and its libraries fit their current lines, no line raised; `paymentKems` stays at registration, the full set, no field dropped. The views are not merged (a spec change ZAP-54 does not allow). Built by the PQZ plan's Task 25 | `decisions.md`, the Change of 2026-12-06 under the registry-trio ruling (CTR-TOK-24's entry); [ARCH-POS-31](../../decisions.md#ARCH-POS-31) | 28–30 (the check) |
 
@@ -1328,7 +1319,7 @@ Also written with these answers, one rule with the PQZ design: every `ConfigFiel
 | ZAP-6 | 5 | |
 | ZAP-7 | 3, 4 | |
 | ZAP-8 | 19, 20, 22, 26 | records per kind; the spend log's pages |
-| ZAP-9 | 6, 9, 13, 14, 31; 12 | the slot is Task 13; circuit 19 waits for the owner, its refusal is Task 14's |
+| ZAP-9 | 6, 9, 13, 14, 31 | 19 keys (circuits 0–18); the slot is Task 13 |
 | ZAP-10 | 17, 18 | |
 | ZAP-11 | 15 | |
 | ZAP-12 | 4, 17, 23, 24, 26 | |
