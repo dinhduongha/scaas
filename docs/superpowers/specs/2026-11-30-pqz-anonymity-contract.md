@@ -879,8 +879,8 @@ anonymous spend, and a bound `relayer` is `msg.sender`.
 | `poolExclude` | a direct call by a native holder of bit 5; else the router's `mtxPqzPoolExclude` (CTR-GOV-34) | no | `BIT(5)`, error `MissingRole(uint8,bytes32)` as `freeze` | the router's `gov_router` row |
 
 **Which round moves the node's rows** (clarification 2026-12-06, from the L2 plan). The node's allow-lists equal
-`selector_audit.json` in both directions (AGENTS.md "Node"; the tests of the node's `guard.rs` read the file). So the
-commit that moves `selector_audit.json` or `typed_ops.json` adds the node rows those tests read: the `typed.rs`
+`selector_audit/` in both directions (AGENTS.md "Node"; the tests of the node's `guard.rs` read its files). So the
+commit that moves `selector_audit/` or `typed_ops.json` adds the node rows those tests read: the `typed.rs`
 `TYPED` / `PLAIN` row and its `guard.rs` rule, as [CTR-GOV-34](../../decisions.md#CTR-GOV-34) puts the two
 `gov_router` rows in the router's release. "The node's round" in the table keeps the rest: the job kinds, the
 relayer's checks and the reads of NODE-JOB-30 (PQP-94).

@@ -23,6 +23,7 @@ import {PqzWrappedLib} from "../../src/pqz/PqzWrappedLib.sol";
 import {UARegistryCoreLib} from "../../src/ua/UARegistryCoreLib.sol";
 import {UARegistryAuxLib} from "../../src/ua/UARegistryAuxLib.sol";
 import {UARegistryRegLib} from "../../src/ua/UARegistryRegLib.sol";
+import {UARegistryPayLib} from "../../src/ua/UARegistryPayLib.sol";
 import {RegulatedLib} from "../../src/regulated/RegulatedLib.sol";
 import {ComplianceRegistry} from "../../src/regulated/ComplianceRegistry.sol";
 import {deployKindModules, deployDexModules, kindModuleNames, kindImplArgs} from "../../script/KindModules.sol";
@@ -122,12 +123,14 @@ function closureLibs(IOpenFactory.TokenKind kind) view returns (address[] memory
 }
 
 /// @notice The link closure of `UARegistry` (typed-signing R2; T66b 3.1b: two libraries by domain; owner 2026-11-19: three,
-///         `UARegistryRegLib` split from the core; in the order of its `linkReferences`, by source path, each library's own
+///         `UARegistryRegLib` split from the core; owner 2026-12-06, plan 2026-12-05-pqz-anonymity-l2 Task 25-0: four,
+///         + `UARegistryPayLib`; in the order of its `linkReferences`, by source path, each library's own
 ///         first). No release env pins it: the registry has no factory, its init code embeds the
 ///         addresses. Checked against `linkReferences` by `LinkClosure.t.sol`.
 function registryClosureLibs() pure returns (address[] memory l) {
-    l = new address[](3);
-    (l[0], l[1], l[2]) = (address(UARegistryAuxLib), address(UARegistryCoreLib), address(UARegistryRegLib));
+    l = new address[](4);
+    (l[0], l[1], l[2], l[3]) =
+    (address(UARegistryAuxLib), address(UARegistryCoreLib), address(UARegistryRegLib), address(UARegistryPayLib));
 }
 
 /// @notice `e` with `kind`'s link closure pinned (libraries and their code hashes).

@@ -429,7 +429,7 @@ contract UARegistryCoreLibMsigTest is UARegistryBase {
         bytes memory ds = _msigKey(2, m);
         bytes32 mu = UARegistry(at).registerMsig(UACall.structure(ds), _none(), new IUARegistry.MemberSig[](0), "");
         uint256 used = vm.lastCallGas().gasTotalUsed;
-        emit log_string(string.concat("GAS|registerMsig regular|168197|", vm.toString(used)));
+        emit log_string(string.concat("GAS|registerMsig regular|170607|", vm.toString(used)));
         // pqz-three-keys step 3 (K3-3): 143,284 -> 143,464 (+180, the registry face dispatches eleven more selectors)
         // CTR-UA-44 (TODO 3ze): 143,464 -> 145,524 (+2,060: the bound walks the enabled slots, `_signs` per slot, packed arrays)
         // bls-multi (owner 2026-11-19, the registry library split): 145,524 -> 153,387 (+7,863: the step-6 check by one nested
@@ -438,7 +438,9 @@ contract UARegistryCoreLibMsigTest is UARegistryBase {
         // Task 15, the test stopped at the first row before)
         // CTR-UA-74 (owner 2026-11-25): 167,694 -> 168,197 (+503: the version tag's check on the step-6 path, `UAStore.verOk`, and the
         // libraries' moved dispatch)
-        assertLe(used, 168197 + SLACK, "registerMsig");
+        // Task 25c (ZAP-54): 168,197 -> 170,607 (+2,410: the six registration selectors carry `paymentKems`, the face's calldata
+        // checks of the deeper `UAAttrs` and RegLib's `_entries` over the empty list)
+        assertLe(used, 170607 + SLACK, "registerMsig");
         UARegistry(at).acceptMembership(mu, _acceptEoaSig(ds, ALICE));
         UARegistry(at).acceptMembership(mu, _acceptKeySig(ds, 0x0101, _key(0x0101)));
         bytes32 md = _memberDigest(mu, UAKinds.PURPOSE_METATX, DIGEST);

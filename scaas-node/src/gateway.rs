@@ -1685,7 +1685,8 @@ mod tests {
         let until = (now() + 300).to_string();
         let z = format!("{:#x}", B256::ZERO);
         let zero = format!("{:#x}", Address::ZERO);
-        let none = json!({"pqzKey": "0x", "pqzPopHash": z, "kem": {"scheme": 0, "mlkemEk": "0x", "x25519": z}, "kemPkHash": z});
+        let none = json!({"pqzKey": "0x", "pqzPopHash": z, "kem": {"scheme": 0, "mlkemEk": "0x", "x25519": z}, "kemPkHash": z,
+            "paymentKems": []});
         let deploy = json!({"entry": "deploy", "token": format!("{FACTORY:#x}"), "validUntil": until, "args": {
             "firstKey": {"kind": 0, "x": z, "y": z, "rpIdHash": z, "originHash": z}, "guardian": zero}});
         let register = json!({"entry": "register", "token": format!("{REGISTRY:#x}"), "validUntil": until, "args": {

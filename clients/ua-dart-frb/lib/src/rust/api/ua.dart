@@ -338,8 +338,10 @@ String replayedMemberSig({
   stored: stored,
 );
 
-/// POP_V2, KEM, PQZ_KEY: the only purposes where a code-less native `msig` member signs the record's typed digest itself
-/// (`eth_signTypedData_v4`, TS-D4); every other purpose stays UAAuth.
+/// POP_V2, KEM, PQZ_KEY, MEMBERSHIP. Under these, and under the portable record purposes this predicate does not list
+/// (ua-rs `portable_record_purposes`: pqz-scoped-key and payment-kem, ZAP-54's payment KEM record and payment request) and
+/// under msig-update, a code-less native `msig` member signs the record's typed digest itself (`eth_signTypedData_v4`,
+/// TS-D4); every other purpose stays UAAuth. `false` alone does not mean UAAuth.
 bool isPortablePurpose({required U8Array32 tag}) =>
     ScaasUa.instance.api.crateApiUaIsPortablePurpose(tag: tag);
 

@@ -373,6 +373,14 @@ pub async fn consumed(chain: &Chain, w: &Work) -> anyhow::Result<bool> {
     chain.nonce_spent(m).await
 }
 
+/// The registry's `setPaymentKemKey` or `setPaymentRequest` calldata (the round 3 class rule's rows).
+fn is_payment_row(data: &[u8]) -> bool {
+    use crate::abi::IUARegistry::{setPaymentKemKeyCall, setPaymentRequestCall};
+    data.get(..4).is_some_and(|s| {
+        s == setPaymentKemKeyCall::SELECTOR || s == setPaymentRequestCall::SELECTOR
+    })
+}
+
 /// [`Verdict`] of a simulation (or the guard's build step) that refused `w` with `reason` (a `decode_revert` string or a named
 /// refusal): a liquidity order already pulled, an invalidation in force or a used subject nonce are `consumed` (G6, MT-8, R80); a
 /// PQZ debit over the lane's cap on a `LOG` token, a starved capability check, a regulated refusal (spec §7), a wrap limit
@@ -380,6 +388,14 @@ pub async fn consumed(chain: &Chain, w: &Work) -> anyhow::Result<bool> {
 /// (group 3g) are back in the queue by name; the job's own subject off a list, and anything else, `dead`.
 pub async fn revert_verdict(chain: &Chain, w: &Work, reason: String) -> Verdict {
     use crate::abi::PqzRefusal;
+    // NODE-LANE-23, payment writes: the registry's refusal of its own `setPaymentKemKey` / `setPaymentRequest` is never the
+    // node's verdict (its cause can change; the node reads no count, version or slot): back in the queue under the decoded
+    // error until the job's deadline. Only for these two selectors: another job relaying one of their errors keeps the
+    // plain path below. Review R3-2: the registry's answer only, as `gas_capped` tags it; a refusal the node writes itself
+    // (a gas cap, a chain limit, a guard policy, an adapter's deadline) keeps its own verdict.
+    if is_payment_row(&w.data) && reason.starts_with(PAYMENT_WRITE_REFUSED) {
+        return Verdict::Requeue(reason);
+    }
     if reason.starts_with(LIQUIDITY_ORDER_CLOSED) {
         return Verdict::Consumed(Some(reason));
     }
@@ -666,6 +682,12 @@ pub fn pq_register(data: &[u8]) -> bool {
 /// never `dead`: anyone may send the parts (`cacheExpandedKey`), and for a `register` the lane sends them itself.
 pub const UA_KEY_NOT_CACHED: &str = "UA_KEY_NOT_CACHED";
 
+/// NODE-LANE-23, payment writes (review round 3 fix check R3-2): the registry's own refusal of a `setPaymentKemKey` /
+/// `setPaymentRequest` simulation, tagged where the contract answers (`gas_capped`'s `simulate`, both runners), so the
+/// class rule in [`revert_verdict`] takes that answer only; every refusal the node writes itself (the gas caps, the chain's
+/// limits, a guard policy, an adapter's deadline) keeps its own verdict. The job waits under `PAYMENT_WRITE_REFUSED: <error>`.
+pub const PAYMENT_WRITE_REFUSED: &str = "PAYMENT_WRITE_REFUSED";
+
 /// Review Focus 5 (CTR-UA-68, N13): a registry check starved of gas (`UAVerifyGas`): back in the queue, never `dead`, while a
 /// resend with a fresh estimate may land.
 pub const UA_VERIFY_GAS: &str = "UA_VERIFY_GAS";
@@ -707,6 +729,9 @@ pub fn line_target(data: &[u8]) -> Option<LineTarget> {
         registerWebAuthnCall::SELECTOR => Kind(0x0100),
         registerBlsMultiCall::SELECTOR => Kind(0x0121),
         setKemKeyCall::SELECTOR => Holder(setKemKeyCall::abi_decode(data).ok()?.ua),
+        // ZAP-54: the record space of the generation holding `ua` (a UA held by an older one has none there: the contract decides)
+        setPaymentKemKeyCall::SELECTOR => Holder(setPaymentKemKeyCall::abi_decode(data).ok()?.ua),
+        setPaymentRequestCall::SELECTOR => Holder(setPaymentRequestCall::abi_decode(data).ok()?.ua),
         acceptMembershipCall::SELECTOR => Holder(acceptMembershipCall::abi_decode(data).ok()?.ua),
         updateMsigCall::SELECTOR => Holder(updateMsigCall::abi_decode(data).ok()?.ua),
         setPqzKeyCall::SELECTOR => PqzHome(setPqzKeyCall::abi_decode(data).ok()?.ua),
@@ -742,23 +767,57 @@ pub fn mldsa_register(data: &[u8]) -> Option<(u16, Bytes)> {
 pub const UA_REGISTER_POP_REFUSED: &str = "UA_REGISTER_POP_REFUSED";
 
 /// `ua_portable::check_registration` on a `register` calldata (a single key, no `msig` members): what the registry checks at step 6 once
-/// the key's cache is complete. An extra check; the contract stays the guard.
-pub fn register_pop(data: &[u8]) -> Result<(), String> {
+/// the key's cache is complete; then each `attrs.paymentKems` entry, outside the PoP (ZAP-54), as its `_entries` checks it: the
+/// family listed in `families` (the target's `paymentKemFamilies()`), one per family, the key, `sig` with `keyData` and `members`
+/// empty, the signature by the registering key over its `UAPaymentKemRecord` (review Codex F-1). Extra checks; the contract stays
+/// the guard.
+pub fn register_pop(data: &[u8], families: alloy::primitives::U256) -> Result<(), String> {
     use alloy::sol_types::SolCall;
+    use scaas_ua::ua_portable as up;
     let c = crate::abi::IUARegistry::registerCall::abi_decode(data)
         .map_err(|e| format!("register calldata: {e}"))?;
-    let a = scaas_ua::ua_portable::UAAttrs {
+    let a = up::UAAttrs {
         pqz_key: c.attrs.pqzKey.to_vec(),
         pqz_pop_hash: c.attrs.pqzPopHash.0,
-        kem: scaas_ua::ua_portable::KemKey {
+        kem: up::KemKey {
             scheme: c.attrs.kem.scheme,
             mlkem_ek: c.attrs.kem.mlkemEk.to_vec(),
             x25519: c.attrs.kem.x25519.0,
         },
         kem_pk_hash: c.attrs.kemPkHash.0,
+        // ZAP-54: the payment KEM entries are outside the PoP: checked below, each by its own signature
+        ..Default::default()
     };
-    scaas_ua::ua_portable::check_registration(c.kind, &c.keyData, &a, &c.pop, &c.pqzPop, &|_| None)
-        .map_err(|e| e.code().to_string())
+    up::check_registration(c.kind, &c.keyData, &a, &c.pop, &c.pqzPop, &|_| None)
+        .map_err(|e| e.code().to_string())?;
+    let ua = scaas_ua::derive_ua(c.kind, &c.keyData, false).map_err(|e| e.code().to_string())?;
+    let mut seen = alloy::primitives::U256::ZERO;
+    for e in &c.attrs.paymentKems {
+        let bit = alloy::primitives::U256::from(1) << e.family;
+        if families & bit == alloy::primitives::U256::ZERO
+            || seen & bit != alloy::primitives::U256::ZERO
+        {
+            return Err(format!("PaymentKemFamily({})", e.family));
+        }
+        seen |= bit;
+        if !e.sig.keyData.is_empty() || !e.sig.members.is_empty() {
+            return Err("UAUnauthorized".into());
+        }
+        let k = &e.kem;
+        let kem_pk = [&[k.scheme][..], &k.mlkemEk, &k.x25519.0].concat();
+        up::check_payment_kem_record(
+            c.kind,
+            &c.keyData,
+            &ua,
+            e.family,
+            e.version,
+            &kem_pk,
+            &e.sig.signature,
+            &|_| None,
+        )
+        .map_err(|e| e.code().to_string())?;
+    }
+    Ok(())
 }
 
 /// The node's own cache part job (NODE-JOB-29): the named op `cacheExpandedKey {kind, pk, part}` on `registry`, built by the same
@@ -2371,6 +2430,16 @@ pub async fn gas_capped(
         Err(SimError::Revert(r)) if split && r.contains("exceeds allowance") => {
             return Err(refuse(r))
         }
+        // the registry's answer on a payment write, not the RPC's out-of-gas text `scaas-rpc` writes for a call over 2^24 or
+        // the RPC's gas cap (a refusal of the node's, `dead`); review R3b-1: nor `UAKeyNotCached`, which waits under its own
+        // name (`UA_KEY_NOT_CACHED`, NODE-JOB-29) as on every job
+        Err(SimError::Revert(r))
+            if is_payment_row(&w.data)
+                && !r.starts_with("over the 2^24 regular gas")
+                && !r.starts_with("UAKeyNotCached") =>
+        {
+            return Err(SimError::Revert(format!("{PAYMENT_WRITE_REFUSED}: {r}")))
+        }
         r => r?,
     };
     if split && est > total_cap(max, block) {
@@ -2658,6 +2727,14 @@ pub(crate) mod tests {
             U::registerBlsMultiCall::SELECTOR
         );
         assert_eq!(sel("setKemKey", "registry"), U::setKemKeyCall::SELECTOR);
+        assert_eq!(
+            sel("setPaymentKemKey", "registry"),
+            U::setPaymentKemKeyCall::SELECTOR
+        );
+        assert_eq!(
+            sel("setPaymentRequest", "registry"),
+            U::setPaymentRequestCall::SELECTOR
+        );
         assert_eq!(sel("storePqzPop", "registry"), U::storePqzPopCall::SELECTOR);
         assert_eq!(sel("setPqzKey", "registry"), U::setPqzKeyCall::SELECTOR);
         assert_eq!(
@@ -2999,10 +3076,11 @@ pub(crate) mod tests {
         // the three-key model (CTR-PQZ-41): -> (133, 3, 133), `PqzRollOver` (`mtxRollOverSigned` on the PQZ token)
         // round 3zc (CTR-GOV-30): -> (135, 3, 135), the router's `UASetMaxSupply`, `UASetMaxWrapSupply`
         // set-auditor (CTR-GOV-31): -> (137, 3, 137), the router's `UASetAuditorKey`, `UASetAuditorUA`
-        // CTR-GOV-33 Change: -> (138, 3, 138), the router's `UACancelNonceFor`
+        // CTR-GOV-33 Change: -> (138, 3, 138), the router's `UACancelNonceFor`; CTR-GOV-34: -> (140, 3, 140), the router's two
+        // pool exclusions
         assert_eq!(
             (sent, relayed, refused),
-            (138, 3, 138),
+            (140, 3, 140),
             "the walk reached every row with an entry; the relay fees: submit.rs"
         );
         // plan T32: 87 -> 95, the router's eight regulated controls; pay-meta-tax T42: -> 99, mtxPay, mtxPayWithTax, the two tax ops
@@ -3019,11 +3097,12 @@ pub(crate) mod tests {
         // `mtxSetAuditorKey`, `mtxSetAuditorUA`; bls-multi Task 10: -> 148, the registry's `registerBlsMulti`
         // PqVault plan V8 (CTR-PQV-11): -> 156, `PqVault`'s eight plain rows; chains-arweave T9: -> 157, `PqChatStore`'s
         // `storeMessage` (contract kind `pqchatstore`); PqChat TreeKEM T4 (CTR-CHAT-27): 157 -> 163, `PqChat`'s six tree writes
-        // CTR-GOV-33 Change: 163 -> 164, the router's `UACancelNonceFor`
+        // CTR-GOV-33 Change: 163 -> 164, the router's `UACancelNonceFor`; CTR-GOV-34: -> 166, the router's two pool exclusions;
+        // ZAP-54 (Task 25a): 166 -> 167, the registry's `setPaymentKemKey`; Task 25b: 167 -> 168, `setPaymentRequest`
         assert_eq!(
             typed::rows().iter().filter(|r| !r.entry.is_empty()).count(),
-            164,
-            "table rows: 112 typed with an entry, 52 plain"
+            168,
+            "table rows: 114 typed with an entry, 54 plain"
         );
         // selectors with no row: refused on every kind, on a target that would otherwise pass
         let target = Address::repeat_byte(0x31);
@@ -4150,8 +4229,9 @@ pub(crate) mod tests {
         // round 3s (CTR-GOV-24): -> 50, `mtxSetAllowed`, `mtxSetDenied`, `mtxEnableFeature`; round 3t: -> 51, `mtxSetVerifierFee`
         // owner 2026-11-12: -> 53, `mtxCreateToken`, `mtxCreateDex`; -> 54, `mtxCreateInstance`; round 3zc (CTR-GOV-30): -> 56,
         // `mtxSetMaxSupply`, `mtxSetMaxWrapSupply` (the 25 ops of the Change of CTR-GOV-28 moved selector in place); set-auditor
-        // (CTR-GOV-31): -> 58, `mtxSetAuditorKey`, `mtxSetAuditorUA`; CTR-GOV-33 Change: -> 59, `mtxCancelNonceFor`
-        assert_eq!(router.len(), 59, "19 ops, the eight regulated controls (plan T32), the ordered cancel and the keyed one, the two tax ops (pay-meta-tax T39), the three verifier ops (3f), bit 24's op (3h), the two wrap-limit ops (3l), the eleven admin ops (3r), the three creations (a token, a DEX, an instance), bit 32's two ops; the four release approvals (3r) in NOT_ROWS");
+        // (CTR-GOV-31): -> 58, `mtxSetAuditorKey`, `mtxSetAuditorUA`; CTR-GOV-33 Change: -> 59, `mtxCancelNonceFor`; CTR-GOV-34:
+        // -> 61, `mtxPqzPoolExclude`, `mtxZetherPoolExclude`
+        assert_eq!(router.len(), 61, "19 ops, the eight regulated controls (plan T32), the ordered cancel and the keyed one, the two tax ops (pay-meta-tax T39), the three verifier ops (3f), bit 24's op (3h), the two wrap-limit ops (3l), the eleven admin ops (3r), the three creations (a token, a DEX, an instance), bit 32's two ops, the two pool exclusions (CTR-GOV-34); the four release approvals (3r) in NOT_ROWS");
         let ours: HashSet<[u8; 4]> = typed::rows()
             .iter()
             .filter(|r| !r.entry.is_empty() && r.contracts.contains(&"gov_router"))
@@ -4634,6 +4714,103 @@ address),uint8,uint256,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes32,
         }
     }
 
+    /// CTR-GOV-34: the router's two pool exclusions are rows of `gov_router` only, their selectors `SIGNED` entries of the
+    /// router in `selector_audit/`, their type strings `typed_ops.json`'s; no token row (`poolExclude` is a governance
+    /// direct entry of the tokens).
+    #[test]
+    fn router_pool_exclude_rows() {
+        let env = format!("{ENV_UA},");
+        let want = [
+            ("UAPqzPoolExclude", "mtxPqzPoolExclude",
+                "UAPqzPoolExclude(bytes32 from,address target,uint64 depositNo,bytes32 ref,PqzPoolDigest[] path,bytes32 chainUid,uint256 batch,uint256 nonce,uint256 validUntil,uint32 mode,address relayer,uint256 fee,address feeRecipient)PqzPoolDigest(uint256 w0,uint256 w1)",
+                format!("mtxPqzPoolExclude{env}address,uint64,bytes32,(uint256,uint256)[],bytes32,{UASIG_ABI})")),
+            ("UAZetherPoolExclude", "mtxZetherPoolExclude",
+                "UAZetherPoolExclude(bytes32 from,address target,bytes32 label,bytes32 ref,bytes32[32] siblings,bytes32 chainUid,uint256 batch,uint256 nonce,uint256 validUntil,uint32 mode,address relayer,uint256 fee,address feeRecipient)",
+                format!("mtxZetherPoolExclude{env}address,bytes32,bytes32,bytes32[32],bytes32,{UASIG_ABI})")),
+        ];
+        let audit = crate::guard::selector_audit();
+        let signed: HashSet<&str> = audit["GovernanceRouter"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|r| r["class"] == "SIGNED")
+            .map(|r| r["sig"].as_str().unwrap())
+            .collect();
+        let v = typed::testkit::vectors();
+        for (name, entry, ty, sig) in &want {
+            let r = typed::testkit::row_of(name, "gov_router");
+            assert_eq!(
+                (r.entry, r.type_string().as_str(), r.contracts),
+                (*entry, *ty, &["gov_router"][..]),
+                "{name}"
+            );
+            assert_eq!(
+                alloy::primitives::keccak256(sig.as_bytes())[..4],
+                r.selector[..],
+                "{name}"
+            );
+            assert_eq!(
+                row(r.sent, "gov_router").map(|x| x.name),
+                Some(*name),
+                "{name}: allowed on a router"
+            );
+            for k in [
+                "token", "zether", "pqz", "wallet", "account", "dex", "registry", "factory",
+            ] {
+                assert!(row(r.sent, k).is_none(), "{name} is a {k} row");
+            }
+            assert!(
+                signed.contains(sig.as_str()),
+                "{name}: {sig} is no SIGNED entry of the router"
+            );
+            assert_eq!(
+                v["ops"][*name]["typeString"].as_str(),
+                Some(*ty),
+                "{name}: typed_ops.json's row"
+            );
+        }
+    }
+
+    /// The vector row of `name` as a job, with `args.<list>` cut or grown to `n` members (each a copy of the first), parsed.
+    fn pool_exclude_with(name: &str, list: &str, n: usize) -> anyhow::Result<typed::Op> {
+        let v = typed::testkit::vectors();
+        let mut op = typed::testkit::op_of(name, "gov_router", &v).unwrap();
+        let a = op["args"][list].as_array().unwrap().clone();
+        op["args"][list] =
+            serde_json::Value::Array((0..n).map(|i| a[i.min(a.len() - 1)].clone()).collect());
+        typed::Op::parse(&op, None)
+    }
+
+    /// CTR-GOV-34: a job's `path` is empty (`poolAssocStep() = 2`) or the tree's 32 digests; 31 and 33 are refused at the
+    /// length, before any member is read. The row's own 32 is the control.
+    #[test]
+    fn pool_exclude_path_is_empty_or_32() {
+        for n in [0, 32] {
+            pool_exclude_with("UAPqzPoolExclude", "path", n)
+                .unwrap_or_else(|e| panic!("{n}: {e:#}"));
+        }
+        for n in [1, 31, 33] {
+            let e = format!(
+                "{:#}",
+                pool_exclude_with("UAPqzPoolExclude", "path", n).unwrap_err()
+            );
+            assert_eq!(e, "BAD_PAYLOAD: args.path: empty or 32 digests", "{n}");
+        }
+    }
+
+    /// CTR-GOV-34: a job's `siblings` holds exactly 32 words; 0, 31 and 33 are refused at the length.
+    #[test]
+    fn pool_exclude_siblings_are_32() {
+        pool_exclude_with("UAZetherPoolExclude", "siblings", 32).unwrap();
+        for n in [0, 31, 33] {
+            let e = format!(
+                "{:#}",
+                pool_exclude_with("UAZetherPoolExclude", "siblings", n).unwrap_err()
+            );
+            assert_eq!(e, "BAD_PAYLOAD: args.siblings: not 32 items", "{n}");
+        }
+    }
+
     /// Group 3l (wrap limits spec 2026-11-10 §9): the router's two ops on the hybrids are rows of `gov_router` only, over the
     /// `UA*` structs the spec names (the leg array's referenced types in EIP-712 order), their selectors the forge artifact's and
     /// `SIGNED` entries of the router in `selector_audit/`, their vectors in `typed_ops.json`; no token row moves (the
@@ -4911,8 +5088,10 @@ address),uint8,uint256,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes32,
     // set-auditor (CTR-GOV-31): -> 309, the router's `mtxSetAuditorKey`, `mtxSetAuditorUA`; GOVERNED 309 -> 317, `setAuditorKey`
     // BIT(32) on the Zether kinds 2, 3, 10, 11 and `setAuditorUA` BIT(32) on the PQZ kinds 4, 5, 12, 13
     // bls-multi Task 10: -> 310, the registry's `registerBlsMulti` (SIGNED); CTR-GOV-33 Change: -> 311, the router's
-    // `mtxCancelNonceFor` (SIGNED)
-    const ROWED: usize = 311;
+    // `mtxCancelNonceFor` (SIGNED); CTR-GOV-34: -> 313, the router's `mtxPqzPoolExclude`, `mtxZetherPoolExclude` (SIGNED);
+    // ZAP-54 (plan 2026-12-05-pqz-anonymity-l2 Task 25a): 313 -> 314, the registry's `setPaymentKemKey` (SIGNED);
+    // Task 25b: 314 -> 315, the registry's `setPaymentRequest` (SIGNED)
+    const ROWED: usize = 315;
     // ua-mtx-merge T76: EXEMPT 178 -> 181, the router's three creations (NOT_ROWS)
     const EXEMPT: usize = 206;
     const GOVERNED: usize = 317;
@@ -6802,6 +6981,7 @@ address),uint8,uint256,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes32,
             pqzPopHash: B256::ZERO,
             kem: kem(),
             kemPkHash: B256::ZERO,
+            paymentKems: vec![],
         };
         let register = R::registerCall {
             kind: 0x0131,
@@ -6866,6 +7046,7 @@ address),uint8,uint256,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes32,
             pqzPopHash: B256::ZERO,
             kem: kem(),
             kemPkHash: B256::ZERO,
+            paymentKems: vec![],
         };
         let msig = R::registerMsigCall {
             structure: R::MsigStructure {
@@ -7065,7 +7246,8 @@ address),uint8,uint256,(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]),(bytes32,
             .iter()
             .filter(|r| !r.entry.is_empty() && r.contracts == ["registry"])
             .collect();
-        assert_eq!(reg.len(), 14, "the registry rows");
+        // ZAP-54 (Task 25a): 14 -> 15, `setPaymentKemKey`; Task 25b: 15 -> 16, `setPaymentRequest`
+        assert_eq!(reg.len(), 16, "the registry rows");
         for r in reg {
             let data = [&r.sent[..], &[0u8; 4096][..]].concat();
             // `registerMsig` alone has none: `msig` is registrable in every generation (Task 21 review P2-5)

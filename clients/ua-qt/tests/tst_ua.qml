@@ -767,8 +767,8 @@ TestCase {
             compare(UaKinds.registrationArgs(JSON.stringify(Object.assign(regInput(mq), { kemPk: pp.kemRecords[0].kemPk }, commit))), "")
             compare(UaKinds.lastError, "UAKemHolder", JSON.stringify(commit))
         }
-        const typed = { 256: ["registerWebAuthn", 580], 272: ["registerMuSig2", 1124], 274: ["registerMuSig2", 1124],
-                        273: ["registerFrost", 2308], 275: ["registerFrost", 2308] }
+        const typed = { 256: ["registerWebAuthn", 644], 272: ["registerMuSig2", 1188], 274: ["registerMuSig2", 1188],
+                        273: ["registerFrost", 2372], 275: ["registerFrost", 2372] }
         const rows = k.valid.filter(v => typed[v.kind] !== undefined)
         compare(rows.length, 6)
         for (const v of rows) {  // no attributes, a 32-byte pop (cast 1.8.5)
@@ -779,9 +779,9 @@ TestCase {
         // the hash commit only over 261,909 B (PQZH n2560-kmax16384's sizes; ua-rs registration_hash_commit_when_over_limit)
         const x = { kind: 0x0131, keyData: "0x" + "5a".repeat(1952), pqzKey: "0x" + "5a".repeat(20480), pqzPop: "0x" + "5a".repeat(234238),
                     kemPk: "0x01" + "5a".repeat(1600), pop: "0x" + "5a".repeat(3309) }
-        compare(regArgs(Object.assign({}, x, { kemCommit: false })).calldataLength, 262116)
+        compare(regArgs(Object.assign({}, x, { kemCommit: false })).calldataLength, 262180)
         const auto = regArgs(x)
-        compare([auto.calldataLength, auto.kemFillCalldataLength, auto.kemFill.version], [260548, 2020, 0])
+        compare([auto.calldataLength, auto.kemFillCalldataLength, auto.kemFill.version], [260612, 2020, 0])
         for (const [bad, code] of [["not json", "UAArgument"], ['{"kind": 65536}', "UAArgument"],
                                    ['{"kind": 257, "keyData": "0xzz"}', "UAArgument"],
                                    ['{"kind": 288, "keyData": "0x00020000", "pop": "0x"}', "UAArgument"],

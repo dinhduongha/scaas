@@ -496,12 +496,12 @@ impl Home {
             "IUARegistry.registrationOf" => match self.signers.get(a["ua"].as_str()?) {
                 Some((kind, kd)) => {
                     json!({"kind": kind.to_string(), "keyData": kd, "attrs": {"pqzKey": "0x",
-                    "pqzPopHash": ZERO, "kem": {"scheme": "0", "mlkemEk": "0x", "x25519": ZERO}, "kemPkHash": ZERO},
+                    "pqzPopHash": ZERO, "kem": {"scheme": "0", "mlkemEk": "0x", "x25519": ZERO}, "kemPkHash": ZERO, "paymentKems": []},
                     "pop": "0x", "pqzPop": "0x"})
                 }
                 None => {
                     json!({"kind": "0", "keyData": "0x", "attrs": {"pqzKey": "0x", "pqzPopHash": ZERO,
-                    "kem": {"scheme": "0", "mlkemEk": "0x", "x25519": ZERO}, "kemPkHash": ZERO}, "pop": "0x", "pqzPop": "0x"})
+                    "kem": {"scheme": "0", "mlkemEk": "0x", "x25519": ZERO}, "kemPkHash": ZERO, "paymentKems": []}, "pop": "0x", "pqzPop": "0x"})
                 }
             },
             "IUARegistry.msigStateOf" => json!({"version": "0", "enabled": ALL, "accepted": ALL}),

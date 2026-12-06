@@ -520,8 +520,25 @@ abstract contract PqzKeysKit is Tokens, PqzArgs {
 
     /// A PQZ kind: `OFFCHAIN`, class 3 without the opening (the verifier `vA`, transferable).
     function _conf(bool own, bool open) internal view returns (IFactoryToken.ConfidentialConfig memory) {
-        return
-            IFactoryToken.ConfidentialConfig("", 10_000, uint256(1) << 40, 0, 0, 0, 0, 1, vA, false, 0, 0, 3, own, open);
+        return IFactoryToken.ConfidentialConfig({
+            auditorKey: "",
+            shieldScale: 10_000,
+            maxShielded: uint256(1) << 40,
+            confidentialFee: 0,
+            disclosureMode: 0,
+            auditorMode: 0,
+            minDecoyFee: 0,
+            pqzVerifyMode: 1,
+            pqzVerifierUA: vA,
+            pqzVerifierFixed: false,
+            proofStore: 0,
+            verifierFee: 0,
+            verifierFeeMax: 3,
+            pqzOwnKey: own,
+            pqzOpening: open,
+            pqzPool: IFactoryToken.PqzPoolConfig(0, 0, 0, 0, 0, bytes32(0), false, new uint64[](0), 0),
+            zetherPool: IFactoryToken.ZetherPoolConfig(0, new uint64[](0), 0, false, 0, bytes32(0), 0)
+        });
     }
 
     function _base(uint8 kind, string memory sym) internal view override returns (IFactoryToken.TokenConfig memory c) {
@@ -824,9 +841,25 @@ contract PqzKeysSetup is PqzKeysKit {
         (c.name, c.symbol, c.decimals, c.admin) = ("Onchain PQZ K", string.concat("oPK", vm.toString(n)), 6, _pad(a1));
         c.features = 1 << GovernanceBits.PAYABLE;
         if (n == 2 || n == 3 || n == 10 || n == 11) {
-            c.conf = IFactoryToken.ConfidentialConfig(
-                "", 1, 1 << 40, 0, 0, 0, 0, 0, bytes32(0), false, 0, 0, 0, false, false
-            );
+            c.conf = IFactoryToken.ConfidentialConfig({
+                auditorKey: "",
+                shieldScale: 1,
+                maxShielded: 1 << 40,
+                confidentialFee: 0,
+                disclosureMode: 0,
+                auditorMode: 0,
+                minDecoyFee: 0,
+                pqzVerifyMode: 0,
+                pqzVerifierUA: bytes32(0),
+                pqzVerifierFixed: false,
+                proofStore: 0,
+                verifierFee: 0,
+                verifierFeeMax: 0,
+                pqzOwnKey: false,
+                pqzOpening: false,
+                pqzPool: IFactoryToken.PqzPoolConfig(0, 0, 0, 0, 0, bytes32(0), false, new uint64[](0), 0),
+                zetherPool: IFactoryToken.ZetherPoolConfig(0, new uint64[](0), 0, false, 0, bytes32(0), 0)
+            });
         }
         if (_pqzKind(n)) c.conf = _conf(true, false);
         if (n % 2 == 1) {

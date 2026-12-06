@@ -319,6 +319,7 @@ interface IWrappedPqzRegulatedTokenAbi {
     error PayeeFeeExpired(uint256 validUntil, uint256 nowTs);
     error PayeeFeeShape();
     error PendingRange(uint256 p, uint256 floor, uint256 pendingCount);
+    error PoolConfigInvalid(uint8 field);
     error PqzVerdictMismatch(uint8 field);
     error PqzVerdictRejected();
     error PqzVerdictRequired();

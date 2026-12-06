@@ -5,6 +5,7 @@ import {MessageHashUtils} from "@openzeppelin/contracts/utils/cryptography/Messa
 import {
     IFactoryToken,
     requireRegOfKind,
+    requirePoolsUnbuilt,
     ENV_ZETHER_TRANSFER,
     ENV_ZETHER_BURN,
     ENV_ZETHER_INNER_PRODUCT,
@@ -303,6 +304,8 @@ library ZetherLib {
         ) {
             revert IFactoryToken.ConfigFieldForOtherKind(4);
         }
+        // PQP-1, ZAP-1: the PQZ design's pool field empty, the Zether design's own field off (no pool is built yet)
+        requirePoolsUnbuilt(c, false);
         // the release's verifier must run here (an absent precompile answers success with empty output; moved from the
         // factory's creation gate, plan 5g-Z2)
         (bool ok, bytes memory r) = address(v).staticcall(abi.encodeCall(v.isSupportedOnThisChain, ()));

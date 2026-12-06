@@ -35,6 +35,13 @@ contract CreateConfigKatTest is Test {
         (c.conf.pqzVerifyMode, c.conf.pqzVerifierUA, c.conf.pqzVerifierFixed) = (1, _w(0x99), true);
         (c.conf.proofStore, c.conf.verifierFee, c.conf.verifierFeeMax) = (1, 7, 9);
         (c.conf.pqzOwnKey, c.conf.pqzOpening) = (true, true); // the three-key model (CTR-PQZ-37)
+        // PQP-1, ZAP-1: both pool fields, every field non-zero and distinct, so a swapped or dropped field shows
+        uint64[] memory pd = new uint64[](2);
+        (pd[0], pd[1]) = (100, 1000);
+        c.conf.pqzPool = IFactoryToken.PqzPoolConfig(1, 2, 3, 1, 2, _w(0xa5), true, pd, 11);
+        uint64[] memory zd = new uint64[](2);
+        (zd[0], zd[1]) = (300, 3000);
+        c.conf.zetherPool = IFactoryToken.ZetherPoolConfig(2, zd, 2, true, 1, _w(0xb6), 1);
         (c.grantDelay, c.rescueTo, c.maxSupply) = (3600, _a(0x5e), 5000);
         c.maxWrapSupply = 4000; // round 3zc (CTR-GOV-30): after `maxSupply`
         c.reg = IFactoryToken.RegulatedParams(_a(0xc0), 3, 4, _w(0x7e), _w(0x7a));
@@ -135,6 +142,7 @@ contract CreateConfigKatTest is Test {
         assertEq(vm.parseJsonUint(j, string.concat(p, "conf.verifierFeeMax")), c.conf.verifierFeeMax);
         assertEq(vm.parseJsonBool(j, string.concat(p, "conf.pqzOwnKey")), c.conf.pqzOwnKey);
         assertEq(vm.parseJsonBool(j, string.concat(p, "conf.pqzOpening")), c.conf.pqzOpening);
+        _namedPools(j, string.concat(p, "conf."), c.conf);
         assertEq(vm.parseJsonUint(j, string.concat(p, "grantDelay")), c.grantDelay);
         assertEq(vm.parseJsonAddress(j, string.concat(p, "rescueTo")), c.rescueTo);
         assertEq(vm.parseJsonUint(j, string.concat(p, "maxSupply")), c.maxSupply);
@@ -144,6 +152,38 @@ contract CreateConfigKatTest is Test {
         assertEq(vm.parseJsonUint(j, string.concat(p, "reg.deniedFlags")), c.reg.deniedFlags);
         assertEq(vm.parseJsonBytes32(j, string.concat(p, "reg.termsHash")), c.reg.termsHash);
         assertEq(vm.parseJsonBytes32(j, string.concat(p, "reg.taxRecipient")), c.reg.taxRecipient);
+    }
+
+    /// PQP-1, ZAP-1: `conf.pqzPool` and `conf.zetherPool`, each field by its name; no other key in either object.
+    function _namedPools(string memory j, string memory p, IFactoryToken.ConfidentialConfig memory c) internal view {
+        string memory q = string.concat(p, "pqzPool.");
+        assertEq(vm.parseJsonUint(j, string.concat(q, "mode")), c.pqzPool.mode);
+        assertEq(vm.parseJsonUint(j, string.concat(q, "hashMatrix")), c.pqzPool.hashMatrix);
+        assertEq(vm.parseJsonUint(j, string.concat(q, "hashKind")), c.pqzPool.hashKind);
+        assertEq(vm.parseJsonUint(j, string.concat(q, "ragequitMode")), c.pqzPool.ragequitMode);
+        assertEq(vm.parseJsonUint(j, string.concat(q, "associationMode")), c.pqzPool.associationMode);
+        assertEq(vm.parseJsonBytes32(j, string.concat(q, "aspUA")), c.pqzPool.aspUA);
+        assertEq(vm.parseJsonBool(j, string.concat(q, "auditorLink")), c.pqzPool.auditorLink);
+        _denoms(j, string.concat(q, "denominations"), c.pqzPool.denominations);
+        assertEq(vm.parseJsonUint(j, string.concat(q, "maxFee")), c.pqzPool.maxFee);
+        assertEq(vm.parseJsonKeys(j, string.concat(p, "pqzPool")).length, 9, "pqzPool: nine fields");
+        q = string.concat(p, "zetherPool.");
+        assertEq(vm.parseJsonUint(j, string.concat(q, "mode")), c.zetherPool.mode);
+        _denoms(j, string.concat(q, "denominations"), c.zetherPool.denominations);
+        assertEq(vm.parseJsonUint(j, string.concat(q, "ragequitMode")), c.zetherPool.ragequitMode);
+        assertEq(vm.parseJsonBool(j, string.concat(q, "auditorLink")), c.zetherPool.auditorLink);
+        assertEq(vm.parseJsonUint(j, string.concat(q, "associationMode")), c.zetherPool.associationMode);
+        assertEq(vm.parseJsonBytes32(j, string.concat(q, "aspUA")), c.zetherPool.aspUA);
+        assertEq(vm.parseJsonUint(j, string.concat(q, "depositProofSystem")), c.zetherPool.depositProofSystem);
+        assertEq(vm.parseJsonKeys(j, string.concat(p, "zetherPool")).length, 7, "zetherPool: seven fields");
+    }
+
+    function _denoms(string memory j, string memory key, uint64[] memory d) internal pure {
+        uint256[] memory v = vm.parseJsonUintArray(j, key);
+        assertEq(v.length, d.length, key);
+        for (uint256 i; i < d.length; ++i) {
+            assertEq(v[i], d[i], key);
+        }
     }
 
     function _namedDex(string memory j, ISCaaSDex.DexConfig memory d) internal view {

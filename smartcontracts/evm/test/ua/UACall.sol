@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 pragma solidity ^0.8.24;
 
-import {IUARegistry} from "../../src/ua/IUARegistry.sol";
+import {IUARegistry, IUARegistrationRead} from "../../src/ua/IUARegistry.sol";
 import {UAKinds} from "../../src/ua/UAKinds.sol";
 import {MetaTxLib} from "../../src/common/MetaTxLib.sol";
 
@@ -30,6 +30,25 @@ library UACall {
     function kemPk(IUARegistry.KemKey memory k) internal pure returns (bytes memory) {
         if (k.scheme == 0 && k.mlkemEk.length == 0 && k.x25519 == 0) return "";
         return abi.encodePacked(k.scheme, k.mlkemEk, k.x25519);
+    }
+
+    /// `registrationOf` in `IUARegistry`'s shape, read through `IUARegistrationRead` (Task 25c: `paymentKems` is empty in
+    /// every case; solc's legacy memory decoder of the full `UAPaymentKemAttr[]` is stack-too-deep).
+    function registrationOf(address r, bytes32 ua)
+        internal
+        view
+        returns (
+            uint16 kind,
+            bytes memory keyData,
+            IUARegistry.UAAttrs memory attrs,
+            bytes memory pop,
+            bytes memory pqzPop
+        )
+    {
+        IUARegistrationRead.Attrs memory a;
+        (kind, keyData, a, pop, pqzPop) = IUARegistrationRead(r).registrationOf(ua);
+        require(a.paymentKems.length == 0, "UACall.registrationOf: paymentKems not empty");
+        (attrs.pqzKey, attrs.pqzPopHash, attrs.kem, attrs.kemPkHash) = (a.pqzKey, a.pqzPopHash, a.kem, a.kemPkHash);
     }
 
     /// Attributes with the full KEM key (or none).

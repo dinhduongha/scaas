@@ -645,8 +645,11 @@ def pqz_key_version_record_message(
 
 
 def is_portable_purpose(purpose_tag_bytes):
-    """POP_V2, KEM, PQZ_KEY: the only purposes where a code-less native msig member signs the record's typed digest itself
-    (eth_signTypedData_v4, 65-byte r ‖ s ‖ v; a contract member answers ERC-1271 over it; TS-D4)."""
+    """POP_V2, KEM, PQZ_KEY, MEMBERSHIP. Under these, and under the portable record purposes this predicate does not list
+    (ua-rs ``portable_record_purposes``, clientkeys ``PORTABLE_RECORD_TAGS``: ``pqz-scoped-key`` and ``payment-kem``, ZAP-54's
+    payment KEM record and payment request) and under ``msig-update``, a code-less native msig member signs the record's
+    typed digest itself (eth_signTypedData_v4, 65-byte r ‖ s ‖ v; a contract member answers ERC-1271 over it; TS-D4).
+    ``False`` here alone does not mean UAAuth."""
     return bytes(purpose_tag_bytes) in (
         POP_V2_TAG,
         purpose_tag("kem"),
@@ -672,8 +675,9 @@ def ua_auth_domain_separator(generation, chain_id, registry, chain_uid):
 
 def ua_auth_digest(generation, chain_id, registry, chain_uid, ua, purpose, digest):
     """EIP-712 digest of ``UAAuth(ua, purpose, digest)`` under the registry's domain: what native signers sign,
-    except that under the portable purposes (``is_portable_purpose``) a code-less native msig member signs the
-    record's typed digest instead (CTR-MTX-14, TS-D4)."""
+    except that under the portable purposes (``is_portable_purpose``, and the portable record purposes it does not list:
+    ``pqz-scoped-key``, ``payment-kem``, and ``msig-update``) a code-less native msig member signs the record's typed
+    digest instead (CTR-MTX-14, TS-D4)."""
     s = keccak256(
         UAAUTH_TYPEHASH, _sized(ua, 32, "ua"), _sized(purpose, 32, "purposeTag"), _sized(digest, 32, "digest")
     )
@@ -1187,29 +1191,30 @@ def _kem_len(k):
     return 96 + _tail(k["mlkemEk"])
 
 
-def _attrs_len(a):
-    return 128 + _tail(a["pqzKey"]) + _kem_len(a["kem"])
-
-
 def _member_sigs_len(ms):
     inner = lambda l: 32 + sum(32 + 64 + _tail(x["sig"]) for x in l)
     return 32 + sum(32 + 96 + inner(m["members"]) + _tail(m["sig"]) for m in ms)
+
+
+def _ua_sig_len(s):
+    return 96 + _tail(s["keyData"]) + _tail(s["signature"]) + _member_sigs_len(s["members"])
+
+
+def _payment_kems_len(es):
+    # ZAP-54 (Task 25c): a `UAPaymentKemAttr[]` tail: per entry its offset, (family, version, kem, sig) heads,
+    # both tails
+    return 32 + sum(32 + 128 + _kem_len(e["kem"]) + _ua_sig_len(e["sig"]) for e in es or ())
+
+
+def _attrs_len(a):
+    return 160 + _tail(a["pqzKey"]) + _kem_len(a["kem"]) + _payment_kems_len(a.get("paymentKems"))
 
 
 def registry_calldata_length(entry, a):
     """The ABI calldata length (selector included) of a ``register`` / ``registerMsig`` / ``registerWebAuthn`` /
     ``registerMuSig2`` / ``registerFrost`` / ``setKemKey`` call from its named arguments, as clientkeys registryCalldataLength."""
     if entry == "setKemKey":
-        s = a["sig"]
-        return (
-            4
-            + 128
-            + _kem_len(a["kem"])
-            + 96
-            + _tail(s["keyData"])
-            + _tail(s["signature"])
-            + _member_sigs_len(s["members"])
-        )
+        return 4 + 128 + _kem_len(a["kem"]) + _ua_sig_len(a["sig"])
     if entry == "registerMsig":
         return (
             4
@@ -1260,8 +1265,8 @@ def registration_args(
     """The registry call of a registration (TS-D10 … TS-D13), as clientkeys registrationArgs: ``(args, kem_fill)``, ``args``
     the named arguments with ``entry`` — ``register(kind, keyData, attrs, pop, pqzPop)``, ``registerMsig(structure, attrs, pop,
     pqzPop)``, ``registerWebAuthn(key, attrs, pop, pqzPop)`` or ``registerMuSig2`` / ``registerFrost(kind, key, attrs, pop,
-    pqzPop)`` — with ``attrs = {pqzKey, pqzPopHash, kem: KemKey, kemPkHash}``. The KEM key is version 0 (owner 2026-10-31):
-    in full (``kemPkHash`` 0), or, only when the full call is over REGISTER_CALLDATA_LIMIT (X0: PQZH n2560-kmax16384 with a
+    pqzPop)`` — with ``attrs = {pqzKey, pqzPopHash, kem: KemKey, kemPkHash, paymentKems}`` (``paymentKems`` empty). The KEM key
+    is version 0 (owner 2026-10-31): in full (``kemPkHash`` 0), or, only when the full call is over REGISTER_CALLDATA_LIMIT (X0: PQZH n2560-kmax16384 with a
     PQZ key) or ``kem_commit=True``, the hash commit (``kem = {scheme, 0x, 0}``, ``kemPkHash = keccak256(kemPk)``) and then
     ``kem_fill = setKemKey(ua, 0, kem, UASig())``, open to anyone (the pop signed the same record). ``kem_commit=False``
     forces the full key. ``pop``: the signer's signature bytes, or for an msig (index, inner, sig) member tuples."""
@@ -1270,7 +1275,14 @@ def registration_args(
     if has(kem_pk) and not is_kem_holder(kind):
         raise UAError("UAKemHolder", f"0x{kind:04x} may not hold a KEM key")
     pop_hash = _proof_hash_of(pqz_pop, pqz_pop_hash) if has(pqz_key) or has(pqz_pop_hash) else bytes(32)
-    attrs = {"pqzKey": _hx(pqz_key or b""), "pqzPopHash": _hx(pop_hash), "kem": kem_key_of(kem_pk), "kemPkHash": _ZW}
+    # ZAP-54 (Task 25c): `paymentKems`, the payment KEM entries at registration; none built here (their path is L3)
+    attrs = {
+        "pqzKey": _hx(pqz_key or b""),
+        "pqzPopHash": _hx(pop_hash),
+        "kem": kem_key_of(kem_pk),
+        "kemPkHash": _ZW,
+        "paymentKems": [],
+    }
     entry = _TYPED_ENTRY.get(kind, "register")
     tail = {"attrs": attrs, "pqzPop": _hx(pqz_pop or b"")}
     if entry == "registerMsig":

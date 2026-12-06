@@ -996,7 +996,16 @@ contract RouterG1Test is RegistryLineFixture {
         // ICP T1 (+29 a derived signer's registry call: one more comparison (0x0019) in UAKinds.name()'s if chain
         // before the derived kinds, run by every derived tag(); each later native kind adds 29 again): 123,827 -> 123,856,
         // 138,864 -> 138,893, 122,413 -> 122,442, 121,931 -> 121,960, 123,018 -> 123,047; the native rows unchanged
-        uint256[7] memory pin = [uint256(123_856), 138_893, 122_442, 105_559, 121_960, 105_559, 123_047];
+        // CTR-GOV-34 (the router's two pool exclusions move its dispatch, +22 on each row): 123,856 -> 123,878,
+        // 138,893 -> 138,915, 122,442 -> 122,464, 105,559 -> 105,581, 121,960 -> 121,982, 105,559 -> 105,581, 123,047 -> 123,069
+        // ZAP-54 Task 25b (the registry face's four payment-request selectors move its dispatch, -22 on the gen 2 pq65 row,
+        // CI run 47627942254): 123,878 -> 123,856; the later rows, hidden behind the first failing row (CI run 47633975563 at
+        // every set, measured at 44737f7ad with -vv): gen2 env pq 138,915 -> 138,849 (three face calls), gen1 env pq
+        // 122,464 -> 122,442, no factory pq 121,982 -> 121,960, router on gen2 pq65 123,069 -> 123,047; the eoa rows unchanged
+        // ZAP-54 Task 25c (the six registration selectors move the face's dispatch back, +22 a registry call): 123,856 ->
+        // 123,878, 138,849 -> 138,917 (the gen 1 record read back through AuxLib, +2), 122,442 -> 122,464,
+        // 121,960 -> 121,982, 123,047 -> 123,069
+        uint256[7] memory pin = [uint256(123_878), 138_917, 122_464, 105_581, 121_982, 105_581, 123_069];
         for (uint256 i; i < 7; ++i) {
             emit log_named_uint(n[i], g[i]);
         }
@@ -1398,7 +1407,13 @@ contract RouterG1Test is RegistryLineFixture {
         // ICP T1 (+29: one more comparison (0x0019) in UAKinds.name()'s if chain before the derived kinds, run by every
         // derived tag(); each later native kind adds 29 again): 94,326 -> 94,355, 92,439 -> 92,468, 88,894 -> 88,923;
         // the native row unchanged
-        uint256[4] memory pin = [uint256(94_355), 92_468, 75_585, 88_923];
+        // CTR-GOV-34 (the router's dispatch with the two pool exclusions): 94,355 -> 94,377, 92,468 -> 92,490,
+        // 75,585 -> 75,607; `mtxCancelNonce` 88,923 unchanged
+        // ZAP-54 Task 25b (the registry face's dispatch, -22 on the keyed gen 2 pq65 row, CI run 47627942254): 94,377 -> 94,355;
+        // the later rows (CI run 47633975563, measured at 44737f7ad with -vv): own gen1 env pq 92,490 -> 92,468,
+        // mtxCancelNonce pq 88,923 -> 88,901; own native unchanged
+        // ZAP-54 Task 25c (the face's dispatch back, +22 a registry call): 94,355 -> 94,377, 92,468 -> 92,490, 88,901 -> 88,923
+        uint256[4] memory pin = [uint256(94_377), 92_490, 75_607, 88_923];
         for (uint256 i; i < 4; ++i) {
             emit log_named_uint(n[i], g[i]);
         }

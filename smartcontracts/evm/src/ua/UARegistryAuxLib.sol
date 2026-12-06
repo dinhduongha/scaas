@@ -2,7 +2,7 @@
 pragma solidity ^0.8.24;
 
 import {SSTORE2} from "../common/SSTORE2.sol";
-import {IUARegistry} from "./IUARegistry.sol";
+import {IUARegistry, IUARegistrationRead} from "./IUARegistry.sol";
 import {UAKinds} from "./UAKinds.sol";
 import {UAStore} from "./UAStore.sol";
 import {MldsaVerifier} from "./MlDsa.sol";
@@ -208,7 +208,7 @@ library UARegistryAuxLib {
         IUARegistry.KemKey memory kem;
         bytes32 committed;
         if (host != address(0)) {
-            (,, IUARegistry.UAAttrs memory a,,) = IUARegistry(host).registrationOf(ua);
+            (,, IUARegistrationRead.Attrs memory a,,) = IUARegistrationRead(host).registrationOf(ua);
             (kem, committed) = (a.kem, a.kemPkHash);
         } else {
             UAStore.KemCommit memory c = s.kemCommit[ua];
@@ -269,7 +269,7 @@ library UARegistryAuxLib {
         IUARegistry.Record memory r = UAStore.layout().records[ua];
         kind = host != address(0) ? UARegistryCoreLib._kindOf(ua) : r.kind;
         if (kind == UAKinds.MSIG) d = UARegistryCoreLib._msigBytes(ua);
-        else if (host != address(0)) (, d,,,) = IUARegistry(host).registrationOf(ua);
+        else if (host != address(0)) (, d,,,) = IUARegistrationRead(host).registrationOf(ua);
         else (d,) = UAStore.registration(ua, r);
     }
 
@@ -795,20 +795,22 @@ library UARegistryAuxLib {
     // ----- moved from `UARegistry` (T66b 3.1b), then from `UARegistryCoreLib` (owner 2026-11-15, D1): a read off the hot path, run by
     // `_libView` -----
 
+    /// Task 25c: `attrs` in `IUARegistrationRead`'s shape, the same return bytes as `IUARegistry`'s (`paymentKems` empty
+    /// in every case, ZAP-54); another generation's answer is read in it too.
     function registrationOf(bytes32 ua)
         external
         returns (
             uint16 kind,
             bytes memory keyData,
-            IUARegistry.UAAttrs memory attrs,
+            IUARegistrationRead.Attrs memory attrs,
             bytes memory pop,
             bytes memory pqzPop
         )
     {
         (address t, address h) = UARegistryCoreLib._pqzWhere(ua);
-        if (t != address(0)) return IUARegistry(t).registrationOf(ua); // §11.2: its PQZ home, or its holder
+        if (t != address(0)) return IUARegistrationRead(t).registrationOf(ua); // §11.2: its PQZ home, or its holder
         if (h != address(0)) {
-            (kind, keyData, attrs, pop, pqzPop) = IUARegistry(h).registrationOf(ua);
+            (kind, keyData, attrs, pop, pqzPop) = IUARegistrationRead(h).registrationOf(ua);
             // A5-c2 / A6-I1: the holder's `register` key (version 0) proven here, its PQZ home, its proof stored here
             if (attrs.pqzKey.length != 0 && pqzPop.length == 0 && !UAStore.layout().pqzKey[ua][0].added) {
                 pqzPop = SSTORE2.readChunks(UAStore.layout().pqzPop[ua][0]);

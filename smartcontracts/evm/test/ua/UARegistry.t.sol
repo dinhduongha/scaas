@@ -150,7 +150,7 @@ contract UARegistryTest is UARegistryBase {
             bytes32 ua = vm.parseJsonBytes32(j, string.concat(row, ".ua"));
             bytes memory pop = _pop(r, kind, d);
             assertEq(_registerTyped(r, kind, d, pop), ua, vm.toString(i));
-            (uint16 k, bytes memory got,,,) = r.registrationOf(ua);
+            (uint16 k, bytes memory got,,,) = UACall.registrationOf(address(r), ua);
             assertEq(k, kind);
             assertEq(got, d);
             vm.expectRevert(abi.encodeWithSelector(IUARegistry.UAAlreadyRegistered.selector, ua));
@@ -185,7 +185,7 @@ contract UARegistryTest is UARegistryBase {
     /// The packed form of `register` gives the typed entry's id and record.
     function _assertPackedForm(UARegistry r, uint16 kind, bytes memory d, bytes32 ua) internal {
         assertEq(r.register(kind, d, _none(), _pop(r, kind, d), ""), ua, "the packed form, the same id");
-        (uint16 k, bytes memory got,,,) = r.registrationOf(ua);
+        (uint16 k, bytes memory got,,,) = UACall.registrationOf(address(r), ua);
         assertEq(k, kind);
         assertEq(got, d);
         _assertTypedViews(r, kind, ua, d);

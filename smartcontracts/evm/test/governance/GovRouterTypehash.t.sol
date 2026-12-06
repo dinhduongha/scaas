@@ -776,6 +776,33 @@ contract GovRouterTypehashTest is Test {
         assertEq(T.UA_SET_COMPLIANCE, 0x5232b6b3723b8837763887a60d51e887dadddf419b869589e816f9c663488ae1);
     }
 
+    /// CTR-GOV-34: the pool exclusions, one op per entry shape, and the PQZ path's member struct.
+    function test_pqzPoolDigestTypehashIsPinned() public pure {
+        assertEq(T.PQZ_POOL_DIGEST_TYPEHASH, keccak256("PqzPoolDigest(uint256 w0,uint256 w1)"));
+        assertEq(T.PQZ_POOL_DIGEST_TYPEHASH, 0xf11d57fe809751fb53f9d3e4bc11fe6b890f4420ad8dcb883982b92eb4e4f72b);
+    }
+
+    function test_pqzPoolExcludeTypehashIsPinned() public pure {
+        assertEq(
+            T.UA_PQZ_POOL_EXCLUDE,
+            keccak256(
+                "UAPqzPoolExclude(bytes32 from,address target,uint64 depositNo,bytes32 ref,PqzPoolDigest[] path,bytes32 chainUid,uint256 batch,uint256 nonce,uint256 validUntil,uint32 mode,address relayer,uint256 fee,address feeRecipient)"
+                "PqzPoolDigest(uint256 w0,uint256 w1)"
+            )
+        );
+        assertEq(T.UA_PQZ_POOL_EXCLUDE, 0x1a22fd9394f4acc848d81ecefdd030898b30fafbed654e7120c20909caf60ea7);
+    }
+
+    function test_zetherPoolExcludeTypehashIsPinned() public pure {
+        assertEq(
+            T.UA_ZETHER_POOL_EXCLUDE,
+            keccak256(
+                "UAZetherPoolExclude(bytes32 from,address target,bytes32 label,bytes32 ref,bytes32[32] siblings,bytes32 chainUid,uint256 batch,uint256 nonce,uint256 validUntil,uint32 mode,address relayer,uint256 fee,address feeRecipient)"
+            )
+        );
+        assertEq(T.UA_ZETHER_POOL_EXCLUDE, 0xbaa83584ca99fdbaf53020030fcc80c3b275afffc18b87454ae3952ffdab6123);
+    }
+
     /// Round 3s (spec 2026-11-10-token-lists.md §7): the lists and `enableFeature`.
     function test_uaSetAllowedTypehashIsPinned() public pure {
         assertEq(

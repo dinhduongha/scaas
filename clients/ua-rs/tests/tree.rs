@@ -2632,6 +2632,7 @@ fn tree_kem_record_check() {
             pqz_pop_hash: a32(&g["attrs"]["pqzPopHash"]),
             kem: kem_of(&unhex(&g["attrs"]["kemPk"])),
             kem_pk_hash: [0; 32],
+            payment_kems: vec![],
         },
         pop: unhex(&g["pop"]),
         kem_pk: unhex(&g["attrs"]["kemPk"]),
@@ -2648,6 +2649,7 @@ fn tree_kem_record_check() {
                 ..Default::default()
             },
             kem_pk_hash: a32(&c["attrs"]["kemPkHash"]),
+            payment_kems: vec![],
         },
         pop: unhex(&c["pop"]),
         kem_pk: unhex(&g["attrs"]["kemPk"]),

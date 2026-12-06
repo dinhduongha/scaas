@@ -824,11 +824,12 @@ contract GovDeployTest is Test {
         h.setWrapped(true);
         h.limitBlockGas(type(uint64).max);
         (OpenFactory f,) = h.deploy(ZUID, false, ska);
-        string[7] memory names = [
+        string[8] memory names = [
             "UARegistry",
             "UARegistryCoreLib",
             "UARegistryAuxLib",
             "UARegistryRegLib",
+            "UARegistryPayLib",
             "NormalToken",
             "SCaaSDex",
             "WrappedToken"
@@ -901,7 +902,7 @@ contract GovDeployTest is Test {
         DeployHarness h = new DeployHarness();
         assertFalse(h.publicGate(), "the default is the testnet gate");
         h.setGate(1);
-        string[11] memory names = [
+        string[12] memory names = [
             "NormalToken",
             "WrappedToken",
             "NormalZetherToken",
@@ -912,7 +913,8 @@ contract GovDeployTest is Test {
             "UARegistry",
             "UARegistryCoreLib",
             "UARegistryAuxLib",
-            "UARegistryRegLib"
+            "UARegistryRegLib",
+            "UARegistryPayLib"
         ];
         for (uint256 i; i < names.length; ++i) {
             assertEq(h.gasNeed(names[i]), sizeBaseline(names[i]) * 1530 + TX_GAS_CAP, names[i]);
@@ -1079,8 +1081,9 @@ contract GovDeployTest is Test {
         // 2026-11-25 (`TargetHasNoCode` at the head of `mtxCancelNonceFor`): 0x7e3FbA18C2E807206A33b61176c87a5314625F87;
         // contract toolchain round 2026-11-29 (solc 0.8.38, OpenZeppelin 5.7.0, the rebuilt `RescueVault`'s
         // `SCAAS_DEV_RESCUE`): 0x4a95459be8D974daFf7D3694cE9152043F5C1fb1; the vault rebuilt with a new first admin (owner
-        // 2026-12-03, `SCAAS_DEV_RESCUE`): -> this
-        assertEq(router, 0x51CfB85F8BA8Cb7e4775C44EFdfDCA7133765d07, "GovernanceRouter");
+        // 2026-12-03, `SCAAS_DEV_RESCUE`): 0x51CfB85F8BA8Cb7e4775C44EFdfDCA7133765d07; CTR-GOV-34 (the two pool exclusions
+        // `mtxPqzPoolExclude`, `mtxZetherPoolExclude`): -> this
+        assertEq(router, 0xAe27Ac2b3777553D0deA20e45817553b0319b2ec, "GovernanceRouter");
     }
 
     /// A kind's init code with the factory's append: chain-neutral releases (plan T72), `abi.encode(factory, implArgs)`;
