@@ -1,6 +1,8 @@
 # Zether anonymity: L0, the core mathematics (`zether-prover`)
 
-**Status:** SPECIFIED; nothing built; Jellyfish (`jf-plonk` 0.8.0) and the CP column are unaudited, every circuit and Σ
+**Status:** BUILT at L0 for circuits 0–18 (`clients/zether-prover/pool`, and `zether-prover`'s pool transfer; plan
+2026-12-02-zether-anonymity-l0 Tasks 1–16); circuit 19 (LegoGroth16) and the release keys from the pinned transcript
+(Task 17) PLANNED; Jellyfish (`jf-plonk` 0.8.0) and the CP column are unaudited, every circuit and Σ
 link **UNAUDITED**. Layer L0 of the Zether anonymity design (owner 2026-12-01: one file per layer); the overview,
 [2026-11-30-zether-anonymity.md](2026-11-30-zether-anonymity.md), holds the rulings, security (§11) and the vectors
 (§14). Rule ids and section numbers are the design's, unchanged. Zether ≠ PQZ.
@@ -20,7 +22,7 @@ layer's circuits and keys.
   verifiers, ZAP-9), proving through `ua-rs`'s `zether` facade; the vectors of ZAP-79.
 - **Build when:** first (L0; owner 2026-12-01, build order (b)).
 
-## 6. Circuits and their statements (SPECIFIED)
+## 6. Circuits and their statements (BUILT: circuits 0–18; circuit 19 PLANNED)
 
 <a id="ZAP-27"></a>**ZAP-27 — The hash.** Poseidon over BLS12-381 `Fr`: `t = 3`, S-box `x^5`, `R_F = 8`, `R_P = 57` (the reference instance
 `poseidonperm_x5_255_3.sage`, IAIK `hadeshash` [cited]); `hash2(tag, x, y) = perm([tag, x, y])[1]`. Tags: `OWNER 1`,
@@ -181,8 +183,8 @@ pools never shares one; one gate on the measured circuit, controller call consis
 
 <a id="ZAP-29"></a>**ZAP-29 — Deposit statement** (both proof systems; LegoGroth16 PLANNED, ZAP-43). Public: `leaf`, `label`, `ctx`; committed: `v` (in `cCp`, ZAP-38);
 witness: `p`. Constraint: `leaf = hash2(LEAF, hash2(PAIR, v, label), p)`. No range check: `v` is the transfer's amount,
-in `[0, 2^64)` by the transfer's range proof and `≤ 2^54` by CTR-ZTH-26, and the Σ link ties the two. About 2 `hash2`
-(≈ 390 gates TurboPlonk; domain 2^9) [estimate].
+in `[0, 2^64)` by the transfer's range proof and `≤ 2^54` by CTR-ZTH-26, and the Σ link ties the two. About 2 `hash2`;
+size: 400 gates, domain 2^9 (circuit 18) [measured: `smartcontracts/vectors/zether-pool/gates.json`, the pinned counts].
 
 <a id="ZAP-30"></a>**ZAP-30 — Withdraw statement, `LINEAGE`** (the spike's relation, review fixes included, plus `poolId`). Public, in this
 order: `root, nf, changeLeaf, w, fee, ctx, poolId`, then `aspRoot` with association; with the auditor link one committed
@@ -195,14 +197,13 @@ for any bit, never relying on the library's witness check); `index` packed from 
 (no zero-leaf alternative: the terminal spend is dropped, owner 2026-12-01, ZAP-69):
 **the change note keeps the spender's `a`** (ruling 11, review E-2); with association, `hash2(ASSOC, label, 0)` reaches
 `aspRoot` through a second path (positions free: one label has one association leaf). One gate on zero wires keeps every
-selector commitment live (review A-12). Size: 8,185 gates measured, 8,186 with `poolId` (domain 2^13); with association
-14,720 [measured, the L0 build's pinned counts]; the key chain adds two `hash2`, ≈ 390 gates [estimate: ≈ 195 each,
-ZAP-64], so ≈ 8,576 (domain 2^14) and ≈ 15,110 with association [estimate].
+selector commitment live (review A-12). Size, with `poolId` and the key chain: 8,578 gates (circuit 0, domain 2^14);
+with association 15,112 (circuit 2) [measured: `smartcontracts/vectors/zether-pool/gates.json`, the pinned counts].
 
 <a id="ZAP-31"></a>**ZAP-31 — Ragequit statement, `LINEAGE`.** Public: `leaf, index, label, v, nf, poolId, ctx`. Witness: `ask, nk, d, ρ`.
 Constraints: ZAP-28's key chain to `a = hash2(OWNER, o, d)`, `leaf = leaf(v, label, a, ρ)`, `nf = hash2(NF, nk, index + 2^32·poolId)`. The same
 nullifier as the note's withdraw, so whichever lands first wins. A deposit made for another owner has no ragequit by its depositor
-alone under `LINEAGE` (ruling 11); the note's owner and the depositor can ragequit it together (ZAP-22, ZAP-46). ≈ 7 `hash2` with the key chain (≈ 5 before), ≈ 1.4 k gates, domain 2^11 [estimate].
+alone under `LINEAGE` (ruling 11); the note's owner and the depositor can ragequit it together (ZAP-22, ZAP-46). Size: 1,384 gates, domain 2^11 (circuit 16) [measured: `smartcontracts/vectors/zether-pool/gates.json`, the pinned counts].
 
 <a id="ZAP-32"></a>**ZAP-32 — `ragequitMode`.** `LINEAGE` (default): ZAP-30, ZAP-31. `CREATOR` (option): ZAP-33.
 
@@ -218,9 +219,8 @@ hash2(RHO, ρ, 0)` and the owner kept) the depositor can open, and ragequit, eve
 only a note whose live opening it holds, so not a kept successor of a `passed = 0` delivery, whose `ρ′_free` is its
 holder's (Codex W-6, controller call 178 of the PQZ anonymity spec's §17; ruling 11's "every note stays ragequittable by its depositor"; the `passed` flag and the derived `ρ′` are the
 controller's construction of that ruling). Ragequit: public as ZAP-31; witness `a, ρ, passed`; `leaf = hash2(LEAF,
-hash2(PAIR, v, label), hash2(T(passed), a, ρ))`, `nf` as above; no key. Size: the withdraw 8,392 [measured, the L0
-build], ≈ 8,780 with the key chain (domain 2^14), with association 14,926 [measured], ≈ 15,320 [estimate]; the ragequit
-≈ 4 `hash2` [estimate], unchanged. A depositor that marks a note for another
+hash2(PAIR, v, label), hash2(T(passed), a, ρ))`, `nf` as above; no key. Size: the withdraw 8,784 (circuit 4, domain
+2^14), with association 15,318 (circuit 6); the ragequit 799, domain 2^10 (circuit 17) [measured: `smartcontracts/vectors/zether-pool/gates.json`, the pinned counts]. A depositor that marks a note for another
 owner `passed = 0` only loses its own ragequit of the later hops (a wallet rule sets it). **Booleans (spec review F-4):**
 `passed` is boolean by its own gate in the withdraw and the ragequit, `x` and `passed2` in the withdraw (the ragequit
 has no transfer or successor; Codex X-8, controller call 201 of the PQZ anonymity spec's §17), and `T(·)` is a select
@@ -265,16 +265,15 @@ and `fee` trade off (`change` equal) the two masks are equal and the difference 
 difference. A mask from `nf` would give `w₁ − w₂` in clear. `w` appears in neither
 the public inputs nor `ctx`; `fee` stays public. The recipient's key `Y_rcpt` and the auditor key `Y_a` enter through the
 credit's Σ transcript (ZAP-65) and `ctx` (the credit's points, the recipient UA). Size: the public-amount variant + one
-`hash2` (≈ 195 gates) + one addition + the commitment's row [estimate]; largest (`CREATOR`, association, auditor link,
-hidden) 15,126 [measured, the L0 build], ≈ 15,516 with the key chain [estimate].
+`hash2` + one addition + the commitment's row: 8,777 (circuit 8) against 8,578 (circuit 0); largest (`CREATOR`,
+association, auditor link, hidden) 15,518 (circuit 15) [measured: `smartcontracts/vectors/zether-pool/gates.json`, the pinned counts].
 
 <a id="ZAP-34"></a>**ZAP-34 — The size budget.** Jellyfish needs `n + 3` G1 powers for a domain of `n`, so under the 32,768-power transcript
 the largest domain is 2^14 (16,384 gates). The largest variant (`CREATOR`, association, auditor link, hidden amount,
-ZAP-64) is 15,126 gates with both committed values [measured, the L0 build's pinned counts for circuits 0–15 on branch `zether-anonymity-build`, 8,186 …
-15,126, before the key chain], 1,258 under it; ZAP-28's key chain adds two `hash2` to all 16, ≈ 390 gates [estimate],
-so ≈ 8,576 … ≈ 15,516, the largest ≈ 868 under 2^14 and every circuit on the 2^14 domain (circuits 0 and 1 move up from
-2^13, doubling their proving time) [estimate]; the public-amount variant of the same options (circuit 7, with the link) 14,927
-[measured; 14,926 is circuit 6, without the link], ≈ 15,317 [estimate] (Codex L0 C-8, call 116). A circuit change that crosses 2^14 needs a new ceremony (ruling 4) or a PLONK variant whose masking
+ZAP-64) is 15,518 gates with both committed values, 866 under 2^14; the 16 withdraw circuits are 8,578 … 15,518, every
+one on the 2^14 domain (ZAP-28's key chain moved circuits 0 and 1 up from 2^13, doubling their proving time); the
+public-amount variant of the same options (circuit 7, with the link) 15,319, circuit 6 (without it) 15,318; the ragequits
+1,384 and 799, the deposit 400 [measured: `smartcontracts/vectors/zether-pool/gates.json`, the pinned counts] (Codex L0 C-8, call 116). A circuit change that crosses 2^14 needs a new ceremony (ruling 4) or a PLONK variant whose masking
 fits the domain; the build measures all 16 withdraw variants' gate counts (ZAP-9) and pins them, and stops for the owner
 if one crosses 2^14; crossing 2^13 (the base `LINEAGE` variant had 6 gates of room, and the key chain crosses it) doubles that variant's domain and
 proving time, a recorded cost, not a stop; the build measures prove time and peak memory per variant and target with
@@ -344,7 +343,7 @@ as a failed check. The refusal calls are a check that the address holds the prec
 that answers wrongly: a faulty precompile is outside the threat model (owner 2026-12-04,
 [ARCH-POS-38](../../decisions.md#ARCH-POS-38)), and a starved refusal call counts as a refusal.
 
-## 7. The Σ links and the commit-and-prove commitment (SPECIFIED)
+## 7. The Σ links and the commit-and-prove commitment (BUILT)
 
 <a id="ZAP-68"></a>**ZAP-68 — Randomness** (spec review R-1, R2-1; one rule for every Σ link and opening PoK of this section). Every Σ and
 PoK nonce (`k_*`), the commitment blinders `r_0`, `r_1`, the credit's `s` and `t_w` (ZAP-65) and the auditor link's `t`
@@ -533,7 +532,7 @@ value of what was once a Zether amount, so the recipient decrypts it as any inco
 refuses it (review Z-7). Nobody needs to rebuild them: the recipient opens the credit with its own key, the auditor with `x_a`. Size: 5 G1 + 5 scalars
 and the opening PoK, 1,024 B; the credit 5 G1, 640 B [estimate].
 
-## 8. Setup (SPECIFIED)
+## 8. Setup (BUILT: the update checks, the key generator; the release keys, a contribution, LegoGroth16's phase 2 PLANNED)
 
 <a id="ZAP-41"></a>**ZAP-41 — The withdraw and CP-PLONK reference string** (ruling 4). Start: the 2^15 sub-transcript of the EIP-4844 KZG
 ceremony (`ethereum/kzg-ceremony` `transcript.json`, 32,768 G1 and 65 G2 powers, 141,416 contributions, 2023-01-13 to
@@ -599,7 +598,7 @@ A port of the crate to arkworks 0.6, `zether-prover`'s major, exists on the fork
 it the option adds no third major and no second exception. The build round pins the crate and its revision and repeats
 that equality as a test.
 
-## 20. Implementation homes, vectors and gate steps (SPECIFIED)
+## 20. Implementation homes, vectors and gate steps (BUILT)
 
 <a id="ZAP-73"></a>**ZAP-73 — Where each part lives, what pins it, what runs.** §6 to §8 define the circuits, links and
 setup; this rule changes none of them and names their homes. The Rust side lives in the pool crate `zether-pool` under `clients/zether-prover/pool/` (beside the
