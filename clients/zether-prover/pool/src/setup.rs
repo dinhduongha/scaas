@@ -33,6 +33,11 @@ pub const EIP4844_TRANSCRIPT_SHA256: [u8; 32] = [
     0xcb, 0xf3, 0x2b, 0x42, 0x3f, 0xdd, 0xc7, 0x48, 0x0d, 0xe6, 0x58, 0xf9, 0xd1, 0x16, 0xc8, 0x48,
 ];
 
+/// `extract --check`'s compare: the extraction made now and the committed file, byte for byte (review R6-2).
+pub fn same_extraction(made: &str, committed: &[u8]) -> bool {
+    made.as_bytes() == committed
+}
+
 /// The release's final transcript from the EIP-4844 `transcript.json` (its sha256 [`EIP4844_TRANSCRIPT_SHA256`], refused
 /// otherwise): its 2^15 sub-transcript in this crate's form, byte for byte deterministic (review R5-1).
 pub fn extract(upstream: &[u8]) -> Result<String, SetupError> {

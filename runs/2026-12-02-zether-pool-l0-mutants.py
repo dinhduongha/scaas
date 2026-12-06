@@ -1148,6 +1148,10 @@ TASKS["R5"] = [
     r1("r5-1-extract-unpinned",
        [(SETUP, "    if <[u8; 32]>::from(Sha256::digest(upstream)) != EIP4844_TRANSCRIPT_SHA256 {\n", "    if false {\n")],
        "setup", "extract_refuses_another_file", "an input other than the published transcript extracted"),
+    # review round 6 (Fable R6-2): extract --check's compare
+    r1("r6-2-extract-compare-always",
+       [(SETUP, "    made.as_bytes() == committed\n", "    true\n")],
+       "release", "extract_check_compares_every_byte", "an extraction with a changed point accepted"),
 ]
 
 # Task 15 Step 5: every task's whole list once more, at the final commit; then the review rounds'

@@ -83,6 +83,7 @@ fn vec_dir() -> std::path::PathBuf {
 }
 
 /// A fresh directory of its own under the target's temp dir (create_dir fails on an existing name).
+#[cfg(feature = "test-hooks")]
 fn fresh(name: &str) -> std::path::PathBuf {
     (0..)
         .map(|i| std::path::Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("{name}-{i}")))
@@ -95,12 +96,14 @@ fn fresh(name: &str) -> std::path::PathBuf {
 }
 
 /// `text` with the hex digit after the first `after` changed: one row, or one point, edited.
+#[cfg(feature = "test-hooks")]
 fn flip(text: &str, after: &str) -> String {
     let i = text.find(after).expect("the anchor") + after.len();
     let c = if &text[i..=i] == "0" { "1" } else { "0" };
     format!("{}{c}{}", &text[..i], &text[i + 1..])
 }
 
+#[cfg(feature = "test-hooks")]
 fn run(bin: &str, args: &[&str]) -> (bool, String) {
     let o = std::process::Command::new(bin)
         .args(args)
@@ -110,6 +113,7 @@ fn run(bin: &str, args: &[&str]) -> (bool, String) {
     (o.status.success(), text)
 }
 
+#[cfg(feature = "test-hooks")]
 const SETUP: &str = env!("CARGO_BIN_EXE_zether-pool-setup");
 
 fn path(p: &std::path::Path) -> String {
@@ -224,4 +228,21 @@ fn release_refuses_another_transcript() {
         "a changed point accepted: {out}"
     );
     std::fs::remove_dir_all(&t).unwrap();
+}
+
+/// Review R6-2: `extract --check`'s compare (`setup::same_extraction`) accepts the committed file as its own
+/// extraction (control) and refuses it with one point changed.
+#[cfg(feature = "test-hooks")]
+#[test]
+fn extract_check_compares_every_byte() {
+    let text = std::fs::read_to_string(transcript()).unwrap();
+    assert!(
+        zether_pool::setup::same_extraction(&text, text.as_bytes()),
+        "the committed file refused"
+    );
+    let edited = flip(&text, "\"G2Powers\": [\n      \"0x");
+    assert!(
+        !zether_pool::setup::same_extraction(&edited, text.as_bytes()),
+        "an extraction with a changed point accepted"
+    );
 }

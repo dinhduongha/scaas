@@ -25,8 +25,9 @@ pub const KEY_TAG_PLONK: &[u8] = b"SCAAS-ZETHER-POOL-KEY-PLONK-V1";
 /// The circuits the generator builds: the 16 withdraws, the two ragequits, the CP-PLONK deposit.
 pub const BUILT: core::ops::RangeInclusive<u8> = 0..=18;
 
-/// ZAP-9's `POOL_KEY_DIGESTS[0..18]`: each built circuit's key digest under the release string (the EIP-4844 2^15
-/// sub-transcript as published, `setup::POOL_TRANSCRIPT_SHA256`), as `keys-release.json` holds them (Task 17 Step 3).
+/// ZAP-9's `POOL_KEY_DIGESTS[0..18]`: each built circuit's key digest under the release string (the release's final
+/// transcript `srs/eip4844-2p15.json`, the EIP-4844 2^15 sub-transcript extracted, whose sha256 is
+/// `setup::POOL_TRANSCRIPT_SHA256`), as `keys-release.json` holds them (Task 17 Step 3; review R6-5).
 pub const POOL_KEY_DIGESTS: [[u8; 32]; 19] = [
     // circuit 0
     hex32("aea904caca5bc1a5f2084a9e2f5387a205f01d03ca3175ecfabd6214fe827962"),

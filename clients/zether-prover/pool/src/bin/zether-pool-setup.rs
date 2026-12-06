@@ -20,7 +20,8 @@ use sha2::{Digest, Sha256};
 use zeroize::Zeroize;
 use zether_pool::keys::{keys, rows_json};
 use zether_pool::setup::{
-    contribute, extract, label_of, powers_from_json, powers_json, verify_update, Powers,
+    contribute, extract, label_of, powers_from_json, powers_json, same_extraction, verify_update,
+    Powers,
 };
 
 fn fail(msg: impl std::fmt::Display) -> ! {
@@ -79,7 +80,7 @@ fn main() {
         }
         ["extract", "--check", upstream, committed] => {
             let t = extract(&read(upstream)).unwrap_or_else(|e| fail(format!("{upstream}: {e:?}")));
-            if t.as_bytes() != read(committed) {
+            if !same_extraction(&t, &read(committed)) {
                 fail(format!("{committed}: differs from the extraction"));
             }
             println!("extraction current");
