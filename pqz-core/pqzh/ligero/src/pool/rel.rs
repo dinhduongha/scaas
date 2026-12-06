@@ -5,11 +5,12 @@
 //! deterministic test-hooks prover ([`prove_cheat`]) with its cheat hooks (`hooks.rs`). Op 9 (`WITHDRAW`,
 //! `WITHDRAW-COMMIT`) under `LINEAGE` (`C0`) and `CREATOR` (`C1`, PQP-33) with association (`A1`) and link (`L1`);
 //! op 8 (`NOTE-IN`, `R_NOTE_IN`) under `C0` and `C1`; op 10 (`WITHDRAW-HIDDEN`, §7.4: op 9's circuit with the payout
-//! hidden) at `C0/C1 × U0/U1`; op 11 (`NOTE-OUT`, `R_NOTE_OUT`, step B) at `U0/U1`. UNAUDITED.
+//! hidden) at `C0/C1 × U0/U1`; op 11 (`NOTE-OUT`, `R_NOTE_OUT`, step B) at `U0/U1`; op 12 (`RAGEQUIT-PUB`,
+//! `RAGEQUIT-HID`) at `C0/C1` (`HID` at `U0/U1`); op 14 (`LINK`). UNAUDITED.
 
 use pqz_stmt::pool::{
-    decode_pool, from_op_tag, Amount, Body, NoteIn, NoteOut, PoolStmt, Withdraw, WithdrawHidden,
-    PQZH_POOL_ID_MDS, PQZH_POOL_ID_P2,
+    decode_pool, from_op_tag, Amount, Body, Link, NoteIn, NoteOut, Payout, PoolStmt, Ragequit,
+    Withdraw, WithdrawHidden, PQZH_POOL_ID_MDS, PQZH_POOL_ID_P2,
 };
 use pqz_stmt::Word;
 
@@ -32,6 +33,8 @@ use crate::transcript::Seed;
 const M32: u64 = 0xffff_ffff;
 /// op 8, `NOTE-IN`
 const OP_NOTE_IN: u8 = 8;
+/// op 12, `RAGEQUIT`
+const OP_RAGEQUIT: u8 = 12;
 
 /// the token's matrix from the statement's pool id (PQP-51)
 pub fn matrix(psid: &Word) -> Option<PoolMatrix> {
@@ -264,6 +267,71 @@ impl<'a> From<&'a WithdrawHidden> for Spend<'a> {
     }
 }
 
+/// the ragequit's owner: under `C0` the key chain's `(ask, nk, d_k)`, under `C1` the address `a` (no key; §7.6)
+#[derive(Clone, Debug)]
+pub enum Owner {
+    Keys(Keys),
+    Addr(D8),
+}
+
+/// op 12's witness (core §7.6): the opening `(v, β, ρ)` and the owner; `out` the hidden payout's encryption of `v`'s
+/// digits (`HID`)
+#[derive(Clone, Debug)]
+pub struct RagequitWit {
+    pub v: u64,
+    pub beta: u64,
+    pub rho: D8,
+    pub owner: Owner,
+    pub out: Option<OutWit>,
+}
+
+impl RagequitWit {
+    /// zeros of the statement's shape (the verifier's circuit)
+    pub fn zero(c1: bool, s: &Ragequit) -> RagequitWit {
+        RagequitWit {
+            v: 0,
+            beta: 0,
+            rho: Z8,
+            owner: if c1 {
+                Owner::Addr(Z8)
+            } else {
+                Owner::Keys(Keys {
+                    ask: Z8,
+                    nk: Z8,
+                    d_k: Z8,
+                })
+            },
+            out: match &s.payout {
+                Payout::Public(_) => None,
+                Payout::Hidden { pk_a, .. } => Some(OutWit::zero(pk_a.is_some())),
+            },
+        }
+    }
+}
+
+/// op 14's witness (core §7.8): the digits of `n` (`d_8 … d_15 = 0`), `ρ_l` and the link ciphertext's `(r, e1, e2)`
+#[derive(Clone, Debug)]
+pub struct LinkWit {
+    pub digits: [u64; 16],
+    pub rho_l: D8,
+    pub r: Vec<i64>,
+    pub e1: Vec<i64>,
+    pub e2: Vec<i64>,
+}
+
+impl LinkWit {
+    /// zeros of the statement's shape (the verifier's circuit)
+    pub fn zero() -> LinkWit {
+        LinkWit {
+            digits: [0; 16],
+            rho_l: Z8,
+            r: vec![0; N],
+            e1: vec![0; N],
+            e2: vec![0; 16],
+        }
+    }
+}
+
 /// a pool relation's witness (a plain value: the paths make the withdraw's the largest)
 #[allow(clippy::large_enum_variant)]
 #[derive(Clone, Debug)]
@@ -271,6 +339,8 @@ pub enum Wit {
     Withdraw(WithdrawWit),
     NoteIn(NoteInWit),
     NoteOut(NoteOutWit),
+    Ragequit(RagequitWit),
+    Link(LinkWit),
 }
 
 /// a statement's polynomial vector (canonical words, `D` per polynomial, the last padded with zeros) as centred
@@ -325,6 +395,34 @@ fn vals(x: &[V; 8]) -> D8 {
     std::array::from_fn(|i| x[i].v)
 }
 
+/// PQP-11's key chain `a = C_3(C_14(H_13(ask), nk), d_k)`: each value its own slot, bound to the hash of the one
+/// before (each edge one constraint); `a`'s value, its slots and `nk`'s
+fn key_chain(b: &mut B, m: PoolMatrix, k: &Keys) -> (D8, [V; 8], [V; 8]) {
+    let zero = [Fq::ZERO; 6];
+    let ak = k.ak(m);
+    let mut o = h::tcompress(m, TAG_IVK, &zero, &ak, &k.nk);
+    if cheat!(Ivk) {
+        o = bump(&o);
+    }
+    let mut a = h::tcompress(m, TAG_ADDR, &zero, &o, &k.d_k);
+    if cheat!(Addr) {
+        a = bump(&a);
+    }
+    let askv = frees8(b, &if cheat!(Ak) { bump(&k.ask) } else { k.ask });
+    let akv = frees8(b, &ak);
+    let x = spend_image(b, m, &askv);
+    eq8(b, &akv, &x);
+    let nkv = frees8(b, &k.nk);
+    let ov = frees8(b, &o);
+    let x = ivk(b, m, &akv, &nkv);
+    eq8(b, &ov, &x);
+    let dkv = frees8(b, &k.d_k);
+    let av = frees8(b, &a);
+    let x = addr(b, m, &ov, &dkv);
+    eq8(b, &av, &x);
+    (a, av, nkv)
+}
+
 /// op 9 (core §7.3): the key chain `a = C_3(C_14(H_13(ask), nk), d_k)`, `p = C_7(a, ρ; π)`, the leaf under
 /// `root` at the committed path bits, the nullifier at that index (`C0`: `C_10(ρ, nk; π + idx)` with the chain's `nk`;
 /// `C1`: `H_2(ρ; π + idx)`), `A1`'s `H_5(label)` under `aspRoot`, the conservation `amount (or w) + fee [+ feeB] [+
@@ -334,36 +432,7 @@ fn withdraw(b: &mut B, m: PoolMatrix, s: &Spend, w: &WithdrawWit) {
     let c1 = s.v_memo_salt.is_some();
     let pid = dom(s.pi);
     let pi = konst6(&pid);
-    let zero = [Fq::ZERO; 6];
-    // the key chain (PQP-11): each value its own slot, bound to the hash of the one before
-    let ak = w.keys.ak(m);
-    let mut o = h::tcompress(m, TAG_IVK, &zero, &ak, &w.keys.nk);
-    if cheat!(Ivk) {
-        o = bump(&o);
-    }
-    let mut a = h::tcompress(m, TAG_ADDR, &zero, &o, &w.keys.d_k);
-    if cheat!(Addr) {
-        a = bump(&a);
-    }
-    let askv = frees8(
-        b,
-        &if cheat!(Ak) {
-            bump(&w.keys.ask)
-        } else {
-            w.keys.ask
-        },
-    );
-    let akv = frees8(b, &ak);
-    let x = spend_image(b, m, &askv);
-    eq8(b, &akv, &x);
-    let nkv = frees8(b, &w.keys.nk);
-    let ov = frees8(b, &o);
-    let x = ivk(b, m, &akv, &nkv);
-    eq8(b, &ov, &x);
-    let dkv = frees8(b, &w.keys.d_k);
-    let av = frees8(b, &a);
-    let x = addr(b, m, &ov, &dkv);
-    eq8(b, &av, &x);
+    let (a, av, nkv) = key_chain(b, m, &w.keys);
     // the spent note: p = C_7(a, ρ; π), cm = H_1(v, β = 0, label, p; π) under root
     let rhov = frees8(b, &w.rho);
     let labelv = frees8(b, &w.label);
@@ -529,6 +598,99 @@ fn note_out(b: &mut B, m: PoolMatrix, s: &NoteOut, x: &NoteOutWit) {
     eq_pub8(b, &c, &d8(&s.cw));
 }
 
+/// op 12 (core §7.6): the opening `(v, β, a, ρ)` of the statement's `cm = H_1(v_lo, v_hi, β, label, C_7(a, ρ; π); π)`
+/// and its nullifier at the public `idx`: under `C0` `a` from PQP-11's key chain and `nf = C_10(ρ, nk; π + idx)` with
+/// the chain's `nk`, `β` the constant 0; under `C1` `a` itself (no key), `nf = H_2(ρ; π + idx)`, `β` a boolean; the
+/// payout `v` in public, or `v`'s digits encrypted to the depositor and, `U1`, the auditor as §7.4
+fn ragequit(b: &mut B, m: PoolMatrix, c1: bool, rq: &Ragequit, q: &RagequitWit) {
+    let pi = konst6(&dom(&rq.pi));
+    let (av, keys) = match &q.owner {
+        Owner::Keys(k) if !c1 => {
+            let (_, av, nkv) = key_chain(b, m, k);
+            (av, Some((k, nkv)))
+        }
+        Owner::Addr(a) if c1 => (frees8(b, a), None),
+        _ => panic!("the ragequit's owner follows the statement's C flag"),
+    };
+    let rhov = frees8(b, &q.rho);
+    let pv = precommit(b, m, &pi, &av, &rhov);
+    let beta = if c1 {
+        b.bit(Fq(q.beta))
+    } else {
+        V::konst(Fq::ZERO)
+    };
+    // the payout: the opened v equal to the public amount, or v's digits encrypted (one short (r, e1), two legs)
+    let vq = match &rq.payout {
+        Payout::Public(x) => {
+            let vq = limbs(b, q.v);
+            b.eq_pub(&vq[0], Fq(x & M32));
+            b.eq_pub(&vq[1], Fq(x >> 32));
+            vq
+        }
+        Payout::Hidden {
+            pk_d,
+            pk_a,
+            u,
+            v_d,
+            v_a,
+        } => {
+            let o = q.out.as_ref().expect("HID: the payout's encryption");
+            let rv = b.long(&o.r, BETA_S);
+            let e1v = b.long(&o.e1, BETA_E);
+            enc_u(b, &polys_of(u), &rv, e1v);
+            let dg: [V; 16] = std::array::from_fn(|i| b.free(Fq(o.digits[i])));
+            let vd = digits16(b, &dg);
+            let (pkq, vdq) = (polys_of(pk_d), polys_of(v_d)[0]);
+            enc_leg(b, &pkq, &vdq, &rv, &o.e2_r, &dg);
+            if let (Some(qa), Some(qv)) = (pk_a, v_a) {
+                let e2q = o.e2_a.as_ref().expect("U1: the auditor leg's e2");
+                enc_leg(b, &polys_of(qa), &polys_of(qv)[0], &rv, e2q, &dg);
+            }
+            vd
+        }
+    };
+    let label = d8(&rq.label).map(V::konst);
+    let cm = leaf(b, m, &pi, &vq, &beta, &label, &pv);
+    eq_pub8(b, &cm, &d8(&rq.cm));
+    // the nullifier at the public idx (its bits constants)
+    let bits: [V; DEPTH] = std::array::from_fn(|i| V::konst(Fq(u64::from((rq.idx >> i) & 1))));
+    let nf = match keys {
+        Some((k, nkv)) => {
+            let nkr = frees8(b, &if cheat!(NfNk) { bump(&k.nk) } else { k.nk });
+            eq8(b, &nkr, &nkv);
+            nf_lineage(b, m, &pi, &bits, &rhov, &nkr)
+        }
+        None => nf_creator(b, m, &pi, &bits, &rhov),
+    };
+    eq_pub8(b, &nf, &d8(&rq.nf));
+}
+
+/// op 14 (core §7.8): the digits `d_i < 16` of `n` with `d_8 … d_15 = 0`, `linkCommit = C_12(ρ_l, (n, 0^7); π)`, and
+/// the link ciphertext `u_l = Aᵀr_l + e1_l`, `v_l = pk_aᵀ r_l + e2_l + Δ·d` at op 1's bounds (one leg; layout L3)
+fn link_open(b: &mut B, m: PoolMatrix, s: &Link, x: &LinkWit) {
+    let pi = konst6(&dom(&s.pi));
+    let rv = b.long(&x.r, BETA_S);
+    let e1v = b.long(&x.e1, BETA_E);
+    enc_u(b, &polys_of(&s.u_l), &rv, e1v);
+    let dg: [V; 16] = std::array::from_fn(|i| b.free(Fq(x.digits[i])));
+    let nl = digits16(b, &dg);
+    for d in &dg[8..] {
+        b.eq_pub(d, Fq::ZERO);
+    }
+    let (pkl, vl) = (polys_of(&s.pk_a), polys_of(&s.v_l)[0]);
+    enc_leg(b, &pkl, &vl, &rv, &x.e2, &dg);
+    let rlv = frees8(b, &x.rho_l);
+    let nw: [V; 8] = std::array::from_fn(|i| {
+        if i == 0 {
+            nl[0].clone()
+        } else {
+            V::konst(Fq::ZERO)
+        }
+    });
+    let c = tcompress(b, m, TAG_LINK, &pi, &rlv, &nw);
+    eq_pub8(b, &c, &d8(&s.link_commit));
+}
+
 /// the spent note's wires a `CREATOR` change reads
 struct Spent<'a> {
     pi: &'a [V; 6],
@@ -613,8 +775,13 @@ fn build_with(s: &PoolStmt, w: Option<&Wit>, ell: usize, honest: bool) -> Option
     let m = matrix(&s.header.psid)?;
     let mut b = B::new(ell, Layout::L3);
     b.honest = honest;
-    // the C flag of a shape that does not carry it (op 8: the opTag alone)
-    let c1 = from_op_tag(OP_NOTE_IN, &s.header.op_tag).is_some_and(|(_, f)| f.c);
+    // the C flag of a shape that does not carry it (ops 8 and 12: the opTag alone)
+    let c1 = match &s.body {
+        Body::NoteIn(_) => from_op_tag(OP_NOTE_IN, &s.header.op_tag),
+        Body::Ragequit(_) => from_op_tag(OP_RAGEQUIT, &s.header.op_tag),
+        _ => None,
+    }
+    .is_some_and(|(_, f)| f.c);
     match (&s.body, w) {
         (Body::Withdraw(x), Some(Wit::Withdraw(w))) => withdraw(&mut b, m, &x.into(), w),
         (Body::Withdraw(x), None) => {
@@ -626,6 +793,10 @@ fn build_with(s: &PoolStmt, w: Option<&Wit>, ell: usize, honest: bool) -> Option
             let s = Spend::from(x);
             withdraw(&mut b, m, &s, &WithdrawWit::zero(&s))
         }
+        (Body::Ragequit(x), Some(Wit::Ragequit(w))) => ragequit(&mut b, m, c1, x, w),
+        (Body::Ragequit(x), None) => ragequit(&mut b, m, c1, x, &RagequitWit::zero(c1, x)),
+        (Body::Link(x), Some(Wit::Link(w))) => link_open(&mut b, m, x, w),
+        (Body::Link(x), None) => link_open(&mut b, m, x, &LinkWit::zero()),
         (Body::NoteOut(x), Some(Wit::NoteOut(w))) => note_out(&mut b, m, x, w),
         (Body::NoteOut(x), None) => {
             let z = NoteOutWit {
