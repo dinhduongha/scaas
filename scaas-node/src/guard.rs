@@ -391,8 +391,9 @@ pub async fn revert_verdict(chain: &Chain, w: &Work, reason: String) -> Verdict 
     // NODE-LANE-23, payment writes: the registry's refusal of its own `setPaymentKemKey` / `setPaymentRequest` is never the
     // node's verdict (its cause can change; the node reads no count, version or slot): back in the queue under the decoded
     // error until the job's deadline. Only for these two selectors: another job relaying one of their errors keeps the
-    // plain path below.
-    if is_payment_row(&w.data) {
+    // plain path below. Review R3-2: the registry's answer only, as `gas_capped` tags it; a refusal the node writes itself
+    // (a gas cap, a chain limit, a guard policy, an adapter's deadline) keeps its own verdict.
+    if is_payment_row(&w.data) && reason.starts_with(PAYMENT_WRITE_REFUSED) {
         return Verdict::Requeue(reason);
     }
     if reason.starts_with(LIQUIDITY_ORDER_CLOSED) {
@@ -680,6 +681,12 @@ pub fn pq_register(data: &[u8]) -> bool {
 /// reverts `UAKeyNotCached(ua)` until every part of the key's expanded-key cache is stored. The job waits under this name, `queued`,
 /// never `dead`: anyone may send the parts (`cacheExpandedKey`), and for a `register` the lane sends them itself.
 pub const UA_KEY_NOT_CACHED: &str = "UA_KEY_NOT_CACHED";
+
+/// NODE-LANE-23, payment writes (review round 3 fix check R3-2): the registry's own refusal of a `setPaymentKemKey` /
+/// `setPaymentRequest` simulation, tagged where the contract answers (`gas_capped`'s `simulate`, both runners), so the
+/// class rule in [`revert_verdict`] takes that answer only; every refusal the node writes itself (the gas caps, the chain's
+/// limits, a guard policy, an adapter's deadline) keeps its own verdict. The job waits under `PAYMENT_WRITE_REFUSED: <error>`.
+pub const PAYMENT_WRITE_REFUSED: &str = "PAYMENT_WRITE_REFUSED";
 
 /// Review Focus 5 (CTR-UA-68, N13): a registry check starved of gas (`UAVerifyGas`): back in the queue, never `dead`, while a
 /// resend with a fresh estimate may land.
@@ -2422,6 +2429,13 @@ pub async fn gas_capped(
     let est = match chain.simulate(w.to, w.data.clone()).await {
         Err(SimError::Revert(r)) if split && r.contains("exceeds allowance") => {
             return Err(refuse(r))
+        }
+        // the registry's answer on a payment write, not the RPC's out-of-gas text `scaas-rpc` writes for a call over 2^24 or
+        // the RPC's gas cap (a refusal of the node's, `dead`)
+        Err(SimError::Revert(r))
+            if is_payment_row(&w.data) && !r.starts_with("over the 2^24 regular gas") =>
+        {
+            return Err(SimError::Revert(format!("{PAYMENT_WRITE_REFUSED}: {r}")))
         }
         r => r?,
     };

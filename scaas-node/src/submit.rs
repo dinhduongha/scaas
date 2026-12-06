@@ -4536,7 +4536,7 @@ pub(crate) mod tests {
 
     /// The registry's two payment writes (the round 3 class rule's rows), each signed by a UA's key (the bytes are the
     /// contract's to check).
-    fn payment_writes() -> [(&'static str, Vec<u8>); 2] {
+    pub(crate) fn payment_writes() -> [(&'static str, Vec<u8>); 2] {
         use crate::abi::IUARegistry as R;
         let ua = B256::repeat_byte(0x11);
         let sig = || crate::abi::UASig {
@@ -4578,11 +4578,17 @@ pub(crate) mod tests {
         ]
     }
 
+    /// A `call` job of a payment write on the registry `reg` (the plain row's named fields), deadline `until`.
+    pub(crate) fn payment_job(reg: Address, data: Vec<u8>, until: u64) -> Value {
+        let op = crate::typed::call_op("registry", reg, &data, &until.to_string()).unwrap();
+        json!({"id": 9, "kind": "call", "op": op})
+    }
+
     /// Review round 3 class rule (controller 2026-12-06; closes E-11 and E-12, replaces B-7 / E-6): on the registry's
     /// `setPaymentKemKey` and `setPaymentRequest` a simulation refusal is never the node's verdict. For each writer a
     /// revert (`UAPaymentRequestSeq`, `UAPaymentRequestVersion`, `UAUnauthorized`) waits `queued` under its decoded
-    /// name with zero sends, and the node reads no count, version or slot (no `eth_call` but the simulation's and the
-    /// guard's own). Review E-7, the control: a router job whose target reverts the same errors keeps the plain path
+    /// name with zero sends (`PAYMENT_WRITE_REFUSED: <error>`, the tag `gas_capped` puts on the registry's own answer,
+    /// review R3-2). Review E-7, the control: a router job whose target reverts the same errors keeps the plain path
     /// (here its subject nonce spent: `consumed`).
     #[tokio::test]
     async fn payment_rows_refusals_wait_queued() {
@@ -4604,7 +4610,9 @@ pub(crate) mod tests {
                 };
                 let (r, rpc) = outcomes(e, vec![call_job(9, reg, data.clone())], cfg).await;
                 assert!(
-                    r.len() == 1 && r[0].0 == "queued" && r[0].1.starts_with(err),
+                    r.len() == 1
+                        && r[0].0 == "queued"
+                        && r[0].1.starts_with(&format!("PAYMENT_WRITE_REFUSED: {err}")),
                     "{name} {sim}: {r:?}"
                 );
                 assert!(
@@ -4636,6 +4644,53 @@ pub(crate) mod tests {
         ] {
             let r = revert_verdict(&chain, &w, crate::abi::decode_revert(&err)).await;
             assert!(matches!(&r, Verdict::Consumed(None)), "router job: {r:?}");
+        }
+    }
+
+    /// Review round 3 fix check R3-2: only the registry's own answer is the class rule's; a refusal the node writes itself
+    /// keeps its verdict. Each payment write whose estimate is above `max_gas_per_tx`, or whose simulation runs out of gas,
+    /// is `dead` by the node's text, nothing sent; the control, the same write under the cap, is sent.
+    #[tokio::test]
+    async fn payment_rows_over_the_lane_cap_are_dead() {
+        let reg = Address::repeat_byte(0x5e);
+        let cfg = move |c: &mut ChainCfg| {
+            c.ua_registries = vec![reg];
+            c.max_gas_per_tx = 1_000_000;
+        };
+        for (name, data) in payment_writes() {
+            for (estimate, want) in [(1_000_001, "dead"), (900_000, "broadcast")] {
+                let e = Evm {
+                    mtx_nonce: Some(0),
+                    estimate: Some(estimate),
+                    ..Default::default()
+                };
+                let (r, rpc) = outcomes(e, vec![call_job(9, reg, data.clone())], cfg).await;
+                let last = r.last().unwrap();
+                assert_eq!(last.0, want, "{name} {estimate}: {r:?}");
+                if want == "dead" {
+                    assert!(
+                        last.1.contains("above max_gas_per_tx 1000000"),
+                        "{name}: {r:?}"
+                    );
+                    assert!(rpc.lock().unwrap().sent.is_empty(), "{name}: zero sends");
+                }
+            }
+            // the RPC's out-of-gas text (`scaas-rpc`: a call over 2^24 or the RPC's gas cap) is the node's, not the
+            // registry's answer: `dead`, never `PAYMENT_WRITE_REFUSED`
+            let e = Evm {
+                mtx_nonce: Some(0),
+                sim: Some("oog"),
+                ..Default::default()
+            };
+            let (r, rpc) = outcomes(e, vec![call_job(9, reg, data.clone())], cfg).await;
+            assert!(
+                r.len() == 1 && r[0].0 == "dead" && r[0].1.contains("over the 2^24 regular gas"),
+                "{name} oog: {r:?}"
+            );
+            assert!(
+                rpc.lock().unwrap().sent.is_empty(),
+                "{name} oog: zero sends"
+            );
         }
     }
 

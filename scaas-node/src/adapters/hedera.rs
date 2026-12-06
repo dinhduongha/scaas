@@ -775,6 +775,36 @@ mod tests {
         assert_eq!(states, ["queued"]);
     }
 
+    /// Review round 3 fix check R3-1 / R3-2 (NODE-LANE-23's payment writes, one rule on every runner): on the Hedera lane
+    /// a refusal the node writes itself keeps its verdict. Each payment write past its deadline is `dead` "expired before
+    /// inclusion"; one the guard refuses (no `ua_registries` here: `CALL_TARGET_REFUSED`) is `dead`; nothing is sent.
+    #[tokio::test]
+    async fn the_hedera_lane_ends_payment_writes_the_node_refuses() {
+        let reg = Address::repeat_byte(0x5e);
+        for (name, data) in crate::submit::tests::payment_writes() {
+            for (until, why) in [
+                (now() - 10, "expired before inclusion"),
+                (now() + 600, "CALL_TARGET_REFUSED"),
+            ] {
+                let j = crate::submit::tests::payment_job(reg, data.clone(), until);
+                let (states, s) = step_with(
+                    Net {
+                        balance: "0x1",
+                        ..Default::default()
+                    },
+                    j,
+                )
+                .await;
+                assert_eq!(states, ["dead"], "{name} {why}: {}", last_error(&s));
+                assert!(last_error(&s).contains(why), "{name}: {}", last_error(&s));
+                assert!(
+                    s.lock().unwrap().sent.is_empty(),
+                    "{name} {why}: zero sends"
+                );
+            }
+        }
+    }
+
     /// T17: the Hedera lane runs the EVM job rules (`work_from_job` + the guard): one job-kind rule, and a job of
     /// another kind is dead before any chain read.
     #[tokio::test]
