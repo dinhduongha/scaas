@@ -1,0 +1,8 @@
+# 7 mutants at commit 140dca61f (name | outcome | test)
+pv-skip-pi-range | killed | ../../scripts/capped forge test --match-path 'test/zether/pool/PoolPlonk.t.sol' --match-test 'test_refusesAliasNullifier'
+pv-skip-eval-range | killed | ../../scripts/capped forge test --match-path 'test/zether/pool/PoolPlonk.t.sol' --match-test 'test_refusesAliasPermNext'
+pv-identity-accepted | killed | ../../scripts/capped forge test --match-path 'test/zether/pool/PoolPlonk.t.sol' --match-test 'test_identityRefusedBeforePrecompiles'
+pv-empty-answer-as-zero | killed | ../../scripts/capped forge test --match-path 'test/zether/pool/PoolPlonk.t.sol' --match-test 'test_precompileEmptyAnswer'
+pv-skip-length | killed | ../../scripts/capped forge test --match-path 'test/zether/pool/PoolPlonk.t.sol' --match-test 'test_wrongLength'
+pv-header-usize | killed | ../../scripts/capped forge test --match-path 'test/zether/pool/PoolPlonk.t.sol' --match-test 'test_transcriptHeaderEqualsVector'
+6 mutants, 6 killed, 0 survived (0 killed elsewhere), 0 not loaded
