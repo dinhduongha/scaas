@@ -4704,6 +4704,30 @@ pub(crate) mod tests {
         }
     }
 
+    /// Review R3b-1 (NODE-JOB-29, one rule): a payment write whose registry check reverts `UAKeyNotCached` (an ML-DSA key's
+    /// expanded-key cache still incomplete) waits under `UA_KEY_NOT_CACHED`, as every job does, not the class rule's tag;
+    /// zero sends.
+    #[tokio::test]
+    async fn payment_rows_key_not_cached_waits_by_its_name() {
+        let reg = Address::repeat_byte(0x5e);
+        let cfg = move |c: &mut ChainCfg| c.ua_registries = vec![reg];
+        for (name, data) in payment_writes() {
+            let e = Evm {
+                mtx_nonce: Some(0),
+                sim: Some("not_cached"),
+                ..Default::default()
+            };
+            let (r, rpc) = outcomes(e, vec![call_job(9, reg, data)], cfg).await;
+            assert!(
+                r.len() == 1
+                    && r[0].0 == "queued"
+                    && r[0].1.starts_with("UA_KEY_NOT_CACHED: UAKeyNotCached("),
+                "{name}: {r:?}"
+            );
+            assert!(rpc.lock().unwrap().sent.is_empty(), "{name}: zero sends");
+        }
+    }
+
     /// Review round 3 class rule: the wait ends at the job's deadline (NODE-JOB-20). Past its `validUntil` each payment
     /// write is `dead` "expired before submit", nothing sent, though the chain would still refuse it (`UAPaymentRequestSeq`).
     #[tokio::test]

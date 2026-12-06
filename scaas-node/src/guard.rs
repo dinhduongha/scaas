@@ -2431,9 +2431,12 @@ pub async fn gas_capped(
             return Err(refuse(r))
         }
         // the registry's answer on a payment write, not the RPC's out-of-gas text `scaas-rpc` writes for a call over 2^24 or
-        // the RPC's gas cap (a refusal of the node's, `dead`)
+        // the RPC's gas cap (a refusal of the node's, `dead`); review R3b-1: nor `UAKeyNotCached`, which waits under its own
+        // name (`UA_KEY_NOT_CACHED`, NODE-JOB-29) as on every job
         Err(SimError::Revert(r))
-            if is_payment_row(&w.data) && !r.starts_with("over the 2^24 regular gas") =>
+            if is_payment_row(&w.data)
+                && !r.starts_with("over the 2^24 regular gas")
+                && !r.starts_with("UAKeyNotCached") =>
         {
             return Err(SimError::Revert(format!("{PAYMENT_WRITE_REFUSED}: {r}")))
         }
