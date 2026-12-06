@@ -1,0 +1,466 @@
+// SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
+pragma solidity ^0.8.24;
+
+import {IZetherToken} from "../IZetherToken.sol";
+import {IZetherPoolVerifier} from "./IZetherPoolVerifier.sol";
+
+/// @title The pool's PLONK verifier (anonymity core spec ZAP-35, ZAP-36, ZAP-37, ZAP-70): Jellyfish TurboPlonk / KZG over
+///        BLS12-381 on the EIP-2537 precompiles, for any key served by `_keyBytes` as ZAP-9's digest preimage (the key
+///        words the token hashes are the ones verified with). UNAUDITED.
+/// @notice Written from L0's reference verifier (`clients/zether-prover/pool/src/plonk/verifier.rs`, itself from
+///         `jf-plonk` 0.8.0, MIT) and the spike's `PlonkVerifierBls`. Proof (1,984 B): wires[5], prodPerm, quot[5], open,
+///         shiftedOpen (13 x 128 B, EIP-2537 G1), then the evaluations w[5], sigma[4], permNext (10 x 32 B, each `< r`).
+///         Every public input and evaluation `< r`; no proof point the identity; every point an input of the G1MSM or
+///         the pairing (`open`, the G1ADD operand, is in the G1MSM of `B`); every precompile answer's length checked;
+///         all gas forwarded (no per-chain bound). This round: circuits without a committed value (`cCp` empty).
+abstract contract ZetherPoolVerifier is IZetherPoolVerifier {
+    uint256 internal constant R = 0x73eda753299d7d483339d80809a1d80553bda402fffe5bfeffffffff00000001;
+    /// `7^((r - 1) / 2^32)`, arkworks' two-adic root of unity of BLS12-381's scalar field.
+    uint256 internal constant TWO_ADIC_ROOT = 0x16a2a19edfe81f20d09b681922c813b4b63683508c2280b93829971f439f0d2b;
+    /// `(p - 1) / 2` of the base field as two words (high 16 bytes, low 32): G2 compression's sign rule.
+    uint256 private constant HALF_P_HI = 0x0d0088f51cbff34d258dd3db21a5d66b;
+    uint256 private constant HALF_P_LO = 0xb23ba5c279c2895fb39869507b587b120f55ffff58a9ffffdcff7fffffffd555;
+
+    uint256 private constant PROOF_BYTES = 1984;
+    uint256 private constant P_WIRES = 0;
+    uint256 private constant P_PERM = 640;
+    uint256 private constant P_QUOT = 768;
+    uint256 private constant P_OPEN = 1408;
+    uint256 private constant P_SHIFT = 1536;
+    uint256 private constant P_EVALS = 1664;
+
+    /// ZAP-9's PLONK preimage: the tag, `u8 circuitId`, `u64be` domain size, `u64be` input count, the sigma, selector
+    /// and `k` lists (each after its `u32be` length), `G1(g)`, `G2(h)`, `G2(β·h)`, the commitment list's length.
+    bytes30 private constant KEY_TAG = "SCAAS-ZETHER-POOL-KEY-PLONK-V1";
+    uint256 private constant K_ID = 30;
+    uint256 private constant K_DOMAIN = 31;
+    uint256 private constant K_INPUTS = 39;
+    uint256 private constant K_SIG = 47;
+    uint256 private constant K_SEL = 691;
+    uint256 private constant K_K = 2359;
+    uint256 private constant K_G = 2523;
+    uint256 private constant K_H = 2651;
+    uint256 private constant K_BH = 2907;
+    uint256 private constant K_CP = 3163;
+    uint256 private constant KEY_BYTES = 3167;
+
+    struct Ch {
+        uint256 beta;
+        uint256 gamma;
+        uint256 alpha;
+        uint256 zeta;
+        uint256 v;
+        uint256 u;
+    }
+
+    /// `e` = w0..w4, sigma0..sigma3, permNext.
+    struct St {
+        uint256[10] e;
+        uint256 n;
+        uint256 omega;
+        uint256 vanish;
+        uint256 l1;
+        uint256 pi;
+        uint256 alpha2;
+    }
+
+    /// The digest preimage of `circuitId`'s key (ZAP-9), served by the key libraries linked into the set.
+    function _keyBytes(uint8 circuitId) internal view virtual returns (bytes memory);
+
+    function _g1AddAt() internal view virtual returns (address) {
+        return address(0x0b);
+    }
+
+    function _g1MsmAt() internal view virtual returns (address) {
+        return address(0x0c);
+    }
+
+    function _pairingAt() internal view virtual returns (address) {
+        return address(0x0f);
+    }
+
+    /// @inheritdoc IZetherPoolVerifier
+    function verify(
+        uint8 circuitId,
+        uint256[] calldata publicInputs,
+        IZetherToken.G1[] calldata cCp,
+        bytes calldata proof
+    ) external view {
+        _verify(circuitId, publicInputs, cCp, proof);
+    }
+
+    function _verify(
+        uint8 circuitId,
+        uint256[] calldata publicInputs,
+        IZetherToken.G1[] calldata cCp,
+        bytes calldata proof
+    ) internal view {
+        bytes memory key = _keyBytes(circuitId);
+        St memory st;
+        _readKey(key, circuitId, publicInputs.length, st);
+        if (cCp.length != 0 || proof.length != PROOF_BYTES) revert BadProof();
+        for (uint256 i; i < publicInputs.length; ++i) {
+            if (publicInputs[i] >= R) revert BadProof();
+        }
+        for (uint256 i; i < 10; ++i) {
+            st.e[i] = uint256(bytes32(proof[P_EVALS + 32 * i:P_EVALS + 32 * i + 32]));
+            if (st.e[i] >= R) revert BadProof();
+        }
+        for (uint256 o; o < P_EVALS; o += 128) {
+            if (_isIdentity(proof, o)) revert BadProof();
+        }
+        Ch memory c = _challenges(key, st.n, publicInputs, proof);
+        _lagrange(st, c, publicInputs);
+        bytes memory negB = _msmB(key, st, c, proof);
+        _pairing(key, _msmA(c, proof), negB);
+    }
+
+    /// The transcript's verifying-key header (ZAP-35, A-1): `u32` field bits (255), `u64` domain size, `u64` input
+    /// count, 12 zero bytes, big-endian.
+    function _header(uint64 domain, uint64 inputs) internal pure returns (bytes32) {
+        return bytes32((uint256(255) << 224) | (uint256(domain) << 160) | (uint256(inputs) << 96));
+    }
+
+    // ------------------------------------------------------------------ the key
+
+    function _readKey(bytes memory key, uint8 circuitId, uint256 inputs, St memory st) private pure {
+        if (key.length != KEY_BYTES || bytes30(_word(key, 0)) != KEY_TAG) revert BadProof();
+        if (uint8(bytes1(_word(key, K_ID))) != circuitId) revert BadProof();
+        if (_u32(key, K_SIG) != 5 || _u32(key, K_SEL) != 13 || _u32(key, K_K) != 5 || _u32(key, K_CP) != 0) {
+            revert BadProof();
+        }
+        uint256 n = uint64(bytes8(_word(key, K_DOMAIN)));
+        if (n < 2 || n > 1 << 32 || n & (n - 1) != 0 || uint64(bytes8(_word(key, K_INPUTS))) != inputs) {
+            revert BadProof();
+        }
+        st.n = n;
+        uint256 w = TWO_ADIC_ROOT;
+        for (uint256 m = n; m < 1 << 32; m <<= 1) {
+            w = mulmod(w, w, R);
+        }
+        st.omega = w;
+    }
+
+    /// `β·h` as arkworks' compressed G2 (96 bytes: `x.c1 ‖ x.c0`, the top bits of the first byte 0x80 compressed,
+    /// 0x20 when `y` is the larger of `±y`, `c1` compared first), the form the transcript absorbs.
+    function _g2Compressed(bytes memory key) internal pure returns (bytes memory out) {
+        out = new bytes(96);
+        uint256 y1hi = uint256(_word(key, K_BH + 192));
+        uint256 y1lo = uint256(_word(key, K_BH + 224));
+        (uint256 hi, uint256 lo) =
+            y1hi | y1lo != 0 ? (y1hi, y1lo) : (uint256(_word(key, K_BH + 128)), uint256(_word(key, K_BH + 160)));
+        bool larger = hi > HALF_P_HI || (hi == HALF_P_HI && lo > HALF_P_LO);
+        assembly ("memory-safe") {
+            let k := add(add(key, 32), K_BH)
+            let o := add(out, 32)
+            mcopy(o, add(k, 80), 48) // x.c1
+            mcopy(add(o, 48), add(k, 16), 48) // x.c0
+            mstore8(o, or(byte(0, mload(o)), or(0x80, mul(larger, 0x20))))
+        }
+    }
+
+    // ------------------------------------------------------------------ transcript (Jellyfish SolidityTranscript)
+
+    function _challenges(bytes memory key, uint256 n, uint256[] calldata pi, bytes calldata proof)
+        private
+        pure
+        returns (Ch memory c)
+    {
+        // state 0 ‖ header ‖ G2(β·h) compressed ‖ k[5] ‖ selectors[13] ‖ sigmas[5] ‖ public ‖ wires[5]
+        bytes memory b = new bytes(32 + 32 + 96 + 160 + 13 * 96 + 5 * 96 + 32 * pi.length + 5 * 96);
+        bytes memory g2 = _g2Compressed(key);
+        bytes32 h = _header(uint64(n), uint64(pi.length));
+        assembly ("memory-safe") {
+            let d := add(b, 64)
+            mstore(d, h)
+            mcopy(add(d, 32), add(g2, 32), 96)
+            d := add(d, 128)
+            let k := add(key, 32)
+            mcopy(d, add(k, add(K_K, 4)), 160)
+            d := add(d, 160)
+            for { let i := 0 } lt(i, 13) { i := add(i, 1) } {
+                let s := add(k, add(add(K_SEL, 4), mul(i, 128)))
+                mcopy(d, add(s, 16), 48)
+                mcopy(add(d, 48), add(s, 80), 48)
+                d := add(d, 96)
+            }
+            for { let i := 0 } lt(i, 5) { i := add(i, 1) } {
+                let s := add(k, add(add(K_SIG, 4), mul(i, 128)))
+                mcopy(d, add(s, 16), 48)
+                mcopy(add(d, 48), add(s, 80), 48)
+                d := add(d, 96)
+            }
+            calldatacopy(d, pi.offset, mul(pi.length, 32))
+            d := add(d, mul(pi.length, 32))
+            for { let i := 0 } lt(i, 5) { i := add(i, 1) } {
+                let s := add(proof.offset, add(P_WIRES, mul(i, 128)))
+                calldatacopy(d, add(s, 16), 48)
+                calldatacopy(add(d, 48), add(s, 80), 48)
+                d := add(d, 96)
+            }
+        }
+        bytes32 s = keccak256(b);
+        c.beta = uint256(s) % R;
+        s = keccak256(abi.encodePacked(s));
+        c.gamma = uint256(s) % R;
+        s = keccak256(abi.encodePacked(s, _g96(proof, P_PERM)));
+        c.alpha = uint256(s) % R;
+        bytes memory q = abi.encodePacked(
+            _g96(proof, P_QUOT), _g96(proof, P_QUOT + 128), _g96(proof, P_QUOT + 256), _g96(proof, P_QUOT + 384)
+        );
+        s = keccak256(abi.encodePacked(s, q, _g96(proof, P_QUOT + 512)));
+        c.zeta = uint256(s) % R;
+        s = keccak256(abi.encodePacked(s, proof[P_EVALS:P_EVALS + 320]));
+        c.v = uint256(s) % R;
+        s = keccak256(abi.encodePacked(s, _g96(proof, P_OPEN), _g96(proof, P_SHIFT)));
+        c.u = uint256(s) % R;
+    }
+
+    /// A commitment as the transcript absorbs it: `x ‖ y`, 48 bytes each (the EIP-2537 form without its pads).
+    function _g96(bytes calldata proof, uint256 o) private pure returns (bytes memory) {
+        return abi.encodePacked(proof[o + 16:o + 64], proof[o + 80:o + 128]);
+    }
+
+    // ------------------------------------------------------------------ scalars
+
+    /// `Z_H(ζ)` (refused at 0: `ζ` in the domain), `L_0(ζ)` and `PI(ζ) = Σ_i pi_i L_i(ζ)`,
+    /// `L_i(ζ) = Z_H(ζ) ω^i / (n (ζ − ω^i))`.
+    function _lagrange(St memory st, Ch memory c, uint256[] calldata pi) private pure {
+        uint256 zn = c.zeta;
+        for (uint256 i = 1; i < st.n; i <<= 1) {
+            zn = mulmod(zn, zn, R);
+        }
+        st.vanish = addmod(zn, R - 1, R);
+        if (st.vanish == 0) revert BadProof();
+        uint256 m = pi.length;
+        uint256[] memory d = new uint256[](m);
+        uint256[] memory pre = new uint256[](m);
+        uint256 acc = 1;
+        uint256 w = 1;
+        for (uint256 i; i < m; ++i) {
+            d[i] = mulmod(st.n, addmod(c.zeta, R - w, R), R);
+            pre[i] = acc;
+            acc = mulmod(acc, d[i], R);
+            w = mulmod(w, st.omega, R);
+        }
+        // Montgomery's batch inversion: `d[i]` becomes `1 / d[i]`
+        acc = _inv(acc);
+        for (uint256 i = m; i > 0; --i) {
+            w = mulmod(acc, pre[i - 1], R);
+            acc = mulmod(acc, d[i - 1], R);
+            d[i - 1] = w;
+        }
+        w = 1;
+        for (uint256 i; i < m; ++i) {
+            acc = mulmod(mulmod(st.vanish, w, R), d[i], R);
+            if (i == 0) st.l1 = acc;
+            st.pi = addmod(st.pi, mulmod(acc, pi[i], R), R);
+            w = mulmod(w, st.omega, R);
+        }
+        st.alpha2 = mulmod(c.alpha, c.alpha, R);
+    }
+
+    /// `-B`, one G1MSM of 32 points: `B = ζ [open] + u ζ ω [shifted] + [D] + v-combined openings − eval [g]`
+    /// (Jellyfish `batch_verify_opening_proofs` for one proof), every scalar negated.
+    function _msmB(bytes memory key, St memory st, Ch memory c, bytes calldata proof)
+        private
+        view
+        returns (bytes memory)
+    {
+        bytes memory m = new bytes(32 * 160);
+        _selectors(m, key, st.e);
+        uint256[10] memory vp;
+        vp[1] = c.v;
+        for (uint256 i = 2; i < 10; ++i) {
+            vp[i] = mulmod(vp[i - 1], c.v, R);
+        }
+        _sigmas(m, key, st.e, c, vp);
+        for (uint256 i; i < 5; ++i) {
+            _ptCd(m, 18 + i, proof, P_WIRES + 128 * i, vp[1 + i]);
+        }
+        _ptCd(m, 23, proof, P_PERM, _permScalar(key, st, c));
+        _quot(m, st, c, proof);
+        _ptCd(m, 29, proof, P_OPEN, c.zeta);
+        _ptCd(m, 30, proof, P_SHIFT, mulmod(mulmod(c.u, c.zeta, R), st.omega, R));
+        _ptMem(m, 31, key, K_G, R - _eval(st, c, vp));
+        assembly ("memory-safe") {
+            for { let i := 0 } lt(i, 32) { i := add(i, 1) } {
+                let p := add(add(m, 32), add(mul(i, 160), 128))
+                mstore(p, mod(sub(R, mload(p)), R))
+            }
+        }
+        return _call(_g1MsmAt(), m, 128);
+    }
+
+    /// Selectors in key order q_lc[4], q_mul[2], q_hash[4], q_o, q_c, q_ecc.
+    function _selectors(bytes memory m, bytes memory key, uint256[10] memory e) private pure {
+        uint256 w01 = mulmod(e[0], e[1], R);
+        uint256 w23 = mulmod(e[2], e[3], R);
+        uint256[13] memory qs = [
+            e[0],
+            e[1],
+            e[2],
+            e[3],
+            w01,
+            w23,
+            _pow5(e[0]),
+            _pow5(e[1]),
+            _pow5(e[2]),
+            _pow5(e[3]),
+            R - e[4],
+            1,
+            mulmod(mulmod(w01, w23, R), e[4], R)
+        ];
+        for (uint256 i; i < 13; ++i) {
+            _ptMem(m, i, key, K_SEL + 4 + 128 * i, qs[i]);
+        }
+    }
+
+    /// sigma0..3: v^6..v^9; the last sigma: `−α β permNext Π_{i<4} (β sigma_i + γ + w_i)`.
+    function _sigmas(bytes memory m, bytes memory key, uint256[10] memory e, Ch memory c, uint256[10] memory vp)
+        private
+        pure
+    {
+        for (uint256 i; i < 4; ++i) {
+            _ptMem(m, 13 + i, key, K_SIG + 4 + 128 * i, vp[6 + i]);
+        }
+        uint256 acc = mulmod(mulmod(c.alpha, c.beta, R), e[9], R);
+        for (uint256 i; i < 4; ++i) {
+            acc = mulmod(acc, addmod(addmod(mulmod(c.beta, e[5 + i], R), c.gamma, R), e[i], R), R);
+        }
+        _ptMem(m, 17, key, K_SIG + 4 + 512, R - acc);
+    }
+
+    /// prodPerm: `α² L_0 + α Π_{i<5} (β k_i ζ + γ + w_i) + u` (the last its opening at `ζ ω`).
+    function _permScalar(bytes memory key, St memory st, Ch memory c) private pure returns (uint256) {
+        uint256 acc = c.alpha;
+        for (uint256 i; i < 5; ++i) {
+            uint256 k = uint256(_word(key, K_K + 4 + 32 * i));
+            acc = mulmod(acc, addmod(addmod(mulmod(mulmod(c.beta, k, R), c.zeta, R), c.gamma, R), st.e[i], R), R);
+        }
+        return addmod(addmod(mulmod(st.alpha2, st.l1, R), acc, R), c.u, R);
+    }
+
+    /// The split quotient: `−Z_H(ζ) ζ^{(n+2) i}`.
+    function _quot(bytes memory m, St memory st, Ch memory c, bytes calldata proof) private pure {
+        uint256 zn2 = mulmod(mulmod(addmod(1, st.vanish, R), c.zeta, R), c.zeta, R);
+        uint256 coeff = R - st.vanish;
+        for (uint256 i; i < 5; ++i) {
+            _ptCd(m, 24 + i, proof, P_QUOT + 128 * i, coeff);
+            coeff = mulmod(coeff, zn2, R);
+        }
+    }
+
+    /// `eval = −r0 + Σ_{i=1..5} v^i w_{i−1} + Σ_{i=6..9} v^i sigma_{i−6} + u permNext`, the linearisation's constant
+    /// `r0 = PI − α² L_0 − α permNext (γ + w4) Π_{i<4} (γ + w_i + β sigma_i)`.
+    function _eval(St memory st, Ch memory c, uint256[10] memory vp) private pure returns (uint256 ev) {
+        uint256 acc = mulmod(mulmod(c.alpha, st.e[9], R), addmod(c.gamma, st.e[4], R), R);
+        for (uint256 i; i < 4; ++i) {
+            acc = mulmod(acc, addmod(addmod(c.gamma, st.e[i], R), mulmod(c.beta, st.e[5 + i], R), R), R);
+        }
+        uint256 r0 = addmod(addmod(st.pi, R - mulmod(st.alpha2, st.l1, R), R), R - acc, R);
+        ev = R - r0;
+        for (uint256 i; i < 9; ++i) {
+            ev = addmod(ev, mulmod(vp[1 + i], st.e[i], R), R);
+        }
+        ev = addmod(ev, mulmod(c.u, st.e[9], R), R);
+    }
+
+    /// `A = [open] + u [shifted]`: `u [shifted]` by a one-point G1MSM, then G1ADD (`open` is checked in `B`'s G1MSM).
+    function _msmA(Ch memory c, bytes calldata proof) private view returns (bytes memory) {
+        bytes memory m = new bytes(160);
+        _ptCd(m, 0, proof, P_SHIFT, c.u);
+        bytes memory us = _call(_g1MsmAt(), m, 128);
+        bytes memory add2 = new bytes(256);
+        assembly ("memory-safe") {
+            calldatacopy(add(add2, 32), add(proof.offset, P_OPEN), 128)
+            mcopy(add(add2, 160), add(us, 32), 128)
+        }
+        return _call(_g1AddAt(), add2, 128);
+    }
+
+    /// `e(A, [β]_2) · e(−B, [1]_2) == 1`.
+    function _pairing(bytes memory key, bytes memory a, bytes memory negB) private view {
+        bytes memory in_ = new bytes(768);
+        assembly ("memory-safe") {
+            let d := add(in_, 32)
+            let k := add(key, 32)
+            mcopy(d, add(a, 32), 128)
+            mcopy(add(d, 128), add(k, K_BH), 256)
+            mcopy(add(d, 384), add(negB, 32), 128)
+            mcopy(add(d, 512), add(k, K_H), 256)
+        }
+        if (uint256(bytes32(_call(_pairingAt(), in_, 32))) != 1) revert BadProof();
+    }
+
+    // ------------------------------------------------------------------ helpers
+
+    function _pow5(uint256 x) private pure returns (uint256) {
+        uint256 x2 = mulmod(x, x, R);
+        return mulmod(mulmod(x2, x2, R), x, R);
+    }
+
+    /// `x^(r−2)`, refused at 0 (a Lagrange denominator `ζ = ω^i`).
+    function _inv(uint256 x) private pure returns (uint256 y) {
+        if (x == 0) revert BadProof();
+        assembly ("memory-safe") {
+            y := 1
+            for { let e := sub(R, 2) } e { e := shr(1, e) } {
+                if and(e, 1) { y := mulmod(y, x, R) }
+                x := mulmod(x, x, R)
+            }
+        }
+    }
+
+    /// A precompile call that must succeed with exactly `outLen` bytes, all gas forwarded (ZAP-37): a failure is a
+    /// refused input (`BadProof`), another length a missing precompile (`PrecompileMissing`).
+    function _call(address at, bytes memory input, uint256 outLen) private view returns (bytes memory out) {
+        bool ok;
+        uint256 n;
+        out = new bytes(outLen);
+        assembly ("memory-safe") {
+            ok := staticcall(gas(), at, add(input, 32), mload(input), add(out, 32), outLen)
+            n := returndatasize()
+        }
+        if (!ok) revert BadProof();
+        if (n != outLen) revert PrecompileMissing();
+    }
+
+    function _isIdentity(bytes calldata proof, uint256 o) private pure returns (bool z) {
+        assembly ("memory-safe") {
+            let p := add(proof.offset, o)
+            z := iszero(
+                or(
+                    or(calldataload(p), calldataload(add(p, 32))),
+                    or(calldataload(add(p, 64)), calldataload(add(p, 96)))
+                )
+            )
+        }
+    }
+
+    function _word(bytes memory b, uint256 o) private pure returns (bytes32 w) {
+        assembly ("memory-safe") {
+            w := mload(add(add(b, 32), o))
+        }
+    }
+
+    function _u32(bytes memory b, uint256 o) private pure returns (uint256) {
+        return uint32(bytes4(_word(b, o)));
+    }
+
+    function _ptCd(bytes memory m, uint256 k, bytes calldata proof, uint256 off, uint256 s) private pure {
+        assembly ("memory-safe") {
+            let d := add(add(m, 32), mul(k, 160))
+            calldatacopy(d, add(proof.offset, off), 128)
+            mstore(add(d, 128), s)
+        }
+    }
+
+    function _ptMem(bytes memory m, uint256 k, bytes memory src, uint256 off, uint256 s) private pure {
+        assembly ("memory-safe") {
+            let d := add(add(m, 32), mul(k, 160))
+            mcopy(d, add(add(src, 32), off), 128)
+            mstore(add(d, 128), s)
+        }
+    }
+}

@@ -25,6 +25,8 @@ T3 = "test/zether/pool/PoseidonBls.t.sol"
 PLIB = "smartcontracts/evm/src/zether/pool/ZetherPoolLib.sol"
 T4 = "test/zether/pool/ZetherPoolTree.t.sol"
 T5 = "test/zether/pool/ZetherPoolDerive.t.sol"
+PV = "smartcontracts/evm/src/zether/pool/ZetherPoolVerifier.sol"
+T7 = "test/zether/pool/PoolPlonk.t.sol"
 # the first round's constants of state words 1 and 2 (generated; regenerate both if the generator changes)
 RC1 = "0x54dd837eccf180c92c2f53a3476e45a156ab69a403b6b9fdfd8dd970fddcdd9a"
 RC2 = "0x64f56d735286c35f0e7d0a29680d49d54fb924adccf8962eeee225bf9423a85e"
@@ -126,6 +128,47 @@ TASKS = {
             [(PLIB, "abi.encodePacked(chainUid, token)", "abi.encodePacked(chainUid)")],
             forge(T5, "test_deriveEqualsVector"),
             "test_deriveEqualsVector",
+        ),
+    ],
+    # pv-skip-one-point-msm (plan) has no target here: no point of this verifier is used only in G1ADD (`open`, the
+    # G1ADD operand, is an input of B's G1MSM; `shifted` goes through the one-point G1MSM); pv-identity-accepted
+    # covers the one encoding EIP-2537 accepts and ZAP-36 refuses.
+    "7": [
+        (
+            "pv-skip-pi-range",
+            [(PV, "if (publicInputs[i] >= R) revert BadProof();", "")],
+            forge(T7, "test_refusesAliasNullifier"),
+            "test_refusesAliasNullifier",
+        ),
+        (
+            "pv-skip-eval-range",
+            [(PV, "if (st.e[i] >= R) revert BadProof();", "")],
+            forge(T7, "test_refusesAliasPermNext"),
+            "test_refusesAliasPermNext",
+        ),
+        (
+            "pv-identity-accepted",
+            [(PV, "if (_isIdentity(proof, o)) revert BadProof();", "")],
+            forge(T7, "test_refusesPointFixtures"),
+            "test_refusesPointFixtures",
+        ),
+        (
+            "pv-empty-answer-as-zero",
+            [(PV, "if (n != outLen) revert PrecompileMissing();", "")],
+            forge(T7, "test_precompileEmptyAnswer"),
+            "test_precompileEmptyAnswer",
+        ),
+        (
+            "pv-skip-length",
+            [(PV, "if (cCp.length != 0 || proof.length != PROOF_BYTES) revert BadProof();", "if (cCp.length != 0) revert BadProof();")],
+            forge(T7, "test_wrongLength"),
+            "test_wrongLength",
+        ),
+        (
+            "pv-header-usize",
+            [(PV, "(uint256(domain) << 160) | (uint256(inputs) << 96)", "(uint256(uint32(domain)) << 192) | (uint256(uint32(inputs)) << 160)")],
+            forge(T7, "test_transcriptHeaderEqualsVector"),
+            "test_transcriptHeaderEqualsVector",
         ),
     ],
 }
