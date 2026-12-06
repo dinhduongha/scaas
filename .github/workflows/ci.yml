@@ -45,7 +45,7 @@
 #                  sh gate-controls.sh (the gate scripts' and the set generator's negative controls, stubs only);
 #                  python3 -I nethermind/chain/check-provisional-ids.py (each provisional schedule's ids = PqzSetIds.cs);
 #                  at PQZ_SET n2304-kmax4096: pqzl/build.sh native, kat/check.py (KAT); pqzl/check_tbox_fixes.sh, sv/check_sv_fixes.sh;
-#                  ffi pqz-vectors --check, smartcontracts/vectors/pqz/pqz_kat.py --check, ffi/vectors/tamper.py; cargo test --release (stmt, pqzh/ligero, ffi); pqzh/ligero's test-hooks tests (the pool's 'pool_*' and circuit_generic, --features test-hooks); cargo test --release --doc (ffi, pqzl/rust: CLI-UAL-42, without hazmat);
+#                  ffi pqz-vectors --check, smartcontracts/vectors/pqz/pqz_kat.py --check, ffi/vectors/tamper.py; cargo test --release (stmt, pqzh/ligero, ffi); pqzh/ligero's test-hooks tests (the pool's 'pool_*' and circuit_generic, --features test-hooks); ffi's test targets built (--no-run) under PQZL=c (--no-default-features --features pqzl-c,set-<set>,prove,test-hooks); cargo test --release --doc (ffi, pqzl/rust: CLI-UAL-42, without hazmat);
 #                  fuzz smoke (fuzz/run.sh precompile, mutate, codec: 60 s each on the committed corpora)
 #   pqz-gate.yml:  a workflow of its own, not a job here (decisions ARCH-POS-26): pqz-core/gate.sh, every step, at the four sets,
 #                  on demand only (a push to pqz-gate/<name> or a manual run), a post-check no job needs and no merge waits for
@@ -1006,6 +1006,8 @@ jobs:
           # the pool relations' and the generic circuit's tests need the deterministic provers of feature test-hooks
           (cd pqzh/ligero && cargo test --release --features "set-$PQZ_SET,test-hooks" --test 'pool_*' --test circuit_generic)
           (cd ffi && cargo test --release --features prove,test-hooks -- --test-threads 2)
+          # PQZL=c (ffi/run.sh's C-only configuration) compiles every test target: build only (L0 review group 9, Codex R-13)
+          (cd ffi && cargo test --release --no-default-features --features "pqzl-c,set-$PQZ_SET,prove,test-hooks" --tests --no-run)
           # CLI-UAL-42: the raw decryption is not nameable without hazmat (compile_fail doctests)
           (cd ffi && cargo test --release --doc)
           (cd pqzl/rust && cargo test --release --doc)
