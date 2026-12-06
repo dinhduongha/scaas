@@ -507,7 +507,10 @@ contract UADeployTest is Test {
         // CTR-UA-74 (owner 2026-11-25): `msigAt` and two `pure` views moved in, the Aux library (35,099 B) is above the registry
         // (35,069 B) again and is the next gate refused, as after the split
         assertLt(lib, need);
-        assertLt(rl, need);
+        // Task 25c: the entries' loop moved the registration library (34,503 B) above the registry (34,346 B); the Aux library,
+        // deployed before it, is still the next gate refused
+        assertGt(rl, need);
+        assertLt(rl, key);
         assertLt(pl, need); // Task 25-0: the registry 35,049 -> 32,334 B, the Aux library (35,152 B) still above it
         assertGt(key, need);
         _refused(h, need - 1, need, "UARegistry");
