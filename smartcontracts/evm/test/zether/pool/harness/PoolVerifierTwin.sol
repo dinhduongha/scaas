@@ -6,7 +6,8 @@ import {ZetherPoolVerifier} from "../../../../src/zether/pool/ZetherPoolVerifier
 import {PoolTestKeys} from "./PoolTestKeys.sol";
 
 /// FORGE-ONLY: the pool verifier over the test-SRS keys, its precompile addresses constructor immutables (a twin with
-/// an empty account or a costlier proxy in a precompile's place; L2 plan Task 7). UNAUDITED.
+/// an empty account or a costlier proxy in a precompile's place; L2 plan Task 7). Its pinned digests are the test
+/// keys'. UNAUDITED.
 contract PoolVerifierTwin is ZetherPoolVerifier {
     address internal immutable G1ADD;
     address internal immutable G1MSM;
@@ -16,8 +17,21 @@ contract PoolVerifierTwin is ZetherPoolVerifier {
         (G1ADD, G1MSM, PAIRING) = (g1add, g1msm, pairing);
     }
 
-    function _keyBytes(uint8 circuitId) internal pure override returns (bytes memory) {
+    function _keyBytes(uint8 circuitId) internal view virtual override returns (bytes memory) {
         return PoolTestKeys.keyBytes(circuitId);
+    }
+
+    function _keyDigest(uint8 circuitId) internal view virtual override returns (bytes32) {
+        return PoolTestKeys.keyDigest(circuitId);
+    }
+
+    function POOL_KEY_DIGESTS(uint8 circuitId) external view virtual override returns (bytes32) {
+        return PoolTestKeys.keyDigest(circuitId);
+    }
+
+    /// No transcript: the test SRS is seeded, not a ceremony's.
+    function POOL_TRANSCRIPT_SHA256() external pure override returns (bytes32) {
+        return 0;
     }
 
     function _g1AddAt() internal view override returns (address) {
@@ -57,6 +71,43 @@ contract PoolVerifierTwin is ZetherPoolVerifier {
 
     function g2Compressed(uint8 circuitId) external pure returns (bytes memory) {
         return _g2Compressed(PoolTestKeys.keyBytes(circuitId));
+    }
+}
+
+/// FORGE-ONLY: the test-key verifier set with a key library's place taken (L2 plan Task 9): `pin` sets another pinned
+/// digest, `serve` another key's bytes, `report` another library report.
+contract PoolKeySetTwin is PoolVerifierTwin {
+    mapping(uint8 => bytes) internal served;
+    mapping(uint8 => bytes32) internal reported;
+    mapping(uint8 => bytes32) internal pinned;
+
+    constructor() PoolVerifierTwin(address(0x0b), address(0x0c), address(0x0f)) {}
+
+    function serve(uint8 circuitId, bytes calldata preimage) external {
+        served[circuitId] = preimage;
+    }
+
+    function report(uint8 circuitId, bytes32 digest) external {
+        reported[circuitId] = digest;
+    }
+
+    function pin(uint8 circuitId, bytes32 digest) external {
+        pinned[circuitId] = digest;
+    }
+
+    function _keyBytes(uint8 circuitId) internal view override returns (bytes memory) {
+        bytes memory b = served[circuitId];
+        return b.length != 0 ? b : PoolTestKeys.keyBytes(circuitId);
+    }
+
+    function _keyDigest(uint8 circuitId) internal view override returns (bytes32) {
+        bytes32 d = reported[circuitId];
+        return d != 0 ? d : PoolTestKeys.keyDigest(circuitId);
+    }
+
+    function POOL_KEY_DIGESTS(uint8 circuitId) external view override returns (bytes32) {
+        bytes32 d = pinned[circuitId];
+        return d != 0 ? d : PoolTestKeys.keyDigest(circuitId);
     }
 }
 

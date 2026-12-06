@@ -28,6 +28,7 @@ T5 = "test/zether/pool/ZetherPoolDerive.t.sol"
 PV = "smartcontracts/evm/src/zether/pool/ZetherPoolVerifier.sol"
 T7 = "test/zether/pool/PoolPlonk.t.sol"
 T8 = "test/zether/pool/PoolPlonkCp.t.sol"
+T9 = "test/zether/pool/PoolKeys.t.sol"
 # the first round's constants of state words 1 and 2 (generated; regenerate both if the generator changes)
 RC1 = "0x54dd837eccf180c92c2f53a3476e45a156ab69a403b6b9fdfd8dd970fddcdd9a"
 RC2 = "0x64f56d735286c35f0e7d0a29680d49d54fb924adccf8962eeee225bf9423a85e"
@@ -205,6 +206,26 @@ TASKS = {
             ],
             forge(T8, "test_refusesCpNotOpened"),
             "test_refusesCpNotOpened",
+        ),
+    ],
+    "9": [
+        (
+            "key-trust-report",
+            [(PLIB, "if (sha256(set.keyBytes(ids[i])) != set.POOL_KEY_DIGESTS(ids[i]))", "if (set.keyDigest(ids[i]) != set.POOL_KEY_DIGESTS(ids[i]))")],
+            forge(T9, "test_libraryReportingReleaseDigestOverOtherBytes_refused"),
+            "test_libraryReportingReleaseDigestOverOtherBytes_refused",
+        ),
+        (
+            "key-id-no-assoc-bit",
+            [(PLIB, "+ (l.associationMode != 0 ? 2 : 0)", "")],
+            forge(T9, "test_circuitIdFormula"),
+            "test_circuitIdFormula",
+        ),
+        (
+            "key-check-three",
+            [(PLIB, "for (uint256 i; i < 4; ++i) {", "for (uint256 i; i < 3; ++i) {")],
+            forge(T9, "test_checkKeysEveryPosition"),
+            "test_checkKeysEveryPosition",
         ),
     ],
 }

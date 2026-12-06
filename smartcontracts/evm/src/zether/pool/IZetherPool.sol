@@ -6,4 +6,6 @@ pragma solidity ^0.8.24;
 interface IZetherPool {
     /// ZAP-25: the association path does not lead to the current association root (a deposit moved it; retry).
     error AssociationPathStale();
+    /// ZAP-9: the verifier set serves bytes for `circuitId` whose sha256 is not the release's pinned digest.
+    error PoolKeyDigest(uint8 circuitId);
 }

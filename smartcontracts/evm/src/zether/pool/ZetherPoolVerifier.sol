@@ -75,6 +75,19 @@ abstract contract ZetherPoolVerifier is IZetherPoolVerifier {
     /// The digest preimage of `circuitId`'s key (ZAP-9), served by the key libraries linked into the set.
     function _keyBytes(uint8 circuitId) internal view virtual returns (bytes memory);
 
+    /// The key library's own report of `circuitId`'s digest.
+    function _keyDigest(uint8 circuitId) internal view virtual returns (bytes32);
+
+    /// @inheritdoc IZetherPoolVerifier
+    function keyBytes(uint8 circuitId) external view returns (bytes memory) {
+        return _keyBytes(circuitId);
+    }
+
+    /// @inheritdoc IZetherPoolVerifier
+    function keyDigest(uint8 circuitId) external view returns (bytes32) {
+        return _keyDigest(circuitId);
+    }
+
     function _g1AddAt() internal view virtual returns (address) {
         return address(0x0b);
     }

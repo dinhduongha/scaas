@@ -3,6 +3,7 @@ pragma solidity ^0.8.24;
 
 import {HashToCurve} from "../../common/HashToCurve.sol";
 import {IZetherPool} from "./IZetherPool.sol";
+import {IZetherPoolVerifier} from "./IZetherPoolVerifier.sol";
 import {PoseidonBls} from "./PoseidonBls.sol";
 import {ZetherPoolStore} from "./ZetherPoolStore.sol";
 import {ZetherPoolTypes} from "./ZetherPoolTypes.sol";
@@ -102,6 +103,33 @@ library ZetherPoolLib {
             uint256(keccak256(abi.encode(ZetherPoolTypes.LABEL_TAG, chainUid, token, depositor, source, nonce)))
                 % ZetherPoolTypes.R
         );
+    }
+
+    // ------------------------------------------------------------------ keys (ZAP-9)
+
+    /// A withdraw's `circuitId`: `8 hidden + 4 ragequitMode + 2 association + auditorLink`, association 1 under
+    /// `CHAIN_DERIVED` or `NAMED_ASP`.
+    function _withdrawId(bool hidden) internal view returns (uint8) {
+        ZetherPoolStore.Layout storage l = ZetherPoolStore.$();
+        return (hidden ? 8 : 0) + 4 * l.ragequitMode + (l.associationMode != 0 ? 2 : 0) + (l.auditorLink ? 1 : 0);
+    }
+
+    /// A ragequit's `circuitId`: `16 + ragequitMode`.
+    function _ragequitId() internal view returns (uint8) {
+        return 16 + ZetherPoolStore.$().ragequitMode;
+    }
+
+    /// The deposit's `circuitId`: 18, CP-PLONK (circuit 19, LegoGroth16, is PLANNED).
+    function _depositId() internal pure returns (uint8) {
+        return 18;
+    }
+
+    /// The token's own check of its keys: `sha256` of the bytes the set serves against the set's pinned digest, never
+    /// the key library's report (`PoolKeyDigest`).
+    function _checkKeys(IZetherPoolVerifier set, uint8[4] memory ids) internal view {
+        for (uint256 i; i < 4; ++i) {
+            if (sha256(set.keyBytes(ids[i])) != set.POOL_KEY_DIGESTS(ids[i])) revert IZetherPool.PoolKeyDigest(ids[i]);
+        }
     }
 
     /// `leaf` at `index` against `frontier`: only the right-level entries are read (a left level ignores its entry),
