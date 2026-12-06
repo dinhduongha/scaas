@@ -276,3 +276,130 @@ fn hex_of(b: &[u8]) -> String {
     }
     s
 }
+
+/// the relation tests' `cheat_*` tests (no parameters: `cheat_ok` is a helper), `<file stem>::<name>` (the five files whose cases `cheat.json` holds)
+fn cheat_tests() -> Vec<String> {
+    let files = [
+        (
+            "pool_withdraw",
+            include_str!("../../pqzh/ligero/tests/pool_withdraw.rs"),
+        ),
+        (
+            "pool_creator",
+            include_str!("../../pqzh/ligero/tests/pool_creator.rs"),
+        ),
+        (
+            "pool_hidden",
+            include_str!("../../pqzh/ligero/tests/pool_hidden.rs"),
+        ),
+        (
+            "pool_note_in",
+            include_str!("../../pqzh/ligero/tests/pool_note_in.rs"),
+        ),
+        (
+            "pool_ragequit_link",
+            include_str!("../../pqzh/ligero/tests/pool_ragequit_link.rs"),
+        ),
+    ];
+    let mut v = Vec::new();
+    for (stem, src) in files {
+        for l in src
+            .lines()
+            .filter(|l| l.starts_with("fn cheat_") && l.ends_with("() {"))
+        {
+            let n = &l[3..l.find('(').unwrap()];
+            v.push(format!("{stem}::{n}"));
+        }
+    }
+    v
+}
+
+/// the `Cheat` variants (pool::hooks)
+fn cheat_variants() -> Vec<String> {
+    let src = include_str!("../../pqzh/ligero/src/pool/hooks.rs");
+    let body = &src[src.find("pub enum Cheat {").unwrap()..];
+    let body = &body[..body.find("\n}").unwrap()];
+    body.lines()
+        .filter_map(|l| l.trim().strip_suffix(','))
+        .filter(|l| !l.starts_with("//"))
+        .map(str::to_string)
+        .collect()
+}
+
+/// PQP-119's cheat rows (n2304-kmax4096 only), the generator's rows in order: each refused by the verifier with its stored proof (keccak256 its
+/// row's); one row per `cheat_*` test of the relation tests (its first case), the withdraw tests' four key-chain cheats
+/// two (`WITHDRAW` and `WITHDRAW-COMMIT`, as §15 names each; controller call on the rows' size), and every `Cheat`
+/// variant of a production relation in a killing row (`PathSel` is Task 9's isolated gadget; `CarryM`'s only row,
+/// `cheat_carry_5`, is the one refusal-only row, counted apart: Codex Y-7, controller call 212)
+#[test]
+fn cheats_refused() {
+    let path = vectors().join(SET).join("cheat.json");
+    if SET != "n2304-kmax4096" {
+        assert!(!path.exists(), "cheat.json only at n2304-kmax4096");
+        return;
+    }
+    let s = fs::read_to_string(path).unwrap();
+    let rows: Vec<&str> = s.lines().filter(|l| l.contains("\"name\":")).collect();
+    for r in &rows {
+        let pf = stored_proof(r).expect("every cheat row carries its proof");
+        assert_eq!(
+            hex_of(&pqzh_ligero::merkle::keccak(&[&pf])),
+            field(r, "proofKeccak")
+        );
+        let stmt = unhex(field(r, "stmt"));
+        assert!(
+            !pqz_ffi::pool::verify(num(r, "op") as u8, &stmt, &pf).unwrap(),
+            "{} accepted",
+            field(r, "name")
+        );
+    }
+    let names: Vec<&str> = rows.iter().map(|r| field(r, "name")).collect();
+    // the generator's rows (pqzh_ligero::pool::fixture::cheats) are the committed rows, in order
+    let reg: Vec<String> = pqzh_ligero::pool::fixture::cheats::cheats()
+        .into_iter()
+        .map(|r| r.name)
+        .collect();
+    assert_eq!(reg, names, "cheat.json's rows are the generator's");
+    // one row per cheat test, its first case; the withdraw tests' key chain once per relation (PUB, STEP_A)
+    let two = [
+        "pool_withdraw::cheat_ak",
+        "pool_withdraw::cheat_ivk",
+        "pool_withdraw::cheat_addr",
+        "pool_withdraw::cheat_nf_nk",
+    ];
+    let tests = cheat_tests();
+    for t in &tests {
+        let got = names
+            .iter()
+            .filter(|n| **n == t.as_str() || n.starts_with(&format!("{t}/")))
+            .count();
+        let want = if two.contains(&t.as_str()) { 2 } else { 1 };
+        assert_eq!(got, want, "the rows of {t}");
+    }
+    assert_eq!(tests.len(), 67, "the cheat tests");
+    assert_eq!(rows.len(), 71);
+    let only: Vec<&str> = rows
+        .iter()
+        .filter(|r| r.contains("\"refusalOnly\":true"))
+        .map(|r| field(r, "name"))
+        .collect();
+    assert_eq!(
+        only,
+        ["pool_withdraw::cheat_carry_5"],
+        "the refusal-only rows"
+    );
+    for c in cheat_variants() {
+        let killing = rows.iter().any(|r| {
+            r.contains("\"refusalOnly\":false") && r.contains(&format!("\"cheat\":\"{c}\""))
+        });
+        assert_eq!(
+            killing,
+            !["PathSel", "CarryM"].contains(&c.as_str()),
+            "{c}: in a killing row"
+        );
+    }
+    assert!(
+        s.contains("\"counts\": {\"rows\":71,\"killing\":70,\"refusalOnly\":1}"),
+        "the counts line"
+    );
+}

@@ -748,6 +748,59 @@ fn proofs(dir: &Path) -> Result<Vec<(String, String)>, String> {
             ("proof", q(&hex(&pf))),
         ]));
     }
+    // cheat.json (n2304-kmax4096 only, PQP-119): every case of the relation tests' cheats, refused by the verifier
+    if SET == "n2304-kmax4096" {
+        let p = pqzh_ligero::Params::proven();
+        let mut crow = Vec::new();
+        let (mut killing, mut only) = (0usize, 0usize);
+        for r in pqzh_ligero::pool::fixture::cheats::cheats() {
+            let pf = pqzh_ligero::pool::rel::prove_cheat(r.op, &r.stmt, &r.wit, SEED, &p, r.cheat)
+                .map_err(|e| format!("{}: the cheat prover: {e}", r.name))?;
+            if pqz_ffi::pool::verify(r.op, &r.stmt, &pf).unwrap_or(true) {
+                return Err(format!("{}: the cheat proof is accepted", r.name));
+            }
+            let file = format!("cheats/{}.bin.json", cheat_file(&r.name));
+            let kk = hex(&keccak(&[&pf]));
+            if r.refusal_only {
+                only += 1;
+            } else {
+                killing += 1;
+            }
+            crow.push(obj(&[
+                ("name", q(&r.name)),
+                ("op", r.op.to_string()),
+                (
+                    "cheat",
+                    r.cheat.map_or("null".into(), |c| q(&format!("{c:?}"))),
+                ),
+                ("refusalOnly", r.refusal_only.to_string()),
+                ("valid", "false".into()),
+                ("zeroKnowledge", "false".into()),
+                ("stmtLen", r.stmt.len().to_string()),
+                ("proofLen", pf.len().to_string()),
+                ("proofKeccak", q(&kk)),
+                ("proofFile", q(&file)),
+                ("stmt", q(&hex(&r.stmt))),
+            ]));
+            files.push((
+                file,
+                doc(
+                    vec![
+                        format!("  \"name\": \"{}\"", r.name),
+                        "  \"zeroKnowledge\": false".into(),
+                        format!("  \"proofKeccak\": \"{kk}\""),
+                    ],
+                    vec![format!("  \"proof\": \"{}\"", hex(&pf))],
+                ),
+            ));
+        }
+        let mut h = head("cheat");
+        h.push(format!(
+            "  \"counts\": {{\"rows\":{},\"killing\":{killing},\"refusalOnly\":{only}}}",
+            crow.len()
+        ));
+        files.push(("cheat.json".into(), doc(h, vec![section("rows", &crow)])));
+    }
     files.push((
         "stmts.json".into(),
         doc(head("stmts"), vec![section("rows", &rows)]),
@@ -768,6 +821,19 @@ fn proofs(dir: &Path) -> Result<Vec<(String, String)>, String> {
         doc(head("forced"), vec![section("rows", &forced)]),
     ));
     Ok(files)
+}
+
+/// a cheat row's file name: its name with every other character than `[A-Za-z0-9_]` as `-`
+fn cheat_file(name: &str) -> String {
+    name.chars()
+        .map(|c| {
+            if c.is_ascii_alphanumeric() || c == '_' {
+                c
+            } else {
+                '-'
+            }
+        })
+        .collect()
 }
 
 /// the stage's problems in `dir`, [] if none (its inputs' sha256 first: STALE_INPUT)
@@ -796,13 +862,18 @@ fn check_proofs(dir: &Path) -> Vec<String> {
         }
     }
     // a proof file this stage does not write
-    if let Ok(rd) = fs::read_dir(dir.join("proofs")) {
-        for e in rd.flatten() {
-            let p = format!("proofs/{}", e.file_name().to_string_lossy());
-            if !files.iter().any(|(x, _)| *x == p) {
-                bad.push(format!("{p} not written by this stage"));
+    for sub in ["proofs", "cheats"] {
+        if let Ok(rd) = fs::read_dir(dir.join(sub)) {
+            for e in rd.flatten() {
+                let p = format!("{sub}/{}", e.file_name().to_string_lossy());
+                if !files.iter().any(|(x, _)| *x == p) {
+                    bad.push(format!("{p} not written by this stage"));
+                }
             }
         }
+    }
+    if SET != "n2304-kmax4096" && dir.join("cheat.json").exists() {
+        bad.push("cheat.json at a set other than n2304-kmax4096".into());
     }
     bad
 }
@@ -839,6 +910,9 @@ fn main() -> ExitCode {
         Some("proofs") => match proofs(&dir) {
             Ok(files) => {
                 fs::create_dir_all(dir.join("proofs")).expect("the proofs directory");
+                if SET == "n2304-kmax4096" {
+                    fs::create_dir_all(dir.join("cheats")).expect("the cheats directory");
+                }
                 for (path, text) in &files {
                     fs::write(dir.join(path), text).expect("write a proofs-stage file");
                 }
@@ -870,6 +944,9 @@ fn main() -> ExitCode {
                     "selftest.json",
                     "forced.json",
                 ]);
+                if SET == "n2304-kmax4096" {
+                    done.extend(["cheat.json", "cheats/"]);
+                }
             }
             if bad.is_empty() {
                 println!(

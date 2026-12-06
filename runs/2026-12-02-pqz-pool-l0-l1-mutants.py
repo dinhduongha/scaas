@@ -45,6 +45,8 @@ T18 = (
 )
 # Task 20: pqz-core stage proofs (R-ffi --test pool_vectors, the selection test alone)
 T20 = T18 + " proof_rows_follow_selection"
+FXC = "pqz-core/pqzh/ligero/src/pool/fixture/cheats.rs"
+T20C = T18 + " cheats_refused"
 # Task 17: clientkeys stage derive (R-ck)
 CKP = "clients/clientkeys/src/pqz-pool.js"
 CKV = "clients/clientkeys/scripts/pqz-pool-vectors.mjs"
@@ -101,6 +103,12 @@ TASKS = {
             [(VBIN, "        .max_by_key(|&(n, f)| cost(n, f))", "        .max_by_key(|&(n, f)| { let c = cost(n, f); (c.0, c.1, usize::from(f.c), c.2) })")],
             T20,
             "proof_rows_follow_selection",
+        ),
+        (
+            "v-skip-cheat-row",
+            [(FXC, '    add("cheat_owner2", wd::PUB, Some(Cheat::Owner2), wd::T::Honest);', "")],
+            T20C,
+            "cheats_refused",
         ),
     ],
     "19": [

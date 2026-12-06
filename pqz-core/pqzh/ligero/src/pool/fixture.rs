@@ -4,6 +4,15 @@
 //! (`ring::encrypt`); the same values as the relation tests' honest cases (tests/pool_*.rs). pqz-ffi's pool tests and
 //! the vector generator prove them. UNAUDITED.
 
+/// the relation tests' builders, cheats included (Task 20b: moved from tests/pool_*.rs; the vector generator's
+/// `cheat.json` rows are built by them)
+pub mod cheats;
+pub mod creator;
+pub mod hidden;
+pub mod note_in;
+pub mod ragequit_link;
+pub mod withdraw;
+
 use pqz_stmt::pool::{
     op_tag, Amount, Body, Flags, Header, Link, NoteIn, NoteOut, Payout, PoolName, PoolStmt,
     Ragequit, Withdraw, WithdrawHidden, PQZH_POOL_ID_MDS, PQZH_POOL_ID_P2,

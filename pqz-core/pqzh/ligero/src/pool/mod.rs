@@ -2,6 +2,14 @@
 //! The PQZ anonymity pool's core (docs/superpowers/specs/2026-11-30-pqz-anonymity-core.md; controller call 2: a module
 //! of `pqzh-ligero`): the pool hash (PQP-10, PQP-11), the note tree (PQP-7) and the
 //! constraint builder, its gadgets and the relations (PQP-52). UNAUDITED.
+// Task 20b: the fixtures (the relation tests' builders, cheats included) and the hooks are absent without `test-hooks`
+// (these doc tests fail to compile in a production build; under `test-hooks` they are not doc tests)
+#![cfg_attr(
+    not(feature = "test-hooks"),
+    doc = "```compile_fail\nuse pqzh_ligero::pool::fixture::cheats::cheats;\n```",
+    doc = "```compile_fail\nuse pqzh_ligero::pool::fixture::withdraw::fixture;\n```",
+    doc = "```compile_fail\nuse pqzh_ligero::pool::hooks::Cheat;\n```"
+)]
 
 /// whether test-hooks cheat `c` is in force (never in a production build)
 macro_rules! cheat {
