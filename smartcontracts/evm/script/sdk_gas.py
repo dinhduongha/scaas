@@ -147,6 +147,16 @@ def self_test():
         with open(os.path.join(d, "A.json"), "w") as fh:
             fh.write(form({"a_x": 1}))
         assert union(old, d)[0] == ["c_y: 3 -> 4"]
+    # review X-5: the committed table maps PqChat's app class (3) and its storeMessage pins, not every app class: a new
+    # class (4, PqVault) is refused until it names its contract
+    real = rules()
+    assert contract_of("app_3_createSession_used_x", real) == "PqChat"
+    assert contract_of("app_storeMessage_used_x", real) == "PqChat"
+    try:
+        contract_of("app_4_createVault_used_vault", real)
+        raise AssertionError("an app class without a rule passed")
+    except SystemExit:
+        pass
     print("sdk_gas self-test ok")
 
 
