@@ -18,7 +18,7 @@ L.NOT_CODE = [f":!{L.RUNS}/2026-12-06-sdk-gas-*-mutants.txt"]
 
 GAS = "clients/scaas-sdk/src/op/gas.rs"
 GEN = "clients/scaas-sdk/gas/generate.py"
-SDK = "cd clients/scaas-sdk && ${CAPPED:-../../scripts/capped} cargo test --locked --offline -j2 --lib op::gas::tests::reference_rows_hold_their_sources"
+SDK = "cd clients/scaas-sdk && ${CAPPED:-../../scripts/capped} cargo test --locked --offline -j2 --lib op::gas::tests"
 CHECK = "python3 -I clients/scaas-sdk/gas/generate.py --check || { echo 'FAIL: generate --check'; exit 1; }"
 MUTANTS = [
     (
@@ -26,12 +26,12 @@ MUTANTS = [
         [
             (
                 GAS,
-                'for (part, rows) in [("base", &mut base), ("verify", &mut verify)] {',
-                'for (part, rows) in [("base", &mut base)] {',
+                "                    rows.extend(r);",
+                '                    if part == "base" {\n                        rows.extend(r);\n                    }',
             )
         ],
         SDK,
-        "reference_rows_hold_their_sources",
+        "op::gas::tests",
     ),
     (
         "split-one-file",
