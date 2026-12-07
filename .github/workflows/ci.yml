@@ -11,6 +11,7 @@
 #                  T=$(mktemp -d); forge build src --sizes --json > "$T"/sizes.json; python3 ../../scripts/size_gate.py "$T"/sizes.json size-baseline
 #                  python3 -I script/sdk_gas.py self-test; SDK_GAS_SEEN=true forge test --match-path '{test/gas/*.t.sol,test/pqchat/PqChatSdkGas.t.sol}';
 #                  python3 -I script/sdk_gas.py check --seen cache/test-fixtures/sdk-gas-seen.log (each key in its measured contract's file, pinned)
+#                  in clients/clientkeys npm ci --ignore-scripts (Node 26.13.1), forge build src test/helpers, then python3 script/pqz/e2e.py --self-test (offline)
 #   contract-<family>: smartcontracts/scripts/test.sh <family> (unit and in-process tests; localnet e2e stays local), toolchains as local:
 #   contract-soroban:  test.sh soroban (cargo test)
 #   contract-solana:   test.sh solana (build.sh solana = cargo build-sbf, Agave 4.4.2 / platform-tools v1.57, SBPFv3; cargo test on LiteSVM)
@@ -409,6 +410,19 @@ jobs:
           python3 ../../scripts/size_gate.py --self-test
           forge build src --sizes --json > "$RUNNER_TEMP"/sizes.json || true
           python3 ../../scripts/size_gate.py "$RUNNER_TEMP"/sizes.json size-baseline
+      # follow-up FC-3: e2e.py's offline self-test (no chain: messages, registry arguments and calldata against
+      # portable.json, the release rows over src/ and test/helpers/ (its mocks), the size baseline read through
+      # size_gate's loader); it builds its messages through clients/clientkeys, so that package's dependencies first
+      - uses: actions/setup-node@v7
+        if: matrix.set == 'n2304-kmax4096'
+        with:
+          node-version: 26.13.1
+      - name: e2e.py --self-test (offline)
+        if: matrix.set == 'n2304-kmax4096'
+        run: |
+          (cd ../../clients/clientkeys && npm ci --ignore-scripts)
+          forge build src test/helpers
+          python3 script/pqz/e2e.py --self-test
       # the SDK gas pins, one file per measured contract (owner 2026-12-06): every key in its contract's file only, in one
       # file, and pinned by a test (the run logs each pinned key)
       - name: SDK gas pins (sdk_gas.py)

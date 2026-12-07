@@ -237,7 +237,7 @@ dimension table. A row may say `N/A: <reason>`, but it may not be deleted. Each 
 <one paragraph: what changed, its spec / plan / decisions by path and id, its size>
 
 ## Rules, by precedence
-1. `docs/decisions.md` entries with `owner: yes`.
+1. `docs/decisions/` entries (indexed in `docs/decisions.md`) with `owner: yes`.
 2. The component docs: <paths>.
 3. The spec and plan: <paths>.
 4. `AGENTS.md`, above all "Rules that do not bend".

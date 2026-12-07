@@ -7,4 +7,7 @@ ignore = [
   # (CTR-PQZ-0028 Change, 2026-11-28); exit alloy on k256 >= 0.14 (checked 2026-11-29); review by 2027-02-28
   # (deny.toml)
   "RUSTSEC-2026-0387",
+  # pqcrypto-falcon 0.4.1, no patched release: dev-dependency only, feature serialization off, the tests only
+  # sign and never deserialise or verify a DetachedSignature; owner 2026-12-07; review by 2027-02-28 (deny.toml)
+  "RUSTSEC-2026-0651",
 ]

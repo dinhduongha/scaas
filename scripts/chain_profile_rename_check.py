@@ -52,6 +52,7 @@ SCAN = [
     "docs/clients/",
     "docs/integration.md",
     "docs/decisions.md",
+    "docs/decisions/",
     "docs/networks/",
     "docs/audit/prompts/",
     "docs/superpowers/specs/2026-11-17-scaas-sdk.md",
@@ -190,6 +191,10 @@ EXEMPT = [
     ("docs/audit/prompts/prompt-scaas-tui.md", ""),
     ("docs/audit/prompts/prompt-scaas-profile.md", ""),
     ("docs/clients/scaas-matrix.md", ""),
+    # the register's entries of the user-profile families and of section 42 (one file per entry since the split)
+    ("docs/decisions/CLI-UPR-*.md", ""),
+    ("docs/decisions/CLI-MTX-*.md", ""),
+    ("docs/decisions/CLI-TUI-*.md", ""),
     ("docs/audit/prompts/prompt-scaas-matrix.md", ""),
     # a vector row's reason text (vectors/ua kinds), compared by the test: not one of §15's vectors
     ("smartcontracts/evm/test/ua/UARegistry.t.sol", r"hedera-native outside a Hedera profile"),

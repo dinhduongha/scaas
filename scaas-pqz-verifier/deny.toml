@@ -29,6 +29,7 @@ ignore = [
   # tests/verdict_key.rs, the anvil tests' wallets). Exit: alloy on k256 >= 0.14 (checked 2026-11-29: alloy 2.6.1,
   # the newest, with alloy-signer and alloy-primitives 1.7.3, still requires k256 ^0.13).
   { id = "RUSTSEC-2026-0387", reason = "via alloy 2.6.1's k256 0.13.4 on public data only; the verdict key signs with k256 0.14.0; exit alloy on k256 >= 0.14 (checked 2026-11-29); review by 2027-02-28" },
+  { id = "RUSTSEC-2026-0651", reason = "pqcrypto-falcon 0.4.1 (Deserialize of DetachedSignature takes an unbounded length; no patched release, the crate is unmaintained and its repository archived): dev-dependency only (tests/anvil.rs, the holders' Falcon-512 signer); feature serialization is off (default-features = false, no serde in its Cargo.lock entry), so DetachedSignature derives no Deserialize; the tests only sign (detached_sign, then as_bytes) and never deserialise or verify a DetachedSignature, the contracts' verifiers check the bytes; owner 2026-12-07 (ARCH-POS-0030); review by 2027-02-28" },
   # unmaintained, no vulnerability
   { id = "RUSTSEC-2024-0436", reason = "paste: proc macro of alloy-primitives and ark-ff 0.5, build-time only, not in the runtime" },
   { id = "RUSTSEC-2026-0165", reason = "pqcrypto-falcon: dev-dependency only (tests/anvil.rs, the holders' Falcon-512 signer)" },
