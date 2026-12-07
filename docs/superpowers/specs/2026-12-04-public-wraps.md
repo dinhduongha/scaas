@@ -316,8 +316,8 @@ so a broken environment still fails closed: `PoolSinkKeyMismatch()` when the env
 bytes (PQP-5), a key digest that does not match (ZAP-9). **The silent case** is a precompile that passes op 6 and
 answers op 13 with `…00` because the schedule in force has no pool rows yet: every `DEFAULT` token created then has no
 pool for ever, with no error. A pool release of kinds 4 / 5 **whose env names a `PqzKeyVerifier`** is therefore
-published on a chain only after that chain's pool schedule is in force (PWR-16). A release with the zero-dependency
-env has no silent case: a `PRECOMPILE` creation reverts `SelfTestFailed(address(0))` there and an `OFFCHAIN` token is
+published on a chain only after that chain's pool schedule is in force (PWR-16). A release with
+an env that names no `PqzKeyVerifier` (`deps[ENV_PQZ_VERIFIER]` zero) has no silent case: a `PRECOMPILE` creation reverts `SelfTestFailed(address(0))` there and an `OFFCHAIN` token is
 never `DEFAULT`-eligible, so PWR-16 asks no op 13 answer of it.
 
 The answer is stored and served by the view `poolOn()` of each pool design (beside `poolConfig()`, PQP-42 and ZAP-66);
@@ -485,7 +485,8 @@ with too little gas, takes no fee (PWR-14).
 a `publicWraps` answer with the kind's three places set: nothing is sent. **After a simulated `PublicWrapsComplete`
 the caller reads `publicWraps` again and answers the places of that read,** never those of a read made before the
 simulation: another sender may have completed the wraps in between, and the earlier read would give zeros for wraps
-that exist (PWR-14, PWR-15). Otherwise it sends, and starts again. Three
+that exist (PWR-14, PWR-15). The simulation and that read are one logical read, at one block on one endpoint: a
+read answered a block behind the simulation would show the same zeros. Otherwise it sends, and starts again. Three
 sends at most (PWR-13 for the gas limit, PWR-14 for the node lane, PWR-15 for the SDK).
 
 No new event: `TokenCreated` carries `creatorId = PUBLIC_CREATOR`. The entry holds no value, takes none (`msg.value`
@@ -1011,7 +1012,11 @@ a native one holds no gas coin and needs the wrap to exist before its first rela
      parts, written into `submit-lanes.md` with the build. A simulated `PublicWrapsComplete` **completes the job**
      and nothing is sent: so also for an underlying one of whose places stays zero for ever (2 decimals: `[a0, a2,
      0]`), which "the three are set" alone would never satisfy. **The job's result is then a second read:** the lane
-     reads `publicWraps` again, as in step 1 with its address check, and answers the places of that read. The places
+     reads `publicWraps` again, as in step 1 with its address check, and answers the places of that read.
+     **The simulation and that read are one logical read:** both on one endpoint pinned to one block hash, or as
+     the sticky read where the chain profile has no pinned reads
+     ([scaas-rpc](../../clients/scaas-rpc.md#CLI-RPC-05), "The sticky read"); a second read answered a block behind
+     the simulation would end the job `consumed` with zeros. The places
      of the first read are not the result: wraps completed by another sender between that read and the simulation
      would be answered as three zeros. Any other simulated revert is the job's refusal, with the decoded error, as
      for any plain job whose simulation reverts.
@@ -1032,17 +1037,24 @@ a native one holds no gas coin and needs the wrap to exist before its first rela
        sends" holds across restarts.
      - **The job stays live while a send is in flight or something is left to create:** `leased`, and back `queued`
        (`leased → queued`) under the reason `PUBLIC_WRAPS_PENDING`, its status naming the sends made and the one in
-       flight. The job itself is never `signed`, `broadcast`, `mined` or `reverted`: those are its sends' states, so a
+       flight. **A put-back under `PUBLIC_WRAPS_PENDING` counts no attempt:** the lease incremented `attempt_count`
+       and the put-back writes `attempt_count − 1` in its own state write, as the verdict put-back of
+       [job-api](../../node/job-api.md#NODE-JOB-22) does, so the attempt cap
+       ([NODE-LANE-14](../../node/submit-lanes.md#NODE-LANE-14)) never ends a job between its sends. The job itself is never `signed`, `broadcast`, `mined` or `reverted`: those are its sends' states, so a
        client that follows the status feed never takes the first receipt for the job's end.
      - **It ends `consumed`** (`leased → consumed`: the chain shows the job's effect, whoever sent it) when step 2
        finds it complete, with the places of step 2's second read and the hashes of its own sends. A job that finds
        nothing to send ends the same way, with no send.
-     - **It ends `dead`** (`leased → dead`) with the decoded error in step 3's two error cases, and **only once
-       every send of the job is settled**: each of its rows `mined` or `reverted` by a receipt, none `signed` or
-       `broadcast`, and none gap-filled while its original may still land. In either error case a send still in
-       flight comes first (after a restart, or a third send not yet included): the job waits `queued` under
-       `PUBLIC_WRAPS_PENDING`, then runs steps 1 and 2 again, and is `dead` only if they still do not find it
-       complete.
+     - **It ends `dead`** (`leased → dead`) with the decoded error and the hashes of the sends it made, in three
+       cases: step 3's two, and step 2's refusal (a simulated revert other than `PublicWrapsComplete`), which can
+       come after one or two sends, e.g. a newer release's notice opening between them.
+     - **Every terminal end of a job that has made a send waits until its sends are settled.** That holds for
+       `dead` by any cause (the three above, expiry at `validUntil`, the attempt cap, a deny entry) and for
+       `cancelled`: the job is "before submit" for its whole life in the table's terms, so without this rule those
+       edges would end it with a transaction that may still land. Settled means: each row `mined` or `reverted` by
+       its receipt, or `dead` by its gap-fill's receipt; none `signed` or `broadcast`. Until then the job stays
+       `queued` under `PUBLIC_WRAPS_PENDING`; then steps 1 and 2 run once more and decide: `consumed` if they find
+       it complete, else that end.
   5. **The relay-fee form is an ordinary relay job,** one send per job: steps 2 to 4 are the direct row's alone.
      `relay` returns nothing, so the places created come from the receipt's `TokenCreated` logs; the repeat is the
      client's, with a new signature.
@@ -1087,7 +1099,8 @@ node).
   uses the majority option.
 - **SDK, the action:** `create_public_wraps(chain, underlying, wrap_kind)` is PWR-5's loop: read; simulate; on a
   simulated `PublicWrapsComplete` read `publicWraps` again (with the address check) and return the places of that
-  read; with the three places set, return; else send; read again; three sends at most. A
+  read, the simulation and that read being one logical read (one endpoint pinned to one block hash, or the sticky
+  read, as the lane's step 2); with the three places set, return; else send; read again; three sends at most. A
   send is one of: the plain job to the node (the direct row, PWR-14); the transaction itself, with a native account
   and the caller's word; or a relay-fee job. The gas rules are PWR-13's and are not repeated here. **With a relay
   fee** the SDK follows its generic relay-fee flow (§1 item 11): it names a `gas_limit`, takes the fee from the node
@@ -1141,7 +1154,11 @@ node).
   decide the kind follow [ARCH-POS-15](../../decisions.md#ARCH-POS-15)**: failover by default; under the majority
   option both of them, the `publicWraps` read and the `createPublicWraps` call, are **agreed reads at one block**
   ([CLI-RPC-05](../../clients/scaas-rpc.md#CLI-RPC-05): an `eth_call` whose revert is a value, compared by its data).
-  The call is here a read of the chain's state, not the simulation before a send, which stays failover. Only the
+  The call is here a read of the chain's state, not the simulation before a send, which stays failover. **It is the
+  same request to every endpoint:** one explicit gas limit, the direct-send limit of PWR-13's rule 1, and one fixed
+  sender; a request with no gas field would run at each endpoint's own call cap, and two honest endpoints would
+  return a different number of places. **Its compared value is "success, or the revert's data"** and nothing else
+  of the answer: the decision reads no more, and endpoints that clamp the limit differently still agree. Only the
   majority option keeps one node from turning the choice from the post-quantum kind to the classical one (by an
   answer of `SelfTestFailed`, or by no answer); under failover one node's answer can, and what holds in both modes is
   that the kind and its reason are shown. The SDK returns which kind it chose and why, and a wallet shows it.
@@ -1190,8 +1207,8 @@ node).
   `poolSelftestGas`, PQP-51), and its sink pointer is stored (PQP-5); before that every `DEFAULT` token would be created
   without a pool, silently and for ever (PWR-2). **The order is bound to the approval, not to a script:** anyone with a
   live approval publishes (PWR-17), so the approval of such a release is created on a chain only after op 13 has
-  answered `POOL_SELFTEST` there in a mined block and the sink pointer's data equals PQP-5's expansion. **A release
-  with the zero-dependency env** (a chain without the precompile: PWR-19's first release, the `OFFCHAIN` pool of
+  answered `POOL_SELFTEST` there in a mined block and the sink pointer's data equals PQP-5's expansion. **A release with
+  an env that names no `PqzKeyVerifier` (`deps[ENV_PQZ_VERIFIER]` zero)** (a chain without the precompile: PWR-19's first release, the `OFFCHAIN` pool of
   PQP-60) has no silent case (PWR-2) and no op 13 to ask: it is approved with the sink pointer check alone. **A kind 5
   pool release whose env names a `PqzKeyVerifier` also waits for one proven PQZ key** (Codex review 2026-12-07): its
   approval is created only after one holder's PQZ key has been registered and proven on the env's registry line (at
@@ -1392,7 +1409,11 @@ fail); a mismatch answer leaves the job `queued`; a job on a lane whose cap hold
 `consumed` with the three, `queued` under `PUBLIC_WRAPS_PENDING` between its sends and never `mined` at a receipt;
 **a restart after the first receipt:** the lane reads one send from the store, makes at most two more, and a job
 restarted after its third send makes no fourth; a job restarted while its third send is in flight stays `queued`
-under `PUBLIC_WRAPS_PENDING` and is not `dead` before that send's receipt; a lane cap under
+under `PUBLIC_WRAPS_PENDING` and is not `dead` before that send's receipt; **a job whose `validUntil` passes, and
+one that is cancelled, with a send in flight** is not `dead` or `cancelled` before that send's receipt, and ends
+`consumed` if the send completed the wraps; a job put back four times under `PUBLIC_WRAPS_PENDING` is not
+`ATTEMPTS_EXHAUSTED`; a simulated `VersionNotYetUsable` after one send ends the job `dead` with that error and the
+send's hash; a lane cap under
 one reserve is refused with the simulated `PublicWrapGasLow`, nothing sent; a wrap created by another sender between the simulation and the send
 ends `consumed` although that send reverted; a send that reverted for another reason is not resent and the job ends
 `dead` with that error; every state the job passes through is an edge of the shared transition vector, which is unchanged; one send in flight under concurrency; an `mtxCreateToken` job whose
@@ -1412,7 +1433,9 @@ the default `d` exists or a creation is possible now; **the pair:** with only th
 kind 5 release inside its notice, the default for an 18-decimal underlying is `(zether, 6)`; under the majority
 option one node's answer does not turn the default kind, and **with two endpoints** one that fails, or one that
 answers `SelfTestFailed` against the other's creation, gives the error (`EndpointNoMajority`) and no default kind,
-never `zether`; a transport failure under failover gives its error and no default kind; the chosen kind and its
+never `zether`; two honest endpoints with different `eth_call` gas caps agree (the request names its gas limit and
+sender, and only "success, or the revert's data" is compared); a transport failure under failover gives its error
+and no default kind; the chosen kind and its
 reason are returned; an underlying recorded as charging a fee on top is refused `UNDERLYING_FEE_ON_TOP` with nothing
 built, and the same underlying without that record proceeds;
 makes the three in one send under an ample limit, repeats to completion under a limited gas, reports a place another
@@ -1465,7 +1488,7 @@ beside "public wrap" in SDK and client text, with a planted string as its positi
 | M32 | pool eligibility: the set condition dropped (`DEFAULT` resolves on where `HAS_POOL` is false); the `OFFCHAIN` condition dropped; op 13's answer not compared with `POOL_SELFTEST` | 19, 21 |
 | M33 | a failed op 13 call, or a starved or failed `isSupportedOnThisChain()`, resolves to off instead of `ProbeGasLow` | 21 (the sweep, with its positive control) |
 | M34 | `PUBLIC_WRAP_GAS` set under `measured × 1.25`, or over the lower ceiling (through `relay`) with the pin still green; the selection's last arm another literal than `type(uint256).max`; or measured with the reservoir filled (regular gas only); a set's literal answering another set's | 13 (the last arm by its unknown-name row); 10f under 2^24 |
-| M35 | node: the unsigned gate ignored on the direct path; the relay-fee form refused; completion decided by "the three are set" alone; the first read's places answered after a simulated `PublicWrapsComplete`; a fourth send; the send count kept in memory (a restart sends a fourth); the job `mined` at its first send's receipt; a failed send resent; a send that lost a race ends the job with an error | node tests |
+| M35 | node: the unsigned gate ignored on the direct path; the relay-fee form refused; completion decided by "the three are set" alone; the first read's places answered after a simulated `PublicWrapsComplete`; a fourth send; the send count kept in memory (a restart sends a fourth); the job `mined` at its first send's receipt; the job `dead` or `cancelled` while one of its sends is `signed` or `broadcast` (by an error case, by expiry or by a cancel); a put-back under `PUBLIC_WRAPS_PENDING` counted as an attempt; a failed send resent; a send that lost a race ends the job with an error | node tests |
 | M36 | SDK: the cross-check against `public_wrap_address` dropped; the decoder's six places permuted; a send when the simulation reverts `PublicWrapsComplete`; the first read's places returned after that simulation; a relay job handed over although its simulation at its `gas_limit` failed; the step-down dropped, unbounded, applied to a named revert or to a relay, or an empty revert not taken as out of gas | SDK tests |
 | M37 | SDK: the label taken from the name; `RELEASE_DEPRECATED` or `RATE_MISMATCH` never raised; `AUDITOR_BLIND_TO_POOL` decided by a chain read; `no_precompile` reported without the re-confirmation; `UNDERLYING_FEE_ON_TOP` shown as a warning (the wrap goes on) | SDK tests |
 | M38 | step 4's acceptance relaxed: the offset word not checked, or trailing bytes accepted | 7 |
@@ -1559,6 +1582,10 @@ the owner.
     `poolOn()`, `DecimalsUnreadable` for a code-less underlying, the hook as a preview, test 13's address-bound
     views, test 10 at the set without a pool, the stand-in's exact op 13 input, the symbol probe's copy bound, the
     unknown-set row of M34, the size ratchet's file, the factory ahead of the pool with the five-dependency cap.
+    **Re-review of these fixes, 2026-12-07** (Fable, verified by a fresh Fable; controller rulings): every terminal
+    end of a direct job waits for its sends, and a put-back counts no attempt (PWR-14); the agreed deciding call
+    names its gas limit and sender and compares "success, or the revert's data" (PWR-15); the simulation and the
+    second read are one logical read (PWR-5, PWR-14, PWR-15).
     Rejected: a check of the schedule's op 1 row (the chain's PQZ schedule breaks every `PRECOMPILE` PQZ token
     alike, and a later schedule cures it at the same address).
 

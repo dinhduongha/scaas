@@ -4457,12 +4457,9 @@ each kind is UNAUDITED until an audit round covers it. **Gas:** every `PRECOMPIL
 the field alone pays one more precompile call, the pool self-test op 13 (`poolSelftestGas`, not priced yet; the
 smallest row's price, 2,012,000 on the SCaaS testnet schedule, where the schedule has no pool rows and the token then
 gets no pool); the creation gas pins move with the pool release. **The silent case:** a chain whose precompile passes
-op 6 while its schedule has no pool rows yet creates `DEFAULT` tokens without a pool, for ever and with no error; a
-pool release of kinds 4 / 5 whose env names a `PqzKeyVerifier` is approved and published on a chain only after its
-pool schedule is active at the head block; anyone with a live approval publishes, so the order is bound to the
-approval. A release with the zero-dependency env (a chain without the precompile) has no silent case: a `PRECOMPILE`
-creation reverts there and an `OFFCHAIN` token is never `DEFAULT`-eligible, so it is approved on the sink pointer
-check alone (the scope stated 2026-12-07 after the Codex spec review; the rule's reason is unchanged, PWR-16).
+op 6 while its schedule has no pool rows yet creates `DEFAULT` tokens without a pool, for ever and with no error; the
+pool release is approved and published on a chain only after its pool schedule is active at the head block; anyone
+with a live approval publishes, so the order is bound to the approval.
 **Source.** Owner ruling 2026-12-04: the pool is on by default when the token is eligible, on kinds 2 / 3 and 4 / 5,
 the regulated kinds 10–13 opt-in; three states 0 default, 1 the creator's own parameters, 2 off; the two eligibility
 lists above; a token created before the pool release never gets a pool; on an ineligible chain state 0 resolves to off
@@ -4471,6 +4468,16 @@ auditor stays as specified, the pool on and the auditor link off; the blind spot
 by a wallet that creates such a token. 2026-12-04, on the probe-floor row of the third spec review: the chain's
 precompiles are assumed to answer correctly, a faulty precompile is outside the threat model, and no per-call floor
 is added to the Zether probe.
+
+Change (controller, 2026-12-07, the Codex review of the public-wraps spec, rows K-4 = X-21 = A-3, verified wording;
+the owner may override; owner: no; status: SPECIFIED in
+[PWR-16](superpowers/specs/2026-12-04-public-wraps.md#PWR-16)): **the scope of "The silent case"**. Its publish
+order (approved and published only after the pool schedule is active at the head block) binds a pool release of
+kinds 4 / 5 whose env names a `PqzKeyVerifier`. A release with an env that names no `PqzKeyVerifier`
+(`deps[ENV_PQZ_VERIFIER]` zero; a chain without the precompile) has no silent case: a `PRECOMPILE` creation reverts
+there and an `OFFCHAIN` token is never `DEFAULT`-eligible, so it is approved on the sink pointer check alone. Old:
+the sentence named every pool release, which would forbid the release on a chain without the precompile. The
+rule's reason is unchanged.
 
 <a id="ARCH-POS-39"></a>
 ### ARCH-POS-39 — The verifier service is a side service beside the node, not part of layer L1
@@ -14948,6 +14955,8 @@ Change (2026-12-02, under NET-ALL-22's second Change of that day; owner: no; con
 Change (2026-11-17, plan T13 S1, Fable code review of T1–T12; status: BUILT on branch `scaas-sdk`, UNAUDITED): below ⌊n/2⌋ + 1 honest names (always at `n = 2`, at `n = 3` with one honest endpoint down) the (⌊n/2⌋ + 1)-th highest named block was the liar's, so one endpoint chose the age of the state read. Now an endpoint counts at `b` only when `b` is at most `max_lag` below its own named block (default 4: honest endpoints a block or two apart, the fallback round one named number lower, one more of margin; a list setting); the honest endpoints refuse an old block and the read is `EndpointNoMajority` instead.
 
 Change (2026-11-17, plan T13 S2, Fable code review; status: BUILT on branch `scaas-sdk`, UNAUDITED): the agreed-block floor was one number for every block choice, so after a read at the head every `Finalized` or deeper read (`tx_state`, `op_state`) was `EndpointNoMajority` for good, and `pending_nonce` (depth 1) failed after `logs_range` (latest) until the next block. The floor is now kept per block choice (`Latest`, `Finalized`, each depth): two agreed reads of one choice never go backwards; reads of different choices mix on one pool.
+
+Change (controller, 2026-12-07, the Codex review of the public-wraps spec, row X-12, and its re-review's X-2; the owner may override; owner: no; status: SPECIFIED): "simulations and estimates stay failover" has one stated exception. A call whose answer decides a client's choice of confidentiality mode is an agreed read under the majority option: the `eth_call` of `createPublicWraps` by which the SDK picks its default wrap kind ([PWR-15](superpowers/specs/2026-12-04-public-wraps.md#PWR-15)). It is the same request to every endpoint, with one explicit gas limit and one fixed sender, at the agreed block; its compared value is "success, or the revert's data"; a transport failure or `EndpointNoMajority` is returned with no choice made. Ordinary simulations before a send, and gas estimates, stay failover.
 
 Change (owner 2026-11-18, on the families' review, plan T24.4; owner: yes; status: BUILT on branch `scaas-sdk`, UNAUDITED): under `failover` every family caps the fee figures a build reads from its own configuration, as Soroban (`max_resource_fee_per_job`), Solana (`max_cu`, `max_priority_lamports`), Sui (`max_gas_budget`) and Cosmos (`max_gas_per_tx`) did: Aptos `params.max_gas_unit_price` (octas, default 10,000) for the estimate and the simulate's `gas_unit_price`; Algorand `params.max_min_fee` (µALGO, default 10,000) and `params.max_fee_per_byte` (µALGO, default 100) for algod's `min-fee` and `fee`; NEAR `params.max_deposit_per_job` (yoctoNEAR, a decimal string, default 1 NEAR) for the deposit a check reports (`relay_check` with `relay_hold_check`, an entry's `*_check`). A figure above its cap is `Transport`, no verdict: the job is requeued, never `dead`. Old: those three families paid what the answering endpoint quoted.
 
