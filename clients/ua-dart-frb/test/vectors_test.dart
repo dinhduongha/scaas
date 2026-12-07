@@ -81,10 +81,7 @@ void main() {
       expect(hx(groupTag(group: r['group'])!), r['GROUP']);
     }
     expect(groupTag(group: 'nope'), isNull);
-    expect(
-      rows(k, 'purposes').length,
-      18,
-    ); // 17 purposes (pqz-verdict: group 3f; msig-update: CTR-UA-0044; auditor-consent: CTR-PQZ-0043), `pop` has v1 and v2
+    expect(rows(k, 'purposes').length, 18); // 17 purposes (pqz-verdict: group 3f; msig-update: CTR-UA-0044; auditor-consent: CTR-PQZ-0043), `pop` has v1 and v2
     for (final r in rows(k, 'purposes')) {
       expect(hx(purposeTagV(purpose: r['purpose'], version: r['version'])), r['purposeTag']);
       if (r['version'] == 1) expect(hx(purposeTag(purpose: r['purpose'])), r['purposeTag']);

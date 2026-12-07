@@ -38,7 +38,7 @@ library PqzSet {
     uint256 internal constant STMT_TRANSFER = 103_552;
     /// op 1 statement, auditor off
     uint256 internal constant STMT_TRANSFER0 = 82_944;
-    /// op 1 statement under PQZL_SPLIT_ID (R_TXS, u_f appended; K3-0004), auditor on
+    /// op 1 statement under PQZL_SPLIT_ID (R_TXS, u_f appended; K3-4), auditor on
     uint256 internal constant STMT_TRANSFER_SPLIT = 124_032;
     /// op 1 statement under PQZL_SPLIT_ID, auditor off
     uint256 internal constant STMT_TRANSFER_SPLIT0 = 103_424;
@@ -48,7 +48,7 @@ library PqzSet {
     uint256 internal constant STMT_REGISTER = 20_576;
     /// op 4 / 5 statement
     uint256 internal constant STMT_DISCLOSE = 41_376;
-    /// the bundle R (stored form, CTR-PQZ-0023), auditor on
+    /// the bundle R (stored form, CTR-PQZ-23), auditor on
     uint256 internal constant BUNDLE = 16_248;
     /// the bundle R (stored form), auditor off
     uint256 internal constant BUNDLE0 = 16_148;

@@ -30,7 +30,7 @@ pub(crate) const ALL_IDS: &[(&str, &str, Word)] = &[
     ("n2816-kmax65536", "pqzl", hex32("5950f4e3f09adb8fa7fcec43632c8c834d34f58aec35c245520a20b1d9a23526")),
     ("n2816-kmax65536", "pqzl_split", hex32("fd7f2bda9af72cc6845dd5e3318902d9ae2b8157f9e9c9906cfc07c1717ae4b2")),
 ];
-/// the retired ids (gen_set.py RETIRED, decisions CTR-PQZ-0009; label, id): the tests refuse each
+/// the retired ids (gen_set.py RETIRED, decisions CTR-PQZ-09; label, id): the tests refuse each
 #[cfg(test)]
 pub(crate) const RETIRED_IDS: &[(&str, Word)] = &[
     ("scaas/pqz/lnp22/mlwe-d64k32-q42l4/v2", hex32("2e07e6ed1fd303a08c89b3eab6e8423fdfb8f31202958dd682a0619313798c2f")),

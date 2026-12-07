@@ -74,7 +74,7 @@ std::optional<std::string> groupTagString(const std::string &group);
 Bytes msgTag();
 Bytes purposeTag(const std::string &purpose, uint32_t version = 1); // every purpose is v1; pop is also v2 (UA-8)
 constexpr uint8_t kKemSchemeMlkem1024X25519 =
-    1;                                // kemPk[0] (CTR-UA-0032); 2 = ML-KEM-1024 + HQC + X25519 is reserved (UAKemScheme)
+    1; // kemPk[0] (CTR-UA-0032); 2 = ML-KEM-1024 + HQC + X25519 is reserved (UAKemScheme)
 constexpr size_t kKemPkLength = 1601; // 0x01 ‖ ML-KEM-1024 ek ‖ X25519 pk (X-Wing order)
 Bytes uaOf(uint16_t kind, const Bytes &keyData);
 Bytes deriveUA(uint16_t kind, const Bytes &keyData, bool hederaNative);

@@ -18,7 +18,7 @@ when mainnet 22777 launches, which only the owner may touch.
 | `scaas-node/` | One Rust binary: submit lanes, indexer, gateway, mesh, adapters per family | rustc 1.100.1, alloy 2.6 |
 | `pqz-core/` | PQ proofs: `pqzl` (lattice; Rust production, C oracle), `pqzh` (Ligero), `stmt`, `ffi`, Nethermind plugin, `params/sets` | `pqz-core/gate.sh` |
 | `clients/` | `clientkeys` (JS reference), `ua-{rs,c,cxx,qt,cs,py,go,dart,dart-frb}`, `zether-prover` | one per language |
-| `docs/` | Rules by component, `decisions.md`, `research/`, `history/` | `scripts/docs_check.py` |
+| `docs/` | Rules by component, `decisions.md` (index) and `decisions/` (one file per rule), `research/`, `history/` | `scripts/docs_check.py` |
 | `*/legacy/` | Superseded code, not built | do not edit |
 | `vendor/` | Third-party sources, unedited and git-ignored: core `falcon-rs-0.4.0` + `falcon-rs-0.3.1` (`ua-rs`; the PQClean C left for `clients/ua-rs/legacy/`), `openzeppelin-contracts-5.7.0`, `forge-std-1.17.0` (`smartcontracts/evm/lib/<name>` link to them); kat `lazer-3330e48`; research `leaky-LWE-Estimator-0a9caf8`, `lattice-estimator-53da598`; ours beside them tracked (`README.md`, `*.VENDORED.md`, `*.local/`) | `scripts/vendor.sh install [group...]`, then `check`; in a worktree `link <main checkout>`; do not edit; not formatted |
 | `TODO.md`, `COMPLETED.md` | Work order, done work | |
@@ -26,7 +26,7 @@ when mainnet 22777 launches, which only the owner may touch.
 
 ## Which source wins
 
-1. Owner rulings: `docs/decisions.md` entries with `owner: yes`. They override code that has not caught up.
+1. Owner rulings: the entries of `docs/decisions/` (indexed in `docs/decisions.md`) with `owner: yes`. They override code that has not caught up.
 2. Component docs: `docs/{contracts,node,networks,clients}/`, `docs/integration.md`.
 3. Code, for pinned byte formats only.
 4. `docs/history/`. 5. `docs/research/`, background only.
@@ -158,7 +158,7 @@ Byte formats change everywhere at once: `clientkeys`, every `ua-*`, `zether-prov
 ## Docs
 
 Code, comments, commits and docs are in **English**. One rule, one place, linked elsewhere. Every section of a component doc has a status tag:
-BUILT, SPECIFIED, PLANNED; only write BUILT when code and tests exist. A new or changed rule needs its entry in `docs/decisions.md`. Research
+BUILT, SPECIFIED, PLANNED; only write BUILT when code and tests exist. A new or changed rule needs its entry, a file `docs/decisions/<ID>.md` (`scripts/decisions_split.py` keeps the index `docs/decisions.md` in step). Research
 notes start with the research banner. Prefer Mermaid for flows; SVG overviews where a picture helps.
 
 **Who writes what** ([ARCH-POS-0036](docs/decisions/ARCH-POS-0036.md)): Fable writes every spec and every fix or rewrite of
