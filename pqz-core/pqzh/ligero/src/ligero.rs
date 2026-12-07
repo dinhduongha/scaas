@@ -845,6 +845,97 @@ fn verify_inner(op: u8, stmt: &[u8], proof: &[u8], p: &Params) -> Result<Option<
     verify_circuit(&c, Seed::Pqzh, op, stmt, proof, p)
 }
 
+/// test-hooks (never in a production build): the verify options' field-level cross-check and the combination's edits
+/// (`pqz-ffi` tests/verify_options.rs, tests/pool_circuit_cache.rs)
+#[cfg(feature = "test-hooks")]
+pub mod hooks {
+    use super::*;
+    use std::sync::atomic::{AtomicBool, AtomicU8, Ordering::Relaxed};
+
+    /// every opened column's linear-test value and point computed again as before spike C's options (the n-point
+    /// table of H_n, dense own rows, `s` in every Lagrange weight) and asserted equal field for field
+    pub static CROSS: AtomicBool = AtomicBool::new(false);
+    /// the combination edited after the linear sum's check, so a valid proof reaches the column checks with a wrong
+    /// combination: 1 an own entry + 1, 2 an own zero entry set to 1, 3 `beta[0]` + 1, 4 `ones[0]` + 1 (0: none)
+    pub static EDIT: AtomicU8 = AtomicU8::new(0);
+
+    pub(super) fn edit(mut c: Comb) -> Comb {
+        let mut entries = c.own.iter_mut().flatten().flat_map(|r| r.iter_mut());
+        match EDIT.load(Relaxed) {
+            1 => {
+                if let Some(x) = entries.find(|x| **x != F4::ZERO) {
+                    *x += F4::ONE;
+                }
+            }
+            2 => {
+                if let Some(x) = entries.find(|x| **x == F4::ZERO) {
+                    *x = F4::ONE;
+                }
+            }
+            3 => c.beta[0] += F4::ONE,
+            4 => c.ones[0] += F4::ONE,
+            _ => {}
+        }
+        c
+    }
+
+    /// the reference's tables, made once per verify when [`CROSS`] is set
+    pub(super) struct Cross {
+        hn: Domain,
+        own: Vec<(usize, Vec<F4>)>,
+    }
+
+    impl Cross {
+        pub(super) fn new(n: usize, comb: &Comb) -> Result<Option<Cross>, Oom> {
+            if !CROSS.load(Relaxed) {
+                return Ok(None);
+            }
+            let own = comb
+                .own
+                .iter()
+                .enumerate()
+                .filter_map(|(i, v)| v.clone().map(|v| (i, v)))
+                .collect();
+            Ok(Some(Cross {
+                hn: Domain::try_new(n)?,
+                own,
+            }))
+        }
+
+        /// the point and the linear test's value as before the options; panics if either differs
+        #[allow(clippy::too_many_arguments)]
+        pub(super) fn check(
+            &self,
+            j: usize,
+            eta: Fq,
+            hk: &[Fq],
+            inv: &[Fq],
+            s: Fq,
+            beta: &[F4],
+            u: &[Fq],
+            (sbeta, sones): (F4, F4),
+            lin: F4,
+        ) {
+            assert_eq!(eta, GEN * self.hn.w[j], "verify options differ: the point");
+            let lc: Vec<Fq> = (0..beta.len()).map(|c| hk[c] * inv[c] * s).collect();
+            let r_at = |v: &[F4]| {
+                let mut a = Acc4::default();
+                for (x, &l) in v.iter().zip(&lc) {
+                    a.add(x, l);
+                }
+                a.get()
+            };
+            let mut acc = F4::ZERO;
+            for (i, v) in &self.own {
+                acc += r_at(v) * u[*i];
+            }
+            let ones_at = lc.iter().fold(Fq::ZERO, |a, &l| a + l);
+            let reference = acc + r_at(beta) * sbeta + sones * ones_at;
+            assert_eq!(lin, reference, "verify options differ: the linear test");
+        }
+    }
+}
+
 /// The generic verifier (plan Task 7): `Ok(None)` = valid, `Ok(Some(check))` = rejected by that check. Its first
 /// check is the length, `1 <= len <= max_len_rows(m)`, before any hash (Q4, Codex V-12).
 pub fn verify_circuit(
@@ -904,16 +995,26 @@ pub fn verify_circuit(
 
     // linear test: sum over H_k of q = k (q_0 + q_k) = r^T b
     let comb: Comb = (c.comb)(rho)?;
+    #[cfg(feature = "test-hooks")]
+    let comb = hooks::edit(comb);
     if (qp[0] + qp[k]) * Fq(k as u64) != comb.rhs {
         return Ok(Some(Why::LinearSum));
     }
-    let (hk, hn) = (Domain::try_new(k)?, Domain::try_new(n)?);
-    let own: Vec<(usize, &Vec<F4>)> = comb
-        .own
-        .iter()
-        .enumerate()
-        .filter_map(|(i, v)| v.as_ref().map(|v| (i, v)))
-        .collect();
+    #[cfg(feature = "test-hooks")]
+    let cross = hooks::Cross::new(n, &comb)?;
+    // H_k's table; H_n only at the opened indices: eta_j = GEN omega_n^j by one power each (spike C `eta_pow`), the
+    // same element as H_n's table entry j (omega_n = GEN^((q - 1) / n), `fft::Domain`)
+    let hk = Domain::try_new(k)?;
+    let om = GEN.pow((crate::fq::Q - 1) / n as u64);
+    // each own row by its nonzero entries (spike C `sparse_own`): a zero entry adds nothing to its Lagrange sum
+    let mut own: Vec<(usize, Vec<(usize, F4)>)> = try_vec(m)?;
+    for (i, v) in comb.own.iter().enumerate() {
+        if let Some(v) = v {
+            let mut nz = try_vec(v.len())?;
+            nz.extend(v.iter().copied().enumerate().filter(|x| x.1 != F4::ZERO));
+            own.push((i, nz));
+        }
+    }
     let mut beta = try_vec(ell)?;
     beta.push(F4::ONE);
     for c in 1..ell {
@@ -923,7 +1024,7 @@ pub fn verify_circuit(
     // per-column buffers, reserved once
     let (mut xp, mut dif, mut lc) = (try_vec(d2)?, try_vec(ell)?, try_vec(ell)?);
     for (&j, u) in idx.iter().zip(&cols) {
-        let eta = GEN * hn.w[j];
+        let eta = GEN * om.pow(j as u64);
         xp.clear();
         let mut x = Fq::ONE;
         for _ in 0..d2 {
@@ -951,13 +1052,14 @@ pub fn verify_circuit(
             return Ok(Some(Why::Proximity));
         }
 
-        // Lagrange basis of H_k at eta: L_c = omega^c (eta^k - 1) / (k (eta - omega^c)); Z_zeta(eta) on the way
+        // Lagrange basis of H_k at eta: L_c = s omega^c / (eta - omega^c), s = (eta^k - 1) / k; Z_zeta(eta) on the way.
+        // lc holds L_c / s: the linear test is linear in the L_c, so s multiplies its sum once (spike C `fold_s`)
         dif.clear();
         dif.extend((0..ell).map(|c| eta - hk.w[c]));
         let (inv, zeta) = batch_inv(&dif)?;
         let s = (xp[k] - Fq::ONE) * k_inv;
         lc.clear();
-        lc.extend((0..ell).map(|c| hk.w[c] * inv[c] * s));
+        lc.extend((0..ell).map(|c| hk.w[c] * inv[c]));
         let r_at = |v: &[F4]| {
             let mut a = Acc4::default();
             for (x, &l) in v.iter().zip(&lc) {
@@ -966,8 +1068,12 @@ pub fn verify_circuit(
             a.get()
         };
         let mut acc = F4::ZERO;
-        for &(i, v) in &own {
-            acc += r_at(v) * u[i];
+        for (i, v) in &own {
+            let mut a = Acc4::default();
+            for &(c, x) in v {
+                a.add(&x, lc[c]);
+            }
+            acc += a.get() * u[*i];
         }
         let (mut sbeta, mut sones) = (Acc4::default(), Acc4::default());
         for i in 0..m {
@@ -975,7 +1081,22 @@ pub fn verify_circuit(
             sones.add(&comb.ones[i], u[i]);
         }
         let ones_at = lc.iter().fold(Fq::ZERO, |a, &l| a + l);
-        if qe != acc + r_at(&beta) * sbeta.get() + sones.get() * ones_at + bl {
+        let lin = (acc + r_at(&beta) * sbeta.get() + sones.get() * ones_at) * s;
+        #[cfg(feature = "test-hooks")]
+        if let Some(x) = &cross {
+            x.check(
+                j,
+                eta,
+                &hk.w,
+                &inv,
+                s,
+                &beta,
+                u,
+                (sbeta.get(), sones.get()),
+                lin,
+            );
+        }
+        if qe != lin + bl {
             return Ok(Some(Why::LinearColumn));
         }
 

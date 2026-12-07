@@ -2,7 +2,10 @@
 //! The pool circuit cache (owner 2026-12-07): the pool verifier over its variants' cached circuits against the path before it (a circuit
 //! built from the zero witness per call). Every statement row of this set's vectors gives the same combination both
 //! ways at two challenges, and every row with a proof (honest, cheat, forced, negative) the same answer, the expected
-//! one. Under each provider (pqz-ffi `pool-circuit-cache-{preload,on-demand,file}`; off compares nothing). UNAUDITED.
+//! one. Under each provider (pqz-ffi `pool-circuit-cache-{preload,on-demand,file}`; off compares nothing). Since spike
+//! C's port (owner 2026-12-07) the cached side's combination takes the ring rows by the recurrence and skips the
+//! zero-sum slots, and the full build's is the per-row reference (`B::comb_reference`); every answer runs with
+//! pqzh-ligero's verify-options cross-check on (each opened column against the pre-option linear test). UNAUDITED.
 #![cfg(feature = "pqzh")]
 
 mod pool_common;
@@ -112,6 +115,7 @@ fn cached_combination_is_the_full_build() {
 #[test]
 fn cached_answers_are_the_rebuild_answers() {
     make();
+    pqzh_ligero::ligero::hooks::CROSS.store(true, std::sync::atomic::Ordering::Relaxed);
     let (mut pos, mut neg) = (0, 0);
     for r in lines("stmts.json", "\"relation\":") {
         let Some(pf) = proof_file(&r) else { continue };

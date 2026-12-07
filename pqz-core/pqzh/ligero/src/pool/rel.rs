@@ -1381,7 +1381,7 @@ pub fn comb_pair(
     let s = decode_pool(op, stmt).ok()?;
     let ((n, f), m) = from_op_tag(op, &s.header.op_tag).zip(matrix(&s.header.psid))?;
     let k = circuit_cache::shape(n, f, m, ell).ok()??;
-    let full = build(&s, None, ell)?.comb(rho).ok()?;
+    let full = build(&s, None, ell)?.comb_reference(rho).ok()?;
     let b = build_mode(&s, None, ell, false, true)?;
     same_shape(&b, k);
     let salt = salt_of(&s).map_or([Fq::ZERO; 2], |x| [Fq(x[0]), Fq(x[1])]);

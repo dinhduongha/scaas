@@ -389,6 +389,10 @@ impl Acc4 {
     pub fn get(&self) -> F4 {
         F4(self.0.map(|v| Fq(red(v))))
     }
+    /// nothing added, or only zero products: its value is zero without a reduction
+    pub fn is_zero(&self) -> bool {
+        self.0 == [0; 4]
+    }
 }
 
 /// wasm32: the NC limb columns per component, x split once
@@ -406,6 +410,10 @@ impl Acc4 {
     }
     pub fn get(&self) -> F4 {
         F4(self.0.map(|w| Fq(limb::red(w))))
+    }
+    /// nothing added, or only zero products: its value is zero without a reduction
+    pub fn is_zero(&self) -> bool {
+        self.0.iter().all(|c| c.iter().all(|&x| x == 0))
     }
 }
 

@@ -164,6 +164,11 @@ required-features = ["prove", "test-hooks"]
 name = "pool_circuit_cache"
 required-features = ["prove", "test-hooks", "pqzh"]
 
+# spike C's verify options (owner 2026-12-07): the generic PQZH path against the reference, field for field
+[[test]]
+name = "verify_options"
+required-features = ["prove", "test-hooks", "pqzh"]
+
 # the pool circuit cache: a pool input before op 13 is a node fault (a process of its own: the cached circuits are per process)
 [[test]]
 name = "pool_init"

@@ -30,8 +30,8 @@ MUTANTS = [
         [
             (
                 CS,
-                "                        let t = cache.map_or(&x.t[..], |(kp, _)| &kp.rings[ri].0[j * D + mm][..]);",
-                "                        let t = &x.t[..];",
+                "            let xt = |i: usize| cache.map_or(&r.x[i].t[..], |(kp, _)| &kp.rings[ri].0[i][..]);",
+                "            let xt = |i: usize| &r.x[i].t[..];",
             )
         ],
         T,

@@ -596,6 +596,24 @@ impl B {
         cache: Option<(&CachedCircuit, [Fq; 2])>,
         rho: F4,
     ) -> Result<Comb, Oom> {
+        self.comb_in(cache, rho, true)
+    }
+
+    /// test-hooks: [`B::comb`] as before spike C (each ring constraint's kk-term sum per `(o, j, m)`, every slot reduced):
+    /// the reference of `tests/pool_circuit_cache.rs`
+    #[cfg(feature = "test-hooks")]
+    pub fn comb_reference(&self, rho: F4) -> Result<Comb, Oom> {
+        self.comb_in(None, rho, false)
+    }
+
+    /// `rec`: the ring rows by [`ring_rec`] and the zero-sum slots skipped (spike C, owner 2026-12-07); else the
+    /// per-row sums (the reference). The same field values either way: F_q^4 is exact, only the order of the sums moves
+    fn comb_in(
+        &self,
+        cache: Option<(&CachedCircuit, [Fq; 2])>,
+        rho: F4,
+        rec: bool,
+    ) -> Result<Comb, Oom> {
         let (m, ell) = (self.m(), self.ell);
         fn filled<T: Clone>(n: usize, x: T) -> Result<Vec<T>, Oom> {
             let mut v = try_vec(n)?;
@@ -630,7 +648,24 @@ impl B {
         }
         #[cfg(feature = "stage-clock")]
         let t_ring = std::time::Instant::now();
-        for (ri, r) in self.rings.iter().enumerate() {
+        for (ri, r) in self.rings.iter().enumerate().filter(|_| rec) {
+            // constraint (o, k) weighs w_o rho^k (w one step per (o, k)); its extra form and right-hand side
+            let mut wo = try_vec(r.mat.len())?;
+            for o in 0..r.mat.len() {
+                wo.push(w);
+                for k in 0..r.kk {
+                    let e = &r.extra[o * r.kk + k];
+                    let t = cache.map_or(&e.t[..], |(kp, _)| &kp.rings[ri].1[o * r.kk + k][..]);
+                    add(&mut acc, t, e.k, r.rhs[o * r.kk + k], w, &mut rhs);
+                    w = w * rho;
+                    n += 1;
+                }
+            }
+            let xt = |i: usize| cache.map_or(&r.x[i].t[..], |(kp, _)| &kp.rings[ri].0[i][..]);
+            ring_rec(r, &wo, rho, xt, &mut acc, &mut rhs)?;
+        }
+        // the reference: per (o, j, m) the kk-term sum of the ring constraints' weights
+        for (ri, r) in self.rings.iter().enumerate().filter(|_| !rec) {
             for (o, row) in r.mat.iter().enumerate() {
                 let ws: Vec<F4> = (0..r.kk)
                     .map(|_| {
@@ -653,7 +688,7 @@ impl B {
                         }
                         let g = a.get();
                         let x = &r.x[j * D + mm];
-                        let t = cache.map_or(&x.t[..], |(kp, _)| &kp.rings[ri].0[j * D + mm][..]);
+                        let t = &x.t[..];
                         for &(s, c) in t {
                             acc[s].add(&g, c);
                         }
@@ -696,6 +731,10 @@ impl B {
             }
         }
         for (s, a) in acc.iter().enumerate() {
+            // a slot no term reached: zero, no reduction (spike C `RecSkip`)
+            if rec && a.is_zero() {
+                continue;
+            }
             let v = a.get();
             if v != F4::ZERO {
                 let row = &mut own[s / ell];
@@ -826,6 +865,58 @@ impl CachedCircuit {
             .map(|f| f.len() * std::mem::size_of::<(usize, Fq)>() + 16)
             .sum()
     }
+}
+
+/// The ring rows' share of the combination (spike C `Rec`, owner 2026-12-07): with constraint `(o, k)`'s weight
+/// `w_o rho^k`, the coefficient of `x_(j, m)` is `sum_o sum_k w_o rho^k coef(M_oj, k, m) = sum_k rho^k coef(a_j, k, m)`
+/// with `a_j = sum_o w_o M_oj` (`coef` is linear in the polynomial), and `f_m = sum_(k < kk) rho^k (X^m a_j)_k` follows
+/// `f_(m+1) = rho f_m - rho^kk (X^m a_j)_(kk-1) - (X^m a_j)_63` (PQZH's `cs::Bld::ring`): `rows cols D` products for
+/// `a_j` and `3 D` per column, not `rows cols kk D`. `xt(i)`: the terms of `x_i` (the cached circuit's or the
+/// builder's). The lazy sums of `a_j` take at most `rows` (<= 40) terms
+fn ring_rec<'a>(
+    r: &Ring,
+    wo: &[F4],
+    rho: F4,
+    xt: impl Fn(usize) -> &'a [(usize, Fq)],
+    acc: &mut [Acc4],
+    rhs: &mut F4,
+) -> Result<(), Oom> {
+    let kk = r.kk;
+    if kk == 0 {
+        return Ok(()); // no constraint: nothing weighs the ring's forms
+    }
+    let mut rp = try_vec(kk + 1)?;
+    rp.push(F4::ONE);
+    for k in 1..=kk {
+        rp.push(rp[k - 1] * rho);
+    }
+    let cols = r.mat.iter().map(Vec::len).max().unwrap_or(0);
+    for j in 0..cols {
+        let mut aa = [Acc4::default(); D];
+        for (o, row) in r.mat.iter().enumerate() {
+            if let Some(p) = row.get(j) {
+                for t in 0..D {
+                    aa[t].add(&wo[o], Fq::from_i64(p[t]));
+                }
+            }
+        }
+        let a: [F4; D] = aa.map(|x| x.get());
+        // (X^m a)_i
+        let xa = |m: usize, i: usize| if i >= m { a[i - m] } else { -a[i + D - m] };
+        let mut f = F4::ZERO;
+        for k in 0..kk {
+            f += rp[k] * a[k];
+        }
+        for mm in 0..D {
+            let x = &r.x[j * D + mm];
+            for &(s, c) in xt(j * D + mm) {
+                acc[s].add(&f, c);
+            }
+            *rhs -= f * x.k;
+            f = rho * f - rp[kk] * xa(mm, kk - 1) - xa(mm, D - 1);
+        }
+    }
+    Ok(())
 }
 
 /// the coefficient of `x_m` in `(p x)_k mod X^64 + 1`

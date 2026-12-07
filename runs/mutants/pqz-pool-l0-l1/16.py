@@ -14,12 +14,13 @@ MUTANTS = [
         "dispatch_by_tag_not_length",
     ),
     (
+        # re-anchored at the pool circuit cache (6748bcac7: try_verify_with's one matrix read, formatted on one line)
         "ffi-matrix-default-mds",
         [
             (
                 RF,
-                "        .zip(matrix(&s.header.psid))\n        .and_then(",
-                "        .zip(matrix(&s.header.psid).map(|_| PoolMatrix::Mds))\n        .and_then(",
+                "from_op_tag(op, &s.header.op_tag).zip(matrix(&s.header.psid)) else {",
+                "from_op_tag(op, &s.header.op_tag).zip(matrix(&s.header.psid).map(|_| PoolMatrix::Mds)) else {",
             )
         ],
         T16,
