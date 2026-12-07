@@ -59,8 +59,8 @@ These items of §10 are the SDK's; the figures they read are the [contract file]
   refuses **before the first irreversible step** when one does not fit, with zero sends. **Step 2 before step 1**
   (R2-1): a funded step 1 is debited at once, and its `R_NOTE_IN` must reach `status = 2` before the note can be
   withdrawn or ragequit, so the SDK prices step 2 for the token's actual set, `hashMatrix`, verification path and
-  verifier, and the tree writes step 2 will make (the note insert, the first-insert frontier when the view shows an
-  empty tree, and where `poolAssocStep() = 2` the full 66-slot association path), before it sends step 1. **The proof
+  verifier, and the tree writes step 2 will make (the note insert, a new frontier level's two slots when the next
+  index is `2^t − 1` (the contract layer's PQP-7, lazy frontier writes, owner 2026-12-07), and where `poolAssocStep() = 2` the full 66-slot association path), before it sends step 1. **The proof
   budget** (R3-1): a Ligero proof's length varies per build with the transcript's query indices, and the SDK learns
   `depositNo` and proves step 2 only after the debit, so no measured proof decides admission: every continuation is
   priced at the **verifier's maximum proof length** for its final relation at the token's set and `hashMatrix`, the

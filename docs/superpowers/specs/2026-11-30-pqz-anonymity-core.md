@@ -484,6 +484,7 @@ this rule changes none of them and names their homes.
 | op 12 ragequit, `PUB` and `HID` (§7.6) | `pqz-stmt` | the same, `C U` | the same | the same | the same |
 | op 13 self-test (PQP-51) | — | compiled-in pairs per pool id | `pqz-ffi` | the precompile | the pairs and their digest |
 | op 14 the link (§7.8) | `pqz-stmt` | the same builder | the same | the same | the same |
+| op 15 the tree insert ([PQP-54](2026-11-30-pqz-anonymity-verify.md#PQP-54); SPECIFIED, not built; owner 2026-12-07) | none: no statement, no proof, no pool id | none; the optimised compression beside the reference in `pqzh`'s pool hash, equal to it on every vector | `pqz-ffi`'s precompile entry only (`pqz-offchain` does not serve it) | the precompile; the Solidity hash libraries are the software path (the contract layer's PQP-7) | its inputs, outputs and refusals per set and matrix; its known answer in op 13's digest |
 | step 1, op 1 to the sink (PQP-20) | op 1's builders, taking the folded `memoHash` word as a named input (PQP-52), computed by the typed-data code as the token computes it and checked by `pqz_kat.py` | op 1's relation per class (`R_TX`, `R_TX0`, `R_TXS`, PQZH op 1), unchanged | unchanged | unchanged | op 1's statement rows per class with the fold |
 
 Every statement a client proves over is built by `pqz-stmt` from named fields (a wallet never calls a statement view

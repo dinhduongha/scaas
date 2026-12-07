@@ -2015,6 +2015,53 @@ the L0 review loop after this round):
 
 **Source.** The O4 Change of 2026-12-02 above: owner answers to the watch-only note's §9 ([research/2026-12-02-pool-watch-only.md](research/2026-12-02-pool-watch-only.md)), its option O4 and questions Q2–Q7 as proposed.
 
+**Change (owner 2026-12-07), the PQZ pool's tree insert, frontier writes and ciphertext wire form** (owner: yes;
+status: SPECIFIED, nothing built; the rules are in the layer specs named below; every gas figure is a spike
+measurement or an estimate until the calibration and the contract build):
+- **A native batched insert op.** The PQZ precompile gains op 15, the pool tree's append ([PQP-54](superpowers/specs/2026-11-30-pqz-anonymity-verify.md#PQP-54)). Its
+  input is a header (the op byte, `hashMatrix`, a 32-bit index), the leaf, and the stored frontier nodes at the set
+  bits of the index; the contract reads the index and the nodes from its own storage, never from calldata. It
+  returns the new root and the node at the lowest zero bit of the index, always runs 32 compressions with the
+  token's matrix, and serves both matrices, Cauchy MDS and Poseidon2. It refuses, fail closed, a word `≥ q`, a
+  non-zero unused bit or pad byte, a wrong length and an unknown byte. The contract keeps its own checks: every leaf
+  word `< q` before it is sent, `TreeFull` before the call, the call's success and its exact output length. The op
+  serves every frontier insert, the deposits' (op 8's entry) included. Its price is one constant row per set and
+  matrix; the spike's measurements at `n2304-kmax4096` are 88,000 (Cauchy) and 130,000 (Poseidon2) for the op at its
+  optimised p99, and at most 247,148 of regular gas on the EVM side, against 5,545,534 and 3,988,498 for the
+  Solidity insert; the calibration sets the price. Op 13's self-test covers the op.
+- **The Solidity insert stays, as the software path** ([ARCH-POS-18](#ARCH-POS-18)): a pool token that does not call
+  the precompile inserts by the Solidity hash, and storage is byte-identical with or without the op
+  ([PQP-7](superpowers/specs/2026-11-30-pqz-anonymity-contract.md#PQP-7)).
+- **Lazy frontier writes.** An insert writes only the frontier node at the lowest zero bit of its index (two slots),
+  not every zero-bit node. A frontier entry is current only at a set bit of the next index; an entry at a zero bit
+  may be stale, and every reader uses the set-bit entries only. The software path follows the same rule. Measured at
+  index 0: 68 → 6 slots written, 6,071,040 less state gas and 854,656 less regular gas; at index 999, 634,056 less
+  regular gas (PQP-7).
+- **The output ciphertext travels packed.** In every pool entry that takes an output ciphertext in calldata (ops 10,
+  11, the hidden ragequit of op 12, and 14) the fields `u`, `vRecipient` and `vAuditor` carry the token's stored
+  form, every coefficient in `LOG2Q` bits (46 at `n2304-kmax4096`, 50 at `n2560-kmax16384`), in place of the
+  64-bit-lane form; each stays its own named field, none holds two components. The contract refuses a coefficient
+  `≥ q` and a non-zero padding bit, and rebuilds the exact 64-bit-lane statement bytes for the precompile, so the
+  statement, the proof and the `proofSystemId` do not change. The whole ciphertext stays in state, as before
+  ([CTR-PQZ-07](contracts/pq-zero-knowledge.md#CTR-PQZ-07)). At `n2304-kmax4096` op 10 loses 5,248 B of calldata, 335,872 gas at the floor
+  ([PQP-27](superpowers/specs/2026-11-30-pqz-anonymity-contract.md#PQP-27)). Clients, the node, the vectors and every encoder change with the contract.
+- **The Poseidon2 matrix** (`hashMatrix = 1`) stays a token-creation option; the insert op serves both matrices.
+- **The two-step hidden withdraw stays the fallback form**, and `poolWithdrawForm()`'s conditions are unchanged
+  ([PQP-3](superpowers/specs/2026-11-30-pqz-anonymity-contract.md#PQP-3), re-evaluated with the figures above). At `n2304-kmax4096`, at the calldata floor, which
+  binds [estimate]: the merged form with the Cauchy matrix is 15,678,360 on the spike's argument bytes, 15,805,080
+  with the basic ABI and 16,139,544 with a delivery and openings, and stays merged; with the Poseidon2 matrix it is
+  16,231,320, 16,358,040 and 16,692,504, inside 2^24 by 84,712 gas in the last case, and stays two-step until the
+  final ABI's bytes, the calibrated price and the wire codec's gas are measured; an association path, the auditor
+  link, an `OFFCHAIN` token and `n2560-kmax16384` stay two-step.
+- **State gas of the stored ciphertext, corrected** (contract spec §10): a hidden payout's blob holds the ciphertext
+  in the stored form, 13,432 B with two `v` legs at `n2304-kmax4096` (its 64-bit-lane size is 18,688 B), ≈ 21 M of
+  state gas with its records; the link's ciphertext, 13,340 B, is ≈ 20.4 M, where the spec had priced its
+  64-bit-lane size at ≈ 28.5 M. State gas counts against the block limit only ([ARCH-POS-33](#ARCH-POS-33)).
+
+**Source.** The Change of 2026-12-07: owner rulings on the research spike
+`pqz-core/research/pool-insert-spike/RESULTS.md` (branch `pqz-pool-ring-spike`) and on two Codex reports on the gas
+of pool ops 9 and 10; applied in the PQZ anonymity design's verify, contract, core, SDK and overview files.
+
 <a id="ARCH-POS-32"></a>
 ### ARCH-POS-32 — A round's end-of-round full matrix runs on CI by manual dispatch; the machine runs only what CI lacks
 - old: — · status: current · owner: yes · date: 2026-11-29 · normative: decisions.md#ARCH-POS-32 · superseded-by: —
