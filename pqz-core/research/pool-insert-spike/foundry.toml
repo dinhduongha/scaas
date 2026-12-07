@@ -1,0 +1,30 @@
+# The spike's own forge project (research, UNAUDITED): sol/InsertSpike.t.sol against the pool harness of
+# smartcontracts/evm/test/research/pool (imported, unchanged). The main project's settings: Amsterdam, solc 0.8.38,
+# isolate = true (each top-level call its own transaction: `vm.lastCallGas` regular and state gas apart), optimizer 200.
+[profile.default]
+src = "sol"
+test = "sol"
+out = "target/forge-out"
+cache_path = "target/forge-cache"
+libs = []
+auto_detect_remappings = false
+solc_version = "0.8.38"
+evm_version = "amsterdam"
+experimental = true
+isolate = true
+# 2^36: the differential test runs 1,016 inserts x 4 paths in one test, two of them the 5.5 M Solidity insert
+gas_limit = 68_719_476_736
+dynamic_test_linking = false
+optimizer = true
+optimizer_runs = 200
+via_ir = false
+bytecode_hash = "none"
+remappings = [
+  "forge-std/=../../../vendor/forge-std-1.17.0/src/",
+  "pool/=../../../smartcontracts/evm/test/research/pool/",
+]
+allow_paths = ["../../../smartcontracts/evm/test/research/pool", "../../../vendor/forge-std-1.17.0"]
+fs_permissions = [{ access = "read", path = "./target/vectors" }]
+
+[fmt]
+line_length = 120

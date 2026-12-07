@@ -1,0 +1,28 @@
+[package]
+name = "pool-ring-spike"
+version = "0.1.0"
+edition = "2021"
+license-file = "../../../LICENSE"
+publish = false
+
+# Research (2026-12-07, owner: spike C, a faster ring combination, and F, parameters): copies of the pool verifier's
+# combination (`pool::cs::B::comb`) and of Ligero's `verify_circuit`, with candidate forms beside today's, measured and
+# checked against the crate's own on the pool corpus. Nothing here is linked by a product crate. Research code,
+# UNAUDITED.
+[dependencies]
+pqz-ffi = { path = "../../ffi", default-features = false, features = ["pqzl-rust"] }
+pqzh-ligero = { path = "../../pqzh/ligero", default-features = false }
+pqz-stmt = { path = "../../stmt" }
+
+[features]
+default = ["set-n2304-kmax4096"]
+set-n2048-kmax1024 = ["pqz-ffi/set-n2048-kmax1024", "pqzh-ligero/set-n2048-kmax1024"]
+set-n2304-kmax4096 = ["pqz-ffi/set-n2304-kmax4096", "pqzh-ligero/set-n2304-kmax4096"]
+set-n2560-kmax16384 = ["pqz-ffi/set-n2560-kmax16384", "pqzh-ligero/set-n2560-kmax16384"]
+
+# pqz-ffi's release profile (the image's library), as pool-gap
+[profile.release]
+debug = 1
+panic = "unwind"
+
+[workspace]
