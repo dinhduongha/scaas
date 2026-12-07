@@ -1,0 +1,64 @@
+# pqz-pool L1 Task 29 Step 4 / Task 30 readiness: Calibrate --dry in scaas/nethermind-pqz:2.2.0-pooll1-calib (built from
+# 0a1a91e0c, library from 2174db87f; runs/2026-12-07-image-pooll1.txt). docker run --rm --memory 4g --cpus 4, uid:gid,
+# `run corpus.jsonl fresh.jsonl ua <out> --label 2026-12-07-pool-dry-pooll1 --ops 8,9,10,11,12,13,14 --dry` -> rc 0.
+# No clock read, no price (the "peak MiB" column is VmHWM over VmRSS, bytes, not a timing). UNAUDITED.
+# pool dry run (2026-12-07-pool-dry-pooll1) set n2304-kmax4096; libpqz_ffi.so /opt/pqz-calibrate/libpqz_ffi.so sha256 6af10dc036ade38202deded9c9222168143add2fbb91ffdfa6523d7f87ef99ea; no clock read, no price
+| op | id | stmtLen | valid inputs | valid n | adversarial n (the key's) | wrong valid answers | peak MiB | figure (call 14) |
+|---|---|---|---|---|---|---|---|---|
+| 8 | 0217a990 | 37424 | NOTE-IN A0C1L0U0 p2 | 1 | 13 | 0 | 7.672 | 7825-margin 8,281,988 (NOTE-IN A0C0L0U0 p2) |
+| 8 | 1ac4d8e7 | 37424 | NOTE-IN A0C0L0U0 mds + NOTE-IN A0C1L0U0 mds | 2 | 32 | 0 | 0.074 | 7825-margin 6,759,268 (NOTE-IN A0C0L0U0 mds) |
+| 9 | 0217a990 | 448 | via dearest WITHDRAW-COMMIT A1C1L1U0 p2 | 1 | 1 | 0 | 18.773 | 7825-margin 8,525,908 (WITHDRAW A0C0L0U0 p2) |
+| 9 | 0217a990 | 480 | via dearest WITHDRAW-COMMIT A1C1L1U0 p2 | 1 | 1 | 0 | 0.352 | 7825-margin 8,491,604 (WITHDRAW A0C1L0U0 p2) |
+| 9 | 0217a990 | 512 | via dearest WITHDRAW-COMMIT A1C1L1U0 p2 | 1 | 4 | 0 | 0.016 | 7825-margin 8,180,308 (WITHDRAW A1C0L0U0 p2) |
+| 9 | 0217a990 | 520 | via dearest WITHDRAW-COMMIT A1C1L1U0 p2 | 1 | 1 | 0 | 0.008 | 7825-margin 8,491,604 (WITHDRAW A0C0L1U0 p2) |
+| 9 | 0217a990 | 544 | via dearest WITHDRAW-COMMIT A1C1L1U0 p2 | 1 | 2 | 0 | 0.012 | 7825-margin 8,146,004 (WITHDRAW A1C1L0U0 p2) |
+| 9 | 0217a990 | 552 | via dearest WITHDRAW-COMMIT A1C1L1U0 p2 | 1 | 1 | 0 | 0.008 | 7825-margin 8,491,604 (WITHDRAW A0C1L1U0 p2) |
+| 9 | 0217a990 | 576 | via dearest WITHDRAW-COMMIT A1C1L1U0 p2 | 1 | 1 | 0 | 0.012 | 7825-margin 8,146,004 (WITHDRAW-COMMIT A1C0L0U0 p2) |
+| 9 | 0217a990 | 584 | via dearest WITHDRAW-COMMIT A1C1L1U0 p2 | 1 | 2 | 0 | 0.074 | 7825-margin 8,146,004 (WITHDRAW A1C0L1U0 p2) |
+| 9 | 0217a990 | 608 | via dearest WITHDRAW-COMMIT A1C1L1U0 p2 | 1 | 1 | 0 | 0.043 | 7825-margin 8,111,188 (WITHDRAW-COMMIT A1C1L0U0 p2) |
+| 9 | 0217a990 | 616 | via dearest WITHDRAW-COMMIT A1C1L1U0 p2 | 1 | 2 | 0 | 0.008 | 7825-margin 8,111,188 (WITHDRAW A1C1L1U0 p2) |
+| 9 | 0217a990 | 648 | via dearest WITHDRAW-COMMIT A1C1L1U0 p2 | 1 | 1 | 0 | -0.348 | 7825-margin 8,111,188 (WITHDRAW-COMMIT A1C0L1U0 p2) |
+| 9 | 0217a990 | 680 | WITHDRAW-COMMIT A1C1L1U0 p2 | 1 | 12 | 0 | -0.289 | 7825-margin 8,111,188 (WITHDRAW-COMMIT A1C1L1U0 p2) |
+| 9 | 1ac4d8e7 | 448 | WITHDRAW A0C0L0U0 mds | 1 | 12 | 0 | 0.020 | 7825-margin 7,072,820 (WITHDRAW A0C0L0U0 mds) |
+| 9 | 1ac4d8e7 | 480 | WITHDRAW A0C1L0U0 mds | 1 | 26 | 0 | 0.008 | 7825-margin 7,072,820 (WITHDRAW A0C1L0U0 mds) |
+| 9 | 1ac4d8e7 | 512 | WITHDRAW A1C0L0U0 mds + WITHDRAW-COMMIT A0C0L0U0 mds | 2 | 23 | 0 | 0.129 | 7825-margin 6,796,340 (WITHDRAW A1C0L0U0 mds) |
+| 9 | 1ac4d8e7 | 520 | WITHDRAW A0C0L1U0 mds | 1 | 10 | 0 | 0.000 | 7825-margin 7,072,820 (WITHDRAW A0C0L1U0 mds) |
+| 9 | 1ac4d8e7 | 544 | WITHDRAW A1C1L0U0 mds + WITHDRAW-COMMIT A0C1L0U0 mds | 2 | 24 | 0 | 0.121 | 7825-margin 6,796,340 (WITHDRAW A1C1L0U0 mds) |
+| 9 | 1ac4d8e7 | 552 | WITHDRAW A0C1L1U0 mds | 1 | 12 | 0 | 0.000 | 7825-margin 7,038,004 (WITHDRAW A0C1L1U0 mds) |
+| 9 | 1ac4d8e7 | 576 | WITHDRAW-COMMIT A1C0L0U0 mds | 1 | 12 | 0 | 0.020 | 7825-margin 6,796,340 (WITHDRAW-COMMIT A1C0L0U0 mds) |
+| 9 | 1ac4d8e7 | 584 | WITHDRAW A1C0L1U0 mds + WITHDRAW-COMMIT A0C0L1U0 mds | 2 | 37 | 0 | 0.000 | 7825-margin 6,796,340 (WITHDRAW A1C0L1U0 mds) |
+| 9 | 1ac4d8e7 | 608 | WITHDRAW-COMMIT A1C1L0U0 mds | 1 | 12 | 0 | 0.000 | 7825-margin 6,761,524 (WITHDRAW-COMMIT A1C1L0U0 mds) |
+| 9 | 1ac4d8e7 | 616 | WITHDRAW A1C1L1U0 mds + WITHDRAW-COMMIT A0C1L1U0 mds | 2 | 24 | 0 | 0.012 | 7825-margin 6,761,524 (WITHDRAW A1C1L1U0 mds) |
+| 9 | 1ac4d8e7 | 648 | WITHDRAW-COMMIT A1C0L1U0 mds | 1 | 19 | 0 | 0.000 | 7825-margin 6,761,524 (WITHDRAW-COMMIT A1C0L1U0 mds) |
+| 9 | 1ac4d8e7 | 680 | WITHDRAW-COMMIT A1C1L1U0 mds | 1 | 13 | 0 | 0.020 | 7825-margin 6,761,524 (WITHDRAW-COMMIT A1C1L1U0 mds) |
+| 10 | 0217a990 | 37432 | via dearest WITHDRAW-HIDDEN A0C1L0U1 p2 | 1 | 1 | 0 | 0.434 | floor-bound 8,187,436 (WITHDRAW-HIDDEN A0C0L0U0 p2) |
+| 10 | 0217a990 | 37464 | via dearest WITHDRAW-HIDDEN A0C1L0U1 p2 | 1 | 1 | 0 | 0.000 | floor-bound 8,290,348 (WITHDRAW-HIDDEN A0C1L0U0 p2) |
+| 10 | 0217a990 | 55992 | via dearest WITHDRAW-HIDDEN A0C1L0U1 p2 | 1 | 1 | 0 | 0.043 | floor-bound 8,221,228 (WITHDRAW-HIDDEN A0C0L0U1 p2) |
+| 10 | 0217a990 | 56024 | WITHDRAW-HIDDEN A0C1L0U1 p2 | 1 | 13 | 0 | 0.039 | floor-bound 8,325,676 (WITHDRAW-HIDDEN A0C1L0U1 p2) |
+| 10 | 1ac4d8e7 | 37432 | WITHDRAW-HIDDEN A0C0L0U0 mds | 1 | 19 | 0 | 0.000 | floor-bound 6,318,604 (WITHDRAW-HIDDEN A0C0L0U0 mds) |
+| 10 | 1ac4d8e7 | 37464 | WITHDRAW-HIDDEN A0C1L0U0 mds | 1 | 13 | 0 | 0.016 | floor-bound 6,318,604 (WITHDRAW-HIDDEN A0C1L0U0 mds) |
+| 10 | 1ac4d8e7 | 55992 | WITHDRAW-HIDDEN A0C0L0U1 mds | 1 | 14 | 0 | 0.059 | floor-bound 6,353,932 (WITHDRAW-HIDDEN A0C0L0U1 mds) |
+| 10 | 1ac4d8e7 | 56024 | WITHDRAW-HIDDEN A0C1L0U1 mds | 1 | 14 | 0 | 0.035 | floor-bound 6,353,932 (WITHDRAW-HIDDEN A0C1L0U1 mds) |
+| 11 | 0217a990 | 37296 | via dearest NOTE-OUT A0C0L0U1 p2 | 1 | 1 | 0 | 0.004 | 7825-margin 11,959,720 (NOTE-OUT A0C0L0U0 p2) |
+| 11 | 0217a990 | 55856 | NOTE-OUT A0C0L0U1 p2 | 1 | 12 | 0 | 0.012 | 7825-margin 11,959,720 (NOTE-OUT A0C0L0U1 p2) |
+| 11 | 1ac4d8e7 | 37296 | NOTE-OUT A0C0L0U0 mds | 1 | 14 | 0 | 0.008 | 7825-margin 11,959,720 (NOTE-OUT A0C0L0U0 mds) |
+| 11 | 1ac4d8e7 | 55856 | NOTE-OUT A0C0L0U1 mds | 1 | 14 | 0 | 0.004 | 7825-margin 11,959,720 (NOTE-OUT A0C0L0U1 mds) |
+| 12 | 0217a990 | 480 | RAGEQUIT-PUB A0C0L0U0 p2 | 1 | 13 | 0 | 0.008 | 7825-margin 12,879,736 (RAGEQUIT-PUB A0C0L0U0 p2) |
+| 12 | 0217a990 | 37464 | via dearest RAGEQUIT-HID A0C0L0U1 p2 | 1 | 2 | 0 | 0.016 | 7825-margin 11,835,608 (RAGEQUIT-HID A0C0L0U0 p2) |
+| 12 | 0217a990 | 56024 | RAGEQUIT-HID A0C0L0U1 p2 | 1 | 14 | 0 | 0.000 | 7825-margin 11,835,608 (RAGEQUIT-HID A0C0L0U1 p2) |
+| 12 | 1ac4d8e7 | 480 | RAGEQUIT-PUB A0C0L0U0 mds + RAGEQUIT-PUB A0C1L0U0 mds | 2 | 30 | 0 | 0.000 | 7825-margin 12,914,552 (RAGEQUIT-PUB A0C0L0U0 mds) |
+| 12 | 1ac4d8e7 | 37464 | RAGEQUIT-HID A0C0L0U0 mds + RAGEQUIT-HID A0C1L0U0 mds | 2 | 26 | 0 | 0.000 | 7825-margin 11,870,424 (RAGEQUIT-HID A0C0L0U0 mds) |
+| 12 | 1ac4d8e7 | 56024 | RAGEQUIT-HID A0C0L0U1 mds + RAGEQUIT-HID A0C1L0U1 mds | 2 | 27 | 0 | 0.000 | 7825-margin 11,870,424 (RAGEQUIT-HID A0C0L0U1 mds) |
+| 14 | 0217a990 | 37296 | LINK A0C0L0U0 p2 | 1 | 12 | 0 | 0.000 | 7825-margin 11,959,720 (LINK A0C0L0U0 p2) |
+| 14 | 1ac4d8e7 | 37296 | LINK A0C0L0U0 mds | 1 | 16 | 0 | 0.000 | 7825-margin 11,959,720 (LINK A0C0L0U0 mds) |
+corpus inputs checked once: cheat 79 (0 wrong), forced 4 (0 wrong), honest 38 (0 wrong), negative 684 (0 wrong)
+op 13: the set's digest (cf619d0858f7c7fb…, PqzSetIds.PoolSelftest cf619d0858f7c7fb…)
+pool dry: 46 rows, 806 corpus inputs, wrong answers 0, rc 0
+
+# Negative control: a copy of bin/corpus-pool.jsonl with one positive's expect flipped ("NOTE-IN A0C0L0U0 mds", op 8,
+# honest, "1" -> "0"; every other line byte-identical), passed with --pool, the same command and label ...-negctl -> rc 1:
+# pool dry run (2026-12-07-pool-dry-pooll1-negctl) set n2304-kmax4096; libpqz_ffi.so /opt/pqz-calibrate/libpqz_ffi.so sha256 6af10dc036ade38202deded9c9222168143add2fbb91ffdfa6523d7f87ef99ea; no clock read, no price
+WRONG honest NOTE-IN A0C0L0U0 mds: 0000000000000000000000000000000000000000000000000000000000000001 (want 0)
+corpus inputs checked once: cheat 79 (0 wrong), forced 4 (0 wrong), honest 38 (1 wrong), negative 684 (0 wrong)
+op 13: the set's digest (cf619d0858f7c7fb…, PqzSetIds.PoolSelftest cf619d0858f7c7fb…)
+pool dry: 46 rows, 806 corpus inputs, wrong answers 1, rc 1
