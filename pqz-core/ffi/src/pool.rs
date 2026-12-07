@@ -123,11 +123,52 @@ fn bound(_op: u8, _op_tag: &Word, _psid: &Word) -> Option<usize> {
 /// drawn from the OS here and hedged with the statement and the witness as PQZH's (CTR-PQZ-19); the caller passes none.
 /// ARCH-POS-13: a proof whose success depends on a decryption goes to the key holder only. Panics are caught on native
 /// builds (as [`crate::prove`]). Native targets only: a wasm32 build draws no OS randomness (the wallet module's loader
-/// refuses imports; L0 review group 15, Fable V-2).
+/// refuses imports; L0 review group 15, Fable V-2); there [`prove_with_host_randomness`] takes the host's.
 #[cfg(all(feature = "prove", feature = "pqzh", not(target_arch = "wasm32")))]
 pub fn prove(op: u8, stmt: &[u8], wit: &Wit) -> Result<Vec<u8>, crate::ProveError> {
     let mut rnd = [0u8; 32];
     getrandom::getrandom(&mut rnd).map_err(|_| crate::ProveError::Pqzh("OS randomness"))?;
+    prove_rnd(op, stmt, wit, rnd)
+}
+
+/// [`prove_with_host_randomness`]: the host's source reported a failure
+#[cfg(all(feature = "prove", feature = "pqzh", any(target_arch = "wasm32", test)))]
+pub const HOST_RANDOMNESS_FAILED: &str = "host randomness failed";
+
+/// [`prove_with_host_randomness`]: the host's source reported success and left the buffer all zero
+#[cfg(all(feature = "prove", feature = "pqzh", any(target_arch = "wasm32", test)))]
+pub const HOST_RANDOMNESS_ZERO: &str = "host randomness all zero";
+
+/// wasm32 (owner 2026-12-07): [`prove`] for a browser or wallet module, which draws no OS randomness itself. `source`
+/// fills the buffer with 32 fresh bytes of the host's CSPRNG (`crypto.getRandomValues`); it is called once per proof,
+/// before any proving, and the bytes are hedged with the statement and the witness as [`prove`]'s (CTR-PQZ-19). Its
+/// error is `Pqzh(`[`HOST_RANDOMNESS_FAILED`]`)`; a buffer all zero after its success (a source that never wrote) is
+/// `Pqzh(`[`HOST_RANDOMNESS_ZERO`]`)`. Not caught: a source that writes a fixed, reused or predictable non-zero value;
+/// the same bytes with the same statement and witness give the same proof. ARCH-POS-13 as [`prove`]. UNAUDITED
+#[cfg(all(feature = "prove", feature = "pqzh", target_arch = "wasm32"))]
+pub fn prove_with_host_randomness<E>(
+    op: u8,
+    stmt: &[u8],
+    wit: &Wit,
+    source: impl FnOnce(&mut [u8; 32]) -> Result<(), E>,
+) -> Result<Vec<u8>, crate::ProveError> {
+    prove_host(op, stmt, wit, source)
+}
+
+/// [`prove_with_host_randomness`]'s body, private and also in a native unit test build (`host_tests`)
+#[cfg(all(feature = "prove", feature = "pqzh", any(target_arch = "wasm32", test)))]
+fn prove_host<E>(
+    op: u8,
+    stmt: &[u8],
+    wit: &Wit,
+    source: impl FnOnce(&mut [u8; 32]) -> Result<(), E>,
+) -> Result<Vec<u8>, crate::ProveError> {
+    let mut rnd = [0u8; 32];
+    source(&mut rnd).map_err(|_| crate::ProveError::Pqzh(HOST_RANDOMNESS_FAILED))?;
+    // every byte read: the one branch tells only "all zero"
+    if rnd.iter().fold(0, |a, b| a | b) == 0 {
+        return Err(crate::ProveError::Pqzh(HOST_RANDOMNESS_ZERO));
+    }
     prove_rnd(op, stmt, wit, rnd)
 }
 
@@ -142,11 +183,7 @@ pub fn prove_seeded(
     prove_rnd(op, stmt, wit, rnd)
 }
 
-#[cfg(all(
-    feature = "prove",
-    feature = "pqzh",
-    any(not(target_arch = "wasm32"), feature = "test-hooks")
-))]
+#[cfg(all(feature = "prove", feature = "pqzh"))]
 fn prove_rnd(op: u8, stmt: &[u8], wit: &Wit, rnd: [u8; 32]) -> Result<Vec<u8>, crate::ProveError> {
     use std::panic::{catch_unwind, AssertUnwindSafe};
     // the decoder's own reject (L0 review group 8, Codex R-8); rel::prove decodes the same bytes again
@@ -156,4 +193,76 @@ fn prove_rnd(op: u8, stmt: &[u8], wit: &Wit, rnd: [u8; 32]) -> Result<Vec<u8>, c
             .map_err(crate::ProveError::Pqzh)
     }))
     .unwrap_or(Err(crate::ProveError::Panic))
+}
+
+/// the wasm32 entry's randomness rules on its native body ([`prove_host`])
+#[cfg(all(test, feature = "prove", feature = "pqzh", feature = "test-hooks"))]
+mod host_tests {
+    use super::*;
+    use crate::ProveError::Pqzh;
+    use pqz_stmt::pool::{Flags, PoolName};
+    use pqzh_ligero::pool::{fixture, PoolMatrix};
+
+    type Source = fn(&mut [u8; 32]) -> Result<(), ()>;
+
+    fn good(b: &mut [u8; 32]) -> Result<(), ()> {
+        getrandom::getrandom(b).map_err(|_| ())
+    }
+
+    /// RAGEQUIT-PUB's honest fixture through [`prove_host`]: the answer, a proof verified first, and the source's calls
+    fn run(source: Source) -> (Result<Vec<u8>, crate::ProveError>, usize) {
+        let f = Flags {
+            a: false,
+            c: false,
+            l: false,
+            u: false,
+        };
+        let x = fixture::honest(PoolName::RagequitPub, f, PoolMatrix::Mds);
+        let (stmt, mut calls) = (x.bytes(), 0);
+        let r = prove_host(x.op, &stmt, &x.wit, |b| {
+            calls += 1;
+            source(b)
+        });
+        if let Ok(p) = &r {
+            assert_eq!(verify(x.op, &stmt, p), Ok(true));
+        }
+        (r, calls)
+    }
+
+    /// a failing source is its error and no proof, whatever it wrote before it failed
+    #[test]
+    fn failing_source_is_an_error() {
+        let written: Source = |b| {
+            good(b)?;
+            Err(())
+        };
+        assert_eq!(run(written), (Err(Pqzh(HOST_RANDOMNESS_FAILED)), 1));
+        assert_eq!(run(|_| Err(())).0, Err(Pqzh(HOST_RANDOMNESS_FAILED)));
+        assert!(run(good).0.is_ok(), "the control");
+    }
+
+    /// success without a write is refused; one non-zero byte anywhere is not all zero
+    #[test]
+    fn unfilled_buffer_is_refused() {
+        assert_eq!(run(|_| Ok(())), (Err(Pqzh(HOST_RANDOMNESS_ZERO)), 1));
+        let last: Source = |b| {
+            b[31] = 1;
+            Ok(())
+        };
+        assert!(run(last).0.is_ok(), "the control");
+    }
+
+    /// two proofs of one witness from a good source differ, both verify ([`run`]), one call each; the control: the same
+    /// bytes twice give the same proof
+    #[test]
+    fn fresh_per_proof() {
+        let (a, b) = (run(good), run(good));
+        assert_eq!((a.1, b.1), (1, 1));
+        assert_ne!(a.0.unwrap(), b.0.unwrap());
+        let fixed: Source = |b| {
+            b.fill(7);
+            Ok(())
+        };
+        assert_eq!(run(fixed).0.unwrap(), run(fixed).0.unwrap());
+    }
 }
