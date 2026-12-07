@@ -174,7 +174,7 @@ fast)
 | 1-c | SPHINCS- (Keccak, non-FIPS) | 3,704–6,512 B; 94–276 k gas in Solidity [published, ethresear.ch] | `pq-eips-vs-scaas.md` §4, §7 Q4 |
 | 1-d | leanSPHINCS through EIP-8288 aggregation | 30,000 gas and 96 B per dependency, signature never on chain [published] | `pq-eips-vs-scaas.md` §4, §1, §8 |
 | 1-e | Stateful hash-based keys (XMSS / WOTS, leanXMSS) | — | `pq-eips-vs-scaas.md` §7 Q4, §8 |
-| 1-f | Deterministic Falcon-1024 for Algorand (`fndsa1024-det`) | pk 1,793 B, sig ≤ 1,423 B, opcode cost 1,700 [published] | `pq-signatures-per-family.md` |
+| 1-f | Deterministic Falcon-1024 for Algorand (`fndsa1024-det`) | pk 1,793 B, sig ≤ 1,423 B, opcode cost 1,700 [published]; AVM v14 (unreleased, `vFuture` only) adds deterministic Falcon-512: pk 897 B, sig ≤ 713 B, cost 850 [published] | `pq-signatures-per-family.md` (table, §AVM v14, scheme / encoding) |
 | 1-g | ML-DSA with `ctx = kind tag` | — | `pq-eips-vs-scaas.md` §7 Q1 |
 | 1-h | ML-DSA key data as EIP-8051's expanded key, supplied by the caller | 20,512 B per ML-DSA-44 key [published, EIP-8051] | CTR-UA-0023 |
 | 1-i | ML-DSA verified on the FIPS 204 key in Solidity | 19.30 M (65), 32.55 M (87) [measured] | CTR-UA-0023 Change, MD-2 |
@@ -192,7 +192,11 @@ Why each was not chosen:
 - **1-e Stateful hash-based keys.** They need a leaf-state discipline (EIP-8310) that SCaaS clients do not have. The
   note says: "do not add a stateful hash-based kind without a leaf-state store" (§7 Q4, §8).
 - **1-f `fndsa1024-det`.** No recorded reason. The note lists it as a new kind that would fit Algorand today; nothing
-  is decided.
+  is decided. What the source adds: Algorand's `falcon_verify` accepts only signatures with the fixed deterministic salt
+  and the header bit set, so a standard randomized round-3 / FIPS 206 Falcon signature is refused. The source's own
+  inference (marked "mine, not in a source"): a deterministic Falcon-512 signature is a valid standard Falcon-512
+  signature with a known salt, so it can be re-encoded to the 666 B padded EIP-8052 form without the secret key, and
+  one signer output could feed both Algorand (v14) and EVM [inference].
 - **1-g ML-DSA with `ctx = kind tag`.** An empty-context verifier such as EIP-8355 could not check it. The owner chose
   the empty context with the tag in the message (2026-10-11).
 - **1-h EIP-8051's expanded key from the caller.** The registry stores the FIPS 204 `pk`. The expanded key is only a
@@ -332,6 +336,16 @@ From [pqz-proof-alternatives.md](pqz-proof-alternatives.md) §3, [pqzh-backend-c
 - Its arithmetic layers are rewritten: integer-only constant-time C99, our own NTT, an integer sampler, fixed-point
   rejection, a caller arena, error returns (CTR-PQZ-0009).
 - Soundness rests on MSIS, zero knowledge on MLWE.
+- Why LNP22 (pq-zero-knowledge.md §3, "Chosen"): our relations are linear with exact norms, and the witness is about 8 k
+  short coefficients.
+- Published sizes of LNP22 itself: a reference statement of about 14 KB (LaZer abstract); an MLWE-secret proof of about
+  29 KB in the TU Graz Sage implementation, which takes about 35 s; the C code takes fractions of a second (Lether)
+  [published, pq-zero-knowledge.md §3].
+- Prior art: Lether (ePrint 2026/076, ACM CCS 2026) is a lattice account-model protocol of the same family, with LNP22
+  through LaZer and moduli ≤ 60 bits. About 68 KB per transaction, of which about 51 KB proof; refresh overhead about
+  1.3 % amortized [published; only the abstract was available to the source, which says the full text is reconciled
+  with these parameters before they freeze]. PQZ is the same family without anonymity, "which is why its proof should
+  be smaller" [inference, same source].
 - One implementation serves the prover, the client verifier and the precompile.
 - There is a specialised verifier (SV) per relation, in C and Rust.
 
@@ -401,7 +415,10 @@ Why each was not chosen:
 - **3-b Generic LaZer verifier.** The seconds are LaZer's generic quadratic-form machinery. It is replaced by the
   specialised verifier (≈ 9 ms portable C).
 - **3-c FRI + ZK STARK.** The proof is over 256 KB. The prover is too heavy for browser and mobile. The calldata floor
-  alone is ≈ 21.4 M gas.
+  alone is ≈ 21.4 M gas. A further obstacle named in `pqz-proof-alternatives.md` §2: STARK libraries work over small
+  fields (Goldilocks 2^64 − 2^32 + 1, BabyBear 2^31 − 2^27 + 1), while PQZ needs arithmetic mod `q` (written for
+  `q = 2^42 − 215`, the earlier set), which has to be emulated with limbs and range checks, so the circuit grows several
+  times [inference].
 - **3-d ZK WHIR.** Largest and slowest. Re-examined at the owner's request and still behind Ligero proven on every axis
   but native verify; "build no more ZK WHIR".
 - **3-e Ligero, conjectured regime.** Its soundness rests on the up-to-capacity conjecture, disproved in general
@@ -415,7 +432,9 @@ Why each was not chosen:
   anonymity, so the membership part is unused.
 - **3-i LNS20.** A technique, not a library: its digit-carry relation is expressed inside LNP22.
 - **3-j Other hash-based IOPs.** Binius: no zero knowledge, costly ring products (`pqzh-design.md`). The others: no
-  recorded reason beyond being listed as candidates.
+  recorded reason beyond being listed as candidates. Their description in `pqz-proof-alternatives.md` §3: Aurora (R1CS,
+  polylog proof, verifier linear in the circuit); Fractal (preprocessing, recursion); Brakedown / Orion / Blaze
+  (linear-time prover, larger proofs). The source's first judgement is "candidates beside STARK / Ligero" [inference].
 - **3-k MPC- and VOLE-in-the-head.** The proof grows linearly with the circuit. It fits small statements only.
 - **3-l Designated-verifier VOLE ZK.** It needs interaction or a designated verifier; a chain cannot be one.
 - **3-m Pairing SNARK.** Not post-quantum: soundness is pairing-based (rejected by the spec). Classical Zether uses
@@ -455,6 +474,32 @@ delivered by the hybrid KEM (ML-KEM-1024 + X25519) ([2026-11-28-pqz-anonymity.md
   5.48–5.55 M per depth-32 insert in Solidity (the option: 89,490 and 3.93–3.99 M) [measured, same §1].
 - Its parameters are ours: no outside cryptanalysis of these instances exists, and an external review is a gate before
   `scaas-mainnet` (same §8).
+
+**Native tree hash (research, then specified).** The Solidity insert costs 5.48–5.55 M gas per depth-32 insert (above).
+A batched insert as one precompile op was measured as research code
+(`pqz-core/research/pool-insert-spike/RESULTS.md`, branch `pqz-pool-ring-spike` at `a049caed7`, not on `dev`; owner-approved
+measurement of 2026-12-07, UNAUDITED).
+
+- The op does decode, 32 compressions and encode. Single thread, LTO build, 2,000 calls per batch, load below 6 at each
+  batch start (3.50–4.59). n2304 ran 6 batches per row, the other sets 3 [measured].
+- Time of one op call at `n2304-kmax4096`, µs: p50 range, p99 range, largest batch p99 (the value priced) [measured]:
+
+| Implementation | Matrix | p50 | p99 | p99 priced |
+|---|---|---|---|---|
+| `ref` (pqzh-ligero's `pool::compress`, reduces every product) | Cauchy MDS | 278–282 | 383–575 | 575 |
+| `ref` | Poseidon2 | 361–380 | 504–718 | 718 |
+| `opt` (sums the 16 products of the external matrix in a `u128`, reduces once) | Cauchy MDS | 142–143 | 196–235 | 235 |
+| `opt` | Poseidon2 | 173–174 | 237–346 | 346 |
+
+- Price at the calibration's 0.373 M gas per ms [estimate]: `opt` 88,000 (MDS) and 130,000 (Poseidon2) at p99; `ref`
+  215,000 and 268,000. `opt` equals `ref` on every op call of the vectors (2 × 1,013 inserts × 2 modes).
+- The owner then ruled on 2026-12-07 that the PQZ precompile gains op 15 `OP_POOL_MERKLE_HASH` (two modes, `APPEND` and
+  `PATH`; the Solidity insert stays as the software path, with byte-identical storage). Status: SPECIFIED, nothing built;
+  its prices are set by the calibration (ARCH-POS-0031, Change of 2026-12-07, and PQP-54 in
+  `docs/superpowers/specs/2026-11-30-pqz-anonymity-verify.md`; on branch `pqz-anonymity-build` at `e331a5d29`).
+  The same ruling made frontier writes lazy: only the node at the lowest zero bit of the index is written. Measured at
+  index 0: 68 → 6 slots, 6,071,040 less state gas and 854,656 less regular gas.
+- Not measured: the price of the `PATH` mode (an estimate from the same per-compression time).
 
 Alternatives to the model and the hash:
 
@@ -504,6 +549,87 @@ A proof system for the pool must meet all of these:
 
 It meets every requirement in §4.2. The one it misses, verifying in Solidity without the precompile, no candidate meets
 in one transaction.
+
+**Pool prover cost** (`pqz-core/nethermind/runs/2026-12-07-pool-prove-cost-n2304.txt`, branch `pqz-anonymity-build` at
+`19e25e615`; [measured], UNAUDITED). The figures above are for `R_TX`, measured on 2026-10-14. These are the pool's own,
+at `n2304-kmax4096` on 2026-12-07:
+
+- n = 30 proofs per case after one checked proof; fat-LTO release build; wasm32 under Node 26.8.1; 1-minute load at
+  each case's start 2.0–3.8 native and 1.7–3.6 wasm32.
+- Tree `0c4a83c71` plus uncommitted, unreviewed edits (the wasm32 entry `prove_with_host_randomness`; the virtual-slot
+  limit `VIRT` from 2^48 to 2^30, since 2^48 does not compile for wasm32).
+- "Peak" is the process's VmHWM natively (the fixture build included) and the instance's linear memory on wasm32.
+- Every wasm32 proof of the 18 rows verified natively (18 valid, 0 not valid).
+
+| Row | Matrix | Native proof B | Native p50 / p99 ms | Native peak MiB | wasm32 p50 / p99 ms | wasm32 peak MiB |
+|---|---|---|---|---|---|---|
+| op 8 NOTE-IN | Mds | 202,952 | 585.2 / 676.3 | 44.4 | 1,714.6 / 1,900.2 | 61.0 |
+| op 8 NOTE-IN | P2 | 205,816 | 605.2 / 677.3 | 46.6 | 1,721.7 / 2,092.4 | 63.0 |
+| op 9 WITHDRAW | Mds | 185,644 | 443.5 / 496.9 | 41.1 | 1,247.8 / 1,676.1 | 52.3 |
+| op 9 WITHDRAW | P2 | 193,000 | 507.9 / 638.5 | 45.9 | 1,379.0 / 1,615.6 | 58.5 |
+| op 9 WITHDRAW-COMMIT | Mds | 206,696 | 632.1 / 753.1 | 60.8 | 1,829.7 / 1,972.8 | 76.7 |
+| op 9 WITHDRAW-COMMIT | P2 | 219,208 | 747.2 / 819.1 | 70.4 | 2,244.2 / 2,467.1 | 89.6 |
+| op 10 WITHDRAW-HIDDEN | Mds | 228,008 | 822.8 / 892.9 | 69.0 | 2,370.8 / 2,537.2 | 90.3 |
+| op 10 WITHDRAW-HIDDEN | P2 | 236,104 | 907.5 / 998.5 | 75.1 | 2,607.0 / 2,818.9 | 98.8 |
+| op 11 NOTE-OUT | Mds | 202,696 | 571.4 / 649.3 | 45.0 | 1,664.6 / 1,916.5 | 61.0 |
+| op 11 NOTE-OUT | P2 | 203,688 | 572.0 / 753.2 | 44.3 | 1,669.7 / 1,829.9 | 61.0 |
+| op 12 RAGEQUIT-PUB | Mds | 165,176 | 200.2 / 352.2 | 19.7 | 564.5 / 795.9 | 49.1 |
+| op 12 RAGEQUIT-PUB | P2 | 165,400 | 200.1 / 409.1 | 20.2 | 554.3 / 694.1 | 49.3 |
+| op 12 RAGEQUIT-HID | Mds | 204,720 | 614.3 / 771.9 | 47.4 | 1,693.9 / 2,293.0 | 63.4 |
+| op 12 RAGEQUIT-HID | P2 | 207,688 | 607.0 / 672.2 | 48.9 | 1,772.8 / 1,947.4 | 65.4 |
+| op 14 LINK | Mds | 203,272 | 567.3 / 697.5 | 45.1 | 1,646.8 / 1,899.4 | 60.7 |
+| op 14 LINK | P2 | 203,048 | 579.4 / 684.4 | 44.7 | 1,660.7 / 1,996.2 | 60.8 |
+| op 1 TRANSFER, `pqzl` (comparator) | — | 46,624 | 778.4 / 3,005.0 | 78.5 | 3,390.4 / 15,456.2 | 84.4 |
+| op 1 TRANSFER, `pqzh` (comparator) | — | 248,344 | 885.1 / 959.9 | 65.1 | 2,432.1 / 3,441.5 | 70.8 |
+
+- Native: pool rows 200 to 908 ms p50. The dearest is op 10 P2 (908 / 999 ms, 75 MiB).
+- wasm32 is 2.7 to 3.0 times native on the pool rows: 554 to 2,607 ms p50, at most 2,819 ms p99.
+- `pqzl` Transfer's native p99 (3,005 ms) is its rejection sampling's tail.
+- A phone browser: the largest wasm32 peak is 98.8 MiB (op 10 P2), 9.6 % of the about 1 GiB of linear memory a mobile tab
+  can be expected to get. Memory is not the limit there. Time is, since a phone's core is slower than this machine's; that
+  is not measured.
+- wasm32 memory after the fixture, before any proof: 8.8–9.6 MiB on the pool rows.
+- A first native attempt stopped when another process took the load to 8.7; its five finished cases are discarded in
+  the record.
+
+**Pool verify time** (`pqz-core/nethermind/runs/2026-12-07-pool-verify-timing.txt`, same branch and commit;
+[measured], UNAUDITED). The raw output was not kept: the record joins a computed table with the builder's report. It
+is not a calibration; no schedule price is set from it.
+
+- Build as for the image (the circuit cache's preload provider, fat LTO), with spike C and the path factoring.
+  200 calls per row after 3 warm-up calls; load below 4 before every batch.
+- n2304-kmax4096 ran two batches; n2048-kmax1024 and n2560-kmax16384 one batch each, so nothing shows how their p99
+  repeats.
+- Whole call at `n2304-kmax4096`, ms. p50 is batch 1 and batch 2; p99 is batch 1 and batch 2:
+
+| Op, row | Matrix | p50 | p99 |
+|---|---|---|---|
+| 8 NOTE-IN | mds | 12.22, 13.62 | 16.68, 17.76 |
+| 8 NOTE-IN | p2 | 12.41, 12.37 | 14.52, 15.71 |
+| 9 WITHDRAW-COMMIT | mds | 21.84, 21.87 | 25.16, 27.86 |
+| 9 WITHDRAW-COMMIT | p2 | 26.09, 26.31 | 30.33, 33.36 |
+| 9 WITHDRAW | mds | 13.94, 13.71 | 17.53, 18.22 |
+| 9 WITHDRAW | p2 | 15.94, 16.07 | 18.44, 18.40 |
+| 10 WITHDRAW-HIDDEN | mds | 20.89, 21.42 | **28.27, 35.55 (undecided)** |
+| 10 WITHDRAW-HIDDEN | p2 | 23.48, 23.32 | 26.25, 27.25 |
+| 11 NOTE-OUT | mds | 11.95, 12.05 | 14.64, 15.01 |
+| 11 NOTE-OUT | p2 | 11.99, 12.01 | 13.59, 15.12 |
+| 12 RAGEQUIT-HID | mds | 13.44, 13.33 | 16.25, 16.50 |
+| 12 RAGEQUIT-HID | p2 | 13.67, 13.73 | 18.45, 17.82 |
+| 12 RAGEQUIT-PUB | mds | 5.92, 5.98 | 7.19, 7.24 |
+| 12 RAGEQUIT-PUB | p2 | 6.11, 6.14 | 7.49, 6.89 |
+| 14 LINK | mds | 11.73, 11.53 | 15.78, 13.73 |
+| 14 LINK | p2 | 11.53, 11.53 | 15.01, 15.09 |
+
+- **Op 10 WITHDRAW-HIDDEN mds at n2304 is undecided.** Its two batches give p99 28.27 ms and 35.55 ms. The disagreement
+  is not resolved and the rerun has not been done. The record's entry-gas estimate with the batched insert of the
+  native tree hash (not built): at 35.55 ms the entry is 17,710,301 gas, +933,085 over 2^24; at 28.27 ms it is
+  16,014,232 (the calldata floor), −762,984 under 2^24 but short of the 1 M margin (+237,016 over 2^24 − 1 M). With
+  today's Solidity insert the row is over 2^24 at either p99 (22,920,450 or 20,205,010) [estimate].
+- Spike C (§4.4) timed the same row earlier the same day at p99 28.1 ms (p2) and 24.6 ms (mds). This later record
+  gives 26.25–27.25 ms (p2) and the undecided 28.27 / 35.55 ms (mds). Other rows also differ from the spike's table
+  (for example op 9 WITHDRAW-COMMIT p99 25.3 / 21.6 ms there against 30.33–33.36 / 25.16–27.86 ms here, p2 / mds).
+  They are different batches and builds, and both are kept; the record gives no reason for the differences.
 
 **Its known cost.**
 
@@ -581,6 +707,45 @@ above 2^24 before any execution):
 - Every F lever is a new circuit or preset, so a new `proofSystemId`, vectors and provers. Parameters and soundness are
   the owner's.
 
+**What followed on the same day, in the product path** (commit messages of `6748bcac7`, `5e0347ebe` and `cf809c018` on
+branch `pqz-anonymity-build`; UNAUDITED; none of them changes a transcript, statement, relation or `proofSystemId`).
+
+*The pool circuit cache* (`6748bcac7`).
+
+- The pool verifier no longer builds its circuit from a zero witness on every call. Each variant's circuit (relation,
+  flags, matrix) is cached: the terms of its linear constraints and ring forms, plus the triples. A verify runs only the
+  statement's constants-only pass and combines over the cached terms. Same combination field for field, same verdicts.
+- Four modes, chosen at compile time: **preload** (the default; all 62 variants built at load), **on-demand** (per
+  variant at first use), **file** (loaded from the bytes of the `pool_circuit_file` generator, keccak256 pinned per set
+  in `FILE_DIGEST`; no set pins one yet, so a load answers `FileUnpinned`) and **off** (a per-call rebuild, the
+  reference).
+- Exact dedup: every distinct linear form is stored once per process and shared by every variant and mode. Resident
+  memory 56 / 58 / 58 MiB at n2048 / n2304 / n2560, down from 445 / 454 / 461 MiB. File format v2: 48,602,346 /
+  49,727,066 / 49,778,602 B [measured, commit message].
+- `pool::init()` builds or loads the cache at start (op 13, the plugin's start-up probe, and the verifier service's
+  start). Before init a pool verify is a node fault, never a verdict at another cost.
+- Tests at n2304: 38 honest proofs and 767 refusals answer the same cached and rebuilt.
+
+*Spike C in the product path* (`5e0347ebe`).
+
+- Ported with the same values and verdicts, under owner rulings of 2026-12-07 and with no new `proofSystemId`. The
+  verify options `eta_pow`, `sparse_own` and `fold_s` live in the shared Ligero verifier, so they also serve PQZH ops
+  1–7 (expected to get cheaper; not measured).
+- `Csr` is left out by an owner ruling: the slot-major copy of the sparse constraints would hold about 430 MiB in the
+  cache, against about 56 MiB with exact dedup, and gained at most 1.7 ms p50 on op 9 mds and nothing on p2.
+- Spike C measured about 1.5 ms p50 off op 8 and 2.7 ms off op 9 [measured, spike].
+
+*Path factoring* (`cf809c018`; the verifier only).
+
+- In the cache's factored build, a linear form of two or more terms gets a virtual slot, and the Merkle path gadget names
+  the leaf and each level's output. Each level's constraints then carry 8 virtual terms instead of every earlier
+  level's flattened terms. The prover and every other build are unchanged.
+- Terms the cached combination visits at n2304, before → after: op 9 WITHDRAW-COMMIT p2 1,010,421 → 479,237; op 10
+  WITHDRAW-HIDDEN p2 543,150 → 277,558; op 10 mds 495,150 → 229,558. Not timed in that commit; the timings are in §4.3.
+- Memory, before → after: preload 56 → 37 MiB (n2048), 58 → 39 MiB (n2304), 58 → 40 MiB (n2560). File 48,602,346 →
+  28,066,818 B, 49,727,066 → 29,344,082 B and 49,778,602 → 30,685,466 B. On-demand, all variants at n2304:
+  468,920 → 123,028 KiB. File format v3.
+
 ### 4.5 Alternatives and why each was not chosen
 
 | Id | System | Figures | Source |
@@ -633,3 +798,21 @@ LTO, the faster ring combination, and the F levers the owner may rule on).
 | Aggregate per block (LaBRADOR or STARK recursion) | the chain verifies one proof per block | an aggregator and latency; changes the transaction model |
 | SMILE for a small pool | a bounded ring instead of a tree | a bounded anonymity set; research and an implementation first |
 | Verify off chain (a committee or a TEE) | removes on-chain verify | changes the trust model; not compatible with the current spec |
+
+What the repository records about splitting (the first row):
+
+- ARCH-POS-0031, Change of 2026-11-29 (owner): the hidden-amount deposit is two transactions, one action. Step 1 (op 1 to
+  the sink, ≈ 9.17 M regular gas [measured]) and step 2 (`R_NOTE_IN`, ≈ 13.5–14.8 M [estimate], bound by the calldata
+  floor of a ≈ 210–230 KB Ligero proof) do not fit one transaction under 2^24, precompile or not. The hidden withdraw is
+  split into two transactions only if it does not fit 2^24 with about 1 M headroom.
+- Same entry: the SCaaS testnet keeps the 2^24 cap and does not raise it to 32 M for the pool. Under 2^25 the hidden
+  deposit (≈ 23–24 M) and the hidden withdraw (two proofs ≈ 27–28 M, one merged circuit ≈ 17–18 M) would each fit one
+  transaction [estimate], but the split path stays on every chain and gas is not saved.
+- ARCH-POS-0031, Change of 2026-12-07 (owner; on branch `pqz-anonymity-build` at `e331a5d29`): the two-step hidden
+  withdraw stays the fallback form. At `n2304-kmax4096`, at the calldata floor [estimate]: the merged form with the
+  Cauchy matrix is 15,678,360 gas on the spike's argument bytes, 15,772,568 with the counted ABI and 15,891,352 with a
+  `CREATOR` pass delivery, and stays merged. With the Poseidon2 matrix it is 16,231,320, 16,325,528 and 16,444,312, inside
+  2^24 by 332,904 gas in the last case, and stays two-step until the final ABI's bytes, the calibrated price and the
+  wire codec's gas are measured. An association path, the auditor link, an `OFFCHAIN` token and `n2560-kmax16384` stay
+  two-step.
+- The Poseidon2 matrix stays a token-creation option (same entry; already in §4.1).
